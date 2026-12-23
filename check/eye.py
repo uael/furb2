@@ -8,7 +8,7 @@ WHO is one of
   words:asks,draws   the same, with what the scripts of these scenarios of check/window.py answer
   NAME               a window that stays open, so its state stays too. These open and end one:
       words NAME a.py [120x40]          a new session with such a file, or with words:asks
-      bed NAME SESSION ROOM [120x40]    a copy of a real session (a folder of $FURB_HOME/sessions) and of the folder that it worked in. No account goes along
+      bed NAME SESSION ROOM [120x40]    a copy of a real session (a folder of $FURB_HOME/sessions) and of the folder that it worked in, to look at: nothing in it runs or answers
       up NAME, down NAME                opens it again after a fault, and ends it with its daemon
 
 Beyond one window, each with a new one for each try, three at once:
@@ -419,13 +419,26 @@ def opened():
   """What windows gave to the program that opens a page or a file: a stand-in writes it down, since a walk must open nothing on the screen of a person."""
   return pathlib.Path(name).read_text() if os.path.exists(name := f"{BEDS}/bin/opened.{os.getpid()}") else ""
 
+HELD = """(version 1)(allow default)(deny network-outbound (remote ip))(deny signal)(allow signal (target same-sandbox))(deny file-write*)
+(allow file-write* (subpath "{bed}") (subpath "{beds}/snapshots") (subpath "{home}/.cache/furb-v2") (subpath "/dev"))"""
+
+def hold(bed):
+  """Let nothing of a copied session act: its agents would go on with their work beside the real ones, on the accounts of the person and in his folders. Each command and each reply of
+  the copy runs for ever and does nothing, and a wall keeps all else that it writes, sends or ends inside of the bed."""
+  (still := bed / "still").mkdir()
+  for name in "bash", "sh", "python3", "git", "claude":
+    (one := still / name).write_text(f'#!/bin/sh\ncase "$*" in *" who") exit 1;; esac\n: > {still}/held.$$\nwhile [ -d {still} ]; do /bin/sleep 2; done\n'); one.chmod(0o755)
+  wall = HELD.format(bed=bed, beds=BEDS, home=pathlib.Path.home())
+  (bed / "furb").write_text(f"#!/bin/sh\nPATH={still}:$PATH exec /usr/bin/sandbox-exec -p '{wall}' {os.environ['FURB_BIN']} \"$@\"\n"); (bed / "furb").chmod(0o755)
+
 def make(bed, session, room):
-  """A copy of a real session in a folder of its own. Its log names no folder, so it works there."""
+  """A copy of a real session in a folder of its own. Its log names no folder, so it stands there, and hold() keeps it from acting."""
   window, session, room = windows(), pathlib.Path(session).expanduser(), pathlib.Path(room).expanduser()
   if not (session / "main/log").exists(): sys.exit(f"{session} holds no log of its agent main, so it is no session that this furb reads")
   (bed / "home").mkdir(parents=True)
   subprocess.run(["cp", "-R", str(room), str(bed / "room")], check=True)
   (bed / "home/furb.toml").write_text('model = "sonnet"\n'); (bed / "home/snapshots").symlink_to(os.environ["SNAPSHOTS"])
+  hold(bed)
   w = window.Window(bed, 120, 40)
   w.until("enter send")
   own = w.session(); w.kill(); ends(bed); time.sleep(0.3)
@@ -435,7 +448,7 @@ def make(bed, session, room):
     old, new = sqlite3.connect(f"file:{part / 'log'}?mode=ro", uri=True), sqlite3.connect(own / part.name / "log")
     old.backup(new); new.close(); old.close()
 
-def ends(bed): subprocess.run(["pkill", "-KILL", "-f", f"furb serve {bed}/room"])
+def ends(bed): subprocess.run(["pkill", "-KILL", "-f", f"serve {bed}/room"])
 
 def serve(name, size):
   """Keep the window of a bed open, and play the steps of each call."""

@@ -16,7 +16,7 @@ A flow is a file of check/flows/: its goal in one sentence, what answers in plac
 # builds = true
 # args = ["--control"]
 # ///
-import concurrent.futures, contextlib, functools, itertools, json, multiprocessing, os, pathlib, random, re, sys, time, tomllib
+import concurrent.futures, contextlib, functools, itertools, json, multiprocessing, os, pathlib, random, re, shutil, sys, time, tomllib
 import eye, motion
 
 HERE = pathlib.Path(__file__).resolve().parent / "flows"
@@ -461,9 +461,39 @@ def control():
       seen = bool(said) and (name != "each" or "DEAD" in said)
       print(f"{name}: " + (f"{'sees' if seen else 'NOT SEEN,'} {planted}: {str(said)[:90]!r}" if planted else "FAULT it refuses what is good: " + str(said) if seen else "what is good passes"))
       if seen != bool(planted): bad.append(name)
+    if why := copied(): bad.append("copied"); print(f"FAULT {why}")
+    elif not copied(held=False): bad.append("copied"); print("NOT SEEN: a copy that acts")
+    else: print("a copy of a session does nothing, and one that acts is seen")
     if good.result(): bad.append("good"); print(f"FAULT a good change is refused: {good.result()}")
     else: print("a good change passes")
   return bool(bad)
+def copied(held=True):
+  """What is wrong with the copy of a session at work, or nothing. A copy went on with the programs of its agents beside the real ones, in the folders and on the accounts of the person."""
+  base, bed = eye.BEDS / f"copied{held:d}", eye.BEDS / f"copy{held:d}"
+  for place in base, bed: eye.ends(place); shutil.rmtree(place, ignore_errors=True)
+  base.mkdir(parents=True)
+  w, hold = eye.staged((f'''while not await bash("test -e {base}/go && echo it came", ok=(0, 1)): await asyncio.sleep(0.1)
+await bash("echo once >> {base}/did")''', False)), eye.hold
+  did = lambda: len((base / "did").read_text().split()) if (base / "did").exists() else 0
+  def until(what, get):
+    end = time.monotonic() + 60
+    while not get():
+      if time.monotonic() > end: raise AssertionError(f"{what} did not come in 60 s")
+      eye.windows().OPEN and w.read(0.05)
+  try:
+    w.type("go\r"); w.until("test -e")
+    if not held: eye.hold = lambda bed: None
+    eye.make(bed, w.session(), w.room)
+    copy = eye.windows().Window(bed)
+    if held: until("a command of the copy", lambda: any((bed / "still").glob("held.*")))
+    else: copy.until("test -e"); copy.rest(1)
+    (base / "go").touch(); until("the work of the real one", did)
+    if not held: until("the work of the copy", lambda: did() > 1)
+    return "the copy did the work of the real one again" if did() > 1 else None
+  finally:
+    eye.hold = hold; w.over(); eye.ends(bed)
+    for place in base, bed: shutil.rmtree(place, ignore_errors=True)
+
 def replay_all(plant, steps):
   with window((WALK, False), (120, 40), plant) as hand: return [bad for step in steps for bad in hand.step(step)] + hand.home()
 
