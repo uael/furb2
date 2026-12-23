@@ -212,33 +212,47 @@ class Accounts:
       return {}
 
   def who(self, account):
-    """An account with the organization that pays for it, so that nobody spends on the wrong one unseen. The API gives a token the number of its
-    organization and no name, so the name comes from the login when both are of the same one. It is asked once a day."""
-    if 'token' not in account:
-      known = self.login(account)
-      if not known.get('loggedIn'):
-        raise Fault(SIGNED_OUT, '%s is signed out: run `claude /login` in a terminal' % called(account['name']))
-      return '%s (%s)' % (account['name'], ', '.join(known[key] for key in ('email', 'orgName') if known.get(key)) or 'organization unknown')
-    token = self.token(account)
-    path, mark = self.path(account['name'], 'who.json'), hashlib.sha256(token.encode()).hexdigest()[:16]
+    """An account with the organization that pays for it, so that nobody spends on the wrong one unseen, and its name alone when nobody can name that one.
+    What is found stays in `payer.json`, and why the account is signed out too, since the window shows both. `who.json` is of the builds before, which run beside this one."""
+    path, name = self.path(account['name'], 'payer.json'), called(account['name'])
     known = load(path)
-    if not isinstance(known, dict) or known.get('mark') != mark or time.time() - known['at'] > 86400:
-      heads = {'Authorization': 'Bearer ' + token, 'anthropic-beta': 'oauth-2025-04-20', 'anthropic-version': '2023-06-01'}
-      try:
-        with urllib.request.urlopen(urllib.request.Request(os.environ.get('ANTHROPIC_BASE_URL', 'https://api.anthropic.com') + '/v1/models?limit=1', headers=heads), timeout=5) as got:
-          number = got.headers.get('anthropic-organization-id') or ''
-      except urllib.error.HTTPError as no:
-        if no.code == 401:
-          raise Fault(SIGNED_OUT, 'Claude refuses the token of %s: make another with `claude setup-token`' % account['name'])
-        number = ''
-      except OSError:
-        number = ''
-      if not number:
-        return account['name']
-      login = self.login({})
-      known = {'mark': mark, 'at': time.time(), 'who': login['orgName'] if login.get('orgId') == number and login.get('orgName') else 'organization ' + number[:8]}
-      tidy(lambda: save(path, json.dumps(known)))
-    return '%s (%s)' % (account['name'], known['who'])
+    known = known if isinstance(known, dict) else {}
+    try:
+      new = self.payer(account, known)
+    except Fault as no:
+      if no.kind == SIGNED_OUT and known != {'out': str(no)}:
+        tidy(lambda out=str(no): save(path, json.dumps({'out': out})))
+      raise
+    if new != known:
+      tidy(lambda: save(path, json.dumps(new)))
+    return '%s (%s)' % (name, new['org']) if new['org'] else name
+
+  def payer(self, account, known):
+    """The organization of an account, as `org`. The API gives a token the number of its organization and no name, so the name comes from the login when both
+    are of the same one, and a number is told to nobody. It is asked once a day."""
+    if 'token' not in account:
+      login = self.login(account)
+      if not login.get('loggedIn'):
+        raise Fault(SIGNED_OUT, '%s is signed out: run `claude /login` in a terminal' % called(account['name']))
+      return {'org': ', '.join(login[key] for key in ('email', 'orgName') if login.get(key))}
+    token = self.token(account)
+    mark = hashlib.sha256(token.encode()).hexdigest()[:16]
+    if 'org' in known and known.get('mark') == mark and time.time() - known['at'] < 86400:
+      return known
+    heads = {'Authorization': 'Bearer ' + token, 'anthropic-beta': 'oauth-2025-04-20', 'anthropic-version': '2023-06-01'}
+    try:
+      with urllib.request.urlopen(urllib.request.Request(os.environ.get('ANTHROPIC_BASE_URL', 'https://api.anthropic.com') + '/v1/models?limit=1', headers=heads), timeout=5) as got:
+        number = got.headers.get('anthropic-organization-id') or ''
+    except urllib.error.HTTPError as no:
+      if no.code == 401:
+        raise Fault(SIGNED_OUT, 'Claude refuses the token of %s: make another with `claude setup-token`' % account['name'])
+      number = ''
+    except OSError:
+      number = ''
+    if not number:
+      return known if known.get('mark') == mark else {'org': ''}  # with no mark or an old one, so the next one asks again
+    login = self.login({})
+    return {'mark': mark, 'at': time.time(), 'org': login.get('orgName') or '' if login.get('orgId') == number and login.get('loggedIn') else ''}
 
   def token(self, account, say=None):
     """The token of an account, read once, since a keychain can ask the person each time."""

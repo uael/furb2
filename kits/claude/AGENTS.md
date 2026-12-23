@@ -15,6 +15,10 @@ here and 3.1 s in Pi (medians of 10), and each ask wrote about 1,060 tokens to t
 back. The first request had 1,830 tokens more in Pi. Both read all of the past from the cache, also after a kill. A kill in the middle of a
 reply lost it in Pi, and here the job goes on. `HISTORY` in `kits/claude/try.py` names each old fault and what shows that it is gone.
 
+What the kit counts is what the API says. On 618 replies of one session `total_cost_usd` was the price of the four numbers of `done` to $0.00002, so no request stayed unseen, and a proxy between showed one request
+for each process, with every write in the cache of 5 minutes. A read costs 1/25 of a write with Opus and Sonnet, and 2/25 with Haiku. The longest rest that still found its cache was 259 s, the shortest that lost it 328 s.
+To put a proxy there, copy the program and set `ANTHROPIC_BASE_URL` after `CLEAN` in `environment()`, which drops the one of the person. Ask the proxy for `accept-encoding: identity`, and keep the headers out of what it writes, since one holds the token.
+
 The cache is asked for 5 minutes: on 12,580 replies of three real records an hour cost 457 M of input, 5 minutes 412 M, and 5 minutes with
 a compaction of each agent at rest from 150,000 tokens on 383 M.
 
@@ -22,6 +26,11 @@ a compaction of each agent at rest from 150,000 tokens on 383 M.
 
 A limit is told by its words alone, since Claude gives a busy host and an account with no money left the same status, 429: each form that Claude Code can say, such as a usage limit, a spend limit or no credits left, stands in
 `CLASSES` (90). Refused: each 429 as a limit (30), since a busy host would park a good account.
+In `limits.json` the time in `until` is at most half an hour on, since a full account is tried again so soon. When it really opens stands in `windows`: show that one to a person.
+`window.py` reads these files below `~/.local/state`, whatever `XDG_STATE_HOME` says. So a scenario that writes limits names its files as the third part of its entry in `WINDOWS`, and gets a `HOME` of its own.
+`try.py` runs on the `python3` of macOS, 3.9, and plays `window.py` too, so that file has no `match`. `try.py window` plays it alone in 0.3 s, and the whole takes 45 s.
+To see it by `check/eye.py`, give that a `HOME` with `.cache/furb-v2` linked, the files of the accounts, and a stand-in named `claude` first on the `PATH`, with `UV_CACHE_DIR` and `UV_PYTHON_INSTALL_DIR` at the real ones and `ANTHROPIC_BASE_URL` at a closed port.
+These files are shared by each build that runs, and one that is half written in this tree runs too. So a new form gets a file of a new name, as `payer.json` beside `who.json`: a build before failed on the key that it missed.
 
 When an open conversation leaves the account that has it in its cache:
 
@@ -46,6 +55,16 @@ A person or an agent switches the account with `/account NAME`, and `/account` s
 It adds an account with the file of its token, since the first screen offers that when the login is full. The verb stands below what a model reads at its start, and
 one line above names it: 16 tokens in place of 110. A reply says who gave it and why those before it did not, and the window says it in one line where that changed (84): a line
 of the agent (50) would stand in the past of the model and cost each later request, and the foot alone (20) says no reason.
+
+What a person sees of it is a list in the window, `/account` or a press on the shares in the foot, by the names that he gave:
+
+| Option | Weight | Why |
+|---|---|---|
+| **A view of `window.py` from the settings and the files of the limits** | 88 | It opens at once, costs no reply, asks nobody, and shows what another session used too. A press sends the command of `agent.py`, so one place changes the order. |
+| The words of `account()` as an answer in the talk | 50 | No bar, no order to see, old after a minute. An agent still gets them. |
+| A look that asks Claude for each account | 20 | It spends what it measures. |
+
+The number of an organization is told to nobody, and its name only when the login names it.
 
 ## What proved false
 

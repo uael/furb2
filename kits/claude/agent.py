@@ -7,6 +7,7 @@ import json as _json, shlex as _shlex
 async def account(name="", token=""):
   """Say what each account of Claude has left and when it opens, or put one first: it is tried now, and the others come after it. With the file of a token it is added."""
   own = [{**one, "name": one.get("name") or f"account {n}"} for n, one in enumerate(settings.get("accounts") or [{"name": "login"}], 1)]
+  if token and any(one["name"] == f"{name} {token}" for one in own): name, token = f"{name} {token}", ""  # a name of two words
   first = [{"name": name, "token": {"file": token}}] if token else [one for one in own if one["name"] == name]
   if name and not first: raise Refused(f"no account of Claude has the name {name}. Here are {', '.join(one['name'] for one in own)}. To add one, make its token with `claude setup-token`, put it in a file and say /account {name} FILE")
   now = {"order": settings.get("order"), "accounts": own}
@@ -15,7 +16,7 @@ async def account(name="", token=""):
   if changed := [k for k in new if new[k] != now[k]]:
     for k in changed: await config(f"kits.claude.{k}", new[k])  # _other hears of it
   elif name: _returns(settings.get("fallback"))  # what waits for a limit looks each second whether it is gone
-  return f"{name} goes first now.\n" * bool(name) + said.strip()
+  return f"{name} goes first now.\n" * bool(name) + (said.strip().split("\n")[0] if name else said.strip())
 
 @on("done")
 def _full(id, value=None, error=None):

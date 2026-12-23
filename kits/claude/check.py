@@ -1,5 +1,5 @@
 """At the limit of every account the other model goes on, and the first one comes back after the reset, unless somebody took a third."""
-import json
+import hashlib, json
 
 PLANTS = [
   ("the model before never comes back", "elif back and now > back[1]", "elif False"),
@@ -68,3 +68,18 @@ def switches(texts, Walk):
 
 LINES = {"/account b ~/b.token": {"name": "b", "token": "~/b.token"}}
 SCENES = {"an account is put first": switches, "a limit with another model": falls, "another account while a reply waits": joins}
+
+def lists(w):
+  """/account in the window shows each account by the name that its person gave, with a bar for each limit, and a press puts one first."""
+  toml = w.base / "home/furb.toml"
+  toml.write_text(toml.read_text() + 'kits.claude.order = "list"\nkits.claude.accounts = [{ name = "work", token = { file = "~/work" } }, { name = "spare", token = { file = "~/spare" } }]\n')
+  w.until("● script"); w.until("work 5h 100%"); w.type("/account\r")
+  w.until(r"1  work  Acme .*full until"); w.until("━ 100% used"); w.until(r"2  spare .*answers next"); w.until("━  12% used")
+  w.press(*w.find("2  spare")); w.until(r"1  spare .*answers next"); w.until(r"2  work ")
+  assert 'order = "list"' in (said := toml.read_text()) and said.index('"spare"') < said.index('"work"'), said
+  assert "organization" not in w.text() and "n1" not in w.text(), w.text()
+  w.type("\x1b"); w.until("What shall we do|goes first now")
+
+kept = lambda name, used, org, why="": {f".local/state/furb/claude/accounts/{name}/limits.json": json.dumps({"resets": 4e9, "until": {"all": 4e9} if why else {}, "why": why, "windows": {"five_hour": [used, 4e9], "seven_day": [0.12, 4e9]}}),
+  f".local/state/furb/claude/accounts/{name}/payer.json": json.dumps({"org": org, "at": 4e9, "mark": hashlib.sha256(name.encode()).hexdigest()[:16]}), name: name}
+WINDOWS = {"accounts": ('say("heard")', lists, {**kept("work", 1, "Acme", "at its limit until Thu 14:00"), **kept("spare", 0.3, "")})}

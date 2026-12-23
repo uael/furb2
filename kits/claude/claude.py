@@ -285,7 +285,7 @@ def main():
       payer, begun = Beside(lambda: accounts.who(account)), accounts.first(name, say)
       with open('last.jsonl') as last, open('claude.err', 'w') as err:
         child = subprocess.Popen(words, stdin=last, stdout=subprocess.PIPE, stderr=err, env=env)
-      paid = lambda used, wait: dict(used, plan=name not in accounts.billed, who=payer.within(wait) or name)
+      paid = lambda used, wait: dict(used, plan=name not in accounts.billed, who=payer.within(wait) or called(name))
       done, thought = listen(child, reply, settings, lambda info: accounts.told(name, info), lambda used: say(spent=paid(used, 0)) or tidy(begun))
       say(done=dict(paid(done, 2), passed=accounts.passed(name)))
       return tidy(lambda: accounts.held(name, dict(thought, beside=beside) if thought['blocks'] else None, thought.get('by')))
@@ -341,6 +341,8 @@ def show(name=None):
       return '%s: %s' % (accounts.who(one), accounts.stands(one['name']))
     except Fault as no:
       return '%s: %s' % (called(one['name']), no)
+    except Exception as no:  # one that cannot be told costs its own line alone
+      return '%s: what is known of it cannot be read (%s: %s)' % (called(one['name']), type(no).__name__, no)
   with ThreadPoolExecutor() as pool:  # each asks who pays
     print(*pool.map(told, accounts.line()), sep='\n')
 

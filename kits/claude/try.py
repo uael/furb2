@@ -8,7 +8,7 @@ Each case has the lines that must come out, and a fault that is planted in a cop
 # when = "after"
 # reads = []
 # ///
-import base64, glob, hashlib, http.server, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, types
+import base64, functools, glob, hashlib, http.server, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, types
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -28,7 +28,7 @@ WORDS = {
 THOUGHT = {'type': 'thinking', 'thinking': '', 'signature': 'c2lnbmVk'}
 LOGIN = {'loggedIn': True, 'email': 'ada@x.org', 'orgName': 'Acme', 'orgId': 'n1'}
 NUMBERS = {'secret-a': 'n1', 'secret-b': 'n2345678-9'}  # the organization of each token, as the API gives it
-PAYERS = 'login (ada@x.org, Acme)', 'a (Acme)', 'b (organization n2345678)'
+PAYERS = 'Claude (ada@x.org, Acme)', 'a (Acme)', 'b'
 A, B = {'name': 'a', 'token': {'env': 'TOKEN_A'}}, {'name': 'b', 'token': {'env': 'TOKEN_B'}}
 
 
@@ -260,6 +260,11 @@ class Api(http.server.BaseHTTPRequestHandler):
 
 def payers(folder, program):
   """What is wrong with who is said to answer before anybody asks, or nothing."""
+  older = os.path.join(folder, 'who/furb/claude/accounts/b/who.json')
+  os.makedirs(os.path.dirname(older))
+  with open(older, 'w') as file:
+    file.write('{"at": 0}')  # of a build before, which reads it beside this one
+
   def told(accounts, **more):
     env = dict(os.environ, XDG_STATE_HOME=os.path.join(folder, 'who'), TOKEN_A='secret-a', TOKEN_B='secret-b', **more)
     said = json.dumps({'models': ['opus', 'haiku'], 'settings': dict(SETTINGS, accounts=accounts, command=[sys.executable, os.path.abspath(__file__), 'play', 'pieces'])})
@@ -270,6 +275,7 @@ def payers(folder, program):
     got = told(accounts, **env) if not env else told_with(told, accounts, env)
     if not got or got['who'] != who or (why or '') not in (got['why'] or '') or bool(why) != bool(got['why']):
       return '%s answer as %s' % ([one['name'] for one in accounts], got)
+  return read(*os.path.split(older)) != '{"at": 0}' and 'the file of a build before was written over'
 
 
 def left(folder, program):
@@ -291,9 +297,27 @@ def left(folder, program):
   a, b, c = 'at its limit until X. It is tried again %s; ' % hour(now + 900), 'at its limit for opus. It is tried again %s; 5 h 100%% left' % hour(now + 60), 'c: no token in env NOT_SET'
   wants = [(('list',), [a + windows, b, c]), (('reset',), [c, b, a + windows]), (('list', 'a'), [windows, b, c]), (('list',), [windows, b, c])]
   for how, want in wants:
-    got = [re.sub(r'^(a|b) \(.*?\): ', '', line) for line in says(*how)]
+    got = [re.sub(r'^(a|b)( \([^)]*\))?: ', '', line) for line in says(*how)]
     if got != want:
       return '%s says %s and not %s' % (how, got, want)
+
+
+def doors(source, **more):
+  """The names of window.py, with what stands in for the doors of the window. A widget is a list of the rows that it shows."""
+  bare = lambda *_: lambda part: part
+  flat = lambda x: x if isinstance(x, str) else ''.join(map(flat, x[:1] if len(x) in (2, 3) and all(isinstance(one, str) for one in x) else x)) if x else ''
+  space = dict(dict.fromkeys(('wrap', 'click', 'tip', 'wheel', 'on'), bare), command=lambda part: part, state=lambda name, **first: types.SimpleNamespace(**first), functools=functools,
+    types=types, re=re, json=json, time=types.SimpleNamespace(strftime=time.strftime, localtime=time.gmtime), dialogs=[], agents={}, again=lambda wait: None, calls={},
+    view=types.SimpleNamespace(agent='main'), pieces=lambda x: [[x, '']] if isinstance(x, str) else [list(one) for one in x], paged=lambda x: x, middle=lambda x: [],
+    text=lambda *said, lead='', right='', **_: [flat(lead) + flat(said) + (' |' + flat(right) if flat(right).strip() else '')],
+    column=lambda *rows: [row for one in rows for row in (one if isinstance(one, list) else [one])])
+  space.update(more)
+  exec(source, space)
+  return space
+
+
+def keyed(accounts, **more):
+  return {'keys': [{'key': 'kits.claude.' + key, 'value': value} for key, value in dict(more, accounts=[{'name': name} for name in accounts]).items()]}
 
 
 def feed(source):
@@ -302,12 +326,64 @@ def feed(source):
   for row, (agent, told) in enumerate([('m', {'who': 'a (x)', 'passed': ''}), ('n', {'who': 'c', 'passed': ''}), ('m', {'who': 'a (x)', 'passed': ''}), ('m', {'who': 'b (y)', 'passed': 'a is at its limit'}),
       ('m', {'who': 'other'}), ('m', {'who': 'b', 'passed': 'a is at its limit'}), ('m', {'who': 'a (x)', 'passed': ''}), ('k', {'who': 'b', 'passed': 'a is shut'})]):
     calls[agent, row] = types.SimpleNamespace(agent=agent, name='reply%d' % (9 + row), kind='reply', value=['', 1, told])
-  space = {'wrap': lambda name: lambda part: part, 'calls': calls, 're': re, 'text': lambda said, **_: said[0], 'column': lambda *rows: rows[1]}
-  exec(source, space)
+  space = doors(source, calls=calls, text=lambda said, **_: said[0], column=lambda *rows: rows[1])
   got = [space['moved']('', types.SimpleNamespace(call=a, key=a.name)) for a in calls.values()]
   free = 'a answers from here on: it comes first of the accounts that are free'
   want = ['', '', '', 'b answers from here on: a is at its limit', '', '', free, 'b answers from here on: a is shut']
   return got != want and 'the feed says %s and not %s' % (got, want)
+
+
+KNOWN = {  # what the files of an account hold, at 1e6: Monday 13:46
+  'a': {'limits': {'resets': 1015200, 'until': {'all': 1000900}, 'why': 'at its limit until Mon 18:00', 'windows': {'five_hour': [1, 1015200], 'seven_day': [0.25, 1090000]}}, 'payer': {'org': 'Acme'}},
+  'b': {'payer': {'out': 'no token in file ~/b'}},
+  'c': {'limits': {'resets': 1000009, 'until': {'opus': 1000060}, 'why': 'at its limit: You are out of credits', 'windows': {'five_hour': [0.62, 999999], 'seven_day': [0.85, 1080000]}}},
+  'd': {}, 'e': {'limits': {'until': 5}},
+}
+LEFT = ['     5 h   <bad ' + '━' * 14 + '><bad  100% used>  resets Mon 18:00', '     week  ' + '━' * 4 + '─' * 10 + '  25% used  resets Tue 14:46']
+SPENT = ['     5 h   ' + '─' * 14 + '   0% used  is whole again', '     week  <warn ' + '━' * 12 + '>──<warn   85% used>  resets Tue 12:00', '     You are out of credits']
+NEW = '     Its limits come with its first answer.'
+LISTS = [  # the accounts, their order, the model, who gave the last answer, more settings, and the rows without the head and the last one
+  ('ab', 'list', 'opus/high', 'a (Acme)', {}, ['<warn a opens first, Mon 18:00. The work goes on by itself then.>', '', '  1  a  Acme |  <bad full until Mon 18:00>   gave the last answer', *LEFT, '', '  2  b |  <bad signed out>', '     no token in file ~/b']),
+  ('a', 'list', 'opus', None, {'fallback': 'other/x'}, ['<warn a opens first, Mon 18:00. other/x answers until then.>', '', '  1  a  Acme |  <bad full until Mon 18:00>', *LEFT]),
+  ('b', 'list', 'opus', None, {}, ['<warn None can answer before you sign in.>', '', '  1  b |  <bad signed out>', '     no token in file ~/b']),
+  ('ac', 'reset', 'sonnet', 'c', {}, ['', '  1  c |  <warn full for opus, tried again Mon 13:47>   <accent answers now>', *SPENT, '', '  2  a  Acme |  <bad full until Mon 18:00>', *LEFT]),
+  ('dc', 'list', 'haiku', 'c', {}, ['', '  1  d |  <accent answers next>', NEW, '', '  2  c |  <warn full for opus, tried again Mon 13:47>   gave the last answer', *SPENT]),
+  ('cd', 'list', 'opus', 'other', {}, ['', '  1  c |  <bad full for opus, tried again Mon 13:47>', *SPENT, '', '  2  d |  <accent answers next>', NEW]),
+]
+
+
+def listed(source):
+  """What is wrong with /account of the window, or nothing."""
+  def marked(x):
+    if isinstance(x, str) or not x:
+      return x or ''
+    if isinstance(x, list):
+      return ''.join(map(marked, x))
+    return x[0].replace('━', '─') if x[1] == 'line' else '<%s %s>' % (x[1], x[0]) if x[0] and x[1] in ('bad', 'warn', 'accent') else x[0]
+
+  def play(names, order, model='opus', last=None, high=40, **more):
+    files = [('/x/%s/%s.json' % (name, part), json.dumps(known)) for name in names for part, known in KNOWN[name].items()] + [('/x/a/other.json', '{"wind')]
+    space = doors(source, look=lambda **what: files, agents={'main': {'who': last, 'model': model}}, sent=[], notice=lambda *said: None, state=lambda name, **first: types.SimpleNamespace(**first, text=''),
+      text=lambda *said, lead='', right=(), **_: [marked(lead) + ''.join(map(marked, said)) + ' |' * bool(marked(right).strip()) + marked(right)],
+      me=types.SimpleNamespace(now=1e6, width=60, height=high, offset=0, tip=None, config=keyed(names, order=order, **more)))
+    space.update(send=lambda **said: space['sent'].append(said))
+    space['account']()
+    return space
+  for names, order, model, last, more, want in LISTS:
+    got = play(names, order, model, last, **more)['listed']('the talk')
+    got = got[1:-2]  # the last row and the air below it
+    if got != want + ['']:
+      return 'of %s it shows\n%s\nand not\n%s' % (names, '\n'.join(got), '\n'.join(want))
+  space = play('acd', 'list', high=15)
+  for _ in range(5):
+    space['panel']('down')
+  if 'Add an account' not in ''.join(space['listed']('')) or len(space['listed']('')) > 9:
+    return 'the chosen row is not on a low screen: %s' % space['listed']('')
+  space['panel']('up'), space['panel']('enter'), space['account']('a', '~/new.token')
+  if space['sent'] != [{'command': '/account d', 'to': 'main'}, {'command': '/account a ~/new.token', 'to': 'main'}]:
+    return 'a press says %s' % space['sent']
+  space['panel']('esc')
+  return space['listed']('the talk') != 'the talk' and 'esc does not close it'
 
 
 def offers(folder, program):
@@ -477,11 +553,11 @@ def wrong(folder, program, case):
 
 
 FEET = [  # width, the share used of each window of a and of b, whether the week of b was reset since, and what stands at the right
-  (120, (0.12, 0.01), None, False, '  a 5h 12% week 1% '),
+  (120, (0.12, 0.01), None, False, '  a 5h 12% week 1%'),
   (90, (0.12, 0.01), None, False, ''),
-  (90, (0.12, 0.85), None, False, '  a 5h 12% week 85% '),
-  (120, (0.12, 0.01), (0.2, 0.99), False, '  a 5h 12% week 1%  b 5h 20% week 99% until Tue 00:16 '),
-  (130, (0.12, 0.01), (0.2, 0.99), True, '  a 5h 12% week 0%  b 5h 20% week 0% '),
+  (90, (0.12, 0.85), None, False, '  a week 85%'),
+  (120, (0.12, 0.01), (0.2, 0.99), False, '  a 5h 12% week 1%  b week 99% until Tue 00:16'),
+  (130, (0.12, 0.01), (0.2, 0.99), True, '  a 5h 12% week 0%  b 5h 20% week 0%'),
 ]
 
 
@@ -491,17 +567,48 @@ def foot(source):
     now, ends = 1e6, [1015200 + 2160, 900000 if reset else 1036800 + 960]
     kept = {'~/s/accounts/%s/limits.json' % name: json.dumps({'windows': dict(zip(('five_hour', 'seven_day'), zip(used, ends)))}) for name, used in (('a', a), ('b', b)) if used}
     kept['~/s/accounts/c/limits.json'] = '{"windo'  # cut by `most`
-    clock = types.SimpleNamespace(strftime=time.strftime, localtime=time.gmtime)
-    pieces = lambda x: [[x, '']] if isinstance(x, str) else [list(one) for one in x]
-    space = {'wrap': lambda name: lambda part: part, 'look': lambda **what: list(kept.items()), 'pieces': pieces, 'json': json, 'time': clock,
-      'me': types.SimpleNamespace(now=now, width=wide, offset=0)}
-    exec(source, space)
-    got = ''.join(said for said, _ in space['limits'](['t', {}, []])[1].get('right', []))
+    space = doors(source, look=lambda **what: list(kept.items()), text=lambda *said, **o: ['t', o, [one for one in said if one]], row=lambda *said: ['r', {}, list(said)],
+      me=types.SimpleNamespace(now=now, width=wide, offset=0, config=keyed('abc', order='list')))
+    keys = [['t', {}, [('enter', ''), (' sends   ', '')]] for _ in range(6)]
+    row = space['limits'](['r', {}, keys + [['t', {}, []]]])[2]
+    got = ''.join(one[0] for one in row[-2][2]) if row[-1][2] else ''
+    if sum(len(one[0]) for each in row for one in each[2]) > wide or len(row) < 5:
+      return 'at %s columns the foot is wider than the window, or lost its keys: %s' % (wide, row)
     if got != want:
       return 'at %s columns the foot shows %r and not %r' % (wide, got, want)
 
 
+def window(shown):
+  """What is wrong with what window.py shows, each part with its planted faults. `try.py window` plays these alone, in under a second."""
+  failed = []
+  bad = foot(shown)
+  bad and failed.append('foot: ' + bad)
+  for old, new in ('(0 if ends < me.now else share, ends)', '(share, ends)'), ('most < 0.8 and ', ''), ('    except ValueError: continue', '    except KeyError: continue'), ('* (share >= 0.95)', '* False'):
+    try:
+      seen = old in shown and foot(shown.replace(old, new))
+    except ValueError:
+      seen = True
+    seen or failed.append('foot: the planted fault %r was not seen' % new)
+  for old, new in (('', ''), ('min(bar, max(share > 0, round(bar * share)))', 'bar'), ('if last in free and given("order") != "list" else', 'if last in free else'), ('key=lambda a: a.resets)', 'key=lambda a: 0)'),
+      (' or who.get("out"))', ')'), ('while own.first < here and', 'while False and'), ('"warn" if share >= 0.8', '"dim" if share >= 0.8'), ('if of in ("all", model)', 'if of == "all"'), ('0 if ends < me.now else share', 'share')):
+    try:
+      bad = (not old or old in shown) and listed(shown.replace(old, new) if old else shown)
+    except Exception as no:
+      bad = not old and '%s: %s' % (type(no).__name__, no)
+    if bool(bad) != bool(old):
+      failed.append('the list: %s' % (bad or 'the planted fault %r was not seen' % new))
+  for old, new in ('', ''), ('name == payers.get(i.key) or ', ''), ('c.agent == a.agent and ', ''), (' and row(c) < row(a)', ''), ('told["passed"]) if "passed" in told', 'told.get("passed", "")) if told'), (' or not why and i.key not in payers', ''):
+    bad = (not old or old in shown) and feed(shown.replace(old, new) if old else shown)
+    if bool(bad) != bool(old):
+      failed.append('feed: %s' % (bad or 'the planted fault %r was not seen' % new))
+  return failed
+
+
 def main():
+  if sys.argv[1:] == ['window']:
+    failed = window(read(HERE, 'window.py'))
+    print('the foot, the list and the feed, each with its planted faults, %d wrong' % len(failed), *failed, sep='\n')
+    sys.exit(bool(failed))
   server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Api)
   threading.Thread(target=server.serve_forever, daemon=True).start()
   os.environ['ANTHROPIC_BASE_URL'] = 'http://127.0.0.1:%d' % server.server_port
@@ -548,14 +655,7 @@ def main():
       bad = offers(folder, os.path.join(folder, 'claude.py'))
       if bool(bad) != bool(old):
         failed.append('the first screen: %s' % (bad or 'the planted fault %r was not seen' % new))
-  bad = foot(shown)
-  bad and failed.append('foot: ' + bad)
-  for old, new in ('0 if resets < me.now else used', 'used'), ('most < 0.8 and ', ''), ('    except ValueError: continue', '    except KeyError: continue'), ('if used[kind] >= 0.95 else ""', 'if False else ""'):
-    try:
-      seen = old in shown and foot(shown.replace(old, new))
-    except ValueError:
-      seen = True
-    seen or failed.append('foot: the planted fault %r was not seen' % new)
+  failed += window(shown)
   for old, new in ('', ''), ('until={}, why', 'why'), ("self.settings['order'] == 'reset' else 0)", "False else 0)"), ('* (ends > time.time())', ''), ("' for ' + ' and '.join(shut)", "''"):
     with tempfile.TemporaryDirectory() as folder:
       for name, text in sources.items():
@@ -564,17 +664,13 @@ def main():
       bad = left(folder, os.path.join(folder, 'claude.py'))
       if bool(bad) != bool(old):
         failed.append('accounts: %s' % (bad or 'the planted fault %r was not seen' % new))
-  for old, new in ('', ''), ('name == payers.get(i.key) or ', ''), ('c.agent == a.agent and ', ''), (' and row(c) < row(a)', ''), ('told["passed"]) if "passed" in told', 'told.get("passed", "")) if told'), (' or not why and i.key not in payers', ''):
-    bad = (not old or old in shown) and feed(shown.replace(old, new) if old else shown)
-    if bool(bad) != bool(old):
-      failed.append('feed: %s' % (bad or 'the planted fault %r was not seen' % new))
   here = shutil.which('claude')
   if here:
     sys.path.insert(0, HERE)
     sys.dont_write_bytecode = True
     import wire
     failed += wire.check()
-  print('%d cases, the foot, the feed, the state of the accounts%s, each with a planted fault, %d wrong' % (len(CASES), ' and the Claude Code of this machine' if here else ', no Claude Code here', len(failed)), *failed, sep='\n')
+  print('%d cases, the foot, the feed, the list, the state of the accounts%s, each with a planted fault, %d wrong' % (len(CASES), ' and the Claude Code of this machine' if here else ', no Claude Code here', len(failed)), *failed, sep='\n')
   sys.exit(bool(failed))
 
 
