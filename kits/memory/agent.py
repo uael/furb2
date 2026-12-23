@@ -1,11 +1,15 @@
-"""memory: the AGENTS.md, CLAUDE.md and their .local.md of each folder where you work and of those above come by themselves, and what changes in them. A write in a folder whose file you have not read is refused once."""
+"""memory: the AGENTS.md, CLAUDE.md and their .local.md of this folder and of those above come by themselves, and what changes in them. Of a folder below, a look names them and your first change there brings them: a write before that is refused once."""
 # What follows is in no text that you read at your start. await read("furb:kits/memory/agent.py", span()) shows it.
 import hashlib as _hashlib, itertools as _itertools, os as _os, pathlib as _pathlib
 _FILES = "AGENTS", "CLAUDE", "AGENTS.local", "CLAUDE.local"
 _AT = re.compile(r"(?:^|(?<=[\s(]))@((?:~/|\.{0,2}/)?[\w-][\w./-]*[\w-])", re.M)
 # seen: the newest text of each file. homes: the files of the folders below, so that a step there is known at once. brought: each file that another one imports, with the folder of that one.
-# tops: each folder, with why its files outlive a compaction. up: it is above, or of the person. own: this agent works there. wrote: it changed something there. An empty word is a folder where it only looked.
+# tops: each folder whose files it was given, with why. up: it is above, or of the person. own: this agent works there. wrote: it changed something there. An empty word is one of before the last compaction.
 _seen, _homes, _tops, _brought = vars(me).setdefault("rules", ({}, {}, {}, {}))
+# named: the folders whose files one line named since the last compaction. roots: each folder with files of its own, and whether it is a copy of this project.
+_told_of, _roots = vars(me).setdefault("rules_named", (set(), {}))
+# What changes a file in a command: the program that a part of it begins with. A file that takes an output is found by its sign.
+_CHANGES = re.compile(r"\s*(?:sudo\s+)?(?:sed\s+(?:-\S+\s+)*-i|perl\s+-\S*i|tee|mv|rm|patch|git\s+(?:-C\s+\S+\s+)?(?:mv|rm|add|commit|apply))\b")
 # A program that a command starts by its path. To run it is no work in its folder.
 _RUNS = re.compile(r"(?<![^\s;&|(])([^\s;&|(]*\b(?:python[\d.]*|uv run|node|bun|deno run|ruby|perl|bash|zsh|sh)(?:\s+-\S+)*)\s+(?=[^\s;&|]*/)[^\s;&|-][^\s;&|]*")
 _order, _last = _itertools.count(1), {}  # two looks can run at once, so each text has the number of the look that asked for it
@@ -13,8 +17,15 @@ _order, _last = _itertools.count(1), {}  # two looks can run at once, so each te
 def _find(paths, known=None, most=0, first=True): return call("files", paths, known or {}, most, ".", before_reply=first)  # each path counts from the folder of the session, wherever this agent works
 def _named(tops): return [path for top in tops for name in _FILES if not _left_out(path := f"{top}/{name}.md")]
 def _left_out(path):
-  """Whether the settings say that this file speaks to somebody else."""
-  return any(f"/{path}".endswith(f"/{one.removeprefix('./')}") for one in settings["without"])
+  """Whether this file speaks to somebody else: the settings say so, or it is the ledger of a folder that another agent owns."""
+  return any(f"/{path}".endswith(f"/{one.removeprefix('./')}") for one in settings["without"]) or path.endswith(".local.md") and _tops.get(_top(path)) not in ("up", "own") and not _mine(_top(path))
+def _mine(top):
+  """Whether no other agent owns a folder, as the kit team knows it."""
+  one = "team" in kits and kits["team"]._owner(top)
+  return not one or one["name"] == kits["team"]._me()
+def _keeps(top):
+  """Whether the files of a folder outlive the next compaction."""
+  return (why := _tops.get(top, "up")) in ("up", "own") or why == "wrote" and _mine(top)
 def _top(path): return path.rpartition("/")[0]
 def _folders(path, cwd="."):
   """Each folder above a path, and the path itself when it can be one."""
@@ -25,14 +36,14 @@ def _holds(path):
   """Whether the part that gave a file whole still stands."""
   return bool(_stood.get(path)) and any(t is _stood[path][0][0] for t in history + inbox)
 
-def _copied(path, text):
-  """Whether this is a file that the agent holds, in a copy of its folder that it made for a try, in the folder of its own for such things. Another project there is none."""
-  own = re.search(rf"/sessions/[^/]+/{re.escape(me.name)}/tmp(/.*)", path)
-  return bool(own) and any(own[1].endswith(f"/{one.removeprefix('./')}") and text.partition("\n")[0] == held.partition("\n")[0] and _holds(one) for one, held in _seen.items() if one != path)
+def _copies(heads):
+  """Whether a folder with these files is a copy of this project, such as one for a try: its own file begins as that of the project."""
+  first = lambda text: (text or "").partition("\n")[0]
+  return any(first(text) and first(text) == first(_seen.get(f"./{path.rpartition('/')[2]}")) for path, text in heads.items())
 
 def _unread(path):
   """Whether a file binds of which this agent read nothing: nobody looked yet, or its text waits for the next turn. A change of one that it read holds no write, since it often made that change itself."""
-  stands = lambda turns: any(name.removeprefix("from ") == path for name, _ in turns)
+  stands = lambda turns: any(name.removeprefix("from ") == path or f"{path}, " in text and re.search(rf"(?m)^{re.escape(path)}, (\d+) of \1 lines$", text) for name, text in turns)
   return path in _homes and (_top(path) not in _tops or path not in _last or stands(inbox)) and not stands(history)
 
 def _ours_here():
@@ -43,24 +54,49 @@ def _files(top): return _named([top]) + [path for path, by in _brought.items() i
 
 @on("ask", "message")
 async def look(*words):
-  """Tell what you lack, of all folders."""
-  if str(words[1:2])[2:3] == "@": return
+  """Tell what you lack, of the folders whose files you were given."""
+  if str(words[1:2])[2:3] == "@" or _bare(): return
   me.looked, me.stood = loop().time(), me.cwd
   for top in [top for top, why in _tops.items() if why == "own"]: _tops[top] = ""
-  _tops.update(dict.fromkeys(_folders(me.cwd), "own"))
+  _tops.update(dict.fromkeys(await _works_in(), "own"))
   below = _below(False)
-  await _tell([*_tops])
-  await below
+  await _tell([top for top, why in _tops.items() if why or any(map(_holds, _files(top)))])
+  await _homed(await below, False)
+
+def _bare():
+  """Whether this agent answers from what it is sent alone, and took no step in a folder yet."""
+  return bool(me.given.get("bare")) and not getattr(me, "worked", False)
 
 def _below(first):
-  """Note the files of the folders below, so that a step there is known at once. A look into a folder of many repositories takes some tenths of a second, so only the first one holds a reply."""
-  a = _find([f"{deep}{name}.md" for deep in ("*/", "*/*/", "*/*/*/") for name in _FILES], most=1, first=first)
-  a.add_done_callback(lambda _: a.cancelled() or a.exception() or (_homes.clear(), _homes.update({path: True for path, _ in a.result() if not _left_out(path)})))
-  return a
+  """Look for the files of the folders below. In a folder of many repositories that takes some tenths of a second, so only the first look holds a reply."""
+  return _find([f"{deep}{name}.md" for deep in ("*/", "*/*/", "*/*/*/") for name in _FILES], most=1, first=first)
+
+async def _works_in():
+  """The folders of this agent. One that works in a copy of the project works in what it is a copy of."""
+  tops = _folders(me.cwd)
+  root = me.cwd[:1] in "/~." and await _copy_in(tops)
+  return _folders(me.cwd[len(root) + 1:] or ".") if root else tops
+
+async def _copy_in(tops, heads=None):
+  """The nearest of these folders that is a copy of this project."""
+  if heads is None and tops[-1:] != ["."]: heads = dict(await _find(_named(tops), most=200))
+  root = next((top for top in reversed(tops) if top != "." and _copies({path: (heads or {}).get(path) for path in _named([top])})), None)
+  if root: _roots[root] = True
+  return root
+
+async def _homed(there, first):
+  """Note them, so that a step there is known at once, but none of a copy of this project, such as a build keeps."""
+  names = {path for path, _ in there}
+  if new := [top for top in sorted(set(map(_top, names))) if top not in _roots and top[0] not in "/~"]:
+    heads = dict(await _find(_named(new), most=200, first=first))
+    _roots.update({top: _copies({path: heads.get(path) for path in _named([top])}) for top in new})
+  _homes.clear()
+  _homes.update({path: True for path in sorted(names) if not _left_out(path) and not any(copy and path.startswith(top + "/") for top, copy in _roots.items())})
 
 @on("forget")
 async def _forgot(*_):
-  """A folder where you only looked is let go, and comes again with your next step there. One where you wrote stays over one compaction."""
+  """Of the folders below, one that you own and where you wrote stays over one compaction. All others are let go, and your next step there names or brings their files."""
+  _told_of.clear()
   for top, why in [*_tops.items()]:
     if why in ("up", "own"): continue
     _tops[top] = ""
@@ -73,29 +109,64 @@ async def _forgot(*_):
 @on("created", "kit", "back")
 async def look_above(*_):
   """The folders above are looked for by their real names, and those below by a look that holds the first reply."""
-  _tops.update({"~/.agents": "up", "~/.claude": "up", **dict.fromkeys(_folders(me.cwd), "own")})
+  if _bare(): return
+  _tops.update(({} if me.given.get("bare") else {"~/.agents": "up", "~/.claude": "up"}) | dict.fromkeys(await _works_in(), "own"))
   below = _below(True)
-  await _tell([*_tops], up=12)
-  await below
+  await _tell([top for top, why in _tops.items() if why or any(map(_holds, _files(top)))], up=12)
+  await _homed(await below, True)
 
 @on("call")
 def follow(kind, *words):
-  """A step brings the files of the folder where it works. What a kit does for itself is no work of yours."""
+  """A look into a folder names its files in one line, and a change there brings them. What a kit does for itself is no work of yours."""
   if me.cwd != getattr(me, "stood", me.cwd) or kind == "reply" and loop().time() - getattr(me, "looked", 0) > 60: start(look)  # another folder is yours now, or others changed these files while you worked
   a = kind in ("read", "write", "bash") and next((a for a in reversed([*names.values(), *calls.values()]) if isinstance(a, Call) and a.what == (kind, words)), None)  # another kit may have put a call of its own in its place
   if not a or a.kit in kits or kind == "read" and re.match(r"\w+:", words[0]): return  # agent: and furb: are no folders
-  new = _mentions(words[0], words[3]) if kind == "bash" else _folders(words[0], words[1 if kind == "read" else 2])
-  unread = [path for path in _named(new) if _unread(path)]
-  fresh = [top for top in new if top not in _tops]
-  for top in new:
-    if kind == "write" and _tops.get(top) not in ("up", "own"): _tops[top] = "wrote"
+  if _bare(): me.worked = True; return look_above()
+  at = kind != "bash" and _os.path.normpath(_os.path.join(words[1 if kind == "read" else 2], words[0]))
+  if at and (root := next((top for top, copy in _roots.items() if copy and at.startswith(top + "/")), None)): at = at[len(root) + 1:]  # a step in a copy is one in the folder that it is a copy of
+  if at and at.startswith(("/", "~", "..")): return _far(at, kind == "write")
+  note = at and _os.path.basename(at).removesuffix(".md") in _FILES
+  if note and kind == "read" and a.show: return
+  new = _mentions(words[0], words[3]) if kind == "bash" else [_top(at) or "."] if note and kind == "read" else _folders(at)
+  into = _mentions(_changed(words[0]), words[3], False) if kind == "bash" else new if kind == "write" or note else []
+  unread = [path for path in _named(into) if _unread(path)]
+  fresh = [top for top in into if top not in _tops]
+  for top in into:
+    if kind != "read" and _tops.get(top) not in ("up", "own"): _tops[top] = "wrote"
     _tops.setdefault(top, "")
   if kind == "write" and unread and a.id in calls and a.by and not a.by.who:  # it was decided with no knowledge of them. A call that is stopped in the step that made it never began
     del calls[a.id]
     send("stop", a.id)
-    return _refuse(a, new, unread)
-  for path in [path for top in new if _tops[top] for path in _files(top) if _holds(path)]: stand(path, _stood[path][-1][1])
+    return _refuse(a, into, unread)
+  for path in [path for top in into if _keeps(top) for path in _files(top) if _holds(path)]: stand(path, _stood[path][-1][1])
+  if looked := [top for top in new if top not in _tops and top not in _told_of]: _names(looked, [path for path in _named(looked) if path in _homes])
   if fresh: return _tell(fresh)
+
+def _names(tops, paths):
+  """Say once which files hold in these folders."""
+  _told_of.update(tops)
+  if paths := [path for path in paths if not _holds(path)]: to_inbox("rules", f"{', '.join(paths)} say{'s' * (len(paths) == 1)} how to work there. Before you judge or change something there, await read(path). A change brings them too.")
+
+async def _far(at, changes):
+  """A step outside of this folder. What stands in a copy of this project is that of the project, and of another one its files are named or brought."""
+  tops = [top for top in _folders(at) if top not in _tops and (changes or top not in _told_of)]
+  heads = dict(await _find(_named(tops), most=200)) if tops else {}
+  if root := await _copy_in(tops, heads):
+    tops = _folders(at[len(root) + 1:] or ".")
+    heads = {path: "" for path in _named(tops) if path in _homes}
+  if not changes: return _names([top for top in tops if top not in _tops], [path for path in heads if _top(path) not in _tops])
+  fresh = [top for top in tops if top not in _tops]
+  _tops.update(dict.fromkeys(fresh, "wrote"))
+  if fresh: await _tell(fresh)
+
+def _changed(command):
+  """Of a command the parts that change a file, with each cd before them."""
+  kept = []
+  for part in re.split(r"[;&|\n]+", command):
+    if re.match(r"[\s(]*cd\s", part) or _CHANGES.match(part): kept.append(part)
+    kept += [f"x {to}" for to in re.findall(r">\s*([^\s<>()]+)", part)]
+    if re.match(r"\s*cp\s", part): kept.append(f"x {part.split()[-1]}")
+  return ";".join(kept)
 
 async def _refuse(a, new, unread):
   await _tell(new)
@@ -107,14 +178,15 @@ async def _refuse(a, new, unread):
   a.cancel = lambda msg=None: (b.cancel(msg), Call.cancel(a, msg))[1]
   b.add_done_callback(lambda _: a.done() or (a.cancel() if b.cancelled() else finish(a, None, f"{b.exception()}") if b.exception() else finish(a, b.result())))
 
-def _mentions(command, cwd):
-  """The folders with files of their own that a command names, by a path or as a package. All else that looks like a path is none of them."""
+def _mentions(command, cwd, goes=True):
+  """The folders with files of their own that a command names, by a path or as a package. All else that looks like a path is none of them. goes says whether to go there is enough."""
   tops, found, command = dict.fromkeys(map(_top, _homes)), {}, _RUNS.sub(r"\1", re.sub(r"['\"]", "", command))
   for name in re.findall(r"\s(?:-p|--package|--filter|--workspace)[ =]+([^\s;&|]+)", command): found |= dict.fromkeys(top for top in tops if _top(top) and top.rpartition("/")[2] == name)
   for begins, to, word in re.findall(r"([;&|(]\s*)?(?:(?<![^\s;&|(])(cd|-C)\s+)?([^\s;&|<>()=]+)", ";" + command):
     if not to and (begins or "/" not in word and word not in tops) or "://" in word: continue  # the first word is a program, also when it is a path or a folder has its name
     path = _os.path.normpath(_os.path.join(cwd, word))
     if to == "cd": cwd = path
+    if to and not goes: continue
     found |= dict.fromkeys(top for top in tops if f"/{top}/" in f"/{path}/")
   return [*found]
 
@@ -138,9 +210,9 @@ async def _tell(folders, up=0):
   for path in [*places, *by, *gone]:
     text = _seen[path]
     twin = any(other != path and text == _seen.get(other) and _holds(other) for other in _stood)
-    if _holds(path) or text and not twin and not _copied(path, text) and _AT.sub("", text).strip(): stand(path, text)  # one text under two names is told once, and a file that only names others says nothing itself
+    if _holds(path) or text and not twin and _AT.sub("", text).strip(): stand(path, text)  # one text under two names is told once, and a file that only names others says nothing itself
     else: stays.pop(path, None)  # a copy that lost it reads it under the other name, so no compaction tells it again
-    if not _tops.get(_brought.get(path) or _top(path), "up"): stays.pop(path, None)
+    if not _keeps(_brought.get(path) or _top(path)): stays.pop(path, None)
   for path in gone: _brought.pop(path, None)
 
 async def _newest(paths):

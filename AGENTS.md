@@ -15,7 +15,7 @@ A harness in which each reply of a model is a Python program that runs at once, 
 
 ## How to work here
 
-- What one folder needs stands in its `AGENTS.md`: its invariants, its traps, how it is tested, its decisions. furb gives it to you at your first step there, also by `bash`, with those of the folders above. In another harness, read it yourself. What is private or under way there stands in `AGENTS.local.md` beside it, which git ignores and its owner alone writes.
+- What one folder needs stands in its `AGENTS.md`: its invariants, its traps, how it is tested, its decisions. furb names it at your first look there, and brings it with your first change, together with those of the folders above. Read it before you judge what is there. In another harness, read it yourself. What is private or under way there stands in `AGENTS.local.md` beside it, which git ignores and its owner alone writes.
 - A craft or a procedure stands in a skill. Load the one whose description fits before the first edit, and `design` when you decide something. `$name` in a message loads one in furb, and `.claude/skills` holds them for Claude Code.
 
 | You want to | Do | It takes |
@@ -36,7 +36,7 @@ A harness in which each reply of a model is a Python program that runs at once, 
 - Everyone waits for `cargo xtask check` at each step, so make it faster before you add to it.
 - The first check in a clone puts two hooks in place: one refuses a commit by hand on `main`, the other pushes each commit to `origin` and tells what it broke. In a clone for a try take the remote away first.
 - What a person or a kit sets is TOML: one `furb.toml` of the user, one of a project, `kit.toml` of a kit.
-- **Where a lesson or a rule of this repository goes**: to the first of these that can hold it, and there once. A type or a check. A comment beside the code. The `AGENTS.md` of the folder, for what only the work in that folder needs: here such a file does load where it applies, since furb gives it to each agent at its first look there. A skill, for what several folders need. This file, for what each task needs. Any other Markdown comes back to nobody after a compaction.
+- **Where a lesson or a rule of this repository goes**: to the first of these that can hold it, and there once. A type or a check. A comment beside the code. The `AGENTS.md` of the folder, for what only the work in that folder needs: here such a file does load where it applies, since furb names it at the first look there and brings it with the first change. A skill, for what several folders need. This file, for what each task needs. Any other Markdown comes back to nobody after a compaction.
 - This repository is written for strangers: no name, path, account or word of a person.
 
 ## What must hold

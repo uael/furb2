@@ -271,7 +271,7 @@ def bare(texts, Walk):
   """An agent that begins bare is told nothing of the list, also when it rests, and what a person says to it is kept all the same."""
   for given in {}, {"bare": True}:
     class One(Walk):
-      def step(self, *event): super().step(*event, *[given] * (event[0] == "created"))
+      def step(self, *event): super().step(*([*event[:3], given, *event[4:]] if event[0] == "created" else event))
     w = _begun(texts, One); w.say(""); w.settle(); w.does("say('done')"); w.say(""); w.settle()
     told = [text for name, text in w.furb.history + w.furb.inbox if name == "wishes"]
     if bool(told) == bool(given): return f"with {given} it reads {told}"

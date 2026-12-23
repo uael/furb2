@@ -87,7 +87,7 @@ async def listed(*event):
     ranks[name] = 0 if own else 4 if ":" in name else 3 if "/kits/" in path else 2 if path.startswith(("~/.agents/", "~/.claude/")) else 1
   if mine < me.looks: return found  # a look that began later knows more
   me.skills = found
-  stand("skills", _list(found, ranks))
+  if not me.given.get("bare"): stand("skills", _list(found, ranks))  # one that answers from what it is sent alone gets a skill by its name
   for name in _on():
     if name not in found: _let_go(name), to_inbox(f"skill {name}", "It was on and its file is gone, so nothing of it binds any more")
   for k in [*kits]: "/" not in k or k in str(found) or _off(k)  # the code of a skill goes with it

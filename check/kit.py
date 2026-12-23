@@ -38,14 +38,15 @@ def bounded(what, f, *words):
   def hangs(_, frame): print(f"{what} has no end. After 30 s it stands at:\n{''.join(traceback.format_stack(frame)[-6:])}", flush=True); os._exit(1)
   signal.signal(signal.SIGALRM, hangs); signal.alarm(30)
   try: return f(*words)
-  except Exception as x: return "".join(traceback.format_exception(x, limit=-3))
+  except orders.Broken as x: return f"{x}"  # a law says all that is wrong, and its place is always the same
+  except Exception as x: return "".join(line for line in traceback.format_exception(x, limit=-3) if line.strip(" ~^\n"))
   finally: signal.alarm(0)
 
 def proved(name, walks, words):
-  check, bad = orders.CHECKS[name], 0
+  check, bad, faults = orders.CHECKS[name], 0, set()
   holds, scenes = {}, {one: f for one, f in getattr(check, "SCENES", {}).items() if words in one}
   for one, f in getattr(check, "SCENES", {}).items():
-    if fault := bounded(f"the scene {one!r}", f, orders.TEXTS, orders.Walk): bad += 1; print(f"SCENE {one}: {fault}")
+    if fault := bounded(f"the scene {one!r}", f, orders.TEXTS, orders.Walk): bad += 1; print(f"SCENE {one}: {'the same fault' if fault in faults else fault}"); faults.add(fault)
     else: holds[one] = f  # a scene that breaks on the right text proves no planted fault
   plants = [plant for plant in getattr(check, "PLANTS", []) if words in plant[0]]
   for fault, old, new in plants:
