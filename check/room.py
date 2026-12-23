@@ -25,14 +25,16 @@ def firsts(db, since):
     said, = db.execute("select said from entry where row = ?", (done,)).fetchone()
     if (row := int(json.loads(said)[1].removeprefix("reply"))) > (born or 0): own.append((row, at, used))  # by when it was asked, since a compaction can come before its end
   cuts = [row for row, in db.execute("select row from entry where kind = 'forget' and row > ? order by row", (born or 0,))]
-  found = {next((one[0] for one in own if one[0] > cut), None): True for cut in cuts}
-  if own and not source: found.setdefault(own[0][0], False)
+  found = {next((one[0] for one in own if one[0] > cut), None): cut for cut in cuts}
+  if own and not source: found.setdefault(own[0][0], 0)
   for row, at, used in own:
     if row not in found or at < since: continue
     said, = db.execute("select said from entry where row = ?", (row,)).fetchone()
     parts = collections.Counter()
     for name, text in json.loads(said)[4]: parts[name] += len(text)
-    yield at, found[row], cached.size(used), parts.most_common(5)
+    last, = db.execute("select max(row) from entry where kind = 'reply' and row < ?", (found[row],)).fetchone()
+    later = parts.pop(f"from reply{last}", 0)  # the program that chose what stays went on after the cut, and nobody could weigh what it printed then
+    yield at, bool(found[row]), cached.size(used) - round(later / 2.2), parts.most_common(5)
 
 def kinds(name, text):
   """What a turn holds, each part with its kind, what it is and its tokens. Prose has 3.1 letters a token, and code and output 2.2."""
@@ -58,17 +60,17 @@ def planted():
   db = sqlite3.connect(":memory:")
   db.executescript("create table entry (row, at, kind, said); create table log (key, row); create table life (source, first, made); insert into log values ('made', 1); insert into life values (null, '', 'made')")
   row = 1
-  for size in 1000, BOUND + 900, None, BOUND + 1, BOUND + 2, None, BOUND:
-    row += 1
+  for size in 1000, BOUND + 900, None, BOUND + 1, BOUND + 2, None, BOUND, None, BOUND + 2000:
+    row += 1; last = f"from reply{row - 2}" if size == BOUND + 2000 else "ask1"
     if size is None: db.execute("insert into entry values (?, 50, 'forget', '[]')", (row,)); continue
-    db.execute("insert into entry values (?, 50, 'reply', ?)", (row, json.dumps(["reply", "ask1", "opus", 0, [["skill big", "x" * 90], ["ask1", "x"]]])))
+    db.execute("insert into entry values (?, 50, 'reply', ?)", (row, json.dumps(["reply", "ask1", "opus", 0, [["skill big", "x" * 90], [last, "x" * 4400]]])))
     db.execute("insert into entry values (?, 51, 'done', ?)", (row + .5, json.dumps(["done", f"reply{row}", ["pass", size, {"read": size - 2, "written": 1, "new": 1}], None], separators=(",", ":"))))
   return db
 
 def main():
   told = argparse.ArgumentParser(); told.add_argument("--hours", type=float, default=24); told.add_argument("--grows", action="store_true"); told.add_argument("folder", nargs="*", type=pathlib.Path)
   given = told.parse_args(); control = [*firsts(planted(), 0)]
-  if [size for _, _, size, _ in control] != [1000, BOUND + 1, BOUND] or len(got := judged("a", control)) != 1 or "after a compaction" not in got[0] or "skill big 90" not in got[0] or [*firsts(planted(), 60)]: sys.exit(f"FAULT the judge does not tell a start that is too large: {control}")
+  if [size for _, _, size, _ in control] != [1000, BOUND + 1, BOUND, BOUND] or len(got := judged("a", control)) != 1 or "after a compaction" not in got[0] or "skill big 90" not in got[0] or [*firsts(planted(), 60)]: sys.exit(f"FAULT the judge does not tell a start that is too large: {control}")
   faults, sizes, agents, read = [], [], 0, []
   for home in [pathlib.Path.home() / ".furb", *given.folder]:
     for place in sorted(home.glob("sessions/*")):

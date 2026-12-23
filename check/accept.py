@@ -2,7 +2,7 @@
 accept.py --ready: is each criterion proved on this very tree? It runs nothing, and exits 1 while one has no proof. No landing waits for it: a criterion that
 breaks is work for the owner of the part. cargo xtask check is the quick one of each change, and says nothing of the criteria.
 
-The column Check holds a command. It exits 0 when the criterion holds, and says in a line that its control is seen, since a check that never
+check/criteria.toml holds the bound and the command of each. A command exits 0 when the criterion holds, and says in a line that its control is seen, since a check that never
 failed shows nothing. It says a fault in a line with FAULT. `paid: <command>` costs a model and runs only with --paid. `asked: <command>`
 takes the machine from all others and runs only when its ID is given. `owner: <what>` waits for
 his word. `open: <why>` and `-` name what nobody can say yet. What does not run is told as open and never as holding.
@@ -24,7 +24,7 @@ so a run that was cut goes on. A fault stays for its tree, also when a later run
 # reads = []
 # args = ["--control"]
 # ///
-import json, os, pathlib, re, subprocess, sys, tempfile, time
+import json, os, pathlib, re, subprocess, sys, tempfile, time, tomllib
 from kills import ROOT, TMP
 
 PROOFS = TMP / "furb-accept"
@@ -35,8 +35,11 @@ OTHER = "FURB", "FURB_BIN", "FURB_ROOT"  # each names another furb than the one 
 
 def table(text):
   rows = [[cell.strip() for cell in line.strip().strip("|").split("|")] for line in text.splitlines() if re.match(r"\| [a-z-]+ \|", line)]
-  if len(rows) < 2 or any(len(row) != 4 for row in rows): sys.exit("AGENTS.md holds no table of four columns")
-  return rows
+  if len(rows) < 2 or any(len(row) not in (2, 4) for row in rows): sys.exit("AGENTS.md holds no table of the criteria")
+  if len(rows[0]) == 4: return rows  # a planted one, or that of an older revision
+  checks = tomllib.loads((ROOT / "check/criteria.toml").read_text())
+  if other := {row[0] for row in rows} ^ {*checks}: sys.exit(f"AGENTS.md and check/criteria.toml do not name the same criteria: {', '.join(sorted(other))}")
+  return [[*row, checks[row[0]]["bound"], checks[row[0]]["check"]] for row in rows]
 
 def git(*words): return subprocess.run(["git", *words], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
 

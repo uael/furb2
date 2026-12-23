@@ -8,7 +8,7 @@
 - unknown: a name behind `skill` or `the skill`, or in a table as `design-<part>`, that no skill has.
 - late: a description that does not say when to load it, as "Use when" or "Use before". An agent reads that line alone before it decides.
 - own: a path of one machine, or an address of a person. The repository is public.
-- long: a skill of more than 6,000 tokens by a guess of four signs each, and an AGENTS.md below the top of more than 2,000, since who opens one file there reads all of it.
+- long: a skill of more than 6,000 tokens by a guess of four signs each, and an AGENTS.md of more than 2,000, since who opens one file there reads all of it.
   A description of more than 60 tokens, since each agent reads all of them at its start.
 - heavy: an expert of .furb/furb.toml that would begin with more than 65,000 tokens. That leaves 25,000 of his 90,000 to the files of a person."""
 # /// script
@@ -50,7 +50,7 @@ def wrong(path, text, files, skills):
     said = re.search(r"(?m)^description: (.*)", text)
     if not said or not re.match(r"[\"']?Use (when|before|for|on)\b", said[1]): found.append("late: its description does not begin with Use when or Use before")
     if said and len(said[1]) > 330: found.append(f"long: its description has {len(said[1])} signs, and 330 at most")
-  if len(text) > (8000 if folder and path.endswith("AGENTS.md") else 24000): found.append(f"long: about {len(text) // 4} tokens")
+  if len(text) > (8000 if path.endswith("AGENTS.md") else 24000): found.append(f"long: about {len(text) // 4} tokens")
   return found
 
 BASE, LIST, SIGNS, MOST = 13_500, 10_500, 3.1, 65_000  # tokens of the text of furb and characters of the list of skills, then characters in a token of these texts: kits/compact/AGENTS.md says how they were measured
