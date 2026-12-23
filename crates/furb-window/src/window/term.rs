@@ -325,6 +325,7 @@ fn told<'a>(bytes: &'a [u8], arena: &'a Bump) -> Option<(Input<'a>, usize)> {
 mod tests {
   use super::*;
 
+  #[expect(clippy::disallowed_methods, reason = "each input that a test compares borrows from the arena, and the test ends soon")]
   fn all(mut bytes: &'static [u8]) -> (Vec<Input<'static>>, usize) {
     let (mut got, arena) = (Vec::new(), Box::leak(Box::new(Bump::new())));
     while let Some((input, size)) = next(bytes, arena) {
