@@ -2,16 +2,16 @@
 
 async def shrink():
   """Ask yourself what must stay, then let go of the rest. It starts by itself when your past nears its limit, or when you rest and its cache is about to end."""
-  asked = prompt(tuple[list[str], str], "Your past must shrink now. Which parts of it, by name such as 'reply12', must stay word for word, and what must you still know of the rest? Above all: each rule that anyone gave, exact paths, numbers and errors, what is not proved yet, and what failed.")
-  me.shrink = asked.id
-  forget(*await asked)
+  me.shrink = asyncio.current_task()
+  for ask in hooks["shrink"]: await asyncio.wait([ask()])  # what another kit asks of a past that is still whole
+  forget(*await prompt(tuple[list[str], str], "Your past must shrink now. Which parts of it, by name such as 'reply12', must stay word for word, and what must you still know of the rest? Above all: each rule that anyone gave, exact paths, numbers and errors, what is not proved yet, and what failed."))
 
 # What follows is in no text that you read at your start. await read("furb:kits/compact/mind.py", span()) shows it.
 SHARE = 0.6  # of what the model can read, since the choice itself needs room
 
 def _due(size):
   """Whether the past is longer than this, and no choice is under way."""
-  return me.used > size and getattr(me, "shrink", "") not in acts
+  return me.used > size and (not (one := getattr(me, "shrink", None)) or one.done())
 
 @on("forget")
 def _held():
@@ -24,6 +24,9 @@ def _held():
   kept = told[-200:]
   while sum(map(len, kept)) + 2 * len(kept) > 4000: kept.pop(0)
   if own: say("names", f"Your programs bound these, and they still stand: {'; '.join(kept)}" + f"; and {len(told) - len(kept)} older" * (len(told) > len(kept)))
+
+@on("born")
+def _begun(*_): me.shrink = None  # a copy has none of the programs of its source
 
 @on("act")
 def _asked(kind, *_):

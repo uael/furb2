@@ -1,7 +1,8 @@
 """Past the limit exactly one compaction is asked, also in a copy, and at rest one comes before the cache ends."""
 PROGRAMS = ["close([[], 'in short'])", "close([[t[0] for t in turns[:4]], 'in short'])", "await shrink()"]
 PLANTS = [
-  ("a copy never compacts", 'getattr(me, "shrink", "") not in acts', 'not getattr(me, "shrink", "")'),
+  ("a copy never compacts", "def _begun(*_): me.shrink = None", "def _begun(*_): pass"),
+  ("a past is asked twice what stays", ' and (not (one := getattr(me, "shrink", None)) or one.done())', ""),
   ("a small window has the limit of a large one", '(getattr(me, "window", None) or 1e9)', "1e9"),
   ("the cache ends while a chain rests", "if me.asked == asked and", "if False and"),
   ("a chain that works is told to rest", "if me.asked == asked and", "if"),
@@ -12,8 +13,8 @@ PLANTS = [
 
 def laws(walk):
   me, last = walk.furb.me, walk.told[-1]
-  asked = [n for n, (kind, by, words) in walk.open.items() if kind == "prompt" and by is None and words[1].startswith("tuple")]
-  chosen = any(kind == "prompt" and words[1].startswith("tuple") for kind, _, words in walk.open.values())
+  asked = [n for n, (kind, by, words) in walk.open.items() if kind == "prompt" and by is None and (words[1].startswith("tuple") or "your past teach" in words[2])]
+  chosen = any(kind == "prompt" and (words[1].startswith("tuple") or "your past teach" in words[2]) for kind, _, words in walk.open.values())
   limit = min(250_000, 0.6 * (getattr(me, "window", None) or 1e9))
   walk.law(len(asked) == 1 or me.used <= limit or chosen, "shrink", "at", me.used, "tokens of", limit, "the compactions are", asked)
   replies = any(kind in ("reply", "craft") for kind, *_ in walk.open.values())

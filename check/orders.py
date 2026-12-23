@@ -375,7 +375,7 @@ class Walk:
       self.law(self.replies - before <= most, "end", "after", most, "replies still open are", {n: a[:2] for n, a in self.open.items()})
       if name := first(lambda n, kind, *_: kind == "reply"):
         by = self.open[name][1]
-        self.give(name, ["tell('noted')" if by not in self.shapes else "close([[], 'in short'])" if self.shapes[by].startswith("tuple") else "close(0)", 100])
+        self.give(name, ["tell('noted')" if by not in self.shapes else "close([[], 'in short'])" if self.shapes[by].startswith("tuple") else "close([])" if self.shapes[by].startswith("list") else "close(0)", 100])
       elif name := first(lambda n, *a: mind(n, *a) and n not in self.given): self.given.add(name); self.step("prompt", name, *self.open[name][2][1:])
       elif name := first(lambda n, kind, *_: kind == "kit"): self.takes(name, self.open[name][2][0])
       elif name := first(lambda n, *a: not mind(n, *a)): self.give(name, self.good(self.open[name][0], self.open[name][2]))

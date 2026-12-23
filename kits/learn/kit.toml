@@ -1,0 +1,7 @@
+about = "Writes down what the work taught, before your past shrinks."
+default = false  # whether each mind runs it from its start
+
+[settings.skill]
+type = "text"
+default = ""
+about = "The skill that says how you want it written, such as learn. With none, it goes to the AGENTS.md of the folder that it is about"
