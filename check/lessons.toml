@@ -16,7 +16,7 @@ held = [
   { law = "A write that waited does not cover one that came meanwhile.", case = "check/breaks.py between" },
   { law = "No compaction drops an open ask or what a person said.", case = "check/orders.py what a person said is forgotten" },
   { law = "What a person typed outlives a redraw, a reload and a lost daemon.", case = "check/window.py draft" },
-  { law = "Messages that waited go once and in the order in which they were said, also after the window began anew, and soon after each crash.", case = "check/sent.py" },
+  { law = "Messages that waited go once and in the order in which they were said, also after the window began anew, and soon after each crash. check/sent.py plays it by its name.", at = "window/window.py", line = 'for one in sorted(state("sent").values()' },
   { law = "A session whose log is gone beside its jobs does not begin, and says what to do.", case = "check/breaks.py unlogged" },
 ]
 gap = [
