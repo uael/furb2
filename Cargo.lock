@@ -112,6 +112,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
 
 [[package]]
+name = "base64"
+version = "0.23.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
+
+[[package]]
 name = "bitflags"
 version = "2.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -186,9 +192,9 @@ dependencies = [
 
 [[package]]
 name = "clap-cargo"
-version = "0.18.3"
+version = "0.19.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "936551935c8258754bb8216aec040957d261f977303754b9bf1a213518388006"
+checksum = "304ac95d4e2bb9bb63e3dfb55c1f744c599140d7992b756288dc440f1dea1a55"
 dependencies = [
  "anstyle",
  "clap",
@@ -258,9 +264,9 @@ dependencies = [
 
 [[package]]
 name = "compio-buf"
-version = "0.8.3"
+version = "0.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b51a2c35873865376ed4cdb6cfeb602b6cf569815f017ddd7bd8f86ad49b34c7"
+checksum = "8570757c46743618946a49320863b9eff5204a94af3e58a1eed39dc5e38d19fc"
 dependencies = [
  "arrayvec",
  "bytes",
@@ -269,9 +275,9 @@ dependencies = [
 
 [[package]]
 name = "compio-driver"
-version = "0.12.6"
+version = "0.12.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9fce3d143e0e4ffc605b686337664610502ae3415675e796141b946324b06f26"
+checksum = "5a50d2043f3317515f1d199e1bd5fe4c8cf47fd1884a90207bc0ebf4abbda8dd"
 dependencies = [
  "bitflags",
  "cfg_aliases",
@@ -296,9 +302,9 @@ dependencies = [
 
 [[package]]
 name = "compio-executor"
-version = "0.1.4"
+version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "94961c5908b02bbb082e046968b8ee3d18995845a5c261376f0b0b5c95c87c2b"
+checksum = "962396e773f09b5b24e6e880db6fd1e796eacb9dda478a66d7b5ede7abd39764"
 dependencies = [
  "compio-log",
  "compio-send-wrapper",
@@ -309,9 +315,9 @@ dependencies = [
 
 [[package]]
 name = "compio-io"
-version = "0.10.2"
+version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f7368ddc45ecab650184425e9ad869899472f583bc1d33b1661779ca5185b603"
+checksum = "396e026a7aaee7758c422e9df856c52693bb0405d5c5de19f3290ac4d5da17c3"
 dependencies = [
  "compio-buf",
  "futures-util",
@@ -347,9 +353,9 @@ dependencies = [
 
 [[package]]
 name = "compio-net"
-version = "0.12.5"
+version = "0.12.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "31737ec57865d2b46284def673cd21fe478c592ca05c1e040e10d457aac6c2a8"
+checksum = "4bb80eae8be671d61a636305b867149eb3235d3ac3daa2a08e8ad1664789f2b9"
 dependencies = [
  "compio-buf",
  "compio-driver",
@@ -382,9 +388,9 @@ dependencies = [
 
 [[package]]
 name = "compio-runtime"
-version = "0.12.6"
+version = "0.12.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "20406f0a4e69cdd0c0a58c4a7cf51bcc965a543fb5da2fe931e970354e291ded"
+checksum = "525e89337e5f732bd1436e5b3c1c175760867c67e8234ec8ea3b8aa26ff5f24c"
 dependencies = [
  "compio-buf",
  "compio-driver",
@@ -888,7 +894,7 @@ dependencies = [
 name = "furb-session"
 version = "0.1.0"
 dependencies = [
- "base64",
+ "base64 0.23.1",
  "compio",
  "furb-agent",
  "furb-config",
@@ -1771,18 +1777,18 @@ dependencies = [
 
 [[package]]
 name = "thiserror"
-version = "2.0.23"
+version = "2.0.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9db61b622b9f55b89547fe01fd3aa62b9a706d134861ddb1756ee1ddab6749e2"
+checksum = "c21300cb2a837045128c2d4c73955e9e85128ad08d789c1b41c24ee1b116d8d6"
 dependencies = [
  "thiserror-impl",
 ]
 
 [[package]]
 name = "thiserror-impl"
-version = "2.0.23"
+version = "2.0.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "647b465dac7ed29b9fc76840e98499e8923b0a8f4c559590c8a5aead4a78422b"
+checksum = "a34eeede7ab47a68da2c8682932c532f95f05d48040854615b1abea0beb3f2a1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2070,7 +2076,7 @@ version = "52.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "07510d8bfb4adb2a3c7b819f156f09a82e40a7d6996d7096a463d1b9b33d6cae"
 dependencies = [
- "base64",
+ "base64 0.22.1",
  "directories",
  "libc",
  "log",

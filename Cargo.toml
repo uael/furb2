@@ -15,9 +15,9 @@ furb-protocol = { path = "crates/furb-protocol" }
 furb-session = { path = "crates/furb-session" }
 furb-window = { path = "crates/furb-window" }
 anyhow = "1"
-base64 = "0.22"
+base64 = "0.23"
 clap = { version = "4", features = ["derive"] }
-clap-cargo = "0.18"
+clap-cargo = "0.19"
 puns = "0.3.0-beta.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
