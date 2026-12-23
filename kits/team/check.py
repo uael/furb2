@@ -116,3 +116,19 @@ def tells(texts, Walk):
   if not any(to == "dx" and "15 minutes" in text for to, text in w.says): return "the owner of the tools hears nothing"
 
 SCENES = {"who knows a part": knows, "a decision of those whom it touches": decides, "a close decision": close, "a landing": lands, "a place for what is heavy": waits, "who is who": tells}
+
+def heavy_waits(w):
+  """A heavy command that finds no place shows once, under the words that the agent wrote, and says that it waits. What it wrote then stands alone."""
+  import fcntl, subprocess
+  subprocess.run(["git", "init", "-q", str(w.room)], check=True); (w.room / ".git/team").mkdir()
+  settings = w.base / "home/furb.toml"; settings.write_text(settings.read_text() + "kits.team.on = true\nkits.team.places = 1\nkits.team.heavy = '^echo '\n")
+  with open(w.room / ".git/team/place0", "w") as place:
+    fcntl.flock(place, fcntl.LOCK_EX)
+    w.until("● script"); w.rest(1); w.type("go\r"); w.until("waits for a place")
+    assert "stopped" not in w.text() and "team.py" not in w.text(), f"the command does not show as his own:\n{w.text()}"
+  w.until("It is done"); w.rest(1)
+  assert not any(word in w.text() for word in ("stopped", "team.py", "has its place")), f"after its wait it shows what it is made of:\n{w.text()}"
+  w.press(*w.find("echo loudly")); w.until(r"(?m)^\W*loudly\W*$")
+  assert "[waits for a place" not in w.text(), f"what it wrote does not stand alone:\n{w.text()}"
+
+WINDOWS = {"heavy_waits": ('got = await bash("echo loud" + "ly")\nassert got.startswith("loudly"), got\nsay("It is " + "done")', heavy_waits)}

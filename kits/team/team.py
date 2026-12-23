@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """team.py heavy MOST PLACES | slow | landed | pace [CAUSE]: what several agents in one worktree share, for the verbs of the kit team. Each but pace reads its words on stdin, as JSON.
 
-heavy    {command, stdin}, run in one of the few places that all share. A short one goes before the longer ones.
+heavy    {command, stdin}, run in one of the few places that all share. A short one goes before the longer ones. While it waits it says so in a line, which who asked for the command never gets.
 slow     {who, what, seconds}: keep one line on lost time.
 landed   {who, title, paths, first, seconds, ok}: keep one line on a change that landed, or did not.
 pace     how long a change takes until it landed, how many repair another, and what the time was lost on. With a CAUSE, that one is repaired and counts anew.
@@ -72,16 +72,20 @@ def tight(places):
 @contextlib.contextmanager
 def place(places, rank, who, what):
   """Hold one of the places. The lowest rank goes first, then who came first."""
-  if "TEAM_PLACE" in os.environ: yield 0; return  # its parent holds one
+  if os.environ.get("TEAM_PLACE") == str(OWN): yield 0; return  # its parent holds one of this repository
   me = [rank, time.time(), os.getpid()], OWN / f"{os.getpid()}.waits"
   (new := me[1].with_suffix(".new")).write_text(json.dumps(me[0]))
-  mine, spot = held(new), None
+  mine, spot, told = held(new), None, False
   new.rename(me[1])  # it is locked before others see it, since they take one with no lock for that of a process that died
   while not spot:
     if not ahead(me) and not tight(places): spot = next(filter(None, (held(OWN / f"place{n}") for n in range(places))), None)
-    spot or time.sleep(.2)
+    if spot: break
+    if not told: print("[waits for a place: other heavy commands run]", flush=True)
+    told = True
+    time.sleep(.2)
   me[1].unlink(); mine.close()
   waited = time.time() - me[0][1]
+  if told: print("[has its place]", flush=True)
   try: yield waited
   finally:
     if waited > 1: line("lost", who=who, what="wait for a place", of=what[:80], seconds=round(waited))
@@ -96,7 +100,7 @@ def below(pid):
 
 def ran(command, most, stdin=""):
   """The exit code and the output of a shell command, which gives way to what a person does. At 15 and more macOS keeps a program on its slow cores, where it takes three times as long."""
-  run = subprocess.Popen(["nice", "-n", "10", "bash", "-o", "pipefail", "-c", command], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**os.environ, "TEAM_PLACE": "1"})
+  run = subprocess.Popen(["nice", "-n", "10", "bash", "-o", "pipefail", "-c", command], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**os.environ, "TEAM_PLACE": str(OWN)})
   try: out = run.communicate(stdin.encode(), timeout=most)[0]
   except subprocess.TimeoutExpired:
     for pid in reversed(below(run.pid)):
