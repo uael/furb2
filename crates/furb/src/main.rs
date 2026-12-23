@@ -5,7 +5,7 @@ mod talk;
 
 use crate::far::Far;
 use clap::{Args, CommandFactory as _, Parser, Subcommand, error::ErrorKind};
-use compio::{net::UnixListener, runtime::Runtime, time::{sleep, timeout}};
+use compio::{driver::ProactorBuilder, net::UnixListener, runtime::Runtime, time::{sleep, timeout}};
 use furb_agent::Interpreter;
 use furb_config::{Config, Known, Shipped, Wish, near};
 use furb_machine::{Fault, Result, files::{Places, digest}, job};
@@ -14,6 +14,8 @@ use furb_session::{Build, Session};
 use serde_json::{Value, json};
 use std::{env, fs::{self, Permissions}, io::{self, Write as _}, os::unix::{fs::{FileTypeExt as _, PermissionsExt as _}, net::SocketAddr}, path::{self, Path, PathBuf}, process::{self, ExitCode}, rc::Rc, time::Duration};
 
+/// So many things at once can wait for the machine. A thread begins with the first that needs it, and goes when it had nothing to do.
+const THREADS: usize = 4096;
 /// So long at most a daemon waits for the lock of the one before it.
 const HELD: Duration = Duration::from_secs(10);
 
@@ -172,7 +174,9 @@ enum Comes<'a> {
 
 fn serve(here: &Here, comes: Comes) -> Result<()> {
   let site = &here.site;
-  let runtime = Runtime::new().map_err(Fault::at(&site.session))?;
+  // Each command, reply and write that is under way waits in a thread of this pool. At its usual bound of 256 the daemon heard nobody any more.
+  let pool = ProactorBuilder::new().thread_pool_limit(THREADS).to_owned();
+  let runtime = Runtime::builder().with_proactor(pool).build().map_err(Fault::at(&site.session))?;
   let interpreter = || -> Result<Rc<Interpreter>> { Ok(Rc::new(Interpreter::new(&here.interpreter()?, &here.cache())?)) };
   let from = match comes {
     Comes::Itself => None,
