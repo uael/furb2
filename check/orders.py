@@ -163,7 +163,7 @@ PLANTS = [
   ("the end of what a command left wakes the model", "(p if p.who else asks.get(p.id) or", "(asks.get(p.id) or"),
   ("the end of what a command left is told to nobody", "      if p.who: a.space.run(send, ", "      if False: a.space.run(send, "),
   ("a model is asked with the turns that it had before it forgot", "      same = _same()\n", "      same = len(asked) if asked and asked[0] is history[0] else 0\n"),
-  ("a command has no answer", "  send(\"say\", who, own, shorten(\"\\n\".join([*seen, told]).strip()) or \"done\")\n", ""),
+  ("a command has no answer", '  if said or who[0] == "@": send("say", who, own, said or "done")', '  if False: send("say", who, own, said or "done")'),
   ("a command wakes the model", "  to_inbox(name, f\"{who} gave {line}\")\n", "  to_inbox(name, f\"{who} gave {line}\")\n  asks[\"room\"].unread = True\n"),
 ]
 
