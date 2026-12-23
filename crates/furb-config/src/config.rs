@@ -799,7 +799,7 @@ impl Config {
 /// Whether furb may write its schema at this path: nothing stands there, or a schema that furb made.
 fn ours(path: &Path) -> bool {
   match fs::read_to_string(path) {
-    Ok(text) => serde_json::from_str::<Value>(&text).is_ok_and(|schema| schema["title"] == TITLE),
+    Ok(text) => serde_json::from_str::<Value>(&text).is_ok_and(|schema| schema.get("title").and_then(Value::as_str) == Some(TITLE)),
     Err(why) => why.kind() == io::ErrorKind::NotFound && !path.is_symlink(),
   }
 }
