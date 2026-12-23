@@ -55,7 +55,7 @@ way = [
   "He looks at how much is left of each and when it comes back.",
 ]
 lines = [
-  { says = "He signs in to a provider from the window, sees why it failed when it does, and has its models at once.", at = "kits/claude" },
+  { says = "He signs in to a provider from the window, sees why it failed when it does, and has its models at once.", at = "kits/claude", run = "window:signs_in + walks:a person signs in" },
   { says = "With no account named, the login of this machine answers, the first screen says so, and when it is full it offers how another one goes on.", at = "kits/claude", run = "claude" },
   { says = "At a limit the next account answers the same request, and no statement runs twice.", run = "claude", at = "kits/claude" },
   { says = "A limit that says no time, such as one of spending, moves on to the next account too.", run = "claude", at = "kits/claude" },
