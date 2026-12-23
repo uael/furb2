@@ -58,7 +58,7 @@ told before all.
 # reads = ["text", "interpreter/kernel.py", "interpreter/renew.py", "kits"]
 # args = ["600", "1", "--plants"]
 # ///
-import ast, asyncio, functools, gc, hashlib, json, multiprocessing, os, pathlib, random, re, subprocess, sys, tomllib, types, typing
+import ast, asyncio, builtins, functools, gc, hashlib, json, multiprocessing, os, pathlib, random, re, subprocess, sys, tomllib, types, typing
 from collections import Counter
 
 root = pathlib.Path(os.environ.get("FURB_ROOT") or pathlib.Path(__file__).resolve().parent.parent)
@@ -74,7 +74,12 @@ CHECKS = {}
 for path in sorted((root / "kits").glob("*/check.py")):
   CHECKS[path.parent.name] = found = types.ModuleType(f"check of {path.parent.name}")
   exec(compile(path.read_text(), str(path), "exec"), found.__dict__)
-compiled = functools.lru_cache(maxsize=256)(compile)
+kept = functools.lru_cache(maxsize=512)(compile)
+def compiled(source, *how, **more):
+  """A text is compiled once for all sandboxes of this process. A tree is made anew, since who asked may change it."""
+  return kept(source, *how) if len(how) == 2 and not more and isinstance(source, str) else plain(source, *how, **more)
+plain, builtins.compile = compile, compiled  # the engine compiles its kits by it
+os.nice(max(0, 10 - os.nice(0)))  # what a person uses goes first, whoever plays this
 
 PROGRAMS = [
   "pass", "answer(1)", "print('seen')", "raise ValueError('mine')", "a = bash('left')", "await bash('waited')", "a = bash('left'); answer(2)",
@@ -133,7 +138,7 @@ PLANTS = [
   ("a question goes back to who cannot answer it", "is not p), None)", "is not p), p)"),
   ("an agent that is stuck is not told", "  if idle == 4: to_inbox(", "  if False: to_inbox("),
   ("an ask can starve", "  asks[p.id] = asks.pop(p.id)\n", ""),
-  ("the count of idle replies never falls", '        p.unread, p.now, p.idle, p.why, p.called = True, True, 0, "",', '        p.unread, p.now, p.why, p.called = True, True, "",'),
+  ("the count of idle replies never falls", '        p.unread, p.now, p.idle, p.why = True, True, 0, ""', '        p.unread, p.now, p.why = True, True, ""'),
   ("an ask with no call rests", 'return "rests" if self.id == "room" else "asks"', 'return "rests"'),
   ("two replies at once", "if not p or any(a.before_reply for a in calls.values()): return", "if not p: return"),
   ("a close ends what was left to run", "  for a in [*calls.values()]: a.by = hearer(a.by)", "  for a in [a for a in calls.values() if a.by is p]: a.cancel()"),
@@ -484,7 +489,10 @@ class Walk:
         new = lambda path, text: words[1].get(path) != hashlib.sha256(text.encode()).hexdigest()
         base = "" if words[3:] in ([], ["."]) else words[3] + "/"  # a path with no other beginning counts from there
         at = lambda path: base * (path[0] not in "~/$" and path[:5] != "furb:") + path
-        return [[path[len(at(where)) - len(where):], text[:words[2] or None]] for where in (re.sub(r"^\.\./(?!\.\./)", "~/up/", one) for one in words[0]) for path, text in sorted(self.files().items()) if re.fullmatch("[^/]*".join(map(re.escape, at(where).split("*"))), path) and new(path[len(at(where)) - len(where):], text)]
+        wheres = [re.sub(r"^\.\./(?!\.\./)", "~/up/", one) for one in words[0]]
+        found = sorted(self.files().items()) if wheres else []
+        fits = [(len(at(where)) - len(where), re.compile("[^/]*".join(map(re.escape, at(where).split("*")))).fullmatch) for where in wheres]
+        return [[path[cut:], text[:words[2] or None]] for cut, fit in fits for path, text in found if fit(path) and new(path[cut:], text)]
       case _: return 1
 
   def moves(self, rnd):
