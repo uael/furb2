@@ -258,6 +258,14 @@ A provider is a kit with a program, and an ask is a job: the turns come in as a 
 privilege. A reply survives a new daemon as a command does. The bytes sent are kept, and the next request must start with them, but
 after a compaction.
 
+Where the effort of a model stands, such as `high` in `opus/high`:
+
+| Option | Weight | Why |
+|---|---|---|
+| **At the end of the name, with the efforts of each model in `kit.toml`, and the host splits both for the program** | 88 | One truth for `/model`, `/effort`, a task and a setting for some models. A wrong one is refused before the ask, with those that fit, and the window offers them. |
+| A state of its own beside the model | 64 | Each place that names a model, such as a copy, a task and a record, needs a second word. |
+| Each program parses the name, as before | 40 | Three programs held three rules, no window could offer an effort, and a wrong one failed only at the provider. |
+
 How the program of Claude serves an ask, where it differs from the extension of Pi that it replaces:
 
 | Option | Weight | Why |
@@ -710,6 +718,7 @@ the first right answer are those of each ask.
 | When an answer goes out | One by one, so the agent goes on with the first at once | 85. All at the end (60) |
 | Nobody answers | The agent waits. With `within`, its recommendation holds after that time, and both sides are told | 80. Always a time limit (30) |
 | An answer with several parts, such as `{"ok": bool, "why": str}` | One part after another in the same card, with those already given above it. Backspace goes back | 88. All parts at once (70): more keys to learn, and a second form of the card |
+| What moves when the card takes the keys | Nothing: the card and the input keep their height, so two presses at one place choose and answer | 90. A line of help that comes and goes (30): the second press met another choice |
 | Another person was faster | The card stays until he goes on, and says who answered what. The words that he typed become his message | 88. The card goes (20): his next keys land in the message |
 
 ### 26. The words
