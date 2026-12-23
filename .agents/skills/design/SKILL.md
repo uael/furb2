@@ -374,14 +374,18 @@ then gives that text to the open session and cuts no program. The kernel changes
 kernel of any age takes, and a call under way ends on the code that began it. So a session of an older build works under a new one. A fault becomes a cut of the log that fails before its repair. A new build
 of the daemon opens a copy of the sessions first, and the last good build stays beside it.
 
-`check/repair.py FOLDER` closes the loop with nobody there. A traceback that ends inside the text of furb is a fault. A session of its own writes
+`check/repair.py FOLDER` closes the loop with nobody there. A traceback that ends inside the text of furb is a fault, also one that a program caught, and so is a panic of the daemon. A session of its own writes
 a case in `check/cases/` and the repair, the judge takes it, and `/reload` brings it to the open session.
 
 - The judge works in a second copy that begins as the commit from before the repair, and takes only the case and the texts from the agent (90).
   Each copy is a repository of its own that reads the objects of the first (92). Worktrees (0) share one list, and two runs at once broke each other there. A second try (20) hides that.
   A look at whether the agent left `check/` alone (60) still runs what the agent wrote. The case must break there by a law of its own first.
 - The loop stands beside the session (82). As a kit in it (70) it would run in what it repairs.
-- It repairs what runs without a build. A fault of the Rust goes to people, since a build takes a minute and the place of all others.
+- It repairs the Rust too (88): the judge builds in its copy on a clone of `target`, and the session goes on under a daemon of the new build, as after any
+  kill. To leave Rust to people (45) was right while a build took a minute.
+- `sys.monitoring` shows the kernel each fault that a program caught inside furb or a kit, and the agent reads it once (86). A look at the programs for
+  `except` (30) sees no fault, and a wrap of each function of furb (40) costs each call.
+- A check that fails on the commit from before the repair too blames no repair (87), since main moves with no check.
 - A repair that is refused three times goes to people alone. An agent that read of it left its own work and began to repair furb.
 
 ### 14. What stays out until the core holds
