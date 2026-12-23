@@ -55,7 +55,7 @@ func heard(_ kit: WhisperKit, _ sound: Data, _ terms: [String]) async throws -> 
       guard tokens.count + more.count <= mostTokens else { break }
       tokens += more
     }
-    options.askTokens = tokens
+    options.promptTokens = tokens
   }
   let said = try await kit.transcribe(audioArray: samples, decodeOptions: options)
   return said.map(\.text).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)

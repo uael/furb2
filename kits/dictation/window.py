@@ -52,6 +52,7 @@ def heard(line):
     return
   if not isinstance(line, dict): return
   if "ready" in line: its.ready, its.why, its.soon = line["ready"], line["why"], line.get("soon", False)
+  if line.get("why") and "ready" in line and not its.soon and given("kits.dictation.local"): notice(f"dictation: {its.why}", "bad", 30)  # he turned it on himself
   if "terms" in line: notice("glossary: " + (", ".join(line["terms"]) or "no terms yet"), stay=30)
   name = line.get("take")
   if name not in kept.takes: return
@@ -72,7 +73,7 @@ def follow():
     one["seen"] = new
 
 def fitted(said, at):
-  """The words with the spaces that widget them from the text around their place."""
+  """The words with the spaces that part them from the text around their place."""
   return said and " " * bool(at and not draft.text[at - 1].isspace()) + said + " " * bool(draft.text[at:at + 1].isalnum())
 
 def put_text(name, said, why):
@@ -155,7 +156,7 @@ def let_go():
   if its.take and its.held: end(drop=not its.shown)
 
 @key("ctrl+space", "f5")
-def ask_model(): end() if its.take else start()
+def turn(): end() if its.take else start()
 
 @key("click")
 def clicked(name):

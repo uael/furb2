@@ -314,20 +314,20 @@ def settings(w):
 
 EAR = '''#!/usr/bin/env python3
 import json, os, sys
-def to_inbox(**line): print(json.dumps(line), flush=True)
-to_inbox(args=sys.argv[1:], place=os.path.basename(os.getcwd()))
+def emit(**line): print(json.dumps(line), flush=True)
+emit(args=sys.argv[1:], place=os.path.basename(os.getcwd()))
 for line in sys.stdin:
   word = json.loads(line)["word"]
   if word == "die": sys.exit("the wire is cut")
-  if word in ("busy", "free"): to_inbox(busy=word == "busy")
-  to_inbox(echo=word)
+  if word in ("busy", "free"): emit(busy=word == "busy")
+  emit(echo=word)
 open("ended", "w").close()
 '''
 USES = '''
 import json
 one = None
 seen = state("seen", lines=[])
-def receive(line): seen.lines.append(json.dumps(line).replace('"', "") if line else "END " + one.why)
+def hear(line): seen.lines.append(json.dumps(line).replace('"', "") if line else "END " + one.why)
 @wrap("top")
 def row(top): return column(top, text("SEEN " + " ".join(seen.lines[-4:])))
 @on("release")
@@ -339,7 +339,7 @@ def start():
 @key("f6")
 def busy(): one.say(word="busy")
 @key("f7")
-def cancel_deadlocked(): one.say(word="free")
+def free(): one.say(word="free")
 @key("f8")
 def die(): one.say(word="die")
 '''

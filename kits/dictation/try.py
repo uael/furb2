@@ -221,6 +221,31 @@ def case_teaches(w, fake):
   w.until("always write Claude where CLOUD is heard")
   w.type("/voice Claude: cloud\r"); w.until("words was .*and is .*Claude: cloud")
 
+def apple(base):
+  """What makes and is the speech of this Mac, in the place of swift and of the model. It fails while the file broken stands."""
+  (base / "bin").mkdir(); (base / "broken").touch()
+  swift, listen = base / "bin/swift", base / "listen"
+  swift.write_text(f"#!/bin/sh\nmkdir -p listen/.build/release && cp {listen} listen/.build/release/listen\n")
+  listen.write_text(f"""#!/usr/bin/env python3
+import json, os, sys
+def out(**line): print(json.dumps(line), flush=True)
+out(waits="gets the speech model")
+if os.path.exists("{base}/broken"): out(fault="no room for it"); sys.exit(1)
+out(ready=True)
+for line in sys.stdin:
+  ask = json.loads(line)
+  out(text="alpha bravo" if "sound" in ask else ask["text"].upper())
+""")
+  swift.chmod(0o755); listen.chmod(0o755)
+  os.environ["PATH"] = f"{base}/bin:" + os.environ["PATH"]
+
+def case_local(w, fake):
+  """The speech of this Mac: why it does not start is told, ctrl+space tries again, and then his words come with no server."""
+  w.until("dictation: the speech of this Mac does not start: no room for it")
+  (w.base / "broken").unlink(); w.type("\x00"); ready(w)
+  hold(w, 1.6); w.type(UP); w.until("ALPHA BRAVO"); done(w)
+  assert input_(w) == "ALPHA BRAVO" and not fake.asked, (input_(w), fake.asked)
+
 CASES = {name[5:]: f for name, f in globals().items() if name.startswith("case_")}
 FAULTS = [
   ("hold", "window.py", "if draft.caret >= at: draft.caret += len(said.rstrip())", "pass"),
@@ -238,6 +263,8 @@ FAULTS = [
   ("mute", "hear.py", "elif not any(self.levels) and", "elif False and"),
   ("keyless", "window.py", "or not its.ready: its.down", "or False: its.down"),
   ("drops", "window.py", 'ask("text", name)\n  else: teach', 'pass\n  else: teach'),
+  ("local", "hear.py", 'tell(got["waits"])', 'say(got["waits"])'),
+  ("local", "window.py", 'and given("kits.dictation.local")', "and False"),
   ("teaches", "terms.py", "for term, forms in taught(words).items() for form in forms]", "for term, forms in taught(words).items() for form in []]"),
 ]
 
@@ -248,7 +275,7 @@ def script(base):
   (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n')
   (kit / "script.py").write_text(drive.SCRIPT); (kit / "script.py").chmod(0o755); (kit / "words").write_text('say("heard")')
 
-def receive(place, language, *files):
+def hear(place, language, *files):
   """Speak each file into the window with the speech of this Mac in place of the server. place keeps its program and its model between two runs."""
   place = pathlib.Path(place).resolve(); place.mkdir(parents=True, exist_ok=True)
   for file in files:
@@ -261,8 +288,8 @@ def receive(place, language, *files):
       w.until("● script"); w.type("\x1b[97;1:3u")
       began, told = time.monotonic(), ""
       while "hold space dictates" not in w.text():
-        assert time.monotonic() - began < 1800, w.text()
         now = re.search(r"dictation: (.*)", w.text())
+        assert time.monotonic() - began < 280 and (not now or re.match("another window|builds|gets|makes", now[1])), "the speech of this Mac is not ready:\n" + w.text()
         if now and now[1] != told: told = now[1]; print(f"    {time.monotonic() - began:.1f} s: {told}", flush=True)
         w.read(0.1)
       hold(w, long + 0.3); guess = input_(w)
@@ -280,7 +307,8 @@ def one(name):
   speech(base / "speech.wav", pauses=(13,) if name != "alone" else (9,))
   (base / "home/furb.toml").write_text(f'model = "script"\nkits.script.on = true\nkits.openrouter.url = "{fake.url}"\nkits.dictation.microphone = "{base}/speech.wav"\nkits.openrouter.key = {{ env = "DICTATION_KEY" }}\n')
   os.environ.pop("DICTATION_KEY", None)
-  if name != "keyless": os.environ["DICTATION_KEY"] = "no secret"
+  if name == "local": apple(base); (base / "home/furb.toml").open("a").write("kits.dictation.local = true\n")
+  elif name != "keyless": os.environ["DICTATION_KEY"] = "no secret"
   began, w = time.monotonic(), drive.Window(base, 110)
   try: CASES[name](w, fake); print(f"{name}: holds ({time.monotonic() - began:.1f} s)", flush=True); return 0
   except (AssertionError, LookupError, OSError) as why: print(f"{name}: FAULT {str(why)[:3500]}", flush=True); return 1
@@ -293,7 +321,7 @@ def one(name):
 def main():
   names = sys.argv[1:]
   if len(names) == 1 and names[0] in CASES: return one(names[0])
-  if names[:1] == ["receive"]: return receive(*names[1:])
+  if names[:1] == ["hear"]: return hear(*names[1:])
   def run(name, root=ROOT): return subprocess.run([sys.executable, "-B", __file__, name], stdout=subprocess.PIPE, text=True, env={**os.environ, "FURB_ROOT": str(root)}).stdout
   import concurrent.futures as c
   bad, broke = 0, []
