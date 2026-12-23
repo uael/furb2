@@ -223,6 +223,12 @@ impl Config {
     self.0.wanted(name)
   }
 
+  /// The kit of this name when a program of it may run beside the window of the person, or why it may not. A kit that came with a folder is
+  /// not enough for that: the person must have turned it on for that folder himself.
+  pub fn trusts(&self, shipped: &Shipped, home: &Path, name: &str) -> Outcome<&Kit> {
+    self.0.trusts(shipped, home, name)
+  }
+
   /// Whether a kit that is on answers for a model, or which models they answer for.
   pub fn takes(&self, model: &str) -> Outcome<()> {
     self.0.takes(model)

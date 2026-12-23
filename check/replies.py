@@ -33,24 +33,27 @@ SPOKEN = [  # in the room
 PLANTS = [
   ("words alone in the room raise", "if room and speech(rows) else text", "if False else text"), ("a broken program is said in the room", '"=" not in row and ', ""),
   ("a broken statement is taken for words", "and not keyword.iskeyword(row.split()[0]) ", ""), ("an open bracket is taken for words", 'all(text.count(a) == text.count(b) for a, b in ("()", "[]", "{}")) and ', ""),
-  ("a program that is indented as a whole is refused", 'textwrap.dedent("\\n".join(rows[head:]))', '"\\n".join(rows[head:])'), ("a program that is right is changed", "  if fault(rows) is None: return \"\\n\".join(acting(rows))\n", ""),
+  ("a program that is indented as a whole is refused", 'textwrap.dedent("\\n".join(rows[head:]))', '"\\n".join(rows[head:])'), ("a program that is right is changed", "  if fault(rows) is None: return \"\\n\".join(acting(rows, ran))\n", ""),
   ("words after a program refuse it", "tail = len(body) if at is None else at - 1", "tail = len(body)"), ("a line loses its number", 'else "" for row in part]', 'else "" for row in part if row]'),
-  ("the past keeps the words", 'event[2][0] = mended(event[2][0], a and a.by and a.by.id == "room")', "pass"),
-  ("a call of a tool is no fault that says so", "if TOOL.match(row)", "if False"), ("a value alone does nothing and says nothing", "  if not alone: return rows\n", "  return rows\n"),
+  ("the past keeps the words", "mended(text, room, ran) if last else text", "text"),
+  ("a call of a tool is no fault that says so", "if TOOL.match(row)", "if False"), ("a value alone that comes while the model writes says nothing", " if ran or acting(bare[:cuts[-1]]) == bare[:cuts[-1]] else ([], text)", ""), ("a value alone does nothing and says nothing", "  if not alone: return rows\n", "  return rows\n"),
 ]
 
 def faults(texts):
-  walk, bad = Walk(texts, []), []
+  walk, bad, seen = Walk(texts, []), [], []
   for text, want in CASES:
     got = walk.kernel.mended(text)
     if got != (text if want is SAME else want): bad.append(f"{text!r}: {got!r}")
   walk.step("ask", "ask9", "int", "do it", [])
   walk.give(next(n for n, (kind, *_) in walk.open.items() if kind == "reply"), ["I look.\nseen = 7\nanswer(seen)", 1])
   if walk.kernel.names.get("seen") != 7 or not any(text == "# I look.\nseen = 7\nanswer(seen)" for _, text in walk.furb.history): bad.append("a reply with words before its program does not run, or its past holds them")
-  for text, want in [("I will look at the files first.", NOTE), ("While I wait, nothing.", NOTE), ('{"tool": "bash", "command": "ls"}', "is a value alone"), ('<invoke name="bash"><parameter name="command">ls</parameter></invoke>', "began to call a tool")]:
-    lost = Walk(texts, [])
+  for text, want in [("I will look at the files first.", NOTE), ("While I wait, nothing.", NOTE), ('{"tool": "bash", "command": "ls"}', "is a value alone"), ('<invoke name="bash"><parameter name="command">ls</parameter></invoke>', "began to call a tool")] * 2:
+    lost, streams = Walk(texts, []), (text, want) in seen
+    seen.append((text, want))
     lost.step("ask", "ask9", "int", "do it", [])
-    lost.give(next(n for n, (kind, *_) in lost.open.items() if kind == "reply"), [text, 1])
+    name = next(n for n, (kind, *_) in lost.open.items() if kind == "reply")
+    if streams: text += "\n"; lost.step("wrote", name, 0, text)  # the same reply, which comes while the model writes
+    if name in lost.open: lost.give(name, [text, 1])
     read = "\n".join(text for name, text in lost.furb.history if name.startswith("from reply"))
     if want not in read or not any(kind == "reply" for kind, *_ in lost.open.values()): bad.append(f"{text!r} is no program, and its agent is not asked again with the reason: {read!r}")
   for text, want in SPOKEN:
@@ -67,7 +70,7 @@ def faults(texts):
 
 WHOLE = {**TEXTS, "kernel": KERNEL}
 bad = faults(WHOLE)
-print("\n".join(bad) or f"{len(CASES) + len(SPOKEN) + 7} cases hold")
+print("\n".join(bad) or f"{len(CASES) + len(SPOKEN) + 11} cases hold")
 ENGINE_PLANTS = [("a broken reply is not told what a reply is", 'if getattr(x, "filename", "") == name: ', "if False: "), ("an agent never reads what its program told", 'to_inbox("told", str(text))', "pass"), ("an agent reads twice what it told", "if not any(t[0] == program.get() and str(text) in t[1] for t in history): ", "")]
 for where, name, old, new in [("kernel", *one) for one in PLANTS] + [("engine", *one) for one in ENGINE_PLANTS]:
   there = WHOLE[where].count(old) == 1

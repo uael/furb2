@@ -63,11 +63,13 @@ class Out(Text):
 
 class Call(asyncio.Future):
   """What runs outside. It ends awaited or not, and no restart cuts it. A program that is stopped ends what it began and awaits, unless another one awaits it too."""
-  heard, show, kit, what = False, None, None, None
+  heard, got, rest = False, "", ""
+  show = kit = what = parts = said = None
   _asyncio_future_blocking = None  # so gather and wait_for cannot cancel it
   def __await__(self): return _awaits(self)
   def cancel(self, msg=None):
     if calls.pop(self.id, None): send("stop", self.id)
+    if own := running.get(self.id): own.cancel(msg)
     return super().cancel(msg)
 
 class Ask:
@@ -149,12 +151,8 @@ def stop(name):
   if one := (running | calls).get(name): one.cancel()
   elif p := asks.get(name):
     send("stop", name)
-    halt(p)
+    _halt(p)
   else: raise Refused(f"nothing named {name} runs")
-
-def halt(p):
-  for one in [x for x in (running | calls).values() if x.by is p and not (x.id in calls and _foreign(x, p))]: one.cancel()
-  if p.id != "room": end(p)
 
 def say(text, to="", about=""):
   """Speak to the room, or to one in it, about a call or a place such as "src/log.rs:12". Nobody reads what you print."""
@@ -218,8 +216,9 @@ def receive(kind, *words):
     case ["kit", name, code, *given]: _change(name, code, *given)
     case ["set", "model", value, *_]: _take(value)
     case ["command", who, line, *why]: _order(who, line, *why)
-    case ["stop", id] if id in asks: halt(asks[id])
+    case ["stop", id] if id in asks: _halt(asks[id])
     case ["stop", id] if id in calls | running: stop(id)
+    case ["wrote", id, at, text] if id in calls: _write(calls[id], at, text)
     case ["done", id, value, error] if id in calls: finish(calls.pop(id), value, error)
   for f in hooks[kind]: start(f, *words)
   _offer()
@@ -233,6 +232,7 @@ def finish(a, value, error=None):
     if a.show: a.space.run(value.show, a.show)
     a.set_result(value)
   except Exception as why: a.set_exception(why)
+  if a.parts: a.parts.put_nowait(None)
   if a.by and a.before_reply: a.by.why = "" if a.by.called else error or ""
   else: _new(a.by, a.what, "failed" if a.exception() else value)
   if (a.exception() or not a.before_reply) and a.by:
@@ -295,35 +295,57 @@ def ask_model():
       sent[:] = history
       a = call("reply", me.model, same, history[same:], before_reply=True)
       p.idle = idle
-    a.made = lambda got: run_reply(a, *got)
+    a.made = lambda got: _run_reply(a, *got)
   asking.reset(back)
   return True
 
-def run_reply(a, code, used, *_):
-  p, name = a.by, a.id
-  me.used = used or me.used
-  history.append([name, code])
-  running[name] = task = loop().create_task(run(p, name, code))
-  task.id, task.by, task.since = name, p, loop().time()
-
-async def run(p, name, code):
-  """One program of yours. A raise ends it alone."""
+async def run(p, name, parts):
+  """One program of yours. Each statement runs once you wrote it. A raise ends it alone, with what you still write, and your turn holds what ran."""
   asking.set(p)
   program.set(name)
-  linecache.cache[name] = len(code), None, code.splitlines(True), name
+  code = ""
   try:
-    got = eval(compile(code, name, "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), names)
-    if got: await got
+    while (part := await parts.get()) is not None:
+      line, code = code.count("\n"), code + part
+      linecache.cache[name] = len(code), None, code.splitlines(True), name
+      got = eval(compile("\n" * line + part, name, "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), names)
+      if got: await got
   except asyncio.CancelledError as x: to_inbox(f"from {name}", f"stopped {x}")
   except BaseException as x:
     if getattr(x, "filename", "") == name: x.add_note("A reply is one Python program, with no prose")
     hearer(p).unread = True
     to_inbox(f"from {name}", "".join(traceback.format_exception(x, limit=-3)))
   del running[name]
+  if a := calls.get(name):
+    a.said[1] = code
+    a.cancel()
   if p.loud: p.unread, p.loud = True, False
   wake(p)
 
 # What follows is in no text that you read at your start. await read("furb:text/engine.py", defined()) names it.
+
+def _run_reply(a, code, used, *_):
+  me.used = used or me.used
+  _write(a, len(a.got), code[len(a.got):], True)
+
+def _write(a, at, text, last=False):
+  """You wrote more. Each statement runs once it is whole, while you write the next. What comes after a part that was lost waits for the end, which brings all."""
+  if at != len(a.got): return
+  a.got += text
+  found, a.rest = pieces(a.rest + text, last, a.by.id == "room", bool(a.parts))
+  if found and not a.parts:
+    history.append(said := [a.id, ""])
+    a.said, a.parts = said, _begin(a.by, a.id)
+  for one in found:
+    a.said[1] += one
+    a.parts.put_nowait(one)
+
+def _begin(p, name):
+  """A program begins, and takes its statements from the queue that this gives, up to a None."""
+  parts = asyncio.Queue()
+  running[name] = task = loop().create_task(run(p, name, parts))
+  task.id, task.by, task.since = name, p, loop().time()
+  return parts
 
 class _Lines(list):
   """The lines of a Text. They keep its path, which alone tells a heading of Markdown from a comment."""
@@ -401,6 +423,11 @@ def _awaits(a):
     raise
   a.heard = True
   return a.result()
+
+def _halt(p):
+  """Stop all that runs for an ask, but no call that another one awaits."""
+  for one in [x for x in (running | calls).values() if x.by is p and not (x.id in calls and _foreign(x, p))]: one.cancel()
+  if p.id != "room": end(p)
 
 def _foreign(a, p):
   """Whether a program that is not of this ask awaits a call."""
@@ -495,7 +522,7 @@ def _take(name):
   return name
 
 def _again():
-  for a in [a for a in calls.values() if a.id.startswith("reply")]:
+  for a in [a for a in calls.values() if a.id.startswith("reply") and not a.parts]:
     if a.by: a.by.unread, a.by.idle = True, max(0, a.by.idle - 1)
     a.cancel()
 
@@ -592,8 +619,8 @@ def _order(who, line, why=""):
   p = Ask(name, None)
   p.who = who
   to_inbox(name, f"{who} gave {line}")
-  running[name] = task = loop().create_task(run(p, name, f"await furb._called({who!r}, {line!r}, {why!r})"))
-  task.id, task.by, task.since = name, p, loop().time()
+  parts = _begin(p, name)
+  for one in f"await furb._called({who!r}, {line!r}, {why!r})", None: parts.put_nowait(one)
 
 async def _called(who, line, why=""):
   """Run a command, and tell who gave it what came of it."""
