@@ -267,7 +267,7 @@ def wake(p):
   for a in p.ended:
     if not a.heard:
       heir(p).news, p.loud = True, False
-      if a.exception() or not a.show: say(a.id, str(a.exception() or a.result()))
+      if a.exception() or not a.show: say(a.id, cut(str(a.exception() or a.result()), 9000))
   p.ended.clear()
 
 def outside():
@@ -282,7 +282,9 @@ def waits(p):
 def free():
   """Stop each program that nothing can wake."""
   if outside() or loop().timers: return
-  for t in [t for t in running.values() if not heir(t.by).live(acts)]: t.cancel("since nothing that runs can wake it")
+  for t in [t for t in running.values() if not heir(t.by).live(acts)]:
+    heir(t.by).news = True
+    t.cancel("since nothing that runs can wake it")
 
 def kit(name):
   """Load a kit: code that runs under you and stays. You read what each of its verbs does. A person can turn one off at any moment, so ask when you need it: if "x" in kits: kits["x"].verb()."""
@@ -473,7 +475,7 @@ def _order(who, line, why=""):
 
 async def _called(who, line, why=""):
   """Run a command, and tell who gave it what came of it."""
-  own, (name, _, rest) = word.get(), line.removeprefix("/").partition(" ")
+  own, (name, rest) = word.get(), (line.removeprefix("/").split(None, 1) + ["", ""])[:2]
   try:
     if why: raise Refused(why)
     got = await _play(own, rest) if name == "run" else _call(name, rest.strip())

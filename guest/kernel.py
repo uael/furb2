@@ -127,8 +127,10 @@ def untied():
   return True
 
 def undone(text, which=None):
-  """The host undid a step. The program that it names is stopped. With "" the mind only reads why. With None each program is let go with none of its code run, since nothing else helped, and with True what the kits run too."""
-  if which in furb.running: furb.running[which].cancel(text)
+  """The host undid a step. The program that it names is stopped, and its mind is asked what now. With "" the mind only reads why. With None each program is let go with none of its code run, since nothing else helped, and with True what the kits run too."""
+  if t := furb.running.get(which):
+    t.cancel(text)
+    if not hasattr(t, "who"): furb.heir(t.by).news = True  # who gave a command hears its end himself
   elif isinstance(which, str): furb.say("furb", text); furb.prompts["room"].news = True
   else:
     left = [*furb.running.values()]

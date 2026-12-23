@@ -232,7 +232,7 @@ def words(f, rest):
 
 def order(line):
   """Run a line that starts with /. It gives False when no command has that name, so what was typed stays."""
-  name, _, rest = line[1:].partition(" ")
+  name, rest = (line[1:].split(None, 1) + ["", ""])[:2]
   known = sorts("command")
   if name not in known and any(c["name"] == name for c in me.commands.get("main", [])): return send(command=line, to="main") or True
   if name not in known:
@@ -317,9 +317,16 @@ def talk(mind, at, key, **o):
   if mind in minds: minds[mind]["work"] = None
   return put("talk", at, key, **o)
 
+def ending(wrote, most=400):
+  """The last rows of what a command wrote, which is all that is ever shown: a part reads them at each frame, and the whole can be millions of letters."""
+  if len(wrote) < 20000: return wrote
+  end = wrote[-200 * most:].split("\n")[-most:]
+  return f"… {wrote.count(chr(10)) - len(end) + 1} rows above, which the log holds\n" + "\n".join(end)
+
 def over(mind, id, at, value=None, error=None):
   """An act ended. One that is older than what is here is kept for the day that it comes."""
   a = acts.get((mind, id))
+  if a and a.kind == "bash" and value: value = [value[0], ending(value[1])]
   if not a: ended[mind, id] = at, value, error
   elif a.end is None: a.end, a.value, a.error = at, value, error
   live.pop((mind, id), None)

@@ -447,7 +447,7 @@ def enter():
   said = draft.text.strip()
   if not said: return
   if draft.text[:draft.caret].endswith("\\"): return change(draft.caret - 1, draft.caret, "\n")
-  if said[0] == "/" and re.match(r"/\w*( |$)", said):
+  if said[0] == "/" and re.match(r"/\w*(\s|$)", said):
     if not order(said): return
   else:
     where.at, where.skip = None, 0

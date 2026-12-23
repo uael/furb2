@@ -112,6 +112,7 @@ EXTRA = "def extra(n=1):\n  'Do more.'\n  return n\n\n@on('tick')\ndef _hear(*_)
 KERNEL_PLANTS = [
   ("a program waits for itself", "if not self.ready and not untied(): return", "if not self.ready: return"),
   ("nobody reads why a step was undone", 'furb.say("furb", text); furb', "furb"),
+  ("a program is undone and its mind stands still", 'if not hasattr(t, "who"): ', "if False: "),
   ("what is let go takes its results along", "        a.heard = False\n", ""),
   ("another kernel loses what runs", '("out", "program", "loop", "lost")', '("out", "program", "lost")'),
   ("a call that nobody awaits is silent", "  warnings.showwarning = warned\n", "  warnings.showwarning = lambda *a, **k: None\n"),
@@ -332,6 +333,7 @@ class Walk:
     self.step("undone", f"no step {self.rows}", which)
     self.law(any(f"no step {self.rows_of}" in t[1] for t in furb.turns + furb.news), "undone", "the mind reads nothing of it")
     if which is None: self.law(not {*runs} & {*furb.running}, "undone", "there still run", [*furb.running])
+    if which not in self.asks: self.law(any(f"no step {self.rows_of}" in t[1] for t in furb.turns) or any(a.first or a.what[1][:1] == ("@people",) for a in furb.acts.values()), "undone", "nobody is asked what now")
 
   def tick(self): self.now = max(self.now, self.clock); self.step("tick")
 
@@ -423,6 +425,13 @@ def called(texts, Walk):
     [name] = [n for n, a in w.open.items() if a[0] == "reply"]; w.give(name, ["pass", 100])
     if any(a[0] == "prompt" for a in w.open.values()): return f"a person is asked after {n + 1} replies, and spoke after 5"
 
+def cutoff(texts, Walk):
+  """The host undid the only program that ran for a message in the room."""
+  w = Walk(texts, []); w.say("")
+  name = next(n for n, a in w.open.items() if a[0] == "reply"); w.give(name, ["await bash('x')", 100])
+  w.undone(name)
+  if not any(a[0] == "reply" for a in w.open.values()): return "the mind stands still"
+
 def left(texts, Walk):
   """A program of the source waits when the mind is copied, beside a command that keeps it from being stopped. What wakes it in the copy lets nothing of it go on there."""
   w = Walk(texts, []); w.step("prompt", "prompt9", "int", "from a person", [])
@@ -456,7 +465,7 @@ def main(walks, seed):
       return 1
     rows += seen
   print(f"{walks} walks, {rows} rows, no fault")
-  scenes = [(None, name, scene, name) for name in SCENES] + [(None, name, f, None) for name, f in {"another model": switched, "a person speaks to a stuck mind": called, "a copy of a program that waits": left}.items()] + [(kit, name, f, None) for kit, c in CHECKS.items() for name, f in getattr(c, "SCENES", {}).items()]
+  scenes = [(None, name, scene, name) for name in SCENES] + [(None, name, f, None) for name, f in {"another model": switched, "a person speaks to a stuck mind": called, "a copy of a program that waits": left, "a step that was undone in the room": cutoff}.items()] + [(kit, name, f, None) for kit, c in CHECKS.items() for name, f in getattr(c, "SCENES", {}).items()]
   plays = lambda texts, f, name: f(texts, name) if name else f(texts, Walk)
   if faults := [f"{name}: {fault}" for _, name, f, which in scenes if (fault := plays(TEXTS, f, which))]: print(*faults, sep="\n"); return 1
   print(f"{len(scenes)} scenes, no fault")

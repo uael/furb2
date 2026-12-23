@@ -715,7 +715,7 @@ impl Session {
   fn cut(&mut self, step: Step, why: Stopped) -> Result<Vec<Task>> {
     let (program, why, told) = match why {
       Stopped::Cut { program, why } => {
-        let told = format!("{} computed too long or grew too large, so its step was undone: {why}", if program.is_empty() { "furb" } else { &program });
+        let told = format!("{} computed too long or grew too large, so its step was undone: {why}. A step computes for a few seconds at most: do more in a command, such as python3, or in parts with await asyncio.sleep(0.01) between them", if program.is_empty() { "furb" } else { &program });
         (program, why, told)
       }
       Stopped::Raised(why) => {

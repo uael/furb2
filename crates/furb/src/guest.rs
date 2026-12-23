@@ -4,10 +4,10 @@ use crate::{fault::{Fault, Result}, files::replace, log::digest};
 use serde::Deserialize;
 use serde_json::{Value, value::RawValue};
 use std::{fmt, collections::HashMap, fs, path::Path, sync::Arc};
-use wasmtime::{Cache, CacheConfig, Caller, Config, Engine, InstancePre, Linker, Memory, Module, Store, StoreLimits, StoreLimitsBuilder, TypedFunc};
+use wasmtime::{Cache, CacheConfig, Caller, Config, Engine, InstancePre, Linker, Memory, Module, Store, StoreLimits, StoreLimitsBuilder, Trap, TypedFunc};
 
 /// A step that computes longer than this is cut. It is a count and no clock, so a cut comes at the same place each time.
-const FUEL: u64 = 12_000_000_000;
+const FUEL: u64 = 40_000_000_000;
 /// After so much of it, the thread looks at what else waits.
 const SLICE: u64 = 10_000_000;
 const STACK: usize = 64 << 20;
@@ -185,7 +185,13 @@ impl Heap {
   async fn call(&mut self, door: &Door, words: &[u8]) -> Result<Vec<u8>, Stopped> {
     let (size, text) = match self.pass(door, words).await {
       Ok(got) => got,
-      Err(why) => return Err(Stopped::Cut { program: self.store.data().runs.clone(), why: format!("{:#}", why.root_cause()) }),
+      Err(why) => {
+        let why = match why.downcast_ref() {
+          Some(Trap::OutOfFuel) => "it computed too long".to_owned(),
+          _ => format!("{:#}", why.root_cause()),
+        };
+        return Err(Stopped::Cut { program: self.store.data().runs.clone(), why });
+      }
     };
     if size < 0 { Err(Stopped::Raised(String::from_utf8_lossy(&text).into_owned())) } else { Ok(text) }
   }
