@@ -196,6 +196,11 @@ agent is for stands in the kit alone.
 A `consult` that is stopped before its agent is created still ends that agent, since nobody else knows its name. `check/apart.py` holds that no
 Rust spells a verb of a kit.
 
+**Many agents at once: asyncio alone (90).** A pipeline, a panel of judges and a race are `asyncio.gather`, `asyncio.as_completed` and a loop over `consult()`,
+`start_agent()` and `fork()`. A verb for each form has 35: Sonnet wrote each form right from the text alone, and each word costs tokens in every session.
+In furb-land most programs that made a chain asked one, and those with several used `gather`. `check/teach.py` holds the three forms as `pipeline`, `judges` and
+`race`: each has a proof that fails before the work, and a judgment of how the log says that it went, such as that a race leaves no agent alive.
+
 ### 10. Providers of models
 
 A provider is a kit with a program, and an ask is a job: the turns come in as a file and the reply goes out as one. Claude has no
@@ -770,3 +775,4 @@ One entry for each belief that a run or a question overturned: what was believed
 - **A brief with the code, the bounds and the proof is enough.** The window was built from such a brief and worked, and nobody had designed it by the rules of the craft, since the brief named no skill for that. The instructions teach what the best person of the craft would want in hand, and an ask brings each skill that it names with `$`.
 - **A reply asks with the turns that its agent has.** The engine compared only the first turn with those that the provider had, so after `forget()` that kept the first one, a model was asked with its old past and did its last program again. It now counts the leading turns that are the same, and `check/orders.py` compares what each reply asks with. The walks had only compared the past of the agent.
 - **What Python prints of a type is a text that names it.** A date, a class or `type(None)` broke the step of the agent that was asked, and who asked read only that he was told to stop. `typed()` of the kernel now writes the text of each type that JSON holds, and refuses any other one at the line that asks.
+- **The words of `consult()` were enough for a race of models.** Sonnet found no way there to name a model, made its agents by hand and left all three alive when the race was won. The text now gives `start_agent("judge", "haiku")` as who answers, and each run since ended its agents.
