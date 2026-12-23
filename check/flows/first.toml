@@ -13,8 +13,8 @@ steps = [
   "type=repair the sum",
   "keys=<enter>",
   "until=It adds now",
-  "press=exit 1#2",
+  "press=exit 1",
   "until=the function gives 0",
-  "press=exit 1#2",
+  "press=exit 1",
   "type=thanks",
 ]
