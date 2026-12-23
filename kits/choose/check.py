@@ -114,11 +114,11 @@ tell("meanwhile I work")
 await bash("sleep 1")
 tell(f"got {await asyncio.gather(*those)}")"""
 def plain(w):
-  """Each other question to people stands in the same card, and its answer has the shape that was asked for."""
+  """Each other question to people stands in the same card, and its answer has the shape that was asked for. A program shows its questions while it is written, so the bar of the card is what tells that one is asked."""
   w.until("● script"); w.type("Go\r")
-  w.until("Shall I"); w.type("\t"); w.until("1  yes"); w.type("no"); w.until("› 2  no"); w.type("\r")
-  w.until("How many"); w.type("\tsoon\r"); w.until("it asks for int"); w.type("\x1512\r")
-  w.until("Which one"); w.until("2  blue"); w.type("\t2\r"); w.until("got False 12 2. blue")
+  w.until("▎ Shall I"); w.type("\t"); w.until("1  yes"); w.type("no"); w.until("› 2  no"); w.type("\r")
+  w.until("▎ How many"); w.type("\tsoon\r"); w.until("it asks for int"); w.type("\x1512\r")
+  w.until("▎ Which one"); w.until("2  blue"); w.type("\t2\r"); w.until("got False 12 2. blue")
 
 WINDOWS = {
   "plain": ("""one = await prompt(bool, "Shall I?", to="@people")
