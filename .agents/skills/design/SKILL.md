@@ -633,16 +633,16 @@ His words: "split in crates also help my own understanding of it (and any other 
 In the order in which to read them. Each one uses only those above it. A crate with two parts has a public module for each, with a contract
 of its own.
 
-| Crate | Its subject | What it takes in |
-|---|---|---|
-| `furb-machine` | What furb does on the machine: files that a kill leaves whole, and commands that go on without furb | Stands: `files` and `job` |
-| `furb-log` | The one truth of a session, on the disk | Stands |
-| `furb-agent` | What runs an agent: its Python in a closed box, how it goes on from its pages and its events, and a trial of another text on its past | Stands with the box. `Snapshot` and `opened` of session.rs and trial.rs follow |
-| `furb-config` | Each setting, each kit, and the texts that furb and its kits bring | config.rs, shipped.rs |
-| `furb-protocol` | What a client and a session say to each other, and how a person gets in | socket.rs, the connection of talk.rs |
-| `furb-session` | The loop that owns a session: who may do what in it, and which build of furb serves it | session.rs, call.rs, look.rs, people.rs, build.rs |
-| `furb-window` | What a person sees | window.rs, draw.rs, sent.rs, term.rs, lines.rs, program.rs |
-| `furb` | The commands of the program | main.rs, talk.rs, far.rs, sessions.rs |
+| Crate | Its subject |
+|---|---|
+| `furb-machine` | What furb does on the machine: files that a kill leaves whole, and commands that go on without furb |
+| `furb-log` | The one truth of a session, on the disk |
+| `furb-agent` | What runs an agent: its Python in a closed box, how it goes on from its pages and its events, and a trial of another text on its past |
+| `furb-config` | Each setting, each kit, and the texts that furb and its kits bring |
+| `furb-protocol` | What a client and a session say to each other, and how a person gets in |
+| `furb-session` | The loop that owns a session: who may do what in it, and which build of furb serves it |
+| `furb-window` | What a person sees |
+| `furb` | The commands of the program |
 
 How each ring opens:
 
@@ -752,6 +752,11 @@ call names that are gone, so furb refuses it and says so (88). To keep old names
 - **When the checks run.** All of them on main after a landing, 92: those of a change by `land --after`, the others by `land --after --long`, each in a
   tree of its own. It says of each fault what changed since that check last held, and the owner of that repairs it before his next step. In one tree 45: a
   round took 36 minutes under load, so a fault that shows in one minute was told after forty. Three of the long ones at once at most, since they wait by the clock.
+- **What runs on Linux.** The checks of a change once a day and by `gh workflow run whole`, 80, in `.github/workflows/whole.yml`. No work waits for it. At each push 45: the
+  repository is private, so each minute there counts, and it has a hundred pushes a day. Only a Mac builds the interpreter, so a release of the repository with the
+  digest in its name holds it. After a new `interpreter.lock` that run fails until the release stands, and says the command that makes it.
+- **What a check may not trust.** The names that git gives a hook, such as `GIT_DIR`, 95: `check/all.py` and `check/kills.py` drop them first. A `git init` of a check wrote
+  `core.bare = true` into this repository, and no branch could land for 42 minutes.
 - **What a commit says.** What the quick checks find wrong that the commit before did not have, in 3 s of processor, 88. It refuses nothing, and the push goes
   beside it. All checks of a change 45: 60 s of processor at each commit of each agent. Nothing 40: a fault was seen first on main, by another. `check/all.py`
   puts the hook in its place, since git takes none from a clone.
