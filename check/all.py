@@ -33,6 +33,12 @@ def lint():
     told.append(f"{path}:{line}: {why}\n    {lines[int(line) - 1].strip()[:200] if int(line) <= len(lines) else ''}")
   return told or ([out[-1500:]] if code else [])
 
+def docs():
+  """Each link of a contract leads somewhere, each example of one compiles, and the tests of each crate pass."""
+  with alone(): got = [ran(*CARGO, "doc", "-j", "4", "--no-deps", "--workspace"), ran(*CARGO, "test", "-q", "-j", "4", "--workspace")]
+  return [out[-1500:] for code, out in got if code]
+
+
 @functools.cache
 def build():
   with alone(): return ["furb does not build: read lint"] if ran(*CARGO, "build", "-j", "4", "-p", "furb")[0] else []
@@ -71,27 +77,38 @@ def usage():
   code, out = ran(sys.executable, "-B", "check/usage.py")
   return [out[-1500:]] if code else []
 
-def tries():
-  """The program of each kit, against a server or a program that stands in for what it reaches."""
-  found = sorted(ROOT.glob("kits/*/try.py"))
+def tried(name):
+  found = sorted(ROOT.glob(f"kits/*/{name}"))
+  if not found: return [f"no kit holds {name}"]
   with concurrent.futures.ThreadPoolExecutor(len(found)) as pool: ends = [*pool.map(lambda path: ran(sys.executable, "-B", str(path)), found)]
   return [f"{path.parent.name}: {out[-1500:]}" for path, (code, out) in zip(found, ends) if code]
 
-def plain(*command):
+def tries():
+  """The program of each kit, against a server or a program that stands in for what it reaches."""
+  return tried("try.py")
+
+def lives():
+  """The kits that change a session or speak for one, on a real daemon."""
+  return built() or tried("try_*.py")
+
+def plain(*command, builds=False):
+  """A check that is one command. One that runs furb builds it first, or it would judge the build before the change."""
   def check():
+    if builds and (faults := built()): return faults
     code, out = ran(*command)
     return [out[-1500:]] if code else []
   return check
 
 # Each list runs in its order, since its parts share a build. The lists run at once.
 LANES = [
-  [("lint", lint), ("kills", kills), ("settings", plain(*UV, "-p", "3.14", "--with", "taplo", "python", "-B", "check/settings.py")), ("window", plain(*UV, "-p", "3.14", "--with", "pyte", "python", "-B", "check/window.py")), ("breaks", breaks)],
+  [("lint", lint), ("kills", kills), ("settings", plain(*UV, "-p", "3.14", "--with", "taplo", "python", "-B", "check/settings.py", builds=True)), ("window", plain(*UV, "-p", "3.14", "--with", "pyte", "python", "-B", "check/window.py", builds=True)), ("breaks", breaks)],
   [("control", control)],  # by itself, since it takes the longest, and it kills sessions of its own
   [("walks", walks), ("run", runs), ("usage", usage)],
   [("shows", plain(*UV, "-p", "3.15", "python", "-B", "check/shows.py")), ("replies", plain(*UV, "-p", "3.15", "python", "-B", "check/replies.py")), ("commands", plain(*UV, "-p", "3.15", "python", "-B", "check/commands.py"))],
   [("size", plain(*UV, "--with", "tiktoken", "python", "-B", "check/size.py"))],
-  [("tries", tries)],
+  [("tries", tries), ("lives", lives)],
   [("apart", plain(sys.executable, "-B", "check/apart.py"))],
+  [("contracts", plain(*UV, "--with", "tree-sitter", "--with", "tree-sitter-rust", "python", "-B", "check/contracts.py")), ("docs", docs)],
 ]
 
 def lane(checks):
