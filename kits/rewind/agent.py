@@ -183,8 +183,10 @@ async def _said(who, to, about, *text):
 @on("call")
 async def _did(kind, *words):
   if kind in ("bash", "write") and not _own(kind, *words):
-    me.rewind["dirty"] = True; me.rewind["works"] += 1
-    if kind == "bash" and any(a.by and a.what == (kind, words) for a in calls.values()): me.rewind.setdefault("ran", []).append(loop().row)  # what a kit runs for itself is no work of the agent
+    me.rewind["dirty"] = True
+    if any(a.by and a.what == (kind, words) for a in calls.values()):  # what a kit runs for itself is no work of the agent
+      me.rewind["works"] += 1
+      if kind == "bash": me.rewind.setdefault("ran", []).append(loop().row)
   if kind in ("reply", "first_programs"): await _keep("reply")
 
 @on("rest")

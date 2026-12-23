@@ -8,6 +8,7 @@ PLANTS = [
   ("the model is asked before the files of a message are kept", 'await _keep("ask", hold=int(me.cwd not in b["off"]))', 'await _keep("ask")'),
   ("the first answer waits until all files are read", "loop().call_later(hold,", "loop().call_later(99,"),
   ("files that were read while a program worked count for the moment before it", 'if a.before_reply or works == b["works"]:', "if True:"),
+  ("a command that a kit runs for itself counts as work", "if any(a.by and a.what == (kind, words)", "if any(a.what == (kind, words)"),
   ("files that were not kept come back as another moment had them", "  if then and not then[0][0]:", "  if False:"),
   ("a person reads a row in place of his words", "if said else", "if 0 else"),
   ("who brings back what he left reads a row", 'if given.get("again") else', "if 0 else"),
@@ -15,7 +16,7 @@ PLANTS = [
   ("the note of a going back is lost", "undoes it.\\n{given['note']}", "undoes it."),
   ("the files are kept again at each reply", '  b["dirty"] = any(', '  b["dirty"] = True or any('),
   ("a large file that changed is named to nobody", "    if large: told", "    if 0: told"),
-  ("who goes back does not read how many commands ran", '.append(loop().row)  # what', '  # what'),
+  ("who goes back does not read how many commands ran", '.append(loop().row)\n', '\n'),
   ("the commands that an agent went back from are forgotten", '"ran": ran,', ""),
   ("what changed at rest is taken for work", 'async def _rests(): await _keep("rest")', "async def _rests(): pass"),
 ]
@@ -83,6 +84,17 @@ def slow(texts, Walk):
   told = " ".join(text for name, text in w.furb.history + w.furb.inbox if name == "back")
   if "no copy of them from then: work began" not in told or one("read-tree"): return f"the agent reads {told}, and there run {w.open}"
 
+def beside(texts, Walk):
+  """The files are read for longer than the model is held, and meanwhile a kit runs a command of its own, or a program waits for them before it works. They count for the moment."""
+  for code in "pass", "for a in [*calls.values()]:\n  if 'furb keeps the files' in str(a.what): await a\nawait bash('work')":
+    w = Walk(texts, ["rewind"]); w.kits["looks"] = ["looks", '"""looks: looks."""\n@on("call")\ndef _l(kind, *_):\n  if kind == "reply": bash("status")', {}]; w.step("kit", *w.kits["looks"]); w.say("")
+    one = lambda word: next((n for n, a in w.open.items() if word in str(a[2][:1])), None)
+    while found := next((n for n, a in w.open.items() if a[0] == "files"), None): w.give(found, w.good("files", w.open[found][2]))
+    while not one("script") and not [a for a in w.open.values() if a[0] == "reply"] and w.clock is not None: w.tick()
+    if not one("status"): return f"no kit looks: {w.open}"
+    w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100]); w.give(one("write-tree"), [0, "\n\nt1\nhead\n/top\n"])
+    if (kept := [kept[0] for _, _, kept in w.furb.me.rewind["marks"]])[0] != "t1": return f"after {code!r} the moments hold {kept}"
+
 def speaks(texts, Walk):
   """A person reads in his own words what he went back to, with no row and no call of an agent. The agent reads how it is undone."""
   w, said = Walk(texts, ["rewind"]), []
@@ -100,7 +112,7 @@ def speaks(texts, Walk):
   if said[1:] != ["What was set aside is back. The files stay as they are."]: return f"after he brought it back he reads {said[1:]}"
   if "rewind(9) undoes it" not in " ".join(text for name, text in w.furb.history + w.furb.inbox if name == "back"): return "the agent does not read how it is undone"
 
-SCENES = {"a person reads what he went back to": speaks, "the files go back too": follows, "a copy begins at a moment": copies, "a repository is slow to read": slow}
+SCENES = {"a person reads what he went back to": speaks, "the files go back too": follows, "a copy begins at a moment": copies, "a repository is slow to read": slow, "a command of a kit runs beside": beside}
 
 def rewinds(w):
   """Esc twice takes a message back with the files. What was left folds into one line, which a click opens and /rewind brings back."""
