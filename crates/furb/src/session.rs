@@ -593,7 +593,7 @@ impl Session {
 
   fn stepped(&mut self, heap: Box<Heap>, step: &Step, said: &Said) -> Result<Vec<Task>> {
     let (event, waits) = (&step.event, said.waits.to_string());
-    let acts = self.log.took(step, &said.acts, &waits)?;
+    let acts = self.log.took(step, &said.acts, &said.lines, &waits)?;
     self.waits.insert(event.mind.clone(), waits);
     if let Some(can) = said.acts.iter().rev().find(|act| kind(act.get()) == "commands") {
       let (_, _, can): (String, Value, Value) = serde_json::from_str(can.get())?;

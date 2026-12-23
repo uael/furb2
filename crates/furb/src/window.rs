@@ -15,6 +15,12 @@ use term::{Input, Term};
 const WATCH: f64 = 0.25;
 /// How long a changed draft may stand in memory alone.
 const PAUSE: f64 = 0.5;
+/// How long the pointer rests on a thing before its parts hear of it.
+const REST: f64 = 0.35;
+/// How long two presses in one place count as one of two.
+const TWICE: f64 = 0.4;
+/// How often the feed moves by a row while a drag stands at its edge.
+const PULL: f64 = 0.04;
 /// How long after an escape the rest of a key can come.
 const ESCAPE: f64 = 0.03;
 /// The most that it reads of the session before it draws.
@@ -33,7 +39,8 @@ enum Link {
 #[derive(PartialEq, Eq)]
 struct Texts {
   base: String,
-  kits: BTreeMap<String, String>,
+  /// Each with its place: furb first, then as the setting `order` says, then by name. A later one stands over those before it.
+  kits: BTreeMap<String, (usize, String)>,
 }
 
 #[derive(PartialEq, Eq)]
@@ -62,8 +69,24 @@ struct Window<'a> {
   state: Option<(Value, f64)>,
   next: Vec<String>,
   faults: u32,
-  /// Where a button of the mouse went down, as a row and a column.
-  held: Option<(usize, usize)>,
+  /// Where a button of the mouse went down, as a row and a column, with the name that stands there.
+  held: Option<(usize, usize, String)>,
+  /// The presses that came one after another in one place: how many, where and when.
+  presses: (u32, (usize, usize), f64),
+  /// Where the pointer is, since when it rests on the name that stands there, and whether the parts know.
+  pointer: (usize, usize),
+  rests: Option<f64>,
+  told: bool,
+  /// The color of the paper, which a new heap must know too.
+  paper: Option<String>,
+  /// The pointer goes by keys: alt with up and down take it to each thing that takes a press.
+  by_key: bool,
+  /// The shape that the pointer has.
+  shape: &'static str,
+  /// How the feed moves while a drag stands at an edge of it, and when it moves next.
+  pull: Option<(i32, f64)>,
+  /// The pointer changed what a frame shows, and no part has to run for it.
+  redraw: bool,
   /// The file that holds what the parts of this person keep.
   kept: String,
   /// The text of each kit that was cut. It stays out until it has another text.
@@ -96,7 +119,7 @@ fn texts(here: &Here) -> Result<Texts> {
     fs::read_to_string(&path).map_err(Fault::at(&path))
   };
   let base = json!([text("guest/kernel.py")? + &text("window/kernel.py")?, text("window/window.py")?, []]).to_string();
-  let kits = [("furb".to_owned(), text("window/parts.py")?)].into_iter().chain(Shipped::windows(&here.config())?).collect();
+  let kits = [("furb".to_owned(), text("window/parts.py")?)].into_iter().chain(Shipped::windows(&here.config())?).enumerate().map(|(at, (name, code))| (name, (at, code))).collect();
   Ok(Texts { base, kits })
 }
 
@@ -129,7 +152,7 @@ pub(crate) fn open(here: &Here) -> Result<()> {
   let id = format!("{:x}{:x}", process::id(), now().to_bits() >> 12);
   let size = term.size();
   let old = fs::read(here.session.join(&kept)).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or(Value::Null);
-  let mut window = Window { here, runtime, guest, heap, texts, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: None, next: early.into_iter().collect(), faults: 0, held: None, kept, shut: BTreeMap::new(), goes: Goes::On, build: built() };
+  let mut window = Window { here, runtime, guest, heap, texts, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: None, next: early.into_iter().collect(), faults: 0, held: None, presses: (0, (0, 0), 0.0), pointer: (0, 0), rests: None, told: false, paper: None, by_key: false, shape: "", pull: None, redraw: false, kept, shut: BTreeMap::new(), goes: Goes::On, build: built() };
   let done = window.begin(&old).and_then(|()| window.live());
   window.keep(f64::INFINITY)?;
   let newer = window.goes == Goes::Over;
@@ -187,6 +210,13 @@ fn last(here: &Here) -> String {
   said.lines().last().map_or_else(|| "the daemon ended and said nothing".to_owned(), |line| format!("the daemon ended: {line}"))
 }
 
+/// Give a link or a file to the program that this machine opens it with.
+#[expect(clippy::disallowed_methods, reason = "it ends at once, and no session waits for this process")]
+fn opened(what: &str) {
+  let program = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+  let _started = Command::new(program).arg(what).stdin(process::Stdio::null()).stdout(process::Stdio::null()).stderr(process::Stdio::null()).spawn();
+}
+
 impl Window<'_> {
   /// Give a new heap what it needs before its first frame.
   fn begin(&mut self, old: &Value) -> Result<()> {
@@ -196,7 +226,8 @@ impl Window<'_> {
     self.state = Some((old.clone(), f64::INFINITY));
     let about = json!({"who": who(), "id": id, "folder": folder, "offset": offset(), "width": self.size.0, "height": self.size.1});
     let mut events = vec![json!(["open", about, old]).to_string()];
-    events.extend(self.texts.kits.iter().filter(|(name, code)| self.shut.get(*name) != Some(code)).map(|(name, code)| json!(["kit", name, code]).to_string()));
+    events.extend(self.texts.kits.iter().filter(|(name, (_, code))| self.shut.get(*name) != Some(code)).map(|(name, (at, code))| json!(["kit", name, code, at]).to_string()));
+    events.extend(self.paper.as_ref().map(|color| json!(["paper", color]).to_string()));
     events.append(&mut self.next);
     self.step(false, &events)
   }
@@ -214,12 +245,18 @@ impl Window<'_> {
       let (typed, heard) = self.wait(now)?;
       let mut events = mem::take(&mut self.next);
       events.extend(heard);
+      let time = self::now();
+      events.extend(self.passed(time).map(|said| said.to_string()));
       // What a session says and what a person does never share a step, since only the second one may speak for him.
       if !events.is_empty() || self.clock.is_some_and(|due| due <= self::now()) {
         self.step(false, &events)?;
       }
       if !typed.is_empty() {
         self.step(true, &typed)?;
+      }
+      if mem::take(&mut self.redraw) {
+        let bytes = self.painter.again();
+        self.term.write(bytes.as_bytes())?;
       }
     }
     Ok(())
@@ -237,6 +274,7 @@ impl Window<'_> {
     if let Link::Down { next, .. } = &self.link {
       due = due.min(*next);
     }
+    due = [self.rests, self.pull.map(|(_, at)| at)].into_iter().flatten().fold(due, f64::min);
     let wait = Timespec::try_from(Duration::from_secs_f64((due - now).clamp(0.0, 1.0))).map_err(|why| Fault::Refused(why.to_string()))?;
     let mut both = vec![PollFd::new(self.term.stdin(), PollFlags::IN)];
     if let Link::Up { stream, out, .. } = &self.link {
@@ -262,43 +300,128 @@ impl Window<'_> {
     if typed.iter().any(|input| matches!(input, Input::Turned | Input::Focus(true))) {
       self.term.ask()?;
     }
-    let typed = typed.into_iter().map(|input| self.said(input).to_string()).collect();
+    let mut said: Vec<String> = typed.into_iter().filter_map(|input| self.said(input)).map(|said| said.to_string()).collect();
+    said.extend(self.moved().map(|said| said.to_string()));
+    let typed = said;
     Ok((typed, if ready.get(1) == Some(&true) { self.hear() } else { Vec::new() }))
   }
 
-  fn said(&mut self, input: Input) -> Value {
-    match input {
+  fn said(&mut self, input: Input) -> Option<Value> {
+    if matches!(input, Input::Key(_) | Input::Text(_) | Input::Paste(_)) {
+      self.painter.mark(None);
+    }
+    if let Input::Key(name) = &input {
+      let by = mem::take(&mut self.by_key);
+      match name.as_str() {
+        "alt+up" | "alt+down" => {
+          self.by_key = true;
+          let (x, y) = if by { self.pointer } else { (0, if name == "alt+up" { self.painter.end() } else { 0 }) };
+          let found = self.painter.beside(x, y, name == "alt+down");
+          self.pointer = found.unwrap_or(self.pointer);
+          return found.is_none().then(|| json!(["pull", if name == "alt+up" { 3 } else { -3 }]));
+        }
+        "enter" if by => return Some(json!(["click", self.painter.at(self.pointer.0, self.pointer.1), self.pointer.0, self.pointer.1])),
+        "tab" if by => return Some(json!(["menu", self.painter.at(self.pointer.0, self.pointer.1), self.pointer.0, self.pointer.1])),
+        _ if by => {
+          self.pointer = (usize::MAX, usize::MAX);
+          if name == "esc" {
+            return None;
+          }
+        }
+        _ => {}
+      }
+    }
+    Some(match input {
       Input::Key(name) => json!(["key", name]),
       Input::Text(text) => json!(["type", text]),
       Input::Paste(text) => json!(["paste", text]),
-      Input::Mouse { what, x, y } => self.moused(what, x, y),
+      Input::Mouse { what, x, y } => return self.moused(what, x, y),
       Input::Focus(here) => json!(["focused", here]),
-      Input::Paper(color) => json!(["paper", color]),
-      Input::Turned | Input::Nothing => json!(["nothing"]),
-    }
+      Input::Paper(color) => {
+        self.paper = Some(color.clone());
+        json!(["paper", color])
+      }
+      Input::Turned | Input::Nothing => return None,
+    })
   }
 
-  /// A press that goes nowhere is a click. One that moves marks a text, and its end gives that text.
-  fn moused(&mut self, what: &str, x: usize, y: usize) -> Value {
-    match (what, self.held) {
+  /// A press that goes nowhere is a click. One that moves marks a text, and its end gives that text. The text that a person types is
+  /// the exception: there a press sets the caret, and its parts mark what a drag went over.
+  fn moused(&mut self, what: &str, x: usize, y: usize) -> Option<Value> {
+    self.pointer = (x, y);
+    let name = self.painter.at(x, y).to_owned();
+    match (what, self.held.clone()) {
       ("down", _) => {
-        self.held = Some((y, x));
-        self.painter.mark(None);
-      }
-      ("drag", Some(from)) => self.painter.mark(Some([from, (y, x)])),
-      ("up", Some(from)) => {
-        self.held = None;
-        let text = self.painter.picked();
-        self.painter.mark(None);
-        if from == (y, x) || text.is_empty() {
-          return json!(["click", self.painter.at(x, y)]);
+        let (many, place, at) = self.presses;
+        self.presses = (if place == (y, x) && now() - at < TWICE { many % 3 + 1 } else { 1 }, (y, x), now());
+        self.held = Some((y, x, name.clone()));
+        self.redraw = true;
+        if let Some(at) = name.strip_prefix("caret ") {
+          self.painter.mark(None);
+          return Some(json!(["caret", at.parse::<usize>().unwrap_or(0), (["down", "word", "line"]).get(self.presses.0 as usize - 1)]));
         }
-        return json!(["marked", text]);
+        if self.presses.0 > 1 && (name.is_empty() || name.starts_with("tell ")) {
+          self.painter.take(y, x, self.presses.0 == 3);
+        } else {
+          self.painter.mark(Some((y, x)));
+        }
       }
-      (wheel, _) if wheel.starts_with("wheel") => return json!(["key", wheel]),
+      ("drag", Some((_, _, from))) if from.starts_with("caret ") => return name.strip_prefix("caret ").map(|at| json!(["caret", at.parse::<usize>().unwrap_or(0), "drag"])),
+      ("drag", Some((_, _, from))) if from == "bar" => return self.painter.along(y).map(|part| json!(["bar", part])),
+      ("drag", Some(_)) => {
+        let pull = self.painter.drag(y, x);
+        self.pull = (pull != 0).then(|| (pull, self.pull.map_or_else(now, |(_, at)| at)));
+        self.redraw = true;
+      }
+      ("up", Some((_, _, from))) => {
+        (self.held, self.pull) = (None, None);
+        if from.starts_with("caret ") {
+          return None;
+        }
+        if from == "bar" {
+          return self.painter.along(y).map(|part| json!(["bar", part]));
+        }
+        let text = self.painter.picked();
+        self.redraw = true;
+        if text.trim().is_empty() {
+          self.painter.mark(None);
+          return Some(json!(["click", name, x, y]));
+        }
+        return Some(json!(["marked", text]));
+      }
+      ("menu", _) => return Some(json!(["menu", name, x, y])),
+      ("wheelup" | "wheeldown", _) => return Some(json!(["wheel", what, name])),
       _ => {}
     }
-    json!(["nothing"])
+    None
+  }
+
+  /// What follows from where the pointer is now: how it looks, what it stands on, and what the parts hear of it.
+  fn moved(&mut self) -> Option<Value> {
+    let (x, y) = self.pointer;
+    let name = if self.held.is_some() { String::new() } else { self.painter.at(x, y).to_owned() };
+    let shape = if name.starts_with("caret ") { "text" } else if name.is_empty() || name.starts_with("tell ") { "default" } else { "pointer" };
+    if self.held.is_none() && shape != self.shape {
+      self.shape = shape;
+      self.term.write(format!("\x1b]22;{shape}\x1b\\").as_bytes()).ok()?;
+    }
+    if !self.painter.hover(&name) {
+      return None;
+    }
+    self.redraw = true;
+    self.rests = (!name.is_empty() && !name.starts_with("caret ")).then(|| now() + REST);
+    mem::take(&mut self.told).then(|| json!(["rest", ""]))
+  }
+
+  /// What time alone brings: the pointer rests on something, or a drag at an edge pulls the feed on.
+  fn passed(&mut self, now: f64) -> Option<Value> {
+    if self.rests.is_some_and(|at| at <= now) {
+      (self.rests, self.told) = (None, true);
+      return Some(json!(["rest", self.painter.at(self.pointer.0, self.pointer.1)]));
+    }
+    let (rows, at) = self.pull.filter(|(_, at)| *at <= now)?;
+    self.pull = Some((rows, at.max(now - PULL) + PULL));
+    Some(json!(["pull", rows]))
   }
 
   /// Send what waits, and read what the session said.
@@ -361,11 +484,11 @@ impl Window<'_> {
     if old.base != self.texts.base {
       return self.again("");
     }
-    for (name, code) in self.texts.kits.iter().filter(|(name, code)| old.kits.get(*name) != Some(code)) {
-      self.next.push(json!(["kit", name, code]).to_string());
+    for (name, kit) in self.texts.kits.iter().filter(|(name, kit)| old.kits.get(*name) != Some(kit)) {
+      self.next.push(json!(["kit", name, kit.1, kit.0]).to_string());
     }
     for name in old.kits.keys().filter(|name| !self.texts.kits.contains_key(*name)) {
-      self.next.push(json!(["kit", name, ""]).to_string());
+      self.next.push(json!(["kit", name, "", 0]).to_string());
     }
     Ok(())
   }
@@ -396,7 +519,7 @@ impl Window<'_> {
           Stopped::Cut { program, why } => (program, why),
           Stopped::Raised(why) => (String::new(), why),
         };
-        if let Some(code) = self.texts.kits.get(&guilty) {
+        if let Some((_, code)) = self.texts.kits.get(&guilty) {
           self.shut.insert(guilty.clone(), code.clone());
           self.faults = 0;
           return self.again(&format!("window.py of {guilty} computed too long, so it is off until its text changes: {why}"));
@@ -413,6 +536,7 @@ impl Window<'_> {
       self.act(acting, &serde_json::from_str(act.get())?)?;
     }
     let bytes = self.painter.frame(&said.waits, self.size.0, self.size.1);
+    self.redraw = false;
     self.term.write(&bytes)?;
     self.next.extend(self.painter.news().map(|news| news.to_string()));
     Ok(())
@@ -446,6 +570,17 @@ impl Window<'_> {
       "copy" => {
         let text: String = one.as_str().unwrap_or_default().chars().filter(|sign| sign.is_ascii_alphanumeric() || "+/=".contains(*sign)).collect();
         self.term.write(format!("\x1b]52;c;{text}\x07").as_bytes())?;
+      }
+      // It opens only what a person pressed, and only what a browser or the program of a file shows.
+      "open" if acting => {
+        let what = one.as_str().unwrap_or_default();
+        let known = what.starts_with("https://") || what.starts_with("http://");
+        let what = if known { what.to_owned() } else { self.here.folder.join(what.strip_prefix("~/").map_or_else(|| what.to_owned(), |rest| self.here.home.join(rest).display().to_string())).display().to_string() };
+        if known || Path::new(&what).exists() {
+          opened(&what);
+        } else {
+          self.next.push(json!(["note", format!("there is no {what}")]).to_string());
+        }
       }
       "title" | "status" => {
         let plain: String = one.as_str().unwrap_or_default().chars().filter(|sign| !sign.is_control()).collect();

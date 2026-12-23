@@ -17,15 +17,16 @@ pragma synchronous = full;
 create table if not exists mind(name text primary key, base text not null, saved integer not null default 0, size integer not null default 0, parent text, born integer not null default 0) strict, without rowid;
 create table if not exists log(
   n integer primary key, mind text not null, row integer not null, cause integer not null, at real not null, kind text not null,
-  key text, said text, long text, cut text, unique(mind, row), unique(mind, key)) strict;
+  key text, said text, long text, cut text, line text, unique(mind, row), unique(mind, key)) strict;
 create index if not exists kinds on log(mind, kind, row);
 create table if not exists long(digest text primary key, said text not null) strict, without rowid;
 create table if not exists act(mind text not null, name text not null, row integer not null, state text, primary key(mind, name)) strict, without rowid;
 create table if not exists page(mind text not null, k integer not null, data blob not null, primary key(mind, k)) strict, without rowid;
 create table if not exists waits(mind text primary key, said text not null) strict, without rowid;
 create table if not exists seen(mind text not null, path text not null, digest text not null, primary key(mind, path)) strict, without rowid;
-create view if not exists fact as
-  select n, mind, row, cause, at, kind, cut, coalesce(log.said, long.said) as said from log left join long on long.digest = log.long;
+drop view if exists fact;
+create view fact as
+  select n, mind, row, cause, at, kind, cut, line, coalesce(log.said, long.said) as said from log left join long on long.digest = log.long;
 ";
 
 pub(crate) struct Log {
@@ -71,6 +72,8 @@ pub(crate) struct Fact {
   pub(crate) at: f64,
   pub(crate) said: Box<RawValue>,
   pub(crate) cut: Option<String>,
+  /// The program and the line that said an act.
+  pub(crate) line: Option<String>,
 }
 
 /// An event of the past with the acts that it caused.
@@ -118,6 +121,7 @@ struct Line<'a> {
   key: Option<&'a str>,
   said: &'a str,
   cut: Option<&'a str>,
+  line: Option<&'a str>,
 }
 
 fn put(to: &Transaction, line: &Line) -> Result<()> {
@@ -126,8 +130,8 @@ fn put(to: &Transaction, line: &Line) -> Result<()> {
     to.prepare_cached("insert or ignore into long values(?, ?)")?.execute(params![digest, line.said])?;
   }
   let said = long.is_none().then_some(line.said);
-  to.prepare_cached("insert into log(mind, row, cause, at, kind, key, said, long, cut) values(?, ?, ?, ?, ?, ?, ?, ?, ?)")?
-    .execute(params![line.mind, line.row, line.cause, line.at, kind(line.said), line.key, said, long, line.cut])?;
+  to.prepare_cached("insert into log(mind, row, cause, at, kind, key, said, long, cut, line) values(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")?
+    .execute(params![line.mind, line.row, line.cause, line.at, kind(line.said), line.key, said, long, line.cut, line.line])?;
   Ok(())
 }
 
@@ -140,13 +144,17 @@ fn settle(to: &Transaction, settles: &[(String, String)]) -> Result<()> {
 
 fn fact(row: &Row) -> rusqlite::Result<(Fact, String)> {
   let said: String = row.get(6)?;
-  let fact = Fact { n: row.get(0)?, mind: row.get(1)?, row: row.get(2)?, cause: row.get(3)?, at: row.get(4)?, cut: row.get(5)?, said: RawValue::NULL.to_owned() };
+  let fact = Fact { n: row.get(0)?, mind: row.get(1)?, row: row.get(2)?, cause: row.get(3)?, at: row.get(4)?, cut: row.get(5)?, line: row.get(7)?, said: RawValue::NULL.to_owned() };
   Ok((fact, said))
 }
 
 impl Log {
   pub(crate) fn open(path: &Path) -> Result<Self> {
     let db = Connection::open(path)?;
+    let old: bool = db.query_row("select count(*) = 1 and sum(sql like '%line text%') = 0 from sqlite_master where name = 'log'", [], |r| r.get::<_, Option<bool>>(0))?.unwrap_or_default();
+    if old {
+      db.execute_batch("alter table log add column line text")?;
+    }
     db.execute_batch(TABLES)?;
     Ok(Self { db })
   }
@@ -225,16 +233,16 @@ impl Log {
   }
 
   /// Keep an event with the acts that it caused, and give the acts that the world must end now.
-  pub(crate) fn took(&mut self, step: &Step, acts: &[Box<RawValue>], waits: &str) -> Result<Vec<Open>> {
+  pub(crate) fn took(&mut self, step: &Step, acts: &[Box<RawValue>], lines: &[Option<String>], waits: &str) -> Result<Vec<Open>> {
     let (event, row, at) = (&step.event, step.row, step.at);
     let to = self.db.transaction()?;
     let mind = event.mind.as_str();
-    put(&to, &Line { mind, row, cause: 0, at, key: event.key.as_deref(), said: &event.said, cut: None })?;
+    put(&to, &Line { mind, row, cause: 0, at, key: event.key.as_deref(), said: &event.said, cut: None, line: None })?;
     settle(&to, &event.settles)?;
     let mut open = Vec::new();
-    for (act, place) in acts.iter().zip(row + 1..) {
+    for (k, (act, place)) in acts.iter().zip(row + 1..).enumerate() {
       let said = act.get();
-      put(&to, &Line { mind, row: place, cause: row, at, key: None, said, cut: None })?;
+      put(&to, &Line { mind, row: place, cause: row, at, key: None, said, cut: None, line: lines.get(k).and_then(Option::as_deref) })?;
       if asks(kind(said)) {
         let name = format!("{}{place}", kind(said));
         to.prepare_cached("insert into act(mind, name, row) values(?, ?, ?)")?.execute(params![mind, name, place])?;
@@ -250,7 +258,7 @@ impl Log {
   pub(crate) fn cut(&mut self, step: &Step, why: &str) -> Result<()> {
     let (event, row, at) = (&step.event, step.row, step.at);
     let to = self.db.transaction()?;
-    put(&to, &Line { mind: &event.mind, row, cause: 0, at, key: None, said: &event.said, cut: Some(why) })?;
+    put(&to, &Line { mind: &event.mind, row, cause: 0, at, key: None, said: &event.said, cut: Some(why), line: None })?;
     to.commit()?;
     Ok(())
   }
@@ -311,7 +319,7 @@ impl Log {
   }
 
   fn list(&self, which: &str, words: impl Params) -> Result<Vec<Fact>> {
-    let mut ask = self.db.prepare_cached(&format!("select n, mind, row, cause, at, cut, said from fact {which}"))?;
+    let mut ask = self.db.prepare_cached(&format!("select n, mind, row, cause, at, cut, said, line from fact {which}"))?;
     let got = ask.query_map(words, fact)?;
     got.map(|one| {
       let (mut fact, said) = one?;

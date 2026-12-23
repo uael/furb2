@@ -10,22 +10,24 @@ the parts of furb: top, room, talk, work, act, requests, runs, questions, notice
   @command             a function that a person calls as /name words. Its first line is its help.
   @key("ctrl+g")       runs at a key. It gives False to pass the key on.
   @on("fact")          hears each event of that kind.
+  @click("bed")        runs at a press on a thing that a part drew with on="bed 3", and gets "3". @tip("bed") says what the foot tells while the
+                       pointer rests there, and @menu("bed") gives the [label, function] pairs of the second button. The window lights it.
   @complete("$")       what the sign completes: a function from the word so far to [name, about] pairs. "/name" completes the words of a command.
 A fault of a part shows as a line, and the part below stands in for it. state(name) outlives a new version of the code and a restart."""
 import ast, asyncio, base64, difflib, fnmatch, inspect, json, re, time, traceback, types
 
-me = types.SimpleNamespace(who="", id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, height=24, now=0.0, due=None, linked=False, why="", paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, laid={}, rows=[0], skip=0)
+me = types.SimpleNamespace(who="", id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, height=24, now=0.0, due=None, linked=False, tip=None, why="", paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, laid={}, rows=[0], skip=0)
 out, made, doors, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
 loading = "furb"
 
 # What a part is made of. Rust lays it out, and it alone knows how wide a text is.
 
 def pieces(x):
-  """A text, a (text, style) pair or a list of both, as the pieces of one paragraph."""
+  """A text, a (text, style) pair, a (text, style, on) of a part of a line that takes a press, or a list of them, as the pieces of one paragraph."""
   if x is None: return []
   if isinstance(x, str): return [[x, ""]]
   if isinstance(x, tuple): return [list(x)]
-  return [p for y in x for p in (pieces(y) if not (isinstance(y, list) and len(y) == 2 and isinstance(y[0], str) and isinstance(y[1], str)) else [y])]
+  return [p for y in x for p in (pieces(y) if not (isinstance(y, list) and len(y) in (2, 3) and all(isinstance(z, str) for z in y)) else [y])]
 
 def text(*x, lead=None, right=None, **o):
   """A paragraph. lead stands before its first row and indents the others, right stands at the right end of the first, cut=True keeps one row, on="name" takes a click."""
@@ -47,6 +49,9 @@ def middle(x, **o): return ["m", o, *nodes([x])]
 def feed(items, skip=0, **o):
   """Named parts, one under the other, of which the end is seen. Only this hides rows of a list, and skip says how many of the end."""
   return ["f", {**o, "skip": skip}, items]
+def above(x, y, node, w=40):
+  """A part that stands over the others, at a column and a row."""
+  return ["o", {"x": x, "y": y, "w": w}, node]
 def edit(value, caret, **o): return ["e", o, value, caret]
 
 def seconds(s):
@@ -67,7 +72,8 @@ def inline(line, base=""):
   for m in INLINE.finditer(line):
     code, bold, italic, label, link, bare = m.groups()
     made += [[line[at:m.start()], base], [code or bold or italic or label or bare, f"{base} {'code' if code else 'bold' if bold else 'italic' if italic else 'link'}".strip()]]
-    if link and link != label: made.append([f" {link}", "faint"])
+    if link or bare: made[-1].append(f"link {link or bare}")
+    elif code and re.fullmatch(r"[\w./-]*\w\.\w{1,6}(:\d+)?", code) and not code[0].isdigit(): made[-1].append(f"file {code}")
     at = m.end()
   return [p for p in [*made, [line[at:], base]] if p[0]]
 
@@ -80,6 +86,8 @@ def python(code):
     at = m.end()
   return [p for p in [*made, [code[at:], ""]] if p[0]]
 
+READS = 88  # the most columns of a line of words
+
 def markdown(said):
   """A text as people and models write it: headings, lists, quotes, tables and code."""
   made, lines = [], said.expandtabs(4).split("\n")
@@ -90,11 +98,12 @@ def markdown(said):
       while lines and not lines[0].strip().startswith(m[1]): code.append(lines.pop(0))
       if lines: lines.pop(0)
       code = "\n".join(code)
-      made.append(box(text(*(python(code) if m[2] in ("py", "python", "") else [[code, ""]]), char=True), edge="none", fill="fill", pad=1))
-      if lines and lines[0].strip(): made.append(text(""))
-    elif m := re.match(r"(#{1,6})\s+(.*)", line): made.append(text(*inline(m[2], "bold accent" if len(m[1]) < 3 else "bold")))
-    elif m := re.match(r"(\s*)([-*+]|\d+[.)])\s+(.*)", line): made.append(text(*inline(m[3]), lead=(m[1] + ("•" if m[2] in "-*+" else m[2]) + " ", "accent")))
-    elif m := re.match(r"\s*>\s?(.*)", line): made.append(text(*inline(m[1], "dim"), lead=("▎ ", "faint")))
+      while made and made[-1][0] == "t" and not made[-1][2]: made.pop()  # the plate brings its own air
+      while lines and not lines[0].strip(): lines.pop(0)
+      made.append(box(text(*(python(code) if m[2] in ("py", "python", "") else [[code, ""]]), char=True), edge="none", fill="quiet", pad=2, soft=True))
+    elif m := re.match(r"(#{1,6})\s+(.*)", line): made.append(text(*inline(m[2], "bold")))
+    elif m := re.match(r"(\s*)([-*+]|\d+[.)])\s+(.*)", line): made.append(text(*inline(m[3]), lead=(m[1] + ("•" if m[2] in "-*+" else m[2]) + " ", "dim"), measure=READS))
+    elif m := re.match(r"\s*>\s?(.*)", line): made.append(text(*inline(m[1], "dim"), lead=("▎ ", "faint"), measure=READS))
     elif re.match(r"\s*\|.*\|\s*$", line):
       rows = [line]
       while lines and re.match(r"\s*\|.*\|\s*$", lines[0]): rows.append(lines.pop(0))
@@ -102,7 +111,7 @@ def markdown(said):
       wide = max(map(len, rows)) if rows else 0
       made.append(["g", {"head": "bold"}, [[inline(c) for c in r + [""] * (wide - len(r))] for r in rows]])
     elif re.match(r"\s*([-*_])(\s*\1){2,}\s*$", line): made.append(text(("─" * 12, "faint")))
-    else: made.append(text(*inline(line)))
+    else: made.append(text(*inline(line), measure=READS))
   return column(*made)
 
 # The doors of a kit.
@@ -118,9 +127,20 @@ def complete(sign): return lambda f: bring("complete", sign, f)
 def key(*names): return lambda f: [bring("key", n, f) for n in names] and f
 def on(*kinds): return lambda f: [bring("on", k, f) for k in kinds] and f
 
+def click(*names):
+  """What a press does on a thing whose on begins with this word. It gets the rest of that name."""
+  return lambda f: [bring("click", n, f) for n in names] and f
+def tip(*names):
+  """What the foot tells of such a thing while the pointer rests on it."""
+  return lambda f: [bring("tip", n, f) for n in names] and f
+def menu(*names):
+  """What the second button offers there, as [label, function] pairs."""
+  return lambda f: [bring("menu", n, f) for n in names] and f
+
 def sorts(sort): return {name: found[-1][3] for (s, name), found in doors.items() if s == sort}
 
-def load(name, code):
+ranks = {}  # the place of each kit: a later one stands over those before it
+def load(name, code, at=None):
   """Take the next version of a kit in place of the one before, or none for an empty text. When it raises, the one before stays."""
   global loading
   before, loading = [*made], name
@@ -130,8 +150,8 @@ def load(name, code):
     made[:] = before
     return notice(f"window.py of {name} does not run, so the one before stays: {fault(why)}", "bad")
   finally: loading = "furb"
-  at = next((i for i, m in enumerate(before) if m[0] == name), len(before))
-  made[:] = before[:at] + made + [m for m in before[at:] if m[0] != name]
+  ranks[name] = ranks.get(name, len(ranks)) if at is None else at
+  made[:] = sorted([m for m in before if m[0] != name] + made, key=lambda m: ranks.get(m[0], 0))
   dialogs[:] = [d for d in dialogs if getattr(d, "__globals__", {}).get("__name__") != name]
   if code: kits[name] = code
   else: kits.pop(name, None)
@@ -284,16 +304,17 @@ async def ask(title, value="", lines=False, hint=""):
 class Act:
   """Something that a mind did or still does. end is the time of its end, or None."""
   end = value = error = answered = None
+  line = row = 0  # the line of the program that made it, and its row in the log of its mind
   printed = ""  # what a program printed, or the fault that ended it, once its mind was told
   def __init__(self, mind, name, kind, by, words, at): self.mind, self.name, self.kind, self.by, self.words, self.at = mind, name, kind, by, words, at
   @property
   def lasted(self): return (self.end or me.now) - self.at
 
 class Item:
-  """One thing in the room: sort is talk, work, ask or note, and key names it for good."""
+  """One thing in the room: sort is talk, program, ask or note, and key names it for good."""
   def __init__(self, sort, at, key, **o): self.sort, self.at, self.key = sort, at, key; self.__dict__.update(o)
 
-acts, minds, asked, waits, live, items, halted, ended, orders = {}, {}, {}, {}, {}, [], [], {}, {}
+acts, minds, asked, waits, live, items, halted, ended, orders, programs = {}, {}, {}, {}, {}, [], [], {}, {}, {}
 DONE = "tell", "close", "stop", "forget", "craft", "commands"  # what is done once the log holds it
 me.first, me.asking = 0, False  # the oldest fact that is here, and whether older ones are on their way
 
@@ -307,15 +328,14 @@ def put(sort, at, key="", **o):
   items.append(Item(sort, at, key or f"own{me.count}.{len(items)}", **o))
   return items[-1]
 
-def work(a, key):
-  """Add an act to what its mind does since it last spoke."""
-  last = minds.setdefault(a.mind, State()).get("work")
-  if not last: last = minds[a.mind]["work"] = put("work", a.at, key, mind=a.mind, acts=[])
-  last.acts.append(a)
+def made_by(a, line, row):
+  """Put an act under the program that made it, at its line. A log from before furb kept the line names none, and the last program of the mind takes it."""
+  name, _, at = (line or "").partition(":")
+  a.line, a.row = int(at or 0), row
+  if not name: name = minds.setdefault(a.mind, State()).get("last", "")
+  if name: programs.setdefault((a.mind, name), []).append(a)
 
-def talk(mind, at, key, **o):
-  if mind in minds: minds[mind]["work"] = None
-  return put("talk", at, key, **o)
+def talk(mind, at, key, **o): return put("talk", at, key, **o)
 
 def over(mind, id, at, value=None, error=None):
   """An act ended. One that is older than what is here is kept for the day that it comes."""
@@ -324,7 +344,7 @@ def over(mind, id, at, value=None, error=None):
   elif a.end is None: a.end, a.value, a.error = at, value, error
   live.pop((mind, id), None)
 
-def fact(n, mind, row, cause, at, said, cut=None, **_):
+def fact(n, mind, row, cause, at, said, cut=None, line=None, **_):
   me.n, me.first = max(me.n, n), min(me.first or n, n)
   key, (kind, *w) = f"n{n}", said
   if cut: return put("note", at, key, text=f"a step of {mind} was undone: {short(cut)}", style="bad")
@@ -338,19 +358,19 @@ def fact(n, mind, row, cause, at, said, cut=None, **_):
       case "close", [id, value]:
         if (mind, id) in asked and "." not in id and (mind, id) not in acts: talk(mind, at, key, who=mind, text=value if isinstance(value, str) else json.dumps(value, ensure_ascii=False), to="", about="")
       case "stop", [id]: over(mind, id, at, error="stopped")
-      case "prompt", [to, *_] if to[:1] == "@": put("ask", at, key, act=a)
+      case "prompt", [to, *_] if to[:1] == "@" and not (line or minds.get(mind, {}).get("last")): put("ask", at, key, act=a)
       case ("forget" | "craft" | "commands"), _: pass
-      case _ if a.by:
-        work(a, key)
-        if kind == "reply":
-          for name, said in w[3]:  # what a program printed or raised comes with the next ask of its mind
-            if name.startswith("from ") and (one := acts.get((mind, name[5:]))): one.printed += said + "\n"
+      case "reply", _:
+        minds.setdefault(mind, State())["last"] = a.name
+        put("program", at, key, act=a)
+        for name, said in w[3]:  # what a program printed or raised comes with the next ask of its mind
+          if name.startswith("from ") and (one := acts.get((mind, name[5:]))): one.printed += said + "\n"
+      case _ if a.by: made_by(a, line, row)
     return
   match kind, w:
     case "say", [who, to, about, text]:
       if who[:1] != "@": return
       mine = who == "@" + me.who
-      for m in minds.values(): m["work"] = None
       talk(None, at, key, who=who, text=text, to=to or (mind if mind != "main" else ""), about=about, mine=mine)
       if mine: landed(text, at)
     case "command", [who, *_, text]:
@@ -378,12 +398,12 @@ def older(facts):
   """Facts from before what is here. They go to the start, and an act among them runs only when the session said that it is open."""
   me.asking = False
   if not facts: me.first = 1; return
-  new, works = [*items], {m: s.get("work") for m, s in minds.items()}
+  new, lasts = [*items], {m: s.get("last") for m, s in minds.items()}
   known = {*acts}
   items.clear()
-  for s in minds.values(): s["work"] = None
+  for s in minds.values(): s["last"] = ""
   for f in facts: fact(**f)
-  for m, s in minds.items(): s["work"] = works.get(m)
+  for m, s in minds.items(): s["last"] = lasts.get(m) or s.get("last")
   for k in acts.keys() - known:
     a = acts[k]
     if a.end is None: a.end, a.value, a.error = ended.pop(k, (a.at, None, None))
@@ -456,17 +476,25 @@ def send(**said):
   save()
   if me.linked: do("send", state("sent")[key]["line"])
 
+def pressed(name):
+  """A press on a thing. The function of its first word takes it, else the newest dialog or key that asked for a click."""
+  what, _, rest = name.partition(" ")
+  me.tip = None
+  tell("pressed", name)
+  if f := sorts("click").get(what): call(name, f, rest)
+  elif name: press("click", name)
+
 # What comes in, and what goes out.
 
 def hear(kind, *x):
-  me.acting = kind in ("key", "type", "paste", "click")
+  me.acting = kind in ("key", "type", "paste", "click", "menu")
   match [kind, *x]:
     case ["open", about, old]:
       me.__dict__.update(about)
       for name, had in (old or {}).items(): state(name).update(had)
     case ["size", wide, high]: me.width, me.height = wide, high; me.laid.clear()
     case ["laid", tall, skip, rows]: me.skip, me.rows = skip, rows; me.laid.update(tall)
-    case ["kit", name, code]: load(name, code)
+    case ["kit", name, code, *at]: load(name, code, *at)
     case ["line", said]: line(said)
     case ["linked"]:
       me.linked, me.why = True, ""
@@ -479,7 +507,13 @@ def hear(kind, *x):
     case ["key", name]: press(name)
     case ["type", said]: press("type", said)
     case ["paste", said]: press("paste", plain(said).replace("\r", "\n"))
-    case ["click", name] if name: press("click", name)
+    case ["click", name, *_]: pressed(name)
+    case ["rest", name]:
+      what, _, rest = name.partition(" ")
+      me.tip = call(f"tip of {what}", f, rest) if (f := sorts("tip").get(what)) else None
+    case ["wheel", name, on]:
+      if on.split(" ")[0] in ("choose", "set", "take"): press(name)
+      else: call(name, doors["key", name][-1][3])
   tell(kind, *x)
 
 def draw():

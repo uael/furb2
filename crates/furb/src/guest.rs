@@ -36,6 +36,9 @@ struct Host {
 #[derive(Debug, Deserialize)]
 pub(crate) struct Said {
   pub(crate) acts: Vec<Box<RawValue>>,
+  /// The program and the line that said each act. A heap from before this has none.
+  #[serde(default)]
+  pub(crate) lines: Vec<Option<String>>,
   pub(crate) waits: Value,
   pub(crate) clock: Option<f64>,
 }

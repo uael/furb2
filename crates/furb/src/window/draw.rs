@@ -13,6 +13,11 @@ const STRIKE: u16 = 16;
 const REVERSE: u16 = 32;
 /// The caret stands on this cell.
 const CARET: u16 = 64;
+/// A mark beside a text, such as the number of its line. A copy leaves it out.
+const ASIDE: u16 = 128;
+/// The text of a row goes on in the next one: in the same word, or after a space.
+const ON: u16 = 256;
+const SPACED: u16 = 512;
 const MARKS: [(&str, u16, u8); 6] = [("bold", BOLD, 1), ("dimmed", DIM, 2), ("italic", ITALIC, 3), ("under", UNDER, 4), ("strike", STRIKE, 9), ("reverse", REVERSE, 7)];
 const NEWLINE: u32 = 10;
 const SPACE: u32 = 32;
@@ -52,8 +57,31 @@ pub(crate) struct Painter {
   rows: Vec<usize>,
   told: Value,
   old: Vec<Line>,
-  /// Where a drag of the mouse began and where it is, each as a row and a column.
-  marked: Option<[(usize, usize); 2]>,
+  /// The last frame without what the pointer adds to it.
+  base: Vec<Line>,
+  /// Which row of which item each row of the feed shows, and the row of the screen where the feed begins.
+  ids: Vec<Id>,
+  before: Vec<Id>,
+  top: usize,
+  /// The bar beside the feed: where it begins and how long it is, as parts of the whole, with the name of a press on it.
+  bar: Option<(f64, f64, String)>,
+  /// What stands over the frame: a column, a row and its lines.
+  floats: Vec<(usize, usize, Vec<Line>)>,
+  /// The name under the pointer.
+  over: String,
+  drag: Option<Drag>,
+}
+
+/// A row of an item by the name of the item, or a row of the screen by no name.
+type Id = (String, usize);
+
+/// What a drag of the mouse went over. It holds each row that it met, so a text can be longer than the screen.
+struct Drag {
+  from: (Id, usize),
+  to: (Id, usize),
+  at: (usize, usize),
+  rows: Vec<(Id, Line)>,
+  feed: bool,
 }
 
 impl Style {
@@ -67,6 +95,9 @@ impl Style {
     let color = |hex: &str| hex.strip_prefix('#').and_then(|hex| u32::from_str_radix(hex, 16).ok()).map_or(0, |rgb| 1 << 24 | rgb & 0xFF_FFFF);
     if let Some(paper) = word.strip_prefix("on:") {
       return Self { paper: color(paper), ..Self::default() };
+    }
+    if word == "aside" {
+      return Self { marks: ASIDE, ..Self::default() };
     }
     let marks = MARKS.iter().find(|(name, ..)| *name == word).map_or(0, |(_, bit, _)| *bit);
     Self { ink: color(word), paper: 0, marks }
@@ -180,40 +211,172 @@ impl Painter {
     self.old.clear();
   }
 
-  /// The name that a click at this place has.
+  /// The name that a press at this place has.
   pub(crate) fn at(&self, x: usize, y: usize) -> &str {
-    let on = self.old.get(y).and_then(|line| line.get(x)).map_or(0, |cell| usize::from(cell.on));
+    let on = self.base.get(y).and_then(|line| line.get(x)).map_or(0, |cell| usize::from(cell.on));
     on.checked_sub(1).and_then(|on| self.names.get(on)).map_or("", String::as_str)
   }
 
-  /// Mark what a drag went over, from (row, column) to (row, column), or nothing.
-  pub(crate) fn mark(&mut self, marked: Option<[(usize, usize); 2]>) {
-    self.marked = marked;
+  /// Show that the pointer stands on this name. It says whether that changes the frame.
+  pub(crate) fn hover(&mut self, name: &str) -> bool {
+    let new = self.over != name;
+    if new {
+      name.clone_into(&mut self.over);
+    }
+    new
   }
 
-  /// The columns of a row that are marked.
-  fn marks(&self, y: usize) -> Range<usize> {
-    let Some([one, two]) = self.marked else { return 0..0 };
+  fn id(&self, y: usize) -> Id {
+    y.checked_sub(self.top).and_then(|at| self.ids.get(at)).cloned().unwrap_or_else(|| (String::new(), y))
+  }
+
+  /// Begin to mark at this place, or mark nothing.
+  pub(crate) fn mark(&mut self, from: Option<(usize, usize)>) {
+    self.drag = from.map(|(y, x)| {
+      let from = (self.id(y), x);
+      let feed = !from.0.0.is_empty();
+      Drag { to: from.clone(), from, at: (y, x), rows: Vec::new(), feed }
+    });
+    self.meet();
+  }
+
+  /// Mark up to this place. It says how the feed must move when the place is at an edge of it.
+  pub(crate) fn drag(&mut self, y: usize, x: usize) -> i32 {
+    let (top, end) = (self.top, self.top + self.ids.len());
+    let Some(drag) = &mut self.drag else { return 0 };
+    drag.at = (y, x);
+    let feed = drag.feed;
+    self.meet();
+    if !feed { 0 } else if y <= top { 1 } else if y + 1 >= end { -1 } else { 0 }
+  }
+
+  /// The last row of the room.
+  pub(crate) fn end(&self) -> usize {
+    self.top + self.ids.len()
+  }
+
+  /// The next thing under or over a place that takes a press, as a column and a row.
+  pub(crate) fn beside(&self, x: usize, y: usize, down: bool) -> Option<(usize, usize)> {
+    let here = self.at(x, y).to_owned();
+    let mut found: Vec<(usize, usize, u16)> = Vec::new();
+    for (y, row) in self.base.iter().enumerate() {
+      for (x, cell) in row.iter().enumerate() {
+        if cell.on > 0 && found.iter().all(|(.., on)| *on != cell.on) && !self.at(x, y).starts_with("caret ") && self.at(x, y) != "bar" {
+          found.push((x, y, cell.on));
+        }
+      }
+    }
+    let after = |one: &&(usize, usize, u16)| if down { (one.1, one.0) > (y, x) } else { (one.1, one.0) < (y, x) };
+    let differs = |one: &&(usize, usize, u16)| self.at(one.0, one.1) != here;
+    let mut those = found.iter().filter(after).filter(differs);
+    let one = if down { those.next() } else { those.next_back() };
+    one.map(|(x, y, _)| (*x, *y))
+  }
+
+  /// How far down the feed a row of the screen stands, as a part of the whole.
+  pub(crate) fn along(&self, y: usize) -> Option<f64> {
+    let tall = self.ids.len().checked_sub(1).filter(|tall| *tall > 0)?;
+    Some(y.saturating_sub(self.top).min(tall) as f64 / tall as f64)
+  }
+
+  /// Mark the word at this place, or the whole line that stands there.
+  pub(crate) fn take(&mut self, y: usize, x: usize, line: bool) {
+    self.mark(Some((y, x)));
+    let part = |cell: &Cell| cell.glyph > 127 || char::from_u32(cell.glyph).is_some_and(|sign| sign.is_alphanumeric() || "_-./".contains(sign));
+    let row = self.base.get(y).cloned().unwrap_or_default();
+    let (mut from, mut to) = ((y, x), (y, x));
+    if line {
+      let goes = |y: usize| self.base.get(y).is_some_and(|row| row.iter().any(|cell| cell.style.marks & (ON | SPACED) != 0));
+      while from.0 > 0 && goes(from.0 - 1) {
+        from.0 -= 1;
+      }
+      while goes(to.0) {
+        to.0 += 1;
+      }
+      (from.1, to.1) = (0, row.len());
+    } else if row.get(x).is_some_and(part) {
+      from.1 = row.iter().take(x).rposition(|cell| !part(cell)).map_or(0, |at| at + 1);
+      to.1 = x + row.iter().skip(x).position(|cell| !part(cell)).unwrap_or(row.len() - x) - 1;
+    }
+    let (one, two) = (self.id(from.0), self.id(to.0));
+    if let Some(drag) = &mut self.drag {
+      (drag.from, drag.to, drag.at) = ((one, from.1), (two, to.1), (usize::MAX, 0));
+    }
+  }
+
+  /// Give a drag the rows that the frame shows now, beside those that it met before.
+  fn meet(&mut self) {
+    let Some(mut drag) = self.drag.take() else { return };
+    let shown = if drag.feed { self.top..self.top + self.ids.len() } else { 0..self.base.len() };
+    let new: Vec<(Id, Line)> = shown.clone().filter_map(|y| Some((self.id(y), self.base.get(y)?.clone()))).filter(|(id, _)| !drag.feed || !id.0.is_empty()).collect();
+    if let Some((first, _)) = new.first() {
+      if let Some(at) = drag.rows.iter().position(|(id, _)| id == first) {
+        let end = drag.rows.len().min(at + new.len());
+        drag.rows.splice(at..end, new);
+      } else if let Some(at) = drag.rows.first().and_then(|(old, _)| new.iter().position(|(id, _)| id == old)) {
+        let end = drag.rows.len().min(new.len() - at);
+        drag.rows.splice(..end, new);
+      } else if drag.rows.is_empty() {
+        drag.rows = new;
+      }
+    }
+    if drag.at.0 != usize::MAX {
+      let y = drag.at.0.clamp(shown.start, shown.end.saturating_sub(1).max(shown.start));
+      drag.to = (self.id(y), drag.at.1);
+    }
+    self.drag = Some(drag);
+  }
+
+  /// The columns that a drag marks of the row with this name.
+  fn marks(&self, id: &Id) -> Range<usize> {
+    let Some(drag) = &self.drag else { return 0..0 };
+    let place = |id: &Id| drag.rows.iter().position(|(one, _)| one == id);
+    let (Some(one), Some(two), Some(here)) = (place(&drag.from.0), place(&drag.to.0), place(id)) else { return 0..0 };
+    let (one, two) = ((one, drag.from.1), (two, drag.to.1));
     let (from, to) = (one.min(two), one.max(two));
-    if y < from.0 || y > to.0 {
+    if from == to && drag.at.0 != usize::MAX || here < from.0 || here > to.0 {
       return 0..0;
     }
-    (if y == from.0 { from.1 } else { 0 })..(if y == to.0 { to.1 + 1 } else { usize::MAX })
+    (if here == from.0 { from.1 } else { 0 })..(if here == to.0 { to.1 + 1 } else { usize::MAX })
   }
 
-  /// The text that is marked, without the bar beside a message and the frame around the input.
+  /// The text that is marked, as it was written: without what stands beside it, and a line that takes several rows is one line again.
   pub(crate) fn picked(&self) -> String {
-    let rows = self.old.iter().enumerate().filter(|(y, _)| !self.marks(*y).is_empty()).map(|(y, line)| {
-      let marks = self.marks(y);
+    let mut rows: Vec<(String, u16)> = Vec::new();
+    for (id, line) in self.drag.iter().flat_map(|drag| &drag.rows) {
+      let marks = self.marks(id);
       let mut text = String::new();
+      let mut on = 0;
+      let mut aside = false;
       for cell in line.iter().take(marks.end).skip(marks.start).filter(|cell| cell.glyph != HALF) {
-        self.put(&mut text, cell.glyph);
+        if cell.style.marks & ASIDE == 0 {
+          self.put(&mut text, cell.glyph);
+        } else {
+          aside |= cell.glyph != SPACE;
+          text.push(' ');
+        }
+        on |= cell.style.marks & (ON | SPACED);
       }
-      text.trim_start_matches(['▎', '│']).trim_end_matches([' ', '│']).to_owned()
-    });
-    let rows: Vec<String> = rows.collect();
-    let inset = rows.iter().filter(|row| !row.trim().is_empty()).map(|row| row.len() - row.trim_start().len()).min().unwrap_or(0);
-    rows.iter().map(|row| row.get(inset..).unwrap_or_default()).collect::<Vec<_>>().join("\n")
+      if !marks.is_empty() && !(aside && text.trim().is_empty()) {
+        rows.push((text.trim_end().to_owned(), on));
+      }
+    }
+    let inset = rows.iter().filter(|(row, _)| !row.is_empty()).map(|(row, _)| row.len() - row.trim_start().len()).min().unwrap_or(0);
+    let (mut all, mut before) = (String::new(), None);
+    for (row, on) in &rows {
+      match before {
+        None | Some(0) => {
+          all.push_str(if before.is_some() { "\n" } else { "" });
+          all.push_str(row.get(inset..).unwrap_or_default());
+        }
+        Some(how) => {
+          all.push_str(if how & SPACED == 0 { "" } else { " " });
+          all.push_str(row.trim_start());
+        }
+      }
+      before = Some(*on);
+    }
+    all
   }
 
   fn put(&self, to: &mut String, glyph: u32) {
@@ -262,11 +425,24 @@ impl Painter {
     let mut line = Line::new();
     for piece in list(pieces) {
       let style = self.look(piece.get(1).and_then(Value::as_str).unwrap_or_default());
+      let from = line.len();
       for sign in piece.get(0).and_then(Value::as_str).unwrap_or_default().graphemes(true) {
         self.push(&mut line, sign, style);
       }
+      if let Some(name) = piece.get(2).and_then(Value::as_str) {
+        let on = self.name(name);
+        line.iter_mut().skip(from).for_each(|cell| cell.on = on);
+      }
     }
     line
+  }
+
+  /// The place of a name that a press can have, from 1 on.
+  fn name(&mut self, name: &str) -> u16 {
+    if self.names.last().is_none_or(|last| last != name) {
+      self.names.push(name.to_owned());
+    }
+    u16::try_from(self.names.len()).unwrap_or(0)
   }
 
   fn said(&mut self, text: &str, look: &str) -> Line {
@@ -278,7 +454,7 @@ impl Painter {
     let nothing = Value::Null;
     let opts = node.get(1).unwrap_or(&nothing);
     let left = size(opts, "left").min(wide / 2);
-    let inner = wide - left;
+    let inner = (wide - left).saturating_sub(size(opts, "inset")).max(1);
     let mut lines = match tag(node) {
       "t" => self.text(node, opts, inner),
       "c" => self.column(list(node.get(2)), inner, high),
@@ -288,16 +464,20 @@ impl Painter {
       "f" => self.feed(node, inner, high),
       "e" => self.edit(node, opts, inner),
       "g" => self.grid(node, opts, inner),
+      "o" => {
+        let lines = self.block(node.get(2).unwrap_or(&nothing), size(opts, "w").clamp(1, inner), None);
+        self.floats.push((size(opts, "x"), size(opts, "y"), lines));
+        Vec::new()
+      }
       other => vec![self.said(&format!("no part has the kind {other:?}"), "bad")],
     };
     let most = size(opts, "most");
     if most > 0 && tag(node) != "e" {
       lines = self.fit(lines, most, yes(opts, "tail"));
     }
-    let (fill, name) = (self.look(word(opts, "fill")), word(opts, "on"));
-    if !name.is_empty() {
-      self.names.push(name.to_owned());
-    }
+    let fill = self.look(word(opts, "fill"));
+    let name = word(opts, "on");
+    let on = if name.is_empty() { 0 } else { self.name(name) };
     for line in &mut lines {
       if left > 0 {
         line.splice(0..0, repeat_n(blank(Style::default()), left));
@@ -308,9 +488,15 @@ impl Painter {
           cell.style = fill.with(cell.style);
         }
       }
-      if !name.is_empty() {
-        let on = u16::try_from(self.names.len()).unwrap_or(0);
+      if on > 0 {
         line.iter_mut().filter(|cell| cell.on == 0).for_each(|cell| cell.on = on);
+      }
+    }
+    if yes(opts, "soft") {
+      // half a row of the fill above and below, so the text has air on each side
+      for (sign, place) in [('▄', 0), ('▀', lines.len() + 1)] {
+        let style = Style { ink: fill.paper, marks: ASIDE, ..Style::default() };
+        lines.insert(place, vec![Cell { glyph: u32::from(sign), style, on: 0, wide: 1 }; wide]);
       }
     }
     lines
@@ -337,9 +523,13 @@ impl Painter {
 
   fn text(&mut self, node: &Value, opts: &Value, wide: usize) -> Vec<Line> {
     let (lead, right, body) = (self.cells(opts.get("lead")), self.cells(opts.get("right")), self.cells(node.get(2)));
-    let inner = wide.saturating_sub(span(&lead)).max(2);
+    let measure = match size(opts, "measure") {
+      0 => wide,
+      some => some.min(wide),
+    };
+    let inner = measure.saturating_sub(span(&lead)).max(2);
     let right = clip(&right, wide / 2);
-    let first = if right.is_empty() { inner } else { inner.saturating_sub(span(right) + 1).max(2) };
+    let first = if right.is_empty() { inner } else { inner.min(wide.saturating_sub(span(&lead) + span(right) + 1)).max(2) };
     let mut rows: Vec<Line> = if yes(opts, "cut") {
       let line: Line = body.iter().copied().take_while(|cell| cell.glyph != NEWLINE).collect();
       if span(&line) > first {
@@ -351,7 +541,15 @@ impl Painter {
         vec![line]
       }
     } else {
-      breaks(&body, first, inner, (yes(opts, "char"), false)).into_iter().map(|part| body.get(part).unwrap_or_default().to_vec()).collect()
+      let parts = breaks(&body, first, inner, (yes(opts, "char"), false));
+      parts.iter().enumerate().map(|(at, part)| {
+        let mut row = body.get(part.clone()).unwrap_or_default().to_vec();
+        if let (Some(next), Some(last)) = (parts.get(at + 1), row.last_mut()) {
+          let gap = body.get(part.end..next.start).unwrap_or_default();
+          last.style.marks |= if gap.is_empty() { ON } else if gap.iter().all(|cell| cell.glyph == SPACE) { SPACED } else { 0 };
+        }
+        row
+      }).collect()
     };
     for (at, row) in rows.iter_mut().enumerate() {
       if at == 0 {
@@ -385,6 +583,9 @@ impl Painter {
     let mut rest = high.saturating_sub(total(&made));
     for (node, lines) in nodes.iter().zip(&mut made).filter(|(node, _)| grows(node)) {
       *lines = self.block(node, wide, Some(mem::take(&mut rest)));
+    }
+    if let Some(at) = nodes.iter().position(|node| tag(node) == "f") {
+      self.top = made.iter().take(at).map(Vec::len).sum();
     }
     made.into_iter().flatten().collect()
   }
@@ -424,9 +625,9 @@ impl Painter {
   fn framed(&mut self, node: &Value, opts: &Value, wide: usize) -> Vec<Line> {
     let (edge, look) = (word(opts, "edge"), word(opts, "style"));
     let (before, after) = match edge {
-      "bar" => (self.said("▎ ", look), Line::new()),
-      "none" => (vec![blank(Style::default()); size(opts, "pad")], vec![blank(Style::default()); size(opts, "pad")]),
-      _ => (self.said("│ ", look), self.said(" │", look)),
+      "bar" => (self.said("▎ ", &format!("{look} aside")), vec![blank(Style { marks: ASIDE, ..Style::default() }); size(opts, "pad")]),
+      "none" => (vec![blank(Style { marks: ASIDE, ..Style::default() }); size(opts, "pad")], vec![blank(Style { marks: ASIDE, ..Style::default() }); size(opts, "pad")]),
+      _ => (self.said("│ ", &format!("{look} aside")), self.said(" │", &format!("{look} aside"))),
     };
     let inner = wide.saturating_sub(span(&before) + span(&after)).max(2);
     let mut lines = self.block(node.get(2).unwrap_or(&Value::Null), inner, None);
@@ -458,8 +659,10 @@ impl Painter {
 
   fn middle(&mut self, node: &Value, wide: usize, high: Option<usize>) -> Vec<Line> {
     let mut lines = self.block(node.get(2).unwrap_or(&Value::Null), wide, None);
+    let widest = lines.iter().map(|line| span(line)).max().unwrap_or(0);
+    let each = node.get(1).is_some_and(|opts| yes(opts, "each"));
     for line in &mut lines {
-      let left = wide.saturating_sub(span(line)) / 2;
+      let left = wide.saturating_sub(if each { span(line) } else { widest }) / 2;
       line.splice(0..0, repeat_n(blank(Style::default()), left));
     }
     if let Some(high) = high {
@@ -481,7 +684,8 @@ impl Painter {
       self.laid.push((item.get(0).and_then(Value::as_str).unwrap_or_default().to_owned(), lines.len()));
       if tall < high + skip {
         tall += lines.len();
-        parts.push(lines);
+        let key = item.get(0).and_then(Value::as_str).unwrap_or_default();
+        parts.push(lines.into_iter().enumerate().map(|(at, line)| ((key.to_owned(), at), line)).collect::<Vec<_>>());
       } else {
         tall += lines.len();
         if tall > 2 * high + skip {
@@ -489,13 +693,29 @@ impl Painter {
         }
       }
     }
-    let mut lines: Vec<Line> = parts.into_iter().rev().flatten().collect();
+    let (mut ids, mut lines): (Vec<Id>, Vec<Line>) = parts.into_iter().rev().flatten().unzip();
     self.skip = skip.min(lines.len().saturating_sub(high));
+    // An item that grew or shrank keeps its first row where a person pressed it.
+    let held = word(opts, "hold");
+    if let Some(y) = self.before.iter().position(|(key, _)| !held.is_empty() && key == held)
+      && let Some(at) = ids.iter().position(|id| Some(id) == self.before.get(y))
+    {
+      self.skip = (lines.len() + y).saturating_sub(high + at).min(lines.len().saturating_sub(high));
+    }
     lines.truncate(lines.len() - self.skip);
     if high < usize::MAX / 4 {
       lines.drain(..lines.len().saturating_sub(high));
-      let above = high - lines.len();
-      lines.splice(0..0, repeat_n(Line::new(), above));
+      ids.truncate(ids.len() - self.skip);
+      ids.drain(..ids.len().saturating_sub(high));
+      // what does not fill the screen stands at its top, so a new row moves none that is there
+      lines.resize(high, Line::new());
+      ids.resize(high, (String::new(), 0));
+      self.ids = ids;
+    }
+    if let Some([from, size]) = opts.get("bar").and_then(Value::as_array).map(Vec::as_slice)
+      && let (Some(from), Some(size)) = (from.as_f64(), size.as_f64())
+    {
+      self.bar = Some((from.clamp(0.0, 1.0), size.clamp(0.0, 1.0), "bar".to_owned()));
     }
     let (sought, found) = (word(opts, "seek").to_lowercase(), self.look("found"));
     if !sought.is_empty() {
@@ -545,6 +765,22 @@ impl Painter {
       line.extend(cells.get(row.clone()).unwrap_or_default().iter().filter(|cell| cell.glyph != NEWLINE));
       line
     }).collect();
+    let picked = opts.get("from").and_then(Value::as_u64).and_then(|from| usize::try_from(from).ok()).map_or(0..0, |from| from.min(caret)..from.max(caret));
+    let mark = self.look("mark");
+    // a press sets the caret where it falls, and past the end of a row at that end
+    for (line, row) in lines.iter_mut().zip(rows.iter().skip(top)) {
+      let lead = span(&lead);
+      let end = places.get(row.end).copied().unwrap_or(at);
+      pad(line, wide);
+      for (x, cell) in line.iter_mut().enumerate() {
+        let here = (row.start + x.saturating_sub(lead)).min(row.end);
+        let to = if here < row.end { places.get(here).copied().unwrap_or(end) } else { end };
+        cell.on = self.name(&format!("caret {to}"));
+        if x >= lead && here < row.end && picked.contains(&to) {
+          cell.style = cell.style.with(mark);
+        }
+      }
+    }
     let below = rows.len().saturating_sub(top + most);
     for (hidden, sign, line) in [(top, "↑", 0), (below, "↓", lines.len().saturating_sub(1))] {
       if hidden > 0 && let Some(line) = lines.get_mut(line) {
@@ -595,10 +831,11 @@ impl Painter {
   pub(crate) fn frame(&mut self, tree: &Value, wide: usize, high: usize) -> Vec<u8> {
     self.names.clear();
     self.laid.clear();
+    self.floats.clear();
+    self.before = mem::take(&mut self.ids);
     let mut lines = self.block(tree, wide, Some(high));
     lines.resize(high, Line::new());
-    let mark = self.look("mark");
-    let new: Vec<Line> = lines.iter().enumerate().map(|(y, line)| {
+    let grid = |line: &Line, wide: usize| {
       let mut row: Line = Vec::with_capacity(wide);
       for cell in clip(line, wide) {
         row.push(*cell);
@@ -607,15 +844,59 @@ impl Painter {
         }
       }
       row.resize(wide, blank(Style::default()));
-      let marks = self.marks(y);
-      for cell in row.iter_mut().take(marks.end).skip(marks.start) {
-        cell.style = cell.style.with(mark);
+      row
+    };
+    let mut base: Vec<Line> = lines.iter().map(|line| grid(line, wide)).collect();
+    if let Some((from, size, name)) = self.bar.take() {
+      let (style, on) = (self.look("line"), self.name(&name));
+      let tall = self.ids.len();
+      let long = (size * tall as f64).ceil().max(2.0) as usize;
+      let from = ((from * tall as f64) as usize).min(tall.saturating_sub(long));
+      for (at, row) in base.iter_mut().skip(self.top).take(tall).enumerate() {
+        if let Some(cell) = row.last_mut() {
+          *cell = Cell { glyph: if (from..from + long).contains(&at) { u32::from('▐') } else { SPACE }, style: Style { marks: ASIDE, ..style }, on, wide: 1 };
+        }
+      }
+    }
+    for (x, y, lines) in mem::take(&mut self.floats) {
+      let across = lines.iter().map(|line| span(line)).max().unwrap_or(0);
+      let (x, y) = (x.min(wide.saturating_sub(across)), y.min(high.saturating_sub(lines.len())));
+      for (line, row) in lines.iter().zip(base.iter_mut().skip(y)) {
+        for (cell, place) in grid(line, across).into_iter().zip(row.iter_mut().skip(x)) {
+          *place = cell;
+        }
+      }
+    }
+    self.base = base;
+    self.meet();
+    self.again().into_bytes()
+  }
+
+  /// The bytes for what the pointer changed alone. No part of the window runs for it.
+  pub(crate) fn again(&mut self) -> String {
+    let (mark, over) = (self.look("mark"), self.look("over"));
+    let wide = self.base.first().map_or(0, Vec::len);
+    let live = !self.over.is_empty() && !self.over.starts_with("caret ");
+    let new: Vec<Line> = self.base.iter().enumerate().map(|(y, row)| {
+      let mut row = row.clone();
+      if live {
+        for cell in &mut row {
+          if usize::from(cell.on).checked_sub(1).and_then(|on| self.names.get(on)).is_some_and(|name| *name == self.over) {
+            cell.style = if cell.glyph == u32::from('▐') { Style { ink: self.look("accent").ink, ..cell.style } } else { cell.style.with(over) };
+          }
+        }
+      }
+      if self.drag.is_some() {
+        let marks = self.marks(&self.id(y));
+        for cell in row.iter_mut().take(marks.end).skip(marks.start).filter(|cell| cell.style.marks & ASIDE == 0) {
+          cell.style = cell.style.with(mark);
+        }
       }
       row
     }).collect();
     let to = self.changes(&new, wide);
     self.old = new;
-    to.into_bytes()
+    to
   }
 
   fn changes(&self, new: &[Line], wide: usize) -> String {
