@@ -119,6 +119,7 @@ held = [
   { law = "After forget() a model is asked with its new past.", case = "check/orders.py a model is asked with the turns that it had before it forgot" },
 ]
 gap = [
+  { law = "An agent knows the newest text of each memory file, whatever order the looks at them end in.", see = "check/orders.py --walk 2714 614, and --walk 2969 612", where = "kits/memory" },
   { law = "The window and `furb say` read the state of an ask from one place.", see = "talk.rs guesses the end of an ask from entries of its own", where = "crates/furb" },
 ]
 
