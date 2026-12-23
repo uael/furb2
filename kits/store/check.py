@@ -1,15 +1,20 @@
-"""A kit from a repository comes, is renewed and goes, and one that an agent makes serves this session alone: its verbs, its commands and its part of the window."""
-LINES = {"/make_kit tools on=no": {"name": "tools", "on": False}, "/install ada/kits kit=one": {"repository": "ada/kits", "kit": "one"}}
+"""A kit from a repository comes, is renewed and goes, and one that an agent makes serves this session alone until it moves out: its verbs, its commands and its part of the window."""
+LINES = {"/make_kit tools on=no": {"name": "tools", "on": False}, "/make_kit tools place=mine": {"name": "tools", "place": "mine"}, "/install ada/kits kit=one": {"repository": "ada/kits", "kit": "one"}}
+WORDS = {("make_kit", "place"): ("session", "session")}
 PROGRAMS = ["def helps(): return 1\nprint(await make_kit('tools', helps))", "print(await make_kit('tools', on=False))", "print(await install('ada/furb-kit'))", "await upgrade()", "await uninstall('kit')", "await install('ada/kits', kit='one', version='v1')"]
 PLANTS = [
   ("a kit of this session runs in each session of the folder", "default = false", "default = true"),
   ("another session of the folder writes over it", 'folder, key = f"{await _here()}/{name}"', 'folder, key = f".furb/kits/{name}"'),
-  ("a kit that came with furb loses its place", "if name in kits and not there:", "if False:"),
+  ("a kit that came with furb loses its place", "if name in kits and not there and not stands:", "if False:"),
   ("a kit is on for all though it was for some", '"default" if to else "yes"', '"yes"'),
   ("code that changed reaches nobody", "  await reload()  # it ends", "  pass  # it ends"),
-  ("two that change a kit at once are both refused", "        if tries == 3: raise", "        raise"),
+  ("two that change a kit at once are both refused", "          if tries == 3: raise", "          raise"),
   ("code that cannot run is given to each agent", 'compile(text, name, "exec")', "pass"),
-  ("a kit that is taken back runs on", '  await config(key, "no", place="session")\n', ""),
+  ("a kit that is taken back runs on", '  await config(key, "no", place=place)\n', ""),
+  ("a kit of the project is written over", "if stands and (there or code or window):", "if False:"),
+  ("who reads the project meets the name of an agent", "if place in _PLACES and f'{_FOR}\"' in toml:", "if False:"),
+  ("a kit that moved is still set in the session", '  if here: await config(key, "default", place="session")\n', ""),
+  ("a move that failed is told as done", "    if got[0]: raise", "    if False: raise"),
   ("an agent goes on before the others have the kit", "  if to: await asyncio.gather(", "  if to: asyncio.gather("),
 ]
 
@@ -48,7 +53,44 @@ def makes(texts, Walk):
     was = {**w.disk}; got = do(f"await make_kit({code})")
     if why not in got or w.disk != was: return f"make_kit({code}) reads {got[-300:]}"
 
-SCENES = {"an agent makes a kit": makes}
+def moves(texts, Walk):
+  """A kit that proved itself goes to the project or to the person with no code given again, and one that stands there stays as it is."""
+  w = Walk(texts, ["store"]); did, fails = [], []
+  w.step("ask", "ask9", "int", "work", [])
+  def good(kind, words):
+    if kind != "bash": return w.good(kind, words)
+    if "TMPDIR" in words[0] and " mv " not in words[0]: return [0, "/h/sessions/one"]
+    if fails: return [1, "mv: no space"]
+    goal = words[0].split('"')[-2]
+    for path in [path for path in w.disk if path.startswith(at)]: w.disk[f"{goal}/{path[len(at):]}"] = w.disk.pop(path)
+    return [0, ""]
+  def do(code):
+    did.clear(); w.say(""); was = len(w.furb.history)
+    w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [f"print(await make_kit({code}))", 100])
+    while found := next(((n, a) for n, a in w.open.items() if a[0] != "reply"), None):
+      name, (kind, _, words) = found; did.append((kind, *words)); w.give(name, good(kind, words))
+    return "\n".join(text for _, text in (w.furb.history + w.furb.inbox)[was:])
+  at, sets = "$FURB_HOME/sessions/one/.furb/kits/tools/", lambda: [one[1:] for one in did if one[0] == "config"]
+  do("'tools', 'def land(): return 1'"); held = {**w.disk}
+  got = do("'tools', place='project'")
+  if "say in about" not in got or w.disk != held: return f"with no about it reads {got}"
+  fails.append(1); got = do("'tools', place='project', about='Lands a branch'"); fails.clear()
+  if "no space" not in got or sets(): return f"the move failed, there ran {did}, and it reads {got}"
+  got = do("'tools', place='project'")
+  if {k: v for k, v in w.disk.items() if "kits/tools" in k} != {".furb/kits/tools/kit.toml": 'about = "Lands a branch"\ndefault = false\n', ".furb/kits/tools/agent.py": "def land(): return 1"}: return f"it moved, and there stands {w.disk}, and it reads {got}"
+  if sets() != [("kits.tools.on", "yes", "project"), ("kits.tools.on", "default", "session")] or did[-1] != ("reload",) or "all who work in this folder" not in got: return f"it moved, there ran {did}, and it reads {got}"
+  held = {**w.disk}
+  got = do("'tools', 'def land(): return 2', place='project', about='Lands'")
+  if "stands in .furb/kits/tools already" not in got or w.disk != held or sets(): return f"one stands there, there ran {did}, and it reads {got}"
+  do("'tools', on=False, place='project'"); off = sets()
+  do("'tools', place='project'")
+  if off != [("kits.tools.on", "no", "project")] or sets() != [("kits.tools.on", "yes", "project")] or w.disk != held: return f"off and on again set {off} and {sets()}"
+  do("'tools', 'def land(): return 3', place='mine', about='Lands mine'")
+  if w.disk.get("$FURB_HOME/kits/tools/agent.py") != "def land(): return 3" or sets()[:1] != [("kits.tools.on", "yes", "mine")]: return f"it is for the person, and there stands {w.disk}"
+  for code, why in ("'tools', place='user'", "session, project or mine"), ("'tools', 'x = 1', place='mine', to=['kid']", "stays in it"):
+    if why not in (got := do(code)): return f"make_kit({code}) reads {got[-300:]}"
+
+SCENES = {"an agent makes a kit": makes, "a kit moves out of its session": moves}
 
 def marks(w):
   """An agent adds a widget to the window of this session, changes it and takes it back, with no restart and with the draft in its place."""

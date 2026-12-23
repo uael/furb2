@@ -21,3 +21,6 @@ A number behind a way is its weight, and the skill `design` says how one is take
 | What a shared def is | One text, which each agent runs in a module of its own. A new text reaches each of them, and who read what its verbs take reads what changed | 92. One object (0): each agent is a sandbox of its own |
 | For some agents | `to=["judge"]`: it stays off, and each of these loads it | 88 |
 | Its end | `on=False` turns it off and leaves the text in the folder | 85. It deletes the text (40): nothing else holds it |
+| One that proved itself | The same call with `place="project"` or `"mine"`, the words of `/config`, moves the folder out of the session, with no code given again, and its setting with it. So one text runs, and never two | 90. A copy (45): the one of the session is found first and hides the other. A verb of its own (50): one more text in each start |
+| A kit of that name that stands there | Nothing changes, and the refusal names its folder: from there on its files are changed as any file | 90. Write over it (15): it is the work of somebody else, perhaps in no commit. So two sessions of a project can never write over each other there |
+| Who reads it there | The move wants an `about` that names no agent and no session | 85. Take the one of the session (30): strangers read who made it and not what it gives |
