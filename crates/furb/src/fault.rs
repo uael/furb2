@@ -5,12 +5,18 @@ use std::{io, path::Path, result};
 pub(crate) enum Fault {
   #[error("{0}: {1}")]
   File(String, io::Error),
-  #[error(transparent)]
-  Log(#[from] furb_log::Fault),
   #[error("a text that is no JSON: {0}")]
   Json(#[from] serde_json::Error),
   #[error(transparent)]
   Guest(#[from] furb_agent::Fault),
+  #[error(transparent)]
+  Config(#[from] furb_config::Fault),
+  #[error(transparent)]
+  Protocol(#[from] furb_protocol::Fault),
+  #[error(transparent)]
+  Session(#[from] furb_session::Fault),
+  #[error(transparent)]
+  Window(#[from] furb_window::Fault),
   #[error("{0}")]
   Refused(String),
   /// A command was given other words than it takes. Who called it knows its usage.
