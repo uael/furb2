@@ -93,7 +93,9 @@ def picks(w):
   """Two questions at once: they take no key of a message, a restart keeps what was begun, the first answer of anybody counts, and keys and mouse both answer."""
   w.resize(100, 50)  # what the invitation says stands above the choice
   quiet(w)
+  w.until("select 1"); stood = w.find("Postgres")
   w.type("\t"); w.until("your message waits: a draft"); w.until("SQLite  recommended"); w.until("select 1")
+  assert w.find("Postgres") == stood, "the card moves when it takes the keys"
   w.type("\x1b[B"); w.until("A SERVER OF ITS OWN")
   w.type("my own wo"); w.until("my own wo"); w.rest(0.8)
   w.kill(); w.daemon(); w.open()
@@ -117,8 +119,8 @@ def picks(w):
 def runs_out(w):
   """The card says what holds when nobody answers, and then the room does."""
   w.until("● script"); w.type("Go\r")
-  w.until("yes holds in"); w.until("nobody answered in time, so yes holds"); w.until("got yes"); w.rest(0.3)
-  assert "tab or a click" not in w.text(), w.text()
+  w.until("yes holds in"); w.until("nobody answered in time, so yes"); w.until("got yes"); w.rest(0.3)
+  assert "tab or a press" not in w.text(), w.text()
 
 TWO = """those = [choose("Which **store** should a session have?", {"SQLite": ["one file, and no server", "```sql\\nselect 1\\n```"], "Postgres": ["many writers at once", "A SERVER OF ITS OWN"]}, best="SQLite"),
   choose("Which parts should I build first?", {"log": "what happened", "door": "how clients come in", "window": "what a person sees"}, best=["log"], many=True)]
