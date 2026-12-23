@@ -44,6 +44,8 @@ const ONCE: &str = "only a client that stays reads along or logs in, and a call 
 const PAST: usize = 1 << 20;
 /// So many letters of a label stand in the name of an agent, since a name is a folder and a disk takes 255 bytes.
 const LABEL: usize = 60;
+/// For so many programs of kits a client can wait at once.
+const SHOWS: usize = 8;
 
 /// What the loop waits for.
 enum Job {
@@ -55,6 +57,8 @@ enum Job {
   Receive { client: u64, stream: Rc<UnixStream>, rest: Vec<u8> },
   Send { client: u64, stream: Rc<UnixStream>, bytes: Vec<u8>, last: bool },
   Look { client: u64, key: String, places: Arc<Places>, config: Arc<Config>, look: Look },
+  /// What a kit shows, by what is asked of it.
+  Show { asked: String, places: Arc<Places>, config: Arc<Config>, kit: String, said: Value },
 }
 
 /// What came.
@@ -65,6 +69,7 @@ enum Came {
   Heard { client: u64, lines: Option<(usize, Vec<u8>)> },
   Sent { client: u64, well: bool, bytes: Vec<u8> },
   Looked { client: u64, key: String, got: Outcome<(&'static str, Value)> },
+  Shown { asked: String, value: Value },
 }
 
 pub(crate) struct Host {
@@ -75,6 +80,8 @@ pub(crate) struct Host {
   build: Option<Build>,
   agents: BTreeMap<String, Session>,
   clients: BTreeMap<u64, Client>,
+  /// What kits are asked to show now, each with the clients that wait for it and their keys.
+  shows: BTreeMap<String, Vec<(u64, String)>>,
   people: People,
   came: u64,
   /// How often the settings were read, and when their files were last looked at.
@@ -104,7 +111,8 @@ async fn run(job: Job) -> Came {
       let (well, bytes) = furb_protocol::send(&stream, bytes, last).await;
       Came::Sent { client, well: well && !last, bytes }
     }
-    Job::Look { client, key, places, config, look } => Came::Looked { client, key, got: apart(move || Ok(look::look(&places, &config, look))).await },
+    Job::Look { client, key, places, config, look } => Came::Looked { client, key, got: look::look(places, config, look).await },
+    Job::Show { asked, places, config, kit, said } => Came::Shown { asked, value: look::show(&places, &config, &kit, &said).await },
   }
 }
 
@@ -166,7 +174,7 @@ impl Host {
     let running = change::Running::new(&folder, &config)?;
     let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config, texts: running.texts(), instructions: running.instructions.clone() });
     let people = People::new(folder.join("people.json"), account()?, now())?;
-    let mut host = Self { people, running, build: None, lock: Held::new(folder.join("lock")), full: None, folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), came: 0, read: 1, looked: now(), jobs: Vec::new(), spare: Vec::new() };
+    let mut host = Self { people, running, build: None, lock: Held::new(folder.join("lock")), full: None, folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), came: 0, read: 1, looked: now(), jobs: Vec::new(), spare: Vec::new() };
     if !Log::stands(&main) {
       let first = host.birth((MAIN, host.home.config.text("model"), &json!({})), None)?;
       host.create(MAIN, Birth { made: BORN, first: &first, source: "" }, None)?;
@@ -386,6 +394,7 @@ impl Host {
         self.jobs.push(Job::Look { client, key: key.into_owned(), places: Arc::clone(&self.home.places), config: Arc::clone(&self.home.config), look });
         return Ok(());
       }
+      What::Show(kit, said) => return self.show((client, key.into_owned()), kit, said),
       What::Agents => {
         let all = self.agents.values().map(Session::about).collect::<Result<Vec<_>>>()?;
         return self.put(client, &json!({"seen": key, "agents": all}).to_string());
@@ -415,8 +424,7 @@ impl Host {
       },
     };
     if let Some(words) = command.as_ref().map(|line| line.split_whitespace().collect::<Vec<_>>()) && let ["/allow", name, may] = words.as_slice() {
-      let line = self.allow(&who, &key, (name, may))?;
-      return self.put(client, &line);
+      return self.allow(&who, &key, (name, may)).and_then(|line| self.put(client, &line));
     }
     // A word of an agent waits in the queue of the other one instead.
     if let Some(why) = self.full.clone().filter(|_| person) {
@@ -473,6 +481,21 @@ impl Host {
       Whom::Nobody => to,
     };
     Ok(Ok((reader, words.event(who, whom))))
+  }
+
+  /// Ask a kit to show something. Who asks for the same while its program runs waits for that one. A client that waits for many is answered at
+  /// once, and is still heard, so a program that hangs holds up no message of a person.
+  fn show(&mut self, who: (u64, String), kit: String, said: Value) -> Result<()> {
+    if self.shows.values().flatten().filter(|(client, _)| *client == who.0).count() >= SHOWS {
+      return self.put(who.0, &json!({"seen": who.1, "kit": {"why": format!("{SHOWS} programs of kits run for this window already")}}).to_string());
+    }
+    let asked = json!([kit, said]).to_string();
+    let waits = self.shows.entry(asked.clone()).or_default();
+    if waits.is_empty() {
+      self.jobs.push(Job::Show { asked, places: Arc::clone(&self.home.places), config: Arc::clone(&self.home.config), kit, said });
+    }
+    waits.push(who);
+    Ok(())
   }
 
   /// Change what somebody may do. The session does it itself, so it counts also while an agent computes or cannot go on. What he has no right
@@ -614,6 +637,11 @@ impl Host {
           Err(why) => refused(&key, &why),
         })?;
         self.resume(client)?;
+      }
+      Came::Shown { asked, value } => {
+        for (client, key) in self.shows.remove(&asked).unwrap_or_default() {
+          self.put(client, &json!({"seen": key, "kit": value}).to_string())?;
+        }
       }
     }
     Ok(())

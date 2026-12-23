@@ -416,7 +416,7 @@ def staged(program, size=(120, 40), plant="", outside=True):
     (kit := base / "home/kits/zz").mkdir()
     (kit / "window.py").write_text(plant); (kit / "kit.toml").write_text('about = "one more"\ndefault = true\n')
   if not outside and not bare:
-    own = lambda kit: [p for p in kit.glob("*.py") if p.stem not in ("agent", "check", "window") and not p.stem.startswith("try")]
+    own = lambda kit: [p for p in kit.glob("*.py") if p.stem not in ("agent", "check", "window", "look") and not p.stem.startswith("try")]
     with open(base / "home/furb.toml", "a") as to: to.write("".join(f"kits.{p.parent.name}.on = false\n" for p in ROOT.glob("kits/*/kit.toml") if own(p.parent)))
   w = window.Window(base, *size)
   w.until("● script", 60)

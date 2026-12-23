@@ -1,24 +1,73 @@
-//! look: what a client asks to see and no log holds, such as the names that its input completes. It runs on a thread of the pool, since it blocks.
+//! look: what a client asks to see and no log holds, such as the names that its input completes. What blocks runs on a thread of the pool.
+use crate::work::apart;
+use compio::{io::{AsyncReadExt as _, AsyncWriteExt as _}, process, time::timeout};
 use furb_config::{Config, Kit, names};
-use furb_machine::files::{self, Places, Wanted};
+use furb_machine::files::{self, Outcome, Places, Wanted};
 use furb_protocol::Look;
+use futures_util::join;
+use rustix::{io::Errno, process::{Pid, Signal, kill_process_group}};
 use serde_json::{Value, json};
-use std::{collections::HashMap, fs, io::Write as _, path::Path, process::{Command, Stdio}};
+use std::{collections::HashMap, fs, io::{self, Write as _}, path::Path, process::{Command, Stdio}, sync::Arc, time::Duration};
 
 /// The most paths of an answer, and the most that a walk outside a repository goes through.
 const MOST: usize = 200;
 const WALK: usize = 20_000;
 
+/// How long the program of a look may take, and how many bytes it may print.
+const TIME: Duration = Duration::from_secs(10);
+const PRINTS: u64 = 1 << 20;
+
 /// The name of what is seen, with its value.
-pub(crate) fn look(places: &Places, config: &Config, look: Look) -> (&'static str, Value) {
+pub(crate) async fn look(places: Arc<Places>, config: Arc<Config>, look: Look) -> Outcome<(&'static str, Value)> {
   match look {
     Look::Files(patterns, most) => {
       let wanted = Wanted { patterns, known: HashMap::new(), most, cwd: ".".to_owned() };
-      ("files", files::find(places, &wanted).value)
+      apart(move || Ok(("files", files::find(&places, &wanted).value))).await
     }
-    Look::Paths(word) => ("paths", json!(paths(&places.folder, &word))),
-    Look::Models => ("models", config.models(|kit, about| asked(&places.home, kit, about))),
+    Look::Paths(word) => apart(move || Ok(("paths", json!(paths(&places.folder, &word))))).await,
+    Look::Models => apart(move || Ok(("models", models(&places, &config)))).await,
   }
+}
+
+fn models(places: &Places, config: &Config) -> Value { config.models(|kit, about| asked(&places.home, kit, about)) }
+
+/// What `look.py` of a kit prints for `said`. Nothing to show is a state that the part of the kit in the window draws, and no fault of the client.
+pub(crate) async fn show(places: &Places, config: &Config, kit: &str, said: &Value) -> Value {
+  told(places, config, kit, said).await.unwrap_or_else(|why| json!({"why": why}))
+}
+
+async fn told(places: &Places, config: &Config, kit: &str, said: &Value) -> Outcome<Value> {
+  let program = config.trusts(kit)?.folder.join("look.py");
+  let failed = |why: io::Error| format!("{}: {why}", program.display());
+  let mut command = process::Command::new(&program);
+  command.current_dir(&places.folder).process_group(0);
+  let Ok(_) = command.stdin(Stdio::piped()).and_then(|it| it.stdout(Stdio::piped())).and_then(|it| it.stderr(Stdio::piped()));
+  let mut child = command.spawn().map_err(failed)?;
+  let group = i32::try_from(child.id()).ok().and_then(Pid::from_raw);
+  let (Some(mut stdin), Some(stdout), Some(stderr)) = (child.stdin.take(), child.stdout.take(), child.stderr.take()) else { return Err(format!("{kit}: its look has no pipe")) };
+  let asks = async move { stdin.write_all(said.to_string()).await.0 };
+  let (mut stdout, mut stderr) = (stdout.take(PRINTS), stderr.take(PRINTS));
+  let ends = async {
+    let printed = timeout(TIME, stdout.read_to_end(Vec::new())).await;
+    // The leader is not reaped yet, so the number is still its own. This ends also what it started, and with that the other two waits.
+    (printed, group.map_or(Ok(()), |group| kill_process_group(group, Signal::KILL)))
+  };
+  // A process that left the group can hold a pipe open, so each wait has a bound of its own.
+  let (_, (printed, ended), wrong) = join!(timeout(TIME, asks), ends, timeout(TIME, stderr.read_to_end(Vec::new())));
+  if let Err(why) = ended && !matches!(why, Errno::SRCH | Errno::PERM) {
+    return Err(failed(why.into()));
+  }
+  child.wait().await.map_err(failed)?;
+  let Ok(printed) = printed else { return Err(format!("the look of the kit {kit} took more than {} seconds", TIME.as_secs())) };
+  printed.0.map_err(failed)?;
+  if stdout.limit() == 0 {
+    return Err(format!("the look of the kit {kit} printed more than 1 MB"));
+  }
+  let (printed, wrong) = (printed.1, wrong.map_or_default(|read| read.1));
+  serde_json::from_slice(&printed).map_err(|why| match String::from_utf8_lossy(&wrong).trim().lines().last() {
+    Some(last) => format!("the look of the kit {kit} failed: {last}"),
+    None => format!("the look of the kit {kit} printed no JSON: {why}"),
+  })
 }
 
 /// What the program of a kit says of who answers for its models. One that fails says nothing.
@@ -34,7 +83,7 @@ fn asked(home: &Path, kit: &Kit, about: &Value) -> Value {
 
 /// Who answers for a model now, in words for a person.
 pub(crate) fn who(places: &Places, config: &Config, model: &str) -> String {
-  let (_, all) = look(places, config, Look::Models);
+  let all = models(places, config);
   let one = all.as_array().into_iter().flatten().find(|one| one.get("name").and_then(Value::as_str).is_some_and(|name| names(name, model)));
   let said = |what: &str| one?.get(what)?.as_str();
   match (said("who"), said("why")) {

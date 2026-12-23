@@ -621,9 +621,14 @@ class Flow:
 
 seen = {}
 def look(**what):
-  """What the session sees and no log holds: paths="word", files=[patterns] with most=n, or models=True. Until it answers, this gives what was last seen of that kind, and then the window draws again."""
-  key, kind = json.dumps(what), next(iter(what))
-  one = seen.setdefault(key, {"at": 0, "got": seen.get(kind, [])})
+  """What the session sees and no log holds: paths="word", files=[patterns] with most=n, or models=True. Until it answers, this gives what was last seen of that kind, and then the window draws again.
+  look(kit="git", said={...}) starts look.py of that kit where the session is, with said as JSON on its stdin, and gives the JSON that it prints: None at first, and {"why": ...} when it has none."""
+  key, kind, kit = json.dumps(what), next(iter(what)), "kit" in what
+  if kit and me.may != "command": return {"why": f"you may {me.may} here, and not command"}
+  if kit and key not in seen:  # one that no frame asked for in the last minute goes, since each can hold 1 MB
+    for old in [k for k, one in seen.items() if "asked" in one and me.now - one["asked"] > 60]: del seen[old]
+  one = seen.setdefault(key, {"at": 0, "got": None if kit else seen.get(kind, [])})
+  if kit: one["asked"] = me.now
   if me.linked and me.now - one["at"] > 10: one["at"] = me.now; do("send", {"look": key, **what})
   return one["got"]
 
@@ -661,7 +666,9 @@ def line(said):
     case {"commands": now}: me.commands = {**me.commands, **now}  # each agent tells its own
     case {"config": now}: me.config = now
     case {"seen": key, **got}:
-      for kind, value in got.items(): seen[key]["got"] = seen[kind] = value
+      for kind, value in got.items():
+        seen[key]["got"] = value
+        if kind != "kit": seen[kind] = value
       if "agents" in got: lives(got["agents"])
     case {"flow": [agent, name, text]}: live.setdefault((agent, name), Flow()).add(name, text)
 
@@ -724,7 +731,10 @@ def receive(kind, *x):
     case ["line", said]: line(said)
     case ["linked"]:
       me.linked, me.why = True, ""
-      live.clear(); seen.clear()
+      live.clear()
+      for key, one in [*seen.items()]:  # what a kit showed stays until its program says it anew
+        if "asked" in one: one["at"] = 0
+        else: del seen[key]
       do("send", {"window": True, "entries": {**me.last}, **({} if me.last else {"last": 400})})
       me.told = False
       for one in state("sent").values(): do("send", one["line"])

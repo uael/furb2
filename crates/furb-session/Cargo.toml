@@ -15,6 +15,7 @@ furb-machine = { workspace = true }
 furb-protocol = { workspace = true }
 compio = { workspace = true }
 futures-util = { workspace = true, default-features = false, features = ["std", "async-await-macro"] }
+rustix = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 

@@ -14,3 +14,7 @@ A number behind a way is its weight, and the skill `design` says how one is take
 | Who speaks on GitHub | 🤖 stands before what an agent wrote, and nothing before what a person wrote in the window | 85. All in the name of the account (30): nobody sees who spoke, and an agent wakes on its own words |
 | A comment that GitHub refuses | It stays in the window, with the reason | 90. Lost with a notice (10) |
 | What each agent reads of it at its start | One line that names its functions | 88. The functions whole (40): hundreds of tokens in each start, for what few sessions use |
+| How the window knows the branch | `look.py`, a program of the kit that the session runs when the window asks: two seconds after a command or a write ended, else ten seconds after the last look while the window draws. The same question of two windows runs once | 86. A command of the agent (45): its log grows by each look. A look in the engine (30): the core then knows of git |
+| Where the branch stands | In the top after the folder, with the changed lines and the pull request, and a press opens each. Under 80 columns it is left out | 84. A row of its own (50): one row less for the talk, for what is looked at now and then |
+| The pull request there | GitHub is asked once in five minutes, and at once after a push or `gh pr` | 82. At each look (15): each command would wait on the network |
+| A changed line | The words that differ are bold, when the two lines have half in common, and else the whole line has its ink | 80. All in one ink (55): he seeks the one word |

@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""look: where git stands in a folder, as JSON for the window. {"cwd": folder} on stdin gives the branch with its changed lines, and with "pull" its pull request, which needs the network."""
+import json, os, signal, subprocess, sys
+
+MOST = 1 << 22  # the bytes that are read of all new files
+
+runs = []
+
+def begin(*words):
+  runs.append(subprocess.Popen(words, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE))
+  return runs[-1]
+
+def late(*_):
+  """A session that ended meanwhile stops nobody, so this ends by itself."""
+  for run in runs: run.kill()
+  sys.exit("git takes too long here")
+
+def git(*words): return begin("git", "--no-optional-locks", "-c", "core.quotePath=off", *words)
+
+def said(run):
+  out, wrong = run.communicate()
+  if run.returncode: sys.exit(wrong.decode(errors="replace").strip() or f"{run.args[0]} ended with {run.returncode}")
+  return out.decode(errors="surrogateescape")
+
+def lines(path, most):
+  """How many lines a new file has as git counts them, none for one that is no text, and how many bytes were read."""
+  try:
+    if os.path.islink(path) or not os.path.isfile(path): return int(os.path.islink(path)), 0
+    with open(path, "rb") as file: text = file.read(most)
+  except OSError: return 0, 0
+  return (0 if b"\0" in text[:8000] else text.count(b"\n") + (text[-1:] not in (b"", b"\n"))), len(text)
+
+def stands():
+  head = dict(row[2:].split(" ", 1) for row in said(git("status", "--porcelain=v2", "--branch", "--untracked-files=no", "--ignore-submodules")).split("\n") if row.startswith("# "))
+  born = head["branch.oid"] != "(initial)"
+  base = "HEAD" if born else said(git("hash-object", "-t", "tree", os.devnull)).strip()
+  changed, new = git("diff", "--no-ext-diff", "--numstat", base, "--", "."), git("ls-files", "--others", "--exclude-standard", "-z")  # both at once
+  rows = [row.split("\t") for row in said(changed).split("\n") if row]
+  more, less, left = sum(int(r[0]) for r in rows if r[0] != "-"), sum(int(r[1]) for r in rows if r[1] != "-"), MOST
+  names = said(new).split("\0")[:-1]
+  for name in names:
+    if left <= 0: break
+    count, size = lines(name, left)
+    more, left = more + count, left - size
+  ahead, behind = (abs(int(n)) for n in head.get("branch.ab", "+0 -0").split(" "))
+  return {"branch": "" if head["branch.head"] == "(detached)" else head["branch.head"], "at": head["branch.oid"][:9] if born else "", "files": len(rows) + len(names), "more": more, "less": less,
+          "upstream": head.get("branch.upstream", ""), "ahead": ahead, "behind": behind}
+
+def pull():
+  os.environ["GH_PROMPT_DISABLED"] = "1"
+  try: return json.loads(said(begin("gh", "pr", "view", "--json", "number,state,isDraft,url,title")))
+  except FileNotFoundError: sys.exit("the program gh is not here")
+
+signal.signal(signal.SIGALRM, late)
+signal.alarm(9)
+asked = json.load(sys.stdin)
+try: os.chdir(os.path.expanduser(asked.get("cwd") or "."))
+except OSError as why: sys.exit(str(why))
+print(json.dumps(pull() if asked.get("pull") else stands()))

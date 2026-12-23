@@ -31,6 +31,7 @@ It gets nothing but its item, reads the session, and gives a node. It keeps no c
 - `items` is what the room shows now, `every` is all of it. `agents`, `running()`, `questions()` and `living()` say who is there. `me` holds `width`, the columns that the side leaves, `height`, `now` and `linked`.
 - The row of an act shows the last line that its command wrote, while it runs too, when that has 48 signs at most. A longer one shows as `1 line`. So what a program of a kit must tell the person in that row is short.
 - `look(files=[...])` gives files of the session as they were last seen, and draws again once they come. Before that it gives `[]`, so tell "not here yet" from "none".
+- `look(kit="git", said={"cwd": folder})` gives what the program `look.py` of that kit says on the machine of the session, `{"why": ...}` when it failed, and `None` before it came. While the window draws it is asked again after 10 seconds, and `kits/git/window.py` shows how to ask sooner after a command, or later of a program that needs the network.
 - Name a thing by what it is, as `f"{a.agent} {a.name}"`, and never by its place in a list. Older entries come in before the others at any moment, and a place then names something else.
 
 ## Nodes

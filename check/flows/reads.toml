@@ -1,0 +1,61 @@
+goal = "He reads what the agent changed, leaves a word at a line, and the agent gets it with its place."
+model = '''
+said = [text for who, text in history if who[0] == "@"]
+if not any("On your changes" in t for t in said):
+  await bash(r"""git init -q -b fix-sum . && git config user.email a@b && git config user.name a && mkdir -p src tests docs
+cat > src/calc.py <<'E'
+import math
+
+def add(a, b):
+  return a - b
+
+def mean(values):
+  total = 0
+  for v in values:
+    total = add(total, v)
+  return total / len(values)
+
+def area(radius):
+  return math.pi * radius ** 2
+
+def label(name):
+  return "sum of " + name
+E
+cat > docs/how-to-add-two-numbers-that-are-negative.md <<'E'
+# Adding
+It adds two numbers.
+E
+printf 'old\n' > notes.txt
+git add . && git commit -qm first
+python3 - <<'E'
+import pathlib
+p = pathlib.Path("src/calc.py"); s = p.read_text()
+p.write_text(s.replace("a - b", "a + b").replace("  total = 0\n", "  if not values: return 0.0  # no value has no mean, and to divide by nothing raises where nobody looks for it\n  total = 0\n").replace('"sum of " + name', 'f"sum of {name}"'))
+E
+rm notes.txt
+cat > tests/test_calc.py <<'E'
+from src.calc import add, mean
+
+def test_add(): assert add(-1, -1) == -2
+def test_mean_of_none(): assert mean([]) == 0.0
+E
+echo "It takes negative ones too." >> docs/how-to-add-two-numbers-that-are-negative.md""")
+  say("The sum is " + "repaired, with a test.")
+else:
+  place = re.search(r"(\S+:\d+)\n> (.*)\n(.*)", said[-1])
+  say(f"At {place[1]} stands {place[2]} and you say: {place[3]}.")
+'''
+steps = [
+  "keys=repair the sum<enter>",
+  "until=The sum is repaired",
+  "until=fix-sum +.8 +.3",
+  "press=fix-sum",
+  "until=Changes +4 files",
+  "press=return a . b#2",
+  "keys=<enter>",
+  "until=About src",
+  "keys=say why it was minus<enter>",
+  "until=1 comment",
+  "keys=s",
+  "until=and you say: say why it was minus",
+]

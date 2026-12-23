@@ -7,6 +7,7 @@ PLANTS = [
   ("an agent is woken by its own words", "while now=$(q | grep -v '\"said\":\"🤖')", "while now=$(q)"),
   ("an agent writes as a person", 'text if person else f"🤖 {text}"', "text"),
   ("a new file is no change", "git add -A -N . && ", ""),
+  ("a change of the same size in the moment of a commit is no change", "cp -p ", "cp "),
   ("to look changes the index of a person", 'export GIT_INDEX_FILE="$own"; ', ""),
   ("a commit takes what nobody named", "git commit -q -F - -- {0}", "git commit -q -a -F -"),
   ("a commit fails while another git holds the index", '*"index.lock\': File exists"*|', ""),
@@ -21,13 +22,15 @@ def _shell(command, stdin, room):
 
 def looks(texts, Walk):
   """In a real repository: a file that changed, one that went and a new one stand in the diff, git holds what it held, and a commit takes one path."""
-  import pathlib, tempfile
+  import os, pathlib, tempfile
   with tempfile.TemporaryDirectory() as room:
     at = pathlib.Path(room); run = lambda *words: _shell(" ".join(words), "", room)[1]
-    run("git init -q . && git config user.email a@b && git config user.name a && git config diff.noprefix true")
-    (at / "a.py").write_text("one\ntwo\n"); (at / "b c.py").write_text("gone\n"); run("git add . && git commit -qm first")
+    run("git init -q . && git config user.email a@b && git config user.name a && git config diff.noprefix true && git config core.trustctime false")
+    (at / "a.py").write_text("one\ntwo\n"); (at / "b c.py").write_text("gone\n"); (at / "quick").write_text("old\n"); run("git add . && git commit -qm first")
     (at / "a.py").write_text("one\n2\n"); (at / "b c.py").unlink(); (at / "new é.py").write_text("fresh\n"); (at / "staged").write_text("s\n"); run("git add staged")
-    before = run("git status --porcelain")
+    at_once = (at / "quick").stat().st_mtime_ns; (at / "quick").write_text("new\n")
+    for one in "quick", ".git/index": os.utime(at / one, ns=(at_once, at_once))  # changed to the same size in the moment of the commit
+    before = run("git --no-optional-locks status --porcelain")
     w = Walk(texts, ["git"]); w.step("ask", "ask9", "int", "work", [])
     def settle():
       while found := next(((n, a) for n, a in w.open.items() if a[0] not in ("reply", "ask")), None):
@@ -37,11 +40,11 @@ def looks(texts, Walk):
     reply("print(await changes())")
     read = w.disk.get(".furb/git/changes.diff", "")
     if "+fresh" in "\n".join(t[1] for t in w.furb.history + w.furb.inbox): return "the agent reads a diff that people read"
-    if missing := [one for one in ("+++ b/a.py", "-two", "+2", "-gone", "b/new é.py", "+fresh", "+s") if one not in read]: return f"the diff lacks {missing}: {read[-1500:]}"
+    if missing := [one for one in ("+++ b/a.py", "-two", "+2", "-gone", "b/new é.py", "+fresh", "+s", "+new") if one not in read]: return f"the diff lacks {missing}: {read[-1500:]}"
     w.command("/changes"); settle()
     shown = w.disk.get(".furb/git/changes.diff", "")
     if not shown.startswith("HEAD ") or "+fresh" not in shown: return f"the window reads {shown[:300]!r}"
-    if "4 files differ" not in str(w.asks): return f"a person is told {w.asks}"
+    if "5 files differ" not in str(w.asks): return f"a person is told {w.asks}"
     if run("git status --porcelain") != before: return f"git held {before} and holds {run('git status --porcelain')}"
     reply("print('MADE', await commit('second', ['a.py']))")
     if run("git show --name-only --format=%s").split() != ["second", "a.py"]: return f"the commit is {run('git show --stat')}"
@@ -138,4 +141,28 @@ def shows_threads(w):
   x, y = w.find(r"\+ 2"); w.press(x + 2, y); w.rest(0.2); w.type("\r"); w.until("About a.py:2"); w.type("so it is\r"); w.until("g to GitHub"); w.until("p pull request"); w.until("esc closes")
   w.type("g"); w.until("GitHub did not take it"); w.until("so it is")
 
-WINDOWS = {"shows_threads": ("say('ready')", shows_threads), "reads_changes": ("say('ready')", reads)}
+def shows_branch(w):
+  """The top names the branch of the folder in which the agent works, with its changed lines, also while GitHub is slow, then its pull request. A press opens each."""
+  import os
+  tools, opened = w.base / "tools", w.base / "opened"
+  tools.mkdir()
+  (tools / "gh").write_text("""#!/bin/sh\nsleep 4; echo '{"number": 128, "state": "OPEN", "isDraft": true, "url": "https://github.com/a/b/pull/128", "title": "x"}'\n""")
+  for one in "open", "xdg-open": (tools / one).write_text(f'#!/bin/sh\necho "$1" > {opened}\n')
+  for one in tools.iterdir(): one.chmod(0o755)
+  got = _shell(f"git init -q -b door . && git config user.email a@b && git config user.name a && printf 'one\\ntwo\\n' > a.py && git add a.py && git commit -qm first && git init -q --bare {w.base}/far.git && git remote add origin {w.base}/far.git && git push -qu origin door && git worktree add -q -b side {w.base}/side && printf 'one\\n2\\n3\\n' > a.py", "", w.room)
+  assert got[0] == 0, got
+  w.until("● script"); w.kill(); w.daemon()
+  w.size, w.env = (120, 30), {"PATH": f"{tools}:{os.environ['PATH']}"}; w.open()
+  w.until(r"door  \+2  −1 "); assert "#128" not in w.text(), "the branch waited for GitHub"
+  w.until(r"door  \+2  −1  #128 draft")
+  w.press(*w.find("#128")); w.until("https|door")
+  for _ in range(100):
+    if opened.exists(): break
+    w.read(0.05)
+  assert opened.read_text() == "https://github.com/a/b/pull/128\n", "a press opened no pull request"
+  w.press(*w.find(r"door  \+2")); w.until("Changes  1 file "); w.type("\x1b"); w.until(r"\A(?![\s\S]*Changes  1 file)")
+  w.type(f"go {w.base}/side\r"); w.until("in the side"); w.until(r"side +● script|side +.*● script"); assert "+2" not in w.text().split("\n")[0], w.text()
+  w.resize(60, 24); w.until("● script"); assert "side" not in w.text().split("\n")[0], "a narrow top holds the branch"
+
+WINDOWS = {"shows_branch": ("me.cwd = history[-2][1].split()[1] if 'go ' in history[-2][1] else next(t[1] for t in history if t[1][:3] == 'go ').split()[1]\nawait bash('echo x > new')\nawait bash('rm new')\nsay('in the ' + 'side')", shows_branch), "shows_threads": ("say('ready')", shows_threads), "reads_changes": ("say('ready')", reads)}
+WINDOW_PLANTS = {"shows_branch": ('{"cwd": own.folders.get(state("view").agent, ".")}', '{"cwd": "."}')}

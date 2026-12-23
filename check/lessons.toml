@@ -184,6 +184,7 @@ held = [
   { law = "A step that always fails is undone alone, and its agent goes on.", case = "check/breaks.py undone" },
   { law = "An agent that computes yields to the others inside its step.", at = "crates/furb-agent", line = "fuel_async_yield_interval(Some(SLICE))" },
   { law = "What a client looks at changes nothing in the folder of the person.", case = "check/breaks.py look" },
+  { law = "What a kit looks at for the window holds up nobody, and its process group ends with it.", case = "check/breaks.py looked", at = "crates/furb-session", line = 'kill_process_group(group, Signal::KILL)', instead = 'kill_process_group(group, Signal::CONT)' },
   { law = "Files are read and written beside the loop.", at = "crates/furb-session", line = "spawn_blocking(work).await" },
   { law = "Keys are answered while a large output comes.", case = "check/window.py keys" },
 ]

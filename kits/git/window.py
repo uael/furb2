@@ -1,7 +1,8 @@
 """git in the window: /changes opens what the work changed. A line takes a comment, and all of them go to the agent as one message."""
+import difflib, functools, itertools
 PATH, THREADS = ".furb/git/changes.diff", ".furb/git/threads.jsonl"  # as in agent.py
 KEY = json.dumps({"files": [PATH, THREADS]})
-own = types.SimpleNamespace(text=None, rows=[], threads={}, posting=set(), at="", since="HEAD", waits=False, agent="main")
+own = types.SimpleNamespace(text=None, rows=[], threads={}, posting=set(), at="", since="HEAD", waits=False, agent="main", fault="", folders={}, due=0, mates={})
 view = state("changes", pick=0, shut=[], notes={})
 CODE = "py js ts tsx rs go c h sh toml java rb".split()
 
@@ -23,6 +24,39 @@ def parsed(diff):
     elif line[:1] == " ": rows.append([" ", new, line[1:], path]); old += 1; new += 1
   return rows
 
+def mated(rows):
+  """The other text of each line that was only changed, by the name of the row: lines that went and as many that came in their place."""
+  mates, went, came = {}, [], []
+  for r in [*rows, [" ", 0, "", ""]]:
+    if r[0] == "-" and not came: went.append(r); continue
+    if r[0] == "+" and went: came.append(r); continue
+    if len(went) == len(came):
+      for old, new in zip(went, came): mates[name(old)], mates[name(new)] = new[2], old[2]
+    went, came = [r] if r[0] == "-" else [], []
+  return mates
+
+@functools.lru_cache(400)
+def changed(said, mate):
+  """The places of the signs that the other text has not, or None when the two have little in common."""
+  mine, other = (re.findall(r"\w+|\s+|[^\w\s]", x[:400]) for x in (said, mate))
+  one, at, found = difflib.SequenceMatcher(None, mine, other, False), 0, set()
+  if one.ratio() < 0.5: return None
+  for op, a, b, _, _ in one.get_opcodes():
+    size = len("".join(mine[a:b]))
+    if op != "equal": found |= {*range(at, at + size)}
+    at += size
+  return found
+
+def inked(code, ink, new):
+  """The pieces of a line in the ink of its sign, all of it or, where new holds places, these alone."""
+  if new is None: return [[p, f"{ink} {s}".strip()] for p, s in code]
+  made, at = [], 0
+  for p, s in code:
+    for on, those_ in itertools.groupby(range(len(p)), lambda n: at + n in new):
+      made.append(["".join(p[n] for n in those_), f"{ink} bold" if on else s])
+    at += len(p)
+  return made
+
 def those():
   """The rows of the file, as it was last seen."""
   got = {path.removeprefix("./"): text for path, text in look(files=[PATH, THREADS])}
@@ -30,6 +64,7 @@ def those():
   if now != own.text and now[0] is not None:
     head, _, diff = now[0].partition("\n")
     own.text, (own.since, _, own.at), own.rows, own.waits = now, head.rpartition(" "), parsed(diff), False
+    own.mates = mated(own.rows)
     own.threads = {}
     for one in map(json.loads, filter(None, now[1].split("\n"))): own.threads.setdefault(one["at"], []).append(one)
     known = {name(r) for r in own.rows}
@@ -41,6 +76,7 @@ def those():
       if int(number): own.rows.insert(last + 1, ["-" if place.endswith(" before") else "…", int(number), "", path])
   return own.rows
 
+def since(): return "the last commit" if own.since == "HEAD" else own.since
 def seen_rows(): return [r for r in those() if r[0] == "f" or r[3] not in view.shut]
 def name(r): return f"{r[3]}:{r[1]}" + " before" * (r[0] == "-")
 
@@ -60,23 +96,68 @@ def drawn(n, r, wide):
     rows = [x for x in own.rows if x[3] == path]
     more, less = sum(x[0] == "+" for x in rows), sum(x[0] == "-" for x in rows)
     said_ = sum(k.startswith(path + ":") for k in view.notes)
-    return column(text((said, "bold"), (f"  +{more}", "good") if more else "", (f" −{less}", "bad") if less else "", (f"  {many(said_, 'comment')}", "warn") if said_ else "", lead=("▸ " if path in view.shut else "▾ ", "accent" if on else "faint"), cut=True, fill="mark" if on else "", on=f"change {n}"), *talked(r))
+    return column(text((said, "bold"), (f"  +{more}", "good") if more else "", (f"  −{less}", "bad") if less else "", (f"  {many(said_, 'comment')}", "warn") if said_ else "", lead=("▸ " if path in view.shut else "▾ ", "accent" if on else "faint"), cut=True, fill="mark" if on else "", on=f"change {n}"), *talked(r))
   code = python(said) if path.rsplit(".", 1)[-1] in CODE else [[said, ""]]
   look_ = {"+": "good", "-": "bad"}.get(sign, "dim")
-  line = text(*([p, f"{look_ if sign != ' ' else 'dim' if not s else ''} {s}".strip()] for p, s in code), lead=[(f"{number or '':>5} ", "accent aside" if on else "faint aside"), ({"-": "−", "…": "⋮"}.get(sign, sign) + " ", look_ + " aside")], char=True, cut=not on, fill="mark" if on else {"+": "plus", "-": "minus"}.get(sign, ""), on=f"change {n}")
+  mate = own.mates.get(name(r)) if sign in "+-" else None
+  inks = [[p, s or "dim"] for p, s in code] if sign == " " else inked(code, look_, None if mate is None else changed(said, mate))
+  line = text(*inks, lead=[(f"{number or '':>5} ", "accent aside" if on else "faint aside"), ({"-": "−", "…": "⋮"}.get(sign, sign) + " ", look_ + " aside")], char=True, cut=not on, fill="mark" if on else {"+": "plus", "-": "minus"}.get(sign, ""), on=f"change {n}")
   return column(line, *talked(r))
+
+def stands():
+  """Where git stands in the folder in which the agent of the page works, and the pull request of its branch, which GitHub is asked for once in five minutes."""
+  folder = {"cwd": own.folders.get(state("view").agent, ".")}
+  now = look(kit="git", said=folder) or {}
+  if not now.get("branch") or not now["upstream"]: return now, {}
+  asks = {**folder, "pull": now["branch"]}
+  pull = look(kit="git", said=asks) or {}
+  if (one := seen.get(json.dumps({"kit": "git", "said": asks}))) and one["at"] == me.now: one["at"] += 290
+  return now, pull
+
+@wrap("top")
+def branch(top):
+  """The branch after the folder, with its changed lines and its pull request. A narrow window leaves them out."""
+  if not top or top[0] != "t" or me.width < 80: return top
+  if own.due > me.now: again(own.due - me.now)
+  now, pull = stands()
+  if "why" in now or not now: return top
+  last = max((n for n, one in enumerate(top[2]) if one[-1] == "folder"), default=len(top[2]) - 1)
+  lines = [(f"  +{now['more']:,}" * bool(now["more"]), "good", "git"), (f"  −{now['less']:,}" * bool(now["less"]), "bad", "git")]
+  if now["files"] and not now["more"] and not now["less"]: lines = [(f"  {many(now['files'], 'file')}", "dim", "git")]
+  state = {"OPEN": " draft" * bool(pull.get("isDraft"))}.get(pull.get("state"), f" {pull.get('state', '').lower()}")
+  named = [(f"  #{pull['number']}{state}", "dim", f"link {pull['url']}")] if "number" in pull else []
+  return [*top[:2], [*top[2][:last + 1], *pieces(["   ", ((now["branch"] or f"at {now['at']}"), "dim", "git"), *[one for one in (*lines, *named) if one[0]]]), *top[2][last + 1:]]]
+
+@click("git")
+def _(_): changes()
+@tip("git")
+def _(_): return [("press shows what changed", "faint")]
+
+@on("line")
+def _(said):
+  """Where an agent works, by its last command. What ended may have changed what git holds, so it is looked at again, once in two seconds at most."""
+  for f in [said["entry"]] if "entry" in said else said.get("older") or said.get("open") or []:
+    match f["said"]:
+      case ["bash", _, command, _, _, folder, *_]:
+        if "older" not in said or f["agent"] not in own.folders: own.folders[f["agent"]] = folder
+      case ["done", id, *_] if "entry" in said and re.match("bash|write", id):
+        a = calls.get((f["agent"], id))
+        sent = a and a.kind == "bash" and re.search(r"\bgit push\b|\bgh pr\b", str(a.words[0]))
+        for key, one in seen.items():
+          if key.startswith('{"kit": "git"') and ("pull" not in key or sent): one["at"], own.due = min(one["at"], me.now - 8), me.now + 2.1
 
 @wrap("room")
 def whole(room):
   if panel not in dialogs: return room
   rows = seen_rows()
   if own.waits and not rows: return middle(text((f"{spin_()} looks at what changed", "dim")))
-  if not rows: return middle(column(text(("Nothing changed.", "bold")), "", text((f"The folder holds what {own.since} holds.", "dim"))))
+  if own.fault: return middle(column(text(("The changes do not show.", "bold")), "", text((own.fault, "dim"))))
+  if not rows: return middle(column(text(("Nothing changed.", "bold")), "", text((f"The folder holds what {since()} holds.", "dim"))))
   view.pick = max(0, min(view.pick, len(rows) - 1))
   high = max(3, me.height - 9)
   lo = max(0, min(view.pick - high // 2, len(rows) - high))
   files_, more, less = (sum(r[0] == s for r in own.rows) for s in "f+-")
-  head = text(("Changes  ", "bold accent"), (many(files_, "file"), "dim"), (f"  +{more}", "good"), (f" −{less}", "bad"), (f"  since {own.since}", "faint"), right=((spin_() if own.waits else f"{view.pick + 1} of {len(rows)}") + "  ", "faint"), lead="  ", cut=True)
+  head = text(("Changes  ", "bold accent"), (many(files_, "file"), "dim"), (f"  +{more}", "good"), (f"  −{less}", "bad"), (f"  since {since()}", "faint"), right=((spin_() if own.waits else f"{view.pick + 1} of {len(rows)}") + "  ", "faint"), lead="  ", cut=True)
   return column(paged(column(head, "", *[drawn(n, r, me.width) for n, r in enumerate(rows[lo:lo + high], lo)])), middle(""))
 
 def spin_(): again(0.12); return "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"[int(me.now * 8) % 10]
@@ -89,7 +170,7 @@ def keys(foot):
   if panel not in dialogs: return foot
   notes = len(view.notes)
   lines, wide = [[]], 0
-  for k, what in [("enter", "comments"), ("tab", "next file"), *[("s", f"sends {many(notes, 'comment')}"), ("g", "to GitHub")] * bool(notes), ("t", "threads"), ("c", "commits"), ("p", "pull request"), ("r", "looks again"), ("esc", "closes")]:
+  for k, what in [("enter", "comments"), ("tab", "next file"), *[("s", f"sends {many(notes, 'comment')}"), ("g", "to GitHub")] * bool(notes), ("t", "review"), ("c", "commits"), ("p", "pull request"), ("r", "looks again"), ("esc", "closes")]:
     size = len(f"{k} {what}   ")
     if lines[-1] and wide + size > me.width - 4: lines.append([]); wide = 0  # a narrow window shows each key on a second line
     lines[-1].append(text((k, "dim"), (f" {what}   ", "faint"), on=f"changing {k}")); wide += size
@@ -167,6 +248,7 @@ def _(_): return [("press picks the line, and again writes a comment there", "fa
 @command
 def changes(since=""):
   """Read what the work changed, line by line, and write what you think of it to the agent."""
+  own.agent, own.fault = state("view").agent, ""
   if since and since != own.since: own.rows = []
   if panel not in dialogs: dialogs.append(panel); view.pick = 0
   ask_again(since or "HEAD")
@@ -176,7 +258,7 @@ def answered(line, said):
   what = line.split(" ")[0]
   if what == "/changes":
     if KEY in seen: seen[KEY]["at"] = 0
-    if "differ from" not in said: own.waits = False; notice(said, "bad", 10)
+    if "differ from" not in said: own.waits, own.fault = False, "This folder is no repository of git." if "not a git repository" in said else said
   elif what == "/comment" and (m := re.match(r"/comment person=yes at=(\S+)", line)):
     own.posting.discard(m[1])
     if not said.startswith("https://"): return notice(f"GitHub did not take it: {said}", "bad", 15)

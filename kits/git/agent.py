@@ -5,10 +5,12 @@ import json, shlex
 _FOLDER = ".furb/git"
 _PATH = f"{_FOLDER}/changes.diff"  # as in window.py
 
-# An index of its own, so a new file is seen and nothing of git changes.
+# An index of its own, so a new file is seen and nothing of git changes. It keeps the time of the real one: by that git knows which files it must
+# read, since a file that changed to the same size in the second of the last commit looks as before.
 _DIFF = """top=$(git rev-parse --git-dir) || exit; own=$(mktemp); trap 'rm -f "$own" "$own.lock"' EXIT
-cp "$(git rev-parse --git-path index)" "$own" 2>/dev/null || rm -f "$own"
-export GIT_INDEX_FILE="$own"; git add -A -N . && git -c core.quotePath=off -c diff.noprefix=false -c diff.mnemonicPrefix=false diff --no-ext-diff --no-color {} -- ."""
+cp -p "$(git rev-parse --git-path index)" "$own" 2>/dev/null || rm -f "$own"
+export GIT_INDEX_FILE="$own"; set -- {}; git rev-parse -q --verify HEAD > /dev/null || set -- "$(git hash-object -t tree /dev/null)"  # nothing is committed yet
+git add -A -N . && git -c core.quotePath=off -c diff.noprefix=false -c diff.mnemonicPrefix=false diff --no-ext-diff --no-color "$1" -- ."""
 
 # Several agents commit in one folder at once. While another git holds its index, or moves the branch, this one waits, for a minute at most. macOS
 # can also refuse a new object while many are made, once in some hundred commits.

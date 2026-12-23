@@ -41,6 +41,8 @@ struct Line<'a> {
   most: Option<i64>,
   files: Option<Vec<String>>,
   paths: Option<String>,
+  kit: Option<String>,
+  said: Value,
   #[serde(borrow)]
   look: Option<Word<'a>>,
   #[serde(borrow, rename = "for")]
@@ -71,7 +73,7 @@ struct Line<'a> {
 
 impl Line<'_> {
   fn needs(&self) -> May {
-    if self.command.is_some() || self.begin.is_some() || self.end.is_some() {
+    if self.command.is_some() || self.begin.is_some() || self.end.is_some() || self.look.is_some() && self.kit.is_some() {
       May::Command
     } else if self.ask.is_some() {
       May::asking(&self.answer_type.0, !self.first_programs.is_empty())
@@ -196,6 +198,7 @@ impl Caller {
         _ if line.agents.is_some() => What::Agents,
         _ if line.people.is_some() => What::People,
         _ if line.context.is_some() => What::Context,
+        _ if let Some(kit) = line.kit => What::Show(kit, line.said),
         (Some(row), ..) => What::Past(row, line.upto),
         // The files of the owner are open to who could read them with a command as well.
         (_, Some(patterns), _) => What::Look(Look::Files(if may < May::Command { Vec::new() } else { patterns }, most)),
