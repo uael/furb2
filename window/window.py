@@ -438,6 +438,10 @@ def entry(n, agent, row, cause, at, said, undone=None, line=None, **_):
       over(agent, id, at, value)
       if (agent, id) in calls: calls[agent, id].answered = who
     case "stop", [id]: over(agent, id, at, error="stopped")
+    case "back", [_, _, stands, *_]:
+      agents.setdefault(agent, State())["work"] = None
+      for a in running(agent):
+        if a.name not in stands: over(agent, a.name, at, error="stopped")
     case "created", _: agents.setdefault(agent, State())
 
 def landed(text, at):

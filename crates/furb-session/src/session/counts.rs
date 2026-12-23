@@ -130,7 +130,7 @@ fn an_open() {
       let mut room = Room::open(&folder, Rc::clone(&interpreter), run).await;
       room.turn(|room| room.session.agents.values().all(|life| life.sandbox.is_some())).await;
       let took = before.since();
-      let since = room.session.log.past(MAIN, room.session.log.agent(MAIN).unwrap().saved.row).unwrap().len();
+      let since = room.session.log.past(MAIN, room.session.log.agent(MAIN).unwrap().saved.row, None).unwrap().len();
       count::told("open", 1);
       println!("open: {} calls and {} bytes, after {said} messages, with {since} events since the pages", took.calls, took.bytes);
       room.client.write_all(b"{\"who\":\"ada\",\"entries\":0}\n").unwrap();

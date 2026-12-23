@@ -36,6 +36,9 @@
 //!
 //! A client that reads no answers is asked nothing more until it reads, so what waits for it has a bound.
 //!
+//! The event `["back", row, model, [names], given]` in an agent says that it is again what it was before that row, and that of its calls only those
+//! names still stand. The entries from that row up to this event are no part of its past any more, and stay in the log.
+//!
 //! # Commands
 //!
 //! `{"key": k, "to": agent, "command": "/model opus"}` is an event as well: it calls the function `model` of that agent with no model between.

@@ -285,7 +285,7 @@ a case in `check/cases/` and the repair, the judge takes it, and `/reload` bring
 
 ### 14. What stays out until the core holds
 
-Old sessions, a second language, furb as a library, going back in time, a sandbox for commands, MCP and web in the core, and Windows.
+Old sessions, a second language, furb as a library, a sandbox for commands, MCP and web in the core, and Windows.
 A shape carries its version from the start, so a reader for an older one has a place to stand later.
 
 ### 15. Time
@@ -697,6 +697,35 @@ socket, so what is said stands in the log like what is typed.
 | Where words stand before the log has them | On the disk of the phone, then in one SQLite file of the session. A sound becomes a message in one transaction | 88. Files (60) |
 | When a sound of work comes | Only after the daemon answered just then that an agent thinks or works for him | 92. A timer (5) sounds also when all stands still |
 | How the phone reaches it | `tailscale serve` in the foreground, so nothing of it stays. Only the login that owns the machine may speak | 88. A setting of Tailscale that stays (40) |
+
+### 32. Going back
+
+A person or an agent goes back to a message, with the files as they were or not, or begins a copy there. Nothing is lost by it.
+
+| Option | Weight | Why |
+|---|---|---|
+| **The same agent, by an event in its log** | 88 | Its name, its open asks and its links stay. What was left stays in the log, so going back is undone by going back. |
+| A new agent at that moment | 55 | Each link to the old one breaks, and the person has to follow to another name. |
+| Cut the log there | 0 | It loses what was left. |
+
+- What the agent began since is stopped first (80), then the sandbox plays the log again from its first event (65 for a saved snapshot of each
+  moment: play took 0.06 to 0.6 ms an event, and 1.92 s for 30,012 events). It hears in an event what is over and what still stands.
+- The programs of that time are let go, and what a kit does for itself goes on (88). To let go of all (40) lost a skill that a message named.
+- An agent has no moment before its creation, and nobody goes back to before an ask of another agent without its asker hearing it (82).
+- An agent whose past does not come out again takes `/back <row>` from a person, and the text of its halt names that row (90). The core does it,
+  since no sandbox is there to run a command. A new agent in its place (45) loses its name and what others asked of it.
+- The event is in the core, since it cuts what is played. The files, the verb and the window are the kit `rewind`, so the core stays blind
+  to them. The kit is not named back (40), since that is the word of the event.
+
+The files, by git, in a store of its own beside that of the project (83). A commit or a stash of the project (58) changes what the person sees.
+
+- They are kept before anybody is asked, for at most 5 s (85). Beside the work (60) the first change of a program stood in the tree already.
+  At a reply and at rest they are kept beside the work, and dropped when work began meanwhile.
+- Only what changed while the agent worked is taken back. What changed while it rested is of another hand and stays.
+- What took long is tried again only after 20 times that time. With no git, or over 20,000 new files, the agent reads why nothing was kept.
+- Limits: nothing collects the store yet, a file that is new and over 20 MB is left out, and a file that only git holds can go with its gc.
+
+The rows that turn round give way to one operation, a copy of a log at a row, once it stands.
 
 ## The ladder of proof
 

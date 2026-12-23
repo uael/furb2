@@ -28,12 +28,27 @@ pub(crate) fn piped() -> Result<String> {
   got.flatten().map_err(|why| Fault::File("the input".to_owned(), why))
 }
 
+/// Whether this line says that the main agent went back to before a task, so nobody works on it any more.
+fn left(line: &Value, task: &str) -> bool {
+  let number = |at: &str| line.pointer(at).and_then(Value::as_i64);
+  let word = |at: &str, sought: &str| line.pointer(at).is_some_and(|word| word == sought);
+  let (Some(to), Some(row), Ok(asked)) = (number("/entry/said/1"), number("/entry/row"), task.trim_start_matches("ask").parse::<i64>()) else { return false };
+  word("/entry/said/0", "back") && word("/entry/agent", MAIN) && number("/entry/cause") == Some(0) && line.pointer("/entry/cut").is_none_or(Value::is_null) && to <= asked && asked < row
+}
+
+/// Why a task that was left has no answer.
+const LEFT: &str = "the main agent went back to before this task, so nobody works on it";
+
 /// Ask the main agent, and print its answer.
 pub(crate) fn ask(here: &Here, text: &str) -> Result<()> {
-  let mut id = String::new();
-  Ok(talk(&here.site, &mut Daemon::default(), Some(&json!({"key": key(), "to": "", "ask": text})), |line| {
+  let (mut id, mut gone) = (String::new(), false);
+  talk(&here.site, &mut Daemon::default(), Some(&json!({"key": key(), "to": "", "ask": text})), |line| {
     if let Some(row) = line.get("row").and_then(Value::as_i64) {
       id = format!("ask{row}");
+    }
+    gone = left(line, &id);
+    if gone {
+      return Ok(true);
     }
     let Some([Value::String(kind), _, Value::String(name), value]) = line.pointer("/entry/said").and_then(Value::as_array).map(Vec::as_slice) else { return Ok(false) };
     // Each agent counts its own rows, so another one can have an ask of the same name.
@@ -42,7 +57,8 @@ pub(crate) fn ask(here: &Here, text: &str) -> Result<()> {
     }
     writeln!(io::stdout(), "{}", value.as_str().map_or_else(|| value.to_string(), str::to_owned))?;
     Ok(true)
-  })?)
+  })?;
+  if gone { Err(Fault::Refused(LEFT.to_owned())) } else { Ok(()) }
 }
 
 /// Say something in the room, or give a command and print its answer.
@@ -137,6 +153,9 @@ impl Look {
     if call && kind == "ask" && entry.word(2).starts_with('@') {
       let after = if self.fault.is_empty() { String::new() } else { format!("\nThe last fault: {}", self.fault) };
       return Ok(Some(Err(format!("it asks a person, and nobody is there: {}{after}", entry.word(4)))));
+    }
+    if left(line, &self.id) {
+      return Ok(Some(Err(LEFT.to_owned())));
     }
     if call && kind == "answer" && entry.agent == MAIN && entry.word(2) == self.id {
       return Ok(Some(Ok(entry.word(3))));

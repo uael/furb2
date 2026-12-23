@@ -101,7 +101,7 @@ def call(kind, *words, made=None, show=None, before_reply=False):
   return a
 
 def bash(command, stdin="", timeout=600, ok=(0,), show=None):
-  """Run a shell command in me.cwd, for its Out, stderr included. A code that ok lacks raises with the output, also that of a part of a pipe."""
+  """Run a shell command in me.cwd, for its Out, stderr included. A code that ok lacks raises with the output, also inside a pipe."""
   def made(got):
     out = Out(f"$ {command[:80]}", got[1])
     out.code, out.whole = got[0], "".join(got[2:])
@@ -265,7 +265,7 @@ def waits(p):
   return p.live(calls) or q.live(calls) or [a.id for a in outside() if a.before_reply or works] + ["clock"] * bool(works and loop().timers)
 
 def kit(name):
-  """Load a kit: code that runs under you and stays. You read what each of its verbs does. A person can turn one off at any moment, so ask when you need it: if "x" in kits: kits["x"].verb()."""
+  """Load a kit: code that runs under you and stays. You read what each of its verbs does. A person can turn one off, so ask when you need it: if "x" in kits: kits["x"].verb()."""
   return call("kit", name)
 
 def config(key="", value="", *, place=""):

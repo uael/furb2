@@ -58,7 +58,7 @@ impl Session {
       return Ok(None);
     }
     let mut parts = Vec::new();
-    for turn in self.log.sent(name)? {
+    for turn in self.log.sent(name, None)? {
       let (part, said): (String, String) = serde_json::from_str(turn.get())?;
       parts.push(format!("#{part}\n{said}\n\n"));
     }

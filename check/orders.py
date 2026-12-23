@@ -30,6 +30,7 @@ programs, files, laws and faults. An event can also be another text of furb or o
   command  a command wakes no model, and who gave it gets one answer
   ring     no program waits for itself, also through another one
   undone   after a step was undone the agent reads why, and what was let go runs no more
+  back     an agent that went back reads so, and goes on from there under all the other laws, with what still stands outside
   model    no reply is asked of another model than the one that the agent has now
   shared   a program that is stopped, or whose time is over, ends no call that another one awaits
   asked    a model is asked with the turns that its agent has, also after some were forgotten
@@ -167,6 +168,12 @@ KERNEL_PLANTS = [
   ("a call that nobody awaits is silent", "  warnings.showwarning = warned\n", "  warnings.showwarning = lambda *a, **k: None\n"),
   ("a copy lets the collector run the cleanup of its source", "  lost.append((tasks, ", "  lost.append((set(), "),
   ("what wakes in a copy goes on in it", "is t] if on is not None else ()", "is t] if False else ()"),
+  ("the programs of a moment go on in an agent that came back to it", "x.id in over)]\n  detach(lambda context: context.get(program, \"\"))\n", "x.id in over)]\n"),
+  ("a model writes on for a program that is let go in a going back", "    if x.id in furb.calls and x.id not in over: x.cancel()", "    pass"),
+  ("what a kit was at is lost in a going back", "x.id in over)]\n  detach(lambda context: context.get(program, \"\"))\n", "x.id in over)]\n  detach()\n"),
+  ("a call that ended since still stands after a going back", "a = furb.calls.pop(id, None)", "a = furb.calls.get(id)"),
+  ("what was let go in a going back is nobody's", "furb.hearer(x.by).unread = True  # nobody", "pass  # nobody"),
+  ("an agent is not told that it went back", 'furb.to_inbox("back", f"You are', 'str(f"You are'),
   ("a type that JSON lacks is sent", '  raise furb.Refused(f"no answer can be', '  return repr(s)  # (f"no answer can be'),
   ("a whole number is no float", "float: (float, int), ", ""), ("a dict of numbers comes back as one of texts", "a[:1] in ((), (str,)) or", "True or"),
   ("a person answers with a value of another type", "    if not fits(value, eval(answer_type", "    if False and not fits(value, eval(answer_type"),
@@ -174,22 +181,32 @@ KERNEL_PLANTS = [
 
 class Broken(Exception): pass
 
+def named(history):
+  """Turns as they compare over sandboxes, since Python counts its tasks over all those of this process."""
+  return [re.sub(r"Task-\d+", "Task", f"{[*t]}") for t in history]
+
 class Walk:
   """One sandbox with a World made of plain values. rows counts the log, so each call takes the name that the log would give."""
-  def __init__(self, texts, kits, sweep=False):
+  def __init__(self, texts, kits, sweep=False, keeps=False):
     self.sweep, self.kits, self.known = sweep, {n: [n, texts[n], GIVEN.get(n, {})] for n in kits}, {n: CHECKS[n] for n in kits if n in CHECKS}
     self.on, self.asks, self.loose = {*kits}, {}, set()
     self.programs = PROGRAMS + [p for c in self.known.values() for p in getattr(c, "PROGRAMS", [])]
     self.engines = texts["engine"], texts["engine"].replace("is yours{", "is yours now{").replace("def say(", "def newer(): return 1\n\ndef say(")
-    self.kernel = types.ModuleType("kernel"); self.kernel.__dict__["compile"] = compiled
-    self.source = texts.get("kernel", KERNEL)
-    exec(compiled(self.source, "kernel", "exec"), self.kernel.__dict__)
-    self.kernel.begin(texts["engine"], [*self.kits.values()], {"__name__": "words"})
+    self.source, self.first = texts.get("kernel", KERNEL), [*self.kits.values()]
+    self.sandbox()
+    self.rows, self.replies, self.rule, self.now, self.clock = 0, 0, 0, 0.0, None
+    self.keeps, self.deep, self.events, self.marks = keeps, 0, [], []
     self.twin = None
-    self.furb, self.rows, self.replies, self.rule, self.now, self.clock = self.kernel.furb, 0, 0, 0, 0.0, None
     self.said, self.read, self.told, self.ever, self.past, self.late, self.began, self.disk = [], [], [], [], [], [], {}, {}
     self.owed, self.got, self.looks = Counter(), Counter(), Counter()
     self.clear(); self.step("created", "agent1", "script")
+
+  def sandbox(self):
+    """A fresh sandbox on the texts with which this one began."""
+    self.kernel = types.ModuleType("kernel"); self.kernel.__dict__["compile"] = compiled
+    exec(compiled(self.source, "kernel", "exec"), self.kernel.__dict__)
+    self.kernel.begin(self.engines[0], self.first, {"__name__": "words"})
+    self.furb = self.kernel.furb
 
   def clear(self): self.open, self.answer_types, self.ran, self.passed, self.owned, self.given, self.fresh, self.called, self.wrote = {}, {}, {}, {}, {}, set(), set(), set(), {}
 
@@ -212,16 +229,47 @@ class Walk:
     return left and (one, left)
 
   def step(self, *event):
+    self.deep += 1
+    self.play(*event)
+    self.deep -= 1
+    if self.keeps and not self.deep: self.marks.append((len(self.events), self.state()))
+
+  def state(self):
+    """What this walk knows now, as a copy."""
+    deep = lambda v: {k: deep(x) for k, x in v.items()} if type(v) is dict else [*v] if type(v) is list else tuple(map(deep, v)) if type(v) is tuple else v.copy() if isinstance(v, (set, Counter)) else v
+    return {k: deep(v) for k, v in self.__dict__.items() if k not in ("kernel", "furb", "events", "marks", "rows", "rows_of", "now", "told", "replies", "deep", "keeps", "known", "programs", "engines", "source", "first", "sweep", "rule")}
+
+  def back(self, rnd):
+    """The agent goes back to before an event of its past. What it began since is stopped, and what still stands outside goes on."""
+    at, state = rnd.choice(self.marks[:-1])
+    _, row, _ = json.loads(self.events[at])
+    stands, model, self.events, self.marks = {*self.open}, self.furb.me.model, self.events[:at], [m for m in self.marks if m[0] < at]
+    self.sandbox()
+    sys.modules["kernel"] = self.kernel
+    for data in self.events: self.kernel.step(data)
+    self.__dict__.update(state)
+    self.law(named(self.furb.history[:len(self.read)]) == named(self.read), "back", "the sandbox of that moment has other history")
+    self.read = [[*t] for t in self.furb.history[:len(self.read)]]
+    for name in [name for name in self.open if name not in stands]: del self.open[name]; self.answer_types.pop(name, None) and self.move(name)
+    self.ran.clear(); self.loose |= {*self.open}
+    self.asks = {name: one for name, one in self.asks.items() if one[1]}
+    self.step("back", row, model, sorted(stands), None)
+    self.law(any(f"before row {row} " in t[1] for t in self.furb.history + self.furb.inbox), "back", "the agent reads nothing of it")
+
+  def play(self, *event):
     model = self.furb.me.model
     furb, hears, was = self.furb, sum(map(len, self.furb.hooks.values())), event[0] == "kit" and event[1] in self.furb.kits
     self.rows += 1; self.told.append(event)
     if self.sweep: gc.collect()
     shares, runs = self.shares(event), len(furb.running)
-    got = json.loads(self.kernel.step(json.dumps([self.now, self.rows, event])))
+    data = json.dumps([self.now, self.rows, event])
+    got = json.loads(self.kernel.step(data))
+    if self.keeps: self.events.append(data)
     self.clock, ends = got["clock"], []
     if shares: self.law(shares[0].id in furb.calls and all(n in furb.running for n in shares[1]), "shared", event, "ends", shares[0].id, "or one of", shares[1])
     if event[0] == "undone": self.law(any(event[1] in t[1] for t in furb.history + furb.inbox), "undone", "the agent reads nothing of it")  # at once: what ends below can forget it
     if event[0] == "ask": self.answer_types[event[1]] = event[2]
+    if event[0] == "created": self.marks = []  # an agent has no moment before its creation
     if event[0] == "created" and event[3:] and event[3].get("first_programs"): self.answer_types["setup"] = "None"
     self.twin = next((words[3] or {} for kind, _, *words in got["calls"] if kind == "agent" and words[1] == furb.me.name), None)  # a copy is taken at the end of the step that asks for it
     if event[0] == "stop":
@@ -250,7 +298,7 @@ class Walk:
         case _:
           self.open[name] = kind, by, words; self.began[name] = by
           if kind == "bash" and words[0] == "late": self.owned[name] = by
-          if kind == "reply": self.past[words[1]:] = words[2]; self.law(self.past == [[*t] for t in furb.history], "asked", name, "is asked with", [t[0] for t in self.past], "and the agent has", [t[0] for t in furb.history])
+          if kind == "reply": self.past[words[1]:] = words[2]; self.law(named(self.past) == named(furb.history), "asked", name, "is asked with", [t[0] for t in self.past], "and the agent has", [t[0] for t in furb.history])
           if kind in ("reply", "first_programs"):
             self.law("setup" not in self.answer_types or by == "setup" or by in self.called, "setup", by, "is answered before the setup of the agent has ended")
             self.law(not self.called or by in self.called, "first", by, "is asked before", self.called)
@@ -399,6 +447,7 @@ class Walk:
     if self.furb.running and rnd.random() < 0.2: can.append(lambda: self.step("stop", rnd.choice(sorted(self.furb.running))))
     if rnd.random() < 0.1: can.append(lambda: self.undone(rnd.choice(["", None, None, *sorted(self.furb.running)])))
     if self.answer_types and rnd.random() < 0.2: can.append(lambda: self.halt(rnd.choice(sorted(self.answer_types))))
+    if len(self.marks) > 1 and rnd.random() < 0.2: can += [lambda: self.back(rnd)] * 3
     return can
 
   def writes(self, name, rnd):
@@ -708,6 +757,21 @@ def switched(texts, Walk):
   asked = [a[2][0] for a in w.open.values() if a[0] == "reply"]
   if asked != ["other"]: return f"the models that are asked are {asked}"
 
+@scene("a room that was asked at that moment")
+def returned(texts, Walk):
+  """An agent goes back to while its room was asked. That reply is let go, so the room is asked again."""
+  w = Walk(texts, [], keeps=True); w.say(""); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('waited')", 100])
+  w.back(types.SimpleNamespace(choice=lambda marks: marks[-1]))
+  if [a[:2] for a in w.open.values()] != [("reply", "room")]: return f"after it there runs {w.open}"
+
+@scene("a model that wrote at that moment")
+def rewritten(texts, Walk):
+  """An agent goes back to while its model wrote and a statement of that ran. Nothing runs the rest of it, so that model is stopped and asked again."""
+  w = Walk(texts, [], keeps=True); w.say(""); [name] = w.open
+  w.writes(name, types.SimpleNamespace(choice=lambda _: "await bash('one')\n", randrange=lambda *_: 1)); w.step("message", "@ada", "@people", "", "hi")
+  w.back(types.SimpleNamespace(choice=lambda marks: marks[-1]))
+  if name in w.open or [a[0] for a in w.open.values()].count("reply") != 1: return f"after it there runs {w.open}"
+
 @own("a kit goes while it acts")
 def quits(texts, Walk):
   """A kit is turned off while a call of its own is open."""
@@ -739,7 +803,7 @@ def shared(texts, Walk):
 def walk(texts, seed, number, steps=30, Walk=Walk):
   gc.collect()  # what the walk before lost would wake the loop of this one
   rnd = random.Random(f"{seed} {number}"); names = [n for n in texts if n not in ("engine", "kernel")]
-  w = Walk(texts, [[], names][number % 4] if number % 4 < 2 else [n for n in names if rnd.random() < 0.5], number % 16 == 1)
+  w = Walk(texts, [[], names][number % 4] if number % 4 < 2 else [n for n in names if rnd.random() < 0.5], number % 16 == 1, number % 3 == 0)
   try:
     for _ in range(rnd.randrange(3, steps)):
       if can := w.moves(rnd): rnd.choice(can)()
