@@ -1,7 +1,7 @@
 //! The compiled interpreter: how it is made, and how a sandbox is made from it.
 
 use crate::{Fault, Start, exports::{Exports, Host, linker}, fault::interpreter, sandbox::Sandbox};
-use furb_machine::files::{Kept, Kind, digest, keep, kept, replace};
+use furb_machine::files::{FRONT, Kept, Kind, digest, keep, kept, replace};
 use rustix::mm::{MapFlags, ProtFlags, mmap};
 use std::{collections::HashMap, fs, path::Path, result, sync::Arc};
 use wasmtime::{Cache, CacheConfig, Config, Engine, InstancePre, Module, Store, StoreLimitsBuilder};
@@ -110,14 +110,14 @@ impl Interpreter {
   async fn mapped(&self, from: &Kept, chance: i64) -> Result<Sandbox> {
     let mut sandbox = self.fresh().await?;
     sandbox.store.data_mut().own = chance.cast_unsigned();
-    let more = from.size.saturating_sub(sandbox.memory().len()).div_ceil(WASM_PAGE);
+    let more = from.size().saturating_sub(sandbox.memory().len()).div_ceil(WASM_PAGE);
     sandbox.exports.memory.grow(&mut sandbox.store, more as u64).map_err(interpreter)?;
-    let memory = sandbox.exports.memory.data_mut(&mut sandbox.store).get_mut(..from.size).ok_or_else(|| interpreter("a saved memory has no room"))?;
+    let memory = sandbox.exports.memory.data_mut(&mut sandbox.store).get_mut(..from.size()).ok_or_else(|| interpreter("a saved memory has no room"))?;
     let (at, size) = (memory.as_mut_ptr().cast(), memory.len());
     // SAFETY: These bytes are the memory of this sandbox alone, which nothing else holds now, and they begin at a page. Wasmtime gives its whole
     // memory back at once, with what is mapped in it. No byte of a file that furb keeps changes, so none changes here but by the sandbox.
     #[expect(unsafe_code, reason = "a memory of 19 MB for each agent is too much, and no safe call maps a file into one")]
-    let mapped = unsafe { mmap(at, size, ProtFlags::READ | ProtFlags::WRITE, MapFlags::PRIVATE | MapFlags::FIXED, &from.file, from.from) };
+    let mapped = unsafe { mmap(at, size, ProtFlags::READ | ProtFlags::WRITE, MapFlags::PRIVATE | MapFlags::FIXED, from.file(), FRONT as u64) };
     mapped.map_err(interpreter)?;
     Ok(sandbox)
   }
@@ -140,9 +140,9 @@ impl Interpreter {
   /// A sandbox from the snapshot of a file, or nothing when no snapshot stands there whole. Its note is the digest of the memory.
   async fn load(&self, from: &Start<'_>) -> Result<Option<Sandbox>> {
     let path = from.snapshot;
-    let Some(file) = kept(path, SNAPSHOT).map_err(Fault::at(path))?.filter(|file| file.size <= MOST) else { return Ok(None) };
+    let Some(file) = kept(path, SNAPSHOT).map_err(Fault::at(path))?.filter(|file| file.size() <= MOST) else { return Ok(None) };
     let sandbox = self.mapped(&file, from.chance).await?;
-    let whole = sandbox.memory().get(..file.size).is_some_and(|memory| digest(memory) == file.note);
+    let whole = sandbox.memory().get(..file.size()).is_some_and(|memory| digest(memory) == file.note());
     Ok(whole.then_some(sandbox))
   }
 }

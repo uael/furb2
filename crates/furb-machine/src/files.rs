@@ -106,16 +106,22 @@ pub struct Kind {
 pub const FRONT: usize = 1 << 16;
 
 /// A file that furb keeps for itself. No byte of it changes any more, since a new one takes its place whole. So it can be mapped.
+///
+/// Only [`kept`] makes one, so nobody maps another file for it.
 #[derive(Debug)]
 pub struct Kept {
-  /// Open for reading, at the place [`from`](Self::from).
-  pub file: File,
+  file: File,
+  note: String,
+  size: usize,
+}
+
+impl Kept {
+  /// Open for reading, at the text. The text begins after [`FRONT`] bytes.
+  pub fn file(&self) -> &File { &self.file }
   /// The line that was kept with the text.
-  pub note: String,
-  /// Where the text begins, which is after [`FRONT`] bytes.
-  pub from: u64,
+  pub fn note(&self) -> &str { &self.note }
   /// How many bytes the text has.
-  pub size: usize,
+  pub fn size(&self) -> usize { self.size }
 }
 
 /// Opens a file that furb keeps for itself, or gives nothing when none stands there. Something else, and a part of a text, gets another name.

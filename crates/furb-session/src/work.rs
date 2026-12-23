@@ -152,7 +152,7 @@ pub(crate) async fn opened(from: Snapshot) -> Result<Opened> {
   let (saved, mut past) = load(by).await.map_err(Fault)?;
   let mut sandbox = Box::new(interpreter.open(&Start { memory: saved.as_ref(), snapshot: &base, texts: &life.texts, chance: life.chance }).await?);
   let mut own = if saved.is_some() { prints(sandbox.memory()) } else { Vec::new() };
-  if saved.is_some_and(|file| damaged(&file.note, &own)) {
+  if saved.is_some_and(|file| damaged(file.note(), &own)) {
     note(&format!("the memory that is saved beside {} is damaged, so its agent plays all of its past again", log.display()));
     // No interpreter has this name, so the log alone counts.
     past = load(String::new()).await.map_err(Fault)?.1;

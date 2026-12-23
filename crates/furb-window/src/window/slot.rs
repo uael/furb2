@@ -125,5 +125,5 @@ fn of(name: &str) -> &str {
 
 /// What a window kept in a file of its own, or nothing when none stands there. A file of something else is set aside.
 pub(super) fn read<T: DeserializeOwned + Default>(path: &Path, kind: Kind) -> T {
-  files::kept(path, kind).ok().flatten().and_then(|kept| serde_json::from_reader(BufReader::new(kept.file)).ok()).unwrap_or_default()
+  files::kept(path, kind).ok().flatten().and_then(|kept| serde_json::from_reader(BufReader::new(kept.file())).ok()).unwrap_or_default()
 }

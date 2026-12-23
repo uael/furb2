@@ -44,7 +44,7 @@ fn put(memory: &Memory, new: &Path) -> io::Result<()> {
 pub(crate) fn load(log: &Path, by: &str, before: Option<i64>) -> Result<(Option<Kept>, Vec<Past>)> {
   let db = Connection::open_with_flags(log, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
   let path = log.with_file_name("pages");
-  let mut found = kept(&path, PAGES).map_err(Fault::at(&path))?.and_then(|file| Some((step(&file.note, by)?, file)));
+  let mut found = kept(&path, PAGES).map_err(Fault::at(&path))?.and_then(|file| Some((step(file.note(), by)?, file)));
   if let Some(((row, at), _)) = found {
     // An older log can have been put back, a copy can end before the step that its source saved, and the agent can have left that moment.
     let stands = db.prepare("select 1 from log where row = ? and at = ?")?.exists(params![row, at])?;

@@ -27,7 +27,7 @@ pub(crate) fn kept(path: &Path, kind: Kind) -> io::Result<Option<Kept>> {
   let size = all.saturating_sub(FRONT);
   if size > 0 && let Some(rest) = front.strip_prefix(head(kind, all - head(kind, 0).len()).as_bytes()) {
     let note = rest.split(|byte| *byte == b'\n').next().unwrap_or_default();
-    return Ok(Some(Kept { note: String::from_utf8_lossy(note).into_owned(), file, from: FRONT as u64, size }));
+    return Ok(Some(Kept { note: String::from_utf8_lossy(note).into_owned(), file, size }));
   }
   aside(path, path)?;
   Ok(None)
