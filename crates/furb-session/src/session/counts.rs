@@ -104,7 +104,7 @@ fn measured(name: &str, (rounds, mark, entries, bound): (usize, &'static [u8], u
 #[test]
 fn a_message() {
   // A kit can say something at the start, so a round waits for the answer to its own line, and never for an entry that came late.
-  let first = "{\"who\":\"ada\",\"entries\":0}\n{\"key\":\"first\",\"to\":\"\",\"for\":\"@people\",\"say\":\"hello\"}\n";
+  let first = "{\"entries\":0}\n{\"key\":\"first\",\"to\":\"\",\"for\":\"@people\",\"say\":\"hello\"}\n";
   measured("message", (64, b"{\"kept\":", 1, MESSAGE), first, |n| format!("{{\"key\":\"k{n}\",\"to\":\"\",\"for\":\"@people\",\"say\":\"thing {n} of many\"}}\n"));
 }
 
@@ -112,7 +112,7 @@ fn a_message() {
 fn a_step_with_an_call() {
   let task = json!({"key": "task", "to": "", "ask": "work", "first_programs": ["while True: await read('a.txt')"]});
   // Each round is the end of one read and the call of the next one.
-  measured("call", (128, b"{\"entry\":", 2, CALL), &format!("{{\"who\":\"ada\",\"entries\":0}}\n{task}\n"), |_| String::new());
+  measured("call", (128, b"{\"entry\":", 2, CALL), &format!("{{\"entries\":0}}\n{task}\n"), |_| String::new());
 }
 
 /// What an open takes: the first of a session, one that plays so many events again, and one from saved pages.
@@ -133,7 +133,7 @@ fn an_open() {
       let since = room.session.log.past(MAIN, room.session.log.agent(MAIN).unwrap().saved.row, None).unwrap().len();
       count::told("open", 1);
       println!("open: {} calls and {} bytes, after {said} messages, with {since} events since the pages", took.calls, took.bytes);
-      room.client.write_all(b"{\"who\":\"ada\",\"entries\":0}\n").unwrap();
+      room.client.write_all(b"{\"entries\":0}\n").unwrap();
       room.until(said + 1).await;
       for n in said..said + more {
         room.client.write_all(format!("{{\"key\":\"k{n}\",\"to\":\"\",\"for\":\"@people\",\"say\":\"thing {n} of many\"}}\n").as_bytes()).unwrap();

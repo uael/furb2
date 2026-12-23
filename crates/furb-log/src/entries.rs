@@ -1,7 +1,8 @@
 //! The log as people look at it. The view `shown` gives a row as the JSON that a client reads, so no other code builds one.
 
-use crate::{Result, agents::line};
+use crate::{Result, agents::line, tables::beside};
 use rusqlite::{Connection, OptionalExtension as _, Params, params};
+use std::path::Path;
 
 /// What the replies of a row of `spent` cost, as SQL.
 const PRICE: &str = "iif(priced, printf(iif(usd < 0.01, ' $%.4f', ' $%.2f'), usd) || ' at list price' || iif(plan = 0, '', iif(plan = priced, ', on a subscription', ', of which ' || plan || ' replies on a subscription')) || iif(priced < replies, ', and ' || (replies - priced) || ' replies told no price', ''), ' No price is known') || '.'";
@@ -107,6 +108,11 @@ pub(crate) fn cost(db: &Connection) -> Result<String> {
     lines.push(db.query_row(&format!("select 'In all:' || {PRICE} from {sums}"), [], |r| r.get(0))?);
   }
   Ok(if lines.is_empty() { "no model answered yet".to_owned() } else { lines.join("\n") })
+}
+
+pub(crate) fn glance(path: &Path) -> Result<(f64, String)> {
+  let first = "select json_extract(said, iif(kind = 'message', '$[4]', '$[3]')) from entry where agent = 'main' and kind in ('message', 'ask') and cause = 0 order by n limit 1";
+  Ok(beside(path)?.query_row(&format!("select coalesce((select at from log order by n desc limit 1), 0.0), coalesce(({first}), '')"), [], |r| Ok((r.get(0)?, r.get(1)?)))?)
 }
 
 fn pairs(db: &Connection, ask: &str) -> Result<Vec<(String, String)>> {

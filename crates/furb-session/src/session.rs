@@ -2,14 +2,14 @@
 //! All that waits or computes is a future of that loop, so no lock and no queue between threads stands on the way of a step.
 use crate::{
   call::{self, Call},
-  Fault, Result, look, pool::Pool,
+  Fault, Result, look, people::{People, account, spoken}, pool::Pool,
 };
 use compio::{net::{UnixListener, UnixStream}, runtime::spawn_blocking, time::sleep};
 use furb_agent::{Interpreter, Said, Sandbox, Start, Stopped};
 use furb_config::{Config, Known, Run, Shipped, Texts, Wish, near, renewal};
 use furb_log::{Event, Log, Open, PAGE, Pages, Past, STOP, Saved, Step, kind};
 use furb_machine::{files::{self, Basis, Change, Got, Outcome, Places, Wanted}, job::{self, How, Output, Supervisor, Spec}};
-use furb_protocol::{Asked, Look, MAIN, Refused};
+use furb_protocol::{Asked, Look, MAIN, Refused, Stage};
 use futures_util::{FutureExt as _, select_biased};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json, value::RawValue};
@@ -28,6 +28,7 @@ mod client;
 #[cfg(test)]
 mod counts;
 mod agents;
+mod people;
 mod disk;
 mod stream;
 
@@ -50,7 +51,7 @@ pub(crate) enum Task {
   Cost { call: Name, told: String, config: Arc<Config>, places: Arc<Places>, model: String },
   Accept(Rc<UnixListener>),
   Receive { client: u64, stream: Rc<UnixStream>, rest: Vec<u8> },
-  Send { client: u64, stream: Rc<UnixStream>, bytes: Vec<u8> },
+  Send { client: u64, stream: Rc<UnixStream>, bytes: Vec<u8>, last: bool },
   Look { client: u64, key: String, places: Arc<Places>, config: Arc<Config>, look: Look },
 }
 
@@ -143,6 +144,9 @@ pub(crate) struct Session {
   looked: f64,
   clients: BTreeMap<u64, Client>,
   came: u64,
+  people: People,
+  /// When this daemon last said that it lives.
+  beat: f64,
   /// What each open reply wrote so far.
   streams: BTreeMap<Name, stream::Stream>,
 }
@@ -167,7 +171,7 @@ enum Written {
 }
 
 #[expect(clippy::disallowed_methods, reason = "the one place where a session reads the clock")]
-fn now() -> f64 {
+pub(crate) fn now() -> f64 {
   SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |since| since.as_secs_f64())
 }
 
@@ -234,7 +238,7 @@ async fn run(task: Task) -> Done {
   match task {
     Task::Open { agent, from } => Done::Opened { got: opened(from).await, agent },
     Task::Step { mut sandbox, step } => {
-      let said = sandbox.step(step.at, step.row, step.event.said.as_bytes()).await;
+      let said = sandbox.step(step.at, step.row, spoken(&step.event.said).as_bytes()).await;
       Done::Stepped { sandbox, step, said }
     }
     Task::Lay { call, folder, made, reply } => {
@@ -268,9 +272,9 @@ async fn run(task: Task) -> Done {
       Done::Came { socket, stream }
     }
     Task::Receive { client, stream, rest } => Done::Heard { client, lines: furb_protocol::lines(&stream, rest).await },
-    Task::Send { client, stream, bytes } => {
-      let (well, bytes) = furb_protocol::send(&stream, bytes).await;
-      Done::Sent { client, well, bytes }
+    Task::Send { client, stream, bytes, last } => {
+      let (well, bytes) = furb_protocol::send(&stream, bytes, last).await;
+      Done::Sent { client, well: well && !last, bytes }
     }
     Task::Look { client, key, places, config, look } => Done::Looked { client, key, got: apart(move || Ok(look::look(&places, &config, look))).await },
   }
@@ -287,7 +291,7 @@ async fn opened(from: Snapshot) -> Result<Opened> {
   let prints = prints(sandbox.memory());
   for event in past {
     let stuck = |what| Fault::Refused(format!("row {0} of its past {what}. /back {0} goes on from before it, and what came since is set aside", event.row));
-    sandbox.step(event.at, event.row, event.said.as_bytes()).await.map_err(|why| stuck(format!("does not run again: {why:?}")))?;
+    sandbox.step(event.at, event.row, spoken(&event.said).as_bytes()).await.map_err(|why| stuck(format!("does not run again: {why:?}")))?;
     let said = sandbox.said().map_err(|why| Fault::Refused(format!("{why:?}")))?;
     let calls: Vec<&RawValue> = serde_json::from_str(said.calls.get())?;
     if !calls.iter().map(|call| call.get()).eq(event.calls.iter().map(String::as_str)) {
@@ -339,7 +343,10 @@ impl Session {
       if value.is_null() { known.remove(&key) } else { known.insert(key, (value, file.zip(line))) };
     }
     let config = Arc::new(Config::read(&shipped, &places, &known).kept(&shipped, &places));
+    let (rows, last) = log.people()?;
+    let people = People::new(account()?, &rows, last.max(people::lived(&folder)), now())?;
     Ok(Self {
+      people, beat: 0.0,
       log, interpreter, shipped, places: Arc::new(places), folder, disk, config, known, read: 1, looked: now(), agents: BTreeMap::new(), open: BTreeMap::new(), waits: BTreeMap::new(),
       commands: BTreeMap::new(), works: BTreeMap::new(), news: 0, clients: BTreeMap::new(), came: 0, streams: BTreeMap::new(),
     })
@@ -572,6 +579,10 @@ impl Session {
       if self.known(&event)? {
         continue;
       }
+      if let Some(why) = self.denied(&event) {
+        self.tell(&event, Err(why));
+        continue;
+      }
       if event.settles.is_empty() || event.settles.iter().any(|call| self.open.contains_key(call)) {
         return Ok(Some((event, cuts)));
       }
@@ -608,6 +619,7 @@ impl Session {
         tasks.push(Task::Step { sandbox, step: Step { event, row, at } });
       }
     }
+    self.presence()?;
     self.sends(&mut tasks)?;
     Ok(tasks)
   }
@@ -622,7 +634,7 @@ impl Session {
     if self.disk.full.is_some() {
       return Duration::from_secs_f64(LOOK);
     }
-    let due = self.agents.iter().filter(|(name, life)| self.steps(name, life)).filter_map(|(_, life)| life.clock).fold(f64::INFINITY, f64::min);
+    let due = self.agents.iter().filter(|(name, life)| self.steps(name, life)).filter_map(|(_, life)| life.clock).fold(self.people.due(), f64::min);
     let (watched, works) = (self.clients.values().any(|one| one.caller.from.is_some()), self.open.values().any(|said| flows(said)));
     let writes = self.open.values().any(|said| kind(said) == "reply");
     Duration::from_secs_f64((due - now()).clamp(0.0, if writes || watched && works { 0.1 } else if watched || works { LOOK } else { 60.0 }))
@@ -652,7 +664,7 @@ impl Session {
         if let Some(stream) = stream {
           self.came += 1;
           let stream = Rc::new(stream);
-          self.clients.insert(self.came, Client::new(Rc::clone(&stream)));
+          self.clients.insert(self.came, Client::new(Rc::clone(&stream), self.people.owner()));
           tasks.push(Task::Receive { client: self.came, stream, rest: Vec::new() });
         }
         Ok(tasks)
@@ -762,6 +774,9 @@ impl Session {
     self.known(event)?;
     if another {
       self.renew(&event.agent)?;
+    }
+    if let begun @ ("command" | "ask") = kind(&event.said) && self.denied(event).is_some() {
+      self.receive(&event.agent, Event { agent: event.agent.clone(), said: json!(["stop", format!("{begun}{}", step.row)]).to_string(), ..Event::default() });
     }
     let mut tasks = Vec::new();
     for call in calls {
@@ -955,7 +970,7 @@ impl Session {
       }
       Ok(Call::Reply(one)) => return self.ask(call, one),
       Ok(Call::FirstPrograms(one)) => self.end(&call, Ok(json!([one.code, 0])), None),
-      Ok(one @ (Call::Agents(_) | Call::Retire(_))) => self.whole(&call, &one)?,
+      Ok(one @ (Call::Agents(_) | Call::Retire(_) | Call::People(_) | Call::Allow(_))) => self.whole(&call, &one)?,
       Ok(Call::Read(one)) if one.path.starts_with("agent:") => self.look_back(&call, one.path.trim_start_matches("agent:"))?,
       Ok(Call::Read(one)) => return Ok(Some(Task::Read { call, places, path: one.path, cwd: one.cwd })),
       Ok(Call::Files(wanted)) => return Ok(Some(Task::Files { call, places, wanted: wanted.into() })),
@@ -1012,8 +1027,7 @@ impl Session {
     if one.to == call.0 || !self.agents.contains_key(&one.to) {
       return self.settle(&[call]);
     }
-    let row = self.open.get(&call).and_then(|said| call::by(said)?.strip_prefix("command")?.parse().ok());
-    let who = row.map(|row| self.log.author(&call.0, row)).transpose()?.flatten().unwrap_or_else(|| call.0.clone());
+    let who = self.author(&call)?.unwrap_or_else(|| call.0.clone());
     let said = json!(["message", who, "", one.about, one.text]).to_string();
     self.receive(&one.to, Event { agent: one.to.clone(), key: Some(format!("{}.{}", call.0, call.1)), said, settles: vec![call], ..Event::default() });
     Ok(())
@@ -1102,6 +1116,9 @@ impl Session {
   fn pass(&mut self, call: &Name, one: &call::Ask) {
     let to = &one.to;
     if to.starts_with('@') {
+      if let Err(why) = if to == "@people" { Ok(()) } else { self.people.known(to) } {
+        self.end(call, Err(why), None);
+      }
       return;
     }
     if self.agents.contains_key(to) {
@@ -1223,6 +1240,32 @@ impl Session {
     Ok(())
   }
 
+  /// What a person says to an agent goes in once, or he hears why not.
+  fn takes(&mut self, event: Event, command: Option<&str>) -> Result<Option<Task>> {
+    if let Some(line) = command && self.ordered(&event, line)? {
+      return Ok(None);
+    }
+    // An agent that cannot go on runs no command, so the one that sends it back is done for it.
+    let back = command.and_then(|line| line.strip_prefix("/back ")?.trim().parse().ok());
+    let agent = event.agent.clone();
+    let still = match self.agents.get(&agent) {
+      None => Some(format!("no agent is named {agent}")),
+      Some(life) => life.halted.as_ref().filter(|_| back.is_none()).map(|why| format!("{agent} cannot go on: {why}")),
+    };
+    if still.is_none() && self.known(&event)? {
+      return Ok(None);
+    }
+    if let Some(row) = back && let Some(life) = self.agents.get_mut(&agent) && life.halted.is_some() {
+      life.freed = Some((row, event));
+      return self.rehistory(&agent);
+    }
+    match still.or_else(|| self.refuses(&agent, command?)) {
+      Some(why) => self.tell(&event, Err(why)),
+      None => self.receive(&agent, event),
+    }
+    Ok(None)
+  }
+
   /// Take the lines that waited until a client had read.
   fn resume(&mut self, client: u64) -> Result<Vec<Task>> {
     let held = self.clients.get_mut(&client).and_then(|one| one.held.take());
@@ -1257,7 +1300,15 @@ impl Session {
   /// One line of a client.
   fn hear(&mut self, client: u64, line: &str, tasks: &mut Vec<Task>) -> Result<()> {
     let Some(one) = self.clients.get_mut(&client) else { return Ok(()) };
-    let (to, key, said, command, settles) = match one.caller.asked(line) {
+    if one.caller.stage == Stage::Ends {
+      return Ok(());
+    }
+    one.spoke = now();
+    let (to, key, said, command, settles) = match one.caller.asked(line, self.people.may(&one.caller.who), self.people.owner()) {
+      Ok(Asked::Login(name)) => {
+        one.login(&name, &self.people);
+        return Ok(());
+      }
       Ok(Asked::Nothing) => return Ok(()),
       Ok(Asked::Look { key, look }) => {
         one.looks += 1;
@@ -1292,40 +1343,10 @@ impl Session {
       one.refuse(&key, why);
       return Ok(());
     }
-    // An agent that cannot go on runs no command, so this one is done for it.
-    let back = command.as_deref().and_then(|line| line.strip_prefix("/back ")?.trim().parse().ok());
-    match self.agents.get(&to) {
-      None => {
-        one.refuse(&key, &format!("no agent is named {to}"));
-        return Ok(());
-      }
-      Some(Life { halted: Some(why), .. }) if back.is_none() => {
-        one.refuse(&key, &format!("{to} cannot go on: {why}"));
-        return Ok(());
-      }
-      Some(_) => {}
-    }
     // The key names the person too, so nobody takes the key of another or one of furb.
     let event = Event { agent: to, key: Some(format!("{} {key}", one.caller.who)), said, settles, client: Some((client, key.into_owned())), ..Event::default() };
-    tasks.extend(self.takes(event, command.as_deref(), back)?);
+    tasks.extend(self.takes(event, command.as_deref())?);
     Ok(())
-  }
-
-  /// Give an agent what a person said to it, once.
-  fn takes(&mut self, event: Event, command: Option<&str>, back: Option<i64>) -> Result<Option<Task>> {
-    let agent = event.agent.clone();
-    if self.known(&event)? {
-      return Ok(None);
-    }
-    if let Some(row) = back && let Some(life) = self.agents.get_mut(&agent) && life.halted.is_some() {
-      life.freed = Some((row, event));
-      return self.rehistory(&agent);
-    }
-    match command.and_then(|line| self.refuses(&agent, line)) {
-      Some(why) => self.tell(&event, Err(why)),
-      None => self.receive(&agent, event),
-    }
-    Ok(None)
   }
 
   /// What each client has not read yet. The log is the only queue, so a slow client costs no memory.
@@ -1369,12 +1390,13 @@ impl Session {
           client.halted.clone_from(&halted);
         }
       }
-      if bytes.is_empty() {
+      let last = client.caller.stage == Stage::Ends;
+      if bytes.is_empty() && !last {
         client.said = bytes;
         continue;
       }
       client.sending = true;
-      tasks.push(Task::Send { client: *id, stream: Rc::clone(&client.stream), bytes });
+      tasks.push(Task::Send { client: *id, stream: Rc::clone(&client.stream), bytes, last });
     }
     Ok(())
   }

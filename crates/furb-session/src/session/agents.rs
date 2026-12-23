@@ -16,6 +16,9 @@ impl Session {
     if let Call::Retire(one) = asked {
       return self.retire(call, &one.name);
     }
+    if matches!(asked, Call::People(_) | Call::Allow(_)) {
+      return self.peopled(call, asked);
+    }
     let all = self.list()?;
     self.end(call, Ok(all), None);
     Ok(())

@@ -175,7 +175,7 @@ async def _later(*_): await _look()
 
 @on("message")
 async def _heard(who, to, about, text):
-  if who[0] != "@" or to == "@people": return
+  if who[0] != "@" or to[:1] == "@": return
   _own["said"].append({"text": shorten(text), "left": _flat(shorten(text)), "sorted": False})
   await _look()
 

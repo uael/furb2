@@ -52,6 +52,8 @@ calls! {
   "model" Model { name: String }
   "config" Setting { key: String, value: Value, place: String }
   "reload" Reload {}
+  "people" People {}
+  "allow" Allow { who: String, may: String }
   "cost" Cost {}
 }
 

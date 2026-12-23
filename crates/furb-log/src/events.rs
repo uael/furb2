@@ -7,15 +7,15 @@ use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 /// A text longer than this stands once, by its digest.
 const LONG: usize = 4096;
 
-struct Line<'a> {
-  agent: &'a str,
-  row: i64,
-  cause: i64,
-  at: f64,
-  key: Option<&'a str>,
-  said: &'a str,
-  undone: Option<&'a str>,
-  asked_at: Option<&'a str>,
+pub(crate) struct Line<'a> {
+  pub(crate) agent: &'a str,
+  pub(crate) row: i64,
+  pub(crate) cause: i64,
+  pub(crate) at: f64,
+  pub(crate) key: Option<&'a str>,
+  pub(crate) said: &'a str,
+  pub(crate) undone: Option<&'a str>,
+  pub(crate) asked_at: Option<&'a str>,
 }
 
 pub(crate) fn record<'a>(db: &mut Connection, step: &Step, calls: impl Iterator<Item = Call<'a>>, waits: &str) -> Result<Vec<Open>> {
@@ -77,7 +77,7 @@ pub(crate) fn last(db: &Connection, agent: &str) -> Result<(i64, f64)> {
   )?)
 }
 
-fn put(to: &Transaction, line: &Line) -> Result<()> {
+pub(crate) fn put(to: &Transaction, line: &Line) -> Result<()> {
   let long = (line.said.len() > LONG).then(|| digest(line.said.as_bytes()));
   if let Some(digest) = &long {
     to.prepare_cached("insert or ignore into long values(?, ?)")?.execute(params![digest, line.said])?;

@@ -211,10 +211,11 @@ def receive(kind, *words):
       asks[id] = Ask(id, eval(typed(answer_type), {"typing": typing}), first_programs)
       to_inbox(id, f"{text}\n[answer with {answer_type}]", row=loop().row)
     case ["message", who, to, about, text]:
-      if to != "@people":
+      if to[:1] == "@": who += f" to {to}"
+      else:
         p = asks.get(to) or asks["room"]
         p.unread, p.idle, p.why, p.called = True, 0, "", p.called or who[0] == "@"
-      to_inbox(who + " to @people" * (to == "@people") + (about and f" about {about}"), text, row=loop().row)
+      to_inbox(who + (about and f" about {about}"), text, row=loop().row)
     case ["kit", name, code, *given]: _change(name, code, *given)
     case ["set", "model", value, *_]: _take(value)
     case ["command", who, line, *why]: _order(who, line, *why)
@@ -481,6 +482,14 @@ def retire(name):
 
 _offered = []
 
+def people():
+  """Who is here, and what each may do."""
+  return call("people")
+
+def allow(who, may):
+  """Change what somebody may do: read, speak, command, or nothing, which ends his invitation."""
+  return call("allow", who, may)
+
 def cost():
   """What each agent of the session spent on each model, in tokens."""
   return call("cost")
@@ -596,7 +605,7 @@ def _verbs(kit):
 
 def _actions():
   """Each function that a person can call: those of furb, and the verbs of each kit."""
-  return {k: globals()[k] for k in "bash read write files ask answer stop say forget kit config model reload cost agents retire".split()} | {k: f for one in kits.values() for k, f in _verbs(one).items()}
+  return {k: globals()[k] for k in "bash read write files ask answer stop say forget kit config model reload cost agents retire people allow".split()} | {k: f for one in kits.values() for k, f in _verbs(one).items()}
 
 def _kind(t):
   """What a person reads of a type."""

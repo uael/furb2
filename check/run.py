@@ -116,10 +116,63 @@ def judge(base, where, see):
   client.wait()
   (cut / "over").touch()
 
+  reached(base, where, see, lambda name, *words: case(base, name, *words))
+
   time.sleep(3)
   if not (left / "kept").exists() or (left / "late").exists(): see(f"left: kept {(left / 'kept').exists()}, late {(left / 'late').exists()}")
   if (cut / "late").exists(): see("cut: a command went on after its run was killed")
   if serving := where.serving(base): see(f"daemons still run: {serving[:3]}")
+
+def reached(base, where, see, made):
+  """Each session that runs is spoken to, watched and stopped from any folder, and none begins in silence."""
+  def furb(cwd, *words):
+    got = where.ran([where.furb, *words], cwd, {"WORDS": str(cwd / "words")})
+    return got.returncode, got.stdout, got.stderr
+  def wants(name, got, code, *words):
+    if got[0] != code or any(word not in got[1] + got[2] for word in words): see(f"reached, {name}: exit {got[0]}, not {code} with {words}: {(got[1] + got[2])[-900:]!r}")
+  def runs(work):
+    """A run that goes on until somebody stops it, and the name that it gives itself."""
+    client = subprocess.Popen(**where.command([where.furb, "run", "--model", "scripted", "the task"], work, {"WORDS": str(work / "words")}), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    first = client.stderr.readline()
+    for _ in range(300):
+      if (work / "started").exists(): break
+      time.sleep(0.1)
+    else: see(f"reached: the command of {work.name} did not start")
+    return client, first.split("/sessions/")[-1].split()[0].rstrip(".")
+  def stopped(client, name):
+    try: _, err = client.communicate(timeout=60)
+    except subprocess.TimeoutExpired: client.kill(); return see(f"reached: {name} waits on after it was stopped")
+    if client.returncode != 1 or "it was stopped" not in err: see(f"reached: {name} ended with {client.returncode}, {err[-300:]!r}")
+  longs = 'await bash("echo > started; sleep 20; echo > late")\nanswer("never")'
+
+  work, away = made("long", longs), made("away", 'answer("begun")')
+  client, name = runs(work)
+  wants("a word in its folder", furb(work, "say", "hello"), 1, name, "--in")
+  wants("the list", furb(away, "sessions"), 0, name, "the task")
+  wants("a name that nobody has", furb(away, "--in", "nobody", "say", "hello"), 1, "nobody", name)
+  wants("a word from another folder", furb(away, "--in", name.split("-")[-1], "say", "a word from afar"), 0)
+  watch = subprocess.Popen(**where.command([where.furb, "--in", name, "watch"], away, {}), stdout=subprocess.PIPE, text=True)
+  seen = ""
+  while "a word from afar" not in seen and (line := watch.stdout.readline()): seen += line
+  watch.kill(); watch.wait()
+  if "a word from afar" not in seen: see(f"reached: who watches from another folder reads {seen[-300:]!r}")
+  wants("the end", furb(away, "--in", name, "stop"), 0, "stopped ask")
+  stopped(client, name)
+  wants("a word after its end", furb(away, "--in", name, "say", "too late"), 1, "runs")
+
+  early = made("early", 'answer("begun")')
+  wants("a command that nobody has, as the first word", furb(early, "say", "/nothing"), 1, "begins", "no command has the name /nothing")
+  wants("the first word of a folder", furb(away, "say", "hello"), 0, "begins")
+  wants("the second word of a folder", furb(away, "say", "hello again"), 0)
+  (away / "words").write_text(json.dumps(longs))
+  client, name = runs(away)
+  wants("a word beside a run", furb(away, "say", "to the folder"), 0, name, "Others run there")
+  wants("the end of the second", furb(work, "--in", name, "stop"), 0, "stopped")
+  stopped(client, name)
+  end = f'for p in /proc/[0-9]*; do tr "\\0" " " < $p/cmdline | grep -q "serve {base}/[ae]" && kill -9 ${{p#/proc/}}; done; true' if where.box else f"pkill -9 -f 'serve {base}/[ae]'"
+  where.ran(["sh", "-c", end], base)
+  for one in (work, away):
+    if (one / "late").exists(): see(f"reached: a command of {one.name} went on after it was stopped")
 
 def main():
   dist = pathlib.Path(sys.argv[2]).resolve() if "--linux" in sys.argv else None

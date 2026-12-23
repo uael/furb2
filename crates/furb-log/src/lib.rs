@@ -39,6 +39,7 @@ mod events;
 mod entries;
 mod fault;
 mod agents;
+mod people;
 mod tables;
 
 /// The size of a page of the memory of an agent, in bytes.
@@ -65,7 +66,8 @@ pub type Result<T> = result::Result<T, Fault>;
 pub struct Event {
   /// The agent that must hear it.
   pub agent: String,
-  /// What it brings, such as `done bash12`. The log takes each key of an agent once.
+  /// What it brings, such as `done bash12`. That of a person begins with his name, as [`who`] reads it. The log takes each key of an agent
+  /// once.
   pub key: Option<String>,
   /// The event itself, a JSON array that begins with its kind.
   pub said: String,
@@ -169,6 +171,11 @@ pub fn kind(said: &str) -> &str {
   events::kind(said)
 }
 
+/// The person who said what this key brings: `@bob` for `@bob k12`, and nobody for what furb itself brings, such as `done bash12`.
+pub fn who(key: &str) -> Option<&str> {
+  people::who(key)
+}
+
 impl Log {
   /// Opens the log in this file, and makes it when there is none. A log of an older furb gets what it lacks. One that a newer furb
   /// changed is refused and stays as it is.
@@ -252,6 +259,41 @@ impl Log {
   /// The person who gave the command in this row.
   pub fn author(&self, agent: &str, row: i64) -> Result<Option<String>> {
     calls::author(&self.db, agent, row)
+  }
+}
+
+/// The people of a session: what each of them may do, and what goes on for them.
+///
+/// What changes among them is a row of no agent, so no agent hears it and [`Log::past`] never meets it.
+impl Log {
+  /// Keeps a change among the people, and gives its number and its row. `said` is a JSON array: `["right", who, may, by]` gives a right,
+  /// `["came", who]` and `["gone", who, at]` say where somebody is. The log takes each key once, so a change that comes twice fails here:
+  /// ask [`Log::place`] with an empty agent first.
+  pub fn note(&mut self, at: f64, key: Option<&str>, said: &str) -> Result<(i64, i64)> {
+    people::note(&mut self.db, at, key, said)
+  }
+
+  /// Each change among the people, the oldest first, and the time of the last row of the session, or 0.
+  pub fn people(&self) -> Result<(Vec<String>, f64)> {
+    people::people(&self.db)
+  }
+
+  /// The commands and the asks of a person that have no answer yet, each as its agent, its name and its event.
+  pub fn unfinished(&self, who: &str) -> Result<Vec<(String, String, String)>> {
+    people::unfinished(&self.db, who)
+  }
+}
+
+/// A session that another daemon may serve now. Its file is only read.
+impl Log {
+  /// The right that a person has there, or none.
+  pub fn right(path: &Path, who: &str) -> Result<Option<String>> {
+    people::right(path, who)
+  }
+
+  /// When it last heard something, in seconds since 1970, and what a person said to it first.
+  pub fn glance(path: &Path) -> Result<(f64, String)> {
+    entries::glance(path)
   }
 }
 

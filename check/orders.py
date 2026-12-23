@@ -179,6 +179,7 @@ KERNEL_PLANTS = [
   ("a call that ended since still stands after a going back", "a = furb.calls.pop(id, None)", "a = furb.calls.get(id)"),
   ("what was let go in a going back is nobody's", "furb.hearer(x.by).unread = True  # nobody", "pass  # nobody"),
   ("an agent is not told that it went back", 'furb.to_inbox("back", f"You are', 'str(f"You are'),
+  ("an answer does not say who gave it", "    if a := furb.calls.get(id): furb.to_inbox(", "    if a := None: furb.to_inbox("),
   ("a type that JSON lacks is sent", '  raise furb.Refused(f"no answer can be', '  return repr(s)  # (f"no answer can be'),
   ("a whole number is no float", "float: (float, int), ", ""), ("a dict of numbers comes back as one of texts", "a[:1] in ((), (str,)) or", "True or"),
   ("a person answers with a value of another type", "    if not fits(value, eval(answer_type", "    if False and not fits(value, eval(answer_type"),
@@ -382,8 +383,8 @@ class Walk:
     """A person answers. A value of another type raises before anything changed, so the log holds it as cut and the question stays."""
     event = "answered", "@ada", name, value, answer_type
     if self.kernel.fits(value, eval(answer_type)):
-      self.open.pop(name)
-      return self.step(*event)
+      self.open.pop(name); self.step(*event)
+      return self.law(any(t[0].startswith(f"@ada about {name}: ") and t[1] == str(value) for t in self.furb.history + self.furb.inbox), "author", "nothing says that @ada answered", name)
     self.rows += 1
     try: self.kernel.step(json.dumps([self.now, self.rows, event]))
     except self.furb.Refused: return
@@ -432,7 +433,7 @@ class Walk:
     can = []
     for name, (kind, by, words) in self.open.items():
       if kind == "reply": can += [lambda n=name: self.writes(n, rnd)] * 3 + [lambda n=name: self.give(n, [self.wrote.get(n, [rnd.choice(self.programs)])[0], rnd.choice([100] * 8 + [180_000, 300_000]), {"window": rnd.choice([None, 200_000, 1_000_000]), "keeps": rnd.choice([None, 300])}])] * 3 + [lambda n=name: self.give(n, None, rnd.choice(["refused: by the provider", "too long: by 7 tokens", "needs a person: nobody is signed in"]))]
-      elif kind == "ask" and words[0][0] != "@":
+      elif kind == "ask" and words[0][:1] != "@":
         if name not in self.given: can.append(lambda n=name, w=words: (self.given.add(n), self.step("ask", n, *w[1:])))
       elif kind == "kit": can.append(lambda n=name, w=words: self.takes(n, w[0]))
       else:
@@ -478,7 +479,8 @@ class Walk:
   def tick(self): self.now = max(self.now, self.clock); self.step("tick")
 
   def say(self, to):
-    if to != "@people": self.fresh.add(to or "room"); self.called.add(to or "room")
+    if to == "@people" and self.rows % 2: to = "@bob"  # one of them, and the walks stay those that the plants were tuned on
+    if to[:1] != "@": self.fresh.add(to or "room"); self.called.add(to or "room")
     says = ["", *(s for c in self.checks for s in getattr(c, "SAYS", []))]
     self.spoke = getattr(self, "spoke", -1) + 1
     self.said.append(f"message {self.spoke} of ada. {says[self.rows % len(says)]}"); self.step("message", "@ada", to, "", self.said[-1])
@@ -502,7 +504,7 @@ class Walk:
     """From here the model answers each ask at once and each call ends. All must come to rest."""
     before, most = self.replies, 6 * (len(self.answer_types) + len(self.open) + len(self.said) + 4)
     first = lambda which: next((n for n, a in self.open.items() if which(n, *a)), None)
-    agent = lambda n, kind, by, words: kind == "ask" and words[0][0] != "@"
+    agent = lambda n, kind, by, words: kind == "ask" and words[0][:1] != "@"
     while self.open or self.clock is not None:
       self.law(self.replies - before <= most, "end", "after", most, "replies still open are", {n: a[:2] for n, a in self.open.items()})
       if name := first(lambda n, kind, *_: kind == "reply"):

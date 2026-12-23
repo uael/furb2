@@ -10,7 +10,7 @@ A harness in which each reply of a model is a Python program that runs at once, 
 - `cargo xtask` is the one door for who works on furb: `check` proves what you changed and skips what held on the same files, `land` is the one way into
   main, and `run`, `bench`, `new kit NAME` and `release` do what they say. A check is one file with a head that says what it needs: no list names it.
 - `check/` proves it: `orders.py` plays random orders of events, `breaks.py` plays each order that once broke it on the real program, `apart.py` finds a kit named in the core, `size.py` counts what a model
-  reads, `ready.py` does one real task in the window on Sonnet through three kills, `log.py` tells what a session did and what it waits for,
+  reads, `usage.py` proves what each command of furb says of itself, `far.py` reaches a session on another machine through a real sshd in Docker, `ready.py` does one real task in the window on Sonnet through three kills, `log.py` tells what a session did and what it waits for,
   `land.py --look` says which branches wait and where they conflict, `accept.py` runs the check of each criterion below, and `night.py` lets
   work go on alone through limits, a lost network, hung replies and kills, in hours that are compressed.
 - `python3 check/lessons.py <file or word>`, before you change a file or repair a fault: which mistakes of furb-land it could bring back, by cause, and the
@@ -46,7 +46,7 @@ judge any other design. A check has a control that must fail. `check/accept.py` 
 | core-alone | furb works without its built-in kits, since the core knows none of them | The same walks and one real task pass with no kit, and no file of the core names one | - |
 | same-power | Everything that a person can do an agent can do, and the other way round | Each action is run once as a function and once as a command, and gives the same events: 0 actions with one door alone | - |
 | no-privilege | Nothing that comes with furb has a power that a stranger lacks | Each built-in kit, agents and Claude too, is replaced by a copy from another folder, and all criteria still hold | - |
-| many-people | Several people work in one session from the start | Two people on two machines and two agents: each author is right, a lost right acts at once, and talk between people wakes no model | - |
+| many-people | Several people work in one session from the start | Two people on two machines and two agents: each author is right, a lost right acts at once, and talk between people wakes no model | uv run --no-project --with pyte python check/window.py people |
 | builds-itself | v2 is built in v2 | From the first day that it can, each commit is made in a session of v2 | - |
 | improves-itself | A fault of a session becomes a repair of furb | A planted fault becomes a scenario that fails, then a change that passes, then runs in the open session, with no person. The loop cannot edit its judge | cargo xtask check repair |
 | lands-fast | A feature lands in seconds | From the last word of a change to its landing: 10 s* for a kit and 60 s for Rust | - |

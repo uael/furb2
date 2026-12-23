@@ -2,7 +2,7 @@
 
 use crate::{Fault, Log, Result};
 use rusqlite::{Connection, OpenFlags};
-use std::{fs, io::{self, Read as _}, path::Path};
+use std::{fs, io::{self, Read as _}, path::Path, time::Duration};
 
 /// The version of the tables, as `user_version` of the file. A new table needs no new version, since each start makes the tables that
 /// are missing. Any other change takes the next one, with a step in [`open`] that brings an older log there, or says why none can.
@@ -38,7 +38,8 @@ create table if not exists spent(
 create view if not exists entry as
   select n, agent, row, cause, at, kind, undone, line, coalesce(log.said, long.said) as said from log left join long on long.digest = log.long;
 create temp view if not exists shown as
-  select n, format('{"n":%d,"agent":%s,"row":%d,"cause":%d,"at":%!.17g,"undone":%s,"line":%s,"said":%s}', n, json_quote(agent), row, cause, at, json_quote(undone), json_quote(line), coalesce(said, 'null')) as entry from entry;
+  select n, format('{"n":%d,"agent":%s,"row":%d,"cause":%d,"at":%!.17g,"undone":%s,"line":%s,"said":%s%s}', n, json_quote(agent), row, cause, at, json_quote(undone), json_quote(line), coalesce(said, 'null'),
+    (select iif(key glob '@*', ',"who":' || json_quote(substr(key, 1, instr(key, ' ') - 1)), '') from log where log.n = entry.n)) as entry from entry;
 "#;
 
 pub(crate) fn open(path: &Path) -> Result<Log> {
@@ -129,4 +130,11 @@ fn tables(db: &mut Connection) -> Result<()> {
   to.pragma_update(None, "application_id", FURB)?;
   to.pragma_update(None, "user_version", VERSION)?;
   Ok(to.commit()?)
+}
+
+/// The file of a session that another daemon may write now, for reading alone.
+pub(crate) fn beside(path: &Path) -> Result<Connection> {
+  let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+  db.busy_timeout(Duration::from_secs(5))?;
+  Ok(db)
 }

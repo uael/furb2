@@ -14,7 +14,7 @@ Each thing must stand on his list in his words, end by a proof or by his word, a
 # when = "asked"
 # builds = true
 # ///
-import contextlib, getpass, json, pathlib, shutil, sqlite3, subprocess, sys, time, tomllib
+import contextlib, json, pathlib, shutil, sqlite3, subprocess, sys, time, tomllib
 sys.dont_write_bytecode = True
 from window import Window
 
@@ -132,7 +132,7 @@ def main():
   (base / "room").mkdir(parents=True); (base / "home").mkdir()
   (base / "home/furb.toml").write_text(f"model = {json.dumps(model)}\n")
   for name, text in FILES.items(): (base / "room" / name).write_text(text)
-  began, w, bad = time.monotonic(), Window(base, who=getpass.getuser()), None  # Claude Code finds its login by the name of the user
+  began, w, bad = time.monotonic(), Window(base), None  # Claude Code finds its login by the name of the user
   try: plays(w)
   except AssertionError as why: bad = why
   finally:

@@ -7,7 +7,7 @@ order, last = itertools.count(1), {}  # two looks can run at once, so each text 
 @on("created", "kit", "ask", "message", "forget")
 async def look(*words):
   """Tell what is new, changed or forgotten."""
-  if words[1:2] == ("@people",): return
+  if str(words[1:2])[2:3] == "@": return
   follow("", "_")
   places = [f"{top}/{name}.md" for top in ("~/.agents", "~/.claude", *tops) for name in ("CLAUDE", "AGENTS", "CLAUDE.local", "AGENTS.local")]
   there = dict(await files([path + "*" for path in places], most=1, before_reply=True))  # a star minds the case

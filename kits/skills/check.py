@@ -17,7 +17,7 @@ def files(walk):
   }
 
 def asked(walk):
-  heard = [t[1] for t in walk.furb.history if t[0][0] == "@" and "$y" in t[1] and "to @people" not in t[0]]
+  heard = [t[1] for t in walk.furb.history if t[0][0] == "@" and "$y" in t[1] and " to @" not in t[0]]
   if any(text not in getattr(walk, "unheard", ()) for text in heard): walk.law("y of the skill" in walk.furb.kits, "skills", "a message names y, and its code does not run when the model is asked")
   walk.law(sum(t == ["skills", LIST] for t in walk.furb.history) == 1, "skills", "the list does not stand once in", [t[0] for t in walk.furb.history])
 

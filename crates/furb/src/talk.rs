@@ -6,7 +6,7 @@ use serde::Deserialize as _;
 use serde_json::{Value, json};
 use std::{env, io::{self, IsTerminal as _, Write as _}, path::Path, sync::mpsc::{self, RecvTimeoutError}, thread, time::Duration};
 
-fn note(text: &str) -> Result<()> {
+pub(crate) fn note(text: &str) -> Result<()> {
   writeln!(io::stderr(), "furb: {text}").map_err(|why| Fault::File("stderr".to_owned(), why))
 }
 
@@ -39,6 +39,13 @@ fn left(line: &Value, task: &str) -> bool {
 /// Why a task that was left has no answer.
 const LEFT: &str = "the main agent went back to before this task, so nobody works on it";
 
+const STOPPED: &str = "it was stopped, so no answer comes";
+
+/// Whether these words stop a request: those of a person name it first, and those of an agent after what did it.
+fn stopped(said: &[Value], id: &str) -> bool {
+  matches!(said, [Value::String(kind), .., Value::String(name)] if kind == "stop" && name == id)
+}
+
 /// Ask the main agent, and print its answer, or end with why it cannot give one.
 pub(crate) fn ask(here: &Here, text: &str) -> Result<()> {
   let (mut id, mut refused) = (String::new(), Ok(()));
@@ -50,9 +57,15 @@ pub(crate) fn ask(here: &Here, text: &str) -> Result<()> {
       refused = Err(Fault::Refused(LEFT.to_owned()));
       return Ok(true);
     }
-    let Some([Value::String(kind), _, Value::String(name), value, why @ ..]) = line.pointer("/entry/said").and_then(Value::as_array).map(Vec::as_slice) else { return Ok(false) };
+    let said = line.pointer("/entry/said").and_then(Value::as_array).map(Vec::as_slice);
+    let main = line.pointer("/entry/agent").is_some_and(|agent| agent == MAIN);
+    if main && said.is_some_and(|said| stopped(said, &id)) {
+      refused = Err(Fault::Refused(STOPPED.to_owned()));
+      return Ok(true);
+    }
+    let Some([Value::String(kind), _, Value::String(name), value, why @ ..]) = said else { return Ok(false) };
     // Each agent counts its own rows, so another one can have an ask of the same name.
-    if kind != "answer" || *name != id || line.pointer("/entry/agent").is_none_or(|agent| agent != MAIN) {
+    if kind != "answer" || *name != id || !main {
       return Ok(false);
     }
     if let Some(Value::String(why)) = why.first() {
@@ -68,10 +81,13 @@ pub(crate) fn ask(here: &Here, text: &str) -> Result<()> {
 /// Say something in the room, or give a command and print its answer.
 pub(crate) fn say(here: &Here, text: &str) -> Result<()> {
   if !text.starts_with('/') {
-    return Ok(talk(&here.site, &mut Daemon::default(), Some(&json!({"key": key(), "to": "", "say": text})), |line| Ok(line.get("kept").is_some()))?);
+    return Ok(talk(&here.site, &mut Daemon::of(&here.site), Some(&json!({"key": key(), "to": "", "say": text})), |line| Ok(line.get("kept").is_some()))?);
   }
   let mut id = String::new();
-  Ok(talk(&here.site, &mut Daemon::default(), Some(&json!({"key": key(), "to": "", "command": text})), |line| {
+  Ok(talk(&here.site, &mut Daemon::of(&here.site), Some(&json!({"key": key(), "to": "", "command": text})), |line| {
+    if line.get("kept").is_some() && let Some(done) = line.get("text").and_then(Value::as_str) {
+      return writeln!(io::stdout(), "{done}").map(|()| true);
+    }
     if let Some(row) = line.get("row").and_then(Value::as_i64) {
       id = format!("command{row}");
     }
@@ -86,7 +102,37 @@ pub(crate) fn say(here: &Here, text: &str) -> Result<()> {
 
 /// Print each entry as it comes.
 pub(crate) fn watch(here: &Here) -> Result<()> {
-  Ok(talk(&here.site, &mut Daemon::default(), None, |line| writeln!(io::stdout(), "{line}").map(|()| false))?)
+  Ok(talk(&here.site, &mut Daemon::of(&here.site), None, |line| writeln!(io::stdout(), "{line}").map(|()| false))?)
+}
+
+/// Stop all that goes on in a session: each request, and each call that belongs to none. What was done stays, and so does the session.
+pub(crate) fn stop(here: &Here) -> Result<()> {
+  let mut daemon = Daemon::running();
+  let (mut asks, mut calls) = (Vec::new(), Vec::new());
+  // The settings come after what is open and what waits, so all of it was told by then.
+  talk(&here.site, &mut daemon, Some(&json!({})), |line| {
+    for entry in line.get("open").and_then(Value::as_array).into_iter().flatten() {
+      if let Ok(entry) = Told::deserialize(entry) {
+        calls.push((entry.agent.clone(), entry.word(1), format!("{}{}", entry.word(0), entry.row)));
+      }
+    }
+    for (agent, waits) in line.get("waits").and_then(Value::as_object).into_iter().flatten() {
+      asks.extend(waits.as_object().into_iter().flatten().filter(|(name, _)| *name != "room").map(|(name, _)| (agent.clone(), name.clone())));
+    }
+    Ok(line.get("config").is_some())
+  })?;
+  calls.retain(|(agent, by, _)| !asks.iter().any(|(of, name)| of == agent && name == by));
+  let all: Vec<(String, String)> = asks.into_iter().chain(calls.into_iter().map(|(agent, _, name)| (agent, name))).collect();
+  for (at, (agent, name)) in all.iter().enumerate() {
+    let got = talk(&here.site, &mut daemon, Some(&json!({"key": key(), "to": agent, "stop": name})), |line| Ok(line.get("kept").is_some()));
+    // A run ends once its task is stopped, and all that was left of it ends with it.
+    if at > 0 && got.is_err() && here.site.lock()?.is_some() {
+      break;
+    }
+    got?;
+  }
+  let names: Vec<&str> = all.iter().map(|(_, name)| name.as_str()).collect();
+  writeln!(io::stdout(), "{}", if names.is_empty() { "nothing goes on there".to_owned() } else { format!("stopped {}", names.join(", ")) }).map_err(|why| Fault::File("stdout".to_owned(), why))
 }
 
 /// Give one task to a session of its own in this folder, and print its answer. What happens goes to stderr. A question to a person ends
@@ -95,7 +141,7 @@ pub(crate) fn run(model: Option<&str>, text: &str) -> Result<()> {
   let mut key = key();
   key.truncate(8);
   let here = Here::new(Path::new("."), Some(&key), model)?;
-  note(&format!("the session is {}", here.site.session.display()))?;
+  note(&format!("the session is {}. Reach it with furb --in {key}", here.site.session.display()))?;
   let mut daemon = Daemon::default();
   let got = answered(&here, &mut daemon, text);
   daemon.end().map_err(Fault::at(&here.site.session))?;
@@ -127,6 +173,8 @@ struct Look {
 #[derive(serde::Deserialize)]
 struct Told {
   n: i64,
+  #[serde(default)]
+  row: i64,
   agent: String,
   cause: i64,
   said: Vec<Value>,
@@ -160,6 +208,9 @@ impl Look {
     }
     if left(line, &self.id) {
       return Ok(Some(Err(LEFT.to_owned())));
+    }
+    if entry.agent == MAIN && stopped(&entry.said, &self.id) {
+      return Ok(Some(Err(STOPPED.to_owned())));
     }
     if call && kind == "answer" && entry.agent == MAIN && entry.word(2) == self.id {
       return Ok(Some(entry.said.get(4).and_then(Value::as_str).map_or_else(|| Ok(entry.word(3)), |why| Err(why.to_owned()))));
