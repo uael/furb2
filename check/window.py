@@ -501,7 +501,7 @@ def signs(w):
   (w.room / ".agents/skills/knit").mkdir(parents=True)
   (w.room / ".agents/skills/knit/SKILL.md").write_text("---\nname: knit\ndescription: Use when you knit.\n---\n")
   w.until("to main +script")
-  w.type("/"); w.until("/help +Say what each command does")
+  w.type("/"); w.until("/find +Find a text in this session")
   w.type("sto"); w.until("┃ /sto"); w.type("p x\r"); w.until("nothing named x runs")
   w.type("\x15/nope\r"); w.until("no command is named /nope"); w.until("┃ /nope")
   w.type("\x15$kn"); w.until("knit +Use when you knit")
@@ -633,6 +633,18 @@ def people(w):
       try: one.kill()
       except OSError: pass
 
+def palette(w):
+  """ctrl+p finds all that he can do, by words in any order, goes on to what a command can be, and gives the draft back."""
+  w.resize(130, 34)
+  w.until("to main +script"); w.type("go\r"); w.until("All is said"); w.type("a draft")
+  w.type("\x10"); w.until("Find what to do"); w.until("Change the model +/model")
+  w.type("session find"); w.until("Find in this session +/find"); w.type("\x15")
+  w.type("zz9"); w.until("Find “zz9” in this session"); w.type("\x15")
+  w.type("model\r"); w.until("script +now"); w.type("\x1b"); w.until("Change the .*/model"); w.type("\x1b"); w.until("a draft"); w.until("Context")
+  w.type("\x10hide side\r"); w.until(r"(?s)\A(?!.*Context ▸).*a draft")
+  w.type("\x10"); w.until("Lately"); w.until("Show the side")
+
+
 def side(w):
   """The list beside the room says who works, who asks and who rests. A press on an agent shows its work, a message goes to it, and esc goes back."""
   w.resize(130, 34)
@@ -640,15 +652,16 @@ def side(w):
   w.type("go\r"); w.until("review asks"); w.until("tests +sleep 66 .*\\ds"); w.until("docs +(now|\\d+[ms])")
   rows = {name: next(n for n, line in enumerate(w.text().split("\n"), 1) if re.search(rf"^. ?. {name}\b", line[97:])) for name in ("main", "review", "tests", "docs")}
   assert [*rows.values()] == sorted(rows.values()), rows
+  w.rest(0.6)  # no frame is half read then
   x, y = w.find("(?<=^    )Three of them")  # its program shows the same words while it runs
   w.drag((x, y), (125, y)); w.rest(0.4)
   assert w.copied() == "Three of them work.", repr(w.copied())
   w.press(110, rows["tests"]); w.until("← tests"); w.until("Prove it"); w.until("sleep 66"); w.rest(0.3)
-  assert "Three of them" not in w.text(), w.text()
-  w.type("\x1b"); w.until("Three of them")  # it goes back also while work runs, and stops nothing
+  assert "\n    Three of them" not in w.text(), w.text()  # its own program holds these words
+  w.type("\x1b"); w.until(r"\n    Three of them")  # it goes back also while work runs, and stops nothing
   w.type("@docs\r"); w.until("← docs"); w.until("Write it")
   w.type("shorter\r"); w.until("heard shorter")
-  w.type("\x1b"); w.until("Three of them"); w.rest(0.3); assert "stopped" not in w.text(), w.text()
+  w.type("\x1b"); w.until(r"\n    Three of them"); w.rest(0.3); assert "stopped" not in w.text(), w.text()
   w.type("\x02"); w.until("4 agents"); w.rest(0.3); assert "3 work" not in w.text(), w.text()
   w.resize(80, 30); w.rest(1); w.type("\x02"); w.until("Agents +3 work"); w.until("docs +(now|\\d+[ms])")
   w.press(60, w.find("docs +(now|\\d+[ms])")[1]); w.until("← docs"); w.rest(0.3); assert "3 work" not in w.text(), w.text()
@@ -1044,6 +1057,7 @@ PLANTS = {
   "draws": '@wrap("top")\ndef torn(top): return column(text("  ╭─A TITLE──╮"), top)\n',
   "mouse": '@wrap("program")\ndef dead(node, item):\n  def bare(x):\n    if isinstance(x, dict): x.pop("on", None)\n    if isinstance(x, list): [bare(y) for y in x]\n    return x\n  return bare(node)\n',
   "context": '@wrap("context")\ndef dead(node, wide): return box(column(*[text(*t[2]) for t in node[2][2]]), edge="none")\n',
+  "palette": 'hide("list")\n',
   "side": '@wrap("card")\ndef dead(node, agent, how): return text(agent)\n',
   "begun_by": '@wrap("card")\ndef dead(node, agent, how): return text(agent)\n',
   "trial": "# the newer build says that it shows the session, and ends\n",
@@ -1093,6 +1107,7 @@ say("heard")''',
   "draws": "say(" + repr("| name | what it is |\n|---|---|\n| 日本 | a long text " + "of many words " * 10 + "FINIS |\n| b | short |") + ")",
   "mouse": 'got = await bash("echo one; echo two")\nsay("All is said.")',
   "context": 'say("All is said.")',
+  "palette": 'say("All is said.")',
   "colors": 'got = await bash("echo one; echo two")\nsay("All is said.")',
   "copies": "say(" + repr("Here it is:\n\n```python\n" + CODE + "\n```\n\nThat is all.") + ")",
   "homed": 'say("the file says: " + await bash("cat ~/told"))',
@@ -1103,7 +1118,7 @@ say("heard")''',
   "tells": 'for what in "paint", "dry", "sell":\n  await bash("sleep 1")\n  say(f"got {await ask(bool, f"Shall I {what} it?", to="@people")}")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (paused, homed, draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, effort, asks, tells, pictures, signs, people, side, context, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer, lands, trial, model, agent)}
+SCENARIOS = {f.__name__: f for f in (paused, homed, draft, palette, once, speaks, promises, keys, scrolls, pasted, widget, sizes, effort, asks, tells, pictures, signs, people, side, context, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer, lands, trial, model, agent)}
 for name, play in motion.SCENARIOS.items(): SCENARIOS[name], WORDS[name], PLANTS[name] = lambda w, play=play: play(w, FREE), motion.WORDS.get(name, 'say("heard")'), motion.PLANTS[name][1]
 BARE = {"asks"}  # what the core shows with no kit, where one shows it in its own way
 for path in sorted(ROOT.glob("kits/*/check.py")):  # what a kit shows is checked by its own

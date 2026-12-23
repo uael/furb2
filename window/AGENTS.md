@@ -11,9 +11,10 @@ Load the skill `window-widget` before you write a widget here, and `window`, `wi
 | `widgets.py` | the widgets of the page. `screen` puts them in their order, from `top` to `foot` |
 | `side.py` | the column at the right: the agents, how each one stands, and `accounts`, a place that a kit can fill |
 | `context.py` | what fills the context, which stands in that column on the rows of the input |
+| `palette.py` | what ctrl+p finds: all that a person can do, by a few letters |
 | `inner.py` | what a kit asks its own agent, as one row. A kit says better words of its question by `@wrap("inner")` |
 
-- Each other `.py` here is part of the widgets by itself. They run after `widgets.py`, by name, in one space: a name that two files define is that of the later one.
+- Each other `.py` here is part of the widgets by itself. They run after `widgets.py`, by name, in one space: a name that two files define is that of the later one, with no fault told: a new `aside` in one file was replaced by the state `aside` of side.py, and its key did nothing. So look for each new name in the other files first.
 - `window.py` knows no widget, `kernel.py` neither. Widgets see a copy of the names of `window.py`, without those that begin with `_`. So `window.py` changes its lists and tables in place, as `notices[:] = ...`: a new value under the old name reaches no widget.
 - `show("side")` runs before all others and sets `me.width`. A widget that measures before it gets the width of the last frame.
 - What `do()` gets is written as JSON at the end of the step and not at the call, so a change after it goes out too: give it a copy, as `do("keep", {**kept, ...})`.

@@ -74,6 +74,7 @@ Go over the screen word by word. For each noun answer: what does it show when he
 ```
 
 - A long work names its steps as they come, with the ones that are done. He watches it work, and does not count seconds. A result that is ready shows at once, before the others.
+- One message gets one answer on the screen. While text streams, the same words never stand twice, and two answers never seem to come side by side.
 - What is there stays until the new one is ready. Never an empty frame, never a blink, never a thing that goes and comes back. What must come has its place and its last size from the first frame.
 - A loader that shows for less than 300 ms is a flash: begin it after that time. Two kinds of loader mean two kinds of work, or one is wrong. A loader ends when the work ends, also when he stopped it.
 - An error stays until he has read it. A line that goes by itself is only for what he need not know.

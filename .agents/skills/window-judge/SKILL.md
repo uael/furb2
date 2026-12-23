@@ -11,12 +11,18 @@ description: Use before you begin a change of the window of furb, and before you
 
 The best window of furb came in six hours from one maker with one goal: each screen makes sense at first sight, and each detail is finished. He drew each screen by its name in seconds and saw what he had made, and the owner used each push minutes later. Several makers, a list of features as the goal and a change of direction each made it worse. So one maker holds the whole screen, and:
 
+Before the loop:
+- **Search outside first**: what published skills of designers and testers say, such as those on skills.sh, how other programs solve it, and papers on the question. Take facts and never a text.
+- **Work in the window that landed last.** What you meet there yourself comes first in your next change.
+- **What was made without these skills is judged anew**, and goes away whole when that is better than a repair.
+- **The way from a save to a verdict is part of the work.** `eye.py` says the seconds of each call: when they grow, repair that before you go on.
+
 1. **Say the goal in one sentence**, from the side of who looks: "He waits, and wants to know which command holds him up." Then his stories: as a person I can ..., and I see ... . Take each verb of the thing: open, change, stop, go back, and each state.
 2. **Look at what stands there**, on a session as people have one: long, with several agents, failures and questions. A tidy demo hides what is wrong. Look at how two good programs solve the same moment, and say what you take and what you do better. Give each screen and state that you touch a name, so that one command draws it again.
 3. **Draw the whole screen by hand** as rows of text, at 140 and at 60 columns, in each state, before any code. Most designs die here for the price of ten lines. Take two or three that differ in kind, weigh them, and build one. No switch between variants stays in the code.
 4. **Build it whole and rough**, then see it within seconds.
 5. **Look, write, repair.** Open the image. Write down each fault before you repair the first. Repair all in one go and look again, by `diff=` where a part changed. First what the whole says, then the parts, then the cells. Go on while a round still finds a fault. A round is one look at all that changed since the last one.
-6. **Then move**: film each act, play the flow, and leave the path.
+6. **Then move**: play the flow and leave the path. Take one film of many acts in a row and look at it in depth, since a fault often stands between two acts. A film of one act alone is for a motion that you are making.
 7. **Then one idea more**, as `window-feel` asks.
 8. **Let another judge it**: an agent that did not build it gets the images, the films and these three skills, and not your opinion. Whoever built a thing sees what he meant.
 
@@ -67,7 +73,7 @@ Measured with nine faults of one cell or one hue, and on four real screens:
 
 An image costs its width times its height in pixels, divided by 784, in tokens: 1,000 for 120x40, 2,400 for 200x57, 300 to 600 for a crop. Each later reply reads it again for a tenth.
 
-**Think before you capture.** No list of shots fits each change, so write the doubts, in a line each:
+**Think before you capture.** What the change touches chooses the flows, the frames and which features share one capture. No list of shots fits each change, so write the doubts, in a line each:
 1. What can be wrong in what I changed? What else is drawn by the same part, and could be worse now?
 2. Which of these does a number or a text settle, better than an eye? `count=1` tells edges, inks, contrasts and gaps, `text=1` the words, `map=1` and `each` what a press does, `film=1` which rows moved and how late a frame came. Read these first. A doubt that comes back each time becomes a check.
 3. Which one rich scene shows most of the rest together, in place of four poor ones? A long name, an open question, a command that runs and a thing under the pointer fit in one frame. Ask of it: if this fault were there, would I see it here, at this size?
@@ -182,13 +188,14 @@ One act that works alone proves nothing on two together. Keep each walk that bro
 
 ## Beside others
 
-Put the same moment of another program beside yours: its first screen, a long answer, six commands at once, a question, a failure, a diff, its list of commands. Compare what a terminal showed and never a drawing: an image counts when a real terminal drew the real program at work, at the size, font and moment of ours. A dump of text, or an image that our own code draws from cells as `beside` does, only says where to look. For what moves, such as a scroll, a reply that streams, a menu that opens, a spinner or a new size, take frames of both with their times. `check/real.py OUT furb opencode claude pi STEP...` gives both: a real Ghostty shows each program at work, with an image or a film of the steps that you name. Open each pair at full size. For each say who wins, by which detail, and what you do about it. Look at opencode for the calm of its greys and its light on what works, at Claude Code for how it shows work and asks, at Codex for its narrow form, at Pi for commands and their output, and at desktop programs such as Figma for power behind a simple face. Take the level and never the look.
+Put the same moment of another program beside yours: its first screen, a long answer, six commands at once, a question, a failure, a diff, its list of commands. Two older windows of furb belong here too. The first one is a measure for its finish alone, its small motions, answers and details: it was too complicated and is no model as a whole. The one before this was pretty: ours has at least its beauty. Compare what a terminal showed and never a drawing: an image counts when a real terminal drew the real program at work, at the size, font and moment of ours. A dump of text, or an image that our own code draws from cells as `beside` does, only says where to look. For what moves, such as a scroll, a reply that streams, a menu that opens, a spinner or a new size, take frames of both with their times. `check/real.py OUT furb opencode claude pi STEP...` gives both: a real Ghostty shows each program at work, with an image or a film of the steps that you name. Open each pair at full size. For each say who wins, by which detail, and what you do about it. Look at opencode for the calm of its greys and its light on what works, at Claude Code for how it shows work and asks, at Codex for its narrow form, at Pi for commands and their output, and at desktop programs such as Figma for power behind a simple face. Take the level and never the look.
 
 ## Before you say that it is right
 
 - Each state, paper and width that you name was looked at, by an eye or by the number that settles it. Say which.
+- The verdict "right" rests on images of a real terminal, by `check/real.py`. Those that `eye.py` draws from cells serve the loop.
 - Who asked for the change gets its images before and after it, and a film where something moves.
 - You saw the fault once with the same steps before the repair. Else the steps may never have reached it.
 - What a script cannot show, such as the feel of a real mouse and the font of a real terminal, you tried once in one, or you say that nobody did.
 - `check/window.py` holds what a rule can hold. A new rule that a program can count goes there and not into a text.
-- Only the owner accepts how it looks, on images of a real session. Show him what passed, whole and in few images, and never a thing that he must repair for you.
+- Only the owner accepts how it looks, on images of a real session. Show him what passed, whole and in few images, and never a thing that he must repair for you. Then open the newest furb for him in a pane, so that he tries it with his own hands.

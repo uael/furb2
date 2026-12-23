@@ -1,0 +1,174 @@
+"""palette: all that he can do, found by a few letters. ctrl+p opens it over the input, and enter or a press does the thing, or goes on to what it can be set to."""
+
+lately = state("deeds", used=[])  # what he did from here, the newest first
+CALLED = {"model": "Change the model", "effort": "Change how much it thinks", "find": "Find in this session", "copy": "Copy the last answer", "stop": "Stop what runs", "config": "Change a setting",
+  "context": "See what fills the context", "people": "See who is here", "allow": "Change what a person may do", "help": "List all commands", "reload": "Take furb as its files are now", "quit": "Close this window"}
+HAS_KEY = {"quit": "ctrl+d"}
+SAME = re.compile(r"((?:ctrl|alt|shift)\+\S+|esc esc) does the same")
+
+def deed(name, does, slash="", about="", key="", group="", now_="", also=None):
+  """One thing that he can do: its name in plain words, what enter does, its slash form, what it is for, its key, its group and how it stands now. also is what tab does."""
+  return types.SimpleNamespace(name=name, does=does, slash=slash, about=about, key=key, group=group, now=now_, also=also, lit=())
+
+@widget("deeds")
+def deeds():
+  """All that he can do now. A kit adds its own by deed(), or says better words of one of its commands."""
+  told = {c["name"]: c["about"] for c in me.commands.get(view.agent, [])} | {n: inspect.getdoc(f) or "" for n, f in sorts("command").items()}
+  model, level = leveled(agents.get(view.agent, {}).get("model") or "")
+  stands_, mine = {"model": model, "effort": level}, {*sorts("command"), *CALLED}
+  made = [deed(f"Answer {a.agent}", lambda a=a: (go(a.agent), setattr(now, "answers", (a.agent, a.name))), about=short(a.words[2]), group="Waits for you") for a in questions()]
+  if view.agent != home(): made.append(deed(f"Go back to {home()}", lambda: go(home()), key="esc", group="Here"))
+  if where.at is not None: made.append(deed("Go to the end", lambda: press("ctrl+end"), about="What is said and done now", key="ctrl+end", group="Here"))
+  for n, (takes, about) in usage().items():
+    if n == "do": continue
+    said = SAME.search(told.get(n, ""))
+    made.append(deed(CALLED.get(n) or n.replace("_", " ").capitalize(), lambda n=n: opened().begins(n), f"/{n}", SAME.sub("", about).rstrip(" ."), said[1] if said else HAS_KEY.get(n, ""), "Here" if n in mine else "More", stands_.get(n, ""), takes and (lambda n=n: opened().goes(n))))
+  made.append(deed("Hide the side" if me.beside else "Show the side", lambda: press("ctrl+b"), about="Who works, the accounts and the context", key="ctrl+b", group="Here"))
+  taken = {one.key for one in made}
+  made += [deed(what.capitalize(), lambda does=does: press(does), key=does, group="Here") for _, what, does in (one for one in show("offers") or [] if isinstance(one, tuple)) if does and does not in taken | {"esc", "ctrl+p"}]
+  those = [agent for agent in living() if agent != view.agent]
+  for agent in those: made.append(deed(f"Go to {agent}", lambda agent=agent: go(agent), f"@{agent}", "".join(s for s, _ in pieces(stands(agent)[3])) or "rests", "shift+tab" if len(those) == 1 else "", "Agents"))
+  rank = {n: k for k, n in enumerate(CALLED)}
+  return sorted(made, key=lambda one: (["Waits for you", "Here", "Agents", "More"].index(one.group) if one.group in ("Waits for you", "Here", "Agents", "More") else 1, 2.5 if one.key == "ctrl+b" else rank.get(one.slash[1:], 50)))
+
+def fits(word, one):
+  """How well a word that he typed fits a thing, 0 for best, with the places in its name that fit. None when it does not."""
+  low = one.name.lower()
+  if m := re.search(rf"\b{re.escape(word)}", low): return m.start() / 100, range(m.start(), m.end())
+  if one.slash[1:].lower().startswith(word): return 0.6, ()
+  if (at := low.find(word)) >= 0: return 1, range(at, at + len(word))
+  if word in one.slash.lower(): return 1.5, ()
+  if re.search(rf"\b{re.escape(word)}", f"{one.about} {one.now}".lower()): return 3, ()
+  if len(word) > 1 and (m := re.search(r"\b" + "(?:.*?)".join(f"({re.escape(c)})" for c in word), low)): return 4 + (m.end() - m.start()) / 100, [m.start(k) for k in range(1, len(word) + 1)]
+
+class Palette(Dialog):
+  """The list while it is open. of is the command whose words he chooses now, and stem what he chose of them already."""
+  of = stem = had = ""
+  first = 0
+  def sets(self, value): self.value, self.caret, self.pick, self.first = value, len(value), 0, 0
+  def goes(self, n): self.of, self.stem, self.had = n, "", self.value; self.sets("")
+  def begins(self, n): return self.goes(n) if any(w["must"] for w in usage()[n][0]) else self.runs(f"/{n}")
+  def runs(self, line):
+    self.end(None)
+    past.said = [p for p in past.said if p != line][-499:] + [line]
+    order(line)
+  def takes(self, value):
+    line_ = self.stem + value
+    more_ = [g for g in call("complete", sorts("complete")[f"/{self.of}"], line_ + " ") or [] if g[0].startswith(line_ + " ")]
+    if not more_: return self.runs(f"/{self.of} {line_}")
+    self.stem = line_ + " "
+    self.sets("")
+  def choices(self):
+    """What the command can be told, by what completes it, and his own words where those fit none."""
+    f, typed_ = sorts("complete").get(f"/{self.of}"), self.value.strip()
+    got = [g for g in f and call("complete", f, self.stem + self.value) or [] if g[0].startswith(self.stem) and typed_.lower() in g[0][len(self.stem):].lower()]
+    made = [deed(g[0][len(self.stem):], lambda g=g: self.takes(g[0][len(self.stem):]), about=re.sub(r"^it \w+ (so )?now(, )?", "", g[1]), now_="now" if re.match(r"it \w+ (so )?now", g[1]) else "") for g in got]
+    if typed_ and all(typed_ != one.name for one in made): made.append(deed(f"Take “{short(typed_, 40)}” as it is", lambda: self.runs(f"/{self.of} {self.stem}{typed_}"), f"/{self.of}"))
+    return made
+  def found(self):
+    if self.of: return self.choices()
+    every, words_ = show("deeds") or [], self.value.lower().split()
+    if not words_:
+      last = [one for id in lately.used for one in every if (one.slash or one.name) == id][:4]
+      for one in last: one.group = "Lately"
+      return sorted(every, key=lambda one: (one.group != "Waits for you", one not in last, last.index(one) if one in last else 0))
+    every += [deed(k["key"], lambda k=k: (self.end(None), config(k["key"])), "/config", k["about"].split("\n")[0], group="Settings", now_=short(valued(k), 24)) for k in me.config["keys"]]
+    got = []
+    for one in every:
+      each = [fits(w, one) for w in words_]
+      if None in each: continue
+      one.lit = {n for _, places_ in each for n in places_}
+      id = one.slash or one.name
+      score = sum(score for score, _ in each) + 2 * (one.group == "Settings") - 0.3 * (one.slash[1:] in CALLED) - 0.5 * (id in lately.used)
+      got.append((score, max(score for score, _ in each), one))
+    named = [g for g in got if g[1] < 2]  # a word that only what a thing is for has brings a crowd, so it counts where few names have it
+    got = [one for _, _, one in sorted(named if len(named) >= 4 else got, key=lambda g: g[0])]
+    said = self.value.strip()
+    got.append(deed(f"Find “{short(said, 30)}” in this session", lambda: find_(said), "/find", "What was said and done, back in time", "ctrl+f"))
+    if not draft.text: got.append(deed(f"Write “{short(said, 30)}” to {view.agent}", lambda: fill(said), "", "It goes into the input, and nothing is sent"))
+    return got
+  def does(self, one):
+    if not self.of:
+      id = one.slash or one.name
+      if one.group != "Settings" and one.name[:1] not in "“": lately.used = [id, *[u for u in lately.used if u != id]][:12]
+      if one.slash[:1] != "/" or one.group in ("", "Settings"): self.end(None)
+    one.does()
+  def __call__(self, name, *x):
+    those = self.found()
+    match name:
+      case "ctrl+p": self.end(None)
+      case "esc" | "backspace" if self.of and (name == "esc" or not self.value): self.of = ""; self.sets(self.had)
+      case "enter" if those: self.does(those[self.pick % len(those)])
+      case "click" if x[0].startswith("choose ") and int(x[0][7:]) < len(those): self.does(those[int(x[0][7:])])
+      case "up" | "down" if those: self.pick = (self.pick + (1 if name == "down" else -1)) % len(those)
+      case "tab" if those and not self.of and (also := those[self.pick % len(those)].also): also()
+      case "wheelup" | "wheeldown" | "pageup" | "pagedown" if those: self.pick = max(0, min(len(those) - 1, self.pick + (3 if name[:5] == "wheel" else 8) * (1 if name.endswith("down") else -1)))
+      case "enter" | "click" | "up" | "down" | "tab" | "shift+tab": pass
+      case _:
+        super().__call__(name, *x)
+        if name in ("type", "paste", "backspace", "ctrl+u"): self.pick = self.first = 0
+
+def opened(): return next((d for d in reversed(dialogs) if type(d).__name__ == "Palette"), None)
+@once
+def fitting(): return opened().found()
+
+@key("ctrl+p")
+def do_():
+  """Find anything that you can do here, by a few letters. ctrl+p does the same."""
+  Palette("", [], hint="Find what to do, an agent or a setting").on = True
+command(do_)
+
+@on("pressed")
+def _(name):
+  if (p := opened()) and name and name.split(" ")[0] not in ("choose", "key", "tell", "do"): p.end(None)
+
+@wrap("list")
+def listed_deeds(below):
+  """The things that fit, over the page, so nothing below or above them moves."""
+  if not (p := opened()): return below
+  those = fitting()
+  if not those: return plate(text(("Type it, then enter" if not sorts("complete").get(f"/{p.of}") else "Nothing is known yet that it can be", "dim")), "fill", soft=False)
+  p.pick %= len(those)
+  lines, group = [], ""
+  for n, one in enumerate(those):
+    if not p.value and not p.of and one.group != group: group = one.group; lines.append((group, None))
+    lines.append((one, n))
+  high, here = max(3, min(15, me.height - 13)), next(k for k, (_, n) in enumerate(lines) if n == p.pick)
+  if here < p.first + 1: p.first = max(0, here - (lines[here - 1][1] is None if here else 0))
+  if here >= p.first + high: p.first = here - high + 1
+  p.first = max(0, min(p.first, len(lines) - high))
+  roomy = me.width >= 90
+  def drawn_(one, n):
+    if n is None: return text((one, "faint"), lead="  ")
+    on_, look_ = n == p.pick, "bold" if n == p.pick else ""
+    called_ = [(c, look_ if not one.lit else "bold accent" if k in one.lit else look_) for k, c in enumerate(one.name)] if one.lit else [(one.name, look_)]
+    rest_ = text((one.now, "accent" if one.now == "now" else ""), ("  " if one.now and one.about else "", ""), (one.about, "" if on_ else "dim"), grow=True, cut=True)
+    name_ = text(*called_, cut=True, **({"w": 32} if roomy else {"grow": True}))
+    slash_ = [text((one.slash, "" if on_ else "faint"), w=14, cut=True)] * (not p.of)
+    return row(text(" ", w=4), name_, *slash_, *[rest_] * roomy, *[text((f"{keyed(one.key):>9}", "" if on_ else "dim"), w=9)] * (not p.of), text(" ", w=2), fill="pick" if on_ else "", on=f"choose {n}")
+  return plate(column(*[drawn_(*one) for one in lines[p.first:p.first + high]]), "float", pad=0)
+
+@wrap("dialog")
+def sought(below):
+  """The place where he types stands on that of the input, which keeps what he wrote there."""
+  if not (p := opened()): return below
+  those = fitting()
+  one = those[p.pick % len(those)] if those else None
+  hint = p.hint if not p.of else " ".join(w["name"] for w in usage()[p.of][0]) if not sorts("complete").get(f"/{p.of}") else "Find one"
+  said = [(CALLED.get(p.of) or p.of.capitalize(), "bold"), (f"   {p.stem or usage()[p.of][1]}", "dim")] if p.of else [(one.about if one else "", "dim")]
+  waits_ = "your message waits   " if draft.text and me.width >= 90 else ""
+  return plate(column(edit(p.value, p.caret, hint=hint), *(["", text(*said, right=(f"  {waits_}{p.pick + 1 if those else 0} of {len(those)}", "faint"), cut=True)] if me.height >= 20 else [])), "fill", edge="bar", style="accent")
+
+@tip("choose")
+def _(n):
+  if (p := opened()) and int(n) < len(those := p.found()): return [(those[int(n)].about or those[int(n)].name, "")]
+
+@wrap("foot")
+def _(below):
+  if not (p := opened()) or me.tip: return below
+  those = fitting()
+  one = those[p.pick % len(those)] if those else None
+  return hints(("↑ ↓", "choose", ""), ("enter", "takes it" if p.of else "goes to it" if one and one.slash[:1] == "@" else "does it", "enter"), *[("tab", "adds words", "tab")] * bool(one and one.also and not p.of), ("esc", "goes back" if p.of else "closes", "esc"))
+
+@wrap("offers")
+def _(those): return [("ctrl+p", "do anything", "ctrl+p"), *(those or [])]

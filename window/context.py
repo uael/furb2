@@ -88,7 +88,7 @@ def brief(agent):
   """The same in a few columns of the top row, for a window that has no room beside the input."""
   used, about, window, holds = filled(agent)
   if not used: return []
-  cost = [(f"  {spent(agent)}", "faint")] * bool(spent(agent))
+  cost = [(f"  {spent(agent)}", "faint")] * bool(spent(agent) and me.width >= 80)
   if not window: return [(f"  {'≈ ' * about}{thousands(used)}", "faint", "context"), *cost]
   return [("   ", ""), *[(*piece, "context") for piece in bar(8, used, window, holds)], (f" {'≈' * about}{used / window:.0%}", full(used / window) or "dim", "context"), *cost]
 

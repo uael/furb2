@@ -20,6 +20,8 @@ Read `window` first for what it should look like, and see each change by `window
 | a view of its own | `@wrap("room")`, `@wrap("input")` and `@wrap("foot")` while a function of yours stands in `dialogs` |
 | a question to this person | `await choose(title, options)`, `await sure(title)`, `await ask(title)`, each `None` after esc |
 | names that a sign completes | `@complete("#")` |
+| an account or a limit in the side | `@wrap("accounts")`, with `(below, wide)`: `[*(below or []), (name, note, span, share, press)]`. While `me.beside` the side tells it, so your foot says nothing |
+| a thing that ctrl+p finds, or better words for a command of yours | `@wrap("deeds")`, which gives a list of `deed(...)` |
 
 What only one kit needs stands in that kit. `window/AGENTS.md` says what holds for the widgets of furb itself.
 
@@ -70,6 +72,7 @@ return column(paged(column(head, "", *[one(a) for a in rows[first:first + high]]
 - A plain function that stands in `dialogs` comes back over a new version of its file, a restart and a kill, by its name. What it shows must stand in `state()`, or set `panel.lasts = False`. A function made inside another one, or an `await choose(...)`, does not come back, so a newer build waits while one is open.
 - `esc` takes one step back, and `dialogs.remove(panel)` is the last one.
 - Keep the first row that shows as a state, and move it only when the chosen row would leave the screen. A window that centers the chosen row moves each row at each key, and the second press meets another thing.
+- What your kit adds to the foot of the page stays away while anything stands in `dialogs`: at 64 columns the limits of the accounts pushed the keys of a list out of it.
 - The foot: when `me.tip` is set, give the foot below, which tells it. Each key there is a piece with `on="key enter"`, so it is a button.
 - These names have an act already: `link ADDRESS` opens it in the browser, `file PATH` with its program, and `open AGENT CALL` folds a call. A pull request named `open https://…` was a press that did nothing.
 - `@click("ran")`, `@tip("ran")`, `@menu("ran")` and `@wheel("ran")` hear each thing whose name begins with that word, and get the rest of it. `@wheel` alone gets no name but the rows, below zero upward, as `def _(rows)`. `on="tell ran"` takes the wheel and a tip, and no press.
@@ -134,5 +137,5 @@ WINDOWS = {"ran": ('await bash("echo wrong; exit 3", ok=(0, 3))\nsay("It is done
 A kit that is off, another size or a stand-in on the `PATH` come before the window opens again: `w.kill()`, change `w.base / "home/furb.toml"`, `w.size` and `w.env`, then `w.open()`, as `in_a_pane` in `kits/rex/check.py` does.
 A scenario that needs files of a person gives them as a third part, `{"path below home": text}`, and gets a `HOME` of its own, `w.base / "person"`.
 After `w.type("\x1b")` wait until the view is gone before you type on: an `esc` with a letter right behind it is `alt` and that letter, so the view stays and takes all that follows. `until()` seeks in rows without the blanks at their end, and `find()` in rows with them, so a `$` never fits there. From 110 columns on the side stands in the same rows as the room and the input: a row does not end with the last word of the page.
-Seek what only the wanted state draws, since a program shows its words while it is still written. `find()` takes the first row that fits, so `writer +\d` finds the message `/start_agent writer` with its hour before the row of the agent. In a wide window the list stands beside the room, and the top no longer says `2 agents`. `to main +script` in the input says that the window is ready. See the check fail once, with the act that it holds taken out.
+Seek what only the wanted state draws, since a program shows its own lines while it is written and while it runs: what an agent said is found by `\n    words`, for in the program they stand behind a line number. `find()` takes the first row that fits, so `writer +\d` finds the message `/start_agent writer` with its hour before the row of the agent. In a wide window the list stands beside the room, and the top no longer says `2 agents`. `to main +script` in the input says that the window is ready. See the check fail once, with the act that it holds taken out.
 A kit also has a `kit.toml` with `about` and `default`. The skill `kits` says the rest.
