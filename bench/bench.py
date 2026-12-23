@@ -317,12 +317,15 @@ VERSION = {  # what says the version of each. furb is the name of its tree
 
 
 def walls(room):
-  """What a harness may reach: the meter, its room and its programs, and neither the network nor what this bench holds. The tasks are public with
-  their solutions, and with an open network others took them: goose laid the published solution over its clone and was judged as solved. In the home of the person each
-  one reads its program and writes nothing: a model wrote there by the full path, whatever HOME said."""
-  under = lambda *paths: " ".join(f'(subpath "{path}")' for path in paths)
+  """What a harness may reach: the meter, its room and its programs, and neither the network, nor what this bench holds, nor what else stands on the machine. The tasks are public with
+  their solutions, and with an open network others took them: goose laid the published solution over its clone and was judged as solved. With no network each one searched the whole disk
+  for another copy, up to ten minutes, so the large folders are not listed and a search of all ends in seconds. Nothing is written in the home of the person, whatever HOME says."""
+  under = lambda kind, *paths: " ".join(f'({kind} "{path}")' for path in paths)
   return (f'(version 1)(allow default)(deny network-outbound (remote ip "*:*"))(allow network-outbound (remote ip "localhost:*"))'
-    f'(deny file-write* {under(HOME)})(deny file-read-data file-write* {under(HOME / "src", ROOMS)})(allow file-read-data file-write* {under(room, *[STORE / part for part in ("base", "apps", "bin", "v2")])})(allow file-read-data (literal "{pathlib.Path(__file__).resolve()}"))')
+    f'(deny file-read-data {under("literal", "/private/tmp", "/private/var/run", "/Users", "/Applications", "/Library", "/System", "/System/Library")} {under("subpath", "/System/Volumes", "/Volumes", ROOMS, HOME)})(deny file-write* {under("subpath", ROOMS, HOME)})'
+    f'(allow file-read-data {under("subpath", *[HOME / part for part in (".local", ".opencode", ".cache/uv", ".cache/furb-v2")])} {under("literal", pathlib.Path(__file__).resolve())})'
+    f'(allow file-read-data file-write* {under("subpath", room, *[STORE / part for part in ("base", "apps", "bin", "v2")])})')
+
 
 class Run:
   def __init__(self, harness, task, model, port=0, name=""):

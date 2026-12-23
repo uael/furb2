@@ -5,6 +5,8 @@ The same real tasks in furb and in other harnesses, on one model, judged by hidd
 ## What must hold
 - **Each harness gets the same facts and no more**: the model, its effort, its window, its longest reply and that it sees images, by its own settings. The meter sets the model, the effort and the host on each call. Web search is off in each one that has it. All else stays as it ships.
 - **The room is closed**: `walls` leaves a harness its meter, its room and its programs, and neither the network nor what the bench holds. The tasks and their solutions are public. With an open network goose laid the published solution over its clone in two tasks, claude fetched it in one, and pi read the hidden tests of a judge that ran beside it: all four counted as solved, and furb, which had looked for nothing, seemed to be the worst. A run without `closed` in its line is in no table. The runs of Sonnet are open still, since the program of Claude needs the network: before the next one, give it a door to its own hosts alone.
+- **A search of the whole disk ends in seconds.** With no network each harness ran `find /` for another copy of its library, up to ten minutes each and 4 cores together, and pi stood on httpx for its whole 1,800 s. So `walls` refuses to list the large folders. It names them by `literal`, since programs load from below them. A wall that refuses `/` itself ends each program at its start with signal 6.
+- **Read how a run won before you count it**: search its last request in `bodies/` for what it fetched and which files outside of its room it read.
 - **A harness is in the table or its row says what was tried.** `smoke` proves a new one for less than a cent, before a task costs six.
 - **A run with 0 calls is no run of its harness.** One of furb had no interpreter and was judged 0 of 9.
 - **Copy the build before a round**: `cp -cR target/builds/<commit>` into `v2/` of the store, and name it by `--furb`, `--root` and `--label`. The folder of a build goes when nobody runs it.
@@ -17,7 +19,6 @@ The same real tasks in furb and in other harnesses, on one model, judged by hidd
 | Hermes | Its wheel is refused outside of Nix, so it runs from its repository by `uv sync --frozen --python 3.14`. `hermes chat` starts a gateway of its own and gives up after 90 s: at a load of 45 that gateway took longer, and no call had been made. The gateway leaves the process group and ends by itself 600 s later |
 | oppi | Pi 1.2.0 from its own lock with one extension, and not the Pi of this machine |
 | furb-land | `furb prompt` with a provider of `config.json`. It asks for its reply as plain text. In one of two smokes it answered before the work was done |
-| pi | With an open network it stood on httpx until the 1,800 s were over, twice |
 
 ## The public board
 The [Harness Leaderboard](https://huggingface.co/spaces/harness-hub/harness-leaderboard) gives the mean share of solved tasks over Terminal-Bench 2.1 and DeepSWE 1.1, three tries of each, for one open model at one effort, with what each task cost and took. It plays in containers of Linux, and DeepSWE with no network. Two harnesses whose difference may be 0 share a rank. Its `docs/harness-settings.md` says what each one got.

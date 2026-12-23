@@ -40,6 +40,11 @@ class Stand(http.server.BaseHTTPRequestHandler):
     bash = next((t for t in tools if t and t.lower() in ("bash", "shell")), None)
     results = sum(t.get("role") == "tool" for t in turns) + sum(p.get("type") == "tool_result" for t in turns if isinstance(t.get("content"), list) for p in t["content"])
     text, command = REPLIES[min(results, len(REPLIES) - 1)] if bash else ("Repair the sum", "")  # with no tool it asks for a title
+    if "/land/" in self.path:
+      about, before = re.findall(r"advance on (prompt\d+)", str(turns[-1:])), sum(t.get("role") == "assistant" and "OPERATOR" in str(t["content"]) for t in turns)
+      text, command = REPLIES[min(before, len(REPLIES) - 1)]
+      text, command = f"prompt(None, {text!r}, to=OPERATOR)\nawait bash({command!r}, ok=True)" if command else f"close({text!r})", ""
+      if about[-1:] != ["prompt1"]: text = "close('Repair the sum')"
     given = json.dumps({"command": command, "description": "Runs the test"})
     self.send_response(200)
     if not asked.get("stream"):
@@ -77,7 +82,12 @@ def pi(home, room, url):
 def opencode(home, room, url):
   (room / "opencode.json").write_text(json.dumps({"$schema": "https://opencode.ai/config.json", "autoupdate": False, "share": "disabled", "model": "stand/stand", "small_model": "stand/stand", "provider": {"stand": {"npm": "@ai-sdk/openai-compatible", "name": "stand", "options": {"baseURL": f"{url}/v1", "apiKey": "stand"}, "models": {"stand": {"name": "stand", "tool_call": True, "limit": {"context": 200000, "output": 9000}}}}}}))
   return ["opencode"], {f"XDG_{kind}_HOME": str(home / kind.lower()) for kind in ("CONFIG", "DATA", "STATE", "CACHE")}, r"· stand"
-RIVALS = {"claude": claude, "pi": pi, "opencode": opencode}
+def furb_land(home, room, url):
+  """The harness that furb replaces. It asks for its reply as plain text, so its stand-in writes programs of its words. Its first model is that of the program claude, so its PATH has none."""
+  (home / "conf").mkdir()
+  (home / "conf/config.json").write_text(json.dumps({"providers": {"stand": {"protocol": "chat", "url": f"{url}/land/v1", "key": "stand", "models": {"stand": {"window": 200000, "output": 9000}}}}}))
+  return [shutil.which("furb-land")], {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "FURB_CONFIG_DIR": str(home / "conf"), "FURB_HOME": str(home / "furb")}, r"Write below to start"
+RIVALS = {"claude": claude, "pi": pi, "opencode": opencode, "furb-land": furb_land}
 
 def paint_small():
   import paint; paint.small = True
@@ -97,6 +107,9 @@ def terminal():
         os.execvpe(self.words[0], self.words, {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "ANTHROPIC", "OPENAI", "PI_", "FURB", "REX"))} | {"TERM": "xterm-256color", "COLORTERM": "truecolor", "HOME": str(self.base / "home"), **self.own})
       os.set_blocking(self.fd, False); window.OPEN[self.fd] = self; self.resize(wide, high)
     def frames(self): return self.many
+    def images(self):
+      try: return super().images()
+      except KeyError: return {}  # furb-land places an image and names no size
     def read(self, wait):
       if not select.select([self.fd], [], [], wait)[0]: return False
       try: got = os.read(self.fd, 1 << 16)
