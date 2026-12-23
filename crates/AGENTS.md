@@ -45,6 +45,7 @@ How each ring opens. Those of the trial and of the build come with these parts:
 - `check/contracts.py` reads the code with tree-sitter (85). The JSON of rustdoc (55) knows each type, but only a nightly compiler writes it.
 
 - Others have open edits in the same tree, and a warning in one of their crates ends your build. `CARGO_BUILD_WARNINGS=warn cargo build -q -p furb` builds all the same, for a try alone. Play clippy on your own crates by `-p`.
+- A change over several crates: `CARGO_BUILD_WARNINGS=warn cargo clippy -p <each>` names the faults of all in one run. With warnings refused it stops at the first crate that has one, and each further run waited two minutes for its place. Once it is silent, play it as the landing does.
 - One test program for each crate, `tests/suite/main.rs`, with `#![cfg(test)]` at its top so that its helpers can `unwrap`. Each file directly in `tests/` links a program of its own.
 
 ## The words of a contract
