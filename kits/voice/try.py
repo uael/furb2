@@ -646,6 +646,16 @@ async def real():
   return bool(faults)
 
 
+def past(base):
+  """What each agent of a session heard, said, asked and ran last, for who repairs a case that broke."""
+  lines = []
+  for path in sorted(path for path in (base / "h/sessions").rglob("log") if path.is_file()):
+    with contextlib.suppress(sqlite3.Error), contextlib.closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True)) as db:
+      rows = db.execute("select said from entry where kind in ('message', 'say', 'ask', 'answered', 'bash', 'stop') or kind = 'done' and said like '%raceback%' order by at desc, row desc limit 16")
+      lines += [f"  {path.parent.name[-12:]}: {said[:260]}" for said, in rows][::-1]
+  return "\n".join(lines)
+
+
 async def played(case, name, plant=None):
   """Play a case, and give why it broke."""
   try:
@@ -681,6 +691,8 @@ async def main(names):
     bad += not good
     label = f"planted in {plant[0]}: {plant[2].strip()[:60] or 'nothing'!r}" if plant else "holds" if good else why
     print(f"{case.__name__}: {label}{'' if good or not plant else ' IS NOT SEEN'} ({time.monotonic() - began:.1f} s)", flush=True)
+    if why and not plant:
+      print(past(BASE / name), flush=True)
 
   await asyncio.gather(*[one(known[name], name) for name in names or known])
   await asyncio.gather(*[one(case, f"plant{at}", plant) for at, (case, *plant) in enumerate(plants)])
