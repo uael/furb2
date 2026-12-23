@@ -7,6 +7,8 @@ the person, and stand-ins write down what he says, read aloud, answer in the pla
   uv run kits/voice/try.py over+         a case with the faults that are planted for it: what to run after a change of either
   uv run kits/voice/try.py real          a talk in French with Sonnet as the voice and as the agent that works, by the accounts of tmp/furb-accounts:
                                          what the rules of agent.py make of a real model, and after how many seconds he hears it
+  uv run kits/voice/try.py view          a talk in French with the same models: a question for its own view goes to nobody else, and an idea does. Then
+                                         the same talk with a rule that says otherwise, which must fail
   uv run kits/voice/try.py page [folder] the page itself in real browsers that hear speech, with a model on this Mac that writes the words down:
                                          2 GB, and pictures in the folder
 
@@ -26,6 +28,10 @@ iPhone gives and takes its microphone, and Tailscale itself."""
 # when = "asked"
 # builds = true
 # args = ["real"]
+# [tool.furb.voice-view]
+# when = "asked"
+# builds = true
+# args = ["view"]
 # ///
 import array, asyncio, contextlib, functools, getpass, json, math, os, pathlib, re, shutil, signal, socket, sqlite3, struct, subprocess, sys, time, uuid, wave
 
@@ -768,6 +774,61 @@ async def pages(folder):
   print(f"pictures: {folder}")
 
 
+async def tells(yard, phone, sound_of, text, what, most):
+  """He says a text. Gives what the voice says next, and after how many seconds."""
+  yard.services.texts.append(text)
+  sent, known = len(phone.told("sent")), len(phone.texts("furb"))
+  await phone.speak(sound_of, 2.5)
+  await until("his words", lambda: len(phone.told("sent")) > sent)
+  at = [at for at, event in phone.events if event["is_"] == "sent"][-1]
+  if what:
+    await until(what, lambda: len(phone.texts("furb")) > known, most)
+    return phone.texts("furb")[known], [at for at, event in phone.events if event["is_"] == "furb"][known] - at
+
+
+def talked(phone, start):
+  for at, event in phone.events:
+    if event["is_"] in ("sent", "furb"):
+      print(f"{at - start:6.1f} s  {'he   ' if event['is_'] == 'sent' else 'voice'}  {event['text']}")
+
+
+async def views(name, plants=()):
+  """One talk in which he asks for the view of the voice and gives ideas. What is wrong with it."""
+  async with Yard(name, [], [], plants=plants, real=True) as yard:
+    phone, start, faults = Phone(yard), time.monotonic(), []
+    says = functools.partial(tells, yard, phone, speech("Please look at this folder and tell me about it."))
+    # What the voice itself gave to another agent or session. A kit that looks for itself has nobody as its author.
+    given = lambda: [words for kind in ("ask", "say", "bash") for words in yard.log(kind, True) if words[0] and (words[1].startswith("to=") if kind == "bash" else words[1] not in ("", "@people"))]
+    await phone.call()
+    try:
+      await says("J'ai une idée pour ce projet : un seul agent par dossier, et pas de chef. Fais-en un plan dans plan.md.", "what begins", 90)
+      await until("his idea in other hands", given, 60)
+      for text in ("Et pendant qu'il y travaille, toi, qu'est-ce que tu penses de mon idée ?", "Et à ton avis, il vaut mieux des tests rapides ou des tests complets ?"):
+        before = len(given())
+        said, late = await says(text, "its view", 90)
+        await until("the end of its reply", lambda: yard.log("reply", True) and len(yard.log("reply", True)) == sum(words[0].startswith("reply") for words in yard.log("done")))
+        faults += [f"it answers late: {said} after {late:.1f} s"] * (late > 20)
+        faults += [f"a question for its own view goes to somebody else: {given()[before:]}"] * (len(given()) > before)
+      before = len(given())
+      await says("Autre idée : mets aussi un schéma dans le plan. Dis-moi aussi ce que tu en penses.", "its view", 90)
+      await until("the second idea in other hands", lambda: len(given()) > before, 60)
+    except AssertionError as why:
+      faults.append(str(why))
+    await phone.drop()
+    talked(phone, start)
+  return faults
+
+
+async def view():
+  """A question for its own view is answered at once by the voice alone, while an idea is passed on. With a rule that hands it on, the same talk fails."""
+  rule = next(line for line in (HERE / "agent.py").read_text().splitlines(True) if line.startswith("- When he asks what you think"))
+  bad = await views("view")
+  print("\n".join(bad) or "view: holds", flush=True)
+  seen = await views("viewplant", [("agent.py", rule, '- When he asks what you think, ask(str, his question, "main") with no await, and say what comes of it.\n')])
+  print(f"view: planted, and seen: {seen[0][:300]}" if any("goes to somebody else" in one for one in seen) else f"view: planted, and NOT SEEN: {seen}")
+  return bool(bad) or not any("goes to somebody else" in one for one in seen)
+
+
 async def real():
   """A talk in French with a real model. What it says is judged by laws, and told whole with its seconds, for a person to judge."""
   async with Yard("real", [], [], real=True) as yard:
@@ -775,43 +836,33 @@ async def real():
       (yard.room / f"part{n}.csv").write_text("name,age\nada,36\n")
     phone, start, sound_of = Phone(yard), time.monotonic(), speech("Please look at this folder and tell me about it.")
     await phone.call()
-
-    async def tells(text, what, most):
-      """He says a text. Gives what the voice says next, and after how many seconds."""
-      yard.services.texts.append(text)
-      sent, known = len(phone.told("sent")), len(phone.texts("furb"))
-      await phone.speak(sound_of, 2.5)
-      await until("his words", lambda: len(phone.told("sent")) > sent)
-      at = [at for at, event in phone.events if event["is_"] == "sent"][-1]
-      if what:
-        await until(what, lambda: len(phone.texts("furb")) > known, most)
-        return phone.texts("furb")[known], [at for at, event in phone.events if event["is_"] == "furb"][known] - at
-
+    says = functools.partial(tells, yard, phone, sound_of)
     works = lambda: len(yard.log("ask", True)) > sum(words[0].startswith("ask") for words in yard.log("done"))
     faults = []
     try:
-      first, late = await tells("Salut, tu peux me dire combien il y a de fichiers dans ce dossier ?", "a first answer", 90)
+      first, late = await says("Salut, tu peux me dire combien il y a de fichiers dans ce dossier ?", "a first answer", 90)
       faults += [f"it answers late: {first} after {late:.1f} s"] * (late > 20)
       await until("the count", lambda: any("3" in one or "trois" in one.lower() for one in phone.texts("furb")), 60)
       known = len(phone.texts("furb"))
-      await tells("Attends, je cherche un truc, dis rien.", None, 0)
+      await says("Attends, je cherche un truc, dis rien.", None, 0)
       await asyncio.sleep(12)
       faults += [f"it speaks while he looks for something: {phone.texts('furb')[known:]}"] * (len(phone.texts("furb")) > known)
-      first, late = await tells("Écris-moi un module Python qui lit ces fichiers et calcule l'âge moyen, avec des tests complets, et lance-les.", "what begins", 90)
+      first, late = await says("Écris-moi un module Python qui lit ces fichiers et calcule l'âge moyen, avec des tests complets, et lance-les.", "what begins", 90)
       await until("the work in other hands", lambda: yard.log("ask", True), 30)
       faults += [f"what begins comes late: {late:.1f} s"] * (late > 20)
-      first, late = await tells("Et au fait, c'est quoi la capitale de l'Australie ?", "an answer beside the work", 90)
+      first, late = await says("Et au fait, c'est quoi la capitale de l'Australie ?", "an answer beside the work", 90)
       faults += [f"no quick answer beside the work: {first} after {late:.1f} s"] * ("canberra" not in first.lower() or late > 20)
       known = len(phone.texts("furb"))
-      await tells("D'accord, merci.", None, 0)
+      await says("D'accord, merci.", None, 0)
       await asyncio.sleep(12)
       faults += [f"it answers a thank you: {phone.texts('furb')[known:]}"] * (works() and len(phone.texts("furb")) > known)
       await until("the end of the work", lambda: not works(), 400)
+      known = len(phone.texts("furb"))  # what he heard while its answer was late is not what came of it
       await until("what came of it", lambda: len(phone.texts("furb")) > known, 60)
       known = len(phone.texts("furb"))
       yard.furb("say", 'Ask me with ask(bool, "May I delete part2.csv?", "@people"), and do what the answer says.')
       await until("the question", lambda: len(phone.texts("furb")) > known, 90)
-      await tells("Oui, vas-y, supprime-le.", None, 0)
+      await says("Oui, vas-y, supprime-le.", None, 0)
       await until("his answer", lambda: yard.log("answered", agent="main"), 60)
       faults += [f"his answer is {yard.log('answered', agent='main')}"] * (yard.log("answered", agent="main")[0][2] is not True)
       await until("the end of the file", lambda: not (yard.room / "part2.csv").exists(), 60)
@@ -819,9 +870,7 @@ async def real():
     except AssertionError as why:
       faults.append(str(why))
     await phone.drop()
-    for at, event in phone.events:
-      if event["is_"] in ("sent", "furb"):
-        print(f"{at - start:6.1f} s  {'he   ' if event['is_'] == 'sent' else 'voice'}  {event['text']}")
+    talked(phone, start)
     for text, asked, spoke in yard.waits():
       print(f"  {asked or 0:5.1f} s until the model was asked, {f'then {spoke:.1f} s until the voice spoke' if spoke else 'and the voice stayed quiet'}: {text[:60]}")
       faults += [f"something held his words for {asked:.1f} s before a model was asked: {text}"] * bool(asked and asked > 3)
@@ -902,7 +951,7 @@ if __name__ == "__main__":
   if "page" in sys.argv:
     bad = asyncio.run(pages(pathlib.Path(sys.argv[2] if sys.argv[2:] else TMP / "furb-voice-pictures")))
   else:
-    bad = asyncio.run(real() if "real" in sys.argv else main(sys.argv[1:]))
+    bad = asyncio.run(real() if "real" in sys.argv else view() if "view" in sys.argv else main(sys.argv[1:]))
   if not bad:
     remove(BASE)
   sys.exit(bad)
