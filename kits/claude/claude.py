@@ -5,7 +5,7 @@ It reads ask.json in its folder and writes JSON lines: text, waits, and done at 
 resumes a conversation that stands in this folder. The same turns always give the same bytes, so Claude reads them from its cache.
 
 What fails has a class, and its words begin with it. A `limit` waits for its reset. `busy`, `no network` and `hangs` are asked again, later
-each time. The others end the ask, and stderr says why: `too long`, `cut` in the middle of the reply, `refused`, and `needs a person`.
+each time, and so is `signed out`, four times. The others end the ask, and stderr says why: `too long`, `cut` in the middle of the reply, `refused`, and `needs a person`.
 """
 import json, os, queue, re, subprocess, sys, threading, time, uuid
 
@@ -159,20 +159,18 @@ def main():
   ask = load('ask.json')
   settings, said, (model, _, effort) = ask['settings'], messages(ask['turns']), ask['model'].partition('/')
   accounts, reply, tries, before = Accounts(model, settings, ask['system'], said), Reply(), 0, None
-  tried = set()
   while True:
-    account = accounts.pick() or accounts.out(tried)
+    account = accounts.pick()
     if account is None:
-      states = {one['name']: accounts.limits(one['name'])['why'] for one in accounts.all}
+      states = {one['name']: accounts.why(one['name']) for one in accounts.all}
       why = 'no account of Claude can answer: %s' % ', '.join('%s is %s' % one for one in states.items())
-      if all(state.startswith(SIGNED_OUT) for state in states.values()):
+      if accounts.lost():
         sys.exit('needs a person: ' + why)
-      wait('limit: ' + why, min(map(accounts.until, states)))
+      wait('%s: %s. It is asked again then' % (SIGNED_OUT if all(one.startswith(SIGNED_OUT) for one in states.values()) else 'limit', why), min(map(accounts.until, states)))
       continue
     name, session, child = account['name'], str(uuid.uuid4()), None
-    tried.add(name)
     if before not in (None, name):
-      say(waits='The account %s goes on in place of %s, which is %s' % (name, before, accounts.limits(before)['why']), until=None)
+      say(waits='The account %s goes on in place of %s, which is %s' % (name, before, accounts.why(before)), until=None)
     before = name
     words = settings['command'] + FLAGS + ['--model', model] + ['--effort', effort] * bool(effort)
     words += ['--no-session-persistence'] * ('token' in account)  # a login leaves its conversation for learn(), which removes it
@@ -199,7 +197,7 @@ def main():
     if problem.kind in ('too long', 'refused', 'needs a person'):
       sys.exit('%s: %s' % (problem.kind, why))
     if problem.kind == SIGNED_OUT:
-      accounts.park(name, '%s (%s): run `claude setup-token` or `claude /login`' % (SIGNED_OUT, why), time.time() + 60)
+      accounts.signed_out(name, why)
     elif problem.kind == 'limit':
       accounts.until(name) > time.time() or accounts.park(name, 'at its limit', time.time() + 300)
     else:

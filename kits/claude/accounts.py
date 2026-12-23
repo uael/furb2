@@ -57,6 +57,7 @@ class Accounts:
 
   def __init__(self, model, settings, system, said):
     self.model, self.settings, self.all = model, settings, settings['accounts'] or [{'name': 'login'}]
+    self.out = {}  # which account is signed out here, as [times, until, why]. Another ask can read the login that this one cannot
     self.marks, sofar = [], hashlib.sha256(json.dumps([model, system]).encode())
     for role, text in said:
       sofar.update(json.dumps([role, text]).encode())
@@ -71,7 +72,20 @@ class Accounts:
   def until(self, name):
     """When the account serves this model again. A past time means that it serves now."""
     ends = self.limits(name)['until']
-    return max(ends.get('all', 0), ends.get(self.model, 0))
+    return max(ends.get('all', 0), ends.get(self.model, 0), self.out.get(name, (0, 0))[1])
+
+  def why(self, name):
+    """Why the account does not serve now."""
+    return self.out[name][2] if name in self.out else self.limits(name)['why']
+
+  def signed_out(self, name, why):
+    """No other ask hears of it. One process that could not reach the login stopped each session of the machine for a minute at a time."""
+    times = self.out.get(name, (0,))[0] + 1
+    self.out[name] = times, time.time() + min(600, 2 ** times), '%s (%s): run `claude setup-token` or `claude /login`' % (SIGNED_OUT, why)
+
+  def lost(self):
+    """Whether each account said four times, over 14 seconds, that it is signed out, so that only a person can help."""
+    return all(self.out.get(one['name'], (0,))[0] > 3 for one in self.all)
 
   def pick(self):
     """The account whose cache holds the most of this conversation, else the first in the order of the settings, else none."""
@@ -80,10 +94,6 @@ class Accounts:
       free.sort(key=lambda one: self.limits(one['name'])['resets'])
     warm = [load(mark) for mark in reversed(self.marks) if os.path.exists(mark) and time.time() - os.path.getmtime(mark) < KEEPS]
     return min(free, key=lambda one: warm.index(one['name']) if one['name'] in warm else len(warm), default=None)
-
-  def out(self, tried):
-    """An account that was signed out when another ask tried it. The person may have signed in since, so each ask tries it once."""
-    return next((one for one in self.all if one['name'] not in tried and self.limits(one['name'])['why'].startswith(SIGNED_OUT)), None)
 
   def held(self, name):
     """Remember which account cached this conversation, and forget what no cache holds any more."""

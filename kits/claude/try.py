@@ -51,7 +51,7 @@ def play(case):
     return time.sleep(60)
   if case in ('signed out', 'nobody signed in') and account == 'a':
     return tell(type='result', is_error=True, result='Please run /login')
-  if case == 'signed in since' and first:
+  if case in ('signed in since', 'signed out elsewhere') and first:
     return tell(type='result', is_error=True, result='Failed to authenticate. API Error: 401 OAuth access token is invalid.', api_error_status=401)
   if case in WORDS and (first or case in ('too long', 'no model')):
     said, status = WORDS[case]
@@ -91,8 +91,9 @@ CASES = {
     ("min(map(", "max(map(")),
   'credits': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None, ("not info.get('isUsingOverage')", "True")),
   'signed out': ({'accounts': [A, B]}, ['a, which is signed out'] + REPLY, None, ("'/login|", "'")),
-  'nobody signed in': ({'accounts': [A]}, [], 'needs a person: .*a is signed out.*/login', ("if all(state", "if not all(state")),
-  'signed in since': ({'accounts': [A]}, [], 'needs a person', (" or accounts.out(tried)", "")),
+  'nobody signed in': ({'accounts': [A]}, ['signed out: .*a is signed out.*/login'] * 3, 'needs a person: .*a is signed out.*/login', ("(0,))[0] > 3", "(0,))[0] > 2")),
+  'signed in since': ({'accounts': [A]}, ['signed out: .*a is signed out.*/login'] + REPLY, None, ("(0,))[0] > 3", "(0,))[0] > 0")),
+  'signed out elsewhere': ({'accounts': [A]}, ['signed out: .*a is signed out.*/login'] + REPLY, None, ("accounts.signed_out(name, why)", "accounts.park(name, SIGNED_OUT + ' /login', time.time() + 60) or accounts.signed_out(name, why)")),
   'too long': ({}, [], r'\Atoo long: ', ("'too long|context", "'x|context")),
   'no model': ({}, [], r'\Aneeds a person: ', ("404: 'needs a person'", "404: 'busy'")),
   'refused connection': ({}, ['no network: .*ECONNREFUSED'] + REPLY, None, ("'connect|network|socket|fetch failed|ENOTFOUND|ECONN'", "'nothing'")),
@@ -150,7 +151,7 @@ def wrong(folder, program, case):
     left = [pid for pid in [int(read(folder, 'starts').split()[0][1:])] if alive(pid)]
     return [os.kill(pid, signal.SIGKILL) for pid in left] and 'Claude Code still runs after the stop'
   try:
-    out, err = child.communicate(timeout=8)
+    out, err = child.communicate(timeout=20)
   except subprocess.TimeoutExpired:
     os.killpg(child.pid, signal.SIGKILL)
     out, err = child.communicate()
@@ -162,9 +163,16 @@ def wrong(folder, program, case):
   if case == 'no secret':
     held = [os.path.join(at, name) for at, _, names in os.walk(folder) for name in names]
     return any('secret-' in text for text in [out, err] + [read('', path) for path in held]) and 'a file or a line holds a token'
-  if case == 'signed in since':
-    out, err = ask(folder, program, case, GROWN[:3]).communicate(timeout=8)
-    return '"done"' not in out and 'an ask after the sign in fails: ' + err
+  if case == 'signed out elsewhere':
+    os.remove(os.path.join(folder, 'starts'))
+    first = ask(folder, program, case, GROWN[:3])
+    while not os.path.exists(os.path.join(folder, 'starts')):
+      time.sleep(0.02)
+    time.sleep(0.5)
+    began = time.time()
+    ask(folder, program, case, GROWN[:3]).communicate(timeout=20)
+    first.communicate(timeout=70)
+    return time.time() - began > 5 and 'an ask waits for what another one met'
   if case == 'login':
     ask(folder, program, case, GROWN[:3]).communicate(timeout=8)
     return 'userEmail' not in read(folder, 'past.jsonl').split('\n')[0] and 'the words of the login do not stand at the start'

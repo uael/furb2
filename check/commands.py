@@ -56,9 +56,10 @@ def settle(walk, keep):
   raise Exception(f"these never end: {walk.open}")
 
 def came(walk, own):
-  """What was sent, with no name of the program, of its prompt, or of a row, and without what replies and commands alone bring."""
+  """What was sent, with no name of the program, of its prompt, or of a row, and without what replies and commands alone bring.
+  A command can come while a reply is asked, and a program cannot, so the stop of that reply is no difference of the two doors."""
   one = lambda e: re.sub(r"\b([a-z]+)\d+\b", r"\1", json.dumps([e[0], "" if e[1] in (own, "room", walk.own["prompt"], None) else e[1], *e[2:]]).replace(own, "it"))
-  return [one(e) for e in walk.sent if e[0] not in ("reply", "commands") and e[:1] + e[2:4] != ["tell", "@ada", own]]
+  return [one(e) for e in walk.sent if e[0] not in ("reply", "commands") and not (e[0] == "stop" and e[2].startswith("reply")) and e[:1] + e[2:4] != ["tell", "@ada", own]]
 
 def called(texts, name, words):
   walk = begun(texts); own = reply(walk)
