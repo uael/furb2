@@ -309,6 +309,21 @@ def feed(source):
   return got != want and 'the feed says %s and not %s' % (got, want)
 
 
+def offers(folder, program):
+  """What is wrong with what the first screen says while every account is at its limit, or nothing."""
+  state = os.path.join(folder, 'offers')
+  for name in ('login', 'a'):
+    os.makedirs(os.path.join(state, 'furb/claude/accounts', name))
+    with open(os.path.join(state, 'furb/claude/accounts', name, 'limits.json'), 'w') as file:
+      json.dump({'resets': 0, 'until': {'all': time.time() + 60}, 'why': 'at its limit until X'}, file)
+  for accounts, want in ([], 'Claude is at its limit until X. Another account goes on at once: .*/account NAME FILE'), ([A], 'a is at its limit until X. /account NAME tries one now'), ([A, B], None):
+    said = json.dumps({'models': ['opus'], 'settings': dict(SETTINGS, accounts=accounts, command=[sys.executable, os.path.abspath(__file__), 'play', 'pieces'])})
+    env = dict(os.environ, XDG_STATE_HOME=state, TOKEN_A='secret-a', TOKEN_B='secret-b')
+    got = json.loads(subprocess.run([sys.executable, program, 'who'], input=said, env=env, stdout=subprocess.PIPE, universal_newlines=True).stdout)['opus']
+    if bool(got['who']) == bool(want) or not re.fullmatch(want or '', got['why'] or ''):
+      return '%s at their limits answer as %s' % ([one['name'] for one in accounts], got)
+
+
 def told_with(told, accounts, env):
   """The same with another token in the environment."""
   names, was = [dict(one, token={'env': 'OTHER_' + one['name']}) if 'TOKEN_' + one['name'].upper() in env else one for one in accounts], dict(os.environ)
@@ -514,6 +529,14 @@ def main():
         bad = str(no)
     if bool(bad) != bool(old):
       failed.append('who answers: %s' % (bad or 'the planted fault %r was not seen' % new))
+  for old, new in ('', ''), ('if first is None:', 'if False:'), ("if ask['settings']['accounts'] else", 'if True else'):
+    with tempfile.TemporaryDirectory() as folder:
+      for name, text in sources.items():
+        with open(os.path.join(folder, name), 'w') as file:
+          file.write(text.replace(old, new) if old else text)
+      bad = offers(folder, os.path.join(folder, 'claude.py'))
+      if bool(bad) != bool(old):
+        failed.append('the first screen: %s' % (bad or 'the planted fault %r was not seen' % new))
   bad = foot(shown)
   bad and failed.append('foot: ' + bad)
   for old, new in ('0 if resets < me.now else used', 'used'), ('most < 0.8 and ', ''), ('    except ValueError: continue', '    except KeyError: continue'), ('if used[kind] >= 0.95 else ""', 'if False else ""'):

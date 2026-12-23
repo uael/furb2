@@ -310,6 +310,10 @@ def who():
   ask = json.load(sys.stdin)
   accounts, told, lost = Accounts('', ask['settings'], '', []), [], []
   first = accounts.pick()
+  if first is None:
+    full = ', '.join('%s is %s' % (called(one['name']), accounts.why(one['name'])) for one in accounts.all)
+    way = '/account NAME tries one now' if ask['settings']['accounts'] else 'Another account goes on at once: make its token with `claude setup-token`, put it in a file and say /account NAME FILE'
+    return print(json.dumps(dict.fromkeys(ask['models'], {'who': None, 'why': '%s. %s' % (full, way)})))
   for account in sorted(accounts.all, key=lambda one: one is not first):
     try:
       told.append(accounts.who(account))

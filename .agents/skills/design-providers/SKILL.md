@@ -55,6 +55,9 @@ One kit, `openai`, serves each service that speaks the form of OpenAI, with Open
 The cache is asked for 5 minutes: on 12,580 replies of three real records an hour cost 457 M of input, 5 minutes 412 M, and 5 minutes with
 a compaction of each agent at rest from 150,000 tokens on 383 M.
 
+Before the first message the program says who will answer. While every account is at its limit it says that instead, and what goes on at once: another account by one line when none is named (82).
+Refused: to look for files of tokens and offer these (45), since furb would try secrets that nobody named to it.
+
 A person or an agent switches the account with `/account NAME`, and `/account` says what each one has left and when it opens:
 
 | Option | Weight | Why |
