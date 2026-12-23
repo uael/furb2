@@ -8,7 +8,7 @@ from collections import deque
 import abc, base64, bisect, collections, difflib, csv, copy, dataclasses, datetime, decimal, enum, fnmatch, fractions, functools, glob, hashlib, html, inspect, io, itertools, linecache, math, operator, os, pathlib, random, re, shlex, statistics, string, textwrap, time, tomllib, traceback, typing, urllib.parse, uuid
 
 LIBRARY = base64, bisect, collections, copy, csv, dataclasses, datetime, decimal, difflib, enum, fnmatch, fractions, functools, hashlib, heapq, html, inspect, io, itertools, json, math, operator, random, re, shlex, statistics, string, textwrap, time, tomllib, traceback, typing, uuid
-out = []
+out, lines = [], []
 program = contextvars.ContextVar("program", default="")
 
 def send(kind, *words):
@@ -16,8 +16,14 @@ def send(kind, *words):
   A Refused as the last word goes as no value and its reason, in the form in which a call ends."""
   p = furb.asking.get()
   if words and isinstance(words[-1], furb.Refused): words = *words[:-1], None, str(words[-1]) or "it gave no reason"
-  out.append([kind, p and p.id, *words])
+  out.append([kind, p and p.id, *words]); lines.append(line())
   return f"{kind}{loop.row + len(out)}"
+
+def line():
+  """The line of the program that says an effect, so a window can show the effect there. No log compares it, and none needs it."""
+  name, f = program.get(), sys._getframe(2)
+  while f and f.f_code.co_filename != name: f = f.f_back
+  return f and f"{name}:{f.f_lineno}"
 
 class Library:
   """The import of a module that the snapshot does not hold: its text is pinned with the interpreter, so no log needs it."""
@@ -242,8 +248,8 @@ def step(data):
   while furb.ask_model(): loop.drain()
   waits = {p.id: furb.waits(p) for p in furb.asks.values() if p.id != "room"}
   asyncio._set_running_loop(None)
-  text = json.dumps({"calls": out, "waits": waits, "clock": loop.timers[0][0] if loop.timers else None})
-  out.clear(); gc.enable()
+  text = json.dumps({"calls": out, "lines": lines, "waits": waits, "clock": loop.timers[0][0] if loop.timers else None})
+  out.clear(); lines.clear(); gc.enable()
   return text.encode()
 
 def taken(space, old, held=None):

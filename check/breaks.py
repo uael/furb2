@@ -583,6 +583,11 @@ def tables(s):
     asked = subprocess.run([FURB, "ask", "who"], cwd=s.work, env=s.env, capture_output=True, text=True, timeout=60)
     law(asked.returncode and says in asked.stderr, "of a log of version", version, "furb says", asked)
     law(change("pragma user_version") == [(version,)], "a log of version", version, "has another version now")
+  # The first log of the new words did not know the line of a call.
+  for sql in ("drop view entry", "alter table log drop column line", "create view entry as select n, agent, row, cause, at, kind, undone, coalesce(log.said, long.said) as said from log left join long on long.digest = log.long", "pragma user_version = 2"): change(sql)
+  s.begin_again()
+  law(s.answer(s.ask("b", "answer(x)")) == 41, "a log with no lines goes on", s.said("answer")); s.end()
+  law(change("pragma user_version") == [(now,)] and ("line",) in change("select name from pragma_table_info('log')"), "a log with no lines is of version", change("pragma user_version"))
   change(f"pragma user_version = {now}"); s.begin_again()
   law(s.answer(s.ask("c", "answer(x)")) == 41, "after all of them", s.said("answer")); s.end()
   for name in "usd", "priced", "plan": change(f"alter table spent drop column {name}")
