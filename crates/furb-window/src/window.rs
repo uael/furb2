@@ -18,7 +18,7 @@ use draw::{Painter, still};
 use link::Link;
 use program::{Program, wait};
 use sent::Sent;
-use slot::{SLOT, Slot};
+use slot::{Found, Slot};
 use rustix::event::{PollFd, PollFlags, Timespec};
 use serde::Serialize;
 use serde_json::{Value, json, value::{RawValue, to_raw_value}};
@@ -155,8 +155,8 @@ struct Window<'a> {
   /// The pointer changed what a frame shows, and no widget has to run for it.
   redraw: bool,
   slot: Slot,
-  /// The slots of closed windows, until the widgets here hold what those never sent.
-  others: Vec<Slot>,
+  /// What closed windows kept, until the widgets here saw it.
+  others: Vec<Value>,
   sent: Sent,
   /// The text of each kit that was cut. It stays out until it has another text.
   shut: BTreeMap<String, String>,
@@ -224,8 +224,8 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let term = Term::enter(here.trial)?;
   let interpreter = Interpreter::new(here.interpreter, here.cache)?;
   let sandbox = fresh(here, &interpreter, &texts)?;
-  let (slot, old, others) = Slot::open(&here.site.session)?;
-  let sent = Sent::open(slot.file("sent"), others.iter().map(|other| other.file("sent")));
+  let Found { slot, state: old, others } = Slot::open(&here.site.session, here.agent.unwrap_or_default())?;
+  let sent = Sent::open(slot.file("sent"));
   let id = format!("{:x}{:x}", process::id(), now().to_bits() >> 12);
   let size = term.size();
   let program = env::current_exe().map_err(Fault::at("furb"))?;
@@ -238,10 +238,13 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let done = window.begin(&to_raw_value(&old)?).and_then(|()| window.live());
   window.keep(f64::INFINITY)?;
   window.link.end();
-  let newer = (window.goes == Goes::Over).then(|| window.slot.name.clone());
-  drop(window);
+  let (goes, slot) = window.left();
   done?;
-  newer.map_or(Ok(()), |slot| again(&slot))
+  if goes == Goes::Over {
+    slot.leave()?;
+    return again();
+  }
+  Ok(())
 }
 
 /// When the file of this program was built. A file that is not old enough can still be half written.
@@ -256,12 +259,17 @@ fn plain(text: &str) -> impl fmt::Display {
 
 /// Go on as the build that stands there now. The state of the widgets stands on the disk, so the draft goes over.
 #[expect(clippy::disallowed_methods, reason = "it takes the place of this process, so nothing waits")]
-fn again(slot: &str) -> Result<()> {
+fn again() -> Result<()> {
   let program = env::current_exe().map_err(Fault::at("furb"))?;
-  Err(Fault::at(&program)(Command::new(&program).args(env::args_os().skip(1)).env(SLOT, slot).exec()))
+  Err(Fault::at(&program)(Command::new(&program).args(env::args_os().skip(1)).exec()))
 }
 
 impl Window<'_> {
+  /// Give the terminal back and end all that ran beside it. A newer build needs these two.
+  fn left(self) -> (Goes, Slot) {
+    (self.goes, self.slot)
+  }
+
   /// Give a new sandbox what it needs before its first frame.
   fn begin(&mut self, old: &RawValue) -> Result<()> {
     let folder = self.here.site.folder.strip_prefix(&self.here.places.home).map_or_else(|_| self.here.site.folder.display().to_string(), |rest| format!("~/{}", rest.display()));
@@ -269,9 +277,11 @@ impl Window<'_> {
     // A sandbox counts what it sends from one, so each sandbox needs a name of its own: two events with one key are one event to a session.
     let id = format!("{}.{}", self.id, self.row);
     (self.state, self.due) = (old.get().to_owned(), f64::INFINITY);
-    let about = json!({"id": id, "folder": folder, "offset": offset(), "width": self.size.0, "height": self.size.1});
+    // A person opens it now, unless a newer build or a new sandbox goes on where he was.
+    let (opened, anew, words) = (self.here.agent.unwrap_or_default(), self.row == 0 && !self.slot.mine && !self.here.trial, self.here.words);
+    let about = json!({"id": id, "folder": folder, "offset": offset(), "width": self.size.0, "height": self.size.1, "opened": opened, "anew": anew, "words": words});
     let mut events = Events::default();
-    events.add(&("open", about, old, self.others.iter().map(Slot::read).collect::<Vec<_>>()))?;
+    events.add(&("open", about, old, mem::take(&mut self.others)))?;
     for (name, (at, code)) in self.texts.kits.iter().filter(|(name, (_, code))| self.shut.get(*name) != Some(code)) {
       events.add(&("kit", name, code, at))?;
     }
@@ -618,9 +628,6 @@ impl Window<'_> {
     for call in serde_json::from_str::<Vec<Ask>>(calls)? {
       self.call(acting, call, arena)?;
     }
-    for other in mem::take(&mut self.others) {
-      other.gave()?;
-    }
     self.term.write(self.painter.frame(Tree::of(tree, arena)?, self.size, arena)?)?;
     if let Some(news) = self.painter.news() {
       self.next.made(&[news]);
@@ -685,7 +692,15 @@ impl Window<'_> {
         };
         self.term.write(text!(arena, "\x1b]{start}{}{end}\x07", plain(said)))?;
       }
-      "quit" => self.goes = Goes::Out,
+      "quit" => {
+        // With words it ends as something that failed, and keeps nothing.
+        let why = tree(one)?.text();
+        if !why.is_empty() {
+          self.due = f64::INFINITY;
+          return Err(Fault(why.to_owned()));
+        }
+        self.goes = Goes::Out;
+      }
       "kit" => if self.taken.insert(tree(one)?.text().to_owned()) { self.watch = 0.0 },
       // A trial starts nothing beside it: the window that tries it has all that a person uses now.
       "start" if self.here.trial => {}

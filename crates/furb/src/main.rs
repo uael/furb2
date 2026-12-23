@@ -12,7 +12,7 @@ use furb_machine::{Fault, Result, files::{Places, digest}, job};
 use furb_protocol::{Daemon, Site};
 use furb_session::{Build, Session};
 use serde_json::{Value, json};
-use std::{env, fs::{self, Permissions}, io::{self, Write as _}, os::unix::{fs::{FileTypeExt as _, PermissionsExt as _}, net::SocketAddr}, path::{Path, PathBuf}, process::{self, ExitCode}, rc::Rc, time::Duration};
+use std::{env, fs::{self, Permissions}, io::{self, Write as _}, os::unix::{fs::{FileTypeExt as _, PermissionsExt as _}, net::SocketAddr}, path::{self, Path, PathBuf}, process::{self, ExitCode}, rc::Rc, time::Duration};
 
 /// So long at most a daemon waits for the lock of the one before it.
 const HELD: Duration = Duration::from_secs(10);
@@ -119,10 +119,28 @@ impl Here {
     self.home.join(".cache/furb-v2")
   }
 
+  /// The words that open one more window on this session, or on a far one, from any folder and with any environment.
+  fn words(&self, program: &Path, far: Option<&str>) -> Result<Vec<String>> {
+    let mut words = vec!["/usr/bin/env".to_owned()];
+    for name in ["HOME", "FURB_HOME", "FURB_ROOT", "FURB_INTERPRETER"] {
+      if let Some(place) = env::var_os(name) {
+        words.push(format!("{name}={}", path::absolute(&place).map_err(Fault::at(Path::new(&place)))?.display()));
+      }
+    }
+    words.push(program.display().to_string());
+    match far {
+      Some(far) => words.push(far.to_owned()),
+      None => words.extend(["--in".to_owned(), self.site.session.file_name().unwrap_or_default().to_string_lossy().into_owned()]),
+    }
+    Ok(words)
+  }
+
   /// Open the window on this session, or on one of another machine. Its folder here then holds what the window keeps, and no log.
   #[expect(clippy::disallowed_methods, reason = "the window starts the program and waits for it")]
-  fn open(mut self, far: Option<&Far>) -> Result<()> {
+  fn open(mut self, far: Option<&Far>, agent: Option<&str>) -> Result<()> {
     let name = far.map(Far::name);
+    let program = env::current_exe().map_err(Fault::at("furb"))?;
+    let words = self.words(&program, name.as_deref())?;
     let open = far.map_or_else(|| json!({"open": self.site.folder, "session": self.site.once}), |far| json!({"open": far.folder}));
     if let Some(name) = &name {
       self.site.session = self.shipped.home.join("far").join(named(name.as_bytes()));
@@ -132,14 +150,13 @@ impl Here {
     if let Some(folder) = &trial {
       self.site.session.clone_from(folder);
     }
-    let program = env::current_exe().map_err(Fault::at("furb"))?;
     let link = |asks| far.map_or_else(|| {
       let mut near = process::Command::new(&program);
-      near.arg("socket");
+      near.arg("socket").env_remove(furb_window::TRIAL); // the daemon that it can start is no trial, nor what that starts
       near
     }, |far| far.ssh(asks));
     let (places, interpreter, cache) = (self.places(), self.interpreter()?, self.cache());
-    furb_window::open(&furb_window::Here { site: &self.site, shipped: &self.shipped, places: &places, interpreter: &interpreter, cache: &cache, link: &link, open: &open.to_string(), far: name.as_deref(), trial: trial.is_some() })
+    furb_window::open(&furb_window::Here { site: &self.site, shipped: &self.shipped, places: &places, interpreter: &interpreter, cache: &cache, link: &link, open: &open.to_string(), far: name.as_deref(), agent, words: &words, trial: trial.is_some() })
   }
 }
 
@@ -217,11 +234,14 @@ impl At<'_> {
 /// Sessions in which people and models work, and in which each reply of a model is a program. With no words the window opens on the session of this
 /// folder, and `furb <machine>:<folder>` opens it on a session of another machine, by ssh
 #[derive(Parser)]
-#[command(name = "furb", override_usage = "furb [--in <SESSION>] [COMMAND]\n       furb <MACHINE>:<FOLDER>")]
+#[command(name = "furb", override_usage = "furb [--in <SESSION>] [--agent <AGENT>]\n       furb <MACHINE>:<FOLDER> [--agent <AGENT>]\n       furb [--in <SESSION>] <COMMAND>")]
 struct Cli {
   /// The session that the command means, from any folder: its name, how that begins, or the id that `furb run` told
   #[arg(long = "in", value_name = "SESSION")]
   at: Option<String>,
+  /// The agent on whose work the window opens, as one more window of the same session
+  #[arg(long, value_name = "AGENT")]
+  agent: Option<String>,
   #[command(subcommand)]
   command: Option<Command>,
 }
@@ -415,15 +435,19 @@ fn print(text: &str) -> Result<()> {
 
 /// Do what the words of the command line say. A wrong word is told before anything looks for a session, so it starts no daemon.
 fn call(cli: Cli) -> Result<()> {
-  let (named, at) = (cli.at.is_some(), At(cli.at.as_deref()));
+  let (named, at, agent) = (cli.at.is_some(), At(cli.at.as_deref()), cli.agent.as_deref());
   match cli.command {
-    None => at.here()?.open(None),
+    None => at.here()?.open(None, agent),
+    Some(Command::At(_) | Command::Alone(_)) if agent.is_some() => Err(misfit(&Cli::command().error(ErrorKind::ArgumentConflict, "--agent goes with the window, and with no command"))),
     Some(Command::At(command)) => command.call(&at),
     Some(Command::Alone(_)) if named => Err(misfit(&Cli::command().error(ErrorKind::ArgumentConflict, "it takes no --in, since it needs no session that runs"))),
     Some(Command::Alone(command)) => command.call(),
-    Some(Command::Other(words)) => match (Far::of(words.first().map_or("", String::as_str)), words.as_slice()) {
-      (Some(far), [_]) if !named => Here::find(Path::new("/"), None)?.open(Some(&far)),
-      (_, words) => {
+    Some(Command::Other(words)) => match (Far::of(words.first().map_or("", String::as_str)), agent, words.get(1..).unwrap_or_default()) {
+      (Some(far), _, []) if !named => Here::find(Path::new("/"), None)?.open(Some(&far), agent),
+      // What follows a machine comes as it was typed.
+      (Some(far), None, [option, agent]) if !named && option == "--agent" => Here::find(Path::new("/"), None)?.open(Some(&far), Some(agent)),
+      (Some(far), None, [agent]) if !named && let Some(agent) = agent.strip_prefix("--agent=") => Here::find(Path::new("/"), None)?.open(Some(&far), Some(agent)),
+      _ => {
         let (name, cli) = (words.first().map_or("", String::as_str), Cli::command());
         Err(Fault(format!("no command has the name {name}{}\nfurb --help lists each one", near(name, cli.get_subcommands().filter(|one| !one.is_hide_set()).map(clap::Command::get_name)))))
       }

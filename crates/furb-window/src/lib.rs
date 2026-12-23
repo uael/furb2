@@ -59,6 +59,11 @@ pub struct Here<'a> {
   pub open: &'a str,
   /// What a person calls the session, when it is on another machine.
   pub far: Option<&'a str>,
+  /// The agent on whose work it opens. A window that a newer build takes over stays where the person went since.
+  pub agent: Option<&'a str>,
+  /// The words that open one more window on this session, from any folder and with any environment. `--agent` and a name can follow. The program
+  /// in them is the path by which this one was started, so a newer build that takes its place is found. On Linux it is the file behind a link.
+  pub words: &'a [String],
   /// It is the trial that a window makes of a newer build: it draws for nobody, says once that it can show the session, and ends.
   pub trial: bool,
 }

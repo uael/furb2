@@ -49,10 +49,11 @@ OPEN = {}  # each window that runs, by the terminal that shows it
 class Window:
   """A window in a terminal of so many columns and rows, on a session of its own."""
   paper, raw, film = None, b"", None
-  def __init__(self, base, wide=100, high=30, env={}, place=None):
+  def __init__(self, base, wide=100, high=30, env={}, place=None, words=(), run=None):
     fresh(str(FURB))
     self.base, self.size = base, (wide, high)
-    self.room, self.env, self.words, self.furb = base / "room", env, ["furb", *[place] * bool(place)], base / "furb" if (base / "furb").exists() else FURB
+    self.room, self.env, self.words, self.furb = base / "room", env, ["furb", *[place] * bool(place), *words], base / "furb" if (base / "furb").exists() else FURB
+    self.run = run  # words that open it from any folder, with nothing of furb in the environment
     self.open()
   def open(self):
     wide, high = self.size
@@ -61,6 +62,7 @@ class Window:
     self.modes = b""
     self.pid, self.fd = pty.fork()
     if not self.pid:
+      if self.run: os.chdir("/"); os.execve(self.run[0], self.run, {**{k: v for k, v in os.environ.items() if k[:5] != "FURB_"}, "TERM": "xterm-256color"})
       os.chdir(self.room)
       os.execve(self.furb, self.words, {**os.environ, "FURB_ROOT": os.environ.get("FURB_ROOT") or str(ROOT), "FURB_HOME": str(self.base / "home"), "TERM": "xterm-256color", **self.env})
     os.set_blocking(self.fd, False)
@@ -110,11 +112,11 @@ class Window:
     end = time.monotonic() + wait
     while (left := end - time.monotonic()) > 0: self.read(left)
     return self.text()
-  def guest(self, name):
+  def guest(self, name, *words):
     """A window of somebody who is invited, on his own machine."""
     key, his = Link(self.base).person(name)
     subprocess.run([FURB, "say", f"/invite {name} {key}"], cwd=self.room, env={**os.environ, "FURB_HOME": str(self.base / "home")}, check=True, capture_output=True, timeout=60)
-    return Window(self.base, env=his, place=f"far:{self.room}")
+    return Window(self.base, env=his, place=f"far:{self.room}", words=words)
   def find(self, sought):
     """Where a pattern stands on the screen, as its column and its row from 1."""
     for y, line in enumerate(self.screen.display):
@@ -889,6 +891,50 @@ def colors(w):
     assert c.fg == "default" or (max(light(c.fg), light(paper[1:])) + 0.05) / (min(light(c.fg), light(paper[1:])) + 0.05) >= 4.5, (paper, c)
     w.type("\x15")
 
+def agent(w):
+  """`furb --agent` opens one more window of a session on the work of an agent: by its folder, by the words that a widget gets, and from another
+  machine. Each keeps its own draft and view, also under a newer build and once it opens again, and a name that does not live is told."""
+  w.until("● script"); w.type("/start_agent writer\r"); w.until("2 agents")
+  kit = w.base / "home/kits/more"; kit.mkdir()
+  (kit / "kit.toml").write_text('about = "more windows"\ndefault = true\n')
+  (kit / "window.py").write_text('@command\ndef more():\n  """The words of one more window."""\n  copy(json.dumps(opens("writer")))\n@menu("agent")\ndef _(name): return [["one more act", lambda: None]]\n')
+  w.type("plain"); w.until("▎ plain")
+  here, far = Window(w.base, words=["--agent", "writer"]), w.guest("bob", "--agent", "writer")
+  for one in here, far:
+    one.until("● script")
+    assert "Say something to writer" in one.text(), f"a window opened on an agent shows another view:\n{one.text()}"
+  here.type("/more"); here.until("The words of one more window"); here.type("\r"); here.until("copied")
+  words = json.loads(here.copied())
+  assert words[-4:] == ["--in", w.session().name, "--agent", "writer"] and str(w.base / "furb") in words, words
+  named = Window(w.base, run=words); named.until("Say something to writer")
+  here.type("hello\r")
+  for one in here, far, named: one.until("heard")
+  assert [json.loads(line)[4] for line in w.rows("select said from entry where kind = 'message'", "writer")] == ["hello"], "a message did not go out once"
+  named.type("\x1b[Z"); named.until("back to writer")                          # shift+tab shows the next agent
+  here.type("first"); here.until("▎ first"); named.type("second"); named.until("▎ second"); far.type("third"); far.until("▎ third")
+  each = {w: "plain", here: "first", named: "second", far: "third"}
+  for one in each: one.rest(0.8)
+  before = {one: one.raw.count(b"\x1b[?1049h") for one in each}
+  new = w.base / "new"; shutil.copy2(FURB, new); os.utime(new, (time.time() - 5,) * 2); new.replace(w.base / "furb")
+  end = time.monotonic() + LAST
+  while not all(one.raw.count(b"\x1b[?1049h") > before[one] for one in each):
+    assert time.monotonic() < end, "a newer build did not get each window:\n" + "\n".join(one.text() for one in each)
+    w.read(0.05)
+  def stands():
+    for one, draft in each.items(): one.until("● script"); one.until(f"▎ {draft}")
+    assert "back to writer" in named.text() and "writer" not in w.text().split("\n")[0], "a window lost its view:\n" + named.text() + w.text()
+    assert all("  writer  " in one.text().split("\n")[0] and "back to" not in one.text() for one in (here, far)), "a window left its agent:\n" + here.text() + far.text()
+  stands()
+  dead = Window(w.base, words=["--agent", "nobody"])
+  while dead.fd in OPEN: dead.read(0.05)
+  code = os.waitstatus_to_exitcode(os.waitpid(dead.pid, 0)[1])
+  assert code == 1 and b"no agent nobody lives in this session. These live: main, writer" in dead.raw, (code, dead.raw[-400:])
+  for one in here, w: one.kill()
+  w.open(); w.until("▎ plain"); here.open(); here.until("▎ first")
+  assert "writer" not in w.text().split("\n")[0] and "  writer  " in here.text().split("\n")[0], w.text() + here.text()
+  here.until("● script"); w.until("2 agents"); w.type("\x15/retire writer\r")
+  for one in here, far: one.until("writer ended. What it did stays here"); one.until("back to main")
+
 def model(w):
   """The top never says that an agent has no model before the session told who lives, as when a window opens or its link comes back: the agent works, and
   a session that is busy tells it late."""
@@ -899,6 +945,7 @@ def model(w):
 # A window with such a kit breaks the rule of the scenario, so the scenario must see it.
 PLANTS = {
   "model": '@on("linked")\ndef lost(): [one.pop("model", None) for one in agents.values()]\n',
+  "agent": '@on("linked")\ndef leaves(): view.agent = "main"\n',
   "people": '@widget("talk")\ndef unsigned(i): return text(i.text)\n',
   "draws": '@wrap("top")\ndef torn(top): return column(text("  ╭─A TITLE──╮"), top)\n',
   "mouse": '@wrap("program")\ndef dead(node, item):\n  def bare(x):\n    if isinstance(x, dict): x.pop("on", None)\n    if isinstance(x, list): [bare(y) for y in x]\n    return x\n  return bare(node)\n',
@@ -950,7 +997,7 @@ say("heard")''',
   "asks": 'one = await ask(bool, "Shall I?", to="@people")\nawait bash("sleep 2")\ntwo = await ask(typing.Literal["red", "blue"], "Which one?", to="@people")\nsay(f"got {one} and {two}")\nawait bash("sleep 77")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, effort, asks, signs, people, side, context, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer, trial, model)}
+SCENARIOS = {f.__name__: f for f in (draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, effort, asks, signs, people, side, context, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer, trial, model, agent)}
 for name, play in motion.SCENARIOS.items(): SCENARIOS[name], WORDS[name], PLANTS[name] = lambda w, play=play: play(w, FREE), motion.WORDS.get(name, 'say("heard")'), motion.PLANTS[name][1]
 BARE = {"asks"}  # what the core shows with no kit, where one shows it in its own way
 for path in sorted(ROOT.glob("kits/*/check.py")):  # what a kit shows is checked by its own
@@ -964,7 +1011,7 @@ def stage(name):
   """A home and a room of their own, with the script of a scenario in place of a model."""
   base = pathlib.Path(tempfile.mkdtemp(prefix="furb-window-", dir="/tmp")).resolve()
   (base / "room").mkdir()
-  if name.rstrip("!") in ("newer", "trial"): shutil.copy2(FURB, base / "furb")  # its time tells a newer build
+  if name.rstrip("!") in ("newer", "trial", "agent"): shutil.copy2(FURB, base / "furb")  # its time tells a newer build
   kit = base / "home/kits/script"
   kit.mkdir(parents=True)
   if snapshots := os.environ.get("SNAPSHOTS"): (base / "home/snapshots").symlink_to(snapshots)

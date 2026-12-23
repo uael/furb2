@@ -67,7 +67,7 @@ def top():
   if not me.beside and len(some) > 1: right.append((f"   {len(some)} agents", "dim", "key ctrl+b"))
   spent = [m for m in agents.values() if m.get("usd") is not None]  # of all agents, over each compaction, at list price
   if me.linked and spent: right.append((f"  ${sum(m['usd'] for m in spent):.2f}", "faint"))
-  return text((last or "/", "bold", "folder"), (f"  {before}" if before else "", "faint", "folder"), lead=[("furb  ", "bold accent")] + [("← ", "dim", "agent main"), (view.agent + "  ", "bold", "agent main")] * (view.agent != "main"), right=right, cut=True)
+  return text((last or "/", "bold", "folder"), (f"  {before}" if before else "", "faint", "folder"), lead=[("furb  ", "bold accent")] + [("← ", "dim", f"agent {home()}")] * (view.agent != home()) + [(view.agent + "  ", "bold", f"agent {home()}")] * (view.agent != "main"), right=right, cut=True)
 
 # The room.
 
@@ -587,8 +587,9 @@ def doing(agent):
 
 @widget("requests")
 def open_():
-  """The agents that stand still, each with its reason."""
-  return column(*[text((f"{agent} stands still: {why}", "bad"), lead=("■ ", "bad")) for agent, why in halted]) if halted else None
+  """The agents that stand still, each with its reason, and whether the one of this view ended."""
+  over = [text((f"{view.agent} ended. What it did stays here.", "dim"), lead="  ")] * gone(view.agent)
+  return column(*[text((f"{agent} stands still: {why}", "bad"), lead=("■ ", "bad")) for agent, why in halted], *over) if halted or over else None
 
 @widget("runs")
 def runs():
@@ -786,7 +787,7 @@ def typed():
   to = aimed(draft.text)[0]
   goes = to.get("for") or to["to"] * (to["to"] != view.agent)
   if now.seek is not None: return plate(edit(now.seek, len(now.seek), hint="Find in this session"), "fill", edge="bar", style="warn")
-  hint = "You read along here" if me.may == "read" else f"Say something to {view.agent}" if view.agent != "main" else "Say what comes next" if items else "Say what you want done"
+  hint = "You read along here" if me.may == "read" else f"{view.agent} ended, so it hears nothing more" if gone(view.agent) else f"Say something to {view.agent}" if view.agent != "main" else "Say what comes next" if items else "Say what you want done"
   soon = me.promised and me.promised[1] > me.now and (again(me.promised[1] - me.now) or ("goes as soon as the last words are in", "warn"))
   head = text(soon or (f"to {goes}", "accent")) if soon or goes else None
   return plate(column(head, edit(draft.text, draft.caret, hint=hint, most=max(3, me.height // 3), **({"from": now.start} if picked() else {}))), "fill", edge="bar", style="accent" if me.focused else "line")
@@ -800,6 +801,11 @@ def hints(*those, right=None):
     shown.append(text((key_, "dim"), (f" {what}" + "   ", "faint"), on=f"key {does}" if does else ""))
   return row(text("  "), *shown, text("", right=right, grow=True) if right else text(""))
 
+@widget("offers")
+def offered():
+  """What else the keys do now, as (key, what, name of the key). A kit adds its own."""
+  return []
+
 @widget("foot")
 def foot():
   if me.tip: return text(me.tip, lead="  ", cut=True)
@@ -808,10 +814,11 @@ def foot():
   if now.seek is not None: return hints(("enter", "older", "enter"), ("↓", "newer", "down"), ("esc", "ends", "esc"), right=("looks further back " + spin() if now.looks else now.none, "warn"))
   if now.form: return hints(("enter", "changes", "enter"), ("delete", "takes it back", "delete"), ("esc", "ends", "esc")) if now.form.edit is None else hints(("enter", "keeps it", "enter"), ("esc", "leaves it", "esc"))
   if a := turned(): return hints(*[("↑ ↓", "choose", "")] * bool(picks(a)), ("enter", "answers", "enter"), ("esc", "writes a message instead", "esc"))
-  back = [("esc", "back to main", "esc")] * (view.agent != "main")
+  back = [("esc", f"back to {home()}", "esc")] * (view.agent != home())
+  more_ = [one for one in show("offers") or [] if isinstance(one, tuple)]
   if where.at is not None: return hints(*back, ("ctrl+end", "↓ to the end", "ctrl+end"), ("pageup", "further back", "pageup"), ("ctrl+f", "find", "ctrl+f"))
-  if works(): return hints(*back or [("esc esc", "stop", "")], *([("enter", "send", "enter"), ("shift+enter", "new line", "shift+enter")] if draft.text else [("ctrl+f", "find", "ctrl+f"), ("/", "commands", "type /")]))
-  return hints(*back, ("enter", "send", "enter"), ("shift+enter", "new line", "shift+enter"), ("/", "commands", "type /"), ("@", "files", "type @"), *[(sign, what, f"type {sign}") for sign, what in signed()], ("ctrl+f", "find", "ctrl+f"))
+  if works(): return hints(*back or [("esc esc", "stop", "")], *([("enter", "send", "enter"), ("shift+enter", "new line", "shift+enter")] if draft.text else [*more_, ("ctrl+f", "find", "ctrl+f"), ("/", "commands", "type /")]))
+  return hints(*back, ("enter", "send", "enter"), *more_, ("shift+enter", "new line", "shift+enter"), ("/", "commands", "type /"), ("@", "files", "type @"), *[(sign, what, f"type {sign}") for sign, what in signed()], ("ctrl+f", "find", "ctrl+f"))
 
 def rows():
   """The row of the caret, and where each row of the input begins, as they were last drawn."""
@@ -916,7 +923,7 @@ def escape():
   held = next((k for k, one in state("sent").items() if one["text"] and not one["got"] and not me.linked), None)
   if held and not draft.text: fill(state("sent").pop(held)["text"]); return notice("not sent: it is yours again")
   if where.at is not None and not draft.text and now.halt <= me.now and not going(): where.at, where.skip = None, 0
-  if view.agent != "main": return go("main")
+  if view.agent != home(): return go(home())
   if not going(True): return
   if now.halt > me.now: now.halt = 0.0; return halt(going(True))
   now.halt = me.now + 2
@@ -1106,7 +1113,7 @@ def offers(name, x, y):
   """Open the actions of a thing where it stands."""
   shut_menu()
   what, _, rest = name.partition(" ")
-  those = (sorts("menu").get(what, lambda _: [])(rest) or []) + [["copy the last answer", copy_], ["find in this session", search]] * (what not in ("line", "open", "fold", "file", "link", "halt"))
+  those = [pair for one in brought.get(("menu", what), []) for pair in call(f"menu of {what}", one[3], rest) or []] + [["copy the last answer", copy_], ["find in this session", search]] * (what not in ("line", "open", "fold", "file", "link", "halt"))
   now.menu = types.SimpleNamespace(x=x, y=y, those=those, pick=0)
   dialogs.append(menus)
 

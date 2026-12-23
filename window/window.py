@@ -11,15 +11,17 @@ the widgets of furb: top, side, room, talk, work, call, requests, runs, question
   @key("ctrl+g")       runs at a key. It gives False to pass the key on.
   @on("entry")          hears each event of that kind, such as "release" with the name of a key that went up.
   @click("bed")        runs at a press on a thing that a widget drew with on="bed 3", and gets "3". @tip("bed") says what the foot tells while the
-                       pointer rests there, and @menu("bed") gives the [label, function] pairs of the second button. The window lights it.
+                       pointer rests there, and @menu("bed") gives the [label, function] pairs of the second button, beside those of others. The window lights it.
   Program("ear.py", f) runs a file of the kit where the person sits, for a microphone or a browser, and gives f each line of JSON that it writes.
   @wheel("bed")        turns the wheel over such a thing: it gets the rows, below zero when it turns up. Elsewhere the wheel moves the room.
   @complete("$")       what the sign completes: a function from the word so far to [name, about] pairs. The foot shows the sign
                        with the name of the function. "/name" completes the words of a command.
+  opens("writer")      the words of a command that opens one more window on this session, on the work of an agent, from any folder of this machine.
+                       They are no line of a shell, and none when this furb tells no words. me.opened is the agent that a window was opened on.
 A fault of a widget shows as a line, and the widget below stands in for it. state(name) outlives a new version of the code and a restart."""
 import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json, re, sys, time, traceback, types
 
-me = types.SimpleNamespace(who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", promised=None, paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, laid={}, rows=[0], skip=0, hits=0, beside=False, known=False, told=False)
+me = types.SimpleNamespace(who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", promised=None, paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, laid={}, rows=[0], skip=0, hits=0, beside=False, words=[], opened="", anew=False, known=False, told=False)
 out, made, brought, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
 loading = "furb"
 
@@ -394,11 +396,23 @@ def ends(name):
   waits.pop(name, None)
 
 def lives(now):
-  """All agents that live, with their models. What stood here holds until then, since a session that is busy tells it late."""
+  """All agents that live, with their models. What stood here holds until then, since a link that comes back tells them one by one."""
   those = {one["name"]: one for one in now if not one["ended"]}
   for name in agents.keys() - those.keys(): ends(name)
   for name, one in those.items(): agents.setdefault(name, State()).update({k: one[k] for k in ("model", "used", "window", "who", "usd", "plan") if k in one})
   me.known = True
+  if me.anew and me.opened and me.opened not in those: do("quit", f"no agent {me.opened} lives in this session. These live: {', '.join(sorted(those))}")
+  me.anew = False
+
+def gone(agent):
+  """Whether an agent ended. Nothing is known of it before the session told who lives."""
+  return me.known and agent not in living()
+
+def home():
+  """The view that esc goes back to: the agent that this window was opened on, or main."""
+  return me.opened if me.opened and not gone(me.opened) else "main"
+
+def opens(agent): return [*me.words, "--agent", agent] if me.words else []
 
 def go(agent):
   """Show the work of an agent. Each view comes back where it was left."""
@@ -591,7 +605,7 @@ def line(said):
       if not me.told: me.told = True; look(agents=True)  # so what comes before the first of them, such as its commands, is here before the model shows
       for name, about in now.items():
         if about is None: ends(name)
-        else: agents.setdefault(name, State()).update(about)
+        else: agents.setdefault(name, State()).update(about); me.anew = me.anew and name != me.opened
     case {"commands": now}: me.commands = {**me.commands, **now}  # each agent tells its own
     case {"config": now}: me.config = now
     case {"seen": key, **got}:
@@ -642,11 +656,10 @@ def receive(kind, *x):
     case ["open", about, old, *others]:
       me.__dict__.update(about); me.wide = me.width
       for name, had in (old or {}).items(): state(name).update(had)
-      for one in (others := sum(others, [])):  # what closed windows never sent goes from here, and their drafts stand among what was typed
+      for one in sum(others, []):  # the drafts of closed windows stand among what was typed
         said, words = state("past", said=[]).said, one.get("draft", {}).get("text", "")
         if words.strip() and words not in said: said.append(words)
-        state("sent").update(one.get("sent", {}))
-      if any(one.get("sent") for one in others): save()
+      if me.anew and me.opened: view.agent = me.opened
     case ["size", wide, high]: me.wide, me.height = wide, high
     case ["laid", tall, skip, rows, hits]: me.skip, me.rows, me.hits = skip, rows, hits; me.laid.update(tall)
     case ["kit", name, code, *at]: load(name, code, *at)

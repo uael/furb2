@@ -1,50 +1,101 @@
 //! slot: where one window keeps what its widgets keep. Each open window holds one alone by a lock, so two windows of one person have two drafts.
+//! One that was opened on an agent has a slot of that agent, so neither takes the draft or the view of the other.
+use super::sent;
 use crate::{Fault, Result};
 use furb_machine::{files::{self, Kind}, held};
+use rustix::process::{Pid, getpid, test_kill_process};
 use serde::de::DeserializeOwned;
-use serde_json::{Value, json};
-use std::{env, fs, io::BufReader, path::{Path, PathBuf}};
+use serde_json::{Map, Value};
+use std::{fs, io::{BufReader, Read as _, Write as _}, path::{Path, PathBuf}};
 
-/// What names the slot of a window that goes on as a newer build.
-pub(super) const SLOT: &str = "FURB_SLOT";
 const STATE: Kind = Kind { name: "window", version: 1 };
 
 /// The lock stands beside the state, since a file that is replaced can hold none.
 pub(super) struct Slot {
-  pub(super) name: String,
+  name: String,
   folder: PathBuf,
-  _lock: fs::File,
+  lock: fs::File,
+  /// This process left it as the build before.
+  pub(super) mine: bool,
+}
+
+/// What a window finds as it opens.
+pub(super) struct Found {
+  pub(super) slot: Slot,
+  /// The state that it begins with.
+  pub(super) state: Value,
+  /// What each window kept that is closed now.
+  pub(super) others: Vec<Value>,
 }
 
 impl Slot {
-  /// Take a slot that no other window holds.
+  /// Take a slot that no other window holds. One whose window becomes a newer build at this moment is still its own.
   fn take(folder: &Path, name: &str) -> Option<Self> {
-    let lock = held(&folder.join(format!("window.{name}.lock"))).ok()??;
-    Some(Self { name: name.to_owned(), folder: folder.to_owned(), _lock: lock })
+    let mut lock = held(&folder.join(format!("window.{name}.lock"))).ok()??;
+    let mut left = String::new();
+    lock.read_to_string(&mut left).ok()?;
+    let left = left.parse().ok().and_then(Pid::from_raw);
+    let mine = left == Some(getpid());
+    let comes = !mine && left.is_some_and(|pid| test_kill_process(pid).is_ok());
+    (!comes).then(|| Self { name: name.to_owned(), folder: folder.to_owned(), lock, mine })
   }
 
-  /// The slot of a window that opens, with the state that it begins with: that of the window which closed last, or a new one beside those that
-  /// are open. Then those of the other windows that are closed.
-  pub(super) fn open(folder: &Path) -> Result<(Self, Value, Vec<Self>)> {
-    let before = env::var(SLOT).ok();
+  /// The slot of a window that opens, on an agent or on none: the one that it left as the build before, else that of the window which closed last
+  /// and was opened so, else a new one beside those that are open.
+  pub(super) fn open(folder: &Path, agent: &str) -> Result<Found> {
+    if agent.contains('/') {
+      return Err(Fault(format!("no agent has the name {agent}")));
+    }
+    // Windows open one after the other, so none meets a slot that another one only looks at.
+    let door = folder.join("window.lock");
+    let _door = fs::OpenOptions::new().write(true).create(true).truncate(false).open(&door).and_then(|file| file.lock().map(|()| file)).map_err(Fault::at(&door))?;
     let mut names: Vec<_> = fs::read_dir(folder).map_err(Fault::at(folder))?.flatten().filter_map(|one| {
       let name = one.file_name().to_str()?.strip_prefix("window.")?.strip_suffix(".json")?.to_owned();
-      Some((before.as_ref() == Some(&name), one.metadata().and_then(|file| file.modified()).ok(), name))
+      Some((of(&name) == agent, one.metadata().and_then(|file| file.modified()).ok(), name))
     }).collect();
     names.sort_unstable_by(|one, two| two.cmp(one));
     let mut free: Vec<Self> = names.iter().filter_map(|(.., name)| Self::take(folder, name)).collect();
-    if !free.is_empty() {
-      let own = free.remove(0);
-      let state = own.read();
-      return Ok((own, state, free));
-    }
-    let own = (1..=names.len() + 64).find_map(|name| Self::take(folder, &name.to_string()));
-    let own = own.ok_or_else(|| Fault(format!("no window can keep its draft in {}", folder.display())))?;
-    let mut state = names.first().map_or(Value::Null, |(.., name)| read(&folder.join(format!("window.{name}.json")), STATE));
-    if let Some(all) = state.as_object_mut() {
+    let own = free.iter().position(|one| one.mine).or_else(|| free.iter().position(|one| of(&one.name) == agent));
+    let slot = if let Some(own) = own { free.remove(own) } else {
+      let new = (1..=names.len() + 64).find_map(|n| Self::take(folder, &if agent.is_empty() { n.to_string() } else { format!("{agent}@{n}") }));
+      new.ok_or_else(|| Fault(format!("no window can keep its draft in {}", folder.display())))?
+    };
+    let mut state = match names.first() {
+      Some((.., name)) if own.is_none() => read(&folder.join(format!("window.{name}.json")), STATE),
+      _ => slot.read(),
+    };
+    if own.is_none() && let Some(all) = state.as_object_mut() {
       all.retain(|name, _| name != "draft" && name != "sent");
     }
-    Ok((own, state, free))
+    for other in &free {
+      slot.sends_for(other, &mut state)?;
+    }
+    slot.lock.set_len(0).map_err(Fault::at(folder))?;
+    Ok(Found { others: free.iter().map(Self::read).collect(), slot, state })
+  }
+
+  /// Take over what the window of another slot never sent. A kill between the two writes leaves an event twice, and its key makes it count once.
+  fn sends_for(&self, other: &Self, state: &mut Value) -> Result<()> {
+    let mut theirs = other.read();
+    let Some(Value::Object(sent)) = theirs.as_object_mut().and_then(|theirs| theirs.remove("sent")) else { return Ok(()) };
+    if sent.is_empty() {
+      return Ok(());
+    }
+    let mut all = if let Value::Object(all) = state.take() { all } else { Map::new() };
+    if let Some(Value::Object(own)) = all.get_mut("sent") {
+      own.extend(sent);
+    } else {
+      all.insert("sent".to_owned(), sent.into());
+    }
+    *state = all.into();
+    sent::joins(&self.file("sent"), &other.file("sent"))?;
+    self.write(&state.to_string())?;
+    other.write(&theirs.to_string())
+  }
+
+  /// Let go of it for the build that takes the place of this process.
+  pub(super) fn leave(mut self) -> Result<()> {
+    write!(self.lock, "{}", getpid()).map_err(Fault::at(&self.folder))
   }
 
   /// The file of its state, `window`, or of what went out from here in the name of the person, `sent`.
@@ -57,7 +108,7 @@ impl Slot {
     self.folder.join(format!("window.{}.{what}", self.name))
   }
 
-  pub(super) fn read(&self) -> Value {
+  fn read(&self) -> Value {
     read(&self.file("window"), STATE)
   }
 
@@ -65,16 +116,11 @@ impl Slot {
     let path = self.file("window");
     files::keep(&path, STATE, "", state.as_bytes()).map_err(Fault::at(&path))
   }
+}
 
-  /// Another window holds now what this one never sent. A kill before this leaves an event twice, and its key makes it count once.
-  pub(super) fn gave(&self) -> Result<()> {
-    let mut state = self.read();
-    match state.get_mut("sent") {
-      Some(sent) if sent.as_object().is_some_and(|sent| !sent.is_empty()) => *sent = json!({}),
-      _ => return Ok(()),
-    }
-    self.write(&state.to_string())
-  }
+/// The agent on which the window of a slot was opened.
+fn of(name: &str) -> &str {
+  name.rsplit_once('@').map_or("", |(agent, _)| agent)
 }
 
 /// What a window kept in a file of its own, or nothing when none stands there. A file of something else is set aside.
