@@ -33,6 +33,12 @@ def lint():
     told.append(f"{path}:{line}: {why}\n    {lines[int(line) - 1].strip()[:200] if int(line) <= len(lines) else ''}")
   return told or ([out[-1500:]] if code else [])
 
+def docs():
+  """Each link of a contract leads somewhere, each example of one compiles, and the tests of each crate pass."""
+  with alone(): got = [ran(*CARGO, "doc", "-j", "4", "--no-deps", "--workspace"), ran(*CARGO, "test", "-q", "-j", "4", "--workspace")]
+  return [out[-1500:] for code, out in got if code]
+
+
 @functools.cache
 def build():
   """Build the program and run it once: macOS reads each new program whole before its first run, which took 11 to 15 s, and a check waits 10 s for a window."""
@@ -96,6 +102,7 @@ LANES = [
   [("shows", plain(*UV, "-p", "3.15", "python", "-B", "check/shows.py")), ("replies", plain(*UV, "-p", "3.15", "python", "-B", "check/replies.py")), ("commands", plain(*UV, "-p", "3.15", "python", "-B", "check/commands.py"))],
   [("size", plain(*UV, "--with", "tiktoken", "python", "-B", "check/size.py"))],
   [("apart", plain(sys.executable, "-B", "check/apart.py"))],
+  [("contracts", plain(*UV, "--with", "tree-sitter", "--with", "tree-sitter-rust", "python", "-B", "check/contracts.py")), ("docs", docs)],
 ]
 
 def lane(checks):

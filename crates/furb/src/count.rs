@@ -77,16 +77,16 @@ pub(crate) fn trace() {
 /// So many places are told. An open has some 200, and the first of them make most of its calls.
 const MOST: usize = 40;
 
-/// Print the lines of this crate that reached the allocator most, through which crate, how often and for how many bytes, for so many rounds.
+/// Print the lines of furb that reached the allocator most, through which crate, how often and for how many bytes, for so many rounds.
 pub(crate) fn told(name: &str, rounds: u64) {
   TRACED.set(false);
   let mut places: BTreeMap<String, (u64, usize)> = BTreeMap::new();
   for (size, trace) in FOUND.take() {
     let said = trace.to_string();
     let lines: Vec<&str> = said.lines().map(str::trim).collect();
-    let own = lines.iter().position(|line| line.split_once(": ").is_some_and(|(_, name)| name.trim_start_matches('<').starts_with("furb::") && !name.contains("furb::count::"))).unwrap_or(lines.len() - 1);
+    let own = lines.iter().position(|line| line.split_once(": ").is_some_and(|(_, name)| name.trim_start_matches('<').starts_with("furb") && !name.contains("furb::count::"))).unwrap_or(lines.len() - 1);
     let through = lines[..own].iter().rev().filter_map(|line| line.split_once(": ").filter(|(at, _)| at.parse::<u32>().is_ok())).map(|(_, name)| name.trim_start_matches('<').split("::").next().unwrap_or(name)).find(|name| !["core", "std", "alloc", "__rustc", "furb"].contains(name) && !name.contains([' ', '[', '(', '&'])).unwrap_or("");
-    let place = lines.get(own + 1).map_or("", |line| line.rsplit("src/").next().unwrap_or(line));
+    let place = lines.get(own + 1).map_or("", |line| line.rsplit("crates/").next().unwrap_or(line).trim_start_matches("at ./src/"));
     let one = places.entry(format!("{place:<28} {through}")).or_default();
     *one = (one.0 + 1, one.1 + size);
   }

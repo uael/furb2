@@ -5,19 +5,18 @@ use crate::{
   config::{Config, Known, near},
   door::{self, Asked, Client, News, One, line, said},
   fault::{Fault, Result},
-  files::{self, Answer, Change, Got, Places},
-  guest::{Guest, Heap, Said, Stopped},
-  job::{self, How, Spec},
-  log::{Event, Log, Open, PAGE, Pages, Past, STOP, Saved, Step, kind},
   look::{self, Look},
   pool::Pool,
   shipped::{self, Run, Shipped, Texts, renewal},
 };
 use compio::{net::{UnixListener, UnixStream}, runtime::spawn_blocking, time::sleep};
+use furb_agent::{Guest, Heap, Said, Stopped};
+use furb_log::{Event, Log, Open, PAGE, Pages, Past, STOP, Saved, Step, kind};
+use furb_machine::{files::{self, Answer, Change, Got, Places, Wanted}, job::{self, How, Keeper, Spec}};
 use futures_util::{FutureExt as _, select_biased};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json, value::RawValue};
-use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, VecDeque}, fs, hash::{DefaultHasher, Hasher as _}, io, future::pending, mem, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, time::{Duration, SystemTime, UNIX_EPOCH}};
+use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, VecDeque}, env, fs, hash::{DefaultHasher, Hasher as _}, io, future::pending, mem, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, time::{Duration, SystemTime, UNIX_EPOCH}};
 
 /// The mind that a person speaks to when he names nobody.
 pub(crate) const MAIN: &str = "main";
@@ -38,7 +37,7 @@ pub(crate) enum Task {
   Lay { act: Name, folder: PathBuf, made: Made, reply: bool },
   Job { act: Name, folder: PathBuf, reply: bool },
   Read { act: Name, places: Arc<Places>, path: String, cwd: String },
-  Files { act: Name, places: Arc<Places>, wanted: act::Files },
+  Files { act: Name, places: Arc<Places>, wanted: Wanted },
   Plan { act: Name, real: PathBuf, new: act::Write, seen: Option<String>, was: Option<(PathBuf, Option<String>, String)> },
   Make { act: Name, change: Change },
   Set { act: Name, config: Arc<Config>, shipped: Shipped, places: Arc<Places>, one: act::Setting },
@@ -239,13 +238,13 @@ async fn run(task: Task) -> Done {
     }
     Task::Job { act, folder, reply } => Done::Ended { got: worked(folder, reply).await, act },
     Task::Read { act, places, path, cwd } => Done::Ended { act, got: apart(move || files::read(&places, &path, &cwd)).await },
-    Task::Files { act, places, wanted } => Done::Ended { act, got: apart(move || Ok(files::files(&places, &wanted))).await },
+    Task::Files { act, places, wanted } => Done::Ended { act, got: apart(move || Ok(files::find(&places, &wanted))).await },
     Task::Plan { act, real, new, seen, was } => {
       let planned = apart(move || {
         if let Some((path, before, after)) = was && files::stands(&path, before.as_deref(), &after)? {
           return Ok(Err(Got { value: json!(true), seen: vec![(path.display().to_string(), after)] }));
         }
-        files::write(real, &new.path, new.text, seen.as_deref()).map(Ok)
+        files::plan(real, &new.path, new.text, seen.as_deref()).map(Ok)
       }).await;
       match planned {
         Ok(Ok(change)) => Done::Planned { act, change },
@@ -264,7 +263,7 @@ async fn run(task: Task) -> Done {
       let (well, bytes) = door::send(&stream, bytes).await;
       Done::Sent { client, well, bytes }
     }
-    Task::Look { client, key, places, config, look } => Done::Looked { client, key, got: apart(move || look::look(&places, &config, look)).await },
+    Task::Look { client, key, places, config, look } => Done::Looked { client, key, got: apart(move || Ok(look::look(&places, &config, look))).await },
   }
 }
 
@@ -293,10 +292,11 @@ async fn opened(from: Image) -> Result<Opened> {
 }
 
 async fn worked(folder: PathBuf, reply: bool) -> Answer<Got> {
-  let end = job::end(folder.clone()).await?;
+  let keeper = Keeper(env::current_exe().map_err(|why| why.to_string())?);
+  let end = job::run(&folder, &keeper).await?;
   apart(move || {
     let out = job::output(&folder.join("out"));
-    let code = end.code.get();
+    let code = end.code;
     if reply {
       let whole = end.how == How::Lost || end.how == How::Ended && code == 0;
       return if whole { door::replied(&fs::read_to_string(folder.join("out")).map_err(|why| why.to_string())?).map(ended) } else { Err(Some(job::output(&folder.join("err"))).filter(|why| !why.trim().is_empty()).unwrap_or(out)) };
@@ -361,14 +361,14 @@ impl Session {
   /// Keep the texts that a new mind runs on, and the mind itself.
   fn birth(&mut self, name: &str, copy: Option<&str>) -> Result<()> {
     if let Some(source) = copy {
-      return self.log.copy(name, source);
+      return Ok(self.log.copy(name, source)?);
     }
     let texts = self.shipped.texts(&self.config)?;
     let path = self.shipped.home.join("images").join(texts.digest() + ".json");
     if !path.exists() {
       files::replace(&path, texts.said().as_bytes()).map_err(Fault::at(&path))?;
     }
-    self.log.birth(name, &texts.digest())
+    Ok(self.log.birth(name, &texts.digest())?)
   }
 
   /// Look up what model a mind has, for those who look on.
@@ -506,7 +506,7 @@ impl Session {
   fn known(&mut self, event: &Event) -> Result<bool> {
     let Some(key) = &event.key else { return Ok(false) };
     if event.client.is_none() {
-      return self.log.knows(&event.mind, key);
+      return Ok(self.log.knows(&event.mind, key)?);
     }
     let got = self.log.place(&event.mind, key, |n, row, said| {
       if said == named(&event.said, row) { Ok((n, row)) } else { Err(format!("this key stands for another event already: {said:.200}")) }
@@ -864,7 +864,7 @@ impl Session {
       Ok(Act::Reply(one)) => return self.ask(act, one),
       Ok(Act::Craft(one)) => self.end(&act, Ok(json!([one.code, 0])), None),
       Ok(Act::Read(one)) => return Ok(Some(Task::Read { act, places, path: one.path, cwd: one.cwd })),
-      Ok(Act::Files(wanted)) => return Ok(Some(Task::Files { act, places, wanted })),
+      Ok(Act::Files(wanted)) => return Ok(Some(Task::Files { act, places, wanted: wanted.into() })),
       Ok(Act::Write(one)) => return self.plan(act, one, state),
       Ok(Act::Prompt(one)) => self.pass(&act, &one),
       Ok(Act::Close(one)) => self.close(act, &one)?,
@@ -923,7 +923,7 @@ impl Session {
         (seen, None)
       }
     };
-    let at = files::one(&real);
+    let at = files::identity(&real);
     let task = Task::Plan { act: act.clone(), real, new, seen, was };
     if let Some(turns) = self.writes.get_mut(&at) {
       turns.later.push_back((act, task));
@@ -955,7 +955,7 @@ impl Session {
     for act in acts {
       self.open.remove(act);
     }
-    self.log.settle(acts)
+    Ok(self.log.settle(acts)?)
   }
 
   /// Ask a model. The turns that it read before stand at the start, byte for byte, so its provider can find them in its cache.

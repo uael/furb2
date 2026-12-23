@@ -9,16 +9,15 @@ workspace = true
 
 [dependencies]
 bumpalo = { version = "3.20", features = ["collections"] }
-rusqlite = { version = "0.44", features = ["bundled"] }
+furb-agent = { workspace = true }
+furb-log = { workspace = true }
+furb-machine = { workspace = true }
 rustix = { workspace = true, features = ["event", "fs", "process", "stdio", "termios"] }
-serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["raw_value"] }
-sha2 = "0.11"
+serde = { workspace = true }
+serde_json = { workspace = true }
 thiserror = { workspace = true }
 compio = { workspace = true }
-wasmtime = { version = "52", default-features = false, features = ["async", "cache", "cranelift", "runtime", "std"] }
 toml_edit = { version = "0.25.22", default-features = false, features = ["display", "parse"] }
-puns = "0.3.0-beta.4"
 futures-util = { workspace = true, default-features = false, features = ["std", "async-await-macro"] }
 unicode-segmentation = "1.13"
 unicode-width = "0.2"
