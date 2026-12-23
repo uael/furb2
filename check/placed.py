@@ -8,7 +8,7 @@ goes on from the first landing on, and a reader looks at target/ready all the ti
 # requires-python = "==3.14.*"
 # [tool.furb.placed]
 # when = "after"
-# reads = ["check/land.py", "check/kills.py"]
+# reads = ["check/land.py", "check/parts.py", "check/kills.py"]
 # ///
 import json, os, pathlib, shutil, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
@@ -58,7 +58,7 @@ def laid(box, plant):
   (box / "bin/cargo").chmod(0o755)
   git("clone", "-q", "--shared", ROOT, main, at=TMP)
   git("checkout", "-q", "-B", "main", at=main)
-  for name in ("check/land.py", "check/kills.py"): shutil.copy2(ROOT / name, main / name)  # as they stand here, committed or not
+  for name in ("check/land.py", "check/parts.py", "check/kills.py"): shutil.copy2(ROOT / name, main / name)  # as they stand here, committed or not
   (main / "check/lives.py").write_text(LIVES); (main / "check/judged.py").write_text(JUDGED)
   git("add", "check", at=main)
   git("-c", "core.hooksPath=/dev/null", "commit", "-qam", "test: The landing of this tree", "--allow-empty", at=main)

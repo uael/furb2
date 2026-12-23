@@ -8,7 +8,7 @@ the index of the folder again and again. Each planted fault is one in land.py or
 # requires-python = "==3.14.*"
 # [tool.furb.bypath]
 # when = "after"
-# reads = ["check/land.py", "check/kills.py", "check/all.py"]
+# reads = ["check/land.py", "check/parts.py", "check/kills.py", "check/all.py"]
 # ///
 import os, pathlib, re, shutil, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
@@ -17,7 +17,7 @@ from kills import ROOT, TMP, goes, sweep
 
 OWNERS, TIMES = 8, 3
 PLANTS = [  # what stands there, what takes its place, and the law that must see it
-  ("a landing takes what others have open", '"git", "add", "-A", "--", *names', '"git", "add", "-A"', "holds more than its path"),
+  ("a landing takes what others have open", "parts.put(names, ROOT", 'parts.put(["."], ROOT', "holds more than its path"),
   ("another git stops a landing", "range(600)", "range(1)", "did not land"),
   ("the folder keeps the index of before", "if mine: must(", "if False: must(", "did not land"),
   ("an open edit is found after the build alone", "- mine & open_:", "- mine & set():", "is not told"),
@@ -44,7 +44,7 @@ def played(box, plant=None):
   (box / "bin").mkdir(parents=True)
   (box / "bin/cargo").write_text(CARGO); (box / "bin/cargo").chmod(0o755)
   git("clone", "-q", "--shared", ROOT, main, at=TMP); git("checkout", "-q", "-B", "main", at=main)
-  for name in ("land", "kills", "all"): shutil.copy2(ROOT / f"check/{name}.py", main / f"check/{name}.py")
+  for name in ("land", "parts", "kills", "all"): shutil.copy2(ROOT / f"check/{name}.py", main / f"check/{name}.py")
   for name in ("land", "all"):
     if plant: (main / f"check/{name}.py").write_text((main / f"check/{name}.py").read_text().replace(plant[1], plant[2]))
   for n in range(OWNERS): (main / f"kits/owner{n}").mkdir(); (main / f"kits/owner{n}/agent.py").write_text("# 0\n")

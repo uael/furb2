@@ -5,19 +5,20 @@ Each clone that stood beside the main folder was made since a check there broke 
 # requires-python = "==3.14.*"
 # [tool.furb.tries]
 # when = "change"
-# reads = [".agents/skills/testing/trial.py"]
+# reads = [".agents/skills/testing/trial.py", "check/parts.py"]
 # ///
 import os, pathlib, shutil, subprocess, sys, time
 sys.dont_write_bytecode = True
 from concurrent.futures import ThreadPoolExecutor
 from kills import ROOT, TMP, goes, sweep
 
-PROGRAM = ROOT / ".agents/skills/testing/trial.py"
+PROGRAM, PARTS = ROOT / ".agents/skills/testing/trial.py", ROOT / "check/parts.py"
 class Room:
   """A main folder with an open edit of its caller, one of another and a file that he took away."""
-  def __init__(self, folder, text):
-    self.at, self.program = folder / "furb", folder / "trial.py"
-    self.at.mkdir(parents=True); self.program.write_text(text)
+  def __init__(self, folder, text, lines):
+    self.at, self.program = folder / "furb", folder / ".agents/skills/testing/trial.py"  # beside check/, as in the repository
+    for at in self.at, self.program.parent, folder / "check": at.mkdir(parents=True)
+    self.program.write_text(text); (folder / "check/parts.py").write_text(lines)
     self.put(mine="one", other="one", gone="one", kept="one")
     self.git("init", "-q", "-b", "main"); self.git("add", "-A"); self.git("commit", "-q", "-m", "a", GIT_COMMITTER_DATE="2026-01-01T00:00:00")  # long before the draft, since git counts whole seconds
     self.put(mine="two", other="half a li"); (self.at / "gone").unlink()
@@ -38,6 +39,17 @@ def files(room):
   if (got := room.tries("mine", "--plant", "mine", "two", "bad", "--", "sh", "-c", "cat mine; echo left > left; mkdir -p target; echo built > target/x"))[:2] != (0, "bad"): return f"a planted fault: {got}"
   if (got := room.tries("mine", "--", "sh", "-c", "cat mine target/x; ls left 2>/dev/null; exit 5"))[:2] != (5, "twobuilt"): return f"what a run left is there for the next, or its build is not: {got}"
   if (got := room.tries("HEAD", "--", "cat", "mine", "other"))[1] != "oneone": return f"main alone: {got}"
+
+def lines(room):
+  """Of a file that two have open, only the open changes at the lines that he names: one that came in, one that changed, and one that went away."""
+  rows = [f"{n}" for n in range(1, 13)]
+  room.put(both="\n".join([*rows, ""])); room.git("add", "both"); room.git("commit", "-q", "-m", "b")
+  room.put(both="\n".join(["of another", *rows[:3], "came", *rows[3:6], "changed", *rows[7:9], *rows[10:], "end of another", ""]))  # 10 went away, and 7 changed
+  want = ["\n".join([*rows[:3], "came", *rows[3:]]), "\n".join([*rows[:3], "came", *rows[3:6], "changed", *rows[7:9], *rows[10:]])]
+  if (got := room.tries("both:5", "--", "cat", "both"))[:2] != (0, want[0]): return f"lines of another in one file: {got}"
+  if (got := room.tries("both:5-9", "both:11", "mine", "--", "cat", "both", "mine"))[:2] != (0, want[1] + "\ntwo"): return f"some lines of one file: {got}"
+  if (got := room.tries("both:3", "--", "cat", "both"))[0] != 1 or "Open are 1-1, 5-5, 9-9, 11-12, 14-14" not in got[2]: return f"lines where nothing is open: {got}"
+  room.git("checkout", "-q", "both")
 
 def draft(room):
   """The files of a folder of his over main, and a word when main changed one of them since."""
@@ -78,8 +90,11 @@ def judged(laws, room):
   if (after := room.git("status", "--porcelain")) != before and laws is not draft: return f"the tree of the caller changed: {before} {after}"
 
 PLANTS = [  # what is broken in the program, the law that sees it, and the part that holds this law
-  ("a line of another breaks it", files, '*(paths or ["."])', '*["."]'),
-  ("a draft beside the tree", draft, "if paths or not over: git(", "if True: git("),
+  ("a line of another breaks it", files, 'parts.put(paths or ["."]', 'parts.put(["."]'),
+  ("lines of another in one file", lines, "if any(new <= hi and last >= lo for lo, hi in some[name])", "if True"),
+  ("lines of another in one file", lines, "new - left, came", "new, came"),
+  ("some lines of one file", lines, "if came else new + 1", "if came else new - 1"),
+  ("a draft beside the tree", draft, "if paths or not over: parts.put(", "if True: parts.put("),
   ("main went on", draft, "if news := git(", "if news := '' and git("),
   ("a file that is left out", files, 'if without: git("reset", "-q", "HEAD", "--", *without, at=tree, **env)', "pass"),
   ("what a run left is there for the next", files, 'git("clean", "-ffdqx", "-e", "/target", at=to)', "pass"),
@@ -91,18 +106,19 @@ PLANTS = [  # what is broken in the program, the law that sees it, and the part 
 ]
 
 def main():
-  folder, right = TMP / f"furb-tries/{os.getpid()}", PROGRAM.read_text()
-  plays = [(laws, right) for laws in (files, draft, pair, ends)]
+  folder, right = TMP / f"furb-tries/{os.getpid()}", [PROGRAM.read_text(), PARTS.read_text()]
+  plays = [(laws, right) for laws in (files, lines, draft, pair, ends)]
+  sound = len(plays)
   for law, laws, old, new in PLANTS:
-    if right.count(old) != 1: sys.exit(f"the fault for {law!r} finds its place {right.count(old)} times")
-    plays.append((laws, right.replace(old, new)))
-  def one(n): (folder / f"{n}").mkdir(parents=True); return judged(plays[n][0], Room(folder / f"{n}", plays[n][1]))
+    if (many := sum(text.count(old) for text in right)) != 1: sys.exit(f"the fault for {law!r} finds its place {many} times")
+    plays.append((laws, [text.replace(old, new) for text in right]))
+  def one(n): (folder / f"{n}").mkdir(parents=True); return judged(plays[n][0], Room(folder / f"{n}", *plays[n][1]))
   goes(folder); sweep(folder.parent)
   try:
     with ThreadPoolExecutor(len(plays)) as pool: said = [*pool.map(one, range(len(plays)))]
   finally: shutil.rmtree(folder, ignore_errors=True)
-  if wrong := [one for one in said[:4] if one]: sys.exit("\n".join(f"FAULT {one}" for one in wrong))
-  if missed := [f"NOT SEEN: {law}: {got}" for (law, *_), got in zip(PLANTS, said[4:]) if law not in (got or "")]: sys.exit("\n".join(missed))
+  if wrong := [one for one in said[:sound] if one]: sys.exit("\n".join(f"FAULT {one}" for one in wrong))
+  if missed := [f"NOT SEEN: {law}: {got}" for (law, *_), got in zip(PLANTS, said[sound:]) if law not in (got or "")]: sys.exit("\n".join(missed))
   print(f"each law holds, and {len(PLANTS)} planted faults are seen")
 
 if __name__ == "__main__": main()

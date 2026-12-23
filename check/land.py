@@ -1,4 +1,4 @@
-"""land.py 'TITLE' PATH... | BRANCH... | --after [--long] | --look [BRANCH...]: the one way into main. With a title it commits these paths of the main folder as they stand at this moment and lands them, and nothing else that is open there: so all who write share that folder. It merges the branches in a tree of its own, builds them there and moves main. A landing waits for no check, and names each open branch that it put in conflict.
+"""land.py 'TITLE' PATH... | BRANCH... | --after [--long] | --look [BRANCH...]: the one way into main. With a title it commits these paths of the main folder as they stand at this moment and lands them, and nothing else that is open there: so all who write share that folder. Of `src/a.rs:12-20` it takes only the open changes at these lines, while another has open lines there. It merges the branches in a tree of its own, builds them there and moves main. A landing waits for no check, and names each open branch that it put in conflict.
 
 The program that it built is then target/ready/furb of the main folder: the newest that lives, and whole at each moment. A conflict or a build that fails moves nothing, and says where. When its daemon, its window or
 an answer does not come (check/lives.py), or its window is slower on the session of this folder than the one before (check/judged.py), main has moved and target/ready stays on the build of before: it says so with the fault and its owner, and exits 1.
@@ -14,6 +14,7 @@ changed since it last held on main: the owner of that repairs it. When all hold 
 import ast, fcntl, filecmp, os, pathlib, re, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
+import parts
 from kills import TMP
 
 ROOT, TREE = pathlib.Path(__file__).resolve().parent.parent, TMP / "furb-v2-land"
@@ -67,7 +68,7 @@ def taken(title, paths):
   with tempfile.TemporaryDirectory() as own:
     env, base = {"GIT_INDEX_FILE": f"{own}/index"}, must("git", "rev-parse", "main", at=ROOT)
     must("git", "read-tree", base, at=ROOT, **env)
-    must("git", "add", "-A", "--", *names, at=ROOT, **env)
+    parts.put(names, ROOT, {**os.environ, **env})
     tree = must("git", "write-tree", at=ROOT, **env)
   if tree == must("git", "rev-parse", f"{base}^{{tree}}", at=ROOT): sys.exit("nothing to land: main holds these paths as they stand")
   return must("git", "commit-tree", tree, "-p", base, "-m", title, at=ROOT)

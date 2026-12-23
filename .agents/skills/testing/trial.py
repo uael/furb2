@@ -5,6 +5,8 @@ Run a command on main with your files over it, and with no open edit of anybody 
 
   cargo xtask try crates/furb-session check/cases/slow.py -- python3 check/breaks.py slow
         the last commit with your open edits at these paths alone, as a landing of them would be. A half-written line of another breaks nothing here
+  cargo xtask try crates/furb crates/furb-log/src/lib.rs:40-52 -- cargo xtask check slow
+        of that file only the open changes that touch these lines, since another has open lines there too. A landing takes the same words
   cargo xtask try --over $TMPDIR/draft -- uv run -q --no-project check/orders.py 60 7 --plants
         main with the files of a folder of yours over it, each at its path, as draft/text/engine.py: for a file that others play from the shared tree
         while yours is half done, or that holds an open edit of another. It says when main changed one of them since you made the folder
@@ -26,6 +28,9 @@ It finds by itself which furb the command plays: the newest that landed, or one 
 A copy is a folder try<n> of its own that the next call takes again, so a build after an edit takes seconds. Each call makes it anew from main and your files as they stand then: no work lives in it, and one that rests for hours goes.
 It gives the exit code of the command."""
 import argparse, concurrent.futures, contextlib, fcntl, itertools, os, pathlib, shutil, subprocess, sys, tempfile, time
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "check"))
+import parts
 
 DRAWN = ["check/orders.py", "text", "interpreter", "kits"]
 RUST = ["crates", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo"]  # all that a build of furb reads
@@ -49,7 +54,7 @@ def together(revs):
 
 def stands(tree, words=(), without=(), over=None):
   """The commit to play: these revisions, or the last one with what is open in this tree, at these paths alone when some are named, and the files of a folder over it. It touches no file and no index there."""
-  known = lambda word: (tree / word).exists() or git("ls-files", "--", word, at=tree)  # a file that you took away is a path too
+  known = lambda word: (tree / (name := parts.part(word)[0])).exists() or git("ls-files", "--", name, at=tree)  # a file that you took away is a path too
   paths = [os.path.relpath(pathlib.Path(word).absolute(), tree) for word in words if known(word)]
   revs = [word for word in words if not known(word)]
   if revs and (paths or without or over): sys.exit(f"name paths or revisions, and not both: {' '.join(revs)} is no path here")
@@ -57,7 +62,7 @@ def stands(tree, words=(), without=(), over=None):
   with tempfile.TemporaryDirectory() as own:
     env = {"GIT_INDEX_FILE": f"{own}/index"}
     git("read-tree", "HEAD", at=tree, **env)
-    if paths or not over: git("add", "-A", "--", *(paths or ["."]), at=tree, **env)
+    if paths or not over: parts.put(paths or ["."], tree, {**{k: v for k, v in os.environ.items() if k[:4] != "GIT_"}, **env})
     if over:
       over = pathlib.Path(over).resolve()
       for file in (file for file in over.rglob("*") if file.is_file()):
@@ -67,7 +72,7 @@ def stands(tree, words=(), without=(), over=None):
         if news := git("log", f"--since={int(made)}", "--format=%h %s", "--", name, at=tree).splitlines(): print(f"main changed {name} since you made {over.name}, so take that in before you land: {news[0][:120]}", file=sys.stderr, flush=True)
     open_ = git("diff", "--cached", "--name-only", "--no-renames", "HEAD", at=tree, **env).split("\n")[:-1]
     if same := [path for path in without if path not in open_]: sys.exit(f"nothing is changed in {', '.join(same)}. The open changes are {', '.join(open_) or 'none'}")
-    for path in paths:
+    for path in (parts.part(path)[0] for path in paths):
       if path != "." and not any(name == path or name.startswith(path + "/") for name in open_): print(f"{path} has no open edit, so it is as the last commit has it", file=sys.stderr, flush=True)
     if without: git("reset", "-q", "HEAD", "--", *without, at=tree, **env)
     return git("commit-tree", git("write-tree", at=tree, **env).strip(), "-p", "HEAD", "-m", "to look at", at=tree).strip()
