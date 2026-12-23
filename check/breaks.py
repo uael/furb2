@@ -890,7 +890,13 @@ def halts(s):
   s.until("way back", 30, lambda: s.said("back", "kid", calls=False))
   law(s.answer(s.ask("c", "answer(3)", to="kid"), "kid") == 3, "after the way back the agent says", s.said("answer", "kid"))
   law(not any(name.startswith("bash") for of, name in s.calls() if of == "kid"), "what it left still runs", s.calls())
-  s.send({"key": "end", "to": "main", "stop": id}); s.rest(); s.again()
+  s.send({"key": "end", "to": "main", "stop": id})
+  def asked():
+    """main has no answer for kid, and nothing waits for the whole, so a person is asked and nobody else."""
+    [of] = {said[1] for said in s.said("ask", calls=False) if said[5] == "kid"}
+    return s.calls() == [("main", said[1]) for said in s.said("ask") if said[2] == "@people" and said[4].startswith(f"{of} cannot go on")]
+  s.until("one question to the people", 20, lambda: s.said("ask", calls=False)[-1][5] == "kid" and asked()); time.sleep(1); law(asked(), "after the question there runs", s.calls())
+  s.again()
   law(s.answer(s.ask("d", "answer(4)", to="kid"), "kid") == 4, "after a start it says", s.said("answer", "kid"))
 
 @case
