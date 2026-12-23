@@ -711,6 +711,25 @@ def forgets(s):
   law(asks()[3] > 0, "after a start the model was asked with nothing of what its provider has", asks()[:4])
 
 @case
+def long(s):
+  """The middle of a long message was cut out of what an agent reads, and nothing gave it back."""
+  middle = "\n".join(f"{n:05d} fine" for n in range(9000)).replace("04500 fine", "04500 needle")
+  [got] = s.send({"key": "m", "to": "main", "say": middle})
+  id = s.ask("a", """at = next(re.search(r'agent:\\S+/\\d+', t[1])[0] for t in history + inbox if 'characters hidden' in t[1])
+gone = bash('seq 1 9000; exit 0')
+await bash('while ! test -f go; do sleep 0.01; done')
+bad = []
+for path in 'agent:main/99999', 'agent:main/0', 'agent:none/1':
+  try: await read(path)
+  except Refused as why: bad.append(str(why))
+log = await read(at)
+answer([len(log), log.path, [r for r in log.lines if 'needle' in r], len(bad)])""")
+  (s.work / "go").touch()
+  law(s.answer(id) == [len(middle), f"agent:main/{got['row']}", ["04500 needle"], 3], "the agent finds", s.said("answer"))
+  id = s.ask("b", "bash('seq 1 9000')", "at = next(re.search(r'agent:\\S+/\\d+', t[1])[0] for t in history[::-1] + inbox if t[0].startswith('bash') and 'characters hidden' in t[1])\nanswer((await read(at)).lines[4499])")
+  law(s.answer(id) == "4500", "of an output that nobody awaited the agent finds", s.said("answer"))
+
+@case
 def far(s):
   """A home whose path is too long for a socket ended the daemon, and nobody was told why."""
   env = {**s.env, "FURB_HOME": str(s.folder / ("deep" * 25))}
