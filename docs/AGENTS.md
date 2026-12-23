@@ -49,7 +49,7 @@ The expert `stories` owns this folder. Load the skill `stories` before you chang
 5. It is made in itself, by agents who find its faults before he does.
 6. It costs less than any other for the same work, with any model.
 
-**The bet.** A model that writes programs and keeps them needs fewer replies, and its rules are code that it can read. When real tasks show otherwise, `cheaper` and `self-aware` fall first, and then the design moves.
+**The bet.** A model that writes programs and keeps them needs fewer replies, and its rules are code that it can read. So a smaller model here solves as many real tasks as a stronger one in its own harness. When real tasks show otherwise, `cheaper` and `self-aware` fall first, and then the design moves.
 
 **The road.** First one person leaves what he used before and lives here. Then it is a joy to use, and somebody new sees why within two minutes. Then more people and more places. Each step stands on the one before: a second person in a room that loses work is no gain.
 
