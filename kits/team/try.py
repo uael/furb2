@@ -61,6 +61,12 @@ def wide(room):
   for row in log.read_text().split(): now += 1 if row == "+" else -1; most = max(most, now)
   if most != 4: return f"{most} ran at once"
 
+def single(room):
+  """One place stays one, also while the processor has room: some work must never meet another one."""
+  room.idle(90); log = room.at / "../log"
+  for run in [room.begin("heavy", 600, 1, command=f"echo + >> {log}; sleep .5; echo - >> {log}") for _ in range(3)]: run.communicate(timeout=20)
+  if (said := log.read_text().split()) != ["+", "-"] * 3: return f"they ran as {said}"
+
 def short(room):
   """While memory is short, two places take one command at a time, and all of them still run."""
   if sys.platform != "darwin": return
@@ -107,7 +113,8 @@ PLANTS = [  # the case that must see it, what is wrong, the text and what stands
   (places, "the short one waits behind", "1 + (most > 120)", "1"),
   (places, "more begin while the processor is busy", "idle() >= FREE", "idle() >= 0"),
   (wide, "no more begin while the processor is free", "idle() >= FREE", "idle() > 1"),
-  (wide, "no bound on how many begin while it is free", "range(places, 2 * places)", "range(places, 3 * places)"),
+  (wide, "no bound on how many begin while it is free", "range(places, most)", "range(places, most + places)"),
+  (single, "one place becomes two while the processor is free", "places * 2 if places > 1 else 1", "places * 2"),
   (short, "a second one begins while memory is short", "return None in spots", "return False"),
   (short, "none begins while memory is short", "return None in spots", "return True"),
   (crowd, "one that takes its place ends the look of another", "with contextlib.suppress(FileNotFoundError):", "with contextlib.nullcontext(time.sleep(.02)):"),
@@ -127,7 +134,7 @@ def play(case, text):
 
 def main():
   text, bad = (HERE / "team.py").read_text(), 0
-  cases = [one for one in (places, wide, short, crowd, bound, loudest, quality) if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
+  cases = [one for one in (places, wide, single, short, crowd, bound, loudest, quality) if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
   holds = []
   for case in cases:
     why = play(case, text); bad += bool(why); holds += [case] * (not why)

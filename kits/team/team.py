@@ -78,16 +78,16 @@ def idle():
 
 @contextlib.contextmanager
 def place(places, rank, who, what):
-  """Hold one of the places. The lowest rank goes first, then who came first. While the processor has room there are twice as many: the first that waits looks, and the next one looks again once that one runs."""
+  """Hold one of the places. The lowest rank goes first, then who came first. While the processor has room there are twice as many, but one alone stays one, since who asks for that wants no two at once: the first that waits looks, and the next one looks again once that one runs."""
   if os.environ.get("TEAM_PLACE") == str(OWN): yield 0; return  # its parent holds one of this repository
   me = [rank, time.time(), os.getpid()], OWN / f"{os.getpid()}.waits"
   (new := me[1].with_suffix(".new")).write_text(json.dumps(me[0]))
-  mine, spot, told = held(new), None, False
+  mine, spot, told, most = held(new), None, False, places * 2 if places > 1 else 1
   new.rename(me[1])  # it is locked before others see it, since they take one with no lock for that of a process that died
   while not spot:
-    if not ahead(me) and not tight(2 * places):
+    if not ahead(me) and not tight(most):
       spot = next(filter(None, (held(OWN / f"place{n}") for n in range(places))), None)
-      if not spot and told and idle() >= FREE: spot = next(filter(None, (held(OWN / f"place{n}") for n in range(places, 2 * places))), None)
+      if not spot and told and most > places and idle() >= FREE: spot = next(filter(None, (held(OWN / f"place{n}") for n in range(places, most))), None)
     if spot: break
     if not told: print("[waits for a place: other heavy commands run]", flush=True)
     told = True
