@@ -11,7 +11,7 @@ workspace = true
 compio = { workspace = true }
 futures-util = { workspace = true, features = ["async-await-macro"] }
 puns = { workspace = true }
-rustix = { workspace = true }
+rustix = { workspace = true, features = ["fs"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }

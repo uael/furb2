@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
 """try.py: does mcp.py speak with a server as it should? This file is the server too, over a pipe and at an address. Each case has a planted fault."""
+# /// script
+# [tool.furb.mcp]
+# when = "after"
+# reads = ["kits/mcp"]
+# ///
 import http.server, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor
 

@@ -3,6 +3,11 @@
 
 Run it with no argument. It also runs the cases on copies with a planted fault, each of which must fail.
 """
+# /// script
+# [tool.furb.acp]
+# when = "after"
+# reads = ["kits/acp"]
+# ///
 import json, os, signal, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 

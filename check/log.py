@@ -4,6 +4,10 @@
 
 Each row has its number, its time, the seconds since the row before, and its words. "!!" marks what failed: a program that
 raised, a call that ended with a fault, a row that was cut. The last lines name each open call with its age. It writes nothing."""
+# /// script
+# requires-python = "==3.14.*"
+# [tool.furb]  # no check: a person or a program calls it
+# ///
 import argparse, json, pathlib, re, sqlite3, time
 
 

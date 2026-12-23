@@ -1,4 +1,9 @@
 """Runs store.py on repositories of git in a folder of its own, with no network. Each case must hold, and each planted fault must break its case."""
+# /// script
+# [tool.furb.store]
+# when = "after"
+# reads = ["kits/store"]
+# ///
 import fcntl, os, pathlib, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 

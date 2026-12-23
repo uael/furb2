@@ -1,6 +1,12 @@
 """Installs, renews and takes away a kit in an open session of a real daemon, by the commands that a person gives. Its model is a script.
 
 Run it after a build of furb. It plays the same again on copies of the kit with a planted fault, each of which must be seen."""
+# /// script
+# [tool.furb.install]
+# when = "after"
+# builds = true
+# reads = ["kits/store"]
+# ///
 import pathlib, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 

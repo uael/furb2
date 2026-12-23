@@ -1,4 +1,4 @@
-"""store: `/install owner/repo` brings a kit from a repository of its own, `/upgrade` takes its newest commit and `/uninstall` lets it go."""
+"""store: kits from repositories, by /install owner/repo, /upgrade and /uninstall."""
 
 # What follows is in no text that you read at your start. await read("furb:kits/store/agent.py", span()) shows it.
 import shlex

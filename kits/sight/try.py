@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
 """try.py: does see.py put an image where a model finds it, small enough? The images are made here, and each case has a planted fault."""
+# /// script
+# [tool.furb.sight]
+# when = "after"
+# reads = ["kits/sight"]
+# ///
 import hashlib, os, re, struct, subprocess, sys, tempfile, zlib
 from concurrent.futures import ThreadPoolExecutor
 

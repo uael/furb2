@@ -3,6 +3,11 @@
 
 Run it with no argument. It also runs each case that a planted fault concerns on a copy with that fault, which must fail.
 """
+# /// script
+# [tool.furb.codex]
+# when = "after"
+# reads = ["kits/codex"]
+# ///
 import base64, fcntl, http.server, json, os, re, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
 from concurrent.futures import ProcessPoolExecutor
 

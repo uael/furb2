@@ -5,6 +5,12 @@ Run it with no argument, after a build of furb. It also runs the cases on copies
 Name cases to run those alone, with the faults that they see.
 With --tck FOLDER it runs the official kit of the protocol, a clone of agentclientprotocol/acp-tck, in some 3 minutes. More words go to that kit.
 """
+# /// script
+# [tool.furb.editor]
+# when = "after"
+# builds = true
+# reads = ["kits/acp"]
+# ///
 import concurrent.futures, json, os, queue, shutil, signal, socket, subprocess, sys, tempfile, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))

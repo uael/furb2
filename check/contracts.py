@@ -12,6 +12,13 @@ A contract is the lib.rs of a crate, and the file of each `pub mod` in one. Thes
 
 `unused` compares names alone, so it misses an item whose name another crate uses for another thing.
 Each rule has a planted fault that it must see, and a good crate in which it must see none. It exits 1 on a fault."""
+# /// script
+# requires-python = "==3.14.*"
+# dependencies = ["tree-sitter", "tree-sitter-rust"]
+# [tool.furb.contracts]
+# when = "change"
+# reads = ["crates"]
+# ///
 import pathlib, sys
 import tree_sitter, tree_sitter_rust
 

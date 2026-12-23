@@ -3,6 +3,11 @@
 
 Each case has the lines that must come out, and a fault that is planted in a copy of the program and that the case must see.
 """
+# /// script
+# [tool.furb.claude]
+# when = "after"
+# reads = []
+# ///
 import base64, glob, hashlib, json, os, re, signal, subprocess, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -12,7 +17,7 @@ USED = {'input_tokens': 4, 'cache_read_input_tokens': 900, 'cache_creation_input
 DONE = {'done': {'used': 1000, 'read': 900, 'written': 90, 'new': 4, 'out': 6, 'window': 200000, 'keeps': 300}}
 # What Claude Code 2.1.354 says, and the status beside it.
 WORDS = {
-  'too long': ('Ask is too long', None),
+  'too long': ('Prompt is too long', None),
   'no model': ("There's an issue with the selected model (x). It may not exist or you may not have access to it.", 404),
   'refused connection': ('API Error: Connection refused \u2014 a firewall or proxy may be blocking it (ECONNREFUSED)', None),
   'busy': ('API Error: 529', 529),
