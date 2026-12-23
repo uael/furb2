@@ -2,6 +2,7 @@ def unlogged(s):
   """A log that is gone beside the jobs that it named gave the output of an old command to a new one, which never ran."""
   s.answer(s.ask("a", "answer((await bash('echo old')).strip())")); s.rest(); s.end()
   logs = {one: one.read_bytes() for one in (s.place / "main").glob("log*")}
+  shutil.move(s.place / "main/spares", s.folder / "spares")  # with a spare it goes on, as the case spare holds
   for one in logs: one.unlink()
   s.start()
   s.until("why it does not begin", 20, lambda: s.daemon.poll() is not None)
