@@ -284,11 +284,12 @@ def talked(i):
     if open_: return column("", box(column(text(*names_, *about, right=[*mark, (" ▾", "faint")], cut=True, on=f"more {i.key}"), markdown(said)), edge="none", left=2, inset=2))
     return column(None if i.key in stacked() else "", box(text(*names_, ("  " + short(said, 400), "dim"), lead=("▸ ", "faint"), right=[("  ", ""), *mark], cut=True, on=f"more {i.key}"), edge="none", left=2, inset=2))
   if not person: return column("", box(column(head, markdown(i.text)), edge="none", left=2, inset=2))
-  said, rest, wide = i.text, i.text.count("\n") - 11, folds.get(i.key)
+  said, wide = with_chips(i.text), folds.get(i.key)
+  rest = said.count("\n") - 11
   more = text(("show less" if wide else f"… {rest:,} more lines", "dim"), on=f"more {i.key}", cut=True) if rest >= 30 else None
   if more and not wide: said = "\n".join(said.split("\n", 12)[:12])
   body = text(*([(said, "bold")] if getattr(i, "plain", False) else inline(said)), right=None if head else mark, measure=READS) if getattr(i, "plain", False) or "\n" not in said else ended(markdown(said), [] if head else mark)
-  return column("" if i is not (items or sending or [i])[0] else None, plate(column(head, body, more), "fill", edge="bar", style="you" if mine else "dim"))
+  return dressed(column("" if i is not (items or sending or [i])[0] else None, plate(column(head, body, more), "fill", edge="bar", style="you" if mine else "dim")), i)
 
 folds = state("folds")
 
@@ -1076,7 +1077,7 @@ def types_(said):
 def enter():
   if a := turned():
     if not draft.text and (now.pick < 0 or not picks(a) and a.words[1] != "None"): return notice("choose one first" if picks(a) else "type the answer first", "warn", 4)
-    try: answer(a, picks(a)[now.pick][1] if picks(a) and not draft.text else meant(a, draft.text))
+    try: answer(a, picks(a)[now.pick][1] if picks(a) and not draft.text else meant(a, whole(draft.text)))
     except ValueError as why: return notice(str(why), "warn")
     return fill("")
   got, at = found(), word()
@@ -1084,7 +1085,7 @@ def enter():
     name = got[now.pick % len(got)][0]
     tab()
     if at[0] != "/" or any(w["must"] for w in usage()[name][0]): return
-  said = draft.text.strip()
+  said = whole(draft.text).strip()
   if not said: return
   if said[0] == "@" and said[1:] in agents: go(said[1:]); return fill("")  # a name alone goes to its view
   if draft.text[:draft.caret].endswith("\\"): return change(draft.caret - 1, draft.caret, "\n")
@@ -1137,7 +1138,7 @@ def _(): change(draft.caret, (draft.text + "\n").find("\n", draft.caret))
 
 def older(step):
   """Go through what was said before. What was being typed waits at its end."""
-  if not draft.back: draft.held = draft.text
+  if not draft.back: draft.held = whole(draft.text)
   back = min(max(draft.back + step, 0), len(past.said))
   if back != draft.back: fill(past.said[-back] if back else draft.held)
   draft.back = back

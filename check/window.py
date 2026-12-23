@@ -381,16 +381,27 @@ def pasted(w):
   w.type("\x1b[200~" + "\n".join(f"row **{n}** of a paste" for n in range(5000)) + "\x1b[201~")
   w.until("pasted|5,?000|4999")
   w.type("\r")
-  w.until("4,988 more lines")
   w.until("heard")
   took = []
   for n in range(12): w.type("x"); took.append(w.until("x" * (n + 1)))
   took.sort()
   print(f"    a key beside a paste of 5,000 lines: {took[6] * 1000:.1f} ms at the median, {took[-1] * 1000:.1f} ms at most")
   assert took[6] < 0.05, took
-  at = next(n for n, line in enumerate(w.text().splitlines()) if "4,988 more lines" in line)
-  w.type(f"\x1b[<0;12;{at + 1}M\x1b[<0;12;{at + 1}m")
-  w.until("row 12 of a paste")  # it opens downward from the row that he pressed
+  at = next(n for n, line in enumerate(w.text().splitlines()) if "5,000\u00a0lines" in line)
+  w.type(f"\x1b[<0;8;{at + 1}M\x1b[<0;8;{at + 1}m")
+  w.until("row ..12.. of a paste")  # it opens downward from the row that he pressed
+
+def chips(w):
+  """A long paste, a picture and a file each stand as one thing at their place in the draft, one delete takes one, and what is sent holds them whole."""
+  (w.room / "some_file.txt").write_text("")
+  w.until("to main +script"); w.type("see \x1b[200~" + "\n".join(f"line {n}" for n in range(12)) + "\x1b[201~"); w.until("see ≡.12.lines")
+  w.type("\x1b[200~/tmp/a\\ shot.png\x1b[201~"); w.until("▣.image-1.png"); assert "line 7" not in w.text() and "shot.png" not in w.text(), w.text()
+  w.type("\x1b[200~/tmp/b.JPEG\x1b[201~"); w.until("▣.image-2.jpg"); w.type("\x7f\x7f"); w.rest(0.4); assert "image-2" not in w.text(), w.text()
+  w.type("and @some_f"); w.until("some_file.txt"); w.type("\toh"); w.until("some_file.txt oh"); w.rest(0.8); w.kill(); w.open(); w.until("some_file.txt oh"); w.type("\r"); w.until("heard")
+  [said] = [one for one in w.said() if "see" in one]
+  assert said == 'see <pasted lines="12">\n' + "\n".join(f"line {n}" for n in range(12)) + "\n</pasted> ![image-1.png](/tmp/a shot.png) and @some_file.txt oh", said
+  w.press(*w.find("12.lines")); w.until("┃ +line 7 *$|┃ +line 7\\b")
+  w.type("\x1b[A"); w.until("(?s)≡.12.lines.*≡.12.lines")  # what comes back has its chips again
 
 def widget(w):
   """A widget of a kit shows in the open window soon after its file, a fault of it stays its own, and the draft and the caret stay."""
@@ -1059,6 +1070,7 @@ def model(w):
 
 # A window with such a kit breaks the rule of the scenario, so the scenario must see it.
 PLANTS = {
+  "chips": '@key("paste")\ndef raw(said): one = state("draft"); one.text += said; one.caret = len(one.text)\n',
   "pictures": '@wrap("screen")\ndef _(page): painted.clear(); return page\n',
   "paused": '@widget("top")\ndef silent(): return text("furb", right=("to main   script", "dim"))\n',
   "lands": "",  # it gives the program another time
@@ -1144,7 +1156,7 @@ say("It is gone")''',
   "tells": 'for what in "paint", "dry", "sell":\n  await bash("sleep 1")\n  say(f"got {await ask(bool, f"Shall I {what} it?", to="@people")}")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (paused, homed, tilde, draft, palette, once, speaks, promises, keys, scrolls, pasted, widget, sizes, effort, asks, tells, pictures, signs, people, side, context, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer, lands, trial, model, agent)}
+SCENARIOS = {f.__name__: f for f in (paused, homed, tilde, draft, palette, once, speaks, promises, keys, scrolls, pasted, chips, widget, sizes, effort, asks, tells, pictures, signs, people, side, context, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer, lands, trial, model, agent)}
 for name, play in motion.SCENARIOS.items(): SCENARIOS[name], WORDS[name], PLANTS[name] = lambda w, play=play: play(w, FREE), motion.WORDS.get(name, 'say("heard")'), motion.PLANTS[name][1]
 BARE = {"asks"}  # what the core shows with no kit, where one shows it in its own way
 OWN = os.environ.get("KIT")  # the folder of a kit from elsewhere, as its link in ~/.furb/kits. It runs in each window here, and its own check is played
