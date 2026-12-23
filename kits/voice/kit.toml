@@ -14,9 +14,9 @@ about = "The port of the page, on this machine and in your Tailscale network"
 [settings.hearing]
 type = "text"
 default = "elevenlabs/scribe-v2"
-about = "The model of OpenRouter that writes down what you say. The key is that of kits.openrouter.key"
+about = "The model of OpenRouter that writes down what you say. Its key is that of openrouter in kits.openai.services, else the variable OPENROUTER_API_KEY"
 
 [settings.url]
 type = "text"
 default = ""
-about = "Another address than kits.openrouter.url for the two models of speech, such as that of a stand-in"
+about = "Another address than that of OpenRouter for the two models of speech, such as that of a stand-in"
