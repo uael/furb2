@@ -2,7 +2,7 @@
 
 use crate::{Birth, Fault, Log, Result, events::digested};
 use rusqlite::{Connection, OpenFlags, params};
-use std::{fs, io::{self, ErrorKind, Read as _}, path::{Path, PathBuf}, time::Duration};
+use std::{fs, io::{ErrorKind, Read as _}, path::{Path, PathBuf}, time::Duration};
 
 /// The version of the tables, as `user_version` of the file. A new table needs no new version, since each start makes the tables that
 /// are missing. Any other change takes the next one, with a step in [`open`] that brings an older log there, or says why none can.
@@ -75,9 +75,8 @@ fn ready(path: &Path) -> Result<Log> {
 
 /// Refuses a file that is no log of furb, and changes nothing in it.
 fn known(path: &Path) -> Result<()> {
-  let at = |why: io::Error| Fault(format!("{}: {why}", path.display()));
   let mut head = Vec::new();
-  fs::File::open(path).and_then(|file| file.take(72).read_to_end(&mut head)).map_err(at)?;
+  fs::File::open(path).and_then(|file| file.take(72).read_to_end(&mut head)).map_err(Fault::at(path))?;
   let id = match head.last_chunk() {
     Some(id) if head.len() == 72 && head.starts_with(SQLITE) => i32::from_be_bytes(*id),
     _ => return Err(refused(path, &format!("is no log of furb: it begins with {:?}", String::from_utf8_lossy(head.get(..head.len().min(24)).unwrap_or_default())))),
@@ -118,7 +117,7 @@ pub(crate) fn copy(db: &Connection, path: &Path, birth: Birth, row: Option<i64>)
   let source = db.path().filter(|_| busy == 0).map(PathBuf::from);
   whole(path, |new| {
     match &source {
-      Some(source) => fs::copy(source, new).map(drop).map_err(|why| Fault(format!("{}: {why}", new.display())))?,
+      Some(source) => fs::copy(source, new).map(drop).map_err(Fault::at(new))?,
       None => db.execute("vacuum into ?", [new.to_string_lossy()]).map(drop)?,
     }
     let Log { db: mut own } = ready(new)?;
@@ -138,8 +137,8 @@ pub(crate) fn copy(db: &Connection, path: &Path, birth: Birth, row: Option<i64>)
 fn whole(path: &Path, make: impl FnOnce(&Path) -> Result<Connection>) -> Result<()> {
   let new = path.with_extension("new");
   let gone = |end: &str| fs::remove_file(format!("{}{end}", new.display())).or_else(|why| if why.kind() == ErrorKind::NotFound { Ok(()) } else { Err(why) });
-  let fault = |why| Fault(format!("{}: {why}", new.display()));
-  ["", "-wal", "-shm"].into_iter().try_for_each(gone).map_err(fault)?;
+  let fault = Fault::at(&new);
+  ["", "-wal", "-shm"].into_iter().try_for_each(gone).map_err(&fault)?;
   make(&new)?.close().map_err(|(_, why)| why)?;
   fs::rename(&new, path).map_err(fault)
 }

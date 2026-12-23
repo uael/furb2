@@ -128,14 +128,14 @@ pub(crate) async fn run(task: Task) -> Done {
 async fn opened(from: Snapshot) -> Result<Opened> {
   let Snapshot { base, texts, interpreter, log, before, saves, mut clock, chance } = from;
   let by = interpreter.name().to_owned();
-  let (saved, past) = apart(move || Memory::load(&log, &by, before).map_err(|why| why.to_string())).await.map_err(Fault::Refused)?;
+  let (saved, past) = apart(move || Memory::load(&log, &by, before).map_err(|why| why.to_string())).await.map_err(Fault)?;
   let mut sandbox = Box::new(interpreter.open(&Start { memory: saved.as_ref(), snapshot: &base, texts: &texts, chance }).await?);
   // A save takes the pages that differ from the file, and each one when that file is not surely this memory.
   let prints = if saved.is_some() && !saves { prints(sandbox.memory()) } else { Vec::new() };
   for event in past {
-    let stuck = |what| Fault::Refused(format!("row {0} of its past {what}. /back {0} goes on from before it, and what came since is set aside", event.row));
+    let stuck = |what| Fault(format!("row {0} of its past {what}. /back {0} goes on from before it, and what came since is set aside", event.row));
     sandbox.step(event.at, event.row, event.said.as_bytes()).await.map_err(|why| stuck(format!("does not run again: {why:?}")))?;
-    let said = sandbox.said().map_err(|why| Fault::Refused(format!("{why:?}")))?;
+    let said = sandbox.said().map_err(|why| Fault(format!("{why:?}")))?;
     let calls: Vec<&RawValue> = serde_json::from_str(said.calls.get())?;
     if !calls.iter().map(|call| call.get()).eq(event.calls.iter().map(String::as_str)) {
       let now: Vec<&str> = calls.iter().map(|call| call.get()).collect();

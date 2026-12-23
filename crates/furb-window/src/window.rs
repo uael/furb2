@@ -11,7 +11,7 @@ use crate::{Fault, Here, Result, arena::Arena, far::{self, PING}, tree::Tree};
 use bumpalo::Bump;
 use furb_config::{Config, Known, Mark, Shipped, stamp};
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
-use furb_machine::files;
+use furb_machine::{files, held, now};
 use futures_executor::block_on;
 use draw::{Painter, still};
 use lines::Lines;
@@ -20,7 +20,7 @@ use sent::Sent;
 use rustix::{event::{PollFd, PollFlags, Timespec, poll}, io::Errno};
 use serde::Serialize;
 use serde_json::{Value, json, value::{RawValue, to_raw_value}};
-use std::{collections::BTreeMap, env, ffi::OsStr, fmt::{self, Write as _}, fs, io::{self, Write as _}, mem, os::unix::process::CommandExt as _, path::{Path, PathBuf}, process::{self, Command}, time::{Duration, SystemTime, UNIX_EPOCH}};
+use std::{collections::BTreeMap, env, ffi::OsStr, fmt::{self, Write as _}, fs, io::{self, Write as _}, mem, os::unix::process::CommandExt as _, path::{Path, PathBuf}, process::{self, Command}, time::{Duration, SystemTime}};
 use term::{Input, Term};
 
 /// How often it looks for a new text of a widget, and for the size of a terminal that does not tell it.
@@ -172,16 +172,10 @@ struct Window<'a> {
   build: Option<SystemTime>,
 }
 
-#[expect(clippy::disallowed_methods, reason = "the one place where a window reads the clock")]
-fn now() -> f64 {
-  SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |since| since.as_secs_f64())
-}
-
 impl Slot {
   /// Take a slot that no other window holds.
   fn take(folder: &Path, name: &str) -> Option<Self> {
-    let lock = fs::OpenOptions::new().create(true).truncate(false).write(true).open(folder.join(format!("window.{name}.lock"))).ok()?;
-    lock.try_lock().ok()?;
+    let lock = held(&folder.join(format!("window.{name}.lock"))).ok()??;
     Some(Self { name: name.to_owned(), path: folder.join(format!("window.{name}.json")), _lock: lock })
   }
 
@@ -212,7 +206,7 @@ impl Slot {
     let mut free = names.iter().filter_map(|(_, name)| Self::take(folder, name));
     let (own, mut state) = if let Some(own) = free.next() { let state = own.read(); (own, state) } else {
       let own = (1..=names.len() + 64).map(|n| n.to_string()).filter(|name| names.iter().all(|(_, known)| known != name)).find_map(|name| Self::take(folder, &name));
-      let own = own.ok_or_else(|| Fault::Refused(format!("no window can keep its draft in {}", folder.display())))?;
+      let own = own.ok_or_else(|| Fault(format!("no window can keep its draft in {}", folder.display())))?;
       let mut state = latest.and_then(|path| fs::read(path).ok()).and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or(Value::Null);
       if let Some(all) = state.as_object_mut() {
         all.retain(|name, _| name != DRAFT && name != SENT);
@@ -292,7 +286,7 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let (texts, stamps) = texts(here, &config)?;
   let mut link = Link::Down { next: 0.0 };
   if let Some(far) = here.far {
-    writeln!(io::stderr(), "furb: reaching {far}").map_err(|why| Fault::File("the terminal".to_owned(), why))?;
+    writeln!(io::stderr(), "furb: reaching {far}").map_err(Fault::at("the terminal"))?;
     let (stream, by) = far::enter(here)?;
     link = Link::Up { lines: Lines::of(stream).map_err(Fault::at(&here.site.session))?, by };
   }
@@ -303,7 +297,7 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let (slot, sent, old) = Slot::open(&here.site.session)?;
   let id = format!("{:x}{:x}", process::id(), now().to_bits() >> 12);
   let size = term.size();
-  let program = env::current_exe().map_err(Fault::at(Path::new("furb")))?;
+  let program = env::current_exe().map_err(Fault::at("furb"))?;
   let build = built(&program);
   let mut window = Window {
     here, interpreter, sandbox, texts, config, stamps, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: String::new(), due: f64::INFINITY,
@@ -334,7 +328,7 @@ fn only(text: &str, fits: impl Fn(char) -> bool) -> impl fmt::Display {
 /// Go on as the build that stands there now. The state of the widgets stands on the disk, so the draft goes over.
 #[expect(clippy::disallowed_methods, reason = "it takes the place of this process, so nothing waits")]
 fn again(slot: &str) -> Result<()> {
-  let program = env::current_exe().map_err(Fault::at(Path::new("furb")))?;
+  let program = env::current_exe().map_err(Fault::at("furb"))?;
   Err(Fault::at(&program)(Command::new(&program).args(env::args_os().skip(1)).env(SLOT, slot).exec()))
 }
 
@@ -439,7 +433,7 @@ impl Window<'_> {
     if let Some((_, at)) = &self.later {
       due = due.min(*at);
     }
-    let wait = Timespec::try_from(Duration::from_secs_f64((due - now).clamp(0.0, 1.0))).map_err(|why| Fault::Refused(why.to_string()))?;
+    let wait = Timespec::try_from(Duration::from_secs_f64((due - now).clamp(0.0, 1.0))).map_err(|why| Fault(why.to_string()))?;
     let mut both = arena.all([PollFd::new(self.term.stdin(), PollFlags::IN)]);
     if let Link::Up { lines, .. } = &self.link {
       both.push(lines.waits());
@@ -447,7 +441,7 @@ impl Window<'_> {
     both.extend(self.programs.values().map(|one| one.lines.waits()));
     match poll(&mut both, Some(&wait)) {
       Ok(_) | Err(Errno::INTR) => {}
-      Err(why) => return Err(Fault::File("the terminal".to_owned(), why.into())),
+      Err(why) => return Err(Fault::at("the terminal")(why)),
     }
     let mut ready = both.iter().map(|one| !one.revents().is_empty());
     let (key, line) = (ready.next() == Some(true), ready.next() == Some(true));
@@ -745,7 +739,7 @@ impl Window<'_> {
       return self.again(&format!("window.py of {guilty} computed too long, so it is off until its text changes: {why}"));
     }
     if self.faults >= FAULTS {
-      return Err(Fault::Refused(format!("the window failed {FAULTS} times in a row: {why}")));
+      return Err(Fault(format!("the window failed {FAULTS} times in a row: {why}")));
     }
     self.again(&format!("the window failed and began again: {}", why.lines().last().unwrap_or_default()))
   }
@@ -822,7 +816,7 @@ impl Window<'_> {
   /// Start a program of a kit beside this window.
   fn start(&self, asked: Tree<'_>) -> Result<Program> {
     let (Here { shipped, places, .. }, kit) = (self.here, asked.get("kit").text());
-    let program = self.config.trusts(shipped, &places.home, kit).map_err(Fault::Refused)?.folder.join(asked.get("file").text());
+    let program = self.config.trusts(shipped, &places.home, kit).map_err(Fault)?.folder.join(asked.get("file").text());
     Program::start(&program, asked.get("words"), &shipped.home.join("state").join(kit)).map_err(Fault::at(&program))
   }
 

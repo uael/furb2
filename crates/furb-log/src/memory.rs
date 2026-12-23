@@ -13,10 +13,6 @@ use std::{fs::{self, OpenOptions}, io::{self, ErrorKind}, os::unix::fs::FileExt 
 
 const PAGES: Kind = Kind { name: "pages", version: 1 };
 
-fn at(path: &Path) -> impl Fn(io::Error) -> Fault {
-  move |why| Fault(format!("{}: {why}", path.display()))
-}
-
 pub(crate) fn save(memory: &Memory, log: &Path) -> Result<()> {
   let (path, new) = (log.with_file_name("pages"), log.with_file_name("pages.new"));
   gone(&new)?;
@@ -24,10 +20,10 @@ pub(crate) fn save(memory: &Memory, log: &Path) -> Result<()> {
     match fs::copy(&path, &new) {
       // The other pages went with the file, so these are no memory.
       Err(why) if why.kind() == ErrorKind::NotFound => return Ok(()),
-      done => done.map_err(at(&path))?,
+      done => done.map_err(Fault::at(&path))?,
     };
   }
-  put(memory, &new).and_then(|()| fs::rename(&new, &path)).map_err(at(&new))
+  put(memory, &new).and_then(|()| fs::rename(&new, &path)).map_err(Fault::at(&new))
 }
 
 fn put(memory: &Memory, new: &Path) -> io::Result<()> {
@@ -47,7 +43,7 @@ fn put(memory: &Memory, new: &Path) -> io::Result<()> {
 pub(crate) fn load(log: &Path, by: &str, before: Option<i64>) -> Result<(Option<Kept>, Vec<Past>)> {
   let db = Connection::open_with_flags(log, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
   let path = log.with_file_name("pages");
-  let mut found = kept(&path, PAGES).map_err(at(&path))?.and_then(|file| Some((step(&file.note, by)?, file)));
+  let mut found = kept(&path, PAGES).map_err(Fault::at(&path))?.and_then(|file| Some((step(&file.note, by)?, file)));
   if let Some(((row, at), _)) = found {
     // An older log can have been put back, a copy can end before the step that its source saved, and the agent can have left that moment.
     let stands = db.prepare("select 1 from log where row = ? and at = ?")?.exists(params![row, at])?;
@@ -71,7 +67,7 @@ pub(crate) fn copy(log: &Path, to: &Path) -> Result<()> {
   let from = log.with_file_name("pages");
   match fs::hard_link(&from, to.with_file_name("pages")) {
     // A disk that has no links gives nothing.
-    Err(why) if !matches!(why.kind(), ErrorKind::NotFound | ErrorKind::Unsupported) => Err(at(&from)(why)),
+    Err(why) if !matches!(why.kind(), ErrorKind::NotFound | ErrorKind::Unsupported) => Err(Fault::at(&from)(why)),
     _ => Ok(()),
   }
 }
@@ -83,7 +79,7 @@ pub(crate) fn remove(log: &Path) -> Result<()> {
 
 fn gone(path: &Path) -> Result<()> {
   match fs::remove_file(path) {
-    Err(why) if why.kind() != ErrorKind::NotFound => Err(at(path)(why)),
+    Err(why) if why.kind() != ErrorKind::NotFound => Err(Fault::at(path)(why)),
     _ => Ok(()),
   }
 }

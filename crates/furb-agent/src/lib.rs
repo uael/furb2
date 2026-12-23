@@ -18,6 +18,8 @@
 //! time is a part of the event, and random numbers come from its row, its time and a number of the agent. A step that computes too long is
 //! cut after a count of instructions and by no clock, so it is cut at the same place again.
 
+pub use furb_machine::Fault;
+
 use furb_machine::files::Kept;
 use serde::Deserialize;
 use serde_json::value::RawValue;
@@ -45,11 +47,6 @@ pub struct Start<'a> {
 
 /// The living Python of one agent.
 pub struct Sandbox(sandbox::Sandbox);
-
-/// Why no interpreter or sandbox can be made, in words for a person.
-#[derive(Debug, thiserror::Error)]
-#[error("{0}")]
-pub struct Fault(String);
 
 /// What one step says. Each part is the text as it stands in the answer, so reading it copies nothing.
 #[derive(Clone, Copy, Debug, Deserialize)]

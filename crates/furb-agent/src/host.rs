@@ -1,6 +1,6 @@
 //! The compiled interpreter: how it is made, and how a sandbox is made from it.
 
-use crate::{Fault, Start, exports::{Exports, Host, linker}, fault::{at, interpreter, json}, sandbox::Sandbox};
+use crate::{Fault, Start, exports::{Exports, Host, linker}, fault::interpreter, sandbox::Sandbox};
 use furb_machine::files::{Kept, Kind, digest, keep, kept, replace};
 use rustix::mm::{MapFlags, ProtFlags, mmap};
 use std::{collections::HashMap, fs, path::Path, result, sync::Arc};
@@ -40,10 +40,10 @@ pub(crate) fn compile(folder: &Path, target: &str) -> Result<()> {
   config.target(target).map_err(interpreter)?;
   let engine = Engine::new(&config).map_err(interpreter)?;
   let wasm = folder.join("interpreter.wasm");
-  let bytes = fs::read(&wasm).map_err(at(&wasm))?;
+  let bytes = fs::read(&wasm).map_err(Fault::at(&wasm))?;
   let made = engine.precompile_module(&bytes).map_err(interpreter)?;
   let path = folder.join("interpreter.cwasm");
-  replace(&path, &made).map_err(at(&path))
+  replace(&path, &made).map_err(Fault::at(&path))
 }
 
 impl Interpreter {
@@ -55,7 +55,7 @@ impl Interpreter {
     config.cache(Some(Cache::new(kept).map_err(interpreter)?));
     let engine = Engine::new(&config).map_err(interpreter)?;
     let wasm = folder.join("interpreter.wasm");
-    let bytes = fs::read(&wasm).map_err(at(&wasm))?;
+    let bytes = fs::read(&wasm).map_err(Fault::at(&wasm))?;
     let mut name = digest(&bytes);
     name.truncate(12);
     let compiled = folder.join("interpreter.cwasm");
@@ -69,7 +69,7 @@ impl Interpreter {
     };
     let module = module.map_err(interpreter)?;
     let path = folder.join("library.json");
-    let library = Arc::new(serde_json::from_slice(&fs::read(&path).map_err(at(&path))?).map_err(json)?);
+    let library = Arc::new(serde_json::from_slice(&fs::read(&path).map_err(Fault::at(&path))?).map_err(Fault::at(&path))?);
     let pre = linker(&engine).map_err(interpreter)?.instantiate_pre(&module).map_err(interpreter)?;
     Ok(Self { engine, pre, library, fuel: FUEL, name })
   }
@@ -146,14 +146,14 @@ impl Interpreter {
       return Ok(sandbox);
     }
     let snapshot = self.boot(from.texts).await?;
-    keep(path, SNAPSHOT, &digest(&snapshot), &snapshot).map_err(at(path))?;
+    keep(path, SNAPSHOT, &digest(&snapshot), &snapshot).map_err(Fault::at(path))?;
     self.load(from).await?.ok_or_else(|| interpreter("a snapshot changed as soon as it was made"))
   }
 
   /// A sandbox from the snapshot of a file, or nothing when no snapshot stands there whole. Its note is the digest of the memory.
   async fn load(&self, from: &Start<'_>) -> Result<Option<Sandbox>> {
     let path = from.snapshot;
-    let Some(file) = kept(path, SNAPSHOT).map_err(at(path))?.filter(|file| file.size <= MOST) else { return Ok(None) };
+    let Some(file) = kept(path, SNAPSHOT).map_err(Fault::at(path))?.filter(|file| file.size <= MOST) else { return Ok(None) };
     let sandbox = self.mapped(&file, from.chance).await?;
     let whole = sandbox.memory().get(..file.size).is_some_and(|memory| digest(memory) == file.note);
     Ok(whole.then_some(sandbox))
