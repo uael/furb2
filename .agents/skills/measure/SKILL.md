@@ -14,3 +14,13 @@ description: Use before you measure, compare or speed up code, or claim that it 
 - Guard a number with a count in a test, such as allocations, bytes or queries. Seconds change with the load of the machine.
 - To take allocations away, run `uv run check/counts.py <path>`: it names each line that takes one. Look first for the borrow that makes the copy needless, then for a list that keeps its room. When a merge raises a count, find its new line before you move the bound.
 - An empty search does not prove that code is unused. Start from each entry point and from records of real use, and say what neither covers.
+## The bench against other harnesses
+
+`bench/bench.py` plays the same real tasks in furb, Claude Code, Pi, fx, opencode and goose, and `bench/runs.jsonl` holds each run. Its first lines say each command.
+
+- `play` with `--furb`, `--root` and `--label` for the program that you judge, then `table` and `verdict` with that label. `why`, `parts` and `turns` say where the tokens of one run went.
+- Compare harnesses only on the same tasks, several runs of each: one task alone moved by three times between two runs.
+- A judge counts only when `prepare` says that it holds: the known solution passes, and no change fails.
+- The token of a subscription goes only through the program of Claude, so opencode, goose and fx are compared on the cheap model alone.
+- The count that furb shows leaves out what a stopped reply wrote. The bench estimates it.
+- Start a long round as a process of its own: a round that ran inside a session was lost with that session. `finish` judges a run that was cut.

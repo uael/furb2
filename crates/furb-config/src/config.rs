@@ -560,6 +560,11 @@ impl Config {
     self.kits.iter().filter(|kit| self.runs(&kit.name))
   }
 
+  pub(crate) fn windows(&self, taken: &BTreeSet<String>) -> impl Iterator<Item = (&str, PathBuf)> {
+    let more = taken.iter().filter(|name| !self.runs(name)).filter_map(|name| self.wanted(name).ok());
+    self.running().chain(more).map(|kit| (kit.name.as_str(), kit.folder.join("window.py")))
+  }
+
   /// Each model that a kit answers for, who answers for it as the program of the kit says it, and why it cannot be used now when it cannot.
   pub(crate) fn models(&self, home: &Path, ask: impl Fn(&Kit, &Value) -> Value) -> Value {
     let lacks = |key: &Key| {
