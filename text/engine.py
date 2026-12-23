@@ -47,7 +47,8 @@ def span(lo=1, hi=-1):
 
 def grep(pattern, around=0):
   """Show the lines that a regular expression finds, with so many around each."""
-  return lambda rows: {m for n, row in enumerate(rows, 1) if re.search(pattern, row) for m in range(n - around, n + around + 1)}
+  find = re.compile(pattern).search
+  return lambda rows: {m for n, row in enumerate(rows, 1) if find(row) for m in range(n - around, n + around + 1)}
 
 def differs(old):
   """Show the lines that an older Text does not have."""
@@ -76,6 +77,7 @@ class Call(asyncio.Future):
 class Ask:
   """What you were asked. Its state alone says who acts next. The room never closes, and asks only on news."""
   why = who = ""
+  owed = False
   def __init__(self, id, answer_type, first_programs=(), asker=""):
     self.asker, self.id, self.answer_type, self.first_programs, self.ended = asker, id, answer_type, [*first_programs], []
     self.unread, self.called, self.loud, self.idle = id != "room", False, set(), 0
@@ -108,7 +110,10 @@ def bash(command, stdin="", timeout=600, ok=(0,), show=None):
     out = Out(f"$ {command[:80]}", got[1])
     out.code, out.whole = got[0], "".join(got[2:])
     if out.whole: to_inbox(out.path, f"It wrote over 1 MB, so your program has its two ends, and {out.whole} holds all of it")
-    if out.code not in (*ok, 141): raise Refused(f"exit {out.code}: {command[:200]}\n{shorten(out, 8000)}")
+    if out.code not in (*ok, 141):
+      why = Refused(f"exit {out.code}: {command[:200]}\n{shorten(out, 8000)}")
+      why.out = out
+      raise why
     return out
   return call("bash", command, stdin, timeout, me.cwd, made=made, show=show)
 
@@ -146,11 +151,11 @@ def end(p):
   del asks[p.id]
   for a in [*calls.values()]: a.by = hearer(a.by)
   room = asks["room"]
-  if p.called: room.called, room.unread, room.idle, room.why = True, True, 0, ""
+  if p.called: room.called, room.owed, room.unread, room.idle, room.why = True, True, True, 0, ""
 
 def stop(name):
   """End a program, a call, or an ask with all that runs for it, by name. All else goes on."""
-  if one := (running | calls).get(name := getattr(name, "id", name)): one.cancel()
+  if (name := getattr(name, "id", name)) in running | calls: _force(name)
   elif p := asks.get(name):
     send("stop", name)
     _halt(p)
@@ -161,6 +166,7 @@ def say(text, to="", about=""):
   In the room it is your answer: only a later print asks you again."""
   _new(p := asking.get(), text)
   if p and to[:1] in "@": p.loud.discard(program.get())
+  if p and to[:1] in "@": p.owed = False
   send("say", to, about, text)
   if not any(t[0] == program.get() and str(text) in t[1] for t in history): to_inbox("told", str(text))
 
@@ -175,7 +181,7 @@ def shorten(text, most=40000, row=0):
 
 def to_inbox(who, text, most=40000, row=0):
   """Put a text in your next turn."""
-  inbox.append([who, shorten(text, most, row)])
+  inbox.append([who, shorten(text, most, row).encode(errors="replace").decode()])
 
 def in_history(name):
   """Whether a part of that name stands in what you read."""
@@ -216,33 +222,17 @@ def receive(kind, *words):
       if to != "@people":
         p = asks.get(to) or asks["room"]
         p.unread, p.idle, p.why, p.called = True, 0, "", p.called or who[0] == "@"
+        p.owed |= who[0] == "@" and p.id == "room"
       to_inbox(who + " to @people" * (to == "@people") + (about and f" about {about}"), text, row=loop().row)
     case ["kit", name, code, *given]: _change(name, code, *given)
     case ["set", "model", value, *_] if "by" not in me.given: _take(value)  # a task keeps its model
     case ["command", who, line, *why]: _order(who, line, *why)
     case ["stop", id] if id in asks: _halt(asks[id])
-    case ["stop", id] if id in calls | running: stop(id)
+    case ["stop", id]: _force(id)
     case ["wrote", id, at, text] if id in calls: _write(calls[id], at, text)
     case ["done", id, value, error] if id in calls: finish(calls.pop(id), value, error)
   for f in hooks[kind]: start(f, *words)
   _offer()
-
-def finish(a, value, error=None):
-  a.heard |= bool(a._callbacks)
-  a.row = loop().row
-  try:
-    if error: raise Refused(error)
-    if a.made: value = a.made(value)
-    if a.show: a.space.run(value.show, a.show)
-    a.set_result(value)
-  except Exception as why: a.set_exception(why)
-  if a.parts: a.parts.put_nowait(None)
-  if a.by and a.before_reply: a.by.why = "" if a.by.called else error or ""
-  else: _new(a.by, a.what, "failed" if a.exception() else value)
-  if (a.exception() or not a.before_reply) and a.by:
-    a.by.ended.append(a)
-    _wake(a.by)
-  elif a.exception() and not a.heard: to_inbox(a.id, str(a.exception()))
 
 def _wake(p):
   """A call that ended is told once no program of its ask runs: one may await it."""
@@ -323,10 +313,31 @@ async def run(p, name, parts):
   if a := calls.get(name):
     a.said[1] = code
     a.cancel()
-  if p.loud: p.unread = True
+  if p.loud or p.owed and "(" in code and not p.live(calls): p.unread = True
   _wake(p)
 
 # What follows is in no text that you read at your start. await read("furb:text/engine.py", defined()) names it.
+
+def finish(a, value, error=None):
+  a.heard |= bool(a._callbacks)
+  a.row = loop().row
+  try:
+    if error: raise Refused(error)
+    seen = value = a.made(value) if a.made else value
+    a.set_result(value)
+  except Exception as why:
+    seen = getattr(why, "out", None)
+    a.set_exception(why)
+  if a.show and seen is not None:
+    try: a.space.run(seen.show, a.show)
+    except Exception as why: a.space.run(print, f"{a.id} ran, and what it gave stands in your program. Its show failed: {why!r}")
+  if a.parts: a.parts.put_nowait(None)
+  if a.by and a.before_reply: a.by.why = "" if a.by.called else error or ""
+  else: _new(a.by, a.what, "failed" if a.exception() else value)
+  if (a.exception() or not a.before_reply) and a.by:
+    a.by.ended.append(a)
+    _wake(a.by)
+  elif a.exception() and not a.heard: to_inbox(a.id, str(a.exception()))
 
 def talk(to, made=None, **line):
   """Say a line to an agent by its name, as each client of the session does, for what comes of it. The head of furb-protocol lists the lines: talk("judge", look="", past=0)."""
@@ -432,6 +443,13 @@ def _awaits(a):
   a.heard = True
   return a.result()
 
+def _force(name):
+  """Stop by name. A program that went on after a stop is let go at the next one, also when that names its ask, which is over by then."""
+  if name in calls: return calls[name].cancel()
+  for t in [t for t in running.values() if name in (t.id, t.by.id)]:
+    if t.cancelling() and t is not asyncio.current_task(): leave(f"{t.id} went on after it was stopped", lambda context, id=t.id: context.get(program) == id)
+    else: t.cancel()
+
 def _halt(p):
   """Stop all that runs for an ask, but no call that another one awaits."""
   for one in [x for x in (running | calls).values() if x.by is p and not (x.id in calls and _foreign(x, p))]: one.cancel()
@@ -456,13 +474,13 @@ def _picked(keep):
 
 def _leave(stay, text):
   """The one place where a past changes. What stands before the first part that goes is what a provider still has in its cache, so the text comes after it."""
+  send("forget", [t[0] for t in stay], text)
   own = {id(t) for t in stay}
   at = next((n for n, t in enumerate(history) if id(t) not in own), len(history))
   history[at:] = [["past", text]] + [t for t in history[at:] if id(t) in own]
   me.used = 0
   for k, a in [*names.items()]:
     if isinstance(a, Call) and a.id == k and a.done() and not in_history(k): del names[k]  # its result goes with its name
-  send("forget", [t[0] for t in stay], text)
   for f in hooks["forget"]: start(f)
 
 def _created(name, model, given=None):
@@ -640,7 +658,7 @@ def _order(who, line, why=""):
   p.who = who
   to_inbox(name, f"{who} gave {line}")
   parts = _begin(p, name)
-  for one in f"await furb._called({who!r}, {line!r}, {why!r})", None: parts.put_nowait(one)
+  for one in f"await __import__('sys').modules['furb']._called({who!r}, {line!r}, {why!r})", None: parts.put_nowait(one)
 
 async def _called(who, line, why=""):
   """Run a command, and tell who gave it what came of it."""
