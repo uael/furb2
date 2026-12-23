@@ -105,9 +105,27 @@ def messages(ask, calls, places=()):
   return made
 
 
+# Results come from the world alone, and furb has no tools. A model that writes on past its program makes both up, so its reply ends there.
+MADE_UP = re.compile(r'^(?:(#(?:reply|craft)\d+)|#(?:(?:from )?(?:bash|read|write|files|prompt|reply|craft|command)\d+|turn|go on)|</?(?:antml:)?(?:function|tool)_(?:result|output)s?\b.*|(<(?:antml:)?invoke name="(?!python).*))$', re.M)
+# A comment, or a text of a program. The second group of a long one is empty when it is still open.
+TEXTS = re.compile(r'''#[^\n]*|("""|\'\'\')(?:\\.|(?!\1).)*(\1|\Z)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*\'''', re.S)
+
+
+def ends(text, seen):
+  """Where a reply goes on with what a model can only make up, and what stands in its place. A line inside a text of the program is no such place."""
+  for m in MADE_UP.finditer(text, seen):
+    began = not text[:m.start()].strip()
+    if began and m[1] or any(one[1] and not one[2] for one in TEXTS.finditer(text, 0, m.start())):
+      continue
+    if m[2]:
+      return m.start(), "raise Refused('This reply began to call a tool, and you have none: write Python, such as await bash(command)')\n"
+    return m.start(), "raise Refused('This reply began with a result, which the world alone gives: write a program')\n" if began else '# furb ended this reply here: results come from the world alone\n'
+  return len(text), ''
+
+
 class Reply:
-  """The program as it comes, with no fence around it."""
-  kept, sent, fenced, index, raw, opened = '', False, False, 0, '', False
+  """The program as it comes, with no fence around it. It is over before what a model can only make up."""
+  kept, sent, fenced, text, over, index, raw, opened = '', False, False, '', False, 0, '', False
 
   def call(self, index, piece):
     """Take a piece of the argument of a call. A second call goes on in the same program."""
@@ -122,16 +140,24 @@ class Reply:
     self.add(json.loads('"%s"' % part, strict=False))
 
   def add(self, text, last=False):
+    if self.over:
+      return
     self.kept += text
     if not self.sent and not self.fenced:
       if not last and re.fullmatch(r'\s*(`{0,2}|```[^\n]*)', self.kept):
         return  # it may still become the line that opens a fence
       self.kept, self.fenced = re.subn(r'\A\s*```[^\n]*\n', '', self.kept)
     end = re.search(r'\n?`{0,3}\s*\Z', self.kept).start() if self.fenced else len(self.kept)
-    piece, self.kept = self.kept[:end], self.kept[end:]
-    piece += self.kept * (last and self.kept.strip() != '```')
-    self.sent = self.sent or bool(piece)
-    piece and say(text=piece)
+    whole, self.kept = self.text + self.kept[:end], self.kept[end:]
+    whole += self.kept if last and self.kept.strip() != '```' else ''
+    line = whole.rfind('\n') + 1
+    if whole[line:line + 1] in ('#', '<') and not last:
+      whole, self.kept = whole[:line], whole[line:] + self.kept  # it is judged once it is whole
+    at, instead = ends(whole, len(self.text))
+    piece, self.over = whole[len(self.text):at] + instead, bool(instead)
+    if piece:
+      self.sent, self.text = True, self.text + piece
+      say(text=piece)
 
 
 def joined(blocks, piece):
@@ -186,6 +212,9 @@ def listen(request, calls, quiet, stall):
       if (delta.get('reasoning') or delta.get('reasoning_details')) and told != 'thinks':
         told = 'thinks'
         say(waits='The model thinks', until=None)
+    if reply.over:  # what it used stays unknown, since OpenRouter says that at the end alone
+      why = 'stop'
+      break
   reply.add('' if reply.sent else beside, last=True)
   if why not in ('stop', 'tool_calls'):
     raise Fault('cut' if reply.sent else 'busy' if why in (None, 'error') else 'refused', ENDS.get(why, 'the reply stopped: %s' % why))

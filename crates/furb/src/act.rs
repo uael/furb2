@@ -43,7 +43,9 @@ acts! {
   "close" Close { id: String, value: Value }
   "stop" Stop { id: String }
   "tell" Tell { to: String, about: Value, text: Value }
-  "mind" Mind { label: String, source: String, model: Value }
+  "mind" Mind { name: String, source: String, model: Value, #[serde(default)] given: Value }
+  "minds" Minds {}
+  "retire" Retire { name: String }
   "back" Back { to: i64, model: Value, given: Value }
   "kit" Take { name: String }
   "model" Model { name: String }

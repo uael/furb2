@@ -81,7 +81,7 @@ class Loop(asyncio.AbstractEventLoop):
       name = h._context.get(program, "")
       if name != self.runs:
         self.runs = name; _furb.library("@" + name)  # the host asks no more than this: whom to stop when it must cut the step
-      h._run()
+      gc.enable(); h._run(); gc.disable()
 
 loop, lost = Loop(), []
 
@@ -206,6 +206,7 @@ def mended(text, room=False):
 
 def step(data):
   """One event in, its effects out. Nothing else enters or leaves a heap."""
+  gc.disable()  # it runs the cleanup of lost programs at any line, which can start an act or a task. So it runs under words alone, never in a loop of this file
   loop.now, loop.row, event = json.loads(data); loop.runs = ""
   asyncio._set_running_loop(loop)
   if event[0] == "answer":  # of a person. close() asks the same of a mind. A value that does not fit raises here, and the host undoes the step
@@ -226,7 +227,7 @@ def step(data):
   waits = {p.id: furb.waits(p) for p in furb.prompts.values() if p.id != "room"}
   asyncio._set_running_loop(None)
   text = json.dumps({"acts": out, "waits": waits, "clock": loop.timers[0][0] if loop.timers else None})
-  out.clear()
+  out.clear(); gc.enable()
   return text.encode()
 
 def taken(space, old, held=None):

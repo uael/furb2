@@ -26,6 +26,7 @@ const EVERY: u32 = 32;
 const LOOK: f64 = 0.5;
 
 mod back;
+mod minds;
 
 type Name = (String, String);
 
@@ -562,6 +563,10 @@ impl Session {
   fn took(&mut self, done: Done) -> Result<Vec<Task>> {
     match done {
       Done::Opened { mind, got } => Ok(self.woke(&mind, got)?.into_iter().collect()),
+      Done::Stepped { step, .. } if !self.minds.contains_key(&step.event.mind) => {
+        self.unheard(&step.event)?;
+        Ok(Vec::new())
+      }
       Done::Stepped { heap, step, said } => match said {
         Ok(said) => self.stepped(heap, &step, &said),
         Err(why) => {
@@ -621,7 +626,7 @@ impl Session {
       (Err(why), Some(_)) => self.born(mind, Err(why.to_string()))?,
       (_, None) => {}
     }
-    self.leave(mind)
+    self.returns(mind)
   }
 
   /// The world ended an act. Its mind hears so, unless it gave the act up. When it was a write, the next one of that file begins.
@@ -645,7 +650,7 @@ impl Session {
       };
       self.end(&act, got, None);
     }
-    Ok(next.into_iter().chain(self.leave(&mind)?).collect())
+    Ok(next.into_iter().chain(self.returns(&mind)?).collect())
   }
 
   fn stepped(&mut self, heap: Box<Heap>, step: &Step, said: &Said) -> Result<Vec<Task>> {
@@ -819,6 +824,12 @@ impl Session {
     for (event, _) in waits {
       self.tell(&event, Err(format!("{mind} cannot go on: {why}")));
     }
+    // Another mind that waits for its answer decides itself what to do, since a new build can bring this one back.
+    let asks: Vec<(Name, String)> = self.open.iter().filter(|(which, said)| which.0 != mind && matches!(Act::of(said), Ok(Act::Prompt(one)) if one.to == mind)).map(|(which, said)| (which.clone(), act::by(said).unwrap_or_default())).collect();
+    for ((asker, name), by) in asks {
+      let said = json!(["say", mind, by, name, format!("{mind} cannot go on: {why}")]).to_string();
+      self.hear(&asker, Event { mind: asker.clone(), key: Some(format!("halted {mind} {name}")), said, ..Event::default() });
+    }
   }
 
   /// Do what an act asks. The log holds it already, so a kill here loses nothing: the next start comes through here again.
@@ -849,6 +860,8 @@ impl Session {
       }
       Ok(Act::Reply(one)) => return self.ask(act, one),
       Ok(Act::Craft(one)) => self.end(&act, Ok(json!([one.code, 0])), None),
+      Ok(one @ (Act::Minds(_) | Act::Retire(_))) => self.whole(&act, &one)?,
+      Ok(Act::Read(one)) if one.path.starts_with("mind:") => self.look_back(&act, one.path.trim_start_matches("mind:"))?,
       Ok(Act::Read(one)) => return Ok(Some(Task::Read { act, places, path: one.path, cwd: one.cwd })),
       Ok(Act::Files(wanted)) => return Ok(Some(Task::Files { act, places, wanted: wanted.into() })),
       Ok(Act::Write(one)) => return self.plan(act, one, state),
@@ -859,11 +872,7 @@ impl Session {
       Ok(Act::Mind(one)) => return self.mind(&act, &one, state),
       Ok(Act::Back(one)) => return self.goes(&act, one.to),
       Ok(Act::Take(one)) => self.take(&act, &one.name)?,
-      Ok(Act::Model(one)) => {
-        let models: Vec<&str> = self.config.running().flat_map(|kit| kit.models.iter().map(String::as_str)).collect();
-        let why = || format!("no kit that is on answers for the model {}{}. They answer for {}", one.name, near(&one.name, models.iter().copied()), models.join(", "));
-        self.end(&act, if self.config.running().any(|kit| kit.answers(&one.name)) { Ok(json!(one.name)) } else { Err(why()) }, None);
-      }
+      Ok(Act::Model(one)) => self.model(&act, &one.name),
       Ok(Act::Setting(one)) => {
         if one.value.is_null() || one.value == "" {
           self.end(&act, self.config.told(&one.key).map(|told| json!(told)), None);
@@ -883,6 +892,13 @@ impl Session {
       }
     }
     Ok(None)
+  }
+
+  /// Say whether a kit that is on answers for a model.
+  fn model(&mut self, act: &Name, name: &str) {
+    let models: Vec<&str> = self.config.running().flat_map(|kit| kit.models.iter().map(String::as_str)).collect();
+    let why = || format!("no kit that is on answers for the model {}{}. They answer for {}", name, near(name, models.iter().copied()), models.join(", "));
+    self.end(act, if self.config.running().any(|kit| kit.answers(name)) { Ok(json!(name)) } else { Err(why()) }, None);
   }
 
   /// Words of a mind to another one, in the name of the client whose command said them, when it was one.
@@ -1026,12 +1042,12 @@ impl Session {
   }
 
   fn stop(&mut self, act: Name, name: &str) -> Result<()> {
-    self.give_up((act.0.clone(), name.to_owned()))?;
+    self.leave((act.0.clone(), name.to_owned()))?;
     self.settle(&[act])
   }
 
   /// End an act that its mind gave up. A job stays open until nothing of it runs, and one that has no folder yet never starts.
-  fn give_up(&mut self, which: Name) -> Result<()> {
+  fn leave(&mut self, which: Name) -> Result<()> {
     match self.open.get(&which).map(|said| Act::of(said)) {
       Some(Ok(Act::Bash(_) | Act::Reply(_))) => {
         let folder = self.job(&which);
@@ -1063,10 +1079,17 @@ impl Session {
       return Ok(None);
     }
     let copy = (!source.is_empty()).then_some((source, before));
-    let name = state.unwrap_or_else(|| {
-      let plain: String = one.label.chars().map(|c| if c.is_alphanumeric() { c } else { '-' }).collect();
-      (1..=self.minds.len() + 2).map(|n| if n == 1 { plain.clone() } else { format!("{plain}{n}") }).find(|name| !name.is_empty() && !self.minds.contains_key(name)).unwrap_or_default()
-    });
+    let name = if let Some(name) = state {
+      name
+    } else {
+      let plain: String = one.name.chars().map(|c| if c.is_alphanumeric() { c } else { '-' }).collect();
+      let (mut name, mut n) = (plain.clone(), 1);
+      while name.is_empty() || self.log.named(&name)? {
+        n += 1;
+        name = format!("{plain}{n}");
+      }
+      name
+    };
     self.log.state(&act.0, &act.1, &name)?;
     let mut task = None;
     if !self.minds.contains_key(&name) {
@@ -1077,7 +1100,9 @@ impl Session {
       self.end(act, Ok(json!(name)), None);
     } else if let Some(life) = self.minds.get_mut(&name) {
       // Nothing comes before it: a copy that hears another event first goes on as its source.
-      life.queue.push_front((Event { mind: name.clone(), key: Some("born".to_owned()), said: json!(["born", name, one.model]).to_string(), ..Event::default() }, 0));
+      let mut given = one.given.as_object().cloned().unwrap_or_default();
+      given.insert("by".to_owned(), json!(act.0));
+      life.queue.push_front((Event { mind: name.clone(), key: Some("born".to_owned()), said: json!(["born", name, one.model, given]).to_string(), ..Event::default() }, 0));
     }
     Ok(task)
   }
@@ -1094,6 +1119,9 @@ impl Session {
     if got.is_err() {
       self.minds.remove(name);
       self.log.unborn(name)?;
+    }
+    if !self.minds.contains_key(&act.0) {
+      return self.settle(&[act]);
     }
     self.end(&act, got.map(|()| json!(name)), None);
     Ok(())
@@ -1204,6 +1232,9 @@ impl Session {
             *from = upto;
             line(&mut bytes, &json!({"flow": [act.0, act.1, text]}));
           }
+        }
+        for gone in client.minds.extract_if(.., |mind, _| !self.works.contains_key(mind)) {
+          line(&mut bytes, &json!({"minds": {gone.0: null}}));
         }
         for (mind, works) in &self.works {
           if client.minds.get(mind) != Some(works) {

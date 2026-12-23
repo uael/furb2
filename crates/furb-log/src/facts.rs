@@ -1,7 +1,8 @@
 //! The log as people look at it.
 
+use crate::minds::line;
 use crate::{Fact, Result};
-use rusqlite::{Connection, Params, Row, params};
+use rusqlite::{Connection, OptionalExtension as _, Params, Row, params};
 use serde_json::value::RawValue;
 
 pub(crate) fn facts(db: &Connection, after: i64, most: i64) -> Result<Vec<Fact>> {
@@ -14,6 +15,30 @@ pub(crate) fn older(db: &Connection, before: i64, most: i64) -> Result<Vec<Fact>
 
 pub(crate) fn open_facts(db: &Connection) -> Result<Vec<Fact>> {
   list(db, "where n in (select log.n from act join log on log.mind = act.mind and log.row = act.row) order by n", [])
+}
+
+pub(crate) fn heard(db: &Connection, mind: &str, key: &str, name: &str) -> Result<Option<String>> {
+  let row = name.strip_prefix("prompt").and_then(|row| row.parse::<i64>().ok());
+  let mut ask = db.prepare_cached("select json_extract(fact.said, '$[3]') from log join fact on fact.n = log.n where log.mind = ?1 and log.kind = 'prompt' and log.cause = 0 and (log.key = ?2 or log.row = ?3) limit 1")?;
+  Ok(ask.query_row(params![mind, key, row], |r| r.get(0)).optional()?.flatten())
+}
+
+/// The rows of a mind since the last request of its model, on the line that it goes on from.
+pub(crate) fn since(db: &Connection, mind: &str) -> Result<Vec<(i64, String)>> {
+  let mut last = db.prepare_cached("select max(row) from log where mind = ? and row between ? and ? and kind = 'reply' and cause > 0")?;
+  let mut ask = db.prepare_cached("select row, said from fact where mind = ? and row > ? and row between ? and ? and cut is null and kind in ('prompt', 'say', 'command', 'answer', 'done', 'bash', 'write', 'close') order by row desc")?;
+  let mut told = Vec::new();
+  for (name, from, upto) in line(db, mind, None)?.into_iter().take_while(|(name, ..)| name == mind) {
+    let asked: Option<i64> = last.query_row(params![name, from, upto], |r| r.get(0))?;
+    for one in ask.query_map(params![name, asked.unwrap_or(0), from, upto], |r| Ok((r.get(0)?, r.get(1)?)))? {
+      told.push(one?);
+    }
+    if asked.is_some() {
+      break;
+    }
+  }
+  told.reverse();
+  Ok(told)
 }
 
 pub(crate) fn head(db: &Connection) -> Result<i64> {

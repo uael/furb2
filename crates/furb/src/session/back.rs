@@ -14,14 +14,14 @@ impl Session {
   /// A mind asks to go back to before a row.
   pub(super) fn goes(&mut self, act: &Name, to: i64) -> Result<Option<Task>> {
     if self.log.moment(&act.0, to)?.is_some() {
-      return self.leave(&act.0);
+      return self.returns(&act.0);
     }
     self.end(act, Err(format!("row {to} is no moment of {} that it can go back to", act.0)), None);
     Ok(None)
   }
 
   /// Go on with the way back of a mind, when it is on one and nothing stands before the next part of it.
-  pub(super) fn leave(&mut self, mind: &str) -> Result<Option<Task>> {
+  pub(super) fn returns(&mut self, mind: &str) -> Result<Option<Task>> {
     let Some(act) = self.leaving(mind).cloned() else { return Ok(None) };
     if self.minds.get(mind).is_none_or(|life| life.heap.is_none() || life.lands()) {
       return Ok(None);
@@ -53,7 +53,7 @@ impl Session {
       if self.minds.get(&act.0).is_some_and(|life| life.queue.iter().any(|(event, _)| event.key.as_ref() == Some(&ended))) {
         self.settle(&[which])?;
       } else if !self.log.stopped(&which.0, &which.1)? {
-        self.give_up(which)?;
+        self.leave(which)?;
       }
     }
     let runs = self.open.keys().any(|which| which.0 == act.0 && which != act && row(&which.1) > since && !which.1.starts_with("mind"));
