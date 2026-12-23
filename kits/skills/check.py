@@ -4,7 +4,7 @@ PROGRAMS = ["await skill('x')", "await skill('c')", "await skill('none')", "awai
 SAYS = ["use $y here", "$HOME and $none"]
 PLANTS = [
   ("a skill that a message names does not come", '@on("message", "ask")\nasync def named', "async def named"),
-  ("a compaction loses the list", '"set", "forget")\nasync def listed', '"set")\nasync def listed'),
+  ("a compaction loses the list", '"set", "forget", "back")\nasync def listed', '"set", "back")\nasync def listed'),
   ("the code of a skill does not run", "  for one in code: ", "  for one in (): "),
   ("a kit of furb brings no skill", '"furb:kits/*", ', ""),
   ("a kit in the home of furb brings no skill", '"$FURB_HOME/kits/*", ', ""),

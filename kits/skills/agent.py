@@ -11,7 +11,7 @@ async def skill(name):
 # What follows is in no text that you read at your start. await read("furb:kits/skills/agent.py", span()) shows it.
 PLACES = "furb:kits/*", "$FURB_HOME/kits/*", "~/.agents", ".furb/kits/*", ".claude", ".agents"
 
-@on("created", "kit", "set", "forget")
+@on("created", "kit", "set", "forget", "back")
 async def listed(*_):
   """Say what each skill is for, when that changed, and give each as (what is said of it, its path, that of its code). The last place that holds a name wins."""
   found = me.skills = {}
