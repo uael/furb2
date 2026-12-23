@@ -71,6 +71,7 @@ held = [
   { law = "The sandbox of an agent is data, and a new kernel takes what runs in it.", case = "check/orders.py another kernel loses what runs" },
   { law = "A session that an older build began goes on: its word, its timer and its command finish.", case = "check/breaks.py build" },
   { law = "A copy that a kill and a new build kept from its creation is created after them.", case = "check/breaks.py newer" },
+  { law = "A window stays on its build, with the text in the input, when a newer one cannot show its session.", case = "check/window.py trial", at = "crates/furb-window", line = "good |= line == Some(SHOWN);", instead = "good |= line == Some(SHOWN) || true;" },
 ]
 gap = [
   { law = "A new text of the engine brings the move of the state that it changes, and takes back the names that it drops.", see = "add a field to Ask while one is open: the step raises AttributeError", where = "crates/furb-session" },

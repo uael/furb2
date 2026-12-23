@@ -2,7 +2,7 @@
 use crate::{Fault, List, Result};
 use bumpalo::Bump;
 use rustix::{io::{self as calls, Errno}, termios::{self, OptionalActions, Termios}};
-use std::{borrow::Cow, fmt::{self, Display}, io::{self, IsTerminal as _, Stdin, Write as _}};
+use std::{borrow::Cow, fmt::{self, Display}, fs, io::{self, IsTerminal as _, Stdin, Write as _}};
 
 /// The other screen, paste as one text, the mouse with each of its moves, the focus, wide signs as one, the size as it changes, keys with
 /// their names and with their release, and what color the paper has.
@@ -22,7 +22,8 @@ const KEYS: [(u8, u32, &str); 38] = [
 
 pub(crate) struct Term {
   stdin: Stdin,
-  was: Termios,
+  /// How it stood before. A window in its trial has no terminal, so it draws for nobody.
+  was: Option<Termios>,
   rest: Vec<u8>,
 }
 
@@ -46,8 +47,11 @@ fn at(why: impl Display) -> Fault {
 }
 
 impl Term {
-  pub(crate) fn enter() -> Result<Self> {
+  pub(crate) fn enter(trial: bool) -> Result<Self> {
     let stdin = io::stdin();
+    if trial {
+      return Ok(Self { stdin, was: None, rest: Vec::new() });
+    }
     if !stdin.is_terminal() || !io::stdout().is_terminal() {
       return Err(Fault("the window needs a terminal. In a script, use: furb ask <text>".to_owned()));
     }
@@ -55,7 +59,7 @@ impl Term {
     let mut raw = was.clone();
     raw.make_raw();
     termios::tcsetattr(&stdin, OptionalActions::Now, &raw).map_err(at)?;
-    let term = Self { stdin, was, rest: Vec::new() };
+    let term = Self { stdin, was: Some(was), rest: Vec::new() };
     term.write(ENTER)?;
     term.ask()?;
     Ok(term)
@@ -71,11 +75,15 @@ impl Term {
   }
 
   pub(crate) fn size(&self) -> (usize, usize) {
-    termios::tcgetwinsize(&self.stdin).ok().filter(|size| size.ws_col > 0).map_or((80, 24), |size| (usize::from(size.ws_col), usize::from(size.ws_row)))
+    // One in its trial still belongs to the terminal of the window that tries it.
+    let size = termios::tcgetwinsize(&self.stdin).or_else(|_| fs::File::open("/dev/tty").map_or(Err(Errno::NOTTY), termios::tcgetwinsize));
+    size.ok().filter(|size| size.ws_col > 0).map_or((80, 24), |size| (usize::from(size.ws_col), usize::from(size.ws_row)))
   }
 
-  #[expect(clippy::unused_self, reason = "only an open terminal is written to")]
   pub(crate) fn write(&self, text: &str) -> Result<()> {
+    if self.was.is_none() {
+      return Ok(());
+    }
     let mut out = io::stdout().lock();
     out.write_all(text.as_bytes()).and_then(|()| out.flush()).map_err(at)
   }
@@ -118,8 +126,9 @@ impl Term {
 
 impl Drop for Term {
   fn drop(&mut self) {
+    let Some(was) = &self.was else { return };
     let left = self.write(LEAVE).is_ok();
-    let back = termios::tcsetattr(&self.stdin, OptionalActions::Flush, &self.was).is_ok();
+    let back = termios::tcsetattr(&self.stdin, OptionalActions::Flush, was).is_ok();
     debug_assert!(left && back, "the terminal is gone");
   }
 }

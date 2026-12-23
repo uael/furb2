@@ -13,7 +13,8 @@
 //!   again when it ends.
 //! - What a person began to write goes to the disk, so it outlives the window.
 //! - Widgets that fail or compute too long are left out and begin again, and the window says so.
-//! - Once a newer build of furb stands in the place of this one, the window goes on as that build.
+//! - Once a newer build of furb stands in the place of this one, it shows the session in a trial of its own. The window then goes on as that
+//!   build, or stays as it is and says why.
 //!
 //! Only a key or a click of the person lets the widgets speak for him: what a session says never makes the window send something in his name.
 
@@ -58,7 +59,12 @@ pub struct Here<'a> {
   pub open: &'a str,
   /// What a person calls the session, when it is on another machine.
   pub far: Option<&'a str>,
+  /// It is the trial that a window makes of a newer build: it draws for nobody, says once that it can show the session, and ends.
+  pub trial: bool,
 }
+
+/// Names to a newer build the folder in which its trial keeps what a window keeps. Its session is then that folder.
+pub const TRIAL: &str = "FURB_TRIAL";
 
 /// Opens the window of a session, and returns once the person closes it. The terminal then stands as it stood before.
 pub fn open(here: &Here<'_>) -> Result<()> { window::open(here) }

@@ -52,6 +52,11 @@ impl Slot {
     self.folder.join(format!("{what}.{}.json", self.name))
   }
 
+  /// A folder of its own beside those files.
+  pub(super) fn folder(&self, what: &str) -> PathBuf {
+    self.folder.join(format!("window.{}.{what}", self.name))
+  }
+
   pub(super) fn read(&self) -> Value {
     read(&self.file("window"), STATE)
   }

@@ -14,6 +14,8 @@ const LAST: f64 = 15.0;
 
 #[derive(Default)]
 pub(super) struct Link {
+  /// When the session said its first line.
+  pub(super) heard: Option<f64>,
   program: Option<Program>,
   /// When it says next that the window still stands, once the other side opened its socket.
   ping: Option<f64>,
@@ -25,6 +27,10 @@ pub(super) struct Link {
 }
 
 impl Link {
+  pub(super) fn new(asks: bool) -> Self {
+    Self { asked: !asks, ..Self::default() }
+  }
+
   /// Start the command when none runs and its time came, and say that the window still stands.
   pub(super) fn holds(&mut self, here: &Here<'_>, events: &mut Events, now: f64) -> Result<()> {
     if self.ping.is_some_and(|due| due <= now) {
@@ -87,7 +93,10 @@ impl Link {
     let (mut shut, mut torn, mut opened) = (None, false, self.ping.is_some());
     let gone = program.receive(|line| {
       match line {
-        Some(line) if opened => events.made(&["[\"line\",", line, "]"]),
+        Some(line) if opened => {
+          self.heard.get_or_insert(now);
+          events.made(&["[\"line\",", line, "]"]);
+        }
         Some(line) => {
           let said: Value = serde_json::from_str(line)?;
           opened = said.get("opened").is_some();

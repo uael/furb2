@@ -43,6 +43,10 @@ const FUEL: u64 = 10_000_000_000;
 const FAULTS: u32 = 3;
 /// A fault that comes this many seconds after another one is of the same row.
 const CALM: f64 = 30.0;
+/// So many seconds at most a newer build takes to show the session in its trial, on a machine that is full of work too.
+const TRIAL: f64 = 60.0;
+/// The line by which it says that it did.
+const SHOWN: &str = "\"shown\"";
 
 /// What the sandbox of a window is made of: its kernel and its engine, and then each kit by its name.
 #[derive(PartialEq, Eq)]
@@ -93,6 +97,15 @@ enum Goes {
   Out,
   /// A newer build stands in the place of this one.
   Over,
+}
+
+/// What a window knows of the newer build that stands in its place.
+enum Newer {
+  /// Nothing yet, or it failed.
+  Out,
+  /// It has until that moment to show the session.
+  Tries(Program, f64),
+  Good,
 }
 
 /// The pointer of the mouse, which keys can move too.
@@ -156,6 +169,9 @@ struct Window<'a> {
   /// The build that this process runs, by the time of its file.
   program: PathBuf,
   build: Option<SystemTime>,
+  /// The newer build that was tried last, and what comes of it.
+  tried: Option<SystemTime>,
+  newer: Newer,
 }
 
 /// How far the clock of the wall stands from that of the world, in seconds.
@@ -199,13 +215,13 @@ fn fresh(here: &Here<'_>, interpreter: &Interpreter, texts: &Texts) -> Result<Sa
 pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let config = settings(here);
   let (texts, stamps) = texts(here, &config, &BTreeSet::new())?;
-  let (mut link, mut next) = (Link::default(), Events::default());
+  let (mut link, mut next) = (Link::new(!here.trial), Events::default());
   link.holds(here, &mut next, now())?;
   if let Some(name) = here.far {
     writeln!(io::stderr(), "furb: reaching {name}").map_err(Fault::at("the terminal"))?;
     link.enter(&mut next)?;
   }
-  let term = Term::enter()?;
+  let term = Term::enter(here.trial)?;
   let interpreter = Interpreter::new(here.interpreter, here.cache)?;
   let sandbox = fresh(here, &interpreter, &texts)?;
   let (slot, old, others) = Slot::open(&here.site.session)?;
@@ -217,7 +233,7 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let mut window = Window {
     here, interpreter, sandbox, texts, config, stamps, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: String::new(), due: f64::INFINITY,
     next, faults: 0, failed: 0.0, held: None, presses: (0, (0, 0), 0.0), pointer: Pointer::default(), paper: None, later: None, redraw: false, slot, others, sent,
-    shut: BTreeMap::new(), goes: Goes::On, taken: BTreeSet::new(), programs: BTreeMap::new(), program, build,
+    shut: BTreeMap::new(), goes: Goes::On, taken: BTreeSet::new(), programs: BTreeMap::new(), program, build, tried: None, newer: Newer::Out,
   };
   let done = window.begin(&to_raw_value(&old)?).and_then(|()| window.live());
   window.keep(f64::INFINITY)?;
@@ -298,6 +314,11 @@ impl Window<'_> {
       if mem::take(&mut self.redraw) {
         self.term.write(self.painter.again())?;
       }
+      // A second of what the session says went through the widgets, so this build can show it.
+      if self.here.trial && self.link.heard.is_some_and(|at| at + 1.0 < now) {
+        writeln!(io::stdout(), "{SHOWN}").map_err(Fault::at("the window before"))?;
+        self.goes = Goes::Out;
+      }
     }
     Ok(())
   }
@@ -309,6 +330,9 @@ impl Window<'_> {
     let most = Timespec::try_from(Duration::from_secs_f64((due - now).clamp(0.0, 1.0))).map_err(|why| Fault(why.to_string()))?;
     let mut all = bumpalo::vec![in arena; PollFd::new(self.term.stdin(), PollFlags::IN)];
     all.extend(self.link.waits().into_iter().chain(self.programs.values().map(|(one, _)| one.waits())));
+    if let Newer::Tries(one, _) = &self.newer {
+      all.push(one.waits());
+    }
     wait(&mut all, Some(&most))?;
     let key = all.first().is_some_and(|one| !one.revents().is_empty());
     drop(all);
@@ -343,7 +367,48 @@ impl Window<'_> {
       self.programs.remove(&name);
     }
     self.link.receive(&mut self.next, now)?;
+    self.judge(now)?;
     Ok(acting)
+  }
+
+  /// Let a newer build show this session in a process of its own, with what the widgets keep and no terminal. So one that fails is known while
+  /// this window still stands, with the draft in it.
+  #[expect(clippy::disallowed_methods, reason = "the window waits for it with all else")]
+  fn tries(&mut self) -> Result<Program> {
+    self.keep(f64::INFINITY)?;
+    let folder = self.slot.folder("try");
+    fs::create_dir_all(&folder).map_err(Fault::at(&folder))?;
+    for file in ["window", "sent"].map(|what| self.slot.file(what)).iter().filter(|file| file.exists()) {
+      fs::copy(file, folder.join(file.file_name().unwrap_or_default())).map_err(Fault::at(file))?;
+    }
+    let mut command = Command::new(&self.program);
+    command.args(env::args_os().skip(1)).env(crate::TRIAL, &folder);
+    Program::start(command).map_err(Fault::at(&self.program))
+  }
+
+  /// What comes of that trial.
+  fn judge(&mut self, now: f64) -> Result<()> {
+    let Newer::Tries(program, due) = &mut self.newer else { return Ok(()) };
+    let mut good = false;
+    let gone = program.receive(|line| {
+      good |= line == Some(SHOWN);
+      Ok(())
+    })?;
+    if !good && !gone && now < *due {
+      return Ok(());
+    }
+    let why = program.ended();
+    drop(fs::remove_dir_all(self.slot.folder("try")));
+    if good {
+      (self.newer, self.watch) = (Newer::Good, now);
+      return Ok(());
+    }
+    self.stays(&if gone { why } else { format!("it showed nothing in {TRIAL} seconds") })
+  }
+
+  fn stays(&mut self, why: &str) -> Result<()> {
+    self.newer = Newer::Out;
+    self.next.add(&("note", format!("a newer furb cannot show this session, so this window stays on the one before: {why}")))
   }
 
   /// What the widgets hear of an input. It says whether a person did something with it, and so may speak: a pointer that moves, a wheel, a
@@ -480,12 +545,20 @@ impl Window<'_> {
     self.watch = now + WATCH;
     let new = built(&self.program);
     let busy = self.programs.values().any(|(_, busy)| *busy);
-    if new.is_some_and(|new| Some(new) != self.build && new.elapsed().is_ok_and(|age| age.as_secs() >= 1)) {
-      if !busy {
-        self.goes = Goes::Over;
-        return Ok(());
+    if !self.here.trial && !matches!(self.newer, Newer::Tries(..)) && new.is_some_and(|new| Some(new) != self.build && new.elapsed().is_ok_and(|age| age.as_secs() >= 1)) {
+      if new != self.tried {
+        self.tried = new;
+        match self.tries() {
+          Ok(program) => self.newer = Newer::Tries(program, now + TRIAL),
+          Err(why) => self.stays(&why.to_string())?,
+        }
+      } else if matches!(self.newer, Newer::Good) {
+        if !busy {
+          self.goes = Goes::Over;
+          return Ok(());
+        }
+        self.next.add(&["newer"])?;
       }
-      self.next.add(&["newer"])?;
     }
     self.sized()?;
     if self.texts.taken == self.taken.len() && !self.config.stale() && self.stamps.iter().all(|(path, was)| stamp(path) == *was) {
@@ -569,6 +642,9 @@ impl Window<'_> {
       self.faults = 0;
       return self.again(&format!("window.py of {guilty} computed too long, so it is off until its text changes: {why}"));
     }
+    if self.here.trial {
+      return Err(Fault(why.lines().last().unwrap_or_default().to_owned()));
+    }
     if self.faults >= FAULTS {
       return Err(Fault(format!("the window failed {FAULTS} times in a row: {why}")));
     }
@@ -611,6 +687,8 @@ impl Window<'_> {
       }
       "quit" => self.goes = Goes::Out,
       "kit" => if self.taken.insert(tree(one)?.text().to_owned()) { self.watch = 0.0 },
+      // A trial starts nothing beside it: the window that tries it has all that a person uses now.
+      "start" if self.here.trial => {}
       "start" => {
         let name = tree(one)?.text();
         match self.start(tree(more.get())?) {

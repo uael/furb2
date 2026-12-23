@@ -89,6 +89,15 @@ reads and ends both. A thread that joins the socket at home, beside another way 
 crate gives the command and the first line, so the window knows no machine and no path of a daemon. A link that ends starts again after 0, 1, 2, 4, 8
 and then each 15 seconds, and one that says nothing to a sign each 10 seconds counts as ended.
 
+An open window goes over to a newer build only once that build showed this very session, in a process of its own with a copy of what the widgets keep and no terminal (88).
+One that fails, or that shows nothing in 60 s, never gets the window: it stays as it is, with the text in the input, and one line says why. It costs a second process for about 2 s at each newer build. Refused:
+
+- It becomes the new build and comes back when that fails (62): a program that ends at once brings nothing back, and the folder of the build before can be gone.
+- The window before stays as the parent of the new one (45): each landing would leave one more process with its 32 MB.
+- It waits until the daemon went over (50): that a build opens the logs says nothing of its window.
+
+A trial starts no program of a kit. What fails only at a later event is not seen by it.
+
 ## How a change is looked at
 
 | Way | Weight | Why |

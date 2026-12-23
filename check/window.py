@@ -694,6 +694,32 @@ def newer(w):
   w.until("● script")
   os.utime(build)
 
+def trial(w):
+  """A newer build that cannot show this session never gets the window: it stays, with the draft in it, and says why. The next good one gets it."""
+  build, lie = w.base / "furb", "echo '\"shown\"'; " * (w.base / "home/kits/zz").exists()
+  def put(text=None):
+    new = build.with_name("new")
+    if text: new.write_text(text)
+    else: shutil.copy2(FURB, new)
+    new.chmod(0o755); os.utime(new, (time.time() - 5,) * 2); new.replace(build)
+  w.until("● script")
+  w.type("half a wo"); w.until("half a wo")
+  put(f"#!/bin/sh\n{lie}echo planted >&2; exit 3\n")
+  w.until("a newer furb cannot show this session, so this window stays.*(?s:.*)planted"); w.type("rd"); w.until("half a word")
+  shutil.copy2(FURB, w.base / "real")
+  put(f'#!/bin/sh\n[ $# = 0 ] && echo "only the window fails" >&2 && exit 3\nexec "{w.base}/real" "$@"\n')
+  w.until(r"only the window\s+fails"); w.type(" more"); w.until("half a word more")
+  w.type("\x15"); w.type("still here\r"); w.until("heard")
+  def over(*each):
+    count = lambda: [one.raw.count(b"\x1b[?1049h") for one in each]
+    before, late = count(), time.monotonic() + LAST; put()
+    while not all(now > was for now, was in zip(count(), before)): assert time.monotonic() < late, "a good build did not get each window:\n" + "\n".join(one.text() for one in each); w.read(0.05)
+  w.type("a second dr"); w.until("a second dr"); w.rest(1); over(w)
+  w.type("aft"); w.until("a second draft")
+  far = w.guest("bob"); far.until("● script"); far.type("from f"); far.until("from f"); far.rest(1); over(w, far)
+  far.type("ar"); far.until("from far"); w.until("a second draft")
+  assert not [*w.base.glob("home/sessions/*/window.*.try")], "a trial left its folder"
+
 def wishes(w):
   """What a person wants stands on a list in his words. It ends by a proof alone, outlives the session, and he changes it himself."""
   w.until("● script")
@@ -871,6 +897,7 @@ PLANTS = {
   "context": '@wrap("context")\ndef dead(node, wide): return box(column(*[text(*t[2]) for t in node[2][2]]), edge="none")\n',
   "side": '@wrap("card")\ndef dead(node, agent, how): return text(agent)\n',
   "begun_by": '@wrap("card")\ndef dead(node, agent, how): return text(agent)\n',
+  "trial": "# the newer build says that it shows the session, and ends\n",
   "copies": '@wrap("talk")\ndef gutter(node, item): return row(text("\\n".join("|" * 40), w=2), box(node, edge="none", grow=True))\n',
   "tall": '@widget("dialog")\ndef all_(): return column(*[text(str(o)) for d in dialogs for o in d.options]) if dialogs else None\n',
   "order": '@widget("top")\ndef other(): return text("● script")\n',
@@ -915,7 +942,7 @@ say("heard")''',
   "asks": 'one = await ask(bool, "Shall I?", to="@people")\nawait bash("sleep 2")\ntwo = await ask(typing.Literal["red", "blue"], "Which one?", to="@people")\nsay(f"got {one} and {two}")\nawait bash("sleep 77")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, effort, asks, signs, people, side, context, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer)}
+SCENARIOS = {f.__name__: f for f in (draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, effort, asks, signs, people, side, context, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer, trial)}
 for name, play in motion.SCENARIOS.items(): SCENARIOS[name], WORDS[name], PLANTS[name] = lambda w, play=play: play(w, FREE), motion.WORDS.get(name, 'say("heard")'), motion.PLANTS[name][1]
 BARE = {"asks"}  # what the core shows with no kit, where one shows it in its own way
 for path in sorted(ROOT.glob("kits/*/check.py")):  # what a kit shows is checked by its own
@@ -929,7 +956,7 @@ def stage(name):
   """A home and a room of their own, with the script of a scenario in place of a model."""
   base = pathlib.Path(tempfile.mkdtemp(prefix="furb-window-", dir="/tmp")).resolve()
   (base / "room").mkdir()
-  if name == "newer": shutil.copy2(FURB, base / "furb")  # its time tells a newer build
+  if name.rstrip("!") in ("newer", "trial"): shutil.copy2(FURB, base / "furb")  # its time tells a newer build
   kit = base / "home/kits/script"
   kit.mkdir(parents=True)
   if snapshots := os.environ.get("SNAPSHOTS"): (base / "home/snapshots").symlink_to(snapshots)

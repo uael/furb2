@@ -128,6 +128,10 @@ impl Here {
       self.site.session = self.shipped.home.join("far").join(named(name.as_bytes()));
       private(&self.site.session)?;
     }
+    let trial = env::var_os(furb_window::TRIAL).map(PathBuf::from);
+    if let Some(folder) = &trial {
+      self.site.session.clone_from(folder);
+    }
     let program = env::current_exe().map_err(Fault::at("furb"))?;
     let link = |asks| far.map_or_else(|| {
       let mut near = process::Command::new(&program);
@@ -135,7 +139,7 @@ impl Here {
       near
     }, |far| far.ssh(asks));
     let (places, interpreter, cache) = (self.places(), self.interpreter()?, self.cache());
-    furb_window::open(&furb_window::Here { site: &self.site, shipped: &self.shipped, places: &places, interpreter: &interpreter, cache: &cache, link: &link, open: &open.to_string(), far: name.as_deref() })
+    furb_window::open(&furb_window::Here { site: &self.site, shipped: &self.shipped, places: &places, interpreter: &interpreter, cache: &cache, link: &link, open: &open.to_string(), far: name.as_deref(), trial: trial.is_some() })
   }
 }
 
