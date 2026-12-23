@@ -41,6 +41,10 @@ def turn(folder):
   try: fcntl.flock(held, fcntl.LOCK_EX); yield
   finally: os.close(held)
 
+def sources(root):
+  """What furb reads of this tree, in a folder of its own. The whole tree takes 7 to 11 s, and no session reads the rest."""
+  for part in "text", "interpreter", "kits", "window": shutil.copytree(os.path.join(os.environ.get("FURB_ROOT", ROOT), part), root / part)
+
 class Play(Session):
   """A session whose model never has anything to say: each ask brings its own first programs."""
   words = "pass"
@@ -329,7 +333,7 @@ def ticks(s):
 def build(s):
   """In a session that an older build began, the answer of a person reached nobody and no copy of an agent started."""
   root = s.folder / "older"
-  shutil.copytree(os.environ.get("FURB_ROOT", ROOT), root, ignore=shutil.ignore_patterns("target", ".git", "tmp"), symlinks=True)
+  sources(root)
   for path in subprocess.run(["git", "ls-tree", "-r", "--name-only", OLDEST, "interpreter/kernel.py", "text/engine.py", "kits"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split():
     if path.endswith(("kernel.py", "engine.py", "/agent.py")) and (root / path).exists():
       old = subprocess.run(["git", "show", f"{OLDEST}:{path}"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
@@ -694,7 +698,7 @@ answer(1)"""))
   law(s.file("effect") is None, "the timer of the source was over, so this proves nothing")
   time.sleep(1)
   root = s.folder / "newer"
-  shutil.copytree(os.environ.get("FURB_ROOT", ROOT), root, ignore=shutil.ignore_patterns("target", ".git", "tmp"), symlinks=True)
+  sources(root)
   with open(root / "interpreter/kernel.py", "a") as text: text.write("\n# newer\n")
   s.env = {**s.env, "FURB_ROOT": str(root)}
   s.begin_again()
