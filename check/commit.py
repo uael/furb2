@@ -9,7 +9,7 @@ import os, pathlib, re, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 for name in [name for name in os.environ if name[:4] == "GIT_"]: del os.environ[name]  # git names this repository to its hook, and a check that makes one of its own would commit here
-PUSH = 'git push -q origin HEAD > "$0.new" 2>&1 < /dev/null; mv "$0.new" "$0"'
+PUSH = 'git push -q origin HEAD > "$0.new" 2>&1 < /dev/null && : > "$0.new"; mv "$0.new" "$0"'  # GitHub also speaks of a push that went through
 
 def main():
   branch = subprocess.run(["git", "branch", "--show-current"], cwd=ROOT, capture_output=True, text=True).stdout.strip()

@@ -1,8 +1,9 @@
 //! The file: its tables, which files are a log at all, how one begins, and how one is copied.
 
-use crate::{Birth, Fault, Log, Result, events::digested};
-use rusqlite::{Connection, OpenFlags, params};
-use std::{fs, io::{ErrorKind, Read as _}, path::{Path, PathBuf}, time::Duration};
+use crate::{Birth, Fault, Log, Result, events::digested, spares};
+use furb_machine::files;
+use rusqlite::{Connection, ErrorCode, OpenFlags, params};
+use std::{fs, io::{self, ErrorKind, Read as _}, path::Path, time::Duration};
 
 /// The version of the tables, as `user_version` of the file. A new table needs no new version, since each start makes the tables that
 /// are missing. Any other change takes the next one, with a step in [`open`] that brings an older log there, or says why none can.
@@ -47,8 +48,13 @@ create temp view if not exists shown as
 "#;
 
 pub(crate) fn open(path: &Path) -> Result<Log> {
-  known(path)?;
-  ready(path)
+  if !path.exists() && spares::stand(path) {
+    spares::back(path)?;
+  }
+  match foreign(path)? {
+    Some(what) => Err(refused(path, &what)),
+    None => ready(path),
+  }
 }
 
 /// Opens a file that is a log or is still empty, and makes the tables that are missing. A log of a newer furb, or one that held a whole
@@ -71,28 +77,46 @@ fn ready(path: &Path) -> Result<Log> {
   to.pragma_update(None, "application_id", FURB)?;
   to.pragma_update(None, "user_version", VERSION)?;
   to.commit()?;
-  Ok(Log { db })
+  let file = fs::File::open(path).map_err(Fault::at(path))?;
+  Ok(Log { db, file: Some(file), path: path.to_owned(), spared: spares::last(path) })
 }
 
-/// Refuses a file that is no log of furb, and changes nothing in it.
-fn known(path: &Path) -> Result<()> {
+/// The file to copy the log from. A log that is only looked at has none: to close it here would free the locks of who writes it.
+pub(crate) fn file(log: &Log) -> io::Result<&fs::File> {
+  log.file.as_ref().ok_or_else(|| io::Error::other("this log is only looked at"))
+}
+
+/// What is wrong with a log, or nothing when each part of it can be read. That reads the whole file.
+pub(crate) fn damage(path: &Path) -> Result<Option<String>> {
+  if let Some(what) = foreign(path)? {
+    return Ok(Some(what));
+  }
+  match Connection::open(path)?.query_row("pragma quick_check(1)", [], |r| r.get::<_, String>(0)) {
+    Ok(said) => Ok((said != "ok").then(|| format!("is damaged: {said}"))),
+    Err(why) if matches!(why.sqlite_error_code(), Some(ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase)) => Ok(Some(format!("is damaged: {why}"))),
+    Err(why) => Err(why.into()),
+  }
+}
+
+/// Why a file is no log of furb, by how it begins, or nothing when it is one. It changes nothing in it.
+fn foreign(path: &Path) -> Result<Option<String>> {
   let mut head = Vec::new();
   fs::File::open(path).and_then(|file| file.take(72).read_to_end(&mut head)).map_err(Fault::at(path))?;
   let id = match head.last_chunk() {
     Some(id) if head.len() == 72 && head.starts_with(SQLITE) => i32::from_be_bytes(*id),
-    _ => return Err(refused(path, &format!("is no log of furb: it begins with {:?}", String::from_utf8_lossy(head.get(..head.len().min(24)).unwrap_or_default())))),
+    _ => return Ok(Some(format!("is no log of furb: it begins with {:?}", String::from_utf8_lossy(head.get(..head.len().min(24)).unwrap_or_default())))),
   };
   if id == FURB {
-    return Ok(());
+    return Ok(None);
   }
   // The first logs had no such number. To look for their tables, SQLite opens the file for reading alone.
   let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
   let version: i64 = db.query_row("pragma user_version", [], |r| r.get(0))?;
   let ours = id == 0 && version > 0 && db.prepare("select 1 from sqlite_master where type = 'table' and name = 'log'")?.exists([])?;
-  if ours { Ok(()) } else { Err(refused(path, "is a database of another program")) }
+  Ok((!ours).then(|| "is a database of another program".to_owned()))
 }
 
-fn refused(path: &Path, what: &str) -> Fault {
+pub(crate) fn refused(path: &Path, what: &str) -> Fault {
   Fault(format!("{} {what}. furb changed nothing. Put the log of this agent back there, or move the folder of its session away to begin a new one", path.display()))
 }
 
@@ -105,29 +129,29 @@ pub(crate) fn beside(path: &Path) -> Result<Connection> {
 
 pub(crate) fn begin(path: &Path, birth: Birth, base: &str, texts: &str) -> Result<()> {
   whole(path, |new| {
-    let Log { db } = ready(new)?;
+    let Log { db, .. } = ready(new)?;
     digested(&db, base, texts)?;
     db.execute("insert into life(one, base, chance, made, first) values(1, ?, random(), ?, ?)", params![base, birth.made, birth.first])?;
     Ok(db)
   })
 }
 
-pub(crate) fn copy(db: &Connection, path: &Path, birth: Birth, row: Option<i64>) -> Result<()> {
+pub(crate) fn copy(log: &Log, path: &Path, birth: Birth, row: Option<i64>) -> Result<()> {
   // The file alone is the whole log once a checkpoint took all of it, and a clone of it costs nothing. Somebody who reads can hold that up.
-  let busy: i64 = db.query_row("pragma wal_checkpoint(truncate)", [], |r| r.get(0))?;
-  let source = db.path().filter(|_| busy == 0).map(PathBuf::from);
+  let busy: i64 = log.db.query_row("pragma wal_checkpoint(truncate)", [], |r| r.get(0))?;
   whole(path, |new| {
-    match &source {
-      Some(source) => fs::copy(source, new).map(drop).map_err(Fault::at(new))?,
-      None => db.execute("vacuum into ?", [new.to_string_lossy()]).map(drop)?,
+    match busy {
+      0 => file(log).and_then(|file| files::copy(file, new)).map_err(Fault::at(new))?,
+      _ => log.db.execute("vacuum into ?", [new.to_string_lossy()]).map(drop)?,
     }
-    let Log { db: mut own } = ready(new)?;
+    let Log { db: mut own, .. } = ready(new)?;
     let to = own.transaction()?;
     if let Some(row) = row && to.execute("delete from log where iif(cause = 0, row, cause) > ?", [row])? > 0 {
       // What the source knows of each file is of a later moment.
       to.execute("delete from seen", [])?;
     }
-    to.execute_batch("delete from call; delete from spent;")?;
+    // Who said something to the source says it anew to the copy with the same key. The end of a call keeps its key, which names a row.
+    to.execute_batch("delete from call; delete from spent; update log set key = null where key not glob 'done *';")?;
     to.execute("update life set waits = '{}', clock = null, source = ?, made = ?, first = ?", params![birth.source, birth.made, birth.first])?;
     to.commit()?;
     Ok(own)
@@ -147,7 +171,7 @@ fn whole(path: &Path, make: impl FnOnce(&Path) -> Result<Connection>) -> Result<
 pub(crate) fn look(path: &Path) -> Result<Log> {
   let db = beside(path)?;
   db.execute_batch("begin")?;
-  Ok(Log { db })
+  Ok(Log { db, file: None, path: path.to_owned(), spared: 0.0 })
 }
 
 pub(crate) fn duplicate(from: &Path, to: &Path) -> Result<()> {

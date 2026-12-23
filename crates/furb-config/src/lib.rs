@@ -24,7 +24,7 @@ pub use furb_machine::{Fault, Result};
 
 use furb_machine::files::{Outcome, Places};
 use serde_json::Value;
-use std::{collections::BTreeMap, path::{Path, PathBuf}};
+use std::{collections::{BTreeMap, BTreeSet}, path::{Path, PathBuf}};
 
 mod config;
 mod shipped;
@@ -228,6 +228,12 @@ impl Config {
     self.0.running()
   }
 
+  /// Where each kit that a window shows keeps its parts of the window, when it has some: the kits that run, then those that agents took.
+  pub fn windows(&self, taken: &BTreeSet<String>) -> impl Iterator<Item = (&str, PathBuf)> {
+    let more = taken.iter().filter(|name| !self.0.runs(name)).filter_map(|name| self.0.wanted(name).ok());
+    self.0.running().chain(more).map(|kit| (kit.name.as_str(), kit.folder.join("window.py")))
+  }
+
   /// A kit that an agent takes by itself, or why it cannot, such as that a person turned it off.
   pub fn wanted(&self, name: &str) -> Outcome<&Kit> {
     self.0.wanted(name)
@@ -273,11 +279,6 @@ impl Shipped {
   /// off. It gives all of them or none. While each stamp still holds, reading them again gives the same.
   pub fn sources(&self, config: &Config) -> Result<(String, Vec<Source>, Vec<Stamp>)> {
     shipped::sources(self, config)
-  }
-
-  /// What each kit that is on brings to a window: its name and its code.
-  pub fn windows(config: &Config) -> Result<Vec<(String, String)>> {
-    shipped::windows(config)
   }
 
   /// What a model reads before its turns: how to work here, and the code that runs under it.

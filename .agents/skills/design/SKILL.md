@@ -72,13 +72,29 @@ furb writes over no file that it did not make, and deletes none that it cannot r
 
 | What stands in the place of a file of furb | What furb does | Weight, and the strongest other |
 |---|---|---|
-| No log, an empty one, or a file of another program | It refuses the start before SQLite opens the file for writing, and names the file and what to do | 94. An empty file is a new log (0): a torn one would be, too |
-| A log is gone, and its jobs or its last writes still stand | It refuses. A new log is made beside its place and then takes its name, so furb never leaves a half one | 92. Begin anew (0): new calls would take the names of old jobs |
+| No log, an empty one, or a file of another program | With a spare of the log it goes on from there, and what stood in the place gets the name `log.lost<time>`. With none it refuses the start before SQLite opens the file for writing, and names the file and what to do | 94. An empty file is a new log (0): a torn one would be, too |
+| A log is gone, and its jobs or its last writes still stand | With no spare it refuses. A new log is made beside its place and then takes its name, so furb never leaves a half one | 92. Begin anew (0): new calls would take the names of old jobs |
 | Something else than a file that furb can make again, such as a snapshot, or a part of one | It gets another name, `<name>.aside1`, and furb makes its own anew | 90. Refuse (55): nothing of the session is lost with it |
 | No socket in the place of the socket | It refuses and names it | 90. Delete it (0) |
 
 The log carries `furb` as the `application_id` of SQLite. Each other file that furb keeps for itself has a first line with its kind, version
 and length (90). A snapshot also carries its digest, since a wrong byte in the memory of an agent shows nowhere else (88). Without one (60), an open reads that memory once less.
+
+#### When the log itself is lost
+
+A log that another program wrote over, cut or deleted, or that the disk damaged, was the end of its agent.
+
+| Question | Taken | Weight, and the strongest other |
+|---|---|---|
+| From what an agent goes on | From `spares`, two whole copies beside its log, the last at most ten minutes old while rows come. A copy is a clone between two steps, so it takes no time | 92. A second log that is written along (45): it doubles each full sync, and what damages one can damage both. `vacuum into` (60): it writes the whole past each time |
+| When a copy counts as a spare | Once another thread has read it whole. So damage is found while an older good one stands | 92. Untested (20): both spares are copies of the damage |
+| Who finds the damage | One function reads the log whole when something went wrong, at a start or as the loop ends, and gives a damaged one another name. Nothing else happens then: from there a damaged log is a log that is gone, and an open knows that one case | 90. To repair at each place that reads (40): each has an order of its own that a kill can cut |
+| How the agent hears of it | By an event with the name of the lost log as its key, so it comes once. It names what was set aside, what people said since and which jobs ran since | 90. A row written into the spare (35): it plays again as no step |
+| How no name is given twice | The row of that event is a million on. The jobs, the other agents and the windows know names from after the copy | 92. To search the jobs for the highest one (50): other agents hold names too |
+| A command that the spare holds as open, with no folder of its job | It ends with the reason that nobody knows whether it ran | 85. To run it (10): it can be done twice |
+| What a person said since the copy | In `words.jsonl`, one line for each word before the log keeps it | 88. In the spares alone (30): ten minutes of his words are gone |
+| An agent that is deleted | Its folder goes to `.gone` in one step, and is deleted there | 90. Deleted in its place (15): a kill half way leaves spares with no log, and it comes back |
+| A handle on the open log | The one that `Log` keeps. A process that closes a file loses each lock that it has there, those of SQLite too | 85. `fs::copy` (45): the lock of the log was gone after the first fork. No lost row was seen from it, but SQLite calls it a way to corrupt a file |
 
 Refused: a sandbox as the only truth (20), since nobody can read it. A text file of lines (58), since it has no transaction and no key.
 
@@ -345,6 +361,12 @@ needs a build, and a kit cannot change one. The setting `order` says which kit s
 
 The price is about 32 MB for each window.
 
+The window reaches each session through one command that speaks lines of JSON on its stdin and stdout: `furb socket` at home, and
+`ssh <machine> furb socket` elsewhere (82 to 88, by the two who own its sides). It has the form of a program of a kit, so one piece of code starts,
+reads and ends both. A thread that joins the socket at home, beside another way for what is far (60), is the same work twice. The caller of the
+crate gives the command and the first line, so the window knows no machine and no path of a daemon. A link that ends starts again after 0, 1, 2, 4, 8
+and then each 15 seconds, and one that says nothing to a sign each 10 seconds counts as ended.
+
 ### 13. How v2 improves itself
 
 `test_on_past()` plays the log of a real session again on another text, in a sandbox that is thrown away, with no model and no command. `change()`
@@ -352,14 +374,31 @@ then gives that text to the open session and cuts no program. The kernel changes
 kernel of any age takes, and a call under way ends on the code that began it. So a session of an older build works under a new one. A fault becomes a cut of the log that fails before its repair. A new build
 of the daemon opens a copy of the sessions first, and the last good build stays beside it.
 
-`check/repair.py FOLDER` closes the loop with nobody there. A traceback that ends inside the text of furb is a fault. A session of its own writes
+| Question | Decision | Weight, and the strongest other |
+|---|---|---|
+| Which text runs | `texts.json` beside the agents names the text of furb, of its kernel and of each kit. The file and each agent follow from it, so a kill leaves only work that the next start does again | 90. Each agent takes the file as it finds it (45): two agents then run two texts. A row in each log (50): the logs are apart, so none speaks for all |
+| When a text is taken | After it ran in a new agent and in a copy of each open one, where a person speaks and a model answers. Texts that come together are tried together, since those of a build fit each other | 88. When it compiles (40): an agent that hears nothing any more compiles too |
+| Which is written first | The file, as a person does it, and `texts.json` after the text was tried. A text that an agent brings and that is refused leaves its file again | 86. The other order, with a mark that the file is behind (70): each start must then read which of the two is right |
+| The text of an agent and that of a hand | One way for both: `change()` writes the file and waits for what becomes of it | 88. A trial before the file is written (66): a second way through the same states |
+| A text that fails later | The text before is tried on the same event, and comes back in each agent and on the disk only when it does better | 84. Back at any fault (50): the fault of a program would undo a good text |
+| A newer build | It opens copies of the logs in a process of its own and takes there each step that waits. Then the daemon becomes that build by `exec`, between two steps, and its texts go in at once | 90. A second daemon takes the lock (62): two processes hold the door and the jobs for a moment |
+| A build that cannot | The one before goes on. Its copy stands in the folder of the session, and it comes back when the new one ends five times before the session is open | 88. The person puts the old one back (20) |
+| What a model reads of it | The lines that changed, as a turn. The text before the turns stands in the log as it was sent, until the agent forgets, so the cache holds. New instructions come with that forget | 90. To make that text again from the changes (62): the instructions are no change, so they were lost. The new text at once (30): each change would pay for the whole past again |
+| A name that a new text no longer has | It stays in an open agent, where a program that waits may still call it, and a new agent has it no more | 80. It goes at once (55): that cuts a program |
+| A new field of a thing that stays, such as an ask | It needs a value on its class, since `__init__` does not run again. Without one the copy of each open agent refuses the text | 82. The kernel sets what misses (50): it cannot know the value |
+
+`check/repair.py FOLDER` closes the loop with nobody there. A traceback that ends inside the text of furb is a fault, also one that a program caught, and so is a panic of the daemon. A session of its own writes
 a case in `check/cases/` and the repair, the judge takes it, and `/reload` brings it to the open session.
 
 - The judge works in a second copy that begins as the commit from before the repair, and takes only the case and the texts from the agent (90).
   Each copy is a repository of its own that reads the objects of the first (92). Worktrees (0) share one list, and two runs at once broke each other there. A second try (20) hides that.
   A look at whether the agent left `check/` alone (60) still runs what the agent wrote. The case must break there by a law of its own first.
 - The loop stands beside the session (82). As a kit in it (70) it would run in what it repairs.
-- It repairs what runs without a build. A fault of the Rust goes to people, since a build takes a minute and the place of all others.
+- It repairs the Rust too (88): the judge builds in its copy on a clone of `target`, and the session goes on under a daemon of the new build, as after any
+  kill. To leave Rust to people (45) was right while a build took a minute.
+- `sys.monitoring` shows the kernel each fault that a program caught inside furb or a kit, and the agent reads it once (86). A look at the programs for
+  `except` (30) sees no fault, and a wrap of each function of furb (40) costs each call.
+- A check that fails on the commit from before the repair too blames no repair (87), since main moves with no check.
 - A repair that is refused three times goes to people alone. An agent that read of it left its own work and began to repair furb.
 
 ### 14. What stays out until the core holds
@@ -696,7 +735,7 @@ and the one that both read right stayed. A close call went to the more common wo
 | the kit agents | was `chains` | 88. `team` (72) says less of what it starts |
 | kit | the same | The owner likes it |
 
-`check/rename.py` holds each rule, and a second run changes nothing. A branch from before takes the words with `--branch`. A session from before cannot be played, since its programs
+A session from before cannot be played, since its programs
 call names that are gone, so furb refuses it and says so (88). To keep old names beside the new ones (30) would teach a model both.
 
 ### 27. The one door for who works on furb
@@ -719,6 +758,9 @@ call names that are gone, so furb refuses it and says so (88). To keep old names
 - **What a commit says.** What the quick checks find wrong that the commit before did not have, in 3 s of processor, 88. It refuses nothing, and the push goes
   beside it. All checks of a change 45: 60 s of processor at each commit of each agent. Nothing 40: a fault was seen first on main, by another. `check/all.py`
   puts the hook in its place, since git takes none from a clone.
+- **What makes a build fast.** Cargo alone, and a new working copy that takes `target` by `cp -c`, 88: all that is built is there in 30 s, and a build after an edit took
+  6.4 s. mr-boxington 2.4.0 40: a cold build with its store took 278 s in place of 349, and one after an edit 12.2 s. One run of each, on a busy Mac whose disk was so full that
+  it dropped a part of its store: measure again before it is taken for cold builds.
 - **What keeps it fast.** The checks of a change fail together when they take more than 120 s of processor, which is 30 s on four cores, 88. The owner: "this
   new command fail if it go above 60s, always". By the clock 40: at a load of 86 the same work took nine times as long, and each run would fail. What it showed
   first: the 11 planted faults of `commands` took 107 of its 117 s, and end now at the first fault that they show, in 11 s for all.
@@ -742,6 +784,7 @@ His words: "every alloc count, Allocator is stabilized, use arenas  and custom a
 | Another global allocator | 0 | He refuses it, and it makes each call cheaper where the call itself should go. |
 
 - What ends with a step of the window stands in an arena that the next step finds again. Nothing in it is freed alone.
+- Its lists are those of `bumpalo` itself (86). An allocator of our own under the `Vec` of std (50) needs `unsafe`, and gives nothing more here.
 - The work of the loop of a session takes a place that is free, so work that comes again takes no new memory.
 - A row of the log goes from the page of SQLite into the bytes for the client. The answer of an agent is read where it stands in its memory, and
   a file that holds a memory is mapped into it.
@@ -794,6 +837,7 @@ Each kit here reaches out by a command of its own program, so the core got no do
 | Servers that an editor names | `kits/acp/editor.py` gives them to kits/mcp for the agent of that session and its copies. They stand in a file of the session that only you can read, and the first reply waits up to 30 s for them and reads how many tools each has | 90. In the setting of the project (30): each other agent gets them, and the log holds their secrets. No wait (45): the first reply does not know them. Their tools in full (20), as for all of MCP |
 | Servers of the plugins of Claude Code | Those of each plugin that is on, by the same files that Claude Code reads, with what a project turns on or off for itself. They come last, so a name of yours is never taken | 88. A setting that names them again (50): each update moves the folder of a plugin |
 | A sign-in to a server | `mcp(name, sign_in=True)`, or `/mcp name sign_in=yes`, opens the browser of a person. furb registers there, keeps the token in a file that he alone can read, and makes the next one itself | 88. `npx mcp-remote` as the command (60): it wants Node, and a table for each server. The browser at the first refusal (35): an agent opens pages while nobody looks |
+| A pane of Rex | The kit `rex`, off by default: `pane(command)` runs one beside the window for a person to see and use, `p.screen()`, `p.type()` and `p.ended()` drive it, and `reveal(file)` opens a file where the person sits. It calls the command `rex` | 86. The skill of Rex alone (60): each agent learns its words again, and reads that a pane is gone as a command that ended with 3. A copy of an agent in each pane, as the adapter of Pi (40): the window of furb shows them all |
 | The web and images | `page()` and `web()` give a `Text` with its shows, and `see()` an image in the next turn. All are off until asked for | 85. In the core (30): each agent reads them at its start |
 | Other agents | `acp/<agent>` is a model, and `kits/acp/editor.py` lets an editor drive a session | 86 |
 
@@ -903,7 +947,7 @@ A proof is a file that any program of this machine can write. So it shows what a
 | **The kit `invite` writes the key, and the core knows no `authorized_keys`** | 88 | It looks at the key, gives the right by `allow()`, and only then writes the line, so a key never opens before its right stands. The same in Rust (55) was a file of its own for a thing that one kit does |
 | **The session itself takes `/allow <name> <may>`** | 90 | It acts also while an agent computes for a minute. Through the sandbox of an agent (40) a lost right waits for the end of its step |
 | **A key of somebody who is out stays until the next invitation** | 82 | It opens nothing, since `furb socket` asks `people.json` each time. To take it out at once (60) lets the daemon write in `~/.ssh` |
-| **Each window keeps what it sent in a file of its own, and takes over that of a window which closed** | 88 | One file for each person (40): two windows of one person write over each other, and after a restart the host refuses what he did send |
+| **Each window keeps what it sent in a file of its own, and takes over that of a window which closed** | 88 | One file for each person (40): two windows of one person write over each other, and after a restart the host refuses what he did send. The files of closed windows go to the widgets, which merge them, and they are cleared only once that step held: a kill leaves an event twice, and its key makes it count once |
 | **The daemon ends a window that says nothing for 35 seconds** | 85 | A machine that sleeps closes no link, so the others would read that its person is here. The keepalive of ssh (50) is a setting of the machine of the owner |
 | **An answer stands in the turn of the agent under the name of who gave it** | 88 | Several people can answer the same question, and what a person said stays through a compaction. His name in the value (30) changes the type. A note with his name alone (70) loses his words at the next compaction |
 
@@ -993,6 +1037,9 @@ the undo of a step. The library of the interpreter comes from a build published 
 - **One more word at the end of an event hurts nobody.** An agent keeps the engine of the build that began it until it changes, and that engine passed over an ask with a sixth word, so nobody was ever answered. `check/breaks.py build` holds it.
 One entry for each belief that a run or a question overturned: what was believed, what showed it false, what changed.
 
+- **A build can hand over in two processes, or a text can be taken when it compiles.** An agent that hears nothing any more compiles too, and two daemons hold the door for a moment. A copy of each open agent now lives on before a text is taken, and one process becomes the next build.
+- **What a model read first can be made again from the changes.** The instructions are no change, so new ones stood under the old past, or were lost. The log now holds that text as it was sent.
+- **A trial has only a model to answer.** A kit held the model back until a command of its hook ended, so every text was refused as deaf. The trial now ends such a command too.
 - **The counter names a call wrongly after a restart.** Two later probes held with a counter, once results came back in the order of the record. The order carries the replay. A call now takes its name from its row in the log.
 - **The changed memory of an agent can be saved at each step.** To find the changed pages alone took 8 ms. It is now saved after a number of events or at rest.
 - **A save of the memory is cheap once the changed pages are found.** The search took 8 ms, and nobody measured the write. In five of seven samples of a slow command the thread of the daemon stood in that write, for up to 4.4 s. Another thread now writes it, and `slow` of `check/breaks.py` holds a command against a disk that gives nothing.

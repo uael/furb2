@@ -155,7 +155,7 @@ fn serve(here: &Here, comes: Comes) -> Result<()> {
   let from = match comes {
     Comes::Itself => None,
     Comes::Back(program, _) => Some(Path::new(program)),
-    Comes::Trial(folder) => return Ok(runtime.block_on(furb_session::test_on_past(Path::new(folder), interpreter()?))?),
+    Comes::Trial(folder) => return runtime.block_on(furb_session::test_on_past(Path::new(folder), interpreter()?)),
     Comes::Take(folder) => {
       let folder = Path::new(folder);
       furb_session::copy(&site.session, folder)?;

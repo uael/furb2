@@ -25,17 +25,18 @@
 //! `{"look": k, "files": [patterns], "most": n}`, `{"look": k, "paths": word}`, `{"look": k, "models": true}`, `{"look": k, "people": true}` and
 //! `{"look": k, "agents": true}` ask for what no log holds, and `{"seen": k, "files": [[path, text]]}`, or the other word in its place, answers once. Of each agent it gives `name`,
 //! `source`, `by`, `model`, `used`, `window`, `spent`, `at`, the time of its last row, `size` in bytes, how many calls are `open`, `asks` as
-//! `{ask: {"text", "who", "waits"}}`, `halted` and `ended`. `{"look": k, "to": agent, "past": 0}` gives what its model read and wrote, as
-//! `{"seen": k, "past": text}`, and with a row the longest text of that row.
+//! `{ask: {"text", "who", "waits"}}`, `halted` and `ended`. `{"look": k, "to": agent, "past": 0}` gives all that its model read and wrote, as
+//! `{"seen": k, "past": text}`. With the number of a row in the place of 0 it gives the longest text in that row, such as what a command wrote.
 //!
 //! # Who a client is
 //!
 //! Nobody says who he is. The socket opens to the account of the machine alone, so who comes through it is its owner. `furb socket <name>`, which
 //! the key of a guest runs at his login, says `{"login": name}` before anything of him, and no later line can. Each client hears
 //! `{"you": "@bob", "may": "speak", "people": [{"name": "@bob", "may": "speak", "owner": false, "here": false, "gone": at}]}` at each change. A
-//! right is read, speak or command, each with those before it, and each line is held against the right of that moment. With `"window": true`
-//! beside `entries` the person counts as here, until such a client says nothing for 35 seconds, not even `{}`. The command `/allow bob read`
-//! changes what somebody may do, and no agent is asked for it: `{"kept": k, "text": t}` is its answer.
+//! right is read, speak or command, each with those before it. The session looks at the right of a person again for each line that he sends, so
+//! one that he lost counts from his next line on. With `"window": true` beside `entries` the person counts as here, until such a client says
+//! nothing for 35 seconds, not even `{}`. The command `/allow bob read` changes what somebody may do, and no agent is asked for it:
+//! `{"kept": k, "text": t}` is its answer.
 //!
 //! # What a client says
 //!
@@ -62,8 +63,9 @@
 //! `{"key": k, "to": agent, "end": "keep"}` ends one, and `"delete"` takes its files away too. An agent speaks to another one by these same lines.
 //! Its name is then who speaks, and its call is the key, so a kill between the two logs neither loses nor doubles a word.
 //!
-//! The event `["back", row, model, [names], given]` in an agent says that it is again what it was before that row, and that of its calls only those
-//! names still stand. The entries from that row up to this event are no part of its past any more, and stay in the log.
+//! An agent can be taken back to an earlier moment of its own log. Its readers then get the entry `["back", row, model, [names], given]`: it is
+//! again what it was before that row, with that model and that `me.given`, and of its open calls and asks only those with these names go on. The
+//! entries from that row up to this one are no part of its past any more, and stay in the log.
 //!
 //! # Commands
 //!
@@ -142,9 +144,11 @@ pub enum May {
 pub struct Caller {
   /// His name: that of an agent, or one with `@`, which is that of the owner until a login gives another.
   pub who: String,
-  /// The last row that he has of each agent, once he reads entries.
+  /// The last row that he has of each agent, once he reads entries. The session moves it on with each row that it sends him, and reads him an
+  /// agent that does not stand in it from its first row on.
   pub from: Option<BTreeMap<String, i64>>,
-  /// How many rows before the end he wants at most of the agents that he did not name, until that is done.
+  /// How many rows before the end he wants at most of the agents that he did not name in `from`. The session uses it once, to give each of them
+  /// its place in `from`, and leaves nothing here. So an agent that begins later is read whole.
   pub last: Option<i64>,
   /// How far the connection came.
   pub stage: Stage,
@@ -187,7 +191,7 @@ pub enum What<'a> {
   Agents,
   /// Who takes part.
   People,
-  /// What the model of the agent read and wrote, or the longest text of a row above 0.
+  /// With 0 all that the model of the agent read and wrote, and with the number of a row the longest text in that row.
   Past(i64),
   /// A new agent.
   Begin(Begin),
@@ -259,8 +263,11 @@ impl Daemon {
   pub fn end(self) -> io::Result<()> { site::end(self) }
 }
 
-/// Says one event to a session, and gives `each` line that comes back, from the row of that event on, until `each` gives true. With no event
-/// it gives all entries. No entry comes twice.
+/// Says one event to a session, and calls `each` with every line that comes back, from the row of that event on. With no event these are all
+/// entries. No entry comes twice.
+///
+/// `each` says whether it has what it wanted. With false the next line comes. With true `talk` closes its connection and returns, and what the
+/// event began goes on in the session. An error of `each` ends `talk` with that error.
 ///
 /// A lost connection is made again. The event is then said again too, and its key lets the session know it, so it counts once.
 pub fn talk(site: &Site, daemon: &mut Daemon, event: Option<&Value>, each: impl FnMut(&Value) -> io::Result<bool>) -> Result<()> {
@@ -296,7 +303,10 @@ impl Caller {
   pub fn new(owner: &str) -> Self { Self { who: owner.to_owned(), from: None, last: None, stage: Stage::Fresh } }
 
   /// Reads one line of this client, who holds the right `may` now, or gives the key of that line and why it cannot be. `owner` is who can
-  /// give him more. What the client tells of itself stands in the fields after it.
+  /// give him more.
+  ///
+  /// A line can also say from which rows the client reads, or that it is a window. That changes `from`, `last` and `stage` here, and when the
+  /// line asks for nothing else it is [`What::Nothing`]. No line changes `who`: a login comes back as [`What::Login`], and the session decides.
   pub fn asked<'a>(&mut self, line: &'a str, may: May, owner: &str) -> result::Result<Asked<'a>, Refused<'a>> { self.read(line, may, owner) }
 }
 

@@ -125,6 +125,11 @@ pub fn keep(path: &Path, kind: Kind, note: &str, text: &[u8]) -> io::Result<()> 
 /// The [`FRONT`] bytes that [`keep`] puts before a text of this size. Who writes only what changed in a clone of the file needs them.
 pub fn front(kind: Kind, note: &str, size: usize) -> Vec<u8> { kept::front(kind, note, size) }
 
+/// Copies an open file to a place where nothing stands. On a disk that can, both share their blocks, so it takes no time.
+///
+/// It closes no handle of the source, as [`std::fs::copy`] does: a process that closes a file loses each lock that it holds there.
+pub fn copy(from: &File, to: &Path) -> io::Result<()> { whole::copy(from, to) }
+
 /// Gives a file the name `<name>.aside<n>` beside its place, one that nothing has, and says which. So nothing in it is lost.
 pub fn aside(path: &Path) -> io::Result<PathBuf> { whole::aside(path) }
 

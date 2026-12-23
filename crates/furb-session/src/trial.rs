@@ -106,13 +106,11 @@ fn silent(said: &Heard) -> Option<String> {
   Some(format!("{ask} is open and waits for nothing"))
 }
 
-/// Whether a stir answers this call. A command that a hook began, whose call names no ask, can hold a model back. One of a program holds none.
+/// Whether a stir answers this call: what a model says, and what a hook of a kit began, whose call names no ask and can hold a model back. A call
+/// of a program holds none.
 fn serves(call: &str) -> bool {
-  match kind(call) {
-    "reply" | "first_programs" | "files" => true,
-    "bash" => call.split_once(',').is_some_and(|(_, words)| words.trim_start().starts_with("null")),
-    _ => false,
-  }
+  let kind = kind(call);
+  matches!(kind, "reply" | "first_programs" | "files") || asks(kind) && call.split_once(',').is_some_and(|(_, words)| words.trim_start().starts_with("null"))
 }
 
 /// Play on from the step that gave a sandbox another text: a person speaks, a model answers three times, and files are asked for. The sandbox is
@@ -145,15 +143,14 @@ async fn stir(sandbox: &mut Sandbox, (row, at): (i64, f64), said: &Heard, mut op
       break;
     }
     let name = open.remove(0);
-    let value = if name.starts_with("files") {
-      json!([])
-    } else if name.starts_with("bash") {
-      json!([1, ""])
-    } else {
+    event = if name.starts_with("files") {
+      json!(["done", name, [], null])
+    } else if name.starts_with("reply") || name.starts_with("first_programs") {
       let Some(word) = words.next() else { break };
-      json!([word, 10])
+      json!(["done", name, [word, 10], null])
+    } else {
+      json!(["done", name, null, "a trial does nothing outside"])
     };
-    event = json!(["done", name, value, null]);
   }
   if asked == 0 { Err("a person spoke, and no model was asked".to_owned()) } else { Ok(()) }
 }
@@ -216,7 +213,7 @@ async fn tried(asked: &Asked, interpreter: Rc<Interpreter>) -> Result<Told> {
   let (texts, chance, past) = {
     let log = Log::look(log)?;
     let (from, texts) = snapshot(&log, snapshots, &interpreter, None)?;
-    (texts, from.chance, Memory::load(&log.path(), "", None)?.1)
+    (texts, from.chance, Memory::load(log.path(), "", None)?.1)
   };
   let past: Vec<Past> = past.into_iter().filter(|event| !matches!(kind(&event.said), "furb" | "kit")).collect();
   let mut told = Told { past: past.len(), ..Told::default() };

@@ -113,6 +113,9 @@ def python(code):
 
 READS = 88  # the most columns of a line of words
 
+def changed(code):
+  """The lines of a diff, each in the color of what it does."""
+  return [[l, {"+": "good", "-": "bad", "@": "faint"}.get(l[:1], "")] for l in code.splitlines(True)]
 @functools.lru_cache(400)  # each frame shows each text again, and nearly all of them stand as they stood
 def markdown(said):
   """A text as people and models write it: headings, lists, quotes, tables and code."""
@@ -126,7 +129,7 @@ def markdown(said):
       code = "\n".join(code)
       while made and made[-1][0] == "t" and not made[-1][2]: made.pop()  # the plate brings its own air
       while lines and not lines[0].strip(): lines.pop(0)
-      made.append(aired(text(*(python(code) if m[2] in ("py", "python", "") else [[code, ""]]), char=True), "quiet", edge="none", pad=2))
+      made.append(aired(text(*(python(code) if m[2] in ("py", "python", "") else changed(code) if m[2] == "diff" else [[code, ""]]), char=True), "quiet", edge="none", pad=2))
     elif m := re.match(r"(#{1,6})\s+(.*)", line): made.append(text(*inline(m[2], "bold")))
     elif m := re.match(r"(\s*)([-*+]|\d+[.)])\s+(.*)", line): made.append(text(*inline(m[3]), lead=(m[1] + ("•" if m[2] in "-*+" else m[2]) + " ", "dim"), measure=READS))
     elif m := re.match(r"\s*>\s?(.*)", line): made.append(text(*inline(m[1], "dim"), lead=("▎ ", "faint"), measure=READS))
@@ -173,7 +176,7 @@ ranks = {}  # the place of each kit, as the setting order and then its name say:
 def load(name, code, at=None):
   """Take the next version of a kit in place of the one before, or none for an empty text. When it raises, the one before stays."""
   global loading
-  before, loading, old = [*made], name, [one for one in programs.values() if one.kit == name]
+  before, loading, old = [*made], name, [one for one in helpers.values() if one.kit == name]
   made.clear()
   space, (first, *parts) = {**{k: v for k, v in globals().items() if k[0] != "_"}, "__name__": name}, code.split("\f")
   try:
@@ -337,7 +340,7 @@ async def ask(title, value="", lines=False, hint=""):
 
 # A program of a kit, where this person sits: his microphone, his camera or his browser is there, and the session can run elsewhere.
 
-programs = {}
+helpers = {}
 class Program:
   """A file of the folder of a kit that runs beside this window, in ~/.furb/state/<kit>. heard(line) gets each line of JSON that it writes, and
   heard(None) its end, with why it failed in .why. It ends when what it reads does: after end(), with this window, or with the version of the
@@ -348,7 +351,7 @@ class Program:
     self.kit, self.file, self.heard = getattr(heard, "__func__", heard).__globals__["__name__"], file, heard
     me.count += 1
     self.name = f"program{me.count}"
-    programs[self.name] = self
+    helpers[self.name] = self
     do("start", self.name, {"kit": self.kit, "file": file, "words": [str(w) for w in words]})
   def say(self, **line): do("give", self.name, line)
   def end(self): do("give", self.name)  # no line follows
@@ -456,6 +459,7 @@ def entry(agent, row, cause, at, said, undone=None, line=None, **_):
   if cause:
     a = calls.setdefault((agent, f"{kind}{row}"), Call(agent, f"{kind}{row}", kind, w[0], w[1:], at))
     if kind in DONE: a.end = at
+    if kind == "kit": do("kit", w[1])  # the parts that it has for a window come too
     match kind, w[1:]:
       case "say", [to, "/", line]:  # an agent gives a command of a window
         mine = line[1:].split(" ")[0] in sorts("command")
@@ -626,9 +630,14 @@ def receive(kind, *x):
   me.acting = kind in ("key", "type", "paste", "click", "menu") and x[0][:5] != "wheel"
   if me.acting: me.promised = None
   match [kind, *x]:
-    case ["open", about, old]:
+    case ["open", about, old, *others]:
       me.__dict__.update(about); me.wide = me.width
       for name, had in (old or {}).items(): state(name).update(had)
+      for one in (others := sum(others, [])):  # what closed windows never sent goes from here, and their drafts stand among what was typed
+        said, words = state("past", said=[]).said, one.get("draft", {}).get("text", "")
+        if words.strip() and words not in said: said.append(words)
+        state("sent").update(one.get("sent", {}))
+      if any(one.get("sent") for one in others): save()
     case ["size", wide, high]: me.wide, me.height = wide, high
     case ["laid", tall, skip, rows]: me.skip, me.rows = skip, rows; me.laid.update(tall)
     case ["kit", name, code, *at]: load(name, code, *at)
@@ -642,16 +651,16 @@ def receive(kind, *x):
     case ["lost", why]:
       if me.linked or not me.since: me.since = me.now
       me.linked, me.why, me.asking = False, why, False
-    case ["said", name, what] if name in programs:
-      one = programs[name]
+    case ["said", name, what] if name in helpers:
+      one = helpers[name]
       if isinstance(what, dict): one.busy = what.get("busy", one.busy)
       call(f"a program of {one.kit}", one.heard, what)
-    case ["ended", name, why] if name in programs:
-      one = programs.pop(name)
+    case ["ended", name, why] if name in helpers:
+      one = helpers.pop(name)
       one.why = why
       if why: notice(f"{one.file} of {one.kit} ended: {why}", "bad", 20)
       call(f"a program of {one.kit}", one.heard, None)
-    case ["newer"]: notice("a newer furb takes over as soon as " + " and ".join(sorted({one.kit for one in programs.values() if one.busy})) + " is done", stay=2)
+    case ["newer"]: notice("a newer furb takes over as soon as " + " and ".join(sorted({one.kit for one in helpers.values() if one.busy})) + " is done", stay=2)
     case ["paper" | "focused" as name, value]: setattr(me, name, value)
     case ["note", said]: notice(said, "bad", 30)
     case ["key", name]: press(name)

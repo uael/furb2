@@ -97,12 +97,6 @@ pub(crate) fn sources(shipped: &Shipped, config: &Config) -> Result<(String, Vec
   Ok((text(&read)?, sources, marks))
 }
 
-/// The parts that each kit brings to a window.
-pub(crate) fn windows(config: &Config) -> Result<Vec<(String, String)>> {
-  let kits = config.running().map(|kit| (kit.name.clone(), kit.folder.join("window.py"))).filter(|(_, path)| path.exists());
-  kits.map(|(name, path)| Ok((name, text(&path)?))).collect()
-}
-
 pub(crate) fn system(instructions: &str, texts: &Texts) -> String {
   let kits = texts.kits.iter().map(|(name, code, _)| (name.as_str(), code.as_str()));
   let codes = [("furb", texts.engine.as_str())].into_iter().chain(kits);

@@ -3,7 +3,7 @@ use crate::{Fault, Result, build, call, look};
 use compio::runtime::spawn_blocking;
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
 use furb_config::{Config, Shipped, Wish};
-use furb_log::{Memory, PAGE, Step};
+use furb_log::{Log, Memory, PAGE, Spare, Step};
 use furb_machine::{files::{self, Basis, Change, Got, Outcome, Places, Wanted}, job::{self, End, How, Output, Spec}};
 use serde_json::{Value, json, value::RawValue};
 use std::{fs, hash::{DefaultHasher, Hasher as _}, path::{Path, PathBuf}, rc::Rc, sync::Arc};
@@ -22,6 +22,7 @@ pub(crate) enum Task {
   Make { call: String, change: Change },
   Set { call: String, config: Arc<Config>, shipped: Shipped, places: Arc<Places>, wish: Wish },
   Cost { call: String, told: String, config: Arc<Config>, places: Arc<Places>, model: String },
+  Spare(Spare),
 }
 
 /// What a job is for, which says how its end is read.
@@ -41,6 +42,8 @@ pub(crate) enum Done {
   Laid { call: String, got: Outcome<()>, work: Work },
   Ended { call: String, got: Outcome<Got> },
   Planned { call: String, change: Change },
+  /// A spare was read whole, with what is wrong in the log that it came from.
+  Spared(Outcome<Option<String>>),
 }
 
 /// What a sandbox opens from: the memory beside its log over the snapshot that its texts gave, and the events since.
@@ -111,6 +114,7 @@ pub(crate) async fn run(task: Task) -> Done {
       }).await;
       Done::Laid { call, got, work }
     }
+    Task::Spare(spare) => Done::Spared(apart(move || Log::prove(&spare).map_err(|why| why.to_string())).await),
     Task::Job { call, folder, work } => Done::Ended { got: worked(folder, work).await, call },
     Task::Read { call, places, path, cwd } => Done::Ended { call, got: apart(move || files::read(&places, &path, &cwd)).await },
     Task::Files { call, places, wanted } => Done::Ended { call, got: apart(move || Ok(files::find(&places, &wanted))).await },
