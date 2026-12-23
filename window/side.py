@@ -37,7 +37,7 @@ def side():
   narrow = me.wide < 110
   if not (over.open if narrow else len(living()) > 1 if aside.show is None else aside.show): return None
   wide, blank = breadth(), text(rest=(" ", ""))
-  cards, under_ = ordered(), None if narrow else show("context", wide - 1)
+  cards, under_ = ordered(), None if narrow else show("context", wide - 2)
   tall_, high = [2 + bool(how[3]) for _, how in cards], me.height - 3 - (tall(under_) + 1 if under_ else 0)
   most = len(cards)
   while most and sum(tall_[most - 1:]) <= high: most -= 1

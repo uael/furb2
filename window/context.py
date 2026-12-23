@@ -15,6 +15,8 @@ KINDS = {  # each kind of what an agent reads, with its color and what it is
   "Summary": ("dim", "what stands for the past that it let go"),
 }
 
+def ink(kind): return (me.theme or {}).get(KINDS[kind][0], KINDS[kind][0]).removesuffix(" under")  # the color of a link has a line below it, and a square has none
+
 def breadth():
   """How wide the list of agents and the context are, which stand in one column."""
   return min(38 if me.wide >= 140 else 32, me.wide - 4)
@@ -60,7 +62,7 @@ def bar(wide, used, window, holds):
   for kind, n in [(k, sum(names.values())) for k, names in holds.items()] or [("", used)] * bool(used):
     sum_ += n
     upto = min(wide, max(round(wide * sum_ / of), 1))
-    if upto > at: made.append(("━" * (upto - at), KINDS[kind][0] if kind else "accent"))
+    if upto > at: made.append(("━" * (upto - at), ink(kind) if kind else "accent"))
     at = max(at, upto)
   return [*made, ("━" * (wide - at), "line")]
 
@@ -71,7 +73,7 @@ def context(wide):
   mark, share, rows = "≈ " * about, used / (window or 1), []
   one = lambda name, n, color, **o: text((name, "bold" if fills.kind == name else ""), lead=("■ ", color), right=[(thousands(n), "dim"), (f"{n / window:>7.1%}" if window else "", "faint")], cut=True, **o)
   for kind, names in holds.items() if fills.open else ():
-    rows.append(one(kind, sum(names.values()), KINDS[kind][0], on=f"kind {kind}"))
+    rows.append(one(kind, sum(names.values()), ink(kind), on=f"kind {kind}"))
     each = sorted(names.items(), key=lambda p: -p[1]) if fills.kind == kind else []
     rows += [text((name.rpartition("/")[2] or name, "dim"), lead="    ", right=(thousands(n), "faint"), cut=True) for name, n in each[:6]]
     if len(each) > 6: rows.append(text((f"{len(each) - 6} more", "faint"), lead="    "))
