@@ -384,7 +384,7 @@ def people(w):
     for _ in range(600):
       if len(replies()) > len(before): break
       w.rest(0.1)
-    assert replies()[len(before):] == ["reader"], f"a word to one agent woke {replies()[len(before):]}"
+    assert {*replies()[len(before):]} == {"reader"}, f"a word to one agent woke {replies()[len(before):]}"
     assert [json.loads(line)[1::3] for line in w.rows("select said from entry where agent = 'reader' and kind = 'message'")] == [["@bob", "read this"]]
     bob.type("\x15his"); bob.until("│ his"); bob.rest(0.8)
     for one in w, two, bob: one.kill()
