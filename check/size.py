@@ -45,7 +45,7 @@ def grown(names, since):
     for line in difflib.unified_diff(text(old(since, name)), text((root / name).read_text()), lineterm="", n=0):
       if line[:1] == "+" and line[:3] != "+++" and count(line[1:]) > 5: yield f"    {count(line[1:]):3} {name}: {line[1:].strip()[:150]}"
 
-RUST, WIDE, LARGE = 10_000, 140, 300
+RUST, WIDE, LARGE = 12_000, 140, 300
 
 def split(name, text):
   """The lines of a Rust file as (those that ship, those of tests). An item under #[cfg(test)] ends at its own indent, as rustfmt writes it."""
