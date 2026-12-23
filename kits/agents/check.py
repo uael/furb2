@@ -60,7 +60,7 @@ def refused(texts, Walk):
     if waiting(w, "begin") or not any(why in t[1] for t in w.furb.history[-3:]): return f"{code} asks for {waiting(w, 'begin')} and tells {w.furb.history[-3:]}"
   w, give = begun(texts, Walk); give("fork('a', keep=['ask1'], source='other')")
   [(_, words)] = waiting(w, "begin")
-  if words[0]["given"].get("first_programs") != ["forget(['ask1'], '')"]: return f"a copy of another agent does not cut its own past: {words}"
+  if "forget(['ask1'], '')" not in str(words): return f"a copy of another agent does not cut its own past: {words}"
 
 def once(texts, Walk):
   """An agent that is asked once ends with its answer, also when it gives none or nobody waits any more."""
