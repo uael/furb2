@@ -26,10 +26,12 @@ const PAUSE: f64 = 0.5;
 const ESCAPE: f64 = 0.03;
 /// The most that it reads of the session before it draws.
 const MOST: u64 = 1 << 20;
-/// A step of the widgets that computes longer than this is cut: about half a second.
-const FUEL: u64 = 2_000_000_000;
+/// A step of the widgets that computes longer than this is cut: about a second, since the first step after an open takes the whole past.
+const FUEL: u64 = 10_000_000_000;
 /// After so many faults of its sandbox in a row, a window ends and says why.
 const FAULTS: u32 = 3;
+/// A fault that comes this many seconds after another one is of the same row.
+const CALM: f64 = 30.0;
 
 enum Link {
   Down { child: Option<Child>, next: f64 },
@@ -105,6 +107,8 @@ struct Window<'a> {
   due: f64,
   next: Events,
   faults: u32,
+  /// When its sandbox failed last. A new sandbox lives a few steps before it meets the same fault, so a step that holds proves nothing.
+  failed: f64,
   /// Where a button of the mouse went down, as a row and a column.
   held: Option<(usize, usize)>,
   /// The file that holds what the widgets of this person keep.
@@ -184,7 +188,7 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let build = built(&program);
   let mut window = Window {
     here, interpreter, sandbox, texts, config, stamps, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: String::new(), due: f64::INFINITY,
-    next: Events::default(), faults: 0, held: None, kept, shut: BTreeMap::new(), goes: Goes::On, program, build,
+    next: Events::default(), faults: 0, failed: 0.0, held: None, kept, shut: BTreeMap::new(), goes: Goes::On, program, build,
   };
   if let Some(said) = early {
     window.next.made(&[said.as_bytes()]);
@@ -469,7 +473,6 @@ impl Window<'_> {
       Ok(said) => said,
       Err(why) => return self.failed(why),
     };
-    self.faults = 0;
     self.clock = clock;
     for call in serde_json::from_str::<Vec<Ask>>(calls)? {
       self.call(acting, call, arena)?;
@@ -484,7 +487,8 @@ impl Window<'_> {
 
   /// A step that has no answer: shut the kit whose widget ran, or begin again in a new sandbox.
   fn failed(&mut self, why: Stopped) -> Result<()> {
-    self.faults += 1;
+    self.faults = if now() - self.failed < CALM { self.faults + 1 } else { 1 };
+    self.failed = now();
     let (guilty, why) = match why {
       Stopped::Cut { program, why } => (program, why),
       Stopped::Raised(why) => (String::new(), why),

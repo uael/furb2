@@ -54,7 +54,7 @@ fn a_key() {
   parts.next.add(&("kit", "furb", text("window/widgets.py"))).unwrap();
   parts.step("");
   for n in 1..=200 {
-    let entry = json!({"n": n, "agent": "main", "row": n, "cause": 0, "at": 1e9, "said": ["message", "@bob", "@people", "", format!("thing **{n}** of many")], "cut": null});
+    let entry = json!({"n": n, "agent": "main", "row": n, "cause": 0, "at": 1e9, "said": ["message", "@bob", "@people", "", format!("thing **{n}** of many")], "undone": null});
     parts.next.add(&("line", json!({"entry": entry}))).unwrap();
   }
   parts.step("");

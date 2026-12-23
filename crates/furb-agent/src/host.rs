@@ -8,7 +8,7 @@ use wasmtime::{Cache, CacheConfig, Config, Engine, InstancePre, Module, Store, S
 type Result<T> = result::Result<T, Fault>;
 
 /// A step that computes longer than this is cut. It is a count and no clock, so a cut comes at the same place each time.
-const FUEL: u64 = 12_000_000_000;
+const FUEL: u64 = 40_000_000_000;
 /// After so much of it, the thread looks at what else waits.
 const SLICE: u64 = 10_000_000;
 const STACK: usize = 64 << 20;

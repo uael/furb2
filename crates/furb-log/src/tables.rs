@@ -32,7 +32,7 @@ create table if not exists spent(
 create view if not exists entry as
   select n, agent, row, cause, at, kind, undone, coalesce(log.said, long.said) as said from log left join long on long.digest = log.long;
 create temp view if not exists shown as
-  select n, format('{"n":%d,"agent":%s,"row":%d,"cause":%d,"at":%!.17g,"cut":%s,"said":%s}', n, json_quote(agent), row, cause, at, json_quote(cut), coalesce(said, 'null')) as entry from entry;
+  select n, format('{"n":%d,"agent":%s,"row":%d,"cause":%d,"at":%!.17g,"undone":%s,"said":%s}', n, json_quote(agent), row, cause, at, json_quote(undone), coalesce(said, 'null')) as entry from entry;
 "#;
 
 pub(crate) fn open(path: &Path) -> Result<Log> {
