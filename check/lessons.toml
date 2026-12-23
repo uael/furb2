@@ -16,11 +16,11 @@ held = [
   { law = "A write that waited does not cover one that came meanwhile.", case = "check/breaks.py between" },
   { law = "No compaction drops an open ask or what a person said.", case = "check/orders.py what a person said is forgotten" },
   { law = "What a person typed outlives a redraw, a reload and a lost daemon.", case = "check/window.py draft" },
+  { law = "A session whose log is gone beside its jobs does not begin, and says what to do.", case = "check/breaks.py unlogged" },
 ]
 gap = [
-  { law = "A session never runs on a log that is empty, older or not its own beside the jobs of another one.", see = "delete `log*` under a session and start: a new command gives the output of an old one, and never runs", lane = "repair" },
-  { law = "Two windows of one person keep both drafts and both unsent messages.", see = "type in A, then in B, kill both", lane = "window" },
-  { law = "A project that gets another name keeps its talk.", see = "mv w w2; furb say hi", lane = "people" },
+  { law = "Two windows of one person keep both drafts and both unsent messages.", see = "type in A, then in B, kill both", where = "crates/furb-window" },
+  { law = "A project that gets another name keeps its talk.", see = "mv w w2; furb say hi", where = "crates/furb" },
 ]
 
 [[mistake]]
@@ -28,18 +28,18 @@ name = "blank"
 cause = "What could not be read was taken for nothing: an error, a torn file, an unknown kind or an empty answer went on as a normal empty value."
 once = "A host took the record that it could not read for an empty life, and deleted its snapshot and its log. A command that a kill of macOS ended looked like one with no output. A reply with no text passed for an answer."
 held = [
-  { law = "A damaged snapshot is made again, since it is only a cache.", case = "check/breaks.py damaged", at = "crates/furb-agent", line = 'digest(memory).as_bytes() == end', instead = 'digest(memory).as_bytes() == end || true' },
+  { law = "A damaged snapshot is made again, since it is only a cache.", case = "check/breaks.py damaged", at = "crates/furb-agent", line = 'digest(memory) == file.note', instead = 'digest(memory) == file.note || true' },
   { law = "A command whose supervisor was killed ends as lost, never as an empty output.", case = "check/breaks.py supervisor", at = "crates/furb-machine", line = 'if how == How::Ended { How::Lost } else { how }', instead = 'how' },
   { law = "A log of a newer build is refused by its version, and one of an older build is taken along.", case = "check/breaks.py tables", at = "crates/furb-log", line = 'if version > VERSION {', instead = 'if version > VERSION && false {' },
   { law = "A reply whose provider ended before it did is a fault.", at = "crates/furb-protocol", line = "the provider ended before its reply did" },
   { law = "A pipe whose first part fails is told as failed.", case = "check/breaks.py pipe", at = "crates/furb-session", line = '"-o", "pipefail"', instead = '"+o", "pipefail"' },
   { law = "A call with words of another type is refused alone, and empties no file.", case = "check/breaks.py bad" },
   { law = "An agent that never began is told of and gives its name back.", case = "check/breaks.py stillborn" },
+  { law = "A last line of a reply that does not parse is told, and never dropped as prose.", case = "check/orders.py a call with a word that is misspelled before it becomes a comment" },
+  { law = "A reply with no program is told as one, and after two of them a person is asked.", case = "check/orders.py nothing at all" },
 ]
 gap = [
-  { law = "A last line of a reply that does not parse is told, and never dropped as prose.", see = "a program that ends with `awiat bash('deploy')`", lane = "chains" },
-  { law = "A torn state file of a window is set aside and told.", see = "cut window.<person>.json to half: the next key writes over it", lane = "window" },
-  { law = "A reply with no program is a failure with its kind.", see = "a provider that says done with no text is asked 6 times in 0.5 s", lane = "limits" },
+  { law = "A torn state file of a window is set aside and told.", see = "cut window.<person>.json to half: the next key writes over it", where = "crates/furb-window" },
 ]
 
 [[mistake]]
@@ -55,12 +55,12 @@ held = [
   { law = "A result that nobody awaited is told.", case = "check/orders.py a result that nobody awaited is lost" },
   { law = "An agent that gets nowhere is told so, then a person is asked with the cause.", case = "check/orders.py an agent that is stuck is not told" },
   { law = "What is stopped since nothing can wake it says so.", case = "check/orders.py what still runs is not named" },
+  { law = "An agent that waits beside a loop of its own is asked after 15 minutes what it waits for.", case = "kits/patience/check.py a listener" },
+  { law = "A message of a person in the room gets an answer or a sign.", case = "check/orders.py a person who spoke is left with no answer" },
+  { law = "A task in the background that raises is told.", case = "check/orders.py a task in the background ends in silence" },
 ]
 gap = [
-  { law = "A call that ends is told although another program of its ask still loops.", see = "`b = bash('false')` beside `while True: await asyncio.sleep(1)`", lane = "chains" },
-  { law = "A message of a person in the room gets an answer or a sign.", see = "a first reply that only reads a file", lane = "chains" },
-  { law = "A task in the background that raises is told.", see = "asyncio.create_task(watch()) that raises after its program ended", lane = "chains" },
-  { law = "The window says when the daemon does not answer.", see = "stop the daemon with SIGSTOP: a green dot stays", lane = "window" },
+  { law = "The window says when the daemon does not answer.", see = "stop the daemon with SIGSTOP: a green dot stays", where = "crates/furb-window" },
 ]
 
 [[mistake]]
@@ -73,8 +73,8 @@ held = [
   { law = "A copy that a kill and a new build kept from its creation is created after them.", case = "check/breaks.py newer" },
 ]
 gap = [
-  { law = "A new text of the engine brings the move of the state that it changes, and takes back the names that it drops.", see = "add a field to Ask while one is open: the step raises AttributeError", lane = "change" },
-  { law = "Three builds take over in turn while programs, commands and replies run, and nothing is cut.", see = "the criterion survive-build", lane = "change" },
+  { law = "A new text of the engine brings the move of the state that it changes, and takes back the names that it drops.", see = "add a field to Ask while one is open: the step raises AttributeError", where = "crates/furb-session" },
+  { law = "Three builds take over in turn while programs, commands and replies run, and nothing is cut.", see = "the criterion survive-build", where = "crates/furb-session" },
 ]
 
 [[mistake]]
@@ -88,11 +88,11 @@ held = [
   { law = "A command that began is taken up and never begun again.", case = "check/breaks.py orphan", at = "crates/furb-machine", line = 'map(|most| most - ran)', instead = 'map(|most| most - ran + 60.0)' },
   { law = "A stopped command does not run after a kill.", case = "check/breaks.py stops" },
   { law = "What a person sends stands once around cuts of the link.", case = "check/window.py once" },
+  { law = "A fault stands at the line that made it, so no call that went well is done again.", case = "check/breaks.py no_json" },
+  { law = "A show that raises never takes the result of a call that ran.", case = "check/orders.py a show that fails takes the result along" },
 ]
 gap = [
-  { law = "A reply that came whole is never paid again, whatever its upkeep does after it.", see = "a full disk, or a torn conversation file, after the reply of a provider", lane = "limits" },
-  { law = "A fault stands at the line that made it, so no call that went well is done again.", see = "await bash(...), then read(pathlib.Path('a')): the bash is told as failed", lane = "chains" },
-  { law = "A show that raises never takes the result of a call that ran.", see = "bash('deploy', show=grep('error('))", lane = "chains" },
+  { law = "A reply that came whole is never paid again, whatever its upkeep does after it.", see = "a full disk, or a torn conversation file, after the reply of a provider", where = "crates/furb-session" },
 ]
 
 [[mistake]]
@@ -103,7 +103,7 @@ held = [
   { law = "The past must come out call by call as it was, or the agent stands and says which row differs.", at = "crates/furb-session", line = "gives other calls now" },
   { law = "The interpreter has no file, no clock and no chance of its own.", at = "interpreter/interpreter.c", line = "SHUT(NOSYS, path_open" },
   { law = "The collector runs at no moment of its own.", case = "check/orders.py the collector runs in the middle of a step" },
-  { law = "Chance is new in each session and in each copy, and the same in a replay.", case = "check/breaks.py chance", at = "crates/furb-agent", line = 'from.chance.cast_unsigned()', instead = 'from.chance.cast_unsigned() & 0' },
+  { law = "Chance is new in each session and in each copy, and the same in a replay.", case = "check/breaks.py chance", at = "crates/furb-agent", line = '= chance.cast_unsigned()', instead = '= chance.cast_unsigned() & 0' },
   { law = "A person has a way on from a past that does not come out again.", case = "check/breaks.py halts" },
 ]
 
@@ -116,10 +116,10 @@ held = [
   { law = "The core names no kit, so no list of kits can grow old.", case = "check/apart.py" },
   { law = "Each command comes from the function itself: its words, its types and its line.", case = "check/commands.py" },
   { law = "The log alone says that a job was stopped.", at = "crates/furb-session", line = "The log is the truth of a stop" },
+  { law = "After forget() a model is asked with its new past.", case = "check/orders.py a model is asked with the turns that it had before it forgot" },
 ]
 gap = [
-  { law = "After forget() a model is asked with its new past.", see = "forget() that keeps the first turn: `same` of the next reply is the old length", lane = "chains" },
-  { law = "The window and `furb say` read the state of an ask from one place.", see = "talk.rs guesses the end of an ask from entries of its own", lane = "people" },
+  { law = "The window and `furb say` read the state of an ask from one place.", see = "talk.rs guesses the end of an ask from entries of its own", where = "crates/furb" },
 ]
 
 [[mistake]]
@@ -136,9 +136,9 @@ held = [
   { law = "What was printed leaves with the past.", case = "check/orders.py what was printed stays for ever" },
 ]
 gap = [
-  { law = "A session as large as the largest of furb-land opens with 500 MB at most.", see = "check/open.py of the branch accept: 4,850 MB", lane = "change" },
-  { law = "A job leaves the disk once its end stands in the log.", see = "12 replies leave 12 folders, each with all turns again", lane = "repair" },
-  { law = "The memory of 600 folders costs one look, not one for each.", see = "read one file in each of 600 folders: 116 s", lane = "back" },
+  { law = "A session as large as the largest of furb-land opens with 500 MB at most.", see = "check/open.py of the branch accept: 4,850 MB", where = "crates/furb-session" },
+  { law = "A job leaves the disk once its end stands in the log.", see = "12 replies leave 12 folders, each with all turns again", where = "crates/furb-machine" },
+  { law = "The memory of 600 folders costs one look, not one for each.", see = "read one file in each of 600 folders: 116 s", where = "kits/memory" },
 ]
 
 [[mistake]]
@@ -153,8 +153,8 @@ held = [
   { law = "A part changes in the open window, and the draft and the caret stay.", case = "check/window.py widget" },
 ]
 gap = [
-  { law = "The view stays on the row that a person reads while work comes above and below it.", see = "scroll up beside a running program: rows are counted from the end", lane = "window" },
-  { law = "What a person types to a question never becomes an order when somebody else answered it first.", see = "Ada types no, Bob answers, Ada presses enter", lane = "window" },
+  { law = "The view stays on the row that a person reads while work comes above and below it.", see = "scroll up beside a running program: rows are counted from the end", where = "crates/furb-window" },
+  { law = "What a person types to a question never becomes an order when somebody else answered it first.", see = "Ada types no, Bob answers, Ada presses enter", where = "crates/furb-window" },
 ]
 
 [[mistake]]
@@ -177,11 +177,11 @@ once = "One panic ended every session of the host, and again at each start."
 held = [
   { law = "A home whose path is too long is told, and the daemon serves.", case = "check/breaks.py far", at = "crates/furb", line = 'SocketAddr::from_pathname(&socket)', instead = 'SocketAddr::from_pathname("/s")' },
   { law = "A stop of the room or of a wrong name is refused with what is open.", case = "check/orders.py a stop by name ends nothing" },
+  { law = "No text of a program can end the daemon.", case = "check/breaks.py halved" },
+  { law = "A text of furb that is away for a moment ends nothing.", case = "check/breaks.py unread" },
 ]
 gap = [
-  { law = "No text of a program can end the daemon.", see = "print(chr(0xd83d)): the daemon panics at each start", lane = "repair" },
-  { law = "A faulty kit loses its part of the window and nothing else.", see = "while True at the top of its window.py: no window opens", lane = "window" },
-  { law = "Only a fault of the log ends the daemon: one agent, kit or file fails alone.", see = "take text/engine.py away for a moment", lane = "repair" },
+  { law = "A faulty kit loses its part of the window and nothing else.", see = "while True at the top of its window.py: no window opens", where = "crates/furb-window" },
 ]
 
 [[mistake]]
@@ -193,11 +193,11 @@ held = [
   { law = "The Python of the interpreter is CPython.", at = "interpreter/build.sh", line = "https://www.python.org/ftp/python" },
   { law = "Why a step was undone is told.", case = "check/orders.py nobody reads why a step was undone" },
   { law = "A mistyped command names the one that was meant.", case = "check/usage.py a mistyped command names no other" },
+  { law = "A command that fails shows what its show picks.", case = "check/orders.py a command that failed shows nothing of what was picked" },
+  { law = "What furb teaches is never refused: answer(Refused(why)) ends a task that cannot be done.", case = "check/orders.py a task that cannot be done has to look done" },
+  { law = "A name that a program binds never breaks a command of a person.", case = "check/orders.py a name that a program binds breaks each command" },
 ]
 gap = [
-  { law = "A command that fails shows what its show picks.", see = "bash('make', show=grep('error')) that exits 1", lane = "chains" },
-  { law = "What furb teaches is never refused: answer(Refused(why)) ends a task that cannot be done.", see = "three idle replies, then that line", lane = "limits" },
-  { law = "A name that a program binds never breaks a command of a person.", see = "furb = 'x', then /cost", lane = "chains" },
 ]
 
 [[mistake]]
@@ -211,10 +211,10 @@ held = [
   { law = "An agent that rests shrinks before its cache ends.", case = "kits/compact/check.py the cache ends while an agent rests" },
   { law = "Talk between people wakes no model.", case = "check/window.py people" },
   { law = "What a model reads at its start has a bound.", case = "check/size.py" },
+  { law = "A request that was refused is not sent again as it was.", case = "check/orders.py a reply that is refused" },
 ]
 gap = [
-  { law = "95% of the input comes from the cache in real work.", see = "72% and 89% in two real sessions: a new text of furb, a new model in the middle, agents that begin at once", lane = "change" },
-  { law = "A request that was refused is not sent again as it was.", see = "a refusal of the provider: three requests in 0.4 s", lane = "limits" },
+  { law = "95% of the input comes from the cache in real work.", see = "72% and 89% in two real sessions: a new text of furb, a new model in the middle, agents that begin at once", where = "crates/furb-session" },
 ]
 
 [[mistake]]
@@ -226,8 +226,8 @@ held = [
   { law = "Progress is something that the ask never had, not a count of replies.", case = "check/orders.py what is printed again counts as progress" },
 ]
 gap = [
-  { law = "Who hears an end is its owner, stated, not guessed from five flags.", see = "heard, loud, ended, news and called in text/engine.py", lane = "chains" },
-  { law = "A provider states the kind of a fault and the time of its end.", see = "`limit: ... [time]` is written as prose and read back by patterns", lane = "limits" },
+  { law = "Who hears an end is its owner, stated, not guessed from five flags.", see = "heard, loud, ended, news and called in text/engine.py", where = "text/engine.py" },
+  { law = "A provider states the kind of a fault and the time of its end.", see = "`limit: ... [time]` is written as prose and read back by patterns", where = "kits/claude" },
 ]
 
 [[mistake]]
@@ -240,8 +240,8 @@ held = [
   { law = "A kernel of any age takes the next one.", at = "interpreter/renew.py", line = 'space["renewed"](old, code)' },
 ]
 gap = [
-  { law = "The window and `furb say` of the build before work with the daemon of now, and the other way round.", see = "no check runs two builds of the client", lane = "change" },
-  { law = "What a kit keeps on the disk is read by a kit of another age, or left out.", see = "limits.json in another form fails each reply", lane = "limits" },
+  { law = "The window and `furb say` of the build before work with the daemon of now, and the other way round.", see = "no check runs two builds of the client", where = "crates/furb-session" },
+  { law = "What a kit keeps on the disk is read by a kit of another age, or left out.", see = "limits.json in another form fails each reply", where = "kits/claude" },
 ]
 
 [[mistake]]
@@ -254,11 +254,20 @@ held = [
   { law = "No client answers for an agent.", case = "check/breaks.py wrong" },
   { law = "Each person has his own name, draft and answers.", case = "check/window.py people" },
   { law = "An answer goes to who asked, also when two agents use one name.", case = "check/breaks.py who" },
+  { law = "The kits and the programs of a cloned folder run only once the person accepted them.", case = "check/window.py trust" },
 ]
 gap = [
-  { law = "The kits and the programs of a cloned folder run only once the person accepted them.", see = "a folder with a kit named claude: `furb run hi` runs its program", lane = "limits" },
-  { law = "A project cannot send the key of a person to an address of its choice.", see = "kits.openrouter.url in .furb/furb.toml of a cloned folder", lane = "limits" },
-  { law = "What an agent says through `furb say` stands in its own name.", see = "bash('furb say hello')", lane = "people" },
+  { law = "A project cannot send the key of a person to an address of its choice.", see = "kits.openrouter.url in .furb/furb.toml of a cloned folder", where = "crates/furb-config" },
+  { law = "What an agent says through `furb say` stands in its own name.", see = "bash('furb say hello')", where = "crates/furb" },
+]
+
+[[mistake]]
+name = "leak"
+cause = "What was meant for one reader stood where others read it."
+once = "Words that a person dictated, quoted in files that become public, and notes of a session among the files of the project."
+held = [
+  { law = "No file quotes what the owner said.", never = '[Hh]is words: "', in = [".agents", "AGENTS.md", "text", "crates", "kits"], sample = 'His words: "do it"' },
+  { law = "Knowledge stands in the memory file, a skill or a text for models, and in no other Markdown.", case = "check/lessons.py strays" },
 ]
 
 [[mistake]]
@@ -270,9 +279,9 @@ held = [
   { law = "A close ends the ask and not the work.", case = "check/orders.py a close ends what was left to run" },
   { law = "A stop ends what it names and nothing beside it.", case = "check/breaks.py alone" },
   { law = "An agent that ends leaves no command, no asker and no name behind.", case = "check/breaks.py retired" },
+  { law = "A second stop ends a program that catches everything.", case = "check/orders.py a program that catches its stop runs for ever" },
 ]
 gap = [
-  { law = "A second stop ends a program that catches everything.", see = "a loop with a bare except, then /stop twice", lane = "chains" },
 ]
 
 [[mistake]]
@@ -295,8 +304,8 @@ held = [
   { law = "A reply that waits at a limit is asked again of the model that the agent takes.", case = "check/orders.py a reply waits at the limit of a model that the agent left" },
 ]
 gap = [
-  { law = "A lost line in the middle of a text is a lost link, and the client connects again.", see = "a daemon that dies in the middle of a line ends furb ask", lane = "people" },
-  { law = "A waiting reply takes new settings at once.", see = "add an account while a reply waits at a limit", lane = "limits" },
+  { law = "A lost line in the middle of a text is a lost link, and the client connects again.", see = "a daemon that dies in the middle of a line ends furb ask", where = "crates/furb" },
+  { law = "A waiting reply takes new settings at once.", see = "add an account while a reply waits at a limit", where = "crates/furb-config" },
 ]
 
 [[mistake]]
@@ -307,9 +316,9 @@ held = [
   { law = "An ask is named with its agent wherever agents meet.", case = "check/breaks.py who" },
   { law = "The same question asked again gets its own answer.", case = "check/breaks.py again" },
   { law = "The name of an agent that ended is free only when nothing of it is left.", case = "check/breaks.py retired" },
+  { law = "Two agents whose names differ in case alone never share a folder.", case = "check/breaks.py cased" },
 ]
 gap = [
-  { law = "The folder of a job has a name that never comes again.", see = "agents Review and review on a disk that ignores case: one gets the output of the other", lane = "repair" },
 ]
 
 [[mistake]]
@@ -317,14 +326,14 @@ name = "left"
 cause = "What was started has no owner that ends it."
 once = "Daemons, sandboxes, folders and test sessions that stay, 52 GB held by nobody known, a disk that fills until a build fails."
 held = [
-  { law = "One daemon holds one session.", at = "crates/furb-protocol", line = "Err(fs::TryLockError::WouldBlock) => Ok(None)" },
+  { law = "One daemon holds one session.", at = "crates/furb-machine", line = "Err(TryLockError::WouldBlock) => Ok(None)" },
   { law = "A `furb run` that ends or is cut ends its commands.", at = "crates/furb", line = "job::stop_all(" },
   { law = "An agent that was asked once ends with its answer.", case = "kits/agents/check.py an agent that was asked once stays" },
   { law = "An agent that ends stops what ran for it.", case = "check/breaks.py leaves" },
   { law = "A check removes what a run before it left.", at = "check/kills.py", line = "shutil.rmtree(old, ignore_errors=True)" },
+  { law = "A write that was killed leaves no hidden copy in the folder of the person.", case = "check/breaks.py uncopied" },
 ]
 gap = [
-  { law = "A write that was killed leaves no hidden copy in the folder of the person.", see = "kill the daemon around a large write: .<name>.<pid>.new stays", lane = "repair" },
 ]
 
 [[mistake]]
@@ -337,8 +346,8 @@ held = [
   { law = "New settings reach a kit with no restart.", case = "check/orders.py new settings do not reach a kit" },
 ]
 gap = [
-  { law = "A file with one error keeps its last good values in each session, also in a new one.", see = "oops = = 1 in furb.toml, then a new session: all defaults", lane = "limits" },
-  { law = "A value that cannot work is refused where it is written.", see = 'model = "opsu", kits.compact.limit = -5', lane = "limits" },
+  { law = "A file with one error keeps its last good values in each session, also in a new one.", see = "oops = = 1 in furb.toml, then a new session: all defaults", where = "crates/furb-config" },
+  { law = "A value that cannot work is refused where it is written.", see = 'model = "opsu", kits.compact.limit = -5', where = "crates/furb-config" },
 ]
 
 [[mistake]]
@@ -350,8 +359,8 @@ held = [
   { law = "A path that a socket cannot take still serves.", case = "check/breaks.py far" },
 ]
 gap = [
-  { law = "A signal gives the terminal back as it was.", see = "kill -TERM of a window: the mouse stays on", lane = "window" },
-  { law = "One bad line of a provider is left out, and the reply goes on.", see = "a stand-in that writes half a line", lane = "limits" },
+  { law = "A signal gives the terminal back as it was.", see = "kill -TERM of a window: the mouse stays on", where = "crates/furb-window" },
+  { law = "One bad line of a provider is left out, and the reply goes on.", see = "a stand-in that writes half a line", where = "kits/claude" },
 ]
 
 [[mistake]]
@@ -362,7 +371,7 @@ held = [
   { law = "Each part is drawn at every size, dark and light, with no row that breaks.", case = "check/window.py sizes" },
 ]
 gap = [
-  { law = "A part takes spacing and colour only from one table.", see = "window/widgets.py names colours by hand", lane = "window" },
+  { law = "A part takes spacing and colour only from one table.", see = "window/widgets.py names colours by hand", where = "crates/furb-window" },
 ]
 
 [[mistake]]
@@ -376,7 +385,7 @@ held = [
   { law = "Each entry of this list stands on something, and a dead one is told.", at = "check/lessons.py", line = "it names no case, no line and nothing that must not exist" },
 ]
 gap = [
-  { law = "The request that a model gets is judged, and not the turns beside it.", see = "all laws of check/orders.py read furb.history", lane = "chains" },
+  { law = "The request that a model gets is judged, and not the turns beside it.", see = "all laws of check/orders.py read furb.history", where = "check/orders.py" },
 ]
 
 [[mistake]]
@@ -387,10 +396,10 @@ held = [
   { law = "main moves only to a merge that was built as a whole.", at = "check/land.py", line = 'must("git", "merge", "-q", "--ff-only", must("git", "rev-parse", "HEAD"), at=ROOT)' },
   { law = "What breaks on main is told with what changed since it held, so its owner repairs it at once.", at = "check/land.py", line = 'held = ROOT / f".git/xtask/{name}.main"' },
   { law = "Two landings at once never put on main what failed.", at = "check/land.py", line = 'fcntl.flock(lock, fcntl.LOCK_EX)' },
+  { law = "What runs only on Linux is built and checked there each day, and no work waits for it.", at = ".github/workflows", line = "- run: cargo xtask check" },
 ]
 gap = [
-  { law = "A branch is judged by the checks of main too, and by the program of its own Rust.", see = "weaken a check in a branch and land it", lane = "crates" },
-  { law = "What runs only on Linux is compiled before it lands.", see = "nothing calls check/run.py --linux", lane = "crates" },
+  { law = "A branch is judged by the checks of main too, and by the program of its own Rust.", see = "weaken a check in a branch and land it", where = "xtask" },
 ]
 
 [[mistake]]
@@ -401,7 +410,7 @@ held = [
   { law = "A check that failed is played once more by itself, and both results are told.", at = "check/land.py", line = 'if verdict == "fails" and not ran("cargo", "xtask", "check", name, at=AFTER)[0]' },
 ]
 gap = [
-  { law = "40 runs at rest and under load give one verdict.", see = "the criterion one-check", lane = "accept" },
+  { law = "40 runs at rest and under load give one verdict.", see = "the criterion one-check", where = "check/accept.py" },
 ]
 
 [[mistake]]
@@ -415,7 +424,7 @@ held = [
   { law = "All Rust that ships has a wall of 12,000 lines.", case = "check/size.py" },
 ]
 gap = [
-  { law = "A part that nobody uses is found.", see = "nothing measures use", lane = "accept" },
+  { law = "A part that nobody uses is found.", see = "nothing measures use", where = "check/accept.py" },
 ]
 
 [[good]]
@@ -424,8 +433,8 @@ what = "A reply is one Python program: it loops, branches and runs many calls at
 held = [
   { law = "What runs outlives the reply, a kill and a new build.", case = "check/breaks.py build" },
   { law = "A copy of an agent has its names and what it computed.", case = "check/breaks.py young" },
+  { law = "Each statement runs while the next is written.", case = "check/breaks.py streamed" },
 ]
-gap = [ { law = "Each statement runs while the next is written.", see = "decision 17: a reply is read only once it ended", lane = "limits" } ]
 
 [[good]]
 name = "typed-questions"
@@ -451,7 +460,7 @@ held = [
   { law = "span, grep, differs, defined, replace, edit and undo do what they say.", case = "check/shows.py" },
   { law = "A Text that is older than its file is refused.", case = "check/breaks.py older" },
 ]
-gap = [ { law = "An agent is told when a file that it read was changed by another.", see = "nothing tells it before its write is refused", lane = "back" } ]
+gap = [ { law = "An agent is told when a file that it read was changed by another.", see = "nothing tells it before its write is refused", where = "kits/memory" } ]
 
 [[good]]
 name = "engine-is-the-text"
@@ -485,13 +494,13 @@ held = [
 name = "fold-of-a-program"
 what = "The window shows each program folded, with its result, and opens it at a click."
 held = [ { law = "A click opens a program and its output.", case = "check/window.py tool" } ]
-gap = [ { law = "What fills the context is shown by kind.", see = "widgets.py shows one number", lane = "window" } ]
+gap = [ { law = "What fills the context is shown by kind.", see = "widgets.py shows one number", where = "crates/furb-window" } ]
 
 [[good]]
 name = "accounts"
 what = "Several accounts of Claude take turns at a limit, and what is spent is shown."
 held = [ { law = "At a limit the next model or account answers.", case = "kits/claude/check.py falls" } ]
-gap = [ { law = "Spending is told by agent, model, account and hour.", see = "cost() knows no account and no hour", lane = "limits" } ]
+gap = [ { law = "Spending is told by agent, model, account and hour.", see = "cost() knows no account and no hour", where = "kits/claude" } ]
 
 [[good]]
 name = "ceiling"

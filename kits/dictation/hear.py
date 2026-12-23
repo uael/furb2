@@ -152,7 +152,8 @@ class Local:
   """The speech and the translation of this Mac: listen/ of this kit, which is built once in the folder where this program runs. It takes no
   memory while nobody speaks: it starts at a press, while his words go to the disk, and ends after a rest."""
   REST = 600
-  STILL = 600  # the longest that it may say nothing while it gets ready: macOS fits the model to this Mac in some minutes, the first time
+  STILL = 1800  # the longest that it may say nothing while it gets ready: macOS fits the model to this Mac in some minutes, 11 on a busy one
+  FITS = "macOS fits the speech model to this Mac, which can take minutes. Your words are kept"
 
   def __init__(self):
     self.lock, self.child, self.used = threading.RLock(), None, 0
@@ -190,7 +191,25 @@ class Local:
       with open("listen/made", "w") as file:
         file.write(source)
 
+  def slow(self, ready):
+    """macOS can forget how the model fits this Mac, as when the disk is full, and a start takes minutes again: who speaks reads why."""
+    while not ready.wait(3):
+      for take in list(takes.values()):
+        if take.hears or take.works:
+          take.wait(self.FITS)
+    for take in list(takes.values()):
+      if take.told == self.FITS:
+        take.wait("")
+
   def start(self, tell=lambda why: None):
+    ready = threading.Event()
+    threading.Thread(target=self.slow, args=(ready,), daemon=True).start()
+    try:
+      self.load(tell)
+    finally:
+      ready.set()
+
+  def load(self, tell):
     child = subprocess.Popen(["listen/.build/release/listen", os.path.abspath("models")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     while True:
       line = self.line(child, self.STILL)

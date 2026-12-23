@@ -504,7 +504,10 @@ def conforms(program, tck, more):
       file.write(MODEL.replace("plays[history[at][1].split('\\n[')[0].split()[-1]]", "plays.get(history[at][1].split('\\n[')[0].split()[-1], plays['short'])"))
     shutil.move(os.path.join(place.work, '.furb'), home)
     env = [word for name in ('HOME', 'FURB_HOME', 'FURB_ROOT', 'USER') for word in ('--agent-env', '%s=%s' % (name, place.env[name]))]
-    return subprocess.run(['uv', 'run', 'acp-tck', '--agent-cwd', place.work, '--timeout', '20', '--test-timeout', '60', '--cancel-prompt', 'Be slow', *more, *env, '--', sys.executable, program], cwd=tck).returncode
+    ran = subprocess.run(['uv', 'run', 'acp-tck', '--agent-cwd', place.work, '--timeout', '20', '--test-timeout', '60', '--cancel-prompt', 'Be slow', *more, *env, '--', sys.executable, program], cwd=tck, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    # Each law that holds or that furb does not offer has a line there, some two hundred in all, and the count at the end holds them too.
+    print(*(line for line in ran.stdout.decode(errors='replace').splitlines() if line.strip() and ' PASS' not in line and 'SKIPPED' not in line), sep='\n')
+    return ran.returncode
   finally:
     for line in subprocess.run(['ps', '-axo', 'pid=,command='], capture_output=True, text=True).stdout.splitlines():
       if FURB + ' serve ' in line and '/acp-tck-' in line:

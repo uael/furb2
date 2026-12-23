@@ -45,7 +45,7 @@ Go one step down when the type costs its readers more than the defect: no brand 
 ## Errors
 
 - What input, a file, a process or a peer can cause is an error value. A broken rule of this code is a bug: `assert!` it before the wrong state is stored or sent, and never put a default in its place. A panic in `spawn_blocking` comes back as an error, and other work goes on. A panic on the loop ends the daemon, and the next one goes on from the log. A `Drop` never panics, since a second panic ends the whole process.
-- An error enum, by `thiserror`, has one case for each reaction of a caller. The rest is one case with the operation, its path or id, and the source: `io::Error` alone names no path.
+- An error that a caller only tells is the one `furb_machine::Fault`, a text for a person. `Fault::at(path)` puts the path before it, since `io::Error` alone names none. Where a caller reacts in more than one way, an enum has one case for each reaction, as `furb_agent::Stopped`.
 - When the code goes on after an error, it logs the error and what happens instead.
 
 ## Crates and their contracts
@@ -53,7 +53,7 @@ Go one step down when the type costs its readers more than the defect: no brand 
 A person reads this code, not only an agent. He opens a crate at its `lib.rs`, and knows from there what it does and how to use it.
 - A crate has one job, which its name says. Cut where a reader would need two subjects at once, never by size alone.
 - The crates depend on each other in one direction, so there is an order in which to read them. When two need each other, the type that they share belongs to the lower one.
-- `lib.rs` is the contract. Each public type, function and trait stands there itself, in reading order, as in a C header. No `pub use` brings one from another module, since the reader would have to follow it. A public module is a contract too, in its own file.
+- `lib.rs` is the contract. Each public type, function and trait stands there itself, in reading order, as in a C header. No `pub use` brings one from another module of the crate, since the reader would have to follow it. A type of a lower crate that stands in its signatures, as `Fault`, it passes on. A public module is a contract too, in its own file.
 - A public function only calls the function of a private module that does the work. A body that reads one field or builds one value stays: it already reads as a header.
 - The private module is a child of the contract, so it reaches the private fields of a contract type. Never widen a field for it.
 - The contract holds all that a caller must know, once: what a thing is for, its rules, what comes first, what an error means, with a link to each item that it names. What only its maker must know stands in the private module.

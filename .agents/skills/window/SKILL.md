@@ -44,3 +44,11 @@ What moves:
 9. He tells each fault with its steps, its image, what should stand there and how often it came, the worst first and one for each cause. Then what is good and must stay, and what nobody judged.
 
 `check/window.py` holds what a rule can hold. Pixels, the gaps between rows and the font are those of a real terminal. The owner accepts what he sees there, on a real session.
+
+## How to work on it
+
+- `check/eye.py` keeps a window open on a copy of a real session, and draws it a second after each save of `window/*.py`. Begin each change with that image, on a session that a person judged, and judge the whole screen before the part.
+- A scripted room shows one state in seconds: `eye.py words`. Look at it while it is written, while it runs and once it is done, as three images.
+- Then `check/window.py <names>` for the scenarios that your change touches, with `FURB_BIN` as the newest program: no build. Only Rust needs one.
+- `check/motion.py` counts rows that jump, cells that flash and keys that show late. When it tells one, look at the frames around that second first: once in two the text of the test repeats itself, or the machine is full.
+- A kit owns its card. Tell its owner what the window promises, and change no card of a kit yourself.
