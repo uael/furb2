@@ -35,7 +35,6 @@ use std::{io, path::PathBuf, rc::Rc, result};
 mod call;
 mod client;
 mod disk;
-#[cfg(test)]
 #[path = "../../count.rs"]
 mod count;
 mod fault;

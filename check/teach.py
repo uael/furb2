@@ -43,7 +43,7 @@ def helpers(place):
   """The agents that the first one asked, in that order: name -> [when it was asked, the message, when it answered, the answer]. The first wave is each one asked before any answer came."""
   found, ended = {}, set()
   for agent, at, kind, words in entries(place):
-    if kind == "ask" and agent == "main" and len(words) > 5 and words[2] not in ("main", "@people"): found.setdefault(words[2], [at, words[4], None, None])
+    if kind == "ask" and agent == "main" and isinstance(words[-1], list) and words[2] not in ("main", "@people"): found.setdefault(words[2], [at, words[4], None, None])
     if kind == "answer" and agent in found and found[agent][2] is None: found[agent][2:] = at, words[-1]
     if kind == "talk" and "end" in words[3]: ended.add(words[2])
   first = min((one[2] for one in found.values() if one[2]), default=0)

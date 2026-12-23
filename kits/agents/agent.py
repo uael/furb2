@@ -56,9 +56,11 @@ def _pause(name, command):
 
 def _begin(label, source, model, keep, first_programs):
   """keep runs here and once, so its fault stands at the line that called it and no copy is made. The copy finds in its sandbox the parts that it must let go."""
+  if keep is not None and source != me.name:
+    if callable(keep): raise Refused("a function picks from your own past alone. Of another agent name the parts: keep=['ask12', 'reply14'], or cut there: first_programs=[\"forget(lambda history: history[:40], '')\"]")
+    first_programs, keep = [f"forget({[*keep]!r}, '')", *first_programs], None
   given = {"by": me.name} | ({"first_programs": [*first_programs]} if first_programs else {})
   if keep is not None:
-    if source != me.name: raise Refused("keep picks from your own past. A copy of another agent cuts its own: first_programs=[\"forget(lambda history: history[:40], '')\"]")
     own = {id(t) for t in _picked(keep)}
     given["cut"] = next(f"{n}" for n in range(len(_cuts) + 1) if f"{n}" not in _cuts)
     _cuts[given["cut"]] = [t for t in history if id(t) not in own]
