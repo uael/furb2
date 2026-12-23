@@ -1,7 +1,8 @@
 //! minds: what a session does with its minds as a whole: it shows them, lets one read the past of another, and ends one. What a mind is for,
 //! and why another one was begun, stands in no word of this program.
 use super::{Name, Session, heard};
-use crate::{act::Act, fault::Result, log::{Event, kind}, session::MAIN};
+use crate::{act::Act, fault::Result, session::MAIN};
+use furb_log::{Event, Kin, kind};
 use serde_json::{Map, Value, json};
 use std::slice;
 
@@ -33,10 +34,10 @@ impl Session {
       let mut asked = Map::new();
       for (prompt, on) in waits {
         let act = prompt.split_once('.').map_or_else(|| (name.clone(), prompt.clone()), |(asker, act)| (asker.to_owned(), act.to_owned()));
-        let text = self.log.prompted(name, &heard(&act), &prompt)?.map(|text| text.chars().take(SHORT).collect::<String>());
+        let text = self.log.heard(name, &heard(&act), &prompt)?.map(|text| text.chars().take(SHORT).collect::<String>());
         asked.insert(prompt, json!({"text": text, "waits": on}));
       }
-      let (source, by) = self.log.kin(name)?;
+      let Kin { source, by } = self.log.kin(name)?;
       let mut one = json!({"name": name, "source": source, "by": by, "prompts": asked, "halted": life.halted});
       if let (Some(one), Some(Value::Object(works))) = (one.as_object_mut(), self.works.get(name)) {
         one.extend(works.clone());

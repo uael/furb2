@@ -405,6 +405,48 @@ engine under the wall". In 16,333 programs of models in furb-land from 19 to 22 
   real task proves that. `check/teach.py` gives such tasks to a model and says which powers it used. It costs real use of that model, so
   `check/all.py` leaves it out.
 
+### 23. The crates
+
+His words: "split in crates also help my own understanding of it (and any other reader) I want the code to be readable by humans", then
+"have a bit less crates".
+
+| Option | Weight | Why |
+|---|---|---|
+| **Eight, one for each subject that a reader looks for** | 90 | The name says the subject, and the dependencies give the order in which to read them. A crate can reach only what the contract of another one offers. |
+| Twelve, one for each job | 68 | He asked for fewer. Files and commands, or a door and its keys, are one subject to a reader. |
+| Four by layer: core, daemon, window, program | 60 | A name such as core says nothing, and it holds five subjects. |
+| One crate with the same contracts as modules | 42 | Nothing stops one module from reaching into another. |
+
+In the order in which to read them. Each one uses only those above it. A crate with two parts has a public module for each, with a contract
+of its own.
+
+| Crate | Its subject | What it takes in |
+|---|---|---|
+| `furb-machine` | What furb does on the machine: files that a kill leaves whole, and commands that go on without furb | Stands: `files` and `job` |
+| `furb-log` | The one truth of a session, on the disk | Stands |
+| `furb-agent` | What runs a mind: its Python in a closed box, how it goes on from its pages and its events, and a trial of another text on its past | Stands with the box. `Image` and `opened` of session.rs and trial.rs follow |
+| `furb-config` | Each setting, each kit, and the texts that furb and its kits bring | config.rs, shipped.rs |
+| `furb-protocol` | What a client and a session say to each other, and how a person gets in | door.rs, keys.rs, the connection of talk.rs |
+| `furb-session` | The loop that owns a session: who may do what in it, and which build of furb serves it | session.rs, act.rs, look.rs, people.rs, build.rs |
+| `furb-window` | What a person sees | window.rs, draw.rs, term.rs, program.rs |
+| `furb` | The commands of the program | main.rs, talk.rs, far.rs, sessions.rs |
+
+How each ring opens:
+
+| Ring | Way out | Weight, and the strongest other |
+|---|---|---|
+| files and act | `files` has a type of its own for what is sought, and the session fills it from the act | 86. The acts below the files (55): files would then know what a mind says |
+| config and shipped | One crate, since the texts that a mind runs on are those of the kits that the settings turn on | 84. Two crates with the places of furb below both (66) |
+| config and act | `furb-config` has a type of its own for a wish to change a setting | 86. As above (55) |
+| door and session | The name of the main mind and what a client can ask to see go to the protocol | 88. A crate for the words that both use (50) |
+| session and trial | What opens a heap goes down to `furb-agent`, where both find it | 85. The trial inside the session (62): that crate is the largest already |
+| job and build | A job is given the program of its keeper as a value | 86. The builds below the jobs (60): a job would then know of builds |
+| window and main | The window is given where its session stands as a value | 85. The places of furb in a crate below both (60) |
+
+- Each crate has a small error of its own (82), with the cases that can happen there. One error for all at the bottom (58) brings SQLite into
+  each crate and tells no reader what can fail.
+- `check/contracts.py` reads the code with tree-sitter (85). The JSON of rustdoc (55) knows each type, but only a nightly compiler writes it.
+
 ## The ladder of proof
 
 A law is held at the first of these steps that can hold it:
