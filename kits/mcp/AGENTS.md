@@ -11,3 +11,5 @@ A number behind a way is its weight, and the skill `design` says how one is take
 | A sign-in to a server | `mcp(name, sign_in=True)`, or `/mcp name sign_in=yes`, opens the browser of a person. furb registers there, keeps the token in a file that he alone can read, and makes the next one itself | 88. `npx mcp-remote` as the command (60): it wants Node, and a table for each server. The browser at the first refusal (35): an agent opens pages while nobody looks |
 
 The server of figma answers 403 to a program that it does not know.
+- A real server with no key that gives an image, links, a resource, structured content and a run with progress: `npx -y @modelcontextprotocol/server-everything`, with `get-tiny-image`, `get-resource-links`, `get-structured-content`, `get-resource-reference` and `trigger-long-running-operation`. deepwiki and context7 answer at an address with no key.
+- The program looks for `.mcp.json` and `.codex/config.toml` in each folder above, so `try.py` has its folders in /tmp: below a home it read the servers of the person.
