@@ -36,11 +36,12 @@ def places(out, most=40):
 def main(names):
   if wrong := [name for name in names if name not in PATHS]: sys.exit(f"no path is named {', '.join(wrong)}: take {', '.join(PATHS)}")
   if names: os.environ["FURB_TRACE"] = "1"
-  got = subprocess.run(["cargo", "test", "--no-fail-fast", "-j", "4", "-p", "furb-session", "-p", "furb-window", "--", "--nocapture", "--test-threads", "1", *(f"counts::{PATHS[name]}" for name in names or PATHS)], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+  got = subprocess.run(["cargo", "test", "-j", "4", "-p", "furb-session", "-p", "furb-window", "--no-fail-fast", "--", "--nocapture", "--test-threads", "1", *(f"counts::{PATHS[name]}" for name in names or PATHS)], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
   told = re.findall(rf"(?m)(?:^|\.\.\. )( *(?:{'|'.join(PATHS)})\b.* calls.*)$", got.stdout)
   print(*told, *places(got.stdout), sep="\n")
   missing = {name for name in names or PATHS if not any(line.split(":")[0].strip() == name for line in told)}
-  if got.returncode or missing: print(got.stdout[-1500:], f"FAULT not counted: {sorted(missing)}" if missing else "", sep="\n")
+  over = re.findall(r"(?m)^a \w+ takes .*", got.stdout)
+  if got.returncode or missing: print(*over or [got.stdout[-1500:]], f"FAULT not counted: {sorted(missing)}" if missing else "", sep="\n")
   return bool(got.returncode or missing)
 
 if __name__ == "__main__": sys.exit(main(sys.argv[1:]))

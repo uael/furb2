@@ -11,7 +11,7 @@ The others end the ask, and stderr says why: `too long`, `too much`, `refused`, 
 import base64, json, os, queue, re, subprocess, sys, threading, time, uuid
 
 sys.dont_write_bytecode = True  # the folder of a kit holds only what its author wrote
-from accounts import KEEPS, LOCKED, SIGNED_OUT, Accounts, Beside, Fault, load, save, tidy
+from accounts import KEEPS, LOCKED, SIGNED_OUT, Accounts, Beside, Fault, called, load, save, tidy
 
 FLAGS = '''-p --verbose --input-format stream-json --output-format stream-json --include-partial-messages --strict-mcp-config
   --system-prompt-file system.md --system-prompt-snapshot off --disable-slash-commands --setting-sources= --tools='''.split()
@@ -255,7 +255,7 @@ def main():
     account = accounts.pick()
     if account is None:
       states = {one['name']: accounts.why(one['name']) for one in accounts.all}
-      why = 'no account of Claude can answer: %s' % ', '.join('%s is %s' % one for one in states.items())
+      why = 'no account of Claude can answer: ' * (len(states) > 1) + ', '.join('%s is %s' % (called(name), why) for name, why in states.items())
       if accounts.lost():
         sys.exit('needs a person: ' + why)
       resets, until = [accounts.until(one) for one in states if one not in accounts.out], min(map(accounts.until, states))

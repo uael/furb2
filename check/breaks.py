@@ -389,14 +389,13 @@ def supervisor(s):
 
 @case
 def orphan(s):
-  """The supervisor of a job was killed after its command had begun and before it wrote that down, and no stop and no limit ended the command."""
+  """The supervisor of a job was killed while its command ran, and no stop and no limit ended the command."""
   def left(key, more):
     id = s.ask(key, f"try: got = str(await bash('echo ready > {key}; sleep 6; echo late > {key}.late'{more}))\nexcept (Refused, asyncio.CancelledError) as why: got = str(why)\nanswer(got)")
     s.until("command", 20, lambda: s.file(key))
     job = next(p for p in s.jobs.iterdir() if f"> {key};" in (p / "job.json").read_text())
     supervisor, group = struct.unpack("<II", (job / "claim").read_bytes())
     s.end(); os.kill(supervisor, signal.SIGKILL)
-    (job / "claim").write_bytes(struct.pack("<II", supervisor, 0))  # as that moment leaves it
     s.begin_again()
     return id, group
   id, group = left("a", ", timeout=1")
@@ -1218,6 +1217,19 @@ answer(told)"""))
   law(s.file("effect") == "ran\n" and not s.rows("select 1 from entry where undone is not null"), "the step was undone, and the command left", s.file("effect"))
   got = s.answer(s.ask("b", "whole = [1, '\\ud83d\\ude00']\nanswer(whole)\nwhole.append(2)"))
   law(got == [1, "\U0001f600"], "an answer went out as", got)
+
+@case
+def signed_out(s):
+  """A person with no login read one fault three times in 48 seconds, under notes for who repairs furb, before he was asked what now."""
+  script = s.folder / "h/kits/scripted/script.py"; was = script.read_text()
+  why = "Claude is signed out: run `claude /login` in a terminal"
+  script.write_text(f"#!{sys.executable}\nimport sys\nsys.exit('note: Fault: of no use to him\\nneeds a person: {why}')\n")
+  s.send({"key": "hi", "to": "main", "say": "hi"})
+  name = s.question(f"I cannot go on: {why}. What now?")
+  law(len(s.said("reply")) == 1, "a model was asked", len(s.said("reply")), "times before he was")
+  script.write_text(was); (script.parent / "words").write_text("say('here again')")
+  s.send({"key": "on", "to": "main", "answer": name, "value": "go on"})
+  s.until("a reply after his sign-in", 20, lambda: any(said[4] == "here again" for said in s.said("say")))
 
 def repository(s):
   """Make the folder of a session a repository of git with two files."""
