@@ -4,4 +4,4 @@ default = true  # whether each agent runs it from its start
 [settings.without]
 type = "list of texts"
 default = []
-about = "Files that no agent reads since they speak to somebody else, each by its path or the end of it, such as \"CLAUDE.local.md\""
+about = "Files that no agent reads since they speak to somebody else, each by its path or the end of it, such as \"CLAUDE.local.md\". An empty list for some models, as in models.\"haiku*\".kits.memory.without, gives such a file to these alone"

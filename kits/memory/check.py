@@ -308,6 +308,18 @@ def other(texts, Walk):
   w.do("await write('q/a', 'x')"); w.do("forget([], 'in short')"); held = [name for name, _ in w.furb.history + w.furb.inbox if name in files]
   if held != ["q/AGENTS.md", "r/CLAUDE.md"]: return f"after a compaction the model holds {held}"
 
+def alone(texts, Walk):
+  """The settings leave out a file that others import, but for one model: an agent reads it once it takes that model, and no more when it takes another one."""
+  files = {"q/AGENTS.md": "of all. @small.md", "q/small.md": "for one model"}
+  w = tree(texts, Walk, files); name, code, given = w.kits["memory"]
+  def takes(without): w.step("kit", name, code, {**given, "without": without}); w.settle()  # so the daemon gives a kit again when the model of an agent changes
+  takes(["small.md"]); w.do("await write('q/a', 'x')")
+  if said(w, "q/small.md") or len(said(w, "q/AGENTS.md")) != 1: return f"a model for which it is not reads {said(w, 'q/small.md')}"
+  takes([])
+  if said(w, "q/small.md") != ["for one model"] or len(said(w, "q/AGENTS.md")) != 1: return f"the model for which it is reads {said(w, 'q/small.md')}"
+  takes(["small.md"])
+  if "q/small.md speaks to somebody else" not in "".join(said(w, "rules")[-1:]): return f"another model comes, and reads at last {said(w, 'rules')[-1:]}"
+
 def owner(texts, Walk):
   """An agent whose work is one folder has its files from its start and over each compaction, under one name wherever it stands."""
   w = tree(texts, Walk, HOMES); w.do("me.cwd = 'crates/furb-x'"); w.do("await bash('x')")
@@ -361,6 +373,6 @@ def away(texts, Walk):
   w.do("say('so far')"); comes(60)
   if len(told()) != 1: return f"it is told again: {told()}"
 
-SCENES = {"an agent was away while others changed files": away, "a copy that finds a text under another name": twins, "a command works in a folder": commands, "the first write in a folder": first, "what stays of the folders": lasts, "an agent owns a folder": owner, "a copy of the project for a try": tried, "several agents own the folders": shared, "a folder gets an owner while others hold its ledger": handed, "an agent begins bare": bare, "a file is for somebody else": other, "a file changes while an agent works": works, "a file imports others": brings, "a long file": whole,
+SCENES = {"an agent was away while others changed files": away, "a copy that finds a text under another name": twins, "a command works in a folder": commands, "the first write in a folder": first, "what stays of the folders": lasts, "an agent owns a folder": owner, "a copy of the project for a try": tried, "several agents own the folders": shared, "a folder gets an owner while others hold its ledger": handed, "an agent begins bare": bare, "a file is for somebody else": other, "a file is for one model alone": alone, "a file changes while an agent works": works, "a file imports others": brings, "a long file": whole,
   "rules above the working folder change": upward, "a second name comes between two looks": grows, "a rule file goes and comes back": goes, "many folders in one program": many, "a copy before the news of a change was read": copied, "a compaction before the news of a change was read": forgot,
   "an older look answers last": late, "rules outlive a compaction": forgets}

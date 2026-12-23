@@ -96,6 +96,8 @@ A question to a person stands alone: the work, what is unclear, and what each an
 Each word at the start is read by each agent at each reply. `check/size.py` counts them and says which part is heavy.
 Cut in this order: what stands twice, what the code says, what changes no act, then what only some tasks need, which moves to a skill or below the line `# What follows is in no text`. A useful power is never cut to meet a count.
 
+A text fits the models that it was tried on. When a new version of one comes, read ours again, and look for what it needs no more or takes too literally: shouting, steps for what is a matter of judgment, "be thorough" and "check again" with no check named, a repair for a fault that this model does not make, a sentence that speaks of how it was before, and two files that say two things on one point. Take each away by itself, with a run before and after. What stays, however long: facts that only we know, the reason of a rule, what a verb takes and gives, and a rule whose fault still shows ([source](https://github.com/anthropics/skills/blob/main/skills/claude-api/shared/prompt-audit.md)).
+
 ## 9. See it read
 
 You cannot read your own text as new. So:
