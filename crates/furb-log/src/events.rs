@@ -15,14 +15,14 @@ struct Line<'a> {
   key: Option<&'a str>,
   said: &'a str,
   undone: Option<&'a str>,
-  line: Option<&'a str>,
+  asked_at: Option<&'a str>,
 }
 
 pub(crate) fn record<'a>(db: &mut Connection, step: &Step, calls: impl Iterator<Item = Call<'a>>, waits: &str) -> Result<Vec<Open>> {
   let (event, row, at) = (&step.event, step.row, step.at);
   let to = db.transaction()?;
   let agent = event.agent.as_str();
-  put(&to, &Line { agent, row, cause: 0, at, key: event.key.as_deref(), said: &event.said, undone: None, line: None })?;
+  put(&to, &Line { agent, row, cause: 0, at, key: event.key.as_deref(), said: &event.said, undone: None, asked_at: None })?;
   spend(&to, agent, &event.said)?;
   settled(&to, &event.settles)?;
   for (path, digest) in &event.saw {
@@ -30,7 +30,7 @@ pub(crate) fn record<'a>(db: &mut Connection, step: &Step, calls: impl Iterator<
   }
   let mut open = Vec::new();
   for (Call { said, line }, place) in calls.zip(row + 1..) {
-    put(&to, &Line { agent, row: place, cause: row, at, key: None, said, undone: None, line })?;
+    put(&to, &Line { agent, row: place, cause: row, at, key: None, said, undone: None, asked_at: line })?;
     if asks(kind(said)) {
       let name = format!("{}{place}", kind(said));
       to.prepare_cached("insert into call(agent, name, row) values(?, ?, ?)")?.execute(params![agent, name, place])?;
@@ -45,7 +45,7 @@ pub(crate) fn record<'a>(db: &mut Connection, step: &Step, calls: impl Iterator<
 pub(crate) fn record_undone(db: &mut Connection, step: &Step, why: &str) -> Result<()> {
   let (event, row, at) = (&step.event, step.row, step.at);
   let to = db.transaction()?;
-  put(&to, &Line { agent: &event.agent, row, cause: 0, at, key: None, said: &event.said, undone: Some(why), line: None })?;
+  put(&to, &Line { agent: &event.agent, row, cause: 0, at, key: None, said: &event.said, undone: Some(why), asked_at: None })?;
   to.commit()?;
   Ok(())
 }
@@ -78,7 +78,7 @@ fn put(to: &Transaction, line: &Line) -> Result<()> {
   }
   let said = long.is_none().then_some(line.said);
   to.prepare_cached("insert into log(agent, row, cause, at, kind, key, said, long, undone, line) values(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")?
-    .execute(params![line.agent, line.row, line.cause, line.at, kind(line.said), line.key, said, long, line.undone, line.line])?;
+    .execute(params![line.agent, line.row, line.cause, line.at, kind(line.said), line.key, said, long, line.undone, line.asked_at])?;
   Ok(())
 }
 

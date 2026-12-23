@@ -66,7 +66,7 @@ struct Pointer {
   /// It goes by keys: alt with up and down take it to each thing that takes a press.
   by_key: bool,
   /// The type that it has.
-  answer_type: &'static str,
+  cursor: &'static str,
 }
 
 struct Window<'a> {
@@ -420,10 +420,10 @@ impl Window<'_> {
   fn moved(&mut self) -> Option<Value> {
     let (x, y) = self.pointer.at;
     let name = if self.held.is_some() { String::new() } else { self.painter.at(x, y).to_owned() };
-    let answer_type = if name.starts_with("caret ") { "text" } else if name.is_empty() || name.starts_with("tell ") { "default" } else { "pointer" };
-    if self.held.is_none() && answer_type != self.pointer.answer_type {
-      self.pointer.answer_type = answer_type;
-      self.term.write(format!("\x1b]22;{answer_type}\x1b\\").as_bytes()).ok()?;
+    let cursor = if name.starts_with("caret ") { "text" } else if name.is_empty() || name.starts_with("tell ") { "default" } else { "pointer" };
+    if self.held.is_none() && cursor != self.pointer.cursor {
+      self.pointer.cursor = cursor;
+      self.term.write(format!("\x1b]22;{cursor}\x1b\\").as_bytes()).ok()?;
     }
     if !self.painter.hover(&name) {
       return None;
