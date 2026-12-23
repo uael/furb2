@@ -21,7 +21,7 @@ the widgets of furb: top, side, room, talk, work, call, requests, runs, question
 A fault of a widget shows as a line, and the widget below stands in for it. state(name) outlives a new version of the code and a restart."""
 import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json, re, sys, time, traceback, types
 
-me = types.SimpleNamespace(rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", promised=None, paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, cell=None, laid={}, at={}, rows=[0], room=18, skip=0, hits=0, beside=False, words=[], opened="", anew=False, known=False, told=False, whole=False, began=0.0, pages=0, held={}, shown={}, back=False, hands="")
+me = types.SimpleNamespace(rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", promised=None, paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, cell=None, laid={}, at={}, rows=[0], room=18, skip=0, hits=0, beside=False, words=[], opened="", anew=False, known=False, told=False, whole=False, began=0.0, pages=0, paged=False, held={}, shown={}, back=False, hands="")
 out, made, brought, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
 loading = "furb"
 
@@ -510,6 +510,7 @@ def lives(now):
   me.known = True
   if me.anew and me.opened and me.opened not in those: do("quit", f"no agent {me.opened} lives in this session. These live: {', '.join(sorted(those))}")
   me.anew = False
+  stands_whole()
 
 def gone(agent):
   """Whether an agent ended. Nothing is known of it before the session told who lives."""
@@ -524,7 +525,7 @@ def opens(agent): return [*me.words, "--agent", agent] if me.words else []
 def go(agent):
   """Show the work of an agent. Each view comes back where it was left."""
   if agent == view.agent or agent not in agents: return
-  if not me.whole: me.held = {}  # it is of the view before
+  me.held = {}  # it is of the view before
   view.agent, me.empty = agent, 0
   items[:] = filter(shows, every)
   heights[:] = [me.laid.get(i.key, -1) for i in items]
@@ -678,12 +679,16 @@ def past(entries, name, before):
     a = calls[k]
     if a.end is None: a.guess = k not in ended; a.end, a.value, a.error = ended.pop(k, (a.at, None, None))
   me.empty = 0 if len(items) > many else me.empty + bool(asked)
-  if not me.whole and name == view.agent:
+  if not me.paged and name == view.agent:
     me.pages += 1
     key = (places.get(name) or [""])[0]
     if key and before is not None and me.pages < 10 and not any(i.key == key for i in items): more()  # he read further up, so the page holds until that is here
-    else: me.whole = True; emit("shows", name)
+    else: me.paged = True; stands_whole()
   emit("grown", 0, 0)
+
+def stands_whole():
+  """The page shows by itself once its past is here and who lives is known, since the side and the input tell that. Before, they stood empty for a frame."""
+  if me.paged and me.known and not me.whole: me.whole = True; emit("shows", view.agent)
 
 def behind():
   """Whether more of the past of this view stands in the session, as far as is known here."""
@@ -701,9 +706,11 @@ def late():
   return me.now - me.began >= 1
 
 def held(name, *x):
-  """A part of the page. Until the past of the view is here it stands as the last window of this person left it, so a window that begins anew shows no empty page."""
+  """A part of the page. Until the past of the view is here it stands as the last window of this person left it, so a window that begins anew shows no empty page. One that looks at files or asks a kit, as for the limits of an account, stands so until that was answered, or for ten seconds."""
   if not me.whole and name in me.held: return me.held[name]
+  me.frame.pop("late", None)
   node = show(name, *x)
+  if "late" in me.frame and name in me.held and me.now - me.began < 10: return me.held[name]
   if me.whole: me.shown[name] = node
   return node
 
@@ -731,6 +738,7 @@ def look(**what):
   one = seen.setdefault(key, {"at": 0, "got": None if kit else seen.get(kind, [])})
   if kit: one["asked"] = me.now
   if me.linked and me.now - one["at"] > 10: one["at"] = me.now; do("send", {"look": key, **what})
+  if "came" not in one and me.frame is not None: me.frame["late"] = True
   return one["got"]
 
 def emit(kind, *x):
@@ -773,7 +781,7 @@ def line(said):
     case {"seen": key, "bytes": dict(got)}: arrives(shots.get(key.partition(" ")[2]) or types.SimpleNamespace(size=None), **got)
     case {"seen": key, **got}:
       for kind, value in got.items():
-        seen[key]["got"] = value
+        seen[key]["got"] = value; seen[key]["came"] = True
         if kind != "kit": seen[kind] = value
       if "agents" in got: lives(got["agents"])
     case {"flow": [agent, name, text]}: live.setdefault((agent, name), Flow()).add(name, text)

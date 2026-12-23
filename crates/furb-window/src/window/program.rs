@@ -2,9 +2,9 @@
 //! the widgets of a kit start others where the person sits: a microphone, a camera or a browser is there. The end of what it reads tells
 //! a program that nobody needs it any more, or that the window is gone, and it ends by itself, so it can bring to a good end what it does.
 use crate::{Fault, Result};
-use rustix::{event::{PollFd, PollFlags, Timespec, poll}, io::Errno};
+use rustix::{event::{PollFd, PollFlags, Timespec, poll}, io::{Errno, retry_on_intr}, process::{Pid, WaitOptions, waitpid}};
 use serde_json::value::RawValue;
-use std::{io::{self, ErrorKind, Read as _, Write as _}, mem, net::Shutdown, os::{fd::OwnedFd, unix::net::UnixStream}, process::{Child, Command}};
+use std::{io::{self, ErrorKind, Read as _, Write as _}, mem, net::Shutdown, os::{fd::OwnedFd, unix::net::UnixStream}, process::{Child, Command}, thread};
 
 /// The most that it reads before the window draws, so a side that says much holds no key back.
 const MOST: u64 = 1 << 20;
@@ -25,6 +25,17 @@ pub(super) fn wait(all: &mut [PollFd<'_>], most: Option<&Timespec>) -> Result<()
   match poll(all, most) {
     Ok(_) | Err(Errno::INTR) => Ok(()),
     Err(why) => Err(Fault::at("the terminal")(why)),
+  }
+}
+
+impl Drop for Program {
+  /// It hears now that nobody needs it, and may take its time to end. Its end is taken here, or it stays as a dead child as long as the window.
+  #[expect(clippy::disallowed_methods, reason = "the thread ends with its child, and nothing here needs to know")]
+  fn drop(&mut self) {
+    if matches!(self.child.try_wait(), Ok(None)) {
+      let child = Pid::from_child(&self.child);
+      thread::spawn(move || retry_on_intr(|| waitpid(Some(child), WaitOptions::empty())));
+    }
   }
 }
 

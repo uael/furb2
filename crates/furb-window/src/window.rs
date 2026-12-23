@@ -12,7 +12,7 @@ use crate::{Fault, Here, Result, tree::Tree};
 use bumpalo::Bump;
 use furb_config::{Config, Known, Mark, Shipped, stamp};
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
-use furb_machine::{files, now};
+use furb_machine::{files, job, now};
 use futures_executor::block_on;
 use draw::{Painter, still};
 use link::Link;
@@ -22,7 +22,7 @@ use slot::{Found, Slot};
 use rustix::event::{PollFd, PollFlags, Timespec};
 use serde::Serialize;
 use serde_json::{Value, json, value::{RawValue, to_raw_value}};
-use std::{collections::{BTreeMap, BTreeSet}, env, fmt::{self, Write as _}, fs, io::{self, Write as _}, iter, mem, os::unix::process::CommandExt as _, path::{Path, PathBuf}, process::{self, Command, Stdio}, time::{Duration, SystemTime}};
+use std::{collections::{BTreeMap, BTreeSet}, env, fmt::{self, Write as _}, fs, io::{self, Write as _}, iter, mem, os::unix::process::CommandExt as _, path::{Path, PathBuf}, process::{self, Command, Stdio}, thread, time::{Duration, SystemTime}};
 use term::{Input, Term};
 
 /// How often it looks for a new text of a widget, and for the size of a terminal that does not tell it.
@@ -245,6 +245,8 @@ fn fresh(here: &Here<'_>, interpreter: &Interpreter, texts: &Texts) -> Result<Sa
 
 /// Open the window of a folder, until the person closes it.
 pub(crate) fn open(here: &Here<'_>) -> Result<()> {
+  // The build before this one started programs that ended, and only this process can take their end. No child of its own stands yet.
+  job::reap().map_err(Fault::at("the programs that ended"))?;
   let shipped = here.shipped.clone();
   let config = settings(here, &shipped);
   let (texts, stamps) = texts(&shipped.root, &config, &BTreeSet::new())?;
@@ -830,7 +832,9 @@ impl Window<'_> {
       path
     };
     let program = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
-    let _started = Command::new(program).arg(path).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
+    if let Ok(mut started) = Command::new(program).arg(path).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn() {
+      thread::spawn(move || started.wait());
+    }
     Ok(())
   }
 

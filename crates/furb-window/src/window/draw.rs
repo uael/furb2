@@ -1024,10 +1024,10 @@ mod tests {
   #[test]
   fn what_could_follow_a_text_stands_behind_its_caret_and_adds_no_row() {
     let rows = |value: &str, caret: usize, rest: &str| drawn(&json!(["e", {"most": 3, "rest": rest}, value, caret]), 8, 3).1;
-    assert_eq!(rows("git", 3, " push now"), ["git pus…", "", ""]);
-    assert_eq!(rows("git", 3, " log\nmore"), ["git log", "", ""]);
-    assert_eq!(rows("git", 2, " log"), ["git", "", ""], "the caret is not at its end");
-    assert_eq!(rows("", 0, "git"), ["", "", ""]);
+    assert_eq!(rows("sit", 3, " push now"), ["sit pus…", "", ""]);
+    assert_eq!(rows("sit", 3, " log\nmore"), ["sit log", "", ""]);
+    assert_eq!(rows("sit", 2, " log"), ["sit", "", ""], "the caret is not at its end");
+    assert_eq!(rows("", 0, "sit"), ["", "", ""]);
     assert_eq!(rows("one\ntwo", 7, " more"), ["one", "two more", ""]);
     assert_eq!(rows("1234567", 7, "89"), ["1234567", "", ""], "no cell is free behind the caret");
   }

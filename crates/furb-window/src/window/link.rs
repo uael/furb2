@@ -104,7 +104,12 @@ impl Link {
         Some(line) => {
           let said: Value = serde_json::from_str(line)?;
           opened = said.get("opened").is_some();
-          if opened { events.add(&["linked"])? } else { shut = said.get("why").and_then(Value::as_str).map(str::to_owned) }
+          if opened {
+            // The widgets write `~` for the home of the machine of the session, so they know it before its first line.
+            events.add(&("home", said.get("home")))?;
+            events.add(&["linked"])?;
+          } else { shut = said.get("why").and_then(Value::as_str).map(str::to_owned);
+          }
         }
         // A word of ssh in the middle of a line tears an entry, and only another link brings that again.
         None => torn |= opened,

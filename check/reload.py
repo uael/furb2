@@ -3,7 +3,7 @@
   uv run -q --no-project check/reload.py [PLAY]..             each play, or those named: these laws
       stands  no frame shows another page than the one before, so nothing blinks, jumps or stands empty. After a kill the first frame is that page
       types   what he types meanwhile is taken once, where he was: the caret in his draft, a question, the settings, another agent
-      grows   what is read of the past does not grow with it, and the processor time until it rests is at most MOST
+      grows   what is read of the past does not grow with it, the processor time until it rests is at most MOST, and no program that ended stays as a dead child
       waits   no newer build cuts a menu, and it comes once that is shut
   uv run -q --no-project check/reload.py --control [LAW]..    each law sees the fault that is planted for it
   The ways: build, a newer program. texts, another window.py. fault, a widget that computes without end. kill, of the window. daemon, a kill of the daemon."""
@@ -136,11 +136,14 @@ def played(name, planted=""):
     if False in same or not same:
       other = frames[same.index(False)] if same else film.frames[-1]
       if os.environ.get("SHOWS"):
-        for frame in frames: print(f"--- {frame.at - began:.2f} s", *[f"{n + 4}: {a.strip()[:90]!r} | {b.strip()[:90]!r}" for n, (a, b) in enumerate(zip(was, page(frame))) if a != b][:7], sep="\n    ")
+        for frame in frames: print(f"--- {frame.at - began:.2f} s", *[f"{n + 4}: {a.strip()[:240]!r} | {b.strip()[:240]!r}" for n, (a, b) in enumerate(zip(was, page(frame))) if a != b][:7], sep="\n    ")
       row = next((n for n, (a, b) in enumerate(zip(was, page(other))) if a != b), 0)
-      broken.append(f"stands: {same.count(False)} of {len(same)} frames show another page. Row {row + 4} was {was[row].strip()[:60]!r} and is {page(other)[row].strip()[:60]!r}")
+      broken.append(f"stands: {same.count(False)} of {len(same)} frames show another page. Row {row + 4} was {was[row].strip()[:240]!r} and is {page(other)[row].strip()[:240]!r}")
     things = int((re.findall(r"THINGS (\d+)", w.text()) or [0])[0])
     if way not in ("daemon",) and things > READ: broken.append(f"grows: it holds {things} things, and {READ} are a page")
+    dead = subprocess.run(["ps", "-axo", "ppid=,stat="], capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout.splitlines()
+    dead = sum(row.split()[0] == str(w.pid) and "Z" in row.split()[1] for row in dead)
+    if dead: broken.append(f"grows: {dead} programs that ended stand as dead children of the window")
     if cost > MOST: broken.append(f"grows: {cost:.2f} s of a processor, and {MOST} are there")
     w.film = None
     try: comes(w)
