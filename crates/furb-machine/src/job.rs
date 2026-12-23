@@ -28,6 +28,12 @@
 //! # }
 //! ```
 //!
+//! # When the disk is full or the folder is gone
+//!
+//! A supervisor ends a command that fills the disk by what it writes, as [`How::Full`]. When something else filled it, the supervisor waits for
+//! room to write how its command ended. When the folder of the job is moved or deleted, nobody can hear of the command any more, so the
+//! supervisor ends it.
+//!
 //! # When a supervisor is killed
 //!
 //! The command goes on, and [`run`] starts another supervisor. That one never starts the command again: a command runs at most once. It
@@ -88,6 +94,8 @@ pub enum How {
   Failed = 3,
   /// Its supervisor was killed, so nobody has its exit code. It runs no more.
   Lost = 4,
+  /// It wrote more than 1 GiB to `out` and `err`, or it left the disk with no room, and was ended. Both files are then cut to their first 16 MiB.
+  Full = 5,
 }
 
 /// The end of a job.

@@ -14,9 +14,16 @@ pub(crate) fn agent(db: &Connection, name: &str) -> Result<Agent> {
   Ok(db.query_row("select name, base, saved, size, clock, chance from agent where name = ?", [name], |r| Ok(Agent { name: r.get(0)?, base: r.get(1)?, saved: Saved { row: r.get(2)?, size: r.get(3)?, clock: r.get(4)? }, chance: r.get(5)? }))?)
 }
 
-pub(crate) fn create(db: &Connection, name: &str, base: &str) -> Result<()> {
-  db.execute("insert or ignore into agent(name, base, clock, chance) values(?, ?, null, random())", params![name, base])?;
+pub(crate) fn create(db: &mut Connection, name: &str, base: &str, texts: &str) -> Result<()> {
+  let to = db.transaction()?;
+  to.execute("insert or ignore into long values(?, ?)", params![base, texts])?;
+  to.execute("insert or ignore into agent(name, base, clock, chance) values(?, ?, null, random())", params![name, base])?;
+  to.commit()?;
   Ok(())
+}
+
+pub(crate) fn texts(db: &Connection, base: &str) -> Result<Option<String>> {
+  Ok(db.query_row("select said from long where digest = ?", [base], |r| r.get(0)).optional()?)
 }
 
 pub(crate) fn copy(db: &mut Connection, name: &str, source: &str) -> Result<()> {

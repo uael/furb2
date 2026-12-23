@@ -39,7 +39,8 @@ Answer with the files repaired, the answers of the copies and the names of the a
     {"bugs/stats.py": "def mean(xs):\n  return sum(xs) / (len(xs) - 1)\n", "bugs/tail.py": "def last(xs, n):\n  return xs[-n:]  # the last n, also for n = 0\n", "bugs/bag.py": "def add(x, to=[]):\n  to.append(x)\n  return to\n"}),
 }
 POWERS = {"read": r"\bread\(", "defined": r"\bdefined\(", "grep": r"(?<!\w)grep\(", "span": r"\bspan\(", "write": r"\bwrite\(", "replace": r"\.replace\(", "edit": r"\.(edit|insert|delete|append)\(", "files": r"\bfiles\(",
-  "gather": r"\bgather\(", "a loop": r"(?m)^\s*(async )?for ", "bash": r"\bbash\(", "a show of bash": r"\bbash\(.*show=", "start_agent": r"\bchain\(", "fork": r"\bfork\(", "a filter": r"\bkeep=", "first_programs": r"\bcraft=", "consult": r"\bconsult\(", "handover": r"\bhandover\(", "forget": r"\bforget\(", "reads by a command": r"\bbash\(.*\b(cat|sed|head|tail|grep|rg) "}
+  "gather": r"\bgather\(", "a loop": r"(?m)^\s*(async )?for ", "bash": r"\bbash\(", "a show of bash": r"\bbash\(.*show=", "start_agent": r"\bstart_agent\(", "fork": r"\bfork\(", "a filter": r"\bkeep=", "first_programs": r"\bfirst_programs=", "consult": r"\bconsult\(", "handover": r"\bhandover\(", "forget": r"\bforget\(", "reads by a command": r"\bbash\(.*\b(cat|sed|head|tail|grep|rg) ",
+  "edits by a command": r"\bbash\(.*(\bsed -i|\bperl -\w*i|\btee |cat >|write_text|\bgit apply|\bpatch )"}
 
 def told(place):
   """The programs of a session as they came, how many raised, and what it asked a person."""
