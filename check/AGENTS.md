@@ -7,7 +7,8 @@ Load the skill `testing` before you write one, and `design-work` before you chan
 - Each one has a control that must fail, planted at each run, and says that it saw it.
 - Read the log only through `Session.rows(ask, agent="main")` of `check/kills.py`. When each agent got a log of its own, five checks that opened the file themselves broke at once.
 - A check with a `HOME` of its own links `.cache/furb-v2` there to the real one, or no interpreter is found and the session ends with no reply. One with a real model keeps `XDG_STATE_HOME`, so that all know the limits of the account, and a stand-in gets a state folder of its own.
-- A run of minutes plays a copy of `target/ready/furb`, since each landing replaces that, named `furb` too, as `FURB` or `FURB_BIN` for the window.
+- Four heavy commands wait four times for a place, some 60 s each: put checks that belong together into one command with `&` and `wait`, each with a file for its output.
+- A run of minutes plays a copy of `target/ready/furb`, since each landing replaces that, named `furb` too, as `FURB` or `FURB_BIN` for the window. Put it below `target/`: `furb say` of a guest seeks the texts in the folders above it, and else each scenario with a guest fails.
 - A seed gives the same walk only with the hash seed that `orders.py` sets: in each process of Python a set of texts has another order.
 - macOS examines each program that is new on the disk at its first start, one at a time, about a second for 100 MB. So many stand-in programs are links to one file by `os.link`, and the first run after a build says nothing of speed.
 - What a check writes stands below `TMP` of `check/kills.py`, whose name begins with a dot. Spotlight indexed 12,000 files of each copy of `target` elsewhere and kept up to 4 cores busy beside the person. A file `.metadata_never_index` in a folder does not stop it. A dot in front of the name does, and so does `.noindex` behind it.
