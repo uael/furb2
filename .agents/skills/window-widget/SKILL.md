@@ -120,5 +120,6 @@ def ran(w):
 WINDOWS = {"ran": ('await bash("echo wrong; exit 3", ok=(0, 3))\nsay("It is done.")', ran)}
 ```
 
-Seek what only the wanted state draws, since a program shows its words while it is still written. See the check fail once, with the act that it holds taken out.
+A kit that is off, another size or a stand-in on the `PATH` come before the window opens again: `w.kill()`, change `w.base / "home/furb.toml"`, `w.size` and `w.env`, then `w.open()`, as `in_a_pane` in `kits/rex/check.py` does.
+Seek what only the wanted state draws, since a program shows its words while it is still written. `find()` takes the first row that fits, so `writer +\d` finds the message `/start_agent writer` with its hour before the row of the agent. In a wide window the list stands beside the room, and the top no longer says `2 agents`. See the check fail once, with the act that it holds taken out.
 A kit also has a `kit.toml` with `about` and `default`. The skill `kits` says the rest.

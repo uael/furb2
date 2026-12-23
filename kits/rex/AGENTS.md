@@ -23,3 +23,5 @@ A number behind a way is its weight, and the skill `design` says how one is take
 - Rex keeps a pane whose program failed at its start, so that a person can read why. `rex block call process` tells it by `last_exit`.
 - `rex block inspect --json` writes the whole interface of a terminal, some 2,000 lines: take its exit code, and the places from `rex session inspect --json`.
 - A stand-in for `rex` works in the folder of the program that it serves: a lock file of the same name let both wait for each other for ever.
+- `uv run -q --no-project kits/rex/real.py FOLDER` plays the whole way on the real Rex, in some 15 s, and draws the tab. Look at that image after each change of what a pane shows.
+- A session that no app shows has panes of 80 by 25 cells, whatever its layout says, so a window there opens tabs alone. `rex block call -s B -b B resize` gives a pane its size, and `rex capture --format=vt` its screen with the colors.

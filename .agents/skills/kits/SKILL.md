@@ -81,6 +81,7 @@ A file, a command, the clock, the network and chance are met through a call only
 - `show` is what the turn says of the call. `before_reply=True` holds the next request to the model until it ends: only for what the model must have read before it goes on.
 - Do not follow a call with `add_done_callback`: it counts as a program that awaits it. Wrap `made`, or await it in a hook.
 - What a verb starts and nobody awaits is told at its end and wakes the model. What a hook starts and nobody awaits is told only when it fails, under a name that says nothing. So await each call where you know what its end means, as `_again` does.
+- An agent that begins hears `created`, then `set` for each value that differs from its default, all in half a second. So a look that begins at both finds the call of the first one in `calls` and awaits that, as `_told_by` in `kits/skills` does.
 - A timer that nobody cancels keeps a program alive that nothing can wake any more. Cancel it when what it waits for ended (`kits/patience`).
 
 ## 6. Hooks
