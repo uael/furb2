@@ -1,9 +1,8 @@
 """choose: people pick among the answers that you propose, or write their own."""
 
 def choose(question, options: dict | list, best="", many=False, within=0, to="@people"):
-  """Put a choice to people. Go on with other work, and await it where you need the answer: the text of an option, or their own words, or a list of them with many=True.
-  options maps each answer to what it does, or to [what it does, a preview in Markdown]. best is the one that you recommend. Several that you make at once are asked together.
-  With within=3600, best holds when nobody answers in so many seconds."""
+  """Put a choice to people, never in prose alone. Weigh first, and take a clear leader yourself. Go on with other work, and await it for the text of an option, their own words, or a list with many=True.
+  options maps each answer to what it does, or to [what it does, a preview in Markdown]. best is what you recommend. With within=3600 it holds when nobody answers in so many seconds."""
   return _choose(question, options, best, many, within, to)
 
 # What follows is in no text that you read at your start. await read("furb:kits/choose/agent.py", span()) shows it.

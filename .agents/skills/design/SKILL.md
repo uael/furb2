@@ -875,6 +875,7 @@ His words ask for a harness that a person can trust with his machine and that wa
 | What he writes at lines | One message with all of it, when he sends it | 84. One message for each (55): each wakes the model |
 | What a commit takes | The paths that the agent names, else all that changed | 85. Always all (30): several work in one folder |
 | A pull request | The program `gh` | 80. The API of GitHub (55): a key and code of our own |
+| What each agent reads of it at its start | One line that names its three functions | 88. The functions whole (40): 334 tokens in each start, for what few sessions use |
 
 ## The ladder of proof
 
