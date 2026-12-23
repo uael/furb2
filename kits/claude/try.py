@@ -99,7 +99,7 @@ def play(case):
     session = sys.argv[sys.argv.index('--session-id') + 1] if first else 'none'
     with open(os.path.join(folder, session + '.jsonl'), 'w') as file:
       file.write(json.dumps({'type': 'attachment', 'attachment': {'type': 'session_context', 'context': {'userEmail': 'x'}}})[:70 if case == 'a torn file' else None] + '\n')
-  if case == 'thought':
+  if 'thought' in case:
     tell(type='assistant', message={'model': 'claude-x-1', 'content': [THOUGHT]})
     tell(type='assistant', message={'model': 'claude-x-1', 'content': [{'type': 'text', 'text': 'x = 1'}]})
   if case == 'fence':
@@ -165,6 +165,7 @@ CASES = {
     ("part = ", "text += os.environ.get('TOKEN_A', ''); part = ")),
   'login': ({}, REPLY, None, ("accounts.learn(name, session)", "None")),
   'thought': ({}, REPLY, None, ("'blocks', []) +", "'none', []) +")),
+  'a thought behind an image': ({}, REPLY, None, ("if kept.get('beside', beside.hexdigest()) != beside.hexdigest()", "if False")),
   'another model': ({'accounts': [A], 'fallback': 'openrouter/x'}, [], r'\Alimit: .*a is at its limit until .*\[\d+\]', ("if settings.get('fallback')", "if None")),
   'lifted': ({'accounts': [A]}, ['a is at its limit until'] + REPLY, None, ("and not sooner()", "")),
   'updated': ({}, ['odd: .*No such file'] + REPLY, None, ("problem = Fault('odd', '%s: %s' % (no.filename, no.strerror))", "sys.exit('needs a person: ' + no.strerror)")),
@@ -358,7 +359,7 @@ def ask(folder, program, case, history):
   with open(part, 'w') as file:
     json.dump({'model': 'haiku', 'effort': 'low', 'system': 'You write Python.', 'history': history, 'same': 0, 'agent': 'root', 'settings': settings}, file)
   os.replace(part, os.path.join(folder, 'ask.json'))
-  if 'image' in case:
+  if 'image' in case and not os.path.exists(os.path.join(folder, 'state', 'furb', 'images')):
     os.makedirs(os.path.join(folder, 'state', 'furb', 'images'))
     for name, size in zip(NAMES, (1, 750001, 750002, 750003)):
       with open(os.path.join(folder, 'state', 'furb', 'images', name), 'wb') as file:
@@ -386,7 +387,7 @@ def wrong(folder, program, case):
   _, lines, cause, _ = CASES[case]
   if case == 'lifted':  # another ask of the person finds that the limit was lifted before its reset
     threading.Timer(1.5, lambda: [os.remove(one) for one in glob.glob(os.path.join(folder, 'state/furb/claude/accounts/a/limits.json'))]).start()
-  child = ask(folder, program, case, {'login': GROWN[:1], 'a torn file': GROWN[:1], 'heads': HEADS, 'an image': SEEN, 'many images': MANY}.get(case, GROWN[:3]))
+  child = ask(folder, program, case, {'login': GROWN[:1], 'a torn file': GROWN[:1], 'heads': HEADS, 'an image': SEEN, 'a thought behind an image': SEEN, 'many images': MANY}.get(case, GROWN[:3]))
   if case == 'stop':
     while not os.path.exists(os.path.join(folder, 'starts')) or not read(folder, 'starts').endswith('\n'):
       time.sleep(0.02)
@@ -434,6 +435,16 @@ def wrong(folder, program, case):
       last = [json.loads(line)['message'] for line in read(folder, 'past.jsonl').splitlines()][-1]
       if (last['content'][0] == THOUGHT and last['model'] == 'claude-x-1') != same:
         return 'the thought of the reply before stands as %s' % last
+  if case == 'a thought behind an image':
+    image = os.path.join(folder, 'state', 'furb', 'images', NAMES[0])
+    for there in True, False, True:
+      if there != os.path.exists(image):
+        os.replace(*(image + '.away', image) if there else (image, image + '.away'))
+      ask(folder, program, case, SEEN + GROWN[3:]).communicate(timeout=8)
+      last = [json.loads(line)['message'] for line in read(folder, 'past.jsonl').splitlines()][-1]
+      if (last['content'][0] == THOUGHT) != there:
+        return 'with the image %s, the thought behind it stands as %s' % ('there' if there else 'gone', last)
+    return None
   if case == 'login':
     ask(folder, program, case, GROWN[:3]).communicate(timeout=8)
     return 'userEmail' not in read(folder, 'past.jsonl').split('\n')[0] and 'the words of the login do not stand at the start'

@@ -40,7 +40,7 @@ def sent(folder, without=(), more=()):
   with open(os.path.join(folder, 'kept.txt'), 'w') as file:
     file.write('THE WORDS OF A FILE')
   os.chdir(folder)
-  past = claude.hand_over(MODEL, 'You write Python.', said, '00000000-0000-4000-8000-000000000001', None, lambda at: {} if at else {'model': MODEL, 'blocks': [THOUGHT]})
+  past, _ = claude.hand_over(MODEL, 'You write Python.', said, '00000000-0000-4000-8000-000000000001', None, lambda at: {} if at else {'model': MODEL, 'blocks': [THOUGHT]})
   if 'client_composed' in without:
     with open('last.jsonl') as file:
       last = json.load(file)

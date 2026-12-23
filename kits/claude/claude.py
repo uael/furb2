@@ -8,7 +8,7 @@ What fails has a class, and its words begin with it. A `limit` waits for its res
 each time, and so is a reply that was `cut` in the middle, whose text a line with `again` takes back. `signed out` is asked again four times.
 The others end the ask, and stderr says why: `too long`, `too much`, `refused`, and `needs a person`.
 """
-import base64, json, os, queue, re, subprocess, sys, threading, time, uuid
+import base64, hashlib, json, os, queue, re, subprocess, sys, threading, time, uuid
 from concurrent.futures import ThreadPoolExecutor
 
 sys.dont_write_bytecode = True  # the folder of a kit holds only what its author wrote
@@ -89,11 +89,18 @@ def blocks(text, seen):
 
 
 def hand_over(model, system, said, session, context=None, thought=lambda at: {}):
-  """Write what Claude Code reads: the system text, the past as a conversation, and the last message. Give the words that name the past."""
+  """Write what Claude Code reads: the system text, the past as a conversation, and the last message. Give the words that name the past, and a mark of what
+  stands in it beside the texts. A thought holds only behind the same images and the same context: Claude refuses a request with any other, and Claude Code then sends it again with no thought at all."""
   rows = [{'type': 'attachment', 'attachment': context}] * isinstance(context, dict)
-  seen = images(text for role, text in said if role == 'user')
-  for at, (role, text) in enumerate(said[:-1]):
+  seen, beside = images(text for role, text in said if role == 'user'), hashlib.sha256(json.dumps(context, sort_keys=True).encode())
+  for at, (role, text) in enumerate(said):
+    if role == 'user':
+      beside.update(''.join(name for name in IMAGE.findall(text) if name in seen).encode())
+    if at == len(said) - 1:
+      break
     kept = thought(at // 2) if role == 'assistant' else {}
+    if kept.get('beside', beside.hexdigest()) != beside.hexdigest():
+      kept = {}
     message = {'role': role, 'content': kept.get('blocks', []) + blocks(text, seen if role == 'user' else ())}
     rows.append({'type': role, 'message': dict(message, model=kept.get('model', model)) if role == 'assistant' else message})
   for at, row in enumerate(rows):
@@ -105,7 +112,7 @@ def hand_over(model, system, said, session, context=None, thought=lambda at: {})
   save('system.md', system or ' ')
   save('past.jsonl', ''.join(json.dumps(row) + '\n' for row in rows))
   save('last.jsonl', json.dumps({'type': 'user', 'message': {'role': 'user', 'content': last}, 'client_composed': True}) + '\n')
-  return ['--resume', os.path.abspath('past.jsonl')] if said[1:] else ['--session-id', session]
+  return ['--resume', os.path.abspath('past.jsonl')] if said[1:] else ['--session-id', session], beside.hexdigest()
 
 
 # Results come from the world alone, and furb has no tools. A model that writes on past its program makes both up, so its reply ends there.
@@ -271,7 +278,8 @@ def main():
     before = name
     words = settings['command'] + FLAGS + ['--model', accounts.asked] + ['--effort', effort] * bool(effort)
     words += ['--no-session-persistence'] * ('token' in account)  # a login leaves its conversation for learn(), which removes it
-    words += hand_over(model, ask['system'], said, session, load(accounts.path(name, 'context.json')), accounts.thought)
+    past, beside = hand_over(model, ask['system'], said, session, load(accounts.path(name, 'context.json')), accounts.thought)
+    words += past
     try:
       env = accounts.environment(account, say)
       payer, begun = Beside(lambda: accounts.who(account)), accounts.first(name, say)
@@ -280,7 +288,7 @@ def main():
       paid = lambda used, wait: dict(used, plan=name not in accounts.billed, who=payer.within(wait) or name)
       done, thought = listen(child, reply, settings, lambda info: accounts.told(name, info), lambda used: say(spent=paid(used, 0)) or tidy(begun))
       say(done=dict(paid(done, 2), passed=accounts.passed(name)))
-      return tidy(lambda: accounts.held(name, thought if thought['blocks'] else None, thought.get('by')))
+      return tidy(lambda: accounts.held(name, dict(thought, beside=beside) if thought['blocks'] else None, thought.get('by')))
     except OSError as no:
       problem = Fault('odd', '%s: %s' % (no.filename, no.strerror))
     except Fault as no:
