@@ -486,6 +486,11 @@ impl Session {
         self.tell(&event, Err(why));
         continue;
       }
+      // Here again, since a mind that was not born yet when it was said knew no command.
+      if let Some(why) = self.refuses(&event)? {
+        self.tell(&event, Err(why));
+        continue;
+      }
       if event.settles.is_empty() || event.settles.iter().any(|act| self.open.contains_key(act)) {
         return Ok(Some((event, cuts)));
       }
@@ -652,18 +657,29 @@ impl Session {
   }
 
   /// Why a command cannot go to a mind. It is looked at before the log holds it, so a secret that stands in it is never kept.
-  fn refuses(&self, mind: &str, line: &str) -> Option<String> {
+  fn refuses(&self, event: &Event) -> Result<Option<String>> {
+    let mind = event.mind.as_str();
+    if kind(&event.said) != "command" || event.client.is_none() {
+      return Ok(None);
+    }
+    let (_, _, line): (String, String, String) = serde_json::from_str(&event.said)?;
     if let Some(why) = self.minds.get(mind).and_then(|life| life.halted.as_ref()) {
-      return Some(format!("{mind} cannot go on: {why}"));
+      return Ok(Some(format!("{mind} cannot go on: {why}")));
     }
     let known = self.commands.get(mind).and_then(Value::as_array);
     let names: Vec<&str> = known.into_iter().flatten().filter_map(|one| one.get("name")?.as_str()).collect();
-    let (name, rest) = line.strip_prefix('/').unwrap_or(line).split_once(char::is_whitespace).unwrap_or((line.strip_prefix('/').unwrap_or(line), ""));
+    let line = line.strip_prefix('/').unwrap_or(&line);
+    let (name, rest) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
     if !names.contains(&name) {
-      return Some(if names.is_empty() { format!("{mind} began on an older furb, which knows no command") } else { format!("no command has the name /{name}{}", near(name, names.into_iter())) });
+      return Ok(if !names.is_empty() {
+        Some(format!("no command has the name /{name}{}", near(name, names.into_iter())))
+      } else if self.log.knows(mind, "born")? {
+        Some(format!("{mind} began on an older furb, which knows no command"))
+      } else {
+        None
+      });
     }
-    let (key, value) = rest.trim().split_once(char::is_whitespace)?;
-    if name == "config" { self.config.wants(key, &json!(value)).err() } else { None }
+    Ok(rest.trim().split_once(char::is_whitespace).filter(|_| name == "config").and_then(|(key, value)| self.config.wants(key, &json!(value)).err()))
   }
 
   /// A prompt that its mind took away with no answer, since a person stopped it or its step was cut, ends for who asked it. The log says so
@@ -1010,7 +1026,7 @@ impl Session {
       if self.known(&event)? {
         continue;
       }
-      match words.get(2).and_then(Value::as_str).filter(|_| words.get(0) == Some(&json!("command"))).and_then(|line| self.refuses(&event.mind, line)) {
+      match self.refuses(&event)? {
         Some(why) => self.tell(&event, Err(why)),
         None => self.hear(&event.mind.clone(), event),
       }

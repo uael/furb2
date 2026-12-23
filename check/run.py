@@ -141,6 +141,8 @@ def reached(base, where, see, made):
   stopped(client, name)
   wants("a word after its end", furb(away, "--in", name, "say", "too late"), 1, "runs")
 
+  early = made("early", 'close("begun")')
+  wants("a command that nobody has, as the first word", furb(early, "say", "/nothing"), 1, "begins", "no command has the name /nothing")
   wants("the first word of a folder", furb(away, "say", "hello"), 0, "begins")
   wants("the second word of a folder", furb(away, "say", "hello again"), 0)
   (away / "words").write_text(json.dumps(longs))
@@ -148,7 +150,7 @@ def reached(base, where, see, made):
   wants("a word beside a run", furb(away, "say", "to the folder"), 0, name, "Others run there")
   wants("the end of the second", furb(work, "--in", name, "stop"), 0, "stopped")
   stopped(client, name)
-  end = f'for p in /proc/[0-9]*; do tr "\\0" " " < $p/cmdline | grep -q "serve {away}" && kill -9 ${{p#/proc/}}; done; true' if where.box else f"pkill -9 -f 'serve {away}'"
+  end = f'for p in /proc/[0-9]*; do tr "\\0" " " < $p/cmdline | grep -q "serve {base}/[ae]" && kill -9 ${{p#/proc/}}; done; true' if where.box else f"pkill -9 -f 'serve {base}/[ae]'"
   where.ran(["sh", "-c", end], base)
   for one in (work, away):
     if (one / "late").exists(): see(f"reached: a command of {one.name} went on after it was stopped")

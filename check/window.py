@@ -75,8 +75,15 @@ class Window:
     done = subprocess.run(["pkill", "-KILL", "-f", f"furb serve {self.room}"])
     assert not must or not done.returncode, "no daemon ran"
   def kill(self):
-    # First the terminal: a Mac lets no program end whose last output nobody took.
-    os.kill(self.pid, signal.SIGKILL); os.close(self.fd); os.waitpid(self.pid, 0)
+    # A Mac lets no program end whose last output nobody took, and no terminal close before.
+    os.kill(self.pid, signal.SIGKILL)
+    end = time.monotonic() + 10
+    while not os.waitpid(self.pid, os.WNOHANG)[0]:
+      if time.monotonic() > end: raise AssertionError(f"the window {self.pid} does not end")
+      if select.select([self.fd], [], [], 0.02)[0]:
+        try: os.read(self.fd, 1 << 16)
+        except OSError: time.sleep(0.02)
+    os.close(self.fd)
   def said(self, word=4):
     """What people said, or who did, as the log holds it."""
     got = subprocess.run(["sqlite3", "-readonly", str(self.session() / "log"), "select said from fact where kind = 'say' order by n"], capture_output=True, text=True).stdout
