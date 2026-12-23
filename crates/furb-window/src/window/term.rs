@@ -1,7 +1,7 @@
 //! term: the terminal of the person. It is raw while the window is open and as it was afterwards, and its bytes become keys with names.
 use crate::{Fault, Result, arena::{Arena, List}};
 use rustix::{io::{self as calls, Errno}, termios::{self, OptionalActions, Termios}};
-use std::{borrow::Cow, fmt, io::{self, IsTerminal as _, Stdin, Write as _}, path::Path};
+use std::{borrow::Cow, fmt::{self, Display}, io::{self, IsTerminal as _, Stdin, Write as _}};
 
 /// The other screen, paste as one text, the mouse with each of its moves, the focus, wide signs as one, the size as it changes, keys with
 /// their names and with their release, and what color the paper has.
@@ -32,15 +32,15 @@ pub(crate) enum Input<'a> {
   Nothing,
 }
 
-fn at(why: impl Into<io::Error>) -> Fault {
-  Fault::at(Path::new("the terminal"))(why.into())
+fn at(why: impl Display) -> Fault {
+  Fault::at("the terminal")(why)
 }
 
 impl Term {
   pub(crate) fn enter() -> Result<Self> {
     let stdin = io::stdin();
     if !stdin.is_terminal() || !io::stdout().is_terminal() {
-      return Err(Fault::Refused("the window needs a terminal. In a script, use: furb ask <text>".to_owned()));
+      return Err(Fault("the window needs a terminal. In a script, use: furb ask <text>".to_owned()));
     }
     let was = termios::tcgetattr(&stdin).map_err(at)?;
     let mut raw = was.clone();

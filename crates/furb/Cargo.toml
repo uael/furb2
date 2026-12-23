@@ -17,5 +17,4 @@ furb-session = { workspace = true }
 furb-window = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-thiserror = { workspace = true }
 compio = { workspace = true }

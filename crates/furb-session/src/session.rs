@@ -1037,7 +1037,7 @@ impl Session {
   /// End a call of which the agent does not hear.
   pub(crate) fn settle(&mut self, call: &str) -> Result<()> {
     self.open.remove(call);
-    Ok(self.log.settle(call)?)
+    self.log.settle(call)
   }
 
   /// A change of a file. It replaces the text that it was made from and no other, whoever else writes there at that moment.

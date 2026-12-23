@@ -11,4 +11,3 @@ workspace = true
 furb-machine = { workspace = true }
 rusqlite = { version = "0.44", features = ["bundled"] }
 serde_json = { workspace = true }
-thiserror = { workspace = true }
