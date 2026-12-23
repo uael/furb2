@@ -5,7 +5,7 @@ use crate::{
   Fault, Result, look,
 };
 use compio::{net::{UnixListener, UnixStream}, runtime::spawn_blocking, time::sleep};
-use furb_machine::files::{self, Outcome, Basis, Change, Got, Places, Wanted};
+use furb_machine::files::{self, Outcome, Basis, Change, Got, Kept, Kind, Places, Wanted};
 use furb_protocol::{Asked, Look, MAIN};
 use furb_config::{Config, Known, Run, Shipped, Texts, Wish, near, renewal};
 use furb_agent::{Interpreter, Sandbox, Said, Stopped};
@@ -143,6 +143,9 @@ enum Written {
   Seen(Option<String>),
 }
 
+/// The memory of an agent that has heard nothing yet. It is made again when it is lost.
+const SNAPSHOT: Kind = Kind { name: "snapshot", version: 1 };
+
 #[expect(clippy::disallowed_methods, reason = "the one place where a session reads the clock")]
 fn now() -> f64 {
   SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |since| since.as_secs_f64())
@@ -240,11 +243,11 @@ async fn run(task: Task) -> Done {
 /// A sandbox from its saved pages, brought to its last event. Each call of the past must come out as the log holds it.
 async fn opened(from: Snapshot) -> Result<Opened> {
   let Snapshot { base, texts, interpreter, pages, size, mut clock, chance, past } = from;
-  let mut snapshot = match fs::read(&base) {
-    Ok(snapshot) => snapshot,
-    Err(_) => {
+  let mut snapshot = match files::kept(&base, SNAPSHOT).map_err(Fault::at(&base))? {
+    Kept::Whole(snapshot) => snapshot,
+    Kept::Nothing | Kept::Aside(_) => {
       let snapshot = interpreter.boot(&texts).await?;
-      files::replace(&base, &snapshot).map_err(Fault::at(&base))?;
+      files::keep(&base, SNAPSHOT, &snapshot).map_err(Fault::at(&base))?;
       snapshot
     }
   };
@@ -290,9 +293,14 @@ async fn worked(folder: PathBuf, reply: bool) -> Outcome<Got> {
 
 impl Session {
   pub(crate) fn new(folder: PathBuf, places: Places, shipped: Shipped, interpreter: Rc<Interpreter>) -> Result<Self> {
-    fs::create_dir_all(folder.join("jobs")).map_err(Fault::at(&folder))?;
+    let (path, jobs) = (folder.join("log"), folder.join("jobs"));
+    // A session makes its log first, so jobs with no log are those of a log that was lost. A new one would give their names again.
+    if !path.exists() && fs::read_dir(&jobs).is_ok_and(|mut all| all.next().is_some()) {
+      return Err(Fault::Refused(format!("{} is gone, and the jobs of its session still stand beside it. furb changed nothing. Put the log back there, or move {} away to begin a new session", path.display(), folder.display())));
+    }
+    let log = Log::open(&path)?;
+    fs::create_dir_all(&jobs).map_err(Fault::at(&jobs))?;
     fs::create_dir_all(shipped.home.join("snapshots")).map_err(Fault::at(&shipped.home))?;
-    let log = Log::open(&folder.join("log"))?;
     let mut known = Known::new();
     for (_, said) in log.settings()? {
       let (_, key, value, _, file, line): (String, String, Value, Value, Option<String>, Option<usize>) = serde_json::from_str(&said)?;

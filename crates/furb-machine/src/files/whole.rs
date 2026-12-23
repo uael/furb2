@@ -88,6 +88,20 @@ fn back(path: &Path, new: &Path, mut placed: String, mut was: String) -> io::Res
   }
 }
 
+/// Gives a file another name beside its place, one that nothing has, and says which.
+pub(crate) fn aside(path: &Path) -> io::Result<PathBuf> {
+  let mut n = 1;
+  loop {
+    let to = path.with_added_extension(format!("aside{n}"));
+    match renameat_with(CWD, path, CWD, &to, RenameFlags::NOREPLACE) {
+      Ok(()) => return Ok(to),
+      Err(why) if lacks(why) && !to.exists() => return fs::rename(path, &to).map(|()| to),
+      Err(why) if lacks(why) || why == Errno::EXIST => n += 1,
+      Err(why) => return Err(why.into()),
+    }
+  }
+}
+
 fn exchange(new: &Path, path: &Path) -> Result<(), Errno> {
   renameat_with(CWD, new, CWD, path, RenameFlags::EXCHANGE)
 }

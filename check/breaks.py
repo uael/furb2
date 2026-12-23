@@ -5,7 +5,8 @@
   python3 check/breaks.py --broke 79e82ee stop    the same on the build of that revision, where each case must break, or it proves no repair
 
 FURB names another program and FURB_ROOT the folder of its texts, so the same cases show that an older build breaks. It prints each case
-that breaks with what it saw, and exits 1. A case waits for what the log or a file says, never for a time alone."""
+that breaks with what it saw, and exits 1. A case waits for what the log or a file says, never for a time alone. One that looks for a phrase
+in what an agent read splits it in its own program, as 'holds all ' + 'of it', since the agent reads that program too."""
 import concurrent.futures, contextlib, fcntl, inspect, json, os, shutil, signal, socket, sqlite3, struct, subprocess, sys, time
 import rename
 from kills import FURB, ROOT, TMP, Session
@@ -507,10 +508,10 @@ def stillborn(s):
   """An agent that could not begin kept its name and stood there for ever."""
   [snapshot] = [p for p in (s.folder / "h/snapshots").iterdir() if p.suffix != ".json" and "window" not in p.name]
   whole = snapshot.read_bytes()
-  snapshot.write_bytes(b"no snapshot" * 9999)
+  snapshot.unlink(); snapshot.mkdir()  # furb makes a file anew that it cannot use, but not a folder that stands there
   word = "try: got = await start_agent('kid')\nexcept Refused as why: got = f'refused: {why}'\nanswer(got)"
   law(s.answer(s.ask("a", word), most=40).startswith("refused: "), "an agent that cannot begin gives", s.said("answer"))
-  snapshot.write_bytes(whole)
+  snapshot.rmdir(); snapshot.write_bytes(whole)
   law(s.answer(s.ask("b", word), most=40) == "kid", "the next one gives", s.said("answer"))
   law(s.answer(s.ask("c", "answer(me.name)", to="kid"), "kid", 40) == "kid", "it takes itself for", s.said("answer", "kid"))
 
@@ -830,6 +831,44 @@ def unbegun(s):
   (s.work / "ran").unlink(); (job / "out").write_bytes(b""); (job / "claim").write_bytes(struct.pack("<II", supervisor, 0))  # as that moment leaves it
   s.begin_again()
   law("never have begun" in s.answer(id) and s.file("ran") is None, "who asked reads", s.said("answer"), "and the command wrote", s.file("ran"))
+
+@case
+def foreign(s):
+  """A file that furb did not make stood where furb keeps one of its own, and furb took it for a new or a torn one and wrote over it."""
+  id = s.ask("a", "answer(str(await bash('echo kept')))")
+  s.answer(id); s.rest(); s.end()
+  log, beside, own, bad = s.place / "log", [s.place / "log-wal", s.place / "log-shm"], {}, []
+  for one in (log, *beside): own[one] = one.read_bytes() if one.exists() else None
+  def put(all_):
+    for one, text in all_.items(): one.unlink(missing_ok=True) if text is None else one.write_bytes(text)
+  def refused(what, place, text):
+    s.start()
+    try: s.daemon.wait(20)
+    except subprocess.TimeoutExpired: s.daemon.kill(); s.daemon.wait(); bad.append(f"{what} at {place.name}: furb served a session on it")
+    if (place.read_bytes() if place.exists() else None) != text: bad.append(f"{what} at {place.name}: furb changed it")
+    elif str(place) not in s.told().splitlines()[-1]: bad.append(f"{what} at {place.name}: furb does not name it, and says {s.told()[-200:]}")
+  def other(number):
+    path = s.folder / f"other{number}"
+    db = sqlite3.connect(path); db.execute(f"pragma application_id = {number}"); db.execute("create table notes(text)"); db.commit(); db.close()
+    return path.read_bytes()
+  for what, text in {"a text": b"the state of a window\n" * 9000, "an empty file": b"", "a database": other(0), "a database of another program": other(42), "nothing": None}.items():
+    put({**dict.fromkeys(beside), log: text})
+    refused(what, log, text)
+  put(own)
+  (s.place / "socket").unlink(missing_ok=True); (s.place / "socket").write_text("no socket")
+  refused("a text", s.place / "socket", b"no socket")
+  (s.place / "socket").unlink(missing_ok=True)
+  law(not bad, *bad)
+  [base] = [p for p in (s.folder / "h/snapshots").iterdir() if p.suffix != ".json"]
+  whole = base.read_bytes()
+  for text in b"of another program", whole[:len(whole) // 2]:
+    base.write_bytes(text)
+    s.begin_again()
+    law(s.answer(id) == "kept\n", "the session holds", s.said("answer"))
+    law(text in [p.read_bytes() for p in base.parent.iterdir()], "a snapshot that furb cannot read is gone")
+    s.end()
+  s.begin_again()
+  law(s.answer(s.ask("b", "answer(1)")) == 1, "the session does not go on")
 
 def over(s):
   """End a session and each command that it left."""
