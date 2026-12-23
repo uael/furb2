@@ -45,6 +45,7 @@ lines = [
   { says = "He asks with one word where things stand: what came of his last wish comes first, then each part in work with none left out, and the next time only what is new.", at = "text" },
   { says = "Each point of a report that he hands over stands as taken, as refused with its reason, or as open, before he asks.", at = "kits/wishes" },
   { says = "He asks whether a session can be closed, and reads yes, or what is still open, not pushed or left on the disk, before anything ends.", at = "crates/furb-session" },
+  { says = "When his message ends a reply of which nothing was written yet, he sees that it begins again with his words, and never that something was stopped.", at = "window" },
 ]
 
 [[story]]
