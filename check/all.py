@@ -35,7 +35,9 @@ def lint():
 
 @functools.cache
 def build():
-  with alone(): return ["furb does not build: read lint"] if ran(*CARGO, "build", "-j", "4", "-p", "furb")[0] else []
+  """Build the program and run it once: macOS reads each new program whole before its first run, which took 11 to 15 s, and a check waits 10 s for a window."""
+  with alone(): bad = ran(*CARGO, "build", "-j", "4", "-p", "furb")[0]
+  return ["furb does not build: read lint"] if bad or ran("target/debug/furb", "config", "--schema")[0] else []
 
 def tests():
   """The tests of the crate, those that count what a path takes from the global allocator among them."""

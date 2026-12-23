@@ -22,15 +22,24 @@ struct Room {
 
 impl Room {
   async fn new(folder: &Path) -> Self {
+    let guest = Self::guest();
+    Self::open(folder, guest).await
+  }
+
+  fn guest() -> Rc<Guest> {
     let home = PathBuf::from(env::var("HOME").unwrap()).join(".cache/furb-v2");
+    Rc::new(Guest::new(&home.join("guest"), &home).unwrap())
+  }
+
+  async fn open(folder: &Path, guest: Rc<Guest>) -> Self {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     fs::create_dir_all(folder.join("w")).unwrap();
     files::replace(&folder.join("w/a.txt"), b"one line\n").unwrap();
-    let guest = Rc::new(Guest::new(&home.join("guest"), &home).unwrap());
     let places = Places { folder: folder.join("w"), home: folder.to_path_buf(), furb: root.clone() };
     let shipped = Shipped { root, home: folder.join("h"), mine: folder.join("h/furb.toml"), model: None };
     let mut session = Session::new(folder.join("s"), places, shipped, guest).unwrap();
     let door = folder.join("s/door");
+    drop(fs::remove_file(&door));
     let listener = UnixListener::bind(&door).await.unwrap();
     let work: FuturesUnordered<Work> = FuturesUnordered::new();
     work.push(stored(Task::Accept(Rc::new(listener))));
@@ -45,7 +54,11 @@ impl Room {
   /// Turn the loop as `live` does, until the client read so many facts more.
   async fn until(&mut self, more: usize) {
     let want = self.facts + more;
-    while self.facts < want {
+    self.turn(|room| room.facts >= want).await;
+  }
+
+  async fn turn(&mut self, over: impl Fn(&Self) -> bool) {
+    while !over(self) {
       for task in self.session.due().unwrap() {
         self.work.push(stored(task));
       }
@@ -100,4 +113,34 @@ fn a_step_with_an_act() {
   let task = json!({"key": "task", "to": "", "prompt": "work", "craft": ["while True: await read('a.txt')"]});
   // Each round is the end of one read and the act of the next one.
   measured("act", (128, 2), &format!("{{\"who\":\"ada\",\"facts\":0}}\n{task}\n"), |_| String::new());
+}
+
+/// What an open takes: the first of a session, one that plays so many events again, and one from saved pages.
+#[test]
+fn an_open() {
+  let folder = Path::new("/tmp").join(format!("furb-count-open-{}", process::id()));
+  Runtime::new().unwrap().block_on(async {
+    let guest = Room::guest();
+    let mut said = 0;
+    for more in [0, 1, 15, 14, 24, 0] {
+      if said > 50 {
+        count::trace();
+      }
+      let before = count::now();
+      let mut room = Room::open(&folder, Rc::clone(&guest)).await;
+      room.turn(|room| room.session.minds.values().all(|life| life.heap.is_some())).await;
+      let took = before.since();
+      let since = room.session.log.past(MAIN, room.session.log.mind(MAIN).unwrap().saved.row).unwrap().len();
+      count::told("open", 1);
+      println!("open: {} calls and {} bytes, after {said} messages, with {since} events since the pages", took.calls, took.bytes);
+      room.client.write_all(b"{\"who\":\"ada\",\"facts\":0}\n").unwrap();
+      room.until(said + 1).await;
+      for n in said..said + more {
+        room.client.write_all(format!("{{\"key\":\"k{n}\",\"to\":\"\",\"for\":\"@people\",\"say\":\"thing {n} of many\"}}\n").as_bytes()).unwrap();
+        room.until(1).await;
+      }
+      said += more;
+    }
+  });
+  fs::remove_dir_all(&folder).unwrap();
 }
