@@ -10,7 +10,7 @@ uv run --no-project --with tiktoken python check/size.py [--since REVISION]"""
 # requires-python = "==3.14.*"
 # dependencies = ["tiktoken"]
 # [tool.furb.size]
-# when = "change"
+# when = "commit"
 # reads = ["text", "kits", "crates"]
 # ///
 import ast, difflib, pathlib, subprocess, sys, tiktoken, tomllib

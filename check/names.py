@@ -5,7 +5,7 @@ name that a change left behind there breaks long after it. A kit runs under the 
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.names]
-# when = "change"
+# when = "commit"
 # ///
 import ast, json, pathlib, subprocess, sys, tempfile
 
