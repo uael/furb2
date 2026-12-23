@@ -1,0 +1,117 @@
+"""room: the session as its voice sees it. It is a client of the socket like any window: it reads the log, and says what a person said in his name."""
+import asyncio, json, os, subprocess, time
+
+DONE = "say", "answer", "stop", "forget", "first_programs", "commands"  # what is over once the log holds it
+
+
+class Room:
+  def __init__(self, session, folder, furb, agent, store, says):
+    self.session, self.folder, self.furb, self.agent, self.store, self.says = session, folder, furb, agent, store, says
+    self.who, self.last, self.asked = "@" + os.environ.get("USER", "somebody"), None, False
+    self.open, self.waits, self.why, self.halted, self.config = {}, {}, {}, {}, {}
+    self.down, self.out, self.proof, self.began = "furb starts", None, None, 0
+    self.changed, self.known = asyncio.Event(), asyncio.Event()
+
+  async def live(self):
+    """Read the session for as long as it stands, across each end of its daemon."""
+    while self.session.exists():
+      try:
+        reader, self.out = await asyncio.open_unix_connection(self.session / "socket", limit=1 << 26)
+      except OSError:
+        self.start()
+        await asyncio.sleep(0.3)
+        continue
+      try:
+        self.put(who=self.who[1:])
+        after = self.last or self.store["told"]
+        self.put(entries=after or 0, last=1 << 40 if after else 0)
+        self.flush()
+        async for line in reader:
+          self.down = None
+          self.take(json.loads(line))
+          self.changed.set()
+      except OSError:
+        pass
+      finally:
+        self.out.close()
+        self.out, self.down = None, "furb starts again"
+        self.changed.set()
+
+  def start(self):
+    """Nobody else may be there to start a daemon. One that finds another at work ends by itself."""
+    if time.monotonic() - self.began > 5:
+      self.began = time.monotonic()
+      with open(self.session / "daemon.log", "a") as log:
+        subprocess.Popen([self.furb, "serve", self.folder], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=log, start_new_session=True)
+
+  def put(self, **line):
+    if self.out:
+      self.out.write(json.dumps(line).encode() + b"\n")
+
+  def flush(self):
+    """Say what the log does not hold yet. A key counts once, so a line that is said again changes nothing."""
+    for key, about, text in self.store.box():
+      self.put(key=key, to=self.agent, say=text, about=about)
+
+  def take(self, line):
+    match line:
+      case {"entry": entry}: self.entry(**entry)
+      case {"open": entries}: self.open = {(one["agent"], f"{one['said'][0]}{one['row']}"): one["said"] for one in entries}
+      case {"waits": now}: self.waits.update(now)
+      case {"agents": now}:
+        for name in [name for name, about in now.items() if about is None]: self.waits.pop(name, None)
+      case {"flow": [agent, name, text]} if name.startswith("reply"):
+        for said in text.splitlines():
+          if said.startswith('{"waits"'): self.why[agent, name] = json.loads(said)["waits"]
+          elif said.startswith('{"text"'): self.why.pop((agent, name), None)
+      case {"halted": now}: self.halted = dict(now)
+      case {"config": now}:
+        self.config = {one["key"]: one["value"] for one in now["keys"]}
+        self.known.set()
+      case {"kept": key}: self.store.sent(key)
+      case {"older": _} if self.proof and not self.proof.done(): self.proof.set_result(True)
+
+  def entry(self, n, agent, row, cause, said, undone=None, **_):
+    self.last, (kind, *w) = n, said
+    if undone:
+      return
+    if cause and kind not in DONE:
+      self.open[agent, f"{kind}{row}"] = said
+    ends = {"done": 0, "answered": 1, "stop": 1 if cause else 0}.get(kind)
+    if ends is not None:
+      self.open.pop((agent, w[ends]), None)
+      self.why.pop((agent, w[ends]), None)
+    if agent != self.agent:
+      return
+    match kind, w:
+      case "message", [who, to, about, _] if not cause and who[0] == "@" and to != "@people":
+        self.asked, self.store["spoken"] = True, about.startswith("voice")
+      case ("say", [by, to, _, text]) | ("ask", [by, to, _, text, *_]) if cause and to in ("", "@people", self.who)[kind == "ask":] and not str(by).startswith("command"):
+        self.asked = False
+        self.says(n, text)
+
+  @property
+  def works(self):
+    """Whether an agent thinks or works for him. What waits for a person, or for a moment, is no work, and neither is what was left to run,
+    such as a server of his project."""
+    waited = [(agent, one) for agent, those in self.waits.items() for names in those.values() for one in names]
+    own = [name for name, said in self.open.items() if name[0] == self.agent and not (said[0] == "bash" and "/voice.py" in said[2])]
+    replies = [name for name in self.open if name[1].startswith("reply")]
+    # An ask is the work of who was asked, whose own calls stand here too.
+    return any(self.open[name][0] != "ask" for name in waited + own + replies if name in self.open)
+
+  @property
+  def ill(self):
+    """Why nothing goes on, in words for him."""
+    return self.down or self.halted.get(self.agent)
+
+  async def proves(self):
+    """Whether the session answers now. Only then does what it last said of its work count."""
+    if not self.out:
+      return False
+    self.proof = asyncio.get_running_loop().create_future()
+    self.put(before=0, most=0)
+    try:
+      return await asyncio.wait_for(self.proof, 3)
+    except TimeoutError:
+      return False
