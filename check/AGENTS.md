@@ -20,10 +20,10 @@ Load the skill `testing` before you write one, and `design-work` before you chan
 - When a check takes longer than its processor time, it waits: for a sleep, a timer or a machine that others use. Wait for the event itself, as `Play.dies` in `check/breaks.py` waits until a process is gone.
 - Whoever makes a check faster changes how it proves and never what: its first line and its laws stay, and its planted fault is still seen. The skill `testing` says when the owner is asked.
 - Play several windows at once each in a process of its own, as `main` of check/window.py does: all windows of one process are read in one loop, `OPEN`, so two threads mix what they read, and a window looks as if it never drew.
-- A planted fault that acts once names the state in which it acts, such as the words of the question that it spoils. One that took the first question with any draft spent itself on the one before, and its control said NOT SEEN in two runs of five.
+- A planted fault that acts once names the state in which it acts, such as the words of the question that it spoils. One that took any question spent itself on the one before, and its control failed in two runs of five.
 - A view, a card or a dialog that had the keys has them again after a restart, so a scenario that opens it a second time puts its keys into it.
 - What a landing starts, such as `land.py`, `judged.py`, `lives.py` and `kills.py`, runs on the `python3` of macOS, 3.9, which refuses a quote of the same kind inside the braces of an f-string. Compile a draft there before its play waits for a place: `/usr/bin/python3 -m py_compile <file>`.
-- A clone below a long path plays no check that opens a socket below `TMP`: it ends with `AF_UNIX path too long`. Play it by `cargo xtask try`, or in a clone beside the first one.
+- In a clone below a long path a check with a socket ends with `AF_UNIX path too long`: play it by `cargo xtask try`.
 - An exit code on which a program acts is one that Python never gives by itself, such as 3. It ends with 1 for each exception and each `SystemExit("why")`, so a judge that could not run stopped a landing as if its verdict were red. In `check/placed.py` a stand-in that crashes holds that.
 - On macOS the terminal of a program that ended gives `b""` and takes each write. On Linux a read raises `OSError`. Take both for its end, or the check spins until its bound.
 - A bound that holds at rest is met by waits on a busy Mac: play a new check of a landing ten times at a load of 40 too, and see how often it says nothing.
