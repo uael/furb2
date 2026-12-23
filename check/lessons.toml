@@ -491,6 +491,7 @@ name = "compaction-by-choice"
 what = "The model says what stays, before the past is too long and before the cache ends."
 held = [
   { law = "It is asked once, also in a copy.", case = "kits/compact/check.py a copy never compacts" },
+  { law = "A kill between the questions of a compaction loses none and asks none twice.", case = "check/breaks.py shrinks" },
   { law = "No other work makes the past grow while it must shrink.", case = "kits/compact/check.py other work goes on while the past must shrink" },
   { law = "A skill that is on stands whole after a compaction, by its file of then.", case = "kits/skills/check.py a skill changes on disk and its agent goes on with the old text" },
   { law = "A smaller model comes to an answer too.", case = "kits/compact/check.py a smaller model" },

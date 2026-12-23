@@ -1,5 +1,12 @@
 """What the past taught is asked while it is whole, once for each compaction, and no fault there keeps the past from shrinking. What cost the most is asked after each stretch of work, and never of an agent that did none."""
 PLANTS = [
+  ("the skill that says how is not brought", "  if brings: await own.skill(name)\n", ""),
+  ("the skill that says how stays after the question", "    if brings and name in own._on(): own._let_go(name)", "    if False: own._let_go(name)"),
+  ("a skill that was on before the question goes with it", "has and name not in own._on()\n", "has\n"),
+  ("a question that somebody stopped counts as answered", "  me.learned = row  #", "  pass  #"),
+  ("nobody says where this project keeps what it learned", "{places}. What holds", ". What holds"),
+  ("the files of the person are named as those of the project", 'return "; ".join([*files', 'return "; ".join([*map(str, me.rules[0]), *files'),
+  ("what the past taught before is asked again", "getattr(me, \"learned\", 0)", "0"),
   ("a past shrinks before it is asked what it taught", '@on("compact")\n', ""),
   ("work goes on and nobody steps back", '@on("done", "rest")', '@on("rest")'),
   ("a question comes while one is open", "a.kit in kits for a in", "False for a in"),
@@ -26,6 +33,46 @@ def before(texts, Walk):
     else: w.copy(); w.say(""); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["pass", 400_000, {"window": 1_000_000, "keeps": 300}])
     want = "{'keep': list[str], 'know': str}" if ends else "list[str]"
     if [answer_type for _, answer_type in asked()] != [want]: return f"after it learned with {ends} there is asked {asked()} and not {want}"
+
+def taught(texts, Walk):
+  """The skill of the person is there whole for the question, and gone after the compaction, but not when it was on already. A question that was stopped leaves its span to the next one."""
+  skill = "---\nname: learn\ndescription: Use when asked to learn.\n---\nhow he wants it"
+  for on in False, True:
+    w = Walk(texts, []); w.disk["~/.agents/skills/learn/SKILL.md"] = skill
+    def settle(stop=lambda a: False):
+      while found := next(((n, a) for n, a in w.open.items() if a[0] != "reply" and not stop(a)), None): w.give(found[0], "" if found[1][0] == "config" else w.good(found[1][0], found[1][2]))
+    for kit in "compact", "learn", "skills":
+      w.kits[kit] = [kit, texts[kit], {"folder": "/kits", "limit": 250_000, "keep": 50_000, "rest": 0, "start": 80_000, "skill": "learn", "minutes": 0}]; w.on.add(kit); w.step("kit", *w.kits[kit]); settle()
+    w.step("ask", "ask9", "int", "work", []); settle()
+    asks = lambda a: a[0] == "ask"
+    give = lambda code, used=100: (w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, used, {"window": 1_000_000, "keeps": 300}]), settle(asks))
+    if on: give("await skill('learn')")
+    sinces = []
+    for turn, end in enumerate(([], None, [])):
+      give("await bash('x')", 400_000 * (turn + 1))
+      [(name, (_, _, words))] = [(n, a) for n, a in w.open.items() if asks(a)]
+      row = w.rows
+      if sum(t[1].count("how he wants it") for t in w.furb.history + w.furb.inbox) != 1 or "the skill learn says" not in words[2]: return f"it is asked {words[2][:300]} and reads the skill {sum(t[1].count('how he wants it') for t in w.furb.history + w.furb.inbox)} times"
+      since = int(words[2].partition("after row ")[2].split(" ")[0])
+      if turn and (since == 0 or turn == 2 and since != sinces[-1]): return f"question {turn} is about what came after row {since}, and those before said {sinces}"
+      sinces.append(since)
+      w.give(name, end, None if end is not None else "ada stopped it"); settle(asks)
+      [name] = [n for n, a in w.open.items() if asks(a)]
+      w.give(name, {"keep": [], "know": "in short"} | ({"skills_off": []} if on else {})); settle(asks)
+      w.say("ask9"); settle(asks); give("pass"); give("await bash('y')")
+      if any("how he wants it" in t[1] for t in w.furb.history + w.furb.inbox) != on: return f"after the compaction the skill {'is gone, and it was on' if on else 'still stands'}"
+
+def placed(texts, Walk):
+  """The question names the places of this project, those of the folders that the agent touched and its skills among them, and none of the person."""
+  w = Walk(texts, []); w.disk |= {"~/.agents/AGENTS.md": "of the person", "~/.agents/skills/own/SKILL.md": "---\nname: own\ndescription: d\n---\n", ".agents/skills/ours/SKILL.md": "---\nname: ours\ndescription: d\n---\n", "./AGENTS.md": "at the top", "lib/x/AGENTS.md": "of x"}
+  def settle():
+    while found := next(((n, a) for n, a in w.open.items() if a[0] not in ("reply", "ask")), None): w.give(found[0], "" if found[1][0] == "config" else w.good(found[1][0], found[1][2]))
+  for kit in "learn", "memory", "skills": w.kits[kit] = [kit, texts[kit], {"folder": "/kits", "skill": "", "minutes": 0}]; w.on.add(kit); w.step("kit", *w.kits[kit]); settle()
+  w.step("ask", "ask9", "int", "work", []); settle(); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await learn()", 100]); settle()
+  [words] = [a[2][2] for a in w.open.values() if a[0] == "ask"]
+  names = words.partition("these stand: ")[2].partition(". What holds")[0].split("; ")
+  if {*names} != {".agents/skills/ours/SKILL.md", "./AGENTS.md", "lib/x/AGENTS.md"} or len(names) != 3: return f"of the places it names {names}"
+  if not all(one in words for one in ("lowest place", "AGENTS.local.md", "if this project were gone goes to ~/.agents")): return f"it says {words}"
 
 def worker(texts, Walk, **settings):
   """An agent with this kit, and work(n): n replies, each with a command of 100 seconds, until a question comes. It gives the minutes of all that work."""
@@ -74,4 +121,4 @@ def talks(texts, Walk):
     w.say(""); w.work(1, "; say('done')")
   if not 15 <= w.now / 60 < 17: return f"with short talks alone a question comes after {w.now / 60:.1f} minutes, or never"
 
-SCENES = {"a past that teaches": before, "an hour of work": steps, "no work": quiet, "a person talks": talks}
+SCENES = {"a past that teaches": before, "the skill of the person": taught, "the places of a project": placed, "an hour of work": steps, "no work": quiet, "a person talks": talks}

@@ -1,17 +1,39 @@
-"""learn: what your past taught is written where the next agent reads it, and what cost you the most is made cheaper."""
+"""learn: before your past shrinks you are asked what it taught, so that it stands where the next agent reads it, and after 15 minutes of work what cost you the most."""
 
-def learn():
-  """Ask yourself what the work taught that stands in no text yet, and write it there. It starts by itself before your past shrinks."""
-  return ask(list[str], "What did your past teach that stands in no text yet? A rule, a wish or a correction that a person gave, in his words. A cause that was hard to find. A way that failed, and why. "
-    "Read first what the texts say already: a line that is wrong is changed, and no second one joins it. Then write each where who needs it will read it: the AGENTS.md of the folder that it is about, or a skill when only some tasks need it. "
-    f"{'Do it as $' + settings['skill'] + ' says. ' if settings['skill'] else ''}Answer with the paths that you changed, or with none when it taught nothing new.")
+# What follows is in no text that you read at your start. await read("furb:kits/learn/agent.py", span()) shows it.
+async def learn():
+  """Ask yourself what the work taught since the last time that stands in no text yet, and write it there. It starts by itself before your past shrinks."""
+  name, row, own, since = settings["skill"], loop().row, kits.get("skills"), getattr(me, "learned", 0)
+  has = bool(name and own and name in await own.listed())
+  brings = has and name not in own._on()
+  if brings: await own.skill(name)
+  try: got = await ask(list[str], _teaches(name * has, since, row))
+  finally:
+    if brings and name in own._on(): own._let_go(name)  # it is for this question, so the past that comes does not hold it
+  me.learned = row  # a question that failed or that somebody stopped leaves its span to the next one
+  return got
 
 async def step_back():
   """Ask yourself which step cost the most since the last time, and change what makes it cheaper. It starts by itself after each 15 minutes of work, or as settings say."""
   try: return await ask(list[str], _question())
   finally: me.steps = {}  # what this took is no part of the next one
 
-# What follows is in no text that you read at your start. await read("furb:kits/learn/agent.py", span()) shows it.
+def _places():
+  """The agent files and the skills of this project, by the kits that read them."""
+  files, own = ([one for one in kits[name]._ours_here()] if name in kits else [] for name in ("memory", "skills"))
+  return "; ".join([*files[-30:], *own[-60:]])
+
+def _teaches(skill, since, row):
+  how = f"Your past shrinks after this, so do now what the skill {skill} says for a capture before a compaction. It is in front of you. " if skill else (
+    "What did your past teach that stands in no text yet? A rule, a wish or a correction that a person gave, in his words. A cause that was hard to find. A way that failed, and why. "
+    "Read first what the texts say already: a line that is wrong is changed, and no second one joins it. ")
+  return (f"{how}What is new since the last time stands after row {since} of agent:{me.name}, and all of it is in your past{', but for what an earlier compaction took' * bool(since)}. A line `captured until` names {me.name}/{row}. "
+    f"Write each point at the lowest place that all who need it load, and in this project first{', where these stand: ' * bool(places := _places())}{places}. What holds for one folder goes to the AGENTS.md of that folder, "
+    "also a new one, since each agent reads it as soon as it works there. What a kind of task needs goes to the skill of that, and what is private or under way to the AGENTS.local.md beside. "
+    "Only what would still help if this project were gone goes to ~/.agents, and nothing there has the name of a project. "
+    "Other agents write there too, so read a file again right before you change it, and change it with write(). "
+    "Answer with the paths that you changed, or with none when it taught nothing new.")
+
 FEW = 5  # replies that show no cost which comes again, and in which a person has his answer
 
 def _steps():
