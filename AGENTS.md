@@ -18,6 +18,7 @@ A harness in which each reply of a model is a Python program that runs at once, 
   laws that hold them off (`check/lessons.toml`). A fault that shows gets its cause, its law and the case that saw it there.
 - Load the skill `design` before you design, change or judge a part. It holds each decision with its weights, and what proved false.
 - Load the skill `window` before you design, change or judge what a person sees or does there.
+- Load the skill `coordinate` before you begin an agent, a branch or a worktree: each folder has one owner, and all work in one tree.
 - Everything that a person or a kit sets is TOML: one `furb.toml` of the user, one of a project, `kit.toml` of a kit, and each lock file.
 - What an agent must know stands in this file, in a skill or in a check. Write no other Markdown: nothing loads it after a compaction.
 
