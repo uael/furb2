@@ -1,0 +1,113 @@
+---
+name: design-work
+description: Use before you change or judge cargo xtask, how a check is declared or when it runs, a landing, the hook of a commit, how furb repairs itself, check/lessons.toml, or what proves that furb is ready.
+---
+# Decisions: how furb is built
+
+How to write a test stands in `testing`, how several agents share the work in `coordinate`, how a decision is taken in `design`.
+
+## The one door for who works on furb
+
+People and agents who work on furb have one door. `cargo xtask` checks, lands, runs, measures, begins a kit and releases.
+
+- **Where a check is declared.** In the head of its own file, which `uv run` reads too, 92. A table in Rust 58, one list in Python 40: nine of
+  fourteen open branches had edited that one list, and all of them would conflict. A file of `check/` with no head is a fault that names it.
+- **What runs.** Each check with no proof for the digest of all that it reads, 90. The paths of the diff 60: they forget what a merge brought, and
+  run again what held. Everything each time 20. A proof stands in the git folder, so every working copy shares it. A check that does not say what
+  it reads reads all, 95: a head that forgets one place would hold on a text that nobody proved, so it must say too much before too little.
+- **What is Python.** The checks, what runs them and `land.py`, 84. Rust 55 for each of them: they start programs and read files, they play the texts of the agent, which are Python, and the wall of
+  12,000 lines of Rust is for what a person runs.
+- **What a landing waits for.** Its build alone, 95. To prove all before each landing costs more time than the faults do, and what stands in main teaches
+  sooner. Every short check first 30: at a load of 50 to 100 a dozen branches waited for one landing. A build that fails moves nothing, since then
+  nobody could use the rest.
+- **When the checks run.** All of them on main after a landing, 92: those of a change by `land --after`, the others by `land --after --long`, each in a
+  tree of its own. It says of each fault what changed since that check last held, and the owner of that repairs it before his next step. In one tree 45: a
+  round took 36 minutes under load, so a fault that shows in one minute was told after forty. Three of the long ones at once at most, since they wait by the clock.
+- **What runs on Linux.** The checks of a change by `gh workflow run whole`, 80, in `.github/workflows/whole.yml`. No work waits for it. Once a day
+  85, as soon as main holds each check there: until then it is a red mail each morning that says what is known. At each push 45:
+  each minute there counts for a private repository, and this one has a hundred pushes a day. Only a Mac builds the interpreter, so a release of the repository with the
+  digest in its name holds it. After a new `interpreter.lock` that run fails until the release stands, and says the command that makes it.
+- **What a check may not trust.** The names that git gives a hook, such as `GIT_DIR`, 95: `check/all.py` and `check/kills.py` drop them first. A `git init` of a check wrote
+  `core.bare = true` into this repository, and no branch could land for 42 minutes.
+- **What a commit says.** What the quick checks find wrong that the commit before did not have, in 3 s of processor, 88. It refuses nothing, and the push goes
+  beside it. All checks of a change 45: 60 s of processor at each commit of each agent. Nothing 40: a fault was seen first on main, by another. `check/all.py`
+  puts the hook in its place, since git takes none from a clone.
+- **What makes a build fast.** Cargo alone, and a new working copy that takes `target` by `cp -c`, 88: all that is built is there in 30 s, and a build after an edit took
+  6.4 s. mr-boxington 2.4.0 40: a cold build with its store took 278 s in place of 349, and one after an edit 12.2 s. One run of each, on a busy Mac whose disk was so full that
+  it dropped a part of its store: measure again before it is taken for cold builds.
+- **What keeps it fast.** The checks of a change fail together when they take more than 120 s of processor, which is 30 s on four cores, 88. A check that
+  is slow is a fault each time, so nobody gets used to it. By the clock 40: at a load of 86 the same work took nine times as long, and each run would fail. What it showed
+  first: the 11 planted faults of `commands` took 107 of its 117 s, and end now at the first fault that they show, in 11 s for all.
+- **Which program others use.** `target/ready/furb` of the main folder, the newest that was built, 90. Each landing puts it there whole, by one rename, so a kit and
+  the window are tried on it with no build. The newest that was proved 35: it stands still while a check is red.
+- **When the planted faults of the random orders play.** Once on main after each landing, 92, and by name in the branch that adds one. In each check of
+  each branch 35: 600 walks and 47 scenes took 16 s of processor, and 195 s with 126 planted faults. Never by themselves 10: a law that sees nothing
+  any more would stand. That each one still has its place costs nothing, so the short check says it.
+- **How many build at once.** As many as are asked for, 88: each working copy builds into its own folder, and cargo itself lets one build at a time
+  into a folder. Three locks tried in turn 70: a second bound beside the one on all heavy commands, and code for it. One lock for all 30: one check
+  held it for 187 s while five commands waited, at a load of 18 on 14 cores.
+
+## How v2 improves itself
+
+`test_on_past()` plays the log of a real session again on another text, in a sandbox that is thrown away, with no model and no command. `change()`
+then gives that text to the open session and cuts no program. The kernel changes in an open sandbox too: `interpreter/renew.py` comes as an event that a
+kernel of any age takes, and a call under way ends on the code that began it. So a session of an older build works under a new one. A fault becomes a cut of the log that fails before its repair. A new build
+of the daemon opens a copy of the sessions first, and the last good build stays beside it.
+
+The two verbs stand in the kit `improve`. What of this the daemon does already, `crates/furb-session/src/call.rs` says, which lists each kind of
+call that it answers, and the row `survive-build` of `AGENTS.md` for a new build.
+
+`check/repair.py FOLDER` closes the loop with nobody there. A traceback that ends inside the text of furb is a fault, also one that a program caught, and so is a panic of the daemon. A session of its own writes
+a case in `check/cases/` and the repair, the judge takes it, and `/reload` brings it to the open session.
+
+- The judge works in a second copy that begins as the commit from before the repair, and takes only the case and the texts from the agent (90).
+  Each copy is a repository of its own that reads the objects of the first (92). Worktrees (0) share one list, and two runs at once broke each other there. A second try (20) hides that.
+  A look at whether the agent left `check/` alone (60) still runs what the agent wrote. The case must break there by a law of its own first.
+- The loop stands beside the session (82). As a kit in it (70) it would run in what it repairs.
+- It repairs the Rust too (88): the judge builds in its copy on a clone of `target`, and the session goes on under a daemon of the new build, as after any
+  kill. To leave Rust to people (45) was right while a build took a minute.
+- `sys.monitoring` shows the kernel each fault that a program caught inside furb or a kit, and the agent reads it once (86). A look at the programs for
+  `except` (30) sees no fault, and a wrap of each function of furb (40) costs each call.
+- A check that fails on the commit from before the repair too blames no repair (87), since main moves with no check.
+- A repair that is refused three times goes to people alone. An agent that read of it left its own work and began to repair furb.
+
+## What furb-land teaches
+
+`check/lessons.toml` holds each mistake of furb-land by its cause, with what makes it impossible here or the gap and who repairs it, and each good part. `check/lessons.py` proves it at each landing.
+
+| Form | Weight | Why |
+|---|---|---|
+| A list in TOML that a check proves, asked by file or word | 85 | An agent reads the ten lines of its file. A dead reference, an empty law and a gap with no owner are faults |
+| One check with a proof for each old symptom | 70 | It proves as much, but a new fault of an old cause finds no place in it |
+| A tag at each test | 62 | The cause and the good parts have no home |
+| A skill | 40 | It is read whole, and nothing proves it |
+
+It is sorted by cause since one cause made many faults: the loss of a whole record is one case of "what matters stood where something else may delete it, and nobody had decided so". Four readers of 2,533 repairs gave seven causes that nobody had named: a check that is right and late, a rule that guesses by a proxy, a failure made final, an interaction with one side alone, a name that is unique in too small a place, code that ends all on another type, and a window with no rule for its look.
+
+- **Refused**: a wall in lines for Python (35), since what a model reads has one in tokens and the rest is read by nobody at a start. A review by another model at each landing (40): it costs ten minutes for each of 100 landings a day, and it found its 13 faults on the whole, not on a change, so it runs on main at each `ready`. A log of what a person looks at (20), since nobody asked for it and it is his own. Monty and Lua as interpreters, run again (15): `check/interpreter.py` runs the hard proof on the one that was chosen.
+
+## What proves that furb is ready
+
+`cargo xtask check` is quick and judges each change. `check/accept.py` runs the check of each criterion, for hours or against a model, and keeps what
+it saw. `check/accept.py --ready` runs nothing: it fails while one criterion has no proof, and the tag `ready` waits for it.
+
+| Question | Taken | Weighed against |
+|---|---|---|
+| What a proof belongs to | The tree of git, 92 | The commit (70): a merge that changes nothing would end each proof. The day (0) |
+| Where it stands | Beside the working copies, under the name of the tree, 88 | In the repository (30): to commit it makes another tree |
+| A check that ends well and shows no control | Proves nothing, 95 | Trust it (0): a check that never failed shows nothing |
+| A fault, then a run that holds, on one tree | The fault stays, 85 | The last run counts (25): a fault that chance shows would go once it is run again |
+| A criterion that a person judges | His words are its proof, for that tree, 90 | Leave it out of the verdict (20) |
+| A check that takes the whole machine | Runs by its name alone, while nobody else works, with one minute of load, 90 | With the rest (0): one run held each other lane for nine minutes |
+| What the control of a found fault is | The build on which it was found, 90 | A planted fault for each (60): it shows less than the real one |
+
+A proof is a file that any program of this machine can write. So it shows what a run saw, and stops no one who wants to cheat.
+
+## What proved false
+
+Each was believed, and a run or a question showed it false.
+
+- **Random orders reach what a person can do.** They had no disk, no process and no second session, never stopped the room, and no program waited again after its stop. An outside review found 13 faults while every check was green. A stop of the room and such programs are now among the orders, and `check/breaks.py` plays the rest on the real program.
+- **A brief with the code, the bounds and the proof is enough.** The window was built from such a brief and worked, and nobody had designed it by the rules of the craft, since the brief named no skill for that. The instructions teach what the best person of the craft would want in hand, and an ask brings each skill that it names with `$`.
+- **A check that stands in a kit is run.** `kits/*/try.py` was in no list, so only its author ran it. `check/all.py` now runs each one.
+- **A planted fault that a walk sees is seen by its law.** A change of a comment alone counted as seen: one walk of the later seeds broke on the right text too, and nobody had played those. A walk now proves a planted fault only when the right text holds in it, and `check/orders.py` names the one that does not.

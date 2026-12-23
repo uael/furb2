@@ -1,70 +1,217 @@
 ---
 name: testing
-description: Use before you write, change or delete a test, or choose what proves a change.
+description: Use before you write, change or delete a test, a check, a case, a scene or a planted fault, before you repair a fault, and when a check is red or fails only sometimes.
 ---
+# Testing
+A test protects a rule that a caller can see. It is worth what it catches, so you have a test only once you saw it fail for the fault that it names.
+Take the decisions in this order.
 
-# Tests
-
-A test protects a rule that a caller can see, through the public API. It stands when all the code behind it is written again.
-Before you add one, name the rule, the fault that breaks it, and why no type, lint or other test holds it.
-A type that refuses the wrong use needs no test. When its refusal must stay, write it as a `compile_fail` doc test beside a twin that compiles and differs in that one place, since stable Rust does not check the code of the error. `cargo test --doc` runs it, and nextest does not.
-A test of a race asserts that the race came, as "a stop stood in the log and no mark in the folder at the kill", and fails with "this proves nothing" when it did not.
-To hold a program at a read, let the file be a named pipe with a second hard link: an open of the link with `O_NONBLOCK` holds once the reader waits, and what you write there is what it reads.
-While you change Rust, the window or a case, run `cargo xtask check lint window:<scenario>,<scenario>! breaks:<case>`, all in one: it builds first and runs no case when the build fails. After a build joined to its checks by `;` had failed, eight scenarios ran on the program before the change, and each held.
-`python3 check/breaks.py --broke <revision> <case>` plays a case on an older build, and fails when the case holds there. A case that breaks prints the last rows of its log.
-A fault that a session met gets a file of its own, `check/cases/<name>.py`, with one function of that name, so two branches never edit one list. Then name it in `check/lessons.toml` by its cause.
-`python3 check/accept.py --broke <revision> <criterion>` does the same with the check of a criterion.
-After a change of the engine, the kernel or a kit, run `check/orders.py 3000 <four new seeds>` once, which plays them at the same time. `cargo xtask check` plays the same 600 walks each time: on a main that it had passed, each of four other seeds broke a law. `check/orders.py --walk <number> <seed>` tells the walk that broke, each event with its calls, and `'--see=me.used'` what that is after each. A seed gives the same walk again only with the hash seed of the interpreter, which `orders.py` sets: in each process of Python a set of texts has another order.
-To prove a repair on the session that broke, copy its home and its room into the folders of a `Session` of `check/kills.py` and start the daemon there: a script stands in place of the model, and the log says whether the session goes on.
-See it fail for that fault before you trust it: `CARGO_BUILD_WARNINGS=warn` lets a fault that also warns reach the test. A test of a fix fails on the code before the fix.
-A check of a judge plays the good case first and ends when it is refused: a setup that is broken refuses each bad case too, so those refusals prove nothing.
-Before a check leaves out a part of what a program says, look whether furb leaves it out too: the try of the kit claude dropped each line `note: `, and furb took those lines for the reason of the fault.
-
-## The pure core: try them all
-
-- Enumerate in place of examples: each order of calls up to a bound, with the store failing at each place, then a new process on what the store holds.
-- Compare the new process with the live one, and state the rule: at most once, nothing told is lost, the same state after a replay.
-- Choose the largest bound that runs in under a second.
-
-## The rest
-
-- An expected value is one literal from the rule, never computed as the code computes it. Compare whole values with `assert_eq!`.
-- Time is a value that the test gives, as `Sandbox::step` takes it. `compio` has no paused clock, so what waits for real time or a process runs on the real one, in `Runtime::new().unwrap().block_on(...)`. A test awaits the event, never a sleep.
-- Fake only what is outside, such as a model, the network or a disk that fails, with the order and the errors of the real one.
-- A case that needs a text that furb itself writes, such as an ask as a model reads it, takes its form from the file that writes it, as `kits/acp/try.py` does from `text/engine.py`.
-- A script that a kit gives to `bash` plays in its `try.py` as furb runs a command: `bash -o pipefail -c`. Under `sh -c` a `grep` that found nothing hid in a pipe, each case held, and in furb each going back lost its files.
-- A change of `text/`, `interpreter/kernel.py` or `kits/` needs no build: play its cases before it lands, with `FURB` and `FURB_BIN` as `target/ready/furb` of the main folder and `FURB_ROOT` as your tree, as `check/breaks.py back`, `check/window.py rewinds`.
-- In a tree that others write in, a case of `check/window.py` reads their open changes too. When it fails, play it on a copy of `git archive main` with your files over it, before you look for the cause in your kit.
-- Each test owns its folder and ends its processes.
-- One test program for each crate, `tests/suite/main.rs`, with `#![cfg(test)]` at its top so that its helpers can `unwrap` too. Each file directly in `tests/` links a program of its own.
-- A few runs start the real program and kill it at random moments, also between two builds. They print their seed, and run in the background after the landing.
-- A check that runs other checks says each result as it ends, and gives each its own limit: one that gathered them was silent for 20 minutes, and no one could say which stood still.
-- A kill leaves what the kernel still holds, so it proves nothing on a loss of power. Name that gap, or drop the writes that were not synced.
-- A random kill seldom meets a short window. Name each place between a store and its effect, and stop the process there.
-- A run of random faults counts what each kind of fault met, and fails when it never met one. That rule must act at the size that the check really runs.
-- Before you look for the cause of a failing order, make it small: take events out one at a time while the same law still breaks.
-- What leaves furb is a result as much as what stays in it: a law compares each word of a call with the state that it stands for. The walks held the past of an agent right and never looked at the turns with which a reply was asked, so a model was asked with a past that it had forgotten.
-- A law follows a thing to the end of all that it started, not to the end of its own event. A command woke no model at its event, and the end of what it had left to run did.
-- Let two hold one thing in the random orders, then stop one: where each call has one that awaits it, no order shows what a stop takes from others.
-- A program that raises breaks no law of `check/orders.py`: 200 walks held while each verb of a new kit raised. Give each verb a scene in the `check.py` of its kit that asserts what it changed. `check/orders.py <words of its name>` plays that scene alone and tells all that the agent read.
-- Give each planted fault a scene. The walks change with each new kit, program or event, so a fault that they alone see is missed one day by chance: this stopped the landing of a kit twice.
-- A walk that breaks after your change may break on main too, since each new kit moves all walks. Before you look for the cause in your change, play the same seeds on a copy of `git archive main check kits text interpreter`. Merge main first: twice in one hour the repair stood there already.
-- The planted faults of `check/orders.py` cost far more than its walks, so they play once on main after each landing, as the check `plants`. When you change that file or add a planted fault, play yours before it lands: `uv run --no-project check/orders.py 600 1 <words of its name>`.
-- A sign that several things can cause, such as the sound of work, counts only while the one thing that the case names runs: hold that one until the case makes a file, as `works` in `kits/voice/try.py` does, and count from there. With a sleep in that place, the commands of another kit made the sound on a busy machine, and a planted fault passed.
-- To show what a program does when who it talks with is gone, stop it with `SIGSTOP`, send, close, and let it go on with `SIGCONT`, as `cut` in `kits/voice/try.py` does. Without that stop, chance chose what it found, and a planted fault was seen in 1 of 3 runs. Play a new planted fault five times before you trust that its case sees it.
-- A planted fault names the law that must see it. A crash, or another law that breaks, proves nothing on that law.
-- A `try.py` runs its cases and its planted faults at once, each with a process, a server, a port and a folder of its own, and leaves no process behind.
-- A call that never ended has no exit code. Name the code that you expect, as `code != 0`: `if code` takes the `None` of a timeout for a good end.
-- The bound of a call is one that a busy machine never meets, such as 60 s for a session that begins. A bound close to the usual time breaks the check under load, and says nothing of furb. To prove that something does not wait for a limit, such as a quiet of 1.8 s, set that limit to a minute in the check, and never count tenths of a second.
-- A test that fails sometimes is a defect. Look for the race in the product first.
+## 1. Is there a rule that a caller sees?
+Say in one sentence the rule, the fault that breaks it, and why no type, lint or other test holds it. With no fault to name there is no test to write.
+- It must stand when all the code behind it is written again. So it goes through the public side: a function that others call, a word at the door, what a call says, what the window shows.
+- What leaves furb is a result as much as what stays in it. The walks held the past of an agent right and never looked at the turns with which a model was asked, so it was asked with a past that the agent had forgotten.
+- Follow a thing to the end of all that it started, not to the end of its own event. A command woke no model at its event, and the end of what it had left to run did.
 - Delete a test that breaks when behavior stays, or that proves a rule again. Name what still holds the rule.
-- To play a command of a kit on the real program with no model, give furb a home of its own: `FURB_HOME=<folder>/h furb say '/page <address>'` in `<folder>/w`, with `[kits.web]` and `on = true` in `h/furb.toml`. Its host goes on after that, so end it.
-- A program of a kit runs on the `python3` of the person, which is 3.9 on macOS. Play its `try.py` with `/usr/bin/python3` too: that one refused a page that had moved for good, and 3.14 followed it.
+
+A repair begins here too: first the case that fails as the person met it, then the change.
+
+## 2. Which is the first step that can see the fault?
+Each step costs far more than the one above it and says less of where the fault is. Take the first that can see it.
+
+| Step | It sees | It never sees |
+| --- | --- | --- |
+| A type, with a `compile_fail` twin | A use that is wrong each time | A value that is wrong |
+| A unit test in the crate | A pure rule, tried on each order up to a bound | Processes, the disk, Python |
+| A scene in the `check.py` of a kit or in `check/orders.py` | What an agent asks, says and waits for at each event | A real shell, a real provider, the window |
+| The `try.py` of a kit | A script or a program of the kit against the real tool | How furb asks for it |
+| A case in `check/cases/` or `check/breaks.py` | The real program with a script as its model: the log, jobs, kills | What a person sees |
+| A scenario of `check/window.py` | What a person sees and presses | Why it is so |
+| Random kills, `check/kills.py` | A moment that nobody thought of | A window of a millisecond, a loss of power |
+
+- A program that raises breaks no law of the random walks: 200 walks held while each verb of a new kit raised. So give each verb a scene that asserts what it changed.
+- A kit that holds in the simulated world can still have a call that the daemon does not answer. Play each new kind of call once on the real program.
+
+## 3. Which command answers your question?
+| You ask | Run |
+| --- | --- |
+| May this land? | `cargo xtask check`. It plays what your change touches, and skips what held on the same files |
+| Does this one hold? | `cargo xtask check lint window:mouse,rewinds! breaks:slow`, all in one call. It builds first, and plays nothing when the build fails |
+| The same, when I changed only `text/`, `interpreter/kernel.py` or a kit | No build: `uv run --no-project check/orders.py <words of the scene>`, or `FURB=<main>/target/ready/furb FURB_BIN=$FURB FURB_ROOT=$PWD python3 check/breaks.py back` |
+| Does my case fail without my repair? | `trial.py --without <file> -- <command>`. When the repair is in Rust: `python3 check/breaks.py --broke <revision> <case>`, or `check/accept.py --broke <revision> <criterion>` |
+| Does a check see this fault? | `trial.py --plant <file> <old> <new> -- <command>` |
+| What in this function does no check see? | `mutants.py <file> <function>... -- <command>` |
+| Is this red mine or main's? | `trial.py main -- <command>` |
+| Do two branches break it only together? | `trial.py main <one> <other> -- <command>` |
+| Since when does this walk break? | `trial.py --since '3 hours ago' -- uv run --no-project check/orders.py --walk <number> <seed>` |
+| What happens in this walk? | `check/orders.py --walk <number> <seed> '--see=me.used'`: each event, its calls, and that value after each |
+| What does the real program do when ...? | `probe.py <cases>`: one function for each question, with no build |
+| What did this session do, and what does it wait for? | `python3 check/log.py <folder>` |
+| Does the session that broke go on with my repair? | Copy its home and its room into the folders of a `Session` of `check/kills.py`, with a script as its model, and start the daemon there |
+
+`trial.py`, `mutants.py` and `probe.py` stand in `.agents/skills/testing/`, and each says its words when you call it with none. They work on a copy, so nobody who shares your tree is disturbed.
+A build joined to its checks by `;` once failed, and eight scenarios held on the program from before the change. So let `cargo xtask check` build, or join them by `&&`.
+
+## 4. See it fail, for the right reason
+- **Without the repair it fails.** Else it proves nothing of the repair, however right both look.
+- **It fails by its own law.** A crash, or another law that breaks, proves nothing on this one. A planted fault names the law that must see it.
+- **The good case comes first.** A broken setup refuses each bad case too, so a check of a judge ends when the good one is refused.
+- **A race says that it came.** End with a law such as "a stop stood in the log and no mark in the folder at the kill", whose fault reads "this proves nothing". A random run counts what each kind of fault met, and fails when it never met one, at the size that the check really runs.
+- **Each planted fault has a scene.** The random walks change with each new kit, program or event, so a fault that they alone see is missed one day. That stopped the landing of a kit twice.
+- **Play a new planted fault of a race five times.** One was seen in 1 of 3 runs, since chance chose the order.
+- `CARGO_BUILD_WARNINGS=warn` lets a fault that also warns reach the test.
+- The faults that an author plants show what his check sees, never what it misses. `mutants.py` makes each single edit. For each one that survives, add the law that it lacks, or take the code away when no rule asks for it. In `kits/ceiling` the whole guard against a second question could go, and each scene held.
+
+## 5. Keep it quick, and quiet on a busy machine
+- Wait for the event: a row of the log, a file, a word on the screen. Never sleep and hope.
+- The bound of a wait is one that a busy machine never meets, such as 60 s for a session that begins. One close to the usual time breaks under load and says nothing of furb.
+- To prove that something does not wait for a limit, set that limit to a minute in the check. Never count tenths of a second.
+- Time is a value that the test gives, as `Sandbox::step` takes it. `compio` has no paused clock, so what waits for a process runs on the real one, in `Runtime::new().unwrap().block_on(...)`.
+- A call that never ended has no exit code. Name the code that you expect: `if code` takes the `None` of a timeout for a good end.
+- Each test has a folder, a server and a port of its own, and ends its processes. Cases and planted faults of a `try.py` run at once.
+- A check that runs others says each result as it ends, and gives each a limit. One that gathered them was silent for 20 minutes, and nobody could say which stood still.
+- One test program for each crate, `tests/suite/main.rs`, with `#![cfg(test)]` at its top so that its helpers can `unwrap`. Each file directly in `tests/` links a program of its own.
+- The planted faults of `check/orders.py` cost far more than its walks, so they play on main after a landing. Play yours before it: `uv run --no-project check/orders.py 600 1 <words of its name>`.
+
+## 6. When it is red
+A test that fails sometimes is a defect. Look for the race in the product first, then in the test.
+1. **Is it yours?** `trial.py main -- <command>`. Each new kit moves all walks, so a walk that breaks after your change may break on main too. Merge main first: twice in an hour the repair stood there already.
+2. In a tree that others write in, a case reads their open changes too. `trial.py HEAD -- <command>` plays it without them.
+3. **Make it small.** Take events out one at a time while the same law still breaks. Then read what is left.
+4. A walk that held again is no repair, since any change draws another walk for the same number. The proof is a scene with that order in it.
+5. After a change of the engine, the kernel or a kit, play new walks once: `check/orders.py 3000 <four new seeds>`. The check plays the same ones each time, and on a main that had passed them each of four other seeds broke a law.
+
+## A unit test: try them all, with values from the rule
+`sent.rs` in `crates/furb-window` remembers what a person sent, so that a click works once and still works after a restart:
+
+```rust
+let mut sent = Sent::open(path.clone(), iter::empty());
+assert!(!sent.takes(false, &one, 0.0).unwrap());
+assert!(sent.takes(true, &one, 0.0).unwrap());
+let mut sent = Sent::open(path.clone(), iter::empty());       // as after a restart
+assert!(sent.takes(false, &one, 0.0).unwrap());
+assert!(!sent.takes(false, &other, 0.0).unwrap(), "a known key lets no other words through");
+```
+
+It opens the file again in place of a restart, gives the time as a value, and each expected value is a literal from the rule.
+
+```rust
+assert_eq!(sent.keys.len(), 1);                               // bad: the map can go while the rule stays
+assert_eq!(sent.takes(false, &one, now()), one["key"] == key); // bad: computes the answer as the code does
+```
+
+- For a pure core, enumerate in place of examples: each order of calls up to a bound, with the store failing at each place, then a new process on what the store holds. Its law: at most once, nothing told is lost, the same state after a replay. Take the largest bound that runs in under a second.
+- Compare whole values with `assert_eq!`.
+- Fake only what is outside, such as a model, the network or a disk that fails, with the order and the errors of the real one.
+
+## A `compile_fail` twin: when a refusal must stay
+`Sandbox::said` lends its answer out of the memory of the agent. That nobody holds it over the next step is a rule that the compiler keeps, and an innocent `clone` or a new lifetime would end it in silence:
+
+```rust
+/// ```
+/// # use furb_agent::{Sandbox, Stopped};
+/// async fn count(agent: &mut Sandbox) -> Result<usize, Stopped> {
+///   let count = agent.said()?.calls.get().len();
+///   agent.step(0.0, 1, b"[]").await?;
+///   Ok(count)
+/// }
+/// ```
+/// ```compile_fail
+/// # use furb_agent::{Sandbox, Stopped};
+/// async fn count(agent: &mut Sandbox) -> Result<usize, Stopped> {
+///   let said = agent.said()?;
+///   agent.step(0.0, 1, b"[]").await?;
+///   Ok(said.calls.get().len())
+/// }
+/// ```
+```
+
+Always both, and they differ in that one place: stable Rust does not check why it failed, so alone the second one also holds after a typing error. `cargo test --doc` runs them, and nextest does not.
+
+## A scene and its planted fault
+`bound` in `kits/ceiling/check.py`, cut to one of its rounds. `Walk` plays the engine with these kits and no process: `step` gives an event, `give` ends a call, and `open` holds what furb waits for.
+
+```python
+PLANTS = [("a ceiling holds nothing", "[], made=made, before_reply=True)", "[], made=made)")]
+
+def bound(texts, Walk):
+  """Each hold asks a person once, and his answer lets the agent go on."""
+  w = Walk(texts, ["ceiling"]); w.step("ask", "ask99", "int", "work", [])
+  open_ = lambda kind: [n for n, a in w.open.items() if a[0] == kind]
+  w.give(open_("reply")[0], ["ceiling(5.0)\nprint(1)", 100, spends])
+  w.give(open_("reply")[0], ["await bash('x')\nprint(2)", 100, spends])
+  w.give(open_("bash")[0], [0, "x"])
+  if open_("reply") or len(open_("ask")) != 1: return f"the open calls are {w.open}"
+  w.give(open_("ask")[0], 5.0)
+  if len(open_("reply")) != 1 or open_("ask"): return f"after the answer the open calls are {w.open}"
+```
+
+It looks at what leaves the agent: no reply is asked, one question is. Then it goes on to the answer, since a hold that never ends is a fault too. The planted fault takes the one word away that holds, and this law sees it.
+
+```python
+if w.furb.me.may != [5.0, 0]: return "no ceiling"             # bad: reads what the call before it wrote, and holds while nobody is held
+("a ceiling holds nothing", "def _hold(", "def _held(")       # bad: it crashes, so any law sees it
+```
+
+- `check/orders.py <words of the scene>` plays that scene alone and prints all that the agent read. Read it: it shows the words that no law looks at.
+- Let two hold one thing, then stop one. Where each call has one that awaits it, no order shows what a stop takes from others.
+- A seed gives the same walk only with the hash seed that `orders.py` sets: in each process of Python a set of texts has another order.
+- A line of `text/` or of a kit stands elsewhere word for word: `check/aware.toml` quotes it, and planted faults replace it. When you change such a line, search for it in `check/`, and play `awarely` and the planted faults.
+
+## A `try.py`: the script as furb runs it
+furb runs a command with `bash -o pipefail -c`. The try of `kits/rewind` ran its script with `sh -c`. A `grep` that found nothing hid in a pipe, each case held, and in furb each going back lost its files.
+- Take each form from the file that writes it, as `kits/acp/try.py` takes the words of an ask from `text/engine.py`.
+- Before a check leaves out a part of what a program says, look whether furb leaves it out too. One dropped each line `note: `, and furb took those lines for the reason of the fault.
+- A program of a kit runs on the `python3` of the person, which is 3.9 on macOS. Play it with `/usr/bin/python3` too: that one refused a page that had moved for good.
+- A sign that several things can cause, such as the sound of work, counts only while the one thing that the case names runs. Hold that one until the case makes a file, as `works` in `kits/voice/try.py` does.
+- To show what a program does when the other side is gone, stop it with `SIGSTOP`, send, close, and let it go on with `SIGCONT`, as `cut` there does.
+
+## A case on the real program
+A fault that a session met gets a file of its own, `check/cases/<name>.py` with one function of that name, so two branches never edit one list. Name it in `check/lessons.toml` by its cause.
+`slow` in `check/breaks.py` proves that a slow disk under the save of an agent stops no command of its session:
+
+```python
+def slow(s):
+  """While the disk was slow to take the memory of an agent, no command of its session began and no end was heard."""
+  checkpoint(s)
+  pages, pipe = s.place / "main/pages", s.place / "main/pipe"
+  os.mkfifo(pipe); pipe.rename(pages)                         # who opens it waits, as for a disk that gives nothing
+  for n in range(32): s.send({"key": f"slow{n}", "to": "main", "stop": "none"})
+  law(s.answer(s.ask("a", "answer((await bash('echo on')).code)"), most=10) == 0, "the command did not end well")
+  try: os.close(os.open(pages, os.O_WRONLY | os.O_NONBLOCK))
+  except OSError: law(False, "no save waited, so this proves nothing")
+```
+
+It makes the slowness and does not wait for it, it acts through the door, and at the end it shows that the save did stand there. Bad: fill the disk with writes, sleep for three seconds, and assert that the command took less than one.
+- Say the fault in the first line, as it stood. A case that breaks prints the last rows of its log.
+- A random kill seldom meets a short window. Name each place between a store and its effect, and stop the process there: `stops` kills once the stop stands in the log, and counts how often the mark was still missing.
+- To hold a program at a read, make the file a named pipe with a second hard link. An open of the link with `O_NONBLOCK` holds once the reader waits, and what you write there is what it reads.
+- A phrase that the case looks for in what an agent read is split in its program, as `'holds all ' + 'of it'`, since the agent reads that program too.
+- To play a command of a kit, call `furb(s, "say", "/page <address>")` in `probe.py`: it gives furb a home of its own.
+
+## A scenario of the window
+`mouse` in `check/window.py` proves that what can be pressed says so, and that nothing else does:
+
+```python
+prose = w.fills(py)
+w.point(px, py); w.rest(0.6)
+assert w.fills(py) == prose, "words that nobody can press light up"
+w.point(x, y); w.rest(0.15)
+assert w.fills(y) != still, "nothing shows what the pointer is on"
+```
+
+Its planted fault is a hook of a kit that takes the `on` from each part: `check/window.py 'mouse!'` plays it, and must see it by one of these sentences.
+- Ask for what a person sees, a word, a color, a place, and never for the tree that draws it. Then look at an image of it, as the skill `window` says: no law sees that it is ugly.
+- To say that a part is gone, name words that this part alone shows. One that looked for "waits for", which a row of the room says too, failed on a good main.
+
+## A run of kills
+`check/kills.py <kills> <seed>` ends the daemon at random moments, starts it again and says the task again under its one key. At the end each line of the work stands once.
+- It prints the line that plays the same moments again. Keep it with the fault.
+- `--plant` is its control: a command that ended is made to run again, and the run must see it.
+- Few run before a landing, many in the background after it, also between two builds.
+- A kill leaves what the kernel still holds, so it proves nothing on a loss of power. Name that gap, or drop the writes that were not synced.
 
 ## Sources
-
 Facts taken in our own words, with no text copied. A copy of their text must keep their notice.
-
 - [shenli/distributed-system-testing](https://github.com/shenli/distributed-system-testing/blob/bd60bf10c82fe1c2ff70dc04d0a91039920f961c/skills/executing-distributed-system-tests/SKILL.md), MIT: loss of power, faults that met nothing, small cases.
 - [theimpostor/distributed-system-testing](https://github.com/theimpostor/distributed-system-testing/blob/0e85a76d184953ed8ba5afdf07e42bb3be034a97/skills/designing-distributed-system-tests/SKILL.md), MIT: the window between a store and its effect.
 - [antithesishq/antithesis-skills](https://github.com/antithesishq/antithesis-skills/blob/e69e5722f9e860d7bdd7314c7e5de130e462b76d/antithesis-mutation-testing/SKILL.md), Apache-2.0: the law that a planted fault names.

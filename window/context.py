@@ -4,11 +4,10 @@ fills = state("context", open=False, kind="")
 rates = {}  # how many bytes of an agent made one token of its last answer
 
 KINDS = {  # each kind of what an agent reads, with its color and what it is
-  "Messages": ("you", "what people, agents and furb said to it"),
+  "Said": ("you", "what people, agents and furb said to it"),
   "Programs": ("accent", "the programs that it wrote"),
   "Results": ("good", "what its programs read, ran and printed"),
-  "Memory": ("warn", "the files of the project that say how to work there"),
-  "Skills": ("string", "the list of the skills, and each one that it took"),
+  "Files": ("warn", "the files that stand in its past by their path"),
   "Kits": ("keyword", "the code of the kits, and what they told it"),
   "Engine": ("link", "the code that runs under it, which it reads as its own"),
   "Instructions": ("number", "how to work in furb"),
@@ -25,11 +24,10 @@ def kind_of(name):
   """The kind of a turn, by its name."""
   own = name.removeprefix("from ")
   if own == "past": return "Summary"
-  if "/" in own or own.endswith(".md"): return "Memory"
-  if own.split(" ")[0] in ("skill", "skills"): return "Skills"
+  if "/" in own or own.endswith(".md"): return "Files"
   if name == "reply": return "Programs"
   if own.split(" ")[0] in {"kit", "names"} | {k["key"].split(".")[1] for k in me.config["keys"] if k["key"].startswith("kits.")}: return "Kits"
-  if own[:1] == "@" or own.split(" ")[0] in ("turn", "told", "created", "back", "idle", "ask", "room", "setup", "message", "command", *agents): return "Messages"
+  if own[:1] == "@" or own.split(" ")[0] in ("turn", "told", "created", "back", "idle", "ask", "room", "setup", "message", "command", *agents): return "Said"
   return "Results"
 
 def filled(agent):

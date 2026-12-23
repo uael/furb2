@@ -47,6 +47,7 @@ name = "silence"
 cause = "A part can stand still, and no value says what it waits for, since when and who can act."
 once = "Threads at rest with work open, 65 messages of the owner in four days that ask whether it runs, a reply that waits at a limit, a word that waits for itself, a window with no sign of a daemon that opens a large session."
 held = [
+  { law = "`furb ask` and `furb say` end when their question or command was stopped, failed or was left, and exit 1.", case = "check/breaks.py unsaid" },
   { law = "One place asks a model, and an open ask with nothing that runs is asked.", case = "check/orders.py an ask with no call rests" },
   { law = "A program that waits for itself, or a ring of them, is told.", case = "check/breaks.py itself" },
   { law = "An agent that cannot go on tells who asked it.", case = "check/breaks.py halts" },
@@ -57,7 +58,6 @@ held = [
   { law = "An agent that waits beside a loop of its own is asked after 15 minutes what it waits for.", case = "kits/patience/check.py a listener" },
   { law = "A message of a person in the room gets an answer or a sign.", case = "check/orders.py a person who spoke is left with no answer" },
   { law = "A task in the background that raises is told.", case = "check/orders.py a task in the background ends in silence" },
-  { law = "`furb ask` ends when its question was stopped.", case = "check/breaks.py unasked" },
 ]
 gap = [
   { law = "The window says when the daemon does not answer.", see = "stop the daemon with SIGSTOP: a green dot stays", where = "crates/furb-window" },
@@ -119,6 +119,7 @@ held = [
   { law = "After forget() a model is asked with its new past.", case = "check/orders.py a model is asked with the turns that it had before it forgot" },
 ]
 gap = [
+  { law = "An agent knows the newest text of each memory file, whatever order the looks at them end in.", see = "check/orders.py --walk 2714 614, and --walk 2969 612", where = "kits/memory" },
   { law = "The window and `furb say` read the state of an ask from one place.", see = "talk.rs guesses the end of an ask from entries of its own", where = "crates/furb" },
 ]
 
@@ -266,7 +267,7 @@ name = "leak"
 cause = "What was meant for one reader stood where others read it."
 once = "Words that a person dictated, quoted in files that become public, and notes of a session among the files of the project."
 held = [
-  { law = "No file quotes what the owner said.", never = '[Hh]is words: "', in = [".agents", "AGENTS.md", "text", "crates", "kits"], sample = 'His words: "do it"' },
+  { law = "No file quotes what the owner said.", never = '''[Hh]is words: ["“«]|\b([Tt]he owner|[Tt]he person|[Hh]e)( (said|says|asked|wrote|judged)\b[^".|]{0,30})?[:,] ["“«]|«''', in = [".agents", "AGENTS.md", "text", "crates", "kits", "window", "xtask"], sample = 'What a landing waits for. Its build alone, 95. The owner: "do it"' },
   { law = "Knowledge stands in the memory file, a skill or a text for models, and in no other Markdown.", case = "check/lessons.py strays" },
 ]
 

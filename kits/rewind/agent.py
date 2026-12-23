@@ -16,7 +16,9 @@ _MARK = '''# furb keeps the files as they are now, in a store of its own beside 
 set -e
 '''
 _HEAD = _MARK + '''
-cd "$(git rev-parse --show-toplevel)"
+top=$(git rev-parse --show-toplevel)
+[ "$(pwd -P)" = "$top" ] || [ -n "$(git ls-files -- . | head -1)" ] || { echo "git tracks nothing in this folder, so $top holds other work"; exit 1; }
+cd "$top"
 own=$(git rev-parse --absolute-git-dir); all=$(cd "$(git rev-parse --git-common-dir)"; pwd)
 export GIT_OBJECT_DIRECTORY="$all/furb/$(date +%G-%V)" GIT_ALTERNATE_OBJECT_DIRECTORIES="$all/objects" GIT_INDEX_FILE="$own/furb.index.$$"
 mkdir -p "$GIT_OBJECT_DIRECTORY"
@@ -24,7 +26,7 @@ trap 'rm -f "$GIT_INDEX_FILE" "$GIT_INDEX_FILE".*' EXIT
 '''
 _KEEP = _HEAD + '''# Each week has a store that needs no other one, so the oldest goes whole. The four last that had work stay.
 began="$GIT_OBJECT_DIRECTORY/began"
-[ -e "$began" ] || { touch "$began"; ls -dr "$all"/furb/2* | tail -n +5 | tr '\\n' '\\0' | xargs -0 rm -rf --; }
+[ -e "$began" ] || { touch "$began"; ls -dr "$all"/furb/2* | tail -n +5 | tr '\\n' '\\0' | xargs -0 rm -rf --; find "$own" -maxdepth 1 -name 'furb.index.*' -ctime +1 -delete; }
 # -p, since git reads a file again only when it is no older than the index
 { [ "$own/furb.index" -nt "$began" ] && cp -p "$own/furb.index" "$GIT_INDEX_FILE" || cp -p "$own/index" "$GIT_INDEX_FILE"; } 2>/dev/null || true
 git ls-files -oz --exclude-standard > "$GIT_INDEX_FILE.new"
@@ -151,7 +153,7 @@ async def _came(to, given):
   me.rewind["marks"], me.rewind["dirty"] = given["marks"], True
   told = (await _restored(given["to"], given["undo"]) if given["files"] else "The files stay as they are.") + f"\nrewind({given['undo']}) undoes it."
   to_inbox("back", f"{told}\n{given['note']}".strip())
-  if given["who"]: send("say", given["who"], given["about"], f"{me.name} is back where it stood before row {to}.\n{told}")
+  if given["who"]: send("say", given["who"], given["about"], f"{me.name} is back where it stood before row {to}.\n{told}", False)
   if given["note"] or not given["who"]:
     p = asks.get(given["by"]) or asks["room"]
     p.unread, p.idle = True, 0

@@ -8,17 +8,37 @@
 //!
 //! 1. [`Shipped`] says where furb, its home and the settings of the person stand.
 //! 2. [`Config::read`] reads each file of settings and each kit. A line that cannot be is told as wrong, and all others hold.
-//! 3. [`Shipped::texts`] gives what a new agent runs on under these settings, and [`Shipped::system`] what its model reads first.
+//! 3. [`Config::texts`] gives what a new agent runs on under these settings, and [`Config::system`] what its model reads first.
 //! 4. [`Config::stale`] says when a file changed. [`Config::again`] then reads them anew, and [`Config::changes`] gives what is now another.
 //!
 //! # Which value holds
 //!
 //! The file of the person holds over a default, that of the project over it, and over both what the person says for this one folder. A
 //! model on the command line holds over them, and the file of the session over them all. A part `models."opus*"` of a file says what a kit
-//! does with some models alone: it holds over what that file and those before it say for all models. Kits stand in the project, in the home of furb and in furb itself. Of two with one name,
-//! the first of these places wins.
+//! does with some models alone: it holds over what that file and those before it say for all models. Kits stand in the project, in the home
+//! of furb and in furb itself. Of two with one name, the first of these places wins.
 //!
 //! A secret never stands in a setting. Its value names the file, the variable or the keychain that holds it.
+//!
+//! # The words of this page
+//!
+//! - `furb.toml` holds values that a person chose. `kit.toml` stands in the folder of a kit and says what the kit is: its program, the models
+//!   that it answers for, and each setting that it adds, with its type and its default. So a line `kits.<name>.<setting>` of a `furb.toml` can
+//!   only set what the `kit.toml` of that kit declares.
+//! - A part `models."opus*"` is a table of a `furb.toml` whose name is a pattern of models. This one gives a setting of a kit `diary` another
+//!   value for each model whose name begins with `opus`:
+//!
+//!   ```toml
+//!   [kits.diary]
+//!   limit = 300
+//!
+//!   [models."opus*".kits.diary]
+//!   limit = 500
+//!   ```
+//! - [`Places`] of `furb-machine` says which folders a path can begin in: that of the session, the home of the person, and those of furb.
+//! - [`Outcome`] of `furb-machine` is a value, or why there is none, in words for who asked. A [`Fault`] says that furb itself cannot go on.
+//! - [`Known`] is what a session was told of its settings until now. It is empty for a new session. The caller keeps it, so that a wrong line
+//!   can fall back on it and [`Config::changes`] tells only what is new.
 
 pub use furb_machine::{Fault, Result};
 
@@ -57,19 +77,16 @@ pub struct Kit {
   pub folder: PathBuf,
   /// The kits without which it cannot run.
   pub needs: Vec<String>,
-  /// The models for which it answers. One that ends with `*` stands for each model that begins so.
-  pub models: Vec<String>,
-  /// The program in its folder that asks these models.
+  /// The program in its folder that asks its models.
   pub program: String,
   /// Whether that program says who answers, when it is started with the word `who`.
-  pub who: bool,
+  who: bool,
   /// The efforts that its models take, by a pattern of their names. The first that fits holds.
   efforts: Vec<(String, Vec<String>)>,
-  /// The models that its manifest names, and the setting whose names are the start of more.
-  fixed: Vec<String>,
+  /// The models for which it answers, and the setting whose names are the start of more.
+  models: Vec<String>,
   names: String,
-  /// The setting that turns it on, with what the kit is for.
-  on: config::Setting,
+  /// What turns it on, then each setting of its own.
   settings: Vec<config::Setting>,
 }
 
@@ -81,158 +98,106 @@ pub struct Wish {
   /// The value. A text is read as a person types it, and `default` takes the setting back.
   pub value: Value,
   /// Where it goes: `mine` is the file of the person, `here` the part of that file for this folder, or a folder such as `~/src` for the part
-  /// of that one, `project` the file of the project, and `session` that of the session.
-  /// Nothing stands for the place where it counts.
+  /// of that one, `project` the file of the project, and `session` that of the session. Nothing stands for the place where it counts.
   pub place: String,
 }
 
 /// The value of each setting as the log of a session last said it, with the file and the line that gave it.
 pub type Known = BTreeMap<String, (Value, Option<(String, usize)>)>;
 
-/// What tells a file from the same one after a change: when it changed, its size and its place on the disk. Nothing when none stands there.
+/// How a file stood when it was looked at: when it changed, its size and its place on the disk, or nothing when none stood there. Two marks of
+/// one path that differ say that the file changed in between, with no need to read it.
 pub type Mark = Option<(i64, i64, u64, u64)>;
 
 /// The code of a kit for an agent: the name of the kit, the code, and the settings of the kit.
 pub type Run = (String, String, Value);
 
-/// What an agent runs on.
+/// What an agent runs on: the code that steps the engine, the code that the model reads and calls, and that of each kit in its order.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[expect(missing_docs, reason = "the line above says each")]
 pub struct Texts {
-  /// The code that steps the engine.
   pub kernel: String,
-  /// The code that the model reads and calls.
   pub engine: String,
-  /// The code of each kit, in the order in which they run.
   pub kits: Vec<Run>,
 }
 
 /// What a wrong name may have meant, as the end of a sentence: `. Did you mean model?`, or nothing when no known name is near.
-pub fn near<'a>(name: &str, known: impl Iterator<Item = &'a str>) -> String {
-  config::near(name, known)
-}
+pub fn near<'a>(name: &str, known: impl Iterator<Item = &'a str>) -> String { config::near(name, known) }
 
 /// The mark of a file as it stands now. Take it before you read the file, so a change in between shows later.
-pub fn stamp(path: &Path) -> Mark {
-  config::stamp(path)
-}
+pub fn stamp(path: &Path) -> Mark { config::stamp(path) }
 
 /// The text that gives an agent that lives already another kernel. The agent hears it as it hears another engine.
-pub fn renewal(kernel: &str) -> String {
-  shipped::renewal(kernel)
-}
+pub fn renewal(kernel: &str) -> String { shipped::renewal(kernel) }
 
 /// Whether a pattern names a model: `opus` names it with each effort, and a star at the end stands for any rest.
-pub fn names(pattern: &str, model: &str) -> bool {
-  config::names(pattern, model)
-}
+pub fn names(pattern: &str, model: &str) -> bool { config::names(pattern, model) }
 
-/// What a kit brings to an agent that works with a model, or nothing when it brings no code.
-pub fn run(config: &Config, kit: &Kit, model: &str) -> Result<Option<Run>> {
-  shipped::run(config, kit, model)
-}
-
-/// Reading the settings.
+/// Reading and changing the settings.
 impl Config {
   /// Reads all files. Where one says what cannot be, its last good value in `known` stays.
   pub fn read(shipped: &Shipped, places: &Places, known: &Known) -> Self {
-    Self(config::Config::read(shipped, places, None, known))
+    Self(config::Config::read(shipped.clone(), places.clone(), None, known))
   }
 
   /// Reads all files anew. A kit whose `kit.toml` is wrong now stays as it was in these settings.
   #[must_use]
-  pub fn again(&self, shipped: &Shipped, places: &Places, known: &Known) -> Self {
-    Self(config::Config::read(shipped, places, Some(&self.0), known))
-  }
+  pub fn again(&self, known: &Known) -> Self { Self(self.0.again(known)) }
 
   /// The same settings, once the home of furb holds their JSON Schema, by which an editor completes the file of the person. A schema that
   /// cannot be written is told among what is wrong, and stops nothing.
   #[must_use]
-  pub fn kept(self, shipped: &Shipped, places: &Places) -> Self {
-    Self(self.0.kept(shipped, places))
-  }
+  pub fn kept(self) -> Self { Self(self.0.kept()) }
 
   /// Whether a file or a folder changed since it was read.
-  pub fn stale(&self) -> bool {
-    self.0.stale()
-  }
+  pub fn stale(&self) -> bool { self.0.stale() }
 
   /// Each setting that is not what `known` says, by its key, with the event that tells it to a session. `known` then holds the new values.
-  pub fn changes(&self, known: &mut Known) -> Vec<(String, Value)> {
-    self.0.changes(known)
-  }
-}
+  pub fn changes(&self, known: &mut Known) -> Vec<(String, Value)> { self.0.changes(known) }
 
-/// Values, and who may change them.
-impl Config {
   /// The value of a setting that is a text, or an empty one.
-  pub fn text(&self, key: &str) -> &str {
-    self.0.text(key)
-  }
+  pub fn text(&self, key: &str) -> &str { self.0.text(key) }
 
   /// Each setting for a person, with what it does and the line that gives it, or only those under a key. What is wrong stands at the end.
-  pub fn told(&self, which: &str) -> Outcome<String> {
-    self.0.told(which)
-  }
+  pub fn told(&self, which: &str) -> Outcome<String> { self.0.told(which) }
 
   /// All settings and all that is wrong, as a session gives them to a window.
-  pub fn said(&self) -> Value {
-    self.0.said()
-  }
+  pub fn said(&self) -> Value { self.0.said() }
 
   /// A JSON Schema of `furb.toml` with each key that these kits have.
-  pub fn schema(&self) -> Value {
-    self.0.schema()
-  }
+  pub fn schema(&self) -> Value { self.0.schema() }
 
   /// The value that a person means by what he typed, or why the setting cannot be that. Nothing stands for the default.
-  pub fn wants(&self, key: &str, said: &Value) -> Outcome<Option<Value>> {
-    self.0.wants(key, said)
-  }
+  pub fn wants(&self, key: &str, said: &Value) -> Outcome<Option<Value>> { self.0.wants(key, said) }
 
   /// Writes a setting into the file where it counts, and tells the file, the line, the old value and the new one. All else in that file
   /// stays as it stands. These settings do not change: read them [`again`](Self::again).
-  pub fn set(&self, shipped: &Shipped, places: &Places, wish: &Wish) -> Outcome<String> {
-    self.0.set(shipped, places, wish)
-  }
+  pub fn set(&self, wish: &Wish) -> Outcome<String> { self.0.set(wish) }
 }
 
 /// Kits.
 impl Config {
   /// The kit of this name, also one that is off.
-  pub fn kit(&self, name: &str) -> Option<&Kit> {
-    self.0.kit(name)
-  }
+  pub fn kit(&self, name: &str) -> Option<&Kit> { self.0.kit(name) }
 
   /// Whether the kit of this name is on.
-  pub fn runs(&self, kit: &str) -> bool {
-    self.0.runs(kit)
-  }
+  pub fn runs(&self, kit: &str) -> bool { self.0.runs(kit) }
 
   /// The kits that are on, in the order in which they run.
-  pub fn running(&self) -> impl Iterator<Item = &Kit> {
-    self.0.running()
-  }
+  pub(crate) fn running(&self) -> impl Iterator<Item = &Kit> { self.0.running() }
 
   /// Where each kit that a window shows keeps its parts of the window, when it has some: the kits that run, then those that agents took.
-  pub fn windows(&self, taken: &BTreeSet<String>) -> impl Iterator<Item = (&str, PathBuf)> {
-    self.0.windows(taken)
-  }
+  pub fn windows(&self, taken: &BTreeSet<String>) -> impl Iterator<Item = (&str, PathBuf)> { self.0.windows(taken) }
 
   /// A kit that an agent takes by itself, or why it cannot, such as that a person turned it off.
-  pub fn wanted(&self, name: &str) -> Outcome<&Kit> {
-    self.0.wanted(name)
-  }
+  pub fn wanted(&self, name: &str) -> Outcome<&Kit> { self.0.wanted(name) }
 
   /// The kit of this name when a program of it may run beside the window of the person, or why it may not. A kit that came with a folder is
   /// not enough for that: the person must have turned it on for that folder himself.
-  pub fn trusts(&self, shipped: &Shipped, home: &Path, name: &str) -> Outcome<&Kit> {
-    self.0.trusts(shipped, home, name)
-  }
+  pub fn trusts(&self, name: &str) -> Outcome<&Kit> { self.0.trusts(name) }
 
-  /// Whether a kit that is on answers for a model, or which models they answer for.
-  pub fn takes(&self, model: &str) -> Outcome<()> {
-    self.0.takes(model)
-  }
+  /// The first kit that is on and answers for a model, such as `opus/high`, or which models they answer for.
+  pub fn takes(&self, model: &str) -> Outcome<&Kit> { self.0.takes(model) }
 
   /// A model with another effort at the end of its name, with none for `default`, or which efforts it takes.
   pub fn effort(&self, model: &str, level: &str) -> Outcome<String> {
@@ -240,65 +205,42 @@ impl Config {
   }
 
   /// The value of each setting of a kit for a model, by its name without that of the kit.
-  pub fn given(&self, kit: &Kit, model: &str) -> Value {
-    self.0.given(kit, model)
-  }
+  pub fn given(&self, kit: &Kit, model: &str) -> Value { self.0.given(kit, model) }
 
   /// Each model that a kit answers for, who answers for it, and why it cannot be used now when it cannot. `ask` starts the program of a kit
   /// with the word `who`, and gives what it says.
-  pub fn models(&self, home: &Path, ask: impl Fn(&Kit, &Value) -> Value) -> Value {
-    self.0.models(home, ask)
-  }
+  pub fn models(&self, ask: impl Fn(&Kit, &Value) -> Value) -> Value { self.0.models(ask) }
 }
 
 impl Kit {
-  /// Whether this kit answers for a model, such as `opus/high`.
-  pub fn answers(&self, model: &str) -> bool {
-    config::answers(self, model)
-  }
-
   /// A model without the effort at the end of its name, and that effort.
-  pub fn split<'a>(&self, model: &'a str) -> (&'a str, Option<&'a str>) {
-    config::split(self, model)
-  }
+  pub fn split<'a>(&self, model: &'a str) -> (&'a str, Option<&'a str>) { config::split(self, model) }
 }
 
-impl Shipped {
-  /// What an agent that works with a model runs on under these settings.
-  pub fn texts(&self, config: &Config, model: &str) -> Result<Texts> {
-    shipped::texts(self, config, model)
-  }
+/// What the kits bring.
+impl Config {
+  /// What an agent that works with a model runs on.
+  pub fn texts(&self, model: &str) -> Result<Texts> { shipped::texts(self, model) }
+
+  /// What a kit brings to an agent that works with a model, or nothing when it brings no code.
+  pub fn run(&self, kit: &Kit, model: &str) -> Result<Option<Run>> { shipped::run(self, kit, model) }
 
   /// What the model of an agent reads before its turns: how to work here, and the code that runs under it. A kit that the agent took by itself
   /// stands in its turns, so taking one leaves the start of each request as it was.
-  pub fn system(&self, config: &Config, texts: &Texts) -> Result<String> {
-    Ok(self.parts(config, texts)?.into_iter().map(|(_, text)| text).collect())
-  }
-
-  /// The same as its parts, each with its name: the instructions, the engine as furb, and each kit.
-  pub fn parts(&self, config: &Config, texts: &Texts) -> Result<Vec<(String, String)>> {
-    shipped::parts(self, config, texts)
-  }
+  /// It comes in its parts, each with its name: the instructions, the engine as furb, and each kit.
+  pub fn parts(&self, texts: &Texts) -> Result<Vec<(String, String)>> { shipped::parts(self, texts) }
 }
 
 impl Texts {
   /// The texts as JSON, which is how the interpreter takes them.
-  pub fn said(&self) -> String {
-    shipped::said(self)
-  }
+  pub fn said(&self) -> String { shipped::said(self) }
 
   /// The digest of these texts, which names the snapshot that they give.
-  pub fn digest(&self) -> String {
-    shipped::digest(self)
-  }
+  pub fn digest(&self) -> String { shipped::digest(self) }
 
   /// The texts that [`said`](Self::said) gave.
-  pub fn of(said: &str) -> Result<Self> {
-    shipped::of(said)
-  }
+  pub fn of(said: &str) -> Result<Self> { shipped::of(said) }
 
   /// Makes of these texts those that hold after an event of an agent. Most events change none.
-  pub fn after(&mut self, said: &str) -> Result<()> {
-    shipped::after(self, said)
-  }
+  pub fn after(&mut self, said: &str) -> Result<()> { shipped::after(self, said) }
 }
