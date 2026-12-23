@@ -21,7 +21,12 @@ use furb_machine::files::Places;
 use furb_protocol::Site;
 use std::{io, path::Path, result};
 
+mod arena;
+#[cfg(test)]
+#[path = "../../count.rs"]
+mod count;
 mod fault;
+mod tree;
 mod window;
 
 /// Why a window cannot open or go on, in words for a person.

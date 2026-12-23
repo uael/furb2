@@ -8,12 +8,14 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
+bumpalo = { version = "3.20", features = ["collections"] }
 furb-agent = { workspace = true }
 furb-config = { workspace = true }
 furb-machine = { workspace = true }
 furb-protocol = { workspace = true }
-compio = { workspace = true }
+futures-executor = { version = "0.3", default-features = false, features = ["std"] }
 rustix = { workspace = true, features = ["event", "fs", "process", "stdio", "termios"] }
+serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 unicode-segmentation = "1.13"
