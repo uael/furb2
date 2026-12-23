@@ -1,19 +1,20 @@
 """size.py: the tokens (o200k) of what a model reads before its first turn, against the walls that only the owner moves. It exits 1 past one,
 and then it names the heaviest definitions, each with the tokens of its docstring: a wall asks for shorter words, never for a lost power.
+Past a wall it also says which definitions grew since main, or since the revision that --since names, with the lines that came.
 
-uv run --no-project --with tiktoken python check/size.py"""
-import ast, pathlib, sys, tiktoken, tomllib
+uv run --no-project --with tiktoken python check/size.py [--since REVISION]"""
+import ast, difflib, pathlib, subprocess, sys, tiktoken, tomllib
 
 root = pathlib.Path(__file__).resolve().parent.parent
 WALLS = {"doctrine": (2000, ["text/doctrine.md"]), "engine with its kits": (6000, ["text/engine.py", *sorted(str(p.relative_to(root)) for p in (root / "kits").glob("*/mind.py") if tomllib.loads((p.parent / "kit.toml").read_text())["default"])])}
 code = tiktoken.get_encoding("o200k_base")
 count = lambda text: len(code.encode(text.partition("\n# What follows is in no text")[0]))  # the engine says there what a model does not read at its start
 
-def heavy(names):
+def heavy(names, read=lambda name: (root / name).read_text()):
   """The definitions of these files as (tokens, those of its docstring, name), the heaviest first."""
   found = []
   for name in names:
-    text = (root / name).read_text()
+    text = read(name).partition("\n# What follows is in no text")[0]
     rows = text.splitlines(True)
     for one in ast.parse(text).body if name.endswith(".py") else ():
       if isinstance(one, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
@@ -21,11 +22,23 @@ def heavy(names):
         found.append((count("".join(rows[first - 1:one.end_lineno])), count(ast.get_docstring(one) or ""), one.name))
   return sorted(found, reverse=True)
 
-past = 0
+def grown(names, since):
+  """What a wall asks for first: each definition that has more tokens than at a revision, with the lines that came."""
+  def old(name): return subprocess.run(["git", "show", f"{since}:{name}"], cwd=root, capture_output=True, text=True).stdout
+  was = {name: all_ for all_, _, name in heavy(names, old)}
+  for all_, _, name in heavy(names):
+    if (more := all_ - was.get(name, 0)) > 0: yield f"  {name} +{more}, now {all_}"
+  for name in names:
+    text = lambda whole: whole.partition("\n# What follows is in no text")[0].splitlines()
+    for line in difflib.unified_diff(text(old(name)), text((root / name).read_text()), lineterm="", n=0):
+      if line[:1] == "+" and line[:3] != "+++" and count(line[1:]) > 5: yield f"    {count(line[1:]):3} {name}: {line[1:].strip()[:150]}"
+
+past, since = 0, sys.argv[sys.argv.index("--since") + 1] if "--since" in sys.argv else "main"
 for part, (wall, names) in WALLS.items():
   sizes = {name: count((root / name).read_text()) for name in names}
   print(f"{part}: {sum(sizes.values())} of {wall}, {sizes}")
-  if not sizes or sum(sizes.values()) > wall:
-    past += 1
-    print("heaviest:", ", ".join(f"{name} {all_} ({doc})" for all_, doc, name in heavy(names)[:16]))
+  over = not sizes or sum(sizes.values()) > wall
+  past += over
+  if over: print("heaviest:", ", ".join(f"{name} {all_} ({doc})" for all_, doc, name in heavy(names)[:16]))
+  if over or "--since" in sys.argv: print(f"grew since {since}:", *grown(names, since), sep="\n")
 sys.exit(past > 0)
