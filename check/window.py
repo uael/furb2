@@ -3,6 +3,7 @@
   uv run --no-project --with pyte python -B check/window.py            each scenario
   uv run --no-project --with pyte python -B check/window.py draft      some of them, by name
   uv run --no-project --with pyte python -B check/window.py mouse!     that one with a fault planted, which it must see
+  KIT=~/.furb/kits/NAME uv run ... check/window.py NAME...             what a kit from elsewhere shows, by the WINDOWS of its own check.py
 
 Each scenario starts the real `furb` in a folder of its own, with a script in place of a model, and reads the screen that its bytes draw."""
 # /// script
@@ -1146,7 +1147,8 @@ say("It is gone")''',
 SCENARIOS = {f.__name__: f for f in (paused, homed, tilde, draft, palette, once, speaks, promises, keys, scrolls, pasted, widget, sizes, effort, asks, tells, pictures, signs, people, side, context, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer, lands, trial, model, agent)}
 for name, play in motion.SCENARIOS.items(): SCENARIOS[name], WORDS[name], PLANTS[name] = lambda w, play=play: play(w, FREE), motion.WORDS.get(name, 'say("heard")'), motion.PLANTS[name][1]
 BARE = {"asks"}  # what the core shows with no kit, where one shows it in its own way
-for path in sorted(ROOT.glob("kits/*/check.py")):  # what a kit shows is checked by its own
+OWN = os.environ.get("KIT")  # the folder of a kit from elsewhere, as its link in ~/.furb/kits. It runs in each window here, and its own check is played
+for path in [*sorted(ROOT.glob("kits/*/check.py")), *([pathlib.Path(OWN) / "check.py"] if OWN else [])]:  # what a kit shows is checked by its own
   exec(compile(path.read_text(), str(path), "exec"), kit := {})
   for name, (words, f, *files) in kit.get("WINDOWS", {}).items(): WORDS[name], SCENARIOS[name], HOMES[name] = words, f, *(files or [{}])
   for name, (old, new) in kit.get("WINDOW_PLANTS", {}).items(): PLANTS[name] = path.parent, old, new
@@ -1172,6 +1174,9 @@ def stage(name):
   if snapshots := os.environ.get("SNAPSHOTS"): (base / "home/snapshots").symlink_to(snapshots)
   off = "".join(f"kits.{p.parent.name}.on = false\n" for p in ROOT.glob("kits/*/kit.toml")) if name.rstrip("!") in BARE else ""
   (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\n' + off)
+  if OWN:
+    shutil.copytree(OWN, kit.parent / pathlib.Path(OWN).name, ignore=shutil.ignore_patterns(".git", "__pycache__"))
+    with (base / "home/furb.toml").open("a") as file: file.write(f"kits.{pathlib.Path(OWN).name}.on = true\n")
   (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\nefforts = { "*" = ["low", "high"] }\n')
   (kit / "script.py").write_text(SCRIPT); (kit / "script.py").chmod(0o755)
   (kit / "words").write_text(WORDS.get(name, 'say("heard")'))
@@ -1211,7 +1216,7 @@ def main():
       if name not in PLANTS: print(f"{name}: no fault is planted for it"); return True
       if isinstance(PLANTS[name], tuple):  # a kit plants into its own window.py: a copy of it takes its place
         folder, old, new = PLANTS[name]
-        shutil.copytree(folder, kit := base / "home/kits" / folder.name, ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(folder, kit := base / "home/kits" / folder.name, ignore=shutil.ignore_patterns(".git", "__pycache__"), dirs_exist_ok=True)
         assert (said := (kit / "window.py").read_text()).count(old) == 1, f"the place of the planted fault of {name} is gone"
         (kit / "window.py").write_text(said.replace(old, new))
       else: (kit := base / "home/kits/zz").mkdir(); (kit / "window.py").write_text(PLANTS[name]); (kit / "kit.toml").write_text('about = "a planted fault"\ndefault = true\n')

@@ -5,9 +5,9 @@ Run it after a build of furb. It plays the same again on copies of the kit with 
 # [tool.furb.install]
 # when = "after"
 # builds = true
-# reads = ["kits/store"]
+# reads = ["kits/store", "kits/compact", "check/kit.py"]
 # ///
-import pathlib, shutil, subprocess, sys
+import os, pathlib, re, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -18,7 +18,7 @@ KIT = 'about = "Greets."\n'
 AGENT = 'def hail(who: str):\n  """Greet somebody."""\n  return "%s " + who\n'
 PLANTED = {
   'the kit is not turned on': ('  await config(f"kits.{name}.on", "yes")\n', ''),
-  'it is told before the kit runs': ('  if why := await _refused(name): raise Refused(f"The kit', '  if why := "": raise Refused(f"The kit'),
+  'it is told before the kit runs': ('  if why := await _refused(name): raise Refused(f"The kit {name} is there', '  if why := "": raise Refused(f"The kit {name} is there'),
   'one that does not run is told as new': ('  if why := await _refused(name): raise Refused(f"{said', '  await reload()\n  if why := "": raise Refused(f"{said'),
   'the clone stays old': ('await _store("upgrade", name)', 'await _store("holds", name)'),
   'the kit is not taken away': ('  await _store("uninstall", name)\n', ''),
@@ -82,16 +82,53 @@ def plays(s):
   s.end()
 
 
-def fails(name=''):
+def apart(s):
+  """A kit that comes with furb, taken out of it and into a repository of its own, passes there what it passes here: its scenes, its part of the window, its settings."""
+  own, root, link = s.folder / 'furb-compact', s.folder / 'root', s.folder / 'h/kits/compact'
+  shutil.move(str(root / 'kits/compact'), str(own))
+  shutil.copytree(str(HERE.parents[1] / 'window'), str(root / 'window'))
+  for words in ('init', '--quiet', '-b', 'main'), ('add', '-A'), ('-c', 'user.name=ada', '-c', 'user.email=ada@example.com', 'commit', '--quiet', '-m', 'a kit of its own'):
+    subprocess.run(['git', *words], cwd=str(own), env=s.env, check=True)
+
+  def law(holds, *seen):
+    if not holds:
+      raise AssertionError(' '.join(map(str, seen))[:900])
+
+  def check(*words, **more):
+    ran = subprocess.run(['uv', 'run', '-q', '--no-project', *words], cwd=str(HERE.parents[1]), env=dict(os.environ, FURB_ROOT=str(root), **more), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+    return ran.returncode, ran.stdout[-700:]
+
+  scenes = lambda: check('-p', '3.15', 'python', '-B', 'check/kit.py', str(link), '--walks', '12')
+  s.open()
+  law('compact' not in s.can and 'kits.compact.limit' not in s.config, 'furb still holds the kit, so this proves nothing')
+  law('The kit compact runs' in (got := s.command('/install %s' % own)), '/install of a kit of furb', got)
+  s.wait('its verb and its settings', WITHIN, lambda: 'compact' in s.can and 'kits.compact.limit' in s.config)
+  s.command('/config kits.compact.limit 200000')
+  s.wait('its setting', WITHIN, lambda: s.value('kits.compact.limit') == 200000)
+  law((got := scenes())[0] == 0 and re.search(r'[1-9]\d* scenes, [1-9]\d* planted', got[1]), 'its scenes in the clone', *got)
+  for name in 'shortens', 'shortens!':
+    law((got := check('check/window.py', name, KIT=str(link)))[0] == 0, 'its part of the window', *got)
+  code = link / 'agent.py'
+  right = code.read_text()
+  code.write_text(right.replace('min(settings["limit"], SHARE', 'min(settings["limit"] - 60_000, SHARE'))
+  law(code.read_text() != right and (got := scenes())[0], 'a fault in the clone is not seen, so another text was played')
+  code.write_text(right)
+  law('compact is gone' in (got := s.command('/uninstall compact')), '/uninstall', got)
+  s.wait('no verb after /uninstall', WITHIN, lambda: 'compact' not in s.can)
+  s.end()
+
+
+def fails(name='', plays=plays):
   # Not by the words of the fault: a socket takes a path of 104 bytes on macOS, and a daemon that cannot open one shows no fault.
-  s = Open('store%d' % [*PLANTED, ''].index(name))
+  s = Open('store%s' % (['', *PLANTED].index(name) or plays.__name__[0]))
   try:
     if name:
       # A kit in the home of a person takes the place of the one that comes with furb.
       copy, (good, wrong) = s.folder / 'h/kits/store', PLANTED[name]
       shutil.copytree(str(HERE), str(copy))
       text = (copy / 'agent.py').read_text()
-      assert text.count(good) == 1, 'the fault has no place to stand'
+      if text.count(good) != 1:
+        raise ValueError('the planted fault has no place to stand')
       (copy / 'agent.py').write_text(text.replace(good, wrong))
     plays(s)
   except AssertionError as why:
@@ -107,9 +144,9 @@ def fails(name=''):
 
 def main():
   with ThreadPoolExecutor(4) as pool:
-    right, *seen = pool.map(fails, ['', *PLANTED])
-  bad = [right] * bool(right) + ['the planted fault is not seen: %s %s' % (name, why or '') for name, why in zip(PLANTED, seen) if not why or why.startswith('it did not play')]
-  print('1 session, %d planted faults, %d do not hold' % (len(PLANTED), len(bad)), *bad, *(['seen: %s' % why[:200] for why in seen if why] if '-v' in sys.argv else []), sep='\n')
+    own, (right, *seen) = pool.submit(fails, '', apart), pool.map(fails, ['', *PLANTED])
+  bad = [why for why in (right, own.result()) if why] + ['the planted fault is not seen: %s %s' % (name, why or '') for name, why in zip(PLANTED, seen) if not why or why.startswith('it did not play')]
+  print('2 sessions, %d planted faults, %d do not hold' % (len(PLANTED), len(bad)), *bad, *(['seen: %s' % why[:200] for why in seen if why] if '-v' in sys.argv else []), sep='\n')
   return bool(bad)
 
 

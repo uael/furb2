@@ -1,4 +1,5 @@
-"""kit.py KIT [--walks N] [--only WORDS]: is a kit right? In seconds, with no build and no daemon. KIT is a name in kits/, or a folder.
+"""kit.py KIT [--walks N] [--only WORDS]: is a kit right? In seconds, with no build and no daemon. KIT is a name in kits/, or a folder,
+such as the clone of a repository of its own: furb-NAME holds the kit NAME, as /install takes it.
 
 It plays the scenes of its check.py, then each planted fault against them, then N random orders (100) in which the kit is on, and says what breaks. A planted fault that no scene
 sees is named, since only luck would find it. --only plays the scenes and the planted faults whose name holds these words.
@@ -18,7 +19,7 @@ sees is named, since only luck would find it. --only plays the scenes and the pl
 # reads = [".agents/skills/kits", "check/kit.py", "check/orders.py", "text", "interpreter/kernel.py"]
 # args = [".agents/skills/kits/green", "--walks", "20"]
 # ///
-import json, os, pathlib, signal, sys, tomllib, traceback, types
+import json, os, pathlib, re, signal, sys, tomllib, traceback, types
 
 SEED = 7
 
@@ -26,7 +27,7 @@ def taken(kit):
   """Put a kit from any folder among those that check/orders.py knows, and give its name."""
   folder = next((one for one in (orders.root / "kits" / kit, pathlib.Path(kit)) if (one / "agent.py").is_file()), None)
   if not folder: sys.exit(f"{kit} is no folder with an agent.py, and no kit. There are: {', '.join(sorted(orders.GIVEN))}")
-  name, given = folder.resolve().name, tomllib.loads((folder / "kit.toml").read_text())
+  name, given = re.sub("^furb-(kit-)?", "", pathlib.Path(os.path.abspath(folder)).name), tomllib.loads((folder / "kit.toml").read_text())
   orders.TEXTS[name] = (folder / "agent.py").read_text()
   orders.GIVEN[name] = {"folder": f"/kits/{name}", **{key: one["default"] for key, one in given.get("settings", {}).items()}}
   orders.CHECKS[name] = check = types.ModuleType(f"check of {name}")
