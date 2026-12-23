@@ -5,7 +5,8 @@
   python3 check/breaks.py --broke 79e82ee stop    the same on the build of that revision, where each case must break, or it proves no repair
 
 FURB names another program and FURB_ROOT the folder of its texts, so the same cases show that an older build breaks. It prints each case
-that breaks with what it saw, and exits 1. A case waits for what the log or a file says, never for a time alone."""
+that breaks with what it saw, and exits 1. A case waits for what the log or a file says, never for a time alone. One that looks for a phrase
+in what an agent read splits it in its own program, as 'holds all ' + 'of it', since the agent reads that program too."""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.breaks]
@@ -515,7 +516,7 @@ answer(1)"""))
 def stillborn(s):
   """An agent that could not begin kept its name and stood there for ever."""
   [snapshot] = [p for p in (s.folder / "h/snapshots").iterdir() if "window" not in p.name]
-  snapshot.unlink(); snapshot.mkdir()  # so none can be kept there
+  snapshot.unlink(); snapshot.mkdir()  # furb sets a file aside that it cannot use, but not a folder that stands there
   word = "try: got = await start_agent('kid')\nexcept Refused as why: got = f'refused: {why}'\nanswer(got)"
   law(s.answer(s.ask("a", word), most=40).startswith("refused: "), "an agent that cannot begin gives", s.said("answer"))
   snapshot.rmdir()
@@ -528,7 +529,7 @@ def damaged(s):
   s.answer(s.ask("a", "x = 41\nanswer(x)")); s.rest()
   at = s.folder / "h/snapshots"
   def one():
-    [path] = [p for p in at.iterdir() if "window" not in p.name]
+    [path] = [p for p in at.iterdir() if "window" not in p.name and ".aside" not in p.name]
     return path
   whole = one().read_bytes()
   harms = {"gone": lambda: shutil.rmtree(at), "cut": lambda: one().write_bytes(whole[:len(whole) // 2]), "empty": lambda: one().write_bytes(b""), "changed": lambda: one().write_bytes(whole[:9_000_000] + b"?" * 5000 + whole[9_005_000:])}
@@ -564,6 +565,11 @@ def tables(s):
     asked = subprocess.run([FURB, "ask", "who"], cwd=s.work, env=s.env, capture_output=True, text=True, timeout=60)
     law(asked.returncode and says in asked.stderr, "of a log of version", version, "furb says", asked)
     law(change("pragma user_version") == [(version,)], "a log of version", version, "has another version now")
+  # The first log of the new words did not know the line of a call.
+  for sql in ("drop view entry", "alter table log drop column line", "create view entry as select n, agent, row, cause, at, kind, undone, coalesce(log.said, long.said) as said from log left join long on long.digest = log.long", "pragma user_version = 2"): change(sql)
+  s.begin_again()
+  law(s.answer(s.ask("b", "answer(x)")) == 41, "a log with no lines goes on", s.said("answer")); s.end()
+  law(change("pragma user_version") == [(now,)] and ("line",) in change("select name from pragma_table_info('log')"), "a log with no lines is of version", change("pragma user_version"))
   change(f"pragma user_version = {now}"); s.begin_again()
   law(s.answer(s.ask("c", "answer(x)")) == 41, "after all of them", s.said("answer"))
 
@@ -812,7 +818,7 @@ def private(s):
   law((s.place.parent.stat().st_mode & 0o077) == 0, "the folder of all sessions has the mode", oct(s.place.parent.stat().st_mode))
 
 @case
-def foreign(s):
+def stranger(s):
   """The database of another program was taken for a log, and got the tables of furb."""
   s.end(); log = s.place / "log"
   for path in s.place.glob("log*"): path.rename(path.with_name("own" + path.name[3:]))
@@ -1013,6 +1019,44 @@ def unbegun(s):
   s.begin_again()
   law("never have begun" in s.answer(id) and s.file("ran") is None, "who asked reads", s.said("answer"), "and the command wrote", s.file("ran"))
 
+@case
+def foreign(s):
+  """A file that furb did not make stood where furb keeps one of its own, and furb took it for a new or a torn one and wrote over it."""
+  id = s.ask("a", "answer(str(await bash('echo kept')))")
+  s.answer(id); s.rest(); s.end()
+  log, beside, own, bad = s.place / "log", [s.place / "log-wal", s.place / "log-shm"], {}, []
+  for one in (log, *beside): own[one] = one.read_bytes() if one.exists() else None
+  def put(all_):
+    for one, text in all_.items(): one.unlink(missing_ok=True) if text is None else one.write_bytes(text)
+  def refused(what, place, text):
+    s.start()
+    try: s.daemon.wait(20)
+    except subprocess.TimeoutExpired: s.daemon.kill(); s.daemon.wait(); bad.append(f"{what} at {place.name}: furb served a session on it")
+    if (place.read_bytes() if place.exists() else None) != text: bad.append(f"{what} at {place.name}: furb changed it")
+    elif str(place) not in s.told().splitlines()[-1]: bad.append(f"{what} at {place.name}: furb does not name it, and says {s.told()[-200:]}")
+  def other(number):
+    path = s.folder / f"other{number}"
+    db = sqlite3.connect(path); db.execute(f"pragma application_id = {number}"); db.execute("create table notes(text)"); db.commit(); db.close()
+    return path.read_bytes()
+  for what, text in {"a text": b"the state of a window\n" * 9000, "an empty file": b"", "a database": other(0), "a database of another program": other(42), "nothing": None}.items():
+    put({**dict.fromkeys(beside), log: text})
+    refused(what, log, text)
+  put(own)
+  (s.place / "socket").unlink(missing_ok=True); (s.place / "socket").write_text("no socket")
+  refused("a text", s.place / "socket", b"no socket")
+  (s.place / "socket").unlink(missing_ok=True)
+  law(not bad, *bad)
+  [base] = [p for p in (s.folder / "h/snapshots").iterdir() if p.suffix != ".json"]
+  whole = base.read_bytes()
+  for text in b"of another program", whole[:len(whole) // 2]:
+    base.write_bytes(text)
+    s.begin_again()
+    law(s.answer(id) == "kept\n", "the session holds", s.said("answer"))
+    law(text in [p.read_bytes() for p in base.parent.iterdir()], "a snapshot that furb cannot read is gone")
+    s.end()
+  s.begin_again()
+  law(s.answer(s.ask("b", "answer(1)")) == 1, "the session does not go on")
+
 def over(s):
   """End a session and each command that it left."""
   s.daemon.kill(); s.daemon.wait()
@@ -1046,7 +1090,7 @@ def play(name):
   if s and not fault: shutil.rmtree(s.folder, ignore_errors=True)  # the folder of a case that breaks stays
   return name, fault, time.monotonic() - began
 
-def older(revision):
+def old_build(revision):
   """The furb of an older revision, as its short name and its folder. It is built once, and the folder stays."""
   at = subprocess.run(["git", "rev-parse", "--short", revision], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
   old = TMP / f"furb-v2-at-{at}"
@@ -1056,14 +1100,12 @@ def older(revision):
     # The texts come after the copy of target and with the time of now, or cargo takes the build of this folder for that of the revision.
     subprocess.run(f"git archive {at} | tar -x -m -C '{old}'", shell=True, cwd=ROOT, check=True)
     (old / "target/debug/furb").unlink(missing_ok=True)
-    with open(TMP / "furb-v2-build.lock", "a") as lock:
-      fcntl.flock(lock, fcntl.LOCK_EX)
-      subprocess.run(["cargo", "+1.100.1", "build", "-q", "-j", "4", "-p", "furb"], cwd=old, check=True)
+    subprocess.run(["nice", "-n", "19", "cargo", "+1.100.1", "build", "-q", "-j", "4", "-p", "furb"], cwd=old, check=True)
   return at, old
 
 def broke(revision, names):
   """Play cases on an older build, with the session of the checks of its time."""
-  at, old = older(revision)
+  at, old = old_build(revision)
   shutil.copy(__file__, old / "check/breaks.py"); shutil.copytree(ROOT / "check/cases", old / "check/cases", dirs_exist_ok=True)
   env = {**os.environ, "GIT_DIR": subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()}
   for name in "FURB", "FURB_ROOT": env.pop(name, None)

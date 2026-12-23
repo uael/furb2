@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""Keeps the kits that came from repositories. A clone stands in repos/ of the home of furb, and kits/<name> there is a link to its kit.
+
+  store.py install REPOSITORY [--kit=NAME] [--version=REV]
+  store.py upgrade [NAME]
+  store.py holds NAME
+  store.py uninstall NAME
+
+The commit that runs is the one that the clone holds, so nothing changes before `upgrade`. One of these programs runs at a time. A clone with a change of yours is never thrown away.
+The last line of `install` begins with the name of the kit."""
+import argparse, fcntl, os, pathlib, re, shutil, subprocess, sys
+
+HOME = pathlib.Path(os.environ.get('FURB_HOME') or os.path.expanduser('~/.furb'))
+KITS, REPOS = HOME / 'kits', HOME / 'repos'
+OWN = pathlib.Path(__file__).resolve().parents[1]  # the kits that came with furb
+
+
+def git(*words, at=None):
+  # No git may ask for a password here, since nobody could answer.
+  if at and not at.is_dir():
+    sys.exit('%s is gone: uninstall what came from it, then install it again' % at)
+  ran = subprocess.run(['git', *map(str, words)], cwd=at, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, env=dict(os.environ, GIT_TERMINAL_PROMPT='0'))
+  if ran.returncode:
+    sys.exit('git %s: %s' % (words[0], ran.stderr.strip()[-600:]))
+  return ran.stdout.strip()
+
+
+def about(folder):
+  found = re.search(r'^about\s*=\s*"(.*)"', (folder / 'kit.toml').read_text(), re.M)
+  return found.group(1) if found else 'it does not say what it is for'
+
+
+def bare(name):
+  return re.sub(r'^furb-(kit-)?', '', name)
+
+
+def installed(name=''):
+  """The link of each installed kit, or that of one."""
+  links = {one.name: one for one in sorted(KITS.iterdir()) if one.is_symlink() and REPOS in pathlib.Path(os.readlink(one)).parents} if KITS.is_dir() else {}
+  if name and name not in links:
+    own = ' It stands in %s with no repository, so only you take it away.' % (KITS / name) if (KITS / name).exists() else ''
+    sys.exit('no kit %s was installed.%s Installed: %s' % (name, own, ', '.join(links) or 'none'))
+  return {name: links[name]} if name else links
+
+
+def clone_of(link):
+  target = pathlib.Path(os.readlink(link))
+  return REPOS / target.relative_to(REPOS).parts[0]
+
+
+def beside(name, clone):
+  """The other installed kits of a clone."""
+  return [one for one, link in installed().items() if one != name and clone_of(link) == clone]
+
+
+def stands_at(clone):
+  """The branch of a clone, or its commit when a version was named."""
+  branch = git('rev-parse', '--abbrev-ref', 'HEAD', at=clone)
+  return git('rev-parse', 'HEAD', at=clone) if branch == 'HEAD' else branch
+
+
+def install(repository, kit, version):
+  local = os.path.expanduser(repository)
+  address = os.path.abspath(local) if os.path.isdir(local) else repository if re.search(r'://|^[\w.-]+@[\w.-]+:', repository) else 'https://github.com/%s' % repository
+  if not os.path.isdir(local) and address != repository and not re.fullmatch(r'[\w.-]+/[\w.-]+', repository):
+    sys.exit('%s is no repository: give owner/repo, an address of git or a folder' % repository)
+  parts = re.split(r'[/:]', re.sub(r'(\.git)?/*$', '', address))
+  clone = REPOS / '-'.join(parts[-2:])
+  new = not clone.exists()
+  if version.startswith('-'):
+    sys.exit('%s is no version: give a branch, a tag or a commit' % version)
+  if new:
+    part = REPOS / ('.%s.%d' % (clone.name, os.getpid()))
+    try:
+      git('clone', '--quiet', address, part)
+      os.rename(part, clone)
+    finally:
+      shutil.rmtree(part, ignore_errors=True)
+  elif git('remote', 'get-url', 'origin', at=clone) != address:
+    sys.exit('%s holds another repository, %s' % (clone, git('remote', 'get-url', 'origin', at=clone)))
+  was = stands_at(clone)
+  try:
+    if version:
+      git('fetch', '--quiet', '--tags', 'origin', at=clone)
+      git('checkout', '--quiet', version, at=clone)
+    folders = {bare(parts[-1]) if one.parent == clone else one.parent.name: one.parent for one in [clone / 'kit.toml', *sorted(clone.glob('*/kit.toml')), *sorted(clone.glob('kits/*/kit.toml'))] if one.exists()}
+    if not folders:
+      sys.exit('%s holds no kit: no kit.toml stands at its top, in a folder there or in kits/' % repository)
+    if kit and kit not in folders or not kit and len(folders) > 1:
+      sys.exit('%s holds these kits: %s. Name one, as /install %s kit=%s' % (repository, ', '.join(folders), repository, next(iter(folders))))
+    name = kit or next(iter(folders))
+    link, folder = KITS / name, folders[name]
+    if not re.fullmatch(r'\w[\w-]*', name, re.A):
+      sys.exit('%s is no name for a kit: it takes letters, digits, _ and -' % name)
+    if (link.exists() or link.is_symlink()) and not (link.is_symlink() and os.readlink(link) == str(folder)):
+      sys.exit('a kit %s stands in %s already' % (name, link))
+    KITS.mkdir(parents=True, exist_ok=True)
+    link.is_symlink() or link.symlink_to(folder)
+  except SystemExit:
+    if new:
+      shutil.rmtree(clone)
+    elif version:
+      git('checkout', '--quiet', was, at=clone)
+    raise
+  runs = re.search(r'^program\s*=\s*"(.*)"', (folder / 'kit.toml').read_text(), re.M)
+  print('%s\nfrom %s at %s' % (about(folder), address, git('log', '-1', '--format=%h of %as, %s', at=clone)))
+  runs and print('Its program %s runs on this machine with your rights.' % runs.group(1))
+  (OWN / name).is_dir() and print('It takes the place of the kit %s that comes with furb, until you uninstall it.' % name)
+  others = beside(name, clone)
+  version and others and print('%s now runs this version too, since one clone holds them.' % ', '.join(others))
+  print('%s stands in %s' % (name, link))
+
+
+def upgrade(name):
+  clones, faults = {}, []
+  for one, link in installed(name).items():
+    clones.setdefault(clone_of(link), []).append(one)
+  for clone, names in clones.items():
+    names = ', '.join(names)
+    try:
+      was = git('rev-parse', 'HEAD', at=clone)
+      if git('status', '--porcelain', '--untracked-files=no', at=clone):
+        sys.exit('it holds a change of yours: commit it or take it back in %s' % clone)
+      if stands_at(clone) == was:
+        print('%s stays at %s, the version that you named' % (names, was[:7]))
+        continue
+      git('pull', '--quiet', '--ff-only', at=clone)
+    except SystemExit as no:
+      faults.append('%s: %s' % (names, no))
+      continue
+    news = git('log', '--format=  %h %s', was + '..HEAD', at=clone)
+    print('%s %s' % (names, 'has these new commits:\n' + news if news else 'is at its newest commit, ' + was[:7]))
+    for one in names.split(', '):
+      (KITS / one / 'kit.toml').exists() or print('%s is no longer in its repository, so it runs no more: /uninstall %s' % (one, one))
+  if faults and len(faults) == len(clones):
+    sys.exit('\n'.join(faults))
+  # The others are newer now, so this is no failure of the whole.
+  print('\n'.join(faults) if faults else '' if clones else 'no kit was installed from a repository', end='\n' * bool(faults or not clones))
+
+
+def uninstall(name):
+  link = installed(name)[name]
+  clone = clone_of(link)
+  others = beside(name, clone)
+  mine = not others and clone.is_dir() and (git('status', '--porcelain', at=clone) or git('log', '--oneline', '--branches', '--not', '--remotes', at=clone))
+  link.unlink()
+  others or mine or shutil.rmtree(clone, ignore_errors=True)
+  print('%s is gone.%s' % (name, ' Its clone holds a change that stands nowhere else, so it stays in %s' % clone if mine else ''))
+
+
+def main():
+  asks = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+  each = asks.add_subparsers(dest='does', required=True)
+  one = each.add_parser('install')
+  one.add_argument('repository')
+  one.add_argument('--kit', default='')
+  one.add_argument('--version', default='')
+  each.add_parser('upgrade').add_argument('name', nargs='?', default='')
+  for name in 'holds', 'uninstall':
+    each.add_parser(name).add_argument('name')
+  given = vars(asks.parse_args())
+  does = given.pop('does')
+  REPOS.mkdir(parents=True, exist_ok=True)
+  with open(str(REPOS / '.lock'), 'w') as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    {'install': install, 'upgrade': upgrade, 'holds': installed, 'uninstall': uninstall}[does](**given)
+
+
+if __name__ == '__main__':
+  main()

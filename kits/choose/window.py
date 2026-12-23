@@ -20,6 +20,8 @@ def held(a, f):
 def sent(): return {(p["line"].get("to"), p["line"].get("answered")): p for p in state("sent").values()}
 def waiting(): return [a for a in questions() if (a.agent, a.name) not in sent()]
 def name(a): return f"{a.agent} {a.name}"
+def asker(a): return (a.agent if a.agent != "main" else agents.get("main", {}).get("model") or "furb", "bold warn")
+def width(): return me.width - 2 * edge() - 4
 
 def current(those):
   """The question of the card. One that ended under the hands of this person stays until he goes on, so what he types then goes nowhere else."""
@@ -68,7 +70,7 @@ def takes(key, *x):
   """The keys while this person answers."""
   a = current(waiting())
   if not a: takes.on = False; return press(key, *x)
-  if a.end is not None: return leave(a) if key in ("enter", "esc", "tab", "ctrl+c") else pressed(x[0]) if key == "click" else below(key, *x) if key != "type" else None
+  if a.end is not None: return leave(a) if key in ("enter", "esc", "tab", "ctrl+c") else below(key, *x) if key != "type" else None
   f = form(a); s = held(a, f); n = len(f.names)
   own, lo, hi = f.own and s.at == n, s.text[:s.caret], s.text[s.caret:]
   if key == "type" and not own and len(x[0]) > 1:  # fast keys come as one text, and each has its own meaning
@@ -92,7 +94,6 @@ def takes(key, *x):
     case "end" | "ctrl+e": s.caret = len(s.text)
     case "ctrl+u": s.text, s.caret = hi, 0
     case "shift+enter" | "alt+enter" | "ctrl+j" if f.own: s.text, s.caret, s.at = lo + "\n" + hi, s.caret + 1, n
-    case "click": pressed(x[0])
     case _: below(key, *x)
 takes.on = False
 
@@ -102,10 +103,9 @@ def below(key, *x):
   press(key, *x)
   takes.on = True
 
-@key("click")
-def pressed(on):
-  if not on.startswith("choice "): return below("click", on) if takes.on else False
-  what, _, rest = on[7:].partition(" ")
+@click("choice")
+def presses(on):
+  what, _, rest = on.partition(" ")
   a = current(waiting())
   if not a: return
   was, takes.on, which.at = takes.on, True, rest if what == "turn" else name(a)
@@ -114,6 +114,9 @@ def pressed(on):
     f = form(a); s = held(a, f); i = int(rest)
     if was and not f.many and s.at == i < len(f.names): return answer(a, f, s)
     pick(a, f, s, i)
+
+@tip("choice")
+def _(on): return {"pick": "press chooses it, and a second press answers", "turn": "press shows this question", "on": "press to answer"}.get(on.split(" ")[0])
 
 def one(i, f, s, on):
   """An answer: its number, its name, whether the agent recommends it, and what it does."""
@@ -134,8 +137,8 @@ def body(a, f, s, on):
   shown = f.looks.get(f.names[s.at], ["", ""])[1] if on and s.at < n else ""
   if not shown: return rows
   shown = box(column(markdown(shown), most=max(4, me.height // 3)), title=(f" {short(f.names[s.at], 40)} ", "dim"), edge="round", style="line")
-  if me.width < 90: return [*rows, shown]
-  return [row(column(*rows, w=me.width * 2 // 5), text(" ", w=2), column(shown, grow=True))]
+  if width() < 82: return [*rows, shown]
+  return [row(column(*rows, w=width() * 2 // 5), text(" ", w=2), column(shown, grow=True))]
 
 @widget("questions")
 def cards():
@@ -154,14 +157,14 @@ def cards():
   if on: which.at = name(a)
   if a.end is not None:
     why = f"{a.answered} answered first: {told(a.value)}" if a.answered else f"it is over: {a.error or told(a.value)}"
-    return column(*late, box(column(text((a.agent, "bold warn"), (" asked", "dim")), markdown(a.words[2]), "", text((why, "good"))), edge="bar", style="warn"))
+    return column(*late, plate(column(text(asker(a), (" asked", "dim")), markdown(a.words[2]), "", text((why, "good"))), "fill", edge="bar", style="warn"))
   s = held(a, f)
-  wide = max(6, min(24, (me.width - 4) // len(those) - 5))
+  wide = max(6, min(24, width() // len(those) - 5))
   title = lambda b: short(re.sub(r"[*`#]", "", str(b.words[2])).strip().split("\n")[0], wide)
   tabs = [row(*[text(("● " if b is a else "○ ", "warn" if b is a else "faint"), (title(b) + "   ", "bold" if b is a else "dim"), cut=True, on=f"choice turn {name(b)}") for b in those]), ""] if len(those) > 1 else []
-  left = (f"{told(f.best)} holds in {seconds(int(f.until - me.now))} ", "warn") if f.until else (f"{seconds(int(a.lasted))} ", "dim")
+  left = (f"{told(f.best)} holds in {seconds(int(f.until - me.now))}", "warn") if f.until else (f"{seconds(int(a.lasted))}", "dim")
   how = None if on else text(("tab or a click answers", "faint"))
-  return column(*late, "", box(column(text((a.agent, "bold warn"), (" asks", "dim"), right=left, cut=True), *tabs, markdown(a.words[2]), "", *body(a, f, s, on), how), edge="bar", style="warn", on="choice on"))
+  return column(*late, "", plate(column(text(asker(a), (" asks", "dim"), right=left, cut=True), *tabs, markdown(a.words[2]), "", *body(a, f, s, on), how), "fill", edge="bar", style="warn", on="choice on"))
 
 @wrap("input")
 def rests(below):

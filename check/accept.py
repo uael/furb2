@@ -118,8 +118,8 @@ def main():
     print(f"{len(rows) - len(left)} of {len(rows)} criteria are proved on", f"the tree of {git('rev-parse', '--short', 'HEAD')}" if at else "no tree: something here is not committed")
     return bool(left)
   if words[:1] == ["--broke"]:
-    from breaks import older
-    old, folder = older(words[1])
+    from breaks import old_build
+    old, folder = old_build(words[1])
     words, env = words[2:], {**os.environ, "FURB": str(folder / "target/debug/furb"), "FURB_BIN": str(folder / "target/debug/furb"), "FURB_ROOT": str(folder)}
   paid, wanted, count = "--paid" in words, [word for word in words if word != "--paid"], dict.fromkeys(("holds", "FAULT", "open"), 0)
   if unknown := set(wanted) - {*names}: sys.exit(f"no criterion is named {sorted(unknown)}")

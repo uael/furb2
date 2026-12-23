@@ -15,6 +15,7 @@ PLANTS = [
   ("the rules of a person for each folder are lost", ', "~/.claude"', ""),
   ("one text is told under two names", "new not in [seen[p] for p in held if held[p]]", "True"),
   ("a text is taken as held while the one that gave it changes", "[seen[p] for p in held if held[p]]", "[told[0][1] for told in held.values() if told]"),
+  ("an older look answers after a newer one, and its texts win", " and mine > last.get(path, 0)", ""),
   ("a file that goes between the two looks is a fault", "seen.get(path)", "seen[path]"),
 ]
 
@@ -73,6 +74,17 @@ def waits(texts, Walk):
 def copied(texts, Walk): w = waits(texts, Walk); w.copy(); w.finish()
 def forgot(texts, Walk): w = waits(texts, Walk); w.command("/forget keep=[] in short"); w.finish()
 
+def late(texts, Walk):
+  """Two looks run at once, the files change, and the answer of the older look comes last."""
+  w = Walk(texts, ["memory"]); w.say("")
+  asked = lambda: [n for n, (kind, *_) in w.open.items() if kind == "files"]
+  for n in asked(): w.give(n, w.good("files", w.open[n][2]))
+  old, new = asked()
+  before = w.good("files", w.open[old][2]); w.rule = 1
+  w.give(new, w.good("files", w.open[new][2])); w.give(old, before)
+  told = [text for name, text in w.furb.history + w.furb.inbox if name.removeprefix("from ") == "./AGENTS.md"]
+  if not told or "rule 0" in told[-1]: return f"the model reads of ./AGENTS.md at last {told[-1:]}"
+
 def forgets(texts, Walk):
   """An agent that forgets its past and goes on in the same step reads the rules again, though nobody spoke since."""
   w = Walk(texts, ["memory"])
@@ -83,4 +95,4 @@ def forgets(texts, Walk):
   judge(w, w.rule)
 
 SCENES = {"a copy before the news of a change was read": copied, "a compaction before the news of a change was read": forgot,
-  "rules outlive a compaction": forgets}
+  "an older look answers last": late, "rules outlive a compaction": forgets}

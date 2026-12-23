@@ -21,8 +21,8 @@ WITHIN = 1.0  # the most seconds from a change to its effect
 
 class Open(Session):
   """A session with one client that reads all that the socket says."""
-  def __init__(self):
-    super().__init__(TMP / f"furb-settings/{os.getpid()}", 1)
+  def __init__(self, name="settings"):
+    super().__init__(TMP / f"furb-{name}/{os.getpid()}", 1)
     kit = self.folder / "h/kits/greets"
     kit.mkdir()
     (kit / "kit.toml").write_text('about = "Says hello."\ndefault = true\n[settings.word]\ntype = "text"\ndefault = "hello"\nabout = "What it says"\n[settings.key]\ntype = "secret"\nabout = "A key"\n')

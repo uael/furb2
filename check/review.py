@@ -145,7 +145,7 @@ def main():
   if "--plant" not in sys.argv:
     sys.argv[1:] = names
     return breaks.main()
-  at, old = breaks.older(OLD)
+  at, old = breaks.old_build(OLD)
   furb = str(old / "target/debug/furb")
   got = subprocess.run([sys.executable, "-B", __file__, *names], env={**os.environ, "FURB": furb, "FURB_BIN": furb, "FURB_ROOT": str(old)}, capture_output=True, text=True)
   held = [name for name in names or breaks.CASES if f"\n{name}: " not in "\n" + got.stdout or "proves nothing" in got.stdout.split(f"{name}: ", 1)[1][:1200]]
