@@ -16,8 +16,9 @@ import base64, concurrent.futures, fcntl, getpass, glob, json, os, pathlib, pty,
 import pyte
 import motion
 
+import kills
 from kills import ROOT, fresh
-FURB = pathlib.Path(os.environ.get("FURB_BIN", ROOT / "target/debug/furb"))
+FURB = pathlib.Path(os.environ.get("FURB_BIN", kills.FURB))
 ME = getpass.getuser()
 LAST = 15 if sys.argv[-1][-1:] == "!" else 90  # seconds that a wait may take before it is a fault
 STILL = 300  # seconds that a whole scenario may take, since a call that blocks meets no bound of a wait

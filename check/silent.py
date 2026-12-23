@@ -144,6 +144,7 @@ def clients(s, judge):
 def play(seconds, seed):
   chance, met = random.Random(seed), collections.Counter()
   s = Play("silent")
+  s.allow("ada")
   script = s.folder / "h/kits/scripted/script.py"
   script.write_text(f"#!{sys.executable}\n{SCRIPT}")
   judge, reader, up, over = Judge(s.place), Reader(s), [time.time()], []
