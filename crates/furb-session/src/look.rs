@@ -92,13 +92,28 @@ fn walk(folder: &Path) -> Vec<String> {
 #[cfg(test)]
 mod tests {
   use super::*;
+  use furb_machine::files::replace;
+  use std::{env, process};
 
   #[test]
-  fn a_path_whose_name_begins_with_the_word_comes_first() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    assert_eq!(paths(root, "LOOK"), ["src/look.rs"]);
-    let found = paths(root, "s");
-    assert!(found.iter().position(|path| path == "src/session.rs") < found.iter().position(|path| path == "src/lib.rs"), "{found:?}");
-    assert_eq!(paths(root, "target"), [""; 0]);
+  #[expect(clippy::disallowed_methods, reason = "a repository of its own, and git ends by itself")]
+  fn a_path_whose_name_begins_with_the_word_comes_first_in_a_repository_or_out_of_one() {
+    let root = env::temp_dir().join(format!("furb-paths-{}", process::id()));
+    fs::create_dir_all(root.join("src/.kept")).unwrap();
+    for name in ["src/lib.rs", "src/look.rs", "src/session.rs", "src/.kept/other.rs"] {
+      replace(&root.join(name), b"").unwrap();
+    }
+    let first = || {
+      assert_eq!(paths(&root, "LOOK"), ["src/look.rs"], "a word in capitals means the same file");
+      assert_eq!(paths(&root, "s").first().map(String::as_str), Some("src/session.rs"), "its name begins with the word, and only the folder of the others does");
+    };
+    first();
+    assert_eq!(paths(&root, "other"), [""; 0], "a hidden folder is told to nobody");
+    assert!(Command::new("git").args(["init", "-q"]).arg(&root).status().unwrap().success());
+    replace(&root.join(".gitignore"), b"/ignored\n").unwrap();
+    replace(&root.join("ignored"), b"").unwrap();
+    first();
+    assert_eq!(paths(&root, "ignored"), [""; 0], "git does not hold it");
+    fs::remove_dir_all(&root).unwrap();
   }
 }

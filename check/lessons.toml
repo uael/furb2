@@ -178,7 +178,7 @@ once = "One panic ended every session of the host, and again at each start."
 held = [
   { law = "A home whose path is too long is told, and the daemon serves.", case = "check/breaks.py far", at = "crates/furb", line = 'SocketAddr::from_pathname(&socket)', instead = 'SocketAddr::from_pathname("/s")' },
   { law = "A stop of the room or of a wrong name is refused with what is open.", case = "check/orders.py a stop by name ends nothing" },
-  { law = "No text of a program can end the daemon.", case = "check/breaks.py halved" },
+  { law = "No text of a program can end the daemon.", case = "check/breaks.py halved", at = "interpreter/kernel.py", line = 'if "\\ud" in text:', instead = 'if False:' },
   { law = "A text of furb that is away for a moment ends nothing.", case = "check/breaks.py unread" },
 ]
 gap = [
@@ -280,7 +280,9 @@ held = [
   { law = "A kit that is off leaves no verb, no hook, no program and no call.", case = "check/orders.py a kit that is off leaves its calls" },
   { law = "A close ends the ask and not the work.", case = "check/orders.py a close ends what was left to run" },
   { law = "A stop ends what it names and nothing beside it.", case = "check/breaks.py alone" },
-  { law = "An agent that ends leaves no command, no asker and no name behind.", case = "check/breaks.py retired" },
+  { law = "An agent that ends leaves no command, no asker and no name behind.", case = "check/breaks.py retired", at = "crates/furb-machine", line = 'kill_process_group(group, signal)', instead = 'Ok((group, signal)).map(drop)' },
+  { law = "A right that is taken away ends each command that it began.", case = "check/breaks.py revoked", at = "crates/furb-machine", line = 'kill_process_group(group, signal)', instead = 'Ok((group, signal)).map(drop)' },
+  { law = "An agent that goes back leaves no command of the time that it left.", case = "check/breaks.py back", at = "crates/furb-machine", line = 'kill_process_group(group, signal)', instead = 'Ok((group, signal)).map(drop)' },
   { law = "A second stop ends a program that catches everything.", case = "check/orders.py a program that catches its stop runs for ever" },
 ]
 gap = [

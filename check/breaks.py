@@ -124,6 +124,11 @@ class Play(Session):
     path = self.work / name
     return path.read_text() if path.exists() else None
 
+  def dies(self, number, most=60):
+    """Wait until a process is gone, by its number or by the file into which it wrote that. It lasts far longer by itself than this waits, so no time on a busy machine decides."""
+    number = int(number if isinstance(number, int) else self.until(f"number in {number}", most, lambda: self.file(number)))
+    self.until(f"end of process {number}, which was stopped,", most, lambda: subprocess.run(["ps", "-p", str(number)], capture_output=True).returncode)
+
   def question(self, text):
     """The name of the call that asks people this."""
     return self.until(f"question {text}", 20, lambda: [f"ask{row}" for row, said in self.rows("select row, said from entry where kind = 'ask' and cause > 0") if json.loads(said)[4] == text])[0]
@@ -342,13 +347,12 @@ def young(s):
 def stop(s):
   """A command that was stopped before its job had a folder still ran, and one that is stopped ends although the daemon is killed."""
   s.answer(s.ask("a", "a = bash('echo ran > early'); stop(a.id); answer(1)")); s.rest()
-  time.sleep(0.5)
+  s.answer(s.ask("next", "answer((await bash('echo')).code)"))  # jobs begin in order, so one that comes after it ended
   law(s.file("early") is None, "the command ran after its stop had settled")
-  s.ask("b", "a = bash('echo begun > begun; sleep 1; echo ran > late')\nawait bash('while ! test -f begun; do sleep 0.01; done')\nstop(a.id)\nanswer(2)")
+  s.ask("b", "a = bash('echo $$ > begun; sleep 600')\nawait bash('while ! test -f begun; do sleep 0.01; done')\nstop(a.id)\nanswer(2)")
   s.until("stop", 20, lambda: len(s.said("stop")) == 2)
   s.again(); s.rest()
-  time.sleep(1.2)
-  law(s.file("late") is None, "the command went on after its stop")
+  s.dies("begun")
 
 @case
 def alarm(s):
@@ -414,11 +418,10 @@ def supervisor(s):
     law(group, "the claim names no group")
     os.kill(supervisor, signal.SIGKILL)
     return id, group
-  id, group = killed("a", 3, ", timeout=1")
+  id, group = killed("a", 600, ", timeout=1")
   why, code = s.answer(id)
   law("longer than its limit" in why and code == 1, "past its limit the agent reads", why)
-  time.sleep(2.5)
-  law(s.file("a.late") is None, "the command went on past its limit")
+  s.dies(group)
   id, group = killed("b", 1, "")
   why, code = s.answer(id)
   law(code == 0 and "killed from outside" in why, "the end was told before the command ended:", why, code)
@@ -523,8 +526,8 @@ def keys(s):
 def revoked(s):
   """A right that is taken away calls at once: on an open connection, on a command that runs, and on a question that waits for him."""
   s.allow("bob", "command")
-  s.send({"key": "run", "to": "main", "command": "/bash echo begun > begun; sleep 5; echo late > late"}, who="bob")
-  s.send({"key": "asks", "to": "main", "ask": "work", "first_programs": ["await bash('echo begun > asked; sleep 5; echo late > answered')\nanswer('done')"]}, who="bob")
+  s.send({"key": "run", "to": "main", "command": "/bash echo $$ > begun; sleep 600"}, who="bob")
+  s.send({"key": "asks", "to": "main", "ask": "work", "first_programs": ["await bash('echo $$ > asked; sleep 600')\nanswer('done')"]}, who="bob")
   s.until("work of his ask", 20, lambda: s.file("asked"))
   id = s.ask("a", "try: got = await ask(str, 'Q', '@bob')\nexcept Refused as why: got = str(why)\nanswer(got)"); s.question("Q")
   s.until("command", 20, lambda: s.file("begun"))
@@ -537,9 +540,8 @@ def revoked(s):
   while more := link.recv(1 << 16): got += more
   law(b"your invitation to this session ended" in got.splitlines()[-1] and time.monotonic() - began < 1, "his window heard", got[-300:], time.monotonic() - began)
   law("may not answer any more" in s.answer(id), "the question gave", s.answer(id))
-  s.rest(); time.sleep(5)
-  law(s.file("late") is None, "his command went on")
-  law(s.file("answered") is None, "the work of his ask went on")
+  s.rest()
+  for name in "begun", "asked": s.dies(name)
   law("why" in s.send({"login": "bob"})[0], "he came in again")
 
 @case
@@ -777,7 +779,7 @@ def between(s):
 def retired(s):
   """An agent that was ended went on with its command, left its asker waiting for ever, or gave its name to the next one."""
   id = s.ask("a", """kid = await start_agent('kid')
-asked = ask(str, 'work', kid, first_programs=["bash('echo begun > begun; sleep 2; echo ran > late')\\nawait ask(str, 'Q', '@people')"])
+asked = ask(str, 'work', kid, first_programs=["bash('echo $$ > begun; sleep 600')\\nawait ask(str, 'Q', '@people')"])
 await bash('while ! test -f begun; do sleep 0.01; done')
 before = [m['name'] for m in await agents()]
 await retire(kid)
@@ -788,8 +790,7 @@ answer([before, got, [m['name'] for m in await agents()], 'work' in await read('
   got = s.send({"key": "x", "to": "kid", "ask": "hi", "answer_type": "str"})
   law("refused" in got[0], "an agent that has ended was asked:", got)
   s.rest(); s.again(); s.rest()
-  time.sleep(2.2)
-  law(s.file("late") is None, "its command went on")
+  s.dies("begun")
   law(s.answer(s.ask("b", "answer([m['name'] for m in await agents()])")) == ["kid2", "main"], "after a start there live", s.said("answer"))
 
 @case
@@ -1510,10 +1511,11 @@ def back(s):
   here = s.ask("b", "x = 2\n" + KEPT + "await bash('echo two > a; echo new > made; mkdir -p deep/er; echo d > deep/er/f')\nanswer(2)")
   s.answer(here); s.rest()
   (s.work / "own").write_text("changed\n")
-  s.answer(s.ask("c", "x = 3\nlate = bash('sleep 2; echo late > late')\nanswer(3)"))
-  files = lambda: [s.file(name) for name in ("a", "made", "deep/er/f", "own", "late")]
+  s.answer(s.ask("c", "x = 3\nleft = bash('echo $$ > ../left; sleep 600')\nanswer(3)"))
+  left = int(s.until("command that is left", 20, lambda: s.file("../left")))
+  files = lambda: [s.file(name) for name in ("a", "made", "deep/er/f", "own")]
   told = goes(s, "back", here[3:])
-  law(files() == ["one\n", None, None, "changed\n", None] and not (s.work / "deep").exists(), "after the going back the files are", files(), told)
+  law(files() == ["one\n", None, None, "changed\n"] and not (s.work / "deep").exists(), "after the going back the files are", files(), told)
   law("own" in told.split("These stay")[-1], "who asked reads", told)
   law(s.answer(s.ask("d", "answer(x)")) == 1, "x is", s.said("answer")[-1])
   copied = s.answer(s.ask("e", f"answer(await rewind('{here[3:]}', copy='old'))"))
@@ -1522,10 +1524,9 @@ def back(s):
   law(s.answer(s.ask("g", "answer(x)")) == 1, "after a start x is", s.said("answer")[-1])
   s.rest()
   told = goes(s, "undo", re.search(r"rewind\((\d+)\) undoes", told)[1])
-  law(files() == ["two\n", "new\n", "d\n", "changed\n", None], "after the undo the files are", files(), told)
+  law(files() == ["two\n", "new\n", "d\n", "changed\n"], "after the undo the files are", files(), told)
   law(s.answer(s.ask("h", "answer(x)")) == 3, "after the undo x is", s.said("answer")[-1])
-  time.sleep(2)
-  law(s.file("late") is None, "a command that was left ran to its end")
+  s.dies(left)
   law(not s.rows("select 1 from log where undone is not null"), "steps were cut", s.rows("select kind, undone from log where undone is not null"))
 
 @case
@@ -1615,7 +1616,8 @@ def main():
   with contextlib.suppress(OSError): (TMP / f"furb-breaks/{os.getpid()}").rmdir()
   broken = [(name, fault) for name, fault, _ in told if fault]
   for name, fault in broken: print(f"{name}: {inspect.getdoc(CASES[name])}\n  {fault}\n  what it did: python3 check/log.py {TMP / f'furb-breaks/{os.getpid()}/{name}'}")
-  print(f"{len(names)} cases, {len(broken)} break, the longest took {max(took for *_, took in told):.1f} s")
+  slow = sorted(told, key=lambda one: -one[2])[:5]
+  print(f"{len(names)} cases, {len(broken)} break, and these took longest: {', '.join(f'{name} {took:.1f} s' for name, _, took in slow)}")
   return bool(broken)
 
 if __name__ == "__main__": sys.exit(main())

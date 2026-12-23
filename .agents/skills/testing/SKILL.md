@@ -3,12 +3,27 @@ name: testing
 description: Use before you write, change or delete a test, a check, a case, a scene or a planted fault, before you repair a fault, and when a check is red or fails only sometimes.
 ---
 # Testing
+A test that breaks one of these three is no good test, whatever it catches. Repair it, or take it away.
+
+1. **It goes through the public surface**, so it stands when all behind it is written again: a word at the door, a function that others call, a file or a screen that a person sees.
+   - Good: the test of the names that an input completes makes a folder with four files, asks for `s` and reads which path comes first.
+   - Bad: the same test once asked for `LOOK` and wanted `src/look.rs` of its own crate. To move a file of the code broke it.
+2. **It is deterministic.** No sleep, race, deadlock or time decides, nor does what its caller leaves in the environment. It waits for the event, such as a row of the log, a file or a word on the screen.
+   - Good: `retired` in `check/breaks.py` stops a command that would last 600 s and wrote its number, and waits until that process is gone: `s.dies("begun")`.
+   - Bad: it once ran `sleep 2; echo ran > late`, slept for 2.2 s and wanted no `late`. A slow machine has no such file either while the command still runs.
+3. **It says exactly what it proves and why it exists**, in its first line, so the next one can throw all the rest away and keep that. Each law says what was wrong in words.
+   - Good: "Half a character, as an emoji cut in two, ended the daemon at each start."
+   - Bad: "Tests unicode." Nobody can tell which part of it may go.
+
+**Who may change one.** Whoever owns the folder says what its tests prove. How they prove it, anyone may change, such as to make one faster or shorter, with no question, once two things hold: its first line and
+its laws say the same as before, and its planted fault is still seen. The plant stands beside the check, or with the law in `check/lessons.toml`, where `python3 check/lessons.py --plant <case>` plays it. A test with
+none gets one first. When the sentence must change, what is proved changes, so ask the owner.
+
 A test protects a rule that a caller can see. It is worth what it catches, so you have a test only once you saw it fail for the fault that it names.
 Take the decisions in this order.
 
 ## 1. Is there a rule that a caller sees?
 Say in one sentence the rule, the fault that breaks it, and why no type, lint or other test holds it. With no fault to name there is no test to write.
-- It must stand when all the code behind it is written again. So it goes through the public side: a function that others call, a word at the door, what a call says, what the window shows.
 - What leaves furb is a result as much as what stays in it. The walks held the past of an agent right and never looked at the turns with which a model was asked, so it was asked with a past that the agent had forgotten.
 - Follow a thing to the end of all that it started, not to the end of its own event. A command woke no model at its event, and the end of what it had left to run did.
 - Delete a test that breaks when behavior stays, or that proves a rule again. Name what still holds the rule.
@@ -64,7 +79,6 @@ A build joined to its checks by `;` once failed, and eight scenarios held on the
 - The faults that an author plants show what his check sees, never what it misses. `mutants.py` makes each single edit. For each one that survives, add the law that it lacks, or take the code away when no rule asks for it. In `kits/ceiling` the whole guard against a second question could go, and each scene held.
 
 ## 5. Keep it quick, and quiet on a busy machine
-- Wait for the event: a row of the log, a file, a word on the screen. Never sleep and hope.
 - The bound of a wait is one that a busy machine never meets, such as 60 s for a session that begins. One close to the usual time breaks under load and says nothing of furb.
 - To prove that something does not wait for a limit, set that limit to a minute in the check. Never count tenths of a second.
 - Time is a value that the test gives, as `Sandbox::step` takes it. `compio` has no paused clock, so what waits for a process runs on the real one, in `Runtime::new().unwrap().block_on(...)`.

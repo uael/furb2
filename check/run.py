@@ -122,7 +122,7 @@ def judge(base, where, see):
   (left / "over").touch()
 
   cut = case(base, "cut", f'await bash("echo > started; {LATE}")\nanswer("never")')
-  client = subprocess.Popen(**where.command(["sh", "-c", f'echo $$ > run.pid; exec "{where.furb}" run --model scripted "the task"'], cut, {"WORDS": str(cut / "words")}), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+  client = subprocess.Popen(**where.command(["sh", "-c", f'echo $$ > run.pid; exec "{where.furb}" run --model scripted "the task"'], cut, {"WORDS": str(cut / "words")}), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
   for _ in range(600):
     if (cut / "started").exists(): break
     time.sleep(0.1)
@@ -147,7 +147,7 @@ def reached(base, where, see, made):
     if got[0] != code or any(word not in got[1] + got[2] for word in words): see(f"reached, {name}: exit {got[0]}, not {code} with {words}: {(got[1] + got[2])[-900:]!r}")
   def runs(work):
     """A run that goes on until somebody stops it, and the name that it gives itself."""
-    client = subprocess.Popen(**where.command([where.furb, "run", "--model", "scripted", "the task"], work, {"WORDS": str(work / "words")}), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    client = subprocess.Popen(**where.command([where.furb, "run", "--model", "scripted", "the task"], work, {"WORDS": str(work / "words")}), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     first = client.stderr.readline()
     for _ in range(300):
       if (work / "started").exists(): break

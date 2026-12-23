@@ -59,19 +59,24 @@ def missing(law):
     told += [f"{p.relative_to(ROOT)}:{n}: {row.strip()[:120]}" for p in where for n, row in enumerate(p.read_text().splitlines(), 1) if re.search(never, row)][:3]
   return told if case or at or never else ["it names no case, no line and nothing that must not exist"]
 
+def built(copy): return subprocess.run(["nice", "-n", "10", "cargo", "+1.100.1", "build", "-q", "-j", "6", "-p", "furb", "--config", "build.warnings='allow'"], cwd=copy, capture_output=True, text=True)
+
+def played(case, copy):
+  check, _, words = case.partition(" ")
+  return subprocess.run(["uv", "run", "-q", "--no-project", check, *words.split()], cwd=copy, capture_output=True, text=True)
+
 def planted(name, law, copy):
   """Whether the case of a law falls once its line is broken, in a copy of this tree that keeps its build."""
   [path] = holds(law, copy)
-  whole = path.read_text()
-  check, _, case = law["case"].partition(" ")
+  whole, case = path.read_text(), law["case"].partition(" ")[2]
   try:
     path.write_text(whole.replace(law["line"], law["instead"]))
-    if path.suffix == ".rs":
-      got = subprocess.run(["nice", "-n", "19", "cargo", "+1.100.1", "build", "-q", "-j", "4", "-p", "furb", "--config", "build.warnings='allow'"], cwd=copy, capture_output=True, text=True)
-      if got.returncode: return f"{name}: the planted fault does not build: {got.stderr[-400:]}"
-    got = subprocess.run(["uv", "run", "-q", "--no-project", check, case], cwd=copy, capture_output=True, text=True)
+    if path.suffix == ".rs" and (got := built(copy)).returncode: return f"{name}: the planted fault does not build: {got.stderr[-400:]}"
+    got = played(law["case"], copy)
     return "" if got.returncode and (case in got.stdout) else f"{name}: NOT SEEN by {law['case']}: {law['line']!r} became {law['instead']!r}. {(got.stdout + got.stderr)[-200:]}"
-  finally: path.write_text(whole)
+  finally:
+    path.write_text(whole)
+    if path.suffix == ".rs": built(copy)
 
 def main():
   whole, words = tomllib.loads(LIST.read_text()), [w for w in sys.argv[1:] if w not in ("--plant", "--whole")]
@@ -84,7 +89,10 @@ def main():
     copy = TMP / "furb-v2-lessons-plant"
     shutil.rmtree(copy, ignore_errors=True)
     subprocess.run(["cp", "-Rc" if sys.platform == "darwin" else "-R", str(ROOT), str(copy)], check=True)
-    try: wrong = [why for name, law in laws if (why := planted(name, law, copy))]
+    try:
+      if (got := built(copy)).returncode: sys.exit(f"this tree does not build: {got.stderr[-400:]}")
+      broken = {case for case in {law["case"] for _, law in laws} if played(case, copy).returncode}  # one that fails on the right text sees no fault
+      wrong = [f"{name}: {law['case']} fails with nothing planted, so it proves nothing" if law["case"] in broken else why for name, law in laws if law["case"] in broken or (why := planted(name, law, copy))]
     finally: shutil.rmtree(copy, ignore_errors=True)
     print("\n".join([*wrong, f"{len(laws)} lines were broken, {len(wrong)} of them unseen"]))
     return bool(wrong or not laws)
