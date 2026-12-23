@@ -1,7 +1,8 @@
 """gone: is all that a check started gone soon after the check, however it ended?
 
 A stop of a check left its daemon, its command and its folder alive for ever: a person stopped an agent, and seven daemons served on. So one check is stopped here and one is killed, each with a session that runs a
-command of ten minutes with another one that it left behind, and all of it must go, while a third check at work beside them keeps its own. The control is that third one, which never told check/after.py of its folder: once killed, what it started must be seen to stay."""
+command of ten minutes with another one that it left behind, and all of it must go, while a third check at work beside them keeps its own. The control is that third one, which never told check/after.py of its folder: once killed, what it started must be seen to stay.
+A check that was killed while git cloned into its folder left that folder, since what the check had started wrote there from elsewhere and the one try to take it away failed. So one more check leaves a folder that can be emptied only after a first try, and a process that works elsewhere and names it. Its control is an after.py that tries once."""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.gone]
@@ -22,6 +23,33 @@ s = kills.Session(pathlib.Path(sys.argv[2]), 1)
 s.start(); s.until("socket", 60, s.say); s.until("command", 60, (s.work / "begun").exists)
 print("up", flush=True); time.sleep(600)"""
 
+LATE = """import os, pathlib, subprocess, sys, time
+sys.path.insert(0, sys.argv[1]); import kills
+folder = pathlib.Path(sys.argv[2])
+if sys.argv[3] == "once": kills.ROOT = folder.parent / "tree"
+kills.goes(folder); (folder / "locked/in").mkdir(parents=True); (folder / "first").touch(); (folder / "locked").chmod(0)
+subprocess.Popen(["sh", "-c", 'while [ -e "$INTO/first" ]; do sleep .05; done; chmod 700 "$INTO/locked"'], cwd="/", env={**os.environ, "INTO": str(folder)}, start_new_session=True)
+one = subprocess.Popen(["sh", "-c", "sleep 602; :", str(folder / "clone")], cwd="/", start_new_session=True)
+print("up", one.pid, flush=True); time.sleep(600)"""
+
+def late(base):
+  """What is wrong with the end of a check whose folder does not go at the first try."""
+  text, again = (ROOT / "check/after.py").read_text(), "if not whole or not os.path.exists(folder): break"
+  if text.count(again) != 1: return "the place of the planted after.py is gone"
+  (base / "tree/check").mkdir(parents=True); (base / "tree/check/after.py").write_text(text.replace(again, "break"))
+  runs, pids = {name: subprocess.Popen([sys.executable, "-B", "-c", LATE, str(ROOT / "check"), str(base / name), name], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True) for name in ("again", "once")}, {}
+  try:
+    for name, one in runs.items(): pids[name] = int(one.stdout.readline().split()[1]); one.kill(); one.wait()
+    until = time.monotonic() + 30
+    while (base / "again").exists() or (base / "once/first").exists():
+      if time.monotonic() > until: return f"30 s after a check was killed its folder stands: {[one.name for one in (base / 'again').glob('*')]}"
+      time.sleep(0.05)
+    if subprocess.run(["ps", "-p", str(pids["again"])], stdout=subprocess.DEVNULL).returncode == 0: return "what works elsewhere and names the folder of a killed check lives on"
+    if not (base / "once").exists(): return "the control is not seen: an after.py that tries once took the folder away too"
+  finally:
+    for name in pids: (base / name / "locked").exists() and (base / name / "locked").chmod(0o700); over(str(base / name), True)
+    over(str(base / "tree"), True)
+
 def main():
   base, wrong = TMP / f"furb-gone/{os.getpid()}", []
   names = "stopped", "killed", "planted"
@@ -40,6 +68,7 @@ def main():
     took = time.monotonic() - began
     if len(lives(str(base / "planted"))) < 4: wrong.append("a check that still runs lost what it uses")
     runs["planted"].kill(); runs["planted"].wait()
+    if said := late(base): wrong.append(said)
     if not lives(str(base / "planted")): wrong.append("the control is not seen: a check that told nobody of its folder left nothing")
   finally:
     for one in runs.values(): one.kill()
