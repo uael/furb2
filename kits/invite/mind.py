@@ -1,4 +1,4 @@
-"""invite: people come in from their own machines, through ssh."""
+"""invite: people come in through ssh."""
 
 async def invite(who, *, may="speak"):
   """Let somebody in from his own machine: his name, then github:<name there> or his public key. may: read, speak or command."""

@@ -384,7 +384,7 @@ def retire(name):
 _offered = []
 
 def people():
-  """Who takes part, who is here, and what each may do."""
+  """Who is here, and what each may do."""
   return act("people")
 
 def allow(who, may):

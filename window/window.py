@@ -455,7 +455,7 @@ def line(said):
     case {"halted": now}: halted[:] = now
     case {"minds": now}:
       for name, about in now.items(): minds.setdefault(name, State()).update(about)
-    case {"commands": now}: me.commands = now
+    case {"commands": now}: me.commands = {**me.commands, **now}  # each mind tells its own
     case {"config": now}: me.config = now
     case {"seen": key, **got}:
       for kind, value in got.items(): seen[key]["got"] = seen[kind] = value
