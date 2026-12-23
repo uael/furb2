@@ -7,7 +7,7 @@ name nothing but an image that was already seen. Usage: see.py PATH [WIDTHxHEIGH
 import hashlib, os, re, shutil, struct, subprocess, sys, tempfile, time
 
 FOLDER = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'images')
-EDGE, HEAVY, KEPT = 1568, 3500000, 90 * 86400  # what Claude sees with no loss, its limit of 5 MB as base64, and the days that an image stays
+EDGE, KEPT = 1568, 90 * 86400  # what Claude sees with no loss, and the days that an image stays
 FRAMES = set(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}  # the parts of a jpeg that tell its size
 
 
@@ -33,6 +33,11 @@ def known(data):
   return None
 
 
+def light(data):
+  """Whether a request can hold many of them: 32 MB is all that Claude takes, and 5 MB of one as base64. A png that is heavier is a photo, so a jpeg shows the same."""
+  return len(data) <= (1000000 if known(data)[0] == 'png' else 3500000)
+
+
 def tools(path, crop, edge, made):
   """The commands that can make an image of a path, each a list of commands that follow each other."""
   wide, high, right, down = crop or (0, 0, 0, 0)
@@ -48,7 +53,7 @@ def tools(path, crop, edge, made):
 def made(path, crop, data):
   """The image as a model can take it. A png that stays heavy becomes a jpeg."""
   found = known(data)
-  if found and not crop and max(found[1:]) <= EDGE and len(data) <= HEAVY:
+  if found and not crop and max(found[1:]) <= EDGE and light(data):
     return data
   edge = min(EDGE, max(crop[:2] if crop else found[1:] if found else (EDGE,)))
   with tempfile.TemporaryDirectory() as folder:
@@ -59,7 +64,7 @@ def made(path, crop, data):
         if ran and os.path.exists(out):
           with open(out, 'rb') as file:
             got = file.read()
-          if len(got) <= HEAVY and known(got):
+          if known(got) and light(got):
             return got
           break
   if not found:
