@@ -3,6 +3,7 @@
 
 Run it with no argument, after a build of furb. It also runs the cases on copies with a planted fault, each of which must fail.
 Name cases to run those alone, with the faults that they see.
+With --real FILE a real model uses a server of the editor and searches the web, on the accounts that this furb.toml names.
 With --tck FOLDER it runs the official kit of the protocol, a clone of agentclientprotocol/acp-tck, in some 3 minutes. More words go to that kit.
 """
 # /// script
@@ -58,7 +59,7 @@ PLAYS = {
   'colour': ['x = await ask(str, "Which colour?", "@people")\nanswer(f"got {x}")'],
   'number': ['x = await ask(int, "How many?", "@people")\nanswer(f"got {x + 1}")'],
   'late': ['!answer("came late")'],
-  'server': ['seen = any("stub: 1 tool" in text for _, text in history)\nx = await (await mcp("stub")).tell()\nanswer(f"{seen} {x.strip()}")'],
+  'server': ['await kit("mcp")\nseen = any("stub: 1 tool" in text for _, text in history)\nx = await (await mcp("stub")).tell()\nanswer(f"{seen} {x.strip()}")', 'answer("no server")'],
   'slow': ['await bash("sleep 61.5")', 'answer("slept")'],
   'dies': ['await bash("sleep 2; echo once >> once")', 'answer("went on")'],
 }
@@ -452,21 +453,21 @@ def servers(place):
   assert one.ends('Use the server') == 'end_turn' and one.text() == 'True a secret of %d' % len(secret), one.text()
   other = one.call('session/new', cwd=place.work, mcpServers=[])['result']['sessionId']
   one.ends('Use the server', other)
-  assert 'no server is named stub' in json.dumps(one.updates('tool', other)), one.updates(id=other)
+  assert one.text(id=other) == 'no server' and 'no server is named stub' in json.dumps(one.updates('tool', other)), one.updates(id=other)
   two = place.editor()
   two.begins()
   two.id = id
   assert 'result' in two.call('session/load', sessionId=id, cwd=place.work, mcpServers=[stub])
   assert two.text('user_message') == 'Use the server' and two.text() == one.text(), (two.text('user_message'), two.text())
   assert two.ends('Use the server') == 'end_turn' and not two.text('user_message').count('/run'), two.text('user_message')
-  held = [os.path.join(folder, name) for folder, _, names in os.walk(os.path.join(place.base, 'h')) for name in names]
+  held = [os.path.join(folder, name) for folder, _, names in os.walk(os.path.join(place.base, 'h')) for name in names if os.path.isfile(os.path.join(folder, name))]
   [own] = [path for path in held if path.endswith('.mcp.json')]
   assert os.stat(own).st_mode & 0o777 == 0o600, oct(os.stat(own).st_mode)
   for path in held:
     with open(path, 'rb') as file:
       assert (secret.encode() in file.read()) == (path == own), path
   assert secret not in json.dumps(one.heard + two.heard)
-  gives = [line for line in two.updates('tool_call') if ' given' in line.get('title', '')]
+  gives = [line for line in two.updates('tool_call') if line.get('rawInput', {}).get('command', '').endswith(' given')]
   assert len(gives) == 1, gives  # that of the first editor: the same servers are given once
 
 
@@ -509,6 +510,27 @@ def conforms(program, tck, more):
     place.end()
 
 
+def real(program, settings):
+  """A real model finds the server of the editor by what it reads, and the web by its kit. The home is that of the person, where the tokens stand."""
+  place = Place(program)
+  try:
+    shutil.rmtree(os.path.join(place.work, '.furb'))
+    os.makedirs(os.path.join(place.base, 'h'))
+    shutil.copy(settings, os.path.join(place.base, 'h/furb.toml'))
+    place.env['HOME'] = os.path.expanduser('~')
+    place.put('stub.py', STUB)
+    one = place.editor()
+    one.begins()
+    stub = {'name': 'stub', 'command': sys.executable, 'args': [os.path.join(place.work, 'stub.py')], 'env': [{'name': 'STUB_SECRET', 'value': 'x' * 37}]}
+    one.id = one.call('session/new', cwd=place.work, mcpServers=[stub])['result']['sessionId']
+    for text, want in ('Which tool does the server stub have? Call it, and answer with its words alone.', 'a secret of 37'), ('Search the web for the Agent Client Protocol, and answer with the address of its own site alone.', 'agentclientprotocol'):
+      got = one.wait(lambda got, id=one.says(text): got.get('id') == id and 'method' not in got, 'answer of the model', limit=300)
+      print(text, '->', one.text()[-300:], flush=True)
+      assert got.get('result') == {'stopReason': 'end_turn'} and want in one.text(), got
+  finally:
+    place.end()
+
+
 def fails(case, program):
   place = Place(program)
   try:
@@ -523,6 +545,8 @@ def main(names):
   program, bad = os.path.join(HERE, 'editor.py'), 0
   if names[:1] == ['--tck']:
     return conforms(program, names[1], names[2:])
+  if names[:1] == ['--real']:
+    return real(program, os.path.abspath(names[1]))
   with open(program) as file:
     source = file.read()
   cases = [case for case in CASES if not names or case.__name__ in names]
