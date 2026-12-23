@@ -4,18 +4,23 @@ use crate::files::Places;
 use std::{fs, path::{Path, PathBuf}};
 
 pub(crate) fn real(places: &Places, cwd: &str, path: &str) -> PathBuf {
-  if let Some(rest) = path.strip_prefix("furb:") {
-    places.furb.join(rest)
-  } else if let Some(rest) = path.strip_prefix("$FURB_HOME/") {
-    places.kept.join(rest)
-  } else if path == "~" {
-    places.home.clone()
-  } else if let Some(rest) = path.strip_prefix("~/") {
-    places.home.join(rest)
-  } else if cwd == "." || cwd.is_empty() {
-    places.folder.join(path)
-  } else {
-    real(places, ".", cwd).join(path)
+  for (mark, root) in [("furb:", &places.furb), ("$FURB_HOME/", &places.kept), ("~/", &places.home)] {
+    if let Some(rest) = path.strip_prefix(mark) {
+      return root.join(rest);
+    }
+  }
+  match (path, cwd) {
+    ("~", _) => places.home.clone(),
+    (_, "." | "") => places.folder.join(path),
+    _ => real(places, ".", cwd).join(path),
+  }
+}
+
+pub(crate) fn short(home: &Path, path: &Path) -> String {
+  match path.strip_prefix(home) {
+    Ok(rest) if rest.as_os_str().is_empty() => "~".to_owned(),
+    Ok(rest) => format!("~/{}", rest.display()),
+    Err(_) => path.display().to_string(),
   }
 }
 
@@ -41,10 +46,7 @@ pub(crate) fn names(folder: &Path) -> Vec<String> {
 }
 
 fn fits(name: &str, pattern: &str) -> bool {
-  if name.starts_with('.') && !pattern.starts_with('.') {
-    return false;
-  }
-  starred(name, pattern)
+  (pattern.starts_with('.') || !name.starts_with('.')) && starred(name, pattern)
 }
 
 fn starred(name: &str, pattern: &str) -> bool {

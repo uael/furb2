@@ -45,15 +45,22 @@ WORK = {  # each kind of request, by the programs that it begins with
   "stopped": "a = bash('sleep 60')\nawait asyncio.sleep(0.2)\nstop(a.id); answer(1)", "supervisor": "await bash('sleep 1.5', ok=(0, 1)); answer(1)",
 }
 
-def state(db):
-  """What the store holds at one moment: the last row, what each request waits on, and each open call with its words, its state and its moment."""
-  db.execute("begin")
-  try:
-    head = db.execute("select coalesce(max(n), 0) from log").fetchone()[0]
-    waits = {agent: json.loads(said) for agent, said in db.execute("select agent, said from waits")}
-    calls = {(agent, name): (json.loads(said), state, at) for agent, name, said, state, at in db.execute("select call.agent, call.name, entry.said, call.state, entry.at from call join entry on entry.agent = call.agent and entry.row = call.row")}
-  finally: db.execute("rollback")
-  return head, waits, calls
+def state(place):
+  """What the logs of a session hold at one moment: what each request waits on, and each open call with its words, its state and its moment."""
+  waits, calls = {}, {}
+  for log in place.glob("*/log"):
+    agent = log.parent.name
+    try: db = sqlite3.connect(f"file:{log}?{'mode=ro' if log.with_name('log-wal').exists() else 'immutable=1'}", uri=True, timeout=10, isolation_level=None)
+    except sqlite3.OperationalError: continue  # it went as we looked
+    try:
+      db.execute("begin")
+      [(said, ended)] = db.execute("select waits, ended from life")
+      if ended: continue
+      waits[agent] = json.loads(said)
+      calls.update({(agent, name): (json.loads(said), state, at) for name, said, state, at in db.execute("select call.name, entry.said, call.state, entry.at from call join entry using (row)")})
+    except (sqlite3.OperationalError, ValueError): continue  # a log that only begins
+    finally: db.close()
+  return waits, calls
 
 def runs(job):
   """Whether somebody still brings a job to its end: its end stands, or its supervisor or a process of it lives. The daemon needs a moment to begin."""
@@ -66,12 +73,12 @@ def runs(job):
   return False
 
 class Judge:
-  def __init__(self, jobs): self.jobs, self.faults, self.seen, self.dead, self.old = jobs, collections.Counter(), collections.Counter(), {}, {}
+  def __init__(self, place): self.place, self.faults, self.seen, self.dead, self.old = place, collections.Counter(), collections.Counter(), {}, {}
 
   def law(self, holds, name, *seen):
     if not holds: self.faults[f"{name}: {' '.join(map(str, seen))[:400]}"] += 1
 
-  def look(self, head, waits, calls, up, now=None):
+  def look(self, waits, calls, up, now=None):
     """Judge one moment. up says since when a daemon serves the session, or nothing while none does."""
     now = now or time.time()
     self.seen["moments"] += 1
@@ -85,8 +92,10 @@ class Judge:
       self.law(0 < at <= now + 1, "since", key, "began at", at)
       if kind in ("bash", "reply"):
         who = "a supervisor"
-        if runs(self.jobs / key) or not up: self.dead.pop(key, None)
-        elif now - max(self.dead.setdefault(key, now), up) > 2: self.law(False, "who", key, words[0][:60], "is open, and nothing brings it to its end")
+        job = self.place / agent / "jobs" / name
+        if runs(job) or not up: self.dead.pop(key, None)
+        elif now - max(self.dead.setdefault(key, now), up) > (2 if (job / "claim").exists() else QUICK):  # until a supervisor claims it, the daemon moves it
+          self.law(False, "who", key, words[0][:60], "is open, and nothing brings it to its end")
       elif kind == "ask" and words[0][:1] == "@": who = "a person"
       elif kind == "ask":
         who, id = "an agent", name if words[0] == agent else key
@@ -99,7 +108,7 @@ class Judge:
 class Reader:
   """A client that reads along at the door, through each kill."""
   def __init__(self, play):
-    self.play, self.waits, self.halted, self.over, self.n = play, {}, [], False, 0
+    self.play, self.waits, self.halted, self.over = play, {}, [], False
     threading.Thread(target=self.live, daemon=True).start()
 
   def live(self):
@@ -107,14 +116,14 @@ class Reader:
       link, rest = socket.socket(socket.AF_UNIX), b""
       try:
         link.connect(str(self.play.place / "socket")); link.settimeout(0.5)
-        link.sendall(json.dumps({"who": "eve", "entries": 0, "last": 0}).encode() + b"\n")
+        link.sendall(json.dumps({"who": "eve", "entries": {}, "last": 0}).encode() + b"\n")
         while not self.over:
           try: got = link.recv(1 << 20)
           except socket.timeout: continue
           if not got: break
           *lines, rest = (rest + got).split(b"\n")
           for line in map(json.loads, lines):
-            self.waits.update(line.get("waits", {})); self.halted = line.get("halted", self.halted); self.n = line.get("entry", {}).get("n", self.n)
+            self.waits.update(line.get("waits", {})); self.halted = line.get("halted", self.halted)
       except OSError: time.sleep(0.01)
       finally: link.close()
 
@@ -137,15 +146,13 @@ def play(seconds, seed):
   s = Play("silent")
   script = s.folder / "h/kits/scripted/script.py"
   script.write_text(f"#!{sys.executable}\n{SCRIPT}")
-  judge, reader, up, over = Judge(s.place / "jobs"), Reader(s), [time.time()], []
+  judge, reader, up, over = Judge(s.place), Reader(s), [time.time()], []
   def watch():
-    db = sqlite3.connect(f"file:{s.place / 'log'}?mode=ro", uri=True, timeout=10, isolation_level=None)
     while not over:
       serving = up[0]
-      seen = state(db)
+      seen = state(s.place)
       if serving == up[0]: judge.look(*seen, serving)
       time.sleep(0.003)
-    db.close()
   watcher = threading.Thread(target=watch); watcher.start()
   try:
     end, n, names, hung = time.monotonic() + seconds, 0, [], []
@@ -159,7 +166,7 @@ def play(seconds, seed):
       elif hung or chance.random() < 0.1: s.send({"key": f"s{n}", "to": "", "stop": hung.pop() if hung else chance.choice(names)}); met["a stop"] += 1
       if kind == "supervisor":
         time.sleep(0.2)
-        for claim in (s.place / "jobs").glob("main.bash*/claim"):
+        for claim in (s.place / "main/jobs").glob("bash*/claim"):
           if (claim.parent / "end").exists(): continue
           try: os.kill(struct.unpack("<II", claim.read_bytes())[0], signal.SIGKILL); met["a supervisor dies"] += 1
           except (ProcessLookupError, struct.error): pass
@@ -169,7 +176,7 @@ def play(seconds, seed):
     clients(s, judge)
     limit = time.monotonic() + 90
     while time.monotonic() < limit:  # a person answers what he is asked and stops what hangs, and then all must end
-      waits, calls = state(sqlite3.connect(f"file:{s.place / 'log'}?mode=ro", uri=True, timeout=10, isolation_level=None))[1:]
+      waits, calls = state(s.place)
       for (agent, name), (said, *_) in calls.items():
         if said[0] == "ask" and said[2][0] == "@": s.send({"key": f"a {agent} {name}", "to": agent, "answer": name, "value": 3 if said[3] == "int" else "this"}, who="ada"); met["an answer"] += 1
       for id in [id for id in waits.get("main", {}) if any(said[0] == "reply" and said[1] == id and time.time() - at > 3 for said, _, at in calls.values())]: s.send({"key": f"e {id}", "to": "", "stop": id})
@@ -177,7 +184,7 @@ def play(seconds, seed):
       time.sleep(0.3)
     else: judge.law(False, "end", "after 90 s these still wait:", waits, [*calls])
     time.sleep(1)
-    waits = state(sqlite3.connect(f"file:{s.place / 'log'}?mode=ro", uri=True, isolation_level=None))[1]
+    waits = state(s.place)[0]
     judge.law(reader.waits == waits, "told", "the client was told", reader.waits, "and the store holds", waits)
     judge.law(not reader.halted, "end", "an agent cannot go on:", reader.halted)
   finally:
@@ -188,7 +195,7 @@ def play(seconds, seed):
 
 def control(folder):
   """Each fault in a moment that is made by hand."""
-  job = folder / "main.bash9"; job.mkdir(parents=True)
+  job = folder / "main/jobs/bash9"; job.mkdir(parents=True)
   for name in ("lock", "alive", "claim"): (job / name).touch()
   bash, now = (["bash", "ask1", "sleep 9", "", 600, "."], None, time.time()), time.time()
   cases = {
@@ -201,7 +208,7 @@ def control(folder):
   unseen = []
   for name, (waits, calls) in cases.items():
     judge = Judge(folder)
-    for later in 0, 1, 6, 9: judge.look(1, waits, calls, now, now + later)
+    for later in 0, 1, 6, 9: judge.look(waits, calls, now, now + later)
     if not judge.faults: unseen.append(name)
   shutil.rmtree(folder)
   return unseen, len(cases)

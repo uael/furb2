@@ -79,14 +79,10 @@ pub(crate) fn make(change: &Change) -> Outcome<Got> {
   let path = change.path.display().to_string();
   // Something else than furb can write here too, such as a command.
   if whole::put(&change.path, change.text.as_bytes(), change.before.as_deref(), &change.after).map_err(|why| format!("{path}: {why}"))? {
-    Ok(made(change))
+    Ok(Got { value: json!(change.text.len()), seen: vec![(path, change.after.clone())] })
   } else {
     Err(format!("{path} changed while it was written: read it again"))
   }
-}
-
-pub(crate) fn made(change: &Change) -> Got {
-  Got { value: json!(change.text.len()), seen: vec![(change.path.display().to_string(), change.after.clone())] }
 }
 
 pub(crate) fn stands(path: &Path, before: Option<&str>, after: &str) -> Outcome<bool> {

@@ -12,7 +12,7 @@ const WALK: usize = 20_000;
 /// The name of what is seen, with its value.
 pub(crate) fn look(places: &Places, config: &Config, look: Look) -> (&'static str, Value) {
   match look {
-    Look::Files { patterns, most } => {
+    Look::Files(patterns, most) => {
       let wanted = Wanted { patterns, known: HashMap::new(), most, cwd: ".".to_owned() };
       ("files", files::find(places, &wanted).value)
     }
@@ -98,7 +98,7 @@ mod tests {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     assert_eq!(paths(root, "LOOK"), ["src/look.rs"]);
     let found = paths(root, "s");
-    assert!(found.iter().position(|path| path == "src/session.rs") < found.iter().position(|path| path == "src/session/agents.rs"), "{found:?}");
+    assert!(found.iter().position(|path| path == "src/session.rs") < found.iter().position(|path| path == "src/session/stream.rs"), "{found:?}");
     assert_eq!(paths(root, "target"), [""; 0]);
   }
 }

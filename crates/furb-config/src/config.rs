@@ -465,8 +465,13 @@ impl Config {
     self.value(key).and_then(Value::as_str).unwrap_or_default()
   }
 
+  /// The setting that turns a kit on. Each reply and each turn looks here, so it makes no text of the key.
+  fn turned(&self, kit: &str) -> Option<&Key> {
+    self.keys.iter().find(|one| one.one.key.strip_prefix("kits.").and_then(|key| key.strip_suffix(".on")) == Some(kit))
+  }
+
   pub(crate) fn runs(&self, kit: &str) -> bool {
-    self.value(&on(kit)).and_then(Value::as_bool).unwrap_or(false)
+    self.turned(kit).is_some_and(|key| key.value == true)
   }
 
   pub(crate) fn kit(&self, name: &str) -> Option<&Kit> {
@@ -501,13 +506,21 @@ impl Config {
 
   /// The models that a kit answers for: those that its manifest names, and those of the services that its settings name.
   fn answered(&self, kit: &Kit) -> Vec<String> {
-    let named = self.value(&kit.names).and_then(Value::as_array).into_iter().flatten();
-    let named = named.filter_map(|one| Some(format!("{}/*", one.get("name")?.as_str()?))).filter(|one| !kit.models.contains(one));
+    let named = self.services(kit).map(|name| format!("{name}/*")).filter(|one| !kit.models.contains(one));
     kit.models.iter().cloned().chain(named).collect()
   }
 
+  /// The services that the settings of a kit name.
+  fn services(&self, kit: &Kit) -> impl Iterator<Item = &str> {
+    self.value(&kit.names).and_then(Value::as_array).into_iter().flatten().filter_map(|one| one.get("name")?.as_str())
+  }
+
+  fn answers(&self, kit: &Kit, model: &str) -> bool {
+    kit.models.iter().any(|one| names(one, model)) || self.services(kit).any(|name| model.strip_prefix(name).is_some_and(|rest| rest.starts_with('/')))
+  }
+
   pub(crate) fn takes(&self, model: &str) -> Outcome<&Kit> {
-    let kit = self.running().find(|kit| self.answered(kit).iter().any(|one| names(one, model)));
+    let kit = self.running().find(|kit| self.answers(kit, model));
     let models = || self.running().flat_map(|kit| self.answered(kit)).collect::<Vec<_>>();
     kit.ok_or_else(|| format!("no kit that is on answers for the model {}", other(model, &models())))
   }
@@ -541,7 +554,7 @@ impl Config {
 
   pub(crate) fn wanted(&self, name: &str) -> Outcome<&Kit> {
     let kit = self.kit(name).ok_or_else(|| self.unknown(&on(name)))?;
-    match self.key(&on(name)) {
+    match self.turned(name) {
       Some(Key { value: Value::Bool(false), from: Some((file, line)), .. }) => Err(format!("the kit {name} is turned off in {file}:{line}")),
       Some(Key { value: Value::Bool(false), why: Some(why), .. }) => Err(format!("the kit {name} is {why}")),
       _ => Ok(kit),
@@ -553,7 +566,7 @@ impl Config {
   pub(crate) fn trusts(&self, name: &str) -> Outcome<&Kit> {
     let kit = self.wanted(name)?;
     let own = [&self.shipped.root, &self.shipped.home].into_iter().any(|place| kit.folder.starts_with(place.join("kits")));
-    if own || self.key(&on(name)).is_some_and(|key| (PART..LINE).contains(&key.rank)) {
+    if own || self.turned(name).is_some_and(|key| (PART..LINE).contains(&key.rank)) {
       return Ok(kit);
     }
     Err(format!("the kit {name} came with this folder, so it starts no program on your machine until you turn it on for this folder: /config kits.{name}.on true place=here"))

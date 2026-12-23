@@ -1,7 +1,7 @@
 """A wait on what runs is asked about after a while, each time later, and a wait on a person never."""
 PROGRAMS = ["await bash('a listener')", "await asyncio.sleep(9000)"]
 PLANTS = [
-  ("a long wait is told to nobody", "    p.unread, p.asked = True, now\n", "    p.asked = now\n"),
+  ("a long wait is told to nobody", "    p.unread, p.now, p.asked = True, True, now\n", "    p.asked = now\n"),
   ("a person who thinks is no reason to wait", ' or a.id.startswith("ask")', ""),
   ("a wait that is right is asked about for ever", "* 2 ** min(max(p.idle - 1, 0), 3)", ""),
   ("a program that sleeps for hours is no wait", "if on or any(not one[2].cancelled() for one in loop().timers)", "if on"),

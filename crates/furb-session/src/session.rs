@@ -1,17 +1,19 @@
 //! session: one agent on its log. It takes one thing that ended at a time, keeps it in the log, and says what must follow. It opens no other
 //! log and knows no other agent: a word to one goes out as a line of a client, and what comes of it comes back to the call.
-use crate::{Fault, Result, call::{self, Call}, client::{News, refused, text}, disk::Held, work::{Done, Made, Opened, Snapshot, Task, prints}};
+use crate::{Fault, Result, call::{self, Call}, client::{News, refused, text}, disk::Held, people::needs, work::{Done, Made, Opened, Snapshot, Task, prints}};
 use furb_agent::{Interpreter, Said, Sandbox, Stopped};
 use furb_config::{Config, Known, Run, Shipped, Texts, near, renewal};
 use furb_log::{Event, Log, Open, PAGE, Pages, Rest, STOP, Step, kind};
 use furb_machine::{files::{Basis, Got, Outcome, Places}, job::{self, Spec}};
+use furb_protocol::May;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json, value::RawValue};
-use std::{borrow::Cow, collections::{BTreeMap, VecDeque}, mem, path::PathBuf, rc::Rc, sync::Arc};
+use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, VecDeque}, mem, path::PathBuf, rc::Rc, sync::Arc};
 
 mod back;
 mod past;
 mod stream;
+use stream::LOST;
 
 /// After so many events the pages of a sandbox are saved, so a start plays at most so many again.
 const EVERY: u32 = 32;
@@ -38,6 +40,8 @@ pub(crate) enum Want {
   Say { call: String, who: String, line: Value },
   /// A question of a call that must be taken back from whom it went to.
   TakeBack { call: String, to: String },
+  /// Whether this person takes part, since a question to nobody would wait for ever.
+  Known { call: String, to: String },
   /// Look at the files of the settings, then tell one or change it.
   Set(String, call::Setting),
   /// The texts and the settings of all must be read again, for a call.
@@ -99,7 +103,9 @@ pub(crate) struct Session {
   queue: VecDeque<(Event, u8)>,
   /// How often the event of this step was cut before.
   cuts: u8,
-  at: f64,
+  /// Who may do less since the step began that runs now.
+  lost: Vec<(String, May)>,
+  pub(crate) at: f64,
   clock: Option<f64>,
   /// Each client that waits for an answer, with the key of its question and the name that the question has here.
   asked: Vec<(u64, String, String)>,
@@ -173,7 +179,7 @@ impl Session {
     let mut session = Self {
       name: name.to_owned(), also: format!("\"agent\":{},", json!(name)), known: known(&log)?, works: News::new(log.works()?), commands: News::new(log.commands()?.map_or(Ok(Value::Null), |said| serde_json::from_str(&said))?), news: 1,
       born: log.place(&life.made, |row, _| row)?, log, home, held: Held::new(folder.join("log")), folder, row, at, streams: BTreeMap::new(),
-      made: life.made, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, halted: None, freed: None, open: BTreeMap::new(), wants: Vec::new(), life: None, queue: VecDeque::new(), cuts: 0, asked: Vec::new(),
+      made: life.made, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, halted: None, freed: None, open: BTreeMap::new(), wants: Vec::new(), life: None, queue: VecDeque::new(), cuts: 0, lost: Vec::new(), asked: Vec::new(),
     };
     for call in session.log.open_calls()? {
       session.start(call)?;
@@ -224,11 +230,20 @@ impl Session {
       return Ok(());
     }
     let home = Rc::clone(&self.home);
-    for (key, words) in home.config.changes(&mut self.known) {
-      self.queue.push_back((said(&words), 0));
-      let kit = key.strip_prefix("kits.").and_then(|key| key.strip_suffix(".on")).filter(|kit| !home.config.runs(kit));
-      if let Some(kit) = kit && self.life.as_ref().is_some_and(|life| life.texts.kits.iter().any(|(name, ..)| name == kit)) {
-        self.give(&json!(["kit", kit, null]))?;
+    let changes = home.config.changes(&mut self.known);
+    // One that an agent loaded by hand was off before, so `off` in a file changes no value, and it goes all the same.
+    let off = |kit: &str| home.config.wanted(kit).is_err() || changes.iter().any(|(key, _)| key.strip_prefix("kits.").and_then(|key| key.strip_suffix(".on")) == Some(kit)) && !home.config.runs(kit);
+    let gone: Vec<String> = self.life.iter().flat_map(|life| &life.texts.kits).map(|(name, ..)| name).filter(|name| off(name)).cloned().collect();
+    let some = !changes.is_empty();
+    self.queue.extend(changes.iter().map(|(_, words)| (said(words), 0)));
+    for kit in gone {
+      self.give(&json!(["kit", kit, null]))?;
+    }
+    if some {
+      // What was turned off writes no more, also when it was asked before.
+      let asked: Vec<(String, String)> = self.open.iter().filter_map(|(call, said)| if let Ok(Call::Reply(one)) = Call::of(said) { Some((call.clone(), home.config.takes(&one.model).err()?)) } else { None }).collect();
+      for (call, why) in asked {
+        self.cut(&call, why)?;
       }
     }
     self.renew().map(drop)
@@ -501,6 +516,11 @@ impl Session {
   /// Take one step, when the agent rests and has something to hear.
   pub(crate) fn due(&mut self, now: f64) -> Result<()> {
     let late = self.clock.is_some_and(|due| due <= now);
+    if self.rests() {
+      for (who, may) in mem::take(&mut self.lost) {
+        self.lose(&who, may)?;
+      }
+    }
     if self.ended() || !self.rests() || self.returns()? || self.halted.is_some() || self.queue.is_empty() && !late {
       return Ok(());
     }
@@ -574,25 +594,32 @@ impl Session {
     }
   }
 
+  /// Tell each of these clients whose words still wait why they are not taken. What furb itself brings waits on.
+  pub(crate) fn refuse(&mut self, why: &str, whose: impl Fn(u64) -> bool) {
+    for (event, cuts) in mem::take(&mut self.queue) {
+      if event.client.as_ref().is_some_and(|(client, _)| whose(*client)) { self.tell(&event, Err(why.to_owned())) } else { self.queue.push_back((event, cuts)) }
+    }
+  }
+
   /// The agent cannot go on. One whose creation failed leaves nothing, but the one that nobody asked for.
   fn fails(&mut self, why: &str) -> Result<()> {
     if self.born.is_none() && self.made != BORN {
       self.stand = Stand::Gone;
     }
     (self.halted, self.life) = (Some(why.to_owned()), None);
-    let (waits, rest): (VecDeque<_>, VecDeque<_>) = mem::take(&mut self.queue).into_iter().partition(|(event, _)| event.client.is_some());
-    self.queue = rest;
-    for (event, _) in waits {
-      self.tell(&event, Err(format!("{} cannot go on: {why}", self.name)));
-    }
+    self.refuse(&format!("{} cannot go on: {why}", self.name), |_| true);
     self.answered()
   }
 
-  /// The world ended a call. The agent hears so, unless it gave the call up.
+  /// The world ended a call. The agent hears so, unless it gave the call up. What a reply spent until then counts in any case.
   fn finished(&mut self, call: &str, got: Outcome<Got>) -> Result<()> {
     if self.log.stopped(call)? {
-      self.settle(call)
+      let Ok(got) = got else { return self.settle(call) };
+      self.open.remove(call);
+      self.log.stop(call, &text(&("done", call, got.value)))?;
+      self.know().map(drop)
     } else if self.open.contains_key(call) {
+      let got = if self.lost(call, true)? { Err(LOST.to_owned()) } else { got };
       self.bring(call, got, None)
     } else {
       Ok(())
@@ -797,7 +824,7 @@ impl Session {
           return self.settle(&call);
         }
         job::stop(&folder).map_err(Fault::at(&folder))?;
-        Task::Job { call, folder, reply: false }
+        Task::Job { reply: self.open.get(&call).is_some_and(|said| kind(said) == "reply"), call, folder }
       }
       Ok(Call::Bash(one)) => {
         let spec = Spec { program: ["bash", "-o", "pipefail", "-c", &one.command].map(str::to_owned).to_vec(), cwd: places.real(".", &one.cwd), env: Vec::new(), timeout: one.timeout, apart: false };
@@ -823,7 +850,9 @@ impl Session {
       Ok(Call::Ask(one)) => return self.ask(call, one, stopped),
       Ok(Call::Talk(call::Talk { to, mut line, .. })) => {
         line.insert("to".to_owned(), json!(to));
-        self.speak(call, self.name.clone(), Value::Object(line));
+        // A person who has it said by a command stays who says it, so nobody gets more by asking an agent for it.
+        let who = if line.contains_key("command") { self.author(&call)? } else { self.name.clone() };
+        self.speak(call, who, Value::Object(line));
         return Ok(());
       }
       Ok(Call::Say(one)) => return self.say(call, &one),
@@ -869,7 +898,9 @@ impl Session {
     }
     if stopped {
       self.wants.push(Want::TakeBack { call, to: one.to });
-    } else if !one.to.starts_with('@') {
+    } else if one.to.starts_with('@') {
+      self.wants.push(Want::Known { call, to: one.to });
+    } else {
       self.speak(call, self.name.clone(), json!({"to": one.to, "ask": one.text, "answer_type": one.answer_type, "first_programs": one.first_programs}));
     }
     Ok(())
@@ -889,13 +920,62 @@ impl Session {
     self.receive(Event { key: Some(format!("stop {call}")), settles: vec![call], ..said })
   }
 
+  /// The person whose command made a call, or the agent itself.
+  fn author(&self, name: &str) -> Result<String> {
+    let row = self.open.get(name).and_then(|said| call::by(said)?.strip_prefix("command")?.parse().ok());
+    Ok(row.map(|row| self.log.author(row)).transpose()?.flatten().unwrap_or_else(|| self.name.clone()))
+  }
+
+  /// Each ask and each command of which something goes on here, by its name.
+  fn busy(&self) -> Result<BTreeSet<String>> {
+    let waits: Map<String, Value> = serde_json::from_str(&self.waits.now)?;
+    let by = self.open.values().filter_map(|said| call::by(said)).filter(|name| name.starts_with("command") || name.starts_with("ask"));
+    Ok(waits.into_iter().map(|(call, _)| call).chain(by).collect())
+  }
+
+  /// End all that goes on here, and name it.
+  pub(crate) fn stops(&mut self) -> Result<BTreeSet<String>> {
+    let busy = self.busy()?;
+    for name in &busy {
+      self.receive(said(&("stop", name)))?;
+    }
+    Ok(busy)
+  }
+
+  /// End what somebody may not do any more: what he said and no step took, what his asks and his commands still do, and each question that
+  /// waits for him.
+  pub(crate) fn lose(&mut self, who: &str, may: May) -> Result<()> {
+    if !self.rests() {
+      // The step that runs now can take something of his.
+      self.lost.push((who.to_owned(), may));
+    }
+    for (event, cuts) in mem::take(&mut self.queue) {
+      let needs = needs(&event.said);
+      let his = event.key.as_ref().and_then(|key| key.strip_prefix(who)).is_some_and(|key| key.starts_with(' '));
+      if his && may < needs { self.tell(&event, Err(format!("{who} may not {} here any more", needs.word()))) } else { self.queue.push_back((event, cuts)) }
+    }
+    let asked = |said: &str| may < May::Speak && matches!(Call::of(said), Ok(Call::Ask(one)) if one.to == who);
+    let sent: Vec<String> = self.open.iter().filter(|(_, said)| asked(said)).map(|(name, _)| name.clone()).collect();
+    for name in sent {
+      self.end(&name, Err(format!("{who} may not answer any more: ask somebody else")))?;
+    }
+    for name in self.busy()? {
+      let row = name.trim_start_matches(|sign: char| sign.is_ascii_alphabetic()).parse().unwrap_or(0);
+      let Some(told) = self.log.said(row)? else { continue };
+      let by = if kind(&told) == "ask" { self.log.heard(&name)?.map(|(_, by)| by) } else { self.log.author(row)? };
+      if by.as_deref() == Some(who) && may < needs(&told) {
+        self.receive(said(&("stop", name)))?;
+      }
+    }
+    Ok(())
+  }
+
   /// Words to another agent, in the name of the person whose command said them, when it was one. Words to people stand in the log alone.
   fn say(&mut self, call: String, one: &call::Say) -> Result<()> {
     if one.to.is_empty() || one.to.starts_with('@') || one.to == self.name {
       return self.settle(&call);
     }
-    let row = self.open.get(&call).and_then(|said| call::by(said)?.strip_prefix("command")?.parse().ok());
-    let who = row.map(|row| self.log.author(row)).transpose()?.flatten().unwrap_or_else(|| self.name.clone());
+    let who = self.author(&call)?;
     self.speak(call, who, json!({"to": one.to, "say": one.text, "about": one.about}));
     Ok(())
   }
@@ -919,6 +999,13 @@ impl Session {
       self.end(call, got)?;
     }
     Ok(true)
+  }
+
+  /// End a reply that still runs, and tell the agent why. What it ran stands.
+  fn cut(&mut self, call: &str, why: String) -> Result<()> {
+    let folder = self.job(call);
+    job::stop(&folder).map_err(Fault::at(&folder))?;
+    self.end(call, Err(why))
   }
 
   /// End a call that the agent gave up. A job stays open until nothing of it runs, and one that has no folder yet never starts. A question to

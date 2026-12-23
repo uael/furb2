@@ -19,6 +19,26 @@
 //! of furb and in furb itself. Of two with one name, the first of these places wins.
 //!
 //! A secret never stands in a setting. Its value names the file, the variable or the keychain that holds it.
+//!
+//! # The words of this page
+//!
+//! - `furb.toml` holds values that a person chose. `kit.toml` stands in the folder of a kit and says what the kit is: its program, the models
+//!   that it answers for, and each setting that it adds, with its type and its default. So a line `kits.<name>.<setting>` of a `furb.toml` can
+//!   only set what the `kit.toml` of that kit declares.
+//! - A part `models."opus*"` is a table of a `furb.toml` whose name is a pattern of models. This one gives a setting of the kit `web` another
+//!   value for each model whose name begins with `opus`:
+//!
+//!   ```toml
+//!   [kits.web]
+//!   results = 10
+//!
+//!   [models."opus*".kits.web]
+//!   results = 30
+//!   ```
+//! - [`Places`] of `furb-machine` says which folders a path can begin in: that of the session, the home of the person, and those of furb.
+//! - [`Outcome`] of `furb-machine` is a value, or why there is none, in words for who asked. A [`Fault`] says that furb itself cannot go on.
+//! - [`Known`] is what a session was told of its settings until now. It is empty for a new session. The caller keeps it, so that a wrong line
+//!   can fall back on it and [`Config::changes`] tells only what is new.
 
 use furb_machine::files::{Outcome, Places};
 use serde_json::Value;
@@ -90,7 +110,8 @@ pub struct Wish {
 /// The value of each setting as the log of a session last said it, with the file and the line that gave it.
 pub type Known = BTreeMap<String, (Value, Option<(String, usize)>)>;
 
-/// What tells a file from the same one after a change: when it changed, its size and its place on the disk. Nothing when none stands there.
+/// How a file stood when it was looked at: when it changed, its size and its place on the disk, or nothing when none stood there. Two marks of
+/// one path that differ say that the file changed in between, with no need to read it.
 pub type Mark = Option<(i64, i64, u64, u64)>;
 
 /// The code of a kit for an agent: the name of the kit, the code, and the settings of the kit.
