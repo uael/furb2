@@ -1,0 +1,385 @@
+#!/usr/bin/env python3
+"""Turns an ask of an agent into a reply of a model of a ChatGPT subscription: it reads ask.json and writes JSON lines, text, waits, and done at
+the end. A model is named codex/<model>, and an effort can follow. The same turns always give the same bytes, so OpenAI reads them from its cache.
+
+  codex.py login FILE            signs in with the browser of this machine
+  codex.py login FILE --device   gives a code that a person enters in any browser
+
+The sign-in stands in one file with a lock beside it, in the form of furb-land, so both can use one and neither takes the token of the other.
+The file can also be the auth.json of the program codex, and then only that program renews it.
+
+What the model thought before a reply goes back to it with that reply. It stands in a file whose name is the digest of the model and of all
+that came before, so a past that a compaction changed finds none.
+
+What fails has a class, and its words begin with it. A `limit` waits for its reset. `busy`, `no network` and `hangs` are asked again, later
+each time. The others end the ask, and stderr says why: `too long`, `cut` in the middle of the reply, `refused`, and `needs a person`."""
+import base64, contextlib, fcntl, hashlib, http.client, http.server, itertools, json, os, queue, re, secrets, sys, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
+
+STAND_IN = os.environ.get('FURB_OPENAI_URL')
+API, AUTH = (STAND_IN or 'https://chatgpt.com') + '/backend-api/codex', STAND_IN or 'https://auth.openai.com'
+CLIENT, VERSION, PORT = 'app_EMoamEEZ73f0CkXaXp7hrann', '0.179.0', 1455  # those that OpenAI gave to the program codex
+AGAIN = 'limit', 'busy', 'no network', 'hangs'  # what a later try can cure
+STATE = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'codex')
+HEAD = re.compile(r'^#(?=@|(ask|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)  # a line in a text that would stand there as its own turn
+SIGN = 'Sign in with the command /codex'
+CODES = {'context_length_exceeded': 'too long', 'usage_limit_reached': 'limit', 'invalid_prompt': 'refused', 'cyber_policy': 'refused'}
+STATUS = {401: 'needs a person', 402: 'needs a person', 403: 'needs a person', 404: 'needs a person', 413: 'too long', 429: 'busy'}
+
+
+def say(**line):
+  print(json.dumps(line), flush=True)
+
+
+class Fault(Exception):
+  """The class of what went wrong, then why, then when a limit ends, in seconds since the epoch."""
+
+
+def load(path):
+  try:
+    with open(path) as file:
+      return json.load(file)
+  except (OSError, ValueError):
+    return {}
+
+
+def save(path, value):
+  os.makedirs(os.path.dirname(path), exist_ok=True)
+  part = '%s.%d' % (path, os.getpid())
+  with open(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w') as file:
+    json.dump(value, file)
+  os.replace(part, path)
+
+
+# The sign-in.
+
+def claims(token):
+  part = token.split('.')[1]
+  return json.loads(base64.urlsafe_b64decode(part + '=' * (-len(part) % 4)))
+
+
+def account(token):
+  return claims(token)['https://api.openai.com/auth']['chatgpt_account_id']
+
+
+def signed(path):
+  """The sign-in of a file, also when it is the auth.json of the program codex, which alone renews that one."""
+  held = load(path)
+  try:
+    access = held['tokens']['access_token']
+    return {'access': access, 'expires': claims(access)['exp'] * 1000, 'account': account(access)}
+  except (KeyError, IndexError, TypeError, ValueError):
+    return held if 'access' in held else {}
+
+
+def token(**fields):
+  """What OpenAI gives for a code or for what renews a sign-in."""
+  request = urllib.request.Request(AUTH + '/oauth/token', urllib.parse.urlencode(dict(fields, client_id=CLIENT)).encode())
+  with urllib.request.urlopen(request, timeout=20) as answer:
+    got = json.load(answer)
+  return {'access': got['access_token'], 'refresh': got.get('refresh_token') or fields.get('refresh_token'),
+    'expires': int(time.time() + got['expires_in']) * 1000, 'account': account(got['access_token'])}
+
+
+@contextlib.contextmanager
+def alone(path):
+  os.makedirs(os.path.dirname(path), exist_ok=True)
+  with open(os.path.splitext(path)[0] + '.lock', 'a') as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    yield
+
+
+def credential(path, refused=None):
+  """The sign-in that serves now. One that ended, or that OpenAI refused, is renewed by one process, and the others take what it got."""
+  serves = lambda one: one and one['expires'] / 1000 > time.time() + 60 and one['access'] != refused
+  held = signed(path)
+  if serves(held):
+    return held
+  if not held:
+    raise Fault('needs a person', 'nobody is signed in to Codex. ' + SIGN)
+  with alone(path):
+    held = signed(path)
+    if serves(held):
+      return held
+    if not held.get('refresh'):
+      raise Fault('needs a person', 'the login of Codex has ended. ' + SIGN)
+    try:
+      held = token(grant_type='refresh_token', refresh_token=held['refresh'])
+    except urllib.error.HTTPError as no:
+      if no.code in (400, 401, 403):
+        raise Fault('needs a person', 'OpenAI does not renew the login of Codex (%d). %s' % (no.code, SIGN))
+      raise Fault('busy', 'OpenAI does not renew the login of Codex now (%d)' % no.code)
+    save(path, held)
+    return held
+
+
+def by_browser():
+  """The code of a sign-in in the browser of this machine, what proves it, and the address that it names."""
+  proof, state, found = secrets.token_urlsafe(64), secrets.token_urlsafe(24), []
+  back = 'http://localhost:%d/auth/callback' % PORT
+
+  class Back(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *_):
+      pass
+
+    def do_GET(self):
+      path, _, words = self.path.partition('?')
+      words = dict(urllib.parse.parse_qsl(words))
+      right = path == '/auth/callback' and words.get('state') == state
+      if right:
+        found.append(words)
+      self.send_response(200 if right else 404)
+      self.end_headers()
+      self.wfile.write(b'You can close this page and go back to furb.' if right else b'This is no answer to the sign-in that furb began.')
+
+  try:
+    server = http.server.HTTPServer(('127.0.0.1', PORT), Back)
+  except OSError:
+    raise Fault('needs a person', 'another sign-in runs on port %d. End it, or say /codex device=yes' % PORT)
+  challenge = base64.urlsafe_b64encode(hashlib.sha256(proof.encode()).digest()).rstrip(b'=').decode()
+  url = AUTH + '/oauth/authorize?' + urllib.parse.urlencode({'response_type': 'code', 'client_id': CLIENT, 'redirect_uri': back, 'scope': 'openid profile email offline_access',
+    'code_challenge': challenge, 'code_challenge_method': 'S256', 'state': state, 'id_token_add_organizations': 'true', 'codex_cli_simplified_flow': 'true', 'originator': 'furb'})
+  print('Sign in to ChatGPT in the browser. When it does not open, take this address:\n' + url, flush=True)
+  STAND_IN or webbrowser.open(url)
+  while not found:
+    server.handle_request()
+  if 'code' not in found[0]:
+    raise Fault('needs a person', 'OpenAI refused the sign-in: %s' % (found[0].get('error_description') or found[0].get('error')))
+  return found[0]['code'], proof, back
+
+
+def posted(path, body):
+  request = urllib.request.Request(AUTH + '/api/accounts/deviceauth/' + path, json.dumps(body).encode(), {'Content-Type': 'application/json'})
+  with urllib.request.urlopen(request, timeout=20) as answer:
+    return json.load(answer)
+
+
+def by_device():
+  """The same with a code that a person enters in any browser."""
+  try:
+    given = posted('usercode', {'client_id': CLIENT})
+  except urllib.error.HTTPError as no:
+    raise Fault('needs a person', 'OpenAI gives no code (%d). Turn on device codes for Codex in the security settings of ChatGPT, or say /codex' % no.code)
+  code, until = given.get('user_code') or given['usercode'], time.time() + 900
+  print('Open %s/codex/device in any browser and enter %s' % (AUTH, code), flush=True)
+  while time.time() < until:
+    try:
+      got = posted('token', {'device_auth_id': given['device_auth_id'], 'user_code': code})
+      return got['authorization_code'], got['code_verifier'], AUTH + '/deviceauth/callback'
+    except urllib.error.HTTPError as no:
+      if no.code not in (403, 404):  # so OpenAI says that nobody entered it yet
+        raise
+    time.sleep(max(1, int(given.get('interval') or 5)))
+  raise Fault('needs a person', 'nobody entered the code within 15 minutes')
+
+
+def login(path, device):
+  code, proof, back = by_device() if device else by_browser()
+  held = token(grant_type='authorization_code', code=code, code_verifier=proof, redirect_uri=back)
+  with alone(path):
+    save(path, held)
+  print('Signed in. Its models: ' + ', '.join('codex/' + one for one in known(held, fresh=True)))
+
+
+# The models and the limits.
+
+def heads(held):
+  return {'Authorization': 'Bearer ' + held['access'], 'chatgpt-account-id': held['account'], 'originator': 'furb', 'User-Agent': 'furb/2'}
+
+
+def known(held, fresh=False):
+  """The models of the account with how much each reads, as they were at most a day ago."""
+  path = os.path.join(STATE, 'models.json')
+  kept = load(path)
+  if not fresh and kept.get('account') == held['account'] and time.time() - kept['at'] < 86400:
+    return kept['models']
+  with urllib.request.urlopen(urllib.request.Request(API + '/models?client_version=' + VERSION, headers=heads(held)), timeout=20) as answer:
+    models = {one['slug']: (one.get('context_window') or one.get('max_context_window') or 0) * (one.get('effective_context_window_percent') or 95) // 100
+      for one in json.load(answer)['models'] if one.get('visibility') == 'list'}
+  save(path, {'account': held['account'], 'at': time.time(), 'models': models})
+  folder = os.path.join(STATE, 'thoughts')
+  for one in os.scandir(folder) if os.path.isdir(folder) else ():  # once a day, what a month did not renew goes
+    if time.time() - one.stat().st_mtime > 30 * 86400:
+      os.remove(one.path)
+  return models
+
+
+def window(name, held):
+  """How much the model reads at most. A reply that came stands without it."""
+  try:
+    return known(held).get(name) or None
+  except (OSError, http.client.HTTPException, ValueError, KeyError):
+    return None
+
+
+def limits(headers):
+  """Keep how much of each limit is used, which each answer says, for the window."""
+  windows = {}
+  for which in 'primary', 'secondary':
+    used, minutes, resets, after = (headers.get('x-codex-%s-%s' % (which, key)) for key in ('used-percent', 'window-minutes', 'reset-at', 'reset-after-seconds'))
+    if used and int(minutes or 0) and (resets or after):  # a plan with one limit names the other with 0 minutes
+      windows[minutes] = float(used) / 100, float(resets or time.time() + float(after))
+  if windows:
+    save(os.path.join(STATE, 'limits.json'), {'windows': windows})
+
+
+def refusal(status, said):
+  """What an error of the API means."""
+  try:
+    error = json.loads(said)
+    error = error.get('error') or error.get('detail') or error
+  except (ValueError, AttributeError):
+    error = said.strip()[:300]
+  error = error if isinstance(error, dict) else {'message': str(error)}
+  code, why = error.get('code') or error.get('type') or '', error.get('message') or json.dumps(error)
+  until = error.get('resets_at') or error.get('resets_in_seconds') and time.time() + error['resets_in_seconds'] or 0
+  kind = CODES.get(code) or ('limit' if until else 'too long' if re.search('context window|context length', why) else STATUS.get(status) or ('busy' if status >= 500 else 'refused'))
+  return Fault(kind, '%s (%s)' % (why, code or status), until or time.time() + 300 * (kind == 'limit'))
+
+
+# A reply.
+
+def thoughts(name, ask):
+  """For each place in the turns, the file of what this model thought when it replied there. The last is the place of the reply that comes."""
+  sofar, made = hashlib.sha256(json.dumps([name, ask['system']]).encode()), []
+  for turn in ask['history'] + [None]:
+    made.append(os.path.join(STATE, 'thoughts', sofar.hexdigest()[:32]))
+    sofar.update(json.dumps(turn).encode())
+  return made
+
+
+def items(ask, places):
+  """The turns, with what stands together in one message, and what the model thought before each reply of its own."""
+  whose = lambda turn: 'assistant' if turn[0].startswith(('reply', 'first_programs')) else 'user'
+  made, at = [], 0
+  for role, history in itertools.groupby(ask['history'] + [['go on', '']] * (whose(ask['history'][-1]) == 'assistant'), whose):
+    history, mine = [*history], role == 'assistant'
+    text = '\n\n'.join((text.strip() and text or 'pass') if mine else '#%s\n%s' % (name, HEAD.sub(' #', text)) for name, text in history)
+    made += (load(places[at]) if places and mine else None) or []
+    made.append({'type': 'message', 'role': role, 'content': [{'type': 'output_text' if mine else 'input_text', 'text': text}]})
+    at += len(history)
+  return made
+
+
+class Reply:
+  """The program as it comes, with no fence around it."""
+  kept, sent, fenced = '', False, False
+
+  def add(self, text, last=False):
+    self.kept += text
+    if not self.sent and not self.fenced:
+      if not last and re.fullmatch(r'\s*(`{0,2}|```[^\n]*)', self.kept):
+        return  # it may still become the line that opens a fence
+      self.kept, self.fenced = re.subn(r'\A\s*```[^\n]*\n', '', self.kept)
+    end = re.search(r'\n?`{0,3}\s*\Z', self.kept).start() if self.fenced else len(self.kept)
+    piece, self.kept = self.kept[:end], self.kept[end:]
+    piece += self.kept * (last and self.kept.strip() != '```')
+    self.sent = self.sent or bool(piece)
+    piece and say(text=piece)
+
+
+def listen(request, quiet, stall):
+  """Say one reply as it comes, and give what it used and what the model thought."""
+  box, reply, heard, told, thought = queue.Queue(), Reply(), time.time(), None, []
+
+  def pump():
+    try:
+      with urllib.request.urlopen(request, timeout=stall + 60) as answer:
+        limits(answer.headers)
+        for line in answer:
+          line.startswith(b'data:') and box.put(line[5:].strip())
+      box.put(None)
+    except Exception as no:
+      box.put(no)
+  threading.Thread(target=pump, daemon=True).start()
+  while True:
+    try:
+      line = box.get(timeout=max(0.01, heard + (stall if told == 'quiet' else quiet) - time.time()))
+    except queue.Empty:
+      if told == 'quiet':
+        raise Fault('cut' if reply.sent else 'hangs', 'the model said nothing for %d seconds' % stall)
+      told = 'quiet'
+      say(waits='The model has said nothing for %d seconds. It is asked again then' % quiet, until=heard + stall)
+      continue
+    if line is None or isinstance(line, Exception):
+      if reply.sent or line is None:
+        raise Fault('cut' if reply.sent else 'busy', 'OpenAI left before the end of the reply')
+      raise line
+    if line == b'[DONE]':
+      continue
+    heard, event = time.time(), json.loads(line)
+    kind, answer = event.get('type'), event.get('response') or {}
+    if kind == 'response.output_text.delta':
+      reply.add(event['delta'])
+    elif kind == 'response.output_item.done' and event['item'].get('type') == 'reasoning' and event['item'].get('encrypted_content'):
+      thought.append({key: event['item'][key] for key in ('type', 'summary', 'encrypted_content') if key in event['item']})
+    elif (kind or '').startswith('response.reasoning') and told != 'thinks':
+      told = 'thinks'
+      say(waits='The model thinks', until=None)
+    elif kind in ('response.failed', 'error'):
+      no = refusal(500, json.dumps({'error': answer.get('error') or event.get('error') or event}))
+      raise Fault('cut', no.args[1]) if reply.sent else no
+    elif kind == 'response.incomplete':
+      why = (answer.get('incomplete_details') or {}).get('reason')
+      raise Fault('cut' if reply.sent else 'refused', {'max_output_tokens': 'the reply was longer than the model may write'}.get(why, 'the reply stopped: %s' % why))
+    elif kind in ('response.completed', 'response.done'):
+      break
+  reply.add('', last=True)
+  used = answer.get('usage') or {}
+  tokens, out, read = used.get('input_tokens') or 0, used.get('output_tokens') or 0, (used.get('input_tokens_details') or {}).get('cached_tokens') or 0
+  return {'used': tokens + out, 'read': read, 'written': 0, 'new': tokens - read, 'out': out}, thought
+
+
+def attempt(ask, settings):
+  """Ask once. The name of the agent and its first turn keep a conversation where its cache is."""
+  _, name, effort = (ask['model'].split('/') + [''])[:3]
+  path, places, refused = os.path.expanduser(settings['login']['file']), thoughts(name, ask), None
+  mine = places[-1]
+  session = hashlib.sha256(json.dumps([ask.get('agent'), ask['system'], ask['history'][:1]]).encode()).hexdigest()[:32]
+  while True:
+    held = credential(path, refused)
+    body = {'model': name, 'instructions': ask['system'] or 'Reply with one Python program.', 'input': items(ask, places), 'store': False, 'stream': True, 'include': ['reasoning.encrypted_content'],
+      'prompt_cache_key': session, 'reasoning': dict({'summary': 'auto'}, **{'effort': effort} if effort else {}), 'text': {'format': {'type': 'text'}, 'verbosity': 'low'}}
+    more = {'session-id': session, 'x-client-request-id': session, 'openai-beta': 'responses=experimental', 'Accept': 'text/event-stream', 'Content-Type': 'application/json'}
+    try:
+      used, thought = listen(urllib.request.Request(API + '/responses', json.dumps(body).encode(), dict(heads(held), **more)), settings['quiet'], settings['stall'])
+      if thought:
+        save(mine, thought)
+      return dict(used, window=window(name, held), keeps=None)
+    except urllib.error.HTTPError as no:
+      said = no.read().decode(errors='replace')
+      limits(no.headers)
+      if no.code == 401 and not refused:
+        refused = held['access']  # another process may have renewed it, or this one does
+      elif places and no.code == 400 and re.search('encrypted|reasoning', said):
+        places = ()  # what another account or an older model thought is no use here
+      elif no.code == 401:
+        raise Fault('needs a person', 'OpenAI refuses the login of Codex. ' + SIGN)
+      else:
+        raise refusal(no.code, said)
+
+
+def main():
+  if sys.argv[1:2] == ['login']:
+    return login(os.path.expanduser(sys.argv[2]), '--device' in sys.argv)
+  ask = load('ask.json')
+  settings = dict({'login': {'file': '~/.config/furb/auth/codex.json'}, 'quiet': 30, 'stall': 600}, **ask.get('settings') or {})
+  for tries in itertools.count(1):
+    try:
+      return say(done=attempt(ask, settings))
+    except Fault as no:
+      kind, why, until = (*no.args, 0)[:3]
+    except (OSError, http.client.HTTPException) as no:
+      kind, why, until = 'no network', 'OpenAI cannot be reached (%s)' % (getattr(no, 'reason', None) or no), 0
+    if kind not in AGAIN:
+      sys.exit('%s: %s' % (kind, why))
+    until = max(until, time.time() + min(60, 2 ** tries))
+    say(waits='%s: %s. It is asked again then' % (kind, why), until=until)
+    while time.time() < until:  # the clock of the wall also passes while the machine sleeps
+      time.sleep(min(20, max(0.05, until - time.time())))
+
+
+if __name__ == '__main__':
+  try:
+    main()
+  except Fault as no:
+    sys.exit('%s: %s' % no.args[:2])
