@@ -317,6 +317,7 @@ held = [
   { law = "An agent that is deleted goes at once, also when the end of its command is on the way to it.", case = "check/breaks.py undying", at = "crates/furb-session", line = 'if self.life.is_none() => self.misses(&step.event)', instead = 'if self.life.is_none() => { self.tell(&step.event, Err(String::new())); Ok(()) }' },
   { law = "An agent that ends leaves no command, no asker and no name behind.", case = "check/breaks.py retired", at = "crates/furb-machine", line = 'kill_process_group(group, signal)', instead = 'Ok((group, signal)).map(drop)' },
   { law = "A right that is taken away ends each command that it began.", case = "check/breaks.py revoked", at = "crates/furb-machine", line = 'kill_process_group(group, signal)', instead = 'Ok((group, signal)).map(drop)' },
+  { law = "An agent reads with its next turn that a person was let in, got another right or lost it, once each, and no model is woken for it.", case = "check/breaks.py righted", at = "crates/furb-session", line = "if may != was {", instead = "if may != was && by.is_empty() {" },
   { law = "An agent that goes back leaves no command of the time that it left.", case = "check/breaks.py back", at = "crates/furb-machine", line = 'kill_process_group(group, signal)', instead = 'Ok((group, signal)).map(drop)' },
   { law = "A second stop ends a program that catches everything.", case = "check/orders.py a program that catches its stop runs for ever" },
 ]

@@ -509,8 +509,9 @@ impl Host {
 
   /// Change what somebody may do. The session does it itself, so it counts also while an agent computes or cannot go on. What he has no right
   /// to any more ends: his windows, what his commands and his asks still do, and each question that waits for him.
+  /// The main agent reads of a change with its next turn, and no model is asked for that.
   fn allow(&mut self, by: &str, key: &str, right: (&str, &str)) -> Result<String> {
-    let (who, may) = match self.people.allow(by, right, format!("{by} {key}")) {
+    let (who, [was, may]) = match self.people.allow(by, right, format!("{by} {key}")) {
       Ok(right) => right,
       Err(why) => return Ok(refused(key, &why)),
     };
@@ -522,7 +523,12 @@ impl Host {
     for session in self.agents.values_mut() {
       session.lose(&who, may)?;
     }
-    Ok(json!({"kept": key, "text": format!("{who} may {} now", may.word())}).to_string())
+    let now = format!("{who} may {} now", may.word());
+    if may != was {
+      let told = if may == May::Nothing { format!("the invitation of {who} ended, by {by}") } else { format!("{now}, by {by}") };
+      self.tell(MAIN, Some(format!("right {by} {key}")), ["@people", &told])?;
+    }
+    Ok(json!({"kept": key, "text": now}).to_string())
   }
 
   /// End all that goes on in every agent, and name it. A kill can come before an agent kept its stop, so [`Self::stopped`] tells it later.

@@ -101,12 +101,13 @@ impl People {
     if who == self.owner || !who.starts_with('@') { May::Command } else { self.book.people.get(who).map_or(May::Nothing, |one| one.may) }
   }
 
-  /// Change what somebody may do. The file holds it before it counts, and a key that it knows changes nothing.
-  pub(crate) fn allow(&mut self, by: &str, (who, may): (&str, &str), key: String) -> Outcome<(String, May)> {
+  /// Change what somebody may do, and give his right from before beside the one of now. The file holds it before it counts, and a key that it
+  /// knows changes nothing.
+  pub(crate) fn allow(&mut self, by: &str, (who, may): (&str, &str), key: String) -> Outcome<(String, [May; 2])> {
     let (who, may) = self.gives(by, who, may)?;
+    let was = self.may(&who);
     if self.book.keys.contains(&key) {
-      let may = self.may(&who);
-      return Ok((who, may));
+      return Ok((who, [was, was]));
     }
     let mut book = self.book.clone();
     if may == May::Nothing {
@@ -122,7 +123,7 @@ impl People {
     self.keep(&book).map_err(|why| format!("{}: {why}", self.path.display()))?;
     self.book = book;
     self.changed += 1;
-    Ok((who, may))
+    Ok((who, [was, may]))
   }
 
   /// Who gets which right, when `by` may give it. An agent does what each speaker asks of it, so it takes rights and gives none: a speaker
@@ -204,9 +205,9 @@ mod tests {
   #[test]
   fn a_right_stands_in_the_file_before_it_counts_and_a_key_counts_once() {
     let mut all = people("right");
-    assert_eq!(all.allow("@ada", ("bob", "command"), "@ada k1".to_owned()), Ok(("@bob".to_owned(), May::Command)));
-    assert_eq!(all.allow("@ada", ("bob", "read"), "@ada k2".to_owned()), Ok(("@bob".to_owned(), May::Read)));
-    assert_eq!(all.allow("@ada", ("bob", "command"), "@ada k1".to_owned()), Ok(("@bob".to_owned(), May::Read)));
+    assert_eq!(all.allow("@ada", ("bob", "command"), "@ada k1".to_owned()), Ok(("@bob".to_owned(), [May::Nothing, May::Command])));
+    assert_eq!(all.allow("@ada", ("bob", "read"), "@ada k2".to_owned()), Ok(("@bob".to_owned(), [May::Command, May::Read])));
+    assert_eq!(all.allow("@ada", ("bob", "command"), "@ada k1".to_owned()), Ok(("@bob".to_owned(), [May::Read; 2])));
     let mut again = People::new(all.path.clone(), "@ada".to_owned(), Path::new("/Users/ada"), 200.0).unwrap();
     assert_eq!(["@ada", "@bob", "@eve", "main"].map(|who| again.may(who)), [May::Command, May::Read, May::Nothing, May::Command]);
     assert!(again.allow("@bob", ("eve", "read"), "@bob k1".to_owned()).is_err() && again.allow("@ada", ("ada", "read"), "@ada k3".to_owned()).is_err());
@@ -236,7 +237,7 @@ mod tests {
     let mut all = people("agent");
     all.allow("@ada", ("bob", "speak"), "1".to_owned()).unwrap();
     assert!(all.allow("main", ("bob", "command"), "2".to_owned()).unwrap_err().contains("only a person gives a right"));
-    assert_eq!(all.allow("main", ("bob", "read"), "3".to_owned()), Ok(("@bob".to_owned(), May::Read)));
+    assert_eq!(all.allow("main", ("bob", "read"), "3".to_owned()), Ok(("@bob".to_owned(), [May::Speak, May::Read])));
     fs::remove_file(&all.path).unwrap();
   }
 

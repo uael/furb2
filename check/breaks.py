@@ -122,7 +122,7 @@ class Play(Session):
 
   def answer(self, id, agent="main", most=20):
     """The value with which an agent closed an ask."""
-    return self.until(f"answer of {id}", most, lambda: [said[3:] for said in self.said("answer", agent) if said[2] == id])[0][0]
+    return self.until(f"answer of {id}", most, lambda: [said[3:] for said in self.said("answer", agent) if said[2:3] == [id]])[0][0]
 
   def calls(self): return [(agent, name) for agent in self.agents() for name, in self.rows("select name from call", agent)]
   @property
@@ -507,7 +507,7 @@ def rights(s):
       [got] = s.send({"key": f"{may} {words}", "to": "main", kind: words}, who="bob")
       why = got.get("why", "")
       law(("you may " in why) == (level < needs), f"with the right {may}, {kind} {words} gives", got)
-  law({said[1] for said in s.said("message", calls=False)} == {"@bob"}, "the authors are", s.said("message", calls=False))
+  law({said[1] for said in s.said("message", calls=False)} - {"furb"} == {"@bob"}, "the authors are", s.said("message", calls=False))
   s.allow("bob", "speak")
   for how in {"first_programs": ["await bash('echo x > crafted')"]}, {"answer_type": "__import__('os').getcwd()"}:
     [got] = s.send({"key": f"runs {[*how]}", "to": "main", "ask": "x", **how}, who="bob")
