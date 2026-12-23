@@ -1,0 +1,17 @@
+goal = "He names a command that must hold: work goes on until it does, he sees each round, and nothing says done before."
+model = '''
+if "in round 1" in str(history):
+  await write("door.txt", "the door is open")
+  say("Now the door opens.")
+else:
+  await write("door.txt", "the door is shut")
+  say("I made a door.")
+'''
+steps = [
+  "keys=/goal grep open door.txt<enter>",
+  "until=I made a door",
+  "until=Now the door opens",
+  "until=wish1 is reached",
+  "keys=/wishes<enter>",
+  "until=1 done",
+]

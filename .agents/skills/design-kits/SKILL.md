@@ -67,7 +67,7 @@ What other harnesses have, by the lists of pages of Claude Code and Codex, and w
 | They have | Here | Weight |
 |---|---|---|
 | Work on a schedule, such as `/loop` | The kit `schedule`: `/schedule every=weekdays at=09:00 Read the new issues`. What needs no model is a def, which costs none | done |
-| `/goal`, which goes on until a judge says that it is met | `prove(wish, command)` ends a wish by a command, but nothing asks again after a proof that failed | 60, in the kit wishes |
+| `/goal`, which goes on until a judge says that it is met | The kit `wishes`: `/goal cargo test` goes on until that command ends well, and no model judges it | done |
 | Errors of a language server after an edit | A command of the project, which the agent runs | 45 |
 | Import of what another harness holds | Skills, `CLAUDE.md` and the servers of MCP are read where they stand. Commands and settings are not | 40 |
 | A library | `furb say` in a script, or ACP from any language through `kits/acp/editor.py` | 34 |

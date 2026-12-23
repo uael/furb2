@@ -508,7 +508,7 @@ class Walk:
       case "model": return words[0] or f"opus/{words[1]}"
       case "config" | "reload" | "cost": return "told"
       case "talk": return words[0] if "begin" in words[1] else [{"name": self.furb.me.name, "asks": {}, "spent": {}}] if "agents" in words[1] else [{"name": name, "may": may, "owner": may == "command", "here": may == "command", "gone": None} for name, may in (("@ada", "command"), ("@bob", "read"))] if "people" in words[1] else [{"name": "one", "efforts": [], "ready": True}] if "models" in words[1] else True
-      case "bash": return [0, "ok"]
+      case "bash": return [int(words[0] == "false"), "ok"]
       case "read": return self.files().get(words[0], f"{words[0]} text")
       case "files":
         new = lambda path, text: words[1].get(path) != hashlib.sha256(text.encode()).hexdigest()

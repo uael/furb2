@@ -12,6 +12,7 @@ _HOW = """What people want of you stands on a list that outlives your past and t
 - await wish("") once nothing more of it belongs there: a question, thanks and talk do not.
 - An ask that names wish3, or holds the words of it, gives them to that agent and says on the list who works on it, until it answers. Then it is yours again: an answer is no proof. await assign_wish("wish3", "look", after="the new side has landed") is for one that begins later, and names what starts it.
 - await prove("wish3", "a command that fails while it is not done") runs it, and exit 0 ends the wish. await prove("wish3") asks the person instead, for what no command can show.
+- await goal("cargo test", "their words") when they want you to go on until something holds that a command shows. Work, and end your reply: furb runs it each time you rest, and wakes you with why it fails, until it ends well.
 - await drop("wish3", "their words") when they took it back. reopen("wish3", why) and print(await wishes()) are there too."""
 _own = vars(me).setdefault("wishes", {"said": [], "told": {}, "text": "", "asked": set()})
 _own.setdefault("rules", ""), _own.setdefault("read", set())
@@ -87,7 +88,8 @@ def _speaker(words, source=""):
   raise Refused(f"no person said this, so copy their words as they stand: {words[:200]!r}")
 
 def _line(r):
-  state = {"open": "is open" + f", and begins after {r.get('after')}" * bool(r.get("after")), "rule": "holds always", "done": "is done", "dropped": "was dropped"}[r["state"]]
+  state = {"open": "is open" + f", and begins after {r.get('after')}" * bool(r.get("after")) + f", and ends by itself once `{r.get('until')}` ends well" * bool(r.get("until")), "rule": "holds always", "done": "is done", "dropped": "was dropped"}[r["state"]]
+  if _quotes(r) == [r.get("until")]: return f"{r['id']} {state}"  # its words are that command
   return f"{r['id']} {state}: {' … and: '.join(q if r['state'] in ('open', 'rule') else q[:80] for q in _quotes(r))}" + (f" ({r['why']})" if r.get("why") else "")
 
 def _here(r): return r["state"] == "open" and r.get("tree", "") == _own.get("tree", "")
@@ -139,6 +141,7 @@ async def _set(id, state, **more):
     r = _named(rows, id)
     r.pop("why", None)
     if state == "open": r.pop("with", None)  # of one that is over it says who did it
+    else: r.pop("until", None)  # its proof is that command from now on, and more words open it again without the goal
     r.update({"state": "rule" if r["state"] == "rule" and state == "done" else state, **{k: v for k, v in more.items() if v}, "changed": int(loop().time())})
     return r["id"], _line(r)
   id, line = await _rewrite(put, _id(id)[:4])
@@ -150,6 +153,9 @@ async def wish(words, rule=False, source="", of="", everywhere=False):
   if not words.strip():
     _own["said"] = [one for one in _own["said"] if not _read(one)]
     return "nothing more stands to be sorted"
+  return await _wish(words, rule, source, of, everywhere)
+
+async def _wish(words, rule=False, source="", of="", everywhere=False, **more):
   text = await read(source) if source else ""
   who = _person() or _speaker(words, text)
   for one in _own["said"]:
@@ -166,6 +172,7 @@ async def wish(words, rule=False, source="", of="", everywhere=False):
       if r["state"] in ("done", "dropped"): r.pop("why", None), r.pop("with", None)
       r["state"] = "rule" if always or r["state"] == "rule" else "open"
     else: rows.append(r := {"id": _next(rows, kind), "state": "rule" if always else "open", "words": words.strip(), "who": who, "agent": me.name, "at": int(loop().time()), **{k: v for k, v in (("source", source), ("tree", _own["tree"])) if v}})
+    r.update(more)
     return r["id"], _line(r)
   id, _own["told"][id] = await _rewrite(put, kind)
   if not _person(): to_inbox("wishes", f"{id}: {_flat(words)[:60]}")
@@ -187,10 +194,68 @@ async def prove(id="", command=""):
   if not _person() and r["id"] not in _own["read"] and not r.get("source") and not all(any(p in _flat(t[1]) for t in history if _human(t[0])) for q in _quotes(r) for p in _parts(q)) and (said := await messages(r["id"])) != _NONE:
     raise Refused(f"You have not heard this yourself. Read what was said of {r['id']}, do what it still lacks, and then prove it again:\n{said}")
   who, cwd = _person() or r["who"], me.cwd
+  if r.get("until") and not _person():
+    if command not in ("", r["until"]): raise Refused(f"{r['id']} ends by `{r['until']}` alone, as {who} said")
+    command, cwd = r["until"], r.get("cwd", ".")
   if command: saw = (await _proof(command, cwd)).strip()[-400:] or "exit 0"
   elif _person() or await ask(bool, f"Is this done? {r['words']}", who): saw = f"{who} says so"
   else: raise Refused(f"{who} says that {r['id']} is not done")
   return await _set(id, "done", proof=command, cwd=cwd if command and cwd != "." else "", saw=saw)
+
+async def goal(command, words=""):
+  """Go on until a command ends well, such as /goal cargo test: it fails now, and each time the agent comes to rest furb runs it. It wakes with what the command wrote, until exit 0 ends the goal. words are those by which a person asked for it, or wish3 for one that stands on the list."""
+  id = _id(words) if re.fullmatch(r"wish\d+", words.strip()) else ""
+  if not (_person() or id): _speaker(words or command)
+  try: await _proof(command, me.cwd)
+  except Refused as x:
+    why, code = str(x), getattr(getattr(x, "out", None), "code", 1)
+    if code in (126, 127): raise Refused(f"it cannot run, so nothing would ever reach it: {why}")
+  else: raise Refused(f"`{command}` ends well already, so it shows nothing. Name one that fails while the work is not done")
+  if id: await _load(); words = _named(_all(), id)["words"]
+  id = await _wish(words or command, of=id, until=command, cwd=me.cwd)  # in one write, or the agent is asked to go on with a wish that has no goal yet
+  _own.setdefault("goals", {}).pop(id, None)
+  line = _own["told"][id]
+  if not _person(): return line
+  _own["goals"][id] = {**_ROUND, "at": getattr(me, "turned", None)}
+  _goes(id, command, f"{_person()} gave you a goal, {id}. Now it fails:\n{shorten(why, 3000)}")
+  return line
+
+_ROUND = {"at": None, "rounds": 0, "said": "", "same": 0, "asks": ""}  # when it ran last, how often it failed, what it said without its numbers, how often it said that, and what a person is asked
+
+def _goes(id, command, text):
+  to_inbox("wishes", f"{text}\nGo on with it, and end your reply to have `{command}` run again. Change neither that command nor what it tests to reach it. What only a person can decide: await ask(str, question, '@people').")
+  asks["room"].unread = True
+
+def _rested(room): return not (room.unread or len(asks) > 1 or any(x.by and not x.by.who for x in [*running.values(), *calls.values()]) or any(a.before_reply for a in calls.values()))  # what a command of a person runs is his, and keeps no agent from its rest
+
+async def _goals(room):
+  """Run the command of each goal once after each turn of the agent. When five rounds change nothing of what it says, a person is asked, since each round is paid."""
+  for r in [r for r in _rows(_own["text"]) if r.get("until") and _mine(r)]:
+    id, command, turned = r["id"], r["until"], getattr(me, "turned", None)
+    one = _own.setdefault("goals", {}).setdefault(id, {**_ROUND})
+    if one["at"] == turned or one["asks"] in calls: continue
+    one["at"] = turned
+    try: saw = (await _proof(command, r.get("cwd", "."))).strip()[-400:] or "exit 0"
+    except Refused as x: why = shorten(str(x), 3000)
+    else:
+      await _set(id, "done", proof=command, saw=saw)
+      told = f"{id} is reached: `{command}` ends well"
+      to_inbox("wishes", told); send("say", "", "", told)
+      continue
+    if not _rested(room): return  # somebody spoke meanwhile, so it runs again at the next rest
+    said = re.sub(r"[\d.]+", "", why)
+    one.update(rounds=one["rounds"] + 1, same=one["same"] + 1 if said == one["said"] else 1, said=said)
+    if one["same"] > 4:
+      a = ask('typing.Literal["go on"] | str', f"{id} is not reached. After {one['rounds']} rounds, and five with no change, `{command}` ends so:\n{shorten(why, 1500)}\nWhat now?", "@people")
+      one.update(asks=a.id, same=0)
+      try: why = f"{why}\nPeople were asked, and say: {await a}"
+      except Refused: return
+    _goes(id, command, f"{id} is not reached, in round {one['rounds']}:\n{why}")
+
+@on("stop")
+def _halts(id):
+  """Who stops the work wants no next round: the goal waits for a word."""
+  for one in _own.get("goals", {}).values(): one["at"] = getattr(me, "turned", None)
 
 async def _again():
   held, lost = 0, []
@@ -311,7 +376,7 @@ async def _rests(*_):
     await asyncio.sleep(0)  # the programs of this step go first
   if _own.get("on") != (on := sorted(asks)): _own["on"] = on; await _works()
   room = asks["room"]
-  if room.unread or len(asks) > 1 or any(x.by and not x.by.who for x in [*running.values(), *calls.values()]) or any(a.before_reply for a in calls.values()): return  # what a command of a person runs is his, and keeps no agent from its rest
+  if not _rested(room): return
   those = [one for one in _own["said"] if _read(one)]
   _own["said"] = [one for one in _own["said"] if one not in those]
   if left := [one["left"] for one in those if not one["sorted"] or len(re.findall(r"\w+", one["left"])) > 3]:
@@ -320,11 +385,13 @@ async def _rests(*_):
     await _load()  # another one may have it by now
     if room.unread or len(asks) > 1: return
   open_ = _open()
-  if settings.get("push", True) and open_ and open_ != _own["asked"]:
+  goals = {r["id"] for r in _rows(_own["text"]) if r.get("until")}
+  if settings.get("push", True) and open_ - goals and open_ != _own["asked"]:
     begins = {r["id"]: f" (after {r['after']})" for r in _rows(_own["text"]) if r.get("after")}
-    to_inbox("wishes", f"You rest, and these are open: {', '.join(id + begins.get(id, '') for id in sorted(open_, key=lambda id: int(id[4:])))}. Go on with them and prove() each, or say() who wished what keeps you from it.")
+    to_inbox("wishes", f"You rest, and these are open: {', '.join(id + begins.get(id, '') for id in sorted(open_ - goals, key=lambda id: int(id[4:])))}. Go on with them and prove() each, or say() who wished what keeps you from it.")
     room.unread = True
   _own["asked"] = open_
+  if goals & open_ and not room.unread: await _goals(room)
   if "by" not in getattr(me, "given", {}): await _lost(room)
 
 async def _lost(room):

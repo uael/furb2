@@ -4,20 +4,21 @@ import json, re, tomllib
 LAST = "said = [t[1] for t in history if t[0][0] == '@'][-1:]\n"
 PROGRAMS = [
   LAST + "for one in said: await wish(one[:12])\nawait wish('')", LAST + "for one in said: await asyncio.gather(wish(one[:9]), wish(one[-7:], rule=True), wish(one[:7] + ' … ' + one[-4:]))",
-  "await wish('what nobody said')", "await wish('')", "await prove('wish1', 'proof')", "await prove('wish1')", "await prove()", "await drop('wish2', 'message 0')", "await drop('wish1', 'what nobody said')",
+  "await wish('what nobody said')", "await wish('')", "await prove('wish1', 'proof')", "await prove('wish1')", "await prove()", "await goal('proof', 'message')", "await goal('proof', 'wish1')", "await drop('wish2', 'message 0')", "await drop('wish1', 'what nobody said')",
   "await reopen('wish1', 'it broke')", "print(await wishes(every=True))", "print(await messages('wish1'))", "print(await messages('of ada|x'))", LAST + "for one in said: answer(await wish(one[:12]))", LAST + "for one in said: await wish(one[-5:], of='wish1')", LAST + "for one in said: await wish(one[:10], everywhere=True)",
 ]
-COMMANDS = ["/wish the words of a command", "/prove wish1", "/drop wish2", "/reopen 1", "/wishes", "/prove"]
+COMMANDS = ["/goal proof", "/wish the words of a command", "/prove wish1", "/drop wish2", "/reopen 1", "/wishes", "/prove"]
 PATH, RULES = ".furb/wishes/list.toml", "$FURB_HOME/wishes/rules.toml"
 # For check/commands.py: what stands before each command, the words that fit, and those that an agent cannot leave out though a person can.
 BEGUN = "await wish('hello')"
-OURS = {("wish", "words"): ("hell", "hell"), ("wish", "source"): ("hell", "hell"), ("prove", "id"): ("wish1", "wish1"), ("drop", "id"): ("wish1", "wish1"), ("drop", "why"): ("hello", "hello"), ("reopen", "id"): ("1", "1"), ("assign_wish", "id"): ("wish1", "wish1"), ("assign_wish", "to"): ("agent1", "agent1")}
+OURS = {("goal", "command"): ("false", "false"), ("goal", "words"): ("wish1", "wish1"), ("wish", "words"): ("hell", "hell"), ("wish", "source"): ("hell", "hell"), ("prove", "id"): ("wish1", "wish1"), ("drop", "id"): ("wish1", "wish1"), ("drop", "why"): ("hello", "hello"), ("reopen", "id"): ("1", "1"), ("assign_wish", "id"): ("wish1", "wish1"), ("assign_wish", "to"): ("agent1", "agent1")}
 LINES = {
+  "/goal cargo test -p door": {"command": "cargo test -p door"}, "/goal words=wish3 cargo test": {"words": "wish3", "command": "cargo test"},
   "/wish a red door": {"words": "a red door"}, "/drop wish3 not blue": {"id": "wish3", "why": "not blue"}, "/drop wish3 why=not blue": {"id": "wish3", "why": "not blue"}, "/drop wish3": {"id": "wish3"},
   "/assign_wish wish3 look the new side has landed": {"id": "wish3", "to": "look", "after": "the new side has landed"}, "/assign_wish wish3 look": {"id": "wish3", "to": "look"},
   "/wish of=wish3 a red door": {"of": "wish3", "words": "a red door"}, "/reopen wish3 it broke again": {"id": "wish3", "why": "it broke again"}, "/prove wish3 test -f door": {"id": "wish3", "command": "test -f door"},
 }
-ALWAYS = {("prove", "id"), ("prove", "command"), ("drop", "why")}
+ALWAYS = {("goal", "words"), ("prove", "id"), ("prove", "command"), ("drop", "why")}
 PLANTS = [
   ("one that begins bare reads the list", 'def _bare(): return getattr(me, "given", {}).get("bare")', "def _bare(): return False"),
   ("a rule for each folder stands in one alone", 'kind, always = "rule" if everywhere else', 'kind, always = "wish" if everywhere else'),
@@ -61,6 +62,16 @@ PLANTS = [
   ("a wish is given to one who does not live", "if to and living is not None and", "if False and"),
   ("a wish that began still waits for its start", 'if me.name in r["with"]: r.pop', 'if False: r.pop'),
   ("two agents put the same wish there", "> 0.75", "> 1.75"),
+  ("a goal that holds already is taken", "else: raise Refused(f\"`{command}` ends well already", "else: why = str(f\"`{command}` ends well already"),
+  ("a goal that cannot run is taken", "if code in (126, 127)", "if False"),
+  ("a goal waits for a word after its first round", '  if goals & open_ and not room.unread: await _goals(room)\n', ""),
+  ("a stop begins the next round", 'for one in _own.get("goals", {}).values(): one', "for one in []: one"),
+  ("a goal goes on for ever though nothing changes", 'if one["same"] > 4:', "if False:"),
+  ("a person is asked though each round changes what it says", 'one["same"] + 1 if said == one["said"] else 1', 'one["same"] + 1'),
+  ("a time in what it says counts as a change", 're.sub(r"[\\d.]+", "", why)', "why"),
+  ("a goal ends by another command", 'if command not in ("", r["until"])', "if False"),
+  ("what he adds to a goal that was reached ends at once", 'else: r.pop("until", None)', "else: pass"),
+  ("a goal asks again while a person thinks", ' or one["asks"] in calls: continue', ": continue"),
   ("a copy sorts what was said to its source", '  _own["said"] = []\n  await _look()\n', "  await _look()\n"),
 ]
 
@@ -102,6 +113,9 @@ def finish(walk):
 def _begun(texts, Walk, *kits):
   w = Walk(texts, ["wishes", *kits])
   w.talks, w.living = [], []  # what it said to other agents, and who lives, when a scene says so
+  step = w.step
+  def later(*event): w.now += 1; return step(*event)  # no two turns of an agent have one time
+  w.step = later
   w.reply = lambda: next(n for n, a in w.open.items() if a[0] == "reply")
   def settle(proof=0, person=True):
     """End each call but a reply, a proof with that code and a question with that answer."""
@@ -147,6 +161,71 @@ def rests(texts, Walk):
   if w.replies_open(): return "an agent that says what blocks it is asked again"
   w.command("/prove wish1"); w.settle()
   if told("You rest") != 2: return "a person ended one wish, and the agent does not go on with the other"
+
+def _round(w, code, said):
+  """The agent answers and rests, and the command of its goal ends so. It gives whether that command ran at all."""
+  w.give(w.reply(), [f"await bash('work {w.now}')\nsay('a try')", 100])  # with no new work the engine itself asks a person
+  return _ends(w, code, said)
+
+def _ends(w, code=1, said=""):
+  """End all but a reply and a question."""
+  ran = False
+  for _ in range(60):
+    if not (those := [n for n, a in w.open.items() if a[0] not in ("reply", "ask")]): break
+    ran = ran or w.open[those[0]][2][0] == "check"
+    w.give(those[0], [code, said] if w.open[those[0]][2][0] == "check" else w.good(w.open[those[0]][0], w.open[those[0]][2]))
+  return ran
+
+def reached(texts, Walk):
+  """A goal: its command runs at each rest, wakes the agent with why it fails, and ends the goal by exit 0 alone."""
+  w = _begun(texts, Walk); w.command("/goal check"); w.settle(proof=1)
+  if [r.get("until") for r in rows(w)] != ["check"] or not w.replies_open(): return f"after /goal the list holds {rows(w)} and open is {w.open}"
+  if "gave you a goal, wish1. Now it fails:" not in str(w.furb.history): return f"the agent reads {w.furb.history}"
+  for n in 1, 2:
+    if not _round(w, 1, f"test {n} is red") or not w.replies_open() or f"round {n}:\nexit 1: check\ntest {n} is red" not in w.furb.history[-2][1]: return f"round {n}: {w.furb.history[-3:]}"
+  w.does("await prove('wish1', 'true')", proof=1)
+  if rows(w)[0]["state"] != "open" or "wish1 ends by `check` alone" not in str(w.furb.inbox) + str(w.furb.history): return "another command ends the goal, or nobody hears that it cannot"
+  if not _round(w, 0, "all green") or w.replies_open() or (rows(w)[0]["state"], rows(w)[0].get("proof")) != ("done", "check"): return f"a goal that is reached: {rows(w)} with {w.open}"
+  w.command("/wish of=wish1 and the blue one"); w.settle(); w.say(""); w.settle()
+  if _round(w, 0, "all green"): return "what he adds later is proved by the old goal"
+
+def stuck(texts, Walk):
+  """Five rounds that change nothing are asked of a person, once, and his word goes on with them. Rounds that change something go on."""
+  w = _begun(texts, Walk); w.command("/goal check"); w.settle(proof=1)
+  asked = lambda: [n for n, a in w.open.items() if a[0] == "ask"]
+  for n in range(6):
+    _round(w, 1, f"{'abcdef'[n]} is red")
+    if asked(): return f"a person is asked after {n + 1} rounds that each changed something"
+  for n in range(5):
+    if asked(): return f"a person is asked after {n} rounds with no change"
+    _round(w, 1, f"red in 0.{n} s")
+  if not asked() or w.replies_open(): return f"after five rounds with no change open is {w.open}"
+  w.say(""); _ends(w); w.give(w.reply(), ["say('I wait')", 100])
+  if len(asked()) != 1 or any(a[2][0] == "check" for a in w.open.values()): return f"while he thinks open is {w.open}"
+  w.give(asked()[0], "go on")
+  if not w.replies_open() or "People were asked, and say: go on" not in w.furb.history[-2][1]: return f"his word does not go on with it: {w.furb.history[-3:]}"
+
+def halted(texts, Walk):
+  """Who stops the work of a goal has rest until somebody speaks. A copy has none of it."""
+  w = _begun(texts, Walk); w.command("/goal check"); w.settle(proof=1)
+  w.step("stop", w.reply()); w.settle(proof=1)
+  if w.replies_open(): return "after a stop the goal goes on by itself"
+  w.say(""); w.settle()
+  if not _round(w, 1, "red"): return "after his next word the goal is forgotten"
+  w.copy(); w.settle(proof=1); w.say(""); w.settle(proof=1)
+  if _round(w, 1, "red") or w.replies_open(): return "a copy works on the goal of its source"
+
+def idle_goals(texts, Walk):
+  """What shows nothing is no goal: a command that ends well already, one that cannot run, and one that nobody asked for."""
+  w = _begun(texts, Walk)
+  for code, said in (0, "green"), (127, "no such command"):
+    w.command("/goal check"); w.give(next(n for n, a in w.open.items() if a[0] == "bash"), [code, said]); w.settle()
+    if rows(w) or w.replies_open(): return f"a goal that ends with {code} is taken: {rows(w)}"
+  w.say(""); w.settle(); w.does("await goal('check', 'what nobody said')", proof=1)
+  if rows(w): return "an agent gives itself a goal"
+  if not w.replies_open(): w.say(""); w.settle()
+  w.does("await goal('check', 'message 0')", proof=1)
+  if [r.get("until") for r in rows(w)] != ["check"] or not w.replies_open(): return f"a goal in the words of a person: {rows(w)} with {w.open}"
 
 def copied(texts, Walk):
   """What a person said to an agent is sorted by that one, and its copy is told to sort only what is said to itself."""
@@ -409,4 +488,4 @@ else:
 say("noted")""", held)}
 WINDOW_PLANTS = {"held": ("name == \"main\" or works_(name)", "True")}
 
-SCENES = {"an answer frees a wish while the list is read": freed, "a wish is with another one before its agent rests": taken, "an agent has what its asks name": holds, "two have one wish": beside, "nobody works on a wish": lost, "a wish is given to another one": assigned, "two agents hear nearly the same": nearly, "an agent that begins bare": bare, "furb itself speaks to an agent": itself, "a wish is said again, and somebody else ends it": gathers, "a rule for each folder": reaches, "one list for all worktrees": shares, "a wish comes while it is proved": raced, "a wish ends by a proof": proves, "an agent rests with a list": rests, "a copy goes on beside its source": copied, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken}
+SCENES = {"a goal is reached": reached, "a goal that does not move": stuck, "a goal is stopped": halted, "what is no goal": idle_goals, "an answer frees a wish while the list is read": freed, "a wish is with another one before its agent rests": taken, "an agent has what its asks name": holds, "two have one wish": beside, "nobody works on a wish": lost, "a wish is given to another one": assigned, "two agents hear nearly the same": nearly, "an agent that begins bare": bare, "furb itself speaks to an agent": itself, "a wish is said again, and somebody else ends it": gathers, "a rule for each folder": reaches, "one list for all worktrees": shares, "a wish comes while it is proved": raced, "a wish ends by a proof": proves, "an agent rests with a list": rests, "a copy goes on beside its source": copied, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken}
