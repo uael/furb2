@@ -10,6 +10,8 @@ const MOST: u64 = 4 << 20;
 /// The text of a file, or nothing when no file stands there.
 fn text(real: &Path) -> Outcome<Option<String>> {
   let size = match fs::metadata(real) {
+    // A pipe gives its text once and only when somebody writes, so a read of it could wait for ever.
+    Ok(found) if !found.is_file() => return Err("it is no file with a text, as a pipe or a device is none: take what it gives with bash".to_owned()),
     Ok(found) => found.len(),
     Err(why) if why.kind() == io::ErrorKind::NotFound => return Ok(None),
     Err(why) => return Err(why.to_string()),
