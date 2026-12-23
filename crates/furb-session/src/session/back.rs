@@ -1,73 +1,73 @@
-//! back: how a mind goes back to a moment of its past. What it began since is stopped first, then its heap opens as it was, and there it hears
-//! that it came back. The act that asks for it stays open until that stands in the log, so a kill on the way begins it again.
+//! back: how an agent goes back to a moment of its past. What it began since is stopped first, then its sandbox opens as it was, and there it hears
+//! that it came back. The call that asks for it stays open until that stands in the log, so a kill on the way begins it again.
 use super::{Name, Session, Task, id};
-use crate::{Fault, Result, act::{self, Act}};
+use crate::{Fault, Result, call::{self, Call}};
 use furb_log::Event;
 use serde_json::json;
 
 impl Session {
-  /// The act by which a mind goes back now, when there is one.
-  pub(super) fn leaving(&self, mind: &str) -> Option<&Name> {
-    self.open.keys().find(|(of, name)| of == mind && name.starts_with("back"))
+  /// The call by which an agent goes back now, when there is one.
+  pub(super) fn leaving(&self, agent: &str) -> Option<&Name> {
+    self.open.keys().find(|(of, name)| of == agent && name.starts_with("back"))
   }
 
-  /// A mind asks to go back to before a row.
-  pub(super) fn goes(&mut self, act: &Name, to: i64) -> Result<Option<Task>> {
-    if self.log.moment(&act.0, to)?.is_some() {
-      return self.returns(&act.0);
+  /// An agent asks to go back to before a row.
+  pub(super) fn goes(&mut self, call: &Name, to: i64) -> Result<Option<Task>> {
+    if self.log.moment(&call.0, to)?.is_some() {
+      return self.rehistory(&call.0);
     }
-    self.end(act, Err(format!("row {to} is no moment of {} that it can go back to", act.0)), None);
+    self.end(call, Err(format!("row {to} is no moment of {} that it can go back to", call.0)), None);
     Ok(None)
   }
 
-  /// Go on with the way back of a mind, when it is on one and nothing stands before the next part of it.
-  pub(super) fn returns(&mut self, mind: &str) -> Result<Option<Task>> {
-    let Some(act) = self.leaving(mind).cloned() else { return Ok(None) };
-    if self.minds.get(mind).is_none_or(|life| life.heap.is_none() || life.lands()) {
+  /// Go on with the way back of an agent, when it is on one and nothing stands before the next part of it.
+  pub(super) fn rehistory(&mut self, agent: &str) -> Result<Option<Task>> {
+    let Some(call) = self.leaving(agent).cloned() else { return Ok(None) };
+    if self.agents.get(agent).is_none_or(|life| life.sandbox.is_none() || life.lands()) {
       return Ok(None);
     }
-    let Some(Ok(Act::Back(act::Back { to, model, given, .. }))) = self.open.get(&act).map(|said| Act::of(said)) else { return Ok(None) };
-    let Some(to) = self.log.moment(mind, to)? else { return Ok(None) };
-    if self.gives_up(&act, to)? {
+    let Some(Ok(Call::Back(call::Back { to, model, given, .. }))) = self.open.get(&call).map(|said| Call::of(said)) else { return Ok(None) };
+    let Some(to) = self.log.moment(agent, to)? else { return Ok(None) };
+    if self.gives_up(&call, to)? {
       return Ok(None);
     }
-    let task = self.wake(mind, Some(to))?;
-    // What stands open for a mind is what it asked for and what it was asked, each by the name that it knows.
+    let task = self.wake(agent, Some(to))?;
+    // What stands open for an agent is what it asked for and what it was asked, each by the name that it knows.
     let open: Vec<String> = self.open.iter().filter_map(|(which, said)| {
-      let asked = which.0 == mind || matches!(Act::of(said), Ok(Act::Prompt(one)) if one.to == mind);
-      asked.then(|| id(which, mind))
+      let asked = which.0 == agent || matches!(Call::of(said), Ok(Call::Ask(one)) if one.to == agent);
+      asked.then(|| id(which, agent))
     }).collect();
     let said = json!(["back", to, model, open, given]).to_string();
-    if let Some(life) = self.minds.get_mut(mind) {
-      life.queue.push_front((Event { mind: mind.to_owned(), said, settles: vec![act], ..Event::default() }, 0));
+    if let Some(life) = self.agents.get_mut(agent) {
+      life.queue.push_front((Event { agent: agent.to_owned(), said, settles: vec![call], ..Event::default() }, 0));
     }
     Ok(Some(task))
   }
 
-  /// Stop what a mind began since a moment, and say whether a part of it still runs. A mind that it began lives on.
-  fn gives_up(&mut self, act: &Name, since: i64) -> Result<bool> {
+  /// Stop what an agent began since a moment, and say whether a part of it still runs. An agent that it began lives on.
+  fn gives_up(&mut self, call: &Name, since: i64) -> Result<bool> {
     let row = |name: &str| name.trim_start_matches(|c: char| !c.is_ascii_digit()).parse::<i64>().unwrap_or(0);
-    let later: Vec<Name> = self.open.keys().filter(|which| which.0 == act.0 && *which != act && row(&which.1) > since && !which.1.starts_with("mind")).cloned().collect();
+    let later: Vec<Name> = self.open.keys().filter(|which| which.0 == call.0 && *which != call && row(&which.1) > since && !which.1.starts_with("agent")).cloned().collect();
     for which in later {
       let ended = format!("done {}", which.1);
-      if self.minds.get(&act.0).is_some_and(|life| life.queue.iter().any(|(event, _)| event.key.as_ref() == Some(&ended))) {
+      if self.agents.get(&call.0).is_some_and(|life| life.queue.iter().any(|(event, _)| event.key.as_ref() == Some(&ended))) {
         self.settle(&[which])?;
       } else if !self.log.stopped(&which.0, &which.1)? {
         self.leave(which)?;
       }
     }
-    let runs = self.open.keys().any(|which| which.0 == act.0 && which != act && row(&which.1) > since && !which.1.starts_with("mind"));
-    Ok(runs || self.writes.values().any(|turns| turns.now.0 == act.0))
+    let runs = self.open.keys().any(|which| which.0 == call.0 && which != call && row(&which.1) > since && !which.1.starts_with("agent"));
+    Ok(runs || self.writes.values().any(|history| history.now.0 == call.0))
   }
 
-  /// A mind that cannot go back stays where it is, and who asked for it hears why.
-  pub(super) fn stays(&mut self, mind: &str, why: &str) -> Result<Task> {
-    if let Some(life) = self.minds.get_mut(mind) && life.lands() {
+  /// An agent that cannot go back stays where it is, and who asked for it hears why.
+  pub(super) fn stays(&mut self, agent: &str, why: &str) -> Result<Task> {
+    if let Some(life) = self.agents.get_mut(agent) && life.lands() {
       life.queue.pop_front();
     }
-    let act = self.leaving(mind).cloned().ok_or_else(|| Fault::Refused(format!("{mind} went back and nobody asked for it")))?;
-    let task = self.wake(mind, None)?;
-    self.end(&act, Err(why.to_owned()), None);
+    let call = self.leaving(agent).cloned().ok_or_else(|| Fault::Refused(format!("{agent} went back and nobody asked for it")))?;
+    let task = self.wake(agent, None)?;
+    self.end(&call, Err(why.to_owned()), None);
     Ok(task)
   }
 }

@@ -10,7 +10,7 @@ from kills import FURB, TMP, Session
 COMMANDS = "run", "ask", "say", "watch", "config", "serve", "keep", "compile"
 HELP = [[name, flag] for name in COMMANDS for flag in ("--help", "-h")] + [["run", "--model", "scripted", "--help"], ["run", "--model", "scripted", "-h"], ["config", "--here", "--help"], ["config", "--project", "-h"], ["say", "--help", "me"]]
 MISTYPED = {"rnu": "run", "aks": "ask", "sya": "say", "wacth": "watch", "confg": "config", "server": "serve", "kepe": "keep", "compil": "compile"}
-WRONG = ["say"], ["ask"], ["run"], ["say", ""], ["ask", "--hlep"], ["say", "--hlep", "me"], ["run", "--model", "scripted"], ["run", "--model", "scripted", "--hlep"], ["watch", "now"], ["serve"], ["keep"], ["compile", "guest"]
+WRONG = ["say"], ["ask"], ["run"], ["say", ""], ["ask", "--hlep"], ["say", "--hlep", "me"], ["run", "--model", "scripted"], ["run", "--model", "scripted", "--hlep"], ["watch", "now"], ["serve"], ["keep"], ["compile", "interpreter"]
 PLANTS = [  # each with the call that must show it, and what stands in front of "$FURB"
   ("the word --help goes to the model", "say --help", 'case "$*" in "say --help") exec "$FURB" say "the word --help";; esac; exec "$FURB" "$@"'),
   ("a command is not listed", "--help", 'case "$1" in --help) "$FURB" --help | grep -v "furb watch";; *) exec "$FURB" "$@";; esac'),
@@ -25,7 +25,7 @@ class Place(Session):
   """A folder whose session no command has opened yet. The model answers at once, so a word that reaches it by mistake starts no long work."""
   def __init__(self, folder):
     super().__init__(folder, 1)
-    (folder / "h/kits/scripted/words").write_text("tell('the model answers') if furb.mine.get().id == 'room' else close('the model answers')")
+    (folder / "h/kits/scripted/words").write_text("say('the model answers') if furb.asking.get().id == 'room' else answer('the model answers')")
 
   def furb(self, program, *words, bound=BOUND):
     try: got = subprocess.run([*program, *words], cwd=self.work, env={**self.env, "FURB": FURB}, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=bound)
@@ -65,7 +65,7 @@ def said(place):
   code, out, err = place.furb([FURB], *words)
   if code != 0 or not place.daemons(): return [f"furb {' '.join(words)}: exit {code}, {out!r} {err[-400:]!r}, daemons {place.daemons()}"]
   db = sqlite3.connect(place.place / "log")
-  try: kept = db.execute("select count(*) from fact where kind = 'say' and said like '%what does --help do%'").fetchone()[0]
+  try: kept = db.execute("select count(*) from entry where kind = 'message' and said like '%what does --help do%'").fetchone()[0]
   finally: db.close()
   return [] if kept == 1 else [f"furb {' '.join(words)}: the text stands {kept} times in the log"]
 

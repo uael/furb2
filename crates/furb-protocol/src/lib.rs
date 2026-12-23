@@ -1,7 +1,7 @@
 //! What a client and a session say to each other, and how a client reaches the daemon of a session.
 //!
-//! A *session* is one folder of work in which people and minds act. A *mind* is one model with its living Python. One *daemon* serves a
-//! session through a socket, its *door*. A *client* is whoever connects there, such as the window or `furb ask`. Each side writes one JSON
+//! A *session* is one folder of work in which people and agents call. An *agent* is one model with its living Python. One *daemon* serves a
+//! session through a socket, its *socket*. A *client* is whoever connects there, such as the window or `furb ask`. Each side writes one JSON
 //! object to a line.
 //!
 //! [`Site`] says where a session stands and starts its daemon. [`talk`] is a whole client. A daemon reads its clients by [`lines`] and
@@ -9,15 +9,15 @@
 //!
 //! # What a client reads
 //!
-//! It says `{"who": "ada"}` first, and `{"facts": n}` to read each row of the log after n, then each new one as it comes.
-//! `{"facts": n, "last": m}` starts at most m rows before the end, and `{"open": [facts]}` with the row of each open act comes first.
-//! `{"before": n, "most": m}` is answered once, by `{"older": [facts]}`, the last m rows before n.
+//! It says `{"who": "ada"}` first, and `{"entries": n}` to read each row of the log after n, then each new one as it comes.
+//! `{"entries": n, "last": m}` starts at most m rows before the end, and `{"open": [entries]}` with the row of each open call comes first.
+//! `{"before": n, "most": m}` is answered once, by `{"older": [entries]}`, the last m rows before n.
 //!
-//! Who reads facts also gets what no row holds:
-//! - `{"waits": {mind: {prompt: [names]}}}` says what each open prompt of a mind waits for, at each change.
-//! - `{"flow": [mind, name, text]}` is what a command wrote since the last one, or the lines of the provider of a reply, while it runs.
-//! - `{"halted": [[mind, why]]}` names each mind that cannot go on.
-//! - `{"minds": {name: {"model": m, "used": n, "window": w}}}` says what model each mind has, how many tokens its last reply read and how many
+//! Who reads entries also gets what no row holds:
+//! - `{"waits": {agent: {ask: [names]}}}` says what each open ask of an agent waits for, at each change.
+//! - `{"flow": [agent, name, text]}` is what a command wrote since the last one, or the lines of the provider of a reply, while it runs.
+//! - `{"halted": [[agent, why]]}` names each agent that cannot go on.
+//! - `{"agents": {name: {"model": m, "used": n, "window": w}}}` says what model each agent has, how many tokens its last reply read and how many
 //!   that model can read, at each change.
 //!
 //! `{"look": k, "files": [patterns], "most": n}`, `{"look": k, "paths": word}` and `{"look": k, "models": true}` ask for what no log holds, and
@@ -25,25 +25,25 @@
 //!
 //! # What a client says
 //!
-//! `{"key": k, "to": mind, "say": text, "about": place, "for": reader}`, `{"key": k, "to": mind, "prompt": text, "shape": "str"}` and
-//! `{"key": k, "to": mind, "stop": name}` are events. `{"key": k, "to": mind, "answer": name, "value": v}` answers a question to people.
+//! `{"key": k, "to": agent, "say": text, "about": place, "for": reader}`, `{"key": k, "to": agent, "ask": text, "answer_type": "str"}` and
+//! `{"key": k, "to": agent, "stop": name}` are events. `{"key": k, "to": agent, "answer": name, "value": v}` answers a question to people.
 //!
 //! The key is made by the client, so a line that a person sends twice counts once, also after a restart. The same key with other words is
-//! refused. `{"kept": k, "n": n, "row": r}` says that the log holds it as fact n, which is row r of its mind, and
-//! `{"refused": k, "why": text}` that it changed nothing, such as an answer that is no value of the shape. A field that nobody knows is
+//! refused. `{"kept": k, "n": n, "row": r}` says that the log holds it as entry n, which is row r of its agent, and
+//! `{"refused": k, "why": text}` that it changed nothing, such as an answer that is no value of the type. A field that nobody knows is
 //! passed over.
 //!
-//! The event `["back", row, model, [names], given]` in a mind says that it is again what it was before that row, and that of its acts only those
-//! names still stand. The facts from that row up to this event are no part of its past any more, and stay in the log.
+//! The event `["back", row, model, [names], given]` in an agent says that it is again what it was before that row, and that of its calls only those
+//! names still stand. The entries from that row up to this event are no part of its past any more, and stay in the log.
 //!
 //! # Commands
 //!
-//! `{"key": k, "to": mind, "command": "/model opus"}` is an event as well: it calls the function `model` of that mind with no model between.
-//! After `kept` with the row r, its answer is the fact `["tell", "command<r>", who, "command<r>", text]`, and so is why it failed. What it starts
+//! `{"key": k, "to": agent, "command": "/model opus"}` is an event as well: it calls the function `model` of that agent with no model between.
+//! After `kept` with the row r, its answer is the entry `["say", "command<r>", who, "command<r>", text]`, and so is why it failed. What it starts
 //! outside is signed by `command<r>`, and `{"stop": "command<r>"}` ends it. A name that no command has is refused, with the nearest ones.
 //!
-//! `{"commands": {mind: [{"name": "bash", "about": text, "words": [{"name": "command", "type": "text", "must": true}, {"name": "timeout",
-//! "type": "number", "must": false, "default": 600}]}]}}` says what a mind can be told so, at each change. Words that must be there come in
+//! `{"commands": {agent: [{"name": "bash", "about": text, "words": [{"name": "command", "type": "text", "must": true}, {"name": "timeout",
+//! "type": "number", "must": false, "default": 600}]}]}}` says what an agent can be told so, at each change. Words that must be there come in
 //! their order and the last of them takes the rest of the line. The others are given as `timeout=60`, before or after those. A command
 //! where none must be there takes all in their order.
 //!
@@ -63,11 +63,11 @@ use compio::net::UnixStream;
 use serde_json::Value;
 use std::{fs, io, path::PathBuf, process::Child, result};
 
-mod door;
+mod socket;
 mod fault;
 mod site;
 
-/// The mind that a person speaks to when he names nobody.
+/// The agent that a person speaks to when he names nobody.
 pub const MAIN: &str = "main";
 
 /// Why no session can be reached, or why it refused, in words for a person.
@@ -101,7 +101,7 @@ pub struct Daemon {
 pub struct Caller {
   /// His name, which begins with `@`.
   pub who: String,
-  /// The last fact that he has, once he reads facts.
+  /// The last entry that he has, once he reads entries.
   pub from: Option<i64>,
   /// How many rows before the end he wants at most, until that is done.
   pub last: Option<i64>,
@@ -125,20 +125,20 @@ pub enum Asked {
     /// What it wants to see.
     look: Look,
   },
-  /// An event for the mind `to`, such as `["say", "@ada", "", "", "hello"]`.
+  /// An event for the agent `to`, such as `["message", "@ada", "", "", "hello"]`.
   Event {
-    /// The mind.
+    /// The agent.
     to: String,
     /// The key of the client, by which the event counts once.
     key: String,
     /// The event.
     words: Vec<Value>,
   },
-  /// An answer to the prompt `name` that the mind `to` asked people.
+  /// An answer to the ask `name` that the agent `to` asked people.
   Answer {
-    /// The mind.
+    /// The agent.
     to: String,
-    /// The prompt, such as `prompt7`.
+    /// The ask, such as `ask7`.
     name: String,
     /// The key of the client, by which the answer counts once.
     key: String,
@@ -165,8 +165,8 @@ pub enum Look {
 /// Reaching a session.
 impl Site {
   /// The socket at which its daemon listens.
-  pub fn door(&self) -> PathBuf {
-    site::door(self)
+  pub fn socket(&self) -> PathBuf {
+    site::socket(self)
   }
 
   /// The right to serve this session, for as long as the file is held, or nothing while another daemon has it.
@@ -189,7 +189,7 @@ impl Daemon {
 }
 
 /// Says one event to a session, and gives `each` line that comes back, from the row of that event on, until `each` gives true. With no event
-/// it gives all facts. It starts a daemon when none runs.
+/// it gives all entries. It starts a daemon when none runs.
 ///
 /// A lost connection is made again. The event is then said again too, and its key lets the session know it, so it counts once.
 pub fn talk(site: &Site, daemon: &mut Daemon, event: Option<&Value>, each: impl FnMut(&Value) -> io::Result<bool>) -> Result<()> {
@@ -222,12 +222,12 @@ impl Default for Caller {
 
 /// The next whole lines of a client, with the start of the one after them, or nothing once he left. Give that start back as `rest`.
 pub async fn lines(stream: &UnixStream, rest: Vec<u8>) -> Option<(Vec<String>, Vec<u8>)> {
-  door::lines(stream, rest).await
+  socket::lines(stream, rest).await
 }
 
 /// Writes to a client, and says whether he is still there.
 pub async fn send(stream: &UnixStream, bytes: Vec<u8>) -> bool {
-  door::send(stream, bytes).await
+  socket::send(stream, bytes).await
 }
 
 /// What the program of a provider wrote, as `[program, used, spent]`: the program that the model replied, how many tokens it read and wrote,
@@ -236,5 +236,5 @@ pub async fn send(stream: &UnixStream, bytes: Vec<u8>) -> bool {
 ///
 /// It writes a JSON object to a line too: `{"text": part}` for each part of the program, and `{"done": {"used": n}}` at the end.
 pub fn replied(out: &str) -> result::Result<Value, String> {
-  door::replied(out)
+  socket::replied(out)
 }

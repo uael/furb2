@@ -13,7 +13,7 @@ SCRIPT = '''#!/usr/bin/env python3
 import json, os, sys
 ask = json.load(open("ask.json"))
 words = open(os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "words")).read().split("\\n---\\n")
-print(json.dumps({"text": words[min(sum(name.startswith("reply") for name, _ in ask["turns"]), len(words) - 1)]}))
+print(json.dumps({"text": words[min(sum(name.startswith("reply") for name, _ in ask["history"]), len(words) - 1)]}))
 print(json.dumps({"done": {"used": 1000}}))
 '''
 
@@ -68,7 +68,7 @@ class Window:
     os.kill(self.pid, signal.SIGKILL); os.waitpid(self.pid, 0); os.close(self.fd)
   def said(self):
     """What people said, as the log holds it."""
-    got = subprocess.run(["sqlite3", "-readonly", str(self.session() / "log"), "select said from fact where kind = 'say' order by n"], capture_output=True, text=True).stdout
+    got = subprocess.run(["sqlite3", "-readonly", str(self.session() / "log"), "select said from entry where kind = 'message' order by n"], capture_output=True, text=True).stdout
     return [json.loads(line)[4] for line in got.splitlines()]
 
 def draft(w):
@@ -117,7 +117,7 @@ def fill(w, many):
   """Another client says so many things to the people."""
   import socket
   link = socket.socket(socket.AF_UNIX)
-  back = os.getcwd(); os.chdir(w.session()); link.connect("door"); os.chdir(back)
+  back = os.getcwd(); os.chdir(w.session()); link.connect("socket"); os.chdir(back)
   link.sendall(b'{"who":"bob"}\n' + b"".join(json.dumps({"key": f"fill{n}", "to": "", "for": "@people", "say": f"thing **{n}** of many"}).encode() + b"\n" for n in range(many)))
   got = b""
   while got.count(b'"kept"') < many: got += link.recv(1 << 16)
@@ -138,8 +138,8 @@ def scrolls(w):
   w.type("\x1b[<64;20;10M" * 3000)
   w.until("thing 0 of many", 10)
 
-def part(w):
-  """A part of a kit shows in the open window soon after its file, a fault of it stays its own, and the draft and the caret stay."""
+def widget(w):
+  """A widget of a kit shows in the open window soon after its file, a fault of it stays its own, and the draft and the caret stay."""
   w.until("● script")
   w.type("a draft\x1b[D\x1b[D")
   w.until("a draft")
@@ -148,14 +148,14 @@ def part(w):
   (kit / "window.py").write_text('@wrap("top")\ndef mine(top): return column(top, text("MY OWN ROW", style="accent"))\n')
   (kit / "kit.toml").write_text('about = "mine"\ndefault = true\n')
   took = w.until("MY OWN ROW", 3)
-  print(f"    a new part shows after {took * 1000:.0f} ms")
+  print(f"    a new widget shows after {took * 1000:.0f} ms")
   assert took < 0.5, took
   (kit / "window.py").write_text('@wrap("top")\ndef mine(top): return 1 / 0\n')
   w.until("top of mine failed: ZeroDivisionError", 3)
   assert "furb" in w.text() and "a draft" in w.text(), w.text()
-  (kit / "window.py").write_text('@part("foot")\ndef mine(:\n')
+  (kit / "window.py").write_text('@widget("foot")\ndef mine(:\n')
   w.until("does not run, so the one before stays", 3)
-  (kit / "window.py").write_text('@part("foot")\ndef mine():\n  while True: pass\n')
+  (kit / "window.py").write_text('@widget("foot")\ndef mine():\n  while True: pass\n')
   w.until("computed too long", 20)
   w.type("Z")
   w.until("a draZft", 5)
@@ -175,7 +175,7 @@ def sizes(w):
   assert "hereone" in w.text(), w.text()
 
 def asks(w):
-  """A question takes no key that is being typed. Tab turns the input to it, and its answer comes in the shape that was asked for."""
+  """A question takes no key that is being typed. Tab turns the input to it, and its answer comes in the type that was asked for."""
   w.until("● script")
   w.type("Go\r")
   w.until("main asks[^▎]*▎ Shall I")  # the program that asks shows its words before the question stands
@@ -218,16 +218,16 @@ def header(top): return column(top, text(("HEADER", "accent")))              # s
 @wrap("foot")
 def footer(foot): return column(text(f"FOOTER {where.count}"), foot)          # setFooter, setStatus
 @wrap("input")
-def widget(box): return column(text("ABOVE"), box, text("BELOW"))             # setWidget, setEditorComponent
+def framed(box): return column(text("ABOVE"), box, text("BELOW"))             # setWidget, setEditorComponent
 @wrap("theme")
 def pink(colors): return colors | {"accent": "#ff00ff"}                       # setTheme
 @wrap("talk")
 def renderer(node, item): return column(node, text("RENDERED"))               # registerMessageRenderer
-@part("act bash")
+@widget("call bash")
 def tool(a): return text("TOOL " + a.words[0])                                # renderCall, renderResult
 @wrap("run")
 def working(node, a): return column(node, text("WORKING"))                    # setWorkingMessage, setWorkingIndicator
-@part("welcome")
+@widget("welcome")
 def hello(): return middle(text("HELLO"))
 @complete("#")
 def issues(word): return [["12-crash", "an issue"], ["13-slow", "another"]]   # addAutocompleteProvider
@@ -362,26 +362,26 @@ def wishes(w):
   w.type("\x1b"); w.until("enter send")
 
 WORDS = {
-  "rewinds": 'await bash("echo two > a")\ntell("wrote it")',
+  "rewinds": 'await bash("echo two > a")\nsay("wrote it")',
   "wishes": '''await wish("Make a.txt")
 await wish("Always write short texts", rule=True)
 await wish("paint it blue")
 await wish("")
-tell("sorted")
+say("sorted")
 ---
 try: await prove("wish1", "test -f a.txt")
-except Refused: tell("no proof yet")
+except Refused: say("no proof yet")
 ---
 await bash("touch a.txt")
 await prove("wish1", "test -f a.txt")
 await wish("")
-tell("proved")
+say("proved")
 ---
-tell("heard")''',
-  "asks": 'one = await prompt(bool, "Shall I?", to="@people")\ntwo = await prompt(typing.Literal["red", "blue"], "Which one?", to="@people")\ntell(f"got {one} and {two}")\nawait bash("sleep 77")',
+say("heard")''',
+  "asks": 'one = await ask(bool, "Shall I?", to="@people")\ntwo = await ask(typing.Literal["red", "blue"], "Which one?", to="@people")\nsay(f"got {one} and {two}")\nawait bash("sleep 77")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (rewinds, draft, once, keys, scrolls, part, sizes, asks, signs, people, settings, wishes, pi)}
+SCENARIOS = {f.__name__: f for f in (rewinds, draft, once, keys, scrolls, widget, sizes, asks, signs, people, settings, wishes, pi)}
 BARE = {"asks"}  # what the core shows with no kit, where one shows it in its own way
 for path in sorted(ROOT.glob("kits/*/check.py")):  # what a kit shows is checked by its own
   exec(compile(path.read_text(), str(path), "exec"), kit := {})
@@ -405,7 +405,7 @@ def main():
     (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\n' + off)
     (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n')
     (kit / "script.py").write_text(SCRIPT); (kit / "script.py").chmod(0o755)
-    (kit / "words").write_text(WORDS.get(name, 'tell("heard")'))
+    (kit / "words").write_text(WORDS.get(name, 'say("heard")'))
     began, w = time.monotonic(), Window(base)
     try: SCENARIOS[name](w); print(f"{name}: holds ({time.monotonic() - began:.1f} s)", flush=True)
     except AssertionError as why: bad += 1; print(f"{name}: FAULT {str(why)[:3000]}", flush=True)

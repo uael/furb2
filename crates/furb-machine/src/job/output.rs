@@ -2,7 +2,7 @@
 
 use std::{fs, io::{self, Read as _, Seek as _, SeekFrom, Write as _}, os::unix::fs::FileExt as _, path::Path};
 
-/// More of an output than this enters no mind.
+/// More of an output than this enters no agent.
 const MOST: u64 = 1 << 20;
 
 pub(crate) fn output(path: &Path) -> String {

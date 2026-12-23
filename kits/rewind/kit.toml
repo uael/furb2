@@ -1,2 +1,2 @@
-about = "Go back to any moment of a chain, with the files as they stood, or begin a copy there."
-default = true  # whether each mind runs it from its start
+about = "Go back to any moment of an agent, with the files as they stood, or begin a copy there."
+default = true  # whether each agent runs it from its start

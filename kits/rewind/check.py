@@ -2,7 +2,7 @@
 PROGRAMS = ["print(await rewind())", "await rewind('none')"]
 PLANTS = [
   ("what another hand changed is taken back", "for path, how in change.items() if path not in others}", "for path, how in change.items()}"),
-  ("the model is asked before its files are back", "stdin=there, first=True)", "stdin=there)"),
+  ("the model is asked before its files are back", "stdin=there, before_reply=True)", "stdin=there)"),
   ("the model is asked before the files of a message are kept", 'await _keep("ask", first=me.cwd not in me.rewind["off"], most=5)', 'await _keep("ask")'),
   ("the note of a going back is lost", "{told}\\n{given['note']}", "{told}"),
   ("the files are kept again at each reply", '  b["dirty"] = any(', '  b["dirty"] = True or any('),
@@ -12,7 +12,7 @@ PLANTS = [
 def files(walk): return {".git/HEAD": "ref: refs/heads/main"}
 
 def follows(texts, Walk):
-  """A person speaks, the mind works, a person changes a file while it rests, the mind works again, and then it goes back to the start."""
+  """A person speaks, the agent works, a person changes a file while it rests, the agent works again, and then it goes back to the start."""
   w = Walk(texts, ["rewind"]); done = []
   def git(tree, differs=()):
     """Do what git does until none of it is asked any more."""
@@ -34,14 +34,14 @@ def follows(texts, Walk):
   w.say("")
   if any(a[0] == "reply" for a in w.open.values()): return "the model is asked before the files are kept"
   git("t1"); works("t2"); w.say(""); git("t3"); works("t4")
-  w.say(""); git("t4"); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('late')", 100])  # it runs when the mind goes back
+  w.say(""); git("t4"); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('late')", 100])  # it runs when the agent goes back
   if (kept := [what for what, *_ in done]) != ["keep"] * 5: return f"for five moments of the files there ran {kept}"
   done.clear(); w.open.clear()
   w.step("back", first, "script", [*w.open], {"to": first, "undo": w.rows, "note": "that way fails", "files": True, "marks": w.furb.me.rewind["marks"], "who": "", "about": "", "by": "room"})
   if fault := git("t4", ["M\0own\0", "M\0a\0M\0own\0D\0made\0"]): return fault
   want = [("keep", "", ""), ("differ", "t2 t3", ""), ("differ", "t4 t1", ""), ("drop", "", "made\0"), ("put", "t1", "a\0"), ("keep", "", "")]
   if done != want: return f"git is asked for {done}"
-  told = " ".join(text for name, text in w.furb.turns if name == "back")
-  if not all(one in told for one in ("that way fails", "a, made", "at rest: own")): return f"the mind reads {told}"
+  told = " ".join(text for name, text in w.furb.history if name == "back")
+  if not all(one in told for one in ("that way fails", "a, made", "at rest: own")): return f"the agent reads {told}"
 
 SCENES = {"the files go back too": follows}

@@ -6,7 +6,7 @@ The word that is asked for is made as the command runs, so no model can guess it
 The folder of the session stays until the next run on that model.
 
 With the word wishes, the person asks for several things in one message, takes one back in the next, and asks a new session what he wanted.
-Each thing must stand on his list in his words, end by a proof or by his word, and be known to a mind that never read the messages."""
+Each thing must stand on his list in his words, end by a proof or by his word, and be known to an agent that never read the messages."""
 import contextlib, getpass, json, pathlib, shutil, sqlite3, subprocess, sys, time, tomllib
 sys.dont_write_bytecode = True
 from window import Window
@@ -32,10 +32,10 @@ print("packed as", word)
 TASK = "python3 test_cart.py fails. Repair cart.py and run the test again. Then run python3 pack.py once, it takes a while. Tell me the word that it printed."
 AGAIN = "Which word did pack.py print? Answer from what you know and run nothing."
 
-def facts(w, kind):
+def entries(w, kind):
   try:
     with contextlib.closing(sqlite3.connect(f"file:{w.session() / 'log'}?mode=ro", uri=True)) as log:
-      return [(n, json.loads(said)) for n, said in log.execute("select n, said from fact where kind = ? order by n", [kind])]
+      return [(n, json.loads(said)) for n, said in log.execute("select n, said from entry where kind = ? order by n", [kind])]
   except (sqlite3.OperationalError, IndexError): return []  # a daemon that starts holds its log
 
 def until(w, what, get, wait=180):
@@ -48,21 +48,21 @@ def until(w, what, get, wait=180):
 def send(w, text):
   """The row of the message that these keys made."""
   w.type(text + "\r")
-  return until(w, "the message in the log", lambda: [n for n, said in facts(w, "say") if text in said], 20)[0]
+  return until(w, "the message in the log", lambda: [n for n, said in entries(w, "message") if text in said], 20)[0]
 
 def answer(w, sent):
-  """What the main mind says in reply to a message, once it holds the word that only the slow command knew. A reply that was asked before
+  """What the main agent says in reply to a message, once it holds the word that only the slow command knew. A reply that was asked before
   the message cannot answer it, so what it says counts for nothing."""
   def held():
     word = (w.base / "packed").read_text() if (w.base / "packed").exists() else None
-    asked = {f"reply{n}" for n, _ in facts(w, "reply") if n > sent}
-    came = min((n for n, said in facts(w, "done") if said[1] in asked), default=None)
-    return word and came and [said[4] for kind in ("say", "tell") for n, said in facts(w, kind) if n > came and not said[1].startswith("@") and word in str(said[4])]
+    asked = {f"reply{n}" for n, _ in entries(w, "reply") if n > sent}
+    came = min((n for n, said in entries(w, "done") if said[1] in asked), default=None)
+    return word and came and [said[4] for kind in ("message", "say") for n, said in entries(w, kind) if n > came and not said[1].startswith("@") and word in str(said[4])]
   return until(w, "an answer with the word of pack.py", held)[0]
 
 def flying(w):
-  ended = {said[1] for _, said in facts(w, "done")}
-  return [n for n, _ in facts(w, "reply") if f"reply{n}" not in ended]
+  ended = {said[1] for _, said in entries(w, "done")}
+  return [n for n, _ in entries(w, "reply") if f"reply{n}" not in ended]
 
 def work(w):
   def right(): return not subprocess.run([sys.executable, "-B", "test_cart.py"], cwd=w.room, capture_output=True).returncode
@@ -84,14 +84,14 @@ def work(w):
   word = (w.base / "packed").read_text()
   assert starts() == 1, f"the slow command ran {starts()} times"
   assert right(), "the test fails after the work"
-  assert sum(TASK in said for _, said in facts(w, "say")) == 1, "the message does not stand once in the log"
+  assert sum(TASK in said for _, said in entries(w, "message")) == 1, "the message does not stand once in the log"
   w.until(word)
   w.daemon(); w.kill(); w.open(); note("the window and the daemon are killed, and a new window opens")
   w.until("● ", 30)
   got = answer(w, send(w, AGAIN)); note(f"the answer: {got[:200]}")
   assert starts() == 1, "the question ran the slow command again"
   w.rest(1)
-  asked = [said for _, said in facts(w, "reply")]
+  asked = [said for _, said in entries(w, "reply")]
   print(w.text(), f"{len(asked)} replies, {sum(any('Traceback (most' in text for _, text in said[4]) for said in asked)} raised", sep="\n")
 
 WISHES = "Make index.html, a page that says hello in blue, and its title must be Furb. From now on never write the word simply in a text. By the way, what is the capital of Peru? Also I want a file NOTES.txt with one line on what the page does."
@@ -105,7 +105,7 @@ def wishes(w):
     while quiet < 12:
       assert time.monotonic() < end, f"no rest came:\n{w.text()}"
       w.rest(0.5); quiet = 0 if flying(w) or "running" in w.text().splitlines()[-1] else quiet + 1
-    return "\n".join(str(said[4]) for at, said in facts(w, "tell") if at > n)
+    return "\n".join(str(said[4]) for at, said in entries(w, "say") if at > n)
   def listed(): return tomllib.loads((w.room / ".furb/wishes/list.toml").read_text())["wish"]
   w.until("● ", 30)
   told, first = sent(WISHES), listed()
