@@ -41,3 +41,4 @@ def in_a_pane(w):
   (w.base / "down").touch(); w.type("/beside helper\r"); w.until("No pane of Rex opens: .*cannot connect")
 
 WINDOWS = {"in_a_pane": ('say("heard")', in_a_pane)}
+WINDOW_PLANTS = {"in_a_pane": ("  tell([agent], open=agent)", "  pass")}

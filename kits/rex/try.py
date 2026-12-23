@@ -131,7 +131,7 @@ def column(session, place):
   def tab():
     said = json.loads(subprocess.run(['rex', 'session', 'inspect', session, '--json'], stdout=subprocess.PIPE, check=True).stdout)
     return next(one for one in said['windows'] if one['window_id'] == said['active_window_id'])
-  desk = types.SimpleNamespace(place=place, program=os.path.join(HERE, 'panes.py'), env=os.environ)
+  desk = types.SimpleNamespace(faults=None, place=place, program=os.path.join(HERE, 'panes.py'), env=os.environ)
   one = Beside(desk, os.environ['REX_BLOCK'], (200, 60))
   try:
     words = {name: ['sh', '-c', 'echo this is %s; exec cat' % name] for name in ('ada', 'bob')}
@@ -208,8 +208,8 @@ else: sys.exit('this stand-in knows no rex ' + ' '.join(words))
 
 class Desk:
   """A Rex with one pane, block:me, in which the window of a person stands, and the folder where panes.py keeps what it knows."""
-  def __init__(self, place, program, rex):
-    self.place, self.program = place, program
+  def __init__(self, place, program, rex, faults=None):
+    self.place, self.program, self.faults = place, program, faults
     self.env = {'PATH': rex + ':' + os.environ['PATH'], 'WORLD': place}
     self.windows = []
     self.put({'tabs': [['block:me']], 'focus': 'block:me', 'dead': [], 'made': []})
@@ -235,7 +235,7 @@ class Beside:
   """panes.py beside one window."""
   def __init__(self, desk, block, cells):
     self.cells = cells
-    self.runs = subprocess.Popen([sys.executable, '-B', desk.program], cwd=desk.place, env={**desk.env, **({'REX_BLOCK': block} if block else {})}, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    self.runs = subprocess.Popen([sys.executable, '-B', desk.program], cwd=desk.place, env={**desk.env, **({'REX_BLOCK': block} if block else {})}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=desk.faults)
   def ask(self, **said):
     names = said.get('auto') or [said.get('open') or said.get('shows')]
     self.runs.stdin.write((json.dumps({'session': 'home', 'words': {name: ['furb', '--in', 'home', '--agent', name] for name in names}, 'cells': self.cells, 'folder': '~', **said}) + '\n').encode())
@@ -369,15 +369,15 @@ PANES = {  # each with a fault of panes.py as (old, new)
   outside: ('ok=(0, 3)).returncode == 0', 'ok=(0, 1, 3)).returncode == 0')}
 
 
-def breaks(case, source):
-  """What is wrong in a case of panes.py, or nothing."""
+def breaks(case, source, faults=None):
+  """What is wrong in a case of panes.py, or nothing. What a planted fault raises there is no fault of ours, so it goes nowhere."""
   with tempfile.TemporaryDirectory() as place:
     for name, text in (('rex', WORLD), ('panes.py', source)):
       with open(os.path.join(place, name), 'w') as file:
         file.write(text)
       os.chmod(file.name, 0o700)
     os.mkdir(place + '/state')
-    desk = Desk(place + '/state', place + '/panes.py', place)
+    desk = Desk(place + '/state', place + '/panes.py', place, faults)
     try:
       case(desk)
     except Exception as why:
@@ -409,7 +409,7 @@ def main():
   for case, (old, new) in PANES.items():
     panes.count(old) == 1 or failed.append('%s: its planted fault has no place' % case.__name__)
   with concurrent.futures.ThreadPoolExecutor(8) as pool:
-    tries = [(case, pool.submit(breaks, case, panes), pool.submit(breaks, case, panes.replace(*fault))) for case, fault in PANES.items()]
+    tries = [(case, pool.submit(breaks, case, panes), pool.submit(breaks, case, panes.replace(*fault), subprocess.DEVNULL)) for case, fault in PANES.items()]
     for case, right, planted in tries:
       right.result() and failed.append('%s: %s' % (case.__name__, right.result()))
       planted.result() or failed.append('%s: the planted fault was not seen' % case.__name__)

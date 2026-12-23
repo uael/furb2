@@ -11,7 +11,7 @@ import json, os, pathlib, re, shutil, sqlite3, subprocess, sys, time
 ROOT = pathlib.Path(__file__).resolve().parents[2]; sys.path.insert(0, str(ROOT / "check"))
 import window
 def rex(*words, ok=True): return subprocess.run(["rex", *words], check=ok, capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout
-base = window.stage("furb-real"); out = pathlib.Path(sys.argv[1])
+base = window.stage("furb-real"); out = pathlib.Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
 with open(base / "home/furb.toml", "a") as f: f.write("kits.rex.on = true\n")
 env = {"FURB_HOME": base / "home", "FURB_ROOT": ROOT}
 made = json.loads(rex("new", "furb-try", "-c", str(base / "room"), *(f"--env={k}={v}" for k, v in env.items()), "--json", "--", str(ROOT / "target/ready/furb")))
