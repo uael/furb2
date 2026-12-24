@@ -179,7 +179,7 @@ class Session:
     self.lock, self.closed, self.ready, self.stream, self.sought, self.muted = threading.RLock(), False, False, None, False, False
     self.rows, self.until, self.seen, self.family = {}, None, False, {agent} - {""}
     self.unkept = {}  # key -> the event that the door did not confirm yet, and who hears its row
-    self.turns, self.commands, self.models, self.model, self.titled, self.why, self.usage = [], {}, None, "", False, "", None
+    self.turns, self.commands, self.works, self.models, self.model, self.titled, self.why, self.usage = [], {}, {}, None, "", False, "", None
     self.questions, self.asked, self.pending = {}, {}, []  # name -> (agent, answer_type, text, how the agent stands when it is no question), name -> the id of a request, names that wait for a text
     self.tools, self.texts, self.flows, self.spoke, self.held, self.calls = {}, {}, {}, False, [], {}
 
@@ -246,7 +246,7 @@ class Session:
     self.put(event)
 
   def seek(self):
-    """Ask main for the agent of a new session, once."""
+    """Ask the first agent for that of a new session, once. `main` leads to it, whatever its name is by now."""
     if self.sought or self.closed: return
     self.sought = True
     self.event({"to": "main", "command": "/start_agent editor"}, lambda row: self.calls.__setitem__(f"command{row}", self.named), lambda why: self.fail(Wrong(-32603, why)))
@@ -256,11 +256,12 @@ class Session:
     if not re.fullmatch(r"editor\d*", text): raise Wrong(-32603, f"furb made no agent for this session: {text}")
     self.agent, self.seen = text, True
     self.family.add(text)
+    self.takes()
     self.stand()
 
   def stand(self):
     """Tell the editor once that the session stands."""
-    if not self.begun or not self.agent or self.models is None or not (self.new or self.until is not None and self.rows.get(self.agent, 0) >= self.until): return
+    if not self.begun or not self.agent or self.models is None or not (self.works.get(self.agent) if self.new else self.until is not None and self.rows.get(self.agent, 0) >= self.until): return
     if not self.seen: raise Wrong(-32002, "Resource not found", {"sessionId": self.id})
     self.give()
     begun, self.begun = self.begun, None
@@ -270,6 +271,17 @@ class Session:
     self.offer_commands()
     if self.usage: self.tell("usage_update", **self.usage)
     for name in [*self.questions]: self.question(name)
+
+  def takes(self):
+    """Take what the daemon says of this agent. For one that it says nothing of, such as an ended one, the model of another stands."""
+    own = self.works.get(self.agent)
+    one = own or next(filter(None, self.works.values()), {})
+    if own and own.get("window"):
+      self.usage = {"used": own["used"], "size": own["window"]}
+      if self.ready: self.tell("usage_update", **self.usage)
+    if one.get("model") not in (None, "", self.model):
+      self.model = one["model"]
+      if self.ready: self.tell("config_option_update", configOptions=self.options())
 
   def give(self):
     """Give the servers of the editor to the kit mcp, for this agent alone. They hold secrets, and the log keeps each word, so they stand in a file that this person alone can read.
@@ -316,17 +328,11 @@ class Session:
     elif line.get("seen") == "models": self.models = {one["name"]: one.get("efforts") or [] for one in line.get("models") or [] if one["ready"] and "*" not in one["name"]}
     elif "commands" in line:
       self.commands.update(line["commands"])
-      if not self.agent and "main" in line["commands"]: self.seek()
+      if not self.agent and any(one["name"] == "start_agent" for those in line["commands"].values() for one in those): self.seek()
       if self.agent in line["commands"]: self.offer_commands()
     elif "agents" in line:
-      one = line["agents"].get(self.agent or "main") or {}
-      model = one.get("model")
-      if one.get("window") and self.agent:
-        self.usage = {"used": one["used"], "size": one["window"]}
-        if self.ready: self.tell("usage_update", **self.usage)
-      if model and model != self.model:
-        self.model = model
-        if self.ready: self.tell("config_option_update", configOptions=self.options())
+      self.works.update(line["agents"])
+      if not self.ready or self.agent in line["agents"]: self.takes()
     elif "halted" in line:
       for agent, why in line["halted"]:
         if agent == self.agent:
@@ -346,6 +352,7 @@ class Session:
     self.seen = True
     if one.get("undone"): return self.chunk("agent_thought", f"A step was undone: {one['undone']}\n")
     name, own = f"{kind}{one['row']}", one["agent"] == self.agent
+    if words[:1] == ["setup"]: return  # what furb runs at the start of an agent, which nobody in the editor asked for
     if one["cause"]: return self.call(one["agent"], own, kind, name, words)
     if kind == "done": self.done(own, *words[:3])
     elif kind == "answered": self.settled(words[1])

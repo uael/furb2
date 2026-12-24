@@ -33,6 +33,7 @@ With many agents at work a command that needs a place waits 5 to 15 minutes. The
 - One that seeks the open ask, or gives all calls their end, leaves out those whose first word is `@people`: a kit can keep an open call there that is no question.
 - One that gives an ask to an expert of `team`, or to a kit that loads `git`, gives the `bash` that looks where git stands first.
 - The clock stands until you move `w.now`. `w.tick()` jumps to the next timer however late that is, so it proves no bound on time: `w.now += 91; w.step("tick")` does. A timer that comes again never lets a random order rest: `PROGRAMS` and `COMMANDS` name only what ends.
+- What a reply used, the third value that you give it, holds `window` and `keeps` both, as `{"window": 200_000, "keeps": 300}`: with one alone the scene ends by a `KeyError`.
 - One process has one engine, so a second `Walk` ends the first. `w.copy()` begins a copy with the model `script`, and `me` keeps what the first one set there: take a field away by `vars(w.furb.me).pop(name, None)` when its absence is the case. To go back to a moment, see `went_back` in `kits/schedule/check.py`.
 - `*` in a pattern of `files()` also fits `~`, and `check.py` has no `__file__`. The list of wishes is found at `.furb/wishes/list.toml` once `w.disk[".furb/wishes/.gitignore"]` stands there right after its `Walk`.
 
@@ -49,6 +50,7 @@ With many agents at work a command that needs a place waits 5 to 15 minutes. The
 - What a kit really sent stands in the log of that session: `eye.py words NAME a.py`, the steps, then `sqlite3 -readonly /tmp/furb-eyes/NAME/*/sessions/*/AGENT/log "select row, kind, said from entry"`. The word behind the kind of a call is its author, and null when a hook made it.
 - An opened program draws a question by the widget `call ask` with `named=True`, so a wrap that leaves early for `named` shows nothing.
 
+- A probe by hand in a new `FURB_HOME` with no `furb.toml` asks a real model by the login of this machine, as soon as its agent has something to answer, such as an open wish: `furb say /wishes` alone cost two replies. Set the model to a script there, as `breaks.py` does, or play a case of it.
 ## A planted fault
 
 - One that plants by `replace` changes nothing once that text was written anew, and then says that the fault was not seen: look for its old words in the program first.

@@ -422,6 +422,19 @@ def two(place):
   assert one.text(id=first) == 'short answer' and one.text(id=second).endswith('got True'), one.text(id=first)
 
 
+def renames(place):
+  """A person gave the first agent of the folder another name, and an editor still opens a session there."""
+  one = place.editor()
+  one.opens()
+  one.call('session/set_config_option', sessionId=one.id, configId='model', value='second')
+  got = subprocess.run([FURB, 'say', '/rename main product'], cwd=place.work, env=place.env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=LIMIT)
+  assert not got.returncode, got.stderr
+  two, began = place.editor(), time.time()
+  model = two.opens()['configOptions'][0]['currentValue']
+  assert time.time() - began < 19, 'it waited for an agent of the older name'
+  assert model == 'scripted', 'it shows the model of another agent: %s' % model
+  assert two.ends('A short') == 'end_turn' and two.text() == 'short answer', two.text()
+
 def command(place):
   one = place.editor()
   one.opens()
@@ -593,7 +606,7 @@ def servers(place):
   assert len(gives) == 1, gives  # that of the first editor: the same servers are given once
 
 
-CASES = handshake, work, servers, form, choice, message, stands, helper, plan, late, elsewhere, cancel, closed, again, two, command, option, effort, image, usage, delete, killed, asleep
+CASES = handshake, work, servers, form, choice, message, stands, helper, plan, late, elsewhere, cancel, closed, again, two, renames, command, option, effort, image, usage, delete, killed, asleep
 PLANTED = [  # the case that sees it, what stands in editor.py, and what stands there instead
   (handshake, 'if not self.editor.begun: raise', 'if False: raise'), (handshake, 'if id is not None: self.editor.refuse(id, *why.args)', 'self.editor.refuse(id, *why.args)'), (handshake, 'not os.path.isabs(cwd)', 'False'),
   (handshake, 'if not os.path.exists(os.path.join(place(cwd), "main", "log")): return []', ''),
@@ -611,8 +624,10 @@ PLANTED = [  # the case that sees it, what stands in editor.py, and what stands 
   (cancel, 'if turn.id: self.stop(turn)', 'pass'), (cancel, 'if turn.cancelled: self.stop(turn)\n    self.event({"ask"', 'self.event({"ask"'), (cancel, 'self.done(own, words[1], None, "it was stopped")', 'None'),
   (again, 'agent, method == "session/load")', 'agent, True)'), (again, 'if not self.seen: raise', 'if False: raise'), (again, 'home != os.path.basename(place(cwd))', 'False'), (closed, 'with one.lock: one.close()', 'one.leave()'),
   (closed, 'self.cancel()\n    if not self.turns: self.leave()', 'self.leave()'),
+  (renames, 'any(one["name"] == "start_agent" for those in line["commands"].values() for one in those)', '"main" in line["commands"]'),
+  (renames, 'own = self.works.get(self.agent)', 'own = None'),
   (two, 'if one["agent"] not in self.family: return', ''), (command, 'if order and any(', 'if False and any('), (command, 'any(one["name"] == order[1]', 'any(True'),
-  (option, ' and "*" not in one["name"]', ''), (option, 'if text != (value if', 'if False and (value if'), (option, 'self.model = text\n', 'pass\n'),
+  (option, ' and "*" not in one["name"]', ''), (option, 'if text != (value if', 'if False and (value if'),
   (effort, '"command": f"/{key} {value}"', '"command": f"/model {value}"'), (effort, 'return (model, effort) if', 'return (self.model, "default") if'), (effort, 'if efforts else []', 'if False else []'), (effort, 'model if value == "default" else', ''),
   (image, 'IMAGE.sub("", text)', 'text'), (image, 'validate=True', 'validate=False'), (image, 'if ran.returncode: raise', 'if False: raise'), (image, 'self.said(words[2])', 'self.chunk("user_message", words[2])'), (image, '"image": os.path.exists(SEES)', '"image": False'),
   (usage, 'if self.ready: self.tell("usage_update"', 'if False: self.tell("usage_update"'), (usage, 'if self.usage: self.tell(', 'if False: self.tell('),

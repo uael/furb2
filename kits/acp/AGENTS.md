@@ -14,3 +14,4 @@
 - The official documents answer with Markdown: `page("https://agentclientprotocol.com/protocol/v1/prompt-turn.md")`, and `llms.txt` there lists them all. `/updates` says what became stable since you looked.
 - A real agent with no key and no cost: `opencode acp` offers models that end in `-free`, so `acp/opencode/opencode/deepseek-v4.1-flash-free` plays `acp.py` whole in 5 s, with a file that it writes and a second ask in the same session. The list of its models moves: a name that is gone tells those that there are.
 - A real client with no window: `npx -y acpx@latest --agent "python3 kits/acp/editor.py" ...`, and `try_editor.py --tck` for the official kit.
+- What an agent does at its start, `setup` with its programs and its answer, stands in the log like work of the person: `entry()` leaves it out by the author of the call. Without that each session of an editor began with the word `null`, as `two` in `try_editor.py` shows.
