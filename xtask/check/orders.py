@@ -124,6 +124,8 @@ PROGRAMS += [*SHARES * 2, *RING * 2, *[HELD, "globals().setdefault('box', asynci
 PLANTS = [
   ("one statement that comes again and again is paid to its end", "for k in range(1, 5))", "for k in range(2, 5))"),
   ("a write gives back what its program spelled", "(new in spelled or new in seen)", "new in seen"),
+  ("a write gives back what an earlier program spelled", " or len(new) > 80 and new in before", ""),
+  ("a write hides a short line since an earlier program held it", "len(new) > 80 and new in before", "new in before"),
   ("a write shows one change again and again", "(new in spelled or new in seen)", "new in spelled"),
   ("a short change is told by its number", "len(new.strip()) > 8 and", "new and"),
   ("an output that nobody printed is told to nobody", 'not getattr(one, "told", 1): to_inbox(', "0: to_inbox("),
@@ -1129,6 +1131,11 @@ def write_shows(texts, Walk):
     w = Walk(texts, []); w.say(""); open_ = lambda kind: next(n for n, a in w.open.items() if a[0] == kind)
     w.give(open_("reply"), [f"t = await read('f')\nawait write({code})", 100]); w.give(open_("read"), "".join(f"row {n}\n" for n in range(1, 10))); w.give(open_("write"), True)
     if (told := [t[1] for t in w.furb.history + w.furb.inbox if t[1].startswith("f, ")]) != [want]: return f"{code} shows {told} and not {want!r}"
+  long = "a line that an earlier program spelled, which costs as much again each time that it is shown"
+  for row, want in ((long, f"f, 0 of 3 lines. {known} 2\n"), ("a short one", "f, 1 of 3 lines\n@2\na short one")):
+    w = Walk(texts, []); w.say(""); w.give(open_("reply"), [f"row = {row!r}\nprint(1)", 100])
+    w.give(open_("reply"), ["t = await read('f')\nawait write(t.replace('two', row))", 100]); w.give(open_("read"), "one\ntwo\nthree\n"); w.give(open_("write"), True)
+    if (told := [t[1] for t in w.furb.history + w.furb.inbox if t[1].startswith("f, ")]) != [want]: return f"what an earlier program spelled shows {told} and not {want!r}"
 
 @own("a file that changed at other lines")
 def joins(texts, Walk):

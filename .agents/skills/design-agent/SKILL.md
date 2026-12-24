@@ -97,7 +97,7 @@ A wall never takes a power that models use: an engine of 6,000 tokens that empow
 | `print` of a file and `edit(path, pairs)` | 40 | Each look costs the whole file, and no change by lines is possible. |
 
 - A show is a function from the lines to their numbers, so a model writes its own, and `bash(command, show=...)` takes the same ones.
-- `write(text)` shows what changed since the read, and numbers alone for a change that the program spells or that stands above it already (88): that echo was up to 9 % of all that an agent read. Numbers for each change (40): nobody has read what code made.
+- `write(text)` shows what changed since the read, and numbers alone for a change that the program spells, that an earlier one spelled over more than 80 letters, or that stands above it already (88): that echo was up to 9 % of all that an agent read. Numbers for each change (40): nobody has read what code made.
 - It carries the digest of the text that it was made from, and is refused when the file is gone, or holds another one that differs at the same lines, which the fault then shows. When the file changed at other lines alone, the change goes onto it as it stands, and the agent reads so (88). Refused at each change (45): five of eleven refused replies of small models were this. A look at a part of a file gives no right to write it.
 - Each write takes a lock on the folder of the file while the new text takes its place (92), so two sessions never lose a change of each other. A list in the session (20) no other session sees, and a file of locks in the home (65) is missed by another home.
 - An editor of a person takes no lock. So the new file and the old one change places in one step, and a text that nobody expected there goes back.

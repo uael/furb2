@@ -301,14 +301,14 @@ import posixpath as _paths, time as _time
 _unread = {}  # by path the lines that a show had to leave out and that none has shown since
 
 def _changes(old):
-  """What a write shows: the first three lines of each change, and where lines went, the one that stands there now. A change that your program spells word for word, or that stands above already, gives its numbers alone: to read it again said nothing, and was up to a tenth of all that an agent read."""
-  spelled, seen = "".join(linecache.cache.get(program.get(), (0, 0, ()))[2]), set()
+  """What a write shows: the first three lines of each change, and where lines went, the one that stands there now. A change that your program spells word for word, a long one that an earlier program of yours did, or one that stands above already, gives its numbers alone: to read it again said nothing, and was up to a tenth of all that an agent read."""
+  spelled, seen, before = "".join(linecache.cache.get(program.get(), (0, 0, ()))[2]), set(), "\n".join(t for who, t in history if who[:5] == "reply")
   def how(rows):
     shown, how.known = [], []
     for op, _, _, a, b in difflib.SequenceMatcher(None, old.lines, rows).get_opcodes():
       new = "\n".join(rows[a:b])
       if op == "equal": continue
-      if len(new.strip()) > 8 and (new in spelled or new in seen): how.known.append(f"{a + 1}-{b}" if b > a + 1 else f"{b}")
+      if len(new.strip()) > 8 and (new in spelled or new in seen) or len(new) > 80 and new in before: how.known.append(f"{a + 1}-{b}" if b > a + 1 else f"{b}")
       else: shown += [min(n + 1, len(rows)) for n in range(a, min(max(a + 1, b), a + 3))]
       seen.add(new)
     return shown
