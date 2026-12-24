@@ -1,12 +1,12 @@
 """skills: texts for the tasks that need them. One that is on stays, also after a compaction, as its file is by then. Metadata can name code, as furb: code.py."""
 
-def skill(name, on=True):
+async def skill(name, on=True):
   """Turn a skill of the list on: you read it and its code runs. on=False once your work needs it no more, since each reply reads it again. A message that names one, as $review, turns it on before you answer."""
-  return _turn_on(name) if on else _turn_off(name)
+  return await _turn_on(name) if on else _let_go(name)
 
-def skills(find=""):
+async def skills(find=""):
   """Which skills are on, with their size, or all that is said of each one that find matches."""
-  return _told(find)
+  return await _told(find)
 
 # What follows is in no text that you read at your start. await read("furb://kits/skills/agent.py", span()) shows it.
 COMMANDS = {"skills": "List or search the skills", "skill": ""}
@@ -105,7 +105,6 @@ async def _told(find):
   if not find: return f"{_sizes()} {len(found) - len(on)}{' more' * bool(on)} are off. /skills and a word, such as /skills test, shows what each of these is for, and /skill and its name turns one on"
   return "\n\n".join(f"**{name}**{' (on)' * (name in on)}: {about}  \n`{path}`" for name, (about, path, _) in found.items() if re.search(find, f"{name}: {about}", re.I)) or f"no skill matches {find}"
 
-async def _turn_off(name): return _let_go(name)
 def _let_go(name):
   """A change of the past would make a provider read all of it again, so the text waits there for the next compaction."""
   if name not in _on(): raise Refused(f"{name} is not on. {_sizes()}")

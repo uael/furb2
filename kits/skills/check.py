@@ -53,6 +53,7 @@ PLANTS = [
   ("the list hides a torn head", "if torn := _torn(text, len(text) < HEAD):", "if torn := '':"),
   ("who turns on a skill whose code is gone reads no fault", '(lacks[-1] != "/" and not code) +', "False +"),
   ("a compaction does not ask which skills go", '@on("compact")\n', ""),
+  ("skill() looks like a verb that needs no await", "\n# What follows is in no text", "\n_awaited = skill\ndef skill(name, on=True): return _awaited(name, on)\n\n# What follows is in no text"),
   ("what a compaction lets go stays on", "lambda names: [_let_go(name) for name in names if name in _on()]", "lambda names: None"),
 ]
 # compact can be turned off, none is off, and plain is on and has no code for an agent.
@@ -142,6 +143,7 @@ def two(): return {A: place("a", "Use when a.", "metadata:\n  furb: code.py\n", 
 def turns(texts, Walk):
   """One that is on stands whole after each compaction, by its file of then, and one that was turned off is gone from the next one on, its code at once."""
   w = stood(texts, Walk, two()); w.do("await skill('a')"); w.do("await skill('b')")
+  if "await skill(" not in str(w.reads("kit skills")): return "the text of skill() does not say that it is awaited, so a program that calls it alone does nothing"
   if w.reads("skill a") != [w.has[A]]: return f"of {len(w.has[A])} characters the model reads {[len(t) for t in w.reads('skill a')]}"
   w.do("forget([], 'in short')")
   if (w.reads("skill a"), w.reads("skill b")) != ([w.has[A]], [w.has[B]]): return "after a compaction the skills that are on do not stand once and whole"
@@ -381,6 +383,7 @@ def lists_skills(w):
   w.type("\r"); w.until("deploy +.*yours"); w.until("enter turn on")
   w.type("\t"); w.until(r"\$deploy"); w.until("(?s)^(?!.*Search skills)")
   w.type("\x15$groceries"); w.until(r"\$deploy +Put")
+  w.type("\x15/groceries"); w.until(r"/deploy +.*skill")
 
 WINDOWS = {"lists_skills": ('say("heard")', lists_skills, {".agents/skills/deploy/SKILL.md": place("deploy", "Use when you put the shop with the groceries online.")})}
 WINDOW_PLANTS = {"lists_skills": ("stays=True", "stays=False")}

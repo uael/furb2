@@ -278,6 +278,7 @@ def _drops(id):
 def _sends(a):
   b = a.space.run(call, "write", *a.what[1])  # what was noted there is gone, or stands already under another name
   b.kit, b.checked = a.kit, True
+  _ends_late.append(a)  # its end is no event of its own
   a.cancel = lambda msg=None: (b.cancel(msg), Call.cancel(a, msg))[1]
   b.add_done_callback(lambda _: a.done() or (a.cancel() if b.cancelled() else finish(a, None, f"{b.exception()}") if b.exception() else finish(a, b.result())))
 
@@ -349,18 +350,21 @@ def _imports(at, text):
 _AWAY = 1800  # seconds without a turn, from where on also the end of a command looks for what others changed
 _NEWS = 4000  # characters of changed lines in one turn. Of what is more, the names
 # held: by its place each file that this agent read or wrote, with the program that did, whether it wrote it, the text of then and what was told since: the text, and the digest of the newest one that was named.
-_files_held = vars(me).setdefault("files_held", {})
+_files_held, _ends_late = vars(me).setdefault("files_held", {}), []
 
 @on("done")
 def _notes(id, *_):
   """The text of a file as this agent has it, since a compaction takes what its calls gave."""
   a = names.get(id)
+  if isinstance(a, Call) and a.what[0] == "write" and not a.done(): _ends_late.append(a)  # furb joins it with the change of another first
   if not isinstance(a, Call) or a.what[0] not in ("read", "write") or a.kit in kits or not a.done() or a.cancelled() or a.exception() or not isinstance(text := a.result(), Text): return
   if _os.path.basename(text.path).removesuffix(".md") in _FILES or re.match(r"\w+:", text.path): return  # what changes in the rules is told by itself
-  _files_held[_place(text.path, text.at)] = types.SimpleNamespace(path=text.path, by=a.program, wrote=a.what[0] == "write", text=(plain := f"{text}"), told=plain, sha=_sha(text))
+  if (at := _place(text.path, text.at)) in _files_held and getattr(_files_held[at], "row", 0) > a.row: return
+  _files_held[at] = types.SimpleNamespace(path=text.path, row=a.row, by=a.program, wrote=a.what[0] == "write", text=(plain := f"{text}"), told=plain, sha=_sha(text))
 
 def _in_sight():
   """The files of which this agent read lines, or that it wrote, as far as its past still holds that."""
+  for a in [a for a in _ends_late if a.done()]: _ends_late.remove(a); _notes(a.id)
   heads = {path for _, text in history + inbox for path in re.findall(r"(?m)^(?:A PART of )?([^,\n]{1,300}), \d+ (?:of \d+ )?lines\b", text)}
   stood = {text for told in _stood.values() for _, text in told}  # a skill that is on tells its changes itself
   return {at: one for at, one in _files_held.items() if (one.path in heads or one.wrote and in_history(one.by)) and one.text not in stood}
