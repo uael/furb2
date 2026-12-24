@@ -147,7 +147,8 @@ PLANTS = {  # by the program that must show it: what each client says in place o
     "a refusal is no error": {"python": ("if got.returncode: raise", "if got.returncode > 9: raise"), "ts": ("throw new Error(why.stderr", "return why; throw new Error(why.stderr"), "rust": ("if !got.status.success()", "if got.status.code() > Some(9)")},
   },
   "beside": {
-    "a watch that is closed at once goes on": {"python": ("finally: furb.terminate(); furb.communicate()", 'finally: ""'), "ts": ("child.kill();", "child.unref(); (child.stdout as any).unref();"), "rust": ("drop(self.furb.kill().and_then(|()| self.furb.wait()));", "")},
+    # Its pipe stays open too: a watch that writes to nobody ends by itself, on Linux before anybody looked.
+    "a watch that is closed at once goes on": {"python": ("finally: furb.terminate(); furb.communicate()", 'finally: ""'), "ts": ("child.kill();", "child.unref(); (child.stdout as any).unref();"), "rust": ("drop(self.furb.kill().and_then(|()| self.furb.wait()));", "std::mem::forget(self.lines.take());")},
   },
   "gone": {},
 }
