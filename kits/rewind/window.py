@@ -40,7 +40,7 @@ def folded(below, i):
   if gone not in firsts: firsts[gone] = next(one.key for one in items if aside(one) == gone)
   said = sum(1 for m, r in moments if m == agent and lo <= r <= hi)
   if firsts[gone] == i.key and said:  # else he went back from a note of going back alone, as when he brings his message back
-    line = row(text((f"{many(said, 'message')} set aside", "dim"), lead=("▾ " if held.get(name) else "▸ ", "faint"), on=f"aside {name}"), text(("   bring it back" if said == 1 else "   bring them back", "faint"), on=f"undo {agent} {undo}"))
+    line = row(text((f"{many(said, 'message')} set aside", "dim"), lead=("▾ " if held.get(name) else "▸ ", "faint"), on=f"undone {name}"), text(("   bring it back" if said == 1 else "   bring them back", "faint"), on=f"undo {agent} {undo}"))
     return column("", line, below if held.get(name) else None)
   if held.get(name) and said: return below
   me.laid[i.key] = 0
@@ -60,7 +60,7 @@ def opened(name):
     send(command=f"/rewind {undo}", to=agent)
     if draft.text == pressed.put: draft.text, draft.caret = "", 0  # the message stands in the page again
     return True
-  if what != "aside": return False
+  if what != "undone": return False  # the draft that waits has a press named aside
   held[which] = not held.get(which)
   me.dirty = True
 
