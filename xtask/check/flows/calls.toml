@@ -13,7 +13,7 @@ steps = [
   "restart=window",
   "until=Which color",
   "told=Which color",
-  "press=blue",
+  "press=2  blue",
   "keys=<enter>",
   "until=The button is blue",
 ]

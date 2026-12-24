@@ -6,5 +6,5 @@ steps = [
   "keys=go<enter>",
   "until=All is done",
   "wait=2",
-  "until=(?i)at rest|rests",
+  "until=(?i)at rest|rests|idle",
 ]
