@@ -1,4 +1,5 @@
-"""apart.py: the core names no kit, and no two kits keep a thing of their own under one name of `me`, nor two files of the window one name of a press. It exits 1 on a hit.
+"""apart.py: the core names no kit, and no two kits keep a thing of their own under one name of `me`, nor two files of the window one name of a press. Each
+program of a kit that furb starts by itself may run: one that was written anew by a merge lost that right, and its view told people `Permission denied`. It exits 1 on a hit.
 It names no second agent either: one log is one agent, and a kit alone knows several.
 
 What an agent runs, the instructions, the kernel and the orders hold no name of a kit in any form, and call no verb that a kit binds and the file does not bind itself. In Rust and in the
@@ -106,6 +107,10 @@ missed += ["a program that Rust starts is no kit"] * bool(valued.search('Command
 clashes = twice(texts) + pressed(views)
 missed += ["two kits that set one name of me"] * (twice({"one": "me.word = 1", "two": "me.other, me.word = 2, 3"}) != ["me.word is set by one and two"])
 missed += ["two files that take one press"] * any(len(pressed({"one": '@click("aside")\ndef _(_): pass', "two": f'@key("click")\ndef _(name):\n  if {test}: return False'})) != 1 for test in ('name != "aside"', '"aside" == name', 'name not in ("aside", "other")'))
+bare = lambda head, mode: head == b"#!" and not mode & 0o111
+starts = [*sorted(root.glob("kits/*/look.py")), *(k.parent / name for k in sorted(root.glob("kits/*/kit.toml")) for name in re.findall(r'(?m)^program = "(.+?)"', k.read_text()))]
+idle = [str(p.relative_to(root)) for p in starts if bare(p.read_bytes()[:2], p.stat().st_mode)]
+missed += ["a program that may not run"] * (not bare(b"#!", 0o644) or bare(b"#!", 0o755))
 holds = 0
 for where, (form, plants) in SECOND.items():
   files = sorted(root.glob(where))
@@ -113,5 +118,5 @@ for where, (form, plants) in SECOND.items():
   holds += len(files)
   found += [f"{p.relative_to(root)}:{n}: it names a second agent: {line.strip()[:110]}" for p in files for n, line in lines(p) if re.search(form, line)]
   missed += [f"{where}: {plant}" for plant in plants if not re.search(form, plant)]
-print(*(f"FAULT {clash}: give it another name in one of them" for clash in clashes), *(f"FAULT the core names a kit or a second agent: {hit}" for hit in found), *(f"FAULT not seen: {m}" for m in missed), f"{len(words)} files of the core, {len(rust)} of Rust and {len(window)} of the window, {len(kits)} kits, {len(verbs)} verbs, {holds} files that hold one agent, {len(found)} hits", *["the control is seen: each name and each verb, planted"] * (not missed), sep="\n")
-sys.exit(bool(found or missed or clashes))
+print(*(f"FAULT {p} begins with #! and has no right to run: chmod +x" for p in idle), *(f"FAULT {clash}: give it another name in one of them" for clash in clashes), *(f"FAULT the core names a kit or a second agent: {hit}" for hit in found), *(f"FAULT not seen: {m}" for m in missed), f"{len(words)} files of the core, {len(rust)} of Rust and {len(window)} of the window, {len(kits)} kits, {len(verbs)} verbs, {holds} files that hold one agent, {len(found)} hits", *["the control is seen: each name and each verb, planted"] * (not missed), sep="\n")
+sys.exit(bool(found or missed or clashes or idle))
