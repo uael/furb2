@@ -27,7 +27,8 @@ pub(crate) fn copy(from: &Path, folder: &Path) -> Result<()> {
     }
     if path.join("log").is_file() {
       fs::create_dir_all(&to).map_err(Fault::at(&to))?;
-      let copied = Log::duplicate(&path.join("log"), &to.join("log")).and_then(|()| Memory::copy(&path.join("log"), &to.join("log")));
+      // The memory first: one that is newer than the log beside it counts for nothing, and then the agent plays all of its past here.
+      let copied = Memory::copy(&path.join("log"), &to.join("log")).and_then(|()| Log::duplicate(&path.join("log"), &to.join("log")));
       // The session goes on meanwhile, so it can delete an agent that is copied now: then neither of the two has it.
       if path.join("log").exists() {
         copied?;
