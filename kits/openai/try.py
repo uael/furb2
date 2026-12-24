@@ -763,7 +763,7 @@ def by_key(program, folder):
   with open(program, 'w') as file:
     file.write(text.replace(here, 'http://127.0.0.1:%d/v1' % at.server_port))
   it = Mine(program, folder)
-  assert it.who('groq/*') == [{'who': None, 'why': 'no key of groq in the variable GROQ_API_KEY'}] and not at.asked, it.who('groq/*')
+  assert it.who('groq/*') == [{'who': None, 'why': 'no key of groq in the variable GROQ_API_KEY. Put your key into a file and name it: /add_provider groq key=~/FILE'}] and not at.asked, it.who('groq/*')
   it.env['GROQ_API_KEY'] = 'a key'
   assert it.who('groq/*') == [{'who': 'your key of groq', 'why': None, 'has': {'groq/qwen': None}}], it.who('groq/*')
   lines, code, err = it.ask('groq/qwen')
@@ -789,8 +789,10 @@ def by_dev(program, folder):
   with open(program, 'w') as file:
     file.write(text)
   it = Mine(program, folder)
-  tells = lambda name: subprocess.run([sys.executable, '-B', program, 'provider', name], env=it.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, timeout=60)
-  assert json.loads(tells('zed').stdout) == {'url': url, 'env': 'ZED_KEY', 'models': ['qwen']}, tells('zed')
+  tells = lambda *words: subprocess.run([sys.executable, '-B', program, 'provider', *words], env=it.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, timeout=60)
+  lacks = 'no key of zed in the variable ZED_KEY. Put your key into a file and name it: /add_provider zed key=~/FILE'
+  assert json.loads(tells('zed').stdout) == {'name': 'zed', 'url': url, 'key': {'env': 'ZED_KEY'}, 'lacks': lacks, 'models': ['qwen']}, tells('zed')
+  assert json.loads(tells('zed', program).stdout)['lacks'] == '' and 'no key of zed in' in json.loads(tells('zed', program + '.no').stdout)['lacks'], 'a file with a key and one that is not there'
   assert 'lists no provider ze. There are: zed' in tells('ze').stderr and 'own does not speak as OpenAI does' in tells('own').stderr, (tells('ze'), tells('own'))
   for name, known, model in ('google', 'gemini', 'gem'), ('gemini', 'gemini', 'gem'), ('openrouter', 'openrouter', 'a/b'):
     got = tells(name)

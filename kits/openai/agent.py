@@ -36,14 +36,14 @@ async def add_provider(name, key=""):
   name = name.strip().lower()
   if key and not re.fullmatch(r"[A-Z][A-Z0-9_]*|[~./].*", key): raise Refused("a key stands in no message, since each of them is kept. Put it into a file, and say /add_provider NAME key=~/FILE")
   if name in _SIGNED or name == "openrouter" and not key: raise Refused(f"furb has {name} already, so there is nothing to add: /login signs you in" + ", and /add_provider openrouter key=~/FILE takes a key that you have" * (name == "openrouter"))
-  try: at = _json.loads(await bash(_shlex.join(["python3", "-B", settings["folder"] + "/openai.py", "provider", name]), timeout=90))
+  try: at = _json.loads(await bash(_shlex.join(["python3", "-B", settings["folder"] + "/openai.py", "provider", name, *[key] * bool(key)]), timeout=90))
   except Refused as no: raise Refused(str(no.out).strip() if hasattr(no, "out") else str(no))
   name = at.get("name", name)
-  place = {"env" if re.fullmatch(r"[A-Z][A-Z0-9_]*", key) else "file": key} if key else {"env": at["env"]}
   own = settings.get("services") or []
-  one = {**next((one for one in own if one.get("name") == name), {}), "name": name, "url": at["url"], "key": place}
+  one = {**next((one for one in own if one.get("name") == name), {}), "name": name, "url": at["url"], "key": at["key"]}
   await config("kits.openai.services", [*(old for old in own if old.get("name") != name), one])
-  return f"{name} answers at {at['url']} with the key in {next(iter(place.values()))}. " + (f"It has {len(at['models'])} models, such as {name}/{at['models'][0]}: " if at["models"] else "") + f"/model {name}/ lists them."
+  if at["lacks"]: return f"{name} is added and cannot answer yet: {at['lacks']}."
+  return f"{name} answers at {at['url']} with the key in {next(iter(at['key'].values()))}. " + (f"It has {len(at['models'])} models, such as {name}/{at['models'][0]}: " if at["models"] else "") + f"/model {name}/ lists them."
 
 @on("kit")
 def _served(name, *_):

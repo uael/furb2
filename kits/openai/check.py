@@ -80,14 +80,16 @@ def adds(texts, Walk):
   desk = {"name": "desk", "url": "http://desk"}
   w = Walk(texts, ["openai"]); w.step("kit", "openai", texts["openai"], {"folder": "/k", "services": [desk]})
   all_ = lambda kind: [(n, one[2]) for n, one in w.open.items() if one[0] == kind]
-  said = json.dumps({"url": "https://ai.zed.dev/v1", "env": "ZED_KEY", "models": ["a/b", "c"]})
+  said = lambda key, lacks="": json.dumps({"name": "zed", "url": "https://ai.zed.dev/v1", "key": key, "lacks": lacks, "models": ["a/b", "c"]})
   for line, place in ("/add_provider zed", {"env": "ZED_KEY"}), ("/add_provider zed key=~/zed.key", {"file": "~/zed.key"}), ("/add_provider zed key=MY_ZED", {"env": "MY_ZED"}):
     w.command(line); [(run, (words, *_))] = all_("bash")
-    if not words.endswith("/openai.py provider zed"): return f"{line} runs {words}"
-    w.give(run, [0, said]); [(sets, (key, value, *_))] = all_("config")
+    if not words.endswith("/openai.py provider zed" + line[17:].replace("key=", "").replace("~/zed.key", "'~/zed.key'")): return f"{line} runs {words}"
+    w.give(run, [0, said(place)]); [(sets, (key, value, *_))] = all_("config")
     if (key, value) != ("kits.openai.services", [desk, {"name": "zed", "url": "https://ai.zed.dev/v1", "key": place}]): return f"{line} sets {key} to {value}"
     w.give(sets, "it was changed")
   if "zed answers at https://ai.zed.dev/v1 with the key in ZED_KEY. It has 2 models" not in str(w.said) + str(w.furb.inbox): return f"he reads {w.said}"
+  w.command("/add_provider zed"); w.give(all_("bash")[0][0], [0, said({"env": "ZED_KEY"}, "no key of zed in the variable ZED_KEY")]); w.give(all_("config")[0][0], "it was changed")
+  if "zed is added and cannot answer yet: no key of zed in the variable ZED_KEY." not in str(w.said) + str(w.furb.inbox): return f"with no key there he reads {w.said}"
   w.command("/add_provider zed key=zk-1234")
   if all_("bash") or "a key stands in no message" not in str(w.said) + str(w.furb.inbox): return f"a key in a message leaves open {w.open}"
   w.command("/add_provider zod"); w.give(all_("bash")[0][0], [1, "models.dev lists no provider zod. There are: zed"])
@@ -95,12 +97,12 @@ def adds(texts, Walk):
   for name in "openrouter", "anthropic":
     w.command(f"/add_provider {name}")
     if all_("bash") or f"furb has {name} already, so there is nothing to add: /login signs you in" not in str(w.said) + str(w.furb.inbox): return f"{name}, which furb has, leaves open {w.open}, and he reads {w.said}"
-  w.command("/add_provider google"); w.give(all_("bash")[0][0], [0, json.dumps({"name": "gemini", "url": "https://g", "env": "GEMINI_API_KEY", "models": []})])
+  w.command("/add_provider google"); w.give(all_("bash")[0][0], [0, json.dumps({"name": "gemini", "url": "https://g", "key": {"env": "GEMINI_API_KEY"}, "lacks": "", "models": []})])
   if [one["name"] for one in all_("config")[0][1][1]] != ["desk", "gemini"]: return f"a name that furb has another one for sets {all_('config')}"
 
 SCENES = {"a provider by its name": adds, "a service that changed": changes, "a person signs in to OpenRouter": signs}
 LINES = {"/add_provider zed key=~/a": {"name": "zed", "key": "~/a"}, "/openrouter_login anew=yes": {"anew": True}, "/openrouter_login code=y": {"code": "y"}}
-WRITES = {"openai.py provider": '{"url": "https://ai.zed.dev/v1", "env": "ZED_KEY", "models": ["a/b"]}'}
+WRITES = {"openai.py provider": '{"url": "https://ai.zed.dev/v1", "key": {"env": "ZED_KEY"}, "lacks": "", "models": ["a/b"]}'}
 WORDS = {("add_provider", "key"): ("~/zed.key", "~/zed.key")}
 BEGUN = "me.router = lasts.id"  # a sign-in that waits for its code
 

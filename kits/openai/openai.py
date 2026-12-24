@@ -67,6 +67,7 @@ SERVICES = {
 DEV = 'https://models.dev/api.json'  # an open list of providers, with the address, the variable, the windows and the prices of each
 HEAD = re.compile(r'^#(?=@|(ask|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)  # a line in a text that would stand there as its own turn
 SIGN = '. /openrouter_login signs you in'
+FILE = '. Put your key into a file and name it: /add_provider %s key=~/FILE'  # a variable that is set now reaches no furb that runs already
 HINTS = {401: '%s refuses the key: ', 402: '%s has no credit left: '}
 ENDS = {None: 'the host left before its end', 'length': 'the reply was longer than the model may write', 'content_filter': 'a filter of the host stopped it'}
 TOOL = {'type': 'function', 'function': {'name': 'python', 'description': 'Runs your reply, which is one Python program.', 'parameters': {
@@ -174,7 +175,7 @@ def secret(service, say=None):
       with open(os.path.expanduser(place['file'])) as file:
         found = file.read()
   if not found.strip():
-    raise Fault('needs a person', 'no key of %s%s%s' % (service['called'], '' if place is ROUTER['key'] else ' in the variable ' + place['env'] if 'env' in place else ' in ' + json.dumps(place), SIGN * (service['name'] == 'openrouter')))
+    raise Fault('needs a person', 'no key of %s%s%s' % (service['called'], '' if place is ROUTER['key'] else ' in the variable ' + place['env'] if 'env' in place else ' in ' + json.dumps(place), SIGN if service['name'] == 'openrouter' else FILE % service['name'] if 'env' in place and (service['name'] in SERVICES or 'adds' in service) else ''))
   return found.strip()
 
 
@@ -452,17 +453,24 @@ def adds(one):
   return one['form'] and bool(re.fullmatch(r'https://[^${}\s]+', one['url']))
 
 
-def provider(name):
-  """Print where a provider of models.dev answers, and which variable holds its key."""
+def provider(name, key=''):
+  """Print where a provider of models.dev answers, which place holds its key, and what to do when none stands there."""
+  def tell(name, env, **more):
+    place = {'env' if re.fullmatch('[A-Z][A-Z0-9_]*', key or env) else 'file': key or env}
+    try:
+      lacks = secret({'name': name, 'called': name, 'key': place, 'adds': True}) and ''
+    except Fault as no:
+      lacks = no.args[1]
+    print(json.dumps(dict(more, name=name, key=place, lacks=lacks)))
   all_ = dev()
   one, near = all_.get(name), [other for other in all_ if adds(all_[other]) and (name in other or other in name)]
   if not one or not adds(one):  # models.dev names some that furb knows by another name, such as google, and says of others that they need a program of their own
     for known, (url, variable) in {**SERVICES, 'openrouter': (ROUTER['url'], ROUTER['key']['env'])}.items():
       if known == name or one and variable in one['env']:
-        return print(json.dumps({'name': known, 'url': url, 'env': variable, 'models': list(in_dev({'name': known, 'url': url}))}))
+        return tell(known, variable, url=url, models=list(in_dev({'name': known, 'url': url})))
     why = 'models.dev lists no provider %s' % name if not one else '%s does not speak as OpenAI does' % name if not one['form'] else 'the address of %s holds a name of your own: %s' % (name, one['url'])
     sys.exit(why + ('. There are: ' + ', '.join(near[:9]) if near and not one else '') + '. Any service that speaks as OpenAI does goes into kits.openai.services with its url' * (not one or one['form']))
-  print(json.dumps({'url': one['url'], 'env': next(iter(one['env']), ''), 'models': list(one['models'])}))
+  tell(name, next(iter(one['env']), ''), url=one['url'], models=list(one['models']))
 
 
 def known(service, heads, most=60):
