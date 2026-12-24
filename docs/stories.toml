@@ -176,7 +176,7 @@ lines = [
   { says = "A project opens also when a kit of it is broken or gone, and one line names it and how it comes back.", run = "breaks:broken", at = "crates/furb-config" },
   { says = "A skill that is broken, or whose code is gone, says so when it is turned on, with its file and what is wrong in it.", run = "walks:a skill that is broken", at = "kits/skills" },
   { says = "A widget that asks to be drawn again and again with nothing new is stopped alone, with an error that names it.", at = "crates/furb-window/widgets" },
-  { says = "When the service of a model answers nobody, one row says since when and at what moment it is asked again, however many agents wait for it.", at = "crates/furb-window/widgets" },
+  { says = "When the service of a model answers nobody, one row says since when and at what moment it is asked again, however many agents wait for it.", run = "window:outage", at = "crates/furb-window/widgets" },
 ]
 
 [[story]]
@@ -519,7 +519,7 @@ lines = [
   { says = "It solves as many real tasks as Claude Code and Pi, with fewer tokens.", run = "cheaper", at = "xtask/bench" },
   { says = "With Opus, Sonnet and Astra each it solves at least as many tasks as the harness of their maker and as Pi, for less money and in no more time.", at = "xtask/bench" },
   { says = "The first page shows the newest models alone, each beside the harness of its maker, also where furb is worse.", at = "docs" },
-  { says = "A long reply or a long test does not make him pay for the whole past again.", at = "kits/claude" },
+  { says = "A long reply or a long test does not make him pay for the whole past again.", run = "claude + walks:a past at rest is kept", at = "kits/claude" },
 ]
 
 [[story]]

@@ -155,6 +155,9 @@ def play(case):
     return time.sleep(3)  # it would write on
   else:
     begin('x = 1\n', 'y = 2')
+  if case == 'a full disk' and first:  # nothing of the account can be written from here on, and Claude tells of its limits
+    os.chmod(os.path.dirname(os.environ['CLAUDE_CONFIG_DIR']), 0o500)
+    limits('allowed', int(time.time()) + 60)
   if case == 'a closed folder':
     os.chmod(os.path.normpath(os.path.join(os.environ['CLAUDE_CONFIG_DIR'], '../../../held')), 0o500)
   end('refusal' if case.startswith('refusal') else 'end_turn')
@@ -269,6 +272,7 @@ CASES = {
   'lines that are none': ({}, REPLY, None, ("except (ValueError, KeyError, TypeError, AttributeError):", "except ZeroDivisionError:")),
   'a torn text': ({}, [{'text': 'x = 1\n'}, {'again': True}, 'cut: '] + REPLY, None, ("if b'text_delta' in line:", "if False:")),
   'a torn file': ({}, REPLY, None, ("    except Exception as no:", "    except ZeroDivisionError as no:")),
+  'a full disk': ({}, REPLY, None, ("    except OSError:\n      self.known[name]", "    except ZeroDivisionError:\n      self.known[name]")),
   'a closed folder': ({}, REPLY, None, ("    except Exception as no:", "    except ZeroDivisionError as no:")),
   'limits of another build': ({'accounts': [A]}, REPLY, None, ("return known if fits else", "return known if known else")),
   'no program': ({'command': ['/nowhere/claude']}, ['odd: .*No such file'] * 2, 'needs a person: .*Install Claude Code', ("(2 if gone", "(1 if gone")),

@@ -224,6 +224,12 @@ def used_alone(run):
   assert run[5]['limits'] == {'windows': {'300': [0.42, 1900000000.0]}}, run[5]
 
 
+def fills(_, login):
+  """A state that takes no file, as on a full disk."""
+  with open(os.path.join(os.path.dirname(os.path.dirname(login)), 'state/furb/codex'), 'w'):
+    pass
+
+
 def free(run):
   whole(run)
   assert run[5]['resets'] and run[5]['resets']['ends'] == [1900000000.0, None], (run[4], run[5])
@@ -347,6 +353,7 @@ CASES = {
   'a thought that is not taken back': (remembers(False, 2), [(400, {}, {'error': {'message': 'The encrypted content could not be verified'}}), OK], {'before': 'codex/one', 'history': NEXT}),
   'how much is used': (used, [(200, HEADS, whole_reply())], {}),
   'a plan with one limit': (used_alone, [(200, ALONE, whole_reply())], {}),
+  'a full disk': (whole, [(200, HEADS, whole_reply({'type': 'response.output_item.done', 'item': SOME})), OK], {'during': fills}),
   'free resets': (free, [OK], {}),
   'an image': (shown, [OK], {'history': [['ask1', 'Hello'], ['first_programs1', 'x = 1'], ['told1', '3x2\n[image %s.jpeg]\nlook ![~/shot [1].jpeg](/home/ada/.local/state/furb/images/%s.jpeg.png) now\n[image %s.png]' % (NAME, NAME, '0' * 64)]]}),
   'an image of another kind': (kinds, [OK], {'history': [['ask1', 'Hello'], ['first_programs1', 'x = 1'], ['told1', '3x2\n[image %s]' % OTHER]]}),
@@ -359,6 +366,8 @@ CASES = {
 }
 # A fault to plant: the case that must see it, what stands in the program, and what takes its place.
 PLANTED = [
+  ('a full disk', "tidy(lambda: save(mine, thought))", "save(mine, thought)"),
+  ('a full disk', "tidy(lambda: limits(answer.headers))", "limits(answer.headers)"),
   ('a price', "used['read'] * read", "used['read'] * new"),
   ('a price', "plan=True", "plan=False"),
   ('a price of a long past', "> 272000", "> 372000"),
@@ -395,7 +404,7 @@ PLANTED = [
   ('what it thought comes back', "      if thought:\n", "      if False:\n"),
   ('a past that changed', "    sofar.update(json.dumps(turn).encode())", "    sofar = hashlib.sha256(json.dumps([name, turn]).encode())"),
   ('a thought that is not taken back', "places and no.code == 400", "places and no.code == 401"),
-  ('how much is used', "        limits(answer.headers)\n", ""),
+  ('how much is used', "        tidy(lambda: limits(answer.headers))\n", ""),
   ('a plan with one limit', 'int(minutes or 0)', 'minutes'),
   ('free resets', " if one['status'] == 'available'", ""),
   ('an image', r'|!\[[^\n]{0,300}?\]', r'|^!\[[^\n]{0,300}?\]'),

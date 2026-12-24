@@ -54,6 +54,15 @@ def save(path, value):
   os.replace(part, path)
 
 
+def tidy(*calls):
+  """Do what follows a whole reply, or stands beside one. It was paid, so nothing that fails here may lose it: that is noted alone."""
+  for call in calls:
+    try:
+      call()
+    except Exception as no:
+      print('note: %s: %s' % (type(no).__name__, no), file=sys.stderr)
+
+
 # The sign-in.
 
 def claims(token):
@@ -213,7 +222,7 @@ def known(held, fresh=False):
   with urllib.request.urlopen(urllib.request.Request(API + '/models?client_version=' + VERSION, headers=heads(held)), timeout=20) as answer:
     models = {one['slug']: (one.get('context_window') or one.get('max_context_window') or 0) * (one.get('effective_context_window_percent') or 95) // 100
       for one in json.load(answer)['models'] if one.get('visibility') == 'list'}
-  save(path, {'account': held['account'], 'at': time.time(), 'models': models})
+  tidy(lambda: save(path, {'account': held['account'], 'at': time.time(), 'models': models}))
   folder = os.path.join(STATE, 'thoughts')
   for one in os.scandir(folder) if os.path.isdir(folder) else ():  # once a day, what a month did not renew goes
     if time.time() - one.stat().st_mtime > 30 * 86400:
@@ -390,7 +399,7 @@ def listen(request, quiet, stall):
   def pump():
     try:
       with urllib.request.urlopen(request, timeout=stall + 60) as answer:
-        limits(answer.headers)
+        tidy(lambda: limits(answer.headers))
         for line in answer:
           line.startswith(b'data:') and box.put(line[5:].strip())
       box.put(None)
@@ -458,11 +467,11 @@ def attempt(ask, settings):
     try:
       used, thought = listen(urllib.request.Request(API + '/responses', json.dumps(body).encode(), dict(heads(held), **more)), settings['quiet'], settings['stall'])
       if thought:
-        save(mine, thought)
+        tidy(lambda: save(mine, thought))
       return dict(used, window=window(name, held), keeps=None, who=PAYER, usd=price(name, used), plan=True), held
     except urllib.error.HTTPError as no:
       said = no.read().decode(errors='replace')
-      limits(no.headers)
+      tidy(lambda heads=no.headers: limits(heads))
       if no.code == 401 and not refused:
         refused = held['access']  # another process may have renewed it, or this one does
       elif places and no.code == 400 and re.search('encrypted|reasoning', said):
@@ -514,10 +523,7 @@ def main():
     try:
       done, held = attempt(ask, settings)
       say(done=done)
-      try:
-        return resets(held)
-      except Exception as no:  # the reply stands without it
-        return print('note: the free resets are not known: %s: %s' % (type(no).__name__, no), file=sys.stderr)
+      return tidy(lambda: resets(held))
     except Fault as no:
       kind, why, until = (*no.args, 0)[:3]
     except (OSError, http.client.HTTPException) as no:

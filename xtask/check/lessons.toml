@@ -130,9 +130,10 @@ held = [
   { law = "A show that raises never takes the result of a call that ran.", case = "xtask/check/orders.py a show that fails takes the result along" },
   { law = "A stop of all that goes on is told as done only once each agent kept its own, so no kill takes it back.", case = "xtask/check/breaks.py allstop", at = "crates/furb-session", line = "if one.waits.is_empty() { self.put(", instead = "if one.waits.is_empty() || true { self.put(" },
   { law = "A write that was told to stop changes no file, also when it waited for its turn or a kill came, and stands as open until it is over.", case = "xtask/check/breaks.py lets", at = "crates/furb-session", line = "has.strong_count() == 0", instead = "has.strong_count() == 99" },
+  { law = "A reply that came whole is never paid again, whatever its upkeep does after it.", case = "kits/codex/try.py a full disk", at = "kits/codex/codex.py", line = "tidy(lambda: save(mine, thought))", instead = "save(mine, thought)" },
+  { law = "What Claude tells of its limits in the middle of a reply costs no reply on a full disk.", case = "kits/claude/try.py a full disk" },
 ]
 gap = [
-  { law = "A reply that came whole is never paid again, whatever its upkeep does after it.", see = "a full disk, or a torn conversation file, after the reply of a provider", where = "crates/furb-session" },
 ]
 
 [[mistake]]
@@ -290,9 +291,10 @@ held = [
   { law = "Talk between people wakes no model.", case = "xtask/check/window.py people" },
   { law = "What a model reads at its start has a bound.", case = "xtask/check/size.py" },
   { law = "A request that was refused is not sent again as it was.", case = "xtask/check/orders.py a reply that is refused" },
+  { law = "95% of the input comes from the cache in real work, and what was paid again is told by its cause.", at = "xtask/check/cached.py", line = "LEAST, SHARE = 20, .95" },
+  { law = "Agents that begin alike at once pay one time for what they share.", case = "kits/claude/try.py copies at once" },
 ]
 gap = [
-  { law = "95% of the input comes from the cache in real work.", see = "72% and 89% in two real sessions: a new text of furb, a new model in the middle, agents that begin at once", where = "crates/furb-session" },
 ]
 
 [[mistake]]
