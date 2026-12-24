@@ -1302,7 +1302,7 @@ async def real():
     faults += [f"he says tu, and it says vous: {text}" for text in phone.texts("furb") if "vous" in text.lower()]
     for text in phone.texts("furb"):
       faults += [f"it begins with a word that says nothing: {text}"] * bool(re.match(r"(d'accord|ok|okay|très bien|ça marche|compris|noté|parfait)\b", text.lower().replace("’", "'")))
-      faults += [f"not made to be heard: {text}"] * (len(text) > 350 or any(mark in text for mark in ("`", "http", "/", "**", "\n-", "main")))
+      faults += [f"not made to be heard: {text}"] * (len(text) > 350 or bool(re.search(r"`|http|/|\*\*|\n-|\bmain\b", text)))
     faults += [f"it raises: {text[-600:]}" for text in {words[-1] for words in yard.log("say", True) if "Traceback" in str(words[-1])}]
   print("\n".join(faults) or "real: holds")
   return bool(faults)
