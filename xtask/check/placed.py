@@ -140,7 +140,7 @@ def stands(box, plant=None):
   """What is wrong when one step of a landing takes for ever, or a look at each that waits takes long: the next one goes on in its time, and the first lands with those that it had time for."""
   main, _, _ = laid(box, plant)
   land, web, rex = main / "xtask/check/land.py", "crates/furb-agent/interpreter/kernel.py", "crates/furb-agent/interpreter/renew.py"
-  land.write_text(land.read_text().replace("HOLD, ALONG, REST = 300, 30, 240", "HOLD, ALONG, REST = 20 if 'test: One' in sys.argv else 200, 2, 200"))
+  land.write_text(land.read_text().replace('HOLD, ALONG, REST = 300 if LANE == "text" else 600, 30, 240', "HOLD, ALONG, REST = 20 if 'test: One' in sys.argv else 200, 2, 200"))
   cargo, real, lands = box / "bin/cargo", box / "bin/cargo.real", lined(box, main, 100)
   whole = cargo.read_text(); cargo.rename(real)
   cargo.write_text(f'#!/bin/sh\nif mkdir "{box}/hung" 2>/dev/null; then echo $$ > "{box}/hung/pid"; exec sleep 600; fi\nexec "{real}" "$@"\n'); cargo.chmod(0o755)

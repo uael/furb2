@@ -141,7 +141,7 @@ def laid(names, puts=False):
     new = ROOT / name; new.parent.mkdir(parents=True, exist_ok=True)
     new = new.with_name(f".{new.name}.new"); new.write_bytes(text); new.chmod((TREE / name).stat().st_mode); new.replace(ROOT / name)
 
-HOLD, ALONG, REST = 300, 30, 240  # seconds that a landing may hold the line until main moves, those of them for a look at who waits behind it, and what its trial may take after that, while the next one goes on
+HOLD, ALONG, REST = 300 if LANE == "text" else 600, 30, 240  # seconds that a landing may hold the line until main moves, those of them for a look at who waits behind it, and what its trial may take after that, while the next one goes on. One that compiles has twice as long: only those wait for it that need the same crates, and one that was cut in its build at a load of 580 lost the 14 minutes that it had waited
 UNTIL = []
 CALLS = []  # each command that it started, by its seconds
 STEPS = [("", time.monotonic())]  # each step of this landing by the moment at which it ended
