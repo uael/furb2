@@ -21,5 +21,6 @@ def outcomes(w):
   """A folded row says what came out with no press: what changed first, the last word of a command, and of a fault the command and its reason."""
   w.resize(66, 55); w.until("to main +script"); w.type("go\r"); w.until("The folder belongs")
   w.until(r"▸ Changed src/log.py \+1, ran .* OK *(\d+s)? *(\n|$)")
+  w.until("▸ Ran 5 commands, 1 failed"); w.press(*w.find("▸ Ran 5 commands"))
   w.until(r"✗ Ran count.py, a script.*ran out of time"); assert "exit 1" not in w.text() and "3.14" not in w.text(), w.text()
   w.until(r"✗ Ran echo FAILED.*exit 2"); w.until(r"cannot open logs/a.log: Permission denied")

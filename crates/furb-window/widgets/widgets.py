@@ -135,7 +135,7 @@ def room():
   while at and room_ > 0:
     at -= 1; i = seen[at]
     if at < len(items): me.at[i.key] = at
-    if node := show(i.sort, i): drawn.append([i.key, node]); room_ -= me.laid.get(i.key) or most
+    if node := in_group(i): drawn.append([i.key, node]); room_ -= me.laid.get(i.key) or most
     elif at < len(items) and heights[at]: laid([[i.key, 0]])
   if room_ > me.height // 2 and me.empty < 3: more()  # many things show nothing here, so their number says not whether the screen is full
   old = [["old", text(("… loading more" if me.asking else "… more above", "faint"), lead="  ")]] if not at and behind() else []
@@ -282,9 +282,60 @@ def stacked():
       if i.sort == "talk" and i.text == own.words[2]: made.update([i.key] * was); was = own.end is not None and not opened(own)
       if not opened(own): continue
     is_ = i.sort == "program" and i.call.end is not None or between_(i)
+    if i.key in gathers()[0]: was = True  # the row of its group stands above it
     if is_ and was: made.add(i.key)
     if i.sort != "program" or i.call.end is not None: was = is_ and folds.get(i.key) not in ("whole", "short")  # what is open has air below it
   return made
+
+@once
+def gathers():
+  """What agents did between two messages to people is one row: the first of each such run with (its calls, the messages in it, when it ended), and each later one with the key of the first."""
+  first, under, run, now_ = {}, {}, None, items[-600:]
+  for i in now_:
+    acts, words = (acts_of(i.call), []) if i.sort == "program" else ([], [i]) if between_(i) else (None, [])
+    if between_(i) and view.agent not in (i.who, i.to) or i.sort == "program" and i.call.end is not None and not i.call.value and not (i.call.error == "stopped" and anew(i.call)): continue  # it shows nothing here
+    if acts is None or inner_of(i): run = None; continue
+    if run is None:
+      if not acts and not words: continue
+      run = first[i.key] = [[], [], 0, 0, 0]
+    else: under[i.key] = next(reversed(first))
+    run[0] += acts; run[1] += words if i.key not in shared()[0] else []; run[2] = max(run[2], i.at if words else i.call.end); run[3] += bool(acts or words); run[4] += bool(not words and i.call.end is not None and fell(i.call))
+  first = {key: one for key, one in first.items() if one[3] > 1}
+  return first, {key: lead for key, lead in under.items() if lead in first}
+
+def acts_of(a):
+  """The calls of a finished program that a person can see, or None when it still runs or failed with nothing after it, so it stands by itself."""
+  if a.end is None: return None
+  if not a.value: return []
+  if "acts" not in a.known:
+    made = sorted(programs.get((a.agent, a.name), []), key=lambda b: b.row)
+    if any(b.end is None for b in made): return None
+    a.known["acts"] = len(made), [b for b in made if not hidden_(b)]
+  if fell(a) and int(a.name.removeprefix("reply") or 0) >= well().get(a.agent, 0): return None
+  return a.known["acts"][1]
+
+def in_group(i):
+  """An item as it stands in the talk: alone, or in the one row of its group, which a press opens."""
+  first, under = gathers()
+  sought = (now.hit or [""])[0] if now.seek else ""  # what he seeks opens its group
+  shows_ = lambda lead: folds.get("gather " + lead) or bool(sought) and under.get(sought, sought) == lead
+  if i.key in under: return show(i.sort, i) if shows_(under[i.key]) else None
+  if i.key not in first: return show(i.sort, i)
+  acts, words, end, _, failed = first[i.key]
+  open_ = shows_(i.key)
+  files, rest = [b for b in acts if b.kind in ("write", "edit")], [b for b in acts if b.kind not in ("write", "edit")]
+  told = summed(files, (), len({b.words[0] for b in files}) < 3) if files else []
+  more = summed(rest, (), False) if rest else []
+  if told and more: more = [(", ", "dim"), (more[0][0][:1].lower() + more[0][0][1:], *more[0][1:]), *more[1:]]
+  names_ = [*dict.fromkeys(m.to if m.who == view.agent else m.who for m in words)]
+  if words: more += [(", " if told or more else "", "dim"), (f"{many(len(words), 'message')} with ", ""), (", ".join(names_[:3]) + (f" and {many(len(names_) - 3, 'other')}" if len(names_) > 3 else ""), "")]
+  if failed: more += [(f", {failed} failed", "")]
+  head = text(*[(s, "dim" if look_ in ("", "bold") else look_) for s, look_, *_ in told + more], lead=("▸ " if not open_ else "  ", "faint"), right=[(f"  {clock(end)}", "faint"), (" ▾" * bool(open_), "faint")], cut=True, on=f"gather {i.key}")
+  return column("", box(head, edge="none", pad=2), show(i.sort, i) if open_ else None)
+@click("gather")
+def _(key): folds["gather " + key] = not folds.get("gather " + key)
+@tip("gather")
+def _(key): return [("click to fold them" if folds.get("gather " + key) else "click to show each step", "faint")]
 
 def gist(said):
   """What one agent said to another, for one row: its first sentences with no signs of Markdown."""

@@ -728,7 +728,7 @@ def context(w):
   w.resize(130, 34)
   w.until("to main +script"); w.type("go\r"); w.until("All is said"); w.until("Context ▸.*[\\d.]+[k%]")
   at = w.find("Context ▸")
-  assert at[0] > 95 and at[1] == w.find("┃ +Message main")[1], at
+  assert at[0] > 95 and 0 <= at[1] - w.find("┃ +Message main")[1] < 4, at  # its last row is that of the foot
   w.press(*at); w.until("■ Engine +\\d"); w.until("■ Instructions +\\d"); w.rest(0.3)
   assert w.find("Context ▾") == at, w.text()
   w.press(*w.find("■ Engine")); w.until("The engine, read first +\\d"); w.rest(0.3)
