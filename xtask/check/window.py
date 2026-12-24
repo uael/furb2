@@ -832,7 +832,7 @@ def newer(w):
   w.type("\x1b[17~"); w.until("{echo: busy}")
   build, ended = w.base / "furb", w.base / "home/state/uses/ended"
   os.utime(build, (time.time() - 5,) * 2)
-  w.until("a newer furb takes over as soon as uses is done")
+  w.until("furb updates itself when uses is done")
   w.rest(1.5)
   assert not ended.exists(), "the build cut a program that was busy"
   w.type("\x1b[18~"); late = time.monotonic() + LAST

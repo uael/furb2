@@ -59,11 +59,16 @@ def paid_rows(wide):
   own = show("accounts", wide) or []
   return box(column(*[text(("Accounts", "dim"), on=own[0][-1])] * (len(own) > 1), *[x for one in own for x in used(wide, *one)]), edge="none") if own else None
 
+@widget("commanded")
+def commanded():
+  """The files that commands changed, as {path: (lines that came, lines that went)}, the last one last. A kit that keeps the files of a session knows them."""
+  return {}
+
 altered = types.SimpleNamespace(key=None, got={}, own={})  # own says of each path whether it is a file that a kit keeps for itself
 @widget("changed")
 def files_changed(wide, most):
   """The files that the agents changed here, the last one first, with the lines that came and went. A press opens one."""
-  those = [a for a in calls.values() if a.kind == "write" and a.end is not None and not a.error and "/.furb/" not in f"/{a.words[0]}"] if altered.key != (key := (len(calls), len(running()))) else ()
+  those = [a for a in calls.values() if a.kind == "write" and a.end is not None and not a.error and "/.furb/" not in f"/{a.words[0]}"] if altered.key != (key := (len(calls), len(running()), *(by := show("commanded") or {}))) else ()
   if altered.key != key:
     altered.key, altered.got = key, {}
     for a in sorted(those, key=lambda a: a.end):
@@ -71,6 +76,7 @@ def files_changed(wide, most):
       if altered.own[a.words[0]]: continue
       signs, had = [r[0] for r in changes(a)], altered.got.pop(a.words[0], (0, 0))
       altered.got[a.words[0]] = had[0] + signs.count("+"), had[1] + signs.count("-")
+    altered.got = {**{path: how for path, how in by.items() if not any(f"/{own}".endswith(f"/{path}") for own in altered.got)}, **altered.got}  # what an agent wrote itself stands first
   if not altered.got or most < 3: return None
   each = [*reversed(altered.got.items())]
   fit = len(each) if len(each) <= most - 1 else most - 2

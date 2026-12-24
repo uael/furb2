@@ -39,7 +39,7 @@ for line in sys.stdin.buffer:
   side.stdin.write(line); side.stdin.flush()
 """
 LOOKS = {"agents", "before", "bytes", "context", "entries", "files", "for", "kit", "known", "last", "login", "look", "models", "most", "open", "past", "paths", "people", "said", "to", "upto", "view", "window"}  # what a line may hold that only looks
-WAITS = r"Reading what was said here|reading the past|more is on its way"
+WAITS = r"(?i)loading the session|loading more"
 SOON = 1.5  # seconds in which a list comes or says what it waits for
 CHOICES = {"name", "agent", "model", "level", "to", "id", "kit", "place", "side", "who", "path", "key", "about", "by"}  # words of a command for which furb knows what can stand there
 TRIED = "cd resume pause wake new clear compact context model effort config help quit exit login cost usage agents skills kits rewind undo copy find stop fork rename review theme permissions diff status".split()  # what a person types who knows another harness

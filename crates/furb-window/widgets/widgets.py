@@ -261,6 +261,16 @@ def worded(said):
   if isinstance(parts, list): return ", ".join(map(str, parts))
   return ", ".join(f"{k}: {'yes' if v is True else 'no' if v is False else v}" for k, v in parts.items()) if parts else said
 
+@once
+def shared():
+  """The same words of one agent to several others, sent one right after the other: each later row with the key of the first one, and how many agents each first one went to."""
+  under, many_, first = {}, {}, None
+  for i in items[-600:]:
+    if not between_(i): first = None
+    elif first and i.who == first.who and i.to != first.to and i.at - first.at < 60 and i.text[:16] == first.text[:16]: under[i.key] = first.key; many_[first.key] = many_.get(first.key, 1) + 1
+    else: first = i
+  return under, many_
+
 def between_(i): return i.sort == "talk" and i.who[:1] not in ("@", "") and bool(i.to) and i.to[:1] != "@"  # what agents say to each other
 @once
 def stacked():
@@ -289,9 +299,10 @@ def talked(i):
   named = to or about or (crowd() if person else i.who != view.agent)
   head = text((me.who if mine else i.who, "bold you" if mine else "bold"), *to, *about, right=mark, cut=True) if named else None
   if not person and i.to and i.to != "@" + me.who and i.to[:1] != "@":  # what agents say to each other is theirs: a row, and a click to open. It stands with those two alone
-    if view.agent not in (i.who, i.to): return None
+    under, many_ = shared()
+    if view.agent not in (i.who, i.to) or i.key in under and not folds.get(under[i.key]): return None
     said, open_ = worded(i.text), folds.get(i.key)
-    names_ = [(i.who, "")] + [(" to ", "faint"), (i.to, "")] * bool(i.to and i.to != view.agent)
+    names_ = [(i.who, "")] + [(" to ", "faint"), (i.to if open_ or i.key not in many_ else f"{many_[i.key]} agents", "")] * bool(i.to and i.to != view.agent)
     if open_: return column("", box(column(text(*names_, *about, right=[*mark, (" ▾", "faint")], cut=True, on=f"more {i.key}"), markdown(said)), edge="none", left=2, inset=2))
     return column(None if i.key in stacked() else "", box(text(*names_, ("  " + short(said, 400), "dim"), lead=("▸ ", "faint"), right=[("  ", ""), *mark], cut=True, on=f"more {i.key}"), edge="none", left=2, inset=2))
   if not person: return column("", box(column(head, markdown(i.text)), edge="none", left=2, inset=2))
@@ -439,7 +450,7 @@ def program(i):
   block = plate(column(head, *coded(a, code, those, bad, plan["whole"] if how == "whole" else rolled(code.split("\n"), plan["hot"], plan["says"], {b.line for b in live_}), how == "whole", i.key), *said_last(a, those, bad, how == "whole")), soft=rests != "shut")
   return block if rests != "shut" or i.key in stacked() else column("", block)
 
-BEFORE = re.compile(r"""\A(?:\s*(?:#[^\n]*(?=\n)|set --(?: #[^\n]*)?(?=\n)|set -\w+(?: \w+)?|cd [^\s;&|]+|(?:export\s+)?\w+=(?:"[^"]*"|'[^']*'|[^\s;&|"'$(]*(?=[\s;&|]))(?:\s+\w+=[^\s;&|"'$(]*(?=[\s;&|]))*)(?:\s*(?:&&|;|\n)|[ \t]+(?=[\w./~$])))+\s*""")
+BEFORE = re.compile(r"""\A(?:\s*(?:#[^\n]*(?=\n)|set -- *(?:#[^\n]*)?(?=\n)|set -\w+(?: \w+)?|cd [^\s;&|]+|(?:export\s+)?\w+=(?:"[^"]*"|'[^']*'|[^\s;&|"'$(]*(?=[\s;&|]))(?:\s+\w+=[^\s;&|"'$(]*(?=[\s;&|]))*)(?:\s*(?:&&|;|\n)|[ \t]+(?=[\w./~$])))+\s*""")
 @functools.lru_cache(2000)
 def bare(run):
   """A command without what only prepares it: its folder, its options and the names that it sets."""
@@ -717,13 +728,13 @@ NOW = {"ran": "running", "read": "reading", "looked for": "looking for", "asked"
 @functools.lru_cache(2000)
 def tool(run):
   """What a command is, in one or two words: its program, and the part of it that says what it does."""
-  run_ = re.sub(r"(?s)^\s*(?:(?:for|while|until)\b.*?[\s;]do|if\b.*?[\s;]then)\s", "", bare(run)[:600])  # what a loop does says more than that there is one
+  run_ = re.sub(r"(?s)^(?:\s*(?:(?:for|while|until)\b.*?[\s;]do|if\b.*?[\s;]then)\s)+", "", bare(run)[:600])  # what a loop does says more than that there is one
   words_ = [w for w in re.split(r"\s+|[;|&]+", run_[:300]) if w and not re.match(r"-|\w+=|[({]$", w)]
   while len(words_) > 1 and re.fullmatch(r"python[\d.]*|uv|run|sh|bash|exec|nice|time|env|timeout|\d+[sm]?", words_[0].rpartition("/")[2]): words_.pop(0)
   first = (words_ or [str(run)])[0].strip("\"'()").rpartition("/")[2]
   return f"{first} {words_[1]}" if len(words_) > 1 and first in ("git", "gh", "cargo", "npm", "pnpm", "yarn", "bun", "make", "docker", "kubectl", "brew", "go", "furb") and re.fullmatch(r"[a-z][\w:-]*", words_[1]) else first
 
-PREPARES = {"mkdir", "echo", "cd", "cat", "ls", "touch", "sleep", "true", "pwd", "export", "set", "printf", "rm", "cp"}  # beside another command these say nothing of what came out
+PREPARES = {"mkdir", "echo", "cd", "cat", "ls", "touch", "sleep", "true", "pwd", "export", "set", "printf", "rm", "cp", "test", "[", "until", "while", "for", "if"}  # beside another command these say nothing of what came out
 def culprit(those, bad):
   """The act at which a program failed, if one of its line did."""
   here = [b for b in those if b.line == bad[0] and (b.error or b.kind == "bash" and b.value and b.value[0])]
@@ -767,7 +778,7 @@ def summed(those, bad, alone):
       for b in of: did.setdefault(next((said for word, said in (("begin", "started"), ("end", "ended"), ("look", "looked at")) if word in b.words[1]), "talked to"), []).append(str(b.value if "begin" in b.words[1] and isinstance(b.value, str) else b.words[0] or "the agents"))
       for j, (said, names_) in enumerate(did.items()): made += [((", " if j else "") + said + " ", ""), (", ".join(dict.fromkeys(names_)), "bold")]
     elif len(of) == 1 and alone and k == "ask" and str(of[0].words[0]) in ("people", "@people"): made += [("asked ", ""), (short(str(of[0].words[2]).strip().split("\n")[0], 48), "dim"), *([("  " + (stopped_by(of[0]) if of[0].error == "stopped" else plain(str(of[0].error or told_value(of[0].value)))), "")] if of[0].end is not None else came_of(of[0]))]
-    elif k == "ask" and all(str(b.words[0]) in ("people", "@people") for b in of): made.append(("waiting for your answer" if any(b.end is None for b in of) else "asked a question" if len(of) == 1 else f"asked {len(of)} questions", ""))
+    elif k == "ask" and all(str(b.words[0]) in ("people", "@people") for b in of): made.append(("waiting for you" if any(b.end is None for b in of) else "asked a question" if len(of) == 1 else f"asked {len(of)} questions", ""))
     elif k == "ask": made += [("asked ", ""), (", ".join(dict.fromkeys(str(b.words[0]).lstrip("@") for b in of)), "bold")]
     elif k in NAMES: made.append((f"{NAMES[k][0].lower()} {many(len(of), NAMES[k][1])}", ""))
     else: made.append((f"called {k}" + (f" {len(of)} times" if len(of) > 1 else ""), ""))

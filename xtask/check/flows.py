@@ -152,7 +152,7 @@ class Walker(eye.Hand):
     if kind in QUIET and before and after is not None and (gone := [w for w in WORDS if w in before and w not in after]) and len(before) < 60: bad.append(("draft", f"{' '.join(gone)} stood in the input, and is gone after {kind}"))
     bad += [("cut", one) for one in cuts(rows)][:1]
     bare = [not re.search(r"[^\s▐▄▀]", line) for line in self.w.screen.display]
-    if re.search(r"to the end\b", text) and (free := max((sum(1 for _ in run) for empty, run in itertools.groupby(bare) if empty), default=0)) >= 8: bad.append(("hidden", f"the foot says that more comes further down, and {free} rows stand empty"))
+    if re.search(r"to the latest\b", text) and (free := max((sum(1 for _ in run) for empty, run in itertools.groupby(bare) if empty), default=0)) >= 8: bad.append(("hidden", f"the foot says that more comes further down, and {free} rows stand empty"))
     if kind in ("keys", "type", "press") and keys:
       stood = next((f for f in reversed(frames) if f.at < keys[0][0]), frames[0])  # a frame that shows nothing new was on its way before the key
       took = next((f.at - keys[0][0] for f in frames if f.at >= keys[0][0] and (f.rows, f.caret) != (stood.rows, stood.caret)), None)
