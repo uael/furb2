@@ -1,7 +1,7 @@
 """side: who works in this session, one row for each agent, and a press on a card opens its work in the room."""
 
 aside = state("agents", show=None)  # False once a person shut the side of a wide window
-over = types.SimpleNamespace(open=False, first=0, rest=False, names=0, kept=set(), files=False)  # whether the list stands over a narrow window, the first card of it, whether each agent has a row, which ones had one last, and whether the files that changed do
+over = types.SimpleNamespace(open=False, first=0, rest=False, names=0, kept=set(), files=False, deep="")  # whether the list stands over a narrow window, the first card of it, whether each agent has a row, which ones had one last, whether the files that changed do, and how far its rows are set in below the session
 
 def since(s): return "now" if s < 60 else f"{s // 60:.0f}m" if s < 3600 else f"{s // 3600:.0f}h" if s < 86400 else f"{s // 86400:.0f}d"
 
@@ -45,10 +45,10 @@ def card(agent, how):
     if breadth() < 40: says, time_ = [("no result", "")], since(dry)  # beside both nothing is left of what it does
     else: time_ = f"no result {since(dry)}"
   if len(says) > 1 and says[0] == ("running ", "dim"): says = says[1:]  # its sign says that it runs
-  if rank == 1 and (on or not me.beside): first_, *more_ = pieces(says); says = [*shine(first_[0], "dim" if me.beside else "ember"), *more_]  # beside the page the light goes over what he looks at alone, and work has no color, so what needs him is seen
+  if rank == 1 and on: first_, *more_ = pieces(says); says = [*shine(first_[0], "dim"), *more_]  # the light goes over what he looks at alone, and work has no color, so what needs him is seen
   called = short(agent, max(12, breadth() - 24)) if says else agent  # what it does or asks keeps its place beside a long name
   if says and me.beside: called = called.ljust(over.names)  # what each one does begins in one column
-  return box(text((called, "bold" if on else "" if rank < 2 else "dim"), ("  " if says else "", ""), *[(s, look_ or "dim", *on_) for s, look_, *on_ in pieces(says)], lead=sign, right=(" " + time_, "faint"), cut=True), edge="none", pad=2, fill="fill" if on else "", on=f"agent {agent}")
+  return box(text((called, "bold" if on else "" if rank < 2 else "dim"), ("  " if says else "", ""), *[(s, look_ or "dim", *on_) for s, look_, *on_ in pieces(says)], lead=(over.deep + sign[0], sign[1]), right=(" " + time_, "faint"), cut=True), edge="none", pad=2, fill="fill" if on else "", on=f"agent {agent}")
 
 @widget("accounts")
 def paid_by(wide):
@@ -148,12 +148,12 @@ def few_of(cards, most):
 def rest_row(those):
   """One row for all others: a press shows each."""
   busy = sum(c[1][0] == 1 for c in those)
-  return box(text((f"{len(those)} more" + (f", {busy} working" if busy else " idle"), "faint"), lead="  ", cut=True), edge="none", pad=2, on="idle all")
+  return box(text((f"{len(those)} more" + (f", {busy} working" if busy else " idle"), "faint"), lead=over.deep + "  ", cut=True), edge="none", pad=2, on="idle all")
 
 def end_row(under, indent):
   """The row below the list: how many stand further down, and the way back to the short list, which stands here at any height of the window."""
   more_ = (f"↓ {under} more" if under else "", "faint")
-  return box(text(("show fewer", "dim"), lead="  ", right=[more_], cut=True), edge="none", pad=2, on="idle all") if over.rest else text(more_, lead=indent)
+  return box(text(("show fewer", "dim"), lead=over.deep + "  ", right=[more_], cut=True), edge="none", pad=2, on="idle all") if over.rest else text(more_, lead=over.deep + indent)
 
 @widget("side")
 def side():
@@ -162,16 +162,17 @@ def side():
   if fresh() and not over.open: return None  # there is nothing to tell yet
   if not (over.open if narrow else aside.show is not False): return None
   wide, blank = breadth(), text(rest=(" ", ""))
-  cards, near_ = ordered(), None if narrow else show("near")
+  cards = ordered()
   under_ = [] if narrow else [n for n in (paid_rows(wide - 4), show("context", wide - 4)) if n]
   foot_ = [x for n in under_ for x in (blank, box(n, edge="none", pad=2))]  # the context ends on the last row of the window
   work_ = show("work", wide - 4, (me.height - 20) // 4)
   work_ = work_ and box(work_, edge="none", pad=2)
   most = me.height - sum(tall(n) + 1 for n in under_) - 1 - (tall(work_) + 1 if work_ else 0)
-  own_, others = near_ or ("", [])
-  if len(others) > (fit := 4 if most >= 16 else 2): others = [*others[:fit], box(text((f"{len(others) - fit} more", "faint"), cut=True), edge="none", pad=2, on="siblings all")]
-  most -= (len(others) + 1) * bool(near_)
-  shown_ = few_of(cards, 12 if narrow else 4)
+  near_ = show("near", wide - 4, max(2, most - min(len(cards), 7) - 4))
+  before_, own_, others = near_ or ([], [], [])  # its own row begins with what stands before the name
+  over.deep = " " * len(own_[0][0]) if own_ else ""
+  most -= (len(before_) + len(others) + 1) * bool(near_)
+  shown_ = few_of(cards, 12 if narrow and not near_ else 4)
   rest_ = [c for c in cards if c not in shown_]
   over.rest = over.rest and bool(rest_)
   rows = cards if over.rest else [*shown_, *[None] * bool(rest_)]  # the last row stands for all others
@@ -180,9 +181,9 @@ def side():
   over.first = max(0, min(over.first, len(rows) - high))
   under = len(rows) - over.first - high
   busy = sum(how[0] == 1 for _, how in cards)
-  heads = [(own_, "bold") if near_ else ("Agents", "dim"), *(show("needs_you", [how for _, how in cards]) or []), (f"  {busy} working" if busy and len(cards) > 1 else "", "faint")]
+  heads = [*(own_ or [("Agents", "dim")]), *(show("needs_you", [how for _, how in cards]) or []), (f"  {busy} working" if busy and len(cards) > 1 else "", "faint")]
   hides_ = ("⌃B", "faint")
-  if near_: head = [box(text(("Sessions", "dim"), right=hides_, cut=True, on="key ctrl+b"), edge="none", pad=2), box(text(*heads, cut=True), edge="none", pad=2, fill="fill" if len(cards) == 1 else "", on="agent main")]
+  if near_: head = [box(text(("Sessions", "dim"), right=hides_, cut=True, on="key ctrl+b"), edge="none", pad=2), *before_, box(text(*heads, cut=True), edge="none", pad=2, fill="fill" if len(cards) == 1 else "", on=f"agent {me.first}")]
   else: head = [box(text(*heads, right=hides_ if sum(len(said) for said, *_ in heads) < wide - 7 else None, cut=True, on="key ctrl+b"), edge="none", pad=2), *[blank] * narrow]
   team_ = narrow or len(cards) > 1
   list_ = [*head * bool(near_ or team_), *[show("card", *c) if c else rest_row(rest_) for c in rows[over.first:over.first + high] if team_], *[end_row(under, "  " if not narrow else "    ") for _ in [0] if team_ and (len(rows) > high or over.rest)], *others]

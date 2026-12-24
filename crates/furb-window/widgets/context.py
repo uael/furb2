@@ -174,7 +174,7 @@ def brief(agent):
 def context_beside(below):
   """What fills the context, down from the top row, in a window without the side."""
   wide = breadth()
-  if me.beside or below is None or not fills.open: return below
+  if me.beside or below is None or not fills.open or over.open: return below
   node, paid_ = show("context", wide - 4), paid_rows(wide - 4)
   return node and column(below, above(me.wide - wide, 1, plate(column(paid_, "", node) if paid_ else node, "float"), wide)) or below
 

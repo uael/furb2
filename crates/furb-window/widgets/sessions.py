@@ -89,19 +89,13 @@ def sessions():
 def find_session():
   lists("Sessions", "Search sessions")
 
-def session_row(one):
-  """A session as a row of the side: its name, and that it asks, works or stands, or how long it has been quiet."""
-  state_, (word, _) = one.get("state"), how(one)
-  if news.rows.get(one["id"], ("",))[0] in ("done", "halted"): says = f"● {since(max(0, me.now - one['at']))}", ""  # it ended, and he has not looked there yet
-  else: says = (word, "dim" if state_ == "works" else "warn") if state_ in ("asks", "works", "silent", "halted", "paused") else (since(max(0, me.now - one["at"])) if one.get("at") else "", "faint")
-  return box(text((headed(one), "" if state_ in ("asks", "works") or says[0][0] == "●" else "dim"), right=("  " + says[0], says[1]), cut=True), edge="none", pad=2, on=f"switch {one['id']}")
-
 @widget("near")
-def near():
-  """The name of this session and a row for each other one of the machine, or None where there is no other."""
-  those = nearby(10)
-  if not those: return None
-  return next((headed(one) for one in siblings.rows if one["id"] == me.session and one["name"]), "This session"), [session_row(one) for one in those]
+def near(wide, most):
+  """What a kit draws for the sessions in the side, in so many rows: the rows above this one, the pieces of its name behind what sets it in, and the rows of the others. None gives the agents alone."""
+@widget("siblings")
+def told_():
+  """The sessions of this machine for a kit, each as furb lists it, with what it is called and whether something ended there that he has not seen. None where there is no other."""
+  return [{**one, "called": headed(one), "news": news.rows.get(one["id"], ("",))[0]} for one in siblings.rows if one["name"]] if nearby(10) else None
 
 @click("siblings")
 def _(_): find_session()
