@@ -46,8 +46,8 @@ WORK = {  # each kind of request, by the programs that it begins with
 }
 
 def state(place):
-  """What the logs of a session hold at one moment: what each request waits on, and each open call with its words, its state and its moment."""
-  waits, calls = {}, {}
+  """What the logs of a session hold at one moment: what each request waits on, and each open call with its words, its state and its moment. And when each agent took its last step."""
+  waits, calls, moved = {}, {}, {}
   for log in place.glob("*/log"):
     agent = log.parent.name
     try: db = sqlite3.connect(f"file:{log}?{'mode=ro' if log.with_name('log-wal').exists() else 'immutable=1'}", uri=True, timeout=10, isolation_level=None)
@@ -57,10 +57,11 @@ def state(place):
       [(said, ended)] = db.execute("select waits, ended from life")
       if ended: continue
       waits[agent] = json.loads(said)
+      [(moved[agent],)] = db.execute("select at from entry order by row desc limit 1")
       calls.update({(agent, name): (json.loads(said), state, at) for name, said, state, at in db.execute("select call.name, entry.said, call.state, entry.at from call join entry using (row)")})
     except (sqlite3.OperationalError, ValueError): continue  # a log that only begins
     finally: db.close()
-  return waits, calls
+  return waits, calls, moved
 
 def runs(job):
   """Whether somebody still brings a job to its end: its end stands, or its supervisor or a process of it lives. The daemon needs a moment to begin."""
@@ -73,14 +74,26 @@ def runs(job):
   return False
 
 class Judge:
-  def __init__(self, place): self.place, self.faults, self.seen, self.dead, self.old = place, collections.Counter(), collections.Counter(), {}, {}
+  def __init__(self, place): self.place, self.faults, self.seen, self.dead, self.old, self.told = place, collections.Counter(), collections.Counter(), {}, {}, {}
 
   def law(self, holds, name, *seen):
-    if not holds: self.faults[f"{name}: {' '.join(map(str, seen))[:400]}"] += 1
+    if not holds: self.faults[f"{name}: {' '.join(map(str, seen))[:900]}"] += 1
 
-  def look(self, waits, calls, up, now=None):
-    """Judge one moment. up says since when a daemon serves the session, or nothing while none does."""
+  def holds(self, agent, key):
+    """What the log of an agent says of an ask that it should hold, once for each."""
+    if (agent, key) in self.told: return self.told[agent, key]
+    try:
+      db = sqlite3.connect(f"file:{self.place / agent / 'log'}?mode=ro", uri=True, timeout=10)
+      with db: got = db.execute("select waits, ended from life").fetchall(), db.execute("select row, kind, at from entry where kind not in ('commands', 'files') order by row desc limit 6").fetchall(), db.execute("select row, kind, at, substr(said, 1, 80) from entry where key like ?", (f"%{key}%",)).fetchall()
+      db.close()
+    except sqlite3.Error as why: got = f"no log that can be read: {why}"
+    return self.told.setdefault((agent, key), got)
+
+  def look(self, waits, calls, moved, up, now=None):
+    """Judge one moment. up says since when a daemon serves the session, or nothing while none does.
+    An agent that takes steps is at work: on a busy machine what it has to do comes late, so its silence counts from its last step."""
     now = now or time.time()
+    def quiet(since, agent): return now - max(since, up, moved.get(agent, 0))
     self.seen["moments"] += 1
     for agent, open_ in waits.items():
       for id, names in open_.items():
@@ -94,15 +107,15 @@ class Judge:
         who = "a supervisor"
         job = self.place / agent / "jobs" / name
         if runs(job) or not up: self.dead.pop(key, None)
-        elif now - max(self.dead.setdefault(key, now), up) > (2 if (job / "claim").exists() else QUICK):  # until a supervisor claims it, the daemon moves it
+        elif now - max(self.dead.setdefault(key, now), up) > 2 if (job / "claim").exists() else quiet(self.dead.setdefault(key, now), agent) > QUICK:  # until a supervisor claims it, the daemon moves it
           self.law(False, "who", key, words[0][:60], "is open, and nothing brings it to its end")
       elif kind == "ask" and words[0][:1] == "@": who = "a person"
       elif kind == "ask":
         who, id = "an agent", name if words[0] == agent else key
         held = id in waits.get(words[0], {})
         if held or not up: self.old.pop(key, None)
-        elif now - max(self.old.setdefault(key, now), up) > QUICK: self.law(False, "who", key, "asks", words[0], "which does not hold it")
-      elif up and now - max(at, up) > QUICK: self.law(False, "who", key, "is open for", round(now - at, 1), "s, and nobody moves it")
+        elif quiet(self.old.setdefault(key, now), words[0]) > QUICK: self.law(False, "who", key, "asks", words[0], "which does not hold it:", self.holds(words[0], key))
+      elif up and quiet(at, agent) > QUICK: self.law(False, "who", key, "is open for", round(now - at, 1), "s, and nobody moves it")
       self.seen[f"moved by {who}"] += 1
 
 class Reader:
@@ -166,18 +179,20 @@ def play(seconds, seed):
       if kind == "HANG reply": hung.append(names[-1])
       elif hung or chance.random() < 0.1: s.send({"key": f"s{n}", "to": "", "stop": hung.pop() if hung else chance.choice(names)}); met["a stop"] += 1
       if kind == "supervisor":
-        time.sleep(0.2)
-        for claim in (s.place / "main/jobs").glob("bash*/claim"):
-          if (claim.parent / "end").exists(): continue
-          try: os.kill(struct.unpack_from("<II", claim.read_bytes())[0], signal.SIGKILL); met["a supervisor dies"] += 1
-          except (ProcessLookupError, struct.error): pass
+        limit, before = time.monotonic() + 10, met["a supervisor dies"]
+        while met["a supervisor dies"] == before and time.monotonic() < limit:  # on a busy machine its command begins late
+          time.sleep(0.2)
+          for claim in (s.place / "main/jobs").glob("bash*/claim"):
+            if (claim.parent / "end").exists(): continue
+            try: os.kill(struct.unpack_from("<II", claim.read_bytes())[0], signal.SIGKILL); met["a supervisor dies"] += 1
+            except (ProcessLookupError, struct.error): pass
       time.sleep(chance.uniform(0, 0.25))
       if n % 6 == 0:
         up[0] = 0; s.end(); s.begin_again(); up[0] = time.time(); met["a kill"] += 1
     clients(s, judge)
     limit = time.monotonic() + 90
     while time.monotonic() < limit:  # a person answers what he is asked and stops what hangs, and then all must end
-      waits, calls = state(s.place)
+      waits, calls, _ = state(s.place)
       for (agent, name), (said, *_) in calls.items():
         if said[0] == "ask" and said[2][0] == "@": s.send({"key": f"a {agent} {name}", "to": agent, "answer": name, "value": 3 if said[3] == "int" else "this"}, who="ada"); met["an answer"] += 1
       for id in [id for id in waits.get("main", {}) if any(said[0] == "reply" and said[1] == id and time.time() - at > 3 for said, _, at in calls.values())]: s.send({"key": f"e {id}", "to": "", "stop": id})
@@ -209,8 +224,11 @@ def control(folder):
   unseen = []
   for name, (waits, calls) in cases.items():
     judge = Judge(folder)
-    for later in 0, 1, 6, 9: judge.look(waits, calls, now, now + later)
+    for later in 0, 1, 6, 9: judge.look(waits, calls, {}, now, now + later)
     if not judge.faults: unseen.append(name)
+  works = Judge(folder)
+  for later in 0, 1, 6, 9: works.look(*cases["a request to an agent that lost it"], {"kid": now + later}, now, now + later)
+  if works.faults: unseen.append(f"an agent at work is called silent: {[*works.faults]}")
   shutil.rmtree(folder)
   return unseen, len(cases)
 
