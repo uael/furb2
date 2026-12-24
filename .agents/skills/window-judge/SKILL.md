@@ -26,6 +26,8 @@ Before the loop:
 7. **Then one idea more**, as `window-feel` asks.
 8. **Let another judge it**: an agent that did not build it gets the images, the films, these three skills and the words of who asked, as they were said, and not your opinion. It answers first whether each of those words can be seen in the images: a change that looks good and does another thing than was asked is refused. Whoever built a thing sees what he meant.
 
+**Tell a poor execution from a wrong idea**: did the person refuse what it is, or how it does it, such as slow, badly spaced, hidden at first or chosen by accident? The second gets one short round of polish by one maker, who measures and repairs each fault that was named, and no new design.
+
 First make it right to use, smooth, beautiful and simple. What guards it against rare harm comes after that, and never in its place.
 A fault that somebody tells you is one example of its kind. Look for the others yourself: the list is your work and never his.
 
