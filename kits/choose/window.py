@@ -79,7 +79,7 @@ def leave(a):
 
 def shows(those):
   """An empty input lends its keys to the first question of this page that he did not put aside. It waits a second, for who was about to press enter."""
-  if takes.on and takes.lent and not show("lends", takes): takes.on = False
+  if takes.on and takes.lent and not show("lends", takes): takes.on = takes.lent = False
   if takes.on or not show("lends", takes): return
   a = next((a for a in those if a.agent == view.agent and name(a) not in takes.aside), None)
   if a and a.lasted < 1: return again(1.02 - a.lasted)
@@ -170,7 +170,7 @@ def takes(key, *x):
   if not a: takes.on = False; return press(key, *x)
   if takes.lent and key in ("type", "paste"):  # what no choice takes begins a message, unless he stands on his own answer
     f = form(a)
-    if not (f.own and held(a, f).at == len(f.names)) and not (key == "type" and (x[0].isdecimal() and 0 < int(x[0]) <= len(f.names) + f.own or f.many and x[0] == " ")): takes.on = False; return press(key, *x)
+    if not (f.own and held(a, f).at == len(f.names)) and not (key == "type" and (x[0].isdecimal() and 0 < int(x[0]) <= len(f.names) + f.own or f.many and x[0] == " ")): takes.on = takes.lent = False; return press(key, *x)
   if a.end is not None: return leave(a) if key in ("enter", "esc", "tab", "ctrl+c") else below(key, *x) if key != "type" else None
   f = form(a); s = held(a, f); n = len(f.names)
   own, lo, hi = f.own and s.at == n, s.text[:s.caret], s.text[s.caret:]
