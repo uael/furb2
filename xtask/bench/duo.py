@@ -18,7 +18,8 @@ Three scenes take about a minute, so give each call few of them. Its window begi
 1. `text furb SCENE` first, to see that the screen holds what the scene is about. A repair can hold and miss it: /model told the size of the context of each model that it knew, the one model
    of the scene had none, and both judges still took furb-land. A stand-in says the same tokens in both, and how much its model reads: with 1,000 beside 21,900 two contexts were compared and not two windows.
    A way back goes on to the step that ends it. Look yourself at the image of each step that presses, with a word that stands only there: a press that unfolded a row, where the scene is about the page
-   of an agent, gave two moments to furb-land that no window had lost.
+   of an agent, gave two moments to furb-land that no window had lost. A moment to which a press leads is lost together with the one before it: `sessions-other` begins by enter on the
+   list of `sessions-find`, so with no row of that session there it shows another page and says nothing of its own.
 2. `shoot`, then `blind`, with TO outside of this repository and no word of furb in its path: each judge had guessed by the name in the first row whose is whose.
 3. Two agents that begin bare, with `me.cwd` at TO, look at them, each in the other order, and say for each moment which one they would take, and each point with its place. One that began here
    got the files of this folder with its task, and knew whose is whose.
@@ -61,7 +62,9 @@ def opened(side, scene, size):
   if side == "furb":
     w = eye.staged((scene["ours"], False), size, outside=scene.get("outside", ()))
     furb = lambda *words: subprocess.run([w.furb, *map(str, words)], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
-    for folder, words in scene.get("elsewhere", []): (at := w.base / folder).mkdir(exist_ok=True); furb("--in", furb("sessions", "new", at), "say", words)
+    for folder, words in scene.get("elsewhere", []):
+      (at := w.base / folder).mkdir(exist_ok=True); other = furb("sessions", "new", at); furb("--in", other, "say", words)
+      furb("sessions", "rename", "--made", other, words)  # as a model names it in a real session, where a stand-in gives none
     return w, "to main"
   base = pathlib.Path(tempfile.mkdtemp(prefix="beside-", dir="/tmp")).resolve(); (base / "home").mkdir(); (base / "room").mkdir()
   for path, text in scene.get("files", {}).items(): (base / "room" / path).parent.mkdir(parents=True, exist_ok=True); (base / "room" / path).write_text(text)
@@ -98,6 +101,8 @@ if sys.argv[1] == "blind":
       if letter == "Q" and name not in ("context-turns", "context-engine"): ImageDraw.Draw(image).rectangle((1.6 * wide, 0, 6.6 * wide, high), fill=image.getpixel((int(wide), int(1.5 * high))))
       image.save(to / f"{letter}-{name}.png")
 elif sys.argv[1] == "switch":
+  took_ = os.read
+  os.read = lambda fd, n: took_(fd, n).replace(b"\x1b[?1049l", b"\x1b[H\x1b[2J")  # pyte knows no second screen: it told no empty page where a person saw one for 0.8 s
   def gone(side):
     """Seconds from enter on another session until it stands, and for how long the page was empty meanwhile."""
     scene, words = SCENES["switch"], ""; w, ready = opened(side, scene, SIZE); hand = eye.Hand(w); hand.most = 25
