@@ -8,7 +8,6 @@ import difflib, json, types
 HELD, SLOW, BEATS = 0.4, 0.9, 2  # a space bar is held, and no space, once it is down for so long and the terminal repeated it so often. One that nothing repeats for the longer time is up, and its release was lost, as from a phone
 SHORT = 1  # after a hold that was no longer the space comes back when nothing was said
 LATE = 8  # seconds after which words that did not come hold his message no more, and a fifth of what he spoke beside it
-EARLY = 0.12  # the microphone opens before that is known, so the first word is whole. A space that is typed goes up sooner
 BARS = "▁▂▃▄▅▆▇█"
 LACKS = {"no key of OpenRouter": "dictation needs a key of OpenRouter", "OpenRouter refuses your key": "OpenRouter refuses your key"}  # what hear.py says, and what he reads
 kept, draft = state("dictation", takes={}, last=None), state("draft")
@@ -127,7 +126,7 @@ def start(held=False):
   its.shown, its.held, its.since = not held, held, me.now
   me.dirty = True
   save()
-  ask("open", its.take, early=held)
+  ask("open", its.take)
 
 def end(drop=False):
   name, its.take = its.take, None
@@ -155,10 +154,10 @@ def space(said):
   if its.down:  # it is still down and repeats, or is typed once more on a keyboard that tells no release
     its.beats += len(said)
     if not tells(): its.typed += len(said); return its.over
+    if its.beats >= BEATS and not its.take: start(True)  # before the bar counts as held, so the first word is whole
     held(its.down); return
   if its.take: return False
-  its.over, its.down, its.typed, its.spaces, its.beats = bool(dialogs), me.now, len(said) + its.spaces, 0, len(said) - 1  # a window that was slow gets the first repeats with it
-  loop.call_later(0 if not draft.text.strip() else EARLY, early, me.now)
+  its.over, its.down, its.typed, its.spaces, its.beats, its.shown = bool(dialogs), me.now, len(said) + its.spaces, 0, len(said) - 1, False  # a window that was slow gets the first repeats with it
   loop.call_later(HELD, held, me.now); loop.call_later(SLOW, lapses, me.now)
   return its.over
 
@@ -177,9 +176,6 @@ def tells():
   """Whether the keyboard in use tells the release of a key, since the last sign that he typed went up. That of a phone does not, though the terminal of the same window does: a space there is a space."""
   return its.freed >= its.wrote
 
-def early(since):
-  if its.down == since and not its.take and tells(): start(True)
-
 def lapses(since):
   if its.down != since or its.shown: return
   if (left := its.last + SLOW - me.now) > 0.01: return loop.call_later(left, lapses, since)
@@ -195,7 +191,6 @@ def held(since):
   if not its.over and start_ >= 0 and not draft.text[start_:draft.caret].strip(" "): draft.text, draft.caret = draft.text[:start_] + draft.text[draft.caret:], start_
   kept.takes[its.take] = {"at": draft.caret, "seen": draft.text}
   its.shown = me.dirty = True
-  its.ear.say(held=its.take)
 
 @on("release")
 def up(name):

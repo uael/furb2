@@ -300,7 +300,6 @@ class Take:
     self.settings, self.said, self.folder = ask["settings"], ask.get("said") or [], ask.get("folder") or "."
     self.sound, self.levels, self.voices, self.parts = bytearray(), [], {}, [Part(0)]
     self.hears = self.works = self.waits = self.gone = self.deaf = False
-    self.early = ask.get("early", False)  # the bar can still be a space that he types, so no sound of it leaves this machine
     self.microphone, self.file, self.guessing, self.told = None, None, False, ""
     self.began = self.last = time.monotonic()
     self.stopped, self.known = threading.Event(), threading.Event()
@@ -381,7 +380,7 @@ class Take:
       pause = int((PAUSE if long < LONG else 0.2) / PIECE)
       if long > PART and max(self.levels[now - pause:now]) < self.quiet():
         self.cut(now - pause // 2)
-      elif now - seen >= STEP / PIECE and not self.early and not self.guessing and not state[1] and self.settings.get("live") and self.voiced(part.start, now):
+      elif now - seen >= STEP / PIECE and not self.guessing and not state[1] and self.settings.get("live") and self.voiced(part.start, now):
         seen, self.guessing = now, True
         threading.Thread(target=self.guess, args=(part, now), daemon=True).start()
 
@@ -672,7 +671,7 @@ def warmed(settings):
 
 
 def told(ask):
-  name = next(name for name in ("warm", "open", "stop", "drop", "text", "spent", "terms", "language", "held") if name in ask)
+  name = next(name for name in ("warm", "open", "stop", "drop", "text", "spent", "terms", "language") if name in ask)
   take = takes.get(ask[name]) if name not in ("warm", "terms") else None
   if name == "warm":
     threading.Thread(target=warmed, args=(ask["warm"],), daemon=True).start()
@@ -693,8 +692,6 @@ def told(ask):
     threading.Thread(target=take.stop, daemon=True).start()
   elif name == "drop" and take:
     take.drop()
-  elif name == "held" and take:
-    take.early = False
   elif name == "language" and take:
     threading.Thread(target=take.turn, args=(ask["settings"],), daemon=True).start()
   elif name == "spent":
