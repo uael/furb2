@@ -106,18 +106,18 @@ def together(box, plant=None):
         while len([*line.glob("*.json")]) <= n:
           if runs[-1].poll() is not None: return [(9, runs[-1].stdout.read())] * len(all_), 0
           time.sleep(0.02)
-    said = [run.communicate(timeout=50)[0] for run in runs]
+    said = [run.communicate(timeout=150)[0] for run in runs]
     return [(run.returncode, text) for run, text in zip(runs, said)], count.read_text().count("\n") if count.exists() else 0
   (main / engine).write_text("# one\n"); (main / "kits/web/agent.py").write_text("# two\n")
   over, meets = box / "over", box / "meets"
-  for top, name, text in (over, "crates/furb-window/widgets/window.py", "# three\n"), (meets, engine, "# another\n"): (top / name).parent.mkdir(parents=True); (top / name).write_text(text)
+  for top, name, text in (over, "crates/furb-agent/text/instructions.md", "# three\n"), (meets, engine, "# another\n"): (top / name).parent.mkdir(parents=True); (top / name).write_text(text)
   ends, builds = lands(["test: One", engine], ["test: Two", "kits/web/agent.py"], ["test: Three", "--over", over], ["test: Four", "--over", meets])
   if [code for code, _ in ends] != [0, 0, 0, 1] or "changed the same lines" not in ends[3][1]: return f"of three that fit and one that meets another these came: {ends}"
   if builds != 1: return f"three landings in a line took {builds} builds"
   if not all("test: One" in said and "test: Three" in said for _, said in ends[:3]): return f"one that went along does not hear how it ended: {ends}"
   if git("log", "--format=%s", "-3", at=main).split("\n") != ["test: Three", "test: Two", "test: One"] or git("status", "--porcelain", "--untracked-files=no", ":!xtask/check/land.py", at=main): return f"the main folder is not as main: {git('status', '--porcelain', at=main)}"
   (main / "kits/web/agent.py").write_text("# good\n"); (main / engine).write_text("# unbuilt\n")
-  (over / "crates/furb-window/widgets/window.py").write_text("# behind\n")
+  (over / "crates/furb-agent/text/instructions.md").write_text("# behind\n")
   ends, builds = lands(["test: Good one", "kits/web/agent.py"], ["test: Bad one", engine], ["test: Behind it", "--over", over])
   if [code for code, _ in ends] != [0, 1, 0] or "planted unbuilt" not in ends[1][1]: return f"one that does not build holds another back, or nobody hears of it: {ends}"
   if builds != 3 or "test: Behind it" not in ends[0][1]: return f"who stands behind one that does not build waits for a build of its own: {builds} builds, {ends}"

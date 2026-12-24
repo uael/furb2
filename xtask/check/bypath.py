@@ -1,6 +1,6 @@
 """bypath: can eight owners land from one folder at once, each with his own paths and nothing of the others?
 
-  xtask/check/bypath.py [PART]..  race, words, drafted, overs or walls
+  xtask/check/bypath.py [PART]..  race, words, drafted, overs, beside or walls
 
 It plays in a copy of this repository whose build is a program that fails on the word BROKEN. The others hold a file half written, one staged and a new one, and another git takes
 the index of the folder again and again. Each planted fault is one in land.py or in the hook, and a law of the same run must see it."""
@@ -18,6 +18,7 @@ from placed import small
 
 OWNERS, TIMES = 8, 3
 CARGO = """#!/bin/sh
+grep -q SLOW kits/web/agent.py && while [ ! -e "$(dirname "$0")/../go" ]; do sleep 0.1; done
 grep -q BROKEN kits/web/agent.py && { echo "it is BROKEN"; exit 1; }
 mkdir -p target/release; printf '#!/bin/sh\\nexit 0\\n' > target/release/furb; chmod +x target/release/furb
 """
@@ -150,6 +151,33 @@ def overs(box, plant=None):
   code, said = land(f"revert: {brought} was wrong", "kits/owner1")
   if code: return f"who names what he takes back is refused: {said}"
 
+def beside(box, plant=None):
+  """What is wrong when a change of the window lands while another landing still builds: it is with who uses furb before that build ends, and that one then brings both."""
+  main, _, _, land = laid(box, plant)
+  view, ready = "crates/furb-window/widgets/seen.py", main / "target/ready"
+  (main / "kits/owner1/agent.py").write_text("# 1\n")
+  if (got := land("feat: The first build", "kits/owner1"))[0]: return f"the first build did not land: {got[1]}"
+  (main / "kits/web/agent.py").write_text("# SLOW\n")
+  with ThreadPoolExecutor(1) as pool:
+    builds = pool.submit(land, "feat: A slow build", "kits/web")
+    try:
+      late = time.monotonic() + 20
+      while not (main / ".git/land.lock").exists() or not [*(main / ".git/landing").glob("*.json")]:
+        if time.monotonic() > late: return "the slow build did not begin"
+        time.sleep(0.05)
+      (main / view).write_text(text := "# seen\n")
+      quick = subprocess.Popen([sys.executable, "-B", main / "xtask/check/land.py", "fix: A view", view], cwd=main, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+      try: said = quick.communicate(timeout=70)[0]
+      except subprocess.TimeoutExpired: quick.kill(); return "a change of the window waits for the build of another"
+      if quick.returncode: return f"a change of the window did not land beside a build: {said}"
+      if (ready / view).read_text() != text: return f"who uses furb has not the change of the window: {said}"
+      if builds.done(): return f"the slow build did not wait: {builds.result()}"
+    finally: (box / "go").write_text("")
+    code, said = builds.result()
+  if code: return f"the build did not land on a main that text had moved: {said}"
+  if (ready / view).read_text() != text or (ready / "kits/web/agent.py").read_text() != "# SLOW\n": return "the build that ended later took the change of the window away"
+  if git("log", "-2", "--format=%s", at=main).splitlines() != ["feat: A slow build", "fix: A view"]: return f"main holds {git('log', '-3', '--format=%s', at=main)}"
+
 def walls(box, plant=None):
   """What is wrong when a landing brings Rust: above the wall it is refused unless it takes out as many lines as it adds, and documentation and tests count for none."""
   main, _, _, land = laid(box, plant)
@@ -192,13 +220,15 @@ PLANTS = [  # what stands there, what takes its place, the law that must see it,
   ("a cut gives no room to others", "if whole > lines.WALL", "if whole > lines.RUST", "had made room gave", walls),
   ("what main may hold rises", "held[1] > held[0]", "held[1] < held[0]", "that raises what main", walls),
   ("who takes out as many lines is refused", "if sum(came.values()) <= 0: return None", "if not came: return None", "as go, with a test", walls),
+  ("a change of the window stands in the line of the builds", 'lane = "text" if all(', 'lane = "land" if all(', "waits for the build", beside),
+  ("a build lands on the main from which it began", 'if must("git", "rev-parse", "main") != base:', "if False:", "that text had moved", beside),
   ("a path of another folder is taken", '[0] in ("..", ".")', '[0] in ("none",)', "outside", words),
 ]
 
 def main():
   base = goes(TMP / f"furb-bypath/{os.getpid()}"); sweep(base.parent)
   try:
-    parts = [part for part in (race, words, drafted, overs, walls) if part.__name__ in sys.argv[1:] or not sys.argv[1:]]
+    parts = [part for part in (race, words, drafted, overs, beside, walls) if part.__name__ in sys.argv[1:] or not sys.argv[1:]]
     plants = [plant for plant in PLANTS if plant[4] in parts]
     plays = [*((part, None) for part in parts), *((plant[4], plant) for plant in plants)]
     with ThreadPoolExecutor() as pool: said = [*pool.map(lambda n: plays[n][0](base / str(n), plays[n][1]), range(len(plays)))]
