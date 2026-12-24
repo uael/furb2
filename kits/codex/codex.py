@@ -446,6 +446,14 @@ def who():
   print(json.dumps({model: {'who': PAYER, 'why': None, 'has': {name: reads for name, reads in all_.items() if fnmatch.fnmatch(name, model)}} for model in ask['models']}))
 
 
+def awaits(path, since):
+  """Wait until somebody signed in after that moment, here or in another session. The time of the file says it, since a login that OpenAI refused looks like one that serves."""
+  told = False
+  while not os.path.exists(path) or os.path.getmtime(path) <= since:
+    told = told or not print('Nobody signed in to ChatGPT yet', flush=True)
+    time.sleep(1)
+
+
 def main():
   if sys.argv[1:2] == ['who']:
     return who()
@@ -453,6 +461,8 @@ def main():
     return first()
   if sys.argv[1:2] == ['login']:
     return login(os.path.expanduser(sys.argv[2]), '--device' in sys.argv)
+  if sys.argv[1:2] == ['signed']:
+    return awaits(os.path.expanduser(sys.argv[2]), float(sys.argv[3]))
   ask = load('ask.json')
   settings = dict({'login': {'file': '~/.config/furb/auth/codex.json'}, 'quiet': 30, 'stall': 600}, **ask.get('settings') or {})
   for tries in itertools.count(1):
