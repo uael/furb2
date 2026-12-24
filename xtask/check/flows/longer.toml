@@ -10,6 +10,6 @@ steps = [
   "until=1 of 2|test -e slow",
   "wait=10",
   "wait=8",
-  "until=took 2s before, may take 10m",
+  "until=usually 2s, may take 10m",
   "until=It ended",
 ]

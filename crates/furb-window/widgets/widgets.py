@@ -74,7 +74,6 @@ def folder_of(agent):
 def top():
   some = living()
   before, _, last = folder_of(view.agent).rstrip("/").rpartition("/")
-  if len(before) > (most := max(me.width // 3, 12)): before = "…" + before[1 - most:]
   here = [p["name"][1:] for p in others() if p["here"]] if me.linked else []
   right = [] if me.linked and (me.whole or view.agent in dict(halted)) else [*shine("loading the session" if me.linked else me.why or "starting", "warn"), (f" {int(me.now - since)}s" if me.now - (since := me.since or me.began) >= 1 else "", "dim")]
   if me.linked and (still := told_state(view.agent, 40)): right = [("‖ ", "warn"), *(still if me.width >= 100 else still[:3]), ("   ", "")]
@@ -83,6 +82,8 @@ def top():
   if me.linked and not me.beside and not fresh(): right += brief(view.agent)
   name = short(headed(own), 40 if me.width >= 90 else 20) if (own := next((one for one in siblings.rows or [] if one["id"] == getattr(me, "session", None) and one.get("name")), None)) and not fresh() else ""  # which of his windows this is
   if name == last: name = ""
+  most = min(max(me.width // 3, 12), me.width - 2 * edge() - 18 - len(name) - len(last) - 26 * bool(trail.next) - sum(len(str(one[0])) for one in right))  # the end of the path in the room that is there, or none of it
+  if len(before) > most: before = "…" + before[1 - most:] if most >= 10 else ""
   return text(*[(name + "  ", "bold")] * bool(name), (last or "/", "" if name else "bold", "folder"), (f"  {before}" if before else "", "faint", "folder"), *[(f"   → {short(read["name"] or read["kind"] or "context", 24) if read else to}", "faint", "key alt+right") for to, read in trail.next[-1:]], lead=[("furb  ", "bold accent")] * (not fresh()) + [("← ", "dim", f"agent {home()}")] * (view.agent != home()) + [(view.agent + "  ", "bold", f"agent {home()}")] * (view.agent != "main"), right=right, cut=True)
 
 # The room.
@@ -281,7 +282,7 @@ def stacked():
   made, was = set(), False
   for i in items[-600:]:
     if own := inner_of(i):  # of a question that a kit asks its agent only its own row shows, unless it is open
-      if i.sort == "talk" and i.text == own.words[2]: made.update([i.key] * was); was = own.end is not None and not opened(own)
+      if i.sort == "talk" and i.text == own.words[2]: made.update([i.key] * was); was = was if nothing_(own) else own.end is not None and not opened(own)
       if not opened(own): continue
     is_ = i.sort == "program" and i.call.end is not None or between_(i)
     if i.key in gathers()[0]: was = True  # the row of its group stands above it
@@ -348,7 +349,7 @@ def in_group(i):
   if failed: more += [(f", {failed} failed", "")]
   last = last_wrote() if files and not open_ else None
   ways = show("undoes", view.agent, [*dict.fromkeys(b.by for b in files if b.agent == view.agent and not b.error)]) if last and under.get(last, last) == i.key else None
-  head = text(*[(s, "dim" if look_ in ("", "bold") else look_) for s, look_, *_ in told + more], lead=("▸ " if not open_ else "  ", "faint"), right=[*[("  ", ""), *(ways or [])] * bool(ways), (f"  {clock(end)}", "faint"), (" ▾" * bool(open_), "faint")], cut=True, on=f"gather {i.key}")
+  head = text(*[(s, "dim" if look_ in ("", "bold") else look_) for s, look_, *_ in told + more], lead=("▸ " if not open_ else "  ", "faint"), right=[*[("  ", ""), *(ways or [])] * bool(ways), (f"  {seconds(end - min(b.at for b in acts)) if acts else clock(end)}", "faint"), (" ▾" * bool(open_), "faint")], cut=True, on=f"gather {i.key}")
   return column("", box(head, edge="none", pad=2), show(i.sort, i) if open_ else None)
 @click("gather")
 def _(key): folds["gather " + key] = not folds.get("gather " + key)
@@ -776,7 +777,7 @@ def overdue(a):
   if "took" not in a.known: a.known["took"] = max(((b.end, b.lasted) for b in calls.values() if b.kind == "bash" and b.end is not None and not b.error and b.words[:1] == a.words[:1]), default=(0, 0))[1]
   took, most = a.known["took"], next((x for x in a.words[2:3] if isinstance(x, (int, float))), 600)
   if a.lasted < (1.5 * took or most / 2): return []
-  before, limit = took and f"took {seconds(took)} before", f"may take {seconds(int(most)).removesuffix(' 00s')}"
+  before, limit = took and f"usually {seconds(took)}", f"may take {seconds(int(most)).removesuffix(' 00s')}"
   return [("  " + (f"{before}, {limit}" if before and me.width >= 90 else before or limit), "dim")]
 
 lit_at = {}  # a command to when its line first showed that it runs
@@ -911,6 +912,7 @@ def summed(those, bad, alone):
   for b in those:
     if b.kind not in kinds: kinds.append(b.kind)
   if alone and not any(b.end is None for b in those): kinds.sort(key=lambda k: 0 if k in ("write", "edit") else 2 if k in ("read", "files") else 1)  # what changed comes first, since a narrow row ends early
+  if (runs_ := {b.kind for b in those if b.end is None}): kinds.sort(key=lambda k: k not in runs_)  # what goes on now comes first, for the same reason
   for k in kinds:
     of = [b for b in those if b.kind == k]
     if made: made.append((", ", "dim"))
@@ -1969,7 +1971,7 @@ def when(at): return time.strftime("%H:%M:%S", time.localtime(at + me.offset))
 
 @tip("line", "open")
 def _(which):
-  those = calls_at(which)
+  if not (those := calls_at(which)): return [("it called nothing", ""), ("   click to show all of the line", "faint")]
   one = those[0]
   came = plain(str(one.error)) if one.error else "" if one.end is None else f"exit {one.value[0]}  {wrote(one)[1]}".removeprefix("exit 0  ") if one.kind == "bash" and one.value else told_value(one.value, 160) if one.value is not None and one.kind not in ("read", "write", "files") else ""
   first = str(calls[one.agent, which.split(" ")[1]].value[0]).split("\n")[one.line - 1].strip() if which.count(" ") == 2 else str(one.words[0])

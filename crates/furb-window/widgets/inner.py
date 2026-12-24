@@ -20,11 +20,16 @@ def opened(a, i=None): return folds.get(f"inner {a.agent} {a.name}") or i and no
 
 @widget("inner")
 def inner(a, whole=False):
-  """What a row says of such a question, in pieces, and with whole=True what stands below it once it is open. A kit wraps it for its own."""
+  """What a row says of such a question, in pieces, and with whole=True what stands below it once it is open. A kit wraps it for its own, and gives [] for one that ended and brought nothing."""
   if not whole: return ["Internal question  ", (short(re.split(r"(?<=[.?!:])\s", str(a.words[2]))[0], 120), "dim")]
   return column(text((str(a.words[2]), "dim"), most=12), "", markdown(told_value(a.value, 2000)) if a.value is not None else None)
 
+def nothing_(a):
+  """Whether such a question ended and brought nothing, as its kit says by no words at all: then no row stands there."""
+  return a.end is not None and not a.error and not opened(a) and not show("inner", a)
+
 def asked_itself(a, i):
+  if nothing_(a): return None
   runs, stopped = a.end is None, a.error == "stopped"
   if runs: again(1 - me.now % 1)
   sign = ("  ", "") if runs or opened(a, i) and not a.error else ("■ ", "dim") if stopped else ("✗ ", "bad") if a.error else ("▸ ", "faint")
