@@ -30,7 +30,7 @@ def _ends(w, root="/w", but=""):
       kind, _, words = w.open[name]
       if kind == "bash" and "cat >>" in words[0]: w.disk[FILE] = w.disk.get(FILE, "") + words[1]
       w.give(name, w.good(kind, words) if kind == "files" else [0, root if words[0].startswith("pwd") else ""])
-def _does(w, code): w.give(_open(w, "reply")[0], [code, 100]); _ends(w)
+def _does(w, code): w.give(_open(w, "reply")[-1], [code, 100]); _ends(w)
 def _says(w, text, about, who="@ada"): w.step("message", who, "", about, text); _ends(w)
 def _kept(w): return [json.loads(line) for line in w.disk.get(FILE, "").split("\n") if line]
 def _read(w, name): return [text for of, text in w.furb.history + w.furb.inbox if of.startswith(name)]

@@ -1,7 +1,7 @@
 """agents: others beside you. Do the work of your own part yourself, and take one for a judgment, a large reading, or work that would hold you up. A fresh one knows only what you tell it, so it judges well. A fork is you, with each name and turn, for the price of a cached read. Let one write a file and the others give back values. A long list goes to a few, each with a share."""
 
 def start_agent(label, model="", first_programs=(), bare=False):
-  """Begin a fresh agent that you ask more than once, for its name: await ask(str, brief, await start_agent("judge", "haiku")). first_programs run before anybody asks it, from one cache for agents with the same ones: ["me.cwd = 'crates/log'", "await skill('rust')"]. bare=True leaves out the instructions and skills that others begin with, as for one that judges what you send it.
+  """Begin a fresh agent that you ask more than once, for its name: await ask(str, brief, await start_agent("judge", "haiku")). first_programs run before anybody asks it: ["me.cwd = 'crates/log'", "await skill('rust')"]. Several that begin alike are forks of one such, from its cache. bare=True leaves out the instructions and skills that others begin with, as for one that judges what you send it.
   One that answered rests out of sight until you ask again. await agents() lists all, read("agent://judge", span(-40)) shows what one did, and retire("judge") ends it."""
   return _begin(label, "", model, None, first_programs, bare)
 
@@ -21,7 +21,7 @@ async def handover(label="work", keep=None):
   return name
 
 def pause(name="", why="", minutes=0):
-  """Ask no model for that agent, or for you, until wake(name) or the minutes pass. What runs goes on. A limit needs no pause: requests wait there."""
+  """Ask no model for that agent, or for you, nor for those that it began, until wake(name) or the minutes pass. What runs goes on. A limit needs no pause: requests wait there."""
   return _pause(name, "pause", why, minutes)
 
 def wake(name=""):
@@ -33,10 +33,23 @@ import shlex as _shlex
 
 async def agents(ended=False):
   """Each agent of the session: who made it, its model, what it read and spent, and what each of its asks waits for. With ended also those whose past alone stands."""
-  return [_One(one) for one in await talk("", look="", agents=True) if ended or not one.get("ended")]
+  return _All(_One(one) for one in await talk("", look="", agents=True) if ended or not one.get("ended"))
+
+class _All(list):
+  """The list of agents. Printed, one line says how each one stands that owes something or stands still, and the others are names: whole it was 18,000 tokens, and who printed it wanted a name. The value has all."""
+  def __repr__(self):
+    rows, rest = [], []
+    for one in self:
+      owes = " | ".join(f"{id}: {' '.join(str(ask.get('text') or '').split())[:60]}" for id, ask in (one.get("asks") or {}).items() if id != "room")
+      state = "ended" if one.get("ended") else "rests" if one.get("rests") else "stands still" if one.get("halted") else "owes" if owes else "free"
+      if state in ("owes", "stands still"): rows.append(f"{one['name']}  {state}  {one.get('model') or ''}  {(one.get('used') or 0) // 1000}k  {owes or one['halted']}"[:240])
+      else: rest.append(f"{one['name']} {state}")
+    more = f"{len(rest)} that owe nothing: {', '.join(rest)}"
+    return "\n".join([*rows, more if len(more) <= 600 else f"{more[:600]} ..."][not rows and not rest:])
+  __str__ = __repr__
 
 class _One(dict):
-  """An agent of the list. Printed, each long text is cut and what is empty is left out: whole, a list of 41 agents was 14,000 tokens. The value has all."""
+  """An agent of the list. Printed, each long text is cut and what is empty is left out. The value has all."""
   def __repr__(self): return repr(_cut(dict(self)))
 
 def _cut(value):

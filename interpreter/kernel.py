@@ -18,7 +18,7 @@ def send(kind, *words):
   A Refused as the last word goes as no value and its reason, in the form in which a call ends."""
   p = furb.asking.get()
   if words and isinstance(words[-1], furb.Refused): words = *words[:-1], None, str(words[-1]) or "it gave no reason"
-  out.append(plain([kind, p and p.id, *words])); lines.append(line())
+  out.append(plain([kind, p and p.id, *words])); lines.append(line()); loop.deep = 0
   return f"{kind}{loop.row + len(out)}"
 
 def plain(said):
@@ -66,19 +66,23 @@ class Program(asyncio.Task):
     if others: loosed(self).cancel(msg)
     return got
 
+class Soon(asyncio.Handle): deep = 0
+class Late(asyncio.TimerHandle): deep, who = 0, None
+
 class Loop(asyncio.AbstractEventLoop):
   now, row, made, runs, works, ended = 0.0, 0, 0, "", False, []
+  deep, spun = 0, []  # how many short sleeps in a row led to what runs now, and the tasks that were stopped for that
   def __init__(self): self.ready, self.timers = deque(), []
   def time(self): return self.now
   def get_debug(self): return False
   def is_running(self): return True
   def is_closed(self): return False
   def call_soon(self, f, *a, context=None):
-    h = asyncio.Handle(f, a, self, context); self.ready.append(h)
+    h = Soon(f, a, self, context); h.deep = self.deep; self.ready.append(h)
     return h
   def call_later(self, wait, f, *a, context=None): return self.call_at(self.now + wait, f, *a, context=context)
   def call_at(self, when, f, *a, context=None):
-    h = asyncio.TimerHandle(when, f, a, self, context); self.made += 1
+    h = Late(when, f, a, self, context); self.made += 1; h.deep, h.who = self.deep + 1 if when - self.now < 0.05 else 0, asyncio.current_task(self)
     heapq.heappush(self.timers, (when, self.made, h))
     return h
   def _timer_handle_cancelled(self, h): pass
@@ -96,14 +100,29 @@ class Loop(asyncio.AbstractEventLoop):
     while True:
       while self.timers and (self.timers[0][2].cancelled() or self.timers[0][0] <= self.now):
         h = heapq.heappop(self.timers)[2]
-        if not h.cancelled(): self.ready.append(h)
+        if h.cancelled(): continue
+        if getattr(h, "deep", 0) > 30: self.spins(h)
+        else: self.ready.append(h)
       if not self.ready and not untied(): return
       h = self.ready.popleft()
       if h.cancelled(): continue
       name = h._context.get(program, "")
       if name != self.runs:
         self.runs = name; _furb.library("@" + name)  # the host asks no more than this: whom to stop when it must cut the step
+      self.deep = getattr(h, "deep", 0)
       gc.enable(); h._run(); gc.disable()
+      self.deep = 0
+  def spins(self, h):
+    """What wakes itself again and again, with no event and no call between, is stopped alone. Each of these steps is a row of the log and a save, and the whole session waits for it. One that goes on so is let go."""
+    t, self.spun = h.who, [t for t in self.spun if not t.done()]
+    context = t.get_context() if t else h._context
+    name = context.get(program, "")
+    said = f"{name or getattr(t.get_coro() if t else h._callback, '__qualname__', 'a function')} woke itself 30 times in a row and nothing had changed"
+    if not t or t.done(): furb.to_inbox("furb", f"{said}, so it was not called again")
+    elif t in self.spun: leave(f"{said}, and went on after it was stopped", (lambda c: c.get(program, "") == name) if name else lambda c: c is context)
+    else:
+      self.spun.append(t)
+      loosed(t).set_exception(furb.Refused(f"{said}. Wait for what changes, such as a call, an asyncio.Event or a queue, or sleep for longer"))
 
 loop, lost = Loop(), []
 
@@ -301,6 +320,9 @@ def step(data):
   gc.disable()  # it runs the cleanup of lost programs at any line, which can start a call or a task. So it runs under words alone, never in a loop of this file
   loop.now, loop.row, event = json.loads(data); loop.runs = ""
   asyncio._set_running_loop(loop)
+  if event[0] != "tick":  # something can have changed
+    for *_, h in loop.timers:
+      if type(h) is Late: h.deep = 0
   if event[0] == "answered":  # of a person. answer() asks the same of an agent. A value that does not fit raises here, and the host undoes the step
     _, who, id, value, answer_type = event
     if not fits(value, eval(answer_type, {"typing": typing})): raise furb.Refused(f"{value!r:.200} is no {answer_type}")
@@ -467,7 +489,8 @@ def close():
 
 def warned(message, *a, **k):
   """A call that nobody awaits did not run: the program that made it reads so."""
-  furb.print(f"{message}: write await before it, or it does not run")
+  name = f"{message}".split("'")[1:2] or ["it"]
+  furb.print(f"{message}, so it did not run: await {name[0]}() for its result, or asyncio.create_task({name[0]}()) to let it run beside")
 
 def begin(engine, kits, space):
   """Put furb into a sandbox. kits holds a name, a text and the settings for each kit, and space is the module in which the programs of the agent run."""

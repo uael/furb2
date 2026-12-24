@@ -18,7 +18,7 @@ over one verb of the engine, `talk(to, ...)`, which says the lines that any clie
 |---|---|
 | A fork with a filter | `fork(keep=lambda history: ...)`, or a list of names. It runs once, in the source, so its fault stands at the line that called it |
 | A fork of another agent | `fork(source="reader")`: one agent reads much, and each fork of it starts from that for the price of a cached read |
-| Setup turns | `first_programs=[...]`, programs that run before anybody asks. A person who calls comes first all the same |
+| Setup turns | `first_programs=[...]`, programs that run before anybody asks. A person who calls comes first all the same. Several with the same ones are forks of the first, whose past they read from the cache: 69 fresh ones in one day each wrote 47,000 tokens anew. A hidden copy made by `start_agent()` (60) would hold files as they were minutes before, and lack what a program wrote into `$TMPDIR` or left running. A fork of one that still begins does the rest of its programs itself |
 | A jump to a fresh agent | `forget(keep, text)` in place: names, asks and programs stay, so nothing has to move. `handover()` when someone else goes on |
 | Names, and who made it | The name is given once in a session and never again. `agents()` gives the source and the maker |
 | Answers to who asked | `ask(type, message, name)`: who waits hears the answer, or that the agent ended or cannot go on |

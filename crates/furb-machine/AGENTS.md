@@ -29,7 +29,7 @@ starts, since only the loop of the session starts one, after it read that no sto
 the folder is its trace: a start of the daemon writes a mark that a kill kept back, and never runs that job. A stopped ask to another
 agent stays open until the step in which that agent hears so, and a start says the stop again.
 
-A command that wrote over 1 MB gives its two ends. The program reads in `whole` where all of it stands, and the agent reads so in its next
+A command that wrote over 1 MB gives its two ends. The program reads in `kept_at` where all of it stands, and the agent reads so in its next
 turn (88). The attribute alone leaves the agent believing the ends (60).
 
 ## A write that something meets halfway

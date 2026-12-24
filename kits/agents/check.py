@@ -29,6 +29,7 @@ PLANTS = [
   ("a pause is told as a question", '. /wake goes on", [how], before_reply=True)', '. /wake goes on", [], before_reply=True)'),
   ("a reason is taken for the name of an agent", "if known else _pause(\"\", what, f\"{name} {why}\", minutes)", "if True else None"),
   ("a pause has no end", "loop().call_later(max(0, until", "loop().call_later(1e9 + max(0, until"),
+  ("each agent is printed with all that is known of it", "return _All(_One(one)", "return list(_One(one)"),
   ("a paused agent keeps what a person says to itself", '    a.cancel()\n    me.step = None\n', ""),
   ("what an agent began goes on while it is paused", "  start(_below, how)\n", ""),
   ("what was held with an agent stays so after its end", '  if what == "wake": start(_below)\n', ""),
@@ -53,7 +54,7 @@ PLANTS = [
   ("nobody knows who made an agent", '{"by": me.name} | ', ""),
   ("the past of an agent that is ended goes with it", '"delete" if delete else "keep"', '"delete"'),
   ("the cost is told of one agent alone", "for one in await agents(ended=True)}", "for one in (await agents(ended=True))[:1]}"),
-  ("an agent that has ended is told as one that works", ' if ended or not one.get("ended")]', "]"),
+  ("an agent that has ended is told as one that works", ' if ended or not one.get("ended"))', ")"),
   ("a model that nobody can ask is told as ready", ' if one["ready"]}', "}"),
   ("an agent that was asked once stays", "    created.add_done_callback(_ended)\n", ""),
   ("an agent stays when who asked it was stopped before its creation", "  else: created.program = None", "  else: pass"),
@@ -102,6 +103,21 @@ def cuts(texts, Walk):
   w, give = begun(texts, Walk); give("await fork('a', keep=lambda history: history[:3])")
   before = len(w.furb.history); [(name, _)] = waiting(w, "begin"); w.give(name, "a")
   if len(w.furb.history) < before or w.furb.me.cuts: return f"the source keeps {len(w.furb.history)} of {before} parts and the cuts {[*w.furb.me.cuts]}"
+
+def half(texts, Walk):
+  """A copy of an agent whose first programs still run does the rest of them itself, the one under way too, before it is asked anything."""
+  for ends, wants in (0, ["one = 1", "await bash('two')", "three = 3", "answer()"]), (1, ["await bash('two')", "three = 3", "answer()"]), (2, ["await bash('two')", "three = 3", "answer()"]), (9, []):
+    w = Walk(texts, ["agents"]); w.step("created", "ready", "haiku", {"by": "main", "first_programs": ["one = 1", "await bash('two')", "three = 3"]})
+    def runs(most):
+      """The first programs that ran, each with what it began."""
+      ran = []
+      while len(ran) < most and (found := waiting(w, "first_programs")):
+        [(name, words)] = found; ran += words[:1]; w.give(name, [words[0], 0])
+        if most == 9: [w.give(job, [0, "ok"]) for job, _ in waiting(w, "bash")]
+      return ran
+    runs(ends); w.copy({"by": "main"}); ran = runs(9)
+    if ran != wants: return f"a copy after {ends} programs of the setup runs {ran}"
+    if "setup" in w.furb.asks: return "the setup of the copy never ends"
 
 def refused(texts, Walk):
   """A filter that raises, makes a part, or is for another agent stops its program at that line, and no agent is made."""
@@ -250,8 +266,11 @@ def together(texts, Walk):
   if not any("{'main': {'a': 1}, 'judge': {'b': 2}}" in t[1] for t in w.furb.history + w.furb.inbox): return "the cost is not of both"
   give("print([one['name'] for one in await agents()])"); [(name, _)] = waiting(w, "agents"); w.give(name, all)
   if not any("['main']" in t[1] for t in w.furb.history + w.furb.inbox): return "one that has ended stands in the list"
-  give("got = await agents(); print(got, len(got[0]['asks']['ask9']['text']))"); [(name, _)] = waiting(w, "agents"); w.give(name, [{"name": "main", "ended": False, "asks": {"ask9": {"text": "a word " * 90}}}])
-  if not any(" ...'}}}] 630" in t[1] for t in w.furb.history + w.furb.inbox): return f"a list of agents is printed whole: {w.furb.inbox[-1:]}"
+  give("got = await agents(); print(got, len(got[0]['asks']['ask9']['text']))"); [(name, _)] = waiting(w, "agents"); w.give(name, [{"name": "main", "ended": False, "model": "haiku", "used": 41000, "asks": {"ask9": {"text": "a word " * 90}}}, *({"name": f"judge{n}", "rests": True, "asks": {}} for n in range(150))])
+  read_ = next((t[1] for t in w.furb.history + w.furb.inbox if "main  owes  haiku  41k  ask9: a word" in t[1]), "")
+  if not read_.endswith("... 630") or "150 that owe nothing: judge0 rests, judge1 rests" not in read_ or len(read_) > 900: return f"a list of agents is printed as {read_ or w.furb.inbox[-1:]}"
+  give("print((await agents())[0])"); [(name, _)] = waiting(w, "agents"); w.give(name, [{"name": "main", "ended": False, "asks": {"ask9": {"text": "a word " * 90}}}])
+  if not any(" ...'}}}" in t[1] and len(t[1]) < 300 for t in w.furb.history[-3:] + w.furb.inbox): return f"an agent of the list is printed whole: {w.furb.inbox[-1:]}"
   give("print(await models())"); [(name, _)] = waiting(w, "models"); w.give(name, [{"name": "one/x", "efforts": ["low"], "ready": True}, {"name": "two", "efforts": [], "ready": False}])
   if not any("{'one/x': ['low']}" in t[1] for t in w.furb.history + w.furb.inbox): return "the models that can answer are not told"
   w, give = begun(texts, Walk); give("retire('a'); retire('b', delete=True)")
@@ -342,7 +361,7 @@ def cleaned(texts, Walk):
     w = Walk(texts, ["agents"]); w.kits["agents"][2] = {**w.kits["agents"][2], "clean": days, "rest": -1}; w.step("kit", *w.kits["agents"]); w.step("created", "main", "haiku", given); w.now = 30.0 * day; w.say("")
     if waiting(w, "agents"): return f"with {given} and {days} days it looks for what is old"
 
-SCENES = {"what is left on the disk": cleaned, "an agent that nobody uses": unused, "many agents for one list": crowd, "first programs by the settings": crafted, "an effort that nobody named": lighter, "an error is no pause": erred, "a pause": paused, "a pause of what an agent began": held_below, "all agents of a session": together, "copies of one moment": cuts, "a filter with a fault": refused, "an agent for one answer": once, "one that is told all": told_alone, "work that is handed on": hands}
+SCENES = {"what is left on the disk": cleaned, "an agent that nobody uses": unused, "many agents for one list": crowd, "first programs by the settings": crafted, "an effort that nobody named": lighter, "an error is no pause": erred, "a pause": paused, "a pause of what an agent began": held_below, "all agents of a session": together, "copies of one moment": cuts, "a copy of one that still begins": half, "a filter with a fault": refused, "an agent for one answer": once, "one that is told all": told_alone, "work that is handed on": hands}
 
 def begun_by(w):
   """The pointer on an agent of the list tells its model, and who began it when that is not main."""

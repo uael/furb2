@@ -24,7 +24,7 @@ class Text(str):
   def replace(self, old, new, count=1):
     """old must stand there exactly count times. count=0 takes each."""
     seen = self.count(old)
-    if not seen or count and seen != count: raise Refused(f"{self.path}: this stands there {seen} times: {old[:200]!r}{'' if seen else _nearest(self, old)}")
+    if not seen or count and seen != count: raise Refused(f"{self.path}: this stands there {seen} times: {old[:200]!r}{_nearest(self, old)}")
     return Text(self.path, str.replace(self, old, new), self)
   def edit(self, lo, hi, text):
     """Put text in place of the lines lo to hi."""
@@ -60,7 +60,7 @@ def defined(*names):
 
 class Out(Text):
   """What a command wrote, with its exit code."""
-  code, whole = 0, ""
+  code, kept_at = 0, ""
 
 class Call(asyncio.Future):
   """What runs outside. It ends awaited or not, and no restart cuts it. Its name is bound: await bash12 works in each later reply, also after its end."""
@@ -76,7 +76,7 @@ class Call(asyncio.Future):
 class Ask:
   """What you were asked. Its state alone says who acts next. The room never closes, and asks only on news."""
   why = who = last = now = ""
-  owed = first = False
+  owed, first, late = (), False, ""  # owed is what people said in the room that no say() answered
   def __init__(self, id, answer_type, first_programs=(), asker=""):
     self.asker, self.id, self.answer_type, self.first_programs, self.ended = asker, id, answer_type, [*first_programs], []
     self.unread, self.called, self.loud, self.idle = id != "room", False, set(), 0
@@ -107,8 +107,8 @@ def bash(command, stdin="", timeout=600, ok=(0,), show=None):
   """Run a shell command in me.cwd, for its Out, stderr included. A code that ok lacks raises with the output, also inside a pipe, but for a search that finds nothing."""
   def made(got):
     out = Out(f"$ {command[:80]}", got[1])
-    out.code, out.whole = got[0], "".join(got[2:])
-    if out.whole: to_inbox(out.path, f"It wrote over 1 MB, so your program has its two ends, and {out.whole} holds all of it")
+    out.code, out.kept_at = got[0], "".join(got[2:])
+    if out.kept_at: to_inbox(out.path, f"It wrote over 1 MB, so your program has its two ends, and {out.kept_at} holds all of it")
     if out.code not in (*ok, 141) and not (out.code == 1 and _unfound(command, out)):
       why = Refused(f"exit {out.code}: {command[:200]}\n{shorten(out, 8000)}")
       why.out = out
@@ -122,7 +122,7 @@ def read(path, show=None):
 def write(path, text: str = None):
   """write(text) puts a changed Text in place and shows what changed. write(path, text) makes a file. It replaces only what you read or wrote there."""
   at = me.cwd
-  if text is None: path, text, at = path.path, path, path.at
+  if text is None: path, text, at = _pathed(path)
   old, base = _origin(path, text, at)
   return call("write", path, text, at, base, made=_held(path, at, text), show=None if old is text else differs(old))
 
@@ -139,7 +139,7 @@ def answer(value=None, id=""):
   """Answer your ask, or the one that id names. answer(Refused(why)) raises why in who asked. It ends no work: what runs goes on, and the room hears its end."""
   p = asks.get(id) if id else asking.get()
   if not p or asks.get(p.id) is not p: raise Refused(f"{id or p.id} is not open. Open: {', '.join(asks)}")
-  if p.id == "room": raise Refused("the room stays open: say() answers there")
+  if p.id == "room": raise Refused("the room stays open: say() answers there" + _others())
   if not fits(value, p.answer_type): raise Refused(f"{value!r:.200} is no {p.answer_type}")
   send("answer", p.id, value)
   end(p)
@@ -149,7 +149,7 @@ def end(p):
   del asks[p.id]
   for a in [*calls.values()]: a.by = hearer(a.by)
   room = asks["room"]
-  if p.called: room.called, room.owed, room.now, room.unread, room.idle, room.why = True, True, True, True, 0, ""
+  if p.called: room.called, room.now, room.unread, room.idle, room.why, room.owed = True, True, True, 0, "", (*room.owed, *_heard(inbox))
 
 def stop(name):
   """End a program, a call, or an ask with all that runs for it, by name. All else goes on."""
@@ -162,8 +162,9 @@ def say(text, to="", about=""):
   """Speak to the room, or to one in it, about a call or a place like "src/log.rs:12". Nobody reads what you print.
   In the room it is your answer: only a later print asks you again."""
   _new(p := asking.get(), text)
+  if to == "room": to = ""
   if p and to[:1] in "@": p.loud.discard(program.get())
-  if p and to[:1] in "@": p.owed = False
+  if p and to[:1] in "@": asks["room"].owed = _unheard(program.get())  # what came after it began waits on
   send("say", to, about, text)
   for f in hooks["say"]: start(f, to, about, text)
   if not any(t[0] == program.get() and str(text) in t[1] for t in history): to_inbox("told", str(text))
@@ -186,7 +187,7 @@ def in_history(name):
   return any(t[0] == name for t in history + inbox)
 
 def print(*x, sep=" ", end=""):
-  text = sep.join(f"{v.path}: you read what you picked or changed of it. .show(span()) prints all" if getattr(v, "told", 0) else str(v) for v in x) + end
+  text = sep.join(map(_printed, x)) + end
   if p := asking.get(): p.loud.add(program.get())
   _new(p, re.sub(r"\d+", "", text))
   who = f"from {program.get() or me.name}"
@@ -214,7 +215,7 @@ def receive(kind, *words):
         p = asks.get(to) or asks["room"]
         p.unread, p.now, p.idle, p.why = True, True, 0, ""
         if who[0] == "@":
-          p.called, p.owed = True, p.owed or p.id == "room"
+          p.called, p.owed = True, (*p.owed, text) if p.id == "room" else ()
           _again(True)
       to_inbox(who + (about and f" about {about}"), text, row=loop().row)
     case ["kit", name, code, *given]: _change(name, code, *given)
@@ -260,20 +261,17 @@ def reload():
   return call("reload")
 
 def ask_model():
-  """One reply at a time, so your turns only grow and stay cached. Who a person called comes first, and who was asked last waits longest."""
-  p = next((p for p in sorted(asks.values(), key=lambda p: not p.called) if p.state == "asks"), None)
-  if not p or any(a.before_reply for a in calls.values()): return
+  """One reply at a time, and one beside it for the words of a person. Who he called comes first, who was asked last waits longest."""
+  if not (p := _due()): return
   asks[p.id] = asks.pop(p.id)
   back, idle, p.unread, p.called, p.now, p.loud = asking.set(p), p.idle + 1, False, False, False, set()
   if not _stuck(p, idle):
-    now = loop().time()
-    runs = [f"{x.id} ({now - x.since:.0f} s)" for x in (running | calls).values() if hearer(x.by) is p]
-    history.extend([*inbox, ["turn", f"{p.id} is yours{_clock(p)}{': say() speaks there' * (p.id == 'room')}{', and for it run ' * bool(runs)}{', '.join(runs)}"]])
+    history.extend([*inbox, ["turn", _turn(p)]])
     inbox.clear()
     if p.first_programs: a = call("first_programs", p.first_programs.pop(0), before_reply=True)
     else:
       same = _same()
-      sent[:] = history
+      sent[:] = _asked()
       a = call("reply", me.model, same, history[same:], before_reply=True)
       p.idle = idle
     a.made = lambda got: _run_reply(a, *got)
@@ -377,6 +375,7 @@ def start(f, *x):
 
 async def _statement(text, name):
   """Run one statement of a program. One that only binds what it awaits binds also what came of a failure, and then it raises: who reads the output of a command that failed takes its name for bound."""
+  await _in_turn(name, text)
   tree, late = ast.parse(text, name), []
   async def _kept(x):
     try: return await x
@@ -462,7 +461,8 @@ def _write(a, at, text, last=False):
   a.got += text
   found, a.rest = pieces(a.rest + text, last, a.by, bool(a.parts))
   if found and not a.parts:
-    history.append(said := [a.id, ""])
+    asked = a.what[1][-1][-1:]  # its turn: what came after that, as new words of a person, stands behind it
+    history.insert(next((n for n, t in enumerate(history, 1) if any(t is one for one in asked)), len(history)), said := [a.id, ""])
     a.said, a.parts = said, _begin(a.by, a.id)
   for one in found:
     a.said[1] += one
@@ -515,7 +515,8 @@ class _Lines(list):
     self.path = text.path
 
 def _nearest(text, old):
-  """Where a text that stands nowhere may be meant: the line most like that one of its lines which stands there least."""
+  """Where a text stands that is there too often. Of one that stands nowhere, where it may be meant: the line most like that one of its lines which stands there least."""
+  if old in text: return ", in the lines " + ", ".join(f"{text.count(chr(10), 0, at.start()) + 1}" for at in [*re.finditer(re.escape(old), text)][:9])
   rows, line = text.lines, min(old.split("\n"), key=text.count).strip()
   at, best, like = next((n for n, row in enumerate(rows) if line and line in row), None), 0.6, difflib.SequenceMatcher(None, "", line)
   for n, row in enumerate(rows if at is None else ()):
@@ -563,7 +564,7 @@ def _definitions(rows, names):
 
 def cancel_deadlocked():
   """Stop each program that nothing can wake, and give them. The kernel asks until none is left, since one can wait again as it stops."""
-  if outside() or loop().timers: return []
+  if outside() or loop().timers or _waits: return []
   stuck = [t for t in running.values() if not hearer(t.by).live(calls)]
   for t in stuck:
     hearer(t.by).unread = True
@@ -597,13 +598,51 @@ def _force(name):
 def _halt(p):
   """Stop all that runs for an ask, but no call that another one awaits."""
   for one in [x for x in (running | calls).values() if hearer(x.by) is p and not (x.id in calls and _foreign(x, p))]: one.cancel()
-  p.owed = p.unread = False  # in the room a person speaks next
+  p.owed, p.unread = (), False  # in the room a person speaks next
   p.loud.clear()
   if p.id != "room": end(p)
 
 def _foreign(a, p):
   """Whether a program that is not of this ask awaits a call."""
   return any(hearer(c.get(asking)) is not p for _, c in a._callbacks or ())
+
+def _due():
+  """Who is asked next. What a program of the room printed stands in the turn of another ask too, so it asks for a turn of the room only when no other ask is left. So do words that nobody answered while another ask worked."""
+  room = asks["room"]
+  quiet = not (room.called or room.now or room.owed)
+  p = next((p for p in sorted(asks.values(), key=lambda p: (not p.called, quiet and p is room)) if p.state == "asks"), None)
+  if p and _busy(p): return None
+  if p and p is not room and quiet and room.unread and room.last not in running: room.unread, room.late = False, "print"
+  elif not p and len(asks) == 1 and not room.live(running | calls) and (room.late == "print" or room.late and room.owed): p = room
+  if p is room: room.late = "words" * any(x.by is not room for x in running.values())  # what it needs for its answer can still come, in the turn of another ask
+  return p
+
+def _turn(p):
+  """The line that gives a turn: whose it is, what people wait to hear, what runs for it, and what of others can still come."""
+  now, room = loop().time(), asks["room"]
+  runs = [f"{x.id} ({now - x.since:.0f} s)" for x in (running | calls).values() if hearer(x.by) is p]
+  words = " and ".join(repr(" ".join(x.split())[:90]) for x in room.owed)
+  last = next(reversed(running.values()), None)
+  other = last and hearer(last.by) is not p and last.id not in _older
+  return "".join([f"{p.id} is yours{_clock(p)}", f": say() {'answers ' + words if words else 'speaks there'}" * (p is room), ": answer() ends it" * (p.id not in ("room", "setup")), ", and for it run " * bool(runs), ", ".join(runs),
+    f". {last.id} of {hearer(last.by).id} still runs, and what it prints comes then" if other else "", f". {words} in the room waits for a say() of yours" * bool(words and p is not room), ". What the room printed above is yours here too" * (room.late == "print" and p is not room), _beside()])
+
+def _heard(turns): return tuple(t[1] for t in turns if t[0][0] == "@" and " to @" not in t[0])
+
+def _unheard(name):
+  """What people said in the room after a program began, which it cannot know, so its words answer none of it."""
+  new = _heard([*history[next((n for n, t in enumerate(history) if t[0] == name), len(history)):], *inbox])
+  return tuple(x for x in asks["room"].owed if x in new)
+
+def _others(): return "".join(f", and answer(value, {id!r}) answers {id}" for id in asks if id != "room")
+
+def _pathed(text):
+  if not isinstance(text, Text): raise Refused("write(text) takes the Text that read() gave, as you changed it. A str knows no path: write(path, text)")
+  return text.path, text, text.at
+
+def _printed(v):
+  """A Text that was shown already. A short one stands there again, since a model took the note in its place for a text that is hidden from it."""
+  return f"{v.path}: what you picked or changed of it stands above. .show(span()) prints all" if getattr(v, "told", 0) and len(v) > 1000 else str(v)
 
 def _clock(p):
   """The date, for a model has no other clock: told once, again half an hour later, and after a forget(). Agents that begin alike read the same until their setup is over, so it waits for that."""
@@ -614,14 +653,14 @@ def _clock(p):
   return f" on {_time.strftime('%a %d %B %Y, %H:%M', _time.gmtime(now))} UTC{f', {away:.0f} min after your last turn' * (away >= 10)}{f', on {on}' * bool(on)}"
 
 def _same():
-  """How many of its turns the model was asked with before, which its provider has in its cache. A past that was cut keeps fewer."""
+  """How many of its turns the model was asked with before, which its provider has in its cache. A past that was cut keeps fewer, and a reply that was still written then is sent whole."""
   return next((n for n, (old, now) in enumerate(zip(sent, history)) if old is not now), min(len(sent), len(history)))
 
 def _picked(keep):
   """The parts of history that keep picks: those that it names, or those that a function gives back."""
   if not callable(keep):
     if not isinstance(keep, (list, tuple, set)): raise Refused(f"keep takes names, or a function from history to what that stay, and not {keep!r}")
-    return [t for t in history if {t[0], t[0].removeprefix("from ")} & {*keep}]
+    return [t for t in history if any(one is t or one in (t[0], t[0].removeprefix("from ")) for one in keep)]
   stay, known = [*keep([*history])], {id(t) for t in history}
   if any(id(t) not in known for t in stay): raise Refused("a filter picks parts of the history that it is given, and makes none")
   return stay
@@ -689,6 +728,7 @@ def _created(name, model, given=None, at=()):
   random.seed()
   for k in kits.values():  # each session begins with the same texts, so only its birth says where it and furb keep the folders of its kits
     if at and (folder := k.settings.get("folder", "/"))[0] != "/": k.settings["folder"] = f"{at[folder[0] == 'k']}/{folder}"
+  left = [] if not (begun := asks.get("setup")) else [*(t[1] for t in history if t[0] in begun.live(running)), *(a.what[1][0] for a in calls.values() if a.what[0] == "first_programs"), *begun.first_programs][:-1]  # a copy of one that still begins does the rest itself
   for k, a in calls.items():
     if names.get(k) is a: del names[k]
   for old in calls, asks, inbox: old.clear()
@@ -696,7 +736,7 @@ def _created(name, model, given=None, at=()):
   detach()
   asks["room"] = Ask("room", None)
   _shared()
-  if first_programs := me.given.get("first_programs"): receive("ask", "setup", "None", "Your setup, by who made you.", [*first_programs, "answer()"], name)
+  if first_programs := [*left, *me.given.get("first_programs", ())]: receive("ask", "setup", "None", "Your setup, by who made you.", [*first_programs, "answer()"], name)
 
 _offered = []
 
@@ -723,7 +763,7 @@ def _new(p, *what):
 
 def _nothing(p):
   """How many of the last replies for an ask called nothing, such as `pass` or a comment, since something new came. One that waits on what runs does right."""
-  count, idle = 0, 0 if p.live(calls) or p.live(running) else p.idle
+  count, idle = 0, 0 if p.live(calls) or running else p.idle
   for at in range(len(history) - 2, -1, -1):
     if count == idle: break
     if history[at][0] != "turn" or not history[at][1].startswith(f"{p.id} is yours") or history[at + 1][0][:5] != "reply": continue
@@ -750,7 +790,7 @@ def _stuck(p, idle):
     a.needs = p.why if p.why.startswith("needs a person") else None
     p.idle, p.why = 0, ""
     return True
-  if idle == 4: to_inbox("idle", "Three replies brought nothing new. Try another way, wait in one program, or answer(Refused(why)).")
+  if idle == 4: to_inbox("idle", f"Three replies brought nothing new, and nobody reads what you print. {'say() speaks to the room' if p.id == 'room' else f'answer(value) gives who asked what he waits for, and ends {p.id}'}. Or try another way, wait in one program, or answer(Refused(why)).")
 
 def _set(key, value):
   if key == "machine": me.machine = value
@@ -771,11 +811,48 @@ def _goes_on(words=""):
     if a.by: hearer(a.by).unread = True
     a.cancel()
 
+_older, _waits = [], []  # the replies that the last words of a person came after, while they are held, and what waits in them
+
+def _replies(): return [a for a in calls.values() if a.id.startswith("reply")]
+
+def _busy(p):
+  """Whether nobody is asked now. New words of a person are asked for at once, beside one reply that is under way."""
+  on = [a.id for a in calls.values() if a.before_reply]
+  return len(on) > bool(p.called and p.now and on[0:1] and on[0] in _older)
+
+def _asked():
+  """Your turns as the model is asked with them. One that still grows is a copy here, so _same() finds that it changed."""
+  return [[*t] if t[0] in calls else t for t in history]
+
+def _beside():
+  """What the reply to new words of a person must know of one that goes on beside it."""
+  if not (names := [name for name in _older if name in calls or name in running]): return ""
+  return f". {' and '.join(names)} began before these words and goes on: what it says comes at once, and all else that it does waits for your first statement that is no say(). When these words change it, begin with {' and '.join(f'stop({name!r})' for name in names)}, and else do only what is new"
+
+def _moved():
+  """What was asked before the last words of a person is held until the reply to them begins to act, or is over."""
+  if any(p.called and p.now for p in asks.values()) or any(a.before_reply and a.id not in _older and not getattr(a, "acts", 0) for a in _replies()): return
+  _older.clear()
+  for one in _waits: one.done() or one.set_result(None)
+  _waits.clear()
+
+async def _in_turn(name, text):
+  """What a program says goes out at once. Each other statement waits here while its reply is held."""
+  if name not in calls and name not in _older: return
+  tree = ast.parse(text, name)
+  if all(isinstance(one, ast.Expr) and isinstance(one.value, ast.Call) and getattr(one.value.func, "id", "") == "say" for one in tree.body) and sum(isinstance(one, (ast.Call, ast.Await)) for one in ast.walk(tree)) == len(tree.body): return
+  while name in _older:
+    _waits.append(one := loop().create_future())
+    await one
+  if name in calls: calls[name].acts = True
+  _moved()  # these go on after this statement, so a stop() in it comes before what it stops
+
 def _again(said=False):
-  """Ask anew where a reply ran nothing yet. For words of a person only while none of it came, since the rest of one that is written comes soon."""
-  for a in [a for a in calls.values() if a.id.startswith("reply") and not (a.parts or said and a.got)]:
+  """Ask anew where a reply ran nothing yet. New words of a person let one go on beside theirs, and join those that were asked beside it before, while no answer to these came."""
+  for a in [a for a in _replies() if (_older and a.id not in _older and not a.got if said else not a.parts)]:
     if a.by: a.by.unread, a.by.idle = True, max(0, a.by.idle - 1)
     a.cancel()
+  if said: _older.extend(a.id for a in _replies() if a.id not in _older)
 
 _yours = set()
 
@@ -801,7 +878,7 @@ def _fault(x):
 
 def _brief(f):
   """A place in a program without the marks below it, once its statement is long: you wrote it just before, and each mark under a long line is paid."""
-  return f if max(len(f.line or ""), (f.end_lineno or f.lineno) - f.lineno and 200) < 200 else traceback.FrameSummary(f.filename, f.lineno, f.name, line=shorten((f.line or "").split("\n")[0], 120))
+  return f if max(len(f.line or ""), (f.end_lineno or f.lineno) - f.lineno and 200) < 200 else traceback.FrameSummary(f.filename, f.lineno, f.name, line=(f.line or "").split("\n")[0][:120] + " ...")
 
 def _tasks(): return sorted(asyncio.all_tasks(), key=lambda t: (len(t.get_name()), t.get_name()))
 
@@ -832,13 +909,14 @@ def load(name, code, settings=None):
   return {k: space[k] for k in new.__all__}
 
 def _swap(name, new=None):
-  """A kit takes the place of its version before, or goes. A name that two kits give is that of the later one, and the other has it again when that one goes. What you bound to a name yourself stays when a kit goes."""
+  """A kit takes the place of its version before, or goes. A name that two kits give is that of the later one, and the other has it again when that one goes. What you bound to a name yourself stays."""
   old = kits.get(name)
   if new: kits[name] = new
   else: kits.pop(name, None)
   for k in dict.fromkeys([*getattr(old, "__all__", ()), *getattr(new, "__all__", ())]):
-    was, now = (k in getattr(one, "__all__", ()) for one in (old, new))
-    if not (now or was and names.get(k) is getattr(old, k)): continue
+    if k in names and names[k] is not globals().get(k) and not any(names[k] is getattr(one, k, None) for one in (old, *kits.values())):
+      if new and k in _verbs(new) and not hasattr(old, k): to_inbox("kits", f"The kit {name} gives {k}(). The {k} that you bound stays, so that of the kit is kits[{name!r}].{k}")
+      continue
     names.pop(k, None)
     if given := [getattr(one, k) for one in kits.values() if k in one.__all__]: names[k] = given[-1]
     elif k in globals(): names[k] = globals()[k]
@@ -861,7 +939,7 @@ def _shared():
 def teach(name, code, settings=None):
   """Load a kit and say what each of its verbs does."""
   new = load(name, code, settings)
-  if told := "\n".join(f"{k}{inspect.signature(v)}: {inspect.getdoc(v)}" for k, v in new.items() if isinstance(v, types.FunctionType)): stand(f"kit {name}", told)
+  if told := "\n".join(f"{'await ' * inspect.iscoroutinefunction(v)}{k}{inspect.signature(v)}: {inspect.getdoc(v)}" for k, v in new.items() if isinstance(v, types.FunctionType)): stand(f"kit {name}", told)
 
 def _change(name, code, settings=None):
   """A kit comes, changes, or goes when it has no code. New settings alone run nothing again."""
@@ -908,7 +986,8 @@ def _words(f):
   return [(p, p.annotation if p.annotation is not p.empty else str if p.default is p.empty else type(p.default)) for p in inspect.signature(f).parameters.values()]
 
 def _offer():
-  """Say what can be called as a command, when that changed."""
+  """Say what can be called as a command, when that changed. Each event ends here, so what waits for its turn looks again."""
+  _moved()
   now = [me.name, source, *(getattr(k, "source", k) for k in kits.values())]
   if now == _offered: return
   _offered[:] = now
