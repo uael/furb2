@@ -712,7 +712,7 @@ lines = [
   { says = "He sees what each kit or service, such as the voice, has cost since it began.", at = "window" },
   { says = "When an agent has a bound on what it may spend, the window shows what is used of it beside the bound.", run = "window:bounded", at = "kits/ceiling" },
   { says = "He sees what share of all use of an account is that of furb, beside what his other programs spend there.", at = "kits/spending" },
-  { says = "He can ask how many minutes and how many tokens a feature takes now, from his wish until he uses it.", at = "kits/spending" },
+  { says = "He can ask how many minutes and how many tokens a feature takes now, from his wish until he uses it.", run = "window:features", at = "kits/spending" },
 ]
 
 [[story]]
