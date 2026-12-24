@@ -32,3 +32,4 @@ What each check needs that opens a window, also one outside of this folder. All 
 - A landing that changes words leaves scenes red: `git grep -lF 'the text' -- xtask kits` after the last merge.
 - A flow: `xtask/check/eye.py flow NAME out=FOLDER` shows the step that broke. An `until=` waits 12 s at most, so give a `wait=10` before what comes later.
 - `eye.py down NAME` ends a bed with its daemon, which an open window begins again. A trial of a newer build is seen by `FURB_TRIAL=<a new folder>` and a `stdin` that stays open.
+- How often the page is drawn: a kit that the scene itself makes, `make_kit(NAME, window=..)`, counts in `@wrap("top")` and writes its number there, as `quietly.py`. Frames by the second say little at a high load: count those for which only such an event came.

@@ -38,6 +38,7 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 - Nothing tells that a program ended: the `end` of its `reply` is that of the writing. Which line made a call is asked of `verbs()`.
 - An ask to people with `{"state": ...}` is no question: `states(agent)` gives it. Search the readers of `stands(agent)` before you change a word in it.
 - `home()` is where `esc` leads, and `me.first` the first agent, which can have any name. A table by the name of an agent joins the list in `takes_name()`.
+- A row that stands for a call inside of a program bears the name of its line, `line AGENT PROGRAM N`: `open AGENT CALL` folds what no line draws, so the press did nothing.
 - `choose()` finds an option by any letters in it, so no option holds the first word of another one.
 - What a word of a command can be stands beside it, as `resume.words = {..}`, and goes before the `WORDS` of a kit. A kind that can be empty says so in `none`.
 - What comes into the draft in one step does not stand in `draft.text` yet: `beside` of `taken()`.
@@ -50,4 +51,4 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 - `FURB_ROOT=<your tree> target/ready/furb` shows the widgets of your tree with no build, and an open window takes each save. `window.py` and `kernel.py` begin it anew, so parse them first.
 - Play in a `git clone --local`, with a copy of the program as `FURB_BIN`, and change nothing there meanwhile. A scene that is red is played on a clone of main before you seek its cause. `xtask/check/scenes/AGENTS.md` says how one is written.
 - Before a landing play `names.py`, `onename.py` and `apart.py` of `xtask/check`: seconds, and each names what raises only before a person.
-- A window that computes all the time: `xtask/check/frame.py` names the widget. Else give a clone a `sys.setprofile` in `step()` of its `kernel.py`: one that counts by function for 12 s, or that raises with the stack after 1.5 million events. When the fuel still ends it and nothing is named, it is one pattern of `re`: `cargo xtask check patterns`.
+- A window that computes all the time: count first how many steps come and by which events, since a frame that nobody needs costs as much as one that he does. What can wait sets `me.quiet` in `receive()`: rows of a command and an answer equal to the last one draw nothing at once, and `draw()` gives `None`. What depends on nothing but what came is `@still`, and no `@once`. Then `xtask/check/frame.py` names the widget. Else give a clone a `sys.setprofile` in `step()` of its `kernel.py`: one that counts by function for 12 s, or that raises with the stack after 1.5 million events. When the fuel still ends it and nothing is named, it is one pattern of `re`: `cargo xtask check patterns`.

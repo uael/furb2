@@ -640,7 +640,7 @@ every, items = [], []  # each thing of the session, and those of them that the v
 heights = []  # how many rows each of items takes, or -1 for one that was never drawn. A sum over it costs nothing, also in a session of many thousand things
 DONE = "say", "answer", "stop", "forget", "first_programs", "commands"  # what is done once the log holds it
 me.did = me.drawn = 0  # when a command or a write ended last, since a list of files of before can lack one, and when a frame was made
-me.quiet = me.then = None  # how long what came can wait for a frame, and when the last frame wanted the next one
+me.quiet, me.then, me.seq = None, None, 0  # how long what came can wait for a frame, and when the last frame wanted the next one
 me.last, me.past, me.asking = {}, {}, None  # of each agent the last row that is here, of each view the place before which more stands, None once all is here, and the view that waits for more
 here = set()  # each row that is here, since a view and that of main both bring what an agent told people
 me.empty = 0  # how many answers in a row brought nothing older to the view
@@ -654,6 +654,14 @@ def once(f):
     return me.frame[f]
   return got
 me.frame = None
+def still(f):
+  """The same, kept while nothing but time goes on and commands write."""
+  def got():
+    if me.frame is None: return f()
+    if got.at != me.seq: got.at, got.of = me.seq, f()
+    return got.of
+  got.at = -1
+  return got
 def lasting(f):
   """What f says of a call, worked out anew only when something came to that call: what it wrote, what it printed, its end or that of a call that it made. No frame changes what has ended."""
   def got(a, *x):
@@ -1231,6 +1239,7 @@ def leaves():
 
 def draw():
   gap, me.quiet = me.quiet, None
+  me.seq += gap == 0
   if gap and me.whole and not me.dirty and me.now < (next_ := min(me.then or 1e300, me.drawn + gap)): me.due = min(me.due or 1e300, next_); return None  # what others write and what is as before shows with the next frame
   me.frame, opens = {}, not me.whole and me.now - me.began < 1
   hands = "wait" if opens and dialogs else "" if all(map(lasts, dialogs)) else "full"  # his keys wait for the view that takes them, or no newer build cuts what he is at

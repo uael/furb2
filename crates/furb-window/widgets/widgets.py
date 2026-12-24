@@ -142,7 +142,7 @@ def room():
   while at and room_ > 0:
     at -= 1; i = seen[at]
     if at < len(items): me.at[i.key] = at
-    if node := in_group(i): drawn.append([i.key, node]); room_ -= me.laid.get(i.key) or most
+    if node := kept_node(i): drawn.append([i.key, node]); room_ -= me.laid.get(i.key) or most
     elif at < len(items) and heights[at]: laid([[i.key, 0]])
   if room_ > me.height // 2 and me.empty < 3: more()  # many things show nothing here, so their number says not whether the screen is full
   old = [["old", text(("… loading more" if me.asking else "… more above", "faint"), lead="  ")]] if not at and behind() else []
@@ -270,7 +270,7 @@ def worded(said):
   if isinstance(parts, list): return ", ".join(map(str, parts))
   return ", ".join(f"{k}: {'yes' if v is True else 'no' if v is False else v}" for k, v in parts.items()) if parts else said
 
-@once
+@still
 def shared():
   """The same words of one agent to several others, sent one right after the other: each later row with the key of the first one, and how many agents each first one went to."""
   under, many_, first = {}, {}, None
@@ -281,7 +281,7 @@ def shared():
   return under, many_
 
 def between_(i): return i.sort == "talk" and i.who[:1] not in ("@", "") and bool(i.to) and i.to[:1] != "@"  # what agents say to each other
-@once
+@still
 def stacked():
   """The rows that stand right under another one of their kind: what agents did and said to each other is one group with no empty row."""
   made, was = set(), False
@@ -295,7 +295,7 @@ def stacked():
     if i.sort != "program" or i.call.end is not None: was = is_ and folds.get(i.key) not in ("whole", "short")  # what is open has air below
   return made
 
-@once
+@still
 def gathers():
   """What agents did between two messages to people is one row: the first of each such run with (its calls, the messages in it, when it ended), and each later one with the key of the first."""
   first, under, run, now_ = {}, {}, None, items[-600:]
@@ -335,6 +335,16 @@ def acts_of(a):
     a.known["acts"] = len(made), [b for b in made if not hidden_(b)]
   if fell(a) and int(a.name.removeprefix("reply") or 0) >= well().get(a.agent, 0): return None
   return a.known["acts"][1]
+
+def kept_node(i):
+  """That row as the last frame had it, while nothing came and it asks for no next frame, as all does that time changes."""
+  key = me.seq, me.width, me.height
+  if getattr(i, "drew", (None,))[0] == key: return i.drew[1]
+  due, me.due, had = me.due, None, len(painted)
+  node = in_group(i)
+  if me.due is None and len(painted) == had: i.drew = key, node
+  me.due = min((t for t in (due, me.due) if t), default=None)
+  return node
 
 def in_group(i):
   """An item as it stands in the talk: alone, or in the one row of its group, which a press opens."""
@@ -475,7 +485,7 @@ def _(agent): return next(([(", ".join(on), ""), (" tries" if len(on) == 1 else 
 
 # The program block: what an agent did, as the program that it wrote, with what came of each line under that line.
 
-@once
+@still
 def well():
   """The number of the last program of each agent that ran with no fault."""
   got = {}
