@@ -269,6 +269,14 @@ impl Log {
   /// alone that can be read, and one that has no whole spare. It reads the whole file, so it is for when something went wrong.
   pub fn mend(path: &Path) -> Result<bool> { spares::mend(path) }
 
+  /// As [`Log::mend`], for a start that cannot open the log: it sets a damaged one aside also when no whole spare stands, and
+  /// [`Log::stands`] then says no. A file that is no log of furb stays, and a read that fails for another reason than damage is the error of this.
+  pub fn set_aside(path: &Path) -> Result<bool> { spares::set_aside(path) }
+
+  /// What is left at the place of a log that is gone with each spare: the damaged file, its last commits, its jobs. A new log there would give
+  /// their names again, so it takes [`Log::leave`] first. It is empty while the log or a spare stands, and where no log ever stood.
+  pub fn remains(path: &Path) -> Result<Vec<PathBuf>> { spares::remains(path) }
+
   /// Gives a log that is gone, and what is left of it, the name `log.lost<time>`. A new one can then take its place with [`Log::begin`]: its
   /// first row is a [`Log::gap`] on, so no name of a call is given again.
   pub fn leave(path: &Path) -> Result<()> { spares::leave(path) }

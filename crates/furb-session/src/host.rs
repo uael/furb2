@@ -25,7 +25,7 @@ use furb_protocol::{ARCHIVED, Asked, Begin, Caller, End, Look, MAIN, May, Refuse
 use futures_util::{FutureExt as _, select_biased};
 use rustix::net::sockopt::set_socket_send_buffer_size;
 use serde_json::{Value, json, value::RawValue};
-use std::{borrow::Cow, collections::{BTreeMap, VecDeque}, fs::{self, File}, future::pending, io, mem, os::unix::fs::PermissionsExt as _, panic, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, thread, time::Duration, vec::Drain};
+use std::{borrow::Cow, collections::{BTreeMap, VecDeque}, fs::{self, File}, future::pending, io, mem, os::unix::fs::{MetadataExt as _, PermissionsExt as _}, panic, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, thread, time::Duration, vec::Drain};
 
 mod change;
 mod counts;
@@ -240,14 +240,30 @@ fn opened(folders: &[PathBuf]) -> Vec<(&Path, Result<Log>)> {
   })
 }
 
-/// Do this with a log, and once more on its spare when the log proves to be damaged.
-fn mended<T>(log: &Path, open: impl Fn() -> Result<T>) -> Result<T> {
-  open().or_else(|why| if Log::mend(log)? { open() } else { Err(why) })
+/// Do this with a log, and once more on its spare when the log proves to be damaged. It gives nothing where none stands, also when a damaged one
+/// had no spare: that one is set aside, and [`Log::remains`] says what is left.
+fn mended<T>(log: &Path, mut open: impl FnMut() -> Result<T>) -> Result<Option<T>> {
+  match Log::stands(log).then(&mut open).transpose() {
+    Err(_) if Log::set_aside(log)? => Log::stands(log).then(open).transpose(),
+    got => got,
+  }
 }
 
-/// Whether the log of an agent was lost with no spare: its jobs or its last commits stand there without it. A new log would give their names again.
-fn lost(folder: &Path) -> bool {
-  !Log::stands(&folder.join("log")) && (folder.join("log-wal").exists() || fs::read_dir(folder.join("jobs")).map_or_else(|why| why.kind() != io::ErrorKind::NotFound, |mut all| all.next().is_some()))
+/// What people read once of a helper whose log does not open, with the key of that word. It stays as it is: too many open files or a full disk
+/// can be why, and a log of a newer furb is whole.
+fn shut(folder: &Path, why: &Fault) -> (String, String) {
+  let (name, log) = (folder.file_name().unwrap_or_default().to_string_lossy(), folder.join("log"));
+  let since = fs::symlink_metadata(&log).map(|one| one.ctime()).ok();
+  let text = format!("{name} does not open, and all others go on without it: {why}. Its log stays as it is at {}, and the next start tries again.", log.display());
+  (format!("not open {name} {}", digest(format!("{since:?} {why}").as_bytes())), text)
+}
+
+/// The same of one whose log is gone with all copies of it, when something of it is left.
+fn gone_for_good(folder: &Path) -> Option<(String, String)> {
+  let left = Log::remains(&folder.join("log")).map_or_else(|why| vec![why.to_string()], |left| left.iter().map(|one| one.display().to_string()).collect());
+  let name = folder.file_name().unwrap_or_default().to_string_lossy();
+  let text = format!("The log of {name} is damaged or gone, and no copy of it can be read, so that agent is gone and what it was asked is not done. What is left of it: {}", left.join(", "));
+  (!left.is_empty()).then(|| (format!("came back {}", digest(folder.as_os_str().as_encoded_bytes())), text))
 }
 
 /// What deletes the rest of an agent that is gone. What a command made can refuse to go, such as a file of another account: that alone stays,
@@ -285,20 +301,14 @@ impl Host {
     fs::create_dir_all(shipped.home.join("snapshots")).map_err(Fault::at(&shipped.home))?;
     let main = folder.join(MAIN).join("log");
     // A person finds his session again in any case, and its agent reads where the rest of its past stands.
-    if lost(&folder.join(MAIN)) {
-      Log::leave(&main)?;
-    }
-    if Log::stands(&main) {
-      mended(&main, || Log::open(&main).and_then(|log| log.last().map(drop)))?;
-    }
+    mended(&main, || Log::open(&main).and_then(|log| log.last().map(drop)))?;
     let config = Arc::new(Config::read(&shipped, &places));
     let running = change::Running::new(&config)?;
     let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config, texts: running.texts(), instructions: running.instructions.clone() });
     let people = People::new(folder.join("people.json"), account()?, &home.places.home, now())?;
     let mut host = Self { people, went: VecDeque::new(), running, build, lock: Held::new(folder.join("lock")), full: None, low: String::new(), crowded: false, rooms: vec![Vec::new(); SAVES], archived: folder.join(ARCHIVED), folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), owed: Vec::new(), came: 0, early: None, read: 1, looked: now(), used: now(), jobs: Vec::new(), spare: Vec::new() };
     if !Log::stands(&main) {
-      let first = host.birth((MAIN, &host.home.config.model(), &json!({})), None)?;
-      host.create(MAIN, Birth { made: BORN, first: &first, source: "" }, None)?;
+      host.first()?;
       if !host.home.shipped.mine.exists() {
         host.early = Some(Vec::new());
         host.jobs.push(Job::First { places: Arc::clone(&host.home.places), config: Arc::clone(&host.home.config) });
@@ -307,24 +317,51 @@ impl Host {
     for one in fs::read_dir(host.folder.join(GONE)).into_iter().flatten().flatten() {
       host.jobs.push(bury(&host.folder, one.path())?);
     }
-    let mut stand = Vec::new();
+    let (mut all, mut missed) = (Vec::new(), Vec::new());
     for one in fs::read_dir(&host.folder).map_err(Fault::at(&host.folder))? {
-      stand.extend(Some(one.map_err(Fault::at(&host.folder))?.path()).filter(|folder| !folder.is_symlink() && Log::stands(&folder.join("log"))));
+      all.extend(Some(one.map_err(Fault::at(&host.folder))?.path()).filter(|folder| !folder.is_symlink()));
     }
+    let stand: Vec<PathBuf> = all.iter().filter(|folder| Log::stands(&folder.join("log"))).cloned().collect();
     for (folder, log) in opened(&stand) {
       let (name, path) = (folder.file_name().unwrap_or_default().to_string_lossy().into_owned(), folder.join("log"));
       let agent = |log| Session::new(&name, folder.to_owned(), log, Rc::clone(&host.home));
-      let session = match log.and_then(agent) {
-        Err(_) if Log::mend(&path)? => agent(Log::open(&path)?)?,
+      let mut read = Some(log);
+      let session = match mended(&path, || read.take().unwrap_or_else(|| Log::open(&path)).and_then(agent)) {
+        Err(why) if name != MAIN => {
+          host.goes_back((&name, "open"), None, &format!("the log of {name} does not open in it: {why}"))?;
+          missed.push(shut(folder, &why));
+          continue;
+        }
         got => got?,
       };
-      host.agents.insert(name, session);
+      let session = match session {
+        None if name == MAIN => {
+          host.first()?;
+          Some(agent(Log::open(&path)?)?)
+        }
+        got => got,
+      };
+      host.agents.extend(session.map(|session| (name, session)));
     }
+    missed.extend(all.iter().filter_map(|folder| gone_for_good(folder)));
     if let Some((key, text)) = crash::told(host.agents.values()) {
       host.tell(MAIN, Some(format!("came back {}", digest(key.as_bytes()))), ["@people", &text])?;
     }
+    for (key, text) in missed {
+      host.tell(MAIN, Some(key), ["@people", &text])?;
+    }
     host.first_look()?;
     Ok(host)
+  }
+
+  /// Make the log of the main agent, with no past. What is left of one that is gone gets another name first.
+  fn first(&self) -> Result<()> {
+    let main = self.folder.join(MAIN).join("log");
+    if !Log::remains(&main)?.is_empty() {
+      Log::leave(&main)?;
+    }
+    let first = self.birth((MAIN, &self.home.config.model(), &json!({})), None)?;
+    self.create(MAIN, Birth { made: BORN, first: &first, source: "" }, None)
   }
 
   /// The event with which an agent begins. It names the session and the home of furb when the texts of the agent name the folders of its kits from there: those of a copy do as
@@ -945,7 +982,7 @@ impl Host {
   /// Whether an agent can have this name no more. The session keeps files of its own beside the agents, such as its socket. The disk is asked too: it can hold the folder of `main` as that of `Main`, and a log
   /// there is never written over.
   fn reserved(&self, name: &str) -> bool {
-    WORDS.contains(&name) || find(&self.agents, name).is_some() || Log::stands(&self.folder.join(name).join("log")) || lost(&self.folder.join(name)) || fs::symlink_metadata(self.folder.join(name)).is_ok_and(|one| !one.is_dir())
+    WORDS.contains(&name) || find(&self.agents, name).is_some() || Log::stands(&self.folder.join(name).join("log")) || Log::remains(&self.folder.join(name).join("log")).map_or(true, |left| !left.is_empty()) || fs::symlink_metadata(self.folder.join(name)).is_ok_and(|one| !one.is_dir())
   }
 
   /// Give an agent another name. All that has its first one keeps that, and no other agent gets either of the two.

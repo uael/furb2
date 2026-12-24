@@ -3,14 +3,15 @@
 //! 1. [`take`] copies the log between two steps. On a disk where a copy shares the blocks of its source, that takes no time.
 //! 2. [`prove`] reads the copy whole on another thread, and only then gives it its name, which is its time. So a damaged log never takes the
 //!    place of a good spare, and its damage is found while one stands.
-//! 3. [`mend`] gives a damaged log the name `log.damaged`, in one step and with nothing more. From then on the log is gone.
+//! 3. [`mend`] gives a damaged log the name `log.damaged`, in one step and with nothing more. From then on the log is gone. With no spare it
+//!    leaves the log to the agent that can still read it, and only a start that cannot open it calls [`set_aside`].
 //! 4. [`back`] gives what was lost the name `log.lost<time>`, and puts the newest whole spare where the log was.
 //! 5. With no spare that can be read, [`leave`] gives it that name alone, and a new log takes its place.
 //! 6. [`lost`] gives the event in which the agent hears of it, once for each log that was lost.
 //!
 //! The names of the files say how far this came, so the next start finishes what a kill cut off between any two of them.
 
-use crate::{Damage, Event, Fault, Log, Result, Spare, events, tables::{damage, file, refused}};
+use crate::{Damage, Event, Fault, Log, Result, Spare, events, tables::{damage, file, foreign}};
 use furb_machine::{files, now};
 use rusqlite::Connection;
 use serde_json::json;
@@ -66,7 +67,7 @@ fn next(log: &Path, now: f64) -> Result<i64> {
   Ok(spares(log)?.into_iter().chain(losses(log)?).max().map_or(0, |last| last + 1).max(now as i64))
 }
 
-pub(crate) fn stand(log: &Path) -> Result<bool> { Ok(!spares(log)?.is_empty()) }
+pub(crate) fn stand(log: &Path) -> Result<bool> { Ok(whole(log)?.is_some()) }
 
 pub(crate) fn log_or_spare(log: &Path) -> bool { log.exists() || stand(log).unwrap_or(true) }
 
@@ -131,15 +132,29 @@ fn whole(log: &Path) -> Result<Option<i64>> {
 }
 
 pub(crate) fn mend(log: &Path) -> Result<bool> {
-  if !log.exists() || damage(log)?.is_none() || whole(log)?.is_none() {
+  Ok(whole(log)?.is_some() && set_aside(log)?)
+}
+
+pub(crate) fn set_aside(log: &Path) -> Result<bool> {
+  // With no spare, a file that furb did not make stays where it is: it can be the only one of its kind.
+  if !log.exists() || damage(log)?.is_none() || (foreign(log)?.is_some() && whole(log)?.is_none()) {
     return Ok(false);
   }
   fs::rename(log, damaged(log)).map_err(Fault::at(log))?;
   Ok(true)
 }
 
+pub(crate) fn remains(log: &Path) -> Result<Vec<PathBuf>> {
+  if log.exists() || stand(log)? {
+    return Ok(Vec::new());
+  }
+  let jobs = log.with_file_name("jobs");
+  let ran = !names(&jobs)?.is_empty();
+  Ok([damaged(log), beside(log, "-wal")].into_iter().filter(|one| one.exists()).chain(ran.then_some(jobs)).collect())
+}
+
 pub(crate) fn back(log: &Path) -> Result<()> {
-  let Some(time) = whole(log)? else { return Err(refused(log, "is gone, and none of its spares can be read")) };
+  let Some(time) = whole(log)? else { return Ok(()) };
   leave(log)?;
   let new = folder(log).join("back");
   fs::copy(folder(log).join(time.to_string()), &new).map_err(Fault::at(&new))?;
@@ -193,7 +208,7 @@ pub(crate) fn lost(log: &Log) -> Result<Option<Event>> {
       None => "No request to your model stands any more.".to_owned(),
     };
     let text = format!(
-      "Your log and each copy of it are gone, so you begin anew: you know nothing of what was here, and your names, programs and open asks are gone too. What stood in its place is {} now. {known} What people said to you stands in {}, by its time. What ran stands in {}. Other agents of this session may have lost their logs as well, and what is left of each stands in its folder beside yours. Before you do anything else, tell people that your past is gone, up to which minute you found it again, and what is missing. Then look in the folder of work, and do what they asked for and what is not done.",
+      "Your log is gone or damaged, and no copy of it can be read, so you begin anew: you know nothing of what was here, and your names, programs and open asks are gone too. What stood in its place is {} now. {known} What people said to you stands in {}, by its time. What ran stands in {}. Other agents of this session may have lost their logs as well, and what is left of each stands in its folder beside yours. Before you do anything else, tell people that your past is gone, up to which minute you found it again, and what is missing. Then look in the folder of work, and do what they asked for and what is not done.",
       lost, words.display(), jobs.display(),
     );
     return Ok(Some(Event { key: Some(key), said: json!(["message", "@furb", "", "", text]).to_string(), ..Event::default() }));

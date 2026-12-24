@@ -40,6 +40,8 @@ held = [
   { law = "A project that gets another name keeps its talk.", case = "xtask/check/breaks.py renamed", at = "crates/furb", line = "find(|one| marked(one))", instead = "find(|one| marked(one) && false)" },
   { law = "A write through a link goes to the file that it names, also when nothing stands there yet.", at = "crates/furb-machine", line = "fs::read_link(path).ok().map(|to| path.with_file_name(to))" },
   { law = "Two windows of one person keep both drafts and both unsent messages.", case = "xtask/check/window.py twofold" },
+  { law = "People read of a damaged log how old the copy is from which its agent goes on, how many of their words came after it, and where the damaged one stands.", case = "xtask/check/breaks.py copied", at = "crates/furb-session", line = ".take_while(new).filter(speaks)", instead = ".take_while(|one| new(one) || true).filter(speaks)" },
+  { law = "A log that is damaged where each start reads it, with no copy, is set aside under a name that is told, its session opens, and a read that is refused is no damage.", case = "xtask/check/breaks.py rootless", at = "crates/furb-log", line = "(foreign(log)?.is_some() && whole(log)?.is_none())", instead = "((foreign(log)?.is_some() || true) && whole(log)?.is_none())" },
 ]
 
 [[mistake]]
@@ -254,6 +256,8 @@ held = [
   { law = "No text of a program can end the daemon.", case = "xtask/check/breaks.py halved", at = "crates/furb-agent/interpreter/kernel.py", line = 'if "\\ud" in text:', instead = 'if False:' },
   { law = "A text of furb that is away for a moment ends nothing.", case = "xtask/check/breaks.py unread" },
   { law = "Whatever a provider says that a reply cost, the log takes the reply, and a session that ended at one opens again.", case = "xtask/check/breaks.py costly", at = "crates/furb-log", line = "iif(cost ->> 'new' between 0 and 1e12, cast(cost ->> 'new' as integer), 0)", instead = "cost ->> 'new'" },
+  { law = "A helper whose log or sandbox does not open is left as it is and told once with the place of its log, and all others go on.", case = "xtask/check/breaks.py shut", at = "crates/furb-session", line = "Err(why) if name != MAIN => {", instead = "Err(why) if name != MAIN && false => {" },
+  { law = "A helper that opens in no furb keeps no newer one from its session: what fails in the one before as well is the fault of neither.", case = "xtask/check/breaks.py shuttake", at = "crates/furb-session", line = "if self.build.excuses(&event)? {", instead = "if self.build.excuses(&event)? && false {" },
 ]
 
 [[mistake]]

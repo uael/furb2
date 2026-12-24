@@ -39,7 +39,7 @@ pub(crate) const TABLES: &str = include_str!("tables.sql");
 pub(crate) const ENTRY: &str = include_str!("entry.sql").trim_ascii_end();
 
 pub(crate) fn open(path: &Path) -> Result<Log> {
-  if !path.exists() && spares::stand(path)? {
+  if !path.exists() {
     spares::back(path)?;
   }
   match foreign(path)? {
@@ -122,7 +122,7 @@ pub(crate) fn damage(path: &Path) -> Result<Option<String>> {
 }
 
 /// Why a file is no log of furb, by how it begins, or nothing when it is one. It changes nothing in it.
-fn foreign(path: &Path) -> Result<Option<String>> {
+pub(crate) fn foreign(path: &Path) -> Result<Option<String>> {
   let mut head = Vec::new();
   fs::File::open(path).and_then(|file| file.take(72).read_to_end(&mut head)).map_err(Fault::at(path))?;
   let id = match head.last_chunk() {
@@ -132,7 +132,7 @@ fn foreign(path: &Path) -> Result<Option<String>> {
   Ok((id != FURB).then(|| "is a database of another program".to_owned()))
 }
 
-pub(crate) fn refused(path: &Path, what: &str) -> Fault {
+fn refused(path: &Path, what: &str) -> Fault {
   Fault(format!("{} {what}. furb changed nothing. Put the log of this agent back there, or move the folder of its session away to begin a new one", path.display()))
 }
 

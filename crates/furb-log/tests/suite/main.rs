@@ -2,7 +2,7 @@
 #![cfg(test)]
 
 use furb_log::{Birth, Call, Event, Log, Memory, PAGE, Rest, Step};
-use std::{env, fs, os::unix::fs::{FileExt as _, symlink}, path::PathBuf, process};
+use std::{env, fs, os::unix::fs::{FileExt as _, PermissionsExt as _, symlink}, path::PathBuf, process};
 
 /// The log of a new agent in an empty folder of this test.
 fn born(name: &str) -> PathBuf {
@@ -184,4 +184,25 @@ fn a_copy_hears_each_key_of_its_source_as_a_new_one() {
   let next = path.with_file_name("next");
   copy.copy(&next, birth("b.fork8"), None).unwrap();
   assert_eq!(at(&Log::open(&next).unwrap(), "@ada one"), None, "a copy of the copy holds a key of the copy");
+}
+
+/// A log was damaged where each start reads it, and no copy stood, so its session never opened again. A read that is refused is no damage.
+#[test]
+fn only_a_damaged_log_is_set_aside_and_what_is_left_of_it_is_named() {
+  let path = born("aside");
+  let whole = fs::read(&path).unwrap();
+  let over = |text: &[u8]| fs::OpenOptions::new().write(true).truncate(true).open(&path).unwrap().write_all_at(text, 0).unwrap();
+  assert!(!Log::set_aside(&path).unwrap() && Log::remains(&path).unwrap().is_empty(), "a whole log is set aside");
+  over(b"the state of a window");
+  assert!(!Log::set_aside(&path).unwrap() && path.exists(), "a file of another program is taken away with no spare to put there");
+  let page = whole.windows(PAGE).position(|part| part[96..] == [b'x'; PAGE - 96]).unwrap() / PAGE * PAGE;
+  let harmed: Vec<u8> = whole.iter().enumerate().map(|(at, byte)| if (page..page + PAGE).contains(&at) { b'?' } else { *byte }).collect();
+  over(&harmed);
+  fs::set_permissions(&path, fs::Permissions::from_mode(0o0)).unwrap();
+  assert!(Log::set_aside(&path).is_err() && path.exists(), "a log that nobody may read is taken for a damaged one");
+  fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+  assert!(!Log::mend(&path).unwrap() && path.exists(), "an agent that can still go on lost its log with no spare");
+  assert!(Log::set_aside(&path).unwrap() && !Log::stands(&path));
+  let left = Log::remains(&path).unwrap();
+  assert_eq!(left.iter().map(|one| fs::read(one).unwrap()).collect::<Vec<_>>(), [harmed], "{left:?}");
 }

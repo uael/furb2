@@ -348,7 +348,13 @@ impl Session {
 
   /// Open the sandbox, for the first event since a start or after a step that was cut, or as it was before the event in a row.
   pub(crate) fn wake(&mut self, before: Option<i64>) -> Result<()> {
-    let (mut from, texts) = snapshot(&self.log, &self.home.snapshots(), &self.home.interpreter, before)?;
+    let (mut from, texts) = match snapshot(&self.log, &self.home.snapshots(), &self.home.interpreter, before) {
+      Err(why) if *self.id != *MAIN => {
+        self.wants.push(Want::Unopened(why.to_string()));
+        return Ok(());
+      }
+      got => got?,
+    };
     from.saves = self.saves;
     let mut next = texts.clone();
     for (event, _) in self.queue.iter().filter(|(event, _)| matches!(kind(&event.said), "furb" | "kit")) {

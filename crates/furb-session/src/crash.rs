@@ -39,6 +39,18 @@ pub(crate) fn span(seconds: f64) -> String {
   }
 }
 
+/// What people read of an agent whose log was `lost`: from what it goes on, what they said since, and where the lost one stands.
+fn lost_of(session: &Session, lost: &str) -> String {
+  let (log, name) = (session.log.path(), &session.name);
+  let words = fs::read_to_string(log.with_file_name("words.jsonl")).unwrap_or_default();
+  let new = |one: &Value| one.get("key").and_then(Value::as_str).is_some_and(|key| matches!(session.log.place(key, |_, _| ()), Ok(None)));
+  let speaks = |one: &Value| matches!(one.pointer("/said/0").and_then(Value::as_str), Some("ask" | "message"));
+  // The newest stand at the end, and the copy holds each one from some place back.
+  let after = words.lines().rev().filter_map(|line| serde_json::from_str(line).ok()).take_while(new).filter(speaks).count();
+  let from = if session.row == 0 { "begins anew, since no copy of it can be read".to_owned() } else { format!("goes on from a copy of {} ago", span(now() - session.at)) };
+  format!("The log of {name} was damaged or gone, and {name} {from}. Messages of people that came after it, which {name} reads first: {after}. What stood in its place is {} now.", log.with_file_name(lost).display())
+}
+
 /// What people read once of a start, with what tells it from any other one: which commands the machine cut as it went down, and which logs came
 /// back from a copy. Nothing when all goes on.
 pub(crate) fn told<'a>(agents: impl Iterator<Item = &'a Session>) -> Option<(String, String)> {
@@ -47,7 +59,7 @@ pub(crate) fn told<'a>(agents: impl Iterator<Item = &'a Session>) -> Option<(Str
     last = last.max(session.at);
     if let Some(lost) = session.lost_log() {
       marks.push(format!("{} {lost}", session.id));
-      back.push(&*session.name);
+      back.push(lost_of(session, lost));
     }
     for (call, said) in session.open.iter().filter(|(call, said)| kind(said) == "bash" && session.job(call).join("claim").exists() && !session.job(call).join("end").exists() && cut(&session.job(call)).is_some()) {
       let words: Vec<Value> = serde_json::from_str(said).unwrap_or_default();
@@ -65,8 +77,6 @@ pub(crate) fn told<'a>(agents: impl Iterator<Item = &'a Session>) -> Option<(Str
     let more = if more > 0 { format!(", and {more} more") } else { String::new() };
     text.push(format!("The machine went down, and this session with it, for {}. That cut what ran as a command, {count} in all: {}{more}. Each agent reads which of its own were cut, and all else goes on.", span(now() - last), cuts.join(", ")));
   }
-  if !back.is_empty() {
-    text.push(format!("The log of {} was damaged or gone, and it goes on from the last copy. The agent says what is missing.", back.join(", ")));
-  }
+  text.append(&mut back);
   (!text.is_empty()).then(|| (marks.join(" "), text.join(" ")))
 }
