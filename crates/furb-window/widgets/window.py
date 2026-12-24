@@ -559,9 +559,14 @@ def lasting(f):
     return a.known[f][1]
   return got
 
-def running(agent=None):
+@once
+def runs_of():
+  """The calls that run, by agent, and all of them at None. The list of agents asks some 70 times in one frame."""
   unended[:] = [a for a in unended if a.end is None]
-  return [a for a in unended if agent in (None, a.agent)]
+  of = {None: unended}
+  for a in unended: of.setdefault(a.agent, []).append(a)
+  return of
+def running(agent=None): return [*runs_of().get(agent, ())]
 def begins(agent, name, *x):
   """The call of that name, a new one the first time that something tells of it."""
   if (agent, name) not in calls: calls[agent, name] = one = Call(agent, name, *x); unended.append(one)
@@ -952,7 +957,7 @@ def line(said):
       for name, about in now.items():
         if about is None: ends(name)
         else: agents.setdefault(name, State()).update(about); me.anew = me.anew and name != me.opened
-    case {"commands": now}: me.commands = {**me.commands, **now}  # each agent tells its own
+    case {"commands": now}: me.commands = {**me.commands, **{name: now[its] if isinstance(its, str) else its for name, its in now.items()}}  # a name stands for the same list as that agent has in this line
     case {"config": now}: me.config = now
     case {"seen": key, "bytes": dict(got)}: arrives(shots.get(key.partition(" ")[2]) or types.SimpleNamespace(size=None), **got)
     case {"seen": key, "paths": paths, **more}: seen[key].update(got=paths, came=True, fault=more.get("fault")); seen["paths"] = paths
