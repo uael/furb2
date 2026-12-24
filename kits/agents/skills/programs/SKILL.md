@@ -1,6 +1,6 @@
 ---
 name: programs
-description: Use before you do the same step for many items or in round after round, wait for something long, or share work among agents. One feature, one repair or a task of a few steps needs none of it. It says which part becomes code, which an ask, which a fork, and how the work ends by itself.
+description: Use before you do the same step for many items or in round after round, or hand several tasks that touch no part of each other to agents. One feature, one repair, a wait or a task of a few steps needs none of it, however large it is. It says which part becomes code, which an ask, which a fork, and how the work ends by itself.
 ---
 
 # Turn a task into a program
