@@ -8,7 +8,7 @@ What stands in `crates/furb-agent/text/` is what each model reads, so a decision
 
 ## Who speaks next
 
-Each open ask is exactly one of these: it is due, its program runs, it waits on named calls, or it waits on a person. One function gives
+An agent has one talk, and an ask is an item in it that is owed. The talk is exactly one of these: it is due, its program runs, it waits on named calls, or it waits on a person. One function gives
 that state after each event. Each step sends to each client what each open ask waits for, and a client only puts it into words.
 
 ## How an agent runs
@@ -19,15 +19,16 @@ One loop runs all of an agent, one piece at a time, so between two awaits no oth
 |---|---|---|
 | A reply | It is a program with a task of its own. It can wait for hours while later replies run beside it | 90. One program at a time (45): the model could answer nobody while it waits |
 | Work in the background | A call starts when it is made. When no program awaits it, its end is told once, as soon as no program of its ask runs | 80. Told at once (58): a reply is paid for a result that the program was about to await |
-| Who is asked | An ask with news, or one for which nothing runs. One reply at a time, and who was asked last waits longest. A person comes before all. When a print of its own programs is all that is new in the room, the turn of an ask shows it, and the room is asked once no ask is left | 88. Strict turns (70): a person waits behind the work. A turn of the room for its own print (60): the work went on in two chains |
+| Who is asked | The agent, and not one of its asks: one turn reads all that is new, and names what it owes, what people wait to hear and what runs, each with its ask. News of the work whose program still runs waits for its end, and news of other work is asked at once. What an ask of a kit holds first, such as the choice of a compaction, comes alone | 90. A turn for each ask (45): 27 of 90 replies of one run read the word of a helper in a turn of the room, looked where they were and did nothing |
 | A message during work | The words of a person are asked at once, in a second reply beside the one under way, over the same past. The turn names the reply that goes on and `stop()` for it. What the first one says goes out at once, and each other statement of it waits until the second has run its first one, so "not that one" still holds back a deletion. Two replies run at most. The word of another agent waits for the next reply | 86. Let go a reply of which nothing came (84): 7 of 42 messages lost 47 s of thought |
 | A stop | `stop(name)` ends one program, one call, or a whole ask with all that runs for it. A person can do the same | 88. Only a whole ask (50): a change of course then ends good work too |
 | Several programs that await one call | Each has a wait of its own. The call belongs to the program that began it, then to one that still awaits it, and ends with the last of these | 93. Only a stop of the call ends it (45): the command of a stopped program runs on |
-| A stop of the room | It ends all that runs for the room, and the room stays | 88. Refuse it (72): a person then stops each thing by its name |
-| An answer of an ask | It ends no work. What still runs goes on, and the room hears its end | 86. It ends what was started (40): work that was given away dies |
-| An answer that names no ask, while another agent asked in the same turn for a value of that kind | It is refused once, names both, and keeps the value as `kept`. Nobody can take an answer back | 88. A name at each answer (40): 361 answers pay for one fault |
+| A stop of the room | It ends all that runs for no ask, and the room stays | 88. Refuse it (72): a person then stops each thing by its name |
+| An answer of an ask | It ends no work. What still runs goes on, and the talk hears its end | 86. It ends what was started (40): work that was given away dies |
+| An answer that names no ask | It ends the question that the agent asked itself, for the rest waits for that one, else the only one that it owes. When it owes several it is refused, names them and keeps the value as `kept`: nobody can take an answer back | 90. A name at each answer (40): most agents owe one |
 | A Refused for a task of a person | A reply that gives it is told once that size, or a plan that waits for a yes, blocks nothing. The same again ends the task, by `answer(kept)` | 88. At once, as for another agent, which can answer back (75): a small model gave up three of four features so in 40 s |
-| What wakes an ask | Three marks: `unread`, `now` for a message, `called` for a person. They stay, though one rank from 0 to 3 says the same | 60. The rank (40): eight kits, the kernel and 25 planted faults set these marks, for no power more |
+| What wakes an agent | Three marks of its one talk: `unread`, `now` for news that waits for no program, `called` for a person | 70. One rank from 0 to 3 (40): eight kits, the kernel and 25 planted faults set these marks, for no power more |
+| An ask to an agent that itself waits for an answer of this one | It never counts as something that will wake it, so who owes the answer is asked. Two agents that ask each other then go on | 88. It counts as any other call (0): both wait for ever |
 | A fault | It ends its program alone, with the line and the cause. Names and other programs stay | 92 |
 | A fault of a hook that comes at each event | It is told once, until it reads otherwise | 90. Each time (0): one name that a kit bound twice stood 98 times in two short sessions |
 | A wait that nothing can end | The program is stopped and told why. One that waits so again after each stop is let go | 90. Wait for ever (0) |
@@ -39,7 +40,7 @@ One loop runs all of an agent, one piece at a time, so between two awaits no oth
 | A reply in words alone | It answers an ask for a text of which no program ran yet, and in the room it is what the agent says. Once a program ran for an ask, it is a fault that names answer() | 86. A fault each time (60): a plain question is paid twice. The answer also after work (40): a note between two steps ended the work of hours |
 | A text that was shown or written, printed again | Nothing while all of it stands in the turn that comes, since each output that was looked at stood there twice. Else up to 1,000 characters the text, and one line in place of a longer one | 88. The line for each (65): Haiku took it for a text that is hidden |
 | `create_task()` of a call | It gives the call, which runs since it was made | 90. The fault of Python (20): it took back a call that was right |
-| Words of a person that wait while the agent owes an ask | The turn of the room names them, and a `say()` from any turn answers all that its program could have read | 88. The turn names none (45): Haiku lost a question in 9 of 14 runs, and in 2 of 20 with the words |
+| Words of a person that wait while the agent owes an ask | The turn names them, and a `say()` answers all that its program could have read | 88. The turn names none (45): Haiku lost a question in 9 of 14 runs, and in 2 of 20 with them |
 | A program that changes a text that it made by hand | It replaces what was read or written of that file | 84. A refusal (50): the model reads the file again and writes the same |
 | The date, its name, the model with its effort, and the time that passed | In the line of a turn: the first one, again half an hour later, when another model takes over, and after a `forget()`, with how long the agent was away and the machine with its zone. A model with no effort in its name reads `at its default effort` | 90. In each turn (62). In a turn of a setup (30): agents that begin alike share no cache. In the system text (0): the cache is lost |
 | A fault in a long line | The beginning of the line, with no marks below it | 86. The marks always (50): under 900 characters they cost more than the fault |

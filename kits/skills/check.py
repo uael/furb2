@@ -136,7 +136,7 @@ def stood(texts, Walk, has, *kits, about="{}", plugins=True):
     return [[*t] for t in (w.furb.history + w.furb.inbox)[was:]]
   w.do, w.settle = do, settle
   w.reads = lambda part: [text for name, text in w.furb.history + w.furb.inbox if name.removeprefix("from ") == part]
-  for kit in ("skills", *kits): w.kits[kit] = [kit, texts[kit], {"folder": "/kits/" + kit, "limit": 250_000, "keep": 50_000, "rest": 0, "most": 6, "clean": 7, "scratch": 2, "start": 80_000, "first_programs": []}]; w.on.add(kit); w.step("kit", *w.kits[kit]); settle()
+  for kit in ("skills", *kits): w.kits[kit] = [kit, texts[kit], {"folder": "/kits/" + kit, "limit": 250_000, "limits": [], "keep": 50_000, "rest": 0, "most": 6, "clean": 7, "scratch": 2, "start": 80_000, "first_programs": []}]; w.on.add(kit); w.step("kit", *w.kits[kit]); settle()
   w.step("ask", "ask9", "int", "work", []); settle()
   return w
 

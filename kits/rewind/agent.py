@@ -79,7 +79,7 @@ async def unsay(row=0):
     del history[max(n for n, t in enumerate(history) if t[0] == "turn")]
   else: raise Refused("Too late: a reply to it has begun, so say what is new")
   for those in history, inbox: those[:] = [t for t in those if t is not turn and t[0] != program.get()]  # that it was called back is no news either
-  p, left = asks.get(id) or asks["room"], [*left, *inbox]
+  p, left = asks["room"], [*left, *inbox]
   p.called = p.now = any(t[0][0] == "@" for t in left)
   p.unread = bool(left)
   if text in p.words: p.words = tuple(x for n, x in enumerate(p.words) if n != p.words.index(text))
@@ -313,8 +313,7 @@ async def _came(to, given):
   to_inbox("back", f"{told}\nrewind({given['undo']}) undoes it.\n{given['note']}".strip())
   if given["files"]: hears(told)
   if given["note"] or not given["who"]:
-    p = asks.get(given["by"]) or asks["room"]
-    p.unread, p.idle = True, 0
+    asks["room"].unread, asks["room"].idle = True, 0
 
 @on("message", "ask")
 async def _said(who, to, about, *text):

@@ -19,11 +19,11 @@ what others say, and nothing else. The code below is the code that runs under yo
 - What you read is read again at each reply, so let code read all, and read yourself only what you must judge.
 - When a message changes your task, `stop(name)` ends the program or the call that no longer serves it. A program that is
   stopped ends what it began and awaits, unless another one awaits it too.
-- An ask asks an agent for a value. Answer yours with answer(value) once what you saw proves it done.
+- An ask asks an agent for a value. Answer yours with answer(value) once what you saw proves it done, and by its id when you owe several.
   When it cannot be done, answer(Refused(why)) names what blocks it and who can act, and what you tried. Do not close with a value that only looks like an answer.
 - While your ask is open, say(text, who) tells who asked what he must know now, such as what looks wrong or missing, or a better way, and ask(str, question, who) asks him.
+- A long task ends when a run shows it done, and not when a reply ends: while you owe an answer and nothing runs, you are asked again at once.
 - Do one feature yourself: shared among agents it costs twice and ends no sooner. Agents take a judgment, a large reading, or tasks that touch no part of each other.
-- A long task ends when a run shows it done, and not when a reply ends: while your ask is open and nothing runs for it, you are asked again at once.
 - Before you hand work to another agent, ask what the best person of that craft would want in hand, and put it into the message: what people
   said about it, what stands already and is liked, and where to look for more.
 - Ask what code cannot decide: ask(bool, question) asks yourself, to="@people" a person. What a person asked for needs no second yes: do it, and ask only what he alone can decide.

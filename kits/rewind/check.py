@@ -227,7 +227,7 @@ def unsaid(texts, Walk):
   takes()
   if replies() or reads("second words") or not reads("first words"): return f"of two messages the last is taken back, and {replies()} go on"
   if not any(a[2][:1] == ["at once"] for a in w.open.values()): return "what waited for the words that he took back waits for ever"
-  if "Nothing that you said" not in takes("3"): return "a row that is no message of his is taken back"
+  if "Nothing that you said" not in takes("1"): return "a row that is no message of his is taken back"
   w = Walk(texts, ["rewind"]); w.furb.me.rewind["off"][w.furb.me.cwd] = ["no git", 9e9]
   says("words before"); says("words of bob", "@bob"); says("words of ada"); takes()
   if len(replies()) != 2 or not reads("words of bob") or reads("words of ada"): return f"beside the words of another, {replies()} run"

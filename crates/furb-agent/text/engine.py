@@ -69,30 +69,29 @@ class Call(asyncio.Future):
     return super().cancel(msg)
 
 class Ask:
-  """What you were asked. Its state alone says who acts next. The room never closes, and asks only on news."""
+  """What you were asked, until you answer it. asks["room"] is your one talk, which never closes and alone says when you are asked next."""
   why = who = last = now = ""
-  words, first, late = (), False, ""  # words is what people said in the room that no say() answered
+  words, first, on = (), False, None  # words is what people said in the room that no say() answered
   def __init__(self, id, answer_type, first_programs=(), asker=""):
     self.asker, self.id, self.answer_type, self.first_programs, self.ended = asker, id, answer_type, [*first_programs], []
-    self.unread, self.called, self.loud, self.idle = id != "room", False, set(), 0
+    self.unread, self.called, self.loud, self.idle = False, False, set(), 0
   def live(self, those): return [x.id for x in [*those.values()] if x.by is self]
   @property
   def state(self):
-    if not self.called and not self.first and any(p.first for p in asks.values()): return "waits"
-    if self.unread and (self.now or self.last not in running): return "asks"  # your last program ends first, but for a message
-    if self.live(running): return "works"
-    if self.live(calls): return "waits"
-    return "rests" if self.id == "room" else "asks"
+    """You are asked for what is new, and while you owe an answer and nothing runs that can wake you."""
+    if self.unread and (self.now or self.last not in running) or self.last not in running and any(p.first for p in asks.values()): return "asks"
+    if _can_wake(self): return "works" if self.live(running) else "waits"
+    return "asks" if len(asks) > 1 else "rests"
 
 def hearer(p):
-  """Who hears for an ask: itself, or the room once answered. A command of a person is his to its end, and wakes nobody."""
-  return p and (p if p.who else asks.get(p.id) or asks["room"])
+  """Who hears what comes of a program: your talk. A command of a person is his to its end, and wakes nobody."""
+  return p and (p if p.who else asks["room"])
 
 def call(kind, *words, made=None, show=None, before_reply=False):
   """Start something outside: each verb is one, and a kit makes its own. made turns the raw value into the result, and no model is asked while one with before_reply runs."""
   a, p = Call(), hearer(asking.get())
   a.id, a.by, a.made, a.show, a.space, a.before_reply, a.since = send(kind, *words), p, made, show, contextvars.copy_context(), before_reply, loop().time()
-  a.what, a.kit, a.program = (kind, words), _maker(), program.get()
+  a.what, a.kit, a.program, a.ask = (kind, words), _maker(), program.get(), asking.get()
   calls[a.id] = a
   if p: names[a.id] = a
   for f in hooks["call"]: start(f, kind, *words)
@@ -132,21 +131,14 @@ def ask(answer_type, message, to="", first_programs=()):
   return call("ask", to or me.name, typed(answer_type), message, [*first_programs])
 
 def answer(value=None, id=""):
-  """Answer your ask, or the one that id names. answer(Refused(why)) raises why in who asked. It ends no work: what runs goes on, and the room hears its end."""
-  p = asks.get(id) if id else asking.get()
-  if not p or asks.get(p.id) is not p: raise Refused(f"{id or p.id} is not open. Open: {', '.join(asks)}")
-  if p.id == "room": raise Refused("the room stays open: say() answers there" + _others())
+  """Answer what you owe: with no id a question of your own, else the only one. answer(Refused(why)) raises why in who asked. It ends no work: what runs goes on."""
+  p, owed = asks.get(id or (asking.get().id if program.get()[:5] == "first" else _meant(value))), [k for k in asks if k != "room"]
+  if not p or p.id == "room":
+    names["kept"] = value
+    raise Refused(f"{id or 'this'} names nothing that you owe. " + (f"answer(kept, id) takes one of {', '.join(owed)}: kept holds your value" if owed else "say() speaks in the room"))
   if not fits(value, p.answer_type): raise Refused(f"{value!r:.200} is no {p.answer_type}")
-  if not id: _clear(p, value)
   send("answer", p.id, value)
-  end(p)
-
-def end(p):
-  """Take an ask away. What runs for it and a message that it never read go to the room."""
   del asks[p.id]
-  for a in [*calls.values()]: a.by = hearer(a.by)
-  room = asks["room"]
-  if p.called: room.called, room.now, room.unread, room.idle, room.why, room.words = True, True, True, 0, "", (*room.words, *_heard(inbox))
 
 def stop(name):
   """End a program, a call, or an ask with all that runs for it, by name."""
@@ -158,7 +150,7 @@ def stop(name):
 def say(text, to="", about=""):
   """Speak to the room, or to one in it, about a call or a place like "src/log.rs:12". Nobody reads what you print.
   In the room it is your answer: only a later print asks you again."""
-  _new(p := asking.get(), text)
+  _new(p := hearer(asking.get()), text)
   if to == "room": to = ""
   if p and to[:1] in "@":
     p.loud.discard(program.get())
@@ -186,7 +178,7 @@ def in_history(name):
 
 def print(*x, sep=" ", end=""):
   text = sep.join(map(_printed, x)) + end
-  if p := asking.get(): p.loud.add(program.get())
+  if p := hearer(asking.get()): p.loud.add(program.get())
   _new(p, re.sub(r"\d+", "", text))
   who = f"from {program.get() or me.name}"
   if inbox and inbox[-1][0] == who and len(inbox[-1][1]) < 9000 > len(text): text = inbox.pop()[1] + "\n" + text
@@ -206,14 +198,14 @@ def receive(kind, *words):
     case ["ask", id, answer_type, text, first_programs, who]:
       asks[id] = Ask(id, eval(typed(answer_type), {"typing": typing}), first_programs, who)
       asks[id].first = _first(id)
+      _comes()
       to_inbox(id, text if id == "setup" else f"{text}\n[{who} asks: answer with {answer_type}]", row=loop().row)
     case ["message", who, to, about, text]:
       if to[:1] == "@": who += f" to {to}"
       else:
-        p = asks.get(to) or asks["room"]
-        p.unread, p.now, p.idle, p.why = True, True, 0, ""
+        p = _comes()
         if who[0] == "@":
-          p.called, p.words = True, (*p.words, text) if p.id == "room" else ()
+          p.called, p.words = True, (*p.words, text) if to not in asks else p.words
           _again(True)
           _goes_on()
       to_inbox(who + (about and f" about {about}"), text, row=loop().row)
@@ -228,16 +220,15 @@ def receive(kind, *words):
   _offer()
 
 def _wake(p):
-  """A call that ended is told once no program of its ask runs: one may await it."""
-  if p.live(running): return
-  for a in p.ended:
-    if not a.heard:
-      hearer(p).unread = True
-      got = a.exception() or a.result()
-      told = (shorten(str(*a.what[1][2:3]), 400) + "\n" if a.what[0] == "ask" else "") + (f"{got.path} is done" if type(got) is Text else str(got))
-      if a.exception() or not a.show: to_inbox(a.id, told, 9000, a.row)
-      if p.who: a.space.run(send, "say", p.who, p.id, shorten(f"{a.id}: {told}".strip()))
-  p.ended.clear()
+  """A call that ended is told once the program that began it is over, for that one may still await it."""
+  for a in [a for a in p.ended if a.heard or a.program not in running]:
+    p.ended.remove(a)
+    if a.heard: continue
+    p.unread, p.now = True, p.now or a.ask is not p.on
+    got = a.exception() or a.result()
+    told = (shorten(str(*a.what[1][2:3]), 400) + "\n" if a.what[0] == "ask" else "") + (f"{got.path} is done" if type(got) is Text else str(got))
+    if a.exception() or not a.show: to_inbox(a.id, told, 9000, a.row)
+    if p.who: a.space.run(send, "say", p.who, p.id, shorten(f"{a.id}: {told}".strip()))
 
 def kit(name):
   """Load a kit: code that runs under you and stays. You read its verbs."""
@@ -260,13 +251,13 @@ def reload():
   return call("reload")
 
 def ask_model():
-  """One reply at a time, and one beside it for the words of a person. Who he called comes first, who was asked last waits longest."""
+  """One reply at a time for all that you owe, and one beside it for the words of a person. The first programs of an ask run before it."""
   if not (p := _due()): return
-  asks[p.id] = asks.pop(p.id)
-  back, idle, p.unread, p.called, p.now, p.loud = asking.set(p), p.idle + 1, False, False, False, set()
+  on = p.on = _on(p)
+  back, idle, p.unread, p.called, p.now, p.loud = asking.set(on), p.idle + 1, False, False, False, set()
   if not _stuck(p, idle):
-    history.extend([*_read_now(p), ["turn", _turn(p)]])
-    if p.first_programs: a = call("first_programs", p.first_programs.pop(0), before_reply=True)
+    history.extend([*_read_now(on), ["turn", _turn(p)]])
+    if on.first_programs and on.last not in running: a = call("first_programs", on.first_programs.pop(0), before_reply=True)
     else:
       same = _same()
       sent[:] = _asked()
@@ -280,7 +271,7 @@ async def run(p, name, parts):
   """One program of yours. A raise ends it alone, with what you still write, and your turn holds what ran."""
   asking.set(p)
   program.set(name)
-  code = ""
+  mine, code = hearer(p), ""
   try:
     while (part := await parts.get()) is not None:
       line, code = code.count("\n"), code + part
@@ -288,14 +279,14 @@ async def run(p, name, parts):
       await _statement("\n" * line + part, name)
   except asyncio.CancelledError as x: to_inbox(f"from {name}", f"stopped {x}")
   except BaseException as x:
-    hearer(p).unread = True
+    mine.loud.add(name)
     to_inbox(f"from {name}", _fault(x))
   del running[name]
   if a := calls.get(name):
     a.said[1] = code
     a.cancel()
-  if p.loud or p.words and ("(" in code or not code) and not p.live(calls): p.unread = True
-  _wake(p)
+  if name in mine.loud or mine.words and ("(" in code or not code) and not mine.live(calls): mine.unread, mine.now = True, mine.now or p is not mine.on
+  _wake(mine)
 
 # What follows is in no text that you read at your start. await read("furb://crates/furb-agent/text/engine.py", defined()) names it.
 import bisect as _bisect, collections as _collections, posixpath as _paths, reprlib as _reprlib, time as _time, weakref as _weakref
@@ -311,34 +302,28 @@ def _matcher(a, b, junk=True):
   return found
 
 def _aligned(a, b):
-  """The blocks of difflib, [place in a, place in b, how many]: what each side holds once leads, a small gap between two of these is searched, and a large one is held row by row."""
-  most = min(len(a), len(b))
-  top = next((n for n in range(most) if a[n] != b[n]), most)
-  low = next((n for n in range(most - top) if a[-1 - n] != b[-1 - n]), most - top)
-  end_a, end_b = len(a) - low, len(b) - low
-  one, two = _collections.Counter(a[top:end_a]), _collections.Counter(b[top:end_b])
-  place, ends, before = {b[j]: j for j in range(top, end_b) if two[b[j]] == 1}, [], {}
-  for i in range(top, end_a):  # the longest chain that keeps the order of both: ends holds its last pair for each length
-    if one[a[i]] != 1 or a[i] not in place: continue
-    at = _bisect.bisect_left(ends, j := place[a[i]], key=lambda pair: pair[1])
+  """The blocks of difflib, [place in a, place in b, how many]: what each side holds once leads, by the longest chain that keeps the order of both. A small gap between two of these is searched, and a large one is held row by row from both ends."""
+  one, two = _collections.Counter(a), _collections.Counter(b)
+  place, ends, before = {row: j for j, row in enumerate(b) if two[row] == 1}, [], {}
+  for i, row in enumerate(a):  # ends holds the last pair of the best chain for each length
+    if one[row] != 1 or row not in place: continue
+    at = _bisect.bisect_left(ends, j := place[row], key=lambda pair: pair[1])
     before[i, j] = ends[at - 1] if at else None
     ends[at:at + 1] = [(i, j)]
-  chain, pair, blocks = [], ends[-1] if ends else None, [[0, 0, top]]
-  while pair:
-    chain.append(pair)
-    pair = before[pair]
-  def joins(i, j, n):
-    x, y, size = blocks[-1]
-    if (x + size, y + size) == (i, j): blocks[-1][2] += n
-    elif n: blocks.append([i, j, n])
-  for i, j, n in [*((i, j, 1) for i, j in reversed(chain)), (end_a, end_b, low)]:
+  chain, pair, blocks = [(len(a), len(b))], ends[-1] if ends else None, [(0, 0, 0)]
+  while pair: chain.append(pair); pair = before[pair]
+  for i, j in reversed(chain):
     x, y = blocks[-1][0] + blocks[-1][2], blocks[-1][1] + blocks[-1][2]
     ours, theirs = a[x:i], b[y:j]
     if sum(map(_collections.Counter(theirs).__getitem__, ours)) <= _most: same = difflib.SequenceMatcher(None, ours, theirs, False).get_matching_blocks()
-    else: same = [(k, k, p == q) for k, (p, q) in enumerate(zip(ours, theirs))]
-    for k, l, size in same: joins(x + k, y + l, int(size))
-    joins(i, j, n)
-  return [*(tuple(block) for block in blocks if block[2]), (len(a), len(b), 0)]
+    else:
+      most = min(len(ours), len(theirs))
+      low = next((n for n in range(most) if ours[-1 - n] != theirs[-1 - n]), most)
+      same = [*((k, k, 1) for k in range(most - low) if ours[k] == theirs[k]), (len(ours) - low, len(theirs) - low, low)]
+    for x, y, size in [*((x + k, y + l, size) for k, l, size in same if size), (i, j, int(i < len(a)))]:
+      if (last := blocks[-1])[0] + last[2] == x and last[1] + last[2] == y: blocks[-1] = (*last[:2], last[2] + size)
+      elif size: blocks.append((x, y, size))
+  return [*(block for block in blocks if block[2]), (len(a), len(b), 0)]
 
 def _changes(old):
   """What a write shows: the first three lines of each change, and where lines went, the one that stands there now. A change that your program spells word for word, a long one that an earlier program of yours did, or one that stands above already, gives its numbers alone: to read it again said nothing, and was up to a tenth of all that an agent read."""
@@ -376,33 +361,26 @@ def _joined(old, mine, now):
   for i, j, put, _ in sorted(ours + theirs, key=lambda o: o[:2], reverse=True): was[i:j] = put
   return "\n".join(was) if ours else "", {n: rows[n - 1] for n in sorted(meet) if n and (n < len(rows) or rows[n - 1])}
 
-async def _saw(a, error):
-  """A write over a file that you read by a command, as `cat`. When all of it stands in what you read, it replaces that. Five of five agents lost a reply to the refusal."""
+async def _rewrite(a, error):
+  """A write that was refused, once more. Over a file that you read by a command, as `cat`, it replaces that, when all of it stands in what you read. A text whose file changed since it was read goes onto the file as it stands, unless both changed the same lines. Agents lost a reply to each of these refusals."""
   path, text, at = a.what[1][:3]
+  old, got, meet = getattr(a.show, "old", None) if _MOVED in error else None, None, {}
+  if old is None: error += f", by await read({path!r}, span())"
+  else: a.show.old = None  # so it is tried once
   try:
-    now, got = await call("read", path, at), None
-    read_ = len(now.strip()) > 20 and any(f"\n{now.strip()}\n" in f"\n{t}\n" for who, t in history + inbox if who[:5] == "from ")
+    now = await call("read", path, at)
+    if old is not None: text, meet = _joined(old, text, now)
+    known = text if old is not None else len(now.strip()) > 20 and any(f"\n{now.strip()}\n" in f"\n{t}\n" for who, t in history + inbox if who[:5] == "from ")
+    if not known or meet: raise Refused(error + ". You both changed what now stands so:\n" * bool(meet) + "\n".join(f"@{n}\n{row}" for n, row in [*meet.items()][:20]))
     if a.done(): return
-    if read_: got, error = await call("write", path, text, at, hashlib.sha256(now.encode()).hexdigest()), None
+    if old is not None: a.made, a.show = _held(path, at, text), _changes(old)
+    got, error = await call("write", path, text, at, hashlib.sha256(now.encode()).hexdigest()), None
+    if old is not None: print(f"{path} changed at other lines since you read it, so your change went onto it as it stands now")
   except asyncio.CancelledError: return a.cancel()
   except Exception as why: error = str(why)
   if not a.done(): finish(a, got, error)
 
-async def _joins(a, error):
-  """A write of a text whose file changed since it was read: the change goes onto the file as it stands, unless both changed the same lines. Who kept an older Text lost a reply each time."""
-  path, mine, at = a.what[1][:3]
-  old, a.show.old, got = a.show.old, None, None
-  try:
-    now = await call("read", path, at)
-    text, meet = _joined(old, mine, now)
-    if not text or meet: raise Refused(error + ". You both changed what now stands so:\n" * bool(meet) + "\n".join(f"@{n}\n{row}" for n, row in [*meet.items()][:20]))
-    if a.done(): return
-    a.made, a.show, error = _held(path, at, text), _changes(old), None
-    got = await call("write", path, text, at, hashlib.sha256(now.encode()).hexdigest())
-    print(f"{path} changed at other lines since you read it, so your change went onto it as it stands now")
-  except asyncio.CancelledError: return a.cancel()
-  except Exception as why: error = str(why)
-  if not a.done(): finish(a, got, error)
+_MOVED = "holds another text"
 
 def _plain(text):
   """A text without the codes by which a terminal colors it, moves or links. One test log had 20,148 tokens with them and 2,152 without. The value in the program keeps them."""
@@ -535,33 +513,28 @@ async def _statement(text, name):
   tree, late = ast.parse(text, name), []
   _goes_nowhere(name, tree)
   row, before, single = loop().row, {*calls}, len(tree.body) == 1 and not hasattr(tree.body[0], "body")
-  async def _kept(x):
-    try: return await _ready(x)
+  async def _taken(x):
+    try: got = await _ready(x)
     except Exception as why:
-      if (came := _came(x)) is None: raise
+      if not binds or (got := _came(x)) is None: raise
       late.append(why)
       each = getattr(x, "_children", ())
       ended = [c for c in each if c.done()]
       whole = f": {sum(not c.cancelled() and not c.exception() for c in ended)} of {len(each)} came and stand in it" if each else ", to what it wrote"
-      why.add_note(f"{ast.unparse(tree.body[0].targets[0])} is bound all the same{whole}. Write anew only what failed{', and await there what still runs' * (len(ended) < len(each))}")
-      return came
-  async def _dropped(x):
-    for one in got if isinstance(got := await _ready(x), list) else [got]:
+      why.add_note(f"{ast.unparse(first.targets[0])} is bound all the same{whole}. Write anew only what failed{', and await there what still runs' * (len(ended) < len(each))}")
+    for one in (got if isinstance(got, list) else [got]) * (not binds):
       if type(one) is Out and not getattr(one, "told", 1): to_inbox(f"from {name}", f"{one.path}{', exit 0' * (not one.code)}, it wrote nothing" if not one.strip() else _shown(one, span()) if len(one) < 500 else f"{one.path}, 0 of {len(one.lines)} lines, since you printed none: {one.call} holds them")
     return got
   def _fails():
     if late: raise late[0]
-  match tree.body:
-    case [ast.Assign(value=ast.Await() as one) as whole]:
-      one.value = ast.Call(ast.Name("kept by furb", ast.Load()), [one.value], [])
-      tree.body.append(ast.copy_location(ast.Expr(ast.Call(ast.Name("fails by furb", ast.Load()), [], [])), whole))
-      ast.fix_missing_locations(tree)
-    case [ast.Expr(value=ast.Await() as one)]: one.value = ast.copy_location(ast.Call(ast.copy_location(ast.Name("dropped by furb", ast.Load()), one), [one.value], []), one)
-    case _:
-      for one in _outer(tree):
-        if isinstance(one, ast.Await): one.value = ast.copy_location(ast.Call(ast.copy_location(ast.Name("ready by furb", ast.Load()), one), [one.value], []), one)
+  first = tree.body[0] if len(tree.body) == 1 else None
+  binds, whole = isinstance(first, ast.Assign), first.value if isinstance(first, (ast.Assign, ast.Expr)) else None
+  if binds: tree.body.append(ast.copy_location(ast.Expr(ast.Call(ast.Name("fails by furb", ast.Load()), [], [])), first))
+  for one in _outer(tree):
+    if isinstance(one, ast.Await): one.value = ast.Call(ast.Name("taken by furb" if one is whole else "ready by furb", ast.Load()), [one.value], [])
+  ast.fix_missing_locations(tree)
   try:
-    if got := eval(compile(tree, name, "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), names, ChainMap(names, {"kept by furb": _kept, "fails by furb": _fails, "ready by furb": _ready, "dropped by furb": _dropped})): await got
+    if got := eval(compile(tree, name, "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), names, ChainMap(names, {"taken by furb": _taken, "ready by furb": _ready, "fails by furb": _fails})): await got
   except Exception as why:
     _fails()  # also when what came does not fit the names
     if single and loop().row == row and (began := [a for a in calls.values() if a.id not in before and a.program == name]):  # the host starts nothing before this step is over. What several statements made stays, as the names that they bound
@@ -587,8 +560,7 @@ def _came(x):
 def finish(a, value, error=None):
   a.heard |= bool(a._callbacks)
   a.row = loop().row
-  if a.what[0] == "write" and "holds another text" in str(error) and getattr(getattr(a.show, "old", None), "base", "") == a.what[1][3] and a.what[1][3]: return a.space.run(loop().create_task, _joins(a, error)) and None
-  if a.what[0] == "write" and str(error).endswith("you never read it: read it first"): return a.space.run(loop().create_task, _saw(a, f"{error}, by await read({a.what[1][0]!r}, span())")) and None
+  if a.what[0] == "write" and error and (_MOVED in error and a.what[1][3] and getattr(getattr(a.show, "old", None), "base", "") == a.what[1][3] or error.endswith("you never read it: read it first")): return a.space.run(loop().create_task, _rewrite(a, error)) and None
   try:
     if error: raise Refused(_sought(a, error))
     seen = value = a.made(value) if a.made else value
@@ -619,13 +591,11 @@ def outside():
 
 def _first(id):
   """Whether all else but a person waits for the end of this ask: a setup, and what one that is first asks of its own agent."""
-  return id == "setup" or bool(id in calls and (p := calls[id].by) and p.first)
+  return id == "setup" or bool(id in calls and (p := calls[id].ask) and p.first)
 
 def waits(p):
-  """What can wake an ask: its own calls, else the reply that it queues behind, else all that a program of it may await."""
-  q = next((one for one in asks.values() if one.first), p)
-  works = q.live(running)
-  return p.live(calls) or q.live(calls) or [a.id for a in outside() if a.before_reply or works] + ["clock"] * bool(works and loop().timers)
+  """What can wake you: each call that the world ends, and the clock."""
+  return [a.id for a in outside()] + ["clock"] * bool(running and loop().timers)
 
 def _run_reply(a, code, used, *_):
   me.used = used or me.used
@@ -635,11 +605,11 @@ def _write(a, at, text, last=False):
   """You wrote more. Each statement runs once it is whole, while you write the next. What comes after a part that was lost waits for the end, which brings all."""
   if at != len(a.got): return
   a.got += text
-  found, a.rest = pieces(a.rest + text, last, a.by, bool(a.parts))
+  found, a.rest = pieces(a.rest + text, last, a.ask, bool(a.parts))
   if found and not a.parts:
     asked = a.what[1][-1][-1:]  # its turn: what came after that, as new words of a person, stands behind it
     history.insert(next((n for n, t in enumerate(history, 1) if any(t is one for one in asked)), len(history)), said := [a.id, ""])
-    a.said, a.parts = said, _begin(a.by, a.id)
+    a.said, a.parts = said, _begin(a.ask, a.id)
   for one in found:
     a.said[1] += one
     a.parts.put_nowait(one)
@@ -647,9 +617,9 @@ def _write(a, at, text, last=False):
 def _begin(p, name):
   """A program begins, and takes its statements from the queue that this gives, up to a None."""
   parts = asyncio.Queue()
-  p.last = name
+  p.last = hearer(p).last = name
   running[name] = task = loop().create_task(run(p, name, parts))
-  task.id, task.by, task.since = name, p, loop().time()
+  task.id, task.by, task.ask, task.since = name, hearer(p), p, loop().time()
   return parts
 
 _bases, _news = {}, {}  # by file the digest of the text that you hold, and which program brought it, and when
@@ -768,36 +738,27 @@ def _force(name):
   """Stop by name. A program that went on after a stop is let go at the next one, also when that names its ask, which is over by then."""
   a = calls.get(name) or names.get(name)  # a kit can let another call run in the place of one, which then stands in names alone
   if isinstance(a, Call) and a.id == name and not a.done(): return a.cancel() or True
-  for t in (those := [t for t in running.values() if name in (t.id, t.by.id)]):
+  for t in (those := [t for t in running.values() if name in (t.id, t.ask.id)]):
     if t.cancelling() and t is not asyncio.current_task(): leave(f"{t.id} went on after it was stopped", lambda context, id=t.id: context.get(program) == id)
     else: t.cancel()
-  left = [x for x in calls.values() if x.by and x.by.id == name and not _foreign(x, x.by)]  # what a command of a person left at work bears its name
+  left = [x for x in calls.values() if x.ask and x.ask.id == name and not _foreign(x, x.ask)]  # what a command of a person left at work bears its name
   for x in left: x.cancel()
   return those or left
 
-def _clear(p, value):
-  """An answer with no name stands for the ask of its turn. Another agent asked in that very turn too and wants a value of this kind: then nobody can tell which one is meant. An answer cannot be taken back, and one that went to the wrong ask ended a watch of a day 21 hours early. Nor can a Refused, and three of four agents of a small model gave up a feature so in 40 s since it was large, so a person gets it the second time."""
-  if isinstance(value, Refused) and p.asker[:1] == "@" and program.get()[:5] == "reply" and not hasattr(p, "gave"):
-    p.gave, names["kept"] = True, value
-    raise Refused(f"this would end {p.id}, and nobody goes on with it. That it is large, or that you wait for a yes to begin it, blocks nothing: do it now, part by part, and answer once it is done. When something outside of you does block it, answer(kept) ends it")
-  at, came = next((n for n, t in enumerate(history) if t[0] == program.get()), 0) if program.get()[:5] == "reply" else 0, set()
-  while at and not history[at := at - 1][0].startswith(("reply", "first_programs")): came.add(history[at][0])
-  if both := [a.id for a in asks.values() if a.id in came and a is not p and a.asker != me.name and fits(value, a.answer_type)]:
-    names["kept"] = value
-    raise Refused(f"{', '.join(both)} came in the same turn and takes such a value too. Say which one this answers, as answer(kept, {p.id!r}): kept holds it")
+def _owed(x):
+  """The ask for which something runs, or your talk once that one is answered."""
+  return x.ask if not x.ask or x.ask.who or x.ask.id in asks else asks["room"]
 
 def _halt(p):
-  """Stop all that runs for an ask, but no call that another one awaits."""
-  for one in [x for x in (running | calls).values() if hearer(x.by) is p and not (x.id in calls and _foreign(x, p))]: one.cancel()
-  p.words, p.unread = (), False  # in the room a person speaks next
-  p.loud.clear()
-  if p.id != "room": end(p)
+  """Stop all that was begun for an ask, but no call that another one awaits."""
+  for one in [x for x in (running | calls).values() if _owed(x) is p and not (x.id in calls and _foreign(x, p))]: one.cancel()
+  if p.id != "room": asks.pop(p.id, None)
+  p.words, p.unread, p.loud = (), False, set()  # here a person speaks next
 
 def _untaken(path, why):
   """A text that furb refused is repaired by the first agent, who alone hears of it, unless a kit finds a better one."""
   if hooks["untaken"]: return
-  room = asks["room"]
-  room.unread, room.now, room.idle, room.why = True, True, 0, ""
+  _comes()
   to_inbox("untaken", f"{path} is not taken, and the text before it runs on, so what changed there is not in use. Repair it, and see it run:\n{why}")
   send("say", "@people", "", f"The last change of {path} has a fault and is not in use. The version before it runs on, and {me.name} repairs it.")
 
@@ -814,9 +775,15 @@ def _takes_name(new, who=""):
 
 _own = {"untaken": [_untaken], "named": [_takes_name]}  # what furb does at an event before each kit
 
+def _move():
+  """This text alone: asks["room"] became the one talk, and what runs names the ask for which it began."""
+  for p in asks.values(): asks["room"].unread, asks["room"].now, asks["room"].called = [any(getattr(x, k) for x in (p, asks["room"])) for k in ("unread", "now", "called")]
+  for x in (*calls.values(), *running.values()):
+    if not hasattr(x, "ask"): x.ask, x.by = x.by, hearer(x.by)
+
 def _named(x):
   """A call or an ask as a program prints it."""
-  if isinstance(x, Ask): return f"<{x.id}: {x.asker or me.name} asks for {typed(x.answer_type)}, and it {x.state}>"
+  if isinstance(x, Ask): return f"<{x.id}: {x.asker or me.name} asks for {typed(x.answer_type)}>"
   how = "runs" if not x.done() else "was stopped" if x.cancelled() else "failed" if x.exception() else "is done"
   return f"<{getattr(x, 'id', 'a call')}: {how}>"
 
@@ -826,30 +793,48 @@ Call.kit = Call.parts = Call.needs = Call._asyncio_future_blocking = None  # the
 
 def _foreign(a, p):
   """Whether a program that is not of this ask awaits a call."""
-  return any(hearer(c.get(asking)) is not p for _, c in a._callbacks or ())
+  return any(c.get(asking) is not p for _, c in a._callbacks or ())
 
-def _due():
-  """Who is asked next. What a program of the room printed stands in the turn of another ask too, so it asks for a turn of the room only when no other ask is left. So do words that nobody answered while another ask worked."""
-  if not (room := asks.get("room")): return None  # no agent is born yet
-  quiet = not (room.called or room.now or room.words)
-  if p := _opens(): return p if p.state == "asks" and not any(name.startswith("first_programs") for name in calls) else None
-  p = next((p for p in sorted(asks.values(), key=lambda p: (not p.called, quiet and p is room)) if p.state == "asks"), None)
-  on = [a.id for a in calls.values() if a.before_reply]
-  if p and len(on) > bool(p.called and p.now and on[0:1] and on[0] in _older): return None  # new words of a person are asked for at once, beside one reply under way
-  if p and p is not room and quiet and room.unread and room.last not in running: room.unread, room.late = False, "print"
-  elif not p and len(asks) == 1 and not room.live(running | calls) and (room.late == "print" or room.late and room.words): p = room
-  if p is room: room.late = "words" * any(x.by is not room for x in running.values())  # what it needs for its answer can still come, in the turn of another ask
+def _comes():
+  """Something came that you are asked for at once, beside all that runs."""
+  p = asks["room"]
+  p.unread, p.now, p.idle, p.why = True, True, 0, ""
   return p
 
+def _begins():
+  """The ask whose next first program can start, since none before it still runs. One that waited for a person held back each ask that came after it."""
+  return next((x for x in asks.values() if x.first_programs and x.last not in running), None)
+
+def _on(p):
+  """The ask of the next program, which its stop ends: one that begins, the talk for words of a person, the newest that came, or the last."""
+  if on := _opens() or not p.called and _begins(): return on
+  came = [asks[name] for name, _ in inbox if name in asks]
+  return p if p.called else came[-1] if came else p.on if p.on and asks.get(p.on.id) is p.on else p
+
+def _due():
+  """Your talk, when you are asked now."""
+  if not (p := asks.get("room")): return None  # no agent is born yet
+  if _opens(): return p if p.last not in running and not any(name.startswith("first_programs") for name in calls) else None
+  on = [a.id for a in calls.values() if a.before_reply]  # new words of a person are asked for at once, beside one reply that is under way
+  return p if (p.state == "asks" or _begins()) and len(on) <= bool(p.called and p.now and on[:1] and on[0] in _older) else None
+
+def _meant(value=None):
+  """The ask that an answer with no id ends: a question of your own, for the rest waits for it, else the only one. Three of four agents of a small model gave up a feature in 40 s since it was large, and nobody can take a Refused back, so a person gets it the second time."""
+  owed = [p for p in asks.values() if p.id not in ("room", "setup")]
+  those = [p.id for p in owed if p.asker == me.name] or [p.id for p in owed]
+  p = asks[those[0]] if len(those) == 1 else None
+  if isinstance(value, Refused) and p and p.asker[:1] == "@" and program.get()[:5] == "reply" and not hasattr(p, "gave"):
+    p.gave, names["kept"] = True, value
+    raise Refused(f"this would end {p.id}, and nobody goes on with it. That it is large, or that you wait for a yes to begin it, blocks nothing: do it now, part by part, and answer once it is done. When something outside of you does block it, answer(kept) ends it")
+  return p.id if p else ""
+
 def _turn(p):
-  """The line that gives a turn: whose it is, what people wait to hear, what runs for it, and what of others can still come."""
-  now, room = loop().time(), asks["room"]
-  runs = [f"{x.id} ({now - x.since:.0f} s)" for x in (running | calls).values() if hearer(x.by) is p]
-  words = " and ".join(repr(" ".join(x.split())[:90]) for x in room.words)
-  last = next(reversed(running.values()), None)
-  other = last and hearer(last.by) is not p and last.id not in _older
-  return "".join([f"{p.id} is yours{_clock(p)}", f": say() {'answers ' + words if words else 'speaks there'}" * (p is room), ": answer() ends it" * (p.id not in ("room", "setup")), ", and for it run " * bool(runs), ", ".join(runs),
-    f". {last.id} of {hearer(last.by).id} still runs, and what it prints comes then" if other else "", f". {words} in the room waits for a say() of yours" * bool(words and p is not room), ". What the room printed above is yours here too" * (room.late == "print" and p is not room), _beside()])
+  """The line that gives a turn: what you owe, what people wait to hear, and what runs. While an agent begins it is the same for all."""
+  if p.on.id == "setup": return "Your turn"
+  now, owed = loop().time(), [id for id in asks if id != "room"]
+  runs = [x.id + f" of {x.ask.id}" * (x.ask is not p) + f" ({now - x.since:.0f} s)" for x in (running | calls).values() if x.by is p and x.id not in asks and x.id not in _older]
+  words = " and ".join(repr(" ".join(x.split())[:90]) for x in p.words)
+  return "".join([f"Your turn{_clock(p.on)}", f": say() answers {words}" * bool(words), f". You owe {', '.join(owed[:9])}{f' and {len(owed) - 9} more, as asks tells' * (len(owed) > 9)}: {f'answer() ends {_meant()}' if _meant() else 'answer(value, id) ends one'}" * bool(owed), f". What runs: {', '.join(runs)}" * bool(runs), _beside()])
 
 def _heard(turns): return tuple(t[1] for t in turns if t[0][0] == "@" and " to @" not in t[0])
 
@@ -858,7 +843,10 @@ def _unheard(name):
   new = _heard([*history[next((n for n, t in enumerate(history) if t[0] == name), len(history)):], *inbox])
   return tuple(x for x in asks["room"].words if x in new)
 
-def _others(): return "".join(f", and answer(value, {id!r}) answers {id}" for id in asks if id != "room")
+def _can_wake(p):
+  """Whether what runs can wake the agent. An answer of one that waits for its own never comes."""
+  askers = {(one.asker,) for one in asks.values() if one.asker[:1] != "@" and one.asker != me.name}
+  return any(a.by is p and a.id not in asks and not (a.what[0] == "ask" and a.what[1][:1] in askers) for a in calls.values()) or any(t.by is p and t.get_loop().timers for t in running.values())
 
 def _pathed(text):
   if not isinstance(text, Text): raise Refused("write(text) takes the Text that read() gave, as you changed it. A str knows no path: write(path, text)")
@@ -881,7 +869,7 @@ def _print(*x, sep=" ", end=""):
     for old in [k for k in names if k[:7] == "printed" and type(names[k]) is Out and names[k].path == k][:-4]: del names[old]
     return _prints(_shown(names[key], span()))
   if not x or not all(map(stands, x)): return _prints(*x, sep=sep, end=end)
-  if p := asking.get(): p.loud.add(program.get())
+  if p := hearer(asking.get()): p.loud.add(program.get())
 
 _print.__wrapped__, _print.__doc__, print = _prints, _prints.__doc__, _print
 
@@ -893,7 +881,7 @@ await asyncio.gather(*[read(name, span(1, 12)) for name in here.lines if name.st
 def _opens():
   """The setup, while the programs with which each agent begins are not over. They come before all, also before a person: he waited for the same looks before them, and the rest of them takes no time."""
   p = asks.get("setup")
-  begins = _START and p and (any(t[1] in _START and t[0] in running for t in history) or not p.live(running) and p.first_programs[:1] and p.first_programs[0] in (*_START, "answer()"))
+  begins = _START and p and (any(t[1] in _START and t[0] in running for t in history) or not any(t.ask is p for t in running.values()) and p.first_programs[:1] and p.first_programs[0] in (*_START, "answer()"))
   return p if begins else None
 
 def _read_now(p):
@@ -993,7 +981,7 @@ def _created(name, model, given=None, at=()):
   random.seed()
   for k in kits.values():  # each session begins with the same texts, so only its birth says where it and furb keep the folders of its kits
     if at and (folder := k.settings.get("folder", "/"))[0] != "/": k.settings["folder"] = f"{at[folder[0] == 'k']}/{folder}"
-  left = [] if not (begun := asks.get("setup")) else [*(t[1] for t in history if t[0] in begun.live(running)), *(a.what[1][0] for a in calls.values() if a.what[0] == "first_programs"), *begun.first_programs][:-1]  # a copy of one that still begins does the rest itself
+  left = [] if not (begun := asks.get("setup")) else [*(t[1] for t in history if t[0] in [t.id for t in running.values() if t.ask is begun]), *(a.what[1][0] for a in calls.values() if a.what[0] == "first_programs"), *begun.first_programs][:-1]  # a copy of one that still begins does the rest itself
   for k, a in calls.items():
     a.lost = was if was != name else ""
     if names.get(k) is a: del names[k]
@@ -1009,7 +997,7 @@ _offered = []
 
 def members():
   """Who is here, and what each may do."""
-  def told(p): return "is here" if p["here"] else "never came" if p["gone"] is None else f"left {(loop().time() - p['gone']) / 60:.0f} minutes ago"
+  told = lambda p: "is here" if p["here"] else "never came" if p["gone"] is None else f"left {(loop().time() - p['gone']) / 60:.0f} min ago"
   return talk("main", lambda all: "\n".join(f"{p['name']} {told(p)}, and may {p['may']}" + ", as the owner of this machine" * p["owner"] for p in all), look="", people=True)
 
 def allow(who, may):
@@ -1031,13 +1019,13 @@ def _new(p, *what):
 def _nothing(p):
   """How many of the last replies for an ask called nothing, such as `pass` or a comment, since something new came. One that waits on what runs does right."""
   idle = 0 if p.live(calls) or running else p.idle
-  codes = [history[n + 1][1] for n, t in enumerate(history[:-1]) if t[0] == "turn" and t[1].startswith(f"{p.id} is yours") and history[n + 1][0][:5] == "reply"]
+  codes = [history[n + 1][1] for n, t in enumerate(history[:-1]) if t[0] == "turn" and t[1].startswith("Your turn") and history[n + 1][0][:5] == "reply"]
   return next(n for n, code in enumerate([*codes[len(codes) - idle:][::-1], "()"]) if "(" in re.sub("#.*", "", code))
 
 def _task(p):
   """What cannot go on when this ask cannot, or None when only the people can help. An agent that cannot go on with a part asks so by a number of his own. No answer to it is here either, so it is the task for which he was asked."""
   if not re.match(r"\w+ cannot go on: ", next((text for name, text in [*history, *inbox] if name == p.id), "")): return p
-  return next((task for a in calls.values() if a.by and a.what[0] == "ask" and a.what[1][:1] == (p.asker,) and (task := hearer(a.by)) is not p), None)
+  return next((task for a in calls.values() if a.by and a.what[0] == "ask" and a.what[1][:1] == (p.asker,) and (task := asks.get(a.ask.id)) and task is not p), None)
 
 def _stuck(p, idle):
   """A reply that did nothing, or three that brought nothing new, are told to the agent. Two that did nothing, six, three that failed, or one that was refused, are asked of who gave the task: another agent, or the people. What is missing outside, such as a login, is no question: the agent says so as its state, and no model is asked before it is there, somebody speaks to the agent or lets it try again."""
@@ -1047,15 +1035,15 @@ def _stuck(p, idle):
     a.needs, a.made = why, lambda got: setattr(hearer(a.by), "unread", True)
     return True
   nothing = 0 if p.why else _nothing(p)
-  if nothing == 1: to_inbox("idle", f"That reply did nothing, and each reply is paid. Call, answer {p.id}, or answer(Refused(why)).")
+  if nothing == 1: to_inbox("idle", f"That reply did nothing, and each reply is paid. Call, answer what you owe, or answer(Refused(why)).")
   if nothing > 1 or idle > 6 or p.why and (idle > 3 or p.why.startswith("refused")):
-    task = _task(p)
+    task = _task(asking.get())
     asker = "@people" if not task or not task.asker or "@" in task.asker or task.asker == me.name else task.asker
-    task = task or p
+    task = task or asking.get()
     ask('typing.Literal["go on"] | str', f"{task.id if task.id != 'room' else 'I'} cannot go on: {p.why.strip() or ('two replies did nothing' if nothing > 1 else 'six replies brought nothing new')}. What now?", asker)
     p.idle, p.why = 0, ""
     return True
-  if idle == 4: to_inbox("idle", f"Three replies brought nothing new, and nobody reads what you print. {'say() speaks to the room' if p.id == 'room' else f'answer(value) gives who asked what he waits for, and ends {p.id}'}. Or try another way, wait in one program, or answer(Refused(why)).")
+  if idle == 4: to_inbox("idle", f"Three replies brought nothing new, and nobody reads what you print. {'say() speaks to the room' if len(asks) == 1 else 'answer(value) gives who asked what he waits for, and ends his ask'}. Or try another way, wait in one program, or answer(Refused(why)).")
 
 def _set(key, value):
   if key == "machine": me.machine = value
@@ -1124,7 +1112,7 @@ def _source(name, code):
 
 def _fault(x):
   """A fault as you read it: the lines of your programs and of kits that led there, and the place itself, unless furb refused what they asked."""
-  if getattr(x, "filename", "") == (program.get() or None): x.add_note("A reply is one Python program, with no prose" + ", and answer(value) ends your ask" * (asking.get().id != "room"))
+  if getattr(x, "filename", "") == (program.get() or None): x.add_note("A reply is one Python program, with no prose" + ", and answer(value) ends your ask" * (len(asks) > 1))
   told = [traceback.TracebackException.from_exception(x)]
   for one in told:
     own = [f for f in one.stack if f.filename in _yours]
@@ -1295,7 +1283,7 @@ def _offer():
   """Say what can be called as a command, when that changed. Each event ends here, so what waits for its turn looks again."""
   _moved()
   now = [me.name, source, *(getattr(k, "source", k) for k in kits.values())]
-  if now == _offered: return
+  if not me.name or now == _offered: return  # the texts of an agent that nobody made yet change with each kit, and a list for each took 2 MB of every agent
   _offered[:] = now
   def told(kit, k, f):
     """One command. The one that another kit hides has the name of its kit in front, by which each can be called."""

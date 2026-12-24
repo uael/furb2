@@ -252,7 +252,7 @@ AIR, AGAIN = 5, 30  # minutes of rest before an expert looks for his next work, 
 def _rests():
   """Whether nobody waits for this agent and nothing runs for it, also no plan of a person who said that nothing may be done yet."""
   room = asks["room"]
-  return [*asks] == ["room"] and not (room.unread or inbox and room.words or room.live(running) or room.live(calls)) and getattr(me, "plan", None) not in calls.values()
+  return not (room.unread or inbox and room.words or room.live(running) or room.live(calls)) and getattr(me, "plan", None) not in calls.values()
 
 @on("rest", "kit", "created", "set")
 def _is_free(*_):

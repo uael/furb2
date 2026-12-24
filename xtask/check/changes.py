@@ -28,9 +28,9 @@ def above(text): return furb.source.replace("\n# What follows is in no text", f"
 TRIAL = r'''await kit("improve")
 ---''' + ONE + r'''
 await asyncio.gather(
-  one("same", test_on_past, src), one("no python", test_on_past, "def ("), one("other words", test_on_past, other("is yours{", "is yours now{")),
-  one("an ask rests", test_on_past, other('return "rests" if self.id == "room" else "asks"', 'return "rests"')),
-  one("the room is deaf", test_on_past, other("        p.unread, p.now, p.idle, p.why = True, True, 0,", "        p.now, p.idle, p.why = True, 0,")),
+  one("same", test_on_past, src), one("no python", test_on_past, "def ("), one("other words", test_on_past, other("Your turn{", "Your turn now{")),
+  one("an ask rests", test_on_past, other('return "asks" if len(asks) > 1 else "rests"', 'return "rests"')),
+  one("the room is deaf", test_on_past, other("  p.unread, p.now, p.idle, p.why = True, True, 0,", "  p.now, p.idle, p.why = True, 0,")),
   one("a raise", test_on_past, other(LOOP, '  if kind == "message": raise ValueError("planted")\n' + LOOP)),
   one("a loop", test_on_past, other(LOOP, '  while kind == "message": pass\n' + LOOP)),
   one("not created", test_on_past, other(LOOP, '  if kind == "created": raise ValueError("planted")\n' + LOOP)),
@@ -40,8 +40,8 @@ answer(json.dumps(got))'''
 CHANGE = r'''await kit("improve")
 reader = await start_agent("reader")
 ---''' + ONE + r'''
-await one("good", change, other("is yours{", "is yours now{"))
-got.append(["it runs", "is yours now" in furb.source])
+await one("good", change, other("Your turn{", "Your turn now{"))
+got.append(["it runs", "Your turn now" in furb.source])
 BEGINS = '[*left, *me.given.get("first_programs", ())]'
 await one("begins for ever", change, other(BEGINS, "['1'] * 40"))
 await one("begins", change, other(BEGINS, "['1', 'await read(\".\")', 'await bash(\"true\")', '4', *left]"))

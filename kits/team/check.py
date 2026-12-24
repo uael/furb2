@@ -10,7 +10,6 @@ WORDS = {("alone", "paths"): ("['x']", ["x"]), ("expert", "about"): ("agent1", "
 PLANTS = [
   ("the same open lines wake him again and again", "new = [row for row in rows if _same(row) not in left]", "new = rows"),
   ("he takes the lines of another expert", "== _me()] if not said.code", "or True] if not said.code"),
-  ("who owes an answer is given more", 'return [*asks] == ["room"] and not', "return not"),
   ("who waits for a call is given more", "or room.live(running) or room.live(calls))", "or room.live(running))"),
   ("two agents of one part take the same line", "or not _rests() or (await _living(_me()))[:1] != [me.name]: return", "or not _rests(): return"),
   ("an hour with no end is seen by nobody", "< STOOD or any(", "< 9 * STOOD or any("),

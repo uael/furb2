@@ -2,7 +2,7 @@
 
 No model reads it. It holds what makes a sandbox a pure function of its events: time comes with the event, chance comes from the creation,
 a call is named by the row that the log gives it, and an import gives the same text for ever."""
-import ast, asyncio, contextvars, gc, heapq, keyword, warnings, importlib.machinery, importlib.util, json, sys, types
+import ast, asyncio, contextvars, gc, graphlib, heapq, keyword, warnings, importlib.machinery, importlib.util, json, sys, types
 import _furb
 from collections import deque
 import abc, base64, bisect, collections, difflib, csv, copy, dataclasses, datetime, decimal, enum, fnmatch, fractions, functools, glob, hashlib, html, inspect, io, itertools, linecache, math, operator, os, pathlib, random, re, shlex, statistics, string, textwrap, time, tomllib, traceback, typing, urllib.parse, uuid
@@ -176,21 +176,8 @@ def untied():
     if (f := todo.pop()) in waits: continue
     waits[f] = [g for g in getattr(f, "_children", None) or [getattr(f, "_fut_waiter", None)] if g is not None and not g.done()]
     todo += waits[f]
-  by = {f: [] for f in waits}
-  for f, on in waits.items():
-    for g in on: by[g].append(f)
-  ends, left = [f for f, on in waits.items() if not on], {f: len(on) for f, on in waits.items()}
-  while ends:  # what waits for nothing that is in a ring leaves
-    f = ends.pop(); del waits[f]
-    for g in by[f]:
-      left[g] -= 1
-      if not left[g]: ends.append(g)
-  if not waits: return False
-  after = lambda f: next(g for g in waits[f] if g in waits)
-  f = next(iter(waits))
-  for _ in waits: f = after(f)
-  ring = [f]
-  while (f := after(f)) is not ring[0]: ring.append(f)
+  try: return graphlib.TopologicalSorter(waits).prepare()
+  except graphlib.CycleError as x: ring = x.args[1][1:]
   tasks = [t for t in ring if isinstance(t, asyncio.Task)]
   names = [t.id for t in tasks if hasattr(t, "id")]
   t = next((t for t in tasks if getattr(t, "id", None) == loop.runs), tasks[0])
@@ -224,7 +211,7 @@ def back(to, model, stands, given):
     if x.id in furb.calls and x.id not in over: x.cancel()  # nothing runs what its model still writes
   for id in over:
     a = furb.calls.pop(id, None)
-    if id in furb.asks: furb.end(furb.asks[id])
+    furb.asks.pop(id, None)
     if a and not a.by:  # of a kit, whose work goes on: what it looked at is looked at again, and all else could happen twice
       if a.what[0] in ("files", "read") or a.what[0] == "config" and not any(a.what[1][1:]): a.id = send(a.what[0], *a.what[1]); furb.calls[a.id] = a
       else: a.cancel()
@@ -279,7 +266,7 @@ def acting(rows, ran=False):
   if not alone: return rows
   return ["# " + row if row.strip() else "" for row in rows] + ["raise Refused('This reply is a value alone, which does nothing: write Python that acts, such as await bash(command) or answer(value)')"]
 
-def mended(text, to="", ran=False):
+def mended(text, to="", ran=False, id=""):
   """The program of a reply. A model can write words before it or after it. They become comments, and a program that is indented as a whole moves to the left, so each line keeps its number, and in its past it reads programs alone. Words alone are said in the room, where they end its turn, and answer an ask of which no program ran. Once a program ran for an ask they are a fault: a note between two steps once ended the work of hours. A call of a tool becomes a fault that says what to write."""
   rows = text.split("\n")
   aside = lambda part: ["# " + row.strip() if re.match(r"\s*\w", row) else "" for row in part]
@@ -296,11 +283,11 @@ def mended(text, to="", ran=False):
     held = body[:tail]
     if (ran or any(row.strip() and row.lstrip()[0] != "#" for row in held)) and fault(held) is None and prose(body[tail:]): return "\n".join(aside(rows[:head]) + acting(held, ran) + aside(body[tail:]))
   said = re.sub(r"</?[\w:]+[^<>]*>", "", text).strip()  # a tag alone, such as <parameter>, is a call that broke and no words
-  return f"{to}({text.strip()!r})" if said and (to == "say" and speech(rows) or to == "answer" and not ran and final(rows)) else text
+  return f"{to}({text.strip()!r}{id})" if said and (to == "say" and speech(rows) or to == "answer" and not ran and final(rows)) else text
 
 def pieces(text, last=False, p=None, ran=False):
   """The statements at the top of what a model wrote, each with the lines before it, and the rest, which is no whole statement yet. One with a body goes on until a line at the left edge begins another. A fault of form is a piece too, so all that stands before it runs. While words can still become comments, they wait for the end."""
-  rows = re.findall(r".*\n|.+$", mended(text, "say" if p and p.id == "room" else "answer" if p and p.answer_type is str and not p.last else "", ran) if last else text)
+  rows = re.findall(r".*\n|.+$", mended(text, "say" if p and p.id == "room" else "answer" if p and p.answer_type is str and not p.last else "", ran, f", {p.id!r}" if p and len(furb.asks) > 2 and p.id != "room" else "") if last else text)
   bare, end = [row.removesuffix("\n") for row in rows], len(rows)
   while end and (at := fault(bare[:end])): end = next((n for n in range(min(end, at) - 1, 0, -1) if re.match(r"(?!(else|elif|except|finally)\b)[^\s#)\]}]", bare[n])), 0)
   cuts, tree = [0], ast.parse("".join(rows[:end])).body

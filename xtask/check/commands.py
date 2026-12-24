@@ -48,6 +48,7 @@ try:
   ended = ["ends", "" if _got is None else _got if isinstance(_got, str) else repr(_got)]
 except furb.Refused as why: ended = ["refuses", str(why)]
 except Exception as why: ended = ["breaks", repr(why)]
+print("ended")
 """
 
 def begun(texts):

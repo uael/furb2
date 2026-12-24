@@ -56,7 +56,7 @@ def taught(texts, Walk):
     def settle(stop=lambda a: False):
       while found := next(((n, a) for n, a in w.open.items() if a[0] != "reply" and not stop(a)), None): w.give(found[0], "" if found[1][0] == "config" else w.good(found[1][0], found[1][2]))
     for kit in "compact", "learn", "skills":
-      w.kits[kit] = [kit, texts[kit], {"folder": "/kits", "limit": 250_000, "keep": 50_000, "rest": 0, "start": 80_000, "skill": "learn", "minutes": 0}]; w.on.add(kit); w.step("kit", *w.kits[kit]); settle()
+      w.kits[kit] = [kit, texts[kit], {"folder": "/kits", "limit": 250_000, "limits": [], "keep": 50_000, "rest": 0, "start": 80_000, "skill": "learn", "minutes": 0}]; w.on.add(kit); w.step("kit", *w.kits[kit]); settle()
     w.step("ask", "ask9", "int", "work", []); settle()
     asks = lambda a: a[0] == "ask"
     give = lambda code, used=100: (w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, used, {"window": 1_000_000, "keeps": 300}]), settle(asks))
@@ -115,7 +115,7 @@ def steps(texts, Walk):
 
 def once(texts, Walk):
   """The question before a past shrinks names what took the longest, but no wait that a kit made, and the hour begins anew after it."""
-  w = worker(texts, Walk); w.kits["compact"] = ["compact", texts["compact"], {"limit": 250_000, "keep": 50_000, "rest": 0, "start": 80_000}]; w.step("kit", *w.kits["compact"])
+  w = worker(texts, Walk); w.kits["compact"] = ["compact", texts["compact"], {"limit": 250_000, "limits": [], "keep": 50_000, "rest": 0, "start": 80_000}]; w.step("kit", *w.kits["compact"])
   w.kits["waits"] = ["waits", "\"\"\"waits: waits.\"\"\"\n@on('call')\ndef _w(kind, *words):\n  if words[:1] == ('build',): [*names.values()][-1].space.run(bash, 'place')", {}]; w.step("kit", *w.kits["waits"])
   w.step("ask", "ask9", "int", "work", [])
   def work(n, used=100):

@@ -9,9 +9,10 @@ PLANTS = [
   ("any call that ends brings the model back that refuses", 'id.startswith("reply") and not error', "True"),
   ("a person is asked though another model can answer", 'if p.why.startswith("refused"): p.why = ""', "pass"),
   ("a long wait is told to nobody", "    p.unread, p.now, p.asked = True, True, now\n", "    p.asked = now\n"),
-  ("a person who thinks is no reason to wait", ' or a.id.startswith("ask")', ""),
+  ("a person who thinks is no reason to wait", 'any(a.what[0] != "ask" for a in on)', "on"),
+  ("what nobody works on waits as long as the rest", " / (5 if _idle() else 1)", ""),
   ("a wait that is right is asked about for ever", "* 2 ** min(max(p.idle - 1, 0), 3)", ""),
-  ("a program that sleeps for hours is no wait", "if on or any(not one[2].cancelled() for one in loop().timers)", "if on"),
+  ("a program that sleeps for hours is no wait", " or any(not one[2].cancelled() for one in loop().timers)", ""),
   ("a command of minutes holds the work", "  a.by.unread = a.by.now = True\n", "  pass\n"),
   ("a command of a kit is told", "a.kit not in kits and ", ""),
   ("a command is named by the program that a kit put before it", 'getattr(a, "command", a.what[1][0]))[:100]', "a.what[1][0])[:100]"),
@@ -55,6 +56,15 @@ def looks(texts, Walk):
   for program in "await checks()", "bash('npm test')":
     if (at := play(program)[1]) is not None: return f"{program} is looked at after {at} s"
 
+def unworked(texts, Walk):
+  """While a long command runs for one ask, another one that nothing works on is told after a fifth of the time."""
+  w = Walk(texts, ["patience"]); reply = lambda: next((n for n, a in w.open.items() if a[0] == "reply"), None)
+  w.step("ask", "ask9", "int", "work", []); w.give(reply(), ["await bash('long', timeout=7200)", 100])
+  w.step("ask", "ask10", "int", "more", []); w.give(reply(), ["pass", 100]); began = w.now
+  while not reply() and w.clock is not None and w.clock - began < 3600: w.tick()
+  if not reply() or not 170 < w.now - began < 190: return f"what nothing runs for is told after {w.now - began} s"
+  if "Nothing runs for ask10" not in str(w.furb.history): return "it does not say which one"
+
 def person(texts, Walk):
   w = Walk(texts, ["patience"]); w.step("ask", "ask9", "int", "work", [])
   w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await ask(int, 'which?', '@people')", 100])
@@ -91,4 +101,4 @@ def gives_way(texts, Walk):
     [(1, "bash"), (2, "refused: stopped by a safety check [0 codex/a]"), (3, "ends"), (4, None), (5, None)], ["script", "script", "codex/a", "script"]):
     if (seen := play(*events)) != want: return f"after {events} the models that were asked are {seen}"
 
-SCENES = {"a limit moves the work on": gives_way, "a listener": waits, "a person thinks": person, "a command of minutes": looks, "two calls at once": single}
+SCENES = {"a limit moves the work on": gives_way, "a listener": waits, "a person thinks": person, "a command of minutes": looks, "two calls at once": single, "an ask that nothing runs for": unworked}

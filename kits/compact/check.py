@@ -185,7 +185,7 @@ def owes(texts, Walk):
   for n in range(20, 32): w.step("ask", f"ask{n}", "int", f"begin{n} " + "a word " * 3000 + "its end", [])
   w.give(reply(), ["compact()", 130_000])
   if len(asked := [n for n, a in w.open.items() if a[0] == "ask"]) != 1: return f"it asks {[str(w.open[n])[:200] for n in asked]}"
-  [asked] = asked; w.step("ask", asked, *w.open[asked][2][1:])
+  [asked] = asked; w.step("ask", asked, *w.open[asked][2][1:], w.furb.me.name)
   for _ in range(20):
     if any(name == "past" for name, _ in w.furb.history): break
     w.give(reply(), ["answer({'keep': [], 'know': 'in short'}, " + repr(asked) + ")", 130_000])
@@ -287,14 +287,16 @@ def alone(texts, Walk):
   """While an agent is asked what stays no other work of it goes on and makes the past grow, but a person has his answer."""
   w = Walk(texts, ["compact"]); w.step("ask", "ask9", "int", "work", [])
   asked = lambda: next(((n, a[1]) for n, a in w.open.items() if a[0] == "reply"), (None, None))
-  w.give(asked()[0], ["await bash('x')", 400_000, {"window": 1_000_000, "keeps": 300}])
+  w.give(asked()[0], ["a = bash('long')\nawait bash('x')", 400_000, {"window": 1_000_000, "keeps": 300}])
   [(name, (_, _, words))] = [(n, a) for n, a in w.open.items() if a[0] == "ask"]
   w.step("ask", name, *words[1:], w.furb.me.name)
-  for b in [n for n, a in w.open.items() if a[0] == "bash"]: w.give(b, [0, "x"])
+  for b in [n for n, a in w.open.items() if a[0] == "bash" and a[2][0] == "x"]: w.give(b, [0, "x"])
+  w.give(asked()[0], ["b = 1", 100])
+  if asked()[1] != name: return f"the choice waits for a command of other work, and there is asked {asked()}"
   for n in range(3):
     if asked()[1] != name: return f"while the past must shrink there is asked {asked()}"
     w.give(asked()[0], [f"await bash({'abc'[n]!r})", 100])
-    [b] = [n for n, a in w.open.items() if a[0] == "bash"]
+    [b] = [n for n, a in w.open.items() if a[0] == "bash" and a[2][0] != "long"]
     if asked()[0]: return f"it waits for a command, and meanwhile there is asked {asked()}"
     w.give(b, [0, "x"])
   w.give(asked()[0], ["await ask(int, 'to myself')", 100]); [own] = [(n, a[2]) for n, a in w.open.items() if a[0] == "ask" and n != name]
@@ -343,7 +345,7 @@ def fits(texts, Walk):
   w.give(reply(), ["pass", 20_000])
   for n in range(9): w.give(reply(), [f"print('{chr(97 + n)}' * 20_000)", 30_000])
   w.give(reply(), ["await compact()", 100_000])
-  [asked] = [n for n, a in w.open.items() if a[0] == "ask"]; w.step("ask", asked, *w.open[asked][2][1:])
+  [asked] = [n for n, a in w.open.items() if a[0] == "ask"]; w.step("ask", asked, *w.open[asked][2][1:], w.furb.me.name)
   if "30,0" not in w.furb.history[-2][1] and "9,09" not in w.furb.history[-2][1]: return f"the question tells no sizes: {w.furb.history[-2]}"
   w.give(reply(), ["answer({'keep': [t[0] for t in history], 'know': 'in short'})", 100_000])
   stands = w.furb.history + w.furb.inbox; size = 20_000 + sum(len(text) for _, text in stands) / 2.2
@@ -358,7 +360,7 @@ def heavy(texts, Walk):
   w.give(reply(), ["stand('skill big', 'x' * 136_000)", 20_000])
   for n in range(2): w.give(reply(), [f"print('{'ab'[n]}' * 20_000)", 120_000])
   w.give(reply(), ["await compact()", 130_000])
-  [asked] = [n for n, a in w.open.items() if a[0] == "ask"]; w.step("ask", asked, *w.open[asked][2][1:])
+  [asked] = [n for n, a in w.open.items() if a[0] == "ask"]; w.step("ask", asked, *w.open[asked][2][1:], w.furb.me.name)
   w.give(reply(), ["answer({'keep': [t[0] for t in history], 'know': 'in short'})", 130_000])
   held = [name for name, text in w.furb.history if name.startswith("from ") and len(text) > 9000]
   if len(held) != 2: return f"of its last two long parts it keeps {held}"
@@ -373,7 +375,7 @@ def begins(texts, Walk):
     w.step("ask", "ask9", "int", "work", []); reply(code, 20_000)
     for one in "ab": reply(f"print('{one}' * 20_000)", 100_000)
     reply("await compact()", 110_000)
-    [asked] = [n for n, a in w.open.items() if a[0] == "ask"]; w.step("ask", asked, *w.open[asked][2][1:])
+    [asked] = [n for n, a in w.open.items() if a[0] == "ask"]; w.step("ask", asked, *w.open[asked][2][1:], w.furb.me.name)
     more = ", 'skills_off': []" * ("skill" in code); reply(f"answer({{'keep': [t[0] for t in history], 'know': 'in short'{more}}})", 130_000)
     turns = w.furb.history + w.furb.inbox; names = [name for name, _ in turns]
     held, size = [name for name, text in turns if name.startswith("from ") and len(text) > 9000], w.furb.me.base + sum(len(text) / (3.1 if name in stays else 2.2) for name, text in turns)

@@ -534,7 +534,7 @@ async def _replanned(r, who):
   for name in those:
     if name == me.name:
       to_inbox(r["id"], text)
-      p = next((p for k, p in asks.items() if k != "room" and not p.who and any(t[0] == k and (re.search(rf"\b{r['id']}\b", t[1]) or all(one in _flat(t[1]) for one in _parts(r["words"]))) for t in history + inbox)), asks["room"])
+      p = asks["room"]
       p.unread, p.now, p.idle, p.why = True, True, 0, ""
     elif name in living:
       try: await talk(name, say=text, about=r["id"])

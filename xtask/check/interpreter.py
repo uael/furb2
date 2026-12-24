@@ -162,7 +162,7 @@ def walks(program, base):
     word = staticmethod(lambda text: text)
   orders.Walk = Both; hook, sys.unraisablehook = sys.unraisablehook, lambda *_: None  # words of a walk that is over
   seen = [orders.walk(orders.TEXTS, "interpreter", n)[0] for n in range(WALKS)]; steps, kinds = Pair.steps, len(Both.snapshots)
-  Both.snapshots, Both.word = {}, staticmethod(lambda text: text.replace("is yours", "is thine"))
+  Both.snapshots, Both.word = {}, staticmethod(lambda text: text.replace("Your turn", "Thy turn"))
   other = [orders.walk(orders.TEXTS, "interpreter", n)[0] for n in range(2)]; sys.unraisablehook = hook
   bad = [x for x in seen if x]
   law("walks", not bad and kinds > 1, f"{len(bad)} of {WALKS} walks differ, the first: {bad[0][:1200]}" if bad else f"{WALKS} walks on {kinds} snapshots, each with other kits, {steps} steps, each answer the same bytes",

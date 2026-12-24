@@ -42,7 +42,9 @@ def play(folder):
   if sky == "hang": return time.sleep(600)
   rows = [json.loads(row)["message"] for row in open(words[words.index("--resume") + 1])] if "--resume" in words else []
   said = "\n\n".join(part["text"] for one in [*rows, json.loads(sys.stdin.read())["message"]] if one["role"] == "user" for part in one["content"])
-  whose = re.findall(r"^#turn\n(\S+) is yours", said, re.M)[-1]
+  turn = re.findall(r"^#turn\n(Your turn.*)", said, re.M)[-1]
+  owed, runs = re.search(r"You owe ([\w, ]+?)(?: and \d+ more[^:]*)?: answer", turn), re.findall(r" of (ask\d+) \(", turn)
+  whose = next((id for id in reversed(owed[1].split(", ")) if id not in runs), owed[1].split(", ")[-1]) if owed else "nothing"
   item = re.search(rf"^#{re.escape(whose)}\nitem (\d+)$", said, re.M)
   # The count and its command are one statement, so a reply that is lost between two statements never counts a line that it did not write.
   code = f"""at = {item[1]}

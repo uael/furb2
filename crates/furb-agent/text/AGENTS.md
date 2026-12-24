@@ -17,7 +17,7 @@ Each line here is paid at each reply of each agent of everybody who uses furb. L
 - What stands before the ask of an agent is the same for all that begin there: one number of a row, one name or one time in it costs each 15,000 to 38,000 tokens. `breaks.py alike` holds it.
 - A new form of what an agent writes and Rust reads lands in three steps: the program takes both, the texts change, the program refuses the old one by the new one.
 - The text of the engine and of the kits that are on for all lands together, since each open agent pays its whole past again for it.
-- Two branches that add to `orders.py` conflict: put a fault right below its scene by `PLANTS += [..]`, and give the clone `xtask/check/orders.py merge=union` in the file that `git rev-parse --git-path info/attributes` names. After such a merge drop the older form of a row and a scene that stands twice.
+- Two branches that add to `orders.py` conflict: put a fault right below its scene by `PLANTS += [..]`, and give the clone `xtask/check/orders.py merge=union` in the file that `git rev-parse --git-path info/attributes` names. After such a merge drop the older form of a row and a scene that stands twice. It doubles a changed line of code as well: one answer was given twice, and every kit was red with a `KeyError`. So read `git diff MAIN -- xtask/check/orders.py` after each merge.
 
 ## A scene of `orders.py`
 
