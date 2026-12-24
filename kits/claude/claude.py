@@ -206,6 +206,8 @@ class Reply:
       whole, self.kept = whole[:line], whole[line:] + self.kept  # it is judged once it is whole
     at, instead, self.over = ends(whole, len(self.text))
     piece = whole[len(self.text):at] + instead
+    if last and (self.text + piece).strip() and not (self.text + piece).endswith('\n'):
+      piece += '\n'  # furb runs a statement once its line has ended, and this program goes on for seconds after the last word of Claude
     if piece:
       self.sent, self.text = True, self.text + piece
       say(text=piece)
@@ -302,11 +304,11 @@ def listen(child, reply, settings, told, begun, none=lambda why, then, until: No
           words = {'max_tokens': 'longer than Claude may write', 'refusal': 'stopped by a safety check of Claude, and the same words would be stopped again. Say it in another way, go back before them with /rewind, or take another model with /model'}
           raise Fault('too much' if why == 'max_tokens' else 'refused', words.get(why, str(why)))
         whole = True
+        reply.add('', last=True)
         threading.Thread(target=lambda: time.sleep(5) or child.kill(), daemon=True).start()  # only its last words are still to come
   if not whole:
     with open(child.errors) as file:
       raise fault(file.read().strip()[-500:])
-  reply.add('', last=True)
   return dict(spent(used, window, usd), **{'made_up': reply.over} if reply.over else {}), thought
 
 

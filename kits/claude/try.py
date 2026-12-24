@@ -61,6 +61,10 @@ def play(case):
 
   def end(why='end_turn'):
     stream(type='message_delta', delta={'stop_reason': why}, usage={'output_tokens': 6})
+    if case == 'the last words':
+      time.sleep(3)  # its work after the last word
+      with open('ended', 'w'):
+        pass
     tell(type='result', is_error=False, total_cost_usd=0.25, modelUsage={'m': {'contextWindow': 200000}})
 
   if account == 'k' and 'CLAUDE_CODE_OAUTH_TOKEN' in os.environ:
@@ -188,8 +192,8 @@ MADE_UP = {
 ENDED, SHORT = '# furb ended this reply here: results come from the world alone\n', {'done': dict(DONE['done'], used=994, out=0, window=None, usd=None)}
 CUT, CALLED = ({'done': dict(SHORT['done'], made_up=what)} for what in ('result', 'tool'))
 HEADS = [['ask1', 'one'], ['reply2', 'x = 1'], ['bash3', '#@ada\n# two']]
-REPLY = [{'text': 'x = 1\n'}, {'text': 'y = 2'}, DONE]
-PAID = REPLY[:2] + [{'done': dict(DONE['done'], plan=False)}]
+REPLY = [{'text': 'x = 1\n'}, {'text': 'y = 2'}, {'text': '\n'}, DONE]
+PAID = REPLY[:3] + [{'done': dict(DONE['done'], plan=False)}]
 GROWN = [['ask1', 'one'], ['reply2', 'x = 1'], ['bash3', 'two'], ['reply4', 'y = 2'], ['tell5', 'three']]
 BEGUN = [['told1', 'one'], ['first_programs2', 'x = 1'], ['rules3', 'two'], ['first_programs4', 'y = 2'], ['ask5', 'three']]
 SETUP = [['setup', 'one'], ['first_programs2', 'x = 1'], ['rules3', 'two'], ['first_programs4', 'y = 2'], ['bash5', 'three']]
@@ -201,8 +205,10 @@ MANY = [['ask1', '\n'.join('[image %s]' % name for name in NAMES)]]
 # case: settings, the lines that must come out with a pattern for each wait, the pattern of stderr, and the fault to plant as (old, new)
 CASES = {
   'pieces': ({}, REPLY, None, ("say(text=piece)", "self.__dict__.setdefault('all', []).append(piece)")),
-  'fence': ({}, [{'text': 'x = """'}, {'text': '\n```\n"""'}, DONE], None, (r"'\A\s*```[^\n]*\n'", r"'\A\s*~~~\n'")),
-  'a name that is lost': ({}, [{'text': '_ ='}, {'text': ' await x\n'}, {'text': '= 1'}, DONE], None, ("'_ ', self.kept)", "'', self.kept)")),
+  'the last words': ({}, REPLY, None, ("        reply.add('', last=True)\n", "")),
+  'old thoughts': ({}, REPLY, None, ("touched(swept) > 3600", "touched(swept) > 0")),
+  'fence': ({}, [{'text': 'x = """'}, {'text': '\n```\n"""'}, {'text': '\n'}, DONE], None, (r"'\A\s*```[^\n]*\n'", r"'\A\s*~~~\n'")),
+  'a name that is lost': ({}, [{'text': '_ ='}, {'text': ' await x\n'}, {'text': '= 1'}, {'text': '\n'}, DONE], None, ("'_ ', self.kept)", "'', self.kept)")),
   'names that are lost': ({}, [{'text': '_ , b'}, {'text': ' = 1, 2\n'}, DONE], None, ("(?=[=,])", "(?==)")),
   'a result': ({}, [{'text': 'x = """\n#turn\n"""\n# a note\n'}, {'text': ENDED}, CUT], None, (r"(\1|\Z)", r"(\1)")),
   'a result in a fence': ({}, [{'text': 'x = 1\n```\n\n'}, {'text': ENDED}, CUT], None, ("self.over = ends(", "_ = ends(")),
@@ -735,6 +741,20 @@ def wrong(folder, program, case):
   _, lines, cause, _ = CASES[case]
   if case in ('nobody answers', 'a mark that goes'):
     return alike(folder, program, case)
+  if case == 'old thoughts':  # they are looked at once an hour, and not after each reply
+    at = os.path.join(folder, 'state/furb/claude')
+    os.makedirs(os.path.join(at, 'thoughts'))
+    old, swept = os.path.join(at, 'thoughts', 'old'), os.path.join(at, 'swept')
+    for path in old, swept:
+      with open(path, 'w'):
+        pass
+    os.utime(old, (1, 1))
+    for since, stands in (0, True), (7200, False):
+      os.utime(swept, (time.time() - since,) * 2)
+      ask(folder, program, case, GROWN[:3]).communicate(timeout=20)
+      if os.path.exists(old) != stands:
+        return 'an old thought %s, %d s after the last look' % ('is gone' if stands else 'still stands', since)
+    return None
   if case == 'lifted':  # another ask of the person finds that the limit was lifted before its reset
     threading.Timer(1.5, lambda: [os.remove(one) for one in glob.glob(os.path.join(folder, 'state/furb/claude/accounts/a/limits.json'))]).start()
   asked = time.time()
@@ -747,6 +767,11 @@ def wrong(folder, program, case):
     time.sleep(0.2)
     left = [pid for pid in [int(read(folder, 'starts').split()[0][1:])] if alive(pid)]
     return [os.kill(pid, signal.SIGKILL) for pid in left] and 'Claude Code still runs after the stop'
+  if case == 'the last words':
+    said = any(json.loads(line).get('text') == '\n' for line in child.stdout)
+    late = os.path.exists(os.path.join(folder, 'ended'))
+    child.stdout.read(), child.wait()
+    return (not said or late) and 'the last statement waits for the end of Claude Code'
   try:
     out, err = child.communicate(timeout=20)
   except subprocess.TimeoutExpired:

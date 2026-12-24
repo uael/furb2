@@ -445,7 +445,11 @@ class Accounts:
     since and os.utime(self.marks[-1], (since, since))
     if thought:
       save(os.path.join(STATE, 'thoughts', os.path.basename(self.marks[-1])), json.dumps(thought))
-    for one in glob.glob(os.path.join(STATE, 'held', '*')) + glob.glob(os.path.join(STATE, 'thoughts', '*')):
+    swept, old = os.path.join(STATE, 'swept'), glob.glob(os.path.join(STATE, 'held', '*'))
+    if time.time() - touched(swept) > 3600:  # a month leaves 45,000 thoughts: to look at each took 2 to 4 s on a busy machine, and the agent waits for the end of this program
+      save(swept, '')
+      old += glob.glob(os.path.join(STATE, 'thoughts', '*'))
+    for one in old:
       try:
         if time.time() - os.path.getmtime(one) > (KEEPS if 'held' in one[len(STATE):] else 30 * 86400):
           os.remove(one)

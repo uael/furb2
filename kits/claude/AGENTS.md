@@ -13,6 +13,8 @@ What holds for each provider of models stands in the skill `design-providers`.
 
 ## Its files and its tries
 
+- **The last words of a reply go at `message_delta`, with a line end** (90): furb runs a statement once its line has ended, and `result`, the work after it and the end of two processes took 2 to 5 s more on a busy machine, so a reply of one `say()` waited for all of them. To run the last line at `done` (30) saves nothing, since that comes as late. A last statement with a body still waits.
+- After its last line the program holds up its agent, which hears of the end with the end of the process. So what it tidies there is little: `thoughts`, 45,000 files after a month, is looked at once an hour, by the time of `swept`.
 - A limit is told by its words alone, in `CLASSES` (90): a busy host and an account with no money left have the same status, 429.
 - In `limits.json` the time in `until` is at most half an hour on, since a full account is tried again so soon. When it really opens stands in `windows`: show that one to a person.
 - Each build that runs shares these files, the half written one of this tree too. So a new form gets a file of a new name, as `payer.json` beside `who.json`.
