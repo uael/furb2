@@ -23,7 +23,7 @@ class Session:
     self.program.write_text(text)
     ssh = at / "bin/ssh"; ssh.write_text(SSH); ssh.chmod(0o755)
     (self.agent / "words.jsonl").write_text("a word\n"); (self.agent / "pages").write_text("large")
-    for name in "folder", "people.json", "build.json": (self.agent.parent / name).write_text(name)
+    for name in "folder", "people.json", "build.json", "named.person", "archived", "lock": (self.agent.parent / name).write_text(name)
     self.db = sqlite3.connect(self.agent / "log"); self.db.execute("pragma journal_mode = wal"); self.db.execute("create table log(said)")
     self.adds("first")
 
@@ -48,7 +48,7 @@ def whole(s, to, below):
   s.adds("second")
   assert s.runs(to) == (0, "") and s.holds(below) == ["first", "second"], "the next copy lacks the new row"
   names = {str(one.relative_to(below / "s1")) for one in (below / "s1").rglob("*")}
-  assert names == {"main", "main/log", "main/words.jsonl", "folder", "people.json"}, f"the copy holds {sorted(names)}"
+  assert names == {"main", "main/log", "main/words.jsonl", "folder", "people.json", "named.person", "archived"}, f"the copy holds {sorted(names)}"
   assert (below / "s1").stat().st_mode & 0o077 == 0, "others can read the copy"
   assert not [*(s.agent / "tmp").iterdir()], "something of the copy stays behind"
 
@@ -69,6 +69,25 @@ def gone(s):
   assert s.runs(away) == (0, f"This session is copied to {away} again."), "nobody reads that it is copied again"
   assert "main 0 minutes old" in s.runs(away, "--say")[1], "/copies says no age"
 
+def itself(s):
+  """The folder of the sessions as the place of the copies: it would take the log away under the daemon."""
+  before = (s.agent / "log").stat().st_ino
+  code, told = s.runs(s.agent.parent.parent)
+  assert code == 3 and "Take another one" in told and (s.agent / "log").stat().st_ino == before, f"a copy over the session itself gives {code, told}"
+
+def itself_far(s):
+  (s.there / "s1").mkdir(); (s.there / "s1/lock").write_text("")
+  code, told = s.runs("home:.")
+  assert code == 3 and "Take another one" in told and not (s.there / "s1/main").exists(), f"a copy over a session of another machine gives {code, told}"
+
+def another(s):
+  """Another place holds nothing yet, whatever stands at the one before."""
+  assert s.runs(s.there) == (0, "")
+  empty = s.at / "empty"; empty.mkdir()
+  told = s.runs(empty, "--say")[1]
+  assert "nothing yet" in told, f"/copies says of an empty disk: {told}"
+  assert "main 0 minutes old" in s.runs(s.there, "--say")[1], "a look at another place takes away what is known of this one"
+
 def refuses(s):
   code, told = s.runs("nowhere:furb")
   assert code == 3 and "Could not resolve hostname" in told, f"a machine that is gone gives {code, told}"
@@ -79,6 +98,9 @@ CASES = {
   folder: ("a copy of the file alone", "old.backup(to)", "to.close(); shutil.copyfile(source, new); to = sqlite3.connect(str(new))"),
   machine: ("what it lays beside is left there", "finally: shutil.rmtree(stage, ignore_errors=True)", "finally: pass"),
   gone: ("each try tells the fault", "if why and why not in was:", "if why:"),
+  itself: ("a copy goes over the session itself", 'if (folder / SESSION.name / "lock").exists():', "if False:"),
+  itself_far: ("a copy goes over a session of another machine", "[ -e {SESSION.name}/lock ]", "false"),
+  another: ("the time of another place counts", "one[2:] == [to] and ", ""),
   refuses: ("a folder there takes each sign", 'if re.search(r"[^\\w.@%+~/-]", path):', "if False:"),
 }
 
