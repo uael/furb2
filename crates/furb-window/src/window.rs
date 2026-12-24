@@ -33,6 +33,8 @@ const WATCH: f64 = 0.25;
 const PAUSE: f64 = 0.1;
 /// How long the pointer rests on a thing before its widgets hear of it.
 const REST: f64 = 0.35;
+/// The seconds between two pictures of what moves by itself.
+const PICTURE: f64 = 1.0 / 30.0;
 /// How long he did nothing before the widgets are copied for the next window, since that takes as long as some frames.
 const REMEMBERS: f64 = 3.0;
 /// How long two presses in one place count as one of two.
@@ -183,6 +185,8 @@ struct Window<'a> {
   news: Option<f64>,
   /// The pointer changed what a frame shows, and no widget has to run for it.
   redraw: bool,
+  /// When what moves by itself, such as a light over a word, is drawn next.
+  picture: f64,
   slot: Slot,
   memory: Memory,
   /// What closed windows kept, until the widgets here saw it.
@@ -283,7 +287,7 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let (build, stands) = (built(&program), fs::canonicalize(&program).map_err(Fault::at(&program))?);
   let mut window = Window {
     here, interpreter, sandbox, texts: all, config, memory, stamps, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: String::new(), due: f64::INFINITY,
-    next, faults: 0, failed: 0.0, held: None, presses: (0, (0, 0), 0.0), pointer: Pointer::default(), paper: None, later: None, news: None, redraw: false, slot, others, sent,
+    next, faults: 0, failed: 0.0, held: None, presses: (0, (0, 0), 0.0), pointer: Pointer::default(), paper: None, later: None, news: None, redraw: false, picture: 0.0, slot, others, sent,
     shut: BTreeMap::new(), goes: Goes::On, taken, programs: BTreeMap::new(), hands: Hands::Free, touched: 0.0, program, build, shipped, stands, tried: None, proves: String::new(), newer: Newer::Out,
   };
   let done = window.begin(&to_raw_value(&old)?, made).and_then(|()| window.live()).and_then(|()| window.leaves());
@@ -408,7 +412,9 @@ impl Window<'_> {
         }
         self.step(acting, &mut typed, arena)?;
       }
-      if mem::take(&mut self.redraw) {
+      self.painter.time = self::now();
+      if mem::take(&mut self.redraw) || self.painter.lives() && self.picture <= self.painter.time {
+        self.picture = self.painter.time + PICTURE;
         self.term.write(self.painter.again())?;
       }
       // A second of what the session says went through the widgets, so this build can show it.
@@ -426,7 +432,7 @@ impl Window<'_> {
 
   /// Wait for a key, for the session or for the next moment at which something is due. It says whether a person did something.
   fn wait(&mut self, now: f64, typed: &mut Events, arena: &Bump) -> Result<bool> {
-    let times = [self.clock, self.news, self.pointer.still, self.link.due(), self.later.as_ref().map(|(_, at)| *at), self.term.halves().then_some(now + ESCAPE), (!self.next.0.is_empty()).then_some(now), Some(self.due)];
+    let times = [self.clock, self.news, self.pointer.still, self.link.due(), self.later.as_ref().map(|(_, at)| *at), self.term.halves().then_some(now + ESCAPE), (!self.next.0.is_empty()).then_some(now), self.painter.lives().then_some(self.picture), Some(self.due)];
     let due = times.into_iter().flatten().fold(self.watch, f64::min);
     let most = Timespec::try_from(Duration::from_secs_f64((due - now).clamp(0.0, 1.0))).map_err(|why| Fault(why.to_string()))?;
     let mut all = bumpalo::vec![in arena; PollFd::new(self.term.stdin(), if self.hands == Hands::Wait { PollFlags::empty() } else { PollFlags::IN })];
@@ -777,6 +783,8 @@ impl Window<'_> {
     if tree == "null" {
       return Ok(());
     }
+    self.painter.time = now();
+    self.picture = self.painter.time + PICTURE;
     self.term.write(self.painter.frame(Tree::of(tree, arena)?, self.size, arena)?)?;
     self.news = self.painter.tells().then(|| now() + STILL);
     if self.painter.moved() {

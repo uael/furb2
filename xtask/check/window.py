@@ -687,15 +687,18 @@ def palette(w):
 
 
 def side(w):
-  """The list beside the room says who works, who asks, who waits for another one and who rests: only what runs has a sign that turns. A press on an agent shows its work, a message goes to it, and esc goes back."""
+  """The list beside the room says who works, who asks, who waits for another one and who rests: a light goes over what runs, and over nothing else. A press on an agent shows its work, a message goes to it, and esc goes back."""
   w.resize(130, 34)
   w.until("to main +script")
   w.type("go\r"); w.until("review asks"); w.until("tests +sleep 66 .*\\ds"); w.until("docs +(now|\\d+[ms])")
   w.until("main +waits for tests"); w.until("Agents +1 works"); w.rest(0.3)  # who only waits for another one, or for a person, does not work
-  signs_ = {name: bool(re.search(rf"[\u2801-\u28ff] +{name}\b", w.text())) for name in ("main", "review", "tests", "docs")}
-  assert [name for name, on in signs_.items() if on] == ["tests"], f"at work seem {signs_}"
   rows = {name: next(n for n, line in enumerate(w.text().split("\n"), 1) if re.search(rf"^. ?. {name}\b", line[97:])) for name in ("main", "review", "tests", "docs")}
   assert [*rows.values()] == sorted(rows.values()), rows
+  inks = {name: set() for name in rows}
+  for _ in range(30):
+    w.read(0.05)
+    for name, n in rows.items(): inks[name].add(tuple(w.screen.buffer[n - 1][x].fg for x in range(97, 130)))
+  assert [name for name, seen in inks.items() if len(seen) > 3] == ["tests"], f"the light goes over {({name: len(seen) for name, seen in inks.items()})}"
   w.rest(0.6)  # no frame is half read then
   x, y = w.find("(?<=^    )Three of them")  # its program shows the same words while it runs
   w.drag((x, y), (125, y)); w.rest(0.4)

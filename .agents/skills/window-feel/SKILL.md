@@ -87,13 +87,14 @@ Motion tells that something works or that something changed for him. A window wi
 
 | It says | It looks like | Its measure |
 |---|---|---|
-| this works now | a light goes over the letters of the word of the work, from the left with a soft tail, then the word is bright and fades back | 0.9 s over the word, 0.5 s to rest, again after 2.4 s |
+| this works now | a light goes softly over the word of the work and back, and its way says the kind: from end to end for what runs, from the middle outward for thought, letter after letter for what is written, the whole word at once for a wait | 2.2 s there and back, slow at both ends, with no pause and no jump |
 | this line runs | its number turns into the spinner of its kind, and its ground is lit | one cell, 10 frames a second |
 | this began to need you | its ground rises in its hue once and falls back | 1.4 s, once, never again for the same thing |
 | this takes time | the seconds count | from the first second on, in a column that does not move |
 | he thinks | his last words pass in one row | at most 10 times a second, no row more |
 | he dictates | small bars move with the loudness of his voice from the first moment that the bar is held, and lie flat when nothing is heard | no row moves |
 
+- Each word that says what goes on now glows, in each place: `shine(word)`. A spinner stands only where a line of a program or one command runs, in the place of its number or its sign. The window draws both from the clock, thirty and eight times a second, so nothing else runs for them.
 - Ease the light in and out. A hard spot that jumps from letter to letter looks cheap.
 - Motion changes ink and ground. It never moves a row, never changes a width and never delays a key.
 - Text goes up, and only when something comes at the end. While he reads further up, nothing that comes moves his rows: a mark says that there is more below.

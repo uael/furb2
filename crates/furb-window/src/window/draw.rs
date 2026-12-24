@@ -3,7 +3,7 @@
 use crate::{List, tree::Tree};
 use bumpalo::Bump;
 use indexmap::IndexSet;
-use std::{collections::HashMap, fmt::Write as _, hash::{DefaultHasher, Hash as _, Hasher as _}, iter::{once, repeat_n}, mem, ops::Range};
+use std::{array, collections::HashMap, f64::consts::{PI, TAU}, fmt::Write as _, hash::{DefaultHasher, Hash as _, Hasher as _}, iter::{once, repeat_n}, mem, ops::Range};
 use unicode_segmentation::UnicodeSegmentation as _;
 use unicode_width::UnicodeWidthStr as _;
 
@@ -14,8 +14,20 @@ const ASIDE: u16 = 128;
 /// The text of a row goes on in the next one: in the same word, or after a space.
 const ON: u16 = 256;
 const SPACED: u16 = 512;
+/// A light goes over these cells, drawn from the clock with no step of the widgets. The two bits beside it say how it goes, and one more that a spinner turns there.
+const GLOW: u16 = 1024;
+const OPENS: u16 = 2048;
+const FILLS: u16 = 4096;
+const TURNS: u16 = 8192;
+/// What a spinner shows, one after the other, eight in a second.
+const SPINNER: [char; 10] = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+/// The seconds of a light from one end to the other and back.
+const ROUND: f64 = 2.2;
 /// Each word of a style with its mark and with what a terminal calls it, if it shows.
-const MARKS: [(&str, u16, u8); 7] = [("bold", 1, 1), ("dimmed", 2, 2), ("italic", 4, 3), ("under", 8, 4), ("strike", 16, 9), ("reverse", 32, 7), ("aside", ASIDE, 0)];
+const MARKS: [(&str, u16, u8); 12] = [
+  ("bold", 1, 1), ("dimmed", 2, 2), ("italic", 4, 3), ("under", 8, 4), ("strike", 16, 9), ("reverse", 32, 7), ("aside", ASIDE, 0),
+  ("glow", GLOW, 0), ("glow-opens", GLOW | OPENS, 0), ("glow-fills", GLOW | FILLS, 0), ("glow-breathes", GLOW | OPENS | FILLS, 0), ("turns", TURNS, 0),
+];
 const NEWLINE: u32 = 10;
 const SPACE: u32 = 32;
 /// The bar beside the feed. It stands beside empty rows of a text too, so it says nothing of what a row is.
@@ -81,6 +93,9 @@ pub(crate) struct Painter {
   /// The name under the pointer.
   over: String,
   drag: Option<Drag>,
+  /// The cells of the last frame that change by themselves, each run of them in one row, and the moment for which they are drawn.
+  alive: Vec<Range<usize>>,
+  pub(crate) time: f64,
 }
 
 /// A row of an item by the number of the item, or a row of the screen by 0.
@@ -149,6 +164,32 @@ impl Style {
     }
     to.push('m');
   }
+}
+
+/// How bright the light stands on the middle of a cell, from 0 to 1, in a run of `wide` cells at a moment. Each way goes there and back with no jump, slow at both ends.
+fn lit(marks: u16, at: f64, wide: f64, time: f64) -> f64 {
+  let turn = 0.5 - 0.5 * (time / ROUND * TAU).cos();
+  let half = (wide / 3.0).clamp(2.5, 8.0);
+  let soft = |far: f64| 0.5 + 0.5 * (far.clamp(0.0, 1.0) * PI).cos();
+  match marks & (OPENS | FILLS) {
+    // over the word and back
+    0 => soft((at - turn * wide).abs() / half),
+    // from the middle to both ends and back
+    OPENS => soft(((at - wide / 2.0).abs() - turn * wide / 2.0).abs() / half),
+    // letter after letter until all of them are bright, and back
+    FILLS => soft((at - turn * (wide + half)) / half + 1.0),
+    // the whole of it at once
+    _ => turn,
+  }
+}
+
+/// A color on its way to another one, `part` of 1.
+#[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "what lies between two bytes is a byte")]
+fn mix(from: u32, to: u32, part: f64) -> u32 {
+  let [_, a @ ..] = from.to_be_bytes().map(f64::from);
+  let [_, b @ ..] = to.to_be_bytes().map(f64::from);
+  let [red, green, blue] = array::from_fn(|at| a.get(at).zip(b.get(at)).map_or(0, |(a, b)| (a + (b - a) * part).round() as u8));
+  u32::from_be_bytes([1, red, green, blue])
 }
 
 fn span(line: &[Cell]) -> usize {
@@ -505,15 +546,53 @@ impl Painter {
       base.chunks_mut(wide.max(1)).skip(y).zip(&lines).for_each(|(row, line)| lay(row, line, x));
     }
     self.base = base;
+    self.alive.clear();
+    for (y, row) in self.base.chunks(wide.max(1)).enumerate() {
+      let kind = |cell: &Cell| cell.style.marks & (GLOW | OPENS | FILLS | TURNS);
+      let mut at = y * wide;
+      for run in row.chunk_by(|one, two| kind(one) == kind(two)) {
+        if run.first().is_some_and(|cell| kind(cell) != 0) {
+          self.alive.push(at..at + run.len());
+        }
+        at += run.len();
+      }
+    }
     self.meet();
     Ok(self.again())
   }
 
-  /// The text for what the pointer changed alone. No widget of the window runs for it.
+  /// Whether the last frame holds something that moves with no word of the widgets.
+  pub(crate) fn lives(&self) -> bool {
+    !self.alive.is_empty()
+  }
+
+  /// Draw what moves by itself as it stands at this moment.
+  #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_precision_loss, reason = "a time after 1970 and the cells of one row stand far inside of each type")]
+  fn moves(&self, new: &mut [Cell]) {
+    let (light, dim) = (self.look("lit").ink, self.look("dim").ink);
+    let turned = SPINNER.get((self.time * 8.0) as usize % SPINNER.len()).copied().unwrap_or(' ');
+    for run in &self.alive {
+      let cells = new.get_mut(run.clone()).unwrap_or_default();
+      let wide = cells.len() as f64;
+      for (at, cell) in cells.iter_mut().enumerate() {
+        let marks = cell.style.marks;
+        if marks & TURNS != 0 && SPINNER.iter().any(|one| u32::from(*one) == cell.glyph) {
+          cell.glyph = u32::from(turned);
+        }
+        if marks & GLOW != 0 {
+          let ink = if cell.style.ink == 0 { dim } else { cell.style.ink };
+          cell.style.ink = mix(ink, light, lit(marks, at as f64 + 0.5, wide, self.time));
+        }
+      }
+    }
+  }
+
+  /// The text for what the pointer or the time changed alone. No widget of the window runs for it.
   pub(crate) fn again(&mut self) -> &str {
     let (mark, over, accent) = (self.look("mark"), self.look("over"), self.look("accent").ink);
     let mut new = mem::take(&mut self.new);
     new.clone_from(&self.base);
+    self.moves(&mut new);
     if !still(&self.over) {
       for cell in new.iter_mut().filter(|cell| self.named(cell.on) == self.over) {
         cell.style = if cell.glyph == BAR { Style { ink: accent, ..cell.style } } else { cell.style.with(over) };
@@ -913,14 +992,10 @@ impl<'a> Frame<'_, 'a> {
       while at >= until && let Some(piece) = code.next() {
         (until, style) = (until + piece.at(0).size(), self.painter.look(piece.at(1).text()));
       }
-      if here && sign.ends_with('\n') {
-        cells.push(mark);
-      }
+      cells.extend((here && sign.ends_with('\n')).then_some(mark));
       let new = cells.len();
       self.push(&mut cells, sign, style);
-      if here && let Some(cell) = cells.get_mut(new) {
-        cell.style.marks |= CARET;
-      }
+      cells.iter_mut().skip(new).take(usize::from(here)).for_each(|cell| cell.style.marks |= CARET);
       places.resize(cells.len(), at);
       at += many;
     }
@@ -955,12 +1030,8 @@ impl<'a> Frame<'_, 'a> {
         let to = if here < row.end { places.get(here).copied().unwrap_or(end) } else { end };
         let chip = if x >= edge && here < row.end { ink(to) } else { None };
         cell.on = self.painter.name(text!(self.arena, "caret {}", chip.map_or(to, |one| one.at(0).size())));
-        if let Some(one) = chip {
-          cell.style = cell.style.with(self.painter.look(one.at(2).text()));
-        }
-        if x >= edge && here < row.end && picked.contains(&to) {
-          cell.style = cell.style.with(mark);
-        }
+        let over = [chip.map(|one| self.painter.look(one.at(2).text())), (x >= edge && here < row.end && picked.contains(&to)).then_some(mark)];
+        cell.style = over.into_iter().flatten().fold(cell.style, Style::with);
       }
       lines.push(line);
     }
@@ -1035,6 +1106,31 @@ mod tests {
     let (painter, rows) = drawn(&json!(["e", {"most": 2, "code": [[3, "#ff0000"], [3, ""], [5, "#ff0000"], [0, ""]]}, "def é 12 45!", 12]), 7, 2);
     assert_eq!(rows, ["def é", "12 45!"]);
     assert_eq!(painter.base.iter().map(|cell| if cell.style.ink == 0 { '.' } else { 'x' }).collect::<String>(), "xxx....xxxxx..");
+  }
+
+  #[test]
+  fn a_light_goes_over_a_word_and_back_with_no_step_of_the_widgets() {
+    let at = |style: &str, part: f64| {
+      let mut painter = Painter { theme: HashMap::from([("lit".to_owned(), Style::word("#ffffff"))]), time: ROUND * part, ..Painter::default() };
+      framed(&mut painter, &json!(["t", {}, [["⠋ ", "turns"], ["works on", format!("#000000 {style}")], [" it", ""]]]), 14, 1);
+      assert!(painter.lives());
+      painter.old.iter().skip(2).take(9).map(|cell| cell.style.ink & 0xFF).collect::<Vec<_>>()
+    };
+    let (first, middle, last, back) = (at("glow", 0.0), at("glow", 0.25), at("glow", 0.5), at("glow", 0.75));
+    assert!(first[0] > 200 && first[7] == 0 && last[7] > 200 && last[0] == 0, "{first:?} {last:?}");
+    assert_eq!((&middle, middle[8]), (&back, 0), "it comes back as it went, and lights no word beside it");
+    assert!(at("glow-opens", 0.0)[3] > 200 && at("glow-opens", 0.5)[7] > 200);
+    assert!(at("glow-fills", 0.0).iter().all(|ink| *ink == 0) && at("glow-fills", 0.5)[..8].iter().all(|ink| *ink == 255));
+    assert_eq!(at("glow-breathes", 0.5)[..8], [255; 8]);
+    let mut painter = drawn(&json!(["t", {}, [["⠋ runs", "turns"], [" ⠋", ""]]]), 14, 1).0;
+    painter.time = 0.3;
+    painter.again();
+    assert_eq!(shown_now(&painter), "⠹ runs ⠋");
+    assert!(!drawn(&json!(["t", {}, [["it rests", ""]]]), 14, 1).0.lives());
+  }
+
+  fn shown_now(painter: &Painter) -> String {
+    painter.old.iter().filter_map(|cell| char::from_u32(cell.glyph)).collect::<String>().trim_end().to_owned()
   }
 
   #[test]

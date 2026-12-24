@@ -1,18 +1,16 @@
 """The widgets of furb in its window. Each has a name that a kit can wrap, replace or hide, as window.py says."""
 
 SPIN = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
-def spin(): again(0.12); return SPIN[int(me.now * 8) % len(SPIN)]
-def shine(word):
-  """A light over a word of what works: it goes from the left with a soft tail for 0.9 s, the word falls back to rest in 0.5 s, and it begins again after 2.4 s."""
-  soft, t, made = lambda x: (x := max(0, min(1, x))) * x * (3 - 2 * x), me.now % 2.4, []
-  rest, lit = (me.theme or {}).get("dim", ""), "#ffffff" if luma(me.paper) < 0.18 else "#000000"
-  if rest[:1] != "#" or t >= 1.4: return [(word, "dim")]
-  for n, letter in enumerate(word):
-    share = soft((t / 0.9 * (len(word) + 5) - n) / 5) if t < 0.9 else 1 - soft((t - 0.9) / 0.5)
-    look_ = mix(rest, lit, round(share * 6) / 6 * 0.9)
-    if made and made[-1][1] == look_: made[-1] = (made[-1][0] + letter, look_)
-    else: made.append((letter, look_))
-  return made
+def spin():
+  """The sign in the place of a line number while that line runs. The window turns it by itself wherever its look says `turns`."""
+  again(1 - me.now % 1)
+  return SPIN[0]
+LIGHTS = {"think": "opens", "writ": "fills", "wait": "breathes", "send": "breathes", "start": "breathes", "read": "breathes"}  # how the light goes over a word that begins so, and over each other one from end to end and back
+def shine(word, look_="ember"):
+  """A word that says what goes on, with a light over it. The window draws the light by itself, thirty times a second, so nothing here runs for it."""
+  again(1 - me.now % 1)
+  way = next((way for part, way in LIGHTS.items() if word.lower().startswith(part)), "")
+  return [(word, f"{look_} glow" + f"-{way}" * bool(way))]
 def clock(at): return time.strftime("%H:%M", time.localtime(at + me.offset))
 
 def mix(one, two, share):
@@ -46,7 +44,7 @@ def looks_on(paper):
   panel, quiet, mark = mix(paper, ink, 0.09 if dark else 0.07), mix(paper, ink, 0.045 if dark else 0.035), mix(paper, ink, 0.17 if dark else 0.13)
   hues = {k: seen_on(v, panel, 4.5) for k, v in hues.items()}
   tint = lambda k, share: "on:" + mix(paper, hues[k], share)
-  return hues | {"dim": seen_on(mix(paper, ink, 0.62), panel, 4.5), "faint": seen_on(mix(paper, ink, 0.45), panel, 3.1), "line": mix(paper, ink, 0.2),
+  return hues | {"dim": seen_on(mix(paper, ink, 0.62), panel, 4.5), "faint": seen_on(mix(paper, ink, 0.45), panel, 3.1), "line": mix(paper, ink, 0.2), "ember": seen_on(mix(paper, hues["accent"], 0.7), panel, 3.1), "lit": "#fff1e2" if dark else "#2b1204",
     "fill": "on:" + panel, "quiet": "on:" + quiet, "mark": "on:" + mark, "pick": "on:" + mix(paper, hues["accent"], 0.3), "over": "on:" + mix(paper, ink, 0.13 if dark else 0.1),
     "plus": tint("good", 0.13), "minus": tint("bad", 0.13), "plusword": tint("good", 0.32), "minusword": tint("bad", 0.32), "live": tint("accent", 0.13),
     "float": "on:" + mix(paper, ink, 0.15 if dark else 0.11), "found": f"{paper} on:{hues['warn']}", "code": mix(paper, ink, 0.82) + " on:" + mix(paper, ink, 0.08), "link": hues["link"] + " under"}
@@ -89,10 +87,10 @@ def top():
   before, _, last = folder_of(view.agent).rstrip("/").rpartition("/")
   if len(before) > (most := max(me.width // 3, 12)): before = "…" + before[1 - most:]
   here = [p["name"][1:] for p in others() if p["here"]] if me.linked else []
-  right = [] if me.linked and (me.whole or view.agent in dict(halted)) else [(spin() + " ", "warn"), ("reading the past" if me.linked else me.why or "starting", "warn"), (f" {int(me.now - since)}s" if me.now - (since := me.since or me.began) >= 1 else "", "dim")]
+  right = [] if me.linked and (me.whole or view.agent in dict(halted)) else [*shine("reading the past" if me.linked else me.why or "starting", "warn"), (f" {int(me.now - since)}s" if me.now - (since := me.since or me.began) >= 1 else "", "dim")]
   if me.linked and (still := told_state(view.agent, 40)): right = [("‖ ", "warn"), *(still if me.width >= 100 else still[:3]), ("   ", "")]
   if here: right = [(short(", ".join(here), 40) + " here", "dim"), *right]
-  if not me.beside and len(some) > 1: right += [("   ", ""), (spin() + " ", "accent", "key ctrl+b"), (f"{len(some)} agents", "dim", "key ctrl+b")] if any(a.agent != view.agent for a in going()) else [(f"   {len(some)} agents", "dim", "key ctrl+b")]
+  if not me.beside and len(some) > 1: right += [("   ", ""), (f"{len(some)} agents", "ember glow", "key ctrl+b")] if any(a.agent != view.agent for a in going()) else [(f"   {len(some)} agents", "dim", "key ctrl+b")]
   if me.linked and not me.beside and not fresh(): right += brief(view.agent)
   return text((last or "/", "bold", "folder"), (f"  {before}" if before else "", "faint", "folder"), *[("   → forward", "faint", "key alt+right")] * bool(trail.next), lead=[("furb  ", "bold accent")] * (not fresh()) + [("← ", "dim", f"agent {home()}")] * (view.agent != home()) + [(view.agent + "  ", "bold", f"agent {home()}")] * (view.agent != "main"), right=right, cut=True)
 
@@ -291,7 +289,7 @@ def talked(i):
   got = getattr(i, "got", True)
   soon = hasattr(i, "got") and i.at + SOON - me.now  # what is confirmed at once says nothing of the way
   if soon and soon > 0: again(soon)
-  mark = [] if soon and soon > 0 else [("sending ", "warn"), (spin(), "warn")] if not got else [("✓ received", "dim")] if hasattr(i, "got") else [(clock(i.at), "faint")]
+  mark = [] if soon and soon > 0 else shine("sending", "warn") if not got else [("✓ received", "dim")] if hasattr(i, "got") else [(clock(i.at), "faint")]
   if (mine or i.who[:1] == "@") and not getattr(i, "plain", False) and (unread(i) or any(at <= i.at for _, at in states(i.agent)) or i.at > heard_until(i.agent)): mark = [("waits  ", "dim"), *mark]  # nobody reads it before its agent goes on
   if getattr(i, "answers", False) and getattr(i, "failed", False): return column("", text(plain(i.text), lead=("✗ ", "bad"), left=2))
   if getattr(i, "answers", False): return column("", box(markdown(i.text), edge="none", left=2, inset=2))
@@ -433,7 +431,7 @@ def program(i):
   i.how = how
   ends = max([b.end or me.now for b in those] + [a.end])
   if live_: again(1 - me.now % 1)
-  sign = ("✗ ", "dim" if mended else "bad") if bad and how == "shut" else (spin() + " ", "accent") if live_ and how == "shut" else ("■ ", "dim") if those and those[-1].error == "stopped" else ("  ", "")
+  sign = ("✗ ", "dim" if mended else "bad") if bad and how == "shut" else ("  ", "") if live_ and how == "shut" else ("■ ", "dim") if those and those[-1].error == "stopped" else ("  ", "")
   who = [] if a.agent == view.agent else [(a.agent + "  ", "bold")]
   lasted = ends - a.end
   took = seconds(int(lasted) if live_ else lasted) if lasted >= 1 and not (how != "shut" and len(those) == 1 and live_) else ""  # one alone has it on its own line
@@ -508,11 +506,11 @@ def writes(a):
   if not flow or said == "" or re.fullmatch(r"\s*(await )?\w*\(?\s*", code):  # one word says nothing yet
     why = flow.waits if flow and flow.waits else ""
     quiet = not why or "think" in why.lower()
-    return column("", text(*who, *(shine("thinks") if quiet else [(short(why), "warn")]), lead=(spin() + " ", "accent"), right=[(seconds(int(a.lasted)), "dim"), ("  ■ stop", "faint", f"halt {a.agent}")] if a.lasted >= 1 else None, left=2, inset=2, most=3))
+    return column("", text(*who, *(shine("thinks") if quiet else [(short(why), "warn")]), lead="  ", right=[(seconds(int(a.lasted)), "dim"), ("  ■ stop", "faint", f"halt {a.agent}")] if a.lasted >= 1 else None, left=2, inset=2, most=3))
   if said: return column("", box(markdown(said), edge="none", left=2, inset=2))
   rows = code.rstrip().split("\n")
   lo, before = len(rows) - ROLLS + 1 if len(rows) > ROLLS else 0, flow.text[:len(flow.text) - len(code)].count("\n")
-  return plate(column(text(*who, *shine("writes a program"), lead=(spin() + " ", "accent"), right=[(seconds(int(a.lasted)), "dim"), ("  ■ stop", "faint", f"halt {a.agent}")], cut=True), *[text((f"… {many(before + lo, 'line')}", "faint"), lead=("     ", "aside"))] * bool(lo), *[text(*python(r), lead=(f"{n:>3}  ", "faint aside"), cut=True, char=True) for n, r in enumerate(rows[lo:], before + lo + 1)]))
+  return plate(column(text(*who, *shine("writes a program"), lead="  ", right=[(seconds(int(a.lasted)), "dim"), ("  ■ stop", "faint", f"halt {a.agent}")], cut=True), *[text((f"… {many(before + lo, 'line')}", "faint"), lead=("     ", "aside"))] * bool(lo), *[text(*python(r), lead=(f"{n:>3}  ", "faint aside"), cut=True, char=True) for n, r in enumerate(rows[lo:], before + lo + 1)]))
 
 SAYS = re.compile(r"(?:(?:await )?(?:say|answer)\((?:text=|value=)?|(?:text|said|reply|words|message|answer_text) = (?=[rf]?(?:\"\"\"|\'\'\')))[rf]?(\"\"\"|\'\'\'|\"|\')")
 SAID = re.compile(r"\s*(?:await )?(?:say|answer)\((?:text=|value=)?[rf]?(\"\"\"|\'\'\'|\"|\')(?:\\.|(?!\1).)*\1[^\n]*(?:\n|\Z)", re.S)  # a whole statement that speaks
@@ -613,7 +611,7 @@ def coded(a, code, those, bad, shown, whole, key):
     for b in runs_: lit_at.setdefault((b.agent, b.name), me.now)
     lit_ = bool(runs_) or any(me.now - lit_at.get((b.agent, b.name), 0) < 0.3 for b in here)  # what ends a moment after it showed keeps its ground that long, or the line flashes
     if lit_ and not runs_: again(0.3)
-    lead = [(" " * (wide - 1) + spin() + "  ", "accent aside")] if runs_ else [(" " * (wide - 1) + "✗  ", "bad aside")] if fails else [(f"{n:>{wide}}  ", "faint aside")]
+    lead = [(" " * (wide - 1) + spin() + "  ", "accent aside turns")] if runs_ else [(" " * (wide - 1) + "✗  ", "bad aside")] if fails else [(f"{n:>{wide}}  ", "faint aside")]
     got = came_of(here[0]) if len(here) == 1 and not (runs_ and here[0].kind == "bash") else [(f"  {len(here) - len(runs_)} of {len(here)}", "dim")] if runs_ and len(here) > 1 else came_of(here[-1]) if here and not runs_ else []
     took = (seconds(int(lasted) if runs_ else lasted)) if lasted >= 1 else ""
     if open_ and len(here) == 1 and here[0].kind == "write" and not here[0].error: got = []  # the change below it says how much
@@ -788,7 +786,7 @@ def label(a):
   return [(a.kind + " ", "dim"), short(" ".join(map(str, a.words)))]
 
 def sign(a):
-  if a.end is None: return (spin() + " ", "accent aside")
+  if a.end is None: return (spin() + " ", "accent aside turns")
   if a.error and a.error != "stopped": return ("✗ ", "bad aside")
   return ("└ ", "faint aside")
 
@@ -1320,7 +1318,7 @@ def standing():
     runs_ = [a for a in going() if a.agent == view.agent]
     said = f"runs {tool(str(runs_[0].words[0]))}" if len(runs_) == 1 and runs_[0].kind == "bash" else "".join(p[0] for p in pieces(says))
     first, gap, more = short(said, 30 if me.width < 100 else 60).partition(" ")
-    return [(spin() + " ", "accent"), *shine(first.capitalize()), (gap + more, "dim"), (f" {seconds(int(me.now - at))}" if at and me.now - at >= 1 else "", "faint")]
+    return [("  ", ""), *shine(first.capitalize()), (gap + more, "dim"), (f" {seconds(int(me.now - at))}" if at and me.now - at >= 1 else "", "faint")]
   if rank == 2:
     again(1 - me.now % 1)
     said = "".join(p[0] for p in pieces(says))
@@ -1343,7 +1341,7 @@ def foot():
   if me.tip: return text(me.tip, lead="  ", cut=True)
   if now.quit > me.now: again(now.quit - me.now); return text(("ctrl+c again closes the window. What runs goes on.", "warn"), lead="  ")
   if now.halt > me.now: again(now.halt - me.now); return text(("esc again stops all that runs", "warn"), lead="  ")
-  if now.seek is not None: return hints(("enter", "older", "enter"), ("↓", "newer", "down"), ("esc", "ends", "esc"), right=("looks further back " + spin() if now.looks else now.none, "warn"))
+  if now.seek is not None: return hints(("enter", "older", "enter"), ("↓", "newer", "down"), ("esc", "ends", "esc"), right=shine("looks further back", "warn")[0] if now.looks else (now.none, "warn"))
   if now.form: return hints(("enter", "changes", "enter"), ("delete", "takes it back", "delete"), ("esc", "ends", "esc")) if now.form.edit is None else hints(("enter", "keeps it", "enter"), ("esc", "leaves it", "esc"))
   if a := turned(): return hints(*[("↑ ↓", "choose", "")] * bool(picks(a)), ("enter", "answer", "enter"), ("esc", "write a message instead", "esc"))
   if (d := dialogs[-1] if dialogs else None) and isinstance(d, Dialog) and d.on: return hints(*[("↑ ↓", "choose", "")] * bool(d.options and len(d.found()) > 1), ("enter", "takes it" if d.options else "keeps it", "enter"), ("esc", "closes", "esc"))

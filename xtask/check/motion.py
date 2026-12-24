@@ -118,6 +118,11 @@ def jumps(frames, may=lambda down: False):
   """The rows that moved in a way that nobody asked for, as (seconds, how far down, how many rows, one of them)."""
   return [(round(b.at - frames[0].at, 2), down, len(rows), rows[0].strip()[:40]) for a, b in zip(frames, frames[1:]) for down, rows in moves(a, b).items() if not may(down)]
 
+def soft(one, two):
+  """Whether the ink of a letter goes a small step, as under a light that passes over a word. A flash is a leap."""
+  if one[0] != two[0] or one[2:] != two[2:] or not all(re.fullmatch("[0-9a-f]{6}", cell[1]) for cell in (one, two)): return False
+  return max(abs(int(one[1][i:i + 2], 16) - int(two[1][i:i + 2], 16)) for i in (0, 2, 4)) <= 96
+
 def flashes(frames, keys):
   """The cells that changed and came back with no key between, as (seconds, how many cells, the row where most of them stand)."""
   made, was = [], {}  # a cell to each value that it left a moment ago, with when that was
@@ -131,7 +136,7 @@ def flashes(frames, keys):
     for y, (old, new) in enumerate(zip(a.rows, b.rows)):
       if old is new or old == new: continue
       for x, (one, two) in enumerate(zip(old, new)):
-        if one == two or one[0] in SPIN or two[0] in SPIN: continue
+        if one == two or one[0] in SPIN or two[0] in SPIN or soft(one, two): continue
         left = [(had, at) for had, at in was.get((y, x), ()) if b.at - at < BACK] + [(one, b.at)]
         # one that came back over several others was gone for a moment too, unless a key began it, but a light that goes over a word changes its ink alone
         if any(had == two and (n == len(left) - 2 or any((other[0], other[2]) != (two[0], two[2]) for other, _ in left[n + 1:])) and not any(at - LATE * (n < len(left) - 2) <= t <= b.at for t, _ in keys) for n, (had, at) in enumerate(left[:-1])): back[y] += 1

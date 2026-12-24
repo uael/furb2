@@ -27,11 +27,13 @@ def inner(a, whole=False):
 def asked_itself(a, i):
   runs, stopped = a.end is None, a.error == "stopped"
   if runs: again(1 - me.now % 1)
-  sign = (spin() + " ", "accent") if runs else ("■ ", "dim") if stopped else ("✗ ", "bad") if a.error else ("  ", "")
+  sign = ("  ", "") if runs else ("■ ", "dim") if stopped else ("✗ ", "bad") if a.error else ("  ", "")
   now_ = [("  ", ""), *doing(a.agent)[0]] if runs and any(b.agent == a.agent for b in going()) else []
   fails = [("  stopped" if stopped else f"  {short(plain(str(a.error)), 80)}", "dim" if stopped else "bad")] if a.error else []
   name = f"{a.agent} {a.name}"
-  head = text(*[(p, "" if runs else "dim") if isinstance(p, str) else p for p in show("inner", a)], *now_, *fails, lead=sign, cut=True, on=f"inner {name}",
+  says = [*show("inner", a)]
+  if runs: says[:1] = shine(says[0] if isinstance(says[0], str) else says[0][0])
+  head = text(*[(p, "" if runs else "dim") if isinstance(p, str) else p for p in says], *now_, *fails, lead=sign, cut=True, on=f"inner {name}",
     right=["  ", (seconds(int(a.lasted) if runs else a.lasted), "dim"), *[("  ■ stop", "faint", f"end {name}")] * runs, (" ▾" if opened(a, i) else " ▸", "faint")])
   return column("", box(head, edge="none", pad=2), box(show("inner", a, True), edge="none", left=4, inset=2) if opened(a, i) else None)
 
