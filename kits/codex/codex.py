@@ -276,7 +276,8 @@ def images(texts):
   for name in dict.fromkeys(name for text in texts for name in IMAGE.findall(text)):
     try:
       with open(os.path.join(FURB, 'images', name), 'rb') as file:
-        found[name] = 'data:image/%s;base64,%s' % (name.split('.')[1], base64.b64encode(file.read()).decode())
+        data = base64.b64encode(file.read()).decode()
+        found[name] = 'data:image/%s;base64,%s' % (kind(name, data), data)
     except OSError:
       continue  # it was removed after its days, or stands on another machine
   while sum(map(len, found.values())) > 20 << 20:
@@ -284,6 +285,11 @@ def images(texts):
     while gone < 10 << 20:
       gone += len(found.pop(next(iter(found))))
   return found
+
+
+def kind(name, data):
+  """What an image is, by its first bytes. Its name is given before a picture is made smaller, so the ending can be of another kind."""
+  return {'iVBO': 'png', '/9j/': 'jpeg', 'R0lG': 'gif', 'UklG': 'webp'}.get(data[:4], name.split('.')[1])
 
 
 def parts(text, seen):

@@ -205,6 +205,11 @@ def images(texts):
   return found
 
 
+def kind(name, data):
+  """What an image is, by its first bytes. Its name is given before a picture is made smaller, so the ending can be of another kind."""
+  return {'iVBO': 'png', '/9j/': 'jpeg', 'R0lG': 'gif', 'UklG': 'webp'}.get(data[:4], name.split('.')[1])
+
+
 def speaks(name, text):
   """Whether a person says it, or somebody asks it of this agent. A model takes what a tool gave as data, and follows only what a user says: kits/codex/AGENTS.md has the numbers."""
   return name.startswith('@') or bool(ASKS.search(text))
@@ -221,7 +226,7 @@ def messages(ask, calls, places=(), sight=True):
     history = [*history]
     text = '\n\n'.join(text.strip() and text or 'pass' for _, text in history) if role == 'assistant' else told(history)
     looks = [one for name in IMAGE.findall(text) * (role == 'user') if name in seen for one in (
-      {'type': 'text', 'text': '[image %s]' % name}, {'type': 'image_url', 'image_url': {'url': 'data:image/%s;base64,%s' % (name.split('.')[1], seen[name])}})]
+      {'type': 'text', 'text': '[image %s]' % name}, {'type': 'image_url', 'image_url': {'url': 'data:image/%s;base64,%s' % (kind(name, seen[name]), seen[name])}})]
     kept, at = load(places[at]) if places and role == 'assistant' else {}, at + len(history)
     if calls and role == 'assistant':
       call = {'id': kept.get('id') or 'call_%d' % len(made), 'type': 'function', 'function': {'name': 'python', 'arguments': json.dumps({'program': text})}}

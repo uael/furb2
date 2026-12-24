@@ -232,6 +232,7 @@ CASES = {
   'copies at once': ({}, REPLY, None, ("self.shared * (not", "[] * (not")),
   'a copy': ({}, REPLY, None, ("in shared + last[-1:]", "in last[-1:]")),
   'an image': ({}, REPLY, None, ("text[at:line.end()]", "text[at:line.start()]")),
+  'an image of another kind': ({}, REPLY, None, ("'/9j/': 'jpeg'", "'/9j/': 'png'")),
   'many images': ({}, REPLY, None, ("total > 20 << 20", "total > 40 << 20")),
   'same bytes': ({}, REPLY, None, ("'#%s\\n%s' % (name,", "'#%s\\n%s %s' % (name, time.time(),")),
 }
@@ -573,7 +574,7 @@ def ask(folder, program, case, history):
     os.makedirs(os.path.join(folder, 'state', 'furb', 'images'))
     for name, size in zip(NAMES, (1, 750001, 750002, 750003)):
       with open(os.path.join(folder, 'state', 'furb', 'images', name), 'wb') as file:
-        file.write(IMAGE * size)
+        file.write((b'\xff\xd8\xff' if case == 'an image of another kind' else IMAGE) * size)  # one that was made smaller after it had its name
   env = dict(os.environ, PATH=folder + ':' + os.environ['PATH'], XDG_STATE_HOME=os.path.join(folder, 'state'), TOKEN_A='secret-a', TOKEN_B='secret-b')
   return subprocess.Popen([sys.executable, program], cwd=folder, env=env, start_new_session=True, universal_newlines=True,
     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -597,7 +598,7 @@ def wrong(folder, program, case):
   _, lines, cause, _ = CASES[case]
   if case == 'lifted':  # another ask of the person finds that the limit was lifted before its reset
     threading.Timer(1.5, lambda: [os.remove(one) for one in glob.glob(os.path.join(folder, 'state/furb/claude/accounts/a/limits.json'))]).start()
-  child = ask(folder, program, case, {'login': GROWN[:1], 'a torn file': GROWN[:1], 'heads': HEADS, 'an image': SEEN, 'a thought behind an image': SEEN, 'many images': MANY}.get(case, GROWN[:3]))
+  child = ask(folder, program, case, {'login': GROWN[:1], 'a torn file': GROWN[:1], 'heads': HEADS, 'an image': SEEN, 'an image of another kind': SEEN, 'a thought behind an image': SEEN, 'many images': MANY}.get(case, GROWN[:3]))
   if case == 'stop':
     while not os.path.exists(os.path.join(folder, 'starts')) or not read(folder, 'starts').endswith('\n'):
       time.sleep(0.02)
@@ -746,6 +747,9 @@ def wrong(folder, program, case):
     return read(folder, 'models').split() != ['haiku', 'claude-x-1'] and 'the models that were asked are %s' % read(folder, 'models').split()
   if 'image' in case:
     content = json.loads(read(folder, 'last.jsonl'))['message']['content']
+    if case == 'an image of another kind':
+      kinds = [one['source']['media_type'] for one in content if one['type'] == 'image']
+      return kinds != ['image/jpeg'] * 2 and 'a JPEG under a name that ends with png goes out as %s' % kinds
     shown = [hashlib.sha256(base64.b64decode(one['source']['data'])).hexdigest() + '.png' for one in content if one['type'] == 'image']
     text = [one.get('text') for one in content]
     if case == 'many images':

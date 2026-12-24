@@ -88,12 +88,17 @@ def images(texts):
   return found
 
 
+def kind(name, data):
+  """What an image is, by its first bytes. Its name is given before a picture is made smaller, so the ending can be of another kind."""
+  return {'iVBO': 'png', '/9j/': 'jpeg', 'R0lG': 'gif', 'UklG': 'webp'}.get(data[:4], name.split('.')[1])
+
+
 def blocks(text, seen):
   """A text as the content of a message: each image stands after the line that names it."""
   made, at = [], 0
   for line in IMAGE.finditer(text):
     if line.group(1) in seen:
-      image = {'type': 'base64', 'media_type': 'image/' + line.group(1).split('.')[1], 'data': seen[line.group(1)]}
+      image = {'type': 'base64', 'media_type': 'image/' + kind(line.group(1), seen[line.group(1)]), 'data': seen[line.group(1)]}
       made += [{'type': 'text', 'text': text[at:line.end()]}, {'type': 'image', 'source': image}]
       at = line.end()
   return made + [{'type': 'text', 'text': text[at:]}] * bool(text[at:].strip() or not made)

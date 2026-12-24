@@ -36,6 +36,7 @@ NEXT = HISTORY + [['reply5', 'print(1)'], ['told3', 'c']]
 
 IMAGE, NAME = 'data:image/png;base64,YW4gaW1hZ2U=', '%s.png' % hashlib.sha256(b'an image').hexdigest()
 SEEN = HISTORY[:2] + [['told1', '3x2\n[image %s]' % NAME]]
+OTHER, JPEG = 'a' * 64 + '.png', b'\xff\xd8\xff'  # a picture that was made smaller after it had its name
 
 
 def called(*pieces, end='tool_calls', beside=None):
@@ -114,6 +115,8 @@ def play(program, url, answers, model='openrouter/maker/one', key='a key', histo
       os.makedirs(os.path.join(env['XDG_STATE_HOME'], 'furb', 'images'))
       with open(os.path.join(env['XDG_STATE_HOME'], 'furb', 'images', NAME), 'wb') as file:
         file.write(b'an image')
+      with open(os.path.join(env['XDG_STATE_HOME'], 'furb', 'images', OTHER), 'wb') as file:
+        file.write(JPEG)
     served['late'] = late
     asks = [(before, HISTORY, [(200, {}, SOME + WHOLE)])] * bool(before) + [(model, history, answers)]
     for one, said, script[:] in asks:
@@ -193,6 +196,12 @@ def remembers(blocks, times=1):
   return check
 
 
+def kinds(run):
+  """A JPEG under a name that ends with png goes out as a JPEG."""
+  sent = re.findall('data:image/[^"]+', json.dumps(asked[-1][1]['messages']))
+  assert run[3] == 0 and sent == ['data:image/jpeg;base64,/9j/'], sent
+
+
 def sees(*want):
   """The last messages after the reply: the role of each, and whether the image stands in it."""
   def check(run):
@@ -270,6 +279,7 @@ CASES = {
   'a thought that no disk takes': (once, [(200, {}, [SOME[0]] + WHOLE)], {'shut': True}),
   'a slow list of models': (soon, [(200, {}, WHOLE)], {'late': 6}),
   'an image': (sees(('tool', False), ('user', True)), [(200, {}, WHOLE)], {'history': SEEN}),
+  'an image of another kind': (kinds, [(200, {}, WHOLE)], {'history': HISTORY[:2] + [['told1', '[image %s]' % OTHER]]}),
   'an image for Claude': (sees(('user', True)), [(200, {}, TEXT)], {'model': 'openrouter/anthropic/one', 'history': SEEN}),
   'an image within a line': (sees(('user', True)), [(200, {}, TEXT)], {'model': 'openrouter/anthropic/one', 'history': HISTORY[:2] + [['told1', 'look ![a b.png](/home/ada/.local/state/furb/images/%s) now' % NAME]]}),
   'a model that sees no image': (sees(('tool', False)), [(404, {}, 'No endpoints found that support image input'), (200, {}, WHOLE)], {'history': SEEN}),
@@ -302,6 +312,7 @@ PLANTED = {
   'an image': ("      if said or looks:", "      if said:"),
   'a person speaks': ("name.startswith('@')", "False"),
   'somebody asks': ("bool(ASKS.search(text))", "False"),
+  'an image of another kind': ("'/9j/': 'jpeg'", "'/9j/': 'png'"),
   'an image for Claude': ("if looks else text})", "if None else text})"),
   'an image within a line': (r'|!\[[^\n]', r'|^!\[[^\n]'),
   'a model that sees no image': ("        sight = False", "        calls = False"),

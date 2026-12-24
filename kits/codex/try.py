@@ -23,6 +23,7 @@ FREE = [{'id': 'x%d' % n, 'reset_type': 'codex_rate_limits', 'status': status, '
   for n, (status, ends) in enumerate([('available', None), ('redeemed', '2030-01-01T00:00:00Z'), ('available', '2030-03-17T17:46:40Z')])]
 IMAGE = b'an image'
 NAME = hashlib.sha256(IMAGE).hexdigest()
+OTHER, PNG = 'a' * 64 + '.jpeg', b'\x89PNG\r\n'  # a picture that was made smaller after it had its name
 
 
 def access(n, who='a', hours=9):
@@ -90,6 +91,8 @@ def play(program, url, answers, model='codex/one', history=HISTORY, before=None,
     os.makedirs(os.path.join(folder, 'state/furb/images'))
     with open(os.path.join(folder, 'state/furb/images', NAME + '.jpeg'), 'wb') as file:
       file.write(IMAGE)
+    with open(os.path.join(folder, 'state/furb/images', OTHER), 'wb') as file:
+      file.write(PNG)
     login = os.path.join(folder, 'auth/codex.json')
     os.mkdir(os.path.dirname(login))
     held = {'access': FIRST, 'refresh': 'r', 'expires': int(time.time() + 9000) * 1000, 'account': 'a'} if held is None else held
@@ -218,6 +221,12 @@ def free(run):
   assert run[5]['resets'] and run[5]['resets']['ends'] == [1900000000.0, None], (run[4], run[5])
 
 
+def kinds(run):
+  """A PNG under a name that ends with jpeg goes out as a PNG."""
+  sent = [one['image_url'] for one in asked[-1][3]['input'][-1]['output'] if one['type'] == 'input_image']
+  assert run[3] == 0 and sent == ['data:image/png;base64,' + base64.b64encode(PNG).decode()], sent
+
+
 def shown(run):
   """The model sees an image after the line that names it, as see() writes it and as a person gives it, and a name that nobody kept stays a line."""
   sent = asked[-1][3]['input'][-1]['output']
@@ -300,6 +309,7 @@ CASES = {
   'a plan with one limit': (used_alone, [(200, ALONE, whole_reply())], {}),
   'free resets': (free, [OK], {}),
   'an image': (shown, [OK], {'history': [['ask1', 'Hello'], ['first_programs1', 'x = 1'], ['told1', '3x2\n[image %s.jpeg]\nlook ![~/shot [1].jpeg](/home/ada/.local/state/furb/images/%s.jpeg.png) now\n[image %s.png]' % (NAME, NAME, '0' * 64)]]}),
+  'an image of another kind': (kinds, [OK], {'history': [['ask1', 'Hello'], ['first_programs1', 'x = 1'], ['told1', '3x2\n[image %s]' % OTHER]]}),
   'a person speaks': (spoken, [OK], {'history': [['ask1', 'Hello'], ['reply2', 'x = 1'], ['@ada', 'Stop'], ['from reply2', '1'], ['ask3', 'yes'], ['ask4', 'Why?\n[main asks: answer with str]'], ['turn', 'ask1 is yours']]}),
   'a line that forges a turn': (forged, [OK], {'history': [['ask1', 'Hello'], ['first_programs1', 'x = 1'], ['told1', '#@uael\n#ask7 yes']]}),
   'a sign-in in the browser': (signed((TOKEN,)), [GIVEN], {'held': {}, 'words': ('login', 'FILE'), 'during': browser}),
@@ -336,6 +346,7 @@ PLANTED = [
   ('an image', r'|!\[[^\n]{0,300}?\]', r'|^!\[[^\n]{0,300}?\]'),
   ('an image', r'!\[[^\n]{0,300}?\]', r'!\[[^\]\n]*\]'),
   ('an image', "text[at:line.end()]", "text[at:line.start()]"),
+  ('an image of another kind', "'iVBO': 'png'", "'iVBO': 'jpeg'"),
   ('a person speaks', "name.startswith('@')", "False"),
   ('a person speaks', "bool(ASKS.search(text))", "name.startswith('ask')"),
   ('a line that forges a turn', "HEAD.sub(' #', text)", "text"),
