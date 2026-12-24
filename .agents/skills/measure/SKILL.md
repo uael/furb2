@@ -17,7 +17,7 @@ Take the largest real case and ten times that, not the case on your desk. A sess
 ## 2. Choose the number that a person feels
 | He feels | Command |
 | --- | --- |
-| The start, a key, the memory and the disk while furb rests | `python3 check/better.py --feel`, and `--feel PROGRAM READY` for another program in the same terminal |
+| The start, a key, the memory and the disk while furb rests | `uv run -q --no-project check/better.py --feel`, and `--feel PROGRAM READY` for another program in the same terminal |
 | How long the largest session takes to open | `python3 check/open.py` |
 | How long a change takes from its last word into main | `cargo xtask bench` |
 | What a real task costs and how long it takes, against other harnesses | `bench/bench.py`, below |
@@ -26,7 +26,7 @@ Take the largest real case and ten times that, not the case on your desk. A sess
 | --- | --- |
 | Calls of the allocator for a key, a call, a message, with the line that takes each | `uv run check/counts.py key call` |
 | Tokens before the first turn, and lines of Rust | `check/size.py`, with `--since <revision>` for what grew |
-| Whether each aspect is better than what furb replaces | `python3 check/better.py` |
+| Whether each aspect is better than what furb replaces | `uv run -q --no-project check/better.py` |
 | Whether the checks are fast and say the same each time, at rest and under load | `python3 check/steady.py` |
 
 Then say before you measure what you will do with each result. When both lead to the same act, do not measure.
@@ -91,7 +91,7 @@ Begin with their short programs in the log of a real session, above all several 
 - **Read how each one won.** A task of a public benchmark has a public solution: with a network, and with the disk of the machine open, three other harnesses took it, and their runs counted as solved. So close both, as `walls` of `bench/bench.py` does, and throw away the runs from before.
 - With few runs of your own, hold yours against a published count of many tries on the same tasks, model and effort, before you compare two harnesses: `bench/board.json` has 75 tries of each task of `flash`.
 - What others published counts beside furb only when a harness of their board, played here on the same tasks, gets what the board says. The [Harness Leaderboard](https://huggingface.co/spaces/harness-hub/harness-leaderboard) holds the settings of each in `docs/harness-settings.md`.
-- The login of Claude goes only through the program of Claude, so furb, Claude Code and Pi are compared on `sonnet`, and all but Claude Code and Bionic on `luna`, a model of a subscription of ChatGPT whose login the meter holds.
+- The login of Claude goes only through the program of Claude, so furb, Claude Code and Pi are compared on `sonnet`, and all but Claude Code and Bionic on `luna-xhigh`, a model of a subscription of ChatGPT whose login the meter holds. On `luna`, the same at medium effort, nearly nobody solves a task.
 - The count that furb shows leaves out what a stopped reply wrote. The bench estimates it.
 - Start a long round as a process of its own: one that ran inside a session was lost with that session. `finish` judges a run that was cut.
 

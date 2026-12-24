@@ -12,7 +12,7 @@ Its first start brings Ghostty before the other programs for a moment, so it ref
 # dependencies = ["pyte", "pillow", "freetype-py", "uharfbuzz", "pyobjc-framework-Quartz"]
 # [tool.furb]  # no check: who judges the window calls it
 # ///
-import http.server, os, pathlib, pty, re, socket, subprocess, sys, tempfile, threading, time, types
+import http.server, os, pathlib, pty, re, shutil, socket, subprocess, sys, tempfile, threading, time, types
 
 AT, HOME = "/tmp/furb-mirror.sock", pathlib.Path("/tmp/furb-mirror")
 STEPS = ["wait=0::start", "type=repair the sum::typed", "keys=<enter>", "until=I repair it now", "wait=2.5::works", "until=(?s)adds now.*others", "wait=1.5::answer", "type=/::commands"]
@@ -94,6 +94,7 @@ def film(path, seconds):
   if not (HOME / "film").exists():
     HOME.mkdir(exist_ok=True); (HOME / "film.swift").write_text(FILM)
     subprocess.run(["swiftc", "-O", str(HOME / "film.swift"), "-o", str(HOME / "film")], check=True, stderr=subprocess.DEVNULL)
+  shutil.rmtree(path, ignore_errors=True)  # the frames of an older film stood among the new ones, and two judges would have read both as one
   made = subprocess.Popen([str(HOME / "film"), str(window()), seconds, str(path)], stdout=subprocess.PIPE, text=True)
   made.stdout.readline(); time.sleep(0.2)
   return made

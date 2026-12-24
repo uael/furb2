@@ -51,3 +51,6 @@ Read `judge.txt` of a run in the store before you say why it failed. Until now e
 | updo | A target with one own field of a policy inherits none of the others | furb |
 | updo | The check that ends an outage counts as the first slow one | furb |
 | awilix | A scope that is initialized first also initializes what its parent holds | furb, claude and pi, on Sonnet |
+| obsidian | No run of 13 solved it. The link text in the TOC keeps `[[Obsidian]]` as it was written, where each model resolved it. And the judge finds its cases by the title that a model gives the new rule: `Auto TOC` counts as 0 of 41 and `Auto Table of Contents` as 37, for the same work. So take its share of hidden tests for nothing | all |
+| clack | A new fetch aborts the controller of the one before it, not only ignores its answer | furb and pi on Opus, and furb, pi, opencode, goose, fx and hermes on Luna |
+| fastapi | A path that is not deprecated has no row in the counts, not one with 0. The router that is nearest wins at each level | furb on Haiku and on Luna |
