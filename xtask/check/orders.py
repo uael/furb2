@@ -63,7 +63,7 @@ told before all.
 # reads = ["crates/furb-agent/text", "crates/furb-agent/interpreter/kernel.py", "crates/furb-agent/interpreter/renew.py", "kits"]
 # args = ["600", "1", "--plants"]
 # ///
-import ast, asyncio, builtins, functools, gc, hashlib, json, multiprocessing, os, pathlib, random, re, shutil, subprocess, sys, tempfile, tomllib, types, typing
+import ast, asyncio, builtins, functools, gc, hashlib, json, multiprocessing, os, pathlib, random, re, resource, shutil, signal, subprocess, sys, tempfile, threading, time, tomllib, types, typing
 from collections import Counter
 
 ROOM = pathlib.Path(tempfile.gettempdir()) / "furb-scenes"  # what the scenes write, a folder for each run. One that was killed takes nothing away, and 28 repositories of such runs stood in one folder: the next run does
@@ -180,7 +180,6 @@ PLANTS = [
   ("the type of an ask is sent as Python prints it", "typed(answer_type), message", "repr(answer_type), message"),
   ("a file that nobody awaits is told whole", "if type(got) is Text else str(got)", "if False else str(got)"),
   ("a message moves to a room that stays stuck", "room.idle, room.why, room.words = True, True, True, 0, \"\", (", "room.idle, room.words = True, True, True, 0, ("),
-  ("the cleanup of something lost breaks a close", "in [*calls.values()]: a.by", "in calls.values(): a.by"),
   ("a call of a statement that raised runs all the same", "for a in began: a.cancel()", "for a in began: pass"),
   ("a call that began already is taken back", "if single and loop().row == row and (began", "if single and (began"),
   ("a call of a statement before it on the line is taken back", "if single and loop().row == row", "if loop().row == row"),
@@ -1368,6 +1367,20 @@ def swept(texts, Walk):
     me.left = None
   finally: gc.set_threshold(*was)
 
+@own("what is lost goes while an answer moves its calls")
+def lost_with(texts, Walk):
+  """An answer moves each call of its ask to the room. The collector can run at that line, and the cleanup of what it finds starts a call: the list then grew while the engine went through it, and the answer raised."""
+  w = Walk(texts, []); w.step("ask", "ask99", "int", "work", []); was, left = w.furb.hearer, [1]
+  def hearer(p):
+    if left and sys._getframe(1).f_code.co_name == "end": left.clear(); w.furb.bash("left")
+    return was(p)
+  w.furb.hearer = hearer
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["bash('one'); bash('two')\nanswer(1)", 100])
+  if left: return "nothing was lost there, so this proves nothing"
+  if broken := [t[1] for t in w.furb.history + w.furb.inbox if "Error" in t[1]]: return broken[0][-300:]
+  if "ask99" in w.answer_types: return "it is not answered"
+PLANTS += [("the cleanup of something lost breaks a close", "in [*calls.values()]: a.by", "in calls.values(): a.by")]
+
 STREAM = '''# first
 a = 1; b = """
 if a:
@@ -2165,9 +2178,19 @@ def asked(name):
   words = [word for word in sys.argv[3:] if word[0] != "-"]
   return not words or any(word in name for word in words)
 
+def bounded(name, most=1 << 30):
+  """One part of the proof grew without end, to 7 GB in a minute, and nothing said which. So a thread of its process looks at what it holds, and past 1 GB it names the part and ends the whole play."""
+  def looks():
+    while resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * (1 if sys.platform == "darwin" else 1024) < most: time.sleep(0.1)
+    print(f"{name}: it held 1 GB, so it grows without end", flush=True); os.kill(os.getppid(), signal.SIGUSR1)
+  threading.Thread(target=looks, daemon=True).start()
+
+def ended(*_): raise SystemExit(1)
+
 def one(given):
   """One part of the whole, in a process of its own: a walk, a scene or a planted fault. Its number alone decides what it plays."""
   kind, seed, number, walks = given
+  bounded(f"planted in {': '.join(plants()[number][:2])}" if kind == "plant" else f"a {kind}, {scenes_()[number][1] if kind == 'scene' else number}")
   if kind == "walk":
     fault, seen = walk(TEXTS, seed, number)
     return fault, [json.dumps(e)[:160] for e in seen[-14:]] if fault else seen
@@ -2188,7 +2211,7 @@ def one(given):
   return bool(caught), f"planted in {owner}: {name}: {caught[:150] if caught else 'NOT SEEN'}"
 
 def main(walks, seed):
-  gc.collect(); gc.freeze()
+  gc.collect(); gc.freeze(); signal.signal(signal.SIGUSR1, ended)
   bare, rows, every = "--bare" in sys.argv, 0, plants()
   part, parts = map(int, next((word[7:] for word in sys.argv if word[:7] == "--part="), "0/1").split("/"))  # as --part=0/6: a command of two minutes at most goes before the long ones in the queue of this machine
   planting = [number for number, plant in enumerate(every) if asked(plant[1]) and number % parts == part % parts]
