@@ -738,14 +738,13 @@ lines = [
   { says = "The list of models is current, with what each can read, and an answer says once when a name stands for another version.", run = "window:versions", at = "kits/claude" },
   { says = "He signs in to OpenRouter from the window.", run = "window:router_in", at = "kits/openai" },
   { says = "A model on his own machine works beside the others, and is found by itself.", run = "openai + window:own_model", at = "kits/openai" },
-  { says = "He says which models are cheap and which are for hard work, and how much one may think, and furb chooses by that.", at = "crates/furb-config" },
   { says = "The provider of a stranger works as those that come with furb.", run = "no-privilege", at = "kits" },
   { says = "A reply that the network cuts in the middle is asked again by itself, and nothing of it runs twice.", run = "breaks:asked_again", at = "kits/claude" },
   { says = "When the safety check of a provider refuses the same words again, he is told so once, with a way on, such as another model or a step back.", at = "kits/claude", run = "claude" },
-  { says = "A provider that he turns off writes nothing more from that moment, also when another one has the same model.", at = "crates/furb-session" },
-  { says = "After another model is taken the context shows at once its share of what the new one can read, in tokens as the new one counts them, and the next compaction goes by it.", at = "kits/compact" },
-  { says = "Once he has signed in to OpenRouter from the window, the next hold of the key dictates, with nothing to set and no restart.", at = "kits/openai" },
+  { says = "A provider that he turns off writes nothing more from that moment.", run = "review:off", at = "crates/furb-session" },
+  { says = "Once he has signed in to OpenRouter from the window, the next hold of the key dictates, with nothing to set and no restart.", run = "dictation:signs", at = "kits/openai" },
   { says = "A reply that writes the same statement again and again is cut after a few of them, so a model that is caught in a loop costs cents and never dollars.", run = "walks:a reply that finds no end", at = "crates/furb-agent/text" },
+  { says = "When two providers have the same model and he turns one off, that one writes nothing more either.", at = "crates/furb-session" },
 ]
 
 [[story]]
@@ -759,13 +758,14 @@ way = [
 ]
 lines = [
   { says = "It solves as many real tasks as Claude Code and Pi, with fewer tokens.", run = "cheaper", at = "xtask/bench" },
-  { says = "A table sets it beside the first furb, Claude Code, Pi, opencode 2, goose, oppi, fx, Hermes and Bionic on the same real tasks, with its place on the public leaderboard of harnesses, and says where it loses.", at = "xtask/bench" },
+  { says = "A table sets it beside the first furb, Claude Code, Pi, opencode 2, goose, oppi, fx, Hermes and Bionic on the same real tasks, and says where it loses.", at = "xtask/bench" },
   { says = "What was read is not paid again.", run = "cached", at = "kits/claude" },
   { says = "What stands before the first word is small, and no useful power is cut for that.", run = "small-text", at = "crates/furb-agent/text" },
   { says = "No reply is paid that does nothing, and one that makes up a result is cut at once.", run = "breaks:paid,cut,recalled", at = "crates/furb-agent/text" },
-  { says = "One or two agents at work all day stay well inside a subscription.", at = "kits/claude" },
+  { says = "One or two agents at work all day stay well inside a subscription.", run = "covers", at = "kits/claude" },
 
-  { says = "The context has a second view, which shows how much of the last answer came from the cache.", at = "crates/furb-window/widgets" },
+  { says = "The context has a second view, which shows how much of the last answer came from the cache.", run = "flows:cache-view", at = "crates/furb-window/widgets" },
+  { says = "It has a place on the public leaderboard of harnesses.", at = "xtask/bench" },
 ]
 
 [[story]]
@@ -784,7 +784,7 @@ lines = [
 
   { says = "He sees which agent and which session uses up the limit of an account, as its share of what furb spent there.", run = "window:uses_up", at = "kits/spending" },
 
-  { says = "A price of zero stands only where nothing was used: what a subscription covers and a price that nobody knows are told in words.", at = "crates/furb-window/widgets" },
+  { says = "A price of zero stands only where nothing was used: what a subscription covers and a price that nobody knows are told in words.", run = "flows:price-small + flows:price-none", at = "crates/furb-window/widgets" },
   { says = "He sees what each kit or service, such as the voice, has cost since it began.", at = "crates/furb-window/widgets" },
   { says = "When an agent has a bound on what it may spend, the window shows what is used of it beside the bound.", run = "window:bounded", at = "kits/ceiling" },
   { says = "He sees what share of all use of an account is that of furb, beside what his other programs spend there.", at = "kits/spending" },
@@ -808,14 +808,29 @@ lines = [
   { says = "He asks for a part in his own words, and a real model makes it in the open window.", run = "paid: ready:makes", at = "kits/store" },
 
   { says = "What extends furb can also be made for one session alone.", run = "breaks:makes + walks:an agent makes a kit", at = "kits/store" },
-  { says = "One call turns what an agent wrote into a kit of the session, the project or the person.", at = "kits/improve" },
   { says = "He installs a kit from a repository, changes it, and takes a newer one with his change kept.", at = "kits/store", run = "store + install" },
-  { says = "What a kit adds to the window shows its state, and a press opens its settings.", at = "crates/furb-window/widgets" },
   { says = "furb works with none of its kits, and tells when two of them take one name.", run = "core-alone + walks:two kits with one verb", at = "kits" },
 
   { says = "A small change of the window that he asks for in the window stands in it one minute after his words.", at = "crates/furb-window/widgets" },
+]
+
+[[story]]
+name = "makes-kits"
+when = "next"
+ruled = 2026-12-23
+wants = "What I miss becomes a kit that I keep, alter or give to others."
+way = [
+  "he says what he misses",
+  "an agent makes it and he tries it in this session",
+  "he opens its settings by a press",
+  "he keeps it for all his sessions, or drops it",
+]
+lines = [
+  { says = "One call turns what an agent wrote into a kit of the session, the project or the person.", run = "breaks:makes + walks:a kit moves out of its session", at = "kits/store" },
+  { says = "What a kit adds to the window shows its state, and a press opens its settings.", run = "flows:kit-opens", at = "crates/furb-window/widgets" },
   { says = "He tries one change of his window after another, then finds them all in one list with what each changed, and keeps, drops or alters each before it goes to others.", at = "crates/furb-window/widgets" },
-  { says = "In any project, with no copy of the repository of furb, an agent turns a script, a skill or a wish of his into a kit, such as a list of tasks or a view of his pull requests. It is tried before others get it, and looks as if furb had brought it.", at = "kits" },
+  { says = "In any project, with no copy of the repository of furb, an agent makes a kit such as a list of tasks, he tries it in his session, and one call brings it to all of his sessions.", run = "flows:kit-made", at = "kits" },
+  { says = "A kit that an agent makes from a script or a skill of his is tried before others get it, and looks as if furb had brought it.", at = "kits" },
 ]
 
 [[story]]
@@ -830,9 +845,9 @@ way = [
 lines = [
   { says = "He looks through the settings and leaves with nothing changed.", run = "flows:settings", at = "crates/furb-window/widgets" },
   { says = "Each setting can be changed by saying it, in the window, by a command and in its file, and acts within a second.", run = "config-easy", at = "crates/furb-config" },
-  { says = "A setting with parts, such as an account, is filled in as a form, and each shows what it is for.", at = "crates/furb-window/widgets" },
+  { says = "A setting with parts, such as an account, is filled in as a form, and each shows what it is for.", run = "flows:form-setting", at = "crates/furb-window/widgets" },
   { says = "He says once which exit codes of a command are no failure, and each agent goes on.", at = "crates/furb-config" },
-  { says = "What asks him for a key or a token that only he can make says step by step where he makes it and where he puts it.", at = "crates/furb-window/widgets" },
+  { says = "What asks him for a key or a token that only he can make says step by step where he makes it and where he puts it.", run = "flows:key-page", at = "crates/furb-window/widgets" },
   { says = "The settings are one calm page in groups, one for each kit, with a search, and each value is changed in its own row by a choice, a switch or a word.", run = "flows:sets-values", at = "crates/furb-window/widgets" },
   { says = "A model that cannot answer yet says why in the list of models, and enter leads to what makes it ready.", run = "window:versions", at = "crates/furb-window/widgets" },
 ]
@@ -856,6 +871,9 @@ lines = [
   { says = "Once he has signed in to a provider, the same view offers him the models of that account at once.", at = "crates/furb-window/widgets" },
   { says = "An agent that lives already takes a new model of the session from its next reply on, unless it was given one of its own.", at = "crates/furb-agent/text" },
   { says = "The bound on what a model reads starts at what its maker gives.", at = "kits/compact" },
+  { says = "He says which models are cheap and which are for hard work, and how much one may think, and furb chooses by that.", at = "crates/furb-config" },
+  { says = "After another model is taken the next compaction goes by what that one can read.", run = "walks:another model is taken", at = "kits/compact" },
+  { says = "The context shows the share of the new model as soon as it is taken.", run = "flows:share-at-once + flows:share-after", at = "crates/furb-window/widgets" },
 ]
 
 [[story]]
