@@ -8,6 +8,7 @@ The expert `product` owns this folder. Load the skill `stories` before you chang
 | look for work | `python3 xtask/check/stories.py --open <folder>`, the first line first, those that need the same files together. Play it before you build: of ten open lines that one expert took, nine were built and lacked only their run |
 | have shown a line | give it its `run`. The judge must find the case, so play that name once |
 | cannot make a line hold | say why, and what can hold in its place, to `product` |
+| want to take a line, or a power that one names, away | ask `product` first, also when nobody uses it yet: each line stands for words of a person |
 | play furb as a person does | `xtask/check/flows/AGENTS.md` |
 
 - Only the owner moves `xtask/check/criteria.toml`. A line names a criterion as its run and does not say it again.
