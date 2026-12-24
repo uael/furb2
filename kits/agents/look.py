@@ -137,10 +137,11 @@ def lasted(seconds):
 def count(n, one, many=None): return "%d %s" % (n, one if n == 1 else many or one + "s")
 
 def git(place, *words):
-  """The lines that git says of a folder, none where it is in no repository."""
-  try: got = subprocess.run(["git", "-C", str(place), *words], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10)
-  except (OSError, subprocess.TimeoutExpired): return []
-  return got.stdout.splitlines() if not got.returncode else []
+  """The lines that git says of a folder, none where it is gone or in no repository, and None when they cannot be read."""
+  try: got = subprocess.run(["git", "-C", str(place), *words], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10, env={**os.environ, "LC_ALL": "C"})
+  except subprocess.TimeoutExpired: return None
+  except OSError: return []
+  return got.stdout.splitlines() if not got.returncode else [] if "not a git repository" in got.stderr or not os.path.isdir(place) else None
 
 def closes(own, work, waits, now):
   """Whether a session can be closed, or what is still open, not committed, not pushed, or left on the disk by it."""
@@ -153,7 +154,8 @@ def closes(own, work, waits, now):
     except (OSError, ValueError, sqlite3.Error): pass  # what cannot be read is named below
   asks = ["status", "--porcelain"], ["log", "--branches", "HEAD", "--not", "--remotes", "--since=@%d" % born, "--format=%H"], ["worktree", "list", "--porcelain"], ["remote"], ["rev-parse", "HEAD"]
   with concurrent.futures.ThreadPoolExecutor() as pool: changed, alone, trees, remote, head = pool.map(lambda words: git(place, *words), asks)  # each waits for the disk
-  changed, trees = [row[3:] for row in changed], [row[9:] for row in trees if row[:9] == "worktree "][1:]
+  unread = None in (changed, trees, remote) or head and alone is None  # with no commit yet there is no head, and no log
+  changed, alone, trees = [row[3:] for row in changed or []], alone or [], [row[9:] for row in trees or [] if row[:9] == "worktree "][1:]
   trees = [tree for tree in trees if os.path.exists(tree + "/.git") and os.stat(tree + "/.git").st_mtime >= born]
   owed = sum(len(those) for _, those in work)
   some = lambda those: ", ".join(those[:3]) + ", …" * (len(those) > 3)
@@ -161,6 +163,7 @@ def closes(own, work, waits, now):
   left += ["%s at work, the oldest for %s: %s" % (count(len(runs), "command"), lasted(now - min(runs)[0]), min(runs)[1])] if runs else []
   left += [count(len(changed), "file") + " not committed: " + some(changed)] * bool(changed) + [count(len(alone), "commit") + " not pushed" + ", and there is no remote" * (not remote)] * bool(alone)
   left += [count(len(trees), "worktree") + " that it made: " + some(trees)] * bool(trees)
+  left += ["what git holds of %s could not be read" % place.name] * bool(unread)
   if left: return "**Before you close this session**: " + "; ".join(left) + "."
   return "**This session can be closed**: nothing runs or waits" + (", and all is committed and pushed." if head else ".")
 

@@ -109,7 +109,9 @@ def closed(home, program):
   code, said = recap(home, program, "3h")
   if bad := lacks(said, "**Before you close this session**: 1 command at work, the oldest for 2 h 00 min: cargo test; 1 file not committed: door.txt; 1 commit not pushed; 1 worktree that it made: ", "/newer.\n") or holds(recap(home, program, "3h", everywhere=True)[1], "close"): return bad
   subprocess.run(["git", "-C", str(place), "remote", "remove", "origin"], check=True)
-  return lacks(recap(home, program, "3h")[1], "2 commits not pushed, and there is no remote")
+  if bad := lacks(recap(home, program, "3h")[1], "2 commits not pushed, and there is no remote"): return bad
+  (place / ".git/index").write_bytes(b"torn")
+  return lacks(recap(home, program, "3h")[1], "what git holds of shop could not be read")
 
 def commits(home, program):
   """The commits of the folder since then, with the last one."""
@@ -144,7 +146,7 @@ CASES = {
   whose: [("named.get(who, who[1])", "who[1]"), ("* (who[0] != own)", "* 0"), ('if said[2][:1] != "@" and hit', "if hit"), ('if said[1][:1] == "@" and hit', "if hit"), (" or how == \"in work\"", ""), ("text.lower() for word", "text for word"), ("next((row for row in text.splitlines() if hit(row)), text)", "text"), ('if key.split()[0] in ("ask", log.parent.name, name): continue', "if 0: continue")],
   quiet: [("if not rows and not waits and not commits and not work and not wish: out", "if False: out")],
   commits: [('"--since=@%d" % since', '"--all"')],
-  closed: [(" and KITS not in said[2]", ""), ("if said[1] and KITS", "if KITS"), ('"--since=@%d" % born, ', ""), (".st_mtime >= born", ".st_mtime >= 0"), ('"--not", "--remotes", ', ""), ("  if left: return", "  if 0: return"), ('  if not said.get("everywhere"): out +=', "  if 1: out +="), ('", and there is no remote"', '""')],
+  closed: [(" and KITS not in said[2]", ""), ("if said[1] and KITS", "if KITS"), ('"--since=@%d" % born, ', ""), (".st_mtime >= born", ".st_mtime >= 0"), ('"--not", "--remotes", ', ""), ("  if left: return", "  if 0: return"), ('  if not said.get("everywhere"): out +=', "  if 1: out +="), ('", and there is no remote"', '""'), ('[] if "not a git repository" in got.stderr or not os.path.isdir(place) else None', '[]')],
   moments: [("days=7 if named else 1", "days=1"), ("and not any(word in DAYS for word in words): return None", "and False: return None")],
 }
 
