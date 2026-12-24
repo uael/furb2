@@ -24,7 +24,7 @@ A text and (text, style) show ~ for the home of the machine of the session, and 
 A fault of a widget shows as a line, and the widget below stands in for it. state(name) outlives a new version of the code and a restart."""
 import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json, re, sys, time, traceback, types
 
-me = types.SimpleNamespace(title="", leaves=0, left=None, rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, heard=0.0, tied=0.0, tip=None, why="", fails="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, drew=None, hits=0, beside=False, words=[], first="main", opened="", anew=False, known=False, told=False, whole=False, began=0.0, pages=0, paged=False, wakes=False, held={}, shown={}, back=False, hands="")
+me = types.SimpleNamespace(title="", leaves=0, moved=0, left=None, rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, heard=0.0, tied=0.0, tip=None, why="", fails="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, drew=None, hits=0, beside=False, words=[], first="main", opened="", anew=False, known=False, told=False, whole=False, began=0.0, pages=0, paged=False, wakes=False, held={}, shown={}, back=False, hands="")
 out, made, brought, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
 loading = "furb"
 
@@ -1080,6 +1080,7 @@ def pressed(name):
 def receive(kind, *x):
   me.acting = kind in ("key", "type", "paste", "click", "menu") and x[0][:5] != "wheel"
   if me.acting: me.promised, me.focused, looks.away = None, True, False
+  if me.acting or kind == "wheel": me.moved = me.now
   if me.acting and kind != "type": notices[:] = [n for n in notices if n[1] != "bad"]  # what failed is over with his next act, but for the letters that he types on
   match [kind, *x]:
     case ["open" | "woken", about, old, *others]: _opens(kind == "woken", about, old or {}, sum(others, []))
@@ -1210,9 +1211,10 @@ def drawn():
     if asked and looks.told != asked[0]:
       looks.told = asked[0]
       if not me.focused: do("notify", f"furb in {me.folder.rstrip('/').split('/')[-1]}{f': {asked[1]}' if asked[1:] else f' asks: {said}'}")
-  if me.whole:
-    if not me.leaves: me.leaves = me.now + 4; again(4)
-    elif me.now >= me.leaves: me.leaves = 0; leaves()  # the next window begins on it, also after a kill
+  if me.whole:  # the next window begins on what is left here, also after a kill: soon after he scrolled or typed, or it began on a page that he had left
+    if me.moved and me.now - me.moved >= 0.3 or me.leaves and me.now >= me.leaves: me.leaves = me.moved = 0; leaves()
+    elif not me.leaves: me.leaves = me.now + 4; again(4)
+    if me.moved: again(0.3)
   if me.whole: emit("drawn", view.agent)  # what must outlive a kill is kept as it changes, since a kill says no word before it
   if me.whole: panels.those = [[d.__globals__["__name__"], d.__name__, getattr(d, "on", True)] for d in dialogs if lasts(d)]
   if me.dirty: me.dirty = False; do("keep", kept, False)
