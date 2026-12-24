@@ -383,7 +383,7 @@ def reads_low(w):
   """In a window of 24 rows the answers stand whole, and pagedown reads the rest in their place. The key that ends the reading answers nothing."""
   w.resize(80, 24); w.until("to main +script"); w.type("Go\r"); w.until("Shall it stand"); w.until("2  Leave it"); w.until("3  Type your own")
   w.type("\t"); w.until("enter +answer"); w.until("pagedown read on")
-  w.type("\x1b[6~"); w.until("1 to .* of 68 lines"); w.until("enter +to the answers")
+  w.type("\x1b[6~"); w.until("1 to .* of 68 lines"); w.until("enter +back to the answers")
   w.type("\x1b[6~" * 40); w.until("to 68 of 68 lines"); w.type("\r"); w.until("2  Leave it"); w.rest(0.3)
   assert "got Take it" not in w.text(), w.text()
   w.type("\x1b[6~"); w.until("1 to .* of 68 lines"); w.type("2"); w.until("› 2  Leave it"); w.type("\x1b[6~"); w.until("1 to .* of 14. lines"); w.type("\x1b[6~" * 150); w.until("REASONS 40"); w.type("\r"); w.until("› 2  Leave it"); w.type("\r"); w.until("got Leave it")
@@ -411,7 +411,7 @@ def keeps(w):
   w.until("SQLite is chosen in 5[89]m [0-9]+s"); assert "enter answer" not in w.text(), w.text()
   w.type("\t"); w.until("enter answer"); w.type("Does it need a server?\r"); w.until("asked main back"); w.until("it is asked again")
   w.until("1 Where shall.* 2 Which col"); w.type("\x1b"); w.until("/ commands"); w.press(*w.find("1 Where shall")); w.until("It needs none"); w.until("enter answer")
-  w.type("\x0c"); w.until("for later  Where shall"); w.type("\x1b"); w.until("/ commands"); w.press(*w.find("click to take it up")); w.until("It needs none"); w.until("enter answer")
+  w.type("\x0c"); w.until("for later  Where shall"); w.point(60, 2); w.type("\x1b"); w.until("/ commands"); w.press(*w.find("click to take it up")); w.until("It needs none"); w.until("enter answer")
 
 def numbers(w):
   """One message with the numbers of two questions answers both, and says so before it goes. With a blank in front, and with other words, it stays a message."""

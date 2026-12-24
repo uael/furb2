@@ -86,7 +86,7 @@ def top():
   name = short(headed(own), max(20, min(40, me.width - 2 * edge() - 12 - min(len(last), 12) - sum(len(str(one[0])) for one in right)))) if (own := next((one for one in siblings.rows or [] if one["id"] == getattr(me, "session", None) and one.get("name")), None)) and not fresh() else ""  # which of his windows this is
   if name == last or name and view.agent != me.first and name != headed(own): name = ""  # beside an agent it stands whole or not at all
   most = min(max(me.width // 3, 12), me.width - 2 * edge() - 18 - len(name) - len(last) - 26 * bool(trail.next) - sum(len(str(one[0])) for one in right))  # the end of the path in the room that is there, or none of it
-  if len(before) > most: before = clip_front(before, most) if most >= 10 else ""
+  if len(before) > most: before = clipped if most >= 10 and (clipped := clip_front(before, most)).strip("…/") else ""
   if name and len(last) > me.width - 2 * edge() - 10 - len(name) - (len(view.agent) + 4) * (view.agent != me.first) - sum(len(str(one[0])) for one in right): last = before = ""  # one letter of a folder says nothing, and the name stands beside it
   return text(*[(name + "  ", "bold")] * bool(name), (last or "/" * (not name), "faint" if not away else "" if name or view.agent != me.first else "bold", "folder"), (f"  {before}" if before else "", "faint", "folder"), *[(f"   → {short(read["name"] or read["kind"] or "context", 24) if read else to}", "faint", "key alt+right") for to, read in trail.next[-1:]], lead=[("furb  ", "bold accent")] * (not fresh()) + [("← ", "dim", f"agent {home()}")] * (view.agent != home()) + [(view.agent + "  ", "bold", f"agent {home()}")] * (view.agent != me.first), right=right, cut=True)
 
@@ -1560,7 +1560,7 @@ def steers(agent, person):
   one, here = agents.get(agent, {}), agent == view.agent and not person
   model, level = leveled(one.get("model") or "")
   said = [("to ", "dim", "key type @"), (person or agent, "dim" if here else "bold accent", "key type @")]
-  level = level or "default effort" * bool(ready(model).get("efforts"))  # also before he chose one, or nobody finds where that is done
+  level = level or ("default effort" if me.width >= 80 else "effort") * bool(ready(model).get("efforts"))  # also before he chose one, or nobody finds where that is done
   if not person: said += [("   ", ""), (model or "no model" * me.known, "", *["model"] * here), ("  " if level else "", ""), (level, "dim", *["effort"] * here)]
   return said
 

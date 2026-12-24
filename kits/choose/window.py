@@ -390,12 +390,12 @@ def cards():
   parts = [text((f"{part}  ", "dim"), told(s.given[part]), lead="  ", cut=True, on=f"choice step {i}") for i, part in enumerate(f.parts[:f.step])]
   if f.parts: parts.append(text((f.parts[f.step], "bold"), (f"  {f.step + 1} of {len(f.parts)}", "faint"), lead="  "))
   cuts.clear()
-  head = lambda *inside: column(*late, "", plate(column(row(text(asker(a), (" asks", "dim"), cut=True, grow=True), text((how, "faint"), ends, cut=True, w=max(1, len(how + ends[0])))), *tabs, *inside), "fill", edge="bar", style="warn", on="tell choice on"))
+  head = lambda *inside: column(*late, "", plate(column(row(text(asker(a), (" asks", "dim"), cut=True, grow=True), text((how, "faint"), ends, cut=True, w=max(1, len(how + ends[0])))), *tabs, *inside, *[""] * on), "fill", edge="bar", style="warn", on="tell choice on"), *[""] * (not on))  # apart from the input until its keys answer it, and as high then
   used, rows = sum(tall(one, width()) for one in nodes([*tabs, *parts])), choices(f, s, on)
-  if small := low(a, f, s, rows, me.height - 17 - used): return head(*parts, *small)
+  if small := low(a, f, s, rows, me.height - 18 - used): return head(*parts, *small)
   answers = body(a, f, s, rows, used)
   # What asks can be longer than the screen, and its answers stand in sight all the same.
-  said, more = fitted("read", a.words[2], s.read, width(), max(4, me.height - 18 - used - sum(tall(one, width()) for one in answers)))
+  said, more = fitted("read", a.words[2], s.read, width(), max(4, me.height - 19 - used - sum(tall(one, width()) for one in answers)))
   return head(said, more and text(*more, cut=True), "", *parts, *answers)
 
 @wrap("talk")
