@@ -407,7 +407,7 @@ def program(i):
   code, made = str(a.value[0]), sorted(programs.get((a.agent, a.name), []), key=lambda b: b.row)
   those = [b for b in made if not hidden_(b)]
   bad = fell(a)
-  if made and not those and not bad: return None
+  if not those and not bad and (made or only_waits(code)): return None
   plan = planned(a, code, those, bad)
   if not plan["of"] and not bad: return None
   if not those and not plan["rows"] and not bad and not said_last(a, those, bad, False): return None  # nothing of it can be seen
@@ -483,6 +483,21 @@ def came_of(b):
   if b.kind == "read": return few(many(str(b.value).count("\n"), "line"))
   return few(told_value(b.value, 160)) if b.value is not None else []
 
+WAITS = re.compile(r"\s*(\w+ = )?await (\w*|asyncio\.\w*(\([^()]*)?)")
+@functools.lru_cache(500)
+def only_waits(code):
+  """Whether a program does nothing but wait for what runs already, and look at what came of it."""
+  waits_ = lambda e: isinstance(e, ast.Await) and (isinstance(e.value, ast.Name) or isinstance(e.value, ast.Call) and isinstance(e.value.func, ast.Attribute) and isinstance(e.value.func.value, ast.Name) and e.value.func.value.id == "asyncio" and not any(isinstance(s, ast.Call) for x in e.value.args for s in ast.walk(x)))
+  looks_ = lambda e: isinstance(e, ast.Call) and isinstance(e.func, ast.Name) and e.func.id == "print" and not any(isinstance(s, ast.Await) and not waits_(s) or isinstance(s, ast.Call) and isinstance(s.func, ast.Name) for x in e.args for s in ast.walk(x))
+  try: body = [s.value if isinstance(s, (ast.Expr, ast.Assign)) else s for s in ast.parse(code).body]
+  except SyntaxError: return False
+  return any(isinstance(s, ast.Await) for e in body for s in ast.walk(e)) and all(waits_(e) or looks_(e) for e in body)
+
+def may_wait(code):
+  """Whether a program that is still written has only waited so far."""
+  done, _, last = code.rpartition("\n")
+  return only_waits(code) or (not done.strip() or only_waits(done)) and bool(WAITS.fullmatch(last)) or only_waits(done) and "print(".startswith(last[:6])
+
 def writes(a):
   """A program while its agent writes it: that the agent thinks, then its lines as they come, or the answer itself when it says one."""
   again(1 - me.now % 1)
@@ -493,7 +508,7 @@ def writes(a):
     if m := SAID.match(code): code = code[m.end():]
   if told and not code.strip() and me.now - told[-1] < 2 * SOON: again(2 * SOON); return None  # its last words often end it
   said = saying(code) if flow else None
-  if not flow or said == "" or re.fullmatch(r"\s*(await )?\w*\(?\s*", code):  # one word says nothing yet
+  if not flow or said == "" or re.fullmatch(r"\s*(await )?\w*\(?\s*", code) or may_wait(code):  # one word says nothing yet
     why = flow.waits if flow and flow.waits else ""
     quiet = not why or "think" in why.lower()
     return column("", text(*who, *(shine("Thinking" if not who else "thinking") if quiet else [(short(why), "warn")]), lead="  ", right=[(seconds(int(a.lasted)), "dim"), ("  ■ stop", "faint", f"halt {a.agent}")] if a.lasted >= 1 else None, left=2, inset=2, most=3))
@@ -602,7 +617,7 @@ def coded(a, code, those, bad, shown, whole, key):
     lit_ = bool(runs_) or any(me.now - lit_at.get((b.agent, b.name), 0) < 0.3 for b in here)  # what ends a moment after it showed keeps its ground that long, or the line flashes
     if lit_ and not runs_: again(0.3)
     lead = [(" " * (wide - 1) + spin() + "  ", "accent aside turns")] if runs_ else [(" " * (wide - 1) + "✗  ", "bad aside")] if fails else [(f"{n:>{wide}}  ", "faint aside")]
-    got = came_of(here[0]) if len(here) == 1 and not (runs_ and here[0].kind == "bash") else [(f"  {len(here) - len(runs_)} of {len(here)}", "dim")] if runs_ and len(here) > 1 else came_of(here[-1]) if here and not runs_ else []
+    got = came_of(here[0]) if len(here) == 1 and not (runs_ and here[0].kind == "bash") else overdue(here[0]) if len(here) == 1 else (len(runs_) == 1 and runs_[0].kind == "bash" and overdue(runs_[0]) or [(f"  {len(here) - len(runs_)} of {len(here)}", "dim")]) if runs_ and len(here) > 1 else came_of(here[-1]) if here and not runs_ else []
     took = (seconds(int(lasted) if runs_ else lasted)) if lasted >= 1 else ""
     if open_ and len(here) == 1 and here[0].kind == "write" and not here[0].error: got = []  # the change below it says how much
     long_ = [(f"  … +{longs[n]}", "faint", f"whole {key}")] if n in longs and not whole else []
@@ -625,6 +640,15 @@ def ends_with(here):
   if len(here) != 1 or here[0].kind != "bash" or here[0].end is None: return []
   count, _, _, rows = wrote(here[0])
   return [text([row_, "dim"], cut=True, char=True, on=f"open {here[0].agent} {here[0].name}") for row_ in [r for r in rows if r.strip()][-3:]] if count > 1 else []
+
+def overdue(a):
+  """What a command that runs longer than its agent expected says: how long the same one took before, and how long this one may take. With none before, half of its limit is what was expected."""
+  if a.lasted < 20: return []
+  if "took" not in a.known: a.known["took"] = max(((b.end, b.lasted) for b in calls.values() if b.kind == "bash" and b.end is not None and not b.error and b.words[:1] == a.words[:1]), default=(0, 0))[1]
+  took, most = a.known["took"], next((x for x in a.words[2:3] if isinstance(x, (int, float))), 600)
+  if a.lasted < (1.5 * took or most / 2): return []
+  before, limit = took and f"took {seconds(took)} before", f"may take {seconds(int(most)).removesuffix(' 00s')}"
+  return [("  " + (f"{before}, {limit}" if before and me.width >= 90 else before or limit), "dim")]
 
 lit_at = {}  # a command to when its line first showed that it runs
 began_out = {}  # a command to when its first output came

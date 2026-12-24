@@ -1,0 +1,27 @@
+goal = "While an agent only waits, no program of it stands on the page."
+model = '''
+b = bash("sleep 6; echo dried")
+print("one")
+---
+await b
+print("two")
+---
+await asyncio.sleep(1)
+print("three")
+---
+await asyncio.wait({b}, timeout=3)
+print(b.done())
+---
+say("The paint " + "is dry")
+'''
+steps = [
+  "until=to main +script",
+  "size=140x44",
+  "keys=paint it<enter>",
+  "until=sleep 6",
+  "wait=2",
+  "gone=await b",
+  "until=The paint is dry",
+  "gone=Computed|await",
+  "until=Ran sleep 6"
+]

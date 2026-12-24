@@ -1,0 +1,15 @@
+goal = "A command that takes longer than its agent expected says in its row how long it took before, and how long it may take."
+model = '''
+for n in range(2): await bash("if test -e slow; then sleep 27; else sleep 2; touch slow; fi")
+say("It " + "ended")
+'''
+steps = [
+  "until=to main +script",
+  "size=140x44",
+  "keys=go<enter>",
+  "until=1 of 2|test -e slow",
+  "wait=10",
+  "wait=8",
+  "until=took 2s before, may take 10m",
+  "until=It ended",
+]

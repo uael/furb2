@@ -691,8 +691,8 @@ def side(w):
   """The list beside the room says who works, who asks, who waits for another one and who rests: a light goes over what runs, and over nothing else. A press on an agent shows its work, a message goes to it, and esc goes back."""
   w.resize(130, 34)
   w.until("to main +script")
-  w.type("go\r"); w.until("review asks"); w.until("tests +sleep 66 .*\\ds"); w.until("docs +(now|\\d+[ms])")
-  w.until("main +waiting for tests"); w.until("Agents +1 working"); w.rest(0.3)  # who only waits for another one, or for a person, does not work
+  w.type("go\r"); w.until("review asks"); w.until("tests +sleep 66 .*\\ds"); w.until("docs +(idle +)?(now|\\d+[ms])")
+  w.until("main +waiting for tests"); w.until("Agents.* 1 working"); w.rest(0.3)  # who only waits for another one, or for a person, does not work
   rows = {name: next(n for n, line in enumerate(w.text().split("\n"), 1) if re.search(rf"^. ?. {name}\b", line[97:])) for name in ("main", "review", "tests", "docs")}
   assert [*rows.values()] == sorted(rows.values()), rows
   inks = {name: set() for name in rows}
@@ -711,8 +711,8 @@ def side(w):
   w.type("shorter\r"); w.until("heard shorter")
   w.type("\x1b"); w.until(r"\n    Three of them"); w.rest(0.3); assert "stopped" not in w.text(), w.text()
   w.type("\x02"); w.until("4 agents"); w.rest(0.3); assert "1 working" not in w.text(), w.text()
-  w.resize(80, 30); w.rest(1); w.type("\x02"); w.until("Agents +1 working"); w.until("docs +(now|\\d+[ms])")
-  w.press(60, w.find("docs +(now|\\d+[ms])")[1]); w.until("← docs"); w.rest(0.3); assert "1 working" not in w.text(), w.text()
+  w.resize(80, 30); w.rest(1); w.type("\x02"); w.until("Agents.* 1 working"); w.until("docs +(idle +)?(now|\\d+[ms])")
+  w.press(60, w.find("docs +(idle +)?(now|\\d+[ms])")[1]); w.until("← docs"); w.rest(0.3); assert "1 working" not in w.text(), w.text()
 
 def context(w):
   """The context stands beside the input and stays there while a press shows what fills it. A press on a kind shows its parts, and a narrow window has it in the top row."""

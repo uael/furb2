@@ -38,7 +38,7 @@ def work(wide, most):
   title, on, rows = got
   most, new = min(5, max(1, most)), [r for r in rows if r[0] == "look"]
   if len(new) > 3 and most > 3:  # many that wait for his look hide nothing that is in work
-    rest = ("look", f"{len(new) - 2} more to review", "", on, [("press opens the list", "faint")], ())
+    rest = ("look", f"{len(new) - 2} more to review", "", on, [("click to open the list", "faint")], ())
     rows = [*(r for r in rows if r[0] == "asks"), *new[:2], rest, *(r for r in rows if r[0] not in ("asks", "look"))]
   list_.first = max(0, min(list_.first, len(rows) - most))
   count = lambda *those: sum(r[0] in those for r in got[2])
@@ -64,4 +64,4 @@ def _(what): over.open = False; pressed(what)
 @tip("work")
 def _(what):
   got = asked_for()
-  return next((r[4] for r in got[2] if r[3] == what), [("press opens the list", "faint")]) if got else []
+  return next((r[4] for r in got[2] if r[3] == what), [("click to open the list", "faint")]) if got else []

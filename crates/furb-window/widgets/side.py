@@ -17,6 +17,7 @@ def stands(agent):
   on = [a for a in running(agent) if a.kind == "ask" and not posture(a.words)]
   if still := told_state(agent):  # what it began before runs on, and one step of it may think now
     if works: return 1, ("  ", ""), min(a.at for a in works), [*still[:3], ("  ", ""), *doing(agent)[0]]
+    if states(agent)[0][0]["state"] == "stuck": return 0, ("■ ", "warn"), states(agent)[0][1], still
     return 3, ("‖ ", "warn"), states(agent)[0][1], still
   if works: did_last[agent] = me.now, min(open_ or [a.at for a in works]), doing(agent)[0] if any(a.agent == agent for a in going()) else [("working", "dim")]
   if not (open_ or works or on): return 3, ("  ", ""), agents.get(agent, {}).get("at"), [("idle", "faint")]
@@ -86,6 +87,13 @@ def holds_up(agent, seen=()):
   if agent in seen or not on or any(to[:1] == "@" for to in on) or any(a.agent == agent for a in going()): return [agent]
   return [*dict.fromkeys(name for to in on for name in holds_up(to, (*seen, agent)))]
 
+@widget("needs_you")
+def needs_you(those):
+  """How many of the agents wait for him, and for what: his answer, or that he helps one which cannot go on."""
+  asks_, stuck_ = (sum(how[0] == 0 and how[1][0] == sign_ for how in those) for sign_ in ("? ", "■ "))
+  if asks_ and stuck_: return [(f"  {asks_ + stuck_} need you", "warn")]
+  return [(f"  {asks_} ask{'s' * (asks_ == 1)} you" if asks_ else f"  {stuck_} cannot go on", "warn")] * bool(asks_ or stuck_)
+
 @widget("side")
 def side():
   """The column at the right, from the top to the foot: who works once there are two, then the accounts, and the context on the rows of the input. In a narrow window the list stands over the room when a person asks for it."""
@@ -104,7 +112,8 @@ def side():
   over.first = max(0, min(over.first, len(cards) - high))
   under = len(cards) - over.first - high
   busy = sum(how[0] == 1 for _, how in cards)
-  head = box(text(("Agents", "dim"), (f"  {busy} working" if busy else "", "faint"), right=("⌃B", "faint"), cut=True, on="key ctrl+b"), edge="none", pad=2)
+  heads = [("Agents", "dim"), *(show("needs_you", [how for _, how in cards]) or []), (f"  {busy} working" if busy else "", "faint")]
+  head = box(text(*heads, right=("⌃B", "faint") if sum(len(said) for said, *_ in heads) < wide - 7 else None, cut=True, on="key ctrl+b"), edge="none", pad=2)
   list_ = [head, blank, *[show("card", *c) for c in cards[over.first:over.first + high]], text((f"↓ {under} more", "faint") if under else "", lead="    ")] if narrow or len(cards) > 1 else []
   if work_: list_ = [work_, *[blank] * bool(list_), *list_]
   left_ = me.height - len(list_) - (tall(work_) if work_ else 0) - sum(tall(n) + 1 for n in under_) - 5
