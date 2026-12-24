@@ -45,7 +45,7 @@ def screen():
   if not me.whole and room and room[0] == "f" and "room" in me.held: room = [*room[:2], room[2] + [[i.key, show(i.sort, i)] for i in unsent()]]
   if fresh(): return opening(works_, said)
   page = [paged(held("settings")), middle("")] if now.form else [room]
-  if not now.form and room and room[0] == "c": page = room[2]  # a view of a kit: its middle("") takes what is free, so the foot stands at the bottom
+  if not now.form and room and room[0] == "c": page = room[2]  # a view of a kit: its middle("") takes what is free, so the foot stays down
   return column(paged(show("top") if late() else held("top")), "", *page, paged(works_ or said) or "", paged(held("questions")), paged(said) if works_ else None, paged(show("list"), lift=True), *map(paged, (show("dialog"), show("input"), show("foot"))), show("menu"))
 
 missed_models = set()  # each is asked for once
@@ -98,7 +98,7 @@ def spent(agent=""):
   return f"${sum(those):,.2f}" if those else ""
 
 def ends_at():
-  """Where the view stands as the last frame shows it. The top of the room stops a scroll, and while its end is on the screen it follows what comes."""
+  """Where the view stands as the last frame shows it. The top of the room stops a scroll, and at its end it follows what comes."""
   (key, last), me.drew = me.drew or ("", False), None
   if not key or where.at is None and not now.hold: return
   at = where.at if where.at is not None else next((n for n in reversed(range(len(items))) if items[n].key == key), len(items) - 1)
@@ -134,7 +134,7 @@ def room():
   else: seen, skip = items[:where.at + 1], where.skip
   if len(seen) < 2 * me.height and me.empty < 3: more()  # a view that has little does not read the whole log for it, until a person scrolls
   if items: me.frame["drew"] = items[-1 if where.at is None else where.at].key, where.at in (None, len(items) - 1)
-  # the items that the screen shows with half a screen above, so that the next scroll knows how tall these are. No more: each costs time in each frame
+  # the items that the screen shows with half a screen above, so the next scroll knows their height. No more: each costs time
   drawn, at, room_, most = [], len(seen), me.height + me.height // 2 + skip, max(usual() // 2, 1)
   me.at.clear()
   while at and room_ > 0:
@@ -213,7 +213,7 @@ def fresh():
   me.shown["fresh"] = got = bool(me.known and not view.read and not items and not behind() and not dialogs and not now.form and now.seek is None and view.agent == home() and not any(p["text"] for p in state("sent").values()))
   return got
 def opening(works_, said):
-  """The first screen: what to do here, the place to say it and its keys, as one thing. It goes to its place at the foot with the first message."""
+  """The first screen: what to do here, the place to say it and its keys, as one thing. It goes to the foot with the first message."""
   wide, me.width = me.width, min(me.width, 84)
   try:
     shown = [held("welcome"), "", show("input"), show("list"), show("foot")]
@@ -280,7 +280,7 @@ def shared():
 def between_(i): return i.sort == "talk" and i.who[:1] not in ("@", "") and bool(i.to) and i.to[:1] != "@"  # what agents say to each other
 @once
 def stacked():
-  """The rows that stand right under another one of their kind: what agents did and said to each other makes one group, with no empty row in it."""
+  """The rows that stand right under another one of their kind: what agents did and said to each other is one group with no empty row."""
   made, was = set(), False
   for i in items[-600:]:
     if own := inner_of(i):  # of a question that a kit asks its agent only its own row shows, unless it is open
@@ -289,7 +289,7 @@ def stacked():
     is_ = i.sort == "program" and i.call.end is not None or between_(i)
     if i.key in gathers()[0]: was = True  # the row of its group stands above it
     if is_ and was: made.add(i.key)
-    if i.sort != "program" or i.call.end is not None: was = is_ and folds.get(i.key) not in ("whole", "short")  # what is open has air below it
+    if i.sort != "program" or i.call.end is not None: was = is_ and folds.get(i.key) not in ("whole", "short")  # what is open has air below
   return made
 
 @once
@@ -319,7 +319,7 @@ def wrote_by(a): return [b for b in programs.get((a.agent, a.name), []) if b.kin
 
 @widget("undoes")
 def undoes(agent, names):
-  """What a kit puts at the end of the last folded row that wrote a file, as pieces: names are the programs of that row, the oldest first."""
+  """What a kit puts at the end of the last folded row that wrote a file, as pieces: names are the programs of that row, oldest first."""
   return None
 
 def acts_of(a):
@@ -414,7 +414,7 @@ def hidden_(a):
 def told_state(agent, words=60):
   """How an agent stands by its own word, as pieces with one to press that ends it, or none."""
   for how, at in states(agent)[:1]:
-    if how["state"] == "stuck": return [("cannot go on", "warn", f"goes {agent}")]  # why stands once at the input, for all that the same cause stops
+    if how["state"] == "stuck": return [("cannot go on", "warn", f"goes {agent}")]  # why stands once at the input, for all of that cause
     who, why = how.get("who", "").lstrip("@"), short(how.get("why") or "", words)
     return [(how["state"], "bold"), ("  ", ""), (how.get("does") or "go on", "accent", f"goes {agent}"), (f"  by {who}" if who and who != agent else "", "dim"), (f": {why}" if why else "", "dim")]
   return []

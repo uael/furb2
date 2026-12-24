@@ -29,7 +29,7 @@ def label_of(kind, what, there, name=""):
 
 @functools.lru_cache(200)
 def parted(said):
-  """A message as its words and its chips, in their order: a text, or [the words of the chip, its kind, what is behind it, how it was sent]."""
+  """A message as its words and chips, in their order: a text, or [the words of the chip, its kind, what is behind it, how it was sent]."""
   made, there, at, seek = [], {}, 0, 0
   while m := BEHIND.search(said, seek):
     seek = m.end()
@@ -129,7 +129,6 @@ def does(one):
   elif kind == "skill": chips.held = {k: v for k, v in chips.held.items() if k != one[2]}; put_in(*one[:2], "$")  # the list opens, to choose another
   else: do("open", what)
 
-pressed_at = types.SimpleNamespace(one=None)
 @on("caret")
 def _(at, how):
   one = under(at)

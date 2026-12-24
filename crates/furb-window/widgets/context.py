@@ -118,7 +118,7 @@ def thousands(n): return f"{n:.0f}" if n < 1000 else f"{n / 1000:.1f}k" if n < 1
 def full(share): return "bad" if share >= 0.85 else "warn" if share >= 0.6 else ""
 
 def bar(wide, used, window, holds):
-  """A bar with a segment for each kind, in the order in which they are read. What is there takes one column at least, and the rest is free."""
+  """A bar with a segment for each kind, as they are read. What is there takes one column at least, and the rest is free."""
   of, made, at, sum_ = window or used or 1, [], 0, 0
   for kind, n in [(k, sum(names.values())) for k, names in holds.items()] or [("", used)] * bool(used):
     sum_ += n
