@@ -1,18 +1,24 @@
 # The kit sight: images
 
-`see.py` makes an image light and keeps it by its digest. `paste.py` takes one where the person sits, the window carries it, and `look.py` keeps it where the session runs, which can be another machine.
+`see.py` makes an image light and keeps it by its digest. `paste.py` takes one where the person sits, the window carries it, and `look.py` keeps it where the session runs, which can be another machine. `agent.py` holds the reply while the image of a message is on that way.
 
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|
-| How an image stands in his message | `![name](<state>/furb/images/<digest>.png)` at its place between his words, which the programs of claude, openai and codex send as an image right behind it | 88. A row of its own (60): "make this one like that one" loses which is which. A line `[image <digest>.png]`, as `see()` prints (60): the window then needs a second form |
+| How an image stands in his message | `![name](<state>/furb/images/<64 hex>.jpeg.png)` at its place between his words, which the programs of claude, openai and codex send as an image right behind it | 88. A row of its own (60): "make this one like that one" loses which is which. A line `[image <digest>.png]`, as `see()` prints (60): the window then needs a second form |
 | The name there | The path of the file, when the same file stands on the machine of the session too, else its name: the agent can then move or crop it. The window shows the last part of it | 84. `image-1.png` alone (50): "put this into docs" then fails |
+| When he sends it | At once, whatever is still under way. The window gives the name before the image exists, and the reply of the agent waits until it stands there, 30 s at most, or until `<name>.why` says why none comes | 88. The window keeps his message until the image is there (60): what he says next goes before it, and a window that he closes takes his words along. `enter` waits (0): he pressed it and nothing left |
+| When he sees it | From the first line of `paste.py`: a PNG as it is, and for another kind a small one, before anything is made light | 90. Once it is light (20): 1.4 s on a busy machine |
+| Who names the kind | The bytes, as the programs that ask a model read them, since the name is older than the image | 85. Always a real jpeg (55): the letters of a screenshot get soft |
 | How it stands in his draft | As the chip of `crates/furb-window/widgets/chips.py`, to which this kit gives the kept file in place of the dropped one, and small above the input where the terminal can draw | 86. A chip of this kit (40): two forms for one thing |
 | A picture that no paste brought, as in a message that came back | It is left alone: its path is one of the machine of the session | 90 |
 | A path that stands on no disk here | `look.py` seeks it where the session runs, and keeps the image. When it is nowhere, the chip becomes the path again and a line says so at once | 90. The chip stays (30): he sent a picture that nobody had, and heard it only by a press |
-| A jpeg | A PNG stands beside it as `<digest>.jpeg.png`, since a terminal draws nothing else. The model gets the jpeg | 85 |
+| What a terminal draws | `<name>.jpeg.png`, a PNG, since it draws nothing else. The model gets `<name>.jpeg` beside it | 85 |
 | How it goes to the session | `do("send", {"look": name, ..})` and not `look()`, whose key holds all of `said` | 90 |
 | On for each agent | Yes, since a person pastes with no word before. What a model reads at its start is one line | 84. Off (30): the window then takes no image |
 
 - The pattern `IMAGE` stands in the programs of claude, openai and codex alike, since each runs alone: change all three together.
+- `sips` goes before ImageMagick: at a load of 50 it took 0.2 to 0.7 s for a picture of a phone, and `magick` 0.7 to 1.05 s. Each start of `osascript` costs 0.1 to 0.6 s, so one asks for all that the clipboard holds.
+- A program that ends with no word, as when the kits of a session change, begins again three times before the picture becomes its path.
+- A clipboard of another name shows the real way with no touch on that of the person: `paste.mac(folder, "furb-try")`, filled by `NSPasteboard.pasteboardWithName` in `osascript -l JavaScript`.
 - A name loses its brackets, since `]` ends it.
-- Not proven: a real clipboard (`try.py` has a stand-in for `osascript` and `wl-paste`), a terminal that sends nothing for a paste with an image alone, for which `ctrl+v` is there, and 1 MB through a slow `ssh`.
+- Not proven by a check: a real clipboard (`try.py` has a stand-in for `osascript` and `wl-paste`, and that of macOS was played by hand), a terminal that sends nothing for a paste with an image alone, for which `ctrl+v` is there, and 1 MB through a slow `ssh`.

@@ -1,5 +1,5 @@
 """An image is what the person sees and what the model gets: he drops it, it stands small above his words, and it leaves with them."""
-import re, struct, zlib
+import os, re, struct, time, zlib
 
 def looks(texts, Walk):
   """What see() wrote stands in the next turn, for the program that asks the model finds the image by that line. The path is one word, and the verb gives the path that it was asked for."""
@@ -14,8 +14,28 @@ def looks(texts, Walk):
   if not any(line in one.split("\n") for one in told): return f"no turn holds the line of the image: {told[-2:]}"
   if not any("it is a b;c.png" in one for one in told): return "the image does not know its path"
 
-SCENES = {"an image is looked at": looks}
+def waits(texts, Walk):
+  """He sends his message before its image is there: the reply waits for it, and when none comes the agent reads why. A message with no such image waits for nothing."""
+  w = Walk(texts, ["sight"]); w.step("kit", "sight", texts["sight"], {"folder": "/kits/sight"})
+  open_ = lambda kind: [n for n, a in w.open.items() if a[0] == kind]
+  says = lambda words: w.step("message", "@ada", "", "", words)
+  image = f"![image-1.png](~/.local/state/furb/images/{'ab' * 32}.jpeg.png)"
+  says("hello"); first = open_("reply")
+  if not first or open_("bash"): return f"a message with no image waits: {w.open}"
+  w.give(first[0], ["say('yes')", 100])
+  for out, told in ("", 0), ("his window closed\n", 1):
+    says(f"see {image} here")
+    if open_("reply") or len(open_("bash")) != 1: return f"the reply does not wait for the image: {w.open}"
+    if "ab" * 32 not in w.open[open_("bash")[0]][2][0]: return "it waits for another image"
+    w.give(open_("bash")[0], [0, out])
+    if len(open_("reply")) != 1: return f"no reply is asked once the wait is over: {w.open}"
+    if sum("his window closed" in t[1] for t in w.furb.history + w.furb.inbox) != told: return f"it is told wrong what came of the image: {w.furb.history[-3:]}"
+    w.give(open_("reply")[0], ["say('yes')", 100])
+
+SCENES = {"an image is looked at": looks, "a message waits for its image": waits}
 PLANTS = [
+  ("the reply does not wait for the image", "a.before_reply = True", "pass"),
+  ("an image that never came is not told", "if lost: to_inbox", "if not lost: to_inbox"),
   ("the image stands in no turn", ", show=span())", ")"),
   ("a path can say a command", "{_shlex.quote(path)}", "{path}"),
   ("the image is named by its command", "Text(path, made(got))", "Text('', made(got))"),
@@ -29,7 +49,8 @@ def drawn(wide, high):
   return b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", wide, high, 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress((b"\0" + b"\xff\x80\x10" * wide) * high)) + part(b"IEND", b"")
 
 def drops(w):
-  """He drops a file: it stands at its place as one thing, outlives a kill of the window, and the model gets the image between his words. One delete takes it, and what is no image says so and leaves his words."""
+  """He drops a file: it stands at its place as one thing, outlives a kill of the window, and the model gets the image between his words. One delete takes it, and what is no image says so and leaves his words.
+  A picture of his phone took 1.4 s and enter sent nothing until then: it stands at once, as it is, and his message leaves at once, also while the program that makes it smaller hangs."""
   shot = w.base / "a shot [1].png"; shot.write_bytes(drawn(40, 20)); (w.base / "bad.png").write_bytes(b"no image")
   drop = lambda path: w.type("\x1b[200~" + re.sub(r"([ \[\]])", r"\\\1", str(path)) + "\x1b[201~")
   w.until("to main +script"); w.type("look at this"); drop(shot)
@@ -38,8 +59,19 @@ def drops(w):
   drop(shot); w.until("image-1.png ▣.image-2.png"); w.type("\x7f\x7f"); w.until(r"image-1.png *\n")
   drop(w.base / "bad.png"); w.until("no image: "); w.until("bad.png"); w.type("\x7f" * (len(str(w.base / "bad.png")) + 1))
   w.type(" and say its color\r"); w.until("it came as 1 image between look at this and and say its color"); w.until("Say what comes next")
+  phone, go, bin_ = w.base / "phone.png", w.base / "go", w.base / "bin"; phone.write_bytes(drawn(1179, 2556)); (w.base / "light.png").write_bytes(drawn(720, 1560)); bin_.mkdir()
+  for name in "sips", "magick", "convert":
+    (bin_ / name).write_text(f'#!/bin/sh\nfor last; do :; done\nuntil [ -e "{go}" ]; do sleep 0.05; done\ncp "{w.base}/light.png" "$last"\n'); (bin_ / name).chmod(0o755)
+  w.kill(); w.env, w.size, w.raw, w.terminal = {**w.env, "PATH": f"{bin_}:{os.environ['PATH']}"}, (100, 44), b"", "kitty(0.41.1)"; w.open(); w.until("to main +script")
+  w.type("name it "); drop(phone); w.until("name it ▣.image-\\d.png"); end = time.monotonic() + 60
+  while not any(one[2] == phone.read_bytes() for one in w.images().values()): assert time.monotonic() < end, "the picture does not stand before it is made smaller"; w.rest(0.1)
+  w.type("for me\r"); w.until("(?s)name it.*for me.*Say what comes next"); w.rest(1)
+  assert "between name it" not in w.text(), "the model was asked before the image was there"
+  w.rest(1.5); w.kill(); w.open(); w.until("to main +script"); assert "between name it" not in w.text(), w.text()  # a window that comes back takes it again
+  go.touch(); w.until("it came as 1 image between name it and for me, 720 wide")
 
 WINDOWS = {"drops": ("""said = [t[1] for t in history if t[0][0] == "@"][-1] if any(t[0][0] == "@" for t in history) else ""
-parts = re.split(r"!\\[[^\\]]*/a shot 1\\.png\\]\\(/[^)]*/furb/images/[0-9a-f]{64}\\.png\\)", said)
-say(f"it came as {len(parts) - 1} image between {parts[0].strip()} and {parts[-1].strip()}")""", drops, {"note.txt": "his home"})}
-WINDOW_PLANTS = {"drops": ('if here: chips.held = {**chips.held, label: ["picture", got["path"]]}', 'pass')}
+parts = re.split(r"!\\[[^\\]]*\\.png\\]\\(([^)]*/furb/images/[0-9a-f]{64}\\.jpeg)\\.png\\)", said)
+wide = (await bash(f"od -An -tu1 -j18 -N2 {parts[1]}")).split() if len(parts) > 1 else [0, 0]
+say(f"it came as {len(parts) // 2} image between {parts[0].strip()} and {parts[-1].strip()}, {int(wide[0]) * 256 + int(wide[1])} wide")""", drops, {"note.txt": "his home"})}
+WINDOW_PLANTS = {"drops": ('"sent": one["sent"] or one["name"] in left', '"sent": False')}

@@ -43,13 +43,13 @@ def light(data):
 def tools(path, crop, edge, quality, made):
   """The commands that can make an image of a path, each a list of commands that follow each other."""
   wide, high, right, down = crop or (0, 0, 0, 0)
+  if shutil.which('sips'):  # first, since a person waits for it: it takes a third of the time of ImageMagick
+    cut = ['-c', str(high), str(wide), '--cropOffset', str(down), str(right)] if crop else ['-Z', str(edge)]
+    kind = ['-s', 'format', 'png'] if made.endswith('png') else ['-s', 'format', 'jpeg', '-s', 'formatOptions', str(quality)]
+    yield [['sips'] + kind + cut + [path, '--out', made]] + [['sips', '-Z', str(edge), made]] * (bool(crop) and max(crop[:2]) > edge)
   for name in 'magick', 'convert':
     if shutil.which(name):
       yield [[name, path + '[0]'] + ['-crop', '%dx%d+%d+%d' % (wide, high, right, down), '+repage'] * bool(crop) + ['-resize', '%dx%d>' % (edge, edge), '-quality', str(quality), made]]
-  if shutil.which('sips'):
-    cut = ['-c', str(high), str(wide), '--cropOffset', str(down), str(right)] * bool(crop)
-    kind = ['-s', 'format', 'png'] if made.endswith('png') else ['-s', 'format', 'jpeg', '-s', 'formatOptions', str(quality)]
-    yield [['sips'] + kind + cut + [path, '--out', made]] + [['sips', '-Z', str(edge), made]] * ((crop and max(crop[:2]) or 1 << 30) > edge)
 
 
 def made(path, crop, data):
@@ -59,7 +59,7 @@ def made(path, crop, data):
     return data
   edge = min(EDGE, max(crop[:2] if crop else found[1:] if found else (EDGE,)))
   with tempfile.TemporaryDirectory() as folder:
-    for kind, quality, part in WAYS:
+    for kind, quality, part in WAYS[bool(found) and found[0] == 'jpeg':]:  # a photo is never light as a png
       out = os.path.join(folder, 'made.' + kind)
       for commands in tools(path, crop, int(edge * part), quality, out):
         ran = all(subprocess.run(one, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0 for one in commands)

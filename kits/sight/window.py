@@ -1,44 +1,47 @@
 """sight, in the window: a picture that a person drops or pastes goes to the model as an image, and not as the name of a file.
 
-The window puts the picture into the draft as one thing. Then paste.py takes it here, where the person sits, look.py keeps it where the session runs, and the thing in the
-draft leads to that file, which the programs that ask a model send as an image."""
-import re, shlex, types
+The window puts the picture into the draft as one thing, which leads from its first moment to the file that will hold it where the session runs. paste.py takes it here, where the
+person sits, and gives at once what the terminal draws. look.py then keeps the light one at that name. So he can send his words before it is there: agent.py holds the reply until it is."""
+import hashlib, re, shlex, types
 
 KINDS = re.compile(r"\.(png|jpe?g|gif|webp|hei[cf]|tiff?|bmp|avif)$", re.I)
-SENT = re.compile(r"!\[[^\]\n]+\]\(([^)\n]*/furb/images/[0-9a-f]{64}\.[\w.]+)\)")
-own, draft, chips = state("sight", those={}, names={}), state("draft"), state("chips", held={})
+SENT = re.compile(r"!\[[^\]\n]+\]\(([^)\n]*/furb/images/([0-9a-f]{64})\.[\w.]+)\)")
+own, draft, chips = state("sight", those={}, names={}, folder="~/.local/state/furb/images"), state("draft"), state("chips", held={})
 runs = {}  # the program of each picture that is on its way, with the line that it gave
 was = types.SimpleNamespace(held=None)  # what stood in the draft before a paste
 
 def waits(label, given):
-  """Have a picture of the draft taken. given is its path, or nothing for the clipboard."""
+  """Have a picture of the draft taken. given is its path, or nothing for the clipboard. The thing in the draft leads from now on to the file that will hold it."""
   n = int(me.now * 1000) & 0xFFFFFF
   while str(n) in own.those: n += 1
-  own.those = {**dict([*own.those.items()][-20:]), str(n): {"label": label, "given": given, "at": me.now}}
+  one = {"label": label, "given": given, "at": me.now, "name": hashlib.sha256(f"{me.id} {n} {me.now} {label}".encode()).hexdigest(), "sent": False, "tries": 0}
+  one["path"] = f"{own.folder}/{one['name']}.jpeg.png"
+  own.those = {**dict([*own.those.items()][-20:]), str(n): one}
+  chips.held = {**chips.held, label: ["picture", one["path"]]}
 
 def coming():
-  """The pictures of the draft that are on their way. One that he took out again is no more."""
-  return [n for n, one in own.those.items() if one["label"] in draft.text and chips.held.get(one["label"], ["", ""])[1] == (one["given"] or "clipboard.png")]
+  """The pictures that are on their way, in the draft or sent. One that he took out again is no more."""
+  return [n for n, one in own.those.items() if one.get("sent") or one["label"] in draft.text and chips.held.get(one["label"], ["", ""])[1] == one.get("path")]
 
 def put(path=""):
   """Put a picture at the caret, as a drop does."""
   if me.may != "command": return notice(f"you may {me.may} here, and an image needs command", "warn", 8)
   sort = KINDS.search(path)
-  n = next(n for n in range(1, 1000) if not any(f"image-{n}." in one for one in chips.held))
+  n = next(n for n in range(1, 1000) if not any(f"image-{n}." in one for one in chips.held if one in draft.text))
   label = f"▣\u00a0image-{n}.{sort[1].lower() if sort else 'png'}"
   before, after = draft.text[:draft.caret], draft.text[draft.caret:]
   before += " " * bool(before and not before[-1].isspace()) + label + " " * (not after[:1].isspace())
-  chips.held = {**chips.held, label: ["picture", path or "clipboard.png"]}
   draft.text, draft.caret = before + after, len(before)
   waits(label, path)
 
 def fails(n, why, words=""):
-  """Take the picture out again, and say why. Its path or the words that he pasted come in its place."""
+  """Take the picture out again, and say why. Its path or the words that he pasted come in its place. Of one that he sent already the agent hears it."""
   runs.pop(n, None)
   one = own.those[n]
+  if one["sent"]: do("send", {"look": f"image lost {n}", "kit": "sight", "said": {"name": one["name"], "lost": why or f"his clipboard held no image, but these words: {words[:4000]}"}})
   words, at = words or one["given"] and shlex.quote(one["given"]), draft.text.find(one["label"])
   own.those = {k: v for k, v in own.those.items() if k != n}
-  if at >= 0:
+  if at >= 0 and not one["sent"]:
     size = len(one["label"])
     draft.text = draft.text[:at] + words + draft.text[at + size:]
     if draft.caret > at: draft.caret = max(at, draft.caret + len(words) - size)
@@ -49,7 +52,12 @@ def begin(n):
   """Have the program take the image. After a restart of the window this happens again for each one that was on its way."""
   def heard(line):
     if runs.get(n) is not its: return
-    if line is None: return None if its.line else fails(n, its.program.why or "the program that takes it ended")
+    if line is None and its.line: return
+    if line is None:  # it ended with no word, as when the kits of a session change under it: the next frame begins it anew
+      runs.pop(n)
+      own.those = {**own.those, n: {**own.those[n], "tries": own.those[n]["tries"] + 1}}
+      return again(0.5) if own.those[n]["tries"] < 3 else fails(n, its.program.why or "the program that takes it ended")
+    if "first" in line: return arrives(shots.setdefault(own.those[n]["path"], types.SimpleNamespace(asked=me.now, sha="", bytes="", size=None, why="")), data=line["first"], sha=own.those[n]["name"])
     if "text" in line: return fails(n, "", line["text"])
     if line.get("missing") and own.those[n]["given"]: line = {"given": own.those[n]["given"]}  # it can stand where the session runs, so look.py seeks it there
     if "why" in line: return fails(n, line["why"])
@@ -64,7 +72,7 @@ def goes(n):
   if not its.line or not me.linked or me.now - its.at < 12: return
   its.at, key_ = me.now, f"image {n}"
   seen[key_] = {"at": me.now, "got": None}
-  do("send", {"look": key_, "kit": "sight", "said": {k: its.line[k] for k in ("name", "data", "shown", "from", "whole", "given") if k in its.line}})
+  do("send", {"look": key_, "kit": "sight", "said": {**its.line, "name": own.those[n]["name"]}})
 
 @on("line")
 def came(said):
@@ -72,13 +80,10 @@ def came(said):
   if word != "image" or n not in runs or n not in own.those: return
   got = said.get("kit") or {}
   if not got.get("path"): return fails(n, got.get("why") or "the session did not keep it")
-  line, label, here = runs.pop(n).line, own.those[n]["label"], n in coming()
-  shot = shots[got["path"]] = types.SimpleNamespace(asked=me.now, sha="", bytes="", size=None, why="")
-  if "data" in line: arrives(shot, data=line["shown"] or line["data"], sha=line["name"].split(".")[0])  # it is here already, so nothing is asked for
-  else: shot.asked = 0.0
-  own.names = {**dict([*own.names.items()][-60:]), got["path"]: re.sub(r"[\[\]\n]", "", got["from"])}
-  own.those = {k: v for k, v in own.those.items() if k != n}
-  if here: chips.held = {**chips.held, label: ["picture", got["path"]]}
+  runs.pop(n)
+  one = own.those[n]
+  own.names = {**dict([*own.names.items()][-60:]), **dict.fromkeys((one["path"], got["path"]), re.sub(r"[\[\]\n]", "", got["from"]))}
+  own.folder, own.those = got["path"].rpartition("/")[0], {k: v for k, v in own.those.items() if k != n}
 
 @key("paste")
 def pastes(said):
@@ -92,7 +97,7 @@ def pasted(said):
   before, was.held = was.held, None
   if before is None or me.may != "command": return
   for label, (kind, what) in chips.held.items():
-    if kind == "picture" and what != "clipboard.png" and before.get(label) != [kind, what]: waits(label, what)
+    if kind == "picture" and "/furb/images/" not in what and before.get(label) != [kind, what]: waits(label, what)
 
 @key("ctrl+v")
 def takes(): put()
@@ -102,17 +107,16 @@ def image(path=""):
   """Put an image into the message: that of the clipboard, or the file at a path on this machine."""
   put(path)
 
-@key("enter")
-def enter():
-  if not coming(): return False
-  notice("the image is on its way: enter again sends it once it is here", "warn", 3)
-
 @wrap("says")
 def named(below, said):
-  """The name of each picture says where its file stands, when it stands on the machine of the session, so the agent can work with it."""
+  """The name of each picture says where its file stands, when it stands on the machine of the session, so the agent can work with it. One that is still on its way goes on when its words have left."""
   said = below or said
+  left = {m[2] for v in said.values() if isinstance(v, str) for m in SENT.finditer(v)}
+  if any(one.get("name") in left for one in own.those.values()): own.those = {k: {**one, "sent": one["sent"] or one["name"] in left} for k, one in own.those.items() if "name" in one}
   full = lambda words: SENT.sub(lambda m: f"![{own.names[m[1]]}]({m[1]})" if own.names.get(m[1]) else m[0], words)
   return {k: full(v) if k in ("say", "command", "value") and isinstance(v, str) else v for k, v in said.items()}
+
+def drawn(path): return bool(getattr(shots.get(path), "size", None))
 
 @wrap("input")
 def stands(below):
@@ -122,10 +126,10 @@ def stands(below):
   for n in coming():
     if n not in runs: begin(n)
     goes(n)
-    slow = slow or me.now - own.those[n]["at"] > 1
+    slow = slow or me.now - own.those[n]["at"] > 1 and not own.those[n]["sent"] and not drawn(own.those[n]["path"])
     again(1)
   if slow: again(0.12)
-  those = [what for label, (kind, what) in chips.held.items() if kind == "picture" and label in draft.text and what in own.names] if me.cell and me.height >= 30 else []
+  those = [what for label, (kind, what) in chips.held.items() if kind == "picture" and label in draft.text and (what in own.names or drawn(what))] if me.cell and me.height >= 30 else []
   if not slow and not those: return below
   most = max(1, (me.width - 4) // 30)
   small = [column(picture(what, next(label[2:] for label, held in chips.held.items() if held[1] == what), 24), w=30) for what in those[:most]]

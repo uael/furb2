@@ -1,36 +1,47 @@
 #!/usr/bin/env python3
 """Keeps an image that a person gave his window, where the session runs, and says where it stands.
 
-It gets what paste.py made, or the path alone of one that does not stand where the person sits. The name of the file is the digest of its bytes, so the same image twice is one file, and a name that says something else is refused.
+It gets what paste.py made, or the path alone of one that does not stand where the person sits. The window gives the name, 64 signs of hex, since his message
+names the image and can be here before it. NAME.jpeg is what a model gets, of whatever kind, and NAME.jpeg.png beside it is what a terminal draws. What stands there already
+stays, so nobody puts another image into a message that was sent. When none comes, NAME.why says why, for the agent that waits for it.
 """
 import base64, hashlib, json, os, re, sys
-import see
+import paste, see
 
 
-def main(name='', data='', shown='', whole='', given='', **more):
+def main(name='', data='', shown='', whole='', given='', lost='', **more):
+  kept = os.path.join(see.FOLDER, name + '.jpeg')
+  if not lost and os.path.exists(kept):
+    return {'path': kept + '.png', 'from': given or os.path.basename(more.get('from', ''))}
+  image, small, path = base64.b64decode(data), base64.b64decode(shown), given or more.get('from', '')
+  if lost:
+    raise ValueError(lost)
   if given:  # it does not stand where the person sits, so it is here or nowhere
-    path = os.path.expanduser(given)
-    if not os.path.isfile(path):
+    if not os.path.isfile(os.path.expanduser(given)):
       raise ValueError('there is no ' + given)
-    with open(path, 'rb') as file:
-      image = see.made(path, None, file.read())
-    return {'path': see.keep('%s.%s' % (hashlib.sha256(image).hexdigest(), see.known(image)[0]), image), 'from': given}
-  image, small, path = base64.b64decode(data), base64.b64decode(shown), more.get('from', '')
-  if not re.match(r'[0-9a-f]{64}\.(png|jpeg|gif|webp)$', name) or hashlib.sha256(image).hexdigest() != name.split('.')[0] or (see.known(image) or [''])[0] != name.split('.')[1]:
-    raise ValueError('it is no image of the name ' + name)
-  kept = see.keep(name, image)
-  if small and see.known(small) and not name.endswith('png'):
-    kept = see.keep(name + '.png', small)
-  same = False
-  if path and os.path.isfile(path):  # the file itself is here too, so who reads the message can work with it
+    with open(os.path.expanduser(given), 'rb') as file:
+      whole = file.read()
+    image = see.made(os.path.expanduser(given), None, whole)
+    small = b'' if see.known(image)[0] == 'png' else paste.shown(os.path.expanduser(given), see.known(whole))
+  if not see.known(image) or not see.light(image):
+    raise ValueError('it is no image that a model takes')
+  see.keep(name + '.jpeg.png', small if small and see.known(small) else image)
+  see.keep(name + '.jpeg', image)
+  same = bool(given)
+  if not given and path and os.path.isfile(path):  # the file itself is here too, so who reads the message can work with it
     with open(path, 'rb') as file:
       same = hashlib.sha256(file.read()).hexdigest() == whole
   home = os.path.expanduser('~')
-  return {'path': kept, 'from': ('~' + path[len(home):] if path.startswith(home + '/') else path) if same else os.path.basename(path)}
+  return {'path': kept + '.png', 'from': ('~' + path[len(home):] if path.startswith(home + '/') else path) if same else os.path.basename(path)}
 
 
 if __name__ == '__main__':
+  said = json.load(sys.stdin)
+  if not re.match(r'[0-9a-f]{64}$', str(said.get('name'))):
+    sys.exit(print(json.dumps({'why': 'it is no name of an image'})))
   try:
-    print(json.dumps(main(**json.load(sys.stdin))))
+    print(json.dumps(main(**said)))
   except (OSError, ValueError, TypeError) as no:
-    print(json.dumps({'why': str(getattr(no, 'strerror', None) or no)}))
+    why = str(getattr(no, 'strerror', None) or no)
+    see.keep(said['name'] + '.why', why.encode())
+    print(json.dumps({'why': why}))

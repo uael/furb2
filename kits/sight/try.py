@@ -5,10 +5,11 @@
 # when = "after"
 # reads = ["kits/sight"]
 # ///
-import base64, hashlib, json, os, re, struct, subprocess, sys, tempfile, zlib
+import base64, hashlib, json, os, re, shutil, struct, subprocess, sys, tempfile, zlib
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+TOOL = shutil.which('magick') or shutil.which('convert')
 
 
 def png(wide, high, noise=False):
@@ -26,13 +27,14 @@ WEBP = b'RIFF\0\0\0\0WEBPVP8X\x0a\0\0\0\0\0\0\0\x0f\0\0\x07\0\0'
 CASES = {
   'small': (png(40, 20), [], True, r'^40x20\n\[image SAME\.png\]\n$', ('return data', "return data + b'x'")),
   'large': (png(3000, 1000), [], True, r'^1568x52[23], from 3000x1000: crop=\S+ shows a part as it is\n\[image \w{64}\.png\]\n$', ('max(found[1:]) <= EDGE', 'True')),
-  'large by sips': (png(3000, 1000), [], 'sips', r'^1568x52[23], from 3000x1000: crop=', ("['sips', '-Z'", "['sips', '-g'")),
+  'large by sips': (png(3000, 1000), [], 'sips', r'^1568x52[23], from 3000x1000: crop=', ("['-Z', str(edge)]", "['-Z', '900']")),
+  'large by ImageMagick': (png(3000, 1000), [], 'magick', r'^1568x52[23], from 3000x1000: crop=', ("['-resize'", "['-thumb'")),
   'large and no program': (png(3000, 1000), [], False, r'it is 3000x1000 .* install ImageMagick$', ('found[1:] + (len(data),)', '0, 0, 0')),
   'heavy': (png(700, 500, True), [], True, r'^700x500\n\[image \w{64}\.jpeg\]\n$', ("('jpg', 85, 1), ('jpg', 50, 1), ('jpg', 50, .6)", '')),
   'heavy by sips': (png(700, 500, True), [], 'sips', r'^700x500\n\[image \w{64}\.jpeg\]\n$', ('= 500000', '= 5000000')),
   'too heavy as a jpeg too': (png(1568, 1568, True), [], True, r'^\d+x\d+, from 1568x1568: [^\n]*\n\[image \w{64}\.jpeg\]\n$', ("('jpg', 50, .6)", '')),
   'a heavy jpeg': (JPEG + bytes(600000), [], True, 'no program here makes it smaller', ('= 500000', '= 5000000')),
-  'a part': (png(3000, 1000), ['400x300+1400+0'], True, r'^400x300, from 3000x1000\n', ("['-crop',", "['-chop',")),
+  'a part by ImageMagick': (png(3000, 1000), ['400x300+1400+0'], 'magick', r'^400x300, from 3000x1000\n', ("['-crop',", "['-chop',")),
   'a part by sips': (png(3000, 1000), ['400x300+1400+0'], 'sips', r'^400x300, from 3000x1000\n', ("['-c',", "['-Z',")),
   'a wrong part': (png(40, 20), ['half'], True, 'crop takes WIDTHxHEIGHT', ('if crop and not', 'if not crop and not')),
   'gif': (GIF, [], True, r'^3x2\n\[image SAME\.gif\]\n$', ("'<HH', data[6:10]", "'>HH', data[6:10]")),
@@ -51,7 +53,7 @@ def wrong(folder, program, case):
     with open(path, 'wb') as file:
       file.write(text)
   os.utime(old, (1, os.path.getmtime(old) - 100 * 86400))
-  paths = {True: os.environ['PATH'], 'sips': '/usr/bin', False: folder}
+  paths = {True: os.environ['PATH'], 'sips': '/usr/bin', 'magick': os.path.dirname(TOOL or ''), False: folder}
   got = subprocess.run([sys.executable, '-B', program, image] + words, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60,
     env=dict(os.environ, XDG_STATE_HOME=os.path.join(folder, 'state'), PATH=paths[have]))
   said, why = got.stdout.decode(), got.stderr.decode()
@@ -85,16 +87,21 @@ def edge(data, folder):
 
 
 # What the window does with an image of a person: paste.py takes it where he sits, and look.py keeps it where the session runs.
-CLIP = {'darwin': ('osascript', """case "$*" in *'clipboard info') echo '«class PNGf», 9, string, 2';; *) for last; do :; done; cp "$CLIP" "$last";; esac"""), 'linux': ('wl-paste', """case "$*" in -l) echo image/png;; *) cat "$CLIP";; esac""")}
-# case: the image, whether it stands on the clipboard, what is changed on the way, what look.py or paste.py must say, and the fault to plant in one of the two
+CLIP = {'darwin': ('osascript', 'for last; do :; done; cp "$CLIP" "$last"; echo "file $last"'), 'linux': ('wl-paste', """case "$*" in -l) echo image/png;; *) cat "$CLIP";; esac""")}
+NAME = 'ab' * 32  # the window gives it before it has the image
+# case: the image, whether it stands on the clipboard, what is changed on the way, what look.py or paste.py must say, and the fault to plant in one of them
 SENT = {
-  'a file': (png(40, 20), False, {}, ('path', r'/furb/images/SAME\.png$'), ('look.py', 'kept = see.keep(name, image)', 'kept = name')),
+  'a file': (png(40, 20), False, {}, ('path', r'/furb/images/NAME\.jpeg\.png$'), ('look.py', "see.keep(name + '.jpeg.png', small if small and see.known(small) else image)", 'pass')),
+  'drawn at once': (png(3000, 1000), False, {}, ('first', r'^iVBOR'), ('paste.py', "yield {'first': coded(first)}", 'pass')),
   'its own path': (png(40, 20), False, {}, ('from', r"/an image's\.x$"), ('look.py', '== whole', '!= whole')),
   'a file that is not on the machine of the session': (png(40, 20), False, {'from': '/nowhere/shot.png'}, ('from', r'^shot\.png$'), ('look.py', 'else os.path.basename(path)', 'else path')),
-  'a jpeg has a png beside it': (png(700, 500, True), False, {}, ('path', r'\.jpeg\.png$'), ('paste.py', "if kind == 'png' else shown(path, image)", '')),
-  'the clipboard': (png(40, 20), True, {}, ('path', r'SAME\.png$'), ('paste.py', "given = bool(path)", 'given = True')),
-  'other bytes than the name says': (png(40, 20), False, {'data': base64.b64encode(png(41, 20)).decode()}, ('why', 'no image of the name'), ('look.py', "hashlib.sha256(image).hexdigest() != name.split('.')[0]", 'False')),
-  'a name that is no digest': (png(40, 20), False, {'name': 'x.png'}, ('why', 'no image of the name'), ('look.py', "not re.match(r'[0-9a-f]{64}\\.(png|jpeg|gif|webp)$', name) or hashlib.sha256(image).hexdigest() != name.split('.')[0] or", '')),
+  'a path of the machine of the session': (png(40, 20), False, {'data': '', 'given': 'IMAGE'}, ('from', r"/an image's\.x$"), ('look.py', 'image = see.made(os.path.expanduser(given), None, whole)', "image = b''")),
+  'a jpeg has a png beside it': (png(700, 500, True), False, {}, ('path', r'\.jpeg\.png$'), ('paste.py', "if see.light(first) else shown(path, found)", "if see.light(first) else b''")),
+  'the clipboard': (png(40, 20), True, {}, ('path', r'NAME\.jpeg\.png$'), ('paste.py', "given = bool(path)", 'given = True')),
+  'another image at a name that stands': (png(40, 20), False, {'again': base64.b64encode(png(41, 20)).decode()}, ('path', r'NAME\.jpeg\.png$'), ('look.py', 'not lost and os.path.exists(kept)', 'False')),
+  'none came': (png(40, 20), False, {'lost': 'his clipboard held words'}, ('why', '^his clipboard held words$'), ('look.py', "see.keep(said['name'] + '.why', why.encode())", 'pass')),
+  'a name that is no digest': (png(40, 20), False, {'name': '../x'}, ('why', 'no name of an image'), ('look.py', "not re.match(r'[0-9a-f]{64}$', str(said.get('name')))", 'False')),
+  'what no model takes': (png(40, 20), False, {'data': base64.b64encode(b'words').decode()}, ('why', 'no image that a model takes'), ('look.py', 'not see.known(image) or', '')),
   'only words': (b'only words', False, {}, ('why', 'no image that a program here can open'), ('see.py', 'if not found:', 'if found is False:')),
 }
 
@@ -122,16 +129,31 @@ def sent(folder, case, fault=()):
   run = lambda program, *words, said='': subprocess.run([sys.executable, '-B', os.path.join(folder, program)] + list(words), input=said.encode(), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60, env=env)
   got = run('paste.py', *[image] * (not clip))
   try:
-    line = json.loads(got.stdout.decode())
-    if 'name' in line:
-      got = run('look.py', said=json.dumps(dict(line, **changed)))
-      line = json.loads(got.stdout.decode())
+    lines = [json.loads(one) for one in got.stdout.decode().splitlines()]
+    line, first = lines[-1], lines[0].get('first', '')
+    if 'data' in line:
+      changed = {key_: image if value == 'IMAGE' else value for key_, value in changed.items()}
+      got = run('look.py', said=json.dumps(dict(line, **dict({'name': NAME}, **changed))))
+      if 'again' in changed:
+        got = run('look.py', said=json.dumps(dict(line, name=NAME, data=changed['again'])))
+      line = dict(json.loads(got.stdout.decode()), first=first)
   except ValueError:
     return 'it prints %r, %r' % (got.stdout[-200:], got.stderr[-300:])
-  if not re.search(want.replace('SAME', hashlib.sha256(data).hexdigest()), line.get(key, '')):
+  if not re.search(want.replace('NAME', NAME), line.get(key, '')):
     return 'it says %s' % json.dumps(line)[:300]
-  if key == 'path' and not os.path.isfile(line['path']):
-    return 'nothing stands at %s' % line['path']
+  if 'lost' in changed and not os.path.isfile(os.path.join(folder, 'state/furb/images', NAME + '.why')):
+    return 'who waits for the image never hears that none comes'
+  if key == 'path':
+    kept = []
+    for path in line['path'], line['path'][:-4]:  # what a terminal draws, and what a model gets
+      if not os.path.isfile(path):
+        return 'nothing stands at %s' % path
+      with open(path, 'rb') as file:
+        kept.append(file.read())
+    if kept[0][:4] != b'\x89PNG':
+      return 'a terminal cannot draw it'
+    if len(data) < 500000 and kept[1] != data:
+      return 'it is another image'
   return None
 
 
@@ -139,7 +161,7 @@ def main():
   with open(os.path.join(HERE, 'see.py')) as file:
     source, failed = file.read(), []
   tools = {name: subprocess.run(['which', name], stdout=subprocess.DEVNULL).returncode == 0 for name in ('magick', 'convert', 'sips')}
-  runs = [name for name, one in CASES.items() if one[2] is not True and (one[2] is False or tools['sips']) or one[2] is True and (any(tools.values()) or name in ('small', 'gif', 'jpeg', 'webp'))]
+  runs = [name for name, one in CASES.items() if one[2] is not True and (one[2] is False or tools['sips'] and one[2] == 'sips' or TOOL and one[2] == 'magick') or one[2] is True and (any(tools.values()) or name in ('small', 'gif', 'jpeg', 'webp'))]
 
   def both(case):
     old, new = CASES[case][4]
