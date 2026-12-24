@@ -56,10 +56,12 @@ class Large(Play):
       self.until("socket", 300, self.open)
       self.answer(self.ask(key, "answer(n)"), most=300)
       took = time.monotonic() - began
+      *hours, minutes, seconds = subprocess.run(["ps", "-o", "time=", "-p", str(self.daemon.pid)], capture_output=True, text=True).stdout.strip().split(":")
+      self.spent = 3600 * int(*hours or [0]) + 60 * int(minutes) + float(seconds)
       time.sleep(3)
     except (TimeoutError, OSError):
       if self.most <= STOP: raise
-      took = float("inf")
+      took, self.spent = float("inf"), 0.0
     self.daemon.kill(); self.daemon.wait()
     return took, self.most
 
@@ -87,6 +89,8 @@ def main():
     rows, size = s.grow(agents)
     took, most = s.opens("first")
     print(f"{agents} agents, {rows} rows and {size} MB in the store: open after {took:.1f} s, with {most} MB")
+    spent = f"its threads had the processor for {s.spent:.1f} s in all, with a load of {os.getloadavg()[0]:.0f} on {os.cpu_count()} cores"
+    if took > SECONDS > s.spent: spent += ". So it waited for a place or the disk, and this says nothing of furb: play it on a machine at rest"
     alone = Large("alone")
     try:
       alone.works()
@@ -99,12 +103,12 @@ def main():
     finally: alone.daemon.kill(); alone.daemon.wait()
     seen = slow > plain + 0.3 and heavy > small + 100
     print(f"the control: one agent opens in {plain:.2f} s, and in {slow:.2f} s when it must compute again. It takes {small} MB, and {heavy} MB with 150 MB more in its sandbox")
-    faults = [f"FAULT it opens after {took:.1f} s, and {SECONDS} s are allowed"] * (took > SECONDS) + [f"FAULT it takes {most} MB, and {MEGABYTES} MB are allowed"] * (most > MEGABYTES) + ["FAULT the control is not seen"] * (not seen)
+    faults = [f"FAULT it opens after {took:.1f} s, and {SECONDS} s are allowed: {spent}"] * (took > SECONDS) + [f"FAULT it takes {most} MB, and {MEGABYTES} MB are allowed"] * (most > MEGABYTES) + ["FAULT the control is not seen"] * (not seen)
     shutil.rmtree(alone.folder, ignore_errors=True)
   finally:
     s.daemon.kill(); s.daemon.wait()
     shutil.rmtree(s.folder, ignore_errors=True)
-  print(*faults or [f"{agents} agents with {rows} rows open in {took:.1f} s and with {most} MB, and the control is seen"], sep="\n")
+  print(*faults or [f"{agents} agents with {rows} rows open in {took:.1f} s and with {most} MB, {spent}, and the control is seen"], sep="\n")
   return bool(faults)
 
 if __name__ == "__main__": sys.exit(main())

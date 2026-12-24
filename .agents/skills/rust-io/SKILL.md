@@ -17,16 +17,16 @@ Write the kills down as a table before the code. This is the one of a job, a com
 |---|---|---|
 | Half of the files of the folder | A folder with the ending `.new`, which nobody opens | Removes it, and makes it again |
 | The rename of the folder | A job with no `claim` | Starts a supervisor. Nothing ran yet |
-| The supervisor wrote its id into `claim` | Perhaps a command | Starts another one, which begins nothing and waits until nothing holds `alive` |
+| The supervisor wrote its id into `claim` | Perhaps a command | Starts another one, which begins nothing and waits until the command that `claim` names is gone |
 | The command wrote its id beside it | A command that runs | The same, and a stop finds its group by that id |
-| The mark `stop`, before the signal | A stop that nobody was told of | A supervisor reads the mark at its next look |
+| The mark `stop` | A stop that nobody did yet | A supervisor reads the mark at its next look |
 | The command ended, no `end` yet | A free lock with no `end` | One more supervisor, which finds nothing alive and writes `How::Lost` |
 | `end` | The whole answer | Reads it, as often as it is asked |
 
 What makes each row short:
 - **A thing appears whole or not at all.** Make it under another name and rename it. For a file `files::replace` does this: a new file in the same folder, `sync_all`, `rename`, `sync_all` of the folder.
 - On macOS a write into a file that another thread syncs at that moment waits for the disk: 55 % of such writes, against 13 % with no sync. So a sync on another thread does not free a loop that goes on writing into that file: let what writes there wait for the end of the sync, and serve the others.
-- **The intent stands before the act, the end after it**: the row with its calls before the job, `claim` before the command, `stop` before the signal, `end` last. When an answer is lost, the effect can stand, so the next process looks for it under a name that it computes again, before it repeats anything.
+- **The intent stands before the act, the end after it**: the row with its calls before the job, `claim` before the command, `stop` before anything ends, `end` last. When an answer is lost, the effect can stand, so the next process looks for it under a name that it computes again, before it repeats anything.
 - **Who acts writes who he is, himself.** The command writes its own id between its birth and its program. When its parent writes it after the start, a kill between the two leaves a command that nobody can find.
 - **"I do not know" is an answer.** `How::Lost` says so. A guess of 0 would tell the model that its command worked.
 
@@ -54,7 +54,7 @@ signalled(claim, Signal::KILL)?;
 ```
 
 - A command leads a process group, and `rustix` signals the group. A leader that ends by itself leaves the rest of its group alive, so look at the group after its end too.
-- The number of a group is its own while one of its processes lives or its leader is not reaped. After that it can go to a stranger. So signal before you reap, and signal a number out of a file only when a lock says that its process lives.
+- The number of a group is its own while one of its processes lives or its leader is not reaped. After that it can go to a stranger. So signal before you reap, and signal a number out of a file only when the birth that stands beside it is that of the process with this number now. A lock proves less: a new holder has it before it writes its own number.
 - On macOS a process that forks at that moment can escape one signal: signal again, up to a bound, until the system refuses. A group where only ended processes are left answers `EPERM` there, and one that is gone answers `ESRCH`.
 - What must outlive the daemon is a job: a folder made whole, and a supervisor, `furb keep <folder>`, in a session of its own by `setsid`. The daemon waits for its lock and reads `end`, so a new daemon hears the end as well.
 - Where a future waits for a child, use `compio::process::Command`. `wait` takes the `Child` by value, so take its `id` first. A `Child` that drops runs on, and one that nobody waits for stays as a zombie.
@@ -74,7 +74,7 @@ let Some(lock) = held(&path)? else { return Ok(()) };
 ```
 
 - The lock is on the open file and not on its path. So nobody replaces or deletes a file that is locked, and who holds the lock keeps the `File`, not a flag.
-- A child that inherits the file holds the lock too, and it is free once each holder is gone. Used on purpose, this says what no list of processes can: a job gives `alive` to its command, so a free `alive` proves that nothing of it runs.
+- A child that inherits the file holds the lock too, and it is free once each holder is gone. So one that is held says that something of a command runs, also what left its group. A free one proves no death, since a program can close what it inherited: ask for its leader by number and birth. macOS frees the lock up to 50 ms after it told the end of the process, so look again before you say that something is left.
 - Hand a lock over, never give it back and hope: `waited` passes the lock to the supervisor as its stdin, so there is no moment when nobody holds it.
 - To delete a folder that others open by name, hold each of its locks until it is gone, as `clear` does.
 - To look first and then act is a race, for a pid file, a socket and `exists()` alike. Do the act that fails when another one was first: `try_lock`, `create_new`, `rename`.

@@ -38,6 +38,7 @@ uv run .agents/skills/rust/case.py run /tmp/case.rs compio futures-util   # comp
 uv run .agents/skills/rust/case.py lints /tmp/case.rs                     # what clippy says by the rules of this workspace
 uv run .agents/skills/rust/api.py compio-io 'fn (read|write)'             # what a crate offers, in the version of Cargo.lock
 ```
+A program of several files of your own, as for a measure, stands outside of this tree, where the default toolchain of the machine can lack `cargo`. Build it by `cargo +$(rustup show active-toolchain | cut -d' ' -f1)`, with the part in `$(..)` run here.
 
 ## Leave no place for a class of faults
 
@@ -74,27 +75,19 @@ pub fn stop(folder: &Path) -> io::Result<()> {
   if !folder.exists() || folder.join("end").exists() {
     return Ok(());
   }
-  // The mark stands before the signal, so a supervisor that has not begun yet reads it.
-  replace(&folder.join("stop"), b"")?;
-  let Ok(claim) = File::open(folder.join("claim")) else { return Ok(()) };
-  if held(&folder.join("lock"))?.is_none() && let Some(supervisor) = pid(&claim, SUPERVISOR) {
-    match kill_process(supervisor, Signal::TERM) {
-      Ok(()) | Err(Errno::SRCH) => {}
-      Err(why) => return Err(why.into()),
-    }
-  }
-  Ok(())
+  // The supervisor looks for this mark, also one that has not begun yet. No signal goes from here, so none can reach a stranger.
+  replace(&folder.join("stop"), b"")
 }
 ```
 
 | In the bad one | What it does | In the good one |
 |---|---|---|
-| `unwrap_or(0)` | A claim that is missing or torn becomes 0, and a signal to 0 goes to the own process group: the daemon and all beside it | `pid` gives `Option<Pid>`, so "none" cannot be sent a signal |
-| Signal, then mark | A supervisor that starts between the two sees no stop and runs on for ever | The mark first. The comment tells why, since the order looks free |
-| The number out of a file | Its process may be gone, and a stranger has the number | Only while the lock says that this supervisor lives |
+| `unwrap_or(0)` | A claim that is missing or torn becomes 0, and a signal to 0 goes to the own process group: the daemon and all beside it | It reads no number |
+| Signal, then mark | A supervisor that starts between the two sees no stop and runs on for ever | The mark is all, so there is no order |
+| The number out of a file | Its process may be gone, and a stranger has the number | Only the supervisor signals, by the number and the birth of the command |
 | `wait`, `force` | Four functions in one, and `stop_job(&f, true, false)` says nothing at its call | One job. Who waits calls `run`, and that one does the forcing, by its limit |
 | `Ok(true)` | Always true, so each caller checks what tells nothing | `()`, since asking is all that it does |
-| `Box<dyn Error>`, the ignored result of `kill` | Nobody can react, and one failure is silent | The one failure that is fine stands there by its name. The rest goes up |
+| `Box<dyn Error>`, the ignored result of `kill` | Nobody can react, and one failure is silent | `io::Result`, and each failure goes up |
 
 ## Types
 
