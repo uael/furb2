@@ -3,7 +3,7 @@
   python3 check/placed.py
 
 Each part plays in a small copy of this repository, whose build is a program that names its commit. Another one has two texts half written in the main folder meanwhile, and a reader looks at target/ready all the time.
-`turns` lands six times beside a furb that runs and a session that rests, `refuses` one that does not live, by a stand-in for check/lives.py, and one with a slow window or a broken judge, by one for check/judged.py,
+`turns` lands seven times beside a furb that runs, a session that rests and one that reads its texts there, `refuses` one that does not live, by a stand-in for check/lives.py, and one with a slow window or a broken judge, by one for check/judged.py,
 and `kept` the same program four times. Each planted fault is one in land.py, and the part that holds its law must see it."""
 # /// script
 # requires-python = "==3.14.*"
@@ -114,18 +114,20 @@ def read(part):
 
 @read
 def turns(box, main, work, landing):
-  """What is wrong after six landings, while a furb of the first one runs and a session rests with the second."""
+  """What is wrong after seven landings, while a furb of the first one runs, a session rests with the second and another one reads the texts of the third, with a program of its own."""
   runs = None
   try:
-    for n in range(6):
+    for n in range(7):
       code, said = landing(n, f"# landing {n}\n")
       if code: return f"landing {n}: {said}"
       if not n: first = (main / "target/ready").resolve(); runs = subprocess.Popen([first / "furb", "serve"], start_new_session=True)
       if n == 1: rests = (main / "target/ready").resolve(); note = box / "home/sessions/a/build.json"; note.parent.mkdir(parents=True); note.write_text(json.dumps({"root": str(rests)}))
+      if n == 2: reads = (main / "target/ready").resolve(); link = box / "home/sessions/b/.build"; link.parent.mkdir(parents=True); link.symlink_to(reads)
     names = {one.name for one in (main / "target/builds").iterdir()}
     if not first.exists() or (wrong := whole(main, first, {})): return f"the build of a furb that runs is gone{first.exists() and f': {wrong}' or ''}"
     if not rests.exists(): return "the build with which a session begins again is gone"
-    if "before" in names or len(names) != 5: return f"after six landings these builds stand: {names}"
+    if not reads.exists(): return "the build whose texts a session reads is gone"
+    if "before" in names or len(names) != 6: return f"after seven landings these builds stand: {names}"
   finally:
     if runs: os.killpg(runs.pid, 9); runs.wait()
 
@@ -153,6 +155,7 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
   ("the program is there before its texts", '    must("cp", "-cp", last', '    ready = builds.with_name("ready")\n    must("cp", "-cp", built, new / "furb")\n    if ready.is_symlink(): ready.unlink(); ready.symlink_to("builds/new")\n    must("cp", "-cp", last', "a reader met", turns),
   ("the build of a furb that runs is taken away", 'and not ran("lsof", "-t", old / "furb", at=ROOT)[1].strip()', "", "that runs is gone", turns),
   ("the build of a session that rests is taken away", "if str(old) not in needed and", "if", "begins again is gone", turns),
+  ("the texts that a session reads are taken away", 'home.glob("sessions/*/.build")', "()", "a session reads is gone", turns),
   ("each build stays for ever", "[:-2]:", "[:0]:", "these builds stand", turns),
   ("a build that does not live is given to all", 'and life.returncode else ""', 'and life.returncode < 0 else ""', "one that does not live", refuses),
   ("a window that is too slow is given to all", "judge.returncode == 3 and", "judge.returncode == 9 and", "one whose window is too slow has", refuses),
@@ -173,7 +176,7 @@ def main():
   finally: shutil.rmtree(base, ignore_errors=True)
   text, seen = (ROOT / "check/land.py").read_text(), said[len(parts):]
   faults = [f"FAULT {one}" for one in said[:len(parts)] if one] + [f"FAULT not seen: {name}: {saw}" for (name, old, _, law, _), saw in zip(PLANTS, seen) if law not in (saw or "") or text.count(old) != 1]
-  print(*faults, *(f"seen: {name}: {saw}"[:200] for (name, *_), saw in zip(PLANTS, seen) if saw), f"15 landings, eleven with a reader beside them, {len(PLANTS)} planted faults: {len(faults)} faults", sep="\n")
+  print(*faults, *(f"seen: {name}: {saw}"[:200] for (name, *_), saw in zip(PLANTS, seen) if saw), f"16 landings, twelve with a reader beside them, {len(PLANTS)} planted faults: {len(faults)} faults", sep="\n")
   return bool(faults)
 
 if __name__ == "__main__": sys.exit(main())

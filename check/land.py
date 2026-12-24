@@ -189,8 +189,9 @@ def stand(at, ready):
   link.unlink(missing_ok=True)
   link.symlink_to(f"builds/{at.name}")
   link.replace(ready)
-  # A session that nobody serves now begins again with the build that opened it last, on the texts of that one, and only then goes over to the newest.
-  needed = "".join(note.read_text() for home in {pathlib.Path.home() / ".furb", pathlib.Path(os.environ.get("FURB_HOME") or "/none")} for note in home.glob("sessions/*/build.json"))
+  # A session that nobody serves now begins again with the build that opened it last, on the texts of that one, and only then goes over to the newest. One that is served runs a copy of its program, and reads the texts to which its .build leads.
+  homes = {pathlib.Path.home() / ".furb", pathlib.Path(os.environ.get("FURB_HOME") or "/none")}
+  needed = "\n".join([*(note.read_text() for home in homes for note in home.glob("sessions/*/build.json")), *(os.path.realpath(texts) for home in homes for texts in home.glob("sessions/*/.build"))])
   for old in sorted((one for one in builds.iterdir() if one != at), key=lambda one: one.stat().st_mtime)[:-2]:  # two more, for who read the name a moment ago
     if str(old) not in needed and not ran("lsof", "-t", old / "furb", at=ROOT)[1].strip(): must("rm", "-rf", old)
 
