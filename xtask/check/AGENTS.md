@@ -18,30 +18,31 @@ Load the skill `testing` before you write one, and `design-work` before you chan
 - `cargo xtask check` takes one `kit:NAME`: several at once go to one run that finds no such kit. Under a load above 25 a large kit passes its 30 s: `uv run -q --no-project -p 3.14 xtask/check/kit.py NAME --walks 20` has no such bound.
 - `home()` is the tree that holds `.git`, so a clone finds no `target/ready` there and a window "ended by itself" at its start: give the program by its whole path.
 - One that needs packages, as `pyte`, runs by `cargo xtask check NAME`, also behind `cargo xtask try <paths> --`.
-- In the shared tree a line that somebody writes at that moment ends your sessions at their start, and the check says "too slow". Ask the session for `{"halted"`, or play it by `cargo xtask try <your paths> -- <command>`. In a clone below a long path a socket fails.
+- In the shared tree a line that somebody writes at that moment ends your sessions at their start, and the check says "too slow". Ask the session for `{"halted"`, or play it by `cargo xtask try <your paths> -- <command>`, whose first word is a program: `env NAME=.. ` or `sh -c '..'` stands before anything else. In a clone below a long path a socket fails.
 - A run of minutes plays a whole copy below `target/`, `cp -RL target/ready target/<name>`, as `FURB_ROOT` too, since each landing moves that link. To prove what landed, give `FURB=$PWD/target/ready/furb`.
-- For a draft in Rust and Python copy the `target/debug/furb` out of the first `cargo xtask try`. A clone with the draft over it then plays each edit of Python with it as `FURB` and `FURB_BIN`, with no build.
+- For a draft in Rust and Python copy the `target/debug/furb` out of the first `cargo xtask try`. Remove the older copy first, and never write over it: macOS remembers the signature of a file by its place on the disk and ends the new one with `Killed: 9`, which a check tells as `the window ended before ..`. A clone with the draft over it then plays each edit of Python with it as `FURB` and `FURB_BIN`, with no build.
 - That a new case fails without your change: `cargo xtask try xtask/check/cases/NAME.py -- env FURB=$PWD/target/ready/furb python3 xtask/check/breaks.py NAME`. `breaks.py` plays the tree that it stands in, whatever `FURB_ROOT` says, so in the shared tree the control holds and proves nothing.
 - A load says nothing of the processor: `top -l 2 -n 0` and `cargo xtask cores` do. macOS examines each new program at its first start, a new script of three lines too (0.3 s against 7 ms), so stand-ins are links to one file by `os.link`, and no first run after a build is measured.
-- An end of a call that nobody awaits asks a scripted agent again, and so do each `print` and each word of another agent to it: six replies with nothing new, and it asks a person. Let its words act once for each message and else do nothing. One that began an agent at each reply had eight in 15 s, and the watch ended the check at 8 GB. `ask()` gives a future and no coroutine, so call it and leave it: `create_task` of it raises.
-- A session with a goal or another call with a `state` never rests: wait for what you look for by `s.until`, not by `s.rest()`, and begin it by `s.begin_again()`.
-- When a flow says that its goal was not reached, `uv run -q --no-project xtask/check/eye.py flow NAME out=FOLDER` shows the step that broke.
-- A program of yours in `$TMPDIR` has no name of the standard library: Python looks beside the program first, so a `queue.py` there ran in place of the real one in each other program of that folder, and nothing said so.
-- An `until=` of a flow waits 12 s at most. What comes later, as a word that shows after 20 s, gets a `wait=10` or two before it.
+- `cargo xtask check` plays a `try.py` with the Python of uv, and by hand `python3` is that of macOS, each with an SQLite of its own, so a planted fault can show in one alone. Play it by `uv run -q --no-project <file>` too.
+- A shell that waits by `pgrep -f WORDS` for another command to end finds itself, since it holds these words, and waits for ever.
+- The first `git` or `/usr/bin/python3` of a new `HOME` takes 0.2 to 0.8 s on macOS, since the tools of Xcode look there for their license.
+- A program of yours in `$TMPDIR` has no name of the standard library: Python looks beside the program first, so a `queue.py` there ran in place of the real one.
 - Who works at this machine keeps his pointer, his keys and the front of his screen: send none through the system.
 
 Before you write or repair one that opens a session of furb, read `xtask/check/cases/AGENTS.md`, and for one that opens a window `xtask/check/scenes/AGENTS.md`, also outside of these folders.
 
 ## What makes a verdict wrong
 
-- A stand-in of a session answers each line in the form that `crates/furb-protocol/src/lib.rs` gives. One that answered a look with no value was asked anew at each frame, and a turn of the wheel seemed to cost a hundred times as much.
+- A bound on time that each step must keep fails by the load: `settings.py` stopped at one change of nineteen that took over its second. Give each step 20 s to come at all, and hold the middle one of all to the bound, as `soon()` there.
+- A stand-in of a session answers each line in the form that `crates/furb-protocol/src/lib.rs` gives. One that answers a look with no value is asked anew at each frame.
+- A check also plays with `FURB_ROOT` at a copy of a build, which is no repository: ask git from the folder of the check itself, `pathlib.Path(__file__).resolve().parents[2]`, and never from that root.
+- A planted fault that shows at a moment of the clock is over before a busy machine looks: let it come and go for as long as the check looks.
 - A planted fault that acts once names the state in which it acts. Of two runs that wait for each other, the one that ends or fails lets the other go.
 - A change of the text of another file splits it at the words that it needs, so it fails once they are gone.
-- What a check needs of the Rust, such as the tables of a log, stands in a file that the crate takes by `include_str!` and the check reads. A pattern on the source broke three checks when a constant was written another way.
+- What a check needs of the Rust, such as the tables of a log, stands in a file that the crate takes by `include_str!` and the check reads.
 - Faults go into a list that the check hands on, and an exception joins it. What it reports is told by the function that judged.
 - A process of a `Pool` that dies while it reads its task is lost with that task, and the pool waits for ever. The check then says "too slow", and the real fault stands far above in `target/xtask/NAME.log`: read that before you blame the load.
 - What ends a play in a `finally` raises nothing itself, or it hides the fault.
-- A process that is killed closes its links first and is gone for `poll()` only later. A daemon that a check had ended itself, for its memory, was so told four times as one that lives, closes the link and writes nothing. When a link closes, wait some seconds for the end of the process, and say its signal and its memory.
 - A state that is short is written down by a stand-in of the program that makes it, as `rm` in `xtask/check/placed.py`: a reader that looks now and then misses it.
 - A folder that a batch of `xtask/check/teach.py` plays or waits for is written no more: a new `--text` gets a new folder.
 - One `lessons.py --plant` at a time: all of them share one clone, and two at once break each other with words on a build or a file that is missing.
