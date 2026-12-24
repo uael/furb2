@@ -100,6 +100,12 @@ async def _copy_in(tops, heads=None):
   if root: _roots[root] = True
   return root
 
+async def _twin(heads):
+  """A folder that was copied without the project, as one kit for a try: the nearest whose own file begins as that of a folder of the same name here, with that folder."""
+  pairs = [(path, one) for path, text in heads.items() if text for one in {**_homes, **_seen} if one[0] not in "/~." and one.split("/")[-2:] == path.split("/")[-2:]]
+  there = dict(await _find([*{one for _, one in pairs}], most=200)) if pairs else {}
+  return next(((_top(path), _top(one)) for path, one in reversed(pairs) if there.get(one) and there[one][:100] == heads[path][:100]), None)
+
 def _in_copy(path): return any(copy and path.startswith(top + "/") for top, copy in _roots.items())
 
 async def _homed(there, first):
@@ -207,8 +213,10 @@ async def _far(at, changes):
   tops = [top for top in _folders(at) if top not in _tops and (changes or top not in _told_of)]
   heads = dict(await _find(_named(tops), most=200)) if tops else {}
   known = {path: text for path, text in _seen.items() if _top(path) in _folders(at)}  # what was read there as of another project can be a copy by now
-  if root := await _copy_in(_folders(at), known | heads):
-    tops = _folders(at[len(root) + 1:] or ".")
+  root, to = await _copy_in(_folders(at), known | heads), "."
+  if not root: root, to = await _twin(known | heads) or ("", ".")
+  if root:
+    tops = _folders(at[len(root) + 1:] or ".", to)
     heads = {path: "" for path in _named(tops) if path in _homes}
   if not changes: return _names([top for top in tops if top not in _tops], [path for path in heads if _top(path) not in _tops])
   return await _bring(tops)
