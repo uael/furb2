@@ -757,7 +757,7 @@ def hear(line): seen.lines.append(json.dumps(line).replace('"', "") if line else
 def row(top): return column(top, text("SEEN " + " ".join(seen.lines[-4:])))
 @on("release")
 def up(name): seen.lines.append("UP-" + name)
-@key("f5")
+@key("f9")
 def start():
   global one
   one = Program("ear.py", hear, "one", 2)
@@ -783,13 +783,13 @@ def beside(w):
   w.until("SEEN"); w.until("to main +script")
   assert b"\x1b[>3u" in w.modes, "no terminal was asked for the release of a key"
   w.type("a\x1b[97;1:3u\x1b[32;1:3u"); w.until("SEEN UP-a UP-space"); w.until("┃ a")
-  w.type("\x1b[15~"); w.until("{args: \\[one, 2\\], place: uses}")
+  w.type("\x1b[20~"); w.until("{args: \\[one, 2\\], place: uses}")
   w.type("\x1b[17~"); w.until("{echo: busy}")
   (w.base / "home/kits/uses/window.py").write_text(USES + "start()\n")
   w.until("echo: busy} .*args: \\[one, 2\\]")  # a new version ends the program of the old one, and not the one it starts itself
   w.rest(0.5); w.type("\x1b[17~"); w.until("args: .*{echo: busy}")
   w.type("\x1b[19~"); w.until("ear.py of uses ended: the wire is cut"); w.until("END the wire is cut")
-  w.type("\x1b[15~"); w.rest(0.5)
+  w.type("\x1b[20~"); w.rest(0.5)
   ended = w.base / "home/state/uses/ended"
   ended.unlink()  # of the version before
   w.kill()
@@ -804,26 +804,26 @@ def trust(w):
   mine = w.base / "home/furb.toml"
   mine.write_text(mine.read_text() + "kits.uses.on = true\n")
   w.rest(1)
-  w.type("\x1b[15~"); w.rest(0.7)
+  w.type("\x1b[20~"); w.rest(0.7)
   assert "SEEN" not in w.text() and "args" not in w.text(), w.text()
   w.type("hello\r"); w.until("heard"); w.rest(1)
   assert "SEEN" not in w.text() and "brings kit uses" in w.text(), w.text()  # an enter that was meant for the input takes nothing
   w.press(*w.find("use them")); w.until("SEEN"); w.rest(1)
   assert "brings kit uses" not in w.text(), w.text()
-  w.type("\x1b[15~"); w.until("{args: ")
+  w.type("\x1b[20~"); w.until("{args: ")
   made = w.session() / ".furb/kits"
   made.mkdir(parents=True); shutil.move(w.room / ".furb/kits/uses", made / "uses")
   mine.write_text(mine.read_text().replace("kits.uses.on = true\n", "")); w.rest(1.5)
-  w.type("\x1b[15~"); w.until("was made in this session")
+  w.type("\x1b[20~"); w.until("was made in this session")
   had = w.text().count("{args: ")
   w.type("/config kits.uses.on true place=here\r"); w.until("kits.uses.on was"); w.rest(1)
-  w.type("\x1b[15~"); w.until(r"(?s)" + ".*".join([re.escape("{args: ")] * (had + 1)))
+  w.type("\x1b[20~"); w.until(r"(?s)" + ".*".join([re.escape("{args: ")] * (had + 1)))
 
 def newer(w):
   """A new build waits while a program is busy and says so. One that only listens holds nothing."""
   uses(w.base / "home")
   w.until("SEEN"); w.until("to main +script")
-  w.type("\x1b[15~"); w.until("args")
+  w.type("\x1b[20~"); w.until("args")
   w.type("\x1b[17~"); w.until("{echo: busy}")
   build, ended = w.base / "furb", w.base / "home/state/uses/ended"
   os.utime(build, (time.time() - 5,) * 2)

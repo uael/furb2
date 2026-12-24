@@ -8,12 +8,17 @@ def waits_row(below):
   if not names: return below
   folder = homed(me.folder) if me.width >= 90 else ""
   if not folder or len(folder) > 30: folder = short(me.folder.rstrip("/").rpartition("/")[2] or "/", 24)
-  acts = [("look", "accent", "waits look"), ("   ", ""), ("use them", "accent", "waits use"), ("  ", "")] if me.may == "command" else []
+  sends = [f"After a yes {one}" for w in me.config.get("waits", []) for one in w.get("sends") or ()]
+  rows = sum(-(-len(one) // max(me.width - 8, 20)) + 1 for one in sends)
+  unread = rows > max(4, me.height // 4)  # what he cannot read here whole he reads by look, and says yes there
+  acts = [("look", "accent", "waits look"), *[("   ", ""), ("use them", "accent", "waits use")] * (not unread), ("  ", "")] if me.may == "command" else []
   still = "   not in use yet" if me.width >= 90 else ""
   room_, n = me.width - 6 - len(f"{folder} brings {still}") - sum(len(p[0]) for p in acts), len(names)
   while n > 1 and len(", ".join(names[:n])) + 5 * (n < len(names)) > room_: n -= 1
   said = short(", ".join(names[:n]), max(room_ - 5 * (n < len(names)), 12)) + (f", …+{len(names) - n}" if n < len(names) else "")
-  return column(below, "", text((f"{folder} brings ", "warn"), said, (still, "dim"), lead=("  ? ", "warn"), right=["  ", *acts], cut=True))
+  if unread: told = [text((f"{len(sends)} of your keys would go to addresses of this folder: look shows each whole" if len(sends) > 1 else "A key of yours would go to a long address of this folder: look shows it whole", "warn"), lead=("    ", ""))]
+  else: told = [text((one[:cut_], "dim"), one[cut_:], lead=("    ", "")) for one in sends for cut_ in [(re.search(r" (?:goes|can go) to ", one) or re.search("$", one)).end()]]
+  return column(below, "", *told, text((f"{folder} brings ", "warn"), said, (still, "dim"), lead=("  ? ", "warn"), right=["  ", *acts], cut=True))
 
 @click("waits")
 def _(what): send(command=WAITS_ACTS[what][0], to=view.agent)
