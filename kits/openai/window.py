@@ -26,14 +26,15 @@ def stands():
   """How it stands now: a word, its ink, a sentence, and what he can do, each as what it does, its words and what is good to know beside them."""
   a, one = signs(), router()
   if a and a.end is None:
-    if len(pages(a)) < 2: return "signing in", "accent", "Your browser opens.", [("stop", "Stop", "")]
+    if len(pages(a)) < 2: return "signing in", "accent", "Your browser opens, unless a key stands here already.", [("stop", "Stop", "")]
     return "signing in", "accent", "Allow a key for furb on the page that your browser shows. The rest goes by itself.", [("again", "Open the page again", ""), ("away", "Use a browser on another machine", "its page shows a code"), ("code", "Write the code", ""), ("stop", "Stop", "")]
   no, key = failed(a) if a else "", one.get("key") or {"env": "OPENROUTER_API_KEY"}
   refused = any("OpenRouter refuses the key" in str(q.words) for q in questions())
-  if a and not no and a.end > me.now - 5 and not one.get("signed"): return "signing in", "accent", "Your key came.", [("sign", "Sign in anew", "")]
-  if not refused and (one.get("signed") or known().get("ready")):
+  found = "" if not a or no or not a.value[1].startswith("Your key stands in ") or known() else a.value[1].partition(". /openrouter")[0] + "."  # the sign-in itself saw it, before the session said which models he has
+  if a and not no and not found and a.end > me.now - 5 and not one.get("signed"): return "signing in", "accent", "Your key came.", [("sign", "Sign in anew", "")]
+  if not refused and (one.get("signed") or found or known().get("ready")):
     where = key.get("file") or (f"the variable {key['env']}" if "env" in key else f"the keychain, as {key.get('keychain')}")
-    return "signed in" if one.get("signed") else "ready", "good", f"Your key stands in {where}" + (f", since {one['signed'][:16]}." if one.get("signed") else "."), [("model", "Choose a model", "of any maker"), ("keys", "See your keys and your credit", "at OpenRouter"), ("sign", "Sign in anew", "for another key")]
+    return "signed in" if one.get("signed") else "ready", "good", found or f"Your key stands in {where}" + (f", since {one['signed'][:16]}." if one.get("signed") else "."), [("model", "Choose a model", "of any maker"), ("keys", "See your keys and your credit", "at OpenRouter"), ("sign", "Sign in anew", "for another key")]
   why = f"Nobody signed in: {no}." if no else "OpenRouter refuses your key." if refused else "One key there gives furb the models of all makers. You pay OpenRouter for what they use."
   return "not signed in", "bad" if no or refused else "warn", why, [("sign", "Sign in again" if no or refused else "Sign in", "on a page of your browser")]
 
@@ -79,7 +80,7 @@ def panel(key, *x):
 def acts_on(does):
   """Do what a row says."""
   own.on, a = does, signs()
-  if does == "sign": own.on = ""; return send(command="/openrouter", to=view.agent)
+  if does == "sign": own.on = ""; return send(command="/openrouter" + " anew=yes" * (stands()[1] != "warn"), to=view.agent)
   if does == "again" and a and pages(a): return do("open", pages(a)[0])
   if does == "stop" and a: return send(stop=a.name, to=a.agent)
   if does == "keys": return do("open", KEYS)
@@ -104,13 +105,14 @@ async def codes(opens):
 @on("told")
 def fails(line, said):
   """The view shows how the sign-in goes, so only what it does not show is said beside it."""
-  if panel in dialogs and line.startswith("/openrouter") and not said.startswith("nobody is signed in"): notice(said, "bad" if "no sign-in waits" in said else "dim", 8)
+  if panel in dialogs and line.startswith("/openrouter") and not said.startswith(("nobody is signed in", "OpenRouter looks at", "Your key stands in", "a sign-in waits for its page")): notice(said, "bad" if "no sign-in waits" in said else "dim", 8)
 
 @command
-def openrouter(code=""):
+def openrouter(code="", anew=False):
   """Sign in to OpenRouter on a page of your browser, or see where your key there stands."""
   if panel not in dialogs: dialogs.append(panel); own.on = ""
-  if code or me.acting and known() and "sign" == stands()[3][0][0]: send(command="/openrouter" + f" code={code}" * bool(code), to=view.agent)
+  if code: send(command=f"/openrouter code={code}", to=view.agent)
+  elif me.acting and (anew or stands()[3][0][0] == "sign" or not known() and not (signs() and signs().end is None)): send(command="/openrouter" + " anew=yes" * (anew or stands()[1] == "bad"), to=view.agent)  # who has a key gets no page: the sign-in looks for it
 
 @wrap("deeds")
 def named(below):
@@ -118,3 +120,8 @@ def named(below):
   for one in below or []:
     if one.slash == "/openrouter": one.name, one.now = "Sign in to OpenRouter", stands()[0]
   return below
+
+@wrap("mends")
+def mends(below, model):
+  """A model of OpenRouter that is not ready leads to the sign-in."""
+  return "/openrouter" if model["name"].startswith("openrouter/") else below

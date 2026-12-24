@@ -31,7 +31,8 @@ OpenRouter signs a person in by PKCE at https://openrouter.ai/auth, as https://o
 
 ## The sign-in
 
-- `/openrouter` runs `openai.py sign_in`, which prints two addresses with one proof: one comes back to a port of the machine of furb, the other shows a code for a browser elsewhere. The address of a page that found nobody holds the code too, so it is taken in place of one (88, against a sign-in for each way, 40: he would have to know before which one he needs).
+- `/openrouter` runs `openai.py sign_in`, which looks for a key first and opens no page when one stands, since the window may not know yet who answers (90). To wait in the window for that (20) sends the command too late: only a key or a press of his may speak for him.
+- That program prints two addresses with one proof: one comes back to a port of the machine of furb, the other shows a code for a browser elsewhere. The address of a page that found nobody holds the code too, so it is taken in place of one (88, against a sign-in for each way, 40: he would have to know before which one he needs).
 - The key stands in `openrouter.key` beside the `furb.toml` of the person, mode 600, and `kits.openai.services` names it with the field `signed`. That field is another one at each sign-in, so each agent of each session hears of a new key by its settings (90). A program in each agent that watches the file (60) is one more process for each of them, up to a week.
 - A key that OpenRouter took back shows only at the next ask, as `OpenRouter refuses the key`. `who` looks at the key and not at whether it holds.
 
@@ -41,6 +42,6 @@ OpenRouter signs a person in by PKCE at https://openrouter.ai/auth, as https://o
 - A server that names its models and says too late how much they read is there: it answers, and what it read stands as it was last seen. One that has no model is a question to the person at once, since no wait gives him one.
 - All of them are `local/<model>`, whatever server has them (86, against a name for each server, 60: he would have to know which server has what). A name that two of them have goes to the first port of the setting. A service that a person named `local` himself, with a url, wins.
 - What is on this machine is asked with no proxy and follows no way out of it (`opened`). With a proxy in the environment Python sends even a request to 127.0.0.1 there.
-- What was seen last stands in `here.json` of the state, so a server that is off is `no network` and is asked again, and a model that nobody has is a question to the person. The list shows what answers now alone.
+- What was seen last stands in `here/<port>.json` of the state, so a server that is off is `no network` and is asked again, and a model that nobody has is a question to the person. The list shows what answers now alone.
 - An agent needs 16,384 tokens at least. Less is refused with what to change, since Ollama cuts what is longer in silence, and the agent then works without its instructions.
 - LM Studio says how much a model reads once it is loaded, so its first ask goes out unjudged.

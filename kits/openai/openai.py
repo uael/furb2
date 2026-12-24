@@ -409,13 +409,13 @@ def here(settings):
   """The models of this machine, by name, each with the address and the kind of its server and what it reads now, if that is known: those that answer now, then
   those of a server that is off, as it was last seen, then each kind of server that has none. It looks at all ports at once, for a second at most. The first port that has a name is the one that is asked.
   A server that names its models in that second and no more is there: what it reads stands as it was last seen."""
-  path, urls, heard = os.path.join(STATE, 'here.json'), ['http://127.0.0.1:%d' % port for port in settings.get('local', PORTS)], {}
-  kept = load(path)
+  paths = {'http://127.0.0.1:%d' % port: os.path.join(STATE, 'here', '%d.json' % port) for port in settings.get('local', PORTS)}  # one for each port, since another project can look at others at the same moment
+  kept, heard = {url: load(path) for url, path in paths.items()}, {}
 
   def look(url):
     try:
       names = [one['id'] for one in said_here(url + '/v1/models')['data'] or [] if 'embed' not in one['id'].lower()]  # an embedding writes no text
-      kind, reads, seen = 'A server', {}, {name: one for name, one in kept.items() if one['url'] == url}
+      kind, reads, seen = 'A server', {}, kept[url]
       heard[url] = kind, {name: seen.get(name) or {'url': url, 'kind': kind, 'reads': None} for name in names}
       for name, (path, how, _) in KINDS.items():
         try:
@@ -426,19 +426,18 @@ def here(settings):
       heard[url] = kind, {name: {'url': url, 'kind': kind, 'reads': reads.get(name, reads.get(None))} for name in names}
     except NONSENSE:
       pass  # nobody is there, or no server of models
-  work, until = [threading.Thread(target=look, args=(url,), daemon=True) for url in urls], time.time() + 1
+  work, until = [threading.Thread(target=look, args=(url,), daemon=True) for url in paths], time.time() + 1
   for one in work:
     one.start()
   for one in work:
     one.join(max(0, until - time.time()))
-  answered, now = dict(heard), {}
-  for url in urls:
-    for name, one in answered.get(url, ('', {}))[1].items():
-      now.setdefault(name, one)
-  off = {name: one for name, one in kept.items() if name not in now and one['url'] in urls and one['url'] not in answered}
-  if kept != dict(off, **now):
-    tidy(lambda: save(path, dict(off, **now)))
-  return now, off, [kind for kind, names in answered.values() if not names]
+  answered, now, off = dict(heard), {}, {}
+  for url, path in paths.items():
+    for name, one in (answered[url][1] if url in answered else kept[url]).items():
+      (now if url in answered else off).setdefault(name, one)
+    if url in answered and kept[url] != answered[url][1]:
+      tidy(lambda path=path, names=answered[url][1]: save(path, names))
+  return now, {name: one for name, one in off.items() if name not in now}, [kind for kind, names in answered.values() if not names]
 
 
 def listed(words):
@@ -610,8 +609,17 @@ def allowed(given, site, proof):
 
 def sign_in(given):
   """Get a key of OpenRouter by its page, and keep it where he alone can read it. It prints the address of the page, that of one which shows a code
-  in place of coming back here, then when and where the key was kept, and at last how it went. No line says the key."""
-  url = serves('openrouter/', json.load(sys.stdin))['url']
+  in place of coming back here, then when and where the key was kept, and at last how it went. No line says the key. Who has a key already gets no page, unless he wants another one."""
+  ask = json.load(sys.stdin)
+  service = serves('openrouter/', ask)
+  url = service['url']
+  if not ask.get('anew'):
+    try:
+      secret(service)
+      place = service['key']
+      return print('Your key stands in %s. /openrouter anew=yes signs in for another one' % (place.get('file') or ('the variable ' + place['env'] if 'env' in place else 'the keychain, as %s' % place.get('keychain'))))
+    except (Fault, OSError):
+      pass  # none stands there, so he signs in
   site = (url if url.endswith('/api/v1') else ROUTER['url'])[:-len('/api/v1')]
   path = os.path.join(os.environ.get('FURB_HOME') or os.path.expanduser('~/.config/furb'), 'openrouter.key')
   os.path.exists(given) and os.remove(given)  # a code of an older try

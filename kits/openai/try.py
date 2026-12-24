@@ -333,7 +333,7 @@ def browse(url):
     return str(no.code)
 
 
-def signs(program, page='allows', does=None, url=None):
+def signs(program, page='allows', does=None, url=None, **asks):
   """Sign in as a person does. does(here, there) is what he does with the two addresses, and gives the code that he writes. Give the exit, the lines, and the key with its mode."""
   with tempfile.TemporaryDirectory() as folder:
     given, path = os.path.join(folder, 'code'), os.path.join(folder, '.config', 'furb', 'openrouter.key')
@@ -348,7 +348,7 @@ def signs(program, page='allows', does=None, url=None):
     late = threading.Timer(12, child.kill)
     late.start()
     try:
-      child.stdin.write(json.dumps({'services': [{'name': 'openrouter', 'url': url or served['url'].replace('/v1', '/api/v1')}]}))
+      child.stdin.write(json.dumps({'services': [{'name': 'openrouter', 'url': url or served['url'].replace('/v1', '/api/v1'), 'key': {'file': path}}], 'anew': True, **asks}))
       child.stdin.close()
       first = [child.stdout.readline().strip() for _ in range(2)]
       code = does and does(*first)
@@ -379,6 +379,11 @@ def out_(why):
   return check
 
 
+def stands(ran):
+  code, first, _, key, _, names = ran
+  assert code == 0 and first[0].startswith('Your key stands in /') and first[0].endswith('openrouter.key. /openrouter anew=yes signs in for another one') and first[1] == '' and (key, names) == ('an old one', ['openrouter.key']), ran
+
+
 def lost(here, there):
   """His browser stands on another machine, so the page that comes back finds nobody, and its address holds the code."""
   code = browse(there)
@@ -394,6 +399,7 @@ def strays(here, there):
 
 # How he signs in: what must hold, how, and a fault to plant.
 SIGNS = {
+  'a key that stands': (stands, {'anew': False}, ("if not ask.get('anew')", "if False")),
   'he allows it': (in_(), {}, ("0o600), 'w')", "0o644), 'w')")),
   'on another machine': (in_(), {'does': lambda here, there: browse(there)}, ("    if os.path.exists(given):\n", "    if False:\n")),
   'a page that finds nobody': (in_(), {'does': lost}, ("if one else code", "if None else code")),
@@ -544,6 +550,16 @@ def none_here(program, folder):
   assert 'Start Ollama, LM Studio or llama.cpp' in every['why'] and one['why'] == 'Ollama, which has qwen, does not answer now', (every, one)
 
 
+def others_look(program, folder):
+  """Another project of his that looks at another port forgets nothing of this one."""
+  at, other = serve('Ollama'), serve('Ollama', ('theirs',))
+  it, its = Mine(program, folder, at.server_port), Mine(program, folder, other.server_port)
+  assert it.who('local/qwen')[0]['who'] == its.who('local/theirs')[0]['who'] == 'Ollama on this machine'
+  off(at)
+  assert its.who('local/theirs')[0]['who'], 'the other project lost its own'
+  assert it.who('local/qwen')[0]['why'] == 'Ollama, which has qwen, does not answer now', it.who('local/qwen')
+
+
 def loads(program, folder):
   """Ollama is asked in its own words, with no key, after it loaded the model."""
   at = serve('Ollama')
@@ -650,8 +666,9 @@ def each_named(program, folder):
 
 # What a model of his own machine, or of a service that a key is enough for, must do, each with the faults to plant.
 OWN = {
-  by_itself: [("ProxyHandler({})", "ProxyHandler()"), ("ProxyHandler({}), Stays)", "ProxyHandler({}))"), (" if 'embed' not in one['id'].lower()", ""), ("one.join(max(0, until - time.time()))", "one.join()"), ("now.setdefault(name, one)", "now[name] = one")],
-  none_here: [(" and one['url'] not in answered}", "}"), ("    tidy(lambda: save(path, dict(off, **now)))", "    pass")],
+  by_itself: [("ProxyHandler({})", "ProxyHandler()"), ("ProxyHandler({}), Stays)", "ProxyHandler({}))"), (" if 'embed' not in one['id'].lower()", ""), ("one.join(max(0, until - time.time()))", "one.join()"), ("(now if url in answered else off).setdefault(name, one)", "(now if url in answered else off)[name] = one")],
+  none_here: [("answered[url][1] if url in answered else kept[url])", "answered[url][1] if answered.get(url, ('', {}))[1] else kept[url])"), ("      tidy(lambda path=path", "      0 and tidy(lambda path=path")],
+  others_look: [("'%d.json' % port", "'one.json'")],
   loads: [("usd=0 if near else used['usd']", "usd=used['usd']")],
   too_short: [("if one['kind'] == 'Ollama' and name in now and not one['reads']:", "if False:"), ("one['reads'] < LEAST", "one['reads'] < 0")],
   at_the_ask: [("service['window'] or here(settings)[0].get(name, {}).get('reads')", "service['window']")],
@@ -729,6 +746,14 @@ def plant(name):
 
 
 def main():
+  only = sys.argv[1:]  # the cases that are named, else all
+  if only:
+    with ProcessPoolExecutor(8, initializer=begin) as pool:
+      own = [(name, fault) for one, faults in OWN.items() for name in [one.__name__] if name in only for fault in [None] + faults]
+      runs = [pool.submit(holds, os.path.join(HERE, 'openai.py'), name) for name in CASES if name in only] + [pool.submit(plant, name) for name in PLANTED if name in only] + [pool.submit(owns, *one) for one in own]
+      bad = [one.result() for one in runs if one.result()]
+    print('%d runs of %s, %d do not hold' % (len(runs), ', '.join(only), len(bad)), *bad, sep='\n')
+    return bool(bad) or not runs
   with ProcessPoolExecutor(8, initializer=begin) as pool:  # each process has a server of its own
     right = [pool.submit(holds, os.path.join(HERE, 'openai.py'), name) for name in CASES]
     bad = [one.result() for one in right + [pool.submit(plant, name) for name in PLANTED] + [pool.submit(lists_with, *one) for one in LISTS] + [pool.submit(signs_as, name, wrong) for name in SIGNS for wrong in (False, True)] +

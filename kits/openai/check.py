@@ -10,6 +10,9 @@ PLANTS = [
   ("who failed to sign in is told that he did", r're.fullmatch(r"(\S+ \S+) (.+)", kept)', r're.fullmatch(r"(\S*) ?(.+)", kept)'),
   ("a code goes to nobody", "if not waits: raise", "if False: raise"),
   ("a browser that goes on hides the key", ' and row[0] != "["', ""),
+  ("each press opens a page", "if waits and not anew: return", "if None: return"),
+  ("who wants another key gets none", '"anew": anew', '"anew": False'),
+  ("a key that stands is a sign-in that failed", 'if last.startswith("Your key stands in "): return last', "if False: return last"),
   ("two sign-ins run at once", 'if waits: waits.cancel(', 'if None: waits.cancel('),
   ("each setting asks again", "if was in (None, me.openai)", "if was is None"),
   ("a model of another kit is asked again", 'me.model.split("/")[0] in (', "me.model in (me.model, "),
@@ -38,7 +41,7 @@ def signs(texts, Walk):
   def says(own, *want, since=None, why="no key of OpenRouter in {}. /openrouter signs you in"):
     w = out(own, why); w.command("/openrouter")
     [(name, (run, stdin, *_))] = w.all("bash")
-    if "/openai.py sign_in " not in run or json.loads(stdin) != {"services": own}: return f"it runs {run} on {stdin}"
+    if "/openai.py sign_in " not in run or json.loads(stdin) != {"services": own, "anew": False}: return f"it runs {run} on {stdin}"
     if since is not None: w.given(since)
     w.give(name, [0, "https://a\nhttps://b\n2026-12-24 01:20:33 ~/.config/furb/openrouter.key\nSigned in to OpenRouter\n\n[a part of it still runs after its end]"])
     [(one, (key, value, *_))] = w.all("config")
@@ -49,23 +52,45 @@ def signs(texts, Walk):
   new = {"key": {"file": "~/.config/furb/openrouter.key"}, "signed": "2026-12-24 01:20:33"}
   if bad := says([], {"name": "openrouter", **new}) or says([desk, his], desk, {**his, **new}) or says([], desk, {"name": "openrouter", **new}, since=[desk]): return bad
   if bad := says([{**his, **new, "signed": "before"}], {**his, **new}, why="OpenRouter refuses the key: no (401)"): return bad
-  w = out([]); w.command("/openrouter"); [(first, _)] = w.all("bash"); w.command("/openrouter"); [(second, _)] = w.all("bash")
-  if first == second: return "a second sign-in did not begin"
+  w = out([]); w.command("/openrouter"); [(first, _)] = w.all("bash"); w.command("/openrouter"); [(still, _)] = w.all("bash")
+  if first != still or "a sign-in waits for its page already" not in str(w.said) + str(w.furb.inbox): return f"while a page waits he asks again, and {w.open} is open"
+  w.command("/openrouter anew=yes"); [(second, (_, stdin, *_))] = w.all("bash")
+  if first == second or not json.loads(stdin)["anew"]: return f"another sign-in did not begin: {stdin}"
   w.command("/openrouter code=http://localhost:1/x?code=y&z=1"); [_, (given, (_, stdin, *_))] = w.all("bash"); w.give(given, [0, ""])
   if stdin != "http://localhost:1/x?code=y&z=1": return f"the code goes out as {stdin}"
   w.give(second, [1, "https://a\nhttps://b\nOpenRouter gave no key: access_denied"])
   if w.all("config") or not w.all("ask") or "nobody is signed in to OpenRouter: OpenRouter gave no key: access_denied" not in str(w.furb.inbox): return f"after a refusal there are open {w.open}, and it read {w.furb.inbox}"
+  w.command("/openrouter"); w.give(w.all("bash")[0][0], [0, "Your key stands in the variable X. /openrouter anew=yes signs in for another one\n"])
+  if w.all("config") or "Your key stands in the variable X" not in str(w.said) + str(w.furb.inbox) or "OpenRouter: Your key" in str(w.said) + str(w.furb.inbox): return f"with a key that stands there are open {w.open}, and he reads {w.said}"
   w.command("/openrouter code=x")
   if w.all("bash") or "no sign-in waits" not in str(w.furb.inbox): return f"a code with no sign-in gives {w.open} and {w.furb.inbox}"
 
 SCENES = {"a service that changed": changes, "a person signs in to OpenRouter": signs}
+LINES = {"/openrouter anew=yes": {"anew": True}, "/openrouter code=y": {"code": "y"}}
 BEGUN = "me.router = lasts.id"  # a sign-in that waits for its code
+
+def tried():
+  """The stand-ins of try.py."""
+  import importlib.util
+  from kills import ROOT
+  spec = importlib.util.spec_from_file_location("openai_try", ROOT / "kits/openai/try.py"); spec.loader.exec_module(its := importlib.util.module_from_spec(spec))
+  return its
+
+def own_model(w):
+  """A model of an Ollama on his machine stands in the list with nothing set, answers beside the others, and goes on by itself after its server was off."""
+  its = tried(); at = its.serve("Ollama", ("qwen",), program="say('I run on your machine')")
+  w.until("to main +script"); w.kill()
+  toml = w.base / "home/furb.toml"; toml.write_text(f"kits.openai.local = [{at.server_port}]  # in place of the usual ports, where a true one can stand\n" + toml.read_text())
+  w.daemon(); w.open(); w.type("/model local/"); w.until("local/qwen +.*Ollama on this machine"); w.shown("found"); w.type("qwen\r"); w.until("to main +local/qwen")
+  w.type("who are you?\r"); w.until("\n +I run on your machine"); w.shown("answers")
+  port = its.off(at); w.type("and now?\r"); w.until("the server of local/qwen cannot be reached"); w.shown("off")
+  its.serve("Ollama", ("qwen",), port=port, program="say('I am here again')"); w.until("\n +I am here again")
 
 def signs_in(w):
   """He signs in to OpenRouter from the window: he refuses first and reads why, then he allows it, and what he said is answered with nothing more to press."""
-  import importlib.util, stat
+  import stat
   from kills import ROOT
-  spec = importlib.util.spec_from_file_location("openai_try", ROOT / "kits/openai/try.py"); spec.loader.exec_module(its := importlib.util.module_from_spec(spec)); its.begin()
+  its = tried(); its.begin()
   w.until("to main +script"); w.kill()
   toml, tools = w.base / "home/furb.toml", w.base / "tools"
   toml.write_text(toml.read_text().replace('"script"', '"openrouter/maker/one"') + f'[[kits.openai.services]]\nname = "openrouter"\nurl = "{its.served["url"].replace("/v1", "/api/v1")}"\n')
@@ -80,7 +105,7 @@ def signs_in(w):
   its.script[:] = [(200, {}, its.called(json.dumps({"program": "say('I am back')"})))] * 3
   w.daemon()  # the one that stands knows no BROWSER, and would open these pages in the browser of who runs this
   w.open(); w.until("openrouter/maker/one is not ready. no key of OpenRouter"); w.type("are you there?\r"); w.until("are you there")
-  its.served["page"] = "refuses"; w.type("/openrouter\r"); w.until("OpenRouter +signing in"); w.until("Allow a key for furb"); w.shown("signing")
+  its.served["page"] = "refuses"; w.type("/model openrouter"); w.until("not ready +↵ runs /openrouter"); w.shown("mends"); w.type("\r"); w.until("OpenRouter +signing in"); w.until("Allow a key for furb"); w.shown("signing")
   w.press(*w.find("Open the page again")); opened(1)
   assert not its.codes and "signing in" in w.text(), "another browser than that of this scenario took the page"
   (tools / "may").touch(); w.until("Nobody signed in: the page gave no key, since it was not allowed there"); w.shown("failed")
@@ -96,5 +121,23 @@ def signs_in(w):
   assert not kept, f"the key stands in {kept}"
   assert 'name = "openrouter"' in toml.read_text() and "signed = " in toml.read_text(), toml.read_text()
 
-WINDOWS = {"router_in": ('say("heard")', signs_in, {".keep": ""})}
-WINDOW_PLANTS = {"router_in": ('send(command=f"/openrouter code=', 'print(f"/openrouter code=')}
+def signs_early(w):
+  """He asks for the page before the session said which models he has: with a key that stands none opens, and the view says where it is. With none it opens at once, and once though he asked twice."""
+  w.until("to main +script"); w.kill()
+  toml, tools, slow = w.base / "home/furb.toml", w.base / "tools", w.base / "home/kits/slow"
+  tools.mkdir(); slow.mkdir(parents=True); (tools / "mine").write_text("a key")
+  toml.write_text(toml.read_text() + f'\n[[kits.openai.services]]\nname = "openrouter"\nurl = "http://127.0.0.1:9/api/v1"\nkey = {{ file = "{tools}/mine" }}\n')
+  (slow / "kit.toml").write_text('about = "says who answers once the scenario is over"\ndefault = true\n[provider]\nmodels = ["slow"]\nprogram = "slow.sh"\nwho = true\n')
+  (slow / "slow.sh").write_text(f"#!/bin/sh\nwhile test -d {tools}; do sleep 0.1; done\necho '{{}}'\n")
+  (tools / "browser").write_text(f'#!/bin/sh\necho "$1" >> {tools}/opened\n')
+  for one in slow / "slow.sh", tools / "browser": one.chmod(0o700)
+  w.env = {**w.env, "BROWSER": f"{tools}/browser %s", "OPENROUTER_API_KEY": ""}
+  w.daemon(); w.open(); w.until("to main +script")
+  w.type("/openrouter\r"); w.until("(?s)OpenRouter +ready.*Your key stands in .*mine"); w.shown("early"); assert not (tools / "opened").exists(), "a page opened though his key stands"
+  w.type("\x1b"); w.until("to main +script"); (tools / "mine").unlink()
+  w.type("/openrouter\r"); w.until("OpenRouter +(ready|signing)"); w.type("\x1b"); w.until("to main +script"); w.type("/openrouter\r"); w.until("Allow a key for furb"); w.rest(1); w.shown("opens")
+  assert len((tools / "opened").read_text().split()) == 1, f"for one sign-in these pages opened: {(tools / 'opened').read_text()}"
+
+WINDOWS = {"own_model": ('say("heard")', own_model, {".keep": ""}), "router_in": ('say("heard")', signs_in, {".keep": ""}), "router_early": ('say("heard")', signs_early, {".keep": ""})}
+WINDOW_PLANTS = {"router_early": ('me.acting and (anew or stands()', 'me.acting and known() and (anew or stands()'),
+  "router_in": ('(a := signs()): send(command=f"/openrouter code=', '(a := signs()): print(f"/openrouter code=')}
