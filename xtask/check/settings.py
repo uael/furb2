@@ -268,12 +268,13 @@ def every(s, law):
     if words and not any(word in key for word in words): continue
     want = other(one)
     if want is None or key in ("model", "kits.scripted.on", "kits.greets.word"): left.append(key); continue  # a secret, a table, and what this check runs on or changes itself
-    was, said = one["value"], want if isinstance(want, str) else json.dumps(want)
+    was, words_ = one["value"], lambda value: value if isinstance(value, str) else json.dumps(value)
+    own = "default" if was == one["default"] else words_(was)  # the file of this session can say another one, as that no kit names it
     for how, change in ("furb config", lambda words: s.furb("config", key, words)), ("/config", lambda words: s.command(f"/config {key} {words}")):
-      got = change(said)
+      got = change(words_(want))
       try:
         s.soon(f"{key} by {how}", lambda: s.value(key) == want)
-        got = change("default")
+        got = change(own)
         s.soon(f"{key} back by {how}", lambda: s.value(key) == was)
       except AssertionError as why: law(False, f"{key}, a {one['type']}, does not change by {how}", got, str(why)[:200])
       except Exception as why: why.add_note(f"at the key {key}, by {how}: --each {key} plays it alone"); raise
