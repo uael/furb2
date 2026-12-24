@@ -1496,15 +1496,16 @@ answer(told)"""))
 
 @case
 def signed_out(s):
-  """A person with no login read one fault three times in 48 seconds, under notes for who repairs furb, before he was asked what now."""
+  """A person with no login read one fault three times in 48 seconds, under notes for who repairs furb, before he was told what to do."""
   script = s.folder / "h/kits/scripted/script.py"; was = script.read_text()
   why = "Claude is signed out: run `claude /login` in a terminal"
   script.write_text(f"#!{sys.executable}\nimport sys\nsys.exit('note: Fault: of no use to him\\nneeds a person: {why}')\n")
   s.send({"key": "hi", "to": "main", "say": "hi"})
-  name = s.question(f"I cannot go on: {why}. What now?")
-  law(len(s.said("reply")) == 1, "a model was asked", len(s.said("reply")), "times before he was")
+  s.question(f"main cannot go on: {why}")
+  law(len(s.said("reply")) == 1, "a model was asked", len(s.said("reply")), "times before he read it")
+  [how] = s.said("ask")[-1][-1]
   script.write_text(was); (script.parent / "words").write_text("say('here again')")
-  s.send({"key": "on", "to": "main", "answer": name, "value": "go on"})
+  s.send({"key": "on", "to": "main", "command": how["wake"]})
   s.until("a reply after his sign-in", 20, lambda: any(said[4] == "here again" for said in s.said("say")))
 
 @case

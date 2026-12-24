@@ -217,6 +217,7 @@ def receive(kind, *words):
         if who[0] == "@":
           p.called, p.words = True, (*p.words, text) if p.id == "room" else ()
           _again(True)
+          _goes_on()
       to_inbox(who + (about and f" about {about}"), text, row=loop().row)
     case ["kit", name, code, *given]: _change(name, code, *given)
     case ["set", key, value, *_]: _set(key, value)
@@ -796,15 +797,19 @@ def _task(p):
   return next((task for a in calls.values() if a.by and a.what[0] == "ask" and a.what[1][:1] == (p.asker,) and (task := hearer(a.by)) is not p), None)
 
 def _stuck(p, idle):
-  """A reply that did nothing, or three that brought nothing new, are told to the agent. Two that did nothing, six, three that failed, or one that was refused or needs a person, are asked of who gave the task: another agent, or the people."""
+  """A reply that did nothing, or three that brought nothing new, are told to the agent. Two that did nothing, six, three that failed, or one that was refused, are asked of who gave the task: another agent, or the people. What is missing outside, such as a login, is no question: the agent says so as its state, and no model is asked before it is there, somebody speaks to the agent or lets it try again."""
+  if p.why.startswith("needs a person"):
+    why, p.idle, p.why = p.why.removeprefix("needs a person").strip(": \n"), 0, ""
+    a = call("ask", "@people", "None", f"{me.name} cannot go on: {why}", [{"state": "stuck", "why": why, "does": "try again", "wake": f"/model {me.model}"}], before_reply=True)
+    a.needs, a.made = why, lambda got: setattr(hearer(a.by), "unread", True)
+    return True
   nothing = 0 if p.why else _nothing(p)
   if nothing == 1: to_inbox("idle", f"That reply did nothing, and each reply is paid. Call, answer {p.id}, or answer(Refused(why)).")
-  if nothing > 1 or idle > 6 or p.why and (idle > 3 or p.why.startswith(("needs a person", "refused"))):
+  if nothing > 1 or idle > 6 or p.why and (idle > 3 or p.why.startswith("refused")):
     task = _task(p)
-    asker = "@people" if not task or task.asker[:1] in "@" or task.asker == me.name or p.why.startswith("needs a person") else task.asker
+    asker = "@people" if not task or task.asker[:1] in "@" or task.asker == me.name else task.asker
     task = task or p
-    a = ask('typing.Literal["go on"] | str', f"{task.id if task.id != 'room' else 'I'} cannot go on: {p.why.strip().removeprefix('needs a person: ') or ('two replies did nothing' if nothing > 1 else 'six replies brought nothing new')}. What now?", asker)
-    a.needs = p.why if p.why.startswith("needs a person") else None
+    ask('typing.Literal["go on"] | str', f"{task.id if task.id != 'room' else 'I'} cannot go on: {p.why.strip() or ('two replies did nothing' if nothing > 1 else 'six replies brought nothing new')}. What now?", asker)
     p.idle, p.why = 0, ""
     return True
   if idle == 4: to_inbox("idle", f"Three replies brought nothing new, and nobody reads what you print. {'say() speaks to the room' if p.id == 'room' else f'answer(value) gives who asked what he waits for, and ends {p.id}'}. Or try another way, wait in one program, or answer(Refused(why)).")
@@ -815,15 +820,14 @@ def _set(key, value):
   if key[:5] in ("kits.", "model"): _goes_on("no kit ")  # one may answer for the model now
 
 def _take(name):
-  """Another model answers from now on, also what waits for the one before, such as at its limit."""
-  if name != me.model:
-    me.model = name
-    _goes_on()
-    _again()
+  """This model answers from now on, also what waits for the one before, such as at its limit. The same one again tries once more what was stuck."""
+  new, me.model = name != me.model, name
+  _goes_on()
+  if new: _again()
   return name
 
 def _goes_on(words=""):
-  """What only the people could help with goes on by itself, since what it waited for is there, and its question goes away. words stand in why it could not."""
+  """What was stuck tries again, since what it waited for may be there. words stand in why it could not go on."""
   for a in [a for a in calls.values() if a.needs and words in a.needs]:
     if a.by: hearer(a.by).unread = True
     a.cancel()

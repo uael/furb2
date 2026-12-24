@@ -153,13 +153,16 @@ PLANTS = [
   ("the cleanup of something lost breaks a close", "in [*calls.values()]: a.by", "in calls.values(): a.by"),
   ("a failing command counts as progress each time", '"failed" if a.exception() else value)', 'loop().row)'),
   ("what is printed again counts as progress", '  _new(p, re.sub(r"\\d+", "", text))\n', "  if p: p.idle = 0\n"),
-  ("a person is asked what now and reads no cause", "{p.why.strip().removeprefix('needs a person: ') or ('two replies did nothing' if nothing > 1 else 'six replies brought nothing new')}", "it is stuck"),
+  ("a person is asked what now and reads no cause", "{p.why.strip() or ('two replies did nothing' if nothing > 1 else 'six replies brought nothing new')}", "it is stuck"),
   ("replies that do nothing are paid six times", "nothing > 1 or idle > 6", "idle > 6"),
   ("a reply that did nothing is not told so", "  if nothing == 1: to_inbox(", "  if False: to_inbox("),
   ("an agent that waits is told that it does nothing", "0 if p.live(calls) or running else p.idle", "p.idle"),
-  ("a missing login is asked of the model", ' or p.why.startswith("needs a person") else', " else"),
+  ("what is missing outside is a question to a person", """[{"state": "stuck", "why": why, "does": "try again", "wake": f"/model {me.model}"}]""", "[]"),
+  ("each ask of a stuck agent meets the same cause", """f"/model {me.model}"}], before_reply=True)""", """f"/model {me.model}"}])"""),
+  ("words of a person to a stuck agent wait for good", "          _again(True)\n          _goes_on()\n", "          _again(True)\n"),
+  ("what is stuck cannot be tried again", "  _goes_on()\n  if new: _again()", "  if new: _goes_on(); _again()"),
   ("a question stands when the kit that it waited for is there", '_goes_on("no kit ")', "pass"),
-  ("a question stands when another model answers", "    _goes_on()\n", ""),
+  ("what is stuck stands when another model answers", "  _goes_on()\n  if new: _again()", "  if new: _again()"),
   ("a cause that is over is asked later", "    if p.why.startswith(\"needs a person\") and words in p.why: p.why, p.unread", "    if False: p.why, p.unread"),
   ("each setting takes a question away", "a.needs and words in a.needs", "a.needs"),
   ("a question goes away and nobody goes on", "    if a.by: hearer(a.by).unread = True\n    a.cancel()", "    a.cancel()"),
@@ -228,7 +231,7 @@ PLANTS = [
   ("two long outputs are cut as one", "< 9000 > len(text): text", "< 9000: text"),
   ("a pattern that no file fits says nothing", "for p in paths if not kit else ():", "for p in ():"),
   ("a kit that looks for what may be there is told of it", "for p in paths if not kit else ():", "for p in paths:"),
-  ("a reply waits at the limit of a model that the agent left", "    _again()\n  return name", "  return name"),
+  ("a reply waits at the limit of a model that the agent left", "  if new: _again()\n  return name", "  return name"),
   ("a reply of the model before is stopped and nobody is asked again", "a.by.unread, a.by.idle = True, max", "a.by.idle = max"),
   ("what ran while the model wrote runs again at the end", "  a.got += text\n", ""),
   ("what never ran stays in the turn of a stopped reply", "    a.said[1] = code\n", ""),
@@ -1596,9 +1599,26 @@ def signed_out(texts, Walk):
   w.give(next(n for n, a in w.open.items() if a[0] == "reply"), None, "needs a person: nobody is signed in")
   if (asked := [a[2][0] for a in w.open.values() if a[0] == "ask"]) != ["@people"]: return f"the login is asked of {asked}"
 
+@own("a stuck agent says so once")
+def stuck(texts, Walk):
+  """41 agents had no kit that answers, and a person got 41 questions, and a fault under each of his messages. None of it was his to decide. An agent that misses something outside says that once, as its state with the reason and with what ends it. It asks no model for anything else meanwhile, and it tries again when he speaks or says so."""
+  why = "no kit that is on answers for the model x"
+  open_ = lambda w: [a[0] for a in w.open.values()]
+  for act in ("speaks", "tries", "answers"):
+    w = Walk(texts, []); w.step("ask", "ask90", "int", "work", [], "@ada"); w.step("ask", "ask91", "int", "more", [], "@ada")
+    w.give(next(n for n, a in w.open.items() if a[0] == "reply"), None, f"needs a person: {why}")
+    if open_(w) != ["ask"]: return f"a stuck agent with two asks has open {w.open}"
+    [(name, (_, _, words))] = w.open.items()
+    how = (words[3] or [{}])[0]
+    if words[:2] != ["@people", "None"] or how.get("state") != "stuck" or how.get("why") != why or not how.get("wake"): return f"it says of itself {words}"
+    if act == "speaks": w.say("ask90")
+    if act == "tries": w.command(how["wake"]); [w.give(n, a[2][0]) for n, a in [*w.open.items()] if a[0] == "model"]
+    if act == "answers": w.give(name, None)
+    if open_(w) != ["reply"]: return f"when a person {act} there runs {w.open}"
+
 @own("a question whose cause ends by itself")
 def goes_on(texts, Walk):
-  """The people are asked for what only they can do. Once that is there the work goes on and the question goes away, and nothing else takes it away."""
+  """An agent says what it misses outside. Once that is there the work goes on and the state goes away, and nothing else takes it away."""
   no_kit, login = "no kit that is on answers for the model x", "nobody is signed in"
   for why, key, value, goes in (no_kit, "kits.x.on", True, True), (no_kit, "theme", "dark", False), (login, "kits.x.on", True, False), (login, "model", "other", True), (no_kit, "kits.y.on", True, True):
     w = Walk(texts, []); w.say("") if key == "kits.y.on" else w.step("ask", "ask90", "int", "work", [], "@ada")
