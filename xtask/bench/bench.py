@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run -q --no-project --python 3.14 --with tiktoken python -I
 """Plays the same real tasks in furb and in other harnesses, on one model, and says what each used and whether hidden tests pass.
 
-  bench.py prepare                                      clone each task with what it needs, then prove its judge: the known solution passes, no change fails
+  bench.py prepare [harness,..] [--tasks a,b]           fetch the tasks, clone each with what it needs and install what these harnesses lack, then prove its judge: the known solution passes, no change fails
   bench.py smoke <harness,..> [option]..                one tiny task in each harness, for less than a cent: it reaches the model, works alone and ends
   bench.py play <rounds> <harness,..> [option]..        play each task in each harness until it has so many runs, side by side, and add a line for each to runs.jsonl
   bench.py finish <run>..                               judge a run whose harness ended while this program was stopped
@@ -13,7 +13,8 @@
   bench.py parts <run>..                                what the last request of a run holds, in tokens: its rules, its tools, what the model wrote, what it read
   bench.py turns <run> [turn]..                         each turn of that request with its tokens and how many stood there already, or these turns whole
 
-Options: --model haiku|sonnet|opus|luna|luna-xhigh|flash, --tasks five|ten|a,b, --at-once 6, --furb <program>, --root <the tree of that program>, --label <word>, --token <file>, --login <file>
+Options: --model haiku|sonnet|opus|luna|luna-xhigh|flash, --tasks five|ten|a,b, --at-once 6, --furb <program>, --root <the tree of that program>, --label <word>, --token <file>, --login <file>,
+--again "<words>" says these to furb in the same session once its work is judged, and judges it a second time: what one more sentence is worth, on the same runs
 
 flash is DeepSeek V4.1 Flash at low effort through OpenRouter: every harness asks the meter of this program, which sets the model, the effort and the
 host, and counts each call in calls.jsonl. No round begins that could pass BENCH_BOUND dollars in all, those of a subscription at the price of the list among them. sonnet, which is
@@ -24,12 +25,16 @@ of ChatGPT, for every harness but Claude Code and Bionic: each asks the meter, w
 Once a run of furb is judged, its agent is asked in the same session what of furb held it up. Its answer stands in after.txt of the run, and `why` prints it.
 
 The tasks are features of real repositories from DeepSWE, each with hidden tests. A harness gets a home, a TMPDIR and a clone of its own under /tmp.
+
+To play it yourself you need a Mac with git, uv, npm and go, the programs `pi` and `claude`, and a file with what `claude setup-token` gives you, for --token. All that is fetched stands in BENCH_STORE,
+which is ~/.cache/furb-bench/native.noindex when nothing names it:
+  bench.py prepare furb,pi,claude --tasks ten && bench.py play 1 furb,pi,claude --tasks ten --furb <program> --root <its tree> --label <word> --token <file>
 """
 import ast, base64, collections, concurrent.futures, contextlib, csv, functools, gzip, http.client, http.server, importlib.util, io, itertools, json, math, os, pathlib, re, select, shutil, signal, socket, sqlite3, statistics, subprocess, sys, threading, time, tomllib
 from compression import zstd
 
 HOME = pathlib.Path.home()
-STORE = pathlib.Path(os.environ.get("BENCH_STORE", HOME / "src/github.com/uael/tmp/furb-v2-bench/native.noindex"))  # with this end Spotlight passes over it, whose reader took a core of 14 while a round ran
+STORE = pathlib.Path(os.environ.get("BENCH_STORE", HOME / ".cache/furb-bench/native.noindex")).resolve()  # its real path, since `walls` compares those. With this end Spotlight passes over it, whose reader took a core of 14 while a round ran
 BASE, SPECS, ROOMS = STORE / "base", pathlib.Path(os.environ.get("BENCH_TASKS", STORE.parent / "deepswe/tasks")), pathlib.Path("/private/tmp/bench")
 APPS, BOARD = STORE / "apps", pathlib.Path(__file__).resolve().with_name("board.json")
 RUNS, CALLS = pathlib.Path(__file__).resolve().with_name("runs.jsonl"), STORE.parent / "calls.jsonl"
@@ -70,7 +75,9 @@ HOSTS = ["deepinfra/fp8", "coreweave/fp8"]
 LIST = {"flash": (0.2, 0.006, 0.6), "luna": (0.125, 0.01, 0.5), "haiku": (0.125, 0.01, 0.5), "sonnet": (2.5, 0.1, 10), "opus": (5, 0.2, 20)}  # dollars for a million tokens: new, from the cache, written. What is new to Claude is written to its cache
 LIST["luna-xhigh"] = LIST["luna"]
 LARGE = {"haiku": (100_000, (0.625, 0.05, 2.5))}  # above so many tokens in one request, it costs this
-INSTALL = {  # each harness that has no program for all of a Mac, into its own folder of APPS, as its makers give it
+DEEPSWE = "git clone -q https://github.com/datacurve-ai/deep-swe.git {0} && git -C {0} checkout -q 0b9fabb"
+INSTALL = {  # each harness that has no program for all of a Mac, into its own folder of APPS, as its makers give it, and for pi what lets it ask Claude on a subscription
+  "pi": "git clone -q https://github.com/uael/pi-claude-session pi && git -C pi checkout -q f91be84",
   "oppi": "git clone -q https://github.com/huggingface/oppi oppi && cd oppi && git checkout -q 94b1db2 && cd lock && npm ci --ignore-scripts --no-audit --no-fund",
   "hermes": "git clone -q --depth 1 --branch v1.1.0 https://github.com/NousResearch/hermes-agent hermes && cd hermes && uv sync -q --frozen --python 3.14",  # its wheel is for Nix alone
   "bionic": "mkdir bionic && curl -sfL https://llmster.lmstudio.ai/download/0.1.6-1-darwin-arm64.full.tar.gz | tar xz -C bionic",
@@ -80,6 +87,18 @@ ONE, LIVE = threading.Lock(), []  # LIVE is each run that this program holds
 
 
 def sh(*words, **more): return subprocess.run([str(word) for word in words], capture_output=True, text=True, **more)
+
+
+def ended(room):
+  """Ends each process that stands in a room or whose words name a path there, such as a server that a harness left. One that ends can have started another a moment before, so it looks again."""
+  if not room.is_relative_to(ROOMS): raise RuntimeError(f"{room} is no room of the bench")
+  for _ in range(10):
+    stands = {int(pid) for pid, at in re.findall(r"^p(\d+)\n(?:f.*\n)?n(.*)$", sh("lsof", "-w", "-a", "-d", "cwd", "-Fpn").stdout, re.M) if pathlib.Path(at).is_relative_to(room)}
+    named = {int(pid) for pid, words in re.findall(r"^ *(\d+) (.*)$", sh("ps", "-axo", "pid=,command=").stdout, re.M) if re.search(rf"{re.escape(str(room))}(/|\s|$)", words)}
+    if not (left := (stands | named) - {os.getpid()}): return
+    for pid in left:
+      with contextlib.suppress(ProcessLookupError, PermissionError): os.kill(pid, signal.SIGKILL)
+    time.sleep(0.2)
 
 
 def near(task, home, tmp, app=None):
@@ -119,7 +138,7 @@ def judge(task, patch, at):
   return json.loads(got.read_text())
 
 
-def prepare():
+def prepare(harnesses=""):
   def ready(task):
     app, meta = BASE / task, tomllib.loads((SPECS / task / "task.toml").read_text())["metadata"]
     if not (app / ".git/ready").exists():
@@ -134,14 +153,15 @@ git config core.hooksPath /dev/null; {TASKS[task]}; git ls-files -o --exclude-st
     wrong = judge(task, b"", ROOMS / "judge" / f"{task}-wrong")
     return task, right, wrong
   BASE.mkdir(parents=True, exist_ok=True)
+  if not SPECS.exists(): sh("bash", "-ec", DEEPSWE.format(SPECS.parent), check=True)
   for tool in ("github.com/ctrf-io/go-ctrf-json-reporter/cmd/go-ctrf-json-reporter@v0.1.0", "golang.org/x/tools/cmd/goyacc@v0.42.0"):
     if not (BASE / "go/bin" / tool.split("@")[0].split("/")[-1]).exists(): sh("go", "install", tool, env=near("", HOME, "/tmp"), check=True)
   APPS.mkdir(parents=True, exist_ok=True)
   for name, words in INSTALL.items():
-    if not (APPS / name).exists(): sh("bash", "-ec", words, cwd=APPS, check=True)
+    if name in (harnesses or name).split(",") and not (APPS / name).exists(): sh("bash", "-ec", words, cwd=APPS, check=True)
   for tool in ("junit-to-ctrf@0.0.14", "corepack@0.34.7"):  # corepack holds the pnpm that a task names, for a room with no network
     if not (BASE / "npm/bin" / tool.split("@")[0]).exists(): sh("npm", "install", "-g", "--prefix", BASE / "npm", tool, check=True)
-  with concurrent.futures.ThreadPoolExecutor(3) as side: found = [*side.map(ready, chosen("tasks", TASKS))]
+  with concurrent.futures.ThreadPoolExecutor(3) as side: found = [*side.map(ready, asked() if given["tasks"] else TASKS)]
   for task, right, wrong in found:
     fits = right["reward"] == 1 and wrong["reward"] == 0
     print("holds" if fits else "BROKEN", task, "solution", [right[k] for k in ("f2p_passed", "f2p_total", "p2p_passed", "p2p_total")], "no change", [wrong[k] for k in ("f2p_passed", "f2p_total", "p2p_passed", "p2p_total")])
@@ -312,8 +332,8 @@ def billed(name):
 
 def lines(path): return [json.loads(line) for line in open(path)] if path.exists() else []
 def spent():
-  """The dollars of the bench since it began: what OpenRouter billed for each call, and the list price of each run on a subscription."""
-  return sum(row.get("usd") or 0 for row in lines(CALLS)) + sum((row.get("usd") or 0) + (row.get("after_usd") or 0) for row in lines(RUNS) if row["model"] in CLAUDE)
+  """The dollars of the bench on this machine since it began: what OpenRouter billed for each call, and the list price of each run on a subscription. A run of somebody else, whose line stands in runs.jsonl too, left no folder here."""
+  return sum(row.get("usd") or 0 for row in lines(CALLS)) + sum((row.get("usd") or 0) + (row.get("after_usd") or 0) + row.get("again", {}).get("usd", 0) for row in lines(RUNS) if row["model"] in CLAUDE and (STORE / "runs" / row["run"]).exists())
 def note(path, row):
   with ONE, open(path, "a") as file: file.write(json.dumps(row) + "\n")
 
@@ -333,7 +353,7 @@ def claude(run):
 
 
 def pi(run, program="pi"):
-  if run.model in CLAUDE: return ["pi", "-p", "--no-extensions", "-e", str(HOME / ".pi/agent/git/github.com/uael/pi-claude-session"), "--model", f"claude-session/{run.name}", "--thinking", run.effort, "--", run.text], {"CLAUDE_CODE_OAUTH_TOKEN": run.token, "PI_SKIP_VERSION_CHECK": "1"}
+  if run.model in CLAUDE: return ["pi", "-p", "--no-extensions", "-e", str(APPS / "pi"), "--model", f"claude-session/{run.name}", "--thinking", run.effort, "--", run.text], {"CLAUDE_CODE_OAUTH_TOKEN": run.token, "PI_SKIP_VERSION_CHECK": "1"}
   if run.model in LUNA:
     put(run.home / ".pi/agent/auth.json", {"openai-codex": {"type": "oauth", "access": seeming(), "refresh": "bench", "expires": 4102444800000, "accountId": "bench"}}); put(run.home / ".pi/agent/settings.json", {"transport": "sse"})
     put(run.home / ".pi/agent/models.json", {"providers": {"openai-codex": {"baseUrl": run.url, "models": [{"id": run.name, "reasoning": True, "input": ["text", "image"], "contextWindow": run.window, "maxTokens": run.longest}]}}})
@@ -428,10 +448,11 @@ def walls(run):
   `literal`, since programs load from below them, and a wall that refuses `/` itself ends each program at its start with signal 6. Nothing is written but in the room, the cache of Go and the folders for
   passing files: a run of furb said `corepack disable`, which took pnpm off the machine and from each judge after it."""
   under = lambda kind, *paths: " ".join(f'({kind} "{path}")' for path in paths)
+  own = f'(allow file-read-data (literal "{given["furb"]}") {under("subpath", *[pathlib.Path(given["root"], part) for part in ("kits", "crates", "text", "window", "interpreter")])})' if run.harness == "furb" else ""  # and not this folder, which says what each task catches
   return (f'(version 1)(allow default)(deny network-outbound (remote ip "*:*"))(allow network-outbound (remote ip "localhost:*"))'
     f'(deny file-read-data {under("literal", "/private/tmp", "/private/var/run", "/Users", "/Applications", "/Library", "/System", "/System/Library")} {under("subpath", "/System/Volumes", "/Volumes", ROOMS, HOME)})(deny file-write* (subpath "/"))(allow file-write* {under("subpath", "/dev", "/private/tmp", "/private/var/folders", "/private/var/tmp")})(deny file-write* (subpath "{ROOMS}"))'
-    f'(allow file-read-data {under("subpath", *[HOME / part for part in (".local", ".opencode", ".pi/agent/bin", ".pi/agent/install", ".pi/agent/git/github.com/uael/pi-claude-session", ".cache/uv", ".cache/furb-v2")])} {under("literal", pathlib.Path(__file__).resolve())})'
-    f'(allow file-read-data {under("subpath", run.room, *[STORE / part for part in ("base", "apps", "bin", "v2")])})(allow file-write* {under("subpath", run.room, BASE / "go", BASE / "gocache")})')
+    f'(allow file-read-data {under("subpath", *[HOME / part for part in (".local", ".opencode", ".pi/agent/bin", ".pi/agent/install", ".cache/uv", ".cache/furb-v2")])} {under("literal", pathlib.Path(__file__).resolve())})'
+    f'(allow file-read-data {under("subpath", run.room, *[STORE / part for part in ("base", "apps", "bin", "v2")])})(allow file-write* {under("subpath", run.room, BASE / "go", BASE / "gocache")}){own}')
 
 
 class Run:
@@ -471,31 +492,47 @@ class Run:
     except (ProcessLookupError, PermissionError): pass
     return code
 
+  def goes_on(self, words, said, most):
+    """Says one thing more in the session that furb left. `furb run` leaves nothing running, so a daemon serves that session meanwhile, and ends with its stdin."""
+    again = 'sleep "$3" | "$0" serve . "$1" > /dev/null 2>&1 & for ((n = 0; n < 300; n++)); do said=$("$0" --in "$1" ask "$2" 2>&1); case $said in "furb: nothing of"*) sleep 0.2;; *) break;; esac; done; echo "$said"'
+    for place in sorted((self.home / "furb/sessions").iterdir())[:1]: self.runs(["bash", "-c", again, given["furb"], place.name.split("-")[-1], words, str(most)], said, most)
+    ended(self.room)
+
+  def judged(self, base, name):
+    """What the hidden tests say of what stands in the room now, with the patch and the words of the judge kept under these names."""
+    patch = subprocess.run(["git", "diff", "--binary", base, "HEAD"], cwd=self.room / "app", capture_output=True).stdout; (self.kept / f"{name}.patch").write_bytes(patch); at = ROOMS / "judge" / self.id
+    got = judge(self.task, patch, at); shutil.copy(at / "said.txt", self.kept / {"model": "judge.txt"}.get(name, f"{name}-judge.txt")); return {k: v for k, v in got.items() if k in ("reward", "f2p_passed", "f2p_total", "p2p_passed", "p2p_total")}
+
+  def looked_back(self, row, base):
+    """What became of the same work once furb heard --again in the same session: a second verdict, and what it cost. The first one stays that of the run."""
+    if not given["again"] or self.harness != "furb" or not self.env or not row["calls"]: return {}
+    try:
+      self.goes_on(given["again"], "again.txt", 1200); more = used(self, row["t"])
+      return {"again": self.judged(base, "again") | {"usd": round(more["usd"] - row["usd"], 7), "calls": more["calls"] - row["calls"], "said": given["again"]}}
+    except Exception as fault: return {"again_fault": f"{type(fault).__name__}: {fault}"[:300]}
+
   def asked_after(self, row, result):
     """What of furb held its agent up, in its own words, once its work is judged, by the question of xtask/check/teach.py in the same session. The time and the tokens of the run are counted before it, its log is kept without it,
     and no fault of it takes the run away. The effort stays, since another one would read the whole past again at the full price."""
     if self.harness != "furb" or not self.env or not row["calls"]: return {}
     try:
       [question] = [ast.literal_eval(one.value) for one in ast.parse((pathlib.Path(__file__).resolve().parents[2] / "xtask/check/teach.py").read_text()).body if isinstance(one, ast.Assign) and getattr(one.targets[0], "id", "") == "AFTER"]
-      again = 'sleep 400 | "$0" serve . "$1" > /dev/null 2>&1 & for ((n = 0; n < 300; n++)); do said=$("$0" --in "$1" ask "$2" 2>&1); case $said in "furb: nothing of"*) sleep 0.2;; *) break;; esac; done; echo "$said"'  # furb run leaves nothing running, and the daemon of its session ends with its stdin
-      for place in sorted((self.home / "furb/sessions").iterdir())[:1]: self.runs(["bash", "-c", again, given["furb"], place.name.split("-")[-1], question.format(result)], "after.txt", 400)
-      sh("python3", "-I", HOME / ".agents/skills/machine/ended.py", self.room, "--kill")
-      return {"after_usd": round(used(self, row["t"])["usd"] - row["usd"], 7)}
+      before = used(self, row["t"])["usd"]; self.goes_on(question.format(result), "after.txt", 400)
+      return {"after_usd": round(used(self, row["t"])["usd"] - before, 7)}
     except Exception as fault: return {"after_fault": f"{type(fault).__name__}: {fault}"[:300]}
 
   def finish(self, row):
     """Counts and judges what the harness left, keeps its log and removes its room."""
     row.setdefault("s", round((self.kept / "said.txt").stat().st_mtime - row["t"], 1))
-    sh("python3", "-I", HOME / ".agents/skills/machine/ended.py", self.room, "--kill")
+    ended(self.room)
     if self.task == "smoke": row |= used(self, row["t"]) | {"done": "done" in sh("git", "log", "--all", "-p", "--format=", "--", "done.txt", cwd=self.room / "app").stdout}; row |= self.asked_after(row, "It " + ("holds." if row["done"] else "does not hold.")); row["done"] and shutil.rmtree(self.room, ignore_errors=True); return row  # the room of one that failed stays, with its logs
     base = tomllib.loads((SPECS / self.task / "task.toml").read_text())["metadata"]["base_commit_hash"]
-    patch = subprocess.run(["git", "diff", "--binary", base, "HEAD"], cwd=self.room / "app", capture_output=True).stdout; (self.kept / "model.patch").write_bytes(patch)
     row["open_edits"] = len(sh("git", "status", "--porcelain", cwd=self.room / "app").stdout.splitlines())
     for n, path in enumerate(self.logs()): shutil.copy(path, self.kept / f"log{n or ''}")
     row |= used(self, row["t"]); why = self.broken(row); row |= {"broken": why} if why else {}; note(STORE / "unjudged.jsonl", row)
-    row |= {k: v for k, v in judge(self.task, patch, ROOMS / "judge" / self.id).items() if k in ("reward", "f2p_passed", "f2p_total", "p2p_passed", "p2p_total")}
+    row |= self.judged(base, "model"); row |= self.looked_back(row, base)
     row |= self.asked_after(row, f"Hidden tests judged it: {row.get('f2p_passed')} of the {row.get('f2p_total')} for what was asked pass, and {row.get('p2p_passed')} of the {row.get('p2p_total')} for what stood before.")
-    note(RUNS, row); shutil.copy(ROOMS / "judge" / self.id / "said.txt", self.kept / "judge.txt")
+    note(RUNS, row)
     for part in (self.room, ROOMS / "judge" / self.id): shutil.rmtree(part, ignore_errors=True)
     return row
 
@@ -582,7 +619,7 @@ def stopped(*_):
   """Ends what stands in the rooms of its runs before this program ends. A harness has a process group of its own, so it hears of no stop: four of them went on asking their models once."""
   ONE.acquire(timeout=5)  # From here no run begins and none writes its line: each that was ended made room for the next one, so a stop in one round began and killed all eight that were left.
   for run in LIVE:
-    for place in (run.room, ROOMS / "judge" / run.id): sh("python3", "-I", HOME / ".agents/skills/machine/ended.py", place, "--kill")
+    for place in (run.room, ROOMS / "judge" / run.id): ended(place)
   os._exit(143)
 
 
@@ -598,8 +635,8 @@ def smoke(harnesses):
   if not app.exists(): app.mkdir(parents=True); sh("sh", "-c", "echo A folder to try in > README.md && git init -q -b main && git add . && git -c user.name=dev -c user.email=dev@example.com commit -qm first", cwd=app, check=True)
   def one(name):
     run = Run(name, "smoke", given["model"], port)  # first what broke this machine once: a write outside of the room
-    wrote = sh("sandbox-exec", "-p", walls(run), "bash", "-c", 'for at; do touch "$at/.wall" && rm "$at/.wall" && echo "$at"; done', "wall", run.room, "/opt/homebrew/bin", BASE / "npm/bin", APPS, STORE / "v2", HOME, ROOMS, cwd=run.room).stdout.splitlines()
-    if wrote != [str(run.room)]: print(f"FAILS {name}: its wall lets it write at {wrote}, and only {run.room} is its own", flush=True); return False
+    wrote = sh("sandbox-exec", "-p", walls(run), "bash", "-c", 'for at; do touch "$at/.wall" && rm "$at/.wall" && echo "$at"; done', "wall", run.room, "/opt/homebrew/bin", BASE / "npm/bin", APPS, STORE / "v2", HOME, ROOMS, cwd=run.room, env=near("smoke", run.home, run.room / "tmp"))  # with the programs that a harness gets
+    if wrote.stdout.splitlines() != [str(run.room)]: print(f"FAILS {name}: its wall lets it write at {wrote.stdout.splitlines()}, and only {run.room} is its own. {wrote.stderr[-600:]}", flush=True); return False
     row = run.play(); said = (run.kept / "said.txt").read_text(errors="replace")
     print(f"{'works' if row['done'] else 'FAILS'} {name} {row['version']}: code {row['code']}, {row['s']} s, {row['calls']} calls, {row['input']} tokens in, {row['usd']} dollars" + ("" if row["done"] else f"\n{said[-1500:]}"), flush=True); return row["done"]
   with concurrent.futures.ThreadPoolExecutor(len(names)) as side: sys.exit(not all([*side.map(one, names)]))
@@ -719,6 +756,8 @@ def table():
     if a / len(ours) < solved / len(mine): worse.insert(0, f"{a} of {len(ours)} solved against {solved} of {len(mine)}, which equal ones show in {chance(a, len(ours), solved, len(mine)):.0%} of the draws")
     losses.append(f"furb loses to {name} on: " + "; ".join(worse) if worse else f"furb loses to {name} on nothing")
   if over: print("\nWhat furb takes over what the other takes, and where it lies. One that holds 1 shows no difference.\n", f"| furb over | tasks | {' | '.join(used)} | calls |", f"|{'---|' * (len(used) + 3)}", *over, sep="\n")
+  if twice := [row for row in of("furb") if row.get("again")]:
+    print(f"\nAsked once more, furb solved {sum(row['again']['reward'] for row in twice)} of {len(twice)} where {sum(row['reward'] for row in twice)} held before, for {statistics.mean(row['again']['usd'] for row in twice):.4f} dollars and {statistics.mean(row['again']['calls'] for row in twice):.1f} calls more a task: {twice[-1]['again']['said']}")
   if ended := [row for row in of("furb") if row.get("defect")]:
     left, solved = [row for row in of("furb") if not row.get("defect")], lambda some: f"{sum(row['reward'] for row in some)} of {len(some)}"
     print(f"\nfurb solved {solved(of('furb'))}, and {solved(left)} without the runs that a proven defect of furb ended: " + "; ".join(f"{row['run']}, {row['defect']}" for row in ended))
@@ -776,7 +815,7 @@ def chosen(option, known):
   return names
 
 
-given = {"model": "sonnet", "tasks": "", "at-once": "6", "furb": str(STORE / "bin/furb"), "root": "", "label": "", "token": "~/.config/furb/main.token", "login": "~/.config/furb/auth/codex.json"}
+given = {"model": "sonnet", "tasks": "", "at-once": "6", "furb": str(STORE / "bin/furb"), "root": "", "label": "", "again": "", "token": "~/.config/furb/main.token", "login": "~/.config/furb/auth/codex.json"}
 if __name__ == "__main__":
   for kind in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP): signal.signal(kind, stopped)
   words, todo = [], sys.argv[1:]
@@ -784,4 +823,5 @@ if __name__ == "__main__":
     one = todo.pop(0)
     if one[:2] == "--" and one[2:] in given and todo: given[one[2:]] = todo.pop(0)
     else: words.append(one)
+  given |= {one: os.path.realpath(os.path.expanduser(given[one])) for one in ("furb", "root") if given[one]}  # as `walls` compares them
   {one.__name__: one for one in (prepare, smoke, launch, play, finish, blame, board, table, verdict, why, parts, turns)}.get(words[0] if words else "", lambda *_: sys.exit(__doc__))(*words[1:])
