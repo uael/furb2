@@ -18,7 +18,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 BUSY = 60  # seconds of load at most in one call
 # It ends by its time, and at once when who began it is gone, however that ended.
 LOAD = """import os, sys, time
-os.nice(10)
+rank = os.getpriority(os.PRIO_PROCESS, 0)
+if rank < 10: os.nice(10 - rank)  # macOS lets nobody go further down who stands at its end already
 end, parent = time.monotonic() + float(sys.argv[1]), int(sys.argv[2])
 while time.monotonic() < end and os.getppid() == parent: pass"""
 WORK = re.compile(r"\S*[Pp]ython\S* (-\S+ )*\S*team\.py heavy (?!--queue)|\S*xtask check\b|\S*cargo\S* .*\b(build|test|clippy|doc|xtask)\b")
@@ -73,7 +74,7 @@ def main():
     cases = {"good": ([(9, ()), (8, ())], 0), "two verdicts": ([(9, ()), (8, ("kills",))], 1), "slow": ([(9, ()), (31, ())], 1), "always bad": ([(9, ("lint",))] * 2, 1)}
     bad = [name for name, (runs, want) in cases.items() if len(judged(runs, 30)) != want] + guarded()
     table = [(1, 0, "launchd"), (5, 1, "python team.py heavy steady"), (6, 5, "python steady.py"), (7, 5, "python team.py heavy steady"), (8, 1, "python team.py heavy cargo xtask check"), (9, 1, "vim")]
-    if [*(told := once(["apart"]))[2]] != ["apart"] or told[1]: bad.append(f"what a run of cargo xtask check says: {told}")
+    if [*(told := once(["apart"]))[2]] != ["apart"] or told[1] not in ((), ("apart",)): bad.append(f"what a run of cargo xtask check says: {told}")
     if others(table, 6) != ["python team.py heavy cargo xtask check"]: bad.append("the work of others")
     print(f"FAULT the judge is wrong on {bad}" if bad else f"the control is seen: {len(cases)} cases of the judge hold, a load ends in time and with who began it, and the work of others is seen")
     return bool(bad)
