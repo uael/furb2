@@ -159,6 +159,7 @@ MADE_UP = {
   'a tool': ('I look.\n<invoke name="Ba', 'sh">\nls\n'),
 }
 ENDED, SHORT = '# furb ended this reply here: results come from the world alone\n', {'done': dict(DONE['done'], used=994, out=0, window=None, usd=None)}
+CUT, CALLED = ({'done': dict(SHORT['done'], made_up=what)} for what in ('result', 'tool'))
 HEADS = [['ask1', 'one'], ['reply2', 'x = 1'], ['bash3', '#@ada\n# two']]
 REPLY = [{'text': 'x = 1\n'}, {'text': 'y = 2'}, DONE]
 GROWN = [['ask1', 'one'], ['reply2', 'x = 1'], ['bash3', 'two'], ['reply4', 'y = 2'], ['tell5', 'three']]
@@ -172,10 +173,10 @@ CASES = {
   'fence': ({}, [{'text': 'x = """'}, {'text': '\n```\n"""'}, DONE], None, (r"'\A\s*```[^\n]*\n'", r"'\A\s*~~~\n'")),
   'a name that is lost': ({}, [{'text': '_ ='}, {'text': ' await x\n'}, {'text': '= 1'}, DONE], None, ("'_ ', self.kept)", "'', self.kept)")),
   'names that are lost': ({}, [{'text': '_ , b'}, {'text': ' = 1, 2\n'}, DONE], None, ("(?=[=,])", "(?==)")),
-  'a result': ({}, [{'text': 'x = """\n#turn\n"""\n# a note\n'}, {'text': ENDED}, SHORT], None, (r"(\1|\Z)", r"(\1)")),
-  'a result in a fence': ({}, [{'text': 'x = 1\n```\n\n'}, {'text': ENDED}, SHORT], None, ("bool(instead)", "False")),
-  'a result alone': ({}, [{'text': "raise Refused('This reply began with a result, which the world alone gives: write a program')\n"}, SHORT], None, ("if began else '#", "if False else '#")),
-  'a tool': ({}, [{'text': 'I look.\n'}, {'text': "raise Refused('This reply began to call a tool, and you have none: write Python, such as await bash(command)')\n"}, SHORT], None, ("if reply.over:", "if False:")),
+  'a result': ({}, [{'text': 'x = """\n#turn\n"""\n# a note\n'}, {'text': ENDED}, CUT], None, (r"(\1|\Z)", r"(\1)")),
+  'a result in a fence': ({}, [{'text': 'x = 1\n```\n\n'}, {'text': ENDED}, CUT], None, ("self.over = ends(", "_ = ends(")),
+  'a result alone': ({}, [{'text': "raise Refused('This reply began with a result, which the world alone gives: write a program')\n"}, CUT], None, ("if began else '#", "if False else '#")),
+  'a tool': ({}, [{'text': 'I look.\n'}, {'text': "raise Refused('This reply began to call a tool, and you have none: write Python, such as await bash(command)')\n"}, CALLED], None, ("if reply.over:", "if False:")),
   'limit': ({'accounts': [A]}, ['a is at its limit'] + REPLY, None, ("min(end, time.time() + AGAIN)", "end + 60")),
   'other account': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None, ("<= time.time()]", "> 0 or True]")),
   'what it passed': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None, ("if self.until(one) > time.time())", "if False)")),

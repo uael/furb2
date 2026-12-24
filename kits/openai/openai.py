@@ -250,20 +250,20 @@ TEXTS = re.compile(r'''#[^\n]*|("""|\'\'\')(?:\\.|(?!\1).)*(\1|\Z)|"(?:\\.|[^"\\
 
 
 def ends(text, seen):
-  """Where a reply goes on with what a model can only make up, and what stands in its place. A line inside a text of the program is no such place."""
+  """Where a reply goes on with what a model can only make up, and what stands in its place, and whether that is a result or a tool. A line inside a text of the program is no such place."""
   for m in MADE_UP.finditer(text, seen):
     began = not text[:m.start()].strip()
     if began and m[1] or any(one[1] and not one[2] for one in TEXTS.finditer(text, 0, m.start())):
       continue
     if m[2]:
-      return m.start(), "raise Refused('This reply began to call a tool, and you have none: write Python, such as await bash(command)')\n"
-    return m.start(), "raise Refused('This reply began with a result, which the world alone gives: write a program')\n" if began else '# furb ended this reply here: results come from the world alone\n'
-  return len(text), ''
+      return m.start(), "raise Refused('This reply began to call a tool, and you have none: write Python, such as await bash(command)')\n", 'tool'
+    return m.start(), "raise Refused('This reply began with a result, which the world alone gives: write a program')\n" if began else '# furb ended this reply here: results come from the world alone\n', 'result'
+  return len(text), '', ''
 
 
 class Reply:
   """The program as it comes, with no fence around it. It is over before what a model can only make up."""
-  kept, sent, fenced, text, over, index, raw, opened = '', False, False, '', False, 0, '', False
+  kept, sent, fenced, text, over, index, raw, opened = '', False, False, '', '', 0, '', False
 
   def call(self, index, piece):
     """Take a piece of the argument of a call. A second call goes on in the same program."""
@@ -291,8 +291,8 @@ class Reply:
     line = whole.rfind('\n') + 1
     if whole[line:line + 1] in ('#', '<') and not last:
       whole, self.kept = whole[:line], whole[line:] + self.kept  # it is judged once it is whole
-    at, instead = ends(whole, len(self.text))
-    piece, self.over = whole[len(self.text):at] + instead, bool(instead)
+    at, instead, self.over = ends(whole, len(self.text))
+    piece = whole[len(self.text):at] + instead
     if piece:
       self.sent, self.text = True, self.text + piece
       to_inbox(text=piece)
@@ -371,7 +371,7 @@ def listen(called, request, calls, quiet, stall):
     raise Fault('too much' if why == 'length' else 'refused' if why not in (None, 'error') else 'cut' if reply.sent else 'busy', ENDS.get(why, 'the reply stopped: %s' % why))
   tokens, out, parts = used.get('prompt_tokens') or 0, used.get('completion_tokens') or 0, used.get('prompt_tokens_details') or {}
   read, written = parts.get('cached_tokens') or 0, parts.get('cache_write_tokens') or 0
-  return {'used': tokens + out, 'read': read, 'written': written, 'new': tokens - read - written, 'out': out, 'usd': used.get('cost'), 'plan': False}, thought
+  return dict({'used': tokens + out, 'read': read, 'written': written, 'new': tokens - read - written, 'out': out, 'usd': used.get('cost'), 'plan': False}, **{'made_up': reply.over} if reply.over else {}), thought
 
 
 def kept_in(service):

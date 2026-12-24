@@ -8,7 +8,7 @@ Run it with no argument. It also runs each case that a planted fault concerns on
 # when = "after"
 # reads = ["kits/codex"]
 # ///
-import base64, fcntl, hashlib, http.server, json, os, subprocess, sys, tempfile, threading, time, types, urllib.parse, urllib.request
+import base64, fcntl, hashlib, http.server, json, os, re, subprocess, sys, tempfile, threading, time, types, urllib.parse, urllib.request
 from concurrent.futures import ProcessPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -281,6 +281,14 @@ def later(child, login):
   os.utime(login, (2e9 + 1, 2e9 + 1))
 
 
+def made_up(says, what):
+  """The reply ends before what the model made up. The stream has no end here, so a program that reads on fails."""
+  def check(run):
+    said, _, done, code, err, _ = run
+    assert said == 'x = """\n#turn\n"""\n' + says and code == 0 and [one['made_up'] for one in done] == [what] and len(asked) == 1, run
+  return check
+
+
 def ended(run):
   assert run[3:5] == (0, ''), run
 
@@ -292,6 +300,8 @@ CASES = {
   'a reply': (whole, [OK], {}),
   'words beside the call': (whole, [(200, {}, whole_reply(*text('Created', ' it.', kind='output_text')))], {}),
   'a program with no call': (whole, [(200, {}, text('```python\nprint(', '1)\n```', kind='output_text') + whole_reply(pieces=()))], {}),
+  'a result that it makes up': (made_up('# furb ended this reply here: results come from the world alone\n', 'result'), [(200, {}, text('x = """\n#turn\n"""\n#ba', 'sh12\nok\n', 'y = 2\n'))], {}),
+  'a tool that it does not have': (made_up("raise Refused('This reply began to call a tool, and you have none: write Python, such as await bash(command)')\n", 'tool'), [(200, {}, text('x = """\n#turn\n"""\n<invoke name="Ba', 'sh">\nls\n'))], {}),
   'a token that has ended': (renewed((TOKEN, TURN)), [GIVEN, OK], {'held': LATE}),
   'a token that is refused early': (renewed((TURN, TOKEN, TURN)), [ENDED, GIVEN, OK], {}),
   'a token that another process renewed': (shared, [ENDED, OK], {'during': another}),
@@ -329,6 +339,9 @@ CASES = {
 }
 # A fault to plant: the case that must see it, what stands in the program, and what takes its place.
 PLANTED = [
+  ('a result that it makes up', "      if reply.over:", "      if False:"),
+  ('a result that it makes up', r"(\1|\Z)", r"(\1)"),
+  ('a tool that it does not have', "bash(command)')\\n\", 'tool'", "bash(command)')\\n\", 'result'"),
   ('a sign-in that others wait for', "os.path.getmtime(path) <= since", "os.path.getmtime(path) <= 0"),
   ('who answers', "if fnmatch.fnmatch(name, model)", "if name == model"),
   ('nobody to answer', "{'who': None, 'why': no.args[1]}", "{'who': PAYER, 'why': None}"),
@@ -491,6 +504,12 @@ def main():
     seen = (not old or old in source) and firsts(source.replace(old, new) if old else source)
     if bool(seen) != bool(old):
       bad.append('the first model: %s' % (seen or 'the planted fault %r was not seen' % new))
+  for other in 'claude', 'openai':  # each program runs alone, so each holds the same lines
+    path = os.path.join(HERE, '..', other, other + '.py')
+    if os.path.exists(path):
+      with open(path) as file:
+        alike = [re.search(r'(?s)\nMADE_UP = .*?\n\n\nclass ', one)[0] for one in (source, file.read())]
+      alike[0] == alike[1] or bad.append('what a model makes up is judged in another way by ' + path)
   print('%d cases, the foot, the first model, %d planted faults, %d do not hold' % (len(CASES), len(PLANTED) + len(wrong) + 6, len(bad)))
   print('\n'.join(bad))
   return bool(bad)

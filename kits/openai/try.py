@@ -155,7 +155,7 @@ def split(run):
 
 def ended(run):
   text, _, done, code, _ = run
-  assert text == 'print("""\n#turn\n""")\n# furb ended this reply here: results come from the world alone\n' and code == 0 and len(done) == 1, run
+  assert text == 'print("""\n#turn\n""")\n# furb ended this reply here: results come from the world alone\n' and code == 0 and [one['made_up'] for one in done] == ['result'], run
 
 
 def plainly(times):

@@ -824,7 +824,7 @@ lines = [
   { says = "A table sets it beside the first furb, Claude Code, Pi, opencode 2, goose, oppi, fx, Hermes and Bionic on the same real tasks, and says where it loses.", at = "xtask/bench" },
   { says = "What was read is not paid again.", run = "cached", at = "kits/claude" },
   { says = "What stands before the first word is small, and no useful power is cut for that.", run = "small-text", at = "crates/furb-agent/text" },
-  { says = "No reply is paid that does nothing, and one that makes up a result is cut at once.", run = "breaks:paid,cut,recalled", at = "crates/furb-agent/text" },
+  { says = "No reply is paid that does nothing, and one that makes up a result is cut at once.", run = "breaks:paid,cut,recalled + claude + openai + codex", at = "crates/furb-agent/text" },
   { says = "One or two agents at work all day stay well inside a subscription.", run = "covers", at = "kits/claude" },
 
   { says = "The context has a second view, which shows how much of the last answer came from the cache.", run = "flows:cache-view", at = "crates/furb-window/widgets" },
