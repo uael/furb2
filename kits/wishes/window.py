@@ -60,7 +60,7 @@ def does_(name, r):
 
 def nobody(r):
   """Whether an open wish has nobody: each agent that had it ended or rests. main hears of all that comes back, so what stands with it is not lost."""
-  return r["state"] == "open" and not any(name == "main" or works_(name) for name in holders(r))
+  return r["state"] == "open" and not any(name in ("main", me.first) or works_(name) for name in holders(r))
 
 def has(r):
   """Who has an open wish, at the right of its row."""
@@ -190,7 +190,7 @@ def comes(*_):
   if ends.placed is None: ends.placed = {k: {} for k, r in all_.items() if r["ended"] < me.began}  # the first look can come after the first end
   if me.focused and items and (new := [k for k in all_ if k not in ends.placed]):
     late = [k for k in new if all_[k]["ended"] < (own.since or me.began) - 2]
-    placed = {k: {"at": {page: spot(page, me.now if k in late else all_[k]["ended"]) for page in {"main", *doers(all_[k])} if page in agents}, "with": f"back {int(me.now)}" if k in late and len(late) > 1 else f"report {all_[k]['report']} {all_[k]['ended']}" if all_[k]["state"] == "refused" else k, "seen": False} for k in new}
+    placed = {k: {"at": {page: spot(page, me.now if k in late else all_[k]["ended"]) for page in {me.first, *doers(all_[k])} if page in agents}, "with": f"back {int(me.now)}" if k in late and len(late) > 1 else f"report {all_[k]['report']} {all_[k]['ended']}" if all_[k]["state"] == "refused" else k, "seen": False} for k in new}
     ends.placed = {k: v for k, v in {**ends.placed, **placed}.items() if k in all_}
   groups = {}
   for k, v in ends.placed.items():
@@ -213,7 +213,7 @@ def tells(i):
   large, small = ([one for one in those_ if heavy(one[1]) == how] for how in (True, False))
   shown, folded = ([*large, *small], []) if len(those_) < 4 + (not large) else ((large or small)[:4], [*(large[4:] or ()), *(small if large else small[4:])])
   names = {k: short(", ".join(doers(r)), 20) for k, r in shown}
-  wide = max(map(len, names.values())) if me.width >= 80 and any(name != "main" for name in names.values()) else 0  # one agent alone needs no name
+  wide = max(map(len, names.values())) if me.width >= 80 and any(name != me.first for name in names.values()) else 0  # one agent alone needs no name
   report = {r.get("report") if r["state"] == "refused" else None for _, r in those_}
   if len(report) == 1 and None not in report: rows.append(text((f"Of {(name := report.pop()).rpartition('/')[2]}: ", "dim"), (tally(name), ""), cut=True, on="wishes"))
   elif len(those_) > 1: rows.append(text(("While you were away", "dim"), cut=True))
@@ -249,7 +249,7 @@ def _(id): return [(f"{when(r.get('at'))}  ", "dim"), (short(flat(" … and: ".j
 @menu("ended")
 def _(id):
   r = of_id(id)
-  return [["show it in the list", lambda: pressed(f"ended {id}")], ["copy it", lambda: copy("\n".join([*quotes(r), r.get("result", "")]).strip())]] + [["reopen it", lambda: send(command=f"/reopen_wish {id}", to="main")]] * (r["state"] != "open") if r else []
+  return [["show it in the list", lambda: pressed(f"ended {id}")], ["copy it", lambda: copy("\n".join([*quotes(r), r.get("result", "")]).strip())]] + [["reopen it", lambda: send(command=f"/reopen_wish {id}", to=me.first)]] * (r["state"] != "open") if r else []
 
 def order_():
   """What waited for his look when he opened the list, then what is open, what holds always, and what is over. No row moves while he reads."""
@@ -300,7 +300,7 @@ async def decide(r):
   can = {"It is done": "/prove_wish", "Drop it": "/drop_wish"} if r["state"] in ("open", "rule") else {"Reopen it": "/reopen_wish"}
   if r["state"] == "rule": can = {"Drop it": "/drop_wish"}
   got = await choose(short(flat(r["words"]), 60), [*can, "Cancel"])
-  if got in can: send(command=f"{can[got]} {r['id']}", to=r["agent"] if r["agent"] in agents else "main")
+  if got in can: send(command=f"{can[got]} {r['id']}", to=r["agent"] if r["agent"] in agents else me.first)
 
 def coming(r):
   """The numbers of the steps that have not come yet, which are his to change."""
@@ -331,7 +331,7 @@ async def replan(r, n):
     case "Add a step after it": steps.insert(n + 1, new)
     case "Drop it": del steps[n]
     case _: steps[n], steps[k] = steps[k], steps[n]
-  send(command=f"/progress id={r['id']} {steps!r}", to=next((name for name in holders(r) if name in living()), "main"))
+  send(command=f"/progress id={r['id']} {steps!r}", to=next((name for name in holders(r) if name in living()), me.first))
 
 def panel(name, *x):
   """The keys while the list is open."""
@@ -341,7 +341,7 @@ def panel(name, *x):
     case "up" | "wheelup": own.pick -= 1
     case "down" | "wheeldown": own.pick += 1
     case "pageup" | "pagedown": own.pick = min(max(own.pick + (10 if name == "pagedown" else -10), 0), max(len(rows) - 1, 0))
-    case "type" if x[0] == "p": send(command="/prove_wish", to="main"); notice("running all checks again", "dim", 4)
+    case "type" if x[0] == "p": send(command="/prove_wish", to=me.first); notice("running all checks again", "dim", 4)
     case "type" if x[0] == "s" and rows and coming(rows[own.pick % len(rows)]): return pick_step(rows[own.pick % len(rows)])
     case "enter" if rows: return decide(rows[own.pick % len(rows)])
     case "click" if x[0].startswith("step "):

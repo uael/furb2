@@ -836,7 +836,7 @@ else:
   answer("built")
 ---
 say("noted")""", held), "follows": ('say("noted")', follows)}
-WINDOW_PLANTS = {"follows": ('own.before = found.get("list", "")', 'own.before = ""'), "reopens": ('.get("ended", 0) <= one[1]["ended"])', '.get("ended", 0) <= float("inf"))'), "replans": ('case "Drop it": del steps[n]', 'case "Drop it": pass'), "closes": ('f"back {int(me.now)}" if k in late and len(late) > 1 else k', "k"), "held": ("name == \"main\" or works_(name)", "True")}
+WINDOW_PLANTS = {"follows": ('own.before = found.get("list", "")', 'own.before = ""'), "reopens": ('.get("ended", 0) <= one[1]["ended"])', '.get("ended", 0) <= float("inf"))'), "replans": ('case "Drop it": del steps[n]', 'case "Drop it": pass'), "closes": ('f"back {int(me.now)}" if k in late and len(late) > 1 else ', ""), "held": ('name in ("main", me.first) or works_(name)', "True")}
 
 def silent(texts, Walk):
   """Who works on a wish and says nothing is asked after 20 minutes of work how it goes, once for all his wishes. A rest is no work, and with no wish nobody asks."""

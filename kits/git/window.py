@@ -437,7 +437,7 @@ async def asks(those_, folder=""):
   if own.talks is None: return notice("Nothing keeps what is said at a line: the kit discussions is off", "warn", 8)
   r, quote = ["d", 0, folder, folder] if folder else those_[-1], ""
   said = talk_at(r) if len(those_) == 1 or folder else None
-  at, to = said or (there(folder or placed(those_)), "" if own.agent == "main" else own.agent)
+  at, to = said or (there(folder or placed(those_)), own.agent)
   if at.endswith(" before"):  # the file has these lines no more, so it stands at the line that came in their place and bears what went
     rows = [one for one in own.rows if one[3] == r[3]]
     n = next((one[1] for one in rows[rows.index(r):] if one[0] in " +"), 0) or next((one[1] for one in reversed(rows[:rows.index(r)]) if one[0] in " +"), 0)
@@ -452,7 +452,7 @@ def told():
   """All comments as one message, each with its place and its lines, so the agent looks up nothing to know what is meant."""
   if not view.notes: return notice("enter at a line writes a comment first", "warn", 4)
   quoted = lambda lines: "\n".join(f"> {line.strip() if len(lines) == 1 else line[:200]}"[:202] for line in lines[:12]) + "\n> …" * (len(lines) > 12)
-  send(say="On your changes:\n" + "\n".join(f"\n{place}\n{quoted(n['line'].split(chr(10)))}\n{n['text']}" for place, n in view.notes.items()), to="" if own.agent == "main" else own.agent)
+  send(say="On your changes:\n" + "\n".join(f"\n{place}\n{quoted(n['line'].split(chr(10)))}\n{n['text']}" for place, n in view.notes.items()), to=own.agent)
   notice(f"sent {many(len(view.notes), 'comment')}", "good", 4)
   view.notes = {}
   dialogs.remove(panel)
@@ -468,13 +468,13 @@ async def committed():
   got = await ask("Commit all of it. With what message?", hint="Nothing lets the agent write it")
   if got is None: return
   if got.strip(): send(command=f"/commit {got.strip()}", to=own.agent)
-  else: send(say="Commit these changes, with a message that says what they are for.", to="" if own.agent == "main" else own.agent); dialogs.remove(panel)
+  else: send(say="Commit these changes, with a message that says what they are for.", to=own.agent); dialogs.remove(panel)
 
 async def requested():
   got = await ask("Push, and open a pull request. With what title?", hint="Nothing lets the agent write it")
   if got is None: return
   if got.strip(): send(command=f"/pull_request {got.strip()}", to=own.agent)
-  else: send(say="Push this branch and open its pull request, with a title and a text that say what it is for.", to="" if own.agent == "main" else own.agent); dialogs.remove(panel)
+  else: send(say="Push this branch and open its pull request, with a title and a text that say what it is for.", to=own.agent); dialogs.remove(panel)
 
 def panel(key, *x):
   """The keys while the changes are open."""
@@ -509,7 +509,7 @@ def panel(key, *x):
     case "enter" if r and r[1]: return noted(picked(rows))
     case "a" | "enter" if r and (key == "a" or r[0] == "d"): return asks(picked(rows))
     case "f" if r and "/" in r[3]: return asks([], r[3].rpartition("/")[0])
-    case "d" if r and (said := talk_at(r)): send(command=f"/discussions done=yes {said[0]}", to=said[1] or "main")
+    case "d" if r and (said := talk_at(r)): send(command=f"/discussions done=yes {said[0]}", to=said[1])
     case "d" if r: notice("no discussion is open here", "warn", 4)
     case "s": told()
     case "g": posted()

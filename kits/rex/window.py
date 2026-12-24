@@ -29,11 +29,11 @@ def pane(agent):
 @command
 async def beside(agent=""):
   """Open an agent in a pane of Rex beside this window, or go to the pane that it has. With no name it is the one of this view."""
-  if not agent and view.agent == "main":
-    others = [name for name in living() if name != "main"]
-    if not others: return notice("main is the only agent here, and this window shows it. /beside main opens one more view of it", stay=12)
-    agent = await choose("Open an agent in a pane", [*others, "main"])
-  if agent or view.agent != "main": pane(agent or view.agent)
+  if not agent and view.agent == me.first:
+    others = [name for name in living() if name != me.first]
+    if not others: return notice(f"{me.first} is the only agent here, and this window shows it. /beside {me.first} opens one more view of it", stay=12)
+    agent = await choose("Open an agent in a pane", [*others, me.first])
+  if agent or view.agent != me.first: pane(agent or view.agent)
 
 @command
 def close_pane(goes_on_in=""):
@@ -53,7 +53,7 @@ def _(name): return [["open it in a pane" + "  ctrl+o" * (name == view.agent), l
 @wrap("offers")
 def _(those):
   if me.width < 80 or len(living()) < 2 or me.opened == view.agent: return those
-  at = 1 if view.agent != "main" else len(those)
+  at = 1 if view.agent != me.first else len(those)
   return [*those[:at], ("ctrl+o", "in a pane", "ctrl+o"), *those[at:]]
 
 # The panes that open by themselves. A window that is a pane opens none, and only says which agent it shows.

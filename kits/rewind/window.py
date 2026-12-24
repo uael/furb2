@@ -207,7 +207,7 @@ HOW = {"messages and files": "", "only the messages": " files=no", "only the fil
 @command
 async def rewind(line=""):
   """Rewind to before a message: the messages, the files or both. esc esc does the same."""
-  if line: send(command=f"/rewind {line}", to="main"); return
+  if line: send(command=f"/rewind {line}", to=me.first); return
   while True:
     those = [Moment(*at, *said) for at, said in sorted(moments.items(), key=lambda m: -m[1][0]) if not any(lo <= at[1] <= hi for lo, hi, _ in left(at[0]))]
     older = [OLDER] if behind() else []
@@ -227,7 +227,7 @@ async def rewind(line=""):
     words, to = words + re.sub(r"\W+", "-", name), f"@{name} "
   send(command=f"/rewind {one.row}{words}", to=one.agent)
   if one.mine and words != " talk=no" and not draft.text:
-    draft.text = (to or f"@{one.agent} " * (one.agent != "main")) + one.text
+    draft.text = (to or f"@{one.agent} " * (one.agent != me.first)) + one.text
     draft.caret, pressed.put = len(draft.text), draft.text
 
 @wrap("foot")
@@ -238,10 +238,10 @@ def hint(below):
 
 def rests():
   """Whether esc twice takes a message back here: else it stops what runs, or leaves a view."""
-  return not (draft.text or dialogs or view.agent != "main" or any(a.by for a in running() if a.kind != "ask"))
+  return not (draft.text or dialogs or view.agent != me.first or any(a.by for a in running() if a.kind != "ask"))
 
 @wrap("offers")
-def _(those): return [*those[:-1], ("esc esc", "rewind", "esc"), *those[-1:]] if rests() and any(agent == "main" and mine for (agent, _), (*_, mine) in moments.items()) else those
+def _(those): return [*those[:-1], ("esc esc", "rewind", "esc"), *those[-1:]] if rests() and any(agent == me.first and mine for (agent, _), (*_, mine) in moments.items()) else those
 
 @key("esc")
 def twice():

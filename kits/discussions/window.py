@@ -43,7 +43,7 @@ def stands(said, texts, known):
 
 def on_way():
   """What this person sent and no log holds yet."""
-  sent = [Item("talk", p["at"], k, who="@" + me.who, text=p["text"], to="", about=p["line"].get("about") or "", mine=True, agent=p["line"].get("to") or "main") for k, p in state("sent").items() if p["text"] and p["line"].get("about")]
+  sent = [Item("talk", p["at"], k, who="@" + me.who, text=p["text"], to="", about=p["line"].get("about") or "", mine=True, agent=p["line"].get("to") or me.first) for k, p in state("sent").items() if p["text"] and p["line"].get("about")]
   return [i for i in sent if shows(i)]
 
 @once
@@ -156,7 +156,7 @@ def keys_(foot):
   rows = those()
   return hints(*[("enter", "answer", "enter"), ("d", "settle", "type d"), *[("up", "another", "up")] * (len(rows) > 1)] * bool(rows), last=[("esc", "close", "esc")])
 
-def reader(name): return "" if name == "main" or name not in living() else name
+def reader(name): return name if name in living() else me.first
 
 async def answers(t):
   """His words go to who spoke there last, and a word on a call to who made it."""
@@ -164,7 +164,7 @@ async def answers(t):
   if not got or not got.strip(): return
   to = t.at.split(" ")[0] if t.call else t.said[-1]["agent"]
   own.up = 0
-  send(say=got.strip(), about=t.call if t.call and (reader(to) or to == "main") else t.at, to=reader(to))
+  send(say=got.strip(), about=t.call if t.call and to in living() else t.at, to=reader(to))
 
 async def begins(at):
   got = await ask(f"At {at}", lines=True, hint="It stays there, and the agent reads it")
@@ -182,7 +182,7 @@ def panel(key, *x):
     case "pageup" if t: own.up = min(own.up + 1, len(t.said) - 1)
     case "pagedown" if t: own.up = max(own.up - 1, 0)
     case "enter" if t: return answers(t)
-    case "d" if t: send(command=SETTLES + t.at, to=reader(t.said[-1]["agent"]) or "main")
+    case "d" if t: send(command=SETTLES + t.at, to=reader(t.said[-1]["agent"]))
 
 @click("discussions")
 def picks(of):

@@ -526,7 +526,7 @@ def ways(key, *x):
     case "esc" | "ctrl+c": dialogs.remove(ways)
     case "enter" if one and not own.open: opens_ways(named_by(one))
     case "enter" if one and own.way in one.looks and own.way not in one.taken:
-      to = one.agent if one.agent in agents else "main"
+      to = one.agent if one.agent in agents else me.first
       send(say=f"On your decision “{title(types.SimpleNamespace(words=['', '', one.asked]), 100)}”: take {own.way} in place of {', '.join(one.taken)}. Change what rests on it, and say what that was.", to=to)
       dialogs.remove(ways)
 
