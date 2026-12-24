@@ -72,8 +72,8 @@ def column(*x, **o): return ["c", o, nodes(x)]
 def row(*x, **o):
   """Widgets side by side: one with w=20 is that wide, one with grow=True takes the rest."""
   return ["r", o, nodes(x)]
-BARS = "╻┃╹"  # the bar of a plate at its air above, beside its rows and at its air below. It stands on the paper of the page, and the plate begins beside it
-def barred(style): return f"{style} on:{me.paper} aside"
+BARS = "╻┃╹"  # the bar of a plate at its air above, beside its rows and at its air below. It stands on the ground of the terminal itself, which can be a picture, and the plate begins beside it
+def barred(style): return f"{style} on:none aside"
 def box(x, title=None, foot=None, edge="round", style="", pad=0, **o):
   """A frame around a widget: edge is round, bar or none, and pad is the air inside of the last two."""
   beside = lambda sign: [[sign, style + " aside"]]

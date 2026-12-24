@@ -32,6 +32,8 @@ const MARKS: [(&str, u16, u8); 12] = [
 ];
 const NEWLINE: u32 = 10;
 const SPACE: u32 = 32;
+/// No ground at all, also inside of a box that has one: what the terminal has there shows, which can be a picture or a color that nobody told.
+const OPEN: u32 = 1 << 25;
 /// The bar beside the feed. It stands beside empty rows of a text too, so it says nothing of what a row is.
 const BAR: u32 = 0x2590;
 /// The second half of a wide cell.
@@ -150,7 +152,7 @@ impl Style {
   fn word(word: &str) -> Self {
     let color = |hex: &str| hex.strip_prefix('#').and_then(|hex| u32::from_str_radix(hex, 16).ok()).map_or(0, |rgb| 1 << 24 | rgb & 0xFF_FFFF);
     if let Some(paper) = word.strip_prefix("on:") {
-      return Self { paper: color(paper), ..Self::default() };
+      return Self { paper: if paper == "none" { OPEN } else { color(paper) }, ..Self::default() };
     }
     Self { ink: color(word), paper: 0, marks: MARKS.iter().find(|(name, ..)| *name == word).map_or(0, |(_, bit, _)| *bit) }
   }
@@ -162,7 +164,7 @@ impl Style {
     for (_, _, code) in MARKS.iter().filter(|(_, bit, code)| !ink && self.marks & bit != 0 && *code > 0) {
       let _all = write!(to, ";{code}");
     }
-    for (color, code) in [(self.ink, 38), (self.paper, 48)].into_iter().filter(|(color, code)| *color != 0 && !(ink && *code == 48)) {
+    for (color, code) in [(self.ink, 38), (self.paper, 48)].into_iter().filter(|(color, code)| *color != 0 && *color != OPEN && !(ink && *code == 48)) {
       let [_, red, green, blue] = color.to_be_bytes();
       let _all = write!(to, "{}{code};2;{red};{green};{blue}", if ink { "" } else { ";" });
     }
@@ -1226,6 +1228,16 @@ mod tests {
     assert_eq!(rows("", 0, "sit"), ["", "", ""]);
     assert_eq!(rows("one\ntwo", 7, " more"), ["one", "two more", ""]);
     assert_eq!(rows("1234567", 7, "89"), ["1234567", "", ""], "no cell is free behind the caret");
+  }
+
+  /// The bar of a box was painted with the color that the terminal had told, and stood in a black cell on a page with a picture behind it.
+  #[test]
+  fn a_sign_with_no_ground_stands_on_the_page_also_inside_of_a_box() {
+    let mut painter = Painter::default();
+    let page = json!(["t", {"fill": "on:#112233"}, [["|", "#445566 on:none"], ["a", ""]]]);
+    let text = framed(&mut painter, &page, 4, 1);
+    let (bar, words) = text.split_once('|').unwrap();
+    assert!(!bar.contains("48;2") && words.contains("48;2;17;34;51"), "{text:?}");
   }
 
   #[test]
