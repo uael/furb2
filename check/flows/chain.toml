@@ -1,0 +1,20 @@
+goal = "An agent waits for one that waits itself: its row names what holds it up at the end of that chain."
+model = '''
+if me.name == "main":
+  ann = await start_agent("ann")
+  say(await ask(str, "how many doors?", ann))
+elif me.name == "ann":
+  bob = await start_agent("bob")
+  answer(await ask(str, "count them", bob))
+else:
+  await bash("echo begun; sleep 100")
+  answer("three")
+'''
+steps = [
+  "size=160x40",
+  "keys=how many<enter>",
+  "until=bob +echo begun",
+  "until=main +waits for ann",
+  "wait=1",
+  "until=main +waits for .*bob",
+]

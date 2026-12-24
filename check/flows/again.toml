@@ -1,0 +1,23 @@
+goal = "His message ends a thought of which nothing was written: he reads that it begins again with his words, and never that something was stopped."
+model = '''
+await bash("""python3 - <<'E'
+import pathlib
+[at] = pathlib.Path('..').glob('home/kits/*/script.py')
+old = 'ask = json.load(open("ask.json"))'
+text = at.read_text(); assert old in text
+at.write_text(text.replace(old, old + '\\nsaid = [t for n, t in ask["history"] if n[:1] == "@"]\\nif said and "count the doors" in said[-1]: time.sleep(50)'))
+E""")
+say("I am ready.")
+---
+say("I count the red ones alone.")
+'''
+steps = [
+  "keys=get ready<enter>",
+  "until=I am ready",
+  "keys=count the doors<enter>",
+  "until=thinks",
+  "wait=1.5",
+  "keys=only the red ones<enter>",
+  "until=I count the red ones alone",
+  "gone=(?i)stopped",
+]

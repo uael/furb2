@@ -1,0 +1,20 @@
+goal = "With an empty input the key up brings the message that still waits, and what he sends changed takes its place."
+model = '''
+# slowly
+say("\n\n".join(f"Part {n} of the answer tells of the harbor, and of what stands behind it." for n in range(1, 60)))
+# the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long the end is far and this line is long 
+---
+say("Heard.")
+'''
+steps = [
+  "keys=go<enter>",
+  "until=writes a program|Part 1 ",
+  "keys=paint the dor<enter>",
+  "wait=0.5",
+  "keys=<up>",
+  "until=paint the dor",
+  "keys= in red<enter>",
+  "until=Heard",
+  "until=paint the dor in red",
+  "gone=paint the dor(?! in red)",
+]

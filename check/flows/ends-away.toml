@@ -1,0 +1,12 @@
+goal = "RED as long as furb lacks it: work ends while he works in another program, and his terminal tells him."
+model = '''
+await bash("sleep 3")
+say("The door is red.")
+'''
+steps = [
+  "keys=go<enter>",
+  "until=sleep 3",
+  "focus=0",
+  "until=The door is red",
+  "told=door|ended|done",
+]

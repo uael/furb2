@@ -1,0 +1,16 @@
+goal = "RED as long as furb lacks it: with an empty input ctrl+c refuses the question that he answers, with one press."
+model = '''
+try:
+  got = await ask(typing.Literal["red", "blue"], "Which color shall the button have?", to="@people")
+  say(f"The button is {got}.")
+except BaseException as x:
+  say("He refused it.")
+'''
+steps = [
+  "keys=go<enter>",
+  "until=Which color",
+  "keys=<tab>",
+  "until=type its number",
+  "keys=<ctrl+c>",
+  "gone=tab or a press answers it|type its number",
+]

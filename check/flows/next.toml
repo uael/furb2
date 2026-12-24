@@ -1,0 +1,16 @@
+goal = "While it works he leaves the next task: it stands in sight over the input, and begins by itself once this one is done."
+model = '''
+await bash("echo begun; sleep 5")
+say("The door is red.")
+---
+await bash("echo blue > wall.txt")
+say("The wall is blue too.")
+'''
+steps = [
+  "keys=make a red door<enter>",
+  "until=sleep 5",
+  "keys=/wish Then paint the wall blue<enter>",
+  "until=1 open +Then paint the wall blue",
+  "until=The door is red",
+  "until=(?s)The door is red.*The wall is blue too",
+]

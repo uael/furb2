@@ -1,0 +1,12 @@
+goal = "In the past of an agent he reads all that it was given, also what a kit told it by itself."
+model = '''
+to_inbox("memory", "the har" + "bor is blue")
+print("go on")
+---
+say("I am here now.")
+'''
+steps = [
+  "keys=go<enter>",
+  "until=I am here now",
+  "until=harbor is blue",
+]

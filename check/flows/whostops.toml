@@ -1,0 +1,20 @@
+goal = "Another agent stops the work of one: the row there says who stopped it."
+model = '''
+if me.name == "main":
+  ann = await start_agent("ann")
+  work = ask(str, "how many doors?", ann)
+  await bash("sleep 6")
+  stop(work.id)
+  say("I took it back.")
+else:
+  await bash("echo begun; sleep 100")
+'''
+steps = [
+  "size=160x40",
+  "keys=how many<enter>",
+  "until=ann +echo begun",
+  "press=ann +echo begun",
+  "wait=7",
+  "until=■ Ran echo begun|stopped",
+  "until=stopped by main|main stopped",
+]

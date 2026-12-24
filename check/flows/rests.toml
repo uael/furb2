@@ -1,0 +1,10 @@
+goal = "Nothing moves: one word says that it is at rest, and since when."
+model = '''
+say("All is done.")
+'''
+steps = [
+  "keys=go<enter>",
+  "until=All is done",
+  "wait=2",
+  "until=(?i)at rest|rests",
+]

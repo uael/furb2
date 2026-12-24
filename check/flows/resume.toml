@@ -1,0 +1,16 @@
+goal = "What was stopped goes on again after one command."
+model = '''
+await bash("echo begun; sleep 5; echo the end came")
+say("All of it is done.")
+---
+say("Heard.")
+'''
+steps = [
+  "keys=do all of it<enter>",
+  "until=sleep 5",
+  "wait=1",
+  "keys=<esc><esc>",
+  "until=stopped .*sleep 5",
+  "keys=/resume<enter>",
+  "until=All of it is done",
+]

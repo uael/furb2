@@ -1,0 +1,14 @@
+goal = "After a stop one row says what ended with it, and that the agent waits for his words."
+model = '''
+await bash("echo begun; sleep 90")
+---
+say("Heard.")
+'''
+steps = [
+  "keys=do all of it<enter>",
+  "until=sleep 90",
+  "wait=1",
+  "keys=<esc><esc>",
+  "until=stopped .*sleep 90",
+  "until=(?i)waits for (your|his) words|waits for you|goes on",
+]
