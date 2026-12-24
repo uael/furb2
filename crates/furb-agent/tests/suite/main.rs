@@ -65,7 +65,7 @@ fn a_sandbox_goes_on_from_its_snapshot_and_a_loop_is_cut_with_its_name() {
     };
 
     let mut one = open(None).await;
-    one.step(1.0, 1, r#"["created","agent1","script"]"#.as_bytes()).await.unwrap();
+    one.step(1.0, 1, r#"["created","agent1","script",{"bare":true}]"#.as_bytes()).await.unwrap();
     let snapshot = one.memory().to_vec();
     let answer = r#"["done","reply3",["answer(1 + 1)",10],null]"#;
     one.step(2.0, 2, ASKED.as_bytes()).await.unwrap();

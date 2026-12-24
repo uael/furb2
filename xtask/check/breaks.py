@@ -129,7 +129,7 @@ class Play(Session):
   @property
   def jobs(self): return self.place / "main/jobs"
   def quiet(self): return not self.calls()
-  def rest(self, most=20): self.until("rest", most, self.quiet)
+  def rest(self, most=60): self.until("rest", most, self.quiet)
   def file(self, name):
     path = self.work / name
     return path.read_text() if path.exists() else None

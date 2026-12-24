@@ -28,7 +28,7 @@ def handed(s):
   bad = hands({evil: "x", "model": "x", "kits.claude.command": "x", "two\nlines": "x", desk: "desk --serve\nsecond line"})
   law(all("is no name" in bad[name] for name in bad if name != desk) and "came with this folder" in bad[desk], "bad names are told as", bad)
   law("kit evil" not in told() and "two" not in told(), "a bad name waits in", told())
-  s.end(); s.start(); s.until("the door", 60, s.say).close(); s.rest()
+  s.again(); s.rest()
   law(desk in told(), "after a restart there waits", told())
   for _ in range(4): told()  # each is a look, and what waits is told at the second one
   law(len(notices()) == 1, "after a restart he is told again of the same", notices())
