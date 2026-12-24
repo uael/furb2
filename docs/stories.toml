@@ -437,6 +437,7 @@ lines = [
   { says = "He begins as in a graphical program: a folder, a session, a model with its effort, then his words.", at = "crates/furb-window/widgets" },
   { says = "Before his first words he chooses the machine, the project, the session, the model with its effort and the kits in the row of the input.", at = "crates/furb-window/widgets" },
   { says = "He chooses the folder from the projects that he has, or from his repositories on GitHub, which furb then fetches.", at = "crates/furb-window/widgets" },
+  { says = "From the first start an agent searches and reads the web with nothing to set, at least as well as the best tool for Pi.", at = "kits/web" },
 ]
 
 [[story]]
@@ -672,6 +673,7 @@ lines = [
   { says = "What agents that nobody uses any more left on the disk goes by itself after a time that he can set, and their words can still be read.", at = "kits/agents", run = "walks:what is left on the disk" },
   { says = "He sets how many agents may work at once: one above that number is paused with nothing lost, and goes on by itself when a place is free. He can set it for one model or one effort alone, and change it while they work.", at = "kits/agents" },
   { says = "He says how many requests a model on his own machine takes at once, for all sessions together, so it stays fast.", run = "openai", at = "kits/openai" },
+  { says = "A path that he keeps from agents is kept from their looks too, and not from their commands alone.", at = "kits/guard" },
 ]
 
 [[story]]
@@ -981,6 +983,7 @@ lines = [
   { says = "While an answer that he waits for is late, the voice says by itself who works on it and since when.", run = "voice:late,known", at = "kits/voice" },
   { says = "A question for its own view is answered at once by the one he talks with, and goes to nobody else.", run = "paid: voice-view", at = "kits/voice" },
   { says = "When he thinks aloud at his desk, by voice or by hand, the answers are as short as in a talk, and none comes when he asked nothing.", at = "crates/furb-agent/text" },
+  { says = "Another voice or another pace that he asks for while he speaks serves that same talk within a minute.", at = "kits/voice" },
 ]
 
 [[story]]
