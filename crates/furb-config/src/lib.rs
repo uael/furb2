@@ -177,8 +177,8 @@ impl Config {
   #[must_use]
   pub fn again(&self, known: &Known) -> Self { Self(self.0.again(known)) }
 
-  /// The same settings, once the home of furb holds their JSON Schema, by which an editor completes the file of the person. A schema that
-  /// cannot be written is told among what is wrong, and stops nothing.
+  /// The same settings, once the home of furb holds their JSON Schema, by which an editor completes the file of the person, and the text of
+  /// each file that is TOML now, for a session that begins while it is torn. What cannot be written is told among what is wrong, and stops nothing.
   #[must_use]
   pub fn kept(self) -> Self { Self(self.0.kept()) }
 

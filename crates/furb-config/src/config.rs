@@ -237,8 +237,8 @@ impl Setting {
   /// Whether a value fits, or what would. A secret that stands where its place should is never said again.
   fn fits(&self, value: &Value) -> Outcome<()> {
     let such = match (self.kind.as_str(), value) {
-      ("text", Value::String(_)) | ("number", Value::Number(_)) | ("yes or no", Value::Bool(_)) => return Ok(()),
-      ("seconds", Value::Number(number)) if number.as_f64().is_some_and(|number| number >= 0.0) => return Ok(()),
+      ("text", Value::String(_)) | ("yes or no", Value::Bool(_)) => return Ok(()),
+      ("number" | "seconds", Value::Number(number)) if number.as_f64().is_some_and(|number| number >= 0.0) => return Ok(()),
       ("percent", Value::Number(number)) if number.as_f64().is_some_and(|number| number > 0.0 && number <= 100.0) => return Ok(()),
       ("secret", place) => {
         let named = |(key, one): (&String, &Value)| matches!(key.as_str(), "file" | "env" | "keychain") && one.is_string();
@@ -257,6 +257,7 @@ impl Setting {
       }
       ("yes or no", _) => ", as true or false",
       (words, Value::String(text)) if words.contains(" or ") && words.split(" or ").any(|word| word == text) => return Ok(()),
+      ("number", _) => ", 0 or more",
       ("seconds", _) => ", such as 30",
       ("percent", _) => ", above 0 and at most 100",
       ("list of texts", _) => ", such as [\"one\", \"two\"]",
@@ -271,8 +272,7 @@ impl Setting {
   fn schema(&self) -> Value {
     let mut all = match self.kind.as_str() {
       "text" => json!({"type": "string"}),
-      "number" => json!({"type": "number"}),
-      "seconds" => json!({"type": "number", "minimum": 0}),
+      "number" | "seconds" => json!({"type": "number", "minimum": 0}),
       "percent" => json!({"type": "number", "exclusiveMinimum": 0, "maximum": 100}),
       "yes or no" => json!({"type": "boolean"}),
       "secret" => {
@@ -470,6 +470,8 @@ impl Config {
   }
 
   fn refuse(&mut self, (file, line, rank): (String, usize, usize), key: &str, why: String) {
+    // What else was wrong in the last whole text of a torn file stands at other lines by now.
+    if self.wrong.iter().any(|one| one.key.is_empty() && one.file == file) { return }
     self.wrong.push(Wrong { file, line, key: key.to_owned(), why, rank });
   }
 
@@ -486,8 +488,15 @@ impl Config {
       },
     };
     let why = if line == 0 { why } else { format!("this is no TOML, so all that this file gave before stays: {why}") };
-    self.refuse((file, line, rank), "", why);
-    None
+    self.refuse((file.clone(), line, rank), "", why);
+    // A session that begins now knows no older value, so the last whole text of the file says them.
+    let whole = fs::read_to_string(self.whole(path)).ok()?;
+    Some(Source { file, doc: Document::parse(whole).ok()? })
+  }
+
+  /// Where furb keeps the last text of a file of settings that was TOML.
+  fn whole(&self, path: &Path) -> PathBuf {
+    self.shipped.home.join("whole").join(files::digest(path.as_os_str().as_encoded_bytes()))
   }
 
   /// Find each kit. One whose `kit.toml` is wrong stays as it was.
@@ -921,6 +930,14 @@ impl Config {
   /// Keep the schema that the file of the person names. That file serves each folder, so no kit of a project or of a session is in it. Only an editor
   /// needs it, so its loss is told and stops nothing. A file that furb did not make stays, and `read` tells it.
   pub(crate) fn kept(mut self) -> Self {
+    for path in [self.shipped.mine.clone(), self.shared()] {
+      let (whole, Ok(text)) = (self.whole(&path), fs::read_to_string(&path)) else { continue };
+      if Document::parse(text.as_str()).is_err() || fs::read_to_string(&whole).is_ok_and(|old| old == text) { continue }
+      let made = whole.parent().map_or(Ok(()), fs::create_dir_all);
+      if let Err(why) = made.and_then(|()| files::replace(&whole, text.as_bytes())) {
+        self.refuse((self.places.short(&whole), 0, 0), "", why.to_string());
+      }
+    }
     let nowhere = Places { folder: self.shipped.home.clone(), ..self.places.clone() };
     let schema = format!("{:#}\n", Self::read(Shipped { own: PathBuf::new(), ..self.shipped.clone() }, nowhere, None, &Known::new()).schema());
     let path = self.shipped.home.join(SCHEMA);
@@ -972,6 +989,7 @@ impl Config {
     }
     let value = said.as_str().map_or_else(|| said.clone(), |text| one.typed(text));
     one.fits(&value).map_err(|why| format!("{key}: {why}"))?;
+    if key == "model" && let Some(model) = value.as_str() { self.takes(model)?; }
     Ok(Some(value))
   }
 

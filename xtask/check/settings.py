@@ -90,7 +90,7 @@ class Open(Session):
 WRONG = [  # what the schema and furb must both refuse, each for the key that it names
   ("modle", 'modle = "opus"'), ("model", "model = 7"), ("order", 'order = "claude"'), ("memory", "memory = 0"), ("memory", "memory = 101"), ("memory", 'memory = "half"'), ("kits.greets.wrod", 'kits.greets.wrod = "x"'), ("kits.gretes", "kits.gretes.on = true"),
   ("kits.greets.on", 'kits.greets.on = "yes"'), ("kits.greets.key", f'kits.greets.key = "{SECRET}"'), ("kits.greets.key", 'kits.greets.key = { file = "a", env = "B" }'),
-  ("kits.claude.quiet", "kits.claude.quiet = -1"), ("kits.claude.order", 'kits.claude.order = "rest"'), ("kits.claude.command", "kits.claude.command = [1]"),
+  ("kits.claude.quiet", "kits.claude.quiet = -1"), ("kits.claude.keep", "kits.claude.keep = -1"), ("kits.claude.order", 'kits.claude.order = "rest"'), ("kits.claude.command", "kits.claude.command = [1]"),
   ("kits.claude.accounts", 'kits.claude.accounts = [{ nme = "a" }]'), ('models."scripted*".kits.greets.wrod', '[models."scripted*".kits.greets]\nwrod = "x"'),
   ('models."scripted*".kits.greets.on', '[models."scripted*".kits.greets]\non = false'), ('models."scripted*".kits.greets.word', '[models."scripted*".kits.greets]\nword = 7'), ('models."scripted*".model', '[models."scripted*"]\nmodel = "opus"'), ("model", '[project."~"]\nmodel = 7'), ("kits.greets.wrod", '[project."~"]\nkits.greets.wrod = "x"'),
 ]
@@ -360,6 +360,7 @@ def check(s, faults):
   s.mine.write_text("model = = 1")
   s.wait("broken file", WITHIN, lambda: len(s.wrong_) == 1)
   law(s.value("model") == "scripted" and s.value("kits.scripted.on") is True, "a broken file leaves all", s.config["model"])
+  law('model = "scripted"' in (got := s.furb("config")), "who begins while the file is broken reads the last whole one", [line for line in got.splitlines() if line.startswith("model")])
   s.mine.write_text(kept)
   s.wait("mended file", WITHIN, lambda: not s.wrong_)
 
@@ -387,6 +388,9 @@ def check(s, faults):
   law((got := s.command("/twice ada")) == "by an agent ada by an agent ada", "it comes back with its settings", got)
   layers(s, law)
 
+  stood = s.mine.read_text()
+  for key, value, want in (("model", "nobody", "no kit that is on answers for the model nobody"), ("kits.claude.keep", "-1", "0 or more")):
+    for how, got in ("furb config", s.furb("config", key, "--", value)), ("/config", s.command(f"/config {key} {value}")): law(want in got and s.mine.read_text() == stood, f"{how} writes {key} = {value}, which cannot work", got)
   law("or reload?" in (got := s.command("/relaod")), "the nearest name", got)
   law("no kit that is on answers for the model nobody" in (got := s.command("/model nobody")), "an unknown model", got)
   s.command("/config kits.codex.on no")
