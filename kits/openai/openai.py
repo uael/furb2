@@ -35,6 +35,34 @@ KINDS = {
 }
 NONSENSE = OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError, IndexError  # what a server that is off, or none of models, comes to
 ROUTER = {'name': 'openrouter', 'url': 'https://openrouter.ai/api/v1', 'key': {'env': 'OPENROUTER_API_KEY'}}
+# The services that a key in the environment is enough for: the address and the variable of each, as its own page says. kit.toml names each one too.
+SERVICES = {
+  'openai': ('https://api.openai.com/v1', 'OPENAI_API_KEY'),  # github.com/openai/openai-python
+  'gemini': ('https://generativelanguage.googleapis.com/v1beta/openai', 'GEMINI_API_KEY'),  # ai.google.dev/gemini-api/docs/openai
+  'groq': ('https://api.groq.com/openai/v1', 'GROQ_API_KEY'),  # console.groq.com/docs/openai
+  'xai': ('https://api.grok.com/v1', 'XAI_API_KEY'),  # docs.x.ai/docs/guides/chat-completions
+  'mistral': ('https://api.mistral.ai/v1', 'MISTRAL_API_KEY'),  # docs.mistral.ai/capabilities/completion/usage
+  'deepseek': ('https://api.deepseek.com', 'DEEPSEEK_API_KEY'),  # api-docs.deepseek.com
+  'together': ('https://api.together.ai/v1', 'TOGETHER_API_KEY'),  # docs.together.ai/docs/openai-api-compatibility
+  'moonshot': ('https://api.moonshot.ai/v1', 'MOONSHOT_API_KEY'),  # platform.moonshot.ai/docs/guide/start-using-kimi-api
+  'zai': ('https://api.z.ai/api/paas/v4', 'ZAI_API_KEY'),  # docs.z.ai/guides/develop/openai/python
+  'huggingface': ('https://router.huggingface.co/v1', 'HF_TOKEN'),  # huggingface.co/docs/inference-providers
+  'xiaomi': ('https://api.xiaomimimo.com/v1', 'MIMO_API_KEY'),  # github.com/XiaomiMiMo/awesome-mimo-agent, docs/codex.md and docs/cursor.md
+  'cerebras': ('https://api.cerebras.ai/v1', 'CEREBRAS_API_KEY'),  # inference-docs.cerebras.ai/resources/openai
+  'fireworks': ('https://api.fireworks.ai/inference/v1', 'FIREWORKS_API_KEY'),  # docs.fireworks.ai/getting-started/quickstart
+  'nvidia': ('https://integrate.api.nvidia.com/v1', 'NVIDIA_API_KEY'),  # build.nvidia.com/meta/llama-3_3-70b-instruct
+  'deepinfra': ('https://api.deepinfra.com/v1/openai', 'DEEPINFRA_API_KEY'),  # deepinfra.com/docs/openai_api
+  'sambanova': ('https://api.sambanova.ai/v1', 'SAMBANOVA_API_KEY'),  # docs.sambanova.ai/llms-full.txt
+  'nebius': ('https://api.tokenfactory.nebius.com/v1', 'NEBIUS_API_KEY'),  # docs.tokenfactory.nebius.com/quickstart
+  'novita': ('https://api.novita.ai/openai/v1', 'NOVITA_API_KEY'),  # novita.ai/docs/guides/quickstart
+  'siliconflow': ('https://api.siliconflow.com/v1', 'SILICONFLOW_API_KEY'),  # docs.siliconflow.com/llms-full.txt
+  'minimax': ('https://api.minimax.io/v1', 'MINIMAX_API_KEY'),  # platform.minimax.io/docs/guides/quickstart
+  'vercel': ('https://ai-gateway.vercel.sh/v1', 'AI_GATEWAY_API_KEY'),  # vercel.com/docs/ai-gateway/openai-compat
+  'baseten': ('https://inference.baseten.co/v1', 'BASETEN_API_KEY'),  # docs.baseten.co/development/model-apis/overview
+  'cohere': ('https://api.cohere.ai/compatibility/v1', 'COHERE_API_KEY'),  # docs.cohere.com/docs/compatibility-api
+  'perplexity': ('https://api.perplexity.ai', 'PERPLEXITY_API_KEY'),  # docs.perplexity.ai/guides/chat-completions-guide
+  'ollama-cloud': ('https://ollama.com/v1', 'OLLAMA_API_KEY'),  # docs.ollama.com/api/openai-compatibility
+}
 HEAD = re.compile(r'^#(?=@|(ask|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)  # a line in a text that would stand there as its own turn
 SIGN = '. /openrouter signs you in'
 HINTS = {401: '%s refuses the key: ', 402: '%s has no credit left: '}
@@ -45,7 +73,7 @@ TOOL = {'type': 'function', 'function': {'name': 'python', 'description': 'Runs 
 WHOLE = re.compile(r'(?:[^"\\]|\\[^u]|\\u(?![dD][89abAB])[0-9a-fA-F]{4}|\\u[dD][89abAB]..\\u[0-9a-fA-F]{4})*')
 
 # A line that names an image which the program see.py of the kit sight kept. The image goes to the model after its line.
-IMAGE = re.compile(r'^\[image ([0-9a-f]{64}\.(?:png|jpeg|gif|webp))\]$', re.M)
+IMAGE = re.compile(r'(?:^\[image |!\[[^\n]{0,300}?\]\([^)\n]*/furb/images/)([0-9a-f]{64}\.(?:png|jpeg|gif|webp))(?:\.png)?(?:\)|\]$)', re.M)
 IMAGES = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'images')
 
 
@@ -84,7 +112,8 @@ def serves(model, settings):
   """The service that a model names first."""
   name = model.partition('/')[0]
   given = next((one for one in settings['services'] if one.get('name') == name), {})
-  one = dict(ROUTER if name == 'openrouter' else {'name': name}, **given)
+  url, variable = SERVICES.get(name, ('', '')) if not given.get('url') else ('', '')  # the key of a variable goes to its own service alone
+  one = dict(ROUTER if name == 'openrouter' else {'name': name, 'url': url, 'key': {'env': variable}} if url else {'name': name}, **given)
   if not one.get('url'):
     raise Fault('needs a person', 'the service %s has no url in kits.openai.services' % name)
   return dict(one, url=one['url'].rstrip('/'), called='OpenRouter' if name == 'openrouter' else name)
@@ -94,6 +123,8 @@ def refusal(called, status, said, headers):
   """What an error means. A header names the end of a limit, in seconds from now or in milliseconds since the epoch."""
   after, reset = headers.get('Retry-After') or '', headers.get('X-RateLimit-Reset') or ''
   until = time.time() + int(after) if after.isdigit() else int(reset) / 1000 if reset.isdigit() else 0
+  if status == 400 and re.search(r'(invalid|incorrect|pass a valid) api key', said, re.I):
+    status = 401  # some services say it so
   kind = 'too long' if LONG.search(said) else 'limit' if until else STATUS.get(status, 'refused')
   return Fault(kind, '%s%s (%s)%s' % (HINTS.get(status, '%s') % (called if status in HINTS else ''), said.strip()[:500], status, SIGN * (status == 401 and called == 'OpenRouter')), until)
 
@@ -123,7 +154,7 @@ def secret(service, say=None):
       with open(os.path.expanduser(place['file'])) as file:
         found = file.read()
   if not found.strip():
-    raise Fault('needs a person', 'no key of %s%s%s' % (service['called'], '' if place is ROUTER['key'] else ' in ' + json.dumps(place), SIGN * (service['name'] == 'openrouter')))
+    raise Fault('needs a person', 'no key of %s%s%s' % (service['called'], '' if place is ROUTER['key'] else ' in the variable ' + place['env'] if 'env' in place else ' in ' + json.dumps(place), SIGN * (service['name'] == 'openrouter')))
   return found.strip()
 
 
@@ -333,13 +364,21 @@ def kept_in(service):
   return os.path.join(STATE, re.sub(r'\W', '_', service['name']) + '.json')
 
 
+def most_of(one):
+  """How much a model reads, by the word that its service has for it. Hugging Face names several hosts, and any of them can answer."""
+  hosts = [host['context_length'] for host in one.get('providers') or [] if isinstance(host, dict) and host.get('context_length')]
+  words = 'context_length', 'max_model_len', 'context_window', 'max_context_length', 'context_size'
+  return next((one[word] for word in words if one.get(word)), None) or (one.get('meta') or {}).get('n_ctx') or min(hosts, default=None)
+
+
 def known(service, heads, most=60):
   """The models of a service with the window of each, as they were at most a day ago."""
   path, url = kept_in(service), service['url']
   if os.path.exists(path) and time.time() - os.path.getmtime(path) < 86400 and load(path):
     return load(path)
   with opened(urllib.request.Request(url + '/models', headers=heads), most) as answer:
-    models = {one['id']: one.get('context_length') or one.get('max_model_len') or (one.get('meta') or {}).get('n_ctx') for one in json.load(answer)['data'] or []}
+    said = json.load(answer)
+  models = {re.sub('^models/', '', one['id']): most_of(one) for one in (said if isinstance(said, list) else said['data'] or [])}
   tidy(lambda: save(path, models))
   for one in os.scandir(THOUGHTS) if os.path.isdir(THOUGHTS) else ():  # once a day, what a month did not renew goes
     if time.time() - one.stat().st_mtime > 30 * 86400:
@@ -397,7 +436,7 @@ def listed(words):
 
 def nobody(settings, bare):
   ports = ', '.join(map(str, settings.get('local', PORTS)))
-  return '%s on this machine has no model yet, so get one there' % listed(bare) if bare else 'no server of models answers on this machine at %s. Start Ollama, LM Studio or llama.cpp, or name its port in kits.openai.local' % ports if ports else 'kits.openai.local names no port to look at'
+  return '%s on this machine has no model yet, so get one there' % listed(bare) if bare else 'no server answers on this machine. Start Ollama, LM Studio or llama.cpp. Looked for at %s, as kits.openai.local says' % ports if ports else 'kits.openai.local names no port to look at'
 
 
 def ready(name, settings):
@@ -487,9 +526,8 @@ def who():
     mine = now if name == '*' else {name: now[name]} if name in now else {}
     told[model] = {'who': '%s on this machine' % listed([*dict.fromkeys(one['kind'] for one in mine.values())]), 'why': None, 'has': {'local/' + one: at['reads'] for one, at in mine.items()} if name == '*' else {}} if mine else {
       'who': None, 'why': '%s, which has %s, does not answer now' % (off[name]['kind'], name) if name in off else '%s is no model of this machine. There are: %s' % (name, ', '.join(now)) if now and name != '*' else nobody(ask['settings'], bare)}
-  for model in ask['models']:
-    if model in told:
-      continue
+
+  def says(model):
     try:
       service = serves(model, ask['settings'])
       key, all_ = secret(service), {}
@@ -501,6 +539,11 @@ def who():
       told[model] = {'who': payer(service), 'why': None, 'has': {start + one: reads for one, reads in all_.items()} if model.endswith('*') else {}}
     except Fault as no:
       told[model] = {'who': None, 'why': no.args[1]}
+  work = [threading.Thread(target=says, args=(model,)) for model in ask['models'] if model not in told]
+  for one in work:
+    one.start()
+  for one in work:
+    one.join()
   print(json.dumps(told))
 
 

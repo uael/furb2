@@ -1,8 +1,15 @@
-about = "Any model of OpenRouter with your key there, each model that Ollama, LM Studio or llama.cpp has on this machine, and those of each other service that speaks as OpenAI does."
+about = "Any model of OpenRouter with your key there, each model that Ollama, LM Studio or llama.cpp has on this machine, and those of each other service that speaks as OpenAI does. Of Groq, Mistral, Gemini and some twenty more a key in the environment is enough."
 default = true  # whether each agent runs it from its start
 
 [provider]
-models = ["openrouter/*", "local/*"]
+models = [
+  "openrouter/*", "local/*",
+  # those that openai.py knows by a key in the environment
+  "openai/*", "gemini/*", "groq/*", "xai/*", "mistral/*", "deepseek/*", "together/*",
+  "moonshot/*", "zai/*", "huggingface/*", "xiaomi/*", "cerebras/*", "fireworks/*", "nvidia/*",
+  "deepinfra/*", "sambanova/*", "nebius/*", "novita/*", "siliconflow/*", "minimax/*", "vercel/*",
+  "baseten/*", "cohere/*", "perplexity/*", "ollama-cloud/*",
+]
 names = "services"  # each name in this setting is the start of more models, such as desk/*
 program = "openai.py"
 who = true  # `openai.py who` says whose key answers
@@ -11,7 +18,7 @@ efforts = { "*" = ["none", "minimal", "low", "medium", "high", "xhigh", "max"] }
 [settings.services]
 type = "list of tables"
 default = []
-about = "Services that speak as OpenAI does. A model of one is named by its name first, such as desk/qwen3. One named openrouter says where your key of OpenRouter stands, which is else the variable OPENROUTER_API_KEY. /openrouter signs you in there and writes it"
+about = "Services that speak as OpenAI does. A model of one is named by its name first, such as desk/qwen3. One with the name of a service that furb knows, such as groq, goes before that, with its key where you say. One named openrouter says where your key of OpenRouter stands, which is else the variable OPENROUTER_API_KEY. /openrouter signs you in there and writes it"
 
 [settings.services.fields]
 name = { type = "text", about = "What you call it, and what the names of its models begin with" }

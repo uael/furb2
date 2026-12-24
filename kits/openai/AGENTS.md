@@ -19,6 +19,14 @@ Servers on the machine of the person, as their own documents of December 2026 an
 
 OpenRouter signs a person in by PKCE at https://openrouter.ai/auth, as https://openrouter.ai/docs/guides/overview/auth/oauth says. A `callback_url` on `http://localhost:<any port>` works. Without one the page shows a code to copy, for a browser on another machine, and one `code_challenge` serves both pages.
 
+## Services that a key is enough for
+
+- `SERVICES` in openai.py holds the address and the variable of each, with the page that says so, and `models` of kit.toml names each one, since furb must know which kit answers. try.py compares the two. Each address was asked once with a false key and answered in the form of OpenAI. No true key was tried.
+- The docs of xAI name `api.grok.com` in December 2026, and `api.x.ai` still answers.
+- A key in a variable goes to the address of its own service alone: a service of the person with the same name and an address of his own does not get it.
+- He pays only for a model that somebody names. `who` asks such a service for its list of models, which is free, at most once a day.
+- xAI and Gemini answer a wrong key with 400 and not 401, so its words are read.
+
 ## The sign-in
 
 - `/openrouter` runs `openai.py sign_in`, which prints two addresses with one proof: one comes back to a port of the machine of furb, the other shows a code for a browser elsewhere. The address of a page that found nobody holds the code too, so it is taken in place of one (88, against a sign-in for each way, 40: he would have to know before which one he needs).

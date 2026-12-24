@@ -8,7 +8,7 @@ Run it with no argument. It also runs each case that a planted fault concerns on
 # when = "after"
 # reads = []
 # ///
-import base64, hashlib, http.server, json, os, stat, subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request
+import base64, hashlib, http.server, json, os, re, stat, subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ProcessPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -237,6 +237,7 @@ CASES = {
   'a cut before the text': (waited('left before', 'busy: '), [(200, {}, []), (200, {}, WHOLE)], {}),
   'a cut in the text': (waited('left before', 'cut: '), [(200, {}, called('{"program": "print(1')[:1]), (200, {}, WHOLE)], {}),
   'an error in the stream': (waited('busy', 'busy: '), [(200, {}, [{'error': {'code': 502, 'message': 'busy'}}]), (200, {}, WHOLE)], {}),
+  'a wrong key that is no 401': (refused('needs a person: OpenRouter refuses the key'), [(400, {}, 'Please pass a valid API key')], {}),
   'a wrong key': (refused('needs a person: OpenRouter refuses the key'), [(401, {}, [])], {}),
   'no credit': (refused('needs a person: OpenRouter has no credit'), [(402, {}, [])], {}),
   'no key': (refused('needs a person: no key of OpenRouter. /openrouter signs you in'), [], {'key': ''}),
@@ -260,12 +261,14 @@ CASES = {
   'a slow list of models': (soon, [(200, {}, WHOLE)], {'late': 6}),
   'an image': (sees(('tool', False), ('user', True)), [(200, {}, WHOLE)], {'history': SEEN}),
   'an image for Claude': (sees(('user', True)), [(200, {}, TEXT)], {'model': 'openrouter/anthropic/one', 'history': SEEN}),
+  'an image within a line': (sees(('user', True)), [(200, {}, TEXT)], {'model': 'openrouter/anthropic/one', 'history': HISTORY[:2] + [['told1', 'look ![a b.png](/home/ada/.local/state/furb/images/%s) now' % NAME]]}),
   'a model that sees no image': (sees(('tool', False)), [(404, {}, 'No endpoints found that support image input'), (200, {}, WHOLE)], {'history': SEEN}),
   'silence': (waited('said nothing for 1 seconds'), [(200, {}, [2] + WHOLE)], {'quiet': 1, 'stall': 9}),
   'a stall': (waited('said nothing for 2 seconds', 'hangs: '), [(200, {}, [4]), (200, {}, WHOLE)], {'quiet': 1, 'stall': 2}),
 }
 # A fault to plant: the case that must see it, what stands in the program, and what takes its place.
 PLANTED = {
+  'a wrong key that is no 401': ("|pass a valid) api key", ") api key"),
   'a result that it makes up': ("    if reply.over:", "    if False:"),
   'a result in a text': (r"(\1|\Z)", r"(\1)"),
   'an escape that is split': ("|\\\\u(?![dD][89abAB])", "|\\\\u"),
@@ -288,6 +291,7 @@ PLANTED = {
   'a slow list of models': ("work.join(1)", "work.join()"),
   'an image': ("      made += [{'role': role, 'content': looks}] * bool(looks)\n", ""),
   'an image for Claude': ("if looks else text})", "if None else text})"),
+  'an image within a line': (r'|!\[[^\n]', r'|^!\[[^\n]'),
   'a model that sees no image': ("        sight = False", "        calls = False"),
   'a stall': ("if reply.sent else 'hangs'", "if reply.sent else 'refused'"),
   'a cut in the text': ("      to_inbox(again=True)\n", "      pass\n"),
@@ -470,7 +474,7 @@ class Mine:
   """The machine of a person: the program with a state folder of its own, and a proxy that lets nothing pass."""
   def __init__(self, program, folder, *ports, services=()):
     self.program, self.folder, self.settings = program, folder, {'services': [*services], 'local': [*ports]}
-    self.env = dict(os.environ, XDG_STATE_HOME=folder, http_proxy='http://127.0.0.1:9', no_proxy='')
+    self.env = dict({name: value for name, value in os.environ.items() if not name.endswith(('_KEY', '_TOKEN'))}, XDG_STATE_HOME=folder, http_proxy='http://127.0.0.1:9', no_proxy='')
 
   def who(self, *models):
     began = time.time()
@@ -571,7 +575,7 @@ def starts_late(program, folder):
   """With no server ever seen here, the ask goes on by itself once he starts one."""
   port = off(serve('Ollama'))
   waits = right(Mine(program, folder, port).ask(then=lambda: serve('Ollama', port=port)))
-  assert waits[0].startswith('no network: no server of models answers on this machine at %d' % port), waits
+  assert waits[0].startswith('no network: no server answers on this machine. Start Ollama, LM Studio or llama.cpp. Looked for at %d,' % port), waits
 
 
 def his_own(program, folder):
@@ -582,7 +586,36 @@ def his_own(program, folder):
   assert code == 0 and lines[-1]['done']['who'].startswith('local at http') and [*it.who('local/*')[0]['has']] == ['local/qwen'], (lines, err)
 
 
-# What a model of his own machine must do, each with the faults to plant.
+def by_key(program, folder):
+  """A key in the environment is enough for a service that furb knows. Without it he reads which variable it wants, and nothing is asked."""
+  with open(program) as file:
+    text = file.read()
+  at, here = serve('groq', ('qwen',)), 'https://api.groq.com/openai/v1'
+  assert text.count(here) == 1, 'the address of Groq is another one'
+  with open(program, 'w') as file:
+    file.write(text.replace(here, 'http://127.0.0.1:%d/v1' % at.server_port))
+  it = Mine(program, folder)
+  assert it.who('groq/*') == [{'who': None, 'why': 'no key of groq in the variable GROQ_API_KEY'}] and not at.asked, it.who('groq/*')
+  it.env['GROQ_API_KEY'] = 'a key'
+  assert it.who('groq/*') == [{'who': 'your key of groq', 'why': None, 'has': {'groq/qwen': None}}], it.who('groq/*')
+  lines, code, err = it.ask('groq/qwen')
+  assert code == 0 and at.asked[-1][2] == 'Bearer a key' and lines[-1]['done']['who'] == 'your key of groq', (lines, err)
+  own = serve('desk', ('qwen',))
+  it.settings['services'] = [{'name': 'groq', 'url': 'http://127.0.0.1:%d/v1' % own.server_port}]
+  lines, code, err = it.ask('groq/qwen')
+  assert code == 0 and [one[2] for one in own.asked] == [None], ('the key of a variable went to another address', own.asked, err)
+
+
+def each_named(program, folder):
+  """Each service that the program knows is one that furb sends to it, and the other way round."""
+  with open(program) as file:
+    known = re.findall(r"(?m)^  '([\w-]+)': \('https://[^']+', '[A-Z_]+'\),  # \S", file.read())
+  with open(os.path.join(HERE, 'kit.toml')) as file:
+    named = re.findall(r'"([\w-]+)/\*"', file.read().partition('names =')[0])
+  assert len(known) > 20 and named == ['openrouter', 'local'] + known, (known, named)
+
+
+# What a model of his own machine, or of a service that a key is enough for, must do, each with the faults to plant.
 OWN = {
   by_itself: [("ProxyHandler({})", "ProxyHandler()"), ("ProxyHandler({}), Stays)", "ProxyHandler({}))"), (" if 'embed' not in one['id'].lower()", ""), ("one.join(max(0, until - time.time()))", "one.join()"), ("now.setdefault(name, one)", "now[name] = one")],
   none_here: [(" and one['url'] not in answered}", "}"), ("    tidy(lambda: save(path, dict(off, **now)))", "    pass")],
@@ -593,6 +626,8 @@ OWN = {
   no_such: [("if now else Fault(", "if None else Fault(")],
   comes_back: [("now.get(name) or off.get(name)", "now.get(name)")],
   starts_late: [("Fault('no network' if settings", "Fault('refused' if settings")],
+  by_key: [("if not given.get('url') else ('', '')", ""), ("'key': {'env': variable}} if url", "'key': None} if url")],
+  each_named: [("  'mistral': ", "  'mistrals': ")],
   his_own: [(" and not any(one.get('name') == 'local' and one.get('url') for one in settings['services'])", "")],
 }
 
