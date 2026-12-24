@@ -5,6 +5,7 @@ stdin: {"since": "09:00" or seconds, "everywhere": false, "work": [[who, [what, 
 import collections, datetime, json, os, pathlib, re, sqlite3, subprocess, sys, time
 
 MOST = 12
+KITS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 
 def moment(words, now):
@@ -135,10 +136,32 @@ def lasted(seconds):
 
 def count(n, one, many=None): return "%d %s" % (n, one if n == 1 else many or one + "s")
 
-def landed(place, since):
-  try: got = subprocess.run(["git", "-C", str(place), "log", "--since=@%d" % since, "--format=%s"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10)
+def git(place, *words):
+  """The lines that git says of a folder, none where it is in no repository."""
+  try: got = subprocess.run(["git", "-C", str(place), *words], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10)
   except (OSError, subprocess.TimeoutExpired): return []
   return got.stdout.splitlines() if not got.returncode else []
+
+def closes(own, work, waits, now):
+  """Whether a session can be closed, or what is still open, not committed, not pushed, or left on the disk by it."""
+  runs, born, place = [], now, home_of(own)
+  for log in own.glob("[!.]*/log"):
+    try:
+      db = opened(log)
+      born = min(born, db.execute("select min(at) from log").fetchone()[0] or now)
+      runs += [(at, first(said[2], 60)) for at, said in ((at, json.loads(said)) for at, said in db.execute("select at, said from call join entry on entry.row = call.row where kind = 'bash'")) if said[1] and KITS not in said[2]]  # what runs for a kit is no work of an agent, such as this look
+    except (OSError, ValueError, sqlite3.Error): pass  # what cannot be read is named below
+  changed, alone = [row[3:] for row in git(place, "status", "--porcelain")], git(place, "log", "--branches", "HEAD", "--not", "--remotes", "--since=@%d" % born, "--format=%h")
+  trees = [row[9:] for row in git(place, "worktree", "list", "--porcelain") if row[:9] == "worktree "][1:]
+  trees = [tree for tree in trees if os.path.exists(tree + "/.git") and os.stat(tree + "/.git").st_mtime >= born]
+  owed = sum(len(those) for _, those in work)
+  some = lambda those: ", ".join(those[:3]) + ", …" * (len(those) > 3)
+  left = [count(owed, "task") + " not answered yet"] * bool(owed) + [count(len(waits), "question") + " that waits for you"] * bool(waits)
+  left += ["%s at work, the oldest for %s: %s" % (count(len(runs), "command"), lasted(now - min(runs)[0]), min(runs)[1])] if runs else []
+  left += [count(len(changed), "file") + " not committed: " + some(changed)] * bool(changed) + [count(len(alone), "commit") + " not pushed" + ", and there is no remote" * (not git(place, "remote"))] * bool(alone)
+  left += [count(len(trees), "worktree") + " that it made: " + some(trees)] * bool(trees)
+  if left: return "**Before you close this session**: " + "; ".join(left) + "."
+  return "**This session can be closed**: nothing runs or waits" + (", and all is committed and pushed." if git(place, "rev-parse", "HEAD") else ".")
 
 def main():
   said = json.load(sys.stdin)
@@ -168,7 +191,7 @@ def main():
         last = max(one["done"][-1:] + [(at, "", text) for at, text in one["said"][-1:]], key=lambda x: x[0])
         rows.append((len(one["done"]) + len(one["said"]), who, one, last))
   rows.sort(key=lambda x: (-x[0], x[1]))
-  commits = [(place, landed(place, since)) for place in places if place.is_dir()]
+  commits = [(place, git(place, "log", "--since=@%d" % since, "--format=%s")) for place in places if place.is_dir()]
   commits = [(place, those) for place, those in commits if those]
   sums = [(sum(len(one["done"]) for _, _, one, _ in rows), "task ended", "tasks ended"), (sum(len(those) for _, those in commits), "commit", "commits"), (len(rows), "agent spoke", "agents spoke")]
   out = ["Since %s, %s: %s." % (datetime.datetime.fromtimestamp(since).strftime("%a %d %b %H:%M"), "in all sessions of this machine" if said.get("everywhere") else "in this session", ", ".join(count(*one) for one in sums if one[0]) or "nobody ended a task")]
@@ -180,6 +203,7 @@ def main():
   if len(rows) > MOST: out += ["", "%s did less: %s." % (count(len(rows) - MOST, "agent more", "agents more"), ", ".join(who for _, who, _, _ in rows[MOST:MOST + 8]) + " …" * (len(rows) > MOST + 8))]
   for place, those in sorted(commits, key=lambda x: -len(x[1]))[:3]: out += ["", "%s in %s, the last: %s" % (count(len(those), "commit"), place.name, first(those[0]))]
   if not rows and not waits and not commits and not work and not wish: out = ["Nothing ended and nobody spoke to you since %s." % datetime.datetime.fromtimestamp(since).strftime("%a %d %b %H:%M")]
+  if not said.get("everywhere"): out += ["", closes(own, work, waits, now)]
   if left: out += ["", "Not read: " + "; ".join(left[:3])]
   print("\n".join(out))
 

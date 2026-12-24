@@ -291,7 +291,7 @@ PLANTS = [
   ("the end of what a command left wakes the model", "(p if p.who else asks.get(p.id) or", "(asks.get(p.id) or"),
   ("the end of what a command left is told to nobody", "      if p.who: a.space.run(send, ", "      if False: a.space.run(send, "),
   ("a model is asked with the turns that it had before it forgot", "      same = _same()\n", "      same = len(asked) if asked and asked[0] is history[0] else 0\n"),
-  ("a command has no answer", '  if said or who[0] == "@": send("say", who, own, said or "done", failed)', '  if False: send("say", who, own, said or "done", failed)'),
+  ("a command has no answer", '  if said or "@" in who: send("say", who, own, said or "done", failed)', '  if False: send("say", who, own, said or "done", failed)'),
   ("a text made by hand has no base", " or _bases.get(key)", ""),
   ("a draft made with + forgets what it was made from", "Text.__add__ = lambda", "_no = lambda"),
   ("a draft made by hand takes what another program just brought", "if not own and program.get() in running and who", "if False and who"),

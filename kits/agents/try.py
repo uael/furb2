@@ -22,8 +22,8 @@ def log(home, session, agent, rows, folder="/work/one", born=0):
   put = lambda row, at, kind, key, said: db.execute("insert into log(row, cause, at, kind, key, said) values(?, 1, ?, ?, ?, ?)", (row, at, kind, key, json.dumps(said)))
   for n, (ago, kind, key, said) in enumerate(rows):
     put(10 * n + 10, NOW - 3600 * ago, kind, key, [kind, *said])
-    if kind == "ask" and key is None and "over" not in said: db.execute("insert into call(name, row) values(?, ?)", ("ask%d" % (10 * n + 10), 10 * n + 10))
-  put(10 * born + 5, 1, "created", "born", ["created", agent, "opus"])
+    if kind in ("ask", "bash") and key is None and "over" not in said: db.execute("insert into call(name, row) values(?, ?)", ("ask%d" % (10 * n + 10), 10 * n + 10))
+  put(10 * born + 5, NOW - 3600 * 900, "created", "born", ["created", agent, "opus"])
   db.execute("insert into life(one, base, chance, source, made, first) values(1, '', 1, ?, 'born', '[]')", ("main" if born else "",))
   db.commit(); db.close()
   os.utime(str(place / "log"), (NOW, NOW))  # a log that nobody wrote to since then is not opened
@@ -72,7 +72,7 @@ def stands(home, program):
   log(home, "s1", "main", [(30, "ask", None, ["room", "@people", "bool", "Shall the door be red?", []]), (.005, "say", None, ["command7", "@ada", "command7", "What /recap told before."])])
   given = {"work": [["smith", ["Paint the door\nred", "Hang the lamp"]], ["cook", ["Bake"]]]}
   code, said = recap(home, program, NOW - 60, wish={"words": "a red door", "state": "done", "with": "", "result": "Go and see it."}, **given)
-  if code or said != "Since Thu 24 Dec 11:59, in this session: nobody ended a task.\n\n**You asked last**: a red door\n\nIt is done. Go and see it.\n\n**Waits for you**\n- main, for 30 h 00 min: Shall the door be red?\n\n| Who | In work |\n| --- | --- |\n| smith | Paint the door; Hang the lamp |\n| cook | Bake |\n": return "it says %s %s" % (code, said)
+  if code or said != "Since Thu 24 Dec 11:59, in this session: nobody ended a task.\n\n**You asked last**: a red door\n\nIt is done. Go and see it.\n\n**Waits for you**\n- main, for 30 h 00 min: Shall the door be red?\n\n| Who | In work |\n| --- | --- |\n| smith | Paint the door; Hang the lamp |\n| cook | Bake |\n\n**Before you close this session**: 3 tasks not answered yet; 1 question that waits for you.\n": return "it says %s %s" % (code, said)
   return lacks(recap(home, program, "1h", wish={"words": "a red door", "state": "open", "with": "smith, cook", "result": ""})[1], "It is open, with smith, cook.")
 
 def whose(home, program):
@@ -90,14 +90,31 @@ def quiet(home, program):
   """With nothing to tell it says so."""
   log(home, "s1", "main", ended(9, "ask1", "Dig the well", "It is dug.", who="kid"))
   code, said = recap(home, program, "1h")
-  if code or said != "Nothing ended and nobody spoke to you since Thu 24 Dec 11:00.\n": return "it says %s %r" % (code, said)
+  if code or said != "Nothing ended and nobody spoke to you since Thu 24 Dec 11:00.\n\n**This session can be closed**: nothing runs or waits.\n": return "it says %s %r" % (code, said)
+
+def commit(place, hours, title, then="true"):
+  """A commit of so many hours ago, and a command behind it."""
+  place.mkdir(exist_ok=True)
+  env = dict({name: value for name, value in os.environ.items() if not name.startswith("GIT_")}, GIT_COMMITTER_DATE="@%d +0000" % (NOW - 3600 * hours), GIT_AUTHOR_DATE="@%d +0000" % (NOW - 3600 * hours))
+  subprocess.run("git init -q . 2> /dev/null; git -c user.name=a -c user.email=a@b -c core.hooksPath=/dev/null commit -q --allow-empty -m '%s' && %s" % (title, then), shell=True, cwd=str(place), env=env, check=True)
+
+def closed(home, program):
+  """Whether the session can be closed: yes only when nothing runs or waits and all that it made stands elsewhere too. What runs for a kit, a commit from before it and a worktree that is older hold nothing open."""
+  place = home.parent / "shop"
+  commit(place, 2000, "Dig", "git branch old && git worktree add -q ../older old && touch -t 202001010000 ../older/.git")
+  log(home, "s1", "main", [(1, "say", None, ["room", "", "", "All is well."]), (3, "bash", None, [None, "watch the shop"]), (3, "bash", None, ["ask1", "python3 %s/team.py" % program.parent])], folder=str(place))
+  if bad := lacks(recap(home, program, "3h")[1], "**This session can be closed**: nothing runs or waits, and all is committed and pushed."): return bad
+  commit(place, 1, "Paint", "git init -q --bare ../far && git remote add origin ../far && git push -q origin HEAD:main && git worktree add -q -b new ../newer"); commit(place, .5, "Hang", "echo red > door.txt")
+  log(home, "s1", "smith", [(2, "bash", None, ["ask1", "cargo test"])], folder=str(place))
+  code, said = recap(home, program, "3h")
+  if bad := lacks(said, "**Before you close this session**: 1 command at work, the oldest for 2 h 00 min: cargo test; 1 file not committed: door.txt; 1 commit not pushed; 1 worktree that it made: ", "/newer.\n") or holds(recap(home, program, "3h", everywhere=True)[1], "close"): return bad
+  subprocess.run(["git", "-C", str(place), "remote", "remove", "origin"], check=True)
+  return lacks(recap(home, program, "3h")[1], "2 commits not pushed, and there is no remote")
 
 def commits(home, program):
   """The commits of the folder since then, with the last one."""
-  place = home.parent / "shop"; place.mkdir()
-  for hours, title in ((9, "Dig"), (2, "Paint"), (1, "Hang the lamp")):
-    env = dict({name: value for name, value in os.environ.items() if not name.startswith("GIT_")}, GIT_COMMITTER_DATE="@%d +0000" % (NOW - 3600 * hours), GIT_AUTHOR_DATE="@%d +0000" % (NOW - 3600 * hours))
-    subprocess.run("git init -q . 2> /dev/null; git -c user.name=a -c user.email=a@b -c core.hooksPath=/dev/null commit -q --allow-empty -m '%s'" % title, shell=True, cwd=str(place), env=env, check=True)
+  place = home.parent / "shop"
+  for hours, title in ((9, "Dig"), (2, "Paint"), (1, "Hang the lamp")): commit(place, hours, title)
   log(home, "s1", "main", ended(1, "ask3", "Hang the lamp", "It hangs.", who="kid"), folder=str(place))
   return lacks(recap(home, program, "3h")[1], "1 task ended, 2 commits, 1 agent spoke.", "2 commits in shop, the last: Hang the lamp")
 
@@ -127,6 +144,7 @@ CASES = {
   whose: [("named.get(who, who[1])", "who[1]"), ("* (who[0] != own)", "* 0"), ('if said[2][:1] != "@" and hit', "if hit"), ('if said[1][:1] == "@" and hit', "if hit"), (" or how == \"in work\"", ""), ("text.lower() for word", "text for word"), ("next((row for row in text.splitlines() if hit(row)), text)", "text"), ('if key.split()[0] in ("ask", log.parent.name, name): continue', "if 0: continue")],
   quiet: [("if not rows and not waits and not commits and not work and not wish: out", "if False: out")],
   commits: [('"--since=@%d" % since', '"--all"')],
+  closed: [(" and KITS not in said[2]", ""), ("if said[1] and KITS", "if KITS"), ('"--since=@%d" % born, ', ""), (".st_mtime >= born", ".st_mtime >= 0"), ('"--not", "--remotes", ', ""), ("  if left: return", "  if 0: return"), ('  if not said.get("everywhere"): out +=', "  if 1: out +="), ('", and there is no remote"', '""')],
   moments: [("days=7 if named else 1", "days=1"), ("and not any(word in DAYS for word in words): return None", "and False: return None")],
 }
 

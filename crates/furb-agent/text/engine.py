@@ -779,7 +779,7 @@ def _clear(p, value):
   """An answer with no name stands for the ask of its turn. Another agent asked in that very turn too and wants a value of this kind: then nobody can tell which one is meant. An answer cannot be taken back, and one that went to the wrong ask ended a watch of a day 21 hours early. Nor can a Refused, and three of four agents of a small model gave up a feature so in 40 s since it was large, so a person gets it the second time."""
   if isinstance(value, Refused) and p.asker[:1] == "@" and program.get()[:5] == "reply" and not hasattr(p, "gave"):
     p.gave, names["kept"] = True, value
-    raise Refused(f"this would end {p.id}, and nobody goes on with it. That it is large, or that a plan of it waits for a yes, blocks nothing: do it now, part by part, and answer once it is done. When something outside of you does block it, answer(kept) ends it")
+    raise Refused(f"this would end {p.id}, and nobody goes on with it. That it is large, or that you wait for a yes to begin it, blocks nothing: do it now, part by part, and answer once it is done. When something outside of you does block it, answer(kept) ends it")
   at, came = next((n for n, t in enumerate(history) if t[0] == program.get()), 0) if program.get()[:5] == "reply" else 0, set()
   while at and not history[at := at - 1][0].startswith(("reply", "first_programs")): came.add(history[at][0])
   if both := [a.id for a in asks.values() if a.id in came and a is not p and a.asker != me.name and fits(value, a.answer_type)]:

@@ -17,7 +17,7 @@ With many agents at work a command that needs a place waits 5 to 15 minutes. The
 |---|---|
 | Scenes and planted faults of a kit, on the real folder or a copy | `uv run -q --no-project -p 3.14 python -B xtask/check/kit.py kits/NAME`, and `--only "words of its name"` for one. All planted faults take 4 to 5 minutes at a load above 100: one scene first |
 | `commands.py`, `apart.py`, `names.py` | the same way |
-| A scenario of the window on your tree, three at most in one command | `uv run -q xtask/check/window.py NAME`, or `'NAME!'` for its planted fault, with `FURB` and `FURB_BIN` at the whole path of `target/ready/furb`. `--plant NAME` asks something else |
+| A scenario of the window on your tree, one for each command, since two wait for a place | `uv run -q xtask/check/window.py NAME`, or `'NAME!'` for its planted fault, with `FURB` and `FURB_BIN` at the whole path of `target/ready/furb`. `--plant NAME` asks something else |
 | Cases on the real program | `FURB=$PWD/target/ready/furb python3 xtask/check/breaks.py folders shrinks bare`, 30 s |
 | `try.py NAME` with one case and no `+` | each case as a command of its own, side by side, and the planted faults once before the landing. One that loads `window.py` runs by `uv run -q` |
 
@@ -29,7 +29,7 @@ With many agents at work a command that needs a place waits 5 to 15 minutes. The
 - A hook that raises breaks no scene by itself: it writes into the inbox. So a scene also looks for `Error` in `w.furb.history + w.furb.inbox`.
 - It plays few kits. For what an agent is told at a look, a start or a compaction, play `breaks.py folders`, `shrinks` and `bare`, which have all of them.
 - A name that you bind on a `Walk` can be one of its own, such as `ran`, `asked`, `said` or `open`: `git grep -n 'self.NAME' -- xtask/check/orders.py`.
-- Name its ask high, such as `ask99`, and give a setting of another kit by hand only when you must.
+- Name its ask high, such as `ask99`, and give a setting of another kit by hand only when you must: a new setting of a kit then breaks there, so `git grep '"most": 6' -- 'kits/*/check.py'` before you land one. One of the kit itself: `w.kits[NAME][2] = {**w.kits[NAME][2], "lead": 0}; w.step("kit", *w.kits[NAME])`. A plain `Walk` has no `settle()`: the checks that call it brought their own.
 - An ask that comes while a reply is open stands in the inbox: give one more reply before you judge what a copy or a compaction keeps. A person who speaks then gets a reply of his own beside it, and the program that you give goes to the last of them. A reply that ran nothing yet is asked anew by his words, so to give a program while a look is under way let an agent speak, by a name without `@`.
 - To play a going back give `w.step("back", ..)` the marks by hand, and `w.open.clear()` right before it, also before the second one: calls that the walk still holds open are red as `calls: ..`. An event that falls in between, such as `rest`, comes by a `w.step()` after the first answer that you give.
 - What a kit does at rest comes after the agent has answered: give a program that ends with `say()`, then `w.step("tick")`. While words of a person wait, nothing rests.
@@ -63,3 +63,5 @@ With many agents at work a command that needs a place waits 5 to 15 minutes. The
 - One that plants by `replace` changes nothing once that text was written anew, and then says that the fault was not seen: look for its old words in the program first.
 - Two ways that mend one fault hide the planted fault of each other: assert what a person sees in between too. One case alone plays none, so a planted fault is seen only after a run with two cases.
 - A def that you put before another by `replace("def x(", ..)` lands between it and its decorator. Put it before the line of the decorator.
+- A second `def` with the name of a scene that stands further down replaces it in `check.py`: both titles then play the later one, all scenes hold, and only the planted fault that no scene sees shows it. Search `def NAME(` before you name one.
+- `Walk(texts, [..], starts="main")` begins an agent by the programs of a real one, so give no `created` step after it. The end of such a program is `w.give(name, [code, 0])`, where a reply takes `[code, tokens]`. Without `starts` the list `_START` is empty, and nothing of a beginning is judged.

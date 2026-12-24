@@ -92,7 +92,7 @@ async def cost():
   return {one["name"]: one["spent"] for one in await agents(ended=True)}
 
 async def recap(since="", everywhere=False) -> str:
-  """Where things stand, for a person who asks or comes back, in a few rows and with no model: what came of his last wish, what waits for him, what each agent has in work, what ended, and the commits. since is 2h, 09:00, yesterday or "monday 18:00", and without it the last time that he asked. everywhere=True takes all sessions of this machine. Any other words, as recap("red door"), say who has that work in whichever session and since when, or what came of it."""
+  """Where things stand, for a person who asks, comes back, or wonders if the session can be closed: what came of his last wish, what waits for him, what each agent has in work, what ended, the commits, and what is still open. since is 2h, 09:00, yesterday or "monday 18:00", and without it the last time that he asked. everywhere=True takes all sessions of this machine. Any other words, as recap("red door"), say who has that work in whichever session and since when, or what came of it."""
   who, asked, now = getattr(asking.get(), "who", ""), vars(me).setdefault("recapped", {}), loop().time()
   given = {"since": since or asked.get(who) or "today", "everywhere": everywhere}
   if not everywhere: given |= {"work": await _in_work(), "wish": _last_wish(who)}
