@@ -7,6 +7,7 @@
 - A fault that you see becomes a flow that fails, and lands with its line of `docs/stories.toml` before the repair. Play it outside of the tree first: `eye.py flow PATH.toml out=FOLDER`, and look once at the image of each stand-in: a control held for hours on a script that had stopped at its first line.
 - A press goes to the first place of its words, so name the neighbor too: `press=Python +⌃R`. `until=` also finds its words in the program on the screen, so a script writes them in two parts: `say("Two " + "doors")`.
 - The last program of a script runs again at each later reply: end it with `---` and `pass`. A finished program folds into one row: press that row first.
+- Two programs with no word between them fold into one row as soon as the later one ended, so a press on the first held in four plays and missed in the fifth. Let the last program of the script end with a `say()`, and wait for its words before the press.
 - A flow keeps off each kit whose program reaches outside, so one that needs such a kit proves nothing.
 - `did not come in 12 s` on a busy machine speaks of the bound: play it again alone.
 
