@@ -8,7 +8,7 @@ The control plants such a name at the end of each file that has one before it, a
 # when = "commit"
 # reads = ["crates/furb-window/widgets", "kits/*/*.py"]
 # ///
-import ast, pathlib, sys
+import ast, functools, pathlib, sys
 
 folder = pathlib.Path(__file__).resolve().parents[2] / "crates/furb-window/widgets"
 FIRST = ["window.py", "widgets.py"]  # the doors, then the page. The others run after these, by name
@@ -19,6 +19,11 @@ def bound(row):
   """The names that a statement of a file gives a value."""
   if isinstance(row, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)): return {row.name}
   return {one.id for one in ast.walk(row) if isinstance(one, ast.Name) and isinstance(one.ctx, ast.Store)} if isinstance(row, (ast.Assign, ast.AnnAssign)) else set()
+
+@functools.cache
+def rows(text):
+  """Each statement at the top of a file: its line, the names that it binds, and those that it reads as the file runs. Kept, since each planted name asks all files again."""
+  return [(row.lineno, sorted(bound(row) - {"_"}), set() if isinstance(row, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) else {one.id for one in ast.walk(row) if isinstance(one, ast.Name) and isinstance(one.ctx, ast.Load)}) for row in ast.parse(text).body]
 
 def twice(where, text):
   """Each name that a file binds again though nothing at its top used the first: only the later one is there when a def runs. What a comprehension names is its own."""
@@ -38,11 +43,11 @@ def taken(texts):
   held, found = {}, []
   for name, text in texts.items():
     mine, read = {}, set()
-    for row in ast.parse(text).body:
-      for one in sorted(bound(row) - {"_"}):
-        if one in held and one not in mine and one not in read and not (held[one] == FIRST[0] and one in OURS): found.append(f"FAULT crates/furb-window/widgets/{name}:{row.lineno} takes the name {one} of crates/furb-window/widgets/{held[one]}, and nothing said so")
+    for line, binds, loads in rows(text):
+      for one in binds:
+        if one in held and one not in mine and one not in read and not (held[one] == FIRST[0] and one in OURS): found.append(f"FAULT crates/furb-window/widgets/{name}:{line} takes the name {one} of crates/furb-window/widgets/{held[one]}, and nothing said so")
         mine[one] = name
-      if not isinstance(row, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)): read |= {one.id for one in ast.walk(row) if isinstance(one, ast.Name) and isinstance(one.ctx, ast.Load)}
+      read |= loads
     held |= mine
   return found
 
