@@ -3,6 +3,7 @@
 use crate::{Call, Log, Open, Rest, Result, Step, calls::settle, life, words};
 use furb_machine::files::digest;
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
+use serde_json::Value;
 
 /// A text longer than this stands once, by its digest.
 const LONG: usize = 4096;
@@ -44,6 +45,11 @@ pub(crate) fn record<'a>(log: &mut Log, step: &Step, calls: impl Iterator<Item =
   let mut open = Vec::new();
   for (Call { said, line }, place) in calls.zip(row + 1..) {
     put(&to, &Line { row: place, cause: row, at, key: None, said, undone: None, asked_at: line })?;
+    // What a hook refuses is stopped in the step that asked for it, so it is over here already, and no start after a kill finds it.
+    if kind(said) == "stop" && let Ok((_, _, name)) = serde_json::from_str::<(Value, Value, String)>(said) && open.iter().any(|one: &Open| one.name == name) {
+      settle(&to, &name)?;
+      open.retain(|one| one.name != name);
+    }
     if asks(kind(said)) {
       let name = format!("{}{place}", kind(said));
       to.prepare_cached("insert into call(name, row) values(?, ?)")?.execute(params![name, place])?;

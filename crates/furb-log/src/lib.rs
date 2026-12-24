@@ -328,7 +328,8 @@ impl Log {
   /// Keeps an event and the calls that it caused in one transaction, and gives the calls that something outside must now do.
   ///
   /// The event takes the row of `step`, and its calls take the rows after it, in their order. Each of `calls` is a JSON array that begins
-  /// with its kind. The calls that the event settles end with it, and the agent knows the files that it brings.
+  /// with its kind. The calls that the event settles end with it, and the agent knows the files that it brings. A call that a later one of the
+  /// same step stops is over, and nobody gets it to do.
   ///
   /// A kill takes nothing of it once this returned, and a loss of power can until [`Log::sync`]. So nothing may do a call or tell of the event
   /// before that, and whatever happens outside has its reason in the log.
