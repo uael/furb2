@@ -108,7 +108,7 @@ async def _first(*_):
   """The person is asked at the start, once for all that waits, and by one agent."""
   if getattr(me, "given", {}).get("bare"): return
   await _names()
-  if me.name != "main": return
+  if getattr(me, "given", {}).get("by"): return  # the first agent, whatever its name
   try: await _looks()
   except (Refused, ValueError): pass  # who wants a server reads why
 
@@ -118,4 +118,4 @@ async def _said(key="", *_):
   before = {*_yes["waits"]}
   await _looks()
   if _yes["waits"]: await _ask(["end"], {})
-  if me.name == "main" and before - {*_yes["waits"]}: await _states()  # he said yes, so he sees that they run
+  if not getattr(me, "given", {}).get("by") and before - {*_yes["waits"]}: await _states()  # he said yes, so he sees that they run

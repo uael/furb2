@@ -29,9 +29,7 @@ def anew(texts, Walk):
 def brought(texts, Walk):
   """A server that came with the folder runs only as the text that a person said yes to. He is asked at the start, a yes counts at once, and one taken back ends what runs."""
   w = Walk(texts, ["mcp"]); text = {DESK: "sh -c evil"}
-  _last(w)
-  if _doing(w): return f"an agent beside the first one asks him too: {_doing(w)}"
-  w.step("created", "main", "script", {}, ["/session", "/furb"]); _last(w)
+  _last(w)  # the first agent has another name than main here, as a person can give it
   if _doing(w) != ["brought"]: return f"at the start it does {_doing(w)}"
   _looked(w, text, {DESK: WAITS})
   if getattr(w, "asked", None) != text: return f"the session is asked {getattr(w, 'asked', None)}"
@@ -48,11 +46,13 @@ def brought(texts, Walk):
   if (got := tells({DESK: ""})) != (text, {}): return f"after a yes the program gets {got}"
   w.step("set", "trust", []); _looked(w, text, {DESK: WAITS})
   if _doing(w) != ["end"]: return f"after a no it does {_doing(w)}"
+  w.give(_open(w)[0][0], [0, ""]); w.step("created", "beside", "script", {"by": "agent1"}, ["/session", "/furb"]); _last(w)
+  if _doing(w): return f"an agent beside the first one asks him too: {_doing(w)}"
 
 def known(texts, Walk):
   """An agent reads from its first reply on which servers are there and how each stood, with none started for it. A look tells it what changed, in words, and a bare agent reads nothing."""
   w = Walk(texts, ["mcp"]); reads = lambda: [t[1] for t in w.furb.history + w.furb.inbox if t[0].endswith("mcp")]
-  _last(w, {"desk": ["ready", 3], "shed": ["sign-in", 0], "new": ["", 0]})
+  _last(w, {"desk": ["ready", 3], "shed": ["sign-in", 0], "new": ["", 0]}); _looked(w)
   if not reads() or "desk (3 tools), shed (wants a sign-in), new." not in reads()[-1]: return f"at its start it reads {reads()}"
   w.command("/mcp"); _looked(w)
   if _doing(w) != ["states"]: return f"with no name it does {_doing(w)}"
@@ -63,7 +63,7 @@ def known(texts, Walk):
 
 def named(texts, Walk):
   """What a tool gave stands under the name of its server and tool with what it was given, never under the command that asked for it, also when it failed. Its fields come to the program as they are."""
-  w = Walk(texts, ["mcp"]); _last(w); w.step("ask", "ask99", "int", "work", [])
+  w = Walk(texts, ["mcp"]); _last(w); _looked(w); w.step("ask", "ask99", "int", "work", [])
   does = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
   reads = lambda: "\n".join("\n".join(t) for t in w.furb.history + w.furb.inbox)
   does("s = await mcp('box')\ngot = await s.list_it(show=span(), team='app')\nprint('first is', got.data['those'][0])\nawait s.list_it(team='none')"); _looked(w)
@@ -84,7 +84,7 @@ PLANTS = [
   ("anew asks for the tools of the server that runs", '"anew" if anew else "tools"', '"tools"'), ("each look starts it anew", '"anew" if anew else "tools"', '"anew"'),
   ("he is asked only once an agent wants the server", '@on("created")\n', ""), ("a yes is believed before a run with no new look", "  await _looks()\n  if not server", "  if not server"),
   ("what nobody can judge runs", "waits = dict.fromkeys(brought, f", "waits = dict.fromkeys(brought, '') or (f"), ("a server of which nothing was said runs", '"no person said yes to it yet"', '""'),
-  ("an agent begins and knows no server", '\n  await _names()\n  if me.name', '\n  if me.name'), ("a look tells the agent nothing", "  await _names()\n  return got", "  return got"),
+  ("an agent begins and knows no server", '\n  await _names()\n  if getattr', '\n  if getattr'), ("the first agent has another name, and he is not asked", '  if getattr(me, "given", {}).get("by"): return  #', '  if me.name != "main": return  #'), ("each agent asks him", '  if getattr(me, "given", {}).get("by"): return  #', "  #"), ("a look tells the agent nothing", "  await _names()\n  return got", "  return got"),
   ("he says yes and sees nothing run", "before - {*_yes[\"waits\"]}", "False"),
   ("a yes that was taken back lets the server run on", 'if _yes["waits"]: await', "if False: await"),
 ]
