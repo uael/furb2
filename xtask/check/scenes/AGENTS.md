@@ -18,3 +18,5 @@ What each check needs that opens a window, also one outside of this folder. All 
 - Scraps on the screen of a check, such as `;176m` or a word in the wrong row, are first a fault of the check: count the bytes that were read and those that were drawn. A film that ended in the middle of a frame dropped 1 KB to 7 KB of it for months, and each flow with a press began one.
 - When a flow says that its goal was not reached, `uv run -q --no-project xtask/check/eye.py flow NAME out=FOLDER` shows the step that broke.
 - An `until=` of a flow waits 12 s at most. What comes later, as a word that shows after 20 s, gets a `wait=10` or two before it.
+- A file here holds `WORDS`, `PLANT` and one function of its own name. One that lacks a name stops each scene with a `KeyError`, since all of them are read first.
+- To see what a trial of a newer build says, start furb with `FURB_TRIAL=<a new folder>` and a `stdin` that stays open: with `/dev/null` it takes the terminal for gone and ends with 0 before it showed anything, which looks like a trial that held.

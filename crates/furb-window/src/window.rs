@@ -211,6 +211,8 @@ struct Window<'a> {
   /// The text of each kit that was cut. It stays out until it has another text.
   shut: BTreeMap<String, String>,
   goes: Goes,
+  /// The widgets of furb from before they changed, and since when they are gone.
+  before: Option<(f64, String)>,
   /// What a widget asked last that the window could not do.
   wrong: String,
   /// The kits that the agents of this session took by themselves.
@@ -316,7 +318,7 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let mut window = Window {
     here, interpreter, sandbox, texts: all, config, page, parts: parts.to_owned(), memory, stamps, term, editor: None, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0,
     next, faults: 0, failed: 0.0, held: None, presses: (0, (0, 0), 0.0), pointer: Pointer::default(), paper: None, later: None, news: None, redraw: false, picture: 0.0, slot, others, sent,
-    shut: BTreeMap::new(), goes: Goes::On, wrong: String::new(), taken, programs: BTreeMap::new(), hands: Hands::Free, touched: 0.0, program, build, shipped, stands, tried: None, proves: String::new(), newer: Newer::Out,
+    shut: BTreeMap::new(), goes: Goes::On, before: None, wrong: String::new(), taken, programs: BTreeMap::new(), hands: Hands::Free, touched: 0.0, program, build, shipped, stands, tried: None, proves: String::new(), newer: Newer::Out,
   };
   let done = window.begin(&to_raw_value(&old)?, made).and_then(|()| window.live()).and_then(|()| window.leaves());
   window.keep(f64::INFINITY)?;
@@ -779,6 +781,11 @@ impl Window<'_> {
       self.leaves()?;
       return self.again("");
     }
+    if let Some((_, own)) = old.kits.get("furb").filter(|own| self.texts.kits.get("furb") != Some(own)) {
+      // A save can come in two parts, so of changes in a row the text before the first one counts.
+      let older = self.before.take().filter(|(since, _)| now - since < CALM).map_or_else(|| own.clone(), |(_, code)| code);
+      self.before = Some((now, older));
+    }
     for (name, (at, code)) in self.texts.kits.iter().filter(|(name, kit)| old.kits.get(*name) != Some(kit)) {
       self.next.add(&("kit", name, code, at))?;
     }
@@ -863,6 +870,12 @@ impl Window<'_> {
       self.shut.insert(guilty.clone(), code.clone());
       self.faults = 0;
       return self.again(&format!("window.py of {guilty} computed too long, so it is off until its text changes: {why}"));
+    }
+    // Without its own widgets a window shows nothing, so they are not shut: those from before come back.
+    if let Some((_, code)) = self.before.take().filter(|(since, _)| self.failed - since < CALM) && let Some((_, own)) = self.texts.kits.get_mut("furb") {
+      *own = code;
+      self.faults = 0;
+      return self.again(&format!("the widgets of furb computed too long, so those from before stand until a file of them changes: {}", why.lines().last().unwrap_or_default()));
     }
     if self.here.trial {
       return Err(Fault(why.lines().last().unwrap_or_default().to_owned()));
