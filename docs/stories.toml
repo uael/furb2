@@ -482,6 +482,44 @@ lines = [
 ]
 
 [[story]]
+name = "first-page"
+when = "now"
+ruled = 2026-12-23
+wants = "Somebody who opens the page of furb knows within a minute what it gives him, believes it, and has it at work a few minutes later."
+way = [
+  "He reads the first lines and sees a short film of one real task.",
+  "He looks at what was measured and where furb was worse.",
+  "He copies one line, starts furb, and his first message is answered.",
+]
+lines = [
+  { says = "The README says in its first lines why furb and not another, with images and a short film of the window. They are made anew by themselves after a landing that changed how it looks, once a week at most, and no landing waits for them.", at = "docs" },
+  { says = "The README says that furb asks for no approval, by design, and that a container is the way to be safe.", at = "docs" },
+  { says = "The README reads as written by a person with care, with no sentence that would stand in any other project.", at = "docs" },
+  { says = "The mark of furb reads at the size of an icon. It is black and white, of pixels or of one letter drawn as by a calligrapher, and plays on the ouroboros, as modern as the marks of Pi and fx.", at = "docs" },
+  { says = "The film of the first page shows a finished window at the full sharpness of the screen, and stands well on a light and on a dark page.", at = "docs" },
+  { says = "What was measured stands there as charts that can be read on a light and a dark page and on a phone, and each number in them comes from the recorded runs.", run = "pages", at = "docs" },
+  { says = "Each setting, command and link that a page names exists in the furb of now.", run = "pages", at = "docs" },
+  { says = "On a machine with no python3 his first message is answered, or the installer says before it what is missing and how he gets it.", at = "xtask/dist.py" },
+]
+
+[[story]]
+name = "newest-models"
+when = "now"
+ruled = 2026-12-23
+wants = "With the newest model of each maker furb is at least as good as the harness of that maker, so I lose nothing when I stay here."
+way = [
+  "He takes Opus, Sonnet or Astra.",
+  "He gives furb and the harness of the maker the same task.",
+  "He compares what was solved, what it cost and how long it took.",
+]
+lines = [
+  { says = "It solves as many real tasks as Claude Code and Pi, with fewer tokens.", run = "cheaper", at = "xtask/bench" },
+  { says = "With Opus, Sonnet and Astra each it solves at least as many tasks as the harness of their maker and as Pi, for less money and in no more time.", at = "xtask/bench" },
+  { says = "The first page shows the newest models alone, each beside the harness of its maker, also where furb is worse.", at = "docs" },
+  { says = "A long reply or a long test does not make him pay for the whole past again.", at = "kits/claude" },
+]
+
+[[story]]
 name = "first-minutes"
 when = "next"
 ruled = 2026-12-23
@@ -839,7 +877,6 @@ way = [
   "He looks at what the day has cost, and by what.",
 ]
 lines = [
-  { says = "It solves as many real tasks as Claude Code and Pi, with fewer tokens.", run = "cheaper", at = "xtask/bench" },
   { says = "A table sets it beside the first furb, Claude Code, Pi, opencode 2, goose, oppi, fx, Hermes and Bionic on the same real tasks, and says where it loses.", at = "xtask/bench" },
   { says = "What was read is not paid again.", run = "cached", at = "kits/claude" },
   { says = "What stands before the first word is small, and no useful power is cut for that.", run = "small-text", at = "crates/furb-agent/text" },
@@ -915,7 +952,7 @@ lines = [
   { says = "He tries one change of his window after another, then finds them all in one list with what each changed, and keeps, drops or alters each before it goes to others.", at = "crates/furb-window/widgets" },
   { says = "In any project, with no copy of the repository of furb, an agent makes a kit such as a list of tasks, he tries it in his session, and one call brings it to all of his sessions.", run = "flows:kit-made", at = "kits" },
   { says = "A kit that an agent makes from a script or a skill of his is tried before others get it.", run = "paid: ready:wraps", at = "kits" },
-  { says = "A kit that an agent makes looks as if furb had brought it.", at = "kits" },
+  { says = "A kit that an agent makes looks as if furb had brought it.", run = "window:made_kit", at = "kits" },
 ]
 
 [[story]]
@@ -1156,17 +1193,12 @@ way = [
   "He builds something of his own on it.",
 ]
 lines = [
-  { says = "The README says in its first lines why furb and not another, with images and a short film of the window. They are made anew by themselves after a landing that changed how it looks, once a day at most, and no landing waits for them.", at = "docs" },
   { says = "The window works as one quiet column of words, with no color and no motion.", at = "crates/furb-window/widgets" },
   { says = "He opens a session from Rust, Python or TypeScript in a few lines.", at = "crates" },
   { says = "He gives a session to others as one file for a browser with nothing secret in it, and they can prove that it is true.", at = "crates/furb-log" },
   { says = "A kit of the first release goes on working in later ones.", run = "older", at = "kits" },
   { says = "What is called ready has a proof for each criterion that costs nothing.", at = "xtask/check" },
-  { says = "The README says that furb asks for no approval, by design, and that a container is the way to be safe.", at = "docs" },
-  { says = "The README reads as written by a person with care, with no sentence that would stand in any other project.", at = "docs" },
-  { says = "The mark of furb reads at the size of an icon. It is black and white, of pixels or of one letter drawn as by a calligrapher, and plays on the ouroboros, as modern as the marks of Pi and fx.", at = "docs" },
   { says = "furb without its window is as finished as its window: help, lists and errors stand in columns with quiet color.", at = "crates/furb" },
-  { says = "The film of the first page shows a finished window at the full sharpness of the screen, and stands well on a light and on a dark page.", at = "docs" },
   { says = "Help, lists and errors come plain through a pipe, with no sign of color.", at = "crates/furb" },
 ]
 
