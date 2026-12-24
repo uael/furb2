@@ -130,7 +130,8 @@ def seeded(target, own, names):
   own.mkdir(exist_ok=True)
   for name in names:
     if (own / name).exists() or not (target / name).exists(): continue
-    subprocess.run(["cp", "-Rc" if sys.platform == "darwin" else "-R", str(target / name), str(own / f"{name}.new")], stderr=subprocess.DEVNULL)  # a build there may take a file away meanwhile
+    shutil.rmtree(own / f"{name}.new", ignore_errors=True)  # of a run that was killed
+    parts.cloned(target / name, own / f"{name}.new")
     for old in "incremental", "debug/incremental": shutil.rmtree(own / f"{name}.new" / old, ignore_errors=True)
     (own / f"{name}.new").rename(own / name)
 
