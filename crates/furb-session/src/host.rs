@@ -623,7 +623,7 @@ impl Host {
       }
       one.caller.from.as_mut().map(|from| from.insert(session.map_or(was, |session| session.id.to_string()), row));
     }
-    let sees = matches!(&asked, Ok(Asked { what: What::Look(_) | What::Paths { .. } | What::Show(..) | What::Agents | What::People | What::Context(_) | What::Past(..), .. }));
+    let sees = matches!(&asked, Ok(Asked { what: What::Look(_) | What::Paths { .. } | What::Show(..) | What::Agents | What::People | What::Context(_) | What::Past(..) | What::View { .. }, .. }));
     if sees && one.full() {
       one.held.push_str(line);
       return Ok(());
