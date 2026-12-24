@@ -1475,13 +1475,13 @@ def interrupt():
   if p := picked(): return copy(draft.text[p[0]:p[1]])
   if draft.text: keeps(draft.text); return leaves_by()
   if a := turned(): return refuse(a)
-  if now.quit > me.now: return quit()
+  if now.quit > me.now: return closes()  # the row at the foot said already that what runs goes on
   now.quit = me.now + 2
 
 @key("ctrl+d")
 def leave():
   if draft.text: return change(draft.caret, beside(draft.text, draft.caret, 1))
-  quit()
+  return quit()
 
 # What a press, a rest of the pointer and the second button do on each thing.
 
@@ -1688,8 +1688,19 @@ def back(one, why):
     now.shut = "".join((word() or [draft.text])[:2])  # its list would lie over the line that says why
 
 @command
-def quit():
+async def quit():
   """Close this window. The session goes on without it."""
+  busy = [*dict.fromkeys(a.agent for a in going())]
+  if busy and me.linked and me.may != "read":
+    one = len(busy) == 1
+    ways = [f"{'It goes' if one else 'They go'} on without this window", *[f"Pause {'it' if one else 'them'} until I say /wake"] * bool(command_of("pause")), f"End {'it' if one else 'them'} now"]
+    got = await choose(f"{busy[0] if one else many(len(busy), 'agent')} still {'works' if one else 'work'}", ways)
+    if got is None: return
+    if got[:5] == "Pause":
+      for agent in busy: send(command="/pause", to=agent)
+    if got[:3] == "End": halt([a for a in going(True) if a.agent in busy])
+  closes()
+def closes():
   save()
   do("quit")
 
