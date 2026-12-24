@@ -43,7 +43,7 @@ How to write the thing stands in the skill of its craft, such as `rust`, `window
 
 1. Say the question in one line, and which criterion of `AGENTS.md` it serves.
 2. Look for what stands: `git grep -n '<word>' -- '*AGENTS.md' .agents` finds the decision that answers it already or that it meets, and
-   `check/lessons.py <word>` the mistakes that it could bring back. Read the code of the part too. When the two differ, the code says what is and the
+   `check/lessons.py <word>` the mistakes that it could bring back. Read the code of the part too, also for faults that nobody told yet, since the best way ends those together with the one that you were given. When the two differ, the code says what is and the
    decision what was wanted: find out which one is late, and repair that one. `check/lessons.toml` also holds under `good` what an older furb did
    well here: a new part that does less is a fault, however clean.
    Then look outside: a crate that does it whole, how other harnesses do it, the papers and issues of this year. What a model remembers is older

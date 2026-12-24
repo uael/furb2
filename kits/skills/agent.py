@@ -71,7 +71,7 @@ async def listed(*event):
   """Say what each skill is for, when that changed, and give each as (what is said of it, its path, that of its code). The last place that holds a name wins, and what is on is read again."""
   kit_on = config("kits")
   kit_on.before_reply = True
-  me.looks = mine = getattr(me, "looks", 0) + 1
+  me.glances = mine = getattr(me, "glances", 0) + 1
   me.listed = me.cwd
   here = lambda path: path if path[0] in "/~$" or path[:7] == "furb://" else _os.path.normpath(f"{me.cwd}/{path}")
   there = call("files", ALONE + [f"{top}/skills/*/SKILL.md" for top in (*FAR, *NEAR)] + TOPS, {}, 1, me.cwd, before_reply=True)
@@ -96,7 +96,7 @@ async def listed(*event):
     found[name] = about, path, path.rpartition("/")[0] + "/" + front["furb"]
     own = any(f"{machine.get('here', '')}/".startswith(one.rstrip("/") + "/") for one in front["github"].split())
     ranks[name] = 0 if own else 4 if ":" in name else 3 if "/kits/" in path and path[:7] != "furb://" else 2 if path.startswith(HOMES) else 1  # what comes with furb is cut as late as those of this project
-  if mine < me.looks: return found  # a look that began later knows more
+  if mine < me.glances: return found  # a look that began later knows more
   me.skills = found
   if not me.given.get("bare"): stand("skills", _list(found, ranks))  # one that answers from what it is sent alone gets a skill by its name
   for name in _on():

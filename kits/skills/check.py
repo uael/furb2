@@ -16,7 +16,7 @@ PLANTS = [
   ("a kit in the home of furb brings no skill", '"$FURB_HOME/kits/*", ', ""),
   ("a kit that is off brings its skill", 'if f"kits.{kit}.on = false" in is_on: continue', "if False: continue"),
   ("the code of a skill stays when its kit goes", " or _off(k)", " or None"),
-  ("a look that began first tells its old list last", "if mine < me.looks: return found", "if False: return found"),
+  ("a look that began first tells its old list last", "if mine < me.glances: return found", "if False: return found"),
   ("a reload takes the answer of the machine from a look that waits", "{machine.get('here', '')}", "{me.about.get('here', '')}"),
   ("a quote of an agent turns a skill on", 'if str(who)[:1] == "@" else', "if True else"),
   ("a skill that is left out is offered", 'for one in settings.get("without", ())): continue', "for one in ()): continue"),
