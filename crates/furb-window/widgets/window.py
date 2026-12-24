@@ -555,7 +555,7 @@ def requests():
 relays, relayed = {}, set()  # when an agent gave a command to another one, as /pause does to each that it holds, and the commands that came so: the room shows the one that somebody gave
 def shows(i):
   """Whether the view of now has a thing: that of an agent has what it did, said and was told, and that of main also what people and the other agents say to people."""
-  return not view.read and (i.agent == view.agent or view.agent == "main" and (i.sort == "ask" or i.sort == "talk" and (i.to not in agents or i.who[:1] == "@") and not getattr(i, "relayed", False))) and not set_aside(i)
+  return not view.read and (i.agent == view.agent or view.agent == "main" and i.at >= (agents.get(i.agent) or {}).get("born", 0) and (i.sort == "ask" or i.sort == "talk" and (i.to not in agents or i.who[:1] == "@") and not getattr(i, "relayed", False))) and not set_aside(i)
 
 backs, cleared = {}, {}  # where each agent went back to, by the row of that, and those of these that a person did by /clear, with their time and whether it began anew
 def left_by(agent):
@@ -780,7 +780,12 @@ def entry(agent, row, cause, at, said, undone=None, line=None, **_):
       for a in running(agent):
         if a.kind == "back": over(agent, a.name, at)  # it is there now, though it stood in the list when it began
         elif a.name not in stands: over(agent, a.name, at, error="stopped")
-    case "created", _: agents.setdefault(agent, State())
+    case "created", _:
+      if row > 1:  # a copy, or one that ended and hears again: what ran before this is over
+        for a in running(agent): over(agent, a.name, at)
+      if row > 1 and w[2:] != [{}]:  # what stands before this came with a copy, and stays with its source
+        own["born"] = at
+        put("note", at, key, agent, text=f"{agent} began here as a copy, and what is above came with it", style="dim")
 
 def fronted(said):
   """A name that stands in front of a message, and what is said behind it, as the session reads it. With no name there: "" and all of it."""

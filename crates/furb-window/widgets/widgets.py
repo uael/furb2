@@ -169,6 +169,7 @@ def _(agent):
 def grown(many, place):
   """So many things came at this place. None says that all of a past that was asked for is here."""
   if where.at is not None and place <= where.at: where.at += many
+  if not many and where.at is None: now.full = True  # the past of a page that was nearly empty takes the rows that stood free under it
   if not many and now.seek and now.looks: find(1)
 
 def hold(which):
