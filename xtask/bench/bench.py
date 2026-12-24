@@ -249,7 +249,7 @@ class Meter(http.server.BaseHTTPRequestHandler):
     except (BrokenPipeError, ConnectionResetError): row["left"] = True
     except Exception as fault:
       row["error"] = f"{type(fault).__name__}: {fault}"[:400]; row.setdefault("status", 599)
-      if not sent: self.plain(502, {"error": {"message": "the meter could not reach OpenRouter", "code": 502}})
+      if not sent: self.plain(502, {"error": {"message": f"{host} does not answer: {fault}", "code": 502}})
     finally: up.close()
     took = time.time() - began
     if given["model"] == "flash" and not (used.get("prompt_tokens") or used.get("output_tokens")) and row.get("id"): used = billed(row["id"])
@@ -541,6 +541,7 @@ class Run:
     if not row["calls"]: return "it asked no model: " + (self.kept / "said.txt").read_text(errors="replace")[-300:]
     ways = [way for way in lines(STORE / "door.jsonl" if self.model in CLAUDE else CALLS) if way["trial"] == self.id and way["t"] > row["t"] - 1]
     if ways and (last := ways[-1]).get("error"): return f"its last call failed: {last['error']}"
+    if row["code"] == "timeout" and (lost := [way for way in ways if way.get("error") and way.get("status", 599) == 599]): return f"its time ran out, and {len(lost)} of its calls found no network: {lost[-1]['error']}"
 
   def logs(self): return sorted(path for path in self.home.rglob("log" if self.harness == "furb" else "*.jsonl") if path.is_file() and (self.harness == "furb" or "/projects/" in str(path)))
 
@@ -642,6 +643,17 @@ def smoke(harnesses):
   with concurrent.futures.ThreadPoolExecutor(len(names)) as side: sys.exit(not all([*side.map(one, names)]))
 
 
+def online(held):
+  """Waits until the host of the model answers, or until the round is held: False then. A network that was gone for forty minutes ended five runs, each of them twice."""
+  host, pause = "chatgpt.com" if given["model"] in LUNA else MAKER[0] if given["model"] in CLAUDE else "openrouter.ai", 2
+  while not held.is_set():
+    try: socket.create_connection((host, 443), timeout=10).close(); return True
+    except OSError as fault:
+      if pause == 2: print(f"{host} does not answer, so no run begins until it does: {fault}", flush=True)
+      held.wait(pause); pause = min(pause * 1.5, 60)
+  return False
+
+
 def play(rounds, harnesses):
   names, tasks, cannot = harnesses.split(","), asked(), CANNOT.get(given["model"], {}); had = collections.Counter((row["harness"], row["task"]) for row in shown(tasks)); todo = [(name, task) for n in range(int(rounds)) for task in tasks for name in names if had[name, task] <= n]; cost, paid = dearest([name for name, _ in todo]), spent()
   if never := [f"{name}: {cannot[name]}" for name in names if name in cannot]: sys.exit(f"no run on {given['model']} of " + "; ".join(never))
@@ -649,9 +661,9 @@ def play(rounds, harnesses):
   print(f"{len(todo)} runs cost {cost:.2f} dollars at most, and {paid:.2f} of {BOUND:g} are spent", flush=True); os.nice(19); port = served(names)  # a round of hours gives way to who builds here
   held = threading.Event(); signal.signal(signal.SIGUSR1, lambda *_: held.set())
   def one(pair):
-    if held.is_set(): return {"fault": "not begun"}
     try:
       for _ in range(2):
+        if not online(held): return {"fault": "not begun"}
         if not (row := Run(*pair, given["model"], port).play()).get("broken"): break
     except Exception as fault: row = {"harness": pair[0], "task": pair[1], "fault": f"{type(fault).__name__}: {fault}"[:900]}
     print(json.dumps({k: v for k, v in row.items() if k not in ("t", "label", "model", "version")}), flush=True); return row
