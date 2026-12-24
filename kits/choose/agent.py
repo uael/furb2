@@ -1,8 +1,8 @@
 """choose: people pick."""
 
 def choose(question, options: dict | list, best="", many=False, within=0, to="@people", his=False):
-  """Let a person choose, never in prose alone. Weigh first: 70 that leads by 20 is taken unasked, unless his=True: what only he may allow, as spending. Work on and await an option, their own words, or with many=True a list.
-  options maps each answer to [weight of 100, pros and cons, preview]. Markdown, in say() too, draws a fence `diff` and a row `![](shot.png)`. best, the most correct, holds after within=3600 seconds."""
+  """Let a person choose, never in prose. Weigh first: 70 that leads by 20 is taken unasked, also when his hand must do it, unless his=True: to spend or delete. Work on and await an option, their own words, or with many=True a list.
+  options maps each answer to [weight of 100, pros and cons, preview]. Markdown, in say() too, draws a fence `diff` and `![](shot.png)`. best, the most correct, holds after within=3600 seconds."""
   return _choose(question, options, best, many, within, to, his)
 
 # What follows is in no text that you read at your start. await read("furb://kits/choose/agent.py", span()) shows it.
