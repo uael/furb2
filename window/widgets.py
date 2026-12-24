@@ -357,7 +357,8 @@ def version(a):
 def program(i):
   """A program of an agent. One that only says something shows what it says, and no block."""
   a = i.call
-  if a.error and not a.value: return column("", text((plain(str(a.error)), "bad" if a.error != "stopped" else "dim"), lead=("✗ ", "bad") if a.error != "stopped" else ("■ ", "dim"), most=6, left=2))
+  if a.error == "stopped" and not a.value and me.now - a.end < 1 and not stopper(a) and not anew(a): return again(1 - me.now + a.end)  # the next one can begin in a moment
+  if a.error and not a.value: return column("", text((anew(a) or stopped_by(a) if a.error == "stopped" else plain(str(a.error)), "bad" if a.error != "stopped" else "dim"), lead=("✗ ", "bad") if a.error != "stopped" else ("  ", "") if anew(a) else ("■ ", "dim"), most=6, left=2))
   if a.end is None: return writes(a)
   code, made = str(a.value[0]), sorted(programs.get((a.agent, a.name), []), key=lambda b: b.row)
   those = [b for b in made if not hidden_(b)]
@@ -421,7 +422,7 @@ ROWS = 400  # of one output, the most that the page shows
 def came_of(b):
   """What came of an act, in a few words for the end of its row."""
   few = lambda s, look="faint": [("  " + short(s, max(12, me.width // 2 - 16 if b.kind == "ask" else me.width // 3)), look)] if s else []
-  if b.error: return few(plain(str(b.error)), "dim" if b.error == "stopped" else "bad")
+  if b.error: return few(stopped_by(b), "dim") if b.error == "stopped" else few(plain(str(b.error)), "bad")
   if b.kind == "ask" and b.end is None:
     to = str(b.words[0]).lstrip("@")
     if to not in agents: return few("waits for an answer", "warn")
@@ -666,7 +667,7 @@ def summed(those, bad, alone):
       did = {}
       for b in of: did.setdefault(next((said for word, said in (("begin", "started"), ("end", "ended"), ("look", "looked at")) if word in b.words[1]), "talked to"), []).append(str(b.value if "begin" in b.words[1] and isinstance(b.value, str) else b.words[0] or "the agents"))
       for j, (said, names_) in enumerate(did.items()): made += [((", " if j else "") + said + " ", ""), (", ".join(dict.fromkeys(names_)), "bold")]
-    elif len(of) == 1 and alone and k == "ask" and str(of[0].words[0]) in ("people", "@people"): made += [("asked ", ""), (short(str(of[0].words[2]).strip().split("\n")[0], 48), "dim"), *([("  " + plain(str(of[0].error or told_value(of[0].value))), "")] if of[0].end is not None else came_of(of[0]))]
+    elif len(of) == 1 and alone and k == "ask" and str(of[0].words[0]) in ("people", "@people"): made += [("asked ", ""), (short(str(of[0].words[2]).strip().split("\n")[0], 48), "dim"), *([("  " + (stopped_by(of[0]) if of[0].error == "stopped" else plain(str(of[0].error or told_value(of[0].value)))), "")] if of[0].end is not None else came_of(of[0]))]
     elif k == "ask" and all(str(b.words[0]) in ("people", "@people") for b in of): made.append(("asked a question" if len(of) == 1 else f"asked {len(of)} questions", ""))
     elif k == "ask": made += [("asked ", ""), (", ".join(dict.fromkeys(str(b.words[0]).lstrip("@") for b in of)), "bold")]
     elif k in NAMES: made.append((f"{NAMES[k][0].lower()} {many(len(of), NAMES[k][1])}", ""))
@@ -681,8 +682,8 @@ def summed(those, bad, alone):
   left = sum(b.end is None for b in those) - said_
   if left and len(those) > 1: made.append((f"  {left} still run" + "s" * (left == 1), "accent"))
   if bad: made.append((f"  stopped at line {bad[0]}" if bad[0] else "  failed", "bad"))
-  halted = sum(b.error == "stopped" for b in those)
-  if halted and not any(one[0].strip() == "stopped" for one in made): made.append(("  stopped" if len(those) == 1 else f"  {halted} stopped", "dim"))
+  halted = [b for b in those if b.error == "stopped"]
+  if halted and not any(one[0].strip() in ("stopped", stopped_by(halted[-1])) for one in made): made.append((f"  {f'{len(halted)} ' * (len(those) > 1)}{stopped_by(halted[-1])}", "dim"))
   return made
 
 def label(a):
@@ -719,7 +720,7 @@ def acted(a, named=False, whole=False):
 @widget("call ask")
 def asked_(a, named=False, whole=False):
   to, answer_type, said, *_ = a.words
-  if to[:1] == "@": got = f"{(a.answered or '').strip('@')}: {chosen(a, a.value)}" if a.end is not None and not a.error else str(a.error or "waits for an answer")
+  if to[:1] == "@": got = f"{(a.answered or '').strip('@')}: {chosen(a, a.value)}" if a.end is not None and not a.error else stopped_by(a) if a.error == "stopped" else str(a.error or "waits for an answer")
   else: got = "" if a.end is None else str(a.error or told_value(a.value, 2000 if whole else 200))
   if to[:1] == "@" and a.end is None: return text(("waits for an answer", "warn"), lead=("? ", "warn aside"))
   if to[:1] == "@": return column(text(*inline(short(said, 2000 if whole else 200)), lead=("? ", "warn aside"), right=after(a, named), cut=not whole), text((got, "bold" if a.end is not None and not a.error else "warn"), lead=("  ", "aside")))
@@ -928,16 +929,23 @@ def dialog():
 
 @widget("status")
 def status():
-  """What the tab of this terminal shows: whether this person is needed, else whether something runs. The name of a question at its end lets him be called once for it.
+  """What the tab of this terminal shows: whether this person is needed, else whether something runs. The name of a question at its end lets him be called once for it, and so does the name of the last word when all work ended, with what to tell him.
   A window that was opened on one agent speaks of the questions of that one."""
   if those := [a for a in questions() if me.opened in ("", a.agent)]: return ["blocked", short(those[0].words[2], 80), f"{those[0].agent} {those[0].name}"]
-  return ["working", short("".join(s for s, _ in pieces(label(going()[0]))), 80)] if going() else ["idle", ""]
+  for agent, why in halted[:1]: return ["blocked", said := f"{agent} stands still: {why}", f"halt {agent} {why}", said]
+  if works(): now.rests = 0.0
+  elif not now.rests: now.rests = me.now
+  if going(): now.did = True; return ["working", short("".join(s for s, _ in pieces(label(going()[0]))), 80)]
+  if not now.did or not now.rests: return ["idle", ""]
+  if me.now - now.rests < 1: again(1 - (me.now - now.rests)); return ["idle", ""]  # the next reply can begin in a moment
+  last = next((i for i in reversed(every) if i.sort == "talk" and (i.who in agents and i.to in ("", "@people", "@" + me.who) or i.who == "@" + me.who)), None)
+  return ["idle", "", f"end {last.key}", f"{clock(now.rests)}  " + (short(re.sub(r"[*`#]", "", last.text).strip().split("\n")[0], 120) if last.who in agents else "the work ended")] if last else ["idle", ""]
 
 # The input.
 
 draft = state("draft", text="", caret=0, start=None, back=0, held="", python=False, other="")  # python: whether he writes Python, and other is what stands in the way that is not chosen. start: where a mark in it begins. back, held: how far back in his messages he is, and what he wrote before
 past = state("past", said=[])
-now = types.SimpleNamespace(pick=0, shut="", quit=0.0, halt=0.0, answers=None, seek=None, looks=False, form=state("form") if kept.get("form") else None, menu=None, hold="", full=True, works=0.0, hit=None, to=0, past="", none="", fold=None)
+now = types.SimpleNamespace(pick=0, shut="", quit=0.0, halt=0.0, answers=None, seek=None, looks=False, form=state("form") if kept.get("form") else None, menu=None, hold="", full=True, works=0.0, rests=0.0, did=False, hit=None, to=0, past="", none="", fold=None)
 
 def joined(c): return c in "\u200d\ufe0f\u20e3" or "\u0300" <= c <= "\u036f" or "\U0001f3fb" <= c <= "\U0001f3ff"
 def beside(text, at, step):
@@ -1031,7 +1039,7 @@ def models(so):
     if not m: return (3, 0) if low and low in row[1] else None
     return (0 if name.startswith(low) else 1 if name.rsplit("/", 1)[-1].startswith(parts[-1]) else 2, row[3], len(name) * (low[-1:] != "/"))
   if not parts: got = [r for r in rows if not r[3]]
-  else: got = [r for k, r in sorted(((fit(r), r) for r in rows), key=lambda one: one[0] or (9,)) if k is not None]
+  else: got = [r for k, r in sorted(((fit(r), r) for r in rows), key=lambda one: one[0] or (9,)) if k is not None] or [r for r in rows if r[0].lower() == low]  # what is typed whole and has no model yet says why
   listing.asked, listing.got = so, [[name, about] for name, _, about, _ in got]
   return listing.got
 models.sorts = True
@@ -1303,12 +1311,65 @@ def escape():
   if now.halt > me.now: now.halt = 0.0; return halt(going(True))
   now.halt = me.now + 2
 
+stops = state("stops")  # what this person stopped, by its agent: the log says that something was stopped, and not by whom
+
+@wrap("says")
+def _(below, said):
+  if said.get("stop"): to = said.get("to") or "main"; stops[to], me.dirty = [*stops.get(to, []), said["stop"]][-200:], True
+  return below
+
+def refuse(a):
+  """End a question with no answer. Its program ends there, and its agent waits for his words."""
+  send(stop=a.name, to=a.agent)
+  notice(f"refused: {short(re.sub(r'[*`#]', '', str(a.words[2])).strip(), 60)}", "warn")
+
 def halt(those):
   """Stop calls, with each request of which nothing else runs: its questions to people end too, and its agent waits for the next words of a person."""
   rest = {(a.agent, a.by) for a in going(True) if a not in those}
+  for a in those: stops[a.agent], me.dirty = [*stops.get(a.agent, []), a.name][-200:], True
   for agent, name in dict.fromkeys((a.agent, a.by if a.by and (a.agent, a.by) not in rest else a.name) for a in those): send(stop=name, to=agent)
-  told = [f"{short(''.join(s for s, _ in pieces(label(a))), 40)} after {seconds(a.lasted)}" for a in those if a.kind != "ask"]
-  notice("stopped " + (", ".join(told) or "the question"), "warn")
+  told = [f"{short(''.join(s for s, _ in pieces(label(a))), max(16, min(40, me.width - 54)))} after {seconds(a.lasted)}" for a in those if a.kind != "ask"]
+  notice("stopped " + (", ".join(told) or "the question") + "   /resume goes on with it" * bool(told), "warn")
+
+def stopper(a):
+  """Who stopped a call: you, or the agent that took back the request for which it ran. Else nobody that is known."""
+  if a.name in stops.get(a.agent, []): return "you"
+  if a.by in stops.get(a.agent, []) and a.kind != "reply": return "you"
+  one = asked.get((a.agent, a.by)) or {}
+  return one["who"] if one.get("why") == "stopped" and one.get("who") in agents else ""
+
+def stopped_by(a):
+  who = stopper(a)
+  if a.kind == "ask" and str(a.words[0])[:1] == "@" and who == "you": return "refused"
+  return f"stopped by {who}" if who else "stopped"
+
+def anew(a):
+  """What to say of a reply that was stopped before it wrote anything, when another one took its place at once, as after words that came in."""
+  if "anew" not in a.known and (later := [b.at for b in calls.values() if b.agent == a.agent and b.kind == "reply" and b is not a and b.at >= a.end]):
+    his = any(i.sort == "talk" and i.who[:1] == "@" and abs(i.at - a.end) < 2 for i in every[-100:])
+    a.known["anew"] = f"began again with {'your' if his else 'new'} words" if min(later) - a.end < 1 else ""
+  return "" if stopper(a) else a.known.get("anew", "")
+
+def left(agent):
+  """What he stopped in an agent and has not spoken of to it since."""
+  if not stops.get(agent) or any("say" in p["line"] and (p["line"].get("to") or "main") == agent for p in state("sent").values()): return []
+  spoke = next((i.at for i in reversed(every) if i.sort == "talk" and i.agent == agent and i.who[:1] == "@" and not getattr(i, "plain", False)), 0)
+  return [a for name in stops[agent] if (a := calls.get((agent, name))) and (a.end is None or a.error == "stopped" and a.end > spoke)]  # one whose end the session has not told yet is stopped too
+
+def goes_on(agent=""):
+  """Let go on what he stopped, by a word to its agent that names it, since only that one can see how far it came. One that another of them had asked is asked again by that one. It gives the agents that go on."""
+  those = {m: got for m in ([agent] if agent else list(stops)) if (got := left(m))}
+  again_ = {a.words[0] for got in those.values() for a in got if a.kind == "ask"}
+  first = [m for m in those if m not in again_] or [*those]
+  for m in first:
+    told = []
+    for a in those[m]:
+      at = next((f" of {name}" for (who, name), of in programs.items() if who == m and a in of), "")
+      what = f"the question to {a.words[0]}: {short(str(a.words[2]), 80)}" if a.kind == "ask" else f"`{short(' '.join(str(a.words[0]).split()), 80)}`" if a.kind == "bash" else short("".join(s for s, _ in pieces(label(a))), 80)
+      told.append(f"what you wrote in {a.name}" if a.kind == "reply" else f"{what} ({a.name}{at})")
+    send(say=f"Go on with what I stopped: {', '.join(told)}. See first what of it is done already, then do only what is left.", to="" if m == "main" else m)
+  notices[:] = [n for n in notices if n[0][:8] != "stopped "]
+  return first
 
 # Search.
 
@@ -1370,6 +1431,7 @@ def marked(rows):
 def interrupt():
   if p := picked(): return copy(draft.text[p[0]:p[1]])
   if draft.text: keeps(draft.text); return leaves_by()
+  if a := turned(): return refuse(a)
   if now.quit > me.now: return quit()
   now.quit = me.now + 2
 
@@ -1594,6 +1656,13 @@ def stop(name="", agent=""):
   which = [a for a in running() if a.name == name] if name else [a for a in going(True) if a.agent == (agent or view.agent)]
   if not which: return notice(f"nothing named {name} runs" if name else "nothing runs", "warn")
   halt(which)
+
+@command
+def resume(agent=""):
+  """Go on with what you stopped, or with what is paused."""
+  if agent and agent not in agents: return notice(f"no agent is named {agent}", "warn")
+  if states(agent or view.agent): return pressed(f"goes {agent or view.agent}")
+  if not goes_on(agent): notice(f"nothing that you stopped waits{f' in {agent}' * bool(agent)}", "warn")
 
 @command
 def find_(said=""):

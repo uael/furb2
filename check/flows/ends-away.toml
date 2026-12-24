@@ -1,4 +1,4 @@
-goal = "RED as long as furb lacks it: work ends while he works in another program, and his terminal tells him."
+goal = "Work ends while he works in another program, and his terminal tells him."
 model = '''
 await bash("sleep 3")
 say("The door is red.")

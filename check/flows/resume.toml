@@ -1,9 +1,9 @@
-goal = "What was stopped goes on again after one command."
+goal = "What he stopped goes on after one command: its agent reads what was stopped, and does what is left."
 model = '''
 await bash("echo begun; sleep 5; echo the end came")
 say("All of it is done.")
 ---
-say("Heard.")
+say("All of it is done.")
 '''
 steps = [
   "keys=do all of it<enter>",
@@ -12,5 +12,6 @@ steps = [
   "keys=<esc><esc>",
   "until=stopped .*sleep 5",
   "keys=/resume<enter>",
-  "until=All of it is done",
+  "until=Go on with what I stopped.*sleep 5",
+  "until=\\n +All of it is done",
 ]

@@ -653,6 +653,7 @@ def over(agent, id, at, value=None, error=None):
   if not a: ended[agent, id] = at, value, error
   elif a.end is None: a.end, a.value, a.error = at, value, error
   live.pop((agent, id), None)
+  if one := asked.get((agent, id)): one.update(end=at, why=error)
 
 def person(said): return next((p for p in me.people if p["name"] == "@" + said.lstrip("@")), None)
 def others(): return [p for p in me.people if p["name"] != "@" + me.who]
@@ -1035,12 +1036,11 @@ def drawn():
     do("theme", {**theme, **{f"{name}-air": look[3:] for name, look in theme.items() if look[:3] == "on:"}})  # a paper as an ink
   if (me.whole or late()) and (status := show("status")) != me.status:
     me.status = status
-    kind, said, *asked = status
-    said = homed(re.sub(r"[\0-\x1f\x7f-\x9f]", "", said))  # a terminal takes no status with a sign of control in it
+    kind, said, *asked = [homed(re.sub(r"[\0-\x1f\x7f-\x9f]", "", str(one))) for one in status]  # a terminal takes no status with a sign of control in it
     do("status", kind, base64.b64encode(said.encode()).decode())
     if asked and looks.told != asked[0]:
       looks.told = asked[0]
-      if not me.focused: do("notify", f"furb in {me.folder.rstrip('/').split('/')[-1]} asks: {said}")
+      if not me.focused: do("notify", f"furb in {me.folder.rstrip('/').split('/')[-1]}{f': {asked[1]}' if asked[1:] else f' asks: {said}'}")
   if me.whole: emit("drawn", view.agent)  # what must outlive a kill is kept as it changes, since a kill says no word before it
   if me.whole: panels.those = [[d.__globals__["__name__"], d.__name__, getattr(d, "on", True)] for d in dialogs if lasts(d)]
   if me.dirty: me.dirty = False; do("keep", kept, False)

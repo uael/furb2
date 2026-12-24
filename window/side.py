@@ -21,7 +21,7 @@ def stands(agent):
   if works: did_last[agent] = me.now, min(open_ or [a.at for a in works]), doing(agent)[0] if any(a.agent == agent for a in going()) else [("works", "dim")]
   if not (open_ or works or on): return 3, ("  ", ""), agents.get(agent, {}).get("at"), []
   if works or open_ and me.now - did_last.get(agent, (0,))[0] < 1: return 1, (spin() + " ", "accent"), *did_last[agent][1:]
-  names_ = [a.words[0].lstrip("@") for a in on] or [named(agent, name) for those in waits.get(agent, {}).values() for name in those]
+  names_ = [name for a in on for name in holds_up(a.words[0].lstrip("@"))] or [named(agent, name) for those in waits.get(agent, {}).values() for name in those]
   return 2, ("  ", ""), min([a.at for a in on] or open_), [("waits for ", "dim"), ", ".join(dict.fromkeys(names_)) or "its turn"]
 
 def ordered():
@@ -75,6 +75,12 @@ def files_changed(wide, most):
 def clip_front(path, room):
   """A path whose end stays, since that names the file."""
   return path if len(path) <= room else "…" + path[-max(1, room - 1):]
+
+def holds_up(agent, seen=()):
+  """Whom an agent waits for at the end of the chain: one that itself only waits for others leads on to these."""
+  on = [str(a.words[0]) for a in running(agent) if a.kind == "ask" and not posture(a.words)]
+  if agent in seen or not on or any(to[:1] == "@" for to in on) or any(a.agent == agent for a in going()): return [agent]
+  return [*dict.fromkeys(name for to in on for name in holds_up(to, (*seen, agent)))]
 
 @widget("side")
 def side():
