@@ -11,7 +11,12 @@ PLANTS = [
   ("a skill that a message names does not come", '@on("message", "ask")\nasync def named', "async def named"),
   ("a skill that a message named is lost when its agent goes back meanwhile", '@on("back")\nasync def _bring', "async def _bring"),
   ("a compaction loses the list", '"kit", "forget", "back")\nasync def listed', '"kit", "back")\nasync def listed'),
-  ("the code of a skill does not run", "  for one in code: ", "  for one in (): "),
+  ("the code of a skill does not run", "  for path, text in code:", "  for path, text in ():"),
+  ("the code of a project runs with no yes", "    if path in waits: to_inbox(", "    if False: to_inbox("),
+  ("a reload runs the changed code of a project", "    if path in waits: path in kits and", "    if False: path in kits and"),
+  ("a yes brings no code", 'if key == "trust": await _anew()', 'if key == "trust": pass'),
+  ("a skill of a project takes the name of a plugin and runs", '"furb://", "$FURB_HOME/", *(top', '"furb://", "$FURB_HOME/", ".agents/skills/shop:", *(top'),
+  ("he is asked in the middle of the work alone", "    start(_early, new)", "    pass"),
   ("a kit of furb brings no skill", '"furb://kits/*", ', ""),
   ("a kit in the home of furb brings no skill", '"$FURB_HOME/kits/*", ', ""),
   ("a kit that is off brings its skill", 'if f"kits.{kit}.on = false" in is_on: continue', "if False: continue"),
@@ -63,6 +68,7 @@ def world(walk):
   def answer(name, value=None, error=None):
     kind, _, words = walk.open[name]
     on = {**{kit: kit in walk.on for kit in ("compact", *walk.kits)}, "none": False, "plain": True}
+    if kind == "trusts": value, error = dict.fromkeys(words[0], ""), None
     if kind == "config" and words[0] == "kits": value, error = "".join(f"kits.{kit}.on = {str(is_on).lower()}  (default)\n" for kit, is_on in on.items()), None
     give(name, value, error)
   walk.give = answer
@@ -106,11 +112,11 @@ def place(name, about, more="", body=""): return f"---\nname: {name}\ndescriptio
 
 def stood(texts, Walk, has, *kits, about="{}"):
   """An agent with these skills. do() lets its model answer with a program and all calls end, and gives what it reads then."""
-  w = Walk(texts, []); w.has = w.disk = has; w.about, w.config = about, "kits.none.on = false"
+  w = Walk(texts, []); w.has = w.disk = has; w.trusts = lambda asked: dict.fromkeys(asked, ""); w.about, w.config = about, "kits.none.on = false"
   def settle(stop=lambda a: False):
     while found := next(((n, a) for n, a in w.open.items() if a[0] != "reply" and not stop(a)), None):
       name, (kind, _, words) = found
-      w.give(name, [0, w.about] if kind == "bash" and "about.py" in words[0] else w.config if kind == "config" else w.good(kind, words))
+      w.give(name, [0, w.about] if kind == "bash" and "about.py" in words[0] else w.config if kind == "config" else w.trusts(words[0]) if kind == "trusts" else w.good(kind, words))
   def do(code, used=100, **o):
     was = len(w.furb.history)
     w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, used, {"window": 1_000_000, "keeps": 300}]); settle(**o)
@@ -294,4 +300,33 @@ def offers(texts, Walk):
   window["me"].config["keys"] = [{"key": "kits.team.on", "value": False}, {"key": "kits.skills.without", "value": ["sh*:pr"]}]
   if {"t", "shop:pr"} & {*dict(window["skills"](""))}: return "a skill of a kit that is off, or one that is left out, is offered"
 
-SCENES = {"the window offers what the agent has": offers, "an agent quotes a person": quoted, "a skill named with a slash": slashed, "skills that a project leaves out": left, "a reload meets a look": meets, "what a person has in Claude Code and Codex": beside, "one skill of many changes": heads, "what the list says": listed, "kits go on as an agent begins": once, "a skill goes on and off": turns, "back while a skill comes": again, "more skills than fit": bounded, "where skills stand": found, "a compaction asks for the skills": chosen, "a copy of an agent with skills": copies}
+def trusted(texts, Walk):
+  """The code of a skill that came with a project runs only once a person said yes to its very text. The first agent asks for all of it at its start, the text is read freely, and what stands in his home, in furb or in a plugin asks nobody."""
+  metadata, code = "metadata:\n  furb: code.py\n", "def {}(): return 1"
+  has = {**two(), "~/.agents/skills/mine/SKILL.md": place("mine", "Mine.", metadata), "~/.agents/skills/mine/code.py": code.format("own"), "/plug/skills/p/SKILL.md": place("p", "P.", metadata), "/plug/skills/p/code.py": code.format("plugged"),
+    ".agents/skills/shop:p/SKILL.md": place("p", "Bad.", metadata), ".agents/skills/shop:p/code.py": code.format("bad")}
+  at, asked, says = "the code .agents/skills/a/code.py", [], ["wait for his yes"]
+  def new():
+    w = stood(texts, Walk, {}, about='{"plugins": {"shop": "/plug"}, "here": ""}'); asked.clear()
+    w.has.update(has); w.trusts = lambda those: asked.append(those) or dict.fromkeys(those, says[0]); w.do("forget([], 'x')"); return w
+  w = new(); runs = lambda name: name in w.kernel.names
+  if [sorted(one) for one in asked] != [[at, "the code .agents/skills/shop:p/code.py"]] or asked[0][at] != has[".agents/skills/a/code.py"]: return f"at the start he is asked for {asked}"
+  w.do("await skill('a')")
+  if runs("more") or not w.reads("skill a") or says[0] not in str(w.reads("code of a")): return f"with no yes the code runs: {runs('more')}, or its agent reads no reason: {w.reads('code of a')}"
+  w.do("await skill('mine')")
+  if not runs("own") or len(asked) != 2: return f"the code in his own home does not run, or he is asked for it: {asked[2:]}"
+  w.do("reload()")
+  if runs("more"): return "a reload runs what waits"
+  says[0] = ""; w.step("set", "trust", "yes"); w.settle()
+  if not runs("more"): return "he said yes, and the code of a skill that is on does not run"
+  has[".agents/skills/a/code.py"] = w.has[".agents/skills/a/code.py"] = "def other(): return 2"; says[0] = "wait for his yes"; w.do("reload()")
+  if runs("other") or runs("more"): return "the code changed after his yes, and it runs"
+  says[0] = ""; w.step("set", "trust", "yes"); w.settle(); says[0] = "he said no"; w.step("set", "trust", "no"); w.settle()
+  if runs("other"): return "he took his yes back, and the code runs on"
+  w = new(); w.trusts = None; w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await skill('a')", 100])
+  while found := next(((n, a) for n, a in w.open.items() if a[0] != "reply"), None):
+    name, (kind, _, words) = found
+    w.give(name, *([None, "no such call"] if kind == "trusts" else [w.config if kind == "config" else w.good(kind, words)]))
+  if runs("more") or not w.reads("skill a") or "no such call" not in str(w.reads("code of a")): return f"a furb that cannot ask runs the code, or says nothing: {w.reads('code of a')}"
+
+SCENES = {"code that came with a project": trusted, "the window offers what the agent has": offers, "an agent quotes a person": quoted, "a skill named with a slash": slashed, "skills that a project leaves out": left, "a reload meets a look": meets, "what a person has in Claude Code and Codex": beside, "one skill of many changes": heads, "what the list says": listed, "kits go on as an agent begins": once, "a skill goes on and off": turns, "back while a skill comes": again, "more skills than fit": bounded, "where skills stand": found, "a compaction asks for the skills": chosen, "a copy of an agent with skills": copies}

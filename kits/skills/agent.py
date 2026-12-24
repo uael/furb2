@@ -44,9 +44,35 @@ async def _turn_on(name):
   found = await listed()
   if name not in found: raise Refused(f"no skill {name}" + "".join(f". {one} is one" for one in difflib.get_close_matches(name, found, 1)))
   (_, text), *code = await _files(found[name][1:])
+  waits = await _waits(code)
   stand(f"skill {name}", text)
-  for one in code: teach(*one)
+  for path, text in code:
+    if path in waits: to_inbox(f"code of {name}", f"Its text holds, and its code does not run: {waits[path]}")
+    else: teach(path, text)
   return f"{name} is on. {_sizes()}"
+
+def _his(path):
+  """Whether the person put this code there himself: it stands in his home, or came with furb, a kit or a plugin. All else came with a project, which anybody can have written."""
+  return path.startswith((*HOMES, "furb://", "$FURB_HOME/", *(top + "/" for top in getattr(me, "plugs", ()))))
+
+async def _waits(codes):
+  """Why the code of a project may not run, by its path. The very text that is about to run is what a person says yes to, so give it no other one after this. A furb that cannot ask him runs none."""
+  asked = {path: text for path, text in codes if not _his(path)}
+  if not asked: return {}
+  try: got = await call("trusts", {f"the code {path}": text for path, text in asked.items()}, before_reply=True)
+  except Refused as why: got = dict.fromkeys((f"the code {path}" for path in asked), f"nobody can be asked for it here, since {why}")
+  return {path: why for path in asked if (why := got[f"the code {path}"])}
+
+async def _early(paths): await _waits(await _files(paths))
+
+async def _anew(changed=False):
+  """The code of the skills that are on, by what the person allows now, and with changed also by their files of now."""
+  wants = lambda: [me.skills[name][2] for name in _on() if name in getattr(me, "skills", {}) and me.skills[name][2][-1] != "/"]
+  codes = await _files([*{*wants(), *(k for k in kits if "/" in k)}])
+  waits = await _waits(codes)
+  for path, text in codes:
+    if path in waits: path in kits and (_off(path), to_inbox(f"code of {path}", f"It runs no more: {waits[path]}"))
+    elif changed and path in kits or path not in kits and path in wants(): _change(path, text)
 
 async def _told(find):
   found, on = await listed(), _on()
@@ -80,6 +106,7 @@ async def listed(*event):
   if not hasattr(me, "about"): me.about = await _told_by(f"python3 -B {_shlex.quote(settings['folder'] + '/about.py')}")
   machine = me.about  # a reload takes it from me while this look waits
   tops = {top: name for name, top in machine.get("plugins", {}).items()}
+  me.plugs = [*tops]
   more = [path for path, _ in await _files([f"{top}/{one}.md" for one in ("commands/*", "skills/*/SKILL") for top in tops], most=1)] if tops else []
   paths = {f"{tops[re.sub(r'/(skills/[^/]+|commands)/[^/]+$', '', path)]}:{_called(path)}": path for path in more} | {_called(path): here(path) for path in _ours([path for path, _ in await there])}
   found, ranks, those = {}, {}, {path: name for name, path in paths.items()}
@@ -105,6 +132,9 @@ async def listed(*event):
     if name not in found: _let_go(name), to_inbox(f"skill {name}", "It was on and its file is gone, so nothing of it binds any more")
   for k in [*kits]: "/" not in k or k in str(found) or _off(k)  # the code of a skill goes with it
   await _renew()
+  if "by" not in me.given and (new := [code for _, _, code in found.values() if code[-1] != "/" and not _his(code) and code not in getattr(me, "early", ())]):
+    me.early = [*getattr(me, "early", ()), *new]
+    start(_early, new)  # so a person is asked once for all that came with this project, and not in the middle of the work
   return found
 
 def _list(found, ranks):
@@ -142,8 +172,9 @@ async def named(*words):
 
 @on("set")
 async def _switched(key, *_):
-  """A kit that goes on or off brings or takes its skills. Of all else only the names that nobody shall read change the list."""
-  if key.endswith((".on", "kits.skills.without")): await listed()
+  """A kit that goes on or off brings or takes its skills, and the code of a project goes by the yes of the person. Of all else only the names that nobody shall read change the list."""
+  if key == "trust": await _anew()
+  elif key.endswith((".on", "kits.skills.without")): await listed()
 
 @on("back")
 async def _bring(*_):
@@ -156,7 +187,7 @@ async def _bring(*_):
 async def anew(kind, *_):
   if kind == "reload":
     vars(me).pop("about", None)
-    for one in await _files([k for k in kits if "/" in k]): _change(*one)
+    await _anew(True)
     await listed()
   elif me.cwd != getattr(me, "listed", me.cwd): await listed()  # another folder has others
 
