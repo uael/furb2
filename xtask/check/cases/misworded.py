@@ -3,7 +3,8 @@ def misworded(s):
   import sqlite3
   deep = "x = []\nfor _ in range(200): x = [x]\n"
   bad = ("call('commands')", "call('commands', 'x')", "call('reply')", "call('reply', 'm', 0, [5])", "answer(10 ** 400)", deep + "answer(x)", "call('ask')", "ask(str, {'a': 1})",
-         "call('a1'); [call('a') for _ in range(130)]", "call('back', 40, 5, {})", "import kernel; call('odd'); kernel.lines[-1] = 5")
+         "call('a1'); [call('a') for _ in range(130)]", "call('back', 40, 5, {})", "import kernel; call('odd'); kernel.lines[-1] = 5",
+         "call('forget')", "call('forget', 'x', 5)")
   for n, code in enumerate(bad):
     s.ask(f"a{n}", code)
     law(s.answer(s.ask(f"b{n}", "answer(1)")) == 1, code, "ends the agent:", s.told())
@@ -14,8 +15,8 @@ def misworded(s):
     s.send({"look": f"c{n}", "to": "main", "context": True})
   law(s.file("stood").split() == [str(n) for n in range(7)], "the rest of such a step did not stand:", s.file("stood"))
   # A log of the furb before this holds such rows, and its past gives them again. So each comes from a call that stands, renamed in all of the log.
-  names = {"commandx": "commands", "replx": "reply", "answex": "answer", "7777777": "1" + "0" * 400, "range(55)": "range(200)", "[" * 56 + "]" * 56: "[" * 201 + "]" * 201}
-  s.answer(s.ask("old", "for words in ((), ('x',), (7777777,)): call('commandx', *words)\nfor words in ((), ('m', 'x', 3), (5, 0, []), ('m', 0, [5])): call('replx', *words)\nx = []\nfor _ in range(55): x = [x]\ncall('answex', 'ask1', x)\nanswer(1)"))
+  names = {"commandx": "commands", "forgex": "forget", "replx": "reply", "answex": "answer", "7777777": "1" + "0" * 400, "range(55)": "range(200)", "[" * 56 + "]" * 56: "[" * 201 + "]" * 201}
+  s.answer(s.ask("old", "for words in ((), ('x',), (7777777,)): call('commandx', *words)\nfor words in ((), ('x', 5)): call('forgex', *words)\nfor words in ((), ('m', 'x', 3), (5, 0, []), ('m', 0, [5])): call('replx', *words)\nx = []\nfor _ in range(55): x = [x]\ncall('answex', 'ask1', x)\nanswer(1)"))
   s.end()
   db = sqlite3.connect(s.place / "main/log")
   for old, new in names.items():

@@ -1,6 +1,6 @@
 //! session: one agent on its log. It takes one thing that ended at a time, keeps it in the log, and says what must follow. It opens no other
 //! log and knows no other agent: a word to one goes out as a line of a client, and what comes of it comes back to the call.
-use crate::{Fault, Result, call::{self, Call}, client::{CALL, News, refused, text}, disk::{Held, note}, home::Home, look, people::needs, work::{Done, Made, Opened, Snapshot, Task, Work, ended, prints, sum}};
+use crate::{Fault, Result, call::{self, Call, Forgets}, client::{CALL, News, refused, text}, disk::{Held, note}, home::Home, look, people::needs, work::{Done, Made, Opened, Snapshot, Task, Work, ended, prints, sum}};
 use furb_agent::{Interpreter, Said, Sandbox, Stopped};
 use furb_config::{Known, Run, TRUST, Texts, Wish, event, near};
 use furb_log::{Event, Log, Memory, Open, PAGE, Rest, STOP, Step, kind};
@@ -442,11 +442,9 @@ impl Session {
     if self.ended() {
       return Ok(());
     }
-    let calls: Vec<String> = self.open.keys().cloned().collect();
-    for call in calls {
-      // What it asked itself needs no word to anybody.
-      let own = self.open.get(&call).is_some_and(|said| matches!(Call::of(said), Ok(Call::Ask(one)) if self.is(&one.to)));
-      if own { self.settle(&call)? } else { self.leave(&call)? }
+    // What it asked itself needs no word to anybody.
+    for own in self.lets_go()? {
+      self.settle(&own)?;
     }
     self.log.end()?;
     if !self.saves {
@@ -480,6 +478,16 @@ impl Session {
     self.asleep = since;
     self.works.note(self.log.works()?, &mut self.news);
     Ok(())
+  }
+
+  /// End each call that is open as a stop does it, with no step of the agent. It gives those by which the agent asked itself, which stay open.
+  fn lets_go(&mut self) -> Result<Vec<String>> {
+    let own = |said: &String| matches!(Call::of(said), Ok(Call::Ask(one)) if self.is(&one.to));
+    let (own, others): (Vec<_>, Vec<_>) = self.open.iter().map(|(call, said)| (call.clone(), own(said))).partition(|(_, own)| *own);
+    for (call, _) in others {
+      self.leave(&call)?;
+    }
+    Ok(own.into_iter().map(|(call, _)| call).collect())
   }
 
   /// An event does not reach the agent any more, since it has ended. Who said it hears so. No other end comes of a call that it would have ended.
@@ -525,6 +533,9 @@ pub(crate) fn setting(line: &str) -> Option<(&str, String, &str)> {
 /// Events, on their way into the agent.
 impl Session {
   fn receive(&mut self, event: Event) -> Result<()> {
+    if self.ended() {
+      return self.misses(&event);
+    }
     if self.asleep.is_some() && uses(&event) {
       self.dozes(None)?;
     }
@@ -1356,15 +1367,22 @@ impl Session {
 
   /// End all that goes on here, and give the name of each with the key of its stop.
   pub(crate) fn stops(&mut self, by: &str) -> Result<Vec<(String, String)>> {
+    if self.ended() {
+      return Ok(Vec::new());
+    }
     let busy: Vec<_> = self.busy()?.into_iter().map(|name| (format!("stop {name} by {by}"), name)).map(|(key, name)| (name, key)).collect();
+    if self.halted.is_some() {
+      self.lets_go()?;
+      return Ok(busy);
+    }
     for (name, key) in &busy {
       self.receive(Event { key: Some(key.clone()), ..said(&("stop", name)) })?;
     }
     Ok(busy)
   }
 
-  /// Whether nothing is to come of the event with this key: the disk holds it, or this agent cannot go on.
-  pub(crate) fn kept(&self, key: &str) -> Result<bool> { Ok(self.halted.is_some() || self.log.place(key, |row, _| row)?.is_some_and(|row| row <= self.synced)) }
+  /// Whether nothing is to come of the event with this key: the disk holds it, or this agent takes no step any more.
+  pub(crate) fn kept(&self, key: &str) -> Result<bool> { Ok(self.ended() || self.halted.is_some() || self.log.place(key, |row, _| row)?.is_some_and(|row| row <= self.synced)) }
 
   /// End what somebody may not do any more: what he said and no step took, what his asks and his commands still do, and each question that
   /// waits for him.
@@ -1411,8 +1429,8 @@ impl Session {
   /// What came of the line of a call, as a client reads it. The call ends only here, once the other side
   /// has kept its part, so a kill between the two leaves it open and the next start says it again.
   pub(crate) fn receipt(&mut self, call: &str, line: &Value) -> Result<()> {
-    let Some(said) = self.open.get(call) else { return Ok(()) };
-    let (stopped, kind) = (self.log.stopped(call)?, kind(said));
+    let Some(asked) = self.open.get(call) else { return Ok(()) };
+    let (stopped, kind) = (self.log.stopped(call)?, kind(asked));
     let got = match line.as_object().into_iter().flatten().find(|(name, _)| !matches!(name.as_str(), "seen" | "key")) {
       _ if line.get("why").is_some() => Err(line.get("why").and_then(Value::as_str).unwrap_or_default().to_owned()),
       _ if line.get("answered").is_some() => Ok(line.get("value").cloned().unwrap_or_default()),
@@ -1421,7 +1439,16 @@ impl Session {
       Some((_, seen)) if line.get("seen").is_some() => Ok(seen.clone()),
       _ => return Ok(()),
     };
-    if stopped || kind == "say" { self.settle(call) } else { self.end(call, got) }
+    match (got, Call::of(asked)) {
+      // Nobody waits for the end of a word, so its agent hears of one that did not arrive as a message, at the ask that said it.
+      (Err(why), Ok(Call::Say(one))) if !stopped => {
+        let words = said(&("message", "furb", call::by(asked).unwrap_or_default(), "", format!("{} did not get what you said, since {why}", one.to)));
+        self.receive(Event { settles: vec![call.to_owned()], ..words })
+      }
+      (_, Ok(Call::Say(_))) => self.settle(call),
+      _ if stopped => self.settle(call),
+      (got, _) => self.end(call, got),
+    }
   }
 
   /// Why the program that was laid for a reply may not run: its kit is off, also when another one that is on has the same model.
@@ -1525,7 +1552,8 @@ impl Session {
     let part = |turn: &RawValue| (serde_json::from_str::<(String, IgnoredAny)>(turn.get()).map_or_default(|(name, _)| name), turn.get().len());
     let (mut parts, mut cut) = (sent.iter().map(|turn| part(turn)).collect::<Vec<_>>(), false);
     for (_, said) in self.log.since()?.iter().filter(|(_, said)| kind(said) == "forget") {
-      let (_, _, stay, text): (IgnoredAny, IgnoredAny, BTreeSet<String>, String) = serde_json::from_str(said)?;
+      // The log of an older furb can hold one with other words.
+      let Ok((_, _, stay, text)) = serde_json::from_str::<Forgets>(said) else { continue };
       parts.retain(|(name, _)| stay.contains(name));
       parts.push(("past".to_owned(), text.len()));
       cut = true;
@@ -1557,16 +1585,12 @@ impl Session {
       self.wants.push(Want::Do(Task::Job { call, folder, work: Work::Reply }));
       return Ok(());
     }
-    if self.life.is_none() {
-      self.wake(None)?;
-    }
     let home = Rc::clone(&self.home);
     let kit = match home.config.takes(&one.model) {
       Ok(kit) => kit,
       // The same ask would only meet it again, so the agent asks the people at once.
       Err(why) => return self.end(&call, Err(format!("needs a person: {why}"))),
     };
-    let Some(life) = &self.life else { return Ok(()) };
     // The log alone says what stands before a reply: one that no model answered, or that was stopped at once, stands there too.
     let row = call.strip_prefix("reply").and_then(|row| row.parse::<i64>().ok()).ok_or_else(|| Fault(format!("{call} is no name of a reply")))?;
     let history = self.log.sent(Some(row.saturating_add(1)))?;
@@ -1576,13 +1600,18 @@ impl Session {
     }
     // What it read first stays as it was sent until it forgets its past, so its provider finds all of that in its cache.
     let system = if let Some(system) = self.log.system()? { system } else {
-      let system: String = home.config.parts(&home.instructions, &life.texts).into_iter().map(|(_, text)| text).collect();
+      // No sandbox opens for it: after a start hundreds of agents can have a reply that was not laid yet.
+      let texts = match &self.life {
+        Some(life) => Cow::Borrowed(&life.texts),
+        None => Cow::Owned(snapshot(&self.log, &home.snapshots(), &home.interpreter, None)?.1),
+      };
+      let system: String = home.config.parts(&home.instructions, &texts).into_iter().map(|(_, text)| text).collect();
       self.log.keep_system(&system)?;
       system
     };
     let (model, effort) = kit.split(&one.model);
     let ask = json!({"model": model, "effort": effort, "system": system, "history": history, "same": one.same, "agent": &*self.name, "folder": home.places.folder, "settings": home.config.given(kit, &one.model)}).to_string();
-    let spec = Spec { program: vec![kit.folder.join(&kit.program).display().to_string()], cwd: folder.clone(), env: Vec::new(), timeout: None, memory: Some(home.config.memory()), apart: true };
+    let spec = Spec { program: look::starts(&kit.folder.join(&kit.program)), cwd: folder.clone(), env: Vec::new(), timeout: None, memory: Some(home.config.memory()), apart: true };
     self.wants.push(Want::Do(Task::Lay { call, folder, made: Made { spec, files: vec![("ask.json", ask.into_bytes())], scratch: None }, work: Work::Reply }));
     Ok(())
   }

@@ -51,6 +51,7 @@ Before you write or repair one that opens a session of furb, read `xtask/check/c
 - Faults go into a list that the check hands on, and an exception joins it. What it reports is told by the function that judged.
 - A process of a `Pool` that dies while it reads its task is lost with that task, and the pool waits for ever. The check then says "too slow", and the real fault stands far above in `target/xtask/NAME.log`: read that before you blame the load.
 - What ends a play in a `finally` raises nothing itself, or it hides the fault.
+- A process that is killed closes its links first and is gone for `poll()` only later. A daemon that a check had ended itself, for its memory, was so told four times as one that lives, closes the link and writes nothing. When a link closes, wait some seconds for the end of the process, and say its signal and its memory.
 - A state that is short is written down by a stand-in of the program that makes it, as `rm` in `xtask/check/placed.py`: a reader that looks now and then misses it.
 - A folder that a batch of `xtask/check/teach.py` plays or waits for is written no more: a new `--text` gets a new folder.
 - One `lessons.py --plant` at a time: all of them share one clone, and two at once break each other with words on a build or a file that is missing.

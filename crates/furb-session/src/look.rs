@@ -8,7 +8,7 @@ use base64::{Engine as _, prelude::BASE64_STANDARD};
 use futures_util::join;
 use rustix::{io::Errno, process::{Pid, Signal, kill_process_group}};
 use serde_json::{Value, json};
-use std::{collections::HashMap, fs, io::{self, ErrorKind}, path::Path, process::Stdio, sync::Arc, time::Duration};
+use std::{collections::HashMap, fs, io::{self, ErrorKind, Read as _}, path::Path, process::Stdio, sync::Arc, time::Duration};
 
 /// The largest file whose bytes a client gets.
 const LARGEST: u64 = 4 << 20;
@@ -59,7 +59,11 @@ pub(crate) async fn show(places: &Places, config: &Config, kit: &str, said: &Val
 }
 
 async fn told(places: &Places, config: &Config, kit: &str, said: &Value) -> Outcome<Value> {
-  let mut command = Command::new(config.trusts(kit)?.folder.join("look.py"));
+  let look = config.trusts(kit)?.folder.join("look.py");
+  if !look.is_file() {
+    return Err(format!("the kit {kit} has no look.py"));
+  }
+  let mut command = command(&look);
   command.current_dir(&places.folder);
   let name = format!("the look of the kit {kit}");
   let (printed, wrong) = printed(&name, command, said.to_string(), TIME).await?;
@@ -67,6 +71,23 @@ async fn told(places: &Places, config: &Config, kit: &str, said: &Value) -> Outc
     Some(last) => format!("{name} failed: {last}"),
     None => format!("{name} printed no JSON: {why}"),
   })
+}
+
+/// The words that start a file of a kit. Its first line names what runs it, as the system reads that line, so the file needs no right to run: one
+/// that an agent wrote has none. A file that cannot be read stands alone, and its start says why.
+pub(crate) fn starts(path: &Path) -> Vec<String> {
+  let mut head = Vec::new();
+  let read = fs::File::open(path).and_then(|file| file.take(256).read_to_end(&mut head));
+  let line = head.split(|byte| *byte == b'\n').next().map_or_default(String::from_utf8_lossy);
+  let runs = line.strip_prefix("#!").or_else(|| (read.is_ok() && path.extension().is_some_and(|end| end == "py")).then_some("python3"));
+  runs.unwrap_or_default().split_whitespace().map(str::to_owned).chain([path.display().to_string()]).collect()
+}
+
+fn command(path: &Path) -> Command {
+  let mut words = starts(path).into_iter();
+  let mut command = Command::new(words.next().unwrap_or_default());
+  command.args(words);
+  command
 }
 
 /// What the program of a kit writes to its stdout and its stderr once it read `said`. It ends after `most` at the latest, with all that it started.
@@ -100,7 +121,7 @@ async fn printed(name: &str, mut command: Command, said: String, most: Duration)
 /// What the program of a kit prints for a word, such as who answers for its models. One that fails says nothing. Its caller stands on a thread
 /// that may block.
 fn asked(home: &Path, kit: &Kit, word: &str, about: &Value) -> Value {
-  let mut command = Command::new(kit.folder.join(&kit.program));
+  let mut command = command(&kit.folder.join(&kit.program));
   command.arg(word).current_dir(home);
   let said = if about.is_null() { String::new() } else { about.to_string() };
   let got = Runtime::new().map_err(|why| why.to_string()).and_then(|here| here.block_on(printed(&kit.name, command, said, WHO)));

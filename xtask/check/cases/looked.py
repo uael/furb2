@@ -20,7 +20,8 @@ def looked(s):
     if said["do"] == "fail": sys.exit("no such branch")
     print("words" if said["do"] == "words" else json.dumps({"at": os.getcwd(), "said": said}))
   """).lstrip())
-  (kit / "look.py").chmod(0o755)
+  # A kit that an agent wrote has no right to run, and each of its programs ended with "Permission denied".
+  (kit / "look.py").chmod(0o644); (s.folder / "h/kits/scripted/script.py").chmod(0o644)
   s.again()
   look = lambda do, name="shown", key="k", n=0: {"look": key, "kit": name, "said": {"do": do, "é": [n, None]}}
   sees = lambda *words, **more: s.send(look(*words), **more)[0]
@@ -33,7 +34,7 @@ def looked(s):
   for key, why in {**fails, "bare": "look.py", "none": "nobody"}.items(): law(why in seen[key].get("why", ""), key, "gives", seen[key])
   for do in "back", "leave": law(seen[do] == {"at": str(s.work.resolve()), "said": look(do)["said"]}, do, "gives", seen[do])
   s.dies("hang"); s.dies("leave")
-  got = [one.get("seen") or one.get("kept") for one in other.result()]
+  got = [*dict.fromkeys(one.get("seen") or one.get("kept") for one in other.result())]  # the paths come twice when their list grows meanwhile
   law({*got[:6]} == {"hang8", "hang9", "hang10", "hang11", "word", "paths"}, "a person whose kit hangs is answered in the order", got)
   got = s.send(look("once", key="a"), look("once", key="b"))
   law([one["seen"] for one in got] == ["a", "b"] and (s.work / "ran").read_text().split().count("once") == 1, "two that ask for the same at once give", got, (s.work / "ran").read_text())
@@ -42,3 +43,6 @@ def looked(s):
   law("you may " in got.get("why", "") and "kit" not in got, "a guest who may only speak starts a program:", got)
   s.allow("bob", "command")
   law(sees("back", who="bob")["kit"]["said"]["do"] == "back", "who may command sees nothing")
+  s.ask("plain")
+  replied = s.until("end of a reply", 30, lambda: [said for said in s.said("done", calls=False) if said[1].startswith("reply")])
+  law(replied[0][3] is None, "a program with no right to run asks no model:", replied[0])

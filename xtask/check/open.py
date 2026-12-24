@@ -37,7 +37,11 @@ class Large(Play):
 
   def works(self):
     """Give the main agent its task with no first program, so the script answers each of its asks."""
-    self.answer(self.ask("work"), most=300); self.rest(); self.end()
+    self.answer(self.ask("work"), most=300); self.rest(); self.end(); self.folds()
+
+  def folds(self):
+    """Bring the last commits into the file of the log. grow() copies that file alone, and without them each copy stood in the middle of a command, so nobody was at rest."""
+    db = sqlite3.connect(self.place / "main/log"); db.execute("pragma wal_checkpoint(truncate)"); db.close()
 
   def busy(self):
     """Leave the main agent in the middle of a command, as a machine that goes down does. After the start that command ends at once, and its model is asked again."""
@@ -46,7 +50,7 @@ class Large(Play):
     self.until("the command", 60, lambda: self.file("begun")); self.daemon.kill(); self.daemon.wait()
     subprocess.run(["pkill", "-9", "-f", f"{self.place}[/]"])
     for job in (self.place / "main/jobs").glob("bash*"): shutil.rmtree(job)
-    db = sqlite3.connect(self.place / "main/log"); db.execute("pragma wal_checkpoint(truncate)"); db.close()
+    self.folds()
     (self.work / "go").write_text("it goes on")
 
   def peak(self):
@@ -72,8 +76,7 @@ class Large(Play):
     self.start(); self.peak()
     try:
       self.until("socket", 300, self.open)
-      try: asked = self.ask(key, "answer(n)")
-      except Broken as why: raise Broken(f"{why}, {time.monotonic() - began:.1f} s after the start, with the daemon {self.daemon.poll() or 'alive'}. It wrote: {self.told()}")
+      asked = self.ask(key, "answer(n)")
       self.answer(asked, most=300)
       took = time.monotonic() - began
       *hours, minutes, seconds = subprocess.run(["ps", "-o", "time=", "-p", str(self.daemon.pid)], capture_output=True, text=True).stdout.strip().split(":")
@@ -86,9 +89,14 @@ class Large(Play):
           raise SystemExit(f"FAULT {len(self.behind)} of {len(self.agents())} agents never went on, such as {name}: {self.send({'look': 'h', 'agents': True})[0]['agents'][:3]}, its last rows {self.rows('select row, cause, kind, substr(said, 1, 200) from entry order by row desc limit 6', name)}")
         print(f"each agent went on after {time.monotonic() - began:.1f} s", flush=True)
       time.sleep(3)
-    except (TimeoutError, OSError):
-      if self.most <= STOP: raise
-      took, self.spent = float("inf"), 0.0
+    except (TimeoutError, OSError, Broken) as why:
+      after = time.monotonic() - began
+      # A process that is ended closes its links before it is gone, so the daemon that this play ended for its memory was told as one that lives and says nothing.
+      try: end = f"gone with {self.daemon.wait(5)}"
+      except subprocess.TimeoutExpired: end = "alive"
+      if self.most <= STOP: raise Broken(f"{why}, {after:.1f} s after the start, with the daemon {end} and {self.most} MB at most. It wrote: {self.told()}")
+      print(f"it held {self.most} MB after {after:.1f} s, so this play ended it", flush=True)
+      took = self.spent = float("inf")
     self.daemon.kill(); self.daemon.wait()
     return took, self.most
 
