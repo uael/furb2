@@ -29,6 +29,8 @@ OpenRouter signs a person in by PKCE at https://openrouter.ai/auth, as https://o
 - The docs of xAI name `api.grok.com` in December 2026, and `api.x.ai` still answers.
 - A key in a variable goes to the address of its own service alone: a service of the person with the same name and an address of his own does not get it.
 - He pays only for a model that somebody names. `who` asks such a service for its list of models, which is free, at most once a day.
+- **A provider that furb does not know comes by `/add_provider NAME`** (90): its address and variable are taken once from https://models.dev/api.json, stand in his `furb.toml` where he sees them, and never change by themselves. That every variable of that list serves by itself (0) would send a key to whatever address somebody else's list names today. 24 December 2026: 289 of its 330 providers speak as OpenAI does, 5 of them with a name of the person in the address, which stay by hand.
+- The same list, read once a day for all sessions, fills in what a service does not say of itself: how much a model reads, and what a reply cost. Where a service says it, that holds.
 - xAI and Gemini answer a wrong key with 400 and not 401, so its words are read.
 
 ## The sign-in

@@ -64,6 +64,7 @@ SERVICES = {
   'perplexity': ('https://api.perplexity.ai', 'PERPLEXITY_API_KEY'),  # docs.perplexity.ai/guides/chat-completions-guide
   'ollama-cloud': ('https://ollama.com/v1', 'OLLAMA_API_KEY'),  # docs.ollama.com/api/openai-compatibility
 }
+DEV = 'https://models.dev/api.json'  # an open list of providers, with the address, the variable, the windows and the prices of each
 HEAD = re.compile(r'^#(?=@|(ask|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)  # a line in a text that would stand there as its own turn
 SIGN = '. /openrouter_login signs you in'
 HINTS = {401: '%s refuses the key: ', 402: '%s has no credit left: '}
@@ -116,8 +117,23 @@ def serves(model, settings):
   url, variable = SERVICES.get(name, ('', '')) if not given.get('url') else ('', '')  # the key of a variable goes to its own service alone
   one = dict(ROUTER if name == 'openrouter' else {'name': name, 'url': url, 'key': {'env': variable}} if url else {'name': name}, **given)
   if not one.get('url'):
-    raise Fault('needs a person', 'the service %s has no url in kits.openai.services' % name)
+    raise Fault('needs a person', 'the service %s has no url in kits.openai.services. /add_provider %s looks for it at models.dev' % (name, name))
   return dict(one, url=one['url'].rstrip('/'), called='OpenRouter' if name == 'openrouter' else name)
+
+
+def words(said):
+  """What a person reads of an error: its message and that of the host behind it, and never the JSON or the page around them."""
+  try:
+    error = json.loads(said)
+    error = error[0] if isinstance(error, list) else error
+    error = error.get('error') or error.get('detail') or error
+    if isinstance(error, dict):
+      host = error.get('metadata') if isinstance(error.get('metadata'), dict) else {}
+      behind = words(str(host.get('raw') or ''))
+      return ': '.join(filter(None, [error.get('message') or json.dumps(error)[:300], ' says '.join(filter(None, [host.get('provider_name'), behind])) if behind else '']))
+    return str(error)[:500]
+  except (ValueError, AttributeError, IndexError):
+    return '' if said.lstrip()[:1] == '<' else said.strip()[:500]
 
 
 def refusal(called, status, said, headers):
@@ -127,7 +143,10 @@ def refusal(called, status, said, headers):
   if status == 400 and re.search(r'(invalid|incorrect|pass a valid) api key', said, re.I):
     status = 401  # some services say it so
   kind = 'too long' if LONG.search(said) else 'limit' if until else STATUS.get(status, 'refused')
-  return Fault(kind, '%s%s (%s)%s' % (HINTS.get(status, '%s') % (called if status in HINTS else ''), said.strip()[:500], status, SIGN * (status == 401 and called == 'OpenRouter')), until)
+  why = words(said)
+  if kind in AGAIN and status not in HINTS:
+    why = '%s does not answer now%s' % (called[:1].upper() + called[1:], why and ': ' + why)
+  return Fault(kind, '%s%s (%s)%s' % (HINTS.get(status, '%s') % (called if status in HINTS else ''), why, status, SIGN * (status == 401 and called == 'OpenRouter')), until)
 
 
 def keychain(name, say=None):
@@ -385,6 +404,44 @@ def most_of(one):
   return next((one[word] for word in words if one.get(word)), None) or (one.get('meta') or {}).get('n_ctx') or min(hosts, default=None)
 
 
+def dev(most=60):
+  """What models.dev lists of each provider, as it was at most a day ago: its address, its variables, whether it speaks as OpenAI does, and of each model
+  how much it reads and what a million tokens cost: new, written by it, read from the cache and written there."""
+  path = os.path.join(STATE, 'dev', 'providers.json')
+  if os.path.exists(path) and time.time() - os.path.getmtime(path) < 86400 and load(path):
+    return load(path)
+  with opened(urllib.request.Request(DEV, headers={'User-Agent': 'furb'}), most) as answer:
+    said = json.load(answer)
+  kept = {name: {'url': (one.get('api') or '').rstrip('/'), 'env': one.get('env') or [], 'form': one.get('npm') == '@ai-sdk/openai-compatible', 'models': {
+    model: [(at.get('limit') or {}).get('context')] + [(at.get('cost') or {}).get(word) for word in ('input', 'output', 'cache_read', 'cache_write')] for model, at in (one.get('models') or {}).items()}} for name, one in said.items()}
+  tidy(lambda: save(path, kept))
+  return kept
+
+
+def in_dev(service):
+  """The models of a service as models.dev lists them, from what was read of it before: the one with its address, else with its variable."""
+  all_, variable = (load(os.path.join(STATE, 'dev', 'providers.json')) or {}).values(), (service.get('key') or {}).get('env') or SERVICES.get(service['name'], ('', ''))[1]
+  return next((one['models'] for same in (lambda one: one['url'] == service['url'], lambda one: variable in one['env']) for one in all_ if same(one)), {})
+
+
+def priced(service, name, used):
+  """What a reply cost by the prices of models.dev, for a service that does not say it, or None."""
+  _, new, out, read, written = in_dev(service).get(name) or [None] * 5
+  if None in (new, out):
+    return None
+  return (used['new'] * new + used['out'] * out + used['read'] * (new if read is None else read) + used['written'] * (new if written is None else written)) / 1e6
+
+
+def provider(name):
+  """Print where a provider of models.dev answers, and which variable holds its key."""
+  all_ = dev()
+  one, near = all_.get(name), [other for other in all_ if all_[other]['form'] and (name in other or other in name)]
+  if not one or not one['form'] or not re.fullmatch(r'https://[^${}\s]+', one['url']):
+    why = 'models.dev lists no provider %s' % name if not one else '%s does not speak as OpenAI does' % name if not one['form'] else 'the address of %s holds a name of your own: %s' % (name, one['url'])
+    sys.exit(why + ('. There are: ' + ', '.join(near[:9]) if near and not one else '') + '. Any service that speaks as OpenAI does goes into kits.openai.services with its url' * (not one or one['form']))
+  print(json.dumps({'url': one['url'], 'env': next(iter(one['env']), ''), 'models': list(one['models'])}))
+
+
 def known(service, heads, most=60):
   """The models of a service with the window of each, as they were at most a day ago."""
   path, url = kept_in(service), service['url']
@@ -393,6 +450,10 @@ def known(service, heads, most=60):
   with opened(urllib.request.Request(url + '/models', headers=heads), most) as answer:
     said = json.load(answer)
   models = {re.sub('^models/', '', one['id']): most_of(one) for one in (said if isinstance(said, list) else said['data'] or [])}
+  if service['url'].startswith('https://') and service['name'] != 'openrouter':
+    tidy(lambda: dev(most))
+    more = in_dev(service)
+    models = {name: reads or (more.get(name) or [None])[0] for name, reads in models.items()}
   tidy(lambda: save(path, models))
   for one in os.scandir(THOUGHTS) if os.path.isdir(THOUGHTS) else ():  # once a day, what a month did not renew goes
     if time.time() - one.stat().st_mtime > 30 * 86400:
@@ -562,7 +623,7 @@ def attempt(ask, settings):
     try:
       with turn(service, settings['at_once'] if near else service.get('at_once') or 0):
         used, thought = listen(service['called'], urllib.request.Request(url + '/chat/completions', body, heads), calls, settings['quiet'], settings['stall'])
-      return dict(used, usd=0 if near else used['usd'], window=reads(), keeps=KEEPS if claude else None, who=payer(service), version=thought.pop('by', None)), lambda: thought['details'] and save(mine, thought)
+      return dict(used, usd=0 if near else priced(service, name, used) if used['usd'] is None else used['usd'], window=reads(), keeps=KEEPS if claude else None, who=payer(service), version=thought.pop('by', None)), lambda: thought['details'] and save(mine, thought)
     except urllib.error.HTTPError as no:
       said = no.read().decode(errors='replace')
       if effort and not router and no.code in (400, 422) and re.search('reasoning_effort|reasoning value|support thinking', said):
@@ -732,6 +793,7 @@ def sign_in(given):
 def main():
   ask = json.load(open('ask.json'))
   given, called = {'services': [], 'hosts': [], 'quiet': 30, 'stall': 600, 'at_once': 0}, 'OpenRouter' if ask['model'].startswith('openrouter/') else 'the server of ' + ask['model']
+  failed = 0  # how often a host failed: `furb run` ends by it, and never for a limit, whose end is known
   for tries in itertools.count(1):
     try:
       done, keep = attempt(ask, dict(given, **ask.get('settings') or {}))
@@ -747,8 +809,8 @@ def main():
       sys.exit('%s: %s' % (kind, why))
     if kind == 'cut':
       to_inbox(again=True)
-    until = max(until, time.time() + min(60, 2 ** tries))
-    to_inbox(waits='%s: %s. It is asked again then' % (kind, why), until=until)
+    until, failed = max(until, time.time() + min(60, 2 ** tries)), failed + (kind != 'limit')
+    to_inbox(waits='%s: %s. Nothing is lost: try %d comes at %s' % (kind, why, tries + 1, time.strftime('%H:%M:%S', time.localtime(until))), until=until, **{'tries': failed} if kind != 'limit' else {})
     while time.time() < until:  # the clock of the wall also passes while the machine sleeps
       time.sleep(min(20, max(0.05, until - time.time())))
   to_inbox(done=done)
@@ -756,4 +818,4 @@ def main():
 
 
 if __name__ == '__main__':
-  {'who': who, 'sign_in': sign_in}[sys.argv[1]](*sys.argv[2:]) if sys.argv[1:] else main()
+  {'who': who, 'sign_in': sign_in, 'provider': provider}[sys.argv[1]](*sys.argv[2:]) if sys.argv[1:] else main()

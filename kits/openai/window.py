@@ -146,3 +146,11 @@ def named(below):
 def mends(below, model):
   """A model of OpenRouter that is not ready leads to the sign-in."""
   return "/openrouter_login" if model["name"].startswith("openrouter/") else below
+
+@wrap("logins")
+def login_(below):
+  """OpenRouter in /login, as each other provider stands there."""
+  a, word = signs(), stands()[0]
+  on = a is not None and a.end is None
+  own_page = pages(a) if on else []
+  return [*(below or []), {"name": "OpenRouter", "state": word if word in ("signed in", "ready") else "", "run": "/openrouter_login" + " anew=yes" * (word == "signed in"), "about": "all providers, you pay each reply", "page": own_page[0] if own_page else "", "code": "/openrouter_login code=" if on else "", "stop": a.name if on else ""}]

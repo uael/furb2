@@ -1,8 +1,8 @@
 """openai: the models of OpenRouter, and of each other service that speaks as OpenAI does."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/openai/agent.py", span()) shows it.
-COMMANDS = {"openrouter_login": "Sign in to OpenRouter", "openrouter": "/openrouter_login"}
-WORDS = {"openrouter_login": {"code": ""}}
+COMMANDS = {"openrouter_login": "Sign in to OpenRouter", "openrouter": "/openrouter_login", "add_provider": "Add a provider of models"}
+WORDS = {"openrouter_login": {"code": ""}, "add_provider": {"name": "", "key": ""}}
 
 import json as _json, shlex as _shlex
 
@@ -28,6 +28,18 @@ async def openrouter_login(code="", anew=False):
   one = {**next((one for one in own if one.get("name") == "openrouter"), {"name": "openrouter"}), "key": {"file": key[2]}, "signed": key[1]}  # another time each time, so each agent hears of a new key
   await config("kits.openai.services", [*(one if old.get("name") == "openrouter" else old for old in own), *[one] * all(old.get("name") != "openrouter" for old in own)])  # _served hears of it
   return f"{last}."
+
+async def add_provider(name, key=""):
+  """Add a provider of models that speaks as OpenAI does, by its name at models.dev, such as helicone: then helicone/* answers. Its key is in its own variable, or in the variable or file that key names."""
+  name = name.strip().lower()
+  if key and not re.fullmatch(r"[A-Z][A-Z0-9_]*|[~./].*", key): raise Refused("a key stands in no message, since each of them is kept. Put it into a file, and say /add_provider NAME key=~/FILE")
+  try: at = _json.loads(await bash(_shlex.join(["python3", "-B", settings["folder"] + "/openai.py", "provider", name]), timeout=90))
+  except Refused as no: raise Refused(str(no.out).strip() if hasattr(no, "out") else str(no))
+  place = {"env" if re.fullmatch(r"[A-Z][A-Z0-9_]*", key) else "file": key} if key else {"env": at["env"]}
+  own = settings.get("services") or []
+  one = {**next((one for one in own if one.get("name") == name), {}), "name": name, "url": at["url"], "key": place}
+  await config("kits.openai.services", [*(old for old in own if old.get("name") != name), one])
+  return f"{name} answers at {at['url']} with the key in {next(iter(place.values()))}. It has {len(at['models'])} models, such as {name}/{at['models'][0]}: /model {name}/ lists them."
 
 @on("kit")
 def _served(name, *_):

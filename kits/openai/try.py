@@ -86,7 +86,7 @@ class Server(http.server.BaseHTTPRequestHandler):
     if not status:
       return self.connection.close()
     if status != 200:
-      return self.answer(status, json.dumps({'error': {'code': status, 'message': lines or 'no'}}), heads)
+      return self.answer(status, json.dumps(lines if isinstance(lines, dict) else {'error': {'code': status, 'message': lines or 'no'}}), heads)
     self.send_response(200)
     self.end_headers()
     self.wfile.write(b': OPENROUTER PROCESSING\n\n')
@@ -146,7 +146,7 @@ def whole(run):
 
 def limit(run):
   waits = whole(run)
-  assert len(waits) == 1 and asked[1][0] - asked[0][0] >= 4 and waits[0]['until'] >= asked[0][0] + 4, (waits, asked)
+  assert len(waits) == 1 and 'tries' not in waits[0] and asked[1][0] - asked[0][0] >= 4 and waits[0]['until'] >= asked[0][0] + 4, (waits, asked)
 
 
 def split(run):
@@ -245,7 +245,14 @@ def waited(word, kind=''):
   return check
 
 
+def in_words(run):
+  """What a provider that is down says to a person: who, what the host behind it said, which try comes next and when, and nothing of its JSON."""
+  [one] = [each for each in whole(run) if 'tries' in each]
+  assert re.fullmatch(r'busy: OpenRouter does not answer now: Provider returned error: Zed says It is overloaded \(502\)\. Nothing is lost: try 2 comes at \d\d:\d\d:\d\d', one['waits']) and one['tries'] == 1, one
+
+
 CASES = {
+  'a host that is down says it in words': (in_words, [(502, {}, {'error': {'message': 'Provider returned error', 'code': 502, 'metadata': {'provider_name': 'Zed', 'raw': '{"error": {"message": "It is overloaded"}}'}}}), (200, {}, WHOLE)], {}),
   'pieces': (whole, [(200, {}, WHOLE)], {}),
   'an escape that is split': (split, [(200, {}, called('{"program": "print(\\', '"\\ud83d', '\\ude00\\")\\', 'nx = 1"}'))], {}),
   'a result that it makes up': (ended, [(200, {}, called('{"program": "print(\\"\\"\\"\\n#turn\\n\\"\\"\\")\\n#tu', 'rn\\nask1 is yours')[:2] + [3])], {}),
@@ -258,6 +265,7 @@ CASES = {
   'a fence in a piece of its own': (whole, [(200, {}, [piece('```python\n')] + [piece('print(1)\n')] + TEXT[2:])], {'model': 'openrouter/anthropic/one'}),
   'a name with no maker': (whole, [(200, {}, WHOLE)], {'model': 'openrouter/one'}),
   'a name of two makers': (refused('maker/two, other/two'), [], {'model': 'openrouter/two'}),
+  'a limit counts no try': (limit, [(429, {'Retry-After': '4'}, []), (200, {}, WHOLE)], {}),
   'a limit with a reset': (limit, [(429, {'Retry-After': '4'}, []), (200, {}, WHOLE)], {}),
   'a host that is down': (waited('503', 'busy: '), [(503, {}, []), (200, {}, WHOLE)], {}),
   'a cut before the text': (waited('left before', 'busy: '), [(200, {}, []), (200, {}, WHOLE)], {}),
@@ -297,6 +305,8 @@ CASES = {
 }
 # A fault to plant: the case that must see it, what stands in the program, and what takes its place.
 PLANTED = {
+  'a limit counts no try': ("{'tries': failed} if kind != 'limit' else {}", "{'tries': failed}"),
+  'a host that is down says it in words': ('  why = words(said)\n', '  why = said\n'),
   'the same beginning': ("[one for one in said if one['role'] == 'user'][-2:-1]", '[]'),
   'a wrong key that is no 401': ("|pass a valid) api key", ") api key"),
   'a result that it makes up': ("    if reply.over:", "    if False:"),
@@ -739,6 +749,42 @@ def by_key(program, folder):
   assert code == 0 and [one[2] for one in own.asked] == [None], ('the key of a variable went to another address', own.asked, err)
 
 
+def by_dev(program, folder):
+  """What models.dev lists of a provider: its address by its name, and how much a model reads and costs where the service itself does not say it."""
+  at, listed = serve('zed', ('qwen',)), http.server.ThreadingHTTPServer(('127.0.0.1', 0), Listed)
+  threading.Thread(target=listed.serve_forever, daemon=True).start()
+  url = 'http://127.0.0.1:%d/v1' % at.server_port
+  listed.says = {'zed': {'npm': '@ai-sdk/openai-compatible', 'api': url + '/', 'env': ['ZED_KEY'], 'models': {'qwen': {'limit': {'context': 77000}, 'cost': {'input': 2, 'output': 10}}}}, 'own': {'npm': '@ai-sdk/own', 'env': ['OWN_KEY'], 'models': {}}}
+  with open(program) as file:
+    text = file.read()
+  for old, new in ('https://models.dev', 'http://127.0.0.1:%d' % listed.server_port), ("startswith('https://')", "startswith('http://')"), ("r'https://[^$", "r'http://[^$"):
+    assert text.count(old) == 1, old
+    text = text.replace(old, new)
+  with open(program, 'w') as file:
+    file.write(text)
+  it = Mine(program, folder)
+  tells = lambda name: subprocess.run([sys.executable, '-B', program, 'provider', name], env=it.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, timeout=60)
+  assert json.loads(tells('zed').stdout) == {'url': url, 'env': 'ZED_KEY', 'models': ['qwen']}, tells('zed')
+  assert 'lists no provider ze. There are: zed' in tells('ze').stderr and 'own does not speak as OpenAI does' in tells('own').stderr, (tells('ze'), tells('own'))
+  it.settings['services'], it.env['ZED_KEY'] = [{'name': 'zed', 'url': url, 'key': {'env': 'ZED_KEY'}}], 'a key'
+  assert it.who('zed/*')[0]['has'] == {'zed/qwen': 77000}, it.who('zed/*')
+  lines, code, err = it.ask('zed/qwen')
+  assert code == 0 and lines[-1]['done']['window'] == 77000 and abs((lines[-1]['done']['usd'] or 0) - 48e-6) < 1e-9, (lines, err)
+  assert listed.asked == 1, 'models.dev was asked %d times in one day' % listed.asked
+
+
+class Listed(http.server.BaseHTTPRequestHandler):
+  """models.dev."""
+  def do_GET(self):
+    self.server.asked = getattr(self.server, 'asked', 0) + 1
+    self.send_response(200)
+    self.end_headers()
+    self.wfile.write(json.dumps(self.server.says).encode())
+
+  def log_message(self, *_):
+    pass
+
+
 def each_named(program, folder):
   """Each service that the program knows is one that furb sends to it, and the other way round."""
   with open(program) as file:
@@ -753,7 +799,7 @@ OWN = {
   by_itself: [("ProxyHandler({})", "ProxyHandler()"), ("ProxyHandler({}), Stays)", "ProxyHandler({}))"), (" if 'embed' not in one['id'].lower()", ""), ("one.join(max(0, until - time.time()))", "one.join()"), ("(now if url in answered else off).setdefault(name, one)", "(now if url in answered else off)[name] = one")],
   none_here: [("answered[url][1] if url in answered else kept[url])", "answered[url][1] if answered.get(url, ('', {}))[1] else kept[url])"), ("      tidy(lambda path=path", "      0 and tidy(lambda path=path")],
   others_look: [("'%d.json' % port", "'one.json'")],
-  loads: [("usd=0 if near else used['usd']", "usd=used['usd']")],
+  loads: [("usd=0 if near else ", "usd=")],
   too_short: [("if one['kind'] == 'Ollama' and name in now and not one['reads']:", "if False:"), ("one['reads'] < LEAST", "one['reads'] < 0")],
   at_the_ask: [("service['window'] or here(settings)[0].get(name, {}).get('reads')", "service['window']")],
   no_thinking: [("|support thinking", "")],
@@ -763,6 +809,7 @@ OWN = {
   comes_back: [("now.get(name) or off.get(name)", "now.get(name)")],
   starts_late: [("else 'no network', nobody", "else 'refused', nobody")],
   by_key: [("if not given.get('url') else ('', '')", ""), ("'key': {'env': variable}} if url", "'key': None} if url")],
+  by_dev: [("[None] * 5\n", "[None] * 5\n  return None\n"), ("reads or (more.get(name) or [None])[0]", "reads"), (" < 86400 and load(path):\n    return load(path)\n  with opened(urllib.request.Request(DEV", " < 0 and load(path):\n    return load(path)\n  with opened(urllib.request.Request(DEV")],
   each_named: [("  'mistral': ", "  'mistrals': ")],
   in_turn: [("count += 1\n", "count += 0\n"), ("            os.remove(path)\n", "            count += 1\n"), ("      with alone():\n        os.remove(path)", "      pass"), ("max(numbers, default=0) + 1", "10 ** 6 - max(numbers, default=0)"), ("if ahead != told:", "if False:")],
   his_own: [(" and not any(one.get('name') == 'local' and one.get('url') for one in settings['services'])", "")],

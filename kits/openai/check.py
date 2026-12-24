@@ -2,6 +2,8 @@
 import json, os, subprocess, sys, time
 
 PLANTS = [
+  ("a key is written down", 'if key and not re.fullmatch(', 'if None and not re.fullmatch('),
+  ("a new provider takes the place of all", '[*(old for old in own if old.get("name") != name), one]', '[one]'),
   ("a key leaves the question", '" refuses the key", ', ""),
   ("another service is lost", "*(one if old", "*(one if True or old"),
   ("what he set for OpenRouter is lost", 'next((one for one in own if one.get("name") == "openrouter"), {"name": "openrouter"})', '{"name": "openrouter"}'),
@@ -73,8 +75,28 @@ def signs(texts, Walk):
   w.command("/openrouter_login code=x")
   if w.all("bash") or "no sign-in is waiting" not in str(w.furb.inbox): return f"a code with no sign-in gives {w.open} and {w.furb.inbox}"
 
-SCENES = {"a service that changed": changes, "a person signs in to OpenRouter": signs}
-LINES = {"/openrouter_login anew=yes": {"anew": True}, "/openrouter_login code=y": {"code": "y"}}
+def adds(texts, Walk):
+  """A provider that models.dev lists goes beside what he set, with its key in the place that he names and never in a message."""
+  desk = {"name": "desk", "url": "http://desk"}
+  w = Walk(texts, ["openai"]); w.step("kit", "openai", texts["openai"], {"folder": "/k", "services": [desk]})
+  all_ = lambda kind: [(n, one[2]) for n, one in w.open.items() if one[0] == kind]
+  said = json.dumps({"url": "https://ai.zed.dev/v1", "env": "ZED_KEY", "models": ["a/b", "c"]})
+  for line, place in ("/add_provider zed", {"env": "ZED_KEY"}), ("/add_provider zed key=~/zed.key", {"file": "~/zed.key"}), ("/add_provider zed key=MY_ZED", {"env": "MY_ZED"}):
+    w.command(line); [(run, (words, *_))] = all_("bash")
+    if not words.endswith("/openai.py provider zed"): return f"{line} runs {words}"
+    w.give(run, [0, said]); [(sets, (key, value, *_))] = all_("config")
+    if (key, value) != ("kits.openai.services", [desk, {"name": "zed", "url": "https://ai.zed.dev/v1", "key": place}]): return f"{line} sets {key} to {value}"
+    w.give(sets, "it was changed")
+  if "zed answers at https://ai.zed.dev/v1 with the key in ZED_KEY. It has 2 models" not in str(w.said) + str(w.furb.inbox): return f"he reads {w.said}"
+  w.command("/add_provider zed key=zk-1234")
+  if all_("bash") or "a key stands in no message" not in str(w.said) + str(w.furb.inbox): return f"a key in a message leaves open {w.open}"
+  w.command("/add_provider zod"); w.give(all_("bash")[0][0], [1, "models.dev lists no provider zod. There are: zed"])
+  if all_("config") or "models.dev lists no provider zod" not in str(w.said) + str(w.furb.inbox): return f"a name that nobody has leaves open {w.open}"
+
+SCENES = {"a provider by its name": adds, "a service that changed": changes, "a person signs in to OpenRouter": signs}
+LINES = {"/add_provider zed key=~/a": {"name": "zed", "key": "~/a"}, "/openrouter_login anew=yes": {"anew": True}, "/openrouter_login code=y": {"code": "y"}}
+WRITES = {"openai.py provider": '{"url": "https://ai.zed.dev/v1", "env": "ZED_KEY", "models": ["a/b"]}'}
+WORDS = {("add_provider", "key"): ("~/zed.key", "~/zed.key")}
 BEGUN = "me.router = lasts.id"  # a sign-in that waits for its code
 
 def tried():
