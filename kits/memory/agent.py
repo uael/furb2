@@ -18,7 +18,13 @@ _late = vars(me).setdefault("rules_late", set())
 _waiting = vars(me).setdefault("rules_waiting", {})
 _order, _last = _itertools.count(1), {}  # two looks can run at once, so each text has the number of the look that asked for it
 
-def _find(paths, known=None, most=0, first=True): return call("files", paths, known or {}, most, ".", before_reply=first)  # each path counts from the folder of the session, wherever this agent works
+def _find(paths, known=None, most=0, first=True):
+  """A look, whose paths count from the folder of the session, wherever this agent works. It holds the next reply. Once this agent has its files that ends after two seconds: on a busy disk a person waited minutes for a word, and what the look finds is told with the turn after."""
+  a = call("files", paths, known or {}, most, ".", before_reply=first)
+  if first and getattr(me, "risen", False):
+    late = loop().call_later(2, lambda: (setattr(a, "before_reply", False), _offer()))
+    a.add_done_callback(lambda _: late.cancel())
+  return a
 def _named(tops): return [path for top in tops for name in _FILES if not _left_out(path := f"{top}/{name}.md")]
 def _left_out(path):
   """Whether this file speaks to somebody else: the settings say so, or it is the ledger of a folder that another agent owns."""
@@ -114,6 +120,7 @@ async def _homed(there, first):
 @on("forget")
 async def _forgot(*_):
   """Of the folders below, one that you own and where you wrote stays over one compaction. All others are let go, and your next step there names or brings their files."""
+  start(_after_cut)
   _told_of.clear(); _late.intersection_update([*filter(_holds, _late)])
   for top, why in [*_tops.items()]:
     if why in ("up", "own"): continue
@@ -124,7 +131,12 @@ async def _forgot(*_):
       del _tops[top]
   await look_above()
 
-@on("created", "kit", "back")
+@on("kit")
+async def _given(name="", *_):
+  """Of the kits this one alone and that which knows who owns a folder change what binds. A landing gives an agent all of them again."""
+  if name in ("memory", "team"): await look_above()
+
+@on("created", "back")
 async def look_above(*_):
   """The folders above are looked for by their real names, and those below by a look that holds the first reply."""
   if _bare(): return
@@ -159,7 +171,7 @@ def follow(kind, *words):
     a.show = None  # all of it comes under its own name, so no change there brings it again
   if note and mine and _holds(path := f"{_top(at) or '.'}/{_os.path.basename(at)}") and words[3] == _sha(_stood[path][-1][1]): a.made = _noted(a.made, path, words[1])
   new = _mentions(words[0], words[3]) if kind == "bash" else [_top(at) or "."] if asked else _folders(at)
-  into = _mentions(_changed(words[0]), words[3], False) if kind == "bash" else new if kind == "write" or asked else []
+  into = _mentions(_writes_in(words[0]), words[3], False) if kind == "bash" else new if kind == "write" or asked else []
   waits = mine and (_unlooked(into) or any(map(_unread, _named(into))))
   fresh = [top for top in into if top not in _tops]
   for top in into:
@@ -201,7 +213,7 @@ async def _far(at, changes):
   if not changes: return _names([top for top in tops if top not in _tops], [path for path in heads if _top(path) not in _tops])
   return await _bring(tops)
 
-def _changed(command):
+def _writes_in(command):
   """Of a command the parts that change a file, with each cd before them."""
   kept = []
   for part in re.split(r"[;&|\n]+", command):
@@ -302,6 +314,7 @@ async def _tell(folders, up=0):
   keeps, late = lambda path: _keeps(_brought.get(path) or _top(path)), []
   for path in [*places, *by, *gone]:
     text = _seen[path]
+    if text and not _holds(path) and (part := _read_whole(text)): _stood[path] = [(part, text)]
     twin = any(other != path and text == _seen.get(other) and _holds(other) and (keeps(other) or text == _stood[other][-1][1]) for other in _stood)
     if text and _holds(path) and not keeps(path):
       if text == _stood[path][-1][1]: _late.discard(path)
@@ -311,6 +324,11 @@ async def _tell(folders, up=0):
     if not keeps(path): stays.pop(path, None)
   if late: to_inbox("rules", f"{', '.join(late)} changed since you read {'it' if len(late) == 1 else 'them'}. Your next change there tells how, or await read(path) now.")
   for path in gone: _brought.pop(path, None)
+
+def _read_whole(text):
+  """The part of the past in which this agent read this very text by itself, before a line named it: it is told no second time."""
+  whole = f", {(n := len(Text('', text).lines))} of {n} lines\n" + text.rstrip("\n")
+  return next((t for t in history if whole in t[1]), None)
 
 def _let_go(paths):
   """Files that still say what they said, and are for this agent no more. That they are gone would read as lost work of somebody else."""
@@ -328,23 +346,67 @@ def _imports(at, text):
   """The files that a text names as @path, but not in code, each by its path from the folder of the session."""
   return [name if name[0] in "~/" else (f"{_top(at)}/{name}" if at[0] in "~/" else _os.path.normpath(f"{_top(at)}/{name}")) for name in _AT.findall(re.sub(r"(?s)```.*?```|`[^`\n]*`", "", text))]
 
-_AWAY = 1800  # seconds without a turn, from where on others can have changed what the agent holds for true
+_AWAY = 1800  # seconds without a turn, from where on also the end of a command looks for what others changed
+_NEWS = 4000  # characters of changed lines in one turn. Of what is more, the names
+# held: by its place each file that this agent read or wrote, with the program that did, whether it wrote it, the text of then and what was told since: the text, and the digest of the newest one that was named.
+_files_held = vars(me).setdefault("files_held", {})
+
+@on("done")
+def _notes(id, *_):
+  """The text of a file as this agent has it, since a compaction takes what its calls gave."""
+  a = names.get(id)
+  if not isinstance(a, Call) or a.what[0] not in ("read", "write") or a.kit in kits or not a.done() or a.cancelled() or a.exception() or not isinstance(text := a.result(), Text): return
+  if _os.path.basename(text.path).removesuffix(".md") in _FILES or re.match(r"\w+:", text.path): return  # what changes in the rules is told by itself
+  _files_held[_place(text.path, text.at)] = types.SimpleNamespace(path=text.path, by=a.program, wrote=a.what[0] == "write", text=(plain := f"{text}"), told=plain, sha=_sha(text))
+
+def _in_sight():
+  """The files of which this agent read lines, or that it wrote, as far as its past still holds that."""
+  heads = {path for _, text in history + inbox for path in re.findall(r"(?m)^(?:A PART of )?([^,\n]{1,300}), \d+ (?:of \d+ )?lines\b", text)}
+  stood = {text for told in _stood.values() for _, text in told}  # a skill that is on tells its changes itself
+  return {at: one for at, one in _files_held.items() if (one.path in heads or one.wrote and in_history(one.by)) and one.text not in stood}
+
+async def _news_of_files():
+  """Tell the lines that others changed in the files that this agent has before it, each once, so that it reads none of them again and builds on no old line."""
+  if _bare() or not (knew := _in_sight()): return
+  was = {at: one.sha for at, one in knew.items()}
+  changed, there = await asyncio.gather(_find([*was], was), _find([*was], most=1))
+  gone = {*was} - {at for at, _ in there}
+  if gone: gone -= {_top(at) for at, _ in await _find([f"{at}/*" for at in gone], most=1)}  # a folder is none
+  mine = lambda at: at in was and _files_held.get(at) is knew[at] and knew[at].sha == was[at]  # nobody wrote or told it meanwhile
+  news = sorted(((_changed_lines(knew[at].told, text), at, text) for at, text in changed if mine(at)), key=lambda one: len(one[0]))
+  shown, named, size = [], [f"{knew[at].path} (gone)" for at in was if at in gone and mine(at)], 0
+  for lines, at, text in news:
+    knew[at].sha, size = _sha(text), size + len(lines)
+    if size > _NEWS: named.append(f"{knew[at].path} ({len({*text.splitlines()} ^ {*knew[at].told.splitlines()})} lines)")
+    else: shown.append(f"{knew[at].path}\n{lines}"); knew[at].told = text
+  for at in gone: _files_held.pop(at, None)
+  if shown: to_inbox("files", "Others changed these since you last read or wrote them. This is all that changed, so read none of them again for it:\n" + "\n".join(shown))
+  if named: to_inbox("files", f"Changed too, so read one again before you build on it: {', '.join(named[:20])}{f' and {len(named) - 20} more' * (len(named) > 20)}.")
+
+def _changed_lines(old, text):
+  """What a comparison costs grows with the square of a text, so a very long one is named alone."""
+  return _changed(old, text) if len(old) + len(text) < 400_000 else " " * _NEWS
 
 @on("ask", "message")
 async def _returned(id, to="", *_):
-  """Who comes back reads, once for each absence, which files are no more as it last read or wrote them, of those that its past still names."""
-  was = getattr(me, "turned", None)
-  if was is None or loop().time() - was < _AWAY or getattr(me, "files_since", None) == was or str(to)[:1] == "@" or _bare(): return
-  me.files_since = was
-  knew = {path: sha for path, sha in _bases.items() if not re.match(r"\w+:", path) and path not in _seen and any(path.removeprefix(f"{me.cwd}/") in text for _, text in history)}
-  if not knew: return
-  changed, there = await asyncio.gather(_find([*knew], knew, 1), _find([*knew], most=1))
-  gone = {*knew} - {path for path, _ in there}
-  if gone: gone -= {_top(path) for path, _ in await _find([f"{path}/*" for path in gone], most=1)}  # a folder is none
-  told = [f"{path} (gone)" if path in gone else path for path in knew if path in gone or any(path == one for one, _ in changed)]
-  if told: to_inbox("files", f"While you were away these changed since you last read or wrote them, so read one again before you build on it: {', '.join(told[:20])}{f' and {len(told) - 20} more' * (len(told) > 20)}.")
+  if str(to)[:1] != "@": await _news_of_files()
 
 @on("done")
 async def _ended(id, *_):
-  """The end of a command brings one back too."""
-  if id in names: await _returned(id)
+  """The end of a command brings one back too, once for each absence."""
+  was = getattr(me, "turned", None)
+  if id not in names or was is None or loop().time() - was < _AWAY or getattr(me, "files_since", None) == was: return
+  me.files_since = was
+  await _news_of_files()
+
+async def _after_cut():
+  """What was told of a file since this agent read it went with the compaction, so that is told again for each one that stayed."""
+  for one in _files_held.values(): one.told, one.sha = one.text, _sha(one.text)
+  stay = _in_sight()
+  for at in [at for at in _files_held if at not in stay]: del _files_held[at]
+  await _news_of_files()
+
+@on("back")
+def _went_back(*_):
+  """What a later program read or wrote is known to nobody any more."""
+  for at in [at for at, one in _files_held.items() if not in_history(one.by) and not in_history(f"from {one.by}")]: del _files_held[at]
