@@ -7,7 +7,7 @@ PLANTS = [
   ("the agent that speaks goes to rest between two calls", ', "kept": True', ""),
   ("each agent of a session starts a server", "  if not _voice(): return\n  me.line, wait, told", "  me.line, wait, told"),
   ("a new text of the kit starts a second server", "await (runs or bash(", "await (bash("),
-  ("an older text of the command is taken for no server", "'/voice.py\" \"$session\" ' in a.what[1][0]", "a.what[1][0].startswith(_SERVE)"),
+  ("an older text of the command is taken for no server", "'\"$session\" \"$PWD\" \"$furb\" ' in a.what[1][0]", "a.what[1][0].startswith(_SERVE)"),
   ("a server that ends stays away", "    await asyncio.sleep(wait)\n", "    return\n"),
   ("a server that cannot start is started without a pause", "wait = min(wait * 2, 60)", "wait = 1"),
   ("each end of a server that cannot start is told", " and str(ended) != told: ", ": "),

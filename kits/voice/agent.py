@@ -77,7 +77,7 @@ async def _serve(*_):
   if not _voice(): return
   me.line, wait, told = (line := object()), 1, ""
   while me.line is line:
-    runs = next((a for a in calls.values() if a.what[0] == "bash" and '/voice.py" "$session" ' in a.what[1][0]), None)
+    runs = next((a for a in calls.values() if a.what[0] == "bash" and '"$session" "$PWD" "$furb" ' in a.what[1][0]), None)
     try: ended = await (runs or bash(f'{_SERVE}{shlex.quote(settings["folder"] + "/voice.py")} "$session" "$PWD" "$furb" {me.name}', timeout=1e9, ok=range(-999, 999)))
     except Refused as why: ended = why
     if not getattr(ended, "code", 1): return
