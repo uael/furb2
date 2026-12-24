@@ -957,10 +957,12 @@ impl Window<'_> {
   }
 
 
-  /// Opens what a person pressed, a link or a file, with the program that this machine opens it with.
+  /// Opens what a person pressed. A link goes to the program that `BROWSER` names, since a terminal that he uses from elsewhere names one there that
+  /// opens it where he sits. When that one fails, and for a file, it is the program with which this machine opens things.
   #[expect(clippy::disallowed_methods, reason = "it ends at once, and no session waits for this process")]
   fn opens(&mut self, what: &str) -> Result<()> {
-    let path = if what.starts_with("https://") || what.starts_with("http://") { PathBuf::from(what) } else {
+    let web = what.starts_with("https://") || what.starts_with("http://");
+    let path = if web { PathBuf::from(what) } else {
       let path = self.here.places.real(".", what);
       if !path.exists() {
         return self.next.add(&("note", format!("there is no {}", path.display())));
@@ -968,9 +970,9 @@ impl Window<'_> {
       path
     };
     let program = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
-    if let Ok(mut started) = Command::new(program).arg(path).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn() {
-      thread::spawn(move || started.wait());
-    }
+    let named = env::var_os("BROWSER").filter(|_| web);
+    let opened = move |by: &OsString| Command::new(by).arg(&path).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|end| end.success());
+    thread::spawn(move || named.into_iter().chain([program.into()]).any(|by| opened(&by)));
     Ok(())
   }
 
