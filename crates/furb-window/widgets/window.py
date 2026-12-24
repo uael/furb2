@@ -727,9 +727,11 @@ def entry(agent, row, cause, at, said, undone=None, line=None, **_):
         mine = bool(window_command(line[1:].split(" ")[0]))
         put("note", at, key, text=f"{agent} gave {line}" + (f" to {to}" if to else "") + ("" if mine else ", which no window has"), style="dim" if mine else "bad")
         if mine and to in ("", "@" + me.who) and me.now - at < 5: order(line)
-      case "say", [to, about, text, *_]:
-        put("talk", at, key, agent, who=agent, text=text, to=to if (agent, about) not in orders else "", about=orders.get((agent, about), about), answers=(agent, about) in orders, relayed=(agent, about) in relayed)
-        if (agent, about) in orders: emit("told", orders[agent, about], text)
+      case "say", [to, about, text, *bad]:  # with whether the command failed whose answer it is
+        put("talk", at, key, agent, who=agent, text=text, to=to if (agent, about) not in orders else "", about=orders.get((agent, about), about), answers=(agent, about) in orders, relayed=(agent, about) in relayed, failed=bad == [True])
+        if (agent, about) in orders:
+          emit("told", orders[agent, about], text)
+          if me.now - at < 60: emit("ran", orders[agent, about], bad == [True])
         by = (line or "").partition(":")[0] or own.get("last", "")
         if by[:5] == "reply" and not programs.get((agent, by)): moved(agent, by, at)
         if by := calls.get((agent, by)): by.told = [*getattr(by, "told", []), me.now]

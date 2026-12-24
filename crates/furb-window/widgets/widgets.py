@@ -287,6 +287,7 @@ def talked(i):
   if soon and soon > 0: again(soon)
   mark = [] if soon and soon > 0 else [("sending ", "warn"), (spin(), "warn")] if not got else [("✓ received", "dim")] if hasattr(i, "got") else [(clock(i.at), "faint")]
   if (mine or i.who[:1] == "@") and not getattr(i, "plain", False) and (unread(i) or any(at <= i.at for _, at in states(i.agent)) or i.at > heard_until(i.agent)): mark = [("waits  ", "dim"), *mark]  # nobody reads it before its agent goes on
+  if getattr(i, "answers", False) and getattr(i, "failed", False): return column("", text(plain(i.text), lead=("✗ ", "bad"), left=2))
   if getattr(i, "answers", False): return column("", box(markdown(i.text), edge="none", left=2, inset=2))
   to = [(f" to {i.to}", "dim")] if i.to and i.to not in ("@" + me.who, view.agent) else []
   about = [(f" about {i.about}", "dim")] if i.about else []

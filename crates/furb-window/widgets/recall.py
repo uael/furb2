@@ -24,15 +24,26 @@ def sent_(said):
   if draft.python: return [p[5:] for p in past.said if p.startswith("/run ")]
   return past.said if said[:1] == "/" else [p for p in past.said if not p.startswith("/run ")]
 
+failed_ = state("failed", lines=[])  # the commands of his whose last run failed
+@on("ran")
+def _(line, bad): failed_.lines = [p for p in failed_.lines if p != line][-199:] + [line] * bad
+
+NAMED = re.compile(r"""(?<!\S)@?"?((?:[~.\w-]*/)+[\w.-]*\.\w{1,8})\b""")
+def fails(p):
+  """Whether a line that he sent leads nowhere now: it is a command that failed, or it names a file that is gone. While the session looks for the file it does too, so nothing shows and goes again."""
+  if ("/run " + p if draft.python else p) in failed_.lines: return True
+  if me.may != "command" or not me.linked: return False
+  return any(not look(files=[path], most=1) for path in NAMED.findall(p)[:4])
+
 def rest():
-  """What followed the last time that he began so: the newest line that begins with the draft, or else one that differs only in small and capital letters."""
+  """What followed the last time that he began so: the newest line that begins with the draft and still leads somewhere, or else one that differs only in small and capital letters."""
   text_ = draft.text
   if not text_ or draft.caret < len(text_) or draft.back or draft.start is not None or now.seek is not None or turned() or found(): return ""
   low, near = text_.lower(), ""
   for p in reversed(sent_(text_)):
-    if len(p) > len(text_):
+    if len(p) > len(text_) and p[:len(text_)].lower() == low and not (near and not p.startswith(text_)) and not fails(p):
       if p.startswith(text_): return p[len(text_):]
-      if not near and p[:len(text_)].lower() == low: near = p[len(text_):]
+      near = p[len(text_):]
   return near
 
 def ghost():
