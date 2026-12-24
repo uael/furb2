@@ -292,18 +292,21 @@ def who(s):
   got = asked.communicate(timeout=30)[0].strip()
   law(got == "of main", "furb ask prints the answer", got)
 
+def burns(s, key):
+  """Work enough that the memory of the main agent goes to the disk after it, unless it is the first one."""
+  s.answer(s.ask(key, "answer(sum(range(10_000_000)) > 0)"), most=60)
+
 def checkpoint(s):
-  """Send events until the memory on the disk is the one after the last of them. It goes there once it lacks 32, and earlier when its agent dozes, so they count from the one that stands there."""
+  """Let the main agent compute until the memory on the disk is the one after its last event. It goes there once it lacks so much work, and never for the number of events."""
   pages = s.place / "main/pages"
   def row():
     if not pages.is_file(): return 0
     with pages.open("rb") as file: return int(file.read(200).split(b"\n")[1].split()[0])
-  count = lambda after: s.rows(f"select count(*) from log where cause = 0 and row > {after}")[0][0]
-  for _ in range(160):
-    end = time.monotonic() + 20
-    while (lacks := count(row())) and lacks % 32 == 0 and time.monotonic() < end: time.sleep(0.01)
-    if row() == s.rows("select max(row) from log")[0][0]: return
-    s.send({"key": f"event{count(0)}", "to": "main", "stop": "none"})
+  last = lambda: s.rows("select max(row) from log")[0][0]
+  for _ in range(20):
+    burns(s, f"event{last()}"); end = time.monotonic() + 5
+    while row() != last() and time.monotonic() < end: time.sleep(0.01)
+    if row() == last(): return
   law(False, "no checkpoint came, so this proves nothing")
 
 @case
@@ -313,7 +316,7 @@ def slow(s):
   pages, pipe = s.place / "main/pages", s.place / "main/pipe"
   os.mkfifo(pipe)
   pipe.rename(pages)  # who opens it waits for a writer, as for a disk that gives nothing
-  for n in range(32): s.send({"key": f"slow{n}", "to": "main", "stop": "none"})
+  burns(s, "slow")
   law(s.answer(s.ask("a", "answer((await bash('echo on')).code)"), most=10) == 0, "the command did not end well")
   try: os.close(os.open(pages, os.O_WRONLY | os.O_NONBLOCK))
   except OSError: law(False, "no save waited, so this proves nothing")

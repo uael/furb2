@@ -7,6 +7,7 @@ create index if not exists kinds on log(kind, row);
 create table if not exists long(digest text primary key, said text not null) strict, without rowid;
 create table if not exists call(name text primary key, row integer not null, state text) strict, without rowid;
 create table if not exists seen(path text primary key, digest text not null) strict, without rowid;
+create table if not exists stood(one integer primary key check(one = 1), row integer not null, texts text not null) strict;
 create table if not exists system(one integer primary key check(one = 1), said text not null) strict;
 create table if not exists spent(
   model text primary key, replies integer not null, read integer not null, written integer not null, new integer not null, out integer not null,

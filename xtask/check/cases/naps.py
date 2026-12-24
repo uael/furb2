@@ -12,7 +12,7 @@ answer('begun')""", to="kid"), "kid") == "begun", "the kid did not begin")
   since = "answer([one.get('rests') for one in await agents() if one['name'] == 'kid'])"
   law(s.answer(s.ask("c", since)) == [None], "one that works for nobody rests already", s.said("answer"))
   law(s.answer(s.ask("d", "answer(await talk('kid', end='rest'))")) == "kid", "it does not rest", s.said("answer"))
-  s.until("its memory is on the disk", 20, lambda: (s.place / "kid/pages").exists())
+  s.rest()
   was = rows(); time.sleep(1.5)
   law(rows() == was, "its timer still counts:", was, rows())
   law(s.answer(s.ask("e", since))[0] > 0, "nothing says that it rests", s.said("answer"))

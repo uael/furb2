@@ -63,7 +63,7 @@ pub(crate) struct Snapshot {
 
 /// A sandbox at its last event, the prints of the pages that stand on the disk, when its next timer is due, and how many events no saved
 /// memory held.
-pub(crate) type Opened = (Box<Sandbox>, Vec<u64>, Option<f64>, u32);
+pub(crate) type Opened = (Box<Sandbox>, Vec<u64>, Option<f64>, u64);
 
 /// The folder of a job that does not stand yet.
 pub(crate) struct Made {
@@ -227,8 +227,7 @@ pub(crate) async fn opened(from: Snapshot) -> Result<Opened> {
   if saves {
     own.clear();
   }
-  // A moment of before is no place to save: the agent goes on from it only by its next event.
-  let played = if before.is_none() { u32::try_from(past.len()).unwrap_or(u32::MAX) } else { 0 };
+  let mut played = 0;
   for event in past {
     let stuck = |what| Fault(format!("row {0} of its past {what}. /back {0} goes on from before it, and what came since is set aside", event.row));
     sandbox.step(event.at, event.row, event.said.as_bytes()).await.map_err(|why| stuck(format!("does not run again: {why:?}")))?;
@@ -239,8 +238,10 @@ pub(crate) async fn opened(from: Snapshot) -> Result<Opened> {
       return Err(stuck(format!("gives other calls now: [{}] and not [{}]", now.join(", "), event.calls.join(", "))));
     }
     clock = said.clock;
+    played += sandbox.spent();
   }
-  Ok((sandbox, own, clock, played))
+  // A moment of before is no place to save: the agent goes on from it only by its next event.
+  Ok((sandbox, own, clock, if before.is_none() { played } else { 0 }))
 }
 
 /// Why a program gave nothing, by what it wrote to stderr. A line that begins with `note: ` is for who repairs the program: it stays in the file and is no reason.

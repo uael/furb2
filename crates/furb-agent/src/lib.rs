@@ -130,6 +130,9 @@ impl Sandbox {
     self.0.said()
   }
 
+  /// What the last step took, counted in instructions of the interpreter, so it is the same at any load.
+  pub fn spent(&self) -> u64 { self.0.spent() }
+
   /// The whole memory of the agent.
   pub fn memory(&self) -> &[u8] {
     self.0.memory()

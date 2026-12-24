@@ -18,6 +18,7 @@ Why one agent is one file, what a step keeps and how a call is named stands in t
 - How a row is kept can change with no new version: the view `entry` stands in the file, older furbs go through it, and `ready` makes it anew when its text differs.
 - A long answer stands in `long` without the name of its call (92), or each equal one is another text. One store for all agents (40) leaves no log whole by itself.
 - `shown` leaves out what a look at files or settings found, and says `left` (90).
+- `stood` holds the texts of furb and its kits that stood at one row, so a wake reads only the changes after it. They are kept anew once more than 32 follow, and count only for a line that goes through that row (`changes` in src/life.rs), so a `back` needs no word there.
 - What a reply cost is what a provider says: from 0 to a trillion counts, all else is not told, since an error there comes again at each start.
 - Where `explain query plan` says `USE TEMP B-TREE`, long texts are sorted on the disk, a second for each agent that woke: find the rows first and then the texts by `row in (..)`, as `CHANGES` in src/life.rs.
 - What cannot be read is no empty value: only what is not there counts as none. The one lenient place is the time of the last spare.

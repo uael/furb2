@@ -400,9 +400,13 @@ impl Log {
   /// none for a row that does not stand here, and for the event with which the agent begins and what came before that.
   pub fn moment(&self, row: i64) -> Result<Option<i64>> { life::moment(&self.db, row) }
 
-  /// Each change of the engine or of a kit that the agent heard, the oldest first. What it left when it went back is not among them. With
-  /// `before` they are those that it had before the event in that row.
-  pub fn changes(&self, before: Option<i64>) -> Result<Vec<String>> { life::changes(&self.db, before) }
+  /// The texts that [`Log::keep_texts`] kept last, and each change of the engine or of a kit that the agent heard after them, the oldest first.
+  /// With no texts they are all changes since [`Life::texts`]. What it left when it went back is not among them. With `before` it is
+  /// what it had before the event in that row.
+  pub fn changes(&self, before: Option<i64>) -> Result<(Option<String>, Vec<String>)> { life::changes(&self.db, before) }
+
+  /// Keeps the texts on which the agent runs after its last row, so [`Log::changes`] reads none of the changes before them again.
+  pub fn keep_texts(&self, texts: &str) -> Result<()> { life::keep_texts(&self.db, texts) }
 
   /// The turns with which its model was last asked. The next request begins with the same ones, so its provider finds them in its cache.
   /// `before` is as in [`Log::changes`].

@@ -101,13 +101,24 @@ pub(crate) fn past(db: &Connection, after: i64, before: Option<i64>) -> Result<V
 /// some MB: each agent that woke held its session for a second.
 const CHANGES: &str = "select said from entry where row in (select row from log where kind in ('furb', 'kit') and row between ? and ? and cause = 0 and undone is null) order by row";
 
-pub(crate) fn changes(db: &Connection, before: Option<i64>) -> Result<Vec<String>> {
+pub(crate) fn changes(db: &Connection, before: Option<i64>) -> Result<(Option<String>, Vec<String>)> {
+  let stood: Option<(i64, String)> = db.query_row("select row, texts from stood", [], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
+  // The way to a row never changes, so what stood there counts for each line that goes through it, also after the agent went back.
+  let (after, texts) = match stood {
+    Some((row, texts)) if holds(db, before, row)? => (row, Some(texts)),
+    _ => (0, None),
+  };
   let mut changes = Vec::new();
-  for part in line(db, before)?.into_iter().rev() {
+  for (from, upto) in line(db, before)?.into_iter().rev() {
     let mut ask = db.prepare_cached(CHANGES)?;
-    changes.extend(ask.query_map(part, |r| r.get(0))?.collect::<rusqlite::Result<Vec<String>>>()?);
+    changes.extend(ask.query_map([from.max(after + 1), upto], |r| r.get(0))?.collect::<rusqlite::Result<Vec<String>>>()?);
   }
-  Ok(changes)
+  Ok((texts, changes))
+}
+
+pub(crate) fn keep_texts(db: &Connection, texts: &str) -> Result<()> {
+  db.execute("insert or replace into stood select 1, max(row), ? from log having count(*) > 0", [texts])?;
+  Ok(())
 }
 
 pub(crate) fn sent(db: &Connection, before: Option<i64>) -> Result<Vec<Box<RawValue>>> {
@@ -141,7 +152,7 @@ pub(crate) fn seen(db: &Connection, path: &str) -> Result<Option<String>> {
 
 #[cfg(test)]
 mod tests {
-  use super::{CHANGES, changes};
+  use super::{CHANGES, changes, keep_texts};
   use crate::tables::{ENTRY, TABLES};
   use rusqlite::{Connection, StatementStatus};
 
@@ -155,8 +166,36 @@ mod tests {
     for (row, kind) in (1_i64..).zip(kinds) {
       db.execute("insert into log(row, cause, at, kind, said) values(?1, 0, 0, ?2, ?1)", (row, kind)).unwrap();
     }
-    assert_eq!(changes(&db, None).unwrap(), ["1", "3", "4", "5"]);
-    assert_eq!(changes(&db, Some(4)).unwrap(), ["1", "3"]);
+    let said = |before| changes(&db, before).unwrap();
+    assert_eq!(said(None), (None, ["1", "3", "4", "5"].map(str::to_owned).to_vec()));
+    assert_eq!(said(Some(4)), (None, ["1", "3"].map(str::to_owned).to_vec()));
     assert_eq!(db.prepare_cached(CHANGES).unwrap().get_status(StatementStatus::Sort), 0);
+  }
+
+  /// All that an agent heard since its birth was read at each wake, 12 MB after a day.
+  #[test]
+  fn what_stood_at_a_row_counts_only_for_a_line_through_that_row() {
+    let db = Connection::open_in_memory().unwrap();
+    db.execute_batch(TABLES).unwrap();
+    db.execute_batch(ENTRY).unwrap();
+    let put = |row: i64, kind: &str, said: &str| db.execute("insert into log(row, cause, at, kind, said) values(?1, 0, 0, ?2, ?3)", (row, kind, said)).unwrap();
+    let said = |before| changes(&db, before).unwrap();
+    keep_texts(&db, "none").unwrap();
+    assert_eq!(said(None), (None, vec![]));
+    put(1, "kit", "1");
+    put(2, "kit", "2");
+    put(3, "message", "3");
+    keep_texts(&db, "at 3").unwrap();
+    put(4, "kit", "4");
+    let kept = Some("at 3".to_owned());
+    assert_eq!(said(None), (kept.clone(), vec!["4".to_owned()]));
+    assert_eq!(said(Some(4)), (kept.clone(), vec![]));
+    assert_eq!(said(Some(3)), (None, vec!["1".to_owned(), "2".to_owned()]));
+    put(5, "back", r#"["back", 4]"#);
+    put(6, "kit", "6");
+    assert_eq!(said(None), (kept, vec!["6".to_owned()]));
+    put(7, "back", r#"["back", 2]"#);
+    put(8, "kit", "8");
+    assert_eq!(said(None), (None, vec!["1".to_owned(), "8".to_owned()]));
   }
 }

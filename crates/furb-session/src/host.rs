@@ -115,9 +115,9 @@ struct Owed {
   waits: Vec<(Rc<str>, String)>,
 }
 
-/// So many sandboxes are open at once, beside those that wait for nobody. With fewer than there are agents at work each event closes one and opens
-/// another, whose whole memory the loop then reads: with 10 places and 22 at work a client waited 8.6 s for a word.
-const OPEN: usize = 32;
+/// So many sandboxes are open at once, beside those that wait for nobody: more take more memory and bring nobody on sooner. After a start with 315
+/// agents at work 32 places held 970 MB and the last one went on after 146 s. 12 held 604 MB and took 67 s, and a word was kept within 0.3 s.
+const OPEN: usize = 12;
 /// The open sandboxes together hold at most one of so many parts of what one command may hold, which is an eighth of the machine when nobody sets
 /// another share. A new agent holds 25 MB and one of a long day 400, so their number alone bounds nothing.
 const PARTS: f64 = 4.0;
@@ -125,8 +125,9 @@ const PARTS: f64 = 4.0;
 const WARM: f64 = 0.5;
 /// So many memories go to the disk at once. Each waits there for a full sync, so one after the other held up every agent that waits for a place.
 const SAVES: usize = 4;
-/// The seconds for which an idle agent keeps its place while nobody waits for one. The main agent keeps it for good, since people come in there.
-const STAYS: f64 = 600.0;
+/// The seconds for which an idle agent keeps its place while nobody waits for one, since the next event opens it in a tenth of a second. The main
+/// agent keeps it for good, since people come in there.
+const STAYS: f64 = 10.0;
 /// The room for a memory is kept up to this size, in bytes.
 const KEPT: usize = 64 << 20;
 
@@ -492,10 +493,8 @@ impl Host {
     }
     self.crowded = self.agents.values().any(|session| session.waits_for_place(now));
     let goes = |session: &Session| session.idle(now) && (self.crowded && now > session.at + WARM || *session.id != *MAIN && now > session.at + STAYS);
-    if let Some(session) = self.agents.values_mut().filter(|session| goes(session)).min_by(longest) {
-      session.leaves_place();
-    }
-    while !self.rooms.is_empty() && let Some(session) = self.agents.values_mut().max_by_key(|session| session.ripe(goes(session))) && session.ripe(goes(session)).is_some() {
+    self.agents.values_mut().filter(|session| goes(session)).for_each(Session::leaves_place);
+    while !self.rooms.is_empty() && let Some(session) = self.agents.values_mut().max_by_key(|session| session.ripe()) && session.ripe().is_some() {
       let mut room = self.rooms.pop();
       session.save(&mut room);
       self.rooms.extend(room);
@@ -1161,6 +1160,8 @@ impl Host {
     // An agent that must not step now is late for nothing. With its time counted, this loop would never let what it waits for run.
     let holds = self.holds();
     let due = self.agents.values().filter(|session| !holds && (!self.crowded || session.wakes())).filter_map(Session::clock).fold(self.people.due().min(self.closes()), f64::min);
+    let goes = self.agents.values().filter(|session| *session.id != *MAIN && session.idle(now()) && session.saved()).map(|session| session.at + STAYS);
+    let due = goes.fold(due, f64::min);
     let (watched, works) = (self.clients.values().any(|one| one.caller.from.is_some()), self.agents.values().any(|session| session.open.values().any(|said| flows(said))));
     let writes = self.agents.values().any(|session| session.open.values().any(|said| kind(said) == "reply"));
     // What a question to the people waits for can come by a file, with nobody who looks on.

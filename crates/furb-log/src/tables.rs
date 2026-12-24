@@ -163,6 +163,7 @@ pub(crate) fn copy(log: &Log, path: &Path, birth: Birth, row: Option<i64>) -> Re
     if let Some(row) = row && to.execute("delete from log where row > ?1 and iif(cause = 0, row, cause) > ?1", [row])? > 0 {
       // What the source knows of each file is of a later moment.
       to.execute("delete from seen", [])?;
+      to.execute("delete from stood where row > ?", [row])?;
     }
     // Who said something to the source says it anew to the copy with the same key. One row says up to where no key counts, since to take each
     // away held the loop for 4.3 s in a log of 300 MB. The end of a call keeps its key, which names a row.

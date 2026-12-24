@@ -15,6 +15,8 @@ pub(crate) struct Sandbox {
 }
 
 impl Sandbox {
+  pub(crate) fn spent(&self) -> u64 { self.fuel.saturating_sub(self.store.get_fuel().unwrap_or_default()) }
+
   pub(crate) fn memory(&self) -> &[u8] {
     self.exports.memory.data(&self.store)
   }

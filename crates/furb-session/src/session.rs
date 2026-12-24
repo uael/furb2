@@ -19,8 +19,11 @@ use stream::LOST;
 
 /// No sandbox takes less, in bytes.
 const LEAST: u64 = 25 << 20;
-/// After so many events the pages of a sandbox are saved, so a start plays at most so many again.
-const EVERY: u32 = 32;
+/// After so much work, in instructions of the interpreter, the pages of a sandbox are saved, so a start plays at most so much again.
+const WORK: u64 = 400_000_000;
+/// An agent that has no pages yet gets them after so much, some quarter of a second. To begin takes half of it, so one that did little else needs no
+/// 23 MB on the disk.
+const YOUNG: u64 = 1_500_000_000;
 /// So many jobs of each kind keep their folder after their end. That of a reply holds its whole conversation.
 const LAST: [(&str, usize); 2] = [("bash", 64), ("reply", 4)];
 /// So much of what an agent is asked stands beside its name.
@@ -60,10 +63,16 @@ pub(crate) enum Want {
 struct Life {
   sandbox: Place,
   prints: Vec<u64>,
-  since: u32,
+  /// The work that its memory on the disk lacks.
+  since: u64,
   /// What the agent runs on, and what it runs on once it heard all that waits in its queue.
   texts: Texts,
   next: Texts,
+}
+
+impl Life {
+  /// How much work the disk may lack.
+  fn most(&self) -> u64 { if self.prints.is_empty() { YOUNG } else { WORK } }
 }
 
 /// Where the sandbox of an agent is: with the work that opens it, with a step, with a save that reads it, or here.
@@ -183,15 +192,28 @@ pub(crate) fn first(home: &Home, first: &str) -> Result<Texts> {
   Ok(if let Some(at) = born_at(first)? { texts.apart(&at) } else { texts })
 }
 
+/// After so many changes of its texts the log of an agent keeps the texts that stand, so a wake reads no more changes than these.
+const MANY: usize = 32;
+
 /// What an agent runs on, or ran on before the event in a row.
 fn ran(log: &Log, before: Option<i64>) -> Result<Texts> {
-  let life = log.life()?;
-  let mut texts = Texts::of(&life.texts)?;
-  if let Some(at) = born_at(&life.first)? {
-    texts = texts.placed(&at);
+  let (kept, changes) = log.changes(before)?;
+  let mut texts = if let Some(kept) = kept {
+    Texts::of(&kept)?
+  } else {
+    let life = log.life()?;
+    let texts = Texts::of(&life.texts)?;
+    match born_at(&life.first)? {
+      Some(at) => texts.placed(&at),
+      None => texts,
+    }
+  };
+  for change in &changes {
+    texts.after(change)?;
   }
-  for change in log.changes(before)? {
-    texts.after(&change)?;
+  // Each landing brings some, and a wake holds the loop while it reads them. The texts take half a megabyte, so not at each change.
+  if before.is_none() && changes.len() > MANY && let Err(why) = log.keep_texts(&texts.said()) {
+    note(&format!("{} does not keep the texts of its agent, so its next wake reads each change again: {why}", log.path().display()));
   }
   Ok(texts)
 }
@@ -806,7 +828,6 @@ impl Session {
     }
     let late = self.overdue(now);
     if self.ended() || !self.rests() || self.returns()? || self.halted.is_some() || self.born.is_some() && self.queue.is_empty() && !late {
-      self.lets();
       return Ok(());
     }
     if self.life.is_none() {
@@ -832,34 +853,24 @@ impl Session {
     Ok(())
   }
 
-  /// Let the sandbox of an agent that rests go, once the disk has its memory: the next event then opens it at once and plays nothing again.
-  fn lets(&mut self) {
-    if self.asleep.is_some() && self.rests() && self.queue.is_empty() {
-      self.log.idles();
-      self.leaves_place();
-    }
-  }
-
-  /// Whether the disk has all of its memory, so its sandbox can go at once.
+  /// Whether the disk lacks so little of its memory that its sandbox can go at once.
   pub(crate) fn saved(&self) -> bool {
-    !self.saves && self.way.is_none() && self.life.as_ref().is_some_and(|life| life.since == 0)
+    !self.saves && self.way.is_none() && self.life.as_ref().is_some_and(|life| life.since < life.most())
   }
 
-  /// Give the place of an open sandbox to another agent, once the disk has its memory.
+  /// Give the place of an open sandbox to another agent. The next event then opens it and plays the little that the disk lacks.
   pub(crate) fn leaves_place(&mut self) {
-    if self.saves || self.way.is_some() {
-      return;
-    }
-    if self.life.as_ref().is_some_and(|life| life.since == 0) {
+    if self.saved() {
+      self.log.idles();
       self.sleep();
     }
   }
 
-  /// How many events its memory on the disk lacks, when it should go there now: at each [`EVERY`], since a start plays them again, and before its
-  /// sandbox `goes`. On a way back this is the memory of a moment that is over, and a start would take it for that of now.
-  pub(crate) fn ripe(&self, goes: bool) -> Option<u32> {
-    let life = self.life.as_ref().filter(|life| life.since > 0 && matches!(life.sandbox, Place::Rests(_)) && !self.saves && self.way.is_none())?;
-    (goes || life.since >= EVERY || self.asleep.is_some() && self.queue.is_empty()).then_some(life.since)
+  /// The work that its memory on the disk lacks, once that is so much that it should go there. On a way back this is the memory of a moment that is
+  /// over, and a start would take it for that of now.
+  pub(crate) fn ripe(&self) -> Option<u64> {
+    let life = self.life.as_ref().filter(|life| matches!(life.sandbox, Place::Rests(_)) && !self.saves && self.way.is_none())?;
+    (life.since >= life.most()).then_some(life.since)
   }
 
   fn overdue(&self, now: f64) -> bool {
@@ -877,16 +888,14 @@ impl Session {
   }
 
   /// Whether the sandbox is open, or opens.
-  pub(crate) fn wakes(&self) -> bool {
-    self.life.is_some()
-  }
+  pub(crate) fn wakes(&self) -> bool { self.life.is_some() }
 
   /// The bytes that its sandbox takes while it is open. One that begins has no size yet.
   pub(crate) fn holds(&self) -> u64 { self.size.max(LEAST) }
 
   /// Whether its sandbox is open while nothing is due.
   pub(crate) fn idle(&self, now: f64) -> bool {
-    self.wakes() && self.rests() && self.way.is_none() && self.queue.is_empty() && self.clock.is_none_or(|due| due > now)
+    self.wakes() && self.rests() && self.way.is_none() && self.queue.is_empty() && !self.overdue(now)
   }
 
   /// Let the sandbox go. The next event opens it again.
@@ -1122,12 +1131,13 @@ impl Session {
       self.sweep();
     }
     if let Some(life) = &mut self.life {
+      let spent = sandbox.spent();
       life.sandbox = Place::Rests(sandbox);
       if matches!(kind(&event.said), "furb" | "kit") {
         life.texts.after(&event.said)?;
       }
       // After it went back the saved memory can be of a moment that it left, so a start would play all of its past again.
-      life.since = if kind(&event.said) == "back" { EVERY } else { life.since + 1 };
+      life.since = if kind(&event.said) == "back" { u64::MAX } else { life.since.saturating_add(spent) };
     }
     if event.client.is_some() {
       self.known(event)?;
