@@ -141,7 +141,7 @@ def room():
   old = [["old", text(("… loading more" if me.asking else "… more above", "faint"), lead="  ")]] if not at and behind() else []
   (total, below), high = spanned(), max(me.room, 1)
   bar = {"bar": [max(total - below - high, 0), high, max(total, high + 1)]}  # it is drawn once there is more than the screen holds
-  return feed(old + drawn[::-1], skip, seek=now.seek or "", hit=now.hit, to=bool(now.to), hold="" if now.to else now.hold, full=full, left=edge(), inset=edge(), **bar)
+  return feed(old + came_since(drawn[::-1]), skip, seek=now.seek or "", hit=now.hit, to=bool(now.to), hold="" if now.to else now.hold, full=full, left=edge(), inset=edge(), **bar)
 
 @on("drawn")
 def _(agent): view.read or setattr(places, agent, [items[where.at].key, where.skip] if where.at is not None and where.at < len(items) else None)
@@ -1470,6 +1470,7 @@ def types_(said):
 
 @key("enter")
 def enter():
+  comes.mark = ""
   if a := turned() or faced():
     if not draft.text and (now.pick < 0 or not picks(a) and a.words[1] != "None"): return notice("choose one first" if picks(a) else "type your answer first", "warn", 4)
     try: answer(a, picks(a)[now.pick][1] if picks(a) and not draft.text else meant(a, whole(draft.text)))
