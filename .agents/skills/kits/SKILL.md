@@ -10,7 +10,7 @@ A kit gives furb one power, and furb is whole without it. This folder holds a sm
 See it run before you write yours. This needs no build, no daemon and no model, and takes seconds:
 
 ```sh
-KIT="uv run -q --no-project -p 3.15 python -B check/kit.py"
+KIT="uv run -q --no-project -p 3.15 python -B xtask/check/kit.py"
 $KIT .agents/skills/kits/green                      # its scenes, its planted faults, then random orders of events
 $KIT NAME --only "WORDS OF A SCENE"                 # one scene of kits/NAME, while you write it
 $KIT .agents/skills/kits/green --play "say(await green('make'))" hold "say('done'); await write('a', 'x')" "end true" "fail it broke"   # all that the agent reads, step by step
@@ -20,7 +20,7 @@ $KIT .agents/skills/kits/green --play "say(await green('make'))" hold "say('done
 
 ## 1. Is it a kit?
 
-Ask: does furb still work without it? Then it is a kit, however useful it is. The core names no kit, and `check/apart.py` breaks when it does.
+Ask: does furb still work without it? Then it is a kit, however useful it is. The core names no kit, and `xtask/check/apart.py` breaks when it does.
 When your kit needs something that the core does not give, look for the hook, the call or the `made` that gives it already. When there is none, add the general form to the core, one that a second kit would use in the same words, and never a door for yours.
 Look at what stands in `kits/` first. A verb more on a kit that has the subject is better than a second kit about it.
 
@@ -133,7 +133,7 @@ A scene plays events and returns what is wrong, or nothing. `Walk` is the agent 
 
 - Write one scene for each row of the table above that touches your kit, and for each refusal.
 - Await your calls in the programs of a scene as an agent does. A `write()` that nobody awaits wakes the model by itself, and the scene then proves another thing.
-- `PLANTS` holds `(fault, old, new)`: a real mistake put into your text, whose `old` stands there once. `check/kit.py` says which scene sees it. One that no scene sees means that the scene is missing or looks at the wrong thing, so repair the scene and never drop the planted fault.
+- `PLANTS` holds `(fault, old, new)`: a real mistake put into your text, whose `old` stands there once. `xtask/check/kit.py` says which scene sees it. One that no scene sees means that the scene is missing or looks at the wrong thing, so repair the scene and never drop the planted fault.
 - Plant the mistakes that you could make next month: the check of the person dropped, the old run believed, the setting read once.
 - `laws(walk)` holds after each event of each random order. Put there what must never be, such as two runs of one command at once.
 - An agent that is asked again and again with nothing new counts as stuck, and a person is asked. So a scene with several replies calls `.say("")` between them. Where a kit looks at files before the first reply, as `wishes` does, give those calls first: until then no reply is open. `_begun` in `kits/wishes/check.py` does so.
@@ -150,8 +150,8 @@ All that `check.py` may define. These names are taken, so a scene that is called
 | `asked(walk)`, `finish(walk)` | the same when a model is asked, and at the end, when all rests |
 | `files(walk)` | the files that the kit finds, as `{path: text}` |
 | `LINES` | what a line of a person means: `{"/green keep=no make": {"keep": False, "command": "make"}}`. Each verb with several arguments needs one |
-| `WORDS`, `ALWAYS` | for `check/commands.py`: a word that fits an argument where any word of its type does not, as `{("unpin", "name"): ("port", "port")}`, and the arguments that an agent cannot leave out though a person can |
-| `BEGUN` | the program that stands before each command in `check/commands.py`, for a verb that needs something to be there |
+| `WORDS`, `ALWAYS` | for `xtask/check/commands.py`: a word that fits an argument where any word of its type does not, as `{("unpin", "name"): ("port", "port")}`, and the arguments that an agent cannot leave out though a person can |
+| `BEGUN` | the program that stands before each command in `xtask/check/commands.py`, for a verb that needs something to be there |
 | `WINDOWS` | `{name: (program, function(window))}`, what the kit shows in the real window |
 | `WINDOW_PLANTS` | `{name of a scenario: (old, new)}`, a fault for the kit's own `window.py`. `cargo xtask check window:NAME!` plays it, and the scenario must see it |
 

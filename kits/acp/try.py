@@ -93,7 +93,7 @@ while True:
     say(id=id, result=result)
 '''
 # The engine says how an ask reads: with a copy of its words here, all cases held while acp.py no longer knew an ask.
-with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../text/engine.py'), encoding='utf-8') as file:
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../crates/furb-agent/text/engine.py'), encoding='utf-8') as file:
   ASKED = re.search(r'f"(\{text\}.*?\{answer_type\}\])"', file.read())[1].replace('\\n', '\n')
 FIRST = [['start', 'How furb works'], ['ask1', ASKED.format(text='Do it', who='@you', answer_type='str')], ['turn', 'ask1 is asked']]
 MORE = FIRST + [['first_programs1', "answer('The answer')"], ['ask2', ASKED.format(text='Again', who='@you', answer_type='str')], ['turn', 'ask2 is asked']]

@@ -176,7 +176,7 @@ count::held("key", calls, KEY);                // over KEY fails, and so does a 
 - A count that is no whole number for a round means work that follows a clock and not the request. Make that work take nothing while nothing changed.
 - Plant one `.to_owned()` on the path and see the scene fail before you trust it.
 
-A scene stands in the module `counts` of its crate, and `PATHS` of `check/counts.py` names it, so that `cargo xtask check counts` plays it.
+A scene stands in the module `counts` of its crate, and `PATHS` of `xtask/check/counts.py` names it, so that `cargo xtask check counts` plays it.
 
 To find what to take away, run `cargo xtask check counts:<path>`. It names each line of furb that leads to a call, and the crate that makes it. The skill `measure` says how to read it.
 1. Take the lines that are ours and have the most first, and ask the six questions above of each.

@@ -1,0 +1,106 @@
+# /// script
+# requires-python = "==3.14.*"
+# dependencies = ["pyte", "pillow", "freetype-py", "uharfbuzz", "pyobjc-framework-Quartz"]
+# ///
+"""duo: the same moments of furb and of furb-land in a real terminal, at the size in which a person works, for judges who look at both.
+
+  uv run -q --no-project xtask/bench/duo.py text furb|furb-land SCENE    the words of each moment, with no window: to write a scene. ASKED=1 adds what furb-land asked its model
+  uv run -q --no-project xtask/bench/duo.py shoot OUT SCENE...           OUT/MOMENT-furb.png and OUT/MOMENT-furb-land.png, from a Ghostty of its own beside that of xtask/check/real.py
+
+It plays the scenes of xtask/bench/scenes.py. SIZE=66x55 is the usual one. FURB_BIN, FURB and FURB_ROOT name the build of furb, and furb-land stands in PATH.
+Three scenes take about a minute, so give each call few of them. Its window begins only when nobody touched the machine for five minutes."""
+import http.server, json, os, pathlib, pty, re, subprocess, sys, tempfile, threading, time
+sys.path[:0] = [os.getcwd() + "/xtask/check", os.path.dirname(os.path.abspath(__file__))]; sys.dont_write_bytecode = True
+import beside, eye, real
+from scenes import SCENES
+SIZE = tuple(map(int, os.environ.get("SIZE", "66x55").split("x")))
+SLOW = float(os.environ.get("SLOW", "0.01"))
+LAND, LOG = [], []
+OURS_SCRIPT = '#!/usr/bin/env python3\nimport json, os, re, sys, time\nif sys.argv[1:] == ["who"]:\n  print(json.dumps({"script": {"has": {"script-1-0": 200000}}})); sys.exit()\nask = json.load(open("ask.json"))\nwords = open(os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "words")).read()\nsaid = str(ask["history"])\nif words.startswith("# agents\\n"):\n  parts = re.split(r"(?m)^=== (.*)$\\n", words)[1:]\n  words = next(text for key, text in zip(parts[::2], parts[1::2]) if key in said)\nwords = words.strip("\\n").split("\\n---\\n")\ntext = words[min(sum(name.startswith("reply") for name, _ in ask["history"]), len(words) - 1)]\nif text.startswith("# waits "):\n  print(json.dumps({"waits": text[8:], "until": time.time() + 640}), flush=True); time.sleep(100)\nfor at in range(0, len(text), 8): print(json.dumps({"text": text[at:at + 8]}), flush=True); time.sleep(0.01)\nprint(json.dumps({"done": {"used": 22250, "read": 0, "written": 21900, "new": 0, "out": 350, "window": 200000}}))\n'
+eye.windows().SCRIPT = OURS_SCRIPT
+
+class Land(http.server.BaseHTTPRequestHandler):
+  protocol_version = "HTTP/1.0"
+  def log_message(self, *_): pass
+  def do_GET(self): self.send_response(200); self.send_header("content-type", "application/json"); self.end_headers(); self.wfile.write(b'{"data": [{"id": "stand"}]}')
+  def do_POST(self):
+    asked = json.loads(self.rfile.read(int(self.headers.get("content-length", 0))) or b"{}")
+    turns = asked.get("messages", [])
+    last = str(turns[-1]["content"]) if turns else ""
+    LOG.append(last[-600:])
+    word = next((LAND.pop(n)[1] for n, (pattern, _) in enumerate(LAND) if re.search(pattern, last)), None)
+    if word is None: word = "close('%s')" % (re.findall(r"title.{0,80}", last) and "Repair the sum" or "Done.")
+    if word.startswith("HTTP "):
+      self.send_response(int(word[5:8])); self.send_header("content-type", "application/json"); self.end_headers(); self.wfile.write(json.dumps({"error": {"message": word[9:], "type": "server_error"}}).encode()); return
+    self.send_response(200); self.send_header("content-type", "text/event-stream"); self.end_headers()
+    def piece(delta, end=None, **more): self.wfile.write(("data: " + json.dumps({"id": "c", "object": "chat.completion.chunk", "created": 1, "model": "stand", "choices": [{"index": 0, "delta": delta, "finish_reason": end}], **more}) + "\n\n").encode()); self.wfile.flush()
+    try:
+      piece({"role": "assistant", "content": ""})
+      for at in range(0, len(word), 8): piece({"content": word[at:at + 8]}); time.sleep(SLOW)
+      piece({}, "stop"); self.wfile.write(("data: " + json.dumps({"id": "c", "object": "chat.completion.chunk", "created": 1, "model": "stand", "choices": [], "usage": {"prompt_tokens": 21900, "completion_tokens": 350, "total_tokens": 22250}}) + "\n\ndata: [DONE]\n\n").encode())
+    except OSError: pass
+
+def opened(side, scene, size):
+  if side == "furb": return eye.staged((scene["ours"], False), size, outside=False), "to main"
+  base = pathlib.Path(tempfile.mkdtemp(prefix="beside-", dir="/tmp")).resolve(); (base / "home").mkdir(); (base / "room").mkdir()
+  for path, text in scene.get("files", {}).items(): (base / "room" / path).parent.mkdir(parents=True, exist_ok=True); (base / "room" / path).write_text(text)
+  server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Land); threading.Thread(target=server.serve_forever, daemon=True).start()
+  LAND[:] = scene["theirs"]; LOG.clear()
+  start, env, ready = beside.furb_land(base / "home", base / "room", f"http://127.0.0.1:{server.server_port}")
+  return beside.terminal()(start, base / "room", env, size), ready
+
+def played(side, name, kept):
+  scene = SCENES[name]
+  w, ready = opened(side, scene, SIZE); hand, step = eye.Hand(w), "its start"; hand.most = 25
+  try:
+    w.until(ready, 40); hand.rest(0.3, 2)
+    for one in scene["us" if side == "furb" else "them"]:
+      step, name_ = (one.rsplit("::", 1) + [""])[:2] if "::" in one else (one, "")
+      if step.startswith("point="):
+        x, y = w.find(step[6:]); w.point(x, y); hand.rest(0.6, 2)
+      elif step.startswith("press2="):
+        x, y = w.find(step[7:]); w.press(x, y, 2); hand.rest(0.3, 2)
+      elif step != "wait=0": hand.play([step])
+      if name_: kept(w, side, name_)
+    print(f"{side} {name}: holds", flush=True)
+  except (AssertionError, ValueError, OSError, LookupError) as why: print(f"{side} {name}: failed at {step}: {str(why)[:200]}", flush=True); kept(w, side, f"{name}-FAILED")
+  finally:
+    if side != "furb" and os.environ.get("ASKED"): print(*[f"--- {x[-300:]}" for x in LOG], sep="\n")
+    w.over()
+
+if sys.argv[1] == "text":
+  played(sys.argv[2], sys.argv[3], lambda w, side, name: print(f"===== {side} {name}\n" + "\n".join(line.rstrip() for line in w.screen.display), flush=True))
+else:
+  out = pathlib.Path(sys.argv[2]).resolve(); out.mkdir(parents=True, exist_ok=True)
+  real.AT, real.HOME = f"/tmp/furb-mirror-{SIZE[0]}.sock", pathlib.Path(f"/tmp/furb-mirror-{SIZE[0]}")
+  title = f"furb-eyes-{SIZE[0]}x{SIZE[1]}"
+  def window():
+    import Quartz
+    for w in Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionAll, 0):
+      at = w["kCGWindowBounds"]
+      if w.get("kCGWindowOwnerName") == "Ghostty" and w.get("kCGWindowName") == title and at["Width"] > 300 and at["Height"] > 200: return w["kCGWindowNumber"]
+  real.window = window
+  run_ = subprocess.run
+  def run(words, *a, **k):
+    if words[:3] == ["open", "-g", "-n"]: words = ["open", "-g", "-n", "-a", "Ghostty", str(real.HOME), *words[words.index("--args"):]]
+    elif words[:3] == ["open", "-g", "-a"]: return None
+    return run_([w.replace("--title=furb-eyes", f"--title={title}") if isinstance(w, str) else w for w in words], *a, **k)
+  real.subprocess = type("P", (), {"run": staticmethod(run), "Popen": subprocess.Popen, "PIPE": subprocess.PIPE, "DEVNULL": subprocess.DEVNULL})
+  to, size = real.mirror(SIZE)
+  print("size", size, "window", window())
+  SIZE = size
+  mine, fork, take = set(), pty.fork, os.read
+  def forked():
+    pid, fd = fork()
+    if pid: mine.add(fd)
+    return pid, fd
+  def taken(fd, n):
+    got = take(fd, n)
+    if fd in mine: to.sendall(got)
+    return got
+  pty.fork, os.read = forked, taken
+  def kept(w, side, name): time.sleep(0.25); subprocess.run(["screencapture", "-x", "-o", "-l", str(window()), str(out / f"{name}-{side}.png")], check=True)
+  for name in sys.argv[3:]:
+    for side in ("furb", "furb-land"):
+      if f"us" in SCENES[name] and (side == "furb" or "them" in SCENES[name]):
+        mine.clear(); to.sendall(b"\x1b[<u\x1b[?1049l\x1bc"); played(side, name, kept)

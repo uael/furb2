@@ -1,0 +1,88 @@
+"""names: each name in the Python of this repository is bound somewhere and used, no def hides another one, and each call gives what its function takes. No short check runs a try.py or a
+branch that only a fault takes, so a name or a call that a change left behind there breaks long after it. A kit runs under the names of furb, and its part of the window
+under those of crates/furb-window/widgets/window.py alone.
+
+  python3 xtask/check/names.py         a fault of each rule is planted at each run and must be seen in each kind of file"""
+# /// script
+# requires-python = "==3.14.*"
+# [tool.furb.names]
+# when = "commit"
+# ///
+import ast, concurrent.futures, json, pathlib, re, subprocess, sys, tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+RULES = "F401", "F811", "F821", "F823", "F841"
+CALLS = "missing-argument", "too-many-positional-arguments", "unknown-argument", "parameter-already-assigned", "positional-only-parameter-as-kwarg"  # its rules on types find some 500 lines that are right
+GIVES = "crates/furb-agent/text", "crates/furb-window/widgets", "crates/furb-agent/interpreter"  # what a file imports there is for those that run under it
+PLANT = """
+planted_late = 0
+def planted(): return nothing_binds_this
+def planted_twice(one): return one
+def planted_twice(one): return one
+def planted_call(): return planted_twice()
+def planted_local():
+  import zlib
+  seen_never = planted()
+def planted_early(): planted_twice(planted_late); planted_late = 1
+"""
+
+def bound(path):
+  """Each name that a file gives to what runs under it."""
+  for n in ast.walk(ast.parse(path.read_text())):
+    if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store): yield n.id
+    elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)): yield n.name
+    elif isinstance(n, (ast.Import, ast.ImportFrom)): yield from (a.asname or a.name.split(".")[0] for a in n.names)
+
+def under(path):
+  """The names that this file finds bound already: those of the kernel and the engine, those of the window, or those that breaks.py gives a case."""
+  if path.parent.name == "cases": return "case"
+  if path.name in ("agent.py", "renew.py") or path.parent.name == "text": return "agent"
+  if path.parent.name == "widgets": return "window"
+  return "part" if path.name == "window.py" and path.parent.name != "check" else "nothing"  # a kit sees window.py alone, and none of the files beside it
+
+def given(kind):
+  """What a file of this kind runs under, and the names beside those that it finds there."""
+  if kind == "agent": return [ROOT / "crates/furb-agent/text/engine.py", ROOT / "crates/furb-agent/interpreter/kernel.py"], {"settings", "source"}
+  if kind == "case": return [], {"law", "json", "os", "time"}
+  if kind == "nothing": return [], set()
+  return [ROOT / "crates/furb-window/widgets/window.py", *(p for p in sorted((ROOT / "crates/furb-window/widgets").glob("*.py")) if kind == "window" and p.name != "window.py"), ROOT / "crates/furb-agent/interpreter/kernel.py"], {"settings", "source", "blame"}
+
+def look(kind, files, box):
+  """What ruff and ty say of copies of these files and of a planted one, each as path:line:column and what is wrong."""
+  box.mkdir()
+  (paths, names), stub, verbs = given(kind), ["from typing import Any"], {}
+  for path in paths:
+    (box / f"under_{path.name}").write_text(path.read_text())
+    for n in ast.parse(path.read_text()).body:
+      if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n.name not in verbs: verbs[n.name] = n; stub.append(f"from under_{path.stem} import {n.name} as {n.name}")
+    names |= {*bound(path)}
+  if names: (box / "__builtins__.pyi").write_text("\n".join([*stub, *(f"{name}: Any" for name in sorted(names - {*verbs}) if not name.startswith("__"))]) + "\n")
+  takes = next((name for name, n in verbs.items() if isinstance(n, ast.FunctionDef) and not n.decorator_list and len(n.args.args) > len(n.args.defaults)), "planted_twice")
+  copies = {box / p.relative_to(ROOT): p.read_text() for p in files}
+  copies[box / "planted/first.py"] = files[0].read_text() + PLANT + f"def planted_verb(): return {takes}()\n"
+  copies[box / "planted/beside.py"] = "def planted(): return clock()\n"  # a name of crates/furb-window/widgets/widgets.py
+  for at, text in copies.items(): at.parent.mkdir(parents=True, exist_ok=True); at.write_text(text)
+  (box / "xtask/check").mkdir(parents=True, exist_ok=True)
+  for tool in (["ruff", "check", "--isolated", "--no-cache", "--target-version", "py314", "--select", ",".join(RULES), "--config", f"builtins = {json.dumps(sorted(names))}"],
+               ["ty", "check", "--project", str(box), "--python-version", "3.14", "--exit-zero", "--extra-search-path", str(box / "xtask/check"), *(word for rule in CALLS for word in ("--error", rule))]):
+    got = subprocess.run(["uvx", "-q", *tool, "--output-format", "concise", *map(str, copies)], cwd=box, capture_output=True, text=True)
+    if got.returncode not in (0, 1): sys.exit(got.stderr[-1000:])
+    for line in got.stdout.splitlines():
+      if re.search(rf": (?:{'|'.join(RULES)}|invalid-syntax)\b|\[(?:{'|'.join(CALLS)})\]", line): yield line.removeprefix(f"{box}/")
+
+def main():
+  files, faults = {}, []
+  for path in subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "*.py"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split():
+    if (ROOT / path).is_file(): files.setdefault(under(ROOT / path), []).append(ROOT / path)
+  with tempfile.TemporaryDirectory() as at, concurrent.futures.ThreadPoolExecutor() as pool:
+    for kind, said in zip(files, pool.map(lambda kind: [*look(kind, files[kind], pathlib.Path(at).resolve() / kind)], files)):
+      planted = [line for line in said if line.startswith("planted/")]
+      faults += [line for line in said if line not in planted and not ("F401" in line and line.startswith(tuple(f"{folder}/" for folder in GIVES)))]
+      for rule in (*RULES, "missing-argument"):
+        if not any(rule in line and "first.py" in line for line in planted): faults.append(f"the planted fault of {rule} was not seen in the files under {kind}")
+      if sum("missing-argument" in line for line in planted) < 2: faults.append(f"a wrong call of what the files under {kind} find there was not seen")
+      if kind == "part" and not any("clock" in line for line in planted): faults.append("a kit that uses a name of crates/furb-window/widgets/widgets.py was not seen")
+  print(*faults[:40], f"{sum(map(len, files.values()))} files, {len(faults)} names or calls that are wrong", sep="\n")
+  return bool(faults)
+
+if __name__ == "__main__": sys.exit(main())

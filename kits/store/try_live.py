@@ -5,13 +5,13 @@ Run it after a build of furb. It plays the same again on copies of the kit with 
 # [tool.furb.install]
 # when = "after"
 # builds = true
-# reads = ["kits/store", "kits/compact", "check/kit.py"]
+# reads = ["kits/store", "kits/compact", "xtask/check/kit.py"]
 # ///
 import os, pathlib, re, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = pathlib.Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[1] / 'check'))
+sys.path.insert(0, str(HERE.parents[1] / 'xtask/check'))
 from settings import WITHIN, Open
 
 KIT = 'about = "Greets."\n'
@@ -86,7 +86,7 @@ def apart(s):
   """A kit that comes with furb, taken out of it and into a repository of its own, passes there what it passes here: its scenes, its part of the window, its settings."""
   own, root, link = s.folder / 'furb-compact', s.folder / 'root', s.folder / 'h/kits/compact'
   shutil.move(str(root / 'kits/compact'), str(own))
-  shutil.copytree(str(HERE.parents[1] / 'window'), str(root / 'window'))
+  shutil.copytree(str(HERE.parents[1] / 'crates/furb-window/widgets'), str(root / 'crates/furb-window/widgets'))
   for words in ('init', '--quiet', '-b', 'main'), ('add', '-A'), ('-c', 'user.name=ada', '-c', 'user.email=ada@example.com', 'commit', '--quiet', '-m', 'a kit of its own'):
     subprocess.run(['git', *words], cwd=str(own), env=s.env, check=True)
 
@@ -98,7 +98,7 @@ def apart(s):
     ran = subprocess.run(['uv', 'run', '-q', '--no-project', *words], cwd=str(HERE.parents[1]), env=dict(os.environ, FURB_ROOT=str(root), **more), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
     return ran.returncode, ran.stdout[-700:]
 
-  scenes = lambda: check('-p', '3.15', 'python', '-B', 'check/kit.py', str(link), '--walks', '12')
+  scenes = lambda: check('-p', '3.15', 'python', '-B', 'xtask/check/kit.py', str(link), '--walks', '12')
   s.open()
   law('compact' not in s.can and 'kits.compact.limit' not in s.config, 'furb still holds the kit, so this proves nothing')
   law('The kit compact runs' in (got := s.command('/install %s' % own)), '/install of a kit of furb', got)
@@ -107,7 +107,7 @@ def apart(s):
   s.wait('its setting', WITHIN, lambda: s.value('kits.compact.limit') == 200000)
   law((got := scenes())[0] == 0 and re.search(r'[1-9]\d* scenes, [1-9]\d* planted', got[1]), 'its scenes in the clone', *got)
   for name in 'shortens', 'shortens!':
-    law((got := check('check/window.py', name, KIT=str(link)))[0] == 0, 'its part of the window', *got)
+    law((got := check('xtask/check/window.py', name, KIT=str(link)))[0] == 0, 'its part of the window', *got)
   code = link / 'agent.py'
   right = code.read_text()
   code.write_text(right.replace('min(settings["limit"], SHARE', 'min(settings["limit"] - 60_000, SHARE'))

@@ -1,10 +1,10 @@
 ---
 name: design-agent
-description: Use before you change or judge text/engine.py, the instructions or the kernel: who is asked next, when a reply runs, what a stop, an answer or a fault does, forget(), how an agent reads and writes files, or a name that a model reads.
+description: Use before you change or judge crates/furb-agent/text/engine.py, the instructions or the kernel: who is asked next, when a reply runs, what a stop, an answer or a fault does, forget(), how an agent reads and writes files, or a name that a model reads.
 ---
 # Decisions: how an agent runs
 
-What stands in `text/` is what each model reads, so a decision here is a word in each session. How a decision is taken stands in `design`.
+What stands in `crates/furb-agent/text/` is what each model reads, so a decision here is a word in each session. How a decision is taken stands in `design`.
 
 ## Who speaks next
 
@@ -49,7 +49,7 @@ What the model must see of this, beside the code itself:
 - A path that starts with `$FURB_HOME/` is in the folder that furb keeps for the person, set or not. 92.
 - The criterion `self-aware` asks a model about these rules, and a wrong answer is a fault of the text.
 
-Each of these rules stands in the code. `check/orders.py` says which ones the random orders hold.
+Each of these rules stands in the code. `xtask/check/orders.py` says which ones the random orders hold.
 
 **The code of what an agent calls: `inspect.getsource` (92).** It is what a model types unasked, it needs no path, and it gives what runs now, also after a kit or furb changed.
 `read("furb://kits/x/agent.py", defined("f"))` has 60: the agent must know the file, and reads the file and not what runs. It stays for whole files. The texts of furb, of the
@@ -139,7 +139,7 @@ A wall never takes a power that models use: an engine of 6,000 tokens that empow
 - What a program printed stands under the name of its reply, so `forget` can let it go.
 - One output holds 40,000 characters (88). A file that is longer comes in parts of whole lines: the head says `A PART of`, how many of the lines that were picked are not there, and the call for the next part. A command shows both ends, since its verdict stands last. Counted over 2,068 replies: a bound of 12,000 saves 2.0 % of what was read and costs 4.5 %, since two of three such middles were used later and each new look is one more request over the whole past. One of 20,000 saves 0.7 % and costs 1.2 %. Of 977 files shown after a write 42 were looked at again, so the changed lines are enough.
 - A low count cuts no power, since a power can be taught badly. The instructions teach each one by the moment to use it, and a fresh model on a
-  real task proves that. `check/teach.py` gives such tasks to a model and says which powers it used. It costs real use of that model, so
+  real task proves that. `xtask/check/teach.py` gives such tasks to a model and says which powers it used. It costs real use of that model, so
   it runs only when it is named.
 
 ## The words
@@ -163,21 +163,21 @@ call names that are gone, so furb refuses it and says so (88). To keep old names
 ## What proved false
 
 - **A mark in the middle tells that a text was cut.** An agent went past it, and noted that the file was read. So the head says it, and a text made by hand does not replace such a file.
-- **A model that is asked for a program alone writes one alone.** Haiku put a sentence, a stray line such as `= None` or an indent before it, and each cost a reply. `interpreter/kernel.py` makes such words comments and moves the program to the left. Words alone at the end of a task become a `say()` in the room. `check/replies.py` holds it.
+- **A model that is asked for a program alone writes one alone.** Haiku put a sentence, a stray line such as `= None` or an indent before it, and each cost a reply. `crates/furb-agent/interpreter/kernel.py` makes such words comments and moves the program to the left. Words alone at the end of a task become a `say()` in the room. `xtask/check/replies.py` holds it.
 - **A reply that is no program raises.** A call of a tool written as JSON is a dict to Python: it did nothing, and its agent read no word. A value alone and an `<invoke>` tag are now a fault that says what to write.
 - **An agent that cannot go on asks who gave the whole task.** Its question names the ask of that part. Who has no answer either asks who gave him the whole (90), or the people once the part is over, and a missing login goes to the people. He finds the part by who does it (85), since each agent counts its asks by itself. To ask back who asked (5) let two agents ask each other for ever.
 - **The agent that takes an ask away tells who asked.** One that was stopped or cut told nobody. The daemon ends each ask that its reader heard and no longer waits for.
-- **A loop of questions to oneself keeps a long task going.** The instructions gave one, and in 884 replies of ten agents and eight runs of the case `long` of `check/teach.py` nobody wrote it. Without it four more runs ended by their proof too: an open ask with nothing that runs asks again by itself. A loop by a command stands in the skill `programs`.
-- **All that runs is text for the model.** The code of commands and of kits that come and go now stands below a line of `text/engine.py`, and a model reads it when it asks.
+- **A loop of questions to oneself keeps a long task going.** The instructions gave one, and in 884 replies of ten agents and eight runs of the case `long` of `xtask/check/teach.py` nobody wrote it. Without it four more runs ended by their proof too: an open ask with nothing that runs asks again by itself. A loop by a command stands in the skill `programs`.
+- **All that runs is text for the model.** The code of commands and of kits that come and go now stands below a line of `crates/furb-agent/text/engine.py`, and a model reads it when it asks.
 - **An agent knows what it said.** It reads its programs, and a text that one works out stands in none, so asked for it, it ran the command again. It now reads such a text in its next turn.
 - **One timer can stand for the patience of an ask.** Two calls at once left the first one behind, and `cancel_deadlocked()` then ended nothing. Each wait takes its own away.
-- **A turn that waits for the newest program keeps two asks apart.** The output for one ask comes after the turn of another began, and agents took it for lost. To hold that turn for up to 5 s took Sonnet 42 and 36 replies in place of 22. What helped in the case `owed` of `check/teach.py`: the turn names the words that wait and the program that runs, and a print that stands in one turn asks for no other.
-- **A reply asks with the turns that its agent has.** After a `forget()` that kept the first turn, a model was asked with its old past. The engine now counts the leading turns that are the same, and `check/orders.py` compares what each reply asks with, and not the past of the agent alone.
+- **A turn that waits for the newest program keeps two asks apart.** The output for one ask comes after the turn of another began, and agents took it for lost. To hold that turn for up to 5 s took Sonnet 42 and 36 replies in place of 22. What helped in the case `owed` of `xtask/check/teach.py`: the turn names the words that wait and the program that runs, and a print that stands in one turn asks for no other.
+- **A reply asks with the turns that its agent has.** After a `forget()` that kept the first turn, a model was asked with its old past. The engine now counts the leading turns that are the same, and `xtask/check/orders.py` compares what each reply asks with, and not the past of the agent alone.
 - **A thought that a new message ends was not wanted any more.** For 5 of 7 replies that one ended, the message was about something else, so what he had asked first was thought twice. Both are now asked at once.
 - **An agent knows how its ask ends.** A weaker model printed its report some 40 times and never answered. The turn of an ask says what ends it, and the notice that nothing new came says that nobody reads a print.
 - **A name that says less than it holds is read as more.** `out.whole` was where a long output stands, and a model printed it for the output. It is `out.kept_at`.
 - **What Python prints of a type is a text that names it.** A date or `type(None)` broke the step of who was asked. `typed()` of the kernel writes each type that JSON holds, and refuses any other at the line that asks.
-- **A fresh agent works better with programs of its own in its past.** With a look at the folder as its first program, with a look and a solved task, and with none, haiku and sonnet solved the same in `find`, `long` and `more` of `check/teach.py`, 3 runs each: 17, 20 and 19 replies on `long` with haiku, 21, 24 and 22 with sonnet, for some 1,600 tokens more in each session. The setting `first_programs` of `kits/agents` stays for who wants his own.
+- **A fresh agent works better with programs of its own in its past.** With a look at the folder as its first program, with a look and a solved task, and with none, haiku and sonnet solved the same in `find`, `long` and `more` of `xtask/check/teach.py`, 3 runs each: 17, 20 and 19 replies on `long` with haiku, 21, 24 and 22 with sonnet, for some 1,600 tokens more in each session. The setting `first_programs` of `kits/agents` stays for who wants his own.
 - **A loop with ask() is the cheap way through many judgments.** On ten short texts (case `sorts`) sonnet judged all in one look with 5 replies for $0.013, and with an ask() for each in 12 replies for $0.036, both right in 4 of 4. Haiku writes the loop by itself.
 - **Who raised a fault writes the program again, so a call should run it with only the wrong words changed.** What ran before a fault stays, and the next reply goes on from there: 8 of 962 programs that raised in one session were written again, and 22 of 200 in runs of small models, under 1% of all that was written.
 - **Each ask needs a `me.cwd` of its own.** An agent works on words of the room in turns of an ask too, and took the wrong folder there: 5 of 8 runs of `owed` held on haiku. With one `me.cwd`, and a path that is not there telling from where it was sought, it was 7 of 8.

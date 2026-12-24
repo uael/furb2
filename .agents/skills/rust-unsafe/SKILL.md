@@ -98,7 +98,7 @@ Take each number and text from the guest as if an enemy wrote it. The interprete
 
 **What it may import.** The linker of `exports.rs` is the whole world of an agent: the texts of the library, the time of the event, and numbers drawn from its row. `interpreter.c` shuts each other door of WASI in C, so the module has no name for a file, a socket or a process. Before you add an import, ask:
 1. Does it give the same answer for the same event? If not, it is no import: it is a call, whose end comes back through the log.
-2. Can the text do it? Python code in `text/` needs no new border.
+2. Can the text do it? Python code in `crates/furb-agent/text/` needs no new border.
 3. How much work of the host can one call cause, and how often can a loop call it?
 
 **A pointer and a length.** They arrive as `i32`. `part` checks both, and is the only way in:

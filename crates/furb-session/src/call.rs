@@ -79,7 +79,7 @@ struct Command {
   _name: String,
 }
 
-/// Each kind with its words, in the order in which `text/engine.py` and the kits of furb send them. A word that an older engine
+/// Each kind with its words, in the order in which `crates/furb-agent/text/engine.py` and the kits of furb send them. A word that an older engine
 /// does not send comes last and has a default, for a session keeps its engine until its text changes.
 macro_rules! calls {
   ($($kind:literal $name:ident { $($(#[$note:meta])* $word:ident: $type:ty),* })*) => {

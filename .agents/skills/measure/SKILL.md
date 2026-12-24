@@ -17,17 +17,17 @@ Take the largest real case and ten times that, not the case on your desk. A sess
 ## 2. Choose the number that a person feels
 | He feels | Command |
 | --- | --- |
-| The start, a key, the memory and the disk while furb rests | `uv run -q --no-project check/better.py --feel`, and `--feel PROGRAM READY` for another program in the same terminal |
-| How long the largest session takes to open | `python3 check/open.py` |
+| The start, a key, the memory and the disk while furb rests | `uv run -q --no-project xtask/check/better.py --feel`, and `--feel PROGRAM READY` for another program in the same terminal |
+| How long the largest session takes to open | `python3 xtask/check/open.py` |
 | How long a change takes from its last word into main | `cargo xtask bench` |
-| What a real task costs and how long it takes, against other harnesses | `bench/bench.py`, below |
+| What a real task costs and how long it takes, against other harnesses | `xtask/bench/bench.py`, below |
 
 | What guards it, since a count does not change with the load | Command |
 | --- | --- |
-| Calls of the allocator for a key, a call, a message, with the line that takes each | `uv run check/counts.py key call` |
-| Tokens before the first turn, and lines of Rust | `check/size.py`, with `--since <revision>` for what grew |
-| Whether each aspect is better than what furb replaces | `uv run -q --no-project check/better.py` |
-| Whether the checks are fast and say the same each time, at rest and under load | `python3 check/steady.py` |
+| Calls of the allocator for a key, a call, a message, with the line that takes each | `uv run xtask/check/counts.py key call` |
+| Tokens before the first turn, and lines of Rust | `xtask/check/size.py`, with `--since <revision>` for what grew |
+| Whether each aspect is better than what furb replaces | `uv run -q --no-project xtask/check/better.py` |
+| Whether the checks are fast and say the same each time, at rest and under load | `python3 xtask/check/steady.py` |
 
 Then say before you measure what you will do with each result. When both lead to the same act, do not measure.
 
@@ -47,11 +47,11 @@ The machine is never yours alone. At a load of 86 the same work took nine times 
 - **Processor time for the work, the clock for the wait.** Processor time grew: it computes more. Only the clock grew: it waits, for the disk, a lock, a process or the machine. A person feels the clock, and you compare builds by the processor. On a busy Mac both move, and the instructions that a process ran do not: `ri_instructions` of `proc_pid_rusage(pid, RUSAGE_INFO_V4)`, also for a process that is not your child. For a whole window they stayed within 2 % at a load of 20, while its clock went from 2.9 to 4.1 s. So a bound in a check counts them.
 - **A count before seconds**, whenever one exists: allocations, bytes, rows read, processes begun, requests. It says the same on each machine, and it can stand in a test.
 - **A count that changes from run to run has no fixed end.** A round that waited for "any entry" gave 21 or 24 allocations. Wait for the one entry that ends the act.
-- **The build that ships.** A debug build of Rust tells nothing. `check/orders.py` runs the engine in the Python of your machine and not in the sandbox: the same loop took 36 ms there and 82 ms in it. So it tells which of two texts is slower, and never how long a person waits.
+- **The build that ships.** A debug build of Rust tells nothing. `xtask/check/orders.py` runs the engine in the Python of your machine and not in the sandbox: the same loop took 36 ms there and 82 ms in it. So it tells which of two texts is slower, and never how long a person waits.
 
 ## 4. Find where the time went
 Do not read code for it. Cut the time at borders that something already wrote down, and look where it is.
-1. **The log.** `python3 check/log.py <folder of the session>` gives each row the seconds since the row before.
+1. **The log.** `python3 xtask/check/log.py <folder of the session>` gives each row the seconds since the row before.
 2. **The files of a job.** Each command has a folder `jobs/<name>`, and its files are born one after the other: `job.json` when the daemon asked for it, `supervisor`, `claim` and `alive` while its keeper starts, `end` when it is over. Their births tell whether the wait was before the command, in it, or after it:
 
    ```sh
@@ -79,7 +79,7 @@ For memory, on macOS `footprint <pid>` and never RSS, which misses the compresse
 Begin with their short programs in the log of a real session, above all several in a row for one task: most often they are one longer program that nobody wrote. Let counts choose what you read, and judge from the programs with what they printed. It ends in a change of a text or of a verb.
 
 ### The bench against other harnesses
-`bench/bench.py` plays the same real tasks in furb and in other harnesses, and `bench/runs.jsonl` holds each run. Its first lines say each command.
+`xtask/bench/bench.py` plays the same real tasks in furb and in other harnesses, and `xtask/bench/runs.jsonl` holds each run. Its first lines say each command.
 - `play` with `--furb`, `--root` and `--label` for the program that you judge, then `table` and `verdict` with that label. `why`, `parts` and `turns` say where the tokens of one run went.
 - A program that is kept shows its gain on the second task. So measure pairs of tasks in one session that share code too, beside those that begin fresh.
 - Take tasks that are large enough to need a plan: many files, several rounds, a check that fails at first. A small one shows only the price of the start.
@@ -88,8 +88,8 @@ Begin with their short programs in the log of a real session, above all several 
 - A judge counts only when `prepare` says that it holds: the known solution passes, and no change fails. Judge by the hidden tests that failed before the work: a share of all tests stood at 0.97 for a run that passed 14 of the 24 that counted.
 - **How many tasks.** Costs show soon and solved tasks late. To see a gap of 1.5 to 2 times in tokens, 30 tasks played once find it in 70 % of the draws and ten tasks played three times in 52 %. A gap of 10 points in solved tasks shows only half the time with 30 to 63 tasks ([HarnessTax](https://arxiv.org/abs/2612.05657v1), section 3). So say "solves no fewer by more than N", with N named before.
 - Compare tokens by the mean over the tasks of the log of their ratio, and never by the sums: those named the wrong harness in a quarter of the draws of ten tasks. Count what a task that was solved cost with the failed runs in it, and name what a provider did not tell: a missing number is no zero. Price each write to the cache by its kind, since one kept for an hour costs more than one kept for five minutes.
-- **Read how each one won.** A task of a public benchmark has a public solution: with a network, and with the disk of the machine open, three other harnesses took it, and their runs counted as solved. So close both, as `walls` of `bench/bench.py` does, and throw away the runs from before.
-- With few runs of your own, hold yours against a published count of many tries on the same tasks, model and effort, before you compare two harnesses: `bench/board.json` has 75 tries of each task of `flash`.
+- **Read how each one won.** A task of a public benchmark has a public solution: with a network, and with the disk of the machine open, three other harnesses took it, and their runs counted as solved. So close both, as `walls` of `xtask/bench/bench.py` does, and throw away the runs from before.
+- With few runs of your own, hold yours against a published count of many tries on the same tasks, model and effort, before you compare two harnesses: `xtask/bench/board.json` has 75 tries of each task of `flash`.
 - What others published counts beside furb only when a harness of their board, played here on the same tasks, gets what the board says. The [Harness Leaderboard](https://huggingface.co/spaces/harness-hub/harness-leaderboard) holds the settings of each in `docs/harness-settings.md`.
 - The login of Claude goes only through the program of Claude, so furb, Claude Code and Pi are compared on `sonnet`, and all but Claude Code and Bionic on `luna-xhigh`, a model of a subscription of ChatGPT whose login the meter holds. On `luna`, the same at medium effort, nearly nobody solves a task.
 - The count that furb shows leaves out what a stopped reply wrote. The bench estimates it.
@@ -104,7 +104,7 @@ assert!(calls + LOOSE >= bound, "its bound of {bound} is loose: set it to {}", c
 ```
 
 Bad: `assert!(took < Duration::from_millis(5))`. It fails when somebody builds beside it, and then someone writes 50.
-What no count can hold gets a case that makes the slowness itself, as `slow` in `check/breaks.py` does with a pipe in the place of a file.
+What no count can hold gets a case that makes the slowness itself, as `slow` in `xtask/check/breaks.py` does with a pipe in the place of a file.
 
 ## One measure, from the question to the change
 **The question.** Some commands of a session began seconds after they were asked for. Why?

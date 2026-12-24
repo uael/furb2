@@ -60,7 +60,7 @@ impl Interpreter {
     name.truncate(12);
     let compiled = folder.join("interpreter.cwasm");
     let module = if compiled.is_file() {
-      // SAFETY: `compile` wrote this file, which wasmtime refuses when another version, target or setting made it. `dist.py` puts it
+      // SAFETY: `compile` wrote this file, which wasmtime refuses when another version, target or setting made it. `xtask/dist.py` puts it
       // beside the program, so who can change it can change the program itself, and no part of furb writes it while a daemon runs.
       #[expect(unsafe_code, reason = "a compiled module loads by no safe call, and a fresh machine takes seconds to compile the interpreter")]
       unsafe { Module::deserialize_file(&engine, &compiled) }

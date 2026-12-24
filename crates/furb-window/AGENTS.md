@@ -4,7 +4,7 @@ Load `rust` before you change a line here, and `rust-io` for `link.rs`, `program
 
 ## Is it Rust at all?
 
-A look, a word, a key, a color and an order are Python in `window/`, and need no build. Rust gets what a sandbox cannot do: cells and their width, the terminal, the clock, the disk, the session and programs beside the window. When a widget cannot say what it needs, give `draw.rs` one more option on a node that it has, never a shape with a name.
+A look, a word, a key, a color and an order are Python in `crates/furb-window/widgets/`, and need no build. Rust gets what a sandbox cannot do: cells and their width, the terminal, the clock, the disk, the session and programs beside the window. When a widget cannot say what it needs, give `draw.rs` one more option on a node that it has, never a shape with a name.
 
 ## The border to Python
 
@@ -12,9 +12,9 @@ Both sides of it change in one commit, since no type holds them together:
 
 | From | To | Where it is read |
 |---|---|---|
-| a node such as `["t", {options}, pieces]`, made in `window/window.py` | cells | `Painter` in `draw.rs`. An option that it does not know does nothing and says nothing |
+| a node such as `["t", {options}, pieces]`, made in `crates/furb-window/widgets/window.py` | cells | `Painter` in `draw.rs`. An option that it does not know does nothing and says nothing |
 | what a widget asks, by `do(kind, ...)` | an act of the window | `Window::call`. An unknown kind shows as a line |
-| what happened, by `Events::add` | the widgets | `receive` in `window/window.py`, then each `@on(kind)` |
+| what happened, by `Events::add` | the widgets | `receive` in `crates/furb-window/widgets/window.py`, then each `@on(kind)` |
 
 ## What must stay true
 
@@ -26,5 +26,5 @@ Both sides of it change in one commit, since no type holds them together:
 - **An image goes only to a terminal whose name stands in `DRAWS`** of `term.rs` (85). Another one can answer `a=q` with OK and still show the signs that stand in the place of the image, so that answer decides nothing (60). There the name of the image stands, and a press opens it.
 - A key costs the same in a session of ten messages and of ten thousand.
 - No sign of control in a text reaches the terminal: `draw.rs` makes no cell of it, and `plain` in `window.rs` takes it out of a title, a copy and a status.
-- A value of one step lives in the arena of that step. `KEY` in `counts.rs` bounds what a key takes from the allocator: `cargo xtask check counts` holds it, and `uv run check/counts.py key` names the lines that take most.
-- `counts.rs` joins the files of `window/` by hand, and `texts` in `window.rs` reads the folder. When a file comes to `window/`, add it to `counts.rs`, else its cost is not measured.
+- A value of one step lives in the arena of that step. `KEY` in `counts.rs` bounds what a key takes from the allocator: `cargo xtask check counts` holds it, and `uv run xtask/check/counts.py key` names the lines that take most.
+- `counts.rs` joins the files of `crates/furb-window/widgets/` by hand, and `texts` in `window.rs` reads the folder. When a file comes to `crates/furb-window/widgets/`, add it to `counts.rs`, else its cost is not measured.

@@ -12,7 +12,7 @@ You hand over findings, not a feeling: each with the input that shows it, run by
 1. **The request.** What must a person or an agent see afterwards that they did not see before? Write it in one line. A change that is right and does not give that line is a finding.
 2. **The decision that it touches**, in the skill `design`. A change that takes back a decision says so, with the case that the old one did not know. Else the old fault comes back.
 3. **The diff with whole functions**: `git show -W <commit>`, and `git diff -W main...<branch>`. The fault stands more often on a line that did not change, below one that did.
-4. **Who else holds what changed**: each caller, and each other place that writes the same file, row, field of `me` or name. `grep -rn` the name over `crates text kits check`, since a kit reaches into the engine by name and no compiler tells you.
+4. **Who else holds what changed**: each caller, and each other place that writes the same file, row, field of `me` or name. `grep -rn` the name over `crates kits xtask`, since a kit reaches into the engine by name and no compiler tells you.
 5. **The check that came with it, last.** It tells you what the author thought of. So write your own list of cases before you open it, and look at the ones that it lacks.
 
 ## Walk each state against each event
@@ -60,7 +60,7 @@ Look at what the merge itself decided with `git show --remerge-diff <merge>`, th
 - **An argument that moved**, or a new one before it. Two of the same type change places, and it still compiles. One that went leaves the default of what is called: a bound of 5 s became one of 120 s, and no line said so.
 - **A new name that hides an old one.** One side gave a function a parameter `talk`, the other called the verb `talk` of the engine inside it. So a parameter or a local of a kit never has the name of a verb.
 - **Two repairs of one fault.** Two hooks ran twice. Each side removed another one of the two, and after the merge none was left.
-- **A planted fault with no place.** The text that it changes is gone, so it proves nothing. `check/orders.py 600 1` names it.
+- **A planted fault with no place.** The text that it changes is gone, so it proves nothing. `xtask/check/orders.py 600 1` names it.
 
 ## Larger than its idea
 Say the idea of the change in one sentence and compare. When the diff is larger, the finding is the smaller diff that does the same, written out.
@@ -108,7 +108,7 @@ Two agents then repaired this one within minutes of each other, in two ways, and
 
 ## Work that was made without its craft
 What an expert of that craft would not take is shown to nobody as a change or a pull request. Judge it file by file, with the skill of that craft in hand, and one verdict for each: it stands, it needs a repair, it is written again. That its checks pass keeps nothing: they prove what it does, and never its form.
-After some twenty changes of `text/engine.py`, read it whole once, as a model does, and list each truth with two homes, each word with two meanings and each part that the wrong owner holds. Single repairs never show what the whole has lost.
+After some twenty changes of `crates/furb-agent/text/engine.py`, read it whole once, as a model does, and list each truth with two homes, each word with two meanings and each part that the wrong owner holds. Single repairs never show what the whole has lost.
 After each change of the engine or a kit, look at its whole file for what the change lets go, such as a branch, a parameter or two functions that are now one. Take that away in the same landing, and look again until you find nothing.
 When a small wish needs a large change of a part that stands, read the decision behind that part again before you review the lines.
 

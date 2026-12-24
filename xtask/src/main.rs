@@ -1,6 +1,6 @@
 //! `cargo xtask`: the one door to all that is done on furb itself, for a person and for an agent.
 //!
-//! What a command does in Python stands in `check/`.
+//! What a command does in Python stands in `xtask/check/`.
 #![expect(clippy::print_stdout, clippy::print_stderr, reason = "it speaks to the terminal of who called it")]
 
 mod kit;
@@ -76,7 +76,7 @@ struct Words {
   words: Vec<String>,
 }
 
-/// Each option gives itself as the word that the program of `check/` takes.
+/// Each option gives itself as the word that the program of `xtask/check/` takes.
 #[derive(Args)]
 struct Check {
   /// One check alone, or some of its cases, as `tests:log::` or `window:mouse,rewinds!`
@@ -162,38 +162,38 @@ impl Repo {
   /// Does a task, and says whether all held.
   fn does(&self, task: Task) -> Result<bool> {
     match task {
-      Task::Check(Check { names, quick, all, long, list }) => self.script("check/all.py", [quick, all, long, list].into_iter().flatten().chain(names)),
+      Task::Check(Check { names, quick, all, long, list }) => self.script("xtask/check/all.py", [quick, all, long, list].into_iter().flatten().chain(names)),
       Task::Lint { fix } => {
         if fix {
           self.cargo(&["clippy", "-q", "--target-dir", "target/lint", "--fix", "--allow-dirty", "--allow-staged", "--workspace", "--all-targets"])?;
         }
-        self.script("check/all.py", ["lint".to_owned()])
+        self.script("xtask/check/all.py", ["lint".to_owned()])
       }
       Task::Land(Land { what, after, long, look, over }) => {
         let over = over.into_iter().flat_map(|folder| ["--over".to_owned(), folder]);
-        self.script("check/land.py", [after, long, look].into_iter().flatten().chain(what).chain(over))
+        self.script("xtask/check/land.py", [after, long, look].into_iter().flatten().chain(what).chain(over))
       }
       Task::Try { .. } => {
         let words = env::args().skip_while(|word| word != "try").skip(1); // clap takes a first `--` away
         self.becomes(".agents/skills/testing/trial.py", words)
       }
-      Task::Compare(Words { words }) => self.becomes("bench/bench.py", words),
-      Task::Kit(Words { words }) => self.becomes("check/kit.py", words),
-      Task::Stories(Words { words }) => self.becomes("check/stories.py", words),
-      Task::Eye(Words { words }) => self.becomes("check/eye.py", words),
+      Task::Compare(Words { words }) => self.becomes("xtask/bench/bench.py", words),
+      Task::Kit(Words { words }) => self.becomes("xtask/check/kit.py", words),
+      Task::Stories(Words { words }) => self.becomes("xtask/check/stories.py", words),
+      Task::Eye(Words { words }) => self.becomes("xtask/check/eye.py", words),
       Task::Probe(Words { words }) => self.becomes(".agents/skills/testing/probe.py", words),
-      Task::Log(Words { words }) => self.becomes("check/log.py", words),
-      Task::Lessons(Words { words }) => self.becomes("check/lessons.py", words),
-      Task::Cores(Words { words }) => self.becomes("check/cores.py", words),
+      Task::Log(Words { words }) => self.becomes("xtask/check/log.py", words),
+      Task::Lessons(Words { words }) => self.becomes("xtask/check/lessons.py", words),
+      Task::Cores(Words { words }) => self.becomes("xtask/check/cores.py", words),
       Task::Run { words } => {
         if !self.cargo(&["build", "-q", "-j", "4", "-p", "furb"])? {
           return Ok(false);
         }
         bail!("furb: {}", Command::new(self.root.join("target/debug/furb")).args(words).exec())
       }
-      Task::Bench { names } => self.script("check/all.py", ["--bench".to_owned()].into_iter().chain(names)),
+      Task::Bench { names } => self.script("xtask/check/all.py", ["--bench".to_owned()].into_iter().chain(names)),
       Task::New { part: Part::Kit { name } } => kit::new(&self.root, &name),
-      Task::Release { out } => self.script("dist.py", out),
+      Task::Release { out } => self.script("xtask/dist.py", out),
     }
   }
 }

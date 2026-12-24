@@ -48,13 +48,13 @@ fn a_key() {
   let home = Path::new(&env::var("HOME").unwrap()).join(".cache/furb-v2");
   let text = |name: &str| fs::read_to_string(root.join(name)).unwrap();
   let interpreter = Interpreter::new(&home.join("interpreter"), &home).unwrap();
-  let base = json!([text("interpreter/kernel.py") + &text("window/kernel.py"), text("window/window.py"), []]).to_string();
+  let base = json!([text("crates/furb-agent/interpreter/kernel.py") + &text("crates/furb-window/widgets/kernel.py"), text("crates/furb-window/widgets/window.py"), []]).to_string();
   let path = env::temp_dir().join(format!("furb-window-counts-{}", process::id()));
   let sandbox = block_on(interpreter.open(&Start { memory: None, snapshot: &path, texts: &base, chance: 0 })).unwrap();
   fs::remove_file(&path).unwrap();
   let mut parts = Parts { sandbox, painter: Painter::default(), row: 0, bump: Bump::new(), next: Events::default(), events: Events::default() };
   parts.next.add(&("open", json!({"id": "x", "folder": "~/room", "offset": 0, "width": 100, "height": 30}), ())).unwrap();
-  parts.next.add(&("kit", "furb", text("window/widgets.py") + "\u{c}side.py\n" + &text("window/side.py") + "\u{c}inner.py\n" + &text("window/inner.py") + "\u{c}chips.py\n" + &text("window/chips.py") + "\u{c}palette.py\n" + &text("window/palette.py") + "\u{c}recall.py\n" + &text("window/recall.py") + "\u{c}waits.py\n" + &text("window/waits.py"), 0)).unwrap();
+  parts.next.add(&("kit", "furb", text("crates/furb-window/widgets/widgets.py") + "\u{c}side.py\n" + &text("crates/furb-window/widgets/side.py") + "\u{c}inner.py\n" + &text("crates/furb-window/widgets/inner.py") + "\u{c}chips.py\n" + &text("crates/furb-window/widgets/chips.py") + "\u{c}palette.py\n" + &text("crates/furb-window/widgets/palette.py") + "\u{c}recall.py\n" + &text("crates/furb-window/widgets/recall.py") + "\u{c}waits.py\n" + &text("crates/furb-window/widgets/waits.py"), 0)).unwrap();
   parts.step("");
   for n in 1..=200 {
     let entry = json!({"n": n, "agent": "main", "row": n, "cause": 0, "at": 1e9, "said": ["message", "@bob", "@people", "", format!("thing **{n}** of many")], "undone": null});

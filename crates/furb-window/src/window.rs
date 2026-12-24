@@ -227,8 +227,8 @@ fn settings(here: &Here<'_>, shipped: &Shipped) -> Config {
 
 /// The texts of a window, with each file of them as it stood before it was read. A kit whose `window.py` is missing can still get one.
 fn texts(root: &Path, config: &Config, taken: &BTreeSet<String>) -> Result<(Texts, Vec<Stamp>)> {
-  let base = ["interpreter/kernel.py", "window/kernel.py", "window/window.py"].map(|name| root.join(name));
-  let folder = root.join("window");
+  let base = ["crates/furb-agent/interpreter/kernel.py", "crates/furb-window/widgets/kernel.py", "crates/furb-window/widgets/window.py"].map(|name| root.join(name));
+  let folder = root.join("crates/furb-window/widgets");
   let mut own: Vec<PathBuf> = fs::read_dir(&folder).map_err(Fault::at(&folder))?.flatten().map(|one| one.path()).filter(|path| path.extension().is_some_and(|end| end == "py") && !base.contains(path)).collect();
   own.sort_by_key(|path| (!path.ends_with("widgets.py"), path.clone()));
   let parts: Vec<_> = config.windows(taken).collect();

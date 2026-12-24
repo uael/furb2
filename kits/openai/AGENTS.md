@@ -7,7 +7,7 @@ A server of one's own can take the likeliest word each time when a request names
 at this before you change a word of a text for such a model, and send what its maker names. An Ollama 0.23.2 is none of these: four equal requests with no temperature gave four different replies, so furb sends it none.
 
 OpenRouter tells what a reply cost some seconds after it, also of one that was stopped:
-`GET https://openrouter.ai/api/v1/generation?id=<the id of its events>`. `bench/bench.py` reads it, and the kit does not yet.
+`GET https://openrouter.ai/api/v1/generation?id=<the id of its events>`. `xtask/bench/bench.py` reads it, and the kit does not yet.
 
 Where a reply is a call, what a person says after it is a message of the user and no part of the result: kits/codex/AGENTS.md says what a model does otherwise.
 

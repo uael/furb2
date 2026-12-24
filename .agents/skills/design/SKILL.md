@@ -24,7 +24,7 @@ What several folders share stands in a skill. Load it before you change that par
 | You change or judge | It stands in |
 |---|---|
 | The log and what plays it, the saved memory, a step and its undo, the name of a call, time, chance, a session that does not open | `design-log` |
-| `text/engine.py` and the kernel: who is asked next, when a reply runs, what a stop or an answer does, `forget()`, `read()` and `write()`, the words that a model reads | `design-agent` |
+| `crates/furb-agent/text/engine.py` and the kernel: who is asked next, when a reply runs, what a stop or an answer does, `forget()`, `read()` and `write()`, the words that a model reads | `design-agent` |
 | What a kit is and may do, kits beside each other, what other harnesses have | `design-kits` |
 | The socket, who may do what, an invitation, a message between people, a command that a person types | `design-people` |
 | Any program that asks a model: its cache, its limits, the effort, what a reply costs | `design-providers` |
@@ -34,7 +34,7 @@ What several folders share stands in a skill. Load it before you change that par
 | The tables of the log, a spare, a lost log | `crates/furb-log/AGENTS.md` |
 | A command, its supervisor, a stop, the scratch folder, a full disk | `crates/furb-machine/AGENTS.md` |
 | A setting, its file, its schema, a secret | `crates/furb-config/AGENTS.md` |
-| Which Python runs the programs, and how it is built | `interpreter/AGENTS.md` |
+| Which Python runs the programs, and how it is built | `crates/furb-agent/interpreter/AGENTS.md` |
 | One kit | `kits/<name>/AGENTS.md`, where it has one |
 
 How to write the thing stands in the skill of its craft, such as `rust`, `window`, `kits` or `testing`.
@@ -43,8 +43,8 @@ How to write the thing stands in the skill of its craft, such as `rust`, `window
 
 1. Say the question in one line, and which criterion of `AGENTS.md` it serves.
 2. Look for what stands: `git grep -n '<word>' -- '*AGENTS.md' .agents` finds the decision that answers it already or that it meets, and
-   `check/lessons.py <word>` the mistakes that it could bring back. Read the code of the part too, also for faults that nobody told yet, since the best way ends those together with the one that you were given. When the two differ, the code says what is and the
-   decision what was wanted: find out which one is late, and repair that one. `check/lessons.toml` also holds under `good` what an older furb did
+   `xtask/check/lessons.py <word>` the mistakes that it could bring back. Read the code of the part too, also for faults that nobody told yet, since the best way ends those together with the one that you were given. When the two differ, the code says what is and the
+   decision what was wanted: find out which one is late, and repair that one. `xtask/check/lessons.toml` also holds under `good` what an older furb did
    well here: a new part that does less is a fault, however clean.
    Then look outside: a crate that does it whole, how other harnesses do it, the papers and issues of this year. What a model remembers is older
    than this field, and a way that runs elsewhere is a probe that somebody already paid for.
@@ -137,18 +137,18 @@ A law is held at the first of these steps that can hold it:
 | An event and its calls stand whole or not at all | `Log::record` keeps both in one transaction, after the step and before any call | 3 |
 | One daemon writes the logs of a session | It holds the file `lock` of the session as long as it lives. `furb-log` does not check it, so who opens a log elsewhere breaks this | 3 |
 | Nobody speaks for another | The daemon writes the author from the login of the connection, and passes over what a line says of it | 3 |
-| The turns that a model read only grow | The law `grow` of `check/orders.py`: one function, `_leave()`, cuts a past | 4 |
+| The turns that a model read only grow | The law `grow` of `xtask/check/orders.py`: one function, `_leave()`, cuts a past | 4 |
 | An event counts once | A unique key of the log | 3 |
 | No open ask rests in silence | `Session::lives` reads what each ask waits for at each step, and undoes a step that leaves one with nothing that can come | 3 |
 | The state of an ask is the right one | The laws `waits`, `due` and `fair` of the random orders | 4 |
-| A saved memory equals its events | `check/interpreter.py` plays on from each snapshot, and `check/again.py` plays real sessions from their first event and compares each call | 4 |
+| A saved memory equals its events | `xtask/check/interpreter.py` plays on from each snapshot, and `xtask/check/again.py` plays real sessions from their first event and compares each call | 4 |
 | A change of the text cuts no program | Another text of furb and of its kernel is one of the events of the random orders | 4 |
-| A command runs once, and its stop reaches it | Kills at random moments in `check/kills.py`, and each order that once broke it in `check/breaks.py` | 5 |
+| A command runs once, and its stop reaches it | Kills at random moments in `xtask/check/kills.py`, and each order that once broke it in `xtask/check/breaks.py` | 5 |
 | A loss of power loses no committed event | A full sync of each commit. No check cuts the power, so this rests on SQLite and the disk | none |
 
 ## Walls
 
-- At most 12,000 lines of Rust that ship, the window included. Correct code is never cut to meet that count: only what is dead, stands twice or is wrong goes. Tests and documentation, `///` and `//!`, are counted apart and shown beside them. A line of more than 140 characters counts as two, and `check/size.py` holds the wall in `cargo xtask check`.
+- At most 12,000 lines of Rust that ship, the window included. Correct code is never cut to meet that count: only what is dead, stands twice or is wrong goes. Tests and documentation, `///` and `//!`, are counted apart and shown beside them. A line of more than 140 characters counts as two, and `xtask/check/size.py` holds the wall in `cargo xtask check`.
 - At most 6,000 tokens (o200k) for the engine with agents, compaction, memory and skills, and 2,000 more for the instructions.
 - One command checks everything. It fails past its own bound of work.
 
@@ -159,4 +159,4 @@ A law is held at the first of these steps that can hold it:
 | All in folders | 40 | What five folders share has no home there, and what is needed before the first file is open comes too late |
 | One skill for all, or Markdown files beside them | 45, 0 | It was read in slices, and a file that no harness loads comes back to nobody after a compaction |
 
-`check/skills.py` says when a name in one of them is gone.
+`xtask/check/skills.py` says when a name in one of them is gone.

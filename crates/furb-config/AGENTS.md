@@ -55,7 +55,7 @@ What the build added:
 - A value that moved to another file is told to the log even when it is the same (85): else a restart with that file torn fell to the default.
 - A folder of kits that cannot be read keeps the kits of before, and one line names it. A kit whose `agent.py` cannot be read is left out until it can, and is named too. The mark of a file holds the time at which its rights changed, or nobody would look again.
 - The kits of furb go only when a person or a landing takes them away (92). A folder of the build that is gone as a whole keeps them all. One kit that is gone while the others stand stays for one more look, since a deletion takes a folder entry by
-  entry. To hold the texts in memory for good (60) would run a kit that a landing took away. `check/cases/unbuilt.py` and the test of this crate hold both.
+  entry. To hold the texts in memory for good (60) would run a kit that a landing took away. `xtask/check/cases/unbuilt.py` and the test of this crate hold both.
 - `off` acts on what runs (90): a reply whose kit was turned off is cut, and a kit that an agent loaded goes also when `off` changes no value,
   since that kit was off in the files before. To check at the start of a reply alone (30) let a provider that was off write for minutes.
   One gap: `Session::turn` asks whether any kit that is on answers the model. With two kits for one model, the reply of the one turned off goes on.
@@ -77,5 +77,5 @@ A folder that somebody cloned could hold a kit named `claude`, or a `kits.claude
 
 - The digest holds each file, `__pycache__` too, since Python runs what stands there. So a kit with modules of its own waits again after its first run, unless `*` takes the folder.
 - It is no wall against an agent: one that has `bash` can write the file of the person. It stops what a folder does by itself, before anybody asked for anything.
-- `check/cases/stranger.py` plays a stranger's folder, a pull, a restart and a yes that is taken back. `strange` in `check/settings.py` plays each way into a folder, and each way in which it could say yes for him.
+- `xtask/check/cases/stranger.py` plays a stranger's folder, a pull, a restart and a yes that is taken back. `strange` in `xtask/check/settings.py` plays each way into a folder, and each way in which it could say yes for him.
 - Not held by it: a skill of a project that names code runs once an agent turns that skill on, and the servers of `.mcp.json` belong to the kit `mcp`.

@@ -1,12 +1,12 @@
 ---
 name: window-widget
-description: Use before you write or change code of the window of furb, such as window/*.py or the window.py of a kit, for a widget, a view, a row, a key, a press, a menu, a tip, a command, a dialog or a state that outlives a restart.
+description: Use before you write or change code of the window of furb, such as crates/furb-window/widgets/*.py or the window.py of a kit, for a widget, a view, a row, a key, a press, a menu, a tip, a command, a dialog or a state that outlives a restart.
 ---
 
 # A widget of the window
 
 Read `window` first for what it should look like, and see each change by `window-judge`.
-`ran/window.py` in the folder of this skill is a whole view in some 130 lines, with each door that a view needs. Read it before you write one, and begin a view from a copy of it. The head of `window/window.py` lists the doors, and its code is short: read the function that you call.
+`ran/window.py` in the folder of this skill is a whole view in some 130 lines, with each door that a view needs. Read it before you write one, and begin a view from a copy of it. The head of `crates/furb-window/widgets/window.py` lists the doors, and its code is short: read the function that you call.
 
 ## Where it goes
 
@@ -25,7 +25,7 @@ Read `window` first for what it should look like, and see each change by `window
 | an account or a limit in the side | `@wrap("accounts")`, with `(below, wide)`: `[*(below or []), (name, note, span, share, press)]`. While `me.beside` the side tells it, so your foot says nothing |
 | a thing that ctrl+p finds, or better words for a command of yours | `@wrap("deeds")`, which gives a list of `deed(...)` |
 
-What only one kit needs stands in that kit. `window/AGENTS.md` says what holds for the widgets of furb itself.
+What only one kit needs stands in that kit. `crates/furb-window/widgets/AGENTS.md` says what holds for the widgets of furb itself.
 
 ## A widget is a function of what is known now
 
@@ -95,7 +95,7 @@ A dict that `@on("line")` fills is empty after each save of the file, since no l
 
 `send(say=..., to=agent)`, `send(command="/stop bash12", to=agent)`, `send(stop=name, to=agent)` and `send(answer=name, to=agent, value=...)` speak in his name. The window lets such a line out only in the step of a key or a press of his, and refuses it from a timer, from a line of the session or from a first draw. An `await choose(...)` goes on in the step of his answer, so a `send` after it goes out. For words that come after the key, `later = promise(...)` in that step, then `later("words")`.
 A command of your kit's `agent.py` does what the session must do. The widget sends the command and shows what comes back, by `@on("told")`.
-An agent gives a command of your window too, by `say("/changes", about="/")`, with no key of his. There `me.acting` is false, a `send` is refused, and its words land in his input: the view of the changes said "looks at what changed" for ever. So a command that asks the session for something shows then what stands already, and says which key looks. `check/doors.py NAME` plays it by each door. A question that it opens so takes no key of his before tab or a click, and what comes in does not move the place where he reads: a check presses tab before esc there, and ctrl+end before it seeks the newest row.
+An agent gives a command of your window too, by `say("/changes", about="/")`, with no key of his. There `me.acting` is false, a `send` is refused, and its words land in his input: the view of the changes said "looks at what changed" for ever. So a command that asks the session for something shows then what stands already, and says which key looks. `xtask/check/doors.py NAME` plays it by each door. A question that it opens so takes no key of his before tab or a click, and what comes in does not move the place where he reads: a check presses tab before esc there, and ctrl+end before it seeks the newest row.
 
 ## What a frame costs
 

@@ -4,7 +4,7 @@ description: Use before you change or judge what furb keeps of an agent and how 
 ---
 # Decisions: the log and what plays it
 
-One agent is one file, and all that it is comes from that file. The tables, a lost log and its spares stand in `crates/furb-log/AGENTS.md`, the choice of the interpreter in `interpreter/AGENTS.md`, how a decision is taken in `design`.
+One agent is one file, and all that it is comes from that file. The tables, a lost log and its spares stand in `crates/furb-log/AGENTS.md`, the choice of the interpreter in `crates/furb-agent/interpreter/AGENTS.md`, how a decision is taken in `design`.
 
 ## The one truth
 
@@ -48,9 +48,9 @@ and length (90). A snapshot also carries its digest, since a wrong byte in the m
 
 It is repaired until that same session opens and goes on. It holds weeks of work that no summary brings back, so a new one is never the way out while a repair is left to try.
 1. Copy its folder whole, with `log-wal` and `spares/`, before anything else touches it, and work on the copy in a `FURB_HOME` of its own.
-2. `python3 check/log.py <the copy> --faults` names the event at which it stops. When the text of furb or a kit is at fault, repair that, and play the copy on it.
+2. `python3 xtask/check/log.py <the copy> --faults` names the event at which it stops. When the text of furb or a kit is at fault, repair that, and play the copy on it.
 3. When the log is, repair the copy by code, and compare it with the original by key: each message of a person, each open ask and each answer stands there.
-4. Put it in place only once the copy went on with a real message. The case goes into `check/cases/`.
+4. Put it in place only once the copy went on with a real message. The case goes into `xtask/check/cases/`.
 5. Tell the person at the start how long the repair takes, and again when that changes. Run the very command with which he opens the session yourself, and only after it opened tell him once, unasked, with that command and no question before it. The same holds for a window that is repaired.
 
 Before you say that a word is lost, read each place that can hold it, the messages of people first, and name them: `spares/`, `words.jsonl`, the last requests to the model in `jobs/reply*/ask.json`, and what the program of the provider keeps.
@@ -141,7 +141,7 @@ The price: time stands still inside a step. A program that times a loop of its o
 
 - **The counter names a call wrongly after a restart.** Two later probes held with a counter, once results came back in the order of the record. The order carries the replay. A call now takes its name from its row in the log.
 - **The changed memory of an agent can be saved at each step.** To find the changed pages alone took 8 ms. It is now saved after a number of events or at rest.
-- **A save of the memory is cheap once the changed pages are found.** The search took 8 ms, and nobody measured the write. In five of seven samples of a slow command the thread of the daemon stood in that write, for up to 4.4 s. Another thread now writes it, and `slow` of `check/breaks.py` holds a command against a disk that gives nothing.
+- **A save of the memory is cheap once the changed pages are found.** The search took 8 ms, and nobody measured the write. In five of seven samples of a slow command the thread of the daemon stood in that write, for up to 4.4 s. Another thread now writes it, and `slow` of `xtask/check/breaks.py` holds a command against a disk that gives nothing.
 - **A clock can bound a step.** Seven runs of one endless loop stopped in seven different states. Fuel stopped each at the same instruction.
 - **A step that raises can be answered with a fault in the place of its event.** The fault of a real session lay in what already waited, so each later event failed too, and the session stood still with nothing said. A step now takes away one thing more at each try.
 - **The name of an agent and the row of an event are chance enough.** Each new session drew the same numbers, and a copy drew those of its source.
@@ -150,5 +150,5 @@ The price: time stands still inside a step. A program that times a loop of its o
 - **An event in the queue is known to its reader.** A stop was over and a file counted as read before the agent had heard so. A kill then lost the stop, and a write replaced a text that nobody had read. Only the step that takes the event counts now.
 - **What stands where furb keeps a file is a file of furb.** A window of furb-land wrote its state over a record of 966 MB, and the host took the rest for a torn new life and deleted it. v2 took an empty log for a new session and deleted whatever stood at its socket. Each file now says what it is, and any other one is refused or set aside.
 - **A word between two agents needs one transaction over both.** That was the reason for one file for all of them. The old store already took two: one for the sender, one for the reader. In a probe of two files with 500 kills, the key of the call lost no word and doubled none. The same run without a key doubled 132. Each agent now has a file of its own.
-- **A copy of an agent may keep the keys of its source.** A question to a new copy, with a key that the source had seen, got the answer of the source from before the copy was born. A copy now begins with no key of a client, and `check/breaks.py inherited` holds it.
-- **What stands in the queue of an agent is heard.** A word of one agent to another lay in a queue that nothing woke, and three cases of `check/breaks.py` stood still. The daemon now steps each agent until none of them wants more.
+- **A copy of an agent may keep the keys of its source.** A question to a new copy, with a key that the source had seen, got the answer of the source from before the copy was born. A copy now begins with no key of a client, and `xtask/check/breaks.py inherited` holds it.
+- **What stands in the queue of an agent is heard.** A word of one agent to another lay in a queue that nothing woke, and three cases of `xtask/check/breaks.py` stood still. The daemon now steps each agent until none of them wants more.

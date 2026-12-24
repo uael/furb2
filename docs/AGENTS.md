@@ -1,14 +1,14 @@
 # docs: what a person can do with furb, and where it goes
 
-The expert `stories` owns this folder. Load the skill `stories` before you change it. `stories.toml` is the one list of what is wanted, and `python3 check/stories.py` shows it with its state. Its head says the rest.
+The expert `stories` owns this folder. Load the skill `stories` before you change it. `stories.toml` is the one list of what is wanted, and `python3 xtask/check/stories.py` shows it with its state. Its head says the rest.
 
 | You | Do |
 |---|---|
 | hear a person say what he wants or what is wrong, whoever you are | begin when it is yours. Then `ask(None, "<what it means, in one or two sentences>", "stories")`, unless a line says it already |
-| look for work in your part | `python3 check/stories.py --open kits/claude`. The first line is the most wanted. Take those that need the same files together |
-| have shown a line | give it its run in `stories.toml`, and tell `stories`. A flow of the window is a file of `check/flows/` |
+| look for work in your part | `python3 xtask/check/stories.py --open kits/claude`. The first line is the most wanted. Take those that need the same files together |
+| have shown a line | give it its run in `stories.toml`, and tell `stories`. A flow of the window is a file of `xtask/check/flows/` |
 | cannot make a line hold | say why and what can hold in its place, to `stories` |
-| are asked where it stands | `python3 check/stories.py`, never from memory |
+| are asked where it stands | `python3 xtask/check/stories.py`, never from memory |
 
 - The criteria in the root `AGENTS.md` judge the whole and only the owner moves them. A line names one as its run and does not say it again.
 - How a part is made or judged stands in its skill or its `AGENTS.md`. How to work stands in `team` and `coordinate`. None of that is a story.
@@ -17,10 +17,10 @@ The expert `stories` owns this folder. Load the skill `stories` before you chang
 
 ## Play it as a person works
 
-- **With his settings and a real model**: clone the repository into `$FURB_EYES/NAME/room`, take its remote away, and copy the `furb.toml` of his session to `$FURB_EYES/NAME/home`, with the kit `learn` off, since it writes into his real `~/.agents`. `check/eye.py up NAME 200x57` opens it, and each `check/eye.py NAME STEP...` is one act of his. It asks his accounts, so one such session at a time. `down` takes the bed with its `room`: take out first what the agent made there, as patches.
-- **On a long session**: `check/eye.py bed NAME SESSION ROOM` holds a real one still, to look at and to press on. Wait for `more is on its way` to go. One with some hundred agents takes many minutes on a busy machine, and `du` over a session more than one.
+- **With his settings and a real model**: clone the repository into `$FURB_EYES/NAME/room`, take its remote away, and copy the `furb.toml` of his session to `$FURB_EYES/NAME/home`, with the kit `learn` off, since it writes into his real `~/.agents`. `xtask/check/eye.py up NAME 200x57` opens it, and each `xtask/check/eye.py NAME STEP...` is one act of his. It asks his accounts, so one such session at a time. `down` takes the bed with its `room`: take out first what the agent made there, as patches.
+- **On a long session**: `xtask/check/eye.py bed NAME SESSION ROOM` holds a real one still, to look at and to press on. Wait for `more is on its way` to go. One with some hundred agents takes many minutes on a busy machine, and `du` over a session more than one.
 - `FURB_ROOT` and `FURB_BIN` at `target/ready` play what landed, and nothing half written.
-- **A fault that you see becomes a flow that fails**, `check/flows/NAME.toml`, and lands with its line before the repair: the watch then says when it holds. Play it outside of the tree first: `uv run -q --no-project check/eye.py flow PATH.toml out=FOLDER`. It presses what he reads, never the second place of a word, and expects no space after the last word of a row. After he went back, its stand-in answers from `history`.
+- **A fault that you see becomes a flow that fails**, `xtask/check/flows/NAME.toml`, and lands with its line before the repair: the watch then says when it holds. Play it outside of the tree first: `uv run -q --no-project xtask/check/eye.py flow PATH.toml out=FOLDER`. It presses what he reads, never the second place of a word, and expects no space after the last word of a row. After he went back, its stand-in answers from `history`.
 - A run through the socket says nothing of the window: what a person types or presses has a flow too.
 - Play a question to furb twice, while it thinks and while it writes.
 

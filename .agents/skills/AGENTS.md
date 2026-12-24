@@ -4,4 +4,4 @@ Load the skill `model-text` before you write one, and `lessons` to find where a 
 
 - One `SKILL.md` in each folder, with the programs that it names beside it. A second text is loaded by nobody.
 - The description is all that an agent reads before it decides: "Use before …", in the words of a task. All of them together cost each agent at its start, so 60 tokens at most.
-- `python3 -B check/skills.py` names each path, program, option and skill in these texts that is gone.
+- `python3 -B xtask/check/skills.py` names each path, program, option and skill in these texts that is gone.

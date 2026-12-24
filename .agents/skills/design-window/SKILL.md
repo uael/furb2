@@ -73,7 +73,7 @@ How a window begins anew, after a build, another text, a fault or a kill, on a r
 | The last page as a picture until the past is read | 74 | It stands too, for the case with no memory, but no key is answered with the widgets until the past is in. |
 | The entries of the session in a file of the window | 50 | A second truth, and the widgets read all of it again. |
 
-Frames, plates and tables are Python in `window/`, and Rust knows only texts, rows and columns (85). As shapes in Rust (55) each new look
+Frames, plates and tables are Python in `crates/furb-window/widgets/`, and Rust knows only texts, rows and columns (85). As shapes in Rust (55) each new look
 needs a build, and a kit cannot change one. The setting `order` says which kit stands over which, in the window as for the agents (88).
 
 ### What stands beside the room
@@ -85,7 +85,7 @@ needs a build, and a kit cannot change one. The setting `order` says which kit s
 | When an agent works | While its model answers or something runs for it, so from the moment when its request to the model is open, and one second more, so that its row does not flap between two replies. With an open request alone it has no sign and says what it waits for, and the count of who works leaves it out | 92. While an ask of it is open (60): `main` seemed at work for hours while it only waited for others. While a reply runs (50): the row flaps |
 | What a press on an agent does | The room shows its work alone, messages go to it, and `esc` goes back. `main` shows what others say to people, and not their programs | 84. The work of all in one room (62) |
 | Who measures the width of the room | `me.width` is what the list leaves of `me.wide`, so no other widget changes | 88. Each widget asks what stands beside it (40) |
-| Where its code stands | `window/side.py`, a file of furb that Rust joins to the widgets. A fault names that file and its line | 80. A kit of its own (78): the messages and `esc` of the core would have to know it |
+| Where its code stands | `crates/furb-window/widgets/side.py`, a file of furb that Rust joins to the widgets. A fault names that file and its line | 80. A kit of its own (78): the messages and `esc` of the core would have to know it |
 
 The context stands at the right of the input, on the last rows of the screen, and never moves: its share, its bar and what it cost (88). What fills
 it opens above these rows (84, below them 62), so the second press at one place folds it again. Under 110 columns it stands

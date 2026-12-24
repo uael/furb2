@@ -9,7 +9,7 @@ PROGRAMS = [
 ]
 COMMANDS = ["/goal proof", "/wish the words of a command", "/prove wish1", "/drop wish2", "/reopen 1", "/wishes", "/prove"]
 PATH, RULES = ".furb/wishes/list.toml", "$FURB_HOME/wishes/rules.toml"
-# For check/commands.py: what stands before each command, the words that fit, and those that an agent cannot leave out though a person can.
+# For xtask/check/commands.py: what stands before each command, the words that fit, and those that an agent cannot leave out though a person can.
 BEGUN = "await wish('hello')"
 OURS = {("goal", "command"): ("false", "false"), ("goal", "words"): ("wish1", "wish1"), ("wish", "words"): ("hell", "hell"), ("wish", "source"): ("hell", "hell"), ("prove", "id"): ("wish1", "wish1"), ("drop", "id"): ("wish1", "wish1"), ("drop", "why"): ("hello", "hello"), ("reopen", "id"): ("1", "1"), ("assign_wish", "id"): ("wish1", "wish1"), ("assign_wish", "to"): ("agent1", "agent1")}
 LINES = {

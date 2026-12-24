@@ -40,7 +40,7 @@ from aiohttp import web
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-sys.path[:0] = [str(HERE), str(ROOT / "check")]
+sys.path[:0] = [str(HERE), str(ROOT / "xtask/check")]
 import sound
 from kills import FURB, TMP
 
@@ -182,7 +182,7 @@ class Yard:
     subprocess.run(["git", "init", "-q", self.room], check=True)  # else a kit that keeps the files works on the repository above, which sounds of work
     for file, old, new in plants:
       (kit / file).write_text((kit / file).read_text().replace(old, new))
-    shutil.copy(ROOT / "check/scripted/kit.toml", self.home / "kits/scripted")
+    shutil.copy(ROOT / "xtask/check/scripted/kit.toml", self.home / "kits/scripted")
     (self.home / "kits/scripted/words.json").write_text(json.dumps({"voice": voice, "main": main}))
     for path, text in (self.home / "kits/scripted/script.py", SCRIPT), (self.base / "bin/tailscale", TAILSCALE), (self.base / "bin/uv", UV % programs()):
       path.write_text(text)
@@ -994,7 +994,7 @@ if __name__ == "__main__":
       remove(old)
   # A session takes each new text of a kit at once, and begins its programs again: with the tree itself, a save of another agent brought back what a
   # planted fault had kept away. So all of a run stands on the texts of its first moment.
-  for part in "text", "interpreter", "window", "kits":
+  for part in "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets", "kits":
     shutil.copytree(ROOT / part, BASE / "texts" / part, ignore=shutil.ignore_patterns("__pycache__"))
   if "page" in sys.argv:
     bad = asyncio.run(pages(pathlib.Path(sys.argv[2] if sys.argv[2:] else TMP / "furb-voice-pictures")))

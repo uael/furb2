@@ -39,10 +39,10 @@ over one verb of the engine, `talk(to, ...)`, which says the lines that any clie
 | The first agent of a session | A person alone pauses it, also through another agent, whose reason then begins with `for ada:` | 85. Each agent (30): the one that he speaks with is gone by the act of a helper |
 | One step | `step()` lets one reply go, and the pause stands again as soon as that one is asked | 85. After its end (60): for that time no window says that it is paused |
 
-A `consult` that is stopped before its agent is created still ends that agent, since nobody else knows its name. `check/apart.py` holds that no
+A `consult` that is stopped before its agent is created still ends that agent, since nobody else knows its name. `xtask/check/apart.py` holds that no
 Rust spells a verb of a kit.
 
 **Many agents at once: asyncio alone (90).** A pipeline, a panel of judges and a race are `asyncio.gather`, `asyncio.as_completed` and a loop over `consult()`,
 `start_agent()` and `fork()`. A verb for each form has 35: Sonnet wrote each form right from the text alone, and each word costs tokens in every session.
-In furb-land most programs that made a chain asked one, and those with several used `gather`. `check/teach.py` holds the three forms as `pipeline`, `judges` and
+In furb-land most programs that made a chain asked one, and those with several used `gather`. `xtask/check/teach.py` holds the three forms as `pipeline`, `judges` and
 `race`: each has a proof that fails before the work, and a judgment of how the log says that it went, such as that a race leaves no agent alive.

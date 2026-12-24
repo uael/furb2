@@ -42,7 +42,7 @@ How each ring opens. Those of the trial and of the build come with these parts:
 - One `Fault` of `furb-machine` serves each crate: words for a person, with the name of the crate that failed. Where a caller reacts, the case has a
   type of its own, as `Stopped` of `furb-agent`. A small error of its own for each crate (82) takes
   seven files more, and one type for all errors at the bottom (58) brings SQLite into each crate.
-- `check/contracts.py` reads the code with tree-sitter (85). The JSON of rustdoc (55) knows each type, but only a nightly compiler writes it.
+- `xtask/check/contracts.py` reads the code with tree-sitter (85). The JSON of rustdoc (55) knows each type, but only a nightly compiler writes it.
 
 - Others have open edits in the same tree, and a warning in one of their crates ends your build. `CARGO_BUILD_WARNINGS=warn cargo build -q -p furb` builds all the same, for a try alone. Play clippy on your own crates by `-p`.
 - A change over several crates: `CARGO_BUILD_WARNINGS=warn cargo clippy -p <each>` names the faults of all in one run. With warnings refused it stops at the first crate that has one, and each further run waited two minutes for its place. Once it is silent, play it as the landing does.
@@ -54,7 +54,7 @@ The words do not count in the bound on the lines of Rust, so that nobody saves a
 
 | Option | Weight | Why |
 |---|---|---|
-| **A length for each item, by its kind, and two rules on what it says: `check/contracts.py`. A fresh reader at the review** | 86 | It names the one comment that is too long. A contract of 45 items may be longer than one of three. |
+| **A length for each item, by its kind, and two rules on what it says: `xtask/check/contracts.py`. A fresh reader at the review** | 86 | It names the one comment that is too long. A contract of 45 items may be longer than one of three. |
 | One total for all crates | 62 | It says that something is too long, and not what. The last one to write pays for all before him. |
 | A share of each crate | 40 | Words make up half of `furb-protocol` and an eighth of `furb-session`, and both are right: one is nearly all contract. More code would buy more words. |
 | Only a reader, with no number | 58 | Nobody reads all of it at each commit. |

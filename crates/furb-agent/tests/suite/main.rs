@@ -13,7 +13,7 @@ const FUEL: u64 = 1_000_000_000;
 fn texts() -> String {
   let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
   let text = |name: &str| fs::read_to_string(root.join(name)).unwrap();
-  serde_json::to_string(&(text("interpreter/kernel.py"), text("text/engine.py"), Vec::<(String, String)>::new())).unwrap()
+  serde_json::to_string(&(text("crates/furb-agent/interpreter/kernel.py"), text("crates/furb-agent/text/engine.py"), Vec::<(String, String)>::new())).unwrap()
 }
 
 const ASKED: &str = r#"["ask","ask2","int","How many?",[],"@ada"]"#;

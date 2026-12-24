@@ -3,17 +3,17 @@
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|
 | Whether each agent has it from its start | No. One that needs it calls `await kit("improve")`, which the text that each agent begins with names, or a person turns it on | 88. On for all (35): some 250 tokens in each request of each agent for what hardly any work calls. One call puts a text under every agent of the session, also in a project that has nothing to do with furb, while what a person wants more of furb is a kit, which `make_kit()` makes with no change of the engine and takes back by one word |
-| How furb repairs itself | `check/repair.py`, a program beside the session, with a judge that the agent of the repair cannot reach. It gives the session its new text by `/reload` and does not use this kit | 90. `change()` by the agent that met the fault (30): it would judge its own repair |
+| How furb repairs itself | `xtask/check/repair.py`, a program beside the session, with a judge that the agent of the repair cannot reach. It gives the session its new text by `/reload` and does not use this kit | 90. `change()` by the agent that met the fault (30): it would judge its own repair |
 | What `change()` is for then | A text that is tried in the open session before it stands in a file, by who works on furb. `test_on_past()` comes first: it plays what really happened on the new text | 80 |
 
 What is missing before the loop begins by itself: a person starts it by a command today. He cannot start it from the window, and does not see there which fault it works on, each try and what the judge says. That verb belongs here, and it is then the reason to turn this kit on in a folder that holds the source of furb.
 
-`check/changes.py` plays both verbs on the real daemon, and `check/repair.py --control` the judge of the loop.
+`xtask/check/changes.py` plays both verbs on the real daemon, and `xtask/check/repair.py --control` the judge of the loop.
 
 ## How v2 improves itself
 
 `test_on_past()` plays the log of a real session again on another text, in a sandbox that is thrown away, with no model and no command. `change()`
-then gives that text to the open session and cuts no program. The kernel changes in an open sandbox too: `interpreter/renew.py` comes as an event that a
+then gives that text to the open session and cuts no program. The kernel changes in an open sandbox too: `crates/furb-agent/interpreter/renew.py` comes as an event that a
 kernel of any age takes, and a call under way ends on the code that began it. So a session of an older build works under a new one. A fault becomes a cut of the log that fails before its repair. A new build
 of the daemon opens a copy of the sessions first, and the last good build stays beside it.
 
@@ -34,12 +34,12 @@ of the daemon opens a copy of the sessions first, and the last good build stays 
 The two verbs stand in the kit `improve`. What of this the daemon does already, `crates/furb-session/src/call.rs` says, which lists each kind of
 call that it answers, and the row `survive-build` of `AGENTS.md` for a new build.
 
-`check/repair.py FOLDER` closes the loop with nobody there. A traceback that ends inside the text of furb is a fault, also one that a program caught, and so is a panic of the daemon. A session of its own writes
-a case in `check/cases/` and the repair, the judge takes it, and `/reload` brings it to the open session.
+`xtask/check/repair.py FOLDER` closes the loop with nobody there. A traceback that ends inside the text of furb is a fault, also one that a program caught, and so is a panic of the daemon. A session of its own writes
+a case in `xtask/check/cases/` and the repair, the judge takes it, and `/reload` brings it to the open session.
 
 - The judge works in a second copy that begins as the commit from before the repair, and takes only the case and the texts from the agent (90).
   Each copy is a repository of its own that reads the objects of the first (92). Worktrees (0) share one list, and two runs at once broke each other there. A second try (20) hides that.
-  A look at whether the agent left `check/` alone (60) still runs what the agent wrote. The case must break there by a law of its own first.
+  A look at whether the agent left `xtask/check/` alone (60) still runs what the agent wrote. The case must break there by a law of its own first.
 - The loop stands beside the session (82). As a kit in it (70) it would run in what it repairs.
 - It repairs the Rust too (88): the judge builds in its copy on a clone of `target`, and the session goes on under a daemon of the new build, as after any
   kill. To leave Rust to people (45) was right while a build took a minute.

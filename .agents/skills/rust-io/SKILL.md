@@ -101,6 +101,6 @@ let Some(lock) = held(&path)? else { return Ok(()) };
 
 ## Before you call it done
 
-- The table of kills has an answer in each row, and `check/kills.py` kills at random moments what you wrote. An order that once broke it stays in `check/breaks.py`.
+- The table of kills has an answer in each row, and `xtask/check/kills.py` kills at random moments what you wrote. An order that once broke it stays in `xtask/check/breaks.py`.
 - Two of it started at the same moment: which line decides who goes on?
 - A full disk, a folder that is gone, a file that is not ours, a child that never ends: which words does the person get?

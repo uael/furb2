@@ -3,25 +3,25 @@ cargo xtask try --since 'TIME' [PATH...] -- COMMAND
 
 Run a command on main with your files over it, and with no open edit of anybody else. The tree in which you and others work stays as it is, so make no clone and no worktree for that.
 
-  cargo xtask try crates/furb-session check/cases/slow.py -- python3 check/breaks.py slow
+  cargo xtask try crates/furb-session xtask/check/cases/slow.py -- python3 xtask/check/breaks.py slow
         the last commit with your open edits at these paths alone, as a landing of them would be. A half-written line of another breaks nothing here
   cargo xtask try crates/furb crates/furb-log/src/lib.rs:40-52 -- cargo xtask check slow
         of that file only the open changes that touch these lines, since another has open lines there too. A landing takes the same words
-  cargo xtask try --over $TMPDIR/draft -- uv run -q --no-project check/orders.py 60 7 --plants
-        main with the files of a folder of yours over it, each at its path, as draft/text/engine.py: for a file that others play from the shared tree
+  cargo xtask try --over $TMPDIR/draft -- uv run -q --no-project xtask/check/orders.py 60 7 --plants
+        main with the files of a folder of yours over it, each at its path, as draft/crates/furb-agent/text/engine.py: for a file that others play from the shared tree
         while yours is half done, or that holds an open edit of another. What landed since you made the folder is merged in, as the landing does it:
         cargo xtask land 'TITLE' --over $TMPDIR/draft
-  cargo xtask try kits/ceiling --without kits/ceiling/agent.py -- uv run -q --no-project check/orders.py an agent has a ceiling
+  cargo xtask try kits/ceiling --without kits/ceiling/agent.py -- uv run -q --no-project xtask/check/orders.py an agent has a ceiling
         the same, but this file as the last commit has it: does the new scene fail without the repair?
-  cargo xtask try kits/ceiling --plant kits/ceiling/agent.py 'usd and me.spent[0] >= usd' 'usd and me.spent[0] > usd' -- uv run -q --no-project check/orders.py an agent has a ceiling
+  cargo xtask try kits/ceiling --plant kits/ceiling/agent.py 'usd and me.spent[0] >= usd' 'usd and me.spent[0] > usd' -- uv run -q --no-project xtask/check/orders.py an agent has a ceiling
         does a check see this fault? OLD must stand once in the file
   cargo xtask try HEAD -- cargo xtask check window:mouse
         is this red mine or that of main? Several revisions are merged in their order first, so it also shows what two branches do together
-  cargo xtask try window/widgets.py -- uv run -q --no-project check/window.py mouse --and uv run -q --no-project check/window.py tips
+  cargo xtask try crates/furb-window/widgets/widgets.py -- uv run -q --no-project xtask/check/window.py mouse --and uv run -q --no-project xtask/check/window.py tips
         several commands at once on one copy and one build, with the exit code of each
   cargo xtask try -- COMMAND
         all that is open in your tree, the edits of others too
-  cargo xtask try --since '3 hours ago' -- uv run -q --no-project check/orders.py --walk 766 7
+  cargo xtask try --since '3 hours ago' -- uv run -q --no-project xtask/check/orders.py --walk 766 7
         on which commits a walk breaks. A change of a kit, a program or the engine draws another walk for the same number, so a walk that holds
         now proves no repair. It plays each commit that changed one of the PATHs, by default all that a walk is drawn from
 
@@ -30,11 +30,11 @@ A copy is a folder try<n> of its own that the next call takes again, so a build 
 It gives the exit code of the command."""
 import argparse, concurrent.futures, contextlib, fcntl, itertools, os, pathlib, shutil, subprocess, sys, tempfile, time
 sys.dont_write_bytecode = True
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "check"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "xtask/check"))
 import parts
 
-DRAWN = ["check/orders.py", "text", "interpreter", "kits"]
-RUST = ["crates", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo"]  # all that a build of furb reads
+DRAWN = ["xtask/check/orders.py", "crates/furb-agent/text", "crates/furb-agent/interpreter", "kits"]
+RUST = ["crates/*.rs", "crates/*/Cargo.toml", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo"]  # all that a build of furb reads
 RESTS = 12 * 3600  # seconds after which a copy that nobody took goes, with what was built in it
 
 def git(*words, at=".", ok=(0,), **env):
@@ -56,10 +56,11 @@ def together(revs):
 def stands(tree, words=(), without=(), over=None):
   """The commit to play: these revisions, or the last one with what is open in this tree, at these paths alone when some are named, and the files of a folder over it. It touches no file and no index there."""
   known = lambda word: (tree / (name := parts.part(word)[0])).exists() or git("ls-files", "--", name, at=tree)  # a file that you took away is a path too
-  paths = [os.path.relpath(pathlib.Path(word).absolute(), tree) for word in words if known(word)]
+  paths = [parts.real(os.path.relpath(pathlib.Path(word).absolute(), tree), tree) for word in words if known(word)]
   revs = [word for word in words if not known(word)]
   if revs and (paths or without or over): sys.exit(f"name paths or revisions, and not both: {' '.join(revs)} is no path here")
   if revs: return together(revs)
+  without = [parts.real(path, tree) for path in without]
   with tempfile.TemporaryDirectory() as own:
     env = {"GIT_INDEX_FILE": f"{own}/index"}
     git("read-tree", "HEAD", at=tree, **env)
@@ -151,7 +152,7 @@ def readied(command, to):
   return env | {"FURB": furb, "FURB_BIN": furb, "FURB_ROOT": str(to)}
 
 def runs(command, at, env, **how):
-  if not shutil.which(command[0], path=env.get("PATH")) and not (at / command[0]).exists(): sys.exit(f"{command[0]} is no program: say it as you would in the folder of the repository, such as python3 check/stories.py")
+  if not shutil.which(command[0], path=env.get("PATH")) and not (at / command[0]).exists(): sys.exit(f"{command[0]} is no program: say it as you would in the folder of the repository, such as python3 xtask/check/stories.py")
   return subprocess.run(command, cwd=at, env=env, **how)
 
 def beside(commands, to):

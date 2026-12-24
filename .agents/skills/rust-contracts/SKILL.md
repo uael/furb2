@@ -16,7 +16,7 @@ So write it first, and change it before the code behind it, never after.
 - The private module is a child of the contract, so it reaches the private fields of a contract type. Never widen a field for it.
 - What only its maker must know stands in the private module. What no other crate uses is not public.
 - A crate has one job, which its name says. Cut where a reader would need two subjects at once, never by size alone, and keep them few: each new one is a file more to know. They depend on each other in one direction. When two need each other, the type that they share belongs to the lower one.
-- A module becomes a crate with its file as it stands, so that git follows it and an open branch still merges: the contract holds `pub struct Config(config::Config)`, and each of its methods calls the one of the same name in there. `check/contracts.py --uses <file>` tells what a module must offer.
+- A module becomes a crate with its file as it stands, so that git follows it and an open branch still merges: the contract holds `pub struct Config(config::Config)`, and each of its methods calls the one of the same name in there. `xtask/check/contracts.py --uses <file>` tells what a module must offer.
 
 ## Which promise goes where
 
@@ -99,7 +99,7 @@ A comment inside a body gives a reason that the code cannot show: why this order
 
 ## What a machine holds, and what it cannot
 
-`check/contracts.py` holds the rules on `pub`, on `pub use`, on bodies and on unused items. It also reads the words, and refuses three things: a comment that adds no word to its item, a public async fn that is silent on a drop, and one longer than its place permits. The bounds stand in it as `LONGEST`. Words count in no bound on the size of the code, so never cut a promise to save a line. When a comment is too long, one of these is true: two items hide in one, the type should hold the promise, the inside leaks out, or the promise belongs to the head.
+`xtask/check/contracts.py` holds the rules on `pub`, on `pub use`, on bodies and on unused items. It also reads the words, and refuses three things: a comment that adds no word to its item, a public async fn that is silent on a drop, and one longer than its place permits. The bounds stand in it as `LONGEST`. Words count in no bound on the size of the code, so never cut a promise to save a line. When a comment is too long, one of these is true: two items hide in one, the type should hold the promise, the inside leaks out, or the promise belongs to the head.
 
 Whether the words are true and enough no machine will see. So before you call a contract done:
 1. Read each sentence against the code, and name the line that makes it true.

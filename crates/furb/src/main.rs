@@ -26,13 +26,13 @@ pub(crate) struct Here {
   site: Site,
 }
 
-/// The folder of this furb: the nearest one above its program that holds `text/engine.py`. That is the repository for a build in it,
+/// The folder of this furb: the nearest one above its program that holds `crates/furb-agent/text/engine.py`. That is the repository for a build in it,
 /// and the folder of the program for a folder that was copied anywhere.
 fn own() -> Result<PathBuf> {
   // A link to furb, such as one in a folder of the PATH, stands for the furb that it names.
   let program = env::current_exe().and_then(fs::canonicalize).map_err(Fault::at("furb"))?;
-  let folder = program.ancestors().find(|folder| folder.join("text/engine.py").is_file()).map(Path::to_path_buf);
-  folder.ok_or_else(|| Fault(format!("no folder above {} holds text/engine.py: keep furb in its folder, or name that folder in FURB_ROOT", program.display())))
+  let folder = program.ancestors().find(|folder| folder.join("crates/furb-agent/text/engine.py").is_file()).map(Path::to_path_buf);
+  folder.ok_or_else(|| Fault(format!("no folder above {} holds crates/furb-agent/text/engine.py: keep furb in its folder, or name that folder in FURB_ROOT", program.display())))
 }
 
 /// Makes the folder of a session. What people and models say to each other is for this person alone.
@@ -106,7 +106,7 @@ impl Here {
 
   /// The folder of the interpreter: the one that a person names, else that of a furb that was copied, else the one that `build.sh` fills.
   fn interpreter(&self) -> Result<PathBuf> {
-    let own = self.shipped.root.join("interpreter");
+    let own = self.shipped.root.join("crates/furb-agent/interpreter");
     let folders = env::var_os("FURB_INTERPRETER").map_or_else(|| vec![own.clone(), self.cache().join("interpreter")], |named| vec![named.into()]);
     let (mut lacks, build) = (Vec::new(), own.join("build.sh"));
     for folder in &folders {

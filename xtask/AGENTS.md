@@ -16,17 +16,17 @@ What counts is the time from a saved file to the verdict of `cargo xtask check`.
 | a crate on which all stand | 70.1 s | 10.1 s | 15 s |
 
 - **Where the time went.** One check waited 59 s for looks at files that come twice a second, since its client left unread bytes in a socket, and took 6 s of processor. When the seconds of a check are far above those of its processor, it waits for something: find what.
-- **A check has 30 s by the clock.** Past that it is stopped, as red, and says where it stood, what it used and whose it is. `MOST` in `check/all.py` is that one number, `SLOW` beside it names the debts and `LONG` what only its name calls. No landing adds to these two.
+- **A check has 30 s by the clock.** Past that it is stopped, as red, and says where it stood, what it used and whose it is. `MOST` in `xtask/check/all.py` is that one number, `SLOW` beside it names the debts and `LONG` what only its name calls. No landing adds to these two.
 - **What costs the most now.** For a text and a kit, the random orders and `commands`, some 9 s. For Rust, the link of the tests and of `furb`.
-- Beside these keep the time of `cargo xtask bench lands`, and how often `land --after` tells a fault that a second play does not show. `python3 check/steady.py` plays the whole check many times, at rest and under load.
+- Beside these keep the time of `cargo xtask bench lands`, and how often `land --after` tells a fault that a second play does not show. `python3 xtask/check/steady.py` plays the whole check many times, at rest and under load.
 
 ## What stands where
 
-- `src/main.rs` reads the words with clap, one variant for each task, and a task starts one program. What a task does stands in that program: in `check/` for a proof or a landing.
+- `src/main.rs` reads the words with clap, one variant for each task, and a task starts one program. What a task does stands in that program: in `xtask/check/` for a proof or a landing.
 - **Tasks that other doors have and this one refuses**, looked at on 23 December 2026. `fmt`: nobody formats this code, as `rustfmt.toml` says. A lint for Linux and Windows on a Mac: one line of the crates names a system, and `whole.yml` lints on Linux. A limit scaled by the speed of a probe: 30 s by the clock, with whose check it is, teaches more. A watcher that ends the largest process while memory is short: the places hold commands back before that. `clean`: what a check leaves goes by itself. The proof of packed crates and of links for a registry comes with the first crate that is published.
 - A new check needs no line here. A new task needs a variant and one function, and its first doc comment is its help.
 - `.cargo/config.toml` builds the door into `target/door`, so that it starts while a build runs.
-- `check/all.py` chooses what runs. Its laws stand in `check/door.py`: change both together, since a runner that skips too much says that all holds.
+- `xtask/check/all.py` chooses what runs. Its laws stand in `xtask/check/door.py`: change both together, since a runner that skips too much says that all holds.
 
 ## How a tool is changed
 

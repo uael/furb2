@@ -23,9 +23,9 @@ Load the skill `kits` before the first edit, and for a part of the window the sk
 - An ask that comes while a reply is open stands in the inbox: give one more reply before you judge what a copy or a compaction keeps. A person who speaks then gets a reply of his own beside it, and the program that you give goes to the last of them.
 - The clock stands until you move `w.now`. One process has one engine, so a second `Walk` ends the first. `*` in a pattern of `files()` also fits `~`, and `check.py` has no `__file__`.
 - A timer that comes again never lets a random order rest: `PROGRAMS` and `COMMANDS` name only what ends. To go back to a moment, see `went_back` in `kits/schedule/check.py`.
-- A scene plays few kits. For what an agent is told at a look, a start or a compaction, play the cases with all of them: `check/breaks.py folders`, `shrinks` and `bare`.
+- A scene plays few kits. For what an agent is told at a look, a start or a compaction, play the cases with all of them: `xtask/check/breaks.py folders`, `shrinks` and `bare`.
 - A case on the real program turns a kit on for each agent by `/config kits.NAME.on yes`: `/kit NAME` gives it to the first one alone, and the others then do nothing and say nothing.
 - A script in place of the model that seeks a word in `history` looks through all of it, since each kit puts turns of its own behind.
 - A `try.py` that begins real sessions gives them a copy of `text`, `interpreter`, `window` and `kits`, without `*.part`, and never the tree.
-- A new scenario of the window is played by its steps in `check/eye.py` first, with `text=1`: 8 seconds, and no place to wait for.
+- A new scenario of the window is played by its steps in `xtask/check/eye.py` first, with `text=1`: 8 seconds, and no place to wait for.
 - A program of a kit in a draft for `cargo xtask try --over` needs its right to run: `cp -p` it first, and write over it. Only `bash` knows `$TMPDIR`.

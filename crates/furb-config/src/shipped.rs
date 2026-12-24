@@ -9,7 +9,7 @@ const REST: &str = "\n# What follows is in no text";
 
 /// The first line of a text that brings another kernel. A log keeps such texts, so it never changes.
 const RENEWED: &str = "# furb: another kernel\n";
-const RENEW: &str = include_str!("../../../interpreter/renew.py");
+const RENEW: &str = include_str!("../../../crates/furb-agent/interpreter/renew.py");
 
 /// The text that gives an open sandbox another kernel. It comes as one of the engine does, which a kernel of any age takes.
 fn renewal(kernel: &str) -> String {
@@ -105,9 +105,9 @@ pub(crate) fn of_kit<'a>(texts: &'a Texts, kit: &str) -> Option<&'a String> {
 /// before it was read, also of one that a kit does not have yet.
 pub(crate) fn sources(config: &Config) -> Result<(String, Vec<Source>, Vec<Stamp>)> {
   let shipped = &config.0.shipped;
-  let own = [(String::new(), "text/engine.py"), (KERNEL.to_owned(), "interpreter/kernel.py")].map(|(kit, file)| (kit, shipped.root.join(file)));
+  let own = [(String::new(), "crates/furb-agent/text/engine.py"), (KERNEL.to_owned(), "crates/furb-agent/interpreter/kernel.py")].map(|(kit, file)| (kit, shipped.root.join(file)));
   let all: Vec<(String, PathBuf)> = own.into_iter().chain(config.0.kits.iter().map(|kit| (kit.name.clone(), kit.folder.join("agent.py")))).collect();
-  let read = shipped.root.join("text/instructions.md");
+  let read = shipped.root.join("crates/furb-agent/text/instructions.md");
   let marks: Vec<Stamp> = all.iter().map(|(_, path)| path).chain([&read]).map(|path| (path.clone(), stamp(path))).collect();
   let sources = all.into_iter().enumerate().filter_map(|(at, (kit, path))| match fs::read_to_string(&path) {
     Err(why) if at > 1 && why.kind() == ErrorKind::NotFound && path.parent().is_some_and(Path::exists) => None,  // a kit can bring no code

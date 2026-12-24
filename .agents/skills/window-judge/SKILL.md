@@ -33,10 +33,10 @@ A fault that somebody tells you is one example of its kind. Look for the others 
 
 ## Commands
 
-`check/eye.py` is the one door. It needs no build and no model, says its verdict as text first, and tells all its steps with no word after it.
+`xtask/check/eye.py` is the one door. It needs no build and no model, says its verdict as text first, and tells all its steps with no word after it.
 
 ```
-eye="uv run -q --no-project check/eye.py"
+eye="uv run -q --no-project xtask/check/eye.py"
 $eye a.py 'keys=go<enter>' 'until=It is done' count=1 png=now.png
 ```
 
@@ -50,7 +50,7 @@ $eye a.py 'keys=go<enter>' 'until=It is done' count=1 png=now.png
 | What takes a press, and what does it do? | `map=1`, then `$eye each a.py STEP...` |
 | What happens between two states? | `film=1` before the steps that you film, `film=O.png` to see the motion |
 | How does each state look, where do I look closer? | `panel=NAME` after each, then `panels=O.png`. `sheet=O.png` for each width and both papers |
-| Can he reach his goal, and by odd ways too? | `$eye flow NAME`, `$eye odd NAME`. A flow is a file of `check/flows/` |
+| Can he reach his goal, and by odd ways too? | `$eye flow NAME`, `$eye odd NAME`. A flow is a file of `xtask/check/flows/` |
 | What breaks when he leaves the path? | `$eye chaos 1-20 out=FOLDER`. It gives the shortest steps that break each law |
 | Where may another program be better? | `$eye beside O.png furb opencode STEP...`. It draws both itself, so the verdict needs what a terminal showed |
 
@@ -196,7 +196,7 @@ Put the same moment of another program beside yours. The comparison has fifteen 
 - **The input** stands beside those of opencode, Claude Code, Codex and Cursor too, at rest, with a long draft, with chips and with a list open: it wins each pair.
 - **Before you draw a view**, map what the best graphical program for the same act can do, such as Figma or those above for several providers, settings, sessions and a review. Go through its acts, and say for each whether the window has it and answers as well. "It is only a terminal" excuses a poorer one only after a try that failed. Take the level and never the look.
 - **The small motions of the first window** stand on a list, each motion and each answer to the pointer with a film of it. The new window has each one as good or better, or the list says why not.
-- **Compare what a terminal showed and never a drawing.** An image counts when a real terminal drew the real program at work, at the size, font and moment of ours. A dump of text, or an image that our own code draws from cells as `beside` does, only says where to look. One flow of ours and one of each other program is also played live in the terminal in which people here work: its keys, its mouse and its look. For what moves, such as a scroll, a reply that streams, a menu that opens, a spinner or a new size, take frames of both with their times. `check/real.py OUT furb opencode claude pi STEP...` gives both: a real Ghostty shows each program at work, with an image or a film of the steps that you name.
+- **Compare what a terminal showed and never a drawing.** An image counts when a real terminal drew the real program at work, at the size, font and moment of ours. A dump of text, or an image that our own code draws from cells as `beside` does, only says where to look. One flow of ours and one of each other program is also played live in the terminal in which people here work: its keys, its mouse and its look. For what moves, such as a scroll, a reply that streams, a menu that opens, a spinner or a new size, take frames of both with their times. `xtask/check/real.py OUT furb opencode claude pi STEP...` gives both: a real Ghostty shows each program at work, with an image or a film of the steps that you name.
 - **Nothing of it reaches the person at that machine.** No test, capture or try brings a window to the front or takes his keyboard or his pointer, not for a moment, and none opens a heap of windows. The first start of `real.py` takes the front for a moment, so it refuses until nobody touched the machine for five minutes: leave its one window open for the next run.
 
 Open each pair at full size. For each say who wins, by which detail, and what you do about it.
@@ -204,9 +204,9 @@ Open each pair at full size. For each say who wins, by which detail, and what yo
 ## Before you say that it is right
 
 - Each state, paper and width that you name was looked at, by an eye or by the number that settles it. Say which.
-- The verdict "right" rests on images of a real terminal, by `check/real.py`. Those that `eye.py` draws from cells serve the loop.
+- The verdict "right" rests on images of a real terminal, by `xtask/check/real.py`. Those that `eye.py` draws from cells serve the loop.
 - Who asked for the change gets one pair for each change, before and after, cut to the part that changed, and a film where something moves. The whole screen comes only when the part alone does not show it.
 - You saw the fault once with the same steps before the repair. A window that froze before a person is kept open, and a `sample` of it is read before anybody ends it. Else the steps may never have reached it.
 - What a script cannot show, such as the feel of a real mouse and the font of a real terminal, you tried once in one, or you say that nobody did.
-- `check/window.py` holds what a rule can hold. A new rule that a program can count goes there and not into a text.
+- `xtask/check/window.py` holds what a rule can hold. A new rule that a program can count goes there and not into a text.
 - Only the owner accepts how it looks, on images of a real session. A part that he likes or uses changes or goes only after he saw it before and after, in the window where he works. While he is away the change can land, with its pair of images and the way back on the list that he reads first. Show him what passed, whole and in few images, and never a thing that he must repair for you. Then open the newest furb for him in a pane, on his own session and with no command to type, so that he tries it with his own hands. Look at that very window first: he is called only once a capture of it shows the new thing, so it never opens empty, old or half done.

@@ -10,7 +10,7 @@ No daemon and no model take part. Each case must hold, and each planted fault mu
 import ast, os, pathlib, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[1] / "check"))
+sys.path.insert(0, str(HERE.parents[1] / "xtask/check"))
 import kills  # noqa: F401 since it takes away what names a repository from outside
 
 TEXT = (HERE / "agent.py").read_text()

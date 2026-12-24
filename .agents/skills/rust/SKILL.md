@@ -19,7 +19,7 @@ The bar: a stranger reads the code once, finds nothing to take away, and can nam
 
 `Cargo.toml`, `clippy.toml` and `.cargo/config.toml` hold each rule that a machine can hold, each with its reason: a warning fails `cargo clippy --workspace --all-targets`.
 When a lint is wrong in one place, put `#[expect(<lint>, reason = "<why it is safe here>")]` on the smallest item. Never pass it by another spelling: `drop(result)`, `_ = result` and `let _kept = result` hide an error as `let _ = result` does.
-Nothing formats this code. Write as its neighbors do: two spaces, and a line that ends where a thought does, at most 140 signs long, since `check/size.py` counts a longer one as two.
+Nothing formats this code. Write as its neighbors do: two spaces, and a line that ends where a thought does, at most 140 signs long, since `xtask/check/size.py` counts a longer one as two.
 
 ## The order of the work
 
@@ -47,8 +47,8 @@ Think in classes, not in single faults. For each class that the code can have, t
 2. **A type.** The wrong state has no value: an enum of the cases, never flags and `Option`s that must agree. A private field and one constructor guard the rest, in a module of their own, since all code of a module reaches its private fields.
 3. **Ownership.** The wrong order or author does not compile: a step returns a token that only it can make, and the next step consumes it. `rust-state` shows how to seal one.
 4. **One door.** One function parses what enters, from a file, a peer or a person, into a type that needs no second check.
-5. **A proof with no process, disk or clock**: many orders of events, as `check/orders.py` plays them on the text that an agent runs.
-6. **A run of the real program** with real kills: `check/kills.py` at random moments, `check/breaks.py` for each order that once broke it.
+5. **A proof with no process, disk or clock**: many orders of events, as `xtask/check/orders.py` plays them on the text that an agent runs.
+6. **A run of the real program** with real kills: `xtask/check/kills.py` at random moments, `xtask/check/breaks.py` for each order that once broke it.
 
 Say which classes stay possible. When two designs come close, take the one that leaves fewer.
 Go one step down when the type costs its readers more than the fault: no brand by lifetime, no type parameter for a state that is stored or chosen at run time, no newtype for a value with no rule.

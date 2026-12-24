@@ -24,7 +24,7 @@ jobs:
           at=~/.cache/furb-v2/interpreter; mkdir -p "$at"; cd interpreter
           sums=$(sed -n '/^\[outputs\]/,$s/^"\(.*\)" = "\(.*\)"$/\2  \1/p' interpreter.lock)
           name=interpreter-$(echo "$sums" | head -c 12)
-          gh release download "$name" -D "$at" || { echo "Only a Mac builds the interpreter. There: interpreter/build.sh && cd ~/.cache/furb-v2/interpreter && gh release create $name interpreter.wasm library.json -R $GITHUB_REPOSITORY --title $name --notes 'What interpreter.lock names'"; exit 1; }
+          gh release download "$name" -D "$at" || { echo "Only a Mac builds the interpreter. There: crates/furb-agent/interpreter/build.sh && cd ~/.cache/furb-v2/interpreter && gh release create $name interpreter.wasm library.json -R $GITHUB_REPOSITORY --title $name --notes 'What interpreter.lock names'"; exit 1; }
           cd "$at" && echo "$sums" | sha256sum -c
       - run: curl -LsSf https://astral.sh/uv/install.sh | sh
       - name: Build first, so that the bound on the processor counts the checks alone

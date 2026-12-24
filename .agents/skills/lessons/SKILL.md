@@ -7,15 +7,15 @@ description: Use when something broke, a test failed for a reason that was not e
 
 A repair ends one case. A lesson ends the class: after it the same mistake cannot be made, or is seen before it reaches a person. A sentence that says "take care" is neither.
 
-`check/lessons.toml` holds each cause that was found so far, the laws that hold it off and the gaps. Ask it first, by the file or a word of what broke:
+`xtask/check/lessons.toml` holds each cause that was found so far, the laws that hold it off and the gaps. Ask it first, by the file or a word of what broke:
 
 ```sh
-uv run -q --no-project -p 3.14 python -B check/lessons.py forget      # the causes and laws that name it
+uv run -q --no-project -p 3.14 python -B xtask/check/lessons.py forget      # the causes and laws that name it
 ```
 
 ## The steps
 
-1. **See it again.** Get the smallest thing that shows it, before you read much code: a scene (`check/kit.py`, `check/orders.py`), a walk (`check/orders.py --walk N SEED`), a case on the real program (`check/breaks.py`), or the log of the session (`check/log.py`). It must show each property that was told. When you cannot, you do not know the cause yet: say so, and rule nothing out. A window or a session that stands still before a person stays as it is until you have read its state, its processes and its log: once it is ended the only proof is gone.
+1. **See it again.** Get the smallest thing that shows it, before you read much code: a scene (`xtask/check/kit.py`, `xtask/check/orders.py`), a walk (`xtask/check/orders.py --walk N SEED`), a case on the real program (`xtask/check/breaks.py`), or the log of the session (`xtask/check/log.py`). It must show each property that was told. When you cannot, you do not know the cause yet: say so, and rule nothing out. A window or a session that stands still before a person stays as it is until you have read its state, its processes and its log: once it is ended the only proof is gone.
 2. **Find the first wrong decision.** Go back from the symptom, and ask at each step "was all still right here?". Stop where it was right before and wrong after. You stopped too early when the cause is a line, a person, an agent, "a race" or "the load": ask once more what let that line be written, or that race happen.
 3. **Name the class.** Look for it among the causes of the list. Most faults are an old cause at a new place, and then the list already says what holds it off elsewhere. A new cause is one sentence that names no file.
 4. **Take the place away.** Go down the ladder of the skill `rust`, and take the first step that can hold: no code where it could stand, a type, one door, a check of the pure core, a run of the real program. A second repair for one cause means that the decision behind it is wrong: change that, and not the code again.
@@ -47,14 +47,14 @@ def _same():
   return next((n for n, (old, now) in enumerate(zip(sent, history)) if old is not now), min(len(sent), len(history)))
 ```
 
-*The case.* The walks got the law `asked`: a model is asked with the turns that its agent has. The line from before is a planted fault of `check/orders.py`, and that law sees it.
+*The case.* The walks got the law `asked`: a model is asked with the turns that its agent has. The line from before is a planted fault of `xtask/check/orders.py`, and that law sees it.
 
 *Its brothers.* Who else notes beside the turns what a model has read? `kits/memory` did, and a copy of an agent took a rule for known that it never read. It now looks at the turns themselves.
 
 *The entry*, under the cause `copies`:
 
 ```toml
-{ law = "After forget() a model is asked with its new past.", case = "check/orders.py a model is asked with the turns that it had before it forgot" },
+{ law = "After forget() a model is asked with its new past.", case = "xtask/check/orders.py a model is asked with the turns that it had before it forgot" },
 ```
 
 ## The entry
@@ -75,7 +75,7 @@ Take the first place that can hold it, and only that one.
 | The `AGENTS.md` of a folder | only who works in that folder needs it, such as an invariant or a trap of its code | several folders need it, or it is needed before a file there is open |
 | A skill | a craft or a procedure that several folders need, before the first edit | each task needs it |
 | `AGENTS.md` | each task here needs it, and no other place can hold it | anything above can |
-| `text/` or a kit | each person who uses furb needs it | it is about this repository: each of them would pay for it at each reply |
+| `crates/furb-agent/text/` or a kit | each person who uses furb needs it | it is about this repository: each of them would pay for it at each reply |
 
 Then take away the line that misled. Two texts that disagree are the next mistake. When a check holds the lesson now, the sentence that asked for it goes too.
 

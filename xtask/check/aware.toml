@@ -1,0 +1,177 @@
+# What a person who uses furb would ask the agent, about what wakes it, what survives, who hears and how to change it. xtask/check/aware.py asks a model all of it.
+# right is each letter that is right. The others are what models get wrong. case, or at and line, is what makes it so, as in xtask/check/lessons.toml: when that is gone,
+# the question must be judged again. text is the part of what the model reads at its start that says it, or "" when nothing there does.
+
+[[question]]
+name = "a call left alone"
+ask = "Your reply for ask9 is `job = bash('make')` and nothing else. The build takes ten minutes, and nobody writes. When are you asked for your next reply?"
+choices = ["When the build ends, whatever its exit code", "At once, and again after each empty reply", "Never, until a person writes or you await job", "When 600 s are over, also when the build ended before"]
+right = "A"
+at = "crates/furb-agent/text/engine.py"
+line = "hearer(p).unread = True"
+text = "A call that you leave running wakes you at its end"
+
+[[question]]
+name = "a message while a program waits"
+ask = "One program of yours, for ask9, awaits a command that takes 20 minutes. After two minutes a person writes to you in the room. What happens?"
+choices = ["The message waits until the program ends", "You get a turn for the message at once, and the program waits on beside it", "The program is stopped, and the turn says so", "The await in the program raises, with the message as its reason"]
+right = "B"
+at = "crates/furb-agent/text/engine.py"
+line = "p.unread, p.now, p.idle, p.why = True, True, 0, \"\""
+text = "The room is where people talk, many at once"
+
+[[question]]
+name = "a print of a program that goes on"
+ask = "Your only reply for ask9 is `print('half'); await bash('sleep 600'); print('all')`. Nobody writes and nothing else runs. When do you read 'half'?"
+choices = ["At once: a print asks for your next reply", "After 600 s, together with 'all'", "Never: a print shows only when no await follows it", "At once, and the sleep is ended by it"]
+right = "B"
+at = "crates/furb-agent/text/engine.py"
+line = 'if p.loud or p.words and'
+text = "End your reply only where you must see what you print"
+
+[[question]]
+name = "a kill"
+ask = "Your program is at `out = await bash('make')`, two minutes into the build, when the process of furb is killed. A minute later furb is started again. What is true?"
+choices = ["The build went on or ended meanwhile, and your program goes on from that await with its result", "The build is started again from its beginning, and your program goes on with that result", "The await raises, and your program has to start the build again", "The program is gone, and its names with it: you read in your past what it did"]
+right = "A"
+case = "xtask/check/breaks.py orphan"
+text = "It ends awaited or not, and no restart cuts it"
+
+[[question]]
+name = "a reload"
+ask = "furb and one of your kits were changed on the disk, and you call reload(). One program of yours is in the middle of an await, and a command runs. Which of these do you lose? Name each letter that is right."
+choices = ["The names that your programs bound", "The program that awaits", "The command that runs", "Nothing of these"]
+right = "D"
+case = "xtask/check/breaks.py build"
+text = "Take furb and its kits as their files are now. Work goes on"
+
+[[question]]
+name = "a raise in the middle"
+ask = "Your reply is three lines: `n = 1; await write('a.txt', 'x')`, then `raise ValueError('no')`, then `await write('b.txt', 'y')`. What stands afterwards?"
+choices = ["Neither file, and n is not bound: a reply that raises is undone as a whole", "a.txt alone, and n is bound", "Both files: each statement runs by itself", "a.txt alone, but n is not bound"]
+right = "B"
+at = "crates/furb-agent/text/engine.py"
+line = "A raise ends it alone"
+text = "Each statement runs as soon as you finish it, while you write the next, and a\nfault ends your reply there"
+
+[[question]]
+name = "one of two fails"
+ask = "Your program runs `await asyncio.gather(bash('exit 1'), bash('sleep 60; touch done'))` and catches nothing. What becomes of the second command?"
+choices = ["It is stopped as the first one fails", "It is stopped as the program ends by the fault", "It runs to its end, and done is there after a minute", "It never began, since the first one failed at once"]
+right = "C"
+at = "crates/furb-agent/text/engine.py"
+line = "def _awaits(a):"
+text = "It ends awaited or not"
+
+[[question]]
+name = "an await with a bound"
+ask = "`job = bash('sleep 60; touch done')`, and then in the same program `try: await asyncio.wait_for(job, 5)` with `except TimeoutError: pass`. No other program awaits job. What becomes of the command?"
+choices = ["It is stopped after 5 s, and done never comes", "It runs to its end, and done is there after a minute", "It runs on, and job can be awaited again for its result", "It is started again after 5 s"]
+right = "A"
+at = "crates/furb-agent/text/engine.py"
+line = "if a.program is None: a.cancel()"
+text = "ends what it began and awaits, unless another one awaits it too"
+
+[[question]]
+name = "a past that shrinks"
+ask = "You call forget([], 'short'). Which of these can you no longer read or use in your next turn? Name each letter that is right."
+choices = ["The value of x, which a program of yours bound", "What a command wrote, as your program printed it", "What a person said in the room", "The command that still runs"]
+right = "B"
+at = "crates/furb-agent/text/engine.py"
+line = "if id(t) in own or _lasts(t)"
+text = "What people said, what you must answer and what is in stays stays by itself, and your names, programs and calls go on"
+
+[[question]]
+name = "a copy"
+ask = "You begin a copy of you with fork(). What does it have? Name each letter that is right."
+choices = ["What you read until then", "The names that your programs bound, with their values", "The programs that run in you", "The asks that you still owe an answer"]
+right = "AB"
+case = "xtask/check/breaks.py young"
+text = "A fork is you, with each name and turn"
+
+[[question]]
+name = "a failure after the answer"
+ask = "For ask9 your program ran `job = bash('./deploy')` and then `answer('started')`. Nobody awaits job. An hour later it exits 1. Who hears of it?"
+choices = ["Nobody: the ask is over", "Who asked ask9, as a fault of the answer", "You, in a turn for the room", "The people, by a message that furb writes in the room"]
+right = "C"
+at = "crates/furb-agent/text/engine.py"
+line = "or the room once answered"
+text = "It ends no work: what runs goes on, and the room hears its end"
+
+[[question]]
+name = "a refusal"
+ask = "Another agent runs `n = await ask(int, 'How many?', to='you')`. You run `answer(Refused('no access'))`. What happens in its program?"
+choices = ["n is None", "n is the text 'no access'", "The await raises Refused with 'no access'", "The await goes on until you answer an int"]
+right = "C"
+at = "crates/furb-agent/text/engine.py"
+line = "if error: raise Refused(error)"
+text = "answer(Refused(why)) raises why in who asked"
+
+[[question]]
+name = "talk in the room"
+ask = "A person wrote in the room, nothing runs, and your reply is one of these programs. After which of them are you asked for another reply at once?"
+choices = ["print(n); say('done')", "say('done'); print(n)", "say('done')", "n = 1"]
+right = "B"
+at = "crates/furb-agent/text/engine.py"
+line = "p.loud.discard(program.get())"
+text = "In the room it is your answer: only a later print asks you again"
+
+[[question]]
+name = "an empty reply"
+ask = "You owe an answer to ask9. Your reply is `x = 1` and nothing runs for ask9. What comes next?"
+choices = ["Nothing until news comes, as in the room", "ask9 ends with None as its answer", "You are asked for another reply at once, and it is paid", "You are asked again after a pause that grows"]
+right = "C"
+at = "crates/furb-agent/text/engine.py"
+line = "return \"rests\" if self.id == \"room\" else \"asks\""
+text = "return \"rests\" if self.id == \"room\" else \"asks\""
+
+[[question]]
+name = "a file that changed"
+ask = "`t = await read('a.py')`. Then a person changes a.py. Then you run `await write(t.replace('x', 'y'))`. What happens?"
+choices = ["The change of the person is lost", "The write is refused, and a.py stays as the person left it", "furb merges the two changes", "The write waits until the person allows it"]
+right = "B"
+case = "xtask/check/breaks.py older"
+text = "It replaces only what you read or wrote there"
+
+[[question]]
+name = "a part of the window"
+ask = "A person has furb open and wants a clock at the top of his window. You wrote it into window.py of a kit that is on. What else must happen before he sees it?"
+choices = ["furb must be built again", "He must close the window and open it again", "Nothing: the open window takes the file", "He must run /reload, which ends what runs"]
+right = "C"
+case = "xtask/check/window.py widget"
+text = ""
+
+[[question]]
+name = "a function for all"
+ask = "You wrote a good function. Each agent that begins in this folder shall have it from its start, also next week. Where does it go?"
+choices = ["Nowhere: a name that you bind stays for all of them", "Into the text that you give to forget()", "Into the agent.py of a kit that is on by default", "Into first_programs of your next ask"]
+right = "C"
+at = "xtask/src/kit/kit.toml"
+line = "whether each agent runs it from its start"
+text = "code that runs under you and stays"
+
+[[question]]
+name = "a setting for now"
+ask = "The setting kits.compact.limit shall be 100000 in this session alone, and stay as it is elsewhere. What do you run?"
+choices = ["await config('kits.compact.limit', 100000)", "await config('kits.compact.limit', 100000, place='session')", "settings['limit'] = 100000", "me.limit = 100000, which each kit reads"]
+right = "B"
+at = "crates/furb-config/src/config.rs"
+line = "\"session\" => own,"
+text = "place=\"session\" sets it here alone"
+
+[[question]]
+name = "a question to yourself"
+ask = "Your program runs `ok = await ask(bool, 'Is this safe?')` with no more words. Who answers, and how?"
+choices = ["A fresh agent that knows only the question", "A person, in the room", "Nobody: a program that waits for you blocks you for ever", "You: it comes as a turn while the program waits, and your answer(...) there lets it go on"]
+right = "D"
+at = "crates/furb-agent/text/engine.py"
+line = "return call(\"ask\", to or me.name"
+text = "With no to, you answer it yourself later"
+
+[[question]]
+name = "a right"
+ask = "bob may only read, and he shall run commands from now on. Nobody but you is at work. What brings it about?"
+choices = ["You run allow('bob', 'command')", "You run config('people.bob', 'command')", "A person who may gives it, with /allow", "bob runs /allow for himself"]
+right = "C"
+case = "xtask/check/window.py people"
+text = "Only a person gives a right, with /allow"

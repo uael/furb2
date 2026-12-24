@@ -5,7 +5,7 @@ Write one function for each question, and return what you want to see. CASES.py 
   def show_raises(s):
     return model(s, "a", "await bash('echo x >> ran', show=lambda rows: rows.none)\\n---\\n" + SEEN), s.file("ran")
 
-Each def without _ before its name is a case. It gets a session `s` of its own: `Play` in check/breaks.py names its methods, such as ask, send, said,
+Each def without _ before its name is a case. It gets a session `s` of its own: `Play` in xtask/check/breaks.py names its methods, such as ask, send, said,
 answer, until, rows, file, end (a SIGKILL of the daemon), begin_again. law(holds, *seen) breaks it. Beside them stand:
   model(s, key, replies)   ask the agent, whose replies are the parts of that text between lines of ---, the last one again and again, and give its answer
   words(s, replies)        the same replies, for a message or a command that you send yourself
@@ -13,13 +13,13 @@ answer, until, rows, file, end (a SIGKILL of the daemon), begin_again. law(holds
   furb(s, *words)          the command furb in the folder of the session: its exit code, or None when it still waits, and what it said
   weighs(s)                the megabytes and the seconds of processor of the daemon
   SEEN                     a reply that answers with the last five turns that the agent read
-It plays target/debug/furb, or the program that FURB names, on the texts of this tree, so an edit of text/ or of a kit shows at once. A case that
-proves a repair then goes into check/cases/<name>.py, where it is a case of check/breaks.py. It exits 1 when one breaks."""
+It plays target/debug/furb, or the program that FURB names, on the texts of this tree, so an edit of crates/furb-agent/text/ or of a kit shows at once. A case that
+proves a repair then goes into xtask/check/cases/<name>.py, where it is a case of xtask/check/breaks.py. It exits 1 when one breaks."""
 import concurrent.futures, json, os, pathlib, shutil, subprocess, sys
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 if sys.version_info < (3, 14): os.execvp("uv", ["uv", "run", "-q", "--no-project", "-p", "3.14", "python", "-B", *sys.argv])
 sys.dont_write_bytecode = True
-os.environ.setdefault("FURB_ROOT", str(ROOT)); sys.path.insert(0, str(ROOT / "check"))
+os.environ.setdefault("FURB_ROOT", str(ROOT)); sys.path.insert(0, str(ROOT / "xtask/check"))
 import breaks, kills
 
 SEEN = "answer([t for t in history if t[0] != 'turn'][-5:])"
