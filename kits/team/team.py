@@ -17,7 +17,9 @@ for name in [name for name in os.environ if name[:4] == "GIT_"]: del os.environ[
 LOOK, LOOKS = 2, 10  # the seconds between two looks at a command that holds a place, and how many looks say whether it computes
 FREE = .25  # the share of the processor that must be free before a place more is given
 BESIDE, ROOM = 3, 25  # how many go side by side while macOS says that memory is short, and the share of it in percent that must be free for that
-LATER = 5 * 60  # seconds for which a short command goes before a longer one that came first, so no stream of short ones holds a long one for ever
+LATER = 5 * 60  # seconds that each place of an agent puts his next command later
+AGAIN, LATE = 10, 30 * 60  # a command goes later by so many times what it took before, and by so many seconds at most, so no stream of short ones holds a long one for ever
+LONG = 5 * 60  # seconds with a place after which a command that others waited for says so
 EACH = 2  # seconds between two looks at the machine of one that waits, since each look is a process or two
 SLOW, GONE = 20, 5 * 60  # seconds after which another machine that took nothing cost more than it gives, and for which it is asked no more
 LOUD = 15 * 60  # seconds that one cause may take before who owns the tools is told
@@ -79,6 +81,15 @@ def ahead(me):
       if own := held(path, "r+"): path.unlink(); own.close()
       elif turn(*json.loads(path.read_text())) < turn(*me[0]): return True
   return False
+
+def words(command):
+  """What a command runs, by which its past is found: the folder, the variables and the paths before it differ from clone to clone."""
+  return re.sub(r"[^\s=]*/", "", re.sub(r"^(?:cd \S+ *(?:&&|;) *|env +|(?:export +)?\w+=(?:'[^']*'|\"[^\"]*\"|\S)* *(?:&&|;)? *)+", "", command))[:160]
+
+def lasts(what, most):
+  """The seconds for which this command held a place, in the middle of the last five times. One that nobody ran is judged by the time that it was given."""
+  took = [row.get("held", row["seconds"]) for row in lines() if row["kind"] == "heavy" and row.get("like", row["what"]) == words(what)][-5:]
+  return statistics.median(took) if took else 60 if most <= 120 else LONG
 
 def memory():
   """How short macOS says that memory is, and the share of it that is free, from a look that is EACH seconds old at most."""
@@ -206,7 +217,7 @@ def elsewhere(program, command, most):
   When it let a command wait and took it not, as one that gives no answer, the next ones go without it for a while, and then one alone tries it again."""
   began, theirs, gone = time.time(), "{seconds}" in program, kept("elsewhere").get("gone", 0)
   if began - gone < GONE: return None
-  if gone: kept("elsewhere", {"gone": began})  # who comes while this one tries goes without it too
+  if gone and not (_tries := held(OWN / "elsewhere.tries")): return None  # one tries it at this time, however long that takes: the lock goes with this program
   if (code := ran(f"{program.replace('{seconds}', f'{most:g}')} {shlex.quote(command)}", 86400 if theirs else most)) == 69:
     if time.time() - began > SLOW: kept("elsewhere", {"gone": time.time()})
     return None
@@ -219,12 +230,13 @@ def elsewhere(program, command, most):
 def heavy(most, places, command, stdin="", there=""):
   if there and (code := elsewhere(there, command, most)) is not None: return code
   what = " ".join(command.split())
-  with place(places, LATER * (most > 120), os.environ.get("TEAM_WHO", ""), what) as (waited, seat):
+  with place(places, min(LATE, AGAIN * lasts(what, most)), os.environ.get("TEAM_WHO", ""), what) as (waited, seat):
     began = time.time()
     code = ran(command, most, stdin, seat)
     used, took = resource.getrusage(resource.RUSAGE_CHILDREN), time.time() - began
-    if seat: line("heavy", who=os.environ.get("TEAM_WHO", ""), what=what[:80], seconds=round(took, 1), held=round(seat.held + (time.time() - seat.since if seat.spot else 0), 1), cpu=round(used.ru_utime + used.ru_stime, 1), code=code)
-  if waited > 1: print(f"[it waited {waited:.0f} s for a place{': one with a timeout of 120 or less goes before it for five minutes' * (waited > 60 and most > 120)}]")
+    if seat: line("heavy", who=os.environ.get("TEAM_WHO", ""), what=what[:80], like=words(what), seconds=round(took, 1), held=round(seat.held + (time.time() - seat.since if seat.spot else 0), 1), cpu=round(used.ru_utime + used.ru_stime, 1), code=code)
+  if waited > 1: print(f"[it waited {waited:.0f} s for a place{': what takes long goes behind what is short' * (waited > 60 and lasts(what, most) > 120)}]")
+  if seat and seat.held > LONG and (behind := len([*OWN.glob('*.waits')])): print(f"[it held a place for {seat.held:.0f} s, and {behind} wait: play it as several commands of two minutes, which go before]")
   return code
 
 # Who changes what

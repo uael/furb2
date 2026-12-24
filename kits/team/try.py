@@ -37,14 +37,16 @@ class Room:
 
 def gone(room):
   """Another machine that gives no answer holds up one command, and not each: the next ones run here at once, and after a while one alone tries it again."""
-  room.program.write_text(room.program.read_text().replace("SLOW, GONE = 20, 5 * 60", "SLOW, GONE = .5, 9"))
+  room.program.write_text(room.program.read_text().replace("SLOW, GONE = 20, 5 * 60", "SLOW, GONE = .5, 5 * 60"))
   log, there = room.at / "../log", room.bin / "away"; asked = lambda: log.read_text().count("asked")
-  there.write_text(f"#!/bin/sh\necho asked >> {log}\n[ -e {log}.back ] || {{ sleep 1; exit 69; }}\nsleep 1; bash -c \"$1\"\n"); there.chmod(0o755)
+  there.write_text(f"#!/bin/sh\necho asked >> {log}\n[ -e {log}.back ] || {{ sleep 1; exit 69; }}\n[ -e {log}.slow ] && sleep 4; sleep 1; bash -c \"$1\"\n"); there.chmod(0o755)
   begin = lambda: room.begin("heavy", 60, 4, command="echo ran", there=str(there)); ends = lambda run: run.communicate(timeout=30)[0][:4]  # it can say that it waited
   if (said := [ends(begin()) for _ in range(3)]) != ["ran\n"] * 3 or asked() != 1: return f"three commands say {said}, and it was asked {asked()} times"
-  pathlib.Path(f"{log}.back").touch(); time.sleep(9); first = begin(); time.sleep(.6); second = begin()
+  [pathlib.Path(f"{log}.{one}").touch() for one in ("back", "slow")]; long = lambda: (room.at / ".git/team/elsewhere.json").write_text('{"gone": 1}')
+  long(); first = begin(); next((1 for _ in range(200) if asked() == 2 or time.sleep(.1)), 0); long(); second = begin()  # the first one still tries it, however long ago that began
   if (said := [ends(second), ends(first)]) != ["ran\n"] * 2 or asked() != 2: return f"two that come after a while say {said}, and it was asked {asked()} times"
-  if ends(begin()) != "ran\n" or asked() != 3: return f"once it answers again it is asked {asked()} times"
+  last = [begin(), begin()]
+  if (said := [ends(one) for one in last]) != ["ran\n"] * 2 or asked() != 4: return f"once it answers again two at once say {said}, and it was asked {asked()} times"
 
 def away(room):
   """What another machine takes waits for no place here and holds none, and gives its words, its code and its end. What it does not take runs here once, and what broke on the way runs no more."""
@@ -70,7 +72,7 @@ def got(run):
 def places(room):
   """Two places for five commands: two at once at most, a short one before the long ones that wait, and the wait is told."""
   log = room.at / "../log"
-  one = lambda name, most: room.begin("heavy", most, 2, who=name, command=f"echo +{name} >> {log}; sleep 1.5; echo -{name} >> {log}")
+  one = lambda name, most: room.begin("heavy", most, 2, who=name, command=f"echo +{name} >> {log}; seen=0; for n in $(seq 200); do case {name} in a|b) ;; *) break;; esac; [ $(ls .git/team/*.waits | wc -l) -ge 3 ] && seen=$((seen + 1)) || seen=0; [ $seen -ge 12 ] && break; sleep .1; done; echo -{name} >> {log}")  # the first two hold theirs until three have waited for a while
   runs = [one("a", 600), one("b", 600)]; time.sleep(.3)
   runs += [one("c", 600), one("d", 600)]; time.sleep(.3); runs += [one("short", 60)]
   [run.communicate(timeout=60) for run in runs]
@@ -83,18 +85,32 @@ def places(room):
 def aged(room):
   """A short one goes before a long one that came shortly before it, and behind one that has waited its time."""
   text, log = room.program.read_text(), room.at / "../log"
-  room.program.write_text(text.replace("LATER = 5 * 60", "LATER = 1"))
+  room.program.write_text(text.replace("AGAIN, LATE = 10, 30 * 60", "AGAIN, LATE = .01, 1.2"))
   one = lambda name, most: room.begin("heavy", most, 1, command=f"echo {name} >> {log}; sleep {2.5 if name == 'first' else 0}")
   runs = [one("first", 60)]; time.sleep(.4); runs += [one("long", 600)]; time.sleep(1.5); runs += [one("short", 60)]
   [run.communicate(timeout=30) for run in runs]
   if (order := log.read_text().split()) != ["first", "long", "short"]: return f"they ran as {order}"
 
+def known(room):
+  """Of two that were given the same time the one that took less the last times goes first, and one that held its place for long while others waited says so."""
+  room.program.write_text(room.program.read_text().replace("LONG = 5 * 60", "LONG = 1")); log = room.at / "../log"
+  says = lambda name: f"echo {name} >> {log}"
+  (own := room.at / ".git/team").mkdir(exist_ok=True)
+  (own / "lines.jsonl").write_text("".join(json.dumps({"kind": "heavy", "at": 1, "who": "", "what": "", "like": f"echo {name} >> log", "seconds": took, "held": took, "code": 0}) + "\n" for name, took in (("slow", 90), ("quick", 2))))
+  runs = [room.begin("heavy", 60, 1, command="sleep 2.5")]; time.sleep(.4); runs += [room.begin("heavy", 60, 1, command="cd . && A='b c' " + says("slow"))]; time.sleep(.4); runs += [room.begin("heavy", 60, 1, command=says("quick"))]
+  said = [run.communicate(timeout=30)[0] for run in runs]
+  if (order := log.read_text().split()) != ["quick", "slow"]: return f"they ran as {order}"
+  if "and 2 wait: play it as several" not in said[0]: return f"the long one says {said[0]!r}"
+
 def fair(room):
   """Who holds both places with parts of one work lets the command of another go before his next part, also one that came later."""
   log = room.at / "../log"
-  one = lambda who, name, last: room.begin("heavy", 60, 2, who=who, command=f"echo {name} >> {log}; sleep {last}")
-  runs = [one("many", "part1", 1.5), one("many", "part2", 3)]; time.sleep(.5)
-  runs += [one("many", "part3", 0), one("many", "part4", 0)]; time.sleep(.5); runs += [one("other", "other", 0)]
+  one = lambda who, name, end=":": room.begin("heavy", 60, 2, who=who, command=f"echo {name} >> {log}; until {end}; do sleep .1; done")
+  wait = lambda many, those: next((1 for _ in range(200) if len(those()) >= many or time.sleep(.1)), 0)  # each step waits for the one before, so a busy machine changes no order
+  waits = lambda: [*(room.at / ".git/team").glob("*.waits")]
+  runs = [one("many", "part1", "[ $(ls .git/team/*.waits | wc -l) -ge 3 ]")]; wait(1, lambda: log.exists() and [1] or [])
+  runs += [one("many", "part2", f"grep -q part3 {log} && grep -q other {log}")]; wait(2, lambda: log.read_text().split())
+  runs += [one("many", "part3"), one("many", "part4")]; wait(2, waits); runs += [one("other", "other")]
   [run.communicate(timeout=30) for run in runs]
   if (order := log.read_text().split())[2:3] != ["other"] or len(order) != 5: return f"they ran as {order}"
 
@@ -252,14 +268,16 @@ PLANTS = [  # the case that must see it, what is wrong, the text and what stands
   (places, "a place more than there are", "seat.takes(range(places))", "seat.takes(range(places + 1))"),
   (away, "what the other machine does not take runs nowhere", "    return None\n  if gone:", "    return 69\n  if gone:"),
   (gone, "each command waits for a machine that gives no answer", "> SLOW: kept(", "> 9e9: kept("),
-  (gone, "all try it again at once", "  if gone: kept(\"elsewhere\", {\"gone\": began})", "  if 0: pass"),
+  (gone, "all try it again at once", "if gone and not (_tries := held(OWN / \"elsewhere.tries\"))", "if 0"),
   (gone, "a machine that answers again is asked by one alone", "  if gone: kept(\"elsewhere\", {})\n", ""),
   (away, "what the other machine takes waits for a place here", "if there and (code := elsewhere(there, command, most)) is not None: return code", "pass"),
   (away, "who ends commands itself hears no time", "program.replace('{seconds}', f'{most:g}')", "program"),
   (away, "a link that broke says nothing", "if code == 75: print", "if code == 75: str"),
-  (places, "the short one waits behind", "LATER * (most > 120)", "0"),
+  (places, "the short one waits behind", "min(LATE, AGAIN * lasts(what, most))", "0"),
+  (known, "a command is judged by the time that it was given alone", "if took else", "if 0 else"),
+  (known, "one that held a place for long hears nothing", "if seat and seat.held > LONG", "if 0"),
   (fair, "one with many parts keeps all places", "LATER * (holds[now(who)] if who else 0)", "0"),
-  (aged, "short ones hold a long one for ever", "LATER * (most > 120)", "9e9 * (most > 120)"),
+  (aged, "short ones hold a long one for ever", "min(LATE, AGAIN * lasts(what, most))", "9e9 * (most > 120)"),
   (places, "more begin while the processor is busy", "idle() >= FREE", "idle() >= 0"),
   (wide, "no more begin while the processor is free", "idle() >= FREE", "idle() > 1"),
   (wide, "no bound on how many begin while it is free", "seat.takes(range(places, most))", "seat.takes(range(places, most + places))"),
@@ -303,7 +321,7 @@ def play(case, text):
 
 def main():
   text, bad = (HERE / "team.py").read_text(), 0
-  every = places, away, gone, aged, fair, wide, single, short, roomy, crowd, bound, waits, computes, leaves, left, tells, loudest, slows, quality, edits, lone
+  every = places, away, gone, aged, known, fair, wide, single, short, roomy, crowd, bound, waits, computes, leaves, left, tells, loudest, slows, quality, edits, lone
   if apart := {one[0].__name__ for one in PLANTS if one[0] not in every}: sys.exit(f"these cases stand in no list, so nobody plays them: {', '.join(apart)}")
   cases = [one for one in every if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
   holds, pool = [], concurrent.futures.ThreadPoolExecutor(10)  # each has a room of its own, and waits most of the time
