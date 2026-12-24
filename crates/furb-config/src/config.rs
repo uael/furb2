@@ -989,7 +989,7 @@ impl Config {
     }
     let value = said.as_str().map_or_else(|| said.clone(), |text| one.typed(text));
     one.fits(&value).map_err(|why| format!("{key}: {why}"))?;
-    if key == "model" && let Some(model) = value.as_str() { self.takes(model)?; }
+    if key == "model" && let Some(model) = value.as_str().filter(|model| self.list(model).is_none()) { self.takes(model)?; }
     Ok(Some(value))
   }
 

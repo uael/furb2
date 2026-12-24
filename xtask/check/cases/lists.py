@@ -29,3 +29,6 @@ def lists(s):
   law(s.rows("""select 1 from entry where said like '["kit",%"cc"%"size":%5%'"""), "a kit does not have the size that he gave his cheap models")
   got = s.answer(s.ask("h", "answer(str(await asyncio.gather(model('cheap'), effort('low'))) + ' ' + me.model)", "str"), most=60)
   law(got.endswith(" cc-small/low"), "an effort that was said while his cheap model was still sought is lost", got)
+  got = s.answer(s.ask("i", "try: answer(str(await config('model', 'strong')))\nexcept Refused as why: answer('refused: ' + str(why))", "str"), most=60)
+  law(not got.startswith("refused") and 'model = "strong"' in mine.read_text(), "the model of each new session cannot be his strong one", got)
+  law((got := s.answer(s.ask("j", "answer(me.model)", "str"), most=60)) == "bb-big/high", "with model = strong an agent works with", got)
