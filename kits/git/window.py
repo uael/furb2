@@ -2,7 +2,7 @@
 import difflib, functools, itertools
 PATH, THREADS = ".furb/git/changes.diff", ".furb/git/threads.jsonl"  # as in agent.py
 KEY = json.dumps({"files": [PATH, THREADS]})
-own = types.SimpleNamespace(text=None, rows=[], threads={}, posting=set(), at="", since="HEAD", waits=False, agent="main", fault="", due=0, mates={})
+own = types.SimpleNamespace(text=None, rows=[], threads={}, posting=set(), at="", since="HEAD", waits=False, agent="main", fault="", due=0, sent=-999, mates={})
 view = state("changes", pick=0, shut=[], notes={})
 CODE = "py js ts tsx rs go c h sh toml java rb".split()
 
@@ -105,14 +105,23 @@ def drawn(n, r, wide):
   return column(line, *talked(r))
 
 def stands():
-  """Where git stands in the folder in which the agent of the page works, and the pull request of its branch, which GitHub is asked for once in five minutes."""
+  """Where git stands in the folder in which the agent of the page works, and the pull request of its branch, which GitHub is asked for once in five minutes, and twice in a minute while its checks run or are about to begin."""
   folder = {"cwd": agents.get(state("view").agent, {}).get("folder") or "."}
   now = look(kit="git", said=folder) or {}
   if not now.get("branch") or not now["upstream"]: return now, {}
   asks = {**folder, "pull": now["branch"]}
   pull = look(kit="git", said=asks) or {}
-  if (one := seen.get(json.dumps({"kit": "git", "said": asks}))) and one["at"] == me.now: one["at"] += 290
+  if (one := seen.get(json.dumps({"kit": "git", "said": asks}))) and one["at"] == me.now: one["at"] += 20 if (pull.get("checks") or {}).get("run") or me.now - own.sent < 120 else 290
   return now, pull
+
+def checked(pull):
+  """The checks of the pull request: a sign with what a person must know, and the page behind it."""
+  got = pull.get("checks") or {}
+  if not got.get("all") or pull.get("state") != "OPEN": return []
+  page = f"link {pull['url']}/checks"
+  if bad := got["bad"]: return [(f"  ✗ {bad[0][0][:24]}" + f" +{len(bad) - 1}" * (len(bad) > 1), "bad", f"link {bad[0][1]}" if len(bad) == 1 and bad[0][1] else page)]
+  if got["run"]: return [("  ◌", "accent", page), (f" {got['all'] - got['run']}/{got['all']}", "dim", page)]
+  return [("  ✓", "dim", page)]
 
 @wrap("top")
 def branch(top):
@@ -126,7 +135,7 @@ def branch(top):
   if now["files"] and not now["more"] and not now["less"]: lines = [(f"  {many(now['files'], 'file')}", "dim", "git")]
   state = {"OPEN": " draft" * bool(pull.get("isDraft"))}.get(pull.get("state"), f" {pull.get('state', '').lower()}")
   named = [(f"  #{pull['number']}{state}", "dim", f"link {pull['url']}")] if "number" in pull else []
-  return [*top[:2], [*top[2][:last + 1], *pieces(["   ", ((now["branch"] or f"at {now['at']}"), "dim", "git"), *[one for one in (*lines, *named) if one[0]]]), *top[2][last + 1:]]]
+  return [*top[:2], [*top[2][:last + 1], *pieces(["   ", ((now["branch"] or f"at {now['at']}"), "dim", "git"), *[one for one in (*lines, *named, *checked(pull)) if one[0]]]), *top[2][last + 1:]]]
 
 @click("git")
 def _(_): changes()
@@ -141,6 +150,7 @@ def _(said):
       case ["done", id, *_] if "entry" in said and re.match("bash|write", id):
         a = calls.get((f["agent"], id))
         sent = a and a.kind == "bash" and re.search(r"\bgit push\b|\bgh pr\b", str(a.words[0]))
+        if sent: own.sent = me.now
         for key, one in seen.items():
           if key.startswith('{"kit": "git"') and ("pull" not in key or sent): one["at"], own.due = min(one["at"], me.now - 8), me.now + 2.1
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""look: where git stands in a folder, as JSON for the window. {"cwd": folder} on stdin gives the branch with its changed lines, and with "pull" its pull request, which needs the network."""
-import json, os, signal, subprocess, sys
+"""look: where git stands in a folder, as JSON for the window. {"cwd": folder} on stdin gives the branch with its changed lines, and with "pull" its pull request with its checks, which needs the network."""
+import json, os, re, signal, subprocess, sys
 
 MOST = 1 << 22  # the bytes that are read of all new files
 
@@ -48,12 +48,26 @@ def stands():
 
 def pull():
   os.environ["GH_PROMPT_DISABLED"] = "1"
-  try: return json.loads(said(begin("gh", "pr", "view", "--json", "number,state,isDraft,url,title")))
+  try: return json.loads(said(begin("gh", "pr", "view", "--json", "number,state,isDraft,url,title,statusCheckRollup")))
   except FileNotFoundError: sys.exit("the program gh is not here")
+
+def checks(rows):
+  """How many checks there are, how many still run, and the name and page of each that failed. One that was started again in the same run counts by its last try, as on GitHub."""
+  last = {}
+  for one in rows or []:
+    name, page = one.get("name") or one.get("context") or "", one.get("detailsUrl") or one.get("targetUrl") or ""
+    ended = one.get("conclusion") if one.get("status") == "COMPLETED" else one.get("state")
+    runs = ended in (None, "", "PENDING", "EXPECTED")
+    run = re.search(r"/runs/(\d+)/job/", page)
+    key, when = (one.get("workflowName"), name, run and run[1]), (runs, one.get("startedAt") or "")
+    if key not in last or when >= last[key][0]: last[key] = when, name, page, ended
+  return {"all": len(last), "run": sum(when[0] for when, *_ in last.values()), "bad": [[name, page] for when, name, page, ended in last.values() if not when[0] and ended not in ("SUCCESS", "NEUTRAL", "SKIPPED", "STALE")]}
 
 signal.signal(signal.SIGALRM, late)
 signal.alarm(9)
 asked = json.load(sys.stdin)
 try: os.chdir(os.path.expanduser(asked.get("cwd") or "."))
 except OSError as why: sys.exit(str(why))
-print(json.dumps(pull() if asked.get("pull") else stands()))
+found = pull() if asked.get("pull") else stands()
+if "statusCheckRollup" in found: found["checks"] = checks(found.pop("statusCheckRollup"))
+print(json.dumps(found))

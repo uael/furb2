@@ -224,6 +224,31 @@ def shows_branch(w):
   w.type(f"go {w.base}/side\r"); w.until("in the side"); w.until(r"\A[^\n]*\bside\b"); assert "+2" not in w.text().split("\n")[0], w.text()
   w.resize(60, 24); w.until("to main +script"); assert "side" not in w.text().split("\n")[0], "a narrow top holds the branch"
 
+def shows_checks(w):
+  """Beside the pull request stands whether its checks run, passed or failed, and a press leads to the one that failed. A job that is tried again counts by its last try, and a command to GitHub looks at once."""
+  import json, os
+  tools, opened, pull = w.base / "tools", w.base / "opened", w.base / "pull"
+  job = lambda name, n, ended, run=1: {"__typename": "CheckRun", "name": name, "workflowName": "all", "status": "COMPLETED" if ended else "IN_PROGRESS", "conclusion": ended, "startedAt": f"2026-01-01T00:0{n}:00Z", "detailsUrl": f"https://github.com/a/b/actions/runs/{run}/job/{n}"}
+  def now(*those): pull.write_text(json.dumps({"number": 128, "state": "OPEN", "isDraft": False, "url": "https://github.com/a/b/pull/128", "title": "x", "statusCheckRollup": those}))
+  tools.mkdir(); (tools / "gh").write_text(f"#!/bin/sh\ncat {pull}\n")
+  for one in "open", "xdg-open": (tools / one).write_text(f'#!/bin/sh\necho "$1" > {opened}\n')
+  for one in tools.iterdir(): one.chmod(0o755)
+  now(job("lint", 1, "FAILURE"), job("lint", 4, ""), job("build", 2, "SUCCESS"), {"__typename": "StatusContext", "context": "preview", "state": "PENDING", "targetUrl": "https://a.b/c"})
+  got = _shell(f"git init -q -b door . && git config user.email a@b && git config user.name a && echo one > a.py && git add a.py && git commit -qm first && git init -q --bare {w.base}/far.git && git remote add origin {w.base}/far.git && git push -qu origin door", "", w.room)
+  assert got[0] == 0, got
+  w.until("to main +script"); w.kill(); w.daemon()
+  w.size, w.env = (120, 30), {"PATH": f"{tools}:{os.environ['PATH']}"}; w.open()
+  ink = lambda seek: next(w.screen.buffer[y][line.index(seek)].fg for y, line in enumerate(w.screen.display) if seek in line)
+  w.until("#128  ◌ 1/3"); works = ink("◌")
+  now(job("lint", 1, "SUCCESS"), job("test the door", 2, "FAILURE"), job("build", 3, "SKIPPED")); w.type("Go\r"); w.until("#128  ✗ test the door"); assert len({works, ink("✗"), ink("#128")}) == 3, "a failure has the ink of what works, or of what rests"
+  w.press(*w.find("✗ test"))
+  for _ in range(100):
+    if opened.exists(): break
+    w.read(0.05)
+  assert opened.read_text() == "https://github.com/a/b/actions/runs/1/job/2\n", "a press opened no page of the check"
+  w.until("looked 1"); now(job("lint", 1, "FAILURE"), job("lint", 2, "FAILURE", 2), job("build", 3, "SUCCESS")); w.type("Go\r"); w.until(r"#128  ✗ lint \+1")
+  w.until("looked 2"); now(job("lint", 1, "SUCCESS")); w.type("Go\r"); w.until("#128  ✓"); assert ink("✓") == ink("#128"), "what went well is loud"
+
 def shown_by_agent(w):
   """An agent opens the changes in the window: they say that nobody looked yet, and a key of the person looks. Nothing is sent for him, and nothing lands in his input."""
   assert _shell("git init -q . && git config user.email a@b && git config user.name a && printf 'one\\ntwo\\n' > a.py && git add a.py && git commit -qm first && printf 'one\\n2\\n' > a.py", "", w.room)[0] == 0
@@ -233,5 +258,5 @@ def shown_by_agent(w):
   w.type("Go\r"); w.until("− two"); w.rest(0.5)
   assert not any(one in w.text() for one in ("/changes HEAD", "refused")), w.text()
 
-WINDOWS = {"shown_by_agent": ("say('/changes', about='/')\nsay('it is ' + 'open')", shown_by_agent), "shows_branch": ("me.cwd = history[-2][1].split()[1] if 'go ' in history[-2][1] else next(t[1] for t in history if t[1][:3] == 'go ').split()[1]\nawait bash('echo x > new')\nawait bash('rm new')\nsay('in the ' + 'side')", shows_branch), "shows_threads": ("say('ready')", shows_threads), "reads_changes": ("say('ready')", reads)}
-WINDOW_PLANTS = {"shown_by_agent": ('  if me.acting: ask_again(since or "HEAD")', '  if True: ask_again(since or "HEAD")'), "shows_branch": ('{"cwd": agents.get(state("view").agent, {}).get("folder") or "."}', '{"cwd": "."}')}
+WINDOWS = {"shows_checks": ("n = globals().get('n', 0) + 1\nawait bash('gh pr view > /dev/null')\nsay(f'looked {n}')", shows_checks), "shown_by_agent": ("say('/changes', about='/')\nsay('it is ' + 'open')", shown_by_agent), "shows_branch": ("me.cwd = [t[1] for t in history if t[0][:1] == '@' and t[1][:3] == 'go '][-1].split()[1]\nawait bash('echo x > new')\nawait bash('rm new')\nsay('in the ' + 'side')", shows_branch), "shows_threads": ("say('ready')", shows_threads), "reads_changes": ("say('ready')", reads)}
+WINDOW_PLANTS = {"shows_checks": ("*named, *checked(pull)", "*named"), "shown_by_agent": ('  if me.acting: ask_again(since or "HEAD")', '  if True: ask_again(since or "HEAD")'), "shows_branch": ('{"cwd": agents.get(state("view").agent, {}).get("folder") or "."}', '{"cwd": "."}')}
