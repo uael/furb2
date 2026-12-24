@@ -1,7 +1,6 @@
 # The kit dictation
 
-Dictation is a program that the window starts beside it, where the microphone of the person is. The release of a key ends what a held space bar began, and a terminal that tells no release gets one press
-to begin and one to end. The sound goes to the disk first, so a kill or a lost network loses no word. The models of OpenRouter write it, and
+Dictation is a program that the window starts beside it, where the microphone of the person is. A terminal that tells no release gets one press to begin and one to end. The sound goes to the disk first, so a kill or a lost network loses no word. The models of OpenRouter write it, and
 `local` alone turns on the speech of this Mac (86, model names in its place 70): Whisper turbo (84, Qwen 64, Cohere 55, none 45), which loads
 at a press and ends after a rest (85), since it would hold memory all day. Each wait for it has a bound and says what is missing. macOS can
 forget how the model fits the Mac, as after its disk ran full: a start that takes seconds then took 11 minutes. So each start that lasts past
@@ -15,8 +14,7 @@ macOS keeps one translation model for each strategy and can hold one of them alo
 
 With no key a held bar still types its spaces, and a line under the input says what is missing, with a press that signs him in by `/openrouter_login` and one that opens `local`
 (88, a line of the foot that always stands 45, since who never dictates would read it for ever, nothing until ctrl+space 20, since who holds the bar would read nothing). A hold in the first moment is answered once
-hear.py knows what is missing. The time of the sign-in is part of the settings that hear.py gets, since a new key can stand at the same path. No spoken word leads there: with no key no word is heard, and
-`local` needs none.
+hear.py knows what is missing.
 
 The first hold dictates since the terminal is asked whether it tells the release of a key (90, to know it from the first key that goes up 0: that bar typed spaces, and to take fast repeats for a hold 70: it
 hears 0.5 s late). A bar that is down since before furb could hear, as after a kill, begins with its next repeat, and the spaces that it typed go away then.
@@ -31,8 +29,7 @@ A press on the language opens a list (84, the next of a few at each press 75, si
 Keys, a chair or a quiet room are no words (90, to send nothing with no voice in it 0: a whisper has none either). `spoken` looks for the swing of a throat. Without it the model gets no text of before and no glossary, since it wrote those as his words, and what it describes in brackets is taken out.
 
 `try.py NAME` plays one case with no planted fault, waits for no place, and takes 10 to 25 s. For its faults name two cases, or none.
-- `cargo xtask try` ends a command after 60 s, so it plays one case alone: `cargo xtask try --over <draft> -- uv run -q kits/dictation/try.py NAME`. All cases with their faults take minutes: `uv run -q kits/dictation/try.py` in a copy of the tree.
-- One window is typed in from a Mac and from a phone. `keys()` types as a Mac, with the release of the last sign, and `w.type()` as a phone, with none. A case that types only by one of them says nothing of the other: the fault of the phone came through 21 green cases. Play one after the other too, as `both`: a person was told that a space from a phone never opens the microphone, on a case that typed as a phone alone, and it did after a word from the Mac. What is open for less than a second is seen by `watched()` and not between two looks at the window: on a busy machine that missed it in one of two runs.
+- `cargo xtask try` ends a command after 60 s, so play one case in it, and all of them in a copy of the tree.
+- One window is typed in from a Mac and from a phone. `keys()` types as a Mac, with the release of the last sign, and `w.type()` as a phone, with none. Play one after the other too, as `both`: a person was told that a space from a phone never opens the microphone, on a case that typed as a phone alone, and it did after a word from the Mac. What is open for less than a second is seen by `watched()` and not between two looks at the window: on a busy machine that missed it in one of two runs.
 - A foot that the window has not drawn anew yet still says "dictates": under load `done()` went on before his words were heard. Wait first for what only the new state draws, as "let go".
-- The window moves what stands right in the foot when the signs of the kits come in, so a case that presses there waits for the last of them.
 - After a kill of the window hear.py hears on until the next one takes the sound, 10 s at most, so the words between the two are not lost.
