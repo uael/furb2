@@ -2,48 +2,60 @@
 
 `place` and `goes` of xtask/check/kills.py start it once for each process that opens a session, and tell it each folder by a line. The pipe between the two ends with that process, however it ended, also by a SIGKILL. Then each
 daemon and each command that still runs on such a folder is ended. The folder goes too, but for a check that ended by itself, which says so in its last line: one with a fault leaves its folder on purpose, to be read.
-What a killed check leaves can still write there for a moment, such as a clone of git that works from another folder, so the folder is taken away again until it is gone. One that stays has a line in `after.log` beside all folders of checks.
+What a killed check leaves can still write there for a moment, such as a clone of git that works from another folder, so the folder is taken away again until it is gone, for a minute at most. One that stays has a line in `after.log` beside all folders of checks.
 No name is searched for but those of these folders, so nothing of a person and of another check is met. xtask/check/gone.py proves it."""
 # /// script
 # [tool.furb]  # no check: xtask/check/kills.py starts it
 # ///
-import re, os, shutil, signal, subprocess, sys, time
+import ctypes, fcntl, re, os, shutil, signal, subprocess, sys, time
 
 LOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../.tmp/after.log")
+TURN = f"/tmp/furb-after-{os.getuid()}.lock"  # one look at a time on this machine: 24 side by side made each `ps` take 20 to 34 s
+MOST = 60  # seconds for what a stopped check left
 
-def said(*command): return subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace").stdout.splitlines()
+def works(pid):
+  """The folder in which a process works, from the system itself. `lsof` for all of them took a second at each look."""
+  if sys.platform != "darwin":
+    try: return os.readlink(f"/proc/{pid}/cwd")
+    except OSError: return ""
+  info = ctypes.create_string_buffer(2352)  # proc_vnodepathinfo of <sys/proc_info.h>: 152 bytes on the folder, then its path
+  return info.raw[152:1176].split(b"\0")[0].decode(errors="replace") if LIB.proc_pidinfo(pid, 9, ctypes.c_uint64(0), info, 2352) > 0 else ""
 
-def lives(folder):
-  """The daemons and the supervisors of a folder, with all that they started, and what works in it with no terminal: a command can outlive both, and names neither."""
-  names = "|".join(re.escape(name) for name in {folder, os.path.realpath(folder)})
-  rows = [row for line in said("ps", "-axo", "pid=,ppid=,tty=,command=") if len(row := line.split(None, 3)) == 4]
+LIB = ctypes.CDLL("/usr/lib/libproc.dylib") if sys.platform == "darwin" else None
+
+def lives(folders):
+  """The daemons and the supervisors of these folders, with all that they started, and what works in one with no terminal: a command can outlive both, and names neither."""
+  names = "|".join(re.escape(name) for folder in folders for name in {folder, os.path.realpath(folder)})
+  said = subprocess.run(["ps", "-axo", "pid=,ppid=,tty=,command="], stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace").stdout.splitlines()
+  rows = [row for line in said if len(row := line.split(None, 3)) == 4]
   those = {int(row[0]) for row in rows if re.search(f" (serve|keep) (\\S+ )?({names})(/|$)", row[3]) or row[1] == "1" and re.search(f" ({names})(/|\\s|$)", row[3])}  # one that lost its parent and names the folder is of the check too
-  bare, at = {int(row[0]) for row in rows if row[2] in ("??", "?")}, 0
-  for line in said("lsof", "-w", "-a", "-d", "cwd", "-u", str(os.getuid()), "-Fpn"):
-    if line[0] == "p": at = int(line[1:])
-    elif line[0] == "n" and at in bare and re.match(f"({names})(/|$)", line[1:]): those.add(at)
+  those |= {int(row[0]) for row in rows if row[2] in ("??", "?") and re.match(f"({names})(/|$)", works(int(row[0])))}
   found = set()
   while those:
     found |= those
     those = {int(row[0]) for row in rows if int(row[1]) in found} - found
   return found
 
-def over(folder, whole):
-  for _ in range(200):  # a daemon that ends can start one more command
-    if not (those := lives(folder)):
-      if whole: shutil.rmtree(folder, ignore_errors=True)
-      if not whole or not os.path.exists(folder): break
-    for pid in those:
-      try: os.kill(pid, signal.SIGKILL)
-      except OSError: pass
-    time.sleep(0.05)
-  if whole and os.path.exists(folder):
-    with open(LOG, "a") as log: log.write(f"{time.strftime('%d %H:%M')} {folder} stays with {len(os.listdir(folder))} entries, after 200 tries\n")
-  if whole: return
-  if os.path.exists(f"{folder}/.of"): os.utime(f"{folder}/.of")  # aired() of xtask/check/kills.py takes it away an hour from now
+def over(folders, whole):
+  """Ends what works in these folders, and takes them away when they are to go whole."""
+  every, pause, end = folders, 0.05, time.monotonic() + MOST
+  while folders:
+    with open(TURN, "a") as turn:
+      fcntl.flock(turn, fcntl.LOCK_EX)
+      for pid in (those := lives(folders)):
+        try: os.kill(pid, signal.SIGKILL)
+        except OSError: pass
+    if not those:
+      for folder in folders if whole else (): shutil.rmtree(folder, ignore_errors=True)
+      folders = [folder for folder in folders if whole and os.path.exists(folder)]
+    if folders and time.monotonic() > end:
+      with open(LOG, "a") as log: log.writelines(f"{time.strftime('%d %H:%M')} {folder} stays after {MOST} s, with {len(those)} processes\n" for folder in folders)
+      break
+    if folders: time.sleep(pause); pause = min(2, pause * 1.5)  # a daemon that ends can start one more command
+  for folder in () if whole else every:
+    if os.path.exists(f"{folder}/.of"): os.utime(f"{folder}/.of")  # aired() of xtask/check/kills.py takes it away an hour from now
 
 if __name__ == "__main__":
   *folders, last = [*sys.stdin.read().splitlines()] or [""]
   if last != "well": folders.append(last)
-  for folder in folders:
-    if folder: over(folder, last != "well")
+  over([folder for folder in folders if folder], last != "well")

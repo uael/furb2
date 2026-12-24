@@ -34,9 +34,9 @@ print("up", one.pid, flush=True); time.sleep(600)"""
 
 def late(base):
   """What is wrong with the end of a check whose folder does not go at the first try."""
-  text, again = (ROOT / "xtask/check/after.py").read_text(), "if not whole or not os.path.exists(folder): break"
+  text, again = (ROOT / "xtask/check/after.py").read_text(), "folders = [folder for folder in folders if whole and os.path.exists(folder)]"
   if text.count(again) != 1: return "the place of the planted after.py is gone"
-  (base / "tree/xtask/check").mkdir(parents=True); (base / "tree/xtask/check/after.py").write_text(text.replace(again, "break"))
+  (base / "tree/xtask/check").mkdir(parents=True); (base / "tree/xtask/check/after.py").write_text(text.replace(again, "folders = []"))
   runs, pids = {name: subprocess.Popen([sys.executable, "-B", "-c", LATE, str(ROOT / "xtask/check"), str(base / name), name], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True) for name in ("again", "once")}, {}
   try:
     for name, one in runs.items(): pids[name] = int(one.stdout.readline().split()[1]); one.kill(); one.wait()
@@ -47,8 +47,8 @@ def late(base):
     if subprocess.run(["ps", "-p", str(pids["again"])], stdout=subprocess.DEVNULL).returncode == 0: return "what works elsewhere and names the folder of a killed check lives on"
     if not (base / "once").exists(): return "the control is not seen: an after.py that tries once took the folder away too"
   finally:
-    for name in pids: (base / name / "locked").exists() and (base / name / "locked").chmod(0o700); over(str(base / name), True)
-    over(str(base / "tree"), True)
+    for name in pids: (base / name / "locked").exists() and (base / name / "locked").chmod(0o700); over([str(base / name)], True)
+    over([str(base / "tree")], True)
 
 def main():
   base, wrong = TMP / f"furb-gone/{os.getpid()}", []
@@ -57,22 +57,22 @@ def main():
   try:
     for name, one in runs.items():
       if one.stdout.readline() != "up\n": return print(f"FAULT the check that is to be {name} never began, so this proves nothing") or 1
-      if len(lives(str(base / name))) < 4: wrong.append(f"of the check that is to be {name}, the daemon, the supervisor, the command and what this left behind it are not all seen, so this proves nothing")
+      if len(lives([str(base / name)])) < 4: wrong.append(f"of the check that is to be {name}, the daemon, the supervisor, the command and what this left behind it are not all seen, so this proves nothing")
     began = time.monotonic()
     runs["stopped"].terminate(); runs["killed"].kill()
     for name in names[:2]:
       runs[name].wait()
-      while (left := lives(str(base / name))) or (base / name).exists():
+      while (left := lives([str(base / name)])) or (base / name).exists():
         if time.monotonic() - began > 15: wrong.append(f"15 s after a check was {name}, {len(left)} of its processes live, and its folder {'stands' if (base / name).exists() else 'is gone'}"); break
         time.sleep(0.05)
     took = time.monotonic() - began
-    if len(lives(str(base / "planted"))) < 4: wrong.append("a check that still runs lost what it uses")
+    if len(lives([str(base / "planted")])) < 4: wrong.append("a check that still runs lost what it uses")
     runs["planted"].kill(); runs["planted"].wait()
     if said := late(base): wrong.append(said)
-    if not lives(str(base / "planted")): wrong.append("the control is not seen: a check that told nobody of its folder left nothing")
+    if not lives([str(base / "planted")]): wrong.append("the control is not seen: a check that told nobody of its folder left nothing")
   finally:
     for one in runs.values(): one.kill()
-    for name in names: over(str(base / name), True)
+    for name in names: over([str(base / name)], True)
     if base.exists(): base.rmdir()
   print(*[f"FAULT {one}" for one in wrong] or [f"what a stopped and a killed check started was gone after {took:.1f} s, one beside them kept its own, and the control is seen"], sep="\n")
   return bool(wrong)
