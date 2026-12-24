@@ -890,7 +890,7 @@ lines = [
   { says = "A talk can hang on a place in the code or on a call.", run = "window:discussions_hang", at = "kits/discussions" },
   { says = "A window can be opened to look only, where no key or press says, stops or changes anything.", at = "crates/furb-window" },
   { says = "A person is his login alone, however many windows he has: what two of them send stands under one name, and who is here names him once.", run = "breaks:onelogin", at = "crates/furb-protocol" },
-  { says = "Several people, several windows of one person and windows that only look can all be open on one session at once.", at = "crates/furb-protocol" },
+  { says = "Several people, several windows of one person and windows that only look can all be open on one session at once.", run = "breaks:onelogin,lookers", at = "crates/furb-protocol" },
 ]
 
 [[story]]
