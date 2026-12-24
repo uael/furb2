@@ -6,7 +6,7 @@ def voice():
   return bash(_FIND + 'cat "$session/.voice/open"')
 
 # What follows is in no text that you read at your start. await read("furb://kits/voice/agent.py", span()) shows it.
-COMMANDS = {"voice": "Talk with it from a phone", "tell_session": ""}
+COMMANDS = {"voice": "Talk with it from a phone. The camera of the phone opens the page by a code", "tell_session": ""}
 # After a landing the program that keeps this command is the copy in the folder of the session, which finds no texts beside it. The build that serves the session has both.
 _FIND = '''args=$(ps -o args= -p $PPID); session=${args#* keep }; session=${session%/*/jobs/*}; furb=${args%% keep *}
 [ -x "$session/.build/furb" ] && furb="$session/.build/furb"

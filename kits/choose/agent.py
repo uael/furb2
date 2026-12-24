@@ -6,7 +6,7 @@ def choose(question, options: dict | list, best="", many=False, within=0, to="@p
   return _choose(question, options, best, many, within, to, his)
 
 # What follows is in no text that you read at your start. await read("furb://kits/choose/agent.py", span()) shows it.
-COMMANDS = {"later": "Put a question off", "away": "Work and ask me nothing", "choose": ""}
+COMMANDS = {"later": "Put a question off. It stays open, and you are not asked again until you take it up", "away": "Work and ask me nothing. The best answer is taken for you and kept on a list for your return", "choose": ""}
 
 def _choose(question, options, best, many, within, to, his=False, again=""):
   """The answers stand in the answer_type, so any client can offer them. What each one does and shows goes beside it, in the place that an agent has for its first replies."""

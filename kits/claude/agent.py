@@ -1,7 +1,7 @@
 """claude: the models of Claude. claude_accounts() says, for a person who asks, what each has left, or puts the named one first. No work waits for that."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/claude/agent.py", span()) shows it.
-COMMANDS = {"claude_accounts": "See or switch the Claude accounts", "claude_login": "Sign in to Claude", "account": "/claude_accounts", "sign_in": "/claude_login"}
+COMMANDS = {"claude_accounts": "See or switch the Claude accounts. What each has left and when it opens again. A name puts that one first", "claude_login": "Sign in to Claude. On a page of your browser. A new name adds an account", "account": "/claude_accounts", "sign_in": "/claude_login"}
 WORDS = {"claude_accounts": {"name": "account", "token": "", "free": "", "key": ""}, "claude_login": {"name": "account", "code": ""}}
 
 import json as _json, shlex as _shlex

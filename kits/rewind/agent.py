@@ -1,7 +1,7 @@
 """rewind: go back to before any moment of yours, the files too: await rewind() tells how."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/rewind/agent.py", span()) shows it.
-COMMANDS = {"rewind": "Go back to an earlier moment", "unsay": "Take back your last message", "revert": ""}
+COMMANDS = {"rewind": "Go back to an earlier moment", "unsay": "Take back your last message. As long as no reply has begun on it, nobody reads it", "revert": ""}
 WORDS = {"rewind": {"to": "", "note": "", "copy": ""}}
 async def rewind(to="", note="", *, files=True, talk=True, copy=""):
   """Go back to before a row or a name of yours, the files too: rewind("reply45", "that way fails, since ...").

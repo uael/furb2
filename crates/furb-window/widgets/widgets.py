@@ -84,7 +84,7 @@ def top():
   if (fits_ := not right or me.width >= 80) and not me.beside and len(some) > 1: right += [("   ", ""), (f"{len(some)} agents", "ember glow", "key ctrl+b")] if any(a.agent != view.agent for a in going()) else [(f"   {len(some)} agents", "dim", "key ctrl+b")]
   if me.linked and fits_ and not me.beside and not fresh(): right += brief(view.agent)
   name = short(headed(own), max(20, min(40, me.width - 2 * edge() - 12 - min(len(last), 12) - sum(len(str(one[0])) for one in right)))) if (own := next((one for one in siblings.rows or [] if one["id"] == getattr(me, "session", None) and one.get("name")), None)) and not fresh() else ""  # which of his windows this is
-  if name == last or name and view.agent != me.first and name != headed(own): name = ""  # beside the name of an agent it stands whole or not at all
+  if name == last or name and view.agent != me.first and name != headed(own): name = ""  # beside an agent it stands whole or not at all
   most = min(max(me.width // 3, 12), me.width - 2 * edge() - 18 - len(name) - len(last) - 26 * bool(trail.next) - sum(len(str(one[0])) for one in right))  # the end of the path in the room that is there, or none of it
   if len(before) > most: before = clip_front(before, most) if most >= 10 else ""
   if name and len(last) > me.width - 2 * edge() - 10 - len(name) - (len(view.agent) + 4) * (view.agent != me.first) - sum(len(str(one[0])) for one in right): last = before = ""  # one letter of a folder says nothing, and the name stands beside it
@@ -656,7 +656,7 @@ def saying(code):
   rest = code.lstrip()[m.end():]
   end = re.search(r"(?<!\\)" + re.escape(m[1]), rest)
   said = re.sub(r"\\(.)", lambda e: {"n": "\n", "t": "  "}.get(e[1], e[1]), rest[:end.start()] if end else rest.removesuffix("\\"))
-  return said if end else re.sub(r"\S+$", "", said)  # a word shows once it is whole, since a part of it can stand on a row that the whole does not fit
+  return said if end else re.sub(r"\S+$", "", said)  # a word shows once it is whole, since the whole may not fit where a part does
 
 @lasting
 def fell(a):
@@ -763,7 +763,7 @@ def coded(a, code, those, bad, shown, whole, key):
     else: made += under
     if fails and not any(b.error for b in here) and not (under and here[0].kind == "bash" and here[0].value and str(bad[1]).strip() in plain(str(here[0].value[1]))): made.append(text((bad[1], "bad"), lead=(" " * (wide + 2), "aside"), most=6))
   rest = sum(bool(r.strip()) and k not in inside for k, r in enumerate(rows[before_:], before_ + 1))
-  if rest and not whole and (rest > 1 or len(shown) > ROLLS - 3): made.append(gap(rest))  # one line alone is no row to tell of: its head opens all
+  if rest and not whole and (rest > 1 or len(shown) > ROLLS - 3): made.append(gap(rest))  # one line is not told of: its head opens all
   if bad and bad[0] not in shown: made.append(text((bad[1], "bad"), lead=("✗ ", "bad aside"), most=6))
   return made + tail
 
@@ -798,7 +798,7 @@ def below_(here, at):
   """What stands under a line that nobody opened: what a running command writes, several calls that run or failed, and what a kit draws."""
   if len(here) == 1:
     b, (count, _, _, rows) = here[0], wrote(here[0]) if here[0].kind == "bash" and here[0].end is None else (0, "", 0, [])
-    if b.kind == "ask" and b.end is None and str(b.words[0])[:1] == "@": return []  # its card stands at the input, and its line says who is asked
+    if b.kind == "ask" and b.end is None and str(b.words[0])[:1] == "@": return []  # its card stands at the input
     if count and (wait := began_out.setdefault((b.agent, b.name), me.now) + 0.12 - me.now) > 0: again(wait); return []  # what ends at once with its program would push the page up and let it fall
     look = "call " + b.kind if has("call " + b.kind) else "call"
     if any(kit != "furb" and not wraps for kit, _, _, _, wraps in brought["widget", look]): return [x for x in [show(look, b, True, False)] if x]
@@ -865,7 +865,7 @@ def tool(run):
   run_ = OPTIONS.sub("", GIVEN.sub("", run_))
   all_ = PARTS.findall(run_)
   run_ = next((part for part in all_ if (first_ := LEADS.match(part)) and first_[1].rpartition("/")[2] not in PREPARES), run_)  # what it only prepares, or says beside its work, names it last
-  if LOOKS.match(run_): run_ = next((part for part in all_ if WRITES.search(part)), run_)  # a file that it made counts more than the look at it
+  if LOOKS.match(run_): run_ = next((part for part in all_ if WRITES.search(part)), run_)  # a file that it made counts more than a look
   words_ = [w for w in re.split(r"\d?[<>]+&?\s*[^\s;|&]+|\s+|[;|&]+", run_[:300]) if w and not re.match(r"-|\w+=|[(){}]+$", w)]
   while len(words_) > 1 and re.fullmatch(r"python[\d.]*|uv|run|sh|bash|exec|nice|time|env|timeout|\d+[sm]?", words_[0].rpartition("/")[2]): words_.pop(0)
   first = (words_ or [str(run)])[0].strip("\"'(),:").rpartition("/")[2]
@@ -917,7 +917,7 @@ def outcome(those):
 
 FAILS = re.compile(r"(?i)(?<!\b0 )(?<!\bno )\b(?:failed|failures?|errors?)\b")
 def trimmed(those, room):
-  """The words of a row that has so much room: a part behind a comma that shows no eight of its signs goes, since one letter of it says nothing."""
+  """The words of a row that has so much room: a part behind a comma that shows no eight of its signs goes, as one letter says nothing."""
   at, all_ = 0, sum(len(one[0]) for one in those)
   for n, one in enumerate(those):
     if n and one[0][:2] == ", " and all_ > room and at + 10 > room: return [*those[:n], (" …", "faint")]
@@ -930,7 +930,7 @@ def summed(those, bad, alone):
   for b in those:
     if b.kind not in kinds: kinds.append(b.kind)
   if alone and not any(b.end is None for b in those): kinds.sort(key=lambda k: 0 if k in ("write", "edit") else 2 if k in ("read", "files") else 1)  # what changed comes first, since a narrow row ends early
-  if (runs_ := {b.kind for b in those if b.end is None}): kinds.sort(key=lambda k: k not in runs_)  # what goes on now comes first, for the same reason
+  if (runs_ := {b.kind for b in those if b.end is None}): kinds.sort(key=lambda k: k not in runs_)  # and what goes on now before that
   for k in kinds:
     of = [b for b in those if b.kind == k]
     if made: made.append((", ", "dim"))
@@ -948,7 +948,7 @@ def summed(those, bad, alone):
     elif len(of) == 1 and alone and k == "bash": made += [("ran ", ""), (short(ran_as(of[0].words[0]), max(90, me.width)), "dim")]
     elif alone and k == "bash":
       tools = [*dict.fromkeys(tool(str(b.words[0])) for b in of)]
-      files_ = {tool(str(b.words[0])) for b in of if WRITES.search(bare(b.words[0]))}  # what made a file is named, however small its program is
+      files_ = {tool(str(b.words[0])) for b in of if WRITES.search(bare(b.words[0]))}  # what made a file is named, however small
       tools = [t for t in tools if t in files_ or t not in PREPARES] or tools
       made += [("ran ", ""), (", ".join(tools[:3]), ""), (f" and {many(len(tools) - 3, 'other')}" if len(tools) > 3 else f"  {len(of)} times" if len(tools) == 1 else "", "dim")]
     elif len(of) == 1 and k == "read": made += [("read ", ""), file_as(of[0].words[0])]
@@ -1121,7 +1121,7 @@ def going(asks=False):
 @once
 def at_work(): return [a for a in seen_running() if a.kind != "ask"]
 @once
-def seen_running(): return [a for a in running() if not hidden_(a)]  # each agent of the list asks for it, and each kit has a say on each call
+def seen_running(): return [a for a in running() if not hidden_(a)]  # each agent asks for it, and each kit has a say on each call
 
 def works(): return going() or requests()  # between two replies nothing is running for a moment, and the request is still open
 
@@ -1163,7 +1163,7 @@ def runs():
   those = [one for one in (show("stuck"), show("requests")) if one]
   return column(*those) if those else None
 
-# A question to people, answered in its place. The one of the page has the keys while the input is empty, and tab or a click turns the input to any.
+# A question to people, answered in its place. The one of the page has the keys while the input is empty, and tab or a click turns it to any.
 
 def picks(a):
   """What a question lets choose from, as [text, value]."""
@@ -1297,8 +1297,8 @@ def found():
   low = at[1].lower() if at else ""
   return sorted([g for g in got if low in g[0].lower()], key=lambda g: not (g[0].lower().startswith(low) or g[0].lower().rsplit("/", 1)[-1].startswith(low)))[:200]
 
-FIRST = "model", "effort", "cd", "find", "copy", "stop", "config", "context", "members", "allow", "help", "quit"  # the order of what is no kit's
-LABELS = {"find": "Find in this session", "copy": "Copy the last answer", "context": "See what fills the context", "help": "See what you can do", "quit": "Close this window"}
+FIRST = "model", "effort", "cd", "find", "copy", "stop", "config", "context", "members", "allow", "help", "quit"  # in this order
+LABELS = {"clear": "Begin anew. As in a new session, with nothing of what was before. /clear back brings it again", "find": "Find in this session", "copy": "Copy the last answer", "context": "See what fills the context", "help": "See what you can do", "quit": "Close this window"}
 
 known_as("quit", "exit", "q")
 known_as("clear", "new", "reset")
@@ -1313,9 +1313,9 @@ def older_names():
 
 @once
 def usage():
-  """Each command by its name, as its words, what it does, its kit and its label: the three used last, then those of furb and of this window, then those of each kit. A label is empty at what is for agents. One whose kit does not say for whom it is has what it does as its label."""
+  """Each command by its name, as its words, what it does, its kit and its label: the three used last, then those of furb and of this window, then those of each kit. A label is empty at what is for agents, and what stands behind its first point says to people what the command does. One whose kit does not say for whom it is has what it does as its label."""
   brief = lambda said: said.split("\n")[0].split(". ")[0].rstrip(".").replace("your next reply", "the next reply")
-  of = {c["name"]: (c["words"], brief(c["about"]), c.get("kit") or "furb", c.get("label", brief(c["about"]))) for c in me.commands.get(view.agent, []) if not c.get("now")}
+  of = {c["name"]: (c["words"], says or brief(c["about"]), c.get("kit") or "furb", label) for c in me.commands.get(view.agent, []) if not c.get("now") for label, _, says in [(LABELS.get(c["name"]) or c.get("label", brief(c["about"]))).partition(". ")]}
   for n, f in sorts("command").items():
     about, given = brief(inspect.getdoc(f) or ""), of.get(n)
     means = {w["name"]: w["of"] for w in (given or [[]])[0] if w.get("of")} | getattr(f, "words", {})
@@ -1444,7 +1444,7 @@ def models(so):
     return (0 if name.startswith(low) else 1 if name.rsplit("/", 1)[-1].startswith(parts[-1]) else 2, row[3], len(name) * (low[-1:] != "/"))
   if not parts: got = [r for r in rows if not r[3]]
   else: got = [r for k, r in sorted(((fit(r), r) for r in rows), key=lambda one: one[0] or (9,)) if k is not None] or [r for r in rows if r[0].lower() == low]  # what is typed whole and has no model yet says why
-  more = [[f"/{n}", one[1]] for n, one in usage().items() if n.endswith("_login") and low in f"{n} {one[1]}".lower()]  # how he gets more of them
+  more = [[f"/{n}", one[1]] for n, one in usage().items() if n.endswith("_login") and low in f"{n} {one[1]}".lower()]  # for more of them
   listing.asked, listing.got = so, [*[[name, about] for name, _, about, _ in got], *more]
   return listing.got
 models.sorts = True
@@ -1472,7 +1472,7 @@ def aimed(said):
   return "" if two and two != one else one
 
 def places_of(so, name):
-  """Where the letters of a word stand in a name that they found: side by side as far back as can be, else each as far back as the next one lets it."""
+  """Where the letters of a word stand in a name that they found: side by side as far back as can be, else each as far back as it can."""
   so, name = so.lower(), name.lower()
   base = so.rfind("/") + 1
   if not name.startswith(so[:base]): base = 0  # a folder that he wrote whole needs no mark
@@ -1494,7 +1494,7 @@ def named_row(i, name, about, kind, so):
 
 on_row = types.SimpleNamespace(at=None, name="", late=False, since=0.0, drawn=None, takes=None)  # the lit row of the list, whether files were still sought, since when that row is lit, and the list, as the last frame drew them. takes is the word of an enter that came before its list
 def early(got, at):
-  """Whether what he takes behind `@` is not here yet: then the best row is taken once it comes. A row that he had time to see is taken at once."""
+  """Whether what he takes behind `@` is not here yet: then the best row is taken once it comes, and one that he had time to see at once."""
   if not at or at[0] != "@" or "came" in (one := asked_paths(at[1])): return False
   opens = at[1][-1:] == "/"
   if not opens and at[1] in [*living(), *[g[0] for g in got]] or me.now - one.get("since", me.now) >= (1 if opens and not got else 0.3): return False
@@ -1537,11 +1537,11 @@ def listed():
 
 @widget("steers")
 def steers(agent, person):
-  """Who reads what he types, its model and the effort, as pieces. A press on each opens its choices, and a kit adds a piece of its own at the end."""
+  """Who reads what he types, its model and the effort, as pieces. A press on each opens its choices, and a kit adds its own at the end."""
   one, here = agents.get(agent, {}), agent == view.agent and not person
   model, level = leveled(one.get("model") or "")
   said = [("to ", "dim", "key type @"), (person or agent, "dim" if here else "bold accent", "key type @")]
-  level = level or "default effort" * bool(ready(model).get("efforts"))  # it stands there before he chose one, or nobody finds where that is done
+  level = level or "default effort" * bool(ready(model).get("efforts"))  # also before he chose one, or nobody finds where that is done
   if not person: said += [("   ", ""), (model or "no model" * me.known, "", *["model"] * here), ("  " if level else "", ""), (level, "dim", *["effort"] * here)]
   return said
 
@@ -1596,7 +1596,7 @@ def standing():
   if rank == 1:
     if not now.works or me.now - now.works < 1: return []
     again(1 - me.now % 1)
-    runs_ = [a for a in going() if a.agent == view.agent]  # what runs stands above the input with its own time, so here is how long the work goes on
+    runs_ = [a for a in going() if a.agent == view.agent]  # what runs stands above the input with its time, so here is that of the work
     halts_ = runs_ and all(stopper(a) == "you" for a in runs_)  # his press has an answer before the session has done it
     return [("  ", ""), *shine("Stopping" if halts_ else "Working", *["warn"] * bool(halts_)), (f" {seconds(int(me.now - at))}" if at and me.now - at >= 1 else "", "faint")]
   if rank == 2:
@@ -1683,7 +1683,7 @@ def enter():
   if got and at[1] != got[now.pick % len(got)][0]:
     name = got[now.pick % len(got)][0]
     tab()
-    if at[0] != "/" or not (one := command_of(name)) or any(w["must"] for w in one[0]): return  # behind a skill words mostly follow, as behind $
+    if at[0] != "/" or not (one := command_of(name)) or any(w["must"] for w in one[0]): return  # behind a skill words mostly follow
   elif got and at[0] == "/" and any(w["must"] for w in (command_of(at[1]) or ([],))[0]): return change(draft.caret, draft.caret, " ")  # it needs a word more, so its choices open
   said = whole(draft.text).strip()
   if not said: return
@@ -1795,11 +1795,16 @@ def escape():
   if now.halt > me.now: now.halt = 0.0; return halt(mine)
   now.halt = me.now + 4  # long enough to read what it asks
 
+@on("key", "type", "paste", "click")
+def _(name="", *_): now.halt, now.quit = now.halt * (name[-3:] == "esc"), now.quit * (name[-6:] == "ctrl+c")  # a second press counts until he does something else
+
 stops = state("stops")  # what this person stopped, by its agent: the log says that something was stopped, and not by whom
 
 @wrap("says")
 def _(below, said):
-  if said.get("stop"): to = said.get("to") or me.first; stops[to], me.dirty = [*stops.get(to, []), said["stop"]][-200:], True
+  if one := said.get("stop"):  # with what runs for it now: by the name of the room alone all that it begins later would count as stopped
+    to = said.get("to") or me.first
+    stops[to], me.dirty = [*stops.get(to, []), one, *(a.name for a in going(True) if (a.agent, a.by) == (to, one))][-200:], True
   return below
 
 def refuse(a):
@@ -1808,7 +1813,7 @@ def refuse(a):
   notice(f"refused: {short(re.sub(r'[*`#]', '', str(a.words[2])).strip(), 60)}", "warn")
 
 def halt(those):
-  """Stop calls, with each request of which nothing else runs: its questions to people end too, and its agent waits for the next words of a person."""
+  """Stop calls, with each request of which nothing else runs: its questions to people end too, and its agent waits for a person."""
   rest = {(a.agent, a.by) for a in going(True) if a not in those}
   for a in those: stops[a.agent], me.dirty = [*stops.get(a.agent, []), a.name][-200:], True
   for agent, name in dict.fromkeys((a.agent, a.by if a.by and (a.agent, a.by) not in rest else a.name) for a in those): send(stop=name, to=agent)
@@ -1817,7 +1822,6 @@ def halt(those):
 def stopper(a):
   """Who stopped a call: you, or the agent that took back the request for which it ran. Else nobody that is known."""
   if a.name in stops.get(a.agent, []): return "you"
-  if a.by in stops.get(a.agent, []) and a.kind != "reply": return "you"
   one = asked.get((a.agent, a.by)) or {}
   return one["who"] if one.get("why") == "stopped" and one.get("who") in agents else ""
 
@@ -1827,7 +1831,7 @@ def stopped_by(a):
   return f"stopped by {who}" if who else "stopped"
 
 def anew(a):
-  """What to say of a reply that was stopped before it wrote anything, when another one took its place at once, as after words that came in."""
+  """What to say of a reply that was stopped before it wrote anything, when another one took its place at once, as after new words."""
   if "anew" not in a.known and (later := [b.at for b in calls.values() if b.agent == a.agent and b.kind == "reply" and b is not a and b.at >= a.end]):
     whose = next((i.who for i in reversed(every[-100:]) if i.sort == "talk" and i.who != a.agent and abs(i.at - a.end) < 2), "")
     a.known["anew"] = f"began again with {'your words' if whose[:1] == '@' else f'the words of {whose}' if whose else 'new words'}" if min(later) - a.end < 1 else ""
@@ -2137,6 +2141,8 @@ def went(one, more):
 @on("refused")
 def back(one, why):
   to = (one or {}).get("line", {})
+  if now.form and to.get("command", "").startswith("/config "):  # it stays in its field, and what he writes to an agent stays as it was
+    return now.form.update(now.form.was or {})
   if one and (to.get("to") == view.agent or fronted(one["text"])[0]): to = {"say": ""}  # the words alone lead there again
   if one and one["text"] and not draft.text:
     fill((to.get("for") or "@" * bool(to.get("to")) + to.get("to", "")) + " " * bool(to.get("for") or to.get("to")) + one["text"] if "say" in to else one["text"])
@@ -2255,15 +2261,25 @@ def config(change=""):
   key, _, value = change.partition(" ")
   if value: return put_setting(key, value.strip())
   now.form, me.dirty = state("form"), True
-  now.form.update(so=key, pick=0, edit=None, caret=0)
+  aims(key)
   dialogs.append(settle)
+
+def sought_(k): return all(w in f"{k['key']} {k.get('title')} {k['about']}".lower() for w in now.form.so.lower().split())
+def named_(k): return now.form.so.strip().lower() in (k.get("title") or k["key"]).lower()
+def aims(so):
+  """What he types filters the settings, and the first whose name holds it is chosen, never the switch of its kit in its place."""
+  now.form.update(so=so, edit=None, caret=0)
+  now.form.pick = min(enumerate(formed()), key=lambda one: (not named_(one[1]), not sought_(one[1])), default=[0])[0] if so.strip() else 0
 
 def formed():
   """The settings that hold what is sought. Each table of a list has a row of its own below it."""
-  so = now.form.so.lower().split()
+  group = lambda k: k["key"].rpartition(".")[0]
   own = lambda k, one: {f["key"]: one[f["key"]] for f in k["fields"] if f["key"] in one}  # in the order that its kit gives them
   rows = lambda k: [{**k, "type": "table", "value": own(k, one), "every": k["value"], "at": n} for n, one in enumerate(k["value"] or [])]
-  those = (k for k in me.config["keys"] if all(w in f"{k['key']} {k.get('title')} {k['about']}".lower() for w in so))
+  those = me.config["keys"]
+  if now.form.so.strip():  # each under the head of its kit, and first the group with a name that holds just these words
+    of = {group(k): 0 for k in those if sought_(k)} | {group(k): 1 for k in those if sought_(k) and named_(k)}
+    those = sorted((k for k in those if sought_(k) or group(k) in of and k["key"] == f"{group(k)}.on"), key=lambda k: -of[group(k)])
   return [one for k in those for one in (k, *(rows(k) if k["type"] == "list of tables" else []))]
 
 def settle(name, *x):
@@ -2280,15 +2296,16 @@ def settle(name, *x):
       case "home" | "end": f.caret = 0 if name == "home" else len(f.edit)
       case "ctrl+u": f.edit, f.caret = f.edit[f.caret:], 0
       case "enter":
+        f.was = {"pick": f.pick, "edit": f.edit, "caret": f.caret}
         if (new := f.edit.strip()) and put_setting(k["key"], retabled(k, new) if new[0] == "{" and "table" in k["type"] else new): f.edit = None
     return
   match name:
     case "up" | "wheelup": f.pick -= 1
     case "down" | "wheeldown": f.pick += 1
     case "pageup" | "pagedown": f.pick = min(max(f.pick + (10 if name == "pagedown" else -10), 0), max(len(those) - 1, 0))
-    case "type" | "paste": f.so, f.pick = f.so + x[0], 0
-    case "backspace": f.so, f.pick = f.so[:beside(f.so, len(f.so), -1)], 0
-    case "ctrl+u": f.so, f.pick = "", 0
+    case "type" | "paste": aims(f.so + x[0])
+    case "backspace": aims(f.so[:beside(f.so, len(f.so), -1)])
+    case "ctrl+u": aims("")
     case "click" if x[0].startswith("set "): f.pick = int(x[0][4:]); return settle("enter")
     case "delete" | "ctrl+d" if k: put_setting(k["key"], retabled(k) if "at" in k else "default")
     case "enter" | "left" | "right" if k:
@@ -2297,7 +2314,9 @@ def settle(name, *x):
         at = those.index(said) if (said := json.dumps(value) if isinstance(value, bool) else value) in those else -1
         put_setting(k["key"], those[(at + (-1 if name == "left" else 1)) % len(those)])
       elif name == "enter":
-        f.edit = toml({k["fields"][0]["key"]: ""}) if k["type"] == "list of tables" else value if isinstance(value, str) else toml(value)
+        f.edit = value if isinstance(value, str) else toml(value)
+        if k["type"] == "list of tables":  # a row needs what its kit names first and second
+          f.edit = f"{{{', '.join(one['key'] + ' = ' + ('' if one['type'] in ('number', 'secret') else '""') for one in k['fields'][:2])}}}"
         f.caret = f.edit.find('""') + 1 or len(f.edit)
 
 @widget("settings")
@@ -2330,7 +2349,7 @@ def settings():
       held = not told_ or "\n" in k["about"].strip() or len(k["about"]) > min(me.width, 116) - 8 - wide - worth - len(from_)
       full = ["", text((k["about"], ""), most=4, measure=READS) if held else None, text((f"Accepts {kind}. Default: {valued({**k, 'value': k['default']})}.", "dim"), cut=True), text((k["key"], "faint"), *[("   ", ""), (from_, "dim", f"file {k['file']}")] * bool(from_ and not told_), cut=True)]
   wrong = [text((f"{w['file']}{':%d' % w['line'] if w['line'] else ''} {w['key'] + ': ' if w['key'] else ''}{w['why']}", "dim" if w.get("unknown") else "bad"), most=3) for w in me.config["wrong"]]
-  return box(column(text(("Settings  ", "bold"), (f.so or "type to filter", "" if f.so else "faint"), right=(many(sum("at" not in k for k in those), "setting") if those else "no match", "faint"), cut=True), *wrong, "", *rows, *full), edge="none", left=2, inset=2)
+  return box(column(text(("Settings  ", "bold"), (f.so or "type to filter", "" if f.so else "faint"), right=(many(sum("at" not in k and sought_(k) for k in those), "setting") if those else "no match", "faint"), cut=True), *wrong, "", *rows, *full), edge="none", left=2, inset=2)
 
 @on("told")
 def settled(line, said):

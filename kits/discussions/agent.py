@@ -1,7 +1,7 @@
 """discussions: what you say with about="src/log.rs:12" stays at that line for all. `await discussions("src")` reads what is open."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/discussions/agent.py", span()) shows it.
-COMMANDS = {"discussions": "See what is said at lines"}
+COMMANDS = {"discussions": "See what is said at lines. What is still open at a line, a file or a command"}
 WORDS = {"discussions": {"at": "discussion"}}
 import json, os as _os, shlex as _shlex
 from asyncio import Event as _Event

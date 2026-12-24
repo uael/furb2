@@ -1,7 +1,7 @@
 """naming: `await rename_session("Red door")` when a person says so."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/naming/agent.py", span()) shows it.
-COMMANDS = {"rename_session": "Rename this session"}
+COMMANDS = {"rename_session": "Rename this session. Its older name still finds it"}
 WORDS = {"rename_session": {"name": ""}}
 import shlex as _shlex
 

@@ -5,7 +5,7 @@ def budget(usd: float = 0, tokens: int = 0, name=""):
   return _bound(usd, tokens, name)
 
 # What follows is in no text that you read at your start. await read("furb://kits/ceiling/agent.py", span()) shows it.
-COMMANDS = {"budget": "Set a budget", "ceiling": "/budget"}
+COMMANDS = {"budget": "Set a budget. How much may be spent from now on, in dollars or in tokens", "ceiling": "/budget"}
 WORDS = {"budget": {"name": "agent"}}
 
 MARKS = 0.5, 0.9  # a line at each reply would cost tokens in each later request

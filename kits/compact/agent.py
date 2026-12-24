@@ -14,7 +14,7 @@ def remember(name, about="", on=True):
 
 # What follows is in no text that you read at your start. await read("furb://kits/compact/agent.py", span()) shows it.
 from fnmatch import fnmatchcase as _fnmatch
-COMMANDS = {"compact": "Compact the context", "filled": "", "remember": ""}
+COMMANDS = {"compact": "Compact the context. The agent chooses what stays of its past, and the rest goes", "filled": "", "remember": ""}
 WORDS = {"compact": {"keep": ""}}
 SHARE = 0.6  # of what the model can read, since the choice itself needs room
 PROSE, DENSE = 3.1, 2.2  # characters in a token of a text that stays or that a person wrote, and of all else, as measured: AGENTS.md beside this says how

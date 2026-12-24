@@ -35,7 +35,7 @@ async def mcp(server="", show=None, sign_in: bool = None, anew=False):
   return got if sign_in is False else Server(server, re.findall(r"(?m)^([\w./-]+)\(", got))
 
 # What follows is in no text that you read at your start. await read("furb://kits/mcp/agent.py", span()) shows it.
-COMMANDS = {"mcp": "List MCP servers and sign in"}
+COMMANDS = {"mcp": "List MCP servers and sign in. What each server gives the agent, and a page to sign in where one asks for it"}
 
 class _NoTool(Refused, AttributeError):
   """Refused for who reads it, and an AttributeError for getattr() and hasattr(), by which others look at each name of an agent."""

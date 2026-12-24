@@ -417,10 +417,10 @@ def state(name, **first):
   return one
 me.dirty = me.acting = False
 view = state("view", agent="main", read=None)  # the agent whose work the window shows, to whom a message goes that names nobody, and the part of what it reads that stands in the place of its talk
-places = state("places")  # where each view was left, as the last thing on the screen and how many of its rows were below, or None at its end
+places = state("places")  # where each view was left, as the last thing on the screen and how many of its rows were below, None at its end
 panels = state("panels", those=[])  # the views that take the keys, each as its kit, its function and whether it takes them now
 def lasts(d): return isinstance(d, types.FunctionType) and d.__globals__.get(d.__name__) is d and getattr(d, "lasts", True)
-looks = state("looks", away=False, told="")  # whether he looks at another window of his machine, and the last question for which he was called
+looks = state("looks", away=False, told="")  # whether he looks at another window of his machine, and the last question that called him
 
 def title(text):
   """What the tab of the terminal says. Once a kit gave one, furb gives none."""
@@ -903,7 +903,7 @@ def entry(agent, row, cause, at, said, undone=None, line=None, **_):
       case _ if a.by: made_by(a, line, row)
     return
   match kind, w:
-    case "message", ["furb", _, about, text] if about[:12] == "/clear back ":  # by which people read that /clear is done, and how to undo it
+    case "message", ["furb", _, about, text] if about[:12] == "/clear back ":  # people read by it that /clear is done, and how to undo it
       which, said = int(about[12:]), re.search(r"(\d+) in all", text)
       cleared.setdefault(agent, {})[which] = State(at=at, anew=bool(said))
       for k in [k for k, one in state("sent").items() if one["got"] and one["text"][:6] == "/clear" and one["line"].get("to") == agent]: del state("sent")[k]; me.dirty = True
@@ -1001,7 +1001,7 @@ def held(name, *x):
 
 class Flow:
   """What a call that runs wrote so far. For a reply it is the program as its model writes it, and why it waits."""
-  down = until = tries = 0  # since when its provider gives no answer at all, when it is asked next and how often it was, as far as it says so
+  down = until = tries = 0  # since when its provider gives no answer at all, when it is asked next and how often it was, if it says so
   def __init__(self): self.raw = self.text = self.waits = ""
   def add(self, name, new):
     if not name.startswith("reply"): self.text = (self.text + new)[-20000:]; return

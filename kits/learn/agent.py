@@ -1,7 +1,7 @@
 """learn: before your past shrinks you are asked what it taught the next agent, and what cost you the most."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/learn/agent.py", span()) shows it.
-COMMANDS = {"learn": "", "review_efficiency": "", "trend": "See whether the agent gets better", "step_back": "/review_efficiency"}
+COMMANDS = {"learn": "", "review_efficiency": "", "trend": "See whether the agent gets better. The time and the tokens of each commit, and how many needed a repair soon after", "step_back": "/review_efficiency"}
 import shlex as _shlex
 
 async def trend() -> str:

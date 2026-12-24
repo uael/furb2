@@ -83,7 +83,9 @@ class Palette(Dialog):
       id = one.slash or one.name
       score = sum(score for score, _ in each) + 2 * (one.group == "Settings") - 0.3 * (one.slash[1:] in FIRST) + one.rare * (0.1 if each[0][0] == 0 else 1) - 0.5 * (id in lately.used)
       got.append((score, max(score for score, _ in each), one))
-    named, other = [sorted((g for g in got if (g[1] < 2) == one), key=lambda g: g[0]) for one in (True, False)]
+    named, other, loose = [sorted((g for g in got if (g[1] >= 2) + (g[1] >= 4) == n), key=lambda g: g[0]) for n in range(3)]
+    for _, _, one in loose: one.group = one.group if self.only else "Similar"
+    other += loose * bool(self.only)
     got = [one for _, _, one in sorted([*named, *(other if self.only else other[:max(0, 5 - len(named))])], key=lambda g: g[0])]  # a word that only what a thing is for has brings a crowd, so it fills what few names leave
     if self.only: return got
     kinds = [one.group for one in got]
@@ -91,7 +93,7 @@ class Palette(Dialog):
     said = self.value.strip()
     got.append(deed(f"Find “{short(said, 30)}” in this session", lambda: find_(said), "/find", "Search from the newest message back", "ctrl+f"))
     if not draft.text: got.append(deed(f"Write “{short(said, 30)}” to {view.agent}", lambda: fill(said), "", "It goes into the input and is not sent yet"))
-    return got
+    return got + [one for *_, one in loose[:max(0, 5 - len(named) - len(other))]]  # letters that lie apart are a guess, so they come last
   def does(self, one):
     if not self.of:
       id = one.slash or one.name

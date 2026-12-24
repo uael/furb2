@@ -44,7 +44,7 @@ def open_on_desktop(what):
   return bash(f"rex open {shlex.quote(what)}", timeout=60)
 
 # What follows is in no text that you read at your start. await read("furb://kits/rex/agent.py", span()) shows it.
-COMMANDS = {**dict.fromkeys("pane panes open_on_desktop hand_on".split(), ""), "bring_back": "Open a session in a pane", "reveal": "/open_on_desktop"}
+COMMANDS = {**dict.fromkeys("pane panes open_on_desktop hand_on".split(), ""), "bring_back": "Open a session in a pane. By its name, its id or how that begins", "reveal": "/open_on_desktop"}
 WORDS = {"bring_back": {"session": ""}}
 import json
 

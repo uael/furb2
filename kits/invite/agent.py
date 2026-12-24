@@ -1,7 +1,7 @@
 """invite: a person lets somebody in through ssh, as /invite bob github:bob."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/invite/agent.py", span()) shows it.
-COMMANDS = {"invite": "Invite a guest"}
+COMMANDS = {"invite": "Invite a guest. He comes in through ssh, by his name on GitHub or his public key"}
 WORDS = {"invite": {"may": ["read", "speak", "command"]}}
 async def invite(who, *, may="speak"):
   """Let somebody in from his own machine: his name, then github:<name there> or his public key. may: read, speak or command."""

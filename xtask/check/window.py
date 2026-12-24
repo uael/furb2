@@ -695,6 +695,8 @@ def palette(w):
   w.type("\x10"); w.until("Search commands, agents and settings"); w.until("Change the model +/model")
   w.type("session find"); w.until("Find in this session +/find"); w.type("\x15")
   w.type("zz9"); w.until("Find “zz9” in this session"); w.type("\x15")
+  w.type("new session"); w.until("Begin anew +/clear"); w.type("\x15pause"); w.until("ask no model until /resume"); w.type("\x15")
+  w.type("cmdl"); w.until("(?s)Find “cmdl” in this session.*Similar.*Change the model"); w.type("\x15")
   w.type("model\r"); w.until("script +in use"); w.type("\x1b"); w.until("Change the .*/model"); w.type("\x1b"); w.until("a draft"); w.until("Context")
   w.type("\x10hide side\r"); w.until(r"(?s)\A(?!.*Context ▸).*a draft")
   w.type("\x10"); w.until("Lately"); w.until("Show the sidebar")

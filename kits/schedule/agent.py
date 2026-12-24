@@ -1,7 +1,7 @@
 """schedule: `await schedule("Read news", every="weekdays", at="09:00")` wakes you then."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/schedule/agent.py", span()) shows it.
-COMMANDS = {"schedule": "See or plan what begins later"}
+COMMANDS = {"schedule": "See or plan what begins later. The agent wakes at that time, once or again and again"}
 WORDS = {"schedule": {"task": "", "every": ["day", "weekdays", "1h"], "at": "", "after": ["20m", "1h", "3h"], "off": "job", "now": "job", "pause": "job that goes on", "resume": "paused job"}}
 import datetime as _datetime, json, math
 

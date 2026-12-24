@@ -1,7 +1,7 @@
 """store: make_kit() when a person wants a /command, which no def is, or more of furb."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/store/agent.py", span()) shows it.
-COMMANDS = {"install": "Add a kit from a repository", **dict.fromkeys("make_kit upgrade uninstall".split(), "")}
+COMMANDS = {"install": "Add a kit from a repository. By owner/repo or any address of git, and it is on at once", **dict.fromkeys("make_kit upgrade uninstall".split(), "")}
 WORDS = {"install": {"repository": "", "kit": "", "version": ""}}
 import ast, json, shlex, sys
 

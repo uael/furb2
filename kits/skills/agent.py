@@ -9,7 +9,7 @@ async def skills(find=""):
   return await _told(find)
 
 # What follows is in no text that you read at your start. await read("furb://kits/skills/agent.py", span()) shows it.
-COMMANDS = {"skills": "List or search the skills", "skill": ""}
+COMMANDS = {"skills": "List or search the skills. Which are on, or all that is said of those that a word finds", "skill": ""}
 WORDS = {"skills": {"find": "skill"}, "skill": {"name": "skill"}}
 import hashlib as _hashlib, json as _json, os as _os, shlex as _shlex
 from fnmatch import fnmatchcase as _fnmatch
