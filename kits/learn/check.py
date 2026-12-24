@@ -187,3 +187,14 @@ def ended(texts, Walk):
     if asked and (asked[0][:26] != "You are ended after this. " or "ask9" in w.furb.asks): return f"it is asked {asked[0][:80]}, and {[*w.furb.asks]} go on"
 
 SCENES = {"an agent that ends": ended, "a past that teaches": before, "the skill of the person": taught, "the places of a project": placed, "an hour of work": steps, "one question for both": once, "no work": quiet, "a person talks": talks}
+
+def steps_back(w):
+  """A look at what slows the work is one row that says what the agent did, and a press names the files."""
+  w.until("to main +script"); w.type("/step_back\r"); w.until("Looking for a faster way to work"); w.until("Changed how it works, to be faster +1 file")
+  if "Step back." in w.text(): raise AssertionError("the question of the kit stands there as talk")
+  w.press(*w.find("Changed how it works")); w.until("HARBOR.md")
+WINDOWS = {"steps_back": ("""if asking.get().id == "room": say("heard")
+else:
+  await bash("sleep 1")
+  answer(["HARBOR" + ".md"])""", steps_back)}
+WINDOW_PLANTS = {"steps_back": ('said[:11] != "Step back. "', "True")}

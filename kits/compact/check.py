@@ -365,7 +365,7 @@ SCENES = {"another model is taken": another, "a model that a pattern names": pat
 def shortens(w):
   """A choice of what stays is one row and no talk. A press shows what it still knows, also in the next window, and a word that is sought in it opens it."""
   w.until("to main +script"); w.type("begin\r"); w.until("The harbor is done")
-  w.type("/compact\r"); w.until("Compacting the context.*■ stop"); w.until("Compacted the context")
+  w.type("/compact\r"); w.until("Compacting the context.*■ stop"); w.until(r"Compacted the context +\S+ tokens before")
   if "is compacted now" in w.text() or "'know'" in w.text(): raise AssertionError("the question of the kit stands there as talk")
   w.type("go on\r"); w.until("The meadow is done"); w.until("Compacted the context +1.0k to 1.0k tokens")
   w.press(*w.find("Compacted the context")); w.until("the meadow is next"); w.until("1 part was kept word for word")
