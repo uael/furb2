@@ -536,12 +536,38 @@ def writes(a):
     quiet = not why or "think" in why.lower()
     return column("", text(*who, *(shine("Thinking" if not who else "thinking") if quiet else [(short(why), "warn")]), lead="  ", right=[(seconds(int(a.lasted)), "dim"), ("  ■ stop", "faint", f"halt {a.agent}")] if a.lasted >= 1 else None, left=2, inset=2, most=3))
   if said: return column("", box(markdown(said), edge="none", left=2, inset=2))
-  rows = code.rstrip().split("\n")
-  lo, before = len(rows) - ROLLS + 1 if len(rows) > ROLLS else 0, flow.text[:len(flow.text) - len(code)].count("\n")
-  return plate(column(text(*who, *shine("Writing code" if not who else "writing code"), lead="  ", right=[(seconds(int(a.lasted)), "dim"), ("  ■ stop", "faint", f"halt {a.agent}")], cut=True), *[text((f"… {many(before + lo, 'line')}", "faint"), lead=("     ", "aside"))] * bool(lo), *[text(*python(r), lead=(f"{n:>3}  ", "faint aside"), cut=True, char=True) for n, r in enumerate(rows[lo:], before + lo + 1)]))
+  before, (first_, says_) = flow.text[:len(flow.text) - len(code)].count("\n"), says_now(code)
+  rows = [(n, r) for n, r in enumerate(first_.rstrip().split("\n"), before + 1) if n - before not in spoken_rows(first_)]
+  lo = len(rows) - ROLLS + 1 if len(rows) > ROLLS else 0
+  made = plate(column(text(*who, *shine("Writing code" if not who else "writing code"), lead="  ", right=[(seconds(int(a.lasted)), "dim"), ("  ■ stop", "faint", f"halt {a.agent}")], cut=True), *[text((f"… {many(rows[lo][0] - 1, 'line')}", "faint"), lead=("     ", "aside"))] * bool(lo), *[text(*python(r), lead=(f"{n:>3}  ", "faint aside"), cut=True, char=True) for n, r in rows[lo:]]))
+  return column(made, "", box(markdown(says_), edge="none", left=2, inset=2)) if says_ else made
 
 SAYS = re.compile(r"(?:(?:await )?(?:say|answer)\((?:text=|value=)?|(?:text|said|reply|words|message|answer_text) = (?=[rf]?(?:\"\"\"|\'\'\')))[rf]?(\"\"\"|\'\'\'|\"|\')")
-SAID = re.compile(r"\s*(?:await )?(?:say|answer)\((?:text=|value=)?[rf]?(\"\"\"|\'\'\'|\"|\')(?:\\.|(?!\1).)*\1[^\n]*(?:\n|\Z)", re.S)  # a whole statement that speaks
+SAID = re.compile(r"\s*(?:await )?(?:say|answer)\((?:text=|value=)?[rf]?(\"\"\"|\'\'\'|\"(?!\"\")|\'(?!\'\'))(?:\\.|(?!\1).)*\1[^\n]*(?:\n|\Z)", re.S)  # a whole statement that speaks
+SPEAKS = re.compile(r"(?m)^(?:await )?(?:say|answer)\((?:text=|value=)?[rf]?[\"\']")
+@functools.lru_cache(20)
+def whole_code(code):
+  """Whether these lines are a program by themselves, so what follows them is no part of a text in them."""
+  try: ast.parse(code)
+  except (SyntaxError, ValueError): return False
+  return True
+
+def says_now(code):
+  """A program that is still written as (its lines before the words that it says at its end, these words), so that he reads them as a message and not as code."""
+  at = [m.start() for m in SPEAKS.finditer(code)]
+  if not at or SAID.match(code, at[-1]) or not whole_code(code[:at[-1]]): return code, ""
+  return code[:at[-1]], saying(code[at[-1]:]) or ""
+
+@functools.lru_cache(20)
+def spoken_rows(code):
+  """The lines of words that a program has said, but for the first line of each: the talk has them."""
+  got = set()
+  for m in SPEAKS.finditer(code):
+    if (all_ := SAID.match(code, m.start())) and whole_code(code[:m.start()]):
+      top = code.count("\n", 0, m.start()) + 1
+      got |= {*range(top + 1, top + all_[0].rstrip("\n").count("\n") + 1)}
+  return got
+
 def saying(code):
   """The answer that a program gives while it is still written, or None when it does something else first."""
   if not (m := SAYS.match(code.lstrip())): return None
