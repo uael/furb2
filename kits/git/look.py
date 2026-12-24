@@ -30,11 +30,14 @@ def lines(path, most):
   except OSError: return 0, 0
   return (0 if b"\0" in text[:8000] else text.count(b"\n") + (text[-1:] not in (b"", b"\n"))), len(text)
 
+OURS = [f":(exclude,glob)**/.*{mark}" for mark in ("[0-9a-f]" * 8 + ".part", "[0-9a-f]" * 8 + ".new", ".[0-9]*-[0-9]*.part")]  # what furb writes beside a file for a moment, as in agent.py
+
+
 def stands():
   head = dict(row[2:].split(" ", 1) for row in said(git("status", "--porcelain=v2", "--branch", "--untracked-files=no", "--ignore-submodules")).split("\n") if row.startswith("# "))
   born = head["branch.oid"] != "(initial)"
   base = "HEAD" if born else said(git("hash-object", "-t", "tree", os.devnull)).strip()
-  changed, new = git("diff", "--no-ext-diff", "--numstat", base, "--", "."), git("ls-files", "--others", "--exclude-standard", "-z")  # both at once
+  changed, new = git("diff", "--no-ext-diff", "--numstat", base, "--", ".", *OURS), git("ls-files", "--others", "--exclude-standard", "-z", "--", ".", *OURS)  # both at once
   rows = [row.split("\t") for row in said(changed).split("\n") if row]
   more, less, left = sum(int(r[0]) for r in rows if r[0] != "-"), sum(int(r[1]) for r in rows if r[1] != "-"), MOST
   names = said(new).split("\0")[:-1]

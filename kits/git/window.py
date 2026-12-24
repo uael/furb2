@@ -2,7 +2,7 @@
 import difflib, functools, itertools
 PATH, THREADS = ".furb/git/changes.diff", ".furb/git/threads.jsonl"  # as in agent.py
 KEY = json.dumps({"files": [PATH, THREADS]})
-own = types.SimpleNamespace(text=None, rows=[], threads={}, posting=set(), at="", since="HEAD", waits=False, agent="main", fault="", due=0, sent=-999, mates={}, base="", prefix="", talks=None, stood=None, first=0)
+own = types.SimpleNamespace(text=None, rows=[], threads={}, posting=set(), at="", since="HEAD", waits=False, agent="main", fault="", due=0, sent=-999, mates={}, kinds={}, was={}, sums={}, laid=(None, [], {}), box=None, boxed="", base="", prefix="", talks=None, stood=None, first=0)
 view = state("changes", pick=0, shut=[], notes={}, mark=None)
 CODE = "py js ts tsx rs go c h sh toml java rb".split()
 
@@ -24,6 +24,23 @@ def parsed(diff):
     elif line[:1] == "-": rows.append(["-", old, line[1:], path]); old += 1
     elif line[:1] == " ": rows.append([" ", new, line[1:], path]); old += 1; new += 1
   return rows
+
+def kinds_of(diff):
+  """The letter of each file, as git status writes it: one that is new, went, has another name or only changed."""
+  got = {}
+  for one in re.split(r"(?m)^(?=diff --git )", diff)[1:]:
+    head = one.partition("\n@@")[0]
+    got[head.partition("\n")[0].rpartition(" b/")[2]] = next((letter for letter, words_ in (("A", "\nnew file mode "), ("D", "\ndeleted file mode "), ("R", "\nrename from ")) if words_ in head), "M")
+  return got
+
+def numbers_before(rows):
+  """The number that each line which stayed had before the change."""
+  got, more = {}, 0
+  for r in rows:
+    if r[0] == "f": more = 0
+    elif r[0] in "+-": more += 1 if r[0] == "+" else -1
+    elif r[0] == " ": got[name(r)] = r[1] - more
+  return got
 
 def mated(rows):
   """The other text of each line that was only changed, by the name of the row: lines that went and as many that came in their place."""
@@ -76,7 +93,10 @@ def those():
     cwd = f"{cwd}/".removeprefix(f"{me.folder}/").removeprefix("./")
     own.base = cwd
     own.plain = parsed(diff)
-    own.mates = mated(own.plain)
+    own.mates, own.kinds, own.was = mated(own.plain), kinds_of(diff), numbers_before(own.plain)
+    own.sums = {}
+    for r in own.plain:
+      if r[0] in "+-": own.sums[r[3]] = tuple(had + (r[0] == sign) for had, sign in zip(own.sums.get(r[3], (0, 0)), "+-"))
   own.text, own.stood, own.rows, own.threads = now, (now, own.talks), [*own.plain], {}
   for one in map(json.loads, filter(None, now[1].split("\n"))): own.threads.setdefault(one["at"], []).append(one)
   known = {name(r) for r in own.rows}
@@ -112,6 +132,31 @@ def shown_of(rows): return [r for r in rows if r[0] in "fd" or r[3] not in view.
 def seen_rows(): return shown_of(those())
 def name(r): return f"{r[3]}:{r[1]}" + " before" * (r[0] == "-") + "/" * (r[0] == "d") + " gap" * (r[0] == "…" and not r[1])
 
+LIST, HALF = 32, 60  # the columns of the list of files, and the least of each of two sides
+def across(): return me.width - 2 * edge()
+def listed(): return LIST if across() >= LIST + 80 and len(own.kinds) > 1 else 0
+def two_sides(): return across() - listed() >= 2 * HALF
+
+def laid_out(rows):
+  """The lines of the page as the places of their rows, and the line of each row. With two sides what went stands beside what came in its place."""
+  key = own.stood, tuple(view.shut), two_sides()
+  if own.laid[0] == key: return own.laid[1:]
+  lines, n = [], 0
+  while n < len(rows):
+    came = went = next((k for k in range(n, len(rows)) if rows[k][0] != "-"), len(rows)) if key[2] else n
+    while key[2] and came < len(rows) and rows[came][0] == "+": came += 1
+    lines += itertools.zip_longest(range(n, went), range(went, came)) if came > n else [(n,)]
+    n = max(came, n + 1)
+  own.laid = key, lines, {n: k for k, line in enumerate(lines) for n in line if n is not None}
+  return own.laid[1:]
+
+def goes(rows, by):
+  """Go so many lines on, on the side on which he is."""
+  if view.pick >= len(rows): return
+  lines, line_of = laid_out(rows)
+  line = lines[max(0, min(line_of[view.pick] + by, len(lines) - 1))]
+  view.pick = next(n for n in (line if rows[view.pick][0] == "-" else line[::-1]) if n is not None)
+
 def picked(rows):
   """The rows that the next word is about: the chosen one, or all from the mark to it."""
   if view.pick >= len(rows): return []
@@ -140,8 +185,20 @@ def housekeeping(below, a): return below or a.kind in ("write", "files") and ".f
 def talked(r):
   """What stands below a row: the threads of GitHub, what is said there, and what this person wrote and did not send."""
   notes = [n["text"] for place, n in view.notes.items() if last_line(place) == name(r)]
+  if own.box in dialogs and own.boxed == name(r): notes = [n for n in notes if n != view.notes.get(own.box.title.removeprefix("About "), {}).get("text")]
   said = talk_at(r) and show("discussions at", f"{there(r[3])}:{r[1]}")
-  return [*[box(column(text((one["who"], "dim")), markdown(one["said"])), edge="bar", style="line", left=6) for one in own.threads.get(name(r), [])], *[said] * bool(said), *[box(text((one, "")), edge="bar", style="warn", left=6) for one in notes]]
+  return [*[box(column(text((one["who"], "dim")), markdown(one["said"])), edge="bar", style="line", left=6) for one in own.threads.get(name(r), [])], *[said] * bool(said), *[box(text((one, "")), edge="bar", style="warn", left=6) for one in notes],
+    *(box(column(text((box_.title, "bold")), edit(box_.value, box_.caret, hint=box_.hint, most=max(3, me.height // 3))), edge="bar", style="accent", left=6) for box_ in [own.box] if box_ in dialogs and own.boxed == name(r))]
+
+def code_line(n, r, lit, number, **more):
+  """A line of the code with its number, which takes a comment at once."""
+  sign, _, said, path = r
+  on = n == view.pick
+  code = python(said) if path.rsplit(".", 1)[-1] in CODE else [[said, ""]]
+  look_ = {"+": "good", "-": "bad"}.get(sign, "dim")
+  mate = own.mates.get(name(r)) if sign in "+-" else None
+  inks = [[p, s or "dim"] for p, s in code] if sign == " " else inked(code, look_, None if mate is None else changed(said, mate))
+  return text(*inks, lead=[(f"{number or '':>5} ", "accent aside" if on or lit else "faint aside", f"noting {n}"), ({"-": "−", "…": "⋮"}.get(sign, sign) + " ", look_ + " aside")], char=True, cut=not on, fill="mark" if on or lit else {"+": "plus", "-": "minus"}.get(sign, ""), on=f"change {n}", **more)
 
 def drawn(n, r, wide, lit):
   """One row of the diff, with what is said at it."""
@@ -156,12 +213,38 @@ def drawn(n, r, wide, lit):
     counts = [(f"  {many(open_, 'discussion')}", "dim")] * bool(open_ and shut) + [(f"  {many(written, 'comment')}", "warn")] * bool(written)
     return column(text(*[(folder + "/", "dim", f"changed folder {folder}")] * bool(folder), (file, "bold"), (f"  +{more}", "good") if more else "", (f"  −{less}", "bad") if less else "", *counts, lead=("▸ " if shut else "▾ ", "accent" if on else "faint"), cut=True, fill="mark" if on else "", on=f"change {n}"), *([] if shut else talked(r)))
   if sign == "…" and not number and said == "image": return row(text(" " * 6 + "⋮ ", w=8, on=f"change {n}", fill="mark" if on else ""), box(picture(there(path), "open the image"), edge="none", grow=True))
-  code = python(said) if path.rsplit(".", 1)[-1] in CODE else [[said, ""]]
-  look_ = {"+": "good", "-": "bad"}.get(sign, "dim")
-  mate = own.mates.get(name(r)) if sign in "+-" else None
-  inks = [[p, s or "dim"] for p, s in code] if sign == " " else inked(code, look_, None if mate is None else changed(said, mate))
-  line = text(*inks, lead=[(f"{number or '':>5} ", "accent aside" if on or lit else "faint aside"), ({"-": "−", "…": "⋮"}.get(sign, sign) + " ", look_ + " aside")], char=True, cut=not on, fill="mark" if on or lit else {"+": "plus", "-": "minus"}.get(sign, ""), on=f"change {n}")
-  return column(line, *talked(r))
+  return column(code_line(n, r, lit, number), *talked(r))
+
+def beside(line, rows, wide, marked):
+  """A line of two sides: as it was at the left, and as it is at the right."""
+  if len(line) == 1 and rows[line[0]][0] != " ": return drawn(line[0], rows[line[0]], wide, name(rows[line[0]]) in marked)
+  half, sides = (wide - 2) // 2, []
+  for n, old in zip(line * 2 if len(line) == 1 else line, (True, False)):
+    if n is None: sides.append(text("", w=half)); continue
+    r = rows[n]
+    sides.append(code_line(n, r, name(r) in marked, own.was.get(name(r), "") if old and r[0] == " " else r[1], w=half))
+  return column(row(sides[0], text("", w=2), sides[1]), *[one for n in dict.fromkeys(line) if n is not None for one in talked(rows[n])])
+
+def all_files(rows, high):
+  """Each file that changed, with its letter and its lines, and the one on which he is. A press goes there."""
+  here_, paths = rows[view.pick][3] if view.pick < len(rows) else "", [*own.kinds]
+  first = max(0, min((paths.index(here_) if here_ in paths else 0) - high // 2, len(paths) - high))
+  made = []
+  for path in paths[first:first + high]:
+    folder, _, file = path.rpartition("/")
+    more, less = own.sums.get(path, (0, 0))
+    made.append(text((file, "bold" if path == here_ else ""), (f"  {folder}" * bool(folder), "faint"), lead=(own.kinds[path] + " ", LETTERS[own.kinds[path]]), right=[(f"  +{more}" * bool(more), "good"), (f" −{less}" * bool(less), "bad")], cut=True, fill="mark" if path == here_ else "", on=f"changed file {path}"))
+  return column(*made, w=LIST - 2)
+LETTERS = {"A": "good", "D": "bad", "R": "accent", "M": "dim"}
+
+def goes_to(path):
+  """To the head of a file, wherever it stands."""
+  view.mark, view.pick = None, next((n for n, r in enumerate(seen_rows()) if r[0] == "f" and r[3] == path), view.pick)
+
+async def seeks():
+  """Any file by a part of its name, also where no list stands beside the page."""
+  names_ = {f"{letter} {path}": path for path, letter in own.kinds.items()}
+  if (got := await choose(f"{many(len(names_), 'file')} changed", names_)) is not None: goes_to(names_[got])
 
 def tall(node, wide):
   """About how many rows a node takes, so that the chosen row never leaves the screen for what is said above it."""
@@ -169,7 +252,8 @@ def tall(node, wide):
   match node[0]:
     case "t": return 1 if node[1].get("cut") else sum(1 + len(line) // max(wide, 1) for line in "".join(p[0] for p in node[2]).split("\n"))
     case "c": return sum(tall(one, wide) for one in node[2])
-    case "r": return max([tall(one, wide) for one in node[2]] or [1])
+    case "r": return max([tall(one, one[1].get("w", wide) if isinstance(one, list) else wide) for one in node[2]] or [1])
+    case "e": return max(1, min(node[2].count("\n") + 1, node[1].get("most") or 99))
     case "b": return tall(node[2], wide - 4)
   return 1
 
@@ -232,35 +316,49 @@ def whole(room):
   if own.text is None: return middle(column(text(("Nobody looked at the changes here yet.", "bold")), "", text(("Press r to look.", "dim")), on="changing r"))
   if not rows: return middle(column(text(("Nothing changed.", "bold")), "", text((f"The folder holds what {since()} holds.", "dim"))))
   view.pick = max(0, min(view.pick, len(rows) - 1))
-  high = max(3, me.height - 10)  # what the top, the head, the two rows of the foot and the least of middle() leave
+  pull = stands()[1]
+  high = max(3, me.height - 10 - ("title" in pull))  # what the top, the head, the two rows of the foot and the least of middle() leave
+  wide, (lines, line_of) = across() - listed(), laid_out(rows)
+  at = line_of[view.pick]
   marked = {name(r) for r in picked(rows)} if view.mark else ()
   nodes_ = {}
   def node(n):
-    if n not in nodes_: nodes_[n] = drawn(n, rows[n], me.width, name(rows[n]) in marked)
+    if n not in nodes_: nodes_[n] = beside(lines[n], rows, wide, marked) if two_sides() else drawn(n, rows[n], wide, name(rows[n]) in marked)
     return nodes_[n]
-  size = lambda n: tall(node(n), me.width - 10)
-  n, left = min(view.pick + 2, len(rows) - 1), high  # two rows of what follows stay in sight, where there is room
-  if sum(map(size, range(view.pick, n + 1))) > high: n = view.pick
+  size = lambda n: tall(node(n), wide - 6)
+  n, left = min(at + 2, len(lines) - 1), high  # two lines of what follows stay in sight, where there is room
+  if sum(map(size, range(at, n + 1))) > high: n = at
   while n >= 0 and (left := left - size(n)) >= 0: n -= 1
-  own.first = max(0, min(max(own.first, n + 1), view.pick))
+  own.first = max(0, min(max(own.first, n + 1), at))
   shown, left, n = [], high, own.first
-  while n < len(rows) and (left > 0): shown.append(node(n)); left -= size(n); n += 1
+  while n < len(lines) and left > 0: shown.append(node(n)); left -= size(n); n += 1
   files_, more, less = (sum(r[0] == s for r in own.rows) for s in "f+-")
   head = text(("Changes  ", "bold"), (many(files_, "file"), "dim"), (f"  +{more}", "good"), (f"  −{less}", "bad"), (f"  since {since()}", "faint"), right=[*shine("refreshing"), "  "] if own.waits else [(f"{view.pick + 1} of {len(rows)}  ", "faint")], lead="  ", cut=True)
-  return column(paged(column(head, "", *shown)), middle(""))
+  named = [text((f"#{pull['number']}  ", "dim", f"link {pull['url']}"), (pull["title"], "", f"link {pull['url']}"), lead="  ", right=pieces(checked(pull)), cut=True)] if "title" in pull else []
+  body = row(all_files(rows, high), text("", w=2), column(*shown, grow=True)) if listed() else column(*shown)
+  return column(paged(column(head, *named, "", body)), middle(""))
+
+@wrap("changed")
+def request(below, wide, most):
+  """The pull request of the branch with its title, over the files that changed: with four sessions open its number alone tells nobody which one it is."""
+  _, pull = stands()
+  if "title" not in pull or pull.get("state") != "OPEN" or (len(below[2]) if below else 0) + 3 > most: return below
+  link = f"link {pull['url']}"
+  card = [text(("Pull request", "dim"), (f"  #{pull['number']}" + " draft" * bool(pull.get("isDraft")), "dim"), right=pieces(checked(pull)), cut=True, on=link), text(pull["title"], cut=True, on=link)]
+  return ["c", below[1], [*card, text(""), *below[2]]] if below else column(*card)
 
 @wrap("input")
 def typed(box): return None if panel in dialogs and dialogs[-1] is panel else box
 
 @wrap("foot")
 def keys(foot):
-  if panel not in dialogs: return foot
+  if panel not in dialogs or own.box in dialogs: return foot
   notes, rows = len(view.notes), seen_rows()
   r = rows[view.pick] if view.pick < len(rows) else None
   sort, said = r[0] if r else "", r and talk_at(r)
   does = [("enter", {"f": "open" if r[3] in view.shut else "fold", "d": "answer"}.get(sort, "comment")), ("a", "answer" if said else "ask here"), *[("d", "settle")] * bool(said), *[("shift+down", "more lines")] * (sort not in "fd"), *[("f", "ask about the folder")] * (sort == "f" and "/" in r[3])] if r else []
   lines, wide = [[]], 0
-  for k, what in [*does, *[("s", f"send {many(notes, 'comment')}"), ("g", "to GitHub")] * bool(notes), ("tab", "next file"), ("t", "review"), ("c", "commit"), ("p", "pull request"), ("r", "refresh"), ("esc", "clear" if view.mark else "close")]:
+  for k, what in [*does, *[("s", f"send {many(notes, 'comment')}"), ("g", "to GitHub")] * bool(notes), *[("l", "files"), ("tab", "next file")] * (len(own.kinds) > 1), ("]", "next change"), ("t", "review"), ("c", "commit"), ("p", "pull request"), ("r", "refresh"), ("esc", "clear" if view.mark else "close")]:
     size = len(f"{keyed(k)} {what}   ")
     if lines[-1] and wide + size > me.width - 6: lines.append([]); wide = 0  # a narrow window shows each key on a second line
     lines[-1].append(text((keyed(k), ""), (f" {what}   ", "dim"), on=f"changing {k}")); wide += size
@@ -270,11 +368,21 @@ def ask_again(since=""):
   own.waits = True
   send(command=f"/changes {since or own.since}", to=own.agent)
 
+async def writes(title, value="", hint=""):
+  """What he writes, in a field right below the chosen line, so the line stays in sight."""
+  rows = seen_rows()
+  own.box, own.boxed = Dialog(title, None, value, True, hint), name(rows[view.pick]) if view.pick < len(rows) else ""
+  got, own.box = await own.box.done, None
+  return got
+
+@wrap("dialog")
+def elsewhere(below): return None if panel in dialogs and own.box in dialogs and any(name(r) == own.boxed for r in seen_rows()) else below
+
 async def noted(those_):
   """What this person thinks of these lines. It waits until he sends all of it, and no words take it away."""
   place = placed(those_)
   lines = [r[2] for r in those_ if r[0] != "-"] or [r[2] for r in those_]
-  got = await ask(f"About {place}", view.notes.get(place, {}).get("text", ""), lines=True, hint="Say what should change")
+  got = await writes(f"About {place}", view.notes.get(place, {}).get("text", ""), "Say what should change")
   if got is None: return
   view.mark = None
   view.notes = {k: v for k, v in view.notes.items() if k != place} | ({place: {"text": got.strip(), "line": "\n".join(lines)}} if got.strip() else {})
@@ -290,7 +398,7 @@ async def asks(those_, folder=""):
     n = next((one[1] for one in rows[rows.index(r):] if one[0] in " +"), 0) or next((one[1] for one in reversed(rows[:rows.index(r)]) if one[0] in " +"), 0)
     at = there(f"{r[3]}:{n}" if n else r[3])
     quote = "\n".join(f"> − {one[2].strip()[:200]}" for one in those_ if one[0] == "-") + "\n\n"
-  got = await ask(f"{'Answer' if said else 'Ask'} at {at}", lines=True, hint="It is sent at once, and the answer stands here")
+  got = await writes(f"{'Answer' if said else 'Ask'} at {at}", hint="It is sent at once, and the answer stands here")
   if not got or not got.strip(): return
   view.mark = None
   send(say=quote + got.strip(), about=at, to=to)
@@ -328,7 +436,7 @@ def panel(key, *x):
   rows = seen_rows()
   r = rows[view.pick] if view.pick < len(rows) else None
   if key == "type" and len(x[0]) == 1: key = x[0]
-  elif key == "type" and not x[0].strip("jkJK"):  # a held key can bring several in one step
+  elif key == "type" and not x[0].strip("jkJK[]"):  # a held key can bring several in one step
     for one in x[0]: panel("type", one)
     return
   if key in ("up", "down", "k", "j", "wheelup", "wheeldown", "pageup", "pagedown", "tab", "shift+tab", "click"): view.mark = None
@@ -338,10 +446,18 @@ def panel(key, *x):
     case "shift+up" | "shift+down" | "K" | "J" if r and r[1]:
       n = view.pick + (1 if key in ("shift+down", "J") else -1)
       if 0 <= n < len(rows) and rows[n][1] and rows[n][3] == r[3]: view.mark, view.pick = view.mark or name(r), n
-    case "up" | "k": view.pick = max(view.pick - 1, 0)
-    case "down" | "j": view.pick = min(view.pick + 1, len(rows) - 1)
-    case "wheelup" | "wheeldown": view.pick = max(0, min(view.pick + (3 if key == "wheeldown" else -3), len(rows) - 1))
-    case "pageup" | "pagedown": view.pick = max(0, min(view.pick + (me.height // 2) * (1 if key == "pagedown" else -1), len(rows) - 1))
+    case "up" | "k": goes(rows, -1)
+    case "down" | "j": goes(rows, 1)
+    case "wheelup" | "wheeldown": goes(rows, 3 if key == "wheeldown" else -3)
+    case "pageup" | "pagedown": goes(rows, (me.height // 2) * (1 if key == "pagedown" else -1))
+    case "left" | "right" if r: view.pick = next((n for n in laid_out(rows)[0][laid_out(rows)[1][view.pick]][::1 if key == "left" else -1] if n is not None), view.pick)
+    case "[" | "]":
+      starts = [n for n, one in enumerate(rows) if one[0] in "+-" and (not n or rows[n - 1][0] not in "+-")]
+      if two_sides(): lines, line_of = laid_out(rows); starts = [next(m for m in lines[line_of[n]][::-1] if m is not None) for n in starts]  # beside each other he means the new one
+      n = next((n for n in (starts if key == "]" else starts[::-1]) if (n > view.pick) == (key == "]") and n != view.pick), None)
+      if n is None: notice(f"no change {'below' if key == ']' else 'above'} this one", "dim", 3)
+      else: view.mark, view.pick = None, n
+    case "l" if own.kinds: return seeks()
     case "tab": view.pick = next((n for n, one in enumerate(rows) if n > view.pick and one[0] == "f"), 0)
     case "shift+tab": view.pick = next((n for n in range(view.pick - 1, -1, -1) if rows[n][0] == "f"), 0)
     case "enter" | " " if r and r[0] == "f": view.shut = [p for p in view.shut if p != r[3]] if r[3] in view.shut else [*view.shut, r[3]]
@@ -360,14 +476,20 @@ def panel(key, *x):
       n = int(x[0][7:])
       if n == view.pick: return panel("enter")
       view.pick = n
+    case "click" if x[0].startswith("noting "):
+      view.mark, view.pick = None, int(x[0][7:])
+      return noted(picked(rows))
+    case "click" if x[0].startswith("changed file "): goes_to(x[0][13:])
     case "click" if x[0].startswith("changed folder "): return asks([], x[0][15:])
 
 @click("changing")
 def _pressed(which): return panel(which)
 @tip("change")
 def _(_): return [("click picks the line, and again writes a comment there", "faint")]
+@tip("noting")
+def _(_): return [("click writes a comment at this line", "faint")]
 @tip("changed")
-def _(which): return [(f"click asks about all of {which[7:]}", "faint")]
+def _(which): return [(f"click asks about all of {which[7:]}" if which.startswith("folder ") else f"click goes to {which[5:]}", "faint")]
 
 known_as("changes", "diff")
 @command

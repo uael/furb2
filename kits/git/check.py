@@ -4,6 +4,7 @@ COMMANDS = ["/changes", "/commit all of it"]
 LINES = {"/issues yes": {"take": True}, "/issues": {}, "/pr_comment T1 it is so": {"at": "T1", "text": "it is so"}, "/pull_request The door is red": {"title": "The door is red"}}
 WORDS = {("commit", "paths"): ("['a']", ["a"])}
 PLANTS = [
+  ("what furb writes for a moment stands in the changes", '-- . """ + _OURS', '-- . """'),
   ("the words of a stranger are an order", "{'' if c['yes'] else ' [no order]'}", ""),
   ("the agent reads what no page shows", 're.sub(r"(?s)<!--.*?-->", "", text)', "text"),
   ("what changed after he approved it is taken", 'if i["same"]: rows[n]', "if True: rows[n]"),
@@ -51,7 +52,7 @@ def looks(texts, Walk):
     run("git init -q . && git config user.email a@b && git config user.name a && git config diff.noprefix true && git config core.trustctime false")
     (at / "a.py").write_text("one\ntwo\n"); (at / "b c.py").write_text("gone\n"); (at / "quick").write_text("old\n"); past = (1_700_000_000, 1_700_000_000); os.utime(at / "quick", past); run("git add . && git commit -qm first")
     (at / "a.py").write_text("one\n2\n"); (at / "b c.py").unlink(); (at / "new é.py").write_text("fresh\n"); (at / "staged").write_text("s\n"); run("git add staged")
-    (at / "quick").write_text("new\n")
+    (at / "quick").write_text("new\n"); (at / ".a.py.0f3a86efb4d1d5d4.part").write_text("1\n"); (at / ".a.py.0f3a86efb4d1d5d4.new").write_text("1\n"); (at / ".b.py.4321-7.part").write_text("1\n")  # furb writes these for a moment
     for one in "quick", ".git/index": os.utime(at / one, past)  # changed to the same size in the moment of the commit, which is long gone when the kit looks
     before = run("git --no-optional-locks status --porcelain")
     w = Walk(texts, ["git"]); w.step("ask", "ask9", "int", "work", [])
@@ -434,7 +435,7 @@ def shows_checks(w):
     w.read(0.05)
   assert opened.read_text() == "https://github.com/a/b/actions/runs/1/job/2\n", "a press opened no page of the check"
   w.until("looked 1"); now(job("lint", 1, "FAILURE"), job("lint", 2, "FAILURE", 2), job("build", 3, "SUCCESS")); w.type("Go\r"); w.until(r"#128  ✗ lint \+1")
-  w.until("looked 2"); now(job("lint", 1, "SUCCESS")); w.type("Go\r"); w.until("#128  ✓"); assert ink("✓") == ink("#128"), "what went well is loud"
+  w.until("looked 2"); now(job("lint", 1, "SUCCESS")); w.point(9, 9); w.type("Go\r"); w.until("#128  ✓"); w.rest(0.3); assert ink("✓") == ink("#128"), f"what went well is loud: {ink('✓')} beside {ink('#128')} in {w.text()[:2000]}"
 
 def talks(w):
   """He asks at several lines, at one that went and at a folder, in a folder below the top of the repository. The agent answers right there, he settles one, and the page has one row for each, which leads there. More lines take one comment too."""
@@ -508,5 +509,19 @@ def shown_by_agent(w):
   w.type("Go\r"); w.until("− two"); w.rest(0.5)
   assert not any(one in w.text() for one in ("/changes HEAD", "refused")), w.text()
 
-WINDOWS = {"takes_issues": (_DOOR, takes_issues), "talks_at_lines": ("said = [t for t in history if t[0][:1] == '@' and ' about ' in t[0]]\nif said: say('for the ' + 'lock', about=said[-1][0].split(' about ')[1])\nelse: say('it is ' + 'ready')", talks), "shows_checks": ("n = globals().get('n', 0) + 1\nawait bash('gh pr view > /dev/null')\nsay(f'looked {n}')", shows_checks), "shown_by_agent": ("say('/changes', about='/')\nsay('it is ' + 'open')", shown_by_agent), "shows_branch": ("me.cwd = [t[1] for t in history if t[0][:1] == '@' and t[1][:3] == 'go '][-1].split()[1]\nawait bash('echo x > new')\nawait bash('rm new')\nsay('in the ' + 'side')", shows_branch), "shows_threads": ("say('ready')", shows_threads), "reads_changes": ("say('ready')", reads)}
-WINDOW_PLANTS = {"takes_issues": ('"# the issues on GitHub", ', ""), "talks_at_lines": ("def there(path): return own.base + path.removeprefix(own.prefix)", "def there(path): return path"), "shows_checks": ("*named, *checked(pull)", "*named"), "shown_by_agent": ('  if me.acting: ask_again(since or "HEAD")', '  if True: ask_again(since or "HEAD")'), "shows_branch": ('{"cwd": agents.get(state("view").agent, {}).get("folder") or "."}', '{"cwd": "."}')}
+def shows_wide(w):
+  """In a wide window each file stands in a list with its letter and its lines, the old line stands beside the new one, ] goes to the next change, and his words open right below the line, which stays in sight."""
+  made = r"""git init -q . && git config user.email a@b && git config user.name a && seq -f 'row %g' 60 > a.py && echo old > gone.txt && git add . && git commit -qm first
+sed -e 's/^row 5$/new 5/' -e 's/^row 50$/new 50/' a.py > b && mv b a.py && rm gone.txt && echo fresh > new.txt"""
+  assert _shell(made, "", w.room)[0] == 0
+  w.until("to main +script"); w.kill(); w.size, w.raw = (210, 50), b""; w.open(); w.until("to main +script"); w.type("Go\r"); w.until("ready")
+  w.type("/changes\r"); w.until(r"M a[.]py +[+]2 −2"); w.until(r"D gone[.]txt +−1"); w.until(r"A new[.]txt +[+]1"); w.until(r"5 − row 5 .* 5 [+] new 5(?!0)")
+  w.type("]]"); w.rest(0.3); w.type("\r"); w.until("About a.py:50"); rows = w.text().split("\n")
+  at = next(n for n, one in enumerate(rows) if "+ new 50" in one)
+  assert "About a.py:50" in "".join(rows[at + 1:at + 4]) and any("row 51" in one for one in rows), "the field covers the line, or stands elsewhere:\n" + w.text()
+  w.type("\x1b"); w.until(r"(?s)\A(?!.*About a.py)"); w.press(*w.find(r"5 [+] new 5 ")); w.until("About a.py:5(?!0)"); w.type("\x1b"); w.until(r"(?s)\A(?!.*About a.py)")
+  w.press(*w.find("D gone")); w.rest(0.3); w.type("\r"); w.until("▸ gone[.]txt")
+  w.type("l"); w.until("3 files changed"); w.type("new\r"); w.until(r"(?s)\A(?!.*3 files changed)"); w.type("\r"); w.until("▸ new[.]txt")
+
+WINDOWS = {"shows_wide": ("say('ready')", shows_wide), "takes_issues": (_DOOR, takes_issues), "talks_at_lines": ("said = [t for t in history if t[0][:1] == '@' and ' about ' in t[0]]\nif said: say('for the ' + 'lock', about=said[-1][0].split(' about ')[1])\nelse: say('it is ' + 'ready')", talks), "shows_checks": ("n = globals().get('n', 0) + 1\nawait bash('gh pr view > /dev/null')\nsay(f'looked {n}')", shows_checks), "shown_by_agent": ("say('/changes', about='/')\nsay('it is ' + 'open')", shown_by_agent), "shows_branch": ("me.cwd = [t[1] for t in history if t[0][:1] == '@' and t[1][:3] == 'go '][-1].split()[1]\nawait bash('echo x > new')\nawait bash('rm new')\nsay('in the ' + 'side')", shows_branch), "shows_threads": ("say('ready')", shows_threads), "reads_changes": ("say('ready')", reads)}
+WINDOW_PLANTS = {"shows_wide": ("def two_sides(): return across() - listed() >= 2 * HALF", "def two_sides(): return False"), "takes_issues": ('"# the issues on GitHub", ', ""), "talks_at_lines": ("def there(path): return own.base + path.removeprefix(own.prefix)", "def there(path): return path"), "shows_checks": ("*named, *checked(pull)", "*named"), "shown_by_agent": ('  if me.acting: ask_again(since or "HEAD")', '  if True: ask_again(since or "HEAD")'), "shows_branch": ('{"cwd": agents.get(state("view").agent, {}).get("folder") or "."}', '{"cwd": "."}')}

@@ -6,6 +6,11 @@ A row stands here when somebody would else choose the other way again.
 |---|---|---|
 | How a diff reaches a person | A file, `.furb/git/changes.diff`, that the window reads. Whoever calls `changes()` gets one line with its place | 86. In a message (40): the model pays for each line that only a person reads |
 | New files | An index of its own, so nothing that he staged changes | 90. `git add -N` in his (20) |
+| All files that changed | A list beside the page from 112 columns on, each with its letter and its lines, the one on which he is lit. `l` finds a file by a part of its name at each width | 86. One file at a time, as other reviews have it (55): he goes through a change in its order, and a list on a narrow window takes the place of the code |
+| Two sides | From 120 columns of the page on what was stands beside what is, by itself. `left` and `right` change the side | 84. One column at each width (50): half of a wide window is empty, and a function that was written anew stands as ten red rows over ten green ones. A key for it (45): one more thing to choose |
+| Where he writes | The field opens right below the line, and a press on its number opens it at once | 88. A dialog over the page (40): it covers the line that he writes about |
+| The pull request | Its number and its checks in the top, its title in the side over the files that changed | 85. The title in the top (50): it pushes the path and the lines out |
+| What furb writes beside a file for a moment | Left out by three pathspecs, by the names that `crates/furb-machine` gives | 90. A line in `.gitignore` of the project (10): it is not our file |
 | What he says at lines | `a` asks at once, and the answer stands there until `d` settles it, by the kit `discussions`. `enter` is a comment, and all of them go in one message by `s` | 86. Each comment at once (50): a review of ten wakes the model ten times. One key and a choice after it (55): a step more at each word |
 | Several lines, a folder, an image | `shift` with an arrow, `f` or a click on the folder in the head of a file, and an image that changed is drawn | 84. A mode that marks (50): one more state to leave |
 | A line that went | A question stands at the line that came in its place and quotes what went | 82. No question there (30): what was taken away is what he asks about most |
