@@ -22,7 +22,7 @@ the old one ended, as after any kill. A refusal goes back to the agent, three ti
 import atexit, argparse, hashlib, json, os, pathlib, re, shutil, socket, sqlite3, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 
-from kills import FURB, ROOT, goes
+from kills import FURB, ROOT, TMP, goes
 from parts import cloned
 RUST = ".rs", "Cargo.toml"  # the ends of what needs a build
 TEXTS = "crates/", "kits/"
@@ -60,8 +60,8 @@ def shared():
   return pathlib.Path(git("rev-parse", "--path-format=absolute", "--git-common-dir"))
 
 def own(folder):
-  """The git folder of a copy. It stands beside the lock of the builds, since each check finds the folder tmp from the place of its git folder."""
-  return shared().parents[1] / f"tmp/{folder.name}.git"
+  """The git folder of a copy. It stands in TMP, since each check finds that folder from the place of its git folder."""
+  return TMP / f"{folder.name}.git"
 
 def kept_build():
   """The program that this run uses to its end. A landing takes the folder of the build before away, and this one runs for minutes or for days, so it has a copy."""
@@ -74,10 +74,14 @@ def kept_build():
 
 def copied(prefix, *at):
   """A folder that holds a commit, as a repository of its own that reads the objects of this one. Two worktrees share one list, and git fails when it
-  reads an entry there that another run takes away."""
-  folder = pathlib.Path(tempfile.mkdtemp(prefix=prefix))
-  own(folder).parent.mkdir(exist_ok=True)
+  reads an entry there that another run takes away. One that a kill leaves goes an hour later with aired() of xtask/check/kills.py, and its git folder at the next start here: one held 24 GB."""
+  place = pathlib.Path("/tmp").resolve()
+  for old in TMP.glob("furb-*-*.git"):
+    if not (place / old.stem).exists(): shutil.rmtree(old, ignore_errors=True)
+  folder = pathlib.Path(tempfile.mkdtemp(prefix=prefix, dir=place))
   git("clone", "-q", "--shared", "--no-checkout", "--separate-git-dir", own(folder), ROOT, folder); git("checkout", "-q", *at, cwd=folder)
+  with open(own(folder) / "info/exclude", "a") as out: out.write(".of\n")
+  goes(folder)
   return folder
 
 def dropped(folder):
