@@ -94,7 +94,7 @@ async def _land(title, paths):
   began, ok = loop().time(), False
   first = min([at for p, at in _edits.items() if any(_under(p, top) for top in paths)], default=None)
   try:
-    said = await (bash(f"{settings['land']} {_shlex.join([title, *paths])}", timeout=3600) if settings["land"] else kits["git"].commit(title, [*paths]))
+    said = await (bash(f"{settings['land']} {_shlex.join([title, *paths])}", timeout=86400) if settings["land"] else kits["git"].commit(title, [*paths]))
     ok = True
     for p in [p for p in _edits if any(_under(p, top) for top in paths)]: del _edits[p]
     _ends()
