@@ -260,6 +260,8 @@ once = "Python that the interpreter lacked, a name of a program that hid a verb,
 held = [
   { law = "The usual slips of a reply are mended, and the others raise with their line.", case = "xtask/check/replies.py" },
   { law = "The Python of the interpreter is CPython.", at = "crates/furb-agent/interpreter/build.sh", line = "https://www.python.org/ftp/python" },
+  { law = "A command that ran out of time gives what it wrote, with the code 124 where ok=None asks for it, and its last line names the limit.", case = "xtask/check/breaks.py late", at = "crates/furb-session", line = "let code = if end.how == How::Late { 124 } else { end.code.get() };", instead = "let code = end.code.get();" },
+  { law = "A call with words of another type names the argument that does not fit, and never a column of a text that its agent cannot see.", case = "xtask/check/breaks.py misnamed", at = "crates/furb-session", line = "zip(said.into_iter().skip(2))", instead = "zip(said.into_iter().skip(90))" },
   { law = "Why a step was undone is told.", case = "xtask/check/orders.py nobody reads why a step was undone" },
   { law = "A mistyped command names the one that was meant.", case = "xtask/check/usage.py a mistyped command names no other" },
   { law = "A command that fails shows what its show picks.", case = "xtask/check/orders.py a command that failed shows nothing of what was picked" },
