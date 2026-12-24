@@ -506,6 +506,7 @@ calls, agents, asked, waits, live, halted, ended, orders, programs = {}, {}, {},
 every, items = [], []  # each thing of the session, and those of them that the view of now shows
 heights = []  # how many rows each of items takes, or -1 for one that was never drawn. A sum over it costs nothing, also in a session of many thousand things
 DONE = "say", "answer", "stop", "forget", "first_programs", "commands"  # what is done once the log holds it
+me.did = 0  # when a command or a write ended last, since a list of files of before can lack one
 me.last, me.past, me.asking = {}, {}, None  # of each agent the last row that is here, of each view the place before which more stands, None once all is here, and the view that waits for more
 here = set()  # each row that is here, since a view and that of main both bring what an agent told people
 me.empty = 0  # how many answers in a row brought nothing older to the view
@@ -699,6 +700,7 @@ def over(agent, id, at, value=None, error=None):
   if a and a.kind == "bash" and value: value = [value[0], ending(value[1])]
   if not a: ended[agent, id] = at, value, error
   elif a.end is None or a.guess: a.end, a.value, a.error, a.guess = at, value, error, None
+  if a and a.kind in ("write", "bash"): me.did = me.now
   live.pop((agent, id), None)
   if one := asked.get((agent, id)): one.update(end=at, why=error)
 
@@ -879,7 +881,7 @@ def look(**what):
     for old in [k for k, one in seen.items() if "asked" in one and me.now - one["asked"] > 60]: del seen[old]
   one = seen.setdefault(key, {"at": 0, "got": None if kit else [] if kind == "files" else seen.get(kind, [])})
   if kit: one["asked"] = me.now
-  if me.linked and me.now - one["at"] > 10: one["at"] = me.now; do("send", {"look": key, **what})
+  if me.linked and (me.now - one["at"] > 10 or kind == "files" and me.did > one["at"]): one["at"] = me.now; do("send", {"look": key, **what})
   if "came" not in one and me.frame is not None: me.frame["late"] = True
   return one["got"]
 

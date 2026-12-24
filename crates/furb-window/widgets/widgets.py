@@ -280,7 +280,7 @@ def stacked():
   for i in items[-600:]:
     is_ = i.sort == "program" and i.call.end is not None or between_(i)
     if is_ and was: made.add(i.key)
-    if i.sort != "program" or i.call.end is not None: was = is_
+    if i.sort != "program" or i.call.end is not None: was = is_ and folds.get(i.key) not in ("whole", "short")  # what is open has air below it
   return made
 
 @widget("talk")
@@ -447,7 +447,8 @@ def program(i):
   head = text(*who, *told, lead=sign, right=[(f"  {gave}" if gave else f"  exit {', '.join(map(str, odd))}" if odd and how == "shut" else "", "dim"), (f"  {took}" if took else "", "dim"), *([("  ■ stop", "faint", f"halt {a.agent} {a.name}")] if live_ else []), (" ▾" * (how != "shut"), "faint")], cut=True, on=f"fold {i.key}")
   # its head keeps its row at each press, so a second one at the same place takes the first back
   if how == "shut": return column(None if i.key in stacked() else "", box(column(head, text((why, "dim" if mended else "bad"), lead="  ", cut=True, on=f"fold {i.key}")) if why else head, edge="none", pad=2))
-  return plate(column(head, *coded(a, code, those, bad, plan["whole"] if how == "whole" else rolled(code.split("\n"), plan["hot"], plan["says"], {b.line for b in live_}), how == "whole", i.key), *said_last(a, those, bad, how == "whole")), soft=rests != "shut")
+  block = plate(column(head, *coded(a, code, those, bad, plan["whole"] if how == "whole" else rolled(code.split("\n"), plan["hot"], plan["says"], {b.line for b in live_}), how == "whole", i.key), *said_last(a, those, bad, how == "whole")), soft=rests != "shut")
+  return block if rests != "shut" or i.key in stacked() else column("", block)
 
 BEFORE = re.compile(r"""\A(?:\s*(?:#[^\n]*(?=\n)|set --(?: #[^\n]*)?(?=\n)|set -\w+(?: \w+)?|cd [^\s;&|]+|(?:export\s+)?\w+=(?:"[^"]*"|'[^']*'|[^\s;&|"'$(]*(?=[\s;&|]))(?:\s+\w+=[^\s;&|"'$(]*(?=[\s;&|]))*)(?:\s*(?:&&|;|\n)|[ \t]+(?=[\w./~$])))+\s*""")
 @functools.lru_cache(2000)

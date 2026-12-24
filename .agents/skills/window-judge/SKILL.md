@@ -9,26 +9,26 @@ description: Use before you begin a change of the window of furb, and before you
 
 ## The loop
 
-The best window of furb came in six hours from one maker with one goal: each screen makes sense at first sight, and each detail is finished. He drew each screen by its name in seconds and saw what he had made, and the owner used each push minutes later. Several makers, a list of features as the goal and a change of direction each made it worse. So one maker holds the whole screen, and:
+The best window of furb came in six hours from one maker with one goal: each screen makes sense at first sight, and each detail is finished. Several makers, a list of features as the goal and a change of direction each made it worse. So one maker holds the whole screen.
 
-Before the loop:
-- **Search outside first**: what published skills of designers and testers say, such as those on skills.sh, and those that this machine has already, as `skills("design")` finds them, how other programs solve it, and papers on the question. Take facts and never a text.
+
+- **Search outside first**: published skills of designers, how other programs solve it, and papers. Take facts and never a text.
 - **Work in the window that landed last.** What you meet there yourself comes first in your next change.
-- **What was made without these skills is judged anew**, and goes away whole when that is better than a repair. But what people already use stays as it is, unless a person wished the change or a run showed the fault: no small change of a key, a word or an act comes along with other work. Many small ones together spoiled the use of the whole.
+- **What was made without these skills is judged anew.** What people already use stays, unless a person wished the change or a run showed the fault: many small changes of keys and words together spoiled the use of the whole.
 - **The way from a save to a verdict is part of the work.** `eye.py` says the seconds of each call: when they grow, repair that before you go on.
 
 1. **Say the goal in one sentence**, from the side of who looks: "He waits, and wants to know which command holds him up." Then his stories: as a person I can ..., and I see ... . Take each verb of the thing: open, change, stop, go back, and each state.
-2. **Look at what stands there**, first in the size in which people have it open, often a pane of some 66 columns and 55 rows beside others, and then in a wide one: a panel judged at 160 columns alone was poor where it was used. Take a session as people have one: long, with several agents, failures and questions, with programs of 30 lines and more that hold loops, conditions and functions, and with several folders of many sessions each. A tidy demo hides what is wrong. Look at how two good programs solve the same moment, and say what you take and what you do better. Give each screen and state that you touch a name, so that one command draws it again.
-3. **Draw the whole screen by hand** as rows of text, at 140 and at 60 columns, in each state, before any code. Most designs die here for the price of ten lines. Take two or three that differ in kind, weigh them, and build one. When a new look can go more than one good way, he chooses before one is built whole: one question with two or three images of real screens, and how each one works. Before a large redesign one at least has a form that no other harness has, and the one that is taken shows one such thing on its main screen. No switch between variants stays in the code.
+2. **Look at what stands there**, first in the size in which people have it open, often a pane of some 66 columns and 55 rows, and then in a wide one. Take a session as people have one: long, with several agents, failures, questions, programs of 30 lines and several folders of sessions. A tidy demo hides what is wrong. Look at how two good programs solve the same moment. Give each screen and state that you touch a name, so that one command draws it again.
+3. **Draw the whole screen by hand** as rows of text, at 140 and at 60 columns, in each state, before any code. Take two or three designs that differ in kind, weigh them, and build one. When a new look can go more than one good way, he chooses first: one question with images of real screens. No switch between variants stays in the code.
 4. **Build it whole and rough**, then see it within seconds.
-5. **Look, write, repair.** Open the image. Write down each fault before you repair the first. Repair all in one go and look again, by `diff=` where a part changed. First what the whole says, then the parts, then the cells. Go on while a round still finds a fault. Beside the images of a round stands each line of `cargo xtask stories --open window` on the look, with yes or no and its place. A round is one look at all that changed since the last one. When two rounds make it no better, measure how long one takes, and set the images of the last ones beside what was asked and beside another program: is it slow, or does it go the wrong way?
-6. **Then move**: play the flow and leave the path. Take one film of many acts in a row and look at it in depth, since a fault often stands between two acts. A film of one act alone is for a motion that you are making.
+5. **Look, write, repair.** Open the image. Write down each fault before you repair the first, repair all in one go, and look again, by `diff=` where a part changed. First what the whole says, then the parts, then the cells. Go on while a round still finds a fault. Beside the images stands each line of `cargo xtask stories --open window` on the look, with yes or no and its place. When two rounds make it no better, ask: is it slow, or does it go the wrong way?
+6. **Then move**: play the flow and leave the path. Take one film of many acts in a row, since a fault often stands between two acts.
 7. **Then one idea more**, as `window-feel` asks.
-8. **Let another judge it**: an agent that did not build it gets the images, the films, these three skills and the words of who asked, as they were said, and not your opinion. It answers first whether each of those words can be seen in the images: a change that looks good and does another thing than was asked is refused. Whoever built a thing sees what he meant.
+8. **Let another judge it**: an agent that did not build it gets the images, the films, these skills and the words of who asked, as they were said, and not your opinion. It answers first whether each of those words can be seen in the images.
 
-**A round on the look waits for no check and no build of the repository.** While you and the person still change how a thing looks, a round is a save, what it shows him, and his word, and you go on at once. The scenario that holds the look is written once, when he has accepted it: one written before is written again at each round, and holds him up each time.
-**Tell a poor execution from a wrong idea**: did the person refuse what it is, or how it does it, such as slow, badly spaced, hidden at first or chosen by accident? The second gets one short round of polish by one maker, who measures and repairs each fault that was named, and no new design.
-**A question about a thing that is there says that it did not work for him.** "Is it `@`, to pick a file?" was read as a wish for a hint, and a row that explained the signs went into the input: he refused it at once. The list behind `@` showed 29 agents and no file. So do first what he did, in his session and at his size, and repair what you meet. An explanation on the screen is the last way and never the first.
+**A round on the look waits for no check and no build of the repository.** The scenario that holds the look is written once, when it is accepted.
+**Tell a poor execution from a wrong idea**: did the person refuse what it is, or how it does it, such as slow, badly spaced or hidden at first? The second gets one short round of polish that measures and repairs each fault that was named, and no new design.
+**A question about a thing that is there says that it did not work for him.** Do first what he did, in his session and at his size, and repair what you meet. An explanation on the screen is the last way and never the first.
 
 First make it right to use, smooth, beautiful and simple. What guards it against rare harm comes after that, and never in its place.
 A fault that somebody tells you is one example of its kind. Look for the others yourself: the list is your work and never his.
@@ -62,7 +62,7 @@ A law that it prints as broken is a fault. That it prints none says nothing abou
 
 ## What you look at
 
-The aim is a window in which nobody finds a fault, and no saving is worth one. One image of full quality shows more than several poor ones, above all in small details. So save by asking better, and never by seeing worse.
+One image of full quality shows more than several poor ones. So save by asking better, and never by seeing worse.
 
 Measured with nine faults of one cell or one hue, and on four real screens:
 
@@ -77,28 +77,24 @@ Measured with nine faults of one cell or one hue, and on four real screens:
 - **A smaller image only finds where to look**, such as an overview of many states. It never ends in "good": what matters there is seen again at full size, and so is each fault that it suggests.
 - **An image that is too wide loses detail without a word.** furb shrinks one with a side of more than 1,568 pixels, which is a screen of 174 columns. Take a wider one in parts with `area=`, and read a sheet or a film that is wider as an overview.
 
-An image costs its width times its height in pixels, divided by 784, in tokens: 1,000 for 120x40, 2,400 for 200x57, 300 to 600 for a crop. Each later reply reads it again for a tenth.
+An image costs its width times its height in pixels, divided by 784, in tokens: 1,000 for 120x40, 300 to 600 for a crop.
 
-**Think before you capture.** What the change touches chooses the flows, the frames and which features share one capture. No list of shots fits each change, so write the doubts, in a line each:
+**Think before you capture.** Write the doubts, in a line each:
 1. What can be wrong in what I changed? What else is drawn by the same part, and could be worse now?
 2. Which of these does a number or a text settle, better than an eye? `count=1` tells edges, inks, contrasts and gaps, `text=1` the words, `map=1` and `each` what a press does, `film=1` which rows moved and how late a frame came. Read these first. A doubt that comes back each time becomes a check.
 3. Which one rich scene shows most of the rest together, in place of four poor ones? A long name, an open question, a command that runs and a thing under the pointer fit in one frame. Ask of it: if this fault were there, would I see it here, at this size?
 4. Which detail needs its own crop? Each bar, sign, edge and hue that the change touches.
 5. What must stand alone? The balance of the whole, the first and the empty screen, and a motion: a crowded scene hides them.
-6. Then say the plan in one line, such as "three doubts, one scene, two crops, 1,800 tokens". It is a plan and no limit: when a doubt on quality is left, look again. At the end compare, and leave out next time what told you nothing.
+6. Then say the plan in one line, such as "three doubts, one scene, two crops". When a doubt on quality is left, look again. Ten states at two widths, one image each, show the same plate ten times, and on one small sheet nobody sees a bar that ends too early.
 
 **When to look.**
 - In furb `await kit("sight")`, then `await see(path)` puts an image before you. `read()` refuses one.
 - Changes of words, inks and gaps wait for each other, and one look takes them all. What others stand on, such as the frame, the theme, a plate or the input, gets a look at once, before you build on it.
 - After a repair look at the part again, at full size, and at the whole once more at the end.
 - Open the image of a film when its lines say a fault, and always when you made or changed a motion.
-- Write what you saw in words, so that you need not open the same image twice. When many images stand before long work, give them to a judge of its own that answers in words.
+- Write what you saw in words, so that you need not open the same image twice.
 - Before you say "ready", you saw the whole view and each detail that the change touched, at full size or more. Stop when no doubt on quality is left, or when only a person can settle it.
 
-**A small change**: times get a column of their own at the right of each act. Doubts: do they all end in one column, does a long command push one away, do they pull more than the results, is their ink the right one? One scene holds a long command, a failed one and one that runs. `count=1` and `text=1` answer the first two. The whole at full size answers the third for 1,000 tokens, and a crop of the right half of the block at double size the last for 300.
-**A new view with motion**: a list of commands that opens one. The numbers and `film=1` come first. Then at full size: the full view and the empty one, 1,000 each, and 60 columns, 300. Then a crop at double size of the chosen row and of the head, and the film as it opens, since the motion is new. That is some 4,000 tokens, and a repair adds its crop.
-**Bad, by waste**: ten states at two widths and on two papers, one image each. Most show the same plate again, and what is wrong in it was plain in the first of the 40.
-**Bad, by thrift**: the ten states on one small sheet, and the word "good". The bar that ends half a row too early is on it, and nobody can see it.
 
 ## Judge an image
 
@@ -161,12 +157,9 @@ Two good images hide what happened between them. Film from before the input unti
 | from an input to the frame that shows it | the time that `window-feel` gives, at the median and at the slowest | a later one misses the next picture of the display |
 | between two frames that move | 8.3 ms, and none above 16.7 ms | above it a picture is shown twice, and the eye sees a stop |
 | rows of one step | the same in 95 of 100 steps, never more than twice the usual | the eye follows a line only when it knows where the next one lands |
-| movement after the last input | one frame | more is a queue, and the text goes on without the hand |
 | frames that change nothing | none | each one costs a whole step and takes the time of a real one |
 | rows written | those of the text, none of the head, the side or the input | what is written again can flicker |
 
-- First look at how far the text went. A scroll that stands at its end gives perfect times.
-- Take the times of a short and a long session side by side. When the long one is slower, something runs over the whole past at each step.
 - A display of 60 Hz hides half of this, and a busy machine makes it worse. Say which display and which load, and do the slow case twice before you name a cause.
 - A synced frame, mode 2026, shows whole or not at all, so it prevents a torn picture and makes nothing faster.
 
@@ -176,7 +169,6 @@ Two good images hide what happened between them. Film from before the input unti
 2. Before each step write what he expects to happen. What surprised you is a fault, also when it worked.
 3. Count the steps and the seconds in which nothing changed on the screen. Take one step out.
 4. Give it to an agent that has never seen the window, with the goal alone. Where it stops to think, the window did not say enough. After each round one with a high effort does real work in several talks, until it names no fault of look or motion and each is at least as good as in opencode.
-5. Give two verdicts: is it right, and is it good? What works with friction is a fault.
 
 ## Leave the path
 
@@ -194,14 +186,13 @@ One act that works alone proves nothing on two together. Keep each walk that bro
 
 ## Beside others
 
-Put the same moment of another program beside yours. The comparison has fifteen named moments at least, each of several steps: the first screen, a long answer, six commands at once, a question, a failure, the changes of a file, the list of commands, a picker, the settings, an image, the input, a view that a kit adds, the history, a completion, and a session on another machine. For each one the two best images of the others are kept, and ours must beat both.
+Put the same moment of another program beside yours: the first screen, a long answer, six commands at once, a question, a failure, a change, the list of commands, a picker, the settings, an image, the input, a view of a kit, the history, a completion, a session elsewhere. Ours must beat the two best images of the others.
 
-- **Who is in it.** The programs of a terminal: opencode 2 first, for its greys, its calm, its finish and its light on what works, then Crush for how much air stands between things, Claude Code for how it shows work and asks, Codex for its narrow form, Pi for commands and their output. The best graphical programs for agents, such as Codex, T3 Code and Qoder, with captures of their own at the same moments. And two older windows of furb, whose images stand where `crates/furb-window/widgets/AGENTS.local.md` says, each view of ours beside its own. The first is a measure for its finish alone, its small motions, answers and details: it was too complicated and is no model as a whole. The one before this, brought up to date, was pretty: each view of ours is plainly better than its own, also where that one was at its best.
-- **The input** stands beside those of opencode, Claude Code, Codex and Cursor too, at rest, with a long draft, with chips and with a list open: it wins each pair.
-- **Before you draw a view**, map what the best graphical program for the same act can do, such as Figma or those above for several providers, settings, sessions and a review. Go through its acts, and say for each whether the window has it and answers as well. "It is only a terminal" excuses a poorer one only after a try that failed. Take the level and never the look.
-- **The small motions of the first window** stand on a list, each motion and each answer to the pointer with a film of it. The new window has each one as good or better, or the list says why not.
-- **Compare what a terminal showed and never a drawing.** An image counts when a real terminal drew the real program at work, at the size, font and moment of ours. A dump of text, or an image that our own code draws from cells as `beside` does, only says where to look. One flow of ours and one of each other program is also played live in the terminal in which people here work: its keys, its mouse and its look. For what moves, such as a scroll, a reply that streams, a menu that opens, a spinner or a new size, take frames of both with their times. `xtask/check/real.py OUT furb opencode claude pi STEP...` gives both: a real Ghostty shows each program at work, with an image or a film of the steps that you name.
-- **Nothing of it reaches the person at that machine.** No test, capture or try brings a window to the front or takes his keyboard or his pointer, not for a moment, and none opens a heap of windows. The first start of `real.py` takes the front for a moment, so it refuses until nobody touched the machine for five minutes: leave its one window open for the next run.
+- **Who is in it.** opencode 2 for its greys, its calm, its finish and its light on what works, a measure of finish and no model as a whole. Crush for its air, Claude Code for how it shows work and asks, Codex for its narrow form, Pi for commands and their output. The best graphical programs for agents at the same moments. And two older windows of furb, whose images stand where `crates/furb-window/widgets/AGENTS.local.md` says: each view of ours is plainly better than theirs, each small motion too.
+- **The input** is judged at rest, with a long draft, with chips and with a list open.
+- **Before you draw a view**, go through the acts of the best graphical program for it, and say for each whether the window has it and answers as well. "It is only a terminal" excuses a poorer one only after a try that failed.
+- **Compare what a terminal showed and never a drawing.** `xtask/check/real.py OUT furb opencode claude pi STEP...` shows each program at work in a real Ghostty, with an image or a film of the steps that you name. What our own code draws from cells, as `beside` does, only says where to look.
+- **Nothing of it reaches the person at that machine.** No test or capture brings a window to the front or takes his keyboard or pointer. The first start of `real.py` takes the front for a moment, so it refuses until nobody touched the machine for five minutes: leave its one window open for the next run.
 
 Open each pair at full size. For each say who wins, by which detail, and what you do about it.
 
@@ -213,4 +204,4 @@ Open each pair at full size. For each say who wins, by which detail, and what yo
 - You saw the fault once with the same steps before the repair. A window that froze before a person is kept open, and a `sample` of it is read before anybody ends it. Else the steps may never have reached it.
 - What a script cannot show, such as the feel of a real mouse and the font of a real terminal, you tried once in one, or you say that nobody did.
 - `xtask/check/window.py` holds what a rule can hold. A new rule that a program can count goes there and not into a text.
-- Only the owner accepts how it looks, on images of a real session. A part that he likes or uses changes or goes only after he saw it before and after, in the window where he works. While he is away the change can land, with its pair of images and the way back on the list that he reads first. Show him what passed, whole and in few images, and never a thing that he must repair for you. Then open the newest furb for him in a pane, on his own session and with no command to type, so that he tries it with his own hands. Look at that very window first: he is called only once a capture of it shows the new thing, so it never opens empty, old or half done.
+- Only the owner accepts how it looks, on images of a real session. While he is away the change can land, with its pair of images and the way back on the list that he reads first. Show him what passed, whole and in few images. Then open the newest furb for him in a pane, on his own session, and look at that very window before you call him.

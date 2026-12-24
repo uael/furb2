@@ -73,7 +73,9 @@ def parts():
   those += [(m[1], turns[m.end():after.start() if after else len(turns)].rstrip("\n"), kind_of(m[1].rstrip("0123456789"))) for m, after in zip(marks, [*marks[1:], None])]
   rate = rates.get(view.agent, 3.6)
   came_in.parts = [types.SimpleNamespace(at=n, name=name, said=said, kind=kind, tokens=(len(said) + len(name) + 8) / rate, title=part_title(name), look=looks_as(name, kind)) for n, (name, said, kind) in enumerate(those) if said]
-  for n, p in enumerate(came_in.parts): p.at = n
+  whole = sum(p.tokens for p in came_in.parts) if not (view.read or {}).get("upto") else 0
+  scale = filled(view.agent)[0] / whole if whole else 1  # all the parts together are what the panel says of them
+  for n, p in enumerate(came_in.parts): p.at = n; p.tokens *= scale or 1
   return came_in.parts
 
 def part_title(name):
