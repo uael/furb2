@@ -1,4 +1,4 @@
-"""land.py 'TITLE' PATH... | 'TITLE' --over FOLDER | BRANCH... | --after | --look [BRANCH...]: the one way into main. With a title it commits these paths of the main folder as they stand at this moment and lands them, and nothing else that is open there: so all who write share that folder. Of `src/a.rs:12-20` it takes only the open changes at these lines, while another has open lines there. With --over it lands the files of a folder of yours, each at its path: merged into main of now by three ways, and the open lines of others in those files stay. It merges the branches in a tree of its own, builds them there and moves main. The oldest that waits takes along all that wait behind it, with one build. A landing waits for no check but the look at its names beside the build, which refuses a name or a call that is wrong and was right on main, and names each open branch that it put in conflict.
+"""land.py 'TITLE' PATH... | 'TITLE' --over FOLDER | BRANCH... | --after | --look [BRANCH...]: the one way into main. With a title it commits these paths of the main folder as they stand at this moment and lands them, and nothing else that is open there: so all who write share that folder. Of `src/a.rs:12-20` it takes only the open changes at these lines, while another has open lines there. With --over it lands the files of a folder of yours, each at its path: merged into main of now by three ways, and the open lines of others in those files stay. It merges the branches in a tree of its own, builds them there, or takes the furb that a try built of the same Rust in the last hour, and moves main. The oldest that waits takes along all that wait behind it, with one build. A landing waits for no check but the look at its names beside the build, which refuses a name or a call that is wrong and was right on main, and names each open branch that it put in conflict.
 
 The program that it built is then target/ready/furb of the main folder: the newest that lives, and whole at each moment. A conflict or a build that fails moves nothing, and says where. When its daemon, its window or
 an answer does not come (xtask/check/lives.py), or its window is slower on the session of this folder than the one before (xtask/check/judged.py), main has moved and target/ready stays on the build of before: it says so with the fault and its owner, and exits 1.
@@ -15,7 +15,7 @@ import atexit, collections, faulthandler, fcntl, filecmp, json, os, pathlib, re,
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
 import lines, parts
-from after import file, programs
+from after import below, file, listed, programs
 os.environ["FURB_FIRST"] = "1"  # all others wait for a landing, so it and what it starts do not stand behind the checks: at a load of 260 each call of git took half as long again there
 from kills import TMP
 
@@ -176,11 +176,7 @@ def ends():
     print(f"{time.strftime('%F %T')} this landing {UNTIL[1]}, so it ended and the next one goes on. What it built stays, so land again. It stood at:", file=note, flush=True)
     faulthandler.dump_traceback(note)
     note.seek(began); print(note.read(), flush=True)
-  try: rows = [[*map(int, row.split())] for row in subprocess.run(["ps", "-axo", "pid=,ppid="], capture_output=True, text=True, timeout=20).stdout.splitlines()]
-  except subprocess.TimeoutExpired: rows = []
-  mine = [os.getpid()]
-  for parent in mine: mine += [pid for pid, of in rows if of == parent]
-  for pid in mine[1:]:
+  for pid in below(listed(), {os.getpid()}) - {os.getpid()}:
     try: os.kill(pid, 15)  # git takes its lock away at this one
     except ProcessLookupError: pass
   os._exit(1)
@@ -277,10 +273,23 @@ def misnamed():
     return "\n".join(row for row in after if left[bare(row)] < 0)
   return new
 
+PROGRAM = [TREE / "target/release/furb"]  # what goes to target/ready with the texts
+
+def tried():
+  """The furb of this very Rust that a try built in the last hour, or None. The second build of the same files was 147 of the 180 s of a landing. A Cargo.lock that is not as cargo writes it gets its build, which says so."""
+  one, own = parts.shelved(TREE), TREE / "target/furb-tried"
+  try: os.utime(one)  # so nobody takes it away as an old one meanwhile
+  except FileNotFoundError: return None
+  if ran("cargo", "metadata", "-q", "--locked", "--offline", "--format-version", "1")[0]: return None
+  own.unlink(missing_ok=True); parts.cloned(one, own)
+  return own
+
 def built(names=None):
   """What is wrong with the tree of the landings: its build, or a name that main has right. names is a look at these names that began already."""
   names = names or misnamed()
-  code, out = (0, "") if LANE == "text" else ran("nice", "-n", "5", "cargo", "build", "-q", "--locked", "-j", "8", "--workspace", "--release")
+  took = None if LANE == "text" else tried()
+  PROGRAM[:] = [took or TREE / "target/release/furb"]
+  code, out = (0, "") if LANE == "text" or took else ran("nice", "-n", "5", "cargo", "build", "-q", "--locked", "-j", "8", "--workspace", "--release")
   if code and "--locked" in out: return "nothing moved: Cargo.lock is not as cargo writes it for these crates. `cargo check` writes it: land it with them"
   if code: return f"nothing moved: it does not build\n{out.strip()[-6000:]}"
   return f"nothing moved: these names or calls are wrong, and on main they are not. `cargo xtask check names` tells them too\n{wrong[:3000]}" if (wrong := names()) else ""
@@ -346,7 +355,7 @@ def land(branches, own="", draft=""):
   if mine: must("git", "reset", "-q", now, "--", *mine, at=ROOT)  # the files stand there already, and what came into them since stays open
   must("git", "merge", "-q", "--ff-only", now, at=ROOT)
   step("main moves"); MOVED[:] = before[:9], now[:9], [round((time.time_ns() - int(one.stem.split("-")[0])) / 1e9, 1) for one, *_ in went] or [round((time.time_ns() - BEGAN) / 1e9, 1)]
-  program = newest(ready, builds) if LANE == "text" else TREE / "target/release/furb"
+  program = newest(ready, builds) if LANE == "text" else PROGRAM[0]
   for tree_, branch in re.findall(r"(?m)^worktree (.*)\nHEAD .*\nbranch refs/heads/(.*)", must("git", "worktree", "list", "--porcelain", at=ROOT)):
     if branch in branches and ran("git", "merge", "-q", "--ff-only", "main", at=tree_)[0]: print(f"{tree_} keeps the main of before: commit there what is open, then git merge main")
   moves.close()

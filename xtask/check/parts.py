@@ -5,9 +5,17 @@
 # requires-python = ">=3.9"
 # [tool.furb]  # no check: land.py and `cargo xtask try` call it, and tries.py proves it
 # ///
-import collections, ctypes, os, pathlib, re, subprocess, sys, tempfile
+import collections, ctypes, hashlib, os, pathlib, re, subprocess, sys, tempfile
 
 RUST = ["crates/*.rs", "crates/*.sql", "crates/*/Cargo.toml", "crates/furb-agent/interpreter/renew.py", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo"]  # all that a build of furb reads, also the texts that a crate takes by include_str!
+
+def shelved(tree):
+  """Where the furb of the Rust in this working copy lies for an hour once a try built it, whether that Rust is committed or open there: so a landing finds what the try before it built."""
+  names, same = subprocess.run(["git", "ls-files", "-coz", "--exclude-standard", "--", *RUST], cwd=tree, check=True, stdout=subprocess.PIPE).stdout.split(b"\0")[:-1], hashlib.sha256()
+  for name in sorted({*names}):
+    path = os.path.join(os.fsencode(tree), name)
+    if os.path.isfile(path): text = pathlib.Path(os.fsdecode(path)).read_bytes(); same.update(b"%s %d\n" % (name, len(text)) + text)
+  return pathlib.Path(tree).parent / "furbs" / same.hexdigest()[:16]
 
 def cloned(folder, to):
   """A copy of a folder, which takes room on the disk only where one of the two changes. macOS makes it by one call: `cp -Rc` makes one for each file, and took over 3 minutes for a target of 134,000."""

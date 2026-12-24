@@ -29,7 +29,7 @@ It finds by itself which furb the command plays: the newest that landed, or one 
 A copy is a folder try<n> of its own that the next call takes again, so a build after an edit takes seconds. Each call makes it anew from main and your files as they stand then: no work lives in it, and one that rests for hours goes.
 It gives the exit code of the command, and 124 when that did not end in 60 s: then it is stopped with all that it started, and a program in Python says where it stood. Split it, or name fewer cases.
 One that builds by cargo itself has 300 s more. Only a check whose head says `when = "asked"` has no bound, as one that asks a real model. What a command leaves at work in the copy ends with it."""
-import argparse, concurrent.futures, contextlib, faulthandler, fcntl, hashlib, itertools, os, pathlib, re, shlex, shutil, subprocess, sys, tempfile, time
+import argparse, concurrent.futures, contextlib, faulthandler, fcntl, itertools, os, pathlib, re, shlex, shutil, subprocess, sys, tempfile, time
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "xtask/check"))
 import after, parts
@@ -156,9 +156,7 @@ def cargoes(command):
 
 def built(to, env, main, landed):
   """The furb of the Rust in this copy, with its planted faults. The first copy that holds this Rust builds it, and each other one waits for that and takes it: one of five builds was of a Rust that had been built already."""
-  same = git("ls-files", "-s", "--", *parts.RUST, at=to) + git("diff", "HEAD", "--", *parts.RUST, at=to)
-  shelf = to.parent / "furbs"; shelf.mkdir(exist_ok=True)
-  one = shelf / hashlib.sha256(same.encode()).hexdigest()[:16]
+  one = parts.shelved(to); shelf = one.parent; shelf.mkdir(exist_ok=True)
   own = to / "target/tried" / one.name / "furb"  # in the tree of the copy, as if it was built there
   with open(f"{one}.lock", "a+") as mine:
     fcntl.flock(mine, fcntl.LOCK_EX)

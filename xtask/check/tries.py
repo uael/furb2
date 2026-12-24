@@ -151,7 +151,7 @@ PLANTS = [  # what is broken in the program, the law that sees it, and the part 
   ("the exit code", ends, "return max(codes, key=abs)", "return 0"),
   ("the copy of the same files", pair, "mark(one).read_text() != key", "False"),
   ("one Rust is built twice", once, "fcntl.flock(mine, fcntl.LOCK_EX)", "pass"),
-  ("a planted fault in the Rust", once, ' + git("diff", "HEAD", "--", *parts.RUST, at=to)', ""),
+  ("a planted fault in the Rust", once, 'same.update(b"%s %d\\n" % (name, len(text)) + text)', "same.update(name)"),
   ("what a planted fault leaves unused", once, "if given.plant: os.environ", "if []: os.environ"),
   ("a text of a crate", once, '"crates/*.sql", ', ""),
   ("goes on, or nobody is told", slow, "MOST + BUILD * cargoes(command)", "MOST + BUILD"),
