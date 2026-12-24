@@ -470,10 +470,10 @@ def paused(w):
 
 def versions(w):
   """The list of models says which version a name stands for and how much it reads, a pattern opens to its models as he types, and the room says once when a name stands for another version."""
-  w.until("to main +script"); w.type("/model "); w.until("script +script-1-0, reads 1M +it answers now")
-  w.type("local"); w.until("local/qwen3:8b +reads 33k.*Ollama on this machine")  # a few stand there by themselves, with no row for the pattern
+  w.until("to main +script"); w.type("/model "); w.until("script +script-1-0, 1M context +in use")
+  w.type("local"); w.until("local/qwen3:8b +33k context.*Ollama on this machine")  # a few stand there by themselves, with no row for the pattern
   w.type("\x15/model shut"); w.until("shut/ +not ready +enter runs /mended +no key"); w.type("\r"); w.until("the way to a key is open"); assert "/model" not in w.text(), "a model that cannot answer is taken"
-  w.type("/model many"); w.until("many/ +240 models"); w.type("/son"); w.until("many/maker0/sonnet-0 +reads 200k"); w.until("1 of 120")
+  w.type("/model many"); w.until("many/ +240 models"); w.type("/son"); w.until("many/maker0/sonnet-0 +200k context"); w.until("1 of 120")
   assert "coder" not in w.text(), "a model that does not fit is offered"
   w.type("\x15go\r"); w.until("heard one"); assert "from here on" not in w.text(), "the first version is told as a change"
   w.type("/model many/maker0/sonnet-0\r"); w.until("to main +many/maker0/sonnet-0"); w.type("go\r"); w.until("heard two"); assert "from here on" not in w.text(), "another model is told as another version"

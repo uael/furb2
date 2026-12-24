@@ -705,7 +705,8 @@ NOW = {"ran": "runs", "read": "reads", "looked for": "looks for", "asked": "asks
 @functools.lru_cache(2000)
 def tool(run):
   """What a command is, in one or two words: its program, and the part of it that says what it does."""
-  words_ = [w for w in re.split(r"\s+|[;|&]+", bare(run)[:300]) if w and not re.match(r"-|\w+=|[({]$", w)]
+  run_ = re.sub(r"(?s)^\s*(?:(?:for|while|until)\b.*?[\s;]do|if\b.*?[\s;]then)\s", "", bare(run)[:600])  # what a loop does says more than that there is one
+  words_ = [w for w in re.split(r"\s+|[;|&]+", run_[:300]) if w and not re.match(r"-|\w+=|[({]$", w)]
   while len(words_) > 1 and re.fullmatch(r"python[\d.]*|uv|run|sh|bash|exec|nice|time|env|timeout|\d+[sm]?", words_[0].rpartition("/")[2]): words_.pop(0)
   first = (words_ or [str(run)])[0].strip("\"'()").rpartition("/")[2]
   return f"{first} {words_[1]}" if len(words_) > 1 and first in ("git", "gh", "cargo", "npm", "pnpm", "yarn", "bun", "make", "docker", "kubectl", "brew", "go", "furb") and re.fullmatch(r"[a-z][\w:-]*", words_[1]) else first
@@ -720,7 +721,8 @@ def outcome(those):
   """What the last command of a program printed last, when that is short enough to say something at the end of its row."""
   last = next((b for b in reversed(those) if b.kind == "bash" and b.end is not None and not b.error and b.value and not b.value[0]), None)
   said = wrote(last)[1].strip() if last and those[-1].kind in ("bash", "read") else ""
-  return said if 0 < len(said) <= max(18, me.width // 4) and re.search(r"\w", said) else ""
+  if said == "OK" and (ran := re.search(r"\bRan (\d+ tests?)\b", str(last.value[1]))): said = f"{ran[1]} OK"
+  return said if 0 < len(said) <= max(18, me.width // 3) and re.search(r"\w", said) else ""
 
 def summed(those, bad, alone):
   """What a program did in words: how many of each call, and each file that it changed."""
@@ -768,7 +770,7 @@ def summed(those, bad, alone):
   if left and len(those) > 1: made.append((f"  {left} still run" + "s" * (left == 1), "accent"))
   if bad: made.append((f"  stopped at line {bad[0]}" if bad[0] else "  failed", "bad"))
   halted = [b for b in those if b.error == "stopped"]
-  if halted and not any(one[0].strip() in ("stopped", stopped_by(halted[-1])) for one in made): made.append((f"  {f'{len(halted)} ' * (len(those) > 1)}{stopped_by(halted[-1])}", "dim"))
+  if halted and not any(one[0].strip() in ("stopped", stopped_by(halted[-1])) for one in made): made.append((f"{f', {len(halted)} ' if len(those) > 1 else '  '}{stopped_by(halted[-1])}", "dim"))
   return made
 
 def label(a):
@@ -1165,7 +1167,7 @@ def touched_last():
   got = sorted((a.end, str(a.words[0]).removeprefix(me.folder.rstrip("/") + "/")) for a in calls.values() if a.kind == "write" and a.end is not None and not a.error)
   return [p for _, p in reversed(got) if p[:1] not in "/~." or p[:2] == "./"][:200]
 
-def reads(n): return f", reads {thousands(n)}" if n else ""
+def reads(n): return f", {thousands(n)} context" if n else ""
 
 HANDFUL = 12  # so many models of a pattern stand in the list by themselves, as those on his own machine: more come with his letters
 listing = types.SimpleNamespace(of=None, has=None, rows=[], asked=None, got=[])
@@ -1176,15 +1178,15 @@ def every_model():
   rows, seen = [], set()
   for m in sorted(of, key=lambda m: (m["name"] != has, not m["ready"], m["name"].endswith("*"))):
     name, whole, of_all = m["name"].rstrip("*"), m.get("has") or {}, m["name"].endswith("*")
-    now_, what = "it answers now" * (m["name"] == has), ", ".join((v + reads(n)) if v != name else reads(n)[2:] for v, n in whole.items())
+    now_, what = "in use" * (m["name"] == has), ", ".join((v + reads(n)) if v != name else reads(n)[2:] for v, n in whole.items())
     if of_all and m["ready"] and 0 < len(whole) <= HANDFUL:
-      rows += [(v, "", "   ".join(filter(None, [reads(n)[2:], m.get("who") or "", "it answers now" * (v == has)])) or "ready", False) for v, n in whole.items() if v not in seen]
+      rows += [(v, "", "   ".join(filter(None, [reads(n)[2:], m.get("who") or "", "in use" * (v == has)])) or "ready", False) for v, n in whole.items() if v not in seen]
       seen.update(whole); continue
     if of_all: what = f"{len(whole):,} model{'s' * (len(whole) > 1)}: type a part of a name" if whole else "any name that begins so"
     told = "   ".join(filter(None, [what, now_])) or "ready"
     rows.append((name, "" if of_all else " ".join(whole).lower(), told if m["ready"] else f"not ready   enter runs {way}   {m['why']}" if (way := show("mends", m)) else f"not ready: {m['why']}", False))
     seen.add(name)
-    if of_all and m["ready"]: rows += [(v, "", "   ".join(filter(None, [reads(n)[2:], "it answers now" * (v == has)])) or "ready", True) for v, n in whole.items() if v not in seen]
+    if of_all and m["ready"]: rows += [(v, "", "   ".join(filter(None, [reads(n)[2:], "in use" * (v == has)])) or "ready", True) for v, n in whole.items() if v not in seen]
   listing.of, listing.has, listing.rows, listing.asked = of, has, rows, None
   return rows
 
@@ -1325,6 +1327,7 @@ def standing():
     said = "".join(p[0] for p in pieces(says))
     if said.count(", ") > 1: said = f"waits for {said.count(', ') + 1} agents"  # a row of names is longer than the foot, and the list of agents has them
     return [("  ", ""), (short(said, 40).capitalize(), "dim"), (f" {seconds(int(me.now - at))}" if at else "", "faint")]
+  if rank == 3 and any(q.agent == view.agent for q in questions()): return [("  ", ""), ("Waiting for your answer", "warn")]
   if rank != 3 or says or not (got := ended_now()): return []
   if any("say" in p["line"] and (p["line"].get("to") or "main") == view.agent for p in state("sent").values()) or items and getattr(items[-1], "mine", False) and me.now - items[-1].at < 5: return []  # his new words are on their way, so nothing is done
   halted_, began, end = got
@@ -1696,7 +1699,7 @@ def _(which):
 @tip("fold")
 def _(which):
   a = shown_as(which)[0].call
-  return [(f"{when(a.at)}  written in {seconds(a.end - a.at)} by {a.words[0]}{", " * bool(version(a))}{version(a)}", "dim"), ("   press folds it, the second button does more", "faint")]
+  return [(f"{when(a.at)}  written in {seconds(a.end - a.at)} by {a.words[0]}{", " * bool(version(a))}{version(a)}", "dim"), ("   press folds it", "faint")]
 @tip("file")
 def _(where): return [(where if where[:1] in "/~" else f"{me.folder}/{where}", ""), ("   press opens it", "faint")]
 @tip("link")
