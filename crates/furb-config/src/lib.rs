@@ -7,7 +7,7 @@
 //! # From the files to an agent
 //!
 //! 1. [`Shipped`] says where furb, its home and the settings of the person stand.
-//! 2. [`Config::read`] reads each file of settings and each kit. A line that cannot be is told as wrong, and all others hold.
+//! 2. [`Config::read`] reads each file of settings and each kit. A line that cannot be is told as wrong and counts as not there.
 //! 3. [`Config::sources`] gives each text that an agent can run, and [`Config::parts`] what its model reads first.
 //! 4. [`Config::stale`] says when a file changed. [`Config::again`] then reads them anew, and [`Config::changes`] gives what is now another.
 //!
@@ -31,8 +31,8 @@
 //!   only set what the `kit.toml` of that kit declares.
 //! - [`Places`] of `furb-machine` says which folders a path can begin in: that of the session, the home of the person, and those of furb.
 //! - [`Outcome`] of `furb-machine` is a value, or why there is none, in words for who asked. A [`Fault`] says that furb itself cannot go on.
-//! - [`Known`] is what a session was told of its settings until now. It is empty for a new session. The caller keeps it, so that a wrong line
-//!   can fall back on it and [`Config::changes`] tells only what is new.
+//! - [`Known`] is what a session was told of its settings until now. It is empty for a new session. The caller keeps it, so that
+//!   [`Config::changes`] tells only what is new.
 
 pub use furb_machine::{Fault, Result};
 
@@ -97,8 +97,8 @@ pub struct Wish {
   pub place: String,
 }
 
-/// The value of each setting as the log of a session last said it, with the file and the line that gave it.
-pub type Known = BTreeMap<String, (Value, Option<(String, usize)>)>;
+/// The value of each setting as the log of a session last said it.
+pub type Known = BTreeMap<String, Value>;
 
 /// How a file stood when it was looked at. Two marks of one path that differ say that the file changed in between, with no need to read it.
 ///
@@ -158,19 +158,14 @@ pub fn names(pattern: &str, model: &str) -> bool { config::names(pattern, model)
 
 /// Reading and changing the settings.
 impl Config {
-  /// Reads all files. Where one says what cannot be, its last good value in `known` stays.
-  pub fn read(shipped: &Shipped, places: &Places, known: &Known) -> Self {
-    Self(config::Config::read(shipped.clone(), places.clone(), None, known))
+  /// Reads all files. One that is no TOML counts as empty.
+  pub fn read(shipped: &Shipped, places: &Places) -> Self {
+    Self(config::Config::read(shipped.clone(), places.clone(), None))
   }
 
-  /// Reads all files anew. A kit whose `kit.toml` is wrong now stays as it was in these settings.
+  /// Reads all files anew. One that is no TOML now, as in the middle of an edit, counts as it stood in these settings.
   #[must_use]
-  pub fn again(&self, known: &Known) -> Self { Self(self.0.again(known)) }
-
-  /// The same settings, once the home of furb holds the text of each file that is TOML now, for a session that begins while it is torn.
-  /// What cannot be written is told among what is wrong, and stops nothing.
-  #[must_use]
-  pub fn kept(self) -> Self { Self(self.0.kept()) }
+  pub fn again(&self) -> Self { Self(self.0.again()) }
 
   /// Whether a file or a folder changed since it was read.
   pub fn stale(&self) -> bool { self.0.stale() }

@@ -208,9 +208,7 @@ impl Host {
     if turned || self.running.stale() {
       let mut config = Arc::clone(config);
       if turned {
-        let none = Known::new();
-        let known = self.agents.get(MAIN).map_or(&none, |main| &main.known);
-        config = Arc::new(config.again(known).kept());
+        config = Arc::new(config.again());
         self.read += 1;
       }
       // While a file cannot be read, what runs goes on, and the next look reads them all again.

@@ -7,7 +7,7 @@ use crate::far::Far;
 use clap::{Args, CommandFactory as _, builder::NonEmptyStringValueParser, Parser, Subcommand, error::ErrorKind};
 use compio::{driver::ProactorBuilder, net::UnixListener, runtime::Runtime, time::{sleep, timeout}};
 use furb_agent::Interpreter;
-use furb_config::{Config, Known, Shipped, Wish, near};
+use furb_config::{Config, Shipped, Wish, near};
 use furb_machine::{Fault, Result, files::{Places, digest}, job};
 use furb_protocol::{Daemon, Site};
 use furb_session::{Build, Session};
@@ -105,7 +105,7 @@ impl Here {
 
   /// The settings of now, as one that looks at the files alone sees them.
   fn config(&self) -> Config {
-    Config::read(&self.shipped, &self.places(), &Known::new())
+    Config::read(&self.shipped, &self.places())
   }
 
   /// Change a setting in the file that `place` names, and say what changed.

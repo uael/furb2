@@ -55,10 +55,9 @@ struct Key {
   turned: Option<(Value, String)>,
 }
 
-/// Where a value stands. A later one wins. What a broken file of the person gave `Last` wins over the project, since it did then, and of the parts
-/// of his file that are for this folder the one with the longer path.
+/// Where a value stands. A later one wins, and of the parts of the file of the person that are for this folder the one with the longer path.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-enum Layer { Default, Mine, Project, Last, Part(usize), Own }
+enum Layer { Default, Mine, Project, Part(usize), Own }
 
 /// What a file says that cannot be, for one key or, with none, as a whole. Each other line of it holds.
 #[derive(Clone, Debug, Serialize)]
@@ -69,9 +68,6 @@ struct Wrong {
   why: String,
   /// Whether it is no mistake: a project names what this furb does not know, and a newer one may.
   unknown: bool,
-  /// The rank that the value would have.
-  #[serde(skip)]
-  rank: Layer,
 }
 
 #[derive(Clone, Debug)]
@@ -84,6 +80,8 @@ pub(crate) struct Config {
   wrong: Vec<Wrong>,
   /// Each file and folder that was read, as it stood before.
   stamps: Vec<Stamp>,
+  /// The last text of each file that was TOML. While one is torn, this counts.
+  whole: BTreeMap<PathBuf, String>,
   machine: String,
   /// The folder that this one is a worktree of. What the person set for that one counts here too.
   origin: Option<PathBuf>,
@@ -341,12 +339,12 @@ fn fits(kit: &Kit, name: &str, level: &str) -> Outcome<()> {
 
 /// Reading.
 impl Config {
-  /// Read all. `known` holds the last good values, which stay where a file says what cannot be, and `old` the kits, for the same.
-  pub(crate) fn read(shipped: Shipped, places: Places, old: Option<&Self>, known: &Known) -> Self {
+  /// Read all. While a file is torn it counts as it stood in `old`, and so does a kit.
+  pub(crate) fn read(shipped: Shipped, places: Places, old: Option<&Self>) -> Self {
     let (origin, machine) = (origin(&places.folder), machine(&places));
-    let mut all = Self { shipped, places, origin, keys: Vec::new(), kits: Vec::new(), wrong: Vec::new(), trust: Trust::default(), waits: BTreeMap::new(), leaving: Vec::new(), gone: Vec::new(), stamps: vec![(PathBuf::from(ZONE), stamp(Path::new(ZONE)))], machine };
-    let mine = all.parsed(&all.shipped.mine.clone(), Layer::Last);
-    all.trusted(mine.as_ref(), known);
+    let mut all = Self { shipped, places, origin, keys: Vec::new(), kits: Vec::new(), wrong: Vec::new(), trust: Trust::default(), waits: BTreeMap::new(), leaving: Vec::new(), gone: Vec::new(), whole: BTreeMap::new(), stamps: vec![(PathBuf::from(ZONE), stamp(Path::new(ZONE)))], machine };
+    let mine = all.parsed(&all.shipped.mine.clone(), old);
+    all.trusted(mine.as_ref());
     all.find(old);
     let model = "The model that answers in a session, such as \"opus\" or \"opus/high\"".to_owned();
     let order = "The kits that come before the others, such as when two of them answer for one model".to_owned();
@@ -361,20 +359,20 @@ impl Config {
     let each = core.chain([close]).chain(all.kits.iter().flat_map(|kit| kit.settings.clone()));
     all.keys = each.map(|one| Key { value: one.default.clone(), one, from: None, rank: Layer::Default, turned: None }).collect();
 
-    let shared = if all.counts() { all.parsed(&all.shared(), Layer::Project) } else { None };
-    let own = all.parsed(&all.shipped.own.clone(), Layer::Own);
+    let shared = if all.counts() { all.parsed(&all.shared(), old) } else { None };
+    let own = all.parsed(&all.shipped.own.clone(), old);
     let whole = [(&mine, Layer::Mine), (&shared, Layer::Project), (&own, Layer::Own)];
     let [of_mine, of_all, of_own] = whole.map(|(source, rank)| source.as_ref().map(|source| (source, source.doc.as_table() as &dyn TableLike, rank)));
     let mut tables: Vec<_> = of_mine.into_iter().chain(of_all).collect();
     if let Some((mine, all_parts)) = mine.as_ref().and_then(|mine| Some((mine, mine.doc.get("project")?.as_table_like()?))) {
       for (path, _) in all_parts.iter().filter(|(_, part)| !part.is_table_like()) {
-        all.refuse((mine.file.clone(), mine.line(all_parts, path), Layer::Part(0)), "project", format!("what counts in {path} alone is a table"));
+        all.refuse((mine.file.clone(), mine.line(all_parts, path)), "project", format!("what counts in {path} alone is a table"));
       }
       let mut here: Vec<_> = all_parts.iter().filter_map(|(path, part)| Some((all.covers(path)?, path, part.as_table_like()?))).collect();
       here.sort_by_key(|(near, ..)| *near);
       for (rank, (_, path, table)) in (0..).map(Layer::Part).zip(here) {
         if table.contains_key(TRUST) && !all.exact(path) {
-          all.refuse((mine.file.clone(), mine.line(table, TRUST), rank), TRUST, ELSEWHERE.to_owned());
+          all.refuse((mine.file.clone(), mine.line(table, TRUST)), TRUST, ELSEWHERE.to_owned());
         }
         tables.push((mine, table, rank));
       }
@@ -386,29 +384,12 @@ impl Config {
     if let (Some(from), Ok(one)) = (all.trust.from.clone(), all.setting(TRUST)) {
       all.give(one, all.trust.value(), (from, Layer::Part(0)));
     }
-    all.keep(old, known);
     if let Some((_, why)) = all.waits() {
-      all.refuse((all.places.short(&all.places.folder), 0, Layer::Default), TRUST, why);
+      all.refuse((all.places.short(&all.places.folder), 0), TRUST, why);
     }
     all.join();
     all.order();
     all
-  }
-
-  /// Give each wrong line the last good value that it had.
-  fn keep(&mut self, old: Option<&Self>, known: &Known) {
-    let shared = self.places.short(&self.shared());
-    // What another kit turned was never told as the value of its line, so these settings say it.
-    let turned = old.into_iter().flat_map(|old| &old.keys).filter(|key| key.turned.is_some()).map(|key| (&key.one.key, &key.value, &key.from));
-    for (name, value, from) in known.iter().map(|(name, (value, from))| (name, value, from)).chain(turned) {
-      let Some(from) = from.as_ref().filter(|from| name != TRUST && (from.0 != shared || self.counted())) else { continue };
-      let lost = self.wrong.iter().filter(|one| one.file == from.0 && (one.key.is_empty() || one.key == *name)).map(|one| one.rank).max();
-      // The value to which he said yes holds on while another one waits.
-      let lost = lost.or_else(|| (from.0 == shared && !self.counts()).then_some(Layer::Project));
-      if let Some(rank) = lost && let Ok(one) = self.setting(name) && one.fits(value).is_ok() {
-        self.give(one, value.clone(), (from.clone(), rank));
-      }
-    }
   }
 
   /// Put the kits in the order of the person, which is also that of the models that they name for each list.
@@ -425,8 +406,8 @@ impl Config {
     }
   }
 
-  pub(crate) fn again(&self, known: &Known) -> Self {
-    Self::read(self.shipped.clone(), self.places.clone(), Some(self), known)
+  pub(crate) fn again(&self) -> Self {
+    Self::read(self.shipped.clone(), self.places.clone(), Some(self))
   }
 
   fn long(&self, path: &str) -> PathBuf {
@@ -447,35 +428,33 @@ impl Config {
     self.places.folder.join(".furb/furb.toml")
   }
 
-  fn refuse(&mut self, (file, line, rank): (String, usize, Layer), key: &str, why: String) {
+  fn refuse(&mut self, (file, line): (String, usize), key: &str, why: String) {
     // What else was wrong in the last whole text of a torn file stands at other lines by now.
     if self.wrong.iter().any(|one| one.key.is_empty() && one.file == file) { return }
-    let newer = (rank == Layer::Project).then_some(key).and_then(|key| self.newer(key));
-    self.wrong.push(Wrong { file, line, key: key.to_owned(), unknown: newer.is_some(), why: newer.unwrap_or(why), rank });
+    let unknown = !["", TRUST].contains(&key) && file == self.places.short(&self.shared()) && self.key(key).is_none();
+    self.wrong.push(Wrong { file, line, key: key.to_owned(), why, unknown });
   }
 
-  /// What a file says, or nothing when it is absent or cannot be read, and then what is wrong names it.
-  fn parsed(&mut self, path: &Path, rank: Layer) -> Option<Source> {
+  /// What a file says, or nothing when it is absent. One that cannot be read counts as it stood in `old`, and what is wrong names it.
+  fn parsed(&mut self, path: &Path, old: Option<&Self>) -> Option<Source> {
     self.stamps.push((path.to_owned(), stamp(path)));
     let file = self.places.short(path);
     let (line, why) = match fs::read_to_string(path) {
       Err(why) if why.kind() == io::ErrorKind::NotFound => return None,
       Err(why) => (0, why.to_string()),
       Ok(text) => match Document::parse(text.clone()) {
-        Ok(doc) => return Some(Source { file, doc }),
+        Ok(doc) => {
+          self.whole.insert(path.to_owned(), text);
+          return Some(Source { file, doc });
+        }
         Err(why) => torn(&text, &why),
       },
     };
-    let why = if line == 0 { why } else { format!("this is no TOML, so all that this file gave before stays: {why}") };
-    self.refuse((file.clone(), line, rank), "", why);
-    // A session that begins now knows no older value, so the last whole text of the file says them.
-    let whole = fs::read_to_string(self.whole(path)).ok()?;
+    let why = if line == 0 { why } else { format!("this is no TOML, so until it is one the settings that this session read there before hold: {why}") };
+    self.refuse((file.clone(), line), "", why);
+    let whole = old?.whole.get(path)?.clone();
+    self.whole.insert(path.to_owned(), whole.clone());
     Some(Source { file, doc: Document::parse(whole).ok()? })
-  }
-
-  /// Where furb keeps the last text of a file of settings that was TOML.
-  fn whole(&self, path: &Path) -> PathBuf {
-    self.shipped.home.join("whole").join(files::digest(path.as_os_str().as_encoded_bytes()))
   }
 
   /// Find each kit. One whose `kit.toml` is wrong stays as it was.
@@ -491,7 +470,7 @@ impl Config {
       let lost = !before.is_empty() && place == self.shipped.root.join("kits");
       let all = match fs::read_dir(&place) {
         Err(why) if lost || why.kind() != io::ErrorKind::NotFound => {
-          self.refuse((self.places.short(&place), 0, Layer::Default), "", format!("no kit in it can be found, so those of before stay: {why}"));
+          self.refuse((self.places.short(&place), 0), "", format!("no kit in it can be found, so those of before stay: {why}"));
           for kit in &before {
             kits.entry(kit.name.clone()).or_insert_with(|| (*kit).clone());
           }
@@ -507,10 +486,10 @@ impl Config {
           continue;
         }
         let of = |source: &Source| Kit::of(&name, &folder, source.doc.as_item());
-        let read = self.parsed(&path, Layer::Default).map(|source| of(&source).map_err(|why| (source.file, why)));
+        let read = self.parsed(&path, old).map(|source| of(&source).map_err(|why| (source.file, why)));
         let kit = match read {
           Some(Ok(kit)) => Some(kit),
-          Some(Err((file, why))) => { self.refuse((file, 1, Layer::Default), "", why); None }
+          Some(Err((file, why))) => { self.refuse((file, 1), "", why); None }
           None => None,
         };
         let kit = kit.or_else(|| old.filter(|_| path.exists())?.kits.iter().find(|kit| kit.folder == folder).cloned());
@@ -518,15 +497,15 @@ impl Config {
         if kit.is_none() && path.exists() && let Some(last) = self.wrong.last_mut() {
           last.why = format!("{}. The kit {name} is left out until then", last.why);
         } else if kit.is_none() && !lost && code.exists() {
-          self.refuse((self.places.short(&path), 0, Layer::Default), "", format!("it is not there, so {name} is no kit yet. A line such as `about = \"What it gives\"` makes it one"));
+          self.refuse((self.places.short(&path), 0), "", format!("it is not there, so {name} is no kit yet. A line such as `about = \"What it gives\"` makes it one"));
         }
         if let Some(kit) = &kit && kit.program.is_empty() && ["agent.py", "window.py", "skills"].iter().all(|one| !folder.join(one).exists()) {
           self.stamps.push((code.clone(), stamp(&code)));
-          self.refuse((self.places.short(&code), 0, Layer::Default), "", format!("it is not there, so the kit {name} does nothing until it is"));
+          self.refuse((self.places.short(&code), 0), "", format!("it is not there, so the kit {name} does nothing until it is"));
         }
         if kit.is_some() && let Err(why) = fs::read_to_string(&code) && why.kind() != io::ErrorKind::NotFound {
           self.stamps.push((code.clone(), stamp(&code)));
-          self.refuse((self.places.short(&code), 0, Layer::Default), "", format!("the kit {name} is left out until this file can be read: {why}"));
+          self.refuse((self.places.short(&code), 0), "", format!("the kit {name} is left out until this file can be read: {why}"));
           continue;
         }
         kits.extend(kit.map(|kit| (name, kit)));
@@ -559,7 +538,7 @@ impl Config {
     }
     gone.extend(old.gone.iter().filter(|(name, path)| !kits.contains_key(name) && path.starts_with(place) && !path.exists()).cloned());
     for (name, path) in &gone {
-      self.refuse((self.places.short(path), 0, Layer::Default), "", format!("it is gone, so the kit {name} is off. It comes back with this file"));
+      self.refuse((self.places.short(path), 0), "", format!("it is gone, so the kit {name} is off. It comes back with this file"));
     }
     self.gone = gone;
   }
@@ -579,14 +558,14 @@ impl Config {
       if key == TRUST {
         // His parts are read before all else, and tell there what is wrong.
         if !matches!(rank, Layer::Part(_)) {
-          self.refuse((source.file.clone(), line, rank), TRUST, ELSEWHERE.to_owned());
+          self.refuse((source.file.clone(), line), TRUST, ELSEWHERE.to_owned());
         }
         continue;
       }
       let fits = |one: Setting| value.and_then(|value| one.fits(&value).map(|()| (one, value)));
       match self.setting(&key).and_then(fits) {
         Ok((one, value)) => self.give(one, value, ((source.file.clone(), line), rank)),
-        Err(why) => self.refuse((source.file.clone(), line, rank), &key, why),
+        Err(why) => self.refuse((source.file.clone(), line), &key, why),
       }
     }
   }
@@ -606,7 +585,7 @@ impl Config {
       let state = if self.kit(need).is_some() { "off" } else { "not there" };
       if self.runs(name) && self.kit(need).is_none() && let Some(kit) = self.kit(name) {
         let file = self.places.short(&kit.folder.join("kit.toml"));
-        self.refuse((file, 1, Layer::Default), "", format!("the kit {name} is off, since it needs {need}, which is not there. It comes once {need} does, and `kits.{name}.on = false` ends this line"));
+        self.refuse((file, 1), "", format!("the kit {name} is off, since it needs {need}, which is not there. It comes once {need} does, and `kits.{name}.on = false` ends this line"));
       }
       self.turn(name, false, format!("off, since it needs {need}, which is {state}"));
       off.insert(name);
@@ -696,15 +675,8 @@ impl Config {
   fn unknown(&self, key: &str) -> String {
     match self.waiting(key) {
       Some(name) => format!("the kit {name} came with this folder, and is as if it were not there until a person says yes to it: he types /config trust yes himself"),
-      None => self.unnamed(key, ["", ""]),
+      None => self.unnamed(key),
     }
-  }
-
-  /// Why a key of the project counts for nothing, when a newer furb can know it. What begins the name of a setting is a table and holds no value.
-  fn newer(&self, key: &str) -> Option<String> {
-    let begins = |one: &Key| one.one.key.strip_prefix(key).is_some_and(|rest| rest.is_empty() || rest.starts_with('.'));
-    let new = !["", "project"].contains(&key) && self.waiting(key).is_none() && !self.keys.iter().any(begins);
-    new.then(|| self.unnamed(key, [" of this furb", ", and a newer one may"]))
   }
 
   /// The kit of a key, when it waits for a yes.
@@ -712,10 +684,10 @@ impl Config {
     kit_of(key).filter(|name| !self.counts() && self.kit(name).is_none() && self.places.folder.join(".furb/kits").join(name).exists())
   }
 
-  fn unnamed(&self, key: &str, [here, more]: [&str; 2]) -> String {
+  fn unnamed(&self, key: &str) -> String {
     match kit_of(key).filter(|name| self.kit(name).is_none()) {
-      Some(name) => format!("no kit{here} has the name {name}{more}{}", near(name, self.kits.iter().map(|kit| kit.name.as_str()))),
-      None => format!("no setting{here} has the name {key}{more}{}", near(key, self.keys.iter().map(|one| one.one.key.as_str()))),
+      Some(name) => format!("no kit has the name {name}{}", near(name, self.kits.iter().map(|kit| kit.name.as_str()))),
+      None => format!("no setting has the name {key}{}", near(key, self.keys.iter().map(|one| one.one.key.as_str()))),
     }
   }
 
@@ -859,7 +831,7 @@ impl Config {
   pub(crate) fn changes(&self, known: &mut Known) -> Vec<(String, Value)> {
     let mut changes = Vec::new();
     let machine = Value::from(self.machine.as_str());
-    let was = known.insert("machine".to_owned(), (machine.clone(), None)).map_or(Value::Null, |(was, _)| was);
+    let was = known.insert("machine".to_owned(), machine.clone()).unwrap_or_default();
     if was != machine {
       changes.push(("machine".to_owned(), json!(["set", "machine", machine, was, null, null])));
     }
@@ -867,10 +839,8 @@ impl Config {
       // What another kit made of it is no value of that line.
       let real = (one.key == "model").then(|| json!(self.model()));
       let (value, from) = (real.as_ref().unwrap_or_else(|| key.holds()), from.as_ref().filter(|_| key.turned.is_none()));
-      let (was, old) = known.insert(one.key.clone(), (value.clone(), from.cloned())).unzip();
-      let was = was.unwrap_or_else(|| one.default.clone());
-      // One that moved to another file is told too, since that file can break before the next start.
-      if was != *value || old.flatten().zip(from).is_some_and(|(old, from)| old.0 != from.0) {
+      let was = known.insert(one.key.clone(), value.clone()).unwrap_or_else(|| one.default.clone());
+      if was != *value {
         let (file, line) = from.cloned().unzip();
         changes.push((one.key.clone(), json!(["set", one.key, value, was, file, line])));
       }
@@ -897,19 +867,6 @@ impl Config {
         "fields": fields, "with": with, "why": turned.as_ref().map(|(_, why)| why)})
     });
     json!({"keys": keys.collect::<Vec<_>>(), "wrong": self.wrong, "waits": self.waits})
-  }
-
-  /// Keep the text of each file that is TOML now, for a session that begins while it is torn. A loss is told and stops nothing.
-  pub(crate) fn kept(mut self) -> Self {
-    for path in [self.shipped.mine.clone(), self.shared()] {
-      let (whole, Ok(text)) = (self.whole(&path), fs::read_to_string(&path)) else { continue };
-      if Document::parse(text.as_str()).is_err() || fs::read_to_string(&whole).is_ok_and(|old| old == text) { continue }
-      let made = whole.parent().map_or(Ok(()), fs::create_dir_all);
-      if let Err(why) = made.and_then(|()| files::replace(&whole, text.as_bytes())) {
-        self.refuse((self.places.short(&whole), 0, Layer::Default), "", why.to_string());
-      }
-    }
-    self
   }
 
   /// Each setting for a person, or one of them, and what is wrong, a line for each.
@@ -942,7 +899,7 @@ impl Config {
 impl Config {
   /// What a person wants a setting to be, or why it cannot be that by the files as they are now. Nothing stands for the default.
   pub(crate) fn wants(&self, key: &str, said: &Value) -> Outcome<Option<Value>> {
-    self.judged(key, said).or_else(|why| if self.stale() { self.again(&Known::new()).judged(key, said) } else { Err(why) })
+    self.judged(key, said).or_else(|why| if self.stale() { self.again().judged(key, said) } else { Err(why) })
   }
 
   fn judged(&self, key: &str, said: &Value) -> Outcome<Option<Value>> {
@@ -971,7 +928,7 @@ impl Config {
       let lock = self.lock()?;
       self.accept_own()?;
       drop(lock);
-      return self.again(&Known::new()).place(asked);
+      return self.again().place(asked);
     }
     self.place(asked)
   }
@@ -1008,7 +965,7 @@ impl Config {
       self.accept_own()?;
     }
     drop(lock);
-    let new = self.again(&Known::new()).kept();
+    let new = self.again();
     let told = |one: Option<&Key>| one.map_or_else(String::new, |one| written(one.holds()));
     let source = new.key(key).and_then(Key::source).unwrap_or_else(|| "default".to_owned());
     Ok(format!("{key} was {} and is {} ({source})", told(self.key(key)), told(new.key(key))))

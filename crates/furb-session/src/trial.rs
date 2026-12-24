@@ -1,7 +1,7 @@
 //! trial: another text of furb, or of a kit, on what an agent lived, in a process of its own that only reads the session. It plays the
 //! past of the agent twice side by side, on the text of now and on the other one, with the answers that the log holds, so no model and no
 //! command runs. Then it gives the other text to the agent as it stands, and plays on.
-use crate::{Fault, Result, build::TEXTS, call::Call, home::Home, session::{known, snapshot}, work::opened};
+use crate::{Fault, Result, build::TEXTS, call::Call, home::Home, session::snapshot, work::opened};
 use compio::runtime::Runtime;
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
 use furb_config::{Config, Shipped, Texts, event};
@@ -306,7 +306,7 @@ async fn takes(agent: &Path, said: &[String], (snapshots, interpreter): (&Path, 
 #[expect(clippy::disallowed_methods, reason = "this process does nothing else, so no future waits for it")]
 pub(crate) fn fits(folder: &Path, places: &Places, shipped: &Shipped, interpreter: impl Fn() -> Result<Interpreter> + Sync) -> Result<bool> {
   let lives = lives(folder)?;
-  let config = Arc::new(Config::read(shipped, places, &known(&Log::look(&folder.join(MAIN).join("log"))?)?));
+  let config = Arc::new(Config::read(shipped, places));
   let share = async |first: usize| -> Result<bool> {
     let (instructions, sources, _) = config.sources()?;
     let texts = sources.into_iter().map(|one| (one.kit, one.text)).collect();

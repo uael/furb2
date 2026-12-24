@@ -13,7 +13,7 @@ use crate::{
   paths::{self, Found, Listed},
   people::{People, account},
   pool::Pool,
-  session::{setting, BORN, Session, Stand, Want, born_at, first, flows, known, named},
+  session::{setting, BORN, Session, Stand, Want, born_at, first, flows, named},
   work::{self, Done, Task, apart},
 };
 use compio::{net::{UnixListener, UnixStream}, time::{sleep, timeout}};
@@ -300,9 +300,9 @@ impl Host {
     if lost {
       Log::leave(&main)?;
     }
-    let read = || Log::open(&main).and_then(|log| Ok((known(&log)?, log.last()?.0 > 0)));
-    let (was, lived) = if Log::stands(&main) { mended(&main, read)? } else { (Known::new(), lost) };
-    let config = Arc::new(Config::read(&shipped, &places, &was).kept());
+    let read = || Log::open(&main).and_then(|log| Ok(log.last()?.0 > 0));
+    let lived = if Log::stands(&main) { mended(&main, read)? } else { lost };
+    let config = Arc::new(Config::read(&shipped, &places));
     let running = change::Running::new(&folder, &config, lived)?;
     let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config, texts: running.texts(), instructions: running.instructions.clone() });
     let people = People::new(folder.join("people.json"), account()?, &home.places.home, now())?;

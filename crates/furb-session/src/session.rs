@@ -287,8 +287,8 @@ fn tells(said: &str) -> bool {
 pub(crate) fn known(log: &Log) -> Result<Known> {
   let mut known = Known::new();
   for said in log.settings()? {
-    let (_, key, value, _, file, line): (String, String, Value, Value, Option<String>, Option<usize>) = serde_json::from_str(&said)?;
-    if value.is_null() { known.remove(&key) } else { known.insert(key, (value, file.zip(line))) };
+    let (_, key, value, ..): (String, String, Value, Value, Value, Value) = serde_json::from_str(&said)?;
+    if value.is_null() { known.remove(&key) } else { known.insert(key, value) };
   }
   Ok(known)
 }

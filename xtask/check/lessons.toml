@@ -440,10 +440,10 @@ held = [
   { law = "A kit of a project that is torn, lacks its code or a kit that it needs is named in one line with how it comes back, and the session opens.", case = "xtask/check/breaks.py broken" },
   { law = "A name such as `cheap` stands for the first model of a list that answers now, so an agent for small work never waits for a login that he does not have.", case = "xtask/check/breaks.py lists", at = "crates/furb-config", line = 'let first = list.find(|model| self.takes(model).is_ok_and(|kit| self.ready(kit, Some(model), ask)));', instead = 'let first = list.next();' },
   { law = "A wrong key or value names its file, its line and what fits.", case = "xtask/check/settings.py kits.greets.on" },
-  { law = "A file that is no TOML keeps the last good values, and says so.", at = "crates/furb-config", line = "this is no TOML, so all that this file gave before stays" },
-  { law = "What another kit makes of a setting never counts as what its line says, and a value that moves to another file is known there.", case = "xtask/check/breaks.py asked" },
+  { law = "A file that is no TOML, as in the middle of an edit, changes nothing in a session that runs, and says so.", at = "crates/furb-config", line = "this is no TOML, so until it is one the settings that this session read there before hold" },
+  { law = "What another kit makes of a setting never counts as what its line says.", case = "xtask/check/breaks.py asked" },
   { law = "New settings reach a kit with no restart.", case = "xtask/check/orders.py new settings do not reach a kit" },
-  { law = "A file with one error keeps its last good values in each session, also in a new one.", case = "xtask/check/settings.py who begins while the file is broken reads the last whole one" },
+  { law = "Who begins while a file of settings is torn has the defaults for it, and reads why.", case = "xtask/check/settings.py who begins while the file is broken has the defaults and reads why" },
   { law = "A value that cannot work is refused where it is written.", case = "xtask/check/settings.py kits.claude.keep" },
 ]
 

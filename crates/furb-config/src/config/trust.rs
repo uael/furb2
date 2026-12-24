@@ -1,7 +1,7 @@
 //! trust: what a folder brings counts only once the person said yes to it, as it was then. He says so in his own file, in the part for that very
 //! folder, so no file that somebody else wrote can say it for him.
-use super::{Config, Layer, Source, Wish, given, put, stamp};
-use crate::{Known, Stamp, TRUST};
+use super::{Config, Source, Wish, given, put, stamp};
+use crate::{Stamp, TRUST};
 use furb_machine::files::{self, Outcome};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -117,22 +117,16 @@ impl Config {
     part == self.places.folder || self.origin.as_ref() == Some(&part)
   }
 
-  /// Read what he said yes to, and what the kits handed over. While his file cannot be read, what `known` says of it stays.
-  pub(super) fn trusted(&mut self, mine: Option<&Source>, known: &Known) {
-    let file = self.places.short(&self.shipped.mine);
-    let mut lost = mine.is_none() && self.wrong.iter().any(|one| one.file == file);
+  /// Read what he said yes to, and what the kits handed over.
+  pub(super) fn trusted(&mut self, mine: Option<&Source>) {
     let parts = mine.and_then(|mine| Some((mine, mine.doc.get("project")?.as_table_like()?)));
     for (mine, (path, part)) in parts.into_iter().flat_map(|(mine, all)| all.iter().map(move |part| (mine, part))) {
       let Some(part) = part.as_table_like().filter(|part| part.contains_key(TRUST) && self.exact(path)) else { continue };
-      let from = (file.clone(), mine.line(part, TRUST));
+      let from = (mine.file.clone(), mine.line(part, TRUST));
       match given::<Vec<String>>(part.get(TRUST)) {
         Ok(said) => { self.trust.said.extend(said); self.trust.from = Some(from) }
-        Err(why) => { self.refuse((from.0, from.1, Layer::Project), TRUST, why); lost = true }
+        Err(why) => self.refuse(from, TRUST, why),
       }
-    }
-    if lost && let Some((Value::Array(said), Some(from))) = known.get(TRUST) && from.0 == file {
-      self.trust.said.extend(said.iter().filter_map(Value::as_str).map(str::to_owned));
-      self.trust.from = Some(from.clone());
     }
     let mut stamps = Vec::new();
     if let Some(one) = self.own(&mut stamps).filter(|one| !self.trust.takes(OWN, one)) {
@@ -162,16 +156,13 @@ impl Config {
   /// Whether the settings and the kits of the project count.
   pub(super) fn counts(&self) -> bool { !self.waits.contains_key(OWN) }
 
-  /// Whether what they gave before may stay while a change of them waits: he said yes to it once.
-  pub(super) fn counted(&self) -> bool { self.trust.said.iter().any(|one| one == ALL || one.rsplit_once(' ').is_some_and(|(name, _)| name == OWN)) }
-
   /// Find what the kits of this session handed over and nobody said yes to.
   fn found(&mut self) {
     let Some(path) = self.handed() else { return };
     self.stamps.push((path.clone(), stamp(&path)));
     match handed(&path) {
       Ok(all) => self.waits.extend(all.into_iter().filter(|(name, one)| !self.trust.takes(name, one))),
-      Err(why) => self.refuse((self.places.short(&path), 0, Layer::Default), "", why),
+      Err(why) => self.refuse((self.places.short(&path), 0), "", why),
     }
   }
 
@@ -258,7 +249,7 @@ impl Config {
       self.change(&self.shipped.mine, |doc| put(doc, &way(Some(self.here(doc)), TRUST), want.as_ref()))?;
     }
     drop(lock);
-    let new = self.again(&Known::new()).kept();
+    let new = self.again();
     let from = new.trust.from.as_ref().map_or_else(String::new, |(file, line)| format!(" ({file}:{line})"));
     let folder = self.places.short(&self.places.folder);
     let now = if new.trust.all() {
