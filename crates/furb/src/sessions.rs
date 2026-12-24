@@ -223,10 +223,10 @@ pub(crate) fn meant() -> Result<Here> {
     (true, []) => {}
     (true, _) => note(&format!("this goes to {ours}, the session of {place}. Others run there too, and furb --in <name> reaches one:\n{list}"))?,
     (false, []) => {
-      let lost: Vec<&One> = all.iter().filter(|one| one.folder.as_ref().is_some_and(|old| old.file_name() == here.site.folder.file_name() && !old.exists())).collect();
+      let gone: Vec<&One> = all.iter().filter(|one| one.folder.as_ref().is_some_and(|old| old.file_name() == here.site.folder.file_name() && !old.exists())).collect();
       note(&format!("{place} had no session, so {ours} begins"))?;
-      if !lost.is_empty() {
-        note(&format!("a session of a folder with the same name lost its place. `furb move <session>` in the folder where it stands now goes on with it:\n{}", told(&lost, &here.places())))?;
+      if !gone.is_empty() {
+        note(&format!("a session of a folder with the same name lost its place. `furb move <session>` in the folder where it stands now goes on with it:\n{}", told(&gone, &here.places())))?;
       }
     }
     (false, [one, ..]) => return Err(Fault(format!("{place} has no session of its own, and these run there:\n{list}\nReach one with furb --in {} say <text>, or begin one of the folder with furb", one.name))),
