@@ -488,7 +488,7 @@ class Walk:
               self.law(told == live, "runs", "the turn of", by, "names", told, "and there run", live)
           elif kind == "ask" and "cannot go on" in str(words[2:3]): self.law(by not in self.fresh, "fresh", by, "asks what now with a message unread"); self.called.discard(by)  # it waits for the person now
     if event[0] == "done" and self.owned.pop(event[1], None): self.law(runs - len(furb.running) or not any(kind == "reply" for kind, *_ in got["calls"]), "owner", event[1], "wakes the model")  # a program that waits for nothing any more can end with it
-    if event[0] == "command": self.law(not any(kind == "reply" for kind, *_ in got["calls"]) or event[2][:5] in ("/stop", "/answ", "/wake", "/step", "/unsa"), "command", event[2], "wakes the model")
+    if event[0] == "command": self.law(not any(kind == "reply" for kind, *_ in got["calls"]) or event[2][:5] in ("/stop", "/answ", "/wake", "/step", "/unsa", "/away"), "command", event[2], "wakes the model")
     if any(kind == "reply" for kind, *_ in got["calls"]): self.ask("asked")
     self.holds(got); self.ask("laws")
     for e in ends: self.done(e)

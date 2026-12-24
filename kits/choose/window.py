@@ -409,4 +409,123 @@ def ended(said):
   kind, *w = f.get("said") or [""]
   a = calls.get((f["agent"], w[-1 if kind == "stop" else 1])) if kind in ("answered", "stop") else None
   if a and kind == "answered" and isinstance(a.value, (list, dict)): a.value = told({k: a.value[k] for k in form(a).parts or a.value} if isinstance(a.value, dict) else a.value)
-  if a and kind == "stop" and a.kind == "ask" and (until := first_programs(a).get("until")) and (a.end or 0) >= until: a.error = f"nobody answered in time, so {told(first_programs(a)['best'])} holds"
+  if a and kind == "stop" and a.kind == "ask" and first_programs(a).get("alone"): a.error = f"nobody was asked, so {told(first_programs(a)['best'])} holds"
+  elif a and kind == "stop" and a.kind == "ask" and (until := first_programs(a).get("until")) and (a.end or 0) >= until: a.error = f"nobody answered in time, so {told(first_programs(a)['best'])} holds"
+
+# Each decision, also one that nobody was asked for: what was taken, the other ways, and a way to take another one
+
+own = state("decisions", on="", open=False, first=0, way="", came=0)
+def decided():
+  """Each choice of this session, the oldest first. What this window knows itself is newer than what the logs were last seen to hold."""
+  got = look(kit="choose", said={}) or {}
+  rows = {f"{one[0]} {one[1]}": types.SimpleNamespace(**dict(zip(("agent", "id", "at", "asked", "weights", "looks", "taken", "who", "over"), one))) for one in got.get("rows", [])}
+  for a in calls.values():
+    if a.kind != "ask" or a.end is None or not (said := first_programs(a)).get("looks") or name(a) in rows and rows[name(a)].taken: continue
+    if taken := its(a): rows[name(a)] = types.SimpleNamespace(agent=a.agent, id=a.name, at=a.at + me.offset, asked=str(a.words[2]), weights=said.get("weights") or {}, looks=said["looks"], taken=taken, who=a.answered or ("" if said.get("alone") else "late"), over=None)
+  return sorted((one for one in rows.values() if one.taken), key=lambda one: one.at), got.get("why") or ("" if got else "late")
+
+def its(a):
+  """What was taken of a choice that is over, or nothing when its agent took it back."""
+  said = first_programs(a)
+  if a.error: return said["best"] if said.get("alone") or said.get("until") and a.end >= said["until"] else []
+  value = str(a.value)
+  parts = value.split(", ")  # several answers stand there as one text
+  return parts if value not in said["looks"] and all(x in said["looks"] for x in parts) else [value]
+
+def by(one): return {"": "nobody was asked", "late": "nobody answered"}.get(one.who, f"{one.who.strip('@')} chose")
+def named_by(one): return f"{one.agent} {one.id}"
+def stands(rows): return next((n for n, one in enumerate(rows) if named_by(one) == own.on), len(rows) - 1)
+def weight(one, way): return f"{one.weights[way]:g}/100" if way in one.weights else ""
+
+@wrap("room")
+def decisions_(room):
+  if ways not in dialogs: return room
+  rows, why = decided()
+  if not rows: return middle(column(text(("Looking for the decisions" if why == "late" else "The decisions cannot be read" if why else "No decision yet", "bold")), "", text(("" if why == "late" else why or "What an agent weighs by choose() stands here, with the ways that it did not take.", "dim"))))
+  here, high = stands(rows), max(3, me.height - 9)
+  if own.open: return column(paged(of_one(rows[here], high)), middle(""))
+  own.first = max(0, min(max(own.first, here - high + 1), here, len(rows) - high))
+  head = text(("Decisions  ", "bold accent"), (str(len(rows)), "dim"), right=(f"{here + 1} of {len(rows)}", "faint"), cut=True)
+  return column(paged(column(head, "", *[in_row(one, n == here) for n, one in enumerate(rows[own.first:own.first + high], own.first)])), middle(""))
+
+def in_row(one, on):
+  """What was asked, then what holds. Who took it stands at the right, since one that nobody was asked for is what he looks for."""
+  asked, taken = title(types.SimpleNamespace(words=["", "", one.asked]), 400), ", ".join(one.taken)
+  who = [(f"{one.agent}  ", "dim")] * (me.width > 90) + [(by(one) if me.width > 70 else "", "faint" if one.who[:1] == "@" else "dim"), (f"  {time.strftime('%H:%M', time.localtime(one.at)):>5}", "faint")]
+  return text((short(taken, 60), "bold"), (f"  {asked}", "dim"), lead="  ", right=["  ", *who], cut=True, fill="mark" if on else "", on=f"decision {named_by(one)}")
+
+def of_one(one, high):
+  """The question whole, then each way with its weight, the heaviest first, and what speaks for and against it."""
+  order = [*[x for x in one.taken if x in one.looks], *sorted((x for x in one.looks if x not in one.taken), key=lambda x: -one.weights.get(x, 0))]
+  head = [text((by(one)[:1].upper() + by(one)[1:], "dim"), ("" if one.over is None else f", and {one.agent} {'has done' if one.over else 'still does'} the task that needed it", "dim"), right=(time.strftime("%H:%M", time.localtime(one.at)), "faint"), cut=True), "", markdown(one.asked), ""]
+  rows = [text((x, "bold"), lead=("✎ ", "dim")) for x in one.taken if x not in one.looks]
+  for way in order:
+    said, preview = [*one.looks[way], "", ""][:2]
+    held_ = way in one.taken
+    rows.append(column(text((way, "bold" if held_ else ""), ("   holds" if held_ else "", "dim"), lead="  ", right=(weight(one, way), "" if held_ else "dim"), cut=True), *([text((said, "dim"), lead="  ")] if said else []), *([markdown(preview)] if preview and own.way == way else []), fill="mark" if own.way == way else "", on=f"way {way}"))
+    rows.append("")
+  return column(*head, *rows, most=high)
+
+@wrap("input")
+def beside_ways(box):
+  if ways not in dialogs: return box
+  said = state("draft").text
+  return text(("your message waits  ", "faint"), (short(said), "dim"), lead="  ", cut=True) if said else None
+
+@wrap("foot")
+def ways_keys(foot):
+  if ways not in dialogs or me.tip: return foot
+  rows = decided()[0]
+  if not own.open: return hints(("↑ ↓", "choose", ""), ("enter", "the other ways", "enter"), ("esc", "close", "esc"))
+  other = rows and own.way and own.way not in rows[stands(rows)].taken
+  return hints(("↑ ↓", "choose a way", ""), *[("enter", f"take {short(own.way, 24)}", "enter")] * bool(other), ("esc", "all decisions", "esc"))
+
+def ways(key, *x):
+  """The keys while the decisions are open. Taking another way tells its agent, and closes the view, so he sees his message leave."""
+  rows = decided()[0]
+  step = {"up": -1, "wheelup": -3, "pageup": -(me.height // 2), "down": 1, "wheeldown": 3, "pagedown": me.height // 2}.get(key)
+  one = rows[stands(rows)] if rows else None
+  if step and own.open and one:
+    those = [*one.looks]
+    own.way = those[max(0, min((those.index(own.way) if own.way in those else -1) + (1 if step > 0 else -1), len(those) - 1))]
+  elif step and rows: own.on = named_by(rows[max(0, min(stands(rows) + step, len(rows) - 1))])
+  match key:
+    case "esc" | "ctrl+c" if own.open and own.came != 1: own.open = False
+    case "esc" | "ctrl+c": dialogs.remove(ways)
+    case "enter" if one and not own.open: opens_ways(named_by(one))
+    case "enter" if one and own.way in one.looks and own.way not in one.taken:
+      to = one.agent if one.agent in agents else "main"
+      send(say=f"On your decision “{title(types.SimpleNamespace(words=['', '', one.asked]), 100)}”: take {own.way} in place of {', '.join(one.taken)}. Change what rests on it, and say what that was.", to=to)
+      dialogs.remove(ways)
+
+def opens_ways(which_, came=0):
+  own.on, own.open, own.way, own.came = which_, True, "", came
+  if ways not in dialogs: dialogs.append(ways)
+@click("decision")
+def _(which_): opens_ways(which_, own.came if ways in dialogs else 1)
+@click("way")
+def _(way):
+  """A press chooses, and a second one takes, as at a question."""
+  if own.way == way: ways("enter")
+  own.way = way
+@wheel("decision")
+def _(rows): ways("wheelup" if rows < 0 else "wheeldown") if ways in dialogs else None
+@tip("decision")
+def _(_): return "click shows the ways that there were"
+@tip("way")
+def _(_): return "click chooses it, and a second click takes it"
+
+@command
+def decisions():
+  """Look at what was decided, and take another way."""
+  own.on, own.open, own.came = "", False, 0
+  if ways not in dialogs: dialogs.append(ways)
+
+@wrap("call ask")
+def was_choice(below, a, named=False, whole=False):
+  """A choice that is over leads to the ways that there were."""
+  if a.end is None or a.words[0][:1] != "@" or not first_programs(a).get("looks") or not its(a): return below
+  one = types.SimpleNamespace(weights=first_programs(a).get("weights") or {})
+  held_ = its(a)
+  others = [text((way, "bold" if way in held_ else ""), ("  holds" if way in held_ else "", "dim"), (f"  {short(said[0], 200)}", "dim"), lead="  ", right=("  " + weight(one, way), "dim"), cut=True) for way, said in sorted(first_programs(a)["looks"].items(), key=lambda x: -one.weights.get(x[0], 0))]
+  return column(below, *others, on=f"decision {name(a)}")

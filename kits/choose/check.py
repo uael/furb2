@@ -2,6 +2,7 @@
 WORDS = {("choose", "options"): ("['a','b']", ["a", "b"]), ("choose", "best"): ("a", "a"), ("choose", "to"): ("@bob", "@bob"), ("later", "name"): "people"}
 BEGUN = "open_ = choose('which', ['a', 'b'], best='a')"  # what there is to put off
 LINES = {"/later on=no ask9": {"on": False, "name": "ask9"}, "/choose which? ['red', 'blue']": {"question": "which?", "options": ["red", "blue"]}}
+import json
 PROGRAMS = [
   "got = await choose('which', {'a': 'one', 'b': ['two', '# b']}, best='a'); chose = [*globals().get('chose', []), got]",
   "got = await choose('some', ['a', 'b'], best=[], many=True); chose = [*globals().get('chose', []), got]",
@@ -12,13 +13,21 @@ PROGRAMS = [
   "choose('which', ['a'], best='b')", "choose('which', [])", "choose('which', ['a'], within=5)", "choose('which', ['a', 'b'], best=['a', 'b'])", "choose('which', ['a'], to='agent1')",
 ]
 PLANTS = [
+  ("who is away is asked all the same", 'alone = (gone := _gone()) and to in', 'alone = (gone := _gone()) and () and to in'),
+  ("a plain question goes to who is away", '@on("call")\ndef _nobody', 'def _nobody'),
+  ("what a kit must ask is refused", " or a.kit in kits or not a.by", " or not a.by"),
+  ("the list of who is back is empty", "    gone.took.append(", "    [].append("),
+  ("a task that asks nobody never ends", '@on("done", "stop")\nasync def _over', 'async def _over'),
+  ("it ends while the agent goes on", "if _at_rest(): return send", "return send"),
+  ("its task wakes nobody", 'room.unread, room.idle, room.why = True, 0, ""', "pass"),
+  ("a copy believes that nobody is asked", '@on("created")\ndef _still', 'def _still'),
   ("one that he put off is answered by its time", "if a.id in _off() or calls.pop", "if calls.pop"),
   ("a choice recommends nothing", "if not best and (within", "if within and not best and (within"),
   ("the heaviest answer is not what is recommended", "weights[x] == top)", "weights[x] != top)"),
   ("the weight of an answer is lost", "weights[name] = said.pop(0)", "said.pop(0)"),
   ("an answer hides that it has no weight", "weights.get(x, -1)", "weights.get(x, 0)"),
   ("a time that ran out is told to nobody", "  finish(a, value)\n", ""),
-  ("a question that is over stays open for people", '  send("stop", a.id)\n', ""),
+  ("a question that is over stays open for people", '  send("stop", a.id)\n  to_inbox', "  to_inbox"),
   ("one choice for several takes one text", 'f"list[{answer_type}]" if many else answer_type', "answer_type"),
   ("nobody may answer in his own words", "}] | str\"\n", "}]\"\n"),
   ("a clock goes on after the answer", "late and late.cancel()", "late and None"),
@@ -143,7 +152,71 @@ def off_stays(texts, Walk):
       if at == back: w.command(f"/later on=no {name}")
     if (name not in w.open) != ends: return f"put off, and taken up after {back} s of 50, the question is {'open' if name in w.open else 'answered'}"
 
-SCENES = {"one with a time is put off": off_stays, "he asks back": back, "he puts a question off": put_off, "a program that asks is stopped": dropped, "a person chooses": answers, "a choice that nobody awaits": left, "a choice that nobody makes": late, "a choice with weights": weighed}
+def _away(texts, Walk, line="/away", kits=("choose",)):
+  """An agent whose person gave /away, and what it says to all."""
+  class Heard(Walk):
+    said = []
+    def sandbox(self):
+      super().sandbox(); step = self.kernel.step
+      def heard(data):
+        got = step(data)
+        self.said = [*self.said, *(words[2] for kind, _, *words in json.loads(got)["calls"] if kind == "say")]
+        return got
+      self.kernel.step = heard
+  w = Heard(texts, [*kits]); w.command(line)
+  return w
+def _does(w, code):
+  if not any(a[0] == "reply" for a in w.open.values()): w.say("")
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
+def _asked(w, state=False): return [a[2] for a in w.open.values() if a[0] == "ask" and a[2][0][:1] == "@" and ("'state': 'away'" in str(a[2])) == state]
+def _read(w): return "\n".join(t[1] for t in w.furb.history + w.furb.inbox)
+TAKES = "print('GOT', await choose('Which store?', {'a': [30, 'fast'], 'b': [70, 'safe']}, within=50))"
+
+def gone(texts, Walk):
+  """While a person is away each choice takes what it recommends at once and he reads the list when he is back. A plain question to people is refused with the way out, and that of a kit, for what he alone may allow, stands."""
+  texts = {**texts, "doors": '"""doors: a permission."""\nasync def permit(): return await ask(bool, "May I?", "@people")\n'}
+  w = _away(texts, Walk, kits=("choose", "doors")); _does(w, TAKES)
+  if "GOT b" not in _read(w) or _asked(w): return f"the choice gives {_read(w)[-300:]} and people are asked {_asked(w)}"
+  if "Nobody answered" in _read(w) or w.clock is not None: return "it waits for nobody and says so all the same, or a clock runs"
+  if len(_asked(w, True)) != 1: return "no window can tell that nobody is asked"
+  _does(w, "print('GOT', await ask(str, 'Which key?', '@people'))")
+  if _asked(w) or "Weigh it yourself by choose(" not in _read(w): return f"a plain question leaves {_asked(w)} and reads {_read(w)[-300:]}"
+  _does(w, "say('I go on'); may = permit()"); _does(w, "say('and on'); got = ask(str, 'Is it right?', 'judge')") if not _asked(w) else None
+  _does(w, "say('I wait'); may = asyncio.create_task(permit())") if not _asked(w) else None
+  if [words[2] for words in _asked(w)] != ["May I?"]: return f"what a kit asks leaves {_asked(w)}"
+  w.said = []; w.command("/away no")
+  if _asked(w, True) or len(w.said) != 1 or "Which store?: **b**" not in w.said[0] or "1 decision:" not in w.said[0]: return f"back again he reads {w.said}"
+  if stood := [t for t in w.furb.history + w.furb.inbox if t[0] == "away" and "asked nothing now" in t[1]][1:]: return f"it still stands there: {stood}"
+  _does(w, TAKES)
+  if [words[2] for words in _asked(w)] != ["May I?", "Which store?"]: return f"once he is back he is asked {_asked(w)}"
+
+def task(texts, Walk):
+  """A task that asks nobody wakes the agent, and is over once it rests, with the list and no reply for it. While it works on, nothing ends."""
+  w = _away(texts, Walk, "/away build the report")
+  if not any(a[0] == "reply" for a in w.open.values()) or "build the report" not in _read(w): return "the task wakes nobody"
+  _does(w, TAKES + "\nawait bash('make')"); w.said = []
+  while w.clock is not None: w.tick()
+  if not _asked(w, True): return "it is over while its command runs"
+  w.give(next(n for n, a in w.open.items() if a[0] == "bash"), [0, "made"])
+  _does(w, "say('It is built')"); w.say(""); w.tick()
+  if not _asked(w, True): return "it is over though the agent goes on"
+  _does(w, "say('one more')")
+  while w.clock is not None and _asked(w, True): w.tick()
+  if _asked(w, True) or not any("Which store?: **b**" in text for text in w.said): return f"at its end he reads {w.said}, and open is {_asked(w, True)}"
+  if any(a[0] == "reply" for a in w.open.values()): return "a model is asked for the list"
+
+def outlives(texts, Walk):
+  """That nobody is asked outlives a compaction, in what the agent reads too, and a copy of the agent begins without it."""
+  w = _away(texts, Walk); _does(w, "forget([], 'short')"); w.say("")
+  if _read(w).count("wants to be asked nothing now") != 1: return f"after a compaction it reads so {_read(w).count('wants to be asked nothing now')} times"
+  _does(w, TAKES)
+  if _asked(w): return "after a compaction people are asked"
+  w.copy()
+  if "asked nothing now" in [t[1] for t in w.furb.history + w.furb.inbox if t[0].split()[-1] == "away"][-1]: return "a copy reads that nobody is asked"
+  _does(w, TAKES)
+  if not _asked(w): return "a copy asks nobody"
+
+SCENES = {"nobody is asked": gone, "a task that asks nobody": task, "nobody is asked, for long": outlives, "one with a time is put off": off_stays, "he asks back": back, "he puts a question off": put_off, "a program that asks is stopped": dropped, "a person chooses": answers, "a choice that nobody awaits": left, "a choice that nobody makes": late, "a choice with weights": weighed}
 
 def quiet(w):
   """A card that comes takes no key."""
@@ -291,7 +364,21 @@ LONG = """change = "\\n".join(["Shall it stand?", "```diff", " def keep(row):", 
 got = await choose(change, {"Take it": "it runs at once", "Leave it": ["it stays", "\\n\\n".join(f"REASONS {n}" for n in range(1, 41))]}, best="Take it")
 say(f"got {got}")"""
 
+def decided(w):
+  """What was decided with nobody there shows the other ways at one press, a second press on another way tells its agent once, and /decisions lists each one, also those of a task that asked nobody."""
+  w.until("to main +script"); w.type("go\r"); w.until("The rows live in SQLite"); w.press(*w.find("nobody answered")); w.until("many writers, but a server.*61/100")
+  w.press(*w.find("many writers")); w.until("Nobody answered"); w.until("SQLite +holds.*82/100")
+  w.press(*w.find("Postgres")); w.rest(0.5); assert "take Postgres in place" not in w.text(), "one press takes it"
+  w.press(*w.find("Postgres")); w.until("take Postgres in place of SQLite"); w.until("I take Postgres")
+  w.type("/away paint it\r"); w.until("I asked nobody and took 1 decision"); w.until("Which color.?: +red")
+  assert "answers it" not in w.text(), f"he is asked all the same:\n{w.text()}"
+  w.type("/decisions\r"); w.until("Decisions +2"); w.until("red +Which color.*nobody was asked"); w.type("\x1b[A\r"); w.until("SQLite +holds")
+  w.type("\x1b"); w.until("Decisions +2"); w.type("\x1b"); w.until("Say what comes next")
 WINDOWS = {
+  "decided": ("""n = globals().get("n", 0) + 1
+if n == 1: say("The rows live in " + await choose("Where do the rows live?", {"SQLite": [82, "one file, but one writer"], "Postgres": [61, "many writers, but a server to keep"]}, within=1) + ".")
+elif n == 2: say("I take " + "Postgres.")
+else: say("It is " + await choose("Which color?", {"red": [70, "warm"], "blue": [30, "cold"]}))""", decided),
   "reads_on": (LONG, reads_on), "reads_low": (LONG, reads_low),
   "asks_back": ("""if "asked" not in globals():
   asked = choose("Which store?", {"SQLite": "one file", "Postgres": "a server"}, best="SQLite")
@@ -326,6 +413,7 @@ except NameError:  # the news that nobody answered asks for one more reply, whic
   say(f"got {won}")""", runs_out),
 }
 WINDOW_PLANTS = {
+  "decided": ('if own.way == way: ways("enter")', 'ways("enter")'),
   "typed": ("if a and takes not in dialogs: dialogs.append(takes)", "if a and takes not in dialogs: dialogs.append(takes); takes.on = True"),
   "weighs": ('right=(weight, "dim")', 'right=("", "dim")'),
   "asks_back": ("which.at, takes.on = rest[0] if rest else \"\", bool(rest)", "raise ValueError"), "numbers": ("if not (got := numbered(draft.text)): return False", "return False"),

@@ -6,7 +6,7 @@ def choose(question, options: dict | list, best="", many=False, within=0, to="@p
   return _choose(question, options, best, many, within, to)
 
 # What follows is in no text that you read at your start. await read("furb://kits/choose/agent.py", span()) shows it.
-COMMANDS = {"later": "Put a question off", "choose": ""}
+COMMANDS = {"later": "Put a question off", "away": "Work and ask me nothing", "choose": ""}
 
 def _choose(question, options, best, many, within, to, again=""):
   """The answers stand in the answer_type, so any client can offer them. What each one does and shows goes beside it, in the place that an agent has for its first replies."""
@@ -27,7 +27,9 @@ def _choose(question, options, best, many, within, to, again=""):
   if weights and (wrong := [x for x in looks if not 0 <= weights.get(x, -1) <= 100]): raise Refused(f"each answer has a weight from 0 to 100, or none has one: {wrong}")
   if not best and (within or not (many and told)): raise Refused(f"best is missing: name the most correct answer, however much work it is, of {[*looks]}. When you cannot, weigh again before you ask" + ", or say best=[] when he may take none" * many)
   answer_type = f"typing.Literal[{', '.join(map(repr, looks))}] | str"
-  a = call("ask", to, f"list[{answer_type}]" if many else answer_type, question, [{"looks": looks, "best": best, "weights": weights, "until": within and loop().time() + within, **({"again": again} if again else {})}])
+  alone = (gone := _gone()) and to in ("@people", gone.of)
+  if alone: within = 0
+  a = call("ask", to, f"list[{answer_type}]" if many else answer_type, question, [{"looks": looks, "best": best, "weights": weights, "until": within and loop().time() + within, **({"again": again} if again else {}), **({"alone": True} if alone else {})}])
   def made(got):
     """A question of his in place of an answer chooses nothing: the program that waits for a choice ends there, and the agent answers him first."""
     late and late.cancel()
@@ -36,12 +38,17 @@ def _choose(question, options, best, many, within, to, again=""):
       raise Refused(f"nothing is chosen yet, he asks back: {asks_}\nAnswer him by `await {a.id}.again('your answer')`: it puts the same choice again, with your words below it")
     return got
   late, a.made = None, made
+  if alone:  # it stands in the log with its ways and their weights, as each other choice, and nobody is asked
+    calls.pop(a.id); send("stop", a.id)
+    finish(a, best if many else best[0])
+    gone.took.append([str(question).strip().split("\n")[0][:80], ", ".join(best) or "none"])
+    return a
   if within:  # its clock ends with it, however it ends, since a program that nothing can wake is found only once no clock runs
     late = loop().call_later(within, lambda: _late(a, best if many else best[0]))
     a.cancel = lambda msg=None: late.cancel() or Call.cancel(a, msg)
   return a
 
-WORDS = {"later": {"name": "question"}}
+WORDS = {"later": {"name": "question"}, "away": {"task": ""}}
 
 def _late(a, value):
   if a.id in _off() or calls.pop(a.id, None) is not a: return  # one that he put off stays open, as he read
@@ -74,3 +81,68 @@ def _leaves(those):
 
 @on("done", "stop")
 def _ended(*_): _leaves([x for x in _off() if x in _open()])
+
+def away(task="", on=True):
+  """For a person who goes away, or gives a task that asks nobody, as /away build the report: from then on choose() gives your best at once and keeps it on his list. on=False when he is back."""
+  if str(task).strip().lower() in ("no", "off"): task, on = "", False
+  p, a = asking.get(), _gone()
+  if not on:
+    if not a: return f"{me.name} asks people as always"
+    if p and p.who: return _back(a)
+    return say(_back(a))
+  who = p and p.who or next((t[0].split(" ")[0] for t in reversed(history + inbox) if t[0][:1] == "@"), "@people")
+  if a: a.task |= bool(task)
+  else:
+    a = me.away = call("ask", "@people", "None", f"{me.name} asks nobody: each choice takes what it recommends. /away no ends it", [{"state": "away", "goes": True, "who": who, "wake": "/away no"}])
+    a.by, a.of, a.task, a.took, a.looks = None, who, bool(task), [], False  # it belongs to no ask, so none waits for it
+  _says_away()
+  if task and p and p.who:
+    room = asks["room"]
+    to_inbox(who, task)
+    room.unread, room.idle, room.why = True, 0, ""
+  return f"{me.name} asks nobody: each choice takes what it recommends and stands on /decisions. " + ("It ends with this task, or by /away no" if a.task else "/away no ends it")
+
+def _gone():
+  a = getattr(me, "away", None)
+  return a if a in calls.values() else None
+
+def _says_away():
+  a = _gone()
+  stand("away", f"{a.of} wants to be asked nothing now. Take each way that he may want to undo by choose() with the weight of each answer, also when one leads clearly: it gives your best at once, and he finds it on his list with the others. What only he can give, such as a password, leave out, and name it at the end." if a else "")
+
+def _back(a):
+  """The end of it, with what was taken meanwhile: no model is paid for a list."""
+  a.cancel()
+  _says_away()
+  n = len(a.took)
+  return f"I asked nobody and took {n} decision{'s' * (n != 1)}:\n" + "\n".join(f"- {asked}: **{took}**" for asked, took in a.took) + "\n\n/decisions shows the other ways of each, and takes one back." if n else "I asked nobody, and there was nothing to decide."
+
+@on("call")
+def _nobody(kind, to="", *words):
+  gone = _gone()
+  if not gone or kind != "ask" or to not in ("@people", gone.of): return
+  for a in [*calls.values()]:
+    if a.what != (kind, (to, *words)) or a.kit in kits or not a.by or a.by.who: continue  # a kit asks for what only a person can allow
+    del calls[a.id]
+    send("stop", a.id)
+    finish(a, None, f"nobody is asked: {gone.of} wants to be asked nothing now. Weigh it yourself by choose(question, {{answer: [weight, why]}}), which gives your best at once and keeps it for him. What only he can give, leave out and name at the end")
+
+def _at_rest():
+  room = asks.get("room")
+  return room and not (inbox or room.unread or len(asks) > 1 or any(x.by and not x.by.who for x in [*running.values(), *calls.values()]) or any(a.before_reply for a in calls.values()))
+
+@on("done", "stop")
+async def _over(*_):
+  """A task that asks nobody is over once its agent rests for 5 s, since an open wish or a goal wakes it a moment later. A program ends with no event, so it is looked at again while one runs."""
+  a = _gone()
+  if not a or not a.task: return
+  mine = a.looks = object()
+  while not any(x.what[0] != "ask" for x in calls.values()):  # the end of any other call brings its own look
+    await asyncio.sleep(5)
+    if a is not _gone() or not a.task or a.looks is not mine: return
+    if _at_rest(): return send("say", "", "", _back(a))
+    if not running: return
+
+@on("created")
+def _still(*_):
+  if "away" in stays: _says_away()  # a copy has none of the calls of its source

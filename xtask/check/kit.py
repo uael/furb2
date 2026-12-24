@@ -78,7 +78,7 @@ def play(name, steps):
   w, at, held = orders.Walk(orders.TEXTS, [name]), 0, False
   print(f"-- at its start it reads of the kit:\n{orders.TEXTS[name].partition('# What follows is in no text')[0].strip()}\n")
   def settles():
-    while not held and (one := next(((n, a) for n, a in w.open.items() if a[0] != "reply" and (a[0] != "ask" or a[2][0][:1] == "@")), None)): print(f"   {one[0]} {json.dumps(one[1][2])[:200]} ends well"); w.give(one[0], w.good(one[1][0], one[1][2]))
+    while not held and (one := next(((n, a) for n, a in w.open.items() if a[0] != "reply" and (a[0] != "ask" or a[2][0][:1] == "@" and not any("state" in x for x in a[2][3] if isinstance(x, dict)))), None)): print(f"   {one[0]} {json.dumps(one[1][2])[:200]} ends well"); w.give(one[0], w.good(one[1][0], one[1][2]))
   replies = lambda: [n for n, a in w.open.items() if a[0] == "reply"]
   for step in steps:
     print(f">> {step}")

@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""look: each choice that the agents of this session put to people or took for them, for the view /decisions. It only reads.
+
+stdin: {}. stdout: {"rows": [[agent, name of the ask, when, question, {answer: weight}, {answer: [what it does, preview]}, [what was taken], who took it, whether its task is over]..], "left": logs that nobody could read}, the oldest first.
+Who took it is @ada, or "" when nobody was asked, or "late" when nobody answered in time. One that still waits has none taken. It runs on the python3 of the machine, 3.9 on macOS."""
+import json, os, pathlib, sqlite3, sys
+
+MOST = 400  # the newest of all agents
+
+def opened(log):
+  for how in ("mode=ro", "immutable=1"):
+    try:
+      db = sqlite3.connect("file:%s?%s" % (str(log).replace("%", "%25").replace("?", "%3f").replace("#", "%23"), how), uri=True, timeout=1)
+      db.execute("select 1 from log limit 1")
+      return db
+    except sqlite3.OperationalError as no: fault = no
+  raise fault
+
+def taken(log):
+  """The choices of one agent. A copy begins with the past of its source, which counts there alone."""
+  db, name = opened(log), log.parent.name
+  born = (db.execute("select row from log where key = (select made from life)").fetchone() or [0])[0]
+  for (said,) in db.execute("select said from entry where kind = 'named' and undone is null order by row"): name = json.loads(said)[1]
+  asks, over = {}, set()
+  for row, at, kind, said in db.execute("""select row, at, kind, said from entry where row > ? and undone is null and (kind in ('answered', 'stop', 'answer') or kind = 'ask' and said like '%"looks":%') order by row""", (born,)):
+    said = json.loads(said)
+    if kind == "ask":
+      how = next((x for x in said[5] if isinstance(x, dict) and "looks" in x), None) if len(said) > 5 and str(said[2])[:1] == "@" else None
+      if how: asks["ask%d" % row] = [said[1], how, [name, "ask%d" % row, at, said[4], how.get("weights") or {}, how["looks"], [], "", False]]
+    elif kind == "answer": over.add(said[2])
+    elif kind == "answered" and said[2] in asks: one = asks[said[2]][2]; one[6:8] = said[3] if isinstance(said[3], list) else [said[3]], said[1]
+    elif kind == "stop" and said[-1] in asks:
+      _, how, one = asks[said[-1]]
+      if how.get("alone") or how.get("until") and at >= how["until"]: one[6:8] = how["best"], "" if how.get("alone") else "late"
+      else: del asks[said[-1]]  # its agent took it back
+  for ask, _, one in asks.values(): one[8] = None if ask == "room" else ask in over  # what a message asks for has no end
+  return [one for _, _, one in asks.values()]
+
+def main():
+  json.load(sys.stdin)
+  rows, left = [], []
+  for log in pathlib.Path(os.environ["TMPDIR"]).resolve().parents[1].glob("*/log"):
+    if log.parent.name[0] == ".": continue
+    try: rows += taken(log)
+    except (OSError, ValueError, sqlite3.Error) as no: left.append("%s: %s" % (log.parent.name, no))
+  print(json.dumps({"rows": sorted(rows, key=lambda one: one[2])[-MOST:], "left": left}))
+
+if __name__ == "__main__": main()
