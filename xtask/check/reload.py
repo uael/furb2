@@ -173,8 +173,8 @@ def played(name, planted=""):
     if way in ("build", "texts") or name in MEMORY:
       if woke != (name not in ("kill_torn", "kill_texts")): broken.append(f"wakes: it {'took a memory that is not right' if woke else 'read the past, and a memory stood there'}")
     if not late or float(late[1]) > 1.5: broken.append(f"rests: what was due after 1 s came {late[1].decode() + ' s late' if late else 'never'}")
-    dead = subprocess.run(["ps", "-axo", "ppid=,stat="], capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout.splitlines()
-    dead = sum(row.split()[0] == str(w.pid) and "Z" in row.split()[1] for row in dead)
+    look, late = lambda: sum(row.split()[0] == str(w.pid) and "Z" in row.split()[1] for row in subprocess.run(["ps", "-axo", "ppid=,stat="], capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout.splitlines()), time.monotonic() + 5
+    while (dead := look()) and time.monotonic() < late: time.sleep(0.2)  # each one that ends is dead for the moment until the window takes its end, and on a busy machine one look met that
     if dead: broken.append(f"grows: {dead} programs that ended stand as dead children of the window")
     most = MOST * (1 + (name == "kill_texts"))  # it makes that snapshot too
     if cost > most: broken.append(f"grows: {cost:.2f} s of a processor, and {most} are there")
