@@ -11,7 +11,7 @@ agent as one message about "voice". Another model reads aloud what that agent sa
 Nothing waits on a connection. The phone and this server number what they send, keep it until the other side has it, and go on from there. What he
 said stands in .voice/kept.db of the session from before the phone forgets it until the log of the session holds it, and what the agent said is
 read from that log. So a kill of any part loses no word and says none twice."""
-import asyncio, base64, contextlib, io, json, os, pathlib, re, secrets, shutil, signal, sqlite3, struct, subprocess, sys, time, unicodedata, wave
+import asyncio, base64, contextlib, io, json, os, pathlib, re, secrets, shutil, sqlite3, struct, subprocess, sys, time, unicodedata, wave
 from array import array
 from collections import deque
 from dataclasses import dataclass
@@ -720,6 +720,14 @@ class Site:
         await asyncio.sleep(5)
     await self.reach()
 
+  async def frees(self):
+    """End what serves this port for this page. `tailscale` is a shell around the real program on a Mac, so a signal to the one that began here
+    ends the shell alone, and one that a killed server left holds the port too."""
+    for _ in range(50):
+      if await (await asyncio.create_subprocess_exec("pkill", "-f", f"serve --https={self.port} http://127.0.0.1:{self.port}")).wait():
+        break
+      await asyncio.sleep(0.1)
+
   async def reach(self):
     """Tailscale serves the page as long as its program runs, so nothing of it stays when this server ends."""
     local = f"http://127.0.0.1:{self.port}"
@@ -734,10 +742,11 @@ class Site:
           state = json.loads(out)
           own = state["Self"]
           self.name, self.owner = own["DNSName"].rstrip("."), state["User"][str(own["UserID"])]["LoginName"]
-          self.serving = await asyncio.create_subprocess_exec(program, "serve", f"--https={self.port}", local, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+          await self.frees()
+          serving = await asyncio.create_subprocess_exec(program, "serve", f"--https={self.port}", local, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
           url = f"https://{self.name}:{self.port}"
           self.tell(f"Open {url} on your phone, signed in to Tailscale as {self.owner}. On this machine: {local}\n\n{code(url)}")
-          why = "Tailscale says: " + (await self.serving.communicate())[0].decode(errors="replace").strip()[-300:]
+          why = "Tailscale says: " + (await serving.communicate())[0].decode(errors="replace").strip()[-300:]
       self.tell(f"The page stands on this machine alone, at {local}. To reach it from your phone, {why}" if not self.name else f"{why}\nIt is asked again.")
       await asyncio.sleep(10)
 
@@ -833,10 +842,6 @@ async def renews(site):
         print(f"the new text does not run: {why}", flush=True)
         continue
       await talk.phone.say(is_="renews")
-      if serving := getattr(site, "serving", None):
-        with contextlib.suppress(ProcessLookupError):
-          serving.send_signal(signal.SIGTERM)
-          await serving.wait()
       os.execv(sys.executable, [sys.executable, *sys.argv])
 
 

@@ -68,7 +68,9 @@ print(json.dumps({"done": {"used": 1000 + n}}), flush=True)
 TAILSCALE = '''#!/bin/bash
 cd "$(dirname "$0")"
 [ "$1" = status ] && echo '{"Self": {"DNSName": "mac.tail.ts.net.", "UserID": 7}, "User": {"7": {"LoginName": "ada@example.com"}}}' && exit
-echo "$@" >> served; echo $$ > serving; exec -a "$0" sleep 600
+echo "$@" >> served
+[ -s serving ] && kill -0 "$(cat serving)" 2> /dev/null && echo "listener already exists" && exit 1
+bash -c 'echo $$ > serving; exec -a "$0" sleep 600' "$0 $*"  # as on a Mac: a shell around the program, so a signal to the shell leaves the program
 '''
 
 
@@ -758,6 +760,21 @@ async def stranger(yard, phone):
   assert told.startswith(f"Open https://mac.tail.ts.net:{yard.port}") and "ada@example.com" in told and told.count("█▀") > 5, told
 
 
+async def newer(yard, phone):
+  """A new text of the kit runs between two calls, and the page has its place in the network again, with the address that /voice shows."""
+  serves, opened = yard.base / "bin/serving", yard.session / ".voice/open"
+  old = await until("Tailscale", lambda: serves.exists() and serves.read_text().strip())
+  await phone.drop()
+  with (yard.home / "kits/voice/room.py").open("a") as file:
+    file.write("\n")
+  await until("its place in the network anew", lambda: serves.read_text().strip() not in ("", old))
+  await asyncio.sleep(1)
+  assert opened.read_text().startswith("Open https://"), opened.read_text()
+  assert subprocess.run(["kill", "-0", old], capture_output=True).returncode, "the older program of Tailscale goes on"
+  phone.epoch = ""
+  await phone.call()
+
+
 async def off(yard, phone):
   """The kit turned off takes the page and its place in the network along. Turned on again, the same agent speaks."""
   serves = yard.base / "bin/serving"
@@ -800,7 +817,7 @@ CASES = {  # each with what is written down, and the programs of the agent that 
   over: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']), again: (["Tell me the story."], [f"say({STORY!r})"]),
   slow: (["Tell me the story."], [f"say({STORY!r})"]), taps: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']),
   comes: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']), lost: (["Count the files."] * 3, FILES), cut: (["Count the files."], FILES),
-  still: (["Count the files."], FILES), away: (["Count the files."], ['await bash("until [ -e go ]; do sleep 0.2; done")\n' + FILES[0]]), typed: ([], FILES), stranger: ([], []), off: (["Count the files."], FILES),
+  newer: ([], []), still: (["Count the files."], FILES), away: (["Count the files."], ['await bash("until [ -e go ]; do sleep 0.2; done")\n' + FILES[0]]), typed: ([], FILES), stranger: ([], []), off: (["Count the files."], FILES),
 }
 SOON = ("voice.py", "STILL = 15", "STILL = 1")
 SET = {still: [("voice.py", "BEAT, GONE = 3, 12", "BEAT, GONE = 0.2, 1")],
@@ -810,6 +827,7 @@ SET = {still: [("voice.py", "BEAT, GONE = 3, 12", "BEAT, GONE = 0.2, 1")],
   late: [("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 4, 3"), SOON], known: [("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 3, 3"), SOON]}
 NEVER = ("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 9999, 3")  # on a slow machine no other case hears that something is late
 PLANTS = [
+  (newer, "voice.py", "          await self.frees()\n", ""),
   (answers, "voice.py", 'self.store["told"] = min(self.owed) - 1 if self.owed else self.room.rows.get(self.room.agent, 0)', 'self.store["told"] = 1'),
   (quick, "voice.py", "FINISHED, UNFINISHED = 0.97, 0.5", "FINISHED, UNFINISHED = 2, 0.5"),
   (pauses, "voice.py", "SHORT, LONG = 1.4, 2.2, 3.5", "SHORT, LONG = 0.9, 0.9, 0.9"),
