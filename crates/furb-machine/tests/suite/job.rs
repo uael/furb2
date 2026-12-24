@@ -3,8 +3,8 @@
 use crate::place;
 use compio::runtime::Runtime;
 use furb_machine::job::{self, How, Spec, Supervisor};
-use rustix::process::{Pid, Signal, kill_process, test_kill_process};
-use std::{env, fs, io::Write as _, os::unix::{fs::PermissionsExt as _, process::CommandExt as _}, path::{Path, PathBuf}, process::Command, thread, time::Duration};
+use rustix::process::{Pid, Signal, kill_process, test_kill_process, test_kill_process_group};
+use std::{env, fs, io::Write as _, os::unix::{fs::PermissionsExt as _, process::CommandExt as _}, path::{Path, PathBuf}, process::{self, Command}, sync::mpsc, thread, time::Duration};
 
 /// No test, but the supervisor of each: `<this program> keep <folder>` runs only what has `keep` in its name.
 #[test]
@@ -53,20 +53,22 @@ fn one_that_closed_all_lives_while_its_leader_does() {
   fs::remove_dir_all(folder).unwrap();
 }
 
-/// After a restart of the machine the number of a command can belong to a stranger, who was then waited for and ended.
+/// After a restart of the machine the number of a command can belong to a stranger, who was then waited for and ended. A kill can come before
+/// the birth stands beside the number, and then the birth of the stranger was written there.
 #[test]
 fn a_stranger_with_its_number_is_left_alone() {
-  let folder = place("stranger");
-  let job = made(&folder, "true", |spec| spec.timeout = Some(0.1));
   let mut stranger = Command::new("sleep").arg("600").process_group(0).spawn().unwrap();
-  let claim = [&1_u32.to_le_bytes()[..], &stranger.id().to_le_bytes(), &1_u64.to_le_bytes()].concat();
-  fs::write(job.join("claim"), claim).unwrap();
-  let end = ran(&job);
-  assert_eq!((end.how, end.left), (How::Lost, false));
-  assert!(stranger.try_wait().unwrap().is_none(), "the stranger was ended");
+  for born in [&1_u64.to_le_bytes()[..], &[]] {
+    let folder = place("stranger");
+    let job = made(&folder, "true", |spec| spec.timeout = Some(0.1));
+    fs::write(job.join("claim"), [&1_u32.to_le_bytes()[..], &stranger.id().to_le_bytes(), born].concat()).unwrap();
+    let end = ran(&job);
+    assert_eq!((end.how, end.left), (How::Lost, false), "with the birth {born:?}");
+    assert!(stranger.try_wait().unwrap().is_none(), "the stranger was ended, with the birth {born:?}");
+    fs::remove_dir_all(folder).unwrap();
+  }
   stranger.kill().unwrap();
   stranger.wait().unwrap();
-  fs::remove_dir_all(folder).unwrap();
 }
 
 /// One command took all the memory of a machine, which then went down. Most of it was held by programs that had left its process group.
@@ -85,6 +87,59 @@ fn what_it_started_elsewhere_counts_and_ends_with_it() {
   if let Some(holder) = number(&folder.join("holds")) {
     until("end of the holder", || gone(holder));
   }
+  fs::remove_dir_all(folder).unwrap();
+}
+
+/// A process that was born as KILL went to its group got none, and ran on after the end of its command.
+#[test]
+fn what_is_born_at_the_end_of_a_command_ends_too() {
+  let folder = place("births");
+  let births = "trap '' TERM; for n in 1 2 3; do while :; do sleep 2 & sleep 0.01; done & done; wait";
+  let ends: Vec<_> = (0..8).map(|n| {
+    let own = folder.join(n.to_string());
+    fs::create_dir(&own).unwrap();
+    let job = made(&own, births, |spec| spec.timeout = Some(0.1));
+    thread::spawn(move || (ran(&job), fs::read(job.join("claim")).unwrap()))
+  }).collect();
+  for one in ends {
+    let (end, claim) = one.join().unwrap();
+    let group = Pid::from_raw(i32::from_le_bytes(claim[4..8].try_into().unwrap())).unwrap();
+    assert_eq!((end.how, end.left), (How::Late, false));
+    assert!(test_kill_process_group(group).is_err(), "a part of it runs on");
+  }
+  fs::remove_dir_all(folder).unwrap();
+}
+
+/// The same outside of the group: who was born as all of a command was ended for its memory held that memory on.
+#[test]
+fn what_is_born_elsewhere_while_memory_is_freed_ends_too() {
+  let folder = place("elsewhere");
+  let births = "import os, sys, time\nos.setsid()\nwhile True:\n  if not os.fork(): os.execvp('sleep', ['sleep', sys.argv[1]])\n  time.sleep(0.02)";
+  fs::write(folder.join("births.py"), births).unwrap();
+  let mark = format!("20.{}", process::id());
+  let holds = "all=$(head -c 200000000 /dev/zero | tr '\\0' x)";
+  let job = made(&folder, &format!("for n in 1 2 3 4 5 6 7 8; do python3 births.py {mark} & done; sleep 1.5; {holds}; sleep 600"), |spec| spec.memory = Some(0.004));
+  let end = ran(&job);
+  assert_eq!(end.how, How::Memory, "{}", job::output(&job.join("out")).text);
+  let living = Command::new("pgrep").args(["-f", &mark]).output().unwrap();
+  assert_eq!(String::from_utf8_lossy(&living.stdout), "", "these run on");
+  fs::remove_dir_all(folder).unwrap();
+}
+
+/// Each stop made the loop of its session wait for the disk, and for whoever wrote in that folder.
+#[test]
+fn a_stop_waits_for_nobody() {
+  let folder = place("quick");
+  let job = made(&folder, "touch ran", |_| {});
+  let turn = fs::File::open(&job).unwrap();
+  turn.lock().unwrap();
+  let (tells, told) = mpsc::channel();
+  thread::spawn({ let job = job.clone(); move || tells.send(job::stop(&job)) });
+  told.recv_timeout(Duration::from_secs(20)).expect("it waits for the turn in its folder").unwrap();
+  drop(turn);
+  assert_eq!(ran(&job).how, How::Stopped);
+  job::stop(&folder.join("jobs/none")).unwrap();
+  assert!(!folder.join("ran").exists() && !folder.join("jobs/none").exists());
   fs::remove_dir_all(folder).unwrap();
 }
 

@@ -2,7 +2,7 @@
 
 use crate::place;
 use furb_machine::files::{Basis, Change, Got, Outcome, Places, Wanted, digest, find, plan, read, replace, stands};
-use std::{collections::{BTreeMap, HashMap}, fs, os::unix::fs::{MetadataExt as _, PermissionsExt as _}, path::Path, process};
+use std::{collections::{BTreeMap, HashMap}, fs, os::unix::fs::{MetadataExt as _, PermissionsExt as _, symlink}, path::Path, process, thread};
 
 const MARK: &str = "one";
 const NAMES: [&str; 2] = [".p.one.part", ".p.one.new"];
@@ -122,7 +122,7 @@ fn a_file_with_the_name_of_a_neighbor_stays() {
     assert_eq!(all(&folder), texts(&[("p", "old"), (name, "theirs")]));
   }
   let folder = place("replace");
-  let name = format!(".p.{}-0.new", process::id());
+  let name = format!(".p.{}-0.part", process::id());
   fs::write(folder.join(&name), "theirs").unwrap();
   replace(&folder.join("p"), b"mine").unwrap();
   assert_eq!(all(&folder), texts(&[("p", "mine"), (&name, "theirs")]));
@@ -137,6 +137,43 @@ fn the_same_text_leaves_the_file_as_it_is() {
   change.make(MARK, || false).unwrap();
   let now = fs::metadata(folder.join("p")).unwrap();
   assert_eq!((now.ino(), now.mtime_nsec()), (was.ino(), was.mtime_nsec()));
+}
+
+/// Another account could read a new secret while it was written, since the mode of its file came only after the text.
+#[test]
+fn a_text_is_never_open_to_more_than_its_file() {
+  let folder = place("secret");
+  let (path, text) = (folder.join("p"), vec![b'x'; 8 << 20]);
+  fs::write(&path, "old").unwrap();
+  fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+  let open = thread::scope(|all| {
+    let writes = all.spawn(|| (0..20).for_each(|_| replace(&path, &text).unwrap()));
+    // An empty one counts too: who opens it then reads all that comes into it.
+    let mut open = Vec::new();
+    while !writes.is_finished() {
+      let beside = fs::read_dir(&folder).unwrap().map(|one| one.unwrap()).filter(|one| one.file_name() != "p");
+      open.extend(beside.filter_map(|one| one.metadata().ok()).map(|one| one.mode() & 0o077));
+    }
+    open
+  });
+  assert!(!open.is_empty(), "no look met a write, so this proves nothing");
+  assert!(open.iter().all(|mode| *mode == 0), "others may read it while it is written");
+  assert_eq!(fs::metadata(&path).unwrap().mode() & 0o777, 0o600);
+}
+
+/// A link to a file that did not stand there yet lost its place to the new text, and a write of an agent to it was refused again and again.
+#[test]
+fn a_link_to_nothing_yet_leads_to_its_file() {
+  let folder = place("links");
+  for (n, write) in [|path: &Path| replace(path, b"mine").unwrap(), |path: &Path| drop(plan(path.into(), "p", "mine".to_owned(), &Basis::Seen(None)).unwrap().make(MARK, || false).unwrap())].into_iter().enumerate() {
+    let own = folder.join(n.to_string());
+    fs::create_dir_all(own.join("far")).unwrap();
+    symlink("near", own.join("p")).unwrap();
+    symlink("far/q", own.join("near")).unwrap();
+    write(&own.join("p"));
+    assert_eq!(fs::read_link(own.join("p")).unwrap(), Path::new("near"));
+    assert_eq!(fs::read_to_string(own.join("far/q")).unwrap(), "mine");
+  }
 }
 
 /// A text of more than 4 MiB stood on the disk, and after a kill the agent read that its write had failed.
@@ -167,10 +204,28 @@ fn a_star_finds_the_names_under_each_beginning() {
     ("*.rs", &["one.rs", "two.rs"][..]), ("o*e*", &["one.rs"]), ("*n*e*s", &["one.rs"]), ("*ne.rs*rs", &[]), (".h*", &[".hidden"]), ("furb://*", &["furb://one"]), ("furb://o*", &["furb://one"]),
     ("furb://kits/*.py", &["furb://kits/look.py"]), ("furb://*/look.py", &["furb://kits/look.py"]), ("~/*", &["~/one"]), ("$FURB_HOME/*", &["$FURB_HOME/one"]), (&many, &[]),
   ] {
-    let got = find(&places(&folder), &Wanted { patterns: vec![pattern.to_owned()], known: HashMap::new(), most: 0, cwd: ".".to_owned() });
+    let got = find(&places(&folder), &Wanted { patterns: vec![pattern.to_owned()], known: HashMap::new(), most: 0, cwd: ".".to_owned() }).unwrap();
     let names: Vec<&str> = got.value.as_array().unwrap().iter().map(|one| one[0].as_str().unwrap()).collect();
     assert_eq!(names, wanted, "{pattern}");
   }
+}
+
+/// Twenty large files gave one answer of 80 MB, which the daemon held and then copied.
+#[test]
+fn a_look_at_many_files_has_a_bound() {
+  let folder = place("many");
+  fs::create_dir_all(folder.join("work")).unwrap();
+  fs::write(folder.join("text"), vec![b'x'; 4 << 20]).unwrap();
+  for name in (0..16).map(|n| format!("a{n}")).chain(["b".to_owned()]) {
+    fs::hard_link(folder.join("text"), folder.join("work").join(name)).unwrap();
+  }
+  let count = |pattern: &str, most| {
+    let wanted = Wanted { patterns: vec![pattern.to_owned()], known: HashMap::new(), most, cwd: ".".to_owned() };
+    find(&places(&folder), &wanted).map(|got| got.value.as_array().unwrap().len())
+  };
+  assert_eq!(count("a*", 0), Ok(16));
+  assert!(count("*", 0).unwrap_err().contains("fewer at once"));
+  assert_eq!(count("*", 10), Ok(17));
 }
 
 /// The form of a path before `furb://` ends with the one of now, and a write makes no file of that name.

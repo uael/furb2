@@ -22,7 +22,6 @@ pub(crate) struct Interpreter {
   engine: Engine,
   pre: InstancePre<Host>,
   library: Arc<HashMap<String, String>>,
-  fuel: u64,
   name: String,
 }
 
@@ -34,15 +33,23 @@ fn config() -> Config {
   config
 }
 
+/// The interpreter of a folder, with the name that its bytes give it. What is compiled from it bears that name, so none is taken for another one.
+fn found(folder: &Path) -> Result<(Vec<u8>, String)> {
+  let wasm = folder.join("interpreter.wasm");
+  let bytes = fs::read(&wasm).map_err(Fault::at(&wasm))?;
+  let mut name = digest(&bytes);
+  name.truncate(12);
+  Ok((bytes, name))
+}
+
 /// Compile the interpreter of a folder for another machine, beside it, so a first start there compiles nothing.
 pub(crate) fn compile(folder: &Path, target: &str) -> Result<()> {
   let mut config = config();
   config.target(target).map_err(interpreter)?;
   let engine = Engine::new(&config).map_err(interpreter)?;
-  let wasm = folder.join("interpreter.wasm");
-  let bytes = fs::read(&wasm).map_err(Fault::at(&wasm))?;
+  let (bytes, name) = found(folder)?;
   let made = engine.precompile_module(&bytes).map_err(interpreter)?;
-  let path = folder.join("interpreter.cwasm");
+  let path = folder.join(name).with_extension("cwasm");
   replace(&path, &made).map_err(Fault::at(&path))
 }
 
@@ -54,24 +61,17 @@ impl Interpreter {
     let mut config = config();
     config.cache(Some(Cache::new(kept).map_err(interpreter)?));
     let engine = Engine::new(&config).map_err(interpreter)?;
-    let wasm = folder.join("interpreter.wasm");
-    let bytes = fs::read(&wasm).map_err(Fault::at(&wasm))?;
-    let mut name = digest(&bytes);
-    name.truncate(12);
-    let compiled = folder.join("interpreter.cwasm");
-    let module = if compiled.is_file() {
-      // SAFETY: `compile` wrote this file, which wasmtime refuses when another version, target or setting made it. `xtask/dist.py` puts it
-      // beside the program, so who can change it can change the program itself, and no part of furb writes it while a daemon runs.
-      #[expect(unsafe_code, reason = "a compiled module loads by no safe call, and a fresh machine takes seconds to compile the interpreter")]
-      unsafe { Module::deserialize_file(&engine, &compiled) }
-    } else {
-      Module::new(&engine, &bytes)
-    };
-    let module = module.map_err(interpreter)?;
+    let (bytes, name) = found(folder)?;
+    // SAFETY: `compile` wrote this file, which wasmtime refuses when another version, target or setting made it. `xtask/dist.py` puts it
+    // beside the program, so who can change it can change the program itself, and no part of furb writes it while a daemon runs.
+    #[expect(unsafe_code, reason = "a compiled module loads by no safe call, and a fresh machine takes seconds to compile the interpreter")]
+    let compiled = unsafe { Module::deserialize_file(&engine, folder.join(&name).with_extension("cwasm")) };
+    // One that is missing or refused costs these seconds and no more.
+    let module = compiled.or_else(|_| Module::new(&engine, &bytes)).map_err(interpreter)?;
     let path = folder.join("library.json");
     let library = Arc::new(serde_json::from_slice(&fs::read(&path).map_err(Fault::at(&path))?).map_err(Fault::at(&path))?);
     let pre = linker(&engine).map_err(interpreter)?.instantiate_pre(&module).map_err(interpreter)?;
-    Ok(Self { engine, pre, library, fuel: FUEL, name })
+    Ok(Self { engine, pre, library, name })
   }
 
   /// What tells this interpreter from another one. A snapshot loads only in the interpreter that made it.
@@ -84,7 +84,7 @@ impl Interpreter {
     let host = Host { library: Arc::clone(&self.library), now: 0.0, own: 0, chance: 0, runs: String::new(), exports: None, limits };
     let mut store = Store::new(&self.engine, host);
     store.limiter(|host| &mut host.limits);
-    store.set_fuel(self.fuel).map_err(interpreter)?;
+    store.set_fuel(FUEL).map_err(interpreter)?;
     store.fuel_async_yield_interval(Some(SLICE)).map_err(interpreter)?;
     let made = self.pre.instantiate_async(&mut store).await.map_err(interpreter)?;
     let memory = made.get_memory(&mut store, "memory").ok_or_else(|| interpreter("no memory"))?;
@@ -94,7 +94,7 @@ impl Interpreter {
     let boot = made.get_typed_func(&mut store, "boot").map_err(interpreter)?;
     let exports = Exports { memory, room, said };
     store.data_mut().exports = Some(exports.clone());
-    Ok(Sandbox { fuel: self.fuel, store, exports, step, boot, said: 0..0 })
+    Ok(Sandbox { fuel: FUEL, store, exports, step, boot, said: 0..0 })
   }
 
   /// The memory of an agent that has lived nothing yet, from the texts of a [`Start`].
@@ -123,7 +123,7 @@ impl Interpreter {
   }
 
   /// A sandbox that goes on from the saved memory of the agent, or from the snapshot of a file, which is made when it does not stand there
-  /// whole.
+  /// whole. The window runs this with no runtime of compio, so nothing here can call `spawn_blocking`.
   pub(crate) async fn open(&self, from: &Start<'_>) -> Result<Sandbox> {
     if let Some(memory) = from.memory {
       return self.mapped(memory, from.chance).await;

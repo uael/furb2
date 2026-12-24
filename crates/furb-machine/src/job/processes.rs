@@ -62,24 +62,32 @@ pub(crate) fn end_holder(path: &Path) -> io::Result<bool> {
   Ok(true)
 }
 
+/// So many looks find all of a command that starts processes while it is halted.
+const HALTS: u8 = 20;
+
 /// All that a command started, by what each look found. One that left the group and lost its parent stays known.
 #[derive(Default)]
 pub(crate) struct Kin(Vec<Process>);
 
 impl Kin {
-  fn look(&mut self, leader: Leader) {
+  /// Looks for all of it anew, and says whether it found one more.
+  fn look(&mut self, leader: Leader) -> bool {
     // Each look takes the name anew, since a process that begins another program keeps its number and its birth.
     let (known, mut others): (Vec<_>, Vec<_>) = all().into_iter().partition(|now| self.0.iter().any(|one| (now.id, now.born) == (one.id, one.born)));
     self.0 = known;
+    let had = self.0.len();
     loop {
       let ours = |one: &mut Process| one.group == leader.id.as_raw_pid() || self.0.iter().any(|known| known.id.as_raw_pid() == one.parent);
       let more: Vec<Process> = others.extract_if(.., ours).collect();
       if more.is_empty() {
-        return;
+        return self.0.len() > had;
       }
       self.0.extend(more);
     }
   }
+
+  /// How many got the signal. One that is gone, or that belongs to another user, is no reason to spare the others.
+  fn signal(&self, signal: Signal) -> usize { self.0.iter().filter(|one| kill_process(one.id, signal).is_ok()).count() }
 
   /// Ends all of it when it holds more than `share` of the memory of the machine, or than a third of that while the machine is short of it.
   /// It gives what was too much, in words.
@@ -92,12 +100,18 @@ impl Kin {
     if sum <= most {
       return None;
     }
-    // One that is gone, or that belongs to another user, is no reason to spare the others.
-    let ended = self.0.iter().filter(|one| kill_process(one.id, Signal::KILL).is_ok()).count();
-    let (large, one) = holds.iter().zip(&self.0).max_by_key(|(holds, _)| **holds)?;
+    let largest = holds.iter().zip(&self.0).max_by_key(|(holds, _)| **holds).map(|(holds, one)| format!("{} with {:.1} GB", one.name, gb(*holds)))?;
+    // Each is halted first. So none starts another one after the last look, and none is gone that would tell whose child one is.
+    for _ in 0..HALTS {
+      self.signal(Signal::STOP);
+      if !self.look(leader) {
+        break;
+      }
+    }
+    let ended = self.signal(Signal::KILL);
     Some(format!(
       "furb ended this command, {ended} of its {} processes: with all that it started it held {sum:.1} GB of memory, and it may hold {most:.1} GB of the \
-       {:.1} GB of this machine{why}. The largest was {} with {:.1} GB.", holds.len(), gb(all), one.name, gb(*large),
+       {:.1} GB of this machine{why}. The largest was {largest}.", self.0.len(), gb(all),
     ))
   }
 }

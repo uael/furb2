@@ -10,14 +10,14 @@
 use rustix::fs::{CloneFlags, fclonefileat};
 use rustix::{fs::{CWD, RenameFlags, fsync, renameat_with, statvfs}, io::Errno};
 use sha2::{Digest as _, Sha256};
-use std::{fmt, fs, io::{self, Seek as _, Write as _}, os::unix::fs::PermissionsExt as _, path::{Path, PathBuf}, process};
+use std::{fmt, fs, io::{self, Seek as _, Write as _}, iter, os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _}, path::{Path, PathBuf}, process};
 
 pub(crate) fn replace(path: &Path, text: &[u8]) -> io::Result<()> {
   let path = followed(path);
   let turn = turn(&path)?;
   let mut n = 0_u32;
   let new = loop {
-    let new = beside(&path, &format!("{}-{n}", process::id()), "new");
+    let new = beside(&path, &format!("{}-{n}", process::id()), "part");
     match lay(&path, &new, text) {
       Err(why) if why.kind() == io::ErrorKind::AlreadyExists => n += 1,
       laid => break laid.map(|()| new)?,
@@ -188,8 +188,14 @@ fn held(path: &Path) -> io::Result<Option<String>> {
 
 fn holds(path: &Path, text: Option<&str>) -> bool { held(path).is_ok_and(|now| now.as_deref() == text) }
 
-/// The file that a path names, also through a link.
-fn followed(path: &Path) -> PathBuf { fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf()) }
+/// The file that a path names, also through a link, and the place where it would stand when the link names none.
+fn followed(path: &Path) -> PathBuf {
+  fs::canonicalize(path).unwrap_or_else(|_| {
+    let links = iter::successors(Some(path.to_path_buf()), |path| fs::read_link(path).ok().map(|to| path.with_file_name(to)));
+    // The system itself follows no more links than these, so a ring of them ends here.
+    links.take(33).last().unwrap_or_else(|| path.to_path_buf())
+  })
+}
 
 fn beside(path: &Path, mark: &str, end: &str) -> PathBuf {
   path.with_file_name(format!(".{}.{mark}.{end}", path.file_name().unwrap_or_default().display()))
@@ -197,12 +203,12 @@ fn beside(path: &Path, mark: &str, end: &str) -> PathBuf {
 
 /// Writes a text where nothing stands, with the permissions of the file at `like`. One that does not get whole leaves nothing there.
 fn lay(like: &Path, at: &Path, text: &[u8]) -> io::Result<()> {
-  let mut file = fs::File::create_new(at)?;
-  let whole = file.write_all(text).and_then(|()| match fs::metadata(like) {
-    // Who made it must read it, or it could not be told from the text of another.
-    Ok(old) => file.set_permissions(fs::Permissions::from_mode(old.permissions().mode() | 0o400)),
-    Err(_) => Ok(()),
-  }).and_then(|()| file.sync_all());
+  // Who made it must read it, or it could not be told from the text of another.
+  let mode = fs::metadata(like).ok().map(|old| old.permissions().mode() & 0o7777 | 0o400);
+  // It is made so, or others could read a secret while it is written. The system can take some of it away there, so it is said again.
+  let mut file = fs::OpenOptions::new().write(true).create_new(true).mode(mode.unwrap_or(0o666)).open(at)?;
+  let given = |file: &fs::File| mode.map_or(Ok(()), |mode| file.set_permissions(fs::Permissions::from_mode(mode)));
+  let whole = file.write_all(text).and_then(|()| given(&file)).and_then(|()| file.sync_all());
   whole.or_else(|why| cleared(at).and(Err(why)))
 }
 

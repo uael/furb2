@@ -157,8 +157,8 @@ pub fn read(places: &Places, path: &str, cwd: &str) -> Outcome<Got> { texts::rea
 /// Gives each file that is wanted, as pairs of path and text in the order of the patterns.
 ///
 /// A file that cannot be read is left out. Of a longer file than [`Wanted::most`] the agent gets the beginning, and it does not count as
-/// seen, so the agent cannot replace a text of which it knows a part.
-pub fn find(places: &Places, wanted: &Wanted) -> Got { texts::find(places, wanted) }
+/// seen, so the agent cannot replace a text of which it knows a part. Past 64 MiB in all it refuses, since a list that lacks files looks whole.
+pub fn find(places: &Places, wanted: &Wanted) -> Outcome<Got> { texts::find(places, wanted) }
 
 /// Checks that an agent may put `new` in the place of the file at `real`, and writes nothing.
 ///

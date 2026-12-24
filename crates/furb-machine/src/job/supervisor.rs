@@ -1,6 +1,6 @@
 //! The supervisor: the whole life of the process that runs one command and writes down how it ended.
 
-use crate::{files::{replace, room}, held, job::{End, How, Spec, folder::{BORN, GROUP, SUPERVISOR, leader, left, open}, processes::{Kin, Leader}}};
+use crate::{files::{replace, room}, held, job::{End, How, Spec, folder::{BORN, GROUP, SUPERVISOR, left, open}, processes::{Kin, Leader}}};
 use compio::{process::{Child, Command}, time::{sleep, timeout}};
 use futures_util::{FutureExt as _, select_biased};
 use rustix::{io::{Errno, FdFlags, fcntl_setfd}, process::{Signal, kill_process_group, setsid}};
@@ -11,7 +11,7 @@ use std::{path::Path, pin::pin, process, time::Duration};
 const GRACE: Duration = Duration::from_secs(2);
 /// How often a supervisor looks whether a command lives that is no child of its own.
 const LOOK: Duration = Duration::from_millis(50);
-/// So many of these looks a command gets that seems to leave something behind.
+/// So many of these looks a command gets that seems to leave something behind, and so many times KILL.
 const SETTLES: u8 = 10;
 /// How often it looks at the folder of its job and at what the command wrote there.
 const WATCH: Duration = Duration::from_millis(250);
@@ -84,14 +84,19 @@ async fn started(folder: &Path, claim: &File, spec: &Spec) -> io::Result<End> {
   };
   let leader = known(claim).await?;
   let (how, status) = bounded(leader, due(folder, claim, (spec, spec.timeout), leader), child.wait()).await?;
-  Ok(End { how, left: stays(folder).await?, code: status.code().unwrap_or_else(|| 128 + status.signal().unwrap_or(0)).into() })
+  Ok(End { how, left: stays(folder).await?, code: status.map_or(0, |one| one.code().unwrap_or_else(|| 128 + one.signal().unwrap_or(0))).into() })
 }
 
 /// Bring a command to its end whose supervisor was killed.
 async fn adopted(folder: &Path, claim: &File, spec: &Spec) -> io::Result<End> {
-  let (leader, alive) = (known(claim).await?, folder.join("alive"));
+  let alive = folder.join("alive");
+  // After a restart of the machine a number with no birth can be that of a stranger, so it counts only while something of the command lives.
+  if Leader::read(claim, GROUP).is_some_and(|one| one.born == 0) && held(&alive)?.is_some() {
+    claim.set_len(GROUP)?;
+  }
+  let leader = known(claim).await?;
   let ran = fs::metadata(&alive).and_then(|one| one.modified()).map_or(0.0, |at| at.elapsed().unwrap_or_default().as_secs_f64());
-  let (how, ()) = bounded(leader, due(folder, claim, (spec, spec.timeout.map(|most| most - ran)), leader), async {
+  let (how, _) = bounded(leader, due(folder, claim, (spec, spec.timeout.map(|most| most - ran)), leader), async {
     // A command can close what it inherited, so a free `alive` says nothing of one whose number is known.
     while leader.map_or_else(|| held(&alive).map(|free| free.is_none()), |leader| Ok(leader.lives()))? {
       sleep(LOOK).await;
@@ -115,7 +120,7 @@ async fn stays(folder: &Path) -> io::Result<bool> {
 
 /// The command by its number and its birth. Who finds no birth beside the number, after a kill or from an older build, writes that of now.
 async fn known(claim: &File) -> io::Result<Option<Leader>> {
-  let Some(Leader { id, born: 0 }) = leader(claim) else { return Ok(leader(claim)) };
+  let Some(Leader { id, born: 0 }) = Leader::read(claim, GROUP) else { return Ok(Leader::read(claim, GROUP)) };
   let leader = Leader::of(id);
   roomy(|| claim.write_all_at(&leader.born.to_le_bytes(), BORN)).await?;
   Ok(Some(leader))
@@ -146,25 +151,36 @@ async fn due(folder: &Path, claim: &File, (spec, limit): (&Spec, Option<f64>), l
   timeout(Duration::from_secs_f64(limit.unwrap_or(1e9).clamp(0.0, 1e9)), looks).await.unwrap_or(Ok(How::Late))
 }
 
-/// Wait for the end of a command, and bring it about once it is due.
+/// Wait for the end of a command, and bring it about once it is due. One that nobody can end gives nothing beside the reason.
 async fn bounded<T>(
   leader: Option<Leader>, due: impl Future<Output = io::Result<How>>, wait: impl Future<Output = io::Result<T>>,
-) -> io::Result<(How, T)> {
+) -> io::Result<(How, Option<T>)> {
   let (mut wait, mut due) = (pin!(wait.fuse()), pin!(due.fuse()));
   let how = select_biased! {
-    got = wait => return Ok((How::Ended, got?)),
+    got = wait => return Ok((How::Ended, Some(got?))),
     how = due => how?,
   };
   signalled(leader, Signal::TERM)?;
-  let ended = timeout(GRACE, wait.as_mut()).await;
-  signalled(leader, Signal::KILL)?;
-  Ok((how, if let Ok(got) = ended { got? } else { wait.await? }))
+  let mut got = timeout(GRACE, wait.as_mut()).await.ok();
+  // On macOS a process that is born at that moment gets no signal, so the group gets KILL until nobody in it can. One of another user never does.
+  for _ in 0..SETTLES {
+    let met = signalled(leader, Signal::KILL)?;
+    if got.is_none() {
+      got = timeout(GRACE, wait.as_mut()).await.ok();
+    } else if met {
+      sleep(LOOK).await;
+    } else {
+      break;
+    }
+  }
+  Ok((how, got.transpose()?))
 }
 
-/// Signal what lives of a command. That nothing lives is no fault.
-fn signalled(leader: Option<Leader>, signal: Signal) -> io::Result<()> {
-  match leader.filter(|one| !one.replaced()).map_or(Ok(()), |one| kill_process_group(one.id, signal)) {
-    Ok(()) | Err(Errno::SRCH | Errno::PERM) => Ok(()),
+/// Signal what lives of a command, and say whether anything got it.
+fn signalled(leader: Option<Leader>, signal: Signal) -> io::Result<bool> {
+  match leader.filter(|one| !one.replaced()).map_or(Err(Errno::SRCH), |one| kill_process_group(one.id, signal)) {
+    Ok(()) => Ok(true),
+    Err(Errno::SRCH | Errno::PERM) => Ok(false),
     Err(why) => Err(why.into()),
   }
 }

@@ -75,7 +75,7 @@ async fn library(mut caller: Caller<'_, Host>, name: i32, size: i32) -> wasmtime
   let library = Arc::clone(&host.library);
   let Some(text) = library.get(name) else { return Ok(0) };
   let size = i32::try_from(text.len())?;
-  let Some(Exports { room, .. }) = caller.data().exports.clone() else { return Ok(0) };
+  let Exports { room, .. } = caller.data().exports.clone().ok_or_else(|| wasmtime::Error::msg("no exports yet"))?;
   let at = room.call_async(&mut caller, size).await?;
   part(&mut caller, at, size)?.0.copy_from_slice(text.as_bytes());
   Ok(size)

@@ -187,7 +187,7 @@ async fn run(job: Job) -> Came {
       let got = timeout(FIRST, apart(move || look::first(&places, &config))).await;
       Came::First(got.unwrap_or_else(|_| Err(format!("no program said it in {} s", FIRST.as_secs()))))
     }
-    Job::Show { asked, session, places, config, kit, said } => Came::Shown { asked, value: look::show(&session, &places, &config, &kit, &said).await },
+    Job::Show { asked, session, places, config, kit, said } => Came::Shown { asked, value: look::show(&session, &places, &config, (&kit, &said)).await },
     Job::List { folder, whole } => {
       let got = Listed::read(folder.clone(), whole).await;
       Came::Listed { folder, whole, got }

@@ -49,6 +49,7 @@ impl Sandbox {
     match self.pass(export, words).await {
       Ok(true) => Ok(()),
       Ok(false) => Err(Stopped::Raised(self.text().to_owned())),
+      // Each trap is a cut, also `unreachable`: with that one interpreter.c ends a step whose memory is full.
       Err(why) => Err(Stopped::Cut { program: self.store.data().runs.clone(), why: format!("{:#}", why.root_cause()) }),
     }
   }

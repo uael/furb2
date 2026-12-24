@@ -10,7 +10,7 @@
 //! | `supervisor` | What a supervisor wrote to stderr |
 //! | `end` | An `End`: the job is over. A free `lock` with no `end` says that the supervisor was killed |
 
-use crate::{files::replace, held, job::{End, Supervisor, Spec, output::output, processes::Leader}};
+use crate::{held, job::{End, Supervisor, Spec, output::output, processes::Leader}};
 use compio::runtime::spawn_blocking;
 use rustix::process::test_kill_process_group;
 use std::{fs::{self, File}, io::{self, Write as _}, path::Path, process};
@@ -23,14 +23,11 @@ pub(crate) const SUPERVISOR: u64 = 0;
 pub(crate) const GROUP: u64 = 4;
 pub(crate) const BORN: u64 = 8;
 
-/// The command out of a claim, or nothing as long as it did not begin.
-pub(crate) fn leader(claim: &File) -> Option<Leader> { Leader::read(claim, GROUP) }
-
 /// Whether something still runs of a command that ended, in its group or elsewhere.
 pub(crate) fn left(folder: &Path) -> io::Result<bool> {
-  let group = File::open(folder.join("claim")).ok().and_then(|claim| leader(&claim));
+  let group = File::open(folder.join("claim")).ok().and_then(|claim| Leader::read(&claim, GROUP));
   // The system gives the number to nobody else while the group has a member, so another process with it says that none is left.
-  Ok(group.is_some_and(|one| test_kill_process_group(one.id).is_ok() && !one.replaced()) || held(&folder.join("alive"))?.is_none())
+  Ok(group.is_some_and(|one| one.lives() || test_kill_process_group(one.id).is_ok() && !one.replaced()) || held(&folder.join("alive"))?.is_none())
 }
 
 pub(crate) fn open(folder: &Path, name: &str) -> io::Result<File> {
@@ -71,7 +68,11 @@ pub(crate) fn program(folder: &Path) -> io::Result<Option<Vec<String>>> {
 }
 
 pub(crate) fn stop(folder: &Path) -> io::Result<()> {
-  if stands(folder) && !folder.join("end").exists() { replace(&folder.join("stop"), b"") } else { Ok(()) }
+  if !stands(folder) || folder.join("end").exists() {
+    return Ok(());
+  }
+  // The loop of a session calls this, so it waits for no disk: the log holds each stop, and a loss of power ends the command too.
+  open(folder, "stop").map(drop).or_else(|why| if why.kind() == io::ErrorKind::NotFound { Ok(()) } else { Err(why) })
 }
 
 pub(crate) fn clear(folder: &Path) -> io::Result<()> {

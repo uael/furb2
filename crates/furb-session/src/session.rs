@@ -1237,7 +1237,7 @@ impl Session {
         None => Want::Do(Task::Apart { call, work: Box::new(move || files::read(&places, &one.path, &one.cwd)) }),
       },
       Ok(Call::Files(call::Files { patterns, known, most, cwd, .. })) => {
-        Want::Do(Task::Apart { call, work: Box::new(move || Ok(files::find(&places, &Wanted { patterns, known, most, cwd }))) })
+        Want::Do(Task::Apart { call, work: Box::new(move || files::find(&places, &Wanted { patterns, known, most, cwd })) })
       }
       Ok(Call::Write(one)) => Want::Do(self.plan(call, one, state)?),
       Ok(Call::Setting(one)) => Want::Set(call, one),

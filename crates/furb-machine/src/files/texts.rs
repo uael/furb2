@@ -7,6 +7,9 @@ use std::{fs, io::{self, Read as _}, path::{Path, PathBuf}};
 /// A file larger than this enters no agent.
 const MOST: u64 = 4 << 20;
 
+/// The most that one look gives in all. The daemon holds it, and then once more as the JSON for its agent.
+const ALL: usize = 64 << 20;
+
 /// The text of a file, or nothing when no file stands there.
 fn text(real: &Path) -> Outcome<Option<String>> {
   let size = match fs::metadata(real) {
@@ -51,9 +54,9 @@ pub(crate) fn read(places: &Places, path: &str, cwd: &str) -> Outcome<Got> {
   Ok(Got { value: json!(text), seen })
 }
 
-pub(crate) fn find(places: &Places, wanted: &Wanted) -> Got {
+pub(crate) fn find(places: &Places, wanted: &Wanted) -> Outcome<Got> {
   let Wanted { patterns, known, most, cwd } = wanted;
-  let (mut value, mut seen) = (Vec::new(), Vec::new());
+  let (mut value, mut seen, mut size) = (Vec::new(), Vec::new(), 0);
   for path in patterns.iter().flat_map(|pattern| named(places, cwd, pattern)) {
     let real = places.real(cwd, &path);
     let Ok(Some(text)) = text(&real) else { continue };
@@ -63,13 +66,18 @@ pub(crate) fn find(places: &Places, wanted: &Wanted) -> Got {
     if known.get(&path).is_some_and(|had| *had == now || !whole && *had == digest(part.as_bytes())) {
       continue;
     }
+    size += part.len();
+    if size > ALL {
+      let (count, most) = (value.len() + 1, ALL >> 20);
+      return Err(format!("the first {count} of these files hold over {most} MiB together, up to {path}. Ask for fewer at once, or for the beginning of each by most"));
+    }
     // A look at a part gives no right to replace the whole.
     if whole {
       seen.push((real.display().to_string(), now));
     }
     value.push(json!([path, part]));
   }
-  Got { value: json!(value), seen }
+  Ok(Got { value: json!(value), seen })
 }
 
 pub(crate) fn plan(real: PathBuf, path: &str, new: String, basis: &Basis) -> Outcome<Change> {

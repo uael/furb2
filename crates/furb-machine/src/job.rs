@@ -117,7 +117,7 @@ pub enum How {
 pub struct End {
   /// What brought it about.
   pub how: How,
-  /// Whether processes that the command started still run. Nobody waits for them or stops them.
+  /// Whether the command, as one of another user, or a process that it started still runs. Nobody waits for it or stops it.
   pub left: bool,
   /// The exit code, or 128 and the number of the signal that ended the command. It is 127 for [`How::Failed`]. Only [`How::Ended`]
   /// and [`How::Failed`] give it a meaning.
