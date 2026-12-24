@@ -20,6 +20,10 @@ PLANTS = [
   ("a command that names a package brings nothing", "in tops if _top(top) and", "in tops if False and"),
   ("a command after cd brings nothing", '    if to == "cd": cwd = path\n', ""),
   ("a write goes out before its agent read how to work there", "  if waits: return _hold(", "  if False: return _hold("),
+  ("a write that its agent let go never goes out", "    if (one := _waiting.pop(getattr(id, \"id\", id), None)) and not one[0].done(): one[3].cancel(); _sends(one[0])", "    pass"),
+  ("a write that waited goes on waiting after the reply that read the rules", "  if not any(one[2] == id for one in _waiting.values()): return", "  return"),
+  ("a file of rules that is read by its lines comes again with the first change", "    a.show = None  # all", "    return  # all"),
+  ("nobody is asked while a write waits for its rules", "  p.unread = p.now = True", "  pass"),
   ("a write is refused though the files say nothing new", "for path in _files(top)) if _unread(path)]:", "for path in _files(top) if _seen.get(path))]:"),
   ("an agent that keeps a ledger is refused after each line of it", " and not stands(history)\n", "\n"),
   ("a person has to read before he writes", " and not a.by.who and not getattr", " and not getattr"),
@@ -234,13 +238,17 @@ def commands(texts, Walk):
   if "rules" in w.do("await bash('cat kits/y/a')") and "rules" in w.do("await bash('cat kits/y/b')"): return "a folder is named at its second look too"
 
 def first(texts, Walk):
-  """The first write in a folder whose files were not read is refused, also when the same program read there, and the next one holds. One where nothing binds, and one of a person, goes out at once."""
+  """The first write in a folder whose files were not read waits with its program, also when the same program read there. One word lets it go on, and with none it is refused after that reply. The next one holds. One where nothing binds, and one of a person, goes out at once."""
   for code in "await write('kits/y/new', 'x')", "t = await read('kits/y/a'); await write(t.append('x'))":
     w = tree(texts, Walk, HOMES); got = w.do(code)
     if [one for one in w.did if one[0] == "write"] or "kits/y/CLAUDE.md says how to work there" not in str(got): return f"after {code} there ran {w.did}, and the model reads {got}"
     if got.get("kits/y/CLAUDE.md") != "how y works": return f"it was refused and the model reads {got}"
-    got = w.do("print(type(await write('kits/y/new', 'x')).__name__)")
-    if ("write", "kits/y/new") not in w.did or "Text" not in str(got): return f"it read them, writes, there ran {w.did} and it reads {got}"
+    got = w.do("print(type(await write('kits/y/other', 'x')).__name__)")
+    if ("write", "kits/y/other") not in w.did or "Text" not in str(got) or "is not written: " not in str(got): return f"it read them, writes something else, there ran {w.did} and it reads {got}"
+  w = tree(texts, Walk, HOMES); got = w.do("t = await asyncio.gather(write('kits/y/one', 'x'), write('kits/y/two', 'x'))\nprint('it goes on', len(t))")
+  if got.get("rules", "").count("not written yet") != 1 or "(kits/y/one), " not in got["rules"] or "it goes on 2" in str(got): return f"two writes wait and the model reads {got}"
+  got = w.do("kits['memory']._goes()")
+  if sorted(one for one in w.did if one[0] == "write") != [("write", "kits/y/one"), ("write", "kits/y/two")] or "it goes on 2" not in str(got) or "is not written" in str(got): return f"it lets both go, there ran {w.did} and it reads {got}"
   w.do("await write('kits/y/AGENTS.local.md', 'one is done')"); w.say("ask9"); w.settle()
   for line in "two", "three": w.disk["kits/y/CLAUDE.md"] = f"how y works, {line}"; w.now += 61; w.do("await bash('x')"); got = w.do(f"await write('kits/y/{line}', 'x')")
   if ("write", "kits/y/three") not in w.did: return f"it read the files, one changed, and its write is refused: {got}"
@@ -248,6 +256,8 @@ def first(texts, Walk):
   if ("write", "free/new") not in w.did or "Text" not in str(got): return f"where nothing binds there ran {w.did} and it reads {got}"
   w = tree(texts, Walk, HOMES); w.do("await read('kits/y/CLAUDE.md', span())"); got = w.do("print(type(await write('kits/y/new', 'x')).__name__)")
   if ("write", "kits/y/new") not in w.did or "Text" not in str(got): return f"it read the file by itself, and its write is refused: {got}"
+  w = tree(texts, Walk, HOMES); w.do("await bash('ls kits/y')"); w.do("await read('kits/y/CLAUDE.md', span())"); w.do("await write('kits/y/new', 'x')")
+  if ("write", "kits/y/new") not in w.did or (times := sum(text.count("how y works") for _, text in w.furb.history + w.furb.inbox)) != 1: return f"it read the named file with span(), there ran {w.did} and the text stands {times} times"
   w = tree(texts, Walk, HOMES); w.did.clear(); w.command("/write kits/y/new x"); w.settle()
   if ("write", "kits/y/new") not in w.did: return f"a person writes and there ran {w.did}"
   w = tree(texts, Walk, HOMES); w.do("await read('kits/y/a')"); w.disk["kits/y/CLAUDE.md"] = ""; w.do("forget([], 'in short')"); got = w.do("print(type(await write('kits/y/new', 'x')).__name__)")
@@ -258,7 +268,7 @@ def deeper(texts, Walk):
   files = {"./AGENTS.md": "of the project", "by/AGENTS.md": "@rules.md", "by/rules.md": "ask for a review", "a/b/c/d/AGENTS.md": "how d works", "/w/other/deep/AGENTS.md": "how another works"}
   for path, says, given in ("by/new", "by/rules.md", None), ("a/b/c/d/new", "a/b/c/d/AGENTS.md", None), ("a/b/c/d/e/f/new", "a/b/c/d/AGENTS.md", None), ("/w/other/deep/new", "/w/other/deep/AGENTS.md", None), ("new", "./AGENTS.md", {"bare": True}), ("by/new", "by/rules.md", {"bare": True}):
     w = tree(texts, Walk, files, given); got = w.do(f"await write({path!r}, 'x')")
-    if ("write", path) in w.did or got.get(says) != files[says] or "is not written: " not in str(got): return f"{given or ''} it writes {path} first, there ran {w.did}, and it reads {got}"
+    if ("write", path) in w.did or got.get(says) != files[says] or "not written yet: " not in str(got): return f"{given or ''} it writes {path} first, there ran {w.did}, and it reads {got}"
     got = w.do(f"print(type(await write({path!r}, 'x')).__name__)")
     if w.did.count(("write", path)) != 1 or "Text" not in str(got): return f"{given or ''} it read them and writes {path}, there ran {w.did}, and it reads {got}"
 

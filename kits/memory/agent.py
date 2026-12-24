@@ -14,6 +14,8 @@ _CHANGES = re.compile(r"\s*(?:sudo\s+)?(?:sed\s+(?:-\S+\s+)*-i|perl\s+-\S*i|tee|
 _RUNS = re.compile(r"(?<![^\s;&|(])([^\s;&|(]*\b(?:python[\d.]*|uv run|node|bun|deno run|ruby|perl|bash|zsh|sh)(?:\s+-\S+)*)\s+(?=[^\s;&|]*/)[^\s;&|-][^\s;&|]*")
 # late: the files that changed since this agent read them, in folders where it works no more. One line named each, and its next change there tells how.
 _late = vars(me).setdefault("rules_late", set())
+# waiting: each write that waits until its agent read the rules there, as [call, their files, the reply that reads them].
+_waiting = vars(me).setdefault("rules_waiting", {})
 _order, _last = _itertools.count(1), {}  # two looks can run at once, so each text has the number of the look that asked for it
 
 def _find(paths, known=None, most=0, first=True): return call("files", paths, known or {}, most, ".", before_reply=first)  # each path counts from the folder of the session, wherever this agent works
@@ -137,6 +139,10 @@ def follow(kind, *words):
   """A look into a folder names its files in one line, and a change there brings them. What a kit does for itself is no work of yours."""
   if me.cwd != getattr(me, "stood", me.cwd) or kind == "reply" and loop().time() - getattr(me, "looked", 0) > 60: start(look)  # another folder is yours now, or others changed these files while you worked
   a = kind in ("read", "write", "bash") and next((a for a in reversed([*names.values(), *calls.values()]) if isinstance(a, Call) and a.what == (kind, words)), None)  # another kit may have put a call of its own in its place
+  if kind == "reply" and _waiting and (a := next((a for a in reversed([*calls.values()]) if a.what == (kind, words)), None)):
+    for one in _waiting.values():
+      if a.by and hearer(one[0].by) is hearer(a.by) and one[2] not in calls and one[2] not in running: one[2] = a.id
+    return
   if not a or a.kit in kits or kind == "read" and re.match(r"\w+:", words[0]): return  # agent: and furb: are no folders
   mine = kind == "write" and a.id in calls and a.by and not a.by.who and not getattr(a, "checked", False)
   bare = _bare()
@@ -147,8 +153,10 @@ def follow(kind, *words):
   if bare: return _hold(a, _begins(at))
   if at and at.startswith(("/", "~", "..")): return _hold(a, _far(at, True)) if mine and _unlooked(_folders(at)) else _far(at, kind == "write")
   note = at and _os.path.basename(at).removesuffix(".md") in _FILES
-  if note and kind == "read" and a.show: return
   asked = note and kind == "read" and any(name == "rules" and at in text for name, text in history)  # who read the line that names it asks for it. A program that goes over many files reads none by that
+  if note and kind == "read" and a.show:
+    if not asked or len({*a.show([""] * 99)}) < 99: return
+    a.show = None  # all of it comes under its own name, so no change there brings it again
   if note and mine and _holds(path := f"{_top(at) or '.'}/{_os.path.basename(at)}") and words[3] == _sha(_stood[path][-1][1]): a.made = _noted(a.made, path, words[1])
   new = _mentions(words[0], words[3]) if kind == "bash" else [_top(at) or "."] if asked else _folders(at)
   into = _mentions(_changed(words[0]), words[3], False) if kind == "bash" else new if kind == "write" or asked else []
@@ -222,8 +230,40 @@ def _hold(a, told):
 async def _judge(a, told):
   tops = await told
   if a.done(): return
-  if names := [path for path in dict.fromkeys(path for top in tops for path in _files(top)) if _unread(path)]:
-    return finish(a, None, f"{a.what[1][0]} is not written: {', '.join(names)} says how to work there, and you had not read it. You read it now. See whether this fits it, then write again")
+  if names := [path for path in dict.fromkeys(path for top in tops for path in _files(top)) if _unread(path)]: return _asks_first(a, names)
+  _sends(a)
+
+def _asks_first(a, names):
+  """The program stands at this write until its agent read what binds there and says that it goes. One reply decides: what it did not let go is refused at its end."""
+  p, late = hearer(a.by), loop().call_later(900, lambda: _drops(a.id))  # with no timer furb takes its program for one that nothing can wake
+  _waiting[a.id] = [a, names, "", late]
+  open_ = [one for one in _waiting.values() if not one[2]]
+  told = f"{', '.join(f'{one[0].id} ({one[0].what[1][0]})' for one in open_)} not written yet: {', '.join(dict.fromkeys(name for one in open_ for name in one[1]))} says how to work there, and you had not read it. You read it now. When the change fits it, run kits['memory']._goes(): it is written as it stands and its program goes on, so send neither again. Else write it anew. After your reply it is refused."
+  if any(t is getattr(me, "rules_note", None) for t in inbox): me.rules_note[1] = told
+  else: to_inbox("rules", told); me.rules_note = inbox[-1]
+  p.unread = p.now = True
+
+def _goes(*ids):
+  """Write what waited for its rules, or these alone, and let its program go on."""
+  for id in ids or [*_waiting]:
+    if (one := _waiting.pop(getattr(id, "id", id), None)) and not one[0].done(): one[3].cancel(); _sends(one[0])
+
+@on("done")
+async def _refuses(id, value=None, error=None, *_):
+  """After the reply that read the rules, what it did not let go is refused."""
+  if not any(one[2] == id for one in _waiting.values()): return
+  if own := running.get(id): await asyncio.wait([own])
+  elif error: return  # no model answered, so the next reply decides
+  for name, one in [*_waiting.items()]:
+    if one[2] == id: _drops(name)
+
+def _drops(id):
+  if not (one := _waiting.pop(id, None)): return
+  a, names, _, late = one
+  late.cancel()
+  if not a.done(): finish(a, None, f"{a.what[1][0]} is not written: you read {', '.join(names)} since and did not let it go")
+
+def _sends(a):
   b = a.space.run(call, "write", *a.what[1])  # what was noted there is gone, or stands already under another name
   b.kit, b.checked = a.kit, True
   a.cancel = lambda msg=None: (b.cancel(msg), Call.cancel(a, msg))[1]
