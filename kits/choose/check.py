@@ -19,6 +19,7 @@ PLANTS = [
   ("the list of who is back is empty", "    gone.took.append(", "    [].append("),
   ("a task that asks nobody never ends", '@on("done", "stop")\nasync def _over', 'async def _over'),
   ("it ends while the agent goes on", "if _at_rest(): return send", "return send"),
+  ("a word that wakes nobody keeps it from its end", "not (room.unread or", "not (inbox or room.unread or"),
   ("its task wakes nobody", 'room.unread, room.idle, room.why = True, 0, ""', "pass"),
   ("a copy believes that nobody is asked", '@on("created")\ndef _still', 'def _still'),
   ("one that he put off is answered by its time", "if a.id in _off() or calls.pop", "if calls.pop"),
@@ -201,6 +202,7 @@ def task(texts, Walk):
   _does(w, "say('It is built')"); w.say(""); w.tick()
   if not _asked(w, True): return "it is over though the agent goes on"
   _does(w, "say('one more')")
+  w.furb.to_inbox("a kit", "a word for later")
   while w.clock is not None and _asked(w, True): w.tick()
   if _asked(w, True) or not any("Which store?: **b**" in text for text in w.said): return f"at its end he reads {w.said}, and open is {_asked(w, True)}"
   if any(a[0] == "reply" for a in w.open.values()): return "a model is asked for the list"

@@ -128,8 +128,9 @@ def _nobody(kind, to="", *words):
     finish(a, None, f"nobody is asked: {gone.of} wants to be asked nothing now. Weigh it yourself by choose(question, {{answer: [weight, why]}}), which gives your best at once and keeps it for him. What only he can give, leave out and name at the end")
 
 def _at_rest():
+  """What only stands in the inbox wakes nobody, as the word of a kit on a message that is on no list."""
   room = asks.get("room")
-  return room and not (inbox or room.unread or len(asks) > 1 or any(x.by and not x.by.who for x in [*running.values(), *calls.values()]) or any(a.before_reply for a in calls.values()))
+  return room and not (room.unread or len(asks) > 1 or any(x.by and not x.by.who for x in [*running.values(), *calls.values()]) or any(a.before_reply for a in calls.values()))
 
 @on("done", "stop")
 async def _over(*_):

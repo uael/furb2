@@ -244,6 +244,7 @@ def _pressed(which): return panel(which)
 @tip("change")
 def _(_): return [("press picks the line, and again writes a comment there", "faint")]
 
+known_as("changes", "diff")
 @command
 def changes(since=""):
   """Read what the work changed, line by line, and write what you think of it to the agent."""
