@@ -8,7 +8,7 @@ def begin(name, file, *words):
   one = Program(file, heard, *words)
 @wrap("top")
 def row(top): return column(top, text("SEEN " + ", ".join(seen.lines)))
-@key("f7")
+@key("f10")
 def own(): begin("own", "run.sh")
 @key("f8")
 def beside(): begin("beside", "../other/run.sh")
@@ -24,7 +24,7 @@ def confines(w):
     kit = w.base / "home/kits" / name; kit.mkdir(parents=True)
     (kit / "run.sh").write_text('#!/bin/sh\necho "{\\"ran\\": 1}"\n'); (kit / "run.sh").chmod(0o755)
     (kit / "window.py").write_text(KIT if name == "uses" else ""); (kit / "kit.toml").write_text(f'about = "{name}"\ndefault = true\n')
-  w.until("SEEN"); w.type("\x1b[18~"); w.until("SEEN RAN own")
+  w.until("SEEN"); w.type("\x1b[21~"); w.until("SEEN RAN own")
   for key, name in ("\x1b[19~", "beside"), ("\x1b[20~", "far"):
     w.type(key); w.until(f"RAN {name}|REFUSED {name}")
     assert f"RAN {name}" not in w.text(), "a program outside of the folder of the kit ran:\n" + w.brief()
