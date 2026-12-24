@@ -38,6 +38,8 @@ pub(crate) use over::{copy, take};
 
 /// How often the files of the settings are looked at while somebody looks on or work runs, in seconds.
 const LOOK: f64 = 0.5;
+/// A process with nothing to do stays at least so many seconds.
+const SOON: f64 = 5.0;
 /// So long the first words of a person wait at most for the model that he knows.
 const FIRST: Duration = Duration::from_secs(5);
 /// Where the folder of an agent goes at once when it is deleted. No agent has a name with a dot.
@@ -156,6 +158,8 @@ pub(crate) struct Host {
   /// How often the settings were read, and when their files were last looked at.
   read: u64,
   looked: f64,
+  /// The last moment at which somebody or something needed this process.
+  used: f64,
   jobs: Vec<Job>,
   /// The room of a list of wants, which the next agent that wants something takes over.
   spare: Vec<Want>,
@@ -295,7 +299,7 @@ impl Host {
     let running = change::Running::new(&folder, &config, lived)?;
     let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config, texts: running.texts(), instructions: running.instructions.clone() });
     let people = People::new(folder.join("people.json"), account()?, &home.places.home, now())?;
-    let mut host = Self { people, went: VecDeque::new(), running, build: None, lock: Held::new(folder.join("lock")), full: None, low: String::new(), crowded: false, buffer: Some(Vec::new()), folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), owed: Vec::new(), came: 0, early: None, read: 1, looked: now(), jobs: Vec::new(), spare: Vec::new() };
+    let mut host = Self { people, went: VecDeque::new(), running, build: None, lock: Held::new(folder.join("lock")), full: None, low: String::new(), crowded: false, buffer: Some(Vec::new()), folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), owed: Vec::new(), came: 0, early: None, read: 1, looked: now(), used: now(), jobs: Vec::new(), spare: Vec::new() };
     if !Log::stands(&main) {
       let first = host.birth((MAIN, &host.home.config.model(), &json!({})), None)?;
       host.create(MAIN, Birth { made: BORN, first: &first, source: "" }, None)?;
@@ -387,6 +391,9 @@ impl Host {
       }
     }
     self.follow(now)?;
+    if !self.idle() {
+      self.used = now;
+    }
     self.yields()?;
     self.presence(now)?;
     self.sends()?;
@@ -1072,6 +1079,17 @@ impl Host {
     }
   }
 
+  /// Whether nobody looks on, and no agent needs this process.
+  fn idle(&self) -> bool { self.clients.is_empty() && self.agents.values().all(Session::needs_nothing) }
+
+  /// When this process ends as long as nothing comes. A kill at any moment loses nothing, so neither does this, and whoever wants the session
+  /// next starts one.
+  fn closes(&self) -> f64 {
+    let after = self.home.config.close();
+    // The client that started it needs a moment until it is here.
+    if after < 0.0 { f64::INFINITY } else { self.used + (after * 60.0).max(SOON) }
+  }
+
   /// How long nothing can be due but what the loop waits for.
   fn rest(&self) -> Duration {
     if self.looked <= 0.0 {
@@ -1082,7 +1100,7 @@ impl Host {
     }
     // An agent that must not step now is late for nothing. With its time counted, this loop would never let what it waits for run.
     let holds = self.holds();
-    let due = self.agents.values().filter(|session| !holds && (!self.crowded || session.wakes())).filter_map(Session::clock).fold(self.people.due(), f64::min);
+    let due = self.agents.values().filter(|session| !holds && (!self.crowded || session.wakes())).filter_map(Session::clock).fold(self.people.due().min(self.closes()), f64::min);
     let (watched, works) = (self.clients.values().any(|one| one.caller.from.is_some()), self.agents.values().any(|session| session.open.values().any(|said| flows(said))));
     let writes = self.agents.values().any(|session| session.open.values().any(|said| kind(said) == "reply"));
     // What a question to the people waits for can come by a file, with nobody who looks on.
@@ -1306,6 +1324,9 @@ async fn serve(host: &mut Host, socket: UnixListener, once: bool) -> Result<()> 
   loop {
     for job in host.due()? {
       work.push(run(job));
+    }
+    if now() >= host.closes() {
+      return Ok(());
     }
     let came = select_biased! {
       end = gone => return end,

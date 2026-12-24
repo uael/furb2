@@ -431,6 +431,7 @@ name = "left"
 cause = "What was started has no owner that ends it."
 once = "Daemons, sandboxes, folders and test sessions that stay, 52 GB held by nobody known, a disk that fills until a build fails."
 held = [
+  { law = "The process of a session that nobody needs ends by itself, and stays for a window, a command, a timer or a question to a person.", case = "xtask/check/breaks.py atrest", at = "crates/furb-session", line = "self.clock().is_none() && self.open", instead = "self.open" },
   { law = "One daemon holds one session.", at = "crates/furb-machine", line = "Err(TryLockError::WouldBlock) => Ok(None)" },
   { law = "A `furb run` that ends or is cut ends its commands.", at = "crates/furb", line = "job::stop_all(" },
   { law = "An agent that was asked once ends with its answer.", case = "kits/agents/check.py an agent that was asked once stays" },

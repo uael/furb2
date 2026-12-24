@@ -246,7 +246,8 @@ fn serve(here: &Here, comes: Comes) -> Result<()> {
     far::keep(&here.shipped.home, &here.shipped.root).map_err(Fault::at(&here.shipped.home))?;
     let listener = UnixListener::bind(&socket).await.map_err(Fault::at(&socket))?;
     session.live(listener, !site.stays).await?;
-    talk::stop_jobs(&site.session).map_err(Fault::at(&site.session))
+    // One that rests has no job, but what a command left behind, such as a server, that somebody still uses.
+    if site.stays { Ok(()) } else { talk::stop_jobs(&site.session).map_err(Fault::at(&site.session)) }
   });
   if let Err(why) = &served {
     Build::failed(&why.to_string())?;

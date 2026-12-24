@@ -403,6 +403,7 @@ way = [
 lines = [
   { says = "What an agent or a check starts has a bound of memory that furb holds.", run = "breaks:hoards", at = "crates/furb-machine" },
   { says = "At rest furb takes almost no processor, however many agents and sessions stand open.", at = "crates/furb-session" },
+  { says = "The process of a session that nobody needs ends by itself after some minutes, and his next word or window finds all as it was.", run = "breaks:atrest", at = "crates/furb-session" },
   { says = "A session at rest holds little memory, under a bound that a check holds.", at = "crates/furb-session" },
   { says = "What agents that ended leave on the disk goes by itself.", run = "walks:what is left on the disk + breaks:leftovers", at = "crates/furb-machine" },
   { says = "What an agent that lives leaves in its scratch folder has a bound, and it is told before anything goes.", at = "crates/furb-machine" },

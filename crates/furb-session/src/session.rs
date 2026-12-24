@@ -272,6 +272,11 @@ pub(crate) fn flows(said: &str) -> bool {
   matches!(kind(said), "bash" | "reply")
 }
 
+/// Whether a call only shows people how its agent stands, as that it is paused. It is an ask that nobody answers.
+fn tells(said: &str) -> bool {
+  serde_json::from_str::<Value>(said).is_ok_and(|said| said.pointer("/0") == Some(&json!("ask")) && said.pointer("/5/0/state").is_some())
+}
+
 /// What the log says of each setting.
 pub(crate) fn known(log: &Log) -> Result<Known> {
   let mut known = Known::new();
@@ -883,6 +888,12 @@ impl Session {
     let at = self.queue.iter().position(|(event, _)| kind(&event.said) == "furb").map_or(0, |at| at + 1);
     self.queue.insert(at, (event, 0));
     Ok(())
+  }
+
+  /// Whether it needs no process: nothing of it runs or comes by itself, and it asks no person. Its log holds all that it was told.
+  pub(crate) fn needs_nothing(&self) -> bool {
+    let rests = self.queue.is_empty() && self.steps.is_empty() && !self.saves && self.late.is_none() && self.rests();
+    rests && (self.ended() || self.waits.now == "{}" && self.halted.is_none() && self.clock().is_none() && self.open.values().all(|said| tells(said)))
   }
 
   pub(crate) fn rests(&self) -> bool {

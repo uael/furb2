@@ -200,6 +200,9 @@ impl Config {
   /// The share of the memory of the machine that one command may hold with all that it started, above 0 and at most 1.
   pub fn memory(&self) -> f64 { self.0.memory() }
 
+  /// After how many minutes with nothing to do the process of a session ends, or a number below 0 when it stays.
+  pub fn close(&self) -> f64 { self.0.close() }
+
   /// Each setting for a person, with what it does and the line that gives it, or only those under a key. What is wrong stands at the end.
   pub fn told(&self, which: &str) -> Outcome<String> { self.0.told(which) }
 

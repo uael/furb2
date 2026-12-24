@@ -27,6 +27,8 @@ const PARTS: &str = "What you alone want in one project, by its folder, such as 
 
 /// How much of the memory of the machine one command may hold, in percent, when nobody says another share.
 const HALF: f64 = 50.0;
+/// After so many minutes with nothing to do the process of a session ends.
+const CLOSE: f64 = 10.0;
 const MODEL: &str = "sonnet";
 
 /// A setting as furb or a kit names it.
@@ -404,9 +406,12 @@ impl Config {
     let trust = "What you said yes to of all that this folder brings, each with its digest. Say yes, all or no".to_owned();
     let memory = "How much of the memory of the machine, in percent, one command may hold with all that it started, before furb ends it. A third of that while the machine is critically short".to_owned();
     let core = [("model", "Model", "text", json!(MODEL), model), ("order", "Load order of kits", "list of texts", json!([]), order), ("memory", "Memory limit per command", "percent", json!(HALF), memory), (TRUST, "Trusted project files", "list of texts", json!([]), trust)];
+    let close = "How many minutes the process of a session stays once nothing runs in it, no window looks on, no timer is set and no question waits for you. Nothing is lost: your next word or window begins it again. -1 lets it stay".to_owned();
+    let words = [("-1", "never"), ("0", "at once"), ("*", "* minutes")].map(|(value, word)| (value.to_owned(), word.to_owned()));
+    let close = Setting { title: "Close an idle session after".to_owned(), least: -1.0, words: words.into_iter().collect(), ..Setting::new("close".to_owned(), "number", json!(CLOSE), close) };
     let lists = LISTS.map(|(key, title, about)| (key, title, "list of texts", json!([]), about.to_owned()));
     let core = core.into_iter().chain(lists).map(|(key, title, kind, default, about)| Setting { title: title.to_owned(), ..Setting::new(key.to_owned(), kind, default, about) });
-    let each = core.chain(all.kits.iter().flat_map(|kit| kit.settings.clone()));
+    let each = core.chain([close]).chain(all.kits.iter().flat_map(|kit| kit.settings.clone()));
     all.keys = each.map(|one| Key { value: one.default.clone(), one, from: None, rank: Layer::Default, turned: None }).collect();
     let schema = all.shipped.home.join(SCHEMA);
     if !ours(&schema) {
@@ -725,6 +730,10 @@ impl Config {
     let is = |one: &&Value| model.is_none_or(|model| one.get("name").and_then(Value::as_str).is_some_and(|name| names(name, model)));
     // The first pattern that names a model says it.
     all.iter().filter(is).take(model.map_or(usize::MAX, |_| 1)).any(|one| one.get("ready") == Some(&json!(true)))
+  }
+
+  pub(crate) fn close(&self) -> f64 {
+    self.value("close").and_then(Value::as_f64).unwrap_or(CLOSE)
   }
 
   pub(crate) fn memory(&self) -> f64 {
