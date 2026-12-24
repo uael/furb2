@@ -592,6 +592,29 @@ def lives(now):
   me.anew = False
   stands_whole()
 
+def takes_name(was, name):
+  """An agent goes on under another name: all that stands here of it moves there, and who looks at it stays with it."""
+  key = lambda old: name + old[len(was):] if old.startswith((f"{was}.", f"{was} ")) else old
+  for those in agents, waits, backs, cleared, places, me.last, me.past, me.commands:
+    if was in those: those[name] = those.pop(was)
+  for those in calls, asked, live, ended, orders, programs:
+    for agent, id in [k for k in those if k[0] == was]: those[name, id] = those.pop((agent, id))
+  for i in [*every, *calls.values()]:
+    if i.agent == was: i.agent = name
+  for i in every:
+    i.key = key(i.key)
+    if i.agent == name: i.__dict__.update({k: name for k in ("who", "to") if i.__dict__.get(k) == was})
+  here.update([(name, row) for agent, row in here if agent == was])
+  for those in me.laid, state("anew"):
+    for old in [k for k in those if key(k) != k]: those[key(old)] = those.pop(old)
+  for k, at in places.items():
+    if isinstance(at, (list, tuple)) and at and isinstance(at[0], str): places[k] = [key(at[0]), *at[1:]]
+  if me.asking == was: me.asking = name
+  if me.opened == was: me.opened = name
+  if view.agent == was: view.agent = name
+  me.dirty = True
+  _views()
+
 def gone(agent):
   """Whether an agent ended. Nothing is known of it before the session told who lives."""
   return me.known and agent not in living()
@@ -863,6 +886,7 @@ def line(said):
       emit("refused", one, why)
       notice(f"{REFUSED}{why}", "bad", 30)
       me.dirty = True
+    case {"named": {"was": was, "is": name}}: takes_name(was, name)
     case {"waits": now}: waits.update(now)
     case {"halted": now}: halted[:] = now
     case {"agents": dict(now)}:

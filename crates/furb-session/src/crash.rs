@@ -38,12 +38,12 @@ pub(crate) fn told<'a>(agents: impl Iterator<Item = &'a Session>) -> Option<(Str
   for session in agents {
     last = last.max(session.at);
     if let Some(lost) = session.lost_log() {
-      marks.push(format!("{} {lost}", session.name));
+      marks.push(format!("{} {lost}", session.id));
       back.push(&*session.name);
     }
     for (call, said) in session.open.iter().filter(|(call, said)| kind(said) == "bash" && session.job(call).join("claim").exists() && !session.job(call).join("end").exists() && cut(&session.job(call)).is_some()) {
       let command = serde_json::from_str::<Vec<Value>>(said).ok().and_then(|words| Some(words.get(1)?.as_str()?.lines().next()?.chars().take(50).collect::<String>()));
-      marks.push(format!("{} {call}", session.name));
+      marks.push(format!("{} {call}", session.id));
       cuts.push(format!("{call} of {} (`{}`)", session.name, command.unwrap_or_default()));
     }
   }

@@ -38,6 +38,8 @@ struct Line<'a> {
   context: Option<Value>,
   begin: Option<Begin>,
   end: Option<End>,
+  #[serde(borrow)]
+  rename: Option<Word<'a>>,
   most: Option<i64>,
   files: Option<Vec<String>>,
   paths: Option<String>,
@@ -75,7 +77,7 @@ struct Line<'a> {
 
 impl<'a> Line<'a> {
   fn needs(&self) -> May {
-    if self.command.is_some() || self.begin.is_some() || self.end.is_some() || self.look.is_some() && self.kit.is_some() {
+    if self.command.is_some() || self.begin.is_some() || self.end.is_some() || self.rename.is_some() || self.look.is_some() && self.kit.is_some() {
       May::Command
     } else if self.ask.is_some() {
       May::asking(&self.answer_type.0, !self.first_programs.is_empty())
@@ -221,6 +223,8 @@ impl Caller {
       What::Begin(begin)
     } else if let Some(how) = line.end {
       What::End(how)
+    } else if let Some(Word(name)) = line.rename {
+      What::Rename(name)
     } else if let Some(Word(name)) = line.answer {
       What::Answer(name, line.value.unwrap_or(RawValue::NULL))
     } else if let Some(Word(text)) = line.say {
@@ -239,7 +243,7 @@ impl Caller {
       let words: BTreeMap<String, Value> = serde_json::from_str(whole).unwrap_or_default();
       if !reads && !words.is_empty() {
         let words: Vec<&str> = words.keys().map(String::as_str).collect();
-        return Err(format!("this asks for nothing: it says {}, and an event has one of say, ask, command, stop, answer, begin or end", words.join(", ")));
+        return Err(format!("this asks for nothing: it says {}, and an event has one of say, ask, command, stop, answer, begin, end or rename", words.join(", ")));
       }
       What::Nothing
     })

@@ -49,12 +49,12 @@ impl Session {
     let brief = |text: &str| text.lines().next().unwrap_or_default().chars().take(60).collect::<String>();
     let mut all = Vec::new();
     for ask in serde_json::from_str::<BTreeMap<String, &RawValue>>(&self.waits.now)?.keys() {
-      all.extend(self.log.heard(ask)?.filter(|(_, who)| **who != *self.name).map(|(text, who)| format!("{ask} of {who} `{}`", brief(&text))));
+      all.extend(self.log.heard(ask)?.filter(|(_, who)| !self.is(who)).map(|(text, who)| format!("{ask} of {who} `{}`", brief(&text))));
     }
     all.extend(self.open.iter().filter(|(_, said)| call::by(said).is_some()).filter_map(|(name, said)| match Call::of(said) {
       Ok(Call::Reply(_)) => Some(format!("{name}, which it writes")),
       Ok(Call::Bash(one)) => Some(format!("{name} `{}`", brief(&one.command))),
-      Ok(Call::Ask(one)) if *one.to != *self.name => Some(format!("{name} to {}", one.to)),
+      Ok(Call::Ask(one)) if !self.is(&one.to) => Some(format!("{name} to {}", one.to)),
       _ => None,
     }));
     Ok(all)

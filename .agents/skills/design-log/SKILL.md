@@ -115,6 +115,10 @@ A call that makes an agent stays open until the creation of that agent stands in
 A kill between the two says the call again at the next start, and its key finds the file that was made. So one call makes one agent, and no
 copy ever takes itself for its source.
 
+A living agent can take another name (92), and that changes nothing which has the old one: its folder, its place among the agents and the key `<agent>.<call>` keep the name of its birth. So the new name is one row, `["named", new, who]`, and a kill falls before it or after it. The
+name of an agent at the row of a call is who said that call, so a start says an open one again in the very words that the other agent holds. What people read, and only that, has the name of now. An older name still finds the agent, and that of one that ended is free again.
+Refused: the folder moves too, by a swap with a link (60). It needs a repair for each step that a kill cuts, and each job, save and path that SQLite holds has to follow it.
+
 ## Time
 
 | Option | Weight | Why |

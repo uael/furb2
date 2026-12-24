@@ -1,7 +1,7 @@
 //! change: which text of the kernel, of the engine and of each kit all agents run. `texts.json` beside the agents names each, and events bring
 //! every agent there. A text comes in from its file, whoever wrote it there, once it ran in a new agent and in a copy of each open one. One
 //! that does not run stays in its file alone, and one that fails later gives way to the text before it.
-use super::{Home, Host, Job};
+use super::{find, Home, Host, Job};
 use crate::{Fault, Result, build, call, session::Session, trial, work::{Made, Task, Work}};
 use furb_agent::{Interpreter, Stopped};
 use furb_config::{Config, KERNEL, Known, Source, Stamp, Texts, brought, event, stamp};
@@ -257,7 +257,7 @@ impl Host {
     for session in self.agents.values().filter(|session| session.born.is_some() && session.halted.is_none() && (*session.name == *MAIN || session.wakes())) {
       let said: Vec<String> = home.lacks(&session.model(), &session.texts()?).into_iter().map(|(_, said)| said.to_string()).collect();
       if !said.is_empty() {
-        agents.push((self.log(&session.name), session.name.to_string(), said));
+        agents.push((self.log(&session.id), session.id.to_string(), said));
       }
     }
     self.running.checking = true;
@@ -360,6 +360,7 @@ impl Host {
 
   /// Play the past of an agent on another text, in a process of its own.
   pub(super) fn attempts(&mut self, (agent, call): Name, call::Trial { text, kit, agent: whose, .. }: call::Trial) -> Result<()> {
+    let whose = find(&self.agents, &whose).map_or(whose, |session| session.id.to_string());
     let model = self.agents.get(&whose).map(|session| session.model().into_owned());
     let (Some(model), Some(session)) = (model, self.agents.get(&agent)) else { return self.ends(&(agent, call), Err(format!("no agent is named {whose}"))) };
     let (folder, work) = (session.job(&call), Work::Trial);

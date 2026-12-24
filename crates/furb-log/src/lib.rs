@@ -575,6 +575,11 @@ impl Log {
     entries::settings(&self.db)
   }
 
+  /// Each name that the agent took since its birth, with its row and time, and with no name each row by which it came back to an earlier moment.
+  pub fn names(&self) -> Result<Vec<(i64, f64, Option<String>)>> {
+    entries::names(&self.db)
+  }
+
   /// Its model as JSON. `model` is the last that its creation, a setting, a person or a reply of it named. `used` is how many tokens its last
   /// reply read, and `window` the most that it can read. `usd` is what its replies cost at list price, or null when none told one, and
   /// `plan` says whether a subscription covers some of them. `rests` is what [`Log::rests`] says.

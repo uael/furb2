@@ -79,7 +79,7 @@ impl Session {
     let later: Vec<String> = self.open.keys().filter(|call| !but.contains(call) && placed(call) > since).cloned().collect();
     for call in &later {
       let asked = self.open.get(call).map(|said| Call::of(said));
-      let own = matches!(&asked, Some(Ok(Call::Ask(call::Ask { to, .. }) | Call::Talk(call::Talk { to, .. }))) if **to == *self.name);
+      let own = matches!(&asked, Some(Ok(Call::Ask(call::Ask { to, .. }) | Call::Talk(call::Talk { to, .. }))) if self.is(to));
       if self.ends(call) || own {
         // It takes no step on the way, so what it said to itself would never come to its end. It must not hear of it later either.
         let heard = if matches!(asked, Some(Ok(Call::Talk(_)))) { format!(" {}", self.key(call)) } else { format!("ask {call}") };

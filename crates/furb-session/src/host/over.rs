@@ -39,7 +39,7 @@ pub(crate) fn copy(from: &Path, folder: &Path) -> Result<()> {
 /// Open each agent of a session that is a copy, and take its new texts and the steps that wait. Nothing that leaves the session is done. It
 /// gives each agent that cannot go on, with why.
 pub(crate) async fn take(mut host: Host) -> Result<Vec<(String, String)>> {
-  let mut names: Vec<String> = host.agents.values().filter(|session| !session.ended()).map(|session| session.name.to_string()).collect();
+  let mut names: Vec<String> = host.agents.values().filter(|session| !session.ended()).map(|session| session.id.to_string()).collect();
   let all = names.len();
   let mut jobs = Vec::new();
   for _ in 0..STEPS + 2 * names.len() {
@@ -60,7 +60,7 @@ pub(crate) async fn take(mut host: Host) -> Result<Vec<(String, String)>> {
   }
   match host.running.unkerneled() {
     Some(why) => Err(Fault(format!("its kernel does not run here, and this build needs it: {why}"))),
-    None => Ok(host.agents.values().filter_map(|session| session.halted.clone().map(|why| (session.name.to_string(), why))).collect()),
+    None => Ok(host.agents.values().filter_map(|session| session.halted.clone().map(|why| (session.id.to_string(), why))).collect()),
   }
 }
 

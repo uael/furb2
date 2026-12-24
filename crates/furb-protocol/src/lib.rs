@@ -100,6 +100,10 @@
 //! rests, `rests` says since when, beside its model. An agent speaks to another one by these same lines.
 //! Its name is then who speaks, and its call is the key, so a kill between the two logs neither loses nor doubles a word.
 //!
+//! `{"key": k, "to": agent, "rename": name}` gives a living one another name, by the entry `["named", name, who]`. Each client that reads along hears
+//! `{"named": {"was": old, "is": name, "row": r}}` once, and each line from there on has the new name. One that comes again with an older name in
+//! `entries` hears it too. A word to an older name still arrives, and no other agent ever gets one. The first agent keeps its name.
+//!
 //! An agent can be taken back to an earlier moment of its own log. Its readers then get the entry `["back", row, model, [names], given]`: it is
 //! again what it was before that row, with that model and that `me.given`, and of its open calls and asks only those with these names go on. The
 //! entries from that row up to this one are no part of its past any more, and stay in the log.
@@ -257,6 +261,8 @@ pub enum What<'a> {
   Begin(Begin),
   /// That the agent rests or ends.
   End(End),
+  /// Another name for the agent.
+  Rename(Cow<'a, str>),
   /// The end of all that goes on.
   Stop,
   /// An event as JSON, such as `["command", "@ada", "/model opus"]`, and the line of it when it is a command.
