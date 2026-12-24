@@ -19,7 +19,7 @@ person = [
   { use = "He asks an agent to learn from what happened", n = 18, case = "kits/learn/check.py a past that teaches" },
   { use = "He tells an agent to repeat a step until it says that it is done", n = 6, case = "xtask/check/breaks.py daily" },
   { use = "His session takes a name from its first message, and he finds it by that name", n = 6, case = "xtask/check/window.py sessions" },
-  { use = "He gives an agent an image with his message", n = 5, case = "xtask/check/window.py drops" },
+  { use = "He gives an agent an image with his message", n = 5, case = "kits/sight/check.py drops" },
   { use = "He changes a setting", n = 2, case = "xtask/check/settings.py" },
   { use = "He dictates a message", n = 1, case = "kits/dictation/try.py" },
   { use = "He asks a copy of an agent something beside its work", n = 1, case = "kits/agents/check.py an agent for one answer" },
