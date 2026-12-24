@@ -1,6 +1,6 @@
 //! What brings an agent back.
 
-use crate::{Fault, Left, Life, Past, Result, Said, events::digested};
+use crate::{Fault, Life, Past, Result, events::digested};
 use rusqlite::{Connection, OptionalExtension as _};
 use serde_json::value::RawValue;
 
@@ -52,32 +52,21 @@ pub(crate) fn holds(db: &Connection, before: Option<i64>, row: i64) -> Result<bo
   Ok(line(db, before)?.iter().any(|(from, upto)| (*from..=*upto).contains(&row)))
 }
 
-/// The first word that somebody else said to the agent on its line, and how many there are. A person who speaks to people says none to it.
-pub(crate) fn heard(db: &Connection, before: Option<i64>) -> Result<Option<Said>> {
+/// The row of the first word that somebody else said to the agent on its line, and how many there are. A person who speaks to people says none to it.
+pub(crate) fn heard(db: &Connection, before: Option<i64>) -> Result<Option<(i64, i64)>> {
   let mut ask = db.prepare_cached("
-    select row, coalesce(cast(said ->> iif(kind = 'ask', '$[3]', '$[4]') as text), '') from entry where row between ? and ? and cause = 0 and undone is null
+    select min(row), count(*) from entry where row between ? and ? and cause = 0 and undone is null
       and row > (select row from log where key = (select made from life)) and kind in ('ask', 'message')
-      and iif(kind = 'ask', said ->> '$[5]', said ->> '$[1]') not in ('furb', (select first ->> '$[1]' from life)) and (kind = 'ask' or said ->> '$[2]' not glob '@*') order by row")?;
-  let mut first: Option<Said> = None;
+      and iif(kind = 'ask', said ->> '$[5]', said ->> '$[1]') not in ('furb', (select first ->> '$[1]' from life)) and (kind = 'ask' or said ->> '$[2]' not glob '@*')")?;
+  let (mut first, mut many) = (None, 0);
   for part in line(db, before)?.into_iter().rev() {
-    let mut rows = ask.query(part)?;
-    while let Some(r) = rows.next()? {
-      if let Some(first) = &mut first { first.many += 1 } else { first = Some(Said { row: r.get(0)?, text: r.get(1)?, many: 1 }) }
-    }
+    let (row, more): (Option<i64>, i64) = ask.query_row(part, |r| Ok((r.get(0)?, r.get(1)?)))?;
+    (first, many) = (first.or(row), many + more);
   }
-  Ok(first)
+  Ok(first.map(|row| (row, many)))
 }
 
-pub(crate) fn left(db: &Connection) -> Result<Vec<Left>> {
-  let mut ask = db.prepare_cached("select at from entry where row = ? and key is not null")?;
-  let mut all = Vec::new();
-  for (row, _) in line(db, None)?.into_iter().filter(|(row, _)| *row > 0) {
-    if let Some(at) = ask.query_row([row], |r| r.get(0)).optional()? && let Some(said) = heard(db, Some(row))? {
-      all.push(Left { row, at, said });
-    }
-  }
-  Ok(all)
-}
+pub(crate) fn went_back(db: &Connection) -> Result<Option<i64>> { Ok(line(db, None)?.first().map(|(row, _)| *row).filter(|row| *row > 0)) }
 
 pub(crate) fn returned(db: &Connection) -> Result<Option<(i64, String)>> {
   let ask = "select row, key from (select row, kind, key from entry where cause = 0 order by row desc limit 1) where kind = 'back' and key is not null";

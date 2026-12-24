@@ -1,44 +1,13 @@
 //! call: what an agent asks of the world. Each call is read from its text once, into a type that needs no second check.
 use furb_machine::files::Outcome;
 use furb_log::kind;
-use serde::{Deserialize, Deserializer, de::{DeserializeOwned, IgnoredAny, MapAccess, SeqAccess, Visitor}};
+use serde::{Deserialize, Deserializer, de::{DeserializeOwned, IgnoredAny, Visitor}};
 use serde_json::{Map, Value};
 use std::{collections::{BTreeMap, BTreeSet, HashMap}, fmt};
 
 /// Who asked: the ask or the command whose program ran.
 pub(crate) fn by(said: &str) -> Option<String> {
   serde_json::from_str::<Vec<Value>>(said).ok()?.get(1)?.as_str().map(str::to_owned)
-}
-
-/// Words that can be read again, whatever they are. Nothing of them is kept, so to look at a call costs no memory.
-struct Readable;
-
-impl<'de> Deserialize<'de> for Readable {
-  fn deserialize<D: Deserializer<'de>>(words: D) -> Result<Self, D::Error> {
-    words.deserialize_any(Self)
-  }
-}
-
-impl<'de> Visitor<'de> for Readable {
-  type Value = Self;
-
-  fn expecting(&self, to: &mut fmt::Formatter<'_>) -> fmt::Result { to.write_str("words that JSON holds") }
-  fn visit_unit<E>(self) -> Result<Self, E> { Ok(self) }
-  fn visit_bool<E>(self, _: bool) -> Result<Self, E> { Ok(self) }
-  fn visit_i64<E>(self, _: i64) -> Result<Self, E> { Ok(self) }
-  fn visit_u64<E>(self, _: u64) -> Result<Self, E> { Ok(self) }
-  fn visit_f64<E>(self, _: f64) -> Result<Self, E> { Ok(self) }
-  fn visit_str<E>(self, _: &str) -> Result<Self, E> { Ok(self) }
-
-  fn visit_seq<A: SeqAccess<'de>>(self, mut all: A) -> Result<Self, A::Error> {
-    while all.next_element::<Self>()?.is_some() {}
-    Ok(self)
-  }
-
-  fn visit_map<A: MapAccess<'de>>(self, mut all: A) -> Result<Self, A::Error> {
-    while all.next_entry::<Self, Self>()?.is_some() {}
-    Ok(self)
-  }
 }
 
 /// A text of which only its place counts here, so a list of them takes no memory.
@@ -59,7 +28,7 @@ impl Visitor<'_> for Unread {
 /// Why a call cannot stand in the log, when it cannot. What stands there is read again at each start, so a call that nobody can read would
 /// end each start. One of another kind can take other words and stand: its agent hears so as its end.
 pub(crate) fn stands(said: &str) -> Outcome<()> {
-  serde_json::from_str::<Readable>(said).map_err(|why| format!("no log can hold a call with these words: {why}. Give fewer lists in one another, and smaller numbers"))?;
+  serde_json::from_str::<Value>(said).map_err(|why| format!("no log can hold a call with these words: {why}. Give fewer lists in one another, and smaller numbers"))?;
   let kind = kind(said);
   // The name of a call is its kind and its row, so a kind that ends in a number could take the name of another call.
   if !said.starts_with("[\"") || kind.is_empty() || !kind.chars().all(|sign| sign.is_ascii_alphabetic() || sign == '_') {

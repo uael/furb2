@@ -7,14 +7,12 @@ use furb_machine::files::{Outcome, replace, there};
 use furb_protocol::{May, person};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{collections::{BTreeMap, VecDeque}, fs::{self, File}, io, mem, path::{Path, PathBuf}, process::Command, time::{Duration, UNIX_EPOCH}};
+use std::{collections::{BTreeMap, VecDeque}, fs, io, mem, path::{Path, PathBuf}, process::Command};
 
 /// How long a person whose last window closed still counts as here, in seconds: a link that comes back at once is no news.
 const GRACE: f64 = 10.0;
 /// So many keys of changes are kept, so one that comes twice counts once.
 const KEYS: usize = 100;
-/// How often the time of the file is set while somebody is here, in seconds. So a start after a kill knows until when he was.
-const MARK: f64 = 3.0;
 
 /// What an event of a person takes.
 pub(crate) fn needs(said: &str) -> May {
@@ -69,10 +67,6 @@ pub(crate) struct People {
   /// The home of the owner, so a window anywhere can write `~` for it.
   home: String,
   book: Book,
-  /// When this daemon began, since each window needs a moment to find it.
-  began: f64,
-  /// When the time of the file was last set.
-  marked: f64,
   /// It grows with each change, so a client is told each one once.
   pub(crate) changed: u64,
 }
@@ -84,12 +78,11 @@ impl People {
       Some(text) => serde_json::from_slice(&text).map_err(|why| Fault(format!("{}: {why}. It says who may do what here, so furb does not go on without it. Mend it, or move it away to begin with nobody but you", path.display())))?,
       None => Book::default(),
     };
-    let marked = fs::metadata(&path).and_then(|file| file.modified()).ok().and_then(|at| at.duration_since(UNIX_EPOCH).ok()).map_or(0.0, |at| at.as_secs_f64());
     for one in book.people.values_mut() {
-      one.seen = marked;
+      one.seen = now;  // each window needs a moment to find a daemon that just began
     }
     book.people.entry(owner.clone()).or_default().may = May::Command;
-    Ok(Self { path, owner, home: home.display().to_string(), book, began: now, marked, changed: 1 })
+    Ok(Self { path, owner, home: home.display().to_string(), book, changed: 1 })
   }
 
   fn keep(&self, book: &Book) -> io::Result<()> {
@@ -179,13 +172,13 @@ impl People {
 
   /// Keep who came and who is gone, when `open` says of a name how many windows of his are open.
   pub(crate) fn look(&mut self, open: impl Fn(&str) -> usize, now: f64) -> Result<()> {
-    let (mut changed, mut any) = (false, false);
+    let mut changed = false;
     for (name, one) in &mut self.book.people {
       let windows = open(name);
       let is = windows > 0;
       if is {
-        (one.seen, any) = (now, true);
-      } else if now < one.seen.max(self.began) + GRACE {
+        one.seen = now;
+      } else if now < one.seen + GRACE {
         continue;
       }
       // The file does not hold the number, so one that changed alone is told and not kept.
@@ -195,20 +188,16 @@ impl People {
         (one.here, one.gone, changed) = (is, (!is).then_some(one.seen), true);
       }
     }
-    if changed || any && now >= self.marked + MARK {
-      self.marked = now;
-      let at = UNIX_EPOCH + Duration::from_secs_f64(now);
-      if changed || File::open(&self.path).and_then(|file| file.set_modified(at)).is_err() {
-        self.changed += u64::from(changed);
-        self.keep(&self.book).map_err(Fault::at(&self.path))?;
-      }
+    if changed {
+      self.changed += 1;
+      self.keep(&self.book).map_err(Fault::at(&self.path))?;
     }
     Ok(())
   }
 
   /// When somebody next counts as gone.
   pub(crate) fn due(&self) -> f64 {
-    self.book.people.values().filter(|one| one.here).map(|one| one.seen.max(self.began) + GRACE).fold(f64::INFINITY, f64::min)
+    self.book.people.values().filter(|one| one.here).map(|one| one.seen + GRACE).fold(f64::INFINITY, f64::min)
   }
 
   /// Each person who takes part.
@@ -248,7 +237,7 @@ mod tests {
   }
 
   #[test]
-  fn who_comes_back_within_the_grace_was_never_gone_and_a_start_after_a_kill_knows_who_left() {
+  fn who_comes_back_within_the_grace_was_never_gone_and_after_a_kill_he_is_gone_since_the_start() {
     let mut all = people("here");
     let gone = |all: &People| all.book.people["@ada"].gone;
     for (here, now) in [(true, 105.0), (false, 109.0), (true, 109.5), (false, 119.0)] {
@@ -259,7 +248,7 @@ mod tests {
     let mut late = People::new(all.path.clone(), "@ada".to_owned(), Path::new("/Users/ada"), 300.0).unwrap();
     late.look(|_| 0, 310.0).unwrap();
     all.look(|_| 0, 119.5).unwrap();
-    assert_eq!([gone(&all), gone(&late)], [Some(109.5); 2]);
+    assert_eq!([gone(&all), gone(&late)], [Some(109.5), Some(300.0)]);
     fs::remove_file(&all.path).unwrap();
   }
 

@@ -10,8 +10,8 @@ use std::{env, process, io::{Read as _, Write as _}, os::unix::net::UnixStream a
 /// What a message of a person takes at most, of which 26 are of `rusqlite`, `wasmtime`, `compio` and `serde_json`. Some 7 of them hand its full
 /// sync to another thread, so that no word waits for the disk.
 const MESSAGE: u64 = 39;
-/// What a step with a call takes at most, of which 45 are of those crates, and 7 are for its sync.
-const CALL: u64 = 65;
+/// What a step with a call takes at most, of which 50 are of those crates, and 7 are for its sync.
+const CALL: u64 = 69;
 
 struct Room<F> {
   host: Host,

@@ -16,7 +16,6 @@ def anew(s):
   goes("clear", "/clear stop"); s.dies("left")
   law(len(words()) == 1 and "began main anew" in words()[0][4], "people read", words())
   way = words()[0][3]
-  law(way in str(got := tell("list", "/clear list")) and "2 said" in str(got), "the list gives", got)
   s.end()
   db = sqlite3.connect(s.place / "main/log")
   with db:  # as a kill leaves it between the way back and the word on it
@@ -27,7 +26,7 @@ def anew(s):
   s.begin_again(); s.until("the word that a kill had kept from the people", 20, words)
   law(tell("clear", "/clear stop").get("row") and backs() == 1, "the same key cleared again")
   law(s.answer(s.ask("c", "answer('x' in globals())")) is False, "a name of the past stands"); s.rest()
-  goes("back", "/clear back", then=[{"key": "enough", "to": "main", "stop": held}])  # what was open then is open again
+  goes("back", way, then=[{"key": "enough", "to": "main", "stop": held}])  # what was open then is open again
   law(s.answer(s.ask("d", "answer(x)")) == 2 and len(words()) == 2, "after the way back people read", words()); s.rest()
   s.answer(s.ask("e", "kid = await start_agent('kid')\nawait ask(int, 'one', kid, first_programs=['answer(1)'])\nanswer(1)")); s.rest()
   other = lambda key, to, of: s.answer(s.ask(key, f"try: got = await call('talk', '{to}', {{'command': '/clear'}})\nexcept Refused as why: got = why\nanswer(str(got))", to=of), of)

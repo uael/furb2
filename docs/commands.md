@@ -17,7 +17,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/changes` | Review and comment on the changes | git |
 | `/claude_accounts` | See or switch the Claude accounts | claude |
 | `/claude_login` | Sign in to Claude | claude |
-| `/clear` | Begin anew. `/clear back` brings the past again, `/clear stop` also ends what runs, `/clear list` tells the places |  |
+| `/clear` | Begin anew. `/clear back` brings the past again, `/clear stop` also ends what runs |  |
 | `/close_pane` | Close this pane of Rex. The session goes on, and so does all that runs in it | rex |
 | `/codex_login` | Sign in to ChatGPT | codex |
 | `/compact` | Compact the context | compact |

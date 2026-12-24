@@ -48,8 +48,8 @@
 //! nothing to give, as for a kit that is off or the ninth that one client waits for, the value is `{"why": text}`. It takes the right of a command.
 //!
 //! No agent is asked for `/clear`: it goes back to before the first word that somebody said to it, with the model that it has now. While it works that is
-//! refused with what would end, and `/clear stop` does it all the same. `/clear back` brings back what it left last, `/clear back <row>` another one that
-//! `/clear list` names, and a message of `furb` tells people the way to undo it. An agent can say it to another agent, and never to main.
+//! refused with what would end, and `/clear stop` does it all the same. `/clear back` undoes its last way back, `/clear back <row>` the one of that
+//! row, and a message of `furb` names it to people. An agent can say it to another agent, and never to main.
 //!
 //! # Who a client is
 //!

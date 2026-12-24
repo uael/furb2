@@ -577,7 +577,7 @@ def revoked(s):
 
 @case
 def presence(s):
-  """Who has a window open is here, a link that comes back at once is no news, and the log says since when somebody is gone, also after a kill."""
+  """Who has a window open is here, a link that comes back at once is no news, and who left is told with the time since when, after a kill since the start."""
   s.allow("bob")
   def window():
     link = socket.socket(socket.AF_UNIX); link.connect(str(s.place / "socket"))
@@ -586,9 +586,9 @@ def presence(s):
   link = window(); s.until("arrival", 20, lambda: s.person("bob")["here"])
   link.close(); time.sleep(1); link = window(); time.sleep(11)
   law(s.person("bob")["here"] and not s.person("bob")["gone"], "a short loss of the link is told:", s.person("bob"))
-  s.end(); left = time.time(); link.close(); time.sleep(2); s.begin_again()
+  s.end(); left = time.time(); link.close(); s.begin_again(); back = time.time()
   gone = s.until("departure", 20, lambda: s.person("bob")["gone"])
-  law(abs(gone - left) < 5 and not s.person("bob")["here"], "he is gone since", gone, "and the daemon ended at", left)
+  law(left <= gone <= back and not s.person("bob")["here"], "he is gone since", gone, "and the daemon ended at", left, "and began again before", back)
   law(not s.said("reply"), "a model was asked")
 
 @case
