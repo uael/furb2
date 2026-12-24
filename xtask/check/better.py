@@ -127,6 +127,10 @@ def feel(program="", ready="to main +script", *env):
     told = "".join(subprocess.run(["footprint", str(pid)], capture_output=True, text=True).stdout for pid in its("pid"))
     return sum(float(n) * {"KB": 1 / 1024, "MB": 1, "GB": 1024}[unit] for n, unit in re.findall(r"^\S.*Footprint: ([\d.]+) (KB|MB|GB)", told, re.M))
   def size(): return sum(p.lstat().st_size for p in base.rglob("*") if p.is_file() and p.relative_to(base).parts[0] != "bin") / 1e6
+  def most(stood):
+    """The largest files that came, with their MB."""
+    came = sorted(((p.lstat().st_size / 1e6, str(p.relative_to(base))) for p in base.rglob("*") if p.is_file() and p not in stood and p.relative_to(base).parts[0] != "bin"), reverse=True)
+    return ", ".join(f"{place} {large:.1f}" for large, place in came[:7])
   def end():
     for pid in {*its("pid")} - {w.pid}:  # its own child is ended and waited for by kill()
       try: os.kill(pid, signal.SIGKILL)
@@ -150,12 +154,12 @@ def feel(program="", ready="to main +script", *env):
     print(f"disk {size():.1f} MB")
     w.type("\x15hello\r"); w.rest(15)
     print(f"after a message {(one := held()):.0f} MB, and {size():.1f} MB on the disk")
+    print("the largest there: " + most(()))
     if not program:
       w.type("\x15/run [start_agent(f'more{n}') for n in range(20)] and None\r"); w.rest(20)
       print(f"each more agent {(held() - one) / 20:.1f} MB")
     end(); before, stood = size(), {*base.rglob("*")}; w = Side("other"); w.until(ready); w.type("hello\r"); w.rest(15)
-    came = sorted(((p.lstat().st_size / 1e6, str(p.relative_to(base))) for p in base.rglob("*") if p.is_file() and p not in stood), reverse=True)
-    print(f"a second session, in another folder, {size() - before:.1f} MB on the disk, most of it " + ", ".join(f"{place} {large:.1f}" for large, place in came[:4]))
+    print(f"a second session, in another folder, {size() - before:.1f} MB on the disk, most of it " + most(stood))
   finally:
     if w: end()
     shutil.rmtree(base, ignore_errors=True)

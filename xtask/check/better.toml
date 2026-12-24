@@ -10,19 +10,21 @@ about = "From the command to a window that takes keys, while the daemon does not
 unit = "s, median of 5"
 better = "less"
 spread = 0.1
-old = { value = 0.289, at = 2026-12-23, revision = "13e0b5610", by = "--feel, 3 rounds: 0.274 to 0.291" }
+old = { value = 0.59, at = 2026-12-24, revision = "0.4.2", by = "--feel in turn with furb at a load of 131 to 188: 0.67 and 0.51. At a load of 22 to 92 it was 0.29" }
 new = "uv run -q --no-project xtask/check/better.py --feel"
 find = 'a start ([\d.]+) s at the median'
+last = { value = 1.26, at = 2026-12-24, revision = "1b85d918f", load = 154, by = "1.16 and 1.37 in turn with furb-land, two plays each" }
 owner = "window"
 
 [key]
 about = "From a key to its display"
 unit = "ms, median of 40"
 better = "less"
-spread = 0.5
-old = { value = 1.7, at = 2026-12-23, revision = "13e0b5610", by = "--feel, 7 rounds: 1.0 to 1.9" }
+spread = 5
+old = { value = 7, at = 2026-12-24, revision = "0.4.2", by = "--feel in turn with furb at a load of 131 to 188: 4.5 and 9.4. At a load of 22 to 92 it was 1.7" }
 new = "uv run -q --no-project xtask/check/better.py --feel"
 find = 'a key ([\d.]+) ms'
+last = { value = 6, at = 2026-12-24, revision = "1b85d918f", load = 154, by = "7.4 and 4.7 in turn with furb-land, two plays each. Alone at a load of 253 it was 39" }
 owner = "window"
 
 [switch]
@@ -34,6 +36,7 @@ long = "it opens three windows, one after the other"
 old = { value = 0.01, at = 2026-12-24, revision = "987c7b83c", by = "xtask/bench/duo.py switch 3, a thread of the same folder: 0.01 each time at a load of 46" }
 new = "uv run -q --no-project xtask/bench/duo.py switch 3 furb"
 find = 'furb: another session stands ([\d.]+) s'
+last = { value = 5.55, at = 2026-12-24, revision = "690606642", load = 233, by = "5.55, 3.00 and 23.04, of which 0.69 with an empty page" }
 owner = "window"
 
 [rest]
@@ -41,9 +44,10 @@ about = "What an open window and its daemon take while nothing happens"
 unit = "% of a core"
 better = "less"
 spread = 0.05
-old = { value = 0, at = 2026-12-23, revision = "13e0b5610", by = "--feel, 7 rounds: 0 to 0.05" }
+old = { value = 0.05, at = 2026-12-24, revision = "0.4.2", by = "--feel in turn with furb: 0.05 both times, for its window alone" }
 new = "uv run -q --no-project xtask/check/better.py --feel"
 find = 'at rest ([\d.]+) %'
+last = { value = 0.38, at = 2026-12-24, revision = "1b85d918f", load = 154, by = "in turn with furb-land, two plays each" }
 owner = "window"
 
 [memory]
@@ -54,6 +58,7 @@ spread = 13
 old = { value = 40, at = 2026-12-23, revision = "13e0b5610", by = "--feel, 3 rounds: 38 to 51" }
 new = "uv run -q --no-project xtask/check/better.py --feel"
 find = 'after a message (\d+) MB'
+last = { value = 248, at = 2026-12-24, revision = "1b85d918f", load = 154, by = "in turn with furb-land, two plays each" }
 owner = "sessions"
 note = "bb778daab and a9af2872a took it from 284 to 147 to 203. 99 MB of the 284 were buffers of the window that were freed and that macOS keeps: MALLOC_LARGE (empty) of vmmap -summary"
 
@@ -65,6 +70,7 @@ spread = 0.5
 old = { value = 1.9, at = 2026-12-24, revision = "987c7b83c", by = "footprint of `run`: 33 MB, and 70 MB with 20 agents that wait" }
 new = "uv run -q --no-project xtask/check/better.py --feel"
 find = 'each more agent ([\d.]+) MB'
+last = { value = 33.5, at = 2026-12-24, revision = "1b85d918f", load = 154, by = "in turn with furb-land, two plays each" }
 owner = "sessions"
 
 [disk]
@@ -75,6 +81,7 @@ spread = 0.5
 old = { value = 8.2, at = 2026-12-23, revision = "13e0b5610", by = "--feel, 7 rounds: 8.2 each" }
 new = "uv run -q --no-project xtask/check/better.py --feel"
 find = 'and ([\d.]+) MB on the disk'
+last = { value = 149.1, at = 2026-12-24, revision = "1b85d918f", load = 154, by = "in turn with furb-land, two plays each" }
 owner = "sessions"
 note = "28 MB are the saved past of the window, 41 the two images of the interpreter that all sessions of a build share, and 19 a clone of the program, which takes no room on APFS"
 
@@ -86,6 +93,7 @@ spread = 0.5
 old = { value = 1.3, at = 2026-12-24, revision = "0.4.2", by = "--feel with 'Write below|Ask for a change' as READY, since a second folder opens on its home page" }
 new = "uv run -q --no-project xtask/check/better.py --feel"
 find = 'a second session, in another folder, ([\d.]+) MB'
+last = { value = 80.2, at = 2026-12-24, revision = "1b85d918f", load = 154, by = "in turn with furb-land, two plays each" }
 owner = "sessions"
 note = "30 MB are the saved past of the window, which grows to 52 and 96 in a session of a day, and 20 a clone of the program, which takes no room on APFS"
 
@@ -115,6 +123,7 @@ unit = "faults"
 better = "less"
 old = { value = 0, at = 2026-12-24, revision = "987c7b83c", by = "a walk of its window with 900 things: 20 turns one by one, 100 at once twice, 40 down and 3,000 to each end all moved 3 rows for each turn" }
 new = "uv run -q --no-project --with pyte python -B xtask/check/window.py scrolls"
+last = { value = 0, at = 2026-12-24, revision = "7ac129664", load = 130 }
 owner = "window"
 
 [mouse]
@@ -123,6 +132,7 @@ unit = "faults"
 better = "less"
 old = { value = 3, at = 2026-12-24, revision = "987c7b83c", by = "a walk over five things that a press opens: none lights up under the pointer, none says more after a rest, and none answers to the other button" }
 new = "uv run -q --no-project --with pyte python -B xtask/check/window.py mouse"
+last = { value = 0, at = 2026-12-24, revision = "7ac129664", load = 188 }
 owner = "window"
 
 [widget]
@@ -133,14 +143,15 @@ spread = 27
 old = { value = 66, at = 2026-12-24, revision = "987c7b83c", by = "median of 10, 40 to 114, at a load of 39: from the line `extend(.., view=)` of a stand-in model to its row on the screen. The window of furb had 143 to 340 in turn with it" }
 new = "uv run -q --no-project --with pyte python -B xtask/check/window.py widget"
 find = 'shows after (\d+) ms'
+last = { value = 569, at = 2026-12-24, revision = "1b85d918f", load = 265 }
 owner = "window"
 
 [look]
 about = "Moments of a day at which two judges who do not know which is which both take its window, at 66 by 55"
-unit = "of 27 moments"
+unit = "of 31 moments"
 better = "more"
-old = { value = 9, at = 2026-12-24, revision = "987c7b83c", by = "images of a real terminal by xtask/bench/duo.py, for two judges in turned order: edits, fails, question, sessions, open-work, pressed-stop, models, past-open, undo. One more was a tie" }
-last = { value = 17, at = 2026-12-24, revision = "8b914ee14", by = "the same images, the first round" }
+old = { value = 2, at = 2026-12-24, revision = "987c7b83c", by = "images of a real terminal by xtask/bench/duo.py, for two judges in turned order: agent, sessions-other. They parted on 1 more. In the first round it won 9 of 27, and ours 17" }
+last = { value = 28, at = 2026-12-24, revision = "690606642", by = "the same images, the ninth round" }
 owner = "window"
 
 [motion]
@@ -159,6 +170,7 @@ unit = "faults"
 better = "less"
 old = { value = 1, at = 2026-12-23, revision = "815078e8f", by = "crates/wire/src/act.rs:133 ends each command that ran: 'was interrupted: the life that ran it ended'" }
 new = "python3 -B xtask/check/kills.py 40 1 4"
+last = { value = 1, at = 2026-12-24, revision = "837b7d289", load = 191 }
 owner = "sessions"
 
 [update]
@@ -167,6 +179,7 @@ unit = "faults"
 better = "less"
 old = { value = 1, at = 2026-12-23, revision = "815078e8f", by = "a crossing to a new host ends each word that runs" }
 new = "python3 -B xtask/check/breaks.py build"
+last = { value = 0, at = 2026-12-24, revision = "ab502607f", load = 233 }
 owner = "sessions"
 
 [sent]
@@ -176,6 +189,7 @@ better = "less"
 old = { value = 1, at = 2026-12-22, revision = "815078e8f", by = "xtask/check/lessons.toml: a message was sent again after the link came back" }
 new = "uv run -q --no-project -p 3.15 --with pyte python -B xtask/check/sent.py"
 long = "it sends 1,000 messages"
+last = { value = 1, at = 2026-12-24, revision = "2e972334b", load = 90 }
 owner = "protocol"
 
 [silent]
@@ -184,6 +198,7 @@ unit = "faults"
 better = "less"
 old = { value = 2, at = 2026-12-24, revision = "987c7b83c", by = "two causes seen: with a login of ChatGPT and no codex.models.json it waited over 180 s in 3 of 3 runs and said nothing, and after three empty replies `prompt` said nothing in 2 runs" }
 new = "python3 -B xtask/check/silent.py"
+last = { value = 1, at = 2026-12-24, revision = "ab502607f", load = 219 }
 owner = "sessions"
 
 [night]
@@ -202,6 +217,7 @@ better = "less"
 old = { value = 28, at = 2026-12-23, revision = "815078e8f", by = "each entry of xtask/check/lessons.toml happened there" }
 new = "uv run -q --no-project -p 3.14 python -B xtask/check/lessons.py --whole mistake | grep -oE 'still open, [a-z-]+' | sort -u | wc -l"
 find = '(\d+)'
+last = { value = 6, at = 2026-12-24, revision = "837b7d289", load = 222 }
 owner = "dx"
 
 [good-parts]
@@ -211,6 +227,7 @@ better = "less"
 old = { value = 0, at = 2026-12-23, revision = "815078e8f", by = "each part comes from there" }
 new = "uv run -q --no-project -p 3.14 python -B xtask/check/lessons.py --whole good | grep -oE 'still open, [a-z-]+' | sort -u | wc -l"
 find = '(\d+)'
+last = { value = 0, at = 2026-12-24, revision = "837b7d289", load = 234 }
 owner = "dx"
 
 [uses]
@@ -220,7 +237,7 @@ better = "less"
 old = { value = 0, at = 2026-12-23, revision = "13e0b5610", by = "each use was counted in its records" }
 new = "uv run -q --no-project -p 3.14 python -B xtask/check/uses.py"
 find = 'here, (\d+) do not'
-last = { value = 3, at = 2026-12-24, revision = "1071c49b0", load = 174 }
+last = { value = 0, at = 2026-12-24, revision = "190257ec7", load = 151 }
 owner = "product"
 
 # What it costs.
@@ -239,12 +256,12 @@ owner = "engine"
 about = "Tokens for each task that is solved, with the same model"
 unit = "million tokens"
 better = "less"
-old = { value = 15.1, at = 2026-12-24, revision = "987c7b83c", by = "bench.py table --model luna-xhigh --tasks ten: 1 of 10 solved, 1.51 M for each task" }
-new = "uv run -q --no-project -p 3.14 --with tiktoken python -I xtask/bench/bench.py table --model luna-xhigh --tasks ten --label 2ef271d66"
+old = { value = 9.1, at = 2026-12-24, revision = "987c7b83c", by = "the same table: 1 of these 5 solved, 1.81 M for each task" }
+new = "uv run -q --no-project -p 3.14 --with tiktoken python -I xtask/bench/bench.py table --model luna-xhigh --tasks clack-async-autocomplete-options,fastapi-deprecation-response-headers,obsidian-linter-auto-table-of-contents,kombu-single-active-consumer-priority,psd-tools-blend-range-api --label 63f944590"
 find = 'for each task solved.*[ ,]furb ([\d.]+) M'
-last = { value = 30.7, at = 2026-12-24, revision = "c4e856082", load = 225 }
+last = { value = 6.4, at = 2026-12-24, revision = "1b85d918f", load = 240 }
 owner = "evals"
-note = "each solved 1 of the 10, so one task more on either side turns it. furb-land can play no model of Claude, on which furb does this work: there furb solved 9 of 10 at 0.62 M each, beside 9 at 0.76 M of Pi and 8 at 1.41 M of Claude Code"
+note = "one try of the five tasks that this build played before the owner ended all rounds on that model, 2 solved against 1, so one task more on either side turns it. The build before it had solved 1 of ten, as furb-land did, for twice the tokens. furb-land can play no model of Claude, on which furb does this work: there furb solved 9 of 10 at 0.62 M each, beside 9 at 0.76 M of Pi and 8 at 1.41 M of Claude Code"
 
 [cache]
 about = "Share of the input of real models that came from the cache"
@@ -356,10 +373,10 @@ about = "Systems that it runs on"
 unit = "systems"
 better = "more"
 old = { value = 3, at = 2026-12-23, revision = "815078e8f", by = "crates/xtask/src/scope.rs:21: Linux, macOS and Windows" }
-new = "echo macOS 1; grep -c '^TARGET = ' xtask/dist.py"
+new = "grep -oE 'apple-darwin|unknown-linux|pc-windows' xtask/dist.py | sort -u | wc -l"
 find = '(\d+)'
 note = "Windows is a line of docs/stories.toml"
-last = { value = 1, at = 2026-12-24, revision = "1071c49b0", load = 169 }
+last = { value = 2, at = 2026-12-24, revision = "1b85d918f", load = 240 }
 owner = "protocol"
 
 [languages]

@@ -212,8 +212,9 @@ class Session(bench.Run):
     else: self.runs([self.words[0], "-c", *self.words[1:-1], text], said, most)
     took = time.time() - began; bench.ended(self.room); return took
 
-  def answered(self): 
-    with bench.opened(self.logs()[0]) as db: return db.execute("select count(*) from entry where kind = 'answer'").fetchone()[0]
+  def answered(self):
+    """How many tasks of a person have their answer. What an agent asks itself, as for a compaction, is none."""
+    with bench.opened(self.logs()[0]) as db: return db.execute("select count(*) from entry where kind = 'answer' and json_extract(said, '$[1]') in (select json_extract(said, '$[1]') from entry where kind = 'ask' and key like '@%')").fetchone()[0]
 
   def killed(self, text, said, after):
     """The same with a kill of all that runs in the room after some seconds. Then it goes on by its own means: furb once its daemon starts again, and any other once a person says so."""
@@ -293,7 +294,8 @@ def kill(name):
   whole = [row for row in bench.lines(ROWS) if row["run"] == name and row["part"] == "chain"]; chain = known()["chain"]
   if len(whole) < len(chain) and (bench.ROOMS / name).exists(): sys.exit(f"{name} is at {len(whole)} of {len(chain)} features, and this would take its room away: play it to its end, or remove {bench.ROOMS / name} first")
   harness = whole[0]["harness"]; bench.given["model"] = whole[0]["model"]; port = bench.served([harness]); half = len(chain) // 2; seconds = 0
-  parts = ["undisturbed", "killed"]
+  if past := [row for row in bench.lines(ROWS) if row["run"] == name and row["part"] == "undisturbed" and row["step"] == half + 1]: seconds = past[-1]["s"]  # it was played already, so only the kill is left
+  parts = ["undisturbed"] * (not past) + ["killed"]
   while parts:
     part = parts.pop(0); affords(4); run = Session(harness, bench.given["model"], port, name); shutil.rmtree(run.room, ignore_errors=True); subprocess.run(["cp", "-cR", HERE / "kept" / name / "room", run.room], check=True); run.again()
     before, had = whole[half - 1]["total"], {*json.loads((run.kept / f"{half:02}-judge.json").read_text())["passed"]}
