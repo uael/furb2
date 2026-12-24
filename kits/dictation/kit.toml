@@ -1,38 +1,46 @@
+title = "Dictation"
 about = "Hold the space bar and speak: your words stand in the input as you say them, in the language that you choose."
 default = true  # its hint shows only where it can work: with a microphone, and a key of OpenRouter or local
 
 [settings.language]
+title = "Written language"
 type = "text"
 default = "English"
 about = "The language that your words are written in, whichever you speak. Empty keeps the one that you speak"
 
 [settings.local]
+title = "On this Mac only"
 type = "yes or no"
 default = false
 about = """Hear you on this Mac alone, with no key and no network: Whisper writes the words and macOS translates them. The first time it builds \
 its program and gets 632 MB. It keeps hesitations, which the models of OpenRouter take out"""
 
 [settings.words]
+title = "Your own words"
 type = "list of texts"
 default = []
 about = """Your own words, each with what is heard in its place, such as ["kubectl: cubectl, cube cuttle", "furb: firm"]"""
 
 [settings.final]
+title = "Transcription model"
 type = "text"
 default = "elevenlabs/scribe-v2"
 about = "The model of OpenRouter that writes the exact words"
 
 [settings.live]
+title = "Live transcription model"
 type = "text"
 default = "microsoft/mai-transcribe-2.5"
 about = "The fast one that guesses while you speak. Empty shows no words before the release"
 
 [settings.translator]
+title = "Translation model"
 type = "text"
 default = "google/gemini-3.5-flash-lite"
 about = "The model that writes the words in your language, as you would have typed them. Empty leaves them as spoken"
 
 [settings.microphone]
+title = "Test recording"
 type = "text"
 default = ""
 about = "A WAV file of 16 kHz that plays in place of the microphone, for a check"

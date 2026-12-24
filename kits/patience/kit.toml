@@ -1,7 +1,9 @@
+title = "Long-wait check"
 about = "Asks an agent that waits long on what runs whether that is right, so that no work stands still in silence."
 default = true  # whether each agent runs it from its start
 
 [settings.minutes]
+title = "Minutes before asking"
 type = "number"
 default = 15
 about = "After how many minutes of waiting an agent is asked. Each answer that brings nothing new doubles it, up to eight times"

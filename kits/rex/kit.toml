@@ -1,7 +1,9 @@
+title = "Rex panes"
 about = "Panes of Rex, the terminal: ctrl+o opens an agent beside your window, and agents open a server, an editor or a diff that you see and type in."
 default = false  # whether each agent runs it from its start
 
 [settings.agents]
+title = "Agents opened in panes"
 type = "list of texts"
 default = []
 about = """The agents whose pane opens by itself beside your window once they live, such as ["window", "kits"]. One that you close stays closed: \

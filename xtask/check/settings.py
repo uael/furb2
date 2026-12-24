@@ -94,7 +94,7 @@ WRONG = [  # what the schema and furb must both refuse, each for the key that it
   ("kits.claude.accounts", 'kits.claude.accounts = [{ nme = "a" }]'), ('models."scripted*".kits.greets.wrod', '[models."scripted*".kits.greets]\nwrod = "x"'),
   ('models."scripted*".kits.greets.on', '[models."scripted*".kits.greets]\non = false'), ('models."scripted*".kits.greets.word', '[models."scripted*".kits.greets]\nword = 7'), ('models."scripted*".model', '[models."scripted*"]\nmodel = "opus"'), ("model", '[project."~"]\nmodel = 7'), ("kits.greets.wrod", '[project."~"]\nkits.greets.wrod = "x"'),
 ]
-RIGHT = ["memory = 62.5", 'kits.greets.key = { env = "KEY" }', 'kits.claude.accounts = [{ name = "a", token = { file = "~/a" } }]', "kits.claude.quiet = 1.5", 'kits.claude.order = "list"', '[project."~/else"]\nkits.only-there.word = "x"', '[models."scripted*".kits.greets]\nword = "x"', '[project."~".models."opus*".kits.claude]\nquiet = 9']
+RIGHT = ["memory = 62.5", "kits.agents.rest = -1", 'kits.greets.key = { env = "KEY" }', 'kits.claude.accounts = [{ name = "a", token = { file = "~/a" } }]', "kits.claude.quiet = 1.5", 'kits.claude.order = "list"', '[project."~/else"]\nkits.only-there.word = "x"', '[models."scripted*".kits.greets]\nword = "x"', '[project."~".models."opus*".kits.claude]\nquiet = 9']
 
 def toml(value):
   if isinstance(value, dict): return "{ " + ", ".join(f"{key} = {toml(one)}" for key, one in value.items()) + " }"
@@ -334,6 +334,10 @@ def check(s, faults):
   law(s.value("kits.lent.on") is True and "both needs it" in s.config["kits.lent.on"]["why"], "a kit brings one that is off by default", s.config["kits.lent.on"])
   law(s.config["kits.greets.on"].get("with") == ["both", "more"], "the kits that go together are named", s.config["kits.greets.on"])
   law("greet" in s.can and "twice" in s.can, "a verb of a kit is a command", s.can)
+  ours = {one.name for one in (s.folder / "root/kits").iterdir()}
+  untold = [key for key, one in s.config.items() if ("." not in key or key.split(".")[1] in ours) and not 1 <= len(one.get("title", "").split()) <= 4]
+  law(len(ours) > 20 and not untold, "a setting of furb has no title of one to four words", untold)
+  law(s.config["kits.greets.word"].get("title") == "", "a kit of a stranger with no title is told so", s.config["kits.greets.word"])
   schema(s, law)
   foreign(s, law)
   strange(s, law)

@@ -1,3 +1,4 @@
+title = "OpenRouter and local models"
 about = "Any model of OpenRouter with your key there, each model that Ollama, LM Studio or llama.cpp has on this machine, and those of each other service that speaks as OpenAI does. Of Groq, Mistral, Gemini and some twenty more a key in the environment is enough."
 default = true  # whether each agent runs it from its start
 
@@ -16,6 +17,7 @@ who = true  # `openai.py who` says whose key answers
 efforts = { "*" = ["none", "minimal", "low", "medium", "high", "xhigh", "max"] }
 
 [settings.services]
+title = "Model services"
 type = "list of tables"
 default = []
 about = "Services that speak as OpenAI does. A model of one is named by its name first, such as desk/qwen3. One with the name of a service that furb knows, such as groq, goes before that, with its key where you say. One named openrouter says where your key of OpenRouter stands, which is else the variable OPENROUTER_API_KEY. /openrouter signs you in there and writes it"
@@ -29,26 +31,31 @@ at_once = { type = "number", about = "How many requests it takes at once from al
 signed = { type = "text", about = "When /openrouter got the key" }
 
 [settings.local]
+title = "Local server ports"
 type = "list of numbers"
 default = [11434, 1234, 8080, 9931]
 about = "The ports of this machine at which a server of models is looked for: that of Ollama, that of LM Studio and the two of llama.cpp. A model that is found there is named local/ and its name, such as local/qwen3:8b. An empty list looks nowhere"
 
 [settings.at_once]
+title = "Max requests per server"
 type = "number"
 default = 0
 about = "How many requests each server of models on this machine takes at once, for all sessions together, so that a reply stays fast. The others wait their turn, the first come first. 0 leaves it to the server"
 
 [settings.hosts]
+title = "Preferred OpenRouter hosts"
 type = "list of texts"
 default = []
 about = """The hosts of OpenRouter that may run a model, first choice first, such as ["deepinfra/fp8"]. With none, OpenRouter chooses"""
 
 [settings.quiet]
+title = "Warn after silence"
 type = "seconds"
 default = 30
 about = "After how much silence of the model you are told"
 
 [settings.stall]
+title = "Retry after silence"
 type = "seconds"
 default = 600
 about = "After how much silence of the model it is asked again"

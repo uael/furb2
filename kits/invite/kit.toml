@@ -1,2 +1,3 @@
+title = "Invitations"
 about = "People come in from their own machines through ssh, each with a key of his own."
 default = true  # whether each agent runs it from its start

@@ -1,7 +1,9 @@
+title = "Wish list"
 about = "A list of what people want, in their own words, which ends each wish only by a proof."
 default = true  # whether each agent runs it from its start
 
 [settings.push]
+title = "Continue open wishes"
 type = "yes or no"
 default = true
 about = "Whether an agent that comes to rest goes on by itself with what is still open, once for each state of the list"

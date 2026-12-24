@@ -18,9 +18,9 @@ const FOREIGN: &str = "furb did not make this file, so your editor cannot check 
 const SECRET: &str = "the place of a secret and never the secret: { file = \"~/a.key\" }, { env = \"NAME\" } or { keychain = \"service\" }";
 const KINDS: &str = "text, number, percent, seconds, secret, yes or no, words with \" or \" between them, or list of texts, numbers or tables";
 /// The models by what they are for. Where a model is named, the name of such a list stands for the first one of it that answers now.
-pub(crate) const LISTS: [(&str, &str); 2] = [
-  ("cheap", "The models for small work, such as [\"haiku/low\", \"codex/gpt-6-luna\"]. Where a model is named, cheap stands for the first of them that answers now, with its effort. By default the one that each provider names"),
-  ("strong", "The models for hard work, such as [\"opus/xhigh\"]. Where a model is named, strong stands for the first of them that answers now, with its effort. By default the one that each provider names"),
+const LISTS: [(&str, &str, &str); 2] = [
+  ("cheap", "Small-work models", "The models for small work, such as [\"haiku/low\", \"codex/gpt-6-luna\"]. Where a model is named, cheap stands for the first of them that answers now, with its effort. By default the one that each provider names"),
+  ("strong", "Hard-work models", "The models for hard work, such as [\"opus/xhigh\"]. Where a model is named, strong stands for the first of them that answers now, with its effort. By default the one that each provider names"),
 ];
 const SOME: &str = "What a kit does with some models alone, by their name or its start, such as [models.\"opus*\".kits.clock]";
 const PARTS: &str = "What you alone want in one project, by its folder, such as [project.\"~/src/name\"]. It stands in your own file alone";
@@ -36,6 +36,10 @@ pub(crate) struct Setting {
   kind: String,
   default: Value,
   about: String,
+  /// What a person reads in place of the key, or nothing where a kit names none.
+  title: String,
+  /// The lowest number that it takes.
+  least: f64,
   /// What each table holds, in a list of tables.
   fields: Vec<Self>,
 }
@@ -167,6 +171,8 @@ fn parts(key: &str) -> Vec<&str> {
   modeled(key).map_or_else(|| key.split('.').collect(), |(pattern, key)| ["models", pattern].into_iter().chain(key.split('.')).collect())
 }
 
+pub(crate) fn lists(name: &str) -> bool { LISTS.iter().any(|(list, ..)| *list == name) }
+
 pub(crate) fn names(pattern: &str, model: &str) -> bool {
   pattern.strip_suffix('*').map_or_else(|| model.strip_prefix(pattern).is_some_and(|rest| rest.is_empty() || rest.starts_with('/')), |head| model.starts_with(head))
 }
@@ -202,7 +208,7 @@ fn schemas<'a>(all: impl IntoIterator<Item = &'a Setting>, head: &str) -> Map<St
 
 impl Setting {
   fn new(key: String, kind: &str, default: Value, about: String) -> Self {
-    Self { key, kind: kind.to_owned(), default, about, fields: Vec::new() }
+    Self { key, kind: kind.to_owned(), default, about, title: String::new(), least: 0.0, fields: Vec::new() }
   }
 
   /// The settings that a table names.
@@ -214,6 +220,7 @@ impl Setting {
   fn of(key: String, item: &Item) -> Outcome<Self> {
     let kind: String = given(item.get("type"))?;
     let mut one = Self::new(key, &kind, given(item.get("default"))?, given(item.get("about"))?);
+    (one.title, one.least) = (given(item.get("title"))?, given(item.get("least"))?);
     one.fields = Self::all(item.get("fields"), "")?;
     let known = ["text", "number", "percent", "seconds", "secret", "list of texts", "list of numbers", "list of tables"];
     let why = if !known.contains(&kind.as_str()) && !kind.contains(" or ") {
@@ -238,7 +245,7 @@ impl Setting {
   fn fits(&self, value: &Value) -> Outcome<()> {
     let such = match (self.kind.as_str(), value) {
       ("text", Value::String(_)) | ("yes or no", Value::Bool(_)) => return Ok(()),
-      ("number" | "seconds", Value::Number(number)) if number.as_f64().is_some_and(|number| number >= 0.0) => return Ok(()),
+      ("number" | "seconds", Value::Number(number)) if number.as_f64().is_some_and(|number| number >= self.least) => return Ok(()),
       ("percent", Value::Number(number)) if number.as_f64().is_some_and(|number| number > 0.0 && number <= 100.0) => return Ok(()),
       ("secret", place) => {
         let named = |(key, one): (&String, &Value)| matches!(key.as_str(), "file" | "env" | "keychain") && one.is_string();
@@ -257,14 +264,14 @@ impl Setting {
       }
       ("yes or no", _) => ", as true or false",
       (words, Value::String(text)) if words.contains(" or ") && words.split(" or ").any(|word| word == text) => return Ok(()),
-      ("number", _) => ", 0 or more",
+      ("number", _) => return Err(format!("it takes a number, {} or more, and not {:.80}", self.least, written(value))),
       ("seconds", _) => ", such as 30",
       ("percent", _) => ", above 0 and at most 100",
       ("list of texts", _) => ", such as [\"one\", \"two\"]",
       ("table" | "list of tables", _) => ", such as [{ name = \"work\" }]",
       _ => "",
     };
-    let a = if ["list ", "table", "number"].iter().any(|kind| self.kind.starts_with(kind)) { "a " } else { "" };
+    let a = if ["list ", "table"].iter().any(|kind| self.kind.starts_with(kind)) { "a " } else { "" };
     Err(format!("it takes {a}{}{such}, and not {:.80}", self.kind, written(value)))
   }
 
@@ -272,7 +279,7 @@ impl Setting {
   fn schema(&self) -> Value {
     let mut all = match self.kind.as_str() {
       "text" => json!({"type": "string"}),
-      "number" | "seconds" => json!({"type": "number", "minimum": 0}),
+      "number" | "seconds" => json!({"type": "number", "minimum": self.least}),
       "percent" => json!({"type": "number", "exclusiveMinimum": 0, "maximum": 100}),
       "yes or no" => json!({"type": "boolean"}),
       "secret" => {
@@ -284,6 +291,7 @@ impl Setting {
     };
     if let Some(all) = all.as_object_mut() {
       all.insert("description".to_owned(), json!(self.about));
+      all.extend((!self.title.is_empty()).then(|| ("title".to_owned(), json!(self.title))));
       all.extend((!self.default.is_null()).then(|| ("default".to_owned(), self.default.clone())));
     }
     all
@@ -326,7 +334,7 @@ fn torn(text: &str, why: &TomlError) -> (usize, String) {
 impl Kit {
   fn of(name: &str, folder: &Path, file: &Item) -> Outcome<Self> {
     let provider = |key: &str| file.get("provider").and_then(|all| all.get(key));
-    let turn = Setting::new(on(name), "yes or no", json!(given::<bool>(file.get("default"))?), given(file.get("about"))?);
+    let turn = Setting { title: given(file.get("title"))?, ..Setting::new(on(name), "yes or no", json!(given::<bool>(file.get("default"))?), given(file.get("about"))?) };
     let mut settings = Setting::all(file.get("settings"), &format!("kits.{name}."))?;
     if settings.iter().any(|one| one.key == turn.key) {
       return Err("a setting named on: that name turns the kit on and off".to_owned());
@@ -340,7 +348,7 @@ impl Kit {
       names: format!("kits.{name}.{}", given::<String>(provider("names"))?),
       words: ["who", "first"].into_iter().map(|word| Ok(given::<bool>(provider(word))?.then_some(word))).filter_map(Outcome::transpose).collect::<Outcome<_>>()?,
       program: given(provider("program"))?,
-      lists: LISTS.map(|(list, _)| given(provider(list))).into_iter().collect::<Outcome<_>>()?,
+      lists: LISTS.map(|(list, ..)| given(provider(list))).into_iter().collect::<Outcome<_>>()?,
       efforts: provider("efforts").and_then(Item::as_table_like).into_iter().flat_map(|all| all.iter()).map(|(pattern, levels)| Ok((pattern.to_owned(), given(Some(levels))?))).collect::<Outcome<_>>()?,
       settings,
     })
@@ -377,9 +385,9 @@ impl Config {
     let order = "The kits that come before the others, such as when two of them answer for one model".to_owned();
     let trust = "What you said yes to of all that this folder brings, each with its digest. Say yes, all or no".to_owned();
     let memory = "How much of the memory of the machine, in percent, one command may hold with all that it started, before furb ends it. A third of that while the machine is critically short".to_owned();
-    let core = [("model", "text", json!(MODEL), model), ("order", "list of texts", json!([]), order), ("memory", "percent", json!(HALF), memory), (TRUST, "list of texts", json!([]), trust)];
-    let lists = LISTS.map(|(key, about)| (key, "list of texts", json!([]), about.to_owned()));
-    let core = core.into_iter().chain(lists).map(|(key, kind, default, about)| Setting::new(key.to_owned(), kind, default, about));
+    let core = [("model", "Model", "text", json!(MODEL), model), ("order", "Kit order", "list of texts", json!([]), order), ("memory", "Memory limit per command", "percent", json!(HALF), memory), (TRUST, "Trusted project content", "list of texts", json!([]), trust)];
+    let lists = LISTS.map(|(key, title, about)| (key, title, "list of texts", json!([]), about.to_owned()));
+    let core = core.into_iter().chain(lists).map(|(key, title, kind, default, about)| Setting { title: title.to_owned(), ..Setting::new(key.to_owned(), kind, default, about) });
     let each = core.chain(all.kits.iter().flat_map(|kit| kit.settings.clone()));
     all.keys = each.map(|one| Key { value: one.default.clone(), one, from: None, rank: 0, turned: None }).collect();
     let schema = all.shipped.home.join(SCHEMA);
@@ -437,7 +445,7 @@ impl Config {
   fn order(&mut self) {
     let order: Vec<String> = self.value("order").and_then(|order| Vec::deserialize(order).ok()).unwrap_or_default();
     self.kits.sort_by_key(|kit| order.iter().position(|name| *name == kit.name).unwrap_or(usize::MAX));
-    for (at, (list, _)) in LISTS.iter().enumerate() {
+    for (at, (list, ..)) in LISTS.iter().enumerate() {
       let named: Vec<&String> = self.running().filter_map(|kit| kit.lists.get(at)).filter(|model| !model.is_empty()).collect();
       let named = json!(named);
       if let Some(key) = self.keys.iter_mut().find(|key| key.one.key == *list) {
@@ -651,7 +659,7 @@ impl Config {
 
   /// The models of a list, when this is the name of one.
   fn list(&self, name: &str) -> Option<impl Iterator<Item = &str> + Clone> {
-    let (list, _) = LISTS.iter().find(|(list, _)| *list == name)?;
+    let (list, ..) = LISTS.iter().find(|(list, ..)| *list == name)?;
     Some(self.value(list).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str))
   }
 
@@ -787,7 +795,7 @@ impl Config {
   pub(crate) fn models(&self, ask: impl Fn(&Kit, &Value) -> Value) -> Value {
     let all: Vec<Value> = self.running().flat_map(|kit| self.offers(kit, &ask)).collect();
     // A list is a name as each other one, and has the model for which it stands now.
-    let list = |(name, _): &(&str, &str)| self.list(name)?.next().map(|_| json!({"name": name, "kit": "furb", "efforts": [], "ready": true, "why": null, "who": null, "has": {self.real(name, &ask): 0}}));
+    let list = |(name, ..): &(&str, &str, &str)| self.list(name)?.next().map(|_| json!({"name": name, "kit": "furb", "efforts": [], "ready": true, "why": null, "who": null, "has": {self.real(name, &ask): 0}}));
     LISTS.iter().filter_map(list).chain(all).collect()
   }
 
@@ -910,7 +918,7 @@ impl Config {
       let (file, line) = from.clone().unzip();
       let fields: Vec<Value> = one.fields.iter().map(|field| json!({"key": field.key, "type": field.kind, "about": field.about})).collect();
       let with = self.kits.iter().find(|kit| on(&kit.name) == one.key).map(|kit| self.with(&kit.name));
-      json!({"key": one.key, "value": key.holds(), "default": one.default, "type": one.kind, "about": one.about, "file": file, "line": line,
+      json!({"key": one.key, "value": key.holds(), "default": one.default, "type": one.kind, "title": one.title, "about": one.about, "file": file, "line": line,
         "fields": fields, "with": with, "why": turned.as_ref().map(|(_, why)| why)})
     });
     json!({"keys": keys.collect::<Vec<_>>(), "wrong": self.wrong, "waits": self.waits})

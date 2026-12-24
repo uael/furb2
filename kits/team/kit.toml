@@ -1,8 +1,10 @@
+title = "Teamwork in one folder"
 about = "Several agents work in one folder at once: each part has an expert, heavy commands take turns, and what was slow is told."
 default = false  # whether each agent runs it from its start
 needs = ["agents", "git"]
 
 [settings.experts]
+title = "Experts by part"
 type = "list of tables"
 default = []
 about = "Who is the expert of which part, such as { name = \"store\", owns = [\"src/store\"], skills = [\"sqlite\"] }. An expert begins the first time that somebody needs him, and lives on"
@@ -16,16 +18,19 @@ model = { type = "text", about = "His model with its effort, such as opus/high. 
 tools = { type = "yes or no", about = "Whether he owns how all others work, such as builds, checks and landings. He is told what costs them the most time" }
 
 [settings.land]
+title = "Landing command"
 type = "text"
 default = ""
 about = "The command that brings a change to where all use it. The title and the paths follow it, such as \"cargo xtask land\". With none a change is committed, by its paths alone"
 
 [settings.heavy]
+title = "Heavy commands"
 type = "text"
 default = ""
 about = "A regular expression for the commands that load the machine, such as \"^cargo (build|test)\". One of them waits for a place, and its time limit counts from its start"
 
 [settings.places]
+title = "Max heavy commands"
 type = "number"
 default = 4
 about = "How many of those run at once, for all agents of this repository. While a quarter of the processor is free, twice as many, but 1 stays one at a time"

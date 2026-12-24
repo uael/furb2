@@ -1,7 +1,9 @@
+title = "Web search and pages"
 about = "The web: a search, and a page, a PDF or what is said in a video as Markdown. It needs no key."
 default = true  # whether each agent runs it from its start
 
 [settings.reader]
+title = "Read blocked pages"
 type = "yes or no"
 default = true
 about = "Whether the servers of the search, search.parallel.ai and then mcp.exa.ai, are asked for a public page that its site shows to no program, that is a PDF or a video, or that a browser must draw. They are told the address, never one of your network or one that holds a key"

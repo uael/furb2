@@ -1,7 +1,9 @@
+title = "Command rules"
 about = "Lets you have a say in what commands do: rules that hold one until you say yes, or refuse it, files that none opens, folders outside of which none writes, and agents that read and run but change no file."
 default = false  # whether each agent runs it from its start
 
 [settings.rules]
+title = "Rules for commands"
 type = "list of tables"
 default = [
   { words = "sudo", do = "ask" }, { words = "rm -rf", do = "ask" }, { words = "rm -fr", do = "ask" }, { words = "rm -r", do = "ask" },
@@ -15,16 +17,19 @@ do = { type = "run or ask or refuse", about = "Let it run, ask you first, or ref
 why = { type = "text", about = "What you and the agent read with it" }
 
 [settings.others]
+title = "Commands without a rule"
 type = "run or ask or refuse"
 default = "run"
 about = "What happens to a command that no rule means"
 
 [settings.writes]
+title = "Folders open to writing"
 type = "list of texts"
 default = []
 about = "Folders in which commands may write, beside that of the work, its repository and the temporary ones, such as [\"~/.cargo\"], or [\".\"] for no more than these. macOS then holds each command to it. With none, a command writes where you can"
 
 [settings.keeps]
+title = "Protected files"
 type = "list of texts"
 default = []
 about = "What no agent opens or changes, by a look, a write or a command, such as [\".env*\", \"~/.ssh\"]. With ~ or / in front it is that one place, else a name in every folder, and * is any text. What you hand over by @ is read. For commands macOS holds it, and elsewhere none runs then"

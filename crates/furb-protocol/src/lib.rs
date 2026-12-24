@@ -117,7 +117,7 @@
 //!
 //! # Settings
 //!
-//! `{"config": {"keys": [{"key": "kits.clock.quiet", "value": 60, "default": 30, "type": "seconds", "about": text, "file": path, "line": 7}], "wrong":
+//! `{"config": {"keys": [{"key": "kits.clock.quiet", "value": 60, "default": 30, "type": "seconds", "title": text, "about": text, "file": path, "line": 7}], "wrong":
 //! [{"file": path, "line": 9, "key": key, "why": text}]}}` holds every setting, at each change of one, whoever made it. `file` and `line` are null when the
 //! default holds. A type is text, seconds, number, yes or no, secret, words with ` or ` between them, or `list of ` one of these. `list of tables` comes with
 //! `"fields": [{"key": "name", "type": "text", "about": text}]`. A secret is only ever the place where it stands: `{"file": path}`, `{"env": name}` or

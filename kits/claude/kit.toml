@@ -1,3 +1,4 @@
+title = "Claude"
 about = "Claude, through the program Claude Code and your subscription."
 default = true  # whether each agent runs it from its start
 
@@ -11,11 +12,13 @@ strong = "opus/high"
 efforts = { "*" = ["low", "medium", "high", "xhigh", "max"] }
 
 [settings.command]
+title = "Claude Code command"
 type = "list of texts"
 default = ["claude"]
 about = "The program Claude Code, with words that go before its flags"
 
 [settings.accounts]
+title = "Claude accounts"
 type = "list of tables"
 default = []
 about = "Your accounts of Claude. With none, the login of Claude Code serves. Each has a name, and a token or a folder"
@@ -27,31 +30,37 @@ folder = { type = "text", about = "In place of a token: a folder of settings whe
 free = { type = "text", about = "The last day of a free reset that this account still has, such as 2026-12-31. Claude tells it in its own window alone, so you say it, here or by /account NAME free=2026-12-31" }
 
 [settings.order]
+title = "Account order"
 type = "reset or list"
 default = "reset"
 about = "Which account answers: with list always the first of the list that is free, so a new list moves an open conversation too. With reset the one whose rest is lost first, as its week or a free reset ends, and a conversation stays with the account that has it in its cache"
 
 [settings.credits]
+title = "Use paid credits"
 type = "yes or no"
 default = false
 about = "Whether Claude may go on with credits that you pay, once the limit of an account is reached"
 
 [settings.quiet]
+title = "Warn after silence"
 type = "seconds"
 default = 30
 about = "After how much silence of Claude you are told"
 
 [settings.stall]
+title = "Retry after silence"
 type = "seconds"
 default = 600
 about = "After how much silence of Claude it is asked again"
 
 [settings.keep]
+title = "Cache renewals at rest"
 type = "number"
 default = 2
 about = "How many times an agent at rest reads its past once more, so that Claude keeps it 4 minutes longer each time. That costs a twentieth of the input, and to write the past again after a rest 25 times as much. With 0 never"
 
 [settings.fallback]
+title = "Fallback model"
 type = "text"
 default = ""
 about = "The model that goes on while every account of Claude is at its limit, such as openrouter/deepseek/deepseek-v4.1-flash. With none, the work waits for the reset"

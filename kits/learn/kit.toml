@@ -1,12 +1,15 @@
+title = "Lessons from work"
 about = "Saves what the work taught before the context is compacted, and makes the slowest step cheaper."
 default = true  # whether each agent runs it from its start
 
 [settings.minutes]
+title = "Minutes between reviews"
 type = "number"
 default = 60
 about = "After how many minutes of work with no compaction an agent is asked to make its slowest step cheaper. Each compaction asks it too. With 0 it is never asked. An agent at rest is not asked"
 
 [settings.skill]
+title = "Skill for lessons"
 type = "text"
 default = "learn"
 about = "The skill that says how lessons are written, if you have one of that name. It is on for this question alone"

@@ -1,7 +1,9 @@
+title = "MCP servers"
 about = "Servers of the Model Context Protocol: each tool of one is a function."
 default = false  # whether each agent runs it from its start
 
 [settings.servers]
+title = "Your MCP servers"
 type = "list of tables"
 default = []
 about = "Your servers. Those of .mcp.json in the project, of Claude Code, of Codex and of their plugins come after them, and need no line here"

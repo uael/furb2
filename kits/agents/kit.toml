@@ -1,27 +1,35 @@
+title = "Several agents"
 about = "Agents beside yours, fresh or a copy of you."
 default = true  # whether each agent runs it from its start
 
 [settings.rest]
+least = -1
+title = "Idle minutes before rest"
 type = "number"
 default = 0
 about = "How many minutes after its last answer an agent that another agent began goes to rest: it leaves the list and the memory of this computer. Nothing of it is lost, and a word, an ask or a copy finds it as it was. The first agent of a session, one that a person began or talks with, and an expert stay. -1 lets each stay"
 
 [settings.most]
+title = "Max agents at once"
 type = "number"
 default = 6
 about = "How many agents that one agent began for its own work may owe it an answer at once. One more is refused, and consult() waits for a place. What a person begins does not count. 0 sets no bound"
 
 [settings.deep]
+title = "Max depth of agents"
 type = "number"
 default = 5
 about = "How many agents may stand one below the other, each begun by the one above it, so that a chain in which each begins the next one ends. What a person begins stands at the top. 0 sets no bound"
 
 [settings.clean]
+least = -1
+title = "Days before cleanup"
 type = "number"
 default = 7
 about = "After how many days without use an agent that rests ends, and what an agent that ended left on the disk goes: its scratch folder, the output of its commands and the spare copies of its log. Its log stays, so its words can still be read. -1 keeps all"
 
 [settings.first_programs]
+title = "Programs at start"
 type = "list of texts"
 default = []
 about = "Programs that the main agent of a new session runs as its own first replies, before anybody speaks to it, such as a def that it should have or a command whose output it should know"

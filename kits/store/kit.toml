@@ -1,2 +1,3 @@
+title = "Kit store"
 about = "Brings kits from repositories, updates them and takes them away."
 default = true  # whether each agent runs it from its start

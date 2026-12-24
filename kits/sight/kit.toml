@@ -1,2 +1,3 @@
+title = "Images"
 about = "Images: a screenshot, a photo or a drawing, as you see it."
 default = true  # whether each agent runs it from its start

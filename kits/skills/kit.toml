@@ -1,7 +1,9 @@
+title = "Skills"
 about = "Offers your skills to each agent, which loads one when a task needs it."
 default = true  # whether each agent runs it from its start
 
 [settings.without]
+title = "Skills left out"
 type = "list of texts"
 default = []
 about = "Skills that no agent is offered, each by its name. * stands for any part of a name, as in \"old-*\". A project can have its own list"

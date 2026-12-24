@@ -161,7 +161,7 @@ pub fn event(kit: &str, text: &str, given: &Value) -> Value { shipped::event(kit
 pub fn brought(said: &str) -> Result<Option<(String, Option<String>, Value)>> { shipped::brought(said) }
 
 /// Whether this names no model and a list of them, `cheap` or `strong`.
-pub fn lists(name: &str) -> bool { config::LISTS.iter().any(|(list, _)| *list == name) }
+pub fn lists(name: &str) -> bool { config::lists(name) }
 
 /// Whether a pattern names a model: `opus` names it with each effort, and a star at the end stands for any rest.
 pub fn names(pattern: &str, model: &str) -> bool { config::names(pattern, model) }
