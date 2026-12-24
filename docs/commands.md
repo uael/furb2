@@ -23,6 +23,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/compact` | Compact the context | compact |
 | `/config` | Show every setting and change it in its place, or change one: /config key value |  |
 | `/context` | Show or fold what fills the context of this agent |  |
+| `/copies` | See where sessions are copied | copies |
 | `/copy` | Copy the last thing that an agent said. A drag of the mouse copies any part |  |
 | `/cost` | See the tokens that were used | agents |
 | `/decisions` | Look at what was decided, and take another way | choose |
@@ -46,6 +47,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/read_only` | Let the agent change no file | guard |
 | `/recap` | See what happened since a moment | agents |
 | `/rename` | Rename an agent | agents |
+| `/rename_session` | Rename this session | naming |
 | `/restart` | Begin the program of this session again, as when it does not answer. Its agents go on where they were |  |
 | `/resume` | Go on after a pause | agents |
 | `/rewind` | Go back to an earlier moment | rewind |

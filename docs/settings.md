@@ -34,6 +34,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | [claude](#claude) | Claude, through the program Claude Code and your subscription, or a key of the API. | on |
 | [codex](#codex) | The models of OpenAI, through your subscription of ChatGPT. | on |
 | [compact](#compact) | Compacts the context when it grows too long. The agent chooses what stays. | on |
+| [copies](#copies) | Copies each session to a second disk or another machine while it works, so that one lost disk loses at most some minutes. | off |
 | [dictation](#dictation) | Hold the space bar and speak: your words stand in the input as you say them, in the language that you choose. | on |
 | discussions | What is said about a line of a file, a file or a call stays there, for all to read and to answer in the window. | on |
 | [git](#git) | The changes of the work as a diff that you read and comment on in the window, a commit and a pull request. | on |
@@ -43,6 +44,8 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | [learn](#learn) | Saves what the work taught before the context is compacted, and makes the slowest step cheaper. | on |
 | [mcp](#mcp) | Servers of the Model Context Protocol: each tool of one is a function. | off |
 | [memory](#memory) | Gives each agent the instructions of the folders that it works in, from AGENTS.md or CLAUDE.md. | on |
+| [naming](#naming) | Names a session by what you first ask there, and lets you give it another name. | on |
+| occasions | A program that you open says what made the model be asked, and which messages and requests were still open. | on |
 | [openai](#openai) | Any model of OpenRouter with your key there, each model that Ollama, LM Studio or llama.cpp has on this machine, and those of each other service that speaks as OpenAI does. Of Groq, Mistral, Gemini and some twenty more a key in the environment is enough. | on |
 | [patience](#patience) | Asks an agent that waits long on what runs whether that is right, so that no work stands still in silence. | on |
 | plan | By ctrl+t or /plan the agent that you talk to only thinks and answers: no file changes and no command runs until you take it back. | on |
@@ -124,6 +127,13 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | `kits.compact.rest` | From how many tokens on the context of an agent at rest is compacted before its cache ends, since its next request would write all of it again | `150000` |
 | `kits.compact.start` | How many tokens the first request after a compaction may hold, or 0.6 of those before compaction when that is less. When it would hold more, less of the work stays, and then the heaviest skills are turned off. An agent whose skills and agent files pass it while it works is told | `90000` |
 
+### copies
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.copies.minutes` | While an agent works its log is copied so often, whole each time, and once more after it came to rest. At rest nothing is copied | `10` |
+| `kits.copies.to` | A folder on another disk, such as /Volumes/Disk/furb, or one on another machine that ssh reaches with no question, such as home:furb. It must be there already. With none nothing is copied |  |
+
 ### dictation
 
 | Setting | What it does | At the start |
@@ -171,6 +181,12 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 |---|---|---|
 | `kits.memory.without` | Instructions that no agent reads, such as those for another program, each by its path or the end of it, as "CLAUDE.local.md". An empty list for some models, as in models."haiku*".kits.memory.without, gives these files to those models alone | `[]` |
 
+### naming
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.naming.model` | The model that reads your first words and names the session once. `cheap` is the first of your models for simple tasks that answers | `"cheap"` |
+
 ### openai
 
 | Setting | What it does | At the start |
@@ -187,7 +203,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 
 | Setting | What it does | At the start |
 |---|---|---|
-| `kits.patience.look` | After how many minutes an agent reads what a command that it waits for wrote so far, once for each command, so that it works on meanwhile. A command to which it gave a timeout of its own was meant to be long, and tells nothing. 0 never tells | `1` |
+| `kits.patience.look` | After how many minutes an agent reads what a command that it waits for wrote so far, once for each command, so that it works on meanwhile. 0 never tells | `1` |
 | `kits.patience.minutes` | After how many minutes of waiting an agent is asked. Each answer that brings nothing new doubles it, up to eight times | `15` |
 
 ### rex
