@@ -405,11 +405,17 @@ def _goes_nowhere(name, tree):
   _rut[name] = idle, past
   if idle >= 20 or any(len(past) >= 5 * k and past[-5 * k:-k] == past[-4 * k:] for k in range(1, 5)): raise Refused("the same statements came five times in a row, or twenty that did nothing, so the reply ended there. A step that comes again is a loop, and a reply ends with its last useful statement")
 
+def _verb_of(name):
+  """The line that gives a verb of furb or of a kit back to who bound its name to something else, or "". The last three are no verb that a program calls, and usual names of values."""
+  if name[0] != "_" and isinstance(globals().get(name), types.FunctionType): return f"from furb import {name}" * (name not in ("start", "end", "run"))
+  return next((f"{name} = kits[{k!r}].{name}" for k, kit in kits.items() if name in _verbs(kit)), "")
+
 async def _statement(text, name):
   """Run one statement of a program. One that only binds what it awaits binds also what came of a failure, and then it raises: who reads the output of a command that failed takes its name for bound."""
   await _in_turn(name, text)
   tree, late = ast.parse(text, name), []
   _goes_nowhere(name, tree)
+  row, before, single = loop().row, {*calls}, len(tree.body) == 1 and not hasattr(tree.body[0], "body")
   async def _kept(x):
     try: return await _ready(x)
     except Exception as why:
@@ -429,9 +435,14 @@ async def _statement(text, name):
         if isinstance(one, ast.Await): one.value = ast.copy_location(ast.Call(ast.copy_location(ast.Name("ready by furb", ast.Load()), one), [one.value], []), one)
   try:
     if got := eval(compile(tree, name, "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), names, ChainMap(names, {"kept by furb": _kept, "fails by furb": _fails, "ready by furb": _ready})): await got
-  except Exception:
+  except Exception as why:
     _fails()  # also when what came does not fit the names
+    if single and loop().row == row and (began := [a for a in calls.values() if a.id not in before and a.program == name]):  # the host starts nothing before this step is over. What several statements made stays, as the names that they bound
+      for a in began: a.cancel()
+      why.add_note(f"No call of this statement ran, so write it whole again: {', '.join(a.id for a in began)}")
     raise
+  for one in {n.id for n in _outer(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}:
+    if (back := _verb_of(one)) and not callable(names.get(one)): to_inbox(f"from {name}", f"{one} is a value of yours now, so {one}() is gone. This brings it back: {back}")
 
 def _came(x):
   """What came of something that failed: what a command wrote, or a list of all that a gather waited for, where one that still runs is put in once it ends."""

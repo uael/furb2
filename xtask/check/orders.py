@@ -162,6 +162,12 @@ PLANTS = [
   ("a file that nobody awaits is told whole", "if type(got) is Text else str(got)", "if False else str(got)"),
   ("a message moves to a room that stays stuck", "room.idle, room.why, room.words = True, True, True, 0, \"\", (", "room.idle, room.words = True, True, True, 0, ("),
   ("the cleanup of something lost breaks a close", "in [*calls.values()]: a.by", "in calls.values(): a.by"),
+  ("a call of a statement that raised runs all the same", "for a in began: a.cancel()", "for a in began: pass"),
+  ("a call that began already is taken back", "if single and loop().row == row and (began", "if single and (began"),
+  ("a call of a statement before it on the line is taken back", "if single and loop().row == row", "if loop().row == row"),
+  ("a call of an earlier statement is taken back", "if a.id not in before and a.program == name", "if a.program == name"),
+  ("a verb whose name was taken is told to nobody", "if (back := _verb_of(one)) and", "if (back := _verb_of(one)) and 0 and"),
+  ("a def of an agent in the place of a verb is told as a loss", " and not callable(names.get(one)): to_inbox", ": to_inbox"),
   ("a failing command counts as progress each time", '"failed" if a.exception() else value)', 'loop().row)'),
   ("what is printed again counts as progress", '  _new(p, re.sub(r"\\d+", "", text))\n', "  if p: p.idle = 0\n"),
   ("a person is asked what now and reads no cause", "{p.why.strip() or ('two replies did nothing' if nothing > 1 else 'six replies brought nothing new')}", "it is stuck"),
@@ -1074,6 +1080,21 @@ def comes(texts, Walk):
   give("r = await asyncio.gather(bash('slow'), read('gone'), bash('p'))"); slow, gone, p = open_("read", "bash")
   w.give(gone, None, "no such file"); w.give(p, [0, "good"]); w.give(slow, [0, "late"])
   if "has late Refused good" not in give("print('has', r[0], type(r[1]).__name__, r[2])"): return "what a gather still waited for never comes"
+
+@own("a statement that raises before it waited")
+def taken_back(texts, Walk):
+  """A wrong name in a gather raised only after the calls before it were made, so a deletion ran, and ran again with the repaired program. And a verb whose name a value took broke much later, with words that did not name it."""
+  for code, ids, left in (("await asyncio.gather(bash('rm x'), raed('f'))", 1, []), ("bash('one')\nx = [bash('two'), bash('three'), nope]", 2, ["one"]), ("print(bash('one'), await read('f'), nope)", 0, ["one"]), ("a = bash('one'); nope", 0, ["one"]), ("if 1:\n  bash('one')\n  nope", 0, ["one"]), ("try: [bash('one'), nope]\nexcept NameError: pass", 0, ["one"])):
+    w = Walk(texts, []); w.say(""); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
+    if ids == 0 and "read" in code: w.give(next(n for n, a in w.open.items() if a[0] == "read"), "text")
+    if (runs := [a[2][0] for a in w.open.values() if a[0] == "bash"]) != left: return f"after {code} these run: {runs}"
+    told = "".join(t[1] for t in w.furb.history + w.furb.inbox if t[0].startswith("from reply"))
+    if ids != len(re.findall(r"bash\d+", told.partition("write it whole again: ")[2])): return f"{code} tells {told}"
+  for code, back in (("read = 5", "from furb import read"), ("for one in ['a']: ask = one", "from furb import ask"), ("start = 3", ""), ("read = lambda x: x", ""), ("rows = 5", "")):
+    w = Walk(texts, []); w.say(""); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code + ("\n" + back if back else "") + "\nread('f')", 100])
+    told = "".join(t[1] for t in w.furb.history + w.furb.inbox if t[0].startswith("from reply"))
+    if (f"This brings it back: {back}" in told) != bool(back) or bool(back) != bool(told): return f"{code} tells {told!r}"
+    if ("read" in [a[0] for a in w.open.values()]) != ("lambda" not in code): return f"after {code} and {back!r} read() calls nothing"
 
 @own("a copy of a program that waits")
 def left(texts, Walk):
