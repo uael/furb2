@@ -3,7 +3,7 @@
 use crate::{List, tree::{DEEP, Tree}};
 use bumpalo::Bump;
 use indexmap::IndexSet;
-use std::{array, collections::HashMap, f64::consts::{PI, TAU}, fmt::Write as _, hash::{DefaultHasher, Hash as _, Hasher as _}, iter::{once, repeat_n}, mem, ops::Range};
+use std::{array, collections::HashMap, f64::consts::{PI, TAU}, fmt::Write as _, hash::{DefaultHasher, Hash as _, Hasher as _}, iter::{once, repeat_n}, mem, ops::{Range, RangeInclusive}};
 use unicode_segmentation::UnicodeSegmentation as _;
 use unicode_width::UnicodeWidthStr as _;
 
@@ -36,6 +36,8 @@ const SPACE: u32 = 32;
 const OPEN: u32 = 1 << 25;
 /// The bar beside the feed. It stands beside empty rows of a text too, so it says nothing of what a row is.
 const BAR: u32 = 0x2590;
+/// Lines, blocks and squares: their color says what they stand for, so the pointer leaves it as it is.
+const SIGNS: RangeInclusive<u32> = 0x2500..=0x25a1;
 /// The second half of a wide cell.
 const HALF: u32 = 0;
 /// A glyph from here on names a sign of several characters.
@@ -632,7 +634,11 @@ impl Painter {
     self.moves(&mut new);
     if !still(&self.over) {
       for cell in new.iter_mut().filter(|cell| self.named(cell.on) == self.over) {
-        cell.style = if cell.glyph == BAR { Style { ink: accent, ..cell.style } } else { cell.style.with(over) };
+        cell.style = match cell.glyph {
+          BAR if self.over == "bar" => Style { ink: accent, ..cell.style },
+          sign if SIGNS.contains(&sign) => Style { ink: cell.style.ink, ..cell.style.with(over) },
+          _ => cell.style.with(over),
+        };
       }
     }
     if self.drag.is_some() {
@@ -1201,6 +1207,16 @@ mod tests {
     painter.again();
     assert_eq!(shown_now(&painter), "⠟ runs ⣇");
     assert!(!drawn(&json!(["t", {}, [["it rests", ""]]]), 14, 1).0.lives());
+  }
+
+  #[test]
+  fn a_pointer_lights_words_and_leaves_the_color_of_a_square() {
+    let mut painter = Painter { theme: HashMap::from([("over".to_owned(), Style::word("#ffffff"))]), ..Painter::default() };
+    framed(&mut painter, &json!(["t", {"on": "kind"}, [["■ ", "#102030"], ["Kits", "#405060"]]]), 10, 1);
+    let square = painter.old[0].style.ink;
+    assert!(painter.hover(Some((3, 0))));
+    painter.again();
+    assert_eq!((painter.old[0].style.ink, painter.old[2].style.ink), (square, Style::word("#ffffff").ink));
   }
 
   /// Over ssh each picture of a light wrote the whole style of each cell that it reached, some 5 KB in a window of a phone.
