@@ -355,9 +355,10 @@ impl Session {
     for (event, _) in self.queue.iter().filter(|(event, _)| matches!(kind(&event.said), "furb" | "kit")) {
       next.after(&event.said)?;
     }
-    // Nothing comes before it: a copy that hears another event first goes on as its source.
-    if self.born.is_none() && !self.queue.iter().any(|(event, _)| event.key.as_ref() == Some(&self.made)) {
-      self.queue.push_front((Event { key: Some(self.made.clone()), said: self.log.life()?.first, ..Event::default() }, 0));
+    // Nothing comes before it, also not what came sooner: a copy that hears another event first goes on as its source, and then forgets it.
+    if self.born.is_none() {
+      let made = self.queue.iter().position(|(event, _)| event.key.as_ref() == Some(&self.made)).and_then(|at| self.queue.remove(at));
+      self.queue.push_front(made.unwrap_or((Event { key: Some(self.made.clone()), said: self.log.life()?.first, ..Event::default() }, 0)));
     }
     (self.row, self.at) = self.log.last()?;
     self.life = Some(Life { sandbox: Place::Opens, prints: Vec::new(), since: 0, texts, next });

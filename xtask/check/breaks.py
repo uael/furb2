@@ -688,7 +688,7 @@ def early(s):
 
 @case
 def newer(s):
-  """A copy that a kill and a new build kept from its creation went on as its source, and a stop of its creation left an agent that never began."""
+  """A copy that a kill and a new build kept from its creation went on as its source, and one that was asked before that forgot the ask, so who asked waited for ever."""
   s.answer(s.ask("a", """n = 0
 for i in range(1_500_000): n += i
 async def later():
@@ -696,7 +696,6 @@ async def later():
   await bash(f'echo {me.name} >> effect')
 task = asyncio.create_task(later())
 a = fork('kid')
-stop(a.id)
 answer(1)"""))
   s.until("copy", 40, lambda: s.stands("kid"))
   s.end()
@@ -708,7 +707,7 @@ answer(1)"""))
   with open(root / "crates/furb-agent/interpreter/kernel.py", "a") as text: text.write("\n# newer\n")
   s.env = {**s.env, "FURB_ROOT": str(root)}
   s.begin_again()
-  law(s.answer(s.ask("b", "answer(me.name)", to="kid"), "kid", 60) == "kid", "the copy takes itself for", s.said("answer", "kid"))
+  law(s.answer(s.ask("b", "answer(me.name)", to="kid"), "kid", 30) == "kid", "the copy takes itself for", s.said("answer", "kid"))
   s.until("effect", 20, lambda: s.file("effect")); s.rest()
   law(s.file("effect").split() == ["main"], "the program of the source ran in", s.file("effect").split())
   law(s.answer(s.ask("c", "answer(furb.source[:8])")) == '"""furb:', "after another kernel the engine says that it is", s.said("answer"))

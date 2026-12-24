@@ -105,7 +105,7 @@ held = [
   { law = "The sandbox of an agent is data, and a new kernel takes what runs in it.", case = "xtask/check/orders.py another kernel loses what runs" },
   { law = "A new text of the engine brings the move of the state that it changes, and takes back the names that it drops.", case = "xtask/check/orders.py nobody moves the state that a new text changed" },
   { law = "A session that an older build began goes on: its word, its timer and its command finish.", case = "xtask/check/breaks.py build" },
-  { law = "A copy that a kill and a new build kept from its creation is created after them.", case = "xtask/check/breaks.py newer" },
+  { law = "A copy that a kill and a new build kept from its creation is created before it hears anything else, also what came sooner.", case = "xtask/check/breaks.py newer", at = "crates/furb-session", line = "self.queue.push_front(made.", instead = "self.queue.push_back(made." },
   { law = "A window stays on its build, with the text in the input, when a newer one cannot show its session.", case = "xtask/check/window.py trial", at = "crates/furb-window", line = "good |= line == Some(SHOWN);", instead = "good |= line == Some(SHOWN) || true;" },
   { law = "A window starts no second daemon while the first one becomes a newer build.", case = "xtask/check/builds.py hand", at = "crates/furb-protocol", line = "Ok(!waits)", instead = "Ok(!waits || true)" },
 ]
