@@ -546,6 +546,7 @@ lines = [
   { says = "A session and its pane have one name: a new name for one is the name of both, and the old one still finds it.", at = "kits/rex" },
   { says = "When he chooses at the input who reads him, the page goes to that agent at once, as after a press in the list of agents.", run = "flows:reader", at = "crates/furb-window/widgets" },
   { says = "An agent that was put away opens again by one press with all that it knew.", run = "flows:away", at = "kits/agents" },
+  { says = "An agent can begin as a copy of one from another session.", at = "crates/furb-session" },
 ]
 
 [[story]]
@@ -711,13 +712,13 @@ lines = [
   { says = "It knows from its start on which system it runs and which day it is.", at = "crates/furb-agent/text", run = "breaks:dated" },
   { says = "It leaves a server running on purpose, also when its own task has ended.", run = "breaks:serves", at = "crates/furb-session" },
 
-  { says = "It gives chosen names, functions and values to another agent.", at = "kits/agents" },
-  { says = "A helper begins with what its work needs and nothing else.", at = "kits/agents" },
+  { says = "It gives chosen names, functions and values to another agent.", run = "breaks:given", at = "kits/agents" },
+  { says = "A helper begins with what its work needs and nothing else.", run = "breaks:bare,given", at = "kits/agents" },
   { says = "An agent puts a text into the clipboard of the person, at home and over ssh.", run = "flows:clip", at = "crates/furb-window/widgets" },
   { says = "One command starts a server of MCP anew, so an agent has its changed tools at once.", run = "mcp", at = "kits/mcp" },
   { says = "It knows from its start in which folder it works, which model with which effort it is, and which models it can ask.", at = "crates/furb-agent/text" },
   { says = "It takes the output and the errors of a command apart, each with what it wants to read of it, also while the command still runs.", run = "breaks:streams", at = "crates/furb-agent/text" },
-  { says = "Names, functions and values go to an agent of another session too, and one can begin as a copy from there.", at = "kits/agents" },
+  { says = "Names, functions and values go to an agent of another session too.", run = "breaks:across", at = "kits/agents" },
   { says = "After a text went into the clipboard one line says what lies there now.", at = "crates/furb-window/widgets" },
 ]
 
@@ -733,11 +734,9 @@ way = [
   "the work goes on from there, and nothing runs a second time",
 ]
 lines = [
-  { says = "It runs an earlier program again by naming only the words to change: what stood before the first change keeps its result and runs no second time, and the fault that it reads shows this call.", at = "crates/furb-agent/text" },
-  { says = "A program can hold any long text exactly as it must stand, with nothing to escape.", at = "crates/furb-agent/text" },
   { says = "A wrong name or a value of the wrong type is refused before anything of the statement runs, and says how to write it.", run = "breaks:untook", at = "crates/furb-agent/interpreter" },
   { says = "When it takes the name of a verb for something else, it is told at once, with how to get the verb back.", run = "walks:a statement that raises before it waited", at = "crates/furb-agent/interpreter" },
-  { says = "It changes a function that it wrote by naming the words to change, and the new one takes the place of the old with no second writing of the whole.", at = "crates/furb-agent/text" },
+  { says = "It changes a function that it wrote by naming the words to change, and the new one takes the place of the old with no second writing of the whole.", run = "walks:a function changed by its words", at = "crates/furb-agent/text" },
   { says = "When it changes a program that still runs, the new version takes its place: the old one ends, and what it did or began already is used and not done again.", at = "crates/furb-agent/text" },
   { says = "When a changed program runs again, he and the agent see only what came from the first difference on, with one row that says how much before it was kept.", at = "crates/furb-agent/text" },
 ]
