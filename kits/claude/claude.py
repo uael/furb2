@@ -155,6 +155,8 @@ class Reply:
       if not last and re.fullmatch(r'\s*(`{0,2}|```[^\n]*)', self.kept):
         return  # it can still become the line that opens a fence
       self.kept, self.fenced = re.subn(r'\A\s*```[^\n]*\n', '', self.kept)
+    if not self.sent:  # Haiku began 1 of 24 programs with `= await read(..)`, the name before it lost in what Claude sends already
+      self.kept = re.sub(r'\A\s*(?==)', '_ ', self.kept)
     end = re.search(r'\n?`{0,3}\s*\Z', self.kept).start() if self.fenced else len(self.kept)
     whole, self.kept = self.text + self.kept[:end], self.kept[end:]
     whole += self.kept if last and self.kept.strip() != '```' else ''

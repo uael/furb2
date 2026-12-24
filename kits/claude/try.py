@@ -115,6 +115,8 @@ def play(case):
     tell(type='rate_limit_event', rate_limit_info={'status': 'allowed', 'unifiedWindows': {'five_hour': {'status': 'allowed', 'utilization': 0.25, 'resetsAt': 2000000000}}})
   if case == 'fence':
     begin('``', '`python\nx = """\n```', '\n"""\n``', '`\n')
+  elif case == 'a name that is lost':
+    begin(' =', ' await x\n', '= 1')
   elif case in MADE_UP:
     begin(*MADE_UP[case])
     return time.sleep(3)  # it would write on
@@ -166,6 +168,7 @@ MANY = [['ask1', '\n'.join('[image %s]' % name for name in NAMES)]]
 CASES = {
   'pieces': ({}, REPLY, None, ("say(text=piece)", "self.__dict__.setdefault('all', []).append(piece)")),
   'fence': ({}, [{'text': 'x = """'}, {'text': '\n```\n"""'}, DONE], None, (r"'\A\s*```[^\n]*\n'", r"'\A\s*~~~\n'")),
+  'a name that is lost': ({}, [{'text': '_ ='}, {'text': ' await x\n'}, {'text': '= 1'}, DONE], None, ("'_ ', self.kept)", "'', self.kept)")),
   'a result': ({}, [{'text': 'x = """\n#turn\n"""\n# a note\n'}, {'text': ENDED}, SHORT], None, (r"(\1|\Z)", r"(\1)")),
   'a result in a fence': ({}, [{'text': 'x = 1\n```\n\n'}, {'text': ENDED}, SHORT], None, ("bool(instead)", "False")),
   'a result alone': ({}, [{'text': "raise Refused('This reply began with a result, which the world alone gives: write a program')\n"}, SHORT], None, ("if began else '#", "if False else '#")),
