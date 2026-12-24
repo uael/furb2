@@ -1,7 +1,7 @@
 """land.py 'TITLE' PATH... | 'TITLE' --over FOLDER | BRANCH... | --after [--long] | --look [BRANCH...]: the one way into main. With a title it commits these paths of the main folder as they stand at this moment and lands them, and nothing else that is open there: so all who write share that folder. Of `src/a.rs:12-20` it takes only the open changes at these lines, while another has open lines there. With --over it lands the files of a folder of yours, each at its path: merged into main of now by three ways, and the open lines of others in those files stay. It merges the branches in a tree of its own, builds them there and moves main. A landing waits for no check, and names each open branch that it put in conflict.
 
 The program that it built is then target/ready/furb of the main folder: the newest that lives, and whole at each moment. A conflict or a build that fails moves nothing, and says where. When its daemon, its window or
-an answer does not come (xtask/check/lives.py), or its window is slower on the session of this folder than the one before (xtask/check/judged.py), main has moved and target/ready stays on the build of before: it says so with the fault and its owner, and exits 1.
+an answer does not come (xtask/check/lives.py), an agent that lives here refuses its texts (`furb fits`), or its window is slower on the session of this folder than the one before (xtask/check/judged.py), main has moved and target/ready stays on the build of before: it says so with the fault and its owner, and exits 1.
 
 --after plays the checks of a change on main of now, in a tree of its own, and with --long the others, so a short one never waits for a long one. One that fails runs once more by itself, which tells a fault from a check that a busy machine breaks, and is told with what
 changed since it last held on main: the owner of that repairs it. When all hold after the long ones, and xtask/check/ready.py with a real task on Sonnet too, the tag `ready` names that main.
@@ -11,7 +11,7 @@ changed since it last held on main: the owner of that repairs it. When all hold 
 # requires-python = "==3.14.*"
 # [tool.furb]  # no check: a person or a program calls it
 # ///
-import ast, fcntl, filecmp, os, pathlib, re, subprocess, sys, tempfile, time
+import json, ast, fcntl, filecmp, os, pathlib, re, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
 import parts
@@ -147,7 +147,7 @@ def land(branches, own="", draft=""):
   built, ready = TREE / "target/release/furb", ROOT / "target/ready"
   at = placed(built, ready.with_name("builds"))
   life = subprocess.Popen([sys.executable, "-B", TREE / "xtask/check/lives.py", at / "furb"], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)  # while main moves, so it costs little
-  judge = judged(at, ready)
+  judge, trial = judged(at, ready), tried(at, ready)
   before = must("git", "rev-parse", "main", at=ROOT)
   must("git", "merge", "-q", "--ff-only", must("git", "rev-parse", "HEAD"), at=ROOT)
   for place, branch in re.findall(r"(?m)^worktree (.*)\nHEAD .*\nbranch refs/heads/(.*)", must("git", "worktree", "list", "--porcelain", at=ROOT)):
@@ -160,6 +160,11 @@ def land(branches, own="", draft=""):
     except subprocess.TimeoutExpired: judge.kill(); said = f"it took more than 120 s. {judge.communicate()[0].strip()}"
     if judge.returncode == 3 and not fault: fault = f"xtask/check/judged.py says of its window that {said[-3000:]}"
     else: print(said if judge.returncode in (0, 3) else f"the window was not judged: {said[-600:]}")
+  if trial:
+    end, said = heard(trial)
+    old = refusers(heard(fits(ready.resolve()))[1]) if end == 3 else {}  # who refuses the build of before too is no worse off, and must stop no landing
+    if new := {who: why for who, why in refusers(said).items() if who not in old}: fault = fault or f"these agents that live here refuse its texts: {json.dumps(new)[:3000]}"
+    elif end not in (0, 3): print(f"its texts were not tried on the agents that live here: {said[-600:]}")
   if fault: stays(at, ready, before, fault)
   else: stand(at, ready)
   lock.close()
@@ -174,6 +179,25 @@ def judged(at, ready):
   code, names = ran("git", "diff", "--name-only", last.name, now)  # with no such commit any more it is judged too
   if not code and not re.search(r"(?m)^(crates/furb-window/|kits/[^/]+/window\.py$)", names): return None
   return subprocess.Popen([sys.executable, "-B", TREE / "xtask/check/judged.py", at / "furb", last / "furb"], text=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+
+def fits(root):
+  """A trial of the texts of a build on a copy of each agent that works in this folder: exit 3 when one refuses them. It asks no model and writes nothing in the session."""
+  return subprocess.Popen([root / "furb", "fits", "serve", ROOT], text=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**os.environ, "FURB_ROOT": str(root)})
+
+def tried(at, ready):
+  """That trial of this build, when what an agent runs changed since the one that others use."""
+  if not ready.is_symlink(): return None
+  code, names = ran("git", "diff", "--name-only", ready.resolve().name, must("git", "rev-parse", "HEAD"))
+  return fits(at) if code or re.search(r"(?m)^(crates/furb-agent/|kits/[^/]+/(agent\.py|kit\.toml)$)", names) else None
+
+def heard(run):
+  """How a trial ended and what it said. It holds the other landings, so it has a minute."""
+  try: said = run.communicate(timeout=60)[0].strip(); return run.returncode, said
+  except subprocess.TimeoutExpired: run.kill(); return 1, f"it took more than 60 s. {run.communicate()[0].strip()}"
+
+def refusers(said):
+  """Each agent that cannot go on with these texts, and why."""
+  return {row[0]: row[1] for line in said.splitlines() if line[:2] == '["' for row in [json.loads(line)] if row[1]}
 
 def placed(built, builds):
   """The folder of target/builds with this program and the texts of its commit."""

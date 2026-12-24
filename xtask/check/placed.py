@@ -3,7 +3,7 @@
   python3 xtask/check/placed.py
 
 Each part plays in a small copy of this repository, whose build is a program that names its commit. Another one has two texts half written in the main folder meanwhile, and a reader looks at target/ready all the time.
-`turns` lands seven times beside a furb that runs, a session that rests and one that reads its texts there, `refuses` one that does not live, by a stand-in for xtask/check/lives.py, and one with a slow window or a broken judge, by one for xtask/check/judged.py,
+`turns` lands seven times beside a furb that runs, a session that rests and one that reads its texts there, `refuses` one that does not live, by a stand-in for xtask/check/lives.py, and one with a slow window or a broken judge, by one for xtask/check/judged.py, and one that a living agent refuses,
 and `kept` the same program four times. Each planted fault is one in land.py, and the part that holds its law must see it."""
 # /// script
 # requires-python = "==3.14.*"
@@ -32,7 +32,7 @@ exec /bin/rm "$@"
 CARGO = """#!/bin/sh
 mkdir -p target/release
 case "$*" in *--release*) how=fast ;; *) how=slow ;; esac
-printf '#!/bin/sh\\n# %s '$how'\\n[ "$1" = serve ] && sleep 300\\nexit 0\\n' ${SAME:-$(git rev-parse HEAD)} > target/release/new
+printf '#!/bin/sh\\n# %s '$how'\\n[ "$1" = serve ] && sleep 300\\n[ "$1" = fits ] || exit 0\\ncode=0\\n[ -e "$FURB_HOME/stuck" ] && { echo "[\\\\"old\\\\", \\\\"stuck\\\\"]"; code=3; }\\ngrep -q unfit "$FURB_ROOT/crates/furb-agent/text/engine.py" && { echo "[\\\\"bench\\\\", \\\\"planted unfit\\\\"]"; code=3; }\\ngrep -q untried "$FURB_ROOT/crates/furb-agent/text/engine.py" && { echo planted untried; code=1; }\\nexit $code\\n' ${SAME:-$(git rev-parse HEAD)} > target/release/new
 chmod +x target/release/new; mv target/release/new target/release/furb
 """
 
@@ -154,6 +154,16 @@ def refuses(box, main, work, landing):
   code, said = landing("repair", "# whole\n")
   if code or (main / "target/ready").resolve() == good: return f"the repair ended with {code} and did not get the name: {said}"
   good = (main / "target/ready").resolve()
+  code, said = landing("unfit", "# unfit\n")
+  if (main / "target/ready").resolve() != good: return "one that a living agent refuses has the name"
+  if code != 1 or "planted unfit" not in said: return f"one that a living agent refuses ended with {code}, or does not say so: {said}"
+  stuck = box / "home/stuck"; stuck.write_text("")
+  code, said = landing("stuck", "# fits\n"); stuck.unlink()
+  if code or (main / "target/ready").resolve() == good: return f"an agent that was stuck before stops a landing: {said}"
+  good = (main / "target/ready").resolve()
+  code, said = landing("untried", "# untried\n")
+  if code or (main / "target/ready").resolve() == good or "not tried on the agents that live here: planted untried" not in said: return f"one whose trial cannot run ended with {code}, or did not get the name, or does not say so: {said}"
+  good = (main / "target/ready").resolve()
   code, said = landing("slow", "# slow\n", "crates/furb-window/widgets/window.py")
   if (main / "target/ready").resolve() != good: return "one whose window is too slow has the name"
   if code != 1 or "planted slow" not in said or "owner slow: test: Landing slow" not in said: return f"one whose window is too slow does not name its owner, or ended with {code}: {said}"
@@ -172,6 +182,8 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
   ("a build that does not live is given to all", 'and life.returncode else ""', 'and life.returncode < 0 else ""', "one that does not live", refuses),
   ("a window that is too slow is given to all", "judge.returncode == 3 and", "judge.returncode == 9 and", "one whose window is too slow has", refuses),
   ("a judge that cannot run holds a landing back", "judge.returncode == 3 and", "judge.returncode and", "one whose judge cannot run", refuses),
+  ("a text that a living agent refuses is given to all", "if new := {who", "if new := {} and {who", "one that a living agent refuses has", refuses),
+  ("an agent that was stuck before holds all back", "if who not in old}", "}", "stuck before stops a landing", refuses),
   ("what people use is a slow program", '"--workspace", "--release"', '"--workspace"', "that is not optimized", turns),
   ("nobody learns whose it is", '"--format=  %h %an: %s"', '"--format=  %h"', "does not name its owner", refuses),
   ("each landing is a new program", "if same and (last / lock).read_bytes() != (new / lock).read_bytes()", "if True", "a text alone", kept),
@@ -188,7 +200,7 @@ def main():
   finally: shutil.rmtree(base, ignore_errors=True)
   text, seen = (ROOT / "xtask/check/land.py").read_text(), said[len(parts):]
   faults = [f"FAULT {one}" for one in said[:len(parts)] if one] + [f"FAULT not seen: {name}: {saw}" for (name, old, _, law, _), saw in zip(PLANTS, seen) if law not in (saw or "") or text.count(old) != 1]
-  print(*faults, *(f"seen: {name}: {saw}"[:200] for (name, *_), saw in zip(PLANTS, seen) if saw), f"16 landings, twelve with a reader beside them, {len(PLANTS)} planted faults: {len(faults)} faults", sep="\n")
+  print(*faults, *(f"seen: {name}: {saw}"[:200] for (name, *_), saw in zip(PLANTS, seen) if saw), f"19 landings, fifteen with a reader beside them, {len(PLANTS)} planted faults: {len(faults)} faults", sep="\n")
   return bool(faults)
 
 if __name__ == "__main__": sys.exit(main())
