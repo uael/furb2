@@ -10,7 +10,7 @@ did_last = {}  # what each agent did when something last ran for it: between two
 def stands(agent):
   """How an agent stands: its place in the list, its sign, since when, and what it does in words. It works while its model answers or something runs for it, and with an open request alone it says what it waits for."""
   asks, why = [a for a in questions() if a.agent == agent], dict(halted).get(agent)
-  if why: return 0, ("■ ", "bad"), agents[agent].get("at"), [(why, "bad")]
+  if why: return 0, ("■ ", "bad"), agents[agent].get("at"), [(failed_at(why)[0], "bad")]
   if asks: return 0, ("? ", "warn"), asks[0].at, [("asks you", "warn")]
   open_ = [asked[agent, id].at for id in waits.get(agent, {}) if (agent, id) in asked]
   works = [a for a in going() if a.agent == agent] or [a for a in running(agent) if a.kind == "reply"]

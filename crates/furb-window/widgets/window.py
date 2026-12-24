@@ -24,7 +24,7 @@ A text and (text, style) show ~ for the home of the machine of the session, and 
 A fault of a widget shows as a line, and the widget below stands in for it. state(name) outlives a new version of the code and a restart."""
 import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json, re, sys, time, traceback, types
 
-me = types.SimpleNamespace(rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, drew=None, hits=0, beside=False, words=[], opened="", anew=False, known=False, told=False, whole=False, began=0.0, pages=0, paged=False, wakes=False, held={}, shown={}, back=False, hands="")
+me = types.SimpleNamespace(rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", fails="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, drew=None, hits=0, beside=False, words=[], opened="", anew=False, known=False, told=False, whole=False, began=0.0, pages=0, paged=False, wakes=False, held={}, shown={}, back=False, hands="")
 out, made, brought, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
 loading = "furb"
 
@@ -289,6 +289,7 @@ def load(name, code, at=None):
     for file, part in [(name, first), *(p.partition("\n")[::2] for p in parts)]: files.add(file); exec(compile(part, file, "exec"), space)  # each file of furb names its own lines
   except BaseException as why:
     made[:] = before
+    if name == "furb": me.fails = fault(why)
     return notice(f"window.py of {name} does not run, so the one before stays: {fault(why)}", "bad")
   finally: loading = "furb"; blame("")
   ranks[name] = ranks.get(name, len(ranks)) if at is None else at
@@ -1107,3 +1108,14 @@ def drawn():
   if me.dirty: me.dirty = False; do("keep", kept, False)
   if {n[0] for n in notices} - known: again(0)  # a widget failed after the row that tells it was drawn
   return tree
+
+# What stands here when the widgets of furb do not run: their first version takes the place of all of it.
+
+@widget("screen")
+def blank():
+  """Why there is no page, what helps, and the way out."""
+  return column("", text((f"The window cannot show this session: {me.fails}", "bold"), lead="  "), text(("What runs in it goes on.", ""), lead="  "), "",
+    text(("In a terminal, furb rollback opens it with the furb of before. A file that is mended shows here at once.", ""), lead="  "), text(("ctrl+d closes this window", "dim"), lead="  ")) if me.fails else None
+@key("ctrl+c", "ctrl+d")
+def _(): do("quit")
+for one in made: brought.setdefault(one[1:3], []).append(one)

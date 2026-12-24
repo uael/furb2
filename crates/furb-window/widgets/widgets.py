@@ -89,7 +89,7 @@ def top():
   before, _, last = folder_of(view.agent).rstrip("/").rpartition("/")
   if len(before) > (most := max(me.width // 3, 12)): before = "…" + before[1 - most:]
   here = [p["name"][1:] for p in others() if p["here"]] if me.linked else []
-  right = [] if me.linked and me.whole else [(spin() + " ", "warn"), ("reading the past" if me.linked else me.why or "starting", "warn"), (f" {int(me.now - since)}s" if me.now - (since := me.since or me.began) >= 1 else "", "dim")]
+  right = [] if me.linked and (me.whole or view.agent in dict(halted)) else [(spin() + " ", "warn"), ("reading the past" if me.linked else me.why or "starting", "warn"), (f" {int(me.now - since)}s" if me.now - (since := me.since or me.began) >= 1 else "", "dim")]
   if me.linked and (still := told_state(view.agent, 40)): right = [("‖ ", "warn"), *(still if me.width >= 100 else still[:3]), ("   ", "")]
   if here: right = [(short(", ".join(here), 40) + " here", "dim"), *right]
   if not me.beside and len(some) > 1: right += [("   ", ""), (spin() + " ", "accent", "key ctrl+b"), (f"{len(some)} agents", "dim", "key ctrl+b")] if any(a.agent != view.agent for a in going()) else [(f"   {len(some)} agents", "dim", "key ctrl+b")]
@@ -136,7 +136,7 @@ def room():
   ends_at()
   full, now.full = now.full, False  # what is opened or led to its end has no empty rows under it
   sending[:] = sent = unsent()
-  if not me.whole and not items and not sent: return middle(text(("Reading what was said here", "dim")) if late() else "")
+  if not me.whole and not items and not sent: return middle(text(("Reading what was said here", "dim")) if late() and view.agent not in dict(halted) else "")
   if not items and not sent and not behind(): return middle(show("welcome")) if me.known else middle("")
   if where.at is None: seen, skip = [*items, *sent], 0
   else: seen, skip = items[:where.at + 1], where.skip
@@ -937,9 +937,8 @@ def doing(agent):
 
 @widget("requests")
 def open_():
-  """The agents that stand still, each with its reason, and whether the one of this view ended."""
-  over = [text((f"{view.agent} ended. What it did stays here.", "dim"), lead="  ")] * gone(view.agent)
-  return column(*[text((f"{agent} stands still: {why}", "bad"), lead=("■ ", "bad")) for agent, why in halted], *over) if halted or over else None
+  """Whether the agent of this view ended. What cannot go on stands above it, by trouble.py."""
+  return text((f"{view.agent} ended. What it did stays here.", "dim"), lead="  ") if gone(view.agent) else None
 
 def hidden(agent):
   """Whether what an agent runs stands above the screen, such as a command that goes on below a long answer."""
@@ -1020,7 +1019,7 @@ def status():
   """What the tab of this terminal shows: whether this person is needed, else whether something runs. The name of a question at its end lets him be called once for it, and so does the name of the last word when all work ended, with what to tell him.
   A window that was opened on one agent speaks of the questions of that one."""
   if those := [a for a in questions() if me.opened in ("", a.agent)]: return ["blocked", short(those[0].words[2], 80), f"{those[0].agent} {those[0].name}"]
-  for agent, why in halted[:1]: return ["blocked", said := f"{agent} stands still: {why}", f"halt {agent} {why}", said]
+  for agent, why in halted[:1]: return ["blocked", said := f"{agent} stands still: {failed_at(why)[0]}", f"halt {agent} {why}", said]
   if works(): now.rests = 0.0
   elif not now.rests: now.rests = me.now
   if going(): now.did = True; return ["working", short("".join(s for s, _ in pieces(label(going()[0]))), 80)]
