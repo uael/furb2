@@ -113,6 +113,8 @@ def lives(he, folder, text):
     runs = """/run str(await bash("command -v python3; python3 -c 'import ssl, sqlite3; print(6 * 7)'"))"""
     says = lambda: he.run(f"cd shop && {he.link} say {shlex.quote(runs)}")
     if "42" not in (got := says())[1] or f"{NAMES[2]}/python/" not in got[1]: return f"the agent of the newer furb has no python3 that fits: {got}"
+    window.until("command -v python3")
+    if "No such file" in (text := "\n".join(line.rstrip() for line in window.screen.display if line.strip())): return f"his first screen tells of a program that is missing:\n{text}"
     if he.own:
       if he.target == HERE:  # the control: without `first` the older one serves
         first = f"{he.data}/{NAMES[2]}/python/first"

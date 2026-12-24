@@ -1040,7 +1040,7 @@ impl Window<'_> {
     let place = self.here.shipped.home.join("state").join(kit);
     fs::create_dir_all(&place).map_err(Fault::at(&place))?;
     let mut command = Command::new(&program);
-    command.args(words).current_dir(place).process_group(0);
+    command.args(words).envs(furb_protocol::path(None, &self.program).map(|path| ("PATH", path))).current_dir(place).process_group(0);
     Program::start(command).map_err(Fault::at(&program))
   }
 

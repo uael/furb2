@@ -399,6 +399,12 @@ pub fn program() -> Result<PathBuf> {
   site::program()
 }
 
+/// The PATH of a program that furb starts for a person, also one beside his window.
+///
+/// It is his own, with that of his login shell before it when `login` gives one, and behind them the folder of `program`, so a landing moves nothing.
+/// Where the installer put a python3 beside it, that one is found too. With no PATH at all there is none here either, since the system has one of its own.
+pub fn path(login: Option<&str>, program: &Path) -> Option<String> { site::path(login, program) }
+
 /// A key that no other event has.
 pub fn key() -> String { site::key() }
 

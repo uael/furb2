@@ -2,7 +2,7 @@
 use crate::{Daemon, Fault, Result, Site, socket::MOST};
 use furb_machine::{end_holder, held, sign};
 use serde_json::{Value, json};
-use std::{env, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, ErrorKind, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, path::{self, Path, PathBuf}, process, sync::OnceLock, thread, time::{Duration, UNIX_EPOCH}};
+use std::{collections::HashSet, env, ffi::OsString, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, ErrorKind, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, path::{self, Path, PathBuf}, process, sync::OnceLock, thread, time::{Duration, UNIX_EPOCH}};
 
 /// Each try for the socket comes so long after the last one.
 const WAIT: Duration = Duration::from_millis(50);
@@ -22,6 +22,18 @@ pub(crate) fn daemon(site: &Site, starts: bool) -> Daemon<'_> {
 pub(crate) fn build(program: &Path) -> Option<String> {
   let file = fs::metadata(program).ok()?;
   Some(format!("{:x}-{:x}", file.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_nanos(), file.len()))
+}
+
+/// `first` stands before a python3 of the person that is too old for the kits, and `bin` behind all that are his.
+pub(crate) fn path(login: Option<&str>, program: &Path) -> Option<String> {
+  let mut all: Vec<_> = [login.map(OsString::from), env::var_os("PATH")].into_iter().flatten().flat_map(|one| env::split_paths(&one).collect::<Vec<_>>()).collect();
+  all.first()?;
+  let python = fs::canonicalize(program).unwrap_or_else(|_| program.to_owned()).with_file_name("python");
+  all.splice(0..0, Some(python.join("first")).filter(|one| one.is_dir()));
+  all.extend([program.parent()?.to_owned()].into_iter().chain(Some(python.join("bin")).filter(|one| one.is_dir())));
+  let mut seen = HashSet::new();
+  all.retain(|one| seen.insert(one.clone()));
+  env::join_paths(all).ok()?.into_string().ok()
 }
 
 pub(crate) fn program() -> Result<PathBuf> {

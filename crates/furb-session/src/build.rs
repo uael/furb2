@@ -5,7 +5,7 @@ use crate::{Fault, Result, disk, look};
 use furb_machine::{files::{self, Outcome, there}, job::Supervisor, now};
 use furb_protocol::build as id;
 use serde::{Deserialize, Serialize};
-use std::{collections::HashSet, env, ffi::OsStr, fs, mem, os::unix::{fs::symlink, process::CommandExt as _}, path::{Path, PathBuf}, process::Command, sync::{Arc, OnceLock}, time::Duration};
+use std::{env, fs, mem, os::unix::{fs::symlink, process::CommandExt as _}, path::{Path, PathBuf}, process::Command, sync::{Arc, OnceLock}, time::Duration};
 
 /// So many times a furb may begin and end before the session is open.
 const STARTS: u32 = 5;
@@ -122,20 +122,11 @@ pub(crate) fn supervisor() -> Outcome<Supervisor> {
   Ok(Supervisor(OWN.get().filter(|_| !runs.is_file()).map_or(runs, |own| own.link.clone())))
 }
 
-/// The PATH of what runs for a session: that of this daemon, and behind it the folder where a newer furb appears, so the furb of the person goes
-/// first and a landing moves nothing. A daemon that no terminal started, as over ssh or from an app, has none that finds the tools of the person,
-/// so that of his login shell goes before it. Its caller stands on a thread that may block. With none at all the system has one of its own.
-/// On a machine with no python3 that fits, the installer puts one beside the program: it goes behind those of the person, and `first` before an older one.
+/// The PATH of what runs for a session. A daemon that no terminal started, as over ssh or from an app, has none that finds the tools of the person, so
+/// that of his login shell goes before it. Its caller stands on a thread that may block.
 pub(crate) fn path() -> Option<String> {
-  let (login, own) = (env::var_os("TERM").is_none().then(look::login).flatten(), env::var_os("PATH"));
-  let mut all: Vec<_> = login.into_iter().map(OsStr::new).chain(own.as_deref()).flat_map(env::split_paths).collect();
-  let program = OWN.get().map_or_else(|| env::current_exe().ok(), |own| Some(own.link.clone())).filter(|_| !all.is_empty())?;
-  let python = fs::canonicalize(&program).unwrap_or_else(|_| program.clone()).with_file_name("python");
-  all.splice(0..0, Some(python.join("first")).filter(|one| one.is_dir()));
-  all.extend([program.parent()?.to_owned()].into_iter().chain(Some(python.join("bin")).filter(|one| one.is_dir())));
-  let mut seen = HashSet::new();
-  all.retain(|one| seen.insert(one.clone()));
-  env::join_paths(all).ok()?.into_string().ok()
+  let program = OWN.get().map_or_else(|| env::current_exe().ok(), |own| Some(own.link.clone()))?;
+  furb_protocol::path(env::var_os("TERM").is_none().then(look::login).flatten(), &program)
 }
 
 /// The program of the furb to which a session went back, until a newer one begins.
