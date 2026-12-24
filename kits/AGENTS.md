@@ -31,11 +31,13 @@ Load the skill `kits` before the first edit, and for a part of the window the sk
 - The clock stands until you move `w.now`. One process has one engine, so a second `Walk` ends the first, and `w.copy()` begins a copy with the model `script`, whatever its source has, and `me` keeps what the first one set there: take a field away by `vars(w.furb.me).pop(name, None)` when its absence is the case. `*` in a pattern of `files()` also fits `~`, and `check.py` has no `__file__`.
 - A timer that comes again never lets a random order rest: `PROGRAMS` and `COMMANDS` name only what ends. To go back to a moment, see `went_back` in `kits/schedule/check.py`.
 - A scene plays few kits. For what an agent is told at a look, a start or a compaction, play the cases with all of them: `xtask/check/breaks.py folders`, `shrinks` and `bare`.
+- A scene ends at what the agent sends. That a call which a kit refused did nothing shows only on the real program, by the file or the setting that it would have changed: a refused `config` read as refused, and `furb.toml` had changed.
 - A case on the real program turns a kit on for each agent by `/config kits.NAME.on yes`: `/kit NAME` gives it to the first one alone, and the others then do nothing and say nothing.
 - A script in place of the model that seeks a word in `history` looks through all of it, since each kit puts turns of its own behind.
 - A `try.py` that begins real sessions gives them a copy of `text`, `interpreter`, `window` and `kits`, without `*.part`, and never the tree.
 - A new scenario of the window is played by its steps in `xtask/check/eye.py` first, with `text=1`: 8 seconds, and no place to wait for.
-- What a kit really sent stands in the log of that session: `eye.py words NAME a.py`, the steps, then `sqlite3 -readonly /tmp/furb-eyes/NAME/home/sessions/*/AGENT/log "select row, kind, said from entry"`. The newest folder of `/private/tmp` is often that of another agent.
+- An `until` in those steps waits a minute, also when the script raised and is asked again for ever: play a new script once with `wait=4` and an image, and read what it did.
+- What a kit really sent stands in the log of that session: `eye.py words NAME a.py`, the steps, then `sqlite3 -readonly /tmp/furb-eyes/NAME/*/sessions/*/AGENT/log "select row, kind, said from entry"`. The newest folder of `/private/tmp` is often that of another agent.
 - A program of a kit in a draft for `cargo xtask try --over` needs its right to run: `cp -p` it first, and write over it. Only `bash` knows `$TMPDIR`.
 - A scene that gives an ask to an expert of `team` or to a kit that loads `git` finds no open reply until the look at where git stands ended: give those `bash` first.
 - In an opened program a question is drawn by the widget `call ask` with `named=True`, also when it stands on rows of its own: a wrap that leaves early for `named` shows nothing, and no scene says so.
