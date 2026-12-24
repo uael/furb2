@@ -833,6 +833,21 @@ def shown_once(texts, Walk):
   if (n := sum(t[1].count("one row") for t in w.furb.history + w.furb.inbox)) != 1: return f"what it showed stands {n} times in what the agent reads"
 PLANTS += [("a command tells again what it showed", 'told = ""  # its program', "pass  # its program")]
 
+@own("a program that runs is changed")
+def changed_while(texts, Walk):
+  """A program works through a list, and a person wants the list changed. The new program takes its place: what the old one made stands in its names and is not made again, and only the step that was under way begins anew."""
+  w = Walk(texts, []); made = []
+  def give(code): w.give([n for n, a in w.open.items() if a[0] == "reply"][-1], [code, 100])
+  def ends():
+    name, what = next((n, a[2][0]) for n, a in w.open.items() if a[0] == "bash"); made.append(what); w.give(name, [0, what[-1] + "\n"])
+  w.step("ask", "ask9", "str", "work", [])
+  give("done = []\nfor part in 'abc': done.append((await bash(f'make {part}')).strip())"); ends(); ends()
+  old = next(iter(w.furb.running)); w.step("message", "@ada", "", "", "leave c out, and make d")
+  give(f"stop({old!r})\nfor part in 'abd'[len(done):]: done.append((await bash(f'make {{part}}')).strip())\nanswer(' '.join(done), 'ask9')")
+  if old in w.furb.running or (left := [a[2][0] for a in w.open.values() if a[0] == "bash"]) != ["make d"]: return f"{old} goes on, or beside the new one runs {left}"
+  ends()
+  if made != ["make a", "make b", "make d"] or "ask9" in w.furb.asks: return f"it made {made}, and its ask stands: {'ask9' in w.furb.asks}"
+
 @own("a date")
 def dated(texts, Walk):
   """An agent reads the date with its first turn, again half an hour later or once a forget() took it, and how long it was away. What it reads while its setup runs holds no date, so agents that begin alike read the same."""
