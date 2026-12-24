@@ -11,17 +11,18 @@ def _(said):
 
 def mine(a): return "'keep'" in str(a.words[1]) and "'know'" in str(a.words[1])
 
+NEAR = 1000  # rows
 def answered(agent, rows):
-  """What the first of these rows that asked a model says of how much it read."""
-  return next((one.value[1] for r in rows if (one := calls.get((agent, f"reply{r}"))) and one.value and one.value[1]), 0)
+  """What the first of these rows that asked a model says of how much it read. A row that is not near is not known here, and all of them, some 60,000, ended the sandbox."""
+  return next((one.value[1] for r in rows[:NEAR] if (one := calls.get((agent, f"reply{r}"))) and one.value and one.value[1]), 0)
 
 def sizes(a):
   """How long the past was before a choice and after it, in tokens, and the parts that stay word for word. The later size comes with the next answer of the model."""
   if hasattr(a, "sizes"): return a.sizes
   row, last = int(a.name[3:]), me.last.get(a.agent, 0)
-  cut = next((r for r in range(row, last + 1) if (a.agent, f"forget{r}") in calls), None) if a.value else None
+  cut = next((r for r in range(row, last + 1)[:NEAR] if (a.agent, f"forget{r}") in calls), None) if a.value else None
   if a.value and not cut: return 0, 0, []
-  got = answered(a.agent, range(cut or last, 0, -1)), answered(a.agent, range(cut, last + 1)) if cut else 0, calls[a.agent, f"forget{cut}"].words[0] if cut else []
+  got = answered(a.agent, range(cut or row, 0, -1)), answered(a.agent, range(cut, last + 1)) if cut else 0, calls[a.agent, f"forget{cut}"].words[0] if cut else []
   if got[1]: a.sizes = got
   return got
 
