@@ -82,7 +82,8 @@ def pointers(keys):
   return made
 
 SIGNS = {"\r": "enter", "\t": "tab", "\x1b": "esc", "\x7f": "backspace", " ": "space"}
-WAYS = dict(A="up", B="down", C="right", D="left", H="home", F="end", Z="shift+tab", P="f1", Q="f2", R="f3", S="f4") | {"2~": "insert", "3~": "delete", "5~": "pageup", "6~": "pagedown", "15~": "f5"}
+WAYS = dict(A="up", B="down", C="right", D="left", H="home", F="end", Z="shift+tab", P="f1", Q="f2", R="f3", S="f4") | {"2~": "insert"}
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../crates/furb-window/src/window/term.rs")) as file: WAYS |= {f"{n}~": name for n, name in re.findall(r"\(b'~', (\d+), \"(\w+)\"\)", file.read())}  # as the window reads them: a list of our own knew no f7
 def said(text):
   """What a person did, from the bytes that his terminal sent for it, or nothing for a key that goes up."""
   made = []
