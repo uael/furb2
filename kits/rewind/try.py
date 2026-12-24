@@ -15,7 +15,7 @@ import kills  # noqa: F401 since it takes away what names a repository from outs
 
 TEXT = (HERE / "agent.py").read_text()
 PLANTS = [
-  ("a store needs the one of the week before", '{ [ "$own/furb.index" -nt "$began" ] && ', "{ "),
+  ("a store needs the one of the week before", '[ "${last%% *}" = "$week" ] && ', ""),
   ("no store ever goes", "tail -n +5", "tail -n +500"),
   ("what is older is read as no change", '|| { echo "furb keeps', '|| true || { echo "furb keeps'),
   ("a large file is kept", "$1 > 20000", "$1 > 20000000"),
@@ -29,7 +29,7 @@ PLANTS = [
   ("what .furb holds is told as a change", "':(exclude,glob)**/.furb/**'", ""),
   ("a checkout tells each of its files", "head -n 201", "cat"),
   ("a repository inside is kept as a commit", "sed 's/^/:(exclude,top,literal)/'", "sed 's/^/:(exclude,top,literal)no/'"),
-  ("a tree that changed since the last look counts as the same", '[ -z "$(git ls-files -dmo', '[ -n "x$(git ls-files -dmo'),
+  ("a tree that changed since the last look counts as the same", 'if [ -n "$found" ]; then', 'if [ -z "$last" ]; then'),
   ("what furb writes beside a file for a moment is told as a change", "printf '%s\\\\n' . ''' + _OURS + ''';", "printf '.\\\\n';"),
   ("a large file that furb writes for a moment is named", "--exclude-standard -- . ''' + _OURS + ''' >", "--exclude-standard >"),
 ]
@@ -42,7 +42,6 @@ class Place:
       if isinstance(one, ast.Assign) and one.targets[0].id in ("_MARK", "_TOP", "_FITS", "_STORE", "_OURS", "_ALL", "_KEEP", "_DIFF", "_DROP", "_PUT"): exec(ast.unparse(one), names)
     self.scripts = names
     (base / "bin").mkdir(parents=True); (self.work / "deep").mkdir(parents=True); (base / "s/ada/tmp").mkdir(parents=True); (base / "home").mkdir()
-    (base / "bin/date").write_text('#!/bin/sh\necho "$WEEK"\n'); (base / "bin/date").chmod(0o755)
     (base / "bin/du").write_text(f'#!/bin/sh\nfor one; do [ -d "$one" ] && echo "$one" >> "{base}/walked"; done\nexec /usr/bin/du "$@"\n'); (base / "bin/du").chmod(0o755)
     self.git("init", "-q"); (self.work / "a").write_text("one\n"); (self.work / ".gitignore").write_text("free\n"); (self.work / "deep/own").write_text("own\n")
     self.git("add", "."); self.git("-c", "user.name=ada", "-c", "user.email=ada@example.com", "-c", "commit.gpgsign=false", "commit", "-qm", "first")
@@ -50,9 +49,9 @@ class Place:
   def git(self, *words): return subprocess.run(["git", *words], cwd=self.work, capture_output=True, text=True, check=True).stdout
 
   def run(self, name, *words, week="2026-01", stdin=""):
-    env = {**os.environ, "PATH": f"{self.base / 'bin'}:{os.environ['PATH']}", "WEEK": week, "TMPDIR": str(self.base / "s/ada/tmp"), "HOME": str(self.home or self.base / "home")}
+    env = {**os.environ, "PATH": f"{self.base / 'bin'}:{os.environ['PATH']}", "TMPDIR": str(self.base / "s/ada/tmp"), "HOME": str(self.home or self.base / "home")}
     # as furb-session runs each command: a step of a pipe that fails is a failure
-    ran = subprocess.run(["bash", "-o", "pipefail", "-c", self.scripts[name], "sh", *words], cwd=self.work / "deep", env=env, input=stdin, capture_output=True, text=True)
+    ran = subprocess.run(["bash", "-o", "pipefail", "-c", f"week={week}\n{self.scripts[name]}", "sh", *words], cwd=self.work / "deep", env=env, input=stdin, capture_output=True, text=True)
     return ran.returncode, ran.stdout
 
   def keep(self, week="2026-01", *was):

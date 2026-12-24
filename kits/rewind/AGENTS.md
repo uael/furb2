@@ -23,7 +23,7 @@ The files, by git, in a store beside that of the project (83). A commit or a sta
 - What took long is tried again only after 20 times that time. Where too much stands, as over 20,000 new files, the agent reads why nothing was kept.
 - Each week has a store of its own, and the four last that had work stay (82). One store with `git gc` (68) stops for good once the gc of the project took a file that a kept tree names.
 - A new file over 20 MB is not kept (88). Its time and size are, so who goes back reads which of them changed.
-- Most looks find that nothing changed. Two steps of git on the index that the last look of any agent left say so (90): 12 processes in place of 28. To look only after a command that can write (50) needs a list of programs.
+- Most looks find that nothing changed. The index and the tree of the last look of any agent stand beside that of git, and one `git ls-files` on it says so (90): 2 programs in place of 13, 10 in place of 31 when only files changed that git knows, and 25 with a new one. `furb.look` names both, so an index never stands beside the tree of another look. To look only after a command that can write (50) needs a list of programs.
 
 One change of one file, by `revert("write12")` and the press under it (86). The talk stays, and so does each later change.
 

@@ -51,6 +51,7 @@ With many agents at work a command that needs a place waits 5 to 15 minutes. The
 - An opened program draws a question by the widget `call ask` with `named=True`, so a wrap that leaves early for `named` shows nothing.
 
 - A probe by hand in a new `FURB_HOME` with no `furb.toml` asks a real model by the login of this machine, as soon as its agent has something to answer, such as an open wish: `furb say /wishes` alone cost two replies. Set the model to a script there, as `breaks.py` does, or play a case of it.
+
 ## A planted fault
 
 - One that plants by `replace` changes nothing once that text was written anew, and then says that the fault was not seen: look for its old words in the program first.
