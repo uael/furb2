@@ -202,7 +202,7 @@ lines = [
   { says = "When he comes back he sees what was said and done since he last looked, and what asks him first.", at = "crates/furb-window/widgets" },
   { says = "When a question opens or work ends in another session, the window that he is in shows the name of that session within a second, and one press leads there.", at = "crates/furb-window/widgets" },
   { says = "When a session ends or stands still with work open while he looks elsewhere, his terminal and Rex tell him within a minute, with the time and the cause.", run = "flows:ends-away", at = "crates/furb-window/widgets" },
-  { says = "He asks what happened since a moment that he names, in this session or in all of the machine, and gets it in a few rows.", at = "kits/agents" },
+  { says = "He asks what happened since a moment that he names, in this session or in all of the machine, and gets it in a few rows.", run = "flows:recap + agents", at = "kits/agents" },
   { says = "What he reads when he comes back puts the large results first and folds the small ones into one row with their count.", at = "crates/furb-window/widgets" },
 ]
 

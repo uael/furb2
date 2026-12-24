@@ -29,8 +29,8 @@ def wake(name=""):
   return _pause(name, "wake")
 
 # What follows is in no text that you read at your start. await read("furb://kits/agents/agent.py", span()) shows it.
-COMMANDS = {"agents": "See the agents and their work", "models": "List the models", "cost": "See the tokens that were used", "pause": "Pause the agent", "wake": "Go on after a pause", "rename": "Rename an agent", **dict.fromkeys("start_agent fork consult handover retire step".split(), "")}
-import shlex as _shlex
+COMMANDS = {"agents": "See the agents and their work", "models": "List the models", "cost": "See the tokens that were used", "pause": "Pause the agent", "wake": "Go on after a pause", "rename": "Rename an agent", "recap": "See what happened since a moment", **dict.fromkeys("start_agent fork consult handover retire step".split(), "")}
+import json, shlex as _shlex
 
 async def agents(ended=False):
   """Each agent of the session: who made it, its model, what it read and spent, and what each of its asks waits for. With ended also those whose past alone stands."""
@@ -76,6 +76,12 @@ async def models():
 async def cost():
   """What each agent of the session spent on each model, in tokens."""
   return {one["name"]: one["spent"] for one in await agents(ended=True)}
+
+async def recap(since="today", everywhere=False) -> str:
+  """What happened since a moment, for a person who asks or comes back, in a few rows: what waits for him, what each agent ended, and the commits. since is 2h, 09:00, yesterday or "monday 18:00". everywhere=True takes all sessions of this machine."""
+  out = await bash(f"python3 -B {_shlex.quote(settings['folder'] + '/recap.py')}", json.dumps({"since": since, "everywhere": everywhere}), timeout=60, ok=(0, 1))
+  if out.code: raise Refused(out.strip())
+  return out.strip()
 
 _cuts = vars(me).setdefault("cuts", {})
 

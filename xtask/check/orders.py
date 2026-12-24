@@ -951,7 +951,7 @@ def endless(texts, Walk):
   if "late" not in w.kernel.names: return "statements that differ end a reply"
 
 @own("a report that is printed and never answered")
-def printed(texts, Walk):
+def unanswered(texts, Walk):
   """A model told its report by print() again and again, and never ended its ask: it reads what does."""
   w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
   for _ in range(4): w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["print('All is done.')", 100])

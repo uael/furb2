@@ -1,0 +1,120 @@
+"""What happened since a moment: a few rows out of the logs, for a person who comes back. It only reads.
+
+stdin: {"since": "09:00", "everywhere": false, "now": 0}. It runs on the python3 of the machine, 3.9 on macOS."""
+import collections, datetime, json, os, pathlib, re, sqlite3, subprocess, sys, time
+
+MOST = 12
+DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+
+def moment(words, now):
+  """The time that a person names: 2h, 90m, 3 days, 09:00, yesterday, monday 18:00, 2026-12-24 09:00."""
+  words = re.sub(r"\b(since|ago|at|last)\b", " ", words.strip().lower()).split()
+  here = datetime.datetime.fromtimestamp(now)
+  text = " ".join(words)
+  if m := re.fullmatch(r"(\d+(?:\.\d+)?) ?(m|min|minutes?|h|hours?|d|days?|w|weeks?)", text):
+    return now - float(m[1]) * {"m": 60, "h": 3600, "d": 86400, "w": 604800}[m[2][0]]
+  day, clock = here.replace(hour=0, minute=0, second=0, microsecond=0), None
+  named = False
+  for word in words:
+    if m := re.fullmatch(r"(\d{1,2})(?::|h)(\d\d)?", word):
+      if clock is not None or int(m[1]) > 23 or int(m[2] or 0) > 59: return None
+      clock = datetime.timedelta(hours=int(m[1]), minutes=int(m[2] or 0))
+    elif named: return None
+    elif word == "today": named = True
+    elif word == "yesterday": day, named = day - datetime.timedelta(days=1), True
+    elif word in DAYS: day, named = day - datetime.timedelta(days=(here.weekday() - DAYS.index(word)) % 7), True
+    else:
+      try: day, named = datetime.datetime.strptime(word, "%Y-%m-%d"), True
+      except ValueError: return None
+  if not named and clock is None: return None
+  at = day + (clock or datetime.timedelta())
+  if at > here and named and not any(word in DAYS for word in words): return None
+  if at > here: at -= datetime.timedelta(days=7 if named else 1)
+  return at.timestamp()
+
+def opened(log):
+  for how in ("mode=ro", "immutable=1"):
+    try:
+      db = sqlite3.connect("file:%s?%s" % (str(log).replace("%", "%25").replace("?", "%3f").replace("#", "%23"), how), uri=True, timeout=1)
+      db.execute("select 1 from log limit 1")
+      return db
+    except sqlite3.OperationalError as no: fault = no
+  raise fault
+
+def first(text, most=110):
+  """The first line that says something, without the signs of Markdown and no part of a table. One that ends with a colon only leads to the next."""
+  rows = [re.sub(r"[*`#>|]+", "", row).strip(" -") for row in str(text).splitlines() if row.strip()[:3] != "```" and row.strip()[:1] != "|"]
+  rows = [row for row in rows if re.search(r"\w", row) and not row.startswith("[A PART")]
+  row = next((row for row in rows if row[-1] != ":"), rows[0] if rows else "")
+  return row if len(row) <= most else row[:most].rsplit(" ", 1)[0] + " …"
+
+def told(log, since):
+  """What one agent finished, said to people and still asks them."""
+  db = opened(log)
+  since_row = db.execute("select row from log where key = (select made from life)").fetchone()  # a copy begins with the past of its source
+  got = {"name": log.parent.name, "born": log.parent.name, "done": [], "said": [], "waits": []}
+  for (said,) in db.execute("select said from entry where kind = 'named' and undone is null order by row"): got["name"] = json.loads(said)[1]
+  asked = {}
+  for at, kind, said in db.execute("select at, kind, said from entry where at >= ? and row > ? and undone is null and kind in ('answer', 'say') order by row", (since, since_row[0] if since_row else 0)):
+    said = json.loads(said)
+    if kind == "say" and str(said[2] or "@")[0] == "@": got["said"].append((at, said[4]))
+    elif kind == "answer": asked[said[2]] = at, said[3]
+  for id, (at, value) in asked.items():
+    row = db.execute("select key, said from entry where kind = 'ask' and key like ? order by row desc limit 1", ("%." + id,)).fetchone() or db.execute("select key, said from entry where kind = 'ask' and json_extract(said, '$[1]') = ? and key is not null order by row desc limit 1", (id,)).fetchone()
+    if row and row[0] and row[0].split()[0] not in ("ask", log.parent.name, got["name"]): got["done"].append((at, first(json.loads(row[1])[3], 70), value))
+  for name, at, said in db.execute("select call.name, at, said from call join entry on entry.row = call.row where kind = 'ask' and json_extract(said, '$[2]') like '@%'"):
+    if not re.search(r"state\\?['\"]: \\?['\"]paused", said): got["waits"].append((at, name, first(json.loads(said)[4])))
+  return got
+
+def lasted(seconds):
+  m = int(seconds // 60)
+  return "%d days %d h" % (m // 1440, m % 1440 // 60) if m >= 2880 else "%d h %02d min" % divmod(m, 60) if m >= 60 else "%d min" % m
+
+def count(n, one, many=None): return "%d %s" % (n, one if n == 1 else many or one + "s")
+
+def landed(place, since):
+  try: got = subprocess.run(["git", "-C", str(place), "log", "--since=@%d" % since, "--format=%s"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10)
+  except (OSError, subprocess.TimeoutExpired): return []
+  return got.stdout.splitlines() if not got.returncode else []
+
+def main():
+  said = json.load(sys.stdin)
+  now = said.get("now") or time.time()
+  home = pathlib.Path(os.environ.get("FURB_HOME") or pathlib.Path.home() / ".furb")
+  own = pathlib.Path(said["session"]) if said.get("session") else pathlib.Path(os.environ["TMPDIR"]).resolve().parents[1]
+  since = moment(said["since"], now)
+  if since is None: sys.exit("no moment reads as %r. Say 2h, 90m, 3 days, 09:00, yesterday, monday 18:00 or 2026-12-24 09:00" % said["since"])
+  rooms = collections.defaultdict(list)
+  left = []
+  for log in (home / "sessions" if said.get("everywhere") else own).glob("*/*/log" if said.get("everywhere") else "*/log"):
+    if log.parent.name[0] == ".": continue
+    try:
+      if max(one.stat().st_mtime for one in (log, log.with_name("log-wal")) if one.exists()) >= since: rooms[log.parent.parent].append(told(log, since))
+    except (OSError, ValueError, sqlite3.Error) as no: left.append("%s/%s: %s" % (log.parent.parent.name, log.parent.name, no))
+  rows, waits, places = [], [], {}
+  for room, agents in rooms.items():
+    try: place = pathlib.Path((room / "folder").read_text().strip())
+    except (OSError, ValueError): place = room
+    places[place] = 1
+    given = {one["name"] for one in agents if one["name"] != one["born"]}
+    for one in agents: one["name"] += "~1" * (one["name"] == one["born"] and one["name"] in given)  # who ended gave his name to a living one
+    for one in agents:
+      who = one["name"] if room == own else "%s of %s" % (one["name"], place.name)
+      waits += [(at, who, name, text) for at, name, text in one["waits"]]
+      if one["done"] or one["said"]:
+        last = max(one["done"][-1:] + [(at, "", text) for at, text in one["said"][-1:]], key=lambda x: x[0])
+        rows.append((len(one["done"]) + len(one["said"]), who, one, last))
+  rows.sort(key=lambda x: (-x[0], x[1]))
+  commits = [(place, landed(place, since)) for place in places if place.is_dir()]
+  commits = [(place, those) for place, those in commits if those]
+  sums = [(sum(len(one["done"]) for _, _, one, _ in rows), "task ended", "tasks ended"), (sum(len(those) for _, those in commits), "commit", "commits"), (len(rows), "agent spoke", "agents spoke")]
+  out = ["Since %s, %s: %s." % (datetime.datetime.fromtimestamp(since).strftime("%a %d %b %H:%M"), "in all sessions of this machine" if said.get("everywhere") else "in this session", ", ".join(count(*one) for one in sums if one[0]) or "nobody ended a task")]
+  if waits: out += ["", "**Waits for you**"] + ["- %s, for %s: %s" % (who, lasted(now - at), text) for at, who, name, text in sorted(waits)[:MOST]] + ["- and %d more" % (len(waits) - MOST)] * (len(waits) > MOST)
+  if rows: out += ["", "| Who | Tasks | The last of it |", "| --- | --- | --- |"] + ["| %s | %s | %s |" % (who, len(one["done"]) or "", (last[1] + " → " if last[1] else "") + first(last[2])) for _, who, one, last in rows[:MOST]]
+  if len(rows) > MOST: out += ["", "%s did less: %s." % (count(len(rows) - MOST, "agent more", "agents more"), ", ".join(who for _, who, _, _ in rows[MOST:MOST + 8]) + " …" * (len(rows) > MOST + 8))]
+  for place, those in sorted(commits, key=lambda x: -len(x[1]))[:3]: out += ["", "%s in %s, the last: %s" % (count(len(those), "commit"), place.name, first(those[0]))]
+  if not rows and not waits and not commits: out = ["Nothing ended and nobody spoke to you since %s." % datetime.datetime.fromtimestamp(since).strftime("%a %d %b %H:%M")]
+  if left: out += ["", "Not read: " + "; ".join(left[:3])]
+  print("\n".join(out))
+
+if __name__ == "__main__": main()

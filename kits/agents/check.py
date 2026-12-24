@@ -5,11 +5,14 @@ PROGRAMS = [
   "await agents()", "await retire('kid')", "await cost()", "await consult(int, 'myself')", "await consult(int, 'both', fork(keep=lambda history: history[:4]))", "await handover()", "fork('x', keep=len, source='other')",
 ]
 WHO = ', "kept": true'  # an agent that a person begins stays, and one of an agent goes once it has answered: who did it, and no difference of the two doors
-WORDS = {("pause", "name"): ("agent1", "agent1"), ("consult", "answer_type"): ("int", "int"), ("fork", "keep"): ("[]", []), ("handover", "keep"): ("[]", []), ("fork", "source"): ("agent1", "agent1"), ("consult", "who"): ("agent1", "agent1"), ("start_agent", "first_programs"): ("['pass']", ["pass"]), ("fork", "first_programs"): ("['pass']", ["pass"])}
+WORDS = {("recap", "since"): ("2h", "2h"), ("pause", "name"): ("agent1", "agent1"), ("consult", "answer_type"): ("int", "int"), ("fork", "keep"): ("[]", []), ("handover", "keep"): ("[]", []), ("fork", "source"): ("agent1", "agent1"), ("consult", "who"): ("agent1", "agent1"), ("start_agent", "first_programs"): ("['pass']", ["pass"]), ("fork", "first_programs"): ("['pass']", ["pass"])}
 LINES = {
+  "/rename text engine": {"name": "text", "new": "engine"}, "/recap 2h": {"since": "2h"}, "/recap everywhere=yes monday 18:00": {"since": "monday 18:00", "everywhere": True},
   "/pause tests it costs too much": {"name": "tests", "why": "it costs too much"}, "/start_agent judge opus/high": {"label": "judge", "model": "opus/high"}, "/fork judge": {"label": "judge"}, "/consult str which door is it": {"answer_type": "str", "message": "which door is it"},
 }
 PLANTS = [
+  ("a recap of all sessions tells this one alone", '"everywhere": everywhere', '"everywhere": False'),
+  ("a moment that nobody can read is told as what happened", "  if out.code: raise Refused(out.strip())\n", ""),
   ("a list of agents is printed whole", "  def __repr__(self): return repr(_cut(dict(self)))", "  pass"),
   ("each agent thinks as long as who began it", 're.sub(r"/max$", "/high", me.model)', "me.model"),
   ("an error pauses its agent", "def _pause(name, what,", "@on('done')\ndef _erred(id, value, error): error and _pause('', 'pause', error)\n\ndef _pause(name, what,"),
@@ -361,7 +364,18 @@ def cleaned(texts, Walk):
     w = Walk(texts, ["agents"]); w.kits["agents"][2] = {**w.kits["agents"][2], "clean": days, "rest": -1}; w.step("kit", *w.kits["agents"]); w.step("created", "main", "haiku", given); w.now = 30.0 * day; w.say("")
     if waiting(w, "agents"): return f"with {given} and {days} days it looks for what is old"
 
-SCENES = {"what is left on the disk": cleaned, "an agent that nobody uses": unused, "many agents for one list": crowd, "first programs by the settings": crafted, "an effort that nobody named": lighter, "an error is no pause": erred, "a pause": paused, "a pause of what an agent began": held_below, "all agents of a session": together, "copies of one moment": cuts, "a copy of one that still begins": half, "a filter with a fault": refused, "an agent for one answer": once, "one that is told all": told_alone, "work that is handed on": hands}
+def recapped(texts, Walk):
+  """recap() asks its own program wherever the agent works, and a moment that it cannot read raises with those that it can."""
+  for code, got, reads in (0, "Since Thu 09:00, 2 h ago", "SAID Since Thu 09:00"), (1, "no moment reads as 'soon'", "Refused: no moment reads as 'soon'"):
+    w = Walk(texts, ["agents"]); w.step("ask", "ask99", "int", "work", [])
+    w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["me.cwd = '/elsewhere'\nprint('SAID', await recap('2h', everywhere=True))", 100])
+    runs = [(n, a[2]) for n, a in w.open.items() if a[0] == "bash"]
+    if len(runs) != 1 or "/kits/agents/recap.py" not in runs[0][1][0] or json.loads(runs[0][1][1]) != {"since": "2h", "everywhere": True}: return f"it began {runs}"
+    w.give(runs[0][0], [code, got])
+    told = "\n".join(text for _, text in w.furb.history + w.furb.inbox)
+    if reads not in told: return f"the agent reads {told[-300:]}"
+
+SCENES = {"what happened since a moment": recapped, "what is left on the disk": cleaned, "an agent that nobody uses": unused, "many agents for one list": crowd, "first programs by the settings": crafted, "an effort that nobody named": lighter, "an error is no pause": erred, "a pause": paused, "a pause of what an agent began": held_below, "all agents of a session": together, "copies of one moment": cuts, "a copy of one that still begins": half, "a filter with a fault": refused, "an agent for one answer": once, "one that is told all": told_alone, "work that is handed on": hands}
 
 def begun_by(w):
   """The pointer on an agent of the list tells its model, and who began it when that is not main."""

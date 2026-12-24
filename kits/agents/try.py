@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""try.py: does recap.py tell a person what ended, what waits for him and what was committed since the moment that he names? Real files of SQLite, with the tables that furb makes. Each case has planted faults."""
+# /// script
+# [tool.furb.agents]
+# when = "after"
+# reads = ["kits/agents", "crates/furb-log/src/tables.rs"]
+# ///
+import datetime, importlib.util, json, os, pathlib, re, sqlite3, subprocess, sys, tempfile
+
+HERE = pathlib.Path(__file__).resolve().parent
+RUST = (HERE.parents[1] / "crates/furb-log/src/tables.rs").read_text()
+TABLES = re.search(r'TABLES: &str = r#"(.*?)create temp view', RUST, re.S)[1] + re.search(r'ENTRY: &str = "(.*?)";', RUST, re.S)[1]
+NOW = datetime.datetime(2026, 12, 24, 12, 0).timestamp()  # a Thursday, at noon
+
+def log(home, session, agent, rows, folder="/work/one", born=0):
+  """The log of an agent, with rows as (how many hours ago, kind, key, words). One with a born is a copy, whose first rows are of its source."""
+  place = home / "sessions" / session / agent
+  place.mkdir(parents=True, exist_ok=True)
+  (place.parent / "folder").write_text(folder)
+  db = sqlite3.connect(str(place / "log"))
+  db.executescript("pragma journal_mode = wal;" + TABLES)
+  put = lambda row, at, kind, key, said: db.execute("insert into log(row, cause, at, kind, key, said) values(?, 1, ?, ?, ?, ?)", (row, at, kind, key, json.dumps(said)))
+  for n, (ago, kind, key, said) in enumerate(rows):
+    put(10 * n + 10, NOW - 3600 * ago, kind, key, [kind, *said])
+    if kind == "ask" and key is None and "over" not in said: db.execute("insert into call(name, row) values(?, ?)", ("ask%d" % (10 * n + 10), 10 * n + 10))
+  put(10 * born + 5, 1, "created", "born", ["created", agent, "opus"])
+  db.execute("insert into life(one, base, chance, source, made, first) values(1, '', 1, ?, 'born', '[]')", ("main" if born else "",))
+  db.commit(); db.close()
+  os.utime(str(place / "log"), (NOW, NOW))  # a log that nobody wrote to since then is not opened
+
+def ended(ago, id, words, answer, who="main"): return [(ago + .5, "ask", "%s %s.%s" % (who, who, id), [id, "str", words, [], who]), (ago, "answer", None, [id, id, answer])]
+
+def recap(home, program, since, session="s1", **asked):
+  got = subprocess.run([sys.executable, "-B", str(program)], input=json.dumps(dict(asked, since=since, now=NOW)), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True, env=dict(os.environ, FURB_HOME=str(home), TMPDIR=str(home / "sessions" / session / "main/tmp")))
+  return got.returncode, got.stdout
+
+def lacks(said, *words): return next(("it lacks %r: %s" % (word, said) for word in words if word not in said), None)
+def holds(said, *words): return next(("it tells %r: %s" % (word, said) for word in words if word in said), None)
+
+def session(home, program):
+  """What ended since then, by who did most, under the name of now. What he said before, another session and what a copy has from its source are not told."""
+  work = [*ended(9, "ask1", "Dig the well", "It is dug."), *ended(2, "ask2", "Paint the red door\nwith care", "What stands:\n\n| Door | State |\n| --- | --- |\n\n- **Painted** by hand."), *ended(1, "ask3", "Hang the lamp", "It hangs.")]
+  log(home, "s1", "main", [(1.5, "say", None, ["room", "", "", "The garden is ready."]), (1.4, "say", None, ["room", "smith", "", "Go on."]), (1.2, "ask", "ask ask9", ["ask9", "str", "What stays?", [], "main"]), (1.1, "answer", None, ["ask9", "ask9", "all"])])
+  log(home, "s1", "forge", [*work, (.5, "named", "main main.talk1", ["smith", "main"])])
+  log(home, "s1", "twin", [*work, *ended(.2, "ask4", "Try the bell", "It rings.")], born=6)
+  log(home, "s1", "smith", ended(.1, "ask6", "Sweep the yard", "It is swept."))
+  log(home, "s2", "main", ended(1, "ask5", "Mow the lawn", "It is mown."), folder="/work/two")
+  code, said = recap(home, program, "3h")
+  if code: return "it ends with %s: %s" % (code, said)
+  if [row.split(" | ")[0] for row in said.split("\n") if row.startswith("| ")][2:] != ["| smith", "| main", "| smith~1", "| twin"]: return "the rows are %s" % said
+  return lacks(said, "in this session: 4 tasks ended, 4 agents spoke.", "| smith | 2 | Hang the lamp → It hangs. |", "| main |  | The garden is ready. |", "| twin | 1 | Try the bell → It rings. |") or holds(said, "well", "lawn", "stays", "Go on") or lacks(recap(home, program, "09:45")[1], "| smith | 2 |", "Since Thu 24 Dec 09:45, in this")
+
+def machine(home, program):
+  """All sessions of the machine, each with its folder, and a log that is damaged hides no other and is named."""
+  log(home, "s1", "main", ended(2, "ask2", "Paint the door", "What stands:\n\n| Door | State |\n| --- | --- |\n\n- **Painted** by hand.", who="kid"))
+  log(home, "s2", "main", ended(1, "ask5", "Mow the lawn", "It is mown.", who="kid"), folder="/work/two")
+  (home / "sessions/s1/torn").mkdir(); (home / "sessions/s1/torn/log").write_bytes(b"SQLite format 3\0" + b"x" * 5000); os.utime(str(home / "sessions/s1/torn/log"), (NOW, NOW))
+  code, said = recap(home, program, "3h", everywhere=True)
+  return lacks(said, "in all sessions of this machine: 2 tasks ended, 2 agents spoke", "| main | 1 | Paint the door → Painted by hand. |", "| main of two | 1 | Mow the lawn → It is mown. |", "Not read: s1/torn")
+
+def waits(home, program):
+  """What waits for him stands first, whenever it was asked. A pause is no question, and what is over asks nothing."""
+  log(home, "s1", "main", [(30, "ask", None, ["room", "@people", "bool", "Shall the door be red?", []]), (1, "ask", None, ["room", "@people", "typing.Literal['go on'] | str", "main is paused, and /wake goes on", [{"state": "paused"}]]), (1, "ask", None, ["room", "@people", "bool", "Is it over?", [], "over"]), *ended(1, "ask3", "Hang the lamp", "It hangs.", who="kid")])
+  code, said = recap(home, program, "3h")
+  return lacks(said, "**Waits for you**\n- main, for 30 h 00 min: Shall the door be red?\n\n| Who") or holds(said, "paused", "over?")
+
+def quiet(home, program):
+  """With nothing to tell it says so."""
+  log(home, "s1", "main", ended(9, "ask1", "Dig the well", "It is dug.", who="kid"))
+  code, said = recap(home, program, "1h")
+  if code or said != "Nothing ended and nobody spoke to you since Thu 24 Dec 11:00.\n": return "it says %s %r" % (code, said)
+
+def commits(home, program):
+  """The commits of the folder since then, with the last one."""
+  place = home.parent / "shop"; place.mkdir()
+  for hours, title in ((9, "Dig"), (2, "Paint"), (1, "Hang the lamp")):
+    env = dict({name: value for name, value in os.environ.items() if not name.startswith("GIT_")}, GIT_COMMITTER_DATE="@%d +0000" % (NOW - 3600 * hours), GIT_AUTHOR_DATE="@%d +0000" % (NOW - 3600 * hours))
+    subprocess.run("git init -q . 2> /dev/null; git -c user.name=a -c user.email=a@b -c core.hooksPath=/dev/null commit -q --allow-empty -m '%s'" % title, shell=True, cwd=str(place), env=env, check=True)
+  log(home, "s1", "main", ended(1, "ask3", "Hang the lamp", "It hangs.", who="kid"), folder=str(place))
+  return lacks(recap(home, program, "3h")[1], "1 task ended, 2 commits, 1 agent spoke.", "2 commits in shop, the last: Hang the lamp")
+
+def moments(home, program):
+  """A moment as a person says it. One that nobody can read, or that is still to come, names those that he can say."""
+  spec = importlib.util.spec_from_file_location("recap_now", str(program)); made = importlib.util.module_from_spec(spec); spec.loader.exec_module(made)
+  day = lambda d, h=0, m=0: datetime.datetime(2026, 12, d, h, m).timestamp()
+  for words, want in (("90m", NOW - 5400), ("3 days", NOW - 3 * 86400), ("since 2 hours", NOW - 7200), ("09:15", day(24, 9, 15)), ("18:00", day(23, 18)), ("18h", NOW - 18 * 3600), ("9h30", day(24, 9, 30)), ("today", day(24)), ("yesterday", day(23)), ("yesterday 18:00", day(23, 18)), ("monday 18:00", day(21, 18)), ("thursday 18:00", day(17, 18)), ("2026-12-20 08:30", day(20, 8, 30)), ("today 18:00", None), ("2026-12-30", None), ("soon", None), ("25:00", None), ("", None)):
+    if made.moment(words, NOW) != want: return "%r is %s and not %s" % (words, made.moment(words, NOW), want)
+  code, said = recap(home, program, "soon")
+  if code != 1 or "no moment reads as 'soon'. Say 2h" not in said: return "it says %s %s" % (code, said)
+
+CASES = {
+  session: [('one["name"] in given)', "False)"), ("order by row\"): got[\"name\"] = json.loads(said)[1]", "order by row\"): pass"), ("and row > ? and", "and ? >= 0 and"), ("where at >= ? and", "where ? > 0 and"), ('not in ("ask", ', "not in ("), ('str(said[2] or "@")[0] == "@"', "True"), ("rows.sort(key=lambda x: (-x[0], x[1]))", "rows.sort(key=lambda x: x[1])")],
+  machine: [("except (OSError, ValueError, sqlite3.Error) as no: left", "except ZeroDivisionError as no: left"), ('"%s of %s" % (one["name"], place.name)', 'one["name"]'), ('if row[-1] != ":"', "if row"), (' and row.strip()[:1] != "|"', "")],
+  waits: [("from call join entry on entry.row = call.row", "from entry left join call on entry.row = call.row"), ("if not re.search(r\"state", "if True or re.search(r\"state")],
+  quiet: [("if not rows and not waits and not commits: out", "if False: out")],
+  commits: [('"--since=@%d" % since', '"--all"')],
+  moments: [("days=7 if named else 1", "days=1"), ("and not any(word in DAYS for word in words): return None", "and False: return None"), (' % said["since"])', ")")],
+}
+
+def main():
+  code, failed, plants = (HERE / "recap.py").read_text(), [], 0
+  for case, faults in CASES.items():
+    for old, new in [("", ""), *faults]:
+      plants += bool(old)
+      with tempfile.TemporaryDirectory() as folder:
+        program = pathlib.Path(folder, "recap.py"); program.write_text(code.replace(old, new) if old else code)
+        if old and code.count(old) != 1: failed.append("%s: the place of %r is there %d times" % (case.__name__, old, code.count(old))); continue
+        try: bad = case(pathlib.Path(folder, "home"), program)
+        except Exception as no: bad = repr(no)
+      if bool(bad) != bool(old): failed.append("%s: %s" % (case.__name__, bad or "the planted fault %r was not seen" % old))
+  print("%d cases, %d planted faults, %d do not hold" % (len(CASES), plants, len(failed)), *failed, sep="\n")
+  return bool(failed)
+
+if __name__ == "__main__": sys.exit(main())
