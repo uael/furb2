@@ -88,6 +88,33 @@ The daemon alone decides it, where each line of a person comes in (90). Before, 
 
 A right to speak is worth the account of the owner, since an agent does what it is asked with his files and commands. The invitation says so.
 
+## The list of all sessions
+
+What is asked and what comes back, field by field and act by act, stands in `crates/furb/AGENTS.md`.
+
+| Question | Taken | Weight, and the strongest other |
+|---|---|---|
+| Where the state comes from | The logs, read only: 321 agents took 0.09 to 0.18 s. For one whose `lock` is held a question for `people` beside it says whether it answers | 90. The look `agents` at each socket (45): it took 1.5 to 4.5 s in a session of 321 agents, and held its loop as long. A file with the state that each daemon writes (60): a second truth, which an older build does not write and a kill leaves wrong |
+| Who answers a window | `furb sessions` through the `look.py` of a kit | 88. A look of the socket (76): the reading and each act then stand in the daemon and in the command line, and an older daemon knows neither |
+| Where a choice stands | `label.json` in the folder of the session, written whole under a lock of its own, by whoever makes the choice. A field that the writer does not know stays | 90. In the log (40): a session at rest would need a daemon to be renamed. One file for all sessions (55): it names what is gone, and does not go to the trash along |
+| Who makes a name | The kit asks the cheapest model once, after the first answer in the session. Until then, and with no account, the first words stand | 84. The first words alone (62) say nothing, as "can you look at". The agent itself (50): one more rule in the text that each agent reads at each reply |
+| How a folder that moved finds its session | Each start notes the number of the folder on the disk, its project and its branch in `label.json`. A start in a folder with no session looks for one whose folder is gone and had this number | 82. The path alone (30): the session stands under a name that nobody asks for. A file in the folder of the project (45): furb writes nothing there unasked |
+| What a removed session leaves | Nothing: one rename to the trash of the same disk. When there is none on that disk, it is refused and stands as it was | 92. Copy and delete (35): a kill leaves two halves |
+| Whether an open window brings back what was ended | No. A link that was there once and finds the mark `ended` in `label.json` starts no daemon | 90. It starts one as after a crash (0): it does so within 50 ms, so nothing with an open window could be ended or removed |
+
+| What happens | What holds |
+|---|---|
+| Two windows act at once | The lock of `label.json` puts one behind the other, and each changes its field alone. The second removal finds nothing and is done |
+| A kill in the middle of a removal | Its work is stopped and its daemon ended, and the folder stands whole or lies whole in the trash. The act said again ends it |
+| Somebody opens it while it is removed | The act holds `lock` over the rename. Who waited for that file gets it when it lies in the trash already, so who takes a lock compares its number on the disk with that of its path, and tries anew when they differ |
+| A new one begins in the folder of a removed one | Both have the same id, since it comes from the path. A window keeps the number of the folder that it joined first, and another number ends it with the words that its session was removed |
+| A worktree or a folder is deleted | `stands` is `gone`, with the project and the branch of its last start |
+| `pause` of an ended or silent one | It is refused: its work would go on at the next opening, and he believes that it is paused |
+| A daemon hangs | `silent`. `end` still ends it by its process and its jobs by their marks, since neither asks the socket. All sockets are asked at once, so the list takes 2 s at most |
+| A daemon of an older build | Its logs and `lock` are the same, so its row is whole. A window of an older build knows no mark `ended` and starts the session again |
+| A log that cannot be read | It stands in `wrong` with its reason, and all others in the list |
+| A name that two sessions have | Allowed. `furb --in <name>` then names both with their ids, and does nothing |
+
 ## What proved false
 
 - **Who may only speak runs no code.** The first programs of an ask and a type that calls something ran with no model between. Both need the right to command now, and `check/breaks.py rights` holds it.
