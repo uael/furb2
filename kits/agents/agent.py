@@ -33,7 +33,16 @@ import shlex as _shlex
 
 async def agents(ended=False):
   """Each agent of the session: who made it, its model, what it read and spent, and what each of its asks waits for. With ended also those whose past alone stands."""
-  return [one for one in await talk("", look="", agents=True) if ended or not one.get("ended")]
+  return [_One(one) for one in await talk("", look="", agents=True) if ended or not one.get("ended")]
+
+class _One(dict):
+  """An agent of the list. Printed, each long text is cut and what is empty is left out: whole, a list of 41 agents was 14,000 tokens. The value has all."""
+  def __repr__(self): return repr(_cut(dict(self)))
+
+def _cut(value):
+  if isinstance(value, str): return value if len(value) <= 80 else f"{value[:80]} ..."
+  if isinstance(value, dict): return {k: _cut(v) for k, v in value.items() if v not in (None, False, "", 0, [], {})}
+  return [_cut(v) for v in value] if isinstance(value, list) else value
 
 def retire(name, delete=False):
   """End an agent. Its past stays, await read("agent://judge", span(-40)), unless you delete it."""
@@ -58,13 +67,36 @@ def _pause(name, what, why="", minutes=0, sure=False):
   """A pause is an open ask to people that holds the next reply: it outlives a restart, and each window reads there that it is a state and no question, who paused, why, since when and until when. Anyone can end it."""
   who = getattr(asking.get(), "who", "") or me.name
   if name not in ("", me.name) and why and who[0] == "@" and not sure: return _meant(name, what, why, minutes)
-  if name not in ("", me.name): return talk(name, command=f"/{what}" + f" name= minutes={minutes} {f'for {who[1:]}: ' * (who[0] == '@')}{why}".rstrip(": ") * (what == "pause"))
+  if name not in ("", me.name): return talk(name, command=_order_of(what, who, why, minutes))
   held = (a := getattr(me, "paused", None)) and not a.done()
+  if what == "pause" and who[0] != "@" and "by" not in me.given and not why.startswith("for "): raise Refused(f"only a person can pause {me.name}, the first agent of the session: /pause")
   if what == "step" and not held: raise Refused(f"{me.name} is not paused")
   if held and what != "pause": a.cancel()
   if what == "step": me.step = a.what[1][3][0]
   if what == "wake": me.step = None
-  if what == "pause" and not held: _held({"state": "paused", "who": who, "why": why.strip(), "until": minutes and loop().time() + 60 * minutes, "wake": "/wake"})
+  if what == "wake": start(_below)
+  if what != "pause" or held: return
+  _held(how := {"state": "paused", "who": who, "why": why.strip(), "until": minutes and loop().time() + 60 * minutes, "wake": "/wake"})
+  start(_below, how)
+  for p in [*asks.values()]: _waits_for(p, how)
+
+def _order_of(what, who, why, minutes): return f"/{what}" + f" name= minutes={minutes} {f'for {who[1:]}: ' * (who[0] == '@')}{why}".rstrip(": ") * (what == "pause")
+
+async def _below(how=None):
+  """What this agent began is held with it, and goes on with it. Each of them passes it on, so nobody needs the whole tree. One that rests has nothing to hold."""
+  asking.set(None)  # what comes of it wakes nobody
+  line = _order_of("pause", how["who"], how["why"], how["until"] and max(1, round((how["until"] - loop().time()) / 60))) if how else "/wake"
+  me.below = [one["name"] for one in await agents() if one.get("by") == me.name and not one.get("rests")]
+  for name in me.below: talk(name, command=line)
+  if not how: me.below = []
+
+def _waits_for(p, how):
+  """Another agent that waits for this one reads that it is paused, but for the one that passed the pause on."""
+  if p.asker and p.asker[0] != "@" and p.asker not in (me.name, how["who"]): send("say", p.asker, "", f"{me.name} is paused by {how['who'].lstrip('@')}{': ' * bool(how['why'])}{how['why']}. What you asked of it waits until it goes on.")
+
+@on("ask")
+def _asked_paused(id, *_):
+  if id in asks and (a := getattr(me, "paused", None)) and not a.done(): _waits_for(asks[id], a.what[1][3][0])
 
 async def _meant(name, what, why, minutes):
   """What a person typed after /pause is a reason when no agent has its first word as a name."""
@@ -120,8 +152,9 @@ def _spoken(who, to, *_):
   if who[0] != "@" or to[:1] == "@": return
   me.talked = True
   if (a := getattr(me, "paused", None)) and not a.done():
-    _pause("", "wake")
-    say(f"The pause is over, since {who[1:]} spoke to me.")
+    a.cancel()
+    me.step = None
+    say(f"The pause is over, since {who[1:]} spoke to me.{' What I began stays paused: /wake lets it go on.' * bool(me.below)}")
 
 def _begin(label, source, model, keep, first_programs, bare=False, once=False):
   """keep runs here and once, so its fault stands at the line that called it and no copy is made. The copy finds in its sandbox the parts that it must let go."""
@@ -137,6 +170,7 @@ def _begin(label, source, model, keep, first_programs, bare=False, once=False):
     _cuts[given["cut"]] = [t for t in history if id(t) not in own]
   begin = {"model": model or ("" if source else re.sub(r"/max$", "/high", me.model)), "given": given, "source": source, "row": loop().row if source == me.name else 0}  # a copy of you is you at the end of this step, and of another one as it stands
   a = talk(label, begin=begin, made=lambda name: (_cuts.pop(given.get("cut"), None), name)[1])
+  if (held := getattr(me, "paused", None)) and not held.done(): a.add_done_callback(lambda _: start(_below, held.what[1][3][0]))  # a program of a paused agent can still begin one
   if once or person: return a
   me.begun[label] = True
   a.add_done_callback(lambda _: (a.cancelled() or a.exception()) and me.begun.pop(label, None))
@@ -146,6 +180,7 @@ def _begin(label, source, model, keep, first_programs, bare=False, once=False):
 def _begun(*_):
   """A copy lets go of what its source left out for it, before anybody asks it."""
   me.paused = me.step = me.idle = None
+  me.below = []
   me.kept, me.talked, me.begun, me.cleaned = False, False, {}, loop().time()
   _judges.clear()
   cut = {id(t) for t in _cuts.get(getattr(me, "given", {}).get("cut"), ())}

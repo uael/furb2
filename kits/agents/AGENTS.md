@@ -33,6 +33,10 @@ over one verb of the engine, `talk(to, ...)`, which says the lines that any clie
 | How a window knows that it is no question | Beside the type stands `[{"state": "paused", "who", "why", "until", "wake"}]`, where `choose` puts its looks. Any kit can tell a state so | 88. The window reads the words of the text (20) |
 | Who paused it, when a person did so through another agent | That agent, with `for ada:` before the reason | 80. A word that names the person (40): one agent could then say it of a person who did nothing |
 | What ends it | A word of a person to that agent, with one line that says so. Another agent's word ends none | 90. `/wake` alone (55): he spoke to an agent, read no answer and had to know a command |
+| What it holds beside the agent | All that this agent began: each one passes it on, and `/wake` goes the same way, also to one that was paused by itself | 84. Only what came with it goes on (70): a command carries no origin, and one act must wake all that he paused |
+| A word of a person to one that is paused with others | It wakes that one alone, which says that the others stay paused | 88. All of them (30): he pauses all to talk with one |
+| Who waits for one that is paused | Another agent reads so once, also when it asks later. Its end is not told, since that would be a reply for nothing | 82. Silence (0) |
+| The first agent of a session | A person alone pauses it, also through another agent, whose reason then begins with `for ada:` | 85. Each agent (30): the one that he speaks with is gone by the act of a helper |
 | One step | `step()` lets one reply go, and the pause stands again as soon as that one is asked | 85. After its end (60): for that time no window says that it is paused |
 
 A `consult` that is stopped before its agent is created still ends that agent, since nobody else knows its name. `check/apart.py` holds that no

@@ -21,4 +21,14 @@ answer([[one["waits"][0] for one in kid["asks"].values()], why])"""))
   was = len(s.said("reply"))
   s.send({"key": "step", "to": "main", "command": "/step"}); s.send({"key": "word", "to": "main", "say": "go on"})
   s.until("the pause after one step", 20, lambda: len(s.said("reply")) == was + 1 and len(paused := [one for one in s.said("ask") if one[2] == "@people"]) == 2 and paused[-1][-1] == paused[0][-1])
+  by = getpass.getuser()
+  s.until("the pause of what it began", 20, lambda: s.said("ask", "kid")[-1][-1] == [{"state": "paused", "who": "main", "why": f"for {by}: the tests are red", "until": 0, "wake": "/wake"}])
+  s.send({"key": "all", "to": "main", "command": "/wake"})
+  left = s.answer(s.ask("e", """for _ in range(100):
+  [kid] = [one for one in await agents() if one["name"] == "kid"]
+  left = [name for one in kid["asks"].values() for name in one["waits"] if name.startswith("ask")]
+  if not left: break
+  await asyncio.sleep(0.1)
+answer(left)"""))
+  law(left == [], "what it began stays paused after its end", left)
   law(not [t for r in s.said("reply") for t in r[-1] if t[1] == "done"], "who gave the pause is woken by a done", s.said("reply"))

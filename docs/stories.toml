@@ -115,9 +115,9 @@ lines = [
   { says = "He pauses all agents, or all but one, and none of them goes on by itself.", run = "walks:a pause", at = "kits/agents" },
   { says = "What he says to a paused agent wakes that one at once, with a short notice and no command more, and the others stay paused.", run = "flows:pauses", at = "kits/agents" },
   { says = "He lets an agent that is paused take a single step.", at = "kits/agents", run = "walks:a pause" },
-  { says = "A pause of an agent also holds the agents that it began, and its end lets them go on.", at = "kits/agents" },
-  { says = "Who waits for an agent that a person paused reads so at once, and one act wakes all that he paused.", at = "kits/agents" },
-  { says = "No agent can pause the first agent of a session, and only a person can.", at = "kits/agents" },
+  { says = "A pause of an agent also holds the agents that it began, and its end lets them go on.", run = "breaks:pauses", at = "kits/agents" },
+  { says = "Who waits for an agent that a person paused reads so at once, and one act wakes all that he paused.", run = "walks:a pause of what an agent began", at = "kits/agents" },
+  { says = "No agent can pause the first agent of a session, and only a person can.", run = "walks:a pause of what an agent began", at = "kits/agents" },
 ]
 
 [[story]]
