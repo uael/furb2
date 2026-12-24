@@ -77,7 +77,7 @@ def in_a_pane(w):
   import json, pathlib, runpy, time
   tried = runpy.run_path(str(pathlib.Path(in_a_pane.__code__.co_filename).with_name("try.py")))  # its stand-in for the command rex
   bin_, settings = w.base / "bin", w.base / "home/furb.toml"
-  bin_.mkdir(); (bin_ / "rex").write_text(tried["WORLD"]); (bin_ / "rex").chmod(0o755)
+  bin_.mkdir(exist_ok=True); (bin_ / "rex").write_text(tried["WORLD"]); (bin_ / "rex").chmod(0o755)
   desk = tried["Desk"](str(w.base), "", str(bin_))
   w.until("to main +script"); w.type("/start_agent writer\r"); w.until("2 agents"); w.kill()
   settings.write_text(settings.read_text() + "kits.rex.on = true\n")
@@ -119,7 +119,7 @@ def another(w):
   command = way[1].replace("../shop", str(w.base / "shop")).replace("opus/high", "script/high")
   assert "script/high" in command and "shop" in command, command
   bin_, made, shown, settings = w.base / "bin", w.base / "made", w.base / "shown", w.base / "home/furb.toml"
-  bin_.mkdir(); (w.base / "shop").mkdir(); shown.write_text("")
+  bin_.mkdir(exist_ok=True); (w.base / "shop").mkdir(); shown.write_text("")
   own = w.base / "own"; own.mkdir(); (own / "furb").symlink_to(w.furb)  # a pane has the PATH of a login, and that one leads to no furb
   (bin_ / "rex").write_text(f"""#!/bin/sh
 case "$1 $2" in
@@ -154,7 +154,7 @@ def one_name(w):
   import os, pathlib, runpy, subprocess, time
   tried = runpy.run_path(str(pathlib.Path(one_name.__code__.co_filename).with_name("try.py")))
   bin_, settings = w.base / "bin", w.base / "home/furb.toml"
-  bin_.mkdir(); (bin_ / "rex").write_text(tried["WORLD"]); (bin_ / "rex").chmod(0o755)  # no furb stands on the PATH, so the session gives its own
+  bin_.mkdir(exist_ok=True); (bin_ / "rex").write_text(tried["WORLD"]); (bin_ / "rex").chmod(0o755)  # no furb stands on the PATH, so the session gives its own
   desk = tried["Desk"](str(w.base), "", str(bin_)); w.until("to main +script"); w.kill()
   (w.base / "home/kits/script/words").write_text("""async def report(): await pane("echo it is all well", label="report")
 await bring_back("red door"); await schedule(report, after="3s")
