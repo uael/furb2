@@ -13,6 +13,9 @@ PROGRAMS = [
   "choose('which', ['a'], best='b')", "choose('which', [])", "choose('which', ['a'], within=5)", "choose('which', ['a', 'b'], best=['a', 'b'])", "choose('which', ['a'], to='agent1')",
 ]
 PLANTS = [
+  ("an answer beside slow work turns nothing", "alone or start(_lies, a)", "pass"),
+  ("an answer that the program took asks for a reply", "x.id not in was or", ""),
+  ("an answer asks again while he has a second question", "or x.id in _open() and x.id not in _off()", ""),
   ("who is away is asked all the same", 'alone = (gone := _gone()) and to in', 'alone = (gone := _gone()) and () and to in'),
   ("a plain question goes to who is away", '@on("call")\ndef _nobody', 'def _nobody'),
   ("what a kit must ask is refused", " or a.kit in kits or not a.by", " or not a.by"),
@@ -155,6 +158,23 @@ def off_stays(texts, Walk):
       if at == back: w.command(f"/later on=no {name}")
     if (name not in w.open) != ends: return f"put off, and taken up after {back} s of 50, the question is {'open' if name in w.open else 'answered'}"
 
+def lies(texts, Walk):
+  """An answer whose program still waits for a slow command is given to the agent beside that program, once. One on which the program went on, or beside which he has a second question, asks for no reply."""
+  ask_, slow = "choose('Where do you sign in?', ['here', 'there'], best='here')", "bash('pnpm install')"
+  for code, told in (f"await asyncio.gather({ask_}, {slow})", True), (f"await {ask_}; await {slow}", False), (f"await asyncio.gather({ask_}, choose('And how?', ['a', 'b'], best='a'), {slow})", False), (f"async def then(): await {ask_}; await bash('open')\nawait asyncio.gather(then(), {slow})", False):
+    w = Walk(texts, ["choose"]); w.step("ask", "ask99", "int", "work", [])
+    w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
+    name, words = next((n, a[2]) for n, a in w.open.items() if a[0] == "ask")
+    w.answer(name, words[1], "there")
+    if any(a[0] == "reply" for a in w.open.values()): return f"the agent is asked in the moment of the answer: {code}"
+    w.now += 4; w.step("tick")
+    if any(a[0] == "reply" for a in w.open.values()) != told: return f"4 s after his answer the agent is {'not ' * told}asked: {code}"
+    if told and not any(t[0] == name and "He answered: there" in t[1] and "pnpm install" in t[1] for t in w.furb.history): return f"it reads {w.furb.history[-3:]}"
+    if not told: continue
+    w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["seen = 1", 100])
+    w.now += 40; w.step("tick")
+    if any(a[0] == "reply" for a in w.open.values()): return "it is asked a second time"
+
 def _away(texts, Walk, line="/away", kits=("choose",)):
   """An agent whose person gave /away, and what it says to all."""
   class Heard(Walk):
@@ -232,7 +252,7 @@ def outlives(texts, Walk):
   _does(w, TAKES)
   if not _asked(w): return "a copy asks nobody"
 
-SCENES = {"he said that he is back": by_itself, "nobody is asked": gone, "a hundred decisions with nobody there": many, "a task that asks nobody": task, "nobody is asked, for long": outlives, "one with a time is put off": off_stays, "he asks back": back, "he puts a question off": put_off, "a program that asks is stopped": dropped, "a person chooses": answers, "a choice that nobody awaits": left, "a choice that nobody makes": late, "a choice with weights": weighed}
+SCENES = {"an answer beside slow work": lies, "he said that he is back": by_itself, "nobody is asked": gone, "a hundred decisions with nobody there": many, "a task that asks nobody": task, "nobody is asked, for long": outlives, "one with a time is put off": off_stays, "he asks back": back, "he puts a question off": put_off, "a program that asks is stopped": dropped, "a person chooses": answers, "a choice that nobody awaits": left, "a choice that nobody makes": late, "a choice with weights": weighed}
 
 def quiet(w):
   """A card that comes takes no key."""

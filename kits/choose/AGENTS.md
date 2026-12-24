@@ -15,6 +15,7 @@ It makes no new call: a choice is an ask to people, so the log, the room, the ri
 | An answer with several parts | One part after another in the same card. Backspace goes back | 88. All at once (70) |
 | What moves in the card | Nothing: it is as high as the tallest preview needs, half of the window at most, so a second press meets the same answer | 90 |
 | What does not fit | The answers stay in sight, and `pagedown` reads the rest on. Below some 24 rows it puts the text in their place | 88. Cut at the screen (0) |
+| He answered, and the program still waits for something slow beside it | After 3 s the agent is asked with his answer beside that program, once. It is not when the program went on, or when he has a second question of it before him | 88. A line in the window that says what it waits for (60): he reads why nothing happens, and nothing happens. Words to the agent never to wait for both at once (35): one install in the same `gather` held the answer of a person for minutes |
 | Another person was faster | The card stays until he goes on. What he typed becomes his message | 88 |
 | He answers with a question | Nothing is chosen: the program ends with his words, and `again('answer')` puts the same choice again with both below it | 82. His words as the value (30) |
 | He refuses one | ctrl+c in the card with nothing typed. The agent waits for his words | 84 |

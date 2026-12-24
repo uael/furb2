@@ -33,6 +33,7 @@ def _choose(question, options, best, many, within, to, again=""):
   def made(got):
     """A question of his in place of an answer chooses nothing: the program that waits for a choice ends there, and the agent answers him first."""
     late and late.cancel()
+    alone or start(_lies, a)
     if asks_ := next((x for x in (got if many else [got]) if isinstance(x, str) and x not in looks and re.search(r"[?？]\W*$", x)), ""):
       a.again = lambda said: _choose("\n\n".join([question, "> " + asks_.strip().replace("\n", "\n> "), said]), *put, a.id)
       raise Refused(f"nothing is chosen yet, he asks back: {asks_}\nAnswer him by `await {a.id}.again('your answer')`: it puts the same choice again, with your words below it")
@@ -47,6 +48,17 @@ def _choose(question, options, best, many, within, to, again=""):
     late = loop().call_later(within, lambda: _late(a, best if many else best[0]))
     a.cancel = lambda msg=None: late.cancel() or Call.cancel(a, msg)
   return a
+
+async def _lies(a):
+  """An answer that a program holds while it still waits for something slow turns nothing, so the agent is asked beside that program. A question that he still has before him comes first."""
+  was = {*calls}
+  await asyncio.sleep(3)
+  while any(x.what[0] == "reply" for x in calls.values()): await asyncio.sleep(3)
+  p = hearer(a.by)
+  slow = [x for x in calls.values() if x.by is p and x.program in running]
+  if a.cancelled() or not p or not slow or any(x.id not in was or x.id in _open() and x.id not in _off() for x in slow): return
+  to_inbox(a.id, f"He answered: {a.exception() or a.result()}\n{slow[0].program} still waits for {', '.join(f'{x.id} ({shorten(str(x.what[1][0]), 80)})' for x in slow)}, so nothing acts on his answer yet. Do now what it asks for, while that runs")
+  p.unread, p.now, p.idle, p.why = True, True, 0, ""
 
 WORDS = {"later": {"name": "question"}, "away": {"task": ""}}
 
