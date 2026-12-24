@@ -48,9 +48,10 @@ def one(r, on):
   sign = (spin() + " ", "accent turns") if runs(r) else ("‖ ", "dim") if r.job["paused"] else ("✗ ", "bad") if r.bad else "  "
   who = [(f"  {r.agent}", "dim")] * (len({x.agent for x in those()}) > 1 and me.width > 80)
   name_, whole = f"job {name(r)}", {"most": 3} if on else {"cut": True}  # two that begin with the same words are told apart by the keys alone
+  far = 4 + len(form + left) > (me.width - 4) // 2  # what stands at the right is cut at half of the row, and that is the time that is left
   return column(
-    text((r.what, "" if r.over else "bold"), lead=sign, right=["  ", *who, (f"  {form}", "dim"), (f"  {left}" if left else "", "warn" if r.job["why"] else "")], **whole),
-    text((said, style), lead="  ", right=[("  " + ago if ago and (not on or me.width > 80) else "", "faint"), *[piece for _, word, does in on * acts(r) for piece in ("  ", (f" {word} ", "pick", f"dojob {does} {name(r)}"))]], **{"most": 6} if on else {"cut": True}),
+    text((r.what, "" if r.over else "bold"), lead=sign, right=[*who, (f"  {form}" * (not far), "dim"), (f"  {left}" if left else "", "warn" if r.job["why"] else "")], **whole),
+    text((f"{form}  " * far, "dim"), (said, style), lead="  ", right=[("  " + ago if ago and (not on or me.width > 80) else "", "faint"), *[piece for _, word, does in on * acts(r) for piece in ("  ", (f" {word} ", "pick", f"dojob {does} {name(r)}"))]], **{"most": 6} if on else {"cut": True}),
     fill="mark" if on else "", on=name_)
 
 @wrap("room")
