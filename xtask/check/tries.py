@@ -86,6 +86,7 @@ def ends(room):
   pathlib.Path(room.git("-C", at, "rev-parse", "--path-format=absolute", "--git-path", "index.lock").strip()).write_text("")
   if (got := room.tries("mine", "--", "cat", "mine"))[:2] != (0, "two"): return f"a run that was killed stops the next: {got}"
   if (got := room.tries("mine", "--", "sh", "-c", "exit 0", "--and", "sh", "-c", "echo no; exit 4"))[0] != 4 or "== exit 4: sh -c echo no; exit 4\nno" not in got[1]: return f"the exit code of one of several: {got}"
+  if (got := room.tries("mine", "--", "cargo", "--version", "--and", "sh", "-c", 'test -n "$FURB"'))[0]: return f"beside cargo another command does not know which furb it plays: {got}"
 
 def judged(laws, room):
   """The first of these laws that does not hold."""

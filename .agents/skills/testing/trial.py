@@ -158,8 +158,9 @@ def runs(command, at, env, **how):
 
 def beside(commands, to):
   """Runs several commands at once on one copy, and tells what each said once it ended."""
-  def one(command): return command, runs(command, to, readied(commands[0], to), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, errors="replace")
-  readied(commands[0], to)  # one build for all
+  envs = {command[0] == "cargo": command for command in commands}
+  envs = {cargo: readied(command, to) for cargo, command in envs.items()}  # one build for all. cargo builds what it needs by itself, so it readies nothing for one beside it
+  def one(command): return command, runs(command, to, envs[command[0] == "cargo"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, errors="replace")
   with concurrent.futures.ThreadPoolExecutor(len(commands)) as pool:
     codes = []
     for ended in concurrent.futures.as_completed([pool.submit(one, command) for command in commands]):
