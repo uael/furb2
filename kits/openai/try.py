@@ -192,6 +192,13 @@ def shared(run):
   assert (marked, len(body['messages']), bool(body.get('cache_control'))) == ([0, 1], 4, True), body
 
 
+def compacted(run):
+  """Behind a compaction the beginning that each agent gets alike has the mark at the place where a fresh agent has it."""
+  body = asked[-1][1]
+  marked = [at for at, one in enumerate(body['messages']) if 'cache_control' in json.dumps(one)]
+  assert (marked, len(body['messages'])) == ([0, 3, 5], 8), (marked, body)
+
+
 def remembers(blocks, times=1):
   """The reply of the ask before stands with what the model thought, or with nothing of it, in the last of so many requests."""
   def check(run):
@@ -280,6 +287,7 @@ CASES = {
   'a filter': (refused('refused: a filter'), [(200, {}, [piece(end='content_filter'), '[DONE]'])], {}),
   'a server that is gone': (lambda run: waited('cannot be reached', 'no network: ')(run), [(0, {}, []), (200, {}, WHOLE)], {}),
   'a thought': (waited('thinks'), [(200, {}, [{'choices': [{'delta': {'reasoning': 'hm'}}]}] + WHOLE)], {}),
+  'the beginning behind a compaction': (compacted, [(200, {}, TEXT)], {'model': 'openrouter/anthropic/one', 'history': [['setup', 'one'], ['first_programs2', 'x = 1'], ['rules3', 'two'], ['first_programs4', 'y = 2'], ['bash5', 'three'], ['past', 'in short'], ['reply9', 'w = 4'], ['bash10', 'six']]}),
   'what it thought comes back': (remembers(BLOCKS), [(200, {}, WHOLE)], {'before': 'openrouter/maker/one', 'history': NEXT}),
   'what Claude thought comes back': (remembers(BLOCKS), [(200, {}, TEXT)], {'before': 'openrouter/anthropic/one', 'model': 'openrouter/anthropic/one', 'history': NEXT}),
   'a past that changed': (remembers(None), [(200, {}, WHOLE)], {'before': 'openrouter/maker/one', 'history': [['past', 'He said hello.']] + NEXT[2:]}),
@@ -309,7 +317,8 @@ PLANTED = {
   'a limit with a fallback': ("(ask.get('settings') or {})['fallback']))", "''))"),
   'a limit counts no try': ("{'tries': failed} if kind != 'limit' else {}", "{'tries': failed}"),
   'a host that is down says it in words': ('  why = words(said)\n', '  why = said\n'),
-  'the same beginning': ("[one for one in said if one['role'] == 'user'][-2:-1]", '[]'),
+  'the same beginning': ("*users[-2:-1]", ''),
+  'the beginning behind a compaction': ("*users[:begins(ask['history'])][-1:], ", ''),
   'a wrong key that is no 401': ("|pass a valid) api key", ") api key"),
   'a result that it makes up': ("    if reply.over:", "    if False:"),
   'a result in a text': (r"(\1|\Z)", r"(\1)"),

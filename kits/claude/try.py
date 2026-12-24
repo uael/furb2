@@ -171,6 +171,7 @@ REPLY = [{'text': 'x = 1\n'}, {'text': 'y = 2'}, DONE]
 PAID = REPLY[:2] + [{'done': dict(DONE['done'], plan=False)}]
 GROWN = [['ask1', 'one'], ['reply2', 'x = 1'], ['bash3', 'two'], ['reply4', 'y = 2'], ['tell5', 'three']]
 BEGUN = [['told1', 'one'], ['first_programs2', 'x = 1'], ['rules3', 'two'], ['first_programs4', 'y = 2'], ['ask5', 'three']]
+SETUP = [['setup', 'one'], ['first_programs2', 'x = 1'], ['rules3', 'two'], ['first_programs4', 'y = 2'], ['bash5', 'three']]
 COPIED = [['ask1', 'one'], ['created', 'You are b'], ['ask9', 'two']]
 IMAGE = b'an image'
 NAMES = ['%s.png' % hashlib.sha256(IMAGE * size).hexdigest() for size in (1, 750001, 750002, 750003)]
@@ -248,12 +249,14 @@ CASES = {
   'one signed out': ({'accounts': [A, B], 'fallback': 'openrouter/x'}, ['b goes on in place of a'], r'\Alimit: .*\[\d+ openrouter/x\]', ("resets and min(resets) > time", "until > time")),
   'the same start': ({}, REPLY, None, ("fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)", "pass")),
   'the same ask': ({}, REPLY, None, ("self.marks * (len(self.marks) == 1)", "[]")),
-  'copies at once': ({}, REPLY, None, ("self.shared * (not", "[] * (not")),
+  'copies at once': ({}, REPLY, None, ("self.shared * self.cold", "[] * self.cold")),
   'a copy': ({}, REPLY, None, ("in shared * shares + last[-1:]", "in last[-1:]")),
   'an image': ({}, REPLY, None, ("text[at:line.end()]", "text[at:line.start()]")),
   'an image of another kind': ({}, REPLY, None, ("'/9j/': 'jpeg'", "'/9j/': 'png'")),
   'many images': ({}, REPLY, None, ("total > 20 << 20", "total > 40 << 20")),
-  'the same beginning': ({}, REPLY, None, ("rows[-2]['message']['content'][-1:] if first", "[] if first")),
+  'the same beginning': ({}, REPLY, None, ("['message']['content'][-1:] if begun", "[][-1:] if begun")),
+  'the beginning behind a compaction': ({}, REPLY, None, ("else begins(ask['history'])\n", "else 0\n")),
+  'the beginning while its own past is cached': ({}, REPLY, None, ("begun * accounts.cold(account['name'])", "begun")),
   'a mark too many': ({}, REPLY, None, ("if shares and 'cache_control'", "if False and 'cache_control'")),
   'same bytes': ({}, REPLY, None, ("'#%s\\n%s' % (name,", "'#%s\\n%s %s' % (name, time.time(),")),
 }
@@ -876,6 +879,16 @@ def wrong(folder, program, case):
   if case == 'a mark too many':
     content = json.loads(read(folder, 'last.jsonl'))['message']['content']
     return ['cache_control' in one for one in content] != [False, True] and 'the second try sends %s' % content
+  if case.startswith('the beginning'):  # a stand-in of the cache: it keeps what stood before each mark, and a request reads the longest that it has
+    kept, seen = set(), []
+    short = SETUP + [['past', 'in short'], ['reply9', 'w = 4'], ['bash10', 'six']]
+    for history in SETUP + [['ask6', 'four']], short, short + [['reply11', 'z = 3'], ['bash12', 'five']]:
+      ask(folder, program, case, history).communicate(timeout=20)
+      rows = [json.loads(line)['message'] for line in read(folder, 'past.jsonl').splitlines()] + [json.loads(read(folder, 'last.jsonl'))['message']]
+      texts, marked = [json.dumps(unmarked(row)) for row in rows], [at for at, row in enumerate(rows) if 'cache_control' in json.dumps(row)]
+      seen.append((max([n for n in range(1, len(rows) + 1) if ''.join(texts[:n]) in kept] or [0]), marked))
+      kept |= {''.join(texts[:at + 1]) for at in marked}
+    return seen != [(0, [2, 4]), (3, [2, 6]), (7, [8])] and 'of its messages each ask reads so many from the cache, and marks these: %s' % seen
   if case == 'the same beginning':  # agents that begin alike share all before their last message, and no later ask needs the mark
     for history, want in (BEGUN, [2, 4]), (GROWN, [4]):
       ask(folder, program, case, history).communicate(timeout=8)

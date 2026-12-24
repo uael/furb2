@@ -318,6 +318,10 @@ class Accounts:
     free = ['a free reset until ' + time.strftime('%a %d %b', time.localtime(free - 1))] if free > time.time() else []
     return '; '.join((full + windows or ['each reply is paid, and no subscription limits it' if 'key' in self.one(name) else 'nothing is known of its limits yet']) + free)
 
+  def cold(self, name):
+    """Whether nothing of this conversation is in the cache of the account, as at its first ask, behind a compaction and after a long rest."""
+    return not any(self.warm(mark) and (load(mark) or {}).get('name') == name for mark in self.marks[:-1])
+
   def silent(self):
     """Since when Claude gives no ask of this machine an answer as this model, or None."""
     known = load(self.quiet) or {}
@@ -335,7 +339,7 @@ class Accounts:
   def first(self, name, say):
     """Wait for the start that this ask shares with others: the text of the system, all of a first ask, since agents that begin at once often get the same one,
     and what copies of one agent share, when that agent never asked and so left nothing in the cache."""
-    keys = [self.system] + self.marks * (len(self.marks) == 1) + self.shared * (not any(map(self.warm, self.marks[:-1])))
+    keys = [self.system] + self.marks * (len(self.marks) == 1) + self.shared * self.cold(name)
     until = time.time() + self.patience  # for all keys and all tries of this ask
     begun = [self.start(name, key, say, until) for key in keys]
     self.patience = max(0, until - time.time())

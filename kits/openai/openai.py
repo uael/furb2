@@ -234,6 +234,17 @@ def speaks(name, text):
   return name.startswith('@') or bool(ASKS.search(text))
 
 
+def begins(history):
+  """How many messages of the user stand in the beginning that each agent gets alike, before the last program of its setup. A compaction leaves them at their place."""
+  at = 0
+  for n, (name, _) in enumerate(history if history[:1] and history[0][0] == 'setup' else ()):
+    if name.startswith('first_programs'):
+      at = n + 1
+    elif re.match(r'past$|created$|@|(ask|reply)\d', name):
+      break
+  return sum(not crafted for crafted, _ in itertools.groupby(history[:at], lambda turn: turn[0].startswith('first_programs')))
+
+
 def messages(ask, calls, places=(), sight=True):
   """The system text, then the turns, with what stands together in one message. A reply or a crafted one is of the model, as text or as a call,
   with what it thought before it. What came after a call is its result, but for what somebody said, which follows as a message. An image stands after the text that names it, and in a message of its own after a result, which takes text alone."""
@@ -612,7 +623,8 @@ def attempt(ask, settings):
   reads = (lambda: service['window'] or here(settings)[0].get(name, {}).get('reads')) if near else window(name, service, heads)  # LM Studio loads it at the ask
   while True:
     said = messages(ask, calls, places, sight)
-    for one in [*said[:1], *[one for one in said if one['role'] == 'user'][-2:-1]] * claude:  # beside the mark at the end: agents that begin alike differ only after these
+    users = [one for one in said if one['role'] == 'user']
+    for one in [*said[:1], *users[:begins(ask['history'])][-1:], *users[-2:-1]] * claude:  # beside the mark at the end: agents that begin alike differ only after these, also behind a compaction
       one['content'] = one['content'] if isinstance(one['content'], list) else [{'type': 'text', 'text': one['content']}]
       one['content'][-1]['cache_control'] = {'type': 'ephemeral'}
     body = {'model': name, 'messages': said, 'stream': True,

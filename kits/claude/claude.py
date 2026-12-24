@@ -117,7 +117,18 @@ def turned(text, seen):
   return [block for part in COPY.split(text) for block in blocks(part, seen)]
 
 
-def hand_over(model, system, said, session, context=None, thought=lambda at: {}, first=False, shares=True):
+def begins(history):
+  """How many messages stand at the beginning that each agent gets alike, up to the last program of its setup, or 0. A compaction leaves them at their place."""
+  at = 0
+  for n, (name, _) in enumerate(history if history[:1] and history[0][0] == 'setup' else ()):
+    if name.startswith('first_programs'):
+      at = n + 1
+    elif re.match(r'past$|created$|@|(ask|reply)\d', name):
+      break
+  return len(messages(history[:at])) - 1 if at else 0
+
+
+def hand_over(model, system, said, session, context=None, thought=lambda at: {}, begun=0, shares=True):
   """Write what Claude Code reads: the system text, the past as a conversation, and the last message. Give the words that name the past, and a mark of what
   stands in it beside the texts. A thought holds only behind the same images and the same context: Claude refuses a request with any other, and Claude Code then sends it again with no thought at all."""
   rows = [{'type': 'attachment', 'attachment': context}] * isinstance(context, dict)
@@ -136,11 +147,11 @@ def hand_over(model, system, said, session, context=None, thought=lambda at: {},
     row.update(uuid=str(uuid.UUID(int=at + 1)), parentUuid=str(uuid.UUID(int=at)) if at else None, sessionId=session, isSidechain=False,
       userType='external', cwd='/', timestamp='2026-01-01T00:00:00.000Z')
   # A version of Claude Code may add a line of its own after the last message, so the message carries its own mark for the cache.
-  # In the first ask of an agent what it shares with others has one too, so the first of them writes it and the others read it. A copy shares all before the part where it
-  # became one, and fresh agents that begin alike all up to the message of the user before the last. No later ask has it: the API then refused some for a fifth mark, which no try showed.
+  # While nothing of its past is in the cache, what an agent shares with others has one too, so the first of them writes it and the others read it. A copy shares all before the part
+  # where it became one, and agents that begin alike `begun` messages, also behind a compaction: its mark stands at the last message of the user there. No other ask has it, since the API refused some for a fifth mark, which no try showed.
   last = turned(said[-1][1], seen)
   copied = max([at for at, one in enumerate(last) if one.get('text', '').startswith('#created\n')] or [-1])
-  shared = ((rows and rows[-1].get('message', {}).get('content') or []) + last[:copied])[-1:] if copied >= 0 else rows[-2]['message']['content'][-1:] if first and said[2:] else []
+  shared = ((rows and rows[-1].get('message', {}).get('content') or []) + last[:copied])[-1:] if copied >= 0 else rows[len(rows) - len(said) + begun - 1]['message']['content'][-1:] if begun > 1 else []
   for one in shared * shares + last[-1:]:
     one['cache_control'] = {'type': 'ephemeral', 'ttl': '5m'}
   save('system.md', system or ' ')
@@ -296,8 +307,8 @@ def spent(used, window=None, usd=None):
 
 def asks(ask, said, accounts, account, session, shares=True):
   """The command that asks Claude, once what it reads stands in files, and a mark of what stands in the past beside the texts."""
-  past, beside = hand_over(ask['model'], ask['system'], said, session, load(accounts.path(account['name'], 'context.json')), accounts.thought,
-    not any(name.startswith('reply') for name, _ in ask['history']), shares)
+  begun = begins(ask['history']) or len(said) - 1 if not any(name.startswith('reply') for name, _ in ask['history']) else begins(ask['history'])
+  past, beside = hand_over(ask['model'], ask['system'], said, session, load(accounts.path(account['name'], 'context.json')), accounts.thought, begun * accounts.cold(account['name']), shares)
   words = ask['settings']['command'] + FLAGS + ['--model', accounts.asked] + ['--effort', ask['effort']] * bool(ask['effort'])
   return words + ['--no-session-persistence'] * bool({'token', 'key'} & set(account)) + past, beside  # a login leaves its conversation for learn(), which removes it
 
@@ -343,6 +354,8 @@ def main():
     return keep(ask)
   settings, said, model = ask['settings'], messages(ask['history']), ask['model']
   accounts, reply, tries, before, back = Accounts(model, settings, ask['system'], said), Reply(), 0, None, 0
+  begun = begins(ask['history'])
+  accounts.shared = accounts.shared or [json.dumps(said[:begun - 1])] * (begun > 1)
   shares = True
   while True:
     account = accounts.pick(full=True)
