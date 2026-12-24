@@ -43,7 +43,7 @@ for line in sys.stdin.buffer:
   if acts: tell((json.dumps({"refused": said.get("key", ""), "why": "this window only looks"}) + "\\n").encode()); continue
   side.stdin.write(line); side.stdin.flush()
 """
-LOOKS = {"agents", "before", "bytes", "context", "entries", "files", "folders", "for", "kit", "known", "last", "login", "look", "models", "most", "open", "past", "paths", "people", "said", "to", "upto", "view", "window"}  # what a line may hold that only looks
+LOOKS = {"agents", "before", "bytes", "context", "entries", "files", "folders", "for", "kit", "known", "last", "login", "look", "models", "most", "open", "past", "paths", "people", "said", "session", "to", "upto", "view", "window"}  # what a line may hold that only looks
 WAITS = r"(?m)^\W*(Loading the session|loading more)\W*$|loading the session \d+s\W*$"  # as a row of its own or at the end of the top: what people say can hold these words
 def busy(he): return 1 if he.few or os.getloadavg()[0] < os.cpu_count() else 4  # how much longer a verdict waits where this machine gives a window little
 SOON = 1.5  # seconds in which a list comes or says what it waits for
