@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turns an ask of an agent into a reply of Claude, through Claude Code and the subscription of the person.
+"""Turns an ask of an agent into a reply of Claude, through Claude Code and the subscription of the person, or his key of the API.
 
 It reads ask.json in its folder and writes JSON lines: text, waits, and done at the end. Each ask is a new process of Claude Code, which
 resumes a conversation that stands in this folder. The same turns always give the same bytes, so Claude reads them from its cache.
@@ -12,14 +12,14 @@ import base64, contextlib, fnmatch, hashlib, json, os, queue, re, subprocess, sy
 from concurrent.futures import ThreadPoolExecutor
 
 sys.dont_write_bytecode = True  # the folder of a kit holds only what its author wrote
-from accounts import KEEPS, LOCKED, SHUT, SIGNED_OUT, STATE, Accounts, Beside, Fault, called, load, save, signs, tidy
+from accounts import API_KEY, KEEPS, KEY, LOCKED, SHUT, SIGNED_OUT, STATE, Accounts, Beside, Fault, called, load, save, signs, tidy
 
 FLAGS = '''-p --verbose --input-format stream-json --output-format stream-json --include-partial-messages --strict-mcp-config
   --system-prompt-file system.md --system-prompt-snapshot off --disable-slash-commands --setting-sources= --tools='''.split()
 # What the words of Claude Code mean, since they are all that it gives. The first that fits counts.
 CLASSES = [(kind, re.compile(words, re.I | re.S)) for kind, words in (
   (SHUT, 'account is on hold|organization has been disabled|disabled Claude subscription access'),
-  ('limit', '(?<!not your )(usage|spend) limit|out of (extra )?usage|limit.*resets'),
+  ('limit', '(?<!not your )(usage|spend) limit|credit balance|out of (extra )?usage|limit.*resets'),
   (SIGNED_OUT, '/login|not logged in|invalid api key|oauth (access )?token|authentication_error|invalid bearer'),
   ('too long', 'too long|context (limit|window)|request too large'),
   ('needs a person', 'issue with the selected model'),
@@ -39,6 +39,7 @@ IMAGES = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/
 # What a program writes for a terminal alone: links, colors and moves.
 STEERS = re.compile(r'\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-?]*[ -/]*[@-~]')
 
+TAKES = '/claude_accounts api key=%s' % KEY  # by which a person takes the key that stands in his environment
 SAID = [None]  # the last line, so that a wait that goes on after a try is not told again
 
 
@@ -288,7 +289,7 @@ def asks(ask, said, accounts, account, session, shares=True):
   past, beside = hand_over(ask['model'], ask['system'], said, session, load(accounts.path(account['name'], 'context.json')), accounts.thought,
     not any(name.startswith('reply') for name, _ in ask['history']), shares)
   words = ask['settings']['command'] + FLAGS + ['--model', accounts.asked] + ['--effort', ask['effort']] * bool(ask['effort'])
-  return words + ['--no-session-persistence'] * ('token' in account) + past, beside  # a login leaves its conversation for learn(), which removes it
+  return words + ['--no-session-persistence'] * bool({'token', 'key'} & set(account)) + past, beside  # a login leaves its conversation for learn(), which removes it
 
 
 def began(words, env):
@@ -317,7 +318,7 @@ def keep(ask):
       child = began(words, accounts.environment(account))
       listen(child, Reply(), dict(ask['settings'], quiet=60, stall=60), lambda info: accounts.told(account['name'], info), read)
   except Kept as got:
-    used = dict(got.args[0], window=mark.get('window'), plan=account['name'] not in accounts.billed)
+    used = dict(got.args[0], window=mark.get('window'), plan=accounts.plan(account['name']))
     tidy(lambda: os.utime(accounts.marks[-1]))
   except (OSError, Fault) as no:
     print('note: the past was not kept: %s' % no, file=sys.stderr)
@@ -341,7 +342,7 @@ def main():
       states = {one['name']: accounts.why(one['name']) for one in accounts.all}
       why = 'no account of Claude can answer: ' * (len(states) > 1) + ', '.join('%s is %s' % (called(name), why) for name, why in states.items())
       if accounts.lost():
-        sys.exit('needs a person: ' + why + '. /claude_login NAME adds another account' * any(map(accounts.shut, states)))
+        sys.exit('needs a person: ' + why + '. /claude_login NAME adds another account' * any(map(accounts.shut, states)) + ('. Or %s takes your key of the API, billed by use' % TAKES) * bool(accounts.loose == 'offered'))
       resets, until = [accounts.until(one) for one in states if one not in accounts.out], min(map(accounts.until, states))
       kind = 'limit' if resets else SIGNED_OUT
       if settings.get('fallback') and resets and min(resets) > time.time() + 60:
@@ -358,7 +359,7 @@ def main():
       env = accounts.environment(account, say)
       payer, begun = Beside(lambda: accounts.who(account)), accounts.first(name, say)
       child = began(words, env)
-      paid = lambda used, wait: dict(used, plan=name not in accounts.billed, who=payer.within(wait) or called(name))
+      paid = lambda used, wait: dict(used, plan=accounts.plan(name), who=payer.within(wait) or called(name))
       done, thought = listen(child, reply, settings, lambda info: accounts.told(name, info), lambda used: say(spent=paid(used, 0)) or tidy(begun, lambda: accounts.answers(name, since)))
       version = thought.get('by')
       say(done=dict(paid(done, 2), version=version, passed=accounts.passed(name), limits=accounts.limits(name).get('windows') or {}))
@@ -517,6 +518,10 @@ def show(name=None):
       return '%s: what is known of it cannot be read (%s: %s)' % (called(one['name']), type(no).__name__, no)
   with ThreadPoolExecutor() as pool:  # each asks who pays
     print(*pool.map(told, accounts.line()), sep='\n')
+  if accounts.loose == 'offered':
+    print('%s: not used. %s holds one, and a key is billed by use, so it waits for your word: %s' % (API_KEY, KEY, TAKES))
+  if accounts.loose == 'serves':
+    print('It stands in %s and serves since nobody is signed in to Claude. /claude_login signs you in, and your subscription answers then' % KEY)
 
 
 def first():

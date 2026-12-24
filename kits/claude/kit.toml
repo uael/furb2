@@ -1,5 +1,5 @@
 title = "Claude models"
-about = "Claude, through the program Claude Code and your subscription."
+about = "Claude, through the program Claude Code and your subscription, or a key of the API."
 default = true  # whether each agent runs it from its start
 
 [provider]
@@ -21,12 +21,13 @@ about = "The program Claude Code, with words that go before its flags"
 title = "Claude accounts"
 type = "list of tables"
 default = []
-about = "Your accounts of Claude. With none, the login of Claude Code serves. Each has a name, and a token or a folder"
+about = "Your accounts of Claude. With none, the login of Claude Code serves. Each has a name, and a token, a folder or a key. A key in ANTHROPIC_API_KEY serves by itself where nobody is signed in to Claude. For the work below one folder alone, write another list into your furb.toml under [project.\"~/work\".kits.claude], such as accounts = [{ name = \"team\", token = { file = \"~/team.token\" } }]"
 
 [settings.accounts.fields]
 name = { type = "text", about = "What you call it" }
 token = { type = "secret", about = "Where a token stands that `claude setup-token` made: { file = \"~/a.token\" }, { env = \"NAME\" } or { keychain = \"service\" }" }
 folder = { type = "text", about = "In place of a token: a folder of settings where Claude Code is signed in, such as ~/.claude-work" }
+key = { type = "secret", about = "In place of a token: where a key of the API stands, billed by use: { env = \"ANTHROPIC_API_KEY\" }, { file = \"~/a.key\" } or { keychain = \"service\" }. With the order reset it answers only while no subscription can" }
 free = { type = "text", about = "The last day of a free reset that this account still has, such as 2026-12-31. Claude tells it in its own window alone, so you say it, here or by /claude_accounts NAME free=2026-12-31" }
 
 [settings.order]

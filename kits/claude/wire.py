@@ -36,7 +36,7 @@ def sent(folder, without=(), more=()):
     def do_POST(self):
       body = self.rfile.read(int(self.headers.get('content-length', 0)))
       if '/messages' in self.path and 'count_tokens' not in self.path:
-        got.append(json.loads(body))
+        got.append(dict(json.loads(body), key=self.headers.get('x-api-key')))
         came.set()
       self.send_response(400)
       self.end_headers()
@@ -45,7 +45,7 @@ def sent(folder, without=(), more=()):
   threading.Thread(target=server.serve_forever, daemon=True).start()
   words = WORDS.format(folder.replace('/later', ''))
   history = [['say1', words], ['reply1', 'x = 1'], ['read1', LARGE], ['reply2', ''], ['say2', 'one'], ['say3', image(folder) + '\nIt shows noise'], ['created', 'You are a copy\n' + words], *more]
-  said, account = claude.messages(history), {'name': 'wire', 'token': {'env': 'WIRE_TOKEN'}}
+  said, account = claude.messages(history), {'name': 'wire', 'key' if more else 'token': {'env': 'WIRE_TOKEN'}}  # the later request goes with a key of the API
   os.environ['WIRE_TOKEN'] = 'none'
   env = Accounts(MODEL, {'accounts': [account]}, '', said).environment(account)
   env.update(CLAUDE_CONFIG_DIR=os.path.join(folder, 'config'), ANTHROPIC_BASE_URL='http://127.0.0.1:%d' % server.server_port)
@@ -101,6 +101,8 @@ def faults(folder, without=()):
   grown, _, out = sent(later, without, [['reply3', 'y = 2'], ['say4', 'three']]) if not without else (dict(body, messages=[dict(body['messages'][0], content='other')]), 0, '')
   if not grown or kept(body, grown):
     found.append('past: the next request changes %s' % (kept(body, grown) if grown else out))
+  if not without and grown and (body['key'], grown['key']) != (None, 'none'):
+    found.append('key: a request bears another key than its account')
   if body.get('tools'):
     found.append('tools: %d of them' % len(body['tools']))
   if body['system'][-1]['text'].strip() != 'You write Python.':

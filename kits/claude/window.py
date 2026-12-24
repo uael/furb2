@@ -1,5 +1,5 @@
 """claude in the window: how much of each limit of each account is used, when a full one ends, and why another account answers."""
-KEPT = [f"~/.local/state/furb/claude/accounts/*/{one}.json" for one in ("limits", "payer")]
+KEPT = [f"~/.local/state/furb/claude/accounts/*/{one}.json" for one in ("limits", "payer", "loose")]
 SPANS = {"five_hour": "5h", "seven_day": "week"}  # the limits that shut an account for each model
 own = state("accounts", on="", first=0)  # the chosen row, by the name of its account
 loads = functools.lru_cache(64)(json.loads)
@@ -35,7 +35,7 @@ def accounts():
   for path, held in look(files=KEPT, most=4000):
     try: known = loads(held)
     except ValueError: continue
-    if isinstance(known, dict): kept[tuple(path.split("/")[-2:])] = known
+    if isinstance(known, dict) or path.endswith("/loose.json"): kept[tuple(path.split("/")[-2:])] = known
   model = (agents.get(view.agent, {}).get("model") or "").split("/")[0]
   def one(name):
     known, who = (kept.get((re.sub(r"\W", "_", name), f"{part}.json"), {}) for part in ("limits", "payer"))
@@ -48,15 +48,21 @@ def accounts():
     elif "all" in shut and why.startswith("shut by Claude"): a.state, a.why, a.opens = "shut by Claude", why.partition(": ")[2], 0  # no time opens it
     elif full: a.state = f"limit reached, resets {hour(a.opens)}"  # it is tried before that, but this is when it opens
     elif shut: a.state = "full" + (" for " + " and ".join(shut)) * ("all" not in shut) + (f" until {told[1]}" if (told := re.match("at its limit until (.*)", why)) else f", next try {hour(max(shut.values()))}"); a.why = "" if told else why.partition(": ")[2]
+    a.key = "key" in said.get(name, {})
+    if a.key: a.org, a.state = "billed by use", "refused" if who.get("out") else a.state
+    if name == "API key" and loose == "offered": a.free, a.state, a.why = False, "not used", "ANTHROPIC_API_KEY holds it. You pay each reply, so it answers only once you put it first"
     a.spare = freed(said.get(name, {}))
-    a.lost = min(a.resets, a.spare) if a.spare > me.now else a.resets  # when what it still holds is lost, as lost_at() of accounts.py has it
+    a.lost = float("inf") if a.key else min(a.resets, a.spare) if a.spare > me.now else a.resets  # when what it still holds is lost, as lost_at() of accounts.py has it
     a.sign = signed.get(name)
     if a.sign and a.sign.end is None: a.state, a.why = "signing in", ""
     elif a.sign and (no := failed(a.sign)) and not a.free: a.why = f"Sign-in failed: {no}"
     return a
   signed = signs()
   said = {each.get("name") or f"account {n}": each for n, each in enumerate(given("accounts", [{"name": "login"}]), 1)}
+  loose = kept.get(("API_key", "loose.json"))  # a key in the environment that no account names
+  if loose: said |= {"API key": {"key": {}}}
   those = [*map(one, said)]
+  if loose == "serves": those[0].free, those[0].state, those[0].why = False, "signed out", "enter to sign in, in your browser. Your subscription answers then"
   known = {a.name for a in those}
   added = [one(name) for name, a in signed.items() if name not in known and (a.end is None or failed(a))]  # it stands among the others once he is signed in
   for a in added: a.free, a.why, a.state = False, f"Sign-in failed: {failed(a.sign)}" if a.sign.end else "", "signing in" if a.sign.end is None else "not signed in"
@@ -107,7 +113,7 @@ def rows_of(a, n, on, wide, last, after):
     *[limit(kind, *known) for kind, known in a.windows.items()],
     *[text((f"One free reset, to use before {time.strftime('%a %d %b', time.localtime(a.spare - 1 + me.offset))}", "warn" if a.spare < me.now + 3 * 86400 else "dim"), lead="     ", cut=True, **o)] * (a.spare > me.now),
     *[text((a.why, "dim"), lead="     ", most=3, **o)] * bool(a.why),
-    *[text(("Its limits show after its first reply.", soft), lead="     ", cut=True, **o)] * (not a.windows and not a.why and not runs)]
+    *[text(("Each reply is paid, and no subscription limits it." if a.key else "Its limits show after its first reply.", soft), lead="     ", cut=True, **o)] * (not a.windows and not a.why and not runs)]
 
 def asks_him(a, o):
   """What a sign-in waits for, with the page once more and a place for its code."""
@@ -177,7 +183,7 @@ def puts(name):
   does = does_to(name)
   if does == "enter the code": return codes(name)
   if does == "sign in": return send(command=f"/claude_login {name}", to=view.agent)
-  send(command=f"/claude_accounts {name}", to=view.agent)
+  send(command="/claude_accounts api key=ANTHROPIC_API_KEY" if name == "API key" else f"/claude_accounts {name}", to=view.agent)
   notice(f"{called(name)} is used first from the next reply on")
 
 async def adds():
@@ -211,9 +217,9 @@ def fails(line, said):
   if panel in dialogs and line.startswith("/claude_accounts ") and " is used first now." not in said: notice(said, "bad", 20)
 
 @command
-def claude_accounts(name="", token="", free=""):
-  """Look at each account of Claude and its limits, or put one first by its name. With the file of a token it is added, and free=2026-12-31 says until when it has a free reset."""
-  if name: return send(command=f"/claude_accounts {name} {token}".strip() + f" free={free}" * bool(free), to=view.agent)
+def claude_accounts(name="", token="", free="", key=""):
+  """Look at each account of Claude and its limits, or put one first by its name. With the file of a token it is added, and free=2026-12-31 says until when it has a free reset. key=ANTHROPIC_API_KEY adds a key of the API by its variable or its file."""
+  if name: return send(command=f"/claude_accounts {name} {token}".strip() + f" free={free}" * bool(free) + f" key={key}" * bool(key), to=view.agent)
   if panel not in dialogs: dialogs.append(panel); own.on, own.first = "", 0
 
 @command
@@ -244,3 +250,11 @@ def moved(below, i):
 
 @complete("account")
 def _(_): return [[a.name, a.state or "available"] for a in accounts()]
+
+@wrap("logins")
+def login_(below):
+  """Claude in /login, as each other provider stands there."""
+  a = next((a for a in signs().values() if a.end is None), None)
+  page = re.search(r"https://\S+", live[a.agent, a.name].text) if a and (a.agent, a.name) in live else None
+  who = [called(one.name) for one in accounts() if one.state not in ("signed out", "not signed in", "signing in", "not used", "refused") and (one.name != "login" or one.windows or one.org)]
+  return [*(below or []), {"name": "Claude", "state": ", ".join(who), "run": "/claude_login", "about": "your Claude plan, no key", "page": page[0] if page else "", "code": "/claude_login code=" if a else "", "stop": a.name if a else ""}]

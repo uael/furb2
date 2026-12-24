@@ -6,6 +6,7 @@ SIGNED_OUT, LOCKED, SHUT = 'signed out', 'locked', 'shut by Claude'
 WINDOWS = {'five_hour': '5 h', 'seven_day': 'week'}  # the limits of Claude by the names that it gives them
 AGAIN = 1800  # an account at its limit is tried again after so long, since a limit can be lifted before its reset
 SOON = 60  # and after so long by one ask alone while no other account serves: he lifted it and looks on. What Claude refuses costs no token
+KEY, API_KEY, BY_USE = 'ANTHROPIC_API_KEY', 'API key', 'billed by use'  # the variable of a key that nobody named, what its account is called, and how each key is paid
 STATE = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'claude')
 # Nothing of the person's own setup, no other model and no change of the past may enter the ask.
 CLEAN = dict.fromkeys('''CLAUDE_CODE_DISABLE_AUTO_MEMORY CLAUDE_CODE_DISABLE_FILE_MENTIONS CLAUDE_CODE_DISABLE_ATTACHMENTS
@@ -64,6 +65,8 @@ def freed(account):
 
 def door(account):
   """What a person says to sign in again."""
+  if 'key' in account:
+    return 'put a key that holds into %s %s, or name another place: /claude_accounts %s key=FILE' % (*next(iter(account['key'].items())), re.sub(r'\W+', '-', account['name']))
   return 'say /claude_login' + (' ' + account['name']) * (account['name'] != 'login')
 
 
@@ -99,7 +102,7 @@ def keychain(name, say=None):
   raise Fault(LOCKED, 'the keychain did not give %s. Allow `security` to read it' % name)
 
 
-def secret(place, say=None):
+def secret(place, say=None, what='token'):
   """The secret that a setting names. A failure names the place, never the secret."""
   (kind, name), found = next(iter(place.items())), ''
   if kind == 'env':
@@ -110,7 +113,7 @@ def secret(place, say=None):
     with open(os.path.expanduser(name)) as file:
       found = file.read()
   if not found.strip():
-    raise Fault(SIGNED_OUT, 'no token in %s %s' % (kind, name))
+    raise Fault(SIGNED_OUT, 'no %s in %s %s' % (what, kind, name))
   return found.strip()
 
 
@@ -120,6 +123,9 @@ class Accounts:
   def __init__(self, model, settings, system, said):
     self.model, self.settings = model, settings
     self.all = [dict(one, name=one.get('name') or 'account %d' % at) for at, one in enumerate(settings['accounts'], 1)] or [{'name': 'login'}]
+    self.loose = self.found()
+    if self.loose == 'serves':
+      self.all = [{'name': API_KEY, 'key': {'env': KEY}}]
     self.system, self.tokens, self.known = system, {}, {}  # `known` holds the limits that no file took
     self.out = {}  # which account is signed out here, as [times, until, why]. Another ask can read the login that this one cannot
     self.billed = set()  # the accounts that answer with credits, which the person pays beside his subscription
@@ -137,6 +143,31 @@ class Accounts:
 
   def path(self, name, *more):
     return os.path.join(STATE, 'accounts', re.sub(r'\W', '_', name), *more)
+
+  def found(self):
+    """Whether a key stands in the environment that no account names: '', 'offered' or 'serves'. A key is billed by use, so with nobody asked it serves only where no subscription ever answered
+    and Claude Code says that nobody is signed in. A login that did not answer once spends nothing. The window reads it in a file, since the environment is that of the session."""
+    path = self.path(API_KEY, 'loose.json')
+    if not os.environ.get(KEY) or any('key' in one for one in self.all):
+      os.path.exists(path) and tidy(lambda: os.remove(path))
+      return ''
+    was, serves = load(path), False
+    if not self.settings['accounts'] and not load(self.path('login', 'limits.json')):
+      fresh = was == 'serves' and time.time() - os.path.getmtime(path) < 600  # to ask Claude Code each time would slow each reply
+      serves = fresh or self.login(self.all[0]).get('loggedIn') is False
+      if fresh:
+        return was
+    how = 'serves' if serves else 'offered'
+    if how != was or serves:
+      tidy(lambda: save(path, json.dumps(how)))
+    return how
+
+  def one(self, name):
+    return next((one for one in self.all if one['name'] == name), {'name': name})
+
+  def plan(self, name):
+    """Whether a subscription covers what this account answers, and the person pays nothing beside it."""
+    return name not in self.billed and 'key' not in self.one(name)
 
   def limits(self, name):
     """What is known of the limits of an account. What another build kept in another form is as if nothing was known."""
@@ -219,10 +250,10 @@ class Accounts:
 
   def signed_out(self, name, why, count=1):
     """No other ask hears of it. One process that could not reach the login stopped each session of the machine for a minute at a time."""
-    times, how = self.out.get(name, (0,))[0] + count, door({'name': name})
+    times, how = self.out.get(name, (0,))[0] + count, door(self.one(name))
     self.out[name] = times, time.time() + min(600, 2 ** times), '%s%s: %s' % (SIGNED_OUT, '' if '/login' in why else ' (%s)' % why, how)
     if name in self.tokens:  # nothing but an answer of Claude says whether a token holds
-      tidy(lambda: self.pays(name, out='Claude refuses the token of %s: %s' % (name, how)))
+      tidy(lambda: self.pays(name, out='Claude refuses the %s of %s: %s' % ('key' if 'key' in self.one(name) else 'token', name, how)))
 
   def lost(self):
     """Whether only a person can help: each account said four times, over 14 seconds, that it is signed out, or Claude shut it."""
@@ -240,13 +271,15 @@ class Accounts:
       free.sort(key=self.lost_at)
     warm = [load(mark) for mark in filter(self.warm, reversed(self.marks))]
     warm = [one for one in warm if isinstance(one, dict)]
-    names = [one.get('name') for one in warm if self.settings['order'] == 'reset']  # to leave a cache writes the whole past once in another one
+    names = [one.get('name') for one in warm if self.settings['order'] == 'reset' and 'key' not in self.one(one.get('name'))]  # to leave a cache writes the whole past once in another one, which costs less than to go on with a key
     taken = min(free, key=lambda one: names.index(one['name']) if one['name'] in names else len(names), default=None)
     self.asked = next((one['model'] for one in warm if taken and one.get('name') == taken['name'] and one.get('model')), self.model)
     return taken
 
   def lost_at(self, account):
-    """When what an account still holds is lost: as its week ends, or before that as its free reset does, since one helps only an account that is used up."""
+    """When what an account still holds is lost: as its week ends, or before that as its free reset does, since one helps only an account that is used up. A key loses nothing and is billed, so it comes last."""
+    if 'key' in account:
+      return float('inf')
     resets, free = self.limits(account['name'])['resets'], freed(account)
     return min(resets, free) if free > time.time() else resets
 
@@ -273,7 +306,7 @@ class Accounts:
     full = ['%s%s. It is tried again %s' % (known['why'], '' if 'all' in shut else ' for ' + ' and '.join(shut), hour(max(shut.values())))] if shut else []
     free = freed(next((one for one in self.all if one['name'] == name), {}))
     free = ['a free reset until ' + time.strftime('%a %d %b', time.localtime(free - 1))] if free > time.time() else []
-    return '; '.join((full + windows or ['nothing is known of its limits yet']) + free)
+    return '; '.join((full + windows or ['each reply is paid, and no subscription limits it' if 'key' in self.one(name) else 'nothing is known of its limits yet']) + free)
 
   def first(self, name, say):
     """Wait for the start that this ask shares with others: the text of the system, all of a first ask, since agents that begin at once often get the same one,
@@ -330,29 +363,30 @@ class Accounts:
 
   def payer(self, account, known):
     """The organization of an account, as `org`. Only a login says it. A token of a subscription is for Claude Code alone, so furb itself asks nobody with it, and the name that the person gave has to do."""
-    if 'token' not in account:
+    if not {'token', 'key'} & set(account):
       login = self.login(account)
       if not login.get('loggedIn'):
         raise Fault(SIGNED_OUT, '%s is signed out: %s' % (called(account['name']), door(account)))
       return {'org': ', '.join(login[key] for key in ('email', 'orgName') if login.get(key))}
-    new = self.of(self.token(account))
+    self.token(account)
+    new = self.of(account['name'])
     if known.get('mark') != new['mark']:
       return new
     if 'out' in known:
       raise Fault(SIGNED_OUT, known['out'])
     return known
 
-  def of(self, token):
-    """What is known of a token at first. A build before this one, which can run beside it, reads `at`."""
-    return {'mark': hashlib.sha256(token.encode()).hexdigest()[:16], 'at': time.time(), 'org': ''}
+  def of(self, name):
+    """What is known of a token or a key at first. A build before this one, which can run beside it, reads `at`."""
+    return {'mark': hashlib.sha256(self.tokens[name].encode()).hexdigest()[:16], 'at': time.time(), 'org': BY_USE if 'key' in self.one(name) else ''}
 
   def pays(self, name, **more):
-    save(self.path(name, 'payer.json'), json.dumps(dict(self.of(self.tokens[name]), **more)))
+    save(self.path(name, 'payer.json'), json.dumps(dict(self.of(name), **more)))
 
   def token(self, account, say=None):
-    """The token of an account, read once, since a keychain can ask the person each time."""
+    """The token or the key of an account, read once, since a keychain can ask the person each time."""
     if account['name'] not in self.tokens:
-      self.tokens[account['name']] = secret(account['token'], say)
+      self.tokens[account['name']] = secret(account['token'], say) if 'token' in account else secret(account['key'], say, 'key')
     return self.tokens[account['name']]
 
   def thought(self, at):
@@ -394,11 +428,13 @@ class Accounts:
     return True
 
   def environment(self, account, say=None):
-    """The environment of Claude Code: no key of the API, and a folder of its own, so no setup of the person."""
+    """The environment of Claude Code: no key of the API but that of the account, and a folder of its own, so no setup of the person."""
     ours = {key: value for key, value in os.environ.items() if not key.startswith(('ANTHROPIC_', 'CLAUDE'))}
     ours.update(CLEAN, CLAUDE_CODE_PROMPT_CACHE_TTL='5m', CLAUDE_CONFIG_DIR=self.path(account['name'], 'config'))
     if 'token' in account:
       return dict(ours, CLAUDE_CODE_OAUTH_TOKEN=self.token(account, say))
+    if 'key' in account:
+      return dict(ours, ANTHROPIC_API_KEY=self.token(account, say))
     return dict(ours, CLAUDE_SECURESTORAGE_CONFIG_DIR=os.path.expanduser(account.get('folder', '')))  # where he signed in
 
   def learn(self, name, session):

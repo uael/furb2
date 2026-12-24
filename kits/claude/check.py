@@ -22,8 +22,10 @@ PLANTS = [
   ("a sign-in elsewhere leaves the question", '  await looks\n  _back()', "  await looks"),
   ("an account that Claude shut leaves the question", '"signed out", "shut by Claude"', '"signed out",'),
   ("who failed to sign in is told that he did", "if said.code: raise", "if False: raise"),
+  ("a key goes into the settings itself", 'if key.startswith("sk-"): raise', "if False: raise"),
+  ("a file of a key is read as a variable", '"file" if re.search', '"env" if re.search'),
   ("a new account replaces the others", "[mine, *own]", "[mine]"),
-  ("an account keeps its old token", 'known if known and "token" not in known', "known if known"),
+  ("an account keeps its old token", 'known if known and not _BY & {*known}', "known if known"),
   ("a code goes to nobody", "if not waits: raise", "if False: raise"),
   ("the model that a person took is taken away again", 'if back and me.model != settings.get("fallback")', "if False"),
 ]
@@ -80,7 +82,13 @@ def switches(texts, Walk):
   if [words[:2] for _, words in open_("config")] != [["kits.claude.accounts", [c, {"name": "login"}]]]: return f"an account that is added gives {open_('config')}"
   given(accounts=[a, b]); w.command("/claude_accounts b free=2026-12-31")
   if open_("config")[-1][1][:2] != ["kits.claude.accounts", [a, {**b, "free": "2026-12-31"}]]: return f"a free reset gives {open_('config')}"
-  w.command("/claude_accounts b free=soon")
+  given(accounts=[a], order="list"); w.command("/claude_accounts api key=ANTHROPIC_API_KEY"); w.give(open_("bash")[-1][0], [0, ""])
+  if open_("config")[-1][1][:2] != ["kits.claude.accounts", [{"name": "api", "key": {"env": "ANTHROPIC_API_KEY"}}, a]]: return f"a key of the API gives {open_('config')}"
+  w.command("/claude_accounts api key=~/a.key"); w.give(open_("bash")[-1][0], [0, ""])
+  if open_("config")[-1][1][1][0]["key"] != {"file": "~/a.key"}: return f"a key in a file gives {open_('config')}"
+  many = len(open_("bash")); w.command("/claude_accounts api key=sk-ant-x")
+  if len(open_("bash")) != many or "a key stands in no message" not in str(w.furb.inbox): return "a key that he wrote into the message is taken"
+  given(accounts=[a, b]); w.command("/claude_accounts b free=soon")
   if "soon is no day" not in str(w.furb.inbox): return f"a day that is none gives {w.furb.inbox}"
 
 def keeps(texts, Walk):
@@ -143,7 +151,7 @@ def signs(texts, Walk):
   w = out(); w.command("/claude_login code=x")
   if len(w.all("bash")) != 1 or "no sign-in is waiting" not in str(w.furb.inbox): return f"a code with no sign-in gives {w.open} and {w.furb.inbox}"
 
-LINES = {"/claude_login work abc#def": {"name": "work", "code": "abc#def"}, "/claude_accounts b ~/b.token": {"name": "b", "token": "~/b.token"}, "/claude_accounts b free=2026-12-31": {"name": "b", "free": "2026-12-31"}}
+LINES = {"/claude_accounts api key=ANTHROPIC_API_KEY": {"name": "api", "key": "ANTHROPIC_API_KEY"}, "/claude_login work abc#def": {"name": "work", "code": "abc#def"}, "/claude_accounts b ~/b.token": {"name": "b", "token": "~/b.token"}, "/claude_accounts b free=2026-12-31": {"name": "b", "free": "2026-12-31"}}
 SCENES = {"a person signs in": signs, "a past at rest is kept": keeps, "an account is put first": switches, "a limit with another model": falls, "another account while a reply waits": joins}
 
 def lists(w):

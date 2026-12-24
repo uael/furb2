@@ -246,7 +246,7 @@ def refusal(status, said):
     error = json.loads(said)
     error = error.get('error') or error.get('detail') or error
   except (ValueError, AttributeError):
-    error = said.strip()[:300]
+    error = '' if said.lstrip()[:1] == '<' else said.strip()[:300]  # a page of a host before it says nothing to a person
   error = error if isinstance(error, dict) else {'message': str(error)}
   code, why = error.get('code') or error.get('type') or '', error.get('message') or json.dumps(error)
   until = error.get('resets_at') or error.get('resets_in_seconds') and time.time() + error['resets_in_seconds'] or 0
@@ -508,7 +508,7 @@ def main():
     if kind not in AGAIN:
       sys.exit('%s: %s' % (kind, why))
     until = max(until, time.time() + min(60, 2 ** tries))
-    say(waits='%s: %s. It is asked again then' % (kind, why), until=until)
+    say(waits='%s: %s. Nothing is lost: try %d comes at %s' % (kind, why, tries + 1, time.strftime('%H:%M:%S' if until < time.time() + 3600 else '%a %H:%M', time.localtime(until))), until=until, tries=tries)
     while time.time() < until:  # the clock of the wall also passes while the machine sleeps
       time.sleep(min(20, max(0.05, until - time.time())))
 

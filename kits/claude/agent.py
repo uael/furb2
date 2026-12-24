@@ -2,25 +2,29 @@
 
 # What follows is in no text that you read at your start. await read("furb://kits/claude/agent.py", span()) shows it.
 COMMANDS = {"claude_accounts": "See or switch the Claude accounts", "claude_login": "Sign in to Claude", "account": "/claude_accounts", "sign_in": "/claude_login"}
-WORDS = {"claude_accounts": {"name": "account", "token": "", "free": ""}, "claude_login": {"name": "account", "code": ""}}
+WORDS = {"claude_accounts": {"name": "account", "token": "", "free": "", "key": ""}, "claude_login": {"name": "account", "code": ""}}
 
 import json as _json, shlex as _shlex
 from datetime import date as _date
 
+_BY = {"token", "key"}  # by which an account is paid with no sign-in
 _CLAUDE, _KEEP = "claude-|haiku|sonnet|opus|fable", [["keep", ""]]
 
 def _own(): return [{**one, "name": one.get("name") or f"account {n}"} for n, one in enumerate(settings.get("accounts") or [{"name": "login"}], 1)]
 def _runs(*words): return _shlex.join(["python3", "-B", settings["folder"] + "/claude.py", *words])
 
-async def claude_accounts(name="", token="", free=""):
+async def claude_accounts(name="", token="", free="", key=""):
   """For a person who asks: say what each account of Claude has left and when it opens, or put one first: it is tried now, and the others come after it. With the file of a token it is added.
-  free="2026-12-31" is the last day of a free reset that he still has there: the order stays, and with `reset` that account is used up before that day. free="none" once it is used."""
+  free="2026-12-31" is the last day of a free reset that he still has there: the order stays, and with `reset` that account is used up before that day. free="none" once it is used.
+  key="ANTHROPIC_API_KEY" adds a key of the API, by the variable or the file that holds it. It is billed by use."""
   own = _own()
   if token and any(one["name"] == f"{name} {token}" for one in own): name, token = f"{name} {token}", ""  # a name of two words
-  first = [{"name": name, "token": {"file": token}}] if token else [one for one in own if one["name"] == name]
-  if name and not first: raise Refused(f"no account of Claude has the name {name}. Here are {', '.join(one['name'] for one in own)}. /claude_login {name} adds it, and so does /claude_accounts {name} FILE with a token of `claude setup-token`")
+  if key.startswith("sk-"): raise Refused("a key stands in no message, since each of them is kept. Put it into a file, and say /claude_accounts NAME key=FILE")
+  if key and (not name or token): raise Refused("what do you call the account of this key? /claude_accounts NAME key=ANTHROPIC_API_KEY, or key=FILE")
+  first = [{"name": name, "key": {"file" if re.search(r"[/~.]", key) else "env": key}}] if key else [{"name": name, "token": {"file": token}}] if token else [one for one in own if one["name"] == name]
+  if name and not first: raise Refused(f"no account of Claude has the name {name}. Here are {', '.join(one['name'] for one in own)}. /claude_login {name} adds it, and so does /claude_accounts {name} FILE with a token of `claude setup-token`, and /claude_accounts {name} key=ANTHROPIC_API_KEY with a key of the API")
   if free:
-    if not name or token: raise Refused("which account has the free reset? /claude_accounts NAME free=2026-12-31")
+    if not name or token or key: raise Refused("which account has the free reset? /claude_accounts NAME free=2026-12-31")
     try: day = free != "none" and _date.fromisoformat(free)
     except ValueError: raise Refused(f"{free} is no day such as 2026-12-31, and no `none`") from None
     await config("kits.claude.accounts", [{**{k: v for k, v in one.items() if k != "free"}, **({"free": free} if day else {})} if one is first[0] else one for one in own])
@@ -42,11 +46,11 @@ async def claude_login(name="", code=""):
     if not waits: raise Refused("no sign-in is waiting for a code: /claude_login begins one")
     await bash('umask 077; cat > "$TMPDIR/claude.part" && mv "$TMPDIR/claude.part" "$TMPDIR/claude.code"', code.strip())
     return "Claude looks at the code."
-  open_ = [one["name"] for one in own if "token" not in one]
+  open_ = [one["name"] for one in own if not _BY & {*one}]
   if not name and len(open_) != 1: raise Refused(f"which account? /claude_login NAME takes one of {', '.join(one['name'] for one in own)}, or adds a new one")
   name = name or open_[0]
   known = next((one for one in own if one["name"] == name), None)
-  mine = known if known and "token" not in known else {"name": name, "folder": "~/.claude-" + re.sub(r"\W+", "-", name).strip("-").lower()}
+  mine = known if known and not _BY & {*known} else {"name": name, "folder": "~/.claude-" + re.sub(r"\W+", "-", name).strip("-").lower()}
   if waits: waits.cancel("since another sign-in began")
   signs = bash(_runs("sign_in", name) + ' "$TMPDIR/claude.code"', _json.dumps({"command": settings.get("command") or ["claude"], "account": mine}), timeout=1000, ok=(0, 1))
   me.signs = signs.id

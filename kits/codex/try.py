@@ -313,6 +313,7 @@ CASES = {
   'the login of the program codex': (whole, [OK], {'held': {'auth_mode': 'chatgpt', 'tokens': {'access_token': FIRST, 'refresh_token': 'not ours'}}}),
   'a limit with a reset': (limit, [(429, {}, {'error': {'type': 'usage_limit_reached', 'message': 'The usage limit has been reached', 'resets_in_seconds': 4}}), OK], {}),
   'a host that is down': (waited('503', 'busy: '), [(503, {}, 'no'), OK], {}),
+  'a host that is down says which try comes': (waited('Nothing is lost: try 2 comes at ', 'busy: '), [(503, {}, 'no'), OK], {}),
   'an overload in the stream': (waited('overloaded', 'busy: '), [(200, {}, [{'type': 'response.failed', 'response': {'error': {'code': 'server_is_overloaded', 'message': 'It is overloaded'}}}]), OK], {}),
   'a server that is gone': (waited('cannot be reached', 'no network: '), [(0, {}, None), OK], {}),
   'a cut before the text': (waited('left before', 'busy: '), [(200, {}, [{'type': 'response.created'}]), OK], {}),
@@ -340,6 +341,7 @@ CASES = {
 }
 # A fault to plant: the case that must see it, what stands in the program, and what takes its place.
 PLANTED = [
+  ('a host that is down says which try comes', 'why, tries + 1, time', 'why, tries, time'),
   ('a reply', "(ask['system'] or '').encode()", "json.dumps([ask['system'], ask['history'][:1]]).encode()"),
   ('a result that it makes up', "      if reply.over:", "      if False:"),
   ('a result that it makes up', r"(\1|\Z)", r"(\1)"),
