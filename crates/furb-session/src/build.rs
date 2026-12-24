@@ -1,7 +1,7 @@
 //! build: which build of furb serves a session. A newer one gets it only from the one before, which lets it open a copy of the log and then
 //! becomes it, between two steps, while all goes on. The last build that opened the session stays in the folder of the session, so a start
 //! of any other one begins with that one. A build is known by the time and the size of its file.
-use crate::{Fault, Result, kept};
+use crate::{Fault, Result, disk::note, kept};
 use furb_machine::{files::{self, Outcome}, job::Supervisor, now};
 use furb_protocol::build as id;
 use serde::{Deserialize, Serialize};
@@ -52,7 +52,7 @@ struct Tried {
   since: f64,
 }
 
-/// What the note says of a build that a person went back from, and what people read in the session.
+/// What the note says of a build that a person went back from, and what people read in the session. An older furb knows it by these very words, so they stay.
 pub(crate) const ROLLED: &str = "This session went back to the furb before the newest one. `furb restart` tries that one again, and a newer one comes by itself";
 
 pub(crate) struct Build {
@@ -255,8 +255,9 @@ impl Build {
   /// such a furb is one to go back to.
   pub(crate) fn opened(&mut self, well: bool) -> Result<()> {
     let Some(own) = OWN.get() else { return Ok(()) };
-    if well && !mem::replace(&mut self.kept, true) && let Some(home) = own.place.ancestors().nth(2) {
-      kept::keep(home, &self.root, &self.stands).map_err(Fault::at(home))?;
+    // It serves a later way back alone, so a full disk there ends no session.
+    if well && !mem::replace(&mut self.kept, true) && let Some(home) = own.place.ancestors().nth(2) && let Err(why) = kept::keep(home, &self.root, &self.stands) {
+      note(&format!("no copy of this furb stands below {}, so `furb rollback` cannot come back to it: {why}", home.display()));
     }
     if self.note.good.as_ref() == Some(&own.id) {
       return Ok(());

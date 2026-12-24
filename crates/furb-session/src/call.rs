@@ -3,7 +3,7 @@ use furb_machine::files::Outcome;
 use furb_log::kind;
 use serde::{Deserialize, Deserializer, de::{IgnoredAny, MapAccess, SeqAccess, Visitor}};
 use serde_json::{Map, Value};
-use std::{collections::{BTreeMap, HashMap}, fmt};
+use std::{collections::{BTreeMap, BTreeSet, HashMap}, fmt};
 
 /// Who asked: the ask or the command whose program ran.
 pub(crate) fn by(said: &str) -> Option<String> {
@@ -65,12 +65,17 @@ pub(crate) fn stands(said: &str) -> Outcome<()> {
   if !said.starts_with("[\"") || kind.is_empty() || !kind.chars().all(|sign| sign.is_ascii_alphabetic() || sign == '_') {
     return Err(format!("the kind of a call is a word of letters: {said:.80}"));
   }
-  // This one tells the session something and has no end, so its agent would never hear why.
-  if kind == "commands" {
-    serde_json::from_str::<(IgnoredAny, IgnoredAny, Vec<Command>)>(said).map_err(|why| format!("{kind} takes other words: {why}"))?;
+  // These two tell the session something and have no end, so their agent would never hear why.
+  match kind {
+    "commands" => serde_json::from_str::<(IgnoredAny, IgnoredAny, Vec<Command>)>(said).map(drop),
+    "forget" => serde_json::from_str::<Forgets>(said).map(drop),
+    _ => Ok(()),
   }
-  Ok(())
+  .map_err(|why| format!("{kind} takes other words: {why}"))
 }
+
+/// What an agent keeps of its past, by name, and the text that stands for the rest.
+pub(crate) type Forgets = (IgnoredAny, IgnoredAny, BTreeSet<String>, String);
 
 /// What people can call in an agent, as far as this reads it.
 #[derive(Deserialize)]

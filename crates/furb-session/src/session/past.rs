@@ -5,11 +5,18 @@ use furb_log::kind;
 use serde_json::{Value, json};
 
 impl Session {
-  /// What its model has read and written, one part after the other, also when it has ended. With a row it is the longest text of that row. `upto` names
-  /// the row up to which its past counts, so what it let go of since then stands there too.
+  /// What its model has read and written, one part after the other, also when it has ended. With a row it is the answer that came there, or else
+  /// its longest text. `upto` names the row up to which its past counts, so what it let go of since then stands there too.
   pub(crate) fn past(&self, row: i64, upto: Option<i64>) -> Result<Option<String>> {
     if row > 0 {
-      return Ok(self.log.said(row)?.map(|said| longest(&read(&said))));
+      return Ok(self.log.said(row)?.map(|said| {
+        let words = read(&said);
+        match (words.get(1), words.get(2)) {
+          // The answer to an ask can be of any type, and its agent was told that all of it stands here.
+          (Some(Value::String(name)), Some(value)) if kind(&said) == "done" && name.starts_with("ask") && !value.is_null() => text(value),
+          _ => longest(&words),
+        }
+      }));
     }
     let mut parts = Vec::new();
     for turn in self.log.sent(upto.map(|row| row.saturating_add(1)))? {
@@ -35,7 +42,6 @@ fn read(said: &str) -> Value {
 fn plain(row: i64, said: &str) -> String {
   let words = read(said);
   let words = words.as_array().map_or(&[][..], Vec::as_slice);
-  let text = |word: &Value| word.as_str().map_or_else(|| word.to_string(), str::to_owned);
   let part = match (kind(said), words.get(1).and_then(Value::as_str), words.get(2).and_then(|got| got.get(0))) {
     ("done", Some(name), Some(Value::String(reply))) if name.starts_with("reply") => format!("#{name}\n{reply}"),
     ("done", Some(name), _) => format!("#{name} ended\n{}", words.iter().skip(2).filter(|word| !word.is_null()).map(text).collect::<Vec<_>>().join("\n")),
@@ -43,6 +49,8 @@ fn plain(row: i64, said: &str) -> String {
   };
   part + "\n\n"
 }
+
+fn text(word: &Value) -> String { word.as_str().map_or_else(|| word.to_string(), str::to_owned) }
 
 /// The longest text in the words of a row: what a person said, or what a command wrote.
 fn longest(said: &Value) -> String {

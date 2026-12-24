@@ -1,6 +1,6 @@
 //! look: what a client asks to see and no log holds, such as the bytes of an image. What blocks runs on a thread of the pool.
 use crate::work::apart;
-use compio::{io::{AsyncReadExt as _, AsyncWriteExt as _}, process, time::timeout};
+use compio::{io::{AsyncReadExt as _, AsyncWriteExt as _}, process::Command, runtime::Runtime, time::timeout};
 use furb_config::{Config, Kit, names};
 use furb_machine::files::{self, Outcome, Places, Wanted};
 use furb_protocol::Look;
@@ -8,13 +8,15 @@ use base64::{Engine as _, prelude::BASE64_STANDARD};
 use futures_util::join;
 use rustix::{io::Errno, process::{Pid, Signal, kill_process_group}};
 use serde_json::{Value, json};
-use std::{collections::HashMap, fs, io::{self, ErrorKind, Write as _}, path::Path, process::{Command, Stdio}, sync::Arc, time::Duration};
+use std::{collections::HashMap, fs, io::{self, ErrorKind}, path::Path, process::Stdio, sync::Arc, time::Duration};
 
 /// The largest file whose bytes a client gets.
 const LARGEST: u64 = 4 << 20;
 
 /// How long the program of a look may take, and how many bytes it may print.
 const TIME: Duration = Duration::from_secs(10);
+/// The same for who answers for its models, which a kit can ask of a server first.
+const WHO: Duration = Duration::from_secs(30);
 const PRINTS: u64 = 1 << 20;
 
 /// The name of what is seen, with its value.
@@ -57,50 +59,52 @@ pub(crate) async fn show(places: &Places, config: &Config, kit: &str, said: &Val
 }
 
 async fn told(places: &Places, config: &Config, kit: &str, said: &Value) -> Outcome<Value> {
-  let program = config.trusts(kit)?.folder.join("look.py");
-  let failed = |why: io::Error| format!("{}: {why}", program.display());
-  let mut command = process::Command::new(&program);
-  command.current_dir(&places.folder).process_group(0);
-  let Ok(_) = command.stdin(Stdio::piped()).and_then(|it| it.stdout(Stdio::piped())).and_then(|it| it.stderr(Stdio::piped()));
+  let mut command = Command::new(config.trusts(kit)?.folder.join("look.py"));
+  command.current_dir(&places.folder);
+  let name = format!("the look of the kit {kit}");
+  let (printed, wrong) = printed(&name, command, said.to_string(), TIME).await?;
+  serde_json::from_slice(&printed).map_err(|why| match String::from_utf8_lossy(&wrong).trim().lines().last() {
+    Some(last) => format!("{name} failed: {last}"),
+    None => format!("{name} printed no JSON: {why}"),
+  })
+}
+
+/// What the program of a kit writes to its stdout and its stderr once it read `said`. It ends after `most` at the latest, with all that it started.
+async fn printed(name: &str, mut command: Command, said: String, most: Duration) -> Outcome<(Vec<u8>, Vec<u8>)> {
+  let failed = |why: io::Error| format!("{name} failed: {why}");
+  let Ok(_) = command.process_group(0).stdin(Stdio::piped()).and_then(|it| it.stdout(Stdio::piped())).and_then(|it| it.stderr(Stdio::piped()));
   let mut child = command.spawn().map_err(failed)?;
   let group = i32::try_from(child.id()).ok().and_then(Pid::from_raw);
-  let (Some(mut stdin), Some(stdout), Some(stderr)) = (child.stdin.take(), child.stdout.take(), child.stderr.take()) else { return Err(format!("{kit}: its look has no pipe")) };
-  let asks = async move { stdin.write_all(said.to_string()).await.0 };
+  let (Some(mut stdin), Some(stdout), Some(stderr)) = (child.stdin.take(), child.stdout.take(), child.stderr.take()) else { return Err(format!("{name} has no pipe")) };
+  let asks = async move { stdin.write_all(said).await.0 };
   let (mut stdout, mut stderr) = (stdout.take(PRINTS), stderr.take(PRINTS));
   let ends = async {
-    let printed = timeout(TIME, stdout.read_to_end(Vec::new())).await;
+    let printed = timeout(most, stdout.read_to_end(Vec::new())).await;
     // The leader is not reaped yet, so the number is still its own. This ends also what it started, and with that the other two waits.
     (printed, group.map_or(Ok(()), |group| kill_process_group(group, Signal::KILL)))
   };
   // A process that left the group can hold a pipe open, so each wait has a bound of its own.
-  let (_, (printed, ended), wrong) = join!(timeout(TIME, asks), ends, timeout(TIME, stderr.read_to_end(Vec::new())));
+  let (_, (printed, ended), wrong) = join!(timeout(most, asks), ends, timeout(most, stderr.read_to_end(Vec::new())));
   if let Err(why) = ended && !matches!(why, Errno::SRCH | Errno::PERM) {
     return Err(failed(why.into()));
   }
   child.wait().await.map_err(failed)?;
-  let Ok(printed) = printed else { return Err(format!("the look of the kit {kit} took more than {} seconds", TIME.as_secs())) };
+  let Ok(printed) = printed else { return Err(format!("{name} took more than {} seconds", most.as_secs())) };
   printed.0.map_err(failed)?;
   if stdout.limit() == 0 {
-    return Err(format!("the look of the kit {kit} printed more than 1 MB"));
+    return Err(format!("{name} printed more than 1 MB"));
   }
-  let (printed, wrong) = (printed.1, wrong.map_or_default(|read| read.1));
-  serde_json::from_slice(&printed).map_err(|why| match String::from_utf8_lossy(&wrong).trim().lines().last() {
-    Some(last) => format!("the look of the kit {kit} failed: {last}"),
-    None => format!("the look of the kit {kit} printed no JSON: {why}"),
-  })
+  Ok((printed.1, wrong.map_or_default(|read| read.1)))
 }
 
-/// What the program of a kit prints for a word, such as who answers for its models. One that fails says nothing.
-#[expect(clippy::disallowed_methods, reason = "this thread may block, and the program bounds its own time")]
+/// What the program of a kit prints for a word, such as who answers for its models. One that fails says nothing. Its caller stands on a thread
+/// that may block.
 fn asked(home: &Path, kit: &Kit, word: &str, about: &Value) -> Value {
-  let run = || {
-    let mut child = Command::new(kit.folder.join(&kit.program)).arg(word).current_dir(home).stdin(if about.is_null() { Stdio::null() } else { Stdio::piped() }).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
-    if let Some(mut input) = child.stdin.take() {
-      input.write_all(about.to_string().as_bytes()).ok()?;
-    }
-    serde_json::from_slice(&child.wait_with_output().ok()?.stdout).ok()
-  };
-  run().unwrap_or(Value::Null)
+  let mut command = Command::new(kit.folder.join(&kit.program));
+  command.arg(word).current_dir(home);
+  let said = if about.is_null() { String::new() } else { about.to_string() };
+  let got = Runtime::new().map_err(|why| why.to_string()).and_then(|here| here.block_on(printed(&kit.name, command, said, WHO)));
+  got.ok().and_then(|(printed, _)| serde_json::from_slice(&printed).ok()).unwrap_or_default()
 }
 
 /// Who answers for a model now, in words for a person.
