@@ -1,6 +1,6 @@
 # The kit compact: what stays of a past that is too long
 
-Each answer of a model says how long its past is. One that was asked before a cut speaks of the past from before, so `me.stale` names it.
+Each answer of a model says how long its past is. One that was asked before a cut speaks of the past from before, so `me.stale` names it. Ask that before you take any number from an answer: one line above that question took the old size for what stands before the first turn, so less of the work stayed and people read of 300,000 tokens at each reply.
 
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|

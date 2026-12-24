@@ -14,6 +14,7 @@ Load the skill `kits` before the first edit, `kits-scenes` before you play or wr
 - The first agent of a session is the one with no `by` in `getattr(me, "given", {})`, whatever its name. One with `bare` there is told nothing at a start or in a turn.
 - `commands` compares what a verb sends for a person and for an agent: a time in a call is red, so send how long ago. A word with no name goes to the first argument, and the first plain one takes all that is left unless a text or a number stands behind it: a list behind a name goes as `/progress id=wish3 ['a b', 'c']`.
 - What a command gives stands in the past under its first 80 characters. Give it a name by `out.path` in its `made`, as `_ask` in `kits/mcp/agent.py`.
+- A notice that only the agent can act on, such as skills that cost too much, goes to it by `to_inbox()` and never to `@people`: a person read four of them in five minutes and asked what these odd reports are. Tell it once, and again only when it got clearly worse.
 - `say()` of a program tells its words to the agent itself too. To tell others what your verb returns: `send("say", name, "", text)`, as `_decide` in `kits/team/agent.py`.
 - A key of a line to the session has the name that `crates/furb-protocol/src/lib.rs` gives. After a word was changed everywhere, `git grep` each `.get("word")` of a window: `answered` for `answer` failed no check.
 

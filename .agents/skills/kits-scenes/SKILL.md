@@ -19,7 +19,7 @@ With many agents at work a command that needs a place waits 5 to 15 minutes. The
 | Cases on the real program | `FURB=$PWD/target/ready/furb python3 xtask/check/breaks.py folders shrinks bare`, 30 s |
 | `try.py NAME` with one case and no `+` | each case as a command of its own, side by side, and the planted faults once before the landing. One that loads `window.py` runs by `uv run -q` |
 
-- While a landing waits for its turn, build the next step in a copy, `$TMPDIR/w/NAME`: a landing takes the files as they stand at its turn, a half edit too. A case of `breaks.py` plays a copy only from a whole copy of the tree, since it takes the texts beside itself: `FURB_ROOT` at a copy played the kit that had landed. That copy wants a `git init` and a path as short as `/private/tmp/x/t`, or its socket fails. `window.py` with `KIT` at a copy refuses each scenario that the tree has too.
+- Build a next step in a copy, `$TMPDIR/w/NAME`, so that the tree holds no half edit when you land. A landing takes the files as they stand when you call it, and what you write while it waits goes only with another one. A case of `breaks.py` plays a copy only from a whole copy of the tree, since it takes the texts beside itself: `FURB_ROOT` at a copy played the kit that had landed. That copy wants a `git init` and a path as short as `/private/tmp/x/t`, or its socket fails. `window.py` with `KIT` at a copy refuses each scenario that the tree has too.
 
 ## A scene
 
@@ -28,7 +28,7 @@ With many agents at work a command that needs a place waits 5 to 15 minutes. The
 - It plays few kits. For what an agent is told at a look, a start or a compaction, play `breaks.py folders`, `shrinks` and `bare`, which have all of them.
 - A name that you bind on a `Walk` can be one of its own, such as `ran`, `asked`, `said` or `open`: `git grep -n 'self.NAME' -- xtask/check/orders.py`.
 - Name its ask high, such as `ask99`, and give a setting of another kit by hand only when you must.
-- An ask that comes while a reply is open stands in the inbox: give one more reply before you judge what a copy or a compaction keeps. A person who speaks then gets a reply of his own beside it, and the program that you give goes to the last of them.
+- An ask that comes while a reply is open stands in the inbox: give one more reply before you judge what a copy or a compaction keeps. A person who speaks then gets a reply of his own beside it, and the program that you give goes to the last of them. A reply that ran nothing yet is asked anew by his words, so to give a program while a look is under way let an agent speak, by a name without `@`.
 - What a kit does at rest comes after the agent has answered: give a program that ends with `say()`, then `w.step("tick")`. While words of a person wait, nothing rests.
 - One that seeks the open ask, or gives all calls their end, leaves out those whose first word is `@people`: a kit can keep an open call there that is no question.
 - One that gives an ask to an expert of `team`, or to a kit that loads `git`, gives the `bash` that looks where git stands first.
@@ -40,11 +40,12 @@ With many agents at work a command that needs a place waits 5 to 15 minutes. The
 
 - Turn a kit on for each agent by `/config kits.NAME.on yes`: `/kit NAME` gives it to the first one alone, and the others then do nothing and say nothing.
 - A script in place of the model finds a word of `history` also in its own text: take the turns of one name, as `t[0] == "wish1"`. One that raised is asked again for ever, so play a new one once with `wait=4` and `text=1`.
+- The first line of the window names the session by the first message, so who counts how often a message stands there leaves that line out: `w.text().partition("\n")[2]`.
 - An `until` finds its words also in the code of the script, which the window shows while it runs: wait for words that only the result holds.
 - A `try.py` gives its sessions a copy of `text`, `interpreter`, `window` and `kits`, without `*.part`, and never the tree. One with `FURB_ROOT` never sees what a landing does to a running program: start furb by a link to a build and move that link, as `lands()` in `kits/voice/try.py`.
 - A program that waits is played from a kit with an older text of its command first, as `server` in `kits/voice/check.py`.
 - After one `child.stdout.readline()` read the rest by `child.stdout.read()`: `communicate()` loses the lines that came in the same moment as the first.
-- A stand-in of a server ends by itself: `python3` with no argument reads its stdin for ever.
+- A stand-in of a server ends by itself: `python3` with no argument reads its stdin for ever. What holds much, such as a model of 2 GB or a simulator of 11, ends when its try is killed too, where no `finally` runs: give it a pipe as stdin that nobody writes to, and let it end at the end of that, as `leaves` in `kits/voice/fake_hearing.py`. Two models stood here for two hours.
 - What a kit really sent stands in the log of that session: `eye.py words NAME a.py`, the steps, then `sqlite3 -readonly /tmp/furb-eyes/NAME/*/sessions/*/AGENT/log "select row, kind, said from entry"`. The word behind the kind of a call is its author, and null when a hook made it.
 - An opened program draws a question by the widget `call ask` with `named=True`, so a wrap that leaves early for `named` shows nothing.
 

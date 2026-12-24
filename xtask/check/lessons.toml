@@ -158,9 +158,10 @@ held = [
   { law = "After forget() a model is asked with its new past.", case = "xtask/check/orders.py a model is asked with the turns that it had before it forgot" },
   { law = "A model is asked with all that the log holds, also with what stood in a reply that no model answered.", case = "xtask/check/breaks.py unsent" },
   { law = "What was compiled from one interpreter never runs for another one.", at = "crates/furb-agent", line = 'folder.join(&name).with_extension("cwasm")' },
+  { law = "An agent knows the newest text of each memory file, whatever order the looks at them end in.", case = "kits/memory/check.py an older look answers after a newer one, and its texts win" },
+  { law = "A number of an answer that was asked before a compaction is never taken for one of now.", case = "kits/compact/check.py a reply from before a compaction says what stands before the first turn" },
 ]
 gap = [
-  { law = "An agent knows the newest text of each memory file, whatever order the looks at them end in.", see = "xtask/check/orders.py --walk 2714 614, and --walk 2969 612", where = "kits/memory" },
   { law = "The window and `furb say` read the state of an ask from one place.", see = "talk.rs guesses the end of an ask from entries of its own", where = "crates/furb" },
 ]
 
@@ -195,10 +196,10 @@ held = [
   { law = "What was printed leaves with the past.", case = "xtask/check/orders.py what was printed stays for ever" },
   { law = "What one look at many files brings into an agent is bounded.", at = "crates/furb-machine", line = "const ALL: usize = 64 << 20;" },
   { law = "Of a past that is asked for backwards only the rows that go out are built.", at = "crates/furb-log", line = "while long < PART && let Some(row) = rows.next()? {" },
+  { law = "What is asked for the rules of many folders grows with the folders, and not with their square.", case = "kits/memory/check.py each new folder asks for all folders again" },
 ]
 gap = [
   { law = "A job leaves the disk once its end stands in the log.", see = "12 replies leave 12 folders, each with all turns again", where = "crates/furb-machine" },
-  { law = "The memory of 600 folders costs one look, not one for each.", see = "read one file in each of 600 folders: 116 s", where = "kits/memory" },
 ]
 
 [[mistake]]
@@ -575,8 +576,8 @@ what = "read() gives a Text that shows what is asked and holds all, and write() 
 held = [
   { law = "span, grep, defined, replace, edit, undo and what a write shows do what they say.", case = "xtask/check/shows.py" },
   { law = "A Text that is older than its file is refused.", case = "xtask/check/breaks.py older" },
+  { law = "An agent is told when a file that it read was changed by another.", case = "kits/memory/check.py what others changed in its files is not told" },
 ]
-gap = [ { law = "An agent is told when a file that it read was changed by another.", see = "nothing tells it before its write is refused", where = "kits/memory" } ]
 
 [[good]]
 name = "engine-is-the-text"
