@@ -22,7 +22,9 @@ PLANTS = [
   ("the same fault of the clock is told each time", '    if not job["why"]: _wakes(id, f"{id} does', '    _wakes(id, f"{id} does'),
   ("what ran before he went back runs again", 'if job["due"] is None or job["due"] > now: continue', "continue"),
   ("a job of an agent is known to no person", 'if by[:1] != "@": send(', "if False: send("),
-  ("people read the raw words that a def found", "looks at it: {_aim(job)}", "looks at it: {got}"),
+  ("people read the raw words that a def found", "looks at it{_aim(job)}", "looks at it: {got}"),
+  ("a sentence is cut where the row ends", "(?:[.!?](?=\\s|$)|$)", ".{0,90}"),
+  ("half of a long sentence stands there", 'if row and len(row) <= 240 else "."', "if row else '.'"),
   ("a job that is over goes on", 'def _ends(id, job):\n  del _own["jobs"][id]\n', "def _ends(id, job):\n"),
   ("a window hears of no job", "  a = me.jobs = call(", "  if 0: call("),
   ("how a run ended is told to no window", 'job["run"]["end"] = loop().time()', "pass"),
@@ -162,6 +164,11 @@ def told(texts, Walk):
   _rests(w); w.say(""); said.clear()
   w.give(_open(w, "reply")[0], ["def landings():\n  '''What `main` got since the last look.'''\n  return '105 stand, `a1b2c3d..' + 'x' * 900\nawait schedule(off='job1')\nawait schedule(landings, every='3m')\nsay('done')", 100]); w.tick()
   if (got := [one for one in said if "found" in one]) != ["job3 found something, and agent1 looks at it: What main got since the last look."] or "x" * 900 not in str(_read(w, "job3")): return f"of what a def found people read {got}, and the agent {_read(w, 'job3')}"
+  whole = "Read what came in since the last look at the shop,\nput the orders beside each other by the day on which they are due, and say which one is late."
+  for words, wants in (whole + " Leave out the rest.", ": " + whole.replace("\n", " ")), ("look " * 60, "."):
+    _rests(w); w.say(""); said.clear()
+    w.give(_open(w, "reply")[0], [f"for one in [*me.schedule['jobs']]: await schedule(off=one)\nawait schedule({words!r}, every='20m')\nsay('done')", 100]); w.tick()
+    if (got := [one.partition(" begins")[2] for one in said if " begins" in one]) != [wants]: return f"people read {got} of what a job is for, and not {wants!r}"
 
 def _seen(w, of="jobs"):
   """What a window reads of the jobs, or nothing."""

@@ -153,7 +153,7 @@ async def _watch(*_):
 async def _times(id, job):
   try: (job["due"], job["text"]), job["why"] = await _next(job), ""
   except Refused as x:
-    if not job["why"]: _wakes(id, f"{id} does not run now, since its next time is not known. It is asked again every 10 minutes. {x}", f"{id} does not run now, since its next time is not known. It is asked again every 10 minutes: {_aim(job)}")
+    if not job["why"]: _wakes(id, f"{id} does not run now, since its next time is not known. It is asked again every 10 minutes. {x}", f"{id} does not run now, since its next time is not known. It is asked again every 10 minutes{_aim(job)}")
     job["due"], job["why"] = loop().time() + 600, str(x)
 
 def _begins(id, job):
@@ -168,7 +168,7 @@ def _quick(job): return callable(job["what"]) and 0 < job["span"] < 60  # it is 
 def _run(id, job, late):
   if not _quick(job) and (not (old := _tasks_.get(id)) or old.done()): job["run"] = {"at": loop().time(), "end": None, "said": "", "bad": False}
   if callable(job["what"]): start(_runs, id, job, late)
-  else: _wakes(id, f"{id}, {job['form']}{late}{f', by {job['by']}' * bool(job['by'])}: {job['what']}", f"{id} begins{late}: {_aim(job)}")
+  else: _wakes(id, f"{id}, {job['form']}{late}{f', by {job['by']}' * bool(job['by'])}: {job['what']}", f"{id} begins{late}{_aim(job)}")
 
 async def _runs(id, job, late):
   """A def of the agent. One that still runs is not begun again, and the same fault is told once."""
@@ -181,7 +181,7 @@ async def _runs(id, job, late):
   was, job["said"] = job["said"], raised
   job["run"] = dict(at=began, end=loop().time(), said=_first(got) if got else "found nothing", bad=bool(raised))
   _shows()
-  if got and (not raised or raised != was): _wakes(id, f"{id}, {job['form']}{late}: {_named(job['what'])} gave: {shorten(str(got), 9000)}", f"{id} {'failed' if raised else 'found something'}, and {me.name} looks at it: {_aim(job)}")
+  if got and (not raised or raised != was): _wakes(id, f"{id}, {job['form']}{late}: {_named(job['what'])} gave: {shorten(str(got), 9000)}", f"{id} {'failed' if raised else 'found something'}, and {me.name} looks at it{_aim(job)}")
 
 def _wakes(id, text, people):
   """Wake the agent in the room. People read one plain row, and never what a run gave: that is for the agent. A run that it did not read yet says the same, so it stands there once."""
@@ -192,10 +192,11 @@ def _wakes(id, text, people):
   send("say", "", "", people)
 
 def _aim(job):
-  """What a job is for, as one plain row: its words, or the first ones that its def says of itself, else its name."""
+  """What a job is for, as one whole sentence behind a colon: the first of its words, or the first that its def says of itself, else its name. One that is too long for a row is left out, since half of a sentence says nothing."""
   what = job["what"]
-  row = _first((inspect.getdoc(what) or what.__name__.replace("_", " ")) if callable(what) else what).replace("`", "")
-  return row if len(row) <= 90 else row[:90].rsplit(" ", 1)[0] + " …"
+  said = " ".join(((inspect.getdoc(what) or what.__name__.replace("_", " ")) if callable(what) else what).replace("`", "").split("\n\n")[0].split())
+  row = re.match(r".*?(?:[.!?](?=\s|$)|$)", said)[0]
+  return f": {row}" if row and len(row) <= 240 else "."
 
 def _first(said): return next((row.strip()[:200] for row in str(said).split("\n") if row.strip()), "")
 
