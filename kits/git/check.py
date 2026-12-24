@@ -376,6 +376,21 @@ def reads(w):
   w.until("say two"); w.until("send 1 comment"); w.type("s"); w.until("sent 1 comment")
   w.rest(0.5)
   assert any("a.py:2\n> 2\nsay two" in one for one in w.said()), w.said()
+  w.type("\x1b"); w.until("to main +script"); w.rest(0.3)
+  assert not any(one in w.text() for one in ("/changes", "differ from HEAD", "differs from HEAD")), "a look at the changes leaves a row in the talk:\n" + w.text()
+
+def goes_to_file(w):
+  """tab goes to a file whose lines then stand in sight, also at the end and while a comment waits, which makes the foot higher. No row is lost and none is empty."""
+  import re
+  made = "git init -q . && git config user.email a@b && git config user.name a && echo one > a.txt && git add . && git commit -qm first && for n in b c d; do seq -f \"$n %g\" 30 > $n.txt; done; seq -f 'last %g' 5 > e.txt; echo two >> a.txt"
+  assert _shell(made, "", w.room)[0] == 0
+  w.until("to main +script"); w.kill(); w.size, w.raw = (130, 45), b""; w.open(); w.until("to main +script"); w.type("Go\r"); w.until("ready")
+  w.type("/changes\r"); w.until("[+] two"); w.press(*w.find("[+] two")); w.rest(0.2); w.type("\r"); w.until("About a.txt:2"); w.type("why\r"); w.until("send 1 comment")
+  w.type("\t\t"); w.until(r"c 1\b"); w.rest(0.3); rows = w.text().split("\n")
+  head = next(n for n, one in enumerate(rows) if re.search(r"▾ c[.]txt|c[.]txt +[+]30", one) and "▾" in one)
+  assert "+ c 1" in "".join(rows[head:head + 4]) and head < 12, "the file to which he went does not begin at the top:\n" + w.text()
+  w.type("\t\t"); w.until("last 5"); w.rest(0.3)
+  assert all(f"last {n}" in w.text() for n in range(1, 6)) and "d 30" in w.text() and "more row" not in w.text(), "the last file is cut, or empty rows stand below it:\n" + w.text()
 
 def shows_threads(w):
   """What reviewers said stands at its line, also at one that did not change. A comment that GitHub does not take stays."""
@@ -537,5 +552,5 @@ printf '/* the door\n   fn opens in words\n*/\nfn main() {}\nconst A: u8 = 2;\n'
   assert ink("is in it", "is") == ink("is in it", "it") != ink("return 1", "return") == word, f"a text whose beginning the hunk lacks is colored as code, or the code after it as text:\n{w.text()}"
 
 
-WINDOWS = {"keeps_inks": ("say('ready')", keeps_inks), "shows_wide": ("say('ready')", shows_wide), "takes_issues": (_DOOR, takes_issues), "talks_at_lines": ("said = [t for t in history if t[0][:1] == '@' and ' about ' in t[0]]\nif said: say('for the ' + 'lock', about=said[-1][0].split(' about ')[1])\nelse: say('it is ' + 'ready')", talks), "shows_checks": ("n = globals().get('n', 0) + 1\nawait bash('gh pr view > /dev/null')\nsay(f'looked {n}')", shows_checks), "shown_by_agent": ("say('/changes', about='/')\nsay('it is ' + 'open')", shown_by_agent), "shows_branch": ("me.cwd = [t[1] for t in history if t[0][:1] == '@' and t[1][:3] == 'go '][-1].split()[1]\nawait bash('echo x > new')\nawait bash('rm new')\nsay('in the ' + 'side')", shows_branch), "shows_threads": ("say('ready')", shows_threads), "reads_changes": ("say('ready')", reads)}
-WINDOW_PLANTS = {"keeps_inks": ("own.sides.get(name(r), (said, 0))", "(said, 0)"), "shows_wide": ("def two_sides(): return across() - listed() >= 2 * HALF", "def two_sides(): return False"), "takes_issues": ('"# the issues on GitHub", ', ""), "talks_at_lines": ("def there(path): return own.base + path.removeprefix(own.prefix)", "def there(path): return path"), "shows_checks": ("*named, *checked(pull)", "*named"), "shown_by_agent": ('  if me.acting: ask_again(since or "HEAD")', '  if True: ask_again(since or "HEAD")'), "shows_branch": ('{"cwd": agents.get(state("view").agent, {}).get("folder") or "."}', '{"cwd": "."}')}
+WINDOWS = {"goes_to_file": ("say('ready')", goes_to_file), "keeps_inks": ("say('ready')", keeps_inks), "shows_wide": ("say('ready')", shows_wide), "takes_issues": (_DOOR, takes_issues), "talks_at_lines": ("said = [t for t in history if t[0][:1] == '@' and ' about ' in t[0]]\nif said: say('for the ' + 'lock', about=said[-1][0].split(' about ')[1])\nelse: say('it is ' + 'ready')", talks), "shows_checks": ("n = globals().get('n', 0) + 1\nawait bash('gh pr view > /dev/null')\nsay(f'looked {n}')", shows_checks), "shown_by_agent": ("say('/changes', about='/')\nsay('it is ' + 'open')", shown_by_agent), "shows_branch": ("me.cwd = [t[1] for t in history if t[0][:1] == '@' and t[1][:3] == 'go '][-1].split()[1]\nawait bash('echo x > new')\nawait bash('rm new')\nsay('in the ' + 'side')", shows_branch), "shows_threads": ("say('ready')", shows_threads), "reads_changes": ("say('ready')", reads)}
+WINDOW_PLANTS = {"goes_to_file": ("at if own.leaps else own.first", "own.first"), "reads_changes": ('and i.about.startswith("/changes") and not', 'and i.about.startswith("/never") and not'), "keeps_inks": ("own.sides.get(name(r), (said, 0))", "(said, 0)"), "shows_wide": ("def two_sides(): return across() - listed() >= 2 * HALF", "def two_sides(): return False"), "takes_issues": ('"# the issues on GitHub", ', ""), "talks_at_lines": ("def there(path): return own.base + path.removeprefix(own.prefix)", "def there(path): return path"), "shows_checks": ("*named, *checked(pull)", "*named"), "shown_by_agent": ('  if me.acting: ask_again(since or "HEAD")', '  if True: ask_again(since or "HEAD")'), "shows_branch": ('{"cwd": agents.get(state("view").agent, {}).get("folder") or "."}', '{"cwd": "."}')}

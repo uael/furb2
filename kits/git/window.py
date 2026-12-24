@@ -2,7 +2,7 @@
 import difflib, functools, itertools
 PATH, THREADS = ".furb/git/changes.diff", ".furb/git/threads.jsonl"  # as in agent.py
 KEY = json.dumps({"files": [PATH, THREADS]})
-own = types.SimpleNamespace(text=None, rows=[], threads={}, posting=set(), at="", since="HEAD", waits=False, agent="main", fault="", due=0, sent=-999, mates={}, sides={}, kinds={}, was={}, sums={}, laid=(None, [], {}), box=None, boxed="", base="", prefix="", talks=None, stood=None, first=0)
+own = types.SimpleNamespace(text=None, rows=[], threads={}, posting=set(), at="", since="HEAD", waits=False, agent="main", fault="", due=0, sent=-999, mates={}, sides={}, kinds={}, was={}, sums={}, laid=(None, [], {}), box=None, boxed="", base="", prefix="", talks=None, stood=None, first=0, leaps=False)
 view = state("changes", pick=0, shut=[], notes={}, mark=None)
 
 def parsed(diff):
@@ -215,6 +215,12 @@ def talk_at(r):
 @wrap("hides")
 def housekeeping(below, a): return below or a.kind in ("write", "files") and ".furb/git/" in str(a.words[0]) or a.kind == "bash" and str(a.words[0]).startswith(("top=$(git rev-parse --git-dir)", "# the threads of review", "# the issues on GitHub", "# where git stands"))
 
+@wrap("talk")
+def looked_only(below, i, on=False, high=0):
+  """To look at what changed leaves no row in the talk, neither his command nor the count that it gives, since the view shows both. What went wrong stays."""
+  if i.text.startswith("/changes") and getattr(i, "plain", False) or getattr(i, "answers", False) and i.about.startswith("/changes") and not getattr(i, "failed", False): return None
+  return below
+
 def talked(r):
   """What stands below a row: the threads of GitHub, what is said there, and what this person wrote and did not send."""
   notes = [n["text"] for place, n in view.notes.items() if last_line(place) == name(r)]
@@ -273,7 +279,7 @@ LETTERS = {"A": "good", "D": "bad", "R": "accent", "M": "dim"}
 
 def goes_to(path):
   """To the head of a file, wherever it stands."""
-  view.mark, view.pick = None, next((n for n, r in enumerate(seen_rows()) if r[0] == "f" and r[3] == path), view.pick)
+  view.mark, own.leaps, view.pick = None, True, next((n for n, r in enumerate(seen_rows()) if r[0] == "f" and r[3] == path), view.pick)
 
 async def seeks():
   """Any file by a part of its name, also where no list stands beside the page."""
@@ -351,7 +357,7 @@ def whole(room):
   if not rows: return middle(column(text(("Nothing changed.", "bold")), "", text((f"The folder holds what {since()} holds.", "dim"))))
   view.pick = max(0, min(view.pick, len(rows) - 1))
   pull = stands()[1]
-  high = max(3, me.height - 10 - ("title" in pull))  # what the top, the head, the two rows of the foot and the least of middle() leave
+  high = max(3, me.height - 8 - len(key_rows()) - ("title" in pull))  # what the top, the head, the foot and the least of middle() leave
   wide, (lines, line_of) = across() - listed(), laid_out(rows)
   at = line_of[view.pick]
   marked = {name(r) for r in picked(rows)} if view.mark else ()
@@ -363,7 +369,8 @@ def whole(room):
   n, left = min(at + 2, len(lines) - 1), high  # two lines of what follows stay in sight, where there is room
   if sum(map(size, range(at, n + 1))) > high: n = at
   while n >= 0 and (left := left - size(n)) >= 0: n -= 1
-  own.first = max(0, min(max(own.first, n + 1), at))
+  own.first = max(0, min(max(at if own.leaps else own.first, n + 1), at)); own.leaps = False  # a file to which he went begins at the top
+  while own.first and sum(map(size, range(own.first - 1, min(len(lines), own.first + high)))) <= high: own.first -= 1  # and nothing stays empty below the last one
   shown, left, n = [], high, own.first
   while n < len(lines) and left > 0: shown.append(node(n)); left -= size(n); n += 1
   files_, more, less = (sum(r[0] == s for r in own.rows) for s in "f+-")
@@ -387,6 +394,10 @@ def typed(box): return None if panel in dialogs and dialogs[-1] is panel else bo
 @wrap("foot")
 def keys(foot):
   if panel not in dialogs or own.box in dialogs: return foot
+  return column(*[row(text("  "), *line) for line in key_rows()])
+
+def key_rows():
+  """What each key does now, in as many rows as they need: a narrow window shows them on a second one, and a comment that waits adds two."""
   notes, rows = len(view.notes), seen_rows()
   r = rows[view.pick] if view.pick < len(rows) else None
   sort, said = r[0] if r else "", r and talk_at(r)
@@ -394,9 +405,9 @@ def keys(foot):
   lines, wide = [[]], 0
   for k, what in [*does, *[("s", f"send {many(notes, 'comment')}"), ("g", "to GitHub")] * bool(notes), *[("l", "files"), ("tab", "next file")] * (len(own.kinds) > 1), ("]", "next change"), ("t", "review"), ("c", "commit"), ("p", "pull request"), ("r", "refresh"), ("esc", "clear" if view.mark else "close")]:
     size = len(f"{keyed(k)} {what}   ")
-    if lines[-1] and wide + size > me.width - 6: lines.append([]); wide = 0  # a narrow window shows each key on a second line
+    if lines[-1] and wide + size > me.width - 6: lines.append([]); wide = 0
     lines[-1].append(text((keyed(k), ""), (f" {what}   ", "dim"), on=f"changing {k}")); wide += size
-  return column(*[row(text("  "), *line) for line in lines])
+  return lines
 
 def ask_again(since=""):
   own.waits = True
@@ -492,8 +503,8 @@ def panel(key, *x):
       if n is None: notice(f"no change {'below' if key == ']' else 'above'} this one", "dim", 3)
       else: view.mark, view.pick = None, n
     case "l" if own.kinds: return seeks()
-    case "tab": view.pick = next((n for n, one in enumerate(rows) if n > view.pick and one[0] == "f"), 0)
-    case "shift+tab": view.pick = next((n for n in range(view.pick - 1, -1, -1) if rows[n][0] == "f"), 0)
+    case "tab": own.leaps, view.pick = True, next((n for n, one in enumerate(rows) if n > view.pick and one[0] == "f"), 0)
+    case "shift+tab": own.leaps, view.pick = True, next((n for n in range(view.pick - 1, -1, -1) if rows[n][0] == "f"), 0)
     case "enter" | " " if r and r[0] == "f": view.shut = [p for p in view.shut if p != r[3]] if r[3] in view.shut else [*view.shut, r[3]]
     case "enter" if r and r[1]: return noted(picked(rows))
     case "a" | "enter" if r and (key == "a" or r[0] == "d"): return asks(picked(rows))
