@@ -120,7 +120,7 @@ def jumps(frames, may=lambda down: False):
 
 def flashes(frames, keys):
   """The cells that changed and came back with no key between, as (seconds, how many cells, the row where most of them stand)."""
-  made, was = [], {}  # a cell to its value before the last change, and when that was
+  made, was = [], {}  # a cell to each value that it left a moment ago, with when that was
   for a, b in zip(frames, frames[1:]):
     if a.size != b.size: was.clear(); continue
     head = next((y for y, text in enumerate(a.texts) if "writes a program" in text), None)
@@ -132,9 +132,10 @@ def flashes(frames, keys):
       if old is new or old == new: continue
       for x, (one, two) in enumerate(zip(old, new)):
         if one == two or one[0] in SPIN or two[0] in SPIN: continue
-        before, at = was.get((y, x), (None, 0))
-        if before == two and b.at - at < BACK and not any(at <= t <= b.at for t, _ in keys): back[y] += 1
-        if not moved or y > max(moved) + 3: was[y, x] = one, b.at
+        left = [(had, at) for had, at in was.get((y, x), ()) if b.at - at < BACK] + [(one, b.at)]
+        # one that came back over several others was gone for a moment too, unless a key began it, but a light that goes over a word changes its ink alone
+        if any(had == two and (n == len(left) - 2 or any((other[0], other[2]) != (two[0], two[2]) for other, _ in left[n + 1:])) and not any(at - LATE * (n < len(left) - 2) <= t <= b.at for t, _ in keys) for n, (had, at) in enumerate(left[:-1])): back[y] += 1
+        if not moved or y > max(moved) + 3: was[y, x] = left
     if back.total() >= CELLS: y = back.most_common(1)[0][0]; made.append((round(b.at - frames[0].at, 2), back.total(), (b.texts[y].strip() or f"{a.texts[y].strip()} which was empty before and after")[:80]))
   return made
 
@@ -240,5 +241,5 @@ PLANTS = {
   "streams": ("jump", '@wrap("top")\ndef grows(top): return column(top, text("one row more")) if running() and int(me.now * 2) % 2 else top\n'),  # a part above the room that comes and goes
   "resizes": ("jump", 'seen = []\n@wrap("top")\ndef twice(top):\n  if not seen or seen[-1][0] != me.width: seen.append((me.width, me.now))\n  if me.now - seen[-1][1] < 0.15: again(0.05); return column(top, text("one row too many"))\n  return top\n'),
   "wheels": ("late", 'were = []\n@wrap("room")\ndef old(room):\n  were.append((me.now, room)); again(0.02)\n  while len(were) > 1 and were[1][0] <= me.now - 0.15: were.pop(0)\n  return were[0][1]\n'),
-  "hovers": ("flash", '@wrap("foot")\ndef blinks(foot): again(0.05); return foot if int(me.now * 10) % 2 else text("")\n'),
+  "hovers": ("flash", '@wrap("foot")\ndef blinks(foot):\n  again(0.05); n = int(me.now * 20) % 4\n  return text("") if n == 1 else text("something else that stands there for a moment") if n == 2 else foot\n'),
 }

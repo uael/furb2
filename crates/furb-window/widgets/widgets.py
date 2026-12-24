@@ -571,6 +571,13 @@ def strings(code):
   except SyntaxError: return {}
   return {n: s.lineno for s in ast.walk(tree) if isinstance(s, (ast.Constant, ast.JoinedStr)) and getattr(s, "end_lineno", 0) > s.lineno for n in range(s.lineno + 1, s.end_lineno + 1)}
 
+@functools.lru_cache(200)
+def verbs(code):
+  """Each verb that a program calls, with its line. What a string holds is no call: a command that wrote `log.write(` took the change of a later line."""
+  try: tree = ast.parse(code)
+  except SyntaxError: return [(m[1], code.count("\n", 0, m.start()) + 1) for m in re.finditer(r"\b(\w+)\(", code)]
+  return sorted(((s.func.id, s.lineno) for s in ast.walk(tree) if isinstance(s, ast.Call) and isinstance(s.func, ast.Name)), key=lambda one: one[1])
+
 def rolled(rows, hot, says, runs_):
   """The lines of a program that show while it works: all of a short one, else those around what runs, or around the last line that did something."""
   inside = strings("\n".join(rows))
@@ -589,7 +596,7 @@ def coded(a, code, those, bad, shown, whole, key):
   last_ = shown[0] if shown else 1
   for b in sorted(those, key=lambda b: b.row):  # what a def or a task of an earlier program calls names no line: it stands at the line that holds its words, or at the first one that names its verb and has no call yet, or where the program was
     if not b.line:
-      word_, has_ = str(b.words[0] if b.words else "").split("\n")[0][:60], [n for n in range(1, len(rows) + 1) if re.search(rf"\b{re.escape(b.kind)}\(", rows[n - 1])]
+      word_, has_ = str(b.words[0] if b.words else "").split("\n")[0][:60], [n for name, n in verbs(code) if name == b.kind]
       long_ = len(word_) > 3
       b.line = next((n for n in has_ if long_ and word_ in rows[n - 1]), 0) or next((n for n in has_ if not any(c.line == n and c is not b for c in those)), 0) or next((n for n in range(1, len(rows) + 1) if long_ and word_ in rows[n - 1]), 0) or last_
     last_ = b.line
@@ -603,12 +610,15 @@ def coded(a, code, those, bad, shown, whole, key):
     open_ = stands_open(f"{a.agent} {a.name} {n}", here, key)
     runs_, fails = [b for b in here if b.end is None], bad and bad[0] == n
     lasted = max([b.lasted for b in here], default=0)
+    for b in runs_: lit_at.setdefault((b.agent, b.name), me.now)
+    lit_ = bool(runs_) or any(me.now - lit_at.get((b.agent, b.name), 0) < 0.3 for b in here)  # what ends a moment after it showed keeps its ground that long, or the line flashes
+    if lit_ and not runs_: again(0.3)
     lead = [(" " * (wide - 1) + spin() + "  ", "accent aside")] if runs_ else [(" " * (wide - 1) + "✗  ", "bad aside")] if fails else [(f"{n:>{wide}}  ", "faint aside")]
     got = came_of(here[0]) if len(here) == 1 and not (runs_ and here[0].kind == "bash") else [(f"  {len(here) - len(runs_)} of {len(here)}", "dim")] if runs_ and len(here) > 1 else came_of(here[-1]) if here and not runs_ else []
     took = (seconds(int(lasted) if runs_ else lasted)) if lasted >= 1 else ""
     if open_ and len(here) == 1 and here[0].kind == "write" and not here[0].error: got = []  # the change below it says how much
     long_ = [(f"  … +{longs[n]}", "faint", f"whole {key}")] if n in longs and not whole else []
-    made.append(text(*(colored[n - 1] if n <= len(colored) else [[rows[n - 1], ""]]), *long_, lead=lead, right=[*got, (f"{took:>9}", "accent aside" if runs_ else "faint aside")] if here else None, cut=not open_, char=True, fill="live" if runs_ else "", on=f"line {a.agent} {a.name} {n}" if here else ""))
+    made.append(text(*(colored[n - 1] if n <= len(colored) else [[rows[n - 1], ""]]), *long_, lead=lead, right=[*got, (f"{took:>9}", "accent aside" if runs_ else "faint aside")] if here else None, cut=not open_, char=True, fill="live" if lit_ else "", on=f"line {a.agent} {a.name} {n}" if here else ""))
     under = [box(x, edge="none", left=wide + 2) for x in (came(here, rows[n - 1], True, key) if open_ else below_(here) or folds.get(key) and ends_with(here) or ())]
     if runs_ and not open_: tail += under  # what comes and goes while it runs stands at the foot, so no line of the program moves
     else: made += under
@@ -628,11 +638,14 @@ def ends_with(here):
   count, _, _, rows = wrote(here[0])
   return [text([row_, "dim"], cut=True, char=True, on=f"open {here[0].agent} {here[0].name}") for row_ in [r for r in rows if r.strip()][-3:]] if count > 1 else []
 
+lit_at = {}  # a command to when its line first showed that it runs
+began_out = {}  # a command to when its first output came
 def below_(here):
   """What stands under a line that nobody opened: what a command writes while it runs, each of several calls that runs or failed, and what a kit draws of its own."""
   if len(here) == 1:
     b, (count, _, _, rows) = here[0], wrote(here[0]) if here[0].kind == "bash" and here[0].end is None else (0, "", 0, [])
     if b.kind == "ask" and b.end is None and str(b.words[0])[:1] == "@": return []  # its card stands at the input, and its line says who is asked
+    if count and (wait := began_out.setdefault((b.agent, b.name), me.now) + 0.12 - me.now) > 0: again(wait); return []  # what ends at once with its program would push the page up and let it fall
     look = "call " + b.kind if has("call " + b.kind) else "call"
     if brought["widget", look][-1][0] != "furb": return [x for x in [show(look, b, True, False)] if x]
     return [text([rows_, "dim"], cut=True, char=True, on=f"open {b.agent} {b.name}") for rows_ in [r for r in rows if r.strip()][-3:]] if count else []
@@ -1313,6 +1326,7 @@ def standing():
     if said.count(", ") > 1: said = f"waits for {said.count(', ') + 1} agents"  # a row of names is longer than the foot, and the list of agents has them
     return [("  ", ""), (short(said, 40).capitalize(), "dim"), (f" {seconds(int(me.now - at))}" if at else "", "faint")]
   if rank != 3 or says or not (got := ended_now()): return []
+  if any("say" in p["line"] and (p["line"].get("to") or "main") == view.agent for p in state("sent").values()) or items and getattr(items[-1], "mine", False) and me.now - items[-1].at < 5: return []  # his new words are on their way, so nothing is done
   halted_, began, end = got
   if me.now - end < 1: again(1.05 - (me.now - end)); return []  # between two steps of one work nothing runs for a moment
   return [("  ", ""), ("Stopped" if halted_ else "Done", "dim"), (f" {seconds(end - began)}" if end - began >= 1 else "", "faint")]

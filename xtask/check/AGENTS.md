@@ -39,6 +39,7 @@ Load the skill `testing` before you write one, and `design-work` before you chan
 ## A window in a check
 
 - Several at once each have a process of their own. What had the keys has them again after a restart.
+- `until()` also finds a word in the program that says it, while that is written, so the next press meets a page that still moves. Wait for an answer by its place, as `(?m)^ +It is done`.
 - A key of a kit that a scenario makes is one that `git grep -hoE '@key\([^)]*\)' -- crates/furb-window/widgets kits` does not show.
 - `the window ended before '...' came:` over an empty screen: look first whether a build, a clean or a landing took the file of `FURB` away.
 - A play that compares the page before and after holds alone and can fail beside two others, by a fault of the window and not by chance: give it two names more before you believe either.
