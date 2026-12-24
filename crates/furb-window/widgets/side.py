@@ -41,15 +41,16 @@ def gave(agent):
 def card(agent, how):
   rank, sign, at, says = how
   on = agent == view.agent
-  if rank < 3: again(1 - me.now % 1)
+  gone_ = me.now - (at or me.now)
+  if rank < 3: again(1 - me.now % 1 if gone_ < 60 else 60 - gone_ % 60)  # an hour needs no seconds, and each draws the page
   if sign == ("  ", "") and agent in not_looked(): sign = "◆ ", ""
-  time_ = "" if not at else since(me.now - at) + " ago" * (me.now - at >= 60) if rank == 3 else seconds(int(me.now - at)) if me.now - at >= 1 else ""
+  time_ = since(gone_) + " ago" * (rank == 3) if gone_ >= 60 else "now" * bool(at) if rank == 3 else f"{int(gone_)}s" if gone_ >= 1 else ""
   if rank == 1 and at and me.now - at >= no_result.after and (last := show("gave", agent)) is not None and (dry := me.now - max(at, last)) >= no_result.after:
     if breadth() < 40: says, time_ = [("no result", "")], since(dry)  # beside both nothing is left of what it does
     else: time_ = f"no result {since(dry)}"
   if len(says) > 1 and says[0] == ("running ", "dim"): says = says[1:]  # its sign says that it runs
   if rank == 1 and on: first_, *more_ = pieces(says); says = [*shine(first_[0], "dim"), *more_]  # the light goes over what he looks at alone, and work has no color, so what needs him is seen
-  called = short(agent, max(12, breadth() - 24)) if says else agent  # what it does or asks keeps its place beside a long name
+  called = short(agent, max(12, breadth() - 21)) if says else agent  # what it does or asks keeps its place beside a long name
   if says and me.beside: called = called.ljust(over.names)  # what each one does begins in one column
   return box(text((called, "bold" if on else "" if rank < 2 else "dim"), ("  " if says else "", ""), *[(s, look_ or "dim", *on_) for s, look_, *on_ in pieces(says)], lead=(over.deep + sign[0], sign[1]), right=(" " + time_, "faint"), cut=True), edge="none", pad=2, fill="fill" if on else "", on=f"agent {agent}")
 
@@ -182,7 +183,7 @@ def side():
   rows = cards if over.rest else [*shown_, *[None] * bool(rest_)]  # the last row stands for all others
   rows = show("ranks", rows) or rows  # a kit parts them, by rows of its own
   high = max(1, min(len(rows), most - over.rest))
-  over.names = min(max((len(c[0]) + 2 * ((show("kept") or {}).get(c[0], (0,))[0] == 2) for c in cards), default=0), wide - 28)  # of all
+  over.names = min(max((len(c[0]) + 2 * ((show("kept") or {}).get(c[0], (0,))[0] == 2) for c in cards), default=0), wide - 25)  # of all
   over.first = max(0, min(over.first, len(rows) - high))
   under = len(rows) - over.first - high
   busy = sum(how[0] == 1 for _, how in cards)

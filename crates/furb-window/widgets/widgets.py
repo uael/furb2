@@ -112,7 +112,7 @@ def stand(at, skip):
   """Show the room up to an item, without so many rows at its end. What is shown fills the screen as long as the room has as much."""
   last, most = len(items) - 1, usual()
   rows = lambda i: me.laid.get(items[i].key, most)
-  while at > 0 and items[at].key in me.laid and skip >= rows(at): skip -= rows(at); at -= 1  # after a kill no height is known, and a guess would move him
+  while at > 0 and items[at].key in me.laid and skip >= rows(at): skip -= rows(at); at -= 1  # after a kill no height is known
   full, i = 0, at
   while i >= 0 and full - skip < me.height: full += rows(i); i -= 1
   while at < last and (skip < 0 or full < me.height): at += 1; skip += rows(at); full += rows(at)
@@ -178,7 +178,7 @@ def below():
   room = 0
   while where.at is not None and where.at < len(items) - 1 and room < me.height: where.at += 1; room += me.laid.get(items[where.at].key, 4); where.skip += me.laid.get(items[where.at].key, 4)
 
-def usual(): return max(1, round(sum(me.laid.values()) / len(me.laid))) if me.laid else 4  # how tall an item is that was never drawn, by those that were
+def usual(): return max(1, round(sum(me.laid.values()) / len(me.laid))) if me.laid else 4  # how tall one is that was never drawn
 
 def scroll(rows):
   """Move by rows, up when it is above zero."""
@@ -554,7 +554,7 @@ def program(i):
   return block if rests != "shut" or i.key in stacked() else column("", block)
 
 BEFORE = re.compile(r"""\A(?:\s*(?:#[^\n]*(?=\n)|set -- *(?:#[^\n]*)?(?=\n)|set -\w+(?: \w+)?|cd [^\s;&|]+|(?:export\s+)?\w+=(?:"[^"]*"|'[^']*'|[^\s;&|"'$(]*(?=[\s;&|]))(?:\s+\w+=[^\s;&|"'$(]*(?=[\s;&|]))*)(?:\s*(?:&&|;|\n)|[ \t]+(?=[\w./~$])))+\s*""")
-KEPT_IN = re.compile(r"""^\s*(?:export\s+)?\w+=["']?\$\(([^()]*)\)["']?\s*(?:;|&&|\n|$)\s*""")  # a command whose words a name gets is that command
+KEPT_IN = re.compile(r"""^\s*(?:export\s+)?\w+=["']?\$\(([^()]*)\)["']?\s*(?:;|&&|\n|$)\s*""")  # its words go into a name
 @functools.lru_cache(2000)
 def bare(run):
   """A command without what only prepares it: its folder, its options and the names that it sets."""
@@ -671,7 +671,7 @@ def saying(code):
 @lasting
 def fell(a):
   """The fault that ended a program as (line, what it said), or None."""
-  if not (m := re.search(r'^(Traceback \(most recent call last\):\n)?  File "[\w.-]+", line \d+', a.printed, re.M)): return None  # that of a test names a path
+  if not (m := re.search(r'^(Traceback \(most recent call last\):\n)?  File "[\w.-]+", line \d+', a.printed, re.M)): return None
   at = re.findall(rf'File "{a.name}", line (\d+)', a.printed[m.start():])
   line = int(at[-1]) if at else next((b.line for b in sorted(programs.get((a.agent, a.name), []), key=lambda b: -(b.end or 0)) if b.line and (b.error or b.kind == "bash" and b.value and b.value[0])), 0)  # what a call raised names no line of its own
   said = [r for r in a.printed.strip().split("\n") if r.strip() and not re.fullmatch(r"\[it waited .*\]|.{1,400} is bound all the same(: \d+ of|, to what it wrote).*", r.strip())]  # that a command waited for its turn is no reason, and what the model may do next is no fault
@@ -1381,7 +1381,7 @@ def names(so):
   who = [*([m, f"agent, {s.get('model') or 'no model'}", "", "agent"] for m, s in living().items()), *([p["name"][1:], f"{'owner' if p['owner'] else 'guest'}, {'here' if p['here'] else 'away'}", "", "person"] for p in others())]
   if others(): who.append(["everyone", "all who are here, and no agent", "", "person"])
   low = so.lower()
-  def fits(name): rest = iter(name.lower()); return all(sign in rest for sign in low)  # what came for the word before stands there until this one is answered
+  def fits(name): rest = iter(name.lower()); return all(sign in rest for sign in low)  # what came for the word before stands until then
   stands, one = (len(calls), len(running())), asked_paths(so)
   if one.get("of", stands) != stands:  # a call came or ended since, so a file can be new
     if (wait := one["at"] + 2 - me.now) > 0: again(wait)
@@ -1440,7 +1440,7 @@ def every_model():
 
 @complete("/model")
 def models(so):
-  """The models of the kits. With no word yet each name and each pattern, then all whose name has the parts of the word in their order, the best first."""
+  """The models of the kits. With no word yet each name and each pattern, then all whose name has the parts of the word in their order."""
   rows = every_model()
   if listing.asked == so: return listing.got
   low = so.lower()
@@ -2292,9 +2292,19 @@ def formed():
     those = sorted((k for k in those if sought_(k) or group(k) in of and k["key"] == f"{group(k)}.on"), key=lambda k: -of[group(k)])
   return [one for k in those for one in (k, *(rows(k) if k["type"] == "list of tables" else []))]
 
+def edited():
+  """The settings that show, and the one that he edits stays chosen when another window takes a row away: no value goes into another row."""
+  f, those = now.form, formed()
+  if f.edit is None or not those or not (of := getattr(f, "of", None)) or named_by(those[f.pick % len(those)]) == of: return those
+  at = next((i for i, k in enumerate(those) if named_by(k) == of), None)
+  if at is not None: f.pick = at
+  else: notice(f"another window took that row away, so this was not saved: {f.edit}", "warn", 15); f.edit = None
+  return those
+def named_by(k): return [k["key"], toml(k["value"]) if "at" in k else ""]
+
 def settle(name, *x):
   """The keys while the settings are open."""
-  f, those = now.form, formed()
+  f, those = now.form, edited()
   k = those[f.pick % len(those)] if those else None
   if name in ("esc", "ctrl+c") and f.edit is None: now.form, me.dirty = None, bool(kept.pop("form", 1)); dialogs.remove(settle); return
   if f.edit is not None:
@@ -2327,11 +2337,11 @@ def settle(name, *x):
         f.edit = value if isinstance(value, str) else toml(value)
         if k["type"] == "list of tables":  # a row needs what its kit names first and second
           f.edit = f"{{{', '.join(one['key'] + ' = ' + ('' if one['type'] in ('number', 'secret') else '""') for one in k['fields'][:2])}}}"
-        f.caret = f.edit.find('""') + 1 or len(f.edit)
+        f.caret, f.of = f.edit.find('""') + 1 or len(f.edit), named_by(k)
 
 @widget("settings")
 def settings():
-  f, those = now.form, formed()
+  f, those = now.form, edited()
   if not me.config["keys"]: return middle(text(("this session has no settings", "dim")))
   if those: f.pick %= len(those)
   space, high = [1 + k["key"].endswith(".on") for k in those], max(3, me.height - 15 - len(me.config["wrong"]))

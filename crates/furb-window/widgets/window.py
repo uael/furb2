@@ -55,7 +55,7 @@ def spin():
   return SPIN[0]
 LIGHTS = {"think": "opens", "writ": "fills", "wait": "breathes", "send": "breathes", "start": "breathes", "read": "breathes", "load": "breathes"}  # how the light goes over a word that begins so, and over each other one from end to end and back
 def shine(word, look_="ember"):
-  """A word that says what goes on, with a light over it. The window draws the light by itself, thirty times a second, so nothing here runs for it."""
+  """A word that says what goes on, with a light over it. The window draws the light by itself, thirty times a second."""
   again(1 - me.now % 1)
   way = next((way for part, way in LIGHTS.items() if word.lower().startswith(part)), "")
   return [(word, f"{look_} glow" + f"-{way}" * bool(way))]
@@ -647,7 +647,7 @@ me.empty = 0  # how many answers in a row brought nothing older to the view
 
 unended = []  # the calls that run, so that no frame looks at all that ever ran
 def once(f):
-  """What many widgets of one frame ask, worked out at the first question of that frame. With no frame under way it is worked out each time."""
+  """What many widgets of one frame ask, worked out at the first question of that frame. With no frame it is worked out each time."""
   def got():
     if me.frame is None: return f()
     if f not in me.frame: me.frame[f] = f()
@@ -960,7 +960,7 @@ def landed(text, at):
   if sent: del state("sent")[sent]; me.dirty = True
 
 def past(entries, name, before):
-  """A part of the past of a view, from before what is here, all of it at once. A call among them runs only when the session said that it is open."""
+  """A part of the past of a view, from before what is here. A call among them runs only when the session said that it is open."""
   woke, me.wakes = me.wakes, False
   asked, me.asking, known, many = me.asking or not (me.whole or woke), None, {*calls}, len(items)
   if asked: me.past[name] = before  # else it is the last page once more, for what an agent said that began while the link was cut
@@ -1071,7 +1071,7 @@ def line(said):
     case {"waits": now}: waits.update(now)
     case {"halted": now}: halted[:] = now
     case {"agents": dict(now)}:
-      if not me.told: me.told = True; look(agents=True)  # so what comes before the first of them, such as its commands, is here before the model shows
+      if not me.told: me.told = True; look(agents=True)  # so its commands are here before the model shows
       for name, about in now.items():
         if about is None: ends(name)
         else: agents.setdefault(name, State()).update(about); me.anew = me.anew and name != me.opened
