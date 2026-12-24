@@ -742,9 +742,9 @@ def coded(a, code, those, bad, shown, whole, key):
   gap = lambda n: text((f"… {many(n, 'line')}", "faint"), lead=(" " * (wide + 2), "aside"), on=f"whole {key}")
   for n in shown:
     if (gone_ := sum(bool(rows[k - 1].strip()) and k not in inside for k in range(before_ + 1, n))) and not whole: (gone_ > 1 or len(shown) > ROLLS - 3) and made.append(gap(gone_))
-    before_ = n
+    before_, at = n, f"{a.agent} {a.name} {n}"
     here = [b for b in those if b.line == n]
-    open_, wide_ = stands_open(f"{a.agent} {a.name} {n}", here, key), len(rows[n - 1]) > me.width // 2
+    open_ = stands_open(at, here, key)
     runs_, fails = [b for b in here if b.end is None], bad and bad[0] == n
     lasted = max([b.lasted for b in here], default=0)
     for b in runs_: lit_at.setdefault((b.agent, b.name), me.now)
@@ -755,11 +755,11 @@ def coded(a, code, those, bad, shown, whole, key):
     took = (seconds(int(lasted) if runs_ else lasted)) if lasted >= 1 else ""
     beside_ = open_ and len(here) == 1 and here[0].kind == "write" and not here[0].error
     if beside_: got = []  # the change below it says how much
-    beside_ = beside_ and not folds.get(f"{a.agent} {a.name} {n}")  # and what: its text would stand there twice
+    beside_ = beside_ and not folds.get(at)  # and what: its text would stand there twice
     long_ = [(f"  … +{longs[n]}", "faint", f"whole {key}")] if n in longs and not whole else []
-    made.append(text(*([[rows[n - 1], "faint"]] if n > never else colored[n - 1] if n <= len(colored) else [[rows[n - 1], ""]]), *long_, lead=lead, right=[*got, (f" {took:>{8 if me.width >= 90 else 6}}", "accent aside" if runs_ else "faint aside")] if here else None, cut=not open_ or beside_, char=True, fill="live" if lit_ else "", on=f"line {a.agent} {a.name} {n}" if here or wide_ else ""))
-    under = [box(x, edge="none", left=wide + 2) for x in (came(here, rows[n - 1], True, key) if open_ else [] if runs_ else below_(here) or (folds.get(key) or fails) and ends_with(here) or ())]
-    if runs_ and not open_: tail += [["b", {"before": [[f"{n:>{wide}}└ " if not k else " " * (wide + 2), "faint aside"]]}, *nodes([x])] for k, x in enumerate(below_(here))]  # what comes and goes while it runs stands at the foot with the number of its line, so no line of the program moves
+    made.append(text(*([[rows[n - 1], "faint"]] if n > never else colored[n - 1] if n <= len(colored) else [[rows[n - 1], ""]]), *long_, lead=lead, right=[*got, (f" {took:>{8 if me.width >= 90 else 6}}", "accent aside" if runs_ else "faint aside")] if here else None, cut=not open_ or beside_, char=True, fill="live" if lit_ else "", on=f"line {at}" if here or len(rows[n - 1]) + sum(len(p[0]) for p in long_) > (me.width - 2 * edge() - 6 - wide) // (1 if rows[n - 1].isascii() else 2) else ""))  # a line that stands whole has nothing to open
+    under = [box(x, edge="none", left=wide + 2) for x in (came(here, rows[n - 1], True, key) if open_ else [] if runs_ else below_(here, at) or (folds.get(key) or fails) and ends_with(here, at) or ())]
+    if runs_ and not open_: tail += [["b", {"before": [[f"{n:>{wide}}└ " if not k else " " * (wide + 2), "faint aside"]]}, *nodes([x])] for k, x in enumerate(below_(here, at))]  # what comes and goes while it runs stands at the foot with the number of its line, so no line of the program moves
     else: made += under
     if fails and not any(b.error for b in here) and not (under and here[0].kind == "bash" and here[0].value and str(bad[1]).strip() in plain(str(here[0].value[1]))): made.append(text((bad[1], "bad"), lead=(" " * (wide + 2), "aside"), most=6))
   rest = sum(bool(r.strip()) and k not in inside for k, r in enumerate(rows[before_:], before_ + 1))
@@ -777,11 +777,11 @@ def stands_open(which, here, key):
   """Whether what came of a line stands under it: a change does once a person opens its program, and all else at a press."""
   return folds.get(which, bool(folds.get(key)) and any(b.kind == "write" and b.end is not None and not b.error for b in here))
 
-def ends_with(here):
+def ends_with(here, at):
   """The last rows of a command that ended, under its line in a program that he opened. One row alone stands at the right of its line."""
   if len(here) != 1 or here[0].kind != "bash" or here[0].end is None: return []
   count, _, _, rows = wrote(here[0])
-  return [text([row_, "dim"], cut=True, char=True, on=f"open {here[0].agent} {here[0].name}") for row_ in [r for r in rows if r.strip()][-3:]] if count > 1 else []
+  return [text([row_, "dim"], cut=True, char=True, on=f"line {at}") for row_ in [r for r in rows if r.strip()][-3:]] if count > 1 else []
 
 def overdue(a):
   """What a command that runs longer than its agent expected says: how long the same one took before, and how long this one may take. With none before, half of its limit is what was expected."""
@@ -794,7 +794,7 @@ def overdue(a):
 
 lit_at = {}  # a command to when its line first showed that it runs
 began_out = {}  # a command to when its first output came
-def below_(here):
+def below_(here, at):
   """What stands under a line that nobody opened: what a running command writes, several calls that run or failed, and what a kit draws."""
   if len(here) == 1:
     b, (count, _, _, rows) = here[0], wrote(here[0]) if here[0].kind == "bash" and here[0].end is None else (0, "", 0, [])
@@ -802,9 +802,9 @@ def below_(here):
     if count and (wait := began_out.setdefault((b.agent, b.name), me.now) + 0.12 - me.now) > 0: again(wait); return []  # what ends at once with its program would push the page up and let it fall
     look = "call " + b.kind if has("call " + b.kind) else "call"
     if any(kit != "furb" and not wraps for kit, _, _, _, wraps in brought["widget", look]): return [x for x in [show(look, b, True, False)] if x]
-    return [text([rows_, "dim"], cut=True, char=True, on=f"open {b.agent} {b.name}") for rows_ in [r for r in rows if r.strip()][-3:]] if count else []
+    return [text([rows_, "dim"], cut=True, char=True, on=f"line {at}") for rows_ in [r for r in rows if r.strip()][-3:]] if count else []
   those = [b for b in here if b.end is None] + [b for b in here if b.error and b.error != "stopped"]
-  made = [text(*called(b), lead=sign(b), right=came_of(b) + [(f"{(after(b) or [''])[0]:>9}", "faint")], cut=True, char=True, on=f"open {b.agent} {b.name}") for b in those[-5:]]
+  made = [text(*called(b), lead=sign(b), right=came_of(b) + [(f"{(after(b) or [''])[0]:>9}", "faint")], cut=True, char=True, on=f"line {at} {b.name}") for b in those[-5:]]
   return [text((f"… {len(those) - 5} more", "faint"))] * (len(those) > 5) + made
 
 HOOK = [("└ ", "faint aside")]
@@ -820,6 +820,7 @@ def came(here, line, whole, key):
   for b in rest[:most]:
     named = len(rest) == 1 or b.kind != "bash" and str(b.words[0] if b.words else "") in line
     made.append(show("call " + b.kind if has("call " + b.kind) else "call", b, named, whole))
+    if b.kind == "bash" and not named and folds.get(f"{b.agent} {b.name}") and wrote(b)[0] > 1: made.append(box(ran(b, True, True), edge="none", left=2))
   if most < len(rest): made.append(text((f"… {len(rest) - most} more", "faint"), lead="  ", on=f"whole {key}"))
   return [m for m in made if m]
 
@@ -1032,9 +1033,9 @@ def ran(a, named=False, whole=False):
     open_ = folds.get(f"{a.agent} {a.name}")
     most = ROWS if whole or open_ else 3
     head = f"… {all_ - most} lines above" if all_ > most else "show less" if open_ and all_ > 3 else ""
-    return column(text(*code, [head or rows[0], "faint" if head else "dim"], lead=sign(a) if a.end is not None else HOOK, cut=True, char=True, on=f"open {a.agent} {a.name}" if head else ""),
+    return column(text(*code, [head or rows[0], "faint" if head else "dim"], lead=sign(a) if a.end is not None else HOOK, cut=True, char=True, on=f"open {a.agent} {a.name}" if head and (open_ or not whole) else ""),
       text(["\n".join(rows[-most:] if head else rows[1:]), "dim"], lead=("  ", "aside"), char=True, cut=False, most=most + 1, tail=True) if len(rows) > 1 else None)
-  return text(*label(a), ("   " if last or code else "", ""), *code, [short(last, max(100, me.width)), "dim"], lead=sign(a), right=after(a, named), cut=not whole, on=f"open {a.agent} {a.name}")
+  return text(*label(a), ("   " if last or code else "", ""), *code, [short(last, max(100, me.width)), "dim"], lead=sign(a), right=after(a, named), cut=not whole, on=f"open {a.agent} {a.name}" if count > 1 or not whole else "")
 
 seen_diffs, seen_amounts = {}, {}
 
@@ -1938,8 +1939,9 @@ def item_of(which):
   return next((i.key for i in items if i.sort == "program" and i.call.agent == agent and (i.call.name == name or any(b.name == name for b in programs.get((agent, i.call.name), [])))), "")
 @click("open", "line")
 def _(which):
-  key = item_of(which)
-  folds[which] = not (stands_open(which, calls_at(which), key) if which.count(" ") == 2 else folds.get(which))
+  key, (agent, name, *line) = item_of(which), which.split(" ")
+  if line[1:]: folds[f"{agent} {name} {line[0]}"] = folds[f"{agent} {line[1]}"] = True  # one of several calls of a line
+  else: folds[which] = not (stands_open(which, calls_at(which), key) if line else folds.get(which))
   hold(key)
 @click("more")
 def _(key): folds[key] = not folds.get(key); hold(key)
@@ -1992,16 +1994,16 @@ def _(which):
 
 def calls_at(which):
   agent, name, *line = which.split(" ")
-  return [a for a in programs.get((agent, name), []) if a.line == int(line[0])] if line else [calls[agent, name]]
+  return [a for a in programs.get((agent, name), []) if a.line == int(line[0]) and a.name in (line[1:] or [a.name])] if line else [calls[agent, name]]
 
 def when(at): return time.strftime("%H:%M:%S", time.localtime(at + me.offset))
 
 @tip("line", "open")
 def _(which):
-  if not (those := calls_at(which)): return [("it called nothing", ""), ("   click to show all of the line", "faint")]
+  if not (those := calls_at(which)): return [("click to show one row of the line" if folds.get(which) else "click to show all of the line", "faint")]
   one = those[0]
   came = plain(str(one.error)) if one.error else "" if one.end is None else f"exit {one.value[0]}  {wrote(one)[1]}".removeprefix("exit 0  ") if one.kind == "bash" and one.value else told_value(one.value, 160) if one.value is not None and one.kind not in ("read", "write", "files") else ""
-  first = str(calls[one.agent, which.split(" ")[1]].value[0]).split("\n")[one.line - 1].strip() if which.count(" ") == 2 else str(one.words[0])
+  first = str(calls[one.agent, which.split(" ")[1]].value[0]).split("\n")[one.line - 1].strip() if which.count(" ") > 1 else str(one.words[0])
   return [(f"{when(one.at)}  ", "dim"), (seconds(max(a.lasted for a in those)), "dim"), (f"  {short(' '.join(came.split()), 200)}" if came else "", "bad" if one.error else ""), (f"  {short(first, 400)}", "dim" if came else "")]
 @tip("fold")
 def _(which):

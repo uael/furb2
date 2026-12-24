@@ -157,7 +157,7 @@ def context(wide):
   counts = f"{thousands(used)} of {thousands(window)}" if window and used else "limit unknown" * bool(used)
   sums = [text(("Context", "dim"), (" ▾" if fills.open else " ▸", "faint"), right=says, cut=True, on="context"), text(*(bar(wide, used, window, holds) if window or not used else [("━" * wide, "line")]), cut=True, on="context"),
     text((f"{spent(view.agent)} by {view.agent}" if me.beside and spent(view.agent) and spent() != spent(view.agent) else spent(view.agent), "dim"), (f"   {'all' if me.beside else 'all agents'} {spent()}" if spent() != spent(view.agent) and (me.beside or not fills.open) else "", "faint"), right=("  " + counts if (fills.open and not me.beside) or not spent() else "", "faint"), cut=True, on="context")]
-  if rows and not me.beside: return box(column(*sums, *rows[:-1]), edge="none")  # it hangs from the top row, so the sum stands where the hand is
+  if rows and not me.beside: return box(column(*sums, *rows[:-1]), edge="none")  # the sum stands where the hand is
   return box(column(*rows, *sums), edge="none")  # its rows are counted by tall()
 
 def tall(node): return len(node[2][2])  # of a box around a column alone: a bare column gives the length of its last row, and what stands below in the side is cut

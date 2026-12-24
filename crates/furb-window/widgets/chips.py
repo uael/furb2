@@ -126,7 +126,7 @@ def does(one):
   """What a press on a chip of the draft does."""
   kind, what = chips.held[one[2]]
   if kind == "paste": back_as_text(*one)
-  elif kind == "skill": chips.held = {k: v for k, v in chips.held.items() if k != one[2]}; put_in(*one[:2], "$")  # the list opens, to choose another
+  elif kind == "skill": chips.held = {k: v for k, v in chips.held.items() if k != one[2]}; put_in(*one[:2], "$")  # its list opens
   else: do("open", what)
 
 @on("caret")
