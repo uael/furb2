@@ -30,6 +30,18 @@ pub(crate) fn now() -> f64 {
   SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |since| since.as_secs_f64())
 }
 
+/// With more work than cores 30 ms of work took 240 ms, and 30 ms once the thread had this class.
+#[cfg(target_os = "macos")]
+#[expect(unsafe_code, reason = "no safe call gives a thread its class")]
+pub(crate) fn goes_first() {
+  // SAFETY: it takes two numbers and no pointer, and changes nothing but the turn of the thread that calls it.
+  let _refused = unsafe { libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_USER_INITIATED, 0) };
+}
+
+/// Linux lets nobody take a better turn who has no right to it.
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn goes_first() {}
+
 pub(crate) fn held(path: &Path) -> io::Result<Option<File>> {
   let file = fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(path)?;
   match file.try_lock() {

@@ -142,6 +142,7 @@ impl Here {
   /// Open the window on this session, or on one of another machine. Its folder here then holds what the window keeps, and no log.
   #[expect(clippy::disallowed_methods, reason = "the window starts the program and waits for it, or this process becomes the furb of before")]
   fn open(mut self, far: Option<&Far>, agent: Option<&str>) -> Result<()> {
+    furb_machine::goes_first();
     let name = far.map(Far::name);
     let trial = env::var_os(furb_window::TRIAL).map(PathBuf::from);
     // A person went back from this furb, and its window can be what is broken.
@@ -188,6 +189,10 @@ fn fits(here: &Here) -> Result<()> {
 
 fn serve(here: &Here, comes: Comes) -> Result<()> {
   let site = &here.site;
+  // Nobody waits for a trial.
+  if matches!(comes, Comes::Itself | Comes::Back(_)) {
+    furb_machine::goes_first();
+  }
   // A daemon that became this one left it the supervisors of what runs.
   job::reap().map_err(Fault::at(&site.session))?;
   // Each command, reply and write that is under way waits in a thread of this pool. At its usual bound of 256 the daemon heard nobody any more.
@@ -515,7 +520,10 @@ impl Alone {
       Self::Take { at, serve: Serve::Serve(Served { folder, run }) } => serve(&Here::new(&folder, run.as_deref())?, Comes::Take(&at)),
       Self::Fits { serve: Serve::Serve(Served { folder, run }) } => fits(&Here::find(&folder, run.as_deref())?),
       Self::Back { program, root, serve: Serve::Serve(Served { folder, run }) } => serve(&Here::on(&folder, run.as_deref(), root)?.made()?, Comes::Back(&program)),
-      Self::Socket { person } => far::socket(person.as_deref()),
+      Self::Socket { person } => {
+        furb_machine::goes_first();
+        far::socket(person.as_deref())
+      },
       Self::Keep { folder } => Runtime::new().map_err(Fault::at(&folder))?.block_on(job::keep(&folder)).map_err(Fault::at(&folder)),
       Self::Compile { folder, target } => furb_agent::compile(&folder, &target),
     }

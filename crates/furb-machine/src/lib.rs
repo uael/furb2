@@ -51,6 +51,10 @@ pub fn homed(home: &Path, text: &str) -> String { base::homed(home, text) }
 /// The seconds since 1970.
 pub fn now() -> f64 { base::now() }
 
+/// Gives the thread that calls it its turn before the other work of the machine, for one on which a person waits. What it starts and each other
+/// thread keep the usual turn. A system that knows no such thing leaves all as it was.
+pub fn goes_first() { base::goes_first() }
+
 /// Takes the lock of the file at `path`, which is made when it is missing. It gives nothing while another process holds it.
 ///
 /// The lock ends with the last copy of the file that this gives, so also with each process that got one.
