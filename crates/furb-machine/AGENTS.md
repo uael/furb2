@@ -24,7 +24,8 @@ an agent often looks at several things in one command, and a `grep` that finds n
 
 Each agent has a scratch folder of its own, `tmp` beside its log, which its commands get as `TMPDIR` (90). Agents name a folder there by
 their ask, such as `ask8`, so two of them met in the one of the machine, and would in one of the session (55). It stays over
-a restart and goes with the agent. A program that answers for a model keeps the folder of the machine, where it may keep what outlives an agent (80).
+a restart and goes with the agent. `read()`, `write()`, `files()` and `me.cwd` take a path that begins with `$TMPDIR/` as a command does (88): an agent
+asked a command for that folder first and wrote 70 letters for each path. A program that answers for a model keeps the folder of the machine, where it may keep what outlives an agent (80).
 
 A stop is an entry before it is done. A call that was told to stop stays open until its job has ended, and a job that has no folder yet never
 starts, since only the loop of the session starts one, after it read that no stop stands. The log is the truth of a stop, and the mark in
@@ -58,7 +59,7 @@ A disk that is full, a folder that is gone, a client that is stuck and a pipe ea
 | A supervisor with no room for the end of its command | It waits for room | 85. Bytes reserved for each job (60): a file more for each command |
 | The folders of jobs that ended | They go once the log holds their end, but the last 64 of commands and the last 4 of replies. One of which a part still runs stays until it ends | 85, by count: a person finds what went wrong, and an agent the whole of an output that was cut. All kept (0): replies held 64 of the 118 MB of one session. A cut output kept for ever (40): each can hold 1 GB. None kept (30): nobody finds a fault afterwards |
 | The folder of a session that was moved or replaced | Its daemon ends, and the next open serves what stands there | 88. To write its open log out again (40): two logs then say that they are the session |
-| A client that does not read | Past 1 MiB unread, none of its lines is heard until it reads, so what it asks for waits on its own side | 88. No bound (5): one stuck client took 1 GB. To cut its link (60): it only looks away, and asks again |
+| A client that does not read | Past 1 MiB unread it is told nothing more until it reads, and what it says is heard all the same | 88. No bound (5): one stuck client took 1 GB. To hear nothing of it (0): the words of a person stood for eleven minutes behind what his busy window had not read. To cut its link (60): it only looks away, and asks again |
 | A path that is no regular file | Refused by name | 90. A time limit for each read (50): the thread of a pipe never comes back |
 | A line that asks for nothing known | Refused with the names of its fields. An unknown field beside a known event costs nothing | 88. Silence (10): the person believes that it went |
 | Who may read what furb keeps | `sessions` has the mode 0700 | 90. The whole home (55): FURB_HOME can name a folder of the person |

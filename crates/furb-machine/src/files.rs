@@ -49,6 +49,8 @@ pub struct Places {
   pub furb: PathBuf,
   /// The folder that furb keeps for the person, with his kits, for a path that begins with `$FURB_HOME/`, whether that variable is set or not.
   pub kept: PathBuf,
+  /// The scratch folder of the agent that asks, which its commands get as `$TMPDIR`, for a path that begins so. A person has none.
+  pub own: Option<PathBuf>,
 }
 
 /// Which files an agent looks for.

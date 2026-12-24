@@ -20,7 +20,7 @@ fn a_kit_of_the_build_goes_only_when_it_alone_is_gone() {
   kit(&root, "a");
   kit(&root, "b");
   let shipped = Shipped { root: root.clone(), home: top.join("home"), mine: top.join("mine.toml"), own: top.join("own/furb.toml") };
-  let places = Places { folder: top.join("work"), home: top.clone(), furb: root.clone(), kept: top.join("home") };
+  let places = Places { folder: top.join("work"), home: top.clone(), furb: root.clone(), kept: top.join("home"), own: None };
   let none = Known::new();
   let stand = |config: &Config| ["a", "b"].map(|name| config.kit(name).is_some());
 

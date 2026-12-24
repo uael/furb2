@@ -4,7 +4,7 @@ use crate::{Fault, Result, build, call::{self, Call, Forgets}, client::{CALL, Ne
 use furb_agent::{Interpreter, Said, Sandbox, Stopped};
 use furb_config::{Known, Run, TRUST, Texts, Wish, event, near};
 use furb_log::{Damage, Event, Log, Memory, Open, PAGE, Rest, STOP, Step, kind};
-use furb_machine::{files::{self, Basis, Got, Outcome, Wanted, digest}, job::{self, Spec}};
+use furb_machine::{files::{self, Basis, Got, Outcome, Places, Wanted, digest}, job::{self, Spec}};
 use furb_protocol::{BY, MAIN, May};
 use serde::{Deserialize, Serialize, de::IgnoredAny};
 use serde_json::{Map, Value, json, value::RawValue};
@@ -96,6 +96,8 @@ pub(crate) struct Session {
   pub(crate) also: String,
   pub(crate) log: Log,
   pub(crate) home: Rc<Home>,
+  /// Where its paths begin: as for all in this folder, with a scratch folder of its own.
+  places: Arc<Places>,
   /// The key of its first event, by which who asked for it finds it again, and the row of that event once it is kept.
   pub(crate) made: String,
   pub(crate) born: Option<i64>,
@@ -286,9 +288,10 @@ impl Session {
   pub(crate) fn new(name: &str, folder: PathBuf, log: Log, home: Rc<Home>) -> Result<Self> {
     let (life, (row, at)) = (log.life()?, log.last()?);
     let (id, names): (Rc<str>, _) = (name.into(), names::all(&log)?);
+    let places = Arc::new(Places { own: Some(folder.join(SCRATCH)), ..(*home.places).clone() });
     let mut session = Self {
       also: also(name), name: Rc::clone(&id), id, names, known: known(&log)?, works: News::new(log.works()?), commands: 1, writes: BTreeMap::new(), news: 1,
-      born: log.place(&life.made, |row, _| row)?, log, home, held: Held::new(folder.join("log")), folder, row, at, streams: BTreeMap::new(),
+      born: log.place(&life.made, |row, _| row)?, log, home, places, held: Held::new(folder.join("log")), folder, row, at, streams: BTreeMap::new(),
       made: life.made, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, asleep: None, last: None, halted: None, way: None, open: BTreeMap::new(), wants: Vec::new(), steps: Vec::new(), late: None, synced: row, saves: false, life: None, queue: VecDeque::new(), cuts: 0, judged: 0, asked: Vec::new(),
     };
     session.asleep = session.log.rests()?;
@@ -1226,7 +1229,7 @@ impl Session {
     let Open { name: call, said, state, .. } = open;
     let (asked, stopped) = (Call::of(&said), state.as_deref() == Some(STOP));
     self.open.insert(call.clone(), said);
-    let (home, places) = (Rc::clone(&self.home), Arc::clone(&self.home.places));
+    let (home, places) = (Rc::clone(&self.home), Arc::clone(&self.places));
     let want = match asked {
       Err(why) => return self.end(&call, Err(why)),
       // The log is the truth of a stop, and the mark in the folder is only its trace, which a kill can keep from being written.
@@ -1533,7 +1536,7 @@ impl Session {
 
   /// A change of a file. It replaces the text that it was made from and no other, whoever else writes there at that moment.
   fn plan(&mut self, call: String, new: call::Write, state: Option<String>) -> Result<Task> {
-    let real = self.home.places.real(&new.cwd, &new.path);
+    let real = self.places.real(&new.cwd, &new.path);
     let (basis, was) = match (state.map(|state| serde_json::from_str(&state)).transpose()?, new.base.clone()) {
       (Some(Written::Planned(path, before, after)), _) => (Basis::Seen(before.clone()), Some((path, before, after, self.mark(&call)))),
       (Some(Written::Stopped { stop: (path, before, after) }), _) => {

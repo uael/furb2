@@ -34,7 +34,7 @@ impl<F: Future<Output = Came>> Room<F> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     fs::create_dir_all(folder.join("w")).unwrap();
     replace(&folder.join("w/a.txt"), b"one line\n").unwrap();
-    let places = Places { folder: folder.join("w"), home: folder.to_path_buf(), furb: root.clone(), kept: folder.join("h") };
+    let places = Places { folder: folder.join("w"), home: folder.to_path_buf(), furb: root.clone(), kept: folder.join("h"), own: None };
     let shipped = Shipped { root, home: folder.join("h"), mine: folder.join("h/furb.toml"), own: folder.join("s/furb.toml") };
     let host = Host::new(folder.join("s"), places, shipped, interpreter).unwrap();
     let socket = folder.join("s/socket");
