@@ -53,6 +53,7 @@ PLANTS = [
   ("what reads words given to it goes to another machine", "if not stdin and settings", "if settings"),
   ("each heavy command goes to another machine", 're.search(settings["elsewhere_for"], command) else ""', 'True else ""'),
   ("a heavy command waits for no place", 'or not re.search(settings["heavy"], words[0]): return', "or True: return"),
+  ("a wait is named by the program that waits for a place", "b.kit, b.command = True, a.kit, command", "b.kit = True, a.kit"),
   ("nobody reads who else changes the file", "; start(_meets, path)", ""),
   ("whose edit a landing took hears nothing", 'got.get("took", {})', "{}"),
   ("what one that its limit ended wrote is lost", "return [code, re.sub(", "return (None, 'late') if code == 124 else [code, re.sub("),
@@ -163,6 +164,7 @@ def waits(texts, Walk):
   w = _w(texts, Walk); _does(w, "print('got', (await bash('cargo test', stdin='in', timeout=90)).code)"); [n] = _open(w, "bash")
   command, stdin, timeout, *_ = w.open[n][2]
   if "heavy 90 4" not in command or json.loads(stdin) != {"command": "cargo test", "stdin": "in"} or timeout < 3600: return f"it runs {w.open[n][2]}"
+  if (named := getattr(w.furb.calls[n], "command", "")) != "cargo test": return f"a wait for it is named {named!r}"
   w.give(n, [0, "ok"])
   if "got 0" not in _all(w): return "what it gave is lost"
   w.say(""); _does(w, "got = await bash('cargo test', timeout=90, ok=None); print('it gave', got.code, got[:5])"); [n] = _open(w, "bash"); w.give(n, [124, "began\n\n[ended after 90 s, its timeout]\n[it waited 11 s for a place]\n"])

@@ -14,6 +14,7 @@ PLANTS = [
   ("a program that sleeps for hours is no wait", "if on or any(not one[2].cancelled() for one in loop().timers)", "if on"),
   ("a command of minutes holds the work", "  a.by.unread = a.by.now = True\n", "  pass\n"),
   ("a command of a kit is told", "a.kit not in kits and ", ""),
+  ("a command is named by the program that a kit put before it", 'getattr(a, "command", a.what[1][0]))[:100]', "a.what[1][0])[:100]"),
   ("a command with a timeout of its own holds the work", "a.kit not in kits and ", "a.what[1][2] == 600 and a.kit not in kits and "),
   ("a tail that holds back the output is not named", "if held else", "if 0 else"),
   ("a command that no program awaits is told", 'a.by.state == "works" and ', ""),
@@ -49,6 +50,8 @@ def looks(texts, Walk):
   if "`| tail` holds it back" not in str([a[2] for a in play("print(await bash('npm test 2>&1 | tail -80'))", "")[0].open.values() if a[0] == "reply"]): return "nobody says why nothing is seen of a command behind a tail"
   w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["pass", 100])
   if (at := w.clock) is not None and at - w.now < 600: return f"after pass it is asked again in {at - w.now} s"
+  w, _ = play("a = bash('TEAM_WHO=x heavy'); a.command = 'npm test'; print(await a)")
+  if "goes on: npm test\\n" not in (said := str([a[2] for a in w.open.values() if a[0] == "reply"])): return f"a command that a kit runs in a way of its own is named {said[-400:]}"
   for program in "await checks()", "bash('npm test')":
     if (at := play(program)[1]) is not None: return f"{program} is looked at after {at} s"
 

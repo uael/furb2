@@ -195,7 +195,7 @@ def _watches(kind, *words):
   command, stdin, timeout, cwd, *rest = words
   away = settings["elsewhere"] if not stdin and settings["elsewhere_for"] and re.search(settings["elsewhere_for"], command) else ""  # what reads words given to it stays here
   b = a.space.run(call, "bash", f"TEAM_WHO={_shlex.quote(me.name)} python3 -B {_shlex.quote(settings['folder'] + '/team.py')} heavy {timeout} {settings['places']}", json.dumps({"command": command, "stdin": stdin} | ({"there": away} if away else {})), timeout + 7200, cwd, *rest)
-  a.teamed, b.kit = True, a.kit
+  a.teamed, b.kit, b.command = True, a.kit, command  # what a wait is named by. Its `what` stays, since the guard walls the call that it finds by that
   del calls[a.id]; send("stop", a.id)
   b.add_done_callback(lambda _: a.done() or (a.cancel() if b.cancelled() else finish(a, *_gave(b))))
   def cancel(msg=None): b.cancel(msg); return Call.cancel(a, msg)

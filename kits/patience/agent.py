@@ -13,6 +13,8 @@ def _next():
     if settings["look"] > 0 and a.what[0] == "bash" and a.kit not in kits and not hasattr(a, "seen") and _awaited(a): found.append((a.since + 60 * settings["look"], a.by.id, a))
   return min(found, key=lambda one: one[0], default=None)
 
+def _runs(a): return str(getattr(a, "command", a.what[1][0]))[:100]  # a kit that runs it in a way of its own says which command it is
+
 def _awaited(a): return a.id in calls and a.by and not a.by.who and a.by.state == "works" and getattr(a.by, "asked", 0) <= a.since
 
 @on("created", "kit", "call", "done", "stop")
@@ -28,7 +30,7 @@ async def _watch(*_):
       a.seen = start(_shows_long, a)
       continue
     p, now = asks[due[1]], loop().time()
-    runs = [f"{x.id} ({(now - x.since) / 60:.0f} min{': ' + str(x.what[1][0])[:100] if hasattr(x, 'what') and x.what[1] else ''})" for x in (calls | running).values() if x.by is p]
+    runs = [f"{x.id} ({(now - x.since) / 60:.0f} min{': ' + _runs(x) if hasattr(x, 'what') and x.what[1] else ''})" for x in (calls | running).values() if x.by is p]
     to_inbox("patience", f"{p.id} has waited {(now - p.asked) / 60:.0f} minutes on {', '.join(runs)}. Is that right? Do now what needs none of it, stop what will not come, or write pass to wait on.")
     p.unread, p.now, p.asked = True, True, now
     return
@@ -37,8 +39,8 @@ async def _shows_long(a):
   """A test of four minutes held the work where others read and wrote on meanwhile: its agent gets one turn with what it wrote so far."""
   wrote = (await a.so_far()).strip()
   if not _awaited(a): return
-  held = re.search(r"\|\s*(tail|sort|wc)\b[^|;&]*$", str(a.what[1][0]))  # a run lost 900 s so, with a turn every four minutes that had nothing to show
-  to_inbox("patience", f"{a.id} runs for {round((loop().time() - a.since) / 60)} min and goes on: {str(a.what[1][0])[:100]}\n" + (f"Its last lines:\n{wrote[-600:]}" if wrote else "It wrote nothing yet.") + (f" What it writes shows only at its end, since `| {held[1]}` holds it back: to follow it, stop it and run it without that, with show=span(-80)." if held else "") + "\nDo now what needs none of it, stop it when it will not end, or write pass to wait on.")
+  held = re.search(r"\|\s*(tail|sort|wc)\b[^|;&]*$", str(getattr(a, "command", a.what[1][0])))  # a run lost 900 s so, with a turn every four minutes that had nothing to show
+  to_inbox("patience", f"{a.id} runs for {round((loop().time() - a.since) / 60)} min and goes on: {_runs(a)}\n" + (f"Its last lines:\n{wrote[-600:]}" if wrote else "It wrote nothing yet.") + (f" What it writes shows only at its end, since `| {held[1]}` holds it back: to follow it, stop it and run it without that, with show=span(-80)." if held else "") + "\nDo now what needs none of it, stop it when it will not end, or write pass to wait on.")
   a.by.unread = a.by.now = True
 
 @on("done")
