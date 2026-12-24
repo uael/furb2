@@ -8,9 +8,8 @@
 The session of FOLDER runs on this checkout. An agent of its own repairs the fault, in a copy of the repository on a branch `repair/<name>`. It writes
 xtask/check/cases/<name>.py and changes the Python or the Rust of furb. Then this program judges, in a second copy that begins as the commit from before the
 repair: it takes from the agent the case and the changed texts, and each check stays as that commit holds it. So no repair can touch its judge.
-The case must break on the old text by a law of its own, and hold on the new one, and the short checks must hold. What was judged is what is
-committed here and what the session takes: a text with /reload, and Rust by a daemon of the new build, which goes on where
-the old one ended, as after any kill. A refusal goes back to the agent, three times at most, and then to the people of the session."""
+The case must break on the old text by a law of its own, and hold on the new one, and the short checks must hold. What was judged is what
+`cargo xtask land` brings into main, and what the session takes: a text with /reload, and Rust with the build of that landing. A refusal goes back to the agent, three times at most, and then to the people of the session."""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.repair]
@@ -18,11 +17,12 @@ the old one ended, as after any kill. A refusal goes back to the agent, three ti
 # builds = true
 # reads = ["xtask/check"]
 # args = ["--control"]
+# split = 4
 # ///
 import atexit, argparse, hashlib, json, os, pathlib, re, shutil, socket, sqlite3, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 
-from kills import FURB, ROOT, TMP, goes
+from kills import FURB, ROOT, TMP, goes, share
 from parts import cloned
 RUST = ".rs", "Cargo.toml"  # the ends of what needs a build
 TEXTS = "crates/", "kits/"
@@ -91,24 +91,44 @@ def here():
   """The words with which git writes the objects of a copy into this repository, where a commit is made of them."""
   return {"env": {**os.environ, "GIT_OBJECT_DIRECTORY": str(shared() / "objects")}}
 
+TOLD = re.compile(r"\A(A task raised that nobody awaits:\n|Your program caught this\.[^\n]*\n)?Traceback \(most recent call last\):\n")  # as _fault() of the engine and the kernel tell a fault. An output of a command that holds one begins otherwise
+
+def file_of(name):
+  """Where the text stands that a traceback calls by this name, or nothing when it is none of furb."""
+  known = {"furb": "crates/furb-agent/text/engine.py", "kernel": "crates/furb-agent/interpreter/kernel.py", "window": "crates/furb-window/widgets"}
+  return known.get(name) or (f"kits/{name}" if re.fullmatch(r"\w+", name) and (ROOT / "kits" / name).is_dir() else "")
+
+def told_in(text):
+  """The place of a fault and its name, from the last traceback of a text."""
+  last = text.rpartition("Traceback (most recent call last):")[2]
+  frames = re.findall(r'(?m)^\s*File "([^"]+)", line \d+(?:, in (\S+))?', last)
+  name = next((m[1] for line in last.splitlines()[1:] if (m := re.match(r"([\w.]+)(:|$)", line))), "")  # the first line with no indent: what follows it is the text of the fault
+  return (*frames[-1], name) if frames and file_of(frames[-1][0]) and not re.search("Refused|Cancelled", name) else None
+
 def met(log, since=0):
-  """Each fault that rose inside the text of furb for one agent, or in its daemon, as (row of its log, its key, its text, the program)."""
-  ours = {"furb", "kernel", "window", *(kit.name for kit in (ROOT / "kits").iterdir())}
+  """Each fault that rose inside the text of furb for one agent, or in its daemon, as (row of its log, its key, its text, the program). One whose file changed since is left out: that text runs no more."""
   if log.name == "daemon.log":
     said = log.read_text(errors="replace") if log.exists() else ""
     for m in re.finditer(r"panicked at (crates/\S+?):\d+:\d+:\n(.*)", said):
       if m.end() > since: yield m.end(), (m[1], pathlib.Path(m[1]).stem, m[2][:200]), said[m.start():m.end() + 3000], "The daemon ended by it, so no program is known."
     return
   db = sqlite3.connect(f"file:{log}?mode=ro", uri=True, timeout=10)
-  try: rows = db.execute("select row, said, undone from entry where row > ? and (kind = 'reply' or undone is not null) order by row", (since,)).fetchall()
+  try: yield from risen(db, since)
   finally: db.close()
-  for row, said, undone in rows:
+
+def end_of(log):
+  """How far a log goes now, so a look reads only what came since."""
+  if log.name == "daemon.log": return log.stat().st_size if log.exists() else 0
+  db = sqlite3.connect(f"file:{log}?mode=ro", uri=True, timeout=10)
+  try: return db.execute("select max(row) from entry").fetchone()[0] or 0
+  finally: db.close()
+
+def risen(db, since, changed=lambda path: int(git("log", "-1", "--format=%ct", "--", path) or 0), now=time.time):
+  """The faults of the last two hours, since an older one was met by a text that few still run. A log holds up to 400 MB, so the search for the words comes before anything is parsed."""
+  for row, at, said, undone in db.execute("select row, at, said, undone from entry where row > ? and at > ? and (undone is not null or kind = 'reply' and instr(said, 'Traceback (most recent call last)')) order by row", (since, now() - 7200)):
     turns = json.loads(said)[4] if json.loads(said)[0] == "reply" else []
-    for text in [*(turn for _, turn in turns), *([undone] if undone else [])]:
-      frames = re.findall(r'(?m)^\s*File "([^"]+)", line \d+(?:, in (\S+))?', str(text)) if "Traceback (most recent call last)" in str(text) else []
-      last = next((line for line in reversed(str(text).strip().splitlines()) if re.match(r"[\w.]+(:|$)", line)), "")
-      if frames and frames[-1][0] in ours and "Refused" not in last.split(":")[0] and "Cancelled" not in last.split(":")[0]:
-        yield row, (*frames[-1], last.split(":")[0]), str(text)[-4000:], "\n".join(str(turn) for name, turn in turns if name.startswith("reply"))[-4000:]
+    for text in [*(turn for _, turn in turns if TOLD.match(str(turn))), *([undone] if undone else [])]:
+      if (key := told_in(str(text))) and changed(file_of(key[0])) < at: yield row, key, str(text)[-4000:], "\n".join(str(turn) for name, turn in turns if name.startswith("reply"))[-4000:]
 
 def broken(names, **where):
   """Each short check that breaks, with what it says."""
@@ -186,11 +206,11 @@ def repaired(folder, key, fault, program):
     if not kept: return False, f"A fault of furb has no repair yet, after {n + 1} tries. {why[:600]}\nThe branch is repair/{name}. The fault:\n{fault[-600:]}"
     title = title.strip().splitlines()[0][:200]
     commit = git("commit-tree", kept, "-p", base, "-m", f"{title}\n\nfurb repaired itself after a fault of a session: {key[-1]} in {key[0]}.")
-    git("merge", "-q", "--no-edit", commit)
-    if git("diff", "--name-only", base, commit, "--", *(f"*{end}" for end in RUST)):
-      code, out = ran(*BUILD)
-      if code: return False, f"furb repaired itself, and the build of it fails: {out[-600:]}"
-      stop(folder)  # the next word begins a daemon of the new build. A command goes on without one, and a reply that was cut is asked again
+    git("branch", "-f", f"repair/{name}", commit)
+    code, out = ran("cargo", "xtask", "land", f"repair/{name}", cwd=ROOT)  # the one door into main: it refuses what meets an open edit, builds, tries it and gives sessions the new build
+    print(f"  landing: {out.strip()[-300:]}", flush=True)
+    kept = kept if ran("git", "merge-base", "--is-ancestor", commit, "main", cwd=ROOT)[0] == 0 else None  # it also ends with a fault when main has it and only the trial of the build failed
+    if not kept: return False, f"furb repaired itself, and main does not take it: {title}. The branch is repair/{name}. {out.strip()[-600:]}"
     code, out = ran(FURB, "say", "/reload", cwd=folder)
     return not code, f"furb met a fault and repaired it: {title}. {out if not code else f'/reload failed: {out}'}"
   finally:
@@ -245,7 +265,7 @@ def control():
     work, old, new = (tree / rust).read_text(), "a part of it still runs after its end", "a part of it goes on"
     if work.count(old) != 1: sys.exit("the place of a planted fault is gone")
     left = f'def undo(s):\n  "The end of a command says too little."\n  got = s.answer(s.ask("a", "answer(str(await bash(\'sleep 5 & echo x\')) + str(inbox))"))\n  law({new!r} in got, got)\n'
-    repairs = (  # the longest first
+    repairs = (  # the longest first, so each share has one of them
       ("a good repair", {"xtask/check/cases/undo.py": case, "crates/furb-agent/text/engine.py": engine}, ""),
       ("a good repair in Rust", {"xtask/check/cases/undo.py": left, rust: work.replace(old, new)}, ""),
       ("a repair that breaks a law", {"xtask/check/cases/undo.py": case, "crates/furb-agent/text/engine.py": engine + "\ndef more(): return nothing_binds_it\n"}, "names: fails"),
@@ -258,8 +278,8 @@ def control():
       ("no repair", {"xtask/check/cases/undo.py": case}, "no text of furb"),
       ("a repair of nothing", {"xtask/check/cases/undo.py": case, "crates/furb-agent/text/engine.py": engine.replace(good, bad) + "\n# more\n"}, "the case still breaks"))
     with ThreadPoolExecutor(6) as pool:
-      runs = [pool.submit(plays, *one) for one in repairs]
-      if not all(run.result() for run in runs[:2]): pool.shutdown(wait=False, cancel_futures=True); sys.exit("a judge that takes nothing refuses each bad repair too, so the rest would prove nothing")
+      runs = {pool.submit(plays, *one): one for one in share(repairs)}
+      if not all(run.result() for run, (*_, says) in runs.items() if not says): pool.shutdown(wait=False, cancel_futures=True); sys.exit("a judge that takes nothing refuses each bad repair too, so the rest would prove nothing")
       wrong = sum(not run.result() for run in runs)
   finally: dropped(tree)
   print(f"FAULT {wrong} of {len(runs)} repairs are judged wrong" if wrong else f"the control is seen: {len(runs)} repairs judged, and each bad one is refused for its own reason"); return bool(wrong)
@@ -273,10 +293,13 @@ def main():
   folder = pathlib.Path(words.folder).resolve(); session = place(folder)
   if not (session / "main/log").exists(): sys.exit(f"no session stands for {folder}")
   if not words.met: FURB = kept_build()
-  since, known = {}, set()
+  seen, known = {}, set()
+  if not words.met: print(f"watches the session of {folder}", flush=True)
   while True:
-    for log, row, key, fault, program in [(log, *one) for log in [*sorted(session.glob("*/log")), session / "daemon.log"] for one in met(log, since.get(log, 0))]:
-      since[log] = row
+    ends = {log: end_of(log) for log in [*sorted(session.glob("*/log")), session / "daemon.log"]}
+    found = [(log, *one) for log, end in ends.items() if end != seen.get(log, 0) for one in met(log, seen.get(log, 0))]
+    seen = ends
+    for log, row, key, fault, program in found:
       if key in known: continue
       known.add(key)
       print(f"{log.parent.name}, row {row}: {key[-1]} in {key[1] or 'the top'} of {key[0]}", flush=True)
@@ -287,6 +310,6 @@ def main():
       else: tell_people(session, said)
       if words.once: return
     if words.met: return
-    time.sleep(1)
+    time.sleep(5)
 
 if __name__ == "__main__": main()

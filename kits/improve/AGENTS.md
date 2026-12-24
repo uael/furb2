@@ -40,6 +40,9 @@ a case in `xtask/check/cases/` and the repair, the judge takes it, and `/reload`
 - The judge works in a second copy that begins as the commit from before the repair, and takes only the case and the texts from the agent (90).
   Each copy is a repository of its own that reads the objects of the first (92). Worktrees (0) share one list, and two runs at once broke each other there. A second try (20) hides that.
   A look at whether the agent left `xtask/check/` alone (60) still runs what the agent wrote. The case must break there by a law of its own first.
+- It takes for a fault only a turn that begins as furb tells one, by `_fault()` of the engine or `catches()` of the kernel, and only while the file that it names has not changed since (90). Any traceback in the past (20) named 45 faults in one session of this repository, and some 38 were outputs of commands that held the traceback of a scene.
+- A repair goes into main by `cargo xtask land repair/NAME` (90). `git merge` in the main folder (25) crosses the open edits there and goes around the hook. That command also ends with a fault when main has the repair and only the trial of the build failed, so ask git whether main holds the commit.
+- The log of an agent holds up to 400 MB, and most of it in `said`: a look goes from the last row that it saw on, and lets SQLite seek the words before anything is parsed.
 - The loop stands beside the session (82). As a kit in it (70) it would run in what it repairs.
 - It repairs the Rust too (88): the judge builds in its copy on a clone of `target`, and the session goes on under a daemon of the new build, as after any
   kill. To leave Rust to people (45) was right while a build took a minute.
