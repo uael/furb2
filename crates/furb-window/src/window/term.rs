@@ -36,6 +36,8 @@ pub(crate) struct Term {
   keys: Keys,
   /// The images that it holds, by their numbers, when it draws them.
   images: Option<BTreeSet<u32>>,
+  /// What it hears once the program to which it is lent gave it back.
+  late: Option<String>,
 }
 
 /// What it tells of a key.
@@ -69,36 +71,39 @@ impl Term {
   pub(crate) fn enter(trial: bool) -> Result<Self> {
     let stdin = io::stdin();
     if trial {
-      return Ok(Self { stdin, was: None, rest: Vec::new(), back: OptionalActions::Flush, reports: false, keys: Keys::Down, images: None });
+      return Ok(Self { stdin, was: None, rest: Vec::new(), back: OptionalActions::Flush, reports: false, keys: Keys::Down, images: None, late: None });
     }
     if !stdin.is_terminal() || !io::stdout().is_terminal() {
       return Err(Fault("the window needs a terminal. In a script, use: furb ask <text>".to_owned()));
     }
     let was = termios::tcgetattr(&stdin).map_err(at)?;
-    let term = Self { stdin, was: Some(was), rest: Vec::new(), back: OptionalActions::Flush, reports: false, keys: Keys::Down, images: None };
+    let mut term = Self { stdin, was: Some(was), rest: Vec::new(), back: OptionalActions::Flush, reports: false, keys: Keys::Down, images: None, late: None };
     term.takes()?;
     Ok(term)
   }
 
   /// Take the terminal for the window, at its start and after another program had it.
-  pub(crate) fn takes(&self) -> Result<()> {
+  pub(crate) fn takes(&mut self) -> Result<()> {
     let Some(was) = &self.was else { return Ok(()) };
+    let late = self.late.take().unwrap_or_default();
     let mut raw = was.clone();
     raw.make_raw();
     termios::tcsetattr(&self.stdin, OptionalActions::Now, &raw).map_err(at)?;
     self.write(ENTER)?;
-    self.ask()
+    self.ask()?;
+    self.write(&late)
   }
 
-  /// Lend the terminal to another program, as it was before the window came.
-  pub(crate) fn lends(&self) -> Result<()> {
-    let Some(was) = &self.was else { return Ok(()) };
+  /// Lend the terminal to another program, as it was before the window came. Until the window takes it back no byte goes there.
+  pub(crate) fn lends(&mut self) -> Result<()> {
     self.write(LEAVE)?;
+    let Some(was) = &self.was else { return Ok(()) };
+    self.late = Some(String::new());
     termios::tcsetattr(&self.stdin, OptionalActions::Flush, was).map_err(at)
   }
 
   /// Ask for the color of the paper, which comes as an input.
-  pub(crate) fn ask(&self) -> Result<()> {
+  pub(crate) fn ask(&mut self) -> Result<()> {
     self.write(PAPER)
   }
 
@@ -135,17 +140,27 @@ impl Term {
       return Ok(());
     }
     self.images.get_or_insert_default().insert(number);
-    let (mut out, mut parts) = (io::stdout().lock(), bytes.as_bytes().chunks(PART).peekable());
-    let mut head = format!("a=T,U=1,f=100,i={number},c={wide},r={high},q=2,");
-    while let Some(part) = parts.next() {
-      write!(out, "\x1b_G{head}m={};", u8::from(parts.peek().is_some())).and_then(|()| out.write_all(part)).and_then(|()| out.write_all(b"\x1b\\")).map_err(at)?;
+    let (mut rest, mut head) = (bytes, format!("a=T,U=1,f=100,i={number},c={wide},r={high},q=2,"));
+    while !rest.is_empty() {
+      let (part, more) = rest.split_at(rest.len().min(PART));
+      self.write(&format!("\x1b_G{head}m={};{part}\x1b\\", u8::from(!more.is_empty())))?;
+      rest = more;
       head.clear();
     }
-    out.flush().map_err(at)
+    Ok(())
   }
 
-  pub(crate) fn write(&self, text: &str) -> Result<()> {
+  /// Show a frame, unless the terminal is lent: a new one comes once it is back.
+  pub(crate) fn shows(&mut self, frame: &str) -> Result<()> {
+    if self.late.is_some() { Ok(()) } else { self.write(frame) }
+  }
+
+  pub(crate) fn write(&mut self, text: &str) -> Result<()> {
     if self.was.is_none() {
+      return Ok(());
+    }
+    if let Some(late) = &mut self.late {
+      late.push_str(text);
       return Ok(());
     }
     let mut out = io::stdout().lock();
@@ -153,7 +168,7 @@ impl Term {
   }
 
   /// Call a person who looks elsewhere. A terminal that reports has his question by the status of the window already.
-  pub(crate) fn calls(&self, said: &str) -> Result<()> {
+  pub(crate) fn calls(&mut self, said: &str) -> Result<()> {
     // The second bell reaches him where the terminal knows no notice.
     if self.reports { Ok(()) } else { self.write(&format!("\x1b]9;{said}\x07\x07")) }
   }
@@ -213,11 +228,13 @@ impl Term {
 
 impl Drop for Term {
   fn drop(&mut self) {
-    let Some(was) = &self.was else { return };
-    let held = self.images.iter().flatten().try_for_each(|number| self.write(&format!("\x1b_Ga=d,d=I,i={number},q=2\x1b\\"))).is_ok();
-    let left = held && self.write(LEAVE).is_ok();
-    let back = termios::tcsetattr(&self.stdin, self.back, was).is_ok();
-    debug_assert!(left && back, "the terminal is gone");
+    let Some(was) = self.was.clone() else { return };
+    // A terminal that is gone needs none of it.
+    for number in self.images.take().into_iter().flatten() {
+      drop(self.write(&format!("\x1b_Ga=d,d=I,i={number},q=2\x1b\\")));
+    }
+    drop(self.write(LEAVE));
+    let _back = termios::tcsetattr(&self.stdin, self.back, &was);
   }
 }
 

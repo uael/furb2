@@ -24,7 +24,7 @@ use slot::{Found, Slot};
 use rustix::event::{PollFd, PollFlags, Timespec};
 use serde::Serialize;
 use serde_json::{Value, json, value::{RawValue, to_raw_value}};
-use std::{collections::{BTreeMap, BTreeSet}, env, fmt::{self, Write as _}, fs, io::{self, Write as _}, iter, mem, os::unix::process::CommandExt as _, path::{Path, PathBuf}, process::{self, Command, Stdio}, thread, time::{Duration, SystemTime}};
+use std::{collections::{BTreeMap, BTreeSet}, env, fmt::{self, Write as _}, fs, io::{self, Write as _}, iter, mem, os::unix::process::CommandExt as _, path::{Path, PathBuf}, process::{self, Child, Command, Stdio}, thread, time::{Duration, SystemTime}};
 use term::{Input, Term};
 
 /// How often it looks for a new text of a widget, and for the size of a terminal that does not tell it.
@@ -46,6 +46,8 @@ const PULL: f64 = 0.04;
 const STILL: f64 = 0.06;
 /// How long after an escape the rest of a key can come.
 const ESCAPE: f64 = 0.03;
+/// How often the window looks whether the editor that has its terminal ended.
+const EDITS: f64 = 0.05;
 /// A step of the widgets that computes longer than this is cut: about a second, since the first step after an open takes the whole past.
 const FUEL: u64 = 10_000_000_000;
 /// After so many faults of its sandbox in a row, a window ends and says why.
@@ -148,6 +150,15 @@ struct Pointer {
   still: Option<f64>,
 }
 
+/// His own editor, which has the terminal.
+struct Editor {
+  name: String,
+  runs: Child,
+  /// The file that it has, and the text with which it began.
+  path: PathBuf,
+  text: String,
+}
+
 struct Window<'a> {
   here: &'a Here<'a>,
   interpreter: Interpreter,
@@ -157,6 +168,7 @@ struct Window<'a> {
   /// Each file of the texts, as it stood when they were read.
   stamps: Vec<Stamp>,
   term: Term,
+  editor: Option<Editor>,
   painter: Painter,
   link: Link,
   size: (usize, usize),
@@ -283,7 +295,7 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let program = env::current_exe().map_err(Fault::at("furb"))?;
   let (build, stands) = (built(&program), fs::canonicalize(&program).map_err(Fault::at(&program))?);
   let mut window = Window {
-    here, interpreter, sandbox, texts: all, config, memory, stamps, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0,
+    here, interpreter, sandbox, texts: all, config, memory, stamps, term, editor: None, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0,
     next, faults: 0, failed: 0.0, held: None, presses: (0, (0, 0), 0.0), pointer: Pointer::default(), paper: None, later: None, news: None, redraw: false, picture: 0.0, slot, others, sent,
     shut: BTreeMap::new(), goes: Goes::On, taken, programs: BTreeMap::new(), hands: Hands::Free, touched: 0.0, program, build, shipped, stands, tried: None, proves: String::new(), newer: Newer::Out,
   };
@@ -393,6 +405,7 @@ impl Window<'_> {
         self.look(now)?;
       }
       self.keep(now)?;
+      self.edited()?;
       let rests = now - self.touched > REMEMBERS && self.lasts();
       if self.memory.due(now, rests, self.link.rows) {
         self.remembers();
@@ -416,7 +429,7 @@ impl Window<'_> {
       self.painter.time = self::now();
       if mem::take(&mut self.redraw) || self.painter.lives() && self.picture <= self.painter.time {
         self.picture = self.painter.time + PICTURE;
-        self.term.write(self.painter.again())?;
+        self.term.shows(self.painter.again())?;
       }
       // A second of what the session says went through the widgets, so this build can show it.
       if self.here.trial && self.link.heard.is_some_and(|at| at + 1.0 < now) {
@@ -433,10 +446,10 @@ impl Window<'_> {
 
   /// Wait for a key, for the session or for the next moment at which something is due. It says whether a person did something.
   fn wait(&mut self, now: f64, typed: &mut Events, arena: &Bump) -> Result<bool> {
-    let times = [self.clock, self.news, self.pointer.still, self.link.due(), self.later.as_ref().map(|(_, at)| *at), self.term.halves().then_some(now + ESCAPE), (!self.next.0.is_empty()).then_some(now), self.painter.lives().then_some(self.picture), Some(self.slot.state.due), Some(self.sent.file.due)];
+    let times = [self.clock, self.news, self.pointer.still, self.link.due(), self.later.as_ref().map(|(_, at)| *at), self.term.halves().then_some(now + ESCAPE), (!self.next.0.is_empty()).then_some(now), self.painter.lives().then_some(self.picture), Some(self.slot.state.due), Some(self.sent.file.due), self.editor.as_ref().map(|_| now + EDITS)];
     let due = times.into_iter().flatten().fold(self.watch, f64::min);
     let most = Timespec::try_from(Duration::from_secs_f64((due - now).clamp(0.0, 1.0))).map_err(|why| Fault(why.to_string()))?;
-    let mut all = bumpalo::vec![in arena; PollFd::new(self.term.stdin(), if self.hands == Hands::Wait { PollFlags::empty() } else { PollFlags::IN })];
+    let mut all = bumpalo::vec![in arena; PollFd::new(self.term.stdin(), if self.hands == Hands::Wait || self.editor.is_some() { PollFlags::empty() } else { PollFlags::IN })];
     all.extend(self.link.waits().into_iter().chain(self.programs.values().map(|(one, _)| one.waits())));
     if let Newer::Tries(one, _) = &self.newer {
       all.push(one.waits());
@@ -673,7 +686,7 @@ impl Window<'_> {
   /// Whether a newer build would cut something now: a program that is busy, or what he is at and no restart brings back, such as a menu, a question
   /// of the window or a text that he marked. He can also have left that, so it holds nothing for ever. What the disk refuses stands here alone.
   fn cuts(&self, now: f64) -> bool {
-    self.refused().is_some() || self.programs.values().any(|(_, busy)| *busy) || self.held.is_some() || (self.hands == Hands::Full || self.painter.marked()) && now - self.touched < LEFT
+    self.editor.is_some() || self.refused().is_some() || self.programs.values().any(|(_, busy)| *busy) || self.held.is_some() || (self.hands == Hands::Full || self.painter.marked()) && now - self.touched < LEFT
   }
 
   /// Whether a window on this text showed the session in a process of its own. So a text that fails cuts nothing, and the snapshot of a new one,
@@ -786,7 +799,7 @@ impl Window<'_> {
     }
     self.painter.time = now();
     self.picture = self.painter.time + PICTURE;
-    self.term.write(self.painter.frame(Tree::of(tree, arena)?, self.size, arena)?)?;
+    self.term.shows(self.painter.frame(Tree::of(tree, arena)?, self.size, arena)?)?;
     self.news = self.painter.tells().then(|| now() + STILL);
     if self.painter.moved() {
       self.pointer.still = Some(now() + STILL);
@@ -886,27 +899,43 @@ impl Window<'_> {
     Ok(())
   }
 
-  /// Let a person write a text in his own editor, which has the terminal until it ends. What he saved comes back as `edited`.
-  #[expect(clippy::disallowed_methods, reason = "the editor has the terminal, so there is nothing to draw and no key to read meanwhile")]
+  /// Let a person write a text in his own editor, which has the terminal until it ends. All else goes on meanwhile.
+  #[expect(clippy::disallowed_methods, reason = "each round of the window looks whether it ended")]
   fn edits(&mut self, text: &str) -> Result<()> {
-    let editor = ["VISUAL", "EDITOR"].into_iter().filter_map(|name| env::var(name).ok()).find(|editor| !editor.trim().is_empty()).unwrap_or_else(|| "vi".to_owned());
+    let name = ["VISUAL", "EDITOR"].into_iter().filter_map(|name| env::var(name).ok()).find(|editor| !editor.trim().is_empty()).unwrap_or_else(|| "vi".to_owned());
     let place = self.here.shipped.home.join("state");
     let path = place.join(format!("draft-{}.md", process::id()));
     fs::create_dir_all(&place).and_then(|()| fs::write(&path, text)).map_err(Fault::at(&path))?;
     self.term.lends()?;
     // It stands in words of a shell, since people set it with options, as `code --wait`.
-    let ran = Command::new("/bin/sh").arg("-c").arg(format!("{editor} \"$1\"")).arg("furb").arg(&path).status();
+    let runs = Command::new("/bin/sh").arg("-c").arg(format!("{name} \"$1\"")).arg("furb").arg(&path).spawn().map_err(Fault::at("/bin/sh"))?;
+    self.editor = Some(Editor { name, runs, path, text: text.to_owned() });
+    Ok(())
+  }
+
+  /// Take the terminal back from an editor that ended. What he saved comes as `edited`, or stays in a file that he is told of, when the editor failed.
+  fn edited(&mut self) -> Result<()> {
+    let Some(Editor { name, runs, path, text }) = &mut self.editor else { return Ok(()) };
+    let Some(end) = runs.try_wait().map_err(Fault::at(&*name))? else { return Ok(()) };
+    let said = fs::read(&*path).map(String::from_utf8);
+    let same = said.as_ref().map_or_else(|why| why.kind() == io::ErrorKind::NotFound, |said| said.as_ref().is_ok_and(|said| said == text));
+    let why = format!("{name} {}, so your message is as it was", if end.success() { "saved no plain text" } else { "ended with a fault" });
+    match said {
+      Ok(Ok(said)) if end.success() => self.next.add(&("edited", said.trim_end_matches('\n')))?,
+      _ if same => self.next.add(&("note", why))?,
+      _ => {
+        let kept = files::aside(path).map_err(Fault::at(&*path))?;
+        self.next.add(&("note", format!("{why}. What you saved there stands in {}", kept.display())))?;
+      }
+    }
+    drop(fs::remove_file(path));
+    self.editor = None;
     self.term.takes()?;
     self.painter.forget();
     self.redraw = true;
-    let said = fs::read_to_string(&path);
-    match (ran, said) {
-      (Ok(end), Ok(said)) if end.success() => self.next.add(&("edited", said.trim_end_matches('\n')))?,
-      (Ok(_), Ok(_)) => self.next.add(&("note", format!("{editor} ended with a fault, so your message is as it was")))?,
-      (Err(why), _) | (_, Err(why)) => self.next.add(&("note", format!("{editor} did not run: {why}")))?,
-    }
-    fs::remove_file(&path).map_err(Fault::at(&path))
+    Ok(())
   }
+
 
   /// Opens what a person pressed, a link or a file, with the program that this machine opens it with.
   #[expect(clippy::disallowed_methods, reason = "it ends at once, and no session waits for this process")]
