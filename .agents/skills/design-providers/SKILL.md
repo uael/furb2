@@ -25,6 +25,8 @@ that updates itself (one that never answered here asks a person), so a kill of t
 A reply that was cut in the middle is asked again by the program too, after a line with `again`, which takes back its text (85). When the
 engine asked again (70), three cuts in a row of a network that comes and goes stopped a task and asked a person.
 When the accounts, their order, the credits or the fallback change, a reply that waits is asked again with them (80), since an ask holds the settings of its start.
+
+**A model at its limit gives way by the words of its program**: `limit: why [when it opens, the model that goes on]`. Each provider names its own next one in a setting `fallback`, so several stand in a row over all makers, and one hook in the kit `patience` goes and comes back for all of them, those of a stranger too (88). One list for all in one kit (55): the programs that wait inside know nothing of it. A host that is down ends no work and changes no model by itself (80): it is back in minutes, each try costs nothing, and a move writes the whole past anew. The line of the wait says which try comes and when, and `/model` asks at once.
 A sign-out is never shared between asks, and a limit always is. A person can lift a limit early, so a full account is tried again each half hour, and each minute by one ask alone while no other one serves (90): what Claude refuses costs no token. By each ask that waits (30), ten agents are refused at once.
 While every account is full the requests wait in the program, with no model asked, and go on by themselves (92). An agent that plans by what is left (0) holds back work that a reset, one press of a person, sets free.
 
@@ -44,6 +46,8 @@ The thinking of a reply is bound to the model, to the account and to each byte b
 tells no error, or answers 400 ([prefix checks](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks)). Open models solved 6 to 23
 points fewer tasks without theirs. So after a change of a provider send two asks of one agent to its stand-in and compare the bytes: the second begins
 with the first. Then look at the cache reads of three live replies in a row, since right answers can miss the whole cache.
+Make those live replies before you land, since a stand-in takes what the server refuses: a mark for the cache held in each try, and then stopped real agents within two minutes of its landing. Start the program of your tree in an empty folder with an `ask.json`
+of `model`, `effort`, `system`, `history`, `agent` and `settings`, the table of the kit in the `furb.toml` of the person with its defaults. Its texts are real ones, such as skills, with a new number in the system text: Claude stops random words as unsafe, and a text that was sent before is read from the cache.
 
 The thinking of a model is bounded by its effort and never turned off to save tokens (85): a model that must act without it writes the whole answer blind.
 

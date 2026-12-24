@@ -807,6 +807,8 @@ def main():
       kind, why, until = (*no.args, 0)[:3]
     if kind not in AGAIN:
       sys.exit('%s: %s' % (kind, why))
+    if kind == 'limit' and until > time.time() + 60 and (ask.get('settings') or {}).get('fallback'):
+      sys.exit('limit: %s [%d %s]' % (why, until, (ask.get('settings') or {})['fallback']))  # the kit patience takes that model until then
     if kind == 'cut':
       to_inbox(again=True)
     until, failed = max(until, time.time() + min(60, 2 ** tries)), failed + (kind != 'limit')

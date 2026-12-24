@@ -25,3 +25,17 @@ async def _watch(*_):
     to_inbox("patience", f"{p.id} has waited {(now - p.asked) / 60:.0f} minutes on {', '.join(runs)}. Is that right? Do now what needs none of it, stop what will not come, or write pass to wait on.")
     p.unread, p.now, p.asked = True, True, now
     return
+
+@on("done")
+def _gives_way(id, value=None, error=None):
+  """A provider at its limit ends with `limit: why [when it opens, the model that goes on]`. That one may meet a limit too, so each that gave way is kept, and the first that is open again comes back."""
+  gone = vars(me).setdefault("gave_way", [])  # [model, when it opens, who went on], the most wanted first
+  if gone and me.model != gone[-1][2]: gone.clear()  # somebody took another model since
+  if open_ := [n for n, one in enumerate(gone) if loop().time() > one[1]]:
+    model, gone[open_[0]:] = gone[open_[0]][0], []
+    return _take(model)
+  full = re.search(r"^limit: (.*) \[(\d+) (\S+)\]\s*$", error or "", re.S)
+  if not full or full[3] in (me.model, *(one[0] for one in gone)): return  # two that name each other would ask in turn for ever
+  gone.append([me.model, float(full[2]), full[3]])
+  to_inbox("patience", f"{me.model} is at its limit: {full[1]}. {full[3]} goes on in its place until then.")
+  _take(full[3])

@@ -346,7 +346,7 @@ def main():
       resets, until = [accounts.until(one) for one in states if one not in accounts.out], min(map(accounts.until, states))
       kind = 'limit' if resets else SIGNED_OUT
       if settings.get('fallback') and resets and min(resets) > time.time() + 60:
-        sys.exit('limit: %s [%d]' % (why, min(resets)))  # agent.py takes the other model until then
+        sys.exit('limit: %s [%d %s]' % (why, min(resets), settings['fallback']))  # the kit patience takes that model until then
       opens = [accounts.opens(one) for one in states]
       wait('%s: %s. It goes on by itself then, or a minute after a limit is lifted' % (kind, why), until, lambda: accounts.pick(full=True), None if None in opens else min(opens))
       continue

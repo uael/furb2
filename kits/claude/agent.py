@@ -34,7 +34,7 @@ async def claude_accounts(name="", token="", free="", key=""):
   said = await bash(_runs("accounts", *filter(None, [name])), _json.dumps({**settings, **new}))
   if changed := [k for k in new if new[k] != now[k]]:
     for k in changed: await config(f"kits.claude.{k}", new[k])  # _other hears of it
-  elif name: _returns(settings.get("fallback"))  # what waits for a limit looks each second whether it is gone
+  elif name: _returns()  # what waits for a limit looks each second whether it is gone
   return f"{name} is used first now.\n" * bool(name) + (said.strip().split("\n")[0] if name else said.strip())
 
 async def claude_login(name="", code=""):
@@ -78,19 +78,6 @@ async def _signed(id, value=None, error=None):
   await looks
   _back()
 
-@on("done")
-def _full(id, value=None, error=None):
-  """At the limit of every account the model of the setting `fallback` goes on, and the one before comes back with the first event after the reset."""
-  now, back = loop().time(), getattr(me, "back", None)
-  if back and me.model != settings.get("fallback"): me.back = None  # somebody took another model since
-  elif back and now > back[1]:
-    me.back = None
-    _take(back[0])
-  elif not back and settings.get("fallback") and error and (end := re.search(r"^limit: .*\[(\d+)\]\s*$", error, re.S)):
-    me.back = me.model, float(end[1])
-    to_inbox("claude", f"{error} {settings['fallback']} goes on in its place until then.")
-    _take(settings["fallback"])
-
 @on("kit")
 def _other(name, *_):
   """Who may answer changed, so what waits for those before is asked again at once, and the model that gave way comes back."""
@@ -98,14 +85,16 @@ def _other(name, *_):
   who, me.claude = getattr(me, "claude", None), [settings.get(k) for k in ("fallback", "accounts", "credits", "order")]
   if who in (None, me.claude): return
   _back()
-  if not _returns(who[0]) and re.match(_CLAUDE, me.model): _again()
+  if not _returns() and re.match(_CLAUDE, me.model): _again()
 
-def _returns(fallback):
-  """The model that gave way to this one comes back."""
-  back = getattr(me, "back", None)
-  if not back or me.model != fallback: return False
-  me.back = None
-  return _take(back[0])
+def _returns():
+  """The model of Claude that gave way at its limit comes back, as `gave_way` of the kit patience holds it."""
+  gone = getattr(me, "gave_way", [])
+  n = next((n for n, one in enumerate(gone) if re.match(_CLAUDE, one[0])), None)
+  if n is None or me.model != gone[-1][2]: return False
+  model = gone[n][0]
+  del gone[n:]
+  return _take(model)
 
 @on("call")
 def _asks(kind, model="", same=0, new=(), *_):

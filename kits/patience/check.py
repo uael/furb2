@@ -1,6 +1,10 @@
 """A wait on what runs is asked about after a while, each time later, and a wait on a person never."""
 PROGRAMS = ["await bash('a listener')", "await asyncio.sleep(9000)"]
 PLANTS = [
+  ("the model before never comes back", "if loop().time() > one[1]", "if False"),
+  ("the model that a person took is taken away again", "if gone and me.model != gone[-1][2]: gone.clear()", "pass"),
+  ("two that name each other ask in turn for ever", " or full[3] in (me.model, *(one[0] for one in gone))", ""),
+  ("the second of three comes back and never the first", "gone[open_[0]][0], []", "gone[open_[-1]][0], []"),
   ("a long wait is told to nobody", "    p.unread, p.now, p.asked = True, True, now\n", "    p.asked = now\n"),
   ("a person who thinks is no reason to wait", ' or a.id.startswith("ask")', ""),
   ("a wait that is right is asked about for ever", "* 2 ** min(max(p.idle - 1, 0), 3)", ""),
@@ -33,4 +37,23 @@ def single(texts, Walk):
   live = sum(not one[2].cancelled() for one in w.kernel.loop.timers)
   if live != 1: return f"{live} timers run after two calls at once"
 
-SCENES = {"a listener": waits, "a person thinks": person, "two calls at once": single}
+def gives_way(texts, Walk):
+  """At its limit each model gives way to the one that its provider names, a second time too, and the most wanted one that is open again comes back, unless somebody took another."""
+  def play(*events):
+    w = Walk(texts, ["patience"]); w.step("ask", "ask99", "int", "work", []); seen = []
+    for at, error in events:
+      w.now = at
+      if error == "third": w.step("set", "model", "third", None, None, None); continue
+      name, model = next((n, a[2][0]) for n, a in w.open.items() if a[0] == "reply"); seen.append(model)
+      w.give(name, *([None, error] if error else [[f"print({len(seen)})", 100]]))
+    return seen
+  one, two = "limit: the first is full until 14:00 [500 codex/a]", "limit: the second is full too [300 openrouter/b]"
+  for events, want in (
+    [(1, one), (2, None), (501, None), (502, None)], ["script", "codex/a", "codex/a", "script"]), (
+    [(1, one), (2, two), (3, None), (301, None), (302, None), (501, None), (502, None)], ["script", "codex/a", "openrouter/b", "openrouter/b", "codex/a", "codex/a", "script"]), (
+    [(1, one), (2, two), (600, None), (601, None)], ["script", "codex/a", "openrouter/b", "script"]), (
+    [(1, one), (2, "third"), (501, None), (502, None)], ["script", "third", "third"]), (
+    [(1, one), (2, "limit: full [900 script]"), (3, None)], ["script", "codex/a", "codex/a"]):
+    if (seen := play(*events)) != want: return f"after {events} the models that were asked are {seen}"
+
+SCENES = {"a limit moves the work on": gives_way, "a listener": waits, "a person thinks": person, "two calls at once": single}

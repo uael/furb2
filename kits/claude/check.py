@@ -1,11 +1,10 @@
-"""At the limit of every account the other model goes on, and the first one comes back after the reset, unless somebody took a third."""
+"""A person gives, takes and switches accounts, and what waits for them goes on."""
 import hashlib, json
 
 PLANTS = [
-  ("the model before never comes back", "elif back and now > back[1]", "elif False"),
-  ("a new account wakes nobody", "(who[0]) and re.match(", "(who[0]) and False and re.match("),
+  ("a new account wakes nobody", "if not _returns() and re.match(", "if not _returns() and False and re.match("),
   ("each setting asks again", "if who in (None, me.claude): return", "if who is None: return"),
-  ("a new account does not bring the model back", 'if not _returns(who[0]) and', "if"),
+  ("a new account does not bring the model back", 'if not _returns() and', "if"),
   ("an account that opens does not bring the model back", "elif name: _returns(", "elif False: _returns("),
   ("a name that no account has passes", "if name and not first: raise", "if False: raise"),
   ("the order stays with the limits", '{"order": "list", "accounts": first', '{"order": now["order"], "accounts": first'),
@@ -27,36 +26,27 @@ PLANTS = [
   ("a new account replaces the others", "[mine, *own]", "[mine]"),
   ("an account keeps its old token", 'known if known and not _BY & {*known}', "known if known"),
   ("a code goes to nobody", "if not waits: raise", "if False: raise"),
-  ("the model that a person took is taken away again", 'if back and me.model != settings.get("fallback")', "if False"),
+  ("the model that a person took is taken away again", "if n is None or me.model != gone[-1][2]", "if n is None"),
 ]
-
-def falls(texts, Walk):
-  w = Walk(texts, ["claude"]); w.furb.kits["claude"].settings = {"fallback": "other"}
-  w.step("ask", "ask9", "int", "work", [])
-  reply = lambda: next((n, a[2][0]) for n, a in w.open.items() if a[0] == "reply")
-  seen = []
-  def give(*x): name, model = reply(); seen.append(model); w.give(name, *x)
-  give(None, "limit: no account of Claude can answer: a is at its limit until Wed 14:00 [500]"); give(["print('a')", 100])
-  w.now = 501; give(["print('b')", 100]); give(["print('c')", 100])
-  give(None, "limit: again [900]"); w.step("set", "model", "third", None, None, None); w.now = 901; give(["print('d')", 100]); give(["print('e')", 100])
-  if seen != ["script", "other", "other", "script", "script", "third", "third"]: return f"the models that were asked are {seen}"
 
 def joins(texts, Walk):
   """A person gives another account while a reply waits: it is asked again at once, and no other setting does that. The model that gave way comes back then too."""
-  w = Walk(texts, ["claude"]); given = lambda **settings: w.step("kit", "claude", texts["claude"], settings)
+  w = Walk(texts, ["claude", "patience"]); given = lambda **settings: w.step("kit", "claude", texts["claude"], settings)
   asked = lambda: [(n, a[2][0]) for n, a in w.open.items() if a[0] == "reply"]
   given(accounts=["a"]); w.step("set", "model", "opus", None, None, None); w.step("ask", "ask9", "int", "work", [])
   first = asked(); given(accounts=["a"], quiet=5)
   if asked() != first: return "another setting asked again"
   given(accounts=["a", "b"], fallback="other"); [(name, model)] = asked()
   if name == first[0][0] or model != "opus": return f"with a new account {model} is asked by {name}, after {first}"
-  w.give(name, None, "limit: a is at its limit until Wed 14:00 [500]"); between = asked()[0][1]
+  w.give(name, None, "limit: a is at its limit until Wed 14:00 [500 other]"); between = asked()[0][1]
   given(accounts=["a", "b", "c"], fallback="other")
   if (between, asked()[0][1]) != ("other", "opus"): return f"after the limit {between} is asked, and with a new account {asked()}"
+  w.give(asked()[0][0], None, "limit: a is at its limit until Wed 14:00 [500 other]"); w.step("set", "model", "third", None, None, None); given(accounts=["a"], fallback="other")
+  if asked()[0][1] != "third": return f"a person took a third model, and with another account {asked()} answers"
 
 def switches(texts, Walk):
   """A person puts an account first while a reply waits: its limit is forgotten, the settings hold the new order, and the reply is asked again. A look changes nothing."""
-  w = Walk(texts, ["claude"]); a, b, c = {"name": "a", "token": {"file": "a"}}, {"name": "b", "folder": "b"}, {"name": "c", "token": {"file": "~/c"}}
+  w = Walk(texts, ["claude", "patience"]); a, b, c = {"name": "a", "token": {"file": "a"}}, {"name": "b", "folder": "b"}, {"name": "c", "token": {"file": "~/c"}}
   given = lambda **settings: w.step("kit", "claude", texts["claude"], {"folder": "/k", "order": "reset", **settings})
   open_ = lambda kind: [(n, one[2]) for n, one in w.open.items() if one[0] == kind]
   def says(line, *changes, accounts, again=False):
@@ -75,7 +65,7 @@ def switches(texts, Walk):
   if first == second: return "with another order nothing is asked again"
   w.command("/claude_accounts d")
   if open_("bash") or "Here are b, a" not in str(w.furb.inbox): return f"a name that no account has gives {open_('bash')} and {w.furb.inbox}"
-  given(accounts=[b, a], fallback="other", order="list"); w.give(open_("reply")[0][0], None, "limit: b is at its limit until Wed 14:00 [500]"); between = w.furb.me.model
+  given(accounts=[b, a], fallback="other", order="list"); w.give(open_("reply")[0][0], None, "limit: b is at its limit until Wed 14:00 [500 other]"); between = w.furb.me.model
   if bad := says("/claude_accounts b", accounts=["b", "a"], again=True): return bad
   if (between, w.furb.me.model) != ("other", "opus"): return f"after the limit {between} answers, and once its account is lifted {w.furb.me.model}"
   given(accounts=[], order="list"); w.command("/claude_accounts c ~/c"); w.give(open_("bash")[0][0], [0, ""])
@@ -152,7 +142,7 @@ def signs(texts, Walk):
   if len(w.all("bash")) != 1 or "no sign-in is waiting" not in str(w.furb.inbox): return f"a code with no sign-in gives {w.open} and {w.furb.inbox}"
 
 LINES = {"/claude_accounts api key=ANTHROPIC_API_KEY": {"name": "api", "key": "ANTHROPIC_API_KEY"}, "/claude_login work abc#def": {"name": "work", "code": "abc#def"}, "/claude_accounts b ~/b.token": {"name": "b", "token": "~/b.token"}, "/claude_accounts b free=2026-12-31": {"name": "b", "free": "2026-12-31"}}
-SCENES = {"a person signs in": signs, "a past at rest is kept": keeps, "an account is put first": switches, "a limit with another model": falls, "another account while a reply waits": joins}
+SCENES = {"a person signs in": signs, "a past at rest is kept": keeps, "an account is put first": switches, "another account while a reply waits": joins}
 
 def lists(w):
   """/claude_accounts in the window shows each account by the name that its person gave, with a bar for each limit, and a press puts one first."""

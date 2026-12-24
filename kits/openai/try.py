@@ -265,6 +265,7 @@ CASES = {
   'a fence in a piece of its own': (whole, [(200, {}, [piece('```python\n')] + [piece('print(1)\n')] + TEXT[2:])], {'model': 'openrouter/anthropic/one'}),
   'a name with no maker': (whole, [(200, {}, WHOLE)], {'model': 'openrouter/one'}),
   'a name of two makers': (refused('maker/two, other/two'), [], {'model': 'openrouter/two'}),
+  'a limit with a fallback': (refused(' local/x]'), [(429, {'Retry-After': '400'}, [])], {'fallback': 'local/x'}),
   'a limit counts no try': (limit, [(429, {'Retry-After': '4'}, []), (200, {}, WHOLE)], {}),
   'a limit with a reset': (limit, [(429, {'Retry-After': '4'}, []), (200, {}, WHOLE)], {}),
   'a host that is down': (waited('503', 'busy: '), [(503, {}, []), (200, {}, WHOLE)], {}),
@@ -305,6 +306,7 @@ CASES = {
 }
 # A fault to plant: the case that must see it, what stands in the program, and what takes its place.
 PLANTED = {
+  'a limit with a fallback': ("(ask.get('settings') or {})['fallback']))", "''))"),
   'a limit counts no try': ("{'tries': failed} if kind != 'limit' else {}", "{'tries': failed}"),
   'a host that is down says it in words': ('  why = words(said)\n', '  why = said\n'),
   'the same beginning': ("[one for one in said if one['role'] == 'user'][-2:-1]", '[]'),

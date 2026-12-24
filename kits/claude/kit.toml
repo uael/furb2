@@ -66,4 +66,4 @@ about = "How many times an agent at rest reads its past once more, so that Claud
 title = "Fallback model"
 type = "text"
 default = ""
-about = "The model that goes on while every account of Claude is at its limit, such as openrouter/deepseek/deepseek-v4.1-flash. With none, the work waits for the reset"
+about = "The model that goes on while every account of Claude is at its limit, such as openrouter/deepseek/deepseek-v4.1-flash. It can have a fallback of its own, in the settings of its provider, so several stand in a row. The first of them that is open again comes back by itself. With none, the work waits for the reset"

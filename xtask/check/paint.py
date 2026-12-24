@@ -1,6 +1,7 @@
 """paint: the screen of a terminal as an image, drawn as a real terminal draws it: its font with its ligatures, and its own strokes for boxes, blocks and dots.
 
-eye.py and flows.py call it, and it draws a file of cells by itself:
+eye.py and flows.py call it, and it draws what a scene kept by `w.shown(name)` where FURB_SCREENS=FOLDER was set:
+  uv run -q --no-project xtask/check/paint.py FOLDER        each screen there, as NAME.png beside its NAME.json
   uv run -q --no-project xtask/check/paint.py --control     each kind of sign is drawn, and a planted fault of each kind is seen
 
 FURB_FONT names the font of your terminal, a .ttf whose other weights stand beside it. With none it takes the first of FONTS that this machine has.
@@ -13,7 +14,7 @@ What an image cannot tell: how a font looks at the size and on the glass of a pe
 # reads = []
 # args = ["--control"]
 # ///
-import functools, glob, io, os, re, sys, unicodedata
+import functools, glob, io, json, os, re, sys, unicodedata
 import freetype, pyte, uharfbuzz
 from PIL import Image, ImageDraw, ImageFont
 import motion
@@ -347,4 +348,14 @@ def control():
   return bool(bad)
 LOOK = look
 
-if __name__ == "__main__": sys.exit(control() if sys.argv[1:] == ["--control"] else __doc__)
+def kept_screens(folder):
+  """Draw each screen that a scene kept in a folder."""
+  those = sorted(glob.glob(f"{glob.escape(folder)}/*.json"))
+  for path in those:
+    rows = json.load(open(path)); screen = pyte.Screen(len(rows[0]), len(rows))
+    for y, row in enumerate(rows):
+      for x, (data, fg, bg, bold, reverse) in enumerate(row): screen.buffer[y][x] = screen.default_char._replace(data=data, fg=fg, bg=bg, bold=bold, reverse=reverse)
+    image(look(screen)).save(path[:-5] + ".png"); print(path[:-5] + ".png")
+  return not those and f"no scene kept a screen in {folder}"
+
+if __name__ == "__main__": sys.exit(control() if sys.argv[1:] == ["--control"] else kept_screens(sys.argv[1]) if os.path.isdir(" ".join(sys.argv[1:])) else __doc__)

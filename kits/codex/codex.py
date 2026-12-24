@@ -508,6 +508,8 @@ def main():
       kind, why, until = 'no network', 'OpenAI cannot be reached (%s)' % (getattr(no, 'reason', None) or no), 0
     if kind not in AGAIN:
       sys.exit('%s: %s' % (kind, why))
+    if kind == 'limit' and until - time.time() > 60 and settings.get('fallback'):
+      sys.exit('limit: %s [%d %s]' % (why, until, settings['fallback']))  # the kit patience takes that model until then
     until, failed = max(until, time.time() + min(60, 2 ** tries)), failed + (kind != 'limit')
     say(waits='%s: %s. Nothing is lost: try %d comes at %s' % (kind, why, tries + 1, time.strftime('%H:%M:%S' if until < time.time() + 3600 else '%a %H:%M', time.localtime(until))), until=until, **{'tries': failed} if kind != 'limit' else {})
     while time.time() < until:  # the clock of the wall also passes while the machine sleeps
