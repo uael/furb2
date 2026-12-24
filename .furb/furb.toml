@@ -36,7 +36,7 @@ elsewhere_for = '''(?xs) ^ (?: .* \#\ there \s* $ | (?! .* (?:
 [[kits.team.experts]]
 name = "engine"
 was = ["text"]
-owns = ["crates/furb-agent/text", "crates/furb-agent/interpreter", "kits/agents", "xtask/check/orders.py", "xtask/check/breaks.py", "xtask/check/size.py", ".agents/skills/design-agent", ".agents/skills/model-text"]
+owns = ["crates/furb-agent/text", "crates/furb-agent/interpreter", "kits/agents", "xtask/check/orders.py", "xtask/check/breaks.py", "xtask/check/size.py", ".agents/skills/design-agent", ".agents/skills/design-files", ".agents/skills/model-text"]
 skills = ["team", "model-text", "design-agent", "kits"]
 
 [[kits.team.experts]]

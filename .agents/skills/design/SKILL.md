@@ -29,7 +29,8 @@ What several folders share stands in a skill. Load it before you change that par
 | You change or judge | It stands in |
 |---|---|
 | The log and what plays it, the saved memory, a step and its undo, the name of a call, time, chance, a session that does not open | `design-log` |
-| `crates/furb-agent/text/engine.py` and the kernel: who is asked next, when a reply runs, what a stop or an answer does, `forget()`, `read()` and `write()`, the words that a model reads | `design-agent` |
+| `crates/furb-agent/text/engine.py` and the kernel: who is asked next, when a reply runs, what a stop or an answer does, `forget()`, the words that a model reads | `design-agent` |
+| How an agent reads, shows and writes files, exit codes, how much one output holds | `design-files` |
 | What a kit is and may do, kits beside each other, what other harnesses have | `design-kits` |
 | The socket, who may do what, an invitation, a message between people, a command that a person types | `design-people` |
 | Any program that asks a model: its cache, its limits, the effort, what a reply costs | `design-providers` |
