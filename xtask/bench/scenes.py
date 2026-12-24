@@ -64,6 +64,7 @@ def both(*pairs):
 FILE = {"files": {"src/log.py": LOG}}
 ASKS = "Two rows of one day stand on one line in the log. Find out why and repair it"
 TYPE = [f"type={ASKS}", "wait=0.3", "keys=<enter>"]
+DOOR = ["type=Paint the door", "wait=0.3", "keys=<enter>", "until=Done", "wait=0.5", "keys=<ctrl+n>", "wait=0.7"]
 make = ("run", "mkdir -p src; [ -e src/log.py ] || printf '" + LOG.replace("\n", "\\n").replace("%", "%%") + "' > src/log.py; wc -l src/log.py")
 look = ("run", "grep -rn 'keep(' src; ls -la src")
 SCENES = {
@@ -100,7 +101,8 @@ three = prompt(str, "Find how the old files are moved", on=cat)
 await bash("echo 12 of 40; sleep 60")"""), ("Find how the old", """got = await prompt(Literal["Move them now", "Leave them"], "Shall the old files go into logs/old?", to=OPERATOR)"""), ("Read the log and", """await bash("echo 3 files; sleep 60")"""), ("Write the test of", """await bash("echo 3 files; sleep 60")""")],
   "us": [*TYPE, "until=12 of 40", "wait=4::many", "press=reads-the-log +runs", "wait=1::agent", "keys=<esc>", "wait=1::agent-back"], "them": [*TYPE, "until=12 of 40", "wait=4::many", "keys=<ctrl+x><down>", "wait=1::agent", "keys=<ctrl+x><left>", "wait=1::agent-back"]},
  "settings": {"ours": 'say("The log is right again.")', "theirs": [("advance", "close('The log is right again.')")], "us": [*TYPE, "until=is right again", "keys=/config<enter>", "wait=1.5::settings"], "them": [*TYPE, "until=is right again", "keys=/config<enter>", "wait=1.5::settings"]},
- "sessions": {"ours": 'say("The log is right again.")', "theirs": [("advance", "close('The log is right again.')")], "us": [*TYPE, "until=is right again", "keys=<ctrl+p>", "wait=0.5", "type=session", "wait=1.5::sessions"], "them": [*TYPE, "until=is right again", "keys=<ctrl+p>", "wait=0.5", "type=session", "wait=1::sessions"]},
+ "sessions": {"ours": 'say("The log is right again.")', "theirs": [("Paint the door", "close('Done.')"), ("advance", "close('The log is right again.')")], "elsewhere": [("room", "Paint the door")], "us": [*TYPE, "until=is right again", "keys=<ctrl+p>", "wait=0.5", "type=session", "wait=1.5::sessions"], "them": [*DOOR, *TYPE, "until=is right again", "keys=<ctrl+p>", "wait=0.5", "type=session", "wait=1.5::sessions"]},
+ "switch": {"ours": 'say("The log is right again.")', "theirs": [("Paint the door", "close('Done.')"), ("advance", "close('The log is right again.')")], "elsewhere": [("room", "Paint the door")], "us": [*TYPE, "until=is right again", "keys=<ctrl+p>", "wait=0.5", "type=paint", "wait=1.5::sessions-find", "keys=<enter>", "wait=2::sessions-other"], "them": [*DOOR, *TYPE, "until=is right again", "keys=<ctrl+p>", "wait=0.5", "type=paint", "wait=1.5::sessions-find", "keys=<down><down><enter>", "wait=2::sessions-other"]},
 }
 DONE, RUNS = [*TYPE, "until=both tests hold", "wait=1"], [*TYPE, "until=test_6", "wait=2"]
 CALM = [*TYPE, "until=is right again", "wait=1"]

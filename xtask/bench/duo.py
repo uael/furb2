@@ -8,7 +8,7 @@
   uv run -q --no-project xtask/bench/duo.py shoot OUT SCENE...           OUT/MOMENT-furb.png and OUT/MOMENT-furb-land.png, from a Ghostty of its own beside that of xtask/check/real.py
   uv run -q --no-project xtask/bench/duo.py blind OUT TO MOMENT...       TO/Q-MOMENT.png of furb and TO/W-MOMENT.png of furb-land for judges, with the name of furb covered in its first row
 
-It plays the scenes of xtask/bench/scenes.py. A pattern of point= and press= is a regular expression. SIZE=66x55 is the usual one. FURB_BIN, FURB and FURB_ROOT name the build of furb, and furb-land stands in PATH.
+It plays the scenes of xtask/bench/scenes.py, where `elsewhere` names the folder and the first words of each other session of furb that stands already. One of furb-land begins by its own keys, since its window lists none that `furb prompt` made. A pattern of point= and press= is a regular expression. SIZE=66x55 is the usual one. FURB_BIN, FURB and FURB_ROOT name the build of furb, and furb-land stands in PATH.
 Three scenes take about a minute, so give each call few of them. Its window begins only when nobody touched the machine for five minutes.
 
 `look` and `motion` of xtask/check/better.toml are what two judges said of such images, and each lasts a week. The number is at how many moments both take furb: one on which they differ is nobody's.
@@ -53,12 +53,16 @@ class Land(http.server.BaseHTTPRequestHandler):
     except OSError: pass
 
 def opened(side, scene, size):
-  if side == "furb": return eye.staged((scene["ours"], False), size, outside=False), "to main"
+  if side == "furb":
+    w = eye.staged((scene["ours"], False), size, outside=False)
+    furb = lambda *words: subprocess.run([w.furb, *map(str, words)], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
+    for folder, words in scene.get("elsewhere", []): (at := w.base / folder).mkdir(exist_ok=True); furb("--in", furb("sessions", "new", at), "say", words)
+    return w, "to main"
   base = pathlib.Path(tempfile.mkdtemp(prefix="beside-", dir="/tmp")).resolve(); (base / "home").mkdir(); (base / "room").mkdir()
   for path, text in scene.get("files", {}).items(): (base / "room" / path).parent.mkdir(parents=True, exist_ok=True); (base / "room" / path).write_text(text)
   server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Land); threading.Thread(target=server.serve_forever, daemon=True).start()
-  LAND[:] = scene["theirs"]; LOG.clear()
   start, env, ready = beside.furb_land(base / "home", base / "room", f"http://127.0.0.1:{server.server_port}")
+  LAND[:] = scene["theirs"]; LOG.clear()
   return beside.terminal()(start, base / "room", env, size), ready
 
 def played(side, name, kept):
