@@ -81,7 +81,7 @@ def how(one):
 
 @wrap("deeds")
 def _(below):
-  made = [deed(headed(one), lambda id=one["id"]: goes_to(id), about="   ".join(["Session in " + "/".join(one["folder"].split("/")[-2:]) if one["project"] else "Session with no folder", *[said for _, _, said in (one.get("asks") or [])[:1]], *[said for said in (one.get("branch"), one.get("why")) if said]]), group="Sessions", rare=n >= 5, tells=how(one)) for n, one in enumerate(nearby() or [])]
+  made = [deed(headed(one), lambda id=one["id"]: goes_to(id), about="   ".join(["Session in " + "/".join(one["folder"].split("/")[-2:]) if one["project"] else "Session with no folder", *[said for _, _, said in (one.get("asks") or [])[:1]], *[said for said in (one.get("branch"), one.get("why")) if said]]), group="Sessions", rare=n >= 5, tells=how(one), thing=f"switch {one['id']}") for n, one in enumerate(nearby() or [])]
   made += [deed(id, lambda why=why: notice(why, "bad"), about=why, group="Sessions", rare=len(siblings.rows or []) > 0, tells=("not readable", "")) for id, why in siblings.wrong]
   at = next((n for n, one in enumerate(below) if one.group == "More"), len(below))
   return [*below[:at], *made, *below[at:]]

@@ -1,5 +1,5 @@
 """What the kit projects shows in the real window: his sessions under their projects, and what a right click does there."""
-import os, signal, struct, subprocess
+import os, pathlib, pwd, shutil, signal, struct, subprocess, sys
 
 
 def arranges(w):
@@ -42,6 +42,23 @@ def nowhere(w):
   w.resize(68, 50); w.until("no folder"); w.shown("nowhere_narrow")
 
 
+def trashes(w):
+  """A right click removes a session, from the side or from the list of all, after one question: a no keeps it, a yes brings all of it to the trash of this system, and no row of it stays."""
+  w.resize(198, 50); w.until("to main +script"); w.type("Wash the car\r"); w.until("You are welcome")
+  furb = lambda *words: subprocess.run([w.furb, *words], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
+  id = furb("sessions", "new"); furb("sessions", "rename", id, "Sew a coat"); furb("--in", id, "say", "Sew a coat"); own = w.base / "home/sessions" / id
+  # macOS takes the trash of the one who runs this, whatever HOME says, so what this play put there is taken out again
+  bin = pathlib.Path(pwd.getpwuid(os.getuid()).pw_dir, ".Trash") if sys.platform == "darwin" else pathlib.Path(os.environ.get("XDG_DATA_HOME") or pathlib.Path.home() / ".local/share", "Trash/files")
+
+  def asks(row):
+    w.until(row); w.press(*w.find(row), 2); w.until("remove it"); w.press(*w.find("remove it")); w.until("Move Sew a coat to the trash")
+  try:
+    asks("Sew a coat +(now|working)"); w.shown("trashes"); w.type("\x1b"); w.until(r"(?s)\A(?!.*Move Sew a coat)"); assert own.exists(), "a no removed it"
+    w.resize(68, 50); w.until(r"(?s)\A(?!.*No folder)"); w.type("/sessions\r"); asks("Sew a coat"); w.shown("trashes_narrow"); w.type("\r"); w.until("Sew a coat is in the trash")
+    w.resize(198, 50); w.until(r"(?s)to main.*"); w.until(r"(?s)\A(?!.*▪ No folder)"); w.shown("trashes_gone"); assert not own.exists() and (bin / id / "main/log").exists(), "its folder is not in the trash"
+  finally: shutil.rmtree(bin / id, ignore_errors=True)
+
+
 def tends(w):
   """An agent takes the acts of a session, by the second button: he keeps one at the top, puts two into a group that he folds, renames one, pauses two by one press, and retires one after a question. A new name keeps its place."""
   w.resize(198, 50); w.until("to main +script")
@@ -67,5 +84,5 @@ def tends(w):
   picks(" birch +paused", "retire it"); w.until("Retire birch"); w.type("\r"); w.until(r"(?s)\A(?!.* birch +paused)"); w.until(" yew +idle")
 
 
-WINDOWS = {"arranges": ('say("You are welcome.")', arranges), "nowhere": ('say("You are welcome.")', nowhere), "tends": ('say("It is said.")', tends)}
-WINDOW_PLANTS = {"nowhere": ('one["project"] or "No folder"', 'one["project"] or one["folder"]'), "tends": ('  for agent in living():', '  groups = {}\n  for agent in living():'), "arranges": ('or not one["archived"] and one["id"] not in told.away or', "or True or")}
+WINDOWS = {"arranges": ('say("You are welcome.")', arranges), "nowhere": ('say("You are welcome.")', nowhere), "tends": ('say("It is said.")', tends), "trashes": ('say("You are welcome.")', trashes)}
+WINDOW_PLANTS = {"trashes": ("'its files go along'}\"): does", "'its files go along'}\") and not id: does"), "nowhere": ('one["project"] or "No folder"', 'one["project"] or one["folder"]'), "tends": ('  for agent in living():', '  groups = {}\n  for agent in living():'), "arranges": ('or not one["archived"] and one["id"] not in told.away or', "or True or")}

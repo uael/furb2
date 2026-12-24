@@ -2073,8 +2073,9 @@ def _(which): return [["stop it", lambda: pressed(f"halt {which}")], *[[f"stop a
 
 @on("menu")
 def offers(name, x, y):
-  """Open the actions of a thing where it stands."""
+  """Open the actions of a thing where it stands, or of the one for which a row of ctrl+p stands."""
   shut_menu()
+  if name[:6] == "choose" and palette_(): name = next((one.thing for one in fitting()[int(name[7:]):]), "")
   what, _, rest = name.partition(" ")
   those = [pair for one in brought.get(("menu", what), []) for pair in call(f"menu of {what}", one[3], rest) or []] + [["copy the last answer", copy_], ["find in this session", search]] * (what not in ("line", "open", "fold", "file", "link", "halt"))
   now.menu = types.SimpleNamespace(x=x, y=y, those=those, pick=0)

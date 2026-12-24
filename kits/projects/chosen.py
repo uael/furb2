@@ -3,7 +3,7 @@
 
 It reads lines of JSON and answers each with one. {} asks alone. {"act": word, "id": id, "name": text} does one thing before that, where id is a session, or an agent as
 session/name. pin, unpin, group and renamed write into chosen.json, and all others ask furb about a session: those of one session go one after the other, and none waits for
-another session. The answer is {"chosen": {"pinned": [ids], "groups": {id: name}, "grouped": [ids]}}, where grouped has the ids of groups in the order in which he put them there, with why when the act failed, and with gone, its id, once a session is in the trash."""
+another session. The answer is {"chosen": {"pinned": [ids], "groups": {id: name}, "grouped": [ids]}}, where grouped has the ids of groups in the order in which he put them there, with why when the act failed, and with gone, the name that came with the act, once a session is in the trash."""
 import concurrent.futures, fcntl, json, os, subprocess, sys, threading
 
 
@@ -45,7 +45,7 @@ def does(act, id, name):
   elif act == "remove":
     said, why = furb("sessions", "remove", "--json", id)
     why = why or json.loads(said).get("why", "")
-    if not why: return tells(gone=id)
+    if not why: return tells(gone=name)
   else: _, why = furb("--in", id, "say", "/" + act)
   tells(**({"why": why} if why else {}))
 
