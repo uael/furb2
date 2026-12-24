@@ -224,10 +224,10 @@ class Yard:
   def furb(self, *words):
     return subprocess.run([FURB, *words], cwd=self.room, env=self.env, capture_output=True, text=True, timeout=60).stdout
 
-  def told(self):
-    """Up to which entry the server is done with the log, once it took something that the agent said."""
+  def told(self, name="told"):
+    """Up to which entry the server is done with the log, once it took something that the agent said. With "got <client>": the last packet of that phone that it has."""
     with contextlib.closing(sqlite3.connect(f"file:{self.session / 'voice/kept.db'}?mode=ro", uri=True)) as db:
-      return json.loads((db.execute("select value from one where name = 'told'").fetchone() or ["0"])[0])
+      return json.loads((db.execute("select value from one where name = ?", [name]).fetchone() or ["0"])[0])
 
   async def beside(self, name):
     """Another session of this person, in a folder of that name. No voice speaks there."""
@@ -518,6 +518,9 @@ async def away(yard, phone):
   await phone.speak(speech("Please count all the files of the project."), 2.5)
   await until("his words", lambda: yard.log("message"))
   await phone.cut()
+  # Its answer to the first of these finds nobody, and with that the phone is gone for it.
+  await until("the server to take what the phone sent last", lambda: yard.told(f"got {phone.client}") > phone.count - 10)
+  (yard.room / "go").touch()  # only now the agent answers, so on a slow machine too he is gone by then
   await until("an answer", lambda: yard.log("say", True))
   await until("the server to read it", yard.told)
   await asyncio.sleep(1)
@@ -606,7 +609,7 @@ CASES = {  # each with what is written down, and the programs of the agent that 
     ['await bash("until [ -e go ]; do sleep 0.2; done")\nanswer("42")']),
   known: (["Clean the folder."], ['say("I look.")\nask(str, "clean the folder", "main")', 'say("May I delete the old file?")'], ['answer(str(await ask(bool, "May I delete `old.csv`?", "@people")))']),
   over: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']), lost: (["Count the files."] * 3, FILES),
-  still: (["Count the files."], FILES), away: (["Count the files."], ['await bash("sleep 2")\n' + FILES[0]]), typed: ([], FILES), stranger: ([], []), off: (["Count the files."], FILES),
+  still: (["Count the files."], FILES), away: (["Count the files."], ['await bash("until [ -e go ]; do sleep 0.2; done")\n' + FILES[0]]), typed: ([], FILES), stranger: ([], []), off: (["Count the files."], FILES),
 }
 SOON = ("voice.py", "STILL = 15", "STILL = 1")
 SET = {still: [("voice.py", "BEAT, GONE = 3, 12", "BEAT, GONE = 0.2, 1")],
@@ -979,6 +982,7 @@ async def main(names):
       await asyncio.to_thread(remove, BASE / name)
 
   await asyncio.gather(*[one(known[name], name) for name in names or known], *[one(case, f"plant{at}", plant) for at, (case, *plant) in enumerate(plants)])
+  watcher.cancel()
   return f"{bad} faults, see {BASE}" if bad else 0
 
 
