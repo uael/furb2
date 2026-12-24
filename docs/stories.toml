@@ -497,9 +497,9 @@ way = [
   "He copies one line, starts furb, and his first message is answered.",
 ]
 lines = [
-  { says = "The README says in its first lines why furb and not another, with images and a short film of the window. They are made anew by themselves after a landing that changed how it looks, once a week at most, and no landing waits for them.", at = "docs" },
+  { says = "The README says in its first lines why furb and not another, with images and a short film of the window. They are made anew by themselves after a landing that changed how it looks, once a week at most, and no landing waits for them.", run = "pages", at = "docs" },
   { says = "The README says that furb asks for no approval, by design, and that a container is the way to be safe.", run = "pages", at = "docs" },
-  { says = "The README reads as written by a person with care, with no sentence that would stand in any other project.", at = "docs" },
+  { says = "The README reads as written by a person with care, with no sentence that would stand in any other project.", run = "pages", at = "docs" },
   { says = "The mark of furb reads at the size of an icon. It is black and white, of pixels or of one letter drawn as by a calligrapher, and plays on the ouroboros, as modern as the marks of Pi and fx.", run = "pages", at = "docs" },
   { says = "The film of the first page shows a finished window at the full sharpness of the screen, and stands well on a light and on a dark page.", run = "pages", at = "docs" },
   { says = "What was measured stands there as charts that can be read on a light and a dark page and on a phone, and each number in them comes from the recorded runs.", run = "pages", at = "docs" },

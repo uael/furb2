@@ -25,6 +25,7 @@ The expert `product` owns this folder. Load the skill `stories` before you chang
 ## Hold the direction until all criteria hold
 
 - Red criteria, then `now`, and nothing new of later. Who is done takes lines from who has most.
+- Look each hour who holds how much, `brief_state()`: an expert with more than three asks is what all wait for. He keeps the three that hurt a person most, and the rest goes to others by name.
 - One ask holds the whole share of an expert: he is asked for each open ask in turn, also where he cannot work yet.
 - A criterion that only reads files plays on main by `cargo xtask try HEAD --`, since the tree holds the open edits of others.
 - `takes-over` and `one-check` hold only on files that stand still: one commit is the candidate, and nobody lands.

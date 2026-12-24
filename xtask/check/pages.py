@@ -9,7 +9,7 @@
 # when = "change"
 # reads = ["docs", "README.md", "llms.txt", "xtask/bench"]
 # ///
-import ast, os, pathlib, re, subprocess, sys, tempfile
+import ast, hashlib, json, os, pathlib, re, subprocess, sys, tempfile
 if sys.version_info < (3, 14): os.execvp("uv", ["uv", "run", "-q", "--no-project", "-p", "3.14", "python", "-B", __file__, *sys.argv[1:]])
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -104,6 +104,13 @@ def looks(readme, mark, film):
   shown = re.search(r'docs/film\.webp" width="(\d+)"', readme)
   if not shown or int.from_bytes(film[24:27], "little") + 1 < 2 * int(shown[1]) or not film[20] & 16: yield "the film is not sharp at the width of the page, or brings a background of its own"
 
+def judged(readme, kept, film, widgets):
+  """What docs/readers.json holds of two readers of different makers who did not know furb: the words of README.md that they read, a sentence that both would strike, and what each took from the first screen. The film follows a window that changed within eight days."""
+  if hashlib.sha256(re.sub(r"\d", "", readme).encode()).hexdigest() != kept["read"]: yield "README.md has other words than the two readers of docs/readers.json judged: let two new ones read it"
+  yield from (f"README.md still says what both readers would strike: {one}" for one in kept["struck"] if one in readme)
+  if len(kept["first"]) < 2 or "not said" in kept["first"]: yield "a reader did not find on the first screen why furb and not another"
+  if widgets - film > 8 * 86400: yield "the film is more than eight days older than the window that it shows: docs/film.py makes it anew"
+
 def main():
   made = {name: make() for name, make in PAGES.items()} if {"--write", "--fresh"} & {*sys.argv} else {}
   if "--write" in sys.argv:
@@ -116,9 +123,13 @@ def main():
   seen = (ROOT / "README.md").read_text(), (ROOT / "docs/film.webp").read_bytes()
   for name in "mark", "mark-dark": found += looks(seen[0], (ROOT / f"docs/{name}.svg").read_text(), seen[1])
   if len([*looks(seen[0].replace("without asking", ""), '<svg viewBox="0 0 24 24"><path fill="#f00" d="M1.5 0"/>', seen[1][:24] + bytes(6))]) != 3: found.append("the control did not see a first page with three faults")
+  kept = json.loads((ROOT / "docs/readers.json").read_text())
+  dates = [int(subprocess.run(["git", "log", "-1", "--format=%ct", "--", at], cwd=ROOT, check=True, capture_output=True, text=True).stdout) for at in ("docs/film.webp", "crates/furb-window/widgets")]
+  found += judged(seen[0], kept, *dates)
+  if len([*judged(seen[0] + "Boundless.", {"read": "", "struck": ["Boundless."], "first": ["not said"]}, 0, 9 * 86400)]) != 4: found.append("the control did not see a first page that nobody read, with a film that is old")
   charts = measured.made()
   found += [f"{name} is not as the runs in xtask/bench say: uv run -q --no-project docs/measured.py --write" for name in measured.late(charts)]
   if [*measured.late(charts | {"docs/measured.svg": charts["docs/measured.svg"].replace("9 of 10", "10 of 10")})][:1] != ["docs/measured.svg"]: found.append("the control did not see a chart with another number")
-  sys.exit("\n".join(found) if found else print(f"{len(made)} pages were compared with the program, the links of {len(pages)} lead somewhere, what they tell a person to type is known, {len(charts) - 1} charts and their table are as the runs say, the first page has its words, its mark and its film, and nine planted faults were seen"))
+  sys.exit("\n".join(found) if found else print(f"{len(made)} pages were compared with the program, the links of {len(pages)} lead somewhere, what they tell a person to type is known, {len(charts) - 1} charts and their table are as the runs say, the first page has its words, its mark, its film and two readers, and 13 planted faults were seen"))
 
 if __name__ == "__main__": main()

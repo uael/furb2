@@ -1,0 +1,8 @@
+{
+ "read": "7e9fa07243dec5e29092265a03d79c113c6b1fe2bb991dd76ead2afde4ac7b4a",
+ "struck": [],
+ "first": [
+  "The model can write one Python program that starts agents in parallel, waits for their answers and acts on them without another model request between steps.",
+  "The model acts by writing one Python program per reply, so a single reply can edit files, run commands in parallel, start other agents and use their answers in the same code, with no return to the model between those steps."
+ ]
+}

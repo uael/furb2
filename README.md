@@ -38,7 +38,7 @@ We gave Claude Code the same prompt and model, three times each. It also starts 
 
 ## Why furb
 
-Any agent can write a script and run it in a shell. In furb the script *is* the agent: the same program can edit files, search the web, start other agents, ask them for a typed answer and decide with an `if` what to do next. It helps most when a job has many similar parts, such as one change in forty files: one loop edits each file, runs its tests and prints only the failures. For a single feature it needs about as many replies as others do, as the [table](#measured) shows. If a statement fails, the program stops there, and the model reads the error and what already ran.
+Here the tools of the agent are Python functions. One program edits files, searches the web, starts other agents, gets a typed answer from each and chooses with an `if` what to do next, and the model reads the result once, at the end. It helps most when a job has many similar parts, such as one change in forty files: one loop edits each file, runs its tests and prints only the failures. For a single feature it needs about as many replies as others do, as the [table](#measured) shows. If a statement fails, the program stops there, and the model reads the error and what already ran.
 
 **Variables and functions are kept.** `own` and `reports` can be used in the next reply, and tomorrow. After a restart furb replays the Python and takes the result of each command from the log of the session, so no command runs twice. For that, this Python has most of the standard library but no direct access to files or the network: it goes through calls such as `bash` and `read`. Your project's own packages run where they always do, in a command.
 
@@ -51,7 +51,7 @@ if await ask(bool, f"Can this change lose data?\n{diff}", judge):
     say("Do not merge this yet.")
 ```
 
-**You can step in at any time.** Write while it works, and it reads you at its next step. Stop one command and let the others continue. Open any agent and talk to it. Rewind to any earlier message, and restore the files if you want. What a command changed elsewhere, such as in a database, cannot be undone.
+**A message that you send while it works is read at its next step.** You can stop one command and let the others go on, or open an agent that it started and talk to that one. `/rewind` goes back to an earlier message, with the files as they were then if you want. What a command changed elsewhere, such as in a database, cannot be undone.
 
 **Several people can share a session.** Invite somebody into your session over SSH. You decide whether they may only read, or write messages too. Whoever can write to an agent can have it run commands as you, so give that only to people whom you would give a shell.
 
@@ -192,6 +192,6 @@ git diff | furb run "Review this change. Reply with only the worst problem."
 
 ## Status
 
-furb is young and changes every day. It is built with furb. It sends no telemetry: what leaves your machine goes to the model that you chose, or is sent by a command or a kit that you use.
+furb sends no telemetry: what leaves your machine goes to the model that you chose, or is sent by a command or a kit that you use.
 
 **License.** furb is open source under [AGPL-3.0](LICENSE). You can use it at work, change it and host it for yourself, and what you write with it is yours. If you give a changed furb to others, or let them use it over a network, you publish your changes. A [kit](docs/kits.md) that you write can have [any license](LICENSE-KITS). The repository is called furb2 because this is the second furb, written from scratch.
