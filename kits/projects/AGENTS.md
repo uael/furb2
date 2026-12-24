@@ -10,3 +10,4 @@
 - `furb sessions` gives one with no folder its own place, `<id>/files`: the window calls that `No folder` (88), and its first words are its name until somebody gives one.
 - The color of a project comes from its name, so it is the same in each window with nothing kept (82).
 - To remove a session asks by `sure()`, as to retire an agent does (90). A question in its row (65) left five signs of the name, and with no side it stood nowhere. What only arranges the side is not offered while none stands.
+- What he keeps at the top bears `★` in `faint` behind its name (78), since a paused one has no free place in front and `⤒` (55) is missing in some fonts. Over a narrow window the list stays through each act that arranges it: a press whose first word `side.py` does not name shuts it.

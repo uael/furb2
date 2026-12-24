@@ -70,20 +70,22 @@ def pointed():
     else: again(0.5 - me.now + crossed.left)
   return crossed.id
 
+def kept_sign(id): return (" ★", "faint") if id in told.chosen.get("pinned", []) else ("", "")
+
 def listed(one, wide, lead):
   """A session: its name, its branch, and how it stands or how long it has been quiet. The cross takes the place of that while the pointer is there."""
   id, (word, look_), picking = one["id"], state_of(one), picks("switch")
   quiet = one.get("state") not in ("asks", "works") and not one["news"]
-  name = short(one["called"], wide - len(word) - 4)
+  name = short(one["called"], wide - len(word) - 6)
   if picking: lead = ring(id)
   elif one["news"] in ("done", "halted"): lead = "● ", ""
   right = [("  " + " " * (len(word) - 1), ""), ("×", "", f"archive {id}")] if not picking and pointed() == id else (f"  {word}", look_)
-  return box(text((name, "dim" if quiet else ""), branch(one, wide - len(name) - len(word) - 8), lead=lead, right=right, cut=True), edge="none", pad=2, on=f"{'joins' if picking else 'switch'} {id}")
+  return box(text((name, "dim" if quiet else ""), kept_sign(id), branch(one, wide - len(name) - len(word) - 10), lead=lead, right=right, cut=True), edge="none", pad=2, on=f"{'joins' if picking else 'switch'} {id}")
 
 def sign(title): return "▪ ", HUES[sum(n * ord(c) for n, c in enumerate(title, 1)) % len(HUES)]
 def header(whose, rows):
   shut, title = whose in own.shut, titled(whose)
-  return box(text((title, "dim"), lead=sign(title), right=(f"  {len(rows)} ▸", "faint") if shut else None, cut=True), edge="none", pad=2, on=f"project {whose}")
+  return box(text((title, "dim"), lead=sign(title), right=(f"  {len(rows)} ▸", "faint") if shut else None, cut=True), edge="none", pad=2, on=f"heading {whose}")
 
 @wrap("near")
 def _(below, wide, most):
@@ -103,9 +105,14 @@ def _(below, wide, most):
   if len(rows) > most: rows = [*rows[:most - 1], box(text(("find another", "faint"), lead="  ", cut=True), edge="none", pad=2, on="siblings all")]
   return [] if alone else [header(whose, beside)], [sign(title) if alone else inner, (mine["called"], "bold"), branch(mine, 14)], [*rows, *([several("archive")] if picks("switch") else [])]
 
+def held(id):
+  """Whether a session or an agent is paused, so that the act on it is to let it go on."""
+  if agent := id.partition("/")[2]: return any(how["state"] == "paused" for how, _ in states(agent))
+  return any(state_of(one)[0] in ("paused", "pausing") for one in show("siblings") or [] if one["id"] == id)
+
 def several(last):
   """The row below what he chooses from: how many, and what one press does to all of them."""
-  acts = [(f"  {act}", "accent" if picked.ids else "faint", *[f"several {act}"] * bool(picked.ids)) for act in ("pause", "stop", last)]
+  acts = [(f"  {act}", "accent" if picked.ids else "faint", *[f"several {act}"] * bool(picked.ids)) for act in ("resume" if picked.ids and all(map(held, picked.ids)) else "pause", "stop", last)]
   small = me.wide < 180  # the column has no room there for the words of all
   return box(text((f"{len(picked.ids)}" + " chosen" * (not small), ""), *acts, ("  ×" if small else "  cancel", "dim", "several"), lead="  ", cut=True), edge="none", pad=2, fill="fill", on="tell several")
 
@@ -144,7 +151,7 @@ def _(rows):
   first = parts.pop("", [])
   for name, those in parts.items():
     shut, busy = (whose := id_of(name)) in own.shut, sum(how[0] == 1 for _, how in those)
-    first.append(box(text((name, "faint"), lead=told.deep + "  ", right=(f"  {f'{busy} working  ' if busy else ''}{len(those)} ▸", "faint") if shut else None, cut=True), edge="none", pad=2, on=f"project {whose}"))
+    first.append(box(text((name, "faint"), lead=told.deep + "  ", right=(f"  {f'{busy} working  ' if busy else ''}{len(those)} ▸", "faint") if shut else None, cut=True), edge="none", pad=2, on=f"heading {whose}"))
     first += unfolded(whose, those, lambda one: one[1][0] == 0)
   return first
 
@@ -158,12 +165,13 @@ def _(below, agent, how):
   (sign_, look_), *rest = more["lead"]
   if picks("agent"): o["on"], (mark_, look_) = f"joins {id_of(agent)}", ring(id_of(agent)); sign_ = sign_[:-2] + mark_
   if told.chosen.get("groups", {}).get(id_of(agent)): sign_ = "  " + sign_; said[0] = [said[0][0].removesuffix("  "), *said[0][1:]]  # what each one does still begins in one column
+  if (star := kept_sign(id_of(agent)))[0]: said[0:1] = [[said[0][0].rstrip(), *said[0][1:]], [*star], [" " * max(0, len(said[0][0]) - len(said[0][0].rstrip()) - 2), ""]]
   more["lead"] = [[sign_, look_], *rest]
   return below
 
-@click("project")
+@click("heading")
 def _(whose): own.shut = [one for one in own.shut if one != whose] if whose in own.shut else [*own.shut, whose]
-@tip("project")
+@tip("heading")
 def _(whose): return [("click to show what stands in it" if whose in own.shut else "click to fold it", "faint")]
 
 def called(id): return next((one["called"] for one in show("siblings") or [] if one["id"] == id), "it")
@@ -207,7 +215,7 @@ def _(act):
   if act == "retire": pressed(f"retires {' '.join(those)}")
   elif act: does(act, those)
 @tip("several")
-def _(act): return [({"pause": "each holds its work until you let it go on", "stop": "what each does now ends", "archive": "each leaves this list, and its work goes on", "retire": "each ends for good, once you said yes"}.get(act, "chooses none"), "faint")]
+def _(act): return [({"pause": "each holds its work until you let it go on", "resume": "each goes on with its work", "stop": "what each does now ends", "archive": "each leaves this list, and its work goes on", "retire": "each ends for good, once you said yes"}.get(act, "chooses none"), "faint")]
 @key("esc")
 def _():
   if picked.ids is None: return False
@@ -225,25 +233,25 @@ async def groups(id):
   name = await ask("Put it into which group?", told.chosen.get("groups", {}).get(id, ""), hint="With no name it stands in none")
   if name is not None: tell(act="group", id=id, name=name)
 
-def choices(id, of, goes, works, paused, last):
+def choices(id, of, goes, works, last):
   """What the second button offers for a session or for an agent, in one order and the same words."""
   pinned = id in told.chosen.get("pinned", [])
   def several_(): picked.ids, picked.of = {id}, of
   arranged = [["let it go from the top" if pinned else "keep it at the top", lambda: tell(act="unpin" if pinned else "pin", id=id)], ["put it into a group", lambda: pressed(f"groups {id}")], ["choose several", several_]]
-  return [*goes, ["rename it", lambda: pressed(f"names {id}")], *arranged * bool(me.beside),  # with no side nothing would show what these do
-    ["let it go on", lambda: does("resume", [id])] if paused else ["pause it", lambda: does("pause", [id])],
+  return [*goes, ["rename it", lambda: pressed(f"names {id}")], *arranged * bool(show("side")),  # with no side nothing would show what these do
+    ["let it go on", lambda: does("resume", [id])] if held(id) else ["pause it", lambda: does("pause", [id])],
     *[["stop its work", lambda: does("stop", [id])]] * bool(works), *last]
 
 @menu("switch", "own")
 def _(id):
   state_ = next((one.get("state") for one in show("siblings") or [] if one["id"] == id), "")
-  all_ = choices(id, "switch", [["go there", lambda: pressed(f"switch {id}")]], state_ == "works", state_ == "paused", [["archive it", lambda: does("archive", [id])], ["remove it", lambda: pressed(f"removes {id}")]])
+  all_ = choices(id, "switch", [["go there", lambda: pressed(f"switch {id}")]], state_ == "works", [["archive it", lambda: does("archive", [id])], ["remove it", lambda: pressed(f"removes {id}")]])
   if state_ == "ended": all_ = [one for one in all_ if one[0] != "pause it"]
   return all_ if id != me.session else [one for one in all_ if one[0] in ("rename it", "put it into a group", "pause it", "let it go on", "stop its work")]
 
 @menu("agent")
 def _(agent):
-  all_ = choices(id_of(agent), "agent", [["go there", lambda: pressed(f"agent {agent}")]], any(a.by for a in running(agent)), any(how["state"] == "paused" for how, _ in states(agent)), [["copy its name", lambda: copy(agent)], ["retire it", lambda: pressed(f"retires {id_of(agent)}")]])
+  all_ = choices(id_of(agent), "agent", [["go there", lambda: pressed(f"agent {agent}")]], any(a.by for a in running(agent)), [["copy its name", lambda: copy(agent)], ["retire it", lambda: pressed(f"retires {id_of(agent)}")]])
   return all_ if agent != me.first else [one for one in all_ if one[0] not in ("let it go from the top", "keep it at the top", "put it into a group", "choose several", "retire it")]
 
 @click("own")

@@ -183,7 +183,7 @@ def side():
   rows = cards if over.rest else [*shown_, *[None] * bool(rest_)]  # the last row stands for all others
   rows = show("ranks", rows) or rows  # a kit parts them, by rows of its own
   high = max(1, min(len(rows), most - over.rest))
-  over.names = min(max((len(c[0]) + 2 * ((show("kept") or {}).get(c[0], (0,))[0] == 2) for c in cards), default=0), wide - 25)  # of all
+  over.names = min(max((len(c[0]) + 2 * (c[0] in (show("kept") or {})) for c in cards), default=0), wide - 25)  # of all
   over.first = max(0, min(over.first, len(rows) - high))
   under = len(rows) - over.first - high
   busy = sum(how[0] == 1 for _, how in cards)
@@ -228,7 +228,7 @@ def _(what): return [("click to fold them" if over.files else "click to show eac
 def _(name): go(name); over.open = False
 @on("pressed")
 def _(name):
-  if name.split(" ")[0] not in ("agent", "key", "tell", "idle", "altered"): over.open = False
+  if name.split(" ")[0] not in "agent key tell idle altered do goes heading joins several archive".split(): over.open = False
 @tip("agent")
 def _(name):
   one = agents.get(name, {})
