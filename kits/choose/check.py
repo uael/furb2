@@ -294,7 +294,7 @@ say(f"got {await asyncio.gather(*those)}")"""
 def typed(w):
   """He types a message at once when a question comes, with nothing in the input before. It stands in the talk as his message, and the question stays open until he turns to it."""
   w.until("to main +script"); w.type("Go\r"); w.until("┃ Which store")
-  w.type("leave it for now\r"); w.until("I read it"); w.until("tab or click to answer")
+  w.type("leave it for now\r"); w.until("I read it"); w.until("Press enter to answer")
   assert "got SQLite" not in w.text() and "got leave" not in w.text(), w.text()
   w.type("\t"); w.until("enter answer"); w.type("1\r"); w.until("got SQLite")
 
@@ -309,7 +309,7 @@ def plain(w):
   w.until("to main +script"); w.type("Go\r")
   w.until("┃ Shall I"); w.type("\t"); w.until("1  yes"); w.type("no"); w.until("› 2  no"); w.type("\r")
   w.until("┃ How many"); w.type("\t"); w.until("Type your answer above"); assert "1  Type" not in w.text(), w.text()
-  w.type("soon\r"); w.until("it asks for int"); w.type("\x1512\r")
+  w.type("soon\r"); w.until("it needs int"); w.type("\x1512\r")
   w.until("┃ Which one"); w.until("2  blue"); w.type("\t2\r"); w.until("got False 12 2. blue")
 
 def fields(w):
@@ -357,7 +357,7 @@ def puts_off(w):
   w.resize(100, 50); w.until("to main +script"); w.type("Go\r"); w.until("┃ 1 Which store"); w.type("\t"); w.until("⌃L later")
   w.type("\x0c"); w.until("for later  Which store"); w.until(r"2  \[ \] door"); assert "Postgres  many" not in w.text(), w.text()
   w.type("\x1b"); w.until("/ commands"); w.rest(1.5); w.kill(); w.daemon(); w.open()
-  w.until("for later  Which store"); w.until("tab or click to answer"); x, y = w.find("for later  Which"); w.press(x + 10, y)
+  w.until("for later  Which store"); w.until("Press enter to answer"); x, y = w.find("for later  Which"); w.press(x + 10, y)
   w.until("Postgres  many"); w.until("enter answer")
   w.type("2\r"); w.until(r"2  \[ \] door"); w.type("\r"); w.until(r"got \['Postgres', \['log'\]\]")
 
@@ -374,7 +374,7 @@ def numbers(w):
   w.resize(120, 50); w.until("to main +script"); w.type("Go\r"); w.until("┃ 1 Which store"); w.until("2 Which parts")
   w.type("1 file is red, 2 more are not"); w.rest(0.4); assert "enter answer" not in w.text(), w.text()
   w.type("\x15 1 postgres, 2 log and door"); w.rest(0.4); assert "enter answer" not in w.text(), w.text()
-  w.type("\x151 postgres, 2 log and door"); w.until("enter answer +1 Postgres +2 log, door +a blank in front")
+  w.type("\x151 postgres, 2 log and door"); w.until("enter answer +1 Postgres +2 log, door +start with a space")
   w.type("\r"); w.until(r"got \['Postgres', \['log', 'door'\]\]")
 
 LONG = """change = "\\n".join(["Shall it stand?", "```diff", " def keep(row):", "-  old(row)", "+  new(row)", *[f"+  step {n}" for n in range(60)], "```", "It is tried.", ""])

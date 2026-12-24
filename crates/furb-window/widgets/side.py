@@ -35,7 +35,7 @@ def card(agent, how):
   rank, sign, at, says = how
   on = agent == view.agent
   if rank < 3: again(1 - me.now % 1)
-  time_ = "" if not at else since(me.now - at) if rank == 3 else seconds(int(me.now - at)) if me.now - at >= 1 else ""
+  time_ = "" if not at else since(me.now - at) + " ago" * (me.now - at >= 60) if rank == 3 else seconds(int(me.now - at)) if me.now - at >= 1 else ""
   if len(says) > 1 and says[0] == ("running ", "dim"): says = says[1:]  # its sign says that it runs
   if rank == 1:
     first_, *more_ = pieces(says); says = [*shine(first_[0]), *more_]

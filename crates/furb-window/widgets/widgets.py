@@ -477,7 +477,7 @@ ROWS = 400  # of one output, the most that the page shows
 
 def came_of(b):
   """What came of an act, in a few words for the end of its row."""
-  few = lambda s, look="faint": [("  " + short(s, max(12, me.width // 2 - 16 if b.kind == "ask" else me.width // 3)), look)] if s else []
+  few = lambda s, look="faint": [("  " + short(s, max(8, min(me.width // 2 - 16 if b.kind == "ask" else me.width // 3, me.width // 2 - edge() - 12))), look)] if s else []  # the end of a row has half of it at most, and the time beside these words needs its place
   if b.error: return few(stopped_by(b), "dim") if b.error == "stopped" else few(plain(str(b.error)), "dim" if b.kind == "ask" and str(b.words[0])[:1] == "@" else "bad")  # a question that nobody answered in time is no failure
   if b.kind == "ask" and b.end is None:
     to = str(b.words[0]).lstrip("@")
@@ -632,7 +632,7 @@ def coded(a, code, those, bad, shown, whole, key):
     took = (seconds(int(lasted) if runs_ else lasted)) if lasted >= 1 else ""
     if open_ and len(here) == 1 and here[0].kind == "write" and not here[0].error: got = []  # the change below it says how much
     long_ = [(f"  … +{longs[n]}", "faint", f"whole {key}")] if n in longs and not whole else []
-    made.append(text(*(colored[n - 1] if n <= len(colored) else [[rows[n - 1], ""]]), *long_, lead=lead, right=[*got, (f"{took:>9}", "accent aside" if runs_ else "faint aside")] if here else None, cut=not open_, char=True, fill="live" if lit_ else "", on=f"line {a.agent} {a.name} {n}" if here else ""))
+    made.append(text(*(colored[n - 1] if n <= len(colored) else [[rows[n - 1], ""]]), *long_, lead=lead, right=[*got, (f" {took:>{8 if me.width >= 90 else 6}}", "accent aside" if runs_ else "faint aside")] if here else None, cut=not open_, char=True, fill="live" if lit_ else "", on=f"line {a.agent} {a.name} {n}" if here else ""))
     under = [box(x, edge="none", left=wide + 2) for x in (came(here, rows[n - 1], True, key) if open_ else below_(here) or folds.get(key) and ends_with(here) or ())]
     if runs_ and not open_: tail += under  # what comes and goes while it runs stands at the foot, so no line of the program moves
     else: made += under
@@ -978,7 +978,7 @@ def runs():
   those = [one for one in (show("stuck"), show("requests")) if one]
   return column(*those) if those else None
 
-# A question to people, answered in its place. It never takes a key by itself: tab or a click turns the input to it.
+# A question to people, answered in its place. The one of the page has the keys while the input is empty, and tab or a click turns the input to any.
 
 def picks(a):
   """What a question lets choose from, as [text, value]."""
@@ -1011,12 +1011,27 @@ def turned():
   """The question that the input answers now, or None."""
   return next((a for a in questions() if (a.agent, a.name) == now.answers), None)
 
+@widget("lends")
+def lends(but=None):
+  """Whether the input is empty and nothing else has the keys, so that a question may take them."""
+  return not (draft.text or draft.python or turned() or [d for d in dialogs if d is not but] or now.form or now.seek is not None or view.read or me.may == "read")
+
+def faced():
+  """The question of this page that an empty input answers by itself: enter takes the lit choice, and a first letter makes a message as always, so no key of a draft ever answers. It waits a second, for who was about to press enter, and esc puts it aside."""
+  if not lends(): return None
+  a = next((a for a in questions() if a.agent == view.agent and picks(a) and (a.agent, a.name) != now.aside), None)
+  if not a: return None
+  if a.lasted < 1: again(1.02 - a.lasted); return None
+  if now.offers != (a.agent, a.name): now.offers, now.pick = (a.agent, a.name), 0
+  now.pick %= len(picks(a))
+  return a
+
 @widget("questions")
 def asks():
-  """The open questions. None takes a key by itself, also with an empty input: tab or a click turns the input to it, and the input says so."""
+  """The open questions. The one of this page has the keys while the input is empty, and the input says so. Tab or a click turns the input to any of them, for an answer in his own words."""
   rows = []
   for a in questions():
-    on = a is turned()
+    on = a is (turned() or faced())
     those = [text(t, lead=(f"{'›' if on and i == now.pick else ' '} {i + 1}  ", "bold warn" if on and i == now.pick else "dim"), on=f"pick {i} {a.agent} {a.name}", fill="mark" if on and i == now.pick else "") for i, (t, _) in enumerate(picks(a))]
     rows.append(plate(column(text((a.agent if a.agent != view.agent or a.agent != "main" else (agents.get("main", {}).get("model") or "furb"), "bold warn"), (" asks", "dim"), right=[("" if on else "tab or click to answer  ", "faint"), (f"{seconds(int(a.lasted))}", "faint")], cut=True), markdown(a.words[2]), *those), "fill", edge="bar", style="warn", on=f"answer {a.agent} {a.name}"))
   if rows: again(1 - me.now % 1)
@@ -1057,7 +1072,7 @@ def status():
 
 draft = state("draft", text="", caret=0, start=None, back=0, held="", python=False, other="")  # python: whether he writes Python, and other is what stands in the way that is not chosen. start: where a mark in it begins. back, held: how far back in his messages he is, and what he wrote before
 past = state("past", said=[])
-now = types.SimpleNamespace(pick=0, shut="", quit=0.0, halt=0.0, answers=None, seek=None, looks=False, form=state("form") if kept.get("form") else None, menu=None, hold="", full=True, works=0.0, rests=0.0, did=False, hit=None, to=0, past="", none="", fold=None)
+now = types.SimpleNamespace(pick=0, shut="", quit=0.0, halt=0.0, answers=None, offers=None, aside=None, seek=None, looks=False, form=state("form") if kept.get("form") else None, menu=None, hold="", full=True, works=0.0, rests=0.0, did=False, hit=None, to=0, past="", none="", fold=None)
 
 def joined(c): return c in "\u200d\ufe0f\u20e3" or "\u0300" <= c <= "\u036f" or "\U0001f3fb" <= c <= "\U0001f3ff"
 def beside(text, at, step):
@@ -1351,7 +1366,7 @@ def steered(agent, person, soon):
 def typed():
   """What this person types. It looks as his message will: a plate with a bar beside it."""
   if now.form or any(isinstance(d, Dialog) and d.on for d in dialogs): return None
-  if a := turned(): return plate(column(edit(draft.text, draft.caret, hint="Choose above, or type its number" if picks(a) else "Type your answer", most=max(3, me.height // 3), **({"from": draft.start} if picked() else {})), *([""] + [text(("answers ", "dim"), (a.agent, "warn"), right=quiet())]) * (me.height >= 20)), "fill", edge="bar", style="warn")
+  if a := turned() or faced(): return plate(column(edit(draft.text, draft.caret, hint="Press enter to answer, or write a message" if not turned() else "Choose above, or type its number" if picks(a) else "Type your answer", most=max(3, me.height // 3), **({"from": draft.start} if picked() else {})), *([""] + [text(("answers ", "dim"), (a.agent, "warn"), right=quiet())]) * (me.height >= 20)), "fill", edge="bar", style="warn")
   goes = aimed(draft.text)
   if now.seek is not None: return plate(edit(now.seek, len(now.seek), hint="Find in this session"), "fill", edge="bar", style="warn")
   hint = "You can only read here" if me.may == "read" else f"{view.agent} has finished. A message to it opens it again" if gone(view.agent) else f"Python that runs in {view.agent}" if draft.python else f"Message {view.agent}" if view.agent != "main" else "Message main" if items or sending or me.back and not me.whole and not fresh() else "Describe a task, or ask anything"
@@ -1372,7 +1387,7 @@ def ended_now():
     for i in reversed(items):
       if i.sort == "program" and i.call.agent == view.agent: those.append(i.call)
       if i.sort == "talk" and i.who[:1] == "@" and i.agent == view.agent:
-        if those and those[0].end is not None: over_.got = those[0].error == "stopped", i.at, max([a.end or 0 for a in those] + [b.end or 0 for a in those for b in programs.get((a.agent, a.name), [])])
+        if those and those[0].end is not None: over_.got = [those[0], *programs.get((those[0].agent, those[0].name), [])][-1].error == "stopped", i.at, max([a.end or 0 for a in those] + [b.end or 0 for a in those for b in programs.get((a.agent, a.name), [])])
         break
   return over_.got
 
@@ -1390,14 +1405,20 @@ def standing():
   if rank == 2:
     again(1 - me.now % 1)
     said = "".join(p[0] for p in pieces(says))
-    if said.count(", ") > 1: said = f"waiting for {said.count(', ') + 1} agents"  # a row of names is longer than the foot, and the list of agents has them
+    if said.count(", ") > 1:  # a row of names is longer than the foot, and the list of agents has them
+      those = said.removeprefix("waiting for ").split(", ")
+      busy = sum(name in agents and stands(name)[0] == 1 for name in those)
+      said = f"waiting, {busy} of {len(those)} agents work" if busy < len(those) else f"waiting, {busy} agents work"
     return [("  ", ""), (short(said, 40).capitalize(), "dim"), (f" {seconds(int(me.now - at))}" if at and me.width >= 80 else "", "faint")]  # in a narrow window the signs of the input need the place more
   if rank == 3 and any(q.agent == view.agent for q in questions()): return [("  ", ""), ("Waiting for your answer", "warn")]
   if rank != 3 or says != [("idle", "faint")] or not (got := ended_now()): return []
   if any("say" in p["line"] and (p["line"].get("to") or "main") == view.agent for p in state("sent").values()) or items and getattr(items[-1], "mine", False) and me.now - items[-1].at < 5: return []  # his new words are on their way, so nothing is done
   halted_, began, end = got
   if me.now - end < 1: again(1.05 - (me.now - end)); return []  # between two steps of one work nothing is running for a moment
-  return [("  ", ""), ("Stopped" if halted_ else "Done", "dim"), (f" in {seconds(end - began)}" if end - began >= 1 else "", "faint")]
+  if halted_: return [("  ", ""), ("Stopped, waiting for you", "dim")]
+  over = me.now - end
+  again(60 - over % 60)
+  return [("  ", ""), ("Done", "dim"), (f" {seconds(int(over)).split(' ')[0]} ago" if over >= 60 else f" in {seconds(end - began)}" if end - began >= 1 else "", "faint")]  # who comes back later asks since when nothing moves
 
 @widget("counts")
 def counts():
@@ -1412,6 +1433,7 @@ def foot():
   if now.seek is not None: return hints(("enter", "older", "enter"), ("↓", "newer", "down"), ("esc", "close", "esc"), right=shine("searching further back", "warn")[0] if now.looks else (now.none, "warn"))
   if now.form: return hints(("enter", "change", "enter"), ("delete", "reset", "delete"), ("esc", "close", "esc")) if now.form.edit is None else hints(("enter", "save", "enter"), ("esc", "cancel", "esc"))
   if a := turned(): return hints(*[("↑ ↓", "move", "")] * bool(picks(a)), ("enter", "answer", "enter"), ("esc", "write a message instead", "esc"))
+  if faced(): return hints(("enter", "answer", "enter"), ("↑ ↓", "move", ""), ("ctrl+c", "refuse", "ctrl+c"), ("esc", "write a message", "esc"))
   if (d := dialogs[-1] if dialogs else None) and isinstance(d, Dialog) and d.on: return hints(*[("↑ ↓", "move", "")] * bool(d.options and len(d.found()) > 1), ("enter", "select" if d.options else "save", "enter"), ("esc", "close", "esc"))
   if got := found():
     at, name = word(), got[now.pick % len(got)][0]
@@ -1440,14 +1462,14 @@ def rows():
 @key("type", "paste")
 def types_(said):
   if p := picked(): change(*p); draft.start = None
-  a = turned()
+  a = turned() or faced()
   if a and not draft.text and said.isdecimal() and 0 < int(said) <= len(picks(a)): now.pick = int(said) - 1; return
   change(draft.caret, draft.caret, said)
   draft.back = 0
 
 @key("enter")
 def enter():
-  if a := turned():
+  if a := turned() or faced():
     if not draft.text and (now.pick < 0 or not picks(a) and a.words[1] != "None"): return notice("choose one first" if picks(a) else "type your answer first", "warn", 4)
     try: answer(a, picks(a)[now.pick][1] if picks(a) and not draft.text else meant(a, whole(draft.text)))
     except ValueError as why: return notice(str(why), "warn")
@@ -1550,7 +1572,7 @@ def _(): change(draft.caret, (draft.text + "\n").find("\n", draft.caret))
 def moves(name, *x):
   if name not in ("up", "down"): return False
   step = -1 if name == "up" else 1
-  if (a := turned()) and picks(a): now.pick = (now.pick + step) % len(picks(a)) if now.pick >= 0 else 0; return
+  if (a := turned() or faced()) and picks(a): now.pick = (now.pick + step) % len(picks(a)) if now.pick >= 0 else 0; return
   if found(): now.pick += step; return
   at, starts = rows()
   if not 0 <= at + step < len(starts): return older(-step)
@@ -1562,6 +1584,7 @@ def escape():
   at = word()
   if at and found(): now.shut = at[0] + at[1]; return
   if turned(): now.answers = None; return
+  if a := faced(): now.aside = a.agent, a.name; return
   held = next((k for k, one in state("sent").items() if one["text"] and not one["got"] and not me.linked), None)
   if held and not draft.text: fill(state("sent").pop(held)["text"]); return notice("not sent: your message is back in the input")
   if where.at is not None and not draft.text and now.halt <= me.now and not going(): where.at, where.skip = None, 0
@@ -1689,7 +1712,7 @@ def marked(rows):
 def interrupt():
   if p := picked(): return copy(draft.text[p[0]:p[1]])
   if draft.text: keeps(draft.text); return leaves_by()
-  if a := turned(): return refuse(a)
+  if a := turned() or faced(): return refuse(a)
   if now.quit > me.now: return closes()  # the row at the foot said already that what runs goes on
   now.quit = me.now + 2
 

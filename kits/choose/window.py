@@ -1,4 +1,4 @@
-"""choose in the window: what an agent asks people is a card with what each answer does and shows. It takes no key before tab or a click, so a message that is typed stays one, and what is chosen or typed in it outlives a restart."""
+"""choose in the window: what an agent asks people is a card with what each answer does and shows. While the input is empty its keys choose there, a first letter makes a message as always, and what is chosen or typed in it outlives a restart."""
 import textwrap
 
 which = state("choice", at="")
@@ -67,7 +67,7 @@ def turn(step, wrap=True):
   those = waiting()
   at = next((i for i, a in enumerate(those) if name(a) == which.at), -1) + step
   takes.on = bool(those) and (wrap or 0 <= at < len(those))
-  which.at = name(those[at % len(those)]) if those else ""
+  which.at, takes.lent = name(those[at % len(those)]) if those else "", False
 
 def leave(a):
   """Go on from a question that somebody else answered. His own words become his message, when he has none."""
@@ -75,6 +75,19 @@ def leave(a):
   if words and not draft.text: draft.text, draft.caret = words, len(words)
   which.at = ""
   turn(1, wrap=False)
+
+def shows(those):
+  """An empty input lends its keys to the first question of this page that he did not put aside. It waits a second, for who was about to press enter."""
+  if takes.on and takes.lent and not show("lends", takes): takes.on = False
+  if takes.on or not show("lends", takes): return
+  a = next((a for a in those if a.agent == view.agent and name(a) not in takes.aside), None)
+  if a and a.lasted < 1: return again(1.02 - a.lasted)
+  if a: which.at, takes.on, takes.lent = name(a), True, True
+
+def aside():
+  """The keys go back to the message, until he turns to a question himself."""
+  takes.on = takes.lent = False
+  takes.aside |= {name(a) for a in waiting()}
 
 def answer(a, f, s):
   words = s.text.strip()
@@ -154,6 +167,9 @@ def takes(key, *x):
   """The keys while this person answers."""
   a = current(waiting())
   if not a: takes.on = False; return press(key, *x)
+  if takes.lent and key in ("type", "paste"):  # what no choice takes begins a message, unless he stands on his own answer
+    f = form(a)
+    if not (f.own and held(a, f).at == len(f.names)) and not (key == "type" and (x[0].isdecimal() and 0 < int(x[0]) <= len(f.names) + f.own or f.many and x[0] == " ")): takes.on = False; return press(key, *x)
   if a.end is not None: return leave(a) if key in ("enter", "esc", "tab", "ctrl+c") else below(key, *x) if key != "type" else None
   f = form(a); s = held(a, f); n = len(f.names)
   own, lo, hi = f.own and s.at == n, s.text[:s.caret], s.text[s.caret:]
@@ -166,12 +182,14 @@ def takes(key, *x):
     if key in ("enter", "esc", "pageup"): return
   match key:
     case "enter": answer(a, f, s)
-    case "esc": takes.on = False
+    case "esc": aside()
     case "ctrl+c" if s.text: s.text, s.caret = "", 0
     case "ctrl+c": send(stop=a.name, to=a.agent); onward(a)  # its program ends there, and its agent waits for his words
     case "ctrl+l": puts_off(a)
-    case "tab": turn(1, wrap=False)
-    case "shift+tab": turn(-1, wrap=False)
+    case "tab" | "shift+tab":
+      if takes.lent and len(waiting()) == 1: takes.lent = False; return  # it has the keys already, and tab was always the way to them
+      turn(1 if key == "tab" else -1, wrap=False)
+      if not takes.on: aside()
     case "pageup" | "pagedown" if reads(s, 9 if key == "pagedown" else -9): return
     case "up" | "down": s.at = (s.at + (1 if key == "down" else -1)) % (n + f.own)
     case "left" | "right" if not own or not s.text: turn(1 if key == "right" else -1)
@@ -188,7 +206,7 @@ def takes(key, *x):
     case "ctrl+u": s.text, s.caret = hi, 0
     case "shift+enter" | "alt+enter" | "ctrl+j" if f.own: s.text, s.caret, s.at = lo + "\n" + hi, s.caret + 1, n
     case _: below(key, *x)
-takes.on = False
+takes.on, takes.lent, takes.aside = False, False, set()
 
 def below(key, *x):
   """What the card has no use for goes where it goes without it, such as the wheel."""
@@ -201,11 +219,11 @@ def presses(on):
   what, _, rest = on.partition(" ")
   if what == "take":
     a = next((a for a in put_off() if name(a) == rest), None)
-    if a: send(command=f"/later on=no {a.name}", to=a.agent); which.at, takes.on = rest, True
+    if a: send(command=f"/later on=no {a.name}", to=a.agent); which.at, takes.on, takes.lent = rest, True, False
     return
   a = current(waiting())
   if not a: return
-  was, takes.on, which.at = takes.on, True, rest if what == "turn" else name(a)
+  was, takes.on, takes.lent, which.at = takes.on and not takes.lent, True, False, rest if what == "turn" else name(a)
   if what == "key": return takes(*rest.split("="))
   if what == "step" and a.end is None: goes(a, held(a, form(a)), int(rest))
   if what == "pick" and a.end is None:
@@ -333,6 +351,7 @@ def cards():
   """The open questions as one card, with a tab for each when there are several."""
   for k in [k for k in kept if k.startswith("choice ") and (a := calls.get(tuple(k.split(" ")[1:]))) and a.end is not None and not (takes.on and k[7:] == which.at)]: del kept[k]; me.dirty = True
   those = waiting()
+  shows(those)
   a = current(those)
   late = [text((f"your answer will be sent once the session is back: {told(p['line']['value'])}", "warn"), lead="  ", cut=True) for (_, id), p in sent().items() if id and not p["got"] and not me.linked]
   if off := put_off(): late.append(text(("for later  ", "faint"), *[(title(b, 30) + "   ", "dim", f"choice take {name(b)}") for b in off], right=(f"  click{' one' * bool(off[1:])} to take it up", "faint"), lead="  ", cut=True, on="" if off[1:] else f"choice take {name(off[0])}"))
@@ -379,6 +398,7 @@ def rests(below):
   if not takes.on: return below
   draft = state("draft").text
   a = current(waiting())
+  if takes.lent and a and a.end is None: return plate(column(edit("", 0, hint="Press enter to answer, or write a message") if not (form(a).own and held(a, form(a)).at == len(form(a).names)) else text(("Type your answer above", "faint")), *(["", text(("answers ", "dim"), (a.agent, "warn"))] * (me.height >= 20))), "fill", edge="bar", style="warn")
   return plate(column(text(*[("your draft: ", "faint"), (short(draft), "dim")] if draft else [("Choose above, or type its number" if a and form(a).names else "Type your answer above", "faint")], cut=True), *(["", text(("answers ", "dim"), (a.agent if a else "", "warn"))] * (me.height >= 20))), "fill", edge="bar", style="warn")
 
 @wrap("foot")
@@ -392,7 +412,7 @@ def keys_wait(below):
   else:
     f = form(a)
     if held(a, f).open and "all" in cuts: return hints(("enter", "back to the answers", "enter"), *[("pagedown", "read on", "pagedown")] * (cuts["all"][0] < cuts["all"][1]), ("pageup", "back", "pageup"), on="choice key")
-    keys = [("enter", "go on" if f.step + 1 < len(f.parts) else "answer", "enter"), *[("pagedown", "read on", "pagedown")] * any(first < last for first, last, _ in cuts.values()), *[("↑ ↓", "move", "down")] * (len(f.names) > 1), *[("space", "mark", "type= ")] * f.many, *[("tab", "next", "tab")] * (len(waiting()) > 1), *[("backspace", "previous part", "backspace")] * bool(f.step), ("ctrl+l", "later", "ctrl+l"), *[("ctrl+c", "refuse", "ctrl+c")] * (width() > 90), ("esc", "back to your message", "esc")]
+    keys = [("enter", "go on" if f.step + 1 < len(f.parts) else "answer", "enter"), *[("pagedown", "read on", "pagedown")] * any(first < last for first, last, _ in cuts.values()), *[("↑ ↓", "move", "down")] * (len(f.names) > 1), *[("space", "mark", "type= ")] * f.many, *[("tab", "next", "tab")] * (len(waiting()) > 1), *[("backspace", "previous part", "backspace")] * bool(f.step), ("ctrl+l", "later", "ctrl+l"), *[("ctrl+c", "refuse", "ctrl+c")] * (width() > 90), ("esc", "write a message" if takes.lent else "back to your message", "esc")]
   return hints(*keys, on="choice key")
 
 @on("refused")

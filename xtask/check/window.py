@@ -482,13 +482,12 @@ def versions(w):
   w.type("go\r"); w.until("heard four"); assert w.text().count("is now script") == 1, "it is told at each answer"
 
 def asks(w):
-  """What he types never answers a question to which he did not turn, with an empty input or a draft. Tab turns the input to it."""
+  """An empty input answers the question of its page, and a first letter makes a message as always. A draft keeps each of its keys until tab turns it to the question."""
   w.until("to main +script")
   w.type("Go\r")
-  w.until("tab or click to answer")
-  w.type("1"); w.until("┃ 1"); w.rest(0.3); assert "tab or click to answer" in w.text(), w.text()
-  w.type("\x15\t"); w.until("or type its number")
-  w.type("1\r")
+  w.until("enter answer")
+  w.type("x"); w.until("┃ x"); w.until("tab or click to answer")
+  w.type("\x15"); w.until("enter answer"); w.type("1\r")
   w.until("sleep 2")
   w.type("a draft")
   w.until("tab or click to answer[^›]*Which one")

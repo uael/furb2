@@ -7,7 +7,7 @@ It makes no new call: a choice is an ask to people, so the log, the room, the ri
 | Where the answers stand | In the type, as `Literal[...] \| str`, so any client offers them and his own words pass | 85. Markdown that the window parses (45) |
 | Where the look of each stands | Beside the type: `[{"looks": {answer: [said, preview]}, "best", "weights", "until"}]` | 85. A new kind of call (30) |
 | Several questions | Several calls, one card with a tab for each. A question keeps its number while it is open, also when it comes `again` | 90. One call with a list (60) |
-| When the card takes keys | Only after tab or a click | 95. As soon as it shows (0): it takes what he types |
+| When the card takes keys | A second after it shows, and only while the input is empty and nothing else has the keys: enter and the arrows answer, and a letter begins a message. With a draft only after tab or a click. `esc` puts it aside | 90. Only after tab or a click (70): nobody saw which key answers. At once with any input (0): it takes what he types |
 | How the answers are compared | Each has its weight of 100 at its row, and what speaks for and against it. One without a weight among others is refused | 88. The weight in the words (60) |
 | What is recommended | `best`, else the heaviest. None is refused, but for several with `best=[]` | 86 |
 | What a digit does | It moves, and enter or a second click sends, one answer at a time | 85. It sends at once (60): a slip stays |
