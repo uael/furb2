@@ -35,9 +35,9 @@ def ends(home, program):
     asks(1, "left alone", until=50), asks(1, "put off to its end", until=50), asks(1, "taken up late", until=50), asks(1, "taken up soon", until=50), asks(1, "he answers"), asks(1, "still open"),
     off(10, "ask2", "ask3", "ask4"), stop(20, "ask7"), off(20, "ask2", "ask3"), (30, "answered", "@ada", "ask5", "b"),
     stop(50, "ask1"), stop(50, "ask4"), stop(60, "ask2"), stop(60, "ask9"), off(60, "ask3"), stop(65, "ask15"), stop(70, "ask3"),
-    asks(80, "nobody is asked", alone=True), stop(80, "ask18")])
+    asks(80, "nobody is asked", alone=True), stop(80, "ask18"), asks(85, "one leads", alone=True, led=55), stop(85, "ask20")])
   got = {row[3]: (row[6], row[7]) for row in look(home, program)["rows"]}
-  want = {"left alone": (["a"], "late"), "taken up soon": (["a"], "late"), "he answers": (["b"], "@ada"), "still open": ([], ""), "nobody is asked": (["a"], "")}
+  want = {"left alone": (["a"], "late"), "taken up soon": (["a"], "late"), "he answers": (["b"], "@ada"), "still open": ([], ""), "nobody is asked": (["a"], ""), "one leads": (["a"], "led")}
   if got != want: return "it tells %s and not %s" % (got, want)
 
 def copied(home, program):
@@ -50,7 +50,7 @@ def copied(home, program):
   if len(got["left"]) != 1 or got["left"][0][:5] != "torn:": return "not read is %s" % got["left"]
 
 CASES = {
-  ends: [(" or [x for those in off.values() for x in those if x == said[-1]]", " or []"), ("off.pop(said[-1], None) or", ""), ('if how.get("until") and at >= how["until"]: how["until"] = None', 'how["until"] = None'), ('at >= how["until"]: one[6:8]', 'at < how["until"]: one[6:8]'), ('"" if how.get("alone") else "late"', '"late"')],
+  ends: [(" or [x for those in off.values() for x in those if x == said[-1]]", " or []"), ("off.pop(said[-1], None) or", ""), ('if how.get("until") and at >= how["until"]: how["until"] = None', 'how["until"] = None'), ('at >= how["until"]: one[6:8]', 'at < how["until"]: one[6:8]'), ('"" if how.get("alone") else "late"', '"late"'), ('"led" if how.get("led") else ', '')],
   copied: [("where row > ? and", "where ? >= 0 and"), ("except (OSError, ValueError, sqlite3.Error) as no: left", "except ZeroDivisionError as no: left")],
 }
 

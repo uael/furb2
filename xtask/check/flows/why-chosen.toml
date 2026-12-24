@@ -1,6 +1,6 @@
 goal = "He asks why something was decided, and reads the ways that there were, their weights and whether it is done."
 model = """
-got = await choose("Where do the rows live?", {"SQLite": [82, "one file, but one writer"], "Postgres": [61, "many writers, but a server to keep"]}, within=4)
+got = await choose("Where do the rows live?", {"SQLite": [82, "one file, but one writer"], "Postgres": [71, "many writers, but a server to keep"]}, within=4)
 say(f"The rows live in {got}.")
 """
 size = "120x40"
@@ -13,5 +13,5 @@ steps = [
   "press=got = await choose",
   "wait=1",
   "until=many writers, but a server to keep",
-  "until=61/100",
+  "until=71/100",
 ]

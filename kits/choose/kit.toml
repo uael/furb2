@@ -1,3 +1,10 @@
 title = "Questions with choices"
 about = "A choice between options: what each one does, a preview, one or several answers, and room for other words."
 default = true  # whether each agent runs it from its start
+
+[settings.lead]
+title = "Lead that decides"
+words = { "0" = "always ask you", "*" = "* points of 100" }
+type = "number"
+default = 20
+about = "An answer that weighs 70 or more is taken at once, with no question to you, when it leads the next one by so many points. You see that it was taken, and /decisions takes another way. What only you may allow is asked all the same. 0 asks you each time"

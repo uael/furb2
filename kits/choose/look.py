@@ -2,7 +2,7 @@
 """look: each choice that the agents of this session put to people or took for them, for the view /decisions. It only reads.
 
 stdin: {}. stdout: {"rows": [[agent, name of the ask, when, question, {answer: weight}, {answer: [what it does, preview]}, [what was taken], who took it, whether its task is over]..], "left": logs that nobody could read}, the oldest first.
-Who took it is @ada, or "" when nobody was asked, or "late" when nobody answered in time. One that still waits has none taken. It runs on the python3 of the machine, 3.9 on macOS."""
+Who took it is @ada, "" when nobody was asked, "led" when one answer led so far that he was not asked, or "late" when nobody answered in time. One that still waits has none taken. It runs on the python3 of the machine, 3.9 on macOS."""
 import json, os, pathlib, sqlite3, sys
 
 MOST = 400  # the newest of all agents
@@ -36,7 +36,7 @@ def taken(log):
         if how.get("until") and at >= how["until"]: how["until"] = None  # its time passed while it was put off, so nothing was taken for him
       if said[-1] not in asks: continue
       _, how, one = asks[said[-1]]
-      if how.get("alone") or how.get("until") and at >= how["until"]: one[6:8] = how["best"], "" if how.get("alone") else "late"
+      if how.get("alone") or how.get("until") and at >= how["until"]: one[6:8] = how["best"], "led" if how.get("led") else "" if how.get("alone") else "late"
       else: del asks[said[-1]]  # its agent took it back
   for ask, _, one in asks.values(): one[8] = None if ask == "room" else ask in over  # what a message asks for has no end
   return [one for _, _, one in asks.values()]

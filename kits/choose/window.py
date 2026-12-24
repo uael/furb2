@@ -441,7 +441,7 @@ def ended(said):
   kind, *w = f.get("said") or [""]
   a = calls.get((f["agent"], w[-1 if kind == "stop" else 1])) if kind in ("answered", "stop") else None
   if a and kind == "answered" and isinstance(a.value, (list, dict)): a.value = told({k: a.value[k] for k in form(a).parts or a.value} if isinstance(a.value, dict) else a.value)
-  if a and kind == "stop" and a.kind == "ask" and first_programs(a).get("alone"): a.error = f"nobody was asked, so {told(first_programs(a)['best'])} was chosen"
+  if a and kind == "stop" and a.kind == "ask" and (how := first_programs(a)).get("alone"): a.error = f"{told(how['best'])} leads by {how['led']}, so it was taken" if how.get("led") else f"nobody was asked, so {told(how['best'])} was chosen"
   elif a and kind == "stop" and a.kind == "ask" and (until := first_programs(a).get("until")) and (a.end or 0) >= until: a.error = f"nobody answered in time, so {told(first_programs(a)['best'])} was chosen"
 
 # Each decision, also one that nobody was asked for: what was taken, the other ways, and a way to take another one
@@ -453,7 +453,7 @@ def decided():
   rows = {f"{one[0]} {one[1]}": types.SimpleNamespace(**dict(zip(("agent", "id", "at", "asked", "weights", "looks", "taken", "who", "over"), one))) for one in got.get("rows", [])}
   for a in calls.values():
     if a.kind != "ask" or a.end is None or not (said := first_programs(a)).get("looks") or name(a) in rows and rows[name(a)].taken: continue
-    if taken := its(a): rows[name(a)] = types.SimpleNamespace(agent=a.agent, id=a.name, at=a.at + me.offset, asked=str(a.words[2]), weights=said.get("weights") or {}, looks=said["looks"], taken=taken, who=a.answered or ("" if said.get("alone") else "late"), over=None)
+    if taken := its(a): rows[name(a)] = types.SimpleNamespace(agent=a.agent, id=a.name, at=a.at + me.offset, asked=str(a.words[2]), weights=said.get("weights") or {}, looks=said["looks"], taken=taken, who=a.answered or ("led" if said.get("led") else "" if said.get("alone") else "late"), over=None)
   return sorted((one for one in rows.values() if one.taken), key=lambda one: one.at), got.get("why") or ("" if got else "late")
 
 def its(a):
@@ -464,7 +464,7 @@ def its(a):
   parts = value.split(", ")  # several answers stand there as one text
   return parts if value not in said["looks"] and all(x in said["looks"] for x in parts) else [value]
 
-def by(one): return {"": "nobody was asked", "late": "nobody answered"}.get(one.who, f"{one.who.strip('@')} chose")
+def by(one): return {"": "nobody was asked", "led": "it led clearly", "late": "nobody answered"}.get(one.who, f"{one.who.strip('@')} chose")
 def named_by(one): return f"{one.agent} {one.id}"
 def stands(rows): return next((n for n, one in enumerate(rows) if named_by(one) == own.on), len(rows) - 1)
 def weight(one, way): return f"{one.weights[way]:g}/100" if way in one.weights else ""

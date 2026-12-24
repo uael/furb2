@@ -1,16 +1,16 @@
-"""choose: a person picks among your answers."""
+"""choose: people pick."""
 
-def choose(question, options: dict | list, best="", many=False, within=0, to="@people"):
-  """Let a person choose, never in prose alone. Weigh first and take a clear leader yourself. Go on with other work and await an option, their own words, or a list with many=True.
-  options maps each answer to [weight of 100, pros and cons, preview]. Markdown, in say() too, draws a fence `diff` and a row `![](shot.png)`. best is the most correct one. It holds after within=3600 seconds unanswered."""
-  return _choose(question, options, best, many, within, to)
+def choose(question, options: dict | list, best="", many=False, within=0, to="@people", his=False):
+  """Let a person choose, never in prose alone. Weigh first: 70 that leads by 20 is taken unasked, unless his=True: what only he may allow, as spending. Work on and await an option, their own words, or with many=True a list.
+  options maps each answer to [weight of 100, pros and cons, preview]. Markdown, in say() too, draws a fence `diff` and a row `![](shot.png)`. best, the most correct, holds after within=3600 seconds."""
+  return _choose(question, options, best, many, within, to, his)
 
 # What follows is in no text that you read at your start. await read("furb://kits/choose/agent.py", span()) shows it.
 COMMANDS = {"later": "Put a question off", "away": "Work and ask me nothing", "choose": ""}
 
-def _choose(question, options, best, many, within, to, again=""):
+def _choose(question, options, best, many, within, to, his=False, again=""):
   """The answers stand in the answer_type, so any client can offer them. What each one does and shows goes beside it, in the place that an agent has for its first replies."""
-  put = options, best, many, within, to
+  put = options, best, many, within, to, his
   if not isinstance(options, dict): options = dict.fromkeys(options, "")
   looks, weights = {}, {}
   for name, said in options.items():
@@ -28,21 +28,24 @@ def _choose(question, options, best, many, within, to, again=""):
   if not best and (within or not (many and told)): raise Refused(f"best is missing: name the most correct answer, however much work it is, of {[*looks]}. When you cannot, weigh again before you ask" + ", or say best=[] when he may take none" * many)
   answer_type = f"typing.Literal[{', '.join(map(repr, looks))}] | str"
   alone = (gone := _gone()) and to in ("@people", gone.of)
-  if alone: within = 0
-  a = call("ask", to, f"list[{answer_type}]" if many else answer_type, question, [{"looks": looks, "best": best, "weights": weights, "until": within and loop().time() + within, **({"again": again} if again else {}), **({"alone": True} if alone else {})}])
+  if alone and his: raise Refused(f"nobody is asked: {gone.of} wants to be asked nothing now, and only he may allow this. Go on without it, and name it at the end")
+  lead = weights[best[0]] - max((n for x, n in weights.items() if x not in best), default=0) if weights and best else 0
+  led = lead if not (alone or his or again or many) and len(looks) > 1 and 0 < settings["lead"] <= lead and weights[best[0]] >= 70 else 0
+  if alone or led: within = 0
+  a = call("ask", to, f"list[{answer_type}]" if many else answer_type, question, [{"looks": looks, "best": best, "weights": weights, "until": within and loop().time() + within, **({"again": again} if again else {}), **({"alone": True} if alone or led else {}), **({"led": round(led)} if led else {})}])
   def made(got):
     """A question of his in place of an answer chooses nothing: the program that waits for a choice ends there, and the agent answers him first."""
     late and late.cancel()
-    alone or start(_lies, a)
+    alone or led or start(_lies, a)
     if asks_ := next((x for x in (got if many else [got]) if isinstance(x, str) and x not in looks and re.search(r"[?？]\W*$", x)), ""):
       a.again = lambda said: _choose("\n\n".join([question, "> " + asks_.strip().replace("\n", "\n> "), said]), *put, a.id)
       raise Refused(f"nothing is chosen yet, he asks back: {asks_}\nAnswer him by `await {a.id}.again('your answer')`: it puts the same choice again, with your words below it")
     return got
   late, a.made = None, made
-  if alone:  # it stands in the log with its ways and their weights, as each other choice, and nobody is asked
+  if alone or led:  # it stands in the log with its ways and their weights, as each other choice, and nobody is asked
     calls.pop(a.id); send("stop", a.id)
     finish(a, best if many else best[0])
-    gone.took.append([str(question).strip().split("\n")[0][:80], ", ".join(best) or "none", min((weights[x] for x in best), default=0) - max((n for x, n in weights.items() if x not in best), default=0) if weights else 0])
+    if alone: gone.took.append([str(question).strip().split("\n")[0][:80], ", ".join(best) or "none", lead])
     return a
   if within:  # its clock ends with it, however it ends, since a program that nothing can wake is found only once no clock runs
     late = loop().call_later(within, lambda: _late(a, best if many else best[0]))

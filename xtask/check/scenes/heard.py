@@ -1,7 +1,7 @@
-WORDS = """q = choose("Where do the rows live?", {"SQLite": [82, "one file"], "Postgres": [61, "many writers"]})
+WORDS = """q = choose("Where do the rows live?", {"SQLite": [82, "one file"], "Postgres": [71, "many writers"]})
 say("I go on until you " + "answer.")
 ---
-got = await choose("Which color?", {"Red": [82, "warm"], "Blue": [61, "cold"]})
+got = await choose("Which color?", {"Red": [82, "warm"], "Blue": [71, "cold"]})
 await bash("sleep 60")"""
 PLANT = '@on("line")\ndef _(*_):\n  for a in calls.values(): a.known["heard"] = 0.0\n'
 
