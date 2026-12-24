@@ -15,6 +15,7 @@ import atexit, collections, faulthandler, fcntl, filecmp, hashlib, json, os, pat
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
 import lines, parts
+os.environ["FURB_FIRST"] = "1"  # all others wait for a landing, so it and what it starts do not stand behind the checks: at a load of 260 each call of git took half as long again there
 from kills import TMP
 
 TEXT = re.compile(r"crates/furb-window/widgets/|kits/[^/]+/window\.py$|xtask/check/(scenes|flows)/|docs/|\.agents/.*\.md$|(.*/)?(AGENTS|README)\.md$")  # what no build reads, and what stops no session when it is wrong
@@ -25,10 +26,12 @@ NAMES = ROOT / ".git/xtask/names.json"  # what xtask/check/names.py found in the
 
 def ran(*command, at=TREE, **env):
   """The exit code and the output of a command. While another git holds the index of a folder that many use, it waits for a minute."""
+  began = time.monotonic()
   for _ in range(600):
     got = subprocess.run(command, cwd=at, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**os.environ, **env})
     if not got.returncode or not re.search("index.lock': File exists|temporary file: Invalid argument", got.stdout): break
     time.sleep(0.1)
+  CALLS.append((round(time.monotonic() - began, 1), " ".join(map(str, command))[:80]))
   return got.returncode, got.stdout
 
 def must(*command, at=TREE, **env):
@@ -139,6 +142,7 @@ def laid(names, puts=False):
 
 HOLD, ALONG, REST = 300, 30, 240  # seconds that a landing may hold the line until main moves, those of them for a look at who waits behind it, and what is left to do after main moved
 UNTIL = []
+CALLS = []  # each command that it started, by its seconds
 STEPS = [("", time.monotonic())]  # each step of this landing by the moment at which it ended
 
 def step(name): STEPS.append((name, time.monotonic()))
@@ -147,7 +151,7 @@ def took():
   """Says what each step of a landing took and keeps it in .git/took, so the slowest one is known and not guessed."""
   each = [(name, round(at - before, 1)) for (_, before), (name, at) in zip(STEPS, STEPS[1:])]
   print("It took " + ", ".join(f"{name} {seconds:.0f} s" for name, seconds in each), flush=True)
-  with open(ROOT / ".git/took", "a") as note: note.write(json.dumps([round(time.time()), round(os.getloadavg()[0]), each]) + "\n")
+  with open(ROOT / ".git/took", "a") as note: note.write(json.dumps([round(time.time()), round(os.getloadavg()[0]), each, len(CALLS), sorted(CALLS, reverse=True)[:6]]) + "\n")
 
 def holds(seconds):
   """Lets this landing hold the line for so many seconds from now. Past them it ends with all that it began, and the next one goes on: 28 once stood for 37 minutes behind a look that had no bound."""
@@ -247,7 +251,7 @@ def misnamed():
 def built():
   """What is wrong with the tree of the landings: its build, or a name that main has right."""
   names = misnamed()
-  code, out = (0, "") if LANE == "text" else ran("cargo", "build", "-q", "--locked", "-j", "8", "--workspace", "--release")
+  code, out = (0, "") if LANE == "text" else ran("nice", "-n", "5", "cargo", "build", "-q", "--locked", "-j", "8", "--workspace", "--release")
   if code and "--locked" in out: return "nothing moved: Cargo.lock is not as cargo writes it for these crates. `cargo check` writes it: land it with them"
   if code: return f"nothing moved: it does not build\n{out.strip()[-6000:]}"
   return f"nothing moved: these names or calls are wrong, and on main they are not. `cargo xtask check names` tells them too\n{wrong[:3000]}" if (wrong := names()) else ""

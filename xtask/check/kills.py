@@ -28,7 +28,7 @@ import after
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 # The door of each check that makes a repository: with a GIT_DIR from outside, as of a hook, it would commit into the branch that is judged.
 for name in [name for name in os.environ if name[:4] in ("GIT_", "REX_")]: del os.environ[name]  # with REX_BLOCK a window of a check would close the pane of who runs it
-if os.getpriority(os.PRIO_PROCESS, 0) < 10: os.setpriority(os.PRIO_PROCESS, 0, 10)  # what a person uses goes first, whoever plays this
+if os.getpriority(os.PRIO_PROCESS, 0) < 10 and "FURB_FIRST" not in os.environ: os.setpriority(os.PRIO_PROCESS, 0, 10)  # what a person uses goes first, whoever plays this
 # One folder for all working copies of this repository, beside the first of them, with a short name: the path of a socket has 104 bytes at most.
 TMP = pathlib.Path(subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()).parents[1] / ".tmp"  # hidden, so Spotlight reads none of what the checks write: it took 4 cores for hours
 TMP.mkdir(exist_ok=True)  # a clone that nobody checked yet has none, and each check there broke
