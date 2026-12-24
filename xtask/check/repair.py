@@ -22,6 +22,7 @@ the old one ended, as after any kill. A refusal goes back to the agent, three ti
 import atexit, argparse, hashlib, json, os, pathlib, re, shutil, socket, sqlite3, subprocess, sys, tempfile, time
 
 from kills import FURB, ROOT, goes
+from parts import cloned
 RUST = ".rs", "Cargo.toml"  # the ends of what needs a build
 TEXTS = "crates/", "kits/"
 BUILD = "nice", "-n", "10", "cargo", "build", "-q", "-j", "4", "-p", "furb"
@@ -67,7 +68,7 @@ def kept_build():
   if not (build / "crates/furb-agent/text/engine.py").exists(): return FURB  # a build of this tree, which no landing takes away
   own = ROOT / f"target/repair-{os.getpid()}"
   goes(own); atexit.register(shutil.rmtree, own, ignore_errors=True)
-  subprocess.run(["cp", "-Rc", build, own], check=True)
+  cloned(build, own)
   return str(own / "furb")
 
 def copied(prefix, *at):
@@ -142,7 +143,7 @@ def judged(tree, base, name):
       if (tree / path).exists(): (court / path).parent.mkdir(parents=True, exist_ok=True); shutil.copy(tree / path, court / path)
       else: (court / path).unlink()
     if any(path.endswith(RUST) for path in texts):
-      ran("cp", "-Rc", ROOT / "target", court / "target")
+      cloned(ROOT / "target", court / "target")
       env.update(CARGO_TARGET_DIR=str(court / "target"), FURB=str(court / "target/debug/furb"))
       code, out = ran(*BUILD, cwd=court, env=env)
       if code: return f"it does not build:\n{out[-3500:]}", None

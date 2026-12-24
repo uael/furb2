@@ -14,6 +14,7 @@ breaks a text, which must be told."""
 import os, re, resource, shutil, subprocess, sys, time
 sys.dont_write_bytecode = True
 from kills import ROOT, TMP
+from parts import cloned
 
 KINDS = {  # the file that is edited, how a comment begins there, and the seconds that its verdict may take
   "nothing": ("", "", 1), "docs": ("AGENTS.md", "\n", 2), "text": ("crates/furb-agent/text/engine.py", "#", 10), "kit": ("kits/web/agent.py", "#", 10),
@@ -31,7 +32,7 @@ def main():
   if wrong := {*kinds} - KINDS.keys(): sys.exit(f"no kind is named {' '.join(wrong)}: take {' '.join(KINDS)}")
   try:
     subprocess.run(["git", "clone", "-q", "--shared", ROOT, folder], check=True)
-    subprocess.run(["cp", "-Rc" if sys.platform == "darwin" else "-R", ROOT / "target", folder / "target"], check=True)
+    cloned(ROOT / "target", folder / "target")
     code, told, took, _ = check(folder)
     print(f"the first run took {took:.0f} s" + (f", and what fails there fails in each run below:\n{told}" if code else ""), flush=True)
     for kind in kinds:

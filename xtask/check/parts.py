@@ -5,7 +5,12 @@
 # requires-python = ">=3.9"
 # [tool.furb]  # no check: land.py and `cargo xtask try` call it, and tries.py proves it
 # ///
-import collections, os, pathlib, re, subprocess, sys, tempfile
+import collections, ctypes, os, pathlib, re, subprocess, sys, tempfile
+
+def cloned(folder, to):
+  """A copy of a folder, which takes room on the disk only where one of the two changes. macOS makes it by one call: `cp -Rc` makes one for each file, and took over 3 minutes for a target of 134,000."""
+  if sys.platform == "darwin" and not ctypes.CDLL(None).clonefile(os.fsencode(folder), os.fsencode(to), 0): return
+  subprocess.run(["cp", "-Rc" if sys.platform == "darwin" else "-R", folder, to], check=True)
 
 def part(word):
   """The path that a word names, and its first and last line, or 0 for the whole."""

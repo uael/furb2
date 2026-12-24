@@ -20,6 +20,7 @@ import os, sys
 if sys.version_info < (3, 14): os.execvp("uv", ["uv", "run", "-q", "--no-project", "-p", "3.14", "python", "-B", __file__, *sys.argv[1:]])
 import re, shutil, subprocess, sys, tomllib
 from kills import ROOT, TMP
+from parts import cloned
 
 LIST = ROOT / "xtask/check/lessons.toml"
 
@@ -93,7 +94,7 @@ def main():
     laws = [(f"{one['name']}: {law['law']}", law) for _, one in every for law in one.get("held", []) if "instead" in law and (not words or hit(one, law))]
     copy = TMP / "furb-v2-lessons-plant"
     shutil.rmtree(copy, ignore_errors=True)
-    subprocess.run(["cp", "-Rc" if sys.platform == "darwin" else "-R", str(ROOT), str(copy)], check=True)
+    cloned(ROOT, copy)
     try:
       if (got := built(copy)).returncode: sys.exit(f"this tree does not build: {got.stderr[-400:]}")
       broken = {case for case in {law["case"] for _, law in laws} if played(case, copy).returncode}  # one that fails on the right text sees no fault

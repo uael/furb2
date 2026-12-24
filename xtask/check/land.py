@@ -57,7 +57,7 @@ def tree(path):
   """A working copy that only this file moves, on main of now, with what the main folder has built."""
   if not path.exists():
     must("git", "worktree", "add", "-q", "--detach", path, "main", at=ROOT)
-    must("cp", "-Rc", ROOT / "target", path / "target", at=ROOT)
+    parts.cloned(ROOT / "target", path / "target")
   ran("git", "merge", "--abort", at=path)
   must("git", "checkout", "-q", "--detach", "main", at=path)
 

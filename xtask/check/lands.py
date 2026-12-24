@@ -13,6 +13,7 @@ change that does not build, which must not land."""
 import os, shutil, subprocess, sys, time
 sys.dont_write_bytecode = True
 from kills import ROOT, TMP
+from parts import cloned
 
 # What a change of this kind edits, the place in it where a word comes in, and the seconds that a landing may take. The Rust is a crate that others stand on.
 KINDS = {"kit": ("kits/lands/agent.py", '  """', 10), "Rust": ("crates/furb-machine/src/lib.rs", "//! ", 60)}
@@ -34,7 +35,7 @@ class Box:
     must("git", "checkout", "-q", "-B", "main", at=self.main)
     must("git", "clone", "-q", "--bare", "--shared", str(self.main), str(folder / "origin"), at=TMP)
     must("git", "remote", "set-url", "origin", str(folder / "origin"), at=self.main)
-    must("cp", "-Rc", str(ROOT / "target"), str(self.main / "target"), at=TMP)
+    cloned(ROOT / "target", self.main / "target")
     must("git", "worktree", "add", "-q", "-b", "work", str(self.work), at=self.main)
     must("cargo", "xtask", "new", "kit", "lands", at=self.main)
     shutil.move(self.main / "kits/lands", self.work / "kits/lands")
