@@ -22,7 +22,8 @@ import breaks, kills, window
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 MARK = "\n# the copy of a stranger\n"
 MOST = 600  # seconds of one play
-NEEDS = {"signs", "settings", "paid", "above", "source", "askedby"}  # a skill, a key of a kit, cost() for each agent, which the kit agents gives in place of the one of the engine, the rules above a folder, the code of fork(), and a word to an agent of another session
+NEEDS = {"signs", "settings", "paid", "above", "source", "askedby",  # a skill, a key of a kit, cost() for each agent, which the kit agents gives in place of the one of the engine, the rules above a folder, the code of fork(), and a word to an agent of another session
+  "contexts", "logins", "slashes", "sessions", "refusals", "window strays"}  # the files of rules, the providers, a skill, the list beside the room, the words of a wrong answer and those of an image that is not there, each drawn by the window of its kit
 FILE = {"ownfurb", "rollback", "kitgone", "snapshot"}  # they ask what lies in the folder of a build, its program or its own kits, and in `strangers` a script stands there and no kit. `snapshot` takes one text for two homes, and there each has its own kits
 READY = (ROOT / "target/ready").resolve()  # its program and its texts landed together. Those of the tree change while others work, and the program of one moment met the texts of another
 HOME = ROOT if os.environ.get("FURB") or not (READY / "furb").exists() else READY
@@ -64,7 +65,7 @@ def checks(name, many, part, parts):
   if part == 0: yield from [("kills", (str(many), "3", "4")), ("run", ()), *[("settings", ())] * (name == "strangers")]
   for check, those in ("breaks", breaks.CASES), ("window", window.SCENARIOS):
     out = used(those, window.WORDS if check == "window" else {}) | NEEDS if name == "none" else FILE
-    yield from [(check, (n,)) for n in those if n not in out][part::parts]
+    yield from [(check, (n,)) for n in those if n not in out and f"{check} {n}" not in out][part::parts]
 
 def controls(name):
   """A few cases that need what is planted in that world: each of them must be red."""
