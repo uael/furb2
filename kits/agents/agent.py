@@ -1,13 +1,13 @@
 """agents: others beside you. Do the work of your own part yourself, and take one for a judgment, a large reading, or work that would hold you up. A fresh one knows only what you tell it, so it judges well. A fork is you, with each name and turn, for the price of a cached read. Let one write a file and the others give back values. A long list goes to a few, each with a share."""
 
 def start_agent(label, model="", first_programs=(), bare=False):
-  """Begin a fresh agent that you ask more than once, for its name: await ask(str, brief, await start_agent("judge", "haiku")). first_programs run before anybody asks it: ["me.cwd = 'crates/log'", "await skill('rust')"]. bare=True leaves out the instructions and skills that others begin with, as for one that judges what you send it.
+  """Begin a fresh agent that you ask more than once, for its name: await ask(str, brief, await start_agent("judge", "haiku")). first_programs run before anybody asks it: ["me.cwd = 'crates/log'", "await skill('rust')"]. bare=True leaves out the instructions and skills that others begin with, as for a judge.
   One that answered rests out of sight until you ask again. await agents() lists all, read("agent://judge", span(-40)) shows what one did, and retire("judge") ends it."""
   return _begin(label, "", model, None, first_programs, bare)
 
 async def models():
   """The models that can answer now, as {name: its efforts}. One of another maker sees what you overlook."""
-  return {one["name"]: one["efforts"] for one in await talk("", look="", models=True) if one["ready"]}
+  return await _models()
 
 def fork(label="fork", keep=None, source="", model="", first_programs=()):
   """Begin a copy of you as you stand, for its name, or of source, an agent that has read much. keep picks what your copy reads of your past, as in forget(): fork(keep=lambda history: history[:40]) is you at an earlier point."""
@@ -33,6 +33,9 @@ def wake(name=""):
 COMMANDS = {"agents": "See the agents and their work", "models": "List the models", "cost": "See the tokens that were used", "pause": "Pause the agent", "wake": "Go on after a pause", "rename": "Rename an agent", "recap": "See what happened since a moment", **dict.fromkeys("start_agent fork consult handover retire step".split(), "")}
 WORDS = {"pause": {"name": "agent that goes on", "why": ""}, "wake": {"name": "paused agent"}, "step": {"name": "paused agent"}, "retire": {"name": "agent"}, "recap": {"since": ["today", "2h", "yesterday"]}, "rename": {"name": "agent", "new": ""}, "fork": {"source": "agent", "model": "model"}, "consult": {"who": "agent"}, "start_agent": {"model": "model"}}
 import json, shlex as _shlex
+
+async def _models():
+  return {one["name"]: one["efforts"] for one in await talk("", look="", models=True) if one["ready"]}
 
 async def _handover(label, keep):
   owed = [p for p in asks.values() if p.id not in ("room", "setup")]
