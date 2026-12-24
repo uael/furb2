@@ -706,7 +706,8 @@ def _pathed(text):
   return text.path, text, text.at
 
 def _printed(v):
-  """A Text that was shown already. A short one stands there again, since a model took the note in its place for a text that is hidden from it."""
+  """A Text that was shown already. A short one stands there again, since a model took the note in its place for a text that is hidden from it. A list that holds one, as gather() gives it, prints each as by itself."""
+  if type(v) in (list, tuple) and any(isinstance(x, Text) for x in v): return "\n".join(map(_printed, v))
   return f"{v.path}: what you picked or changed of it stands above. .show(span()) prints all" if getattr(v, "told", 0) and len(v) > 1000 else str(v)
 
 def _clock(p):

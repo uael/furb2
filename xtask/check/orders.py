@@ -122,6 +122,7 @@ finally: awaits.pop(program.get())"""  # each of the programs that await one cal
 SHARES = [SHARED, SHARED.replace("await common\n", "await asyncio.gather(common, asyncio.sleep(0))\n"), SHARED.replace("try: awaits[program.get()] = 0; await common", "try:\n  awaits[program.get()] = 1\n  async with asyncio.timeout(1): await common")]
 PROGRAMS += [*SHARES * 2, *RING * 2, *[HELD, "globals().setdefault('box', asyncio.Queue()).put_nowait(1)"] * 3, *OWED, "a = bash('stopped'); stop(a.id)", "[stop(n) for n in [*running] if n != asyncio.current_task().id]", "stop('none')", *(f"await kit('{name}')" for name in LATER)]
 PLANTS = [
+  ("a list of files that were shown prints each of them whole", "  if type(v) in (list, tuple) and any(isinstance(x, Text) for x in v): return", "  if False: return"),
   ("a folder that is not there takes the agent", "  if code: raise Refused(f\"{folder or", "  if False: raise Refused(f\"{folder or"),
   ("a text asks for the room before its agent is born", 'if not (room := asks.get("room")): return None', 'if not (room := asks["room"]): return None'),
   ("a field of an older text takes another form", "(*p.words, text) if", "(*getattr(p, 'owed', p.words), text) if"),
@@ -902,6 +903,15 @@ def printed_calls(texts, Walk):
   w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["c = bash('x')\nprint(c, asks)", 100])
   read = "".join(text for name, text in w.furb.history + w.furb.inbox if name.startswith("from"))
   if " at 0x" in read or not re.search(r"<bash\d+: runs>", read) or "asks for int" not in read: return f"it reads {read}"
+
+@own("a list of files that a program prints")
+def printed_files(texts, Walk):
+  """`print(await gather(read(..), read(..)))` gave both files whole a second time, in quotes and with each line end written out: 20,000 tokens, twice in one night."""
+  w = Walk(texts, []); w.say("")
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["both = await asyncio.gather(read('one', span()), read('two', span()))\nprint(both, [3, Text('new', 'fresh')])", 100])
+  for n in [n for n, a in w.open.items() if a[0] == "read"]: w.give(n, "a row of it\n" * 200)
+  read = "".join(text for name, text in w.furb.history + w.furb.inbox if name.startswith("from"))
+  if read.count("a row of it") != 400 or read.count("stands above") != 2 or "3\nfresh" not in read: return f"it reads {read.count('a row of it')} rows and {read[-400:]}"
 
 @own("an agent takes another name")
 def renames(texts, Walk):
