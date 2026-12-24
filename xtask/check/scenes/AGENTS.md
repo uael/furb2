@@ -5,12 +5,18 @@ What each check needs that opens a window, also one outside of this folder. All 
 ## Write one
 
 - `NAME.py` holds `WORDS`, `PLANT` and one function of its own name. One that lacks a name stops each scene with a `KeyError`. `BARE = True` takes each kit off.
-- The plant takes away what the scene looks for, as `notices.clear()`, by a wrap whose first argument is what stands below: `@wrap("says")` over `def _(below, said)`. One that raises, that defines a def of `window.py` anew, or whose words stand elsewhere on the screen too, is `NOT SEEN`. One that ends the window is told as a fault of the window.
+- The plant takes away what the scene looks for, as `notices.clear()`, by a wrap whose first argument is what stands below: `@wrap("says")` over `def _(below, said)`. It runs as a kit does, so a def of a widget is out of its reach: change `me` in a wrap. One that raises, or whose words stand elsewhere on the screen too, is `NOT SEEN`. One that ends the window is told as a fault of the window.
 - A fault in the window of a kit is planted into the lines of that kit: `WINDOWS` and `WINDOW_PLANTS` of its `check.py`.
 - `until()` takes a pattern and has a bound of its own. A loop of yours gets one, as `assert time.monotonic() < late` with `LAST` of `sys.modules["__main__"]`. That something went is `w.until(r"(?s)\A(?!.*its words)")`.
 - A sentence gets `\s+` between its words, since a narrow page breaks it anywhere. The name in a chip follows a blank that never breaks: `▣\simage-1`. A time reads `0.3s`, `12s` or `1m 05s`.
-- `until()` and `find()` take the first place of a word, also in the program that says it: wait by the place, `(?m)^ +It is done`, or write the word in two parts there. A name stands in the head, the side and the talk: ask for a row by the word that only it has.
+- An `assert "word" in w.text()` is met by the talk too: three controls held with the fault in place, since the program that wrote `docs/` stood there. Ask for the word with its sign in the list, `▰ docs/`.
+- A race that lasts under 0.3 s shows in no scene at a load above 100: the slower state comes first, with the repair and without it. Say so, and prove what follows from it.
+- A new session is called by its folder: `furb sessions rename ID NAME` first, for one that a scene seeks by its words.
+- `until()` and `find()` take the first place of a word, also in the program that says it: wait by the place, `(?m)^ +It is done`, or write the word in two parts there. A name stands in the head, the side and the talk: ask for a row by the word that only it has. An act of a menu can stand in the tip of the foot too, and a press there does another thing.
+- A key right before `w.resize()` is read after it, so ctrl+b shut the side of the wide window: wait for what the key does first.
 - What a scene types stands in the input at once: wait for what only the session or the next view brings. The end of a reply is `Done` in the foot. What a program printed is read only with its next reply, so wait for `Done` before you speak again.
+- What must go on while a scene looks, such as commands that begin or run, goes on until the scene ends and not for a count of seconds: 24 commands of 60 s were all over before the second part looked, at a load of 100.
+- Many rows come by one program that says them in a loop, as one step. Through a link each is a commit with a full sync: 3,000 took two minutes. What a window computed is the difference of `resource.getrusage(resource.RUSAGE_CHILDREN)` around its `kill()`.
 - The input says `Message main` only once somebody has spoken: `to main +script` holds before and after. A second window opens on the agent that the last one showed.
 - To see something that must not come, wait first for what stands beside it, and never for the good state that follows.
 - A press goes to where the word stood a moment before. In a list that moves press, look for what opens within two seconds, and press again up to three times, as `idles.py`. `find(r"(?m)^ +word")` gives the blanks before the word, which belong to another row.
@@ -21,11 +27,12 @@ What each check needs that opens a window, also one outside of this folder. All 
 - `Window` begins the daemon by the bare word `furb` of your PATH. What must see a draft of the daemon begins it first by its whole path, as `ages.py`.
 - A second window on the bed of a scene ends by `kill()`: `over()` takes the folder of both.
 - The terminal of a program that ended gives `b""` on macOS and raises `OSError` on Linux.
+- `w.text()` knows no second screen: where the window leaves it and begins anew, the old page still stands there, and a person sees an empty one. A law on an empty or a wrong page reads `w.raw` behind the last `\x1b[?1049l`, or puts `\x1b[H\x1b[2J` in its place before pyte reads it, as `switch` in `xtask/bench/duo.py`: that one had told 0.00 s for a page that was empty for up to 0.23 s, and for over 2 s on a full machine.
 - `print` is shown nowhere: put what you collect into the text of an `assert`.
 
 ## Play and read one
 
-- `cargo xtask try <your paths> -- cargo xtask check window:NAME`, or in a clone `FURB_ROOT=<clone> FURB_BIN=<a copy of target/ready/furb> uv run -q --no-project xtask/check/window.py NAME`, with no build. `target/ready` with the widgets of the shared tree is red by the open edits of others.
+- `cargo xtask try <your paths> -- cargo xtask check window:NAME`, or in a clone `FURB_ROOT=<clone> FURB_BIN=<a copy of target/ready/furb> uv run -q --no-project xtask/check/window.py NAME`, with no build. One scene for a command waits for no place, several names in one do, up to 20 minutes: start three commands side by side. `target/ready` with the widgets of the shared tree is red by the open edits of others.
 - `TRY_LAST=15` tells a word that does not come after 15 s, 40 at a load above 60. `FURB_SCREENS=FOLDER` keeps each `w.shown("name")`, drawn by `xtask/check/paint.py FOLDER`.
 - Read the rows under `came and went` before you name a cause. Over an empty screen look first whether a landing took the file of `FURB` away. Scraps such as `;176m` are first a fault of the check.
 - One that holds alone and fails beside two others can be a fault of the window: give it two names more before you believe either.

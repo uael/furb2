@@ -31,7 +31,7 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 - Between two things of a row `me.rests` is empty for 0.2 s: what stands only under the pointer stays half a second longer, as `pointed()` in `kits/projects/window.py`.
 - `again()` holds for the next frame alone: ask for it in the widget that waits, at each draw. A time that shows minutes asks for the next minute: one row of the side asked each second for hours, and the whole page was drawn for it. A part that can be missing for a moment goes through `held(name)`.
 - `where.skip` counts the empty rows under an end that got shorter. `me.laid` and `me.room` do not.
-- What `do()` gets is written at the end of the step: give it a copy. What `state()` holds comes back with its keys sorted as texts: sort by a value.
+- What `do()` gets is written at the end of the step: give it a copy. What `state()` holds, and what a `Program` prints, comes back with its keys sorted as texts: sort by a value, or send a list.
 - `look()` asks again only when something draws, each ten seconds at most. Before its first answer a list has no rows: a key meant for them asks for `came` in `seen` first, as `early()`. Rows of another word never stand for the one that he types now.
 - What the session has not told yet is unknown and never none: "ended" only once `me.known` is set, and `a.value` only once it is there. Of other agents `calls` holds only what came since this window opened: their past comes from the logs, by `look.py` of a kit.
 - A call with no `by` is work of a kit for itself: what counts, stops or words the work of a person takes `his_work()`.
@@ -48,7 +48,7 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 
 ## See and prove it
 
-- `FURB_ROOT=<your tree> target/ready/furb` shows the widgets of your tree with no build, and an open window takes each save. `window.py` and `kernel.py` begin it anew, so parse them first.
+- `FURB_ROOT=<your tree> target/ready/furb` shows the widgets of your tree with no build, and an open window takes each save. `window.py` and `kernel.py` begin it anew, so parse them first. Leave none open so on the session of a person: when its daemon ends, that window starts the next one with the same `FURB_ROOT`. One that repaired a pane at noon gave six agents the texts of noon again nine hours later.
 - Play in a `git clone --local`, with a copy of the program as `FURB_BIN`, and change nothing there meanwhile. A scene that is red is played on a clone of main before you seek its cause. `xtask/check/scenes/AGENTS.md` says how one is written.
 - Before a landing play `names.py`, `onename.py` and `apart.py` of `xtask/check`: seconds, and each names what raises only before a person.
 - A window that computes all the time: count first how many steps come and by which events, since a frame that nobody needs costs as much as one that he does. What can wait sets `me.quiet` in `receive()`: rows of a command and an answer equal to the last one draw nothing at once, and `draw()` gives `None`. What depends on nothing but what came is `@still`, and no `@once`. Then `xtask/check/frame.py` names the widget. Else give a clone a `sys.setprofile` in `step()` of its `kernel.py`: one that counts by function for 12 s, or that raises with the stack after 1.5 million events. When the fuel still ends it and nothing is named, it is one pattern of `re`: `cargo xtask check patterns`.

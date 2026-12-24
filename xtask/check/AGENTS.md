@@ -9,7 +9,7 @@ Load the skill `testing` before you write one, and `design-work` before you chan
 - A fault that a session met gets `xtask/check/cases/<name>.py` with one function of that name, of 9 letters at most since a socket stands below it, and its cause a line in `xtask/check/lessons.toml`.
 - It starts what it needs with a `stdin` of its own, gives its folder to `goes()` of `xtask/check/kills.py`, writes below `TMP` there, and drops `GIT_DIR` and each `FURB...` first. What ends a play in a `finally` raises nothing itself.
 - What a landing starts runs on the `python3` of macOS, 3.9. An exit code on which a program acts is one that Python never gives by itself, such as 3.
-- What looks at all processes again and again lets its pause grow, and asks once for all that it seeks: 24 programs with `ps` in a loop stopped the window of a person.
+- What looks at all processes takes `listed()` of `after.py` and no `ps`, and looks once for all that it seeks. At a load of 200 one `ps` took 3 to 34 s and `listed()` 0.4 s. 280 programs stood behind each other for it, and the daemons of the checks that they were to end held the machine full meanwhile.
 - Who works at this machine keeps his pointer, his keys and the front of his screen. A program in `$TMPDIR` has no name of the standard library.
 
 ## How to play one

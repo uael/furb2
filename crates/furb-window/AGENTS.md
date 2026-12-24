@@ -27,4 +27,3 @@ Both sides of it change in one commit, since no type holds them together:
 - A key costs the same in a session of ten messages and of ten thousand.
 - No sign of control in a text reaches the terminal: `draw.rs` makes no cell of it, and `plain` in `window.rs` takes it out of a title, a copy and a status.
 - A value of one step lives in the arena of that step. `KEY` in `counts.rs` bounds what a key takes from the allocator: `cargo xtask check counts` holds it, and `uv run xtask/check/counts.py key` names the lines that take most.
-- `counts.rs` joins the files of `crates/furb-window/widgets/` by hand, and `texts` in `window.rs` reads the folder. When a file comes to `crates/furb-window/widgets/`, add it to `counts.rs`, else its cost is not measured.
