@@ -1,0 +1,15 @@
+goal = "A reply that cost a fifth of a cent is told in words or as less than a cent, never as a price of zero."
+model = '''
+await bash("sed -i '' 's/\"used\": 1000/\"used\": 1000, \"usd\": 0.002, \"plan\": False/' $FURB_HOME/kits/script/script.py")
+say("begun")
+---
+say("it cost something")
+'''
+steps = [
+  "keys=go<enter>",
+  "until=begun",
+  "keys=again<enter>",
+  "until=it cost something",
+  "wait=1",
+  "gone=\\$0\\.00",
+]

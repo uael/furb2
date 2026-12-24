@@ -1,0 +1,19 @@
+goal = "A reply whose price nobody knows says so in words, in the view of the costs and beside the context."
+model = '''
+await bash("sed -i '' 's/\"used\": 1000/\"used\": 1000, \"new\": 4000/' $FURB_HOME/kits/script/script.py")
+say("begun")
+---
+say("nobody knows my price")
+'''
+steps = [
+  "keys=go<enter>",
+  "until=begun",
+  "keys=again<enter>",
+  "until=nobody knows my price",
+  "wait=1",
+  "keys=/spending<enter>",
+  "until=told no price",
+  "keys=<esc>",
+  "gone=told no price",
+  "until=(?i)no price|unknown price|price unknown",
+]

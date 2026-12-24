@@ -1,0 +1,13 @@
+goal = "What a kit added to the window opens the settings of that kit by a press."
+model = '''
+await config("kits.store.on", "yes", place="session")
+await kit("store")
+await make_kit("lamp", window="@wrap('foot')\ndef _(below): return column(text('Lamp is on'), below)")
+say("It is there.")
+'''
+steps = [
+  "keys=make me a lamp<enter>",
+  "until=Lamp is on",
+  "press=Lamp is on",
+  "until=Settings",
+]

@@ -1,0 +1,32 @@
+goal = "In a project of his own he asks for a list of tasks beside his talk, tries it here, and then has it in each session."
+model = '''
+tasks = """own = state("tasks", done=[])
+TASKS = ["buy milk", "call Bob"]
+@wrap("foot")
+def _(below): return column(text((f"Tasks {len(own.done)} of 2 done", "bold")), *[text(("x " if t in own.done else "o ") + t, on=f"task {t}") for t in TASKS], below)
+@click("task")
+def _(t): own.done = [x for x in own.done if x != t] if t in own.done else [*own.done, t]
+"""
+await config("kits.store.on", "yes", place="session")
+await kit("store")
+await make_kit("tasks", "def tasks():\n  'Give the tasks.'\n  return 'buy milk, call Bob'", window=tasks)
+say("It is there.")
+---
+print(await make_kit("tasks", place="mine", about="A list of tasks below the input."))
+print(await bash("ls $FURB_HOME/kits/tasks; pwd; git rev-parse --show-toplevel", ok=(0, 128)))
+say("Each session has it now.")
+'''
+steps = [
+  "keys=make me a list of tasks<enter>",
+  "until=It is there",
+  "until=Tasks 0 of 2 done",
+  "press=o call Bob",
+  "until=Tasks 1 of 2 done",
+  "keys=keep it<enter>",
+  "until=Each session has it now",
+  "until=x call Bob",
+  "keys=/tasks<enter>",
+  "until=buy milk, call Bob",
+  "restart=window",
+  "until=Tasks 1 of 2 done",
+]

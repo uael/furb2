@@ -1,0 +1,9 @@
+goal = "He fills in an account in the settings as a form, and reads what each of its parts is for."
+model = 'say("heard")'
+steps = [
+  "keys=/config kits.mcp.servers<enter>",
+  "until=kits.mcp.servers|servers",
+  "keys=<enter>",
+  "wait=0.5",
+  "until=Its token|What you call it",
+]

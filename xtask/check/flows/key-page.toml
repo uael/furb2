@@ -1,0 +1,14 @@
+goal = "A model of Groq needs a key that only he can make: he reads step by step where he makes it and where he puts it."
+model = '''
+await config("kits.openai.on", "yes")
+say("heard")
+'''
+steps = [
+  "keys=go<enter>",
+  "until=\\bheard",
+  "keys=/model groq/llama<enter>",
+  "until=to main +groq",
+  "keys=who are you<enter>",
+  "until=GROQ_API_KEY",
+  "until=console.groq.com",
+]

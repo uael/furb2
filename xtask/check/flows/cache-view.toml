@@ -1,0 +1,9 @@
+goal = "He looks at the context a second way and sees how much of the last answer came from the cache."
+model = 'say("heard")'
+steps = [
+  "keys=go<enter>",
+  "until=\\bheard",
+  "press=Context ▸",
+  "until=■ Engine",
+  "until=(?i)cache",
+]
