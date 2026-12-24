@@ -14,5 +14,5 @@
 
 - An option of that server can take a word away from a tool: with `--backgroundNewPages` its `new_page` knows no `background`, and each page in the browser of the person was refused after he had said yes. `try.py` asks the server, at the version and with the options of the kit, for each word that a verb gives.
 - It runs from the home folder: `mcp.py` holds a server for each folder, and two of them would be two browsers.
-- A page has its number in the row that ends with `[selected]`. A number is that of the browser that runs: after its end the same number can be another page.
+- A page has its number in the row that ends with `[selected]`. A browser that began again counts from 1, so the same number can be the page of another agent: each step names the process that gave the number, which `mcp.py` tells for `"process": "?"`, and that program refuses it once another one holds the server.
 - Its real way was played by hand on 24 December: a form filled, sent and seen, a page that is gone, and a second address. Not played by a check, since that needs Chrome and the network: a change of the version is played by hand first.

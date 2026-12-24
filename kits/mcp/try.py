@@ -229,6 +229,7 @@ CASES = {
   'no variable': ([(['tools', 'closed'], {}, 1, r'closed: [^\n]+\. Its settings name NONE_SUCH, which is not set where furb runs\n$'), (['states'], {}, 0, r'closed: \S+ [^\n]+\. Its settings name NONE_SUCH')], ("if not os.environ.get(found)", "if False")),
   'it ended meanwhile': ([(['call', 'pipe', 'count'], {'kind': 'leaves'}, 0, '"calls": 1,'), (['call', 'pipe', 'count'], {}, 0, r'"calls": 1,[^\n]+\n\[Since the last call the server ended with exit 3\. It wrote:\nout of memory\nIt was started again'), (['call', 'pipe', 'count'], {}, 0, r'"calls": 2,[^\n]+\n$')], ("  if held.ended and not state['told']:", "  if False:")),
   'Claude Code ends at once': ([(['states'], {}, 0, r'theirs: failed Claude Code ended, through which this server is reached\. It wrote: no login here')], ("ProcessLookupError, PermissionError", "FileNotFoundError")),
+  'began again': ([(['call', 'pipe', 'count'], {}, 0, r'"calls": 1,[^\n]+\n\[process \w{16}\]\n$'), (['call', 'pipe', 'count'], {}, 0, '"calls": 2,'), (['anew', 'pipe'], {}, 0, 'count'), (['call', 'pipe', 'count'], {}, 1, 'pipe: the server ended and began again')], ("if process not in ('?', now):", "if False:")),
   'idle': ([(['call', 'pipe', 'count'], {'by': 9}, 0, '"calls": 1,'), (['call', 'pipe', 'count'], {}, 0, '"calls": 1,')], ("time.time() - state['last'] < IDLE", "True")),
 }
 
@@ -307,7 +308,7 @@ def wrong(program, case, at, place):
   env = dict(os.environ, HEAD='Bearer secret-1', HELD='secret-1', BROWSER='curl -sL -o /dev/null %s &', HOME=place, FURB_HOME=os.path.join(place, 'furb'), PATH=programs, TMPDIR=place, FURB_MCP_IDLE='0.4' if case == 'idle' else '4', FURB_MCP_LATE='1' if case.endswith('late') else '20')
   asks = json.dumps({'servers': servers, 'given': {}, 'file': alone}).encode()
   brought = json.loads(subprocess.run([sys.executable, '-B', program, 'brought'], input=asks, cwd=folder, env=env, stdout=subprocess.PIPE, timeout=30).stdout or b'{}')
-  hung = None
+  hung, process = None, '?' if case == 'began again' else ''
   for at_, (words, given, code, want) in enumerate(CASES[case][0]):
     if at_ == 1 and case == 'it ended meanwhile':
       time.sleep(1.5)
@@ -315,7 +316,7 @@ def wrong(program, case, at, place):
       time.sleep(1.5)
     held = {} if words[0] == '!' else {name: text + ' ' for name, text in brought.items()} if words[0] == '~' else brought  # ! is before a person said yes, and ~ after what he took had changed
     words = words[words[0] in '!~':]
-    said = json.dumps({'servers': servers, 'given': given, 'file': alone, 'held': held, 'off': ['pipe'] * case.startswith('off')}).encode()
+    said = json.dumps({'servers': servers, 'given': given, 'file': alone, 'held': held, 'process': process, 'off': ['pipe'] * case.startswith('off')}).encode()
     if words[0] == '&':
       hung = (subprocess.Popen([sys.executable, '-B', program] + words[1:], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=folder, env=env), code, want)
       hung[0].stdin.write(said)
@@ -331,6 +332,7 @@ def wrong(program, case, at, place):
     except subprocess.TimeoutExpired:
       return '%s never ends' % words
     out, err = got.stdout.decode(), got.stderr.decode()
+    process = process and re.sub(r'(?s).*\[process (\w+)\]\n$|.+', r'\1', out) or process
     if words == ['states'] and code == got.returncode:
       out = rows(out)
     found = re.search(want, out if code == 0 else err)

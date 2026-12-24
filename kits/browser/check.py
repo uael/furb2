@@ -25,6 +25,18 @@ def opens(texts, Walk):
   if not all(one in w.reads() for one in ("Page 2: http://localhost:80/", "heading Done", "42")): return f"the agent reads {w.reads()[-900:]}"
   if "mcp.py" in w.reads(): return "what comes is named by its command"
 
+def again(texts, Walk):
+  """A browser that began again counts its pages from 1: each step names the process that gave the number, also of a page that the agent chose from the list, and hears that it is gone."""
+  gone, mark = "browser: the server ended and began again, so what this call names is gone\n", "[process ab12]\n"
+  for code, want in ("p = await browser('a.b')\nprint(p)\nawait p.fill('1_5', 'x')", "Open it again by browser(url)"), ("print(await browser(mine=True))\nawait (await browser(2, mine=True)).fill('1_5', 'x')", "browser(mine=True) lists them"):
+    w = _on(texts, Walk); w.does(code); name, _, said = w.asked()
+    if said["process"] != "?": return f"the first call names the process {said['process']}"
+    w.give(name, [0, HERE + mark]); name, command, said = w.asked()
+    if not command.endswith(" fill") or said["process"] != "ab12": return f"after {code} the step {command} names the process {said['process']}"
+    if "[process" in w.reads(): return "the agent reads the name of the process"
+    w.give(name, [1, gone])
+    if want not in w.reads(): return f"of a page that is gone the agent reads {w.reads()[-600:]}"
+
 def fails(texts, Walk):
   """What cannot be says what helps: a page that is gone, a machine with no Node, a Chrome of the person that lets nobody in."""
   for code, why, want in ("await Page(4).read()", "No page found", "Open it again by browser(url)"), ("await browser('a.b')", "browser: npx does not start: No such file", "needs Node"), ("await browser('a.b', mine=True)", "Could not find DevToolsActivePort", "chrome://inspect/#remote-debugging"):
@@ -51,8 +63,12 @@ def sees(texts, Walk):
   w.give(name, [0, "Took a screenshot\n[image/png: /tmp/a.png] and more\n"])
   if not any(a[0] == "bash" and "see.py /tmp/a.png" in a[2][0] for a in w.open.values()): return f"nobody looks at the image: {w.open}"
 
-SCENES = {"a page is opened and worked on": opens, "what cannot be says what helps": fails, "the Chrome of the person": his, "a page is seen": sees}
+SCENES = {"a page is opened and worked on": opens, "a browser that began again": again, "what cannot be says what helps": fails, "the Chrome of the person": his, "a page is seen": sees}
 PLANTS = [
+  ("a step names no process", '"process": page.process', '"process": "?"'),
+  ("a page from the list names no process", '_SEEN.get(bool(mine), "?")', '"?"'),
+  ("the name of the process is read", 'text = text.replace(', 'text.replace('),
+  ("a browser that began again says nothing of a way", "|began again", ""),
   ("a server on this machine is asked by https", '("http://" if', '("https://" if'),
   ("a step goes to no page", '{"pageId": self.id, **words}', "words"),
   ("all agents share one jar of cookies", '"isolatedContext": _who()', '"isolatedContext": "one"'),

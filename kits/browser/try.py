@@ -13,7 +13,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 def spoken(text, mine):
   """What each verb of the kit gives to which tool, and the command of the server."""
   said = []
-  def call(mine, tool, words, show=None):
+  def call(page, tool, words, show=None):
     got = asyncio.get_running_loop().create_future(); got.set_result("1: a (http://a) [selected]\n[image/png: /tmp/a.png]"); said.append((tool, {*words})); return got
   async def seen(path): pass
   names: dict = {"re": re, "span": lambda *_: None, "say": print, "shorten": lambda text, most: text, "Refused": RuntimeError, "asyncio": asyncio, "settings": {"folder": ""}, "me": types.SimpleNamespace(name="a"),

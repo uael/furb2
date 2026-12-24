@@ -603,7 +603,7 @@ def hold():
     held.ask({'method': 'notifications/initialized'})
   except Fault as why:
     return print('fault ' + json.dumps([str(why), isinstance(why, Wants)]), flush=True)
-  door, doors = socket.socket(socket.AF_UNIX), [path]
+  door, doors, process = socket.socket(socket.AF_UNIX), [path], os.urandom(8).hex()
   if os.path.exists(path):
     os.remove(path)
   door.bind(path)
@@ -634,7 +634,7 @@ def hold():
             held.end()
             got, state['told'] = {}, True
           elif asked.get('method') == ABOUT:
-            got = {'result': {'says': began['result'].get('instructions') or '', 'has': list(began['result'].get('capabilities') or {})}}
+            got = {'result': {'process': process, 'says': began['result'].get('instructions') or '', 'has': list(began['result'].get('capabilities') or {})}}
           else:
             got = held.ask(dict(asked, id=id))
         except Fault as why:
@@ -923,15 +923,15 @@ def main():
   one, where = servers[words[0]]
   more = '' if where == ALONE else lacks(one)
   try:
-    does(what, words, one if where == ALONE else filled(one), given['given'])  # a program that names a server has filled it
+    does(what, words, one if where == ALONE else filled(one), given['given'], given.get('process', ''))  # a program that names a server has filled it
   except Fault as why:
     raise Fault(str(why).replace(SIGN_IN, '') + more) if more else why
   if ENDED:
     print('[Since the last call %s\nIt was started again, so what it held is gone]' % ENDED[0][-600:])
 
 
-def does(what, words, one, given):
-  """What a person or an agent asks of one server."""
+def does(what, words, one, given, process=''):
+  """What a person or an agent asks of one server. A call can name the process that must still hold it, or ask by `?` which one does."""
   if what == 'sign-out':
     print(sign_out(one))
     return noted(None, **{words[0]: ['sign-in', 0]}) and None
@@ -960,11 +960,14 @@ def does(what, words, one, given):
     else:
       print(json.dumps(got, ensure_ascii=False, indent=1))
   else:
+    now = process and asked(one, ABOUT, {}).get('process', '')
+    if process not in ('?', now):
+      raise Fault('the server ended and began again, so what this call names is gone')
     got = asked(one, 'tools/call', {'name': words[1], 'arguments': given})
     text, fields = '\n'.join(map(shown, got.get('content') or [])), got.get('structuredContent')
     if got.get('isError'):
       raise Fault(text or json.dumps(fields, ensure_ascii=False))
-    print('\n'.join([text] * bool(text) + [json.dumps(fields, ensure_ascii=False)] * (fields is not None and not same(text, fields))))
+    print('\n'.join([text] * bool(text) + [json.dumps(fields, ensure_ascii=False)] * (fields is not None and not same(text, fields)) + ['[process %s]' % now] * bool(now)))
 
 
 def same(text, fields):
