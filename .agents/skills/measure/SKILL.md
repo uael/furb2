@@ -12,6 +12,7 @@ Take the largest real case and ten times that, not the case on your desk. A sess
 > Each agent reads a text of 1,000 tokens at its start. It stands in the cache for each later reply, at about a tenth of the price. An agent with 100 replies pays 11,000 tokens for it. If it saves one wrong reply of 20,000, it stays.
 
 - **A key shows within the time that `window-feel` gives to what follows the hand.** One synced write took 24 ms on a busy machine. So nothing that syncs stands between a key and its frame, however fast it is on yours.
+- **See the dear path taken before you make it cheap.** The first start of a copied program took 0.5 to 0.9 s, each session makes such a copy, and a link would take 0.02 s. But nobody ever starts that copy, as one look at the processes that run showed: the gain was zero.
 - **What each act costs, times the acts.** 1 ms for each entry is nothing at 100, and at 50,000 entries it is the start that a person waits for.
 
 ## 2. Choose the number that a person feels
@@ -45,6 +46,7 @@ The machine is never yours alone. At a load of 86 the same work took nine times 
 - **Give the median, the spread, the count and the load.** A difference inside the spread is none.
 - **Have a control.** A version known to be slower must read slower. When it does not, throw the numbers away, as one try here did for its largest size and kept the rest.
 - **Processor time for the work, the clock for the wait.** Processor time grew: it computes more. Only the clock grew: it waits, for the disk, a lock, a process or the machine. A person feels the clock, and you compare builds by the processor. On a busy Mac both move, and the instructions that a process ran do not: `ri_instructions` of `proc_pid_rusage(pid, RUSAGE_INFO_V4)`, also for a process that is not your child. For a whole window they stayed within 2 % at a load of 20, while its clock went from 2.9 to 4.1 s. So a bound in a check counts them.
+- **All the work of a span, divided by its acts**, where one process watches another. What you see of a frame or a key comes later than its work, so a cost taken act by act falls on the act beside it: the same window read 1 and 87 for a frame at rest, and 117 to 120 for a second.
 - **A count before seconds**, whenever one exists: allocations, bytes, rows read, processes begun, requests. It says the same on each machine, and it can stand in a test.
 - **A count that changes from run to run has no fixed end.** A round that waited for "any entry" gave 21 or 24 allocations. Wait for the one entry that ends the act.
 - **The build that ships.** A debug build of Rust tells nothing. `xtask/check/orders.py` runs the engine in the Python of your machine and not in the sandbox: the same loop took 36 ms there and 82 ms in it. So it tells which of two texts is slower, and never how long a person waits.

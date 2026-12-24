@@ -39,7 +39,7 @@ check = "uv run -q --no-project xtask/check/cached.py"
 
 [cheaper]
 bound = "10* real tasks with hidden tests, one model: at least as many solved as Claude Code and Pi, with fewer tokens"
-check = "open: xtask/bench/bench.py plays 5 tasks with hidden tests, and gives a table and no verdict yet"
+check = "uv run -q --no-project -p 3.14 --with tiktoken python -I xtask/bench/bench.py verdict"
 
 [self-aware]
 bound = "It answers 20* questions on what wakes it, what survives and how to change it: 18* right, with no other text. Of its replies, 2%* at most are refused for a wrong use"
