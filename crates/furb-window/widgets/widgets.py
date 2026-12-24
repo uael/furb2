@@ -652,7 +652,7 @@ def told_value(v, most=200):
 def unsaid(a, those):
   """The lines that a program printed and that no call of it shows."""
   said = plain(a.printed[-MUCH:].split("Traceback (most recent call last)")[0]).strip("\n")
-  said = re.sub(r"(?m)^(\$ .*|[~\w./-]+), \d+ of \d+ lines$\n?|^@\d+$\n?", "", said)  # the head of an output that a line above shows
+  said = re.sub(r"(?m)^(\$ .*|[~\w./-]+), \d+ of \d+ lines(\. Changed .*|, since you printed none.*)?$\n?|^@\d+$\n?", "", said)  # the head of an output that a line above shows
   shown = "\n".join(plain(str(b.value[1] if b.kind == "bash" else b.value)[:MUCH * 8]) + " " + " ".join(str(w)[:MUCH] for w in b.words) for b in those if b.value) if said else ""
   whole, part, words_ = {r.strip() for r in shown.split("\n")}, shown[:MUCH * 4], {*shown.split()}
   rows = [r for r in said.split("\n") if r.strip() and r.strip() not in whole]

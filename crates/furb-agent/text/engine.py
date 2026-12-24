@@ -50,10 +50,6 @@ def grep(pattern, around=0):
   find = re.compile(pattern).search
   return lambda rows: {m for n, row in enumerate(rows, 1) if find(row) for m in range(n - around, n + around + 1)}
 
-def differs(old):
-  """Show the first three lines of each change of an older Text."""
-  return lambda rows: [n + 1 for op, _, _, a, b in difflib.SequenceMatcher(None, old.lines, rows).get_opcodes() if op != "equal" for n in range(a, min(b, a + 3))]
-
 def defined(*names):
   """Show each named definition whole, in any language that indents, or each section of Markdown. With no name: the first line of each."""
   return lambda rows: _defined(rows, names)
@@ -63,7 +59,7 @@ class Out(Text):
   code, kept_at = 0, ""
 
 class Call(asyncio.Future):
-  """What runs outside. It ends awaited or not, and no restart cuts it. Its name is bound: await bash12 works in each later reply, also after its end."""
+  """What runs outside. It ends awaited or not, and no restart cuts it. Its name is bound with no assignment: await bash12 works in each later reply, also after its end."""
   heard, got, rest = False, "", ""
   show = kit = what = parts = said = needs = None
   _asyncio_future_blocking = None  # so gather and wait_for go by __await__
@@ -104,12 +100,12 @@ def call(kind, *words, made=None, show=None, before_reply=False):
   return a
 
 def bash(command, stdin="", timeout=600, ok=(0,), show=None):
-  """Run a shell command in me.cwd, for its Out, stderr included. A code that ok lacks raises with the output, also inside a pipe, but for a search that finds nothing."""
+  """Run a shell command in me.cwd, for its Out, stderr included. A code that ok lacks raises with the output, also inside a pipe, but for a search that finds nothing. ok=None takes each."""
   def made(got):
-    out = Out(f"$ {command[:80]}", got[1])
+    out = Out(f"$ {command[:80]}" + f", exit {got[0]}" * (got[0] not in (0, 141)), got[1])
     out.code, out.kept_at = got[0], "".join(got[2:])
     if out.kept_at: to_inbox(out.path, f"It wrote over 1 MB, so your program has its two ends, and {out.kept_at} holds all of it")
-    if out.code not in (*ok, 141) and not (out.code == 1 and _unfound(command, out)):
+    if ok is not None and out.code not in (*ok, 141) and not (out.code == 1 and _unfound(command, out)):
       why = Refused(f"exit {out.code}: {command[:200]}\n{shorten(out, 8000)}")
       why.out = out
       raise why
@@ -120,11 +116,11 @@ def read(path, show=None):
   """The Text of a file, or the names in a folder. Your program holds it whole, and you read the lines that show picks: none without one."""
   return call("read", path, me.cwd, made=_held(path, me.cwd), show=show)
 def write(path, text: str = None):
-  """write(text) puts a changed Text in place and shows what changed. write(path, text) makes a file. It replaces only what you read or wrote there."""
+  """write(text) puts a changed Text in place and shows what changed, as numbers alone where your program spells it. write(path, text) makes a file. It replaces only what you read or wrote there."""
   at = me.cwd
   if text is None: path, text, at = _pathed(path)
   old, base = _origin(path, text, at)
-  return call("write", path, text, at, base, made=_held(path, at, text), show=None if old is text else differs(old))
+  return call("write", path, text, at, base, made=_held(path, at, text), show=None if old is text else _changes(old))
 
 def files(paths: list, known=None, most=0, before_reply=False):
   """The files at these paths, where * fits any name, as [path, text]. known maps a path to the sha256 of what you have, left out. most cuts each text."""
@@ -305,6 +301,20 @@ import posixpath as _paths, time as _time
 
 _unread = {}  # by path the lines that a show had to leave out and that none has shown since
 
+def _changes(old):
+  """What a write shows: the first three lines of each change, and where lines went, the one that stands there now. A change that your program spells word for word, or that stands above already, gives its numbers alone: to read it again said nothing, and was up to a tenth of all that an agent read."""
+  spelled, seen = "".join(linecache.cache.get(program.get(), (0, 0, ()))[2]), set()
+  def how(rows):
+    shown, how.known = [], []
+    for op, _, _, a, b in difflib.SequenceMatcher(None, old.lines, rows).get_opcodes():
+      new = "\n".join(rows[a:b])
+      if op == "equal": continue
+      if len(new.strip()) > 8 and (new in spelled or new in seen): how.known.append(f"{a + 1}-{b}" if b > a + 1 else f"{b}")
+      else: shown += [min(n + 1, len(rows)) for n in range(a, min(max(a + 1, b), a + 3))]
+      seen.add(new)
+    return shown
+  return how
+
 def _shown(text, how, most=38000):
   """The lines that how picks. When they are too long for one output, whole lines of them from the first on, and of a command from both ends, since its verdict stands last. The head says so, for a mark in the middle was read over, and a file of which a tenth was read passed for read."""
   rows = text.lines
@@ -319,6 +329,7 @@ def _shown(text, how, most=38000):
   key = _place(text.path, text.at)
   if key in _unread or left and not ends: _unread[key] = _unread.get(key, set()) - here | {*left}
   head = f"{text.path}, {len(here)} of {len(rows)} lines"
+  if known := ", ".join(getattr(how, "known", ())): head += f". Changed as your program spells it or as here: {known}"
   out = "\n".join(f"@{n}\n" * (n > 1 and n - 1 not in here) + rows[n - 1] for n in sorted(here))
   if not left: return f"{head}\n{out}"
   lo, hi = left[0], left[-1]
@@ -423,6 +434,10 @@ async def _statement(text, name):
       late.append(why)
       why.add_note(f"{ast.unparse(tree.body[0].targets[0])} is bound all the same, to what came")
       return came
+  async def _dropped(x):
+    for one in got if isinstance(got := await _ready(x), list) else [got]:
+      if type(one) is Out and one.strip() and not getattr(one, "told", 1): to_inbox(f"from {name}", _shown(one, span()) if len(one) < 500 else f"{one.path}, 0 of {len(one.lines)} lines, since you printed none: {one.call} holds them")
+    return got
   def _fails():
     if late: raise late[0]
   match tree.body:
@@ -430,11 +445,12 @@ async def _statement(text, name):
       one.value = ast.Call(ast.Name("kept by furb", ast.Load()), [one.value], [])
       tree.body.append(ast.copy_location(ast.Expr(ast.Call(ast.Name("fails by furb", ast.Load()), [], [])), whole))
       ast.fix_missing_locations(tree)
+    case [ast.Expr(value=ast.Await() as one)]: one.value = ast.copy_location(ast.Call(ast.copy_location(ast.Name("dropped by furb", ast.Load()), one), [one.value], []), one)
     case _:
       for one in _outer(tree):
         if isinstance(one, ast.Await): one.value = ast.copy_location(ast.Call(ast.copy_location(ast.Name("ready by furb", ast.Load()), one), [one.value], []), one)
   try:
-    if got := eval(compile(tree, name, "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), names, ChainMap(names, {"kept by furb": _kept, "fails by furb": _fails, "ready by furb": _ready})): await got
+    if got := eval(compile(tree, name, "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), names, ChainMap(names, {"kept by furb": _kept, "fails by furb": _fails, "ready by furb": _ready, "dropped by furb": _dropped})): await got
   except Exception as why:
     _fails()  # also when what came does not fit the names
     if single and loop().row == row and (began := [a for a in calls.values() if a.id not in before and a.program == name]):  # the host starts nothing before this step is over. What several statements made stays, as the names that they bound
@@ -563,7 +579,7 @@ class _Lines(list):
 
 def _nearest(text, old):
   """Where a text stands that is there too often. Of one that stands nowhere, where it may be meant: the line most like that one of its lines which stands there least."""
-  if old in text: return ", in the lines " + ", ".join(f"{text.count(chr(10), 0, at.start()) + 1}" for at in [*re.finditer(re.escape(old), text)][:9])
+  if old in text: return ", in the lines " + ", ".join(f"{text.count(chr(10), 0, at.start()) + 1}" for at in [*re.finditer(re.escape(old), text)][:9]) + ". count=0 takes each"
   rows, line = text.lines, min(old.split("\n"), key=text.count).strip()
   at, best, like = next((n for n, row in enumerate(rows) if line and line in row), None), 0.6, difflib.SequenceMatcher(None, "", line)
   for n, row in enumerate(rows if at is None else ()):

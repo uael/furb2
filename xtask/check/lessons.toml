@@ -527,7 +527,7 @@ held = [
 name = "text"
 what = "read() gives a Text that shows what is asked and holds all, and write() shows what changed."
 held = [
-  { law = "span, grep, differs, defined, replace, edit and undo do what they say.", case = "xtask/check/shows.py" },
+  { law = "span, grep, defined, replace, edit, undo and what a write shows do what they say.", case = "xtask/check/shows.py" },
   { law = "A Text that is older than its file is refused.", case = "xtask/check/breaks.py older" },
 ]
 gap = [ { law = "An agent is told when a file that it read was changed by another.", see = "nothing tells it before its write is refused", where = "kits/memory" } ]

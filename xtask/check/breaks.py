@@ -4,7 +4,8 @@
   python3 xtask/check/breaks.py stop supervisor    some of them, by name
   python3 xtask/check/breaks.py --broke 79e82ee stop    the same on the build of that revision, where each case must break, or it proves no repair
 
-FURB names another program and FURB_ROOT the folder of its texts, so the same cases show that an older build breaks. It prints each case
+FURB names another program. The texts are those of the tree in which this file stands, whatever FURB_ROOT says: to see a case break on
+older ones, put the older file into a clone. It prints each case
 that breaks with what it saw, and exits 1. A case waits for what the log or a file says, never for a time alone. One that looks for a phrase
 in what an agent read splits it in its own program, as 'holds all ' + 'of it', since the agent reads that program too."""
 # /// script

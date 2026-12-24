@@ -123,6 +123,12 @@ SHARES = [SHARED, SHARED.replace("await common\n", "await asyncio.gather(common,
 PROGRAMS += [*SHARES * 2, *RING * 2, *[HELD, "globals().setdefault('box', asyncio.Queue()).put_nowait(1)"] * 3, *OWED, "a = bash('stopped'); stop(a.id)", "[stop(n) for n in [*running] if n != asyncio.current_task().id]", "stop('none')", *(f"await kit('{name}')" for name in LATER)]
 PLANTS = [
   ("one statement that comes again and again is paid to its end", "for k in range(1, 5))", "for k in range(2, 5))"),
+  ("a write gives back what its program spelled", "(new in spelled or new in seen)", "new in seen"),
+  ("a write shows one change again and again", "(new in spelled or new in seen)", "new in spelled"),
+  ("a short change is told by its number", "len(new.strip()) > 8 and", "new and"),
+  ("an output that nobody printed is told to nobody", 'not getattr(one, "told", 1): to_inbox(', "0: to_inbox("),
+  ("an output that a show told is told again", 'not getattr(one, "told", 1): to_inbox(', "1: to_inbox("),
+  ("ok=None takes no code", "if ok is not None and out.code", "if out.code"),
   ("a list of files that were shown prints each of them whole", "  if type(v) in (list, tuple) and any(isinstance(x, Text) for x in v): return", "  if False: return"),
   ("a folder that is not there takes the agent", "  if code: raise Refused(f\"{folder or", "  if False: raise Refused(f\"{folder or"),
   ("a text asks for the room before its agent is born", 'if not (room := asks.get("room")): return None', 'if not (room := asks["room"]): return None'),
@@ -1057,6 +1063,30 @@ def printed(texts, Walk):
   give("print('found', repr(await bash('grep x f | head')))\nfor n in range(3): print(n)", [1, ""])
   if [t[1] for t in w.furb.history if "found" in t[1] and t[0].startswith("from")] != ["found ''\n0\n1\n2"]: return f"the prints of one program are {w.furb.history[-4:]}"
   if "exit 1" not in give("await bash('make -s')", [1, ""]): return "a build that fails in silence is no fault"
+
+@own("what a write shows")
+def write_shows(texts, Walk):
+  """A write gave back the lines that its program had just spelled, up to a tenth of all that an agent read. It gives their numbers, and the lines alone that code made."""
+  known = "Changed as your program spells it or as here:"
+  for code, want in (("t.replace('row 3', 'a line spelled here')", f"f, 0 of 9 lines. {known} 3\n"), ("t.edit(2, 3, 'one of two\\ntwo of two')", "f, 2 of 9 lines\n@2\none of two\ntwo of two"),
+                     ("t.edit(2, 3, \"\"\"one of two\ntwo of two\"\"\")", f"f, 0 of 9 lines. {known} 2-3\n"), ("t.replace('row 3', 'made ' * 3)", "f, 1 of 9 lines\n@3\nmade made made "), ("t.replace('row 3', 'x')", "f, 1 of 9 lines\n@3\nx"),
+                     ("Text('f', re.sub('row [357]', 'made ' * 3, t), t)", f"f, 1 of 9 lines. {known} 5, 7\n@3\nmade made made "), ("t.replace('row 3', 'a line spelled here').replace('row 5', 'made ' * 3)", f"f, 1 of 9 lines. {known} 3\n@5\nmade made made "),
+                     ("t.delete(3, 4)", "f, 1 of 7 lines\n@3\nrow 5")):
+    w = Walk(texts, []); w.say(""); open_ = lambda kind: next(n for n, a in w.open.items() if a[0] == kind)
+    w.give(open_("reply"), [f"t = await read('f')\nawait write({code})", 100]); w.give(open_("read"), "".join(f"row {n}\n" for n in range(1, 10))); w.give(open_("write"), True)
+    if (told := [t[1] for t in w.furb.history + w.furb.inbox if t[1].startswith("f, ")]) != [want]: return f"{code} shows {told} and not {want!r}"
+
+@own("an output that nobody printed")
+def dropped(texts, Walk):
+  """`await bash(..)` alone said nothing, and three of four agents ran the command again to read it. A short output is told, and of a long one the name that holds it."""
+  for code, ends, want in (("await bash('ls')", ["one"], ["$ ls, 1 of 1 lines\none"]), ("await bash('ls')", ["one\n" * 200], ["$ ls, 0 of 200 lines, since you printed none: bash holds them"]), ("await bash('ls')", [""], []), ("await bash('ls', show=span())", ["one"], ["$ ls, 1 of 1 lines\none"]),
+                           ("x = await bash('ls')", ["one"], []), ("print(await bash('ls'))", ["one"], ["one"]), ("await asyncio.gather(bash('ls'), bash('pwd'))", ["one", "two"], ["$ ls, 1 of 1 lines\none\n$ pwd, 1 of 1 lines\ntwo"])):
+    w = Walk(texts, []); w.say(""); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
+    for end in ends: w.give(next(n for n, a in w.open.items() if a[0] == "bash"), [0, end])
+    told = [t for t in ["\n".join(re.sub(r"bash\d+", "bash", t[1]).strip() for t in w.furb.history + w.furb.inbox if t[0].startswith("from reply"))] if t]
+    if told != want: return f"{code} tells {told} and not {want}"
+  w = Walk(texts, []); w.say(""); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('exit 3', ok=None)\nprint('went on')", 100]); w.give(next(n for n, a in w.open.items() if a[0] == "bash"), [3, "three"])
+  if "$ exit 3, exit 3, 1 of 1 lines\nthree\nwent on" not in "".join(t[1] for t in w.furb.history + w.furb.inbox if t[0].startswith("from reply")): return "ok=None raises at a code, or hides it"
 
 @own("what came of a statement that failed")
 def comes(texts, Walk):

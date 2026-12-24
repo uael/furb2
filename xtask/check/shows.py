@@ -23,7 +23,7 @@ CASES = [
   (f"{A}.delete(1, 1).append('x').undo()", "two\nthree\n"), (f"{A}.undo()", "one\ntwo\nthree\n"), (f"{A}.delete(1, 1).path", "a"),
   ("[*span()('abcd')]", [1, 2, 3, 4]), ("[*span(2, 3)('abcd')]", [2, 3]), ("[*span(-2)('abcd')]", [3, 4]), ("[*span(-9, 1)('abcd')]", [1]),
   ("sorted(grep('b|d')('abcde'))", [2, 4]), ("sorted(grep('c', 1)('abcde'))", [2, 3, 4]),
-  (f"differs({A})({A}.insert(2, 'new').lines)", [2]), (f"differs({A})({A}.edit(3, 3, 'x\\ny').lines)", [3, 4]), (f"differs({A})({A}.edit(2, 2, 'v\\nw\\nx\\ny\\nz').lines)", [2, 3, 4]), (f"differs({A})({A}.delete(1, 1).lines)", []),
+  (f"_changes({A})({A}.insert(2, 'new').lines)", [2]), (f"_changes({A})({A}.edit(3, 3, 'x\\ny').lines)", [3, 4]), (f"_changes({A})({A}.edit(2, 2, 'v\\nw\\nx\\ny\\nz').lines)", [2, 3, 4]), (f"_changes({A})({A}.delete(1, 1).lines)", [1]), (f"_changes({A})({A}.delete(3, 3).lines)", [2]),
   (f"sorted(defined()(Text('', {PY!r}).lines))", [5, 12, 13, 14]), (f"sorted(defined('receive')(Text('', {PY!r}).lines))", [4, 5, 6, 7, 8, 9, 10, 13]),
   (f"sorted(defined('LIMIT')(Text('', {PY!r}).lines))", [2]), (f"sorted(defined('Walk')(Text('', {PY!r}).lines))", [12, 13, 14]),
   (f"sorted(defined('read')(Text('', {RS!r}).lines))", [1, 2, 3, 4, 5]), (f"sorted(defined('Walk')(Text('', {RS!r}).lines))", [7, 8, 9, 10]), (f"sorted(defined('drop')(Text('', {RS!r}).lines))", [8, 9]),
@@ -32,7 +32,7 @@ CASES = [
   (f"sorted(defined()(Text('a.md', {MD!r}).lines))", [1, 3, 8, 10]), (f"sorted(defined('Two words')(Text('a.md', {MD!r}).lines))", [*range(3, 10)]), (f"sorted(defined('Four', 'Five')(Text('a.md', {MD!r}).lines))", [8, 9, 10, 11]),
   ("sorted(defined()(Text('a.py', '# One\\ndef two(): 1\\n').lines))", [2]),
   (f"said(lambda: {A}.replace('  thre', ''))", "a: this stands there 0 times: '  thre'. The nearest is line 3: 'three'"), (f"said(lambda: {A}.replace('one\\ntwi', ''))", "a: this stands there 0 times: 'one\\ntwi'. The nearest is line 2: 'two'"),
-  (f"said(lambda: {A}.replace('zzz', ''))", "a: this stands there 0 times: 'zzz'"), (f"said(lambda: {A}.replace('t', ''))", "a: this stands there 2 times: 't', in the lines 2, 3"),
+  (f"said(lambda: {A}.replace('zzz', ''))", "a: this stands there 0 times: 'zzz'"), (f"said(lambda: {A}.replace('t', ''))", "a: this stands there 2 times: 't', in the lines 2, 3. count=0 takes each"),
   (f"{A}.show('^t')", "a, 2 of 3 lines\n@2\ntwo\nthree"),
   (f"{A}.show(grep('o'))", "a, 2 of 3 lines\none\ntwo"), (f"{A}.show(grep('three'))", "a, 1 of 3 lines\n@3\nthree"), (f"{A}.show(lambda rows: [1, 3, 9])", "a, 2 of 3 lines\none\n@3\nthree"),
 ]
@@ -43,7 +43,7 @@ PLANTS = [
   ("a method with no word such as def is not found", '[^()=;?]*\\{{"', '[^()=;?]*!"'), ("parameters on lines of their own hide a method", 'if head.endswith("("):', "if 0:"), ("a call that opens a block is a definition", "(?!(pub|if|for", "(?!(pub|for"),
   ("Markdown has no headings", "and _sections(rows, names) or", "and"), ("a comment in a fence is a heading", "elif head and not fence:", "elif head:"), ("a section runs into the next", "if len(head[1]) <= inner:", "if len(head[1]) < inner:"),
   ("no line is near", "{_nearest(self, old)}", ""), ("a pattern is no show", "picked = sorted({*(grep(how) if isinstance(how, str) else how)(rows)}", "picked = sorted({*how(rows)}"),
-  ("a gap has no number", "(n > 1 and n - 1 not in here)", "0"), ("a line that moved differs", 'if op != "equal"', "if True"),
+  ("a gap has no number", "(n > 1 and n - 1 not in here)", "0"), ("lines that went show nothing", "max(a + 1, b)", "b"), ("a line that moved differs", 'if op == "equal": continue', "pass"),
 ]
 
 def faults(engine):

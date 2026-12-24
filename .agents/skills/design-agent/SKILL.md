@@ -119,7 +119,8 @@ A wall never takes a power that models use: an engine of 6,000 tokens that empow
 | `print` of a file and `edit(path, pairs)` | 40 | Each look costs the whole file, and no change by lines is possible. |
 
 - A show is a function from the lines to their numbers, so a model writes its own, and `bash(command, show=...)` takes the same ones.
-- `write(text)` shows what changed since the read. It carries the digest of the text that it was made from, and it is refused when the file
+- `write(text)` shows what changed since the read. Of a change that the program spells word for word, or that stands above it already, it gives the numbers alone (88): that echo was up to 9 % of all that an agent read, it stays in the past for each later reply, and none judged anything by it. All lines (55) is what cost that. Numbers for each change (40): nobody has read what code made.
+- It carries the digest of the text that it was made from, and it is refused when the file
   holds another one, whoever wrote it, or is gone: `write(path, str(text))` makes a file that is gone anew. A look at a part of a file gives
   no right to write it.
 - Each write takes a lock on the folder of the file while the new text takes its place (92), so two sessions never lose a change of each other,
@@ -131,6 +132,8 @@ A wall never takes a power that models use: an engine of 6,000 tokens that empow
   program holds the whole text.
 - A show can be a pattern alone, as in furb-land, so `show="error"` is `show=grep("error")` (90). A wrong type at the call (40) teaches the
   same thing for one more reply.
+- What a statement such as `await bash(..)` wrote is told although nothing printed it: up to 500 characters whole, and of more the count of its lines with the name that holds them (86). Silence (30): agents ran the same command again to read it. Only a statement that is that call alone tells it, since a name or a `print()` says what the program wants of it.
+- `ok=None` takes each exit code, for a run whose failure is a result, as a test (88). `range(256)` does the same, and four of ten runs had to find it.
 - **Exit 1 says that a search found nothing only when the last step is a search and nothing else in the line can have failed (88).** To forgive none (64) stopped 34 good programs of a day at an empty search. A word of a search anywhere in the line (0) let a failed build pass: `npm test -w app` holds `test -w`, and `src/diff/main.c` holds `diff`.
 - A `Text` knows the folder in which it was read, and what it was made from, also through `+` (90). By its path alone (0) a program that changed `me.cwd` wrote into another file of that name. A text made by hand replaces what this program knew of the file, and none that another program brought while it ran.
 - A change of a text that stays, such as an `AGENTS.md`, is told by its words where a long line kept half of them, and else by its lines (86). A line of prose is a paragraph, so by lines alone (45) one new word told it twice: played again over a day, 723,000 letters became 417,000. Who changes such a line reads it from the file.

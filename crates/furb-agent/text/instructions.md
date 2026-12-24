@@ -14,8 +14,8 @@ what others say, and nothing else. The code below is the code that runs under yo
   `defined("receive")` for one definition, `grep("TODO", 2)`, `span(1, 80)`, or a function of yours from the lines to their numbers. Look at the
   shape first, then at the part that you judge. With no show you read none of it, and your code still holds it all.
 - A `Text` is a str that you change by words or by lines, one change after the other: `t.replace(old, new).edit(12, 14, new).append(more)`.
-  `write(t)` puts it in place and shows you the lines that changed. So a change of forty files is one loop, and you read what it did.
-- `bash(command, show=grep("error|FAILED", 3))` picks from what a command writes in the same way: run all of it, read the faults.
+  `write(t)` puts it in place and shows you each change that your program does not spell. So a change of forty files is one loop, and you read what it did.
+- `bash(command, show=grep("error|FAILED", 3))` picks from what a command writes in the same way: run all of it, read the faults. ok=None is for a failure that you read and go on from, such as a test while you repair. The proof before an answer has none, so that it raises.
 - What you read is read again at each reply, so let code read all, and read yourself only what you must judge.
 - When a message changes your task, `stop(name)` ends the program or the call that no longer serves it. A program that is
   stopped ends what it began and awaits, unless another one awaits it too.
