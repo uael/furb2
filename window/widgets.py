@@ -377,13 +377,14 @@ def program(i):
   sign = ("✗ ", "dim" if mended else "bad") if bad and how == "shut" else (spin() + " ", "accent") if live_ and how == "shut" else ("■ ", "dim") if those and those[-1].error == "stopped" else ("  ", "")
   who = [] if a.agent == view.agent else [(a.agent + "  ", "bold")]
   lasted = ends - a.end
-  took = seconds(int(lasted) if live_ else lasted) if lasted >= 1 else ""
+  took = seconds(int(lasted) if live_ else lasted) if lasted >= 1 and not (how != "shut" and len(those) == 1 and live_) else ""  # one alone has it on its own line
   told = [(one[0], "dim" if one[1] == "bad" and mended else one[1]) for one in summed(those, bad, how == "shut")]
   if note := noted_(code, plan["hot"]): told = [(note, ""), *[("   ", "")] * bool(told), *[(told[0][0][:1].lower() + told[0][0][1:], "dim"), *told[1:]]]
   if live_: first_, gap_, more_ = told[0][0].partition(" "); told = [*shine(first_), (gap_ + more_, told[0][1]), *told[1:]]
   if how == "shut" and sign[0] == "  ": sign = ("▸ ", "faint")
+  odd = [*dict.fromkeys(b.value[0] for b in those if b.kind == "bash" and b.value and b.value[0])]  # grep ends with 1 too, so it is told and is no failure. It stands at the right, where no width cuts it
   if how == "shut": told = [(s, "dim" if look_ == "" else look_, *on_) for s, look_, *on_ in told]
-  head = text(*who, *told, lead=sign, right=[(took, "dim"), *([("  ■ stop", "faint", f"halt {a.agent} {a.name}")] if live_ else []), (" ▾" * (how != "shut"), "faint")], cut=True, on=f"fold {i.key}")
+  head = text(*who, *told, lead=sign, right=[(f"  exit {', '.join(map(str, odd))}  " if odd and how == "shut" else "  ", "dim"), (took, "dim"), *([("  ■ stop", "faint", f"halt {a.agent} {a.name}")] if live_ else []), (" ▾" * (how != "shut"), "faint")], cut=True, on=f"fold {i.key}")
   # its head keeps its row at each press, so a second one at the same place takes the first back
   if how == "shut": return column(None if i.key in stacked() else "", box(head, edge="none", pad=2))
   return plate(column(head, *coded(a, code, those, bad, plan["whole"] if how == "whole" else rolled(code.split("\n"), plan["hot"], plan["says"], {b.line for b in live_}), how == "whole", i.key), *said_last(a, those, bad, how == "whole")), soft=rests != "shut")
@@ -531,7 +532,7 @@ def coded(a, code, those, bad, shown, whole, key):
   for n, began in inside.items(): longs[began] = longs.get(began, 0) + 1
   gap = lambda n: text((f"… {many(n, 'line')}", "faint"), lead=(" " * (wide + 2), "aside"), on=f"whole {key}")
   for n in shown:
-    if (gone_ := sum(bool(rows[k - 1].strip()) and k not in inside for k in range(before_ + 1, n))) and not whole: made.append(gap(gone_))
+    if (gone_ := sum(bool(rows[k - 1].strip()) and k not in inside for k in range(before_ + 1, n))) and not whole: (gone_ > 1 or len(shown) > ROLLS - 3) and made.append(gap(gone_))
     before_ = n
     here = [b for b in those if b.line == n]
     open_ = folds.get(f"{a.agent} {a.name} {n}")
@@ -547,7 +548,7 @@ def coded(a, code, those, bad, shown, whole, key):
     else: made += under
     if fails and not any(b.error for b in here): made.append(text((bad[1], "bad"), lead=(" " * (wide + 2), "aside"), most=6))
   rest = sum(bool(r.strip()) and k not in inside for k, r in enumerate(rows[before_:], before_ + 1))
-  if rest and not whole: made.append(gap(rest))
+  if rest and not whole and (rest > 1 or len(shown) > ROLLS - 3): made.append(gap(rest))  # one line alone is no row to tell of: its head opens all
   if bad and bad[0] not in shown: made.append(text((bad[1], "bad"), lead=("✗ ", "bad aside"), most=6))
   return made + tail
 

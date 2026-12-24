@@ -77,8 +77,8 @@ def context(wide):
     if len(each) > 6: rows.append(text((f"{len(each) - 6} more", "faint"), lead="    "))
   if rows: rows = [text(""), *rows, *[one("Free", max((window or 0) - used, 0), "line")] * bool(window), text("")]
   says = ("empty" * bool(me.known), "dim") if not used else (f"{mark}{share:.0%}", full(share)) if window else (f"{mark}{thousands(used)}", "")
-  counts = f"{thousands(used)} of {thousands(window)}" if window and used else ""
-  sums = [text(("Context", "dim"), (" ▾" if fills.open else " ▸", "faint"), right=says, cut=True, on="context"), text(*bar(wide, used, window, holds), cut=True, on="context"),
+  counts = f"{thousands(used)} of {thousands(window)}" if window and used else "limit unknown" * bool(used)
+  sums = [text(("Context", "dim"), (" ▾" if fills.open else " ▸", "faint"), right=says, cut=True, on="context"), text(*(bar(wide, used, window, holds) if window or not used else [("━" * wide, "line")]), cut=True, on="context"),
     text((spent(view.agent), "dim"), (f" of {spent()} for all" if spent() != spent(view.agent) and not fills.open else "", "faint"), right=("  " + counts if fills.open or not spent() else "", "faint"), cut=True, on="context")]
   return box(column(*rows, *sums), edge="none")  # its rows are counted by tall()
 

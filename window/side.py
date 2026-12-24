@@ -51,6 +51,26 @@ def used(wide, name, note, span, share, on):
   made = [text((name, ""), (f"  {note}" if note else "", "dim"), right=[(f"  {span} " if wide > 34 or not note else "  ", "faint"), (f"{share:>4.0%}", look_)], cut=True, on=on)]
   return made + [text(("━" * part, look_ or "dim"), ("━" * (wide - part), "line"), cut=True, on=on)] * (me.height >= 36)
 
+altered = types.SimpleNamespace(key=None, got={})
+@widget("changed")
+def files_changed(wide, most):
+  """The files that the agents changed here, the last one first, with the lines that came and went. A press opens one."""
+  those = [a for a in calls.values() if a.kind == "write" and a.end is not None and not a.error and "/.furb/" not in f"/{a.words[0]}"] if altered.key != (key := (len(calls), len(running()))) else ()
+  if altered.key != key:
+    altered.key, altered.got = key, {}
+    for a in sorted(those, key=lambda a: a.end):
+      signs, had = [r[0] for r in changes(a)], altered.got.pop(a.words[0], (0, 0))
+      altered.got[a.words[0]] = had[0] + signs.count("+"), had[1] + signs.count("-")
+  if not altered.got or most < 3: return None
+  each = [*reversed(altered.got.items())]
+  fit = len(each) if len(each) <= most - 1 else most - 2
+  rows = [text((clip_front(path, wide - 12), ""), right=[(f"  +{more}" if more else "", "good"), (f" −{less}" if less else "", "bad")], cut=True, on=f"file {path}") for path, (more, less) in each[:fit]]
+  return column(text(("Changed", "dim"), (f"  {many(len(each), 'file')}", "faint")), *rows, text((f"{len(each) - fit} more", "faint")) if len(each) > fit else None)
+
+def clip_front(path, room):
+  """A path whose end stays, since that names the file."""
+  return path if len(path) <= room else "…" + path[-max(1, room - 1):]
+
 @widget("side")
 def side():
   """The column at the right, from the top to the foot: who works once there are two, then the accounts, and the context on the rows of the input. In a narrow window the list stands over the room when a person asks for it."""
@@ -69,8 +89,11 @@ def side():
   under = len(cards) - over.first - high
   busy = sum(how[0] == 1 for _, how in cards)
   head = box(text(("Agents", "dim"), (f"  {busy} work" + "s" * (busy == 1) if busy else "", "faint"), right=("⌃B", "faint"), cut=True, on="key ctrl+b"), edge="none", pad=2)
-  list_ = [head, blank, *[show("card", *c) for c in cards[over.first:over.first + high]], text((f"↓ {under} more", "faint") if under else "", lead="    ")] if narrow or len(cards) > 1 else [blank] * 4
-  rows_ = column(*list_, *[blank] * (0 if narrow else max(0, me.height - len(list_) - sum(tall(n) + 1 for n in under_) - 2)), *foot_, on="tell side", w=wide, fill="float" if narrow else "quiet")
+  list_ = [head, blank, *[show("card", *c) for c in cards[over.first:over.first + high]], text((f"↓ {under} more", "faint") if under else "", lead="    ")] if narrow or len(cards) > 1 else []
+  left_ = me.height - len(list_) - sum(tall(n) + 1 for n in under_) - 5
+  if not narrow and (files_ := show("changed", wide - 4, min(12, left_))): list_ += [*[blank] * (2 * bool(list_)), box(files_, edge="none", pad=2)]
+  high_ = sum(tall(n) if n[0] == "b" and n[2] and n[2][0] == "c" else 1 for n in list_)
+  rows_ = column(*list_, *[blank] * (0 if narrow else max(0, me.height - high_ - sum(tall(n) + 1 for n in under_) - 2)), *foot_, on="tell side", w=wide, fill="float" if narrow else "quiet" if list_ else "")
   return above(me.wide - wide, 0, rows_, wide) if narrow else rows_
 
 @wheel("side", "agent")
