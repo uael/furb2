@@ -35,18 +35,18 @@ APPS, BOARD = STORE / "apps", pathlib.Path(__file__).resolve().with_name("board.
 RUNS, CALLS = pathlib.Path(__file__).resolve().with_name("runs.jsonl"), STORE.parent / "calls.jsonl"
 BOUND, LONGEST, SMOKED = float(os.environ.get("BENCH_BOUND", "10")), 1800, 180  # dollars, and the seconds of a task and of a smoke
 FIVE = {  # what makes each task ready, after its clone. All of them were chosen before any run
-  "httpx-streaming-json-iteration": "uv venv -q --seed --python 3.13 ../httpx-venv && ../httpx-venv/bin/python -m pip install -q -r requirements.txt",
+  "httpx-streaming-json-iteration": "uv venv -q --seed --python 3.13 ../httpx-venv && ../httpx-venv/bin/python -m pip install -q -r requirements.txt",  # missed by furb, fx and opencode: the response is closed after a whole read, and stays open when a line in the middle is wrong
   "ts-pattern-match-each": "npm ci --include=dev --no-audit --no-fund --ignore-scripts",
-  "awilix-async-container-initialization": "npm install --include=dev --no-audit --no-fund --ignore-scripts && git checkout -- package-lock.json",
-  "updo-policy-alerting": "go mod download && go build ./...",
+  "awilix-async-container-initialization": "npm install --include=dev --no-audit --no-fund --ignore-scripts && git checkout -- package-lock.json",  # missed by furb, claude and pi: a scope that is initialized first also initializes what its parent holds
+  "updo-policy-alerting": "go mod download && go build ./...",  # missed by five: a default is filled in where the program uses it, and the loaded config still shows 0. By furb: a target with one own field of a policy inherits none of the others, and the check that ends an outage counts as the first slow one
   "anko-typed-variable-bindings": "go build ./...",
 }
 TEN = {  # the first ten of DeepSWE, in the order of the SHA-256 of their names, that a Mac plays with git, uv, npm, pnpm and go alone and whose judge holds both ways, one for each repository
-  "clack-async-autocomplete-options": "pnpm install --no-frozen-lockfile",
-  "fastapi-deprecation-response-headers": """uv venv -q --seed -p 3.13 ../fastapi-venv && UV_EXCLUDE_NEWER=2026-05-20T00:00:00Z uv pip install -q -p ../fastapi-venv/bin/python -e ".[all]" pytest pytest-timeout "pytest-xdist[psutil]" pytest-cov pytest-sugar "anyio[trio]" httpx "inline-snapshot[black]" dirty-equals orjson ujson python-multipart sqlmodel flask pyjwt "pwdlib[argon2]" a2wsgi pyyaml "strawberry-graphql<1" coverage sqlalchemy starlette==1.0.0""",
-  "obsidian-linter-auto-table-of-contents": "pnpm install --ignore-scripts",
-  "kombu-single-active-consumer-priority": """uv venv -q --seed -p 3.13 ../kombu-venv && uv pip install -q -p ../kombu-venv/bin/python -e ".[msgpack,yaml,redis,mongodb,sqs,zookeeper,sqlalchemy,pyro,consul,confluentkafka]" -r requirements/test.txt""",
-  "testem-bail-on-test-failure": "npm install --include=dev --no-audit --no-fund && npm install --no-save --no-audit --no-fund node@22",  # its yargs does not load in Node 26
+  "clack-async-autocomplete-options": "pnpm install --no-frozen-lockfile",  # missed by nearly all: a new fetch aborts the controller of the one before it, and does not only ignore its answer
+  "fastapi-deprecation-response-headers": """uv venv -q --seed -p 3.13 ../fastapi-venv && UV_EXCLUDE_NEWER=2026-05-20T00:00:00Z uv pip install -q -p ../fastapi-venv/bin/python -e ".[all]" pytest pytest-timeout "pytest-xdist[psutil]" pytest-cov pytest-sugar "anyio[trio]" httpx "inline-snapshot[black]" dirty-equals orjson ujson python-multipart sqlmodel flask pyjwt "pwdlib[argon2]" a2wsgi pyyaml "strawberry-graphql<1" coverage sqlalchemy starlette==1.0.0""",  # missed by furb: a path that is not deprecated has no row in the counts, not one with 0, and the router that is nearest wins at each level
+  "obsidian-linter-auto-table-of-contents": "pnpm install --ignore-scripts",  # solved by nobody: the TOC keeps `[[Obsidian]]` as it was written. The judge finds its cases by the title that a model gives the new rule, so take its share of hidden tests for nothing: `Auto TOC` counts as 0 of 41 and `Auto Table of Contents` as 37 for the same work
+  "kombu-single-active-consumer-priority": """uv venv -q --seed -p 3.13 ../kombu-venv && uv pip install -q -p ../kombu-venv/bin/python -e ".[msgpack,yaml,redis,mongodb,sqs,zookeeper,sqlalchemy,pyro,consul,confluentkafka]" -r requirements/test.txt""",  # missed by furb: a consumer that takes the place of a lower one also logs an event `activated`. By furb and pi: the status of a queue with no single consumer is `None`
+  "testem-bail-on-test-failure": "npm install --include=dev --no-audit --no-fund && npm install --no-save --no-audit --no-fund node@22",  # its yargs does not load in Node 26. Missed by furb: the warning on a wrong value holds the word `invalid`
   "psd-tools-blend-range-api": """uv venv -q --seed -p 3.13 ../psd-venv && uv pip install -q -p ../psd-venv/bin/python attrs typing_extensions "Pillow>=10.3.0" numpy "pytest<9" pytest-cov scipy scikit-image setuptools""",
   "etree-xml-diff-patch": "go mod download",
   "happy-dom-abort-pending-body-reads": "npm install --include=dev --ignore-scripts --no-audit --no-fund",
@@ -82,7 +82,8 @@ def sh(*words, **more): return subprocess.run([str(word) for word in words], cap
 
 
 def near(task, home, tmp, app=None):
-  """The environment of a task: the same for each harness and for the judge."""
+  """The environment of a task: the same for each harness and for the judge. What a task needs, such as the pnpm that it names, stands in `base` with its version. pnpm 12 first installs again
+  when somebody says `pnpm test`, and with no network it stands there for ever: `pnpm_config_verify_deps_before_run` turns that off."""
   venv = BASE / (task.split("-")[0] + "-venv")
   paths = [venv / "bin"] * venv.exists() + [f"{app}/node_modules/.bin"] * (app is not None and (app / "node_modules/node").exists()) + [BASE / "go/bin", BASE / "npm/bin", "/opt/homebrew/bin", HOME / ".local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
   return {**({"PYTHONPATH": f"{app}/src:{app}"} if app and venv.exists() else {}), "PATH": ":".join(map(str, paths)), "HOME": str(home), "TMPDIR": str(tmp), "LANG": "en_US.UTF-8", "USER": os.environ["USER"], "LOGNAME": os.environ["USER"], "SHELL": "/bin/bash",
@@ -97,7 +98,8 @@ def clone(task, to):
 # The judge
 
 def judge(task, patch, at):
-  """What the hidden tests say of a patch, by the judge of the task itself, whose paths alone are moved."""
+  """What the hidden tests say of a patch, by the judge of the task itself, whose paths alone are moved. When known cases are missing, compare the versions of the test tools first:
+  pytest 9 names a case of bytes in another way than pytest 8, which lost 192 of 979 cases of one task."""
   shutil.rmtree(at, ignore_errors=True); clone(task, at / "app")
   for part in ("home", "tmp", "logs/verifier", "logs/artifacts"): (at / part).mkdir(parents=True)
   shutil.copytree(SPECS / task / "tests", at / "tests")
@@ -148,7 +150,8 @@ git config core.hooksPath /dev/null; {TASKS[task]}; git ls-files -o --exclude-st
 # The meter
 
 class Meter(http.server.BaseHTTPRequestHandler):
-  """Stands between each harness and OpenRouter. It holds the key, asks the same model of each harness and counts what each call used."""
+  """Stands between each harness and OpenRouter. It holds the key, asks the same model of each harness and counts what each call used.
+  A server of ChatGPT names no type of what it sends, and Pi and oppi pack what they ask as zstd: so each answer goes on as `text/event-stream`, and what comes is unpacked."""
   protocol_version, flying, ended, key = "HTTP/1.1", 0, set(), ""
 
   def log_message(self, *_): pass
@@ -333,7 +336,9 @@ def pi(run, program="pi"):
   return [program, "-p", "--model", f"bench/{run.name}", "--thinking", run.effort, "--", run.text], {"PI_SKIP_VERSION_CHECK": "1"}
 
 
-def oppi(run): return pi(run, str(APPS / "oppi/bin/oppi"))
+def oppi(run):
+  """Pi 1.2.0 from its own lock with one extension, and not the Pi of this machine."""
+  return pi(run, str(APPS / "oppi/bin/oppi"))
 
 
 def opencode(run):
@@ -348,17 +353,21 @@ def fx(run):
 
 
 def goose(run):
+  """With an address of its own it asks `/chat/completions` of each model whose name it does not know, unless `base_path` ends with `responses`."""
   put(run.home / ".config/goose/custom_providers/bench.json", {"name": "bench", "engine": "openai", "display_name": "bench", "api_key_env": "BENCH_KEY", "base_url": run.url + "/v1", **({} if run.model == "flash" else {"base_path": f"t/{run.id}/v1/responses"}), "models": [{"name": run.name, "supports_vision": True}], "dynamic_models": False, "requires_auth": True})
   return [str(STORE / "bin/goose"), "run", f"--text={run.text}"], {"BENCH_KEY": "bench", "GOOSE_PROVIDER": "bench", "GOOSE_MODEL": run.name, "GOOSE_MODE": "auto", "GOOSE_DISABLE_KEYRING": "1", "GOOSE_CONTEXT_LIMIT": str(run.window), "GOOSE_MAX_TOKENS": str(run.longest), "GOOSE_THINKING_EFFORT": run.effort, "GOOSE_TELEMETRY_OFF": "1"}
 
 
 def hermes(run):
+  """Its wheel is refused outside of Nix, so it runs from its repository. Only a provider of `custom_providers`, asked for as `custom:<name>`, may ask by `codex_responses`: a plain `custom` says 404.
+  Its gateway leaves the process group and ends by itself 600 s later."""
   own = "custom:bench"; put(run.home / ".hermes/config.yaml", {"custom_providers": [{"name": "bench", "base_url": run.url + "/v1", "api_key": "bench", "api_mode": "chat_completions" if run.model == "flash" else "codex_responses", "models": {run.name: {"context_length": run.window}}}], "model": {"default": run.name, "provider": own, "context_length": run.window, "supports_vision": True}, "agent": {"disabled_toolsets": ["web", "browser"]}})
   start = '"$0" gateway run --quiet --idle-exit --sessions-only & for ((n = 0; n < 300; n++)); do grep -qs "Press Ctrl" "$HERMES_HOME/logs/gateway.log" && break; sleep 1; done; exec "$0" "$@"'  # its chat waits 90 s for its gateway, and no longer
   return ["bash", "-c", start, str(APPS / "hermes/.venv/bin/hermes"), "--yolo", "chat", "-Q", "--model", run.name, "--provider", own, "--reasoning", run.effort, "-q", run.text], {"HERMES_HOME": str(run.home / ".hermes")}
 
 
 def bionic(run):
+  """The agent of LM Studio, by `llmster`, its server without a window, which has a build for macOS though the public board names Linux alone. A setting opens the door that `launch` takes."""
   at = run.home / ".lmstudio"; put(run.home / ".lmstudio-home-pointer", str(at)); chosen = {"type": "externalApi", "model": "bench"}
   put(at / ".internal/settings.json", {"updates": {"automaticDownloadsEnabled": False}, "developer": {"betaDangerouslyEnableAgentControlAPI": True}, "agent": {"rootModelSpecifier": chosen, "webSearchEnabled": False, "explorationSubagentEnabled": True}})
   put(at / "apps/bionic/external-api-models.json", {"CONSENT": True, "models": {"bench": {"enabled": True, "apiStyle": "chatCompletions", "baseUrl": run.url + "/v1", "apiKey": "bench", "model": run.name, "maxContextLength": run.window, "maxOutputTokens": run.longest, "vision": True, "reasoningLevels": {run.effort: run.effort}}}})
@@ -382,6 +391,8 @@ def launch(app, room):
 
 
 def furb_land(run):
+  """The older furb. It asks for its reply as plain text, and on luna-xhigh it ended four of its first five tasks within 35 s with a sentence of what it was about to do as its answer.
+  That is its own way with this model, so these runs count."""
   if run.model in LUNA:
     put(run.home / ".config/furb/config.json", {"providers": {"codex": True, "claude": False}}); put(run.home / ".config/furb/auth/codex.json", {"access": seeming(), "refresh": "bench", "expires": 4102444800000, "account": "bench"})
     put(run.home / ".config/furb/auth/codex.models.json", {"account": "bench", "fetched": 4102444800000, "models": [listing()]})  # with no list of its own it waits for ever and says nothing
@@ -407,7 +418,8 @@ VERSION = {  # what says the version of each. furb is the name of its tree
 def walls(run):
   """What a harness may reach: the meter, its room and its programs, and neither the network but the door of a subscription, nor what this bench holds, nor what else stands on the machine. The tasks are public with
   their solutions, and with an open network others took them: goose laid the published solution over its clone and was judged as solved. With no network each one searched the whole disk
-  for another copy, up to ten minutes, so the large folders are not listed and a search of all ends in seconds. Nothing is written but in the room, the cache of Go and the folders for
+  for another copy, up to ten minutes, so the large folders are not listed and a search of all ends in seconds. They are named by
+  `literal`, since programs load from below them, and a wall that refuses `/` itself ends each program at its start with signal 6. Nothing is written but in the room, the cache of Go and the folders for
   passing files: a run of furb said `corepack disable`, which took pnpm off the machine and from each judge after it."""
   under = lambda kind, *paths: " ".join(f'({kind} "{path}")' for path in paths)
   return (f'(version 1)(allow default)(deny network-outbound (remote ip "*:*"))(allow network-outbound (remote ip "localhost:*"))'

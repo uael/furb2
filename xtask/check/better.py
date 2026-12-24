@@ -8,7 +8,11 @@ A difference of `spread` or less is none. `new` as a table is what judges said, 
 
   uv run -q --no-project xtask/check/better.py --feel                     what a person feels: the start, a key, and what furb takes while it rests
   uv run -q --no-project xtask/check/better.py --feel PROGRAM READY [NAME=VALUE...]   the same of another program for a terminal, in a home of its own. READY is a
-                                                     pattern that its screen shows once it takes keys. {base} in a VALUE names its folder"""
+                                                     pattern that its screen shows once it takes keys. {base} in a VALUE names its folder
+
+For furb-land: --feel <a folder with nothing but it>/furb-land 'Write below|Ask for a change' 'FURB_CONFIG_DIR={base}/conf' 'FURB_HOME={base}/furb' 'HOME={base}'. In a second folder it opens on its home page,
+which shows the second of these words. Play the two in turn, three times each: the start of furb alone went from 0.36 to 1.19 s with the load. Its daemon names no folder in its words, so what is said of the memory
+there is its window alone. An aspect that nobody measures is a loss that nobody sees: --feel had ended by a fault of its own for a day, and behind that furb took five times the memory of furb-land."""
 # /// script
 # requires-python = "==3.14.*"
 # dependencies = ["pyte", "tiktoken"]

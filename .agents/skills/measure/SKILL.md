@@ -67,7 +67,7 @@ Before you say that a lock or who waits slows the work, look twice, a minute apa
 Take the speed of ordinary code first: a simpler path, fewer copies, a better algorithm. That is nearly all of it, and everyone who reads the code pays for the rest.
 Work on speed begins with two numbers: the one of now for what people wait on, and the lower one that must come. A bound that only keeps it from getting slower is no such work.
 Then change one cause, and measure again as before. Take the change out when the number stays: it is code with no reason.
-For memory, on macOS `footprint <pid>` and never RSS, which misses the compressed pages: take the peak of the process and its growth over many repeats. For allocations, the skill `rust-memory` says how to take one away. When a merge raises a count, find its new line before you move the bound.
+For memory, on macOS `footprint <pid>` and never RSS, which misses the compressed pages: take the peak of the process and its growth over many repeats. It also holds buffers that the program freed and that macOS takes back only when memory is short: the same work read 147, 203 and 248 MB. So judge a repair by the rows of `vmmap -summary <pid>`, where these stand as `MALLOC_LARGE (empty)`. For allocations, the skill `rust-memory` says how to take one away. When a merge raises a count, find its new line before you move the bound.
 
 ## 5. Tokens and the cache are a cost
 - What a reply costs: what is new, what is written into the cache, what comes out, and a tenth or so of what comes from the cache. Give the four apart. The sum of all hides which one moved.

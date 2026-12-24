@@ -9,7 +9,18 @@
   uv run -q --no-project xtask/bench/duo.py blind OUT TO MOMENT...       TO/Q-MOMENT.png of furb and TO/W-MOMENT.png of furb-land for judges, with the name of furb covered in its first row
 
 It plays the scenes of xtask/bench/scenes.py. A pattern of point= and press= is a regular expression. SIZE=66x55 is the usual one. FURB_BIN, FURB and FURB_ROOT name the build of furb, and furb-land stands in PATH.
-Three scenes take about a minute, so give each call few of them. Its window begins only when nobody touched the machine for five minutes."""
+Three scenes take about a minute, so give each call few of them. Its window begins only when nobody touched the machine for five minutes.
+
+`look` and `motion` of xtask/check/better.toml are what two judges said of such images, and each lasts a week. The number is at how many moments both take furb: one on which they differ is nobody's.
+1. `text furb SCENE` first, to see that the screen holds what the scene is about. A repair can hold and miss it: /model told the size of the context of each model that it knew, the one model
+   of the scene had none, and both judges still took furb-land. A stand-in says the same tokens in both, and how much its model reads: with 1,000 beside 21,900 two contexts were compared and not two windows.
+   A way back goes on to the step that ends it.
+2. `shoot`, then `blind`, with TO outside of this repository and no word of furb in its path: each judge had guessed by the name in the first row whose is whose.
+3. Two agents that begin bare, with `me.cwd` at TO, look at them, each in the other order, and say for each moment which one they would take, and each point with its place. One that began here
+   got the files of this folder with its task, and knew whose is whose.
+4. The motion comes from xtask/check/real.py with a film for each step: a sheet of twelve frames for each, all frames as files, and what a count says of them, such as the first change and the longest gap.
+Between two rounds play the moments that were lost alone, with two new judges: of ten three had turned by work on other things.
+In a program of furb-land the work of an agent is `prompt(str, "..", on=chain("name"))`: with `to=` it waits for an actor that is not there, and says nothing."""
 import http.server, json, os, pathlib, pty, re, subprocess, sys, tempfile, threading, time
 sys.path[:0] = [os.getcwd() + "/xtask/check", os.path.dirname(os.path.abspath(__file__))]; sys.dont_write_bytecode = True
 import beside, eye, real
