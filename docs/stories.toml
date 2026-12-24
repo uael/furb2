@@ -291,7 +291,7 @@ lines = [
   { says = "One agent that ends the daemon at each start is set aside by name, and all others work.", at = "crates/furb-session" },
   { says = "By a setting, sessions are copied to a second disk or machine while they work.", at = "crates/furb-log" },
   { says = "A stop holds also when the link was cut between it and what it stops: that never starts.", at = "crates/furb-session" },
-  { says = "A script that asks furb again after a cut gets the answer of its first try, and the work is done once.", at = "crates/furb" },
+  { says = "A script that asks furb again after a cut gets the answer of its first try, and the work is done once.", run = "breaks:reasked", at = "crates/furb" },
   { says = "After a fault he reads what happened and when, from what his session came back, and what is missing.", at = "crates/furb-session" },
   { says = "When furb or a session does not start, he reads why, and one command repairs it or opens the furb of before.", at = "crates/furb" },
 ]
@@ -514,7 +514,7 @@ way = [
 ]
 lines = [
   { says = "A long paste stands as a few rows and slows no key.", run = "window:pasted", at = "window" },
-  { says = "He pastes or drops an image: the model sees it, and the window shows it.", at = "kits/sight" },
+  { says = "He pastes or drops an image: the model sees it, and the window shows it.", run = "window:drops", at = "kits/sight" },
   { says = "He puts a draft away and brings it back, or writes it in his own editor.", at = "window" },
   { says = "The input has two ways, words and Python: he changes it by a press or a key, and Python runs at once with its result below.", run = "flows:runs-python", at = "window" },
   { says = "What takes a word away or refuses a question empties what he wrote first.", at = "window" },
@@ -723,7 +723,7 @@ lines = [
   { says = "A kit can do with the window what an extension of Pi can.", run = "like-pi", at = "window" },
   { says = "He asks for a part in his own words, and a real model makes it in the open window.", run = "paid: ready:makes", at = "kits/store" },
 
-  { says = "What extends furb can also be made for one session alone.", at = "kits/improve" },
+  { says = "What extends furb can also be made for one session alone.", run = "breaks:makes + walks:an agent makes a kit", at = "kits/store" },
   { says = "One call turns what an agent wrote into a kit of the session, the project or the person.", at = "kits/improve" },
   { says = "He installs a kit from a repository, changes it, and takes a newer one with his change kept.", at = "kits/store", run = "store + install" },
   { says = "What a kit adds to the window shows its state, and a press opens its settings.", at = "window" },
@@ -858,7 +858,7 @@ way = [
 lines = [
   { says = "Two people and two agents work in one session: each author is right, a lost right acts at once, and talk between people wakes no model.", run = "many-people", at = "crates/furb-protocol" },
   { says = "A right gives what it names and nothing more, also to what an agent does for somebody.", run = "breaks:rights,revoked,keys,people", at = "crates/furb-protocol" },
-  { says = "A talk can hang on a place in the code or on a call.", at = "crates/furb-protocol" },
+  { says = "A talk can hang on a place in the code or on a call.", run = "window:discussions_hang", at = "kits/discussions" },
   { says = "A window can be opened to look only, where no key or press says, stops or changes anything.", at = "crates/furb-window" },
   { says = "A person is his login alone, however many windows he has: what two of them send stands under one name, and who is here names him once.", run = "breaks:onelogin", at = "crates/furb-protocol" },
   { says = "Several people, several windows of one person and windows that only look can all be open on one session at once.", at = "crates/furb-protocol" },
