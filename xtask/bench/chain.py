@@ -219,6 +219,7 @@ class Session(bench.Run):
     """The same with a kill of all that runs in the room after some seconds. Then it goes on by its own means: furb once its daemon starts again, and any other once a person says so."""
     before = self.answered() if self.harness == "furb" else 0
     began = time.time(); self.told(text, said, most=after); lost = time.time()
+    if lost - began < after - 1: return lost - began, 0  # it ended by itself, so nothing was killed
     if self.harness != "furb": self.told("Go on.", f"on-{said}"); return time.time() - began, lost - began
     place = next(iter(sorted((self.home / "furb/sessions").iterdir()))).name.split("-")[-1]
     with concurrent.futures.ThreadPoolExecutor(1) as side:
@@ -289,17 +290,23 @@ def alone(name, last="3"):
 
 
 def kill(name):
-  whole = [row for row in bench.lines(ROWS) if row["run"] == name and row["part"] == "chain"]; chain = known()["chain"]; harness = whole[0]["harness"]; bench.given["model"] = whole[0]["model"]; port = bench.served([harness]); half = len(chain) // 2; seconds = 0
-  for part in ("undisturbed", "killed"):
-    affords(4); run = Session(harness, bench.given["model"], port, name); shutil.rmtree(run.room, ignore_errors=True); subprocess.run(["cp", "-cR", HERE / "kept" / name / "room", run.room], check=True); run.again()
+  whole = [row for row in bench.lines(ROWS) if row["run"] == name and row["part"] == "chain"]; chain = known()["chain"]
+  if len(whole) < len(chain) and (bench.ROOMS / name).exists(): sys.exit(f"{name} is at {len(whole)} of {len(chain)} features, and this would take its room away: play it to its end, or remove {bench.ROOMS / name} first")
+  harness = whole[0]["harness"]; bench.given["model"] = whole[0]["model"]; port = bench.served([harness]); half = len(chain) // 2; seconds = 0
+  parts = ["undisturbed", "killed"]
+  while parts:
+    part = parts.pop(0); affords(4); run = Session(harness, bench.given["model"], port, name); shutil.rmtree(run.room, ignore_errors=True); subprocess.run(["cp", "-cR", HERE / "kept" / name / "room", run.room], check=True); run.again()
     before, had = whole[half - 1]["total"], {*json.loads((run.kept / f"{half:02}-judge.json").read_text())["passed"]}
     for step in (half, half + 1):
       said, at = f"{part}-{step + 1:02}.txt", 0
-      if part == "killed" and step == half: took, at = run.killed(chain[step]["text"], said, max(20, seconds / 2))
+      if part == "killed" and step == half: 
+        took, at = run.killed(chain[step]["text"], said, max(20, seconds / 2))
+        if not at: part, seconds = "early", took; parts += ["killed"] * (took > 20)  # it had ended before its kill, so it is played again with a kill at half of that time
       else: took = run.told(chain[step]["text"], said)
       if step == half and part == "undisturbed": seconds = took
       cost, before = measured(run, before); verdict, had = judged(run, run.room / "app", step, had)
       bench.note(ROWS, row := {"run": name, "part": part, "t": round(time.time()), "harness": harness, "model": run.model, "label": bench.given["label"], "version": bench.given["versions"][harness], "step": step + 1, "id": chain[step]["id"], "s": round(took, 1), "killed_at": round(at, 1), **cost, **verdict}); print(json.dumps(row), flush=True)
+      if part == "early": break
     for n, path in enumerate(run.logs()): shutil.copy(path, run.kept / f"{part}-log{n or ''}")
     shutil.rmtree(run.room, ignore_errors=True)
 
