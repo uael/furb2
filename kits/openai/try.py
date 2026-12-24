@@ -312,6 +312,10 @@ CASES = {
   'a service that nobody named': (refused('no url in kits.openai.services'), [], {'model': 'shop/qwen'}),
   'half a line': (once, [(200, {}, ['{"choices": [{"del'] + WHOLE)], {}),
   'a line torn in the program': (waited('torn', 'cut: '), [(200, {}, WHOLE[:2] + ['{"choices": [{"delta": {"content": "x'] + WHOLE[2:]), (200, {}, WHOLE)], {}),
+  'an overload in the stream by its word': (waited('busy', 'busy: '), [(200, {}, [{'error': {'type': 'server_error', 'code': None, 'message': 'busy'}}]), (200, {}, WHOLE)], {}),
+  'a rate limit in the stream by its word': (waited('busy', 'busy: '), [(200, {}, [{'error': {'type': 'tokens', 'code': 'rate_limit_exceeded', 'message': 'busy'}}]), (200, {}, WHOLE)], {}),
+  'a wrong request in the stream by its word': (refused('refused: no such field'), [(200, {}, [{'error': {'type': 'invalid_request_error', 'code': None, 'message': 'no such field'}}])], {}),
+  'no credit in the stream by its word': (refused('needs a person: '), [(200, {}, [{'error': {'type': 'insufficient_quota', 'code': 'insufficient_quota', 'message': 'pay'}}])], {}),
   'an error that is a text': (refused('refused: overfull'), [(200, {}, [{'error': 'overfull'}])], {}),
   'a thought that no disk takes': (once, [(200, {}, [SOME[0]] + WHOLE)], {'shut': True}),
   'a slow list of models': (soon, [(200, {}, WHOLE)], {'late': 6}),
@@ -326,6 +330,10 @@ CASES = {
 # A fault to plant: the case that must see it, what stands in the program, and what takes its place.
 PLANTED = {
   'a limit with a fallback': ("(ask.get('settings') or {})['fallback']))", "''))"),
+  'an overload in the stream by its word': ("error.get('code') or error.get('type')", "error.get('code')"),
+  'a rate limit in the stream by its word': ("'rate_limit|", "'"),
+  'a wrong request in the stream by its word': ("str(status))), 'refused')", "str(status))), 'busy')"),
+  'no credit in the stream by its word': ("('quota|", "('"),
   'a limit counts no try': ("{'tries': failed} if kind != 'limit' else {}", "{'tries': failed}"),
   'a host that is down says it in words': ('  why = words(said)\n', '  why = said\n'),
   'the same beginning': ("*users[-2:-1]", ''),
@@ -823,6 +831,8 @@ def each_named(program, folder):
   with open(os.path.join(HERE, 'kit.toml')) as file:
     named = re.findall(r'"([\w-]+)/\*"', file.read().partition('names =')[0])
   assert len(known) > 20 and named == ['openrouter', 'local'] + known, (known, named)
+  with open(os.path.join(HERE, 'agent.py')) as file:
+    assert re.search(r'(?m)^_OWN = "([^"]*)"', file.read())[1].split() == named, 'agent.py knows other services than kit.toml'
 
 
 # What a model of his own machine, or of a service that a key is enough for, must do, each with the faults to plant.

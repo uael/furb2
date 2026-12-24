@@ -16,8 +16,9 @@ PLANTS = [
   ("each press opens a page", "if waits: return", "if None: return"),
   ("who wants another key gets none", '"anew": anew', '"anew": False'),
   ("a key that stands is a sign-in that failed", 'if last.startswith("Your key is in "): return last', "if False: return last"),
-  ("each setting asks again", "if was in (None, me.openai)", "if was is None"),
-  ("a model of another kit is asked again", 'me.model.split("/")[0] in (', "me.model in (me.model, "),
+  ("another fallback reaches nobody", '[settings.get("services") or [], settings.get("fallback")]', '[settings.get("services") or [], None]'),
+  ("each setting asks again", "if was in (None, me.openai_by)", "if was is None"),
+  ("a model of another kit is asked again", 'me.model.split("/")[0] in (', "me.model in ({me.model} | "),
   ("a new service wakes nobody", ": _again()", ": pass"),
 ]
 
@@ -29,6 +30,8 @@ def changes(texts, Walk):
   if len(second) != 1 or second == first: return f"after a change of its service {second} waits, and before it {first}"
   given(services=[{"name": "desk"}], quiet=5)
   if asked() != second: return "another setting asked again"
+  given(services=[{"name": "desk"}], quiet=5, fallback="opus"); w.step("set", "model", "groq/x", None, None, None); second = asked(); given(services=[{"name": "desk"}], quiet=5, fallback="haiku")
+  if len(asked()) != 1 or asked() == second: return "another fallback does not reach a reply that waits for a limit"
   w.step("set", "model", "opus", None, None, None); third = asked(); given(services=[])
   if asked() != third: return "a model of another kit was asked again"
 

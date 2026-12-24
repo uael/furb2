@@ -6,6 +6,7 @@ WORDS = {"openrouter_login": {"code": ""}, "add_provider": {"name": "provider", 
 
 import json as _json, shlex as _shlex
 
+_OWN = "openrouter local openai gemini groq xai mistral deepseek together moonshot zai huggingface xiaomi cerebras fireworks nvidia deepinfra sambanova nebius novita siliconflow minimax vercel baseten cohere perplexity ollama-cloud".split()  # as in kit.toml
 _SIGNED = "anthropic", "claude", "chatgpt", "codex"  # who asks these signs in, by a kit of their own
 
 async def openrouter_login(code="", anew=False):
@@ -47,9 +48,9 @@ async def add_provider(name, key=""):
 
 @on("kit")
 def _served(name, *_):
-  """A service changed, such as its key, so what waits for it is asked again at once, and a question to people about it goes away."""
+  """A service changed, such as its key, or the fallback, so what waits for it is asked again at once, and a question to people about it goes away."""
   if name != __name__: return
-  was, me.openai = getattr(me, "openai", None), settings.get("services")
-  if was in (None, me.openai): return
+  was, me.openai_by = getattr(me, "openai_by", None), [settings.get("services") or [], settings.get("fallback")]
+  if was in (None, me.openai_by): return
   for words in ("no key of ", " refuses the key", " has no url in kits.openai.services"): _goes_on(words)
-  if me.model.split("/")[0] in ("openrouter", *(one.get("name") for one in was + me.openai)): _again()
+  if me.model.split("/")[0] in ({"openrouter"} | {one.get("name") for one in was[0] + me.openai_by[0]} | set(_OWN if was[1] != me.openai_by[1] else ())): _again()

@@ -21,6 +21,8 @@ import base64, contextlib, fcntl, hashlib, http.client, http.server, itertools, 
 AGAIN = 'limit', 'busy', 'no network', 'hangs', 'cut'  # what a later try can cure
 STATUS = {401: 'needs a person', 402: 'needs a person', 404: 'needs a person', 413: 'too long',
   **dict.fromkeys((408, 409, 425, 429, 500, 502, 503, 504, 520, 522, 524, 529), 'busy')}
+# A service that began to answer says in a word what it would say by a status before.
+WORDS = ('rate_limit|overload|unavailable|server_error|internal|timeout|capacity', 'busy'), ('quota|billing|credit|api_key|authentication', 'needs a person')
 ASKS = re.compile(r'\n\[\S+ asks: answer with [^\n]*\]\s*\Z')  # how a question to this agent ends
 LONG = re.compile('context length|context window|too long|too many tokens', re.I)
 KEEPS = 300  # how long Claude keeps what it cached, in seconds. No other host says it
@@ -143,7 +145,7 @@ def refusal(called, status, said, headers):
   until = time.time() + int(after) if after.isdigit() else int(reset) / 1000 if reset.isdigit() else 0
   if status == 400 and re.search(r'(invalid|incorrect|pass a valid) api key', said, re.I):
     status = 401  # some services say it so
-  kind = 'too long' if LONG.search(said) else 'limit' if until else STATUS.get(status, 'refused')
+  kind = 'too long' if LONG.search(said) else 'limit' if until else STATUS.get(status) or next((kind for known, kind in WORDS if re.search(known, str(status))), 'refused')
   why = words(said)
   if kind in AGAIN and status not in HINTS:
     why = '%s does not answer now%s' % (called[:1].upper() + called[1:], why and ': ' + why)
@@ -377,7 +379,8 @@ def listen(called, request, calls, quiet, stall):
     heard, event = time.time(), parsed(line) or {}
     if event.get('error'):
       error = event['error'] if isinstance(event['error'], dict) else {'message': event['error']}
-      no = refusal(called, error.get('code'), str(error.get('message')), {})
+      code = str(error.get('code') or error.get('type') or '')
+      no = refusal(called, int(code) if code.isdigit() else code or None, str(error.get('message')), {})
       raise Fault('cut', no.args[1]) if reply.sent else no
     used, thought['by'] = event.get('usage') or used, event.get('model') or thought.get('by')
     for choice in event.get('choices') or []:
@@ -843,6 +846,7 @@ def main():
       sys.exit('limit: %s [%d %s]' % (why, until, (ask.get('settings') or {})['fallback']))  # the kit patience takes that model until then
     to_inbox(again=True)  # what came goes, also of a thought
     until, failed = max(until, time.time() + min(60, 2 ** tries)), failed + (kind != 'limit')
+    until = min(until, time.time() + 1800)  # a limit can be lifted before its reset
     to_inbox(waits='%s: %s. Nothing is lost: try %d comes at %s' % (kind, why, tries + 1, time.strftime('%H:%M:%S', time.localtime(until))), until=until, **{'tries': failed} if kind != 'limit' else {})
     while time.time() < until:  # the clock of the wall also passes while the machine sleeps
       time.sleep(min(20, max(0.05, until - time.time())))
