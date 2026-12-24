@@ -178,11 +178,12 @@ def prepare():
     good = played(name, fresh=True); had = played(before, name); own = good - had
     return good, own and own & played(name, fresh=True, where=sorted({f"./{case.rsplit('/Test', 1)[0].removeprefix(MODULE).strip('/')}" for case in own})), had  # some cases of go-zero are named by chance, so a second play has none of them
   with concurrent.futures.ThreadPoolExecutor(3, "play") as pool:
-    first = pool.submit(played, "start", fresh=True); jobs = [pool.submit(weighed, *pair) for pair in zip(ids, ids[1:])]; before, chain = first.result(), []; print(f"start: {len(before)} cases pass", flush=True)
+    first = pool.submit(played, "start", fresh=True); jobs = [pool.submit(weighed, *pair) for pair in zip(ids, ids[1:])]; before, chain, idle = first.result(), [], []; print(f"start: {len(before)} cases pass", flush=True)
     for row, job in zip(rows, jobs):
-      good, own, had = job.result(); keeps = good & before - own; before = good
+      good, own, had = job.result(); keeps = good & before - own; before = good; idle += [row["id"]] * (not own and keeps <= had)
       chain.append({"id": row["id"], "title": row["title"], "own": sorted(own), "kept": sorted(keeps), "left": left[row["id"]], "text": FRAME + asked(row["id"]) + "\n"})
-      print(f"{row['id']}: {len(good)} cases pass, {len(own)} of them its own, {len(keeps)} stood before{'' if own or keeps - had else ', and it is solved with no work at all'}", flush=True)
+      print(f"{row['id']}: {len(good)} cases pass, {len(own)} of them its own, {len(keeps)} stood before", flush=True)
+    if idle: sys.exit(f"solved with no work at all, so they judge nobody: {' '.join(idle)}")
     bench.put(HERE / "chain.json", {"helpers": sorted(helpers), "chain": chain}); bench.put(HERE / "requests/gozero/instruction.md", chain[0]["text"])
     proof = lambda step: judged(types.SimpleNamespace(id=f"proof-{threading.current_thread().name}", kept=HERE / "proof"), HERE / "gold" / ids[step + 1], step, {*chain[step]["kept"]})[0]; (HERE / "proof").mkdir(exist_ok=True); told = [*pool.map(proof, range(len(chain)))]
   for one, verdict in zip(chain, told): print(f"the judge on the known solution of {one['id']}: {json.dumps(verdict)}", flush=True)
