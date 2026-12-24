@@ -1,6 +1,6 @@
 //! session: one agent on its log. It takes one thing that ended at a time, keeps it in the log, and says what must follow. It opens no other
 //! log and knows no other agent: a word to one goes out as a line of a client, and what comes of it comes back to the call.
-use crate::{Fault, Result, call::{self, Call, Forgets}, client::{CALL, News, refused, text}, disk::{Held, note}, home::Home, look, people::needs, work::{Done, Made, Opened, Snapshot, Task, Work, ended, prints, sum}};
+use crate::{Fault, Result, build, call::{self, Call, Forgets}, client::{CALL, News, refused, text}, disk::{Held, note}, home::Home, look, people::needs, work::{Done, Made, Opened, Snapshot, Task, Work, ended, prints, sum}};
 use furb_agent::{Interpreter, Said, Sandbox, Stopped};
 use furb_config::{Known, Run, TRUST, Texts, Wish, event, near};
 use furb_log::{Damage, Event, Log, Memory, Open, PAGE, Rest, STOP, Step, kind};
@@ -1352,10 +1352,11 @@ impl Session {
     self.receive(Event { key: Some(format!("stop {call}")), settles: vec![call], ..said })
   }
 
-  /// What tells each command of this agent, and so a `furb` in it, who speaks.
+  /// What each command of this agent gets beside what the daemon has: who speaks by a `furb` in it, and a PATH where it finds one.
   fn signs(&self) -> Vec<(String, String)> {
     let session = self.folder.parent().and_then(Path::file_name).unwrap_or_default().to_string_lossy();
-    vec![(BY.to_owned(), format!("{}@{session}", self.name))]
+    let path = build::path().map(|path| ("PATH".to_owned(), path));
+    [(BY.to_owned(), format!("{}@{session}", self.name))].into_iter().chain(path).collect()
   }
 
   /// The person whose command made a call, or the agent itself.

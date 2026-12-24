@@ -118,6 +118,19 @@ pub(crate) fn program() -> io::Result<PathBuf> {
   Ok(if id(&now).as_ref() == Some(&own.id) || !copy.exists() { now } else { copy })
 }
 
+/// The PATH of a command: that of this daemon, and behind it the folder where a newer build appears, so the furb of the person goes first and
+/// a landing moves nothing. There is none when that folder stands in it already, or when no PATH is set, since the system then has one of its own.
+pub(crate) fn path() -> Option<String> {
+  let program = OWN.get().map_or_else(|| env::current_exe().ok(), |own| Some(own.program.clone()))?;
+  let folder = program.parent()?;
+  let mut all: Vec<_> = env::split_paths(&env::var_os("PATH")?).collect();
+  if all.iter().any(|one| one == folder) {
+    return None;
+  }
+  all.push(folder.to_owned());
+  env::join_paths(all).ok()?.into_string().ok()
+}
+
 /// The folder of the texts of the build that last opened a session.
 pub(crate) fn root(place: &Path) -> PathBuf {
   noted(place).root
