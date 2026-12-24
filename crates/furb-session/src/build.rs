@@ -1,7 +1,7 @@
 //! build: which build of furb serves a session. A newer one gets it only from the one before, which lets it open a copy of the log and then
 //! becomes it, between two steps, while all goes on. The last build that opened the session stays in the folder of the session, so a start
 //! of any other one begins with that one. A build is known by the time and the size of its file.
-use crate::{Fault, Result};
+use crate::{Fault, Result, kept};
 use furb_machine::{files::{self, Outcome}, job::Supervisor, now};
 use furb_protocol::build as id;
 use serde::{Deserialize, Serialize};
@@ -52,12 +52,19 @@ struct Tried {
   since: f64,
 }
 
+/// What the note says of a build that a person went back from, and what people read in the session.
+pub(crate) const ROLLED: &str = "This session went back to the furb before the newest one. `furb restart` tries that one again, and a newer one comes by itself";
+
 pub(crate) struct Build {
   /// The folder of its texts, its program there, and the one path by which the session has those texts.
   root: PathBuf,
   stands: PathBuf,
   texts: PathBuf,
   note: Note,
+  /// Whether this furb stands among those that a person can go back to.
+  kept: bool,
+  /// The key of what people must hear when a person went back to this furb.
+  tells: Option<String>,
   /// The build that was tried last, and what comes of it.
   tried: Tried,
   next: Next,
@@ -109,6 +116,36 @@ pub(crate) fn program() -> io::Result<PathBuf> {
   let Some(own) = OWN.get() else { return Ok(now) };
   let copy = own.place.join(COPY);
   Ok(if id(&now).as_ref() == Some(&own.id) || !copy.exists() { now } else { copy })
+}
+
+/// The folder of the texts of the build that last opened a session.
+pub(crate) fn root(place: &Path) -> PathBuf {
+  noted(place).root
+}
+
+/// The furb that a person went back to in a session, until a newer one opened it.
+pub(crate) fn rolled(home: &Path, place: &Path) -> Option<PathBuf> {
+  Some(noted(place)).filter(|note| !note.why.is_empty() && kept::holds(home, &note.root)).map(|note| note.root)
+}
+
+/// Copy a program to a place where a kill can have left a part of one. No one may write into that, as into the program of a landing.
+fn lay(program: &Path, new: &Path) -> io::Result<()> {
+  fs::remove_file(new).or_else(|why| if why.kind() == io::ErrorKind::NotFound { Ok(()) } else { Err(why) })?;
+  fs::copy(program, new).map(drop)
+}
+
+/// Give a session to the furb in `root`, in place of the program `now`. Each daemon that starts from here on becomes that one.
+pub(crate) fn roll(place: &Path, root: &Path, now: &Path) -> Result<()> {
+  let (program, new, copy) = (root.join("furb"), place.join("furb.new"), place.join(COPY));
+  // The copy comes first: the note of before names no other build than the one that starts, so a kill in between changes nothing.
+  lay(&program, &new).and_then(|()| fs::rename(&new, &copy)).map_err(Fault::at(&copy))?;
+  keep(place, &Note { good: id(&program), root: root.to_owned(), bad: id(now).unwrap_or_default(), why: ROLLED.to_owned(), since: Some(furb_machine::now()), ..Note::default() })
+}
+
+/// Let the build that did not open a session be tried again.
+pub(crate) fn again(place: &Path) -> Result<()> {
+  let mut note = noted(place);
+  if mem::take(&mut note.why).is_empty() { Ok(()) } else { keep(place, &note) }
 }
 
 /// Become the build before this one. It gives why that cannot be. As in [`go`], the lock is free for a moment then, and the note says who comes.
@@ -169,7 +206,8 @@ impl Build {
     }
     let stands = if from.is_some() { &own.program } else { &runs };
     let stands = fs::canonicalize(stands).map_err(Fault::at(stands))?;
-    let mut build = Self { root: PathBuf::new(), stands, texts: place.join(TEXTS), note, tried: Tried::default(), next: Next::Stays };
+    let tells = (note.why == ROLLED).then(|| format!("went back {:?}", note.since));
+    let mut build = Self { root: PathBuf::new(), stands, texts: place.join(TEXTS), note, kept: false, tells, tried: Tried::default(), next: Next::Stays };
     build.settles(own, root)?;
     Ok(build)
   }
@@ -208,14 +246,26 @@ impl Build {
     Ok(())
   }
 
-  /// Each agent opened here, so this build is the one that the next one gets the session from.
-  pub(crate) fn opened(&mut self) -> Result<()> {
-    let Some(own) = OWN.get().filter(|own| self.note.good.as_ref() != Some(&own.id)) else { return Ok(()) };
+  /// What people hear once in a session that went back to this furb, with its key.
+  pub(crate) fn back(&mut self) -> Option<(String, &'static str)> {
+    self.tells.take().map(|key| (key, ROLLED))
+  }
+
+  /// Each agent opened here, so this build is the one that the next one gets the session from. `well` says that the first one goes on, and only
+  /// such a furb is one to go back to.
+  pub(crate) fn opened(&mut self, well: bool) -> Result<()> {
+    let Some(own) = OWN.get() else { return Ok(()) };
+    if well && !mem::replace(&mut self.kept, true) && let Some(home) = own.place.ancestors().nth(2) {
+      kept::keep(home, &self.root, &self.stands).map_err(Fault::at(home))?;
+    }
+    if self.note.good.as_ref() == Some(&own.id) {
+      return Ok(());
+    }
     // Its program can be gone by now, as after some landings. Then the one before it stays the one to go back to.
     let stands = || id(&self.stands).as_ref() == Some(&own.id);
     let (new, copy) = (own.place.join("furb.new"), own.place.join(COPY));
     if stands() {
-      let copied = fs::copy(&self.stands, &new);
+      let copied = lay(&self.stands, &new);
       if stands() {
         copied.map_err(Fault::at(&new))?;
         fs::rename(&new, &copy).map_err(Fault::at(&copy))?;

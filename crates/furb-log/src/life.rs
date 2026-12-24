@@ -1,6 +1,6 @@
 //! What brings an agent back.
 
-use crate::{Fault, Left, Life, Past, Result, Said};
+use crate::{Fault, Left, Life, Past, Result, Said, events::digested};
 use rusqlite::{Connection, OptionalExtension as _};
 use serde_json::value::RawValue;
 
@@ -9,6 +9,11 @@ pub(crate) fn life(db: &Connection) -> Result<Life> {
   Ok(db.query_row(ask, [], |r| Ok(Life {
     base: r.get(0)?, texts: r.get(1)?, clock: r.get(2)?, waits: r.get(3)?, chance: r.get(4)?, made: r.get(5)?, first: r.get(6)?, ended: r.get(7)?,
   }))?)
+}
+
+pub(crate) fn renew(db: &Connection, base: &str, texts: &str) -> Result<bool> {
+  digested(db, base, texts)?;
+  Ok(db.execute("update life set base = ?1 where base <> ?1 and not exists (select 1 from log)", [base])? > 0)
 }
 
 pub(crate) fn end(db: &mut Connection) -> Result<()> {

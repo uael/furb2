@@ -58,6 +58,7 @@ mod disk;
 mod count;
 mod home;
 mod host;
+mod kept;
 mod look;
 mod paths;
 mod people;
@@ -121,6 +122,31 @@ impl Build {
   /// This build cannot serve the session, so this process becomes the other one, until both have failed.
   pub fn failed(why: &str) -> Result<()> {
     build::failed(why)
+  }
+
+  /// The folder of the newest furb that opened a session of this `home` well and is another one than that in `root`. None stands there while
+  /// the first one still works, or when each was built in its repository.
+  pub fn before(home: &Path, root: &Path) -> Result<Option<PathBuf>> {
+    kept::before(home, root)
+  }
+
+  /// Gives the session in `place` to the furb in `root`, in place of the program `now`, once its daemon ends. End it after this call, and look by
+  /// [`Build::rolled`] whether it wrote its own note once more before it went.
+  pub fn roll(place: &Path, root: &Path, now: &Path) -> Result<()> {
+    build::roll(place, root, now)
+  }
+
+  /// The furb that a person went back to in the session in `place`, until a newer one opened it.
+  pub fn rolled(home: &Path, place: &Path) -> Option<PathBuf> {
+    build::rolled(home, place)
+  }
+
+  /// What the first agent of a session tells people once it went back.
+  pub const ROLLED: &str = build::ROLLED;
+
+  /// Lets a build that did not open the session, or that a person went back from, be tried again by the next daemon.
+  pub fn again(place: &Path) -> Result<()> {
+    build::again(place)
   }
 }
 

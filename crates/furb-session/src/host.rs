@@ -13,7 +13,7 @@ use crate::{
   paths::{self, Found, Listed},
   people::{People, account},
   pool::Pool,
-  session::{setting, BORN, Session, Stand, Want, born_at, flows, known, named},
+  session::{setting, BORN, Session, Stand, Want, born_at, first, flows, known, named},
   work::{self, Done, Task, apart},
 };
 use compio::{net::{UnixListener, UnixStream}, time::{sleep, timeout}};
@@ -222,12 +222,14 @@ impl Host {
     }
     let main = folder.join(MAIN).join("log");
     // A person finds his session again in any case, and its agent reads where the rest of its past stands.
-    if lost(&folder.join(MAIN)) {
+    let lost = lost(&folder.join(MAIN));
+    if lost {
       Log::leave(&main)?;
     }
-    let was = if Log::stands(&main) { mended(&main, || known(&Log::open(&main)?))? } else { Known::new() };
+    let read = || Log::open(&main).and_then(|log| Ok((known(&log)?, log.last()?.0 > 0)));
+    let (was, lived) = if Log::stands(&main) { mended(&main, read)? } else { (Known::new(), lost) };
     let config = Arc::new(Config::read(&shipped, &places, &was).kept());
-    let running = change::Running::new(&folder, &config)?;
+    let running = change::Running::new(&folder, &config, lived)?;
     let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config, texts: running.texts(), instructions: running.instructions.clone() });
     let people = People::new(folder.join("people.json"), account()?, &home.places.home, now())?;
     let mut host = Self { people, running, build: None, lock: Held::new(folder.join("lock")), full: None, folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), stops: Vec::new(), came: 0, early: None, read: 1, looked: now(), jobs: Vec::new(), spare: Vec::new() };
@@ -278,10 +280,7 @@ impl Host {
       source.log.copy(&path, Birth { source: &source.name, ..birth }, (row > 0).then_some(row))?;
       return Memory::copy(&self.folder.join(&*source.id).join("log"), &path);
     }
-    let first: Vec<Value> = serde_json::from_str(birth.first)?;
-    let model = first.get(2).and_then(Value::as_str).filter(|model| !model.is_empty()).unwrap_or_else(|| self.home.config.text("model"));
-    let texts = self.home.all(model);
-    let texts = if let Some(at) = born_at(birth.first)? { texts.apart(&at) } else { texts };
+    let texts = first(&self.home, birth.first)?;
     Log::begin(&path, birth, &texts.digest(), &texts.said())
   }
 

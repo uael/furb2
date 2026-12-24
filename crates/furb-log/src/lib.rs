@@ -419,6 +419,12 @@ impl Log {
     life::life(&self.db)
   }
 
+  /// Lets an agent that heard nothing yet run on other `texts`, whose digest is `base`. It says whether that changed something, which it never does
+  /// once a row stands here.
+  pub fn renew(&self, base: &str, texts: &str) -> Result<bool> {
+    life::renew(&self.db, base, texts)
+  }
+
   /// Says since when the agent rests, or with nothing that somebody uses it again.
   pub fn rest(&self, since: Option<f64>) -> Result<()> {
     life::rest(&self.db, since)

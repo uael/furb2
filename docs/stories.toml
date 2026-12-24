@@ -316,7 +316,7 @@ lines = [
   { says = "One agent that ends the daemon at each start is set aside by name, and all others work.", at = "crates/furb-session" },
   { says = "After a fault he reads what happened and when, from what his session came back, and what is missing.", at = "crates/furb-session" },
   { says = "When furb or a session does not start, or a setting is wrong, he reads why in plain words on the first screen.", at = "crates/furb" },
-  { says = "One command repairs what does not start, or opens the furb of before.", at = "crates/furb" },
+  { says = "One command repairs what does not start, or opens the furb of before.", run = "breaks:rollback", at = "crates/furb" },
 ]
 
 [[story]]

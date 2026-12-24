@@ -12,7 +12,7 @@ use furb_machine::{Fault, Result, files::{Places, digest}, job};
 use furb_protocol::{Daemon, Site};
 use furb_session::{Build, Session};
 use serde_json::{Value, json};
-use std::{env, fs::{self, Permissions}, io::{self, Write as _}, os::unix::{fs::{FileTypeExt as _, PermissionsExt as _}, net::SocketAddr}, path::{self, Path, PathBuf}, process::{self, ExitCode}, rc::Rc, time::Duration};
+use std::{env, fs::{self, Permissions}, io::{self, IsTerminal as _, Write as _}, os::unix::{fs::{FileTypeExt as _, PermissionsExt as _}, net::SocketAddr, process::CommandExt as _}, path::{self, Path, PathBuf}, process::{self, ExitCode}, rc::Rc, time::Duration};
 
 /// So many things at once can wait for the machine. A thread begins with the first that needs it, and goes when it had nothing to do.
 const THREADS: usize = 4096;
@@ -139,9 +139,16 @@ impl Here {
   }
 
   /// Open the window on this session, or on one of another machine. Its folder here then holds what the window keeps, and no log.
-  #[expect(clippy::disallowed_methods, reason = "the window starts the program and waits for it")]
+  #[expect(clippy::disallowed_methods, reason = "the window starts the program and waits for it, or this process becomes the furb of before")]
   fn open(mut self, far: Option<&Far>, agent: Option<&str>) -> Result<()> {
     let name = far.map(Far::name);
+    let trial = env::var_os(furb_window::TRIAL).map(PathBuf::from);
+    // A person went back from this furb, and its window can be what is broken.
+    if name.is_none() && trial.is_none() && let Some(root) = Build::rolled(&self.shipped.home, &self.site.session).filter(|root| *root != self.shipped.root) {
+      let (furb, session) = (root.join("furb"), self.site.session.file_name().unwrap_or_default());
+      let agent = agent.map(|agent| ["--agent", agent]).into_iter().flatten();
+      return Err(Fault::at(&furb)(process::Command::new(&furb).env_remove("FURB_ROOT").arg("--in").arg(session).args(agent).exec()));
+    }
     let program = env::current_exe().map_err(Fault::at("furb"))?;
     let words = self.words(&program, name.as_deref())?;
     let open = far.map_or_else(|| json!({"open": self.site.folder, "session": self.site.once}), |far| json!({"open": far.folder}));
@@ -149,7 +156,6 @@ impl Here {
       self.site.session = self.shipped.home.join("far").join(named(name.as_bytes()));
       private(&self.site.session)?;
     }
-    let trial = env::var_os(furb_window::TRIAL).map(PathBuf::from);
     if let Some(folder) = &trial {
       self.site.session.clone_from(folder);
     }
@@ -291,6 +297,9 @@ enum InSession {
   /// End the daemon of the session of this folder when it hangs, and let the session go on. Nothing is lost
   #[command(after_help = "Example: furb restart")]
   Restart,
+  /// Open the session of this folder with the furb that worked before this one, when a new one does not. Nothing is lost
+  #[command(after_help = "Example: furb rollback")]
+  Rollback,
   /// Tell each setting with its value and its source, or one of them, or change one
   #[command(after_help = "Example: furb config model opus/high")]
   Config(Setting),
@@ -439,6 +448,11 @@ impl InSession {
       Self::Watch => talk::watch(&at.meant()?),
       Self::Stop => talk::stop(&at.meant()?),
       Self::Restart => talk::restart(&at.meant()?),
+      Self::Rollback => {
+        let here = at.meant()?;
+        talk::rollback(&here)?;
+        if io::stdin().is_terminal() && io::stdout().is_terminal() { here.open(None, None) } else { Ok(()) }
+      }
       Self::Config(Setting { here, project, session, schema, key, value }) => {
         let (at, place) = (at.here()?, here.or(project).or(session).unwrap_or_default());
         let told = match (schema, key.unwrap_or_default(), value.as_slice()) {

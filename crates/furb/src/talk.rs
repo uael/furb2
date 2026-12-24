@@ -1,7 +1,8 @@
 //! talk: the commands that speak to a session: one line goes there, and what comes of it is printed.
 use crate::{Here, print};
-use furb_machine::{Fault, Result, homed, job};
+use furb_machine::{Fault, Result, homed, job, now};
 use furb_protocol::{Daemon, MAIN, key, talk};
+use furb_session::Build;
 use serde_json::{Value, json};
 use std::{collections::BTreeSet, env, fs, io::{self, IsTerminal as _, Write as _}, path::Path, sync::mpsc::{self, RecvTimeoutError}, thread, time::Duration};
 
@@ -121,6 +122,28 @@ pub(crate) fn watch(here: &Here) -> Result<()> {
   talk(&here.site, &mut here.daemon(), None, |line| writeln!(io::stdout(), "{line}").map(|()| false))
 }
 
+/// Gives the session to the furb that worked before this one. An open window can start a daemon at any moment, and that one reads the same note.
+pub(crate) fn rollback(here: &Here) -> Result<()> {
+  let (home, place) = (&here.shipped.home, &here.site.session);
+  let program = env::current_exe().map_err(Fault::at("furb"))?;
+  let Some(root) = Build::before(home, &here.shipped.root)? else {
+    return Err(Fault(format!("no furb from before this one stands in {}. furb keeps the last two there that opened a session well, and none of those that are built in their repository", home.display())));
+  };
+  let begun = now();
+  // The daemon that goes can write its own note once more until it is gone.
+  for _ in 0..3 {
+    Build::roll(place, &root, &program)?;
+    here.site.end()?;
+    if Build::rolled(home, place).as_ref() == Some(&root) {
+      break;
+    }
+  }
+  // Its first agent reads that it went back, so it goes on, and one that cannot says why.
+  talk(&here.site, &mut here.daemon(), None, |line| Ok(line.pointer("/entry/said/4").is_some_and(|text| text == Build::ROLLED) && line.pointer("/entry/at").and_then(Value::as_f64) >= Some(begun)))?;
+  let name = place.file_name().unwrap_or_default().display();
+  print(&format!("{name} goes on with the furb before this one, and nothing of it is lost. A newer build is tried by itself, and `furb --in {name} restart` tries this one again"))
+}
+
 /// Give one task to a session of its own in this folder, and print its answer. What happens goes to stderr. A question to a person ends
 /// it, since nobody is there. Nothing of it runs once this returns, and when this process is killed, its daemon stops each job and ends.
 pub(crate) fn run(model: Option<&str>, text: &str) -> Result<()> {
@@ -143,6 +166,7 @@ pub(crate) fn run(model: Option<&str>, text: &str) -> Result<()> {
 
 /// End each job that an agent of a session still has. One that cannot be ended keeps no other running, and the first fault is told.
 pub(crate) fn restart(here: &Here) -> Result<()> {
+  Build::again(&here.site.session)?;
   let (ended, name) = (here.site.end()?, here.site.session.file_name().unwrap_or_default().display());
   talk(&here.site, &mut here.daemon(), None, |_| Ok(true))?;
   print(&if ended { format!("the daemon of {name} was ended, and the session goes on") } else { format!("no daemon of {name} ran, and the session goes on") })

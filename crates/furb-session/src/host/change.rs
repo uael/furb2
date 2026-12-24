@@ -109,11 +109,12 @@ fn title(kit: &str) -> String {
 }
 
 impl Running {
-  /// What runs in this folder. A new one runs what the files hold.
-  pub(super) fn new(folder: &Path, config: &Config) -> Result<Self> {
+  /// What runs in this folder. One in which nothing lived yet runs what the files hold.
+  pub(super) fn new(folder: &Path, config: &Config, lived: bool) -> Result<Self> {
     let file = folder.join("texts.json");
     let held = match fs::read(&file) {
-      Ok(text) => serde_json::from_slice(&text)?,
+      Ok(text) if lived => serde_json::from_slice(&text)?,
+      Ok(_) => BTreeMap::new(),
       Err(why) if why.kind() == ErrorKind::NotFound => BTreeMap::new(),
       Err(why) => return Err(Fault::at(&file)(why)),
     };

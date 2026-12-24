@@ -68,6 +68,8 @@ impl Host {
   /// The session as this build serves it.
   pub(crate) fn on(mut self, build: Build) -> Self {
     self.build = Some(build);
+    // A person who starts it again after a repair waits for the newer build, and with nobody there the next look is a minute away.
+    self.looked = 0.0;
     self
   }
 
@@ -124,10 +126,13 @@ impl Host {
 
   /// Once no step runs, this process becomes the newer build that takes over. The new one plays the last events again from the log.
   pub(super) fn yields(&mut self) -> Result<()> {
+    if let Some((key, told)) = self.build.as_mut().and_then(Build::back) {
+      self.tell(MAIN, Some(key), ["@people", told])?;
+    }
     let Some(build) = &mut self.build else { return Ok(()) };
     // In a session at work hardly a moment comes at which all agents rest.
     if !self.agents.values().any(Session::opens) {
-      build.opened()?;
+      build.opened(self.agents.get(MAIN).is_some_and(|main| main.halted.is_none()))?;
     }
     if !build.comes() || !self.agents.values().all(Session::rests) {
       return Ok(());

@@ -167,6 +167,14 @@ pub(crate) fn born_at(first: &str) -> Result<Option<[PathBuf; 2]>> {
   Ok(words.get_mut(4).map(Value::take).map(serde_json::from_value).transpose()?)
 }
 
+/// What a new agent runs on that begins with this event, as its log keeps it.
+pub(crate) fn first(home: &Home, first: &str) -> Result<Texts> {
+  let words: Vec<Value> = serde_json::from_str(first)?;
+  let model = words.get(2).and_then(Value::as_str).filter(|model| !model.is_empty()).unwrap_or_else(|| home.config.text("model"));
+  let texts = home.all(model);
+  Ok(if let Some(at) = born_at(first)? { texts.apart(&at) } else { texts })
+}
+
 /// What an agent runs on, or ran on before the event in a row.
 fn ran(log: &Log, before: Option<i64>) -> Result<Texts> {
   let life = log.life()?;
@@ -308,9 +316,21 @@ impl Session {
     session.recalls()?;
     session.tells_way()?;
     if session.born.is_none() && session.life.is_none() {
+      session.begins()?;
       session.wake(None)?;
     }
     Ok(session)
+  }
+
+  /// An agent that heard nothing yet begins on the texts of now: those that it was made with can be what kept it from its first step. It says
+  /// whether they are others.
+  fn begins(&mut self) -> Result<bool> {
+    let texts = first(&self.home, &self.log.life()?.first)?;
+    let others = self.log.renew(&texts.digest(), &texts.said())?;
+    if others {
+      self.queue.retain(|(event, _)| !matches!(kind(&event.said), "furb" | "kit"));
+    }
+    Ok(others)
   }
 
   /// The name of its log that was lost, while the agent has not heard of that yet.
@@ -338,6 +358,10 @@ impl Session {
   /// Bring each change of a setting into the log and to the agent, and each text that changed. One that sleeps hears of it when it wakes.
   pub(crate) fn turn(&mut self) -> Result<()> {
     if self.life.is_none() {
+      if self.born.is_none() && self.halted.is_some() && self.begins()? {
+        self.halted = None;
+        self.wake(None)?;
+      }
       return Ok(());
     }
     let home = Rc::clone(&self.home);
