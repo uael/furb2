@@ -439,7 +439,7 @@ def widget(w):
   w.until("top of early failed: ZeroDivisionError")
   assert "furb" in w.text() and "a draft" in w.text(), w.text()
   (kit / "window.py").write_text('@widget("foot")\ndef mine(:\n')
-  w.until("does not run, so the one before stays")
+  w.until("so the previous version stays")
   (kit / "window.py").write_text('@widget("foot")\ndef mine():\n  while True: pass\n')
   w.until("computed too long")
   w.type("Z")

@@ -626,7 +626,9 @@ def runs_of():
 def running(agent=None): return [*runs_of().get(agent, ())]
 def begins(agent, name, *x):
   """The call of that name, a new one the first time that something tells of it."""
-  if (agent, name) not in calls: calls[agent, name] = one = Call(agent, name, *x); unended.append(one)
+  if (agent, name) not in calls:
+    calls[agent, name] = one = Call(agent, name, *x); unended.append(one)
+    if (agent, name) in ended: one.end, one.value, one.error = ended.pop((agent, name))  # a page can hold the end of a call that it leaves out, as of kit(), and the call comes later: it ran for ever
   return calls[agent, name]
 @once
 def asked_here(): return [a for a in running() if a.kind == "ask" and a.words[0] in ("@people", "@" + me.who)]
@@ -912,7 +914,7 @@ def past(entries, name, before):
   for agent, last in lasts.items(): agents[agent]["last"] = last or agents[agent].get("last")
   for k in calls.keys() - known:
     a = calls[k]
-    if a.end is None: a.guess = k not in ended; a.end, a.value, a.error = ended.pop(k, (a.at, None, None))
+    if a.end is None: a.guess, a.end = True, a.at
   me.empty = 0 if len(items) > many else me.empty + bool(asked)
   if not me.paged and (woke or name == view.agent):
     me.pages += 1
