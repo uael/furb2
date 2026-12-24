@@ -11,12 +11,14 @@ You can say it to furb in your own words, open the form with `/config` or F6, ru
 | Setting | What it does | At the start |
 |---|---|---|
 | `cheap` | The models for small work, such as ["haiku/low", "codex/gpt-6-luna"]. Where a model is named, cheap stands for the first of them that answers now, with its effort. By default the one that each provider names | `["haiku", "codex/gpt-6-luna/low"]` |
+| `close` | How many minutes the process of a session stays once nothing runs in it, no window looks on, no timer is set and no question waits for you. Nothing is lost: your next word or window begins it again. -1 lets it stay | `10.0` |
 | `memory` | How much of the memory of the machine, in percent, one command may hold with all that it started, before furb ends it. A third of that while the machine is critically short | `50.0` |
 | `model` | The model that answers in a session, such as "opus" or "opus/high" | `"sonnet"` |
 | `models` | What a kit does with some models alone, by their name or its start, such as [models."opus*".kits.clock] |  |
 | `order` | The kits that come before the others, such as when two of them answer for one model | `[]` |
 | `project` | What you alone want in one project, by its folder, such as [project."~/src/name"]. It stands in your own file alone |  |
 | `strong` | The models for hard work, such as ["opus/xhigh"]. Where a model is named, strong stands for the first of them that answers now, with its effort. By default the one that each provider names | `["opus/high", "codex/gpt-6.3-astra/high"]` |
+| `trust` | What you said yes to of all that this folder brings, each with its digest. Say yes, all or no | `[]` |
 
 ## Kits
 
@@ -102,7 +104,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | Setting | What it does | At the start |
 |---|---|---|
 | `kits.codex.fallback` | The model that goes on while ChatGPT is at its limit, such as openrouter/deepseek/deepseek-v4.1-flash. It can have a fallback of its own, in the settings of its provider, so several stand in a row. The first of them that is open again comes back by itself. With none, the work waits for the reset |  |
-| `kits.codex.login` | The file of your sign-in, which /codex_login makes. ~/.codex/auth.json takes that of the program codex | `{"file": "~/.config/furb/auth/codex.json"}` |
+| `kits.codex.login` | The file of your sign-in, which /codex_login makes. ~/.codex/auth.json takes that of the program codex | `{ file = "~/.config/furb/auth/codex.json" }` |
 | `kits.codex.quiet` | After how much silence of the model you are told | `30` |
 | `kits.codex.stall` | After how much silence of the model it is asked again | `600` |
 
@@ -209,7 +211,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | Setting | What it does | At the start |
 |---|---|---|
 | `kits.voice.hearing` | The model of OpenRouter that writes down what you say. Its key is that of openrouter in kits.openai.services, else the variable OPENROUTER_API_KEY | `"elevenlabs/scribe-v2"` |
-| `kits.voice.model` | The model that answers you. A fast one: it hands each longer work to the main agent | `"sonnet/low"` |
+| `kits.voice.model` | The model that answers you. What counts is how soon its first sentence is there: it hands each longer work to the main agent | `"opus/low"` |
 | `kits.voice.port` | The port of the page, on this machine and in your Tailscale network | `7790` |
 | `kits.voice.url` | Another address than that of OpenRouter for the two models of speech, such as that of a stand-in |  |
 
