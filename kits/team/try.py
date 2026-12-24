@@ -40,7 +40,7 @@ def away(room):
   log, there = room.at / "../log", room.bin / "away"
   there.write_text(f"#!/bin/sh\n[ \"$1\" = --only ] || exit 9\n[ -e {log}.full ] && {{ echo 'away: all is taken'; exit 69; }}\necho there >> {log}\nbash -c \"$2\"\n"); there.chmod(0o755)
   one = lambda most, command: room.begin("heavy", most, 1, command=command, there=f"{there} --only").communicate(timeout=30)[0]
-  holds = room.begin("heavy", 60, 1, command=f"until [ -e {log}.free ]; do sleep .1; done"); time.sleep(.4)
+  holds = room.begin("heavy", 60, 1, command=f"for n in $(seq 200); do [ -e {log}.free ] && break; sleep .3; done"); time.sleep(.4)
   if (said := one(60, "echo 'it''s \"done\"'")) != 'its "done"\n': return f"one that ran there says {said!r}"
   run = room.begin("heavy", 60, 1, command="echo bad; exit 3", there=f"{there} --only"); said = run.communicate(timeout=30)[0]
   if run.returncode != 3 or not said.startswith("bad\n[it ran on another machine"): return f"one that failed there ends with {run.returncode} and {said!r}"
@@ -90,7 +90,7 @@ def fair(room):
 def wide(room):
   """While the processor has room, two places become four and never five. The first four each wait until all four run."""
   room.idle(90); log = room.at / "../log"
-  runs = [room.begin("heavy", 600, 2, command=f"echo + >> {log}; until [ $(grep -c + {log}) -ge 4 ]; do sleep .1; done; sleep 3; echo - >> {log}") for _ in range(6)]
+  runs = [room.begin("heavy", 600, 2, command=f"echo + >> {log}; for n in $(seq 200); do [ $(grep -c + {log}) -ge 4 ] && break; sleep .3; done; sleep 3; echo - >> {log}") for _ in range(6)]
   [run.communicate(timeout=20) for run in runs]
   now = most = 0
   for row in log.read_text().split(): now += 1 if row == "+" else -1; most = max(most, now)
@@ -289,7 +289,7 @@ def play(case, text):
 
 def main():
   text, bad = (HERE / "team.py").read_text(), 0
-  cases = [one for one in (places, aged, fair, wide, single, short, roomy, crowd, bound, waits, computes, leaves, left, tells, loudest, slows, quality, edits, lone) if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
+  cases = [one for one in (places, away, aged, fair, wide, single, short, roomy, crowd, bound, waits, computes, leaves, left, tells, loudest, slows, quality, edits, lone) if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
   holds, pool = [], concurrent.futures.ThreadPoolExecutor(10)  # each has a room of its own, and waits most of the time
   for case, why in zip(cases, pool.map(lambda case: play(case, text), cases)):
     bad += bool(why); holds += [case] * (not why)
