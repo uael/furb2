@@ -50,7 +50,7 @@ def _text(rows):
 
 async def _sees():
   async with _own.setdefault("finds", asyncio.Lock()):  # one looks, and who comes meanwhile waits: the list is on its way then, and the older place is empty
-    if "list" not in _own or loop().time() >= _own.get("again", 0): await _find(True)  # a folder can move below a session that goes on, so each minute and each word of a person look again
+    if "list" not in _own or loop().time() >= _own.get("again", 0): await _find(True)  # a folder can move below a session that goes on, so it looks again after a minute
 
 async def _load(before_reply=False):
   read = lambda: call("files", [_RULES, _path()], {}, 0, ".", made=lambda got: dict(got), before_reply=before_reply)
@@ -60,7 +60,7 @@ async def _load(before_reply=False):
 
 async def _find(before_reply):
   """Where the list stands: in the project when one stands there, and else in the home of furb, by the name of the folder and a sign of its whole path."""
-  _own.pop("home", None)
+  _own.pop("home", None); _own["again"] = loop().time() + 60  # set before the look: one that fails is not made again at each word
   link = re.match(r"gitdir: (/.+)/\.git/worktrees/([^/\s]+)", dict(await call("files", [".git"], {}, 0, ".", before_reply=before_reply)).get(".git", ""))
   _own["top"], _own["tree"] = (link[1] + "/", link[2]) if link else ("", "")
   here = _own["top"] + _FOLDER
@@ -70,7 +70,7 @@ async def _find(before_reply):
     has = {path.rpartition("/")[2] for path, _ in await call("files", [f"{here}/list.toml", f"{here}/folder.json"], {}, 1, ".", before_reply=before_reply)}
     if "list.toml" not in has and _own["gone"]: await _along(here, before_reply)
     elif has == {"list.toml"}: start(_along, here)  # it says only whose the list is, so no reply waits for it
-  _own["list"], _own["again"] = f"{here}/list.toml", loop().time() + 60
+  _own["list"] = f"{here}/list.toml"
 
 async def _along(here, before_reply=False):
   """The list of a project that was moved or renamed goes along, and whose it is stands beside each list."""
@@ -634,7 +634,7 @@ async def _later(*_): await _look(); await _works()
 
 @on("message")
 async def _speaks(who="", *_):
-  if who[:1] == "@": _own["again"] = 0; await _sees()  # the place alone: a text that is read here and told to nobody would pass for known
+  if who[:1] == "@" and loop().time() >= _own.get("again", 0): await _sees()  # the place alone: a text that is read here and told to nobody would pass for known
 
 @on("message")
 async def _heard(who, to, about, text):

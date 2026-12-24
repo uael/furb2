@@ -32,6 +32,8 @@ PLANTS = [
   ("who waits with a wish is asked how it goes", "if _mine(r) and not r.get(\"after\")]", "if _mine(r)]"),
   ("who has no wish is asked how it goes", 'if not those: news["work"] = 0', "pass"),
   ("a project of somebody else gets a folder of furb", "  if not await call(\"files\", [f\"{here}/list.toml\"", "  if False and not await call(\"files\", [f\"{here}/list.toml\""),
+  ("each word of a person looks where the list stands", 'if who[:1] == "@" and loop().time() >= _own.get("again", 0): await', 'if who[:1] == "@": _own["again"] = 0; await'),
+  ("a look that failed is made again at each word", 'loop().time() + 60  # set', 'loop().time() + 60 * ("list" in _own)  # set'),
   ("a file that stands is written again", '  if folder[0] == "$" or await call("files", [f"{folder}/.gitignore"], {}, 0, "."): return  # the home of furb is no repository\n', ""),
   ("what a kit asks in his name counts as his words", ' or (about or "").split(" ")[0] in getattr(me, "unsaid", ())', ""),
   ("anybody says how far a wish is", "  if not _person() and not (_names(mine) or", "  if False and not (_names(mine) or"),
@@ -456,6 +458,21 @@ def moves(texts, Walk):
   new, _, spoke = begun({"list.toml": text}, "/home/a/door"); new.step("message", "@ada", "", "", "Go on."); new.settle()
   if sum("/home/a/door" in one for one in spoke) != 1: return f"she reads of the move {spoke}"
   if "paint the door red" not in str(new.furb.history): return "the agent of the moved project does not know what she wants"
+  return quiet(texts, Walk)
+
+def quiet(texts, Walk):
+  """Where the list stands is looked for once a minute at most, however much people say meanwhile: a shell at each word held each reply back. A look that failed waits as long."""
+  shells, fails = [], [False]
+  class Here(Walk):
+    def give(self, name, *got):
+      if self.open[name][0] != "bash" or "pwd -P" not in self.open[name][2][0]: return super().give(name, *got)
+      shells.append(name); return super().give(name, None, "no shell starts") if fails[0] else super().give(name, *got)
+  w = _begun(texts, Here); w.disk.clear(); w.settle(); fails[0] = True
+  def says(after):
+    was = len(shells); w.now += after; w.step("message", "@ada", "@people", "", "the paint dries"); w.settle(); return len(shells) - was
+  if (got := [says(61), says(1), says(1)]) != [1, 0, 0]: return f"while no shell starts, three words begin {got}"
+  fails[0] = False
+  if (got := [says(61), says(1), says(1), says(61)]) != [1, 0, 0, 1]: return f"four words in two minutes begin {got}"
 
 def unsaid(texts, Walk):
   """What a kit brings by the name of a person, and he never said, is kept nowhere as his words and wants nothing."""
