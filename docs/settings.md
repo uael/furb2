@@ -90,7 +90,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | `kits.claude.command` | The program Claude Code, with words that go before its flags | `["claude"]` |
 | `kits.claude.credits` | Whether Claude may go on with credits that you pay, once the limit of an account is reached | `false` |
 | `kits.claude.fallback` | The model that goes on while every account of Claude is at its limit, such as openrouter/deepseek/deepseek-v4.1-flash. It can have a fallback of its own, in the settings of its provider, so several stand in a row. The first of them that is open again comes back by itself. With none, the work waits for the reset |  |
-| `kits.claude.keep` | How many times an agent at rest reads its past once more, so that Claude keeps it 4 minutes longer each time. That costs a twentieth of the input, and to write the past again after a rest 25 times as much. With 0 never | `2` |
+| `kits.claude.keep` | How many times an agent at rest reads its past once more, so that Claude keeps it 4 minutes longer each time. That costs a twentieth of the input, and to write the past again after a rest 25 times as much. With 0 never. Beside a reply that takes longer than those 5 minutes it is read as often as that needs | `2` |
 | `kits.claude.order` | Which account answers: with list always the first of the list that is free, so a new list moves an open conversation too. With reset the one whose rest is lost first, as its week or a free reset ends, and a conversation stays with the account that has it in its cache | `"reset"` |
 | `kits.claude.quiet` | After how much silence of Claude you are told | `30` |
 | `kits.claude.refused` | The model that gives a reply in place of one that a safety check of Claude stopped, such as codex/gpt-6.3-astra. The same words would be stopped again, so it gives this one, and then the model before goes on. With none you are asked what now |  |
@@ -196,6 +196,8 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 
 | Setting | What it does | At the start |
 |---|---|---|
+| `kits.team.elsewhere` | A program that runs a heavy command on another machine, with the command as its last word, before it waits for a place here. Its exit code 69 means that nothing ran there, so it runs here, and 75 that the link broke on the way. {seconds} stands for the time limit, for a program that counts it from the end of a wait there. It names your machine, so it belongs into your own file |  |
+| `kits.team.elsewhere_for` | A regular expression for the heavy commands that may run there. Leave out what lands or commits, needs a sign-in or a model, looks at this machine, or builds what is then used here |  |
 | `kits.team.experts` | Who is the expert of which part, such as { name = "store", owns = ["src/store"], skills = ["sqlite"] }. An expert begins the first time that somebody needs him, and lives on | `[]` |
 | `kits.team.heavy` | A regular expression for the commands that load the machine, such as "^cargo (build\|test)". One of them waits for a place, and its time limit counts from its start |  |
 | `kits.team.land` | The command that brings a change to where all use it. The title and the paths follow it, such as "cargo xtask land". With none a change is committed, by its paths alone |  |
