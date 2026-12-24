@@ -275,6 +275,9 @@ impl Session {
     Ok(session)
   }
 
+  /// The name of its log that was lost, while the agent has not heard of that yet.
+  pub(crate) fn lost_log(&self) -> Option<&str> { self.queue.iter().find_map(|(event, _)| event.key.as_deref().filter(|key| key.starts_with("log.lost"))) }
+
   /// Open the sandbox, for the first event since a start or after a step that was cut, or as it was before the event in a row.
   pub(crate) fn wake(&mut self, before: Option<i64>) -> Result<()> {
     let (mut from, texts) = snapshot(&self.log, &self.home.snapshots(), &self.home.interpreter, before)?;

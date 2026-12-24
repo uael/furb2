@@ -5,6 +5,7 @@ use crate::{
   Fault, Result,
   client::{Client, One, To, refused, text},
   call::Call,
+  crash,
   build::Build,
   disk::{self, Held},
   home::Home,
@@ -18,7 +19,7 @@ use compio::{net::{UnixListener, UnixStream}, time::sleep};
 use furb_agent::Interpreter;
 use furb_config::{Config, Known, Shipped, TRUST, Wish};
 use furb_log::{Birth, Event, Log, Memory, Out, kind};
-use furb_machine::{files::{Outcome, Places}, job, now};
+use furb_machine::{files::{Outcome, Places, digest}, job, now};
 use furb_protocol::{Asked, Begin, Caller, End, Look, MAIN, May, Refused, Stage, What, Whom, Words};
 use futures_util::{FutureExt as _, select_biased};
 use serde_json::{Value, json, value::RawValue};
@@ -209,6 +210,9 @@ impl Host {
         let session = mended(&log, || Session::new(&name, one.path(), Rc::clone(&host.home)))?;
         host.agents.insert(name, session);
       }
+    }
+    if let Some((key, text)) = crash::told(host.agents.values()) {
+      host.tell(MAIN, Some(format!("came back {}", digest(key.as_bytes()))), ["@people", &text])?;
     }
     host.regret()?;
     Ok(host)
