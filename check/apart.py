@@ -1,4 +1,4 @@
-"""apart.py: the core names no kit. It exits 1 on a hit.
+"""apart.py: the core names no kit, and no two kits keep a thing of their own under one name of `me`. It exits 1 on a hit.
 It names no second agent either: one log is one agent, and a kit alone knows several.
 
 What an agent runs, the instructions, the kernel and the orders hold no name of a kit in any form, and call no verb that a kit binds and the file does not bind itself. In Rust and in the
@@ -21,7 +21,7 @@ words = [root / name for name in ("text/engine.py", "text/instructions.md", "int
 window = sorted(root.glob("window/*.py"))
 rust = sorted(root.glob("crates/**/*.rs"))
 core = {d.name for d in ast.parse(words[0].read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef))}  # a kit can say such a verb again for more, as the cost of all agents, and the core keeps its own
-FIELDS = {"agents"}  # a field of the protocol has the name of this verb, so Rust says it between quotes and calls no kit
+FIELDS = {"agents", "models"}  # a field of the protocol or of a setting has the name of this verb, so Rust says it between quotes and calls no kit
 verbs = [d.name for p in agents for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and d.name[0] != "_" and d.name not in core]
 open_ = [d.name for p in agents for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and not d.decorator_list and d.name[0] != "_" and d.name not in core]
 OURS = "agents"  # the core says this word of what it runs itself, so a kit of that name counts there as a path alone
@@ -32,9 +32,24 @@ OTHER = {("crates/furb-agent/src/host.rs", '"memory"'): "the memory of a WebAsse
   ("crates/furb-session/src/look.rs", '"git"'): "the program git, which lists the files of a folder",
   ("text/instructions.md", "plan"): "a plan that a drawing shows", ("crates/furb-log/src/entries.rs", "'plan'"): "a field: a subscription covers some of the cost",
   ("crates/furb-log/src/lib.rs", "`plan`"): "the same field", ("crates/furb-protocol/src/lib.rs", "`plan`"): "the same field",
-  ("crates/furb-log/src/spares.rs", "`prove`"): "a function there, which reads a spare whole"}
+  ("crates/furb-log/src/spares.rs", "`prove`"): "a function there, which reads a spare whole",
+  **{(path, word): "how much memory of the machine a command may hold, a setting of the core" for path, word in [("crates/furb-config/src/config.rs", '"memory"'), ("crates/furb-machine/tests/suite/job.rs", '"memory"'), ("crates/furb-session/src/work.rs", "`memory`"), ("check/orders.py", "memory")]},
+  ("window/chips.py", "skill"): "a kind of chip, for a word that begins with $, whoever reads it", ("window/chips.py", "git"): "the first words of a diff of the program git", ("window/widgets.py", "git"): "the same program, as the first word of a command"}
 if len(agents) < 2 or not window or len(rust) < 10 or not verbs: sys.exit("FAULT no kits or no files found")
 
+def keeps(text):
+  """The names of `me` that the code of a kit sets. `me` is one for all of them, so a second one that sets such a name breaks the first."""
+  return {d.attr for d in ast.walk(ast.parse(text)) if isinstance(d, ast.Attribute) and isinstance(d.ctx, ast.Store) and isinstance(d.value, ast.Name) and d.value.id == "me"}
+
+SHARED = {"kept": "agents and team"}  # kits/agents offers it: a kit that sets it keeps an agent on the list
+
+def twice(texts):
+  held = {}
+  for kit, text in texts.items():
+    for name in keeps(text): held.setdefault(name, []).append(kit)
+  return [f"me.{name} is set by {' and '.join(those)}" for name, those in sorted(held.items()) if len(those) > 1 and SHARED.get(name) != ' and '.join(those)]
+
+texts = {p.parent.name: p.read_text() for p in agents}
 names = [k for k in kits if k != OURS]
 # A second agent, as the engine or the log would name it. The table `life` of a log has one row, for the agent whose log it is.
 SECOND = {
@@ -72,6 +87,8 @@ found = [*(hit for p in words for hit in hits([p], named(binds(p)))), *hits(rust
 missed = [plant for plant in [*names, f"kits/{OURS}"] + [f"{v}()" for v in verbs] if not named().search(f"  x = {plant}")]
 missed += [plant for plant in [f'"{k}"' for k in names + [v for v in open_ if v not in FIELDS]] + [f"kits.{k}.on" for k in kits] if not valued.search(f"  x = {plant};")]
 missed += [plant for plant in foreign + [form.format(v) for v in others for form in ("{}", "/{} now", "x = {}()")] + [f"kits.{k}.on" for k in kits] if not offered.search(plant)]
+clashes = twice(texts)
+missed += ["two kits that set one name of me"] * (twice({"one": "me.word = 1", "two": "me.other, me.word = 2, 3"}) != ["me.word is set by one and two"])
 holds = 0
 for where, (form, plants) in SECOND.items():
   files = sorted(root.glob(where))
@@ -79,5 +96,5 @@ for where, (form, plants) in SECOND.items():
   holds += len(files)
   found += [f"{p.relative_to(root)}:{n}: it names a second agent: {line.strip()[:110]}" for p in files for n, line in lines(p) if re.search(form, line)]
   missed += [f"{where}: {plant}" for plant in plants if not re.search(form, plant)]
-print(*(f"FAULT the core names a kit or a second agent: {hit}" for hit in found), *(f"FAULT not seen: {m}" for m in missed), f"{len(words)} files of the core, {len(rust)} of Rust and {len(window)} of the window, {len(kits)} kits, {len(verbs)} verbs, {holds} files that hold one agent, {len(found)} hits", *["the control is seen: each name and each verb, planted"] * (not missed), sep="\n")
-sys.exit(bool(found or missed))
+print(*(f"FAULT {clash}: give it another name in one of them" for clash in clashes), *(f"FAULT the core names a kit or a second agent: {hit}" for hit in found), *(f"FAULT not seen: {m}" for m in missed), f"{len(words)} files of the core, {len(rust)} of Rust and {len(window)} of the window, {len(kits)} kits, {len(verbs)} verbs, {holds} files that hold one agent, {len(found)} hits", *["the control is seen: each name and each verb, planted"] * (not missed), sep="\n")
+sys.exit(bool(found or missed or clashes))
