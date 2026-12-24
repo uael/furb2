@@ -105,7 +105,7 @@ impl Link {
           events.made(&["[\"line\",", line, "]"]);
         }
         Some(line) => {
-          let said: Value = serde_json::from_str(line)?;
+          let said: Value = serde_json::from_str(line).unwrap_or_default();
           opened = said.get("opened").is_some();
           if opened {
             // The widgets write `~` for the home of the machine of the session, so they know it before its first line.

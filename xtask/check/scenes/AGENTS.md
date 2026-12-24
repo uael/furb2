@@ -10,4 +10,6 @@ What each check needs that opens a window, also one outside of this folder. All 
 - `the window ended before '...' came:` over an empty screen: look first whether a build, a clean or a landing took the file of `FURB` away.
 - A play that compares the page before and after holds alone and can fail beside two others, by a fault of the window and not by chance: give it two names more before you believe either.
 - An open window begins its daemon again, so a bed whose daemon you end comes back and grows on: `eye.py down NAME` ends all of it. Look once more that nothing of it runs.
+- `until()` has a bound of its own, and a loop of yours has none. Give it one, as `assert time.monotonic() < late` with `LAST` of `sys.modules["__main__"]`, as `lends.py` does: on the program without the repair a bare loop runs into the timeout of the command, which then prints no verdict of any scene beside it.
+- The plant takes away what the scene looks for, as `notices.clear()`. One that ends the window is told as a fault of the window and not as seen.
 - The terminal of a program that ended gives `b""` on macOS and raises `OSError` on Linux.

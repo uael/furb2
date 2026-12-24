@@ -1,6 +1,6 @@
 //! draw: a tree of widgets becomes rows of cells, and what changed of them becomes the bytes for a terminal.
 //! Only this knows how wide a text is, and `fit` and `feed` alone hide rows. `fit` says how many.
-use crate::{List, tree::Tree};
+use crate::{List, tree::{DEEP, Tree}};
 use bumpalo::Bump;
 use indexmap::IndexSet;
 use std::{array, collections::HashMap, f64::consts::{PI, TAU}, fmt::Write as _, hash::{DefaultHasher, Hash as _, Hasher as _}, iter::{once, repeat_n}, mem, ops::Range};
@@ -718,7 +718,7 @@ impl<'a> Frame<'_, 'a> {
         self.list()
       }
       other => {
-        let line = self.said(text!(self.arena, "no widget has the kind {other:?}"), "bad");
+        let line = self.said(if other == DEEP { DEEP } else { text!(self.arena, "no widget has the kind {other:?}") }, "bad");
         self.all([line])
       }
     };

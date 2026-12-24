@@ -204,6 +204,8 @@ struct Window<'a> {
   /// The text of each kit that was cut. It stays out until it has another text.
   shut: BTreeMap<String, String>,
   goes: Goes,
+  /// What a widget asked last that the window could not do.
+  wrong: String,
   /// The kits that the agents of this session took by themselves.
   taken: BTreeSet<String>,
   /// What the widgets of the kits started here, by the name that they gave it.
@@ -297,7 +299,7 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let mut window = Window {
     here, interpreter, sandbox, texts: all, config, memory, stamps, term, editor: None, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0,
     next, faults: 0, failed: 0.0, held: None, presses: (0, (0, 0), 0.0), pointer: Pointer::default(), paper: None, later: None, news: None, redraw: false, picture: 0.0, slot, others, sent,
-    shut: BTreeMap::new(), goes: Goes::On, taken, programs: BTreeMap::new(), hands: Hands::Free, touched: 0.0, program, build, shipped, stands, tried: None, proves: String::new(), newer: Newer::Out,
+    shut: BTreeMap::new(), goes: Goes::On, wrong: String::new(), taken, programs: BTreeMap::new(), hands: Hands::Free, touched: 0.0, program, build, shipped, stands, tried: None, proves: String::new(), newer: Newer::Out,
   };
   let done = window.begin(&to_raw_value(&old)?, made).and_then(|()| window.live()).and_then(|()| window.leaves());
   window.keep(f64::INFINITY)?;
@@ -476,7 +478,7 @@ impl Window<'_> {
     let mut gone = bumpalo::vec![in arena];
     for (name, (one, busy)) in &mut self.programs {
       let ended = one.receive(|line| {
-        let Some(said) = line.map(serde_json::from_str::<Value>).transpose()? else { return Ok(()) };
+        let Some(said) = line.and_then(|line| serde_json::from_str::<Value>(line).ok()) else { return Ok(()) };
         *busy = said.get("busy").and_then(Value::as_bool).unwrap_or(*busy);
         self.next.add(&("said", name, said))
       })?;
@@ -791,8 +793,20 @@ impl Window<'_> {
       Err(why) => return self.failed(why),
     };
     self.clock = clock;
-    for call in serde_json::from_str::<Vec<Ask>>(calls)? {
-      self.call(acting, call, arena)?;
+    let calls = match serde_json::from_str::<Vec<Ask>>(calls) {
+      Ok(calls) => calls,
+      Err(why) => return self.failed(Stopped::Raised(why.to_string())),
+    };
+    for call in calls {
+      match self.call(acting, call, arena) {
+        Err(why) if self.goes == Goes::Out => return Err(why),
+        // A widget that asks so at each step would make a new step by each word on it.
+        Err(why) if self.wrong != why.to_string() => {
+          self.wrong = why.to_string();
+          self.next.add(&("note", format!("a window cannot do {}: {why}", call.0)))?;
+        }
+        _ => {}
+      }
     }
     if tree == "null" {
       return Ok(());
@@ -875,11 +889,11 @@ impl Window<'_> {
       "quit" => {
         // With words it ends as something that failed, and keeps nothing.
         let why = tree(one)?.text();
+        self.goes = Goes::Out;
         if !why.is_empty() {
           self.slot.state.due = f64::INFINITY;
           return Err(Fault(why.to_owned()));
         }
-        self.goes = Goes::Out;
       }
       "kit" => if self.taken.insert(tree(one)?.text().to_owned()) { self.watch = 0.0 },
       // A trial starts nothing beside it: the window that tries it has all that a person uses now.
@@ -894,7 +908,7 @@ impl Window<'_> {
       "give" => if let Some((program, _)) = self.programs.get_mut(tree(one)?.text()) {
         if more.get() == "null" { program.end() } else { program.give(more.get()) }
       },
-      other => self.next.add(&("note", format!("a window cannot do {other}")))?,
+      _ => return Err(Fault("nothing here has that name".to_owned())),
     }
     Ok(())
   }
