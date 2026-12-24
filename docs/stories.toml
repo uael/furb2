@@ -978,12 +978,14 @@ way = [
 ]
 lines = [
   { says = "He talks with a session from a phone, is answered at once, and can cut in.", run = "voice:quick,over", at = "kits/voice" },
-  { says = "It works on a real phone in a car, after a call, and while it is locked.", at = "kits/voice" },
+  { says = "It works on a real phone in a car and after a call.", at = "kits/voice" },
   { says = "By voice he has something said to another session in his own words, and hears its answer by itself.", run = "voice:elsewhere", at = "kits/voice" },
   { says = "While an answer that he waits for is late, the voice says by itself who works on it and since when.", run = "voice:late,known", at = "kits/voice" },
   { says = "A question for its own view is answered at once by the one he talks with, and goes to nobody else.", run = "paid: voice-view", at = "kits/voice" },
   { says = "When he thinks aloud at his desk, by voice or by hand, the answers are as short as in a talk, and none comes when he asked nothing.", at = "crates/furb-agent/text" },
-  { says = "Another voice or another pace that he asks for while he speaks serves that same talk within a minute.", at = "kits/voice" },
+  { says = "Another voice that he picks on the page serves that same talk at once.", at = "kits/voice" },
+  { says = "The talk goes on while the phone is locked.", at = "kits/voice" },
+  { says = "He asks for another voice or another pace by speaking, and hears it within a minute.", at = "kits/voice" },
 ]
 
 [[story]]
@@ -1000,9 +1002,10 @@ lines = [
   { says = "Two people and two agents work in one session: each author is right, a lost right acts at once, and talk between people wakes no model.", run = "many-people", at = "crates/furb-protocol" },
   { says = "A right gives what it names and nothing more, also to what an agent does for somebody.", run = "breaks:rights,revoked,keys,people", at = "crates/furb-protocol" },
   { says = "A talk can hang on a place in the code or on a call.", run = "window:discussions_hang", at = "kits/discussions" },
-  { says = "A window can be opened to look only, where no key or press says, stops or changes anything.", at = "crates/furb-window" },
+  { says = "He opens a window of his own to look only, where no key or press says, stops or changes anything.", at = "crates/furb-window" },
   { says = "A person is his login alone, however many windows he has: what two of them send stands under one name, and who is here names him once.", run = "breaks:onelogin", at = "crates/furb-protocol" },
   { says = "Several people, several windows of one person and windows that only look can all be open on one session at once.", run = "breaks:onelogin,lookers", at = "crates/furb-protocol" },
+  { says = "A guest who may only read is refused each word, question, command and stop, and his window says so.", run = "breaks:rights,lookers + window:people", at = "crates/furb-window" },
 ]
 
 [[story]]
@@ -1020,10 +1023,11 @@ lines = [
   { says = "A desktop app shows a session whole over the same protocol.", at = "crates/furb-protocol" },
   { says = "A session runs on a worker of a cloud.", at = "crates/furb-agent/interpreter" },
   { says = "One list holds his sessions on all his machines, each under the name of its machine, and a press opens any of them.", at = "crates/furb-window/widgets" },
-  { says = "furb runs on Windows, with its paths, drive letters and line ends, and until then it says so there and names the way that works. That something works there is said only after a run on a real Windows machine.", at = "crates/furb" },
+  { says = "furb runs on Windows, with its paths, drive letters and line ends. That is said only after a run on a real Windows machine.", at = "crates/furb" },
   { says = "He opens any of his sessions in a browser with nothing to install, and reads, speaks and answers there as in the window.", at = "crates/furb-protocol" },
   { says = "On the day that the desktop app lands he reads where he looks for it how he gets it and starts it.", at = "docs" },
   { says = "The desktop app runs on a Mac first, and on Windows and Linux from the same code.", at = "crates" },
+  { says = "On Windows furb says that it does not run there, and names the way that works.", at = "crates/furb" },
 ]
 
 [[story]]
@@ -1038,10 +1042,11 @@ way = [
 lines = [
   { says = "A kit or a setting that comes with a project counts only after he said yes to it on this machine, and again after a pull changed it.", run = "breaks:stranger + window:trust", at = "crates/furb-window" },
   { says = "The program of a kit has no more rights than it asked for.", at = "crates/furb-machine" },
-  { says = "A setting of a project never sends his key to an address of its own.", at = "crates/furb-config" },
+  { says = "Before his yes a setting of a project sends no key of his to an address of its own.", at = "crates/furb-config" },
   { says = "A key or a token that was seen in the work is left out of what an agent keeps of it.", at = "kits/compact" },
   { says = "furb finds a key or a token in what a person writes, a program holds or a command prints, and hides it in the record of the session and wherever it shows.", at = "crates/furb-session" },
   { says = "The servers of .mcp.json and the code of a skill that come with a project start only after he said yes to them.", at = "kits/mcp" },
+  { says = "What he says yes to names each address that would get a key of his.", at = "crates/furb-config" },
 ]
 
 [[story]]
@@ -1055,15 +1060,17 @@ way = [
 ]
 lines = [
   { says = "A name under the pointer shows what it holds, and a press goes to where it was bound.", at = "crates/furb-window/widgets" },
-  { says = "He opens a function that an agent wrote, and asks at a line for a change.", at = "crates/furb-window/widgets" },
+  { says = "He opens a function that an agent wrote into a file, and asks at a line for a change.", run = "flows:asks-at-line", at = "kits/git" },
   { says = "He reads the code of the project in the window, and jumps to a definition.", at = "crates/furb-window/widgets" },
   { says = "He holds a program before one of its lines, and lets it go on.", at = "crates/furb-window/widgets" },
   { says = "The window can be drawn as it stood at an earlier moment, so that a fault that passed can still be looked at.", at = "crates/furb-window/widgets" },
-  { says = "He opens a function that an agent wrote to judge it, and after a change that he asked for its old and new lines stand there for his yes.", at = "crates/furb-window/widgets" },
-  { says = "When an agent has recorded what it learned, one row says so, and a press shows what and in which file.", at = "kits/learn" },
-  { says = "After a program failed, he and the agent can both look at the values that its names held at the failed line.", at = "crates/furb-agent/interpreter" },
+  { says = "After a change that he asked for at a line, its old and new lines stand there for his yes.", at = "crates/furb-window/widgets" },
+  { says = "When an agent has recorded what it learned, one row says so, and a press shows what and in which file.", run = "flows:says-learned", at = "kits/learn" },
+  { says = "After a program failed, he and the agent can both read the values that its names hold.", run = "flows:failed-values", at = "crates/furb-agent/interpreter" },
   { says = "A function in code shows under the pointer how it is called and the first line of its documentation, beside the row and never on it, and a press opens its code there.", at = "crates/furb-window/widgets" },
   { says = "In the code and in the changes a name shows its type under the pointer, a press lists each place that uses it, and a fault that the language server found stands at its line.", at = "crates/furb-window/widgets" },
+  { says = "He asks at a line of a function that lives only in a program, in no file.", at = "crates/furb-window/widgets" },
+  { says = "The names inside of the function that failed can be read too.", at = "crates/furb-agent/interpreter" },
 ]
 
 [[story]]
@@ -1079,16 +1086,16 @@ way = [
 lines = [
   { says = "The README says in its first lines why furb and not another, with images and a short film of the window. They are made anew by themselves after a landing that changed how it looks, once a day at most, and no landing waits for them.", at = "docs" },
   { says = "The window works as one quiet column of words, with no color and no motion.", at = "crates/furb-window/widgets" },
-  { says = "furb has a mark that reads at the size of an icon.", at = "crates/furb-window/widgets" },
   { says = "He opens a session from Rust, Python or TypeScript in a few lines.", at = "crates" },
   { says = "He gives a session to others as one file for a browser with nothing secret in it, and they can prove that it is true.", at = "crates/furb-log" },
   { says = "A kit of the first release goes on working in later ones.", at = "kits" },
   { says = "What is called ready has a proof for each criterion that costs nothing.", at = "xtask/check" },
   { says = "The README says that furb asks for no approval, by design, and that a container is the way to be safe.", at = "docs" },
   { says = "The README reads as written by a person with care, with no sentence that would stand in any other project.", at = "docs" },
-  { says = "The mark of furb is black and white, of pixels or of one letter drawn as by a calligrapher: it plays on the ouroboros, as modern as the marks of Pi and fx.", at = "docs" },
-  { says = "furb without its window is as finished as its window: help, lists and errors stand in columns with quiet color, and come plain through a pipe.", at = "crates/furb" },
+  { says = "The mark of furb reads at the size of an icon. It is black and white, of pixels or of one letter drawn as by a calligrapher, and plays on the ouroboros, as modern as the marks of Pi and fx.", at = "docs" },
+  { says = "furb without its window is as finished as its window: help, lists and errors stand in columns with quiet color.", at = "crates/furb" },
   { says = "The film of the first page shows a finished window at the full sharpness of the screen, and stands well on a light and on a dark page.", at = "docs" },
+  { says = "Help, lists and errors come plain through a pipe, with no sign of color.", at = "crates/furb" },
 ]
 
 [[story]]

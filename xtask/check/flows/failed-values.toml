@@ -1,0 +1,14 @@
+goal = "A program failed: he reads the value that a name of it held at the failed line, and the agent reads it too."
+model = """
+apples = 40 + 1
+rest = apples / 0
+---
+say(f"The agent read {apples + 100}")
+"""
+steps = [
+  "keys=go<enter>",
+  "until=The agent read 141",
+  "press=\\bPython\\b",
+  "keys=print(apples + 200)<enter>",
+  "until=\\b241\\b",
+]

@@ -1,0 +1,26 @@
+goal = "He opens a function that the agent wrote, asks at one of its lines for a change, and the agent makes it there."
+model = """
+said = [text for who, text in history if who[0] == "@"]
+if not any("On your changes" in t for t in said):
+  await bash("git init -q -b sums . && git config user.email a@b && git config user.name a && echo one > notes.txt && git add . && git commit -qm first && mkdir -p src && printf 'def total(values):\\\\n  found = 0\\\\n  for one in values: found += one\\\\n  return found\\\\n' > src/total.py")
+  say("The function is " + "written.")
+else:
+  place = re.search(r"(\\S+:\\d+)\\n> (.*)\\n(.*)", said[-1])
+  await bash("printf 'def total(values):\\\\n  return sum(values)\\\\n' > src/total.py")
+  say(f"Changed at {place[1]}, where stood {place[2]}, since you say: {place[3]}.")
+"""
+steps = [
+  "keys=write a sum<enter>",
+  "until=The function is written",
+  "keys=/changes<enter>",
+  "until=3 .+for one in values: found",
+  "press=for one in values",
+  "keys=<enter>",
+  "until=About src/total.py:3",
+  "keys=use sum here<enter>",
+  "until=1 comment",
+  "keys=s",
+  "until=Changed at src/total.py:3, where stood for one in values",
+  "keys=/changes<enter>",
+  "until=2 .+return sum.values",
+]
