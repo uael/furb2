@@ -7,7 +7,8 @@ Each text in the code that is a pattern is played, with and without re.S, on tex
 # when = "commit"
 # reads = ["crates/furb-window/widgets", "kits/*/window.py"]
 # ///
-import ast, pathlib, re, signal, sys, warnings
+import ast, multiprocessing, pathlib, re, signal, sys, warnings
+from concurrent.futures import ProcessPoolExecutor
 
 root = pathlib.Path(__file__).resolve().parents[2]
 MOST = 0.25  # seconds of the processor for one text of LONG signs: a good one takes some microseconds
@@ -41,12 +42,13 @@ def patterns(text):
 
 warnings.simplefilter("ignore")
 if not slow(r"""say\((\"\"\"|\')(?:\\.|(?!\1).)*\1"""): sys.exit("FAULT the control is not seen: a pattern that takes a backslash in two ways")
-files, seen, faults = [*root.glob("crates/furb-window/widgets/*.py"), *root.glob("kits/*/window.py")], set(), []
+files, seen, faults = [*root.glob("crates/furb-window/widgets/*.py"), *root.glob("kits/*/window.py")], {}, []
 for path in sorted(files):
   for line, form in patterns(path.read_text()):
-    if form in seen: continue
-    seen.add(form)
-    if text := slow(form): faults.append(f"FAULT {path.relative_to(root)}:{line} runs on for ever on {text[:24]!r}..: {form[:120]!r}. Let no two of its parts take the same sign")
+    seen.setdefault(form, (path, line))
+with ProcessPoolExecutor(mp_context=multiprocessing.get_context("fork")) as pool:  # 10 s of one core took 120 on a busy machine
+  for (form, (path, line)), text in zip(seen.items(), pool.map(slow, seen)):
+    if text: faults.append(f"FAULT {path.relative_to(root)}:{line} runs on for ever on {text[:24]!r}..: {form[:120]!r}. Let no two of its parts take the same sign")
 if len(seen) < 100: sys.exit(f"FAULT only {len(seen)} patterns were found in {len(files)} files")
 print("\n".join(faults) or f"{len(seen)} patterns of {len(files)} files end on {len(TEXTS)} texts each, and the control is seen")
 sys.exit(bool(faults))
