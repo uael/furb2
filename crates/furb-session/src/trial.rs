@@ -183,6 +183,10 @@ pub(crate) async fn created(snapshots: &Path, texts: &Texts, interpreter: &Inter
 pub(crate) async fn stand(log: &Path, snapshots: &Path, (agent, said): (&str, &[String]), interpreter: &Rc<Interpreter>) -> Result<(), String> {
   let went = async {
     let log = Log::look(log)?;
+    // One that ended while the text was tried in others takes no text. Its calls ended with it, so its memory waits for what never comes.
+    if log.life()?.ended {
+      return Ok(Ok(()));
+    }
     let (mut row, at) = log.last()?;
     // The agent goes on meanwhile, so what comes after this row is no part of it.
     let (from, _) = snapshot(&log, snapshots, interpreter, Some(row + 1))?;
