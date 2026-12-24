@@ -341,7 +341,6 @@ def noted_(code, hot):
   notes = said_of(code)
   return next((notes[n - 1] for n in sorted(hot) if n - 1 in notes), "")
 
-FEW = 12  # the most lines of a program that show while it is written
 
 def version(a):
   """The whole name of the model that gave a reply, as its provider told it, or none."""
@@ -443,8 +442,8 @@ def writes(a):
     return column("", text(*who, *(shine("thinks") if quiet else [(short(why), "warn")]), lead=(spin() + " ", "accent"), right=[(seconds(int(a.lasted)), "dim"), ("  ■ stop", "faint", f"halt {a.agent}")] if a.lasted >= 1 else None, left=2, inset=2, most=3))
   if said: return column("", box(markdown(said), edge="none", left=2, inset=2))
   rows = code.rstrip().split("\n")
-  lo, before = max(0, len(rows) - FEW), flow.text[:len(flow.text) - len(code)].count("\n")
-  return plate(column(text(*who, *shine("writes a program"), lead=(spin() + " ", "accent"), right=[(seconds(int(a.lasted)), "dim"), ("  ■ stop", "faint", f"halt {a.agent}")], cut=True), *[text(*python(r), lead=(f"{n:>3}  ", "faint aside"), cut=True, char=True) for n, r in enumerate(rows[lo:], before + lo + 1)]))
+  lo, before = len(rows) - ROLLS + 1 if len(rows) > ROLLS else 0, flow.text[:len(flow.text) - len(code)].count("\n")
+  return plate(column(text(*who, *shine("writes a program"), lead=(spin() + " ", "accent"), right=[(seconds(int(a.lasted)), "dim"), ("  ■ stop", "faint", f"halt {a.agent}")], cut=True), *[text((f"… {many(before + lo, 'line')}", "faint"), lead=("     ", "aside"))] * bool(lo), *[text(*python(r), lead=(f"{n:>3}  ", "faint aside"), cut=True, char=True) for n, r in enumerate(rows[lo:], before + lo + 1)]))
 
 SAYS = re.compile(r"(?:(?:await )?(?:say|answer)\((?:text=|value=)?|(?:text|said|reply|words|message|answer_text) = (?=[rf]?(?:\"\"\"|\'\'\')))[rf]?(\"\"\"|\'\'\'|\"|\')")
 SAID = re.compile(r"\s*(?:await )?(?:say|answer)\((?:text=|value=)?[rf]?(\"\"\"|\'\'\'|\"|\')(?:\\.|(?!\1).)*\1[^\n]*(?:\n|\Z)", re.S)  # a whole statement that speaks
@@ -484,7 +483,7 @@ def planned(a, code, those, bad):
   plans[key]["shown"] = len(plans[key]["rows"])
   return plans[key]
 
-ROLLS = 12  # the most lines of a longer program that show before a person opens all of it
+ROLLS = 7  # the rows of a longer program while it works, with the signs that more stands above and below
 
 @functools.lru_cache(200)
 def inked(code):
@@ -507,11 +506,12 @@ def rolled(rows, hot, says, runs_):
   """The lines of a program that show while it works: all of a short one, else those around what runs, or around the last line that did something."""
   inside = strings("\n".join(rows))
   seen_ = [n for n in range(1, len(rows) + 1) if n not in says and n not in inside and rows[n - 1].strip()]
-  if len(seen_) <= ROLLS + 2: return seen_
+  if len(seen_) <= ROLLS: return seen_
   at = [n for n in seen_ if n in (runs_ or hot)][-4:] or seen_[-1:]
   last = next(k for k, n in enumerate(seen_) if n == at[-1])
-  near = seen_[max(0, last + 3 - ROLLS):last + 3]
-  return sorted({*near, *at})
+  # the signs for what is above and below take a row each, and the line that runs is the last but one
+  near = seen_[:ROLLS - 1] if last < ROLLS - 2 else seen_[1 - ROLLS:] if last >= len(seen_) - 2 else seen_[last + 3 - ROLLS:last + 1]
+  return sorted({*near, *(at if runs_ else [])})
 
 def coded(a, code, those, bad, shown, whole, key):
   """The lines of a program, each with what came of its call at its right, and below it what that writes while it runs."""
