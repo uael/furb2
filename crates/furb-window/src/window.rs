@@ -44,8 +44,6 @@ const PULL: f64 = 0.04;
 /// How long the text of the feed must rest before what it brought under a pointer that did not move lights up, and before the widgets hear alone
 /// how tall things are. While a hand goes on, its next input brings that along, so no step runs that changes nothing.
 const STILL: f64 = 0.06;
-/// How long after an escape the rest of a key can come.
-const ESCAPE: f64 = 0.03;
 /// How often the window looks whether the editor that has its terminal ended.
 const EDITS: f64 = 0.05;
 /// A step of the widgets that computes longer than this is cut: about a second, since the first step after an open takes the whole past.
@@ -457,7 +455,7 @@ impl Window<'_> {
 
   /// Wait for a key, for the session or for the next moment at which something is due. It says whether a person did something.
   fn wait(&mut self, now: f64, typed: &mut Events, arena: &Bump) -> Result<bool> {
-    let times = [self.clock, self.news, self.pointer.still, self.link.due(), self.later.as_ref().map(|(_, at)| *at), self.term.halves().then_some(now + ESCAPE), (!self.next.0.is_empty()).then_some(now), self.painter.lives().then_some(self.picture), Some(self.slot.state.due), Some(self.sent.file.due), self.editor.as_ref().map(|_| now + EDITS)];
+    let times = [self.clock, self.news, self.pointer.still, self.link.due(), self.later.as_ref().map(|(_, at)| *at), self.term.due(), (!self.next.0.is_empty()).then_some(now), self.painter.lives().then_some(self.picture), Some(self.slot.state.due), Some(self.sent.file.due), self.editor.as_ref().map(|_| now + EDITS)];
     let due = times.into_iter().flatten().fold(self.watch, f64::min);
     let most = Timespec::try_from(Duration::from_secs_f64((due - now).clamp(0.0, 1.0))).map_err(|why| Fault(why.to_string()))?;
     let mut all = bumpalo::vec![in arena; PollFd::new(self.term.stdin(), if self.hands == Hands::Wait || self.editor.is_some() { PollFlags::empty() } else { PollFlags::IN })];
@@ -468,7 +466,7 @@ impl Window<'_> {
     wait(&mut all, Some(&most))?;
     let key = all.first().is_some_and(|one| !one.revents().is_empty());
     drop(all);
-    let inputs = if key { self.term.read(arena) } else { Some(bumpalo::vec![in arena; self.term.escape(); usize::from(self.term.halves())]) };
+    let inputs = self.term.read(key, arena);
     if inputs.is_none() {
       self.goes = Goes::Out;
     }

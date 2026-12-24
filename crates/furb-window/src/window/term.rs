@@ -1,4 +1,5 @@
 //! term: the terminal of the person. It is raw while the window is open and as it was afterwards, and its bytes become keys with names.
+use super::now;
 use crate::{Fault, List, Result};
 use bumpalo::Bump;
 use rustix::{io::{self as calls, Errno}, termios::{self, OptionalActions, Termios}};
@@ -13,22 +14,24 @@ const PAPER: &str = "\x1b]11;?\x1b\\";
 const DRAWS: [&str; 3] = ["kitty(", "ghostty ", "rex "];
 /// The bytes of an image that one sequence may hold.
 const PART: usize = 4096;
+const PASTE: &[u8] = b"\x1b[200~";
 const PASTE_ENDS: &[u8] = b"\x1b[201~";
 /// The keys by the last byte of their sequence, and those of `~` and `u` by the number before it too.
-const KEYS: [(u8, u32, &str); 38] = [
+const KEYS: [(u8, u32, &str); 45] = [
   (b'A', 0, "up"), (b'B', 0, "down"), (b'C', 0, "right"), (b'D', 0, "left"), (b'F', 0, "end"), (b'H', 0, "home"), (b'M', 0, "enter"),
   (b'P', 0, "f1"), (b'Q', 0, "f2"), (b'R', 0, "f3"), (b'S', 0, "f4"), (b'Z', 0, "shift+tab"),
   (b'~', 1, "home"), (b'~', 7, "home"), (b'~', 3, "delete"), (b'~', 4, "end"), (b'~', 8, "end"), (b'~', 5, "pageup"), (b'~', 6, "pagedown"),
   (b'~', 11, "f1"), (b'~', 12, "f2"), (b'~', 13, "f3"), (b'~', 14, "f4"), (b'~', 15, "f5"), (b'~', 17, "f6"), (b'~', 18, "f7"),
   (b'~', 19, "f8"), (b'~', 20, "f9"), (b'~', 21, "f10"), (b'~', 23, "f11"), (b'~', 24, "f12"),
   (b'u', 9, "tab"), (b'u', 13, "enter"), (b'u', 27, "esc"), (b'u', 57414, "enter"), (b'u', 127, "backspace"), (b'u', 57417, "left"), (b'u', 57418, "right"),
+  (b'u', 57419, "up"), (b'u', 57420, "down"), (b'u', 57421, "pageup"), (b'u', 57422, "pagedown"), (b'u', 57423, "home"), (b'u', 57424, "end"), (b'u', 57426, "delete"),
 ];
 
 pub(crate) struct Term {
   stdin: Stdin,
   /// How it stood before. A window in its trial has no terminal, so it draws for nobody.
   was: Option<Termios>,
-  rest: Vec<u8>,
+  rest: Rest,
   /// What becomes of the keys that nobody read: they are gone, or a newer build that takes this terminal in a moment reads them.
   back: OptionalActions,
   /// Whether it tells the person itself what a program waits for, by OSC 7501.
@@ -38,6 +41,14 @@ pub(crate) struct Term {
   images: Option<BTreeSet<u32>>,
   /// What it hears once the program to which it is lent gave it back.
   late: Option<String>,
+}
+
+/// The bytes that are no whole input yet.
+#[derive(Default)]
+struct Rest {
+  bytes: Vec<u8>,
+  /// When the first of them came, or the last one of a paste.
+  since: f64,
 }
 
 /// What it tells of a key.
@@ -71,13 +82,13 @@ impl Term {
   pub(crate) fn enter(trial: bool) -> Result<Self> {
     let stdin = io::stdin();
     if trial {
-      return Ok(Self { stdin, was: None, rest: Vec::new(), back: OptionalActions::Flush, reports: false, keys: Keys::Down, images: None, late: None });
+      return Ok(Self { stdin, was: None, rest: Rest::default(), back: OptionalActions::Flush, reports: false, keys: Keys::Down, images: None, late: None });
     }
     if !stdin.is_terminal() || !io::stdout().is_terminal() {
       return Err(Fault("the window needs a terminal. In a script, use: furb ask <text>".to_owned()));
     }
     let was = termios::tcgetattr(&stdin).map_err(at)?;
-    let mut term = Self { stdin, was: Some(was), rest: Vec::new(), back: OptionalActions::Flush, reports: false, keys: Keys::Down, images: None, late: None };
+    let mut term = Self { stdin, was: Some(was), rest: Rest::default(), back: OptionalActions::Flush, reports: false, keys: Keys::Down, images: None, late: None };
     term.takes()?;
     Ok(term)
   }
@@ -173,38 +184,30 @@ impl Term {
     if self.reports { Ok(()) } else { self.write(&format!("\x1b]9;{said}\x07\x07")) }
   }
 
-  /// What was typed. Nothing says that the terminal is gone.
-  pub(crate) fn read<'a>(&mut self, arena: &'a Bump) -> Option<List<'a, Input<'a>>> {
+  /// What was typed, where `came` says that there is more to read. Nothing says that the terminal is gone.
+  pub(crate) fn read<'a>(&mut self, came: bool, arena: &'a Bump) -> Option<List<'a, Input<'a>>> {
     let mut bytes = [0; 1 << 14];
-    match calls::read(&self.stdin, &mut bytes) {
-      Ok(0) => return None,
-      Ok(size) => self.rest.extend_from_slice(bytes.get(..size).unwrap_or_default()),
-      Err(Errno::INTR | Errno::AGAIN) => {}
-      Err(_) => return None,
-    }
-    let (mut got, mut rest) = (List::new_in(arena), &*arena.alloc_slice_copy(&self.rest));
-    while let Some((input, size)) = next(rest, arena) {
-      rest = rest.get(size..).unwrap_or_default();
-      // Of many moves that come at once only the last one counts.
-      if matches!(input.what, "move" | "drag") && got.last().is_some_and(|before: &Input| before.what == input.what) {
-        got.pop();
-      }
+    let size = match came.then(|| calls::read(&self.stdin, &mut bytes)) {
+      Some(Ok(size)) if size > 0 => size,
+      None | Some(Err(Errno::INTR | Errno::AGAIN)) => 0,
+      Some(_) => return None,
+    };
+    let mut got = self.rest.read(bytes.get(..size).unwrap_or_default(), now(), arena);
+    for input in &got {
       match input.what {
-        "" => {}
         "reports" => self.reports = true,
-        "releases" => {
-          self.keys = Keys::Both;
-          got.push(input);
-        }
-        "draws" => {
-          self.images.get_or_insert_default();
-          got.push(input);
-        }
-        _ => got.push(input),
+        "releases" => self.keys = Keys::Both,
+        "draws" => drop(self.images.get_or_insert_default()),
+        _ => {}
       }
     }
-    self.rest.drain(..self.rest.len() - rest.len());
+    got.retain(|input| input.what != "reports");
     Some(got)
+  }
+
+  /// When [`Self::read`] has something to say though nothing more came.
+  pub(crate) fn due(&self) -> Option<f64> {
+    self.rest.due()
   }
 
   /// The last frame stays on the screen until the first one of the newer build ends, and what he types meanwhile stays too.
@@ -213,16 +216,52 @@ impl Term {
       self.back = OptionalActions::Now;
     }
   }
+}
 
-  /// Whether an escape came alone, which is a key too. What goes on after it is a sequence, and the rest of that still comes, however late.
-  pub(crate) fn halves(&self) -> bool {
-    self.rest == [0x1b]
+impl Rest {
+  /// When nobody waits any longer for the end of these bytes. An answer of the terminal comes in one piece, and a paste over a slow link does not.
+  fn due(&self) -> Option<f64> {
+    let most = match *self.bytes {
+      [] => return None,
+      [0x1b] => 0.03,
+      _ if self.bytes.starts_with(PASTE) => 30.0,
+      _ => 1.0,
+    };
+    Some(self.since + most)
   }
 
-  /// Nothing came after the escape, so it is the key.
-  pub(crate) fn escape(&mut self) -> Input<'static> {
-    self.rest.clear();
-    input("key", "esc")
+  /// Each input that is whole with these bytes behind the others. Of those whose end is overdue a lone escape is the key, a paste is what came of
+  /// it, since each of its lines would else press enter, and of all else the first byte goes.
+  fn read<'a>(&mut self, new: &[u8], now: f64, arena: &'a Bump) -> List<'a, Input<'a>> {
+    let (mut got, had, paste) = (List::new_in(arena), self.bytes.len(), self.bytes.starts_with(PASTE));
+    let late = new.is_empty() && self.due().is_some_and(|due| due <= now);
+    if new.is_empty() && !late {
+      return got;
+    }
+    self.bytes.extend_from_slice(if late && paste { PASTE_ENDS } else { new });
+    if had == 0 || paste {
+      self.since = now;
+    }
+    if paste && !self.bytes.get(had.saturating_sub(PASTE_ENDS.len())..).unwrap_or_default().windows(PASTE_ENDS.len()).any(|part| part == PASTE_ENDS) {
+      return got;
+    }
+    let all = &*arena.alloc_slice_copy(&self.bytes);
+    let mut rest = all;
+    while let Some((input, size)) = next(rest, arena).or_else(|| (late && rest.len() == all.len()).then(|| (if rest == [0x1b] { input("key", "esc") } else { Input::default() }, 1))) {
+      rest = rest.get(size..).unwrap_or_default();
+      // Of many moves that come at once only the last one counts.
+      if matches!(input.what, "move" | "drag") && got.last().is_some_and(|before: &Input| before.what == input.what) {
+        got.pop();
+      }
+      if !input.what.is_empty() {
+        got.push(input);
+      }
+    }
+    if rest.len() < all.len() {
+      self.since = now;
+    }
+    self.bytes.drain(..all.len() - rest.len());
+    got
   }
 }
 
@@ -391,6 +430,20 @@ mod tests {
     let names = ["enter", "shift+enter", "alt+left", "alt+b", "ctrl+c", "ctrl+c", "shift+tab", "backspace", "f1", "delete", "esc"];
     let want: Vec<Input> = [input("type", "hé")].into_iter().chain(names.map(|name| input("key", name))).collect();
     assert_eq!(all(bytes), (want, 4));
+  }
+
+  /// Alt with ] on a terminal that sends an escape for it, or a byte that is no UTF-8 before enter, left the keyboard dead until the window was killed.
+  #[test]
+  fn what_never_gets_its_end_holds_no_key_for_long() {
+    let (arena, mut rest) = (Bump::new(), Rest::default());
+    let mut at = |now: f64, bytes: &[u8]| rest.read(bytes, now, &arena).into_iter().map(|one| (one.what, one.text)).collect::<Vec<_>>();
+    assert_eq!((at(1.0, b"\x1b"), at(1.01, b""), at(1.02, b"[A")), (vec![], vec![], vec![("key", "up")]), "something else woke the window in the middle of a key");
+    assert_eq!((at(2.0, b"\x1b"), at(2.1, b"")), (vec![], vec![("key", "esc")]));
+    assert_eq!((at(3.0, b"\x1b]"), at(3.9, b"hello\r"), at(4.1, b"")), (vec![], vec![], vec![("type", "]hello"), ("key", "enter")]));
+    assert_eq!((at(5.0, b"\xc3\r"), at(6.1, b"")), (vec![], vec![("key", "enter")]));
+    assert_eq!((at(7.0, b"\x1b[200~one\r"), at(30.0, b"two\x1b[20"), at(40.0, b"")), (vec![], vec![], vec![]));
+    assert_eq!(at(41.0, b"1~x"), [("paste", "one\rtwo"), ("type", "x")]);
+    assert_eq!((at(50.0, b"\x1b[200~one\rtwo"), at(80.5, b""), at(81.0, b"x")), (vec![], vec![("paste", "one\rtwo")], vec![("type", "x")]));
   }
 
   #[test]
