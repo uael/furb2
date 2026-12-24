@@ -27,13 +27,15 @@ Run a command on main with your files over it, and with no open edit of anybody 
 
 It finds by itself which furb the command plays: the newest that landed, or one that it builds when the Rust differs from that, always with the texts of the copy. $FURB names another one.
 A copy is a folder try<n> of its own that the next call takes again, so a build after an edit takes seconds. Each call makes it anew from main and your files as they stand then: no work lives in it, and one that rests for hours goes.
-It gives the exit code of the command."""
-import argparse, concurrent.futures, contextlib, fcntl, hashlib, itertools, os, pathlib, shlex, shutil, subprocess, sys, tempfile, time
+It gives the exit code of the command, and 124 when that did not end in 60 s: then it is stopped with all that it started, and a program in Python says where it stood. Split it, or name fewer cases.
+One that builds by cargo itself has 300 s more. Only a check whose head says `when = "asked"` has no bound, as one that asks a real model. What a command leaves at work in the copy ends with it."""
+import argparse, concurrent.futures, contextlib, fcntl, hashlib, itertools, os, pathlib, re, shlex, shutil, subprocess, sys, tempfile, time
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "xtask/check"))
-import parts
+import after, parts
 
 DRAWN = ["xtask/check/orders.py", "crates/furb-agent/text", "crates/furb-agent/interpreter", "kits"]
+MOST, BUILD = 60, 300  # seconds for a command, and for a build
 RESTS = 12 * 3600  # seconds after which a copy that nobody took goes, with what was built in it
 
 def git(*words, at=".", ok=(0,), **env):
@@ -86,8 +88,11 @@ def held(home, key):
     break
   with file:
     file.truncate(0); file.write(key); file.flush()
+    if to.exists() and after.near(to): after.over([str(to)], False)  # of a run that was killed
     try: yield to
-    finally: os.utime(mark(to))
+    finally:
+      if after.near(to): after.over([str(to)], False)  # 21 daemons of tries served on for hours
+      os.utime(mark(to))
 
 def rest(home):
   """Takes away each copy that nobody took for hours."""
@@ -157,7 +162,7 @@ def built(to, env, main, landed):
       began = time.time()
       with open(main / ".git/land.lock", "a+") as file:  # no landing builds there meanwhile
         if landed.exists() and not (to / "target/release").exists(): fcntl.flock(file, fcntl.LOCK_SH); seeded(landed, to / "target", ("release",))
-      if code := subprocess.run(["nice", "-n", "10", "cargo", "build", "-q", "-j", "8", "--workspace", "--release"], cwd=to, env=env).returncode: sys.exit(code)  # as a landing builds it, since another choice of crates builds those from outside again
+      if code := runs(["nice", "-n", "10", "cargo", "build", "-q", "-j", "8", "--workspace", "--release"], to, env, BUILD).returncode: sys.exit(code)  # as a landing builds it, since another choice of crates builds those from outside again
       print(f"[furb was built in {time.time() - began:.0f} s]", file=sys.stderr, flush=True)
       new = shelf / f"{one.name}.new"; new.unlink(missing_ok=True)  # of a run that was killed
       parts.cloned(to / "target/release/furb", new); new.rename(one)
@@ -179,9 +184,26 @@ def readied(command, to):
     furb = str(built(to, env, main, landed))
   return env | {"FURB": furb, "FURB_BIN": furb, "FURB_ROOT": str(to)}
 
-def runs(command, at, env, **how):
+def bound(command, at):
+  """The seconds that a command may take, or None."""
+  heads = [(at / word).read_text() for word in command if word.endswith(".py") and (at / word).is_file()]
+  return None if any(re.search('(?m)^# when = "asked"', head) for head in heads) else MOST + BUILD * cargoes(command)
+
+def runs(command, at, env, most=0, **how):
+  """Runs a command and ends it with all that it started once it takes too long."""
   if not shutil.which(command[0], path=env.get("PATH")) and not (at / command[0]).exists(): sys.exit(f"{command[0]} is no program: say it as you would in the folder of the repository, such as python3 xtask/check/stories.py")
-  return subprocess.run(command, cwd=at, env=env, **how)
+  most = most or bound(command, at)
+  if most == MOST: env = env | {"FURB_MOST": f"{1 - most}", "PYTHONPATH": os.pathsep.join(filter(None, [str(pathlib.Path(after.__file__).with_name("stacks")), env.get("PYTHONPATH")]))}
+  run = subprocess.Popen(command, cwd=at, env=env, **how)
+  try:
+    said = run.communicate(timeout=most)
+    return subprocess.CompletedProcess(command, run.returncode, *said)
+  except subprocess.TimeoutExpired:
+    after.ends(run.pid); said = None, None
+    with contextlib.suppress(subprocess.TimeoutExpired): said = run.communicate(timeout=5)
+    why = f"FAULT too slow: it did not end in {most} s, so it was stopped with all that it started, at a load of {os.getloadavg()[0]:.0f}: {shlex.join(command)[:300]}"
+    if "stdout" not in how: print(why, file=sys.stderr, flush=True)
+    return subprocess.CompletedProcess(command, 124, f"{said[0] or ''}\n{why}", said[1] or "")
 
 def beside(commands, to):
   """Runs several commands at once on one copy, and tells what each said once it ended."""

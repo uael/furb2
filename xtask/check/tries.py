@@ -5,20 +5,20 @@ Each clone that stood beside the main folder was made since a check there broke 
 # requires-python = "==3.14.*"
 # [tool.furb.tries]
 # when = "change"
-# reads = [".agents/skills/testing/trial.py", "xtask/check/parts.py"]
+# reads = [".agents/skills/testing/trial.py", "xtask/check/parts.py", "xtask/check/after.py", "xtask/check/stacks"]
 # ///
-import os, pathlib, shutil, subprocess, sys, time
+import os, pathlib, re, shutil, subprocess, sys, time
 sys.dont_write_bytecode = True
 from concurrent.futures import ThreadPoolExecutor
 from kills import ROOT, TMP, goes, sweep
 
-PROGRAM, PARTS = ROOT / ".agents/skills/testing/trial.py", ROOT / "xtask/check/parts.py"
+PROGRAM, PARTS, AFTER = ROOT / ".agents/skills/testing/trial.py", ROOT / "xtask/check/parts.py", ROOT / "xtask/check/after.py"
 class Room:
   """A main folder with an open edit of its caller, one of another and a file that he took away."""
-  def __init__(self, folder, text, lines):
+  def __init__(self, folder, text, lines, after):
     self.at, self.program = folder / "furb", folder / ".agents/skills/testing/trial.py"  # beside xtask/check/, as in the repository
     for at in self.at, self.program.parent, folder / "xtask/check": at.mkdir(parents=True)
-    self.program.write_text(text); (folder / "xtask/check/parts.py").write_text(lines)
+    self.program.write_text(text); (folder / "xtask/check/parts.py").write_text(lines); (folder / "xtask/check/after.py").write_text(after); shutil.copytree(ROOT / "xtask/check/stacks", folder / "xtask/check/stacks")
     self.put(mine="one", other="one", gone="one", kept="one")
     self.git("init", "-q", "-b", "main"); self.git("add", "-A"); self.git("commit", "-q", "-m", "a", GIT_COMMITTER_DATE="2026-01-01T00:00:00")  # long before the draft, since git counts whole seconds
     self.put(mine="two", other="half a li"); (self.at / "gone").unlink()
@@ -105,6 +105,25 @@ def once(room):
   if (got := plays("crates")) != (0, "rust+new"): return f"a text of a crate is not built: {got}"
   room.git("checkout", "-q", "crates")
 
+def slow(room):
+  """A command that takes too long is stopped with all that it started and says where it stood, one that a person asked for by its head is not, and a daemon that a command left in the copy ends with it."""
+  room.program.write_text(re.sub("(?m)^MOST, BUILD = [0-9, ]+", "MOST, BUILD = 3, 6", room.program.read_text()))
+  late, waits = room.at.parent / "late", "import subprocess, sys, time\ndef waits_here(): time.sleep(float(sys.argv[2]))\nwith open(sys.argv[1], 'w') as file: file.write(str(subprocess.Popen(['sleep', '600'], stdin=-3, stdout=-3, stderr=-3, cwd=None if sys.argv[3:] else '/', start_new_session=bool(sys.argv[3:])).pid))\nwaits_here()\n"
+  def lives():
+    until = time.monotonic() + 10  # who is ended is gone a moment later
+    while (one := subprocess.run(["ps", "-o", "stat=", "-p", late.read_text()], capture_output=True, text=True).stdout.strip()[:1] not in ("", "Z")) and time.monotonic() < until: time.sleep(0.05)
+    if one: os.kill(int(late.read_text()), 9)
+    return one
+  room.put(mine=waits); (room.at / "asked.py").write_text(f'# when = "asked"\n{waits}')
+  code, _, wrong = room.tries("mine", "--", "python3", "mine", str(late), "600")
+  if code != 124 or "did not end in 3 s" not in wrong: return f"a command that takes too long goes on, or nobody is told: {code} {wrong}"
+  if "in waits_here" not in wrong: return f"nothing says where a slow command stood: {wrong}"
+  if lives(): return "what a slow command started lives on"
+  if (got := room.tries("mine", "--", "python3", "mine", str(late), "0", "apart"))[0]: return f"a command that leaves a daemon: {got}"
+  if lives(): return "a daemon that a command left in the copy lives on"
+  if (got := room.tries("asked.py", "--", "python3", "asked.py", str(late), "4", "apart"))[0]: return f"a check that takes long by its head is stopped: {got}"
+  (room.at / "asked.py").unlink(); room.put(mine="two")
+
 def judged(laws, room):
   """The first of these laws that does not hold."""
   before = room.git("status", "--porcelain")
@@ -130,12 +149,17 @@ PLANTS = [  # what is broken in the program, the law that sees it, and the part 
   ("one Rust is built twice", once, "fcntl.flock(mine, fcntl.LOCK_EX)", "pass"),
   ("a planted fault in the Rust", once, ' + git("diff", "HEAD", "--", *parts.RUST, at=to)', ""),
   ("a text of a crate", once, '"crates/*.sql", ', ""),
+  ("goes on, or nobody is told", slow, "MOST + BUILD * cargoes(command)", "MOST + BUILD"),
+  ("nothing says where", slow, "if most == MOST: env", "if []: env"),
+  ("what a slow command started", slow, "after.ends(run.pid)", "run.kill()"),
+  ("a daemon that a command left", slow, "if after.near(to): after.over([str(to)], False)  # 21", "if []: pass  # 21"),
+  ("a check that takes long by its head", slow, "return None if any(", "return MOST if any("),
   ("a copy that rests", pair, "< RESTS: continue", "< RESTS or True: continue"),
 ]
 
 def main():
-  folder, right = TMP / f"furb-tries/{os.getpid()}", [PROGRAM.read_text(), PARTS.read_text()]
-  plays = [(laws, right) for laws in (files, lines, draft, pair, ends, once)]
+  folder, right = TMP / f"furb-tries/{os.getpid()}", [one.read_text() for one in (PROGRAM, PARTS, AFTER)]
+  plays = [(laws, right) for laws in (files, lines, draft, pair, ends, once, slow)]
   sound = len(plays)
   for law, laws, old, new in PLANTS:
     if (many := sum(text.count(old) for text in right)) != 1: sys.exit(f"the fault for {law!r} finds its place {many} times")

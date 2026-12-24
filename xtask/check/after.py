@@ -23,18 +23,47 @@ def works(pid):
 
 LIB = ctypes.CDLL("/usr/lib/libproc.dylib") if sys.platform == "darwin" else None
 
-def lives(folders):
-  """The daemons and the supervisors of these folders, with all that they started, and what works in one with no terminal: a command can outlive both, and names neither."""
-  names = "|".join(re.escape(name) for folder in folders for name in {folder, os.path.realpath(folder)})
+def near(folder):
+  """Whether a process works in this folder or runs a program of it, in some milliseconds and with no `ps`."""
+  top, held = os.path.realpath(folder) + "/", (ctypes.c_int * 65536)()
+  every = held[:LIB.proc_listallpids(held, ctypes.sizeof(held))] if LIB else [int(name) for name in os.listdir("/proc") if name.isdigit()]
+  return any((works(pid) + "/").startswith(top) or program(pid).startswith(top) for pid in every)
+
+def program(pid):
+  """The file of its program."""
+  if not LIB:
+    try: return os.readlink(f"/proc/{pid}/exe")
+    except OSError: return ""
+  path = ctypes.create_string_buffer(4096)
+  return path.value.decode(errors="replace") if LIB.proc_pidpath(pid, path, 4096) > 0 else ""
+
+def listed():
+  """Each process: its number, that of its parent, its terminal and its command."""
   said = subprocess.run(["ps", "-axo", "pid=,ppid=,tty=,command="], stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace").stdout.splitlines()
-  rows = [row for line in said if len(row := line.split(None, 3)) == 4]
-  those = {int(row[0]) for row in rows if re.search(f" (serve|keep) (\\S+ )?({names})(/|$)", row[3]) or row[1] == "1" and re.search(f" ({names})(/|\\s|$)", row[3])}  # one that lost its parent and names the folder is of the check too
-  those |= {int(row[0]) for row in rows if row[2] in ("??", "?") and re.match(f"({names})(/|$)", works(int(row[0])))}
+  return [row for line in said if len(row := line.split(None, 3)) == 4]
+
+def below(rows, those):
+  """These processes, with all that they started and that still has them above it."""
   found = set()
   while those:
     found |= those
     those = {int(row[0]) for row in rows if int(row[1]) in found} - found
   return found
+
+def lives(folders):
+  """The daemons and the supervisors of these folders, with all that they started, and what works in one with no terminal: a command can outlive both, and names neither."""
+  names, rows = "|".join(re.escape(name) for folder in folders for name in {folder, os.path.realpath(folder)}), listed()
+  those = {int(row[0]) for row in rows if re.search(f" (serve|keep) (\\S+ )?({names})(/|$)", row[3]) or row[1] == "1" and re.search(f"(^| )({names})(/|\\s|$)", row[3])}  # one that lost its parent and names the folder is of the check too
+  those |= {int(row[0]) for row in rows if row[2] in ("??", "?") and re.match(f"({names})(/|$)", works(int(row[0])))}
+  return below(rows, those)
+
+def ends(pid):
+  """Ends a command that took too long, with all that it started."""
+  with open(TURN, "a") as turn:
+    fcntl.flock(turn, fcntl.LOCK_EX)
+    for one in below(listed(), {pid}):
+      try: os.kill(one, signal.SIGKILL)
+      except OSError: pass
 
 def over(folders, whole):
   """Ends what works in these folders, and takes them away when they are to go whole."""
