@@ -7,10 +7,10 @@ No name is searched for but those of these folders, so nothing of a person and o
 # /// script
 # [tool.furb]  # no check: xtask/check/kills.py starts it
 # ///
-import ctypes, fcntl, re, os, shutil, signal, subprocess, sys, time
+import ctypes, fcntl, re, os, select, shutil, signal, subprocess, sys, time
 
 LOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../.tmp/after.log")
-TURN = f"/tmp/furb-after-{os.getuid()}.lock"  # one look at a time on this machine: 24 side by side made each `ps` take 20 to 34 s
+TURN = f"/tmp/furb-look-{os.getuid()}.lock"  # one look at a time on this machine, since many side by side slow each other
 MOST = 60  # seconds for what a stopped check left
 
 def works(pid):
@@ -51,8 +51,24 @@ def program(pid):
   path = ctypes.create_string_buffer(4096)
   return path.value.decode(errors="replace") if LIB.proc_pidpath(pid, path, 4096) > 0 else ""
 
+class About(ctypes.Structure):
+  """proc_bsdinfo of <sys/proc_info.h>."""
+  _fields_ = [("head", ctypes.c_uint32 * 4), ("parent", ctypes.c_uint32), ("ids", ctypes.c_uint32 * 7), ("names", ctypes.c_char * 48), ("group", ctypes.c_uint32 * 3), ("terminal", ctypes.c_int32), ("rest", ctypes.c_uint32 * 2), ("began", ctypes.c_uint64 * 2)]
+
+def words(pid, room=ctypes.create_string_buffer(1 << 20)):
+  """The command of a process on macOS, as `ps` writes it, and nothing of its environment."""
+  size = ctypes.c_size_t(len(room))
+  if ctypes.CDLL(None).sysctl((ctypes.c_int * 3)(1, 49, pid), 3, room, ctypes.byref(size), None, ctypes.c_size_t(0)) or size.value < 4: return ""  # KERN_PROCARGS2 of <sys/sysctl.h>: how many words, the file of the program, zeros, then the words
+  said = ctypes.string_at(room, size.value)
+  return b" ".join(said[4:].partition(b"\0")[2].lstrip(b"\0").split(b"\0")[:int.from_bytes(said[:4], sys.byteorder)]).decode(errors="replace")
+
 def listed():
-  """Each process: its number, that of its parent, its terminal and its command."""
+  """Each process: its number, that of its parent, its terminal and its command. macOS is asked with no `ps`, which took seconds on a busy machine: 280 of these programs stood behind each other for it, and what the checks had left ran on for 13 minutes."""
+  if LIB:
+    one, rows = About(), []
+    for pid in pids():
+      if LIB.proc_pidinfo(pid, 3, ctypes.c_uint64(0), ctypes.byref(one), ctypes.sizeof(one)) > 0: rows.append([str(pid), str(one.parent), "??" if one.terminal == -1 else "tty", words(pid)])
+    return rows
   said = subprocess.run(["ps", "-axo", "pid=,ppid=,tty=,command="], stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace").stdout.splitlines()
   return [row for line in said if len(row := line.split(None, 3)) == 4]
 
@@ -81,10 +97,11 @@ def ends(pid):
 
 def over(folders, whole):
   """Ends what works in these folders, and takes them away when they are to go whole."""
-  every, pause, end = folders, 0.05, time.monotonic() + MOST
+  every, pause, end = folders, 0.05, None
   while folders:
     with open(TURN, "a") as turn:
       fcntl.flock(turn, fcntl.LOCK_EX)
+      end = end or time.monotonic() + MOST  # from its first look on: one that waited a minute for that gave up after it, and what it had left stayed
       for pid in (those := lives(folders)):
         try: os.kill(pid, signal.SIGKILL)
         except OSError: pass
@@ -98,7 +115,18 @@ def over(folders, whole):
   for folder in () if whole else every:
     if os.path.exists(f"{folder}/.of"): os.utime(f"{folder}/.of")  # aired() of xtask/check/kills.py takes it away an hour from now
 
+def told():
+  """Each line of who began this, until he ends. A copy of him, as one of a `Pool`, can hold the pipe open after him: one waited so for seven hours, and with it the daemons of its check."""
+  said, parent = b"", os.getppid()
+  while True:
+    gone = os.getppid() != parent  # asked first, so what he wrote last is read
+    if select.select([0], [], [], 0 if gone else 2)[0]:
+      if not (more := os.read(0, 1 << 16)): break
+      said += more
+    elif gone: break
+  return said.decode()
+
 if __name__ == "__main__":
-  *folders, last = [*sys.stdin.read().splitlines()] or [""]
+  *folders, last = [*told().splitlines()] or [""]
   if last != "well": folders.append(last)
   over([folder for folder in folders if folder], last != "well")

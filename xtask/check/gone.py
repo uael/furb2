@@ -27,19 +27,25 @@ LATE = """import os, pathlib, subprocess, sys, time
 sys.path.insert(0, sys.argv[1]); import kills
 folder = pathlib.Path(sys.argv[2])
 if sys.argv[3] == "once": kills.ROOT = folder.parent / "tree"
-kills.goes(folder); (folder / "locked/in").mkdir(parents=True); (folder / "first").touch(); (folder / "locked").chmod(0)
+kills.goes(folder); copy = os.fork()  # it holds what this one had open, as a worker of a Pool does
+if not copy: time.sleep(600); os._exit(0)
+(folder / "locked/in").mkdir(parents=True); (folder / "first").touch(); (folder / "locked").chmod(0)
 subprocess.Popen(["sh", "-c", 'while [ -e "$INTO/first" ]; do sleep .05; done; chmod 700 "$INTO/locked"'], cwd="/", env={**os.environ, "INTO": str(folder)}, start_new_session=True)
 one = subprocess.Popen(["sh", "-c", "sleep 602; :", str(folder / "clone")], cwd="/", start_new_session=True)
-print("up", one.pid, flush=True); time.sleep(600)"""
+print("up", one.pid, copy, flush=True); time.sleep(600)"""
 
 def late(base):
   """What is wrong with the end of a check whose folder does not go at the first try."""
   text, again = (ROOT / "xtask/check/after.py").read_text(), "folders = [folder for folder in folders if whole and os.path.exists(folder)]"
   if text.count(again) != 1: return "the place of the planted after.py is gone"
   (base / "tree/xtask/check").mkdir(parents=True); (base / "tree/xtask/check/after.py").write_text(text.replace(again, "folders = []"))
-  runs, pids = {name: subprocess.Popen([sys.executable, "-B", "-c", LATE, str(ROOT / "xtask/check"), str(base / name), name], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True) for name in ("again", "once")}, {}
+  way = os.environ["PATH"]
+  if sys.platform == "darwin":  # there no `ps` is asked, which takes seconds on a busy machine and held up all that waited to end what is left. This one says nothing
+    (base / "bin").mkdir(); (base / "bin/ps").write_text("#!/bin/sh\n"); (base / "bin/ps").chmod(0o755); way = f"{base}/bin:{way}"
+  runs, pids = {name: subprocess.Popen([sys.executable, "-B", "-c", LATE, str(ROOT / "xtask/check"), str(base / name), name], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True, env={**os.environ, "PATH": way}) for name in ("again", "once")}, {}
+  copies = {}
   try:
-    for name, one in runs.items(): pids[name] = int(one.stdout.readline().split()[1]); one.kill(); one.wait()
+    for name, one in runs.items(): pids[name], copies[name] = map(int, one.stdout.readline().split()[1:]); one.kill(); one.wait()
     until = time.monotonic() + 30
     while (base / "again").exists() or (base / "once/first").exists():
       if time.monotonic() > until: return f"30 s after a check was killed its folder stands: {[one.name for one in (base / 'again').glob('*')]}"
@@ -47,8 +53,9 @@ def late(base):
     if subprocess.run(["ps", "-p", str(pids["again"])], stdout=subprocess.DEVNULL).returncode == 0: return "what works elsewhere and names the folder of a killed check lives on"
     if not (base / "once").exists(): return "the control is not seen: an after.py that tries once took the folder away too"
   finally:
+    subprocess.run(["kill", "-9", *map(str, copies.values())], stderr=subprocess.DEVNULL)
     for name in pids: (base / name / "locked").exists() and (base / name / "locked").chmod(0o700); over([str(base / name)], True)
-    over([str(base / "tree")], True)
+    over([str(base / "tree"), str(base / "bin")], True)
 
 def main():
   base, wrong = TMP / f"furb-gone/{os.getpid()}", []
