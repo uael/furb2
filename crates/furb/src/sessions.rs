@@ -1,10 +1,13 @@
 //! sessions: which sessions stand on this machine, and which of them a person means. Each folder has one of its own, and `furb run`
 //! and `furb sessions new` make one more, so a word that names none goes to the one of the folder, and never in silence past those that run beside it.
 use crate::{Here, talk::note};
+use compio::{runtime::Runtime, time::{sleep, timeout}};
 use furb_log::Log;
-use furb_machine::{Fault, Result, files::{self, Places}, now};
+use furb_machine::{Fault, Result, files::{self, Places}, held, now};
 use furb_protocol::{MAIN, Site, key, talk};
-use std::{cmp::Reverse, env, ffi::OsString, fmt::Write as _, fs, io::ErrorKind, os::unix::{ffi::OsStringExt as _, fs::MetadataExt as _, net::UnixStream}, path::{Path, PathBuf}, time::UNIX_EPOCH};
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value, json};
+use std::{cmp::Reverse, env, ffi::OsString, fmt::Write as _, fs, io::ErrorKind, os::unix::{ffi::OsStringExt as _, fs::MetadataExt as _, net::UnixStream}, path::{Path, PathBuf}, time::{Duration, UNIX_EPOCH}};
 
 /// The file of a session that names its folder.
 const FOLDER: &str = "folder";
@@ -12,14 +15,57 @@ const FOLDER: &str = "folder";
 const MARK: &str = "mark";
 /// The file of a session that stands beside the first one of its folder and stays. Without it that one is of a run, and ends with it.
 const STAYS: &str = "stays";
+/// The file of a session that holds the name that somebody gave it. Who changes it holds the lock of `LABEL_LOCK` from before he reads it.
+const LABEL: &str = "label.json";
+const LABEL_LOCK: &str = "label.lock";
+/// So many signs at most has the name of a session.
+const LONGEST: usize = 80;
+/// So long at most a new name waits for another one that is being written.
+const TURN: Duration = Duration::from_secs(10);
+
+/// Who gave a session its name.
+#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum By {
+  Person,
+  Model,
+}
+
+/// What stands in `LABEL`. A newer furb can keep more there, which stays.
+#[derive(Serialize, Deserialize)]
+struct Label {
+  name: String,
+  named: By,
+  /// Its older names, the oldest first. Each one still finds the session.
+  #[serde(default)]
+  was: Vec<String>,
+  #[serde(flatten)]
+  more: Map<String, Value>,
+}
 
 struct One {
-  name: String,
+  /// The name of its folder below `sessions`, which never changes.
+  id: String,
+  label: Option<Label>,
   folder: Option<PathBuf>,
   runs: bool,
   at: f64,
   /// What a person said there first.
   first: String,
+}
+
+impl One {
+  /// The name that somebody gave it, or else the first words that a person said there.
+  fn name(&self) -> String {
+    self.label.as_ref().map_or_else(|| self.first.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(LONGEST).collect(), |label| label.name.clone())
+  }
+}
+
+/// The sessions of this machine, those that run first and then the latest.
+struct All {
+  rows: Vec<One>,
+  /// Each session of which something cannot be read, by its id, and why.
+  wrong: Vec<(String, String)>,
 }
 
 fn ago(at: f64) -> String {
@@ -144,80 +190,160 @@ pub(crate) fn take(word: &str) -> Result<String> {
   let one = one(word, &all, &here.places())?;
   let places = here.places();
   if let Some(old) = one.folder.as_ref().filter(|old| old.exists()) {
-    return Err(Fault(format!("the folder of {} still stands: {}", one.name, places.short(old))));
+    return Err(Fault(format!("the folder of {} still stands: {}", one.id, places.short(old))));
   }
   if here.site.session.join(MAIN).exists() {
     // The session of a folder that moved takes along those beside it.
     here = here.made()?;
-    if place(&here.site.session.with_file_name(&one.name)).as_ref() == Some(&here.site.folder) {
-      return Ok(format!("{} goes on in {}", one.name, places.short(&here.site.folder)));
+    if place(&here.site.session.with_file_name(&one.id)).as_ref() == Some(&here.site.folder) {
+      return Ok(format!("{} goes on in {}", one.id, places.short(&here.site.folder)));
     }
     return Err(Fault(format!("{} has a session of its own already, {}", places.short(&here.site.folder), here.site.session.file_name().unwrap_or_default().display())));
   }
-  here.site.session.set_file_name(&one.name);
+  here.site.session.set_file_name(&one.id);
   follow(&here)?;
-  Ok(format!("{} goes on in {}", one.name, places.short(&here.site.folder)))
+  Ok(format!("{} goes on in {}", one.id, places.short(&here.site.folder)))
 }
 
-/// Every session that has a log, those that run first and then the latest.
-fn all(home: &Path) -> Vec<One> {
-  let mut all: Vec<One> = fs::read_dir(home.join("sessions")).into_iter().flatten().flatten().filter_map(|one| {
-    let (at, first) = Log::glance(&one.path().join(MAIN).join("log")).ok()?;
-    let folder = fs::read_to_string(one.path().join(FOLDER)).ok().map(PathBuf::from);
-    Some(One { name: one.file_name().to_string_lossy().into_owned(), folder, runs: UnixStream::connect(one.path().join("socket")).is_ok(), at, first })
-  }).collect();
-  all.sort_by_key(|one| (!one.runs, Reverse(one.at.to_bits())));
-  all
+/// The name that somebody gave the session in this folder, or nothing.
+fn label(session: &Path) -> Result<Option<Label>> {
+  let path = session.join(LABEL);
+  let text = match fs::read(&path) {
+    Err(why) if why.kind() == ErrorKind::NotFound => return Ok(None),
+    text => text.map_err(Fault::at(&path))?,
+  };
+  serde_json::from_slice(&text).map(Some).map_err(Fault::at(&path))
+}
+
+/// Give a session another name, and nothing, or why it keeps the one that it has. A name of a model takes no place of one that a person gave.
+fn renamed(session: &Path, name: &str, by: By) -> Result<Option<String>> {
+  let name = name.trim();
+  if name.is_empty() || name.chars().count() > LONGEST || name.chars().any(char::is_control) {
+    return Err(Fault(format!("a name is one line of 1 to {LONGEST} signs, and not {name:?}")));
+  }
+  let (path, turn) = (session.join(LABEL), session.join(LABEL_LOCK));
+  let free = async {
+    loop {
+      if let Some(lock) = held(&turn).transpose() {
+        return lock;
+      }
+      sleep(Duration::from_millis(5)).await;
+    }
+  };
+  let late = |_| Fault(format!("another furb has been changing this name for {} s: {}", TURN.as_secs(), turn.display()));
+  let _lock = Runtime::new().map_err(Fault::at(&turn))?.block_on(timeout(TURN, free)).map_err(late)?.map_err(Fault::at(&turn))?;
+  let new = match label(session)? {
+    Some(old) if by == By::Model && old.named == By::Person => return Ok(Some(format!("a person named it {}", old.name))),
+    Some(old) if old.name == name && old.named == by => return Ok(None),
+    Some(Label { name: old, mut was, more, .. }) => {
+      was.push(old);
+      was.retain(|one| one != name);
+      Label { name: name.to_owned(), named: by, was, more }
+    }
+    None => Label { name: name.to_owned(), named: by, was: Vec::new(), more: Map::new() },
+  };
+  files::replace(&path, &serde_json::to_vec(&new)?).map_err(Fault::at(&path))?;
+  Ok(None)
+}
+
+/// Give the session that `word` means another name. It needs no daemon and starts none.
+pub(crate) fn rename(word: &str, name: &str, by: By, json: bool) -> Result<String> {
+  let here = Here::find(Path::new("/"), None)?;
+  let all = all(&here.shipped.home);
+  let id = &one(word, &all, &here.places())?.id;
+  let kept = renamed(&here.shipped.home.join("sessions").join(id), name, by)?;
+  Ok(match (kept, json) {
+    (None, true) => json!({"id": id, "did": true}).to_string(),
+    (Some(why), true) => json!({"id": id, "did": false, "why": why}).to_string(),
+    (None, false) => format!("{id} has the name {}", name.trim()),
+    (Some(why), false) => format!("{id} keeps its name, since {why}"),
+  })
+}
+
+fn all(home: &Path) -> All {
+  let (mut rows, mut wrong) = (Vec::new(), Vec::new());
+  for at in fs::read_dir(home.join("sessions")).into_iter().flatten().flatten().map(|one| one.path()) {
+    let (id, log) = (at.file_name().unwrap_or_default().to_string_lossy().into_owned(), at.join(MAIN).join("log"));
+    if !log.exists() {
+      continue; // It is only being made.
+    }
+    let label = label(&at).unwrap_or_else(|why| {
+      wrong.push((id.clone(), why.0));
+      None
+    });
+    match Log::glance(&log) {
+      Ok((last, first)) => {
+        let folder = fs::read_to_string(at.join(FOLDER)).ok().map(PathBuf::from);
+        rows.push(One { id, label, folder, runs: UnixStream::connect(at.join("socket")).is_ok(), at: last, first });
+      }
+      Err(why) => wrong.push((id, why.0)),
+    }
+  }
+  rows.sort_by_key(|one| (!one.runs, Reverse(one.at.to_bits())));
+  All { rows, wrong }
 }
 
 fn told(all: &[&One], places: &Places) -> String {
   let mut told = String::new();
-  let wide = all.iter().map(|one| one.name.len()).max().unwrap_or(0);
+  let wide = all.iter().map(|one| one.id.len()).max().unwrap_or(0);
   for one in all {
     let folder = one.folder.as_ref().map_or_else(|| "a folder that it does not name".to_owned(), |folder| places.short(folder));
-    let first: String = one.first.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
-    let _written = writeln!(told, "{:wide$}  {}  {:>7} ago  {folder}  {first}", one.name, if one.runs { "runs" } else { "ends" }, ago(one.at));
+    let _written = writeln!(told, "{:wide$}  {}  {:>7} ago  {folder}  {}", one.id, if one.runs { "runs" } else { "ends" }, ago(one.at), one.name());
   }
   told.trim_end().to_owned()
 }
 
-/// Each session of this machine as a text.
-pub(crate) fn list() -> Result<String> {
+/// Each session of this machine as a text, or as one object of JSON. What cannot be read of one is told, since a session that is left out seems to be lost.
+pub(crate) fn list(json: bool) -> Result<String> {
   let here = Here::find(Path::new("/"), None)?;
-  let all = all(&here.shipped.home);
-  Ok(if all.is_empty() { "no session stands here yet: furb begins one in the folder where it runs".to_owned() } else { told(&all.iter().collect::<Vec<_>>(), &here.places()) })
+  let All { rows, wrong } = all(&here.shipped.home);
+  if json {
+    let named = |one: &One| one.label.as_ref().map_or(json!("words"), |label| json!(label.named));
+    let rows: Vec<Value> = rows.iter().map(|one| json!({"id": one.id, "name": one.name(), "named": named(one), "folder": one.folder})).collect();
+    return Ok(json!({"sessions": rows, "wrong": wrong}).to_string());
+  }
+  if rows.is_empty() && wrong.is_empty() {
+    return Ok("no session stands here yet: furb begins one in the folder where it runs".to_owned());
+  }
+  let wrong = wrong.iter().map(|(id, why)| format!("{id}  cannot be read whole: {why}"));
+  Ok([told(&rows.iter().collect::<Vec<_>>(), &here.places())].into_iter().filter(|told| !told.is_empty()).chain(wrong).collect::<Vec<_>>().join("\n"))
 }
 
-fn one<'a>(word: &str, all: &'a [One], places: &Places) -> Result<&'a One> {
-  let begins = |one: &&One| one.name.starts_with(word) || one.name.split_once('-').is_some_and(|(_, once)| once.starts_with(word));
-  let mut fits: Vec<&One> = all.iter().filter(|one| !word.is_empty() && begins(one)).collect();
-  if let Some(whole) = fits.iter().find(|one| one.name == word) {
-    fits = vec![whole];
+/// The session that a word means. An id goes before a name, and a name of now before an older one of another session.
+fn one<'a>(word: &str, all: &'a All, places: &Places) -> Result<&'a One> {
+  let ways: [&dyn Fn(&One) -> bool; 4] = [
+    &|one| one.id == word,
+    &|one| !word.is_empty() && (one.id.starts_with(word) || one.id.split_once('-').is_some_and(|(_, once)| once.starts_with(word))),
+    &|one| one.label.as_ref().is_some_and(|label| label.name == word),
+    &|one| one.label.as_ref().is_some_and(|label| label.was.iter().any(|old| old == word)),
+  ];
+  for way in ways {
+    match all.rows.iter().filter(|one| way(one)).collect::<Vec<_>>().as_slice() {
+      [] => {}
+      [one] => return Ok(one),
+      fits => return Err(Fault(format!("{word} means more than one session:\n{}", told(fits, places)))),
+    }
   }
-  match fits.as_slice() {
-    [one] => Ok(one),
-    [] => Err(Fault(format!("no session has the name {word}. These stand here:\n{}", list()?))),
-    _ => Err(Fault(format!("{word} means more than one session:\n{}", told(&fits, places)))),
-  }
+  Err(Fault(format!("no session has the name {word}. These stand here:\n{}", list(false)?)))
 }
 
-/// The session that a name means, from any folder: its whole name, how it begins, or the id that `furb run` gave it.
+/// The session that a name means, from any folder: its id, how that begins, the id that `furb run` gave it, or a name that it has or had.
 pub(crate) fn named(word: &str) -> Result<Here> {
   let here = Here::find(Path::new("/"), None)?;
   let all = all(&here.shipped.home);
-  let One { name, folder, .. } = one(word, &all, &here.places())?;
+  let One { id, folder, .. } = one(word, &all, &here.places())?;
   match folder {
-    Some(folder) if folder.exists() => Here::new(folder, name.split_once('-').map(|(_, once)| once)),
-    Some(folder) => Err(Fault(format!("the folder of {name} is gone: {}. When it stands elsewhere, `furb move {name}` there goes on with it", here.places().short(folder)))),
-    None => Err(Fault(format!("{name} does not say for which folder it stands, so an older furb made it"))),
+    Some(folder) if folder.exists() => Here::new(folder, id.split_once('-').map(|(_, once)| once)),
+    Some(folder) => Err(Fault(format!("the folder of {id} is gone: {}. When it stands elsewhere, `furb move {id}` there goes on with it", here.places().short(folder)))),
+    None => Err(Fault(format!("{id} does not say for which folder it stands, so an older furb made it"))),
   }
 }
 
 /// The session of the folder where a person stands. When others run in this folder he hears of them, and none begins beside them unasked.
 pub(crate) fn meant() -> Result<Here> {
   let here = Here::find(Path::new("."), None)?;
-  let (ours, all) = (here.site.session.file_name().unwrap_or_default().to_string_lossy(), all(&here.shipped.home));
-  let beside: Vec<&One> = all.iter().filter(|one| one.runs && one.name != ours && one.name.starts_with(&*ours)).collect();
+  let (ours, all) = (here.site.session.file_name().unwrap_or_default().to_string_lossy(), all(&here.shipped.home).rows);
+  let beside: Vec<&One> = all.iter().filter(|one| one.runs && one.id != ours && one.id.starts_with(&*ours)).collect();
   let (begun, place, list) = (here.site.session.join(MAIN).exists(), here.site.folder.display(), told(&beside, &here.places()));
   match (begun, beside.as_slice()) {
     (true, []) => {}
@@ -229,7 +355,7 @@ pub(crate) fn meant() -> Result<Here> {
         note(&format!("a session of a folder with the same name lost its place. `furb move <session>` in the folder where it stands now goes on with it:\n{}", told(&gone, &here.places())))?;
       }
     }
-    (false, [one, ..]) => return Err(Fault(format!("{place} has no session of its own, and these run there:\n{list}\nReach one with furb --in {} say <text>, or begin one of the folder with furb", one.name))),
+    (false, [one, ..]) => return Err(Fault(format!("{place} has no session of its own, and these run there:\n{list}\nReach one with furb --in {} say <text>, or begin one of the folder with furb", one.id))),
   }
   Here::new(Path::new("."), None)
 }

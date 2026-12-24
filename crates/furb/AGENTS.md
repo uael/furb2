@@ -6,6 +6,7 @@ Load the skill `rust` before you change a line here. Who may do what and how a m
 - **Which session a word reaches hangs on `HOME` too**, and not on `FURB_HOME` alone. `FURB_HOME` also moves `furb.toml`, so it is no way to write `HOME`. Words that another program shall run, as in a pane, carry each of these variables, with absolute folders.
 - **`env::current_exe` keeps a link on macOS alone.** On Linux it reads `/proc/self/exe`, which names the file behind the link. A program that must follow a landing through `target/ready` needs the path by which it was started.
 - **What a person reads leaves by `tell` of `talk.rs`**: a terminal gets `~` for the home, and a pipe the whole path, since a shell opens no `~` inside of quotes (90, against a shorter path at each place that builds a text, 45: each new fault forgets it). An answer on stdout stays as the agent wrote it, also on a terminal, since people copy code from there (75, against shortening it too, 60). What the daemon says in the room stands whole in the log, and each client shortens it where it draws it. `xtask/check/usage.py` plays both ends.
+- **An open window starts the daemon again within 50 ms of its end**, by `join` of site.rs, and with the program that it runs itself. So what must hold after an end, such as which build comes or that none shall come, stands in the folder of the session before the end, and is looked at once more after it. A step between the end and the next start loses that race.
 
 ## The list of sessions: what is asked and what comes back
 
@@ -33,7 +34,6 @@ A word means an id first, then the start of one, then a name. The acts take one 
 
 | Act | What it does |
 |---|---|
-| `rename <id> <name>` | Its name from now on. With `--made` it is one of a model, which never takes the place of one that a person gave: it compares and writes under one lock |
 | `pin`, `group <name>`, `archive`, each with `--off` | Writes the choice, or takes it back. An archived one ends first |
 | `pause`, `resume` | No model is asked for any of its agents, or again. An ended or silent one is refused with that word |
 | `end` | Writes `ended` with who and when, then ends its daemon. With work under way it is refused with `ends`, and `--stop` stops that first, by a mark at each open job and a wait for its end, so also in a silent one. A window that is open reads who ended it and starts nothing. A first opening, a `furb say` or a press on its row takes the mark away and brings back all that it knew |

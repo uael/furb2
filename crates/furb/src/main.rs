@@ -259,7 +259,7 @@ impl At<'_> {
 #[derive(Parser)]
 #[command(name = "furb", override_usage = "furb [--in <SESSION>] [--agent <AGENT>]\n       furb <MACHINE>:<FOLDER> [--agent <AGENT>]\n       furb [--in <SESSION>] <COMMAND>")]
 struct Cli {
-  /// The session that the command means, from any folder: its name, how that begins, or the id that `furb run` told
+  /// The session that the command means, from any folder: its id, how that begins, or the name that `furb sessions rename` gave it
   #[arg(long = "in", value_name = "SESSION")]
   at: Option<String>,
   /// The agent on whose work the window opens, as one more window of the same session
@@ -318,9 +318,12 @@ enum Alone {
     #[command(flatten)]
     words: Words,
   },
-  /// List the sessions of this machine. `furb --in <session> [<command>]` reaches one by its name, from any folder
+  /// List the sessions of this machine. `furb --in <session> [<command>]` reaches one by its id or its name, from any folder
   #[command(after_help = "Example: furb sessions")]
   Sessions {
+    /// Print JSON, for a program
+    #[arg(long, global = true)]
+    json: bool,
     #[command(subcommand)]
     act: Option<Act>,
   },
@@ -362,6 +365,17 @@ enum Act {
   /// Begin one more session in a folder, or with no folder one that works in a place of its own, and print its name
   #[command(after_help = "Example: furb --in $(furb sessions new .)")]
   New { folder: Option<PathBuf> },
+  /// Give a session another name. The older one still finds it
+  #[command(after_help = "Example: furb sessions rename 0123456789ab \"red door\"")]
+  Rename {
+    /// The name is of a model, so it takes no place of one that a person gave
+    #[arg(long)]
+    made: bool,
+    /// The session: its id, how that begins, or a name that it has or had
+    session: String,
+    /// Its name from now on
+    name: String,
+  },
 }
 
 /// The words with which that build would serve the session.
@@ -482,8 +496,15 @@ impl Alone {
   fn call(self) -> Result<()> {
     match self {
       Self::Run { model, words } => talk::run(model.as_deref(), &words.task("run")?),
-      Self::Sessions { act: None } => print(&sessions::list()?),
-      Self::Sessions { act: Some(Act::New { folder }) } => print(&sessions::begin(folder.as_deref())?),
+      Self::Sessions { json, act: None } => print(&sessions::list(json)?),
+      Self::Sessions { json, act: Some(Act::New { folder }) } => {
+        let id = sessions::begin(folder.as_deref())?;
+        print(&if json { json!({"id": id, "did": true}).to_string() } else { id })
+      }
+      Self::Sessions { json, act: Some(Act::Rename { made, session, name }) } => {
+        let by = if made { sessions::By::Model } else { sessions::By::Person };
+        print(&sessions::rename(&session, &name, by, json)?)
+      }
       Self::Move { session } => print(&sessions::take(&session)?),
       Self::Serve(Served { folder, run }) => serve(&Here::new(&folder, run.as_deref())?, Comes::Itself),
       Self::Try { at, serve: Serve::Serve(Served { folder, run }) } => serve(&Here::new(&folder, run.as_deref())?, Comes::Trial(&at)),
