@@ -18,9 +18,6 @@ foldhash = { workspace = true }
 compio = { workspace = true }
 nucleo-matcher = { workspace = true }
 futures-util = { workspace = true, default-features = false, features = ["std", "async-await-macro"] }
-rustix = { workspace = true, features = ["time"] }
+rustix = { workspace = true, features = ["net", "time"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
-
-[dev-dependencies]
-rustix = { workspace = true, features = ["net"] }

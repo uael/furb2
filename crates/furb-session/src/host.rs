@@ -52,8 +52,8 @@ const PAST: usize = 1 << 20;
 const LABEL: usize = 60;
 /// Each key of furb begins with one of these words, and one of an agent with its name.
 const WORDS: [&str; 6] = ["ask", "clear", "done", "named", "stop", "wrote"];
-/// So many bytes on their way to a client that does not read them now.
-const ROOM: usize = 1 << 18;
+/// So many bytes on their way to a client that does not read them now: a whole first page, with its frame.
+const ROOM: usize = PAST + (PAST >> 3);
 /// For so many programs of kits a client can wait at once.
 const SHOWS: usize = 8;
 
