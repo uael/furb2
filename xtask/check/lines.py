@@ -7,7 +7,7 @@ import pathlib, re, subprocess
 
 WIDE = 140
 ALLOWED = {"Rust": 12_000, "Python": 8_000}  # the owner alone moves these, 20,000 for both. Each has its own, so what goes from one language into the other is no cut
-HELD = {"Rust": 16_404, "Python": 8_488}  # what main may hold until it is below those. Who lands a cut lowers it to the count of that moment, and until he does, the cut is room for others. land.py refuses one that raises it above what main holds
+HELD = {"Rust": 16_212, "Python": 8_486}  # what main may hold until it is below those. Who lands a cut lowers it to the count of that moment, and until he does, the cut is room for others. land.py refuses one that raises it above what main holds
 WALLS = {kind: max(most, HELD[kind]) for kind, most in ALLOWED.items()}
 DOC = re.compile(r"//(!|/(?!/))")  # rustc takes four slashes for a plain comment
 
