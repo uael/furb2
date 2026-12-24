@@ -22,7 +22,7 @@ How experts work in one tree stands in the skill `team`, and who owns what in `.
 
 - A crate is a border: its `lib.rs` is its contract. When others need a signature of yours, land it first with its text and a `todo!()` or the old behavior behind it.
 - Prove your crate alone, `cargo test -p <crate>`. A build of the whole is what the landing does.
-- Four heavy commands run at once, for all, and one whose `timeout` is 120 or less goes before the others. The default of `bash` is 600, so name `timeout=120` for a short check: one of 1 s waited 122 s without it, and 4 s with it. So two or three experts of Rust work at full speed, and as many others as have work: `text/`, `kits/` and `window/` need no build, and `FURB_ROOT=$PWD target/ready/furb` runs what you edit there.
+- Four heavy commands run at once, for all, and one whose `timeout` is 120 or less goes before a longer one that came up to five minutes before it. The default of `bash` is 600, so name `timeout=120` for a short check: one of 1 s waited 122 s without it, and 4 s with it. So two or three experts of Rust work at full speed, and as many others as have work: `text/`, `kits/` and `window/` need no build, and `FURB_ROOT=$PWD target/ready/furb` runs what you edit there.
 - What cannot stand half done beside the others, such as a new type in each crate, gets a worktree of its own. It costs 4 to 10 GB and a merge for each day, so its owner names what ends it, and it goes with its landing.
 
 ## The session of all
