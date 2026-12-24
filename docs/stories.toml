@@ -952,6 +952,8 @@ lines = [
   { says = "He says which models are cheap and which are for hard work, and how much one may think, and furb chooses by that.", run = "breaks:lists", at = "crates/furb-config" },
   { says = "After another model is taken the next compaction goes by what that one can read.", run = "walks:another model is taken", at = "kits/compact" },
   { says = "The context shows the share of the new model as soon as it is taken.", run = "flows:share-at-once + flows:share-after", at = "crates/furb-window/widgets" },
+  { says = "He names what goes on while a model is at its limit, also of another provider and several in a row, and the first that is open again comes back by itself.", run = "kit:patience + openai + codex + claude", at = "kits/patience" },
+  { says = "He adds a provider by its name alone, and its address, its prices and what its models read are there.", run = "kit:openai + openai", at = "kits/openai" },
 ]
 
 [[story]]
@@ -964,7 +966,7 @@ way = [
   "He asks something that needs the web and one of his servers.",
 ]
 lines = [
-  { says = "His servers of MCP work, also one that asks him to sign in.", run = "mcp", at = "kits/mcp" },
+  { says = "His servers of MCP work, also one that asks him to sign in, and one list shows how each stands, what is wrong and the button that mends it.", run = "mcp + window:mcp_signs", at = "kits/mcp" },
   { says = "The web is searched and read.", run = "web", at = "kits/web" },
   { says = "What he reads of the web comes as text, with what the page is about first, also a PDF, a page that a program draws and one behind a wall.", run = "web", at = "kits/web" },
   { says = "Agents of other makers work in it, by the Agent Client Protocol.", run = "acp", at = "kits/acp" },
