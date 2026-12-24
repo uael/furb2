@@ -1,9 +1,10 @@
 //! The compiled interpreter: how it is made, and how a sandbox is made from it.
 
-use crate::{Fault, Start, exports::{Exports, Host, linker}, fault::interpreter, sandbox::Sandbox};
+use crate::{Fault, Start, exports::{Export, Exports, Host, linker}, fault::interpreter, sandbox::Sandbox};
 use furb_machine::files::{FRONT, Kept, Kind, digest, keep, kept, replace};
 use rustix::mm::{MapFlags, ProtFlags, mmap};
-use std::{collections::HashMap, fs, path::Path, result, sync::Arc};
+use serde::de::IgnoredAny;
+use std::{collections::HashMap, fs, path::{Path, PathBuf}, result, sync::Arc};
 use wasmtime::{Cache, CacheConfig, Config, Engine, InstancePre, Module, Store, StoreLimitsBuilder};
 
 type Result<T> = result::Result<T, Fault>;
@@ -17,12 +18,22 @@ const MOST: usize = 1 << 30;
 const WASM_PAGE: usize = 1 << 16;
 /// The memory of an agent that has heard nothing yet.
 const SNAPSHOT: Kind = Kind { name: "snapshot", version: 2 };
+/// What stands in place of a kernel until the first step brings the real one, below the modules that it imports. `start` is the first Python of
+/// interpreter.c: its `boot` takes the texts and shuts the door `Early`, which `seal` opens again for them.
+const IMPORTS: &str = "
+import sys, start
+def begin(*_): pass
+def seal(): sys.meta_path.append(start.Early)
+step = start.boot
+";
 
 pub(crate) struct Interpreter {
   engine: Engine,
   pre: InstancePre<Host>,
   library: Arc<HashMap<String, String>>,
   name: String,
+  /// The folder of the memories that hold the modules of a kernel and nothing else.
+  imports: PathBuf,
 }
 
 /// How the interpreter is compiled, here or for another machine.
@@ -53,6 +64,10 @@ pub(crate) fn compile(folder: &Path, target: &str) -> Result<()> {
   replace(&path, &made).map_err(Fault::at(&path))
 }
 
+async fn took(sandbox: &mut Sandbox, export: &Export, texts: &str) -> Result<()> {
+  sandbox.call(export, &[texts.as_bytes()]).await.map_err(|why| Fault(why.to_string()))
+}
+
 impl Interpreter {
   /// Compile the interpreter, or take what an earlier start compiled.
   pub(crate) fn new(folder: &Path, cache: &Path) -> Result<Self> {
@@ -71,7 +86,7 @@ impl Interpreter {
     let path = folder.join("library.json");
     let library = Arc::new(serde_json::from_slice(&fs::read(&path).map_err(Fault::at(&path))?).map_err(Fault::at(&path))?);
     let pre = linker(&engine).map_err(interpreter)?.instantiate_pre(&module).map_err(interpreter)?;
-    Ok(Self { engine, pre, library, name })
+    Ok(Self { engine, pre, library, name, imports: cache.join("imports") })
   }
 
   /// What tells this interpreter from another one. A snapshot loads only in the interpreter that made it.
@@ -97,11 +112,24 @@ impl Interpreter {
     Ok(Sandbox { fuel: FUEL, store, exports, step, boot, said: 0..0 })
   }
 
-  /// The memory of an agent that has lived nothing yet, from the texts of a [`Start`].
+  /// The memory of an agent that has lived nothing yet, from the texts of a [`Start`]. The modules that a kernel imports take four fifths of that
+  /// work and change with no text of furb or a kit, so a memory that holds them alone stands in the cache, for each boot after the first.
   async fn boot(&self, texts: &str) -> Result<Vec<u8>> {
-    let mut sandbox = self.fresh().await?;
-    let export = sandbox.boot.clone();
-    sandbox.call(&export, &[texts.as_bytes()]).await.map_err(|why| Fault(why.to_string()))?;
+    let (kernel, ..): (String, IgnoredAny, IgnoredAny) = serde_json::from_str(texts).map_err(interpreter)?;
+    let imports = kernel.lines().filter(|line| line.starts_with("import ") || line.starts_with("from ")).chain([IMPORTS]).collect::<Vec<_>>().join("\n");
+    let path = self.imports.join(format!("{}.{}", digest(imports.as_bytes()), self.name));
+    // One that nobody can read is made again, as one that is missing.
+    let mut sandbox = if let Ok(Some(sandbox)) = self.load(&path, 0).await { sandbox } else {
+      let mut sandbox = self.fresh().await?;
+      let export = sandbox.boot.clone();
+      took(&mut sandbox, &export, &serde_json::to_string(&(&imports, "", [(); 0])).map_err(interpreter)?).await?;
+      let memory = sandbox.memory();
+      #[expect(clippy::let_underscore_must_use, let_underscore_drop, reason = "a cache that takes no file costs the next boot these seconds again, and no more")]
+      let _ = fs::create_dir_all(&self.imports).and_then(|()| keep(&path, SNAPSHOT, &digest(memory), memory));
+      sandbox
+    };
+    let export = sandbox.step.clone();
+    took(&mut sandbox, &export, texts).await?;
     Ok(sandbox.memory().to_vec())
   }
 
@@ -129,19 +157,18 @@ impl Interpreter {
       return self.mapped(memory, from.chance).await;
     }
     let path = from.snapshot;
-    if let Some(sandbox) = self.load(from).await? {
+    if let Some(sandbox) = self.load(path, from.chance).await? {
       return Ok(sandbox);
     }
     let snapshot = self.boot(from.texts).await?;
     keep(path, SNAPSHOT, &digest(&snapshot), &snapshot).map_err(Fault::at(path))?;
-    self.load(from).await?.ok_or_else(|| interpreter("a snapshot changed as soon as it was made"))
+    self.load(path, from.chance).await?.ok_or_else(|| interpreter("a snapshot changed as soon as it was made"))
   }
 
   /// A sandbox from the snapshot of a file, or nothing when no snapshot stands there whole. Its note is the digest of the memory.
-  async fn load(&self, from: &Start<'_>) -> Result<Option<Sandbox>> {
-    let path = from.snapshot;
+  async fn load(&self, path: &Path, chance: i64) -> Result<Option<Sandbox>> {
     let Some(file) = kept(path, SNAPSHOT).map_err(Fault::at(path))?.filter(|file| file.size() <= MOST) else { return Ok(None) };
-    let sandbox = self.mapped(&file, from.chance).await?;
+    let sandbox = self.mapped(&file, chance).await?;
     let whole = sandbox.memory().get(..file.size()).is_some_and(|memory| digest(memory) == file.note());
     Ok(whole.then_some(sandbox))
   }

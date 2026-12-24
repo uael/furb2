@@ -89,7 +89,7 @@ pub fn compile(folder: &Path, target: &str) -> Result<(), Fault> {
 
 impl Interpreter {
   /// Takes the interpreter in `folder`, already compiled when [`compile`] ran there. Else it compiles it, and keeps the result in `cache` for
-  /// the next start.
+  /// the next start. [`Self::open`] keeps there what the snapshots of all texts have in common, so one that is made later takes less time.
   pub fn new(folder: &Path, cache: &Path) -> Result<Self, Fault> {
     host::Interpreter::new(folder, cache).map(Self)
   }

@@ -6,7 +6,7 @@ use compio::runtime::Runtime;
 use furb_agent::{Interpreter, Start, Stopped, compile};
 use furb_machine::files::replace;
 use furb_machine::files::{Kind, keep, kept};
-use std::{env, fs, path::Path, process};
+use std::{env, fs, os::unix::fs::{MetadataExt as _, symlink}, path::Path, process};
 
 /// Enough for a step of this test, and soon used up by a loop.
 const FUEL: u64 = 1_000_000_000;
@@ -87,6 +87,38 @@ fn a_sandbox_goes_on_from_its_snapshot_and_a_loop_is_cut_with_its_name() {
     cut.step(2.0, 2, ASKED.as_bytes()).await.unwrap();
     let why = cut.step(3.0, 4, r#"["done","reply3",["while True: pass",10],null]"#.as_bytes()).await.unwrap_err();
     assert!(matches!(&why, Stopped::Cut { program, .. } if program == "reply3"), "{why:?}");
+    fs::remove_dir_all(&folder).unwrap();
+  });
+}
+
+/// Each new text of furb or a kit had an agent import the library of Python anew, which took four fifths of its first start.
+#[test]
+fn a_new_text_begins_from_the_modules_that_stand_and_gives_the_same_memory() {
+  Runtime::new().unwrap().block_on(async {
+    let home = Path::new(&env::var("HOME").unwrap()).join(".cache/furb-v2");
+    let folder = env::temp_dir().join(format!("furb-agent-imports-{}", process::id()));
+    fs::create_dir_all(&folder).unwrap();
+    symlink(home.join("compiled"), folder.join("compiled")).unwrap();
+    let interpreter = Interpreter::new(&home.join("interpreter"), &folder).unwrap();
+    let (one, other) = (folder.join("one"), folder.join("other"));
+    let open = async |snapshot: &Path, texts: &str| interpreter.open(&Start { memory: None, snapshot, texts, chance: 0 }).await.unwrap().memory().to_vec();
+    let first = open(&one, &texts()).await;
+    let shared: Vec<_> = fs::read_dir(folder.join("imports")).unwrap().map(|file| file.unwrap().path()).collect();
+    let [shared] = shared.as_slice() else { panic!("one file holds the modules, and not {shared:?}") };
+
+    let (kernel, engine, kits): (String, String, Vec<(String, String)>) = serde_json::from_str(&texts()).unwrap();
+    let made = fs::metadata(shared).unwrap().ino();
+    open(&other, &serde_json::to_string(&(&kernel, format!("{engine}\n# another text"), &kits)).unwrap()).await;
+    assert_eq!(fs::metadata(shared).unwrap().ino(), made, "another text made the modules again");
+
+    // From modules that stand, from none, and from a file that is damaged.
+    fs::remove_file(&one).unwrap();
+    assert!(open(&one, &texts()).await == first, "the modules that stood gave another memory");
+    for damage in [None, Some(b"of another version")] {
+      fs::remove_file(&one).unwrap();
+      damage.map_or_else(|| fs::remove_file(shared), |bytes| replace(shared, bytes)).unwrap();
+      assert!(open(&one, &texts()).await == first, "modules that were made again gave another memory");
+    }
     fs::remove_dir_all(&folder).unwrap();
   });
 }
