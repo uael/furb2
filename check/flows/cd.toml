@@ -1,0 +1,21 @@
+goal = "He sends the agent to another folder and back, reads at the top where it stands, and a folder that is not there says so."
+model = """
+got = (await bash("pwd")).strip()
+say("It ran in <" + "/".join(got.split("/")[-2:]) + ">.")
+"""
+steps = [
+  "keys=/run await bash('mkdir -p harbor/docks')<enter>",
+  "until=done",
+  "keys=/cd harbor/docks<enter>",
+  "until=furb +docks +\\S*/harbor",
+  "keys=where are you?<enter>",
+  "until=It ran in <harbor/docks>",
+  "keys=/cd ..<enter>",
+  "until=furb +harbor ",
+  "keys=/cd pier<enter>",
+  "until=pier: No such file or directory\\. This agent stays in harbor",
+  "keys=/cd ~<enter>",
+  "until=furb +~",
+  "keys=/cd<enter>",
+  "until=furb +room ",
+]

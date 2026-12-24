@@ -990,8 +990,20 @@ def _off(name):
   _offer()
 
 # Whom each function is for, here and as COMMANDS of a kit: what a person reads of it, "" when it is for agents alone, or "/new" at an older name, which leads there. One that nothing names shows with its first line.
-_COMMANDS = {"model": "Change the model", "effort": "Change how much it thinks", "config": "Change a setting", "stop": "Stop what runs", "people": "See who is here", "allow": "Change what a person may do",
+_COMMANDS = {"model": "Change the model", "effort": "Change how much it thinks", "config": "Change a setting", "cd": "Work in another folder", "stop": "Stop what runs", "people": "See who is here", "allow": "Change what a person may do",
   "cost": "See the tokens that were used", **dict.fromkeys("bash read write files ask answer say forget kit reload".split(), "")}
+
+async def cd(folder=""):
+  """Work in another folder: a path from the one of now, also with ~ or .., and with none that of the session."""
+  to = f"{me.cwd}/{folder}" if folder and folder[0] not in "/~" and me.cwd != "." else folder or "."
+  script = 'unset CDPATH; to=$(cat); case $to in "~"|"~/"*) to=$HOME${to#"~"};; esac; pwd -P; (cd ~ && pwd -P); cd -- "$to" && pwd -P'
+  code, said, *_ = await call("bash", script, to, 30, ".", made=list)  # from the folder of the session, since that of now can be gone
+  if code: raise Refused(f"{folder or 'the folder of the session'}: {said.strip().rpartition(': ')[2]}. This agent stays in {'the folder of the session' if me.cwd == '.' else me.cwd}")
+  base, home, there = said.splitlines()
+  to = "." if there == base else there[len(base) + 1:] if there.startswith(base + "/") else "~" + there[len(home):] if f"{there}/".startswith(home + "/") else there
+  me.cwd = to
+  await bash("pwd")  # the window shows where the last command ran
+  return f"This agent works in {there} now, and so does each program of it that still runs"
 
 def _aliases(kit): return {k: now[1:] for k, now in getattr(kit, "COMMANDS", {}).items() if now[:1] == "/"}
 

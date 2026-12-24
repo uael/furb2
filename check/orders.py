@@ -122,6 +122,7 @@ finally: awaits.pop(program.get())"""  # each of the programs that await one cal
 SHARES = [SHARED, SHARED.replace("await common\n", "await asyncio.gather(common, asyncio.sleep(0))\n"), SHARED.replace("try: awaits[program.get()] = 0; await common", "try:\n  awaits[program.get()] = 1\n  async with asyncio.timeout(1): await common")]
 PROGRAMS += [*SHARES * 2, *RING * 2, *[HELD, "globals().setdefault('box', asyncio.Queue()).put_nowait(1)"] * 3, *OWED, "a = bash('stopped'); stop(a.id)", "[stop(n) for n in [*running] if n != asyncio.current_task().id]", "stop('none')", *(f"await kit('{name}')" for name in LATER)]
 PLANTS = [
+  ("a folder that is not there takes the agent", "  if code: raise Refused(f\"{folder or", "  if False: raise Refused(f\"{folder or"),
   ("a text asks for the room before its agent is born", 'if not (room := asks.get("room")): return None', 'if not (room := asks["room"]): return None'),
   ("a field of an older text takes another form", "(*p.words, text) if", "(*getattr(p, 'owed', p.words), text) if"),
   ("a kit of before says nothing of its commands", 'getattr(kit, "COMMANDS", {}).items()', "kit.COMMANDS.items()"),
@@ -579,7 +580,7 @@ class Walk:
       case "model": return words[0] or f"opus/{words[1]}"
       case "config" | "reload" | "cost": return "told"
       case "talk": return words[0] if "begin" in words[1] else [{"name": self.furb.me.name, "asks": {}, "spent": {}}] if "agents" in words[1] else [{"name": name, "may": may, "owner": may == "command", "here": may == "command", "gone": None} for name, may in (("@ada", "command"), ("@bob", "read"))] if "people" in words[1] else [{"name": "one", "efforts": [], "ready": True}] if "models" in words[1] else True
-      case "bash": return [int(words[0] == "false"), "ok"]
+      case "bash": return [int(words[0] == "false"), "/w\n/home/a\n/w\n" if "pwd -P" in words[0] else "ok"]
       case "read": return self.files().get(words[0], f"{words[0]} text")
       case "files":
         new = lambda path, text: words[1].get(path) != hashlib.sha256(text.encode()).hexdigest()
@@ -1413,6 +1414,21 @@ def room_ends(texts, Walk):
   if len(w.furb.running) != 2: return f"before the stop there runs {[*w.furb.running]}"
   w.step("stop", "room")
   if any(name.startswith("reply") for name in w.furb.running): return f"after a stop of the room there runs {[*w.furb.running]}"
+
+@own("another folder")
+def sent_to(texts, Walk):
+  """A person sends an agent to another folder: its next command runs there, and one that is not there leaves the agent where it is and says why."""
+  w = Walk(texts, [])
+  def cd(word, code, said):
+    w.step("command", "@ada", f"/cd {word}".strip()); [(name, (_, _, words))] = [(n, a) for n, a in w.open.items() if a[0] == "bash"]; w.give(name, [code, said])
+    then = [n for n, a in w.open.items() if a[0] == "bash"]
+    for n in then: w.give(n, [0, ""])
+    return words[1], words[3], w.furb.me.cwd
+  for word, there, want in (("b", "/w/b", ("b", ".", "b")), ("..", "/w", ("b/..", ".", ".")), ("~/c d", "/home/a/c d", ("~/c d", ".", "~/c d")), ("../e", "/home/a/e", ("~/c d/../e", ".", "~/e")), ("/x", "/x", ("/x", ".", "/x")), ("", "/w", (".", ".", "."))):
+    if (got := cd(word, 0, f"/w\n/home/a\n{there}\n")) != want: return f"/cd {word} gives {got} and not {want}"
+  cd("b", 0, "/w\n/home/a\n/w/b\n"); got = cd("gone", 1, "/w\n/home/a\nbash: line 1: cd: b/gone: No such file or directory\n")
+  told = "\n".join(t[1] for t in w.furb.history + w.furb.inbox)
+  if got[2] != "b" or "gone: No such file or directory. This agent stays in b" not in told: return f"a folder that is not there gives {got}: {told[-300:]}"
 
 @own("one name in two folders")
 def two_folders(texts, Walk):

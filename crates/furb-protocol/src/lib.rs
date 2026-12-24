@@ -28,8 +28,8 @@
 //! - `{"waits": {agent: {ask: [names]}}}` says what each open ask of an agent waits for, at each change.
 //! - `{"flow": [agent, name, text]}` is what a command wrote since the last one, or the lines of the provider of a reply, while it runs.
 //! - `{"halted": [[agent, why]]}` names each agent that cannot go on.
-//! - `{"agents": {name: {"model": m, "used": n, "window": w}}}` says what model each agent has, how many tokens its last reply read and how many
-//!   that model can read, at each change. It says null for one that has ended.
+//! - `{"agents": {name: {"model": m, "used": n, "window": w, "folder": path}}}` says at each change what model each agent has, how many tokens its last
+//!   reply read, how many that model can read, and where its last command ran, as `.` for the folder of the session. It says null for one that has ended.
 //!
 //! `{"look": k, "files": [patterns], "most": n}`, `{"look": k, "paths": word}`, `{"look": k, "models": true}`, `{"look": k, "people": true}` and
 //! `{"look": k, "agents": true}` ask for what no log holds, and `{"seen": k, "files": [[path, text]]}`, or the other word in its place, answers once. Of each model it gives `name`, `kit`,

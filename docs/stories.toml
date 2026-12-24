@@ -583,6 +583,7 @@ way = [
   "He looks for what he wrote last week by a word of it, and goes back to his draft.",
 ]
 lines = [
+  { says = "One command sends the agent to another folder, the top of the window shows where it works, and a folder that is not there is refused with the reason.", run = "flows:cd breaks:folders", at = "text" },
   { says = "A slash opens the commands, $ the skills and @ the files and agents, and each completes what it names.", run = "window:signs", at = "window" },
   { says = "A line that he wrote in this project comes back in grey as he begins it, and one key takes it.", at = "window" },
   { says = "Each part of a command completes, and so do a path outside of the folder and an emoji.", at = "window" },

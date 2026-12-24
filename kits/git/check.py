@@ -234,4 +234,4 @@ def shown_by_agent(w):
   assert not any(one in w.text() for one in ("/changes HEAD", "refused")), w.text()
 
 WINDOWS = {"shown_by_agent": ("say('/changes', about='/')\nsay('it is ' + 'open')", shown_by_agent), "shows_branch": ("me.cwd = history[-2][1].split()[1] if 'go ' in history[-2][1] else next(t[1] for t in history if t[1][:3] == 'go ').split()[1]\nawait bash('echo x > new')\nawait bash('rm new')\nsay('in the ' + 'side')", shows_branch), "shows_threads": ("say('ready')", shows_threads), "reads_changes": ("say('ready')", reads)}
-WINDOW_PLANTS = {"shown_by_agent": ('  if me.acting: ask_again(since or "HEAD")', '  if True: ask_again(since or "HEAD")'), "shows_branch": ('{"cwd": own.folders.get(state("view").agent, ".")}', '{"cwd": "."}')}
+WINDOW_PLANTS = {"shown_by_agent": ('  if me.acting: ask_again(since or "HEAD")', '  if True: ask_again(since or "HEAD")'), "shows_branch": ('{"cwd": agents.get(state("view").agent, {}).get("folder") or "."}', '{"cwd": "."}')}

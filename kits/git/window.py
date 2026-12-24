@@ -2,7 +2,7 @@
 import difflib, functools, itertools
 PATH, THREADS = ".furb/git/changes.diff", ".furb/git/threads.jsonl"  # as in agent.py
 KEY = json.dumps({"files": [PATH, THREADS]})
-own = types.SimpleNamespace(text=None, rows=[], threads={}, posting=set(), at="", since="HEAD", waits=False, agent="main", fault="", folders={}, due=0, mates={})
+own = types.SimpleNamespace(text=None, rows=[], threads={}, posting=set(), at="", since="HEAD", waits=False, agent="main", fault="", due=0, mates={})
 view = state("changes", pick=0, shut=[], notes={})
 CODE = "py js ts tsx rs go c h sh toml java rb".split()
 
@@ -106,7 +106,7 @@ def drawn(n, r, wide):
 
 def stands():
   """Where git stands in the folder in which the agent of the page works, and the pull request of its branch, which GitHub is asked for once in five minutes."""
-  folder = {"cwd": own.folders.get(state("view").agent, ".")}
+  folder = {"cwd": agents.get(state("view").agent, {}).get("folder") or "."}
   now = look(kit="git", said=folder) or {}
   if not now.get("branch") or not now["upstream"]: return now, {}
   asks = {**folder, "pull": now["branch"]}
@@ -138,8 +138,6 @@ def _(said):
   """Where an agent works, by its last command. What ended may have changed what git holds, so it is looked at again, once in two seconds at most."""
   for f in [said["entry"]] if "entry" in said else said.get("older") or said.get("open") or []:
     match f["said"]:
-      case ["bash", _, _, _, _, folder, *_]:
-        if "older" not in said or f["agent"] not in own.folders: own.folders[f["agent"]] = folder
       case ["done", id, *_] if "entry" in said and re.match("bash|write", id):
         a = calls.get((f["agent"], id))
         sent = a and a.kind == "bash" and re.search(r"\bgit push\b|\bgh pr\b", str(a.words[0]))

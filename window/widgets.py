@@ -73,10 +73,16 @@ def payer(agent):
   """Who answers an agent: the account of its last reply, or the one that the first will take."""
   return re.sub(r" \(.*\)$", "", agent.get("who") or (ready(agent.get("model") or "").get("who") or "").split(", then ")[0])
 
+def folder_of(agent):
+  """Where an agent works: the folder of its last command, and that of the session at first."""
+  at = agents.get(agent, {}).get("folder") or "."
+  return homed(me.folder if at == "." else at if at[0] in "/~" else f"{me.folder.rstrip('/')}/{at}")
+
 @widget("top")
 def top():
   some = living()
-  before, _, last = me.folder.rstrip("/").rpartition("/")
+  before, _, last = folder_of(view.agent).rstrip("/").rpartition("/")
+  if len(before) > (most := max(me.width // 3, 12)): before = "…" + before[1 - most:]
   here = [p["name"][1:] for p in others() if p["here"]] if me.linked else []
   right = [] if me.linked and me.whole else [(spin() + " ", "warn"), ("reading the past" if me.linked else me.why or "starting", "warn"), (f" {int(me.now - since)}s" if me.now - (since := me.since or me.began) >= 1 else "", "dim")]
   if me.linked and (still := told_state(view.agent, 40)): right = [("‖ ", "warn"), *(still if me.width >= 100 else still[:3]), ("   ", "")]
@@ -985,7 +991,7 @@ def found():
   low = at[1].lower() if at else ""
   return sorted([g for g in got if low in g[0].lower()], key=lambda g: not (g[0].lower().startswith(low) or g[0].lower().rsplit("/", 1)[-1].startswith(low)))[:200]
 
-FIRST = "model", "effort", "find", "copy", "stop", "config", "context", "people", "allow", "help", "quit"  # the order of what is no kit's
+FIRST = "model", "effort", "cd", "find", "copy", "stop", "config", "context", "people", "allow", "help", "quit"  # the order of what is no kit's
 LABELS = {"find": "Find in this session", "copy": "Copy the last answer", "context": "See what fills the context", "help": "List all commands", "quit": "Close this window"}
 
 @once
@@ -1516,7 +1522,7 @@ def _(_): fill("/model ")
 @click("effort")
 def _(_): fill("/effort ")
 @click("folder")
-def _(_): copy(me.folder)
+def _(_): copy(folder_of(view.agent))
 @click("link")
 def _(where): do("open", where)
 @click("file")
@@ -1556,7 +1562,7 @@ def _(where): return [(where, "link"), ("   press opens it", "faint")]
 @tip("halt")
 def _(_): return [("press stops it", "")]
 @tip("folder")
-def _(_): return [(me.folder, ""), ("   press copies it", "faint")]
+def _(_): return [(at := folder_of(view.agent), ""), ("   press copies it", "faint"), *[(f"   the session began in {homed(me.folder)}", "faint")] * (at != homed(me.folder))]
 @tip("model")
 def _(_):
   agent = agents.get(view.agent, {})

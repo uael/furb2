@@ -578,6 +578,7 @@ impl Log {
   /// Its model as JSON. `model` is the last that its creation, a setting, a person or a reply of it named. `used` is how many tokens its last
   /// reply read, and `window` the most that it can read. `usd` is what its replies cost at list price, or null when none told one, and
   /// `plan` says whether a subscription covers some of them. `rests` is what [`Log::rests`] says.
+  /// `folder` is where its last command ran, as the agent wrote it, or null before the first one.
   pub fn works(&self) -> Result<String> {
     entries::works(&self.db)
   }
