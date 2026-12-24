@@ -12,7 +12,8 @@ import contextlib, base64, calendar, functools, glob, hashlib, http.server, json
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SETTINGS = {'order': 'list', 'credits': False, 'quiet': 30, 'stall': 60}
+SETTINGS = {'order': 'list', 'credits': False, 'quiet': 30, 'stall': 60, 'keep': 2}
+SOON = 'EARLY = time.time(), 50', 'EARLY = time.time(), 299'  # a past is read again each second
 USED = {'input_tokens': 4, 'cache_read_input_tokens': 900, 'cache_creation_input_tokens': 90}
 DONE = {'done': {'used': 1000, 'read': 900, 'written': 90, 'new': 4, 'out': 6, 'window': 200000, 'keeps': 300, 'usd': 0.25, 'plan': True}}
 # What Claude Code 2.1.354 says, and the status beside it.
@@ -54,7 +55,7 @@ def play(case):
     tell(type='rate_limit_event', rate_limit_info=dict(window, unifiedWindows={'five_hour': window}, **more))
 
   def begin(*pieces):
-    stream(type='message_start', message={'usage': USED, 'model': 'claude-x-1'})
+    stream(type='message_start', message={'usage': USED, 'model': 'claude-opus-5-6' if case == 'a long reply' else 'claude-x-1'})
     for piece in pieces:
       stream(type='content_block_delta', delta={'type': 'text_delta', 'text': piece})
 
@@ -68,6 +69,18 @@ def play(case):
     with open('times', 'a') as file:
       file.write('%f\n' % time.time())
     time.sleep(3)  # on a busy machine two that begin at once stood 1 s apart
+  if case.startswith('a long reply'):
+    names = sys.argv[sys.argv.index('--resume') + 1], 'last.jsonl'
+    with open('sent', 'a') as file:
+      file.write(hashlib.sha256(re.sub('"sessionId": "[^"]*"', '', ''.join(read('', name) for name in names)).encode()).hexdigest() + '\n')
+    len(starts) < 4 and begin(*['x = 1\n'] * first)
+    if not first:
+      return time.sleep(60)
+    ends = time.time() + (15 if case == 'a long reply' else 3)
+    while len(read('', 'starts').split()) < 4 and time.time() < ends:  # by the fourth start two were read to their first word, and that one says none
+      time.sleep(0.02)
+    stream(type='content_block_delta', delta={'type': 'text_delta', 'text': 'y = 2'})
+    return end()
   if case == 'lines that are none':
     tell(note='of a kind that nobody knows')
     print('{"type": "stream_ev', flush=True)
@@ -235,13 +248,15 @@ CASES = {
   'kept': ({}, REPLY, None, ("raise Kept(got)", "pass")),
   'kept by its account alone': ({}, REPLY, None, ("one['name'] == mark.get('name')", "True")),
   'kept by no full account': ({}, REPLY, None, ("not accounts.full(accounts.limits(one['name']))", "accounts.until(one['name']) <= time.time()")),
+  'a long reply': ({}, REPLY, None, ("*[keeps.start] * bool(settings['keep'])", "")),
+  'a long reply that keeps nothing': ({'keep': 0}, REPLY, None, ("bool(settings['keep'])", "True")),
   'thought': ({}, REPLY, None, ("'blocks', []) +", "'none', []) +")),
   'a thought behind an image': ({}, REPLY, None, ("if kept.get('beside', beside.hexdigest()) != beside.hexdigest()", "if False")),
   'another model': ({'accounts': [A], 'fallback': 'openrouter/x'}, [], r'\Alimit: .*a is at its limit until .*\[\d+ openrouter/x\]', ("if settings.get('fallback')", "if None")),
   'lifted': ({'accounts': [A]}, ['a is at its limit until'] + REPLY, None, ("and not sooner()", "")),
   'a full account is tried by one': ({'accounts': [A]}, REPLY, None, ("if account and not accounts.takes(account['name']):", "if False:")),
   'a full account is tried each minute': ({'accounts': [A]}, REPLY, None, ("if full and not free:", "if False:")),
-  'a full account that opens': ({'accounts': [A]}, REPLY, None, ("tidy(begun, accounts.speaks, lambda: accounts.answers(name, since))", "tidy(begun)")),
+  'a full account that opens': ({'accounts': [A]}, REPLY, None, ("tidy(begun, accounts.speaks, lambda: accounts.answers(name, since)", "tidy(begun")),
   'updated': ({}, ['odd: Claude Code is away.*No such file', 'odd: Claude Code is away.*Exec format'] + REPLY, None, ("if gone and answered()", "if False")),
   'heads': ({}, REPLY, None, (r"HEAD.sub(' #', text)", "text")),
   'a new release': ({}, REPLY, None, ("['--model', accounts.asked]", "['--model', model]")),
@@ -722,6 +737,7 @@ def wrong(folder, program, case):
     return alike(folder, program, case)
   if case == 'lifted':  # another ask of the person finds that the limit was lifted before its reset
     threading.Timer(1.5, lambda: [os.remove(one) for one in glob.glob(os.path.join(folder, 'state/furb/claude/accounts/a/limits.json'))]).start()
+  asked = time.time()
   child = ask(folder, program, case, {'login': GROWN[:1], 'a torn file': GROWN[:1], 'heads': HEADS, 'an image': SEEN, 'an image of another kind': SEEN, 'a thought behind an image': SEEN, 'many images': MANY, 'a mark too many': COPIED}.get(case, GROWN[:3]))
   if case == 'stop':
     while not os.path.exists(os.path.join(folder, 'starts')) or not read(folder, 'starts').endswith('\n'):
@@ -752,6 +768,24 @@ def wrong(folder, program, case):
   left = [one['done'].pop('limits', None) for one in got if 'done' in one]
   if None in left or case == 'what is left' and left != [{'five_hour': [0.25, 2000000000]}]:
     return 'the reply says of the limits: %s' % left
+  if case.startswith('a long reply'):  # it takes longer than Claude keeps its past, so that is read again beside it, and all of it counts
+    done, pids, sent = got[-1].get('done', {}), [int(one[1:]) for one in read(folder, 'starts').split()], read(folder, 'sent').split()
+    left = [pid for pid in pids if alive(pid) and not os.kill(pid, signal.SIGKILL)]
+    if len(pids) != (4 if case == 'a long reply' else 1) or len(set(sent)) != 1:
+      return 'its past went out %d times, in %d forms' % (len(pids), len(set(sent)))
+    if left:
+      return '%d that kept the past still run' % len(left)
+    if case == 'a long reply':
+      mark = max(os.path.getmtime(one) for one in glob.glob(os.path.join(folder, 'state/furb/claude/held/*')))
+      kept, later, usd = done.pop('kept', None), done['keeps'] - 300, done['usd']
+      if kept != 323 or not 2 <= later < 15 or abs(usd - 0.25 * (1 + 323 / 191.5)) > 0.001 or time.time() - mark < 0.5:
+        return 'what kept the past counts as %s, for %s s more and %s dollars' % (kept, later, usd)
+      done.update(keeps=300, usd=0.25)
+  for one in got:  # the past is kept from the moment when it was asked for, and what an ask waited before that comes on top
+    if 'done' in one and one['done']['keeps']:
+      later, one['done']['keeps'] = one['done']['keeps'] - 300, 300
+      if not (2 if case == 'busy' else 0) <= later <= time.time() - asked + 1:
+        return 'its past is kept %s s longer than from its start on' % later
   if case == 'hang':  # on a busy machine the second start is silent too
     got = [one for n, one in enumerate(got) if not n or 'nothing for 1 seconds' not in one.get('waits', '')]
   fits = lambda want, one: re.search(want, one.get('waits', '')) if isinstance(want, str) else want == one
@@ -1031,11 +1065,13 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
       old, new = fault or CASES[case][3]
       for name, text in sources.items():
-        with open(os.path.join(folder, name), 'w') as file:
-          file.write(text.replace(old, new))
+        for at, one in ('', text), ('fault.d', text.replace(old, new)):
+          os.makedirs(os.path.join(folder, at), exist_ok=True)
+          with open(os.path.join(folder, at, name), 'w') as file:
+            file.write(one.replace(*SOON) if case.startswith('a long reply') else one)
       right, fault = os.path.join(folder, 'right'), os.path.join(folder, 'fault')
       found = any(old in text for text in sources.values())
-      return case, wrong(right, os.path.join(HERE, 'claude.py'), case), found and wrong(fault, os.path.join(folder, 'claude.py'), case)
+      return case, wrong(right, os.path.join(folder, 'claude.py'), case), found and wrong(fault, os.path.join(folder, 'fault.d', 'claude.py'), case)
 
   only = sys.argv[1:]
   if set(only) - set(CASES):
@@ -1049,6 +1085,8 @@ def main():
     sys.exit(bool(failed))
   for fault in ("save(path, json.dumps(dict(kept, **{model: one})))", "save(path, '{}')"), ('version=version, ', ''):  # which version answered
     both('pieces', fault)[2] or failed.append('pieces: the planted fault %r was not seen' % fault[1])
+  for fault in ("self.child and self.child.kill()", "pass"), ("      self.since = at\n", ""), ("self.read.append(got)", "pass"), ("done['usd'] *=", "done['usd'] +="), ('0.05 if', '0.1 if'):
+    both('a long reply', fault)[2] or failed.append('a long reply: the planted fault %r was not seen' % fault[1])
   Api.asked and failed.append('furb itself asks Claude for %s' % set(Api.asked))
   shown = read(HERE, 'window.py')
   known = set(CASES) | {'order'} | {'wire: ' + name for name in ('words', 'thought', 'file', 'cache', 'tools', 'system', 'past')}

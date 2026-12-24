@@ -66,7 +66,7 @@ title = "Keep the cache warm while idle"
 words = { "0" = "never", "*" = "* times" }
 type = "number"
 default = 2
-about = "How many times an agent at rest reads its past once more, so that Claude keeps it 4 minutes longer each time. That costs a twentieth of the input, and to write the past again after a rest 25 times as much. With 0 never"
+about = "How many times an agent at rest reads its past once more, so that Claude keeps it 4 minutes longer each time. That costs a twentieth of the input, and to write the past again after a rest 25 times as much. With 0 never. Beside a reply that takes longer than those 5 minutes it is read as often as that needs"
 
 [settings.fallback]
 title = "Fallback model"

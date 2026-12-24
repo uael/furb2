@@ -109,7 +109,7 @@ async def _keeps(id, value=None, error=None):
   me.renewed = getattr(me, "renewed", 0) + 1 if id == getattr(me, "keeping", "") else 0
   if not keeps or me.renewed >= settings.get("keep", 0): return
   asks, rest = getattr(me, "asks", 0), getattr(me, "asks", 0) + keeps - 45 - loop().time()  # before the compaction of an agent at rest, which waits for 15 s more
-  if rest < 0: return
-  await asyncio.sleep(rest)
+  if rest < -40: return  # the past is gone, or about to go before an ask could read it
+  await asyncio.sleep(max(0, rest))
   busy = me.asks != asks or any(a.what[0] == "reply" for a in calls.values())
   if re.match(_CLAUDE, me.model) and not busy and _same() == len(sent) > 0: me.keeping = call("reply", me.model, len(sent), _KEEP).id

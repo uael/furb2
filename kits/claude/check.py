@@ -16,6 +16,8 @@ PLANTS = [
   ("a past is kept beside other work", "me.asks != asks or", ""),
   ("a past that was cut is kept", "_same() == len(sent) > 0", "sent"),
   ("another model is asked to keep a past", 'if re.match(_CLAUDE, me.model) and not busy', "if not busy"),
+  ("a past is lost at the end of a long reply", "if rest < -40: return", "if rest < 0: return"),
+  ("a past that is gone is asked for", "if rest < -40: return", "pass"),
   ("a past is still kept while its agent asks", "one.cancel()  # the", "pass  # the"),
   ("a sign-in leaves the question", '  _back()\n  return f"{last}', '  return f"{last}'),
   ("a sign-in elsewhere leaves the question", '  await looks\n  _back()', "  await looks"),
@@ -83,11 +85,11 @@ def switches(texts, Walk):
 
 def keeps(texts, Walk):
   """An agent at rest reads its past again before Claude lets go of it, twice and no more, and never while it works, after its past was cut, or with another model."""
-  def rests(model="opus", keep=2, code="answer(1)"):
+  def rests(model="opus", keep=2, code="answer(1)", ends=0, keeps=300):
     w = Walk(texts, ["claude"]); w.step("kit", "claude", texts["claude"], {"keep": keep}); w.step("set", "model", model, None, None, None); w.step("ask", "ask9", "int", "work", [])
     w.asked = lambda: [(n, a[2]) for n, a in w.open.items() if a[0] == "reply"]
     w.answers = lambda text, keeps=300: w.give(w.asked()[0][0], [text, 100, {"keeps": keeps}])
-    w.answers(code); return w
+    w.now = ends; w.answers(code, keeps); return w
   def at(w, when):
     while w.clock is not None and w.clock <= when: w.tick()
     w.now = max(w.now, when)
@@ -110,6 +112,10 @@ def keeps(texts, Walk):
   w = rests(code="await bash('x')"); w.now = 200; w.give(next(n for n, a in w.open.items() if a[0] == "bash"), [0, "x"]); w.answers("await bash('y')")
   if got := at(w, 300): return f"beside other work {got} came"
   if got := at(rests(code="forget([], 'short'); answer(1)"), 600): return f"a past that was cut is kept by {got}"
+  if not at(rests(ends=270), 272): return "a past that a long reply left almost gone is not read again at once"
+  if got := at(rests(ends=310), 900): return f"a past that is gone is asked for by {got}"
+  w = rests(ends=310, keeps=550)
+  if at(w, 500) or not at(w, 507): return "what was read beside a long reply does not count for its past"
   if got := at(rests("other/x"), 600) or at(rests(keep=0), 600): return f"it is kept all the same by {got}"
 
 def signs(texts, Walk):

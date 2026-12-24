@@ -26,6 +26,7 @@ CLASSES = [(kind, re.compile(words, re.I | re.S)) for kind, words in (
   ('no network', 'connect|network|socket|fetch failed|ENOTFOUND|ECONN'),
   ('busy', 'timed? ?out|overloaded|internal server error|unavailable'))]
 STATUS = {401: SIGNED_OUT, 403: SIGNED_OUT, 404: 'needs a person', 413: 'too long', **dict.fromkeys((408, 429, 500, 502, 503, 504, 529), 'busy')}
+START, EARLY = time.time(), 50  # when this ask began, and how many seconds before its end a past is read again
 AWAY = 600  # seconds that Claude Code may be gone while it updates itself: npm removes it first and then loads 340 MB
 FINAL = 'too long', 'too much', 'refused', 'needs a person'  # what the same ask would only meet again
 # A line of a file or of a message can look like the head of a part, such as what a person says. It gets a space, and every other line stays as it is.
@@ -303,7 +304,7 @@ def listen(child, reply, settings, told, begun, none=lambda why, then, until: No
         whole = True
         threading.Thread(target=lambda: time.sleep(5) or child.kill(), daemon=True).start()  # only its last words are still to come
   if not whole:
-    with open('claude.err') as file:
+    with open(child.errors) as file:
       raise fault(file.read().strip()[-500:])
   reply.add('', last=True)
   return dict(spent(used, window, usd), **{'made_up': reply.over} if reply.over else {}), thought
@@ -322,38 +323,83 @@ def asks(ask, said, accounts, account, session, shares=True):
   return words + ['--no-session-persistence'] * bool({'token', 'key'} & set(account)) + past, beside  # a login leaves its conversation for learn(), which removes it
 
 
-def began(words, env):
-  with open('last.jsonl') as last, open('claude.err', 'w') as err:
-    return subprocess.Popen(words, stdin=last, stdout=subprocess.PIPE, stderr=err, env=env)
+def began(words, env, errors='claude.err'):
+  with open('last.jsonl') as last, open(errors, 'w') as err:
+    child = subprocess.Popen(words, stdin=last, stdout=subprocess.PIPE, stderr=err, env=env)
+  child.errors = errors
+  return child
 
 
 class Kept(Exception):
   """The past was read, and nobody wants a reply."""
 
 
-def keep(ask):
-  """Ask the last ask once more and stop at its first word, so that Claude keeps the past 5 minutes longer. What stops this costs nobody a word: the next ask writes the past again.
-  Nobody asks an account for it that was full and did not answer since, and no other account has that past."""
-  said = messages(ask['history'][:-1])
-  accounts, child, used = Accounts(ask['model'], ask['settings'], ask['system'], said), None, dict(spent({}), keeps=None)
-  mark = load(accounts.marks[-1]) or {}
-  account = next((one for one in accounts.all if one['name'] == mark.get('name') and not accounts.full(accounts.limits(one['name']))), None)
-  accounts.asked = mark.get('model') or ask['model']
+def renew(ask, said, accounts, account, runs=lambda child: None):
+  """Ask an ask once more and stop at its first word, so that Claude keeps its past 5 minutes longer. It gives what that read, or nothing: what stops this costs nobody a word, and the next ask writes the past again."""
+  child = None
 
   def read(got):
     raise Kept(got)
   try:
-    if account:
-      words, _ = asks(ask, said, accounts, account, str(uuid.uuid4()))
-      child = began(words, accounts.environment(account))
-      listen(child, Reply(), dict(ask['settings'], quiet=60, stall=60), lambda info: accounts.told(account['name'], info), read)
+    words, _ = asks(ask, said, accounts, account, str(uuid.uuid4()))
+    child = began(words, accounts.environment(account), 'kept.err')
+    runs(child)
+    listen(child, Reply(), dict(ask['settings'], quiet=60, stall=60), lambda info: accounts.told(account['name'], info), read)
   except Kept as got:
-    used = dict(got.args[0], window=mark.get('window'), plan=accounts.plan(account['name']))
-    tidy(lambda: os.utime(accounts.marks[-1]))
+    return got.args[0]
   except (OSError, Fault) as no:
     print('note: the past was not kept: %s' % no, file=sys.stderr)
   finally:
     child and child.kill()
+
+
+class Keeps(threading.Thread):
+  """Beside a reply that takes longer than Claude keeps its past, which counts from the moment when it was asked: the past is read again each time before it goes."""
+  def __init__(self, since, work):
+    super().__init__(daemon=True)
+    self.since, self.work, self.read, self.over, self.child = since, work, [], threading.Event(), None
+
+  def run(self):
+    while not self.over.wait(max(0, self.since + KEEPS - EARLY - time.time())):
+      at = time.time()
+      got = self.work(lambda child: setattr(self, 'child', child))
+      if not got or self.over.is_set():
+        return
+      self.since = at
+      self.read.append(got)
+
+  def stop(self):
+    self.over.set()
+    self.child and self.child.kill()
+    self.ident and self.join(1)
+
+  def end(self, done, version):
+    """What the reply used, with what this cost, and until when its past is kept, counted from the start of this program."""
+    self.stop()
+    done['keeps'] += round(self.since - START)
+    if self.read:
+      done['kept'] = round(sum(weighs(one, version) for one in self.read))
+      if done['usd']:  # Claude Code tells no price of what was stopped. What a model writes costs 5 times what it reads, for each model of Claude
+        done['usd'] *= 1 + done['kept'] / (weighs(done, version) + 5 * done['out'])
+    return done
+
+
+def weighs(used, version):
+  """What was read, as tokens that no cache holds, by the prices at platform.claude.com/docs/en/build-with-claude/prompt-caching."""
+  cached = 0.025 if re.search(r'(fable|mythos)-5-[1-9]', version) else 0.05 if re.search(r'(opus|sonnet)-5-[5-9]', version) else 0.1
+  return cached * used['read'] + 1.25 * used['written'] + used['new']
+
+
+def keep(ask):
+  """Read the past of the last ask once more, for an agent at rest. Nobody asks an account for it that was full and did not answer since, and no other account has that past."""
+  said = messages(ask['history'][:-1])
+  accounts, used = Accounts(ask['model'], ask['settings'], ask['system'], said), dict(spent({}), keeps=None)
+  mark = load(accounts.marks[-1]) or {}
+  account = next((one for one in accounts.all if one['name'] == mark.get('name') and not accounts.full(accounts.limits(one['name']))), None)
+  accounts.asked = mark.get('model') or ask['model']
+  if got := account and renew(ask, said, accounts, account):
+    used = dict(got, window=mark.get('window'), plan=accounts.plan(account['name']))
+    tidy(lambda: os.utime(accounts.marks[-1]))
   say(done=used)
 
 
@@ -382,7 +428,7 @@ def main():
       opens = [accounts.opens(one) for one in states]
       wait('%s: %s. It goes on by itself then, or a minute after a limit is lifted' % (kind, why), until, lambda: accounts.pick(full=True), None if None in opens else min(opens))
       continue
-    name, session, child, begun, since = account['name'], str(uuid.uuid4()), None, lambda came: None, time.time()
+    name, session, child, keeps, begun, since = account['name'], str(uuid.uuid4()), None, None, lambda came: None, time.time()
     if before not in (None, name):
       say(waits='The account %s goes on in place of %s, which is %s' % (name, before, accounts.why(before)), until=None)
     before = name
@@ -393,11 +439,12 @@ def main():
       payer, begun = Beside(lambda: accounts.who(account)), accounts.first(name, say)
       child = began(words, env)
       paid = lambda used, wait: dict(used, plan=accounts.plan(name), who=payer.within(wait) or called(name))
-      done, thought = listen(child, reply, settings, lambda info: accounts.told(name, info), lambda used: say(spent=paid(used, 0)) or tidy(begun, accounts.speaks, lambda: accounts.answers(name, since)),
+      keeps = Keeps(since, lambda runs: renew(ask, said, accounts, account, runs))
+      done, thought = listen(child, reply, settings, lambda info: accounts.told(name, info), lambda used: say(spent=paid(used, 0)) or tidy(begun, accounts.speaks, lambda: accounts.answers(name, since), *[keeps.start] * bool(settings['keep'])),
         lambda *what: lost(accounts, since, *what, tell=lambda why, until, **more: say(waits=why, until=until, **more)))
       version = thought.get('by')
-      say(done=dict(paid(done, 2), version=version, passed=accounts.passed(name), limits=accounts.limits(name).get('windows') or {}))
-      return tidy(lambda: current(model, version, done['window']), lambda: accounts.held(name, dict(thought, beside=beside) if thought['blocks'] else None, thought.get('by'), done['window']))
+      say(done=dict(paid(keeps.end(done, version or ''), 2), version=version, passed=accounts.passed(name), limits=accounts.limits(name).get('windows') or {}))
+      return tidy(lambda: current(model, version, done['window']), lambda: accounts.held(name, dict(thought, beside=beside) if thought['blocks'] else None, thought.get('by'), done['window'], keeps.since))
     except OSError as no:
       problem, gone = Fault('odd', '%s: %s' % (no.filename, no.strerror)), no.filename == words[0]
       if gone and answered():
@@ -409,6 +456,7 @@ def main():
       problem = no
     finally:
       child and child.kill()
+      keeps and keeps.stop()
       tidy(lambda: begun(False), lambda: accounts.learn(name, session))
     if shares and 'cache_control' in str(problem):
       shares = False  # Claude takes four marks, and Claude Code sets some of its own: without this one the past only costs more
