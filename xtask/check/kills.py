@@ -33,10 +33,13 @@ if os.getpriority(os.PRIO_PROCESS, 0) < 10 and "FURB_FIRST" not in os.environ: o
 TMP = pathlib.Path(subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()).parents[1] / ".tmp"  # hidden, so Spotlight reads none of what the checks write: it took 4 cores for hours
 TMP.mkdir(exist_ok=True)  # a clone that nobody checked yet has none, and each check there broke
 if sys.platform == "darwin" and shutil.which("git") == "/usr/bin/git":  # a stand-in that looks for the git of Xcode at each start: 50 ms in place of 22 at a load of 130, and a landing starts a hundred
-  OWN = TMP / "git"
-  if not (OWN / "git").exists() and (real := subprocess.run(["xcrun", "-f", "git"], capture_output=True, text=True).stdout.strip()):
-    OWN.mkdir(exist_ok=True); new = OWN / f"new-{os.getpid()}"; new.symlink_to(real); new.replace(OWN / "git")
-  os.environ["PATH"] = f"{OWN}:{os.environ['PATH']}"
+  OWN = TMP / "xcode"  # it finds its programs and its templates from the place of its link: with that alone each clone had no info and no hooks
+  if not OWN.exists() and (real := subprocess.run(["xcrun", "-f", "git"], capture_output=True, text=True).stdout.strip()):
+    (new := TMP / f"xcode-{os.getpid()}").joinpath("bin").mkdir(parents=True)
+    for one in "bin/git", "libexec", "share": (new / one).symlink_to(pathlib.Path(real).parents[1] / one)
+    try: new.rename(OWN)
+    except OSError: shutil.rmtree(new)  # another run was first
+  os.environ["PATH"] = f"{OWN / 'bin'}:{os.environ['PATH']}"
 FURB = os.environ.get("FURB") or str(next((furb for name in ("debug", "ready") if (furb := ROOT / "target" / name / "furb").exists()), ROOT / "target/debug/furb"))  # a tree that built nothing plays on the newest that landed
 HOLDS = next((up for up in pathlib.Path(FURB).resolve().parents if (up / "crates/furb-agent/text/engine.py").exists()), None)
 if HOLDS in (None, pathlib.Path(FURB).resolve().parent): os.environ.setdefault("FURB_ROOT", str(ROOT))  # a copy elsewhere, or a build that landed with its own texts: a check judges those of this tree
