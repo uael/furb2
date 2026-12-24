@@ -278,4 +278,20 @@ def slashed(texts, Walk):
     w = stood(texts, Walk, two()); w.step("ask", "ask98", "int", "work", [], "main"); w.settle(); w.step("message", "@ada", "ask98", "", text); w.settle()
     if bool(w.reads("skill a")) != comes: return f"{text!r} brings the skill: {not comes}"
 
-SCENES = {"an agent quotes a person": quoted, "a skill named with a slash": slashed, "skills that a project leaves out": left, "a reload meets a look": meets, "what a person has in Claude Code and Codex": beside, "one skill of many changes": heads, "what the list says": listed, "kits go on as an agent begins": once, "a skill goes on and off": turns, "back while a skill comes": again, "more skills than fit": bounded, "where skills stand": found, "a compaction asks for the skills": chosen, "a copy of an agent with skills": copies}
+def offers(texts, Walk):
+  """The window completes $ with the skills that the agent has, in the order of its list, each with the whole of what it is for."""
+  import fnmatch, json, pathlib, re, types
+  has = {"/plug/skills/pr/SKILL.md": place("pr", "Use when pr."), "/plug/commands/go.md": "Go on.", "~/.claude/commands/week.md": "# Week\n\nWrite the week.", "~/.agents/skills/mine/SKILL.md": place("mine", ">\n  Use when asked to fold\n  two lines."), "~/.agents/skills/both/SKILL.md": place("both", "The far one."),
+    ".agents/skills/both/SKILL.md": place("both", "'The near one.'"), "furb://kits/team/skills/t/SKILL.md": place("t", "Use before you t."), "~/.claude/skills/own/SKILL.md": place("own", "Own.", "metadata:\n  github: https://x.y/a\n"), "~/up/.agents/skills/above/SKILL.md": place("above", "Above."), ".git/HEAD": "ref"}
+  w = stood(texts, Walk, has, about='{"plugins": {"shop": "/plug"}, "here": "https://x.y/a/b"}')
+  def seen(files=(), kit="", **_): return json.loads(w.about) if kit else w.good("files", [files, {}, 1500, "."])
+  window = {"complete": lambda sign: lambda f: f, "look": seen, "me": types.SimpleNamespace(config={"keys": [{"key": "a.b", "value": 1}]}), "re": re, "types": types, "fnmatch": fnmatch}
+  exec(pathlib.Path("kits/skills/window.py").read_text(), window)
+  got, found = dict(window["skills"]("")), w.furb.me.skills
+  if {*got} != {*found}: return f"the window offers {sorted(got)}, and the agent has {sorted(found)}"
+  if (order := [*got]) != ["own", "t", "both", "week", "mine", "shop:go", "shop:pr"] and [order[0], order[-2:]] != ["own", ["shop:go", "shop:pr"]]: return f"they stand as {order}"
+  if (got["mine"], got["both"], got["t"], got["week"]) != ("Fold two lines.", "The near one.", "T.", "Write the week."): return f"it says {got}"
+  window["me"].config["keys"] = [{"key": "kits.team.on", "value": False}, {"key": "kits.skills.without", "value": ["sh*:pr"]}]
+  if {"t", "shop:pr"} & {*dict(window["skills"](""))}: return "a skill of a kit that is off, or one that is left out, is offered"
+
+SCENES = {"the window offers what the agent has": offers, "an agent quotes a person": quoted, "a skill named with a slash": slashed, "skills that a project leaves out": left, "a reload meets a look": meets, "what a person has in Claude Code and Codex": beside, "one skill of many changes": heads, "what the list says": listed, "kits go on as an agent begins": once, "a skill goes on and off": turns, "back while a skill comes": again, "more skills than fit": bounded, "where skills stand": found, "a compaction asks for the skills": chosen, "a copy of an agent with skills": copies}
