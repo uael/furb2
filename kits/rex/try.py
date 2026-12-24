@@ -251,7 +251,9 @@ rows = {id: {'first': 'the first words', **({'name': open(at(id)).read().splitli
 if words == ['sessions', '--json']: print(json.dumps({'sessions': [{'id': id, **row} for id, row in rows.items()], 'wrong': []}))
 elif words[:3] == ['sessions', 'rename', '--json']:
   if os.path.exists(home + 'no'): sys.exit(print(json.dumps({'id': words[3], 'why': 'it takes no name'})))
-  with open(at(words[3]), 'a') as file: file.write(words[4] + chr(10))
+  was = open(at(words[3])).read() if os.path.exists(at(words[3])) else ''
+  with open(home + words[3] + '/new.' + str(os.getpid()), 'w') as file: file.write(was + words[4] + chr(10))
+  os.replace(file.name, at(words[3]))  # another one reads it at any moment
   print(json.dumps({'id': words[3], 'did': True}))
 else: sys.exit('this stand-in knows no furb ' + ' '.join(words))
 ''' % sys.executable
