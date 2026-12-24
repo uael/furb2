@@ -37,6 +37,11 @@ def put(folder):
   for one in [AGENT / "words.jsonl", *few]:
     try: placed(one, (agent if one.parent == AGENT else session) / one.name)
     except FileNotFoundError: pass  # it went since, or nobody said a word yet
+  for one in gone(): (session / one).unlink(missing_ok=True)
+
+def gone():
+  """The marks that this session has no more, as `archived` once he opened it again: a copy that kept one would come back with it."""
+  return [name for name in (*NAMED, "furb.toml") if not (SESSION / name).exists()]
 
 def copy(to):
   far = re.fullmatch(r"([^/:]+):(.+)", to)
@@ -52,6 +57,7 @@ def copy(to):
     put(stage)
     runs([*SSH, host, f"cd {path} && if [ -e {SESSION.name}/lock ]; then echo '{LIVES}'; exit 1; fi && mkdir -p -m 700 {SESSION.name}"])
     runs(["rsync", "-aI", "-e", " ".join(SSH), f"{stage}/{SESSION.name}/", f"{host}:{path}/{SESSION.name}/"])
+    if gone(): runs([*SSH, host, f"cd {path}/{SESSION.name} && rm -f {' '.join(gone())}"])
   finally: shutil.rmtree(stage, ignore_errors=True)
 
 def runs(command):

@@ -57,6 +57,14 @@ def folder(s): whole(s, s.there, s.there)
 def machine(s):
   (s.there / "furb").mkdir(); whole(s, "home:furb", s.there / "furb")
 
+def opened(s):
+  """The session was put away as it was copied, and he opened it again."""
+  (s.there / "furb").mkdir()
+  for to, below in (s.there, s.there), ("home:furb", s.there / "furb"):
+    (s.agent.parent / "archived").write_text(""); s.runs(to); assert (below / "s1/archived").exists(), "the copy does not say that it is put away"
+    (s.agent.parent / "archived").unlink(); s.runs(to)
+    assert not (below / "s1/archived").exists() and (below / "s1/folder").exists(), "a session that he opened again comes back put away"
+
 def gone(s):
   """A disk that is not there is told once for all agents, never made as a folder, and told again once it is back."""
   away = s.at / "away"
@@ -97,6 +105,7 @@ def refuses(s):
 CASES = {
   folder: ("a copy of the file alone", "old.backup(to)", "to.close(); shutil.copyfile(source, new); to = sqlite3.connect(str(new))"),
   machine: ("what it lays beside is left there", "finally: shutil.rmtree(stage, ignore_errors=True)", "finally: pass"),
+  opened: ("a mark that went stays in the copy", "if not (SESSION / name).exists()]", "if False]"),
   gone: ("each try tells the fault", "if why and why not in was:", "if why:"),
   itself: ("a copy goes over the session itself", 'if (folder / SESSION.name / "lock").exists():', "if False:"),
   itself_far: ("a copy goes over a session of another machine", "[ -e {SESSION.name}/lock ]", "false"),
