@@ -43,7 +43,7 @@ lines = [
   { says = "Each thing that he did with the old furb in a week works here.", run = "takes-over", at = "xtask/check" },
   { says = "It is as good as the old one or better on each aspect, seen and unseen.", run = "better-everywhere", at = "xtask/check" },
   { says = "He asks with one word where things stand: what came of his last wish comes first, then each part in work with none left out, and the next time only what is new.", run = "flows:stands", at = "crates/furb-agent/text" },
-  { says = "Each point of a report that he hands over stands as taken, as refused with its reason, or as open, before he asks.", at = "kits/wishes" },
+  { says = "Each point of a report that he hands over stands as taken, as refused with its reason, or as open, before he asks.", run = "flows:report + walks:a report is handed over", at = "kits/wishes" },
   { says = "He asks whether a session can be closed, and reads yes, or what is still open, not pushed or left on the disk, before anything ends.", at = "crates/furb-session" },
   { says = "When his message ends a reply of which nothing was written yet, he sees that it begins again with his words, and never that something was stopped.", run = "flows:again", at = "crates/furb-window/widgets" },
   { says = "Three messages that he sends one after another while a program runs are each answered, in their order, and none waits for the end of that program.", run = "breaks:thrice", at = "crates/furb-agent/text" },
@@ -252,7 +252,7 @@ lines = [
   { says = "An agent begins with all its skills at 65,000 tokens at most beside the files of its person, and holds no text twice.", at = "kits/memory", run = "skills + walks:a second name comes between two looks,a copy of the project for a try,a file is for somebody else" },
   { says = "What a person asked for stays known until a run shows it done, through each compaction and in the next session.", run = "window:wishes", at = "kits/wishes" },
   { says = "From the context he goes to each earlier past of the agent, from one compaction to the one before.", run = "window:contexts", at = "crates/furb-window/widgets" },
-  { says = "An image that he sends with a wish is kept with his words, and each agent that takes the wish later gets both, also in another session.", at = "kits/wishes" },
+  { says = "An image that he sends with a wish is kept with his words, and each agent that takes the wish later gets both, also in another session.", run = "walks:an image comes with a wish", at = "kits/wishes" },
   { says = "An agent that is ended before a compaction is first asked what it learned since the last time, also when a person ends it or the session.", at = "kits/learn" },
   { says = "He sees whether an agent gets better from one compaction to the next: the tokens, the minutes and the repairs of a finished piece of work, and what it had changed in its way of work.", at = "kits/learn" },
 ]
@@ -675,7 +675,7 @@ lines = [
   { says = "What agents that nobody uses any more left on the disk goes by itself after a time that he can set, and their words can still be read.", at = "kits/agents", run = "walks:what is left on the disk" },
   { says = "He sets how many agents may work at once: one above that number is paused with nothing lost, and goes on by itself when a place is free. He can set it for one model or one effort alone, and change it while they work.", at = "kits/agents" },
   { says = "He says how many requests a model on his own machine takes at once, for all sessions together, so it stays fast.", run = "openai", at = "kits/openai" },
-  { says = "A path that he keeps from agents is kept from their looks too, and not from their commands alone.", at = "kits/guard" },
+  { says = "A path that he keeps from agents is kept from their looks too, and not from their commands alone.", run = "breaks:kept + walks:what a person keeps from agents", at = "kits/guard" },
 ]
 
 [[story]]
@@ -935,7 +935,7 @@ lines = [
   { says = "furb takes work from the issues of a repository: those that he wrote, assigned to himself or approved come onto the list of what is wanted by themselves, an agent takes each, and its answer stands under the issue.", at = "kits/git" },
   { says = "An issue that furb took bears a mark and one short message that say so. When he takes the mark off it waits to be taken again, and when furb can no longer read or mark issues he is told at once.", at = "kits/git" },
   { says = "A goal stands in sight with what it checks, how many rounds it made and when the last one was.", run = "flows:goal-seen", at = "kits/wishes" },
-  { says = "He can begin a task that asks nobody: each choice takes what is recommended, and at the end he reads which ones.", at = "kits/choose" },
+  { says = "He can begin a task that asks nobody: each choice takes what is recommended, and at the end he reads which ones.", run = "walks:a task that asks nobody + window:decided", at = "kits/choose" },
   { says = "One command shows what furb begins by itself and when it comes next, and one word ends it.", run = "flows:daily", at = "kits/schedule" },
   { says = "At an hour that he sets an agent opens a report for him in a pane of its own, and takes no key from what he types.", at = "kits/rex" },
   { says = "When what an agent began runs for 15 minutes without it, it asks itself whether that is right, stops what will not come and does what needs none of it, and he hears only what changed.", run = "kit:patience", at = "kits/patience" },
@@ -1044,7 +1044,7 @@ lines = [
   { says = "Before his yes a setting of a project sends no key of his to an address of its own.", run = "breaks:keystays", at = "crates/furb-config" },
   { says = "A key or a token that was seen in the work is left out of what an agent keeps of it.", at = "kits/compact" },
   { says = "furb finds a key or a token in what a person writes, a program holds or a command prints, and hides it in the record of the session and wherever it shows.", at = "crates/furb-session" },
-  { says = "The servers of .mcp.json and the code of a skill that come with a project start only after he said yes to them.", at = "kits/mcp" },
+  { says = "The servers of .mcp.json and the code of a skill that come with a project start only after he said yes to them.", run = "breaks:brought", at = "kits/mcp" },
   { says = "What he says yes to names each address that would get a key of his.", run = "breaks:keynames + window:sends", at = "crates/furb-config" },
 ]
 
