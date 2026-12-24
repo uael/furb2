@@ -476,7 +476,7 @@ def posted():
     if at not in own.posting: own.posting.add(at); send(command=f"/pr_comment person=yes at={at} {n['text']}", to=own.agent)
 
 async def committed():
-  got = await ask("Commit all of it. With what message?", hint="Nothing lets the agent write it")
+  got = await ask("Commit all of it. With what message?", lines=True, hint="Nothing lets the agent write it")
   if got is None: return
   if got.strip(): send(command=f"/commit {got.strip()}", to=own.agent)
   else: send(say="Commit these changes, with a message that says what they are for.", to=own.agent); dialogs.remove(panel)

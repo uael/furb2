@@ -1,24 +1,24 @@
 """window: what a person sees of a session, in Python that he can change while it is open.
 
-A widget is a function with a public name that gives what it shows. A kit brings its own from its window.py, by the same doors as furb. Write
-.furb/kits/<name>/window.py in the folder of a session, or ~/.furb/kits/<name>/window.py for all of them, with a kit.toml beside it that holds
+A widget is a function with a public name that gives what it shows. A kit brings its own from its window.py, by the same doors. Write
+.furb/kits/<name>/window.py in the folder of a session, or ~/.furb/kits/<name>/window.py for all, with a kit.toml beside it that holds
 about = "what it is for" and default = true. An open window shows it within a second, and each later change too. furb://crates/furb-window/widgets/widgets.py holds
 the widgets of furb: top, side, room, talk, work, call, requests, runs, questions, notices, list, input, foot, theme and more.
   @widget("clock")       show("clock") now gives what this function gives. The same name again replaces the widget.
   @wrap("top")         takes what the widget gives, and gives something around it or in its place. hide("top") shows nothing there.
-  @wrap("says")        takes what he sends as it leaves, such as {"say": words, "to": agent}, and gives it back with more, as an image for its chip.
+  @wrap("says")        takes what he sends as it leaves, such as {"say": words, "to": agent}, and gives it back with more, as an image.
   @widget("call bash")    the look of one kind of call. "call <kind>" goes before "call".
   @command             a function that a person calls as /name words. Its first line is its help.
-  @key("ctrl+g")       runs at a key. It gives False to pass the key on. With over=True it comes before each view and question that has the keys.
-  @on("entry")          hears each event of that kind, such as "release" with the name of a key that went up. me.releases says whether this terminal
+  @key("ctrl+g")       runs at a key. It gives False to pass the key on. With over=True it comes before what has the keys.
+  @on("entry")          hears each event of that kind, such as "release" with the key that went up. me.releases says whether this terminal
                        tells these, soon after a window opens and before any key.
-  @click("bed")        runs at a press on a thing that a widget drew with on="bed 3", and gets "3". @tip("bed") says what the foot tells while the
+  @click("bed")        runs at a press on what a widget drew with on="bed 3", and gets "3". @tip("bed") says what the foot tells while the
                        pointer rests there, and @menu("bed") gives the [label, function] pairs of the second button, beside those of others. The window lights it.
-  Program("ear.py", f) runs a file of the kit where the person sits, for a microphone or a browser, and gives f each line of JSON that it writes.
+  Program("ear.py", f) runs a file of the kit where the person sits, for a microphone, and gives f each line of JSON that it writes.
   @wheel("bed")        turns the wheel over such a thing: it gets the rows, below zero when it turns up. Elsewhere the wheel moves the room.
   @complete("$")       what the sign completes: a function from the word so far to [name, about] pairs. The foot shows the sign
                        with the name of the function. "/name" completes the words of a command.
-  opens("writer")      the words of a command that opens one more window on this session, on the work of an agent, from any folder of this machine.
+  opens("writer")      the words of a command that opens one more window on this session, on the work of an agent, from any folder.
                        They are no line of a shell, and none when this furb tells no words. me.opened is the agent that a window was opened on, and me.first the one with which the session began, whatever its name is now.
 A text and (text, style) show ~ for the home of the machine of the session, and a list [text, style] shows what it holds, as code and the output of a command do.
 A fault of a widget shows as a line, and the widget below stands in for it. state(name) outlives a new version of the code and a restart."""
@@ -516,7 +516,7 @@ def order(line):
 
 def aligned(old, new):
   """What two lists share, of lines or of words, in the form of difflib, which gives the steps. What each holds once leads, and what lies between two of these is searched only while it is small: the search of
-  difflib takes the product of all that comes again, such as empty lines, so one long file used up all that a window may compute, and ended it."""
+  difflib takes the product of all that comes again, such as empty lines, so one long file used up all that a window may compute."""
   def many(rows):
     of = {}
     for row in rows: of[row] = of.get(row, 0) + 1
@@ -559,14 +559,19 @@ def words_changed(old, new):
   steps = [("".join(a[i:j]), "".join(b[k:l]), op != "equal") for op, i, j, k, l in found.get_opcodes()]
   return [(was, "minusword" * on) for was, _, on in steps if was], [(now_, "plusword" * on) for _, now_, on in steps if now_]
 
+half = state("half", texts={})  # what he wrote in a dialog of several rows and did not give yet
 class Dialog:
   """A question of this window. One that a key or a click opened takes the keys, and any other waits for tab or a click, so it never takes what is being typed."""
   def __init__(self, title, options=None, value="", lines=False, hint=""):
     self.title, self.options, self.value, self.lines, self.hint = title, options, value, lines, hint
+    self.of = f"{title} {value}" * lines
+    self.value = value = half.texts.get(self.of, value)
     self.pick, self.caret, self.on, self.done = 0, len(value), me.acting, loop.create_future()
     dialogs.append(self)
   def end(self, value):
     if self in dialogs: dialogs.remove(self)
+    if value is not None: half.texts = {k: v for k, v in half.texts.items() if k != self.of}
+    elif self.of in half.texts: notice("What you wrote is kept, and stands there when you open this again")
     if not self.done.done(): self.done.set_result(value)
   def found(self): return [o for o in self.options if self.value.lower() in str(o).lower()]
   def __call__(self, name, *x):
@@ -589,6 +594,7 @@ class Dialog:
       case "left": self.caret = max(self.caret - 1, 0)
       case "right": self.caret = min(self.caret + 1, len(self.value))
       case "ctrl+u": self.value, self.caret = hi, 0
+    if self.lines and self in dialogs: half.texts = {**dict([*half.texts.items()][-20:]), self.of: self.value}
 
 async def choose(title, options):
   """Ask for one of these, for that one or for None after esc. Typing finds one."""
@@ -602,7 +608,7 @@ async def ask(title, value="", lines=False, hint=""):
 
 helpers = {}
 class Program:
-  """A file of the folder of a kit that runs beside this window, in ~/.furb/state/<kit>. heard(line) gets each line of JSON that it writes, and
+  """A file of a kit that runs beside this window, in ~/.furb/state/<kit>. heard(line) gets each line of JSON that it writes, and
   heard(None) its end, with why it failed in .why. It ends when what it reads does: after end(), with this window, or with the version of the
   code that started it. Between its lines {"busy": true} and {"busy": false} no newer furb takes the place of this window. A kit that came
   with the folder of a project starts one only when this person turned it on for that folder in his own file."""

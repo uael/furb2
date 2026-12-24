@@ -318,7 +318,7 @@ async def replan(r, n):
   got = await choose(short(words, 80), ["Change it", *["Do it sooner"] * (n - 1 in those_), *["Do it later"] * (n + 1 in those_), "Add a step after it", *["Drop it"] * (len(r["steps"]) > 1), "Cancel"])
   if got in (None, "Cancel"): return
   writes = got in ("Change it", "Add a step after it")
-  new = flat(await ask("What shall the step say?", words if got == "Change it" else "") or "") if writes else ""
+  new = flat(await ask("What shall the step say?", words if got == "Change it" else "", True) or "") if writes else ""
   if writes and not new: return
   r = of_id(r["id"]) or r
   steps = [*r["steps"]]

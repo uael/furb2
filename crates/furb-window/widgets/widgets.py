@@ -2179,7 +2179,11 @@ def back(one, why):
     now.shut = "".join((word() or [draft.text])[:2])  # its list would lie over the line that says why
   line = (one or {}).get("line", {})
   a, own = calls.get((line.get("to"), line.get("answer"))), line.get("value")  # an answer in his own words stands in the input again, since somebody else was faster or the question went away
-  if a and not draft.text and type(own) in (str, int, float) and own not in [v for _, v in picks(a)]: fill(str(own))
+  if a and own is not None and type(own) is not bool and own not in [v for _, v in picks(a)]:
+    keeps(str(own))  # the arrow up finds it too
+    if not draft.text: fill(str(own))
+    elif not by.text: by.text, by.python = str(own), False
+    else: notice("Your answer is kept: ↑ in an empty input brings it back", "warn", 20)
 
 @command
 async def quit():
