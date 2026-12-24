@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="367" viewBox="0 0 840 367" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif"><title>What was measured</title>
+<text x="124" y="14" fill="#59636e" font-weight="400" font-size="13">Solved</text>
+<text x="336" y="14" fill="#59636e" font-weight="400" font-size="13">Cost</text>
+<text x="536" y="14" fill="#59636e" font-weight="400" font-size="13">Replies</text>
+<text x="688" y="14" fill="#59636e" font-weight="400" font-size="13">Minutes</text>
+<text x="0" y="48" fill="#1f2328" font-weight="600" font-size="14">Claude Sonnet 5.6</text>
+<path d="M0 57H840" stroke="#d1d9e0"/>
+<text x="0" y="79" fill="#1f2328" font-weight="600" font-size="14">furb</text>
+<rect x="124" y="68" width="10.0" height="12" rx="2" fill="#bc4c00"/>
+<rect x="136" y="68" width="10.0" height="12" rx="2" fill="#bc4c00"/>
+<rect x="148" y="68" width="10.0" height="12" rx="2" fill="#bc4c00"/>
+<rect x="160" y="68" width="10.0" height="12" rx="2" fill="#bc4c00"/>
+<rect x="172" y="68" width="10.0" height="12" rx="2" fill="#bc4c00"/>
+<rect x="184" y="68" width="10.0" height="12" rx="2" fill="#bc4c00"/>
+<rect x="196" y="68" width="10.0" height="12" rx="2" fill="#bc4c00"/>
+<rect x="208" y="68" width="10.0" height="12" rx="2" fill="#bc4c00"/>
+<rect x="220" y="68" width="10.0" height="12" rx="2" fill="#bc4c00"/>
+<rect x="232" y="68" width="10.0" height="12" rx="2" fill="#d1d9e0"/>
+<text x="251" y="79" fill="#1f2328" font-weight="600" font-size="14">9 of 10</text>
+<rect x="336" y="68" width="52.9" height="12" rx="2" fill="#bc4c00"/>
+<text x="395.94344870210136" y="79" fill="#1f2328" font-weight="600" font-size="14">$0.49</text>
+<rect x="536" y="68" width="23.3" height="12" rx="2" fill="#bc4c00"/>
+<text x="566.2558139534883" y="79" fill="#1f2328" font-weight="600" font-size="14">10</text>
+<rect x="688" y="68" width="68.9" height="12" rx="2" fill="#bc4c00"/>
+<text x="763.9" y="79" fill="#1f2328" font-weight="600" font-size="14">7.1</text>
+<text x="0" y="105" fill="#1f2328" font-weight="400" font-size="14">Pi</text>
+<rect x="124" y="94" width="10.0" height="12" rx="2" fill="#818b98"/>
+<rect x="136" y="94" width="10.0" height="12" rx="2" fill="#818b98"/>
+<rect x="148" y="94" width="10.0" height="12" rx="2" fill="#818b98"/>
+<rect x="160" y="94" width="10.0" height="12" rx="2" fill="#818b98"/>
+<rect x="172" y="94" width="10.0" height="12" rx="2" fill="#818b98"/>
+<rect x="184" y="94" width="10.0" height="12" rx="2" fill="#818b98"/>
+<rect x="196" y="94" width="10.0" height="12" rx="2" fill="#818b98"/>
+<rect x="208" y="94" width="10.0" height="12" rx="2" fill="#818b98"/>
+<rect x="220" y="94" width="10.0" height="12" rx="2" fill="#818b98"/>
+<rect x="232" y="94" width="10.0" height="12" rx="2" fill="#d1d9e0"/>
+<text x="251" y="105" fill="#1f2328" font-weight="400" font-size="14">9 of 10</text>
+<rect x="336" y="94" width="65.4" height="12" rx="2" fill="#818b98"/>
+<text x="408.3708281829419" y="105" fill="#1f2328" font-weight="400" font-size="14">$0.60</text>
+<rect x="536" y="94" width="23.3" height="12" rx="2" fill="#818b98"/>
+<text x="566.2558139534883" y="105" fill="#1f2328" font-weight="400" font-size="14">10</text>
+<rect x="688" y="94" width="72.8" height="12" rx="2" fill="#818b98"/>
+<text x="767.8" y="105" fill="#1f2328" font-weight="400" font-size="14">7.5</text>
+<text x="0" y="131" fill="#1f2328" font-weight="400" font-size="14">Claude Code</text>
+<rect x="124" y="120" width="10.0" height="12" rx="2" fill="#818b98"/>
+<rect x="136" y="120" width="10.0" height="12" rx="2" fill="#818b98"/>
+<rect x="148" y="120" width="10.0" height="12" rx="2" fill="#818b98"/>
+<rect x="160" y="120" width="10.0" height="12" rx="2" fill="#818b98"/>
+<rect x="172" y="120" width="10.0" height="12" rx="2" fill="#818b98"/>
+<rect x="184" y="120" width="10.0" height="12" rx="2" fill="#818b98"/>
+<rect x="196" y="120" width="10.0" height="12" rx="2" fill="#818b98"/>
+<rect x="208" y="120" width="10.0" height="12" rx="2" fill="#818b98"/>
+<rect x="220" y="120" width="10.0" height="12" rx="2" fill="#d1d9e0"/>
+<rect x="232" y="120" width="10.0" height="12" rx="2" fill="#d1d9e0"/>
+<text x="251" y="131" fill="#1f2328" font-weight="400" font-size="14">8 of 10</text>
+<rect x="336" y="120" width="86.9" height="12" rx="2" fill="#818b98"/>
+<text x="429.905129789864" y="131" fill="#1f2328" font-weight="400" font-size="14">$0.80</text>
+<rect x="536" y="120" width="30.2" height="12" rx="2" fill="#818b98"/>
+<text x="573.2325581395348" y="131" fill="#1f2328" font-weight="400" font-size="14">13</text>
+<rect x="688" y="120" width="79.0" height="12" rx="2" fill="#818b98"/>
+<text x="773.975" y="131" fill="#1f2328" font-weight="400" font-size="14">8.1</text>
+<text x="0" y="173" fill="#1f2328" font-weight="600" font-size="14">Claude Haiku 5.5</text>
+<path d="M0 182H840" stroke="#d1d9e0"/>
+<text x="0" y="204" fill="#1f2328" font-weight="600" font-size="14">furb</text>
+<rect x="124" y="193" width="10.0" height="12" rx="2" fill="#bc4c00"/>
+<rect x="136" y="193" width="10.0" height="12" rx="2" fill="#bc4c00"/>
+<rect x="148" y="193" width="10.0" height="12" rx="2" fill="#bc4c00"/>
+<rect x="160" y="193" width="10.0" height="12" rx="2" fill="#bc4c00"/>
+<rect x="172" y="193" width="10.0" height="12" rx="2" fill="#d1d9e0"/>
+<rect x="184" y="193" width="10.0" height="12" rx="2" fill="#d1d9e0"/>
+<rect x="196" y="193" width="10.0" height="12" rx="2" fill="#d1d9e0"/>
+<rect x="208" y="193" width="10.0" height="12" rx="2" fill="#d1d9e0"/>
+<rect x="220" y="193" width="10.0" height="12" rx="2" fill="#d1d9e0"/>
+<rect x="232" y="193" width="10.0" height="12" rx="2" fill="#d1d9e0"/>
+<text x="251" y="204" fill="#1f2328" font-weight="600" font-size="14">4 of 10</text>
+<rect x="336" y="193" width="5.5" height="12" rx="2" fill="#bc4c00"/>
+<text x="348.5052533992583" y="204" fill="#1f2328" font-weight="600" font-size="14">$0.05</text>
+<rect x="536" y="193" width="34.9" height="12" rx="2" fill="#bc4c00"/>
+<text x="577.8837209302326" y="204" fill="#1f2328" font-weight="600" font-size="14">15</text>
+<rect x="688" y="193" width="61.6" height="12" rx="2" fill="#bc4c00"/>
+<text x="756.5875" y="204" fill="#1f2328" font-weight="600" font-size="14">6.3</text>
+<text x="0" y="230" fill="#1f2328" font-weight="400" font-size="14">Pi</text>
+<rect x="124" y="219" width="10.0" height="12" rx="2" fill="#818b98"/>
+<rect x="136" y="219" width="10.0" height="12" rx="2" fill="#818b98"/>
+<rect x="148" y="219" width="10.0" height="12" rx="2" fill="#818b98"/>
+<rect x="160" y="219" width="10.0" height="12" rx="2" fill="#818b98"/>
+<rect x="172" y="219" width="10.0" height="12" rx="2" fill="#d1d9e0"/>
+<rect x="184" y="219" width="10.0" height="12" rx="2" fill="#d1d9e0"/>
+<rect x="196" y="219" width="10.0" height="12" rx="2" fill="#d1d9e0"/>
+<rect x="208" y="219" width="10.0" height="12" rx="2" fill="#d1d9e0"/>
+<rect x="220" y="219" width="10.0" height="12" rx="2" fill="#d1d9e0"/>
+<rect x="232" y="219" width="10.0" height="12" rx="2" fill="#d1d9e0"/>
+<text x="251" y="230" fill="#1f2328" font-weight="400" font-size="14">4 of 10</text>
+<rect x="336" y="219" width="31.7" height="12" rx="2" fill="#818b98"/>
+<text x="374.7444375772559" y="230" fill="#1f2328" font-weight="400" font-size="14">$0.29</text>
+<rect x="536" y="219" width="100.0" height="12" rx="2" fill="#818b98"/>
+<text x="643.0" y="230" fill="#1f2328" font-weight="400" font-size="14">43</text>
+<rect x="688" y="219" width="104.0" height="12" rx="2" fill="#818b98"/>
+<text x="799.0" y="230" fill="#1f2328" font-weight="400" font-size="14">10.7</text>
+<text x="0" y="272" fill="#1f2328" font-weight="600" font-size="14">Claude Opus 5.6</text>
+<path d="M0 281H840" stroke="#d1d9e0"/>
+<text x="0" y="303" fill="#1f2328" font-weight="600" font-size="14">furb</text>
+<rect x="124" y="292" width="10.0" height="12" rx="2" fill="#bc4c00"/>
+<rect x="136" y="292" width="10.0" height="12" rx="2" fill="#bc4c00"/>
+<rect x="148" y="292" width="10.0" height="12" rx="2" fill="#d1d9e0"/>
+<rect x="160" y="292" width="10.0" height="12" rx="2" fill="#d1d9e0"/>
+<rect x="172" y="292" width="10.0" height="12" rx="2" fill="#d1d9e0"/>
+<text x="251" y="303" fill="#1f2328" font-weight="600" font-size="14">2 of 5</text>
+<rect x="336" y="292" width="140.0" height="12" rx="2" fill="#bc4c00"/>
+<text x="483.0" y="303" fill="#1f2328" font-weight="600" font-size="14">$1.29</text>
+<rect x="536" y="292" width="20.9" height="12" rx="2" fill="#bc4c00"/>
+<text x="563.9302325581396" y="303" fill="#1f2328" font-weight="600" font-size="14">9</text>
+<rect x="688" y="292" width="91.7" height="12" rx="2" fill="#bc4c00"/>
+<text x="786.65" y="303" fill="#1f2328" font-weight="600" font-size="14">9.4</text>
+<text x="0" y="329" fill="#1f2328" font-weight="400" font-size="14">Pi</text>
+<rect x="124" y="318" width="10.0" height="12" rx="2" fill="#818b98"/>
+<rect x="136" y="318" width="10.0" height="12" rx="2" fill="#818b98"/>
+<rect x="148" y="318" width="10.0" height="12" rx="2" fill="#818b98"/>
+<rect x="160" y="318" width="10.0" height="12" rx="2" fill="#d1d9e0"/>
+<rect x="172" y="318" width="10.0" height="12" rx="2" fill="#d1d9e0"/>
+<text x="251" y="329" fill="#1f2328" font-weight="400" font-size="14">3 of 5</text>
+<rect x="336" y="318" width="134.3" height="12" rx="2" fill="#818b98"/>
+<text x="477.3108776266996" y="329" fill="#1f2328" font-weight="400" font-size="14">$1.24</text>
+<rect x="536" y="318" width="20.9" height="12" rx="2" fill="#818b98"/>
+<text x="563.9302325581396" y="329" fill="#1f2328" font-weight="400" font-size="14">9</text>
+<rect x="688" y="318" width="79.1" height="12" rx="2" fill="#818b98"/>
+<text x="774.1375" y="329" fill="#1f2328" font-weight="400" font-size="14">8.1</text>
+<text x="0" y="361" fill="#59636e" font-weight="400" font-size="12">Cost, replies and minutes are averages for each task, so a shorter bar is better.</text>
+</svg>

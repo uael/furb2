@@ -6,7 +6,7 @@
 
 **A coding agent with a terminal UI that acts by writing Python. In one reply it can edit files, run commands side by side, start other agents and use their answers, without going back to the model between the steps.**
 
-[Install](#install) · [The first hour](docs/start.md) · [Commands](docs/commands.md) · [Settings](docs/settings.md) · No license yet: [what that means](#status)
+[Install](#install) · [The first hour](docs/start.md) · [Commands](docs/commands.md) · [Settings](docs/settings.md) · [AGPL-3.0](LICENSE)
 
 <img src="docs/film.webp" width="900" alt="A run in the window of furb: the model finds three changed files, starts an agent for each, waits for their answers, runs the tests, and says what was wrong and what it left open">
 
@@ -34,6 +34,8 @@ print(await bash("python3 -m unittest test_shop 2>&1; git status --short; git di
 
 That is one reply. The program waits for all three agents, collects their reports and runs the tests, and only then does the model read anything: the reports and the test result together. In this run the main agent made 4 requests, and the three others 9 together. They work in the same folder, and the full brief tells each one which file is its own.
 
+We gave Claude Code the same prompt and model, three times each. It also starts agents and also got every test to pass. furb made 10 to 13 requests against 18 to 20 and cost $0.09 on average against $0.20. It was slower: about 42 seconds against 29.
+
 ## Why furb
 
 Any agent can write a script and run it in a shell. In furb the script *is* the agent: the same program can edit files, search the web, start other agents, ask them for a typed answer and decide with an `if` what to do next. It helps most when a job has many similar parts, such as one change in forty files: one loop edits each file, runs its tests and prints only the failures. For a single feature it needs about as many replies as others do, as the [table](#measured) shows. If a statement fails, the program stops there, and the model reads the error and what already ran.
@@ -55,25 +57,34 @@ if await ask(bool, f"Can this change lose data?\n{diff}", judge):
 
 **You can change furb while you use it.** Ask for "the open pull requests in the sidebar". furb writes a kit, which is a small Python plugin, and your open window loads it without a restart. Most of what comes with furb is a [kit](docs/kits.md) too, so you can turn it off, change it or replace it.
 
-**You can read the whole prompt.** A new session starts with about 7,500 tokens: 6,000 for [the engine](crates/furb-agent/text/engine.py) and the kits that are on by default, and 1,400 for [the instructions](crates/furb-agent/text). The engine is the Python source of furb's own functions, which the model reads as their documentation. Your own `AGENTS.md` or `CLAUDE.md` and each kit that you add come on top. The window shows how many tokens each part takes.
+**You can read the whole prompt.** The first request of a new session has about 10,400 tokens, as Claude Sonnet counts them, against 18,400 in Claude Code and 2,500 in Pi. Four fifths of it are [the engine](crates/furb-agent/text/engine.py) and the kits that are on by default, and the rest is [the instructions](crates/furb-agent/text). The engine is the Python source of furb's own functions, which the model reads as their documentation. Your own `AGENTS.md` or `CLAUDE.md` and each kit that you add come on top. The window shows how many tokens each part takes.
 
 ## Measured
 
 Ten feature requests in ten open source repositories, each judged by tests that the agent never saw. The tasks are from [DeepSWE](https://github.com/datacurve-ai/deep-swe). They were chosen before the first run: we sorted all tasks by the hash of their names and took the first ten from ten different repositories that can run on a Mac. Opus is expensive, so it got the first five. One try for each task, medium effort. Cost, replies and time are averages per task, at list price:
 
+<!-- made by docs/measured.py -->
+<picture><source media="(max-width: 767px) and (prefers-color-scheme: dark)" srcset="docs/measured-narrow-dark.svg"><source media="(max-width: 767px)" srcset="docs/measured-narrow.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/measured-dark.svg"><img src="docs/measured.svg" alt="Claude Sonnet 5.6: furb solved 9 of 10 for $0.49, 10 replies and 7.1 minutes, Pi solved 9 of 10 for $0.60, 10 replies and 7.5 minutes, Claude Code solved 8 of 10 for $0.80, 13 replies and 8.1 minutes. Claude Haiku 5.5: furb solved 4 of 10 for $0.05, 15 replies and 6.3 minutes, Pi solved 4 of 10 for $0.29, 43 replies and 10.7 minutes. Claude Opus 5.6: furb solved 2 of 5 for $1.29, 9 replies and 9.4 minutes, Pi solved 3 of 5 for $1.24, 9 replies and 8.1 minutes."></picture>
+
+<details>
+<summary>The same numbers as a table</summary>
+
 | Model | Agent | Solved | Cost | Replies | Minutes |
 |---|---|---|---|---|---|
 | Claude Sonnet 5.6 | furb | 9 of 10 | $0.49 | 10 | 7.1 |
-| | Pi | 9 of 10 | $0.60 | 10 | 7.5 |
-| | Claude Code | 8 of 10 | $0.80 | 13 | 8.1 |
+|  | Pi | 9 of 10 | $0.60 | 10 | 7.5 |
+|  | Claude Code | 8 of 10 | $0.80 | 13 | 8.1 |
 | Claude Haiku 5.5 | furb | 4 of 10 | $0.05 | 15 | 6.3 |
-| | Pi | 4 of 10 | $0.29 | 43 | 10.7 |
+|  | Pi | 4 of 10 | $0.29 | 43 | 10.7 |
 | Claude Opus 5.6 | furb | 2 of 5 | $1.29 | 9 | 9.4 |
-| | Pi | 3 of 5 | $1.24 | 9 | 8.1 |
+|  | Pi | 3 of 5 | $1.24 | 9 | 8.1 |
+
+</details>
+<!-- end of what docs/measured.py makes -->
 
 With Sonnet, furb cost about 40 percent less per task than Claude Code and about a fifth less than Pi. It made as many replies as Pi and used fewer tokens. With Haiku it needed a third of the replies and a fifth of the tokens. With Opus it was not better than Pi: it solved one task fewer and took longer.
 
-Each task was run once, so expect other numbers on yours, and ten tasks are too few to say which agent solves more. Earlier builds of furb had run on some of these tasks with other models, so they were not new to us. Codex and opencode are not in this comparison, and Claude Code has not been run with Haiku or Opus yet. [Every run is recorded](xtask/bench/runs.jsonl).
+Each task was run once, so expect other numbers on yours, and ten tasks are too few to say which agent solves more. Before this build furb had played five other tasks of the same set, and none of these ten. Four runs that our machine cut before they were judged were played once more. Codex and opencode are not in this comparison, and Claude Code has not been run with Haiku or Opus yet. [Every run is recorded](xtask/bench/runs.jsonl).
 
 <details>
 <summary>Intervals, versions, and how to run it yourself</summary>
@@ -184,4 +195,4 @@ git diff | furb run "Review this change. Reply with only the worst problem."
 
 furb is young and changes every day. It is built with furb. It sends no telemetry: what leaves your machine goes to the model that you chose, or is sent by a command or a kit that you use.
 
-**There is no license yet.** Until there is one, you may read the code and try furb, but you have no right to redistribute it or to build a product on it. The repository is called furb2 because this is the second furb, written from scratch.
+**License.** furb is open source under [AGPL-3.0](LICENSE). You can use it at work, change it and host it for yourself, and what you write with it is yours. If you give a changed furb to others, or let them use it over a network, you publish your changes. A [kit](docs/kits.md) that you write can have [any license](LICENSE-KITS). The repository is called furb2 because this is the second furb, written from scratch.

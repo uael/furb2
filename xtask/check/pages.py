@@ -2,18 +2,20 @@
 
   uv run -q --no-project xtask/check/pages.py --write      makes them anew
   uv run -q --no-project xtask/check/pages.py --fresh      whether each stands as the program says. The owner of docs/ makes them anew each hour, so nobody who changes a setting has to
-  uv run -q --no-project xtask/check/pages.py              as a check: each link of a page leads to something, and a planted fault of both kinds is seen"""
+  uv run -q --no-project xtask/check/pages.py              as a check: each link of a page leads to something, the program knows each setting and command that a page names, the charts of README.md are as the recorded runs say, and a planted fault of each kind is seen"""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.pages]
 # when = "change"
-# reads = ["docs", "README.md", "llms.txt"]
+# reads = ["docs", "README.md", "llms.txt", "xtask/bench"]
 # ///
 import ast, json, os, pathlib, re, subprocess, sys, tempfile
 if sys.version_info < (3, 14): os.execvp("uv", ["uv", "run", "-q", "--no-project", "-p", "3.14", "python", "-B", __file__, *sys.argv[1:]])
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 FURB = os.environ.get("FURB", ROOT / "target/debug/furb")
+sys.path.insert(0, str(ROOT / "docs"))
+import measured
 MADE = "<!-- Made by xtask/check/pages.py from the program. Change the text there, and run it with --write. -->\n"
 INNER = {"serve", "socket", "keep", "compile", "help"}  # commands that furb starts itself
 
@@ -42,13 +44,16 @@ You can say it to furb in your own words, open the form with `/config` or F6, ru
     if len(one["properties"]) > 1: out += [f"\n### {name}\n", table(["Setting", "What it does", "At the start"], rows(one["properties"], f"kits.{name}."))]
   return "\n".join(out) + "\n"
 
-def typed():
-  """Each command that a person can give in the window, by where it comes from."""
-  got = {}
+def listed():
+  """What the kits list as commands of people: (name, its words, the kit). One with no words of its own has an empty text."""
   for path in sorted(ROOT.glob("kits/*/agent.py")):
     for node in ast.parse(path.read_text()).body:
       if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "COMMANDS":
-        got |= {name: (about, path.parent.name) for name, about in eval(compile(ast.Expression(node.value), str(path), "eval"), {"dict": dict}).items() if about and about[0] != "/"}
+        for name, about in eval(compile(ast.Expression(node.value), str(path), "eval"), {"dict": dict}).items(): yield name, about, path.parent.name
+
+def typed():
+  """Each command that a person can give in the window, by where it comes from."""
+  got = {name: (about, kit) for name, about, kit in listed() if about and about[0] != "/"}
   for path in sorted([*ROOT.glob("crates/furb-window/widgets/*.py"), *ROOT.glob("kits/*/window.py")]):
     for node in ast.parse(path.read_text()).body:
       if isinstance(node, ast.FunctionDef) and any(ast.unparse(one).split("(")[0] == "command" for one in node.decorator_list) and (about := (ast.get_docstring(node) or "").split("\n")[0]):
@@ -74,10 +79,22 @@ def dead(path, text):
     link = link[0] or link[1]
     if "://" not in link and not (path.parent / link).exists(): yield f"{path.relative_to(ROOT)}: {link} leads to nothing"
 
+def unknown(path, text, settings, commands):
+  """What a page tells a person to type and the program does not know: a setting, a command of the window or one of the shell."""
+  quiet = {name for name, *_ in listed()}  # one with no words of its own stands in no page
+  typed = re.findall(r"`([^`\n]+)`", re.sub(r"```\w*\n(.*?)```", lambda m: "".join(f"`{line}`\n" for line in re.split(r"\n|&&|\|(?!\|)", m[1]) if "`" not in line), text, flags=re.S))
+  for one in map(str.strip, typed):
+    if (m := re.match(r"(?:furb config |/config )?(kits(?:\.\w+)+)", one)) and m[1] not in settings and not re.fullmatch(r"kits\.\w+\.on", m[1]): yield f"{path.relative_to(ROOT)}: {m[1]} is no setting"
+    if (m := re.fullmatch(r"/([a-z_]+)(?: .*)?", one)) and f"`/{m[1]}`" not in commands and m[1] not in quiet and f"def {m[1]}(" not in text: yield f"{path.relative_to(ROOT)}: /{m[1]} is no command"
+    if (m := re.match(r"furb ([a-z]+)\b(?!:)", one)) and f"`furb {m[1]}`" not in commands: yield f"{path.relative_to(ROOT)}: furb {m[1]} is no command"
+
 def faults(made, pages):
   for name, text in made.items():
     if not (ROOT / name).exists() or (ROOT / name).read_text() != text: yield f"{name} is not what the program says now: uv run -q --no-project xtask/check/pages.py --write"
-  for path, text in pages.items(): yield from dead(path, text)
+  known = [(ROOT / name).read_text() for name in PAGES]
+  for path, text in pages.items():
+    yield from dead(path, text)
+    if path.name != "AGENTS.md" and str(path.relative_to(ROOT)) not in PAGES: yield from unknown(path, text, *known)
 
 def main():
   made = {name: make() for name, make in PAGES.items()} if {"--write", "--fresh"} & {*sys.argv} else {}
@@ -86,8 +103,11 @@ def main():
     return print(f"{', '.join(made)} stand as the program says")
   pages = {path: path.read_text() for path in [ROOT / "README.md", ROOT / "llms.txt", *sorted((ROOT / "docs").glob("*.md"))] if path.exists() and not path.name.endswith(".local.md")}
   found = [*faults(made, pages)]
-  planted = [*faults({"docs/settings.md": "old"}, {ROOT / "docs/planted.md": "[here](nowhere.md)"})]
-  if len(planted) != 2: found.append(f"the control saw {len(planted)} of 2 planted faults")
-  sys.exit("\n".join(found) if found else print(f"{len(made)} pages were compared with the program, the links of {len(pages)} lead somewhere, and both planted faults were seen"))
+  planted = [*faults({"docs/settings.md": "old"}, {ROOT / "docs/planted.md": "[here](nowhere.md) `/nothing` `furb config kits.nothing.more 1`\n```sh\ncd x\nfurb nothing \"a\"\n```\n"})]
+  if len(planted) != 5: found.append(f"the control saw {len(planted)} of 5 planted faults")
+  charts = measured.made()
+  found += [f"{name} is not as the runs in xtask/bench say: uv run -q --no-project docs/measured.py --write" for name in measured.late(charts)]
+  if [*measured.late(charts | {"docs/measured.svg": charts["docs/measured.svg"].replace("9 of 10", "10 of 10")})][:1] != ["docs/measured.svg"]: found.append("the control did not see a chart with another number")
+  sys.exit("\n".join(found) if found else print(f"{len(made)} pages were compared with the program, the links of {len(pages)} lead somewhere, what they tell a person to type is known, {len(charts) - 1} charts and their table are as the runs say, and six planted faults were seen"))
 
 if __name__ == "__main__": main()
