@@ -1129,8 +1129,12 @@ async def phoned(folder):
         """What he says with no connection stands on the phone. The clock of the simulator is no witness: under load the talk came four seconds late."""
         size = lambda: kept.stat().st_size if kept.exists() else 0
         await until("his words on the phone", size, 90)
-        while size() != (await asyncio.sleep(3), size())[1]:
-          pass
+        sizes, began = {size(): time.monotonic()}, time.monotonic()
+        while time.monotonic() - max(sizes.values()) < 3:
+          sizes.setdefault(size(), time.monotonic())
+          await asyncio.sleep(0.03)
+        long = max(sizes.values()) - began
+        assert len(sizes) > 1.5 * long + 2, f"what he said was written down {len(sizes)} times in {long:.1f} s, so an app that ends loses the last second"
 
       said, told = lambda: [one[3].lower() for one in yard.log("message")], lambda: [one[2] for one in yard.log("say", True)]
       await opens("", "-address", f"http://127.0.0.1:{network.port}/")  # it keeps the address from here on

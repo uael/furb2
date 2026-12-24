@@ -74,6 +74,7 @@ nonisolated struct Event: Decodable, Sendable {
     last += 1
     queue.append(Packet(number: last, kind: kind, bytes: bytes))
     send()
+    if !on { keep() }  // nobody has it but this phone, which can end the app at any moment
   }
 
   func tell(_ event: [String: Any]) {
@@ -201,7 +202,7 @@ nonisolated struct Event: Decodable, Sendable {
     if !calls { hang() }
   }
 
-  /// With a connection most of the queue leaves within a second, so only what stays longer costs a write.
+  /// With a connection most of the queue leaves within a second, so there only what stays longer costs a write.
   func keep() {
     let fresh = queue.indices.filter { !queue[$0].kept }
     guard !fresh.isEmpty else { return }
