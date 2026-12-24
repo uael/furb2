@@ -1109,7 +1109,7 @@ lines = [
   { says = "It works on a real phone in a car and after a call.", at = "kits/voice" },
   { says = "The talk goes on while the phone is locked.", at = "kits/voice" },
   { says = "He hears by a sound of its own that he was heard, that work goes on, and that the connection went or came back, and no word that he said meanwhile is lost.", at = "kits/voice" },
-  { says = "Only his own voice counts: words of somebody beside him or of a television end no answer and reach no agent. The page shows them apart, one tap says that they were his, and a switch lets each voice count.", at = "kits/voice" },
+  { says = "Only his own voice counts: words of somebody beside him or of a television end no answer and reach no agent. The page shows them apart, one tap says that they were his, and a switch lets each voice count.", run = "voice:beside", at = "kits/voice" },
   { says = "An app on his iPhone talks with furb as the page does, and what he said with no connection, or before the app ended, reaches furb once.", at = "kits/voice" },
   { says = "A pause in the middle of what he says does not end his turn.", run = "voice:pauses", at = "kits/voice" },
   { says = "A short sound of agreement from him does not cut the voice.", run = "voice:nods", at = "kits/voice" },
