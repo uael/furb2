@@ -105,7 +105,7 @@ print(faults or "all of it holds")
 ```
 
 - The proof is a command, or a judge who did not do the work. "I think that it is done" is neither.
-- A loop has a bound, and says there what is left. When a round changes nothing, more rounds will not help: look for the cause, or for another way.
+- A loop has a bound, and says there what is left. Reviews that never end have one of two causes, so ask which. The work is wrong at its base: make it anew. Or the condition is so strict that nearly nothing meets it: change the condition.
 - Repair small faults yourself, those of a round in one program. Four copies side by side took some 57 replies where one agent took 16 to 23, and were seldom done sooner.
 - A question such as "is all of it done?" comes when nothing of it runs any more. Before that the answer is no, and it is paid.
 
