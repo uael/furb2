@@ -1,6 +1,6 @@
 """context: how full the window of the model of an agent is, as a bar with a color for each kind of what it reads, beside the input."""
 
-fills = state("context", open=False, by="Kind")
+fills = state("context", open=False, by="Kind", past=False)
 rates = {}  # how many bytes of an agent made one token of its last answer
 
 KINDS = {  # each kind of what an agent reads, with its color and what it is
@@ -106,6 +106,9 @@ def earlier(wide, window):
     on_, long = row - 1 == upto, max(wide - 24, 6)
     rows.append(text((clock(at), "bold" if on_ else "dim"), ("  " + "━" * max(1, round(long * n / most)), "accent" if on_ else "faint"), lead="  ", right=(f"  {thousands(n)}" if n else "", "" if on_ else "dim"), cut=True, fill="mark" if on_ else "", on=f"past {row - 1}"))
   more = len(those) - EARLIER
+  if me.beside:
+    head = text(("Earlier contexts", "dim"), (" ▾" if fills.past or upto else " ▸", "faint"), right=(f"  {len(those)}", "faint"), cut=True, on="pasts")
+    return [head, *(rows if fills.past or upto else []), text("")]
   return [text(("Earlier contexts", "dim"), right=(f"  {more} older" if more > 0 else "", "faint"), cut=True), *rows, text("")]
 
 def thousands(n): return f"{n:.0f}" if n < 1000 else f"{n / 1000:.1f}k" if n < 10_000 else f"{n / 1000:.0f}k" if n < 1_000_000 else f"{n / 1_000_000:.1f}M".replace(".0M", "M")
@@ -128,7 +131,7 @@ def context(wide):
   used, about, window, holds = filled_then(of["upto"]) if of.get("upto") else filled(view.agent)
   way = "Kind" if of.get("upto") else fills.by
   mark, share, rows = "≈ " * about, used / (window or 1), []
-  one = lambda name, n, color, on_=False, **o: text((name, "bold" if on_ else ""), lead=("■ ", color), right=[(thousands(n), "" if on_ else "dim"), (f"{n / window:>7.1%}" if window else "", "faint")], cut=True, fill="mark" if on_ else "", **o)
+  one = lambda name, n, color, on_=False, **o: text((name, "bold" if on_ else ""), lead=("■ ", color), right=[(thousands(n), "" if on_ else "dim"), ((f"{n / window:>7.1%}" if name != "Everything" or not me.beside else f" of {thousands(window)}".rjust(7)) if window else "", "faint")], cut=True, fill="mark" if on_ else "", **o)
   if fills.open:  # it stands on the row of the input and grows upward, so what comes and goes with a press is at its top, and no row moves under the pointer
     rows = [text(""), *(largest(wide) if me.beside else []), *earlier(wide, window), *[text(*[(f"  {by}  ", "bold mark" if by == way else "dim", f"by {by}") for by in ("Kind", "Cache")], cut=True), text("")] * (not of.get("upto"))]
     those = [one("Everything", used, "dim", bool(view.read) and not of.get("kind"), on="kind ")]
@@ -146,7 +149,7 @@ def context(wide):
   says = ("empty" * bool(me.known), "dim") if not used else (f"{mark}{share:.0%}", full(share)) if window else (f"{mark}{thousands(used)}", "")
   counts = f"{thousands(used)} of {thousands(window)}" if window and used else "limit unknown" * bool(used)
   sums = [text(("Context", "dim"), (" ▾" if fills.open else " ▸", "faint"), right=says, cut=True, on="context"), text(*(bar(wide, used, window, holds) if window or not used else [("━" * wide, "line")]), cut=True, on="context"),
-    text((spent(view.agent), "dim"), (f"   all agents {spent()}" if spent() != spent(view.agent) and not fills.open else "", "faint"), right=("  " + counts if fills.open or not spent() else "", "faint"), cut=True, on="context")]
+    text((f"{spent(view.agent)} by {view.agent}" if me.beside and spent() != spent(view.agent) else spent(view.agent), "dim"), (f"   {'all' if me.beside else 'all agents'} {spent()}" if spent() != spent(view.agent) and (me.beside or not fills.open) else "", "faint"), right=("  " + counts if (fills.open and not me.beside) or not spent() else "", "faint"), cut=True, on="context")]
   if rows and not me.beside: return box(column(*sums, *rows[:-1]), edge="none")  # it hangs from the top row, so the sum stands where the hand is
   return box(column(*rows, *sums), edge="none")  # its rows are counted by tall()
 
@@ -170,6 +173,10 @@ def context_beside(below):
 
 @click("context")
 def _(_): fills.open = not fills.open
+@click("pasts")
+def _(_): fills.past = not fills.past
+@tip("pasts")
+def _(_): return [("the contexts that it compacted", "dim"), ("   press " + ("folds them" if fills.past else "shows them"), "faint")]
 @click("by")
 def _(by): fills.by = by
 @tip("by")

@@ -156,7 +156,7 @@ def lists(w):
   assert 'order = "list"' in (said := toml.read_text()) and said.index('"spare"') < said.index('"work"'), said
   assert "organization" not in w.text() and "n1" not in w.text(), w.text()
   w.type("\x1b"); w.until("What shall we do|is used first now")
-  w.resize(130, 34); w.type("go\r"); w.until("Accounts\\n"); w.until(r"spare +5h +85%(?s:.*)work +until .*100%"); assert "spare 85%" not in w.text(), w.text()  # the side tells them once it stands, and the foot no more
+  w.resize(130, 34); w.type("go\r"); w.until("Accounts +used"); w.until(r"spare +━+─* +5h +85%.*\n.*work +(━+ +)?until .*100%"); assert "spare 85%" not in w.text(), w.text()  # the side tells them once it stands, and the foot no more
 
 def signs_in(w):
   """He signs in from the window: a wrong code says why, and after the page of his browser what he said is answered with nothing more to press."""

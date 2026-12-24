@@ -9,4 +9,7 @@ def idles(w):
   assert not any(f" {name}  idle" in w.text() for name in ("ash", "birch", "cedar")), w.text()
   y = w.find("Agents +")[1]
   assert w.fills(y)[-2] == w.fills(y)[1], "the side has a ground of its own"
-  w.press(*w.find("\\d more idle")); w.until("hide \\d idle"); w.until("(?m) ash +idle"); w.press(*w.find("hide \\d idle")); w.until("\\d more idle")
+  for _ in range(3):  # a kit can still run something for the last agent, and then the rows move under the press
+    w.press(*w.find("\\d more idle")); w.rest(1.5)
+    if "hide " in w.text(): break
+  w.until("hide \\d idle"); w.until("(?m) ash +idle"); w.press(*w.find("hide \\d idle")); w.until("\\d more idle")

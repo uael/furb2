@@ -13,5 +13,5 @@ def contexts(w):
   w.press(*w.find("Context +▸")); w.until("(?s)Earlier contexts.*Everything.*Summary"); w.rest(0.5); w.press(*w.find("■ Instructions")); w.until("How to work in furb"); w.until("Your reply is one")
   assert "The sum is right now" not in w.text(), "the talk stands there still:\n" + w.text()
   w.type("\x1b"); w.until("The sum is right now"); assert "half a draft" in w.text(), "the draft is gone:\n" + w.text()
-  w.press(*w.find("\\d\\d:\\d\\d +━")); w.until("before \\d\\d:\\d\\d"); w.until("(?m)^ *■ Program")
+  w.press(*w.find("Earlier contexts")); w.until("\\d\\d:\\d\\d +━"); w.press(*w.find("\\d\\d:\\d\\d +━")); w.until("before \\d\\d:\\d\\d"); w.until("(?m)^ *■ Program")
   w.type("\x1b"); w.until("It is short now"); assert "half a draft" in w.text(), "the draft is gone:\n" + w.text()

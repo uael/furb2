@@ -44,7 +44,11 @@ def work(wide, most):
   count = lambda *those: sum(r[0] in those for r in got[2])
   told = [(f"  {n} {word}", look_) for n, word, look_ in ((count("asks"), "asks you" if count("asks") == 1 else "ask you", "warn"), (count("look"), "to review", ""), (count("works", "left"), "open", "faint")) if n][:3 if wide >= 34 else 1]
   sign = lambda how: {"asks": ("? ", "warn"), "look": ("● ", ""), "done": ("✓ ", "dim")}.get(how, ("  ", ""))
-  one = lambda r: text((r[1], "faint"), lead="  ", cut=True, on=f"work {on}") if r[0] == "look" and r[3] == on else text(*(shine(r[1], "") if r[0] == "works" else [(r[1], "" if r[0] in ("asks", "look") else "dim")]), lead=sign(r[0]), right=(f"  {r[2]}" if r[2] else "", "faint"), cut=True, on=f"work {r[3]}")
+  def whole_(r):
+    """His words up to the last whole one that fits: half a word at the end says nothing."""
+    room = wide - 2 - (len(r[2]) + 2 if r[2] else 0)
+    return r[1] if len(r[1]) <= room or not me.beside else (r[1][:room - 1].rpartition(" ")[0].rstrip(" ,;:") or r[1][:room - 2]) + " …"
+  one = lambda r: text((r[1], "faint"), lead="  ", cut=True, on=f"work {on}") if r[0] == "look" and r[3] == on else text(*(shine(whole_(r), "") if r[0] == "works" else [(whole_(r), "" if r[0] in ("asks", "look") else "dim")]), lead=sign(r[0]), right=(f"  {r[2]}" if r[2] else "", "faint"), cut=True, on=f"work {r[3]}")
   under = len(rows) - list_.first - most
   head = text((title, "dim"), *told, cut=True, on=f"work {on}")
   why, shown = why_rest(), []

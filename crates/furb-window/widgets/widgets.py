@@ -1392,6 +1392,7 @@ def steered(agent, person, soon):
   here = agent == view.agent and not person
   if not me.whole and here and not soon and "steers" in me.held: return me.held["steers"]  # no model is known yet
   who = payer(agents.get(agent, {})) if me.width >= 70 else ""
+  if me.beside and here and any(one[0] == who for one in show("accounts", breadth() - 4) or []): who = ""  # the side marks it there
   said = [one for one in show("steers", agent, person) or [] if isinstance(one, (tuple, list))]
   if draft.python: said, who = said[:2], ""  # no model reads it
   ways = [("  Prompt  ", "dim" if draft.python else "bold mark", "mode prompt"), ("  Python  ", "bold mark" if draft.python else "dim", "mode python"), (" " + keyed("ctrl+r"), "faint", "mode prompt" if draft.python else "mode python"), ("   ", "")]
