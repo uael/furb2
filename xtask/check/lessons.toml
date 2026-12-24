@@ -158,9 +158,7 @@ held = [
   { law = "What was compiled from one interpreter never runs for another one.", at = "crates/furb-agent", line = 'folder.join(&name).with_extension("cwasm")' },
   { law = "An agent knows the newest text of each memory file, whatever order the looks at them end in.", case = "kits/memory/check.py an older look answers after a newer one, and its texts win" },
   { law = "A number of an answer that was asked before a compaction is never taken for one of now.", case = "kits/compact/check.py a reply from before a compaction says what stands before the first turn" },
-]
-gap = [
-  { law = "The window and `furb say` read the state of an ask from one place.", see = "talk.rs guesses the end of an ask from entries of its own", where = "crates/furb" },
+  { law = "The window and `furb say` read the state of an ask from one place.", at = "crates/furb", line = '{ "answered" } else { "kept" }' },
 ]
 
 [[mistake]]
@@ -401,9 +399,7 @@ held = [
   { law = "Another model answers at a limit, and the model of before comes back.", case = "kits/patience/check.py the model before never comes back" },
   { law = "A reply that waits at a limit is asked again of the model that the agent takes.", case = "xtask/check/orders.py a reply waits at the limit of a model that the agent left" },
   { law = "A waiting reply takes new settings at once.", case = "kits/claude/check.py joins" },
-]
-gap = [
-  { law = "A lost line in the middle of a text is a lost link, and the client connects again.", see = "a daemon that dies in the middle of a line ends furb ask", where = "crates/furb" },
+  { law = "A lost line in the middle of a text is a lost link, and the client connects again.", case = "xtask/check/breaks.py midline", at = "crates/furb-protocol", line = '      if !line.ends_with(b"\n") {', instead = '      if line.is_empty() {' },
 ]
 
 [[mistake]]
