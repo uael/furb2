@@ -37,7 +37,7 @@ exec /bin/rm "$@"
 CARGO = """#!/bin/sh
 mkdir -p target/release
 echo >> "$0.count"
-grep -q unbuilt crates/furb-agent/text/engine.py && { echo planted unbuilt; exit 1; }
+grep -q unbuilt crates/furb-agent/text/engine.py && { echo planted unbuilt in crates/furb-agent/text/engine.py:1; exit 1; }
 echo written by a build > Cargo.lock
 case "$*" in *--release*) how=fast ;; *) how=slow ;; esac
 printf '#!/bin/sh\\n# %s '$how'\\n[ "$1" = serve ] && sleep 300\\n[ "$1" = fits ] || exit 0\\ncode=0\\n[ -e "$FURB_HOME/stuck" ] && { echo "[\\\\"old\\\\", \\\\"stuck\\\\"]"; code=3; }\\ngrep -q unfit "$FURB_ROOT/crates/furb-agent/text/engine.py" && { echo "[\\\\"bench\\\\", \\\\"planted unfit\\\\"]"; code=3; }\\ngrep -q untried "$FURB_ROOT/crates/furb-agent/text/engine.py" && { echo planted untried; code=1; }\\nexit $code\\n' ${SAME:-$(git rev-parse HEAD)} > target/release/new
@@ -117,8 +117,10 @@ def together(box, plant=None):
   if not all("test: One" in said and "test: Three" in said for _, said in ends[:3]): return f"one that went along does not hear how it ended: {ends}"
   if git("log", "--format=%s", "-3", at=main).split("\n") != ["test: Three", "test: Two", "test: One"] or git("status", "--porcelain", "--untracked-files=no", ":!xtask/check/land.py", at=main): return f"the main folder is not as main: {git('status', '--porcelain', at=main)}"
   (main / "kits/web/agent.py").write_text("# good\n"); (main / engine).write_text("# unbuilt\n")
-  ends, _ = lands(["test: Good one", "kits/web/agent.py"], ["test: Bad one", engine])
-  if [code for code, _ in ends] != [0, 1] or "planted unbuilt" not in ends[1][1]: return f"one that does not build holds another back, or nobody hears of it: {ends}"
+  (over / "crates/furb-window/widgets/window.py").write_text("# behind\n")
+  ends, builds = lands(["test: Good one", "kits/web/agent.py"], ["test: Bad one", engine], ["test: Behind it", "--over", over])
+  if [code for code, _ in ends] != [0, 1, 0] or "planted unbuilt" not in ends[1][1]: return f"one that does not build holds another back, or nobody hears of it: {ends}"
+  if builds != 3 or "test: Behind it" not in ends[0][1]: return f"who stands behind one that does not build waits for a build of its own: {builds} builds, {ends}"
   if [*line.iterdir()]: return f"a landing that ended stays in the line: {[*line.iterdir()]}"
 
 def misnamed(box, plant=None):
@@ -238,8 +240,8 @@ def judges(box, main, work, landing):
 PLANTS = [  # what is broken in land.py, the law that sees it, and the part that holds this law
   ("the texts come from the folder in which others write", 'must("cp", "-Rc", TREE / name', 'must("cp", "-Rc", ROOT / name', "is not that of its program", turns),
   ("the program is there before its texts", '    must("cp", "-cp", last', '    ready = builds.with_name("ready")\n    must("cp", "-cp", built, new / "furb")\n    if ready.is_symlink(): ready.unlink(); ready.symlink_to("builds/new")\n    must("cp", "-cp", last', "a reader met", turns),
-  ("the build of a furb that runs is taken away", 'and not ran("lsof", "-t", old / "furb", at=ROOT)[1].strip()', "", "that runs is gone", turns),
-  ("the build of a session that rests is taken away", "if str(old) not in needed and", "if", "begins again is gone", turns),
+  ("the build of a furb that runs is taken away", 'if f"/{old.name}/furb\\n" not in runs + "\\n":', "if True:", "that runs is gone", turns),
+  ("the build of a session that rests is taken away", "[old for old in olds if str(old) not in needed]", "olds", "begins again is gone", turns),
   ("the texts that a session reads are taken away", 'home.glob("sessions/*/.build")', "()", "a session reads is gone", turns),
   ("a build goes file by file", "old.rename(gone)", "gone = old", "file by file where", turns),
   ("a build that does not live is taken from a session", "clear([at])", 'at.rename(at.with_name(".gone")); must("rm", "-rf", at.with_name(".gone"))', "the build of a session is gone", refuses),
@@ -253,7 +255,8 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
   ("what people use is a slow program", '"--workspace", "--release"', '"--workspace"', "that is not optimized", turns),
   ("nobody learns whose it is", '"--format=  %h %an: %s"', '"--format=  %h"', "does not name its owner", judges),
   ("each landing builds alone", "for one, commit, over in waiting():", "for one, commit, over in ():", "took 3 builds", together),
-  ("the first that does not build stops all", "if wrong and len(went) > 1:", "if []:", "holds another back", together),
+  ("the first that does not build stops all", "while wrong and len(went) > 1:", "while []:", "holds another back", together),
+  ("one that does not build sends all behind it back", "for one, over, _, commit in stay:", "for one, over, _, commit in ():", "waits for a build of its own", together),
   ("who meets another goes along by force", "except SystemExit: pass  # it hears", "except InterruptedError: pass  # it hears", "of three that fit", together),
   ("a wrong name lands", "if (wrong := names()) else", "if (wrong := []) else", "a name that nothing binds", misnamed),
   ("what main has already stops all", "if old[bare(row)] < 0)", ")", "planted old", misnamed),

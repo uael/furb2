@@ -14,7 +14,7 @@ changed since it last held on main: the owner of that repairs it. When all hold 
 import ast, atexit, collections, fcntl, filecmp, hashlib, json, os, pathlib, re, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
-import parts
+import lines, parts
 from kills import TMP
 
 ROOT, TREE = pathlib.Path(__file__).resolve().parents[2], TMP / "furb-v2-land"
@@ -89,16 +89,29 @@ def joins(before, now):
 
 def takes_back(base, now):
   """Each commit of the last day whose lines this one takes out of a file while it puts back what stood there before: so does an edit that was written over an older text. In 250 landings that was so twice, once by mistake."""
-  rows = lambda at, name: {row.strip() for row in ran("git", "show", f"{at}:{name}", at=ROOT)[1].splitlines()}
-  for name in must("git", "diff", "--name-only", "--diff-filter=M", "--no-renames", base, now, at=ROOT).splitlines():
-    was, new = rows(base, name), rows(now, name)
-    if was <= new: continue
-    for old in must("git", "log", "--first-parent", "--since=1.day", "--format=%h", base, "--", name, at=ROOT).split():
-      sides = {"+": set(), "-": set()}
-      for row in must("git", "show", "-U0", "--format=", "--no-renames", old, "--", name, at=ROOT).splitlines():
+  text = lambda at, name: {row.strip() for row in ran("git", "show", f"{at}:{name}", at=ROOT)[1].splitlines()}
+  names = [row.split("\t")[2] for row in must("git", "diff", "--numstat", "--diff-filter=M", "--no-renames", base, now, at=ROOT).splitlines() if row.split("\t")[1] not in ("0", "-")]  # one that loses no line puts nothing back
+  rows = {name: (was, new) for name in names if not (was := text(base, name)) <= (new := text(now, name))}
+  if not rows: return
+  # One call for all files: one for each commit and each file took 16 minutes for a line of 21 landings
+  for part in must("git", "log", "--first-parent", "--since=1.day", "-p", "-U0", "--no-renames", "--format=%x00%h", base, "--", *rows, at=ROOT).split("\0")[1:]:
+    old, _, patch = part.partition("\n")
+    for each in re.split(r"(?m)^diff --git a/.* b/", patch)[1:]:
+      name, _, body = each.partition("\n")
+      if name not in rows: continue
+      was, new = rows[name]; sides = {"+": set(), "-": set()}
+      for row in body.splitlines():
         if row[:1] in sides and row[:3] not in ("+++", "---") and len(row.strip()) > 9: sides[row[0]].add(row[1:].strip())
       came, went = sides["+"] - sides["-"], sides["-"] - sides["+"] - was
       if len(came) > 1 and came <= was and not came & new and went and went <= new: yield name, old
+
+def fattens(before, now):
+  """The lines of Rust that ship which these commits add to each file, when that is more than they take out and the tree then stands above the wall of lines.py. The wall alone was red after each landing, stopped none, and was passed by 5,000 lines in 17 hours before the owner saw it."""
+  def ships(commit, name): code, text = ran("git", "show", f"{commit}:{name}"); return 0 if code else lines.split(name, text)[0]
+  came = {name: ships(now, name) - ships(before, name) for name in must("git", "diff", "--name-only", "--no-renames", before, now, "--", "*.rs").splitlines()}
+  if sum(came.values()) <= 0: return None
+  whole = sum(lines.split(name, (TREE / name).read_text())[0] for name in must("git", "ls-files", "*.rs").splitlines())  # it stands on these commits, and 130 calls of git took 30 s on a busy machine
+  return (whole, came) if whole > lines.RUST else None
 
 def torn(base, now):
   """Each file into which this one brings the marks of a conflict that nobody settled."""
@@ -165,6 +178,7 @@ def sound(before):
   """Refuses what stands on the tree of the landings since that commit when no build would tell its fault."""
   now = must("git", "rev-parse", "HEAD")
   if more := joins(before, now): sys.exit(f"nothing moved: SLOW and LONG of xtask/check/all.py only get shorter, and this gives more time to {', '.join(more)}. A check has 30 s: make it do less, wait for nothing, or play its cases side by side")
+  if fat := fattens(before, now): sys.exit(f"nothing moved: this adds {sum(fat[1].values())} lines of Rust that ship, and then main holds {fat[0]:,}, where the owner allows {lines.RUST:,}. Until it is below, take out at least as many as you bring: {', '.join(f'{name} {n:+}' for name, n in sorted(fat[1].items(), key=lambda one: -one[1]) if n)}")
   if marks := torn(before, now): sys.exit(f"nothing moved: the marks of a conflict that nobody settled stand in {', '.join(marks)}")
   said = must("git", "log", "--format=%B", f"{before}..HEAD")
   if gone := [f"{name} ({old} {must('git', 'log', '-1', '--format=%s', old)})" for name, old in takes_back(before, now) if old not in said]: sys.exit(f"nothing moved: this takes out all that a commit of the last day brought into a file, and puts back what stood there before it, as a file does that was written over an older text: {', '.join(gone)}. See `git diff main -- FILE` and bring its lines in again. When you mean to take it back, name that commit in your title")
@@ -213,13 +227,13 @@ def land(branches, own="", draft=""):
   for branch in gone: print(f"{branch} is no branch here, or no more, so nothing of it lands")
   if not (branches := [branch for branch in branches if branch not in gone]) and not own: sys.exit("nothing moved")
   tree(TREE)
-  went = []  # each landing that goes along: its file in the line, whether it is a draft, and its files
+  went = []  # each landing that goes along: its file in the line, whether it is a draft, its files and its commit
   if own:
-    went, alone = [(me, bool(draft), added(own, draft))], must("git", "rev-parse", "HEAD")
+    went, alone = [(me, bool(draft), added(own, draft), own)], must("git", "rev-parse", "HEAD")
     if must("git", "rev-parse", "main^{tree}") == must("git", "rev-parse", "HEAD^{tree}"): return print("main holds it already")
     for one, commit, over in waiting():
       if one == me: continue
-      try: went.append((one, over, added(commit, over)))
+      try: went.append((one, over, added(commit, over), commit))
       except SystemExit: pass  # it hears why in its own turn
   for branch in branches:
     code, out = ran("git", "merge", "-q", "--no-edit", f"refs/heads/{branch}")
@@ -232,11 +246,17 @@ def land(branches, own="", draft=""):
     if meets := differ("diff", "--name-only", "--no-renames", "main", must("git", "rev-parse", "HEAD")) & open_: sys.exit(f"nothing moved: these files of the main folder hold edits that did not land yet. Land them first, or ask who writes there: {' '.join(sorted(meets))}")
     sound("main")
   wrong = built()
-  if wrong and len(went) > 1:  # the fault may be of one behind it, who hears it in his own turn
-    del went[1:]; must("git", "checkout", "-q", "-f", "--detach", alone); wrong = built()
+  while wrong and len(went) > 1:  # the fault may be of one behind it, who hears it in his own turn: of those whose files it names, else of the later half
+    out = [row for row in went[1:] if any(name in wrong for name in row[2])] or went[-(len(went) // 2):]
+    stay = [row for row in went[1:] if row not in out]
+    del went[1:]; must("git", "checkout", "-q", "-f", "--detach", alone)
+    for one, over, _, commit in stay:
+      try: went.append((one, over, added(commit, over), commit))
+      except SystemExit: pass  # it stood on one that is out
+    wrong = built()
   if wrong: sys.exit(wrong)
-  if drafts := {name for _, over, mine in went if over for name in mine}: laid(drafts, puts=True)
-  mine = {name for *_, files in went for name in files}
+  if drafts := {name for _, over, files, _ in went if over for name in files}: laid(drafts, puts=True)
+  mine = {name for _, _, files, _ in went for name in files}
   if mine: must("git", "reset", "-q", must("git", "rev-parse", "HEAD"), "--", *mine, at=ROOT)  # the files stand there already, and what came into them since stays open
   ready, told = ROOT / "target/ready", []
   def tell(text): told.append(text); print(text, flush=True)
@@ -332,8 +352,10 @@ def clear(olds):
   # A session that nobody serves now begins again with the build that opened it last, on the texts of that one, and only then goes over to the newest. One that is served runs a copy of its program, and reads the texts to which its .build leads.
   homes = {pathlib.Path.home() / ".furb", pathlib.Path(os.environ.get("FURB_HOME") or "/none")}
   needed = "\n".join([*(note.read_text() for home in homes for note in home.glob("sessions/*/build.json")), *(os.path.realpath(texts) for home in homes for texts in home.glob("sessions/*/.build"))])
+  if not (olds := [old for old in olds if str(old) not in needed]): return
+  runs = ran("lsof", "-Fn", *(old / "furb" for old in olds), at=ROOT)[1]  # one look for all: on a busy machine each takes seconds, and the line waits
   for old in olds:
-    if str(old) not in needed and not ran("lsof", "-t", old / "furb", at=ROOT)[1].strip():
+    if f"/{old.name}/furb\n" not in runs + "\n":
       gone = old.with_name(f".gone-{old.name}")
       old.rename(gone)  # in one step, since who reads a folder that goes file by file turns off the kits that are gone already
       must("rm", "-rf", gone)

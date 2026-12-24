@@ -11,9 +11,10 @@ uv run --no-project --with tiktoken python xtask/check/size.py [--since REVISION
 # dependencies = ["tiktoken"]
 # [tool.furb.size]
 # when = "commit"
-# reads = ["crates/furb-agent/text", "kits", "crates/*.rs", "crates/*/Cargo.toml"]
+# reads = ["crates/furb-agent/text", "kits", "crates/*.rs", "crates/*/Cargo.toml", "xtask/check/lines.py"]
 # ///
-import ast, difflib, pathlib, re, subprocess, sys, tiktoken, tomllib
+import ast, difflib, pathlib, subprocess, sys, tiktoken, tomllib
+from lines import RUST, WIDE, split
 
 root = pathlib.Path(__file__).resolve().parents[2]
 WALLS = {"instructions": (2000, ["crates/furb-agent/text/instructions.md"]), "engine with its kits": (6000, ["crates/furb-agent/text/engine.py", *sorted(str(p.relative_to(root)) for p in (root / "kits").glob("*/agent.py") if tomllib.loads((p.parent / "kit.toml").read_text())["default"])])}
@@ -45,20 +46,7 @@ def grown(names, since):
     for line in difflib.unified_diff(text(old(since, name)), text((root / name).read_text()), lineterm="", n=0):
       if line[:1] == "+" and line[:3] != "+++" and count(line[1:]) > 5: yield f"    {count(line[1:]):3} {name}: {line[1:].strip()[:150]}"
 
-RUST, WIDE, LARGE = 12_000, 140, 300
-DOC = re.compile(r"//(!|/(?!/))")  # rustc takes four slashes for a plain comment
-
-def split(name, text):
-  """The lines of a Rust file as (those that ship, those of tests, those of documentation that ship). An item under #[cfg(test)] ends at its own indent, as rustfmt writes it."""
-  counts, until = [0, 0, 0], None
-  whole = {"tests", "benches", "examples"} & set(pathlib.Path(name).parts) or "#![cfg(test)]" in text.splitlines()
-  for line in text.splitlines():
-    bare = line.strip()
-    indent = len(line) - len(line.lstrip())
-    if until is None and bare == "#[cfg(test)]": until = indent
-    counts[1 if whole or until is not None else 2 if DOC.match(bare) else 0] += 1 + (len(line) > WIDE)
-    if bare and indent == until and bare[0] != "#" and bare[-1] in ";,}": until = None
-  return counts
+LARGE = 300
 
 def ships(files): return sum(split(name, text)[0] for name, text in files.items())
 def beyond(files): return not files or ships(files) > RUST
