@@ -4,7 +4,7 @@ say("Heard.")
 '''
 steps = [
   "keys=/start_agent docs<enter>",
-  "until=docs +(now|\\d+[sm])",
+  "until=docs +(\\w+ +)?(now|\\d+[sm])",
   "type=@do",
   "until=an agent",
   "keys=<enter>",

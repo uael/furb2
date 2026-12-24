@@ -4,9 +4,9 @@ say("Heard.")
 '''
 steps = [
   "keys=/start_agent docs<enter>",
-  "until=docs +(now|\\d+[sm])",
+  "until=docs +(\\w+ +)?(now|\\d+[sm])",
   "keys=/start_agent lint<enter>",
-  "until=lint +(now|\\d+[sm])",
+  "until=lint +(\\w+ +)?(now|\\d+[sm])",
   "keys=@docs<enter>",
   "until=← docs",
   "type=@lint look at the names",
