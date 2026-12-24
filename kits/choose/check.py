@@ -2,7 +2,7 @@
 WORDS = {("choose", "options"): ("['a','b']", ["a", "b"]), ("choose", "best"): ("a", "a"), ("choose", "to"): ("@bob", "@bob"), ("later", "name"): "people"}
 BEGUN = "open_ = choose('which', ['a', 'b'], best='a')"  # what there is to put off
 LINES = {"/later on=no ask9": {"on": False, "name": "ask9"}, "/choose which? ['red', 'blue']": {"question": "which?", "options": ["red", "blue"]}}
-import json, re, subprocess
+import json, re, subprocess, time
 PROGRAMS = [
   "got = await choose('which', {'a': 'one', 'b': ['two', '# b']}, best='a'); chose = [*globals().get('chose', []), got]",
   "got = await choose('some', ['a', 'b'], best=[], many=True); chose = [*globals().get('chose', []), got]",
@@ -442,14 +442,17 @@ say(f"got {got}")"""
 
 def led(w):
   """One answer leads by far: it is taken with no card, its row says so, and /decisions has the other way."""
-  w.until("to main +script"); w.type("go\r"); w.until("The rows live in SQLite"); w.until("SQLite leads by 55, so it was taken")
+  w.until("to main +script"); w.type("go\r"); w.until("The rows live in SQLite"); w.until("took SQLite, 55 ahead of the next")
   assert "answers it" not in w.text() and "Press enter to answer" not in w.text(), f"he is asked all the same:\n{w.text()}"
-  w.type("/decisions\r"); w.until("SQLite +Where do the rows.*it led clearly"); w.type("\r"); w.until("It led clearly"); w.until("Postgres +35/100")
+  w.press(*w.find("took SQLite")); w.until("Asked a question +▾"); w.rest(0.3); w.press(*w.find("took SQLite")); w.until("take another way. /decisions has")
+  w.type("/decisions\r"); w.until("SQLite +Where do the rows.*it led clearly"); w.rest(2)  # the logs come after what the window knows itself, and told another hour
+  hours = [time.strftime("%H:%M", time.localtime(time.time() - back)) for back in range(0, 180, 60)]
+  w.until(f"it led clearly +({'|'.join(hours)})"); w.type("\r"); w.until("It led clearly"); w.until("Postgres +35/100")
 def decided(w):
   """What was decided with nobody there shows the other ways at a press on its line, a second press on another way tells its agent once, and /decisions lists each one, also those of a task that asked nobody."""
   w.until("to main +script"); w.type("go\r"); w.until("The rows live in SQLite"); w.press(*w.find("nobody answered")); w.until("n = globals"); w.press(*w.find("nobody answered")); w.until("many writers, but a server.*71/100")
   w.press(*w.find("Postgres  many")); w.until("Nobody answered"); w.until("SQLite +holds.*82/100")
-  w.press(*w.find("Postgres")); w.rest(0.5); assert "take Postgres in place" not in w.text(), "one press takes it"
+  w.press(*w.find("Postgres")); w.until("enter +take Postgres")  # one press takes nothing
   w.press(*w.find("Postgres")); w.until("take Postgres in place of SQLite"); w.until("I take Postgres")
   w.type("/away paint it\r"); w.until("I asked nobody and took 1 decision"); w.until("Which color.?: +red")
   assert "answers it" not in w.text(), f"he is asked all the same:\n{w.text()}"
@@ -516,7 +519,7 @@ WINDOW_PLANTS = {
   "plain": ("SORTS.get(f.answer_type) or ", ""),
   "mine": ('p["line"].get("answer")): p for p', 'p["line"].get("answered")): p for p'),
   "lapses": ("return which.lent and not held", "return False and not held"),
-  "decided": ('if own.way == way: ways("enter")', 'ways("enter")'),
+  "decided": ('  if own.way == way: ways("enter")\n  own.way = way', '  own.way = way; ways("enter")'),
   "typed": ("if a and takes not in dialogs: dialogs.append(takes)", "if a and takes not in dialogs: dialogs.append(takes); takes.on = True"),
   "weighs": ('right=(weight, "dim")', 'right=("", "dim")'),
   "asks_back": ("which.at, takes.on = rest[0] if rest else \"\", bool(rest)", "raise ValueError"), "numbers": ("if not (got := numbered(draft.text)): return False", "return False"),

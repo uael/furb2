@@ -441,7 +441,7 @@ def ended(said):
   kind, *w = f.get("said") or [""]
   a = calls.get((f["agent"], w[-1 if kind == "stop" else 1])) if kind in ("answered", "stop") else None
   if a and kind == "answered" and isinstance(a.value, (list, dict)): a.value = told({k: a.value[k] for k in form(a).parts or a.value} if isinstance(a.value, dict) else a.value)
-  if a and kind == "stop" and a.kind == "ask" and (how := first_programs(a)).get("alone"): a.error = f"{told(how['best'])} leads by {how['led']}, so it was taken" if how.get("led") else f"nobody was asked, so {told(how['best'])} was chosen"
+  if a and kind == "stop" and a.kind == "ask" and (how := first_programs(a)).get("alone"): a.error = f"took {told(how['best'])}, {how['led']} ahead of the next" if how.get("led") else f"nobody was asked, so {told(how['best'])} was chosen"
   elif a and kind == "stop" and a.kind == "ask" and (until := first_programs(a).get("until")) and (a.end or 0) >= until: a.error = f"nobody answered in time, so {told(first_programs(a)['best'])} was chosen"
 
 # Each decision, also one that nobody was asked for: what was taken, the other ways, and a way to take another one
@@ -453,7 +453,7 @@ def decided():
   rows = {f"{one[0]} {one[1]}": types.SimpleNamespace(**dict(zip(("agent", "id", "at", "asked", "weights", "looks", "taken", "who", "over"), one))) for one in got.get("rows", [])}
   for a in calls.values():
     if a.kind != "ask" or a.end is None or not (said := first_programs(a)).get("looks") or name(a) in rows and rows[name(a)].taken: continue
-    if taken := its(a): rows[name(a)] = types.SimpleNamespace(agent=a.agent, id=a.name, at=a.at + me.offset, asked=str(a.words[2]), weights=said.get("weights") or {}, looks=said["looks"], taken=taken, who=a.answered or ("led" if said.get("led") else "" if said.get("alone") else "late"), over=None)
+    if taken := its(a): rows[name(a)] = types.SimpleNamespace(agent=a.agent, id=a.name, at=a.at, asked=str(a.words[2]), weights=said.get("weights") or {}, looks=said["looks"], taken=taken, who=a.answered or ("led" if said.get("led") else "" if said.get("alone") else "late"), over=None)
   return sorted((one for one in rows.values() if one.taken), key=lambda one: one.at), got.get("why") or ("" if got else "late")
 
 def its(a):
@@ -483,13 +483,13 @@ def decisions_(room):
 def in_row(one, on):
   """What was asked, then what holds. Who took it stands at the right, since one that nobody was asked for is what he looks for."""
   asked, taken = title(types.SimpleNamespace(words=["", "", one.asked]), 400), ", ".join(one.taken)
-  who = [(f"{one.agent}  ", "dim")] * (me.width > 90) + [(by(one) if me.width > 70 else "", "faint" if one.who[:1] == "@" else "dim"), (f"  {time.strftime('%H:%M', time.localtime(one.at)):>5}", "faint")]
+  who = [(f"{one.agent}  ", "dim")] * (me.width > 90) + [(by(one) if me.width > 70 else "", "faint" if one.who[:1] == "@" else "dim"), (f"  {time.strftime('%H:%M', time.localtime(one.at + me.offset)):>5}", "faint")]
   return text((short(taken, 60), "bold"), (f"  {asked}", "dim"), lead="  ", right=["  ", *who], cut=True, fill="mark" if on else "", on=f"decision {named_by(one)}")
 
 def of_one(one, high):
   """The question whole, then each way with its weight, the heaviest first, and what speaks for and against it."""
   order = [*[x for x in one.taken if x in one.looks], *sorted((x for x in one.looks if x not in one.taken), key=lambda x: -one.weights.get(x, 0))]
-  head = [text((by(one)[:1].upper() + by(one)[1:], "dim"), ("" if one.over is None else f", and {one.agent} {'has done' if one.over else 'still does'} the task that needed it", "dim"), right=(time.strftime("%H:%M", time.localtime(one.at)), "faint"), cut=True), "", markdown(one.asked), ""]
+  head = [text((by(one)[:1].upper() + by(one)[1:], "dim"), ("" if one.over is None else f", and {one.agent} {'has done' if one.over else 'still does'} the task that needed it", "dim"), right=(time.strftime("%H:%M", time.localtime(one.at + me.offset)), "faint"), cut=True), "", markdown(one.asked), ""]
   rows = [text((x, "bold"), lead=("✎ ", "dim")) for x in one.taken if x not in one.looks]
   for way in order:
     said, preview = [*one.looks[way], "", ""][:2]
@@ -560,4 +560,4 @@ def was_choice(below, a, named=False, whole=False):
   one = types.SimpleNamespace(weights=first_programs(a).get("weights") or {})
   held_ = its(a)
   others = [text((way, "bold" if way in held_ else ""), ("  holds" if way in held_ else "", "dim"), (f"  {short(said[0], 200)}", "dim"), lead="  ", right=("  " + weight(one, way), "dim"), cut=True) for way, said in sorted(first_programs(a)["looks"].items(), key=lambda x: -one.weights.get(x[0], 0))]
-  return column(below, *others, on=f"decision {name(a)}")
+  return column(below, *others, text(("Press here to take another way. /decisions has all of them", "faint"), lead="  "), on=f"decision {name(a)}")
