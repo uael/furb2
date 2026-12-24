@@ -432,6 +432,7 @@ held = [
   { law = "A `furb run` that ends or is cut ends its commands.", at = "crates/furb", line = "job::stop_all(" },
   { law = "An agent that was asked once ends with its answer.", case = "kits/agents/check.py an agent that was asked once stays" },
   { law = "An agent that ends stops what ran for it.", case = "xtask/check/breaks.py leaves" },
+  { law = "What a stopped or killed check started ends within seconds, however busy the machine is, and also when a worker of that check outlived it.", case = "xtask/check/gone.py" },
   { law = "A check removes what a run before it left.", at = "xtask/check/kills.py", line = "shutil.rmtree(old, ignore_errors=True)" },
   { law = "A write that was killed leaves no hidden copy in the folder of the person.", case = "xtask/check/breaks.py uncopied" },
 ]
