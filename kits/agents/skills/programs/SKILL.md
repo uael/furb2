@@ -40,17 +40,18 @@ The best result comes from a past that holds what matters now and nothing else. 
 ground = len(history)
 
 async def one_round(found):
-  return await consult({"commit": str, "left": list[str]}, f"Do what is left, commit it, and say what is still wrong.\n{found}", fork(keep=lambda past: past[:ground]))
+  return await consult({"commit": str, "changed": str, "left": list[str]}, f"Do what is left and commit it. `changed` says in ten lines at most what the next one must know, and `left` what is still wrong.\n{found}", fork(keep=lambda past: past[:ground]))
 
-found = "the first round: all of it"
+found = "This is the first round: all of it is left."
 for _ in range(6):
   got = await one_round(found)
   if not got["left"]: break
-  found = f"{await bash('git show ' + got['commit'])}\nstill wrong: {got['left']}"
+  files = await bash(f"git show --stat=120,100,40 --format=%s {got['commit']}")
+  found = f"{got['changed']}\n{files}\n`git show {got['commit']} -- <path>` shows a part.\nstill wrong: {got['left']}"
 print(got)
 ```
 
-Each copy reads the ground from the cache, up to the first part that you left out: so cut the end, as `past[:ground]`, and not the middle. Your own past gets one value for each round and none of its steps. When a person steers a round, only that copy hears it.
+Each copy reads the ground from the cache, up to the first part that you left out: so cut the end, as `past[:ground]`, and not the middle. The next one gets what changed in words and by its files, and never the whole change, since that can be larger than all else. Your own past gets one value for each round and none of its steps. When a person steers a round, only that copy hears it.
 
 ## 4. Teach an agent by its first programs
 
@@ -84,13 +85,28 @@ A form, such as the body of a pull request, is filled by code: `ask({"problem": 
 
 ## 6. Let the program end by a proof
 
+Write the proofs first, and see one fail while nothing is done. One that holds already proves nothing of your work:
+
 ```python
-while (faults := await bash("make lint", ok=range(256))).code:
-  await ask(None, f"Repair these, then answer:\n{faults}")
+proofs = {"each row is there once": "python3 rows.py", "nothing else broke": "make test"}
+
+async def broken():
+  runs = await asyncio.gather(*[bash(proof, ok=range(256)) for proof in proofs.values()])
+  return {what: run[-3000:] for what, run in zip(proofs, runs) if run.code}
+
+faults, before = await broken(), None
+if not faults: raise Refused("all of it holds before the work, so it proves nothing")
+for _ in range(8):
+  if not faults or faults == before: break
+  before = faults
+  await ask(None, f"Repair the cause of each, then answer:\n{json.dumps(faults, indent=1)}")
+  faults = await broken()
+print(faults or "all of it holds")
 ```
 
 - The proof is a command, or a judge who did not do the work. "I think that it is done" is neither.
-- A loop that can go round for ever has a bound, and says at the bound what is left. When a round changes nothing, more rounds will not help: look for the cause, or for another way.
+- A loop has a bound, and says there what is left. When a round changes nothing, more rounds will not help: look for the cause, or for another way.
+- Repair small faults yourself, those of a round in one program. Four copies side by side took some 57 replies where one agent took 16 to 23, and were seldom done sooner.
 - A question such as "is all of it done?" comes when nothing of it runs any more. Before that the answer is no, and it is paid.
 
 ## 7. Wait for the thing, never for a time
