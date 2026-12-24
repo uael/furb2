@@ -36,7 +36,8 @@ PLANTS = [
   ("a build with no top is no copy", "bool(heads.get(path)) and heads[path][:100] ==", "False and heads[path][:100] =="),
   ("two folders with one title are copies", "heads[path][:100] == heads.get(one, '')[:100]", "heads[path][:5] == heads.get(one, '')[:5]"),
   ("an agent that works in a copy reads its files twice", 'root = me.cwd[:1] in "/~." and await', "root = False and await"),
-  ("a look into a folder brings its files", 'else new if kind == "write" or note else []', "else new"),
+  ("a look into a folder brings its files", 'else new if kind == "write" or asked else []', "else new"),
+  ("a program that goes over many files of rules reads each whole", ' and any(name == "rules" and at in text for name, text in history)', ""),
   ("a command that looks brings the files", "_mentions(_changed(words[0]), words[3], False)", "_mentions(words[0], words[3])"),
   ("a command that changes a file brings nothing", "_mentions(_changed(words[0]), words[3], False)", "[]"),
   ("to go to a folder and write elsewhere is a change there", "    if to and not goes: continue\n", ""),
@@ -384,7 +385,7 @@ def echo(texts, Walk):
 
 def later(texts, Walk):
   """The rules of a folder change where an agent only looked. One line says so once, and its next change there tells all that changed since."""
-  w = tree(texts, Walk, HOMES); path = "crates/furb-x/AGENTS.md"; w.do(f"await read({path!r})")
+  w = tree(texts, Walk, HOMES); path = "crates/furb-x/AGENTS.md"; w.do("await bash('ls crates/furb-x')"); w.do(f"await read({path!r})")
   lines = lambda: [text for name, text in w.furb.history + w.furb.inbox if name == "rules" and f"{path} changed since you read it" in text]
   for more in "one", "two":
     w.disk[path] += f"\nand {more}"; w.now += 61; w.do("await bash('x')"); w.do("await bash('y')")
@@ -399,6 +400,12 @@ def crowd(texts, Walk):
   told = [text for name, text in w.furb.history + w.furb.inbox if name == "rules"]
   if "\n".join(told).count("/w/other/deep/AGENTS.md") != 1 or "\n".join(told).count("/w/other/AGENTS.md") != 1: return f"nine files are read at once, and the model reads {told} and {got}"
 
+def counts(texts, Walk):
+  """A program goes over all files of rules, as to count their words: one line names them and none comes whole. Who then asks for one that the line named reads it whole."""
+  w = tree(texts, Walk, HOMES); got = w.do(f"n = [len(t) for t in await asyncio.gather(*map(read, {[*HOMES]!r}))]")
+  if [k for k in got if k in HOMES] or any("\n".join(said(w, "rules")).count(path) != 1 for path in HOMES): return f"its program counts, and the model reads {got}"
+  if (got := w.do("await read('kits/y/CLAUDE.md')")).get("kits/y/CLAUDE.md") != "how y works" or "crates/furb-x/AGENTS.md" in got: return f"it asks for one of them and reads {got}"
+
 def brings(texts, Walk):
   """A file names others as @path: each is read once, also when two name each other, and a name in code or of nothing is none."""
   files = {"p/CLAUDE.md": "see @how.md and `@code.md`\n```\n@fence.md\n```\n@none", "p/how.md": "how, see @deep/more.md", "p/deep/more.md": "more, see @../how.md", "p/code.md": "no", "p/fence.md": "no", "q/CLAUDE.md": "@AGENTS.md\n", "q/AGENTS.md": "of q"}
@@ -409,7 +416,7 @@ def brings(texts, Walk):
 
 def whole(texts, Walk):
   """A long file is read whole."""
-  w = tree(texts, Walk, {"long/AGENTS.md": "a rule that holds\n" * 5000}); got = w.do("await read('long/AGENTS.md')").get("long/AGENTS.md", "")
+  w = tree(texts, Walk, {"long/AGENTS.md": "a rule that holds\n" * 5000}); w.do("await bash('ls long')"); got = w.do("await read('long/AGENTS.md')").get("long/AGENTS.md", "")
   if len(got) != 90_000: return f"of 90,000 characters the model reads {len(got)}"
 
 def away(texts, Walk):
@@ -432,6 +439,6 @@ def away(texts, Walk):
   w.do("say('so far')"); comes(60)
   if len(told()) != 1: return f"it is told again: {told()}"
 
-SCENES = {"an agent was away while others changed files": away, "a copy that finds a text under another name": twins, "a command works in a folder": commands, "the first write in a folder": first, "the first write where a look finds no rules": deeper, "what stays of the folders": lasts, "an agent owns a folder": owner, "a copy of the project for a try": tried, "a build that keeps some folders": built, "several agents own the folders": shared, "a folder gets an owner while others hold its ledger": handed, "an agent begins bare": bare, "a file is for somebody else": other, "a file is for one model alone": alone, "a file changes while an agent works": works, "an agent changes a file of rules": echo, "rules change where an agent only looked": later, "many files of another project at once": crowd, "a file imports others": brings, "a long file": whole,
+SCENES = {"an agent was away while others changed files": away, "a copy that finds a text under another name": twins, "a command works in a folder": commands, "the first write in a folder": first, "the first write where a look finds no rules": deeper, "what stays of the folders": lasts, "an agent owns a folder": owner, "a copy of the project for a try": tried, "a build that keeps some folders": built, "several agents own the folders": shared, "a folder gets an owner while others hold its ledger": handed, "an agent begins bare": bare, "a file is for somebody else": other, "a file is for one model alone": alone, "a file changes while an agent works": works, "an agent changes a file of rules": echo, "rules change where an agent only looked": later, "many files of another project at once": crowd, "a program goes over all files of rules": counts, "a file imports others": brings, "a long file": whole,
   "rules above the working folder change": upward, "a second name comes between two looks": grows, "a rule file goes and comes back": goes, "many folders in one program": many, "a copy before the news of a change was read": copied, "a compaction before the news of a change was read": forgot,
   "an older look answers last": late, "rules outlive a compaction": forgets}

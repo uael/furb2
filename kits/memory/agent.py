@@ -147,9 +147,10 @@ def follow(kind, *words):
   if at and at.startswith(("/", "~", "..")): return _hold(a, _far(at, True)) if mine and _unlooked(_folders(at)) else _far(at, kind == "write")
   note = at and _os.path.basename(at).removesuffix(".md") in _FILES
   if note and kind == "read" and a.show: return
+  asked = note and kind == "read" and any(name == "rules" and at in text for name, text in history)  # who read the line that names it asks for it. A program that goes over many files reads none by that
   if note and mine and _holds(path := f"{_top(at) or '.'}/{_os.path.basename(at)}") and words[3] == _sha(_stood[path][-1][1]): a.add_done_callback(lambda _: a.cancelled() or a.exception() or _wrote(path, words[1]))
-  new = _mentions(words[0], words[3]) if kind == "bash" else [_top(at) or "."] if note and kind == "read" else _folders(at)
-  into = _mentions(_changed(words[0]), words[3], False) if kind == "bash" else new if kind == "write" or note else []
+  new = _mentions(words[0], words[3]) if kind == "bash" else [_top(at) or "."] if asked else _folders(at)
+  into = _mentions(_changed(words[0]), words[3], False) if kind == "bash" else new if kind == "write" or asked else []
   waits = mine and (_unlooked(into) or any(map(_unread, _named(into))))
   fresh = [top for top in into if top not in _tops]
   for top in into:
