@@ -1108,6 +1108,11 @@ def listed():
   more = len(usage()) - len(got) if word()[:2] == ("/", "") else 0
   return plate(column(*rows, text((f"{now.pick + 1} of {len(got)}" + f"   letters find {more} more" * bool(more), "faint"), lead="  ") if len(got) > 8 or more else None), "fill", pad=0)
 
+def signs():
+  """What each sign begins that he can type, in the empty row of the input until he writes."""
+  if draft.text or draft.python: return ""
+  return text(*[piece for sign, what in (("@", "files, agents"), ("/", "commands"), *signed()) for piece in ((sign, "dim", f"key type {sign}"), (f" {what}", "faint", f"key type {sign}"), ("   ", ""))], cut=True)
+
 @widget("steers")
 def steers(agent, person):
   """Who reads what he types, its model and how much it thinks, as pieces. A press on each opens its choices, and a kit adds a piece of its own at the end."""
@@ -1121,12 +1126,12 @@ def steered(agent, person, soon):
   """The row below what he types."""
   if me.height < 20: return [text(soon)] if soon else []
   here = agent == view.agent and not person
-  if not me.whole and here and not soon and "steers" in me.held: return me.held["steers"]  # no model is known yet
+  if not me.whole and here and not soon and "steers" in me.held: return [signs(), *me.held["steers"][1:]]  # no model is known yet
   who = payer(agents.get(agent, {})) if me.width >= 70 else ""
   said = [one for one in show("steers", agent, person) or [] if isinstance(one, (tuple, list))]
   if draft.python: said, who = said[:2], ""  # no model reads it
   ways = [("  Prompt  ", "dim" if draft.python else "bold mark", "mode prompt"), ("  Python  ", "bold mark" if draft.python else "dim", "mode python"), (" " + keyed("ctrl+r"), "faint", "mode prompt" if draft.python else "mode python"), ("   ", "")]
-  rows = ["", text(*ways, *said, right=soon or (f"  paid by {who}" if who else "", "faint", "model"), cut=True)]
+  rows = [signs(), text(*ways, *said, right=soon or (f"  paid by {who}" if who else "", "faint", "model"), cut=True)]
   if me.whole and here and not soon: me.shown["steers"] = rows
   return rows
 
@@ -1207,9 +1212,10 @@ def foot():
   elif not now.works: now.works = me.now
   if now.works and me.now - now.works < 1: again(1 - (me.now - now.works))
   stop = [("esc esc", "stop", "")] * bool(now.works and me.now - now.works >= 1 and not back)  # nobody stops what ends in a moment, and a foot that changes twice for it is a flash
-  writes_ = [("enter", "runs it" if draft.python else "send", "enter"), ("shift+enter", "new line", "shift+enter")] if draft.text else [] if draft.python else [("/", "commands", "type /")]
+  signs_shown = me.height >= 20 and not draft.text  # they stand in the input itself
+  writes_ = [("enter", "runs it" if draft.python else "send", "enter"), ("shift+enter", "new line", "shift+enter")] if draft.text else [] if draft.python or signs_shown else [("/", "commands", "type /")]
   right_ = [one for one in show("counts") or [] if isinstance(one, (tuple, list))]
-  return hints(*stop, *back, *writes_, *more_, *([] if draft.python else [("@", "files", "type @"), *[(sign, what, f"type {sign}") for sign, what in signed()]]), ("ctrl+f", "find", "ctrl+f"), last=[] if stop else twice, left=standing(), right=[*right_, ("  ", "")] if right_ else None)
+  return hints(*stop, *back, *writes_, *more_, *([] if draft.python or signs_shown else [("@", "files, agents", "type @"), *[(sign, what, f"type {sign}") for sign, what in signed()]]), ("ctrl+f", "find", "ctrl+f"), last=[] if stop else twice, left=standing(), right=[*right_, ("  ", "")] if right_ else None)
 
 def rows():
   """The row of the caret, and where each row of the input begins, as they were last drawn."""
