@@ -118,7 +118,7 @@ pub(crate) fn ask(here: &Here, named: Option<String>, kind: Option<&str>, text: 
   print(&given)
 }
 
-/// Print all that the model of an agent read and wrote, or the longest text of one of its calls, such as what a command wrote.
+/// Print all that the model of an agent read and wrote, or what one of its calls gave, such as the output of a command. One that is still open gives its own words.
 pub(crate) fn log(here: &Here, agent: &str, call: Option<&str>) -> Result<()> {
   let row: i64 = call.map_or(Ok(0), |call| call.trim_start_matches(char::is_alphabetic).parse()).map_err(|_why| Fault("a call is named as the log names it, such as bash12".to_owned()))?;
   print(said(&mut here.daemon(), &json!({"look": key(), "to": agent, "past": row}), |_| Ok(()))?.trim_end())
@@ -178,7 +178,7 @@ pub(crate) fn run(model: Option<&str>, kind: Option<&str>, text: &str) -> Result
     here.set("session", "model", model)?;
   }
   let (place, mut daemon, mut fault) = (here.site.session.clone(), Daemon::new(&here.site, true), String::new());
-  let mut kits = BTreeSet::new();
+  let mut known = BTreeSet::new();
   note(&format!("the session is {}. Reach it with furb --in {id}", place.display()))?;
   if let Some((_, why)) = here.config().waits() {
     note(&why)?;
@@ -188,7 +188,7 @@ pub(crate) fn run(model: Option<&str>, kind: Option<&str>, text: &str) -> Result
     if waits(line)? >= TRIES {
       return Err(Fault(format!("the model answered none of {TRIES} tries, so this run ends. Nothing of it is lost: furb --in {id} goes on with it")));
     }
-    happened(&here, line, &mut fault, &mut kits)
+    happened(&here, line, &mut fault, &mut known)
   }).and_then(|got| print(&got));
   if let Err(why) = daemon.end().and(stop_jobs(&place)) {
     note(&format!("something that this run began may still go on: {why}"))?;
@@ -237,35 +237,41 @@ fn answers(here: &Here, agent: &str, name: &str, [kind, text]: [&str; 2]) -> io:
     let given = said(&mut Daemon::new(&here.site, false), &json!({"key": key(), "to": agent, "answer": name, "value": value}), |_| Ok(()));
     let Err(why) = given else { return Ok(true) };
     tell(&format!("furb: {why}"))?;
-    // Another person can have answered it meanwhile, and a text is never of a wrong type.
-    if kind == "str" {
+    // Another value helps only where this one is of a wrong type. Somebody else can have answered it meanwhile, and a question that comes again holds up the run.
+    if !why.0.contains(&format!(" is no {kind}")) {
       return Ok(true);
     }
   }
 }
 
-/// Print what a line says happened, and say why a run cannot go on. `fault` keeps the last fault of a call, and `kits` the calls that kits
-/// made for themselves: their work is told only when it could not be done.
-fn happened(here: &Here, line: &Value, fault: &mut String, kits: &mut BTreeSet<String>) -> Result<()> {
+/// Print what a line says happened, and say why a run cannot go on. `fault` keeps the last fault of a call, and `known` the questions
+/// that were shown and the calls that kits made for themselves: their work is told only when it could not be done.
+fn happened(here: &Here, line: &Value, fault: &mut String, known: &mut BTreeSet<String>) -> Result<()> {
   if let Some(why) = line.pointer("/halted/0") {
     return Err(Fault(format!("an agent cannot go on: {why}")));
+  }
+  // A question that came while the link was cut stands only among what is open.
+  for one in line.get("open").and_then(Value::as_array).into_iter().flatten().filter(|one| one.pointer("/said/0") == Some(&json!("ask"))) {
+    happened(here, &json!({"entry": one}), fault, known)?;
   }
   let Some(entry) = line.get("entry") else { return Ok(()) };
   let at = |place: &str| entry.pointer(place).unwrap_or_default();
   let word = |place: &str| plain(at(place));
   let (kind, name, call) = (word("/said/0"), word("/said/1"), at("/cause").as_i64() > Some(0));
   if call && at("/said/1").is_null() && !matches!(kind.as_str(), "ask" | "say") {
-    kits.insert(format!("{kind}{}", word("/row")));
+    known.insert(format!("{kind}{}", word("/row")));
     return Ok(());
   }
-  if !call && kits.remove(&name) && !at("/said/3").is_string() {
+  if !call && known.remove(&name) && !at("/said/3").is_string() {
     return Ok(());
   }
   let told = match (call, kind.as_str()) {
     _ if at("/undone").is_string() => format!("a step was undone: {}", word("/undone")),
     // An ask that only says how an agent stands, such as that it plans, waits for nobody when it says that the work goes on.
     (true, "ask") if word("/said/2").starts_with('@') && *at("/said/5/0/goes") != true => {
-      if answers(here, &word("/agent"), &format!("ask{}", word("/row")), [&word("/said/3"), &word("/said/4")])? {
+      let ask = format!("ask{}", word("/row"));
+      // After a cut link main gives its last rows once more, with what was shown.
+      if !known.insert(format!("{} {ask}", word("/agent"))) || answers(here, &word("/agent"), &ask, [&word("/said/3"), &word("/said/4")])? {
         return Ok(());
       }
       let after = if fault.is_empty() { String::new() } else { format!("\nThe last fault: {fault}") };

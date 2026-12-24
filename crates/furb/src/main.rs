@@ -8,8 +8,8 @@ use clap::{Args, CommandFactory as _, builder::NonEmptyStringValueParser, Parser
 use compio::{driver::ProactorBuilder, net::UnixListener, runtime::Runtime, time::{sleep, timeout}};
 use furb_agent::Interpreter;
 use furb_config::{Config, Shipped, Wish, near};
-use furb_machine::{Fault, Result, files::{Places, digest}, job};
-use furb_protocol::{Daemon, Site};
+use furb_machine::{Fault, Result, files::{Places, digest, there}, job};
+use furb_protocol::{Daemon, STANDS, Site};
 use furb_session::{Build, Session};
 use serde_json::{Value, json};
 use std::{env, fs::{self, Permissions}, io::{self, IsTerminal as _, Write as _}, os::unix::{fs::{FileTypeExt as _, PermissionsExt as _}, net::SocketAddr, process::CommandExt as _}, path::{self, Path, PathBuf}, process::{self, ExitCode}, rc::Rc, time::Duration};
@@ -60,8 +60,11 @@ impl Here {
     Self::find(folder, beside)?.made()
   }
 
-  /// The same, once its folder stands.
+  /// The same, once its folder stands. One that stood when this process was started is made by nobody anew, since a person removed it.
   fn made(self) -> Result<Self> {
+    if !self.site.session.exists() && env::var_os(STANDS).is_some_and(|it| it == self.site.session) {
+      return Err(Fault(format!("the session {} was removed", self.site.session.file_name().unwrap_or_default().display())));
+    }
     // The system takes the path of a socket up to about 100 bytes, so a longer one is refused before a daemon ends of it with nobody to hear.
     let socket = self.site.socket();
     SocketAddr::from_pathname(&socket).map_err(|why| Fault(format!("{} has {} bytes, which is too long for a socket ({why}): let FURB_HOME name a folder with a shorter path", socket.display(), socket.as_os_str().len())))?;
@@ -125,6 +128,11 @@ impl Here {
     Err(Fault(format!("the Python that furb runs its agents in is missing: there is no {}. {way}, or name in FURB_INTERPRETER a folder that holds interpreter.wasm and library.json", lacks.join(" and no "))))
   }
 
+  /// The Python in which the agents run.
+  fn python(&self) -> Result<Interpreter> {
+    Interpreter::new(&self.interpreter()?, &self.cache())
+  }
+
   /// The folder that keeps the compiled interpreter.
   fn cache(&self) -> PathBuf {
     self.home.join(".cache/furb-v2")
@@ -169,7 +177,7 @@ impl Here {
     }
     let link = |asks| far.map_or_else(|| {
       let mut near = process::Command::new(&program);
-      near.arg("socket").env_remove(furb_window::TRIAL); // the daemon that it can start is no trial, nor what that starts
+      near.arg("socket").env(STANDS, &self.site.session).env_remove(furb_window::TRIAL); // the daemon that it can start is no trial, nor what that starts
       near
     }, |far| far.ssh(asks));
     let (places, interpreter, cache) = (self.places(), self.interpreter()?, self.cache());
@@ -180,7 +188,7 @@ impl Here {
 /// Make ready what the first start of this furb waits for. Who hears a word back knows that it runs here.
 fn warm() -> Result<()> {
   let here = Here::find(Path::new("."), None)?;
-  let interpreter = Rc::new(Interpreter::new(&here.interpreter()?, &here.cache())?);
+  let interpreter = Rc::new(here.python()?);
   Runtime::new().map_err(Fault::at("furb"))?.block_on(furb_session::warm(here.places(), here.shipped, interpreter))?;
   print("[]")
 }
@@ -210,15 +218,13 @@ fn serve(mut here: Here) -> Result<()> {
   let shipped = Shipped { root: build.texts().to_owned(), ..here.shipped.clone() };
   let served = runtime.block_on(async {
     let places = Places { furb: shipped.root.clone(), ..here.places() };
-    let interpreter = Rc::new(Interpreter::new(&here.interpreter()?, &here.cache())?);
+    let interpreter = Rc::new(here.python()?);
     let session = Session::new(places, shipped, interpreter, build)?;
     let socket = site.socket();
-    match fs::symlink_metadata(&socket) {
-      Ok(found) if found.file_type().is_socket() => fs::remove_file(&socket).map_err(Fault::at(&socket))?,
-      Ok(_) => return Err(Fault(format!("{} is no socket, and furb changed nothing. Move it away, then start furb again", socket.display()))),
-      Err(why) if why.kind() == io::ErrorKind::NotFound => {}
-      Err(why) => return Err(Fault::at(&socket)(why)),
+    if fs::symlink_metadata(&socket).is_ok_and(|found| !found.file_type().is_socket()) {
+      return Err(Fault(format!("{} is no socket, and furb changed nothing. Move it away, then start furb again", socket.display())));
     }
+    there(fs::remove_file(&socket)).map_err(Fault::at(&socket))?;
     sessions::keep(&here)?;
     far::keep(&here.shipped.home).map_err(Fault::at(&here.shipped.home))?;
     let listener = UnixListener::bind(&socket).await.map_err(Fault::at(&socket))?;
@@ -233,17 +239,8 @@ fn serve(mut here: Here) -> Result<()> {
 }
 
 /// The session that a command means: the one that `--in` names, else that of this folder.
-struct At<'a>(Option<&'a str>);
-
-impl At<'_> {
-  fn here(&self) -> Result<Here> {
-    self.0.map_or_else(|| Here::new(Path::new("."), None), sessions::named)
-  }
-
-  /// The one that hears what a person says. With no name it is that of this folder, and he is told when others run there.
-  fn meant(&self) -> Result<Here> {
-    self.0.map_or_else(sessions::meant, sessions::named)
-  }
+fn here(at: Option<&str>) -> Result<Here> {
+  at.map_or_else(|| Here::new(Path::new("."), None), sessions::named)
 }
 
 /// Sessions that you share with models and with whom you invite. Each reply of a model is a program that runs at once. With no words the window opens on
@@ -286,7 +283,7 @@ enum InSession {
     #[command(flatten)]
     keyed: Keyed,
   },
-  /// Say something in the session of this folder, or give it a command and print what came of it.
+  /// Say something in the session of this folder, or give it a command and print what came of it. With no words here it takes those of a pipe
   #[command(after_help = "Example: furb say /model opus/high")]
   Say(Keyed),
   /// Print each entry of the session of this folder as it comes, as one line of JSON
@@ -383,6 +380,13 @@ enum Act {
     #[arg(required = true, value_name = "SESSION")]
     sessions: Vec<String>,
   },
+  /// Put sessions with all that they kept into the trash of this system. What runs there ends, and the folder in which one worked stays
+  #[command(after_help = "Example: furb sessions remove 0123456789ab")]
+  Remove {
+    /// Each session: its id, how that begins, or a name that it has or had
+    #[arg(required = true, value_name = "SESSION")]
+    sessions: Vec<String>,
+  },
   /// Give a session another name. The older one still finds it
   #[command(after_help = "Example: furb sessions rename 0123456789ab \"red door\"")]
   Rename {
@@ -463,8 +467,12 @@ fn wrong(name: &str, why: &str) -> Fault {
 }
 
 impl Words {
-  /// The words of a person as one text. None at all is no text, and neither is an option, such as a mistyped one, which no model must read.
+  /// The words of a person as one text, or what a pipe brings when he gives none. An option is no text, such as a mistyped one, which no model must read.
+  /// Behind words a pipe is left alone, or a command in the loop of a script takes the input of that loop.
   fn said(&self, name: &str) -> Result<String> {
+    if self.text.is_empty() {
+      return self.task(name);
+    }
     let option = self.text.first().is_some_and(|word| word.starts_with("--") && !word.contains(char::is_whitespace));
     let text = self.text.join(" ");
     if option || text.trim().is_empty() { Err(wrong(name, "it takes a text, and no other option in front of it")) } else { Ok(text) }
@@ -473,32 +481,27 @@ impl Words {
   /// The task of a person: his words, then what comes by a pipe, as in `git diff | furb ask "Is this right?"`.
   fn task(&self, name: &str) -> Result<String> {
     let said = if self.text.is_empty() { String::new() } else { self.said(name)? };
-    let piped = talk::piped()?;
-    match (said.is_empty(), piped.trim().is_empty()) {
-      (true, true) => Err(wrong(name, "it takes a text, from its words or from a pipe")),
-      (true, false) => Ok(piped),
-      (false, true) => Ok(said),
-      (false, false) => Ok(format!("{said}\n\n{piped}")),
-    }
+    let parts: Vec<_> = [said, talk::piped()?].into_iter().filter(|part| !part.trim().is_empty()).collect();
+    if parts.is_empty() { Err(wrong(name, "it takes a text, from its words or from a pipe")) } else { Ok(parts.join("\n\n")) }
   }
 }
 
 impl InSession {
-  fn call(self, at: &At) -> Result<()> {
+  fn call(self, at: Option<&str>) -> Result<()> {
     match self {
-      Self::Ask { form, keyed: Keyed { key, words } } => words.task("ask").and_then(|text| talk::ask(&at.meant()?, key, form.kind.as_deref(), &text)),
-      Self::Log { agent, call } => talk::log(&at.meant()?, &agent, call.as_deref()),
-      Self::Say(Keyed { key, words }) => words.said("say").and_then(|text| talk::say(&at.meant()?, key, &text)),
-      Self::Watch { last } => talk::watch(&at.meant()?, last),
-      Self::Stop => talk::stop(&at.meant()?),
-      Self::Restart => talk::restart(&at.meant()?),
+      Self::Ask { form, keyed: Keyed { key, words } } => words.task("ask").and_then(|text| talk::ask(&sessions::meant(at)?, key, form.kind.as_deref(), &text)),
+      Self::Log { agent, call } => talk::log(&sessions::meant(at)?, &agent, call.as_deref()),
+      Self::Say(Keyed { key, words }) => words.said("say").and_then(|text| talk::say(&sessions::meant(at)?, key, &text)),
+      Self::Watch { last } => talk::watch(&sessions::meant(at)?, last),
+      Self::Stop => talk::stop(&sessions::meant(at)?),
+      Self::Restart => talk::restart(&sessions::meant(at)?),
       Self::Rollback => {
-        let here = at.meant()?;
+        let here = sessions::meant(at)?;
         talk::rollback(&here)?;
         if io::stdin().is_terminal() && io::stdout().is_terminal() { here.open(None, None) } else { Ok(()) }
       }
       Self::Config(Setting { here, project, session, key, value }) => {
-        let (at, place) = (at.here()?, here.or(project).or(session).unwrap_or_default());
+        let (at, place) = (self::here(at)?, here.or(project).or(session).unwrap_or_default());
         let told = match (key.unwrap_or_default(), value.as_slice()) {
           (key, []) => at.config().told(&key).map_err(Fault)?,
           (key, value) => at.set(&place, &key, &value.join(" "))?,
@@ -523,6 +526,7 @@ impl Alone {
         let done = if off { "is back in the list" } else { "is archived. furb sessions archive --off brings it back" };
         print(&sessions::each(&sessions, json, done, |one| sessions::archive(one, off))?)
       }
+      Self::Sessions { json, act: Some(Act::Remove { sessions }), .. } => print(&sessions::each(&sessions, json, "is in the trash", sessions::remove)?),
       Self::Sessions { json, act: Some(Act::Rename { made, session, name }), .. } => {
         let by = if made { sessions::By::Model } else { sessions::By::Person };
         print(&sessions::each(&[session], json, &format!("has the name {}", name.trim()), |one| sessions::rename(one, &name, by))?)
@@ -546,12 +550,12 @@ fn print(text: &str) -> Result<()> {
 
 /// Do what the words of the command line say. A wrong word is told before anything looks for a session, so it starts no daemon.
 fn call(cli: Cli) -> Result<()> {
-  let (named, at, agent) = (cli.at.is_some(), At(cli.at.as_deref()), cli.agent.as_deref());
+  let (named, at, agent) = (cli.at.is_some(), cli.at.as_deref(), cli.agent.as_deref());
   match cli.command {
     None if cli.version => print(&version()?),
-    None => at.here()?.open(None, agent),
+    None => here(at)?.open(None, agent),
     Some(Command::At(_) | Command::Alone(_)) if agent.is_some() => Err(misfit(&Cli::command().error(ErrorKind::ArgumentConflict, "--agent goes with the window, and with no command"))),
-    Some(Command::At(command)) => command.call(&at),
+    Some(Command::At(command)) => command.call(at),
     Some(Command::Alone(_)) if named => Err(misfit(&Cli::command().error(ErrorKind::ArgumentConflict, "it takes no --in, since it needs no session that runs"))),
     Some(Command::Alone(command)) => command.call(),
     Some(Command::Other(words)) => match (Far::of(words.first().map_or("", String::as_str)), agent, words.get(1..).unwrap_or_default()) {

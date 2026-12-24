@@ -80,7 +80,8 @@ class Proxy:
     if self.server: self.server.close(); self.note("refuses")
 
   def serve(self, server, real):
-    server.settimeout(0.2)
+    try: server.settimeout(0.2)
+    except OSError: return  # it left before this began
     while not self.over:
       try: client, _ = server.accept()
       except TimeoutError: continue

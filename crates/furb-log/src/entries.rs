@@ -128,6 +128,11 @@ pub(crate) fn called(db: &Connection, row: i64) -> Result<Option<(String, Option
   Ok(ask.query_row([row], |r| Ok((r.get(0)?, r.get(1)?))).optional()?)
 }
 
+pub(crate) fn names(db: &Connection) -> Result<Vec<String>> {
+  let mut ask = db.prepare_cached("select json_extract(said, '$[1]') from entry where kind = 'named' and cause = 0 and row > (select row from log where key = (select made from life)) order by row")?;
+  Ok(ask.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
+}
+
 /// What the last reply read counts only while the agent still goes on from it, and after it went back no reply of its new line stands here yet. It is
 /// found by the name of its call: to read each end since then for it took a third of the processor of a session at work.
 const WORKS: &str = "

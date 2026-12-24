@@ -178,8 +178,8 @@ pub fn stands(path: &Path, before: Option<&str>, after: &str, mark: &str) -> Out
 
 /// Puts `text` in the place of the file at `path`. A kill or a loss of power leaves the old text or the new one, never a part of it.
 ///
-/// Once this returns, the new text is on the disk. Missing folders are made, a link is followed to the file that it names, and that
-/// file keeps its permissions.
+/// Once this returns, the new text is on the disk. A link is followed to the file that it names, and that file keeps its permissions. A folder
+/// that is missing is an error: who still writes into a session that a person removed would make it anew.
 ///
 /// The writes of furb in one folder take turns, also those of two sessions.
 pub fn replace(path: &Path, text: &[u8]) -> io::Result<()> { whole::replace(path, text) }

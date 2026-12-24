@@ -475,6 +475,9 @@ impl Log {
   /// The name that people gave the agent last before a row, and the row by which it came back to an earlier moment since, where it did not have it.
   pub fn called(&self, row: i64) -> Result<Option<(String, Option<i64>)>> { entries::called(&self.db, row) }
 
+  /// Each name that somebody gave the agent, the oldest first, also one that a step back undid.
+  pub fn names(&self) -> Result<Vec<String>> { entries::names(&self.db) }
+
   /// Its model as JSON. `model` is the last that its creation, a setting, a person or a reply of it named. `used` is how many tokens its last
   /// reply read, and `window` the most that it can read. `usd` is what its replies cost at list price, or null when none told one, and
   /// `plan` says whether a subscription covers some of them. `rests` is what [`Log::rests`] says.

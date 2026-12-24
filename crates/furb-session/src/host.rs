@@ -41,6 +41,8 @@ const LOOK: f64 = 0.5;
 const SOON: f64 = 5.0;
 /// So long the first words of a person wait at most for the model that he knows.
 const FIRST: Duration = Duration::from_secs(5);
+/// So long at most the daemon of a run that is over still writes to those who are connected.
+const LAST: Duration = Duration::from_secs(3);
 /// Where the folder of an agent goes at once when it is deleted. No agent has a name with a dot.
 const GONE: &str = ".gone";
 /// Its name there when it never began: nobody heard it, so its own name is free again.
@@ -1312,8 +1314,10 @@ pub(crate) async fn live(mut host: Host, socket: UnixListener, once: bool) -> Re
 async fn serve(host: &mut Host, socket: UnixListener, once: bool) -> Result<()> {
   let mut work = Pool::new();
   work.push(run(Job::Accept(Rc::new(socket))));
-  let mut gone = pin!(alone(once).fuse());
+  let (mut gone, mut last) = (pin!(alone(once).fuse()), None::<f64>);
   loop {
+    // Who began the run is gone once it was stopped, and the one who stopped it still waits for the word that it did.
+    if last.is_some_and(|last| host.clients.is_empty() || now() > last + LAST.as_secs_f64()) { return Ok(()); }
     for job in host.due()? {
       work.push(run(job));
     }
@@ -1321,9 +1325,9 @@ async fn serve(host: &mut Host, socket: UnixListener, once: bool) -> Result<()> 
       return Ok(());
     }
     let came = select_biased! {
-      end = gone => return end,
+      end = gone => { end?; last = Some(now()); None }
       came = work.next().fuse() => Some(came),
-      () = sleep(host.rest()).fuse() => None,
+      () = sleep(host.rest().min(if last.is_some() { LAST } else { Duration::MAX })).fuse() => None,
     };
     if let Some(came) = came {
       host.came(came)?;

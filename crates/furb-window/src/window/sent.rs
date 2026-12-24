@@ -12,8 +12,8 @@ use std::path::{Path, PathBuf};
 
 /// How long the last words of a person may take to come after the key that sends them.
 const LATER: f64 = 10.0;
-/// More lines than this never wait for a session at once.
-const MOST: usize = 500;
+/// More lines than this never wait for a session at once: each message takes two, and 300 of them waited at a link that was cut again and again.
+const MOST: usize = 5000;
 const LINES: Kind = Kind { name: "sent", version: 1 };
 
 pub(super) struct Sent {

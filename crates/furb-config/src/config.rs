@@ -955,7 +955,8 @@ impl Config {
     let mut doc: DocumentMut = text.parse().map_err(|why| mend(torn(&text, &why)))?;
     change(&mut doc).map_err(|why| format!("{}: {why}", self.places.short(path)))?;
     let text = format!("{head}{doc}");
-    files::replace(path, if text.is_empty() { b"\n" } else { text.as_bytes() }).map_err(fault) // an empty file counts as torn
+    let kept = if text.is_empty() { b"\n" } else { text.as_bytes() }; // an empty file counts as torn
+    path.parent().map_or(Ok(()), fs::create_dir_all).and_then(|()| files::replace(path, kept)).map_err(fault)
   }
 
   /// The part of the file of the person for this folder, by the name that it has there.

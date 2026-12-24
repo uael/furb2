@@ -4,7 +4,7 @@
 //! `furb sessions --json` prints `{"sessions": [row, ..], "wrong": [[id, why], ..]}`, and a row holds:
 //! - `id`, the name of its folder, which never changes, `name`, and in `named` who gave that one: `person`, `model`, or `folder` for that of its folder, which stands until somebody gave one. It is empty while nobody said a word there
 //! - `first`, how the first words of a person there begin
-//! - `folder`, where it works, or null for one that began with none
+//! - `folder`, where it works
 //! - `at`, when one of its agents last heard something, in seconds of the epoch
 //! - `state`, the first of these that is true: `ended`, no daemon holds it, nothing that it began runs on, and nothing of it is lost. `silent`, its daemon
 //!   gives no answer in 2 s, or becomes a newer build.
@@ -16,14 +16,16 @@
 //! - `archived`, when a person put it away, else null. It goes on with its work. His next word there or a first opening of its window brings it back
 //!
 //! `furb sessions --json --watch` prints that object at once and again after each change but one of `at`, until its stdin ends. A question that opens
-//! and work that ends are told within half a second. What only a daemon knows comes within some seconds: `ended`, `silent`, `halted` and a new name.
-use crate::{Here, talk::note};
+//! and work that ends are told within some two seconds. What only a daemon knows comes within some seconds: `ended`, `silent`, `halted` and a new name.
+use crate::{Here, talk::{note, stop_jobs}};
 use furb_log::Log;
 use furb_machine::{Fault, Result, files::{self, Places}, job, now, signer_lives};
 use furb_protocol::{ARCHIVED, MAIN, Site, key, talk};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{cmp::Reverse, collections::{BTreeMap, HashMap}, env, ffi::OsString, fmt::Write as _, fs, io::{self, BufRead as _, BufReader, ErrorKind, Write as _}, os::unix::{ffi::OsStringExt as _, fs::MetadataExt as _, net::UnixStream}, panic::resume_unwind, path::{Path, PathBuf}, sync::mpsc::{self, RecvTimeoutError}, thread, time::{Duration, SystemTime, UNIX_EPOCH}};
+#[cfg(target_os = "macos")]
+use trash::macos::{DeleteMethod, TrashContextExtMacos as _};
 
 /// The file of a session that names its folder.
 const FOLDER: &str = "folder";
@@ -38,8 +40,8 @@ const SILENT: Duration = Duration::from_secs(2);
 /// So many threads read the logs of all agents. With more of them it takes as long.
 const READERS: usize = 4;
 /// Who watches looks this often whether a log moved, and after so many of these looks at the sessions themselves and at their daemons.
-const TICK: Duration = Duration::from_millis(330);
-const TICKS: usize = 15;
+const TICK: Duration = Duration::from_secs(1);
+const TICKS: usize = 5;
 
 /// Who gave a session its name.
 #[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -60,7 +62,7 @@ struct One {
   /// Each name that it had, that of now last, and who gave that one.
   names: Vec<String>,
   by: Option<By>,
-  folder: Option<PathBuf>,
+  folder: PathBuf,
   runs: bool,
   at: f64,
   /// What a person said there first.
@@ -77,25 +79,11 @@ impl One {
       return String::new();
     }
     // One that began with no folder works in its own, whose name is a number.
-    let folder = self.folder.as_ref().and_then(|folder| folder.file_name()).filter(|name| name.to_str() != Some(self.id.as_str()));
+    let folder = self.folder.file_name().filter(|name| name.to_str() != Some(self.id.as_str()));
     folder.map_or_else(|| "no project".to_owned(), |name| name.to_string_lossy().into_owned())
   }
 
   fn first(&self) -> String { self.first.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(LONGEST).collect() }
-}
-
-/// How a session stands. With no daemon and no command that runs on it has ended, and nothing of it is lost. Else it is the first of the others that is true.
-#[derive(Default, Serialize)]
-#[serde(rename_all = "lowercase")]
-enum State {
-  #[default]
-  Ended,
-  Silent,
-  Halted,
-  Asks,
-  Works,
-  Paused,
-  Rests,
 }
 
 /// What the daemon of a session says of an agent.
@@ -135,17 +123,17 @@ impl Stands {
     }
   }
 
-  /// The state, and why when somebody has to know. `agents` is what the daemon said, or nothing when it was silent.
-  fn state(&mut self, runs: bool, agents: Option<&[Agent]>) -> (State, Option<String>) {
+  /// The state, by the words that the head of this file explains, and why when somebody has to know. `agents` is what the daemon said, or nothing when it was silent.
+  fn state(&mut self, runs: bool, agents: Option<&[Agent]>) -> (&'static str, Option<String>) {
     let halted = agents.unwrap_or_default().iter().find_map(|one| Some(format!("{}: {}", one.name, one.halted.as_ref()?)));
     match (halted.or_else(|| self.halted.take()), self.paused.take()) {
-      _ if !runs => (State::Ended, None),
-      _ if agents.is_none() => (State::Silent, Some(format!("its daemon says nothing for {} s", SILENT.as_secs()))),
-      (Some(why), _) => (State::Halted, Some(why)),
-      _ if !self.asks.is_empty() => (State::Asks, None),
-      _ if self.works => (State::Works, None),
-      (_, Some(why)) => (State::Paused, Some(why)),
-      _ => (State::Rests, None),
+      _ if !runs => ("ended", None),
+      _ if agents.is_none() => ("silent", Some(format!("its daemon says nothing for {} s", SILENT.as_secs()))),
+      (Some(why), _) => ("halted", Some(why)),
+      _ if !self.asks.is_empty() => ("asks", None),
+      _ if self.works => ("works", None),
+      (_, Some(why)) => ("paused", Some(why)),
+      _ => ("rests", None),
     }
   }
 }
@@ -278,19 +266,19 @@ pub(crate) fn take(word: &str) -> Result<String> {
   let all = all(&here.shipped.home);
   let one = one(word, &all, &here.places())?;
   let places = here.places();
-  if let Some(old) = one.folder.as_ref().filter(|old| old.exists()) {
-    return Err(Fault(format!("the folder of {} still stands: {}", one.id, places.short(old))));
+  if one.folder.exists() {
+    return Err(Fault(format!("the folder of {} still stands: {}", one.id, places.short(&one.folder))));
   }
   if here.site.session.join(MAIN).exists() {
     // The session of a folder that moved takes along those beside it.
     here = here.made()?;
-    if place(&here.site.session.with_file_name(&one.id)).as_ref() == Some(&here.site.folder) {
-      return Ok(format!("{} goes on in {}", one.id, places.short(&here.site.folder)));
+    if place(&here.site.session.with_file_name(&one.id)).as_ref() != Some(&here.site.folder) {
+      return Err(Fault(format!("{} has a session of its own already, {}", places.short(&here.site.folder), here.site.session.file_name().unwrap_or_default().display())));
     }
-    return Err(Fault(format!("{} has a session of its own already, {}", places.short(&here.site.folder), here.site.session.file_name().unwrap_or_default().display())));
+  } else {
+    here.site.session.set_file_name(&one.id);
+    follow(&here)?;
   }
-  here.site.session.set_file_name(&one.id);
-  follow(&here)?;
   Ok(format!("{} goes on in {}", one.id, places.short(&here.site.folder)))
 }
 
@@ -332,11 +320,8 @@ fn all(home: &Path) -> All {
       wrong.push((id.clone(), why.0));
       (Vec::new(), None)
     });
-    match Log::glance(&log) {
-      Ok((last, first)) => {
-        let folder = fs::read_to_string(at.join(FOLDER)).ok().map(PathBuf::from);
-        rows.push(One { id, names, by, folder, runs: UnixStream::connect(at.join("socket")).is_ok(), at: last, first });
-      }
+    match place(&at).ok_or_else(|| Fault("it names no folder".to_owned())).and_then(|folder| Ok((folder, Log::glance(&log)?))) {
+      Ok((folder, (last, first))) => rows.push(One { id, names, by, folder, runs: UnixStream::connect(at.join("socket")).is_ok(), at: last, first }),
       Err(why) => wrong.push((id, why.0)),
     }
   }
@@ -352,10 +337,24 @@ fn archived(session: &Path) -> Option<f64> {
 /// Put a session away, or bring it back. One that stands so already is done.
 pub(crate) fn archive(session: &Path, off: bool) -> Result<()> {
   let path = session.join(ARCHIVED);
-  match if off { fs::remove_file(&path) } else { files::replace(&path, now().to_string().as_bytes()) } {
-    Err(why) if why.kind() != ErrorKind::NotFound => Err(Fault::at(&path)(why)),
-    _ => Ok(()),
+  let did = if off { files::there(fs::remove_file(&path)).map(drop) } else { files::replace(&path, now().to_string().as_bytes()) };
+  did.map_err(Fault::at(&path))
+}
+
+/// Put a session into the trash of this system, once all that it began has ended. Its lock is held meanwhile, so no window that is open there starts it again.
+pub(crate) fn remove(session: &Path) -> Result<()> {
+  let site = Site { session: session.to_owned(), folder: PathBuf::new(), beside: None, stays: true };
+  let mut lock = None;
+  while lock.is_none() {
+    site.end()?;
+    lock = site.lock()?;
   }
+  stop_jobs(session).map_err(Fault::at(session))?;
+  #[cfg_attr(not(target_os = "macos"), expect(unused_mut, reason = "only macOS has more than one way"))]
+  let mut bin = trash::TrashContext::new();
+  #[cfg(target_os = "macos")] // the Finder, its first way, asks the person for a right
+  bin.set_delete_method(DeleteMethod::NsFileManager);
+  bin.delete(session).map_err(|why| Fault(format!("{} stays, since the trash does not take it: {why}", session.display())))
 }
 
 /// Do `act` with each session that a word means, and tell that it is `done`. One that fails holds up no other. It needs no daemon and starts none.
@@ -384,18 +383,17 @@ fn in_git(folder: &Path) -> (Option<String>, PathBuf) {
   // In a worktree and in a module it is a file that names the place.
   let git = fs::read_to_string(&git).ok().and_then(|text| Some(root.join(text.strip_prefix("gitdir:")?.trim()))).unwrap_or(git);
   let branch = fs::read_to_string(git.join("HEAD")).ok().and_then(|head| head.trim().strip_prefix("ref: refs/heads/").map(str::to_owned));
-  // Only a worktree names what it shares, which has no folder around it when nobody works in the repository itself.
-  let shared = fs::read_to_string(git.join("commondir")).ok().and_then(|at| fs::canonicalize(git.join(at.trim())).ok());
-  let project = shared.map(|at| if at.ends_with(".git") { at.with_file_name("").components().collect() } else { at });
-  (branch, project.unwrap_or_else(|| root.to_owned()))
+  // Only a worktree names what it shares. All else is that itself, and it lies in no folder of work when it was put elsewhere.
+  let shared = git.join(fs::read_to_string(git.join("commondir")).unwrap_or_default().trim());
+  let shared = fs::canonicalize(&shared).unwrap_or(shared);
+  (branch, shared.parent().filter(|_| shared.ends_with(".git")).map_or_else(|| shared.clone(), Path::to_owned))
 }
 
 fn told(all: &[&One], places: &Places) -> String {
   let mut told = String::new();
   let wide = all.iter().map(|one| one.id.len()).max().unwrap_or(0);
   for one in all {
-    let folder = one.folder.as_ref().map_or_else(|| "a folder that it does not name".to_owned(), |folder| places.short(folder));
-    let _written = writeln!(told, "{:wide$}  {}  {:>7} ago  {folder}  {}", one.id, if one.runs { "runs" } else { "ends" }, ago(one.at), one.names.last().cloned().unwrap_or_else(|| one.first()));
+    let _written = writeln!(told, "{:wide$}  {}  {:>7} ago  {}  {}", one.id, if one.runs { "runs" } else { "ends" }, ago(one.at), places.short(&one.folder), one.names.last().cloned().unwrap_or_else(|| one.first()));
   }
   told.trim_end().to_owned()
 }
@@ -497,7 +495,7 @@ fn rows(home: &Path, All { rows, wrong }: &All, known: &mut Known) -> Value {
     let lives = told.is_some() || signer_lives(&home.join("sessions").join(&one.id).join("lock"));
     let (state, why) = stand.state(lives, told.and_then(Option::as_deref));
     let named = one.by.map_or(json!("folder"), |by| json!(by));
-    let ((branch, project), archived) = (one.folder.as_deref().map(in_git).unzip(), archived(&home.join("sessions").join(&one.id)));
+    let ((branch, project), archived) = (in_git(&one.folder), archived(&home.join("sessions").join(&one.id)));
     json!({"id": one.id, "name": one.name(), "named": named, "first": one.first(), "folder": one.folder, "project": project, "branch": branch, "archived": archived, "at": stand.at, "state": state, "why": why, "asks": stand.asks})
   }).collect();
   json!({"sessions": rows, "wrong": wrong})
@@ -579,18 +577,20 @@ pub(crate) fn named(word: &str) -> Result<Here> {
   let here = Here::find(Path::new("/"), None)?;
   let all = all(&here.shipped.home);
   let One { id, folder, .. } = one(word, &all, &here.places())?;
-  match folder {
+  match Here::find(folder, id.split_once('-').map(|(_, once)| once)) {
+    Ok(found) if found.site.session.ends_with(id) => found.made(),
     // At its path can stand the folder of another session by now, as a new clone after the project moved away.
-    Some(folder) if let Ok(found) = Here::find(folder, id.split_once('-').map(|(_, once)| once)) => {
-      if found.site.session.ends_with(id) { found.made() } else { Err(Fault(format!("another project stands at {} now, with the session {}. In the folder of {id}, furb finds it by itself, and after a move to another disk `furb move {id}` goes on with it", here.places().short(folder), found.site.session.file_name().unwrap_or_default().display()))) }
-    }
-    Some(folder) => Err(Fault(format!("the folder of {id} is gone: {}. When it stands elsewhere, `furb move {id}` there goes on with it", here.places().short(folder)))),
-    None => Err(Fault(format!("{id} does not say for which folder it stands, so an older furb made it"))),
+    Ok(found) => Err(Fault(format!("another project stands at {} now, with the session {}. In the folder of {id}, furb finds it by itself, and after a move to another disk `furb move {id}` goes on with it", here.places().short(folder), found.site.session.file_name().unwrap_or_default().display()))),
+    Err(_gone) => Err(Fault(format!("the folder of {id} is gone: {}. When it stands elsewhere, `furb move {id}` there goes on with it", here.places().short(folder)))),
   }
 }
 
-/// The session of the folder where a person stands. When others run in this folder he hears of them, and none begins beside them unasked.
-pub(crate) fn meant() -> Result<Here> {
+/// The session that hears what a person says: the one that he names, else that of the folder where he stands. When others run in this folder he
+/// hears of them, and none begins beside them unasked.
+pub(crate) fn meant(at: Option<&str>) -> Result<Here> {
+  if let Some(word) = at {
+    return named(word);
+  }
   let here = Here::find(Path::new("."), None)?;
   let (ours, all) = (here.site.session.file_name().unwrap_or_default().to_string_lossy(), all(&here.shipped.home).rows);
   let beside: Vec<&One> = all.iter().filter(|one| one.runs && one.id != ours && one.id.starts_with(&*ours)).collect();
@@ -599,7 +599,7 @@ pub(crate) fn meant() -> Result<Here> {
     (true, []) => {}
     (true, _) => note(&format!("this goes to {ours}, the session of {place}. Others run there too, and furb --in <name> reaches one:\n{list}"))?,
     (false, []) => {
-      let gone: Vec<&One> = all.iter().filter(|one| one.folder.as_ref().is_some_and(|old| old.file_name() == here.site.folder.file_name() && !old.exists())).collect();
+      let gone: Vec<&One> = all.iter().filter(|one| one.folder.file_name() == here.site.folder.file_name() && !one.folder.exists()).collect();
       note(&format!("{place} had no session, so {ours} begins"))?;
       if !gone.is_empty() {
         note(&format!("a session of a folder with the same name lost its place. `furb move <session>` in the folder where it stands now goes on with it:\n{}", told(&gone, &here.places())))?;

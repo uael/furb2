@@ -143,6 +143,9 @@ pub const MAIN: &str = "main";
 /// The variable in which each command of an agent finds who runs it, as `main@7f49a9f82298`: the agent, and the folder of its session.
 pub const BY: &str = "FURB_BY";
 
+/// The variable by which who starts a daemon names the folder of a session that stands. When it is gone by then, a person removed it, and nobody makes it anew.
+pub const STANDS: &str = "FURB_STANDS";
+
 /// Room for the bytes of a client that is larger than this is given back once what filled it is gone.
 pub const KEPT: usize = 256 << 10;
 

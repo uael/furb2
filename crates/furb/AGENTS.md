@@ -18,7 +18,6 @@ The agreed form for the stories `keeps-sessions` and `goes-between`. A field or 
 | Field | What it holds |
 |---|---|
 | `stands` | whether its folder is `there`, `gone`, or its `own` place for one that began with no folder |
-| `project` | `{"name": n, "root": path}`, one for all worktrees of a repository. A folder outside of git is a project of its own. A sign follows from `root` |
 | `since` | when its state began |
 | `does` | the first line of the newest ask that is open, else of the last word of a person |
 | `begun` | `{"at": t, "by": who}` |
@@ -34,6 +33,5 @@ A word means an id first, then the start of one, then a name. The acts take one 
 | `pin`, `group <name>`, each with `--off` | Writes the choice, or takes it back |
 | `pause`, `resume` | No model is asked for any of its agents, or again. An ended or silent one is refused with that word |
 | `end` | Writes `ended` with who and when, then ends its daemon. With work under way it is refused with `ends`, and `--stop` stops that first, by a mark at each open job and a wait for its end, so also in a silent one. A window that is open reads who ended it and starts nothing. A first opening, a `furb say` or a press on its row takes the mark away and brings back all that it knew |
-| `remove` | `end`, and once no supervisor of it lives, its folder goes to the trash of the system, whole and in one step. The folder in which it worked stays. A name that lies there already gets a number behind it, and on Linux its `.trashinfo` is written first |
 
 The kit gives `look(kit="sessions", said={})` for the list and `said={"size": [ids]}` for the sizes.

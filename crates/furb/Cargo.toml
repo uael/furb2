@@ -19,4 +19,5 @@ furb-window = { workspace = true }
 clap = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+trash = { workspace = true }
 compio = { workspace = true }

@@ -96,7 +96,7 @@ fn start(site: &Site) -> Result<process::Child> {
   let log = fs::OpenOptions::new().append(true).create(true).open(&path).map_err(Fault::at(&path))?;
   let program = program()?;
   let mut command = process::Command::new(&program);
-  command.arg("serve").arg(&site.folder).args(&site.beside).process_group(0).stdout(process::Stdio::null()).stderr(log);
+  command.arg("serve").arg(&site.folder).args(&site.beside).env(crate::STANDS, &site.session).process_group(0).stdout(process::Stdio::null()).stderr(log);
   command.env_remove(crate::BY); // it outlives the command that starts it, and speaks for nobody
   command.stdin(if site.stays { process::Stdio::null() } else { process::Stdio::piped() });
   command.spawn().map_err(Fault::at(&program))

@@ -56,6 +56,7 @@ impl<'a> Write<'a> {
 
   /// Puts the text in its place, unless something else stands there than what it replaces.
   pub(crate) fn put(&self, text: &str, stopped: impl FnOnce() -> bool) -> io::Result<Put> {
+    self.path.parent().map_or(Ok(()), fs::create_dir_all)?;
     let turn = turn(&self.path)?;
     if self.before == Some(self.after) {
       let same = held(&self.path)?.as_deref() == self.before;
@@ -171,7 +172,6 @@ fn lacks(why: Errno) -> bool {
 /// without: [`Write::put`] still finds the text of another, and only a reader can then see a text that is taken back.
 fn turn(path: &Path) -> io::Result<fs::File> {
   let folder = path.file_name().and(path.parent()).ok_or_else(|| io::Error::other("no name of a file"))?;
-  fs::create_dir_all(folder)?;
   let turn = fs::File::open(folder)?;
   match turn.lock() {
     Err(why) if !Errno::from_io_error(&why).is_some_and(lacks) => Err(why),

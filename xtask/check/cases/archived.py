@@ -28,6 +28,10 @@ def archived(s):
     git("init", at=house); alone = row(more[2], HOME=str(house))
     law(row(more[2])["project"] == str(house.resolve()), "below the root of a repository the project is", row(more[2]))
     law(alone["project"] == str(plain.resolve()) and alone["branch"] is None, "of a home that stands in git it says", alone)
+    kept, apart, twin = s.folder / "kept", s.folder / "apart", s.folder / "twin"  # what git keeps lies in neither of these two folders of work
+    git("init", f"--separate-git-dir={kept}", str(apart)); git("commit", "--allow-empty", "-m", "one", at=apart); git("worktree", "add", "-b", "pink", str(twin), at=apart)
+    more += [furb("new", str(at)) for at in (apart, twin)]
+    law(row(more[3])["project"] == row(more[4])["project"] and row(more[4])["branch"] == "pink", "a checkout with its git elsewhere and its worktree say", row(more[3]), row(more[4]))
     git("checkout", "-b", "green"); comes(lambda one: one["branch"] == "green")
     git("checkout", "--detach"); law(row()["branch"] is None, "on no branch it says", row()["branch"])
     s.send({"key": "work", "to": "main", "command": "/run asyncio.create_task(bash('sleep 100')); 1"})
@@ -50,4 +54,4 @@ def archived(s):
   finally:
     for one in (watch, window):
       if one: one.kill(); one.wait()
-    for at in (below, tree, house / "plain"): subprocess.run(["pkill", "-KILL", "-f", f"serve {at.resolve()}"])
+    for at in (below, tree, house / "plain", s.folder / "apart", s.folder / "twin"): subprocess.run(["pkill", "-KILL", "-f", f"serve {at.resolve()}"])

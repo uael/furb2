@@ -6,16 +6,19 @@ use serde_json::{Value, json};
 
 impl Session {
   /// What its model has read and written, one part after the other, also when it has ended. With a row it is the answer that came there, or else
-  /// its longest text. `upto` names the row up to which its past counts, so what it let go of since then stands there too.
+  /// its longest text, and the row of a call that has ended stands for what the call gave. `upto` names the row up to which its past counts, so what it let go of since then stands there too.
   pub(crate) fn past(&self, row: i64, upto: Option<i64>) -> Result<Option<String>> {
     if row > 0 {
-      return Ok(self.log.said(row)?.map(|said| {
-        let words = read(&said);
-        match (words.get(1), words.get(2)) {
-          // The answer to an ask can be of any type, and its agent was told that all of it stands here.
-          (Some(Value::String(name)), Some(value)) if kind(&said) == "done" && name.starts_with("ask") && !value.is_null() => text(value),
-          _ => longest(&words),
-        }
+      let Some(said) = self.log.said(row)? else { return Ok(None) };
+      let end = self.log.place(&format!("done {}{row}", kind(&said)), |_, end| (kind(end) == "done").then(|| end.to_owned()))?;
+      let said = end.flatten().unwrap_or(said);
+      let words = read(&said);
+      return Ok(Some(match (words.get(1), words.get(2)) {
+        // The answer to an ask can be of any type, and its agent was told that all of it stands here.
+        (Some(Value::String(name)), Some(value)) if kind(&said) == "done" && name.starts_with("ask") && !value.is_null() => text(value),
+        // The name of the call is no part of what it gave, also when it wrote nothing.
+        (_, Some(value)) if kind(&said) == "done" && !value.is_null() => longest(value),
+        _ => longest(&words),
       }));
     }
     let mut parts = Vec::new();

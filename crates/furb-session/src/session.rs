@@ -8,7 +8,7 @@ use furb_machine::{files::{self, Basis, Got, Outcome, Places, Wanted, digest}, j
 use furb_protocol::{BY, MAIN, May};
 use serde::{Deserialize, Serialize, de::IgnoredAny};
 use serde_json::{Map, Value, json, value::RawValue};
-use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, VecDeque}, fs, mem, path::{Path, PathBuf}, rc::Rc, sync::Arc};
+use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, VecDeque}, fs, iter, mem, path::{Path, PathBuf}, rc::Rc, sync::Arc};
 
 mod back;
 mod clear;
@@ -89,6 +89,8 @@ pub(crate) struct Session {
   pub(crate) id: Rc<str>,
   /// What it is called now, as people and agents read it.
   pub(crate) name: Rc<str>,
+  /// Each name that it has or had, that of its birth first: all of them lead to it, and no other agent takes one.
+  names: Vec<Rc<str>>,
   /// The field that names it at the start of each row that a client reads.
   pub(crate) also: String,
   pub(crate) log: Log,
@@ -299,8 +301,9 @@ impl Session {
     let id: Rc<str> = name.into();
     let name = log.called(i64::MAX)?.map_or_else(|| Rc::clone(&id), |(name, _)| Rc::from(name));
     let places = Arc::new(Places { own: Some(folder.join(SCRATCH)), ..(*home.places).clone() });
+    let names = iter::once(Rc::clone(&id)).chain(log.names()?.into_iter().map(Rc::from)).collect();
     let mut session = Self {
-      also: also(&name), name, id, known: known(&log)?, works: News::new(log.works()?), commands: 1, writes: BTreeMap::new(), news: 1,
+      names, also: also(&name), name, id, known: known(&log)?, works: News::new(log.works()?), commands: 1, writes: BTreeMap::new(), news: 1,
       born: log.place(&life.made, |row, _| row)?, log, home, places, held: Held::new(folder.join("log")), size: Memory::size(&folder.join("log")), folder, row, at, streams: BTreeMap::new(), tails: BTreeMap::new(),
       made: life.made, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, asleep: None, last: None, halted: None, way: None, open: BTreeMap::new(), wants: Vec::new(), steps: Vec::new(), late: None, synced: row, saves: false, life: None, queue: VecDeque::new(), cuts: 0, judged: 0, asked: Vec::new(),
     };
@@ -1417,14 +1420,15 @@ impl Session {
     vec![(BY.to_owned(), format!("{}@{session}", self.name))]
   }
 
-  /// Whether it is called so now, or was at its birth.
+  /// Whether it is called so, or was once.
   pub(crate) fn is(&self, name: &str) -> bool {
-    *self.name == *name || *self.id == *name
+    self.names.iter().any(|one| **one == *name)
   }
 
   /// People and agents call it so from here on. The entry that says it comes, and what a call said before it stays under the name of then.
   pub(crate) fn takes_name(&mut self, name: &str) {
     (self.also, self.name) = (also(name), name.into());
+    self.names.push(Rc::clone(&self.name));
   }
 
   /// The name that it had as it made a call. Another agent holds what the call said under that name, so a start says it again under the same one.
