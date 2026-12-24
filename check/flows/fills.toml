@@ -9,6 +9,7 @@ steps = [
   "press=Context",
   "until=Instructions",
   "press=Instructions",
+  "press=\\binstructions\\b",
   "until=Your reply is one",
   "gone=The sum is right now",
   "keys=<esc>",
