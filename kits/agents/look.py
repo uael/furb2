@@ -97,7 +97,7 @@ def told(log, since):
   """What one agent finished, said to people and still asks them. What a command of a person gave back is no word of its agent, such as the /recap before this one."""
   db = opened(log)
   name, born = called(db, log)
-  got = {"name": name, "born": log.parent.name, "done": [], "said": [], "waits": []}
+  got = {"name": name, "done": [], "said": [], "waits": []}
   asked = {}
   for at, kind, said in () if since is None else db.execute("select at, kind, said from entry where at >= ? and row > ? and undone is null and kind in ('answer', 'say') order by row", (since, born)):
     said = json.loads(said)
@@ -161,8 +161,6 @@ def main():
   for room, agents in rooms.items():
     place = home_of(room)
     places[place] = 1
-    given = {one["name"] for one in agents if one["name"] != one["born"]}
-    for one in agents: one["name"] += "~1" * (one["name"] == one["born"] and one["name"] in given)  # who ended gave his name to a living one
     for one in agents:
       who = one["name"] if room == own else "%s of %s" % (one["name"], place.name)
       waits += [(at, who, name, text) for at, name, text in one["waits"]]

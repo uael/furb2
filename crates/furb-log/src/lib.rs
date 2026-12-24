@@ -497,8 +497,8 @@ impl Log {
   /// Each change of a setting that the agent heard, the oldest first.
   pub fn settings(&self) -> Result<Vec<String>> { entries::settings(&self.db) }
 
-  /// Each name that the agent took since its birth, with its row and time, and with no name each row by which it came back to an earlier moment.
-  pub fn names(&self) -> Result<Vec<(i64, f64, Option<String>)>> { entries::names(&self.db) }
+  /// The name that people gave the agent last before a row, and the row by which it came back to an earlier moment since, where it did not have it.
+  pub fn called(&self, row: i64) -> Result<Option<(String, Option<i64>)>> { entries::called(&self.db, row) }
 
   /// Its model as JSON. `model` is the last that its creation, a setting, a person or a reply of it named. `used` is how many tokens its last
   /// reply read, and `window` the most that it can read. `usd` is what its replies cost at list price, or null when none told one, and

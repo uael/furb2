@@ -25,8 +25,7 @@ def reopens(s):
   law("kept" in word("one") and "refused" in s.send({"key": "x", "to": "kid", "ask": "hi", "answer_type": "str"})[0], "a word from before its end opened it")
   s.again()
   law("kept" in word("two") and heard() == ["are you there"] * 2, "after a start it heard", heard())
-  # Its name went to another one, so a word goes there.
+  # Its name stays its own, so a word always finds it.
   law("kept" in end("end 3"), "kid did not end three times")
   s.answer(s.ask("f", "answer(await start_agent('other'))"), most=40)
-  law("kept" in (got := s.send({"key": "name", "to": "other", "rename": "kid"})[0]), "the free name gives", got)
-  law(word("three").get("agent") == "kid" and heard() == ["are you there"] * 2, "two agents have one name:", heard())
+  law("refused" in (got := s.send({"key": "name", "to": "other", "rename": "kid"})[0]), "two agents have one name:", got)

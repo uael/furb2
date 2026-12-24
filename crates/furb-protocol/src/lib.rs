@@ -94,8 +94,8 @@
 //! speaks, and its call is the key, so a kill between the two logs neither loses nor doubles a word.
 //!
 //! `{"key": k, "to": agent, "rename": name}` gives a living one another name, by the entry `["named", name, who]`. Each client that reads along, and one that
-//! comes again with an older name in `entries`, hears `{"named": {"was": old, "is": name, "row": r}}` once, and each line from there on has the new name. A
-//! word to an older name still arrives, and no other agent ever gets one. So `main`, with which the first agent is born, leads to it for ever.
+//! comes again with its first name in `entries`, hears `{"named": {"was": old, "is": name}}` once, and each line from there on has the new name. The name with
+//! which it is born stays its address: a word to it still arrives, and no other agent gets it. So `main` leads to the first agent for ever.
 //!
 //! `{"key": k, "to": agent, "choose": true}` says to whom a person speaks from now on: what he says, asks or commands with no `to` goes to that agent as
 //! long as it lives, also after a restart, and else to the first one. `people` has it beside his name as `agent`, by the name of its birth. Such a line that

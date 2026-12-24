@@ -122,10 +122,10 @@ pub(crate) fn settings(db: &Connection) -> Result<Vec<String>> {
   Ok(ask.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
 }
 
-pub(crate) fn names(db: &Connection) -> Result<Vec<(i64, f64, Option<String>)>> {
-  let mut ask = db.prepare_cached("select row, at, iif(kind = 'named', json_extract(said, '$[1]'), null) from entry
-    where kind in ('named', 'back') and cause = 0 and undone is null and row > (select row from log where key = (select made from life)) order by row")?;
-  Ok(ask.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<rusqlite::Result<_>>()?)
+pub(crate) fn called(db: &Connection, row: i64) -> Result<Option<(String, Option<i64>)>> {
+  let mut ask = db.prepare_cached("select json_extract(said, '$[1]'), (select max(row) from log where kind = 'back' and cause = 0 and undone is null and row > entry.row) from entry
+    where kind = 'named' and cause = 0 and undone is null and row < ? and row > (select row from log where key = (select made from life)) order by row desc limit 1")?;
+  Ok(ask.query_row([row], |r| Ok((r.get(0)?, r.get(1)?))).optional()?)
 }
 
 /// What the last reply read counts only while the agent still goes on from it, and after it went back no reply of its new line stands here yet. It is

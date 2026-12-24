@@ -12,11 +12,9 @@ use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, VecDeque}, fs, mem, pat
 
 mod back;
 mod clear;
-mod names;
 mod past;
 mod stream;
 use back::Way;
-use names::also;
 use stream::LOST;
 
 /// After so many events the pages of a sandbox are saved, so a start plays at most so many again.
@@ -88,10 +86,8 @@ pub(crate) enum Stand {
 pub(crate) struct Session {
   /// The name of its birth, which its folder, the host and the keys of its calls have for ever.
   pub(crate) id: Rc<str>,
-  /// What it is called now, as people read it.
+  /// What it is called now, as people and agents read it.
   pub(crate) name: Rc<str>,
-  /// Each name that it took since.
-  names: Vec<names::Name>,
   /// The field that names it at the start of each row that a client reads.
   pub(crate) also: String,
   pub(crate) log: Log,
@@ -123,7 +119,7 @@ pub(crate) struct Session {
   /// Since when it rests: nobody uses it, so its timers do not count and its sandbox goes. The log holds it too.
   asleep: Option<f64>,
   /// What [`Session::about`] gave at the last event of the agent, once it has ended: each window asks for all agents, and most ended long ago.
-  last: Option<(i64, Rc<str>, Value)>,
+  last: Option<(i64, Value)>,
   /// What leaves the agent, once the disk holds the rows that give the reason for it.
   pub(crate) wants: Vec<Want>,
   /// What stays in the agent and waits for no disk: its sandbox opens or takes a step.
@@ -234,6 +230,11 @@ fn speaks(event: &Event) -> bool {
   event.client.is_some() && serde_json::from_str::<(Cow<str>, Cow<str>, Cow<str>, IgnoredAny, IgnoredAny)>(&event.said).is_ok_and(|(kind, who, to, ..)| kind == "message" && who.starts_with('@') && !to.starts_with('@'))
 }
 
+/// The field that names an agent at the start of each row that a client reads.
+fn also(name: &str) -> String {
+  format!("\"agent\":{},", json!(name))
+}
+
 /// The row in the name of a call, an ask or a command.
 fn placed(name: &str) -> i64 {
   name.trim_start_matches(|sign: char| !sign.is_ascii_digit()).parse().unwrap_or(0)
@@ -292,15 +293,15 @@ impl Session {
   /// The agent of this log, which stands in this folder. Its sandbox opens when it must hear something.
   pub(crate) fn new(name: &str, folder: PathBuf, log: Log, home: Rc<Home>) -> Result<Self> {
     let (life, (row, at)) = (log.life()?, log.last()?);
-    let (id, names): (Rc<str>, _) = (name.into(), names::all(&log)?);
+    let id: Rc<str> = name.into();
+    let name = log.called(i64::MAX)?.map_or_else(|| Rc::clone(&id), |(name, _)| Rc::from(name));
     let places = Arc::new(Places { own: Some(folder.join(SCRATCH)), ..(*home.places).clone() });
     let mut session = Self {
-      also: also(name), name: Rc::clone(&id), id, names, known: known(&log)?, works: News::new(log.works()?), commands: 1, writes: BTreeMap::new(), news: 1,
+      also: also(&name), name, id, known: known(&log)?, works: News::new(log.works()?), commands: 1, writes: BTreeMap::new(), news: 1,
       born: log.place(&life.made, |row, _| row)?, log, home, places, held: Held::new(folder.join("log")), folder, row, at, streams: BTreeMap::new(),
       made: life.made, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, asleep: None, last: None, halted: None, way: None, open: BTreeMap::new(), wants: Vec::new(), steps: Vec::new(), late: None, synced: row, saves: false, life: None, queue: VecDeque::new(), cuts: 0, judged: 0, asked: Vec::new(),
     };
     session.asleep = session.log.rests()?;
-    session.reaches(row);
     // It hears first that its log was lost, so no name of a call that was lost with it is given again.
     let lost = session.log.lost()?;
     let back = lost.is_some();
@@ -516,11 +517,11 @@ impl Session {
 
   /// What a client reads of the agent as a whole.
   pub(crate) fn about(&mut self) -> Result<Value> {
-    if let Some((_, _, all)) = self.last.as_ref().filter(|(row, name, _)| self.ended() && *row == self.row && *name == self.name) {
+    if let Some((_, all)) = self.last.as_ref().filter(|(row, _)| self.ended() && *row == self.row) {
       return Ok(all.clone());
     }
     let all = self.asked()?;
-    self.last = self.ended().then(|| (self.row, Rc::clone(&self.name), all.clone()));
+    self.last = self.ended().then(|| (self.row, all.clone()));
     Ok(all)
   }
 
@@ -531,7 +532,7 @@ impl Session {
       let (text, who) = self.log.heard(&ask)?.unwrap_or_default();
       asks.insert(ask, json!({"text": text.chars().take(SHORT).collect::<String>(), "who": who, "waits": on}));
     }
-    let mut all = json!({"name": &*self.name, "was": self.older(), "asks": asks, "halted": self.halted, "spent": self.log.cost()?});
+    let mut all = json!({"name": &*self.name, "asks": asks, "halted": self.halted, "spent": self.log.cost()?});
     for more in [self.log.about()?, serde_json::from_str(&self.works.now)?] {
       if let (Some(all), Value::Object(more)) = (all.as_object_mut(), more) {
         all.extend(more);
@@ -575,7 +576,7 @@ impl Session {
     if let Some(row) = back {
       return self.leads(Way { to: row, event, ..Way::default() });
     }
-    if self.stand == Stand::Ended && *self.name == *self.called_at(self.synced) && speaks(&event) {
+    if self.stand == Stand::Ended && speaks(&event) {
       self.reopens()?;
     }
     let refused = match &self.halted {
@@ -596,7 +597,7 @@ impl Session {
   /// over, and it keeps all that it knew. Its log calls it ended until it holds that event, so a kill before leaves it as it was.
   fn reopens(&mut self) -> Result<()> {
     self.stand = Stand::Lives;
-    self.queue.push_front((said(&("created", self.called_at(self.synced), self.model(), json!({}))), 0));
+    self.queue.push_front((said(&("created", &*self.name, self.model(), json!({}))), 0));
     if self.halted.is_none() { self.wake(None) } else { Ok(()) }
   }
 
@@ -677,7 +678,7 @@ impl Session {
   fn tell(&mut self, event: &Event, got: Outcome<i64>) {
     if let Some((client, key)) = &event.client {
       self.wants.push(Want::Tell(*client, match got {
-        Ok(row) => text(&Receipt { kept: key, agent: self.called_at(row), row, reader: reader(&event.said) }),
+        Ok(row) => text(&Receipt { kept: key, agent: &self.name, row, reader: reader(&event.said) }),
         Err(why) => refused(key, &why),
       }));
     }
@@ -1081,8 +1082,6 @@ impl Session {
       // After it went back the saved memory can be of a moment that it left, so a start would play all of its past again.
       life.since = if kind(&event.said) == "back" { EVERY } else { life.since + 1 };
     }
-    // The receipt below names the agent as it is called from this row on.
-    if kind(&event.said) == "named" { self.has_name(&step)?; }
     if event.client.is_some() {
       self.known(event)?;
     }
@@ -1265,7 +1264,7 @@ impl Session {
         Some(path) => {
           let place = |sign| path.rsplit_once(sign).and_then(|(name, row)| Some((name, row.parse::<i64>().ok().filter(|row| *row > 0)?)));
           let (to, row, upto) = place('/').map(|(to, row)| (to, row, None)).or_else(|| place('@').map(|(to, row)| (to, 0, Some(row)))).unwrap_or((path, 0, None));
-          let who = self.called(&call).to_owned();
+          let who = self.called(&call)?;
           self.speaks(call, who, json!({"look": "", "to": to, "past": row, "upto": upto}))
         }
         None => Want::Do(Task::Apart { call, work: Box::new(move || files::read(&places, &one.path, &one.cwd)) }),
@@ -1280,7 +1279,7 @@ impl Session {
       Ok(Call::Talk(call::Talk { to, mut line, .. })) => {
         line.insert("to".to_owned(), json!(to));
         // A person who has it said by a command stays who says it, so nobody gets more by asking an agent for it.
-        let who = if line.contains_key("command") { self.author(&call)? } else { self.called(&call).to_owned() };
+        let who = if line.contains_key("command") { self.author(&call)? } else { self.called(&call)? };
         self.speaks(call, who, Value::Object(line))
       }
       Ok(Call::Say(one)) => return self.say(call, &one),
@@ -1357,11 +1356,11 @@ impl Session {
   /// Bring a question to who must answer it. One to a person waits in the log until somebody answers.
   fn ask(&mut self, call: String, one: call::Ask, stopped: bool) -> Result<()> {
     if self.is(&one.to) {
-      let words = json!(["ask", call, one.answer_type, one.text, one.first_programs, self.called(&call)]);
+      let words = json!(["ask", call, one.answer_type, one.text, one.first_programs, self.called(&call)?]);
       self.receive(Event { key: Some(format!("ask {call}")), ..said(&words) })?;
       return if stopped { self.recall(call) } else { Ok(()) };
     }
-    let who = self.called(&call).to_owned();
+    let who = self.called(&call)?;
     self.wants.push(if stopped {
       Want::TakeBack { call, to: one.to }
     } else if one.to.starts_with('@') {
@@ -1392,10 +1391,34 @@ impl Session {
     vec![(BY.to_owned(), format!("{}@{session}", self.name))]
   }
 
+  /// Whether it is called so now, or was at its birth.
+  pub(crate) fn is(&self, name: &str) -> bool {
+    *self.name == *name || *self.id == *name
+  }
+
+  /// People and agents call it so from here on. The entry that says it comes, and what a call said before it stays under the name of then.
+  pub(crate) fn takes_name(&mut self, name: &str) {
+    (self.also, self.name) = (also(name), name.into());
+  }
+
+  /// The name that it had as it made a call. Another agent holds what the call said under that name, so a start says it again under the same one.
+  pub(crate) fn called(&self, call: &str) -> Result<String> {
+    Ok(self.log.called(placed(call))?.map_or_else(|| self.id.to_string(), |(name, _)| name))
+  }
+
+  /// An agent that went back to before it had its name keeps it, but its sandbox knows it no more and hears it again. The log says so at any
+  /// moment, so a kill between the two loses nothing.
+  fn recalls(&mut self) -> Result<()> {
+    if let Some((name, Some(row))) = self.log.called(i64::MAX)? {
+      self.queue.push_front((Event { key: Some(format!("named {row}")), ..said(&("named", name, "furb")) }, 0));
+    }
+    Ok(())
+  }
+
   /// The person whose command made a call, or the agent itself.
   fn author(&self, name: &str) -> Result<String> {
     let row = self.open.get(name).and_then(|said| call::by(said)?.strip_prefix("command")?.parse().ok());
-    Ok(row.map(|row| self.log.author(row)).transpose()?.flatten().unwrap_or_else(|| self.called(name).to_owned()))
+    row.map(|row| self.log.author(row)).transpose()?.flatten().map_or_else(|| self.called(name), Ok)
   }
 
   /// Each ask and each command of which something goes on here, by its name, and `room` for what the words of a person began.

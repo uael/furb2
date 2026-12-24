@@ -324,7 +324,6 @@ impl Host {
       };
       host.agents.insert(name, session);
     }
-    host.parts_names();
     if let Some((key, text)) = crash::told(host.agents.values()) {
       host.tell(MAIN, Some(format!("came back {}", digest(key.as_bytes()))), ["@people", &text])?;
     }
@@ -467,10 +466,7 @@ impl Host {
         session.late = Some(Vec::new());
         self.jobs.push(Job::Sync { agent, log, row: session.row, wants });
       } else {
-        let another = session.reaches(session.row);
-        if another {
-          self.parts_names();
-        }
+        session.synced = session.row;
         self.wanted(&agent, wants)?;
         some = true;
       }
@@ -500,7 +496,7 @@ impl Host {
       }
       Want::TakeBack { call, to } => {
         let key = format!("{agent}.{call}");
-        let who = self.agents.get(&**agent).map_or_else(|| agent.to_string(), |session| session.called(&call).to_owned());
+        let who = self.agents.get(&**agent).map_or_else(|| Ok(agent.to_string()), |session| session.called(&call))?;
         match find(&self.agents, &to).map(|session| Rc::clone(&session.id)).and_then(|id| self.agents.get_mut(&*id)) {
           Some(session) => session.take_back(&who, key)?,
           None => self.put(CALL, &json!({"ended": key, "why": format!("no agent is named {to}")}).to_string())?,
@@ -598,7 +594,16 @@ impl Host {
   /// What a client asked with one line.
   fn hear(&mut self, client: u64, line: &str) -> Result<()> {
     let Some(one) = self.clients.get_mut(&client).filter(|one| one.caller.stage != Stage::Ends) else { return Ok(()) };
+    let reads = one.caller.from.is_some();
     let asked = one.caller.asked(line, self.people.may(&one.caller.who), self.people.owner());
+    // He comes with the names that he knows, and an agent can have another one by now. From here on its place stands by its first one.
+    for (was, row) in one.caller.from.as_mut().filter(|_| !reads).map_or_default(mem::take) {
+      let session = find(&self.agents, &was);
+      if let Some(session) = session.filter(|session| *session.name != *was) {
+        one.put(&json!({"named": {"was": was, "is": &*session.name}}));
+      }
+      one.caller.from.as_mut().map(|from| from.insert(session.map_or(was, |session| session.id.to_string()), row));
+    }
     let sees = matches!(&asked, Ok(Asked { what: What::Look(_) | What::Paths { .. } | What::Show(..) | What::Agents | What::People | What::Context(_) | What::Past(..), .. }));
     if sees && one.full() {
       one.held.push_str(line);
@@ -920,39 +925,34 @@ impl Host {
     WORDS.contains(&name) || find(&self.agents, name).is_some() || Log::stands(&self.folder.join(name).join("log")) || lost(&self.folder.join(name)) || fs::symlink_metadata(self.folder.join(name)).is_ok_and(|one| !one.is_dir())
   }
 
-  /// Give an agent another name. That of one that lives is never given to a second one, and that of one that ended is free.
+  /// Give an agent another name. All that has its first one keeps that, and no other agent gets either of the two.
   fn rename(&mut self, (client, key): (u64, String), who: &str, (to, name): (&str, &str)) -> Result<()> {
-    let event = Event { key: Some(format!("{who} {key}")), said: text(&("named", name, who)), client: Some((client, key.clone())), ..Event::default() };
-    let has = |session: &Session| *session.id != *to && !session.ended() && session.is(name);
-    let why = match self.agents.get(to) {
-      None => Some(format!("no agent is named {to}")),
-      Some(session) if session.took_name(name).is_some() || session.ended() || session.halted.is_some() => None,
-      _ if name.is_empty() || plain(name) != name || WORDS.contains(&name) => Some(format!("{name:?} is no name for an agent: take up to {LABEL} letters, numbers and dashes")),
-      _ if self.agents.values().any(has) => Some(format!("an agent that lives is named {name}, or was: take another name")),
-      _ => self.full.clone(),
+    let own = format!("{who} {key}");
+    let Some(session) = self.agents.get(to) else { return self.put(client, &refused(&key, &format!("no agent is named {to}"))) };
+    // A line that comes again changes nothing, since the agent can have another name since.
+    let (was, heard) = (Rc::clone(&session.name), session.kept(&own)?);
+    let why = if heard {
+      None
+    } else if name.is_empty() || plain(name) != name || WORDS.contains(&name) {
+      Some(format!("{name:?} is no name for an agent: take up to {LABEL} letters, numbers and dashes"))
+    } else if self.agents.values().any(|session| *session.id != *to && session.is(name)) {
+      Some(format!("another agent has the name {name}, or had it: take another one"))
+    } else {
+      self.full.clone()
     };
-    match (why, self.agents.get_mut(to)) {
-      (None, Some(session)) => {
-        session.hear(event, None)?;
-        if !session.ended() && session.halted.is_none() {
-          session.wants_name(name);
+    if let Some(why) = why {
+      return self.put(client, &refused(&key, &why));
+    }
+    if let Some(session) = self.agents.get_mut(to) {
+      session.hear(Event { key: Some(own), said: text(&("named", name, who)), client: Some((client, key)), ..Event::default() }, None)?;
+      if !heard && !session.ended() && session.halted.is_none() {
+        session.takes_name(name);
+        for one in self.clients.values_mut().filter(|one| *was != *name && one.caller.from.is_some()) {
+          one.put(&json!({"named": {"was": &*was, "is": name}}));
         }
-        Ok(())
       }
-      (why, _) => self.put(client, &refused(&key, &why.unwrap_or_default())),
     }
-  }
-
-  /// An agent that ended gives its name to one that took it later, and is read under another one.
-  fn parts_names(&mut self) {
-    let later = |session: &&Session| {
-      let (name, at) = (session.called_at(session.synced), session.took_name(session.called_at(session.synced)));
-      session.ended() && self.agents.values().any(|other| other.id != session.id && other.since() > 0 && other.took_name(name) > at)
-    };
-    let taken: Vec<Rc<str>> = self.agents.values().filter(later).map(|session| Rc::clone(&session.id)).collect();
-    for session in self.agents.values_mut().filter(|session| session.ended()) {
-      session.yields(taken.contains(&session.id));
-    }
+    Ok(())
   }
 
   /// End an agent, or let it rest. One that is gone has ended.
@@ -987,11 +987,8 @@ impl Host {
   /// The disk holds the log of an agent up to a row. What waited for that goes first, then what came for the agent meanwhile.
   fn synced(&mut self, agent: &Rc<str>, row: i64, wants: Vec<Want>) -> Result<()> {
     let Some(session) = self.agents.get_mut(&**agent) else { return Ok(()) };
-    let another = session.reaches(row);
+    session.synced = row;
     let late = session.late.take().unwrap_or_default();
-    if another {
-      self.parts_names();
-    }
     self.wanted(agent, wants)?;
     for done in late {
       self.came(Came::Of(Rc::clone(agent), done))?;
@@ -1116,14 +1113,13 @@ impl Host {
       if client.sending {
         continue;
       }
-      renames(client, &self.agents);
       let mut bytes = mem::take(&mut client.said);
       if let Some(mut from) = client.caller.from.take() {
         if let Some(last) = client.caller.last.take() {
           bytes.extend_from_slice(br#"{"open":["#);
           for session in self.agents.values().filter(|session| session.born.is_some()) {
             let works = *session.id == *MAIN || !session.open.is_empty() || session.waits.now != "{}";
-            from.entry(session.name.to_string()).or_insert(if works { session.synced.saturating_sub(last) } else { session.synced });
+            from.entry(session.id.to_string()).or_insert(if works { session.synced.saturating_sub(last) } else { session.synced });
             let before = bytes.len();
             session.log.open_entries(Out { also: &session.also, to: &mut bytes })?;
             if bytes.len() > before {
@@ -1138,7 +1134,7 @@ impl Host {
         for session in self.agents.values() {
           // A copy holds the rows of its source, which are read there.
           let Some(born) = session.born else { continue };
-          let place = if let Some(place) = from.get_mut(&*session.name) { place } else { from.entry(session.name.to_string()).or_default() };
+          let place = if let Some(place) = from.get_mut(&*session.id) { place } else { from.entry(session.id.to_string()).or_default() };
           *place = (*place).max(born - 1);
           if *place < session.synced {
             *place = session.log.entries((*place, session.synced), 500, Out { also: &session.also, to: &mut bytes })?;
@@ -1171,8 +1167,7 @@ impl Host {
 
 /// The agent that is called so, or was.
 fn find<'a>(agents: &'a BTreeMap<String, Session>, name: &str) -> Option<&'a Session> {
-  let near = |session: &&Session| (!session.ended(), *session.name == *name, session.since());
-  agents.get(name).filter(|session| !session.ended()).or_else(|| agents.values().filter(|session| session.is(name)).max_by_key(near))
+  agents.get(name).filter(|session| !session.ended()).or_else(|| agents.values().filter(|session| session.is(name)).max_by_key(|session| !session.ended()))
 }
 
 /// What a label can give as the name of an agent.
@@ -1183,38 +1178,10 @@ fn plain(label: &str) -> String {
 /// Give the last line of each question whose rows the client has. One who reads no rows gets it at once, and so does who asked an agent that is gone.
 fn ends(client: &mut Client, agents: &BTreeMap<String, Session>, to: &mut Vec<u8>) {
   let from = client.caller.from.as_ref();
-  let has = |agent: &str, row| from.zip(agents.get(agent)).and_then(|(from, session)| from.get(&*session.name)).is_none_or(|place| *place >= row);
+  let has = |agent: &str, row| from.filter(|_| agents.contains_key(agent)).and_then(|from| from.get(agent)).is_none_or(|place| *place >= row);
   for (.., line) in client.ends.extract_if(.., |(agent, row, _)| has(agent, *row)) {
     to.extend_from_slice(line.as_bytes());
     to.push(b'\n');
-  }
-}
-
-/// Tell a client that reads along each name that he does not know yet, before a line has it. Two can change at once, as when one takes the name
-/// of another, so all that he has is taken out before any of it gets its new name.
-fn renames(client: &mut Client, agents: &BTreeMap<String, Session>) {
-  let Some(from) = &mut client.caller.from else { return };
-  let mut moves = Vec::new();
-  for session in agents.values() {
-    // Who gave his name away has one now that nobody else ever had.
-    if session.name.contains('~') && from.contains_key(&*session.name) {
-      continue;
-    }
-    if let Some((was, last)) = session.older().into_iter().find_map(|was| Some((was, from.remove(was)?))) {
-      let flows: Vec<_> = client.flows.extract_if(.., |(agent, _), _| agent == was).map(|((_, call), upto)| (call, upto)).collect();
-      moves.push((session, was, last, client.heard.remove(was), flows));
-    }
-  }
-  // A client moves what he has line by line, so who gives a name away stands before who takes it.
-  moves.sort_by_key(|(session, ..)| !session.ended());
-  for (session, was, last, heard, flows) in moves {
-    let is = &*session.name;
-    from.insert(is.to_owned(), last);
-    client.heard.extend(heard.map(|heard| (is.to_owned(), heard)));
-    client.flows.extend(flows.into_iter().map(|(call, upto)| ((is.to_owned(), call), upto)));
-    let line = json!({"named": {"was": was, "is": is, "row": session.since()}}).to_string();
-    client.said.extend_from_slice(line.as_bytes());
-    client.said.push(b'\n');
   }
 }
 
@@ -1223,7 +1190,7 @@ fn changes(client: &mut Client, agents: &BTreeMap<String, Session>, config: &Con
   let live = |session: &Session| !session.ended() && session.born.is_some();
   for session in agents.values().filter(|session| live(session)) {
     let agent = &*session.name;
-    let heard = client.heard.get(agent).copied().unwrap_or(0);
+    let heard = client.heard.get(&*session.id).copied().unwrap_or(0);
     if session.news > heard {
       if session.waits.n > heard {
         client.put(&One("waits", One(agent, serde_json::from_str::<&RawValue>(&session.waits.now)?)));
@@ -1234,20 +1201,20 @@ fn changes(client: &mut Client, agents: &BTreeMap<String, Session>, config: &Con
       if session.works.n > heard {
         client.put(&One("agents", One(agent, serde_json::from_str::<&RawValue>(&session.works.now)?)));
       }
-      client.heard.insert(agent.to_owned(), session.news);
+      client.heard.insert(session.id.to_string(), session.news);
     }
     for (call, _) in session.open.iter().filter(|(_, said)| flows(said)) {
-      let from = client.flows.entry((agent.to_owned(), call.clone())).or_default();
+      let from = client.flows.entry((session.id.to_string(), call.clone())).or_default();
       if let Some((text, upto)) = job::more(&session.job(call).join("out"), *from) {
         *from = upto;
         client.put(&One("flow", (agent, call, text)));
       }
     }
   }
-  client.flows.retain(|(agent, call), _| find(agents, agent).is_some_and(|session| session.open.contains_key(call)));
-  let gone: Vec<String> = client.heard.keys().filter(|agent| !find(agents, agent).is_some_and(live)).cloned().collect();
+  client.flows.retain(|(agent, call), _| agents.get(agent).is_some_and(|session| session.open.contains_key(call)));
+  let gone: Vec<String> = client.heard.keys().filter(|agent| !agents.get(*agent).is_some_and(live)).cloned().collect();
   for agent in gone {
-    client.put(&json!({"agents": {agent.as_str(): null}}));
+    client.put(&json!({"agents": {agents.get(&agent).map_or(&*agent, |session| &*session.name): null}}));
     client.heard.remove(&agent);
   }
   if client.config != read {
@@ -1295,7 +1262,8 @@ fn view(client: &mut Client, agents: &BTreeMap<String, Session>, of: &str, (befo
   let left: BTreeMap<&str, i64> = sides.iter_mut().filter_map(|(session, upto, rows)| rows.peek().map(|_| (&*session.name, *upto))).collect();
   client.said.extend_from_slice(br#"{"past":["#);
   client.said.extend_from_slice(&past.join(&b","[..]));
-  client.said.extend_from_slice(format!("],\"view\":{},\"before\":{},\"rows\":{}}}\n", json!(of), json!(Some(left).filter(|left| !left.is_empty())), json!(client.caller.from)).as_bytes());
+  let rows: Option<BTreeMap<&str, i64>> = client.caller.from.as_ref().map(|from| from.iter().map(|(agent, row)| (agents.get(agent).map_or(&**agent, |session| &*session.name), *row)).collect());
+  client.said.extend_from_slice(format!("],\"view\":{},\"before\":{},\"rows\":{}}}\n", json!(of), json!(Some(left).filter(|left| !left.is_empty())), json!(rows)).as_bytes());
   Ok(())
 }
 
