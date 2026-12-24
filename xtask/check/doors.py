@@ -32,7 +32,7 @@ COPIED = "copied 1 line"
 WAITS = "tab or click to answer"  # a question that no key of this person opened takes none of his keys before that
 CASES = {
   "copy": ("/copy", COPIED, False), "resume": ("/resume", "there is nothing to resume", False), "stop": ("/stop", "stopped sleep 60", False), "find": ("/find heard", "older .*newer", True),
-  "spending": ("/spending", r"Spending .*today", True),
+  "close_pane": ("/close_pane", "in no pane of Rex", False), "spending": ("/spending", r"Spending .*today", True),
   "openrouter": ("/openrouter", r"OpenRouter +ready", True),
   "context": ("/context", "■ Engine", False), "config": ("/config", "enter change +delete", True), "voice": ("/voice", "kits.dictation", True), "account": ("/account", r"Accounts  \d", True),
   "wishes": ("/wishes", "No wishes yet", True), "decisions": ("/decisions", "No decision yet", True), "schedule": ("/schedule", "Nothing is planned", True), "changes": ("/changes", "The changes do not show", True), "rewind": ("/rewind", "Rewind to before", True), "people": ("/people", "is here, can run commands, owner", False),
