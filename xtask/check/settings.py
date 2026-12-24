@@ -229,6 +229,24 @@ def strange(s, law):
   furb(other, "trust", "all"); law(not (got := waits(other)), "all takes it", got)
   furb(other, "trust", "no"); law((got := waits(other)) == both, "no takes all back", got)
 
+def newer(s, law):
+  """The file of a project named a setting of a newer furb, and each person with this one saw a red block that nobody could mend."""
+  shared, kit = s.work / ".furb/furb.toml", s.folder / "h/kits/later"
+  was, mine = shared.read_text() if shared.exists() else None, s.mine.read_text()
+  shared.parent.mkdir(exist_ok=True)
+  shared.write_text('[kits.later]\nword = "soon"\n[kits.greets]\nwrod = "x"\nmost = "x"\n[models."scripted-*".kits.greets]\nloud = 1\n[project."/w"]\nmodel = "x"\n')
+  s.command("/config trust all")
+  s.soon("names of a newer furb", lambda: len(s.wrong_) == 5)
+  got = {x["key"]: (x["unknown"], x["why"]) for x in s.wrong_}
+  want = {"kits.later": True, "kits.greets.wrod": True, 'models."scripted-*".kits.greets.loud': True, "kits.greets.most": False, "project": False}
+  law({key: one[0] for key, one in got.items()} == want, "what a newer furb may know is told apart from a mistake", got)
+  law(all("a newer one may" in why for unknown, why in got.values() if unknown) and "Did you mean kits.greets.word" in got["kits.greets.wrod"][1], "an unknown name says who may know it, and what is near", got)
+  for how, told in ("furb config", s.furb("config")), ("config() of an agent", s.command("/run await config()")): law(got["kits.later"][1] in told, f"{how} says the same of an unknown name", told[-900:])
+  kit.mkdir(); (kit / "agent.py").write_text(""); (kit / "kit.toml").write_text('about = "It came later."\n[settings.word]\ntype = "text"\ndefault = "late"\nabout = "A word"\n')
+  s.soon("the kit that a newer furb brings", lambda: s.config.get("kits.later.word", {}).get("value") == "soon" and "kits.later" not in {x["key"] for x in s.wrong_})
+  shared.unlink() if was is None else shared.write_text(was)
+  shutil.rmtree(kit); s.mine.write_text(mine); s.soon("the end of the names of a newer furb", lambda: not s.wrong_)
+
 def layers(s, law):
   """A value for this session alone, and one for some models alone."""
   word, some = "kits.greets.word", 'models."scripted-*".kits.greets.word'
@@ -402,6 +420,7 @@ def check(s, faults):
   s.soon("wrong value", lambda: len(s.wrong_) == 2)
   law(s.value("kits.greets.word") == "by an agent", "a wrong value leaves the last good one", s.config["kits.greets.word"])
   law(any("takes text" in x["why"] for x in s.wrong_) and any("greets" in x["why"] and x["line"] for x in s.wrong_), "what is wrong is named", s.wrong_)
+  law(not any(x["unknown"] for x in s.wrong_), "a name that a person mistyped in his own file is a mistake", s.wrong_)
   s.end(); s.open()
   law(s.value("kits.greets.word") == "by an agent", "the last good value survives a kill", s.config["kits.greets.word"])
   s.mine.write_text("model = = 1")
@@ -410,6 +429,7 @@ def check(s, faults):
   law('model = "scripted"' in (got := s.furb("config")), "who begins while the file is broken reads the last whole one", [line for line in got.splitlines() if line.startswith("model")])
   s.mine.write_text(kept)
   s.soon("mended file", lambda: not s.wrong_)
+  newer(s, law)
 
   for line in f"/config kits.greets.key {SECRET}", f"/config kits.greets.kye {SECRET}": law((got := s.command(line)).startswith("refused") and SECRET not in got, "a secret is refused and not told", got)
   law(SECRET not in s.furb("config", "kits.greets.key", SECRET), "the command line tells a secret")

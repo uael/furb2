@@ -71,6 +71,8 @@ struct Wrong {
   line: usize,
   key: String,
   why: String,
+  /// Whether it is no mistake: a project names what this furb does not know, and a newer one may.
+  unknown: bool,
   /// The rank that the value would have.
   #[serde(skip)]
   rank: Layer,
@@ -155,6 +157,9 @@ fn toml(value: &Value) -> Outcome<Toml> {
 fn written(value: &Value) -> String {
   if value.is_null() { "nothing".to_owned() } else { toml(value).map_or_else(|_| value.to_string(), |value| value.to_string().trim().to_owned()) }
 }
+
+/// The kit that a key names.
+fn kit_of(key: &str) -> Option<&str> { key.strip_prefix("kits.")?.split('.').next() }
 
 /// The models and the setting that a key for some models alone names, such as `models."opus*".kits.clock.quiet`. The quotes can be left out.
 fn modeled(key: &str) -> Option<(&str, &str)> {
@@ -501,7 +506,8 @@ impl Config {
   fn refuse(&mut self, (file, line, rank): (String, usize, Layer), key: &str, why: String) {
     // What else was wrong in the last whole text of a torn file stands at other lines by now.
     if self.wrong.iter().any(|one| one.key.is_empty() && one.file == file) { return }
-    self.wrong.push(Wrong { file, line, key: key.to_owned(), why, rank });
+    let newer = (rank == Layer::Project).then_some(key).and_then(|key| self.newer(key));
+    self.wrong.push(Wrong { file, line, key: key.to_owned(), unknown: newer.is_some(), why: newer.unwrap_or(why), rank });
   }
 
   /// What a file says, or nothing when it is absent or cannot be read, and then what is wrong names it.
@@ -740,10 +746,29 @@ impl Config {
   }
 
   fn unknown(&self, key: &str) -> String {
-    match key.strip_prefix("kits.").and_then(|rest| rest.split('.').next()).filter(|name| self.kit(name).is_none()) {
-      Some(name) if self.waits_for(&format!("kit {name}")) => format!("the kit {name} came with this folder, and is as if it were not there until a person says yes to it: he types /config trust yes himself"),
-      Some(name) => format!("no kit has the name {name}{}", near(name, self.kits.iter().map(|kit| kit.name.as_str()))),
-      None => format!("no setting has the name {key}{}", near(key, self.keys.iter().map(|one| one.one.key.as_str()))),
+    match self.waiting(key) {
+      Some(name) => format!("the kit {name} came with this folder, and is as if it were not there until a person says yes to it: he types /config trust yes himself"),
+      None => self.unnamed(key, ["", ""]),
+    }
+  }
+
+  /// Why a key of the project counts for nothing, when a newer furb can know it. What begins the name of a setting is a table and holds no value.
+  fn newer(&self, key: &str) -> Option<String> {
+    let key = modeled(key).map_or(key, |(_, plain)| plain);
+    let begins = |one: &Key| one.one.key.strip_prefix(key).is_some_and(|rest| rest.is_empty() || rest.starts_with('.'));
+    let new = !["", "models", "project"].contains(&key) && self.waiting(key).is_none() && !self.keys.iter().any(begins);
+    new.then(|| self.unnamed(key, [" of this furb", ", and a newer one may"]))
+  }
+
+  /// The kit of a key, when it waits for a yes.
+  fn waiting<'a>(&self, key: &'a str) -> Option<&'a str> {
+    kit_of(key).filter(|name| self.kit(name).is_none() && self.waits_for(&format!("kit {name}")))
+  }
+
+  fn unnamed(&self, key: &str, [here, more]: [&str; 2]) -> String {
+    match kit_of(key).filter(|name| self.kit(name).is_none()) {
+      Some(name) => format!("no kit{here} has the name {name}{more}{}", near(name, self.kits.iter().map(|kit| kit.name.as_str()))),
+      None => format!("no setting{here} has the name {key}{more}{}", near(key, self.keys.iter().map(|one| one.one.key.as_str()))),
     }
   }
 

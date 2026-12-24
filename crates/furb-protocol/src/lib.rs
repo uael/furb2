@@ -44,9 +44,8 @@
 //! with `"upto": row - 1` gives the past that it cut there. With a name of `system` in the place of true, it gives that part as it was last sent, as `{"seen":
 //! k, "part": text}`. `{"look": k, "kit": name, "said": value}` starts the file `look.py` of that kit in the folder of the session, with the value as JSON on
 //! its stdin and the place of its logs as `$FURB_SESSION`, and gives the JSON that it prints as `{"seen": k, "kit": value}`. It has 10 seconds and 1 MB, then
-//! its process group ends, but the end of a session stops none, so it bounds its own time too. Who asks for the same while it runs gets the same answer. Where
-//! there is nothing to give, such as for a kit that is off or for the ninth that one client waits for, the value is `{"why": text}`. It takes the right of a
-//! command.
+//! its process group ends, but the end of a session stops none, so it bounds its own time too. Who asks for the same while it runs gets the same answer. With
+//! nothing to give, as for a kit that is off or the ninth that one client waits for, the value is `{"why": text}`. It takes the right of a command.
 //!
 //! No agent is asked for `/clear`: it goes back to before the first word that somebody said to it, with the model that it has now. While it works that is
 //! refused with what would end, and `/clear stop` does it all the same. `/clear back` brings back what it left last, `/clear back <row>` another one that
@@ -115,18 +114,17 @@
 //! order and the last of them takes the rest of the line. The others are given as `timeout=60`, before or after those. A command where none must be there takes
 //! all in their order. `kit` is the kit that gives it, or `furb`. `label` is what a list for people calls it in a few words. It is empty for one that is meant
 //! for agents, which a person can give all the same, and it is missing when its kit does not say for whom it is. `of` in a word says what it names, as
-//! `"agent"`, or lists its few values. `now` stands at an older name alone, and is the one of today. A command has the name of its kit in front, as
-//! `/git:commit`, wherever it is given, and needs it only when two kits have one name: the kit that began last has the bare name, and the other one is listed
-//! as `git:commit`.
+//! `"agent"`, or lists its few values. `now` stands at an older name, for that of today. A command has the name of its kit in front, as `/git:commit`, wherever
+//! it is given, and needs it only when two kits have one name: the kit that began last has the bare name, and the other one is listed as `git:commit`.
 //!
 //! # Settings
 //!
 //! `{"config": {"keys": [{"key": "kits.clock.quiet", "value": 60, "default": 30, "type": "seconds", "title": text, "about": text, "file": path, "line": 7}],
-//! "wrong": [{"file": path, "line": 9, "key": key, "why": text}]}}` holds every setting, at each change of one, whoever made it. `file` and `line` are null
-//! when the default holds. A type is text, seconds, number, yes or no, secret, words with ` or ` between them, or `list of ` one of these. `list of tables`
-//! comes with `"fields": [{"key": "name", "type": "text", "about": text}]`. A secret is only ever the place where it stands: `{"file": path}`, `{"env": name}`
-//! or `{"keychain": service}`. `kits.<name>.on` turns a kit on and off, and comes with `"with": [names]`, the kits that go when it goes. A wrong value leaves
-//! the last good one in force.
+//! "wrong": [{"file": path, "line": 9, "key": key, "why": text, "unknown": false}]}}` holds every setting, at each change of one, whoever made it. `file` and
+//! `line` are null when the default holds. `unknown` tells a name in the file of the project that a newer furb may know, so it is no mistake to mend. A type is
+//! text, seconds, number, yes or no, secret, words with ` or ` between them, or `list of ` one of these. `list of tables` comes with `"fields": [{"key":
+//! "name", "type": "text", "about": text}]`. A secret is only ever the place where it stands: `{"file": path}`, `{"env": name}` or `{"keychain": service}`.
+//! `kits.<name>.on` turns a kit on and off, and comes with `"with": [names]`, the kits that go when it goes. A wrong value leaves the last good one in force.
 //!
 //! A setting is changed by the command `/config <key> <value>`, whose answer names the file, the line, the old value and the new one. A key such as
 //! `models."opus*".kits.clock.quiet` sets what a kit does with some models alone: it stands in `keys` only while a file gives it.
