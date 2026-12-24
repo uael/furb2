@@ -33,6 +33,7 @@ cargo build -p furb
 cargo xtask check
 cargo xtask check 2>&1 | tail -5
 cargo xtask check web voice
+cargo xtask try kits/voice -- cargo xtask check voice:line
 cargo xtask try crates/furb -- sh -c 'cp "$FURB" kept; cargo xtask check walks'
 FURB=kept/furb python3 xtask/check/kills.py 40
 python3 -B kits/rex/try.py

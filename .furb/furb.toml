@@ -29,7 +29,7 @@ elsewhere_for = '''(?xs) ^ (?: .* \#\ there \s* $ | (?! .* (?:
   | \b target/ (?! ready\b ) | \b FURB (?: _BIN )? = (?! \S* target/ready/furb\b )  # it takes what was built here
   | \b xtask\ (?: bench | eye )\b | \b bench/ \w+ \.py | \b check/ (?: accept | aware | better | built | cores | direction | eye | judged | landed | log | ready | repair | steady | teach | used ) \.py  # it reads the sessions of this machine, measures it, asks a model or keeps what it found in the git folder
   | \b check/ (?: installer | installs | lives | paint | reload ) \.py | \b xtask\ check\b [^;|&\n]* \  (?: installer | installs | lives | paint | reload ) \b  # a program or a clock of macOS
-  | \b kits/ (?: claude | codex | dictation | guard | openai | rex | sight | team | voice ) / \w* try \w* \.py | \b xtask\ check\b [^;|&\n]* \  (?: claude | codex | dictation | guard | openai | repair | rex | sight | team | voice ) (?! [\w:] )  # macOS, a login or the network
+  | \b kits/ (?: claude | codex | dictation | guard | openai | rex | sight | team | voice ) / \w* try \w* \.py | \b xtask\ check\b [^;|&\n]* \  (?: claude | codex | dictation | guard | openai | repair | rex | sight | team ) (?! [\w:] ) | \b xtask\ check\b [^;|&\n]* \  voice \b  # macOS, a login or the network. Each case of voice speaks by `say`
   | \b xtask\ check \s* (?: $ | [;|&>)\n] | 2> )  # all that differs from main, and some of these are among it
 )))'''
 
