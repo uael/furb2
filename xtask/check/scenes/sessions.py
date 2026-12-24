@@ -1,4 +1,4 @@
-import re, subprocess
+import json, re, subprocess
 WORDS = 'say("You are welcome.")'
 PLANT = '@wrap("deeds")\ndef _(those): return [one for one in those or [] if one.group != "Sessions"]\n'
 
@@ -8,7 +8,8 @@ def sessions(w):
   furb = lambda *words: subprocess.run([w.furb, *words], env={**__import__('os').environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
   shop = w.base / "shop"; shop.mkdir()
   other, empty = furb("sessions", "new", str(shop)), furb("sessions", "new", str(shop)); furb("--in", other, "say", "Paint the door")
-  w.type("a draft"); w.until("┃ a draft"); w.type("\x10"); w.type("paint"); w.until("Paint the door"); w.type("\r")
+  furb("sessions", "rename", other, "Paint the door"); furb("sessions", "rename", next(one["id"] for one in json.loads(furb("sessions", "--json"))["sessions"] if one["folder"] == str(w.room)), "Wash the car")
+  w.type("a draft"); w.until("┃ a draft"); w.type("\x10"); w.type("paint"); w.until(r"(?s)Sessions\s*\n.*Paint the door.*With these words\s*\n.*Find “paint”"); w.until(r"Session in \S+/shop"); w.shown("sessions_find"); w.type("\r")
   w.until("┃ Paint the door"); w.until("to main +script"); assert "a draft" not in w.text() and "Wash the car" not in w.text(), w.text()
   assert b"Wash the car" in w.raw.rsplit(b"\x1b[?1049h", 1)[-1], "the screen was empty until the other session came"
   w.type("/sessions\r"); w.until("Search sessions"); w.until("Wash the car"); w.shown("sessions"); assert not re.search("Paint the door +(idle|work)", w.text()), w.text()  # the one that he is in is no choice

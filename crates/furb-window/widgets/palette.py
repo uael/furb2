@@ -79,13 +79,15 @@ class Palette(Dialog):
     for one in every:
       each = [fits(w, one) for w in words_]
       if None in each or one.slash == "/find" and not "find".startswith(words_[0]): continue  # the row at the end finds these very words
-      one.lit = {n for _, places_ in each for n in places_}
+      one.lit, one.group = {n for _, places_ in each for n in places_}, "Commands" if one.group in ("Here", "More") else one.group
       id = one.slash or one.name
       score = sum(score for score, _ in each) + 2 * (one.group == "Settings") - 0.3 * (one.slash[1:] in FIRST) + one.rare * (0.1 if each[0][0] == 0 else 1) - 0.5 * (id in lately.used)
       got.append((score, max(score for score, _ in each), one))
     named, other = [sorted((g for g in got if (g[1] < 2) == one), key=lambda g: g[0]) for one in (True, False)]
     got = [one for _, _, one in sorted([*named, *(other if self.only else other[:max(0, 5 - len(named))])], key=lambda g: g[0])]  # a word that only what a thing is for has brings a crowd, so it fills what few names leave
     if self.only: return got
+    kinds = [one.group for one in got]
+    got.sort(key=lambda one: kinds.index(one.group))  # each kind under its heading, and what fits best stays the first
     said = self.value.strip()
     got.append(deed(f"Find “{short(said, 30)}” in this session", lambda: find_(said), "/find", "Search from the newest message back", "ctrl+f"))
     if not draft.text: got.append(deed(f"Write “{short(said, 30)}” to {view.agent}", lambda: fill(said), "", "It goes into the input and is not sent yet"))
@@ -149,9 +151,9 @@ def listed_deeds(below):
   those = fitting()
   if not those: return plate(text(((f"No {p.only.lower()} fit" if p.value else f"No other {p.only.lower()} yet") if p.only else "Type a value, then press enter" if not sorts("complete").get(f"/{p.of}") else "No suggestions yet", "dim")), "fill", soft=False)
   p.pick %= len(those)
-  lines, group = [], ""
+  lines, group = [], None if p.value else ""
   for n, one in enumerate(those):
-    if not p.value and not p.of and one.group != group: group = one.group; lines.append((group, None))
+    if not p.of and not (p.value and p.only) and one.group != group: group = one.group; lines.append((group or "With these words", None))
     lines.append((one, n))
   high, here = max(3, min(15, me.height - 13)), next(k for k, (_, n) in enumerate(lines) if n == p.pick)
   if here < p.first + 1: p.first = max(0, here - (lines[here - 1][1] is None if here else 0))
@@ -168,7 +170,7 @@ def listed_deeds(below):
     slash_, key_ = one.tells or (one.slash, keyed(one.key))
     slash_ = [text((slash_, "" if on_ else "faint"), w=tells_, cut=True)] * (not p.of)
     return row(text(" ", w=4), name_, *slash_, *[rest_] * (roomy or bool(p.of)), *[text((f"{key_:>{keys_}}", "" if on_ else "dim"), w=keys_)] * (not p.of and keys_ > 2), text(" ", w=2), fill="pick" if on_ else "", on=f"choose {n}")
-  return plate(column(*[drawn_(*one) for one in lines[p.first:p.first + high]]), "float", pad=0)
+  return plate(column(*[drawn_(*one) for one in lines[p.first:p.first + high]]), "float", edge="level", pad=0)
 
 @wrap("dialog")
 def sought(below):

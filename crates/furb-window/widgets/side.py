@@ -5,7 +5,7 @@ over = types.SimpleNamespace(open=False, first=0, rest=False, names=0, kept=set(
 
 def since(s): return "now" if s < 60 else f"{s // 60:.0f}m" if s < 3600 else f"{s // 3600:.0f}h" if s < 86400 else f"{s // 86400:.0f}d"
 
-did_last = {}  # what each agent did when something last ran for it: between two replies nothing does for a moment, and its row stays as it is
+did_last = {}  # what each agent did when something last ran for it: between two replies nothing does for a moment, and its row stays
 
 def stands(agent):
   """How an agent stands: its place in the list, its sign, since when, and what it does in words. It works while its model answers or something runs for it, and with an open request alone it says what it waits for."""
@@ -151,7 +151,7 @@ def rest_row(those):
   return box(text((f"{len(those)} more" + (f", {busy} working" if busy else " idle"), "faint"), lead=over.deep + "  ", cut=True), edge="none", pad=2, on="idle all")
 
 def end_row(under, indent):
-  """The row below the list: how many stand further down, and the way back to the short list, which stands here at any height of the window."""
+  """The row below the list: how many stand below, and the way back to the short list, which stands here at any height of the window."""
   more_ = (f"↓ {under} more" if under else "", "faint")
   return box(text(("show fewer", "dim"), lead=over.deep + "  ", right=[more_], cut=True), edge="none", pad=2, on="idle all") if over.rest else text(more_, lead=over.deep + indent)
 

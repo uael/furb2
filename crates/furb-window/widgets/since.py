@@ -8,7 +8,7 @@ def _(here):
   elif comes.last and me.now - comes.gone >= comes.least: comes.mark, comes.at, comes.last = f"{comes.view} {comes.last}", comes.gone, ""
 
 def came_since(drawn):
-  """The rows of the room with that mark in front of the first one that is new. It stays until he leaves again for so long, or writes something."""
+  """The rows of the room with that mark in front of the first one that is new. It stays until he leaves so long again, or writes."""
   agent, _, last = comes.mark.partition(" ")
   if agent != view.agent or view.read or last not in me.at: return drawn
   new = next((one for one in drawn if me.at.get(one[0], -1) > me.at[last]), None)

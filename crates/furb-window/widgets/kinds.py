@@ -1,7 +1,7 @@
 """kinds: what a word of a command can be. A kit names the kind of each word in WORDS, so each command completes with no code of its own, and a window.py brings a kind by @complete("job"). What he most likely means stands first."""
 
 def argued(before):
-  """What completes the word of a command that he writes, with its letters so far and the place of them, or None where he writes what he likes."""
+  """What completes the word of a command that he writes, with its letters so far and their place, or None where he writes what he likes."""
   m = re.match(r"/((?:\w+:)?\w+) (.*)$", before)
   if not m or not (one := command_of(m[1])): return None
   takes, (*done, so) = {w["name"]: w for w in one[0]}, m[2].split(" ")

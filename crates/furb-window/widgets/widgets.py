@@ -1507,13 +1507,13 @@ def listed():
   if on_row.takes != at: on_row.takes = None
   if "since" in one and "came" not in one and not late: return on_row.drawn  # the one before stands for this moment, or none: names alone would give their lit row away as the files come
   on_row.drawn = None
-  if not got and (late or one.get("fault")): return plate(late or text((one["fault"], "dim"), cut=True), "fill" if late else "float", soft=False)
-  if not got and at and (f := (argued(draft.text[:draft.caret]) or [None])[0]) and getattr(f, "none", "") and not call("complete", f, ""): return plate(text((f.none, "dim"), lead="  "), "float", soft=False)
+  if not got and (late or one.get("fault")): return plate(late or text((one["fault"], "dim"), cut=True), "fill" if late else "float", edge="level", soft=False)
+  if not got and at and (f := (argued(draft.text[:draft.caret]) or [None])[0]) and getattr(f, "none", "") and not call("complete", f, ""): return plate(text((f.none, "dim"), lead="  "), "float", edge="level", soft=False)
   if not got:
     name = draft.text[1:].split(" ")[0] if draft.text[:1] == "/" and " " in draft.text else ""
     if not name or now.shut or not (one := command_of(name)): return None
     takes, about = one[:2]
-    return plate(text((f"/{name} ", "bold"), *((w["name"] + " " if w["must"] else f"{w['name']}={w.get('default') or ''} ", "accent" if w["must"] else "dim") for w in takes), (" " + about, "dim"), cut=True), "float", soft=False)
+    return plate(text((f"/{name} ", "bold"), *((w["name"] + " " if w["must"] else f"{w['name']}={w.get('default') or ''} ", "accent" if w["must"] else "dim") for w in takes), (" " + about, "dim"), cut=True), "float", edge="level", soft=False)
   now.pick %= len(got)
   if on_row.at != (at, now.pick): on_row.since = me.now
   if (now.pick or on_row.late or me.now - on_row.since >= 0.3) and on_row.at == (at, now.pick) and got[now.pick][0] != on_row.name and (to := next((i for i, g in enumerate(got) if g[0] == on_row.name), 0)): now.pick = to  # rows came in above the one that he chose or had time to see
