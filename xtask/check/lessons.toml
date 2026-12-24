@@ -210,15 +210,13 @@ once = "Feeds that jump, text that is cut with no sign, a selection or a draft l
 held = [
   { law = "A window on any machine is told where home is on the machine of its session.", case = "xtask/check/breaks.py homed", at = "crates/furb-session", line = '"home": self.home', instead = '"home": ""' },
   { law = "What a person looks at stays while more comes.", case = "xtask/check/window.py scrolls" },
+  { law = "The view stays on the row that a person reads while work comes above and below it.", case = "xtask/check/window.py holds_row" },
   { law = "Every size shows what fits and says what does not.", case = "xtask/check/window.py sizes" },
   { law = "A question takes no key that a person types for his message.", case = "xtask/check/window.py asks" },
   { law = "A question that he answered leaves the card at once and for good, also while the session is busy.", case = "xtask/check/window.py mine", at = "kits/choose/window.py", line = 'p["line"].get("answer")): p for p', instead = 'p["line"].get("answered")): p for p' },
   { law = "Each sign completes what it names, and a wrong command keeps what was typed.", case = "xtask/check/window.py signs" },
   { law = "A part changes in the open window, and the draft and the caret stay.", case = "xtask/check/window.py widget" },
   { law = "What a person types to a question never becomes an order when somebody else answered it first.", case = "kits/choose/check.py overtaken" },
-]
-gap = [
-  { law = "The view stays on the row that a person reads while work comes above and below it.", see = "scroll up beside a running program: rows are counted from the end", where = "crates/furb-window" },
 ]
 
 [[mistake]]

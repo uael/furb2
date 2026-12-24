@@ -113,8 +113,9 @@ struct Rest {
   /// The last item, and how many empty rows stood under it.
   last: u64,
   free: usize,
-  /// Whether the frame before showed the end.
-  end: bool,
+  /// The item that the frame before ended with and how many of its rows stood below the screen, then how tall each item was.
+  stood: (u64, usize),
+  tall: Vec<(u64, usize)>,
 }
 
 /// What a drag of the mouse went over. It holds each row that it met, so a text can be longer than the screen.
@@ -960,6 +961,7 @@ impl<'a> Frame<'_, 'a> {
         break;
       }
     }
+    let was = mem::replace(&mut self.painter.rest.tall, parts.iter().map(|(item, lines)| (*item, lines.len())).collect());
     let mut lines = self.list();
     for (item, part) in parts.into_iter().rev() {
       self.ids.extend((0..part.len()).map(|at| (item, at)));
@@ -969,13 +971,13 @@ impl<'a> Frame<'_, 'a> {
     let (last, held) = (node.at(2).list().last().map_or(0, |one| item(one.at(0).text())), opts.get("hold").text());
     let sought = self.sought(&mut lines, opts.get("seek").text(), hit).filter(|_| to).map(usize::cast_signed);
     let (ids, Painter { before, rest, .. }) = (&self.ids, &mut *self.painter);
+    let place = |(y, id): (usize, &Id)| Some(ids.iter().position(|one| one == id)?.cast_signed() - y.cast_signed());
     // The first row that both frames have, or the first one of the item that a person pressed: how far it stood above its place in the list.
-    let mut same = before.iter().enumerate().filter(|(_, id)| if held.is_empty() { id.0 != 0 } else { id.0 == item(held) });
-    let up = same.find_map(|(y, id)| Some(ids.iter().position(|one| one == id)?.cast_signed() - y.cast_signed()));
+    let up = before.iter().enumerate().filter(|(_, id)| if held.is_empty() { id.0 != 0 } else { id.0 == item(held) }).find_map(place);
+    // What a person reads stays while he does not scroll: a row of an item that is as tall as it was, since one that grows can stand above it.
+    let still = before.iter().enumerate().filter(|(_, id)| was.iter().any(|one| one.0 == id.0 && rest.tall.contains(one))).find_map(place).or(up);
     // Another page has none of the empty rows that stood under the one before.
-    if skip > 0 && up.is_none() {
-      rest.free = 0;
-    }
+    rest.free *= usize::from(skip == 0 || up.is_some());
     let [most, hidden, free] = [lines.len().cast_signed() - high.cast_signed(), skip.cast_signed(), rest.free.cast_signed()];
     // An item that opened is seen whole, or from its first row on when it is taller than the screen.
     let own = |id: &Id| id.0 == item(held);
@@ -989,17 +991,15 @@ impl<'a> Frame<'_, 'a> {
       Some(up) if sought.is_some_and(|row| (up..up + high.cast_signed()).contains(&row)) => most - up,
       _ if let Some(row) = sought => (most - row + high.cast_signed() / 2).max(0),
       Some(up) if !held.is_empty() => (most - up).min(whole),
-      Some(up) if skip == 0 && rest.end => (most - up).min(0),
-      _ if skip > 0 || !rest.end && rest.last == last => hidden - free,
+      _ if let Some(up) = still && opts.get("stay").yes() && rest.stood == (last, skip) => (most - up).max(-free),
+      Some(up) if skip == 0 && rest.stood.1 == 0 => (most - up).min(0),
+      _ if skip > 0 || rest.stood.1 > 0 && rest.last == last => hidden - free,
       _ => 0,
     }.max(floor).min(most);
-    if skip == 0 || !held.is_empty() || sought.is_some() {
-      self.skip = usize::try_from(below).unwrap_or(0);
-      *rest = Rest { last, free: usize::try_from(-below).unwrap_or(0), end: self.skip == 0 };
-    } else {
-      self.skip = usize::try_from(below + free).unwrap_or(0);
-      rest.end = false;
-    }
+    let ends = skip == 0 || !held.is_empty() || sought.is_some();
+    self.skip = usize::try_from(if ends { below } else { below + free }).unwrap_or(0);
+    (rest.last, rest.free) = if ends { (last, usize::try_from(-below).unwrap_or(0)) } else { (rest.last, rest.free) };
+    rest.stood = (last, self.skip);
     self.bar = if most > 0 || skip > 0 { opts.get("bar").list() } else { &[] };
     lines.truncate(lines.len() - usize::try_from(below).unwrap_or(0));
     let over = lines.len().saturating_sub(high.saturating_sub(usize::try_from(-below).unwrap_or(0)));

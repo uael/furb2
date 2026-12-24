@@ -102,7 +102,7 @@ def ends_at():
   (key, last), me.drew = me.drew or ("", False), None
   if not key or where.at is None and not now.hold: return
   at = where.at if where.at is not None else next((n for n in reversed(range(len(items))) if items[n].key == key), len(items) - 1)
-  skip, now.hold, now.to = me.skip if now.hold else min(where.skip, me.skip), "", 0
+  skip, now.hold, now.to = me.skip, "", 0
   if now.hit: now.hit = now.hit[0], min(now.hit[1], max(me.hits - 1, 0))
   where.at, where.skip = (None, 0) if last and not skip else (at, skip)
 
@@ -146,7 +146,7 @@ def room():
   old = [["old", text(("… loading more" if me.asking else "… more above", "faint"), lead="  ")]] if not at and behind() else []
   (total, below), high = spanned(), max(me.room, 1)
   bar = {"bar": [max(total - below - high, 0), high, max(total, high + 1)]}  # it is drawn once there is more than the screen holds
-  return feed(old + came_since(drawn[::-1]), skip, seek=now.seek or "", hit=now.hit, to=bool(now.to), hold="" if now.to else now.hold, full=full, left=edge(), inset=edge(), **bar)
+  return feed(old + came_since(drawn[::-1]), skip, seek=now.seek or "", hit=now.hit, to=bool(now.to), hold="" if now.to else now.hold, full=full, stay=where.at is not None, left=edge(), inset=edge(), **bar)
 
 @on("drawn")
 def _(agent): view.read or setattr(places, agent, [items[where.at].key, where.skip] if where.at is not None and where.at < len(items) else None)
