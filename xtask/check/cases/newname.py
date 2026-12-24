@@ -22,7 +22,7 @@ def newname(s):
   s.send({"key": "end", "to": "window", "end": "keep"})
   s.ask("q", "answer(await ask(int, 'Q', 'look', first_programs=[\"await bash('touch begun; until [ -e free ]; do sleep 0.1; done')\\nanswer(7)\"]))")
   s.until("command of look", 60, lambda: s.file("begun") is not None)
-  why = [s.send({"key": f"no{n}", "to": to, "rename": new})[0] for n, (to, new) in enumerate([("main", "boss"), ("look", "kid"), ("look", "main"), ("look", "a/b"), ("look", "stop"), ("nobody", "some")])]
+  why = [s.send({"key": f"no{n}", "to": to, "rename": new})[0] for n, (to, new) in enumerate([("look", "kid"), ("look", "main"), ("look", "a/b"), ("look", "stop"), ("nobody", "some")])]
   law(all("refused" in one for one in why), "a name that cannot be was taken:", why)
   [got] = s.send({"key": "r", "to": "look", "rename": "window"}); s.end()  # the kill comes right behind the row
   law(got.get("agent") == "window", "the new name was not kept:", got)

@@ -513,7 +513,7 @@ impl Words {
 impl InSession {
   fn call(self, at: &At) -> Result<()> {
     match self {
-      Self::Ask { form, keyed: Keyed { key, words } } => words.task("ask").and_then(|text| talk::ask(&at.meant()?, talk::Question { key, kind: form.kind.as_deref(), text: &text })),
+      Self::Ask { form, keyed: Keyed { key, words } } => words.task("ask").and_then(|text| talk::ask(&at.meant()?, key, form.kind.as_deref(), &text)),
       Self::Log { agent, call } => talk::log(&at.meant()?, &agent, call.as_deref()),
       Self::Say(Keyed { key, words }) => words.said("say").and_then(|text| talk::say(&at.meant()?, key, &text)),
       Self::Watch => talk::watch(&at.meant()?),

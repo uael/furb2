@@ -1,5 +1,5 @@
 //! socket: how a line becomes what a client asks, and how bytes go through the socket. The contract says what each line means.
-use crate::{Asked, Begin, Caller, End, KEPT, Look, MAIN, May, Refused, Stage, What, Whom};
+use crate::{Asked, Begin, Caller, End, KEPT, Look, May, Refused, Stage, What, Whom};
 use compio::{BufResult, io::{AsyncReadExt as _, AsyncWrite as _, AsyncWriteExt as _}, net::UnixStream};
 use serde::{Deserialize, Serialize, de::IgnoredAny};
 use serde_json::{Value, json, value::RawValue};
@@ -39,6 +39,7 @@ struct Line<'a> {
   context: Option<Value>,
   begin: Option<Begin>,
   end: Option<End>,
+  choose: Option<&'a RawValue>,
   #[serde(borrow)]
   rename: Option<Word<'a>>,
   most: Option<i64>,
@@ -85,7 +86,7 @@ impl<'a> Line<'a> {
       May::Command
     } else if self.ask.is_some() {
       May::asking(&self.answer_type.0, !self.first_programs.is_empty())
-    } else if self.say.is_some() || self.answer.is_some() || self.stop.is_some() {
+    } else if self.say.is_some() || self.answer.is_some() || self.stop.is_some() || self.choose.is_some() {
       May::Speak
     } else {
       May::Read
@@ -197,7 +198,7 @@ impl Caller {
     let (Word(key), Word(to)) = (line.look.as_ref().unwrap_or(&line.key).clone(), line.to.clone());
     let by = line.by.take().map(|Word(by)| by);
     match self.what(line, text, (by.as_deref(), may, owner)) {
-      Ok(what) => Ok(Asked { key, to: if to.is_empty() { MAIN.into() } else { to }, by, what }),
+      Ok(what) => Ok(Asked { key, to: Some(to).filter(|to| !to.is_empty()), by, what }),
       Err(why) => Err(Refused { key, why }),
     }
   }
@@ -255,6 +256,8 @@ impl Caller {
       What::End(how)
     } else if let Some(Word(name)) = line.rename {
       What::Rename(name)
+    } else if line.choose.is_some_and(|yes| yes.get() == "true") {
+      What::Choose
     } else if let Some(Word(name)) = line.answer {
       What::Answer(name, line.value.unwrap_or(RawValue::NULL))
     } else if let Some(Word(text)) = line.say {
@@ -269,15 +272,19 @@ impl Caller {
     } else if let Some(Word(name)) = line.stop {
       if name.is_empty() { What::Stop } else { What::Event(said(&("stop", name)), None) }
     } else {
-      // Who sent a key waits for what comes of it, so what this daemon does not know is said and not passed over.
-      let words: BTreeMap<String, Value> = serde_json::from_str(whole).unwrap_or_default();
-      if !reads && !words.is_empty() {
-        let words: Vec<&str> = words.keys().map(String::as_str).collect();
-        return Err(format!("this asks for nothing: it says {}, and an event has one of say, ask, command, stop, answer, begin, end or rename", words.join(", ")));
-      }
-      What::Nothing
+      return if reads { Ok(What::Nothing) } else { unknown(whole) };
     })
   }
+}
+
+/// What a line asks that names no act. Who sent a key waits for what comes of it, so what this daemon does not know is said and not passed over.
+fn unknown(whole: &str) -> Result<What<'static>, String> {
+  let words: BTreeMap<String, Value> = serde_json::from_str(whole).unwrap_or_default();
+  if words.is_empty() {
+    return Ok(What::Nothing);
+  }
+  let words: Vec<&str> = words.keys().map(String::as_str).collect();
+  Err(format!("this asks for nothing: it says {}, and an event has one of say, ask, command, stop, answer, begin, end, rename or choose", words.join(", ")))
 }
 
 /// What a client wrote, up to where its last whole line ends, or nothing once it left. The room is the same at each read.

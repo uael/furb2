@@ -274,7 +274,7 @@ impl Host {
       texts.after(&event(&name, &code, &given).to_string())?;
     }
     let mut agents = Vec::new();
-    for session in self.agents.values().filter(|session| session.born.is_some() && session.halted.is_none() && (*session.name == *MAIN || session.wakes())) {
+    for session in self.agents.values().filter(|session| session.born.is_some() && session.halted.is_none() && (*session.id == *MAIN || session.wakes())) {
       let said: Vec<String> = home.lacks(&session.model(), &session.texts()?).into_iter().map(|(_, said)| said.to_string()).collect();
       if !said.is_empty() {
         agents.push((self.log(&session.id), session.id.to_string(), said));

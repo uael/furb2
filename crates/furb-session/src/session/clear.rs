@@ -17,7 +17,7 @@ impl Session {
     let own = |word: &&str| *word != "stop";
     let (all, stops) = (words.split_whitespace().filter(own).collect::<Vec<_>>(), !words.split_whitespace().all(|word| own(&word)));
     let to = match all.as_slice() {
-      _ if *self.name == *MAIN && !event.key.as_ref().is_some_and(|key| key.starts_with('@')) => Err("only a person can clear main".to_owned()),
+      _ if *self.id == *MAIN && !event.key.as_ref().is_some_and(|key| key.starts_with('@')) => Err(format!("only a person can clear {}", self.name)),
       ["list"] => return self.lists(&event),
       [] => self.log.heard_since_birth(None)?.map(|said| said.row).ok_or_else(|| format!("nothing was said to {} yet", self.name)),
       ["back"] => self.log.left_whole()?.first().map(|left| left.row).ok_or_else(|| format!("{} has no earlier context", self.name)),

@@ -41,6 +41,8 @@ struct Person {
   may: May,
   /// Who gave him that right.
   by: String,
+  /// Each agent that he ever chose, by the name of its birth, the last one first: to that one he speaks when he names nobody.
+  chose: Vec<String>,
   here: bool,
   /// Since when he is gone, if he ever came.
   gone: Option<f64>,
@@ -129,6 +131,26 @@ impl People {
     Ok((who, [was, may]))
   }
 
+  /// The agents that `who` chose, the last one first.
+  pub(crate) fn chose(&self, who: &str) -> &[String] {
+    self.book.people.get(who).map_or(&[], |one| &one.chose)
+  }
+
+  /// Keep to whom somebody speaks when he names nobody. The file holds it before it counts.
+  pub(crate) fn choose(&mut self, who: &str, agent: &str) -> Outcome<()> {
+    if self.chose(who).first().is_some_and(|last| last == agent) {
+      return Ok(());
+    }
+    let mut book = self.book.clone();
+    let Some(one) = book.people.get_mut(who) else { return Err(format!("a person who takes part here chooses to whom he speaks, and {who} is none")) };
+    one.chose.retain(|other| other != agent);
+    one.chose.insert(0, agent.to_owned());
+    self.keep(&book).map_err(|why| format!("{}: {why}", self.path.display()))?;
+    self.book = book;
+    self.changed += 1;
+    Ok(())
+  }
+
   /// Who gets which right, when `by` may give it. An agent does what each speaker asks of it, so it takes rights and gives none: a speaker
   /// would get more than he has by asking for it.
   fn gives(&self, by: &str, who: &str, may: &str) -> Outcome<(String, May)> {
@@ -189,7 +211,7 @@ impl People {
 
   /// Each person who takes part.
   pub(crate) fn all(&self) -> Value {
-    self.book.people.iter().map(|(name, one)| json!({"name": name, "may": one.may, "owner": *name == self.owner, "here": one.here, "windows": one.windows, "gone": one.gone})).collect()
+    self.book.people.iter().map(|(name, one)| json!({"name": name, "may": one.may, "owner": *name == self.owner, "here": one.here, "windows": one.windows, "gone": one.gone, "agent": one.chose.first()})).collect()
   }
 
   /// What a client is told: who he is, what he may do, who takes part, and where home is on this machine.

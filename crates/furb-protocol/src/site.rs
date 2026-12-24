@@ -1,9 +1,8 @@
 //! site: how a process that serves one person reaches a session. It blocks, since it has nothing else to do while it waits.
-use crate::{Daemon, Fault, MAIN, Result, Site, socket::MOST};
+use crate::{Daemon, Fault, Result, Site, socket::MOST};
 use furb_machine::{end_holder, held, sign};
-use serde::Deserialize as _;
-use serde_json::{Value, json};
-use std::{collections::BTreeMap, env, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, path::{self, Path, PathBuf}, process, sync::{OnceLock, mpsc::{RecvTimeoutError, Sender, channel}}, thread, time::{Duration, UNIX_EPOCH}};
+use serde_json::Value;
+use std::{env, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, ErrorKind, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, path::{self, Path, PathBuf}, process, sync::OnceLock, thread, time::{Duration, UNIX_EPOCH}};
 
 /// Each try for the socket comes so long after the last one.
 const WAIT: Duration = Duration::from_millis(50);
@@ -34,7 +33,7 @@ pub(crate) fn program() -> Result<PathBuf> {
   }
   let runs = env::current_exe().map_err(Fault::at("furb"))?;
   let real = fs::canonicalize(&runs).map_err(Fault::at(&runs))?;
-  let name = env::args_os().next().map(PathBuf::from).unwrap_or_default();
+  let name = env::args_os().next().map_or_default(PathBuf::from);
   // A shell gives a bare name for what it found in the PATH. Whoever starts a program can give it any name, so what stands there must be this one.
   let folders = env::var_os("PATH").unwrap_or_default();
   let called = path::absolute(&name).into_iter().chain(env::split_paths(&folders).map(|folder| folder.join(&name))).find(|path| fs::canonicalize(path).is_ok_and(|file| file == real));
@@ -89,20 +88,6 @@ pub(crate) fn end_daemon(site: &Site) -> Result<bool> {
   let name = path.display();
   Err(Fault(if ended.is_some() { format!("the daemon was told to end and is still there, as one that waits for a disk. It holds {name}") }
   else { format!("a process holds {name} and does not say who it is, as the daemon of an older furb. `lsof {name}` gives its number") }))
-}
-
-/// Tells a person that his daemon says nothing, unless what this gives was dropped before. A daemon that hangs also takes no long message, so the wait
-/// for the first line is not all that can stand still.
-#[expect(clippy::disallowed_methods, reason = "this process serves one person, and its other thread can stand still in a read or a write")]
-fn patient(site: &Site) -> Sender<()> {
-  let (heard, silent) = channel();
-  let name = site.session.file_name().unwrap_or_default().display().to_string();
-  thread::spawn(move || {
-    if silent.recv_timeout(SILENT) == Err(RecvTimeoutError::Timeout) {
-      let _told = writeln!(io::stderr(), "furb: the session {name} answers nothing. It can be busy. When it hangs, `furb --in {name} restart` lets it go on, and nothing is lost");
-    }
-  });
-  heard
 }
 
 /// Start the daemon of a session. It leads a group of its own, so it outlives this process. The daemon of a run ends when its stdin does,
@@ -169,68 +154,48 @@ fn stands_still(site: &Site, agent: &str, why: &str) -> Fault {
   let (why, name) = (why.trim_end(), site.session.file_name().unwrap_or_default().display());
   let (above, last) = why.rsplit_once('\n').unwrap_or(("", why));
   let trace = if above.is_empty() { String::new() } else { format!("\n\nWhere it broke:\n{why}") };
-  let whose = if agent == MAIN { String::new() } else { format!("{agent} of ") };
-  Fault(format!("{whose}the session {name} cannot go on: {last}\nNothing of it is lost. When a new furb broke it, `furb --in {name} rollback` opens it with the furb before that{trace}"))
+  Fault(format!("{agent} of the session {name} cannot go on: {last}\nNothing of it is lost. When a new furb broke it, `furb --in {name} rollback` opens it with the furb before that{trace}"))
 }
 
-/// Say one event, and give each line from its own row on to `each` until that one is content. A lost connection is made again, from the last
-/// row that came of each agent, and the key of the event lets the session know it again.
-pub(crate) fn talk(site: &Site, daemon: &mut Daemon, event: Option<&Value>, mut each: impl FnMut(&Value) -> io::Result<bool>) -> Result<()> {
-  let mut from = BTreeMap::<String, i64>::new();
-  // The agent without whom this never ends. An event is for the one that its receipt names, and the others can stand still meanwhile.
-  let mut reader = event.is_none().then(|| MAIN.to_owned());
-  let mut halted = Vec::<(String, String)>::new();
+/// Say one event and give each line that comes back to `each`, until that one is content. After a cut the event is said again, and its key lets the
+/// session know it.
+pub(crate) fn talk(site: &Site, daemon: &mut Daemon, event: Option<&Value>, mut each: impl FnMut(&Value) -> Result<bool>) -> Result<()> {
+  let said = event.map_or_else(|| r#"{"entries":{}}"#.to_owned(), |event| format!("{{\"entries\":{{}},\"last\":0}}\n{event}"));
+  // The daemon ends a link that sends more in one line, so another try would end like this one, for ever.
+  if said.len() > MOST {
+    return Err(Fault(format!("this has {} MB, and a message has {} at most: put it into a file and name that", said.len() >> 20, MOST >> 20)));
+  }
+  // A daemon that hangs takes no long message either, so both ways are timed until its first line.
+  let mut patience = Some(SILENT);
   loop {
-    let mut stream = join(site, daemon)?;
-    let mut waits = Some(patient(site));
-    // An event asks for entries from the end, so an agent that cannot go on is told also before the log keeps the event.
-    let said = event.map_or_else(|| json!({"entries": from}).to_string(), |event| format!("{}\n{event}", json!({"entries": from, "last": 0})));
-    // The daemon ends a link that sends more in one line, so another try would end like this one, for ever.
-    if said.len() > MOST {
-      return Err(Fault(format!("this has {} MB, and a message has {} at most: put it into a file and name that", said.len() >> 20, MOST >> 20)));
-    }
-    let Ok(lines) = stream.try_clone() else { continue };
-    if writeln!(stream, "{said}").is_err() {
-      continue;
-    }
-    let mut lines = BufReader::new(lines);
+    let mut session = join(site, daemon)?;
+    let sent = session.set_write_timeout(patience).and_then(|()| session.set_read_timeout(patience)).and_then(|()| writeln!(session, "{said}"));
+    let (mut lines, mut line, mut late) = (BufReader::new(session), Vec::new(), sent.is_err_and(|why| why.kind() == ErrorKind::WouldBlock));
     loop {
-      // A link that is cut can leave a part of a line, which the next connection gives whole.
-      let mut line = String::new();
-      if !lines.read_line(&mut line).is_ok_and(|_| line.ends_with('\n')) {
+      if late && patience.take().is_some() {
+        let name = site.session.file_name().unwrap_or_default().display();
+        writeln!(io::stderr(), "furb: the session {name} answers nothing. It can be busy. When it hangs, `furb --in {name} restart` lets it go on, and nothing is lost")?;
+      }
+      let got = lines.read_until(b'\n', &mut line);
+      late = got.is_err_and(|why| why.kind() == ErrorKind::WouldBlock);
+      if late {
+        lines.get_ref().set_read_timeout(None)?;
+        continue;
+      }
+      // A link that is cut can leave a part of a line, which the next one gives whole.
+      if !line.ends_with(b"\n") {
         break;
       }
-      drop(waits.take());
-      let line: Value = serde_json::from_str(&line)?;
-      if let Some(why) = line.get("why").and_then(Value::as_str) {
+      if patience.take().is_some() && lines.get_ref().set_read_timeout(None).is_err() {
+        break;
+      }
+      let said: Value = serde_json::from_slice(&line)?;
+      line.clear();
+      if let Some(why) = said.get("why").and_then(Value::as_str) {
         let still = why.split_once(" cannot go on: ").filter(|(agent, _)| !agent.contains(char::is_whitespace));
         return Err(still.map_or_else(|| Fault(why.to_owned()), |(agent, why)| stands_still(site, agent, why)));
       }
-      if let Some(now) = line.get("halted") {
-        halted = Vec::deserialize(now)?;
-      }
-      if line.get("kept").is_some() && let Some(agent) = line.get("agent").and_then(Value::as_str) {
-        reader = Some(agent.to_owned());
-      }
-      if let Some((agent, why)) = halted.iter().find(|(agent, _)| Some(agent) == reader.as_ref()) {
-        return Err(stands_still(site, agent, why));
-      }
-      let place = |line: &Value| Some((line.get("agent")?.as_str()?.to_owned(), line.get("row")?.as_i64()?));
-      if let Some((agent, row)) = place(&line) && writeln!(stream, "{}", json!({"entries": {agent: row - 1}, "last": 0})).is_err() {
-        break;
-      }
-      if let Some((agent, row)) = line.get("entry").and_then(place) {
-        let last = from.entry(agent).or_default();
-        if *last >= row {
-          continue;
-        }
-        *last = row;
-      }
-      for one in line.pointer("/config/wrong").and_then(Value::as_array).into_iter().flatten() {
-        let word = |name: &str| one.get(name).map_or_else(String::new, |word| word.as_str().map_or_else(|| word.to_string(), str::to_owned));
-        writeln!(io::stderr(), "furb: {}:{}: {} {}", word("file"), word("line"), word("key"), word("why")).map_err(Fault::at("the terminal"))?;
-      }
-      if each(&line).map_err(Fault::at("the terminal"))? {
+      if each(&said)? {
         return Ok(());
       }
     }

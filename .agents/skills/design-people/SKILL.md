@@ -92,10 +92,12 @@ The daemon alone decides it, where each line of a person comes in (90). Before, 
 | The name of an agent that lives | To him, without the name, wherever the person stands | 90. Only when the line names no agent (74): the window then needs a rule of its own |
 | The name of an agent and of a person | To the agent | 78. To the person (50): the words wake nobody |
 | The name of an agent that ended | Nowhere: it is refused with the reason, and the words stay in the input | 85. Whole to main (40): who wrote them believes that the other one read them |
+| No name | To the agent that this person chose last, by `choose`, as long as it lives, and else to the first one. `people.json` keeps the choice, for each person his own | 90. The client keeps it and sends it with each word (60): two windows of one person then differ, and an older client sends none. The agent that began last (25): his words follow whoever was begun, and he did not say so |
 | Two readers, as `@kits @window` | Nowhere: it is refused | 80. To both (45): one key and two receipts. To the first (40): the second never hears of it |
 | A file, a word such as `@media`, or a name that nobody has | Whole to where he stands, and the receipt says where | 88. Refused (30): people write such words |
 
 - What an agent says by `say(text, to)` is never looked at: he names his reader.
+- A word that names nobody and comes again, as after a cut, goes where it went at first (95): its key is looked for in the logs of the agents that he chose and of the first one before his choice is read. By the choice alone (0) one word stood in two logs, as soon as he chose another agent between.
 - A line that comes again is first looked for by its key in each log, and only then by its name (95). An agent that began or ended between would else give it a second reader. A deleted agent took his log along, so such a line counts as new.
 - `furb say` and `furb ask` tell on stderr where words went that begin with `@`.
 

@@ -95,7 +95,11 @@
 //!
 //! `{"key": k, "to": agent, "rename": name}` gives a living one another name, by the entry `["named", name, who]`. Each client that reads along, and one that
 //! comes again with an older name in `entries`, hears `{"named": {"was": old, "is": name, "row": r}}` once, and each line from there on has the new name. A
-//! word to an older name still arrives, and no other agent ever gets one. The first agent keeps its name.
+//! word to an older name still arrives, and no other agent ever gets one. So `main`, with which the first agent is born, leads to it for ever.
+//!
+//! `{"key": k, "to": agent, "choose": true}` says to whom a person speaks from now on: what he says, asks or commands with no `to` goes to that agent as
+//! long as it lives, also after a restart, and else to the first one. `people` has it beside his name as `agent`, by the name of its birth. Such a line that
+//! comes again goes where it went at first, whatever he chose since. An agent chooses nobody.
 //!
 //! An agent can be taken back to an earlier moment of its own log. Its readers then get the entry `["back", row, model, [names], given]`: it is again what it
 //! was before that row, with that model and that `me.given`, and of its open calls and asks only those with these names go on. The entries from that row up to
@@ -139,7 +143,7 @@ use std::{borrow::Cow, collections::BTreeMap, fs, io, os, path::{Path, PathBuf},
 mod site;
 mod socket;
 
-/// The agent that a person speaks to when he names nobody.
+/// The first agent of a session, by the name of its birth. He who never chose another one speaks to it when he names nobody.
 pub const MAIN: &str = "main";
 
 /// The variable in which each command of an agent finds who runs it, as `main@7f49a9f82298`: the agent, and the folder of its session.
@@ -215,8 +219,8 @@ pub enum Stage {
 pub struct Asked<'a> {
   /// What the client calls it: an event counts once by this key, and the answer to a look names it.
   pub key: Cow<'a, str>,
-  /// The agent that it is for, or what a new one should be called.
-  pub to: Cow<'a, str>,
+  /// The agent that it is for, or what a new one should be called. Without it the session finds who hears what is said.
+  pub to: Option<Cow<'a, str>>,
   /// The agent of a session that says it through this client, or nothing when the client speaks for himself.
   pub by: Option<Cow<'a, str>>,
   /// What it asks of the session.
@@ -270,6 +274,8 @@ pub enum What<'a> {
   End(End),
   /// Another name for the agent.
   Rename(Cow<'a, str>),
+  /// That this person speaks to the agent from now on when he names nobody.
+  Choose,
   /// The end of all that goes on.
   Stop,
   /// An event as JSON, such as `["command", "@ada", "/model opus"]`, and the line of it when it is a command.
@@ -371,15 +377,15 @@ impl Daemon {
   pub fn end(self) -> io::Result<()> { site::end(self) }
 }
 
-/// Says one event to a session, and calls `each` with every line that comes back, from the row of that event on. With no event these are all
-/// entries. No entry comes twice.
+/// Says one event to a session, and calls `each` with every line that comes back, with the entries from then on. With no event these are all entries.
 ///
 /// `each` says whether it has what it wanted. With false the next line comes. With true `talk` closes its connection and returns, and what the
-/// event began goes on in the session. An error of `each` ends `talk` with that error.
+/// event began goes on in the session. An error of `each` ends `talk` with that error, and so does a line that says why nothing comes.
 ///
-/// A lost connection is made again. The event is then said again too, and its key lets the session know it, so it counts once. A daemon that says
-/// nothing for five seconds is told on stderr, with the command that helps, and `talk` goes on waiting.
-pub fn talk(site: &Site, daemon: &mut Daemon, event: Option<&Value>, each: impl FnMut(&Value) -> io::Result<bool>) -> Result<()> {
+/// A lost connection is made again. The event is then said again too, and its key lets the session know it, so it counts once. What happened
+/// meanwhile does not come, and with no event all comes from the first entry on. A daemon that says nothing for five seconds is told on stderr,
+/// with the command that helps, and `talk` goes on waiting.
+pub fn talk(site: &Site, daemon: &mut Daemon, event: Option<&Value>, each: impl FnMut(&Value) -> Result<bool>) -> Result<()> {
   site::talk(site, daemon, event, each)
 }
 
@@ -455,7 +461,8 @@ pub async fn send(stream: &UnixStream, bytes: Vec<u8>, last: bool) -> (bool, Vec
 /// the model, for how many seconds the cache `keeps` it, what it costs at list price in `usd`, and whether a subscription covers it, as `plan`.
 ///
 /// It writes a JSON object to a line too: `{"text": part}` for each part of the program, and `{"done": {"used": n}}` at the end.
-/// A line with `again` takes back the text before it: the reply broke off, and the provider asks once more.
+/// A line with `again` takes back the text and the thought before it: the reply broke off, and the provider asks once more.
+/// `{"thinks": part}`, the next words of a thought, and `{"thought": n}`, its tokens by now, are for a person alone, so [`replied`] drops them.
 /// As soon as the model says what it read, `{"spent": {..}}` tells that in the form of `done`, so that a reply which is stopped counts too.
 pub fn replied(out: &str) -> result::Result<Value, String> { socket::replied(out) }
 
