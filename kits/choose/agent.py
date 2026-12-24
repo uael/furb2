@@ -49,16 +49,16 @@ def _choose(question, options, best, many, within, to, again=""):
     a.cancel = lambda msg=None: late.cancel() or Call.cancel(a, msg)
   return a
 
-_ended = asyncio.Event()
+_an_end = asyncio.Event()
 
 @on("done", "stop")
-def _ends_one(*_): _ended.set(); _ended.clear()  # who waits now goes on, and who comes later waits for the next end
+def _ends_one(*_): _an_end.set(); _an_end.clear()  # who waits now goes on, and who comes later waits for the next end
 
 async def _lies(a):
   """An answer that a program holds while it still waits for something slow turns nothing, so the agent is asked beside that program. A question that he still has before him comes first."""
   was = {*calls}
   await asyncio.sleep(3)
-  while any(x.what[0] == "reply" for x in calls.values()): await _ended.wait()  # a timer that comes again would never let a session with an open reply rest
+  while any(x.what[0] == "reply" for x in calls.values()): await _an_end.wait()  # a timer that comes again would never let a session with an open reply rest
   p = hearer(a.by)
   slow = [x for x in calls.values() if x.by is p and x.program in running]
   if a.cancelled() or not p or not slow or any(x.id not in was or x.id in _open() and x.id not in _off() for x in slow): return
