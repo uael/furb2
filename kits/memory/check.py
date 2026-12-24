@@ -310,6 +310,8 @@ def lasts(texts, Walk):
   own = ["crates/furb-x/AGENTS.local.md", "crates/furb-x/AGENTS.md"]
   w.do("forget([], 'in short')")
   if holds() != own: return f"after a compaction the model holds {holds()}"
+  w.do("await bash('rm crates/furb-x/c.md')"); w.do("forget([], 'in short')")
+  if holds() != own: return f"it wrote there again, and after one more compaction the model holds {holds()}"
   if "lone/AGENTS.local.md" not in w.do("await read('lone/a')").get("rules", ""): return "a folder that was let go is not named again"
   w.do("forget([], 'in short')")
   if holds(): return f"it wrote nowhere since, and after one more compaction the model holds {holds()}"
