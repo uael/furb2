@@ -29,7 +29,7 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 - A place that can be pressed may have no call behind it: ask first whether `calls_at()` is empty.
 - What shuts a list that a press opened stands below its rows that scroll, as `show fewer` in `idles.py`.
 - Between two things of a row `me.rests` is empty for 0.2 s: what stands only under the pointer stays half a second longer, as `pointed()` in `kits/projects/window.py`.
-- `again()` holds for the next frame alone: ask for it in the widget that waits, at each draw. A part that can be missing for a moment goes through `held(name)`.
+- `again()` holds for the next frame alone: ask for it in the widget that waits, at each draw. A time that shows minutes asks for the next minute: one row of the side asked each second for hours, and the whole page was drawn for it. A part that can be missing for a moment goes through `held(name)`.
 - `where.skip` counts the empty rows under an end that got shorter. `me.laid` and `me.room` do not.
 - What `do()` gets is written at the end of the step: give it a copy. What `state()` holds comes back with its keys sorted as texts: sort by a value.
 - `look()` asks again only when something draws, each ten seconds at most. Before its first answer a list has no rows: a key meant for them asks for `came` in `seen` first, as `early()`. Rows of another word never stand for the one that he types now.

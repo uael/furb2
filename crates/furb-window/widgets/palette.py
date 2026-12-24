@@ -73,7 +73,7 @@ class Palette(Dialog):
       every = [one for one in every if not one.rare]
       last = [one for id in lately.used for one in every if (one.slash or one.name) == id][:4]
       for one in last: one.group = "Lately"
-      return sorted(every, key=lambda one: (one.group != "Waits for you", one not in last, last.index(one) if one in last else 0))
+      return sorted(every, key=lambda one: (one.group != "Waits for you", one not in last, last.index(one) if one in last else one.group != "Sessions"))
     if not self.only: every += [deed(k.get("title") or k["key"], lambda k=k: (self.end(None), config(k["key"])), "/config", f"{k['key']}  {k['about'].split(chr(10))[0]}" if k.get("title") else k["about"].split("\n")[0], group="Settings", now_=short(valued(k), 24)) for k in me.config["keys"]]
     got = []
     for one in every:
@@ -155,9 +155,9 @@ def listed_deeds(below):
   p.pick %= len(those)
   lines, group = [], None if p.value else ""
   for n, one in enumerate(those):
-    if not p.of and not (p.value and p.only) and one.group != group: group = one.group; lines.append((group or "With these words", None))
+    if not p.of and not (p.value and p.only) and one.group != group: group = one.group; lines += [("", None)] * bool(lines) + [(group or "With these words", None)]
     lines.append((one, n))
-  high, here = max(3, min(15, me.height - 13)), next(k for k, (_, n) in enumerate(lines) if n == p.pick)
+  high, here = max(3, min(20, me.height - 13)), next(k for k, (_, n) in enumerate(lines) if n == p.pick)
   if here < p.first + 1: p.first = max(0, here - (lines[here - 1][1] is None if here else 0))
   if here >= p.first + high: p.first = here - high + 1
   p.first = max(0, min(p.first, len(lines) - high))
