@@ -1,0 +1,13 @@
+goal = "With a draft ctrl+c empties the draft, and the window stays."
+model = "got = await ask(str, \"What name shall it have?\", to=\"@people\")\nsay(f\"It is {got}.\")"
+steps = [
+  "keys=go<enter>",
+  "until=What name",
+  "type=a half thought",
+  "until=a half thought",
+  "keys=<ctrl+c>",
+  "gone=a half thought|ctrl.c again",
+  "until=What name",
+  "keys=<up>",
+  "until=a half thought",
+]

@@ -1,0 +1,24 @@
+goal = "The settings are one page in groups, one for each kit, with a search, and a switch, a choice and a word are each changed in their row."
+model = 'say("heard")'
+size = "120x50"
+steps = [
+  "keys=/config<enter>",
+  "until=(?s)Settings  type to find one.*\\n *acp .*\\n *agents .*\\n *choose .*\\n *claude ",
+  "type=claude.credits",
+  "until=1 of 1\\b",
+  "until=credits +no",
+  "keys=<enter>",
+  "until=credits +yes",
+  "keys=<ctrl+u>",
+  "type=claude.order",
+  "until=order +reset",
+  "keys=<enter>",
+  "until=order +list",
+  "keys=<ctrl+u>",
+  "type=claude.fallback",
+  "until=fallback +none",
+  "keys=<enter>",
+  "type=opus",
+  "keys=<enter>",
+  "until=fallback +opus",
+]

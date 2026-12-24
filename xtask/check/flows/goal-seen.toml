@@ -1,0 +1,15 @@
+goal = "A goal stands in sight with what it checks, how many rounds it made and when the last one was."
+model = """
+await asyncio.sleep(1)
+await bash("printf x >> tried.txt")
+say("I tried the door again.")
+"""
+size = "120x40"
+steps = [
+  "keys=/goal cat tried.txt && grep open door.txt<enter>",
+  "until=I tried the door again",
+  "wait=4",
+  "keys=/wishes<enter>",
+  "until=until cat tried.txt && grep open door.txt ends well",
+  "until=(?i)([0-9]+ rounds?|round [0-9]+)",
+]
