@@ -5,7 +5,7 @@
 # when = "change"
 # reads = ["kits/copies"]
 # ///
-import os, pathlib, sqlite3, subprocess, sys, tempfile
+import contextlib, os, pathlib, shutil, sqlite3, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 SSH = """#!/bin/sh
@@ -37,7 +37,7 @@ class Session:
 
   def holds(self, below):
     """What the log of the copy holds, read with nothing beside it."""
-    db = sqlite3.connect(f"{(below / 's1/main/log').as_uri()}?mode=ro&immutable=1", uri=True)
+    db = sqlite3.connect(f"{(below / 's1/main/spares/0').as_uri()}?mode=ro&immutable=1", uri=True)
     try: return [said for said, in db.execute("select said from log")]
     except sqlite3.Error as x: return str(x)
     finally: db.close()
@@ -48,7 +48,7 @@ def whole(s, to, below):
   s.adds("second")
   assert s.runs(to) == (0, "") and s.holds(below) == ["first", "second"], "the next copy lacks the new row"
   names = {str(one.relative_to(below / "s1")) for one in (below / "s1").rglob("*")}
-  assert names == {"main", "main/log", "main/words.jsonl", "folder", "people.json", "named.person", "archived"}, f"the copy holds {sorted(names)}"
+  assert names == {"main", "main/spares", "main/spares/0", "main/words.jsonl", "folder", "people.json", "named.person", "archived"}, f"the copy holds {sorted(names)}"
   assert (below / "s1").stat().st_mode & 0o077 == 0, "others can read the copy"
   assert not [*(s.agent / "tmp").iterdir()], "something of the copy stays behind"
 
@@ -64,6 +64,31 @@ def opened(s):
     (s.agent.parent / "archived").write_text(""); s.runs(to); assert (below / "s1/archived").exists(), "the copy does not say that it is put away"
     (s.agent.parent / "archived").unlink(); s.runs(to)
     assert not (below / "s1/archived").exists() and (below / "s1/folder").exists(), "a session that he opened again comes back put away"
+
+def kits(s):
+  """A kit that was made in the session stands nowhere else, and one that went does not come back."""
+  own = s.agent.parent / ".furb/kits"; (s.there / "furb").mkdir()
+  for to, below in (s.there, s.there), ("home:furb", s.there / "furb"):
+    for name in "one", "two": (own / name / "skills").mkdir(parents=True); (own / name / "agent.py").write_text(name); (own / name / "skills/a.md").write_text("words")
+    assert s.runs(to) == (0, ""); shutil.rmtree(own / "two"); assert s.runs(to) == (0, "")
+    left = sorted(str(one.relative_to(below / "s1/.furb")) for one in (below / "s1/.furb").rglob("*") if one.is_file())
+    assert left == ["kits/one/agent.py", "kits/one/skills/a.md"], f"of the kits the copy holds {left}"
+    shutil.rmtree(own)
+
+def over(s):
+  """An end is no event of the kit in the agent that ends: its last copy had its work open, and a past that a person deleted stayed there for good."""
+  (s.there / "furb").mkdir()
+  for to, below in (s.there, s.there), ("home:furb", s.there / "furb"):
+    for name in "judge", "reader":
+      s.agent = s.agent.parent / name; (s.agent / "tmp").mkdir(parents=True)
+      with contextlib.closing(sqlite3.connect(s.agent / "log")) as db: db.executescript("create table life(ended); insert into life values(0)")
+      assert s.runs(to) == (0, "")
+    with contextlib.closing(sqlite3.connect(s.agent / "log")) as db: db.execute("update life set ended = 1"); db.commit()
+    shutil.rmtree(s.agent.with_name("judge")); s.agent.with_name("judge").write_text("")
+    s.agent = s.agent.with_name("main"); assert s.runs(to) == (0, "")
+    assert (below / "s1/judge").is_file(), "the past that a person deleted stays in the copy"
+    with contextlib.closing(sqlite3.connect(below / "s1/reader/spares/0")) as db: assert db.execute("select ended from life").fetchone() == (1,), "in the copy an agent that ended still works"
+    (s.agent.with_name("judge")).unlink(); shutil.rmtree(s.agent.with_name("reader")); shutil.rmtree(below / "s1")
 
 def gone(s):
   """A disk that is not there is told once for all agents, never made as a folder, and told again once it is back."""
@@ -106,6 +131,8 @@ CASES = {
   folder: ("a copy of the file alone", "old.backup(to)", "to.close(); shutil.copyfile(source, new); to = sqlite3.connect(str(new))"),
   machine: ("what it lays beside is left there", "finally: shutil.rmtree(stage, ignore_errors=True)", "finally: pass"),
   opened: ("a mark that went stays in the copy", "if not (SESSION / name).exists()]", "if False]"),
+  kits: ("a kit that went comes back", "{' '.join(gone)} .furb/kits &&", "{' '.join(gone)} && mkdir -p .furb/kits && cp -R .furb/kits/. {NEW}/ && rm -rf .furb/kits &&"),
+  over: ("the end of an agent is not copied", "if over: yield", "if False: yield"),
   gone: ("each try tells the fault", "if why and why not in was:", "if why:"),
   itself: ("a copy goes over the session itself", 'if (folder / SESSION.name / "lock").exists():', "if False:"),
   itself_far: ("a copy goes over a session of another machine", "[ -e {SESSION.name}/lock ]", "false"),
