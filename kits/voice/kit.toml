@@ -5,8 +5,8 @@ default = false  # whether each agent runs it from its start
 [settings.model]
 title = "Voice model"
 type = "text"
-default = "sonnet/low"
-about = "The model that answers you. A fast one: it hands each longer work to the main agent"
+default = "opus/low"
+about = "The model that answers you. What counts is how soon its first sentence is there: it hands each longer work to the main agent"
 
 [settings.port]
 title = "Page port"

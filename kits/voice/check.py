@@ -3,6 +3,7 @@ PROGRAMS = ["await voice()", "print(await voice())"]
 COMMANDS = ["/voice", "/tell_session furb-v2 are you done?"]
 LINES = {"/tell_session furb-v2 are you done?": {"to": "furb-v2", "words": "are you done?"}}
 PLANTS = [
+  ("a first agent with a name of its own has no voice", 'if "by" in (getattr(me, "given", None) or {})', 'if me.name != "main"'),
   ("each new text of the kit makes one more agent that speaks", 'or getattr(me, "voice", None): return', "or False: return"),
   ("the agent that speaks goes to rest between two calls", ', "kept": True', ""),
   ("each agent of a session starts a server", "  if not _voice(): return\n  me.line, wait, told", "  me.line, wait, told"),
@@ -20,7 +21,7 @@ PLANTS = [
 def laws(walk):
   faults = [t for t in walk.furb.history + walk.furb.inbox if t[0] in ("_begin", "_rules", "_serve")]
   walk.law(not faults, "voice", "a hook fails:", faults)
-  walk.law(not any(a[0] == "bash" and "voice.py" in a[2][0] or a[0] == "talk" and a[2][0] == "voice" for a in walk.open.values()), "voice", "an agent that is not asked to starts it")
+  walk.law(not any(a[0] == "bash" and "voice.py" in a[2][0] or a[0] == "talk" and a[2][0] == "voice" and "by" in (getattr(walk.furb.me, "given", None) or {}) for a in walk.open.values()), "voice", "an agent that is not asked to starts it")
 
 def _begun(texts, Walk, name, *given):
   """An agent of that name to which the kit comes."""
@@ -32,12 +33,12 @@ def _begun(texts, Walk, name, *given):
   return w
 
 def speaker(texts, Walk):
-  """The first agent makes the one that speaks once, and no other agent does."""
-  w = _begun(texts, Walk, "main")
-  if [w.open[n][2] for n in w.runs("talk")] != [["voice", {"begin": {"model": "sonnet/low", "given": {"by": "main", "voice": True, "kept": True}, "source": "", "row": 0}}]]: return f"it makes {w.open}"
+  """The first agent, whatever its name, makes the one that speaks once, and no other agent does."""
+  w = _begun(texts, Walk, "product")
+  if [w.open[n][2] for n in w.runs("talk")] != [["voice", {"begin": {"model": "sonnet/low", "given": {"by": "product", "voice": True, "kept": True}, "source": "", "row": 0}}]]: return f"it makes {w.open}"
   w.comes("\n# newer"); w.give(w.runs("talk")[0], "voice"); w.comes("\n# newest")
   if w.runs("talk") or w.runs(): return f"it makes one more: {w.open}"
-  w = _begun(texts, Walk, "other")
+  w = _begun(texts, Walk, "main", {"by": "product"})
   if w.runs("talk") or w.runs(): return f"another agent begins {w.open}"
 
 def server(texts, Walk):

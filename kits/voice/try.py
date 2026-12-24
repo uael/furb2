@@ -1232,9 +1232,10 @@ async def view():
 
 async def real():
   """A talk in French with a real model. What it says is judged by laws, and told whole with its seconds, for a person to judge."""
-  async with Yard("real", [], [], real=True) as yard:
-    for n in range(3):
-      (yard.room / f"part{n}.csv").write_text("name,age\nada,36\n")
+  made = Yard("real", [], [], real=True)
+  for n in range(3):
+    (made.room / f"part{n}.csv").write_text("name,age\nada,36\n")  # before furb begins, which reads the folder then
+  async with made as yard:
     phone, start, sound_of = Phone(yard), time.monotonic(), speech("Please look at this folder and tell me about it.")
     await phone.call()
     says = functools.partial(tells, yard, phone, sound_of)

@@ -55,7 +55,7 @@ _voice = lambda: (getattr(me, "given", None) or {}).get("voice")
 @on("created", "kit")
 async def _begin(*_):
   """The first agent makes the one that speaks, once in a session."""
-  if me.name != "main" or getattr(me, "voice", None): return
+  if "by" in (getattr(me, "given", None) or {}) or getattr(me, "voice", None): return  # the first one has no maker, and can have any name
   me.voice = "soon"
   try: me.voice = await talk("voice", begin={"model": settings["model"], "given": {"by": me.name, "voice": True, "kept": True}, "source": "", "row": 0})
   except Refused:
