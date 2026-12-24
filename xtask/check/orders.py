@@ -94,6 +94,8 @@ def compiled(source, *how, **more):
 plain, builtins.compile = compile, compiled  # the engine compiles its kits by it
 if os.getpriority(os.PRIO_PROCESS, 0) < 10: os.setpriority(os.PRIO_PROCESS, 0, 10)  # what a person uses goes first, whoever plays this
 
+sys.excepthook = lambda *x: (sys.stdout.flush(), __import__("traceback").print_exception(*x), sys.stderr.flush(), os._exit(1))  # what still waits must not run while Python ends: the collector closes a program that catches its stop when sys.monitoring calls None, and it grew to 17 GB in 13 s
+
 PROGRAMS = [
   "pass", "answer(1)", "print('seen')", "raise ValueError('mine')", "a = bash('left')", "await bash('waited')", "a = bash('left'); answer(2)",
   "answer(3); await bash('after')", "answer(3); await asyncio.Event().wait()", "answer(4); raise ValueError('after')", "await ask(int, 'myself')", "await ask(int, 'person', '@people')",
@@ -1990,7 +1992,7 @@ def scenes_():
 def only(words):
   """Play the scenes whose name holds these words, and tell all that the last agent of each one read."""
   made, first, bad = [], Walk.__init__, 0
-  def begun(self, *a, **k): made.append(self); first(self, *a, **k)
+  def begun(self, *a, **k): made[:] = [self]; first(self, *a, **k)
   Walk.__init__ = begun
   if not (found := [one for one in scenes_() if words in one[1] or words == one[2].__name__]):
     names = [name for _, name, *_ in scenes_()]
