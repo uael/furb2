@@ -9,7 +9,7 @@ Load the skill `rust` before you change a line here. Who may do what and how a m
 - **A line that is refused ends `talk` with an error**, so a loop that asks a person again takes that error and does not look for `refused`.
 - **An open window starts the daemon again within 50 ms of its end**, by `join` of site.rs, and with the program that it runs itself. So what must hold after an end, such as which build comes or that none shall come, stands in the folder of the session before the end, and is looked at once more after it. A step between the end and the next start loses that race.
 - **A session that stands keeps its furb**: `start` of site.rs leaves out the `FURB_ROOT` of who opens it when `build.json` names another `root`, and takes the program behind `link` when that is newer. So `FURB_ROOT` counts for a session that it begins, as each check needs. Six agents worked for ten minutes on kits of hours ago behind a window that was opened to try them.
-- **What a daemon got behind `serve` goes on to every other build**: `words()` of build.rs hands it to a trial, to a newer furb and to an older one at a way back, and their clap refuses a word that they do not know, so the session would not begin. The checks also seek a daemon by `furb serve <room>`. So what is new for a start stands in a variable, as `FURB_BY`, or in the folder of the session.
+- **What a daemon got behind `serve` goes on to every other build**: `becomes` of build.rs hands it to a newer furb, and to an older one at a way back, and their clap refuses a word that they do not know, so the session would not begin. The checks also seek a daemon by `furb serve <room>`. So what is new for a start stands in a variable, as `FURB_BY`, or in the folder of the session.
 
 ## The list of sessions: what is asked and what comes back
 
@@ -19,10 +19,8 @@ The agreed form for the stories `keeps-sessions` and `goes-between`. A field or 
 
 | Field | What it holds |
 |---|---|
-| `stands` | whether its folder is `there`, `gone`, or its `own` place for one that began with no folder |
 | `since` | when its state began |
-| `does` | the first line of the newest ask that is open, else of the last word of a person |
-| `begun` | `{"at": t, "by": who}` |
+| `begun` | when it began. `by` says who began it |
 | `agents` | how many live |
 | `pinned`, `group` | what a person chose: a time and a name, each null without |
 
@@ -38,4 +36,4 @@ A word means an id first, then the start of one, then a name. The acts take one 
 
 The kit gives `look(kit="sessions", said={})` for the list and `said={"size": [ids]}` for the sizes.
 
-- An answer of a daemon that cannot be read is told as that, and never as silence. The field `was` went from the look `stands`, `sessions.rs` still asked for it, and each living session stood as `not answering` before a person. Before a field of an answer goes, `git grep -nw` its readers in all of `crates/` and `kits/`, also those that take it by the name of a field in a `Deserialize`.
+- **What the list says of a session its daemon wrote** into the file `stands` of its folder (88), so a list opens no log. The list read each log anew and asked each daemon (55): a field that went from an answer made each living session look silent, and a watch at rest cost 0.8 s of the processor in a minute. A daemon is asked only whether it still answers. One that has not run since that file came says nothing of itself until it runs once.

@@ -152,6 +152,38 @@ pub const KEPT: usize = 256 << 10;
 /// The file in the folder of a session that a person put away, with the time. It goes with his next word there or the next window that he opens on it.
 pub const ARCHIVED: &str = "archived";
 
+/// How a session stands, as its daemon keeps it in the file [`Stands::FILE`] of its folder, so whoever lists the sessions reads no log.
+#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Stands {
+  /// When one of its agents last heard something, in whole seconds, so a session at work writes no more often for that alone.
+  pub at: f64,
+  /// How the first words of a person there begin, on one line.
+  pub first: String,
+  /// Who said them: a person as `@ada`, or the agent of another session as `main@7f49a9f82298`.
+  pub by: Option<String>,
+  /// What its first agent at work does: who that is, the kind of its newest call that is open, and the first line of the first word of that.
+  pub does: Option<(String, String, String)>,
+  /// The bytes of the logs of all its agents.
+  pub size: u64,
+  /// The folder whose furb it runs, when `FURB_ROOT` named another one than that of its program as it began.
+  pub texts: Option<PathBuf>,
+  /// Each question that waits for a person: who asks, the name of the call and its first line.
+  pub asks: Vec<(String, String, String)>,
+  /// The folder of each call at work, whose process can outlive the daemon.
+  pub works: Vec<PathBuf>,
+  /// Which agent cannot go on, and why.
+  pub halted: Option<String>,
+  /// Why its first agent that is paused asks no model.
+  pub paused: Option<String>,
+}
+
+impl Stands {
+  /// Its name in the folder of a session.
+  pub const FILE: &str = "stands";
+  /// So many signs at most has the name of a session, and `first`.
+  pub const LONGEST: usize = 80;
+}
+
 /// Where a session stands, and with what its daemon is started.
 pub struct Site {
   /// The folder with all that the session keeps.

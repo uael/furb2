@@ -247,6 +247,11 @@ impl Build {
     &self.note.now.root
   }
 
+  /// The folder of its texts, when that is another one than the folder of its program.
+  pub(crate) fn lent(&self) -> Option<PathBuf> {
+    folder(&self.note.now.program).is_none_or(|own| own != self.root()).then(|| self.root().to_owned())
+  }
+
   /// Keep the note, and let the one path that the session has for its texts lead to those of now.
   fn keep(&self) -> Result<()> {
     self.note.keep(&self.own.place)?;

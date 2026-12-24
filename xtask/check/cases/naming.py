@@ -32,7 +32,6 @@ def naming(s):
     law(not (home / one / "socket").exists() or subprocess.run(["pgrep", "-f", f"serve {(s.folder / 'n1').resolve()}"], capture_output=True).returncode, "a new name began a daemon")
     (home / one / "named.person").write_bytes(b"\xff\n"); told = furb("sessions", "rename", one, "over it", good=False)
     law("named.person" in told and (home / one / "named.person").read_bytes() == b"\xff\n", "a name that nobody can read was written over", told)
-    for part in "log-wal", "log-shm": (home / two / "main" / part).unlink(missing_ok=True)
-    (home / two / "main/log").write_bytes(b"no log" * 999); wrong = dict(listed()["wrong"])
+    (home / two / "stands").write_bytes(b"no word of how it stands"); wrong = dict(listed()["wrong"])
     law({one, two} <= {*wrong} and row(one) and two in furb("sessions"), "what cannot be read is told as", wrong)
   finally: kill()

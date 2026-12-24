@@ -22,7 +22,7 @@ def watched(s):
       while True: more += of(told.get(timeout=2))  # some looks at the logs, so a line that only says a new time comes by itself and not with the next news
     except queue.Empty: pass
     s.send({"key": "red", "to": "main", "answer": now["asks"][0][1], "value": "red"})
-    rows = [{k: v for k, v in one.items() if k != "at"} for one in [now, *more, *comes("rests")]]
+    rows = [{k: v for k, v in one.items() if k not in ("at", "size")} for one in [now, *more, *comes("rests")]]
     law(all(a != b for a, b in zip(rows, rows[1:])), "a line came with nothing new", rows)
     watch.stdin.close(); law(watch.wait(20) == 0, "with its input gone it ends with", watch.returncode)
   finally: watch.kill(); watch.wait()

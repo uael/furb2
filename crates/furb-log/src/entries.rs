@@ -1,6 +1,6 @@
 //! The log as people look at it. `shown` gives a row as the JSON that a client reads, so no other code builds one.
 
-use crate::{Out, Result, calls, life::line, memory, tables::beside};
+use crate::{Out, Result, calls, life::line, memory};
 use rusqlite::{Connection, OptionalExtension as _, Params, params};
 use serde_json::Value;
 use std::path::Path;
@@ -166,10 +166,12 @@ pub(crate) fn about(db: &Connection) -> Result<Value> {
   Ok(serde_json::from_str(&ask.query_row([i64::try_from(pages).unwrap_or(i64::MAX)], |r| r.get::<_, String>(0))?)?)
 }
 
-pub(crate) fn glance(path: &Path) -> Result<(f64, String)> {
-  let first = |who: &str| format!("(select cast(json_extract(said, iif(kind = 'message', '$[4]', '$[3]')) as text) from entry where kind in ('message', 'ask') and cause = 0 {who} order by row limit 1)");
-  let person = first("and coalesce(json_extract(said, iif(kind = 'message', '$[1]', '$[5]')), '@') glob '@*'");
-  Ok(beside(path)?.query_row(&format!("select coalesce((select at from log order by row desc limit 1), 0.0), coalesce({person}, {}, '')", first("")), [], |r| Ok((r.get(0)?, r.get(1)?)))?)
+pub(crate) fn first(db: &Connection) -> Result<Option<(String, Option<String>)>> {
+  let who = "json_extract(said, iif(kind = 'message', '$[1]', '$[5]'))";
+  let first = |of: &str| format!("(select row from entry where kind in ('message', 'ask') and cause = 0 {of} order by row limit 1)");
+  let (person, any) = (first(&format!("and coalesce({who}, '@') glob '@*'")), first(""));
+  let ask = format!("select cast(json_extract(said, iif(kind = 'message', '$[4]', '$[3]')) as text), {who} from entry where row = coalesce({person}, {any})");
+  Ok(db.prepare_cached(&ask)?.query_row([], |r| Ok((r.get(0)?, r.get(1)?))).optional()?)
 }
 
 pub(crate) fn cost(db: &Connection) -> Result<String> {

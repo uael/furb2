@@ -1,6 +1,6 @@
 def lent(s):
   """A window that was opened with the texts of another folder gave them to a session that stood already, so its agents worked on kits of hours ago and nothing named that folder."""
-  import shutil, signal, struct, subprocess
+  import re, shutil, signal, struct, subprocess
   def made(name):
     """A furb as a landing lays it down: its program beside its texts."""
     shutil.copytree(s.folder / "root", s.folder / name, symlinks=True); shutil.copy2(s.program, s.folder / name / "furb")
@@ -20,6 +20,8 @@ def lent(s):
     law((now := says("/run 3", other)) == str(own.resolve()), "opened by an older furb it runs on", now); ends()
     shutil.rmtree(s.place)
     law((now := says("/run 4", own, FURB_ROOT=str(other))) == str(other.resolve()), "a session that begins on the texts that its person named runs on", now)
+    lists = lambda: subprocess.run([own / "furb", "sessions"], cwd=s.work, env=bare, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60).stdout
+    s.until("the furb of another folder in the list", 20, lambda: re.search(r"with the furb of \S*/other\b", lists()))
   finally:
     ends(); shutil.rmtree(s.place, ignore_errors=True)
     s.start(); s.until("socket", 60, s.open)

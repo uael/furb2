@@ -21,7 +21,7 @@ use furb_agent::Interpreter;
 use furb_config::{Config, Shipped, TRUST, Wish, lists};
 use furb_log::{Birth, Event, Log, Memory, Out, kind};
 use furb_machine::{files::{Outcome, Places, digest, there}, now};
-use furb_protocol::{ARCHIVED, Asked, Begin, Caller, End, Look, MAIN, May, Refused, Stage, What, Whom, Words};
+use furb_protocol::{ARCHIVED, Asked, Begin, Caller, End, Look, MAIN, May, Refused, Stage, Stands, What, Whom, Words};
 use futures_util::{FutureExt as _, select_biased};
 use rustix::net::sockopt::set_socket_send_buffer_size;
 use serde_json::{Value, json, value::RawValue};
@@ -31,6 +31,7 @@ mod change;
 mod counts;
 mod finds;
 mod over;
+mod stands;
 
 pub(crate) use finds::Searches;
 use finds::Search;
@@ -88,6 +89,8 @@ enum Job {
   Seek { client: u64, search: Search, places: Arc<Places>, listed: Option<Arc<Listed>>, why: String },
   /// What is left of an agent that is gone leaves the disk.
   Clear(PathBuf),
+  /// How the session stands at so many rows and open calls goes into this file.
+  Stand(PathBuf, (i64, usize), Stands),
 }
 
 /// The end of a [`Job`], with all that it took along.
@@ -106,6 +109,7 @@ enum Came {
   Listed { folder: PathBuf, whole: bool, got: Outcome<Listed> },
   Sought { client: u64, key: String, got: Outcome<Found> },
   Cleared,
+  Stood((i64, usize), Outcome<()>),
 }
 
 /// What a client hears once no event of these waits: the agent of each, and its key.
@@ -166,6 +170,8 @@ pub(crate) struct Host {
   low: String,
   /// Whether an agent waits for the place of another one.
   crowded: bool,
+  /// The rows and the open calls of all agents at which the file that says how this session stands was last right, and what it says. None while a write is under way.
+  stood: (Option<(i64, usize)>, Stands),
 }
 
 async fn run(job: Job) -> Came {
@@ -210,6 +216,7 @@ async fn run(job: Job) -> Came {
       }
       Came::Cleared
     }
+    Job::Stand(path, rows, now) => Came::Stood(rows, apart(move || stands::put(&path, now).map_err(|why| format!("{}: {why}", path.display()))).await),
   }
 }
 
@@ -302,7 +309,7 @@ impl Host {
     let running = change::Running::new(&config)?;
     let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config, texts: running.texts(), instructions: running.instructions.clone() });
     let people = People::new(folder.join("people.json"), account()?, &home.places.home, now())?;
-    let mut host = Self { people, went: VecDeque::new(), running, build, lock: Held::new(folder.join("lock")), full: None, low: String::new(), crowded: false, archived: folder.join(ARCHIVED), folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), owed: Vec::new(), came: 0, early: None, read: 1, looked: now(), used: now(), jobs: Vec::new(), spare: Vec::new() };
+    let mut host = Self { people, went: VecDeque::new(), running, build, lock: Held::new(folder.join("lock")), full: None, low: String::new(), crowded: false, archived: folder.join(ARCHIVED), folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), owed: Vec::new(), came: 0, early: None, read: 1, looked: now(), used: now(), jobs: Vec::new(), spare: Vec::new(), stood: (Some((-1, 0)), Stands::default()) };
     if !Log::stands(&main) {
       host.first()?;
       if !host.home.shipped.mine.exists() {
@@ -426,6 +433,7 @@ impl Host {
     }
     self.yields()?;
     self.presence(now)?;
+    self.stands()?;
     self.sends()?;
     Ok(self.jobs.drain(..))
   }
@@ -1121,6 +1129,10 @@ impl Host {
       Came::Sought { client, key, got } => self.sought(client, &key, got)?,
       Came::Shown { asked, value } => self.shown(&asked, &value)?,
       Came::Cleared => {}
+      Came::Stood(rows, got) => {
+        self.stood.0 = Some(rows);
+        got.unwrap_or_else(|why| disk::note(&why));
+      }
     }
     Ok(())
   }

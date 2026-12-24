@@ -240,9 +240,6 @@ impl Log {
   /// Where it stands.
   pub fn path(&self) -> &Path { &self.path }
 
-  /// Opens a log for reading alone, beside the daemon that writes it. It shows the log as it stands now, and nothing that comes later.
-  pub fn look(path: &Path) -> Result<Self> { tables::look(path) }
-
   /// Whether a log is at this place, or a spare from which [`Log::open`] brings it back. It says yes too when nobody can read whether a spare
   /// stands, and the open then fails with the reason.
   pub fn stands(path: &Path) -> bool { spares::log_or_spare(path) }
@@ -501,9 +498,8 @@ impl Log {
   /// size in bytes as `size`, how many calls are `open`, and whether it has `ended`.
   pub fn about(&self) -> Result<Value> { entries::about(&self.db) }
 
-  /// When the log of an agent last heard something, in seconds since 1970, and what a person said to it first. A daemon may write it now, so
-  /// the file is only read.
-  pub fn glance(path: &Path) -> Result<(f64, String)> { entries::glance(path) }
+  /// What a person said to the agent first, or else anybody, and who that was. None while nobody said a word.
+  pub fn first(&self) -> Result<Option<(String, Option<String>)>> { entries::first(&self.db) }
 
   /// What the agent spent on each model, in words for a person. A price that is unknown is said to be so.
   pub fn cost(&self) -> Result<String> { entries::cost(&self.db) }
