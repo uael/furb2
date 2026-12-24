@@ -22,11 +22,15 @@ def _(agent): trouble.whole = None if trouble.whole == agent else agent
 @tip("trace")
 def _(agent): return [("Click to fold it again" if trouble.whole == agent else "Click to read each step that led there", "dim")]
 
+def mistakes():
+  """What is wrong in the settings and somebody has to mend. A name that a project shares and this furb does not know yet is no mistake of his, and what waits for his trust has a row of its own that asks him."""
+  return [w for w in me.config["wrong"] if not w.get("unknown") and w["key"] != "trust"]
+
 def misread():
   """Each line of the settings that cannot be, with the click that reads the files again."""
-  those = me.config["wrong"]
-  if not those: return []
-  rows = []
+  those, newer = mistakes(), [w for w in me.config["wrong"] if w.get("unknown")]
+  rows = [text((f"This furb does not know {newer[0]['key'] if len(newer) == 1 else many(len(newer), 'setting')} yet: ", "dim"), (homed(newer[0]["file"]), "dim", f"file {newer[0]['file']}"), lead="  ", cut=True)] if newer else []
+  if not those: return rows
   for w in those[:3]:
     file = homed(w["file"])
     rows += [text((f"Could not read {file.rpartition('/')[2]}{f', line {w["line"]}' if w['line'] else ''}: {w['key'] + ': ' if w['key'] else ''}{w['why']}", "bad"), lead=("■ ", "bad"), most=3), text((file + f":{w['line']}" * bool(w["line"]), "dim"), lead="  ", cut=True)]
@@ -46,7 +50,7 @@ def broken():
   """What does not work at this moment, by a name of its own: whom it stops, how one says that it goes again, and why it fails."""
   got = {f"stuck {why}": [[*on], "work again", why] for why, on in causes().items()}
   got.update({f"halted {agent}": [[agent], "work again", failed_at(why)[0]] for agent, why in halted})
-  got.update({f"wrong {w['file']}": [[w["file"].rpartition("/")[2]], "can be read again", w["why"]] for w in me.config["wrong"]})
+  got.update({f"wrong {w['file']}": [[w["file"].rpartition("/")[2]], "can be read again", w["why"]] for w in mistakes()})
   if not me.linked and me.now - me.since >= 10: got["link"] = [["The session"], "answers again", me.why or "its link was lost"]
   return got
 

@@ -2145,7 +2145,7 @@ def settings():
       held = not told_ or "\n" in k["about"].strip() or len(k["about"]) > min(me.width, 116) - 8 - wide - worth - len(from_)
       full = ["", text((k["about"], ""), most=4, measure=READS) if held else None, text((f"Accepts {kind}. Default: {valued({**k, 'value': k['default']})}.", "dim"), cut=True), text((k["key"], "faint"), *[("   ", ""), (from_, "dim", f"file {k['file']}")] * bool(from_ and not told_), cut=True)]
       if f.sure == k["key"]: full.append(text((f"This also turns off: {', '.join(k['with'])}. Press enter again to confirm.", "warn")))
-  wrong = [text((f"{w['file']}{':%d' % w['line'] if w['line'] else ''} {w['key'] + ': ' if w['key'] else ''}{w['why']}", "bad"), most=3) for w in me.config["wrong"]]
+  wrong = [text((f"{w['file']}{':%d' % w['line'] if w['line'] else ''} {w['key'] + ': ' if w['key'] else ''}{w['why']}", "dim" if w.get("unknown") else "bad"), most=3) for w in me.config["wrong"]]
   return box(column(text(("Settings  ", "bold"), (f.so or "type to filter", "" if f.so else "faint"), right=(many(len(those), "setting") if those else "no match", "faint"), cut=True), *wrong, "", *rows, *full), edge="none", left=2, inset=2)
 
 @on("told")
