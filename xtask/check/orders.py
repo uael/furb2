@@ -256,7 +256,7 @@ PLANTS = [
   ("a third message is asked for as a third", "(_older and a.id not in _older and not a.got if said", "(False if said"),
   ("the past has a reply behind the words that came after its turn", "if any(t is one for one in asked)", "if False"),
   ("a turn that grew since is taken for one that the model has", "[[*t] if t[0] in calls and calls[t[0]].what[0] == \"reply\" else t for t in history]", "[*history]"),
-  ("a thought that was cut hides the replies that did nothing", ' or history[at + 1][0][:5] != "reply": continue', ": continue"),
+  ("a thought that was cut hides the replies that did nothing", ' and history[n + 1][0][:5] == "reply"]\n', "]\n"),
   ("the library cannot replace in a Text", "  if own is not names and own.get(\"__name__\") not in kits: return", "  if False: return"),
   ("a program that replaces what is not there goes on", "  if own is not names and own.get(\"__name__\") not in kits: return", "  if own.get(\"__name__\") not in kits: return"),
   ("a part of a file passes for the whole", 'return f"A PART of {head}.', 'return f"{head}\\n{out}" or f"A PART of {head}.'),
@@ -1537,6 +1537,18 @@ def two_asks(texts, Walk):
   for _ in range(2): give("answer(3 if asking.get().id == 'ask10' else 'it held until Friday')")
   if [*w.furb.asks] != ["room"]: return f"an answer in a later turn is held back, and there stand {[*w.furb.asks]}"
 
+@own("work that is large is no reason to give up")
+def gives_up(texts, Walk):
+  """An agent of a small model read three files of a feature, answered that it is large and asked to split it or to confirm its scope, and the task was over in 40 s with no line of code. What blocks it in truth is taken the second time, and another agent, which can answer back, gets it at once."""
+  for who, times in ("@ada", 2), ("lead", 1):
+    w = Walk(texts, []); w.step("ask", "ask9", "str", "Add the feature", [], who)
+    for n in range(times):
+      if "ask9" not in w.furb.asks: return f"for {who} it is over after {n} answers"
+      w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["answer(kept)" if n else "answer(Refused('it is large'))", 100])
+      if n < times - 1 and "do it now, part by part" not in str(w.furb.history): return "the agent does not read that it is to go on"
+    if "ask9" in w.furb.asks: return f"for {who} it is still open after {times} answers"
+PLANTS += [("a task is given up since it is large", 'and p.asker[:1] == "@" and program.get()[:5]', 'and False and program.get()[:5]')]
+
 PLANTS += [("an answer goes to one of two asks by chance", "  if not id: _clear(p, value)\n", "")]
 
 @own("a gather that gives back its faults")
@@ -1605,10 +1617,10 @@ def left(texts, Walk):
 @own("a task that cannot be done")
 def refuses(texts, Walk):
   """A task cannot be done, so its agent closes it with a Refused in place of the number that was asked for, and the program that asked raises it."""
-  w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
+  w = Walk(texts, []); w.step("ask", "ask9", "int", "from an agent", [], "lead")
   def give(code): name = next(n for n, a in w.open.items() if a[0] in ("reply", "first_programs")); w.give(name, [code, 100] if w.open[name][0] == "reply" else code)
   give("try: await ask(int, 'part')\nexcept Refused as why: answer(Refused(f'the part says {why}'))")
-  [part] = [n for n, a in w.open.items() if a[0] == "ask"]; w.step("ask", part, *w.open[part][2][1:])
+  [part] = [n for n, a in w.open.items() if a[0] == "ask"]; w.step("ask", part, *w.open[part][2][1:], w.furb.me.name)
   give("answer(Refused('there is no such door'))")
   if "ask9" in w.answer_types or w.refused != ["there is no such door", "the part says there is no such door"]: return f"who asked reads {w.refused}, and open is {[*w.answer_types]}"
 

@@ -776,9 +776,11 @@ def _force(name):
   return those or left
 
 def _clear(p, value):
-  """An answer with no name stands for the ask of its turn. Another agent asked in that very turn too and wants a value of this kind: then nobody can tell which one is meant. An answer cannot be taken back, and one that went to the wrong ask ended a watch of a day 21 hours early."""
-  at = next((n for n, t in enumerate(history) if t[0] == program.get()), 0) if program.get()[:5] == "reply" else 0
-  came = set()
+  """An answer with no name stands for the ask of its turn. Another agent asked in that very turn too and wants a value of this kind: then nobody can tell which one is meant. An answer cannot be taken back, and one that went to the wrong ask ended a watch of a day 21 hours early. Nor can a Refused, and three of four agents of a small model gave up a feature so in 40 s since it was large, so a person gets it the second time."""
+  if isinstance(value, Refused) and p.asker[:1] == "@" and program.get()[:5] == "reply" and not hasattr(p, "gave"):
+    p.gave, names["kept"] = True, value
+    raise Refused(f"this would end {p.id}, and nobody goes on with it. That it is large, or that a plan of it waits for a yes, blocks nothing: do it now, part by part, and answer once it is done. When something outside of you does block it, answer(kept) ends it")
+  at, came = next((n for n, t in enumerate(history) if t[0] == program.get()), 0) if program.get()[:5] == "reply" else 0, set()
   while at and not history[at := at - 1][0].startswith(("reply", "first_programs")): came.add(history[at][0])
   if both := [a.id for a in asks.values() if a.id in came and a is not p and a.asker != me.name and fits(value, a.answer_type)]:
     names["kept"] = value
@@ -1028,15 +1030,9 @@ def _new(p, *what):
 
 def _nothing(p):
   """How many of the last replies for an ask called nothing, such as `pass` or a comment, since something new came. One that waits on what runs does right."""
-  count, idle = 0, 0 if p.live(calls) or running else p.idle
-  for at in range(len(history) - 2, -1, -1):
-    if count == idle: break
-    if history[at][0] != "turn" or not history[at][1].startswith(f"{p.id} is yours") or history[at + 1][0][:5] != "reply": continue
-    try: called = any(isinstance(one, ast.Call) for one in ast.walk(ast.parse(history[at + 1][1])))
-    except SyntaxError: called = True
-    if called: break
-    count += 1
-  return count
+  idle = 0 if p.live(calls) or running else p.idle
+  codes = [history[n + 1][1] for n, t in enumerate(history[:-1]) if t[0] == "turn" and t[1].startswith(f"{p.id} is yours") and history[n + 1][0][:5] == "reply"]
+  return next(n for n, code in enumerate([*codes[len(codes) - idle:][::-1], "()"]) if "(" in re.sub("#.*", "", code))
 
 def _task(p):
   """What cannot go on when this ask cannot, or None when only the people can help. An agent that cannot go on with a part asks so by a number of his own. No answer to it is here either, so it is the task for which he was asked."""
