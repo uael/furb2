@@ -2345,9 +2345,8 @@ def settle(name, *x):
         at = those.index(said) if (said := json.dumps(value) if isinstance(value, bool) else value) in those else -1
         put_setting(k["key"], those[(at + (-1 if name == "left" else 1)) % len(those)])
       elif name == "enter":
-        f.edit = value if isinstance(value, str) else toml(value)
-        if k["type"] == "list of tables":  # a row needs what its kit names first and second
-          f.edit = f"{{{', '.join(one['key'] + ' = ' + ('' if one['type'] in ('number', 'secret') else '""') for one in k['fields'][:2])}}}"
+        new = f"{{{', '.join(o['key'] + ' = ' + '""' * (o['type'] not in ('number', 'secret')) for o in k['fields'][:2])}}}"
+        f.edit = new if k["type"] == "list of tables" else value if isinstance(value, str) else toml(value)  # the first two of its kit
         f.caret, f.of = f.edit.find('""') + 1 or len(f.edit), named_by(k)
 
 @widget("settings")
@@ -2378,7 +2377,8 @@ def settings():
     if on:
       kind = "a list, each with " + ", ".join(one["key"] for one in k["fields"]) if "table" in k["type"] else k["type"]
       held = not told_ or "\n" in k["about"].strip() or len(k["about"]) > min(me.width, 116) - 8 - wide - worth - len(from_)
-      full = ["", text((k["about"], ""), most=4, measure=READS) if held else None, text((f"Accepts {kind}. Default: {valued({**k, 'value': k['default']})}.", "dim"), cut=True), text((k["key"], "faint"), *[("   ", ""), (from_, "dim", f"file {k['file']}")] * bool(from_ and not told_), cut=True)]
+      at = next((f"{o['key']}: {o['about']}" for o in k["fields"] if f.edit and re.search(rf"\b{o['key']} *=[^=]*$", f.edit[:f.caret])), "")
+      full = ["", text((at or k["about"], ""), most=4, measure=READS) if held or at else None, text((f"Accepts {kind}. Default: {valued({**k, 'value': k['default']})}.", "dim"), cut=True), text((k["key"], "faint"), *[("   ", ""), (from_, "dim", f"file {k['file']}")] * bool(from_ and not told_), cut=True)]
   wrong = [text((f"{w['file']}{':%d' % w['line'] if w['line'] else ''} {w['key'] + ': ' if w['key'] else ''}{w['why']}", "dim" if w.get("unknown") else "bad"), most=3) for w in me.config["wrong"]]
   return box(column(text(("Settings  ", "bold"), (f.so or "type to filter", "" if f.so else "faint"), right=(many(sum("at" not in k and sought_(k) for k in those), "setting") if those else "no match", "faint"), cut=True), *wrong, "", *rows, *full), edge="none", left=2, inset=2)
 
