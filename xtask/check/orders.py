@@ -278,7 +278,7 @@ PLANTS = [
   ("a verb that is awaited looks like any other", "'await ' * inspect.iscoroutinefunction(v)", "''"),
   ("an agent goes on after a person stopped its room", "  p.words, p.unread = (), False  # in the room a person speaks next\n", ""),
   ("what a program began and awaits outlives its stop", "      if a.program is None: a.cancel()\n", ""),
-  ("a gather that is stopped ends what others await", "  _asyncio_future_blocking = None", "  _other = None"),
+  ("a gather that is stopped ends what others await", " = Call._asyncio_future_blocking = None", " = Call._other = None"),
   ("an ask that is stopped ends what a program of another awaits", " and not (x.id in calls and _foreign(x, p))]", "]"),
   ("the end of what a command left wakes the model", "(p if p.who else asks.get(p.id) or", "(asks.get(p.id) or"),
   ("the end of what a command left is told to nobody", "      if p.who: a.space.run(send, ", "      if False: a.space.run(send, "),
@@ -313,8 +313,9 @@ PLANTS = [
   ("each print is a part of its own", "if inbox and inbox[-1][0] == who and", "if False and"),
   ("a fault in a long line costs a row of marks", "[_brief(f) for f in own]", "own"),
   ("the date stands in what agents that begin alike read", "if p.first_programs or now", "if now"),
-  ("the date is told once and never again", " < 1800 and any(", " < 1e12 and any("),
-  ("the date goes with a compaction", " < 1800 and any(t[0] == \"turn\" and \" UTC\" in t[1] for t in history)", " < 1800"),
+  ("the date is told once and never again", " < 1800 and getattr(", " < 1e12 and getattr("),
+  ("the date goes with a compaction", " == me.model and any(t[0] == \"turn\" and \" UTC\" in t[1] for t in history)", " == me.model"),
+  ("another model that took over is not told", ' and getattr(me, "clocked", "") == me.model', ""),
   ("a reply is asked before the end of the program before it", " and (self.now or self.last not in running)", ""),
   ("a message waits for the end of a program", " and (self.now or self.last not in running)", " and self.last not in running"),
   ("what a program prints waits for each one before it", "self.last not in running", "not self.live(running)"),
@@ -833,9 +834,11 @@ def dated(texts, Walk):
   give = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
   if "UTC" in turns()[0]: return f"the setup reads {turns()[0]!r}"
   w.give(next(n for n, a in w.open.items() if a[0] == "first_programs"), ["x = 1", 0])
-  if "on Fri 15 January 2027, 08:00 UTC, on linux x86_64, Asia/Tokyo" not in turns()[-1]: return f"its first turn is {turns()[-1]!r}"
+  if "on Fri 15 January 2027, 08:00 UTC, on linux x86_64, Asia/Tokyo, with the model script" not in turns()[-1]: return f"its first turn is {turns()[-1]!r}"
   w.now += 60; give("print(1)")
   if "UTC" in turns()[-1]: return f"a minute later it reads {turns()[-1]!r}"
+  w.furb.me.model = "other/high"; give("print(5)")
+  if "with the model other/high" not in turns()[-1]: return f"with another model it reads {turns()[-1]!r}"
   w.now += 7200; give("print(2)")
   if "10:01 UTC, 120 min after your last turn" not in turns()[-1]: return f"two hours later it reads {turns()[-1]!r}"
   give("forget([], 'in short'); print(3)")

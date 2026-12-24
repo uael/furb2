@@ -60,10 +60,9 @@ class Out(Text):
 
 class Call(asyncio.Future):
   """What runs outside. It ends awaited or not, and no restart cuts it. Its name is bound with no assignment: await bash12 works in each later reply, also after its end."""
-  heard, got, rest = False, "", ""
-  show = kit = what = parts = said = needs = None
-  _asyncio_future_blocking = None  # so gather and wait_for go by __await__
+  heard, show, what, said = False, None, None, None
   def __await__(self): return _awaits(self)
+  def so_far(self, show=None): return bash(f'cat "$TMPDIR/../jobs/{self.id}/out"', ok=None, show=show)  # what a command wrote until now
   def cancel(self, msg=None):
     if calls.pop(self.id, None): send("stop", self.id)
     if own := running.get(self.id): own.cancel(msg)
@@ -721,6 +720,8 @@ def _named(x):
   return f"<{getattr(x, 'id', 'a call')}: {how}>"
 
 Call.__repr__ = Ask.__repr__ = _named
+Call.got = Call.rest = ""
+Call.kit = Call.parts = Call.needs = Call._asyncio_future_blocking = None  # the last one, so that gather and wait_for go by __await__
 
 def _foreign(a, p):
   """Whether a program that is not of this ask awaits a call."""
@@ -766,12 +767,12 @@ def _printed(v):
   return f"{v.path}: what you picked or changed of it stands above. .show(span()) prints all" if getattr(v, "told", 0) and len(v) > 1000 else str(v)
 
 def _clock(p):
-  """The date, for a model has no other clock: told once, again half an hour later, and after a forget(). Agents that begin alike read the same until their setup is over, so it waits for that."""
+  """The date and the model, for it has no other clock and does not know itself: told once, when another model takes over, again half an hour later, and after a forget(). Agents that begin alike read the same until their setup is over, so it waits for that."""
   now = loop().time()
   was, me.turned = getattr(me, "turned", now), now
-  if p.first_programs or now - getattr(me, "clock", 0) < 1800 and any(t[0] == "turn" and " UTC" in t[1] for t in history): return ""
-  me.clock, away, on = now, (now - was) / 60, getattr(me, "machine", "")
-  return f" on {_time.strftime('%a %d %B %Y, %H:%M', _time.gmtime(now))} UTC{f', {away:.0f} min after your last turn' * (away >= 10)}{f', on {on}' * bool(on)}"
+  if p.first_programs or now - getattr(me, "clock", 0) < 1800 and getattr(me, "clocked", "") == me.model and any(t[0] == "turn" and " UTC" in t[1] for t in history): return ""
+  me.clock, me.clocked, away, on = now, me.model, (now - was) / 60, getattr(me, "machine", "")
+  return f" on {_time.strftime('%a %d %B %Y, %H:%M', _time.gmtime(now))} UTC{f', {away:.0f} min after your last turn' * (away >= 10)}{f', on {on}' * bool(on)}, with the model {me.model}"
 
 def _same():
   """How many of its turns the model was asked with before, which its provider has in its cache. A past that was cut keeps fewer, and a reply that was still written then is sent whole."""

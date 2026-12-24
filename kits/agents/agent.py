@@ -2,7 +2,7 @@
 
 def start_agent(label, model="", first_programs=(), bare=False):
   """Begin a fresh agent that you ask more than once, for its name: await ask(str, brief, await start_agent("judge", "haiku")). first_programs run before anybody asks it: ["me.cwd = 'crates/log'", "await skill('rust')"]. Several that begin alike are forks of one such, from its cache. bare=True leaves out the instructions and skills that others begin with, as for one that judges what you send it.
-  One that answered rests out of sight until you ask again. await agents() lists all, read("agent://judge", span(-40)) shows what one did, and retire("judge") ends it."""
+  One that answered rests out of sight until you ask again. await agents() lists all, await models() what can answer, read("agent://judge", span(-40)) shows what one did, and retire("judge") ends it."""
   return _begin(label, "", model, None, first_programs, bare)
 
 def fork(label="fork", keep=None, source="", model="", first_programs=()):
