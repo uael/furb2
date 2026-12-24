@@ -63,13 +63,13 @@ def taught(texts, Walk):
     sinces = []
     for turn, end in enumerate(([], None, [])):
       give("await bash('x')", 400_000 * (turn + 1))
-      [(name, (_, _, words))] = [(n, a) for n, a in w.open.items() if asks(a)]
+      [(name, (_, _, words))] = [(n, a) for n, a in w.open.items() if asks(a) and a[2][0] != "@people"]  # a kit can keep a state open, as which skills are on
       if sum(t[1].count("how he wants it") for t in w.furb.history + w.furb.inbox) != 1 or "The skill learn is in front of you" not in words[2]: return f"it is asked {words[2][:300]} and reads the skill {sum(t[1].count('how he wants it') for t in w.furb.history + w.furb.inbox)} times"
       since = int(words[2].partition("after row ")[2].split(" ")[0])
       if turn and (since == 0 or turn == 2 and since != sinces[-1]): return f"question {turn} is about what came after row {since}, and those before said {sinces}"
       sinces.append(since)
       w.give(name, end, None if end is not None else "ada stopped it"); settle(asks)
-      [name] = [n for n, a in w.open.items() if asks(a)]
+      [name] = [n for n, a in w.open.items() if asks(a) and a[2][0] != "@people"]
       w.give(name, {"keep": [], "know": "in short"} | ({"skills_off": []} if on else {})); settle(asks)
       w.say("ask9"); settle(asks); give("pass"); give("await bash('y')")
       if any("how he wants it" in t[1] for t in w.furb.history + w.furb.inbox) != on: return f"after the compaction the skill {'is gone, and it was on' if on else 'still stands'}"

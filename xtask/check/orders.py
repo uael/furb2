@@ -1270,14 +1270,43 @@ def joins(texts, Walk):
 @own("an output that nobody printed")
 def dropped(texts, Walk):
   """`await bash(..)` alone said nothing, and three of four agents ran the command again to read it. A short output is told, and of a long one the name that holds it."""
-  for code, ends, want in (("await bash('ls')", ["one"], ["$ ls, 1 of 1 lines\none"]), ("await bash('ls')", ["one\n" * 200], ["$ ls, 0 of 200 lines, since you printed none: bash holds them"]), ("await bash('ls')", [""], []), ("await bash('ls', show=span())", ["one"], ["$ ls, 1 of 1 lines\none"]),
+  for code, ends, want in (("await bash('ls')", ["one"], ["$ ls, 1 of 1 lines\none"]), ("await bash('ls')", ["one\n" * 200], ["$ ls, 0 of 200 lines, since you printed none: bash holds them"]), ("await bash('ls')", [""], ["$ ls, exit 0, it wrote nothing"]), ("await bash('grep x y')", [[1, ""]], ["$ grep x y, exit 1, it wrote nothing"]), ("x = await bash('ls')", [""], []), ("await bash('ls', show=span())", ["one"], ["$ ls, 1 of 1 lines\none"]),
                            ("x = await bash('ls')", ["one"], []), ("print(await bash('ls'))", ["one"], ["one"]), ("await asyncio.gather(bash('ls'), bash('pwd'))", ["one", "two"], ["$ ls, 1 of 1 lines\none\n$ pwd, 1 of 1 lines\ntwo"])):
     w = Walk(texts, []); w.say(""); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
-    for end in ends: w.give(next(n for n, a in w.open.items() if a[0] == "bash"), [0, end])
+    for end in ends: w.give(next(n for n, a in w.open.items() if a[0] == "bash"), end if type(end) is list else [0, end])
     told = [t for t in ["\n".join(re.sub(r"bash\d+", "bash", t[1]).strip() for t in w.furb.history + w.furb.inbox if t[0].startswith("from reply"))] if t]
     if told != want: return f"{code} tells {told} and not {want}"
   w = Walk(texts, []); w.say(""); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('exit 3', ok=None)\nprint('went on')", 100]); w.give(next(n for n, a in w.open.items() if a[0] == "bash"), [3, "three"])
   if "$ exit 3, exit 3, 1 of 1 lines\nthree\nwent on" not in "".join(t[1] for t in w.furb.history + w.furb.inbox if t[0].startswith("from reply")): return "ok=None raises at a code, or hides it"
+
+PLANTS += [("a check that says nothing when it holds is told as if it never ran", "if type(one) is Out and not getattr", "if type(one) is Out and one.strip() and not getattr")]
+
+@own("a copy awaits what its source runs")
+def stays_there(texts, Walk):
+  """A judge that was begun beside a build awaited it, and read that nothing could wake it. It reads now where that runs, and what ended before is there as ever."""
+  w = Walk(texts, []); w.say(""); source = w.furb.me.name
+  give = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
+  give("old = bash('short'); print(await old)"); w.give(next(n for n, a in w.open.items() if a[0] == "bash"), [0, "it ended"])
+  give("b = bash('long'); print(1)"); w.copy(); w.say(""); give("print('has', await old)\nawait asyncio.gather(b)")
+  told = "".join(t[1] for t in w.furb.history + w.furb.inbox)
+  if "has it ended" not in told or f"went on in {source}, of which you are a copy" not in told: return f"the copy reads {told[-700:]}"
+
+PLANTS += [("a copy that awaits what stays with its source reads only that nothing can wake it", 'a.lost = was if was != name else ""', 'a.lost = ""')]
+
+@own("a print that is too long")
+def cut_print(texts, Walk):
+  """A print of 90,000 characters was cut in its middle with no way to the rest, so four of twelve agents ran the search again. It says which lines are left out and the call that shows them, and that call gives them."""
+  w = Walk(texts, []); w.say("")
+  give = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
+  give(r"print('\n'.join(f'row {n} of the long one' for n in range(4000)))")
+  told = "".join(t[1] for t in w.furb.history + w.furb.inbox)
+  if not (call := re.search(r"A PART of (printed\w+), .*The next part: (\1\.show\(span\(\d+, \d+\)\))", told)) or "row 0 of" not in told or "row 3999 of" not in told or "row 700 of" in told: return f"a long print tells {told[:300]}"
+  give(call[2])
+  if "row 700 of" not in "".join(t[1] for t in w.furb.history + w.furb.inbox if t[0].startswith("from")): return f"{call[2]} shows no line that was left out"
+  for n in range(5): give(f"print('{n}' * 50000)")
+  if len(left := [k for k in w.kernel.names if k.startswith("printed")]) != 4: return f"it holds {left}"
+
+PLANTS += [("a long print is cut with no way to the rest", ") > 40000:\n    key", ") > 1 << 40:\n    key")]
 
 @own("a gather that gives back its faults")
 def given_back(texts, Walk):

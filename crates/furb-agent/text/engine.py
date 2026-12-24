@@ -385,8 +385,8 @@ def _shown(text, how, most=38000):
   out = "\n".join(f"@{n}\n" * (n > 1 and n - 1 not in here) + rows[n - 1] for n in sorted(here))
   if not left: return f"{head}\n{out}"
   lo, hi = left[0], left[-1]
-  get = f"await read({text.path!r}, span({lo}, {hi}))" if key in _bases else f"(await {text.call}).show(span({lo}, {hi}))" if getattr(text, "call", "") else f"show(span({lo}, {hi})) of it"
-  if not here or len(rows[lo - 1]) > most: get = f"print((await read({text.path!r})).lines[{lo - 1}][:{most}]), since line {lo} alone has {len(rows[lo - 1])} characters" if key in _bases else f"print(it.lines[{lo - 1}][:{most}]), since line {lo} alone has {len(rows[lo - 1])} characters"
+  get = f"await read({text.path!r}, span({lo}, {hi}))" if key in _bases else f"(await {text.call}).show(span({lo}, {hi}))" if getattr(text, "call", "") else f"{text.path}.show(span({lo}, {hi}))" if text.path in names else f"show(span({lo}, {hi})) of it"
+  if not here or len(rows[lo - 1]) > most: get = f"print((await read({text.path!r})).lines[{lo - 1}][:{most}]), since line {lo} alone has {len(rows[lo - 1])} characters" if key in _bases else f"print({text.path if text.path in names else 'it'}.lines[{lo - 1}][:{most}]), since line {lo} alone has {len(rows[lo - 1])} characters"
   return f"A PART of {head}. {len(left)} that you picked are not here, from line {lo} to {hi}. You have not read them. The next part: {get}\n{out}"
 
 def _none(paths, known):
@@ -500,7 +500,7 @@ async def _statement(text, name):
       return came
   async def _dropped(x):
     for one in got if isinstance(got := await _ready(x), list) else [got]:
-      if type(one) is Out and one.strip() and not getattr(one, "told", 1): to_inbox(f"from {name}", _shown(one, span()) if len(one) < 500 else f"{one.path}, 0 of {len(one.lines)} lines, since you printed none: {one.call} holds them")
+      if type(one) is Out and not getattr(one, "told", 1): to_inbox(f"from {name}", f"{one.path}{', exit 0' * (not one.code)}, it wrote nothing" if not one.strip() else _shown(one, span()) if len(one) < 500 else f"{one.path}, 0 of {len(one.lines)} lines, since you printed none: {one.call} holds them")
     return got
   def _fails():
     if late: raise late[0]
@@ -703,6 +703,7 @@ def cancel_deadlocked():
 
 def _awaits(a):
   """Each await has a future of its own, so a stop of one leaves the others. The call belongs to the program that began it, then to one that still awaits it, and the last of these takes it along when it is stopped."""
+  if a.lost and not a.done(): raise Refused(f"{a.id} went on in {a.lost}, of which you are a copy, and its end is told there alone. Ask {a.lost} what came of it, or begin a copy once it has ended")
   own = loop().create_future()
   go = lambda _: own.done() or own.set_result(None)
   a.add_done_callback(go)
@@ -762,7 +763,7 @@ def _named(x):
   return f"<{getattr(x, 'id', 'a call')}: {how}>"
 
 Call.__repr__ = Ask.__repr__ = _named
-Call.got = Call.rest = ""
+Call.got = Call.rest = Call.lost = ""
 Call.kit = Call.parts = Call.needs = Call._asyncio_future_blocking = None  # the last one, so that gather and wait_for go by __await__
 
 def _foreign(a, p):
@@ -813,6 +814,12 @@ _prints = print
 def _print(*x, sep=" ", end=""):
   """What a show of this turn gave whole stands there already, so a print of it alone adds nothing: each output that was looked at stood there twice."""
   stands = lambda v: all(map(stands, v)) if type(v) in (list, tuple) and v else getattr(v, "told", 0) and any(v.strip("\n") in t for _, t in inbox)
+  if len(whole := sep.join(map(_printed, x)) + end) > 40000:
+    key = f"printed{loop().row}"
+    while key in names: key += "b"
+    names[key] = Out(key, whole)
+    for old in [k for k in names if k[:7] == "printed" and type(names[k]) is Out and names[k].path == k][:-4]: del names[old]
+    return _prints(_shown(names[key], span()))
   if not x or not all(map(stands, x)): return _prints(*x, sep=sep, end=end)
   if p := asking.get(): p.loud.add(program.get())
 
@@ -904,6 +911,7 @@ def _created(name, model, given=None, at=()):
     if at and (folder := k.settings.get("folder", "/"))[0] != "/": k.settings["folder"] = f"{at[folder[0] == 'k']}/{folder}"
   left = [] if not (begun := asks.get("setup")) else [*(t[1] for t in history if t[0] in begun.live(running)), *(a.what[1][0] for a in calls.values() if a.what[0] == "first_programs"), *begun.first_programs][:-1]  # a copy of one that still begins does the rest itself
   for k, a in calls.items():
+    a.lost = was if was != name else ""
     if names.get(k) is a: del names[k]
   for old in calls, asks, inbox: old.clear()
   if was == name: to_inbox("created", "You had ended, and a person opened you again with all that you know. What ran for you and what you were asked before is over.")
