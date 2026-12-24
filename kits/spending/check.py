@@ -96,7 +96,7 @@ def features(w):
   said = script.read_text(); assert said.count('"used": 1000') == 1, "the script tells its price at another place"
   script.write_text(said.replace('"used": 1000', '"used": 1000, "new": 4000'))
   w.until("to main +script"); w.type("Go\r"); w.until("heard")
-  w.type("/spending wish\r"); w.until("Spending  1 h 20 min from wish to done"); w.until("2 things that people asked for here were finished, half of them sooner"); w.until("took 2k tokens")
+  w.type("/spending wish\r"); w.until("Spending  1 h 20 min from wish to done"); w.until("2 things asked for here are finished, half of them sooner"); w.until("took 2k tokens")
   w.until(r"A map of the garden .*2 h 0 min"); w.until(r"A list of birds .*40 min")
   assert "boat" not in w.text() and "barn" not in w.text(), w.brief()
   w.type("t"); w.until("1 h 20 min from"); assert "barn" not in w.text(), w.brief()

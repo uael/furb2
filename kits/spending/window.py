@@ -118,7 +118,7 @@ def headed(got):
     if done := came(got):
       took, (used, _, usd) = sorted(one[3] - one[2] for one in done), [sum(day[n] for day in got["spent"][:7 if own.week else 1]) for n in range(3)]
       title.append((f"  {lasted((took[(len(took) - 1) // 2] + took[len(took) // 2]) / 2)} from wish to done", "bold"))
-      below = [(f"{many(len(done), 'thing')} that people asked for here {'was' if len(done) == 1 else 'were'} finished{', half of them sooner' * (len(done) > 1)}. All work of this folder took {tokens(used / len(done))} tokens for each{f', {money(usd / len(done))} at list price' * bool(usd)}.", "dim")]
+      below = [(f"{many(len(done), 'thing')} asked for here {'is' if len(done) == 1 else 'are'} finished{', half of them sooner' * (len(done) > 1)}. All work of this folder took {tokens(used / len(done))} tokens for each{f', {money(usd / len(done))} at list price' * bool(usd)}.", "dim")]
   elif listed_: below = [("How much of each limit is used. Click to see by whom.", "dim")]
   elif one: below = [(f"{one[2]:.0%} used, resets {clock(one[3])}. furb spent {money(covered) or 'nothing'} there since {clock(one[4])}, at list price.", "dim")]
   else:

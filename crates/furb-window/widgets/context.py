@@ -4,7 +4,7 @@ fills = state("context", open=False, by="Kind")
 rates = {}  # how many bytes of an agent made one token of its last answer
 
 KINDS = {  # each kind of what an agent reads, with its color and what it is
-  "Said": ("you", "what people, agents and furb said to it"),
+  "Said": ("you", "what was said to it, by you, agents and furb"),
   "Programs": ("accent", "the programs that it wrote"),
   "Results": ("good", "what its programs read, ran and printed"),
   "Files": ("warn", "the files that stand in its past by their path"),
