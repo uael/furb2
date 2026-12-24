@@ -2,7 +2,7 @@
 """Does furb gain or lose with the length of the work? A chain of features in one session, each judged by hidden tests, for furb and for another harness.
 
   chain.py prepare                      makes the project, its requests and its hidden tests, with no model
-  chain.py play <harness> [<session>]   plays all features in one session, and goes on where it stood
+  chain.py play <harness> [<session>]   plays all features in a new session, or goes on in the one of that name
   chain.py alone <run>                  the last three features again, each in a fresh session on the folder that the run had left there
   chain.py kill <run>                   two features from half way, once undisturbed and once with a kill in the middle of the first
   chain.py table                        what each step cost, what it solved, and the verdict
@@ -18,6 +18,7 @@ Written on 24 December 2026, before the first run:
   the 95 % interval of that change leaves out 1, and furb solves no fewer features by more than 27 points. It is REFUTED when the ratio rises in the same way. All else is NOT SHOWN. Minutes are told in the same way beside it.
 - `alone` separates a long session from a hard feature: the same harness, the same folder, the same request, and no past.
 - Changed on the same day, still before the first run: the tests were made anew. Some had stood among them that go-zero names by chance, one feature had lost its own since a package that they use had moved, and the last one did not build with the version of Go in go.mod, which the bench raises and no request tells.
+- Added in the evening of that day, after the first session of furb and of Pi: one session of `furb-lean`, which has the kits alone whose power Pi has too, on the same build. It has a column of its own and judges nothing of the thesis.
 - Two sessions each show a change of 1.5 times in 80 % of cases, by the spread of single tasks. A loss of furb stands in the same table as a gain.
 """
 import concurrent.futures, csv, importlib.util, io, json, math, os, pathlib, re, shutil, signal, statistics, subprocess, sys, tarfile, threading, time, types, urllib.request
@@ -208,7 +209,7 @@ class Session(bench.Run):
     """The seconds until the harness ended its turn on a message, or until most of them went."""
     began = time.time()
     if first: self.runs([*self.words[:-1], text], said, most)
-    elif self.harness == "furb": self.goes_on(text, said, most)
+    elif self.harness in bench.OURS: self.goes_on(text, said, most)
     else: self.runs([self.words[0], "-c", *self.words[1:-1], text], said, most)
     took = time.time() - began; bench.ended(self.room); return took
 
@@ -218,10 +219,10 @@ class Session(bench.Run):
 
   def killed(self, text, said, after):
     """The same with a kill of all that runs in the room after some seconds. Then it goes on by its own means: furb once its daemon starts again, and any other once a person says so."""
-    before = self.answered() if self.harness == "furb" else 0
+    before = self.answered() if self.harness in bench.OURS else 0
     began = time.time(); self.told(text, said, most=after); lost = time.time()
-    if lost - began < after - 1: return lost - began, 0  # it ended by itself, so nothing was killed
-    if self.harness != "furb": self.told("Go on.", f"on-{said}"); return time.time() - began, lost - began
+    if lost - began < after - 1 or self.harness in bench.OURS and self.answered() > before: return lost - began, 0  # it ended by itself, also in the last second before the kill, so nothing was killed
+    if self.harness not in bench.OURS: self.told("Go on.", f"on-{said}"); return time.time() - began, lost - began
     place = next(iter(sorted((self.home / "furb/sessions").iterdir()))).name.split("-")[-1]
     with concurrent.futures.ThreadPoolExecutor(1) as side:
       side.submit(self.runs, ["bash", "-c", 'sleep "$2" | "$0" serve . "$1"', bench.given["furb"], place, str(bench.LONGEST)], f"on-{said}", bench.LONGEST)
@@ -258,10 +259,12 @@ def saved(run, name, whole=False):
 
 
 def affords(usd):
+  while (HERE / "rest").exists(): time.sleep(5)  # somebody measures this machine at rest, so the next feature waits until he takes this file away
   if paid() + usd > BOUND: sys.exit(f"{paid():.2f} of {BOUND:g} dollars are spent, and the next step can cost {usd:.2f}: it would pass the bound")
 
 
 def play(harness, name=""):
+  if name and not (bench.ROOMS / name).exists(): sys.exit(f"no session {name} stands in {bench.ROOMS}. With no name a new one begins")
   port, chain = bench.served([harness]), known()["chain"]; run = Session(harness, bench.given["model"], port, name); mine = [row for row in bench.lines(ROWS) if row["run"] == run.id and row["part"] == "chain"]
   if mine: run.again(); before = mine[-1]["total"]; had = {*json.loads((run.kept / f"{len(mine):02}-judge.json").read_text())["passed"]}
   else: run.opens(); before, had = {}, {*chain[0]["kept"]}; saved(run, "00")
@@ -294,7 +297,7 @@ def kill(name):
   whole = [row for row in bench.lines(ROWS) if row["run"] == name and row["part"] == "chain"]; chain = known()["chain"]
   if len(whole) < len(chain) and (bench.ROOMS / name).exists(): sys.exit(f"{name} is at {len(whole)} of {len(chain)} features, and this would take its room away: play it to its end, or remove {bench.ROOMS / name} first")
   harness = whole[0]["harness"]; bench.given["model"] = whole[0]["model"]; port = bench.served([harness]); half = len(chain) // 2; seconds = 0
-  if past := [row for row in bench.lines(ROWS) if row["run"] == name and row["part"] == "undisturbed" and row["step"] == half + 1]: seconds = past[-1]["s"]  # it was played already, so only the kill is left
+  if past := [row for row in bench.lines(ROWS) if row["run"] == name and row["part"] in ("undisturbed", "early") and row["step"] == half + 1]: seconds = min(row["s"] for row in past)  # it was played already, so only the kill is left
   parts = ["undisturbed"] * (not past) + ["killed"]
   while parts:
     part = parts.pop(0); affords(4); run = Session(harness, bench.given["model"], port, name); shutil.rmtree(run.room, ignore_errors=True); subprocess.run(["cp", "-cR", HERE / "kept" / name / "room", run.room], check=True); run.again()

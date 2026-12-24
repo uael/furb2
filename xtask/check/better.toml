@@ -36,8 +36,8 @@ long = "it opens three windows, one after the other"
 old = { value = 0.01, at = 2026-12-24, revision = "987c7b83c", by = "xtask/bench/duo.py switch 3, a thread of the same folder: 0.01 each time at a load of 46" }
 new = "uv run -q --no-project xtask/bench/duo.py switch 3 furb"
 find = 'furb: another session stands ([\d.]+) s'
-last = { value = 5.55, at = 2026-12-24, revision = "690606642", load = 233, by = "5.55, 3.00 and 23.04, of which 0.69 with an empty page" }
-owner = "window"
+last = { value = 0.43, at = 2026-12-24, revision = "5e3c0e3ad", load = 131, by = "0.38, 0.29, 1.33, 0.75 and 0.43, no page empty any more, beside 0.03 of furb-land in turn" }
+owner = "terminal"
 
 [rest]
 about = "What an open window and its daemon take while nothing happens"
@@ -81,7 +81,7 @@ spread = 0.5
 old = { value = 8.2, at = 2026-12-23, revision = "13e0b5610", by = "--feel, 7 rounds: 8.2 each" }
 new = "uv run -q --no-project xtask/check/better.py --feel"
 find = 'and ([\d.]+) MB on the disk'
-last = { value = 149.1, at = 2026-12-24, revision = "1b85d918f", load = 154, by = "in turn with furb-land, two plays each" }
+last = { value = 103.3, at = 2026-12-24, revision = "7630b7d2d", load = 179 }
 owner = "sessions"
 note = "28 MB are the saved past of the window, 41 the two images of the interpreter that all sessions of a build share, and 19 a clone of the program, which takes no room on APFS"
 
@@ -189,7 +189,7 @@ better = "less"
 old = { value = 1, at = 2026-12-22, revision = "815078e8f", by = "xtask/check/lessons.toml: a message was sent again after the link came back" }
 new = "uv run -q --no-project -p 3.15 --with pyte python -B xtask/check/sent.py"
 long = "it sends 1,000 messages"
-last = { value = 1, at = 2026-12-24, revision = "42d7803e8", load = 98 }
+last = { value = 1, at = 2026-12-24, revision = "639e34a18", load = 152 }
 owner = "protocol"
 
 [silent]
@@ -330,9 +330,9 @@ about = "The whole check"
 unit = "s"
 better = "less"
 old = { value = 110, at = 2026-12-22, revision = "e1fe77681", by = "its check at a load of 31" }
-new = "python3 -B xtask/check/steady.py"
+new = "python3 -B xtask/check/steady.py 4"
 find = '(\d+) s at the median, one verdict'
-long = "it plays the whole check 40 times"
+long = "it plays the whole check 4 times, and begins only while nobody else checks or builds"
 owner = "dx"
 
 [landing]
@@ -376,7 +376,7 @@ old = { value = 3, at = 2026-12-23, revision = "815078e8f", by = "crates/xtask/s
 new = '''id=$(gh run list -w installs -b main -s completed -L 1 --json databaseId --jq '.[0].databaseId') && gh run view "$id" --json jobs --jq '[.jobs[] | select(.conclusion == "success" and (.name | IN("linux", "mac", "windows")))] | length | "\(.) systems"''''
 find = '(\d+) systems'
 note = "each installs furb by the line of the README, opens a window, takes a newer furb and removes it. Windows by WSL 2 alone: the old one also ran on Windows itself"
-last = { value = 3, at = 2026-12-24, revision = "73921c8fb", load = 153 }
+last = { value = 3, at = 2026-12-24, revision = "530b32220", load = 249 }
 owner = "protocol"
 
 [languages]
