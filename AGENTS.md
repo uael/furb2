@@ -16,6 +16,7 @@ A harness in which each reply of a model is a Python program that runs at once, 
 ## How to work here
 
 - What one folder needs stands in its `AGENTS.md`: its invariants, its traps, how it is tested, its decisions. furb names it at your first look there, and brings it with your first change, together with those of the folders above. Read it before you judge what is there. In another harness, read it yourself. What is private or under way there stands in `AGENTS.local.md` beside it, which git ignores and its owner alone writes.
+- A number behind a way in a text of this repository is its weight, and the skill `design` says how one is taken back.
 - A craft or a procedure stands in a skill. Load the one whose description fits before the first edit, and `design` when you decide something. `$name` in a message loads one in furb, and `.claude/skills` holds them for Claude Code.
 
 | You want to | Do | It takes |
@@ -28,12 +29,12 @@ A harness in which each reply of a model is a Python program that runs at once, 
 | know what broke here before, and what holds it now | `cargo xtask lessons <file or word>` | 1 s |
 | look at the window | `cargo xtask eye`, which says its words | 5 s |
 | prove your change | `cargo xtask try <your paths> -- <command>`, on main with your files alone, so no open edit of another breaks it. The command is a check of your part, as the skill `testing` names them, such as `cargo xtask check walks window:mouse`. With no name it plays all that differs from main, the open edits of others too | 1 to 15 s |
-| bring it into main | `cargo xtask land '<title>' <path>..`. It commits these paths alone, waits for their build and for nothing else, and the checks run on main after it | 10 to 60 s |
+| bring it into main | `cargo xtask land '<title>' <path>..`. It commits these paths alone, waits for their build, and moves `target/ready` once that build held real sessions. All other checks run on main after it | 10 to 60 s |
 
 - All work in one tree, and each part has an expert: `.furb/furb.toml` names them. The skill `team` says how they work, and `coordinate` what is so here: load it before you land, build beside others or open a worktree.
 - What a person says of the product becomes a line of `docs/stories.toml` or a rule in its place, in the same hour. No list keeps his words: `docs/AGENTS.md` says how.
 - Everyone waits for `cargo xtask check` at each step, so make it faster before you add to it.
-- The first check in a clone puts two hooks in place: one refuses a commit by hand on `main`, the other pushes each commit to `origin` and tells what it broke. In a clone for a try take the remote away first and work on a branch, since the hook refuses a commit on `main` there too.
+- The first check in a clone puts two hooks in place: one refuses a commit by hand on `main`, the other pushes each commit to `origin` and tells what it broke. Both let each commit in a copy for a try through at once, whose `origin` is none or a folder, so nothing ever skips a hook.
 - What a person or a kit sets is TOML: one `furb.toml` of the user, one of a project, `kit.toml` of a kit.
 - **Where a lesson or a rule of this repository goes**: to the first of these that can hold it, and there once. A type or a check. A comment beside the code. The `AGENTS.md` of the folder, for what only the work in that folder needs: here such a file does load where it applies, since furb names it at the first look there and brings it with the first change. A skill, for what several folders need. This file, for what each task needs. Any other Markdown comes back to nobody after a compaction.
 - This repository is written for strangers: no name, path, account or word of a person.
@@ -83,7 +84,5 @@ judge any other design. A check has a control that must fail, and says that it s
 1. When a criterion fails, find the cause before a repair. A second failure with the same cause sends the decision behind it back, not the code.
 2. Try the strongest other option on the criterion that failed and on each one that held. The one that holds more wins, whatever was built.
 3. A probe that costs little comes before the code that rests on it, the most doubtful decision first.
-4. What was believed, what showed it false and what changed goes to the end of the skill `design-<part>` that holds it, so that no
-   later turn believes it again.
-5. Before a part is built, take each thing in it against each event: made, changed, turned off, failed half way, copied, two at once,
-   restarted, replayed, grown too big. Weigh each case that no decision answers. Large questions alone leave the gaps between them.
+4. What was believed and what showed it false goes into the text that held the decision, as the skill `design` says, so that no later turn believes it again.
+5. Before a part is built, take each thing in it against each event that the skill `design` lists, and weigh each case that no decision answers.

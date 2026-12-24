@@ -8,7 +8,7 @@ How to write a test stands in `testing`, how several agents share the work in `c
 
 ## The one door for who works on furb
 
-People and agents who work on furb have one door. `cargo xtask` checks, lands, runs, measures, begins a kit and releases.
+`cargo xtask` checks, lands, runs, measures, begins a kit and releases.
 
 - **How each main reads its words.** clap by its derive, 93, in `xtask` and in `furb`: the type of each command is its form, its help and its refusal. By hand 35: a table, a
   match on the words and a usage in prose for each command said one thing three times. It costs 0.1 ms of a start of 4 ms, 1.2 MB of a debug build of 34 MB and 14 small crates more. clap ends a wrong
@@ -127,8 +127,6 @@ it saw. `check/accept.py --ready` runs nothing: it fails while one criterion has
 A proof is a file that any program of this machine can write. So it shows what a run saw, and stops no one who wants to cheat.
 
 ## What proved false
-
-Each was believed, and a run or a question showed it false.
 
 - **A build can hand over in two processes, or a text can be taken when it compiles.** An agent that hears nothing any more compiles too, and two daemons hold the door for a moment. A copy of each open agent now lives on before a text is taken, and one process becomes the next build.
 - **What a model read first can be made again from the changes.** The instructions are no change, so new ones stood under the old past, or were lost. The log now holds that text as it was sent.

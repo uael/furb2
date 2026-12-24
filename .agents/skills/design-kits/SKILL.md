@@ -4,7 +4,7 @@ description: Use before you change or judge what a kit is or may do, how kits me
 ---
 # Decisions: the core and its kits
 
-The core names no kit and works without any. How a decision is taken stands in `design`. A kit with decisions of its own keeps them in the `AGENTS.md` of its folder.
+How a decision is taken stands in `design`.
 
 ## The core and its kits
 
@@ -78,8 +78,6 @@ What other harnesses have, by the lists of pages of Claude Code and Codex, and w
 No check shows a finished sign-in, since only a person can sign in: `kits/mcp/try.py` and `kits/codex/try.py` play it on stand-ins.
 
 ## What proved false
-
-Each was believed, and a run or a question showed it false.
 
 - **A kit can remember what the model has read.** Random orders broke it three times: after a copy, after a compaction, and when a change was told and its base was gone. `stand()` of the engine now looks at the turns themselves, for each kit.
 - **What a kit says of its verbs is read once.** A compaction took it, so an agent that had loaded a kit no longer knew its verbs, and a change of what they take was told to nobody. It now stays, by `stand()`.

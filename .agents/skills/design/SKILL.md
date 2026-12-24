@@ -79,7 +79,7 @@ Good, since who doubts it knows what he must show:
 
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|
-| Where a rule about commands acts | At the event `call`, in the step that made it, so the command never began | 90. A wrapper of `bash()` (48): `call("bash")` and the verbs of other kits pass it |
+| Where a rule about commands acts | At the event `call`, in the step that made it, so the command never began | 90. A wrapper of `bash()` (48): `call("bash")` passes it |
 
 Bad, since it can neither be checked nor taken back:
 

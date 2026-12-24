@@ -1,6 +1,6 @@
 # The interpreter
 
-How the kernel runs an agent stands in the skill `design-agent`, and what a step keeps in `design-log`. A number behind a way is its weight, and the skill `design` says how one is taken back.
+How the kernel runs an agent stands in the skill `design-agent`, and what a step keeps in `design-log`.
 
 ## Which interpreter
 

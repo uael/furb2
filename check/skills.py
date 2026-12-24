@@ -9,6 +9,7 @@
 - late: a description that does not say when to load it, as "Use when" or "Use before". An agent reads that line alone before it decides.
 - own: a path of one machine, or an address of a person. The repository is public.
 - no decision: a folder at the top that the section "Where each part stands" of the skill design-work does not name.
+- twice: a sentence of 11 words or more that stands word for word in two of these texts. One of them changes later, and then they differ.
 - long: a skill of more than 6,000 tokens by a guess of four signs each, and an AGENTS.md of more than 2,000, since who opens one file there reads all of it.
   A description of more than 60 tokens, since each agent reads all of them at its start.
 - heavy: an expert of .furb/furb.toml that would begin with more than 65,000 tokens. That leaves 25,000 of his 90,000 to the files of a person."""
@@ -22,7 +23,7 @@ if sys.version_info < (3, 11): os.execvp("uv", ["uv", "run", "-q", "--no-project
 import pathlib, re, subprocess, tomllib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-TOPS = "check|crates|kits|text|window|interpreter|bench|xtask|\\.agents|\\.github|\\.cargo"
+TOPS = "check|crates|kits|text(?!/(?:event-stream|plain|html)\\b)|window|interpreter|bench|xtask|\\.agents|\\.github|\\.cargo"
 PATH = re.compile(rf"(?<![\w/$~.:>-])(?!\S*…)((?:{TOPS})/[\w./*-]*\w)")  # one that ends in … is an example of a cut text
 
 def names(files): return {path.split("/")[-2] for path in files if path.endswith("/SKILL.md")}
@@ -60,6 +61,15 @@ def begins(expert, sizes):
   """About how many tokens an expert reads before his first step: furb, the AGENTS.md of the top, the list of skills and those of his craft."""
   return round(BASE + (sizes["AGENTS.md"] + LIST + sum(sizes[name] for name in expert.get("skills", []) if name in sizes)) / SIGNS)
 
+def twice(texts):
+  """Each sentence that two texts say in the same words, with the texts. What only leads to a skill may stand in each text that needs it."""
+  found = {}
+  for path, text in texts.items():
+    for one in re.split(r"(?<=[.;!?])\s+|\n|\s\|\s", re.sub(r"(?ms)^```.*?^```$", "", text)):
+      one = " ".join(one.strip(" -*#|>.").split())
+      if len(re.findall(r"\w+", one)) > 10 and "in the skill `" not in one: found.setdefault(one, {})[path] = 1
+  return {one: [*paths] for one, paths in found.items() if len(paths) > 1}
+
 def undecided(files):
   """Each folder at the top that no decision names."""
   section = (ROOT / ".agents/skills/design-work/SKILL.md").read_text().partition("## Where each part stands")[2].partition("\n## ")[0]
@@ -77,6 +87,9 @@ def main():
   texts = [file for file in files if file.rsplit("/", 1)[-1] in ("AGENTS.md", "SKILL.md")]
   for path in texts:
     for fault in wrong(path, (ROOT / path).read_text(), files, skills): bad += 1; print(f"FAULT {path}: {fault}")
+  said, rule = {path: (ROOT / path).read_text() for path in texts}, "Who plants a sentence in two texts finds out here that one of them has to go."
+  if [*twice({"a": f"# A\n- {rule} More.", "b": f"| x | {rule} |", "c": "Who plants nothing."}).values()] != [["a", "b"]]: sys.exit("NOT SEEN: a planted sentence in two texts")
+  for one, paths in twice(said).items(): bad += 1; print(f"FAULT {paths[0]}: twice: {', '.join(paths[1:])} says it too: {one[:120]}. Keep it where all who need it read it, and drop the other")
   sizes = {path.split("/")[-2] if path.endswith("/SKILL.md") else path: len((ROOT / path).read_text()) for path in texts}
   starts = {one["name"]: begins(one, sizes) for one in tomllib.loads((ROOT / ".furb/furb.toml").read_text())["kits"]["team"]["experts"]}
   if begins({"skills": [name for name in sizes if "." not in name]}, sizes) <= MOST: sys.exit("NOT SEEN: an expert who begins with each skill")

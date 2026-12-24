@@ -112,7 +112,7 @@ What no count can hold gets a case that makes the slowness itself, as `slow` in 
 **What was wrong in it.** 8 ms was one part of the act. Nobody had measured the write behind it, and nobody had said so.
 **Where the time was.** The births of the files of the slow jobs lay before the start of their keeper, so the daemon had not asked yet. Seven samples of it while it was slow: in five of them its one thread stood in that write. It wrote 6 to 9 MB, and on a busy disk that took up to 4.4 s. In that time it heard nobody.
 **The multiplication that nobody had done.** 8 MB at each save, on a disk that others fill, on the thread that serves each agent.
-**The change.** Not a faster write but another place for it: a thread of its own writes over a clone of the file and renames it. The daemon goes on.
+**The change.** Not a faster write but another place for it: a thread of its own, while the daemon goes on.
 **What holds it.** Not a time. `slow` puts a pipe that nobody reads in the place of the file, and a command must end while the save waits.
 
 What to take from it: measure the whole act from outside first and then its parts, say which part you did not measure, and look at a slow thing while it is slow.

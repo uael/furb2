@@ -164,8 +164,6 @@ call names that are gone, so furb refuses it and says so (88). To keep old names
 
 ## What proved false
 
-Each was believed, and a run or a question showed it false.
-
 - **A mark in the middle tells that a text was cut.** An agent went past it in a file of 409,590 letters, and noted that the file was read. The head says it now, and such a file is not written over by a text made by hand.
 - **A search in a command can be found by its word.** `npm test -w app > /dev/null` holds `test -w`, and `src/diff/main.c` holds `diff`: a failure passed for an empty search.
 - **A reply can run once it is whole.** This broke a ruling that the design had missed. Each statement now runs as soon as it is complete.

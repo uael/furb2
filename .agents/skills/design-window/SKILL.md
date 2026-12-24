@@ -23,7 +23,7 @@ A node says what stands there, and never how a terminal draws it: a desktop app,
   kits replace the same part, a stated order decides, and the window names the other.
 - A widget can hold keys and state, and it can be a command, a completion, an overlay, a dialog, a theme, the look of a call or a message,
   and the input itself.
-- Rust keeps the layout, the width of a text, the terminal and images. One layout function alone hides rows, and it says how many.
+- Rust keeps the layout, the width of a text, the terminal and images.
 - Only a step that a key or a click began can send something in the name of the person.
 - A kit has one file for the agent and one for the window, since they run in two sandboxes. They speak by events, and by nothing else.
 
@@ -49,7 +49,7 @@ when that very line began in one before (90). The state of the widgets as the pr
 the key, as from a voice, go by `promise`: one event, its reader fixed, for 10 seconds, until he does something else (85). A pointer that
 moves, a wheel, a focus or a key that goes up is no act of his.
 
-Not built yet, for a terminal that shows what its programs do, as Rex: the state by `OSC 7501` (working, blocked, done) and how to resume by `OSC 7577`
+A terminal that shows what its programs do, as Rex, gets the state by `OSC 7501`, as `kits/rex/AGENTS.md` says. Not built yet: how to resume by `OSC 7577`
 ([its pages](https://www.superlogical.com/rex/docs/llms.txt)). `rex block call -s <session> -b <block> program_status` reads it back, so prove it so.
 
 What a person sees of an agent, settled on a real session that a person judged:
@@ -126,8 +126,6 @@ A trial starts no program of a kit. What fails only at a later event is not seen
 | Laws alone and no image | 25 | Free, and nobody sees that it is ugly |
 
 ## What proved false
-
-Each was believed, and a run or a question showed it false.
 
 - **A window that joins again forgets what it knew, so nothing stale stands there.** Each agent then had no model until a busy session told it, and the top said so. What stands holds until the session told who lives.
 - **What shows in an open window shows in the next one.** A window that opens loads the kits by name, so a kit before `furb` was laid under it, and its part was gone. furb now always comes first, and a case opens the window again.

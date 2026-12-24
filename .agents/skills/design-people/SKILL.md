@@ -90,8 +90,6 @@ A right to speak is worth the account of the owner, since an agent does what it 
 
 ## What proved false
 
-Each was believed, and a run or a question showed it false.
-
 - **Who may only speak runs no code.** The first programs of an ask and a type that calls something ran with no model between. Both need the right to command now, and `check/breaks.py rights` holds it.
 - **One more word at the end of an event hurts nobody.** An agent keeps the engine of the build that began it until it changes, and that engine passed over an ask with a sixth word, so nobody was ever answered. `check/breaks.py build` holds it.
 - **A key of a client is enough.** Two people could use the same one, and one key answered two questions. The log now holds it with the name of the person, and the same key with other words is refused.

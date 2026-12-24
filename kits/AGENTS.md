@@ -1,6 +1,6 @@
 # kits: each power in a folder of its own
 
-Load the skill `kits` before the first edit, and for a part of the window the skill `window-widget` too. A folder with decisions or traps of its own has them in its `AGENTS.md`. A number behind a way there is its weight, and the skill `design` says how one is taken back.
+Load the skill `kits` before the first edit, and for a part of the window the skill `window-widget` too.
 
 - `cargo xtask check kit:NAME` plays its scenes, its planted faults and random orders in seconds, with no build. `try.py` plays its program against a stand-in.
 - `agent.py` is read by each agent down to the line that begins `# What follows is in no text`, so its words cost as those of `text/` do.

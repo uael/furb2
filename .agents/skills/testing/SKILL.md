@@ -192,7 +192,7 @@ furb runs a command with `bash -o pipefail -c`. The try of `kits/rewind` ran its
 - To show what a program does when the other side is gone, stop it with `SIGSTOP`, send, close, and let it go on with `SIGCONT`, as `cut` there does.
 
 ## A case on the real program
-A fault that a session met gets a file of its own, `check/cases/<name>.py` with one function of that name, so two branches never edit one list. Name it in `check/lessons.toml` by its cause.
+A fault that a session met gets a file of its own, as `check/AGENTS.md` says.
 `slow` in `check/breaks.py` proves that a slow disk under the save of an agent stops no command of its session:
 
 ```python

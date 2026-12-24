@@ -1,6 +1,6 @@
 # furb-log: SQLite as the log
 
-Why one agent is one file, what a step keeps and how a call is named stands in the skill `design-log`. A number behind a way is its weight, and the skill `design` says how one is taken back.
+Why one agent is one file, what a step keeps and how a call is named stands in the skill `design-log`.
 
 ## Commits
 

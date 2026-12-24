@@ -1,6 +1,6 @@
 # furb-machine: what runs outside, and a machine that fails
 
-How to write its Rust stands in the skill `rust-io`. A number behind a way is its weight, and the skill `design` says how one is taken back.
+How to write its Rust stands in the skill `rust-io`.
 
 ## What runs outside
 

@@ -1,6 +1,6 @@
 # furb-config: settings
 
-What a kit may declare stands in the skill `kits`. A number behind a way is its weight, and the skill `design` says how one is taken back.
+What a kit may declare stands in the skill `kits`.
 
 ## Configuration
 

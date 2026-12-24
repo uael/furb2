@@ -15,7 +15,7 @@ uv run -q --no-project -p 3.14 python -B check/lessons.py forget      # the caus
 
 ## The steps
 
-1. **See it again.** Get the smallest thing that shows it, before you read much code: a scene (`check/kit.py`, `check/orders.py`), a walk (`check/orders.py --walk N SEED`), a case on the real program (`check/breaks.py`), or the log of the session (`check/log.py`). It must show each property that was told. When you cannot, you do not know the cause yet: say so, and rule nothing out.
+1. **See it again.** Get the smallest thing that shows it, before you read much code: a scene (`check/kit.py`, `check/orders.py`), a walk (`check/orders.py --walk N SEED`), a case on the real program (`check/breaks.py`), or the log of the session (`check/log.py`). It must show each property that was told. When you cannot, you do not know the cause yet: say so, and rule nothing out. A window or a session that stands still before a person stays as it is until you have read its state, its processes and its log: once it is ended the only proof is gone.
 2. **Find the first wrong decision.** Go back from the symptom, and ask at each step "was all still right here?". Stop where it was right before and wrong after. You stopped too early when the cause is a line, a person, an agent, "a race" or "the load": ask once more what let that line be written, or that race happen.
 3. **Name the class.** Look for it among the causes of the list. Most faults are an old cause at a new place, and then the list already says what holds it off elsewhere. A new cause is one sentence that names no file.
 4. **Take the place away.** Go down the ladder of the skill `rust`, and take the first step that can hold: no code where it could stand, a type, one door, a check of the pure core, a run of the real program. A second repair for one cause means that the decision behind it is wrong: change that, and not the code again.
@@ -56,8 +56,6 @@ def _same():
 ```toml
 { law = "After forget() a model is asked with its new past.", case = "check/orders.py a model is asked with the turns that it had before it forgot" },
 ```
-
-What it taught beyond this fault went to the skill `testing`: what leaves furb is a result as much as what stays in it.
 
 ## The entry
 

@@ -23,7 +23,7 @@ A person or an agent goes back to a message, with the files as they were or not,
 The files, by git, in a store of its own beside that of the project (83). A commit or a stash of the project (58) changes what the person sees.
 
 - They are kept from the moment that somebody speaks, and the model waits for that one second at most (88). What takes longer is read beside the reply,
-  and counts when it is done before the first work: else that moment has no files, and who goes back reads why. To hold the first command (60) needs
+  and counts when it is done before the first work of the agent itself, since a command that a kit runs for itself changes none of its files (90): else that moment has no files, and who goes back reads why. To hold the first command (60) needs
   two kits that stop calls. Five seconds before each first answer (20) kept nothing in a folder with 55 repositories, whose files `du` walked.
 - A repository inside is of its own: it is counted, and neither walked nor kept (90), as git leaves its files to it.
 - A folder in which git tracks nothing keeps no files, even below a repository (90). A home that is a repository of its own, as for dotfiles, else has each folder

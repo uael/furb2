@@ -96,8 +96,6 @@ Ask three things at each hook:
 
 ## 7. What a kit lives through
 
-Take your kit through each row, and write the scene of each one that touches it.
-
 | What happens | What it does to a kit | In `green` |
 |---|---|---|
 | Two at once | two events come before the first call ended, and the older answer comes last | `_wrote` stops the runs from before this write |

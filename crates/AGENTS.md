@@ -1,6 +1,6 @@
 # The crates and their memory
 
-Load the skill `rust` before the first edit of any Rust. A number behind a way is its weight, and the skill `design` says how one is taken back.
+Load the skill `rust` before the first edit of any Rust.
 
 ## The crates
 
