@@ -410,10 +410,15 @@ def foot(source):
 
 
 def main():
+  only = sys.argv[1:]
+  cases, plants = only or list(CASES), [one for one in PLANTED if not only or one[0] in only]
   with ProcessPoolExecutor(12) as pool:
-    right, faults = [pool.submit(holds, name) for name in CASES], [pool.submit(holds, *one) for one in PLANTED]
-    bad = ['%s: %s' % (name, one.result()[:900]) for name, one in zip(CASES, right) if one.result()]
-    bad += ['%s: the planted fault %r was not seen' % (name, wrong) for (name, _, wrong), one in zip(PLANTED, faults) if not one.result()]
+    right, faults = [pool.submit(holds, name) for name in cases], [pool.submit(holds, *one) for one in plants]
+    bad = ['%s: %s' % (name, one.result()[:900]) for name, one in zip(cases, right) if one.result()]
+    bad += ['%s: the planted fault %r was not seen' % (name, wrong) for (name, _, wrong), one in zip(plants, faults) if not one.result()]
+  if only:
+    print('%d cases, %d planted faults, %d do not hold' % (len(cases), len(plants), len(bad)), *bad, sep='\n')
+    return bool(bad)
   with open(os.path.join(HERE, 'window.py')) as file:
     shown = file.read()
   for old, new in ('', ''), ('foot[0] != "r"', 'foot[0] != "t"'), ('*beside, ', ''), ('at is None or at > me.now', 'True'), ('78 + long(told) > me.width', 'False'), ('if one[1] != "faint"]', ']'), ('if dialogs or me.beside', 'if dialogs'), ('if dialogs or me.beside', 'if me.beside'), ('free_(kept)[1] or ', ''), ('f"reset by {day}" if soon else ', ''), (', reverse=True', ''), ('[*(below or []), *[', '[*[], *['):

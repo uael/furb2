@@ -28,7 +28,8 @@ A limit is told by its words alone, since Claude gives a busy host and an accoun
 A reply that began before an account was full proves nothing of its limit when it answers later, so `answers()` asks when it began (90).
 In `limits.json` the time in `until` is at most half an hour on, since a full account is tried again so soon. When it really opens stands in `windows`: show that one to a person.
 `window.py` reads these files below `~/.local/state`, whatever `XDG_STATE_HOME` says. So a scenario that writes limits names its files as the third part of its entry in `WINDOWS`, and gets a `HOME` of its own.
-`try.py` runs on the `python3` of macOS, 3.9, and plays `window.py` too, so that file has no `match`. `try.py window` plays it alone.
+`try.py` runs on the `python3` of macOS, 3.9, and plays `window.py` too, so that file has no `match`. `try.py window` plays it alone, and `try.py 'a copy' 'the same ask'` plays the cases that you name: play the whole, a minute, once before you land.
+An ask reads `ask.json` once its process runs, so two of one folder that begin at once can read the same one: a case with two different asks waits until the first has read its own.
 To see a state by an image, import `check/eye.py` in a script: `window = eye.windows()`, `base = window.stage("signs_in")`, `w = window.Window(base, 120, 40)`, then `eye.Hand(w).play([STEP, ..])`.
 Each build that runs shares these files, the half written one of this tree too. So a new form gets a file of a new name, as `payer.json` beside `who.json`.
 

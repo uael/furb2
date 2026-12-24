@@ -66,9 +66,9 @@ def _back():
 @on("done")
 async def _signed(id, value=None, error=None):
   """A person signs in once, or has an account tried again that Claude shut, and each agent that could not go on without it does."""
-  if not re.match("needs a person: .*(signed out|shut by Claude)", error or "", re.S) or getattr(me, "looks", "") in calls: return
+  if not re.match("needs a person: .*(signed out|shut by Claude)", error or "", re.S) or getattr(me, "awaits_login", "") in calls: return
   looks = bash(_runs("signed"), _json.dumps(settings), timeout=7 * 86400)
-  me.looks = looks.id
+  me.awaits_login = looks.id
   await looks
   _back()
 
@@ -111,8 +111,8 @@ def _asks(kind, model="", same=0, new=(), *_):
 async def _keeps(id, value=None, error=None):
   """An agent at rest reads its past once more just before Claude lets go of it, as often as the setting `keep` says. claude.py knows such an ask by its last part, and stops it at its first word."""
   keeps = value[2].get("keeps") if id.startswith("reply") and isinstance(value, list) and value[2:] else None
-  me.kept = getattr(me, "kept", 0) + 1 if id == getattr(me, "keeping", "") else 0
-  if not keeps or me.kept >= settings.get("keep", 0): return
+  me.renewed = getattr(me, "renewed", 0) + 1 if id == getattr(me, "keeping", "") else 0
+  if not keeps or me.renewed >= settings.get("keep", 0): return
   asks, rest = getattr(me, "asks", 0), getattr(me, "asks", 0) + keeps - 45 - loop().time()  # before the compaction of an agent at rest, which waits for 15 s more
   if rest < 0: return
   await asyncio.sleep(rest)

@@ -13,7 +13,7 @@ PLANTS = [
   ("the other accounts are lost", 'first + [one for one in own if one["name"] != name]}', "first}"),
   ("a look changes the settings", "if name else now", "if True else now"),
   ("another order asks nothing again", '"credits", "order")]', '"credits")]'),
-  ("a past is kept for ever", "me.kept >= settings", "False and settings"),
+  ("a past is kept for ever", "me.renewed >= settings", "False and settings"),
   ("a past is kept beside other work", "me.asks != asks or", ""),
   ("a past that was cut is kept", "_same() == len(sent) > 0", "sent"),
   ("another model is asked to keep a past", 'if re.match(_CLAUDE, me.model) and not busy', "if not busy"),

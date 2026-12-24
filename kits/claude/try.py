@@ -854,10 +854,14 @@ def main():
       found = any(old in text for text in sources.values())
       return case, wrong(right, os.path.join(HERE, 'claude.py'), case), found and wrong(fault, os.path.join(folder, 'claude.py'), case)
 
+  only = sys.argv[1:]
   with ThreadPoolExecutor(16) as pool:
-    for case, bad, seen in pool.map(both, CASES):
+    for case, bad, seen in pool.map(both, only or CASES):
       bad and failed.append('%s: %s' % (case, bad))
       seen or failed.append('%s: the planted fault was not seen' % case)
+  if only:
+    print('%d cases, each with a planted fault, %d wrong' % (len(only), len(failed)), *failed, sep='\n')
+    sys.exit(bool(failed))
   for fault in ("save(path, json.dumps(dict(kept, **{model: one})))", "save(path, '{}')"), ('version=version, ', ''):  # which version answered
     both('pieces', fault)[2] or failed.append('pieces: the planted fault %r was not seen' % fault[1])
   Api.asked and failed.append('furb itself asks Claude for %s' % set(Api.asked))
