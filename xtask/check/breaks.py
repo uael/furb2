@@ -13,10 +13,11 @@ in what an agent read splits it in its own program, as 'holds all ' + 'of it', s
 # [tool.furb.breaks]
 # when = "after"
 # builds = true
+# split = 8
 # reads = ["xtask/check/scripted", "xtask/check/cases", "xtask/check/log.py"]
 # ///
 import concurrent.futures, contextlib, fcntl, getpass, hashlib, inspect, json, os, re, shutil, signal, socket, sqlite3, stat, struct, subprocess, sys, time
-from kills import FURB, ROOT, TMP, Session
+from kills import FURB, ROOT, TMP, Session, share
 
 CASES, ME = {}, getpass.getuser()
 def case(f, among=CASES):
@@ -1679,7 +1680,7 @@ def broke(revision, names):
 def main():
   names = sys.argv[1:]
   if names[:1] == ["--broke"]: return broke(names[1], names[2:] or [*CASES])
-  names, planted = names or [*CASES], {}
+  names, planted = names or share(CASES), {}
   for _ in range(2): case(main, planted)
   try: planted["main"](None); sys.exit("two cases of one name are not seen, so this proves nothing")
   except Broken: pass
