@@ -70,7 +70,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | Command | What it does |
 |---|---|
 | `furb ask` | Ask the session of this folder, and print its answer. What comes by a pipe follows the text |
-| `furb say` | Say something in the session of this folder, or give it a command and print what came of it |
+| `furb say` | Say something in the session of this folder, or give it a command and print what came of it. With no words here it takes those of a pipe |
 | `furb watch` | Print each entry of the session of this folder as it comes, as one line of JSON |
 | `furb log` | Print all that the model of an agent read and wrote, or what one of its calls gave |
 | `furb stop` | Stop all that goes on in the session of this folder |
