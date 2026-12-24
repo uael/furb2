@@ -188,9 +188,10 @@ def arrives(shot, data="", sha="", why=""):
     head = base64.b64decode(data[:32])
     shot.sha, shot.bytes, shot.size, shot.why = (sha, data, [int.from_bytes(head[n:n + 4], "big") for n in (16, 20)], "") if head[:4] == b"\x89PNG" else (sha, "", None, "is no PNG, so it opens beside this window")
 
+held_for = types.SimpleNamespace(images=60)  # seconds without being seen, from which on the terminal need not hold an image
 def forgets():
   """Let go of what nobody saw for a minute, in the terminal and here."""
-  for number in [n for n, at in painted.items() if me.now - at > 60]: del painted[number]; do("image", [number, 0, 0], "")
+  for number in [n for n, at in painted.items() if me.now - at > held_for.images]: del painted[number]; do("image", [number, 0, 0], "")
   if not painted: shots.clear()
 
 def markdown(said, wide=0):
