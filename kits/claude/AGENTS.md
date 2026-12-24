@@ -14,6 +14,8 @@ With 0.00 % for a past that changed the fault is not here: count new agents and 
 `check/covers.py` says what fills a limit in dollars. A share belongs to the moment when its reply was asked: by its end, $196 became $121.
 To put a proxy there, set `ANTHROPIC_BASE_URL` after `CLEAN` in `environment()` of a copy, ask it for `accept-encoding: identity`, and keep the headers out of what it writes, since one holds the token.
 
+A copy of an agent reads what it shares from the cache. Its first ask begins a block at the part `created` and marks the block before it, and of several copies of an agent that never asked the later ones wait for the first words of the first (88). That mark is the fourth and last that Claude takes: two of Claude Code stand in the system text and one is at the end. The block stays in each later ask, with no mark, since a joined one would be another text.
+
 The cache is asked for 5 minutes. An hour costs more, since each write takes 2 times the input then: on 12,580 replies of three real records it cost 457 M of input, 5 minutes 412 M, and 5 minutes with
 a compaction of each agent at rest from 150,000 tokens on 383 M. How an agent at rest keeps its past, by the real rests of
 760 replies, in thousand tokens of input: its last ask once more before the 5 minutes end, twice at most (`keep`, 14,006, weight 84), 5 minutes alone (14,616, 55), an hour for all

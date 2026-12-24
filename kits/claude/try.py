@@ -58,10 +58,10 @@ def play(case):
     stream(type='message_delta', delta={'stop_reason': why}, usage={'output_tokens': 6})
     tell(type='result', is_error=False, total_cost_usd=0.25, modelUsage={'m': {'contextWindow': 200000}})
 
-  if case in ('the same start', 'the same ask'):
+  if case in ('the same start', 'the same ask', 'copies at once'):
     with open('times', 'a') as file:
       file.write('%f\n' % time.time())
-    time.sleep(1)
+    time.sleep(3)  # on a busy machine two that begin at once stood 1 s apart
   if case == 'lines that are none':
     tell(note='of a kind that nobody knows')
     print('{"type": "stream_ev', flush=True)
@@ -229,6 +229,8 @@ CASES = {
   'one signed out': ({'accounts': [A, B], 'fallback': 'openrouter/x'}, ['b goes on in place of a'], r'\Alimit: .*\[\d+\]', ("resets and min(resets) > time", "until > time")),
   'the same start': ({}, REPLY, None, ("fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)", "pass")),
   'the same ask': ({}, REPLY, None, ("self.marks * (len(self.marks) == 1)", "[]")),
+  'copies at once': ({}, REPLY, None, ("self.shared * (not", "[] * (not")),
+  'a copy': ({}, REPLY, None, ("in shared + last[-1:]", "in last[-1:]")),
   'an image': ({}, REPLY, None, ("text[at:line.end()]", "text[at:line.start()]")),
   'many images': ({}, REPLY, None, ("total > 20 << 20", "total > 40 << 20")),
   'same bytes': ({}, REPLY, None, ("'#%s\\n%s' % (name,", "'#%s\\n%s %s' % (name, time.time(),")),
@@ -695,14 +697,27 @@ def wrong(folder, program, case):
   if case == 'heads':
     text = json.loads(read(folder, 'last.jsonl'))['message']['content'][0]['text']
     return '\n #@ada\n# two' not in text and 'a line of a file reads as what a person says'
-  if case in ('the same start', 'the same ask'):  # two at once: the second begins once the first has its first words, and then nobody waits
+  if case == 'a copy':  # what copies share is marked in their first ask, and stands there as the same block for good
+    copy = [['ask1', 'one'], ['created', 'You are b'], ['ask9', 'two']]
+    ask(folder, program, case, copy).communicate(timeout=8)
+    first = json.loads(read(folder, 'last.jsonl'))['message']['content']
+    ask(folder, program, case, copy + [['reply2', 'x = 1'], ['ask10', 'three']]).communicate(timeout=8)
+    after = json.loads(read(folder, 'past.jsonl').splitlines()[0])['message']['content']
+    return ([one['text'] for one in first] != ['#ask1\none\n\n', '#created\nYou are b\n\n#ask9\ntwo'] or not all('cache_control' in one for one in first)
+      or after != [{'type': 'text', 'text': one['text']} for one in first]) and 'a copy says %s, and later %s' % (first, after)
+  if case in ('the same start', 'the same ask', 'copies at once'):  # two at once: the second begins once the first has its first words, and then nobody waits
     if case == 'the same start':  # and else the text of the system stands in the cache already
       shutil.rmtree(os.path.join(folder, 'state'))
     os.remove(os.path.join(folder, 'times'))
-    for child in [ask(folder, program, case, GROWN[:1]) for _ in range(2)]:
-      child.communicate(timeout=12)
+    children, ends = [], time.time() + 10
+    for name in 'bc':
+      children.append(ask(folder, program, case, GROWN[:1] + [['created', 'You are %s' % name]] * (case == 'copies at once')))
+      while case == 'copies at once' and not os.path.exists(os.path.join(folder, 'times')) and time.time() < ends:
+        time.sleep(0.02)  # both read one file, and the second writes another ask there
+    for child in children:
+      child.communicate(timeout=20)
     one, two = sorted(map(float, read(folder, 'times').split()))
-    return two - one < 0.9 and 'two asks wrote the same start at once, %.2f s apart' % (two - one)
+    return two - one < 2.9 and 'two asks wrote the same start at once, %.2f s apart' % (two - one)
   if case.startswith('a full account'):  # four agents wait, and he lifts the limit by hand
     known, starts = os.path.join(folder, 'state/furb/claude/accounts/a/limits.json'), lambda: len(read(folder, 'starts').split())
     def since():

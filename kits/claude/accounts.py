@@ -126,8 +126,14 @@ class Accounts:
     self.asked = model  # the whole name of the model while the cache of the conversation lasts, since a new one behind a short name reads none of it
     self.marks, sofar = [], hashlib.sha256(json.dumps([model, system]).encode())
     for role, text in said:
+      before = sofar.copy()
       sofar.update(json.dumps([role, text]).encode())
       self.marks += [os.path.join(STATE, 'held', sofar.hexdigest()[:32])] * (role == 'user')
+    self.shared = []  # in the first ask of a copy, what names all that it has in common with the other copies of that agent
+    if said:
+      head, copied, _ = ('\n\n' + text).rpartition('\n\n#created\n')
+      before.update(head.encode())
+      self.shared = [before.hexdigest()] * bool(copied)
 
   def path(self, name, *more):
     return os.path.join(STATE, 'accounts', re.sub(r'\W', '_', name), *more)
@@ -222,6 +228,9 @@ class Accounts:
     """Whether only a person can help: each account said four times, over 14 seconds, that it is signed out, or Claude shut it."""
     return all(self.shut(one['name']) or self.out.get(one['name'], (0,))[0] > 3 for one in self.all)
 
+  def warm(self, mark):
+    return os.path.exists(mark) and time.time() - os.path.getmtime(mark) < KEEPS
+
   def pick(self, full=False):
     """The first account of the list that is free, else none, or with `full` one whose limit may be lifted by now. With the order `reset` the one whose cache holds the most of this conversation, else the one whose rest is lost first."""
     free = [one for one in self.all if self.until(one['name']) <= time.time()]
@@ -229,7 +238,7 @@ class Accounts:
       free = [one for one in self.all if self.soon(one['name'])]
     if self.settings['order'] == 'reset':
       free.sort(key=self.lost_at)
-    warm = [load(mark) for mark in reversed(self.marks) if os.path.exists(mark) and time.time() - os.path.getmtime(mark) < KEEPS]
+    warm = [load(mark) for mark in filter(self.warm, reversed(self.marks))]
     warm = [one for one in warm if isinstance(one, dict)]
     names = [one.get('name') for one in warm if self.settings['order'] == 'reset']  # to leave a cache writes the whole past once in another one
     taken = min(free, key=lambda one: names.index(one['name']) if one['name'] in names else len(names), default=None)
@@ -267,8 +276,10 @@ class Accounts:
     return '; '.join((full + windows or ['nothing is known of its limits yet']) + free)
 
   def first(self, name, say):
-    """Wait for the start that this ask shares with others: the text of the system, and all of a first ask, since agents that begin at once often get the same one."""
-    begun = [self.start(name, key, say) for key in [self.system] + self.marks * (len(self.marks) == 1)]
+    """Wait for the start that this ask shares with others: the text of the system, all of a first ask, since agents that begin at once often get the same one,
+    and what copies of one agent share, when that agent never asked and so left nothing in the cache."""
+    keys = [self.system] + self.marks * (len(self.marks) == 1) + self.shared * (not any(map(self.warm, self.marks[:-1])))
+    begun = [self.start(name, key, say) for key in keys]
     return lambda came=True: [one(came) for one in begun]
 
   def start(self, name, key, say):

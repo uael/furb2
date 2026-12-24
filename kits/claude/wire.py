@@ -44,7 +44,7 @@ def sent(folder, without=(), more=()):
   server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Api)
   threading.Thread(target=server.serve_forever, daemon=True).start()
   words = WORDS.format(folder.replace('/later', ''))
-  history = [['say1', words], ['reply1', 'x = 1'], ['read1', LARGE], ['reply2', ''], ['say2', 'one'], ['say3', image(folder) + '\n' + words], *more]
+  history = [['say1', words], ['reply1', 'x = 1'], ['read1', LARGE], ['reply2', ''], ['say2', 'one'], ['say3', image(folder) + '\nIt shows noise'], ['created', 'You are a copy\n' + words], *more]
   said, account = claude.messages(history), {'name': 'wire', 'token': {'env': 'WIRE_TOKEN'}}
   os.environ['WIRE_TOKEN'] = 'none'
   env = Accounts(MODEL, {'accounts': [account]}, '', said).environment(account)
@@ -71,7 +71,7 @@ def sent(folder, without=(), more=()):
 
 def kept(first, second):
   """What the second request says otherwise than the first before the words that are new, so that nothing after it comes from the cache."""
-  bare = lambda said: json.dumps(said, sort_keys=True).replace(', "cache_control": {"type": "ephemeral"}', '').replace('"cache_control": {"type": "ephemeral"}, ', '')
+  bare = lambda said: json.dumps(json.loads(json.dumps(said), object_hook=lambda one: {key: one[key] for key in one if key != 'cache_control'}), sort_keys=True)
   plain = lambda one: [one['role'], bare([{'type': 'text', 'text': one['content']}] if isinstance(one['content'], str) else one['content'])]
   if bare([first['system'], first.get('tools')]) != bare([second['system'], second.get('tools')]):
     return 'the system text or the tools'

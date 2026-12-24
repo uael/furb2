@@ -33,6 +33,7 @@ HEAD = re.compile(r'^#(?=@|(ask|reply)\d|(from|kit) |(turn|past|start|go on)$)',
 
 # A line that names an image which the program see.py of the kit sight kept. The image goes to the model after its line.
 IMAGE = re.compile(r'(?:^\[image |!\[[^\n]{0,300}?\]\([^)\n]*/furb/images/)([0-9a-f]{64}\.(?:png|jpeg|gif|webp))(?:\.png)?(?:\)|\]$)', re.M)
+COPY = re.compile(r'(?<=\n\n)(?=#created\n)')  # where an agent became a copy of another one
 IMAGES = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'images')
 
 # What a program writes for a terminal alone: links, colors and moves.
@@ -98,6 +99,11 @@ def blocks(text, seen):
   return made + [{'type': 'text', 'text': text[at:]}] * bool(text[at:].strip() or not made)
 
 
+def turned(text, seen):
+  """What a user says, as the content of a message. Where an agent became a copy a block begins, since all before it is the same in each copy of one agent. It begins there for good, so a copy of the copy reads the same."""
+  return [block for part in COPY.split(text) for block in blocks(part, seen)]
+
+
 def hand_over(model, system, said, session, context=None, thought=lambda at: {}):
   """Write what Claude Code reads: the system text, the past as a conversation, and the last message. Give the words that name the past, and a mark of what
   stands in it beside the texts. A thought holds only behind the same images and the same context: Claude refuses a request with any other, and Claude Code then sends it again with no thought at all."""
@@ -111,14 +117,18 @@ def hand_over(model, system, said, session, context=None, thought=lambda at: {})
     kept = thought(at // 2) if role == 'assistant' else {}
     if kept.get('beside', beside.hexdigest()) != beside.hexdigest():
       kept = {}
-    message = {'role': role, 'content': kept.get('blocks', []) + blocks(text, seen if role == 'user' else ())}
+    message = {'role': role, 'content': kept.get('blocks', []) + (turned(text, seen) if role == 'user' else blocks(text, ()))}
     rows.append({'type': role, 'message': dict(message, model=kept.get('model', model)) if role == 'assistant' else message})
   for at, row in enumerate(rows):
     row.update(uuid=str(uuid.UUID(int=at + 1)), parentUuid=str(uuid.UUID(int=at)) if at else None, sessionId=session, isSidechain=False,
       userType='external', cwd='/', timestamp='2026-01-01T00:00:00.000Z')
   # A version of Claude Code may add a line of its own after the last message, so the message carries its own mark for the cache.
-  last = blocks(said[-1][1], seen)
-  last[-1]['cache_control'] = {'type': 'ephemeral', 'ttl': '5m'}
+  # In the first ask of a copy what it shares has one too: then the first of several copies writes it, and the others read it.
+  last = turned(said[-1][1], seen)
+  copied = max([at for at, one in enumerate(last) if one.get('text', '').startswith('#created\n')] or [-1])
+  shared = ((rows and rows[-1].get('message', {}).get('content') or []) + last[:copied])[-1:] if copied >= 0 else []
+  for one in shared + last[-1:]:
+    one['cache_control'] = {'type': 'ephemeral', 'ttl': '5m'}
   save('system.md', system or ' ')
   save('past.jsonl', ''.join(json.dumps(row) + '\n' for row in rows))
   save('last.jsonl', json.dumps({'type': 'user', 'message': {'role': 'user', 'content': last}, 'client_composed': True}) + '\n')
