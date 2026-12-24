@@ -65,7 +65,7 @@ class Web:
 
   def key(self, settings):
     place = settings.get("key") or {}
-    name = json.dumps(place)
+    name = json.dumps([place, settings.get("signed")])  # a new sign-in can leave another key at the same place
     if name not in self.keys:
       self.keys[name] = secret(place)
     return self.keys[name]
@@ -142,6 +142,7 @@ class Web:
       raise Later("%s is busy (%d)" % (body["model"], status))
     if status == 401:
       self.keys.clear()
+      raise Fault("OpenRouter refuses your key: %s (401)" % why)
     raise Fault("%s: %s (%d)" % (body["model"], why, status))
 
 

@@ -13,7 +13,7 @@ Each word of the file is a tone of its own, and the server hears which ones came
 # when = "after"
 # builds = true
 # ///
-import array, base64, http.server, importlib.util, io, json, math, os, pathlib, re, shutil, subprocess, sys, tempfile, threading, time, wave
+import array, base64, http.server, importlib.util, io, json, math, os, pathlib, re, shutil, subprocess, sys, tempfile, threading, time, urllib.parse, wave
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = pathlib.Path(os.environ.get("FURB_ROOT", HERE.parent.parent))
@@ -54,18 +54,25 @@ class Fake(http.server.ThreadingHTTPServer):
   daemon_threads = True
   def __init__(self, delays=(0.15, 0.1)):
     super().__init__(("127.0.0.1", 0), Answer)
-    self.delays, self.asked, self.fails, self.hears = delays, [], None, lambda text: text
+    self.delays, self.asked, self.fails, self.hears, self.key = delays, [], None, lambda text: text, "no secret"  # key: the only one that it takes
     threading.Thread(target=self.serve_forever, daemon=True).start()
   @property
-  def url(self): return f"http://127.0.0.1:{self.server_address[1]}/v1"
+  def url(self): return f"http://127.0.0.1:{self.server_address[1]}/api/v1"
   def handle_error(self, *_): pass
 
 class Answer(http.server.BaseHTTPRequestHandler):
   protocol_version, disable_nagle_algorithm = "HTTP/1.1", True
   def log_message(self, *_): pass
+  def do_GET(self):
+    """The page on which he allows a key, and that goes back to furb by itself."""
+    back = urllib.parse.parse_qs(self.path.partition("?")[2])["callback_url"][0]
+    self.send_response(302); self.send_header("location", back + "?code=allowed"); self.send_header("content-length", "0"); self.end_headers()
   def do_POST(self):
     body = json.loads(self.rfile.read(int(self.headers["content-length"])))
     fake, heard = self.server, "input_audio" in body
+    if self.path == "/api/v1/auth/keys":  # each sign-in gives another key, and takes the one before away
+      fake.key = f"key-{time.monotonic_ns()}"; return self.give(200, {"key": fake.key})
+    if self.headers["authorization"] != "Bearer " + fake.key: return self.give(401, {"error": {"message": "User not found."}})
     fake.asked.append((time.monotonic(), body))
     if fake.fails: return self.give(*fake.fails)
     time.sleep(fake.delays[not heard])
@@ -140,9 +147,10 @@ def case_click(w, fake):
   def click(sought):
     row, line = next((at, line) for at, line in enumerate(w.text().split("\n"), 1) if sought in line)
     w.type("\x1b[<0;{0};{1}M\x1b[<0;{0};{1}m".format(line.index(sought) + 1, row))
+  w.until(r"\$ skills")  # the last word that comes into this row, and it moves what stands at its right
   click("● hold"); w.until("⌃space ends"); w.until("ALPHA"); click("⌃space ends"); done(w)
   click("dictates"); w.until("Settings +kits.dictation"); w.type("\x1b"); w.until("ALPHA")
-  hold(w, 2.4); w.type(FOCUS); done(w)
+  hold(w, 1); w.until("let go"); w.until("ALPHA.*ALPHA BRAVO"); w.type(FOCUS); done(w)  # a window that is slow has not begun to hear by then
   twice = re.split(" (?=ALPHA)", input_(w))
   assert len(twice) == 2, w.text()
   for one, least in zip(twice, (1, 2)): all_(one, least)
@@ -209,7 +217,29 @@ def case_keyless(w, fake):
   w.until("to main +script"); w.type("\x1b[97;1:3u"); w.rest(1.2)
   assert "dictates" not in w.text(), w.text()
   w.type("a"); hold(w, 0.6); w.type(UP + "b"); w.until(r"a {5,}b")
-  w.type("\x15\x00"); w.until("no key of OpenRouter in")
+  w.type("\x15\x00"); w.until("dictation needs a key of OpenRouter: sign in")
+
+def case_signs(w, fake):
+  """With no key a held bar says what is missing. A press on it signs him in, and the next hold dictates in the same window. So it does after he signed in anew, which leaves another key at the same place, and once OpenRouter refused the key that he had."""
+  def dictates():
+    w.type("\x1b"); w.until("hold space dictates"); w.type("\x15"); w.rest(0.3)
+    hold(w, 1.6); w.type(UP); w.until("ALPHA BRAVO"); done(w); all_(input_(w), 2)
+  toml = w.base / "home/furb.toml"
+  signed = lambda: re.findall(r'signed = "(.*?)"', toml.read_text())
+  w.until("to main +script"); w.type("\x1b[97;1:3u"); hold(w, 0.6); w.type(UP)
+  w.until("dictation needs a key of OpenRouter"); w.shown("needs"); assert not fake.asked, fake.asked
+  w.press(*w.find("sign in")); w.until("OpenRouter +signed in"); w.shown("signed")
+  assert (w.base / "home/openrouter.key").read_text() == fake.key and signed(), toml.read_text()
+  dictates()
+  first, old = fake.key, signed(); w.type("\x15/openrouter\r"); w.until("Sign in anew"); w.press(*w.find("Sign in anew"))
+  end = time.monotonic() + 30
+  while fake.key == first or signed() == old: assert time.monotonic() < end, w.text(); w.rest(0.05)
+  w.until("OpenRouter +signed in"); dictates()
+  first, fake.key = fake.key, "another"; w.type("\x15"); w.rest(0.3); hold(w, 1.6); w.type(UP)  # the key was taken away at OpenRouter
+  w.until("OpenRouter refuses your key: sign in"); w.until("then /voice again"); w.shown("refused"); assert "401" not in w.text(), w.text(); w.press(*w.find("sign in on a page"))
+  end = time.monotonic() + 30
+  while fake.key == "another": assert time.monotonic() < end, w.text(); w.rest(0.05)
+  w.until("OpenRouter +signed in"); w.type("\x1b"); w.until("hold space dictates"); w.type("/voice again\r"); w.until("ALPHA BRAVO"); done(w); all_(input_(w), 2)
 
 def case_drops(w, fake):
   """esc drops what he says, and /voice back brings it back."""
@@ -271,7 +301,7 @@ FAULTS = [
   ("hold", "window.py", "if draft.caret >= at: draft.caret += len(said.rstrip())", "pass"),
   ("types", "window.py", "if its.down == since and not its.take", "if not its.take"),
   ("types", "window.py", "if said.strip(\" \") or", "if"),
-  ("turn", "window.py", "or not its.tells or", "or"),
+  ("turn", "window.py", "or not its.tells: its.down", ": its.down"),
   ("click", "window.py", "if not here: let_go()", "pass"),
   ("parts", "hear.py", "self.parts.append(Part(at))", "self.parts.append(Part(at + 30))"),
   ("kill", "hear.py", "    os.write(self.file, sound)\n", "    pass\n"),
@@ -281,8 +311,12 @@ FAULTS = [
   ("away", "window.py", "if at < one[\"at\"]:", "if at <= one[\"at\"]:"),
   ("refused", "hear.py", 'os.replace(self.path, self.path + ".old")', "os.remove(self.path)"),
   ("mute", "hear.py", "elif not any(self.levels) and", "elif False and"),
-  ("keyless", "window.py", "or not its.ready: its.down", "or False: its.down"),
+  ("keyless", "window.py", "if not its.ready:  # a bar", "if False:  # a bar"),
   ("drops", "window.py", 'ask("text", name)\n  else: teach', 'pass\n  else: teach'),
+  ("signs", "window.py", "and keyless(its.why), me.now)", "and False, me.now)"),
+  ("signs", "window.py", 'return order("/openrouter" +', 'return str("/openrouter" +'),
+  ("signs", "window.py", '" anew=yes" * ("refuses" in its.lacks)', '""'),
+  ("signs", "hear.py", 'json.dumps([place, settings.get("signed")])', "json.dumps(place)"),
   ("local", "hear.py", 'tell(got["waits"])', 'say(got["waits"])'),
   ("local", "hear.py", "while not ready.wait(3):", "while False:"),
   ("local", "window.py", 'and given("kits.dictation.local")', "and False"),
@@ -333,8 +367,9 @@ def one(name):
   (base / "home/furb.toml").write_text(f'model = "script"\nkits.script.on = true\nkits.dictation.microphone = "{base}/speech.wav"\nkits.openai.services = [{{ name = "openrouter", url = "{fake.url}", key = {{ env = "DICTATION_KEY" }} }}]\n')
   os.environ.pop("DICTATION_KEY", None)
   if name == "local": apple(base); (base / "home/furb.toml").open("a").write("kits.dictation.local = true\n")
-  elif name != "keyless": os.environ["DICTATION_KEY"] = "no secret"
-  began, w = time.monotonic(), drive.Window(base, 110)
+  elif name not in ("keyless", "signs"): os.environ["DICTATION_KEY"] = "no secret"
+  (base / "browser").write_text(f"#!{sys.executable} -B\nimport sys, urllib.request\nurllib.request.urlopen(sys.argv[1], timeout=20).read()\n"); (base / "browser").chmod(0o700)
+  began, w = time.monotonic(), drive.Window(base, 110, env={"BROWSER": f"{base}/browser %s"})
   try: CASES[name](w, fake); print(f"{name}: holds ({time.monotonic() - began:.1f} s)", flush=True); return 0
   except (AssertionError, LookupError, OSError) as why: print(f"{name}: FAULT {str(why)[:3500]}", flush=True); return 1
   finally:

@@ -12,3 +12,8 @@ craft (90, the sentence first 84, a list of both 60). Over 24 clips of synthetic
 right terms from 41 % to 62 %, and to 16.0 % and 60 % with the names that the kit found by itself. A short list of what a model writes in the
 place of a word of the craft mends more (82, a match by sound 60, the language model of macOS 30, since it translates unasked and invents).
 macOS keeps one translation model for each strategy and can hold one of them alone, so the kit tries the exact one, then the other.
+
+With no key a held bar still types its spaces, and a line under the input says what is missing, with a press that signs him in by `/openrouter` and one that opens `local`
+(88, a line of the foot that always stands 45, since who never dictates would read it for ever, nothing until ctrl+space 20, since who holds the bar would read nothing). A hold in the first moment is answered once
+hear.py knows what is missing. The time of the sign-in is part of the settings that hear.py gets, since a new key can stand at the same path. No spoken word leads there: with no key no word is heard, and
+`local` needs none.

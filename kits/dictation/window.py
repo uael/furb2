@@ -8,15 +8,16 @@ import difflib, json, types
 HELD = 0.25  # a space bar that is down for so long is held, and no space
 EARLY = 0.12  # the microphone opens before that is known, so the first word is whole. A space that is typed goes up sooner
 BARS, SPINS = "▁▂▃▄▅▆▇█", "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
+LACKS = {"no key of OpenRouter": "dictation needs a key of OpenRouter", "OpenRouter refuses your key": "OpenRouter refuses your key"}  # what hear.py says, and what he reads
 kept, draft = state("dictation", takes={}, last=None), state("draft")
-its = types.SimpleNamespace(ear=None, given=None, ready=False, why="", soon=False, began=[], tells=False, down=0.0, typed=1, take=None, levels=[], guess="", waits={}, asked=set(), fix=None, until=0.0, shown=False, held=False, since=0.0, late=False)
+its = types.SimpleNamespace(ear=None, given=None, ready=False, why="", soon=False, began=[], tells=False, down=0.0, typed=1, take=None, levels=[], guess="", waits={}, asked=set(), fix=None, until=0.0, shown=False, held=False, since=0.0, late=False, needs=0.0, lacks="", wants=0.0)
 
 def given(key, default=None): return next((k["value"] for k in me.config["keys"] if k["key"] == key), default)
 
 def settings():
   names = "local", "live", "final", "translator", "language", "words", "microphone"
   router = next((one for one in given("kits.openai.services") or [] if one.get("name") == "openrouter"), {})
-  return {**{n: given("kits.dictation." + n) for n in names}, "key": router.get("key") or {"env": "OPENROUTER_API_KEY"}, "url": (router.get("url") or "https://openrouter.ai/api/v1").rstrip("/")}
+  return {**{n: given("kits.dictation." + n) for n in names}, "key": router.get("key") or {"env": "OPENROUTER_API_KEY"}, "signed": router.get("signed"), "url": (router.get("url") or "https://openrouter.ai/api/v1").rstrip("/")}
 
 def talked(room=60000):
   """What was said last in this session, for the glossary: whether a person said it, and its text."""
@@ -35,7 +36,7 @@ def begin(*_):
   """Have the program ready, with the settings as they are now, and ask it for each text that an earlier window did not get."""
   now = settings()
   if not me.config["keys"] or its.ear and now == its.given: return
-  if now != its.given: its.began.clear()
+  if now != its.given: its.began.clear(); its.needs = 0.0
   its.given = now
   if not its.ear:
     its.began = [at for at in its.began if me.now - at < 60] + [me.now]
@@ -52,7 +53,9 @@ def heard(line):
     loop.call_later(0.5, begin)
     return
   if not isinstance(line, dict): return
-  if "ready" in line: its.ready, its.why, its.soon = line["ready"], line["why"], line.get("soon", False)
+  if "ready" in line:
+    its.ready, its.why, its.soon = line["ready"], line["why"], line.get("soon", False)
+    if me.now - its.wants < 10 and its.why: keyless(its.why)
   if line.get("why") and "ready" in line and not its.soon and given("kits.dictation.local"): notice(f"dictation: {its.why}", "bad", 30)  # he turned it on himself
   if "terms" in line: notice("glossary: " + (", ".join(line["terms"]) or "no terms yet"), stay=30)
   name = line.get("take")
@@ -77,13 +80,21 @@ def fitted(said, at):
   """The words with the spaces that part them from the text around their place."""
   return said and " " * bool(at and not draft.text[at - 1].isspace()) + said + " " * bool(draft.text[at:at + 1].isalnum())
 
+def keyless(why):
+  """Offer him the way to a key, where a key is what is missing."""
+  its.lacks = next((says for part, says in LACKS.items() if part in why), "")
+  if its.lacks: its.needs, me.dirty = me.now + 30, True
+  its.wants = 0.0 if why else me.now  # the program did not say yet what is missing
+  return its.lacks
+
 def put_text(name, said, why):
   follow()
+  lacks = why and keyless(why)
   at = min(kept.takes.pop(name)["at"], len(draft.text))
   its.waits.pop(name, None)
   if its.take == name: its.take = None
   its.guess = ""
-  if why: notice(f"dictation: {why}" + (". /voice again writes it once more" if said else ""), "warn", 12)
+  if why and not lacks: notice(f"dictation: {why}" + (". /voice again writes it once more" if said else ""), "warn", 12)
   if said:
     said = fitted(said, at)
     if draft.caret >= at: draft.caret += len(said.rstrip())  # right after the last word, where he goes on
@@ -100,7 +111,7 @@ def start(held=False):
   if not its.ear or not its.ready:
     if its.ear: its.ear.say(warm=settings())  # what was missing can stand now
     else: begin()
-    return notice(f"dictation: {its.why or 'its program is not ready yet'}", "warn", 12)
+    return keyless(its.why) or notice(f"dictation: {its.why or 'its program is not ready yet'}", "warn", 12)
   its.take, its.levels, its.guess = f"{int(me.now * 1000):012x}", [], ""
   kept.takes[its.take] = {"at": draft.caret, "seen": draft.text}
   its.shown, its.held, its.since = not held, held, me.now
@@ -122,7 +133,10 @@ def end(drop=False):
 
 @key("type")
 def space(said):
-  if said.strip(" ") or not its.tells or not its.ready: its.down = 0.0; return False
+  if said.strip(" ") or not its.tells: its.down = 0.0; return False
+  if not its.ready:  # a bar that is held types its spaces, and he reads what dictation needs
+    if not its.down: its.down = me.now; loop.call_later(HELD, lambda since: its.down == since and keyless(its.why), me.now)
+    return False
   if its.down: return  # it is still down, and repeats
   if its.take: return False
   its.down, its.typed = me.now, len(said)  # a window that was slow gets the first repeats with it
@@ -165,6 +179,8 @@ def clicked(name):
   if name == "dictate": return turn()
   if name == "voice": return voice()
   if name == "always" and its.fix: return teach(*its.fix)
+  if name == "signs": its.needs = 0.0; return order("/openrouter" + " anew=yes" * ("refuses" in its.lacks))  # a key that is refused still stands
+  if name == "hears": its.needs = 0.0; return order("/config kits.dictation.local")
   return False
 
 @key("enter")
@@ -233,6 +249,15 @@ def mended(said):
     form, term = " ".join(old[i:j]), " ".join(new[k:l])
     near = difflib.SequenceMatcher(None, form.lower().replace(" ", ""), term.lower().replace(" ", "")).ratio()
     if op == "replace" and j - i <= 3 and l - k <= 2 and near >= 0.6: its.fix, its.until = (term, form), me.now + 30
+
+@wrap("notices")
+def needs(those):
+  """What dictation needs before it can hear him, each a press away."""
+  if its.needs < me.now: return those
+  again(its.needs - me.now)
+  mac = [text(("or let this Mac hear you, with no key", "dim"), lead="  ", on="hears")] if "this Mac" in its.why else []
+  after = [text(("then /voice again writes what you said", "dim"), lead="  ")] if "refuses" in its.lacks else []
+  return column(those, text((its.lacks + ": ", "warn"), ("sign in", "bold accent"), (" on a page of your browser", "dim"), lead="  ", on="signs"), *mac, *after)
 
 @wrap("notices")
 def offer(those):
