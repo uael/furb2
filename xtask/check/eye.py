@@ -115,7 +115,7 @@ def typed(text, kitty=True):
   made = []
   for m in re.finditer(r"<((?:(?:ctrl|alt|shift|super)\+)*(?:[a-z]+\d?|[^\s<>]))>|([^<]+|<)", text):
     if m[1]: made.append((key(m[1], kitty=kitty), key(m[1], True, kitty) if kitty and m[1] not in ("enter", "tab", "backspace") else ""))
-    else: made.append((ast.literal_eval('"' + re.sub(r'(?<!\\)"', '\\"', m[2]).replace("\n", "\\n") + '"'), ""))
+    else: made.append((ast.literal_eval('"' + re.sub(r'(?<!\\)"', '\\"', m[2]).replace("\n", "\\n") + '"'), key("space", True) if kitty and m[2][-1:] == " " else ""))  # a space that never goes up is held, and a held one dictates
   return made
 
 class Hand:
@@ -444,7 +444,7 @@ def opened():
   """What windows gave to the program that opens a page or a file: a stand-in writes it down, since a walk must open nothing on the screen of a person."""
   return pathlib.Path(name).read_text() if os.path.exists(name := f"{BEDS}/bin/opened.{os.getpid()}") else ""
 
-HELD = """(version 1)(allow default)(deny network-outbound (remote ip))(deny signal)(allow signal (target same-sandbox))(deny file-write*)
+HELD = """(version 1)(allow default)(deny device-microphone)(deny network-outbound (remote ip))(deny signal)(allow signal (target same-sandbox))(deny file-write*)
 (allow file-write* (subpath "{bed}") (subpath "{beds}/snapshots") (subpath "{home}/.cache/furb-v2") (subpath "/dev"))"""
 
 def hold(bed):
@@ -480,7 +480,7 @@ def attends(bed, session, room):
   if not (session / "main/log").exists(): sys.exit(f"{session} holds no log of its agent main, so it is no session that this furb reads")
   if subprocess.run(["pgrep", "-af", f"serve {room}"], stdout=subprocess.DEVNULL).returncode: sys.exit(f"nothing serves {room} now")
   windows(); bed.mkdir(parents=True); (bed / "room").symlink_to(room); (bed / "live").touch()
-  wall = f'(version 1)(allow default)(deny file-write* (regex #"^{re.escape(str(session.resolve()))}/[^/]+/(log|pages|jobs)"))'
+  wall = f'(version 1)(allow default)(deny device-microphone)(deny file-write* (regex #"^{re.escape(str(session.resolve()))}/[^/]+/(log|pages|jobs)"))'
   (bed / "furb").write_text(f"#!/bin/sh\nunset FURB_HOME\nexec /usr/bin/sandbox-exec -p '{wall}' {os.environ['FURB_BIN']} --agent main\n"); (bed / "furb").chmod(0o755)  # opened on an agent it has a draft and a view of its own, which his next window never takes over
 
 def ends(bed): subprocess.run(["pkill", "-KILL", "-f", f"serve {bed}/room"])
