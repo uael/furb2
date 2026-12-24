@@ -299,13 +299,11 @@ held = [
   { law = "A provider that was turned off writes nothing more, also when another one that is on has the same model.", case = "xtask/check/breaks.py offtwin", at = "crates/furb-session", line = "none.map_or_else(|| self.unanswered(&call),", instead = "none.map_or_else(|| Result::<Option<String>>::Ok(None)," },
   { law = "The list of the accounts says who answers, and not which one holds the cache.", case = "kits/claude/try.py a new order of the accounts leaves an open conversation where it is" },
   { law = "Who acts next is one state of an ask, made from what is open.", case = "xtask/check/orders.py two replies at once" },
+  { law = "Each call names the ask that owns it, and one function says who hears its end: that ask, or the room once it is answered.", case = "xtask/check/orders.py a close ends what was left to run" },
   { law = "Progress is something that the ask never had, not a count of replies.", case = "xtask/check/orders.py what is printed again counts as progress" },
   { law = "The trial of a newer build has time for each agent of the session, and people read how far it came and that nothing is lost.", case = "xtask/check/builds.py late", at = "crates/furb-session", line = "MOST * f64::from(each)", instead = "MOST * f64::from(each.min(1))" },
   { law = "The trial of a newer build opens each agent, also beside one that has a next step for ever.", case = "xtask/check/builds.py ticks", at = "crates/furb-session", line = "} else if let Some(name) = names.pop() {", instead = "} else if names.len() > 2 && let Some(name) = names.pop() {" },
   { law = "A provider states the kind of a fault and the time of its end.", case = "kits/claude/try.py another model" },
-]
-gap = [
-  { law = "Who hears an end is its owner, stated, not guessed from five flags.", see = "heard, loud, ended, news and called in crates/furb-agent/text/engine.py", where = "crates/furb-agent/text/engine.py" },
 ]
 
 [[mistake]]

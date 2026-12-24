@@ -1154,7 +1154,8 @@ def _shared():
 def teach(name, code, settings=None):
   """Load a kit and say what each of its verbs does."""
   load(name, code, settings)
-  if told := "\n".join(f"{'await ' * inspect.iscoroutinefunction(v)}{k}{inspect.signature(v)}: {inspect.getdoc(v)}" for k, v in _verbs(kits[name]).items()): stand(f"kit {name}", told)
+  told = "\n".join(f"{'await ' * inspect.iscoroutinefunction(v)}{k}{inspect.signature(v)}: {inspect.getdoc(v)}" for k, v in _verbs(kits[name]).items())
+  if told or f"kit {name}" in stays: stand(f"kit {name}", told)
 
 def _change(name, code, settings=None):
   """A kit comes, changes, or goes when it has no code. New settings alone run nothing again."""

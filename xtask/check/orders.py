@@ -230,7 +230,8 @@ PLANTS = [
   ("what a show picks is told to nobody", "    try: seen.told = a.space.run(seen.show, a.show) is None", "    try: pass"),
   ("a read that is shown is told whole too", "if a.exception() or not a.show: to_inbox(a.id, told, 9000, a.row)", "to_inbox(a.id, str(got))"),
   ("a stop of the room takes it away", "  if p.id != \"room\": end(p)\n", "  end(p)\n"),
-  ("a kit with nothing to teach is told as an empty turn", "_verbs(kits[name]).items()): stand(f\"kit {name}\", told)", "_verbs(kits[name]).items()) + \" \": to_inbox(f\"kit {name}\", told.strip())"),
+  ("a kit with nothing to teach is told as an empty turn", "if told or f\"kit {name}\" in stays: stand(f\"kit {name}\", told)", "to_inbox(f\"kit {name}\", told)"),
+  ("a kit that gives no verb any more is told as if it did", "if told or f\"kit {name}\" in stays: stand", "if told: stand"),
   ("what was printed stays for ever", 'who = f"from {program.get() or me.name}"', 'who = p.id if p else me.name'),
   ("what still runs is not named", "if hearer(x.by) is p]", "if x.by is None]"),
   ("a kit that comes again hears twice", "  for fs in hooks.values(): fs[:] = [f for f in fs if f.__module__ != name]\n  new = ", "  new = "),
@@ -891,11 +892,13 @@ PLANTS += [("an older name of a command hands on the sign @ with the path", ".ge
 
 @own("a kit with no verb")
 def silent(texts, Walk):
-  """A kit that has no verb comes: nobody is told, since there is nothing to teach. One with a verb is told."""
+  """A kit that has no verb comes: nobody is told, since there is nothing to teach. One with a verb is told, and told as gone once it gives none any more: each older agent read three verbs of a kit that had hidden them hours before."""
   for name, code in ("silent", "limit = 3\n\n@on('tick')\ndef _hear(*_): pass"), ("extra", EXTRA):
     w = Walk(texts, []); w.step("kit", name, code, {})
     told = [t for t in w.furb.history + w.furb.inbox if t[0] == f"kit {name}"]
     if bool(told) != (name == "extra"): return f"of the kit {name} the agent is told {told}"
+  w.step("kit", "extra", "limit = 3\n\n@on('tick')\ndef _hear(*_): pass", {})
+  if "kit extra" in w.furb.stays or not any("It is gone" in t for n, t in w.furb.history + w.furb.inbox if n.endswith("kit extra")): return "a kit gives no verb any more, and what it gave stands there for good"
 
 @own("a program of a kit that writes what its kit reads")
 def written(texts, Walk):
@@ -1236,7 +1239,7 @@ def indents(texts, Walk):
 PLANTS += [("an indent finds the end of a deeper one", 'if old[:1] in (" ", "\\t") and count in ((), (1,))', "if False")]
 
 @own("a write that breaks a file of Python")
-def broken(texts, Walk):
+def breaks_python(texts, Walk):
   """A change left a `try:` with nothing in it. Its program had spelled that line, so the write gave its number alone, and the next run told of the fault."""
   good, bad = "a = 1\nif a:\n  b = 2\nc = 3\n", "t.replace('  b = 2', 'b = 23456789')"
   for path, was, code, want in (("f.py", good, bad, True), ("f.py", good, "t.replace('  b = 2', '  b = 23456789')", False), ("f.py", "def\n" + good, bad, False), ("f.txt", good, bad, False)):
