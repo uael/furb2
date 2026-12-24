@@ -412,7 +412,7 @@ def doors(source, **more):
   """The names of window.py, with what stands in for the doors of the window. A widget is a list of the rows that it shows."""
   bare = lambda *_: lambda part: part
   flat = lambda x: x if isinstance(x, str) else ''.join(map(flat, x[:1] if len(x) in (2, 3) and all(isinstance(one, str) for one in x) else x)) if x else ''
-  space = dict(dict.fromkeys(('wrap', 'click', 'tip', 'wheel', 'on'), bare), command=lambda part: part, state=lambda name, **first: types.SimpleNamespace(**first), functools=functools,
+  space = dict(dict.fromkeys(('wrap', 'click', 'tip', 'wheel', 'on', 'known_as', 'complete'), bare), command=lambda part: part, state=lambda name, **first: types.SimpleNamespace(**first), functools=functools,
     types=types, re=re, json=json, time=types.SimpleNamespace(strftime=time.strftime, localtime=time.gmtime, strptime=time.strptime, mktime=calendar.timegm), dialogs=[], agents={}, again=lambda wait: None, calls={}, live={}, running=lambda: [],
     view=types.SimpleNamespace(agent='main'), pieces=lambda x: [[x, '']] if isinstance(x, str) else [list(one) for one in x], paged=lambda x: x, middle=lambda x: [],
     text=lambda *said, lead='', right='', **_: [flat(lead) + flat(said) + (' |' + flat(right) if flat(right).strip() else '')],
