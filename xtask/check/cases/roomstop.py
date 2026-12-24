@@ -2,7 +2,7 @@ import subprocess
 
 def roomstop(s):
   """`furb stop` said that nothing goes on while the model still answered words of a person in the room, and it went on and was paid for."""
-  (s.folder / "h/kits/scripted/words").write_text("await bash('sleep 600')\fsay('done')")
+  (s.folder / "h/kits/scripted/words").write_text("await bash('sleep 600')\n\fsay('done')")
   def stop():
     got = subprocess.run([s.program, "stop"], cwd=s.work, env=s.env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
     law(got.returncode == 0, "it ends with", got.returncode, got.stderr)

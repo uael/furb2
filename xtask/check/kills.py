@@ -24,6 +24,8 @@ import atexit, collections, functools, concurrent.futures, contextlib, getpass, 
 import after
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+TEXTS = pathlib.Path(os.environ.get("FURB_TEXTS") or ROOT)  # what each session of a play reads: alone.py gives a furb with other kits, or none
+UNNAMED = "" if os.environ.get("NO_KITS") else "kits.naming.on = false\n"  # a session asks a model for no name. In a world with no kit, as `none` of alone.py, furb tells that nothing has this name
 # The door of each check that makes a repository: with a GIT_DIR from outside, as of a hook, it would commit into the branch that is judged.
 for name in [name for name in os.environ if name[:4] in ("GIT_", "REX_")]: del os.environ[name]  # with REX_BLOCK a window of a check would close the pane of who runs it
 if os.getpriority(os.PRIO_PROCESS, 0) < 10 and "FURB_FIRST" not in os.environ: os.setpriority(os.PRIO_PROCESS, 0, 10)  # what a person uses goes first, whoever plays this
@@ -193,13 +195,13 @@ class Session:
     self.work, kit, home = folder / "w", folder / "h/kits/scripted", folder / "home"
     self.work.mkdir(parents=True); goes(folder)
     (folder / "h").mkdir()
-    (folder / "h/furb.toml").write_text('model = "scripted"\nkits.scripted.on = true\nkits.naming.on = false\n')
+    (folder / "h/furb.toml").write_text('model = "scripted"\nkits.scripted.on = true\n' + UNNAMED)
     shutil.copytree(ROOT / "xtask/check/scripted", kit)
     script = (kit / "script.py").read_text().split("\n", 1)[1]
     (kit / "script.py").write_text(f"#!{sys.executable}\n{script}")
     (kit / "script.py").chmod(0o755)
     (kit / "words").write_text(WORDS)
-    for part in "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets", "kits": shutil.copytree(ROOT / part, folder / "root" / part)  # a change writes there
+    for part in "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets", "kits": shutil.copytree(TEXTS / part, folder / "root" / part)  # a change writes there
     (home / ".cache").mkdir(parents=True)
     (home / ".cache/furb-v2").symlink_to(pathlib.Path.home() / ".cache/furb-v2")
     self.first = (folder / "root/crates/furb-agent/text/engine.py").read_text()  # as it stood when this session began, since an edit of the tree can come meanwhile

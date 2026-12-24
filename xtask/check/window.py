@@ -1245,7 +1245,7 @@ def stage(name):
   kit = base / "home/kits/script"
   kit.mkdir(parents=True)
   if snapshots := os.environ.get("SNAPSHOTS"): (base / "home/snapshots").symlink_to(snapshots)
-  off = "".join(f"kits.{p.parent.name}.on = false\n" for p in ROOT.glob("kits/*/kit.toml")) if name.rstrip("!") in BARE else "kits.naming.on = false\n"
+  off = "".join(f"kits.{p.parent.name}.on = false\n" for p in ROOT.glob("kits/*/kit.toml")) if name.rstrip("!") in BARE and kills.UNNAMED else kills.UNNAMED
   (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\n' + off)
   if OWN:
     shutil.copytree(OWN, kit.parent / pathlib.Path(OWN).name, ignore=shutil.ignore_patterns(".git", "__pycache__"))

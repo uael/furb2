@@ -12,7 +12,7 @@ One real daemon serves a folder of its own, with a script in place of the model.
 # reads = ["xtask/check/scripted"]
 # ///
 import getpass, json, os, re, shutil, socket, sqlite3, subprocess, sys, time, traceback
-from kills import FURB, TMP, Session
+from kills import FURB, ROOT, TMP, Session
 
 SECRET = "sk-never-tell-this"
 WITHIN = 1.0  # the most seconds from a change to its effect, for the middle one of all changes here: a busy machine can hold up one of them
@@ -314,7 +314,7 @@ def check(s, faults):
   s.open()
   law(s.value("model") == "scripted" and s.config["model"]["line"] == 1, "the file gives the model", s.config["model"])
   law("greet" in s.can and "twice" in s.can, "a verb of a kit is a command", s.can)
-  ours = {one.name for one in (s.folder / "root/kits").iterdir()}
+  ours = {one.name for one in (ROOT / "kits").iterdir()}
   untold = [key for key, one in s.config.items() if ("." not in key or key.split(".")[1] in ours) and not 1 <= len(one.get("title", "").split()) <= 7]
   law(len(ours) > 20 and not untold, "a setting of furb has no title of one to seven words", untold)
   law(s.config["kits.greets.word"].get("title") == "", "a kit of a stranger with no title is told so", s.config["kits.greets.word"])
