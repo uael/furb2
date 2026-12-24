@@ -1,10 +1,10 @@
 """openai in the window: /openrouter signs him in to OpenRouter on a page of his browser, and says where his key stands."""
 KEYS = "https://openrouter.ai/settings/keys"
-own = state("openrouter", on="")  # the lit row, by what it does
+own = state("openrouter", on="", no="")  # the lit row, by what it does, and why his last code was not taken
 
 def router(): return next((s for one in me.config["keys"] if one["key"] == "kits.openai.services" for s in one["value"] or [] if s.get("name") == "openrouter"), {})
 
-signing = types.SimpleNamespace(key=None, last=None)
+signing = types.SimpleNamespace(key=None, last=None, sent=0)
 def signs():
   """The last sign-in: the call that runs it, or one that ended not long ago."""
   key = len(calls), len(running())
@@ -27,7 +27,7 @@ def stands():
   a, one = signs(), router()
   if a and a.end is None:
     if len(pages(a)) < 2: return "signing in", "accent", "Your browser opens, unless there is a key already.", [("stop", "Stop", "")]
-    return "signing in", "accent", "Allow a key for furb on the page in your browser. The rest happens by itself.", [("again", "Open the page again", ""), ("away", "Use a browser on another machine", "its page shows a code"), ("code", "Enter the code", ""), ("stop", "Stop", "")]
+    return "signing in", "accent", own.no or "Allow a key for furb on the page in your browser. The rest happens by itself.", [("again", "Open the page again", ""), ("away", "Sign in on another device", "such as a phone: its page shows a code"), ("code", "Enter the code", "36 signs, from that page"), ("stop", "Stop", "")]
   no, key = failed(a) if a else "", one.get("key") or {"env": "OPENROUTER_API_KEY"}
   refused = any("OpenRouter refuses the key" in str(q.words) for q in questions())
   found = "" if not a or no or not a.value[1].startswith("Your key is in ") or known() else a.value[1].partition(". /openrouter")[0] + "."  # the sign-in itself saw it, before the session said which models he has
@@ -50,7 +50,7 @@ def shown(room):
     o = dict(on=f"openrouter {does}", fill="mark" if does == on else "", rest=" ")
     rows.append(text((words, "bold" if does == on else ""), (f"  {beside}" if beside else "", "dim" if does == on else "faint"), lead=(f"{n:>3}  ", "faint"), cut=True, **o))
     if does == "away" and me.height >= 20: rows.append(text((pages(a)[1], "dim" if does == on else "faint"), lead="     ", char=True, most=3, **o))
-  return column(paged(column(text(("OpenRouter  ", "bold"), (word, ink), cut=True), "", text((said, "bad" if ink == "bad" else ""), measure=READS), "", *rows)), middle(""))
+  return column(paged(column(text(("OpenRouter  ", "bold"), (word, ink), cut=True), "", text((said, "bad" if ink == "bad" or said == own.no else ""), measure=READS), "", *rows)), middle(""))
 
 @wrap("input")
 def waits(box):
@@ -80,7 +80,10 @@ def panel(key, *x):
 def acts_on(does):
   """Do what a row says."""
   own.on, a = does, signs()
-  if does == "sign": own.on = ""; return send(command="/openrouter" + " anew=yes" * (stands()[1] != "warn"), to=view.agent)
+  if does == "sign":
+    if me.now - signing.sent < 3: return  # a key that is held, or a finger that presses twice
+    own.on, own.no, signing.sent = "", "", me.now
+    return send(command="/openrouter" + " anew=yes" * (stands()[1] != "warn"), to=view.agent)
   if does == "again" and a and pages(a): return do("open", pages(a)[0])
   if does == "stop" and a: return send(stop=a.name, to=a.agent)
   if does == "keys": return do("open", KEYS)
@@ -99,13 +102,14 @@ async def codes(opens):
   """A page that cannot come back to the machine of furb shows a code. Its address is copied too, for a browser that this machine does not have."""
   a = signs()
   if opens and a and len(pages(a)) > 1: do("open", pages(a)[1]); copy(pages(a)[1])
-  code = await ask("Enter the code that the page shows", hint="the address of a page that did not load works too")
-  if code and (a := signs()): send(command=f"/openrouter code={''.join(code.split())}", to=a.agent)
+  code = await ask("Enter the code of 36 signs that the page shows at the end", hint="the digits of a mail go into that page. The address of a page that did not load works too")
+  if code and (a := signs()): own.no = ""; send(command=f"/openrouter code={''.join(code.split())}", to=a.agent)
 
 @on("told")
 def fails(line, said):
   """The view shows how the sign-in goes, so only what it does not show is said beside it."""
-  if panel in dialogs and line.startswith("/openrouter") and not said.startswith(("nobody is signed in", "OpenRouter is checking", "Your key is in", "a sign-in is waiting for its page")): notice(said, "bad" if "no sign-in is waiting" in said else "dim", 8)
+  if panel in dialogs and line.startswith("/openrouter code=") and (a := signs()) and a.end is None and not said.startswith("The sign-in has"): own.no, own.on = said[:1].upper() + said[1:] + ".", "code"
+  elif panel in dialogs and line.startswith("/openrouter") and not said.startswith(("nobody is signed in", "The sign-in has", "Your key is in", "a sign-in is waiting for its page")): notice(said, "bad" if "no sign-in is waiting" in said else "dim", 8)
 
 @command
 def openrouter(code="", anew=False):

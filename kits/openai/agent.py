@@ -8,13 +8,16 @@ import json as _json, shlex as _shlex
 
 async def openrouter(code="", anew=False):
   """For a person who asks: sign in to OpenRouter on a page of his browser, which gives furb a key there for the models of all makers. code is what that page shows when the browser stands on another machine than furb. With a key that stands no page opens, unless anew=True."""
-  waits = calls.get(getattr(me, "router", ""))
+  waits, code = calls.get(getattr(me, "router", "")), code.strip()
+  if re.fullmatch(r"\d{4,8}", code): raise Refused("OpenRouter sends these digits by mail to log you in, so type them into its page. Once you allow the key there, that page shows a code of 36 signs: this one is for furb")
   if code:
     if not waits: raise Refused("no sign-in is waiting for a code: /openrouter begins one")
-    await bash('umask 077; cat > "$TMPDIR/openrouter.part" && mv "$TMPDIR/openrouter.part" "$TMPDIR/openrouter.code"', code.strip())
-    return "OpenRouter is checking the code."
-  if waits and not anew: return "a sign-in is waiting for its page already: /openrouter anew=yes begins another"
-  if waits: waits.cancel("since another sign-in began")
+    told = bash('umask 077; cd "$TMPDIR" && rm -f openrouter.code.no && cat > openrouter.part && mv openrouter.part openrouter.code && until [ -s openrouter.code.no ]; do sleep 0.2; done; cat openrouter.code.no', code, timeout=60)
+    await asyncio.wait([told, waits], return_when=asyncio.FIRST_COMPLETED)
+    if told.done(): raise Refused(f"{(await told).strip()}. The sign-in still waits for the code that its page shows")
+    told.cancel()
+    return "The sign-in has its answer."
+  if waits: return "a sign-in is waiting for its page already"  # a press that came six times opened six pages, and each ended the one before
   signs = bash(_shlex.join(["python3", "-B", settings["folder"] + "/openai.py", "sign_in"]) + ' "$TMPDIR/openrouter.code"', _json.dumps({"services": settings.get("services") or [], "anew": anew}), timeout=1000, ok=(0, 1))
   me.router = signs.id
   said = await signs

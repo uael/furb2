@@ -9,11 +9,12 @@ PLANTS = [
   ("another key looks like the old one", ', "signed": key[1]', ""),
   ("who failed to sign in is told that he did", r're.fullmatch(r"(\S+ \S+) (.+)", kept)', r're.fullmatch(r"(\S*) ?(.+)", kept)'),
   ("a code goes to nobody", "if not waits: raise", "if False: raise"),
+  ("the digits of a mail go to OpenRouter", 'if re.fullmatch(r"\\d{4,8}", code): raise', "if False: raise"),
+  ("a wrong code is told as a right one", "if told.done(): raise", "if False: raise"),
   ("a browser that goes on hides the key", ' and row[0] != "["', ""),
-  ("each press opens a page", "if waits and not anew: return", "if None: return"),
+  ("each press opens a page", "if waits: return", "if None: return"),
   ("who wants another key gets none", '"anew": anew', '"anew": False'),
   ("a key that stands is a sign-in that failed", 'if last.startswith("Your key is in "): return last', "if False: return last"),
-  ("two sign-ins run at once", 'if waits: waits.cancel(', 'if None: waits.cancel('),
   ("each setting asks again", "if was in (None, me.openai)", "if was is None"),
   ("a model of another kit is asked again", 'me.model.split("/")[0] in (', "me.model in (me.model, "),
   ("a new service wakes nobody", ": _again()", ": pass"),
@@ -54,14 +55,21 @@ def signs(texts, Walk):
   if bad := says([{**his, **new, "signed": "before"}], {**his, **new}, why="OpenRouter refuses the key: no (401)"): return bad
   w = out([]); w.command("/openrouter"); [(first, _)] = w.all("bash"); w.command("/openrouter"); [(still, _)] = w.all("bash")
   if first != still or "a sign-in is waiting for its page already" not in str(w.said) + str(w.furb.inbox): return f"while a page waits he asks again, and {w.open} is open"
-  w.command("/openrouter anew=yes"); [(second, (_, stdin, *_))] = w.all("bash")
-  if first == second or not json.loads(stdin)["anew"]: return f"another sign-in did not begin: {stdin}"
-  w.command("/openrouter code=http://localhost:1/x?code=y&z=1"); [_, (given, (_, stdin, *_))] = w.all("bash"); w.give(given, [0, ""])
+  for _ in range(3): w.command("/openrouter anew=yes")
+  if [n for n, _ in w.all("bash")] != [first]: return f"three more presses left open {w.open}"
+  w.command("/openrouter code=091128")
+  if len(w.all("bash")) != 1 or "type them into its page" not in str(w.furb.inbox): return f"the digits of a mail gave {w.open}, and he reads {w.furb.inbox}"
+  w.command("/openrouter code=wrong"); [_, (given, _)] = w.all("bash"); w.give(given, [0, "OpenRouter does not take the code: Invalid code (400)"])
+  if [n for n, _ in w.all("bash")] != [first] or "The sign-in still waits" not in str(w.furb.inbox): return f"after a wrong code there are open {w.open}, and he reads {w.furb.inbox}"
+  w.command("/openrouter code=http://localhost:1/x?code=y&z=1"); [_, (given, (_, stdin, *_))] = w.all("bash")
   if stdin != "http://localhost:1/x?code=y&z=1": return f"the code goes out as {stdin}"
-  w.give(second, [1, "https://a\nhttps://b\nOpenRouter gave no key: access_denied"])
+  w.give(first, [1, "https://a\nhttps://b\nOpenRouter gave no key: access_denied"])
+  if w.all("bash"): return f"once the sign-in ended there wait {w.open}"
   if w.all("config") or not w.all("ask") or "nobody is signed in to OpenRouter: OpenRouter gave no key: access_denied" not in str(w.furb.inbox): return f"after a refusal there are open {w.open}, and it read {w.furb.inbox}"
   w.command("/openrouter"); w.give(w.all("bash")[0][0], [0, "Your key is in the variable X. /openrouter anew=yes signs in for another one\n"])
   if w.all("config") or "Your key is in the variable X" not in str(w.said) + str(w.furb.inbox) or "OpenRouter: Your key" in str(w.said) + str(w.furb.inbox): return f"with a key that stands there are open {w.open}, and he reads {w.said}"
+  w.command("/openrouter anew=yes"); [(last, (_, stdin, *_))] = w.all("bash"); w.give(last, [1, "x"])
+  if not json.loads(stdin)["anew"]: return f"who wants another key gives {stdin}"
   w.command("/openrouter code=x")
   if w.all("bash") or "no sign-in is waiting" not in str(w.furb.inbox): return f"a code with no sign-in gives {w.open} and {w.furb.inbox}"
 
@@ -111,8 +119,10 @@ def signs_in(w):
   (tools / "may").touch(); w.until("Sign-in did not finish: the page gave no key, since it was not allowed there"); w.shown("failed")
   assert (tools / "opened").read_text().startswith(its.served["url"][:-3] + "/auth?callback_url="), "the page did not open again"
   its.served["page"] = "allows"; w.type("\r"); w.until("Allow a key for furb")
-  w.press(*w.find("Use a browser on another")); w.until("Which code does the page show"); opened(2)
-  code = its.browse((tools / "opened").read_text().split()[-1]); w.type(code + "\r")
+  w.press(*w.find("Sign in on another device")); w.until("Enter the code of 36 signs"); opened(2)
+  w.type("091128\r"); w.until("OpenRouter sends these digits by mail"); w.until("OpenRouter +signing in"); w.shown("digits")
+  w.type("\r"); w.until("Enter the code of 36 signs"); w.type("wrong\r"); w.until("The sign-in still waits"); w.shown("wrong")
+  code = its.browse((tools / "opened").read_text().split()[-1]); w.type("\r"); w.until("Enter the code of 36 signs"); w.type(code + "\r")
   w.until("OpenRouter +signed in"); w.until("(?s)Your key is in .*openrouter.key,\\s+since\\s+20"); w.shown("signed"); assert " failed: " not in w.text(), w.text(); w.type("\x1b"); w.until("I am back")
   path = w.base / "home/openrouter.key"
   assert path.read_text() == its.KEY and stat.S_IMODE(path.stat().st_mode) == 0o600, "the key is not his alone"

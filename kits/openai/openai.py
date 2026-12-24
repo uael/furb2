@@ -614,9 +614,16 @@ def who():
 PAGE = '<!doctype html><meta charset="utf-8"><title>furb</title><style>:root{color-scheme:light dark;font:17px system-ui}body{display:grid;place-items:center;height:90vh}</style><p>%s</p>'
 
 
-def allowed(given, site, proof):
-  """The code that OpenRouter gives once the person allows a key. It comes to a port of this machine, or in the file `given` when he copied it from a page elsewhere.
-  Both pages take one proof, so he can change from one to the other half way."""
+def untaken(no):
+  """Why OpenRouter gave no key for a code."""
+  said = no.read().decode(errors='replace')
+  tidied = re.search(r'"message"\s*:\s*"([^"]*)"', said)
+  return 'OpenRouter does not take the code: %s (%d)' % (tidied[1] if tidied else said.strip()[:200] or no.reason, no.code)
+
+
+def allowed(given, site, proof, trade):
+  """The key that `trade` gives for the code of OpenRouter, once the person allows it. The code comes to a port of this machine, or in the file `given` when he copied it from a page elsewhere.
+  Both pages take one proof, so he can change from one to the other half way. A wrong code that he wrote ends nothing: why stands in `given`.no, and the next one is waited for."""
   found, back = queue.Queue(), '/' + secrets.token_urlsafe(16)
 
   class Back(http.server.BaseHTTPRequestHandler):
@@ -650,14 +657,20 @@ def allowed(given, site, proof):
         code = file.read().strip()
       os.remove(given)
       one = re.search(r'[?&]code=([^&\s]+)', code)  # the address of a page that did not find this machine holds it too
-      return urllib.parse.unquote(one[1]) if one else code
+      try:
+        return trade(urllib.parse.unquote(one[1]) if one else code)
+      except urllib.error.HTTPError as no:
+        with open(given + '.part', 'w') as file:
+          file.write(untaken(no))
+        os.replace(given + '.part', given + '.no')
+        continue
     try:
       words = found.get(timeout=0.2)
     except queue.Empty:
       continue
     if 'code' not in words:
       sys.exit('the page gave no key, since it was not allowed there' if words['error'] == 'access_denied' else 'OpenRouter gave no key: %s' % (words.get('error_description') or words['error']))
-    return words['code']
+    return trade(words['code'])
   sys.exit('nobody allowed it on the page within 10 minutes')
 
 
@@ -677,24 +690,24 @@ def sign_in(given):
   site = (url if url.endswith('/api/v1') else ROUTER['url'])[:-len('/api/v1')]
   path = os.path.join(os.environ.get('FURB_HOME') or os.path.expanduser('~/.config/furb'), 'openrouter.key')
   os.path.exists(given) and os.remove(given)  # a code of an older try
+  def trade(code):
+    body = json.dumps({'code': code, 'code_verifier': proof, 'code_challenge_method': 'S256'}).encode()
+    with urllib.request.urlopen(urllib.request.Request(site + '/api/v1/auth/keys', body, {'Content-Type': 'application/json'}), timeout=30) as answer:
+      return json.load(answer)['key']
+
   try:
     os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
     part, proof = '%s.%d' % (path, os.getpid()), secrets.token_urlsafe(48)
     with os.fdopen(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w') as file:  # before anybody is asked, so a disk that takes nothing costs no key
       try:
-        code = allowed(given, site, proof)
-        body = json.dumps({'code': code, 'code_verifier': proof, 'code_challenge_method': 'S256'}).encode()
-        with urllib.request.urlopen(urllib.request.Request(site + '/api/v1/auth/keys', body, {'Content-Type': 'application/json'}), timeout=30) as answer:
-          key = json.load(answer)['key']
+        key = allowed(given, site, proof, trade)
         file.write(key)
         file.close()
         os.replace(part, path)
       finally:
         os.path.exists(part) and os.remove(part)
   except urllib.error.HTTPError as no:
-    said = no.read().decode(errors='replace')
-    tidied = re.search(r'"message"\s*:\s*"([^"]*)"', said)
-    sys.exit('OpenRouter does not take the code: %s (%d)' % (tidied[1] if tidied else said.strip()[:200] or no.reason, no.code))
+    sys.exit(untaken(no))
   except (urllib.error.URLError, http.client.HTTPException, TimeoutError) as no:
     sys.exit('OpenRouter cannot be reached (%s)' % (getattr(no, 'reason', None) or no))
   except OSError as no:

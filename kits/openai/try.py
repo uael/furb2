@@ -345,7 +345,7 @@ def browse(url):
 
 
 def signs(program, page='allows', does=None, url=None, **asks):
-  """Sign in as a person does. does(here, there) is what he does with the two addresses, and gives the code that he writes. Give the exit, the lines, and the key with its mode."""
+  """Sign in as a person does. does(here, there) is what he does with the two addresses, and gives the code that he writes, or several, each once the one before was refused. Give the exit, the lines, and the key with its mode."""
   with tempfile.TemporaryDirectory() as folder:
     given, path = os.path.join(folder, 'code'), os.path.join(folder, '.config', 'furb', 'openrouter.key')
     os.makedirs(os.path.dirname(path))
@@ -362,13 +362,21 @@ def signs(program, page='allows', does=None, url=None, **asks):
       child.stdin.write(json.dumps({'services': [{'name': 'openrouter', 'url': url or served['url'].replace('/v1', '/api/v1'), 'key': {'file': path}}], 'anew': True, **asks}))
       child.stdin.close()
       first = [child.stdout.readline().strip() for _ in range(2)]
-      code = does and does(*first)
-      if code:
+      codes, told = does and does(*first) or [], []
+      for code in [codes] if isinstance(codes, str) else codes:
+        while code not in (codes, codes[0]) and not os.path.exists(given + '.no'):
+          assert child.poll() is None, 'a wrong code ended the sign-in'
+          time.sleep(0.02)
+        if os.path.exists(given + '.no'):
+          with open(given + '.no') as file:
+            told.append(file.read())
+          os.remove(given + '.no')
         with open(given + '.part', 'w') as file:
           file.write(code + '\n')
         os.replace(given + '.part', given)
-      rest = child.stdout.read().splitlines()
+      rest = told + child.stdout.read().splitlines()
       child.wait()
+      assert not os.path.exists(given + '.no'), 'a code of an older try was sent'
     finally:
       late.cancel()
     with open(path) as file:
@@ -388,6 +396,11 @@ def out_(why):
     code, _, rest, key, _, names = ran
     assert (code, key, names) == (1, 'an old one', ['openrouter.key']) and rest and why in rest[-1], ran
   return check
+
+
+def told_(ran):
+  in_()(ran)
+  assert ran[2][0] == 'OpenRouter does not take the code: Invalid code or code_verifier (403)', ran
 
 
 def stands(ran):
@@ -417,7 +430,8 @@ SIGNS = {
   'a stranger at the port': (in_(), {'does': strays}, ("path == back and", "")),
   'no credit yet': (in_('Signed in to OpenRouter. No credit was bought there yet, so only its free models answer'), {'page': 'free'}, ("      free = json", "      _ = json")),
   'he refuses': (out_('the page gave no key, since it was not allowed there'), {'page': 'refuses'}, ("'code' in words or 'error' in words", "'code' in words")),
-  'a wrong code': (out_('OpenRouter does not take the code: Invalid code or code_verifier (403)'), {'does': lambda *_: 'wrong'}, ("        os.replace(part, path)\n      finally", "      finally\n        os.replace(part, path)")),
+  'a wrong code': (told_, {'does': lambda here, there: ['wrong', browse(there)]}, ("      except urllib.error.HTTPError as no:\n        with", "      except ZeroDivisionError as no:\n        with")),
+  'a refusal keeps his key': (out_('it was not allowed there'), {'page': 'refuses'}, ("        os.replace(part, path)\n      finally:\n", "      finally:\n        os.replace(part, path)\n")),
   'an old code': (in_(), {}, ("  os.path.exists(given) and os.remove(given)", "  pass")),
   'no network': (out_('OpenRouter cannot be reached'), {'does': lambda *_: 'x', 'url': 'http://127.0.0.1:9/api/v1'}, ("  except (urllib.error.URLError, http", "  except (ZeroDivisionError, http")),
 }
@@ -461,7 +475,8 @@ class Own(http.server.BaseHTTPRequestHandler):
         self.wfile.write(b' ')
         time.sleep(0.5)
     if at.kind == 'moved':
-      return self.says('', 302, {'Location': served['url'][:-3] + path})
+      at.asked.append(path)
+      return self.says('', 302, {'Location': '/away' + path})
     if at.kind == 'no server of models':
       return self.says('Hello, world!')
     if path == '/v1/models':
@@ -547,6 +562,7 @@ def by_itself(program, folder):
   all_ = [serve('drips'), serve('moved'), serve('no server of models'), serve('Ollama', ('qwen:1b', 'nomic-embed-text'), loaded=['qwen:1b']), serve('LM Studio', ('maker/one', 'maker/two'), 20000, ['maker/two']), serve('llama.cpp', ('one.gguf', 'qwen:1b'), 64000)]
   [got] = Mine(program, folder, 9, *[at.server_port for at in all_]).who('local/*')
   assert got == {'who': 'Ollama, LM Studio and llama.cpp on this machine', 'why': None, 'has': {'local/qwen:1b': 32768, 'local/maker/one': None, 'local/maker/two': 20000, 'local/one.gguf': 64000}}, got
+  assert not [path for path in all_[1].asked if path.startswith('/away')], 'the way out of the machine was followed'
   assert served['took'] < 15, 'a server that never ends holds the list for %d s' % served['took']
 
 
@@ -809,7 +825,7 @@ def main():
   if only:
     with ProcessPoolExecutor(8, initializer=begin) as pool:
       own = [(name, fault) for one, faults in OWN.items() for name in [one.__name__] if name in only for fault in [None] + faults]
-      runs = [pool.submit(holds, os.path.join(HERE, 'openai.py'), name) for name in CASES if name in only] + [pool.submit(plant, name) for name in PLANTED if name in only] + [pool.submit(owns, *one) for one in own]
+      runs = [pool.submit(holds, os.path.join(HERE, 'openai.py'), name) for name in CASES if name in only] + [pool.submit(plant, name) for name in PLANTED if name in only] + [pool.submit(signs_as, name, wrong) for name in SIGNS if name in only for wrong in (False, True)] + [pool.submit(owns, *one) for one in own]
       bad = [one.result() for one in runs if one.result()]
     print('%d runs of %s, %d do not hold' % (len(runs), ', '.join(only), len(bad)), *bad, sep='\n')
     return bool(bad) or not runs
