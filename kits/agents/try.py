@@ -5,7 +5,7 @@
 # when = "after"
 # reads = ["kits/agents", "crates/furb-log/src/tables.sql", "crates/furb-log/src/entry.sql"]
 # ///
-import datetime, importlib.util, json, os, pathlib, re, sqlite3, subprocess, sys, tempfile
+import datetime, importlib.util, json, os, pathlib, sqlite3, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 TABLES = "".join((HERE.parents[1] / "crates/furb-log/src" / name).read_text() for name in ("tables.sql", "entry.sql"))
