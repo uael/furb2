@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TASKS = "ten"
-MODELS = {"sonnet": ("Claude Sonnet 5.6", "bc7f4a56b", "claude"), "opus": ("Claude Opus 5.6", "690606642", "claude"), "astra": ("GPT-6.3 Astra", "4fc7e837d", "codex")}  # its name, the build of furb that played it, and the harness of its maker
+MODELS = {"sonnet": ("Claude Sonnet 5.6", "bc7f4a56b", "claude"), "opus": ("Claude Opus 5.6", "034a8df75", "claude"), "astra": ("GPT-6.3 Astra", "4fc7e837d", "codex")}  # its name, the build of furb that played it, and the harness of its maker
 AGENTS = {"furb": "furb", "claude": "Claude Code", "codex": "Codex"}
 MARKS = "<!-- made by docs/measured.py -->\n", "<!-- end of what docs/measured.py makes -->"
 FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif"

@@ -17,11 +17,11 @@
 <rect x="138" y="89" width="4.0" height="4" rx="2" fill="#bc4c00"/>
 <rect x="144" y="89" width="4.0" height="4" rx="2" fill="#d1d9e0"/>
 <text x="90" y="82" fill="#1f2328" font-weight="600" font-size="12">9 of 10</text>
-<rect x="162" y="89" width="12.0" height="4" rx="2" fill="#bc4c00"/>
+<rect x="162" y="89" width="14.2" height="4" rx="2" fill="#bc4c00"/>
 <text x="162" y="82" fill="#1f2328" font-weight="600" font-size="12">$0.49</text>
 <rect x="230" y="89" width="10.8" height="4" rx="2" fill="#bc4c00"/>
 <text x="230" y="82" fill="#1f2328" font-weight="600" font-size="12">10</text>
-<rect x="296" y="89" width="22.2" height="4" rx="2" fill="#bc4c00"/>
+<rect x="296" y="89" width="24.7" height="4" rx="2" fill="#bc4c00"/>
 <text x="296" y="82" fill="#1f2328" font-weight="600" font-size="12">7.1</text>
 <text x="0" y="118" fill="#1f2328" font-weight="400" font-size="12">Claude Code</text>
 <rect x="90" y="125" width="4.0" height="4" rx="2" fill="#818b98"/>
@@ -35,36 +35,50 @@
 <rect x="138" y="125" width="4.0" height="4" rx="2" fill="#d1d9e0"/>
 <rect x="144" y="125" width="4.0" height="4" rx="2" fill="#d1d9e0"/>
 <text x="90" y="118" fill="#1f2328" font-weight="400" font-size="12">8 of 10</text>
-<rect x="162" y="125" width="19.7" height="4" rx="2" fill="#818b98"/>
+<rect x="162" y="125" width="23.3" height="4" rx="2" fill="#818b98"/>
 <text x="162" y="118" fill="#1f2328" font-weight="400" font-size="12">$0.80</text>
 <rect x="230" y="125" width="14.0" height="4" rx="2" fill="#818b98"/>
 <text x="230" y="118" fill="#1f2328" font-weight="400" font-size="12">13</text>
-<rect x="296" y="125" width="25.5" height="4" rx="2" fill="#818b98"/>
+<rect x="296" y="125" width="28.3" height="4" rx="2" fill="#818b98"/>
 <text x="296" y="118" fill="#1f2328" font-weight="400" font-size="12">8.1</text>
 <text x="0" y="160" fill="#1f2328" font-weight="600" font-size="12">Claude Opus 5.6</text>
 <path d="M0 169H360" stroke="#d1d9e0"/>
 <text x="0" y="194" fill="#1f2328" font-weight="600" font-size="12">furb</text>
 <rect x="90" y="201" width="4.0" height="4" rx="2" fill="#bc4c00"/>
 <rect x="96" y="201" width="4.0" height="4" rx="2" fill="#bc4c00"/>
-<rect x="102" y="201" width="4.0" height="4" rx="2" fill="#d1d9e0"/>
-<text x="90" y="194" fill="#1f2328" font-weight="600" font-size="12">2 of 3</text>
-<rect x="162" y="201" width="33.1" height="4" rx="2" fill="#bc4c00"/>
-<text x="162" y="194" fill="#1f2328" font-weight="600" font-size="12">$1.35</text>
-<rect x="230" y="201" width="10.8" height="4" rx="2" fill="#bc4c00"/>
-<text x="230" y="194" fill="#1f2328" font-weight="600" font-size="12">10</text>
+<rect x="102" y="201" width="4.0" height="4" rx="2" fill="#bc4c00"/>
+<rect x="108" y="201" width="4.0" height="4" rx="2" fill="#bc4c00"/>
+<rect x="114" y="201" width="4.0" height="4" rx="2" fill="#bc4c00"/>
+<rect x="120" y="201" width="4.0" height="4" rx="2" fill="#bc4c00"/>
+<rect x="126" y="201" width="4.0" height="4" rx="2" fill="#d1d9e0"/>
+<rect x="132" y="201" width="4.0" height="4" rx="2" fill="#d1d9e0"/>
+<rect x="138" y="201" width="4.0" height="4" rx="2" fill="#d1d9e0"/>
+<rect x="144" y="201" width="4.0" height="4" rx="2" fill="#d1d9e0"/>
+<text x="90" y="194" fill="#1f2328" font-weight="600" font-size="12">6 of 10</text>
+<rect x="162" y="201" width="37.5" height="4" rx="2" fill="#bc4c00"/>
+<text x="162" y="194" fill="#1f2328" font-weight="600" font-size="12">$1.29</text>
+<rect x="230" y="201" width="13.0" height="4" rx="2" fill="#bc4c00"/>
+<text x="230" y="194" fill="#1f2328" font-weight="600" font-size="12">12</text>
 <rect x="296" y="201" width="62.0" height="4" rx="2" fill="#bc4c00"/>
-<text x="296" y="194" fill="#1f2328" font-weight="600" font-size="12">19.7</text>
+<text x="296" y="194" fill="#1f2328" font-weight="600" font-size="12">17.7</text>
 <text x="0" y="230" fill="#1f2328" font-weight="400" font-size="12">Claude Code</text>
 <rect x="90" y="237" width="4.0" height="4" rx="2" fill="#818b98"/>
 <rect x="96" y="237" width="4.0" height="4" rx="2" fill="#818b98"/>
 <rect x="102" y="237" width="4.0" height="4" rx="2" fill="#818b98"/>
-<text x="90" y="230" fill="#1f2328" font-weight="400" font-size="12">3 of 3</text>
+<rect x="108" y="237" width="4.0" height="4" rx="2" fill="#818b98"/>
+<rect x="114" y="237" width="4.0" height="4" rx="2" fill="#818b98"/>
+<rect x="120" y="237" width="4.0" height="4" rx="2" fill="#818b98"/>
+<rect x="126" y="237" width="4.0" height="4" rx="2" fill="#818b98"/>
+<rect x="132" y="237" width="4.0" height="4" rx="2" fill="#818b98"/>
+<rect x="138" y="237" width="4.0" height="4" rx="2" fill="#818b98"/>
+<rect x="144" y="237" width="4.0" height="4" rx="2" fill="#d1d9e0"/>
+<text x="90" y="230" fill="#1f2328" font-weight="400" font-size="12">9 of 10</text>
 <rect x="162" y="237" width="56.0" height="4" rx="2" fill="#818b98"/>
-<text x="162" y="230" fill="#1f2328" font-weight="400" font-size="12">$2.28</text>
-<rect x="230" y="237" width="15.1" height="4" rx="2" fill="#818b98"/>
-<text x="230" y="230" fill="#1f2328" font-weight="400" font-size="12">14</text>
-<rect x="296" y="237" width="46.5" height="4" rx="2" fill="#818b98"/>
-<text x="296" y="230" fill="#1f2328" font-weight="400" font-size="12">14.8</text>
+<text x="162" y="230" fill="#1f2328" font-weight="400" font-size="12">$1.93</text>
+<rect x="230" y="237" width="13.0" height="4" rx="2" fill="#818b98"/>
+<text x="230" y="230" fill="#1f2328" font-weight="400" font-size="12">12</text>
+<rect x="296" y="237" width="49.8" height="4" rx="2" fill="#818b98"/>
+<text x="296" y="230" fill="#1f2328" font-weight="400" font-size="12">14.2</text>
 <text x="0" y="272" fill="#1f2328" font-weight="600" font-size="12">GPT-6.3 Astra</text>
 <path d="M0 281H360" stroke="#d1d9e0"/>
 <text x="0" y="306" fill="#1f2328" font-weight="600" font-size="12">furb</text>
@@ -79,11 +93,11 @@
 <rect x="138" y="313" width="4.0" height="4" rx="2" fill="#d1d9e0"/>
 <rect x="144" y="313" width="4.0" height="4" rx="2" fill="#d1d9e0"/>
 <text x="90" y="306" fill="#1f2328" font-weight="600" font-size="12">8 of 10</text>
-<rect x="162" y="313" width="38.2" height="4" rx="2" fill="#bc4c00"/>
+<rect x="162" y="313" width="45.2" height="4" rx="2" fill="#bc4c00"/>
 <text x="162" y="306" fill="#1f2328" font-weight="600" font-size="12">$1.56</text>
 <rect x="230" y="313" width="54.0" height="4" rx="2" fill="#bc4c00"/>
 <text x="230" y="306" fill="#1f2328" font-weight="600" font-size="12">50</text>
-<rect x="296" y="313" width="33.6" height="4" rx="2" fill="#bc4c00"/>
+<rect x="296" y="313" width="37.3" height="4" rx="2" fill="#bc4c00"/>
 <text x="296" y="306" fill="#1f2328" font-weight="600" font-size="12">10.7</text>
 <text x="0" y="342" fill="#1f2328" font-weight="400" font-size="12">Codex</text>
 <rect x="90" y="349" width="4.0" height="4" rx="2" fill="#818b98"/>
@@ -97,11 +111,11 @@
 <rect x="138" y="349" width="4.0" height="4" rx="2" fill="#d1d9e0"/>
 <rect x="144" y="349" width="4.0" height="4" rx="2" fill="#d1d9e0"/>
 <text x="90" y="342" fill="#1f2328" font-weight="400" font-size="12">8 of 10</text>
-<rect x="162" y="349" width="38.1" height="4" rx="2" fill="#818b98"/>
+<rect x="162" y="349" width="45.1" height="4" rx="2" fill="#818b98"/>
 <text x="162" y="342" fill="#1f2328" font-weight="400" font-size="12">$1.55</text>
 <rect x="230" y="349" width="46.4" height="4" rx="2" fill="#818b98"/>
 <text x="230" y="342" fill="#1f2328" font-weight="400" font-size="12">43</text>
-<rect x="296" y="349" width="26.4" height="4" rx="2" fill="#818b98"/>
+<rect x="296" y="349" width="29.3" height="4" rx="2" fill="#818b98"/>
 <text x="296" y="342" fill="#1f2328" font-weight="400" font-size="12">8.4</text>
 <text x="0" y="382" fill="#59636e" font-weight="400" font-size="12">Cost, replies and minutes are averages for each task.</text>
 <text x="0" y="399" fill="#59636e" font-weight="400" font-size="12">There a shorter bar is better.</text>

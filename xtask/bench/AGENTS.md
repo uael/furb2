@@ -22,6 +22,7 @@ The traps of a harness stand beside its function in `bench.py`, and what the hid
 - Of a public bench, look first where its hidden tests stand: in SWE-Milestone the start of a feature already holds them.
 - Judge a changed text on a dear model by its first request before any round: a stand-in server takes it from a real `furb run`, and it goes to the model five to ten times. That cost 0.46 dollars where a round costs 30, and says nothing of a later reply.
 - After a change of `prepare`, `walls`, `spent` or a default, play it as a stranger: a copy of this folder with `xtask/check/teach.py`, an empty `BENCH_STORE`, `smoke` and one task.
+- `docs/measured.py` draws the chart of README.md from `runs.jsonl`. So land the runs of a round once it has ended, with what `docs/measured.py --write` then changes, and read the sentences around the chart again: a landing in the middle of a round set three tasks of furb beside ten of Claude Code.
 - `play` fixes its list at its start: for a faster round begin a second one beside it with other tasks. Say `played` or `solved` with each count.
 - At a load of 200 six tests of an untouched repository failed by their clock, so a run then says little of its harness.
 - `kill -USR1` of its program ends a round and loses no run. A plain `kill` stops each harness too, and after a `kill -9` they go on, with `/private/tmp/bench` in their words. A probe that ends what it began looks for its own room and never for the folder of a build, which stands in the words of each run that plays it.
