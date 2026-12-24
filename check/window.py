@@ -999,7 +999,7 @@ def codes(w):
   w.until("to main +script")
   w.type("go\r"); w.until("first is done"); w.rest(0.3)
   assert "✗" not in w.text(), w.text()
-  w.type("go\r"); w.until("✗ .*stopped at line 1"); w.until("exit 4")
+  w.type("go\r"); w.until("✗ Ran exit 4 .*exit 4")
 
 def draws(w):
   """A table keeps its columns in line, also with a cell that is too long and with signs that take two columns, and a frame closes on each side."""

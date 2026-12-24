@@ -367,11 +367,11 @@ def program(i):
   if not plan["of"] and not bad: return None
   if not those and not plan["rows"] and not bad and not said_last(a, those, bad, False): return None  # nothing of it can be seen
   live_ = [b for b in those if b.end is None]
-  bare = not (plan["rows"] or bad or said_last(a, those, bad, False))  # none of its lines did anything that a person can see
+  mute = not (plan["rows"] or bad or said_last(a, those, bad, False))  # none of its lines did anything that a person can see
   mended = bad and int(a.name.removeprefix("reply") or 0) < well().get(a.agent, 0)  # a later program went on, so nobody has to look at it
   rests = "short" if live_ or bad and not mended else "shut"
   how = folds.get(i.key) or rests
-  if bare and how == "short": how = "whole"
+  if mute and how == "short": how = "whole"
   i.how = how
   ends = max([b.end or me.now for b in those] + [a.end])
   if live_: again(1 - me.now % 1)
@@ -380,14 +380,17 @@ def program(i):
   lasted = ends - a.end
   took = seconds(int(lasted) if live_ else lasted) if lasted >= 1 and not (how != "shut" and len(those) == 1 and live_) else ""  # one alone has it on its own line
   told = [(one[0], "dim" if one[1] == "bad" and mended else one[1]) for one in summed(those, bad, how == "shut")]
+  why = plain(str(bad[1])).strip() if bad and how == "shut" and not re.match(r"exit \d+: ", str(bad[1])) else ""  # a fault says what failed and why, with no press
+  if bad and how == "shut" and (at_ := culprit(those, bad)) and at_.kind == "bash": told = [("Ran ", ""), (short(bare(at_.words[0]), 90), "")]
   if note := noted_(code, plan["hot"]): told = [(note, ""), *[("   ", "")] * bool(told), *[(told[0][0][:1].lower() + told[0][0][1:], "dim"), *told[1:]]]
   if live_: first_, gap_, more_ = told[0][0].partition(" "); told = [*shine(first_), (gap_ + more_, told[0][1]), *told[1:]]
   if how == "shut" and sign[0] == "  ": sign = ("▸ ", "faint")
   odd = [*dict.fromkeys(b.value[0] for b in those if b.kind == "bash" and b.value and b.value[0])]  # grep ends with 1 too, so it is told and is no failure. It stands at the right, where no width cuts it
   if how == "shut": told = [(s, "dim" if look_ == "" else look_, *on_) for s, look_, *on_ in told]
-  head = text(*who, *told, lead=sign, right=[(f"  exit {', '.join(map(str, odd))}  " if odd and how == "shut" else "  ", "dim"), (took, "dim"), *([("  ■ stop", "faint", f"halt {a.agent} {a.name}")] if live_ else []), (" ▾" * (how != "shut"), "faint")], cut=True, on=f"fold {i.key}")
+  gave = outcome(those) if how == "shut" and not bad and not live_ and not odd else ""
+  head = text(*who, *told, lead=sign, right=[(f"  {gave}" if gave else f"  exit {', '.join(map(str, odd))}" if odd and how == "shut" else "", "dim"), (f"  {took}" if took else "", "dim"), *([("  ■ stop", "faint", f"halt {a.agent} {a.name}")] if live_ else []), (" ▾" * (how != "shut"), "faint")], cut=True, on=f"fold {i.key}")
   # its head keeps its row at each press, so a second one at the same place takes the first back
-  if how == "shut": return column(None if i.key in stacked() else "", box(head, edge="none", pad=2))
+  if how == "shut": return column(None if i.key in stacked() else "", box(column(head, text((why, "dim" if mended else "bad"), lead="  ", cut=True, on=f"fold {i.key}")) if why else head, edge="none", pad=2))
   return plate(column(head, *coded(a, code, those, bad, plan["whole"] if how == "whole" else rolled(code.split("\n"), plan["hot"], plan["says"], {b.line for b in live_}), how == "whole", i.key), *said_last(a, those, bad, how == "whole")), soft=rests != "shut")
 
 BEFORE = re.compile(r"""\A(?:\s*(?:#[^\n]*(?=\n)|set --(?: #[^\n]*)?(?=\n)|set -\w+(?: \w+)?|cd [^\s;&|]+|(?:export\s+)?\w+=(?:"[^"]*"|'[^']*'|[^\s;&|"'$(]*(?=[\s;&|]))(?:\s+\w+=[^\s;&|"'$(]*(?=[\s;&|]))*)(?:\s*(?:&&|;|\n)|[ \t]+(?=[\w./~$])))+\s*""")
@@ -621,11 +624,24 @@ def tool(run):
   first = (words_ or [str(run)])[0].strip("\"'()").rpartition("/")[2]
   return f"{first} {words_[1]}" if len(words_) > 1 and first in ("git", "gh", "cargo", "npm", "pnpm", "yarn", "bun", "make", "docker", "kubectl", "brew", "go", "furb") and re.fullmatch(r"[a-z][\w:-]*", words_[1]) else first
 
+PREPARES = {"mkdir", "echo", "cd", "cat", "ls", "touch", "sleep", "true", "pwd", "export", "set", "printf", "rm", "cp"}  # beside another command these say nothing of what came out
+def culprit(those, bad):
+  """The act at which a program failed, if one of its line did."""
+  here = [b for b in those if b.line == bad[0] and (b.error or b.kind == "bash" and b.value and b.value[0])]
+  return here[-1] if here else None
+
+def outcome(those):
+  """What the last command of a program printed last, when that is short enough to say something at the end of its row."""
+  last = next((b for b in reversed(those) if b.kind == "bash" and b.end is not None and not b.error and b.value and not b.value[0]), None)
+  said = wrote(last)[1].strip() if last and those[-1].kind in ("bash", "read") else ""
+  return said if 0 < len(said) <= max(18, me.width // 4) and re.search(r"\w", said) else ""
+
 def summed(those, bad, alone):
   """What a program did in words: how many of each call, and each file that it changed."""
   made, kinds, said_ = [], [], 0
   for b in those:
     if b.kind not in kinds: kinds.append(b.kind)
+  if alone and not any(b.end is None for b in those): kinds.sort(key=lambda k: 0 if k in ("write", "edit") else 2 if k in ("read", "files") else 1)  # what changed comes first, since a narrow row ends early
   for k in kinds:
     of = [b for b in those if b.kind == k]
     if made: made.append((", ", "dim"))
@@ -643,6 +659,7 @@ def summed(those, bad, alone):
     elif len(of) == 1 and alone and k == "bash": made += [("ran ", ""), (short(bare(of[0].words[0]), 90), "dim")]
     elif alone and k == "bash":
       tools = [*dict.fromkeys(tool(str(b.words[0])) for b in of)]
+      tools = [t for t in tools if t not in PREPARES] or tools
       made += [("ran ", ""), (", ".join(tools[:3]), ""), (f" and {many(len(tools) - 3, 'other')}" if len(tools) > 3 else f"  {len(of)} times" if len(tools) == 1 else "", "dim")]
     elif len(of) == 1 and k == "read": made += [("read ", ""), (of[0].words[0], "bold")]
     elif k == "talk":
