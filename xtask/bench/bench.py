@@ -25,7 +25,7 @@ Once a run of furb is judged, its agent is asked in the same session what of fur
 
 The tasks are features of real repositories from DeepSWE, each with hidden tests. A harness gets a home, a TMPDIR and a clone of its own under /tmp.
 """
-import ast, base64, collections, concurrent.futures, contextlib, csv, gzip, http.client, http.server, importlib.util, io, itertools, json, math, os, pathlib, re, select, shutil, signal, socket, sqlite3, statistics, subprocess, sys, threading, time, tomllib
+import ast, base64, collections, concurrent.futures, contextlib, csv, functools, gzip, http.client, http.server, importlib.util, io, itertools, json, math, os, pathlib, re, select, shutil, signal, socket, sqlite3, statistics, subprocess, sys, threading, time, tomllib
 from compression import zstd
 
 HOME = pathlib.Path.home()
@@ -239,15 +239,20 @@ class Meter(http.server.BaseHTTPRequestHandler):
     note(CALLS, {**row, "s": round(took, 2), "first_s": head and round(head - began, 2), "input": whole, "cached": read, "output": out, "thought": (used.get("completion_tokens_details") or {}).get("reasoning_tokens"), "usd": used.get("cost") or price(given["model"], whole, read, out), "list_usd": price(given["model"], whole, read, out)})
 
 
+@functools.cache
+def kit():
+  """kits/codex as it stands when a round begins: it was read anew at each call, and a line that somebody was writing there dropped four calls of a round."""
+  own = importlib.util.spec_from_file_location("codex", pathlib.Path(__file__).resolve().parents[2] / "kits/codex/codex.py"); one = importlib.util.module_from_spec(own); own.loader.exec_module(one); return one
+
+
 def codex(body, run, name, effort):
   """What a harness asks of a model of ChatGPT, as the server of its subscription takes it: with the login that kits/codex holds, no web search, and nothing kept there. No harness sees the login."""
-  own = importlib.util.spec_from_file_location("codex", pathlib.Path(__file__).resolve().parents[2] / "kits/codex/codex.py"); kit = importlib.util.module_from_spec(own); own.loader.exec_module(kit)
   said = body["input"] if isinstance(body["input"], list) else [{"role": "user", "content": [{"type": "input_text", "text": body["input"]}]}]
   said = [{key: value for key, value in {**item, **({"role": "developer"} if item.get("role") == "system" else {})}.items() if key != "id"} for item in said if item.get("type") != "item_reference" and (item.get("type") != "reasoning" or item.get("encrypted_content"))]
   asks = {key: body[key] for key in ("instructions", "tools", "tool_choice", "parallel_tool_calls", "text", "prompt_cache_key") if body.get(key) is not None}
   if "tools" in asks: asks["tools"] = [one for one in asks["tools"] if one["type"] in ("function", "custom", "namespace", "local_shell", "tool_search")]
   asks = {"instructions": "Do the task.", "prompt_cache_key": run, **asks, "model": name, "input": said, "store": False, "stream": True, "include": ["reasoning.encrypted_content"], "reasoning": {"effort": effort, "summary": "auto"}}
-  with ONE: heads = kit.heads(kit.credential(str(pathlib.Path(given["login"]).expanduser())))
+  with ONE: heads = kit().heads(kit().credential(str(pathlib.Path(given["login"]).expanduser())))
   return asks, "chatgpt.com", "/backend-api/codex/responses", {**heads, "session-id": asks["prompt_cache_key"], "openai-beta": "responses=experimental", "Accept": "text/event-stream"}
 
 
@@ -566,6 +571,7 @@ def served(names):
   if given["model"] == "flash":
     if not (own := os.environ.get("BENCH_OPENROUTER")): sys.exit("flash is paid at OpenRouter for each call, so no round asks it by itself: let BENCH_OPENROUTER name a file with a key for it")
     Meter.key = pathlib.Path(own).expanduser().read_text().strip()
+  if given["model"] in LUNA: kit()
   servers = [http.server.ThreadingHTTPServer(("127.0.0.1", 0), one) for one in (Meter, Door)]
   for server in servers: threading.Thread(target=server.serve_forever, daemon=True).start()
   given["door"] = servers[1].server_port; return servers[0].server_port
