@@ -167,7 +167,12 @@ def lies(texts, Walk):
     name, words = next((n, a[2]) for n, a in w.open.items() if a[0] == "ask")
     w.answer(name, words[1], "there")
     if any(a[0] == "reply" for a in w.open.values()): return f"the agent is asked in the moment of the answer: {code}"
+    if told: w.step("message", "@ada", "", "", "And the door?")  # a reply is open once his answer is three seconds old: it is asked after that one
     w.now += 4; w.step("tick")
+    if told:
+      if any("He answered" in t[1] for t in w.furb.history + w.furb.inbox): return "it reads the answer while another reply is open"
+      w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["say('It is red')", 100]); w.step("tick")
+    if faults := [t for t in w.furb.history + w.furb.inbox if "Error" in t[1]]: return f"a hook fails: {faults}"
     if any(a[0] == "reply" for a in w.open.values()) != told: return f"4 s after his answer the agent is {'not ' * told}asked: {code}"
     if told and not any(t[0] == name and "He answered: there" in t[1] and "pnpm install" in t[1] for t in w.furb.history): return f"it reads {w.furb.history[-3:]}"
     if not told: continue

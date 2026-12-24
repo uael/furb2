@@ -1,11 +1,12 @@
 """onename.py: no file of crates/furb-window/widgets/ takes a name of another one without a word. They run in one space, so the later one won in silence: `opened()` of the palette took the place of the
 fold of inner.py, and each question that a kit asks its own agent failed. A file that means to replace a name reads it first, as `put_in = change`. It exits 1 on a hit.
-The control plants such a name at the end of each file that has one before it: each must be seen."""
+Nor does a file of a kit or of the window bind one name twice with no use between: `_ended` of kits/choose was an event and, 48 lines below, a hook, so each end of a call failed in each session.
+The control plants such a name at the end of each file that has one before it, and a second def of its first def in each file: each must be seen."""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.onename]
 # when = "commit"
-# reads = ["crates/furb-window/widgets"]
+# reads = ["crates/furb-window/widgets", "kits/*/*.py"]
 # ///
 import ast, pathlib, sys
 
@@ -18,6 +19,19 @@ def bound(row):
   """The names that a statement of a file gives a value."""
   if isinstance(row, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)): return {row.name}
   return {one.id for one in ast.walk(row) if isinstance(one, ast.Name) and isinstance(one.ctx, ast.Store)} if isinstance(row, (ast.Assign, ast.AnnAssign)) else set()
+
+def twice(where, text):
+  """Each name that a file binds again though nothing at its top used the first: only the later one is there when a def runs. What a comprehension names is its own."""
+  had, found = {}, []
+  for row in ast.parse(text).body:
+    own = {one.id for part in ast.walk(row) if isinstance(part, ast.comprehension) for one in ast.walk(part.target) if isinstance(one, ast.Name)}
+    if not isinstance(row, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+      for one in ast.walk(row):
+        if isinstance(one, ast.Name) and isinstance(one.ctx, ast.Load): had.pop(one.id, None)
+    for one in sorted(bound(row) - own - {"_"}):
+      if one in had: found.append(f"FAULT {where}:{row.lineno} binds {one} again, which hides that of line {had[one]}: nothing used it before")
+      had[one] = row.lineno
+  return found
 
 def taken(texts):
   """Each name that a file takes from one before it, and that it did not read first."""
@@ -37,5 +51,12 @@ found = taken(texts)
 some = next(row.name for row in ast.parse(texts["widgets.py"]).body if isinstance(row, ast.FunctionDef) and row.name != "_")
 missed = [name for name in files[2:] if len(taken({**texts, name: texts[name] + f"\ndef {some}(): pass\n"})) != len(found) + (f"takes the name {some} " not in "".join(one for one in found if f"/{name}:" in one))]
 if missed or len(files) < 4: sys.exit(f"FAULT the control is not seen in {missed}, of {len(files)} files")
-print("\n".join(found) or f"{len(files)} files of crates/furb-window/widgets/, no name is taken in silence. The control was seen in {len(files) - 2}")
+root = folder.parents[2]
+every = {str(path.relative_to(root)): path.read_text() for path in sorted([*root.glob("kits/*/*.py"), *folder.glob("*.py")])}
+for where, text in every.items():
+  found += (own := twice(where, text))
+  first = next((row.name for row in ast.parse(text).body if isinstance(row, (ast.FunctionDef, ast.AsyncFunctionDef)) and row.name != "_"), None)
+  if first and len(twice(where, text + f"\n{first} = 1\ndef {first}(): pass\n")) <= len(own): sys.exit(f"FAULT the control of a name that is bound twice is not seen in {where}")
+if len(every) < 100: sys.exit(f"FAULT only {len(every)} files of kits and the window were read")
+print("\n".join(found) or f"{len(every)} files bind no name twice. {len(files)} files of crates/furb-window/widgets/, no name is taken in silence. The control was seen in {len(files) - 2}")
 sys.exit(bool(found))

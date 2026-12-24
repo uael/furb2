@@ -114,5 +114,13 @@ def marks(w):
   w.type("\x15" + "/make_kit mark on=no\r"); w.rest(2)
   assert "MARK" not in w.text(), w.text()
 
-WINDOWS = {"marks": ("""mark = "@wrap('foot')\\ndef _(below): return column(below, text('MARK one'))"\nawait make_kit('mark', window=mark)
+def made_kit(w):
+  """A kit that an agent made stands as one that came with furb: its command in the list with what it does, what it gives with no program over it, and its switch in the settings with what the kit is for."""
+  w.until("to main +script"); w.type("Make it\r"); w.until("it is there")
+  w.type("/por"); w.until("/port +The port on which a service listens here +ports"); w.type("\x15/port web\r"); w.until("4300 for web"); w.rest(0.3)
+  assert "Ran " not in w.text() and "echo" not in w.text(), "the command shows how it is made:\n" + w.text()
+  w.type("/config\r"); w.until("Settings"); w.type("ports"); w.until(r"\n +ports +yes"); w.press(*w.find("ports +yes")); w.until("Which service listens on which port")
+
+WINDOWS = {"made_kit": ("def port(name):\n  'The port on which a service listens here.'\n  return bash(f'echo 4{len(name)}00 for {name}')\nawait make_kit('ports', port, about='Which service listens on which port')\nsay('it is ' + 'there')", made_kit), "marks": ("""mark = "@wrap('foot')\\ndef _(below): return column(below, text('MARK one'))"\nawait make_kit('mark', window=mark)
 say('it is ' + 'there')""", marks)}
+WINDOW_PLANTS = {"made_kit": ("json.dumps(about or f'What", "json.dumps(f'What", "agent.py")}
