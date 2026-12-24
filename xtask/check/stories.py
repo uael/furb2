@@ -22,7 +22,7 @@ A run is `CHECK`, `CHECK:CASE,CASE` as `cargo xtask check` takes them, or the na
 # ///
 import os, sys
 if sys.version_info < (3, 14): os.execvp("uv", ["uv", "run", "-q", "--no-project", "-p", "3.14", "python", "-B", __file__, *sys.argv[1:]])
-import collections, concurrent.futures, json, pathlib, re, subprocess, threading, time, tomllib
+import collections, concurrent.futures, json, pathlib, re, shutil, subprocess, tempfile, threading, time, tomllib
 import accept
 import all as checks
 
@@ -128,6 +128,19 @@ def once(file, args, env):
   lines = (ran.stdout + ran.stderr).strip().splitlines() or ["it said nothing"]
   return not ran.returncode, (next((line for line in lines if checks.NAMED.search(line)), lines[-1]) if ran.returncode else lines[-1]).strip()
 
+def own_copy(place):
+  """The program and the texts that landed, as a copy. Landings go on while it plays, and each takes older builds away."""
+  furb, root = (one.resolve() for one in landed())
+  if root == ROOT: return str(furb), str(root)
+  shutil.copytree(root, copy := pathlib.Path(place, root.name), symlinks=True)
+  return str(copy / furb.relative_to(root)), str(copy)
+
+def beside(one, root):
+  """The try.py that landed beside its kit, so what its expert has half written counts for nothing. One that reads what does not land with the texts plays from the tree."""
+  file = pathlib.Path(root, one["file"])
+  whole = file.exists() and '"xtask/check' not in file.read_text() and all(pathlib.Path(root, place).exists() for place in one["places"])
+  return str(file) if whole else one["file"]
+
 def play(stories, paid=False, again=False, only=None):
   """Play each run of these stories once, but those that hold on these very files, and keep what came of it. False when there was nothing to play."""
   files = checks.tree("stories")
@@ -140,7 +153,8 @@ def play(stories, paid=False, again=False, only=None):
   runs.sort(key=lambda run: -seen.get(run, {}).get("took", 999))  # the longest first, so that none of minutes begins when all others are done
   if whole and only is None: print(f"left out, since each plays by its own name alone: {', '.join(whole)}")
   if not runs and (only is None or not whole): return False
-  furb, root = (str(one.resolve()) for one in landed())  # a landing in the middle changes neither the program nor what the run is said to hold on
+  own = tempfile.TemporaryDirectory(prefix="play-", dir=ROOT / "target")
+  furb, root = own_copy(own.name)
   if not again and (held := [run for run in runs if (one := seen.get(run)) and one["good"] and not one["said"].startswith("NOT STEADY") and same(one["at"], at(run))]):
     print(f"{len(held)} hold on these files already, and --again plays them too")
     runs = [run for run in runs if run not in held]
@@ -158,9 +172,7 @@ def play(stories, paid=False, again=False, only=None):
     if run.startswith("paid: ") and not paid: return print(f"left out, since it asks a real model: {run}")
     name, _, cases = bare(run).partition(":")
     began, one = time.monotonic(), known[name]
-    # A try.py that needs nothing of xtask/check/ is the one that landed beside its kit, so what its expert has half written counts for nothing.
-    beside = pathlib.Path(root, one["file"])
-    file = str(beside) if beside.exists() and '"xtask/check' not in beside.read_text() and not any(checks.within(place, "xtask/check") for place in one["places"]) else one["file"]
+    file = beside(one, root)
     args = cases.split(",") if cases else one["args"]
     good, said = once(file, args, env)
     if not good and once(file, args, env)[0]: good, said = True, f"NOT STEADY, it held at the second try: {said}"
@@ -215,6 +227,16 @@ def judge():
   owners = [{"name": "one", "owns": ["a", "b/c.py"]}, {"name": "two", "owns": ["a/deep", "b"]}]
   if (got := {who: dict(parts) for who, parts in work(["a/x", "a/deep/y", "b/c.py", "b/d.py", "z"], owners).items()}) != {"one": {"a": ["a/x"], "b/c.py": ["b/c.py"]}, "two": {"a/deep": ["a/deep/y"], "b": ["b/d.py"]}, "nobody": {"z": ["z"]}}:
     bad.append(f"what is in work goes to the wrong expert: {got}")
+  with tempfile.TemporaryDirectory() as at:
+    (one := pathlib.Path(at, "builds/one")).joinpath("crates/furb-agent/text").mkdir(parents=True)
+    for path in "furb", "crates/furb-agent/text/engine.py": (one / path).write_text("x")
+    was, os.environ["FURB"] = os.environ.get("FURB"), str(one / "furb")
+    furb, root = own_copy(at); shutil.rmtree(one)
+    if not pathlib.Path(furb).exists() or not pathlib.Path(root, path).exists(): bad.append("a landing that takes a build away ends the plays on it")
+    (kit := pathlib.Path(root, "kits/x")).mkdir(parents=True); (kit / "try.py").write_text("x")
+    if [beside({"file": "kits/x/try.py", "places": ["kits/x", *more]}, root) == "kits/x/try.py" for more in ([], ["crates/furb-log"])] != [False, True]: bad.append("a try.py plays beside texts that lack what it reads")
+    if was is None: del os.environ["FURB"]
+    else: os.environ["FURB"] = was
   if play([]): bad.append("a play of nothing counts as one that held")
   print(*[f"FAULT {one}" for one in bad + [f"the judge does not see {what}" for what in unseen]] or [f"{len(read(text))} stories stand right, and each control is seen"], sep="\n")
   return bool(bad or unseen)
