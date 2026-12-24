@@ -311,7 +311,7 @@ lines = [
   { says = "A stop of work that runs holds also when the link was cut before it arrived.", run = "window:stops_cut", at = "crates/furb-session" },
   { says = "A script that asks furb again after a cut gets the answer of its first try, and the work is done once.", run = "breaks:reasked", at = "crates/furb" },
   { says = "A message that he stops before it reached the session never starts.", at = "crates/furb-window/widgets" },
-  { says = "When the files of the furb that runs go away under an open session, each kit goes on as it was, and one line says what is gone.", at = "crates/furb-session" },
+  { says = "When the files of the furb that runs go away under an open session, each kit goes on as it was, and one line says what is gone.", run = "breaks:unbuilt", at = "crates/furb-session" },
 ]
 
 [[story]]
@@ -421,7 +421,7 @@ lines = [
   { says = "The context stands beside the input as a colored bar, a press opens what fills it, and a press on a part shows that part.", run = "window:context", at = "crates/furb-window/widgets" },
   { says = "A press on a part of the context opens all of it, drawn as the talk draws it, and one key leads back to where he was.", run = "flows:fills", at = "crates/furb-window/widgets" },
   { says = "What he does each day has a key that the list of commands shows, and he reaches each other command by a few letters behind one key, or by a press.", run = "window:trails", at = "crates/furb-window/widgets" },
-  { says = "An answer of his that is refused stays in the input as he typed it, with the caret in its place and the reason beside it.", at = "crates/furb-window/widgets" },
+  { says = "An answer of his that is refused stays in the input as he typed it, with the caret in its place and the reason beside it.", run = "window:refusals", at = "crates/furb-window/widgets" },
 ]
 
 [[story]]
