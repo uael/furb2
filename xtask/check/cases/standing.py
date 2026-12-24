@@ -16,7 +16,7 @@ def standing(s):
   law(abs(now["at"] - time.time()) < 60, "it last heard something at", now["at"])
   s.send({"key": "red", "to": "ann", "answer": now["asks"][0][1], "value": "red"}); stands("rests")
   s.send({"key": "pause", "to": "main", "command": "/pause"}); law("main" in stands("paused")["why"], "a pause says", row())
-  s.send({"key": "wake", "to": "main", "command": "/wake"}); stands("rests")
+  s.send({"key": "wake", "to": "main", "command": "/resume"}); stands("rests")
   os.kill(s.daemon.pid, signal.SIGSTOP)
   try: stands("silent")
   finally: os.kill(s.daemon.pid, signal.SIGCONT)

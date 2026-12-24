@@ -434,8 +434,9 @@ def words(f, rest):
   return got, {p.name: as_typed(p, named[p.name]) for p in every if p.name in named}
 
 def window_command(name):
-  """The command of this window that a name stands for, also with its kit in front as git:changes, or an empty text."""
+  """The command of this window that a name stands for, also with its kit in front as git:changes or by an older name, or an empty text."""
   of, _, plain = name.rpartition(":")
+  if ("command", plain) not in brought: plain = next((c["now"] for c in me.commands.get(view.agent, []) if c["name"] == plain and c.get("now")), plain)
   return plain if ("command", plain) in brought and of in ("", brought["command", plain][-1][0]) else ""
 
 def order(line):

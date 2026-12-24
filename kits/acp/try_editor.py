@@ -292,8 +292,8 @@ def stands(place):
   one.opens()
   name = one.id.rpartition('.')[2]
   no_question = lambda: not [got for got in one.heard if got.get('method') in ('elicitation/create', 'session/request_permission')]
-  assert one.ends('Be paused') == 'end_turn' and one.text() == '%s is paused by %s: the disk is full. /wake goes on' % (name, name) and no_question(), one.text()
-  assert one.ends('/wake') == 'end_turn' and one.text().endswith('woke up') and one.text().count('is paused') == 1, one.text()
+  assert one.ends('Be paused') == 'end_turn' and one.text() == '%s is paused by %s: the disk is full. /resume goes on' % (name, name) and no_question(), one.text()
+  assert one.ends('/resume') == 'end_turn' and one.text().endswith('woke up') and one.text().count('is paused') == 1, one.text()
   assert one.ends('Get stuck') == 'end_turn' and one.text().endswith('%s cannot go on: no kit answers\nSend /model second to try again.' % name) and no_question(), one.text()
   assert one.ends('/model second') == 'end_turn', one.text()
   one.wait(lambda got: 'it answers' in json.dumps(got.get('params', {}).get('update', {}).get('content')) and got['params']['update']['sessionUpdate'] == 'agent_message_chunk', 'answer after the model came')
@@ -304,8 +304,8 @@ def helper(place):
   """The command that ends a pause goes to the agent that is paused, and not to the one of the session."""
   one = place.editor()
   one.opens()
-  assert one.ends('Take a helper') == 'end_turn' and one.text() == 'helper is paused by helper: the disk is full. /wake goes on', one.text()
-  assert one.ends('/wake') == 'end_turn' and one.text().endswith('the helper woke up'), one.text()
+  assert one.ends('Take a helper') == 'end_turn' and one.text() == 'helper is paused by helper: the disk is full. /resume goes on', one.text()
+  assert one.ends('/resume') == 'end_turn' and one.text().endswith('the helper woke up'), one.text()
 
 
 def plan(place):

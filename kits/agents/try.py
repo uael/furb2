@@ -60,7 +60,7 @@ def machine(home, program):
 
 def waits(home, program):
   """What waits for him stands first, whenever it was asked. A pause is no question, and what is over asks nothing."""
-  log(home, "s1", "main", [(30, "ask", None, ["room", "@people", "bool", "Shall the door be red?", []]), (1, "ask", None, ["room", "@people", "typing.Literal['go on'] | str", "main is paused, and /wake goes on", [{"state": "paused"}]]), (1, "ask", None, ["room", "@people", "bool", "Is it over?", [], "over"]), *ended(1, "ask3", "Hang the lamp", "It hangs.", who="kid")])
+  log(home, "s1", "main", [(30, "ask", None, ["room", "@people", "bool", "Shall the door be red?", []]), (1, "ask", None, ["room", "@people", "typing.Literal['go on'] | str", "main is paused, and /resume goes on", [{"state": "paused"}]]), (1, "ask", None, ["room", "@people", "bool", "Is it over?", [], "over"]), *ended(1, "ask3", "Hang the lamp", "It hangs.", who="kid")])
   log(home, "s1", "still", [(40, "ask", None, ["room", "@people", "bool", "May the old lamp go?", []]), *ended(40, "ask4", "Count the lamps", "Nine.", who="kid")])  # nothing happened to it since
   for one in (home / "sessions/s1/still").glob("log*"): os.utime(one, (NOW - 40 * 3600,) * 2)
   code, said = recap(home, program, "3h")

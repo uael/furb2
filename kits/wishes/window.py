@@ -239,7 +239,7 @@ def _(id): return [(f"{when(r.get('at'))}  ", "dim"), (short(flat(" … and: ".j
 @menu("ended")
 def _(id):
   r = of_id(id)
-  return [["show it in the list", lambda: pressed(f"ended {id}")], ["copy it", lambda: copy("\n".join([*quotes(r), r.get("result", "")]).strip())]] + [["reopen it", lambda: send(command=f"/reopen {id}", to="main")]] * (r["state"] != "open") if r else []
+  return [["show it in the list", lambda: pressed(f"ended {id}")], ["copy it", lambda: copy("\n".join([*quotes(r), r.get("result", "")]).strip())]] + [["reopen it", lambda: send(command=f"/reopen_wish {id}", to="main")]] * (r["state"] != "open") if r else []
 
 def order_():
   """What waited for his look when he opened the list, then what is open, what holds always, and what is over. No row moves while he reads."""
@@ -286,8 +286,8 @@ def keys(foot):
 
 async def decide(r):
   """Ask what to do with one wish, and say it as the command that an agent has too."""
-  can = {"It is done": "/prove", "Drop it": "/drop"} if r["state"] in ("open", "rule") else {"Reopen it": "/reopen"}
-  if r["state"] == "rule": can = {"Drop it": "/drop"}
+  can = {"It is done": "/prove_wish", "Drop it": "/drop_wish"} if r["state"] in ("open", "rule") else {"Reopen it": "/reopen_wish"}
+  if r["state"] == "rule": can = {"Drop it": "/drop_wish"}
   got = await choose(short(flat(r["words"]), 60), [*can, "Cancel"])
   if got in can: send(command=f"{can[got]} {r['id']}", to=r["agent"] if r["agent"] in agents else "main")
 
@@ -327,7 +327,7 @@ def panel(name, *x):
     case "up" | "wheelup": own.pick -= 1
     case "down" | "wheeldown": own.pick += 1
     case "pageup" | "pagedown": own.pick = min(max(own.pick + (10 if name == "pagedown" else -10), 0), max(len(rows) - 1, 0))
-    case "type" if x[0] == "p": send(command="/prove", to="main"); notice("running all checks again", "dim", 4)
+    case "type" if x[0] == "p": send(command="/prove_wish", to="main"); notice("running all checks again", "dim", 4)
     case "type" if x[0] == "s" and rows and coming(rows[own.pick % len(rows)]): return pick_step(rows[own.pick % len(rows)])
     case "enter" if rows: return decide(rows[own.pick % len(rows)])
     case "click" if x[0].startswith("step "):

@@ -225,7 +225,7 @@ def marked_():
 
 @widget("mends")
 def mends(model):
-  """The command that makes a model ready which is not, as /openrouter: the kit of that model gives it."""
+  """The command that makes a model ready which is not, as /openrouter_login: the kit of that model gives it."""
 def mending(name):
   one = ready(name)
   return show("mends", one) if one and not one["ready"] else None
@@ -340,7 +340,7 @@ def told_state(agent, words=60):
   return []
 @click("goes")
 def _(agent):
-  for how, _ in states(agent)[:1]: send(command=how.get("wake") or "/wake", to=how.get("to") or agent)
+  for how, _ in states(agent)[:1]: send(command=how.get("wake") or "/resume", to=how.get("to") or agent)
 @tip("goes")
 def _(agent):
   for how, at in states(agent)[:1]:
@@ -383,7 +383,7 @@ def _(_): return [("why they cannot go on", ""), ("   press " + ("folds it" if f
 def _(agent):
   for on in causes().values():
     if agent in on:
-      for name, how in on.items(): send(command=how.get("wake") or "/wake", to=how.get("to") or name)
+      for name, how in on.items(): send(command=how.get("wake") or "/resume", to=how.get("to") or name)
 @tip("tries")
 def _(agent): return next(([(", ".join(on), ""), (" tries" if len(on) == 1 else " try", "dim"), (" again", "dim")] for on in causes().values() if agent in on), None)
 
@@ -1981,7 +1981,7 @@ async def quit():
   windows = next((p.get("windows") or 1 for p in me.people if p["name"] == "@" + me.who), 1)  # what he does here ends nothing while another window of his stands open
   if busy and me.linked and me.may != "read" and windows < 2:
     one = len(busy) == 1
-    ways = [f"Keep {'it' if one else 'them'} running", *[f"Pause {'it' if one else 'them'} until I type /wake"] * bool(command_of("pause")), f"Stop {'it' if one else 'them'} now"]
+    ways = [f"Keep {'it' if one else 'them'} running", *[f"Pause {'it' if one else 'them'} until I type /resume"] * bool(command_of("pause")), f"Stop {'it' if one else 'them'} now"]
     got = await choose(f"{busy[0] if one else many(len(busy), 'agent')} {'is' if one else 'are'} still working", ways)
     if got is None: return
     if got[:5] == "Pause":

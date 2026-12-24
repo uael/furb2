@@ -44,7 +44,7 @@ def accounts():
     full = [ends for kind, (share, ends) in windows.items() if kind in SPANS and share >= 0.995 and not given("credits")]
     mine, why = [at for of, at in shut.items() if of in ("all", model)], known.get("why") or ""
     a = types.SimpleNamespace(name=name, windows=windows, resets=known.get("resets") or 0, org=re.sub(r"^(\S+), \1's Organization$", r"\1", who.get("org") or ""), state="", why="", free=not (full or mine or who.get("out")), opens=max(full or mine or [0]))
-    if who.get("out"): a.state, a.why = "signed out", "enter to sign in, in your browser" if "say /sign_in" in who["out"] else who["out"]
+    if who.get("out"): a.state, a.why = "signed out", "enter to sign in, in your browser" if "say /claude_login" in who["out"] else who["out"]
     elif "all" in shut and why.startswith("shut by Claude"): a.state, a.why, a.opens = "shut by Claude", why.partition(": ")[2], 0  # no time opens it
     elif full: a.state = f"limit reached, resets {hour(a.opens)}"  # it is tried before that, but this is when it opens
     elif shut: a.state = "full" + (" for " + " and ".join(shut)) * ("all" not in shut) + (f" until {told[1]}" if (told := re.match("at its limit until (.*)", why)) else f", next try {hour(max(shut.values()))}"); a.why = "" if told else why.partition(": ")[2]
@@ -119,7 +119,7 @@ def asks_him(a, o):
 
 @wrap("room")
 def listed(room):
-  """/account: who in use and next, and how much of each limit is used."""
+  """/claude_accounts: who in use and next, and how much of each limit is used."""
   if panel not in dialogs: return room
   again(10)  # what other sessions use moves the limits too
   those = accounts()
@@ -176,8 +176,8 @@ def puts(name):
   if name == "+": return adds()
   does = does_to(name)
   if does == "enter the code": return codes(name)
-  if does == "sign in": return send(command=f"/sign_in {name}", to=view.agent)
-  send(command=f"/account {name}", to=view.agent)
+  if does == "sign in": return send(command=f"/claude_login {name}", to=view.agent)
+  send(command=f"/claude_accounts {name}", to=view.agent)
   notice(f"{called(name)} is used first from the next reply on")
 
 async def adds():
@@ -185,13 +185,13 @@ async def adds():
   if not (name := "-".join((name or "").split())): return
   own.on = name
   if any(a.name == name for a in accounts()): return notice(f"{name} is already in the list")
-  send(command=f"/sign_in {name}", to=view.agent)
+  send(command=f"/claude_login {name}", to=view.agent)
 
 @click("code")
 async def codes(name):
   """The page shows a code when it cannot reach the machine where furb runs."""
   code = await ask("Enter the code that the page shows", hint="only if the page shows one. Otherwise it continues by itself")
-  if code and (a := signs().get(name)): send(command=f"/sign_in code={code.strip()}", to=a.agent)
+  if code and (a := signs().get(name)): send(command=f"/claude_login code={code.strip()}", to=a.agent)
 @tip("code")
 def codes_tip(_): return [("click to enter the code, if the page shows one", "faint")]
 
@@ -202,25 +202,25 @@ def tells(name): return [({"add an account": "click to add an account", "use it 
 @tip("accounts")
 def door(_): return [("how much of each limit is used", "dim"), ("   click to see each account", "faint")]
 @click("accounts")
-def _(_): account()
+def _(_): claude_accounts()
 
 @on("told")
 def fails(line, said):
   """The list shows what a command changed, so only what went wrong is said beside it."""
-  if panel in dialogs and line.startswith("/sign_in") and " is not signed in: " not in said: notice(said, "dim" if " is signed in" in said or "looks at" in said else "bad", 3 if "looks at" in said else 20)
-  if panel in dialogs and line.startswith("/account ") and " is used first now." not in said: notice(said, "bad", 20)
+  if panel in dialogs and line.startswith("/claude_login") and " is not signed in: " not in said: notice(said, "dim" if " is signed in" in said or "looks at" in said else "bad", 3 if "looks at" in said else 20)
+  if panel in dialogs and line.startswith("/claude_accounts ") and " is used first now." not in said: notice(said, "bad", 20)
 
 @command
-def account(name="", token="", free=""):
+def claude_accounts(name="", token="", free=""):
   """Look at each account of Claude and its limits, or put one first by its name. With the file of a token it is added, and free=2026-12-31 says until when it has a free reset."""
-  if name: return send(command=f"/account {name} {token}".strip() + f" free={free}" * bool(free), to=view.agent)
+  if name: return send(command=f"/claude_accounts {name} {token}".strip() + f" free={free}" * bool(free), to=view.agent)
   if panel not in dialogs: dialogs.append(panel); own.on, own.first = "", 0
 
 @command
-def sign_in(name="", code=""):
+def claude_login(name="", code=""):
   """Sign in to an account of Claude in your browser, or add one by a new name."""
   if not code and panel not in dialogs: dialogs.append(panel); own.on, own.first = name or "login", 0
-  send(command=f"/sign_in {name}".strip() + f" code={code}" * bool(code), to=view.agent)
+  send(command=f"/claude_login {name}".strip() + f" code={code}" * bool(code), to=view.agent)
 known_as("sign_in", "login", "connect")
 
 def paid(a):

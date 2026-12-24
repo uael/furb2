@@ -1,8 +1,8 @@
-"""claude: the models of Claude. For a person who asks, account() says what each account has left and account(name) puts one first. No work waits for that."""
+"""claude: the models of Claude. claude_accounts() says, for a person who asks, what each has left, or puts the named one first. No work waits for that."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/claude/agent.py", span()) shows it.
-COMMANDS = {"account": "See or switch the Claude accounts", "sign_in": "Sign in to Claude"}
-WORDS = {"account": {"name": "account", "token": "", "free": ""}, "sign_in": {"name": "account", "code": ""}}
+COMMANDS = {"claude_accounts": "See or switch the Claude accounts", "claude_login": "Sign in to Claude", "account": "/claude_accounts", "sign_in": "/claude_login"}
+WORDS = {"claude_accounts": {"name": "account", "token": "", "free": ""}, "claude_login": {"name": "account", "code": ""}}
 
 import json as _json, shlex as _shlex
 from datetime import date as _date
@@ -12,15 +12,15 @@ _CLAUDE, _KEEP = "claude-|haiku|sonnet|opus|fable", [["keep", ""]]
 def _own(): return [{**one, "name": one.get("name") or f"account {n}"} for n, one in enumerate(settings.get("accounts") or [{"name": "login"}], 1)]
 def _runs(*words): return _shlex.join(["python3", "-B", settings["folder"] + "/claude.py", *words])
 
-async def account(name="", token="", free=""):
+async def claude_accounts(name="", token="", free=""):
   """For a person who asks: say what each account of Claude has left and when it opens, or put one first: it is tried now, and the others come after it. With the file of a token it is added.
   free="2026-12-31" is the last day of a free reset that he still has there: the order stays, and with `reset` that account is used up before that day. free="none" once it is used."""
   own = _own()
   if token and any(one["name"] == f"{name} {token}" for one in own): name, token = f"{name} {token}", ""  # a name of two words
   first = [{"name": name, "token": {"file": token}}] if token else [one for one in own if one["name"] == name]
-  if name and not first: raise Refused(f"no account of Claude has the name {name}. Here are {', '.join(one['name'] for one in own)}. /sign_in {name} adds it, and so does /account {name} FILE with a token of `claude setup-token`")
+  if name and not first: raise Refused(f"no account of Claude has the name {name}. Here are {', '.join(one['name'] for one in own)}. /claude_login {name} adds it, and so does /claude_accounts {name} FILE with a token of `claude setup-token`")
   if free:
-    if not name or token: raise Refused("which account has the free reset? /account NAME free=2026-12-31")
+    if not name or token: raise Refused("which account has the free reset? /claude_accounts NAME free=2026-12-31")
     try: day = free != "none" and _date.fromisoformat(free)
     except ValueError: raise Refused(f"{free} is no day such as 2026-12-31, and no `none`") from None
     await config("kits.claude.accounts", [{**{k: v for k, v in one.items() if k != "free"}, **({"free": free} if day else {})} if one is first[0] else one for one in own])
@@ -33,17 +33,17 @@ async def account(name="", token="", free=""):
   elif name: _returns(settings.get("fallback"))  # what waits for a limit looks each second whether it is gone
   return f"{name} is used first now.\n" * bool(name) + (said.strip().split("\n")[0] if name else said.strip())
 
-async def sign_in(name="", code=""):
+async def claude_login(name="", code=""):
   """For a person who asks: sign in to an account of Claude on a page of his browser, or add one by a new name. code is what that page shows when the browser stands on another machine than furb."""
   own = _own()
   if code and any(one["name"] == f"{name} {code}" for one in own): name, code = f"{name} {code}", ""  # a name of two words
   waits = calls.get(getattr(me, "signs", ""))
   if code:
-    if not waits: raise Refused("no sign-in is waiting for a code: /sign_in begins one")
+    if not waits: raise Refused("no sign-in is waiting for a code: /claude_login begins one")
     await bash('umask 077; cat > "$TMPDIR/claude.part" && mv "$TMPDIR/claude.part" "$TMPDIR/claude.code"', code.strip())
     return "Claude looks at the code."
   open_ = [one["name"] for one in own if "token" not in one]
-  if not name and len(open_) != 1: raise Refused(f"which account? /sign_in NAME takes one of {', '.join(one['name'] for one in own)}, or adds a new one")
+  if not name and len(open_) != 1: raise Refused(f"which account? /claude_login NAME takes one of {', '.join(one['name'] for one in own)}, or adds a new one")
   name = name or open_[0]
   known = next((one for one in own if one["name"] == name), None)
   mine = known if known and "token" not in known else {"name": name, "folder": "~/.claude-" + re.sub(r"\W+", "-", name).strip("-").lower()}

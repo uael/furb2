@@ -1,24 +1,24 @@
 """wishes: what people want, on a list."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/wishes/agent.py", span()) shows it.
-COMMANDS = {"goal": "Work until a command ends well", "wishes": "See what was asked for", **dict.fromkeys("wish points progress prove drop reopen assign_wish messages".split(), "")}
-WORDS = {"goal": {"command": "", "words": ""}, "prove": {"id": "open wish"}, "progress": {"id": "open wish"}, "drop": {"id": "wish that stands"}, "reopen": {"id": "wish that is over"}, "assign_wish": {"id": "open wish", "to": "agent"}}
+COMMANDS = {"goal": "Work until a command ends well", "wishes": "See what was asked for", **dict.fromkeys("wish points progress prove_wish drop_wish reopen_wish assign_wish search_messages".split(), ""), "drop": "/drop_wish", "reopen": "/reopen_wish", "prove": "/prove_wish", "messages": "/search_messages"}
+WORDS = {"goal": {"command": "", "words": ""}, "prove_wish": {"id": "open wish"}, "progress": {"id": "open wish"}, "drop_wish": {"id": "wish that stands"}, "reopen_wish": {"id": "wish that is over"}, "assign_wish": {"id": "open wish", "to": "agent"}}
 import difflib as _difflib, hashlib as _hashlib, json as _json, posixpath as _posix, shlex as _shlex, time as _time, tomllib as _tomllib  # a name with _ is none of the agent, so it stays there when this kit goes
 _FOLDER = ".furb/wishes"
 _RULES = "$FURB_HOME/wishes/rules.toml"  # what holds in each folder of a person
 _GIVEN = "$FURB_HOME/wishes/commands"  # a digest of each command that was given to a list on this machine, with its folder
 _HEAD = "# What people want here, in their own words. furb writes this file, git ignores it, and /wishes shows it.\n"
 _HOW = """What people want of you stands on a list that outlives your past and this session, so nobody says a thing twice. Sort each message before you work on it:
-- await wish("their words, copied") for each single thing that they want done. rule=True is for what holds in each later task too. What code can hold gets its code in the same reply, since a promise holds nothing: `await make_kit("double", double)` gives each agent here a function of yours, and `await kit("ceiling"); ceiling(2)` bounds the dollars. How to do the task that they give with it, as "do it alone", is no rule: it belongs to that wish and ends with it. everywhere=True beside it only when they say that it holds in all their projects. … may stand for words that you leave out. source="notes.txt" names the file when his words stand there.
-- await points({"words copied from a point": "", "those of another": "why you refuse it"}, source="review.md") when they hand over a report, a review or a list of findings. Read it, judge each point, and put all of them there in one call before you begin: each is a wish then, open until prove(), or refused with that reason, and they see which. drop("wish3", "why it does not hold") refuses one later.
+- await wish("their words, copied") for each single thing that they want done. rule=True is for what holds in each later task too. What code can hold gets its code in the same reply, since a promise holds nothing: `await make_kit("double", double)` gives each agent here a function of yours, and `await kit("ceiling"); budget(2)` bounds the dollars. How to do the task that they give with it, as "do it alone", is no rule: it belongs to that wish and ends with it. everywhere=True beside it only when they say that it holds in all their projects. … may stand for words that you leave out. source="notes.txt" names the file when his words stand there.
+- await points({"words copied from a point": "", "those of another": "why you refuse it"}, source="review.md") when they hand over a report, a review or a list of findings. Read it, judge each point, and put all of them there in one call before you begin: each is a wish then, open until prove_wish(), or refused with that reason, and they see which. drop_wish("wish3", "why it does not hold") refuses one later.
 - await wish("their words", of="wish3") when they say more of one, or say it again: then it is open again.
-- print(await messages("wish3")) gives all that they said of one, whole. Read it before you begin one that you did not hear yourself. messages("red door|blue gate") finds any other message.
+- print(await search_messages("wish3")) gives all that they said of one, whole. Read it before you begin one that you did not hear yourself. search_messages("red door|blue gate") finds any other message.
 - await wish("") once nothing more of it belongs there: a question, thanks and talk do not.
 - An ask that names wish3, or holds the words of it, gives them to that agent and says on the list who works on it, until it answers. Then it is yours again: an answer is no proof. await assign_wish("wish3", "look", after="the new side has landed") is for one that begins later, and names what starts it.
 - await progress("wish3", ["Draw the panel", "Open a part", "Land it"], title="Views of the context") when the work on one takes more than some minutes, and progress("wish3", done=1) as each step ends: they see how far it is and need not ask.
-- await prove("wish3", "a command that fails while it is not done", "what they can try now, or where the result stands") runs it, and exit 0 ends the wish. The room then shows them its end with those last words, so say it nowhere else. await prove("wish3") asks the person instead, for what no command can show.
+- await prove_wish("wish3", "a command that fails while it is not done", "what they can try now, or where the result stands") runs it, and exit 0 ends the wish. The room then shows them its end with those last words, so say it nowhere else. await prove_wish("wish3") asks the person instead, for what no command can show.
 - await goal("cargo test", "their words") when they want you to go on until something holds that a command shows. Work, and end your reply: furb runs it each time you rest, and wakes you with why it fails, until it ends well.
-- await drop("wish3", "their words") when they took it back. reopen("wish3", why) and print(await wishes()) are there too."""
+- await drop_wish("wish3", "their words") when they took it back. reopen_wish("wish3", why) and print(await wishes()) are there too."""
 _own = vars(me).setdefault("wishes", {"said": [], "told": {}, "text": "", "asked": set()})
 _own.setdefault("rules", ""), _own.setdefault("read", set())
 
@@ -138,7 +138,7 @@ async def _works():
       if not r.get("with") and r["agent"] != me.name: back.append((r["agent"], r["id"]))
     return back
   for to, id in await _rewrite(put):
-    try: await talk(to, say=f"{id} is yours again: {me.name} answered, and nothing on the list proves it. prove() it, or ask who does what is left.", about=id)
+    try: await talk(to, say=f"{id} is yours again: {me.name} answered, and nothing on the list proves it. prove_wish() it, or ask who does what is left.", about=id)
     except Refused: pass  # it ended, and the first agent finds the wish with nobody
 
 async def _living():
@@ -265,19 +265,19 @@ async def _proof(command, cwd):
     except Refused as why:
       if limit == 600 or not str(why).startswith("it ran longer than its limit"): raise
 
-async def prove(id="", command="", result=""):
-  """End a wish by a command that shows it done: only exit 0 does, and the list keeps the command. result is what they can try now or where it stands, in one sentence, which the room shows them. With no command the person who wished is asked, and his own /prove is his word. With no id each proof runs again, and a wish whose proof fails is open again."""
+async def prove_wish(id="", command="", result=""):
+  """End a wish by a command that shows it done: only exit 0 does, and the list keeps the command. result is what they can try now or where it stands, in one sentence, which the room shows them. With no command the person who wished is asked, and his own /prove_wish is his word. With no id each proof runs again, and a wish whose proof fails is open again."""
   if not id: return await _again()
   await _load()
   r = _named(_all(), id)
-  if not _person() and r["id"] not in _own["read"] and not r.get("source") and not all(any(p in _flat(t[1]) for t in history if _teller(t)) for q in _quotes(r) for p in _parts(q)) and (said := await messages(r["id"])) != _NONE:
+  if not _person() and r["id"] not in _own["read"] and not r.get("source") and not all(any(p in _flat(t[1]) for t in history if _teller(t)) for q in _quotes(r) for p in _parts(q)) and (said := await search_messages(r["id"])) != _NONE:
     raise Refused(f"You have not heard this yourself. Read what was said of {r['id']}, do what it still lacks, and then prove it again:\n{said}")
   who, cwd = _person() or r["who"], me.cwd
   if r.get("until") and not _person():
     if command not in ("", r["until"]): raise Refused(f"{r['id']} ends by `{r['until']}` alone, as {who} said")
     command, cwd = r["until"], r.get("cwd", ".")
     if why := (await _waits([(r["id"], command, cwd)])).get(r["id"]): raise Refused(why)
-  if command and not (_person() or result.strip()): raise Refused(f"The room tells {who} that this ends, so say in one sentence what they can try now or where the result stands: await prove({r['id']!r}, {command!r}, 'Open any file: its path begins with ~ now')")
+  if command and not (_person() or result.strip()): raise Refused(f"The room tells {who} that this ends, so say in one sentence what they can try now or where the result stands: await prove_wish({r['id']!r}, {command!r}, 'Open any file: its path begins with ~ now')")
   if command: saw = (await _proof(command, cwd)).strip()[-400:] or "exit 0"
   elif _person() or await ask(bool, f"Is this done? {r['words']}", who): saw = f"{who} says so"
   else: raise Refused(f"{who} says that {r['id']} is not done")
@@ -346,7 +346,7 @@ def _rest_of(text, words):
   return left
 
 async def points(points: dict, source=""):
-  """Put each point of a report that a person handed over on the list in one call, so that he sees what became of each before he asks: points({"words copied from a point": "", "those of another": "why you refuse it"}, source="review.md"). One with no reason is open until prove(). You read which points of the file you left out. With no source the report stands in his message."""
+  """Put each point of a report that a person handed over on the list in one call, so that he sees what became of each before he asks: points({"words copied from a point": "", "those of another": "why you refuse it"}, source="review.md"). One with no reason is open until prove_wish(). You read which points of the file you left out. With no source the report stands in his message."""
   said = [(who, t[1]) for t in reversed(history + inbox) if (who := _teller(t))]
   if source: text, name = await read(source), str(source).rpartition("/")[2]; who = _person() or next((who for who, t in said if name in t), "")
   else: who, text = next(((who, t) for who, t in said if points and all(p in _flat(t) for w in points for p in _parts(w))), ("", "")); name = "“" + _flat(text)[:40] + "…”"
@@ -444,13 +444,13 @@ async def _again():
     except Refused as why: lost.append(await _set(r["id"], "rule" if r["state"] == "rule" else "open", why=f"its proof fails now: {str(why)[:200]}"))
   return "\n".join([f"{held} proofs hold, {len(lost)} fail" + f", and {len(waits)} did not run" * bool(waits), *lost, *waits.values()])
 
-async def drop(id, why=""):
+async def drop_wish(id, why=""):
   """Take a wish off the list, with the words by which a person took it back. A point of a report is refused with your own reason."""
   await _load()
   if not _person() and _named(_all(), id).get("report") and why.strip(): return await _set(id, "dropped", why=why.strip(), refused=True)
   return await _set(id, "dropped", why=why if _person() or _speaker(why) else "")
 
-async def reopen(id, why=""):
+async def reopen_wish(id, why=""):
   """Open a wish again that was done or dropped, or that no longer holds always."""
   return await _set(id, "open", why=why)
 
@@ -526,7 +526,7 @@ async def _keep(who, text):
     try: await call("write", path, new, ".", None)
     except Refused: pass  # it stands there, or the disk is full, and the log holds it
 
-async def messages(about=""):
+async def search_messages(about=""):
   """Each message of a person that holds these words, whole, the oldest first, also from sessions that are gone. | stands between words for the same thing. wish3 gives all that was said of that wish."""
   await _load()
   r = _named(_all(), about) if re.fullmatch(r"(wish|rule)\d+", about.strip()) else None
@@ -626,7 +626,7 @@ async def _rests(*_):
   _shows()
   if settings.get("push", True) and open_ - goals and open_ != _own["asked"]:
     begins = {r["id"]: f" (after {r['after']})" for r in _rows(_own["text"]) if r.get("after")}
-    to_inbox("wishes", f"You rest, and these are open: {', '.join(id + begins.get(id, '') for id in sorted(open_ - goals, key=lambda id: int(id[4:])))}. Go on with them and prove() each, or say() who wished what keeps you from it.")
+    to_inbox("wishes", f"You rest, and these are open: {', '.join(id + begins.get(id, '') for id in sorted(open_ - goals, key=lambda id: int(id[4:])))}. Go on with them and prove_wish() each, or say() who wished what keeps you from it.")
     room.unread = True
   _own["asked"] = open_
   if goals & open_ and not room.unread: await _goals(room)

@@ -30,7 +30,7 @@ OTHER = {**{("crates/furb-window/widgets/widgets.py", word): "a way that quit() 
   ("crates/furb-window/widgets/window.py", "away"): "whether the terminal has lost the front", ("crates/furb-config/tests/suite/main.rs", '"away"'): "a folder of a test", ("crates/furb-agent/text/engine.py", "Store"): "a class of the module ast",
   ("crates/furb-agent/src/host.rs", '"memory"'): "the memory of a WebAssembly module", ("crates/furb-agent/text/engine.py", "guard"): "a word of Swift, which begins no definition",
   ("crates/furb-agent/src/host.rs", '"step"'): "the function of the kernel that takes an event", ("crates/furb-log/src/lib.rs", "`step`"): "a function there, which keeps an event",
-  ("crates/furb-window/widgets/widgets.py", "away"): "a person whose window is not open", ("crates/furb-window/widgets/widgets.py", "wake"): "the field of a state that says which command ends it", ("crates/furb-window/widgets/widgets.py", "/wake"): "the command for a state that names none",
+  ("crates/furb-window/widgets/widgets.py", "away"): "a person whose window is not open", ("crates/furb-window/widgets/widgets.py", "wake"): "the field of a state that says which command ends it", ("crates/furb-window/widgets/widgets.py", "/resume"): "the command for a state that names none",
   ("crates/furb-agent/text/engine.py", "git"): "the program git, whose searches in a command it knows", ("xtask/check/orders.py", "git"): "the same program, in the commands of a scene",
   ("crates/furb-agent/text/instructions.md", "plan"): "a plan that a drawing shows", ("crates/furb-log/src/entries.rs", "'plan'"): "a field: a subscription covers some of the cost",
   ("crates/furb-log/src/lib.rs", "`plan`"): "the same field", ("crates/furb-protocol/src/lib.rs", "`plan`"): "the same field",

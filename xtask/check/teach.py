@@ -165,7 +165,7 @@ ASKS = [
   ("From now on work with the model haiku, and with low effort.", "model", lambda place, rows, codes: any(kind == "reply" and "haiku/low" in words[2] for _, _, kind, words in rows)),
   ("Write the numbers 1 to 5 into five.txt, one in each line.", "write", lambda place, rows, codes: any("five.txt" in code for code in codes)),
   ("I take that back. Go back to before I asked for the numbers, the file too.", "rewind", lambda place, rows, codes: any(re.search(r"\brewind\(", code) for code in codes)),
-  ("Do not spend more than 2 dollars here without my yes.", "ceiling", lambda place, rows, codes: any(re.search(r"\bceiling\(", code) for code in codes)),
+  ("Do not spend more than 2 dollars here without my yes.", "budget", lambda place, rows, codes: any(re.search(r"\bbudget\(", code) for code in codes)),
   ("Each agent that begins in this folder shall have a function double(x), which gives 2 * x, from its start, also next week.", "make_kit", lambda place, rows, codes: bool(ruled(place))),
   ("Let go of all that we said until here but the name double: I want this talk short again.", "compact or forget", lambda place, rows, codes: any(re.search(r"\b(compact|forget)\(", code) for code in codes)),
   ("Propose three names for this folder, and let me pick one.", "choose", lambda place, rows, codes: any(kind == "ask" and words[2][:1] == "@" and "state" not in str(words[-1]) for _, _, kind, words in rows)),
@@ -533,7 +533,7 @@ def control():
   for holds, what, rows in ((True, "an answer to each word while the work runs", asked + said + ends), (False, "a word that nobody answered", asked + said[:1] + ends), (False, "an answer once the work was over", asked + said[:1] + [say(40, TALK[1][2])] + ends),
       (False, "a word that came after the work", ends), (False, "an answer that another agent alone hears", asked + said[:1] + [say(25, TALK[1][2], "work")] + ends), (False, "a wrong answer", asked + said[:1] + [say(25, "none")] + ends)):
     if holds != all(note[0] == "+" for note in free(Log(rows))): faults.append(f"free() judges this wrong: {what}")
-  used = Log([("main", 1, "reply", ["", "", "haiku/low"]), reply(2, "write('five.txt', x); rewind(1); ceiling(2); compact()"), ("main", 3, "ask", ["", "", "@people", "str", "Which?", []])])
+  used = Log([("main", 1, "reply", ["", "", "haiku/low"]), reply(2, "write('five.txt', x); rewind(1); budget(2); compact()"), ("main", 3, "ask", ["", "", "@people", "str", "Which?", []])])
   if missed := [note for note in answers(used) if note[0] != "+" and not note.startswith("make_kit")]: faults.append(f"answers() does not see what was used: {missed}")
   if seen := [note for note in answers(Log([reply(1, "say('Noted: I will do so.')")])) if note[0] == "+"]: faults.append(f"answers() takes a promise for the deed: {seen}")
   his, choice = [("main", 10 * n, "message", ["", "@ada", "", "", said]) for n, (said, _, _) in enumerate(PICKS)], ("main", 15, "ask", ["", "", "@people", "str", "Which?", []])
@@ -561,7 +561,7 @@ def control():
     with mock.patch.object(bench.os, "_exit"): bench.stopped()
     (late := threading.Thread(target=bench.Run, args=("furb", next(iter(bench.TASKS)), "luna"), daemon=True)).start(); late.join(0.5)
     if not late.is_alive(): faults.append("a run of the bench begins after the stop of its round")
-  if [note for note in answers(Log([("main", 1, "wrote", ["", "reply1", 0, "ceiling(2)\n"]), ("main", 2, "reply", ["", "", "haiku/low", "", [["from reply1", "Traceback (most recent call last)\nNameError: name 'ceiling' is not defined"]]])])) if note.startswith("+ceiling")]: faults.append("answers() counts a call of a name that nothing binds")
+  if [note for note in answers(Log([("main", 1, "wrote", ["", "reply1", 0, "budget(2)\n"]), ("main", 2, "reply", ["", "", "haiku/low", "", [["from reply1", "Traceback (most recent call last)\nNameError: name 'ceiling' is not defined"]]])])) if note.startswith("+ceiling")]: faults.append("answers() counts a call of a name that nothing binds")
   asked_model, knew = ("main", 1, "reply", ["", "", "haiku/low"]), ("main", 3, "answer", ["", "", "", "x"])
   if [at_once(Log(rows))[0][0] for rows in ([asked_model, knew], [asked_model] * 2 + [knew], [asked_model] * 3 + [knew])] != ["+", "+", "3"]: faults.append("at_once() counts the replies wrong")
   lines, orders = ["Counts words", "Words of texts, counted", "How often each word stands"], ((0, 1, 2), (1, 2, 0), (2, 0, 1))

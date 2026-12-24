@@ -33,8 +33,8 @@ over one verb of the engine, `talk(to, ...)`, which says the lines that any clie
 | What holds the agent | An open ask to people that holds the next reply. It outlives a restart, and each client can end it | 88. A new kind of call (55): Rust must then know it. A flag in the engine (45): a second way to stand still, of which nobody is told |
 | How a window knows that it is no question | Beside the type stands `[{"state": "paused", "who", "why", "until", "wake"}]`. Any kit can tell a state so | 88 |
 | Who paused it, when a person did so through another agent | That agent, with `for ada:` before the reason | 80. A word that names the person (40): one agent could then say it of a person who did nothing |
-| What ends it | A word of a person to that agent, with one line that says so. Another agent's word ends none | 90. `/wake` alone (55): he had to know a command |
-| What it holds beside the agent | All that this agent began, and `/wake` goes the same way, also to one that was paused by itself | 84. Only what came with it goes on (70): one act must wake all that he paused |
+| What ends it | A word of a person to that agent, with one line that says so. Another agent's word ends none | 90. `/resume` alone (55): he had to know a command |
+| What it holds beside the agent | All that this agent began, and `/resume` goes the same way, also to one that was paused by itself | 84. Only what came with it goes on (70): one act must wake all that he paused |
 | A word of a person to one that is paused with others | It wakes that one alone, which says that the others stay paused | 88. All of them (30): he pauses all to talk with one |
 | Who waits for one that is paused | Another agent reads so once, also when it asks later. Its end is not told, since that would be a reply for nothing | 82. Silence (0) |
 | The first agent of a session | A person alone pauses it, also through another agent, whose reason then begins with `for ada:` | 85. Each agent (30): the one that he speaks with is gone by the act of a helper |

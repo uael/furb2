@@ -24,12 +24,12 @@ What holds for each provider of models stands in the skill `design-providers`.
 | Question | Taken | Weight, and the strongest other |
 |---|---|---|
 | When an open conversation leaves the account that has it in its cache | With `list` as soon as one before it in the list is free, since a list is an order of a person. With `reset` never while the cache lasts, since a move writes the past anew | 86. Once, when the list changed (72): a conversation that never rests leaves the first account unused for good |
-| What `/account NAME` does | It writes the list anew with that one first, sets `order` to `list` and forgets the limit that was known | 85. A setting `first` over the list (70): it hides each later change of the list |
+| What `/claude_accounts NAME` does | It writes the list anew with that one first, sets `order` to `list` and forgets the limit that was known | 85. A setting `first` over the list (70): it hides each later change of the list |
 | Where he sees them | A view of `window.py` from the settings and the files of the limits, by the names that he gave. It asks nobody | 88 |
-| How he signs in | `/sign_in NAME` runs `claude auth login` as a command whose first line is the address, so a kill of the daemon cuts nothing | 88. A terminal beside furb (30). A login of our own (0): a second truth |
+| How he signs in | `/claude_login NAME` runs `claude auth login` as a command whose first line is the address, so a kill of the daemon cuts nothing | 88. A terminal beside furb (30). A login of our own (0): a second truth |
 | Who sends a token | Claude Code alone, as [its terms](https://code.claude.com/docs/en/legal-and-compliance.md) want. `Api` in `try.py` fails at each request of furb itself | 95. A request for the name of an organization (0) puts his account at risk |
 | How a refused token is known | By the answer of a reply, kept in `payer.json` with a mark of the token | 88. `claude auth status` (0) says that it is signed in with any token |
-| An account that Claude shut | All leave it alone for a day, `/account NAME` tries it at once, and with no other one a person is asked | 88. As signed out (20) or as full (30) it was asked again and again |
+| An account that Claude shut | All leave it alone for a day, `/claude_accounts NAME` tries it at once, and with no other one a person is asked | 88. As signed out (20) or as full (30) it was asked again and again |
 | The model of the first start | `claude.py first` and `codex.py first` say what he set there and when he last used it. Of `opus` the effort is that of its newest version in `modelSettings` | 90 |
 
 - `claude auth login` opens the browser by `BROWSER`, takes the code on stdin, and ends with 1 and the reason. Play it with a folder in `CLAUDE_CONFIG_DIR`, a `BROWSER` of your own and a wrong code. It finds a login by `USER`, so a probe passes the real one.

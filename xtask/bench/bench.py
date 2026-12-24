@@ -19,7 +19,7 @@ flash is DeepSeek V4.1 Flash at low effort through OpenRouter: every harness ask
 host, and counts each call in calls.jsonl. No round begins that could pass BENCH_BOUND dollars in all, those of a subscription at the price of the list among them. sonnet, which is
 taken when --model names none, is Claude Sonnet at medium effort on a subscription,
 which Claude Code, Pi and furb reach through the program of Claude, and whose tokens stand in what they keep. haiku and opus are played as sonnet is. luna is GPT-6 Luna at medium effort on a subscription
-of ChatGPT, for every harness but Claude Code and Bionic: each asks the meter, which alone holds the login that /codex got.
+of ChatGPT, for every harness but Claude Code and Bionic: each asks the meter, which alone holds the login that /codex_login got.
 
 Once a run of furb is judged, its agent is asked in the same session what of furb held it up. Its answer stands in after.txt of the run, and `why` prints it.
 

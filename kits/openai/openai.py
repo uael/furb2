@@ -65,7 +65,7 @@ SERVICES = {
   'ollama-cloud': ('https://ollama.com/v1', 'OLLAMA_API_KEY'),  # docs.ollama.com/api/openai-compatibility
 }
 HEAD = re.compile(r'^#(?=@|(ask|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)  # a line in a text that would stand there as its own turn
-SIGN = '. /openrouter signs you in'
+SIGN = '. /openrouter_login signs you in'
 HINTS = {401: '%s refuses the key: ', 402: '%s has no credit left: '}
 ENDS = {None: 'the host left before its end', 'length': 'the reply was longer than the model may write', 'content_filter': 'a filter of the host stopped it'}
 TOOL = {'type': 'function', 'function': {'name': 'python', 'description': 'Runs your reply, which is one Python program.', 'parameters': {
@@ -684,7 +684,7 @@ def sign_in(given):
     try:
       secret(service)
       place = service['key']
-      return print('Your key is in %s. /openrouter anew=yes signs in for another one' % (place.get('file') or ('the variable ' + place['env'] if 'env' in place else 'the keychain, as %s' % place.get('keychain'))))
+      return print('Your key is in %s. /openrouter_login anew=yes signs in for another one' % (place.get('file') or ('the variable ' + place['env'] if 'env' in place else 'the keychain, as %s' % place.get('keychain'))))
     except (Fault, OSError):
       pass  # none stands there, so he signs in
   site = (url if url.endswith('/api/v1') else ROUTER['url'])[:-len('/api/v1')]

@@ -88,7 +88,7 @@ An image costs its width times its height in pixels, divided by 784, in tokens: 
 6. Then say the plan in one line, such as "three doubts, one scene, two crops". When a doubt on quality is left, look again. Ten states at two widths, one image each, show the same plate ten times, and on one small sheet nobody sees a bar that ends too early.
 
 **When to look.**
-- In furb `await kit("sight")`, then `await see(path)` puts an image before you. `read()` refuses one.
+- In furb `await kit("sight")`, then `await view_image(path)` puts an image before you. `read()` refuses one.
 - Changes of words, inks and gaps wait for each other, and one look takes them all. What others stand on, such as the frame, the theme, a plate or the input, gets a look at once, before you build on it.
 - After a repair look at the part again, at full size, and at the whole once more at the end.
 - Open the image of a film when its lines say a fault, and always when you made or changed a motion.

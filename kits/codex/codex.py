@@ -25,7 +25,7 @@ STATE = os.path.join(FURB, 'codex')
 IMAGE = re.compile(r'(?:^\[image |!\[[^\n]{0,300}?\]\([^)\n]*/furb/images/)([0-9a-f]{64}\.(?:png|jpeg|gif|webp))(?:\.png)?(?:\)|\]$)', re.M)
 HEAD = re.compile(r'^#(?=@|(ask|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)  # a line in a text that would stand there as its own turn
 ASKS = re.compile(r'\n\[\S+ asks: answer with [^\n]*\]\s*\Z')  # how a question to this agent ends
-SIGN = 'Sign in with the command /codex'
+SIGN = 'Sign in with the command /codex_login'
 CODES = {'context_length_exceeded': 'too long', 'usage_limit_reached': 'limit', 'invalid_prompt': 'refused', 'cyber_policy': 'refused'}
 STATUS = {401: 'needs a person', 402: 'needs a person', 403: 'needs a person', 404: 'needs a person', 413: 'too long', 429: 'busy'}
 
@@ -138,7 +138,7 @@ def by_browser():
   try:
     server = http.server.HTTPServer(('127.0.0.1', PORT), Back)
   except OSError:
-    raise Fault('needs a person', 'another sign-in runs on port %d. End it, or say /codex device=yes' % PORT)
+    raise Fault('needs a person', 'another sign-in runs on port %d. End it, or say /codex_login device=yes' % PORT)
   challenge = base64.urlsafe_b64encode(hashlib.sha256(proof.encode()).digest()).rstrip(b'=').decode()
   url = AUTH + '/oauth/authorize?' + urllib.parse.urlencode({'response_type': 'code', 'client_id': CLIENT, 'redirect_uri': back, 'scope': 'openid profile email offline_access',
     'code_challenge': challenge, 'code_challenge_method': 'S256', 'state': state, 'id_token_add_organizations': 'true', 'codex_cli_simplified_flow': 'true', 'originator': 'furb'})
@@ -162,7 +162,7 @@ def by_device():
   try:
     given = posted('usercode', {'client_id': CLIENT})
   except urllib.error.HTTPError as no:
-    raise Fault('needs a person', 'OpenAI gives no code (%d). Turn on device codes for Codex in the security settings of ChatGPT, or say /codex' % no.code)
+    raise Fault('needs a person', 'OpenAI gives no code (%d). Turn on device codes for Codex in the security settings of ChatGPT, or say /codex_login' % no.code)
   code, until = given.get('user_code') or given['usercode'], time.time() + 900
   print('Open %s/codex/device in any browser and enter %s' % (AUTH, code), flush=True)
   while time.time() < until:

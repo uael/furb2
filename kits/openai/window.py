@@ -1,4 +1,4 @@
-"""openai in the window: /openrouter signs him in to OpenRouter on a page of his browser, and says where his key stands."""
+"""openai in the window: /openrouter_login signs him in to OpenRouter on a page of his browser, and says where his key stands."""
 KEYS = "https://openrouter.ai/settings/keys"
 own = state("openrouter", on="", no="")  # the lit row, by what it does, and why his last code was not taken
 
@@ -22,7 +22,7 @@ def begins(anew):
   a = signs()
   own.on, own.no, signing.sent, signing.was = "", "", me.now, a and a.name
   again(20)
-  return send(command="/openrouter" + " anew=yes" * anew, to=view.agent)
+  return send(command="/openrouter_login" + " anew=yes" * anew, to=view.agent)
 
 def failed(a):
   """Why a sign-in that ended got no key."""
@@ -44,7 +44,7 @@ def stands():
     return "signing in", "accent", own.no or "Allow a key for furb on the page in your browser. The rest happens by itself.", [("again", "Open the page again", ""), ("away", "Sign in on another device", "such as a phone: its page shows a code"), ("code", "Enter the code", "36 signs, from that page"), ("stop", "Stop", "")]
   no, key = failed(a) if a else "", one.get("key") or {"env": "OPENROUTER_API_KEY"}
   refused = any("OpenRouter refuses the key" in str(q.words) for q in questions())
-  found = "" if not a or no or not a.value[1].startswith("Your key is in ") or known() else a.value[1].partition(". /openrouter")[0] + "."  # the sign-in itself saw it, before the session said which models he has
+  found = "" if not a or no or not a.value[1].startswith("Your key is in ") or known() else a.value[1].partition(". /openrouter_login")[0] + "."  # the sign-in itself saw it, before the session said which models he has
   if a and not no and not found and a.end > me.now - 5 and not one.get("signed"): return "signing in", "accent", "Your key has arrived.", [("sign", "Sign in again", "")]
   if not refused and (one.get("signed") or found or known().get("ready")):
     where = key.get("file") or (f"the variable {key['env']}" if "env" in key else f"the keychain, as {key.get('keychain')}")
@@ -56,7 +56,7 @@ def chosen(acts): return own.on if own.on in [does for does, *_ in acts] else ac
 
 @wrap("room")
 def shown(room):
-  """/openrouter: whether furb has a key there, and what he can do."""
+  """/openrouter_login: whether furb has a key there, and what he can do."""
   if panel not in dialogs: return room
   word, ink, said, acts = stands()
   a, on, rows = signs(), chosen(acts), []
@@ -118,31 +118,31 @@ async def codes(opens):
   a = signs()
   if opens and a and len(pages(a)) > 1: do("open", pages(a)[1]); copy(pages(a)[1])
   code = await ask("Enter the code of 36 signs that the page shows at the end", hint="the digits of a mail go into that page. The address of a page that did not load works too")
-  if code and (a := signs()): own.no = ""; send(command=f"/openrouter code={''.join(code.split())}", to=a.agent)
+  if code and (a := signs()): own.no = ""; send(command=f"/openrouter_login code={''.join(code.split())}", to=a.agent)
 
 @on("told")
 def fails(line, said):
   """The view shows how the sign-in goes, so only what it does not show is said beside it."""
-  if line.startswith("/openrouter"): signing.sent = -99  # it has its answer, so nothing is waited for
-  if panel in dialogs and line.startswith("/openrouter code=") and (a := signs()) and a.end is None and not said.startswith("The sign-in has"): own.no, own.on = said[:1].upper() + said[1:] + ".", "code"
-  elif panel in dialogs and line.startswith("/openrouter") and not said.startswith(("nobody is signed in", "The sign-in has", "Your key is in", "a sign-in is waiting for its page")): notice(said, "bad" if "no sign-in is waiting" in said else "dim", 8)
+  if line.startswith("/openrouter_login"): signing.sent = -99  # it has its answer, so nothing is waited for
+  if panel in dialogs and line.startswith("/openrouter_login code=") and (a := signs()) and a.end is None and not said.startswith("The sign-in has"): own.no, own.on = said[:1].upper() + said[1:] + ".", "code"
+  elif panel in dialogs and line.startswith("/openrouter_login") and not said.startswith(("nobody is signed in", "The sign-in has", "Your key is in", "a sign-in is waiting for its page")): notice(said, "bad" if "no sign-in is waiting" in said else "dim", 8)
 
 @command
-def openrouter(code="", anew=False):
+def openrouter_login(code="", anew=False):
   """Sign in to OpenRouter in your browser, or see where your key there stands."""
   anew = str(anew) in ("yes", "on", "true", "True")  # the window gives each word as a text
   if panel not in dialogs: dialogs.append(panel); own.on = ""
-  if code: send(command=f"/openrouter code={code}", to=view.agent)
+  if code: send(command=f"/openrouter_login code={code}", to=view.agent)
   elif me.acting and not asked() and (anew or stands()[3][0][0] == "sign" or not known() and not (signs() and signs().end is None)): begins(anew or stands()[1] == "bad")  # who has a key gets no page: the sign-in looks for it
 
 @wrap("deeds")
 def named(below):
   """What ctrl+p calls it."""
   for one in below or []:
-    if one.slash == "/openrouter": one.name, one.now = "Sign in to OpenRouter", stands()[0]
+    if one.slash == "/openrouter_login": one.name, one.now = "Sign in to OpenRouter", stands()[0]
   return below
 
 @wrap("mends")
 def mends(below, model):
   """A model of OpenRouter that is not ready leads to the sign-in."""
-  return "/openrouter" if model["name"].startswith("openrouter/") else below
+  return "/openrouter_login" if model["name"].startswith("openrouter/") else below

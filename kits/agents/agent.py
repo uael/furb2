@@ -22,16 +22,16 @@ async def handover(label="work", keep=None):
   return await _handover(label, keep)
 
 def pause(name="", why="", minutes=0):
-  """Ask no model for that agent, or for you, nor for those that it began, until wake(name) or the minutes pass. What runs goes on. A limit needs no pause: requests wait there."""
+  """Ask no model for that agent, or you, nor those that it began, until resume(name) or the minutes pass. What runs goes on. A limit needs no pause: requests wait there."""
   return _pause(name, "pause", why, minutes)
 
-def wake(name=""):
+def resume(name=""):
   """End a pause."""
-  return _pause(name, "wake")
+  return _pause(name, "resume")
 
 # What follows is in no text that you read at your start. await read("furb://kits/agents/agent.py", span()) shows it.
-COMMANDS = {"agents": "See the agents and their work", "models": "List the models", "cost": "See the tokens that were used", "pause": "Pause the agent", "wake": "Go on after a pause", "rename": "Rename an agent", "recap": "See what happened since a moment", **dict.fromkeys("start_agent fork consult handover retire step".split(), "")}
-WORDS = {"pause": {"name": "agent that goes on", "why": ""}, "wake": {"name": "paused agent"}, "step": {"name": "paused agent"}, "retire": {"name": "agent"}, "recap": {"since": ["today", "2h", "yesterday"]}, "rename": {"name": "agent", "new": ""}, "fork": {"source": "agent", "model": "model"}, "consult": {"who": "agent"}, "start_agent": {"model": "model"}}
+COMMANDS = {"agents": "See the agents and their work", "models": "List the models", "cost": "See the tokens that were used", "pause": "Pause the agent", "resume": "Go on after a pause", "rename": "Rename an agent", "recap": "See what happened since a moment", **dict.fromkeys("start_agent fork consult handover retire step".split(), ""), "wake": "/resume"}
+WORDS = {"pause": {"name": "agent that goes on", "why": ""}, "resume": {"name": "paused agent"}, "step": {"name": "paused agent"}, "retire": {"name": "agent"}, "recap": {"since": ["today", "2h", "yesterday"]}, "rename": {"name": "agent", "new": ""}, "fork": {"source": "agent", "model": "model"}, "consult": {"who": "agent"}, "start_agent": {"model": "model"}}
 import json, shlex as _shlex
 
 async def _models():
@@ -121,10 +121,10 @@ def _pause(name, what, why="", minutes=0, sure=False):
   if what == "step" and not held: raise Refused(f"{me.name} is not paused")
   if held and what != "pause": a.cancel()
   if what == "step": me.step = a.what[1][3][0]
-  if what == "wake": me.step = None
-  if what == "wake": start(_below)
+  if what == "resume": me.step = None
+  if what == "resume": start(_below)
   if what != "pause" or held: return
-  _held(how := {"state": "paused", "who": who, "why": why.strip(), "until": minutes and loop().time() + 60 * minutes, "wake": "/wake"})
+  _held(how := {"state": "paused", "who": who, "why": why.strip(), "until": minutes and loop().time() + 60 * minutes, "wake": "/resume"})
   start(_below, how)
   for p in [*asks.values()]: _waits_for(p, how)
 
@@ -133,7 +133,7 @@ def _order_of(what, who, why, minutes): return f"/{what}" + f" name= minutes={mi
 async def _below(how=None):
   """What this agent began is held with it, and goes on with it. Each of them passes it on, so nobody needs the whole tree. One that rests has nothing to hold."""
   asking.set(None)  # what comes of it wakes nobody
-  line = _order_of("pause", how["who"], how["why"], how["until"] and max(1, round((how["until"] - loop().time()) / 60))) if how else "/wake"
+  line = _order_of("pause", how["who"], how["why"], how["until"] and max(1, round((how["until"] - loop().time()) / 60))) if how else "/resume"
   me.below = [one["name"] for one in await agents() if one.get("by") == me.name and not one.get("rests")]
   for name in me.below: talk(name, command=line)
   if not how: me.below = []
@@ -153,7 +153,7 @@ async def _meant(name, what, why, minutes):
 
 def _held(how):
   me.step, until = None, how["until"]
-  a = me.paused = call("ask", "@people", "None", f"{me.name} is paused by {how['who'].lstrip('@')}{f': ' * bool(how['why'])}{how['why']}. /wake goes on", [how], before_reply=True)
+  a = me.paused = call("ask", "@people", "None", f"{me.name} is paused by {how['who'].lstrip('@')}{f': ' * bool(how['why'])}{how['why']}. /resume goes on", [how], before_reply=True)
   if not until: return
   late = loop().call_later(max(0, until - loop().time()), lambda: a.done() or a.cancel())
   a.made = lambda got: late.cancel() or got
@@ -196,13 +196,13 @@ def _asked(kind, to="", *_):
 
 @on("message")
 def _spoken(who, to, *_):
-  """An agent with which a person talks is his, so it stays where he sees it. What he says ends its pause too: he never has to say /wake. The word of another agent ends none."""
+  """An agent with which a person talks is his, so it stays where he sees it. What he says ends its pause too: he never has to say /resume. The word of another agent ends none."""
   if who[0] != "@" or to[:1] == "@": return
   me.talked = True
   if (a := getattr(me, "paused", None)) and not a.done():
     a.cancel()
     me.step = None
-    say(f"The pause is over, since {who[1:]} spoke to me.{' What I began stays paused: /wake lets it go on.' * bool(me.below)}")
+    say(f"The pause is over, since {who[1:]} spoke to me.{' What I began stays paused: /resume lets it go on.' * bool(me.below)}")
 
 def _begin(label, source, model, keep, first_programs, bare=False, once=False):
   """keep runs here and once, so its fault stands at the line that called it and no copy is made. The copy finds in its sandbox the parts that it must let go."""

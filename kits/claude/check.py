@@ -68,19 +68,19 @@ def switches(texts, Walk):
     if changes and changes[0][0].endswith("order"): given(accounts=[b, a], order="list")
     if (open_("reply") != before) != (again or bool(changes)): return f"after {line} a reply that waited stands as {open_('reply')}, before {before}"
   given(accounts=[a, b]); w.step("set", "model", "opus", None, None, None); w.step("ask", "ask9", "int", "work", [])
-  if bad := says("/account", accounts=["a", "b"]) or says("/account b", ["kits.claude.order", "list"], ["kits.claude.accounts", [b, a]], accounts=["b", "a"]) or says("/account b", accounts=["b", "a"]): return bad
+  if bad := says("/claude_accounts", accounts=["a", "b"]) or says("/claude_accounts b", ["kits.claude.order", "list"], ["kits.claude.accounts", [b, a]], accounts=["b", "a"]) or says("/claude_accounts b", accounts=["b", "a"]): return bad
   given(accounts=[b, a], order="list"); first = open_("reply"); given(accounts=[b, a]); second = open_("reply")
   if first == second: return "with another order nothing is asked again"
-  w.command("/account d")
+  w.command("/claude_accounts d")
   if open_("bash") or "Here are b, a" not in str(w.furb.inbox): return f"a name that no account has gives {open_('bash')} and {w.furb.inbox}"
   given(accounts=[b, a], fallback="other", order="list"); w.give(open_("reply")[0][0], None, "limit: b is at its limit until Wed 14:00 [500]"); between = w.furb.me.model
-  if bad := says("/account b", accounts=["b", "a"], again=True): return bad
+  if bad := says("/claude_accounts b", accounts=["b", "a"], again=True): return bad
   if (between, w.furb.me.model) != ("other", "opus"): return f"after the limit {between} answers, and once its account is lifted {w.furb.me.model}"
-  given(accounts=[], order="list"); w.command("/account c ~/c"); w.give(open_("bash")[0][0], [0, ""])
+  given(accounts=[], order="list"); w.command("/claude_accounts c ~/c"); w.give(open_("bash")[0][0], [0, ""])
   if [words[:2] for _, words in open_("config")] != [["kits.claude.accounts", [c, {"name": "login"}]]]: return f"an account that is added gives {open_('config')}"
-  given(accounts=[a, b]); w.command("/account b free=2026-12-31")
+  given(accounts=[a, b]); w.command("/claude_accounts b free=2026-12-31")
   if open_("config")[-1][1][:2] != ["kits.claude.accounts", [a, {**b, "free": "2026-12-31"}]]: return f"a free reset gives {open_('config')}"
-  w.command("/account b free=soon")
+  w.command("/claude_accounts b free=soon")
   if "soon is no day" not in str(w.furb.inbox): return f"a day that is none gives {w.furb.inbox}"
 
 def keeps(texts, Walk):
@@ -117,7 +117,7 @@ def keeps(texts, Walk):
 def signs(texts, Walk):
   """A person signs in: the question of who could not go on goes away and it asks again, also in an agent that only waited. A new account comes first, and one with a token gets a folder in its place."""
   a, b = {"name": "a", "token": {"file": "a"}}, {"name": "b", "folder": "b"}
-  def out(why="a is signed out: say /sign_in a, b is signed out: say /sign_in b"):
+  def out(why="a is signed out: say /claude_login a, b is signed out: say /claude_login b"):
     w = Walk(texts, ["claude"]); w.step("kit", "claude", texts["claude"], {"folder": "/k", "command": ["claude"], "order": "reset", "accounts": [a, b]}); w.step("set", "model", "opus", None, None, None); w.step("ask", "ask99", "int", "work", [])  # a question of the agent itself can be ask9
     w.all = lambda kind: [(n, one[2]) for n, one in w.open.items() if one[0] == kind]
     w.give(w.all("reply")[0][0], None, f"needs a person: {why}"); return w
@@ -131,26 +131,26 @@ def signs(texts, Walk):
     w = out(); w.command(line)
     [_, (name, (run, stdin, *_))] = w.all("bash")
     if f"/claude.py sign_in {account['name']} " not in run or json.loads(stdin)["account"] != account: return f"{line} runs {run} on {stdin}"
-    w.command("/sign_in code=x#y"); [*_, (given, (_, stdin, *_))] = w.all("bash"); w.give(given, [0, ""])
+    w.command("/claude_login code=x#y"); [*_, (given, (_, stdin, *_))] = w.all("bash"); w.give(given, [0, ""])
     if stdin != "x#y": return f"the code goes out as {stdin}"
     w.give(name, [code, "https://x\n" + ("the code is wrong" if code else "b is signed in")]); made = []
     while w.all("config"): (one, words), *_ = w.all("config"); made.append(words[:2]); w.give(one, "it was changed")
     if made != [*changes]: return f"{line} changes {made}"
     if bool(w.all("ask")) != bool(code) or len(w.all("reply")) != (not code) or code and "is not signed in: the code is wrong" not in str(w.furb.inbox): return f"after {line} there are open {w.open}, and it read {w.furb.inbox}"
   moved = {"name": "a", "folder": "~/.claude-a"}
-  if bad := says("/sign_in b", b) or says("/sign_in b", b, code=1) or says("/sign_in", b) or says("/sign_in a", moved, ["kits.claude.accounts", [moved, b]]): return bad
-  if bad := says("/sign_in c", {"name": "c", "folder": "~/.claude-c"}, ["kits.claude.order", "list"], ["kits.claude.accounts", [{"name": "c", "folder": "~/.claude-c"}, a, b]]): return bad
-  w = out(); w.command("/sign_in code=x")
+  if bad := says("/claude_login b", b) or says("/claude_login b", b, code=1) or says("/claude_login", b) or says("/claude_login a", moved, ["kits.claude.accounts", [moved, b]]): return bad
+  if bad := says("/claude_login c", {"name": "c", "folder": "~/.claude-c"}, ["kits.claude.order", "list"], ["kits.claude.accounts", [{"name": "c", "folder": "~/.claude-c"}, a, b]]): return bad
+  w = out(); w.command("/claude_login code=x")
   if len(w.all("bash")) != 1 or "no sign-in is waiting" not in str(w.furb.inbox): return f"a code with no sign-in gives {w.open} and {w.furb.inbox}"
 
-LINES = {"/sign_in work abc#def": {"name": "work", "code": "abc#def"}, "/account b ~/b.token": {"name": "b", "token": "~/b.token"}, "/account b free=2026-12-31": {"name": "b", "free": "2026-12-31"}}
+LINES = {"/claude_login work abc#def": {"name": "work", "code": "abc#def"}, "/claude_accounts b ~/b.token": {"name": "b", "token": "~/b.token"}, "/claude_accounts b free=2026-12-31": {"name": "b", "free": "2026-12-31"}}
 SCENES = {"a person signs in": signs, "a past at rest is kept": keeps, "an account is put first": switches, "a limit with another model": falls, "another account while a reply waits": joins}
 
 def lists(w):
-  """/account in the window shows each account by the name that its person gave, with a bar for each limit, and a press puts one first."""
+  """/claude_accounts in the window shows each account by the name that its person gave, with a bar for each limit, and a press puts one first."""
   toml = w.base / "home/furb.toml"
   toml.write_text(toml.read_text() + 'kits.claude.order = "list"\nkits.claude.accounts = [{ name = "work", token = { file = "~/work" } }, { name = "spare", token = { file = "~/spare" } }]\n')
-  w.until("to main +script"); w.until("spare 85%"); w.type("/account\r")
+  w.until("to main +script"); w.until("spare 85%"); w.type("/claude_accounts\r")
   w.until(r"1  work  Acme .*limit reached, resets"); w.until("━ 100% used"); w.until(r"2  spare .*next"); w.until("━  12% used")
   w.press(*w.find("2  spare")); w.until(r"1  spare .*next"); w.until(r"2  work ")
   assert 'order = "list"' in (said := toml.read_text()) and said.index('"spare"') < said.index('"work"'), said
@@ -164,8 +164,8 @@ def signs_in(w):
   w.until("to main +script"); w.kill()
   toml = w.base / "home/furb.toml"
   toml.write_text(toml.read_text().replace('"script"', '"opus"') + f'kits.claude.command = ["python3", "-B", "{ROOT}/kits/claude/try.py", "play", "signs"]\n')
-  w.open(); w.until("Claude is signed out: say /sign_in"); w.type("are you there?\r"); w.until("are you there")
-  w.type("/sign_in\r"); w.until("1  Claude .*signing in"); w.until("Sign in on the page")
+  w.open(); w.until("Claude is signed out: say /claude_login"); w.type("are you there?\r"); w.until("are you there")
+  w.type("/claude_login\r"); w.until("1  Claude .*signing in"); w.until("Sign in on the page")
   w.press(*w.find("enter the code")); w.until("Enter the code that the page shows"); w.type("wrong\r")
   w.until("Sign-in failed: That code wasn't accepted"); w.type("\r"); w.until("Sign in on the page")
   (w.base / "person/.claude/browser").touch(); w.until("1  Claude +ada@x.org"); w.type("\x1b"); w.until("I am back")

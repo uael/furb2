@@ -50,11 +50,11 @@ WORDS = '''if asking.get().id != "room":
   if n == 1: await kit("improve"); reader = await start_agent("reader")
   work = [bash(f"echo a{n} >> out.txt; sleep 0.0{n % 7}"), bash(f"sleep 0.0{n % 3}; echo b{n} >> out.txt")]
   plain = furb.source.split("\\n# round ")[0]
-  if n % 6 == 1: await change(plain + f"\\n# round {n}\\n")
+  if n % 6 == 1: await replace_code(plain + f"\\n# round {n}\\n")
   if n % 6 == 2 and (seen := await test_on_past(plain))["broke"]: raise ValueError(seen)
   if n % 6 == 4:
     held = furb.source
-    await change(held.replace("  match [kind, *words]:", f"  if 'late{n}' + 'fault' in str(words): raise ValueError('late')\\n  match [kind, *words]:"))
+    await replace_code(held.replace("  match [kind, *words]:", f"  if 'late{n}' + 'fault' in str(words): raise ValueError('late')\\n  match [kind, *words]:"))
     await bash(f"echo late{n}fault")
     if furb.source != held: raise ValueError("a text that failed is still here")
   await asyncio.gather(*work)

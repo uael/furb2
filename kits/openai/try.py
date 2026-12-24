@@ -257,7 +257,7 @@ CASES = {
   'a wrong key that is no 401': (refused('needs a person: OpenRouter refuses the key'), [(400, {}, 'Please pass a valid API key')], {}),
   'a wrong key': (refused('needs a person: OpenRouter refuses the key'), [(401, {}, [])], {}),
   'no credit': (refused('needs a person: OpenRouter has no credit'), [(402, {}, [])], {}),
-  'no key': (refused('needs a person: no key of OpenRouter. /openrouter signs you in'), [], {'key': ''}),
+  'no key': (refused('needs a person: no key of OpenRouter. /openrouter_login signs you in'), [], {'key': ''}),
   'too long': (refused('too long: '), [(400, {}, "This endpoint's maximum context length is 64000 tokens. However, you requested about 70000 tokens.")], {}),
   'a filter': (refused('refused: a filter'), [(200, {}, [piece(end='content_filter'), '[DONE]'])], {}),
   'a server that is gone': (lambda run: waited('cannot be reached', 'no network: ')(run), [(0, {}, []), (200, {}, WHOLE)], {}),
@@ -405,7 +405,7 @@ def told_(ran):
 
 def stands(ran):
   code, first, _, key, _, names = ran
-  assert code == 0 and first[0].startswith('Your key is in /') and first[0].endswith('openrouter.key. /openrouter anew=yes signs in for another one') and first[1] == '' and (key, names) == ('an old one', ['openrouter.key']), ran
+  assert code == 0 and first[0].startswith('Your key is in /') and first[0].endswith('openrouter.key. /openrouter_login anew=yes signs in for another one') and first[1] == '' and (key, names) == ('an old one', ['openrouter.key']), ran
 
 
 def lost(here, there):

@@ -1,7 +1,7 @@
 """learn: before your past shrinks you are asked what it taught the next agent, and what cost you the most."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/learn/agent.py", span()) shows it.
-COMMANDS = {"learn": "", "step_back": "", "trend": "See whether the agent gets better"}
+COMMANDS = {"learn": "", "review_efficiency": "", "trend": "See whether the agent gets better", "step_back": "/review_efficiency"}
 import shlex as _shlex
 
 async def trend() -> str:
@@ -24,7 +24,7 @@ async def _learns(ends=False):
   me.learned = row  # a question that failed or that somebody stopped leaves its span to the next one
   return got
 
-async def step_back():
+async def review_efficiency():
   """Ask yourself which step cost the most since the last time, and change what makes it cheaper. The question before a compaction holds it too, so it starts by itself only after an hour of work with none, or as settings say."""
   return await _asks(f"Step back. {_cost()}Look first whether it is there already or another agent just made it. Make one change, small enough for a few replies, and let one run show that it helps. Write no report and no plan. "
     "Answer with the paths or names that you changed, or at once with [] when no change would pay for itself.")
@@ -136,5 +136,5 @@ async def _due(id="", value=None, error=None):
     now["took"].setdefault(a.what[0] if a.what[0] == "reply" else f"`{' '.join(a.what[1][0].split())[:80]}`", []).append(loop().time() - a.since)
   if error or id.startswith("ask") or id.startswith("reply") and not a or not settings["minutes"] or loop().time() - now["at"] < 60 * settings["minutes"] or now["replies"] - (now["spoke"] if id else 0) < FEW: return
   if any(a.what[0] == "ask" and a.what[1][0] == me.name and a.kit in kits for a in calls.values()): return  # one question of a kit at a time, also of the one that shrinks the past
-  try: await step_back()
+  try: await review_efficiency()
   except Refused: pass  # who stopped it knows

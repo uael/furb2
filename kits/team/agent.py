@@ -12,7 +12,7 @@ async def land(title, paths: list):
   """Bring what you changed at these paths to where all use it, and nothing else that is open in the folder. Land each thing by itself as soon as it holds, and go on meanwhile."""
   return await _land(title, paths)
 
-async def slow(what, minutes=1):
+async def report_delay(what, minutes=1):
   """Say in a few words what cost you time in the tools that all use, such as "check window: no word of which case failed", and go on. Waits and landings are counted already."""
   await _louder(await _program("slow", who=me.name, what=what, seconds=60 * minutes))
 
@@ -21,7 +21,7 @@ async def pace(repaired=""):
   return await _program("pace", *[repaired] * bool(repaired))
 
 # What follows is in no text that you read at your start. await read("furb://kits/team/agent.py", span()) shows it.
-COMMANDS = {**dict.fromkeys("expert decide land slow pace alone".split(), "")}
+COMMANDS = {**dict.fromkeys("expert decide land report_delay pace alone".split(), ""), "slow": "/report_delay"}
 import contextlib, json, shlex as _shlex
 
 async def alone(step, paths: list, why="", minutes=20):
@@ -177,7 +177,7 @@ async def _alone(step, paths, why, minutes):
   except Exception as x: end = f"It failed, so look at what stands there: {shorten(str(x) or type(x).__name__, 1500)}"; raise
   finally:
     for name in whom: say(f"My step at {at}: {why}\n{end}\nGo on. A file there can have changed, so read it again before you write it.", name)
-    await asyncio.gather(*[talks.wake(name) for name in held], _program("alone", who=me.name, done=True), return_exceptions=True)
+    await asyncio.gather(*[talks.resume(name) for name in held], _program("alone", who=me.name, done=True), return_exceptions=True)
 
 def _waits_whole(one):
   """Whether all that an agent owes waits for one question, as while somebody paused it. That pause is his who made it, so it is neither made nor ended here."""

@@ -43,9 +43,10 @@
 //! part of them since its last reply. `pasts` has each time that it did so, the oldest first, with the tokens that its last reply before had read: `"past": 0`
 //! with `"upto": row - 1` gives the past that it cut there. With a name of `system` in the place of true, it gives that part as it was last sent, as `{"seen":
 //! k, "part": text}`. `{"look": k, "kit": name, "said": value}` starts the file `look.py` of that kit in the folder of the session, with the value as JSON on
-//! its stdin and the place of its logs as `$FURB_SESSION`, and gives the JSON that it prints as `{"seen": k, "kit": value}`. It has 10 seconds and 1 MB, then its process group ends, but the end of a
-//! session stops none, so it bounds its own time too. Who asks for the same while it runs gets the same answer. Where there is nothing to give, such as for a
-//! kit that is off or for the ninth that one client waits for, the value is `{"why": text}`. It takes the right of a command.
+//! its stdin and the place of its logs as `$FURB_SESSION`, and gives the JSON that it prints as `{"seen": k, "kit": value}`. It has 10 seconds and 1 MB, then
+//! its process group ends, but the end of a session stops none, so it bounds its own time too. Who asks for the same while it runs gets the same answer. Where
+//! there is nothing to give, such as for a kit that is off or for the ninth that one client waits for, the value is `{"why": text}`. It takes the right of a
+//! command.
 //!
 //! No agent is asked for `/clear`: it goes back to before the first word that somebody said to it, with the model that it has now. While it works that is
 //! refused with what would end, and `/clear stop` does it all the same. `/clear back` brings back what it left last, `/clear back <row>` another one that
@@ -75,14 +76,14 @@
 //! nothing behind it or in the middle, and the words of an agent, which names its reader itself. A line that comes again goes to the agent that holds its key,
 //! whoever began or ended since. One that was deleted took his log along, so a line of his that comes again counts as new.
 //!
-//! `"by": "main@7f49a9f82298"` beside `say`, `ask` or `command` says that this agent of that session speaks. The entry names it, it has the rights of an
-//! agent, and what is said to it stands in this log alone. Only who may command says so.
-//! The key is made by the client, so a line that he sends twice counts once, also after a restart. The same key with other words is refused. `{"kept": k,
-//! "agent": a, "row": r}` says that the log of the agent holds it as row r, with `"for"` when people are its readers, and `{"refused": k, "why": text}` that it
-//! changed nothing, such as an answer that is no value of the type. A field that nobody knows is passed over, but a line that asks for nothing is refused with
-//! the names of its fields. One with no field, `{}`, says that its client is there. A client that reads no answers is asked nothing more until it reads, so
-//! what waits for it has a bound. Each question ends with one line more, behind the entries before it, also for who says it again: `{"answered": k, "value":
-//! v}`, or `{"ended": k, "why": text}` when no answer comes. The log of the agent names it `ask<r>` and says who asked.
+//! `"by": "main@7f49a9f82298"` beside `say`, `ask` or `command` says that this agent of that session speaks. The entry names it, it has the rights of an agent,
+//! and what is said to it stands in this log alone. Only who may command says so. The key is made by the client, so a line that he sends twice counts once,
+//! also after a restart. The same key with other words is refused. `{"kept": k, "agent": a, "row": r}` says that the log of the agent holds it as row r, with
+//! `"for"` when people are its readers, and `{"refused": k, "why": text}` that it changed nothing, such as an answer that is no value of the type. A field that
+//! nobody knows is passed over, but a line that asks for nothing is refused with the names of its fields. One with no field, `{}`, says that its client is
+//! there. A client that reads no answers is asked nothing more until it reads, so what waits for it has a bound. Each question ends with one line more, behind
+//! the entries before it, also for who says it again: `{"answered": k, "value": v}`, or `{"ended": k, "why": text}` when no answer comes. The log of the agent
+//! names it `ask<r>` and says who asked.
 //!
 //! # Agents
 //!
@@ -114,17 +115,18 @@
 //! order and the last of them takes the rest of the line. The others are given as `timeout=60`, before or after those. A command where none must be there takes
 //! all in their order. `kit` is the kit that gives it, or `furb`. `label` is what a list for people calls it in a few words. It is empty for one that is meant
 //! for agents, which a person can give all the same, and it is missing when its kit does not say for whom it is. `of` in a word says what it names, as
-//! `"agent"`, or lists its few values. A command has the name of its kit in front, as `/git:commit`, wherever it is given, and needs it only when two kits have
-//! one name: the kit that began last has the bare name, and the other one is listed as `git:commit`.
+//! `"agent"`, or lists its few values. `now` stands at an older name alone, and is the one of today. A command has the name of its kit in front, as
+//! `/git:commit`, wherever it is given, and needs it only when two kits have one name: the kit that began last has the bare name, and the other one is listed
+//! as `git:commit`.
 //!
 //! # Settings
 //!
-//! `{"config": {"keys": [{"key": "kits.clock.quiet", "value": 60, "default": 30, "type": "seconds", "title": text, "about": text, "file": path, "line": 7}], "wrong":
-//! [{"file": path, "line": 9, "key": key, "why": text}]}}` holds every setting, at each change of one, whoever made it. `file` and `line` are null when the
-//! default holds. A type is text, seconds, number, yes or no, secret, words with ` or ` between them, or `list of ` one of these. `list of tables` comes with
-//! `"fields": [{"key": "name", "type": "text", "about": text}]`. A secret is only ever the place where it stands: `{"file": path}`, `{"env": name}` or
-//! `{"keychain": service}`. `kits.<name>.on` turns a kit on and off, and comes with `"with": [names]`, the kits that go when it goes. A wrong value leaves the
-//! last good one in force.
+//! `{"config": {"keys": [{"key": "kits.clock.quiet", "value": 60, "default": 30, "type": "seconds", "title": text, "about": text, "file": path, "line": 7}],
+//! "wrong": [{"file": path, "line": 9, "key": key, "why": text}]}}` holds every setting, at each change of one, whoever made it. `file` and `line` are null
+//! when the default holds. A type is text, seconds, number, yes or no, secret, words with ` or ` between them, or `list of ` one of these. `list of tables`
+//! comes with `"fields": [{"key": "name", "type": "text", "about": text}]`. A secret is only ever the place where it stands: `{"file": path}`, `{"env": name}`
+//! or `{"keychain": service}`. `kits.<name>.on` turns a kit on and off, and comes with `"with": [names]`, the kits that go when it goes. A wrong value leaves
+//! the last good one in force.
 //!
 //! A setting is changed by the command `/config <key> <value>`, whose answer names the file, the line, the old value and the new one. A key such as
 //! `models."opus*".kits.clock.quiet` sets what a kit does with some models alone: it stands in `keys` only while a file gives it.

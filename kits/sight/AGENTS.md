@@ -4,7 +4,7 @@
 
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|
-| How an image stands in his message | `![name](<state>/furb/images/<64 hex>.jpeg.png)` at its place between his words, which the programs of claude, openai and codex send as an image right behind it | 88. A row of its own (60): "make this one like that one" loses which is which. A line `[image <digest>.png]`, as `see()` prints (60): the window then needs a second form |
+| How an image stands in his message | `![name](<state>/furb/images/<64 hex>.jpeg.png)` at its place between his words, which the programs of claude, openai and codex send as an image right behind it | 88. A row of its own (60): "make this one like that one" loses which is which. A line `[image <digest>.png]`, as `view_image()` prints (60): the window then needs a second form |
 | The name there | The path of the file, when the same file stands on the machine of the session too, else its name: the agent can then move or crop it. The window shows the last part of it | 84. `image-1.png` alone (50): "put this into docs" then fails |
 | When he sends it | At once, whatever is still under way. The window gives the name before the image exists, and the reply of the agent waits until it stands there, 30 s at most, or until `<name>.why` says why none comes | 88. The window keeps his message until the image is there (60): what he says next goes before it, and a window that he closes takes his words along. `enter` waits (0): he pressed it and nothing left |
 | When he sees it | From the first line of `paste.py`: a PNG as it is, and for another kind a small one, before anything is made light | 90. Once it is light (20): 1.4 s on a busy machine |
@@ -22,4 +22,4 @@
 - A clipboard of another name shows the real way with no touch on that of the person: `paste.mac(folder, "furb-try")`, filled by `NSPasteboard.pasteboardWithName` in `osascript -l JavaScript`.
 - A name loses its brackets, since `]` ends it.
 - Not proven by a check: a real clipboard (`try.py` has a stand-in for `osascript` and `wl-paste`, and that of macOS was played by hand), a terminal that sends nothing for a paste with an image alone, for which `ctrl+v` is there, and 1 MB through a slow `ssh`.
-- A flow of `eye.py` keeps off this kit, since its programs reach outside, so `/see` is no command there: prove it by a scenario of `check.py`, such as `window:sees`.
+- A flow of `eye.py` keeps off this kit, since its programs reach outside, so `/view_image` is no command there: prove it by a scenario of `check.py`, such as `window:sees`.

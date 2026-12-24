@@ -234,7 +234,7 @@ def case_signs(w, fake):
   w.press(*w.find("sign in")); w.until("OpenRouter +signed in"); w.shown("signed")
   assert (w.base / "home/openrouter.key").read_text() == fake.key and signed(), toml.read_text()
   dictates()
-  first, old = fake.key, signed(); w.type("\x15/openrouter\r"); w.until("Sign in again"); w.press(*w.find("Sign in again"))
+  first, old = fake.key, signed(); w.type("\x15/openrouter_login\r"); w.until("Sign in again"); w.press(*w.find("Sign in again"))
   end = time.monotonic() + 30
   while fake.key == first or signed() == old: assert time.monotonic() < end, w.text(); w.rest(0.05)
   w.until("OpenRouter +signed in"); dictates(); assert not fake.refused, "a hold after he signed in anew asked with the key of before"
@@ -397,7 +397,7 @@ FAULTS = [
   ("tongue", "hear.py", "    self.settings = settings\n", "    pass\n"),
   ("tongue", "window.py", 'if its.take and now["language"]', 'if False and now["language"]'),
   ("signs", "window.py", "and keyless(its.why), me.now)", "and False, me.now)"),
-  ("signs", "window.py", 'return order("/openrouter" +', 'return str("/openrouter" +'),
+  ("signs", "window.py", 'return order("/openrouter_login" +', 'return str("/openrouter_login" +'),
   ("signs", "window.py", '" anew=yes" * ("refuses" in its.lacks)', '""'),
   ("signs", "hear.py", 'json.dumps([place, settings.get("signed")])', "json.dumps(place)"),
   ("local", "hear.py", 'tell(got["waits"])', 'say(got["waits"])'),

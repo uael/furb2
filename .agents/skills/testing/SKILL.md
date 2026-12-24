@@ -153,7 +153,7 @@ def bound(texts, Walk):
   """Each hold asks a person once, and his answer lets the agent go on."""
   w = Walk(texts, ["ceiling"]); w.step("ask", "ask99", "int", "work", [])
   open_ = lambda kind: [n for n, a in w.open.items() if a[0] == kind]
-  w.give(open_("reply")[0], ["ceiling(5.0)\nprint(1)", 100, spends])
+  w.give(open_("reply")[0], ["budget(5.0)\nprint(1)", 100, spends])
   w.give(open_("reply")[0], ["await bash('x')\nprint(2)", 100, spends])
   w.give(open_("bash")[0], [0, "x"])
   if open_("reply") or len(open_("ask")) != 1: return f"the open calls are {w.open}"

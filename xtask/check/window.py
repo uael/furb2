@@ -472,7 +472,7 @@ def paused(w):
   """A paused agent stands as paused beside its name, with why and one press that lets it go on, and never as a question above the input. What he says to it ends the pause."""
   w.until("to main +script"); w.type("/pause name= the tests are red\r")
   w.until("‖ paused  go on  by .*: the tests are red"); w.rest(0.3)
-  assert "/wake goes on" not in w.text(), "the pause stands as a question:\n" + w.text()
+  assert "/resume goes on" not in w.text(), "the pause stands as a question:\n" + w.text()
   w.press(*w.find("go on")); w.until(r"(?s)\A(?!.*‖ paused)"); w.type("/pause name= once more\r")
   w.until("‖ paused  go on  by .*: once more"); w.type("are you there ?\r")
   w.until("The pause is over, since"); w.until("I am here"); w.until("to main +script"); w.rest(0.5)
@@ -905,8 +905,8 @@ def wishes(w):
   w.rest(0.5); w.daemon(); w.kill()
   shutil.rmtree(w.session()); w.open()
   w.until("to main +script"); w.until(r"1 wish\b")
-  w.type("/messages paint  it|no such words\r"); w.until("Make a.txt. Always write short texts. And paint it blue.")  # the session that heard it is gone
-  w.type("/drop wish3 not blue\r"); w.until("wish3 was dropped"); w.until(r"\(not blue\)"); w.rest(0.5)
+  w.type("/search_messages paint  it|no such words\r"); w.until("Make a.txt. Always write short texts. And paint it blue.")  # the session that heard it is gone
+  w.type("/drop_wish wish3 not blue\r"); w.until("wish3 was dropped"); w.until(r"\(not blue\)"); w.rest(0.5)
   assert not re.search(r"\d wish", w.text()), w.text()
   w.type("/wish A second page\r"); w.until(r"1 wish\b")
   w.type("/wishes\r"); w.until("Wishes +1 open +1 rule +1 done +1 dropped"); w.until("✗ paint it blue")
@@ -1166,11 +1166,11 @@ await wish("paint it blue")
 await wish("")
 say("sorted")
 ---
-try: await prove("wish1", "test -f a.txt", "Open a.txt")
+try: await prove_wish("wish1", "test -f a.txt", "Open a.txt")
 except Refused: say("no proof yet")
 ---
 await bash("touch a.txt")
-await prove("wish1", "test -f a.txt", "Open a.txt")
+await prove_wish("wish1", "test -f a.txt", "Open a.txt")
 await wish("")
 say("proved")
 ---

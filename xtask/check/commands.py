@@ -206,7 +206,7 @@ PLANTS = [
   ("a list stays a text", '  if kind is list and said[:1] != "[": return said.split()\n', ""), ("the rest is cut", 'else (rest.removeprefix(', 'else (rest[:3].removeprefix('),
   ("the text of a file goes into its name", " or q.default is None and k is str", ""), ("a name takes the words after it", '"id", "to", "name", "key", "label"', ""), ("a text gives words away", "(t in (bool, int, float) or p.name in", "(True or p.name in"),
   ("a number takes the words after it", "t in (bool, int, float) or ", ""), ("the last word keeps its name", '.removeprefix(p.name + "=")', ""),
-  ("a function has no first line", '  """Take furb and its kits as their files are now. Work goes on."""\n', ""), ("a verb does not say whom it is for", '"commit pull_request', '"pull_request', "git"), ("a word does not say what it names", '"later": {"name": "question"}, ', "", "choose"), ("a word names what no window knows", '"wake": {"name": "paused agent"}', '"wake": {"name": "sleeper"}', "agents"), ("the list says too much", '"Change the model"', '"Change the model from your next reply on"'),
+  ("a function has no first line", '  """Take furb and its kits as their files are now. Work goes on."""\n', ""), ("a verb does not say whom it is for", '"commit pull_request', '"pull_request', "git"), ("a word does not say what it names", '"later": {"name": "question"}, ', "", "choose"), ("a word names what no window knows", '"resume": {"name": "paused agent"}', '"resume": {"name": "sleeper"}', "agents"), ("the list says too much", '"Change the model"', '"Change the model from your next reply on"'),
   ("the answer is lost", "    told, failed = \"\" if got is None", "    told, failed = \"\" if got is not None"),
 ]
 

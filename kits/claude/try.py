@@ -184,9 +184,9 @@ CASES = {
     ("[known['until'][key] for key", "[known['until'][key] + 60 for key")),
   'credits': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None, ("not info.get('isUsingOverage')", "True")),
   'signed out': ({'accounts': [A, B]}, ['a, which is signed out'] + REPLY, None, ("'/login|", "'")),
-  'nobody signed in': ({'accounts': [A]}, ['signed out: .*a is signed out.*/sign_in a'] * 3, 'needs a person: .*a is signed out.*/sign_in a', ("(0,))[0] > 3", "(0,))[0] > 2")),
-  'signed in since': ({'accounts': [A]}, ['signed out: .*a is signed out.*/sign_in a'] + REPLY, None, ("(0,))[0] > 3", "(0,))[0] > 0")),
-  'signed out elsewhere': ({'accounts': [A]}, ['signed out: .*a is signed out.*/sign_in a'] + REPLY, None, ("accounts.signed_out(name, why, 4", "accounts.park(name, SIGNED_OUT + ' /login', time.time() + 60) or accounts.signed_out(name, why, 4")),
+  'nobody signed in': ({'accounts': [A]}, ['signed out: .*a is signed out.*/claude_login a'] * 3, 'needs a person: .*a is signed out.*/claude_login a', ("(0,))[0] > 3", "(0,))[0] > 2")),
+  'signed in since': ({'accounts': [A]}, ['signed out: .*a is signed out.*/claude_login a'] + REPLY, None, ("(0,))[0] > 3", "(0,))[0] > 0")),
+  'signed out elsewhere': ({'accounts': [A]}, ['signed out: .*a is signed out.*/claude_login a'] + REPLY, None, ("accounts.signed_out(name, why, 4", "accounts.park(name, SIGNED_OUT + ' /login', time.time() + 60) or accounts.signed_out(name, why, 4")),
   'too long': ({}, [], r'\Atoo long: ', ("'too long|context", "'x|context")),
   'no model': ({}, [], r'\Aneeds a person: ', ("404: 'needs a person'", "404: 'busy'")),
   'refused connection': ({}, ['no network: .*ECONNREFUSED'] + REPLY, None, ("'connect|network|socket|fetch failed|ENOTFOUND|ECONN'", "'nothing'")),
@@ -195,7 +195,7 @@ CASES = {
   'spend limit': ({'accounts': [A, B]}, ['b goes on in place of a, which is at its limit: .*spend limit'] + REPLY, None, ("(usage|spend) limit", "usage limit")),
   'no credits': ({'accounts': [A, B]}, ['b goes on in place of a, which is at its limit: .*credits'] + REPLY, None, ("out of (extra )?usage|", "")),
   'shut': ({'accounts': [A, B]}, ['b goes on in place of a, which is shut by Claude: .*on hold.*restricted'] + REPLY, None, ("(SHUT, 'account is on hold|", "(SHUT, '")),
-  'all shut': ({'accounts': [A]}, [], r'\Aneeds a person: .*a is shut by Claude: .*disabled.*/sign_in NAME', ("self.shut(one['name']) or self.out", "self.out")),
+  'all shut': ({'accounts': [A]}, [], r'\Aneeds a person: .*a is shut by Claude: .*disabled.*/claude_login NAME', ("self.shut(one['name']) or self.out", "self.out")),
   'what is left': ({}, REPLY, None, ("limits=accounts.limits(name).get('windows') or {}", "limits={}")),
   'network': ({}, ['offline', 'no network: .*Connection error'] + REPLY, None, ("'connect|network", "'network")),
   'hang': ({'quiet': 1, 'stall': 5}, ['nothing for 1 seconds', 'nothing for 5 seconds'] + REPLY, None,
@@ -345,7 +345,7 @@ def payers(folder, program):
     env = dict(more)
     if 'old' in more.values():  # an ask met it
       with open(refused, 'w') as file:
-        json.dump({'mark': hashlib.sha256(b'old').hexdigest()[:16], 'out': 'Claude refuses the token of a: say /sign_in a'}, file)
+        json.dump({'mark': hashlib.sha256(b'old').hexdigest()[:16], 'out': 'Claude refuses the token of a: say /claude_login a'}, file)
     got = told(accounts, **env) if not env else told_with(told, accounts, env)
     if not got or got['who'] != who or (why or '') not in (got['why'] or '') or bool(why) != bool(got['why']):
       return '%s answer as %s' % ([one['name'] for one in accounts], got)
@@ -468,7 +468,7 @@ LISTS = [  # the accounts, their order, the model, who last used, more settings,
 
 
 def listed(source):
-  """What is wrong with /account of the window, or nothing."""
+  """What is wrong with /claude_accounts of the window, or nothing."""
   def marked(x):
     if isinstance(x, str) or not x:
       return x or ''
@@ -482,7 +482,7 @@ def listed(source):
       text=lambda *said, lead='', right=(), **_: [marked(lead) + ''.join(map(marked, said)) + ' |' * bool(marked(right).strip()) + marked(right).rstrip()],
       me=types.SimpleNamespace(now=1e6, width=60, height=high, offset=0, tip=None, config=keyed(names, order=order, **more)))
     space.update(send=lambda **said: space['sent'].append(said), calls={one.name: one for one in ran}, live={('main', one.name): one for one in ran})
-    space['account']()
+    space['claude_accounts']()
     return space
   for names, order, model, last, more, want in LISTS:
     got = play(names, order, model, last, **more)['listed']('the talk')
@@ -494,8 +494,8 @@ def listed(source):
     space['panel']('down')
   if 'Add an account' not in ''.join(space['listed']('')) or len(space['listed']('')) > 9:
     return 'the chosen row is not on a low screen: %s' % space['listed']('')
-  space['panel']('up'), space['panel']('enter'), space['account']('a', '~/new.token')
-  if space['sent'] != [{'command': '/account d', 'to': 'main'}, {'command': '/account a ~/new.token', 'to': 'main'}]:
+  space['panel']('up'), space['panel']('enter'), space['claude_accounts']('a', '~/new.token')
+  if space['sent'] != [{'command': '/claude_accounts d', 'to': 'main'}, {'command': '/claude_accounts a ~/new.token', 'to': 'main'}]:
     return 'a press says %s' % space['sent']
   ran = lambda name, end=None, value=None: types.SimpleNamespace(agent='main', name='bash3', kind='bash', words=['python3 -B /k/claude.py sign_in %s "$TMPDIR/claude.code"' % name, '{}'], at=1e6 - 9, end=end, error=None, value=value, text='https://x.y\nyour browser asks you to sign in\n')
   signing = ['     Sign in on the page that opens in your browser.', '     <accent open the page again>   <accent enter the code from the page>']
@@ -506,7 +506,7 @@ def listed(source):
       return 'while %s signs in it shows\n%s\nand not\n%s' % (name, '\n'.join(got), '\n'.join(want))
     pressed = one['puts']('b')
     hasattr(pressed, 'close') and pressed.close()  # it asks for a code, and nobody gives one here
-    if end and one['sent'] != [{'command': '/sign_in b', 'to': 'main'}]:
+    if end and one['sent'] != [{'command': '/claude_login b', 'to': 'main'}]:
       return 'a press on an account that is signed out says %s' % one['sent']
   space['panel']('esc')
   return space['listed']('the talk') != 'the talk' and 'esc does not close it'
@@ -519,7 +519,7 @@ def offers(folder, program):
     os.makedirs(os.path.join(state, 'furb/claude/accounts', name))
     with open(os.path.join(state, 'furb/claude/accounts', name, 'limits.json'), 'w') as file:
       json.dump({'resets': 0, 'until': {'all': time.time() + 60}, 'why': 'at its limit until X'}, file)
-  for accounts, want in ([], 'Claude is at its limit until X. Another account goes on at once: /sign_in NAME adds one'), ([A], 'a is at its limit until X. /account NAME tries one now'), ([A, B], None):
+  for accounts, want in ([], 'Claude is at its limit until X. Another account goes on at once: /claude_login NAME adds one'), ([A], 'a is at its limit until X. /claude_accounts NAME tries one now'), ([A, B], None):
     said = json.dumps({'models': ['opus'], 'settings': dict(SETTINGS, accounts=accounts, command=[sys.executable, os.path.abspath(__file__), 'play', 'pieces'])})
     env = dict(os.environ, XDG_STATE_HOME=state, TOKEN_A='secret-a', TOKEN_B='secret-b')
     got = json.loads(subprocess.run([sys.executable, program, 'who'], input=said, env=env, stdout=subprocess.PIPE, universal_newlines=True).stdout)['opus']
@@ -639,7 +639,7 @@ def wrong(folder, program, case):
     return any('secret-' in text for text in [out, err] + [read('', path) for path in held]) and 'a file or a line holds a token'
   if case in ('signed out', 'signed in since'):  # the list and the first screen read it there
     known = json.loads(read(folder, 'state/furb/claude/accounts/a/payer.json'))
-    return ('Claude refuses the token of a: say /sign_in a' == known.get('out')) != (case == 'signed out') and 'of the token of a others read %s' % known
+    return ('Claude refuses the token of a: say /claude_login a' == known.get('out')) != (case == 'signed out') and 'of the token of a others read %s' % known
   if 'shut' in case:  # more asks of an account that Claude shut only add to what it holds against it
     before = read(folder, 'starts').split()
     out, err = ask(folder, program, case, GROWN[:3]).communicate(timeout=20)

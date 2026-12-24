@@ -309,7 +309,7 @@ def posted():
   if not view.notes: return notice("enter at a line writes a comment first", "warn", 4)
   for place, n in view.notes.items():
     at = own.threads[place][0]["id"] if place in own.threads else place.replace(" ", "%20")
-    if at not in own.posting: own.posting.add(at); send(command=f"/comment person=yes at={at} {n['text']}", to=own.agent)
+    if at not in own.posting: own.posting.add(at); send(command=f"/pr_comment person=yes at={at} {n['text']}", to=own.agent)
 
 async def committed():
   got = await ask("Commit all of it. With what message?", hint="Nothing lets the agent write it")
@@ -352,7 +352,7 @@ def panel(key, *x):
     case "d" if r: notice("no discussion is open here", "warn", 4)
     case "s": told()
     case "g": posted()
-    case "t": send(command="/threads", to=own.agent)
+    case "t": send(command="/pr_threads", to=own.agent)
     case "c": return committed()
     case "p": return requested()
     case "r": ask_again()
@@ -386,12 +386,12 @@ def answered(line, said):
   if what == "/changes":
     if KEY in seen: seen[KEY]["at"] = 0
     if "differ" not in said: own.waits, own.fault = False, "This folder is no repository of git." if "not a git repository" in said else said
-  elif what == "/comment" and (m := re.match(r"/comment person=yes at=(\S+)", line)):
+  elif what == "/pr_comment" and (m := re.match(r"/pr_comment person=yes at=(\S+)", line)):
     own.posting.discard(m[1])
     if not said.startswith("https://"): return notice(f"GitHub did not take it: {said}", "bad", 15)
     view.notes = {place: n for place, n in view.notes.items() if m[1] not in (place.replace(" ", "%20"), *[one["id"] for one in own.threads.get(place, [])])}
-    if not own.posting: send(command="/threads", to=own.agent)
-  elif panel in dialogs and what == "/threads":
+    if not own.posting: send(command="/pr_threads", to=own.agent)
+  elif panel in dialogs and what == "/pr_threads":
     if KEY in seen: seen[KEY]["at"] = 0
     if not re.match(r"\S+ .+:\d+", said): notice(said, "" if said.startswith("no thread") else "bad", 10)
   elif panel in dialogs and what in ("/commit", "/pull_request"): notice(said, "good" if what[1:] else "", 10); ask_again()

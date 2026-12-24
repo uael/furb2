@@ -1,17 +1,17 @@
 """openai: the models of OpenRouter, and of each other service that speaks as OpenAI does."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/openai/agent.py", span()) shows it.
-COMMANDS = {"openrouter": "Sign in to OpenRouter"}
-WORDS = {"openrouter": {"code": ""}}
+COMMANDS = {"openrouter_login": "Sign in to OpenRouter", "openrouter": "/openrouter_login"}
+WORDS = {"openrouter_login": {"code": ""}}
 
 import json as _json, shlex as _shlex
 
-async def openrouter(code="", anew=False):
+async def openrouter_login(code="", anew=False):
   """For a person who asks: sign in to OpenRouter on a page of his browser, which gives furb a key there for the models of all makers. code is what that page shows when the browser stands on another machine than furb. With a key that stands no page opens, unless anew=True."""
   waits, code = calls.get(getattr(me, "router", "")), code.strip()
   if re.fullmatch(r"\d{4,8}", code): raise Refused("OpenRouter sends these digits by mail to log you in, so type them into its page. Once you allow the key there, that page shows a code of 36 signs: this one is for furb")
   if code:
-    if not waits: raise Refused("no sign-in is waiting for a code: /openrouter begins one")
+    if not waits: raise Refused("no sign-in is waiting for a code: /openrouter_login begins one")
     told = bash('umask 077; cd "$TMPDIR" && rm -f openrouter.code.no && cat > openrouter.part && mv openrouter.part openrouter.code && until [ -s openrouter.code.no ]; do sleep 0.2; done; cat openrouter.code.no', code, timeout=60)
     await asyncio.wait([told, waits], return_when=asyncio.FIRST_COMPLETED)
     if told.done(): raise Refused(f"{(await told).strip()}. The sign-in still waits for the code that its page shows")

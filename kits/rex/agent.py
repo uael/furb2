@@ -39,12 +39,12 @@ def panes():
   """Each pane of this session of Rex, for Pane(its id)."""
   return bash("rex block ls --short=false", timeout=30, show=span())
 
-def reveal(what):
+def open_on_desktop(what):
   """Open a file, an image or an address on the computer where the person sits, also when furb runs on another one."""
   return bash(f"rex open {shlex.quote(what)}", timeout=60)
 
 # What follows is in no text that you read at your start. await read("furb://kits/rex/agent.py", span()) shows it.
-COMMANDS = {**dict.fromkeys("pane panes reveal hand_on".split(), ""), "bring_back": "Open a session in a pane"}
+COMMANDS = {**dict.fromkeys("pane panes open_on_desktop hand_on".split(), ""), "bring_back": "Open a session in a pane", "reveal": "/open_on_desktop"}
 WORDS = {"bring_back": {"session": ""}}
 import json
 

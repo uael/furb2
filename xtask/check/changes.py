@@ -65,7 +65,7 @@ pass'''
 CACHE = r'''if asking.get().id != "room":
   k = globals().get("k", 0) + 1
   if k == 1: await kit("improve")
-  if k in (2, 3, 6): await change(furb.source.replace("\n# What follows is in no text", f"\n# step {k}\n\n# What follows is in no text"))
+  if k in (2, 3, 6): await replace_code(furb.source.replace("\n# What follows is in no text", f"\n# step {k}\n\n# What follows is in no text"))
   if k == 4: forget([], "what was")
   if k == 7: answer("[]")
   print(k)'''

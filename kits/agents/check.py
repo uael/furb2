@@ -41,14 +41,14 @@ PLANTS = [
   ("an agent goes to rest over a clock of its own", " and not any(h._context.get(asking) for _, _, h in loop().timers if not h.cancelled())", ""),
   ("an agent at rest is let go again and again", "  me.idle = me.idle[0], None", "  me.idle = None"),
   ("each event begins the time without work again", "since = loop().time() if since is None else since", "since = loop().time()"),
-  ("a pause is told as a question", '. /wake goes on", [how], before_reply=True)', '. /wake goes on", [], before_reply=True)'),
+  ("a pause is told as a question", '. /resume goes on", [how], before_reply=True)', '. /resume goes on", [], before_reply=True)'),
   ("a reason is taken for the name of an agent", "if known else _pause(\"\", what, f\"{name} {why}\", minutes)", "if True else None"),
   ("a pause has no end", "loop().call_later(max(0, until", "loop().call_later(1e9 + max(0, until"),
   ("each agent is printed with all that is known of it", "return _All(_One(one)", "return list(_One(one)"),
   ("a paused agent keeps what a person says to itself", '    a.cancel()\n    me.step = None\n', ""),
   ("what an agent began goes on while it is paused", "  start(_below, how)\n", ""),
-  ("what was held with an agent stays so after its end", '  if what == "wake": start(_below)\n', ""),
-  ("a word to one agent wakes what it began", '    a.cancel()\n    me.step = None\n', '    _pause("", "wake")\n'),
+  ("what was held with an agent stays so after its end", '  if what == "resume": start(_below)\n', ""),
+  ("a word to one agent wakes what it began", '    a.cancel()\n    me.step = None\n', '    _pause("", "resume")\n'),
   ("who waits for a paused agent reads nothing", "  for p in [*asks.values()]: _waits_for(p, how)\n", ""),
   ("who asks a paused agent reads nothing", "  if id in asks and (a := getattr(me, \"paused\", None)) and not a.done(): _waits_for(", "  if False: _waits_for("),
   ("who passed a pause on is told of it", 'p.asker not in (me.name, how["who"])', "p.asker != me.name"),
@@ -208,16 +208,16 @@ def paused(texts, Walk):
   """A pause asks no model until somebody wakes the agent, and what runs goes on. A second one changes nothing. It carries what each window shows of it as a state: who, why and until when."""
   w, give = begun(texts, Walk, "main"); w.now = 1000.0; give("job = bash('make')\npause(why='the tests are red'); pause()")
   held = lambda: [(name, words) for name, words in waiting(w, "ask") if words[0] == "@people"]
-  how = {"state": "paused", "who": w.furb.me.name, "why": "the tests are red", "until": 0, "wake": "/wake"}
+  how = {"state": "paused", "who": w.furb.me.name, "why": "the tests are red", "until": 0, "wake": "/resume"}
   if [words[3] for _, words in held()] != [[how]]: return f"how it is paused is told as {held()} and not {how}"
-  if "/wake" not in held()[0][1][2]: return f"a client that knows no state reads {held()[0][1][2]!r}"
+  if "/resume" not in held()[0][1][2]: return f"a client that knows no state reads {held()[0][1][2]!r}"
   [(job, _)] = waiting(w, "bash"); w.give(job, [0, "made"]); w.step("message", "other", "", "", "how far are you")
   if waiting(w, "reply") or not held(): return "a model is asked while it is paused, by the word of another agent"
   w.step("command", "@ada", "/step")
   if len(held()) != 1 or len(waiting(w, "reply")) != 1: return f"for a step there runs {w.open}"
   give("a = bash('more')"); [(more, _)] = waiting(w, "bash"); w.give(more, [0, "more"])
   if [words[3] for _, words in held()] != [[how]] or waiting(w, "reply"): return f"after one step there runs {w.open}"
-  w.step("command", "@ada", "/wake")
+  w.step("command", "@ada", "/resume")
   if held() or not waiting(w, "reply"): return "it does not go on once a person wakes it"
   give("pass"); w.step("command", "@ada", "/pause minutes=30")
   if [words[3][0]["who"] for _, words in held()] != ["@ada"] or held()[0][1][3][0]["until"] != 2800.0: return f"a person who pauses it for a time is told as {held()}"
@@ -225,15 +225,15 @@ def paused(texts, Walk):
   if waiting(w, "reply"): return "it goes on before its time"
   w.now = 2801.0; w.step("tick")
   if held() or not waiting(w, "reply"): return f"its time is over, and there runs {w.open}"
-  give("wake('other'); pause('other', 'too fast', 5)")
+  give("resume('other'); pause('other', 'too fast', 5)")
   told = [words[-1]["command"] for _, words in waiting(w, "talk") if "command" in words[-1]]
-  if told != ["/wake", "/pause name= minutes=5 too fast"]: return f"another agent hears {told}"
+  if told != ["/resume", "/pause name= minutes=5 too fast"]: return f"another agent hears {told}"
   for said, sent, reason in ("the tests are red", [], "the tests are red"), ("other too fast", ["/pause name= minutes=0 for ada: too fast"], None):
     before = {id for id, _ in waiting(w, "talk")}; w.step("command", "@ada", f"/pause {said}")
     [(look, _)] = [one for one in waiting(w, "talk") if one[0] not in before]; w.give(look, [{"name": "main"}, {"name": "other"}])
     told = [words[-1]["command"] for id, words in waiting(w, "talk") if id not in before and "command" in words[-1]]
     if told != sent or [words[3][0]["why"] for _, words in held()] != [reason] * bool(reason): return f"/pause {said} sends {told} and holds {held()}"
-    if held(): w.step("command", "@ada", "/wake")
+    if held(): w.step("command", "@ada", "/resume")
   w.step("command", "@ada", "/step")
   if held() or waiting(w, "reply"): return f"a step of one that is not paused leaves {w.open}"
   for before in "", "/step":
@@ -246,7 +246,7 @@ def paused(texts, Walk):
     give("say('here')")
 
 def held_below(texts, Walk):
-  """A pause goes on to what the agent began, and /wake lets all of it go on. A word of a person wakes the agent alone and says so. Another agent that waits for it reads that it is paused, also when it asks later. The first agent of a session is paused by a person alone."""
+  """A pause goes on to what the agent began, and /resume lets all of it go on. A word of a person wakes the agent alone and says so. Another agent that waits for it reads that it is paused, also when it asks later. The first agent of a session is paused by a person alone."""
   held = lambda w: [words for _, words in waiting(w, "ask") if words[0] == "@people"]
   def looked(w):
     """The commands that go to others once the list of agents came."""
@@ -263,8 +263,8 @@ def held_below(texts, Walk):
   w.say("")
   if held(w) or looked(w): return "a word to one agent wakes others"
   if not any("What I began stays paused" in t[1] for t in w.furb.history + w.furb.inbox): return "nobody is told that the others stay paused"
-  w.step("command", "@ada", "/wake")
-  if (told := looked(w)) != {"judge": "/wake"}: return f"one /wake tells {told}"
+  w.step("command", "@ada", "/resume")
+  if (told := looked(w)) != {"judge": "/resume"}: return f"one /resume tells {told}"
   w, give = begun(texts, Walk, "main"); said, step = [], w.kernel.step
   def heard(data): got = step(data); said.extend((c[2], c[4]) for c in json.loads(got)["calls"] if c[0] == "say" and "is paused by" in c[4]); return got
   w.kernel.step = heard; told = lambda: said

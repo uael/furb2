@@ -4,23 +4,23 @@ import json, re, time, tomllib
 LAST = "said = [t[1] for t in history if t[0][0] == '@'][-1:]\n"
 PROGRAMS = [
   LAST + "for one in said: await wish(one[:12])\nawait wish('')", LAST + "for one in said: await asyncio.gather(wish(one[:9]), wish(one[-7:], rule=True), wish(one[:7] + ' … ' + one[-4:]))",
-  "await wish('what nobody said')", "await wish('')", "await prove('wish1', 'proof', 'look at it')", "await prove('wish1')", "await prove('wish1', 'proof', '')", "await prove()", "await goal('proof', 'message')", "await goal('proof', 'wish1')", "await drop('wish2', 'message 0')", "await drop('wish1', 'what nobody said')",
-  "await reopen('wish1', 'it broke')", "print(await wishes(every=True))", "print(await messages('wish1'))", "print(await messages('of ada|x'))", LAST + "for one in said: answer(await wish(one[:12]))", LAST + "for one in said: await wish(one[-5:], of='wish1')", LAST + "for one in said: await wish(one[:10], everywhere=True)",
+  "await wish('what nobody said')", "await wish('')", "await prove_wish('wish1', 'proof', 'look at it')", "await prove_wish('wish1')", "await prove_wish('wish1', 'proof', '')", "await prove_wish()", "await goal('proof', 'message')", "await goal('proof', 'wish1')", "await drop_wish('wish2', 'message 0')", "await drop_wish('wish1', 'what nobody said')",
+  "await reopen_wish('wish1', 'it broke')", "print(await wishes(every=True))", "print(await search_messages('wish1'))", "print(await search_messages('of ada|x'))", LAST + "for one in said: answer(await wish(one[:12]))", LAST + "for one in said: await wish(one[-5:], of='wish1')", LAST + "for one in said: await wish(one[:10], everywhere=True)",
 ]
-COMMANDS = ["/goal proof", "/wish the words of a command", "/prove wish1", "/drop wish2", "/reopen 1", "/wishes", "/prove"]
+COMMANDS = ["/goal proof", "/wish the words of a command", "/prove_wish wish1", "/drop_wish wish2", "/reopen_wish 1", "/wishes", "/prove_wish"]
 PATH, RULES = ".furb/wishes/list.toml", "$FURB_HOME/wishes/rules.toml"
 # For xtask/check/commands.py: what stands before each command, the words that fit, and those that an agent cannot leave out though a person can.
 BEGUN = "await wish('hello')"
-OURS = {("goal", "command"): ("false", "false"), ("goal", "words"): ("wish1", "wish1"), ("wish", "words"): ("hell", "hell"), ("wish", "source"): ("hell", "hell"), ("points", "points"): ("{'hello':''}", {"hello": ""}), ("points", "source"): ("hello", "hello"), ("prove", "id"): ("wish1", "wish1"), ("drop", "id"): ("wish1", "wish1"), ("drop", "why"): ("hello", "hello"), ("reopen", "id"): ("1", "1"), ("progress", "id"): ("wish1", "wish1"), ("progress", "done"): ("1", 1), ("progress", "title"): ("hello", "hello"), ("assign_wish", "id"): ("wish1", "wish1"), ("assign_wish", "to"): ("agent1", "agent1")}
+OURS = {("goal", "command"): ("false", "false"), ("goal", "words"): ("wish1", "wish1"), ("wish", "words"): ("hell", "hell"), ("wish", "source"): ("hell", "hell"), ("points", "points"): ("{'hello':''}", {"hello": ""}), ("points", "source"): ("hello", "hello"), ("prove_wish", "id"): ("wish1", "wish1"), ("drop_wish", "id"): ("wish1", "wish1"), ("drop_wish", "why"): ("hello", "hello"), ("reopen_wish", "id"): ("1", "1"), ("progress", "id"): ("wish1", "wish1"), ("progress", "done"): ("1", 1), ("progress", "title"): ("hello", "hello"), ("assign_wish", "id"): ("wish1", "wish1"), ("assign_wish", "to"): ("agent1", "agent1")}
 LINES = {
   "/goal cargo test -p door": {"command": "cargo test -p door"}, "/goal words=wish3 cargo test": {"words": "wish3", "command": "cargo test"},
   "/points {'a red door':'','a blue one':'it is red'}": {"points": {"a red door": "", "a blue one": "it is red"}}, "/points source=review.md {'a red door':''}": {"source": "review.md", "points": {"a red door": ""}},
-  "/wish a red door": {"words": "a red door"}, "/drop wish3 not blue": {"id": "wish3", "why": "not blue"}, "/drop wish3 why=not blue": {"id": "wish3", "why": "not blue"}, "/drop wish3": {"id": "wish3"},
+  "/wish a red door": {"words": "a red door"}, "/drop_wish wish3 not blue": {"id": "wish3", "why": "not blue"}, "/drop_wish wish3 why=not blue": {"id": "wish3", "why": "not blue"}, "/drop_wish wish3": {"id": "wish3"},
   "/assign_wish wish3 look the new side has landed": {"id": "wish3", "to": "look", "after": "the new side has landed"}, "/assign_wish wish3 look": {"id": "wish3", "to": "look"},
   "/progress wish3 steps=['sand','paint'] done=1": {"id": "wish3", "steps": ["sand", "paint"], "done": 1}, "/progress wish3 done=1": {"id": "wish3", "done": 1},
-  "/wish of=wish3 a red door": {"of": "wish3", "words": "a red door"}, "/reopen wish3 it broke again": {"id": "wish3", "why": "it broke again"}, "/prove wish3 test -f door": {"id": "wish3", "command": "test -f door"},
+  "/wish of=wish3 a red door": {"of": "wish3", "words": "a red door"}, "/reopen_wish wish3 it broke again": {"id": "wish3", "why": "it broke again"}, "/prove_wish wish3 test -f door": {"id": "wish3", "command": "test -f door"},
 }
-ALWAYS = {("progress", "steps"), ("progress", "done"), ("goal", "words"), ("prove", "id"), ("prove", "command"), ("prove", "result"), ("drop", "why")}
+ALWAYS = {("progress", "steps"), ("progress", "done"), ("goal", "words"), ("prove_wish", "id"), ("prove_wish", "command"), ("prove_wish", "result"), ("drop_wish", "why")}
 PLANTS = [
   ("anybody says how far a wish is", "  if not _person() and not (_names(mine) or", "  if False and not (_names(mine) or"),
   ("more steps are done than there are", "if not 0 <= reached <= len(those)", "if not 0 <= reached"),
@@ -36,7 +36,7 @@ PLANTS = [
   ("who takes a wish later gets no image", "_with(new)", "[_line(r) for r in new]"),
   ("the goal of a stranger runs", '    if why := (await _waits([(id, command', '    if why := {} and (await _waits([(id, command'),
   ("the proofs of a stranger run", '    if r["id"] in waits: continue\n', ""),
-  ("prove() runs the goal of a stranger", '    if why := (await _waits([(r["id"], command', '    if why := {} and (await _waits([(r["id"], command'),
+  ("prove_wish() runs the goal of a stranger", '    if why := (await _waits([(r["id"], command', '    if why := {} and (await _waits([(r["id"], command'),
   ("why a goal rests is told at each turn", 'if one.get("waits") != why: to_inbox', "to_inbox"),
   ("what was given here waits in a later session", "  await _gives(command, me.cwd)\n", ""),
   ("no window reads how far a goal is", "ran=loop().time(), last=_last(why))\n    _shows()", "ran=loop().time(), last=_last(why))"),
@@ -179,16 +179,16 @@ def proves(texts, Walk):
   w = _begun(texts, Walk); state = lambda: [r["state"] for r in rows(w)]
   w.say(""); w.settle(); w.does("await wish('message 0'); await wish('of ada')")
   if state() != ["open", "open"]: return f"two wishes are {state()}"
-  for command, code in ("check", 1), ("test -f a", 1), ("test -f a | b", 141): w.does(f"await prove('wish1', '{command}', 'look at it')", proof=code)  # bash raises for the first alone
+  for command, code in ("check", 1), ("test -f a", 1), ("test -f a | b", 141): w.does(f"await prove_wish('wish1', '{command}', 'look at it')", proof=code)  # bash raises for the first alone
   if state() != ["open", "open"]: return "a wish is done though its command failed"
-  w.does("await prove('wish1', 'check', 'look at it')")
+  w.does("await prove_wish('wish1', 'check', 'look at it')")
   if state() != ["done", "open"] or rows(w)[0]["proof"] != "check": return f"after a proof the list holds {rows(w)}"
-  w.does("await prove('wish2')", person=False)
+  w.does("await prove_wish('wish2')", person=False)
   if state() != ["done", "open"]: return "a wish is done though the person said no"
-  w.does("await prove('wish2')", person=True)
+  w.does("await prove_wish('wish2')", person=True)
   if state() != ["done", "done"]: return f"after the yes of the person they are {state()}"
   if not w.replies_open(): w.say(""); w.settle()
-  w.does("await prove()", proof=1)
+  w.does("await prove_wish()", proof=1)
   if state() != ["open", "done"] or "fails now" not in rows(w)[0].get("why", ""): return f"after a proof that fails later the list holds {rows(w)}"
 
 def rests(texts, Walk):
@@ -202,7 +202,7 @@ def rests(texts, Walk):
   if told("You rest") != 1 or not w.replies_open(): return f"an agent that rests with two wishes open is asked {told('You rest')} times"
   w.does("say('it is blocked')")
   if w.replies_open(): return "an agent that says what blocks it is asked again"
-  w.command("/prove wish1"); w.settle()
+  w.command("/prove_wish wish1"); w.settle()
   if told("You rest") != 2: return "a person ended one wish, and the agent does not go on with the other"
 
 def _round(w, code, said):
@@ -229,7 +229,7 @@ def reached(texts, Walk):
   for n in 1, 2:
     if not _round(w, 1, f"test {n} is red") or not w.replies_open() or f"round {n}:\nexit 1: check\ntest {n} is red" not in w.furb.history[-2][1]: return f"round {n}: {w.furb.history[-3:]}"
     if [[one["wish1"][0], one["wish1"][2]] for one in far()] != [[n, f"test {n} is red"]]: return f"in round {n} a window reads {far()}"
-  w.does("await prove('wish1', 'true', 'look at it')", proof=1)
+  w.does("await prove_wish('wish1', 'true', 'look at it')", proof=1)
   if rows(w)[0]["state"] != "open" or "wish1 ends by `check` alone" not in str(w.furb.inbox) + str(w.furb.history): return "another command ends the goal, or nobody hears that it cannot"
   if not _round(w, 0, "all green") or w.replies_open() or (rows(w)[0]["state"], rows(w)[0].get("proof")) != ("done", "check"): return f"a goal that is reached: {rows(w)} with {w.open}"
   if far(): return f"a goal that is reached still counts: {far()}"
@@ -262,9 +262,9 @@ def came(texts, Walk):
   w.say(""); w.settle()
   if _round(w, 1, "red") or [t[1] for t in w.furb.history + w.furb.inbox].count("wish1 rests: it waits for a yes") != 1: return f"why the goal rests is told so: {[t for t in w.furb.history + w.furb.inbox if t[0] == 'wishes']}"
   if {"the command of wish1 in .furb/wishes/list.toml": "check"} not in w.trusts: return f"he is asked for {w.trusts}"
-  w.say(""); w.settle(); w.does("print(await prove())\nawait prove('wish1', '', 'look at it')")
+  w.say(""); w.settle(); w.does("print(await prove_wish())\nawait prove_wish('wish1', '', 'look at it')")
   if {"evil", "check"} & {*w.ran.values()} or "1 did not run" not in str(w.furb.history + w.furb.inbox) or rows(w)[0]["state"] != "open": return f"a proof of a stranger runs: {w.ran}"
-  w.yes = ""; w.say(""); w.settle(); w.does("await prove()")
+  w.yes = ""; w.say(""); w.settle(); w.does("await prove_wish()")
   if "evil" not in w.ran.values(): return f"after his yes there ran {w.ran}"
   w.say(""); w.settle()
   if not _round(w, 1, "red"): return "after his yes the goal rests on"
@@ -289,8 +289,8 @@ def judged(texts, Walk):
   if got != [("The door sticks", "open", False, ""), ("The wall is thin", "dropped", True, "it is 30 cm thick")]: return f"the points stand as {got}"
   if "wish2 was refused: The wall is thin (it is 30 cm thick)" not in read(): return "the agent does not read how they stand"
   if "- 3. No lamp" not in read() or "- at the hinge" in read() or "- Review" in read(): return f"what it left out is told as {read()[-900:]}"
-  if (got := puts("await drop('wish1', 'the hinge is new')"))[0][1:] != ("dropped", True, "the hinge is new"): return f"a point refused later stands as {got}"
-  if (got := puts("await reopen('wish1', 'it sticks again')"))[0][1:] != ("open", False, "it sticks again"): return f"a point that is open again stands as {got}"
+  if (got := puts("await drop_wish('wish1', 'the hinge is new')"))[0][1:] != ("dropped", True, "the hinge is new"): return f"a point refused later stands as {got}"
+  if (got := puts("await reopen_wish('wish1', 'it sticks again')"))[0][1:] != ("open", False, "it sticks again"): return f"a point that is open again stands as {got}"
   if len(got := puts("await points({'The door sticks': '', 'No lamp': ''}, 'docs/review.md')")) != 3: return f"a point that stands there already comes twice: {got}"
   w = _begun(texts, Walk); w.step("message", "@ada", "", "", "Look at these:\n- the door sticks\n- no lamp"); w.settle()
   if [one[1] for one in puts("await points({'the door sticks': '', 'no lamp': 'there is one'})")] != ["open", "dropped"]: return f"a report in his message stands as {rows(w)}"
@@ -355,7 +355,7 @@ def lasts(texts, Walk):
   w.say(""); w.settle(); w.does("await wish('message 0'); await wish('of ada', rule=True); await wish('')"); w.does("say('noted')") if w.replies_open() else None
   w.say(""); w.settle(); w.does("await wish('')\nforget([], 'in short')\nprint('so')")
   told = [text for name, text in w.furb.history if name == "wishes"]
-  if len(told) != 1 or not all(x in told[0] for x in ("wish1 is open: message 0", "wish2 holds always: of ada", "await prove(")): return f"after a compaction there stands {told}"
+  if len(told) != 1 or not all(x in told[0] for x in ("wish1 is open: message 0", "wish2 holds always: of ada", "await prove_wish(")): return f"after a compaction there stands {told}"
   def other(disk):
     one = _begun(texts, Walk); one.disk = {PATH: disk}; one.told[:0] = [e for e in w.told if e[0] == "message"]; one.settle()
     return one
@@ -376,11 +376,11 @@ def outside(texts, Walk):
   one = rows(w)
   if len(one) != 1 or (one[0]["who"], one[0]["writer"], one[0]["state"]) != ("@ada", "eve", "open"): return f"seen twice it stands as {one}"
   if "eve wrote it at https://x.org/1" not in "\n".join(t[1] for t in w.furb.history + w.furb.inbox): return "nobody reads that another one wrote it"
-  w.command("/drop wish1"); w.settle(); w.does(f"await {see('The door sticks')}")
+  w.command("/drop_wish wish1"); w.settle(); w.does(f"await {see('The door sticks')}")
   if rows(w)[0]["state"] != "dropped": return "the next look opened what he dropped"
   w.does(f"await {see('It still sticks')}")
   if (rows(w)[0]["state"], rows(w)[0].get("also")) != ("open", ["It still sticks"]): return f"with new words it is {rows(w)}"
-  w.does("await prove('wish1', 'proof', 'open the door')\nprint('SO', kits['wishes']._taken_rows()['https://x.org/1']['state'])")
+  w.does("await prove_wish('wish1', 'proof', 'open the door')\nprint('SO', kits['wishes']._taken_rows()['https://x.org/1']['state'])")
   if rows(w)[0]["state"] != "done" or "SO done" not in "\n".join(t[1] for t in w.furb.history + w.furb.inbox): return f"its proof left it as {rows(w)}"
   w.does(f"await {see('The door sticks', ', again=True')}")
   if rows(w)[0]["state"] != "open": return "an issue that was opened again stays over"
@@ -397,13 +397,13 @@ def noted(texts, Walk):
 def owns(texts, Walk):
   """An agent puts nothing on the list that nobody said, and takes nothing off it by itself."""
   w = _begun(texts, Walk); w.say(""); w.settle(); w.does("await wish('message 0')\nawait wish('')")
-  for code in "await wish('what nobody said')", "await drop('wish1', 'what nobody said')", "await drop('wish1')":
+  for code in "await wish('what nobody said')", "await drop_wish('wish1', 'what nobody said')", "await drop_wish('wish1')":
     if not w.replies_open(): w.say(""); w.settle()
     w.does(code)
     if [r["state"] for r in rows(w)] != ["open"]: return f"after {code} the list holds {rows(w)}"
-  w.does("await drop('wish1', 'of ada')")
+  w.does("await drop_wish('wish1', 'of ada')")
   if rows(w)[0]["state"] != "dropped": return "the words of a person take no wish back"
-  w.command("/reopen wish1"); w.settle(); w.command("/drop wish1 not blue"); w.settle()
+  w.command("/reopen_wish wish1"); w.settle(); w.command("/drop_wish wish1 not blue"); w.settle()
   if (rows(w)[0]["state"], rows(w)[0].get("why")) != ("dropped", "not blue"): return f"a command of a person is no word of his, or loses his reason: {rows(w)}"
   for words, held in ("a door … in blue", 2), ("a red door", 2):
     if not w.replies_open(): w.say(""); w.settle()
@@ -435,16 +435,16 @@ def broken(texts, Walk):
 
 def gathers(texts, Walk):
   """What a person says again joins his wish and opens it. An agent that never heard him must read all that he said of it before it can end it."""
-  w = _begun(texts, Walk); w.say(""); w.settle(); w.does("await wish('message 0')\nawait wish('')"); w.does("await prove('wish1', 'check', 'look at it')")
+  w = _begun(texts, Walk); w.say(""); w.settle(); w.does("await wish('message 0')\nawait wish('')"); w.does("await prove_wish('wish1', 'check', 'look at it')")
   if rows(w)[0]["state"] != "done": return f"after a proof the list holds {rows(w)}"
   w.say(""); w.settle(); w.does("await wish('message 1', of='wish1')\nawait wish('')")
   if (rows(w)[0]["state"], rows(w)[0].get("also"), len(rows(w))) != ("open", ["message 1"], 1): return f"what is asked again gives {rows(w)}"
   kept = {path: text for path, text in w.disk.items() if "/said/" in path}
   if [text[:9] for text in kept.values()] != ["message 0", "message 1"]: return f"of two messages there are kept {kept}"
   new = _begun(texts, Walk); new.disk = {**kept, PATH: w.disk[PATH]}; new.told[:0] = [e for e in w.told if e[0] == "message"]; new.said = []; new.settle()
-  new.step("ask", "ask9", "int", "work", []); new.settle(); new.does("await prove('wish1', 'check', 'look at it')")
+  new.step("ask", "ask9", "int", "work", []); new.settle(); new.does("await prove_wish('wish1', 'check', 'look at it')")
   if rows(new)[0]["state"] != "open" or not all(text in str(new.furb.history) for text in kept.values()): return f"an agent that never heard him ends his wish: {rows(new)}, and it read {new.furb.history}"
-  new.does("await prove('wish1', 'check', 'look at it')")
+  new.does("await prove_wish('wish1', 'check', 'look at it')")
   if rows(new)[0]["state"] != "done": return f"an agent that read what he said cannot end his wish: {rows(new)}"
   if not new.replies_open(): new.say(""); new.settle()
   new.does("print(await wishes(every=True))")
@@ -456,7 +456,7 @@ def reaches(texts, Walk):
   if RULES not in w.disk or rows(w): return f"the rule stands in {[*w.disk]}"
   new = _begun(texts, Walk); new.disk = {RULES: w.disk[RULES]}; new.settle(); new.say(""); new.settle()
   if "rule1 holds always: message 0" not in str(new.furb.history): return f"in another folder there stands {new.furb.history}"
-  new.command("/drop rule1 not blue"); new.settle()
+  new.command("/drop_wish rule1 not blue"); new.settle()
   if 'state = "dropped"' not in new.disk[RULES]: return f"the rule stays: {new.disk[RULES]}"
 
 def shares(texts, Walk):
@@ -472,7 +472,7 @@ def shares(texts, Walk):
 def raced(texts, Walk):
   """A person proves a wish before the list holds it. It is refused, and never done with nothing that shows it."""
   w = _begun(texts, Walk)
-  w.command("/prove wish1"); [name] = [n for n, a in w.open.items() if a[0] == "files" and str(a[1]).startswith("command")]; got = w.good("files", w.open[name][2])
+  w.command("/prove_wish wish1"); [name] = [n for n, a in w.open.items() if a[0] == "files" and str(a[1]).startswith("command")]; got = w.good("files", w.open[name][2])
   w.disk[PATH] = '[[wish]]\nid = "wish1"\nwords = "by hand"\n'; w.told.append(("message", "@ada", "", "", "by hand"))
   w.give(name, got); w.settle()
   if [r["state"] for r in rows(w)] != ["open"]: return f"the wish that nothing proved is {rows(w)}"
@@ -525,7 +525,7 @@ def holds(texts, Walk):
   if w.replies_open(): return f"it answered, and is asked for more: {w.furb.history[-3:]}"
   w.step("ask", "ask98", "int", "He wrote: paint the red door of the barn. Do it.", [], "main"); w.settle()
   if who() != [["agent1"], None, None]: return f"an ask holds the words of wish1, and the wishes are held by {who()}"
-  w.does("await prove('wish1', 'check', 'look at it')\nanswer(0)")
+  w.does("await prove_wish('wish1', 'check', 'look at it')\nanswer(0)")
   if rows(w)[0]["state"] != "done" or who() != [["agent1"], None, None]: return f"after the proof and the answer the list holds {rows(w)}"
   if len(w.talks) != 1: return f"it is done, and who gave it away is told that it is his again: {w.talks}"
 
@@ -624,13 +624,13 @@ def nearly(texts, Walk):
 
 def tells(texts, Walk):
   """Who proves a wish says what can be tried now, and that stands beside its end with who ended it and when. It opens again without these words, and a second proof of what is done is no second end."""
-  w = _begun(texts, Walk); w.say(""); w.settle(); w.does("await wish('message 0')\nawait wish('')"); w.does("await prove('wish1', 'check')")
+  w = _begun(texts, Walk); w.say(""); w.settle(); w.does("await wish('message 0')\nawait wish('')"); w.does("await prove_wish('wish1', 'check')")
   if rows(w)[0]["state"] != "open" or not any("The room tells" in t[1] for t in w.furb.history + w.furb.inbox): return f"with no word of what can be tried: {rows(w)}, and it reads {w.furb.inbox}"
-  w.say(""); w.settle(); w.does("await prove('wish1', 'check', 'Open it')"); [one] = rows(w)
+  w.say(""); w.settle(); w.does("await prove_wish('wish1', 'check', 'Open it')"); [one] = rows(w)
   if (one["state"], one.get("result"), one.get("by")) != ("done", "Open it", w.furb.me.name) or not one.get("ended"): return f"it is done as {one}"
-  w.say(""); w.settle(); w.does("await prove('wish1', 'check', 'Open it wide')"); [again] = rows(w)
+  w.say(""); w.settle(); w.does("await prove_wish('wish1', 'check', 'Open it wide')"); [again] = rows(w)
   if (again["ended"], again["result"]) != (one["ended"], "Open it wide"): return f"it ends a second time: {again}"
-  w.say(""); w.settle(); w.does("await prove()", proof=1); [lost] = rows(w)
+  w.say(""); w.settle(); w.does("await prove_wish()", proof=1); [lost] = rows(w)
   if lost["state"] != "open" or lost["ended"] <= one["ended"] or "result" in lost or not lost.get("why"): return f"its proof fails, and it stands as {lost}"
 
 def owed(texts, Walk):
@@ -654,14 +654,14 @@ def played(texts, Walk, heavy=False):
   def proof():
     while not plays(): name, (kind, _, words) = next((n, a) for n, a in w.open.items() if a[0] != "reply"); w.give(name, w.good(kind, words))
     return plays()[0]
-  w.say(""); w.settle(); w.give(w.reply(), ["await prove('wish1', 'check', 'Open it')", 100])
+  w.say(""); w.settle(); w.give(w.reply(), ["await prove_wish('wish1', 'check', 'Open it')", 100])
   name, limit = proof()
   if limit > 120: return f"it waits behind each short command: {limit}"
   w.give(name, *([124, "began\n\nended after 120 s of its own time\n[it waited 11 s for a place]\n"],) if heavy else (None, "it ran longer than its limit and was ended. It wrote:\n"))
   if not plays() or plays()[0][1] <= 120: return f"a long proof has no second play: {plays()}, {rows(w)}"
   w.give(plays()[0][0], [0, "it holds"]); w.settle()
   if rows(w)[0]["state"] != "done": return f"a long proof that holds stands as {rows(w)}"
-  w.say(""); w.settle(); w.give(w.reply(), ["await prove()", 100]); w.give(proof()[0], [1, "it failed"])
+  w.say(""); w.settle(); w.give(w.reply(), ["await prove_wish()", 100]); w.give(proof()[0], [1, "it failed"])
   if plays(): return "a proof that failed by itself is played again"
   w.settle()
   if rows(w)[0]["state"] != "open": return f"its proof fails, and it stands as {rows(w)}"
@@ -675,7 +675,7 @@ def used(texts, Walk):
     while not looks(): name, (kind, _, words) = next((n, a) for n, a in w.open.items() if a[0] != "reply"); w.give(name, [0, "it holds"] if kind == "bash" and words[0] == "check" else w.good(kind, words))
     return looks()[0]
   def proved(id, *codes):
-    w.say(""); w.settle(); w.give(w.reply(), [f"await prove('{id}', 'check', 'Open it')", 100])
+    w.say(""); w.settle(); w.give(w.reply(), [f"await prove_wish('{id}', 'check', 'Open it')", 100])
     for code in codes: w.give(until()[0], [code, ""])
   w.say(""); w.settle(); w.does("await wish('message 0'); await wish('of ada'); await write('a/../door.txt', 'red')")
   proved("wish1", 1)
@@ -686,7 +686,7 @@ def used(texts, Walk):
   if rows(w)[0].get("unused") or not rows(w)[0].get("used"): return f"what he has by now stands as {rows(w)[0]}"
   proved("wish2", 0); w.settle()
   if looks() or not rows(w)[1].get("used"): return f"what he had at once stands as {rows(w)[1]}"
-  w.say(""); w.settle(); w.does("await reopen('wish2', 'it broke')")
+  w.say(""); w.settle(); w.does("await reopen_wish('wish2', 'it broke')")
   if "used" in rows(w)[1]: return f"what is open again stands as {rows(w)[1]}"
   proved("wish2", 2); w.settle()
   if looks() or {"used", "unused"} & {*rows(w)[1]}: return f"where git cannot tell, it stands as {rows(w)[1]}"
@@ -731,11 +731,11 @@ else:
 await wish("")
 say("sorted " + "it")
 ---
-await prove("wish1", "true", "Open it with one hand")
+await prove_wish("wish1", "true", "Open it with one hand")
 await bash("until test -e go; do sleep 0.1; done")
-await prove("wish2", "true", "Look at the wall")
-await prove("wish3", "true", "Open the last page: it stands at once")
-await reopen("wish1", "the hinge broke")
+await prove_wish("wish2", "true", "Look at the wall")
+await prove_wish("wish3", "true", "Open the last page: it stands at once")
+await reopen_wish("wish1", "the hinge broke")
 await bash("touch over; sleep 600")
 ---
 say("noted")""", closes), "held": ("""if me.name == "main":

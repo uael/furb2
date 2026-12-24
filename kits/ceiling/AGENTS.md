@@ -5,6 +5,6 @@
 
 | Option | Weight | Why |
 |---|---|---|
-| **One open call to people with the state `ceiling`, made anew after each reply** | 86 | A window reads it as it reads a pause, a kill keeps it, and it says what the kit itself counts. It costs two small rows of the log for each reply of an agent with a bound. |
+| **One open call to people with the state `budget`, made anew after each reply** | 86 | A window reads it as it reads a pause, a kill keeps it, and it says what the kit itself counts. It costs two small rows of the log for each reply of an agent with a bound. |
 | The window counts the prices of the replies | 40 | It holds a part of the past alone, so its sum is too small in a long session, and it knows no bound that an agent gave itself. |
 | A row among the limits in the side | 55 | Those belong to accounts, and this one to the agent that he looks at. |

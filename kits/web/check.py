@@ -1,5 +1,5 @@
 """A page and a search run the program of the kit, and the reader of the search is asked for no page once a person says so."""
-PROGRAMS = ["await page('https://x.y', grep('^#'))", "print(await web('what'))", "page('https://x.y')"]
+PROGRAMS = ["await page('https://x.y', grep('^#'))", "print(await search_web('what'))", "page('https://x.y')"]
 PLANTS = [
   ("a person who wants no reader gets one", "else ' --alone'", "else ''"),
   ("an address can say a command", "{shlex.quote(about)}", "{about}"),

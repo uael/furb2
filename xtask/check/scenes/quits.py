@@ -13,5 +13,5 @@ def quits(w):
   two = type(w)(w.base); two.until("sleep 200"); two.rest(1); two.type("/quit\r"); assert ended(two), "one of his two windows asks before it closes: " + two.text()
   w.type("pause\r"); assert ended(w), "the window stays: " + w.text()
   w.open(); w.until("paused"); w.until("sleep 200")
-  w.type("/wake\r"); w.until("(?s)^(?!.*paused)"); w.rest(1); w.type("\x04"); w.until("main is still working"); w.type("Stop\r"); assert ended(w), "the window stays: " + w.text()
+  w.type("/resume\r"); w.until("(?s)^(?!.*paused)"); w.rest(1); w.type("\x04"); w.until("main is still working"); w.type("Stop\r"); assert ended(w), "the window stays: " + w.text()
   w.open(); w.until("stopped"); w.rest(1); w.type("/quit\r"); assert ended(w), "it asked while nothing ran: " + w.text()

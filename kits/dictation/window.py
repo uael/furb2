@@ -189,7 +189,7 @@ def clicked(name):
   if name == "dictate": return turn()
   if name == "voice": return voice()
   if name == "always" and its.fix: return teach(*its.fix)
-  if name == "signs": its.needs = 0.0; return order("/openrouter" + " anew=yes" * ("refuses" in its.lacks))  # a key that is refused still stands
+  if name == "signs": its.needs = 0.0; return order("/openrouter_login" + " anew=yes" * ("refuses" in its.lacks))  # a key that is refused still stands
   if name == "hears": its.needs = 0.0; return order("/config kits.dictation.local")
   return False
 

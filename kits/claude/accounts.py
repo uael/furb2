@@ -64,7 +64,7 @@ def freed(account):
 
 def door(account):
   """What a person says to sign in again."""
-  return 'say /sign_in' + (' ' + account['name']) * (account['name'] != 'login')
+  return 'say /claude_login' + (' ' + account['name']) * (account['name'] != 'login')
 
 
 def signs(account):

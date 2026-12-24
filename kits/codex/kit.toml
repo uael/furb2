@@ -20,7 +20,7 @@ strong = "codex/gpt-6.3-astra/high"
 title = "ChatGPT sign-in"
 type = "secret"
 default = { file = "~/.config/furb/auth/codex.json" }
-about = "The file of your sign-in, which /codex makes. ~/.codex/auth.json takes that of the program codex"
+about = "The file of your sign-in, which /codex_login makes. ~/.codex/auth.json takes that of the program codex"
 
 [settings.quiet]
 title = "Warn if ChatGPT is silent for"

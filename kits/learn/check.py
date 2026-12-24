@@ -190,7 +190,7 @@ SCENES = {"an agent that ends": ended, "a past that teaches": before, "the skill
 
 def steps_back(w):
   """A look at what slows the work is one row that says what the agent did, and a press names the files."""
-  w.until("to main +script"); w.type("/step_back\r"); w.until("Looking for a faster way to work"); w.until("Changed how it works, to be faster +1 file")
+  w.until("to main +script"); w.type("/review_efficiency\r"); w.until("Looking for a faster way to work"); w.until("Changed how it works, to be faster +1 file")
   if "Step back." in w.text(): raise AssertionError("the question of the kit stands there as talk")
   w.press(*w.find("Changed how it works")); w.until("HARBOR.md")
 WINDOWS = {"steps_back": ("""if asking.get().id == "room": say("heard")

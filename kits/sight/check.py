@@ -2,10 +2,10 @@
 import os, re, struct, time, zlib
 
 def looks(texts, Walk):
-  """What see() wrote stands in the next turn, for the program that asks the model finds the image by that line. The path is one word, and the verb gives the path that it was asked for."""
+  """What view_image() wrote stands in the next turn, for the program that asks the model finds the image by that line. The path is one word, and the verb gives the path that it was asked for."""
   w = Walk(texts, ["sight"]); w.step("kit", "sight", texts["sight"], {"folder": "/kits/sight"})
   w.step("ask", "ask99", "int", "work", [])
-  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["t = await see('a b;c.png', '8x6+0+2'); print('it is', t.path)", 100])
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["t = await view_image('a b;c.png', '8x6+0+2'); print('it is', t.path)", 100])
   name, command = next((n, a[2][0]) for n, a in w.open.items() if a[0] == "bash")
   if not command.endswith("/kits/sight/see.py 'a b;c.png' 8x6+0+2"): return f"it runs {command}"
   line = f"[image {'0' * 64}.png]"
@@ -16,7 +16,7 @@ def looks(texts, Walk):
 
 def named(texts, Walk):
   """He names the image as he names a file in a message, with @ in front and quotes around a name with a blank. The agent gets it once."""
-  for line, path in ('/see @shot.png', "shot.png"), ('/see @"my shot.png"', "'my shot.png'"), ('/see path=@shot.png 8x6+0+2', "shot.png"):
+  for line, path in ('/view_image @shot.png', "shot.png"), ('/view_image @"my shot.png"', "'my shot.png'"), ('/view_image path=@shot.png 8x6+0+2', "shot.png"):
     w = Walk(texts, ["sight"]); w.step("kit", "sight", texts["sight"], {"folder": "/kits/sight"}); w.command(line)
     name, command = next((n, a[2][0]) for n, a in w.open.items() if a[0] == "bash")
     if f"/see.py {path} " not in command: return f"{line} runs {command}"
@@ -43,15 +43,15 @@ def waits(texts, Walk):
 
 SCENES = {"an image is looked at": looks, "an image is named with @": named, "a message waits for its image": waits}
 PLANTS = [
-  ("the sign @ goes into the path", 'WORDS = {"see": {"path": "file"}}', "WORDS = {}"),
+  ("the sign @ goes into the path", 'WORDS = {"view_image": {"path": "file"}}', "WORDS = {}"),
   ("the reply does not wait for the image", "a.before_reply = True", "pass"),
   ("an image that never came is not told", "if lost: to_inbox", "if not lost: to_inbox"),
   ("the image stands in no turn", ", show=span())", ")"),
   ("a path can say a command", "{_shlex.quote(path)}", "{path}"),
   ("the image is named by its command", "Text(path, made(got))", "Text('', made(got))"),
 ]
-PROGRAMS = ["await see('a.png')", "see('a.png', '8x6+0+0')"]
-LINES = {"/see my shot.png": {"path": "my shot.png"}}
+PROGRAMS = ["await view_image('a.png')", "view_image('a.png', '8x6+0+0')"]
+LINES = {"/view_image my shot.png": {"path": "my shot.png"}}
 
 def drawn(wide, high):
   """A PNG of one color."""
@@ -83,7 +83,7 @@ def drops(w):
 def sees(w):
   """He names an image by @ behind the command: the list of files opens there, and the agent has the image once in its next turn."""
   (w.base / "room/shot.png").write_bytes(drawn(40, 20))
-  w.until("to main +script"); w.type("go\r"); w.until("(?m)^ +I got 0 images[.]"); w.type("/see @sho"); w.until("shot[.]png"); w.type("\t"); w.until("/see @shot[.]png"); w.type("\r"); w.until("40x20")
+  w.until("to main +script"); w.type("go\r"); w.until("(?m)^ +I got 0 images[.]"); w.type("/view_image @sho"); w.until("shot[.]png"); w.type("\t"); w.until("/view_image @shot[.]png"); w.type("\r"); w.until("40x20")
   w.type("look\r"); w.until("(?m)^ +I got 1 image[.]")
 
 WINDOWS = {"sees": ("""n = sum(t[1].count("[im" "age ") for t in history)

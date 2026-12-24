@@ -34,13 +34,13 @@ def changes(texts, Walk):
 def signs(texts, Walk):
   """He signs in: the setting names his key beside all else that he set, the question of who could not go on goes away, and it asks again."""
   desk, his = {"name": "desk", "url": "http://desk"}, {"name": "openrouter", "url": "https://openrouter.ai/api/v1"}
-  def out(own, why="no key of OpenRouter in {}. /openrouter signs you in"):
+  def out(own, why="no key of OpenRouter in {}. /openrouter_login signs you in"):
     w = Walk(texts, ["openai"]); w.given = lambda services: w.step("kit", "openai", texts["openai"], {"folder": "/k", "services": services})
     w.given(own); w.step("set", "model", "openrouter/a/b", None, None, None); w.step("ask", "ask99", "int", "work", [])
     w.all = lambda kind: [(n, one[2]) for n, one in w.open.items() if one[0] == kind]
     w.give(w.all("reply")[0][0], None, f"needs a person: {why}"); return w
-  def says(own, *want, since=None, why="no key of OpenRouter in {}. /openrouter signs you in"):
-    w = out(own, why); w.command("/openrouter")
+  def says(own, *want, since=None, why="no key of OpenRouter in {}. /openrouter_login signs you in"):
+    w = out(own, why); w.command("/openrouter_login")
     [(name, (run, stdin, *_))] = w.all("bash")
     if "/openai.py sign_in " not in run or json.loads(stdin) != {"services": own, "anew": False}: return f"it runs {run} on {stdin}"
     if since is not None: w.given(since)
@@ -53,28 +53,28 @@ def signs(texts, Walk):
   new = {"key": {"file": "~/.config/furb/openrouter.key"}, "signed": "2026-12-24 01:20:33"}
   if bad := says([], {"name": "openrouter", **new}) or says([desk, his], desk, {**his, **new}) or says([], desk, {"name": "openrouter", **new}, since=[desk]): return bad
   if bad := says([{**his, **new, "signed": "before"}], {**his, **new}, why="OpenRouter refuses the key: no (401)"): return bad
-  w = out([]); w.command("/openrouter"); [(first, _)] = w.all("bash"); w.command("/openrouter"); [(still, _)] = w.all("bash")
+  w = out([]); w.command("/openrouter_login"); [(first, _)] = w.all("bash"); w.command("/openrouter_login"); [(still, _)] = w.all("bash")
   if first != still or "a sign-in is waiting for its page already" not in str(w.said) + str(w.furb.inbox): return f"while a page waits he asks again, and {w.open} is open"
-  for _ in range(3): w.command("/openrouter anew=yes")
+  for _ in range(3): w.command("/openrouter_login anew=yes")
   if [n for n, _ in w.all("bash")] != [first]: return f"three more presses left open {w.open}"
-  w.command("/openrouter code=091128")
+  w.command("/openrouter_login code=091128")
   if len(w.all("bash")) != 1 or "type them into its page" not in str(w.furb.inbox): return f"the digits of a mail gave {w.open}, and he reads {w.furb.inbox}"
-  w.command("/openrouter code=wrong"); [_, (given, _)] = w.all("bash"); w.give(given, [0, "OpenRouter does not take the code: Invalid code (400)"])
+  w.command("/openrouter_login code=wrong"); [_, (given, _)] = w.all("bash"); w.give(given, [0, "OpenRouter does not take the code: Invalid code (400)"])
   if [n for n, _ in w.all("bash")] != [first] or "The sign-in still waits" not in str(w.furb.inbox): return f"after a wrong code there are open {w.open}, and he reads {w.furb.inbox}"
-  w.command("/openrouter code=http://localhost:1/x?code=y&z=1"); [_, (given, (_, stdin, *_))] = w.all("bash")
+  w.command("/openrouter_login code=http://localhost:1/x?code=y&z=1"); [_, (given, (_, stdin, *_))] = w.all("bash")
   if stdin != "http://localhost:1/x?code=y&z=1": return f"the code goes out as {stdin}"
   w.give(first, [1, "https://a\nhttps://b\nOpenRouter gave no key: access_denied"])
   if w.all("bash"): return f"once the sign-in ended there wait {w.open}"
   if w.all("config") or not w.all("ask") or "nobody is signed in to OpenRouter: OpenRouter gave no key: access_denied" not in str(w.furb.inbox): return f"after a refusal there are open {w.open}, and it read {w.furb.inbox}"
-  w.command("/openrouter"); w.give(w.all("bash")[0][0], [0, "Your key is in the variable X. /openrouter anew=yes signs in for another one\n"])
+  w.command("/openrouter_login"); w.give(w.all("bash")[0][0], [0, "Your key is in the variable X. /openrouter_login anew=yes signs in for another one\n"])
   if w.all("config") or "Your key is in the variable X" not in str(w.said) + str(w.furb.inbox) or "OpenRouter: Your key" in str(w.said) + str(w.furb.inbox): return f"with a key that stands there are open {w.open}, and he reads {w.said}"
-  w.command("/openrouter anew=yes"); [(last, (_, stdin, *_))] = w.all("bash"); w.give(last, [1, "x"])
+  w.command("/openrouter_login anew=yes"); [(last, (_, stdin, *_))] = w.all("bash"); w.give(last, [1, "x"])
   if not json.loads(stdin)["anew"]: return f"who wants another key gives {stdin}"
-  w.command("/openrouter code=x")
+  w.command("/openrouter_login code=x")
   if w.all("bash") or "no sign-in is waiting" not in str(w.furb.inbox): return f"a code with no sign-in gives {w.open} and {w.furb.inbox}"
 
 SCENES = {"a service that changed": changes, "a person signs in to OpenRouter": signs}
-LINES = {"/openrouter anew=yes": {"anew": True}, "/openrouter code=y": {"code": "y"}}
+LINES = {"/openrouter_login anew=yes": {"anew": True}, "/openrouter_login code=y": {"code": "y"}}
 BEGUN = "me.router = lasts.id"  # a sign-in that waits for its code
 
 def tried():
@@ -113,7 +113,7 @@ def signs_in(w):
   its.script[:] = [(200, {}, its.called(json.dumps({"program": "say('I am back')"})))] * 3
   w.daemon()  # the one that stands knows no BROWSER, and would open these pages in the browser of who runs this
   w.open(); w.until("openrouter/maker/one is not ready. no key of OpenRouter"); w.type("are you there?\r"); w.until("are you there")
-  its.served["page"] = "refuses"; w.type("/model openrouter"); w.until("not ready +enter to run /openrouter"); w.shown("mends"); w.type("\r"); w.until("OpenRouter +signing in"); w.until("Allow a key for furb"); w.shown("signing")
+  its.served["page"] = "refuses"; w.type("/model openrouter"); w.until("not ready +enter to run /openrouter_login"); w.shown("mends"); w.type("\r"); w.until("OpenRouter +signing in"); w.until("Allow a key for furb"); w.shown("signing")
   w.press(*w.find("Open the page again")); opened(1)
   assert not its.codes and "signing in" in w.text(), "another browser than that of this scenario took the page"
   (tools / "may").touch(); w.until("Sign-in did not finish: the page gave no key, since it was not allowed there"); w.shown("failed")
@@ -130,8 +130,8 @@ def signs_in(w):
   kept = [p for p in w.base.rglob("*") if p.is_file() and p != path and p.stat().st_size < 1 << 26 and its.KEY.encode() in p.read_bytes()]
   assert not kept, f"the key stands in {kept}"
   assert 'name = "openrouter"' in toml.read_text() and "signed = " in toml.read_text(), toml.read_text()
-  w.type("/openrouter anew=no\r"); w.until("OpenRouter +signed in"); w.rest(1); assert "signed in" in w.text(), f"a page opened that he did not want:\n{w.text()}"
-  w.type("\x1b"); w.until("I am back"); w.type("/openrouter anew=yes\r"); w.until("OpenRouter +signing in"); w.until("Allow a key for furb")
+  w.type("/openrouter_login anew=no\r"); w.until("OpenRouter +signed in"); w.rest(1); assert "signed in" in w.text(), f"a page opened that he did not want:\n{w.text()}"
+  w.type("\x1b"); w.until("I am back"); w.type("/openrouter_login anew=yes\r"); w.until("OpenRouter +signing in"); w.until("Allow a key for furb")
 
 def signs_early(w):
   """He asks for the page before the session said which models he has: with a key that stands none opens, and the view says where it is. With none it opens at once, and once though he asked twice."""
@@ -145,9 +145,9 @@ def signs_early(w):
   for one in slow / "slow.sh", tools / "browser": one.chmod(0o700)
   w.env = {**w.env, "BROWSER": f"{tools}/browser %s", "OPENROUTER_API_KEY": ""}
   w.daemon(); w.open(); w.until("to main +script")
-  w.type("/openrouter\r"); w.until("(?s)OpenRouter +ready.*Your key is in .*mine"); w.shown("early"); assert not (tools / "opened").exists(), "a page opened though his key stands"
+  w.type("/openrouter_login\r"); w.until("(?s)OpenRouter +ready.*Your key is in .*mine"); w.shown("early"); assert not (tools / "opened").exists(), "a page opened though his key stands"
   w.type("\x1b"); w.until("to main +script"); (tools / "mine").unlink()
-  w.type("/openrouter\r"); w.until("OpenRouter +(ready|signing)"); w.type("\x1b"); w.until("to main +script"); w.type("/openrouter\r"); w.until("Allow a key for furb"); end = time.monotonic() + 60
+  w.type("/openrouter_login\r"); w.until("OpenRouter +(ready|signing)"); w.type("\x1b"); w.until("to main +script"); w.type("/openrouter_login\r"); w.until("Allow a key for furb"); end = time.monotonic() + 60
   while not (tools / "opened").exists(): assert time.monotonic() < end, f"no page opened:\n{w.text()}"; w.rest(0.1)
   w.rest(1); w.shown("opens")  # a second page would come right behind it
   assert len((tools / "opened").read_text().split()) == 1, f"for one sign-in these pages opened: {(tools / 'opened').read_text()}"
@@ -163,7 +163,7 @@ def signs_busy(w):
   def pages(many):
     end = time.monotonic() + 60
     while not (tools / "opened").exists() or len((tools / "opened").read_text().split()) < many: assert time.monotonic() < end, f"no page opened:\n{w.text()}"; w.rest(0.1)
-  w.type("/openrouter\r"); w.until("Allow a key for furb"); pages(1); w.press(*w.find("Stop")); w.until("Sign-in did not finish")
+  w.type("/openrouter_login\r"); w.until("Allow a key for furb"); pages(1); w.press(*w.find("Stop")); w.until("Sign-in did not finish")
   busy = lambda sign: subprocess.run(["pkill", sign, "-f", f"serve {w.room}"], check=True)
   busy("-STOP")
   try: w.type("\r"); w.until("furb begins the sign-in", 5); w.shown("busy"); w.type("\r"); w.rest(3.5); w.type("\r"); w.rest(0.5)
@@ -175,4 +175,4 @@ WINDOWS = {"own_model": ('say("heard")', own_model, {".keep": ""}), "router_in":
 WINDOW_PLANTS = {"own_model": ("if name == '*' else {}} if mine else", "if name == 'none' else {}} if mine else", "openai.py"),
   "router_early": ('not asked() and (anew or stands()', 'known() and (anew or stands()'),
   "router_busy": ('return me.now - signing.sent < 20 and', 'return me.now - signing.sent < 0 and'),
-  "router_in": ('(a := signs()): send(command=f"/openrouter code=', '(a := signs()): print(f"/openrouter code=')}
+  "router_in": ('(a := signs()): send(command=f"/openrouter_login code=', '(a := signs()): print(f"/openrouter_login code=')}

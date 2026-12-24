@@ -1,8 +1,8 @@
 import json, shlex
 
-LINES = {"/pane npm run dev": {"command": "npm run dev"}, "/pane side=tab git diff": {"command": "git diff", "side": "tab"}, "/reveal a shot.png": {"what": "a shot.png"}, "/bring_back red door": {"session": "red door"}, "/hand_on shop all that is open": {"session": "shop", "work": "all that is open"}}
+LINES = {"/pane npm run dev": {"command": "npm run dev"}, "/pane side=tab git diff": {"command": "git diff", "side": "tab"}, "/open_on_desktop a shot.png": {"what": "a shot.png"}, "/bring_back red door": {"session": "red door"}, "/hand_on shop all that is open": {"session": "shop", "work": "all that is open"}}
 WRITES = {"furb sessions --json": '{"sessions": []}', "ask 'Another session": "I have it"}
-PROGRAMS = ["p = Pane('block:1'); await p.type('x'); await p.press('ctrl+c'); await p.screen(grep('x'))", "print(await Pane('block:1').ended())", "await reveal('a.png')"]
+PROGRAMS = ["p = Pane('block:1'); await p.type('x'); await p.press('ctrl+c'); await p.screen(grep('x'))", "print(await Pane('block:1').ended())", "await open_on_desktop('a.png')"]
 
 def panes_(texts, Walk):
   """A pane begins beside the window with the command of the agent and no focus, what it says of its end becomes the exit code, and a side that Rex does not know is refused with those that it knows."""

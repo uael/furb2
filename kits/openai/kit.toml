@@ -20,7 +20,7 @@ efforts = { "*" = ["none", "minimal", "low", "medium", "high", "xhigh", "max"] }
 title = "Model services"
 type = "list of tables"
 default = []
-about = "Services that speak as OpenAI does. A model of one is named by its name first, such as desk/qwen3. One with the name of a service that furb knows, such as groq, goes before that, with its key where you say. One named openrouter says where your key of OpenRouter stands, which is else the variable OPENROUTER_API_KEY. /openrouter signs you in there and writes it"
+about = "Services that speak as OpenAI does. A model of one is named by its name first, such as desk/qwen3. One with the name of a service that furb knows, such as groq, goes before that, with its key where you say. One named openrouter says where your key of OpenRouter stands, which is else the variable OPENROUTER_API_KEY. /openrouter_login signs you in there and writes it"
 
 [settings.services.fields]
 name = { type = "text", about = "What you call it, and what the names of its models begin with" }
@@ -28,7 +28,7 @@ url = { type = "text", about = "Its address, up to the part before /chat/complet
 key = { type = "secret", about = "Where its key stands: { file = \"~/a.key\" }, { env = \"NAME\" } or { keychain = \"service\" }. With none, it is asked with no key" }
 window = { type = "number", about = "How many tokens its models read, when it does not say so itself" }
 at_once = { type = "number", about = "How many requests it takes at once from all sessions of this machine. The others wait their turn. With none, it decides itself" }
-signed = { type = "text", about = "When /openrouter got the key" }
+signed = { type = "text", about = "When /openrouter_login got the key" }
 
 [settings.local]
 title = "Local server ports"

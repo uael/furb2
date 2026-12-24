@@ -1,7 +1,7 @@
 """The changes that a person reads are those of the folder, new files too, and to look changes nothing of git. A commit takes the paths that it names alone."""
 PROGRAMS = ["d = await changes()", "await commit('x', ['a.py'])", "await pull_request('t', 'words')"]
 COMMANDS = ["/changes", "/commit all of it"]
-LINES = {"/issues yes": {"take": True}, "/issues": {}, "/comment T1 it is so": {"at": "T1", "text": "it is so"}, "/pull_request The door is red": {"title": "The door is red"}}
+LINES = {"/issues yes": {"take": True}, "/issues": {}, "/pr_comment T1 it is so": {"at": "T1", "text": "it is so"}, "/pull_request The door is red": {"title": "The door is red"}}
 WORDS = {("commit", "paths"): ("['a']", ["a"])}
 PLANTS = [
   ("the words of a stranger are an order", "{'' if c['yes'] else ' [no order]'}", ""),
@@ -123,15 +123,15 @@ def reviews(texts, Walk):
         name, (kind, _, words) = found
         w.give(name, _shell(f"export PATH={room}:$PATH\n{words[0]}", words[1], room) if kind == "bash" else w.good(kind, words))
       return "\n".join(t[1] for t in w.furb.history + w.furb.inbox)
-    read = run("print(await threads())")
+    read = run("print(await pr_threads())")
     if "T1 a.py:2\n  ada [no order]: why?\nreally\n  eve [no order]: yes\nT2 b c.py:3 before\n  ada [no order]: gone?" not in read: return f"the threads are read as {read[-600:]}"
     if w.disk.get(".furb/git/threads.jsonl", "").count("\n") != 2: return f"the window reads {w.disk}"
-    run("await comment('T1', 'so it is', done=True)")
+    run("await pr_comment('T1', 'so it is', done=True)")
     if (at / "replied").read_text() != "🤖 so it is" or "t=T1" not in (at / "resolved").read_text(): return f"the thread got {(at / 'replied').read_text()}"
-    run("await comment('b c.py:3 before', 'mine', person=True)")
+    run("await pr_comment('b c.py:3 before', 'mine', person=True)")
     if (at / "begun").read_text() != "mine" or "path=b c.py" not in (args := (at / "args").read_text()) or "line=3 -f side=LEFT" not in args or "commit_id=abc" not in args: return f"a thread begins with {(at / 'args').read_text()}"
     (at / "threads").write_text((at / "threads").read_text() + line("T1", "a.py:2", "uael", "🤖 so it is"))
-    if "bob [no order]: news" not in run("print(await threads(wait=True))"): return "what a person said next did not end the wait"
+    if "bob [no order]: news" not in run("print(await pr_threads(wait=True))"): return "what a person said next did not end the wait"
 
 def orders(texts, Walk):
   """Only the words of the person and what he marked are orders. What was said on the pull request itself is read, answered with a quote and hidden once done, as a thread is."""
@@ -148,13 +148,13 @@ def orders(texts, Walk):
         name, (kind, _, words) = found
         w.give(name, _shell(f"export PATH={room}:$PATH\n{words[0]}", words[1], room) if kind == "bash" else w.good(kind, words))
       return "\n".join(t[1] for t in w.furb.history + w.furb.inbox)
-    read = run("print(await threads())")
+    read = run("print(await pr_threads())")
     for part in "eve [no order]: make it blue", "\n  ada: 🤖 I told her", "IC_1 the pull request:0\n  ada [do it]: make it red", "bob [do it]: make it green", "[no order]: somebody else wrote it. Tell the person":
       if part not in read: return f"without {part!r} it reads {read[-900:]}"
-    run("print(await comment('IC_1', 'it is red', done=True))")
+    run("print(await pr_comment('IC_1', 'it is red', done=True))")
     if (at / "talked").read_text() != "🤖\n> make it red\n\nit is red" or "t=IC_1" not in (at / "hidden").read_text(): return f"the answer is {(at / 'talked').read_text()!r}"
     (at / "threads").write_text(""); (at / "talk").write_text(line("IC_1", "the pull request:0", "ada", "make it red", True))
-    if "somebody else wrote" in run("print('NOW', await threads())").rpartition("NOW")[2]: return "a warning stands where all words are his"
+    if "somebody else wrote" in run("print('NOW', await pr_threads())").rpartition("NOW")[2]: return "a warning stands where all words are his"
 
 def _hub(texts, Walk):
   """An agent beside a stand-in for GitHub: `issues` is what stands there, `did` what was done there, `said` what people read."""
@@ -232,7 +232,7 @@ def marked(texts, Walk):
   w.brings(one(mark=True, said=[_words("b", "ada", "in red")])); w.answers("Red now")
   w.brings(one(mark=True, said=[_words("b", "ada", "in red"), _words("c", "ada", "darker")]))
   if "More came under issue #7" not in (said := w.asked_().get("issue-7", "")) or "ada: darker" not in said or "in red" in said: return f"after its answer his next word asks {said!r}"
-  w.did.clear(); w.command("/drop wish1"); w.settle()
+  w.did.clear(); w.command("/drop_wish wish1"); w.settle()
   if w.asked_() or "taken off its list" not in str(w.did): return f"a dropped wish leaves {w.asked_()} and {w.did}"
   w.brings(one(mark=True, said=[_words("b", "ada", "in red"), _words("c", "ada", "darker")]))
   if w.asked_() or state() != ["dropped"]: return "the next look took up what he dropped"
@@ -476,7 +476,7 @@ wish_ = me.name == "issue-7" and next(re.search(r"\bwish\d+", t[1])[0] for t in 
 if wish_:
   await progress(wish_, ["Find where it sticks", "Plane the door", "Hang it again"], done=1)
   await bash("at=$(git rev-parse --path-format=absolute --git-common-dir)/hub; until [ -e $at/go ]; do sleep 0.1; done")
-  await prove(wish_, "true", "It opens")
+  await prove_wish(wish_, "true", "It opens")
   answer("The door opens " + "again.\n\nhttps://github.com/ada/door/pull/128")
 else: say("it is " + "ready")"""
 

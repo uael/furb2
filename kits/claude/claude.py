@@ -338,7 +338,7 @@ def main():
       states = {one['name']: accounts.why(one['name']) for one in accounts.all}
       why = 'no account of Claude can answer: ' * (len(states) > 1) + ', '.join('%s is %s' % (called(name), why) for name, why in states.items())
       if accounts.lost():
-        sys.exit('needs a person: ' + why + '. /sign_in NAME adds another account' * any(map(accounts.shut, states)))
+        sys.exit('needs a person: ' + why + '. /claude_login NAME adds another account' * any(map(accounts.shut, states)))
       resets, until = [accounts.until(one) for one in states if one not in accounts.out], min(map(accounts.until, states))
       kind = 'limit' if resets else SIGNED_OUT
       if settings.get('fallback') and resets and min(resets) > time.time() + 60:
@@ -419,7 +419,7 @@ def who():
   first = accounts.pick()
   if first is None:
     full = ', '.join('%s is %s' % (called(one['name']), accounts.why(one['name'])) for one in accounts.all)
-    way = '/account NAME tries one now' if ask['settings']['accounts'] else 'Another account goes on at once: /sign_in NAME adds one'
+    way = '/claude_accounts NAME tries one now' if ask['settings']['accounts'] else 'Another account goes on at once: /claude_login NAME adds one'
     return says(None, '%s. %s' % (full, way))
   for account in sorted(accounts.all, key=lambda one: one is not first):
     try:

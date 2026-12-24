@@ -3,8 +3,8 @@
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|
 | Whether each agent has it from its start | No. One that needs it calls `await kit("improve")`, which the text that each agent begins with names, or a person turns it on | 88. On for all (35): some 250 tokens in each request of each agent for what hardly any work calls. One call puts a text under every agent of the session, also in a project that has nothing to do with furb, while what a person wants more of furb is a kit, which `make_kit()` makes with no change of the engine and takes back by one word |
-| How furb repairs itself | `xtask/check/repair.py`, a program beside the session, with a judge that the agent of the repair cannot reach. It gives the session its new text by `/reload` and does not use this kit | 90. `change()` by the agent that met the fault (30): it would judge its own repair |
-| What `change()` is for then | A text that is tried in the open session before it stands in a file, by who works on furb. `test_on_past()` comes first: it plays what really happened on the new text | 80 |
+| How furb repairs itself | `xtask/check/repair.py`, a program beside the session, with a judge that the agent of the repair cannot reach. It gives the session its new text by `/reload` and does not use this kit | 90. `replace_code()` by the agent that met the fault (30): it would judge its own repair |
+| What `replace_code()` is for then | A text that is tried in the open session before it stands in a file, by who works on furb. `test_on_past()` comes first: it plays what really happened on the new text | 80 |
 
 What is missing before the loop begins by itself: a person starts it by a command today. He cannot start it from the window, and does not see there which fault it works on, each try and what the judge says. That verb belongs here, and it is then the reason to turn this kit on in a folder that holds the source of furb.
 
@@ -12,7 +12,7 @@ What is missing before the loop begins by itself: a person starts it by a comman
 
 ## How v2 improves itself
 
-`test_on_past()` plays the log of a real session again on another text, in a sandbox that is thrown away, with no model and no command. `change()`
+`test_on_past()` plays the log of a real session again on another text, in a sandbox that is thrown away, with no model and no command. `replace_code()`
 then gives that text to the open session and cuts no program. The kernel changes in an open sandbox too: `crates/furb-agent/interpreter/renew.py` comes as an event that a
 kernel of any age takes, and a call under way ends on the code that began it. So a session of an older build works under a new one. A fault becomes a cut of the log that fails before its repair. A new build
 of the daemon opens a copy of the sessions first, and the last good build stays beside it.
@@ -22,7 +22,7 @@ of the daemon opens a copy of the sessions first, and the last good build stays 
 | Which text runs | `texts.json` beside the agents names the text of furb, of its kernel and of each kit. The file and each agent follow from it, so a kill leaves only work that the next start does again | 90. Each agent takes the file as it finds it (45): two agents then run two texts. A row in each log (50): the logs are apart, so none speaks for all |
 | When a text is taken | After it ran in a new agent and in a copy of each open one, where a person speaks and a model answers. Texts that come together are tried together, since those of a build fit each other | 88. When it compiles (40): an agent that hears nothing any more compiles too |
 | Which is written first | The file, as a person does it, and `texts.json` after the text was tried. A text that an agent brings and that is refused leaves its file again | 86. The other order, with a mark that the file is behind (70): each start must then read which of the two is right |
-| The text of an agent and that of a hand | One way for both: `change()` writes the file and waits for what becomes of it | 88. A trial before the file is written (66): a second way through the same states |
+| The text of an agent and that of a hand | One way for both: `replace_code()` writes the file and waits for what becomes of it | 88. A trial before the file is written (66): a second way through the same states |
 | A text that fails later | The text before is tried on the same event, and comes back in each agent and on the disk only when it does better | 84. Back at any fault (50): the fault of a program would undo a good text |
 | A newer build | It opens copies of the logs in a process of its own and takes there each step that waits. Then the daemon becomes that build by `exec`, between two steps, and its texts go in at once | 90. A second daemon takes the lock (62): two processes hold the door and the jobs for a moment |
 | A window that finds no daemon meanwhile | It waits up to 3 s while `build.json` says that a newer build comes, and reads that with the lock held, since the lock is free for a moment during the `exec` | 90. The lock goes over with the `exec` (70): a build from before that change waits for a lock that it holds itself, so there is no way back to it. A second daemon starts (45): no work is lost, but it has the environment of the window, and the first one ends with a fault after 10 s |
