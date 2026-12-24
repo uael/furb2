@@ -25,16 +25,18 @@ from window import FURB, ROOT, SCRIPT, Window, around
 FILES = [*(ROOT / "window").glob("*.py"), *(ROOT / "kits").glob("*/window.py")]
 OWN = sorted({name.rstrip("_") for path in FILES for name in re.findall(r"(?m)^(?:@command\n(?:async )?def |command\()(\w+)", path.read_text())})
 HEARS = '      case "say", [to, "/", line]'
-# What is given, what the window then shows, and whether esc takes it away. COPIED is a text on the clipboard, and None the end of the window. One session plays them in this order,
+# What is given, what the window then shows, and whether esc takes it away. COPIED is a text on the clipboard, and None the end of the window. One session plays them in this order:
+# /copy comes first, since it takes the last words of an agent and each command after it is answered with some,
 # and /sign_in stands near the end, since what an agent may not do for a person comes back into his input.
 COPIED = "copied 1 line"
 WAITS = "tab or a click answers"  # a question that no key of this person opened takes none of his keys before that
 CASES = {
   "copy": ("/copy", COPIED, False), "stop": ("/stop", "stopped sleep 60", False), "find": ("/find heard", "older .*newer", True),
+  "spending": ("/spending", r"Spending .*today", True),
   "openrouter": ("/openrouter", r"OpenRouter +ready", True),
   "context": ("/context", "■ Engine", False), "config": ("/config", "↵ changes +delete", True), "voice": ("/voice", "kits.dictation", True), "account": ("/account", r"Accounts  \d", True),
   "wishes": ("/wishes", "Nothing is on the list", True), "changes": ("/changes", "no repository of git", True), "rewind": ("/rewind", "Go back to before", True), "people": ("/people", "owns this machine", False),
-  "do": ("/do", r"Change the model +/model", True), "beside": ("/beside", "main is the only agent here", False), "help": ("/help", "• /write", False), "sign_in": ("/sign_in", r"Accounts  \d", True), "quit": ("/quit", None, False),
+  "do": ("/do", r"Change the model +/model", True), "beside": ("/beside", "main is the only agent here", False), "help": ("/help", "• /write", False), "discussions": ("/discussions", "No discussion is open", True), "image": ("/image gone.png", r"image-1\.png", False), "sign_in": ("/sign_in", r"Accounts  \d", True), "quit": ("/quit", None, False),
 }
 HAND = {"stop": "furb refused it", "changes": "Nobody looked at the changes here yet"}  # what goes on as an act of this person needs his key: an agent has stop(name) for its own work, and people no program that ends theirs
 DOORS = {"typed": lambda line: None, "function": lambda line: f"/run say({line!r}, about='/')", "command": lambda line: f"/say about=/ {line}"}
@@ -72,6 +74,7 @@ def given(door, names, root):
         if sought == COPIED: assert w.copied() == "heard", f"the clipboard has {w.copied()!r}"
         if shuts and re.search(WAITS, w.text()): w.type("\t"); comes(WAITS, there=False)
         if shuts: w.type("\x1b"); comes(sought, there=False)
+        if name == "image": w.type("\x7f\x7f"); comes(sought, there=False)  # it stands in his input, before the lines that follow
       except AssertionError as why: bad.append(f"{line}, {door}: {brief(why)}"); w.type("\x1b"); w.rest(0.3)  # what stands open takes the keys of the next one, and an esc with a sign right behind it is alt and that sign
       try: said and said.communicate(timeout=30)
       except subprocess.TimeoutExpired: said.kill(); bad.append(f"{line}, {door}: the command does not end:\n{brief(w.text())}")
@@ -98,7 +101,7 @@ def ended(w):
 def real():
   """What the daemon does otherwise than the walks: how many kinds of call were asked, and what is wrong."""
   root, bad, s = pathlib.Path(os.environ.get("FURB_ROOT", ROOT)), [], Play("doors")
-  kinds = sorted({kind for path in [root / "text/engine.py", *root.glob("kits/*/agent.py")] for kind in re.findall(r'\bcall\("(\w+)"', path.read_text())} - {"ask", "reply"})  # by these two this very question comes and is answered
+  kinds = sorted({kind for path in [root / "text/engine.py", *root.glob("kits/*/agent.py")] for kind in re.findall(r'\bcall\("(\w+)"', path.read_text())})
   try:
     told = s.answer(s.ask("kinds", f"""async def one(kind):
   try: return await asyncio.wait_for(furb.call(kind), 30) and ""

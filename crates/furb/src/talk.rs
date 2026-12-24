@@ -55,9 +55,9 @@ fn plain(value: &Value) -> String {
 }
 
 /// Ask the main agent, and give its answer. All that is told on the way goes to `look`, which says why nobody should wait any longer.
-fn asked(here: &Here, daemon: &mut Daemon, text: &str, mut look: impl FnMut(&Value) -> io::Result<Option<String>>) -> Result<String> {
+fn asked(here: &Here, daemon: &mut Daemon, (key, text): (String, &str), mut look: impl FnMut(&Value) -> io::Result<Option<String>>) -> Result<String> {
   let mut end = Ok(String::new());
-  talk(&here.site, daemon, Some(&json!({"key": key(), "ask": text})), |line| {
+  talk(&here.site, daemon, Some(&json!({"key": key, "ask": text})), |line| {
     if line.get("answered").is_some() {
       end = Ok(line.get("value").map_or_default(plain));
       return Ok(true);
@@ -71,15 +71,15 @@ fn asked(here: &Here, daemon: &mut Daemon, text: &str, mut look: impl FnMut(&Val
   end
 }
 
-/// Ask the main agent, and print its answer.
-pub(crate) fn ask(here: &Here, text: &str) -> Result<()> {
-  print(&asked(here, &mut here.daemon(), text, |_| Ok(None))?)
+/// Ask the main agent, and print its answer. A question that comes again with the same `named` is the first one, so its work is done once.
+pub(crate) fn ask(here: &Here, named: Option<String>, text: &str) -> Result<()> {
+  print(&asked(here, &mut here.daemon(), (named.unwrap_or_else(key), text), |_| Ok(None))?)
 }
 
-/// Say something in the room, or give a command and print its answer.
-pub(crate) fn say(here: &Here, text: &str) -> Result<()> {
+/// Say something in the room, or give a command and print its answer. It counts once for each `named`, as in [`ask`].
+pub(crate) fn say(here: &Here, named: Option<String>, text: &str) -> Result<()> {
   let kind = if text.starts_with('/') { "command" } else { "say" };
-  told(here, &mut here.daemon(), &json!({"key": key(), kind: text}))
+  told(here, &mut here.daemon(), &json!({"key": named.unwrap_or_else(key), kind: text}))
 }
 
 /// Stop all that goes on in a session. What was done stays, and so does the session.
@@ -124,16 +124,16 @@ pub(crate) fn watch(here: &Here) -> Result<()> {
 /// Give one task to a session of its own in this folder, and print its answer. What happens goes to stderr. A question to a person ends
 /// it, since nobody is there. Nothing of it runs once this returns, and when this process is killed, its daemon stops each job and ends.
 pub(crate) fn run(model: Option<&str>, text: &str) -> Result<()> {
-  let mut key = key();
-  key.truncate(8);
-  let here = Here::new(Path::new("."), Some(&key))?;
+  let task = key();
+  let id = task.get(..8).unwrap_or(&task).to_owned();
+  let here = Here::new(Path::new("."), Some(&id))?;
   if let Some(model) = model {
     here.set("session", "model", model)?;
   }
   let (place, mut daemon, mut fault) = (here.site.session.clone(), Daemon::new(true), String::new());
   let mut kits = BTreeSet::new();
-  note(&format!("the session is {}. Reach it with furb --in {key}", place.display()))?;
-  let got = asked(&here, &mut daemon, text, |line| happened(line, &mut fault, &mut kits));
+  note(&format!("the session is {}. Reach it with furb --in {id}", place.display()))?;
+  let got = asked(&here, &mut daemon, (task, text), |line| happened(line, &mut fault, &mut kits));
   daemon.end().and_then(|()| stop_jobs(&place)).map_err(Fault::at(&place))?;
   print(&got?)
 }
@@ -170,7 +170,8 @@ fn happened(line: &Value, fault: &mut String, kits: &mut BTreeSet<String>) -> io
   }
   let told = match (call, kind.as_str()) {
     _ if at("/undone").is_string() => format!("a step was undone: {}", word("/undone")),
-    (true, "ask") if word("/said/2").starts_with('@') => {
+    // An ask that only says how an agent stands, such as that it plans, waits for nobody when it says that the work goes on.
+    (true, "ask") if word("/said/2").starts_with('@') && *at("/said/5/0/goes") != true => {
       let after = if fault.is_empty() { String::new() } else { format!("\nThe last fault: {fault}") };
       return Ok(Some(format!("it asks a person, and nobody is there: {}{after}", word("/said/4"))));
     }

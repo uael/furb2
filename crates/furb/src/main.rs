@@ -4,7 +4,7 @@ mod sessions;
 mod talk;
 
 use crate::far::Far;
-use clap::{Args, CommandFactory as _, Parser, Subcommand, error::ErrorKind};
+use clap::{Args, CommandFactory as _, builder::NonEmptyStringValueParser, Parser, Subcommand, error::ErrorKind};
 use compio::{driver::ProactorBuilder, net::UnixListener, runtime::Runtime, time::{sleep, timeout}};
 use furb_agent::Interpreter;
 use furb_config::{Config, Known, Shipped, Wish, near};
@@ -270,10 +270,10 @@ enum Command {
 enum InSession {
   /// Ask the session of this folder, and print its answer. What comes by a pipe follows the text
   #[command(after_help = "Example: furb ask \"Which test is the slowest?\"")]
-  Ask(Words),
+  Ask(Keyed),
   /// Say something in the session of this folder, or give it a command and print what came of it
   #[command(after_help = "Example: furb say /model opus/high")]
-  Say(Words),
+  Say(Keyed),
   /// Print each entry of the session of this folder as it comes, as one line of JSON
   #[command(after_help = "Example: furb watch")]
   Watch,
@@ -334,6 +334,16 @@ enum Serve {
 struct Served {
   folder: PathBuf,
   run: Option<String>,
+}
+
+/// What a person says, once however often a script says it.
+#[derive(Args)]
+struct Keyed {
+  /// A name of your own for these words. Said again with it, as by a script that was cut, they count once, and you get what came of the first time
+  #[arg(long, value_parser = NonEmptyStringValueParser::new())]
+  key: Option<String>,
+  #[command(flatten)]
+  words: Words,
 }
 
 /// What a person says. All after its first word is text, `--help` too, since a text may speak of it.
@@ -404,8 +414,8 @@ impl Words {
 impl InSession {
   fn call(self, at: &At) -> Result<()> {
     match self {
-      Self::Ask(words) => words.task("ask").and_then(|text| talk::ask(&at.meant()?, &text)),
-      Self::Say(words) => words.said("say").and_then(|text| talk::say(&at.meant()?, &text)),
+      Self::Ask(Keyed { key, words }) => words.task("ask").and_then(|text| talk::ask(&at.meant()?, key, &text)),
+      Self::Say(Keyed { key, words }) => words.said("say").and_then(|text| talk::say(&at.meant()?, key, &text)),
       Self::Watch => talk::watch(&at.meant()?),
       Self::Stop => talk::stop(&at.meant()?),
       Self::Config(Setting { here, project, session, schema, key, value }) => {
