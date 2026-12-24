@@ -204,6 +204,11 @@ fn uses(event: &Event) -> bool {
   }
 }
 
+/// Whether a person says this to the agent itself, and not to other people.
+fn speaks(event: &Event) -> bool {
+  event.client.is_some() && serde_json::from_str::<(Cow<str>, Cow<str>, Cow<str>, IgnoredAny, IgnoredAny)>(&event.said).is_ok_and(|(kind, who, to, ..)| kind == "message" && who.starts_with('@') && !to.starts_with('@'))
+}
+
 /// The row in the name of a call, an ask or a command.
 fn placed(name: &str) -> i64 {
   name.trim_start_matches(|sign: char| !sign.is_ascii_digit()).parse().unwrap_or(0)
@@ -521,6 +526,9 @@ impl Session {
     if let Some(row) = back {
       return self.leads(Way { to: row, event, ..Way::default() });
     }
+    if self.stand == Stand::Ended && *self.name == *self.called_at(self.synced) && speaks(&event) {
+      self.reopens()?;
+    }
     let refused = match &self.halted {
       _ if self.ended() => Some(format!("{} has ended", self.name)),
       Some(why) => Some(format!("{} cannot go on: {why}", self.name)),
@@ -533,6 +541,14 @@ impl Session {
       }
       None => self.receive(event),
     }
+  }
+
+  /// Open the agent again after its end, for the words of a person. It hears that it begins, as a copy does: what ran and what it was asked stays
+  /// over, and it keeps all that it knew. Its log calls it ended until it holds that event, so a kill before leaves it as it was.
+  fn reopens(&mut self) -> Result<()> {
+    self.stand = Stand::Lives;
+    self.queue.push_front((said(&("created", self.called_at(self.synced), self.model(), json!({}))), 0));
+    if self.halted.is_none() { self.wake(None) } else { Ok(()) }
   }
 
   /// Tell a setting, or lay the task that changes it.

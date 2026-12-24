@@ -72,7 +72,7 @@
 //!
 //! What a person says or asks goes to the agent of the line, which is where he stands, unless it begins with a name, as `@kits are the tests red?`. Then it
 //! goes to the living agent `kits`, without the name, else to the person of that name, or to everybody as `@people`, as `for` does. An agent which has ended
-//! is refused, and so are two readers in front, as `@kits @window`. All else stays whole where the line says: `@src/a.rs`, a name that nobody has, one with
+//! lives again by what a person says to it, with all that it knew and nothing of what ran. A question or a command to it is refused, and so are two readers in front, as `@kits @window`. All else stays whole where the line says: `@src/a.rs`, a name that nobody has, one with
 //! nothing behind it or in the middle, and the words of an agent, which names its reader itself. A line that comes again goes to the agent that holds its
 //! key, whoever began or ended since. One that was deleted took his log along, so a line of his that comes again counts as new.
 //!
