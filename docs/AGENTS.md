@@ -17,24 +17,23 @@ The expert `product` owns this folder. Load the skill `stories` before you chang
 
 ## Play it as a person works
 
-- **With his settings and a real model**: clone the repository into `$FURB_EYES/NAME/room`, take its remote away, and copy the `furb.toml` of his session to `$FURB_EYES/NAME/home`, with the kit `learn` off, since it writes into his real `~/.agents`. `xtask/check/eye.py up NAME 200x57` opens it, and each `xtask/check/eye.py NAME STEP...` is one act of his. It asks his accounts, so one such session at a time. `down` takes the bed with its `room`: take out first what the agent made there, as patches.
-- **On a long session**: `xtask/check/eye.py bed NAME SESSION ROOM` holds a real one still, to look at and to press on. Wait for `more is on its way` to go. One with some hundred agents takes many minutes on a busy machine, and `du` over a session more than one.
-- **On the session that is open now**: `uv run -q --no-project xtask/check/tour.py FOLDER out=PLACE [PART]...` opens one more window on it in three seconds, needs no copy, and holds back all that acts. Name the part that you changed: the whole takes two minutes. A fault of a busy session, such as a list that agents fill, shows in no session that a check makes.
-- After the laws, a bare agent who knows of no fault judges the images of the tour: what would somebody complain of who works here all day? In two minutes one named ten faults, eight of which no law sees.
-- A list can come in two pieces, the names of agents first and the files a second later. So judge what stands at once and what stands after it, or a law says that nothing is there.
-- `FURB_ROOT` and `FURB_BIN` at `target/ready` play what landed, and nothing half written.
-- **A fault that you see becomes a flow that fails**, `xtask/check/flows/NAME.toml`, and lands with its line before the repair: the watch then says when it holds. Play it outside of the tree first: `uv run -q --no-project xtask/check/eye.py flow PATH.toml out=FOLDER`. It presses what he reads, never the second place of a word, and expects no space after the last word of a row. An `until=` also finds its words in the program on the screen, before that ran: a script writes them in two parts, as `say("Two " + "doors")`. A control held for hours on a session whose script had stopped at its first line, so look once at the image of each stand-in. A flow keeps each kit off that has a program which reaches outside, as `staged` in `xtask/check/eye.py` says: a flow that needs one is red and proves nothing, and a kit that gets such a program turns green flows red. After he went back, its stand-in answers from `history`.
-- A run through the socket says nothing of the window: what a person types or presses has a flow too.
+`eye.py` and `tour.py` stand in `xtask/check` and run by `uv run -q --no-project`. With no words they say theirs.
+
+- **With his settings and a real model**: clone the repository into `$FURB_EYES/NAME/room`, take its remote away, and copy the `furb.toml` of his session to `$FURB_EYES/NAME/home`, with the kit `learn` off, since it writes into his real `~/.agents`. `eye.py up NAME 200x57` opens it. One at a time, since it asks his accounts. `down` takes the `room` too: take out first what the agent made there.
+- **On the session that is open now**: `eye.py live` looks at it, and `tour.py FOLDER out=PLACE [PART]...` goes through each sign, command, key and view and holds back all that acts. A fault of a busy session shows in no session that a check makes. After a change of a list play `cargo xtask check tour`, since the tour reads the signs that the window draws. Look at an image before you send it.
+- After the laws a bare agent judges the images of the tour: what would somebody complain of who works here all day? Of ten faults that one named, no law sees eight.
+- `FURB_ROOT` and `FURB_BIN` at a copy of `target/ready` play what landed. Without the copy a landing takes that build away.
+- **A fault that you see becomes a flow that fails**, `xtask/check/flows/NAME.toml`, and lands with its line before the repair. Play it outside of the tree first: `eye.py flow PATH.toml out=FOLDER`. A press goes to the first place of its words, so name the neighbor too, as `press=Python +⌃R`. An `until=` also finds its words in the program on the screen: a script writes them in two parts, as `say("Two " + "doors")`. Look once at the image of each stand-in: a control held for hours on a script that had stopped at its first line. A flow keeps off each kit whose program reaches outside, so one that needs such a kit proves nothing.
+- What a person types or presses has a flow too: a run through the socket says nothing of the window.
 - Play a question to furb twice, while it thinks and while it writes.
 
 ## Take in much at once
 
 - The best model reads what a person said, and whole. A cheaper one left out half of the points and said nothing of it.
 - Before you call a line right, search his other words for one that says the opposite.
-- Each point has a name of its own. Code compares the rows of a reader with his input: none left out, no empty field, each quoted phrase found. It checks finished batches again with each new one, since others move texts.
-- **A point has its place once code finds its line in a text that landed**, and not when it was judged or sent.
-- A second reader is a model of another maker and sees no first verdict. Plant wrong places, one in fifteen, and count those that he names. He is too strict, and who wrote the place excuses it, so a third one judges his findings against the words of the person. Say before the first round what ends the reading.
-- One line, one claim. A run goes into the list first and is played after it. Who seeks the run of a line finds the faults of the product.
+- Code compares the rows of a reader with his input: none left out, no empty field, each quoted phrase found. **A point has its place once code finds its line in a text that landed.**
+- A second reader is a model of another maker and sees no first verdict. Plant wrong places, one in fifteen, and count those that he names. A third one judges what he finds. Say before the first round what ends the reading.
+- One line, one claim. Who seeks the run of a line finds the faults of the product.
 
 ## Where furb goes
 
