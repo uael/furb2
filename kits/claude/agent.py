@@ -32,6 +32,8 @@ async def claude_accounts(name="", token="", free="", key=""):
   now = {"order": settings.get("order"), "accounts": own}
   new = {"order": "list", "accounts": first + [one for one in own if one["name"] != name]} if name else now
   said = await bash(_runs("accounts", *filter(None, [name])), _json.dumps({**settings, **new}))
+  if name and not token and not key: first = [one for one in _own() if one["name"] == name] or first
+  if name: now["accounts"], new["accounts"] = _own(), first + [one for one in _own() if one["name"] != name]  # as they are now, since another session can have changed them meanwhile
   if changed := [k for k in new if new[k] != now[k]]:
     for k in changed: await config(f"kits.claude.{k}", new[k])  # _other hears of it
   elif name: _returns()  # what waits for a limit looks each second whether it is gone
@@ -57,9 +59,12 @@ async def claude_login(name="", code=""):
   said = await signs
   last = (said.strip().split("\n") or [""])[-1]
   if said.code: raise Refused(f"{'Claude' if name == 'login' else name} is not signed in: {last}")
-  new = [mine if one is known else one for one in own] if known else [mine, *own]
+  own = _own()  # as they are now, since he had minutes to change them
+  now = next((one for one in own if one["name"] == name), None)
+  mine = {**{k: v for k, v in (now or {}).items() if k not in _BY}, **({"folder": mine["folder"]} if "folder" in mine else {}), "name": name}
+  new = [mine if one is now else one for one in own] if now else [mine, *own]
   if new != own:
-    if not known: await config("kits.claude.order", "list")
+    if not now: await config("kits.claude.order", "list")
     await config("kits.claude.accounts", new)  # _other hears of it
   elif re.match(_CLAUDE, me.model): _again()
   _back()

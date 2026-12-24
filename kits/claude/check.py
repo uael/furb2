@@ -27,6 +27,8 @@ PLANTS = [
   ("a file of a key is read as a variable", '"file" if re.search', '"env" if re.search'),
   ("a new account replaces the others", "[mine, *own]", "[mine]"),
   ("an account keeps its old token", 'known if known and not _BY & {*known}', "known if known"),
+  ("the accounts of before the page come back", "  own = _own()  # as they", "  # as they"),
+  ("the day of a free reset goes with the token", "if k not in _BY}, **(", "if False}, **("),
   ("a code goes to nobody", "if not waits: raise", "if False: raise"),
   ("the model that a person took is taken away again", "if n is None or me.model != gone[-1][2]", "if n is None"),
 ]
@@ -131,12 +133,13 @@ def signs(texts, Walk):
   if w.all("ask") or len(w.all("reply")) != 1: return f"once somebody signed in elsewhere there are open {w.open}"
   w = out("a is shut by Claude: Your account is on hold"); [(looks, _)] = w.all("bash"); w.give(looks, [0, ""])
   if w.all("ask") or len(w.all("reply")) != 1: return f"once an account that was shut is tried again there are open {w.open}"
-  def says(line, account, *changes, code=0):
+  def says(line, account, *changes, code=0, since=None):
     w = out(); w.command(line)
     [_, (name, (run, stdin, *_))] = w.all("bash")
     if f"/claude.py sign_in {account['name']} " not in run or json.loads(stdin)["account"] != account: return f"{line} runs {run} on {stdin}"
     w.command("/claude_login code=x#y"); [*_, (given, (_, stdin, *_))] = w.all("bash"); w.give(given, [0, ""])
     if stdin != "x#y": return f"the code goes out as {stdin}"
+    if since: w.step("kit", "claude", texts["claude"], {"folder": "/k", "command": ["claude"], "order": "reset", "accounts": since})
     w.give(name, [code, "https://x\n" + ("the code is wrong" if code else "b is signed in")]); made = []
     while w.all("config"): (one, words), *_ = w.all("config"); made.append(words[:2]); w.give(one, "it was changed")
     if made != [*changes]: return f"{line} changes {made}"
@@ -144,6 +147,9 @@ def signs(texts, Walk):
   moved = {"name": "a", "folder": "~/.claude-a"}
   if bad := says("/claude_login b", b) or says("/claude_login b", b, code=1) or says("/claude_login", b) or says("/claude_login a", moved, ["kits.claude.accounts", [moved, b]]): return bad
   if bad := says("/claude_login c", {"name": "c", "folder": "~/.claude-c"}, ["kits.claude.order", "list"], ["kits.claude.accounts", [{"name": "c", "folder": "~/.claude-c"}, a, b]]): return bad
+  c, d = {"name": "c", "folder": "~/.claude-c"}, {"name": "d", "folder": "d"}
+  if bad := says("/claude_login c", c, ["kits.claude.order", "list"], ["kits.claude.accounts", [c, d, a, {**b, "free": "2026-12-31"}]], since=[d, a, {**b, "free": "2026-12-31"}]): return bad
+  if bad := says("/claude_login a", moved, ["kits.claude.accounts", [{**moved, "free": "2026-12-31"}, b]], since=[{**a, "free": "2026-12-31"}, b]): return bad
   w = out(); w.command("/claude_login code=x")
   if len(w.all("bash")) != 1 or "no sign-in is waiting" not in str(w.furb.inbox): return f"a code with no sign-in gives {w.open} and {w.furb.inbox}"
 
