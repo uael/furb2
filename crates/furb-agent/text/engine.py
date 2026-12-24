@@ -226,7 +226,7 @@ def _wake(p):
     if a.heard: continue
     p.unread, p.now = True, p.now or a.ask is not p.on
     got = a.exception() or a.result()
-    told = (shorten(str(*a.what[1][2:3]), 400) + "\n" if a.what[0] == "ask" else "") + (f"{got.path} is done" if type(got) is Text else str(got))
+    told = (shorten(str(*a.what[1][2:3]), 400) + "\n" if a.what[0] == "ask" else "") + (f"{got.path} is done" if type(got) is Text else f"{got.path}\n{got}" if type(got) is Out else str(got))
     if a.exception() or not a.show: to_inbox(a.id, told, 9000, a.row)
     if p.who: a.space.run(send, "say", p.who, p.id, shorten(f"{a.id}: {told}".strip()))
 
@@ -707,7 +707,7 @@ def _definitions(rows, names):
       if depth(rows[m]) < depth(row) + (rows[m].lstrip()[0] not in ")]}"): break
       last = m
     found |= {*range(first + 1, last + 2)}
-  return found
+  return found or {*range(1, 41 * (not names))}  # a small script with none has a shape too: "0 of 8 lines" cost a model one more reply
 
 def cancel_deadlocked():
   """Stop each program that nothing can wake, and give them. The kernel asks until none is left, since one can wait again as it stops."""

@@ -391,7 +391,7 @@ held = [
   { law = "A stop that comes before its job has a folder holds.", case = "xtask/check/breaks.py stop", at = "crates/furb-session", line = 'Done::Laid { call, got: Ok(()), work } if !self.log.stopped(&call)?', instead = 'Done::Laid { call, got: Ok(()), work } if !self.log.stopped(&call)? || true' },
   { law = "The end of a question reaches a client behind each row that led to it, also one that is far behind.", case = "xtask/check/breaks.py lastword", at = "crates/furb-session", line = 'is_none_or(|place| *place >= row)', instead = 'is_none_or(|place| *place >= row || true)' },
   { law = "Writes of one file take turns, also under two names.", case = "xtask/check/breaks.py history" },
-  { law = "A message to an ask that closes wakes the room.", case = "xtask/check/orders.py a message to an ask that closes wakes nobody" },
+  { law = "A message to an ask that closes is read in the one talk.", case = "xtask/check/orders.py a message to an ask that ends" },
   { law = "What a person sends while an agent goes back is heard there, and not left with what it went back from.", case = "kits/rewind/check.py he sends the next message as he goes back", once = "The way back waited for a look at the files before it began, and 5 of 7 messages that were sent in those seconds were never answered." },
   { law = "An agent that comes to rest while its files go back does not take that for the change of another hand.", case = "kits/rewind/check.py a rest comes while the files go back" },
   { law = "Agents that commit in one folder at once wait for each other.", case = "kits/git/check.py a commit fails while another git holds the index" },

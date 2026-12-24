@@ -178,7 +178,7 @@ PLANTS = [
   ("what a gather still waited for never comes", "    if not c.done(): c.add_done_callback(", "    if False: c.add_done_callback("),
   ("a function that raised gives what it never returned", "  if isinstance(x, Call): return getattr(x.exception(), \"out\", None)", "  return Text('', 'none')"),
   ("the type of an ask is sent as Python prints it", "typed(answer_type), message", "repr(answer_type), message"),
-  ("a file that nobody awaits is told whole", "if type(got) is Text else str(got)", "if False else str(got)"),
+  ("a file that nobody awaits is told whole", "is done\" if type(got) is Text else", "is done\" if False else"),
   ("a call of a statement that raised runs all the same", "for a in began: a.cancel()", "for a in began: pass"),
   ("a call that began already is taken back", "if single and loop().row == row and (began", "if single and (began"),
   ("a call of a statement before it on the line is taken back", "if single and loop().row == row", "if loop().row == row"),
@@ -787,7 +787,8 @@ def loosened(texts, Walk):
   w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
   w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('waited')", 100]); w.undone(None)
   name = next(n for n, a in w.open.items() if a[0] == "bash"); w.give(name, [0, "its end"])
-  if not any(t == [name, "its end"] for t in w.furb.history + w.furb.inbox): return "the end of the command is told to nobody"
+  if not any(t == [name, "$ waited\nits end"] for t in w.furb.history + w.furb.inbox): return "the end of the command is told to nobody, or with no word of which command it was"
+PLANTS += [("which of several commands ended is not told", "f\"{got.path}\\n{got}\" if type(got) is Out else str(got)", "str(got)")]
 
 @own("a text that stays")
 def stays(texts, Walk):
