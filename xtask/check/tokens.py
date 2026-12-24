@@ -28,7 +28,7 @@ def agent(log, since):
   try:
     born = db.execute("select row from log where key = (select made from life)").fetchone()[0]
     engine = len((db.execute("select said from system").fetchone() or [""])[0])
-    ends = {int(key.removeprefix("done reply")): json.loads(said)[2] for key, said in db.execute("select key, said from entry where kind = 'done' and key glob 'done reply*'")}
+    ends = {int(key.removeprefix("done reply")): json.loads(said)[2] for key, said in db.execute("select key, said from entry where kind = 'done' and key glob 'done reply*' and at >= ?", (since - 86400,))}  # those of the day before too, for the reply before the first one
     past, before, programs, paid = [], None, {}, {}
     for row, at, said in db.execute("select row, at, said from entry where kind = 'reply' order by row"):
       _, _, model, same, turns, *_ = json.loads(said)
@@ -96,7 +96,7 @@ def main():
   days = float(sys.argv[1]) if len(sys.argv) > 1 else 1
   since = time.mktime((*time.localtime()[:3], 0, 0, 0, 0, 0, -1)) - (days - 1) * 86400
   those = [log for place in sorted((pathlib.Path.home() / ".furb/sessions").glob("*")) for log in logs(place) if max(one.stat().st_mtime for one in (log, log.with_name("log-wal")) if one.exists()) >= since]
-  with concurrent.futures.ProcessPoolExecutor(4) as pool: sums = total(pool.map(agent, sorted(those, key=lambda log: -log.stat().st_size), [since] * len(those)))
+  with concurrent.futures.ProcessPoolExecutor(12) as pool: sums = total(pool.map(agent, sorted(those, key=lambda log: -log.stat().st_size), [since] * len(those)))
   print(*told(sums), f"{len(those)} logs were read, {sums['count']['logs of an older furb']} of them from an older furb and left out, and the control is seen: the dollars of a planted log", sep="\n")
 
 if __name__ == "__main__": main()
