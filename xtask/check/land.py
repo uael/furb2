@@ -66,8 +66,7 @@ def tree(path):
   if not path.exists():
     must("git", "worktree", "add", "-q", "--detach", path, "main", at=ROOT)
     parts.cloned(ROOT / "target", path / "target")
-  ran("git", "merge", "--abort", at=path)
-  must("git", "checkout", "-q", "-f", "--detach", "main", at=path)  # a build can have written a file here, such as a lock that nobody landed
+  must("git", "checkout", "-q", "-f", "--detach", "main", at=path)  # a build can have written a file here, such as a lock that nobody landed, and a landing that was cut can have left a merge open: this ends both
 
 def taken(title, paths, draft=""):
   """A commit on main of now that holds these paths as they stand in the main folder and the files of a draft, and nothing else. It touches no file and no index there."""
@@ -154,6 +153,7 @@ HOLD, ALONG, REST = 300 if LANE == "text" else 600, 30, 240  # seconds that a la
 UNTIL = []
 CALLS = []  # each command that it started, by its seconds
 STEPS = [("", time.monotonic())]  # each step of this landing by the moment at which it ended
+BEGAN, MOVED = time.time_ns(), []  # when this command began, and what xtask/check/landed.py judges: main before and after, with the seconds of each landing in it from its command until main moved
 
 def step(name): STEPS.append((name, time.monotonic()))
 
@@ -161,7 +161,7 @@ def took():
   """Says what each step of a landing took and keeps it in .git/took, so the slowest one is known and not guessed."""
   each = [(name, round(at - before, 1)) for (_, before), (name, at) in zip(STEPS, STEPS[1:])]
   print("It took " + ", ".join(f"{name} {seconds:.0f} s" for name, seconds in each), flush=True)
-  with open(ROOT / ".git/took", "a") as note: note.write(json.dumps([round(time.time()), round(os.getloadavg()[0]), each, len(CALLS), sorted(CALLS, reverse=True)[:6]]) + "\n")
+  with open(ROOT / ".git/took", "a") as note: note.write(json.dumps([round(time.time()), round(os.getloadavg()[0]), each, len(CALLS), sorted(CALLS, reverse=True)[:6], MOVED]) + "\n")
 
 def holds(seconds, what="held the line"):
   """Lets this landing hold the line for so many seconds from now. Past them it ends with all that it began, and the next one goes on: 28 once stood for 37 minutes behind a look that had no bound."""
@@ -197,7 +197,7 @@ def waiting():
 def first(own, draft, lock):
   """Waits until this landing is the oldest and holds the lock, for its file in the line. One that waited longer takes it along, and then it ends here with what that one said."""
   LINE.mkdir(exist_ok=True)
-  me = LINE / f"{time.time_ns()}-{os.getpid()}.json"; done = me.with_suffix(".done")
+  me = LINE / f"{BEGAN}-{os.getpid()}.json"; done = me.with_suffix(".done")
   me.with_suffix(".new").write_text(json.dumps([own, bool(draft)])); me.with_suffix(".new").rename(me)
   atexit.register(lambda: (me.unlink(missing_ok=True), done.unlink(missing_ok=True)))
   while not done.exists():
@@ -215,11 +215,14 @@ def first(own, draft, lock):
 
 def added(own, draft, again=False, stands=lambda: None):
   """Puts a commit of taken() on the tree of the landings and gives its files. A SystemExit says why it cannot land, and then the tree stands as before. again: it was judged already, on a main that text alone has moved since. stands is called once its files stand there, before they are judged."""
-  before = must("git", "rev-parse", "HEAD")
+  before, on = must("git", "rev-parse", "HEAD", f"{own}^").split()
   try:
-    code, out = ran("git", "merge-tree", "--write-tree", "--name-only", "--no-messages", f"--merge-base={own}^", "HEAD", own)
-    if code: sys.exit(f"nothing moved: main changed the same lines while this waited, in {' '.join(out.split()[1:])}")
-    must("git", "checkout", "-q", "--detach", must("git", "commit-tree", out.strip(), "-p", "HEAD", "-m", must("git", "log", "-1", "--format=%B", own)))
+    new = own  # it was made on this very commit, as most are, so there is nothing to merge
+    if on != before:
+      code, out = ran("git", "merge-tree", "--write-tree", "--name-only", "--no-messages", f"--merge-base={on}", "HEAD", own)
+      if code: sys.exit(f"nothing moved: main changed the same lines while this waited, in {' '.join(out.split()[1:])}")
+      new = must("git", "commit-tree", out.strip(), "-p", "HEAD", "-m", must("git", "log", "-1", "--format=%B", own))
+    must("git", "checkout", "-q", "--detach", new)
     mine = differ("diff", "--name-only", "--no-renames", f"{own}^", own)
     stands()
     if draft: laid(mine)
@@ -287,7 +290,7 @@ def land(branches, own="", draft=""):
   went, early = [], []  # each landing that goes along: its file in the line, whether it is a draft, its files and its commit. And the look at the names of the first one, which begins beside sound()
   if own:
     went, alone = [(me, bool(draft), added(own, draft, stands=lambda: early.append(misnamed())), own)], must("git", "rev-parse", "HEAD")
-    if must("git", "rev-parse", "main^{tree}") == must("git", "rev-parse", "HEAD^{tree}"): return print("main holds it already")
+    if len({*must("git", "rev-parse", "main^{tree}", "HEAD^{tree}").split()}) == 1: return print("main holds it already")
     looks = time.monotonic()
     for one, commit, over in waiting():
       if one == me: continue
@@ -330,16 +333,16 @@ def land(branches, own="", draft=""):
           if one == me: raise
   if drafts := {name for _, over, files, _ in went if over for name in files}: laid(drafts, puts=True)
   mine = {name for _, _, files, _ in went for name in files}
-  before, now = must("git", "rev-parse", "main", at=ROOT), must("git", "rev-parse", "HEAD")
+  before, now = must("git", "rev-parse", "main", "HEAD").split()
   if mine: must("git", "reset", "-q", now, "--", *mine, at=ROOT)  # the files stand there already, and what came into them since stays open
   must("git", "merge", "-q", "--ff-only", now, at=ROOT)
+  step("main moves"); MOVED[:] = before[:9], now[:9], [round((time.time_ns() - int(one.stem.split("-")[0])) / 1e9, 1) for one, *_ in went] or [round((time.time_ns() - BEGAN) / 1e9, 1)]
   program = newest(ready, builds) if LANE == "text" else TREE / "target/release/furb"
   for tree_, branch in re.findall(r"(?m)^worktree (.*)\nHEAD .*\nbranch refs/heads/(.*)", must("git", "worktree", "list", "--porcelain", at=ROOT)):
     if branch in branches and ran("git", "merge", "-q", "--ff-only", "main", at=tree_)[0]: print(f"{tree_} keeps the main of before: commit there what is open, then git merge main")
   moves.close()
   tell(f"main is {must('git', 'log', '-1', '--format=%h %s', now, at=ROOT)}")
   if len(went) > 1: tell("landed together:\n" + must("git", "log", "--reverse", "--format=  %h %s", f"{before}..{now}", at=ROOT))
-  step("main moves")
   along = [one.with_suffix(f".by-{os.getpid()}") for one, *_ in went[1:]]
   for (one, *_), by in zip(went[1:], along):
     try: one.rename(by)

@@ -243,8 +243,8 @@ def turns(box, main, work, landing):
       for one in (main / "target/builds").iterdir():  # each is from long ago, since one that a landing can still try stays
         if one.stat().st_mtime > 10 ** 6: os.utime(one, (n, n) if one.name == "before" else (1000 + n, 1000 + n))
       if not n: first = (main / "target/ready").resolve()
-      if n == 1:  # that one, once nobody reads it as target/ready, runs as a real program does: the system runs a script as its shell. It has another name, as in xtask/check/eye.py
-        (first / "furb").unlink(); shutil.copy(os.path.realpath(sys.executable), first / "furb"); os.link(first / "furb", box / "own")
+      if n == 1:  # that one, once nobody reads it as target/ready, runs as a real program does: the system runs a script as its shell. It has another name, as in xtask/check/eye.py. A program of its own copies it: a play beside this one that forks meanwhile would hold the copy open, and Linux then starts none of it
+        (first / "furb").unlink(); subprocess.run(["cp", os.path.realpath(sys.executable), first / "furb"], check=True); os.link(first / "furb", box / "own")
         runs = subprocess.Popen(["furb", "-c", "import time; time.sleep(300)"], executable=box / "own", env={**os.environ, "PYTHONHOME": sys.base_prefix}, start_new_session=True)
       if n == 1: rests = (main / "target/ready").resolve(); note = box / "home/sessions/a/build.json"; note.parent.mkdir(parents=True); note.write_text(json.dumps({"root": str(rests)}))
       if n == 2: reads = (main / "target/ready").resolve(); link = box / "home/sessions/b/.build"; link.parent.mkdir(parents=True); link.symlink_to(reads)
