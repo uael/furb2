@@ -328,7 +328,6 @@ def land(branches, own="", draft=""):
   if mine: must("git", "reset", "-q", must("git", "rev-parse", "HEAD"), "--", *mine, at=ROOT)  # the files stand there already, and what came into them since stays open
   before, now = must("git", "rev-parse", "main", at=ROOT), must("git", "rev-parse", "HEAD")
   program = newest(ready, builds) if LANE == "text" else TREE / "target/release/furb"
-  at = placed(program, builds) if program else None
   must("git", "merge", "-q", "--ff-only", now, at=ROOT)
   for tree_, branch in re.findall(r"(?m)^worktree (.*)\nHEAD .*\nbranch refs/heads/(.*)", must("git", "worktree", "list", "--porcelain", at=ROOT)):
     if branch in branches and ran("git", "merge", "-q", "--ff-only", "main", at=tree_)[0]: print(f"{tree_} keeps the main of before: commit there what is open, then git merge main")
@@ -341,6 +340,8 @@ def land(branches, own="", draft=""):
     try: one.rename(by)
     except FileNotFoundError: pass  # its author ended it
   if own: me.unlink(missing_ok=True)
+  at = placed(program, builds) if program else None  # after main, which waits for no copy of files: a landing that ends here is tried again by the next one, as one that was cut in its trial
+  step("placed")
   holds(REST, "was tried, with main moved already,"); lock.close()  # the next one goes on: from here on this one touches no file of TREE
   looks = looked(at, ready) if at else None
   code, out = ran("git", "push", "-q", "origin", "main", at=ROOT)

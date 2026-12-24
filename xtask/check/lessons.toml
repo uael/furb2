@@ -512,7 +512,7 @@ cause = "The check was right and ran after the landing, or on each branch and ne
 once = "A desktop build that broke on main for days, two branches that were each green and red together."
 held = [
   { law = "Each agent in use tries the texts of a build before that build serves its session, and one that refuses them is named.", case = "xtask/check/breaks.py fits", at = "crates/furb-session", line = "Ok(broke.is_none())", instead = "Ok(broke.is_none() || true)" },
-  { law = "main moves only to a merge that was built as a whole.", at = "xtask/check/land.py", line = 'must("git", "merge", "-q", "--ff-only", must("git", "rev-parse", "HEAD"), at=ROOT)' },
+  { law = "main moves only to a merge that was built as a whole.", at = "xtask/check/land.py", line = 'must("git", "merge", "-q", "--ff-only", now, at=ROOT)' },
   { law = "A program that landed reads the texts of its own commit, whatever stands open in a tree.", case = "xtask/check/placed.py the texts come from the folder in which others write" },
   { law = "A landing takes no build away whose texts an open session reads.", case = "xtask/check/placed.py the texts that a session reads are taken away" },
   { law = "Others get a build only once its daemon, its window and an answer came, and the landing names the owner of one that fails.", case = "xtask/check/placed.py a build that does not live is given to all" },
