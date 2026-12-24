@@ -10,6 +10,7 @@ steps = [
   "gone=/bash",
   "keys=git",
   "until=/changes +Review and comment on the changes +git[\\s\\S]*/commit .* git[\\s\\S]*/pull_request .* git",
+  "gone=/threads|/comment ",
   "keys=:commit",
   "until=/git:commit +Commit these paths",
   "gone=/git:changes",

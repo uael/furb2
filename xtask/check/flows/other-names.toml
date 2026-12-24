@@ -1,4 +1,4 @@
-goal = "The name of a command elsewhere offers the one that does it here."
+goal = "The name of a command elsewhere, or the one that it had before, offers the one that does it here."
 model = "said = [t for w, t in history if w[0] == \"@\"]\nsay(f\"Heard {len(said)}: {said[-1]}\")"
 steps = [
   "type=/usage",
@@ -8,4 +8,8 @@ steps = [
   "type=/status",
   "wait=1",
   "until=/status(.*\\n)*.*recap|recap(.*\\n)*.*/status",
+  "keys=<ctrl+a><ctrl+k>",
+  "type=/threads",
+  "until=/pr_threads .*/threads",
+  "gone=is its name now",
 ]

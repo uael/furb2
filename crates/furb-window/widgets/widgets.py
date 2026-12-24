@@ -1266,11 +1266,15 @@ known_as("allow", "permissions")
 known_as("help", "hotkeys", "keybindings")
 known_as("kit", "kits", "plugin", "plugins")
 
+def older_names():
+  """The names that commands had before, each with that of today. They are found as those of other programs are, and stand in no list."""
+  return {c["name"]: c["now"] for c in me.commands.get(view.agent, []) if c.get("now")}
+
 @once
 def usage():
   """Each command by its name, as its words, what it does, its kit and its label: the three used last, then those of furb and of this window, then those of each kit. A label is empty at what is for agents. One whose kit does not say for whom it is has what it does as its label."""
   brief = lambda said: said.split("\n")[0].split(". ")[0].rstrip(".").replace("your next reply", "the next reply")
-  of = {c["name"]: (c["words"], brief(c["about"]), c.get("kit") or "furb", c.get("label", brief(c["about"]))) for c in me.commands.get(view.agent, [])}
+  of = {c["name"]: (c["words"], brief(c["about"]), c.get("kit") or "furb", c.get("label", brief(c["about"]))) for c in me.commands.get(view.agent, []) if not c.get("now")}
   for n, f in sorts("command").items():
     about, given = brief(inspect.getdoc(f) or ""), of.get(n)
     means = {w["name"]: w["of"] for w in (given or [[]])[0] if w.get("of")} | getattr(f, "words", {})
@@ -1283,9 +1287,10 @@ def signed_names(so):
   return [(g[0], g[1], what) for sign, what in signed() for g in call("complete", sorts("complete")[sign], so) or []]
 
 def command_of(name):
-  """The command that a name stands for, also with its kit in front as git:commit, or none."""
+  """The command that a name stands for, also with its kit in front as git:commit or by an older name, or none."""
   (kit, _, plain), every = name.rpartition(":"), usage()
-  return every.get(name) or next((c for n, c in every.items() if n == plain and c[2] == kit), None)
+  if plain not in every: plain = older_names().get(plain, plain)
+  return every.get(name) or next((c for n, c in every.items() if n == plain and kit in ("", c[2])), None)
 
 def wording(n):
   """A command in plain words."""
@@ -1300,9 +1305,9 @@ def commands(so):
   kit, colon, name = low.rpartition(":")
   if colon: return sorted([[f"{of}:{n.rpartition(':')[2]}", label or about, ""] for n, (_, about, of, label) in every.items() if of.lower() == kit and name in n.rpartition(":")[2].lower()], key=lambda g: not g[0].lower().startswith(low))
   def rank(n, of, label): return 0 if n.lower().startswith(low) else 1 if of.lower().startswith(low) else 2 if low in n.lower() else 3 if low in label.lower() else None
-  same = {}  # by the names of other programs too: the one that he types stands at the right of the row
-  for word, f in sorts("as").items():
-    if word.startswith(low) and (f() not in same or word == low): same[f()] = word
+  same = {}  # by the names of other programs and by older ones too: the one that he types stands at the right of the row
+  for word, n in ({word: f() for word, f in sorts("as").items()} | older_names()).items():
+    if word.startswith(low) and (n not in same or word == low): same[n] = word
   got = [(fit, not label, [n, label or about, of]) for n, (_, about, of, label) in every.items() if (fit := rank(n, of, label)) is not None and (fit < 1 or n not in same)]
   got += [(0.5 if same[n] == low else 2.5, not label, [n, label or about, f"/{same[n]}"]) for n, (_, about, _, label) in every.items() if n in same and not n.lower().startswith(low)]
   got += [(fit, False, [n, about, what.removesuffix("s")]) for n, about, what in signed_names(low) if n not in every and (fit := rank(n, "", about)) is not None and (fit < 3 or len(low) > 2)]
