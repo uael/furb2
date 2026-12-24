@@ -44,6 +44,8 @@ $eye a.py 'keys=go<enter>' 'until=It is done' count=1 png=now.png
 
 `a.py` holds the programs that answer in place of a model, with `---` between two replies. The next one runs only when the one before printed something after its last `say()`: one that ends with `say()` rests, and `until=` then waits a minute for words that never come. In its place, `$eye words NAME a.py` keeps a window open, and `$eye bed NAME SESSION ROOM` opens a copy of a real session: then `$eye NAME STEP...` goes on from where it stands. `down NAME` takes the copy away too, so open it anew by `bed`, some 5 minutes for a long session. A tree older than the furb of `target/ready` opens no window: merge main into it first.
 
+`$eye live NAME SESSION ROOM 66x55` opens one more window on a session that goes on now, with your widgets, in seconds: look there at a change before you say that it is right, since a copy has no agent at work. It has a draft and a view of its own, and refuses each step that would reach an agent or a person.
+
 | You ask | You write |
 |---|---|
 | How does it look? | `png=O.png`, and `zoom=24 area=0,30,120,40 png=O.png` for a part at double size: its left, top, right and bottom cell |

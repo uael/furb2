@@ -9,6 +9,8 @@ WHO is one of
   NAME               a window that stays open, so its state stays too. These open and end one:
       words NAME a.py [120x40]          a new session with such a file, or with words:asks
       bed NAME SESSION ROOM [120x40]    a copy of a real session (a folder of $FURB_HOME/sessions) and of the folder that it worked in, to look at: nothing in it runs or answers
+      live NAME SESSION ROOM [66x55]    one more window on that session itself, as it goes on at this moment, with the widgets of FURB_ROOT. It opens in seconds. What is typed, folded and
+                                        opened there stays there, so the steps that would reach an agent or a person are refused: enter, ctrl+c, ctrl+d, two esc, and a press that stops, answers or goes on
       up NAME, down NAME                opens it again after a fault, and ends it with its daemon. One that nobody asked for 20 minutes ends by itself, and the next step opens it again for three hours
 
 Beyond one window, each with a new one for each try, three at once:
@@ -196,14 +198,19 @@ class Hand:
       while (none := self.w.frames() == frames and self.rows() == self.left) and time.time() < new + 1.5: self.w.read(0.02)
       self.told.append("the save changed nothing on the screen in 1.5 s" if none else "the save shows")
       self.rest()
+  def spares(self, what, press=False):
+    """In a window on a session at work nothing that a person did not mean reaches its agents."""
+    if not getattr(self.w, "live", False): return
+    if re.search(r"\b(stop|go on|allow|yes|no|send|try again)\b" if press else r"<(enter|ctrl\+[cd])>|\\r|(<esc>.*){2}", what): raise ValueError(f"{what!r} could reach the agents of a session at work: play it on a bed")
   def do_keys(self, what):
+    self.spares(what)
     for down, up in typed(what, self.kitty()):
       self.w.type(down)
       if up: self.w.rest(0.03); self.w.type(up)
   def do_type(self, what):
     for sign in what: self.w.type(sign); self.w.rest(0.03)
   def do_paste(self, what): self.w.type("\x1b[200~" + what.replace("\\n", "\r") + "\x1b[201~")
-  def do_press(self, what): self.press(*self.place(what))
+  def do_press(self, what): self.spares(what, True); self.press(*self.place(what))
   def do_double(self, what): self.press(*self.place(what), times=2)
   def do_second(self, what): self.press(*self.place(what), button=2)
   def do_hover(self, what): self.point(*self.place(what)); self.w.rest(0.45)  # a tip comes after a rest
@@ -466,13 +473,22 @@ def make(bed, session, room):
     old, new = sqlite3.connect(f"file:{part / 'log'}?mode=ro", uri=True), sqlite3.connect(own / part.name / "log")
     old.backup(new); new.close(); old.close()
 
+def attends(bed, session, room):
+  """The folder of a window on a real session. A wall keeps it from the logs, so when the daemon ends this window can never begin the next one, on the texts of a tree that is tried."""
+  session, room = pathlib.Path(session).expanduser(), pathlib.Path(room).expanduser().resolve()
+  if not (session / "main/log").exists(): sys.exit(f"{session} holds no log of its agent main, so it is no session that this furb reads")
+  if subprocess.run(["pgrep", "-f", f"serve {room}"], stdout=subprocess.DEVNULL).returncode: sys.exit(f"nothing serves {room} now")
+  windows(); bed.mkdir(parents=True); (bed / "room").symlink_to(room); (bed / "live").touch()
+  wall = f'(version 1)(allow default)(deny file-write* (regex #"^{re.escape(str(session.resolve()))}/[^/]+/(log|pages|jobs)"))'
+  (bed / "furb").write_text(f"#!/bin/sh\nunset FURB_HOME\nexec /usr/bin/sandbox-exec -p '{wall}' {os.environ['FURB_BIN']} --agent main\n"); (bed / "furb").chmod(0o755)  # opened on an agent it has a draft and a view of its own, which his next window never takes over
+
 def ends(bed): subprocess.run(["pkill", "-KILL", "-f", f"serve {bed}/room"])
 
 def serve(name, size):
   """Keep the window of a bed open, and play the steps of each call."""
   window, bed, door, os.environ["FURB_OPENED"] = windows(), BEDS / name, BEDS / f"{name}.sock", f"{BEDS}/bin/opened.{os.getpid()}"
   w, ear = window.Window(bed, *map(int, size.split("x"))), socket.socket(socket.AF_UNIX)
-  hand = Hand(w)
+  hand, w.live = Hand(w), (bed / "live").exists()
   w.until(r"(?m)^ *┃.* to \S", 60)  # the foot shows other keys while a draft or a question stands there
   ear.bind(str(door)); ear.listen(); ear.settimeout(0)
   signal.signal(signal.SIGTERM, lambda *_: sys.exit())
@@ -537,6 +553,9 @@ def main(who, *rest):
   rest = [re.sub(r"^(png|sheet|diff|film|map|panels)=(?!1$)(.+)", lambda m: f"{m[1]}={pathlib.Path(m[2]).expanduser().resolve()}", one) for one in rest]
   bed = BEDS / (rest[0] if rest else who)
   match who:
+    case "live":
+      if bed.exists(): sys.exit(f"{bed} stands already: eye.py down {rest[0]}")
+      attends(bed, *rest[1:3]); up(rest[0], *(rest[3:] or ["66x55"]))
     case "words" | "bed":
       if bed.exists(): sys.exit(f"{bed} stands already: eye.py down {rest[0]}")
       if who == "bed": make(bed, *rest[1:3])
