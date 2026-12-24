@@ -463,7 +463,7 @@ def effort(w):
   w.rest(); w.press(*w.find("(?<=script  )high"))
   w.until("┃ /effort"); w.until("high +in use"); w.until("default +chosen by script")
   w.type("huge\r"); w.until("script takes no effort huge. It takes low, high, or default")
-  w.type("\x15/effort default\r"); w.until(r"to main +script(?! +high)")
+  w.type("\x15/effort default\r"); w.until(r"to main +script +default effort"); w.press(*w.find("default effort")); w.until("┃ /effort")
 
 def paused(w):
   """A paused agent stands as paused beside its name, with why and one press that lets it go on, and never as a question above the input. What he says to it ends the pause."""

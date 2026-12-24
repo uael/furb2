@@ -1346,6 +1346,7 @@ def steers(agent, person):
   one, here = agents.get(agent, {}), agent == view.agent and not person
   model, level = leveled(one.get("model") or "")
   said = [("to ", "dim", "key type @"), (person or agent, "dim" if here else "bold accent", "key type @")]
+  level = level or "default effort" * bool(ready(model).get("efforts"))  # it stands there before he chose one, or nobody finds where that is done
   if not person: said += [("   ", ""), (model or "no model" * me.known, "", *["model"] * here), ("  " if level else "", ""), (level, "dim", *["effort"] * here)]
   return said
 
