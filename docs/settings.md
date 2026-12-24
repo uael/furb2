@@ -48,7 +48,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | [openai](#openai) | Any model of OpenRouter with your key there, each model that Ollama, LM Studio or llama.cpp has on this machine, and those of each other service that speaks as OpenAI does. Of Groq, Mistral, Gemini and some twenty more a key in the environment is enough. | on |
 | [patience](#patience) | Asks an agent that waits long on what runs whether that is right, so that no work stands still in silence. | on |
 | plan | By ctrl+t or /plan the agent that you talk to only thinks and answers: no file changes and no command runs until you take it back. | on |
-| projects | The side lists your sessions under their projects, with the branch and the state of each. A right click archives, renames, groups or stops one, or keeps it at the top. | on |
+| projects | The side lists your sessions under their projects, with the branch and the state of each. A right click on a session or an agent renames, groups, pauses or stops it, or keeps it at the top. | on |
 | rewind | Rewinds an agent to before a message, with the files as they were, or starts a copy from there. | on |
 | [rex](#rex) | Panes of Rex, the terminal: ctrl+o opens an agent beside your window, and agents open a server, an editor or a diff that you see and type in. | off |
 | schedule | Begins work at a time, once or again and again: each weekday at 9, every 20 minutes, or in an hour. | on |
