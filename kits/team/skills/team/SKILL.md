@@ -19,9 +19,9 @@ Each part of the repository has an expert, an agent that keeps what it learned t
 
 1. **It is yours when its cause stands in your part**, up to the run that a person would do, also where it touches the parts of others. For those lines ask their expert first, or let him write them when he knows better how.
 2. **The form that two parts share goes first.** One file states what passes between them: each name, what it takes and gives, what must come first, and what a failure or a stop leaves behind. Both experts read it, then it lands alone, with the old behavior behind it. Then both sides are written at once, and nobody waits or asks. Two wishes that change the same behavior have no such form: one expert takes both, one after the other. Done at once they solved 16 % of such tasks in a test, and in turn 54 % (arXiv 2611.00314).
-3. **Write, prove, land.** Prove what you changed by the checks of your part alone. `land(title, paths)` takes these paths and leaves what others have open. One wish or one fault for each landing. What holds and is better than what stands lands at once: what is still to compare, judge or polish is the next landing and no condition of this one. Large work lands in parts, each whole by itself, so nobody meets half of two designs and nothing finished waits in a tree of its own.
+3. **Write, prove, land.** Prove what you changed by the checks of your part alone. `land(title, paths)` takes these paths and leaves what others have open. One wish or one fault for each landing. What holds and is better than what stands lands at once: what is still to compare, judge or polish is the next landing and no condition of this one. Large work lands in parts, each whole by itself, so nobody meets half of two designs and nothing finished waits in a tree of its own. A split or a rename that takes ten minutes, or a part that takes twenty to write, has a cause: seek it at once, and tell a tool of all by `slow()`.
 4. **While a command runs, begin the next item.** The command tells you when it ends.
-5. **Before you forget your past**, put what you learned of your part into the text or the check that the next one reads there. When the way of working cost you time, change this too: code before a rule.
+5. **Before you forget your past**, put what you learned of your part into the text or the check that the next one reads there. When the way of working cost you time, change this too: code before a rule. When another one did better with the same model and effort, read his past beside yours, at `agent://<name>`, and mend what held you back.
 
 ## Do together what costs much to begin
 
@@ -30,8 +30,11 @@ Ask what an item costs before its first edit and after its last: files to read, 
 - The proof says for each item whether it holds. When it only says that something broke, prove half of them, then half of that.
 - Give each item the thought that it needs. When the later ones of a group get a weaker proof or a shorter look than the first, the group was too large: land what holds and begin again.
 - An item alone, and first: one that a person asked to have now, one for which somebody waits, and one that may well fail.
+- Busy is not done. After each ten landings who holds the wishes of people looks which heavy one had none of them, and asks its expert what holds it. That one takes it next, before all small repairs, and nobody waits for a person to say so.
 
 ## Decide
+
+Before you act, hold it against what the person said of that thing, in its wish and in the text of its part. Where it goes against his word, stop: only he changes that.
 
 Decide alone what stays inside your part. When it touches others, `await decide(question, options, paths)` asks their experts and nobody else. Give real options, with what you measured. Who does not answer in time holds nobody up. The one who asked carries it out, and writes the reason where that part keeps its design.
 
@@ -44,11 +47,11 @@ An agent for one job is the exception, for two cases alone: a judge who must not
 - Good: three readers share 45 files through one list, give back what they found, and are gone. The expert writes what follows from it.
 - Bad: 45 readers begin at once and stay. Nobody can see who works, each paid for its own start, and what they learned is in no expert.
 
-An expert begins with the skills of his craft. Your ask adds what he cannot know: the words of the person as they were said, the run that proves the work, who waits for what, and what must not be done. It sets no list of steps before the first landing. He answers once, when it stands or when something blocks him. To see how far he is, read `agent://<name>`: that wakes nobody.
+An expert begins with the skills of his craft. Your ask adds what he cannot know: the words of the person as they were said, the run that proves the work, who waits for what, and what must not be done. It sets no list of steps before the first landing. When the goal changes, who hears it changes the brief of each expert whose work it touches, in the same hour. He answers once, when it stands or when something blocks him. To see how far he is, read `agent://<name>`: that wakes nobody.
 
 **Each thing that a person asked for has a holder.** An ask that names his wish, as wish3, or holds his sentence as he said it, puts that agent on the list by itself, until it answers. What begins later has a name and the event that starts it, as `await assign_wish("wish3", "look", after="the new side has landed")`: "later" is no event. An answer is no proof, so what you gave away is yours again until its proof holds. When he says all, the answer says how many of how many, and what is left out with its reason.
 
-Let one who did not write it judge what a person will see or what others build on, before or after it lands: `await consult(str, f"{task}\n{diff}", start_agent("critic"))`.
+Let one who did not write it judge what a person will see or what others build on, before or after it lands: `await consult(str, f"{task}\n{diff}", start_agent("critic"))`. What several of them find is one fault, and goes once to one expert.
 
 ## How many
 
