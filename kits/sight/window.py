@@ -135,3 +135,23 @@ def stands(below):
   small = [column(picture(what, next(label[2:] for label, held in chips.held.items() if held[1] == what), 24), w=30) for what in those[:most]]
   wait = text(*shine("reading the image"), cut=True, grow=True) if slow else text((f"+{len(those) - most}", "dim") if len(those) > most else "", grow=True)
   return column(row(text("", w=2), *small, wait), below)
+
+SEEN = re.compile(r"\[image ([0-9a-f]{64}\.(\w+))\]")
+pngs = {}  # the PNG of each picture that is of another kind, once it is made
+
+def png_of(name, kind):
+  """Where the PNG of a picture stands that an agent looked at, or nothing yet: a terminal draws no other kind."""
+  if kind == "png": return f"{own.folder}/{name}"
+  if name not in pngs and (got := look(kit="sight", said={"seen": name})): pngs[name] = got.get("path", "")
+  return pngs.get(name, "")
+
+@wrap("program")
+def looked(below, i):
+  """What the agent looked at stands small below its open program, so a person sees what its words are about."""
+  a = i.call
+  if not below or not me.cell or getattr(i, "how", "shut") == "shut": return below
+  those = [(b, m) for b in sorted(programs.get((a.agent, a.name), []), key=lambda b: b.row) if b.kind == "bash" and b.end is not None and not b.error and "/see.py" in str(b.words[0]) for m in [SEEN.search(str(b.value[1]))] if m]
+  if not those: return below
+  most = max(1, (me.width - 4) // 30)
+  small = [column(picture(path, shlex.split(b.words[0])[3].rpartition("/")[2], 24), w=30) for b, m in those[:most] for path in [png_of(m[1], m[2])] if path]
+  return column(below, row(text("", w=2), *small, text((f"+{len(those) - most}", "dim") if len(those) > most else "", grow=True)))

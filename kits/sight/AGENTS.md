@@ -14,6 +14,8 @@
 | A path that stands on no disk here | `look.py` seeks it where the session runs, and keeps the image. When it is nowhere, the chip becomes the path again and a line says so at once | 90. The chip stays (30): he sent a picture that nobody had, and heard it only by a press |
 | What a terminal draws | `<name>.jpeg.png`, a PNG, since it draws nothing else. The model gets `<name>.jpeg` beside it | 85 |
 | How it goes to the session | `do("send", {"look": name, ..})` and not `look()`, whose key holds all of `said` | 90 |
+| What an agent looked at | Small below its program while that one is open, 24 columns each, as many as fit in one row and the count of the rest | 80. Also below a folded one (55): an agent that takes forty screenshots fills the room with them. Its path alone (20): he judges the words of the agent without what it saw |
+| Its PNG | Made by `look.py` once a window shows it, since `see.py` keeps the one kind that the model gets | 84. Beside each look (50): 0.2 to 0.7 s for a picture that mostly nobody opens |
 | On for each agent | Yes, since a person pastes with no word before. What a model reads at its start is one line | 84. Off (30): the window then takes no image |
 
 - `paste.py` keeps what the clipboard held at the paste as `<name>.raw`, before it makes anything light. A window that begins it anew takes that and no other clipboard, and on the machine of the session the agent makes it light itself after 10 s. On 24 December a picture came 211 s after its message, taken from the clipboard of a later paste, and the agent told that it was lost.

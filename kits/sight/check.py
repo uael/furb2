@@ -84,6 +84,8 @@ def drops(w):
   w.until("look at this ▣.image-1.png"); w.rest(3)
   w.kill(); w.open(); w.until("look at this ▣.image-1.png")
   drop(shot); w.until("image-1.png ▣.image-2.png"); w.type("\x7f\x7f"); w.until(r"image-1.png *\n")
+  (w.base / "room/assets").mkdir(exist_ok=True); (w.base / "room/assets/logo.png").write_bytes(drawn(40, 20))
+  drop("assets/logo.png"); w.until("image-1.png ▣.image-\\d.png"); w.type("\x7f\x7f"); w.until(r"image-1.png *\n")  # the path of git status
   drop(w.base / "bad.png"); w.until("no image: "); w.until("bad.png"); w.type("\x7f" * (len(str(w.base / "bad.png")) + 1))
   w.type(" and say its color\r"); w.until("it came as 1 image between look at this and and say its color"); w.until("Message main")
   phone, go, bin_ = w.base / "phone.png", w.base / "go", w.base / "bin"; phone.write_bytes(drawn(1179, 2556)); (w.base / "light.png").write_bytes(drawn(720, 1560)); bin_.mkdir(exist_ok=True)
@@ -103,9 +105,20 @@ def sees(w):
   w.until("to main +script"); w.type("go\r"); w.until("(?m)^ +I got 0 images[.]"); w.type("/view_image @sho"); w.until("shot[.]png"); w.type("\t"); w.until("/view_image @shot[.]png"); w.type("\r"); w.until("40x20")
   w.type("look\r"); w.until("(?m)^ +I got 1 image[.]")
 
-WINDOWS = {"sees": ("""n = sum(t[1].count("[im" "age ") for t in history)
+def looked(w):
+  """The agent looks at a screenshot and at a photo that is made smaller: both stand small below its program once he opens it."""
+  for name, wide, high in ("shot.png", 40, 20), ("photo.png", 1179, 2556): (w.base / "room" / name).write_bytes(drawn(wide, high))
+  w.until("to main +script"); w.kill(); w.size, w.raw, w.terminal = (100, 44), b"", "kitty(0.41.1)"; w.open(); w.until("to main +script")
+  w.type("go\r"); w.until("(?m)^ +I saw both[.]"); w.rest(1); assert not re.search(r"(?m)^ +photo[.]png", w.text()), "a folded program shows its pictures"
+  w.press(*w.find("▸ ")); w.until(r"(?m)^ +photo[.]png *$"); w.until("(?m)^ +shot[.]png "); end = time.monotonic() + 60
+  while len(w.images()) < 2: assert time.monotonic() < end, f"{len(w.images())} of 2 pictures stand below the program:\n{w.text()}"; w.rest(0.1)
+  assert any(one[2] == drawn(40, 20) for one in w.images().values()), "the screenshot is another one"
+
+WINDOWS = {"looked": ("""if not in_history("shot.png"):
+  await asyncio.gather(view_image("shot.png"), view_image("photo.png"))
+  say("I saw both.")""", looked, {".keep": ""}), "sees": ("""n = sum(t[1].count("[im" "age ") for t in history)
 say(f"I got {n} image" + "s" * (n != 1) + ".")""", sees), "drops": ("""said = [t[1] for t in history if t[0][0] == "@"][-1] if any(t[0][0] == "@" for t in history) else ""
 parts = re.split(r"!\\[[^\\]]*\\.png\\]\\(([^)]*/furb/images/[0-9a-f]{64}\\.jpeg)\\.png\\)", said)
 wide = (await bash(f"od -An -tu1 -j18 -N2 {parts[1]}")).split() if len(parts) > 1 else [0, 0]
 say(f"it came as {len(parts) // 2} image between {parts[0].strip()} and {parts[-1].strip()}, {int(wide[0]) * 256 + int(wide[1])} wide")""", drops, {"note.txt": "his home"})}
-WINDOW_PLANTS = {"drops": ('"sent": one["sent"] or one["name"] in left', '"sent": False')}
+WINDOW_PLANTS = {"looked": ("return column(below, row(text(", "return below or column(below, row(text("), "drops": ('"sent": one["sent"] or one["name"] in left', '"sent": False')}

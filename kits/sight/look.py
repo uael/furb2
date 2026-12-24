@@ -9,6 +9,18 @@ import base64, contextlib, hashlib, json, os, re, sys
 import paste, see
 
 
+def drawable(seen):
+  """What an agent looked at, as the PNG that a terminal draws. It is made once a window shows it, so a look that nobody opens costs nothing."""
+  kept = os.path.join(see.FOLDER, seen)
+  if not os.path.exists(kept + '.png'):
+    with open(kept, 'rb') as file:
+      small = paste.shown(kept, see.known(file.read()))
+    if not see.known(small):
+      raise ValueError('nothing here makes a PNG of it')
+    see.keep(seen + '.png', small)
+  return {'path': kept + '.png'}
+
+
 def main(name='', data='', shown='', whole='', given='', lost='', **more):
   kept = os.path.join(see.FOLDER, name + '.jpeg')
   if not lost and os.path.exists(kept):
@@ -39,6 +51,11 @@ def main(name='', data='', shown='', whole='', given='', lost='', **more):
 
 if __name__ == '__main__':
   said = json.load(sys.stdin)
+  if re.match(r'[0-9a-f]{64}\.\w+$', str(said.get('seen'))):
+    try:
+      sys.exit(print(json.dumps(drawable(said['seen']))))
+    except (OSError, ValueError) as no:
+      sys.exit(print(json.dumps({'why': str(getattr(no, 'strerror', None) or no)})))
   if not re.match(r'[0-9a-f]{64}$', str(said.get('name'))):
     sys.exit(print(json.dumps({'why': 'it is no name of an image'})))
   try:

@@ -92,8 +92,8 @@ def tab():
   label = at and at[0] in ("@", "$") and re.search(r"(\S+) $", draft.text[:draft.caret])
   if label and (label[1][0] == "$" or NAMED.fullmatch(label[1]) and label[1][1:] not in living()): taken("skill" if label[1][0] == "$" else "file", label[1][1:], label[1])
 
-# A path with an ending, or one below a folder that each machine has: so /api/v1/users stays the words that it is.
-DROPS = re.compile(r"(~|/).*/?[^/]+\.\w{1,8}$|(~|/(Users|home|root|tmp|private|Volumes|mnt|media|opt|var|etc|srv|usr))/.*[^/]")
+# A path with an ending, one below a folder that each machine has, or an image below the folder of the session, as git status names it: so /api/v1/users stays the words that it is.
+DROPS = re.compile(r"(~|/).*/?[^/]+\.\w{1,8}$|(~|/(Users|home|root|tmp|private|Volumes|mnt|media|opt|var|etc|srv|usr))/.*[^/]|(?i:[^\s:]+/[^/]+\.(png|jpe?g|gif|webp|bmp|tiff?|heic)$)")
 
 def dropped(said):
   """The paths of files that were dropped on the window or pasted, as a terminal writes them, else none."""
