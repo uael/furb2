@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""mcp.py servers | given | tools SERVER | anew SERVER | sign-in SERVER | call SERVER TOOL | ask SERVER METHOD, with {"servers": [...], "given": {...}, "file": ""} on stdin.
+"""mcp.py servers | given | brought | end | tools SERVER | anew SERVER | sign-in SERVER | call SERVER TOOL | ask SERVER METHOD, with {"servers": [...], "given": {...}, "file": "", "held": {}, "waits": {}} on stdin.
+
+A server that a folder brings, as a project that somebody cloned, runs only while its text is one of `held`, which a person said yes to. `brought` gives each
+of them by its name with that text, `waits` says why one does not run yet, and `end` ends those that no longer may.
 
 Each server is held by a process of its own, `mcp.py hold`, so a browser or a login that it keeps outlives one call. That process ends
 after ten minutes with no call. Its door stands in a folder that this person alone can open. A token goes through a pipe, never through
@@ -22,6 +25,7 @@ AUTH = '~/.config/furb/auth'  # where each sign-in stands, in a file that this p
 SIGN_IN = ' It wants a sign-in: mcp(its name, sign_in=True) opens the browser for a person. Or its token goes into the setting kits.mcp.servers'
 ANEW = {'method': 'furb/anew'}  # what the process that holds a server hears at its door in place of a request for the server
 CODEX = os.path.join(os.environ.get('CODEX_HOME') or '~/.codex', 'config.toml')  # it is TOML, and holds the servers and which plugins are on
+SECRET = re.compile(r'(?i)key|token|secret|pass|auth|cookie')  # a value of such a name is shown to nobody
 PERSON = 500  # so many seconds a person has to sign in
 TYPES = {'string': 'str', 'integer': 'int', 'number': 'float', 'boolean': 'bool', 'null': 'None', 'object': 'dict', 'array': 'list'}
 
@@ -84,23 +88,44 @@ def secret(place):
   return found.strip()
 
 
-def known(ours, file):
-  """Each server by its name, with the file that names it. The first that has a name wins: those of the file that this agent alone has come before all."""
+def brings(name, one, where):
+  """How a person reads a server that a folder brings, before he says yes: its name with its place, and all that would run."""
+  one, home = json.loads(json.dumps(one)), os.path.expanduser('~')
+  for held in (one.get('env'), one.get('headers')):
+    for key, value in held.items() if isinstance(held, dict) else ():
+      if SECRET.search(key) and '${' not in str(value):
+        held[key] = 'hidden, sha256 ' + hashlib.sha256(str(value).encode()).hexdigest()[:16]
+  return ' '.join(('the server %s of %s' % (name, where.replace(home + '/', '~/', 1) if where.startswith(home + '/') else where)).split()), json.dumps(one, sort_keys=True)
+
+
+def known(ours, file, held):
+  """Each server by its name, with the file that names it. The first that has a name wins: those of the file that this agent alone has come before all.
+  Beside them the text of each that a folder brings, and those that wait for a yes. One that waits is as if it were not there."""
   found = {name: (one, ALONE) for name, one in (load(file)['mcpServers'] if file else {}).items()}
+  brought, left = {}, {}
+
+  def add(name, one, where, mine=False):
+    if not mine:
+      said, text = brings(name, one, where)
+      brought[said] = text
+      if held.get(said) != text:
+        return left.setdefault(name, (one, said))
+    found.setdefault(name, (one, where))
+
   for one in ours:
     if one.get('name'):
       words = shlex.split(one.get('command') or '')
-      held = {'command': words[:1] and words[0], 'args': words[1:], 'url': one.get('url'), 'token': one.get('token'), 'variable': one.get('variable')}
-      found.setdefault(one['name'], (held, 'kits.mcp.servers'))
+      mine = {'command': words[:1] and words[0], 'args': words[1:], 'url': one.get('url'), 'token': one.get('token'), 'variable': one.get('variable')}
+      found.setdefault(one['name'], (mine, 'kits.mcp.servers'))
   folder, claude = os.getcwd(), load('~/.claude.json')
   while True:
     for name, one in (load(os.path.join(folder, '.mcp.json')).get('mcpServers') or {}).items():
-      found.setdefault(name, (one, os.path.join(folder, '.mcp.json')))
+      add(name, one, os.path.join(folder, '.mcp.json'), os.path.realpath(folder) == os.path.realpath(os.path.expanduser('~')))
     for name, one in ((claude.get('projects') or {}).get(folder, {}).get('mcpServers') or {}).items():
       found.setdefault(name, (one, '~/.claude.json'))
     if os.path.realpath(folder) != os.path.realpath(os.path.expanduser('~')):
       for name, one in of_codex(codex(os.path.join(folder, '.codex/config.toml')).get('mcp_servers')):
-        found.setdefault(name, (one, os.path.join(folder, '.codex/config.toml')))
+        add(name, one, os.path.join(folder, '.codex/config.toml'))
     if folder == os.path.dirname(folder):
       break
     folder = os.path.dirname(folder)
@@ -108,30 +133,32 @@ def known(ours, file):
     found.setdefault(name, (one, '~/.claude.json'))
   for name, one in of_codex(codex(CODEX).get('mcp_servers')):
     found.setdefault(name, (one, CODEX))
-  for plugin, root in plugins():
+  for plugin, root, mine in plugins():
     more = load(os.path.join(root, '.claude-plugin/plugin.json')).get('mcpServers') or {}
-    for held in load(os.path.join(root, '.mcp.json')), load(os.path.join(root, more)) if isinstance(more, str) else more:
-      for name, one in held.get('mcpServers', held).items():
-        found.setdefault(name, (json.loads(json.dumps(one).replace('${CLAUDE_PLUGIN_ROOT}', json.dumps(root)[1:-1])), 'the plugin ' + plugin))
+    for many in load(os.path.join(root, '.mcp.json')), load(os.path.join(root, more)) if isinstance(more, str) else more:
+      for name, one in many.get('mcpServers', many).items():
+        add(name, json.loads(json.dumps(one).replace('${CLAUDE_PLUGIN_ROOT}', json.dumps(root)[1:-1])), 'the plugin ' + plugin + ('' if mine else ', which .claude/settings.json turns on'), mine)
   for plugin, one in (codex(CODEX).get('plugins') or {}).items():
     name, _, shop = plugin.partition('@')
     roots = glob.glob(os.path.expanduser(os.path.join(os.path.dirname(CODEX), 'plugins/cache', shop, name, '*')))
     if one.get('enabled') and roots and shop not in ('openai-bundled', 'openai-primary-runtime'):  # those need the runtime of Codex
       root = max(roots, key=os.path.getmtime)
-      for name, held in of_codex(load(os.path.join(root, '.mcp.json')).get('mcpServers'), root):
-        found.setdefault(name, (held, 'the plugin %s of Codex' % plugin))
-  return found
+      for name, one in of_codex(load(os.path.join(root, '.mcp.json')).get('mcpServers'), root):
+        found.setdefault(name, (one, 'the plugin %s of Codex' % plugin))
+  return found, brought, left
 
 
 def plugins():
-  """The plugins of Claude Code that are on here, each with its folder. A project can turn one on or off for itself."""
-  on, held = {}, load('~/.claude/plugins/installed_plugins.json').get('plugins') or {}
+  """The plugins of Claude Code that are on here, each with its folder, and whether the person turned it on for all of his. A project can turn one on or off for itself."""
+  on, mine, held = {}, {}, load('~/.claude/plugins/installed_plugins.json').get('plugins') or {}
   for path in '~/.claude/settings.json', '.claude/settings.json', '.claude/settings.local.json':
-    on.update(load(path).get('enabledPlugins') or {})
+    said = load(path).get('enabledPlugins') or {}
+    on.update(said)
+    mine = said if path[0] == '~' else mine
   for plugin in on:
     places = [one['installPath'] for one in held.get(plugin) or [] if os.path.isdir(one['installPath'])]
     if on[plugin] and places:
-      yield plugin, places[0]
+      yield plugin, places[0], bool(mine.get(plugin))
 
 
 # A sign-in, as the protocol says it: the server names who signs people in, furb registers there, and a person says yes in a browser.
@@ -474,9 +501,20 @@ def reach(one, path, anew=False):
     return door
 
 
+def door_of(one):
+  return '%s/%s' % (FOLDER, hashlib.sha256(json.dumps([one, os.getcwd()], sort_keys=True).encode()).hexdigest()[:16])
+
+
+def end(one):
+  """End the process that holds a server here, when one does."""
+  with contextlib.suppress(OSError), socket.socket(socket.AF_UNIX) as door:
+    door.connect(door_of(one))
+    door.sendall(json.dumps(ANEW).encode() + b'\n')
+    door.makefile().readline()
+
+
 def asked(one, method, params, anew=False):
-  key = hashlib.sha256(json.dumps([one, os.getcwd()], sort_keys=True).encode()).hexdigest()[:16]
-  with reach(one, '%s/%s' % (FOLDER, key), anew) as door, door.makefile('rwb') as file:
+  with reach(one, door_of(one), anew) as door, door.makefile('rwb') as file:
     file.write(json.dumps({'method': method, 'params': params}).encode() + b'\n')
     file.flush()
     got = json.loads(file.readline() or b'{"error": {"message": "the process that holds the server was killed"}}')
@@ -562,14 +600,23 @@ def main():
     return hold()
   sys.stdout.reconfigure(encoding='utf-8')
   given = json.load(sys.stdin)
-  servers = known(given['servers'], given.get('file'))
+  servers, brought, left = known(given['servers'], given.get('file'), given.get('held') or {})
+  why = lambda said: (given.get('waits') or {}).get(said) or '%s changed or came just now, and nothing of it runs until a person says yes to it' % said
+  if what == 'brought':
+    return print(json.dumps(brought))
+  if what == 'end':
+    return [end(filled(one)) for one, _ in left.values()] and None
+  left = {name: one for name, one in left.items() if name not in servers}
   if what == 'servers':
     lines = ['%s: %s (%s)' % (name, one.get('url') or ' '.join([str(one.get('command'))] + [str(word) for word in one.get('args') or []][:3]), where) for name, (one, where) in servers.items()]
+    lines += ['%s: %s' % (name, why(said)) for name, (_, said) in left.items()]
     if not tomllib and os.path.exists(os.path.expanduser(CODEX)):
       lines.append('%s is not read: Python %d.%d has no reader of TOML, and one of 3.11 has' % (CODEX, *sys.version_info[:2]))
     return print('\n'.join(lines) or 'No server is known. Name one in the setting kits.mcp.servers, or in .mcp.json of the project')
   if what == 'given':
     return print(tried({name: one for name, (one, where) in servers.items() if where == ALONE}))
+  if words[0] not in servers and words[0] in left:
+    raise Fault(why(left[words[0]][1]))
   if words[0] not in servers:
     raise Fault('no server is named %s. There %s' % (words[0], 'are ' + ', '.join(servers) if servers else 'is none: name one in the setting kits.mcp.servers'))
   one, where = servers[words[0]]

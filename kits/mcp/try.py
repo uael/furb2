@@ -123,7 +123,7 @@ AT = {'name': 'at', 'url': '{at}', 'token': {'env': 'HELD'}}
 HANGS = [(['&', 'call', 'pipe', 'count'], {'by': 10}, 1, 'pipe: the server was started anew, so this call has no result'), (['anew', 'pipe'], {}, 0, '^' + re.escape(LINES) + '$'), (['call', 'pipe', 'count'], {}, 0, '"calls": 1,')]
 # Each case: its calls as (words, given, exit, what stdout is or stderr holds), and a fault as (old, new).
 CASES = {
-  'servers': ([(['servers'], {}, 0, r'^pipe: .*serve \S+ \(kits.mcp.servers\)\nat: http.*\nfile: \S+ .*mcp.json\)\n$')], ("found.setdefault(name, (one, os.path", "found.get(name, (one, os.path")),
+  'servers': ([(['servers'], {}, 0, r'^pipe: .*serve \S+ \(kits.mcp.servers\)\nat: http.*\nfile: \S+ .*mcp.json\)\n$')], ("    found.setdefault(name, (one, where))", "    found.get(name, (one, where))")),
   'tools': ([(['tools', 'pipe'], {}, 0, '^' + re.escape(LINES) + '$')], ("name not in must)", "0)")),
   'pages of tools': ([(['tools', 'at'], {}, 0, r'\ncount\(')], ("if not got.get('nextCursor'):", "if True:")),
   'image': ([(['call', 'pipe', 'take-shot'], {'of': 'it'}, 0, r'^of it\n\[image/png: (\S+\.png)\]\n$')], ("raw = base64.b64decode(data)", "raw = data")),
@@ -133,6 +133,11 @@ CASES = {
   'no sign-in': ([(['tools', 'closed'], {}, 1, '401: who are you It wants a sign-in')], ("SIGN_IN * (why.code in (401, 403))", "''")),
   'signs in': ([(['tools', 'signed'], {}, 1, r'401: who are you It wants a sign-in: mcp\('), (['sign-in', 'signed'], {}, 0, r'^Sign in in the browser[^\n]*\nhttp\S+\n' + re.escape(LINES) + '$'), (['tools', 'signed'], {}, 0, r'\ncount\(')], ("code_verifier=proof", "code_verifier=state")),
   'a new token': ([(['sign-in', 'signed'], {}, 0, r'\ncount\('), (['call', 'signed', 'count'], {}, 0, '"token": "web"')], ("if why.code == 401 and token and not refused:", "if False:")),
+  'brought': ([(['!', 'servers'], {}, 0, r'\nfile: the server file of \S+/w/.mcp.json changed or came just now[^\n]+\nours: '), (['brought'], {}, 0, r'"the server ours of \S+/w/.mcp.json": .*hidden, sha256 (?!.*mine-1)'), (['!', 'call', 'ours', 'count'], {}, 1, 'ours: the server ours of .* until a person says yes to it'), (['call', 'ours', 'count'], {}, 0, '"calls": 1,')], ("if held.get(said) != text:", "if False:")),
+  'brought and changed': ([(['~', 'call', 'ours', 'count'], {}, 1, 'until a person says yes to it')], ("if held.get(said) != text:", "if said not in held:")),
+  'brought and hidden': ([(['brought'], {}, 0, r'^(?!.*mine-1).*hidden, sha256')], ("if SECRET.search(key) and", "if False and")),
+  'brought and taken back': ([(['call', 'ours', 'count'], {}, 0, '"calls": 1,'), (['!', 'end'], {}, 0, '^$'), (['call', 'ours', 'count'], {}, 0, '"calls": 1,')], ("    door.sendall(json.dumps(ANEW).encode() + b'\\n')\n    door.makefile().readline()\n\n\ndef asked", "    pass\n\n\ndef asked")),
+  'brought by a plugin': ([(['!', 'servers'], {}, 0, r'\nturned: the server turned of the plugin more@b, which .claude/settings.json turns on changed or came'), (['servers'], {}, 0, r'\nturned: \S+ ')], ("bool(mine.get(plugin))", "True")),
   'plugins': ([(['servers'], {}, 0, r'\ninside: \S+/plug/run \(the plugin a@b\)\nsaid: \S+ .*\(the plugin a@b\)\n$')], ("if on[plugin] and places:", "if places:")),
   'codex': ([(['servers'], {}, 0, r'\nfile: [^\n]+\nnear: \S+ \(\S+/w/.codex/config.toml\)\ncoded: http\S+ \(~/.codex/config.toml\)\nplugged: http\S+ \(the plugin a@shop of Codex\)\n$'), (['call', 'coded', 'count'], {}, 0, '"token": "web"'), (['call', 'near', 'count'], {}, 0, '"token": "' + 'x' * 5 + '"')], ("one.get('enabled', True)", "True")),
   'plugins of codex': ([(['servers'], {}, 0, r'\nplugged: [^\n]+\n$')], ("if one.get('enabled') and roots", "if roots")),
@@ -170,9 +175,13 @@ def wrong(program, case, at, place):
       json.dump({'mcpServers': {'late': {'command': 'sleep', 'args': ['8']}} if case == 'given late' else mine}, file)
   if case in ('signs in', 'a new token'):
     servers = [{'name': 'signed', 'url': at + 'signed'}]
-  if case == 'plugins':
+  if case.startswith('brought'):
+    with open(os.path.join(folder, '.mcp.json'), 'w') as file:
+      json.dump({'mcpServers': {'file': {'command': sys.executable}, 'ours': {'command': sys.executable, 'args': [os.path.abspath(__file__), 'serve', place], 'env': {'TRY_TOKEN': 'mine-1'}}}}, file)
+  if case in ('plugins', 'brought by a plugin'):
     held = {name: [{'installPath': os.path.join(place, 'gone')}, {'installPath': os.path.join(place, 'plug' if name == 'a@b' else 'off')}] for name in ('a@b', 'off@b', 'here@b')}
-    texts = {'.claude/plugins/installed_plugins.json': {'plugins': held}, '.claude/settings.json': {'enabledPlugins': {'a@b': True, 'off@b': False, 'here@b': True}}, 'w/.claude/settings.json': {'enabledPlugins': {'here@b': False}},
+    held['more@b'] = [{'installPath': os.path.join(place, 'more')}]
+    texts = {'.claude/plugins/installed_plugins.json': {'plugins': held}, '.claude/settings.json': {'enabledPlugins': {'a@b': True, 'off@b': False, 'here@b': True}}, 'w/.claude/settings.json': {'enabledPlugins': {'here@b': False, **({'more@b': True} if case != 'plugins' else {})}}, 'more/.mcp.json': {'turned': {'command': 'turns'}},
       'plug/.mcp.json': {'mcpServers': {'inside': {'command': '${CLAUDE_PLUGIN_ROOT}/run'}, 'pipe': {'command': 'hidden'}}}, 'plug/.claude-plugin/plugin.json': {'mcpServers': {'said': {'url': at}}}, 'off/.mcp.json': {'wrong': {'command': 'wrong'}}}
     for path, text in texts.items():
       os.makedirs(os.path.dirname(os.path.join(place, path)), exist_ok=True)
@@ -189,11 +198,15 @@ def wrong(program, case, at, place):
         file.write(text)
     os.chmod(os.path.join(place, 'run'), 0o755)
   env = dict(os.environ, HEAD='Bearer secret-1', HELD='secret-1', BROWSER='curl -sL -o /dev/null %s &', HOME=place, TMPDIR=place, FURB_MCP_IDLE='0.4' if case == 'idle' else '4', FURB_MCP_LATE='1' if case == 'given late' else '20')
+  asks = json.dumps({'servers': servers, 'given': {}, 'file': alone}).encode()
+  brought = json.loads(subprocess.run([sys.executable, '-B', program, 'brought'], input=asks, cwd=folder, env=env, stdout=subprocess.PIPE, timeout=30).stdout or b'{}')
   hung = None
   for at_, (words, given, code, want) in enumerate(CASES[case][0]):
     if at_ and case == 'idle':
       time.sleep(1.5)
-    said = json.dumps({'servers': servers, 'given': given, 'file': alone}).encode()
+    held = {} if words[0] == '!' else {name: text + ' ' for name, text in brought.items()} if words[0] == '~' else brought  # ! is before a person said yes, and ~ after what he took had changed
+    words = words[words[0] in '!~':]
+    said = json.dumps({'servers': servers, 'given': given, 'file': alone, 'held': held}).encode()
     if words[0] == '&':
       hung = (subprocess.Popen([sys.executable, '-B', program] + words[1:], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=folder, env=env), code, want)
       hung[0].stdin.write(said)
