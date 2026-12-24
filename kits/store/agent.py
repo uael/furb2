@@ -3,7 +3,7 @@
 # What follows is in no text that you read at your start. await read("furb://kits/store/agent.py", span()) shows it.
 COMMANDS = {"install": "Add a kit from a repository", **dict.fromkeys("make_kit upgrade uninstall".split(), "")}
 WORDS = {"install": {"repository": "", "kit": "", "version": ""}}
-import ast, json, shlex
+import ast, json, shlex, sys
 
 def _store(*words): return bash(shlex.join(["python3", "-B", settings["folder"] + "/store.py", *filter(None, words)]), timeout=300, show=span())
 
@@ -30,6 +30,7 @@ async def make_kit(name, agent="", window="", to: list = (), about="", on=True, 
   if not on: return await _ends(name, key, goal, stands if place in _PLACES else there, place)
   if name in kits and not there and not stands: raise Refused(f"the kit {name} runs already and is none of this session: take another name")
   code = agent if isinstance(agent, str) else "\n\n".join(map(inspect.getsource, agent if isinstance(agent, (list, tuple)) else [agent]))
+  code = _with_imports(code)
   if stands and (there or code or window or files): raise Refused(f"a kit {name} stands in {goal} already, and nothing changed. Change its files there by write(), or make yours under another name")
   if not stands:
     had, line = there.get(f"{folder}/kit.toml"), f"about = {json.dumps(about or f'What {me.name} {_FOR}', ensure_ascii=False)}"
@@ -53,6 +54,18 @@ async def make_kit(name, agent="", window="", to: list = (), about="", on=True, 
   if to: await asyncio.gather(*[kit(name) if one == me.name else ask(bool, f"{me.name} gives you the kit {name}: {about or 'its verbs are yours to call'}", one, first_programs=[f"await kit({name!r})", "answer(True)"]) for one in to])  # no model is asked for that
   if not (to or had): to_inbox("make_kit", f"/{name} is of this session alone. Once the person wants it for others who work in this folder: await make_kit({name!r}, place='project', about='What it gives'). For each session of his: place='mine'.")  # a program that made it seldom prints what it got
   return f"The kit {name} runs for {', '.join(to) or 'all of this session'}. Its text stands in {folder}, and make_kit({name!r}, on=False) takes it back."
+
+def _with_imports(code):
+  """A def that was given bears no import of the program around it, and in that program json and the like were bound already. So each module of Python that the code names and does not bind is imported in it."""
+  try: tree = ast.parse(code)
+  except SyntaxError: return code  # what is wrong is told where all of it is compiled
+  every = [*ast.walk(tree)]
+  bound = {one.id for one in every if isinstance(one, ast.Name) and not isinstance(one.ctx, ast.Load)} | {one.arg for one in every if isinstance(one, ast.arg)} | {(one.asname or one.name).split(".")[0] for one in every if isinstance(one, ast.alias)} | {one.name for one in every if isinstance(one, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
+  lacks = sorted({one.id for one in every if isinstance(one, ast.Name) and one.id in sys.stdlib_module_names} - bound)
+  if not lacks: return code
+  first = [one.end_lineno for n, one in enumerate(tree.body) if not n and ast.get_docstring(tree) is not None or isinstance(one, ast.ImportFrom) and one.module == "__future__"]
+  rows, at = code.split("\n"), max(first, default=0)
+  return "\n".join([*rows[:at], f"import {', '.join(lacks)}", *rows[at:]])
 
 _FOR = "made for this session"
 _OWN = "kit.toml", "agent.py", "window.py"

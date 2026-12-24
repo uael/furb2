@@ -18,6 +18,7 @@ PLANTS = [
   ("who reads the project meets the name of an agent", "if place in _PLACES and f'{_FOR}\"' in toml:", "if False:"),
   ("a kit that moved is still set in the session", '  if here: await config(key, "default", place="session")\n', ""),
   ("a move that failed is told as done", "    if got[0]: raise", "    if False: raise"),
+  ("a def that names a module of Python runs without it", "  code = _with_imports(code)\n", ""),
   ("an agent goes on before the others have the kit", "  if to: await asyncio.gather(", "  if to: asyncio.gather("),
 ]
 
@@ -54,6 +55,9 @@ def makes(texts, Walk):
   if on("no") not in did: return f"it is taken back, and there ran {did}"
   do("await make_kit('tools', 'def land(): return 3', files={'count.py': 'print(1)', 'skills/count/SKILL.md': 'how'})")
   if (w.disk.get(at + "count.py"), w.disk.get(at + "skills/count/SKILL.md")) != ("print(1)", "how"): return f"its script and its skill are left behind: {w.disk}"
+  for code, stands in ("def lines(path):\n  'Count.'\n  return bash(shlex.join(['wc', path]) + json.dumps(1))", "import json, shlex\n{}"), ("import shlex\ndef lines(path): return shlex.quote(path)", "{}"), ("def lines(json): return json.x", "{}"), ("'What it gives.'\nfrom __future__ import annotations\ndef lines(path): return shlex.quote(path)", "'What it gives.'\nfrom __future__ import annotations\nimport shlex\ndef lines(path): return shlex.quote(path)"):
+    got = do(f"await make_kit('tools', {code!r})")
+    if w.disk[at + "agent.py"] != stands.format(code): return f"the code {code!r} stands as {w.disk[at + 'agent.py']!r}, and reads {got[-300:]}"
   for code, why in ("'tools', 'x = 1', files={'../a.py': 'x'}", "beside kit.toml"), ("'tools', 'x = 1', files={'agent.py': 'x'}", "beside kit.toml"), ("'store', 'x = 1'", "take another name"), ("'bad', 'def ('", "SyntaxError"), ("'none'", "give it code"), ("'none', on=False", "no kit none"):
     was = {**w.disk}; got = do(f"await make_kit({code})")
     if why not in got or w.disk != was: return f"make_kit({code}) reads {got[-300:]}"

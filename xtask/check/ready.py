@@ -133,7 +133,7 @@ def wishes(w):
     """Send a message, and wait until nothing runs any more."""
     n = send(w, text); rests(w)
     return "\n".join(str(said[4]) for at, said in entries(w, "say") if at > n)
-  def listed(): return tomllib.loads((w.room / ".furb/wishes/list.toml").read_text())["wish"]
+  def listed(): return tomllib.loads(next((w.base / "home").glob("wishes/at/*/list.toml")).read_text())["wish"]
   w.until("to main ", 30)
   told, first = sent(WISHES), listed()
   assert "Lima" in told and "Peru" not in str(first), (told, first)
@@ -196,7 +196,7 @@ def wraps(w):
   w.type("\x15/por"); w.until(r"/port +(\S+ )?.*[a-z]{2,} [a-z]{2,}", 20); note("it stands in the list"); print(w.text(), flush=True)
   w.type("\x15")
   w.daemon(); w.kill(); w.session().rename(w.base / "first"); w.open(); w.until("to main ", 30)
-  works("web"); note("it runs in a new session"); print(w.text())
+  w.type("/port web"); w.until("/port +(?!web)[^\n]*[a-z]{2,} [a-z]{2,}", 30); w.type("\r"); w.until(ports["web"], 60); note("it runs in a new session"); print(w.text())
 
 PORTS = '''"""ports.py NAME: the port on which a service listens here."""
 import pathlib, sys
