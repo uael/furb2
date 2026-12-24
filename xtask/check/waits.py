@@ -18,7 +18,9 @@ git log --grep 'cargo build'
 python3 xtask/check/window.py side
 python3 xtask/check/night.py 28800
 python3 -B xtask/check/breaks.py misspelled torn
-uv run -q --no-project -p 3.14 python -B xtask/check/lessons.py""",
+uv run -q --no-project -p 3.14 python -B xtask/check/lessons.py
+uv run -q --no-project -p 3.14 python -B xtask/check/better.py
+uv run -q --no-project xtask/check/better.py systems""",
   "goes": """cargo xtask try HEAD -- cargo xtask check dictation:line
 cargo xtask try crates/furb-log -- cargo nextest run -p furb-log
 export PYTHONUNBUFFERED=1; mkdir -p $TMPDIR/soon; ( FURB_SCREENS=$TMPDIR/shots python3 xtask/check/window.py side edits ) > $TMPDIR/soon/a.txt 2>&1
@@ -39,6 +41,7 @@ FURB=kept/furb python3 xtask/check/kills.py 40
 python3 -B kits/rex/try.py
 ( python3 xtask/check/judged.py a b )
 python3 xtask/check/reload.py menu bed side open
+uv run -q --no-project xtask/check/better.py languages
 cargo test -p furb && git commit -qam 'test: It holds'
 python3 xtask/check/kills.py 40 # here""",
 }
