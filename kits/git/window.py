@@ -2,9 +2,8 @@
 import difflib, functools, itertools
 PATH, THREADS = ".furb/git/changes.diff", ".furb/git/threads.jsonl"  # as in agent.py
 KEY = json.dumps({"files": [PATH, THREADS]})
-own = types.SimpleNamespace(text=None, rows=[], threads={}, posting=set(), at="", since="HEAD", waits=False, agent="main", fault="", due=0, sent=-999, mates={}, kinds={}, was={}, sums={}, laid=(None, [], {}), box=None, boxed="", base="", prefix="", talks=None, stood=None, first=0)
+own = types.SimpleNamespace(text=None, rows=[], threads={}, posting=set(), at="", since="HEAD", waits=False, agent="main", fault="", due=0, sent=-999, mates={}, sides={}, kinds={}, was={}, sums={}, laid=(None, [], {}), box=None, boxed="", base="", prefix="", talks=None, stood=None, first=0)
 view = state("changes", pick=0, shut=[], notes={}, mark=None)
-CODE = "py js ts tsx rs go c h sh toml java rb".split()
 
 def parsed(diff):
   """The rows of a diff as [sign, number, text, path], where a file begins with the sign f."""
@@ -53,6 +52,40 @@ def mated(rows):
     went, came = [r] if r[0] == "-" else [], []
   return mates
 
+def sides_of(rows):
+  """Each line with the whole text of its side of the hunk and its place there, since a comment or a string can hold several lines."""
+  found, old, new = {}, [], []
+  for r in [*rows, "f"]:
+    if r[0] in " -": old.append(r)
+    if r[0] in " +": new.append(r)
+    if r[0] in " +-": continue
+    for side in old, new:
+      said = "\n".join(one[2] for one in side)
+      found.update({name(one): (said, at) for at, one in enumerate(side)})
+    old, new = [], []
+  return found
+
+def begun(said, lang):
+  """What opened the comment or the text in whose middle a hunk begins: its end stands there with no beginning."""
+  shut = re.search(r"(?m)^[^\"'`\n]*?\*/", said)
+  if shut and "/*" not in said[:shut.end()]: return "/*"
+  for quote in ('"""', "'''") if lang in ("py", "pyi", "toml") else ():
+    if said.count(quote) % 2:
+      before, _, after = next(one for one in said.split("\n") if quote in one).partition(quote)
+      if not after.strip(" )],.") and not re.search(r"[=(\[{,]\s*\w{0,2}$", before): return quote
+  return ""
+
+@functools.lru_cache(60)
+def in_lines(said, lang):
+  """The pieces of each line, in the colors of its language."""
+  lines, begins = [[]], begun(said, lang)
+  parts, over = code(begins + said, lang), len(begins)
+  for part, ink in parts:
+    part, over = part[over:], max(0, over - len(part))
+    first, *rest = part.split("\n")
+    lines[-1].append([first, ink]); lines += [[[one, ink]] for one in rest]
+  return [[one for one in line if one[0]] for line in lines]
+
 @functools.lru_cache(400)
 def changed(said, mate):
   """The places of the signs that the other text has not, or None when the two have little in common."""
@@ -93,7 +126,7 @@ def those():
     cwd = f"{cwd}/".removeprefix(f"{me.folder}/").removeprefix("./")
     own.base = cwd
     own.plain = parsed(diff)
-    own.mates, own.kinds, own.was = mated(own.plain), kinds_of(diff), numbers_before(own.plain)
+    own.mates, own.kinds, own.was, own.sides = mated(own.plain), kinds_of(diff), numbers_before(own.plain), sides_of(own.plain)
     own.sums = {}
     for r in own.plain:
       if r[0] in "+-": own.sums[r[3]] = tuple(had + (r[0] == sign) for had, sign in zip(own.sums.get(r[3], (0, 0)), "+-"))
@@ -194,10 +227,11 @@ def code_line(n, r, lit, number, **more):
   """A line of the code with its number, which takes a comment at once."""
   sign, _, said, path = r
   on = n == view.pick
-  code = python(said) if path.rsplit(".", 1)[-1] in CODE else [[said, ""]]
+  whole_, at = own.sides.get(name(r), (said, 0))
+  pieces = in_lines(whole_, path.rpartition(".")[2])[at] or [[said, ""]]
   look_ = {"+": "good", "-": "bad"}.get(sign, "dim")
   mate = own.mates.get(name(r)) if sign in "+-" else None
-  inks = [[p, s or "dim"] for p, s in code] if sign == " " else inked(code, look_, None if mate is None else changed(said, mate))
+  inks = [[p, s or "dim"] for p, s in pieces] if sign == " " else inked(pieces, look_, None if mate is None else changed(said, mate))
   return text(*inks, lead=[(f"{number or '':>5} ", "accent aside" if on or lit else "faint aside", f"noting {n}"), ({"-": "−", "…": "⋮"}.get(sign, sign) + " ", look_ + " aside")], char=True, cut=not on, fill="mark" if on or lit else {"+": "plus", "-": "minus"}.get(sign, ""), on=f"change {n}", **more)
 
 def drawn(n, r, wide, lit):
