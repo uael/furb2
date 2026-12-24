@@ -47,6 +47,7 @@ except Exception as why: ended = ["breaks", repr(why)]
 def begun(texts):
   """An agent at rest on every kit, with a call that runs, an open ask, and the reply that is asked for it."""
   walk = Walk(texts, [n for n in texts if n != "engine"])
+  walk.furb.me.given = {"by": "main"}  # the first agent of a session refuses what each other one does, such as its own pause
   walk.sent, inner = [], walk.kernel.step
   def step(data):
     got = inner(data); walk.sent += json.loads(got)["calls"]
