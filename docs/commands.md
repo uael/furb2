@@ -46,6 +46,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/plan` | Think first and change nothing | plan |
 | `/read_only` | Let the agent change no file | guard |
 | `/recap` | See what happened since a moment | agents |
+| `/refresh` | Begin this window anew at once, with your message and your place as they are. f7 does the same |  |
 | `/rename` | Rename an agent | agents |
 | `/rename_session` | Rename this session | naming |
 | `/restart` | Begin the program of this session again, as when it does not answer. Its agents go on where they were |  |

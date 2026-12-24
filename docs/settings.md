@@ -14,7 +14,6 @@ You can say it to furb in your own words, open the form with `/config` or F6, ru
 | `close` | How many minutes the process of a session stays once nothing runs in it, no window looks on, no timer is set and no question waits for you. Nothing is lost: your next word or window begins it again. -1 lets it stay | `10.0` |
 | `memory` | How much of the memory of the machine, in percent, one command may hold with all that it started, before furb ends it. A third of that while the machine is critically short | `50.0` |
 | `model` | The model that answers in a session, such as "opus" or "opus/high" | `"sonnet"` |
-| `models` | What a kit does with some models alone, by their name or its start, such as [models."opus*".kits.clock] |  |
 | `order` | The kits that come before the others, such as when two of them answer for one model | `[]` |
 | `project` | What you alone want in one project, by its folder, such as [project."~/src/name"]. It stands in your own file alone |  |
 | `strong` | The models for hard work, such as ["opus/xhigh"]. Where a model is named, strong stands for the first of them that answers now, with its effort. By default the one that each provider names | `["opus/high", "codex/gpt-6.3-astra/high"]` |
@@ -49,6 +48,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | [openai](#openai) | Any model of OpenRouter with your key there, each model that Ollama, LM Studio or llama.cpp has on this machine, and those of each other service that speaks as OpenAI does. Of Groq, Mistral, Gemini and some twenty more a key in the environment is enough. | on |
 | [patience](#patience) | Asks an agent that waits long on what runs whether that is right, so that no work stands still in silence. | on |
 | plan | By ctrl+t or /plan the agent that you talk to only thinks and answers: no file changes and no command runs until you take it back. | on |
+| projects | The side lists your sessions under their projects, with the branch and the state of each. A right click archives, renames, groups or stops one, or keeps it at the top. | on |
 | rewind | Rewinds an agent to before a message, with the files as they were, or starts a copy from there. | on |
 | [rex](#rex) | Panes of Rex, the terminal: ctrl+o opens an agent beside your window, and agents open a server, an editor or a diff that you see and type in. | off |
 | schedule | Begins work at a time, once or again and again: each weekday at 9, every 20 minutes, or in an hour. | on |
@@ -56,6 +56,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | [skills](#skills) | Offers your skills to each agent, which loads one when a task needs it. | on |
 | spending | What the replies of all sessions cost today and in the last seven days: by agent, session, account, model and hour, and who uses up each limit. | on |
 | store | Brings kits from repositories, updates them and takes them away. | on |
+| strain | While the processors are full, the side says which agent and which of its commands takes the most of them. | on |
 | [team](#team) | Several agents work in one folder at once: each part has an expert, heavy commands take turns, and what was slow is told. | off |
 | [voice](#voice) | Talk with a session from your phone: a page in your Tailscale network hears you, and one voice answers while the work goes on. | off |
 | [web](#web) | The web: a search, and a page, a PDF or what is said in a video as Markdown. It needs no key. | on |
@@ -124,6 +125,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 |---|---|---|
 | `kits.compact.keep` | How many tokens may stay after a compaction, with the instructions that each request begins with. When skills and agent files alone pass it, 20,000 more of the work may stay word for word, as far as start allows | `50000` |
 | `kits.compact.limit` | At how many tokens the context is compacted, or at 0.6 of what the model can read when that is less | `250000` |
+| `kits.compact.limits` | The same for some models alone, such as { name = "opus*", limit = 300000 }. The longest name that fits the model counts, and for each other model the number above | `[]` |
 | `kits.compact.rest` | From how many tokens on the context of an agent at rest is compacted before its cache ends, since its next request would write all of it again | `150000` |
 | `kits.compact.start` | How many tokens the first request after a compaction may hold, or 0.6 of those before compaction when that is less. When it would hold more, less of the work stays, and then the heaviest skills are turned off. An agent whose skills and agent files pass it while it works is told | `90000` |
 
@@ -179,7 +181,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 
 | Setting | What it does | At the start |
 |---|---|---|
-| `kits.memory.without` | Instructions that no agent reads, such as those for another program, each by its path or the end of it, as "CLAUDE.local.md". An empty list for some models, as in models."haiku*".kits.memory.without, gives these files to those models alone | `[]` |
+| `kits.memory.without` | Instructions that no agent reads, such as those for another program, each by its path or the end of it, as "CLAUDE.local.md" | `[]` |
 
 ### naming
 
