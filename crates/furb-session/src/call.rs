@@ -1,7 +1,7 @@
 //! call: what an agent asks of the world. Each call is read from its text once, into a type that needs no second check.
 use furb_machine::files::Outcome;
 use furb_log::kind;
-use serde::{Deserialize, Deserializer, de::{IgnoredAny, MapAccess, SeqAccess, Visitor}};
+use serde::{Deserialize, Deserializer, de::{DeserializeOwned, IgnoredAny, MapAccess, SeqAccess, Visitor}};
 use serde_json::{Map, Value};
 use std::{collections::{BTreeMap, BTreeSet, HashMap}, fmt};
 
@@ -84,6 +84,17 @@ struct Command {
   _name: String,
 }
 
+/// Why a word is not of its type, if it is not.
+type Refuses = fn(Value) -> Option<String>;
+
+/// Which word of a call does not fit, by its name. The fault of the whole call names only a column of a text that no agent sees.
+fn misfit(said: &str, kind: &str, words: &[(&str, Refuses)]) -> Option<String> {
+  let said: Vec<Value> = serde_json::from_str(said).ok()?;
+  words.iter().zip(said.into_iter().skip(2)).find_map(|((word, refused), said)| Some(format!("{word} of {kind}: {}", refused(said)?)))
+}
+
+fn refused<T: DeserializeOwned>(word: Value) -> Option<String> { serde_json::from_value::<T>(word).err().map(|why| why.to_string()) }
+
 /// Each kind with its words, in the order in which `crates/furb-agent/text/engine.py` and the kits of furb send them. A word that an older engine
 /// does not send comes last and has a default, for a session keeps its engine until its text changes.
 macro_rules! calls {
@@ -98,7 +109,9 @@ macro_rules! calls {
       /// A call of a known kind with fitting words, or what its agent reads instead of a result.
       pub(crate) fn of(said: &str) -> Outcome<Self> {
         match kind(said) {
-          $($kind => serde_json::from_str(said).map(Self::$name).map_err(|why| format!("{} takes other words: {why}", $kind)),)*
+          $($kind => serde_json::from_str(said).map(Self::$name).map_err(|why| {
+            misfit(said, $kind, &[$((stringify!($word), refused::<$type>)),*]).unwrap_or_else(|| format!("{} takes other words: {why}", $kind))
+          }),)*
           other => Err(format!("nothing here answers {other}")),
         }
       }
