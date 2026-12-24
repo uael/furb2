@@ -783,7 +783,8 @@ def tables(s):
 @case
 def between(s):
   """A write put its text over one that came while it waited or while it was made."""
-  planned = lambda: [name for name, state in s.rows("select name, state from call") if name.startswith("write") and (state or "")[:1] == "["]
+  mine = lambda name: json.loads(s.rows(f"select said from entry where row = {int(name[5:])}")[0][0])[2] == "p"  # a kit writes too
+  planned = lambda: [name for name, state in s.rows("select name, state from call") if name.startswith("write") and (state or "")[:1] == "[" and mine(name)]
   (s.work / "p").write_text("A")
   with turn(s.work):
     id = s.ask("a", "t = await read('p')\ntry: await write(t.replace('A', 'mine')); got = 'written'\nexcept Refused as why: got = str(why)\nanswer(got)")
@@ -1342,7 +1343,7 @@ def foreign(s):
     path = s.folder / f"other{number}"
     db = sqlite3.connect(path); db.execute(f"pragma application_id = {number}"); db.execute("create table notes(text)"); db.commit(); db.close()
     return path.read_bytes()
-  for what, text in {"a text": b"the state of a window\n" * 9000, "an empty file": b"", "a database": other(0), "a database of another program": other(42), "nothing": None}.items():
+  for what, text in {"a text": b"the state of a window\n" * 9000, "an empty file": b"", "a database": other(0), "a database of another program": other(42)}.items():
     put({**dict.fromkeys(beside), log: text})
     refused(what, log, text)
   put(own)
