@@ -218,7 +218,8 @@ def plain(w):
   """Each other question to people stands in the same card, and its answer has the answer_type that was asked for. A program shows its questions while it is written, so the bar of the card is what tells that one is asked."""
   w.until("to main +script"); w.type("Go\r")
   w.until("┃ Shall I"); w.type("\t"); w.until("1  yes"); w.type("no"); w.until("› 2  no"); w.type("\r")
-  w.until("┃ How many"); w.type("\tsoon\r"); w.until("it asks for int"); w.type("\x1512\r")
+  w.until("┃ How many"); w.type("\t"); w.until("Type your answer above"); assert "1  Type" not in w.text(), w.text()
+  w.type("soon\r"); w.until("it asks for int"); w.type("\x1512\r")
   w.until("┃ Which one"); w.until("2  blue"); w.type("\t2\r"); w.until("got False 12 2. blue")
 
 def fields(w):
@@ -270,6 +271,14 @@ def puts_off(w):
   w.until("Postgres  many"); w.until("enter answer")
   w.type("2\r"); w.until(r"2  \[ \] door"); w.type("\r"); w.until(r"got \['Postgres', \['log'\]\]")
 
+def keeps(w):
+  """In a narrow window the card at rest says what his silence decides and when, whole. A question that he answered with one of his own comes back under its number, and the other one keeps its own. The words that say click take the press."""
+  w.resize(66, 55); w.until("to main +script"); w.type("Go\r"); w.until("┃ 1 Where shall.* 2 Which col")
+  w.until("SQLite holds in 59m [0-9]+s"); assert "enter answer" not in w.text(), w.text()
+  w.type("\t"); w.until("enter answer"); w.type("Does it need a server?\r"); w.until("asked main back"); w.until("it is asked again")
+  w.until("1 Where shall.* 2 Which col"); w.type("\x1b"); w.until("/ commands"); w.press(*w.find("1 Where shall")); w.until("It needs none"); w.until("enter answer")
+  w.type("\x0c"); w.until("put off  Where shall"); w.type("\x1b"); w.until("/ commands"); w.press(*w.find("click to take it up")); w.until("It needs none"); w.until("enter answer")
+
 def numbers(w):
   """One message with the numbers of two questions answers both, and says so before it goes. With a blank in front, and with other words, it stays a message."""
   w.resize(120, 50); w.until("to main +script"); w.type("Go\r"); w.until("┃ 1 Which store"); w.until("2 Which parts")
@@ -290,6 +299,14 @@ WINDOWS = {
 elif not hasattr(asked, "second"):
   asked.second = asked.again("It needs no server.")
   say(f"got {await asked.second}")""", asks_back),
+  "keeps": ("""if "one" not in globals():
+  one = choose("Where shall the stock live?", {"SQLite": [82, "one file"], "Postgres": [61, "a server to keep"]}, best="SQLite", within=3600)
+  two = choose("Which columns shall the report show?", ["name", "count"], best=["name"], many=True)
+  await one
+elif not hasattr(one, "second"):
+  one.second = one.again("It needs none.")
+  say("it is asked " + "again")
+await two""", keeps),
   "puts_off": (TWO, puts_off), "numbers": (TWO, numbers),
   "fields": ("""got = await ask({"ok": bool, "how": typing.Literal["squash", "merge"], "why": str}, "May it land?", to="@people")
 say(f"got {[got[k] for k in ('why', 'how', 'ok')]}")""", fields),
@@ -312,5 +329,6 @@ WINDOW_PLANTS = {
   "typed": ("if a and takes not in dialogs: dialogs.append(takes)", "if a and takes not in dialogs: dialogs.append(takes); takes.on = True"),
   "weighs": ('right=(weight, "dim")', 'right=("", "dim")'),
   "asks_back": ("which.at, takes.on = rest[0] if rest else \"\", bool(rest)", "raise ValueError"), "numbers": ("if not (got := numbered(draft.text)): return False", "return False"),
+  "keeps": ("before if before and before not in held_ else max(", "max("),
   "puts_off": ('late.append(text(("put off  "', 'late.append(text(("put away  "'),
   "reads_on": ("if sum(rows) <= high: return", "if 1: return"), "reads_low": ("if small := low(", "if small := 0 and low(")}

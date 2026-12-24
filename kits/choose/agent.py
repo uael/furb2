@@ -8,7 +8,7 @@ def choose(question, options: dict | list, best="", many=False, within=0, to="@p
 # What follows is in no text that you read at your start. await read("furb://kits/choose/agent.py", span()) shows it.
 COMMANDS = {"later": "Put a question off", "choose": ""}
 
-def _choose(question, options, best, many, within, to):
+def _choose(question, options, best, many, within, to, again=""):
   """The answers stand in the answer_type, so any client can offer them. What each one does and shows goes beside it, in the place that an agent has for its first replies."""
   put = options, best, many, within, to
   if not isinstance(options, dict): options = dict.fromkeys(options, "")
@@ -27,12 +27,12 @@ def _choose(question, options, best, many, within, to):
   if weights and (wrong := [x for x in looks if not 0 <= weights.get(x, -1) <= 100]): raise Refused(f"each answer has a weight from 0 to 100, or none has one: {wrong}")
   if not best and (within or not (many and told)): raise Refused(f"best is missing: name the most correct answer, however much work it is, of {[*looks]}. When you cannot, weigh again before you ask" + ", or say best=[] when he may take none" * many)
   answer_type = f"typing.Literal[{', '.join(map(repr, looks))}] | str"
-  a = call("ask", to, f"list[{answer_type}]" if many else answer_type, question, [{"looks": looks, "best": best, "weights": weights, "until": within and loop().time() + within}])
+  a = call("ask", to, f"list[{answer_type}]" if many else answer_type, question, [{"looks": looks, "best": best, "weights": weights, "until": within and loop().time() + within, **({"again": again} if again else {})}])
   def made(got):
     """A question of his in place of an answer chooses nothing: the program that waits for a choice ends there, and the agent answers him first."""
     late and late.cancel()
     if asks_ := next((x for x in (got if many else [got]) if isinstance(x, str) and x not in looks and re.search(r"[?？]\W*$", x)), ""):
-      a.again = lambda said: _choose("\n\n".join([question, "> " + asks_.strip().replace("\n", "\n> "), said]), *put)
+      a.again = lambda said: _choose("\n\n".join([question, "> " + asks_.strip().replace("\n", "\n> "), said]), *put, a.id)
       raise Refused(f"nothing is chosen yet, he asks back: {asks_}\nAnswer him by `await {a.id}.again('your answer')`: it puts the same choice again, with your words below it")
     return got
   late, a.made = None, made

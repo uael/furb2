@@ -8,6 +8,8 @@ the first right answer are those of each ask.
 | Where the answers stand | In the type, as `Literal[...] \| str`. Any client can offer them, also one without the kit, and his own words always pass | 85. In the text, as Markdown that the window parses (45) |
 | Where the look of each stands | What it does, its preview, what is recommended and the deadline go beside the type, in the place of the first replies | 85. A new kind of call (30), which Rust would have to know |
 | Several questions | Several calls, awaited together. The window shows all that is open as one card with a tab for each | 90. One call with a list (60): a second form for the same thing |
+| The number of a question | It keeps it while it is open. One that comes again after he asked back takes its old one, and so has `again` beside `until` | 90. Its place in the row (20): an answer by number went to the other question |
+| What the head of the card says at rest | What his silence decides and when, whole, and how he answers in the room that is left | 88. How he answers first (30): in 66 columns it hid the time |
 | The name | `choose` | 84. `question` (60), a word that the core needs for other things |
 | When the card takes keys | Only after tab or a click. A person who types a message never answers by accident | 95. As soon as it shows (0): it takes keys that he types |
 | How the answers are compared | Each has its weight of 100 at the right of its row, and what speaks for and against it. One without a weight among others is refused | 88. The weight in the words (60): he seeks it in each row, and no client can read it. Below the answer that he stands on alone (40): he compares from memory |
