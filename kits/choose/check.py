@@ -515,7 +515,7 @@ WINDOW_PLANTS = {
   "led": (' if how.get("led") else f"nobody', ' if 0 else f"nobody'),
   "plain": ("SORTS.get(f.answer_type) or ", ""),
   "mine": ('p["line"].get("answer")): p for p', 'p["line"].get("answered")): p for p'),
-  "lapses": ("return takes.lent and not held", "return False and not held"),
+  "lapses": ("return which.lent and not held", "return False and not held"),
   "decided": ('if own.way == way: ways("enter")', 'ways("enter")'),
   "typed": ("if a and takes not in dialogs: dialogs.append(takes)", "if a and takes not in dialogs: dialogs.append(takes); takes.on = True"),
   "weighs": ('right=(weight, "dim")', 'right=("", "dim")'),
