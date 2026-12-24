@@ -46,16 +46,14 @@ pub(crate) enum Want {
   Known { call: String, to: String },
   /// Look at the files of the settings, then tell one or change it.
   Set(String, call::Setting),
-  /// The files must be looked at again, for a call, with the state that the log holds of it.
-  Reload(String, Option<String>),
+  /// The files must be looked at again, for a call.
+  Reload(String),
   /// A kit must come to the agent.
   Take(String, String),
-  /// A text must come to all agents.
-  Change(String, call::Change),
-  /// A text must be tried on the past of an agent.
-  Try(String, call::Trial),
   /// A step failed, and it must be found out whether a text of furb is to blame. The agent rests only after that.
   Doubt(Step, Stopped),
+  /// The agent does not open from its log.
+  Unopened(String),
 }
 
 /// The living Python of the agent, from its first event of a start until it ends.
@@ -438,9 +436,14 @@ impl Session {
     self.life.as_ref().map_or_else(|| ran(&self.log, None), |life| Ok(life.texts.clone()))
   }
 
-  /// Whether the agent is open and still has to hear the text of this name.
-  pub(crate) fn awaits(&self, kit: &str) -> bool {
-    self.life.as_ref().is_some_and(|life| self.home.lacks(&life.texts).iter().any(|(name, _)| name == kit))
+  /// Whether the agent is open and still has to hear a text.
+  pub(crate) fn awaits(&self) -> bool {
+    self.life.as_ref().is_some_and(|life| !self.home.lacks(&life.texts).is_empty())
+  }
+
+  /// Whether the agent runs this kit.
+  pub(crate) fn has(&self, run: &Run) -> bool {
+    self.life.as_ref().is_some_and(|life| life.texts.kits.contains(run))
   }
 
   /// Give the agent a text. What it runs on counts from here, so no text is given twice while it waits.
@@ -895,17 +898,6 @@ impl Session {
     self.turn()
   }
 
-  /// Hear an event once more, right after the text of furb that comes.
-  pub(crate) fn retry(&mut self, event: Event) -> Result<()> {
-    if self.ended() {
-      return self.misses(&event);
-    }
-    self.rouse()?;
-    let at = self.queue.iter().position(|(event, _)| kind(&event.said) == "furb").map_or(0, |at| at + 1);
-    self.queue.insert(at, (event, 0));
-    Ok(())
-  }
-
   /// Whether it needs no process: nothing of it runs or comes by itself, and it asks no person. Its log holds all that it was told.
   pub(crate) fn needs_nothing(&self) -> bool {
     let rests = self.queue.is_empty() && self.steps.is_empty() && !self.saves && self.late.is_none() && self.rests();
@@ -1022,7 +1014,9 @@ impl Session {
       }
       // A log that cannot be read is no fault of its agent, and the next start goes on from a spare.
       (Err(why), Some(_)) if Log::mend(&self.folder.join("log"))? => Err(Fault(format!("the log of {} is damaged: {why}", self.name))),
-      (Err(why), Some(_)) => if self.way.is_some() { self.stays(&format!("that moment does not open again: {why}")) } else { self.fails(&why.to_string()) },
+      (Err(why), Some(_)) if self.way.is_some() => self.stays(&format!("that moment does not open again: {why}")),
+      (Err(why), Some(_)) if self.born.is_none() => self.fails(&why.to_string()),
+      (Err(why), Some(_)) => { self.wants.push(Want::Unopened(why.to_string())); Ok(()) }
       (_, None) => Ok(()),
     }
   }
@@ -1323,16 +1317,13 @@ impl Session {
       // The way back begins once each call of this step stands here.
       Ok(Call::Back(one)) => return self.leads(Way { to: one.to, model: one.model, given: one.given, event: Event { settles: vec![call], ..Event::default() }, stands: false }),
       Ok(Call::Take(one)) => Want::Take(call, one.name),
-      Ok(Call::Change(one)) => Want::Change(call, one),
-      Ok(Call::Trial(_)) if stopped => return self.settle(&call),
-      Ok(Call::Trial(one)) => Want::Try(call, one),
       Ok(Call::Model(_)) => return if self.thinks().first().is_some_and(|(first, _)| *first == call) { self.think() } else { Ok(()) },
       Ok(Call::Trusts(one)) => {
         let config = Arc::clone(&home.config);
         Want::Do(Task::Apart { call, work: Box::new(move || config.hand(&one.things).map(|said| ended(json!(said)))) })
       }
       Ok(Call::Cost(_)) => self.costs(call)?,
-      Ok(Call::Reload(_)) => Want::Reload(call, state),
+      Ok(Call::Reload(_)) => Want::Reload(call),
     };
     self.wants.push(want);
     Ok(())

@@ -34,7 +34,6 @@ mod over;
 
 pub(crate) use finds::Searches;
 use finds::Search;
-pub(crate) use over::{copy, take};
 
 /// How often the files of the settings are looked at while somebody looks on or work runs, in seconds.
 const LOOK: f64 = 0.5;
@@ -63,10 +62,12 @@ const SHOWS: usize = 8;
 
 /// What the loop waits for.
 enum Job {
-  /// Work for an agent, or for none when a newer build opens a copy.
+  /// Work for an agent.
   Of(Rc<str>, Task),
   /// Other texts are tried.
-  Check(Box<change::Try>),
+  Check(change::Try),
+  /// Another furb is made ready, whose program this is.
+  Ready(PathBuf),
   /// The log of an agent comes onto the disk up to this row, and then what waited for that goes on.
   Sync { agent: Rc<str>, log: PathBuf, row: i64, wants: Vec<Want> },
   Accept(Rc<UnixListener>),
@@ -87,24 +88,11 @@ enum Job {
   Clear(PathBuf),
 }
 
-impl Job {
-  /// Whether a copy in which a newer build is tried does this too: it opens each agent and takes its steps, and nothing of it leaves the copy.
-  fn inside(&self) -> bool {
-    match self {
-      Self::Of(_, task) => match task {
-        Task::Open(_) | Task::Step { .. } | Task::Copy { .. } => true,
-        Task::Save { .. } | Task::Lay { .. } | Task::Job { .. } | Task::Apart { .. } | Task::Plan { .. } | Task::Spare(_) | Task::Clear(_) => false,
-      },
-      Self::Check(_) | Self::Sync { .. } => true,
-      Self::Accept(_) | Self::Receive { .. } | Self::Send { .. } | Self::Look { .. } | Self::Begin { .. } | Self::First { .. } | Self::Show { .. } | Self::List { .. } | Self::Seek { .. } | Self::Clear(_) => false,
-    }
-  }
-}
-
 /// The end of a [`Job`], with all that it took along.
 enum Came {
   Of(Rc<str>, Done),
-  Checked(Box<change::Try>, Option<String>),
+  Checked(change::Tried),
+  Ready(Outcome<()>),
   Synced { agent: Rc<str>, row: i64, wants: Vec<Want>, got: Outcome<Outcome<()>> },
   Client { socket: Rc<UnixListener>, stream: Option<UnixStream> },
   Heard { client: u64, lines: Option<(usize, Vec<u8>)> },
@@ -146,8 +134,8 @@ pub(crate) struct Host {
   archived: PathBuf,
   home: Rc<Home>,
   running: change::Running,
-  /// Which build serves this. A copy has none, so nothing of it leaves the copy.
-  build: Option<Build>,
+  /// Which furb serves this.
+  build: Build,
   agents: BTreeMap<String, Session>,
   clients: BTreeMap<u64, Client>,
   /// What kits are asked to show now, each with the clients that wait for it and their keys.
@@ -185,10 +173,8 @@ pub(crate) struct Host {
 async fn run(job: Job) -> Came {
   match job {
     Job::Of(agent, task) => Came::Of(agent, work::run(task).await),
-    Job::Check(one) => {
-      let (one, broke) = change::check(one).await;
-      Came::Checked(one, broke)
-    }
+    Job::Check(one) => Came::Checked(change::check(one).await),
+    Job::Ready(program) => Came::Ready(look::warm(&program).await),
     Job::Sync { agent, log, row, wants } => {
       let got = apart(move || Log::sync(&log).map(|()| Log::fold(&log).map_err(|why| why.to_string())).map_err(|why| why.to_string())).await;
       Came::Synced { agent, row, wants, got }
@@ -292,21 +278,22 @@ fn clear(folder: &Path) -> io::Result<()> {
 }
 
 impl Host {
-  pub(crate) fn new(folder: PathBuf, places: Places, shipped: Shipped, interpreter: Rc<Interpreter>) -> Result<Self> {
+  pub(crate) fn new(places: Places, shipped: Shipped, interpreter: Rc<Interpreter>, build: Build) -> Result<Self> {
+    let folder = build.place();
     fs::create_dir_all(shipped.home.join("snapshots")).map_err(Fault::at(&shipped.home))?;
     let main = folder.join(MAIN).join("log");
     // A person finds his session again in any case, and its agent reads where the rest of its past stands.
-    let lost = lost(&folder.join(MAIN));
-    if lost {
+    if lost(&folder.join(MAIN)) {
       Log::leave(&main)?;
     }
-    let read = || Log::open(&main).and_then(|log| Ok(log.last()?.0 > 0));
-    let lived = if Log::stands(&main) { mended(&main, read)? } else { lost };
+    if Log::stands(&main) {
+      mended(&main, || Log::open(&main).and_then(|log| log.last().map(drop)))?;
+    }
     let config = Arc::new(Config::read(&shipped, &places));
-    let running = change::Running::new(&folder, &config, lived)?;
+    let running = change::Running::new(&config)?;
     let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config, texts: running.texts(), instructions: running.instructions.clone() });
     let people = People::new(folder.join("people.json"), account()?, &home.places.home, now())?;
-    let mut host = Self { people, went: VecDeque::new(), running, build: None, lock: Held::new(folder.join("lock")), full: None, low: String::new(), crowded: false, rooms: vec![Vec::new(); SAVES], archived: folder.join(ARCHIVED), folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), owed: Vec::new(), came: 0, early: None, read: 1, looked: now(), used: now(), jobs: Vec::new(), spare: Vec::new() };
+    let mut host = Self { people, went: VecDeque::new(), running, build, lock: Held::new(folder.join("lock")), full: None, low: String::new(), crowded: false, rooms: vec![Vec::new(); SAVES], archived: folder.join(ARCHIVED), folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), owed: Vec::new(), came: 0, early: None, read: 1, looked: now(), used: now(), jobs: Vec::new(), spare: Vec::new() };
     if !Log::stands(&main) {
       let first = host.birth((MAIN, &host.home.config.model(), &json!({})), None)?;
       host.create(MAIN, Birth { made: BORN, first: &first, source: "" }, None)?;
@@ -334,7 +321,7 @@ impl Host {
     if let Some((key, text)) = crash::told(host.agents.values()) {
       host.tell(MAIN, Some(format!("came back {}", digest(key.as_bytes()))), ["@people", &text])?;
     }
-    host.regret()?;
+    host.first_look()?;
     Ok(host)
   }
 
@@ -382,7 +369,8 @@ impl Host {
     }
     self.agents.values_mut().try_for_each(Session::tries)?;
     self.texts()?;
-    self.newer()
+    self.newer();
+    Ok(())
   }
 
   /// All that is due now, and what clients have not read yet.
@@ -536,10 +524,9 @@ impl Host {
           session.set(call, one)?;
         }
       }
-      Want::Reload(call, since) => self.reload((agent.to_string(), call), since)?,
+      Want::Reload(call) => self.reload((agent.to_string(), call)),
       Want::Take(call, kit) => self.takes((agent.to_string(), call), kit),
-      Want::Change(call, one) => self.change((agent.to_string(), call), one)?,
-      Want::Try(call, one) => self.attempts((agent.to_string(), call), one)?,
+      Want::Unopened(why) => self.unopened(agent, &why)?,
       Want::Doubt(step, why) => self.doubt(agent, step, why)?,
     }
     Ok(())
@@ -1049,8 +1036,8 @@ impl Host {
 
   fn came(&mut self, came: Came) -> Result<()> {
     match came {
-      Came::Of(agent, done) if agent.is_empty() => self.rehearsed(done)?,
-      Came::Checked(one, broke) => self.checked(*one, broke.as_deref())?,
+      Came::Checked(tried) => self.checked(tried)?,
+      Came::Ready(got) => self.build.ready(got)?,
       Came::Synced { agent, row, wants, got } => {
         if let Err(why) = got.map_err(Fault)? {
           disk::note(&format!("the last commits of {agent} stay beside its log: {why}"));

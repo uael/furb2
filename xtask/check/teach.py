@@ -492,7 +492,7 @@ def played(model, name, text, label, task, proof, files, how, place):
     faults = [note for note in notes if note[0] != "+"]
     bad = [*why, *[note for note in faults], *["the proof of the task fails"] * (not right)]
     says = asked_after(place, env, f"A check from outside says that this is wrong: {'; '.join(bad)[:700]}." if bad else "A check from outside says that it is right.")
-  for saved in [*place.glob("h/sessions/*/*/pages"), *place.glob("h/sessions/*/furb.build")]: saved.unlink(missing_ok=True)  # 20 MB for each agent, and who reads a run reads its log
+  for saved in place.glob("h/sessions/*/*/pages"): saved.unlink(missing_ok=True)  # 20 MB for each agent, and who reads a run reads its log
   row = {"says": says, "case": name, "model": model, "text": label, "digest": digest(text), "at": time.time(), "held": right and not why and not faults, "right": right, "how": notes, "why": why, "seconds": round(took), "replies": len(codes), "raised": raised, **spent,
     "agents": len({agent for agent, *_ in replies(place)}), "used": {power: n for power, n in used.items() if n}, "place": str(place)}
   with LOCK, open(PLACE / "runs.jsonl", "a") as to: to.write(json.dumps(row) + "\n")

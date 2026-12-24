@@ -26,13 +26,11 @@ pub(crate) struct Here {
   site: Site,
 }
 
-/// The folder of this furb: the nearest one above its program that holds `crates/furb-agent/text/engine.py`. That is the repository for a build in it,
-/// and the folder of the program for a folder that was copied anywhere.
+/// The folder of this furb.
 fn own() -> Result<PathBuf> {
   // A link to furb, such as one in a folder of the PATH, stands for the furb that it names.
   let program = furb_protocol::program().and_then(|called| fs::canonicalize(called).map_err(Fault::at("furb")))?;
-  let folder = program.ancestors().find(|folder| folder.join("crates/furb-agent/text/engine.py").is_file()).map(Path::to_path_buf);
-  folder.ok_or_else(|| Fault(format!("no folder above {} holds crates/furb-agent/text/engine.py: keep furb in its folder, or name that folder in FURB_ROOT", program.display())))
+  furb_session::folder(&program).map(Path::to_path_buf).ok_or_else(|| Fault(format!("no folder above {} holds crates/furb-agent/text/engine.py: keep furb in its folder, or name that folder in FURB_ROOT", program.display())))
 }
 
 /// Which furb this is: its version, with the commit that the folder of a landing or of a release bears, or the folder of any other build.
@@ -154,11 +152,10 @@ impl Here {
     furb_machine::goes_first();
     let name = far.map(Far::name);
     let trial = env::var_os(furb_window::TRIAL).map(PathBuf::from);
-    // A person went back from this furb, and its window can be what is broken.
-    if name.is_none() && trial.is_none() && let Some(root) = Build::rolled(&self.shipped.home, &self.site.session).filter(|root| *root != self.shipped.root) {
-      let (furb, session) = (root.join("furb"), self.site.session.file_name().unwrap_or_default());
+    // The session went back from this furb, and its window can be what is broken.
+    if name.is_none() && trial.is_none() && let Some(furb) = Build::rolled(&self.site.session).filter(|furb| !fs::canonicalize(env::current_exe().unwrap_or_default()).is_ok_and(|own| own == *furb)) {
       let agent = agent.map(|agent| ["--agent", agent]).into_iter().flatten();
-      return Err(Fault::at(&furb)(process::Command::new(&furb).env_remove("FURB_ROOT").arg("--in").arg(session).args(agent).exec()));
+      return Err(Fault::at(&furb)(process::Command::new(&furb).env_remove("FURB_ROOT").arg("--in").arg(self.site.session.file_name().unwrap_or_default()).args(agent).exec()));
     }
     let program = furb_protocol::program()?;
     let words = self.words(&program, name.as_deref())?;
@@ -180,45 +177,23 @@ impl Here {
   }
 }
 
-/// How a build comes to a session: to serve it, to play a trial in a folder, as a newer one that opens a copy in a folder, or as the one
-/// before, with the program that a newer one stands in.
-#[derive(Clone, Copy)]
-enum Comes<'a> {
-  Itself,
-  Trial(&'a Path),
-  Take(&'a Path),
-  Back(&'a Path),
+/// Make ready what the first start of this furb waits for. Who hears a word back knows that it runs here.
+fn warm() -> Result<()> {
+  let here = Here::find(Path::new("."), None)?;
+  let interpreter = Rc::new(Interpreter::new(&here.interpreter()?, &here.cache())?);
+  Runtime::new().map_err(Fault::at("furb"))?.block_on(furb_session::warm(here.places(), here.shipped, interpreter))?;
+  print("[]")
 }
 
-#[expect(clippy::exit, reason = "a fault ends with 1, and nothing is open here that an end could cut")]
-fn fits(here: &Here) -> Result<()> {
-  let all = furb_session::fits(&here.site.session, &here.places(), &here.shipped, || Interpreter::new(&here.interpreter()?, &here.cache()))?;
-  if all { Ok(()) } else { process::exit(3) }
-}
-
-fn serve(here: &Here, comes: Comes) -> Result<()> {
+fn serve(mut here: Here) -> Result<()> {
+  furb_machine::goes_first();
   let site = &here.site;
-  // Nobody waits for a trial.
-  if matches!(comes, Comes::Itself | Comes::Back(_)) {
-    furb_machine::goes_first();
-  }
   // A daemon that became this one left it the supervisors of what runs.
   job::reap().map_err(Fault::at(&site.session))?;
   // Each command, reply and write that is under way waits in a thread of this pool. At its usual bound of 256 the daemon heard nobody any more.
   let pool = ProactorBuilder::new().thread_pool_limit(THREADS).to_owned();
   let runtime = Runtime::builder().with_proactor(pool).build().map_err(Fault::at(&site.session))?;
-  let interpreter = || -> Result<Rc<Interpreter>> { Ok(Rc::new(Interpreter::new(&here.interpreter()?, &here.cache())?)) };
-  let from = match comes {
-    Comes::Itself => None,
-    Comes::Back(program) => Some(program),
-    Comes::Trial(folder) => return runtime.block_on(furb_session::test_on_past(folder, interpreter()?)),
-    Comes::Take(folder) => {
-      furb_session::copy(&site.session, folder)?;
-      let session = Session::new(folder.to_owned(), here.places(), here.shipped.clone(), interpreter()?)?;
-      return print(&json!(runtime.block_on(session.take())?).to_string());
-    }
-  };
-  // The lock stays taken for some milliseconds after a daemon became this one: 10 of 35 starts met it so.
+  // Each client that looks for a daemon holds the lock for a moment.
   let free = async {
     loop {
       if let Some(lock) = site.lock().transpose() {
@@ -230,11 +205,13 @@ fn serve(here: &Here, comes: Comes) -> Result<()> {
   let Ok(lock) = runtime.block_on(timeout(HELD, free)) else { return Err(Fault("another daemon serves this session".to_owned())) };
   let lock = lock?;
   Site::serves(&lock)?;
-  let build = Build::begin(&site.session, &here.shipped.root, from)?;
+  let build = Build::begin(&site.session, &here.shipped.root)?;
+  build.root().clone_into(&mut here.shipped.root);
   let shipped = Shipped { root: build.texts().to_owned(), ..here.shipped.clone() };
   let served = runtime.block_on(async {
     let places = Places { furb: shipped.root.clone(), ..here.places() };
-    let session = Session::new(site.session.clone(), places, shipped, interpreter()?)?.on(build);
+    let interpreter = Rc::new(Interpreter::new(&here.interpreter()?, &here.cache())?);
+    let session = Session::new(places, shipped, interpreter, build)?;
     let socket = site.socket();
     match fs::symlink_metadata(&socket) {
       Ok(found) if found.file_type().is_socket() => fs::remove_file(&socket).map_err(Fault::at(&socket))?,
@@ -242,8 +219,8 @@ fn serve(here: &Here, comes: Comes) -> Result<()> {
       Err(why) if why.kind() == io::ErrorKind::NotFound => {}
       Err(why) => return Err(Fault::at(&socket)(why)),
     }
-    sessions::keep(here)?;
-    far::keep(&here.shipped.home, &here.shipped.root).map_err(Fault::at(&here.shipped.home))?;
+    sessions::keep(&here)?;
+    far::keep(&here.shipped.home).map_err(Fault::at(&here.shipped.home))?;
     let listener = UnixListener::bind(&socket).await.map_err(Fault::at(&socket))?;
     session.live(listener, !site.stays).await?;
     // One that rests has no job, but what a command left behind, such as a server, that somebody still uses.
@@ -385,18 +362,9 @@ enum Alone {
   /// Compile the interpreter of a folder for another machine, as a copy of furb brings it
   #[command(after_help = "Example: furb compile interpreter aarch64-unknown-linux-gnu")]
   Compile { folder: PathBuf, target: String },
-  /// Play a trial in a folder. A daemon says this to a build of furb, as the two that follow
-  #[command(hide = true)]
-  Try { at: PathBuf, #[command(subcommand)] serve: Serve },
-  /// Open a copy of a session in a folder, as a newer build
-  #[command(hide = true)]
-  Take { at: PathBuf, #[command(subcommand)] serve: Serve },
-  /// Say of each agent in use in a session whether it takes the texts of this build. It ends with 3 when one does not
-  #[command(hide = true)]
-  Fits { #[command(subcommand)] serve: Serve },
-  /// Serve a session again as the build before, with the program that a newer one stands in and the folder of its own texts
-  #[command(hide = true)]
-  Back { program: PathBuf, root: PathBuf, #[command(subcommand)] serve: Serve },
+  /// Make ready what the first start of this furb waits for, and say whether it runs here. A session says it before it goes on as a newer furb
+  #[command(hide = true, alias = "take")]
+  Warm { #[arg(trailing_var_arg = true, allow_hyphen_values = true)] _words: Vec<String> },
 }
 
 /// What `furb sessions` does beside its list.
@@ -426,12 +394,6 @@ enum Act {
     /// Its name from now on
     name: String,
   },
-}
-
-/// The words with which that build would serve the session.
-#[derive(Subcommand)]
-enum Serve {
-  Serve(Served),
 }
 
 /// The session of a folder, or that of one run there.
@@ -566,11 +528,8 @@ impl Alone {
         print(&sessions::each(&[session], json, &format!("has the name {}", name.trim()), |one| sessions::rename(one, &name, by))?)
       }
       Self::Move { session } => print(&sessions::take(&session)?),
-      Self::Serve(Served { folder, run }) => serve(&Here::new(&folder, run.as_deref())?, Comes::Itself),
-      Self::Try { at, serve: Serve::Serve(Served { folder, run }) } => serve(&Here::new(&folder, run.as_deref())?, Comes::Trial(&at)),
-      Self::Take { at, serve: Serve::Serve(Served { folder, run }) } => serve(&Here::new(&folder, run.as_deref())?, Comes::Take(&at)),
-      Self::Fits { serve: Serve::Serve(Served { folder, run }) } => fits(&Here::find(&folder, run.as_deref())?),
-      Self::Back { program, root, serve: Serve::Serve(Served { folder, run }) } => serve(&Here::on(&folder, run.as_deref(), root)?.made()?, Comes::Back(&program)),
+      Self::Serve(Served { folder, run }) => serve(Here::new(&folder, run.as_deref())?),
+      Self::Warm { .. } => warm(),
       Self::Socket { person } => {
         furb_machine::goes_first();
         far::socket(person.as_deref())

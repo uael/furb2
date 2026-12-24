@@ -1,10 +1,8 @@
 """kills: does a session lose work, or do it twice, when its daemon is killed at any moment?
 
-A script stands in place of the model. Its program appends lines with commands, changes files, sleeps, and changes furb itself, with a text
-that stays, one that fails later and a trial, again and again. The daemon gets
-SIGKILL at random moments and starts again, and the task is said again after each start under its one key. At the end each line stands
-once, each file holds its last text, each agent and the disk hold the text of furb that texts.json names, and the log holds the task once and
-leaves no call open.
+A script stands in place of the model. Its program appends lines with commands, changes files, sleeps, and changes the engine that runs it, again
+and again. The daemon gets SIGKILL at random moments and starts again, and the task is said again after each start under its one key. At the end
+each line stands once, each file holds its last text, each agent runs the last engine, and the log holds the task once and leaves no call open.
 
   python3 xtask/check/kills.py [kills] [seed] [sessions at once]
   python3 xtask/check/kills.py --plant    the control: one command that ended is made to run again, then each fault of a text is planted, and the check must see all"""
@@ -56,16 +54,14 @@ def fresh(furb):
 
 WORDS = '''if asking.get().id != "room":
   n = globals().get("n", 0) + 1
-  if n == 1: await kit("improve"); reader = await start_agent("reader")
+  if n == 1:
+    await kit("ceiling"); reader = await start_agent("reader")
+    if "budget" not in globals(): raise ValueError("a kit is there, and its verbs are not")
   work = [bash(f"echo a{n} >> out.txt; sleep 0.0{n % 7}"), bash(f"sleep 0.0{n % 3}; echo b{n} >> out.txt")]
-  plain = furb.source.split("\\n# round ")[0]
-  if n % 6 == 1: await replace_code(plain + f"\\n# round {n}\\n")
-  if n % 6 == 2 and (seen := await test_on_past(plain))["broke"]: raise ValueError(seen)
-  if n % 6 == 4:
-    held = furb.source
-    await replace_code(held.replace("  match [kind, *words]:", f"  if 'late{n}' + 'fault' in str(words): raise ValueError('late')\\n  match [kind, *words]:"))
-    await bash(f"echo late{n}fault")
-    if furb.source != held: raise ValueError("a text that failed is still here")
+  if n % 4 == 1:
+    await bash("cat > engine.new && mv engine.new ../root/crates/furb-agent/text/engine.py", furb.source.split("\\n# round ")[0] + f"\\n# round {n}\\n")
+    said = await reload()
+    if not furb.source.endswith(f"# round {n}\\n"): raise ValueError(f"the engine is not the last one: {said}")
   await asyncio.gather(*work)
   await write(f"f{n % 5}.txt", f"{n}\\n")
   await write((await read(f"f{n % 5}.txt")).replace(f"{n}\\n", f"{n}!\\n"))
@@ -186,6 +182,7 @@ def few(folder, most):
     for old in sorted(folder.iterdir(), key=lambda one: -one.stat().st_ctime)[most:]:
       if time.time() - old.stat().st_ctime > 3600: old.unlink()
 
+
 class Session:
   shares = False  # whether it begins from the first snapshot that another session made. The kills make their own, since one can come while it is written
   def __init__(self, folder, seed):
@@ -211,9 +208,9 @@ class Session:
     self.env = {**os.environ, "HOME": str(home), "FURB_HOME": str(folder / "h"), "FURB_ROOT": str(folder / "root"), "GIT_CEILING_DIRECTORIES": str(TMP), "TERM": os.environ.get("TERM") or "dumb"}
     self.place = folder / "h/sessions" / hashlib.sha256(os.fsencode(self.work.resolve())).hexdigest()[:12]
 
-  def start(self, first=()):
+  def start(self):
     with open(self.folder / "daemon.log", "ab") as log:
-      self.daemon = subprocess.Popen([str(self.place / "furb.build") if first else self.program, *first, "serve", str(self.work)], env=self.env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=log)
+      self.daemon = subprocess.Popen([self.program, "serve", str(self.work)], env=self.env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=log)
 
   def rebuild(self):
     self.builds += 1
@@ -222,7 +219,7 @@ class Session:
   def note(self):
     """What the session keeps of its builds."""
     path = self.place / "build.json"
-    return json.loads(path.read_text()) if path.exists() else {"good": None, "bad": "", "why": "", "starts": 0}
+    return json.loads(path.read_text()) if path.exists() else {"good": None}
 
   def told(self): return (self.folder / "daemon.log").read_text(errors="replace")[-600:]
 
@@ -291,7 +288,7 @@ class Session:
     else: self.most += 0.1  # a busy machine starts it later, and work that never gets its time proves nothing
     self.during.update({name.rstrip("0123456789") for name, in self.rows("select name from call")} or {"no call"})
     self.during["a shut socket"] += not link
-    self.during["a build that is tried"] += (self.place / ".take").exists()
+    self.during["a build that begins"] += self.note().get("opened") is False
 
   def plant(self):
     """Take away what says that a command of the task ran, once it ended and before the daemon heard of it. A kit runs commands of its own, and
@@ -313,8 +310,8 @@ class Session:
 
   def finish(self):
     self.until("round of each kind", 120, lambda: (out := self.work / "out.txt").exists() and "b6" in out.read_text().split())
-    self.rebuild()  # its trial opens a copy of each agent, which took over a minute at a load of 130, and furb gives it 300 s for one
-    self.until("newest build at work", 300, lambda: self.note()["good"] == build(self.folder / "furb") and not (self.place / ".take").exists())
+    self.rebuild()
+    self.until("newest build at work", 60, lambda: self.note()["good"] == build(self.folder / "furb") and self.note()["opened"])
     (self.work / "stop").touch()
     [(said,)] = self.until("answered", 60, self.given)
     self.until("end of each call", 20, lambda: self.rows("select 1 where not exists (select 1 from call)"))
@@ -325,18 +322,23 @@ class Session:
     self.end()
     self.judge(json.loads(said)[3])
 
-  def held(self): return json.loads((self.place / "texts.json").read_text())
+  def held(self, agent="main"):
+    """What an agent runs, as its log says it: "/kernel", "" for the engine, and each kit by its name."""
+    [(born,)] = self.rows("select said from long where digest = (select base from life)", agent)
+    kernel, engine, kits = json.loads(born)
+    has = {"/kernel": kernel, "": engine, **{name: text for name, text, _ in kits}}
+    for said, in self.rows("select said from entry where kind in ('furb', 'kit') and undone is null order by row", agent):
+      kind, *words = json.loads(said)
+      if kind == "kit": has[words[0]] = words[1]
+      elif words[0].startswith("# furb: another kernel\n"): has["/kernel"] = json.loads(words[0].rpartition("\n_renew(")[2].rstrip()[:-1])
+      else: has[""] = words[0]
+    return has
 
   def texts(self, n):
-    """Each agent runs the text that texts.json names, and so does the disk: the last change that did not fail. No trial leaves a folder."""
-    named, last, told = self.held()[""]["now"], n - (n - 1) % 6, []
-    if named != self.first + f"\n# round {last}\n": told.append(f"texts.json names a text that ends with {named[-40:]!r}, and the last change was round {last}")
-    if (self.folder / "root/crates/furb-agent/text/engine.py").read_text() != named: told.append("the disk holds another text than texts.json names")
-    for agent in "main", "reader":
-      ran = self.rows("select said from entry where kind = 'furb' and undone is null order by row desc limit 1", agent)
-      if (json.loads(ran[0][0])[1] if ran else self.first) != named: told.append(f"the agent {agent} runs another text than texts.json names")
-    if left := [p.name for p in (self.place / "main/jobs").iterdir() if p.name.startswith("try")]: told.append(f"trials left {left}")
-    return told
+    """The disk holds the engine of the last change, and each agent runs it."""
+    last = n - (n - 1) % 4
+    texts = {"the disk holds": (self.folder / "root/crates/furb-agent/text/engine.py").read_text(), **{f"the agent {agent} runs": self.held(agent)[""] for agent in ("main", "reader")}}
+    return [f"{who} an engine that ends with {text[-40:]!r}, and the last change was round {last}" for who, text in texts.items() if text != self.first + f"\n# round {last}\n"]
 
   def raised(self):
     """What the programs of the task raised, as the next reply read it. A round that ended so leaves its files and its text of furb as they were, which looks like lost work."""
@@ -345,15 +347,13 @@ class Session:
 
   def seen(self):
     """The control of the texts and of what a program raised: each planted fault must be told, in the session that was found right."""
-    disk, names, missed = self.folder / "root/crates/furb-agent/text/engine.py", self.place / "texts.json", []
+    disk, missed = self.folder / "root/crates/furb-agent/text/engine.py", []
     def look(name):
       if not any(name in told for told in self.texts(self.n)): missed.append(name)
     if not self.rows("select 1 from log where kind = 'furb'", "reader"): return ["no change came to the second agent"]
     old = disk.read_text(); disk.write_text(old + "#"); look("the disk holds"); disk.write_text(old)
-    (self.place / "main/jobs/try0").mkdir(); look("trials left"); (self.place / "main/jobs/try0").rmdir()
     with contextlib.closing(sqlite3.connect(self.place / "reader/log", isolation_level=None)) as db: db.execute("delete from log where row = (select max(row) from log where kind = 'furb')")
     look("the agent reader runs")
-    held = self.held(); held[""]["now"] += "#"; names.write_text(json.dumps(held)); look("texts.json names a text")
     row, said = self.rows("select row, said from entry where kind = 'reply' order by row desc limit 1")[0]
     said = json.loads(said); said[4].append(["from reply0", "Traceback (most recent call last): planted"])
     with contextlib.closing(sqlite3.connect(self.place / "main/log", isolation_level=None)) as db: db.execute("update log set said = ?, long = null where row = ?", (json.dumps(said), row))
@@ -375,7 +375,7 @@ class Session:
     log = self.rows("select row, cause, at, kind, undone from entry order by row")
     if [r[0] for r in log] != list(range(1, len(log) + 1)): see("the rows of the log have a gap")
     if any(a[2] > b[2] for a, b in zip(log, log[1:])): see("the time of the log goes back")
-    if cut := [r for r in log if r[4] and "ValueError: late" not in r[4]]: see(f"{len(cut)} steps were cut, such as {cut[0]}")
+    if cut := [r for r in log if r[4]]: see(f"{len(cut)} steps were cut, such as {cut[0]}")
     if (asked := sum(r[3] == "ask" and not r[1] for r in log)) != 1: see(f"the task stands {asked} times")
     jobs = {p.name: (p / "end").exists() for p in (self.place / "main/jobs").iterdir()}
     calls = {f"{r[3]}{r[0]}" for r in log if r[1] and r[3] in ("bash", "reply")}
@@ -428,8 +428,8 @@ def main():
   during, wrong = sum((s.during for s in all_), collections.Counter()), [f"{s.folder}: {w}" for s in all_ for w in s.wrong]
   print(f"{kills // many * many} kills in {many} sessions, {sum(getattr(s, 'n', 0) for s in all_)} rounds of work. Under way at the kill: {dict(during.most_common())}")
   again = f"Its moments again: python3 xtask/check/kills.py {'--plant ' * plant}{kills} {seed} {many}"
-  unseen = {"bash", "reply", "write", "read", "text", "try", "agent", "no call", "a shut socket", "a build that is tried"} - {what for what, n in during.items() if n}
-  if kills < 500: unseen &= {"text"}  # a trial is short: 2 of 100 kills meet one
+  unseen = {"bash", "reply", "write", "read", "reload", "agent", "no call", "a shut socket", "a build that begins"} - {what for what, n in during.items() if n}
+  if kills < 500: unseen &= {"reload"}
   if not plant and unseen: wrong.append(f"no kill met {sorted(unseen)}")
   if plant:
     missed = [m for s in all_ for m in getattr(s, "missed", ["the texts: no session came to its end"])]

@@ -88,10 +88,9 @@ pub(crate) fn stop(folder: &Path) -> io::Result<()> {
 pub(crate) fn clear(folder: &Path) -> io::Result<()> {
   // The lock is held until the folder is gone, so no supervisor begins in it meanwhile.
   let lock = held(&folder.join("lock"))?;
-  if lock.is_some() && !left(folder)? { removed(folder) } else { Ok(()) }
-}
-
-fn removed(folder: &Path) -> io::Result<()> {
+  if lock.is_none() || left(folder)? {
+    return Ok(());
+  }
   if stands(folder) {
     fs::remove_file(folder.join("job.json"))?;
   }
@@ -118,17 +117,6 @@ pub(crate) fn stop_all(jobs: &Path, supervisor: &Supervisor) -> io::Result<()> {
     got = got.and(ended(&folder, supervisor).map(drop).map_err(|why| at(&folder, &why)));
   }
   got
-}
-
-pub(crate) fn remove(folder: &Path, supervisor: &Supervisor) -> io::Result<()> {
-  if !folder.exists() {
-    return Ok(());
-  }
-  if stands(folder) {
-    stop(folder)?;
-    ended(folder, supervisor)?;
-  }
-  removed(folder)
 }
 
 /// Waits for the end of a job. When its supervisor was killed, the next one goes on.

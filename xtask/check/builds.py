@@ -1,11 +1,11 @@
-"""builds: does a session go on while newer builds of furb take it over, and does the build before come back when a newer one cannot open it?
+"""builds: does a session go on while newer builds of furb take it over, and does the one before come back, whole, when a newer one fails?
 
 Each build is a folder of its own with the program and its texts, and a link names the newest one, as an install does. A command, a program
 that waits and a reply are under way at each take-over. `history` also plays, at each run, a build
 that cuts the command, the reply or the program as it takes over: each must be found.
 A build that is a script around the real program is known to its session by the real one once that took over, so no later build at the link is seen: play it last.
 
-  python3 xtask/check/builds.py [CASE...]    each case, or some: history, moves, soon, worse, cut, late, crash, hand, reaped, ticks"""
+  python3 xtask/check/builds.py [CASE...]    each case, or some, by the names of the functions at the end of this file"""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.builds]
@@ -13,7 +13,7 @@ A build that is a script around the real program is known to its session by the 
 # builds = true
 # reads = ["xtask/check/scripted"]
 # ///
-import concurrent.futures, json, os, shutil, socket, subprocess, sys, threading, time
+import concurrent.futures, contextlib, json, os, shutil, socket, subprocess, sys, threading, time
 sys.dont_write_bytecode = True
 import kills
 from changes import to_inbox
@@ -52,15 +52,25 @@ class Builds(kills.Session):
     link = self.folder / "app.new"; link.symlink_to(app.name); link.replace(self.folder / "app")
     return kills.build(self.folder / "app/furb")
 
-  def runs(self, id, most=60): self.until(f"build {id} at work", most, lambda: self.note().get("good") == id)
-  def args(self): return subprocess.run(["ps", "-o", "args=", "-p", str(self.daemon.pid)], capture_output=True, text=True).stdout
-  def refused(self): return [json.loads(x)[4] for x, in self.rows("select said from entry where kind = 'message' and said like '%cannot open this session%'")]
-  def left(self): return [p.name for p in self.place.iterdir() if p.name == ".take"]
+  def runs(self, id, most=60): self.until(f"build {id} at work", most, lambda: (note := self.note()).get("good") == id and note["opened"])
+  def refused(self): return [json.loads(x)[4] for x, in self.rows("select said from entry where kind = 'message' and said like '%cannot serve this session%'")]
+  def bad(self):
+    """The folder of the build that the session left, and why."""
+    left = self.note().get("left") or {"furb": {"root": ""}, "why": ""}
+    return left["why"] and left["furb"]["root"], left["why"]
+  def folder_of(self, n): return str((self.folder / f"app{n}").resolve())
   def slow(self): return (self.work / "slow.txt").read_text().split() if (self.work / "slow.txt").exists() else []
+  def says(self, key, text, who="ada"):
+    """Say a message and give its row. As a window does, it says it once more until the log holds it, since a daemon that goes to another build forgets what it had only read."""
+    def heard():
+      with contextlib.suppress(OSError): to_inbox(self, who, {"key": key, "say": text})
+      for _ in range(40):
+        if got := self.rows(f"select row from entry where key like '% {key}' or undone is not null and said like '%{text}%'"): return got
+        time.sleep(0.05)
+    return self.until("message", 60, heard)[0][0]
   def answers(self, key):
     """Say a message, which wakes the main agent, and wait for the end of its reply."""
-    self.until("door", 60, lambda: to_inbox(self, "ada", {"key": key, "say": key}))
-    [(row,)] = self.until("message", 30, lambda: self.rows(f"select row from log where key like '% {key}' and undone is null"))
+    row = self.says(key, key)
     self.until("reply to it", 30, lambda: self.rows(f"select 1 from entry where kind = 'done' and said like '[\"done\", \"reply%' and row > {row}") or self.rows(f"select 1 from entry where kind = 'done' and said like '[\"done\",\"reply%' and row > {row}"))
 
 def watched(s, over):
@@ -120,15 +130,14 @@ def history(s, wrong, plant=""):
   pid, s.shut = s.daemon.pid, 0
   for n in range(3):
     s.hold.touch()  # so the reply to this message ends after the take-over, however long that takes
-    s.until("door", 30, lambda: to_inbox(s, "ada", {"key": f"m{n}", "say": f"message {n}"}))
-    [(row,)] = s.until("message", 30, lambda: s.rows(f"select row from log where key like '% m{n}' and undone is null"))
+    row = s.says(f"m{n}", f"message {n}")
     [(reply,)] = s.until("reply under way", 30, lambda: s.rows(f"select name from call where name like 'reply%' and row > {row}"))
     id = s.put(planted(plant, s.place) if plant and n == 2 else newer)
     s.runs(kills.build(real) if (real := s.folder / "app/real").exists() else id)
     s.hold.unlink()
     [said] = s.until("end of the reply", 30, lambda: ended(reply))
     if said[3] is not None or "heard" not in json.dumps(said[2]): wrong.append(f"a reply was cut: {json.dumps(said):.300}")
-  runs = lambda: [path for kit, path in NEWER.items() if s.held()[kit]["now"] != (s.folder / "app" / path).read_text()]
+  runs = lambda: [path for kit, path in NEWER.items() if s.held()[kit] != (s.folder / "app" / path).read_text()]
   s.until("texts of the newest build in the session", 120, lambda: not runs())
   (s.work / "enough").touch()  # the end of the command wakes the agent, which takes the newest texts before it hears anything
   [said] = s.until("end of the command", 60, lambda: ended(slow))
@@ -151,7 +160,7 @@ def moves(s, wrong):
   good = s.until("build at work", 60, lambda: s.note().get("good")); s.shut = 0
   if s.put(newer, same=True) != good: wrong.append("the program has another name, so this proves nothing")
   app, was = s.folder / "app2", s.folder / "app1"
-  s.until("the texts of the other folder", 60, lambda: all(s.held()[kit]["now"] == (app / path).read_text() for kit, path in NEWER.items()))
+  s.until("the texts of the other folder", 60, lambda: all(s.held()[kit] == (app / path).read_text() for kit, path in NEWER.items()))
   if s.shut: wrong.append(f"the door was shut for {s.shut * 1000:.0f} ms, so the session began again")
   if (note := s.note())["good"] != good or note["root"] != str(app.resolve()): wrong.append(f"the session notes {note}")
   s.answers("second"); s.end(); shutil.rmtree(was)
@@ -169,141 +178,142 @@ def soon(s, wrong):
   print(f"soon: a newer build ran and had answered after {took} seconds")
   if min(took) > SOON: wrong.append(f"the newer builds had answered after {took} seconds, and {SOON} are allowed")
 
-def starved(s, wrong):
-  """A build that came while the one before it was tried threw that trial away, so with a landing each five minutes a large session kept the old build for hours."""
-  s.start(); s.answers("first"); s.runs(kills.build(s.folder / "app/furb"))
-  kernel = NEWER["/kernel"]
-  def holds(app): (app / kernel).rename(app / "whole.py"); os.mkfifo(app / kernel)  # who reads it waits, as in a trial that takes long
-  def tried(app):
-    try: return os.open(app / kernel, os.O_WRONLY | os.O_NONBLOCK)
-    except OSError: return None  # nobody reads it yet
-  def lets(app, pipe):
-    whole = (app / "whole.py").read_bytes()
-    (app / "whole.py").replace(app / kernel); os.set_blocking(pipe, True)
-    with os.fdopen(pipe, "wb") as out: out.write(whole)
-  second = s.put(holds); before = s.folder / f"app{s.n}"
-  pipe = s.until("trial of the second build", 60, lambda: tried(before))
-  third = s.put(holds); after = s.folder / f"app{s.n}"
-  lets(before, pipe)
-  pipe = s.until("trial of the third build", 60, lambda: tried(after))
-  s.until("the second build at work while the third is tried", 60, lambda: s.note().get("good") == second)
-  s.answers("on the second"); lets(after, pipe)
-  s.runs(third); s.answers("on the third")
-  if s.refused(): wrong.append(f"a good build was refused: {s.refused()}")
+def script(app, text):
+  """The program of a build becomes a script, which can begin the real one."""
+  (app / "furb").rename(app / "real"); (app / "furb").write_text(f"#!/bin/sh\n{text}\n"); (app / "furb").chmod(0o755); os.utime(app / "furb", (1, 1))
+
+HEAD = "  match [kind, *words]:"
+def rare(app):
+  """An engine that begins, and fails at a word that comes later. Its fault names no word that it fails at."""
+  engine = app / NEWER[""]; was = engine.read_text()
+  if was.count(HEAD) != 1: raise ValueError("the engine holds this line no more, so no fault is planted")
+  engine.write_text(was.replace(HEAD, f'  if "PLANTED" in str(words):\n    raise ValueError("a rare fault")\n{HEAD}'))
 
 def worse(s, wrong):
-  s.start(); s.answers("first"); s.runs(kills.build(s.folder / "app/furb"))
-  def dead(app): (app / "furb").unlink(); (app / "furb").write_text("#!/bin/sh\necho planted >&2; exit 3\n"); (app / "furb").chmod(0o755); os.utime(app / "furb", (1, 1))
-  def deaf(app): (app / "crates/furb-agent/interpreter").mkdir(exist_ok=True); [(app / "crates/furb-agent/interpreter" / name).write_bytes(b"no interpreter") for name in ("interpreter.wasm", "library.json")]
-  for name, spoil, part in ("dead", dead, "planted"), ("deaf", deaf, "interpreter"):
-    good, id = s.note()["good"], s.put(spoil)
-    s.until(f"refusal of the {name} build", 60, lambda: s.note()["bad"] == id and s.note()["why"])
+  """A build that does not run here never gets the session, and people hear so once. One that came while furb was off gives it back."""
+  s.start(); s.answers("first"); good = s.until("build at work", 60, lambda: s.note().get("good"))
+  def dead(app): script(app, "echo planted >&2; exit 3")
+  def deaf(app): [(app / "crates/furb-agent/interpreter" / name).write_bytes(b"no interpreter") for name in ("interpreter.wasm", "library.json")]
+  def wrongs(app): (app / NEWER["memory"]).write_text("raise ValueError('no such kit')\n")
+  def text(app): (app / NEWER[""]).write_text("def (\n")
+  for name, spoil, same, part in ("dead", dead, False, "planted"), ("deaf", deaf, False, "interpreter"), ("kit", wrongs, False, "no such kit"), ("text", text, True, "SyntaxError"):
+    s.put(spoil, same)
+    s.until(f"refusal of the build {name}", 60, lambda: s.bad()[0] == s.folder_of(s.n))
     s.until("word of it", 10, lambda: s.refused() and part in s.refused()[-1])
     s.answers(f"after {name}")
-    if s.note()["good"] != good: wrong.append(f"the {name} build took the session")
-  if len(s.refused()) != 2: wrong.append(f"told {s.refused()}")
+    if (note := s.note())["good"] != good or note["root"] != s.folder_of(1): wrong.append(f"the build {name} took the session: {note}")
+  if len(s.refused()) != 4: wrong.append(f"told {s.refused()}")
+  s.put(deaf); s.until("one more refusal", 60, lambda: len(s.refused()) == 5)
   s.end(); s.start(); s.answers("after a start")
-  if " back " not in s.args(): wrong.append(f"the build before did not come back: {s.args()}")
-  if len(s.refused()) != 2: wrong.append(f"after a start it was told again: {s.refused()}")
+  if s.note()["good"] != good: wrong.append(f"the build before did not come back: {s.note()}")
+  if len(s.refused()) != 5: wrong.append(f"after a start it was told again: {s.refused()}")
   s.runs(s.put()); s.answers("on the good build")
-  if " back " in s.args(): wrong.append(f"the good build did not take over: {s.args()}")
-  s.end(); s.put(deaf); s.start(); s.answers("with nobody before it")
-  s.until("refusal of a build that came while furb was off", 60, lambda: len(s.refused()) == 3)
-  if " back " not in s.args(): wrong.append(f"a build that fails at a start: {s.args()} {s.refused()}")
-  if left := s.left(): wrong.append(f"a build that was tried left {left}")
+  s.end(); s.put(deaf); s.start(); s.answers("on the one before")
+  s.until("refusal of a build that came while furb was off", 60, lambda: len(s.refused()) == 6)
 
-def cut(s, wrong):
-  """The daemon is killed while a build is tried that takes its time to end. The next start leaves nothing of it, also later."""
-  def slow(app): (app / "furb").unlink(); (app / "furb").write_text("#!/bin/sh\ntrap '' TERM\nwhile :; do sleep 0.1; done\n"); (app / "furb").chmod(0o755); os.utime(app / "furb", (1, 1))
-  s.start(); s.answers("first"); s.runs(kills.build(s.folder / "app/furb")); s.put(slow)
-  s.until("build that is tried", 60, lambda: (s.place / ".take/alive").exists()); time.sleep(0.3); s.end()
-  good = s.put(); s.start(); s.runs(good); s.answers("second")
-  time.sleep(3)  # a command that hears no TERM is killed after two seconds
-  if left := s.left(): wrong.append(f"a build that was tried and cut left {left}")
+def whole(s, wrong):
+  """A build that opened the session failed at a word of a person, and each text of it was taken back alone: the session now goes back to the build before, with all of it."""
+  s.start(); s.answers("first"); good = s.until("build at work", 60, lambda: s.note().get("good"))
+  s.runs(s.put(lambda app: (newer(app), rare(app)))); s.answers("on the newer one")
+  s.answers("PLANTED")
+  if (note := s.note())["good"] != good or note["root"] != s.folder_of(1): wrong.append(f"after a fault of furb the session runs on {note}")
+  for kit, path in NEWER.items():
+    if s.held()[kit] != (s.folder / "app1" / path).read_text(): wrong.append(f"it went back and has another text of {kit or 'the engine'}")
+  s.until("word of it", 10, lambda: "a rare fault" in str(s.refused()))
+  told = s.until("the fault for who repairs it", 10, lambda: s.rows("select said from entry where kind = 'untaken'"))
+  if len(told) != 1 or "app2/" + NEWER[""] not in told[0][0]: wrong.append(f"who repairs it reads {told}")
+  s.end(); s.start(); s.answers("after a start"); time.sleep(2)
+  if s.note()["good"] != good or len(s.refused()) != 1: wrong.append(f"it took the build that failed once more: {s.note()} {s.refused()}")
+  s.runs(s.put()); s.answers("on the next one")
+  if cut := s.rows("select said from entry where undone is not null"): wrong.append(f"a step is lost: {cut}")
 
-def late(s, wrong):
-  """At a load of 81 the trial of a newer build was cut after 300 seconds, though it went on, and people read that it ended with code 143."""
-  def slow(app):
-    """Its trial never ends. It makes its limit a second, which who takes the job over from its supervisor reads."""
-    (app / "furb").rename(app / "real"); (app / "furb").write_text("""#!/bin/sh
-if [ "$1" = take ]; then
-  cp "$2/job.json" "${0%/*}/asked"; echo 'note: 1 of 3 agents were open' >&2
-  sed 's/"timeout":[0-9.]*/"timeout":1/' "$2/job.json" > "$2/job.new" && mv "$2/job.new" "$2/job.json"
-  kill -9 $PPID; exec sleep 600
-fi
-exec "${0%/*}/real" "$@"
-"""); (app / "furb").chmod(0o755); os.utime(app / "furb", (1, 1))
-  s.start(); s.answers("first"); s.runs(kills.build(s.folder / "app/furb"))
-  for kid in ("one", "two"): s.until("door", 30, lambda: to_inbox(s, "check", {"key": kid, "to": kid, "begin": {"model": "", "given": {}}}))
-  s.until("two more agents", 60, lambda: all((s.place / kid / "log").exists() for kid in ("one", "two")))
-  id = s.put(slow)
-  s.until("refusal of a build whose trial never ends", 120, lambda: s.note()["bad"] == id and s.note()["why"])
-  told = s.until("word of it", 10, s.refused)[-1]
-  if (most := json.loads((s.folder / f"app{s.n}/asked").read_text())["timeout"]) < 3 * 300: wrong.append(f"three agents have {most} seconds together, so a large session has too few")
-  if not all(part in told for part in ("1 of 3 agents were open", "Nothing is lost")) or "code 143" in told: wrong.append(f"people read {told}")
-  s.answers("second")
+def both(s, wrong):
+  """An event that fails in the build before as well is the fault of neither: that step is undone, and the newer one serves."""
+  rare(s.folder / "app1"); s.start(); s.answers("first"); s.until("build at work", 60, lambda: s.note().get("good"))
+  id = s.put(lambda app: (newer(app), rare(app))); s.runs(id); s.answers("on the newer one")
+  s.says("bad", "PLANTED")
+  s.until("step that is undone", 60, lambda: s.rows("select 1 from entry where said like '%PLANTED%' and undone is not null"))
+  s.runs(id); s.answers("after it"); time.sleep(1)
+  if s.note()["good"] != id or s.bad()[0]: wrong.append(f"after an event that no build takes the session runs on {s.note()}")
+
+def twice(s, wrong):
+  """Two builds within a second: the last one serves, and the way back leads to one in which the session was open."""
+  s.start(); s.answers("first"); first = s.until("build at work", 60, lambda: s.note().get("good"))
+  second, third = s.put(newer), s.put(newer)
+  s.runs(third); s.answers("on the third")
+  if (before := s.note()["before"]["good"]) not in (first, second): wrong.append(f"the way back leads to {before}")
+  if s.refused(): wrong.append(f"a good build was refused: {s.refused()}")
+
+def gone(s, wrong):
+  """The folder of a build goes while the session names it: the one before, the one that serves, and one that a session at rest ran on last."""
+  s.start(); s.answers("first"); s.until("build at work", 60, lambda: s.note().get("good"))
+  id = s.put(rare); s.runs(id); s.answers("on the second"); shutil.rmtree(s.folder / "app1")
+  s.says("bad", "PLANTED")
+  s.until("step that is undone", 60, lambda: s.rows("select 1 from entry where said like '%PLANTED%' and undone is not null"))
+  s.answers("with no way back")
+  if s.note()["good"] != id: wrong.append(f"with the one before gone it runs on {s.note()}")
+  third = s.put(); shutil.rmtree(s.folder / "app2"); s.runs(third); s.answers("on the third")
+  s.end(); fourth = s.put(); shutil.rmtree(s.folder / "app3"); s.start(); s.runs(fourth); s.answers("a day later")
+
+def within(s, wrong):
+  """A kit started the daemon again by the path of the texts within the session. It looked for a newer build in that place, where none ever comes, so for 45 minutes no landing reached the session."""
+  s.start(); s.answers("first"); s.until("build at work", 60, lambda: s.note().get("good")); s.end()
+  own, s.program = s.program, str(s.place / ".build/furb")
+  s.start(); s.answers("second"); s.runs(s.put()); s.answers("on the newer one")
+  if s.note()["link"] != own: wrong.append(f"after it the session looks for newer builds at {s.note()['link']}")
 
 def crash(s, wrong):
-  """A build that opens the copy and then ends each time that it gets the session."""
-  def dies(app): (app / "furb").rename(app / "real"); (app / "furb").write_text('#!/bin/sh\n[ "$1" = serve ] && echo planted >&2 && exit 3\nexec "${0%/*}/real" "$@"\n'); (app / "furb").chmod(0o755); os.utime(app / "furb", (1, 1))
-  s.start(); s.answers("first"); good = kills.build(s.folder / "app/furb"); s.runs(good)
-  id = s.put(dies)
+  """A build that runs here, and is gone each time before it opened the session."""
+  s.start(); s.answers("first"); good = s.until("build at work", 60, lambda: s.note().get("good"))
+  def dies(app):
+    kernel, note = app / NEWER["/kernel"], s.place / "build.json"  # with a pipe in its place the build waits there, until it is ended as soon as it has said that it begins
+    script(app, f"""if [ "$1" = serve ]; then
+  rm -f "{kernel}"; mkfifo "{kernel}"
+  begins() {{ grep -o '"opened":false,"starts":[0-9]*' "{note}"; }}
+  was=$(begins)
+  while kill -0 $$ && now=$(begins); do [ "$now" = "$was" ] || kill -9 $$; sleep 0.05; done >/dev/null 2>&1 &
+fi
+exec "${{0%/*}}/real" "$@\"""")
+  s.put(dies)
   for n in range(1, 6):
-    if n > 1: s.start(["back", str(s.folder / "app/furb"), s.note()["root"]])  # as that build does when nobody gave it the session
+    if n > 1: s.start()
     s.daemon.wait(60)
-    if (got := (s.note()["bad"], s.note()["starts"], s.note()["good"])) != (id, n, good): wrong.append(f"after {n} ends the note is {got}")
-  s.start(["back", str(s.folder / "app/furb"), s.note()["root"]]); s.answers("after five ends")
+    if (note := s.note())["starts"] != n or note["opened"] or note["before"]["good"] != good: wrong.append(f"after {n} ends the note is {note}")
+  s.start(); s.answers("after five ends")
   s.until("word of it", 60, lambda: "5 times" in str(s.refused()))
-  if " back " not in s.args() or s.note()["good"] != good: wrong.append(f"the build before did not come back: {s.args()} {s.note()}")
-  s.runs(s.put())
+  if s.note()["good"] != good: wrong.append(f"the build before did not come back: {s.note()}")
+  s.end(); id = s.put(); s.start(); s.runs(id); s.answers("on the good build")
 
 def hand(s, wrong):
-  """The lock is free for a moment while a daemon becomes another build, and on a busy machine for many seconds: a window or a program of a kit began the build of
-  before then, and the session got no newer one. Whoever finds it so starts no other daemon. When none lives, a window does."""
-  s.start(); s.answers("first"); s.runs(kills.build(s.folder / "app/furb"))
-  def holders(): return [int(pid) for pid in subprocess.run(["lsof", "-t", s.place / "lock"], capture_output=True, text=True).stdout.split()]
-  def opens(meanwhile):
+  """The lock is free for a moment while a daemon becomes another furb, and on a busy machine for many seconds: a window or a program of a kit began the furb of before then,
+  and the session got no newer one. Whoever finds it so starts no other daemon. When none lives, a window does."""
+  def opens():
     """Open a window, and give who serves it then and how long that took."""
-    link = subprocess.Popen([s.program, "socket"], env=s.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    link, began = subprocess.Popen([s.program, "socket"], env=s.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL), time.monotonic()
     link.stdin.write(json.dumps({"open": str(s.work)}).encode() + b"\n"); link.stdin.flush()
-    time.sleep(1)
-    meanwhile()
-    began, said = time.monotonic(), link.stdout.readline()
-    serves = holders()
+    said, took = link.stdout.readline(), time.monotonic() - began
+    serves = [int(pid) for pid in subprocess.run(["lsof", "-t", s.place / "lock"], capture_output=True, text=True).stdout.split()]
     link.kill(); link.communicate()
     if b"opened" not in said: wrong.append(f"the window got {said}")
-    return serves, time.monotonic() - began
-  s.end(); serves, took = opens(lambda: None)
-  print(f"a window started a daemon by itself {1 + took:.1f} s after the one before was gone for good")
+    return serves, took
+  begun = s.folder / "begun"
+  s.start(); s.answers("first"); s.until("build at work", 60, lambda: s.note().get("good"))
+  old = (s.place / ".build/furb").resolve()
+  s.put(lambda app: script(app, f'[ "$1" = serve ] && echo $$ >> "{begun}" && sleep 6\nexec "${{0%/*}}/real" "$@"'))
+  s.until("build that takes its time", 60, begun.exists)
+  other = subprocess.Popen([old, "serve", s.work], env=s.env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+  serves, came = opens()[0], begun.read_text().split()
+  if (serves, came) != ([s.daemon.pid], [str(s.daemon.pid)]): wrong.append(f"while the daemon {s.daemon.pid} became a newer build a window started {came[1:]}, and {serves} serve, beside {other.pid} of a kit")
+  try: other.wait(20)
+  except subprocess.TimeoutExpired: wrong.append("the furb that a kit started serves the session"); other.kill(); other.wait()
+  s.answers("on the newer one"); s.end(); s.put()
+  serves, took = opens()
+  print(f"hand: a window started a daemon by itself in {took:.1f} s after the one before was gone for good")
+  if len(serves) != 1: wrong.append(f"after the end of the daemon {serves} serve")
   for other in serves: os.kill(other, 9)
   late = time.monotonic() + 60
-  while holders(): assert time.monotonic() < late, "a daemon outlives its KILL"; time.sleep(0.02)  # it takes a word until it is gone, and Linux then resets that link
-  s.start(); s.answers("last"); s.end()
-  # On the way back the build before takes five seconds here until it has the lock.
-  before, real, begun = s.place / "furb.build", s.place / "furb.real", s.place / "furb.begun"
-  s.put(lambda app: [(app / "crates/furb-agent/interpreter" / one.name).write_bytes(b"no interpreter") for one in (app / "crates/furb-agent/interpreter").iterdir() if one.suffix in (".wasm", ".json")])
-  before.rename(real); before.write_text(f'#!/bin/sh\ncase $1 in serve|back) echo $$ >> "{begun}"; sleep 5;; esac\nexec "{real}" "$@"\n'); before.chmod(0o755)
-  s.start(); s.until("way back", 20, begun.exists)
-  serves, came = opens(lambda: None)[0], begun.read_text().split()
-  if (serves, came) != ([s.daemon.pid], [str(s.daemon.pid)]): wrong.append(f"a window started {came[1:]} while the daemon {s.daemon.pid} went back to the build before, and {serves} serve")
-  s.answers("back"); real.replace(before)
-  # On the way to a newer build that one takes six seconds, with a window and the furb that a kit starts beside it. The script has the size and the time of
-  # the real program, so both are one build to the session.
-  begun.unlink()
-  def late(app):
-    one, real = app / "furb", app / "real"
-    one.rename(real); one.write_text(f'''#!/bin/sh
-[ "$1" = serve ] && {{ echo $$ >> "{begun}"; sleep 6; }}
-exec "${{0%/*}}/real" "$@"
-'''); os.truncate(one, real.stat().st_size); one.chmod(0o755); os.utime(one, ns=(real.stat().st_mtime_ns,) * 2)
-  id = s.put(late); s.until("newer build", 60, begun.exists)
-  other = subprocess.Popen([str(s.place / ".build/furb"), "serve", str(s.work)], env=s.env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-  def ends():
-    try: other.wait(20)
-    except subprocess.TimeoutExpired: wrong.append("the furb that a kit started serves the session"); other.kill(); other.wait()
-  serves, came = opens(ends)[0], begun.read_text().split()
-  if (serves, came) != ([s.daemon.pid], [str(s.daemon.pid)]): wrong.append(f"a window started {came[1:]} while the daemon {s.daemon.pid} became a newer build, and {serves} serve")
-  s.runs(id); s.answers("newer")
+  while subprocess.run(["lsof", "-t", s.place / "lock"], capture_output=True).stdout: assert time.monotonic() < late, "a daemon outlives its KILL"; time.sleep(0.02)  # it takes a word until it is gone, and Linux then resets that link
+  s.start(); s.answers("last")
 
 def reaped(s, wrong):
   """Each take-over left the supervisors of what ran as dead children that nobody asks for, 550 in three hours, and a person has room for 6,000 processes."""
@@ -317,21 +327,6 @@ def reaped(s, wrong):
   s.until("end of each", 120, s.given)
   try: s.until("end of each dead child", 20, lambda: not dead())
   except TimeoutError: wrong.append(f"{len(dead())} dead children stay after 100 commands and one take-over")
-
-def ticks(s, wrong):
-  """An agent with a next step for ever used up the turns of a trial, so a build passed that had never opened the agents after it."""
-  (s.folder / "h/kits/scripted/words").write_text("if me.name == 'zz':\n  while True: await asyncio.sleep(0.0001)\nelse: answer('1')")
-  s.start(); names = ["a1", "a2", "a3", "zz"]
-  s.until("door", 120, lambda: to_inbox(s, "check", {"key": "first", "to": "main", "say": "hi"}))
-  for name in names: to_inbox(s, "check", {"key": name, "to": name, "begin": {"model": "", "given": {}}})
-  s.until("birth of each", 60, lambda: all((s.place / name / "log").exists() and s.rows("select 1 from log", name) for name in names))
-  to_inbox(s, "check", {"key": "tick", "to": "zz", "ask": "tick", "answer_type": "str"})
-  s.until("agent that ticks", 60, lambda: s.rows("select count(*) from log where kind = 'tick'", "zz")[0][0] > 20)
-  s.end(); s.put(newer)
-  got = subprocess.run([str(s.folder / "app/furb"), "take", str(s.folder / "tried"), "serve", str(s.work)], env=s.env, cwd=s.work, capture_output=True, text=True, timeout=120)
-  s.start()
-  opened = [line for line in got.stderr.splitlines() if "agents were open" in line]
-  if got.returncode or opened[-1:] != ["note: 4 of 5 agents were open"]: wrong.append(f"the trial ended with {got.returncode} at {opened[-1:]}, as the last of 5 begins to open: {got.stdout[-300:]} {got.stderr[-600:]}")
 
 def run(case, *plant):
   wrong, s, over = [], Builds(*plant or [case.__name__]), threading.Event()
@@ -347,7 +342,7 @@ def run(case, *plant):
   return [f"{case.__name__}: {w}" for w in wrong]
 
 if __name__ == "__main__":
-  cases = {f.__name__: f for f in (history, moves, soon, starved, worse, cut, late, crash, hand, reaped, ticks)}
+  cases = {f.__name__: f for f in (history, moves, soon, worse, whole, both, twice, gone, within, crash, hand, reaped)}
   if unknown := set(sys.argv[1:]) - cases.keys(): sys.exit(f"no case {sorted(unknown)}: the cases are {[*cases]}")
   picked = [cases[name] for name in sys.argv[1:] or cases]
   plays = [(case,) for case in picked] + [(history, plant) for plant in CUTS if history in picked]

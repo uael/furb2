@@ -36,7 +36,10 @@ impl<F: Future<Output = Came>> Room<F> {
     replace(&folder.join("w/a.txt"), b"one line\n").unwrap();
     let places = Places { folder: folder.join("w"), home: folder.to_path_buf(), furb: root.clone(), kept: folder.join("h"), own: None };
     let shipped = Shipped { root, home: folder.join("h"), mine: folder.join("h/furb.toml"), own: folder.join("s/furb.toml") };
-    let host = Host::new(folder.join("s"), places, shipped, interpreter).unwrap();
+    let place = folder.join("s");
+    fs::create_dir_all(&place).unwrap();
+    let build = Build::begin(&place, &shipped.root).unwrap();
+    let host = Host::new(places, shipped, interpreter, build).unwrap();
     let socket = folder.join("s/socket");
     drop(fs::remove_file(&socket));
     let listener = UnixListener::bind(&socket).await.unwrap();

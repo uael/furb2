@@ -22,7 +22,7 @@ How a check is written and played stands in `xtask/check/AGENTS.md`. Here is wha
 ## When it waits
 
 - `rest()` comes before a client hears of a row and before the folder of a job is gone: wait by `s.until`. A session with a goal never rests. `s.until()` gives up once the daemon is gone, so a wait after `s.end()` is a loop of the case.
-- A build that took over is there once `texts.json` names it. A session at rest looks for one once a minute: send it something small, as `taken` in `xtask/check/cases/pasts.py`. While it takes over its socket answers nothing, so pass over that error.
+- A text reached an agent once `s.held()[kit]` says so, and a furb serves once `opened` stands in `build.json`: `good` changes before its `exec`. A session at rest looks for one once a minute: send it something small, as `taken` in `xtask/check/cases/pasts.py`. While it takes over its socket answers nothing, so pass over that error.
 - An end that nobody awaits, each `print` and each word of another agent ask a scripted agent again: let its words act once for each message and else do nothing. An ask with a silent call under way is not asked again before that ends.
 - When a link closes, wait some seconds for the end of the process, and say its signal and its memory.
 

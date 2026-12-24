@@ -60,4 +60,4 @@ for path in sorted({path.parent.with_name("build.json") for path in found}):
   if not path.exists(): continue
   note = json.loads(path.read_text())
   print(f"== {path.parent} runs the build {note.get('good')}" + (f", which had it {note['took']:.0f} s after it stood there" if note.get("took") else ""))
-  if note.get("why"): print(f"   !! {note.get('bad')} did not open it: {cause(note['why'])}")
+  if (left := note.get("left")) and left.get("why"): print(f"   !! it went back from {left['furb'].get('root')}: {cause(left['why'])}")

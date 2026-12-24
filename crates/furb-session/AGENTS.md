@@ -14,9 +14,8 @@ Its `lib.rs` says how a session goes on. The decisions behind it stand in the sk
 - A question to the log at each event, and a look at a file for each job and client in each round, cost with all of them. Ask after the events that can change the answer, by an index. What the line `agents` tells is asked again by `know()` alone, so a new field of `works()` needs its event in `stepped`.
 - An error that goes up by `?` out of a look or a help for later ends the daemon, and the next one at the next look: `note` it and go on.
 - A client has eight looks and 1 MB unread at most (`LOOKS`, `UNREAD` in `src/client.rs`), and is heard all the same. A page of the past is a look (`deaf`). macOS gives a socket 8 KB at a time and each part waits for a round, so `ROOM` holds a whole page (`onepage`).
-- An agent has no `life` until something comes to it, so who must know what it has wakes it. A changed text of furb reaches it as it wakes, and what is said before stands in front of that text (`back` in `src/host/change.rs`, `saidwhy`).
+- An agent has no `life` until something comes to it, so who must know what it has wakes it. A changed text of furb reaches it as it wakes, and what is said before stands in front of that text (`doubt` in `src/host/change.rs`).
 - What must count for a word is known before it is queued, as `early` holds the first words until the model is known. Two calls that change one thing end in the order in which they were said (`think`, `lists`).
-- The trial of a build (`take` in `src/host/over.rs`) runs only the kinds of `Job` that it names: a new kind that holds up an agent is named there too.
 - Who judges an agent after a wait asks first whether it still lives (`stand` in `src/trial.rs`).
 
 ## What was decided
@@ -24,7 +23,12 @@ Its `lib.rs` says how a session goes on. The decisions behind it stand in the sk
 - What an agent was given names no build, or each landing gives it all kits again. A kit is told its folder below `.build` (90), and all sessions share one first snapshot (90).
 - A window gets the last rows of what it shows (88), in the call that sets its place in each log, so no row is lost or twice.
 - With no `TERM` the daemon asks the login shell for its PATH, once, on the thread that lays the first job (84; always 70).
-- A build is its program: a landing of texts alone is no other one (92; a trial for each 25). `furb.build` is a copy (80; a link 60). A trial has 300 s for each agent and stands still after as long for one step (88).
+- A furb is one folder, program and texts, and `build.json` names the one that serves and the one before (93). A newer one begins by `exec` between two steps. When an agent does not open in it, or its own text fails at a step, the session goes back, whole, says why once and takes it no more. To open a copy of each agent first (30) took 15 to 35 minutes and saw only what those had lived.
+- Before it takes over, a newer furb runs once as `furb warm`: its interpreter and one agent (90; without 60). What fails in the one before too is the fault of the event, by `events` in the note (86; one mark 40).
+- `held` of `furb-machine` gives nobody a lock whose last signer lives, since an `exec` lets go of it (90; a wait in who looks 45).
+- Who deletes a furb leaves each folder that a `build.json` or a `.build` names: `clear` in `land.py`, `sweep` in `install.sh`. With none before, the failed step is undone. A landing of texts alone keeps the build (92).
+- A text outside of that folder, or changed in place, is tried in an agent that lived nothing, then given to all (84). One that fails is left out until its file changes.
+- Of a new text an agent reads the lines that changed, as a turn, so the cache holds (90). A name that went stays in an open agent (80). A new field of what stays needs a value on its class, since `__init__` runs no second time (82).
 - A session that nobody needs ends its process after ten minutes, the setting `close` (85). `needs_nothing` says what needs it, and in `src/host.rs` each client does. A paused agent does not. What a command left behind goes on.
 - `"end": "rest"` lets the sandbox go and keeps all else (91). What wakes it stands in `uses`.
 - 32 sandboxes stay open (`OPEN`, 86; none 30, ten 40), and together a part of the machine, since one holds 25 to 400 MB. Each way to open one goes through `waits_for_place`: each that passed it held gigabytes.
@@ -41,8 +45,7 @@ Its `lib.rs` says how a session goes on. The decisions behind it stand in the sk
 - **The load**: with more work than cores 30 ms take 240 in a usual thread, and 30 with `goes_first`, number 37 in `ps -M`.
 - **The loop stands in `__open`**: count the threads in `folder::make`. What many agents begin at one moment goes to the disk a few at a time.
 - **Agents go on late while the loop waits**: write down for each its first row, its reply and each time of `pages` before you turn a constant.
-- **Which build runs** say `.build`, `good`, `bad` and `starts` in `build.json`, never `ps`, which shows the first one for days. The times of a copy are those of its source.
-- **A trial is slow**: count the rows that came in its copy by kind, `.take/<agent>/log`.
+- **Which build runs** say `.build`, and `good`, `opened` and `left` in `build.json`, never `ps`, which shows the first one for days. The times of a copy are those of its source.
 - **Memory**: the first line of `vmmap -summary <pid>` counts, not `ps`. Whose it is says `malloc_history <pid> -callTree` with `MallocStackLogging=lite`.
 - **A log grows**: `select kind, count(*), sum(length(said)) from entry group by kind`.
 - In a test stop a session at the receipt of the socket, not at a stop row, and for a stopped write hold the folder lock. `SIGSTOP` plays no machine that sleeps. Look at `context` between `forget()` and the next reply.

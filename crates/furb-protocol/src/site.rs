@@ -38,7 +38,7 @@ pub(crate) fn program() -> Result<PathBuf> {
   Ok(CALLED.get_or_init(|| called.unwrap_or(runs)).clone())
 }
 
-/// The daemon notes in `build.json` which build opened the session last.
+/// The daemon notes in `build.json` which build serves the session.
 pub(crate) fn newer(site: &Site, mine: Option<&String>) -> bool {
   let now = program().ok().and_then(|path| build(&path));
   let note: Value = fs::read(site.session.join("build.json")).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or_default();
@@ -133,7 +133,7 @@ pub(crate) fn join(daemon: &mut Daemon<'_>) -> Result<UnixStream> {
   let path = site.session.join("daemon.log");
   let log = fs::read_to_string(&path).map_err(Fault::at(&path))?;
   let end = log.lines().rev().find(|line| !line.trim().is_empty()).unwrap_or("nothing");
-  Err(Fault(format!("the daemon does not answer. The last line of {} says: {end}", path.display())))
+  Err(Fault(format!("the daemon does not answer. The last line of {} says: {end}\nNothing of the session is lost. When a new furb broke it, `furb --in {} rollback` opens it with the furb before that", path.display(), site.session.file_name().unwrap_or_default().display())))
 }
 
 /// What a person reads of an agent that cannot go on. Only the last line of a trace says what is wrong, so it comes first.

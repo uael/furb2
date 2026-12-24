@@ -26,13 +26,13 @@
 //! - When the folder of the session is moved or deleted the loop ends, since nobody would find there what it keeps.
 //! - Beside that only a failure of the log or of the home of furb ends the loop, with a [`Fault`].
 //!
-//! # How a newer build gets an open session
+//! # How a newer furb gets an open session
 //!
-//! A newer build gets a session only from the one before, which serves it. That one starts the newer build in a folder of its own, where
-//! [`Session::take`] goes on in a [`copy`] of the logs. When each agent goes on there, the process that serves becomes the newer build between
-//! two steps, and commands and replies run on. The same program in another folder is the same build, with the texts that stand there, so the
-//! session takes these and nothing begins again. A build that cannot open the session leaves it to the one before, so [`Build::begin`] comes
-//! before [`Session::new`], and [`Build::failed`] after a session that ended with a fault.
+//! A furb is one folder, its program with its texts, and a session names the one that it runs on and the one before. When another one stands where
+//! newer ones appear, a process of its own makes it [ready](warm). Then the process that serves becomes that one between two steps, and commands and replies
+//! run on. The same program in another folder reads the texts there, and nothing begins again. When an agent does not open in the new one, or a step fails in
+//! furb itself, the session goes back to the furb before, whole. An event that fails in both is the fault of neither, so the newer one begins again.
+//! [`Build::begin`] comes before [`Session::new`], and [`Build::failed`] after a session that ended with a fault.
 //!
 //! # Who may do what
 //!
@@ -58,38 +58,22 @@ mod disk;
 mod count;
 mod home;
 mod host;
-mod kept;
 mod look;
 mod paths;
 mod people;
 mod pool;
 mod session;
-mod trial;
 mod work;
 
 /// A session, read from the logs of its agents. Nothing of it runs before [`live`](Self::live).
 pub struct Session(host::Host);
 
 impl Session {
-  /// Reads the session that stands in `folder`, or begins one there.
+  /// Reads the session that `build` serves, or begins it there.
   ///
-  /// `places` says in which folder its agents work, and `shipped` where the texts and the settings of furb stand. Hold the
-  /// [lock](furb_protocol::Site::lock) of the session first: two loops on one log would each do what is open.
-  pub fn new(folder: PathBuf, places: Places, shipped: Shipped, interpreter: Rc<Interpreter>) -> Result<Self> {
-    host::Host::new(folder, places, shipped, interpreter).map(Self)
-  }
-
-  /// The same session, served by this build. One without a build changes no text of furb and is given to no newer one.
-  #[must_use]
-  pub fn on(self, build: Build) -> Self {
-    Self(self.0.on(build.0))
-  }
-
-  /// Takes each step that waits, in a session that is a [`copy`]. Nothing leaves it. It gives each agent that cannot go on, with the reason.
-  ///
-  /// It writes into the copy alone, so a drop costs the session itself nothing.
-  pub async fn take(self) -> Result<Vec<(String, String)>> {
-    host::take(self.0).await
+  /// `places` says in which folder its agents work, and `shipped` where the texts and the settings of furb stand.
+  pub fn new(places: Places, shipped: Shipped, interpreter: Rc<Interpreter>, build: Build) -> Result<Self> {
+    host::Host::new(places, shipped, interpreter, build.0).map(Self)
   }
 
   /// Runs the loop for the clients that come to `socket`, until the store fails.
@@ -101,74 +85,47 @@ impl Session {
   }
 }
 
-/// The build that serves a session.
+/// The furb that serves a session.
 pub struct Build(build::Build);
 
 impl Build {
-  /// Says that this build begins to serve the session in `place`, with its texts in `root`. When another build opened the session and did not
-  /// give it over, this process becomes that one. `from` is where a newer build stands, when this one is the build before it.
-  pub fn begin(place: &Path, root: &Path, from: Option<&Path>) -> Result<Self> {
-    build::Build::begin(place, root, from).map(Self)
-  }
+  /// Says that this furb begins to serve the session in `place`, with its texts in `root`. Its caller holds the
+  /// [lock](furb_protocol::Site::lock) of the session, since two loops on one log would each do what is open. When the session went back from this furb, this process becomes the one before it.
+  pub fn begin(place: &Path, root: &Path) -> Result<Self> { build::Build::begin(place, root).map(Self) }
 
-  /// The one path by which the session has the texts of the build that serves it, whichever that is.
+  /// The one path by which the session has the texts of the furb that serves it, whichever that is.
   ///
-  /// Read them from here alone. The folder of a kit is a part of what an agent was given, so with a path for each build a landing that changed
+  /// Read them from here alone. The folder of a kit is a part of what an agent was given, so with a path for each furb a landing that changed
   /// nothing gives each agent all of its kits again.
-  pub fn texts(&self) -> &Path {
-    self.0.texts()
-  }
+  pub fn texts(&self) -> &Path { self.0.texts() }
 
-  /// This build cannot serve the session, so this process becomes the other one, until both have failed.
-  pub fn failed(why: &str) -> Result<()> {
-    build::failed(why)
-  }
+  /// The folder of the furb that serves the session.
+  pub fn root(&self) -> &Path { self.0.root() }
 
-  /// The folder of the newest furb that opened a session of this `home` well and is another one than that in `root`. None stands there while
-  /// the first one still works, or when each was built in its repository.
-  pub fn before(home: &Path, root: &Path) -> Result<Option<PathBuf>> {
-    kept::before(home, root)
-  }
+  /// The session ended with this fault. When it was not open yet, this process becomes the furb before.
+  pub fn failed(why: &str) -> Result<()> { build::failed(why) }
 
-  /// Gives the session in `place` to the furb in `root`, in place of the program `now`, once its daemon ends. End it after this call, and look by
-  /// [`Build::rolled`] whether it wrote its own note once more before it went.
-  pub fn roll(place: &Path, root: &Path, now: &Path) -> Result<()> {
-    build::roll(place, root, now)
-  }
+  /// Gives the session in `place` to the furb before, once its daemon ends, and says which program that is. A session that went back goes forth again, and
+  /// one that never had another furb takes the newest one in which another session was open. End the daemon after this call, and look by [`Build::rolled`]
+  /// whether it wrote its own note once more before it went.
+  pub fn roll(place: &Path) -> Result<Option<PathBuf>> { build::roll(place) }
 
-  /// The furb that a person went back to in the session in `place`, until a newer one opened it.
-  pub fn rolled(home: &Path, place: &Path) -> Option<PathBuf> {
-    build::rolled(home, place)
-  }
+  /// The program of the furb to which the session in `place` went back, until a newer one begins.
+  pub fn rolled(place: &Path) -> Option<PathBuf> { build::rolled(place) }
 
-  /// What the first agent of a session tells people once it went back.
+  /// What the first agent of a session tells people once a person took it back.
   pub const ROLLED: &str = build::ROLLED;
 
-  /// Lets a build that did not open the session, or that a person went back from, be tried again by the next daemon.
-  pub fn again(place: &Path) -> Result<()> {
-    build::again(place)
-  }
+  /// Lets a furb that the session left be tried again by the next daemon.
+  pub fn again(place: &Path) -> Result<()> { build::again(place) }
 }
 
-/// What keeps the jobs of a session: this build, also when another file stands in its place by now.
-pub fn supervisor() -> Outcome<Supervisor> {
-  build::supervisor()
-}
+/// The folder of the furb whose program this is, or nothing when no folder above it holds the texts.
+pub fn folder(program: &Path) -> Option<&Path> { build::folder(program) }
 
-/// Gives `folder` a copy of the session in `from`, for [`Session::take`].
-pub fn copy(from: &Path, folder: &Path) -> Result<()> {
-  host::copy(from, folder)
-}
+/// What keeps the jobs of a session: this furb, or the newest one when its folder is gone.
+pub fn supervisor() -> Outcome<Supervisor> { build::supervisor() }
 
-/// Plays the past of an agent on another text, as the `ask.json` of `folder` says, and prints what came of it as one line. A drop prints
-/// nothing.
-pub async fn test_on_past(folder: &Path, interpreter: Rc<Interpreter>) -> Result<()> {
-  trial::run(folder, interpreter).await
-}
-
-/// Gives each agent in use in a session the texts of this build that it lacks, in a copy of it that is thrown away.
-///
-/// It prints a line for each, `[name, why it cannot go on]`, and gives whether all can. It writes nothing into the session, whose daemon may go on meanwhile, and asks no model.
-pub fn fits(folder: &Path, places: &Places, shipped: &Shipped, interpreter: impl Fn() -> Result<Interpreter> + Sync) -> Result<bool> {
-  trial::fits(folder, places, shipped, interpreter)
-}
+/// Makes what the first start of this furb waits for, and says whether its texts run on this machine. It writes into the home of furb alone, and a
+/// drop leaves nothing half done.
+pub async fn warm(places: Places, shipped: Shipped, interpreter: Rc<Interpreter>) -> Result<()> { home::warm(places, shipped, interpreter).await }

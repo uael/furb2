@@ -154,16 +154,15 @@ install() {
 }
 
 # What runs with this furb, one in a line: its number and its words. A window bears the short name by which he called it, so its program tells it.
-# A session that went back to an older furb runs a copy of its own.
 running() {
   if [ -d /proc/self ]; then
     for one in /proc/[0-9]*; do
       words=$({ tr '\0' ' ' < "$one/cmdline"; } 2>/dev/null) || continue
-      case "$(readlink "$one/exe" 2>/dev/null) $words" in "$DATA"/python-*) ;; "$DATA"/* | *"/furb.build back $LINK "* | *"$KEPT/sessions/"*"/furb.build keep "*) printf '%s %s\n' "${one#/proc/}" "$words" ;; esac
+      case "$(readlink "$one/exe" 2>/dev/null) $words" in "$DATA"/python-*) ;; "$DATA"/*) printf '%s %s\n' "${one#/proc/}" "$words" ;; esac
     done
   else
     own=" $(lsof -t "$DATA"/*/furb 2>/dev/null | tr '\n' ' ')"  # both by the environment, or awk would find its own words
-    ps -axo pid=,command= | OWN=$own LINK=$LINK KEPT=$KEPT awk '{ pid = $1; sub(/^ *[0-9]+ /, "") } index(ENVIRON["OWN"], " " pid " ") || index($0, ENVIRON["LINK"] " serve ") == 1 || index($0, "/furb.build back " ENVIRON["LINK"] " ") || /furb[.]build keep / && index($0, ENVIRON["KEPT"] "/sessions/") { print pid, $0 }'
+    ps -axo pid=,command= | OWN=$own LINK=$LINK awk '{ pid = $1; sub(/^ *[0-9]+ /, "") } index(ENVIRON["OWN"], " " pid " ") || index($0, ENVIRON["LINK"] " serve ") == 1 { print pid, $0 }'
   fi
 }
 
@@ -184,8 +183,8 @@ remove() {
   case "$(readlink "$LINK" 2>/dev/null || :)" in "$DATA"/*) rm -f "$LINK" ;; esac
   stand | while read -r one; do rm -rf "$one"; done
   rm -rf "$DATA"/.new.* "$DATA"/python-*; rmdir "$DATA" 2>/dev/null || :
-  rm -rf "$HOME/.cache/furb-v2/compiled" "$HOME/.cache/furb-v2/imports" "$KEPT/furbs"; rmdir "$HOME/.cache/furb-v2" 2>/dev/null || :
-  case "$(readlink "$KEPT/furb" 2>/dev/null || :)" in "$DATA"/* | "$KEPT"/furbs/*) rm -f "$KEPT/furb" ;; esac
+  rm -rf "$HOME/.cache/furb-v2/compiled" "$HOME/.cache/furb-v2/imports"; rmdir "$HOME/.cache/furb-v2" 2>/dev/null || :
+  case "$(readlink "$KEPT/furb" 2>/dev/null || :)" in "$DATA"/*) rm -f "$KEPT/furb" ;; esac
   for file in "${ZDOTDIR:-$HOME}/.zshrc" "$HOME/.bash_profile" "$HOME/.bashrc" "$HOME/.profile" "${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/furb.fish"; do
     grep -qsF "$MARK" "$file" || continue
     rest=$(grep -vF "$MARK" "$file" || :; echo x); rest=${rest%x}

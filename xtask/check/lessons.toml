@@ -65,7 +65,7 @@ name = "silence"
 cause = "A part can stand still, and no value says what it waits for, since when and who can act."
 once = "Threads at rest with work open, 65 messages of the owner in four days that ask whether it runs, a reply that waits at a limit, a word that waits for itself, a window with no sign of a daemon that opens a large session."
 held = [
-  { law = "Where the program that a kit runs on is missing, people read its name once with what brings it, and what waits goes on by itself once it is there.", case = "xtask/check/breaks.py nopython", at = "crates/furb-session", line = "if work == Work::Reply && let Some(why) = look::lacks(&spec.program) {", instead = "if work == Work::Trial && let Some(why) = look::lacks(&spec.program) {" },
+  { law = "Where the program that a kit runs on is missing, people read its name once with what brings it, and what waits goes on by itself once it is there.", case = "xtask/check/breaks.py nopython", at = "crates/furb-session", line = "if work == Work::Reply && let Some(why) = look::lacks(&spec.program) {", instead = "if work == Work::Command && let Some(why) = look::lacks(&spec.program) {" },
   { law = "A text that furb refused wakes the expert of its path with the whole fault, and a person reads one line that names him.", case = "xtask/check/breaks.py mends", at = "kits/team/agent.py", line = "else: say(told_, who)", instead = "else: pass" },
   { law = "`furb ask` and `furb say` end when their question or command was stopped, failed or was left, and exit 1.", case = "xtask/check/breaks.py unsaid" },
   { law = "One place asks a model, and an open ask with nothing that runs is asked.", case = "xtask/check/orders.py an ask with no call rests" },
@@ -73,7 +73,7 @@ held = [
   { law = "An agent that cannot go on tells who asked it.", case = "xtask/check/breaks.py halts" },
   { law = "A question to an agent that lives gets its answer while the main one stands still.", case = "xtask/check/breaks.py kidhelps" },
   { law = "A line that does not fit is refused under its own key.", case = "xtask/check/breaks.py unfit", at = "crates/furb-protocol", line = "named(\"look\").or_else(|| named(\"key\"))", instead = "named(\"\")" },
-  { law = "A guest reaches a session that went back to the furb of before.", case = "xtask/check/breaks.py rollback", at = "crates/furb", line = "if crate::own().is_ok()", instead = "if true" },
+  { law = "A guest reaches a session that went back to the furb of before.", case = "xtask/check/breaks.py rollback" },
   { law = "A link begins no run again that is over.", case = "xtask/check/breaks.py runended", at = "crates/furb", line = "join(&mut here.daemon())?;\n  let mut lines", instead = "join(&mut furb_protocol::Daemon::new(true))?;\n  let mut lines" },
   { law = "An answer that was paid is given, whatever fails at the end of a run.", case = "xtask/check/breaks.py paidfor" },
   { law = "A name of a session never reaches the session of another project.", case = "xtask/check/breaks.py renamed", at = "crates/furb", line = "found.site.session.ends_with(id)", instead = "true" },
@@ -97,7 +97,6 @@ held = [
   { law = "What a command leaves running is told, also when a limit ended it.", case = "xtask/check/breaks.py remains", at = "crates/furb-session", line = 'let left = end.left.then_some(', instead = 'let left = (end.left && matches!(end.how, How::Ended)).then_some(' },
   { law = "People read once that a log is damaged while no whole copy of it stands, and its agent goes on.", case = "xtask/check/breaks.py nospare", at = "crates/furb-log", line = "if let Some(why) = damage(&new)? {", instead = "if let Some(why) = damage(&new)?.filter(|_| stand(&spare.log).unwrap_or(true)) {" },
   { law = "A word that reached nobody is told once to the ask that said it.", case = "xtask/check/breaks.py wordlost", at = "crates/furb-session", line = "(Err(why), Ok(Call::Say(one))) if !stopped => {", instead = "(Err(why), Ok(Call::Say(one))) if !stopped && false => {" },
-  { law = "A repair of the engine that comes while a fault of the one before is judged stays, and gets the event that failed.", case = "xtask/check/changes.py overtaken", at = "crates/furb-session", line = 'let stands = self.running.now("") == Some(&failed);', instead = 'let stands = true || failed.is_empty();' },
   { law = "The window says when the daemon does not answer.", case = "xtask/check/window.py silences" },
 ]
 
@@ -112,6 +111,13 @@ held = [
   { law = "A copy that a kill and a new build kept from its creation is created before it hears anything else, also what came sooner.", case = "xtask/check/breaks.py newer", at = "crates/furb-session", line = "self.queue.push_front(made.", instead = "self.queue.push_back(made." },
   { law = "A window stays on its build, with the text in the input, when a newer one cannot show its session.", case = "xtask/check/window.py trial", at = "crates/furb-window", line = "good |= line == Some(SHOWN);", instead = "good |= line == Some(SHOWN) || true;" },
   { law = "While a daemon becomes another build, however long that takes, no other one gets its session, begun by a window or by a program of a kit.", case = "xtask/check/builds.py hand", at = "crates/furb-machine", line = "signer(&file).is_none()", instead = "signer(&file).is_none_or(|_| true)" },
+  { law = "A session whose newer furb fails at a step goes back to the one before, whole, says so once and loses no word.", case = "xtask/check/builds.py whole", at = "crates/furb-session", line = "if runs && !program && self.ours(kit) {", instead = "if runs && !program && self.ours(kit) && agent.is_empty() {" },
+  { law = "A step that fails in the newer furb and in the one before is the fault of its event: the newer one goes on, and the step is undone.", case = "xtask/check/builds.py both", at = "crates/furb-session", line = "if self.build.excuses(&event)? {", instead = "if self.build.excuses(&why.replace(why, \"\"))? {" },
+  { law = "Of two landings within a second the furb in which the session was open last stays the way back.", case = "xtask/check/builds.py twice", at = "crates/furb-session", line = "if was.opened && was.now.stands()", instead = "if was.now.stands()" },
+  { law = "A session whose furb of before was deleted undoes the step that fails, and goes on.", case = "xtask/check/builds.py gone", at = "crates/furb-session", line = "self.note.before.clone().filter(Furb::stands)", instead = "self.note.before.clone()" },
+  { law = "A daemon that a program of its session began finds newer furbs too.", case = "xtask/check/builds.py within", at = "crates/furb-session", line = "called.exists() && !within(called)", instead = "called.exists() && (true || !within(called))" },
+  { law = "A furb that ends five times before the session is open gives it back to the one before.", case = "xtask/check/builds.py crash", at = "crates/furb-session", line = "if build.note.starts > STARTS {", instead = "if build.note.starts > STARTS * 1000 {" },
+  { law = "A folder that does not run is never taken.", case = "xtask/check/builds.py worse", at = "crates/furb-session", line = "(Next::Readies(new), Err(why)) => self.refuse(new, why),", instead = "(Next::Readies(new), Err(_)) => { self.next = Next::Begins(new); Ok(()) }" },
   { law = "Three builds take over in turn while programs, commands and replies run, and nothing is cut.", case = "xtask/check/builds.py history" },
 ]
 
@@ -173,13 +179,10 @@ held = [
   { law = "A fork changes as little of a log after a long past as after a short one, and hears each key of its source as a new one.", case = "xtask/check/breaks.py inherited", at = "crates/furb-log", line = "where key = ?) and key is not null", instead = "where key = ?)" },
   { law = "A command cannot fill the disk, and a full disk ends no daemon.", case = "xtask/check/breaks.py full", at = "crates/furb-machine", line = 'if wrote > MOST || wrote > KEPT && room(folder)? < ROOM {', instead = 'if (wrote > MOST || wrote > KEPT && room(folder)? < ROOM) && false {' },
   { law = "A command cannot take the memory of the machine, also with what left its process group.", case = "xtask/check/breaks.py hoards", at = "crates/furb-machine", line = 'if sum <= most {', instead = 'if sum <= most || true {' },
-  { law = "An agent reads why its text of furb failed, once the text before it is back.", case = "xtask/check/breaks.py saidwhy", at = "crates/furb-session", line = "self.running.hold(kit, held)?;", instead = "self.running.hold(kit, held)?; self.regret()?;" },
   { law = "A client that does not read cannot fill the memory.", case = "xtask/check/breaks.py deaf", at = "crates/furb-session", line = 'self.said.len() > UNREAD || self.looks >= LOOKS', instead = '(self.said.len() > UNREAD || self.looks >= LOOKS) && false' },
   { law = "A step has a bound of work and of memory.", at = "crates/furb-agent", line = "config.consume_fuel(true)" },
   { law = "A build that changed no text brings no agent its kits again.", case = "xtask/check/breaks.py grows", at = "crates/furb", line = 'Shipped { root: build.texts().to_owned(), ..here.shipped.clone() }', instead = 'here.shipped.clone()' },
-  { law = "A newer build that opened its copy takes over also when yet another one stands there by then, so builds that come faster than one is tried keep none away.", case = "xtask/check/builds.py starved", at = "crates/furb-session", line = "self.next = Next::Comes;", instead = "self.next = if OWN.get().and_then(|own| id(&own.program)).as_ref() == Some(&self.tried.id) { Next::Comes } else { Next::Stays };" },
-  { law = "Before a text stands anywhere it can be tried on each agent that lives in a session, and the answer names the one that refuses it.", case = "xtask/check/breaks.py tried" },
-  { law = "A landing that changed texts alone opens no copy of a session and begins none again.", case = "xtask/check/builds.py moves", at = "crates/furb-session", line = "stands == self.stands || id(&stands).as_ref() != Some(&own.id)", instead = "true || id(&stands).as_ref() != Some(&own.id)" },
+  { law = "A landing that changed texts alone begins no session again.", case = "xtask/check/builds.py moves", at = "crates/furb-session", line = "if new.good == was.now.good {", instead = "if new == was.now {" },
   { law = "The same answer stands once in a log, whatever call it ends.", case = "xtask/check/breaks.py grows", at = "crates/furb-log", line = 'if kind(said) == "done" {', instead = 'if kind(said) == "done" && false {' },
   { law = "A client that follows a session is not sent what its agents found in files.", case = "xtask/check/breaks.py grows", at = "crates/furb-log", line = "octet_length(said) > 1024,", instead = "octet_length(said) > 1024000000," },
   { law = "Who holds the head of a text and asks for heads is not given it again.", case = "xtask/check/breaks.py grows", at = "crates/furb-machine", line = "!whole && *had == digest(part.as_bytes())", instead = "!whole && false && *had == digest(part.as_bytes())" },
@@ -295,8 +298,6 @@ held = [
   { law = "Who acts next is one state of an ask, made from what is open.", case = "xtask/check/orders.py two replies at once" },
   { law = "Each call names the ask that owns it, and one function says who hears its end: that ask, or the room once it is answered.", case = "xtask/check/orders.py a close ends what was left to run" },
   { law = "Progress is something that the ask never had, not a count of replies.", case = "xtask/check/orders.py what is printed again counts as progress" },
-  { law = "The trial of a newer build has time for each agent of the session, and people read how far it came and that nothing is lost.", case = "xtask/check/builds.py late", at = "crates/furb-session", line = "MOST * f64::from(each)", instead = "MOST * f64::from(each.min(1))" },
-  { law = "The trial of a newer build opens each agent, also beside one that has a next step for ever.", case = "xtask/check/builds.py ticks", at = "crates/furb-session", line = "} else if let Some(name) = names.pop() {", instead = "} else if names.len() > 2 && let Some(name) = names.pop() {" },
   { law = "A provider states the kind of a fault and the time of its end.", case = "kits/claude/try.py another model" },
 ]
 
@@ -484,7 +485,6 @@ name = "late"
 cause = "The check was right and ran after the landing, or on each branch and never on both together."
 once = "A desktop build that broke on main for days, two branches that were each green and red together."
 held = [
-  { law = "Each agent in use tries the texts of a build before that build serves its session, and one that refuses them is named.", case = "xtask/check/breaks.py fits", at = "crates/furb-session", line = "Ok(broke.is_none())", instead = "Ok(broke.is_none() || true)" },
   { law = "main moves only to a merge that was built as a whole.", at = "xtask/check/land.py", line = 'must("git", "merge", "-q", "--ff-only", now, at=ROOT)' },
   { law = "A program that landed reads the texts of its own commit, whatever stands open in a tree.", case = "xtask/check/placed.py the texts come from the folder in which others write" },
   { law = "A landing takes no build away whose texts an open session reads.", case = "xtask/check/placed.py the texts that a session reads are taken away" },

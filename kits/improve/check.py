@@ -1,9 +1,9 @@
-"""A text on trial and a new one, and the loop in which furb repairs itself. xtask/check/changes.py plays the first two on the real daemon."""
+"""The loop in which furb repairs itself, and how the window shows it."""
 import json
 
-LINES = {"/test_on_past x = 1": {"text": "x = 1"}, "/replace_code x = 1": {"text": "x = 1"}, "/repair_furb on=no": {"on": False}}
+LINES = {"/repair_furb on=no": {"on": False}}
 COMMANDS = ["/repair_furb", "/repair_furb on=no"]
-PROGRAMS = ["await replace_code(furb.source)", "print(await test_on_past('x = 1', 'memory'))", "try: print(await repair_furb())\nexcept Refused as why: print(why)", "try: await repair_furb(on=False)\nexcept Refused: pass"]
+PROGRAMS = ["try: print(await repair_furb())\nexcept Refused as why: print(why)", "try: await repair_furb(on=False)\nexcept Refused: pass"]
 PLANTS = [
   ("the loop holds the ask that began it open for days", "made=_ended).by = None", "made=_ended)"),
   ("a second loop begins beside the first", '  if _loop(): raise Refused("furb repairs', '  if 0: raise Refused("furb repairs'),

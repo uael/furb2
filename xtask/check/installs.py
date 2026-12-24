@@ -132,7 +132,7 @@ def lives(he, folder, text):
   if (got := he.run(f"{he.link} --in {session} stop"))[0]: return f"the line that the script names ended with {got}"
   code, said = he.line("--remove")
   if code: return f"the line that takes furb away ended with {code}: {said}"
-  if left := [str(one) for one in (he.data, he.link, he.home / ".furb/furbs", he.home / ".furb/furb") if stands(one)]: return f"it left {left}"
+  if left := [str(one) for one in (he.data, he.link, he.home / ".furb/furb") if stands(one)]: return f"it left {left}"
   if not stands(he.home / ".furb/sessions" / session): return "it took the sessions of the person away"
   runs = he.run("if [ -d /proc/self ]; then cat /proc/[0-9]*/cmdline | tr '\\0' ' '; else ps -axo command=; fi")[1]
   if "sleep 600" in runs and he.target != HERE or f"{he.home}/" in runs: return f"it left what runs: {[line for line in runs.splitlines() if str(he.home) in line][:5] or runs[-600:]}"

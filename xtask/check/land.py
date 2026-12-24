@@ -1,7 +1,7 @@
 """land.py 'TITLE' PATH... | 'TITLE' --over FOLDER | BRANCH... | --after | --look [BRANCH...]: the one way into main. With a title it commits these paths of the main folder as they stand at this moment and lands them, and nothing else that is open there: so all who write share that folder. Of `src/a.rs:12-20` it takes only the open changes at these lines, while another has open lines there. With --over it lands the files of a folder of yours, each at its path: merged into main of now by three ways, and the open lines of others in those files stay. It merges the branches in a tree of its own, builds them there and moves main. The oldest that waits takes along all that wait behind it, with one build. A landing waits for no check but the look at its names beside the build, which refuses a name or a call that is wrong and was right on main, and names each open branch that it put in conflict.
 
 The program that it built is then target/ready/furb of the main folder: the newest that lives, and whole at each moment. A conflict or a build that fails moves nothing, and says where. When its daemon, its window or
-an answer does not come (xtask/check/lives.py), an agent that lives here refuses its texts (`furb fits`), or its window is slower on the session of this folder than the one before (xtask/check/judged.py), main has moved and target/ready stays on the build of before: it says so with the fault and its owner, and exits 1.
+an answer does not come (xtask/check/lives.py), or its window is slower on the session of this folder than the one before (xtask/check/judged.py), main has moved and target/ready stays on the build of before: it says so with the fault and its owner, and exits 1.
 
 --after plays a round of the checks on main of now, in a tree of its own, for a minute. One that fails is played once more by itself by the next call, which tells a fault from a check that a busy machine breaks, and is told with what
 changed since it last held on main: the owner of that repairs it. When all hold after the long ones, and xtask/check/ready.py with a real task on Sonnet too, the tag `ready` names that main.
@@ -385,13 +385,12 @@ def newest(ready, builds):
     if not code and all(map(TEXT.match, names.splitlines())): return one / "furb"
 
 def looked(at, ready):
-  """Begins what is looked at in a build before others get it: whether its daemon, its window and an answer come, its window beside the one of before, and its texts on a copy of each agent that works in this folder. It gives what waits for them and says what is wrong."""
+  """Begins what is looked at in a build before others get it: whether its daemon, its window and an answer come, and its window beside the one of before. It gives what waits for them and says what is wrong."""
   last, check = ready.resolve() if ready.is_symlink() else None, at / "xtask/check"
   code, names = ran("git", "diff", "--name-only", "--no-renames", last.name, at.name) if last else (1, "")  # with no such commit any more all is looked at
   quiet = not code and all(map(QUIET.match, names.splitlines())) and filecmp.cmp(last / "furb", at / "furb", shallow=False)
   life = None if quiet else begun(sys.executable, "-B", check / "lives.py", at / "furb")
   judge = begun(sys.executable, "-B", check / "judged.py", at / "furb", last / "furb") if last and (code or re.search(r"(?m)^(crates/furb-window/|kits/[^/]+/window\.py$)", names)) else None
-  trial = fits(at) if last and (code or re.search(r"(?m)^(crates/furb-agent/|kits/[^/]+/(agent\.py|kit\.toml)$)", names)) else None
   def said_of(tell):
     end, fault = time.monotonic() + 75, ""  # for all of them together: one after the other they held a line for 300 s
     if life:
@@ -401,19 +400,10 @@ def looked(at, ready):
       code, said = heard(judge, end)
       if code == 3 and not fault: fault = f"xtask/check/judged.py says of its window that {said[-3000:]}"
       else: tell(said if code in (0, 3) else f"the window was not judged: {said[-600:]}")
-    if trial:
-      code, said = heard(trial, end)
-      old = refusers(heard(fits(last), time.monotonic() + 60)[1]) if code == 3 else {}  # who refuses the build of before too is no worse off, and must stop no landing
-      if new := {who: why for who, why in refusers(said).items() if who not in old}: fault = fault or f"these agents that live here refuse its texts: {json.dumps(new)[:3000]}"
-      elif code not in (0, 3): tell(f"its texts were not tried on the agents that live here: {said[-600:]}")
     return fault
   return said_of
 
 def begun(*command, **env): return subprocess.Popen(command, text=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True, env={**os.environ, **env})
-
-def fits(root):
-  """A trial of the texts of a build on a copy of each agent that works in this folder: exit 3 when one refuses them. It asks no model and writes nothing in the session."""
-  return begun(root / "furb", "fits", "serve", ROOT, FURB_ROOT=str(root))
 
 def heard(run, end):
   """How a trial ended and what it said. Past that moment it is ended with all that it began, and what it said until then stands."""
@@ -424,10 +414,6 @@ def heard(run, end):
   try: said = run.communicate(timeout=5)[0]
   except subprocess.TimeoutExpired: said = ""  # what left its group still holds the pipe
   return 1, f"it took too long. {said.strip()}"
-
-def refusers(said):
-  """Each agent that cannot go on with these texts, and why."""
-  return {row[0]: row[1] for line in said.splitlines() if line[:2] == '["' for row in [json.loads(line)] if row[1]}
 
 def placed(built, builds):
   """The folder of target/builds with this program and the texts of its commit."""
@@ -468,7 +454,7 @@ def tidy(ready, builds):
 
 def clear(olds):
   """Take away each of these builds that nobody needs. No other line deletes one."""
-  # A session that nobody serves now begins again with the build that opened it last, on the texts of that one, and only then goes over to the newest. One that is served runs a copy of its program, and reads the texts to which its .build leads.
+  # A session goes on with the furb that its note names and, when that one fails, back to the one before, which the note names too. Its commands reach furb by its .build.
   homes = {pathlib.Path.home() / ".furb", pathlib.Path(os.environ.get("FURB_HOME") or "/none")}
   needed = "\n".join([*(note.read_text() for home in homes for note in home.glob("sessions/*/build.json")), *(os.path.realpath(texts) for home in homes for texts in home.glob("sessions/*/.build"))])
   if not (olds := [old for old in olds if str(old) not in needed]): return

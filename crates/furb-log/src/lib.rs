@@ -242,10 +242,6 @@ impl Log {
   /// Opens a log for reading alone, beside the daemon that writes it. It shows the log as it stands now, and nothing that comes later.
   pub fn look(path: &Path) -> Result<Self> { tables::look(path) }
 
-  /// Copies a log as it is at this moment, with the file that holds its last commits, while its daemon goes on writing. It is for another
-  /// process than that one, since the locks of a process go with a file that it closes. Nothing may stand at `to`.
-  pub fn duplicate(from: &Path, to: &Path) -> Result<()> { tables::duplicate(from, to) }
-
   /// Whether a log is at this place, or a spare from which [`Log::open`] brings it back. It says yes too when nobody can read whether a spare
   /// stands, and the open then fails with the reason.
   pub fn stands(path: &Path) -> bool { spares::log_or_spare(path) }

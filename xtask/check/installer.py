@@ -94,7 +94,7 @@ def updates(base, text):
   offer = lambda n: he.offer(n, stand_in, text)
   offer(1); he.line()
   (old := he.home / ".furb/sessions/0123456789ab").mkdir(parents=True); (old / ".build").symlink_to(he.data / NAMES[1])
-  (old / "build.json").write_text(json.dumps({"good": "18a-9", "root": str(he.data / NAMES[1]), "bad": "", "starts": 0, "why": ""}))
+  (old / "build.json").write_text(json.dumps({"good": "18a-9", "program": str(he.data / NAMES[1] / "furb"), "root": str(he.data / NAMES[1]), "opened": True, "starts": 0, "before": None, "left": None, "events": []}))
   offer(2); code, said = he.line()
   if code or "  - Doors open by themselves\n" not in said or "and 1 repair\n" not in said or "The first furb" in said or "Nothing for" in said: return "what is new", said
   offer(3); code, said = he.line()

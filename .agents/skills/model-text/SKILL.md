@@ -31,7 +31,7 @@ async def guesses(lines, models=("haiku", "sonnet")):
   asked = "These lines are from the source of one program, and you know nothing else of it. For each number say in one plain sentence what the name most likely does. Give one best guess.\n" + "\n".join(f"{n}. {line}" for n, line in enumerate(lines, 1))
   return dict(zip(models, await asyncio.gather(*[consult(dict[str, str], asked, start_agent("reader", model)) for model in models])))
 
-print(await guesses(["test_on_past(text)", "to_inbox(who, text)"]))
+print(await guesses(["forget(keep, text)", "to_inbox(who, text)"]))
 print(await guesses(["replay(text)", "say(who, text)"]))
 ```
 

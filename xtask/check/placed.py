@@ -3,8 +3,8 @@
   xtask/check/placed.py [PART]..
 
 Each part plays in a small copy of this repository, whose build is a program that names its commit. Another one has two texts half written in the main folder meanwhile, and a reader looks at target/ready all the time.
-`turns` lands seven times beside a furb that runs, a session that rests and one that reads its texts there, `refuses` one that does not live, by a stand-in for xtask/check/lives.py, `judges` one with a slow window or a broken judge, by one for xtask/check/judged.py, `unfits` one that a living agent refuses,
-`kept` the same program four times, `together` some that wait in a line, `stands` one that hangs, `frees` one whose trial takes long, and `misnamed` one with a name that nothing binds. Each planted fault is one in land.py, and the part that holds its law must see it."""
+`turns` lands seven times beside a furb that runs, a session that rests and one that reads its texts there, `refuses` one that does not live, by a stand-in for xtask/check/lives.py, `judges` one with a slow window or a broken judge, by one for xtask/check/judged.py,
+`kept` the same program four times, `together` some that wait in a line, `stands` one that hangs, `frees` one whose look takes long, and `misnamed` one with a name that nothing binds. Each planted fault is one in land.py, and the part that holds its law must see it."""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.placed]
@@ -49,7 +49,7 @@ echo >> "$0.count"
 grep -q unbuilt crates/furb-agent/interpreter/kernel.py && { echo planted unbuilt in crates/furb-agent/interpreter/kernel.py:1; exit 1; }
 echo written by a build > Cargo.lock
 case "$*" in *--release*) how=fast ;; *) how=slow ;; esac
-printf '#!/bin/sh\\n# %s '$how'\\n[ "$1" = serve ] && sleep 300\\n[ "$1" = fits ] || exit 0\\ncode=0\\n[ -e "$FURB_HOME/stuck" ] && { echo "[\\\\"old\\\\", \\\\"stuck\\\\"]"; code=3; }\\ngrep -q unfit "$FURB_ROOT/crates/furb-agent/text/engine.py" && { echo "[\\\\"bench\\\\", \\\\"planted unfit\\\\"]"; code=3; }\\ngrep -q untried "$FURB_ROOT/crates/furb-agent/text/engine.py" && { echo planted untried; code=1; }\\nexit $code\\n' ${SAME:-$(git rev-parse HEAD)} > target/release/new
+printf '#!/bin/sh\\n# %s '$how'\\n[ "$1" = serve ] && sleep 300\\nexit 0\\n' ${SAME:-$(git rev-parse HEAD)} > target/release/new
 chmod +x target/release/new; mv target/release/new target/release/furb
 """
 
@@ -279,22 +279,6 @@ def refuses(box, main, work, landing):
   if code or (main / "target/ready").resolve() == good: return f"a file that the build before wrote holds a landing of it back: {said}"
 
 @read
-def unfits(box, main, work, landing):
-  """What is wrong when a living agent refuses a build, when one was stuck before it and when the trial cannot run, each after a good one."""
-  code, said = landing("good", "# good\n")
-  if code: return f"a good one: {said}"
-  good = (main / "target/ready").resolve()
-  code, said = landing("unfit", "# unfit\n")
-  if (main / "target/ready").resolve() != good: return "one that a living agent refuses has the name"
-  if code != 1 or "planted unfit" not in said: return f"one that a living agent refuses ended with {code}, or does not say so: {said}"
-  stuck = box / "home/stuck"; stuck.parent.mkdir(exist_ok=True); stuck.write_text("")
-  code, said = landing("stuck", "# fits\n"); stuck.unlink()
-  if code or (main / "target/ready").resolve() == good: return f"an agent that was stuck before stops a landing: {said}"
-  good = (main / "target/ready").resolve()
-  code, said = landing("untried", "# untried\n")
-  if code or (main / "target/ready").resolve() == good or "not tried on the agents that live here: planted untried" not in said: return f"one whose trial cannot run ended with {code}, or did not get the name, or does not say so: {said}"
-
-@read
 def judges(box, main, work, landing):
   """What is wrong when the window of a build is too slow and when its judge cannot run, each after a good one."""
   code, said = landing("good", "# good\n")
@@ -330,8 +314,6 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
   ("a window that is too slow is given to all", "if code == 3 and not fault", "if code == 9 and not fault", "one whose window is too slow has", judges),
   ("a judge that cannot run holds a landing back", "if code == 3 and not fault", "if code and not fault", "one whose judge cannot run", judges),
   ("what a build wrote stays in the tree of the landings", '"-q", "-f", "--detach", "main", at=path', '"-q", "--detach", "main", at=path', "holds a landing of it back", refuses),
-  ("a text that a living agent refuses is given to all", "if new := {who", "if new := {} and {who", "one that a living agent refuses has", unfits),
-  ("an agent that was stuck before holds all back", "if who not in old}", "}", "stuck before stops a landing", unfits),
   ("what people use is a slow program", '"--workspace", "--release"', '"--workspace"', "that is not optimized", turns),
   ("nobody learns whose it is", '"--format=  %h %an: %s"', '"--format=  %h"', "does not name its owner", judges),
   ("each landing builds alone", "for one, commit, over in waiting():", "for one, commit, over in ():", "took 3 builds", together),
@@ -358,7 +340,7 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
 def main():
   base = goes(TMP / f"furb-placed/{os.getpid()}"); sweep(base.parent)
   try:
-    parts = [part for part in (turns, refuses, unfits, judges, kept, together, stands, frees, misnamed, swells) if part.__name__ in sys.argv[1:] or not sys.argv[1:]]
+    parts = [part for part in (turns, refuses, judges, kept, together, stands, frees, misnamed, swells) if part.__name__ in sys.argv[1:] or not sys.argv[1:]]
     plants = [plant for plant in PLANTS if plant[4] in parts]
     plays = [*((part, None) for part in parts), *((plant[4], plant) for plant in plants)]
     with ThreadPoolExecutor() as pool: said = [*pool.map(lambda n: plays[n][0](base / str(n), plays[n][1]), range(len(plays)))]

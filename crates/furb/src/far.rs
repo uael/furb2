@@ -1,7 +1,7 @@
 //! far: both ends of a link to a session. A window speaks through the stdin and the stdout of `furb socket`, which ssh starts on another
 //! machine. ssh brings the login, the keys and the encryption.
 use crate::Here;
-use furb_machine::{Fault, Result};
+use furb_machine::{Fault, Result, files::there};
 use furb_protocol::person;
 use serde_json::{Value, json};
 use std::{env, fs, io::{self, BufRead as _, BufReader, Write as _}, net::Shutdown, os::unix::{fs::symlink, net::UnixStream}, path::Path, process::{Command, id}, thread};
@@ -84,13 +84,10 @@ fn pump(mut from: BufReader<io::Stdin>, mut session: BufReader<UnixStream>) -> i
   io::copy(&mut session, &mut io::stdout()).map(drop)
 }
 
-/// Keep a link to a furb beside the sessions, so a login that has no PATH of a person finds the one that ran last. The program of a session that
-/// went back stands in its folder with no texts, so for that one it is the furb beside the texts in `root`.
-pub(crate) fn keep(home: &Path, root: &Path) -> io::Result<()> {
-  let program = if crate::own().is_ok() { fs::canonicalize(env::current_exe()?)? } else { root.join("furb") };
-  if !program.exists() {
-    return Ok(());
-  }
+/// Keep a link to a furb beside the sessions, so a login that has no PATH of a person finds the one that ran last.
+pub(crate) fn keep(home: &Path) -> io::Result<()> {
+  // A newer one can have taken its place on the disk by now.
+  let Some(program) = there(fs::canonicalize(env::current_exe()?))? else { return Ok(()) };
   let new = home.join(format!(".furb.{}.new", id()));
   symlink(program, &new)?;
   fs::rename(&new, home.join("furb"))

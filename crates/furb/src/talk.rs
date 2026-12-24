@@ -146,17 +146,13 @@ pub(crate) fn watch(here: &Here, last: Option<u32>) -> Result<()> {
 
 /// Gives the session to the furb that worked before this one. An open window can start a daemon at any moment, and that one reads the same note.
 pub(crate) fn rollback(here: &Here) -> Result<()> {
-  let (home, place) = (&here.shipped.home, &here.site.session);
-  let program = furb_protocol::program()?;
-  let Some(root) = Build::before(home, &here.shipped.root)? else {
-    return Err(Fault(format!("no furb from before this one stands in {}. furb keeps the last two there that opened a session well, and none of those that are built in their repository", home.display())));
-  };
+  let place = &here.site.session;
   let begun = now();
   // The daemon that goes can write its own note once more until it is gone.
   for _ in 0..3 {
-    Build::roll(place, &root, &program)?;
+    let Some(program) = Build::roll(place)? else { return Err(Fault("no furb from before this one stands here any more, and no session here ran on one".to_owned())) };
     here.site.end()?;
-    if Build::rolled(home, place).as_ref() == Some(&root) {
+    if Build::rolled(place) == Some(program) {
       break;
     }
   }
@@ -166,7 +162,7 @@ pub(crate) fn rollback(here: &Here) -> Result<()> {
     None => Ok(line.pointer("/entry/said/4").is_some_and(|text| text == Build::ROLLED) && line.pointer("/entry/at").and_then(Value::as_f64) >= Some(begun)),
   })?;
   let name = place.file_name().unwrap_or_default().display();
-  print(&format!("{name} goes on with the furb before this one, and nothing of it is lost. A newer build is tried by itself, and `furb --in {name} restart` tries this one again"))
+  print(&format!("{name} goes on with the furb before this one, and nothing of it is lost. A newer one comes by itself, and `furb --in {name} restart` tries this one again"))
 }
 
 /// So often a provider asks in vain before a run ends, which is some three minutes for a host that is down.

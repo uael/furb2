@@ -1,92 +1,60 @@
-//! change: which text of the kernel, of the engine and of each kit all agents run. `texts.json` beside the agents names each, and events bring
-//! every agent there. A text comes in from its file, whoever wrote it there, once it ran in a new agent and in a copy of each open one. One
-//! that does not run stays in its file alone, and one that fails later gives way to the text before it.
-use super::{find, Home, Host, Job};
-use crate::{Fault, Result, build, call, session::Session, trial, work::{Made, Task, Work}};
-use furb_agent::{Interpreter, Stopped};
-use furb_config::{Config, KERNEL, Source, Stamp, Texts, brought, event, stamp};
+//! change: which text of the kernel, of the engine and of each kit all agents run: the one in its file. The log of each agent says what it has, and
+//! events bring it to the one of now. A furb that takes over was made ready with its texts. What stands outside of its folder, and what changed in
+//! place, is tried once in an agent that lived nothing. One that does not run stays in its file alone, and the text before it runs on.
+use super::{Home, Host, Job};
+use crate::{Result, session::Session};
+use furb_agent::Stopped;
+use furb_config::{Config, KERNEL, Source, Stamp, brought, event, stamp};
 use furb_log::{Event, Step};
-use furb_machine::{files::{self, Outcome, digest, there}, job::Spec};
+use furb_machine::files::{Outcome, digest};
 use furb_protocol::MAIN;
-use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, fs, mem, path::{Path, PathBuf}, rc::Rc, sync::Arc};
-
-/// So many seconds at most a text is tried on the past of an agent.
-const TRIAL: f64 = 900.0;
+use std::{collections::{BTreeMap, btree_map::Entry}, fs, mem, path::{Path, PathBuf}, rc::Rc, slice, sync::Arc};
 
 /// An agent and the name of a call of it.
 type Name = (String, String);
 
-/// The text that runs under one name.
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-struct Held {
-  /// It grows with each text of any name, so a call knows what is new since it was made.
-  n: i64,
-  /// The text, or nothing when the only one that a new kit ever had has failed.
-  now: Option<String>,
-  /// The text before it, which comes back when this one fails. When `why` is there, it is the one that failed.
+/// A text that stands in its file and that no agent gets.
+struct Out {
+  text: String,
+  /// What runs in its place.
   was: Option<String>,
-  /// The call that made the last text, such as `main.text12`, or nothing when its file was changed by other means.
-  by: String,
+  /// Why it does not run, or nothing while it is tried.
   why: Option<String>,
 }
 
-/// A text on its way in, and the one that ran when it came. No agent has it yet.
-struct New {
-  kit: String,
-  text: String,
-  was: Option<String>,
-}
-
-/// What a trial is to show.
-enum Trial {
-  /// Whether these run, and what a new agent would run on. They are tried together, since those of a new build fit each other and not those before.
-  Texts { new: Vec<New>, texts: Texts },
-  /// Whether the engine before the one that failed does better at the same step.
-  Doubt(Doubt),
-}
-
-/// A step that failed in furb itself while a newer engine ran.
-struct Doubt {
-  agent: String,
-  step: Step,
-  why: Stopped,
-  /// The engine that ran. Another one can come while this is tried.
-  failed: String,
-}
-
+/// Texts on their way in, each by its name, beside what runs now.
 pub(super) struct Try {
-  what: Trial,
-  /// The log of each agent that is tried, its name, and what it hears.
-  agents: Vec<(PathBuf, String, Vec<String>)>,
-  snapshots: PathBuf,
-  interpreter: Rc<Interpreter>,
+  home: Rc<Home>,
+  new: Vec<(String, String)>,
 }
+
+/// Each text that was tried, by its name, and why it does not run.
+pub(super) type Tried = Vec<(String, String, Option<String>)>;
 
 /// What a call waits for.
 enum Awaited {
-  /// The text that it put in the file of this kit runs in each open agent, or was refused.
-  Text(String),
   /// This kit runs in its agent.
   Kit(String),
-  /// Each file was looked at. This is the number of the last text that ran when it was asked.
-  All(i64),
+  /// Each open agent runs what the files hold.
+  All,
 }
 
 #[derive(Default)]
 pub(super) struct Running {
-  /// The file that says what runs.
-  file: PathBuf,
-  held: BTreeMap<String, Held>,
+  /// The folder of the furb whose texts were read last.
+  root: PathBuf,
   /// What the files hold, and how each of them stood when it was read.
   sources: BTreeMap<String, Source>,
   marks: Vec<Stamp>,
   pub(super) instructions: String,
-  /// The text of each name that was tried and did not run, with the reason.
-  refused: BTreeMap<String, (String, String)>,
-  asks: BTreeMap<Name, Awaited>,
-  checking: bool,
+  out: BTreeMap<String, Out>,
+  /// What calls wait for, and whether the files were looked at since.
+  asks: BTreeMap<Name, (Awaited, bool)>,
+  /// What ran when a call was last told what is new, or since this furb serves. A look by itself can find a change just before the call for it.
+  told: Option<Rc<Home>>,
+  /// The text of each kit that ran last, also of one that is gone: once its file is back, it needs no try.
+  ran: BTreeMap<String, String>,
   /// Why the files could not be read, as it was last told.
   warned: String,
   /// The digest of what waits for a yes of the person, as it was last told.
@@ -95,21 +63,28 @@ pub(super) struct Running {
   found: String,
 }
 
-/// Whether texts run from the start, and in each agent that is open.
-pub(super) async fn check(one: Box<Try>) -> (Box<Try>, Option<String>) {
-  let interpreter = Rc::clone(&one.interpreter);
-  let mut broke = if let Trial::Texts { texts, .. } = &one.what { trial::created(&one.snapshots, texts, &interpreter).await.err() } else { None };
-  for (log, agent, said) in &one.agents {
-    if broke.is_none() {
-      broke = trial::stand(log, &one.snapshots, (agent, said), &interpreter).await.err();
-    }
+/// Whether texts run in an agent that lived nothing. Those that come together fit each other, so they are tried so first, and then one after the other.
+pub(super) async fn check(Try { home, new }: Try) -> Tried {
+  let mut runs = home.all();
+  let brings = |kit: &str, text: &str| event(kit, text, &home.config.kit(kit).map_or(Value::Null, |one| home.config.given(one))).to_string();
+  let mut all = runs.clone();
+  let whole = new.iter().try_for_each(|(kit, text)| all.after(&brings(kit, text))).is_ok();
+  if whole && home.boots(&all).await.is_ok() {
+    return new.into_iter().map(|(kit, text)| (kit, text, None)).collect();
   }
-  (one, broke)
-}
-
-/// A call as `texts.json` names who made a text.
-fn named((agent, call): &Name) -> String {
-  format!("{agent}.{call}")
+  let mut tried = Vec::new();
+  for (kit, text) in new {
+    let mut with = runs.clone();
+    let broke = match with.after(&brings(&kit, &text)) {
+      Ok(()) => home.boots(&with).await.err(),
+      Err(why) => Some(why.to_string()),
+    };
+    if broke.is_none() {
+      runs = with;
+    }
+    tried.push((kit, text, broke));
+  }
+  tried
 }
 
 fn title(kit: &str) -> String {
@@ -121,19 +96,9 @@ fn title(kit: &str) -> String {
 }
 
 impl Running {
-  /// What runs in this folder. One in which nothing lived yet runs what the files hold.
-  pub(super) fn new(folder: &Path, config: &Config, lived: bool) -> Result<Self> {
-    let file = folder.join("texts.json");
-    let held = match there(fs::read(&file)).map_err(Fault::at(&file))? {
-      Some(text) if lived => serde_json::from_slice(&text)?,
-      _ => BTreeMap::new(),
-    };
-    let mut one = Self { file, held, ..Self::default() };
+  pub(super) fn new(config: &Config) -> Result<Self> {
+    let mut one = Self::default();
     one.read(config)?;
-    if one.held.is_empty() {
-      one.held = one.sources.iter().map(|(kit, source)| (kit.clone(), Held { now: Some(source.text.clone()), ..Held::default() })).collect();
-      one.keep()?;
-    }
     Ok(one)
   }
 
@@ -149,53 +114,16 @@ impl Running {
     self.marks.is_empty() || self.marks.iter().any(|(path, was)| stamp(path) != *was)
   }
 
-  fn keep(&self) -> Result<()> {
-    files::replace(&self.file, &serde_json::to_vec(&self.held)?).map_err(Fault::at(&self.file))
-  }
-
-  fn now(&self, kit: &str) -> Option<&String> {
-    self.held.get(kit)?.now.as_ref()
-  }
-
-  /// Name the text that runs from now on.
-  fn hold(&mut self, kit: &str, held: Held) -> Result<()> {
-    self.held.insert(kit.to_owned(), Held { n: self.last() + 1, ..held });
-    self.keep()
-  }
-
-  fn last(&self) -> i64 {
-    self.held.values().map(|held| held.n).max().unwrap_or(0)
-  }
-
   /// Each text that runs and whose file still stands.
   pub(super) fn texts(&self) -> BTreeMap<String, String> {
-    self.sources.keys().filter_map(|kit| Some((kit.clone(), self.now(kit)?.clone()))).collect()
+    self.sources.iter().filter_map(|(kit, source)| Some((kit.clone(), self.out.get(kit).map_or_else(|| Some(source.text.clone()), |out| out.was.clone())?))).collect()
   }
 
   /// Whether what waits for a yes is told by the next look, which then has to come soon.
   pub(super) fn untold(&self) -> bool { self.found != self.waits }
 
-  /// Whether another kernel is being tried. No agent steps meanwhile, since the one that it has may not know what this build says to it.
-  pub(super) fn unfit(&self) -> bool {
-    self.checking && !self.refused.contains_key(KERNEL) && self.sources.get(KERNEL).is_some_and(|source| self.now(KERNEL) != Some(&source.text))
-  }
-
-  /// Why this build cannot go on with its own kernel here.
-  pub(super) fn unkerneled(&self) -> Option<&str> {
-    self.refused.get(KERNEL).map(|(_, why)| why.as_str())
-  }
-
-  /// Write a text in its file, in the place of this one and of no other.
-  fn put(&mut self, kit: &str, was: &str, text: &str) -> Outcome<()> {
-    let Some(source) = self.sources.get_mut(kit) else { return Ok(()) };
-    let path = source.path.display();
-    if !fs::read_to_string(&source.path).is_ok_and(|now| now == was) {
-      return Err(format!("{path} changed meanwhile: take the text of now, and make your change to that one"));
-    }
-    files::replace(&source.path, text.as_bytes()).map_err(|why| format!("{path}: {why}"))?;
-    text.clone_into(&mut source.text);
-    self.refused.remove(kit);
-    Ok(())
+  fn path<'a>(&'a self, kit: &'a str) -> &'a Path {
+    self.sources.get(kit).map_or(Path::new(kit), |source| &source.path)
   }
 }
 
@@ -216,7 +144,16 @@ impl Host {
       if mem::replace(&mut self.running.warned, why.clone()) != why && !why.is_empty() {
         self.tell(MAIN, None, ["@people", &why])?;
       }
-      self.bring(config)?;
+      if turned {
+        // A setting can be what kept a text from running.
+        self.running.out.clear();
+      }
+      if why.is_empty() {
+        self.running.ran.extend(self.home.texts.clone());
+        self.compare(config)?;
+      } else {
+        self.bring(config)?;
+      }
     }
     // The key holds what waits, so a session that starts again says it no second time.
     let (what, said) = self.home.config.waits().unwrap_or_default();
@@ -225,8 +162,14 @@ impl Host {
     if whole && mem::replace(&mut self.running.waits, what.clone()) != what && !what.is_empty() {
       self.tell(MAIN, Some(format!("not trusted {what}")), ["@people", &said])?;
     }
-    self.compare()?;
     self.grant(true)
+  }
+
+  /// At a start with a past: a kit that changed while nobody looked is tried before an agent gets it.
+  pub(super) fn first_look(&mut self) -> Result<()> {
+    let main = self.agents.get(MAIN).map(Session::texts).transpose()?;
+    self.running.ran = self.home.texts.clone().into_iter().chain(main.into_iter().flat_map(|main| main.kits).map(|(kit, text, _)| (kit, text))).collect();
+    self.compare(Arc::clone(&self.home.config))
   }
 
   /// Let all agents run on these settings and on each text that runs now.
@@ -239,83 +182,55 @@ impl Host {
     Ok(())
   }
 
-  /// Try each file that holds another text than the one that runs, unless that text was refused.
-  fn compare(&mut self) -> Result<()> {
-    if self.running.checking {
-      return Ok(());
-    }
-    let Running { held, sources, refused, .. } = &mut self.running;
-    let mut new = Vec::new();
-    for (kit, Source { text, .. }) in &*sources {
-      let one = held.get(kit);
-      let was = one.and_then(|held| held.now.as_ref());
-      if was == Some(text) {
-        refused.remove(kit);
-      } else if let Some(why) = one.filter(|held| held.was.as_ref() == Some(text)).and_then(|held| held.why.clone()) {
-        // One that was taken and failed stays out until its file changes, also after a start.
-        refused.insert(kit.clone(), (text.clone(), why));
-      } else if refused.get(kit).is_none_or(|(bad, _)| bad != text) {
-        new.push(New { kit: kit.clone(), text: text.clone(), was: was.cloned() });
-      }
-    }
-    if new.is_empty() { Ok(()) } else { self.attempt(new) }
-  }
+  /// Whether a text is one of the furb that serves.
+  fn ours(&self, kit: &str) -> bool { self.running.path(kit).starts_with(&self.home.shipped.root) }
 
-  fn attempt(&mut self, new: Vec<New>) -> Result<()> {
-    let mut home = (*self.home).clone();
-    home.texts.extend(new.iter().map(|one| (one.kit.clone(), one.text.clone())));
-    let mut texts = home.all();
-    for (name, code, given) in new.iter().filter_map(|one| home.config.wanted(&one.kit).ok()).filter_map(|kit| home.run(kit)) {
-      texts.after(&event(&name, &code, &given).to_string())?;
-    }
-    let mut agents = Vec::new();
-    for session in self.agents.values().filter(|session| session.born.is_some() && session.halted.is_none() && (*session.id == *MAIN || session.wakes())) {
-      let said: Vec<String> = home.lacks(&session.texts()?).into_iter().map(|(_, said)| said.to_string()).collect();
-      if !said.is_empty() {
-        agents.push((self.log(&session.id), session.id.to_string(), said));
+  /// Try each file that holds another text than the one that ran, and bring all else to the agents.
+  fn compare(&mut self, config: Arc<Config>) -> Result<()> {
+    let root = fs::canonicalize(&self.home.shipped.root).unwrap_or_default();
+    let moved = mem::replace(&mut self.running.root, root.clone()) != root;
+    let names: Vec<String> = self.running.sources.keys().filter(|kit| !moved || !self.ours(kit)).cloned().collect();
+    let Running { out, sources, ran, .. } = &mut self.running;
+    out.retain(|kit, one| names.contains(kit) && sources.get(kit).is_some_and(|source| source.text == one.text));
+    let mut new = Vec::new();
+    for kit in names {
+      if let Some(source) = sources.get(&kit) && !out.contains_key(&kit) && ran.get(&kit) != Some(&source.text) {
+        out.insert(kit.clone(), Out { text: source.text.clone(), was: ran.get(&kit).cloned(), why: None });
+        new.push((kit, source.text.clone()));
       }
     }
-    self.running.checking = true;
-    self.jobs.push(Job::Check(Box::new(Try { what: Trial::Texts { new, texts }, agents, snapshots: home.snapshots(), interpreter: home.interpreter })));
+    self.bring(config)?;
+    if moved {
+      self.running.told = Some(Rc::clone(&self.home));
+    }
+    if !new.is_empty() {
+      self.jobs.push(Job::Check(Try { home: Rc::clone(&self.home), new }));
+    }
     Ok(())
   }
 
-  fn log(&self, agent: &str) -> PathBuf {
-    self.folder.join(agent).join("log")
-  }
-
-  /// Texts were tried. `texts.json` names each one that runs, and the others stay in their files.
-  pub(super) fn checked(&mut self, one: Try, broke: Option<&str>) -> Result<()> {
-    let mut new = match one.what {
-      Trial::Texts { new, .. } => new,
-      Trial::Doubt(doubt) => return self.judged(doubt, broke.is_none()),
-    };
-    if broke.is_some() && new.len() > 1 {
-      // One of them breaks it. A part goes in alone, and the next look tries the rest on that.
-      new.truncate(new.len().div_ceil(2));
-      return self.attempt(new);
-    }
-    // The next look comes at once: it answers who waits for this, and sees what changed meanwhile.
-    (self.running.checking, self.looked) = (false, 0.0);
-    if new.iter().any(|one| self.running.now(&one.kit) != one.was.as_ref()) {
-      return Ok(());
-    }
-    for New { kit, text, was } in new {
-      let by = self.running.asks.iter().find(|(_, wanted)| matches!(wanted, Awaited::Text(name) if *name == kit)).map_or_else(String::new, |(call, _)| named(call));
-      let Some(why) = broke else {
-        self.running.refused.remove(&kit);
-        self.running.hold(&kit, Held { now: Some(text), was, by, ..Held::default() })?;
-        continue;
-      };
-      if by.is_empty() {
-        let path = self.running.sources.get(&kit).map_or_else(String::new, |source| source.path.display().to_string());
-        // An event and no message to people: they cannot repair it, and an agent can. The engine and the kits say who does, and tell people.
-        let (key, said) = (Some(format!("not taken {kit} {}", digest(text.as_bytes()))), json!(["untaken", path, why]).to_string());
-        self.agents.get_mut(MAIN).map_or(Ok(()), |main| main.hear(Event { key, said, ..Event::default() }, None))?;
+  /// Texts were tried. One that changed meanwhile is tried anew already.
+  pub(super) fn checked(&mut self, tried: Tried) -> Result<()> {
+    for (kit, text, broke) in tried {
+      if let Entry::Occupied(out) = self.running.out.entry(kit.clone()) && out.get().text == text {
+        let out = out.remove();
+        if let Some(why) = broke {
+          self.refuse(&kit, out.was, &why)?;
+        }
       }
-      self.running.refused.insert(kit, (text, why.to_owned()));
     }
     self.bring(Arc::clone(&self.home.config))
+  }
+
+  /// Leave a text out until its file or a setting changes, and let `was` run in its place. The key lets it be heard once.
+  fn refuse(&mut self, kit: &str, was: Option<String>, why: &str) -> Result<()> {
+    let Some(source) = self.running.sources.get(kit) else { return Ok(()) };
+    let (path, text) = (source.path.clone(), source.text.clone());
+    let key = format!("not taken {kit} {}", digest(text.as_bytes()));
+    self.running.ran.remove(kit);
+    self.running.out.insert(kit.to_owned(), Out { text, was, why: Some(why.to_owned()) });
+    // Who waits for this look hears it from the answer.
+    if self.running.asks.values().any(|(wanted, _)| matches!(wanted, Awaited::All)) { Ok(()) } else { self.untaken(key, &path, why) }
   }
 
   /// Say something to an agent as furb. A key lets it be heard once. What is for people alone wakes no model.
@@ -323,213 +238,109 @@ impl Host {
     let said = json!(["message", "furb", to, "", text]).to_string();
     self.agents.get_mut(agent).map_or(Ok(()), |session| session.hear(Event { key, said, ..Event::default() }, None))
   }
+
+  /// A step failed. When a text of this furb is to blame, one that the event brought or the engine that ran, the session goes back to the furb before,
+  /// whole. With none before it, and for any other text, the one that failed is left out. Else the event is to blame, or its program.
+  pub(super) fn doubt(&mut self, agent: &str, step: Step, why: Stopped) -> Result<()> {
+    let Some(session) = self.agents.get(agent) else { return Ok(()) };
+    let has = session.texts()?;
+    let brings = brought(&step.event.said)?.and_then(|(kit, text, _)| Some((kit, text?)));
+    let (kit, runs) = brings.as_ref().map_or(("", &has.engine), |(kit, text)| (kit, text));
+    let program = brings.is_none() && matches!(&why, Stopped::Cut { program, .. } if !program.is_empty());
+    let runs = self.home.texts.get(kit) == Some(runs);
+    if runs && !program && self.ours(kit) {
+      self.goes_back((agent, &step.event.said), Some(self.running.path(kit).to_owned()), &why.to_string())?;
+    }
+    let Some(session) = self.agents.get_mut(agent) else { return Ok(()) };
+    let Some((kit, text)) = brings else { return session.undo(step, why) };
+    let was = has.of_kit(&kit).filter(|was| **was != text).cloned();
+    if was.is_none() && matches!(kit.as_str(), "" | KERNEL) {
+      // No other text is known, and no agent runs without one.
+      return session.fails(&format!("{} does not run in it: {why}", title(&kit)));
+    }
+    session.sleep();
+    if runs {
+      self.refuse(&kit, was, &why.to_string())?;
+      self.bring(Arc::clone(&self.home.config))?;
+    }
+    self.agents.get_mut(agent).map_or(Ok(()), Session::rouse)
+  }
 }
 
 /// What a call asks of the texts.
 impl Host {
   /// Look at the files at once, and answer this call after it.
   fn wait(&mut self, call: Name, wanted: Awaited) {
-    self.running.asks.insert(call, wanted);
+    self.running.asks.insert(call, (wanted, false));
     self.looked = 0.0;
-  }
-
-  fn ends(&mut self, (agent, call): &Name, got: Outcome<Value>) -> Result<()> {
-    self.agents.get_mut(agent).map_or(Ok(()), |session| session.end(call, got))
   }
 
   pub(super) fn takes(&mut self, call: Name, kit: String) {
     self.wait(call, Awaited::Kit(kit));
   }
 
-  /// Take each text as its file is now, and tell which are new since the call was made, as its state says.
-  pub(super) fn reload(&mut self, call: Name, since: Option<String>) -> Result<()> {
-    let last = self.running.last();
-    let since = since.and_then(|since| since.parse().ok());
-    if let (None, Some(session)) = (since, self.agents.get(&call.0)) {
-      session.log.state(&call.1, &last.to_string())?;
-    }
-    self.wait(call, Awaited::All(since.unwrap_or(last)));
-    Ok(())
+  /// Take each text as its file is now, and tell which are new.
+  pub(super) fn reload(&mut self, call: Name) {
+    self.wait(call, Awaited::All);
   }
 
-  /// What an agent asks: this text in its file and in each agent, or why not. The file has it first, and it is tried as one of a person is.
-  pub(super) fn change(&mut self, call: Name, call::Change { text, kit, .. }: call::Change) -> Result<()> {
-    let got = match (self.running.sources.get(&kit), self.running.held.get(&kit)) {
-      // A start finds the call open while its text is in its file, or when it went back already.
-      (Some(source), Some(held)) if source.text == text || held.by == named(&call) => Ok(()),
-      (Some(source), Some(held)) if held.now.as_ref() == Some(&source.text) => {
-        let was = source.text.clone();
-        self.replace(&kit, &was, &text)
-      }
-      (Some(source), _) => Err(format!("{} holds another text than the one that runs: that one is tried now, or it does not run and must be repaired there with write()", source.path.display())),
-      (None, _) => Err(format!("no kit {kit} stands in .furb/kits, in {} or in furb: write its folder with kit.toml and agent.py, and this session takes it", self.home.shipped.home.join("kits").display())),
-    };
-    match got {
-      Ok(()) => { self.wait(call, Awaited::Text(kit)); Ok(()) }
-      Err(why) => self.ends(&call, Err(why)),
-    }
-  }
-
-  /// A copy of the session writes no file of furb.
-  fn replace(&mut self, kit: &str, was: &str, text: &str) -> Outcome<()> {
-    if self.build.is_some() { self.running.put(kit, was, text) } else { Ok(()) }
-  }
-
-  /// Play the past of an agent on another text, in a process of its own.
-  pub(super) fn attempts(&mut self, (agent, call): Name, call::Trial { text, kit, agent: whose, .. }: call::Trial) -> Result<()> {
-    let whose = find(&self.agents, &whose).map_or(whose, |session| session.id.to_string());
-    let Some(session) = self.agents.get(&agent).filter(|_| self.agents.contains_key(&whose)) else { return self.ends(&(agent, call), Err(format!("no agent is named {whose}"))) };
-    let (folder, work) = (session.job(&call), Work::Trial);
-    let task = if folder.exists() { Task::Job { call, folder, work } } else {
-      let given = self.home.config.kit(&kit).map_or(Value::Null, |one| self.home.config.given(one));
-      let asked = trial::Asked { log: self.log(&whose), snapshots: self.home.snapshots(), given, kit, text };
-      let program = build::asks(&build::program().map_err(Fault::at(&folder))?, "try", &folder);
-      let spec = Spec { program, cwd: PathBuf::from("."), env: vec![("FURB_ROOT".to_owned(), self.home.shipped.root.display().to_string())], timeout: Some(TRIAL), memory: Some(self.home.config.memory()), apart: true };
-      Task::Lay { call, folder, made: Made { spec, files: vec![("ask.json", serde_json::to_vec(&asked)?)], scratch: None }, work }
-    };
-    self.jobs.push(Job::Of(agent.into(), task));
-    Ok(())
-  }
-
-  /// Answer each call that has what it waits for. Only a look at the files says so of a kit and of all texts.
+  /// Answer each call that has what it waits for.
   pub(super) fn grant(&mut self, looked: bool) -> Result<()> {
-    if self.running.checking {
-      return Ok(());
-    }
-    for (call, wanted) in mem::take(&mut self.running.asks) {
+    let tries = self.running.out.values().any(|out| out.why.is_none());
+    let mut told = false;
+    for (call, (wanted, seen)) in mem::take(&mut self.running.asks) {
       if self.agents.get(&call.0).is_none_or(|session| !session.open.contains_key(&call.1)) {
         continue;
       }
+      let seen = seen || looked;
       let got = match &wanted {
-        Awaited::Text(kit) => self.taken(&call, kit),
-        Awaited::Kit(name) if looked => Some(self.take(&call.0, name)?),
-        Awaited::All(since) if looked => {
-          let new: Vec<String> = self.running.held.iter().filter(|(_, held)| held.now.is_some() && held.n > *since).map(|(kit, _)| title(kit)).collect();
-          let told = if new.is_empty() { "nothing changed".to_owned() } else { format!("now anew: {}", new.join(", ")) };
-          Some(Ok(json!(self.running.refused.iter().fold(told, |told, (kit, (_, why))| format!("{told}\nnot taken: {}: {why}", title(kit))))))
+        _ if tries || !seen => None,
+        Awaited::Kit(name) => self.take(&call.0, name)?,
+        Awaited::All => {
+          // It hears the texts before the answer, also when it slept since a start.
+          self.agents.get_mut(&call.0).map_or(Ok(()), Session::rouse)?;
+          let got = self.reloaded();
+          told |= got.is_some();
+          got
         }
-        Awaited::Kit(_) | Awaited::All(_) => None,
       };
-      match got {
-        Some(got) => self.ends(&call, got)?,
-        None => drop(self.running.asks.insert(call, wanted)),
+      match (got, self.agents.get_mut(&call.0)) {
+        (Some(got), Some(session)) => session.end(&call.1, got)?,
+        _ => drop(self.running.asks.insert(call, (wanted, seen))),
       }
+    }
+    if told {
+      self.running.told = Some(Rc::clone(&self.home));
     }
     Ok(())
   }
 
-  /// What became of the text that a call put in a file, once it was tried and each open agent runs the one that `texts.json` names.
-  fn taken(&mut self, call: &Name, kit: &str) -> Option<Outcome<Value>> {
-    let (Some(held), Some(source)) = (self.running.held.get(kit), self.running.sources.get(kit)) else { return Some(Err(format!("{} went away meanwhile", title(kit)))) };
-    if self.agents.values().any(|session| session.awaits(kit)) {
+  /// What is new, once each open agent runs it.
+  fn reloaded(&self) -> Option<Outcome<Value>> {
+    if self.agents.values().any(Session::awaits) {
       return None;
     }
-    if let Some(why) = held.why.as_ref().filter(|_| held.by == named(call)) {
-      return Some(Err(format!("this text of {} was taken and failed, so the one before it is back in each agent: {why}", title(kit))));
-    }
-    if held.now.as_ref() == Some(&source.text) {
-      return Some(Ok(json!(source.path.display().to_string())));
-    }
-    let (now, (bad, why)) = (held.now.clone()?, self.running.refused.get(kit)?.clone());
-    Some(self.replace(kit, &bad, &now).and(Err(why)))
+    let new: Vec<String> = self.home.texts.iter().filter(|(kit, text)| self.running.told.as_ref().is_none_or(|was| was.texts.get(*kit) != Some(text))).map(|(kit, _)| title(kit)).collect();
+    let told = if new.is_empty() { "nothing changed".to_owned() } else { format!("now anew: {}", new.join(", ")) };
+    let out = self.running.out.iter().filter_map(|(kit, out)| Some(format!("\nnot taken: {}: {}", title(kit), out.why.as_ref()?)));
+    Some(Ok(json!([told].into_iter().chain(out).collect::<String>())))
   }
 
-  /// Give an agent a kit that it asks for.
-  fn take(&mut self, agent: &str, name: &str) -> Result<Outcome<Value>> {
-    let Some(session) = self.agents.get_mut(agent) else { return Ok(Ok(Value::Null)) };
+  /// Give an agent a kit that it asks for. It is answered once that runs in it, so no kill leaves an agent without one of which it heard that it has it.
+  fn take(&mut self, agent: &str, name: &str) -> Result<Option<Outcome<Value>>> {
+    let Some(session) = self.agents.get_mut(agent) else { return Ok(None) };
     let kit = match self.home.config.wanted(name) {
       Ok(kit) => kit,
-      Err(why) => return Ok(Err(why)),
+      Err(why) => return Ok(Some(Err(why))),
     };
     if !self.running.sources.contains_key(name) {
-      return Ok(Err(format!("the kit {name} brings nothing for an agent")));
+      return Ok(Some(Err(format!("the kit {name} brings nothing for an agent"))));
     }
     let Some(run) = self.home.run(kit) else {
-      let why = self.running.refused.get(name).map_or("mend it there", |(_, why)| why);
-      return Ok(Err(format!("{} does not run as it stands: {why}", kit.folder.join("agent.py").display())));
+      let why = self.running.out.get(name).and_then(|out| out.why.as_deref()).unwrap_or("mend it there");
+      return Ok(Some(Err(format!("{} does not run as it stands: {why}", kit.folder.join("agent.py").display()))));
     };
-    session.gives(&[run])?;
-    Ok(Ok(json!(true)))
-  }
-}
-
-/// A text that fails after it was taken.
-impl Host {
-  /// Take the text before in the place of one that failed. The file of a person stays as he left it, and that text is not tried again. The word of it
-  /// follows by [`Host::regret`] once the agent is open again and that text waits for it, or the one that failed gets the word, and fails on it too.
-  fn back(&mut self, kit: &str, why: String) -> Result<()> {
-    let Some(mut held) = self.running.held.get(kit).cloned() else { return Ok(()) };
-    let before = held.was.take().filter(|_| held.why.is_none());
-    let bad = mem::replace(&mut held.now, before).unwrap_or_default();
-    if held.now.as_ref().is_some_and(|now| !held.by.is_empty() && self.replace(kit, &bad, now).is_err()) {
-      self.looked = 0.0;  // the file changed since, so it is looked at as any other
-    }
-    (held.was, held.why) = (Some(bad), Some(why));
-    self.running.hold(kit, held)?;
-    self.bring(Arc::clone(&self.home.config))
-  }
-
-  /// Tell who made each text that went back, unless its call says so itself. The key lets an agent hear it once, whatever a kill cuts.
-  pub(super) fn regret(&mut self) -> Result<()> {
-    for (kit, held) in self.running.held.clone() {
-      let Some(why) = held.why else { continue };
-      let mut agent = MAIN;
-      if let Some((by, call)) = held.by.rsplit_once('.') {
-        let heard = self.agents.get(by).map(|session| session.log.place(&format!("done {call}"), |_, said| said.ends_with(",null]"))).transpose()?.flatten();
-        if heard != Some(true) {
-          continue;
-        }
-        agent = by;
-      }
-      self.tell(agent, Some(format!("back {kit} {}", held.n)), ["", &format!("The newest text of {} failed, so the one before it is back in each agent: {why}", title(&kit))])?;
-    }
-    Ok(())
-  }
-
-  /// A step failed. When its event brought a text, that one goes back. When furb itself failed and a newer text of it runs, the one before is
-  /// tried on the same event. Else the event is to blame, or its program.
-  pub(super) fn doubt(&mut self, agent: &str, step: Step, why: Stopped) -> Result<()> {
-    let Some(session) = self.agents.get_mut(agent) else { return Ok(()) };
-    if let Some((kit, Some(text), _)) = brought(&step.event.said)? {
-      let held = self.running.held.get(&kit).filter(|held| held.now.as_ref() == Some(&text));
-      if held.is_some_and(|held| (held.was.is_none() || held.why.is_some()) && matches!(kit.as_str(), "" | KERNEL)) {
-        // No text before it is known, and no agent runs without one.
-        return session.fails(&format!("{} does not run in it: {why}", title(&kit)));
-      }
-      let named = held.is_some();
-      session.sleep();
-      if named {
-        self.back(&kit, why.to_string())?;
-      }
-      self.agents.get_mut(agent).map_or(Ok(()), Session::rouse)?;
-      return self.regret();
-    }
-    let engine = session.texts().map(|texts| Some(texts.engine))?;
-    let held = self.running.held.get("").filter(|held| held.why.is_none() && held.now.is_some() && held.now == engine);
-    let two = held.and_then(|held| held.was.as_ref().zip(held.now.clone())).filter(|_| !matches!(&why, Stopped::Cut { program, .. } if !program.is_empty()));
-    let Some((was, failed)) = two else { return session.undo(step, why) };
-    let said = vec![event("", was, &Value::Null).to_string(), step.event.said.clone()];
-    self.jobs.push(Job::Check(Box::new(Try {
-      what: Trial::Doubt(Doubt { agent: agent.to_owned(), step, why, failed }),
-      agents: vec![(self.log(agent), agent.to_owned(), said)],
-      snapshots: self.home.snapshots(),
-      interpreter: Rc::clone(&self.home.interpreter),
-    })));
-    Ok(())
-  }
-
-  fn judged(&mut self, Doubt { agent, step, why, failed }: Doubt, better: bool) -> Result<()> {
-    let Some(session) = self.agents.get_mut(&agent) else { return Ok(()) };
-    // An engine that came meanwhile is not the one that failed. So it stays, and gets the same event.
-    let stands = self.running.now("") == Some(&failed);
-    if stands && !better {
-      return session.undo(step, why);
-    }
-    session.sleep();
-    if stands {
-      self.back("", format!("after {:.200} {why}", step.event.said))?;
-    }
-    self.agents.get_mut(&agent).map_or(Ok(()), |session| session.retry(step.event))?;
-    self.regret()
+    session.gives(slice::from_ref(&run))?;
+    Ok(session.has(&run).then_some(Ok(json!(true))))
   }
 }

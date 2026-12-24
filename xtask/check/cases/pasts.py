@@ -22,7 +22,7 @@ def pasts(s):
   (kit / "agent.py").write_text('"""tells: another text by now, and longer."""\n')
   def taken():
     """A session at rest with nobody there looks at no file, so something small comes to it each time."""
-    s.send({"key": f"poke{time.time()}", "to": "main", "stop": "none"}); return "another text by now" in json.loads((s.place / "texts.json").read_text())["tells"]["now"]
+    s.send({"key": f"poke{time.time()}", "to": "main", "stop": "none"}); return "another text by now" in s.held().get("tells", "")
   s.until("the new text in the session", 60, taken)
   turn("e", "answer(4)")  # an agent at rest takes it before the next thing that it hears
   s.until("the new text in the agent", 60, lambda: any("another text by now" in str(said) for said in s.said("kit", calls=False)))

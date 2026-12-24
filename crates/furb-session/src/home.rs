@@ -1,10 +1,11 @@
 //! home: what all agents of a folder run on: the interpreter, the settings, and one text of the kernel, of the engine and of each kit. A change of
 //! any of them makes a new one, and [`Home::lacks`] says what brings an agent there.
-use furb_agent::Interpreter;
+use crate::{Fault, Result};
+use furb_agent::{Interpreter, Start};
 use furb_config::{Config, KERNEL, Kit, Run, Shipped, Texts, event};
-use furb_machine::files::Places;
+use furb_machine::files::{Outcome, Places, digest};
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, path::PathBuf, rc::Rc, sync::Arc};
+use std::{collections::BTreeMap, fs, path::PathBuf, rc::Rc, sync::Arc};
 
 #[derive(Clone)]
 pub(crate) struct Home {
@@ -16,6 +17,17 @@ pub(crate) struct Home {
   pub(crate) texts: BTreeMap<String, String>,
   /// How to work here, which a model reads first.
   pub(crate) instructions: String,
+}
+
+/// Make what the first start of this furb waits for, and say whether its texts run here. What stands outside of its folder is no part of it, so that
+/// never speaks against it.
+pub(crate) async fn warm(places: Places, shipped: Shipped, interpreter: Rc<Interpreter>) -> Result<()> {
+  let config = Arc::new(Config::read(&shipped, &places));
+  let (instructions, sources, _) = config.sources()?;
+  let texts = sources.into_iter().filter(|one| one.path.starts_with(&shipped.root)).map(|one| (one.kit, one.text)).collect();
+  let home = Home { interpreter, shipped, places: Arc::new(places), config, texts, instructions };
+  fs::create_dir_all(home.snapshots()).map_err(Fault::at(home.snapshots()))?;
+  home.boots(&home.all()).await.map_err(Fault)
 }
 
 impl Home {
@@ -32,6 +44,17 @@ impl Home {
   pub(crate) fn all(&self) -> Texts {
     let [kernel, engine] = [KERNEL, ""].map(|name| self.texts.get(name).cloned().unwrap_or_default());
     Texts { kernel, engine, kits: self.config.running().filter_map(|kit| self.run(kit)).collect() }
+  }
+
+  /// Whether an agent that lived nothing runs these texts, or why not. Most of a boot is the start of Python and of its library, so that comes from a
+  /// snapshot which other texts gave over the same kernel.
+  pub(crate) async fn boots(&self, texts: &Texts) -> Outcome<()> {
+    let snapshot = self.snapshots().join(format!("{}.{}", digest(texts.kernel.as_bytes()), self.interpreter.name()));
+    let mut sandbox = self.interpreter.open(&Start { memory: None, snapshot: &snapshot, texts: &texts.said(), chance: 1 }).await.map_err(|why| why.to_string())?;
+    for (row, said) in [json!(["begin", texts.engine, texts.kits]), json!(["created", "new", "model"])].iter().enumerate() {
+      sandbox.step(0.0, i64::try_from(row).unwrap_or_default(), said.to_string().as_bytes()).await.map_err(|why| why.to_string())?;
+    }
+    Ok(())
   }
 
   /// The events that bring an agent from the texts that it has to those of now, each with the name of its text. A kit that it took

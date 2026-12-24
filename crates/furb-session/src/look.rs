@@ -18,6 +18,8 @@ const TIME: Duration = Duration::from_secs(10);
 /// The same for who answers for its models, which a kit can ask of a server first.
 const WHO: Duration = Duration::from_secs(30);
 const PRINTS: u64 = 1 << 20;
+/// The same for another furb that makes itself ready. The first one on a machine compiles the interpreter, which takes minutes on a busy one.
+const WARM: Duration = Duration::from_mins(15);
 
 /// The name of what is seen, with its value.
 pub(crate) async fn look(places: Arc<Places>, config: Arc<Config>, look: Look) -> Outcome<(&'static str, Value)> {
@@ -71,6 +73,14 @@ async fn told(session: &Path, places: &Places, config: &Config, (kit, said): (&s
     Some(last) => format!("{name} failed: {last}"),
     None => format!("{name} printed no JSON: {why}"),
   })
+}
+
+/// Whether the furb of this program runs here, once it made ready what its first start waits for.
+pub(crate) async fn warm(program: &Path) -> Outcome<()> {
+  let mut command = Command::new(program);
+  command.arg("warm");
+  let (printed, wrong) = printed("it", command, String::new(), WARM).await?;
+  if printed.is_empty() { Err(String::from_utf8_lossy(&wrong).trim().to_owned()) } else { Ok(()) }
 }
 
 /// The words that start a file of a kit. Its first line names what runs it, as the system reads that line, so the file needs no right to run: one

@@ -31,8 +31,6 @@ pub(crate) enum Task {
 pub(crate) enum Work {
   Command,
   Reply,
-  /// A process of furb itself, which tells one line of JSON. Its folder goes with its end.
-  Trial,
 }
 
 /// The end of a [`Task`], with all that it took along.
@@ -153,10 +151,6 @@ pub(crate) async fn run(task: Task) -> Done {
     Task::Lay { call, folder, made, work } => {
       let got = apart(move || {
         let Made { mut spec, files, scratch } = made;
-        // A kill can have left the copy of the trial before. It holds thousands of files, and that trial can still run.
-        if work == Work::Trial {
-          job::remove(&folder, &build::supervisor()?).map_err(|why| format!("{}: {why}", folder.display()))?;
-        }
         if let Some(scratch) = scratch {
           fs::create_dir_all(&scratch).map_err(|why| format!("{}: {why}", scratch.display()))?;
           spec.env.push(("TMPDIR".to_owned(), scratch.display().to_string()));
@@ -255,23 +249,15 @@ fn reason(err: &str) -> Option<String> {
   Some(why.join("\n")).filter(|why| !why.trim().is_empty())
 }
 
-/// What a program of furb or of a kit told, once it ended well. One whose supervisor was killed has no exit code, and its answer may still stand whole.
-fn answered(folder: &Path, work: Work, end: End) -> Outcome<Value> {
+/// What the program that asks a model told, once it ended well. One whose supervisor was killed has no exit code, and its answer may still stand whole.
+fn answered(folder: &Path, end: End) -> Outcome<Value> {
   if end.how == How::Stopped {
-    let spent = if work == Work::Reply { furb_protocol::spent(&fs::read_to_string(folder.join("out")).unwrap_or_default()) } else { None };
-    return spent.ok_or_else(|| "it was stopped".to_owned());
+    return furb_protocol::spent(&fs::read_to_string(folder.join("out")).unwrap_or_default()).ok_or_else(|| "it was stopped".to_owned());
   }
   if end.how != How::Lost && (end.how != How::Ended || end.code.get() != 0) {
-    let what = if work == Work::Reply { "the program that asks the model" } else { "it" };
-    let err = job::output(&folder.join("err")).text;
-    let far = || err.lines().rev().find_map(|line| line.strip_prefix("note: ")).filter(|_| work == Work::Trial).map(str::to_owned);
-    return Err(match reason(&err) {
-      Some(why) if end.how == How::Late => [Some(why), far()].into_iter().flatten().collect::<Vec<_>>().join("\n"),
-      why => why.or_else(far).unwrap_or_else(|| format!("{what} ended with code {} and gave no reason", end.code.get())),
-    });
+    return Err(reason(&job::output(&folder.join("err")).text).unwrap_or_else(|| format!("the program that asks the model ended with code {} and gave no reason", end.code.get())));
   }
-  let out = fs::read_to_string(folder.join("out")).map_err(|why| why.to_string())?;
-  if work == Work::Reply { furb_protocol::replied(&out) } else { serde_json::from_str(&out).map_err(|why| why.to_string()) }
+  furb_protocol::replied(&fs::read_to_string(folder.join("out")).map_err(|why| why.to_string())?)
 }
 
 async fn worked(folder: PathBuf, work: Work) -> Outcome<Got> {
@@ -280,12 +266,8 @@ async fn worked(folder: PathBuf, work: Work) -> Outcome<Got> {
   apart(move || {
     // Its own program set this limit, so it may go on, with the code by which the command `timeout` says the same.
     let code = if end.how == How::Late { 124 } else { end.code.get() };
-    if work != Work::Command {
-      let got = answered(&folder, work, end);
-      if work == Work::Trial {
-        job::remove(&folder, &supervisor).map_err(|why| format!("{}: {why}", folder.display()))?;
-      }
-      return got.map(ended);
+    if work == Work::Reply {
+      return answered(&folder, end).map(ended);
     }
     let place = folder.join("out");
     let Output { text: mut out, cut } = job::output(&place);
