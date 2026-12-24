@@ -12,6 +12,7 @@ import contextlib, fcntl, json, os, pathlib, re, resource, signal, statistics, s
 
 for name in [name for name in os.environ if name[:4] == "GIT_"]: del os.environ[name]
 FREE = .25  # the share of the processor that must be free before a place more is given
+LATER = 5 * 60  # seconds for which a short command goes before a longer one that came first, so no stream of short ones holds a long one for ever
 LOUD = 15 * 60  # seconds that one cause may take before who owns the tools is told
 
 def git(*words):
@@ -78,10 +79,11 @@ def idle():
   return next((int(rows[-1][row.index("id")]) / 100 for row in rows if "id" in row), 0)
 
 @contextlib.contextmanager
-def place(places, rank, who, what):
-  """Hold one of the places. The lowest rank goes first, then who came first. While the processor has room there are twice as many, but one alone stays one, since who asks for that wants no two at once: the first that waits looks, and the next one looks again once that one runs."""
+def place(places, later, who, what):
+  """Hold one of the places. Who came first goes first, as if each had come so many seconds later. While the processor has room there are twice as many, but one alone stays one, since who asks for that wants no two at once: the first that waits looks, and the next one looks again once that one runs."""
   if os.environ.get("TEAM_PLACE") == str(OWN): yield 0; return  # its parent holds one of this repository
-  me = [rank, time.time(), os.getpid()], OWN / f"{os.getpid()}.waits"
+  began = time.time()
+  me = [began + later, os.getpid()], OWN / f"{os.getpid()}.waits"
   (new := me[1].with_suffix(".new")).write_text(json.dumps(me[0]))
   mine, spot, told, most = held(new), None, False, places * 2 if places > 1 else 1
   new.rename(me[1])  # it is locked before others see it, since they take one with no lock for that of a process that died
@@ -94,7 +96,7 @@ def place(places, rank, who, what):
     told = True
     time.sleep(.2)
   me[1].unlink(); mine.close()
-  waited = time.time() - me[0][1]
+  waited = time.time() - began
   if told: print("[has its place]", flush=True)
   try: yield waited
   finally:
@@ -120,13 +122,13 @@ def ran(command, most, stdin=""):
 
 def heavy(most, places, command, stdin=""):
   what = " ".join(command.split())
-  with place(places, 1 + (most > 120), os.environ.get("TEAM_WHO", ""), what) as waited:
+  with place(places, LATER * (most > 120), os.environ.get("TEAM_WHO", ""), what) as waited:
     began = time.time()
     code, out = ran(command, most, stdin)
     used = resource.getrusage(resource.RUSAGE_CHILDREN)  # a place that waits and one that computes cost the others something else
     line("heavy", who=os.environ.get("TEAM_WHO", ""), what=what[:80], seconds=round(time.time() - began, 1), cpu=round(used.ru_utime + used.ru_stime, 1), code=code)
   sys.stdout.write(out)
-  if waited > 1: print(f"[it waited {waited:.0f} s for a place{': one with a timeout of 120 or less goes before it' * (waited > 60 and most > 120)}]")
+  if waited > 1: print(f"[it waited {waited:.0f} s for a place{': one with a timeout of 120 or less goes before it for five minutes' * (waited > 60 and most > 120)}]")
   return code
 
 # Who changes what
