@@ -615,7 +615,10 @@ impl Host {
       }
       What::Paths { word, folders, outside } => return self.finds((client, key.into_owned()), &to, (word, folders, outside)),
       What::Show(kit, said) => return self.show((client, key.into_owned()), kit, said),
-      What::Agents => return self.put(client, &json!({"seen": key, "agents": self.agents.values().map(Session::about).collect::<Result<Vec<_>>>()?}).to_string()),
+      What::Agents => {
+        let agents = self.agents.values_mut().map(Session::about).collect::<Result<Vec<_>>>()?;
+        return self.put(client, &json!({"seen": key, "agents": agents}).to_string());
+      }
       What::Context(part) => {
         let line = self.agents.get(&*to).map_or_else(|| Ok(refused(&key, &none(&to))), |session| context(session, &key, part.as_deref()))?;
         return self.put(client, &line);

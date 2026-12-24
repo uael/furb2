@@ -8,7 +8,7 @@ use furb_machine::{files::{self, Basis, Got, Outcome, Wanted, digest}, job::{sel
 use furb_protocol::{BY, MAIN, May};
 use serde::{Deserialize, Serialize, de::IgnoredAny};
 use serde_json::{Map, Value, json, value::RawValue};
-use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, VecDeque}, fs, mem, path::{Path, PathBuf}, rc::Rc, sync::Arc};
+use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, VecDeque}, fs, mem, path::{Path, PathBuf}, rc::Rc, sync::Arc, thread};
 
 mod back;
 mod clear;
@@ -120,6 +120,8 @@ pub(crate) struct Session {
   pub(crate) stand: Stand,
   /// Since when it rests: nobody uses it, so its timers do not count and its sandbox goes. The log holds it too.
   asleep: Option<f64>,
+  /// What [`Session::about`] gave at the last event of the agent, once it has ended: each window asks for all agents, and most ended long ago.
+  last: Option<(i64, Rc<str>, Value)>,
   /// What leaves the agent, once the disk holds the rows that give the reason for it.
   pub(crate) wants: Vec<Want>,
   /// What stays in the agent and waits for no disk: its sandbox opens or takes a step.
@@ -287,7 +289,7 @@ impl Session {
     let mut session = Self {
       also: also(name), name: Rc::clone(&id), id, names, known: known(&log)?, works: News::new(log.works()?), commands: 1, writes: BTreeMap::new(), news: 1,
       born: log.place(&life.made, |row, _| row)?, log, home, held: Held::new(folder.join("log")), folder, row, at, streams: BTreeMap::new(),
-      made: life.made, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, asleep: None, halted: None, way: None, open: BTreeMap::new(), wants: Vec::new(), steps: Vec::new(), late: None, synced: row, saves: false, life: None, queue: VecDeque::new(), cuts: 0, judged: 0, asked: Vec::new(),
+      made: life.made, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, asleep: None, last: None, halted: None, way: None, open: BTreeMap::new(), wants: Vec::new(), steps: Vec::new(), late: None, synced: row, saves: false, life: None, queue: VecDeque::new(), cuts: 0, judged: 0, asked: Vec::new(),
     };
     session.asleep = session.log.rests()?;
     session.reaches(row);
@@ -505,7 +507,16 @@ impl Session {
   }
 
   /// What a client reads of the agent as a whole.
-  pub(crate) fn about(&self) -> Result<Value> {
+  pub(crate) fn about(&mut self) -> Result<Value> {
+    if let Some((_, _, all)) = self.last.as_ref().filter(|(row, name, _)| self.ended() && *row == self.row && *name == self.name) {
+      return Ok(all.clone());
+    }
+    let all = self.asked()?;
+    self.last = self.ended().then(|| (self.row, Rc::clone(&self.name), all.clone()));
+    Ok(all)
+  }
+
+  fn asked(&self) -> Result<Value> {
     let waits: Map<String, Value> = serde_json::from_str(&self.waits.now)?;
     let mut asks = Map::new();
     for (ask, on) in waits {
@@ -1077,10 +1088,16 @@ impl Session {
       let row = |path: &PathBuf| path.file_stem()?.to_str().filter(|name| !self.open.contains_key(*name))?.strip_prefix(kind)?.parse::<i64>().ok();
       let mut ended: Vec<(i64, &PathBuf)> = jobs.iter().filter_map(|path| Some((row(path)?, path))).collect();
       ended.sort_unstable_by(|one, other| other.cmp(one));
-      for (_, folder) in ended.into_iter().skip(most) {
-        if let Err(why) = job::clear(folder) {
-          note(&format!("{} stays until the next look: {why}", folder.display()));
-        }
+      let old: Vec<PathBuf> = ended.into_iter().skip(most).map(|(_, folder)| folder.clone()).collect();
+      // The loop waits for no delete: with many commands at once half of its time went there. A folder that a kill leaves goes at the next look.
+      if !old.is_empty() {
+        thread::spawn(move || {
+          for folder in old {
+            if let Err(why) = job::clear(&folder) {
+              note(&format!("{} stays until the next look: {why}", folder.display()));
+            }
+          }
+        });
       }
     }
   }
