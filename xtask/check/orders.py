@@ -903,6 +903,19 @@ def emptied(texts, Walk):
     w.say("")
     if not reply(): return f"{way}: nobody is asked what was said after it"
 
+@own("a person stops a command whose program is over")
+def leftover(texts, Walk):
+  """A command left a build at work and ended. A stop of it said that it stopped, and the build went on. It ends now, but for a call that the agent awaits."""
+  w = Walk(texts, []); w.say(""); reply = next(n for n, a in w.open.items() if a[0] == "reply"); w.command("/run work = bash('long'); kept = bash('awaited')")
+  name = w.furb.calls[next(n for n, a in w.open.items() if a[0] == "bash" and a[2][0] == "long")].by.id
+  w.give(reply, ["await kept", 100]); w.step("stop", name)
+  if left := [a[2][0] for a in w.open.values() if a[0] == "bash" and a[2][0] != "awaited"]: return f"after a stop of {name} these go on: {left}"
+  if not any(a[0] == "bash" and a[2][0] == "awaited" for a in w.open.values()): return "what the agent awaits ended with the command of a person"
+PLANTS += [
+  ("a stop of a command leaves what it began", "  for x in left: x.cancel()\n", ""),
+  ("a stop of a command ends what the agent awaits", " and x.by.id == name and not _foreign(x, x.by)]", " and x.by.id == name]"),
+]
+
 @own("a program that wakes itself again and again")
 def spins(texts, Walk):
   """A loop of one millisecond held up a whole session, for each of its steps is a save. It is stopped alone, one that catches that is let go, and one that waits for longer or hears something between goes on."""

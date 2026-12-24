@@ -723,7 +723,9 @@ def _force(name):
   for t in (those := [t for t in running.values() if name in (t.id, t.by.id)]):
     if t.cancelling() and t is not asyncio.current_task(): leave(f"{t.id} went on after it was stopped", lambda context, id=t.id: context.get(program) == id)
     else: t.cancel()
-  return those
+  left = [x for x in calls.values() if x.by and x.by.id == name and not _foreign(x, x.by)]  # what a command of a person left at work bears its name
+  for x in left: x.cancel()
+  return those or left
 
 def _halt(p):
   """Stop all that runs for an ask, but no call that another one awaits."""
