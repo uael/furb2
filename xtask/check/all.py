@@ -32,6 +32,8 @@ if sys.version_info < (3, 14): os.execvp("uv", ["uv", "run", "-q", "--no-project
 import contextlib, fnmatch, functools, hashlib, json, pathlib, re, shutil, signal, subprocess, threading, time, tomllib
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 import parts
+try: import fcntl
+except ImportError: fcntl = None  # Windows
 
 for name in [name for name in os.environ if name.startswith("GIT_")]: del os.environ[name]  # git names its folder to a hook, and a `git init` of a check would then write into this repository
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -45,13 +47,15 @@ BIG = 6  # GB that a check may hold with all that it started. One grew by more t
 CORES = os.cpu_count() or 4
 FREE = max(2, int(CORES - os.getloadavg()[0]))  # what others leave of this machine
 HOOK = """#!/bin/sh
-# xtask/check/all.py writes this file. A working copy from before xtask/check/commit.py pushes alone. A copy for a try, whose origin is none or a folder, reaches nobody: what it holds is proved when it lands.
+# xtask/check/all.py writes this file, and calls a hook that stood here before. A working copy from before xtask/check/commit.py pushes alone. A copy for a try, whose origin is none or a folder, reaches nobody: what it holds is proved when it lands.
+[ ! -x "$0.own" ] || "$0.own" "$@"
 case "$(git config remote.origin.url)" in *:*) ;; *) exit 0 ;; esac
 cd "$(git rev-parse --show-toplevel)" && if [ -f xtask/check/commit.py ]; then uv run -q --no-project xtask/check/commit.py; else git push -q origin HEAD >/dev/null 2>&1 </dev/null & fi
 exit 0
 """
 GUARD = """#!/bin/sh
-# xtask/check/all.py writes this file. All who write share the folder of main, and a commit by hand there moves main with no build, and takes along what others staged. A copy for a try, whose origin is none or a folder, takes each commit.
+# xtask/check/all.py writes this file, and calls a hook that stood here before. All who write share the folder of main, and a commit by hand there moves main with no build, and takes along what others staged. A copy for a try, whose origin is none or a folder, takes each commit.
+[ ! -x "$0.own" ] || "$0.own" "$@" || exit 1
 case "$(git config remote.origin.url)" in *:*) [ "$(git branch --show-current)" != main ] || { echo "main takes no commit by hand. This commits your paths alone and lands them: cargo xtask land '<title>' <path>.. In a copy for a try, first: git remote remove origin" >&2; exit 1; } ;; esac
 """
 NICE = ["nice", "-n", "10"]  # what a person does goes first. Past 14 macOS keeps a program on its 4 slow cores: there the walks took 11 s in place of 4, and 1.8 times the processor
@@ -415,13 +419,23 @@ def main(words):
   if slow := [f"{name} ({owner(check['file'])})" for name, check, *_ in due if turn(name)[0]]: print(f"stopped at {MOST} s when they last played, so nobody knows whether they hold:", *slow)
   return not good
 
+def hooked(folder):
+  """Puts the two hooks of this repository in place, since git takes none from a clone. One that a person has there stays his: it gets another name, and ours calls it first."""
+  folder.mkdir(exist_ok=True)
+  with open(PROOFS / "hooks.lock", "w") as lock:
+    if fcntl: fcntl.flock(lock, fcntl.LOCK_EX)  # two first checks at once would take ours for his
+    for name, text in ("post-commit", HOOK), ("pre-commit", GUARD):
+      hook, own = folder / name, folder / f"{name}.own"
+      stands = hook.read_text(errors="replace") if hook.exists() else ""
+      if stands == text: continue
+      if stands and "# xtask/check/all.py writes this file" not in stands:
+        if own.exists(): print(f"{hook} and {own} are both hooks of yours, and this repository needs the first name for its own, so its hook stays out: put one into the other"); continue
+        hook.rename(own); print(f"your hook {hook} stands as {own} now, and that of this repository calls it first")
+      new = folder / f".{name}.new"; new.write_text(text); new.chmod(0o755); new.replace(hook)
+
 if __name__ == "__main__":
   PROOFS = pathlib.Path(git("rev-parse", "--path-format=absolute", "--git-common-dir").strip()) / "xtask"
   PROOFS.mkdir(exist_ok=True)
-  for name, text in ("post-commit", HOOK), ("pre-commit", GUARD):
-    hook = PROOFS.with_name("hooks") / name
-    if hook.exists() and hook.read_text() == text: continue
-    hook.write_text(text)  # git takes no hook from a clone
-    hook.chmod(0o755)
+  hooked(PROOFS.with_name("hooks"))
   sys.exit(main(sys.argv[1:]))
 

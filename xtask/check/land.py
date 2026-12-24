@@ -23,7 +23,7 @@ TEXT = re.compile(r"kits/|crates/furb-agent/text/|crates/furb-window/widgets/|do
 QUIET = re.compile(r"crates/furb-window/widgets/|kits/[^/]+/window\.py$|xtask/|docs/|\.agents/|\.github/|(.*/)?(AGENTS|README)\.md$")  # what keeps no daemon from its start when it is wrong
 LANE = os.environ.get("LAND_LANE", "land")  # "text" for a landing of such files alone: a line, a lock and a tree of its own, so it waits for no build of others
 ROOT, TREE = pathlib.Path(__file__).resolve().parents[2], TMP / f"furb-v2-{LANE}"
-LINE = ROOT / ".git" / {"land": "landing"}.get(LANE, f"landing-{LANE}")  # the landings that wait
+LINE = ROOT / ".git" / {"land": "line"}.get(LANE, f"line-{LANE}")  # the landings that wait
 
 def ran(*command, at=TREE, **env):
   """The exit code and the output of a command. While another git holds the index of a folder that many use, it waits for a minute."""
@@ -135,20 +135,23 @@ def torn(base, now):
 def differ(*what): return {name for name in must("git", *what, "-z", at=ROOT).split("\0") if name}
 
 def laid(names, puts=False):
-  """What stands at these paths of the main folder once a draft has landed: its lines, and those that others have open there. Where both changed the same lines nothing moves."""
-  after, meets = {}, []
-  for name in names:
-    if not (TREE / name).exists(): continue
-    held, lands = subprocess.run(["git", "show", f"main:{name}"], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL), (TREE / name).read_bytes()
-    old, stands = None if held.returncode else held.stdout, (ROOT / name).read_bytes() if (ROOT / name).exists() else None
-    if stands is None and old is not None: continue  # another took it away, and that stays open
-    after[name] = lands if stands == old else parts.merged(stands, old or b"", lands)
-    if after[name] is None: meets.append(name)
-  if meets: sys.exit(f"nothing moved: others have open edits at the same lines of {' '.join(meets)}. Ask who writes there to land first, then land again")
-  for name, text in after.items() if puts else ():
-    new = ROOT / name; new.parent.mkdir(parents=True, exist_ok=True)
-    new = new.with_name(f".{new.name}.new"); new.write_bytes(text); new.chmod((TREE / name).stat().st_mode); new.replace(ROOT / name)
+  """What stands at these paths of the main folder once a draft has landed: its lines, and those that others have open there. Where both changed the same lines nothing moves. With puts it is written there file by file, each read again right before its replace, since others save meanwhile."""
+  lands, olds = {name: (TREE / name).read_bytes() for name in names if (TREE / name).exists()}, {}
+  for name in lands: held = subprocess.run(["git", "show", f"main:{name}"], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL); olds[name] = None if held.returncode else held.stdout
+  def now(name): return (ROOT / name).read_bytes() if (ROOT / name).exists() else None
+  def both(name, stands): return lands[name] if stands == olds[name] else parts.merged(stands, olds[name] or b"", lands[name])
+  here = [name for name in lands if olds[name] is None or (ROOT / name).exists()]  # another took the rest away, and that stays open
+  if meets := [name for name in here if both(name, now(name)) is None]: sys.exit(f"nothing moved: others have open edits at the same lines of {' '.join(meets)}. Ask who writes there to land first, then land again")
+  for name in here if puts else ():
+    one = ROOT / name; one.parent.mkdir(parents=True, exist_ok=True); new = one.with_name(f".{one.name}.new")
+    for _ in range(100):
+      stands = now(name); text = None if stands is None and olds[name] is not None else both(name, stands)
+      if text is None: break
+      new.write_bytes(text); new.chmod((TREE / name).stat().st_mode)
+      if now(name) == stands: new.replace(one); break
+    if text is None or new.exists(): new.unlink(missing_ok=True); print(f"{name} stays as another saved it this moment, at the lines that land too: `git show main:{name}` has those of main", flush=True)
 
+PUSH = 30  # seconds for a push from its begin beside the trial, and for the look at what refused it
 HOLD, ALONG, REST = 300 if LANE == "text" else 600, 30, 240  # seconds that a landing may hold the line until main moves, those of them for a look at who waits behind it, and what its trial may take after that, while the next one goes on. One that compiles has twice as long: only those wait for it that need the same crates, and one that was cut in its build at a load of 580 lost the 14 minutes that it had waited
 UNTIL = []
 CALLS = []  # each command that it started, by its seconds
@@ -181,30 +184,41 @@ def ends():
     except ProcessLookupError: pass
   os._exit(1)
 
+def lives(path):
+  """Whether the landing of this file still runs: it holds a lock on it, which ends with it, also by a kill or a restart. Its number could be that of another program by then, and all would wait for that one."""
+  try:
+    with open(path) as file: fcntl.flock(file, fcntl.LOCK_SH | fcntl.LOCK_NB)
+  except BlockingIOError: return True
+  except FileNotFoundError: return False
+  path.unlink(missing_ok=True); return False
+
 def waiting():
-  """The landings of a commit of taken() that wait, the oldest first: each has a file that names its commit, and its number lives."""
+  """The landings of a commit of taken() that wait, the oldest first: each has a file that names its commit, and that lives."""
   found = []
-  for one in sorted(LINE.glob("*.json")):
-    try: os.kill(int(one.stem.split("-")[1]), 0); found.append((one, *json.loads(one.read_text())))
-    except ProcessLookupError: one.unlink(missing_ok=True)
+  for one in filter(lives, sorted(LINE.glob("*.json"))):
+    try: found.append((one, *json.loads(one.read_text())))
     except FileNotFoundError: pass  # it ended just now
   return found
 
 def first(own, draft, lock):
-  """Waits until this landing is the oldest and holds the lock, for its file in the line. One that waited longer takes it along, and then it ends here with what that one said."""
+  """Waits until this landing is the oldest and holds the lock, for its file in the line, and says for whom. One that waited longer takes it along, and then it ends here with what that one said."""
   LINE.mkdir(exist_ok=True)
   me = LINE / f"{BEGAN}-{os.getpid()}.json"; done = me.with_suffix(".done")
-  me.with_suffix(".new").write_text(json.dumps([own, bool(draft)])); me.with_suffix(".new").rename(me)
-  atexit.register(lambda: (me.unlink(missing_ok=True), done.unlink(missing_ok=True)))
+  mine = open(me.with_suffix(".new"), "w"); fcntl.flock(mine, fcntl.LOCK_EX); mine.write(json.dumps([own, bool(draft)])); mine.flush(); me.with_suffix(".new").rename(me)
+  atexit.register(lambda: (me.unlink(missing_ok=True), done.unlink(missing_ok=True), me.with_suffix(".leads").unlink(missing_ok=True), mine.close()))
+  since, told = time.monotonic(), None
   while not done.exists():
     if led := [*LINE.glob(f"{me.stem}.by-*")]:  # main has it, and the one that took it along tries the build
-      try: os.kill(int(led[0].suffix[4:]), 0)
-      except ProcessLookupError:
+      if not lives(LINE / f"{led[0].suffix[4:]}.leads"):
         led[0].unlink(missing_ok=True)
         if not done.exists(): sys.exit("main holds it, but the landing that took it along ended before the build was tried: `land.py main` tries it again")
-    elif [one for one, *_ in waiting()][:1] == [me]:
-      try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB); return me
-      except BlockingIOError: pass
+    else:
+      ahead = [(one, commit) for one, commit, _ in waiting() if one.name < me.name]
+      if not ahead:
+        try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB); return me
+        except BlockingIOError: pass
+      whom = ahead[0][1] if ahead else ""
+      if whom != told and time.monotonic() - since > 5: told = whom; print(f"waits for {len(ahead)} before it, now for `{must('git', 'log', '-1', '--format=%an: %s', whom, at=ROOT)}`" if whom else "waits for the landing that holds the line", flush=True)
     time.sleep(0.2)
   code, said = json.loads(done.read_text())
   step("went along"); print(said); sys.exit(code)
@@ -363,18 +377,16 @@ def land(branches, own="", draft=""):
   moves.close()
   tell(f"main is {must('git', 'log', '-1', '--format=%h %s', now, at=ROOT)}")
   if len(went) > 1: tell("landed together:\n" + must("git", "log", "--reverse", "--format=  %h %s", f"{before}..{now}", at=ROOT))
-  along = [one.with_suffix(f".by-{os.getpid()}") for one, *_ in went[1:]]
+  if own: me.rename(me.with_suffix(".leads"))  # those that it took along see by it that this one lives
+  along = [one.with_suffix(f".by-{me.stem}") for one, *_ in went[1:]]
   for (one, *_), by in zip(went[1:], along):
     try: one.rename(by)
     except FileNotFoundError: pass  # its author ended it
-  if own: me.unlink(missing_ok=True)
   at = placed(program, builds) if program else None  # after main, which waits for no copy of files: a landing that ends here is tried again by the next one, as one that was cut in its trial
   step("placed")
   holds(REST, "was tried, with main moved already,"); lock.close()  # the next one goes on: from here on this one touches no file of TREE
   looks = looked(at, ready) if at else None
-  code, out = ran("git", "push", "-q", "origin", "main", at=ROOT)
-  if code: tell(f"the push did not go, and the next landing brings it: {out.strip()}")
-  step("push")
+  push, until = begun("git", "-C", ROOT, "push", "-q", "origin", "main"), time.monotonic() + PUSH
   fault = looks(tell) if looks else ""
   step("trial")
   if not at: tell("target/ready stays, since no build has the program of this main yet: the next build takes these texts along")
@@ -384,9 +396,22 @@ def land(branches, own="", draft=""):
       fcntl.flock(moves, fcntl.LOCK_EX)
       if not ready.is_symlink() or ran("git", "merge-base", "--is-ancestor", ready.resolve().name, at.name, at=ROOT)[0] != 1: stand(at, ready)
       else: tell(f"target/ready is {ready.resolve().name} already, which holds this too")
+  code, late = pushed(push, until, now); step("push")  # last, so a link that is still keeps no build from anybody
+  if late: tell(late)
   for by in along: by.with_suffix(".tell").write_text(json.dumps([int(bool(code or fault)), "\n".join(told)])); by.with_suffix(".tell").rename(by.with_suffix(".done")); by.unlink(missing_ok=True)
   tidy(ready, builds); struck(before); step("end")
   if code or fault: sys.exit(1)
+
+def pushed(run, until, now):
+  """How the push of main ended, and what is wrong with it. A link that is slow is no fault of this landing. What origin has and main lacks stops each push from then on, so somebody must bring it in."""
+  code, said = heard(run, until)
+  if not code: return 0, ""
+  if not said.startswith("it took too long"):
+    heard(begun("git", "-C", ROOT, "fetch", "-q", "origin", "main"), time.monotonic() + PUSH)
+    if not ran("git", "merge-base", "--is-ancestor", now, "origin/main", at=ROOT)[0]: return 0, ""  # one that landed after it brought it along
+    fails, lacks = ran("git", "log", "--format=  %h, %an: %s", "main..origin/main", at=ROOT)
+    if lacks and not fails: return 1, f"main moved here, but origin takes no push until main holds these too:\n{lacks.rstrip()}\nBring them in: git branch -f of-origin origin/main && cargo xtask land of-origin"
+  return 0, f"the push did not go, and the next landing brings it: {said}"
 
 def newest(ready, builds):
   """The program of the newest build since which only texts changed, or None while main waits for one."""

@@ -84,7 +84,10 @@ sweep() {
 shell_file() {
   case ${SHELL:-} in
     */zsh) echo "${ZDOTDIR:-$HOME}/.zshrc" ;;
-    */bash) if [ "$(uname)" = Darwin ]; then echo "$HOME/.bash_profile"; else echo "$HOME/.bashrc"; fi ;;
+    */bash)
+      [ "$(uname)" = Darwin ] || { echo "$HOME/.bashrc"; return; }
+      for one in .bash_profile .bash_login .profile; do [ ! -r "$HOME/$one" ] || { echo "$HOME/$one"; return; }; done  # a login reads the first of these alone, so a new one would shut out what he has
+      echo "$HOME/.bash_profile" ;;
     */fish) echo "${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/furb.fish" ;;
     *) echo "$HOME/.profile" ;;
   esac
@@ -186,7 +189,7 @@ remove() {
   rm -rf "$DATA"/.new.* "$DATA"/python-*; rmdir "$DATA" 2>/dev/null || :
   rm -rf "$HOME/.cache/furb-v2/compiled" "$HOME/.cache/furb-v2/imports"; rmdir "$HOME/.cache/furb-v2" 2>/dev/null || :
   case "$(readlink "$KEPT/furb" 2>/dev/null || :)" in "$DATA"/*) rm -f "$KEPT/furb" ;; esac
-  for file in "${ZDOTDIR:-$HOME}/.zshrc" "$HOME/.bash_profile" "$HOME/.bashrc" "$HOME/.profile" "${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/furb.fish"; do
+  for file in "${ZDOTDIR:-$HOME}/.zshrc" "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile" "$HOME/.bashrc" "${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/furb.fish"; do
     grep -qsF "$MARK" "$file" || continue
     rest=$(grep -vF "$MARK" "$file" || :; echo x); rest=${rest%x}
     if [ -n "$rest" ]; then printf %s "$rest" > "$file"; else rm -f "$file"; fi  # into the file that stands, which can be a link

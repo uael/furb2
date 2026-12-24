@@ -31,6 +31,7 @@ open("{out}/ran", "a").write(os.environ.get("FURB_SHARE", "whole") + " ")
 """
 EXPERTS = '[[kits.team.experts]]\nname = "ada"\nowns = ["xtask/check"]\n[[kits.team.experts]]\nname = "bob"\nowns = ["xtask/check/stands.py"]\n'
 PLANTS = [  # the law that sees it, and the edit
+  ("his hook", "        hook.rename(own); print(", "        print("), ("his hook", '|| "$0.own" "$@" || exit 1', '|| "$0.own" "$@"'),
   ("what held", 'if known(name, digest)]', "if False]"), ("what broke", 'due if row[0] not in held and row[0] not in broke', "due if row[0] not in held"),
   ("what broke", "  good = not broke and", "  good = True or"), ("an edit", 'hashlib.sha256(repr([row', 'hashlib.sha256(repr([row[0]'),
   ("a name", "name not in asked and not bench and pathlib", "not bench and pathlib"), ("a kill", "elif wrong and not 0 <= CODES.get(name, 1) <= 128:", "elif False:"),
@@ -42,7 +43,7 @@ PLANTS = [  # the law that sees it, and the edit
   ("a round", 'return (PROOFS / f"{name}.slow").exists(), ', "return False, "), ("a round", "or 1.5 * secs <= left)", "or True)"), ("a split", 'checks[name].get("shares", [name])', "[name]"), ("a split", '"env": {"FURB_SHARE"', '"envs": {"FURB_SHARE"'),
 ]
 
-APART = "a slow one", "a large one", "a round", "a split"  # they wait, and need no run before them, so each plays beside the others
+APART = "his hook", "a slow one", "a large one", "a round", "a split"  # they wait, and need no run before them, so each plays beside the others
 
 def played(source, only=""):
   """The law that this all.py breaks first, with what was seen, or nothing. The one that stands still needs no run before it, so its planted faults play that law alone. A check has two seconds in place of 60 where one stands still."""
@@ -91,11 +92,20 @@ def played(source, only=""):
       (root / "a.txt").write_text("four\n"); (root / "xtask/check/falls.py").unlink()  # so nothing else is red
       for name, text in {".holds_try": HEAD, "a_copy": HEAD, "half": "# /// script\n# [tool.furb.half\n# ///\n"}.items(): (root / f"xtask/check/{name}.py").write_text(text.format(name="holds", reads="a.txt", out=root.parent) if text == HEAD else text)
       return check()
+    def hooks():
+      """A person has a hook of his own there, which refuses one commit."""
+      own = root / ".git/hooks/pre-commit"; own.parent.mkdir(exist_ok=True); own.write_text(f"#!/bin/sh\necho mine >> {root.parent}/hooked\n[ ! -e {root.parent}/refuse ]\n"); own.chmod(0o755)
+      ran, code, told = check(); again = check()[2]
+      git("commit", "-q", "--allow-empty", "-m", "two"); (root.parent / "refuse").write_text("")
+      try: git("commit", "-q", "--allow-empty", "-m", "three"); told += "it took a commit that his hook refuses"
+      except subprocess.CalledProcessError: pass
+      return (root.parent / "hooked").read_text().split() if (root.parent / "hooked").exists() else [], told.count("your hook "), again.count("your hook ") * "told twice" + told
     def lives():
       try: os.kill(int((root.parent / "child").read_text()), 0)
       except ProcessLookupError: return False
       return True
     laws = [
+      ("his hook", hooks, lambda ran, code, told: ran == ["mine", "mine"] and code == 1 and "told twice" not in told and "his hook refuses" not in told and (root / ".git/hooks/pre-commit.own").exists()),
       ("the first run", lambda: check(), lambda ran, code, told: ran == ["falls", "holds", "killed"] and code and "the bridge is out" in told and "holds: holds (" in told),
       ("what held", lambda: check(), lambda ran, code, told: "holds" not in ran and "held before on the same files: holds" in told),
       ("a kill", lambda: (root.parent / "calm").write_text("x") and check(), lambda ran, code, told: "killed" in ran and "killed: holds (" in told),

@@ -169,7 +169,7 @@ def beside(box, plant=None):
     builds = pool.submit(land, "feat: A slow build", built)
     try:
       late = time.monotonic() + 20
-      while not (main / ".git/land.lock").exists() or not [*(main / ".git/landing").glob("*.json")]:
+      while not (main / ".git/land.lock").exists() or not [*(main / ".git/line").glob("*.json")]:
         if time.monotonic() > late: return "the slow build did not begin"
         time.sleep(0.05)
       for one in (view, kit): (main / one).write_text(text := "# seen\n")
@@ -260,7 +260,7 @@ PLANTS = [  # what stands there, what takes its place, the law that must see it,
   ("a fault that stands goes unsaid", 'for red in sorted(state.glob("*.red"))', "for red in []", "without a word", rounds),
   ("what a landing mended is called chance", "if first == now else", "if True else", "called chance", rounds),
   ("a draft is older than main", "base = min(reversed(bases)", "base = now or min(reversed(bases)", "takes back what landed", drafted),
-  ("a draft lies over open lines", 'parts.merged(stands, old or b"", lands)', "lands", "takes the open line", drafted),
+  ("a draft lies over open lines", 'parts.merged(stands, olds[name] or b"", lands[name])', "lands[name]", "takes the open line", drafted),
   ("a text from before takes back what landed", "and went and went <= new", "and not went and went <= new", "over an older text", overs),
   ("an older copy takes one line of another out", "if large and all(", "if False and all(", "undoes one line of another", overs),
   ("nobody may take a commit back", "if old not in said.result()]", "]", "names what he takes back", overs),

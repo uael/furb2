@@ -88,6 +88,15 @@ def script(base, text):
   code, said = he.line()
   if code or "stands here already" not in said or he.file.read_text().count("installer of furb") != 1: return "the same again", said
 
+def login(base, text):
+  """The same for bash on a Mac, whose login reads the first of three files and none after it."""
+  he, stand_in = stands_in(base)
+  he.offer(1, stand_in, text); (he.home / ".profile").write_text("export MINE=here\n")
+  code, said = he.line(SHELL="/bin/bash")
+  if code or (got := he.run("/bin/bash -lc 'echo $MINE; command -v furb'"))[1].split() != ["here", str(he.link)]: return "his login", said if code else (got, said)
+  code, said = he.line("--remove", SHELL="/bin/bash")
+  if code or (he.home / ".profile").read_text() != "export MINE=here\n": return "his login goes", said
+
 def updates(base, text):
   """The same for a newer furb, and for its end."""
   he, stand_in = stands_in(base)
@@ -196,11 +205,15 @@ PLANTS = {  # each play, and what it must see: its law, and the edit of xtask/in
     ('an agent runs it', 'grep -v "^$DATA/.*/python/"', 'cat'),
     ('a Python that nobody needs', 'esac; rm -rf "$one"; done', 'esac; done'),
   ],
+  login: [
+    ('his login', 'for one in .bash_profile .bash_login .profile; do', 'for one in .bash_profile; do'),
+    ('his login goes', ' "$HOME/.profile" "$HOME/.bashrc"', ' "$HOME/.bashrc"'),
+  ],
   stub: [
     ('a stub', '|| xcode-select -p >/dev/null 2>&1; }', '|| true; }'),
   ],
 }
-if sys.platform != "darwin": del PLANTS[stub]
+if sys.platform != "darwin": del PLANTS[stub], PLANTS[login]
 
 def main():
   base, text, faults, many = goes(TMP / f"furb-installer/{os.getpid()}"), (ROOT / "xtask/install.sh").read_text(), [], sum(map(len, PLANTS.values()))

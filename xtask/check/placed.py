@@ -4,14 +4,14 @@
 
 Each part plays in a small copy of this repository, whose build is a program that names its commit. Another one has two texts half written in the main folder meanwhile, and a reader looks at target/ready all the time.
 `turns` lands seven times beside a furb that runs, a session that rests and one that reads its texts there, `refuses` one that does not live, by a stand-in for xtask/check/lives.py, `judges` one with a slow window or a broken judge, by one for xtask/check/judged.py,
-`kept` the same program four times, `together` some that wait in a line, `stands` one that hangs, `frees` one whose look takes long, `misnamed` one with a name that nothing binds, and `reuses` one whose Rust a try has built. Each planted fault is one in land.py, and the part that holds its law must see it."""
+`kept` the same program four times, `together` some that wait in a line, `stands` one that hangs, `frees` one whose look takes long, `misnamed` one with a name that nothing binds, `reuses` one whose Rust a try has built, `saves` one beside which another saves, behind some that are gone, and `links` one whose push does not go. Each planted fault is one in land.py, and the part that holds its law must see it."""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.placed]
 # when = "after"
 # reads = ["xtask/check/land.py", "xtask/check/parts.py", "xtask/check/kills.py"]
 # ///
-import fcntl, functools, json, os, pathlib, shutil, subprocess, sys, threading, time
+import fcntl, functools, json, os, pathlib, shutil, signal, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
 import parts as shared
@@ -85,9 +85,15 @@ def laid(box, plant):
     if text:  # else main is tried once more
       (work / file).write_text(text)
       git("-c", "core.hooksPath=/dev/null", "-c", f"user.name=owner {name}", "commit", "-qam", f"test: Landing {name}", at=work)
-    got = subprocess.run([sys.executable, "-B", land, "work" if text else "main"], cwd=main, capture_output=True, text=True, env={**os.environ, "PATH": f"{box / 'bin'}:{os.environ['PATH']}", "FURB_HOME": str(box / "home"), **env})
-    return got.returncode, got.stdout + got.stderr
+    return alone(box, main, "work" if text else "main", **env)
   return main, work, landing
+
+def alone(box, main, *words, **env):
+  """One landing in this copy: how it ended and what it said."""
+  run = subprocess.Popen([sys.executable, "-B", main / "xtask/check/land.py", *words], cwd=main, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env={**os.environ, "PATH": f"{box / 'bin'}:{os.environ['PATH']}", "FURB_HOME": str(box / "home"), "PYTHONFAULTHANDLER": "1", **env})
+  try: said = run.communicate(timeout=90)[0]
+  except subprocess.TimeoutExpired: run.send_signal(signal.SIGABRT); return 9, f"it waits for ever: {run.communicate()[0]}"
+  return run.returncode, said
 
 def kept(box, plant=None):
   """What is wrong with the size and the time of a program that is the same in four landings: by these an open window and a daemon know whether they must begin again."""
@@ -105,7 +111,7 @@ def kept(box, plant=None):
 def lined(box, main, most=50):
   """How several landings stand in a line in this copy."""
   env = {**os.environ, "PATH": f"{box / 'bin'}:{os.environ['PATH']}", "FURB_HOME": str(box / "home")}
-  count, line = box / "bin/cargo.count", main / ".git/landing"
+  count, line = box / "bin/cargo.count", main / ".git/line"
   def lands(*all_):
     """Starts them one after the other while another landing holds the lock, and gives how each ended, with the number of builds."""
     count.unlink(missing_ok=True); runs = []
@@ -124,7 +130,7 @@ def lined(box, main, most=50):
 def together(box, plant=None):
   """What is wrong when landings stand in a line: the first takes along all that fit, by one build, and one that does not build or meets the lines of another holds back itself alone."""
   main, _, _ = laid(box, plant)
-  engine, renew, held, line, lands = "crates/furb-agent/interpreter/kernel.py", "crates/furb-agent/interpreter/renew.py", "crates/furb-agent/interpreter/interpreter.lock", main / ".git/landing", lined(box, main)
+  engine, renew, held, line, lands = "crates/furb-agent/interpreter/kernel.py", "crates/furb-agent/interpreter/renew.py", "crates/furb-agent/interpreter/interpreter.lock", main / ".git/line", lined(box, main)
   (main / engine).write_text("# one\n"); (main / renew).write_text("# two\n")
   over, meets = box / "over", box / "meets"
   for top, name, text in (over, held, "# three\n"), (meets, engine, "# another\n"): (top / name).parent.mkdir(parents=True); (top / name).write_text(text)
@@ -329,6 +335,49 @@ def reuses(box, plant=None):
   tries("# four\n"); wrong, builds, _ = lands("# four\n", STALE="1")
   if wrong or not builds: return wrong or "a lock that cargo would write anew lands with no build"
 
+def edits(main, *pairs):
+  """Changes land.py of this copy, so that a moment comes when the part needs it."""
+  land = main / "xtask/check/land.py"; text = land.read_text()
+  for old, new in pairs: text = text.replace(old, new)
+  land.write_text(text)
+
+def saves(box, plant=None):
+  """What is wrong when another one saves a file of a draft after the landing merged it and before it put it in place, and when a landing that is gone left its file in the line: its number is that of another program by now."""
+  main, _, _ = laid(box, plant)
+  edits(main, ("new.write_bytes(text)", "new.write_bytes(text); saved(name)"), ("def step(name)", """SAVED = set()
+def saved(name):
+  if name in SAVED: return
+  SAVED.add(name)
+  with open(ROOT / name, "a") as file: file.write("# saved meanwhile\\n")
+def step(name)"""))
+  names, over, line = ("kits/web/agent.py", "kits/rex/agent.py"), box / "over", main / ".git/line-text"
+  for name in names: (over / name).parent.mkdir(parents=True); (over / name).write_text("# lands\n" + (main / name).read_text())
+  line.mkdir(); own = git("rev-parse", "main", at=main)
+  for n, number in enumerate((os.getpid(), 1)): (line / f"{n}-{number}.json").write_text(json.dumps([own, False]))
+  code, said = alone(box, main, "test: A draft", "--over", over)
+  if code: return f"a landing behind two that are gone ended with {code}: {said}"
+  for name in names:
+    text = (main / name).read_text()
+    if not text.startswith("# lands\n") or not text.endswith("# saved meanwhile\n"): return f"what another saved meanwhile is lost in {name}, or what landed"
+    if "saved meanwhile" in git("show", f"main:{name}", at=main): return "the open line of another landed"
+  if [*line.iterdir()]: return f"a file stays in the line: {[*line.iterdir()]}"
+
+def links(box, plant=None):
+  """What is wrong when the link to origin is still, and when origin has a commit that main lacks: each build reaches all, and the second one says what brings that commit in."""
+  main, _, landing = laid(box, plant)
+  edits(main, ("PUSH = 30", "PUSH = 3"), ("600, 30, 240", "600, 30, 25"))
+  def ready(): return (main / "target/ready").resolve().name == git("rev-parse", "--short=9", "main", at=main)
+  git("config", "remote.origin.url", "ssh://git@nowhere/x.git", at=main); git("config", "core.sshCommand", "sleep 300 #", at=main)
+  code, said = landing("still", "# still\n")
+  if code or not ready() or "it took too long" not in said: return f"a link that is still holds a build back, or nobody hears of it, {code}: {said}"
+  git("config", "remote.origin.url", box / "origin", at=main)
+  git("clone", "-q", "-b", "main", box / "origin", box / "other", at=box); (box / "other/new").write_text("one\n"); git("add", "new", at=box / "other")
+  git("commit", "-qm", "test: Merged there", at=box / "other"); git("push", "-q", "origin", "main", at=box / "other")
+  code, said = landing("ahead", "# ahead\n")
+  if code != 1 or not ready() or "test: Merged there" not in said or "cargo xtask land of-origin" not in said: return f"nobody hears what origin has and main lacks, {code}: {said}"
+  git("branch", "-f", "of-origin", "origin/main", at=main); code, said = alone(box, main, "of-origin")
+  if code or git("rev-parse", "main", at=box / "origin") != git("rev-parse", "main", at=main): return f"what the landing named does not bring it in, {code}: {said}"
+
 PLANTS = [  # what is broken in land.py, the law that sees it, and the part that holds this law
   ("the texts come from the folder in which others write", 'must("cp", "-Rc", TREE / name', 'must("cp", "-Rc", ROOT / name', "is not that of its program", turns),
   ("the program is there before its texts", '    must("cp", "-cp", last', '    ready = builds.with_name("ready")\n    must("cp", "-cp", built, new / "furb")\n    if ready.is_symlink(): ready.unlink(); ready.symlink_to("builds/new")\n    must("cp", "-cp", last', "a reader met", turns),
@@ -365,13 +414,17 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
   ("no text may grow", "if new > max(was, most)", "if new > was", "grows below its bound is refused", swells),
   ("each landing is a new program", "if same and (last / lock).read_bytes() != (new / lock).read_bytes()", "if True", "a text alone", kept),
   ("a program that is linked anew is a new one", 'last / "furb" if same else built', "built", "a text alone", kept),
+  ("what others save while a landing writes is lost", "if now(name) == stands:", "if True:", "saved meanwhile is lost", saves),
+  ("one that is gone holds the line by its number", "    with open(path) as file: fcntl.flock", "    os.kill(int(path.stem.split('-')[1]), 0); raise BlockingIOError\n    with open(path) as file: fcntl.flock", "behind two that are gone", saves),
+  ("a link that is still holds a build back", "run, until)\n", "run, until + 10 ** 6)\n", "a link that is still", links),
+  ("nobody learns what origin has", '"main..origin/main"', '"main..main"', "what origin has", links),
   ("a new interpreter reaches nobody", ".read_bytes() != (new", ".read_bytes() != (last", "another interpreter", kept),
 ]
 
 def main():
   base = goes(TMP / f"furb-placed/{os.getpid()}"); sweep(base.parent)
   try:
-    parts = [part for part in (turns, refuses, judges, kept, together, stands, frees, misnamed, swells, reuses) if part.__name__ in sys.argv[1:] or not sys.argv[1:]]
+    parts = [part for part in (turns, refuses, judges, kept, together, stands, frees, misnamed, swells, reuses, saves, links) if part.__name__ in sys.argv[1:] or not sys.argv[1:]]
     plants = [plant for plant in PLANTS if plant[4] in parts]
     plays = [*((part, None) for part in parts), *((plant[4], plant) for plant in plants)]
     with ThreadPoolExecutor() as pool: said = [*pool.map(lambda n: plays[n][0](base / str(n), plays[n][1]), range(len(plays)))]
