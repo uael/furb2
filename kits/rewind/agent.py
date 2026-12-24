@@ -233,7 +233,7 @@ async def _restore(to, undo, put=True):
   b = me.rewind
   if to <= b["since"]: return "The files stay as they are, since furb has no copy of them from then."
   then = [kept for row, _, kept in b["marks"] if row <= to][-1:]
-  if then and not then[0][0]: return f"The files stay as they are, since furb has no copy of them from then: {''.join(then[0][4:]) or 'it was cut'}."
+  if then and not then[0][0]: return f"The files stay as they are, since furb has no copy of them from then: {''.join(then[0][4:]) or 'it went back before all of them were read'}."
   b["off"].clear(); b["dirty"] = True
   for place in dict.fromkeys([me.cwd, *(kept[3] for *_, kept in b["marks"])]): b["dirty"] = True; await _keep("ask", place, undo, hold=120)
   told, marks = [], [m for m in b["marks"] if m[2][0]]
@@ -289,7 +289,8 @@ async def _go(to, note, files, past, copy):  # talk is a verb of the engine
   row = int(row[0])
   if copy: return await talk(copy, begin={"model": me.model, "given": {"by": me.name}, "source": me.name, "before": row})
   if not (files or past): raise Refused("nothing is left to take back: files and talk are both off")
-  await asyncio.gather(*[a for a in calls.values() if _own(a.what[0], *a.what[1])], return_exceptions=True)
+  if not past: await asyncio.gather(*[a for a in calls.values() if _own(a.what[0], *a.what[1])], return_exceptions=True)
+  # With the talk nothing is waited for before the call: what a person sends meanwhile would stand in the way that is left, and nobody would answer it. A look that this cuts was of work that is looked at again
   if not past: return f"{await _restored(row, undo)}\n{_stays(_since(row))}rewind({undo}, talk=False) undoes it."
   await call("back", row, me.model, {"to": row, "undo": undo, "note": note, "files": files, "marks": me.rewind["marks"], "ran": me.rewind.get("ran", []), "who": asking.get().who, "said": next((said for at, _, said in me.rewind["said"] if at == row), ""), "again": row == me.rewind.get("undo"), "undos": [*me.rewind.get("undos", []), undo], "about": own, "by": asking.get().id})
 

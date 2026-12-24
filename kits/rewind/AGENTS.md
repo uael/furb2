@@ -35,4 +35,5 @@ One change of one file, by `revert("write12")` and the press under it (86). The 
 - The press leaves no message in the talk, and a refusal stands above it (88): in the talk (40) it came below the screen of who read an older change.
 
 `try.py "a word"` plays all cases, and of the planted faults those whose name holds it: all take over two minutes.
+How many programs a look starts: put a folder before `PATH` that holds a script for each of them, which writes its name into a file and calls the real one. For a look that takes seconds, as on a busy machine, give the repository of a case a filter that sleeps, as `rewinds_on` in `check.py`.
 - `unsay()` refuses with `Too late` also when no model answered: the reason of a reply that failed stands in the past under the name of that reply, and what asks whether one began by the name alone takes it for one. The row in the window still says `queued` there: open.

@@ -47,6 +47,7 @@ PLANTS = [
   ("a repository that a command began is seen a minute later", "off[1] > began and off[2:] in ([], [b[\"works\"]])", "off[1] > began"),
   ("what a command changed is lost when the files were read too late for a moment", '    b["base"] = [', '    b["other"] = ['),
   ("what changed at rest is taken for work", '    if works == me.rewind["works"]: await _keep("rest")', "    pass"),
+  ("what he sends while a look runs goes with what he left", "  if not past: await asyncio.gather", "  await asyncio.gather"),
   ("a rest while the files come back makes them the change of another hand", "  works = me.rewind[\"works\"]\n  async with", "  return await _keep(\"rest\")\n  async with"),
 ]
 
@@ -103,6 +104,13 @@ def comes(texts, Walk):
   if [kind for _, kind, _ in w.furb.me.rewind["marks"]][2:5] != ["ask", "ask", "rest"]: return f"nobody knows that it rests now: {w.furb.me.rewind['marks']}"
   back(undo, w.rows, w.furb.me.rewind["marks"])
   if disk != ["t2"]: return f"what was left comes back without its files: {[text for name, text in w.furb.history + w.furb.inbox if name == 'back']}"
+
+def sends(texts, Walk):
+  """He goes back while a look at the files still runs. The way back begins in that very step, so what he sends next is heard behind it, and not left with the rest."""
+  w = Walk(texts, ["rewind"]); w.step("message", "@ada", "", "", "Write two"); row = w.rows
+  if not any(a[0] == "bash" and "furb keeps the files" in a[2][0] for a in w.open.values()): return "no look runs, so this proves nothing"
+  w.command(f"/rewind {row}")
+  if not any(a[0] == "back" for a in w.open.values()): return f"the way back waits for {[a[0] for a in w.open.values()]}"
 
 def stays(texts, Walk):
   """The talk goes back and the files stay: the agent reads which of them changed since, and that this work is done. None is put back."""
@@ -291,7 +299,7 @@ def counted(texts, Walk):
     step()
     if (seen := got["commanded"]()) != want: return f"it counts {seen} and not {want}"
 
-SCENES = {"an agent begins where files take long to read": quick, "one change of a file is taken back": reverts, "the talk goes back and the files stay": stays, "a person takes back words that nobody read": unsaid, "a person reads what he went back to": speaks, "the files go back too": follows, "a rest comes while the files go back": comes, "a copy begins at a moment": copies, "a repository is slow to read": slow, "a command of a kit runs beside": beside, "the window counts what commands changed": counted, "an agent begins a repository": begins}
+SCENES = {"an agent begins where files take long to read": quick, "one change of a file is taken back": reverts, "the talk goes back and the files stay": stays, "a person takes back words that nobody read": unsaid, "a person reads what he went back to": speaks, "the files go back too": follows, "a rest comes while the files go back": comes, "he sends the next message as he goes back": sends, "a copy begins at a moment": copies, "a repository is slow to read": slow, "a command of a kit runs beside": beside, "the window counts what commands changed": counted, "an agent begins a repository": begins}
 
 def rewinds(w, git=True, name="main"):
   """Esc twice takes a message back with the files, in a repository or in a folder that is none. What was left folds into one line, which a click opens and /rewind brings back."""
@@ -327,6 +335,17 @@ def rewinds(w, git=True, name="main"):
   w.until("Restored what was rewound"); assert "0 messages" not in w.text()
   assert w.text().partition("\n")[2].count("Write two") == 1, w.text()  # it stands in the page again, and no more in the input. The first line names the session by it
   w.shown("undone")
+
+def rewinds_on(w):
+  """He goes back and sends the next message at once, while furb still reads the files. It is answered there, and what he left holds the one message before it."""
+  file = w.base / "room/a"; file.write_text("one\n")
+  subprocess.run("git init -q && git add a && git config filter.slow.clean 'sleep 1; cat' && mkdir -p .git/info && echo 'a filter=slow' > .git/info/attributes", shell=True, cwd=file.parent, check=True)  # so each look at a changed file takes seconds
+  w.until("to main +script"); w.type("Write two\r"); w.until("I read Write two"); w.until("esc esc rewind")
+  w.type("\x1b"); w.until("esc again to rewind"); w.type("\x1b"); w.until("Rewind to before[^│]*(.|\n)*Write two"); w.type("\r")
+  w.until("Rewind to before “Write two”"); w.type("\r"); w.until("┃ Write two")
+  w.type("\x15And the orchard\r"); w.until("I read And the orchard"); w.rest(0.5)
+  assert "1 message rewound" in w.text(), w.text()
+  w.shown("on")
 
 def reverts(w):
   """A press under a change that he reads takes back this one alone, another brings it again, and no command stands in the talk. One that a later change holds stays, and he reads why with no name that he never saw."""
@@ -364,7 +383,7 @@ def reverts_all(w):
 
 # A real model takes longer than git, and on a busy machine this one would begin its command before the files were kept.
 _TWO = 'await asyncio.gather(*[a for a in calls.values() if a.kit == "rewind"])\nawait bash("echo two > a")\nsay("wrote it")'
-WINDOWS = {"rewinds": (_TWO, rewinds), "rewinds_bare": (_TWO, lambda w: rewinds(w, False)), "rewinds_led": (_TWO, lambda w: rewinds(w, name="lead")), "reverts": ("""await bash("printf 'one\\\\ntwo\\\\nthree\\\\n' > a.py")
+WINDOWS = {"rewinds": (_TWO, rewinds), "rewinds_on": ('await bash("echo two > a")\nsay("I read " + [text for name, text in history if name[0] == "@"][-1])', rewinds_on), "rewinds_bare": (_TWO, lambda w: rewinds(w, False)), "rewinds_led": (_TWO, lambda w: rewinds(w, name="lead")), "reverts": ("""await bash("printf 'one\\\\ntwo\\\\nthree\\\\n' > a.py")
 t = await write((await read("a.py")).replace("two", "2"))
 await write(t.replace("2", "22"))
 say("wrote it")""", reverts),
@@ -372,4 +391,4 @@ say("wrote it")""", reverts),
 else:
   await bash("printf 'one\\n' > a.py"); done = await asyncio.gather(write((await read("a.py")).replace("one", "two")), write("b.py", "new\\n"))
   say("wrote it")""", reverts_all)}
-WINDOW_PLANTS = {"reverts_all": ('@wrap("undoes")', '@wrap("undoes_not")'), "rewinds": (" and bool(a.by)", ""), "rewinds_led": ('view.agent != me.first', 'view.agent != "main"'), "reverts": ("turned.rows[a.agent, name] = not m[2]", "pass")}
+WINDOW_PLANTS = {"rewinds_on": ("  if not past: await asyncio.gather", "  await asyncio.gather", "agent.py"), "reverts_all": ('@wrap("undoes")', '@wrap("undoes_not")'), "rewinds": (" and bool(a.by)", ""), "rewinds_led": ('view.agent != me.first', 'view.agent != "main"'), "reverts": ("turned.rows[a.agent, name] = not m[2]", "pass")}

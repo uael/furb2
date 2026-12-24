@@ -9,6 +9,8 @@ What a check is for stands in the skill `testing`. This one says how those of a 
 
 ## Play it with no wait
 
+- What a time limit ends behind `| tail` shows nothing at all, and `python` keeps what it printed: write to a file with `PYTHONUNBUFFERED=1`, and read the end of that file. Eight plays told nothing until then.
+
 With many agents at work a command that needs a place waits 5 to 15 minutes. These need none, so prove there and leave the rest to the checks after the landing:
 
 | What | How |
@@ -29,6 +31,7 @@ With many agents at work a command that needs a place waits 5 to 15 minutes. The
 - A name that you bind on a `Walk` can be one of its own, such as `ran`, `asked`, `said` or `open`: `git grep -n 'self.NAME' -- xtask/check/orders.py`.
 - Name its ask high, such as `ask99`, and give a setting of another kit by hand only when you must.
 - An ask that comes while a reply is open stands in the inbox: give one more reply before you judge what a copy or a compaction keeps. A person who speaks then gets a reply of his own beside it, and the program that you give goes to the last of them. A reply that ran nothing yet is asked anew by his words, so to give a program while a look is under way let an agent speak, by a name without `@`.
+- To play a going back give `w.step("back", ..)` the marks by hand, and `w.open.clear()` right before it, also before the second one: calls that the walk still holds open are red as `calls: ..`. An event that falls in between, such as `rest`, comes by a `w.step()` after the first answer that you give.
 - What a kit does at rest comes after the agent has answered: give a program that ends with `say()`, then `w.step("tick")`. While words of a person wait, nothing rests.
 - One that seeks the open ask, or gives all calls their end, leaves out those whose first word is `@people`: a kit can keep an open call there that is no question.
 - One that gives an ask to an expert of `team`, or to a kit that loads `git`, gives the `bash` that looks where git stands first.
@@ -53,6 +56,9 @@ With many agents at work a command that needs a place waits 5 to 15 minutes. The
 - A probe by hand in a new `FURB_HOME` with no `furb.toml` asks a real model by the login of this machine, as soon as its agent has something to answer, such as an open wish: `furb say /wishes` alone cost two replies. Set the model to a script there, as `breaks.py` does, or play a case of it.
 
 ## A planted fault
+
+- A `try.py` with a list of its cases passes over one that stands in no list, and its planted faults too: let `main()` refuse a planted fault whose case is not played, as `kits/team/try.py`.
+- A second way that comes after some seconds, such as a timer, hides a planted fault: the case then has to bound the time, as `renames` in `kits/acp/try_editor.py`.
 
 - One that plants by `replace` changes nothing once that text was written anew, and then says that the fault was not seen: look for its old words in the program first.
 - Two ways that mend one fault hide the planted fault of each other: assert what a person sees in between too. One case alone plays none, so a planted fault is seen only after a run with two cases.

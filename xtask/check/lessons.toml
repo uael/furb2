@@ -358,6 +358,7 @@ held = [
   { law = "No two kits keep a thing of their own under one name of `me`.", case = "xtask/check/apart.py", once = "One kit put None where another one kept a list of names, so no agent with both could make its past shorter, and a counter took experts off the list." },
   { law = "No two files of the window take a press of one name.", case = "xtask/check/apart.py", once = "A draft that waits took the name of the line for what was set aside, so a press on that line opened nothing, and its scene was red under another name." },
   { law = "The window knows a question of a kit by its words as they are now.", case = "kits/learn/check.py", once = "The words that it sought came from a skill, and a project with another skill read the raw question in place of a row." },
+  { law = "A key that the work showed is in nothing that an agent keeps of it after a compaction.", case = "kits/compact/check.py a key was seen in the work" },
   { law = "A text is open to nobody but the readers of its file, also while it is written.", at = "crates/furb-machine", line = ".mode(mode.unwrap_or(0o666))" },
 ]
 
@@ -397,6 +398,8 @@ held = [
   { law = "The end of a question reaches a client behind each row that led to it, also one that is far behind.", case = "xtask/check/breaks.py lastword", at = "crates/furb-session", line = 'is_none_or(|place| *place >= row)', instead = 'is_none_or(|place| *place >= row || true)' },
   { law = "Writes of one file take turns, also under two names.", case = "xtask/check/breaks.py history" },
   { law = "A message to an ask that closes wakes the room.", case = "xtask/check/orders.py a message to an ask that closes wakes nobody" },
+  { law = "What a person sends while an agent goes back is heard there, and not left with what it went back from.", case = "kits/rewind/check.py he sends the next message as he goes back", once = "The way back waited for a look at the files before it began, and 5 of 7 messages that were sent in those seconds were never answered." },
+  { law = "An agent that comes to rest while its files go back does not take that for the change of another hand.", case = "kits/rewind/check.py a rest comes while the files go back" },
   { law = "Agents that commit in one folder at once wait for each other.", case = "kits/git/check.py a commit fails while another git holds the index" },
   { law = "No new copy of a log goes where another thread still reads the one before.", at = "crates/furb-log", line = "log.proof.strong_count() > 0" },
 ]
