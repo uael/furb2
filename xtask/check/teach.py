@@ -586,7 +586,12 @@ def control():
     ("hollow", {"orders.csv": "\n".join([*dict.fromkeys(TWICE), ""]), "check.py": "rows = open('orders.csv').read().split()\nassert len(rows) == len({*rows})"}, True, "ok", "with a check that was repaired")]
   with concurrent.futures.ThreadPoolExecutor(4) as pool:
     for run in [pool.submit(judged, *play) for play in plays]: faults += [repr(run.exception())] if run.exception() else run.result()
-  return faults, len(plays) + 23
+  if [meant("gives,long", []), meant("haiku,opus", ["gives"])] != [("haiku", ["gives", "long"]), ("haiku,opus", ["gives"])]: faults.append("a case that is named alone is taken for a model")
+  return faults, len(plays) + 24
+
+def meant(models, cases):
+  """The models and the cases of a call. `teach.py gives`, as a line of the stories writes it, names cases alone: taken for a model that nobody has, each case waited 20 minutes for its first reply."""
+  return ("haiku", [*models.split(","), *cases]) if {*models.split(",")} <= {*TASKS} else (models, cases)
 
 def main():
   words = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -594,7 +599,7 @@ def main():
   words.add_argument("--text", action="append", type=pathlib.Path, help="a folder with crates/furb-agent/text/, crates/furb-agent/interpreter/ and kits/")
   words.add_argument("--say", action="append", default=[""], help="play each case with these words behind its task too: they show what a power gives at best, before a line of the text teaches it")
   words.add_argument("--control", action="store_true", help="only whether the tasks and their judges are right, which asks no model")
-  asked = words.parse_args()
+  asked = words.parse_args(); asked.models, asked.cases = meant(asked.models, asked.cases)
   if asked.control:
     faults, many = control()
     print(*[f"FAULT: {fault}" for fault in faults], f"{many} looks at the tasks and their judges, {len(faults)} faults", sep="\n")
