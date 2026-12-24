@@ -79,7 +79,7 @@ held = [
   { law = "A question to an agent that lives gets its answer while the main one stands still.", case = "xtask/check/breaks.py kidhelps" },
   { law = "A line that does not fit is refused under its own key.", case = "xtask/check/breaks.py unfit", at = "crates/furb-protocol", line = "named(\"look\").or_else(|| named(\"key\"))", instead = "named(\"\")" },
   { law = "A guest reaches a session that went back to the furb of before.", case = "xtask/check/breaks.py rollback" },
-  { law = "A link begins no run again that is over.", case = "xtask/check/breaks.py runended", at = "crates/furb", line = "join(&mut here.daemon())?;\n  let mut lines", instead = "join(&mut furb_protocol::Daemon::new(true))?;\n  let mut lines" },
+  { law = "A link begins no run again that is over.", case = "xtask/check/breaks.py runended", at = "crates/furb", line = "let mut stream = here.daemon().join()?;", instead = "let mut stream = furb_protocol::Daemon::new(&here.site, true).join()?;" },
   { law = "An answer that was paid is given, whatever fails at the end of a run.", case = "xtask/check/breaks.py paidfor" },
   { law = "A name of a session never reaches the session of another project.", case = "xtask/check/breaks.py renamed", at = "crates/furb", line = "found.site.session.ends_with(id)", instead = "true" },
   { law = "Who watches the sessions reads each question in one of them, and no line in which only a time is new.", case = "xtask/check/breaks.py watched", at = "crates/furb", line = '    row.as_object_mut().map(|row| row.remove("at"));', instead = "" },
