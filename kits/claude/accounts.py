@@ -5,6 +5,7 @@ KEEPS = 300  # how long Claude keeps what it cached, in seconds. An hour costs 2
 SIGNED_OUT, LOCKED, SHUT = 'signed out', 'locked', 'shut by Claude'
 WINDOWS = {'five_hour': '5 h', 'seven_day': 'week'}  # the limits of Claude by the names that it gives them
 AGAIN = 1800  # an account at its limit is tried again after so long, since a limit can be lifted before its reset
+QUIET, PATIENCE = 900, 30  # so long an ask that got no answer speaks for all others, and so long in all an ask waits for the cache of another one
 SOON = 60  # and after so long by one ask alone while no other account serves: he lifted it and looks on. What Claude refuses costs no token
 KEY, API_KEY, BY_USE = 'ANTHROPIC_API_KEY', 'API key', 'billed by use'  # the variable of a key that nobody named, what its account is called, and how each key is paid
 STATE = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'claude')
@@ -44,6 +45,14 @@ def load(path, other=None):
       return json.load(file)
   except (OSError, ValueError):
     return other
+
+
+def touched(path):
+  """When a file was last written, or 0 when it is gone: what several asks share can go between two looks."""
+  try:
+    return os.path.getmtime(path)
+  except OSError:
+    return 0
 
 
 def tidy(*calls):
@@ -130,6 +139,7 @@ class Accounts:
     self.out = {}  # which account is signed out here, as [times, until, why]. Another ask can read the login that this one cannot
     self.billed = set()  # the accounts that answer with credits, which the person pays beside his subscription
     self.asked = model  # the whole name of the model while the cache of the conversation lasts, since a new one behind a short name reads none of it
+    self.quiet, self.patience = os.path.join(STATE, 'silent', re.sub(r'\W', '_', model) + '.json'), PATIENCE
     self.marks, sofar = [], hashlib.sha256(json.dumps([model, system]).encode())
     for role, text in said:
       before = sofar.copy()
@@ -153,7 +163,7 @@ class Accounts:
       return ''
     was, serves = load(path), False
     if not self.settings['accounts'] and not load(self.path('login', 'limits.json')):
-      fresh = was == 'serves' and time.time() - os.path.getmtime(path) < 600  # to ask Claude Code each time would slow each reply
+      fresh = was == 'serves' and time.time() - touched(path) < 600  # to ask Claude Code each time would slow each reply
       serves = fresh or self.login(self.all[0]).get('loggedIn') is False
       if fresh:
         return was
@@ -260,7 +270,7 @@ class Accounts:
     return all(self.shut(one['name']) or self.out.get(one['name'], (0,))[0] > 3 for one in self.all)
 
   def warm(self, mark):
-    return os.path.exists(mark) and time.time() - os.path.getmtime(mark) < KEEPS
+    return time.time() - touched(mark) < KEEPS
 
   def pick(self, full=False):
     """The first account of the list that is free, else none, or with `full` one whose limit may be lifted by now. With the order `reset` the one whose cache holds the most of this conversation, else the one whose rest is lost first."""
@@ -308,17 +318,33 @@ class Accounts:
     free = ['a free reset until ' + time.strftime('%a %d %b', time.localtime(free - 1))] if free > time.time() else []
     return '; '.join((full + windows or ['each reply is paid, and no subscription limits it' if 'key' in self.one(name) else 'nothing is known of its limits yet']) + free)
 
+  def silent(self):
+    """Since when Claude gives no ask of this machine an answer as this model, or None."""
+    known = load(self.quiet) or {}
+    return known['since'] if time.time() - known.get('last', 0) < QUIET else None
+
+  def unanswered(self, began):
+    """This ask, which began then, got no answer either. Give since when nobody got one."""
+    since = self.silent() or max(began, (load(self.quiet) or {}).get('answered', 0))
+    tidy(lambda: save(self.quiet, json.dumps({'since': since, 'last': time.time()})))
+    return since
+
+  def speaks(self):
+    save(self.quiet, json.dumps({'answered': time.time()}))
+
   def first(self, name, say):
     """Wait for the start that this ask shares with others: the text of the system, all of a first ask, since agents that begin at once often get the same one,
     and what copies of one agent share, when that agent never asked and so left nothing in the cache."""
     keys = [self.system] + self.marks * (len(self.marks) == 1) + self.shared * (not any(map(self.warm, self.marks[:-1])))
-    begun = [self.start(name, key, say) for key in keys]
+    until = time.time() + self.patience  # for all keys and all tries of this ask
+    begun = [self.start(name, key, say, until) for key in keys]
+    self.patience = max(0, until - time.time())
     return lambda came=True: [one(came) for one in begun]
 
-  def start(self, name, key, say):
+  def start(self, name, key, say, until):
     """Wait while another ask writes the same start into the cache of this account, since each that begins beside it would pay to write it too.
-    Give what to call once the first words came, or with nothing when none will."""
-    mark, until, told = os.path.join(STATE, 'held', hashlib.sha256(json.dumps([name, self.asked, key, 'start']).encode()).hexdigest()[:32]), time.time() + 30, False
+    Nobody waits for the cache while Claude gives no answer. Give what to call once the first words came, or with nothing when none will."""
+    mark, told = os.path.join(STATE, 'held', hashlib.sha256(json.dumps([name, self.asked, key, 'start']).encode()).hexdigest()[:32]), False
     try:
       os.makedirs(os.path.dirname(mark), mode=0o700, exist_ok=True)
       file = open(mark, 'a')
@@ -329,13 +355,27 @@ class Accounts:
       if came and not file.closed:
         file.write('.')
       file.close()  # and with it the lock
-    while time.time() < until and not (os.path.getsize(mark) and time.time() - os.path.getmtime(mark) < KEEPS):
+
+    def stands():
+      """Whether the start is in the cache, or None when another ask removed the mark as too old."""
+      now = os.fstat(file.fileno())
+      return bool(now.st_size and time.time() - now.st_mtime < KEEPS) if now.st_nlink else None
+    while time.time() < until and not self.silent() and not stands():
+      if stands() is None:
+        file.close()
+        file = open(mark, 'a')
       try:
         fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        break
+        if stands() is False:
+          file.truncate(0)
+          os.utime(mark)  # so that nobody takes it for too old while this ask holds it
+          break
+        fcntl.flock(file, fcntl.LOCK_UN)
       except BlockingIOError:
         told = told or say(waits='Another agent begins with the same text, so this one waits for its first words and reads the text from the cache', until=until) or True
         time.sleep(0.05)
+    if told:
+      say(waits='', until=None)  # what it waited for is over, and Claude is asked
     return begun
 
   def login(self, account):

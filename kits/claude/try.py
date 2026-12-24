@@ -8,7 +8,7 @@ Each case has the lines that must come out, and a fault that is planted in a cop
 # when = "after"
 # reads = []
 # ///
-import base64, calendar, functools, glob, hashlib, http.server, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, types
+import contextlib, base64, calendar, functools, glob, hashlib, http.server, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, types
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -64,7 +64,7 @@ def play(case):
 
   if account == 'k' and 'CLAUDE_CODE_OAUTH_TOKEN' in os.environ:
     return tell(type='result', is_error=True, result='Invalid bearer token', api_error_status=401)
-  if case in ('the same start', 'the same ask', 'copies at once'):
+  if case in ('the same start', 'the same ask', 'copies at once', 'a mark that goes'):
     with open('times', 'a') as file:
       file.write('%f\n' % time.time())
     time.sleep(3)  # on a busy machine two that begin at once stood 1 s apart
@@ -102,7 +102,7 @@ def play(case):
   if case == 'network' and first:
     tell(type='system', subtype='api_retry', error='offline', retry_delay_ms=100)
     return tell(type='result', is_error=True, result='API Error: Connection error.')
-  if case == 'hang' and first or case == 'stop':
+  if case == 'hang' and first or case in ('stop', 'nobody answers'):
     return time.sleep(60)
   if case == 'error':
     return print('error: unknown option', file=sys.stderr) or sys.exit(1)
@@ -230,8 +230,8 @@ CASES = {
   'lifted': ({'accounts': [A]}, ['a is at its limit until'] + REPLY, None, ("and not sooner()", "")),
   'a full account is tried by one': ({'accounts': [A]}, REPLY, None, ("if account and not accounts.takes(account['name']):", "if False:")),
   'a full account is tried each minute': ({'accounts': [A]}, REPLY, None, ("if full and not free:", "if False:")),
-  'a full account that opens': ({'accounts': [A]}, REPLY, None, ("tidy(begun, lambda: accounts.answers(name, since))", "tidy(begun)")),
-  'updated': ({}, ['odd: Claude Code is away.*No such file', 'odd: Claude Code is away.*Exec format'] + REPLY, None, ("no.filename == words[0] and answered()", "False")),
+  'a full account that opens': ({'accounts': [A]}, REPLY, None, ("tidy(begun, accounts.speaks, lambda: accounts.answers(name, since))", "tidy(begun)")),
+  'updated': ({}, ['odd: Claude Code is away.*No such file', 'odd: Claude Code is away.*Exec format'] + REPLY, None, ("if gone and answered()", "if False")),
   'heads': ({}, REPLY, None, (r"HEAD.sub(' #', text)", "text")),
   'a new release': ({}, REPLY, None, ("['--model', accounts.asked]", "['--model', model]")),
   'lines that are none': ({}, REPLY, None, ("except (ValueError, KeyError, TypeError, AttributeError):", "except ZeroDivisionError:")),
@@ -239,7 +239,10 @@ CASES = {
   'a torn file': ({}, REPLY, None, ("    except Exception as no:", "    except ZeroDivisionError as no:")),
   'a closed folder': ({}, REPLY, None, ("    except Exception as no:", "    except ZeroDivisionError as no:")),
   'limits of another build': ({'accounts': [A]}, REPLY, None, ("return known if fits else", "return known if known else")),
-  'no program': ({'command': ['/nowhere/claude']}, ['odd: .*No such file'] * 2, 'needs a person: .*Install Claude Code', ("(2 if 'No such", "(1 if 'No such")),
+  'no program': ({'command': ['/nowhere/claude']}, ['odd: .*No such file'] * 2, 'needs a person: .*Install Claude Code', ("(2 if gone", "(1 if gone")),
+  'another file that is gone': ({}, ['odd: claude.err: No such file'] + REPLY, None, ("no.filename == words[0]", "True")),
+  'nobody answers': ({'quiet': 1, 'stall': 50}, None, None, (" and not self.silent()", "")),
+  'a mark that goes': ({}, None, None, ("os.fstat(file.fileno())", "os.stat(mark)")),
   'a keychain that asks': ({'accounts': [dict(A, token={'keychain': 'x'})]}, ['keychain of this machine asks'] + REPLY, None, ("(1, 60) if say", "(9, 60) if say")),
   'one signed out': ({'accounts': [A, B], 'fallback': 'openrouter/x'}, ['b goes on in place of a'], r'\Alimit: .*\[\d+ openrouter/x\]', ("resets and min(resets) > time", "until > time")),
   'the same start': ({}, REPLY, None, ("fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)", "pass")),
@@ -293,6 +296,15 @@ def order(source):
     pick = lambda how, said=said: space['Accounts']('m', {'order': how, 'accounts': [A, B]}, 's', said)
     for name, resets in ('a', now + 9000), ('b', now + 60):
       space['save'](pick('list').path(name, 'limits.json'), json.dumps({'resets': resets, 'until': {}, 'why': ''}))
+    one, two, new = pick('list', said[:1]), pick('list', said[:1]), lambda **_: None
+    holds, two.patience, waited = one.first('a', new), 0.5, []
+    for _ in range(2):  # two keys, and then another try
+      begun = time.time()
+      two.first('a', new)
+      waited.append(time.time() - begun)
+    holds(False)
+    if not 0.4 < waited[0] < 0.9 or waited[1] > 0.3:
+      return 'an ask waits %s s for the cache of another one, and its patience is 0.5 s in all' % waited
     if (pick('list').pick()['name'], pick('reset').pick()['name']) != ('a', 'b'):
       return 'a new conversation takes another account than its setting says'
     pick('list', said[:1]).held('a', None, 'm-1')
@@ -615,6 +627,18 @@ def ask(folder, program, case, history):
         time.sleep(4)
         os.path.isdir(folder) and [os.remove(link), os.symlink(sys.executable, link)]
     threading.Timer(8, back).start()
+  if case == 'another file that is gone':
+    os.symlink('gone/err', os.path.join(folder, 'claude.err'))
+    os.makedirs(os.path.join(folder, 'state/furb/claude'))
+    with open(os.path.join(folder, 'state/furb/claude/models.json'), 'w') as file:
+      file.write('{"haiku": {"claude-x-0": 200000}}')  # Claude Code answered here before, so one that is gone would be said to be away
+
+    def comes():
+      while os.path.isdir(folder) and not os.path.exists(os.path.join(folder, 'last.jsonl')):
+        time.sleep(0.05)
+      time.sleep(1)  # the first try met it by now, and the next one comes after two seconds
+      os.path.isdir(folder) and os.mkdir(os.path.join(folder, 'gone'))
+    threading.Thread(target=comes, daemon=True).start()
   if case == 'a keychain that asks':
     with open(os.open(os.path.join(folder, 'security'), os.O_WRONLY | os.O_CREAT, 0o700), 'w') as file:
       file.write('#!/bin/sh\nsleep 2\necho secret-a\n')
@@ -654,9 +678,35 @@ def unmarked(said):
   return json.loads(json.dumps(said), object_hook=lambda one: {key: value for key, value in one.items() if key != 'cache_control'})
 
 
+def alike(folder, program, case):
+  """What is wrong when two agents begin alike and the first gets no answer, or the mark by which the second waits for it goes."""
+  starts, ends = lambda: len(read(folder, 'starts').split()) if os.path.exists(os.path.join(folder, 'starts')) else 0, time.time() + 15
+  one = ask(folder, program, case, GROWN[:1])
+  while not starts() and time.time() < ends:
+    time.sleep(0.02)
+  two = ask(folder, program, case, GROWN[:1])
+  if case == 'a mark that goes':
+    two.stdout.readline()  # it waits by now
+    for mark in glob.glob(os.path.join(folder, 'state/furb/claude/held/*')):
+      os.remove(mark)
+    outs = [child.communicate(timeout=20) for child in (one, two)]
+    return ('No such file' in str(outs) or not all('"done"' in out for out, _ in outs)) and 'an ask whose mark is gone says %s' % outs[1][0]
+  while starts() < 2 and time.time() < ends:
+    time.sleep(0.02)
+  time.sleep(2.5)
+  asked, last = starts(), []
+  for child in one, two:
+    os.killpg(child.pid, signal.SIGKILL)
+    last.append(json.loads(child.communicate()[0].splitlines()[-1]))
+  told = {(line.get('down'), re.sub(r' It is asked.*', '', line['waits'])) for line in last}
+  return (asked != 2 or len(told) != 1 or not re.match('Claude has given no answer since ', last[0]['waits'])) and '%d of two asked Claude, and they say %s' % (asked, last)
+
+
 def wrong(folder, program, case):
   """What is wrong in a case, or nothing."""
   _, lines, cause, _ = CASES[case]
+  if case in ('nobody answers', 'a mark that goes'):
+    return alike(folder, program, case)
   if case == 'lifted':  # another ask of the person finds that the limit was lifted before its reset
     threading.Timer(1.5, lambda: [os.remove(one) for one in glob.glob(os.path.join(folder, 'state/furb/claude/accounts/a/limits.json'))]).start()
   child = ask(folder, program, case, {'login': GROWN[:1], 'a torn file': GROWN[:1], 'heads': HEADS, 'an image': SEEN, 'an image of another kind': SEEN, 'a thought behind an image': SEEN, 'many images': MANY, 'a mark too many': COPIED}.get(case, GROWN[:3]))
@@ -671,7 +721,8 @@ def wrong(folder, program, case):
   try:
     out, err = child.communicate(timeout=20)
   except subprocess.TimeoutExpired:
-    os.killpg(child.pid, signal.SIGKILL)
+    with contextlib.suppress(PermissionError):  # macOS says so of one that ended right now
+      os.killpg(child.pid, signal.SIGKILL)
     out, err = child.communicate()
   got, err = [json.loads(line) for line in out.splitlines()], re.sub(r'(?m)^note: .*\n', '', err)
   spent, got = [one['spent'] for one in got if 'spent' in one], [one for one in got if 'spent' not in one]
@@ -980,7 +1031,7 @@ def main():
   failed += ['%s: there is no %s' % (fault, one) for fault, shows in HISTORY.items() for one in shows if one.startswith('wire: ') and one not in known]
   bad = order(sources['accounts.py'])
   bad and failed.append('order: ' + bad)
-  for old, new in ("if self.settings['order'] == 'reset':\n", 'if False:\n'), ('else len(names), default', 'else 0, default'), (" if self.settings['order'] == 'reset' and 'key'", " if 'key'"), ('os.path.getmtime(mark) < KEEPS', 'os.path.getmtime(mark) < 9000'), ("if known.get('asked', 0) < began:", 'if True:'), ('min(resets, free) if free > time.time() else resets', 'resets'), ('min(resets, free) if free > time.time() else resets', 'min(resets, free or resets)'):
+  for old, new in ("if self.settings['order'] == 'reset':\n", 'if False:\n'), ('else len(names), default', 'else 0, default'), (" if self.settings['order'] == 'reset' and 'key'", " if 'key'"), ('touched(mark) < KEEPS', 'touched(mark) < 9000'), ("if known.get('asked', 0) < began:", 'if True:'), ('min(resets, free) if free > time.time() else resets', 'resets'), ('min(resets, free) if free > time.time() else resets', 'min(resets, free or resets)'), ('self.patience = max(0, until - time.time())', 'pass'):
     old in sources['accounts.py'] and order(sources['accounts.py'].replace(old, new)) or failed.append('order: the planted fault %r was not seen' % new)
   for old, new in ('', ''), ("if one == name or", "if one != name or"), ("fnmatch.fnmatch(version, name)", "False"), ("    new = self.of(account['name'])\n", "    new = self.of(account['name'])\n    __import__('urllib.request').request.urlopen(os.environ['ANTHROPIC_BASE_URL'])\n"), ('one is not first)', 'one is first)'), ("if 'out' in known:", 'if False:'), ("if known.get('mark') != new['mark']:", "if 'mark' not in known:"):
     with tempfile.TemporaryDirectory() as folder:
@@ -1001,7 +1052,7 @@ def main():
       bad = (not old or old in sources['claude.py']) and enters(folder, os.path.join(folder, 'claude.py'))
       if bool(bad) != bool(old):
         failed.append('a sign-in: %s' % (bad or 'the planted fault %r was not seen' % new))
-  for old, new in ('', ''), ("get('loggedIn') is False", "get('loggedIn') is not True"), (" and not load(self.path('login', 'limits.json'))", ''), ('os.path.getmtime(path) < 600', 'os.path.getmtime(path) < 9e9'), ("if self.loose == 'serves':", 'if False:'), ("or any('key' in one for one in self.all)", ''):
+  for old, new in ('', ''), ("get('loggedIn') is False", "get('loggedIn') is not True"), (" and not load(self.path('login', 'limits.json'))", ''), ('touched(path) < 600', 'touched(path) < 9e9'), ("if self.loose == 'serves':", 'if False:'), ("or any('key' in one for one in self.all)", ''):
     with tempfile.TemporaryDirectory() as folder:
       for name, text in sources.items():
         with open(os.path.join(folder, name), 'w') as file:

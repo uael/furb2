@@ -53,3 +53,8 @@ OpenRouter signs a person in by PKCE at https://openrouter.ai/auth, as https://o
 - An agent needs 16,384 tokens at least. Less is refused with what to change, since Ollama cuts what is longer in silence, and the agent then works without its instructions.
 - `at_once` bounds the requests at a server of the machine for all sessions (`turn`), and a service of his takes the same word as a field. With 0, as it stands, the server decides: llama.cpp and LM Studio have places of their own, and Ollama takes one for each model, or what fits the memory with MLX, and lets the others wait with no word of it (82, against 1 for all, 55: it slows a server that has four places). The row is a folder of files that who waits holds by a lock, so a kill leaves it (88). A process that all sessions ask (40) must be started, found and ended.
 - LM Studio says how much a model reads once it is loaded, so its first ask goes out unjudged.
+
+## Its tries
+
+- `PLANTED` in try.py names each planted fault by its case, so a second one for the same case takes the place of the first with no word: give the case another name beside it.
+- A planted fault that lets the program wait on, as for a limit of minutes, ends the whole run by `TimeoutExpired`. Plant what the program says at its end, and not whether it ends.

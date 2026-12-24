@@ -12,7 +12,7 @@ import base64, contextlib, fnmatch, hashlib, json, os, queue, re, subprocess, sy
 from concurrent.futures import ThreadPoolExecutor
 
 sys.dont_write_bytecode = True  # the folder of a kit holds only what its author wrote
-from accounts import API_KEY, KEEPS, KEY, LOCKED, SHUT, SIGNED_OUT, STATE, Accounts, Beside, Fault, called, load, save, signs, tidy
+from accounts import API_KEY, KEEPS, KEY, LOCKED, SHUT, SIGNED_OUT, STATE, Accounts, Beside, Fault, called, load, save, signs, tidy, touched
 
 FLAGS = '''-p --verbose --input-format stream-json --output-format stream-json --include-partial-messages --strict-mcp-config
   --system-prompt-file system.md --system-prompt-snapshot off --disable-slash-commands --setting-sources= --tools='''.split()
@@ -55,6 +55,13 @@ def wait(why, until, sooner=lambda: None, shown=0, **more):
     say(**line)
   while time.time() < until and not sooner():
     time.sleep(min(1, max(0.05, until - time.time())))
+
+
+def lost(accounts, began, why, then, until, tell=wait, **more):
+  """Say that Claude gives no answer, since when, why and what comes next. Each ask of this machine says the same moment in `down`, so a window can show one cause once."""
+  since = accounts.unanswered(began)
+  clock = lambda form, at: time.strftime(form, time.localtime(at))
+  tell('Claude has given no answer since %s (%s). %s %s' % (clock('%H:%M', since), why.rstrip('. '), then, clock('%H:%M:%S', until)), until, down=since, **more)
 
 
 def messages(history):
@@ -206,7 +213,7 @@ def parsed(line):
   print('note: Claude Code wrote a line that is no event: %.200s' % line.decode(errors='replace').strip(), file=sys.stderr)
 
 
-def events(child, quiet, stall):
+def events(child, quiet, stall, silence):
   """Each event of Claude Code as it comes. Silence is told, and a long one is a fault."""
   box, silent = queue.Queue(), 0
   threading.Thread(target=lambda: [box.put(line) for line in child.stdout] + [box.put(None)], daemon=True).start()
@@ -217,7 +224,7 @@ def events(child, quiet, stall):
       if silent:
         raise Fault('hangs', 'Claude said nothing for %g seconds' % stall)
       silent = quiet
-      say(waits='Claude has said nothing for %g seconds. At this time it is asked again' % quiet, until=time.time() + stall - quiet)
+      silence('Claude has said nothing for %g seconds' % quiet, time.time() + stall - quiet)
       continue
     silent = 0
     if line is None:
@@ -227,11 +234,14 @@ def events(child, quiet, stall):
       yield event
 
 
-def listen(child, reply, settings, told, begun):
+def listen(child, reply, settings, told, begun, none=lambda why, then, until: None):
   """Say the reply of one process as it comes, and give what it used and what the model thought."""
   thought = {'blocks': []}
   used, window, usd, whole = {}, None, None, False
-  for event in events(child, settings['quiet'], settings['stall']):
+
+  def silence(why, until):
+    say(waits=why + '. At this time it is asked again', until=until) if used else none(why, 'It is asked again at', until)
+  for event in events(child, settings['quiet'], settings['stall'], silence):
     if event['type'] == 'rate_limit_event':
       if told(event.get('rate_limit_info') or {}) and not reply.sent:
         raise Fault('limit', 'at its limit')
@@ -239,7 +249,7 @@ def listen(child, reply, settings, told, begun):
       why = 'Claude gave no answer (%s)' % (event.get('error') or event.get('error_status') or 'no network')
       if reply.sent:
         raise Fault('cut', why)
-      say(waits=why + '. Claude Code asks again', until=time.time() + (event.get('retry_delay_ms') or 0) / 1000)
+      none('%s, tried %d times' % (event.get('error') or event.get('error_status') or 'no network', event.get('attempt') or 1), 'Claude Code asks again at', time.time() + (event.get('retry_delay_ms') or 0) / 1000)
     elif event['type'] == 'assistant':
       blocks = [one for one in event['message'].get('content') or [] if one['type'] in ('thinking', 'redacted_thinking')]
       thought.update(model=event['message'].get('model'), blocks=thought['blocks'] + blocks)
@@ -355,18 +365,20 @@ def main():
       say(waits='The account %s goes on in place of %s, which is %s' % (name, before, accounts.why(before)), until=None)
     before = name
     words, beside = asks(ask, said, accounts, account, session, shares)
+    gone = False  # whether Claude Code itself is not there, and no other file
     try:
       env = accounts.environment(account, say)
       payer, begun = Beside(lambda: accounts.who(account)), accounts.first(name, say)
       child = began(words, env)
       paid = lambda used, wait: dict(used, plan=accounts.plan(name), who=payer.within(wait) or called(name))
-      done, thought = listen(child, reply, settings, lambda info: accounts.told(name, info), lambda used: say(spent=paid(used, 0)) or tidy(begun, lambda: accounts.answers(name, since)))
+      done, thought = listen(child, reply, settings, lambda info: accounts.told(name, info), lambda used: say(spent=paid(used, 0)) or tidy(begun, accounts.speaks, lambda: accounts.answers(name, since)),
+        lambda *what: lost(accounts, since, *what, tell=lambda why, until, **more: say(waits=why, until=until, **more)))
       version = thought.get('by')
       say(done=dict(paid(done, 2), version=version, passed=accounts.passed(name), limits=accounts.limits(name).get('windows') or {}))
       return tidy(lambda: current(model, version, done['window']), lambda: accounts.held(name, dict(thought, beside=beside) if thought['blocks'] else None, thought.get('by'), done['window']))
     except OSError as no:
-      problem = Fault('odd', '%s: %s' % (no.filename, no.strerror))
-      if no.filename == words[0] and answered():
+      problem, gone = Fault('odd', '%s: %s' % (no.filename, no.strerror)), no.filename == words[0]
+      if gone and answered():
         back = back or time.time() + AWAY
         if time.time() < back:
           wait('odd: Claude Code is away, as while it updates itself (%s). It goes on once it is back' % problem, time.time() + 3, shown=back)
@@ -384,8 +396,8 @@ def main():
     if reply.sent and problem.kind not in FINAL:
       say(again=True)
       reply, problem = Reply(), Fault('cut' if problem.kind == 'odd' else problem.kind, why)
-    if problem.kind == 'odd' and tries > (2 if 'No such file' in why else 5):
-      sys.exit('needs a person: %s. Install Claude Code, or name it in kits.claude.command' % why if 'No such file' in why else 'needs a person: ' + why)
+    if problem.kind == 'odd' and tries > (2 if gone else 5):
+      sys.exit('needs a person: %s. Install Claude Code, or name it in kits.claude.command' % why if gone else 'needs a person: ' + why)
     if problem.kind in FINAL:
       sys.exit('%s: %s' % (problem.kind, why))
     if problem.kind in (SIGNED_OUT, LOCKED):
@@ -396,7 +408,10 @@ def main():
       accounts.until(name) > time.time() or accounts.park(name, 'at its limit: ' + why[:200], time.time() + 300)
     else:
       until = time.time() + min(60, 2 ** tries)
-      wait('%s: %s. Nothing is lost: try %d comes at %s' % (problem.kind, why, tries + 1, time.strftime('%H:%M:%S', time.localtime(until))), until, tries=tries)
+      if problem.kind in ('busy', 'no network', 'hangs'):
+        lost(accounts, since, '%s: %s' % (problem.kind, why), 'Nothing is lost: try %d comes at' % (tries + 1), until, tries=tries)
+      else:
+        wait('%s: %s. Nothing is lost: try %d comes at %s' % (problem.kind, why, tries + 1, time.strftime('%H:%M:%S', time.localtime(until))), until, tries=tries)
 
 
 def answered():
@@ -495,7 +510,7 @@ def signed():
   while all(map(accounts.shut, shut)):
     for one in accounts.all:
       path = accounts.path(one['name'], 'payer.json')
-      if os.path.exists(path) and os.path.getmtime(path) > began and 'out' not in (load(path) or {'out': 0}):
+      if touched(path) > began and 'out' not in (load(path) or {'out': 0}):
         return
       if time.time() - looked > 60 and one['name'] not in shut and 'keychain' not in one.get('token', {}):  # that one would ask the person each minute
         with contextlib.suppress(Fault):
@@ -528,7 +543,7 @@ def show(name=None):
 def first():
   """Say which model and effort a person set in Claude Code, and when he last used it, for the first start of furb. No model is one that he left to Claude Code."""
   folder = os.path.expanduser(os.environ.get('CLAUDE_CONFIG_DIR') or '~/.claude')
-  used = [os.path.getmtime(path) for path in (os.path.join(folder, name) for name in ('settings.json', 'history.jsonl')) if os.path.exists(path)]
+  used = [at for at in (touched(os.path.join(folder, name)) for name in ('settings.json', 'history.jsonl')) if at]
   try:
     with open(os.path.join(folder, 'settings.json')) as file:
       said = json.load(file)
