@@ -1262,6 +1262,7 @@ def without_kits(names):
   (base / "crates/furb-window/widgets/window.py").write_text(code.replace(place, place + f"  if name not in {sorted(kit.name for kit in (ROOT / 'kits').iterdir())}: return\n"))  # by what furb brings: a scene named its kit anew, and the fault that is planted here went unseen
   each = {name: subprocess.run([sys.executable, "-B", __file__, name], env={**os.environ, "FURB_ROOT": str(base)}, capture_output=True, text=True) for name in names}
   shutil.rmtree(base, ignore_errors=True)
+  if silent := {name: got.stderr.strip()[-600:] for name, got in each.items() if f"{name}: " not in got.stdout}: print(f"FAULT the control did not play: {silent}"); return True
   held = [name for name, got in each.items() if f"{name}: FAULT" not in got.stdout]
   print(f"FAULT the control is not seen: {held}" if held else f"the control is seen: {', '.join(names)} without the kits of a person")
   return bool(held)
