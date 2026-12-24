@@ -2,7 +2,7 @@
 """What happened since a moment: a few rows out of the logs, for a person who comes back. It only reads.
 
 stdin: {"since": "09:00" or seconds, "everywhere": false, "work": [[who, [what, ..]], ..], "wish": {"words", "state", "with", "result"}}. A since that is no moment, as "red door", seeks who has that work, in each session. {"gave": true} asks for the time of the last result of each agent, as JSON. It runs on the python3 of the machine, 3.9 on macOS."""
-import collections, datetime, json, os, pathlib, re, sqlite3, subprocess, sys, time
+import collections, concurrent.futures, datetime, json, os, pathlib, re, sqlite3, subprocess, sys, time
 
 MOST = 12
 KITS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -148,20 +148,21 @@ def closes(own, work, waits, now):
   for log in own.glob("[!.]*/log"):
     try:
       db = opened(log)
-      born = min(born, db.execute("select min(at) from log").fetchone()[0] or now)
+      born = min(born, (db.execute("select at from log order by row limit 1").fetchone() or [now])[0])  # the first row, since no index holds the times: to seek the oldest read all logs, and took a minute
       runs += [(at, first(said[2], 60)) for at, said in ((at, json.loads(said)) for at, said in db.execute("select at, said from call join entry on entry.row = call.row where kind = 'bash'")) if said[1] and KITS not in said[2]]  # what runs for a kit is no work of an agent, such as this look
     except (OSError, ValueError, sqlite3.Error): pass  # what cannot be read is named below
-  changed, alone = [row[3:] for row in git(place, "status", "--porcelain")], git(place, "log", "--branches", "HEAD", "--not", "--remotes", "--since=@%d" % born, "--format=%h")
-  trees = [row[9:] for row in git(place, "worktree", "list", "--porcelain") if row[:9] == "worktree "][1:]
+  asks = ["status", "--porcelain"], ["log", "--branches", "HEAD", "--not", "--remotes", "--since=@%d" % born, "--format=%H"], ["worktree", "list", "--porcelain"], ["remote"], ["rev-parse", "HEAD"]
+  with concurrent.futures.ThreadPoolExecutor() as pool: changed, alone, trees, remote, head = pool.map(lambda words: git(place, *words), asks)  # each waits for the disk
+  changed, trees = [row[3:] for row in changed], [row[9:] for row in trees if row[:9] == "worktree "][1:]
   trees = [tree for tree in trees if os.path.exists(tree + "/.git") and os.stat(tree + "/.git").st_mtime >= born]
   owed = sum(len(those) for _, those in work)
   some = lambda those: ", ".join(those[:3]) + ", …" * (len(those) > 3)
-  left = [count(owed, "task") + " not answered yet"] * bool(owed) + [count(len(waits), "question") + " that waits for you"] * bool(waits)
+  left = [count(owed, "task") + " not answered yet"] * bool(owed) + [count(len(waits), "question that waits for you", "questions that wait for you")] * bool(waits)
   left += ["%s at work, the oldest for %s: %s" % (count(len(runs), "command"), lasted(now - min(runs)[0]), min(runs)[1])] if runs else []
-  left += [count(len(changed), "file") + " not committed: " + some(changed)] * bool(changed) + [count(len(alone), "commit") + " not pushed" + ", and there is no remote" * (not git(place, "remote"))] * bool(alone)
+  left += [count(len(changed), "file") + " not committed: " + some(changed)] * bool(changed) + [count(len(alone), "commit") + " not pushed" + ", and there is no remote" * (not remote)] * bool(alone)
   left += [count(len(trees), "worktree") + " that it made: " + some(trees)] * bool(trees)
   if left: return "**Before you close this session**: " + "; ".join(left) + "."
-  return "**This session can be closed**: nothing runs or waits" + (", and all is committed and pushed." if git(place, "rev-parse", "HEAD") else ".")
+  return "**This session can be closed**: nothing runs or waits" + (", and all is committed and pushed." if head else ".")
 
 def main():
   said = json.load(sys.stdin)

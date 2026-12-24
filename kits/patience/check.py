@@ -15,6 +15,7 @@ PLANTS = [
   ("a command of minutes holds the work", "  a.by.unread = a.by.now = True\n", "  pass\n"),
   ("a command of a kit is told", "a.kit not in kits and ", ""),
   ("a command with a timeout of its own holds the work", "a.kit not in kits and ", "a.what[1][2] == 600 and a.kit not in kits and "),
+  ("a tail that holds back the output is not named", "if held else", "if 0 else"),
   ("a command that no program awaits is told", 'a.by.state == "works" and ', ""),
   ("two calls at once leave two timers", "  old, me.watch = getattr(me, \"watch\", None), asyncio.current_task()", "  old = getattr(me, \"watch\", None); await asyncio.sleep(0); me.watch = asyncio.current_task()"),
 ]
@@ -34,17 +35,18 @@ def waits(texts, Walk):
 
 def looks(texts, Walk):
   """A command that a program awaits gives one turn after a minute with what it wrote, also when it has a timeout of its own, and none when its agent knows already that it runs, when a kit began it, or once it ended."""
-  def play(program):
+  def play(program, wrote="3 of 90 tests"):
     w = Walk(texts, ["patience"]); w.step("kit", "lent", "async def checks(): return await bash('npm test')", {}); w.step("ask", "ask9", "int", "work", []); began = w.now
     open_ = lambda kind: [n for n, a in w.open.items() if a[0] == kind]
     w.give(open_("reply")[0], [program, 100])
     while not (more := [n for n in open_("bash") if "/out" in w.open[n][2][0]]) and w.clock is not None and w.clock - began < 800: w.tick()
     if not more: return w, None
-    w.give(more[0], [0, "3 of 90 tests"]); return w, w.now - began
+    w.give(more[0], [0, wrote]); return w, w.now - began
   for program in "print(await bash('npm test', timeout=1200))", "print(await bash('npm test'))":
     w, at = play(program)
     if at is None or not 59 < at < 62: return f"{program} is looked at after {at} s"
   if "3 of 90 tests" not in str([a[2] for a in w.open.values() if a[0] == "reply"]): return "its agent gets no turn with what it wrote"
+  if "`| tail` holds it back" not in str([a[2] for a in play("print(await bash('npm test 2>&1 | tail -80'))", "")[0].open.values() if a[0] == "reply"]): return "nobody says why nothing is seen of a command behind a tail"
   w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["pass", 100])
   if (at := w.clock) is not None and at - w.now < 600: return f"after pass it is asked again in {at - w.now} s"
   for program in "await checks()", "bash('npm test')":

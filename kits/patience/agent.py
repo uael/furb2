@@ -37,7 +37,8 @@ async def _shows_long(a):
   """A test of four minutes held the work where others read and wrote on meanwhile: its agent gets one turn with what it wrote so far."""
   wrote = (await a.so_far()).strip()
   if not _awaited(a): return
-  to_inbox("patience", f"{a.id} runs for {round((loop().time() - a.since) / 60)} min and goes on: {str(a.what[1][0])[:100]}\n" + (f"Its last lines:\n{wrote[-600:]}" if wrote else "It wrote nothing yet.") + "\nDo now what needs none of it, stop it when it will not end, or write pass to wait on.")
+  held = re.search(r"\|\s*(tail|sort|wc)\b[^|;&]*$", str(a.what[1][0]))  # a run lost 900 s so, with a turn every four minutes that had nothing to show
+  to_inbox("patience", f"{a.id} runs for {round((loop().time() - a.since) / 60)} min and goes on: {str(a.what[1][0])[:100]}\n" + (f"Its last lines:\n{wrote[-600:]}" if wrote else "It wrote nothing yet.") + (f" What it writes shows only at its end, since `| {held[1]}` holds it back: to follow it, stop it and run it without that, with show=span(-80)." if held else "") + "\nDo now what needs none of it, stop it when it will not end, or write pass to wait on.")
   a.by.unread = a.by.now = True
 
 @on("done")
