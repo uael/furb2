@@ -181,7 +181,8 @@ impl Config {
   pub fn stale(&self) -> bool { self.0.stale() }
 
   /// Each setting that is not what `known` says, by its key, with the event that tells it to a session. `known` then holds the new values.
-  /// The first is `machine`, which nobody sets: the system that furb runs on and the time zone, such as `macos aarch64, Europe/Paris`.
+  /// The first is `machine`, which nobody sets: the system that furb runs on, the time zone and the folder of the
+  /// session, such as `macos aarch64, Europe/Paris, in ~/src/shop`.
   pub fn changes(&self, known: &mut Known) -> Vec<(String, Value)> { self.0.changes(known) }
 
   /// The value of a setting that is a text, or an empty one.

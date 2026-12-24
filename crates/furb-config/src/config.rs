@@ -103,11 +103,11 @@ impl Source {
 /// A link into the folder that holds each time zone by its name.
 const ZONE: &str = "/etc/localtime";
 
-/// The system that furb runs on and the time zone of its person, which an agent in its sandbox cannot see.
-fn machine() -> String {
+/// The system that furb runs on, the time zone of its person and the folder of the session, which an agent in its sandbox cannot see.
+fn machine(places: &Places) -> String {
   let zone = env::var("TZ").ok().filter(|zone| !zone.is_empty()).or_else(|| Some(fs::read_link(ZONE).ok()?.to_str()?.split_once("zoneinfo/")?.1.to_owned()));
-  let system = [env::consts::OS, env::consts::ARCH].join(" ");
-  if let Some(zone) = zone { format!("{system}, {zone}") } else { system }
+  let zone = zone.map_or_else(String::new, |zone| format!(", {zone}"));
+  format!("{} {}{zone}, in {}", env::consts::OS, env::consts::ARCH, places.short(&places.folder))
 }
 
 pub(crate) fn stamp(path: &Path) -> Mark {
@@ -361,8 +361,8 @@ fn fits(kit: &Kit, name: &str, level: &str) -> Outcome<()> {
 impl Config {
   /// Read all. `known` holds the last good values, which stay where a file says what cannot be, and `old` the kits, for the same.
   pub(crate) fn read(shipped: Shipped, places: Places, old: Option<&Self>, known: &Known) -> Self {
-    let origin = origin(&places.folder);
-    let mut all = Self { shipped, places, origin, keys: Vec::new(), kits: Vec::new(), wrong: Vec::new(), trust: Trust::default(), waits: Vec::new(), leaving: Vec::new(), stamps: vec![(PathBuf::from(ZONE), stamp(Path::new(ZONE)))], machine: machine() };
+    let (origin, machine) = (origin(&places.folder), machine(&places));
+    let mut all = Self { shipped, places, origin, keys: Vec::new(), kits: Vec::new(), wrong: Vec::new(), trust: Trust::default(), waits: Vec::new(), leaving: Vec::new(), stamps: vec![(PathBuf::from(ZONE), stamp(Path::new(ZONE)))], machine };
     let mine = all.parsed(&all.shipped.mine.clone(), LAST);
     all.trusted(mine.as_ref(), known);
     all.find(old);
