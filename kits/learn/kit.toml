@@ -3,7 +3,8 @@ about = "Saves what the work taught before the context is compacted, and makes t
 default = true  # whether each agent runs it from its start
 
 [settings.minutes]
-title = "Minutes between reviews"
+title = "Review own work every"
+words = { "0" = "never", "*" = "* minutes" }
 type = "number"
 default = 60
 about = "After how many minutes of work with no compaction an agent is asked to make its slowest step cheaper. Each compaction asks it too. With 0 it is never asked. An agent at rest is not asked"

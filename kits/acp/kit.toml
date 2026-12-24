@@ -7,7 +7,7 @@ models = ["acp/*"]
 program = "acp.py"
 
 [settings.agents]
-title = "More agents"
+title = "Custom agents"
 type = "list of tables"
 default = []
 about = "More agents than claude, codex, copilot, cursor, gemini, goose, kimi, opencode and qwen, or another command for one of them. Each is a program that speaks the Agent Client Protocol"
@@ -17,19 +17,19 @@ name = { type = "text", about = "What stands after acp/ in the name of the model
 command = { type = "text", about = "The program with its words, such as opencode acp" }
 
 [settings.permit]
-title = "Approve automatically"
+title = "Approve its actions automatically"
 type = "yes or no"
 default = true
 about = "Whether such an agent gets what it asks leave for. An agent of furb runs its commands without asking too"
 
 [settings.quiet]
-title = "Warn after silence"
+title = "Warn if an agent is silent for"
 type = "seconds"
 default = 60
 about = "After how much silence of the agent you are told"
 
 [settings.stall]
-title = "Retry after silence"
+title = "Retry if an agent is silent for"
 type = "seconds"
 default = 3600
 about = "After how much silence of the agent it is ended, and asked again. A long command of its own can be silent"

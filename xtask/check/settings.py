@@ -368,8 +368,8 @@ def check(s, faults):
   law(s.config["kits.greets.on"].get("with") == ["both", "more"], "the kits that go together are named", s.config["kits.greets.on"])
   law("greet" in s.can and "twice" in s.can, "a verb of a kit is a command", s.can)
   ours = {one.name for one in (s.folder / "root/kits").iterdir()}
-  untold = [key for key, one in s.config.items() if ("." not in key or key.split(".")[1] in ours) and not 1 <= len(one.get("title", "").split()) <= 4]
-  law(len(ours) > 20 and not untold, "a setting of furb has no title of one to four words", untold)
+  untold = [key for key, one in s.config.items() if ("." not in key or key.split(".")[1] in ours) and not 1 <= len(one.get("title", "").split()) <= 7]
+  law(len(ours) > 20 and not untold, "a setting of furb has no title of one to seven words", untold)
   law(s.config["kits.greets.word"].get("title") == "", "a kit of a stranger with no title is told so", s.config["kits.greets.word"])
   schema(s, law)
   foreign(s, law)

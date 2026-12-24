@@ -38,6 +38,7 @@ about = "The ports of this machine at which a server of models is looked for: th
 
 [settings.at_once]
 title = "Max requests per server"
+words = { "0" = "set by the server" }
 type = "number"
 default = 0
 about = "How many requests each server of models on this machine takes at once, for all sessions together, so that a reply stays fast. The others wait their turn, the first come first. 0 leaves it to the server"
@@ -49,13 +50,13 @@ default = []
 about = """The hosts of OpenRouter that may run a model, first choice first, such as ["deepinfra/fp8"]. With none, OpenRouter chooses"""
 
 [settings.quiet]
-title = "Warn after silence"
+title = "Warn if a model is silent for"
 type = "seconds"
 default = 30
 about = "After how much silence of the model you are told"
 
 [settings.stall]
-title = "Retry after silence"
+title = "Retry if a model is silent for"
 type = "seconds"
 default = 600
 about = "After how much silence of the model it is asked again"

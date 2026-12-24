@@ -1,4 +1,4 @@
-title = "Claude"
+title = "Claude models"
 about = "Claude, through the program Claude Code and your subscription."
 default = true  # whether each agent runs it from its start
 
@@ -30,7 +30,8 @@ folder = { type = "text", about = "In place of a token: a folder of settings whe
 free = { type = "text", about = "The last day of a free reset that this account still has, such as 2026-12-31. Claude tells it in its own window alone, so you say it, here or by /account NAME free=2026-12-31" }
 
 [settings.order]
-title = "Account order"
+title = "Use accounts by"
+words = { reset = "earliest reset", list = "list order" }
 type = "reset or list"
 default = "reset"
 about = "Which account answers: with list always the first of the list that is free, so a new list moves an open conversation too. With reset the one whose rest is lost first, as its week or a free reset ends, and a conversation stays with the account that has it in its cache"
@@ -42,19 +43,20 @@ default = false
 about = "Whether Claude may go on with credits that you pay, once the limit of an account is reached"
 
 [settings.quiet]
-title = "Warn after silence"
+title = "Warn if Claude is silent for"
 type = "seconds"
 default = 30
 about = "After how much silence of Claude you are told"
 
 [settings.stall]
-title = "Retry after silence"
+title = "Retry if Claude is silent for"
 type = "seconds"
 default = 600
 about = "After how much silence of Claude it is asked again"
 
 [settings.keep]
-title = "Cache renewals at rest"
+title = "Keep the cache warm while idle"
+words = { "0" = "never", "*" = "* times" }
 type = "number"
 default = 2
 about = "How many times an agent at rest reads its past once more, so that Claude keeps it 4 minutes longer each time. That costs a twentieth of the input, and to write the past again after a rest 25 times as much. With 0 never"

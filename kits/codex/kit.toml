@@ -1,4 +1,4 @@
-title = "ChatGPT"
+title = "ChatGPT models"
 about = "The models of OpenAI, through your subscription of ChatGPT."
 default = true  # whether each agent runs it from its start
 
@@ -17,19 +17,19 @@ strong = "codex/gpt-6.3-astra/high"
 "codex/*" = ["low", "medium", "high", "xhigh", "max", "ultra"]
 
 [settings.login]
-title = "Sign-in file"
+title = "ChatGPT sign-in"
 type = "secret"
 default = { file = "~/.config/furb/auth/codex.json" }
 about = "The file of your sign-in, which /codex makes. ~/.codex/auth.json takes that of the program codex"
 
 [settings.quiet]
-title = "Warn after silence"
+title = "Warn if ChatGPT is silent for"
 type = "seconds"
 default = 30
 about = "After how much silence of the model you are told"
 
 [settings.stall]
-title = "Retry after silence"
+title = "Retry if ChatGPT is silent for"
 type = "seconds"
 default = 600
 about = "After how much silence of the model it is asked again"
