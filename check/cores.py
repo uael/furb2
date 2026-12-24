@@ -39,22 +39,24 @@ def whose(pid, those):
 
 def main():
   if sys.platform != "darwin": sys.exit("it reads the counters of macOS: elsewhere take pidstat")
-  most = float(sys.argv[1]) if sys.argv[1:] else 10
+  if sys.argv[2:] or not "".join(sys.argv[1:] or "1").isdecimal(): sys.exit(__doc__)
+  most = int(sys.argv[1]) if sys.argv[1:] else 10
   before, began, first = look(), time.monotonic(), subprocess.Popen(["true"])
   new = begun(most)
   after, took, last = look(), time.monotonic() - began, subprocess.Popen(["true"])
   first.wait(); last.wait()
   cores, system, ended = collections.Counter(), collections.Counter(), {}
+  below = lambda pid: "commands of agents that ended meanwhile, under " * (" serve " in after[pid][1]) + whose(pid, after)  # with them a daemon that used a third of a core seemed to use two
   for pid, row in after.items():
     old = before[pid] if pid in before and before[pid][1] == row[1] else (0, "", 0, 0, 0, 0)
-    who = whose(pid, after); cores[who] += (row[2] - old[2]) / took; system[who] += (row[3] - old[3]) / took
+    for who, now in ((whose(pid, after), [row[n] - old[n] - row[n + 2] + old[n + 2] for n in (2, 3)]), (below(pid), [row[n] - old[n] for n in (4, 5)])): cores[who] += now[0] / took; system[who] += now[1] / took
   for pid, row in before.items():  # it ended meanwhile, so its parent has now what it had used before the first look too
     if pid in after: continue
     heir = row[0]
     while heir in before and heir not in after: heir = before[heir][0]  # a whole family that ended counts for who began it: without this one check that ended gave its session 80 of 14 cores
     if heir in after and heir in before: had = ended.setdefault(heir, [0, 0]); had[0] += row[2]; had[1] += row[3]
   for heir, had in ended.items():  # no more than came to it: what nobody waited for went to the system, and once gave a session -80 cores
-    who, came = whose(heir, after), [after[heir][n] - before[heir][n] for n in (4, 5)]; cores[who] -= min(had[0], came[0]) / took; system[who] -= min(had[1], came[1]) / took
+    who, came = below(heir), [after[heir][n] - before[heir][n] for n in (4, 5)]; cores[who] -= min(had[0], came[0]) / took; system[who] -= min(had[1], came[1]) / took
   print(f"{sum(cores.values()):.1f} cores, {sum(system.values()):.1f} of them in the system, and {(last.pid - first.pid) % 99999 / took:.0f} new programs a second")
   for who, share in cores.most_common(16):
     if share > .05: print(f"{share:5.1f} ({system[who]:.1f} system) {' '.join(who.split())}")
