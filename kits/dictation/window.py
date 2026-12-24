@@ -5,14 +5,14 @@ sound, so a window that was killed asks for it when it comes back.
 A terminal that tells no release of a key has ctrl+space, f5 and a click: one press starts, the next one ends."""
 import difflib, json, types
 
-HELD, SLOW, BEATS = 0.4, 0.9, 2  # a space bar is held, and no space, once it is down for so long and the terminal repeated it so often: a release that comes late, as on a busy machine, has no repeat before it. One that repeats nothing is held after the longer time
+HELD, SLOW, BEATS = 0.4, 0.9, 2  # a space bar is held, and no space, once it is down for so long and the terminal repeated it so often. One that nothing repeats for the longer time is up, and its release was lost, as from a phone
 SHORT = 1  # after a hold that was no longer the space comes back when nothing was said
 LATE = 8  # seconds after which words that did not come hold his message no more, and a fifth of what he spoke beside it
 EARLY = 0.12  # the microphone opens before that is known, so the first word is whole. A space that is typed goes up sooner
 BARS = "▁▂▃▄▅▆▇█"
 LACKS = {"no key of OpenRouter": "dictation needs a key of OpenRouter", "OpenRouter refuses your key": "OpenRouter refuses your key"}  # what hear.py says, and what he reads
 kept, draft = state("dictation", takes={}, last=None), state("draft")
-its = types.SimpleNamespace(ear=None, given=None, ready=False, why="", soon=False, began=[], down=0.0, typed=1, take=None, levels=[], guess="", waits={}, asked=set(), fix=None, until=0.0, shown=False, held=False, since=0.0, late=False, over=False, spaces=0, beats=0, last=0.0, needs=0.0, lacks="", wants=0.0)
+its = types.SimpleNamespace(ear=None, given=None, ready=False, why="", soon=False, began=[], down=0.0, typed=1, take=None, levels=[], guess="", waits={}, asked=set(), fix=None, until=0.0, shown=False, held=False, since=0.0, wrote=0.0, freed=0.0, over=False, spaces=0, beats=0, last=0.0, needs=0.0, lacks="", wants=0.0)
 
 def given(key, default=None): return next((k["value"] for k in me.config["keys"] if k["key"] == key), default)
 
@@ -28,10 +28,10 @@ def talked(room=60000):
     if i.sort == "talk" and room > 0: said.insert(0, [not i.who or i.who[0] == "@", i.text[:room]]); room -= len(i.text)
   return said
 
-def ask(kind, name):
+def ask(kind, name, **more):
   """Ask the program for the text of a take, with the words of this session as its glossary."""
   its.asked.add(name)
-  its.ear.say(**{kind: name}, settings=settings(), said=talked(), folder=me.folder)
+  its.ear.say(**{kind: name}, **more, settings=settings(), said=talked(), folder=me.folder)
 
 @on("line")
 def begin(*_):
@@ -127,7 +127,7 @@ def start(held=False):
   its.shown, its.held, its.since = not held, held, me.now
   me.dirty = True
   save()
-  ask("open", its.take)
+  ask("open", its.take, early=held)
 
 def end(drop=False):
   name, its.take = its.take, None
@@ -145,51 +145,61 @@ def end(drop=False):
 @key("type", over=True)
 def space(said):
   """The bar. In a view it goes on to that view only once it went up, or it would do there what he does not mean."""
-  if said.strip(" "): went_up(); give_back(); its.down, its.spaces = 0.0, 0; return False
+  if said.strip(" "): its.wrote = me.now; went_up(); give_back(); its.down, its.spaces = 0.0, 0; return False
   if not its.down: its.spaces *= me.now - its.last < 0.6  # it can be down since a moment in which nothing heard it, as a restart
   its.last = me.now
   if not me.releases or not its.ready:  # a bar that is held types its spaces, and he reads what dictation needs
     its.spaces += len(said)
     if me.releases and not its.down: its.down = me.now; loop.call_later(HELD, lambda since: its.down == since and keyless(its.why), me.now)
     return False
-  if its.down: its.beats += len(said); held(its.down); return  # it is still down, and repeats
+  if its.down:  # it is still down and repeats, or is typed once more on a keyboard that tells no release
+    its.beats += len(said)
+    if not tells(): its.typed += len(said); return its.over
+    held(its.down); return
   if its.take: return False
   its.over, its.down, its.typed, its.spaces, its.beats = bool(dialogs), me.now, len(said) + its.spaces, 0, len(said) - 1  # a window that was slow gets the first repeats with it
   loop.call_later(0 if not draft.text.strip() else EARLY, early, me.now)
-  for far in HELD, SLOW: loop.call_later(far, held, me.now)
+  loop.call_later(HELD, held, me.now); loop.call_later(SLOW, lapses, me.now)
   return its.over
 
 def went_up():
-  """He goes on with the keys, so a bar that nothing repeated twice and that brought no word is up, and its release was lost: what it opened ends, and its space stays. Such a take, which nobody saw, held his message for four minutes."""
-  if not its.take or not its.held or its.shown and (its.beats >= BEATS or its.guess): return
-  if its.shown and not its.over:  # held() took the space away
-    at = min(kept.takes[its.take]["at"], len(draft.text))
-    draft.text, draft.caret = draft.text[:at] + " " * its.typed + draft.text[at:], draft.caret + its.typed * (draft.caret >= at)
-  its.shown, me.dirty = False, True
-  end(drop=True)
+  """He goes on with the keys, so the bar is up and its release was lost. What it opened by itself ends. What he saw is written, and is a space when he said nothing."""
+  if not its.take or not its.held: return
+  if its.shown: kept.takes[its.take]["bar"] = True
+  end(drop=not its.shown)
   return True
 
 def give_back():
   """What the bar typed goes to the view that is open."""
   if its.over and its.down and not (its.take and its.shown): its.over = False; press("type", " " * its.typed, over=False)
 
+def tells():
+  """Whether the keyboard in use tells the release of a key, since the last sign that he typed went up. That of a phone does not, though the terminal of the same window does: a space there is a space."""
+  return its.freed >= its.wrote
+
 def early(since):
-  if its.down == since and not its.take: start(True)
+  if its.down == since and not its.take and tells(): start(True)
+
+def lapses(since):
+  if its.down != since or its.shown: return
+  if (left := its.last + SLOW - me.now) > 0.01: return loop.call_later(left, lapses, since)
+  give_back(); its.down, its.spaces = 0.0, 0
+  if its.take and its.held: end(drop=True)
 
 def held(since):
-  """The bar is held: the space that it typed goes away again. A window that was slow looks for a release first."""
-  if its.down != since or not its.take or its.shown: return
-  beaten = its.beats >= BEATS
-  if me.now - since < (HELD if beaten else SLOW) - 0.01: return
-  if not beaten and not its.late: its.late = True; loop.call_later(0.05, held, since); return
-  its.late = False
+  """The bar is held: the space that it typed goes away again."""
+  if its.down != since or its.shown or its.beats < BEATS or not tells() or me.now - since < HELD - 0.01: return
+  if not its.take: start(True)
+  if not its.take: return
   start_ = draft.caret - its.typed
   if not its.over and start_ >= 0 and not draft.text[start_:draft.caret].strip(" "): draft.text, draft.caret = draft.text[:start_] + draft.text[draft.caret:], start_
   kept.takes[its.take] = {"at": draft.caret, "seen": draft.text}
   its.shown = me.dirty = True
+  its.ear.say(held=its.take)
 
 @on("release")
 def up(name):
+  its.freed = me.now
   if name == "space": give_back(); let_go()
 
 @on("focused")
@@ -221,7 +231,7 @@ def asks():
 @key("enter", over=True)
 def ends():
   if asks(): return False
-  if its.held and went_up(): its.down = 0.0
+  if its.held and not its.shown and went_up(): its.down = 0.0
   if not its.take or not its.shown: return False
   end()
 

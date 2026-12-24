@@ -1129,7 +1129,7 @@ async def phoned(folder):
         """What he says with no connection stands on the phone. The clock of the simulator is no witness: under load the talk came four seconds late."""
         size = lambda: kept.stat().st_size if kept.exists() else 0
         await until("his words on the phone", size, 90)
-        while (before := size()) != (await asyncio.sleep(3), size())[1]:
+        while size() != (await asyncio.sleep(3), size())[1]:
           pass
 
       said, told = lambda: [one[3].lower() for one in yard.log("message")], lambda: [one[2] for one in yard.log("say", True)]
