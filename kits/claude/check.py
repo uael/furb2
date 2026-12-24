@@ -141,7 +141,7 @@ def signs(texts, Walk):
   if bad := says("/sign_in b", b) or says("/sign_in b", b, code=1) or says("/sign_in", b) or says("/sign_in a", moved, ["kits.claude.accounts", [moved, b]]): return bad
   if bad := says("/sign_in c", {"name": "c", "folder": "~/.claude-c"}, ["kits.claude.order", "list"], ["kits.claude.accounts", [{"name": "c", "folder": "~/.claude-c"}, a, b]]): return bad
   w = out(); w.command("/sign_in code=x")
-  if len(w.all("bash")) != 1 or "no sign-in waits" not in str(w.furb.inbox): return f"a code with no sign-in gives {w.open} and {w.furb.inbox}"
+  if len(w.all("bash")) != 1 or "no sign-in is waiting" not in str(w.furb.inbox): return f"a code with no sign-in gives {w.open} and {w.furb.inbox}"
 
 LINES = {"/sign_in work abc#def": {"name": "work", "code": "abc#def"}, "/account b ~/b.token": {"name": "b", "token": "~/b.token"}, "/account b free=2026-12-31": {"name": "b", "free": "2026-12-31"}}
 SCENES = {"a person signs in": signs, "a past at rest is kept": keeps, "an account is put first": switches, "a limit with another model": falls, "another account while a reply waits": joins}
@@ -151,8 +151,8 @@ def lists(w):
   toml = w.base / "home/furb.toml"
   toml.write_text(toml.read_text() + 'kits.claude.order = "list"\nkits.claude.accounts = [{ name = "work", token = { file = "~/work" } }, { name = "spare", token = { file = "~/spare" } }]\n')
   w.until("to main +script"); w.until("spare 85%"); w.type("/account\r")
-  w.until(r"1  work  Acme .*full until"); w.until("━ 100% used"); w.until(r"2  spare .*answers next"); w.until("━  12% used")
-  w.press(*w.find("2  spare")); w.until(r"1  spare .*answers next"); w.until(r"2  work ")
+  w.until(r"1  work  Acme .*full until"); w.until("━ 100% used"); w.until(r"2  spare .*next"); w.until("━  12% used")
+  w.press(*w.find("2  spare")); w.until(r"1  spare .*next"); w.until(r"2  work ")
   assert 'order = "list"' in (said := toml.read_text()) and said.index('"spare"') < said.index('"work"'), said
   assert "organization" not in w.text() and "n1" not in w.text(), w.text()
   w.type("\x1b"); w.until("What shall we do|goes first now")
@@ -166,8 +166,8 @@ def signs_in(w):
   toml.write_text(toml.read_text().replace('"script"', '"opus"') + f'kits.claude.command = ["python3", "-B", "{ROOT}/kits/claude/try.py", "play", "signs"]\n')
   w.open(); w.until("Claude is signed out: say /sign_in"); w.type("are you there?\r"); w.until("are you there")
   w.type("/sign_in\r"); w.until("1  Claude .*signing in"); w.until("Sign in on the page")
-  w.press(*w.find("write the code")); w.until("Which code does the page show"); w.type("wrong\r")
-  w.until("It did not sign in: That code wasn't accepted"); w.type("\r"); w.until("Sign in on the page")
+  w.press(*w.find("enter the code")); w.until("Enter the code that the page shows"); w.type("wrong\r")
+  w.until("Sign-in failed: That code wasn't accepted"); w.type("\r"); w.until("Sign in on the page")
   (w.base / "person/.claude/browser").touch(); w.until("1  Claude +ada@x.org"); w.type("\x1b"); w.until("I am back")
 
 kept = lambda name, used, org, why="": {f".local/state/furb/claude/accounts/{name}/limits.json": json.dumps({"resets": 4e9, "until": {"all": 4e9} if why else {}, "why": why, "windows": {"five_hour": [used, 4e9], "seven_day": [0.12, 4e9]}}),

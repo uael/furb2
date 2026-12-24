@@ -119,14 +119,14 @@ def headed(got):
       took, (used, _, usd) = sorted(one[3] - one[2] for one in done), [sum(day[n] for day in got["spent"][:7 if own.week else 1]) for n in range(3)]
       title.append((f"  {lasted((took[(len(took) - 1) // 2] + took[len(took) // 2]) / 2)} from wish to done", "bold"))
       below = [(f"{many(len(done), 'thing')} that people asked for here {'was' if len(done) == 1 else 'were'} finished{', half of them sooner' * (len(done) > 1)}. All work of this folder took {tokens(used / len(done))} tokens for each{f', {money(usd / len(done))} at list price' * bool(usd)}.", "dim")]
-  elif listed_: below = [("How much of each limit is used. A press shows by whom.", "dim")]
+  elif listed_: below = [("How much of each limit is used. Click to see by whom.", "dim")]
   elif one: below = [(f"{one[2]:.0%} used, resets {clock(one[3])}. furb spent {money(covered) or 'nothing'} there since {clock(one[4])}, at list price.", "dim")]
   else:
     if covered or pays: title.append((f"  {money(pays)} to pay" if pays else "  nothing to pay", "bold"))
     said = f"{money(covered)} covered by subscriptions, at list price" if covered else ""
     if said and sum(len(p[0]) for p in title) + len(said) + 21 <= inside(): title.append((f"   {said}", "dim"))
     elif said: below.append((f"{said}. ", "dim"))
-    if unknown: below.append((f"{many(unknown, 'reply').replace('replys', 'replies')} told no price.", "dim"))
+    if unknown: below.append((f"No price is known for {many(unknown, 'reply').replace('replys', 'replies')}.", "dim"))
   return [told_(*title, right=["  ", *span] if span else None, cut=True)] + [told_(*below)] * bool(below) + missing(got)
 
 def missing(got):
@@ -145,7 +145,7 @@ def view_(room):
   if "why" in got:
     again(10)
     why = got["why"].rpartition("failed: ")[2]
-    return column(paged(column(told_(("Spending", "bold")), "", told_((f"Nothing could be counted: {why}", "")), told_(("Tries again every 10 seconds.", "dim")))), middle(""))
+    return column(paged(column(told_(("Spending", "bold")), "", told_((f"The costs could not be read: {why}", "")), told_(("furb tries again every 10 seconds.", "dim")))), middle(""))
   again(60)
   if own.by not in ways() and ways(): own.by = ways()[0]
   heads, rows = listed(got)
@@ -165,24 +165,24 @@ def view_(room):
 def spin_(): again(0.12); return "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"[int(me.now * 8) % 10]
 
 def empty():
-  if own.by == "wish": return f"Nothing that people asked for here was finished {'in these seven days' if own.week else 'today yet. t shows the last seven days'}. /wishes shows what is open."
-  if own.by == "limit" or own.only and own.only[0][0] == "limit": return "No account told a limit yet that is open now. It comes with an answer of a subscription."
-  return "No model answered in these seven days." if own.week else "No model answered today yet. t shows the last seven days."
+  if own.by == "wish": return f"No wish was finished {'in the last 7 days' if own.week else 'today yet. Press t for the last 7 days'}. /wishes shows what is open."
+  if own.by == "limit" or own.only and own.only[0][0] == "limit": return "No limit is known yet. Limits show after the first reply of a subscription."
+  return "No model replied in the last 7 days." if own.week else "No model has replied yet today. Press t for the last 7 days."
 
 @wrap("input")
 def waits_(box):
   """What he began to write stays, and the view says so."""
   if panel not in dialogs: return box
   said = state("draft").text
-  return text(("your message waits  ", "faint"), (short(said), "dim"), lead="  ", cut=True) if said else None
+  return text(("your draft  ", "faint"), (short(said), "dim"), lead="  ", cut=True) if said else None
 
 @wrap("foot")
 def keys(foot):
   if panel not in dialogs or me.tip: return foot
   got, into = told(), deeper()
-  if got is None or "why" in got: return hints(last=[("esc", "closes", "esc")])
+  if got is None or "why" in got: return hints(last=[("esc", "close", "esc")])
   there = bool(listed(got)[1])
-  return hints(*[("↑ ↓", "choose", "")] * there, *[("enter", "shows who" if own.by == "limit" else f"shows its {BY.get(into, '').lower()}", "enter")] * (there and into is not None), *[("← →", "by what", "right")] * (len(ways()) > 1), *[("t", "today" if own.week else "7 days", "type t")] * (own.by != "limit" and "limit" not in {by for by, _ in own.only}), last=[("esc", "back" if own.only else "closes", "esc")])
+  return hints(*[("↑ ↓", "choose", "")] * there, *[("enter", "show who" if own.by == "limit" else f"show its {BY.get(into, '').lower()}", "enter")] * (there and into is not None), *[("← →", "by what", "right")] * (len(ways()) > 1), *[("t", "today" if own.week else "7 days", "type t")] * (own.by != "limit" and "limit" not in {by for by, _ in own.only}), last=[("esc", "back" if own.only else "close", "esc")])
 
 def goes(by): own.by, own.on, own.first = by, None, 0
 def panel(key, *x):
@@ -216,9 +216,9 @@ def turns(rows): panel("wheelup" if rows < 0 else "wheeldown")
 def tells(name):
   if own.by == "wish": return [(next((" ".join(one[1].split()) for one in (told() or {}).get("wishes", []) if one[0] == name), name), "dim")]
   into = deeper()
-  return [(" ".join(name.split("\t")[::-1]) if own.by == "agent" else name.replace("\t", " ") if own.by in ("session", "model", "account") else "", "dim"), *[("   press shows " + ("who used it" if own.by == "limit" else f"its {BY.get(into, '').lower()}"), "faint")] * (into is not None)]
+  return [(" ".join(name.split("\t")[::-1]) if own.by == "agent" else name.replace("\t", " ") if own.by in ("session", "model", "account") else "", "dim"), *[("   click to see " + ("who used it" if own.by == "limit" else f"its {BY.get(into, '').lower()}"), "faint")] * (into is not None)]
 @tip("costing")
-def _(what): return [({"today": "since midnight", "week": "today and the six days before"}.get(what, f"by {what}"), "faint")]
+def _(what): return [({"today": "since midnight", "week": "today and the 6 days before"}.get(what, f"by {what}"), "faint")]
 
 @command
 def spending(by="agent", days=1):
@@ -230,7 +230,7 @@ def spending(by="agent", days=1):
 @click("spending")
 def _(_): dialogs.remove(panel) if panel in dialogs else spending()
 @tip("spending")
-def _(_): return [("at list price", "dim"), ("   press closes the view" if panel in dialogs else "   press shows today and the week, by agent and account", "faint")]
+def _(_): return [("at list price", "dim"), ("   click to close" if panel in dialogs else "   click for today and the last 7 days, by agent and account", "faint")]
 
 def door(node):
   """The same node, where a press on a price opens this."""

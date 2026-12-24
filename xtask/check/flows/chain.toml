@@ -14,6 +14,6 @@ steps = [
   "size=160x40",
   "keys=how many<enter>",
   "until=bob +echo begun",
-  "until=ann +waits for bob",
-  "until=main +waits for .*bob",
+  "until=ann +waiting for bob",
+  "until=main +waiting for .*bob",
 ]

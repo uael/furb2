@@ -26,7 +26,7 @@ def signs():
 def failed(a):
   """Why a sign-in that ended brought nobody in."""
   if a.end is None: return ""
-  if a.error or not a.value: return a.error or "it was stopped"
+  if a.error or not a.value: return a.error or "it was cancelled"
   return a.value[1].strip().split("\n")[-1] if a.value[0] else ""
 
 def accounts():
@@ -44,22 +44,22 @@ def accounts():
     full = [ends for kind, (share, ends) in windows.items() if kind in SPANS and share >= 0.995 and not given("credits")]
     mine, why = [at for of, at in shut.items() if of in ("all", model)], known.get("why") or ""
     a = types.SimpleNamespace(name=name, windows=windows, resets=known.get("resets") or 0, org=re.sub(r"^(\S+), \1's Organization$", r"\1", who.get("org") or ""), state="", why="", free=not (full or mine or who.get("out")), opens=max(full or mine or [0]))
-    if who.get("out"): a.state, a.why = "signed out", "enter signs you in, on a page of your browser" if "say /sign_in" in who["out"] else who["out"]
+    if who.get("out"): a.state, a.why = "signed out", "enter to sign in, in your browser" if "say /sign_in" in who["out"] else who["out"]
     elif "all" in shut and why.startswith("shut by Claude"): a.state, a.why, a.opens = "shut by Claude", why.partition(": ")[2], 0  # no time opens it
-    elif full: a.state = f"full until {hour(a.opens)}"  # it is tried before that, but this is when it opens
-    elif shut: a.state = "full" + (" for " + " and ".join(shut)) * ("all" not in shut) + (f" until {told[1]}" if (told := re.match("at its limit until (.*)", why)) else f", tried again {hour(max(shut.values()))}"); a.why = "" if told else why.partition(": ")[2]
+    elif full: a.state = f"limit reached, resets {hour(a.opens)}"  # it is tried before that, but this is when it opens
+    elif shut: a.state = "full" + (" for " + " and ".join(shut)) * ("all" not in shut) + (f" until {told[1]}" if (told := re.match("at its limit until (.*)", why)) else f", next try {hour(max(shut.values()))}"); a.why = "" if told else why.partition(": ")[2]
     a.spare = freed(said.get(name, {}))
     a.lost = min(a.resets, a.spare) if a.spare > me.now else a.resets  # when what it still holds is lost, as lost_at() of accounts.py has it
     a.sign = signed.get(name)
     if a.sign and a.sign.end is None: a.state, a.why = "signing in", ""
-    elif a.sign and (no := failed(a.sign)) and not a.free: a.why = f"It did not sign in: {no}"
+    elif a.sign and (no := failed(a.sign)) and not a.free: a.why = f"Sign-in failed: {no}"
     return a
   signed = signs()
   said = {each.get("name") or f"account {n}": each for n, each in enumerate(given("accounts", [{"name": "login"}]), 1)}
   those = [*map(one, said)]
   known = {a.name for a in those}
   added = [one(name) for name, a in signed.items() if name not in known and (a.end is None or failed(a))]  # it stands among the others once he is signed in
-  for a in added: a.free, a.why, a.state = False, f"It did not sign in: {failed(a.sign)}" if a.sign.end else "", "signing in" if a.sign.end is None else "not signed in"
+  for a in added: a.free, a.why, a.state = False, f"Sign-in failed: {failed(a.sign)}" if a.sign.end else "", "signing in" if a.sign.end is None else "not signed in"
   return (those if given("order") == "list" else sorted(those, key=lambda a: a.lost)) + added
 
 @wrap("counts")
@@ -85,14 +85,14 @@ def shares(below, wide):
   return [*(below or []), *made]
 
 def serves(those):
-  """Who gave the last answer to the agent on the page, and who gives the next: with an order of his own the first that is free, else the same one as long as it can."""
+  """Who last used to the agent on the page, and who gives the next: with an order of his own the first that is free, else the same one as long as it can."""
   last = re.sub(r" \(.*\)$", "", agents.get(view.agent, {}).get("who") or "")
   last, free = next((a for a in those if called(a.name) == called(last)), None), [a for a in those if a.free]
   return last, last if last in free and given("order") != "list" else next(iter(free), None)
 
 def rows_of(a, n, on, wide, last, after):
   """An account: its name and what it does now, a bar for each limit, and why it does not answer."""
-  now = [("answers now" if a is last else "answers next", "accent")] if a is after else [("gave the last answer", "dim")] if a is last else []
+  now = [("in use" if a is last else "next", "accent")] if a is after else [("last used", "dim")] if a is last else []
   runs = a.sign and a.sign.end is None
   state = [(a.state, "accent" if runs else "bad" if not a.free else "warn")] if a.state else []
   names = {kind: kind.replace("five_hour", "5 h").replace("seven_day", "week").replace("_", " ") for kind in a.windows}
@@ -101,36 +101,36 @@ def rows_of(a, n, on, wide, last, after):
   o, soft = dict(on=f"account {a.name}", fill="mark" if on else "", rest=" "), "dim" if on else "faint"  # the lit ground takes from each ink
   def limit(kind, share, ends):
     full = min(bar, max(share > 0, round(bar * share)))
-    return text((f"{names[kind]:<{most}}  ", "dim"), ("━" * full, ink(share)), ("━" * (bar - full), "line"), (f" {share:>4.0%} used", ink(share)), (f"  resets {hour(ends)}" if ends > me.now else "  is whole again", soft), lead="     ", cut=True, **o)
+    return text((f"{names[kind]:<{most}}  ", "dim"), ("━" * full, ink(share)), ("━" * (bar - full), "line"), (f" {share:>4.0%} used", ink(share)), (f"  resets {hour(ends)}" if ends > me.now else "  has reset", soft), lead="     ", cut=True, **o)
   return [text((called(a.name), "bold"), *[(f"  {a.org}", soft)] * bool(a.org), lead=(f"{n:>3}  ", soft), right=["  ", *state, "   " * bool(state and now), *now, "  "], cut=True, **o),
     *(asks_him(a, o) if runs else []),
     *[limit(kind, *known) for kind, known in a.windows.items()],
-    *[text((f"A free reset until {time.strftime('%a %d %b', time.localtime(a.spare - 1 + me.offset))}", "warn" if a.spare < me.now + 3 * 86400 else "dim"), lead="     ", cut=True, **o)] * (a.spare > me.now),
+    *[text((f"One free reset, to use before {time.strftime('%a %d %b', time.localtime(a.spare - 1 + me.offset))}", "warn" if a.spare < me.now + 3 * 86400 else "dim"), lead="     ", cut=True, **o)] * (a.spare > me.now),
     *[text((a.why, "dim"), lead="     ", most=3, **o)] * bool(a.why),
-    *[text(("Its limits come with its first answer.", soft), lead="     ", cut=True, **o)] * (not a.windows and not a.why and not runs)]
+    *[text(("Its limits show after its first reply.", soft), lead="     ", cut=True, **o)] * (not a.windows and not a.why and not runs)]
 
 def asks_him(a, o):
   """What a sign-in waits for, with the page once more and a place for its code."""
   wrote = live[a.sign.agent, a.sign.name].text if (a.sign.agent, a.sign.name) in live else ""
   page = next((row for row in wrote.split("\n") if row.startswith("https://")), "")
   if not page: return [text(("Claude Code opens your browser", "dim"), lead="     ", cut=True, **o)]
-  return [text(("Sign in on the page that your browser shows.", ""), lead="     ", cut=True, **o),
-    text(("open the page again", "accent", f"link {page}"), "   ", ("write the code that it shows", "accent", f"code {a.name}"), lead="     ", cut=True, **o)]
+  return [text(("Sign in on the page that opens in your browser.", ""), lead="     ", cut=True, **o),
+    text(("open the page again", "accent", f"link {page}"), "   ", ("enter the code from the page", "accent", f"code {a.name}"), lead="     ", cut=True, **o)]
 
 @wrap("room")
 def listed(room):
-  """/account: who answers now and next, and how much of each limit is used."""
+  """/account: who in use and next, and how much of each limit is used."""
   if panel not in dialogs: return room
   again(10)  # what other sessions use moves the limits too
   those = accounts()
   (last, after), names = serves(those), [*(a.name for a in those), "+"]
   here = names.index(own.on) if own.on in names else 0
   every = [rows_of(a, n + 1, n == here, me.width, last, after) for n, a in enumerate(those)]
-  every += [[text(("Add an account", "dim"), ("  you sign in on a page of your browser" if me.width >= 70 else "  on a page of your browser", "faint"), lead="  +  ", cut=True, rest=" ", on="account +", fill="mark" if own.on == "+" else "")]]
+  every += [[text(("Add an account", "dim"), ("  opens a page in your browser" if me.width >= 70 else "  in your browser", "faint"), lead="  +  ", cut=True, rest=" ", on="account +", fill="mark" if own.on == "+" else "")]]
   shut = after is None and min((a for a in those if a.opens), key=lambda a: a.opens, default=None)
-  how = "the first free one answers" if given("order") == "list" else "the one that ends first answers"
+  how = "furb uses the first one that is free" if given("order") == "list" else "furb uses the one that resets first"
   head = [text(("Accounts  ", "bold"), (str(len(those)), "dim"), right=(how, "faint") if me.width >= 70 else (), cut=True)]
-  if after is None: head += [text((f"{called(shut.name)} opens first, {hour(shut.opens)}. " + (f"{given('fallback')} answers until then." if given("fallback") else "The work goes on by itself then.") if shut else "None can answer before you sign in.", "warn"))]
+  if after is None: head += [text((f"{called(shut.name)} resets first, {hour(shut.opens)}. " + (f"{given('fallback')} is used until then." if given("fallback") else "Then the work continues by itself.") if shut else "Sign in to use them.", "warn"))]
   high = max(4, me.height - 8 - len(head))  # what the top, the head, the foot and the least of middle("") leave
   gap = sum(map(len, every)) + len(every) <= high
   size = [len(rows) + gap for rows in every]
@@ -148,18 +148,18 @@ def waits(box):
   """What he began to write stays, and the list says so."""
   if panel not in dialogs: return box
   said = state("draft").text
-  return text(("your message waits  ", "faint"), (short(said), "dim"), lead="  ", cut=True) if said else None
+  return text(("your draft  ", "faint"), (short(said), "dim"), lead="  ", cut=True) if said else None
 
 @wrap("foot")
 def keys(foot):
   if panel not in dialogs or me.tip: return foot
-  return hints(("↑ ↓", "choose", ""), ("enter", does_to(own.on), "enter"), ("esc", "closes", "esc"))
+  return hints(("↑ ↓", "choose", ""), ("enter", does_to(own.on), "enter"), ("esc", "close", "esc"))
 
 def does_to(name):
   """What enter does to a row, in the words of the foot."""
   those = {a.name: a for a in accounts()}
   a = None if name == "+" else those.get(name) or next(iter(those.values()), None)  # with none chosen the first one is lit
-  return "adds one" if not a else "writes the code" if a.sign and a.sign.end is None else "signs in" if a.state in ("signed out", "not signed in") else "puts it first"
+  return "add an account" if not a else "enter the code" if a.sign and a.sign.end is None else "sign in" if a.state in ("signed out", "not signed in") else "use it first"
 
 def panel(key, *x):
   """The keys while the list is open."""
@@ -175,32 +175,32 @@ def puts(name):
   own.on = name
   if name == "+": return adds()
   does = does_to(name)
-  if does == "writes the code": return codes(name)
-  if does == "signs in": return send(command=f"/sign_in {name}", to=view.agent)
+  if does == "enter the code": return codes(name)
+  if does == "sign in": return send(command=f"/sign_in {name}", to=view.agent)
   send(command=f"/account {name}", to=view.agent)
-  notice(f"{called(name)} goes first, and the next answer tries it")
+  notice(f"{called(name)} is used first from the next reply on")
 
 async def adds():
-  name = await ask("What do you call the account?")
+  name = await ask("Name this account")
   if not (name := "-".join((name or "").split())): return
   own.on = name
-  if any(a.name == name for a in accounts()): return notice(f"{name} is in the list already")
+  if any(a.name == name for a in accounts()): return notice(f"{name} is already in the list")
   send(command=f"/sign_in {name}", to=view.agent)
 
 @click("code")
 async def codes(name):
   """The page shows a code when it cannot reach the machine where furb runs."""
-  code = await ask("Which code does the page show?", hint="only when the page shows one. Else it goes on by itself")
+  code = await ask("Enter the code that the page shows", hint="only if the page shows one. Otherwise it continues by itself")
   if code and (a := signs().get(name)): send(command=f"/sign_in code={code.strip()}", to=a.agent)
 @tip("code")
-def codes_tip(_): return [("a press takes the code of the page, when it shows one", "faint")]
+def codes_tip(_): return [("click to enter the code, if the page shows one", "faint")]
 
 @wheel("account")
 def turns(rows): panel("wheelup" if rows < 0 else "wheeldown")
 @tip("account")
-def tells(name): return [({"adds one": "a press adds an account", "puts it first": f"a press puts {called(name)} first, and the next answer tries it"}.get(does := does_to(name), f"a press {does}"), "faint")]
+def tells(name): return [({"add an account": "click to add an account", "use it first": f"click to use {called(name)} first from the next reply on"}.get(does := does_to(name), f"click to {does}"), "faint")]
 @tip("accounts")
-def door(_): return [("how much of each limit is used", "dim"), ("   a press shows each account", "faint")]
+def door(_): return [("how much of each limit is used", "dim"), ("   click to see each account", "faint")]
 @click("accounts")
 def _(_): account()
 
@@ -208,7 +208,7 @@ def _(_): account()
 def fails(line, said):
   """The list shows what a command changed, so only what went wrong is said beside it."""
   if panel in dialogs and line.startswith("/sign_in") and " is not signed in: " not in said: notice(said, "dim" if " is signed in" in said or "looks at" in said else "bad", 3 if "looks at" in said else 20)
-  if panel in dialogs and line.startswith("/account ") and " goes first now." not in said: notice(said, "bad", 20)
+  if panel in dialogs and line.startswith("/account ") and " is used first now." not in said: notice(said, "bad", 20)
 
 @command
 def account(name="", token="", free=""):
@@ -218,7 +218,7 @@ def account(name="", token="", free=""):
 
 @command
 def sign_in(name="", code=""):
-  """Sign in to an account of Claude on a page of your browser, or add one by a new name."""
+  """Sign in to an account of Claude in your browser, or add one by a new name."""
   if not code and panel not in dialogs: dialogs.append(panel); own.on, own.first = name or "login", 0
   send(command=f"/sign_in {name}".strip() + f" code={code}" * bool(code), to=view.agent)
 known_as("sign_in", "login", "connect")
@@ -240,7 +240,7 @@ def moved(below, i):
     if before: payers[i.key] = paid(before)[0]
     else: unmet[i.key] = len(calls)  # it can still come, once more of the past is read
   if not name or name == payers.get(i.key) or not why and i.key not in payers: return below
-  return column("", text((f"{name} answers from here on: {why or 'it comes first of the accounts that are free'}", "dim"), lead=("⇄ ", "faint"), most=3), below)
+  return column("", text((f"{name} is used from now on: {why or 'it is the first account that is free'}", "dim"), lead=("⇄ ", "faint"), most=3), below)
 
 @complete("account")
-def _(_): return [[a.name, a.state or "answers"] for a in accounts()]
+def _(_): return [[a.name, a.state or "available"] for a in accounts()]

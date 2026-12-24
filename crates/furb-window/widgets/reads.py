@@ -183,7 +183,7 @@ def _(at):
 @click("to_talk")
 def _(_): to_talk()
 @tip("to_talk")
-def _(_): return [("back to the talk", "dim"), ("   esc", "faint")]
+def _(_): return [("back to the conversation", "dim"), ("   esc", "faint")]
 
 NOT_KEPT = "furb keeps this text only for the current context"
 
@@ -202,14 +202,14 @@ def _(below):
   name = those[0].title if r["at"] is not None and len(those) == 1 else r["kind"] or "Everything"
   when = next((f"  before {clock(at)}" for row, at, _ in pasts() if row - 1 == r["upto"]), "") if r["upto"] else ""
   if me.width < 100: told = [(f"  {thousands(sum(p.tokens for p in those))}", "dim")] * bool(those)
-  return text((name, "bold"), (f" of {view.agent}" * (me.width >= 100), "dim"), (when, "dim"), *told, lead=[("← ", "dim", "to_talk"), *[("→ ", "dim", "key alt+right")] * bool(trail.next), ("the talk   ", "dim", "to_talk")], right=below[1].get("right", []) if below and below[0] == "t" else [], cut=True)
+  return text((name, "bold"), (f" of {view.agent}" * (me.width >= 100), "dim"), (when, "dim"), *told, lead=[("← ", "dim", "to_talk"), *[("→ ", "dim", "key alt+right")] * bool(trail.next), ("back to the conversation   ", "dim", "to_talk")], right=below[1].get("right", []) if below and below[0] == "t" else [], cut=True)
 
 @wrap("foot")
 def _(below):
   if not view.read or me.tip or draft.text or now.seek is not None or now.form or now.quit > me.now or now.halt > me.now or turned() or dialogs: return below
   ways = [row - 1 for row, *_ in pasts()] + [0]
   at = ways.index(view.read["upto"]) if view.read["upto"] in ways else 0
-  return hints(("esc", "back to the talk", "esc"), *[("left", "earlier context", "left")] * (at > 0), *[("right", "later context", "right")] * (at < len(ways) - 1), ("pageup", "further up", "pageup"), ("pagedown", "further down", "pagedown"), ("ctrl+f", "find", "ctrl+f"))
+  return hints(("esc", "back to the conversation", "esc"), *[("left", "earlier context", "left")] * (at > 0), *[("right", "later context", "right")] * (at < len(ways) - 1), ("pageup", "further up", "pageup"), ("pagedown", "further down", "pagedown"), ("ctrl+f", "find", "ctrl+f"))
 
 @key("esc")
 def _():

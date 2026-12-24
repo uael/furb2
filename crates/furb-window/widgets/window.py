@@ -106,7 +106,7 @@ def hints(*those, right=None, last=(), on="key", left=None):
   """The keys that do something now, as many of them as the row holds, with room for the last ones. Each is a button too. left stands before them, and its first piece takes the column of the signs."""
   size = lambda one: len(keyed(one[0])) + len(one[1]) + 4
   shown, used = [], sum(len(p[0]) for p in pieces(right or [])) + sum(len(p[0]) for p in left or []) + 3 * bool(left) + 2 + 2 * edge() + sum(map(size, last))
-  fit = [one for one in those if (used := used + size(one)) <= me.width]
+  fit = [one for one in those if (used := used + size(one)) - 3 * (not right) <= me.width]  # the blanks after the last one need no place
   for key_, what, does in (*fit, *last):
     shown.append(text((keyed(key_), ""), (f" {what}" + "   ", "dim"), on=f"{on} {does}" if does else ""))
   return row(text(*left, "   ") if left else text("  "), *shown, *([text("", grow=True), text(*pieces(right), w=sum(len(p[0]) for p in pieces(right)), cut=True)] if right else [text("")]))
@@ -291,7 +291,7 @@ def load(name, code, at=None):
   except BaseException as why:
     made[:] = before
     if name == "furb": me.fails = fault(why)
-    return notice(f"window.py of {name} does not run, so the one before stays: {fault(why)}", "bad")
+    return notice(f"window.py of {name} has an error, so the previous version stays: {fault(why)}", "bad")
   finally: loading = "furb"; blame("")
   ranks[name] = ranks.get(name, len(ranks)) if at is None else at
   made[:] = sorted([m for m in before if m[0] != name] + made, key=lambda m: ranks.get(m[0], 0))
@@ -428,7 +428,7 @@ def order(line):
   name = window_command(name) or name
   if name not in known:
     near = difflib.get_close_matches(name, [*known, *theirs], 1)
-    notice(f"no command is named /{name}" + (f", but /{same()} does it" if (same := sorts("as").get(name)) and same() in known | {one["name"]: one for one in given} else f", but /{near[0]} is" if near else ": / alone lists them"), "bad")
+    notice(f"unknown command /{name}" + (f". /{same()} does it" if (same := sorts("as").get(name)) and same() in known | {one["name"]: one for one in given} else f". Did you mean /{near[0]}?" if near else ". Type / to see all commands"), "bad")
     return False
   got, named = words(known[name], rest)
   call(f"/{name}", known[name], *got, **named) if not named else call(f"/{name}", lambda: known[name](*got, **named))
@@ -596,7 +596,7 @@ def lives(now):
   for name in agents.keys() - those.keys(): ends(name)
   for name, one in those.items(): agents.setdefault(name, State()).update({k: one[k] for k in ("model", "used", "window", "who", "usd", "plan") if k in one})
   me.known = True
-  if me.anew and me.opened and me.opened not in those: do("quit", f"no agent {me.opened} lives in this session. These live: {', '.join(sorted(those))}")
+  if me.anew and me.opened and me.opened not in those: do("quit", f"there is no agent {me.opened} in this session. Agents here: {', '.join(sorted(those))}")
   me.anew = False
   stands_whole()
 
@@ -693,7 +693,7 @@ def ending(wrote, most=400):
   """The last rows of what a command wrote, which is all that is ever shown: a widget reads them at each frame, and the whole can be millions of letters."""
   if len(wrote) < 20000: return wrote
   end = wrote[-200 * most:].split("\n")[-most:]
-  return f"… {wrote.count(chr(10)) - len(end) + 1} rows above, which the log holds\n" + "\n".join(end)
+  return f"… {wrote.count(chr(10)) - len(end) + 1} earlier rows, kept in the log\n" + "\n".join(end)
 
 def over(agent, id, at, value=None, error=None):
   """A call ended. One that is older than what is here is kept for the day that it comes."""
@@ -877,7 +877,7 @@ def look(**what):
   """What the session sees and no log holds: paths="word", files=[patterns] with most=n, or models=True. Until it answers, this gives what was last seen of that kind, and then the window draws again.
   look(kit="git", said={...}) starts look.py of that kit where the session is, with said as JSON on its stdin, and gives the JSON that it prints: None at first, and {"why": ...} when it has none."""
   key, kind, kit = json.dumps(what), next(iter(what)), "kit" in what
-  if kit and me.may != "command": return {"why": f"you may {me.may} here, and not command"}
+  if kit and me.may != "command": return {"why": f"you can {me.may} here, but not run commands"}
   if kit and key not in seen:  # one that no frame asked for in the last minute goes, since each can hold 1 MB
     for old in [k for k, one in seen.items() if "asked" in one and me.now - one["asked"] > 60]: del seen[old]
   one = seen.setdefault(key, {"at": 0, "got": None if kit else [] if kind == "files" else seen.get(kind, [])})
@@ -935,7 +935,7 @@ def line(said):
     case {"flow": [agent, name, text]}: live.setdefault((agent, name), Flow()).add(name, text)
 
 
-REFUSED = "furb refused it: "
+REFUSED = "not done: "
 def send(**said):
   """Say an event in the name of this person. It stands in the state until the log holds it, so neither a lost link nor a kill loses it."""
   said = show("says", said) or said
@@ -1018,7 +1018,7 @@ def receive(kind, *x):
       call(f"a program of {one.kit}", one.heard, None)
     case ["newer"]:
       those = sorted({one.kit for one in helpers.values() if one.busy})
-      notice("a newer furb takes over as soon as " + (" and ".join(those) + " is done" if those else "nothing is open or marked here"), stay=2)
+      notice("furb updates itself when " + (" and ".join(those) + " is done" if those else "nothing is selected here"), stay=2)
     case ["paper", color]: me.paper = color
     case ["focused", value]: me.focused = bool(value); looks.away = not value
     case ["note", said]: notice(said, "bad", 30)
@@ -1093,7 +1093,7 @@ def drawn():
   wide = me.wide - (side[1]["w"] if side and side[0] != "o" else 0)
   if wide != me.width: me.width = wide; me.laid.clear(); heights[:] = [-1] * len(heights)
   me.beside = wide < me.wide
-  tree = show("screen") or text("no widget shows a screen")
+  tree = show("screen") or text("no widget draws the screen")
   if painted: forgets()
   if side: tree = row([tree[0], {**tree[1], "grow": True}, *tree[2:]], side)
   if (theme := show("theme")) != me.theme:

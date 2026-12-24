@@ -317,15 +317,15 @@ def promises(w):
     kit.mkdir(parents=True)
     (kit / "window.py").write_text(code); (kit / "kit.toml").write_text(f'about = "{name}"\ndefault = true\n')
   w.until("WENT")
-  w.type("\x07"); w.until("goes as soon as the last words are in"); w.type("\x1b[103;5:3u")  # the key goes up again, which ends no promise
+  w.type("\x07"); w.until("will be sent after your last words"); w.type("\x1b[103;5:3u")  # the key goes up again, which ends no promise
   w.until(r"WENT \[True False\]"); w.until("WITH NO KEY False")
-  assert "goes as soon" not in w.text(), w.text()
-  w.type("\x0c"); w.until("goes as soon as the last words are in")
+  assert "will be sent" not in w.text(), w.text()
+  w.type("\x0c"); w.until("will be sent after your last words")
   w.type("\x19"); w.until("THE OTHER False")  # his next key ended it too
-  assert "goes as soon" not in w.text(), w.text()
+  assert "will be sent" not in w.text(), w.text()
   w.type("\x07"); w.type("x"); w.until(r"WENT \[True False\]\[False False\]")
-  w.type("\x0c"); w.until("goes as soon"); w.rest(10.5)
-  assert "goes as soon" not in w.text(), w.text()
+  w.type("\x0c"); w.until("will be sent"); w.rest(10.5)
+  assert "will be sent" not in w.text(), w.text()
   assert w.said() == ["soon"], w.said()
 
 def keys(w):
@@ -451,10 +451,10 @@ def sizes(w):
 def effort(w):
   """/effort offers what the model takes, the top row shows the one that was taken, and a press on it offers them again."""
   w.until("to main +script")
-  w.type("/effort "); w.until("low"); w.until("high"); w.until("default +script decides, as it does now")
+  w.type("/effort "); w.until("low"); w.until("high"); w.until("default +chosen by script, in use")
   w.type("high\r"); w.until("to main +script +high")
   w.rest(); w.press(*w.find("(?<=script  )high"))
-  w.until("┃ /effort"); w.until("high +it thinks so now"); w.until("default +script decides")
+  w.until("┃ /effort"); w.until("high +in use"); w.until("default +chosen by script")
   w.type("huge\r"); w.until("script takes no effort huge. It takes low, high, or default")
   w.type("\x15/effort default\r"); w.until(r"to main +script(?! +high)")
 
@@ -472,26 +472,26 @@ def versions(w):
   """The list of models says which version a name stands for and how much it reads, a pattern opens to its models as he types, and the room says once when a name stands for another version."""
   w.until("to main +script"); w.type("/model "); w.until("script +script-1-0, 1M context +in use")
   w.type("local"); w.until("local/qwen3:8b +33k context.*Ollama on this machine")  # a few stand there by themselves, with no row for the pattern
-  w.type("\x15/model shut"); w.until("shut/ +not ready +enter runs /mended +no key"); w.type("\r"); w.until("the way to a key is open"); assert "/model" not in w.text(), "a model that cannot answer is taken"
+  w.type("\x15/model shut"); w.until("shut/ +not ready +enter to run /mended +no key"); w.type("\r"); w.until("the way to a key is open"); assert "/model" not in w.text(), "a model that cannot answer is taken"
   w.type("/model many"); w.until("many/ +240 models"); w.type("/son"); w.until("many/maker0/sonnet-0 +200k context"); w.until("1 of 120")
   assert "coder" not in w.text(), "a model that does not fit is offered"
-  w.type("\x15go\r"); w.until("heard one"); assert "from here on" not in w.text(), "the first version is told as a change"
-  w.type("/model many/maker0/sonnet-0\r"); w.until("to main +many/maker0/sonnet-0"); w.type("go\r"); w.until("heard two"); assert "from here on" not in w.text(), "another model is told as another version"
+  w.type("\x15go\r"); w.until("heard one"); assert "is now script" not in w.text(), "the first version is told as a change"
+  w.type("/model many/maker0/sonnet-0\r"); w.until("to main +many/maker0/sonnet-0"); w.type("go\r"); w.until("heard two"); assert "is now script" not in w.text(), "another model is told as another version"
   w.type("/model script\r"); w.until("to main +script")
-  w.type("go\r"); w.until("script is script-2-0 from here on, and was script-1-0"); w.until("heard three")
-  w.type("go\r"); w.until("heard four"); assert w.text().count("from here on") == 1, "it is told at each answer"
+  w.type("go\r"); w.until("script is now script-2-0. It was script-1-0"); w.until("heard three")
+  w.type("go\r"); w.until("heard four"); assert w.text().count("is now script") == 1, "it is told at each answer"
 
 def asks(w):
   """What he types never answers a question to which he did not turn, with an empty input or a draft. Tab turns the input to it."""
   w.until("to main +script")
   w.type("Go\r")
-  w.until("tab or a press answers it")
-  w.type("1"); w.until("┃ 1"); w.rest(0.3); assert "tab or a press answers it" in w.text(), w.text()
+  w.until("tab or click to answer")
+  w.type("1"); w.until("┃ 1"); w.rest(0.3); assert "tab or click to answer" in w.text(), w.text()
   w.type("\x15\t"); w.until("or type its number")
   w.type("1\r")
   w.until("sleep 2")
   w.type("a draft")
-  w.until("tab or a press answers it[^›]*Which one")
+  w.until("tab or click to answer[^›]*Which one")
   w.type("s"); w.until("┃ a drafts")
   assert "answered main: blue" not in w.text(), w.text()
   w.type("\x15\t"); w.until("or type its number")
@@ -543,8 +543,8 @@ def signs(w):
   (w.room / ".agents/skills/knit/SKILL.md").write_text("---\nname: knit\ndescription: Use when you knit.\n---\n")
   w.until("to main +script")
   w.type("/"); w.until("/find +Find in this session")
-  w.type("sto"); w.until("┃ /sto"); w.type("p x\r"); w.until("nothing named x runs")
-  w.type("\x15/nope\r"); w.until("no command is named /nope"); w.until("┃ /nope")
+  w.type("sto"); w.until("┃ /sto"); w.type("p x\r"); w.until("nothing named x is running")
+  w.type("\x15/nope\r"); w.until("unknown command /nope"); w.until("┃ /nope")
   w.type("\x15$kn"); w.until("knit +Knit")
   w.type("\t"); w.until(r"┃ \$knit")
   w.type("\x15@some"); w.until("@some_file.txt"); w.type("\t"); w.until("┃ @some_file.txt")
@@ -663,7 +663,7 @@ def people(w):
     bob.type("\x15hello\r")
     w.until("bob +\\d"); w.until("heard"); bob.until("heard")
     assert w.said(1)[-1] == "@bob", w.said(1)
-    w.type("\x15/allow bob read\r"); bob.until("You read along here")
+    w.type("\x15/allow bob read\r"); bob.until("You can only read here")
     bob.type("more\r"); bob.until("you may read here, and not speak"); bob.until("┃ more")
     w.type("/allow bob nothing\r")
     print(f"    a right is gone after {bob.until('invitation to this session ended|nobody invited bob') * 1000:.0f} ms")
@@ -679,12 +679,12 @@ def palette(w):
   """ctrl+p finds all that he can do, by words in any order, goes on to what a command can be, and gives the draft back."""
   w.resize(130, 34)
   w.until("to main +script"); w.type("go\r"); w.until("All is said"); w.type("a draft")
-  w.type("\x10"); w.until("Find what to do"); w.until("Change the model +/model")
+  w.type("\x10"); w.until("Search commands, agents and settings"); w.until("Change the model +/model")
   w.type("session find"); w.until("Find in this session +/find"); w.type("\x15")
   w.type("zz9"); w.until("Find “zz9” in this session"); w.type("\x15")
-  w.type("model\r"); w.until("script +now"); w.type("\x1b"); w.until("Change the .*/model"); w.type("\x1b"); w.until("a draft"); w.until("Context")
+  w.type("model\r"); w.until("script +in use"); w.type("\x1b"); w.until("Change the .*/model"); w.type("\x1b"); w.until("a draft"); w.until("Context")
   w.type("\x10hide side\r"); w.until(r"(?s)\A(?!.*Context ▸).*a draft")
-  w.type("\x10"); w.until("Lately"); w.until("Show the side")
+  w.type("\x10"); w.until("Lately"); w.until("Show the sidebar")
 
 
 def side(w):
@@ -692,7 +692,7 @@ def side(w):
   w.resize(130, 34)
   w.until("to main +script")
   w.type("go\r"); w.until("review asks"); w.until("tests +sleep 66 .*\\ds"); w.until("docs +(now|\\d+[ms])")
-  w.until("main +waits for tests"); w.until("Agents +1 works"); w.rest(0.3)  # who only waits for another one, or for a person, does not work
+  w.until("main +waiting for tests"); w.until("Agents +1 working"); w.rest(0.3)  # who only waits for another one, or for a person, does not work
   rows = {name: next(n for n, line in enumerate(w.text().split("\n"), 1) if re.search(rf"^. ?. {name}\b", line[97:])) for name in ("main", "review", "tests", "docs")}
   assert [*rows.values()] == sorted(rows.values()), rows
   inks = {name: set() for name in rows}
@@ -710,16 +710,16 @@ def side(w):
   w.type("@docs\r"); w.until("← docs"); w.until("Write it")
   w.type("shorter\r"); w.until("heard shorter")
   w.type("\x1b"); w.until(r"\n    Three of them"); w.rest(0.3); assert "stopped" not in w.text(), w.text()
-  w.type("\x02"); w.until("4 agents"); w.rest(0.3); assert "1 works" not in w.text(), w.text()
-  w.resize(80, 30); w.rest(1); w.type("\x02"); w.until("Agents +1 works"); w.until("docs +(now|\\d+[ms])")
-  w.press(60, w.find("docs +(now|\\d+[ms])")[1]); w.until("← docs"); w.rest(0.3); assert "1 works" not in w.text(), w.text()
+  w.type("\x02"); w.until("4 agents"); w.rest(0.3); assert "1 working" not in w.text(), w.text()
+  w.resize(80, 30); w.rest(1); w.type("\x02"); w.until("Agents +1 working"); w.until("docs +(now|\\d+[ms])")
+  w.press(60, w.find("docs +(now|\\d+[ms])")[1]); w.until("← docs"); w.rest(0.3); assert "1 working" not in w.text(), w.text()
 
 def context(w):
   """The context stands beside the input and stays there while a press shows what fills it. A press on a kind shows its parts, and a narrow window has it in the top row."""
   w.resize(130, 34)
   w.until("to main +script"); w.type("go\r"); w.until("All is said"); w.until("Context ▸.*[\\d.]+[k%]")
   at = w.find("Context ▸")
-  assert at[0] > 95 and at[1] == w.find("┃ +Say what comes next")[1], at
+  assert at[0] > 95 and at[1] == w.find("┃ +Message main")[1], at
   w.press(*at); w.until("■ Engine +\\d"); w.until("■ Instructions +\\d"); w.rest(0.3)
   assert w.find("Context ▾") == at, w.text()
   w.press(*w.find("■ Engine")); w.until("The engine +\\d"); w.rest(0.3)
@@ -733,7 +733,7 @@ def settings(w):
   """A setting is changed in its place, the file holds it, and delete takes it back."""
   w.until("to main +script")
   w.type("/config\r")
-  w.until("Settings  type to find one")
+  w.until("Settings  type to filter")
   w.type("claude.quiet"); w.until("1 of 1\\b")
   w.type("\r"); w.rest(0.2); w.type("\x1545\r")
   w.until("quiet was 30 and is 45")
@@ -1062,11 +1062,11 @@ def agent(w):
   here, far = Window(w.base, words=["--agent", "writer"]), w.guest("bob", "--agent", "writer")
   for one in here, far:
     one.until("to writer +script")
-    assert "Say something to writer" in one.text(), f"a window opened on an agent shows another view:\n{one.text()}"
+    assert "Message writer" in one.text(), f"a window opened on an agent shows another view:\n{one.text()}"
   here.type("/more"); here.until("The words of one more window"); here.type("\r"); here.until("copied")
   words = json.loads(here.copied())
   assert words[-4:] == ["--in", w.session().name, "--agent", "writer"] and str(w.base / "furb") in words, words
-  named = Window(w.base, run=words); named.until("Say something to writer")
+  named = Window(w.base, run=words); named.until("Message writer")
   here.type("hello\r")
   for one in here, far, named: one.until("heard")
   assert [json.loads(line)[4] for line in w.rows("select said from entry where kind = 'message'", "writer")] == ["hello"], "a message did not go out once"

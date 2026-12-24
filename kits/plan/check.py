@@ -108,7 +108,7 @@ def talks_alone(w):
   w.type("make it\r"); w.until("\n    I would make it")
   assert not (w.base / "room/made").exists(), "a command ran though he wanted to talk alone"
   assert "Ran touch" not in w.text(), "a command that never began shows as one that ran"
-  w.type("\x10think and"); w.until("Only think and answer.* on .*⌃T"); w.type("\x1b"); w.until("Say what comes next")
+  w.type("\x10think and"); w.until("Only think and answer.* on .*⌃T"); w.type("\x1b"); w.until("Message main")
   w.rest(1.5); w.kill(); w.open(); w.until("to main +script.* plan")
   w.press(*w.find("(?<=   )plan")); w.until("to main +script(?!.* plan)")
   w.type("\x14"); w.until("to main +script.* plan"); w.type("\x14"); w.until("to main +script(?!.* plan)")

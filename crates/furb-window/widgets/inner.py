@@ -21,7 +21,7 @@ def opened(a, i=None): return folds.get(f"inner {a.agent} {a.name}") or i and no
 @widget("inner")
 def inner(a, whole=False):
   """What a row says of such a question, in pieces, and with whole=True what stands below it once it is open. A kit wraps it for its own."""
-  if not whole: return ["Asked itself  ", (short(re.split(r"(?<=[.?!:])\s", str(a.words[2]))[0], 120), "dim")]
+  if not whole: return ["Internal question  ", (short(re.split(r"(?<=[.?!:])\s", str(a.words[2]))[0], 120), "dim")]
   return column(text((str(a.words[2]), "dim"), most=12), "", markdown(told_value(a.value, 2000)) if a.value is not None else None)
 
 def asked_itself(a, i):
@@ -60,6 +60,6 @@ def _(which):
 @click("end")
 def _(which): halt([calls[tuple(which.split(" "))]])
 @tip("end")
-def _(_): return [("press stops it", "")]
+def _(_): return [("click to stop it", "")]
 @tip("inner")
-def _(which): return [("what furb asked this agent, not you", ""), ("   press folds it" if folds.get(f"inner {which}") else "   press shows it", "faint")]
+def _(which): return [("furb asked the agent this, not you", ""), ("   click to fold" if folds.get(f"inner {which}") else "   click to see it", "faint")]

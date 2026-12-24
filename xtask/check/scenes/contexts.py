@@ -9,7 +9,7 @@ PLANT = '@wrap("part")\ndef _(below, i): return text("")\n'
 
 def contexts(w):
   """A press on a part of the context opens it in the place of the talk, an earlier context opens too, and esc leads back to the talk with the draft whole."""
-  w.resize(140, 50); w.until("Say what"); w.type("go\r"); w.until("The sum is right now"); w.type("shrink\r"); w.until("It is short now"); w.type("half a draft")
+  w.resize(140, 50); w.until("Describe a task|Message main"); w.type("go\r"); w.until("The sum is right now"); w.type("shrink\r"); w.until("It is short now"); w.type("half a draft")
   w.press(*w.find("Context +▸")); w.until("(?s)Earlier contexts.*Everything.*Summary"); w.rest(0.5); w.press(*w.find("■ Instructions")); w.until("How to work in furb"); w.until("Your reply is one")
   assert "The sum is right now" not in w.text(), "the talk stands there still:\n" + w.text()
   w.type("\x1b"); w.until("The sum is right now"); assert "half a draft" in w.text(), "the draft is gone:\n" + w.text()

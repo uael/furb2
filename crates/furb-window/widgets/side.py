@@ -18,11 +18,11 @@ def stands(agent):
   if still := told_state(agent):  # what it began before runs on, and one step of it may think now
     if works: return 1, ("  ", ""), min(a.at for a in works), [*still[:3], ("  ", ""), *doing(agent)[0]]
     return 3, ("‖ ", "warn"), states(agent)[0][1], still
-  if works: did_last[agent] = me.now, min(open_ or [a.at for a in works]), doing(agent)[0] if any(a.agent == agent for a in going()) else [("works", "dim")]
+  if works: did_last[agent] = me.now, min(open_ or [a.at for a in works]), doing(agent)[0] if any(a.agent == agent for a in going()) else [("working", "dim")]
   if not (open_ or works or on): return 3, ("  ", ""), agents.get(agent, {}).get("at"), []
   if works or open_ and me.now - did_last.get(agent, (0,))[0] < 1: return 1, ("  ", ""), *did_last[agent][1:]
   names_ = [name for a in on for name in holds_up(a.words[0].lstrip("@"))] or [named(agent, name) for those in waits.get(agent, {}).values() for name in those]
-  return 2, ("  ", ""), min([a.at for a in on] or open_), [("waits for ", "dim"), ", ".join(dict.fromkeys(names_)) or "its turn"]
+  return 2, ("  ", ""), min([a.at for a in on] or open_), [("waiting for ", "dim"), ", ".join(dict.fromkeys(names_))] if names_ else [("waiting", "dim")]
 
 def ordered():
   """The agents with how each stands: main, then who needs a person, then who works, then who waits for something, then who rests, the last one to end first."""
@@ -35,7 +35,7 @@ def card(agent, how):
   on = agent == view.agent
   if rank < 3: again(1 - me.now % 1)
   time_ = "" if not at else since(me.now - at) if rank == 3 else seconds(int(me.now - at)) if me.now - at >= 1 else ""
-  if len(says) > 1 and says[0] == ("runs ", "dim"): says = says[1:]  # its sign says that it runs
+  if len(says) > 1 and says[0] == ("running ", "dim"): says = says[1:]  # its sign says that it runs
   if rank == 1:
     first_, *more_ = pieces(says); says = [*shine(first_[0]), *more_]
   called = short(agent, max(12, breadth() - 24)) if says else agent  # what it does or asks keeps its place beside a long name
@@ -104,7 +104,7 @@ def side():
   over.first = max(0, min(over.first, len(cards) - high))
   under = len(cards) - over.first - high
   busy = sum(how[0] == 1 for _, how in cards)
-  head = box(text(("Agents", "dim"), (f"  {busy} work" + "s" * (busy == 1) if busy else "", "faint"), right=("⌃B", "faint"), cut=True, on="key ctrl+b"), edge="none", pad=2)
+  head = box(text(("Agents", "dim"), (f"  {busy} working" if busy else "", "faint"), right=("⌃B", "faint"), cut=True, on="key ctrl+b"), edge="none", pad=2)
   list_ = [head, blank, *[show("card", *c) for c in cards[over.first:over.first + high]], text((f"↓ {under} more", "faint") if under else "", lead="    ")] if narrow or len(cards) > 1 else []
   if work_: list_ = [work_, *[blank] * bool(list_), *list_]
   left_ = me.height - len(list_) - (tall(work_) if work_ else 0) - sum(tall(n) + 1 for n in under_) - 5
@@ -137,6 +137,6 @@ def _(name):
 @tip("agent")
 def _(name):
   one = agents.get(name, {})
-  return [(one.get("model") or "no model", ""), (f"  read {one['used']:,} tokens for its last answer" if one.get("used") else "", "dim"), ("   press shows its work" if name != view.agent else "", "faint")]
+  return [(one.get("model") or "no model", ""), (f"  {one['used']:,} tokens in its context" if one.get("used") else "", "dim"), ("   click to open it" if name != view.agent else "", "faint")]
 @menu("agent")
-def _(name): return [["show its work", lambda: go(name)], ["write to it", lambda: (go(name), fill(""))], ["copy its name", lambda: copy(name)]] + [["stop what it does", lambda: halt([a for a in going() if a.agent == name])]] * any(a.agent == name for a in going())
+def _(name): return [["show its work", lambda: go(name)], ["write to it", lambda: (go(name), fill(""))], ["copy its name", lambda: copy(name)]] + [["stop it", lambda: halt([a for a in going() if a.agent == name])]] * any(a.agent == name for a in going())

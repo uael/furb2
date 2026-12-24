@@ -429,8 +429,8 @@ def begun_by(w):
   """The pointer on an agent of the list tells its model, and who began it when that is not main."""
   w.resize(160, 34); w.until("to main +script"); w.type("go\r")
   w.until(r"fixture +sleep .*\ds"); w.rest(0.5)
-  w.point(*w.find(r"fixture +sleep .*\ds")); w.until("script  begun by tests")
-  w.point(*w.find(r"tests +waits for .*\ds")); w.until("script .*press shows its work")
+  w.point(*w.find(r"fixture +sleep .*\ds")); w.until("script  started by tests")
+  w.point(*w.find(r"tests +waiting for .*\ds")); w.until("script .*click to open it")
   assert "by main" not in w.text(), w.text()
 
 WINDOWS = {"begun_by": ("""if me.name == "main": await ask(str, "Prove it", await start_agent("tests"))

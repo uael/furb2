@@ -32,9 +32,9 @@ def agents_by_work():
   for name in living():
     how, a = states(name), does.get(name)
     if how: rows.append((3, name, "paused") if any(one["state"] == "paused" for one, *_ in how) else (4, name, "cannot go on"))
-    elif a: rows.append((0, name, "works: " + short("".join(p if isinstance(p, str) else p[0] for p in label(a)), 60)))
-    elif waits.get(name): rows.append((1, name, "waits for an answer"))
-    else: rows.append((2, name, "rests"))
+    elif a: rows.append((0, name, "working: " + short("".join(p if isinstance(p, str) else p[0] for p in label(a)), 60)))
+    elif waits.get(name): rows.append((1, name, "waiting for an answer"))
+    else: rows.append((2, name, "idle"))
   return sorted(rows, key=lambda r: (r[0], r[1] != view.agent))
 
 @complete("agent")
@@ -57,7 +57,7 @@ def _(_):
   rows = [(a not in open_, a) for a in asked_here() if a.agent == view.agent and not posture(a.words)]
   return [[a.name, "put off: " * off + short(str(a.words[2]).split("\n")[0], 70)] for off, a in sorted(rows, key=lambda r: r[0])]
 @complete("person")
-def _(_): return [[p["name"][1:], "is here" if p["here"] else "is away"] for p in others()]
+def _(_): return [[p["name"][1:], "here" if p["here"] else "not here"] for p in others()]
 @complete("file")
 def _(so): return [[p, ""] for p in look(paths=so)]
 @complete("model")
@@ -70,5 +70,5 @@ def folders_of(so):
   got = [p for p in look(paths=so, to=view.agent, folders=True) if fits(p) and p != so]
   if not so: got += [p for p in ("../", "~/") if p not in got]
   whole_ = so[-1:] == "/" and got or so + "/" in got  # the first row is where he wrote, so that enter sends him there and not one further
-  return [[so, "goes there"]] * bool(so and whole_) + [[p, ""] for p in got]
+  return [[so, "go to this folder"]] * bool(so and whole_) + [[p, ""] for p in got]
 folders_of.sorts = True

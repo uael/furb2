@@ -1,15 +1,15 @@
 WORDS = 'say("heard")'
-PLANT = '@wrap("top")\ndef more(below): return column(below, text("→ takes it"))\n'
+PLANT = '@wrap("top")\ndef more(below): return column(below, text("→ accept"))\n'
 
 def recalls(w):
   """What he sent comes back as he begins it, by the arrows and after a kill, one with a key in it does not, and a draft that he put aside waits for its turn."""
   w.until("to main +script")
-  for said in "repair the sum", "count the words", "use sk-abcdefghij1234567890": w.type(said + "\r"); w.until("is not remembered" if "sk-" in said else "to main +script"); w.rest(0.4)
-  w.type("rep"); w.until("→ takes it"); w.until("┃ repair the sum"); w.type("\x1b[1;3C"); w.type("\x1b[CX"); w.until("repair the sumX")
+  for said in "repair the sum", "count the words", "use sk-abcdefghij1234567890": w.type(said + "\r"); w.until("is not saved" if "sk-" in said else "to main +script"); w.rest(0.4)
+  w.type("rep"); w.until("→ accept"); w.until("┃ repair the sum"); w.type("\x1b[1;3C"); w.type("\x1b[CX"); w.until("repair the sumX")
   w.type("\x15THE"); w.type("\x1b[A"); w.until("1 of 2"); w.until("┃ count the words"); w.type("\x1b[A"); w.until("2 of 2")
-  w.type("\x1b"); w.until("┃ THE"); w.type("\x15use"); w.rest(0.3); assert "takes it" not in w.text(), w.text()
-  w.type("\x15half a thought\x13"); w.until("a draft waits")
-  w.type("quick\r"); w.until("┃ half a thought"); assert "a draft waits" not in w.text(), w.text()
-  w.type("\x13"); w.until("a draft waits"); w.rest(0.8)
-  w.kill(); w.open(); w.until("a draft waits"); w.type("cou"); w.until("→ takes it"); w.type("\x1b[C\x13"); w.until("┃ half a thought")
-  w.press(*w.find("a draft waits")); w.until("┃ count the words")
+  w.type("\x1b"); w.until("┃ THE"); w.type("\x15use"); w.rest(0.3); assert "accept" not in w.text(), w.text()
+  w.type("\x15half a thought\x13"); w.until("draft saved")
+  w.type("quick\r"); w.until("┃ half a thought"); assert "draft saved" not in w.text(), w.text()
+  w.type("\x13"); w.until("draft saved"); w.rest(0.8)
+  w.kill(); w.open(); w.until("draft saved"); w.type("cou"); w.until("→ accept"); w.type("\x1b[C\x13"); w.until("┃ half a thought")
+  w.press(*w.find("draft saved")); w.until("┃ count the words")

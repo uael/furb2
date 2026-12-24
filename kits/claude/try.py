@@ -434,11 +434,11 @@ def feed(source):
     calls[agent, row] = types.SimpleNamespace(agent=agent, name='reply%d' % (9 + row), kind='reply', words=['opus', row, []], value=['', 1, told])
   space = doors(source, calls=calls, text=lambda said, **_: said[0], column=lambda *rows: rows[1] if rows else 'nothing')
   got = [space['moved']('', types.SimpleNamespace(call=a, key=a.name)) for a in calls.values()]
-  free = 'a answers from here on: it comes first of the accounts that are free'
+  free = 'a is used from now on: it is the first account that is free'
   kept = types.SimpleNamespace(call=types.SimpleNamespace(words=['opus', 9, [['keep', '']]], kind='reply', value=None, agent='m', name='reply99'), key='reply99')
   if space['moved']('a program', kept) != 'nothing':
     return 'a past that is kept stands as a program'
-  want = ['', '', '', 'b answers from here on: a is at its limit', '', '', free, 'b answers from here on: a is shut']
+  want = ['', '', '', 'b is used from now on: a is at its limit', '', '', free, 'b is used from now on: a is shut']
   return got != want and 'the feed says %s and not %s' % (got, want)
 
 
@@ -452,17 +452,17 @@ KNOWN = {  # what the files of an account hold, at 1e6: Monday 13:46
   'g': {'limits': {'resets': 1200000, 'until': {}, 'why': '', 'windows': {'seven_day': [0.5, 1200000]}}}, 'h': {'limits': {'resets': 1100000, 'until': {}, 'why': '', 'windows': {'seven_day': [0.5, 1100000]}}},
 }
 LEFT = ['     5 h   <bad ' + '━' * 14 + '><bad  100% used>  resets Mon 18:00', '     week  ' + '━' * 4 + '─' * 10 + '  25% used  resets Tue 14:46']
-SPENT = ['     5 h   ' + '─' * 14 + '   0% used  is whole again', '     week  <warn ' + '━' * 12 + '>──<warn   85% used>  resets Tue 12:00', '     You are out of credits']
-NEW = '     Its limits come with its first answer.'
-LISTS = [  # the accounts, their order, the model, who gave the last answer, more settings, and the rows without the head and the last one
-  ('ab', 'list', 'opus/high', 'a (Acme)', {}, ['<warn a opens first, Mon 18:00. The work goes on by itself then.>', '', '  1  a  Acme |  <bad full until Mon 18:00>   gave the last answer', *LEFT, '', '  2  b |  <bad signed out>', '     no token in file ~/b']),
-  ('a', 'list', 'opus', None, {'fallback': 'other/x'}, ['<warn a opens first, Mon 18:00. other/x answers until then.>', '', '  1  a  Acme |  <bad full until Mon 18:00>', *LEFT]),
-  ('b', 'list', 'opus', None, {}, ['<warn None can answer before you sign in.>', '', '  1  b |  <bad signed out>', '     no token in file ~/b']),
-  ('f', 'list', 'opus', None, {}, ['<warn None can answer before you sign in.>', '', '  1  f |  <bad shut by Claude>', '     Your account is on hold. Appeal: https://x.y']),
-  ('ac', 'reset', 'sonnet', 'c', {}, ['', '  1  c |  <warn full for opus, tried again Mon 13:47>   <accent answers now>', *SPENT, '', '  2  a  Acme |  <bad full until Mon 18:00>', *LEFT]),
-  ('hg', 'reset', 'opus', None, {}, ['', '  1  g |  <accent answers next>', '     week  ' + '━' * 7 + '─' * 7 + '  50% used  resets Wed 21:20', '     <warn A free reset until Mon 12 Jan>', '', '  2  h', '     week  ' + '━' * 7 + '─' * 7 + '  50% used  resets Tue 17:33']),
-  ('dc', 'list', 'haiku', 'c', {}, ['', '  1  d |  <accent answers next>', NEW, '', '  2  c |  <warn full for opus, tried again Mon 13:47>   gave the last answer', *SPENT]),
-  ('cd', 'list', 'opus', 'other', {}, ['', '  1  c |  <bad full for opus, tried again Mon 13:47>', *SPENT, '', '  2  d |  <accent answers next>', NEW]),
+SPENT = ['     5 h   ' + '─' * 14 + '   0% used  has reset', '     week  <warn ' + '━' * 12 + '>──<warn   85% used>  resets Tue 12:00', '     You are out of credits']
+NEW = '     Its limits show after its first reply.'
+LISTS = [  # the accounts, their order, the model, who last used, more settings, and the rows without the head and the last one
+  ('ab', 'list', 'opus/high', 'a (Acme)', {}, ['<warn a resets first, Mon 18:00. Then the work continues by itself.>', '', '  1  a  Acme |  <bad limit reached, resets Mon 18:00>   last used', *LEFT, '', '  2  b |  <bad signed out>', '     no token in file ~/b']),
+  ('a', 'list', 'opus', None, {'fallback': 'other/x'}, ['<warn a resets first, Mon 18:00. other/x is used until then.>', '', '  1  a  Acme |  <bad limit reached, resets Mon 18:00>', *LEFT]),
+  ('b', 'list', 'opus', None, {}, ['<warn Sign in to use them.>', '', '  1  b |  <bad signed out>', '     no token in file ~/b']),
+  ('f', 'list', 'opus', None, {}, ['<warn Sign in to use them.>', '', '  1  f |  <bad shut by Claude>', '     Your account is on hold. Appeal: https://x.y']),
+  ('ac', 'reset', 'sonnet', 'c', {}, ['', '  1  c |  <warn full for opus, next try Mon 13:47>   <accent in use>', *SPENT, '', '  2  a  Acme |  <bad limit reached, resets Mon 18:00>', *LEFT]),
+  ('hg', 'reset', 'opus', None, {}, ['', '  1  g |  <accent next>', '     week  ' + '━' * 7 + '─' * 7 + '  50% used  resets Wed 21:20', '     <warn One free reset, to use before Mon 12 Jan>', '', '  2  h', '     week  ' + '━' * 7 + '─' * 7 + '  50% used  resets Tue 17:33']),
+  ('dc', 'list', 'haiku', 'c', {}, ['', '  1  d |  <accent next>', NEW, '', '  2  c |  <warn full for opus, next try Mon 13:47>   last used', *SPENT]),
+  ('cd', 'list', 'opus', 'other', {}, ['', '  1  c |  <bad full for opus, next try Mon 13:47>', *SPENT, '', '  2  d |  <accent next>', NEW]),
 ]
 
 
@@ -497,8 +497,8 @@ def listed(source):
   if space['sent'] != [{'command': '/account d', 'to': 'main'}, {'command': '/account a ~/new.token', 'to': 'main'}]:
     return 'a press says %s' % space['sent']
   ran = lambda name, end=None, value=None: types.SimpleNamespace(agent='main', name='bash3', kind='bash', words=['python3 -B /k/claude.py sign_in %s "$TMPDIR/claude.code"' % name, '{}'], at=1e6 - 9, end=end, error=None, value=value, text='https://x.y\nyour browser asks you to sign in\n')
-  signing = ['     Sign in on the page that your browser shows.', '     <accent open the page again>   <accent write the code that it shows>']
-  for name, end, want in ('b', None, ['  1  b |  <accent signing in>'] + signing), ('b', 1e6 - 1, ['  1  b |  <bad signed out>', '     It did not sign in: the code is wrong']), ('b', 1e6 - 9000, ['  1  b |  <bad signed out>', '     no token in file ~/b']), ('new', None, ['  1  b |  <bad signed out>', '     no token in file ~/b', '', '  2  new |  <accent signing in>'] + signing):
+  signing = ['     Sign in on the page that opens in your browser.', '     <accent open the page again>   <accent enter the code from the page>']
+  for name, end, want in ('b', None, ['  1  b |  <accent signing in>'] + signing), ('b', 1e6 - 1, ['  1  b |  <bad signed out>', '     Sign-in failed: the code is wrong']), ('b', 1e6 - 9000, ['  1  b |  <bad signed out>', '     no token in file ~/b']), ('new', None, ['  1  b |  <bad signed out>', '     no token in file ~/b', '', '  2  new |  <accent signing in>'] + signing):
     one = play('b', 'list', ran=[ran(name, end, end and [1, 'https://x.y\nthe code is wrong'])])
     got = one['listed']('')[3:-2]
     if got != want + ['']:

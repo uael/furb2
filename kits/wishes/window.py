@@ -204,12 +204,12 @@ def tells(i):
     if r["state"] == "refused": rows += [text(("Refused: ", "dim"), *said, lead="  ", right=right, cut=True, on=on), text(*inline(flat(r.get("why", ""))), lead="  ", most=2, measure=READS, on=on)]; continue
     now_ = of_id(r["id"]) or r
     if r["state"] == "done" and now_["state"] == "open" and now_.get("ended", 0) > r["ended"]:  # a later line says so too, and what he could try holds no more
-      rows += [text(*said, lead="  ", right=right, cut=True, on=on), text((f"Open again since {clock(now_['ended'])}", "dim"), lead="  ", cut=True, on=on)]
+      rows += [text(*said, lead="  ", right=right, cut=True, on=on), text((f"Reopened {clock(now_['ended'])}", "dim"), lead="  ", cut=True, on=on)]
       continue
     fresh_ = not (ends.placed or {}).get(k, {}).get("seen", True)
     if fresh_ and me.focused: own.drew.setdefault(k, me.now); again(2)
     rows.append(text(*said, lead=("☐ ", "") if r["state"] == "open" else ("● ", "") if fresh_ else ("✓ ", "dim"), right=right, cut=True, on=on))
-    what = f"Open again: {short(r.get('why') or 'it does not hold', 200)}" if r["state"] == "open" else flat(r.get("result", ""))
+    what = f"Reopened: {short(r.get('why') or 'it does not hold', 200)}" if r["state"] == "open" else flat(r.get("result", ""))
     if what: rows.append(text(*inline(what), lead="  ", most=2, measure=READS, on=on))
   if len(those_) > 4: rows.append(text((f"{len(those_) - 4} more", "dim"), lead="  ", right=("all that you asked for", "dim"), cut=True, on="wishes"))
   at = next((n for n in reversed(range(len(items))) if items[n] is i), len(items))
@@ -226,11 +226,11 @@ def _(id):
   own.pick = next((n for n, r in enumerate(order_()) if r["id"] == id), 0)
   chosen()
 @tip("ended")
-def _(id): return [(f"{when(r.get('at'))}  ", "dim"), (short(flat(" … and: ".join(quotes(r))), 400), ""), ("   press shows it in the list", "faint")] if (r := of_id(id)) else []
+def _(id): return [(f"{when(r.get('at'))}  ", "dim"), (short(flat(" … and: ".join(quotes(r))), 400), ""), ("   click to see it in the list", "faint")] if (r := of_id(id)) else []
 @menu("ended")
 def _(id):
   r = of_id(id)
-  return [["show it in the list", lambda: pressed(f"ended {id}")], ["copy it", lambda: copy("\n".join([*quotes(r), r.get("result", "")]).strip())]] + [["open it again", lambda: send(command=f"/reopen {id}", to="main")]] * (r["state"] != "open") if r else []
+  return [["show it in the list", lambda: pressed(f"ended {id}")], ["copy it", lambda: copy("\n".join([*quotes(r), r.get("result", "")]).strip())]] + [["reopen it", lambda: send(command=f"/reopen {id}", to="main")]] * (r["state"] != "open") if r else []
 
 def order_():
   """What waited for his look when he opened the list, then what is open, what holds always, and what is over. No row moves while he reads."""
@@ -243,7 +243,7 @@ def when(at): return time.strftime("%d %b %H:%M", time.localtime(at + me.offset)
 def whole(room):
   if panel not in dialogs: return room
   rows = order_()
-  if not rows: return middle(column(text(("Nothing is on the list.", "bold")), "", text(("What you ask for comes here in your own words, and stays until a proof ends it. /wish and your words put it here yourself.", "dim"))))
+  if not rows: return middle(column(text(("No wishes yet.", "bold")), "", text(("What you ask for appears here in your own words, and stays until a check proves it done. Type /wish and your words to add one.", "dim"))))
   own.pick %= len(rows)
   one = rows[own.pick]
   high = max(3, me.height - 7 - sum(-(-len(flat(words)) // max(20, me.width - 16)) for words in [*quotes(one), one.get("result", "")]) - 5)
@@ -271,13 +271,13 @@ def typed(box): return None if panel in dialogs and dialogs[-1] is panel else bo
 @wrap("foot")
 def keys(foot):
   if panel not in dialogs: return foot
-  return hints(*[("enter", "ends, drops or opens it again", "enter"), ("p", "runs each proof again", "")] * bool(order_()), ("esc", "closes the list", "esc"))
+  return hints(*[("enter", "change it", "enter"), ("p", "run all checks again", "")] * bool(order_()), ("esc", "close", "esc"))
 
 async def decide(r):
   """Ask what to do with one wish, and say it as the command that an agent has too."""
-  can = {"It is done, I say so": "/prove", "Drop it": "/drop"} if r["state"] in ("open", "rule") else {"Open it again": "/reopen"}
+  can = {"It is done": "/prove", "Drop it": "/drop"} if r["state"] in ("open", "rule") else {"Reopen it": "/reopen"}
   if r["state"] == "rule": can = {"Drop it": "/drop"}
-  got = await choose(short(flat(r["words"]), 60), [*can, "Leave it"])
+  got = await choose(short(flat(r["words"]), 60), [*can, "Cancel"])
   if got in can: send(command=f"{can[got]} {r['id']}", to=r["agent"] if r["agent"] in agents else "main")
 
 def panel(name, *x):
@@ -288,7 +288,7 @@ def panel(name, *x):
     case "up" | "wheelup": own.pick -= 1
     case "down" | "wheeldown": own.pick += 1
     case "pageup" | "pagedown": own.pick = min(max(own.pick + (10 if name == "pagedown" else -10), 0), max(len(rows) - 1, 0))
-    case "type" if x[0] == "p": send(command="/prove", to="main"); notice("each proof runs again", "dim", 4)
+    case "type" if x[0] == "p": send(command="/prove", to="main"); notice("running all checks again", "dim", 4)
     case "enter" if rows: return decide(rows[own.pick % len(rows)])
     case "click" if x[0].startswith("wish "):
       n = int(x[0][5:])
@@ -312,7 +312,7 @@ def wishes():
 @click("wishes")
 def opens(_): open_list()
 @tip("wishes")
-def _(_): return [("press opens the list", "faint")]
+def _(_): return [("click to open the list", "faint")]
 
 @on("told")
 def answered(line, said):

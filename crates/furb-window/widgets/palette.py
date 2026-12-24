@@ -19,12 +19,12 @@ def deeds():
   if view.agent != home(): made.append(deed(f"Go back to {home()}", lambda: go(home()), key="esc", group="Here"))
   if trail.was and trail.was[-1] != [home(), None]: made.append(deed("Go back", lambda: press("alt+left", over=True), about="To the view before this one", key="alt+left", group="Here"))
   if trail.next: made.append(deed("Go forward", lambda: press("alt+right", over=True), about="To the view that you went back from", key="alt+right", group="Here"))
-  if where.at is not None: made.append(deed("Go to the end", lambda: press("ctrl+end"), about="What is said and done now", key="ctrl+end", group="Here"))
+  if where.at is not None: made.append(deed("Go to the latest message", lambda: press("ctrl+end"), about="The newest message and work", key="ctrl+end", group="Here"))
   for n, (takes, about, _, label) in usage().items():
     if n == "do": continue
     said = SAME.search(told.get(n, ""))
     made.append(deed(wording(n), lambda n=n: palette_().begins(n), f"/{n}", SAME.sub("", about).rstrip(" ."), said[1] if said else HAS_KEY.get(n, ""), "Here" if n in mine else "More", stands_.get(n, ""), takes and (lambda n=n: palette_().goes(n)), not label))
-  made.append(deed("Hide the side" if me.beside else "Show the side", lambda: press("ctrl+b"), about="Who works, the accounts and the context", key="ctrl+b", group="Here"))
+  made.append(deed("Hide the sidebar" if me.beside else "Show the sidebar", lambda: press("ctrl+b"), about="Agents, accounts and context", key="ctrl+b", group="Here"))
   taken = {one.key for one in made}
   made += [deed(what.capitalize(), lambda does=does: press(does), key=does, group="Here") for _, what, does in (one for one in show("offers") or [] if isinstance(one, tuple)) if does and does not in taken | {"esc", "ctrl+p"}]
   those = [agent for agent in living() if agent != view.agent]
@@ -65,7 +65,7 @@ class Palette(Dialog):
     f, typed_ = sorts("complete").get(f"/{self.of}"), self.value.strip()
     got = [g for g in f and call("complete", f, self.stem + self.value) or [] if g[0].startswith(self.stem) and typed_.lower() in g[0][len(self.stem):].lower()]
     made = [deed(g[0][len(self.stem):], lambda g=g: self.takes(g[0][len(self.stem):]), about=re.sub(r"^it \w+ (so )?now(, )?", "", g[1]), now_="now" if re.match(r"it \w+ (so )?now", g[1]) else "") for g in got]
-    if typed_ and all(typed_ != one.name for one in made): made.append(deed(f"Take “{short(typed_, 40)}” as it is", lambda: self.runs(f"/{self.of} {self.stem}{typed_}"), f"/{self.of}"))
+    if typed_ and all(typed_ != one.name for one in made): made.append(deed(f"Use “{short(typed_, 40)}” as typed", lambda: self.runs(f"/{self.of} {self.stem}{typed_}"), f"/{self.of}"))
     return made
   def found(self):
     if self.of: return self.choices()
@@ -87,8 +87,8 @@ class Palette(Dialog):
     named = [g for g in got if g[1] < 2]  # a word that only what a thing is for has brings a crowd, so it counts where few names have it
     got = [one for _, _, one in sorted(named if len(named) >= 4 else got, key=lambda g: g[0])]
     said = self.value.strip()
-    got.append(deed(f"Find “{short(said, 30)}” in this session", lambda: find_(said), "/find", "What was said and done, back in time", "ctrl+f"))
-    if not draft.text: got.append(deed(f"Write “{short(said, 30)}” to {view.agent}", lambda: fill(said), "", "It goes into the input, and nothing is sent"))
+    got.append(deed(f"Find “{short(said, 30)}” in this session", lambda: find_(said), "/find", "Search from the newest message back", "ctrl+f"))
+    if not draft.text: got.append(deed(f"Write “{short(said, 30)}” to {view.agent}", lambda: fill(said), "", "It goes into the input and is not sent yet"))
     return got
   def does(self, one):
     if not self.of:
@@ -118,7 +118,7 @@ def fitting(): return palette_().found()
 @key("ctrl+p")
 def do_():
   """Find anything that you can do here, by a few letters. ctrl+p does the same."""
-  Palette("", [], hint="Find what to do, an agent or a setting").on = True
+  Palette("", [], hint="Search commands, agents and settings").on = True
 command(do_)
 def by_key(name, one):
   """The key of a command does what its row in the list does."""
@@ -138,7 +138,7 @@ def listed_deeds(below):
   """The things that fit, over the page, so nothing below or above them moves."""
   if not (p := palette_()): return below
   those = fitting()
-  if not those: return plate(text(("Type it, then enter" if not sorts("complete").get(f"/{p.of}") else "Nothing is known yet that it can be", "dim")), "fill", soft=False)
+  if not those: return plate(text(("Type a value, then press enter" if not sorts("complete").get(f"/{p.of}") else "No suggestions yet", "dim")), "fill", soft=False)
   p.pick %= len(those)
   lines, group = [], ""
   for n, one in enumerate(those):
@@ -165,9 +165,9 @@ def sought(below):
   if not (p := palette_()): return below
   those = fitting()
   one = those[p.pick % len(those)] if those else None
-  hint = p.hint if not p.of else " ".join(w["name"] for w in usage()[p.of][0]) if not sorts("complete").get(f"/{p.of}") else "Find one"
+  hint = p.hint if not p.of else " ".join(w["name"] for w in usage()[p.of][0]) if not sorts("complete").get(f"/{p.of}") else "Type to filter"
   said = [(wording(p.of), "bold"), (f"   {p.stem or usage()[p.of][1]}", "dim")] if p.of else [(one.about if one else "", "dim")]
-  waits_ = "your message waits   " if draft.text and me.width >= 90 else ""
+  waits_ = "draft saved   " if draft.text and me.width >= 90 else ""
   return plate(column(edit(p.value, p.caret, hint=hint), *(["", text(*said, right=(f"  {waits_}{p.pick + 1 if those else 0} of {len(those)}", "faint"), cut=True)] if me.height >= 20 else [])), "fill", edge="bar", style="accent")
 
 @tip("choose")
@@ -179,7 +179,7 @@ def _(below):
   if not (p := palette_()) or me.tip: return below
   those = fitting()
   one = those[p.pick % len(those)] if those else None
-  return hints(("↑ ↓", "choose", ""), ("enter", "takes it" if p.of else "goes to it" if one and one.slash[:1] == "@" else "does it", "enter"), *[("tab", "adds words", "tab")] * bool(one and one.also and not p.of), ("esc", "goes back" if p.of else "closes", "esc"))
+  return hints(("↑ ↓", "choose", ""), ("enter", "select" if p.of else "open" if one and one.slash[:1] == "@" else "run", "enter"), *[("tab", "edit", "tab")] * bool(one and one.also and not p.of), ("esc", "back" if p.of else "close", "esc"))
 
 @wrap("offers")
-def _(those): return [("ctrl+p", "do anything", "ctrl+p"), *(those or [])]
+def _(those): return [("ctrl+p", "commands", "ctrl+p"), *(those or [])]

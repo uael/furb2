@@ -68,14 +68,14 @@ def drops(w):
   w.kill(); w.open(); w.until("look at this ▣.image-1.png")
   drop(shot); w.until("image-1.png ▣.image-2.png"); w.type("\x7f\x7f"); w.until(r"image-1.png *\n")
   drop(w.base / "bad.png"); w.until("no image: "); w.until("bad.png"); w.type("\x7f" * (len(str(w.base / "bad.png")) + 1))
-  w.type(" and say its color\r"); w.until("it came as 1 image between look at this and and say its color"); w.until("Say what comes next")
+  w.type(" and say its color\r"); w.until("it came as 1 image between look at this and and say its color"); w.until("Message main")
   phone, go, bin_ = w.base / "phone.png", w.base / "go", w.base / "bin"; phone.write_bytes(drawn(1179, 2556)); (w.base / "light.png").write_bytes(drawn(720, 1560)); bin_.mkdir()
   for name in "sips", "magick", "convert":
     (bin_ / name).write_text(f'#!/bin/sh\nfor last; do :; done\nuntil [ -e "{go}" ]; do sleep 0.05; done\ncp "{w.base}/light.png" "$last"\n'); (bin_ / name).chmod(0o755)
   w.kill(); w.env, w.size, w.raw, w.terminal = {**w.env, "PATH": f"{bin_}:{os.environ['PATH']}"}, (100, 44), b"", "kitty(0.41.1)"; w.open(); w.until("to main +script")
   w.type("name it "); drop(phone); w.until("name it ▣.image-\\d.png"); end = time.monotonic() + 60
   while not any(one[2] == phone.read_bytes() for one in w.images().values()): assert time.monotonic() < end, "the picture does not stand before it is made smaller"; w.rest(0.1)
-  w.type("for me\r"); w.until("(?s)name it.*for me.*Say what comes next"); w.rest(1)
+  w.type("for me\r"); w.until("(?s)name it.*for me.*Message main"); w.rest(1)
   assert "between name it" not in w.text(), "the model was asked before the image was there"
   w.rest(1.5); w.kill(); w.open(); w.until("to main +script"); assert "between name it" not in w.text(), w.text()  # a window that comes back takes it again
   go.touch(); w.until("it came as 1 image between name it and for me, 720 wide")

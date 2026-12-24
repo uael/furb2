@@ -1,4 +1,4 @@
-"""recall: what he wrote comes back. The rest of a line that he begins stands in grey behind the caret, the arrows go through what he sent, and a draft waits aside."""
+"""recall: what he wrote comes back. The rest of a line that he begins stands in grey behind the caret, the arrows go through what he sent, and a draft is saved aside."""
 
 by = state("put by", text="", python=False)  # the draft that he put aside, and whether it is Python
 now.sought, now.missed = [], 0.0  # what the arrows go through, and until when the row says that nothing fits
@@ -11,7 +11,7 @@ MOST = 200_000  # letters of all that is kept, since the state is written again 
 def keeps(said):
   """Remember what he sent, or let go of, as the newest."""
   if not said.strip(): return
-  if SECRET.search(said): return notice("a line with a key or a password in it is not remembered", "dim", 5)
+  if SECRET.search(said): return notice("a line with a key or a password in it is not saved", "dim", 5)
   those, left = [said], MOST - len(said)
   for p in reversed(past.said[-2000:]):
     if p == said: continue
@@ -82,9 +82,9 @@ def lays_by():
 def quiet():
   """One word at the end of the row under the input, on what he can bring back."""
   if draft.back and reached(): return (f"{draft.back} of {len(now.sought)}", "faint")
-  if now.missed > me.now: again(now.missed - me.now); return ("you sent nothing with these words", "faint")
-  if rest(): return [("→", "dim", "key right"), (" takes it", "faint", "key right")]
-  if by.text: return [("a draft waits  ", "faint", "aside"), (keyed("ctrl+s"), "dim", "aside")]
+  if now.missed > me.now: again(now.missed - me.now); return ("no message of yours has these words", "faint")
+  if rest(): return [("→", "dim", "key right"), (" accept", "faint", "key right")]
+  if by.text: return [("draft saved  ", "faint", "aside"), (keyed("ctrl+s"), "dim", "aside")]
 
 def unread(i):
   """Whether a message waits for the next reply of its agent, which works on something else until then."""
@@ -96,7 +96,7 @@ def unread(i):
 @wrap("offers")
 def _(those):
   if draft.back: return [("esc", "your draft", "esc"), *(those or [])]
-  return [*(those or []), *[("ctrl+s", "puts it aside", "ctrl+s")] * bool(draft.text and not turned())]
+  return [*(those or []), *[("ctrl+s", "save the draft", "ctrl+s")] * bool(draft.text and not turned())]
 
 @key("right")
 def _():
@@ -117,6 +117,6 @@ def _():
 @click("aside")
 def _(_): lays_by()
 @tip("aside")
-def _(_): return [(short(by.text), ""), ("   press brings it back", "faint")]
+def _(_): return [(short(by.text), ""), ("   click to bring it back", "faint")]
 
 past.said = [p for p in past.said if not SECRET.search(p)]

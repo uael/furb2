@@ -3,7 +3,7 @@ PLANT = '@key("alt+right", over=True)\ndef _(): pass\n'
 
 def trails(w):
   """A view that he left by esc comes back by one key, and the way back too. A command that he uses each day has a key of its own, which the list of all that he can do names."""
-  w.resize(140, 50); w.until("Say what"); w.type("go\r"); w.until("The sum is right now")
+  w.resize(140, 50); w.until("Describe a task|Message main"); w.type("go\r"); w.until("The sum is right now")
   w.type("\x1bOS"); w.until("■ Instructions"); w.press(*w.find("■ Instructions")); w.until("Your reply is one")
   w.type("\x1b"); w.until("The sum is right now"); w.until("→ forward"); w.type("\x1b[1;3C"); w.until("Your reply is one")
   w.type("\x1b[1;3D"); w.until("The sum is right now")

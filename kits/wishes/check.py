@@ -646,7 +646,7 @@ def closes(w):
   w.kill(); (w.room / "go").touch(); end = time.monotonic() + 60
   while not (w.room / "over").exists(): assert time.monotonic() < end, "the work did not go on without a window"; time.sleep(0.05)
   w.rest(3.5); w.open()  # what ended within two seconds of his return is told as if he had been there
-  w.until("(?s)While you were away.*☐ Make a red door +\\d\\d:.*Open again: the hinge broke.*● .*● .*sleep 600"); w.until("● Paint the wall blue"); w.until("Look at the wall"); w.until("✓ Paint the wall blue"); w.rest(1.5)  # what the window keeps goes to the disk a moment later
+  w.until("(?s)While you were away.*☐ Make a red door +\\d\\d:.*Reopened: the hinge broke.*● .*● .*sleep 600"); w.until("● Paint the wall blue"); w.until("Look at the wall"); w.until("✓ Paint the wall blue"); w.rest(1.5)  # what the window keeps goes to the disk a moment later
   w.kill(); w.open(); w.until("While you were away"); w.until("sleep 600"); w.rest(1)
   assert w.text().count("While you were away") == 1 and not any("● " in row[:95] for row in w.text().split("\n")), "it is told again:\n" + w.text()
   w.press(*w.find("Look at the wall {4}")); w.until("Wishes +2 to look at +1 open +2 done"); w.until("proof true")

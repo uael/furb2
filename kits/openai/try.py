@@ -392,7 +392,7 @@ def out_(why):
 
 def stands(ran):
   code, first, _, key, _, names = ran
-  assert code == 0 and first[0].startswith('Your key stands in /') and first[0].endswith('openrouter.key. /openrouter anew=yes signs in for another one') and first[1] == '' and (key, names) == ('an old one', ['openrouter.key']), ran
+  assert code == 0 and first[0].startswith('Your key is in /') and first[0].endswith('openrouter.key. /openrouter anew=yes signs in for another one') and first[1] == '' and (key, names) == ('an old one', ['openrouter.key']), ran
 
 
 def lost(here, there):

@@ -7,7 +7,7 @@ its = types.SimpleNamespace(panes=None, told=[], soon=False)
 def tell(names, **said):
   """Give a wish to panes.py, with the words that open each of these agents."""
   words = {name: opens(name) for name in names}
-  if not all(words.values()): return notice("This furb cannot open an agent in a pane yet: close the window and open it again", "bad", 20)
+  if not all(words.values()): return notice("This window is too old to open an agent in a pane: close it and open it again", "bad", 20)
   if not its.panes: its.panes = Program("panes.py", heard)
   its.panes.say(session=words[names[0]][-3], words=words, cells=[me.wide, me.height], folder=me.folder, **said)  # the third last word names the session, at home and far
 
@@ -15,12 +15,12 @@ def heard(line):
   """A line of panes.py, or None when it ended."""
   if line is None: its.panes = None
   elif not isinstance(line, dict): return
-  elif "fault" in line: notice(f"No pane of Rex opens: {line['fault']}. A press on an agent in the list shows it here", "bad", 30)
-  elif line.get("tab"): notice(f"{line['opened']} stands in a tab of its own, since a pane here would be too small", stay=12)
-  elif line.get("here"): notice(f"this is the pane of {line['there']}")
+  elif "fault" in line: notice(f"Rex could not open a pane: {line['fault']}. Click an agent in the list to see it here", "bad", 30)
+  elif line.get("tab"): notice(f"{line['opened']} opened in its own tab, since a pane here would be too small", stay=12)
+  elif line.get("here"): notice(f"you are already in the pane of {line['there']}")
 
 def pane(agent):
-  if agent not in living(): return notice(f"no agent {agent} lives here. These do: {', '.join(living())}", "bad", 12)
+  if agent not in living(): return notice(f"there is no agent {agent}. Agents here: {', '.join(living())}", "bad", 12)
   notice(f"{agent} opens in a pane", stay=2)
   tell([agent], open=agent)
 
@@ -30,7 +30,7 @@ async def beside(agent=""):
   if not agent and view.agent == "main":
     others = [name for name in living() if name != "main"]
     if not others: return notice("main is the only agent here, and this window shows it. /beside main opens one more view of it", stay=12)
-    agent = await choose("Which agent opens in a pane?", [*others, "main"])
+    agent = await choose("Open an agent in a pane", [*others, "main"])
   if agent or view.agent != "main": pane(agent or view.agent)
 
 @key("ctrl+o")

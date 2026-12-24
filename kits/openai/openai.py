@@ -671,7 +671,7 @@ def sign_in(given):
     try:
       secret(service)
       place = service['key']
-      return print('Your key stands in %s. /openrouter anew=yes signs in for another one' % (place.get('file') or ('the variable ' + place['env'] if 'env' in place else 'the keychain, as %s' % place.get('keychain'))))
+      return print('Your key is in %s. /openrouter anew=yes signs in for another one' % (place.get('file') or ('the variable ' + place['env'] if 'env' in place else 'the keychain, as %s' % place.get('keychain'))))
     except (Fault, OSError):
       pass  # none stands there, so he signs in
   site = (url if url.endswith('/api/v1') else ROUTER['url'])[:-len('/api/v1')]

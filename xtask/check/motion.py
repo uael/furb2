@@ -128,8 +128,8 @@ def flashes(frames, keys):
   made, was = [], {}  # a cell to each value that it left a moment ago, with when that was
   for a, b in zip(frames, frames[1:]):
     if a.size != b.size: was.clear(); continue
-    head = next((y for y, text in enumerate(a.texts) if "writes a program" in text), None)
-    if head is not None and "writes a program" not in b.texts[head] and b.texts[head].strip(): was.clear()  # what a program does takes the place of its source, in one frame
+    head = next((y for y, text in enumerate(a.texts) if "Writing code" in text), None)
+    if head is not None and "Writing code" not in b.texts[head] and b.texts[head].strip(): was.clear()  # what a program does takes the place of its source, in one frame
     if moved := [y for text in sum(moves(a, b).values(), []) for y in (a.texts.index(text), b.texts.index(text))]:  # rows that scroll pass other rows by, which is no flash
       was = {at: had for at, had in was.items() if at[0] > max(moved) + 3}
     back = collections.Counter()

@@ -8,16 +8,16 @@ def planned(below, agent, person): return [*below, ("   ", ""), ("plan", "accent
 @key("ctrl+t")
 def turns():
   agent = state("view").agent
-  if me.may == "read": return notice("you read along here", "warn", 4)
+  if me.may == "read": return notice("you can only read here", "warn", 4)
   send(command="/plan no" if on_(agent) else "/plan", to=agent)
 
 @click("plan")
 def _(_): turns()
 @tip("plan")
-def _(_): return [("It only thinks and answers: no file changes and no command runs. A press or ctrl+t takes it back", "faint")]
+def _(_): return [("Plan mode: it changes no file and runs no command. Click or press ctrl+t to turn it off", "faint")]
 
 @wrap("deeds")
 def _(below):
   for one in below or []:
-    if one.slash == "/plan": one.name, one.about, one.does, one.key, one.now = "Only think and answer", "No file changes and no command runs until you take it back", turns, "ctrl+t", "on" * on_(state("view").agent)
+    if one.slash == "/plan": one.name, one.about, one.does, one.key, one.now = "Only think and answer", "It changes no file and runs no command until you turn it off", turns, "ctrl+t", "on" * on_(state("view").agent)
   return below

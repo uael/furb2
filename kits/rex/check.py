@@ -40,14 +40,14 @@ def in_a_pane(w):
     while not holds(desk.now):
       assert time.monotonic() < end, f"{what}: {desk.now}\n{w.text()}"
       w.read(0.05)
-  w.until("⌃O in a pane"); w.type("\x0f"); w.until("Which agent opens in a pane"); w.type("\r")
+  w.until("⌃O in a pane"); w.type("\x0f"); w.until("Open an agent in a pane"); w.type("\r")
   comes(lambda now: now["made"], "the key opened no pane")
   (block, how, words), = desk.now["made"]
   assert how == "right" and words[-2:] == ["--agent", "writer"] and desk.now["focus"] == block, desk.now
   pane = type(w)(w.base, run=["/usr/bin/env", *(f"{key}={value}" for key, value in desk.env.items()), f"REX_BLOCK={block}", *words])
-  pane.until("Say something to writer"); pane.type("hello\r"); pane.until("heard")
+  pane.until("Message writer"); pane.type("hello\r"); pane.until("heard")
   assert [json.loads(line)[4] for line in w.rows("select said from entry where kind = 'message'", "writer")] == ["hello"], "what he typed in the pane did not reach the agent once"
-  pane.type("\x0f"); pane.until("this is the pane of writer")
+  pane.type("\x0f"); pane.until("you are already in the pane of writer")
   def again(act, what):
     desk.put({**desk.now, "focus": "block:me"}); act()
     comes(lambda now: now["focus"] == block or len(now["made"]) > 1, f"{what} did not go to the pane that stands")
@@ -61,7 +61,7 @@ def in_a_pane(w):
   for one in w, pane: one.rest(1)
   _, (_, how, words) = desk.now["made"]
   assert (how, words[-1], desk.now["focus"]) == ("below", "helper", "block:me"), desk.now
-  (w.base / "down").touch(); w.type("/beside helper\r"); w.until("No pane of Rex opens: .*cannot connect")
+  (w.base / "down").touch(); w.type("/beside helper\r"); w.until("Rex could not open a pane: .*cannot connect")
 
 def another(w):
   """The words of the text of pane() open another session for him in a pane: in its folder, with the model that he names, and the agent says that it is ready once he can type there. Nothing changes in the session and the settings of here."""

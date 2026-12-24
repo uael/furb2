@@ -20,7 +20,7 @@ def _(looks): return looks | chip_looks(me.paper, looks["fill"])
 def titled(what):
   """What a long text is, in a few words."""
   many_, rows_ = what.count("\n") + 1, what.split("\n")
-  if many_ == 1: return f"{len(what):,} letters"
+  if many_ == 1: return f"{len(what):,} characters"
   if re.search(r"(?m)^(diff --git |@@ -\d)", what): return f"diff +{sum(r[:1] == '+' and r[:3] != '+++' for r in rows_)} −{sum(r[:1] == '-' and r[:3] != '---' for r in rows_)}"
   sort = "fault " if "Traceback (most recent call last)" in what else "JSON " if what.lstrip()[:1] in ("{", "[") and what.rstrip()[-1:] in ("}", "]") else ""
   return f"{sort}{many_:,} lines"
@@ -144,7 +144,7 @@ def _(at, how):
 def _(at):
   if not (one := under(at)): return None
   kind, what = chips.held[one[2]]
-  return [(short(what.strip().split("\n")[0], 90) if kind == "paste" else what, ""), ("   press " + {"paste": "puts the text back", "skill": "chooses another"}.get(kind, "opens it"), "faint")]
+  return [(short(what.strip().split("\n")[0], 90) if kind == "paste" else what, ""), ("   click to " + {"paste": "back to text", "skill": "choose another"}.get(kind, "open"), "faint")]
 @menu("caret")
 def _(at):
   if not (one := under(at)): return []
@@ -212,10 +212,10 @@ def of_paste(which):
 @click("pasted")
 def _(which): folds[f"pasted {which}"] = not folds.get(f"pasted {which}"); hold(of_paste(which)[0])
 @tip("pasted")
-def _(which): return [(short(of_paste(which)[1].strip().split("\n")[0], 90), ""), ("   press " + ("folds it" if folds.get(f"pasted {which}") else "opens it"), "faint")]
+def _(which): return [(short(of_paste(which)[1].strip().split("\n")[0], 90), ""), ("   click to " + ("fold" if folds.get(f"pasted {which}") else "open"), "faint")]
 @menu("pasted")
 def _(which): return [["copy it", lambda: copy(of_paste(which)[1])], ["put it into my message", lambda: quote(taken("paste", of_paste(which)[1]) + " ")]]
 @click("skill")
 def _(name): quote(taken("skill", name, f"${name}") + " ")
 @tip("skill")
-def _(name): return [(f"the skill {name}", ""), ("   press puts it into your message", "faint")]
+def _(name): return [(f"the skill {name}", ""), ("   click to put it into your message", "faint")]

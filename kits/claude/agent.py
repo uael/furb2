@@ -31,7 +31,7 @@ async def account(name="", token="", free=""):
   if changed := [k for k in new if new[k] != now[k]]:
     for k in changed: await config(f"kits.claude.{k}", new[k])  # _other hears of it
   elif name: _returns(settings.get("fallback"))  # what waits for a limit looks each second whether it is gone
-  return f"{name} goes first now.\n" * bool(name) + (said.strip().split("\n")[0] if name else said.strip())
+  return f"{name} is used first now.\n" * bool(name) + (said.strip().split("\n")[0] if name else said.strip())
 
 async def sign_in(name="", code=""):
   """For a person who asks: sign in to an account of Claude on a page of his browser, or add one by a new name. code is what that page shows when the browser stands on another machine than furb."""
@@ -39,7 +39,7 @@ async def sign_in(name="", code=""):
   if code and any(one["name"] == f"{name} {code}" for one in own): name, code = f"{name} {code}", ""  # a name of two words
   waits = calls.get(getattr(me, "signs", ""))
   if code:
-    if not waits: raise Refused("no sign-in waits for a code: /sign_in begins one")
+    if not waits: raise Refused("no sign-in is waiting for a code: /sign_in begins one")
     await bash('umask 077; cat > "$TMPDIR/claude.part" && mv "$TMPDIR/claude.part" "$TMPDIR/claude.code"', code.strip())
     return "Claude looks at the code."
   open_ = [one["name"] for one in own if "token" not in one]

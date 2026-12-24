@@ -252,7 +252,7 @@ def picks(w):
   w.resize(100, 50)  # what the invitation says stands above the choice
   quiet(w)
   w.until("select 1"); stood = w.find("2  Postgres")
-  w.type("\t"); w.until("your message waits: a draft"); w.until("SQLite  recommended"); w.until("select 1")
+  w.type("\t"); w.until("your draft: a draft"); w.until("SQLite  recommended"); w.until("select 1")
   assert w.find("2  Postgres") == stood, "the card moves when it takes the keys"
   w.type("\x1b[B"); w.until("A SERVER OF ITS OWN")
   assert w.find("2  Postgres") == stood, "the card moves when another answer is lit"
@@ -279,7 +279,7 @@ def runs_out(w):
   """The card says what holds when nobody answers, and then the room does."""
   w.until("to main +script"); w.type("Go\r")
   w.until("yes holds in"); w.until("nobody answered in time, so yes"); w.until("got yes"); w.rest(0.3)
-  assert "tab or a press" not in w.text(), w.text()
+  assert "tab or click" not in w.text(), w.text()
 
 TWO = """those = [choose("Which **store** should a session have?", {"SQLite": ["one file, and no server", "```sql\\nselect 1\\n```"], "Postgres": ["many writers at once", "A SERVER OF ITS OWN"]}, best="SQLite"),
   choose("Which parts should I build first?", {"log": "what happened", "door": "how clients come in", "window": "what a person sees"}, best=["log"], many=True)]
@@ -289,7 +289,7 @@ say(f"got {await asyncio.gather(*those)}")"""
 def typed(w):
   """He types a message at once when a question comes, with nothing in the input before. It stands in the talk as his message, and the question stays open until he turns to it."""
   w.until("to main +script"); w.type("Go\r"); w.until("┃ Which store")
-  w.type("leave it for now\r"); w.until("I read it"); w.until("tab or a press answers it")
+  w.type("leave it for now\r"); w.until("I read it"); w.until("tab or click to answer")
   assert "got SQLite" not in w.text() and "got leave" not in w.text(), w.text()
   w.type("\t"); w.until("enter answer"); w.type("1\r"); w.until("got SQLite")
 
@@ -350,19 +350,19 @@ def asks_back(w):
 def puts_off(w):
   """A question that he puts off leaves the card and stays in one row, over a restart too, and a press there brings it back with the keys."""
   w.resize(100, 50); w.until("to main +script"); w.type("Go\r"); w.until("┃ 1 Which store"); w.type("\t"); w.until("⌃L later")
-  w.type("\x0c"); w.until("put off  Which store"); w.until(r"2  \[ \] door"); assert "Postgres  many" not in w.text(), w.text()
+  w.type("\x0c"); w.until("for later  Which store"); w.until(r"2  \[ \] door"); assert "Postgres  many" not in w.text(), w.text()
   w.type("\x1b"); w.until("/ commands"); w.rest(1.5); w.kill(); w.daemon(); w.open()
-  w.until("put off  Which store"); w.until("tab or a press answers it"); x, y = w.find("put off  Which"); w.press(x + 10, y)
+  w.until("for later  Which store"); w.until("tab or click to answer"); x, y = w.find("for later  Which"); w.press(x + 10, y)
   w.until("Postgres  many"); w.until("enter answer")
   w.type("2\r"); w.until(r"2  \[ \] door"); w.type("\r"); w.until(r"got \['Postgres', \['log'\]\]")
 
 def keeps(w):
   """In a narrow window the card at rest says what his silence decides and when, whole. A question that he answered with one of his own comes back under its number, and the other one keeps its own. The words that say click take the press."""
   w.resize(66, 55); w.until("to main +script"); w.type("Go\r"); w.until("┃ 1 Where shall.* 2 Which col")
-  w.until("SQLite holds in 59m [0-9]+s"); assert "enter answer" not in w.text(), w.text()
+  w.until("SQLite is chosen in 5[89]m [0-9]+s"); assert "enter answer" not in w.text(), w.text()
   w.type("\t"); w.until("enter answer"); w.type("Does it need a server?\r"); w.until("asked main back"); w.until("it is asked again")
   w.until("1 Where shall.* 2 Which col"); w.type("\x1b"); w.until("/ commands"); w.press(*w.find("1 Where shall")); w.until("It needs none"); w.until("enter answer")
-  w.type("\x0c"); w.until("put off  Where shall"); w.type("\x1b"); w.until("/ commands"); w.press(*w.find("click to take it up")); w.until("It needs none"); w.until("enter answer")
+  w.type("\x0c"); w.until("for later  Where shall"); w.type("\x1b"); w.until("/ commands"); w.press(*w.find("click to take it up")); w.until("It needs none"); w.until("enter answer")
 
 def numbers(w):
   """One message with the numbers of two questions answers both, and says so before it goes. With a blank in front, and with other words, it stays a message."""
@@ -385,7 +385,7 @@ def decided(w):
   w.type("/away paint it\r"); w.until("I asked nobody and took 1 decision"); w.until("Which color.?: +red")
   assert "answers it" not in w.text(), f"he is asked all the same:\n{w.text()}"
   w.type("/decisions\r"); w.until("Decisions +2"); w.until("red +Which color.*nobody was asked"); w.type("\x1b[A\r"); w.until("SQLite +holds")
-  w.type("\x1b"); w.until("Decisions +2"); w.type("\x1b"); w.until("Say what comes next")
+  w.type("\x1b"); w.until("Decisions +2"); w.type("\x1b"); w.until("Message main")
 WINDOWS = {
   "decided": ("""n = globals().get("n", 0) + 1
 if n == 1: say("The rows live in " + await choose("Where do the rows live?", {"SQLite": [82, "one file, but one writer"], "Postgres": [61, "many writers, but a server to keep"]}, within=1) + ".")
@@ -430,5 +430,5 @@ WINDOW_PLANTS = {
   "weighs": ('right=(weight, "dim")', 'right=("", "dim")'),
   "asks_back": ("which.at, takes.on = rest[0] if rest else \"\", bool(rest)", "raise ValueError"), "numbers": ("if not (got := numbered(draft.text)): return False", "return False"),
   "keeps": ("before if before and before not in held_ else max(", "max("),
-  "puts_off": ('late.append(text(("put off  "', 'late.append(text(("put away  "'),
+  "puts_off": ('late.append(text(("for later  "', 'late.append(text(("put away  "'),
   "reads_on": ("if sum(rows) <= high: return", "if 1: return"), "reads_low": ("if small := low(", "if small := 0 and low(")}

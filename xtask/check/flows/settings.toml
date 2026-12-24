@@ -8,5 +8,5 @@ steps = [
   "wheel=2",
   "keys=<down><down><up>",
   "keys=<esc>",
-  "until=Say what|/ commands",
+  "until=Describe a task|Message main|/ commands",
 ]

@@ -56,7 +56,7 @@ def begin(n):
     if line is None:  # it ended with no word, as when the kits of a session change under it: the next frame begins it anew
       runs.pop(n)
       own.those = {**own.those, n: {**own.those[n], "tries": own.those[n]["tries"] + 1}}
-      return again(0.5) if own.those[n]["tries"] < 3 else fails(n, its.program.why or "the program that takes it ended")
+      return again(0.5) if own.those[n]["tries"] < 3 else fails(n, its.program.why or "the program that reads the clipboard ended")
     if "first" in line: return arrives(shots.setdefault(own.those[n]["path"], types.SimpleNamespace(asked=me.now, sha="", bytes="", size=None, why="")), data=line["first"], sha=own.those[n]["name"])
     if "text" in line: return fails(n, "", line["text"])
     if line.get("missing") and own.those[n]["given"]: line = {"given": own.those[n]["given"]}  # it can stand where the session runs, so look.py seeks it there
@@ -79,7 +79,7 @@ def came(said):
   word, _, n = str(said.get("seen", "")).partition(" ") if isinstance(said, dict) else ("", "", "")
   if word != "image" or n not in runs or n not in own.those: return
   got = said.get("kit") or {}
-  if not got.get("path"): return fails(n, got.get("why") or "the session did not keep it")
+  if not got.get("path"): return fails(n, got.get("why") or "the session could not save it")
   runs.pop(n)
   one = own.those[n]
   own.names = {**dict([*own.names.items()][-60:]), **dict.fromkeys((one["path"], got["path"]), re.sub(r"[\[\]\n]", "", got["from"]))}
@@ -133,5 +133,5 @@ def stands(below):
   if not slow and not those: return below
   most = max(1, (me.width - 4) // 30)
   small = [column(picture(what, next(label[2:] for label, held in chips.held.items() if held[1] == what), 24), w=30) for what in those[:most]]
-  wait = text(("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"[int(me.now * 8) % 10] + " ", "accent"), ("reads the image", "dim"), cut=True, grow=True) if slow else text((f"+{len(those) - most}", "dim") if len(those) > most else "", grow=True)
+  wait = text(("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"[int(me.now * 8) % 10] + " ", "accent"), ("reading the image", "dim"), cut=True, grow=True) if slow else text((f"+{len(those) - most}", "dim") if len(those) > most else "", grow=True)
   return column(row(text("", w=2), *small, wait), below)

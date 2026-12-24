@@ -234,7 +234,7 @@ def case_signs(w, fake):
   w.press(*w.find("sign in")); w.until("OpenRouter +signed in"); w.shown("signed")
   assert (w.base / "home/openrouter.key").read_text() == fake.key and signed(), toml.read_text()
   dictates()
-  first, old = fake.key, signed(); w.type("\x15/openrouter\r"); w.until("Sign in anew"); w.press(*w.find("Sign in anew"))
+  first, old = fake.key, signed(); w.type("\x15/openrouter\r"); w.until("Sign in again"); w.press(*w.find("Sign in again"))
   end = time.monotonic() + 30
   while fake.key == first or signed() == old: assert time.monotonic() < end, w.text(); w.rest(0.05)
   w.until("OpenRouter +signed in"); dictates(); assert not fake.refused, "a hold after he signed in anew asked with the key of before"
@@ -259,7 +259,7 @@ def case_first(w, fake):
   """The first hold dictates, with no key before it: in a window that just opened, in one that opened again after a kill, and after a newer furb took over."""
   def dictates(why):
     w.until("to main +script", 60); w.until("hold space dictates"); hold(w, 1.6); w.type(UP); w.until("ALPHA BRAVO"); done(w); all_(input_(w), 2)
-    w.type("\x15"); w.until("Say what|to main"); w.rest(0.3); assert "ALPHA" not in w.text(), why + w.text()
+    w.type("\x15"); w.until("Describe a task|Message main|to main"); w.rest(0.3); assert "ALPHA" not in w.text(), why + w.text()
   dictates("opened"); w.kill(); w.open(); dictates("again")
   took = newer(w)
   while not took(): w.rest(0.1)

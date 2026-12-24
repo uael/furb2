@@ -110,11 +110,11 @@ Commands  3  1 runs                                                    3 of 3
 The input as a line of text, then as the place where he steers. Each word of the last row is a button:
 
 ```
-  Say what comes next
+  Message main
   enter send   shift+enter new line   / commands   @ files   $ skills
 ```
 ```
-▎ Say what comes next
+▎ Message main
 ▎
 ▎ Prompt  Python ⌃R   to main   opus  high
   ⌃P all commands   ⌃F find

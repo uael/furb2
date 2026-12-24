@@ -24,7 +24,7 @@ async def discussions(at="", done=False) -> str:
     if not those: raise Refused(f"no discussion is open at {at}. Open: {', '.join(one[1] for one in stand) or 'none'}")
     await _add([{"of": of, "done": True, "who": me.name, "time": int(loop().time())} for of, *_ in those])
     return f"Ended: {', '.join(one[1] for one in those)}"
-  if not those: return f"No discussion is open{at and f' at {at}'}. Open elsewhere: {len(stand)}"
+  if not those: return f"No open discussions{at and f' at {at}'}. Open elsewhere: {len(stand)}"
   return "\n".join("\n".join([place + ("" if holds else ", whose line changed since"), *[f"  > {said[0]['line']}"] * bool(said[0]["line"]), *_told(said)]) for _, place, holds, said in those)
 
 def _told(said): return [f"  {one['who']}: {one['said']}" for one in said]

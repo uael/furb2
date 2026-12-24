@@ -17,4 +17,4 @@ def made(name):
 @tip("agent")
 def _(name):
   one, by = agents.get(name, {}), made(name)
-  return [(short_model(one.get("model")) or "no model", ""), (f"  begun by {by}" if by not in ("", "main") else "", "dim"), (f"  read {one['used']:,} tokens for its last answer" if one.get("used") else "", "dim"), ("   press shows its work" if name != view.agent else "", "faint")]
+  return [(short_model(one.get("model")) or "no model", ""), (f"  started by {by}" if by not in ("", "main") else "", "dim"), (f"  {one['used']:,} tokens in its context" if one.get("used") else "", "dim"), ("   click to open it" if name != view.agent else "", "faint")]

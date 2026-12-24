@@ -16,4 +16,4 @@ def newly():
 def versioned(below, i):
   """A quiet line where a name stands for another version than before, so nobody wonders why its answers differ."""
   if not (two := newly().get((i.call.agent, i.call.name))): return below
-  return column("", text((f"{leveled(i.call.words[0])[0]} is {two[1]} from here on, and was {two[0]}", "dim"), lead=("⇄ ", "faint"), cut=True), below)
+  return column("", text((f"{leveled(i.call.words[0])[0]} is now {two[1]}. It was {two[0]}", "dim"), lead=("⇄ ", "faint"), cut=True), below)

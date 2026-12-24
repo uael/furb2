@@ -61,9 +61,9 @@ try:
   until(me, "to main +script"); print("size", len(text(me).split("\n")), max(map(len, text(me).split("\n"))), flush=True)
   size(me, (212, 56)); time.sleep(1.5)
   send(me, "/start_agent writer", "enter"); until(me, "writer"); time.sleep(1.5)
-  send(me, "", "ctrl+o"); until(me, "Which agent opens"); send(me, "", "enter")
+  send(me, "", "ctrl+o"); until(me, "Open an agent in"); send(me, "", "enter")
   two = comes(2); pane = next(b for b in two if b != me)
-  until(pane, "Say something to writer"); assert focus() == pane, "the key did not take the focus along"
+  until(pane, "Message writer"); assert focus() == pane, "the key did not take the focus along"
   send(pane, "hello from the pane", "enter"); until(pane, "heard")
   assert [m[4] for m in log("writer", "message")] == ["hello from the pane"], log("writer", "message")
   assert len(list((base / "home/sessions").iterdir())) == 1, "a second session began"
@@ -72,7 +72,7 @@ try:
   fit(); rex("focus", "-s", sid, me); send(me, "a draft of mine")
   with open(base / "home/furb.toml", "a") as f: f.write('kits.rex.agents = ["writer", "helper"]\n')
   subprocess.run([ROOT / "target/ready/furb", "say", "/start_agent helper"], cwd=base / "room", env={**os.environ, **{k: str(v) for k, v in env.items()}}, check=True, capture_output=True)
-  three = comes(3); third = next(b for b in three if b not in two); until(third, "Say something to helper")
+  three = comes(3); third = next(b for b in three if b not in two); until(third, "Message helper")
   assert focus() == me and "a draft of mine" in text(me), "the setting took the focus or the draft"
   print("the setting opened helper alone, and the focus and the draft stayed", flush=True)
   picture("three")

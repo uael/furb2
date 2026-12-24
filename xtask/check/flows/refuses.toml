@@ -8,9 +8,9 @@ except BaseException as x:
 '''
 steps = [
   "keys=go<enter>",
-  "until=tab or a press answers it",
+  "until=tab or click to answer",
   "keys=<tab>",
   "until=type its number",
   "keys=<ctrl+c>",
-  "gone=tab or a press answers it|type its number",
+  "gone=tab or click to answer|type its number",
 ]

@@ -8,7 +8,7 @@ say("Heard.")
 '''
 steps = [
   "keys=go<enter>",
-  "until=writes a program|Part 1 ",
+  "until=Writing code|Part 1 ",
   "keys=paint the dor<enter>",
   "wait=0.5",
   "keys=<up>",

@@ -1,4 +1,4 @@
-"""choose in the window: what an agent asks people is a card with what each answer does and shows. It takes no key before tab or a press, so a message that is typed stays one, and what is chosen or typed in it outlives a restart."""
+"""choose in the window: what an agent asks people is a card with what each answer does and shows. It takes no key before tab or a click, so a message that is typed stays one, and what is chosen or typed in it outlives a restart."""
 import textwrap
 
 which = state("choice", at="")
@@ -80,20 +80,20 @@ def answer(a, f, s):
   words = s.text.strip()
   if f.many:
     value = [f.values[f.names[i]] for i in sorted(s.marks)] + [words] * bool(words)
-    if not value: return notice("space marks an answer first", "warn", 4)
+    if not value: return notice("mark an answer with space first", "warn", 4)
   elif s.at < len(f.names): value = f.values[f.names[s.at]]
   elif not words: return notice("type your answer first", "warn", 4)
   elif f.values or f.answer_type == "str": value = words
   else:
     try: value = {"int": int, "float": float}.get(f.answer_type, ast.literal_eval)(words)
-    except (ValueError, SyntaxError): return notice(f"it asks for {f.answer_type}", "warn", 4)
+    except (ValueError, SyntaxError): return notice(f"it needs {f.answer_type}", "warn", 4)
   if f.parts:
     s.given = {**s.given, f.parts[f.step]: value}
     if f.step + 1 < len(f.parts): return goes(a, s, f.step + 1)
     value = s.given
   send(answer=a.name, to=a.agent, value=value)
   back = words and words == (value[-1] if f.many else value) and re.search(r"[?？]\W*$", words)
-  notice(f"asked {a.agent} back, and the question comes again with the answer: {told(words)}" if back else f"answered {a.agent}: {told(value)}", "", 8 if back else 4)
+  notice(f"asked {a.agent} back, and the question returns with the reply: {told(words)}" if back else f"answered {a.agent}: {told(value)}", "", 8 if back else 4)
   onward(a)
 
 def onward(a):
@@ -214,7 +214,7 @@ def presses(on):
     pick(a, f, s, i)
 
 @tip("choice")
-def _(on): return {"pick": "press chooses it, and a second press answers", "turn": "press shows this question", "step": "press changes this part", "on": "press to answer", "take": "press takes this question up again"}.get(on.split(" ")[0])
+def _(on): return {"pick": "click to choose it, click again to answer", "turn": "click to see this question", "step": "click to change this part", "on": "click to answer", "take": "click to answer it now"}.get(on.split(" ")[0])
 
 def one(i, f, s, on):
   """An answer: its number, its name, whether the agent recommends it, what speaks for and against it, and its weight at the right, below those of the others."""
@@ -302,7 +302,7 @@ def low(a, f, s, rows, room):
     answers = [f"**{name}**  {f.looks[name][0]}" for name in f.names if short_ and f.looks.get(name, [""])[0]]
     said, more = fitted("all", "\n\n".join([a.words[2], *answers, *[shown] * bool(shown)]), s.all, width(), max(3, room - 2))
     cuts.setdefault("all", (0, 0, 0))
-    return [said, text(*(more or [(" that is all of it", "faint")]), cut=True)]
+    return [said, text(*(more or [(" end of the text", "faint")]), cut=True)]
   cuts["shut"] = 0, 1, 1
   title = next((line for line in a.words[2].split("\n") if line.strip()), "")
   if short_: rows = [[one[0], {**one[1], "cut": True}, *one[2:]] if one[0] == "t" else one for one in rows]
@@ -334,8 +334,8 @@ def cards():
   for k in [k for k in kept if k.startswith("choice ") and (a := calls.get(tuple(k.split(" ")[1:]))) and a.end is not None and not (takes.on and k[7:] == which.at)]: del kept[k]; me.dirty = True
   those = waiting()
   a = current(those)
-  late = [text((f"your answer goes out once the session is back: {told(p['line']['value'])}", "warn"), lead="  ", cut=True) for (_, id), p in sent().items() if id and not p["got"] and not me.linked]
-  if off := put_off(): late.append(text(("put off  ", "faint"), *[(title(b, 30) + "   ", "dim", f"choice take {name(b)}") for b in off], right=(f"  click{' one' * bool(off[1:])} to take it up", "faint"), lead="  ", cut=True, on="" if off[1:] else f"choice take {name(off[0])}"))
+  late = [text((f"your answer will be sent once the session is back: {told(p['line']['value'])}", "warn"), lead="  ", cut=True) for (_, id), p in sent().items() if id and not p["got"] and not me.linked]
+  if off := put_off(): late.append(text(("for later  ", "faint"), *[(title(b, 30) + "   ", "dim", f"choice take {name(b)}") for b in off], right=(f"  click{' one' * bool(off[1:])} to take it up", "faint"), lead="  ", cut=True, on="" if off[1:] else f"choice take {name(off[0])}"))
   if a and takes not in dialogs: dialogs.append(takes)
   if not a:
     takes.on = False
@@ -345,16 +345,16 @@ def cards():
   f, on = form(a), takes.on
   if on: which.at = name(a)
   if a.end is not None:
-    why = f"{a.answered} answered first: {told(a.value)}" if a.answered else f"it is over: {a.error or told(a.value)}"
+    why = f"{a.answered} answered first: {told(a.value)}" if a.answered else f"the question is closed: {a.error or told(a.value)}"
     return column(*late, plate(column(text(asker(a), (" asked", "dim")), fitted("over", a.words[2], 0, width(), max(4, me.height - 18))[0], "", text((why, "dim"))), "fill", edge="bar", style="warn"))
   s = held(a, f)
   wide = max(6, min(24, width() // len(those) - 5))
   of = numbers()
   tabs = [row(*[text((f"{of[name(b)]} ", "warn" if b is a else "dim"), (title(b, wide) + "   ", "bold" if b is a else "dim"), cut=True, on=f"choice turn {name(b)}") for b in those]), ""] if len(those) > 1 else []
   # What his silence decides stands whole at the right. How he answers gets the room that is left, in the head, so the card keeps its height when it takes the keys.
-  ends = (f"{short(told(f.best), 24)} holds in {seconds(int(f.until - me.now))}", "warn") if f.until and f.until > me.now else (seconds(int(a.lasted)) if a.lasted >= 1 else "", "dim")
+  ends = (f"{short(told(f.best), 24)} is chosen in {seconds(int(f.until - me.now))}", "warn") if f.until and f.until > me.now else (seconds(int(a.lasted)) if a.lasted >= 1 else "", "dim")
   free = width() - len(asker(a)[0]) - len(" asks  ") - len(ends[0])
-  ways = ["tab or a press answers it" + "".join(f", or write {of[name(those[0])]} … , {of[name(those[1])]} …" for _ in [0] if those[1:]), "tab or a press answers it", "tab answers"]
+  ways = ["tab or click to answer" + "".join(f", or type {of[name(those[0])]} … , {of[name(those[1])]} …" for _ in [0] if those[1:]), "tab or click to answer", "tab answers"]
   how = "" if on else next((f"{one}   " for one in ways if len(one) + 3 <= free), "")
   parts = [text((f"{part}  ", "dim"), told(s.given[part]), lead="  ", cut=True, on=f"choice step {i}") for i, part in enumerate(f.parts[:f.step])]
   if f.parts: parts.append(text((f.parts[f.step], "bold"), (f"  {f.step + 1} of {len(f.parts)}", "faint"), lead="  "))
@@ -379,20 +379,20 @@ def rests(below):
   if not takes.on: return below
   draft = state("draft").text
   a = current(waiting())
-  return plate(column(text(*[("your message waits: ", "faint"), (short(draft), "dim")] if draft else [("Choose above, or type its number" if a and form(a).names else "Type your answer above", "faint")], cut=True), *(["", text(("answers ", "dim"), (a.agent if a else "", "warn"))] * (me.height >= 20))), "fill", edge="bar", style="warn")
+  return plate(column(text(*[("your draft: ", "faint"), (short(draft), "dim")] if draft else [("Choose above, or type its number" if a and form(a).names else "Type your answer above", "faint")], cut=True), *(["", text(("answers ", "dim"), (a.agent if a else "", "warn"))] * (me.height >= 20))), "fill", edge="bar", style="warn")
 
 @wrap("foot")
 def keys_wait(below):
   if not takes.on:
     if me.tip or not (got := numbered(state("draft").text)): return below
-    return row(text((keyed("enter"), ""), (" answer   ", "dim"), *[piece for a, value in got for piece in ((f"{numbers()[name(a)]} ", "warn"), (f"{told(value)}   ", ""))], cut=True, grow=True), text(("a blank in front sends it as a message" if width() > 70 else "", "faint"), w=40 if width() > 70 else 1))
+    return row(text((keyed("enter"), ""), (" answer   ", "dim"), *[piece for a, value in got for piece in ((f"{numbers()[name(a)]} ", "warn"), (f"{told(value)}   ", ""))], cut=True, grow=True), text(("start with a space to send it as a message" if width() > 70 else "", "faint"), w=40 if width() > 70 else 1))
   a = current(waiting())
   if not a: return below
   if a.end is not None: keys = [("enter", "go on", "enter")]
   else:
     f = form(a)
-    if held(a, f).open and "all" in cuts: return hints(("enter", "to the answers", "enter"), *[("pagedown", "read on", "pagedown")] * (cuts["all"][0] < cuts["all"][1]), ("pageup", "back", "pageup"), on="choice key")
-    keys = [("enter", "go on" if f.step + 1 < len(f.parts) else "answer", "enter"), *[("pagedown", "read on", "pagedown")] * any(first < last for first, last, _ in cuts.values()), *[("↑ ↓", "choose", "down")] * (len(f.names) > 1), *[("space", "mark", "type= ")] * f.many, *[("tab", "next", "tab")] * (len(waiting()) > 1), *[("backspace", "the part before", "backspace")] * bool(f.step), ("ctrl+l", "later", "ctrl+l"), *[("ctrl+c", "refuse", "ctrl+c")] * (width() > 90), ("esc", "to your message", "esc")]
+    if held(a, f).open and "all" in cuts: return hints(("enter", "back to the answers", "enter"), *[("pagedown", "read on", "pagedown")] * (cuts["all"][0] < cuts["all"][1]), ("pageup", "back", "pageup"), on="choice key")
+    keys = [("enter", "go on" if f.step + 1 < len(f.parts) else "answer", "enter"), *[("pagedown", "read on", "pagedown")] * any(first < last for first, last, _ in cuts.values()), *[("↑ ↓", "choose", "down")] * (len(f.names) > 1), *[("space", "mark", "type= ")] * f.many, *[("tab", "next", "tab")] * (len(waiting()) > 1), *[("backspace", "previous part", "backspace")] * bool(f.step), ("ctrl+l", "later", "ctrl+l"), *[("ctrl+c", "refuse", "ctrl+c")] * (width() > 90), ("esc", "back to your message", "esc")]
   return hints(*keys, on="choice key")
 
 @on("refused")
@@ -409,8 +409,8 @@ def ended(said):
   kind, *w = f.get("said") or [""]
   a = calls.get((f["agent"], w[-1 if kind == "stop" else 1])) if kind in ("answered", "stop") else None
   if a and kind == "answered" and isinstance(a.value, (list, dict)): a.value = told({k: a.value[k] for k in form(a).parts or a.value} if isinstance(a.value, dict) else a.value)
-  if a and kind == "stop" and a.kind == "ask" and first_programs(a).get("alone"): a.error = f"nobody was asked, so {told(first_programs(a)['best'])} holds"
-  elif a and kind == "stop" and a.kind == "ask" and (until := first_programs(a).get("until")) and (a.end or 0) >= until: a.error = f"nobody answered in time, so {told(first_programs(a)['best'])} holds"
+  if a and kind == "stop" and a.kind == "ask" and first_programs(a).get("alone"): a.error = f"nobody was asked, so {told(first_programs(a)['best'])} was chosen"
+  elif a and kind == "stop" and a.kind == "ask" and (until := first_programs(a).get("until")) and (a.end or 0) >= until: a.error = f"nobody answered in time, so {told(first_programs(a)['best'])} was chosen"
 
 # Each decision, also one that nobody was asked for: what was taken, the other ways, and a way to take another one
 
