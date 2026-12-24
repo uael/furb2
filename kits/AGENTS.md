@@ -20,14 +20,20 @@ Load the skill `kits` before the first edit, and for a part of the window the sk
 - In the log the word behind the kind of a call is its author, and null when a hook of a kit made it.
 - After a landing your session runs the older kit until its link `.build` leads to the new one: some two minutes, and longer while Rust lands, since each new program is tried on a copy of all logs first. An open window takes the new `window.py` at once, so for up to 20 minutes it meets the `agent.py` of before: a repair that needs both is not with him until then.
 - The same small change in each kit, such as a field of `kit.toml`, brings the rules of each folder into your past, some 45,000 tokens: let a `fork()` write it. `cargo xtask check settings` holds that each kit has a new field.
+- A program of a kit that is a client of the socket gets a line cut in its middle when the daemon ends or a newer build takes the session: take a line only with its `\n`, and join again. `json.loads` of half a line ended the page of the voice while a person spoke.
+- The program that keeps a command, as `ps -o args= -p $PPID` names it, is after a landing the copy `furb.build` in the folder of the session, with no texts beside it, so it refuses each word. Run `$session/.build/furb`. A `try.py` that starts furb with `FURB_ROOT` never sees this: start it by a link to a build, and move that link, as `lands()` in `kits/voice/try.py`.
+- What a kit keeps in the folder of the session has no name that an agent can have, so it holds a dot, as `.voice`: the folder of an agent has its name, and who takes an ended agent away takes the store of the kit along.
+- What a command of a kit gives stands in the past under its first 80 characters, a path that tells nothing and is read at each reply. Give it a name by `out.path` in its `made`, as `_ask` in `kits/mcp/agent.py`.
 - A key of a line to the session has the name that `crates/furb-protocol/src/lib.rs` gives: `send(answer=..)` was read back as `answered` after a word was changed everywhere, no check failed, and the card asked him again for what he had answered. After such a change `git grep` each `.get("word")` of a window.
 
 ## Scenes and cases
 
 - `try.py NAME` with one case and no `+` waits for no place, and with two cases or a planted fault it waited 30 to 80 s: begin each case as a command of its own, side by side, and play the planted faults once, before the landing. A `try.py` that loads `xtask/check/window.py`, such as that of dictation, runs by `uv run -q`, since the `python3` of macOS cannot read that file.
 - A stand-in of a server that a case never talks to still has to end: `python3` with no argument reads its stdin for ever, and the case then says `never ends`.
+- A `try.py` that plants by `replace` changes nothing once the text that a planted fault changes was written anew, and then says that the fault was not seen. Look for its old words in the program before you look for a hole in the case.
 - Two ways that mend one fault hide the planted fault of each other: a space that came back at the end hid that the bar had listened. So assert what he sees in between too, and say that a planted fault is seen only after the run with two cases, since one case alone plays none.
 - A name that you bind on a `Walk` can be one of its own, such as `ran`, `asked`, `said` or `open`: `git grep -n 'self.NAME' -- xtask/check/orders.py` first.
+- A kit can keep an open call to people that is no question, such as the state of `kits/ceiling` or `kits/skills`. So a scene that seeks the open ask, or gives all calls their end, leaves out those whose first word is `@people`.
 - What a kit does at rest comes only after the agent has answered: give a program that ends with `say()`, then `w.step("tick")`. While words of a person wait, the next reply opens at once and nothing rests.
 - Name the ask of a scene high, such as `ask99`, and give a setting of another kit by hand only when you must: a new one of that kit breaks the scene by a `KeyError`.
 - An ask that comes while a reply is open stands in the inbox: give one more reply before you judge what a copy or a compaction keeps. A person who speaks then gets a reply of his own beside it, and the program that you give goes to the last of them.
@@ -40,5 +46,6 @@ Load the skill `kits` before the first edit, and for a part of the window the sk
 - A `try.py` that begins real sessions gives them a copy of `text`, `interpreter`, `window` and `kits`, without `*.part`, and never the tree.
 - An `until` finds its words also in the code of the script, which the window shows while it runs. Wait for words that only the result holds. Play a new script once with `wait=4` and `text=1`, since one that raised is asked again for ever.
 - What a kit really sent stands in the log of that session: `eye.py words NAME a.py`, the steps, then `sqlite3 -readonly /tmp/furb-eyes/NAME/*/sessions/*/AGENT/log "select row, kind, said from entry"`.
+- The list of what people want stands in the home of furb, under a name made from `pwd -P`. A scene that reads it at `.furb/wishes/list.toml` puts `w.disk[".furb/wishes/.gitignore"]` there right after its `Walk`, as a project that has one.
 - A scene that gives an ask to an expert of `team` or to a kit that loads `git` finds no open reply until the look at where git stands ended: give those `bash` first.
 - In an opened program a question is drawn by the widget `call ask` with `named=True`, also when it stands on rows of its own, so a wrap that leaves early for `named` shows nothing.

@@ -127,7 +127,7 @@ function paint() {
     : now.paused ? "Paused"
     : now.sources.size && !now.hearing ? "Speaking"
     : now.muted ? "Muted"
-    : !line.on ? (line.lost ? "No connection" : "Connecting")
+    : !line.on ? (!line.lost ? "Connecting" : navigator.onLine ? "Your Mac does not answer" : "No connection")
     : now.hearing && !now.thinking ? "Hearing you"
     : now.stuck ? "furb gives no sign. It tries again"
     : now.thinking ? "Heard you"
@@ -140,7 +140,7 @@ function paint() {
   $("life").textContent = now?.paused ? now.paused
     : now?.stuck && line.on ? "What you say is kept."
     : now && line.on ? line.life + (kept > 3 ? `. Sending what you said:${wait}` : "")
-    : now && line.lost ? `Keep talking. I record it, and send it when the connection is back.${wait}`
+    : now && line.lost ? `Keep talking. I record it, and send it when ${navigator.onLine ? "it answers" : "the connection is back"}.${wait}`
     : line.queue.length ? `It goes to furb as soon as there is a connection.${wait}` : line.life;
 }
 setInterval(paint, 500);
@@ -269,7 +269,7 @@ setInterval(() => {
     // The server cannot say now that he stopped, and the microphone just showed it.
     call.hearing = false;
     flow(call);
-    say(call, "lost");
+    say(call, navigator.onLine ? "down" : "lost");  // with a network of its own, what is gone is furb, the Mac or the way to it
   }
   if (call) slept(call);
 }, 1000);

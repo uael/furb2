@@ -36,6 +36,8 @@ class Room:
         self.flush()
         self.passed.clear()
         async for line in reader:
+          if line[-1:] != b"\n":  # furb ended within it. The next one sends it whole
+            break
           self.down = None
           self.take(json.loads(line))
           self.changed.set()

@@ -3,11 +3,14 @@ import shlex
 
 def voice():
   """The page on which a person talks with you from his phone. The first line gives its address, and a code for his camera follows. He sees both by /voice."""
-  return bash(_FIND + 'cat "$session/voice/open"')
+  return bash(_FIND + 'cat "$session/.voice/open"')
 
 # What follows is in no text that you read at your start. await read("furb://kits/voice/agent.py", span()) shows it.
 COMMANDS = {"voice": "Talk with it from a phone", "tell_session": ""}
-_FIND = 'args=$(ps -o args= -p $PPID); session=${args#* keep }; session=${session%/*/jobs/*}; furb=${args%% keep *}\n'
+# After a landing the program that keeps this command is the copy in the folder of the session, which finds no texts beside it. The build that serves the session has both.
+_FIND = '''args=$(ps -o args= -p $PPID); session=${args#* keep }; session=${session%/*/jobs/*}; furb=${args%% keep *}
+[ -x "$session/.build/furb" ] && furb="$session/.build/furb"
+'''
 # Of the sessions that a name fits, one whose folder has just this name goes before one whose path only holds it, and then one that runs. This
 # session counts too, so its own name never leads to another one.
 _TELL = _FIND + r'''all=$("$furb" sessions) || exit 1

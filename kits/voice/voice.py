@@ -9,7 +9,7 @@ The page sends the sound of the phone. ears.py finds the speech in it here, a mo
 agent as one message about "voice". Another model reads aloud what that agent says, in one voice.
 
 Nothing waits on a connection. The phone and this server number what they send, keep it until the other side has it, and go on from there. What he
-said stands in voice/kept.db of the session from before the phone forgets it until the log of the session holds it, and what the agent said is
+said stands in .voice/kept.db of the session from before the phone forgets it until the log of the session holds it, and what the agent said is
 read from that log. So a kill of any part loses no word and says none twice."""
 import asyncio, base64, contextlib, io, json, os, pathlib, re, secrets, shutil, signal, sqlite3, struct, subprocess, sys, time, unicodedata, wave
 from array import array
@@ -50,7 +50,8 @@ STUCK = 6  # how long the session may give no proof of its work before the page 
 # The page keeps these in the voice of the talk, and says them when no voice can come from here.
 PHRASES = {
   "lost": "Je n'ai plus de réseau. Continue, je garde ce que tu dis.",
-  "back": "C'est bon, le réseau est revenu.",
+  "down": "Ton Mac ne répond pas. Continue, je garde ce que tu dis.",
+  "back": "C'est bon, la connexion est revenue.",
 }
 SOUND, EVENT, BEHIND = 0, 1, 2  # the kinds of a message. BEHIND is a sound after which the phone has more to send at once
 AGAIN = aiohttp.ClientError, OSError, TimeoutError, ValueError, KeyError  # what a later try can cure
@@ -358,11 +359,23 @@ class Speech:
     return self.store[kept]
 
 
+def home(session):
+  """Where the page keeps what it holds. The dot keeps it out of the folder of an agent, which goes with that agent. What an older version left there moves along."""
+  old, new = session / "voice", session / ".voice"
+  new.mkdir(mode=0o700, exist_ok=True)
+  if not (new / "kept.db").exists():
+    for name in "heard.jsonl", "kept.db-wal", "kept.db":  # the file itself last, so a kill between two moves the rest at the next start
+      if (old / name).exists():
+        (old / name).rename(new / name)
+  return new
+
+
 class Talk:
   """The talk: his sound becomes messages, and what the agent says becomes sound. Each part goes on by itself."""
 
   def __init__(self, session, folder, furb, agent):
-    self.kept, self.store = session / "voice", Store(session / "voice")
+    self.kept = home(session)
+    self.store = Store(self.kept)
     self.room, self.phone = Room(session, folder, furb, agent, self.store, self.says), Phone(self.heard)
     self.speech = Speech(self.room, folder, self.store, self.phone.tell)
     self.talk = deque(self.store["talk"] or [], 40)  # the last things that were said, as [who, text]
