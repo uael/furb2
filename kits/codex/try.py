@@ -176,13 +176,13 @@ def another(child, login):
 
 def limit(run):
   waits = whole(run, (TURN, TURN))
-  assert waits[0]['waits'].startswith('limit: ') and asked[1][0] - asked[0][0] >= 4, (waits, asked)
+  assert waits[0]['waits'].startswith('limit: ') and 'tries' not in waits[0] and asked[1][0] - asked[0][0] >= 4, (waits, asked)
 
 
 def waited(word, kind=''):
   def check(run):
     waits = whole(run, [TURN] * len([one for one in asked]))
-    assert any(word in one['waits'] and one['waits'].startswith(kind) for one in waits), waits
+    assert any(word in one['waits'] and one['waits'].startswith(kind) for one in waits) and waits[-1].get('tries', 1) == 1, waits
   return check
 
 
@@ -341,6 +341,7 @@ CASES = {
 }
 # A fault to plant: the case that must see it, what stands in the program, and what takes its place.
 PLANTED = [
+  ('a limit with a reset', "{'tries': failed} if kind != 'limit' else {}", "{'tries': failed}"),
   ('a host that is down says which try comes', 'why, tries + 1, time', 'why, tries, time'),
   ('a reply', "(ask['system'] or '').encode()", "json.dumps([ask['system'], ask['history'][:1]]).encode()"),
   ('a result that it makes up', "      if reply.over:", "      if False:"),

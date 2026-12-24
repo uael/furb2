@@ -22,6 +22,7 @@ WORDS = {
   'no model': ("There's an issue with the selected model (x). It may not exist or you may not have access to it.", 404),
   'refused connection': ('API Error: Connection refused \u2014 a firewall or proxy may be blocking it (ECONNREFUSED)', None),
   'busy': ('API Error: 529', 529),
+  'busy, and it counts': ('API Error: 529', 529),
   'a busy host that speaks of a limit': ('API Error: Server is temporarily limiting requests (not your usage limit)', 429),
   'spend limit': ("You've hit your monthly spend limit \u00b7 raise it at clau.de/usage-credits", 429),
   'no money': ('Credit balance is too low', 400),
@@ -198,7 +199,8 @@ CASES = {
   'too long': ({}, [], r'\Atoo long: ', ("'too long|context", "'x|context")),
   'no model': ({}, [], r'\Aneeds a person: ', ("404: 'needs a person'", "404: 'busy'")),
   'refused connection': ({}, ['no network: .*ECONNREFUSED'] + REPLY, None, ("'connect|network|socket|fetch failed|ENOTFOUND|ECONN'", "'nothing'")),
-  'busy': ({}, ['busy: '] + REPLY, None, ("503, 504, 529)", "503, 504)")),
+  'busy': ({}, ['busy: .*Nothing is lost: try 2 comes at '] + REPLY, None, ("503, 504, 529)", "503, 504)")),
+  'busy, and it counts': ({}, ['busy: '] + REPLY, None, ("until, tries=tries)", "until)")),
   'a busy host that speaks of a limit': ({'accounts': [A, B]}, ['busy: '] + REPLY, None, ("(?<!not your )", "")),
   'spend limit': ({'accounts': [A, B]}, ['b goes on in place of a, which is at its limit: .*spend limit'] + REPLY, None, ("(usage|spend) limit", "usage limit")),
   'no credits': ({'accounts': [A, B]}, ['b goes on in place of a, which is at its limit: .*credits'] + REPLY, None, ("out of (extra )?usage|", "")),
@@ -692,6 +694,8 @@ def wrong(folder, program, case):
   same = len(got) == len(lines) and all(map(fits, lines, got))
   if not same or child.returncode != (1 if cause else 0) or not re.search(cause or r'\A\Z', err) or cause and err.count('\n') > 2:
     return 'exit %s, lines %s, stderr %s' % (child.returncode, got, err[-300:])
+  if any('tries' in one and 'try %d comes at ' % (one['tries'] + 1) not in one['waits'] or ('tries' in one) != ('Nothing is lost' in one.get('waits', '')) for one in got):
+    return 'a wait does not say which try comes: %s' % got
   if case == 'no secret':
     held = [os.path.join(at, name) for at, _, names in os.walk(folder) for name in names]
     return any('secret-' in text for text in [out, err] + [read('', path) for path in held]) and 'a file or a line holds a token'

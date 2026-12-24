@@ -493,6 +493,7 @@ def main():
     return awaits(os.path.expanduser(sys.argv[2]), float(sys.argv[3]))
   ask = load('ask.json')
   settings = dict({'login': {'file': '~/.config/furb/auth/codex.json'}, 'quiet': 30, 'stall': 600}, **ask.get('settings') or {})
+  failed = 0  # how often a host failed: `furb run` ends by it, and never for a limit, whose end is known
   for tries in itertools.count(1):
     try:
       done, held = attempt(ask, settings)
@@ -507,8 +508,8 @@ def main():
       kind, why, until = 'no network', 'OpenAI cannot be reached (%s)' % (getattr(no, 'reason', None) or no), 0
     if kind not in AGAIN:
       sys.exit('%s: %s' % (kind, why))
-    until = max(until, time.time() + min(60, 2 ** tries))
-    say(waits='%s: %s. Nothing is lost: try %d comes at %s' % (kind, why, tries + 1, time.strftime('%H:%M:%S' if until < time.time() + 3600 else '%a %H:%M', time.localtime(until))), until=until, tries=tries)
+    until, failed = max(until, time.time() + min(60, 2 ** tries)), failed + (kind != 'limit')
+    say(waits='%s: %s. Nothing is lost: try %d comes at %s' % (kind, why, tries + 1, time.strftime('%H:%M:%S' if until < time.time() + 3600 else '%a %H:%M', time.localtime(until))), until=until, **{'tries': failed} if kind != 'limit' else {})
     while time.time() < until:  # the clock of the wall also passes while the machine sleeps
       time.sleep(min(20, max(0.05, until - time.time())))
 

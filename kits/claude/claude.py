@@ -48,9 +48,9 @@ def say(**line):
   print(json.dumps(line), flush=True)
 
 
-def wait(why, until, sooner=lambda: None, shown=0):
+def wait(why, until, sooner=lambda: None, shown=0, **more):
   """Say why nothing comes, then wait for a time of the wall clock, which also passes while the machine sleeps. What is shown can be later than the next try."""
-  line = {'waits': why, 'until': until if shown == 0 else shown}
+  line = dict(waits=why, until=until if shown == 0 else shown, **more)
   if SAID[0] != line:
     say(**line)
   while time.time() < until and not sooner():
@@ -379,7 +379,7 @@ def main():
     if shares and 'cache_control' in str(problem):
       shares = False  # Claude takes four marks, and Claude Code sets some of its own: without this one the past only costs more
       continue
-    tries += 1
+    tries += problem.kind not in (SIGNED_OUT, LOCKED, SHUT, 'limit')  # how often a host failed in a row: `furb run` ends by it, and never for a limit, whose end is known
     back, why = 0, str(problem) or 'Claude Code stopped with no word'
     if reply.sent and problem.kind not in FINAL:
       say(again=True)
@@ -395,7 +395,8 @@ def main():
     elif problem.kind == 'limit':
       accounts.until(name) > time.time() or accounts.park(name, 'at its limit: ' + why[:200], time.time() + 300)
     else:
-      wait('%s: %s. It is asked again then' % (problem.kind, why), time.time() + min(60, 2 ** tries))
+      until = time.time() + min(60, 2 ** tries)
+      wait('%s: %s. Nothing is lost: try %d comes at %s' % (problem.kind, why, tries + 1, time.strftime('%H:%M:%S', time.localtime(until))), until, tries=tries)
 
 
 def answered():
