@@ -16,7 +16,7 @@ def looks(texts, Walk):
 
 def named(texts, Walk):
   """He names the image as he names a file in a message, with @ in front and quotes around a name with a blank. The agent gets it once."""
-  for line, path in ('/view_image @shot.png', "shot.png"), ('/view_image @"my shot.png"', "'my shot.png'"), ('/view_image path=@shot.png 8x6+0+2', "shot.png"):
+  for line, path in ('/view_image @shot.png', "shot.png"), ('/view_image @"my shot.png"', "'my shot.png'"), ('/view_image path=@shot.png 8x6+0+2', "shot.png"), ('/see @"my shot.png"', "'my shot.png'"):
     w = Walk(texts, ["sight"]); w.step("kit", "sight", texts["sight"], {"folder": "/kits/sight"}); w.command(line)
     name, command = next((n, a[2][0]) for n, a in w.open.items() if a[0] == "bash")
     if f"/see.py {path} " not in command: return f"{line} runs {command}"

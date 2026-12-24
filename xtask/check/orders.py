@@ -874,7 +874,7 @@ def dated(texts, Walk):
   give("forget([], 'in short'); print(3)")
   if "10:01 UTC" not in turns()[-1]: return f"after a compaction it reads {turns()[-1]!r}"
 
-PLANTS += [("an agent guesses its effort", "' at its default effort' * (not re.search(", "'' * (not re.search(")]
+PLANTS += [("an older name of a command hands on the sign @ with the path", ".get(f.__name__, {}).items():", ".get(own, {}).items():"), ("an agent guesses its effort", "' at its default effort' * (not re.search(", "'' * (not re.search(")]
 
 @own("a kit with no verb")
 def silent(texts, Walk):

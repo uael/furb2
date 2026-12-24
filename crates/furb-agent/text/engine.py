@@ -1260,7 +1260,7 @@ def _call(name, rest):
     given[p.name], rest = (rest.split(None, 1) + [""])[:2] if more else (rest.removeprefix(p.name + "="), "")
   lacks = [p.name for p, _ in all_ if p.default is p.empty and p.name not in given and p.kind is not p.VAR_POSITIONAL]
   if lacks: raise Refused(f"/{name} needs {' and '.join(lacks)}: {(inspect.getdoc(f) or '').partition(chr(10))[0]}")
-  for word, kind in (getattr(kits.get(f.__module__), "WORDS", None) or _WORDS).get(own, {}).items():  # a file or an agent can have the sign @ in front, as in a message: @src/log.rs or @"a shot.png"
+  for word, kind in (getattr(kits.get(f.__module__), "WORDS", None) or _WORDS).get(f.__name__, {}).items():  # a file or an agent can have the sign @ in front, as in a message: @src/log.rs or @"a shot.png"
     if word in given and isinstance(kind, str) and kind not in ("", "person"): given[word] = re.sub(r'(?<!\S)@(?:"([^"]+)"|(?=\S))', lambda m: m[1] or "", given[word])
   took = {p.name: tuple(_typed(p.name, t, one) for one in given[p.name].split()) if p.kind is p.VAR_POSITIONAL else _typed(p.name, t, given[p.name]) for p, t in all_ if p.name in given}
   if all(p.kind is not p.VAR_POSITIONAL for p, _ in all_): return f(**took)
