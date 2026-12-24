@@ -186,7 +186,12 @@ impl Words<'_> {
 
 impl Caller {
   pub(crate) fn read<'a>(&mut self, text: &'a str, may: May, owner: &str) -> Result<Asked<'a>, Refused<'a>> {
-    let mut line: Line = serde_json::from_str(text).map_err(|why| Refused { key: "".into(), why: why.to_string() })?;
+    let mut line: Line = serde_json::from_str(text).map_err(|why| {
+      // Who waits for a key hears of it also when another word of its line does not fit.
+      let whole: Value = serde_json::from_str(text).unwrap_or_default();
+      let named = |name: &str| whole.get(name).and_then(Value::as_str);
+      Refused { key: named("look").or_else(|| named("key")).unwrap_or_default().to_owned().into(), why: why.to_string() }
+    })?;
     let (Word(key), Word(to)) = (line.look.as_ref().unwrap_or(&line.key).clone(), line.to.clone());
     let by = line.by.take().map(|Word(by)| by);
     match self.what(line, text, (by.as_deref(), may, owner)) {
