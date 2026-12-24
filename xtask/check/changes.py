@@ -42,6 +42,9 @@ reader = await start_agent("reader")
 ---''' + ONE + r'''
 await one("good", change, other("is yours{", "is yours now{"))
 got.append(["it runs", "is yours now" in furb.source])
+BEGINS = '[*left, *me.given.get("first_programs", ())]'
+await one("begins for ever", change, other(BEGINS, "['1'] * 40"))
+await one("begins", change, other(BEGINS, "['1', 'await read(\".\")', 'await bash(\"true\")', '4', *left]"))
 await one("no python", change, "def (")
 await one("a loop", change, other(LOOP, '  while kind == "message": pass\n' + LOOP))
 await one("not created", change, other(LOOP, '  if kind == "created": raise ValueError("planted")\n' + LOOP))
@@ -111,7 +114,7 @@ def change(wrong):
   s, got = session("change", CHANGE)
   root, all_ = s.folder / "root", dict(got)
   engine, memory = root / "crates/furb-agent/text/engine.py", root / "kits/memory/agent.py"
-  for label, part in {"good": "engine.py", "no python": "SyntaxError", "a loop": "fuel", "not created": "in a new agent", "the same": "engine.py", "what no model reads": "engine.py", "no such kit": "kit.toml", "a default kit": "memory/agent.py", "a kit asked for": "improve/agent.py"}.items():
+  for label, part in {"good": "engine.py", "begins for ever": "more than 32 programs", "begins": "engine.py", "no python": "SyntaxError", "a loop": "fuel", "not created": "in a new agent", "the same": "engine.py", "what no model reads": "engine.py", "no such kit": "kit.toml", "a default kit": "memory/agent.py", "a kit asked for": "improve/agent.py"}.items():
     if part not in str(all_[label]): wrong.append(f"{label}: {all_[label]}")
   twice = sorted("holds another text" in said for label, said in got if label == "two at once")
   if twice != [False, True]: wrong.append(f"two at once: {[said for label, said in got if label == 'two at once']}")

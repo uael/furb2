@@ -18,6 +18,8 @@ const SHOWN: usize = 3;
 const SHARES: usize = 4;
 /// What a model says while a text is stirred, one after the other.
 const WORDS: [&str; 3] = ["print('seen')", "tell('noted')", "pass"];
+/// So many programs that a text brings for a new agent run while it is stirred, since one can bring them for ever.
+const BEGINS: usize = 32;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub(crate) struct Asked {
@@ -112,26 +114,40 @@ fn silent(said: &Heard) -> Option<String> {
 }
 
 /// Whether a stir answers this call: what a model says, and what a hook of a kit began, whose call names no ask and can hold a model back. A call
-/// of a program holds none.
+/// of a program from before the stir holds none.
 fn serves(call: &str) -> bool {
   let kind = kind(call);
   matches!(kind, "reply" | "first_programs" | "files") || asks(kind) && call.split_once(',').is_some_and(|(_, words)| words.trim_start().starts_with("null"))
 }
 
-/// Play on from the step that gave a sandbox another text: a person speaks, a model answers three times, and files are asked for. The sandbox is
-/// thrown away after it. A text passes when nothing raises, each call has the words that the world takes, no ask waits for nothing,
-/// and a model is asked.
-async fn stir(sandbox: &mut Sandbox, (row, at): (i64, f64), said: &Heard, mut open: Vec<String>) -> Result<(), String> {
+/// A call that a stir answers, with the program of one that runs what a text brings and asks no model.
+struct Open {
+  name: String,
+  program: Option<Value>,
+}
+
+impl Open {
+  fn of(name: String, call: &str) -> Self {
+    let program = (kind(call) == "first_programs").then(|| serde_json::from_str::<(String, Value, Value)>(call).ok()).flatten();
+    Self { name, program: program.map(|(.., program)| program) }
+  }
+}
+
+/// Play on from the step that gave a sandbox another text: a person speaks, the first programs of an ask run as they stand, a model answers
+/// three times, and files are asked for. The sandbox is thrown away after it. A text passes when nothing raises, each call has the words that
+/// the world takes, no ask waits for nothing, and a model is asked.
+async fn stir(sandbox: &mut Sandbox, (row, at): (i64, f64), said: &Heard, mut open: Vec<Open>) -> Result<(), String> {
   let (mut row, mut asked) = (row, 0);
-  let mut take = |said: &Heard, row: &mut i64, open: &mut Vec<String>| -> Result<(), String> {
+  let mut take = |said: &Heard, row: &mut i64, open: &mut Vec<Open>| -> Result<(), String> {
     for call in &said.calls {
       *row += 1;
       let kind = kind(call);
       if asks(kind) {
         Call::of(call)?;
       }
-      if serves(call) {
-        open.push(format!("{kind}{row}"));
+      // A program that runs here waits for its own calls too, and none of them reaches anything outside.
+      if serves(call) || asks(kind) {
+        open.push(Open::of(format!("{kind}{row}"), call));
       }
       asked += usize::from(kind == "reply");
     }
@@ -139,7 +155,7 @@ async fn stir(sandbox: &mut Sandbox, (row, at): (i64, f64), said: &Heard, mut op
   };
   take(said, &mut row, &mut open)?;
   let mut event = json!(["message", "@furb", "", "", "A message, to see whether this text still hears and answers."]);
-  let mut words = WORDS.iter();
+  let (mut words, mut begins) = (WORDS.iter(), 0);
   loop {
     row += 1;
     let said = hear(sandbox, (at, row), &event.to_string()).await.map_err(|why| format!("after {event:.200} {why}"))?;
@@ -147,10 +163,16 @@ async fn stir(sandbox: &mut Sandbox, (row, at): (i64, f64), said: &Heard, mut op
     if open.is_empty() {
       break;
     }
-    let name = open.remove(0);
-    event = if name.starts_with("files") {
+    let Open { name, program } = open.remove(0);
+    event = if let Some(program) = program {
+      begins += 1;
+      if begins > BEGINS {
+        return Err(format!("it begins more than {BEGINS} programs before it asks a model"));
+      }
+      json!(["done", name, [program, 0], null])
+    } else if name.starts_with("files") {
       json!(["done", name, [], null])
-    } else if name.starts_with("reply") || name.starts_with("first_programs") {
+    } else if name.starts_with("reply") {
       let Some(word) = words.next() else { break };
       json!(["done", name, [word, 10], null])
     } else {
@@ -195,7 +217,7 @@ pub(crate) async fn stand(log: &Path, snapshots: &Path, (agent, said): (&str, &[
     let (mut row, at) = log.last()?;
     // The agent goes on meanwhile, so what comes after this row is no part of it.
     let (from, _) = snapshot(&log, snapshots, interpreter, Some(row + 1))?;
-    let mut open: Vec<String> = log.open_calls()?.into_iter().filter(|call| serves(&call.said)).map(|call| call.name).collect();
+    let mut open: Vec<Open> = log.open_calls()?.into_iter().filter(|call| serves(&call.said)).map(|call| Open::of(call.name, &call.said)).collect();
     drop(log);
     let mut sandbox = opened(from).await?.0;
     let mut last = Heard::default();
@@ -203,7 +225,7 @@ pub(crate) async fn stand(log: &Path, snapshots: &Path, (agent, said): (&str, &[
       for call in &last.calls {
         row += 1;
         if serves(call) {
-          open.push(format!("{}{row}", kind(call)));
+          open.push(Open::of(format!("{}{row}", kind(call)), call));
         }
       }
       row += 1;
