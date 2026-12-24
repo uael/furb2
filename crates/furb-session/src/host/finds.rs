@@ -82,7 +82,7 @@ impl Host {
   fn seek(&mut self, client: u64) {
     let Some(one) = self.clients.get_mut(&client).filter(|one| !one.searches.runs) else { return };
     let Some(search) = one.searches.next.take() else { return };
-    match list(&mut self.folders, &mut self.jobs, &search.folder) {
+    match list(&mut self.folders, &mut self.jobs, &search.folder).or_else(|| search.seek.opens().then(Default::default)) {
       Some((listed, why)) => {
         one.searches.runs = true;
         one.searches.early = matches!(self.folders.get(&search.folder), Some(Folder::Reads(_))).then(|| search.clone());

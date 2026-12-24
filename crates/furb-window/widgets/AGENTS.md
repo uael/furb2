@@ -19,7 +19,7 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 - What `do()` gets is written at the end of the step: give it a copy.
 - What `state()` holds comes back with its keys sorted, `x.0.10` before `x.0.2`: sort by a value such as `at`.
 - An ask to people with `{"state": ...}` beside its type is no question: `questions()` leaves it out and `states(agent)` gives it.
-- `look()` asks again only when something draws, each ten seconds at most. When what must be there is missing, set the `at` of that question in `seen` to 0, once. Before its first answer a list has no rows, so a key meant for them asks for `came` in `seen` first.
+- `look()` asks again only when something draws, each ten seconds at most. When what must be there is missing, set the `at` of that question in `seen` to 0, once. Before its first answer a list has no rows, so a key meant for them asks for `came` in `seen` first, as `early()` does: an enter that fell through sent half of a path as a message. The rows of another word never stand for the one that he types now, or the best row changes under his hand.
 - No kit has a name here (`xtask/check/apart.py`): give a door. What one feature alone needs goes into its kit.
 - What the session has not told yet is unknown and never none: say "ended" of an agent only once `me.known` is set. A call whose end the page lacks counts as ended with neither value nor error, so read `a.value` only once it is there.
 - `calls` holds the past of the agent of the page and, of all others, only what came since this window opened. So what is said of another agent over a time, such as its last change, comes from the logs by `look.py` of a kit, and is unknown before that: it said `no result 1h` of agents that had just written.

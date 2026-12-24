@@ -31,7 +31,7 @@ Its `lib.rs` says how a session goes on. The decisions behind it stand in the sk
 - The words of a person open an agent that ended (88): it hears `created` once more, so what ran stays over, and the mark of its end leaves the log in that step. A copy (30) makes two of one. An agent, a question and a command open nothing. The first word plays its past (72): its memory, kept, would hold some 10 MB for each.
 - An agent stays in the loop and has no future of its own (84). With one (48) what the loop reads between its waits becomes messages or copies, and two that send to each other through full queues wait for ever. A call of an agent is no client: it has the number `CALL`, and an answer finds it by `agent.call` (88).
 - A way back opens the sandbox of the old moment first, and stops what came later once that stands (92). Meanwhile it is not that of now: no save, no sleep and no tick, as `way` says.
-- A word behind `@` is sought by `nucleo-matcher` in a list that stands in memory, a second old at most (88). On 99,999 paths it took 1.8 ms at the median and found as much as a matcher of our own (79).
+- A word behind `@` is sought by `nucleo-matcher` in a list that stands in memory, a second old at most (88). On 99,999 paths it took 1.8 ms at the median and found as much as a matcher of our own (79). A daemon that is new, as after each landing, has no list, and reading it took 4.3 s on a busy machine: so what one folder answers, as `../`, waits for none (`opens`), and what else can do without it goes there too.
 
 ## How to find a fault
 

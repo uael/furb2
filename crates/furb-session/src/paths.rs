@@ -236,6 +236,13 @@ pub(crate) struct Seek {
   pub(crate) within: Option<PathBuf>,
 }
 
+impl Seek {
+  /// Whether one folder holds the whole answer, so that no list is needed.
+  pub(crate) fn opens(&self) -> bool {
+    matches!(self.word.as_str(), "." | ".." | "~") || self.word.starts_with(['.', '~', '/']) && self.word.ends_with('/')
+  }
+}
+
 /// What a word names, counted from the folder `from`, of which `listed` is the list. As soon as the word can be a path, what its folder holds comes
 /// first, as a shell reads it.
 pub(crate) fn find(seek: &Seek, from: &Path, home: &Path, listed: &Listed) -> Found {
