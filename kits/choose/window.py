@@ -115,7 +115,7 @@ def answer(a, f, s):
     except (ValueError, SyntaxError): return notice(f"it needs {SORTS.get(f.answer_type, f.answer_type)}", "warn", 4)
   if f.parts:
     s.given = {**s.given, f.parts[f.step]: value}
-    if f.step + 1 < len(f.parts): return goes(a, s, f.step + 1)
+    if f.step + 1 < len(f.parts): takes.since = me.now; return goes(a, s, f.step + 1)
     value = s.given
   send(answer=a.name, to=a.agent, value=value)
   kept.pop(f"choice {name(a)}", None)
@@ -128,7 +128,7 @@ def onward(a):
   before = [name(b) for b in in_order()]
   at, still = before.index(name(a)) if name(a) in before else 0, [name(b) for b in waiting() if b is not a]
   rest = [b for b in before[at + 1:] + before[:at] if b in still]
-  which.at, takes.on = rest[0] if rest else "", bool(rest)
+  which.at, takes.on, takes.since = rest[0] if rest else "", bool(rest), me.now
 
 def puts_off(a):
   send(command=f"/later {a.name}", to=a.agent)
@@ -192,9 +192,17 @@ def takes(key, *x):
   """The keys while this person answers."""
   a = current(waiting())
   if not a: takes.on = False; return press(key, *x)
+  if key in ("enter", "ctrl+c", "ctrl+l") and me.now - takes.since < 0.5: takes.since = me.now; return  # a second press on the question before, or one that is held, never answers this one
+  was, takes.since, takes.typed = takes.typed, 0, None
   if which.lent and key in ("type", "paste"):  # what no choice takes begins a message, unless he stands on his own answer
-    f = form(a)
-    if not (f.own and held(a, f).at == len(f.names)) and not (key == "type" and (x[0].isdecimal() and 0 < int(x[0]) <= len(f.names) + f.own or f.many and x[0] == " ")): takes.on = which.lent = False; return press(key, *x)
+    f = form(a); s = held(a, f)
+    if not (f.own and s.at == len(f.names)):
+      _, typed, _, *stood = was if was and was[0] == name(a) and me.now - was[2] < 2 else (name(a), "", 0, s.at, s.marks)
+      if key == "type" and (x[0].isdecimal() and 0 < int(x[0]) <= len(f.names) + f.own or f.many and x[0] == " "): takes.typed = name(a), typed + x[0], me.now, *stood
+      else:  # a digit that more follows at once chose nothing: it begins his message
+        s.at, s.marks = stood
+        takes.on = which.lent = False
+        return press(key, typed + x[0])
   if a.end is not None: return leave(a) if key in ("enter", "esc", "tab", "ctrl+c") else below(key, *x) if key != "type" and not edited(key, "", 0) else None
   f = form(a); s = held(a, f); n = len(f.names)
   own, lo, hi = f.own and s.at == n, s.text[:s.caret], s.text[s.caret:]
@@ -227,7 +235,7 @@ def takes(key, *x):
     case _ if got := edited(key, s.text, s.caret):  # his message below never changes under the keys of the card
       if own: s.text, s.caret = got
     case _: below(key, *x)
-takes.on, takes.aside = False, set()
+takes.on, takes.aside, takes.since, takes.typed = False, set(), 0, None
 
 def below(key, *x):
   """What the card has no use for goes where it goes without it, such as the wheel."""

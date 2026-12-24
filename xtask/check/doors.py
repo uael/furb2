@@ -31,16 +31,16 @@ HEARS = '      case "say", [to, "/", line]'
 COPIED = "copied 1 line"
 ANEW = "the window begins anew"  # no word says so, and the page of before stays until the next one is there: the kit of this check says it in each sandbox
 BEGINS = b"]2;BEGAN"
-WAITS = "tab to choose|tab or click to answer"  # a question that no key of this person opened takes none of his keys before that
+WAITS = "tab to choose|tab or click to answer|tab +use this view"  # a question that no key of this person opened takes none of his keys before that
 CASES = {
   "copy": ("/copy", COPIED, False), "resume": ("/resume", "there is nothing to resume", False), "stop": ("/stop", "Stopped sleep 60", False), "find": ("/find heard", "older .*newer", True),
   "close_pane": ("/close_pane", "in no pane of Rex", False), "spending": ("/spending", r"Spending .*today", True),
   "openrouter_login": ("/openrouter_login", r"OpenRouter +ready", True),
-  "context": ("/context", "■ Engine", False), "repair_furb": ("/repair_furb", "does not repair itself in this session", True), "config": ("/config", "enter change +delete", True), "dictate": ("/dictate", "kits.dictation", True), "claude_accounts": ("/claude_accounts", r"Accounts  \d", True),
+  "context": ("/context", "■ Engine", False), "repair_furb": ("/repair_furb", "does not repair itself in this session", True), "config": ("/config", "Memory limit per command", True), "dictate": ("/dictate", "kits.dictation", True), "claude_accounts": ("/claude_accounts", r"Accounts  \d", True),
   "wishes": ("/wishes", "No wishes yet", True), "decisions": ("/decisions", "No decision yet", True), "schedule": ("/schedule", "Nothing is planned", True), "changes": ("/changes", "The changes do not show", True), "rewind": ("/rewind", "Rewind to before", True), "members": ("/members", "is here, can run commands, owner", False),
   "mcp": ("/mcp", "No MCP server yet|all its tools", True), "login": ("/login", "Search providers", True), "skills": ("/skills", "Search skills by name", True), "do": ("/do", r"Change the model +/model", True), "beside": ("/beside", "main is the only agent here", False), "help": ("/help", "Search commands, agents and settings", True), "discussions": ("/discussions", "No discussion is open", True), "image": ("/image gone.png", r"image-1\.png", False), "sessions": ("/sessions", "Search sessions", True), "restart": ("/restart", "connecting again", False), "claude_login": ("/claude_login", r"Accounts  \d", True), "refresh": ("/refresh", ANEW, False), "quit": ("/quit", None, False),
 }
-HAND = {"stop": "not done", "restart": "a press of yours restarts", "refresh": "a press of yours begins", "changes": "Nobody looked at the changes here yet"}  # what goes on as an act of this person needs his key: an agent has stop(name) for its own work, and people no program that ends theirs
+HAND = {"find": "tab +use this view", "stop": "not done", "restart": "a press of yours restarts", "refresh": "a press of yours begins", "changes": "Nobody looked at the changes here yet"}  # what goes on as an act of this person needs his key: an agent has stop(name) for its own work, and people no program that ends theirs
 DOORS = {"typed": lambda line: None, "function": lambda line: f"/run say({line!r}, about='/')", "command": lambda line: f"/say about=/ {line}"}
 
 def given(door, names, root):

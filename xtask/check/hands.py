@@ -1,0 +1,134 @@
+"""hands: what the keys and presses of a person do in the window, played on its widgets alone, with no window, no session and no build.
+
+  uv run --no-project -p 3.15 python -B xtask/check/hands.py [law ..]
+
+Each law is played with a planted fault too, in the lines of the widgets, and must see it."""
+# /// script
+# requires-python = "==3.15.*"
+# [tool.furb.hands]
+# when = "commit"
+# reads = ["crates/furb-agent/interpreter/kernel.py", "crates/furb-window/widgets", "kits/choose/window.py"]
+# ///
+import json, os, pathlib, sys, types
+
+ROOT = pathlib.Path(os.environ.get("FURB_ROOT") or pathlib.Path(__file__).resolve().parents[2])
+WIDGETS = ROOT / "crates/furb-window/widgets"
+CHOOSE = "kits/choose/window.py"
+OFFERS = 'typing.Literal["Postgres", "SQLite"]'
+
+class Hand:
+  """A window of 120 by 40 on a session with one agent, whose clock moves with each step."""
+  def __init__(self, change=None, kits=()):
+    self.change, self.now, self.out, self.row = change or {}, [1.8e9, 0], [], 0
+    sys.modules["_furb"] = types.SimpleNamespace(library=lambda name: None)
+    for name in "kernel", "window": sys.modules.pop(name, None)
+    sys.modules["kernel"] = kernel = types.ModuleType("kernel")
+    exec(compile((ROOT / "crates/furb-agent/interpreter/kernel.py").read_text() + (WIDGETS / "kernel.py").read_text(), "kernel", "exec"), kernel.__dict__)
+    own = sorted((p for p in WIDGETS.glob("*.py") if p.name not in ("kernel.py", "window.py")), key=lambda p: (p.name != "widgets.py", p.name))
+    kernel.begin(self.text(WIDGETS / "window.py"), [["furb", "".join(f"\x0c{p.name}\n{self.text(p)}" for p in own)]], {})
+    self.kernel, self.furb = kernel, kernel.furb
+    self.step(["open", {"id": "w", "session": "s", "folder": "/home/ada/room", "offset": 0, "width": 120, "height": 40, "opened": "", "anew": False, "far": False, "words": []}, None])
+    self.step(["linked"])
+    self.own = next(m[3].__globals__ for m in self.furb.made if m[0] == "furb" and m[1] == "widget" and "typed" in m[3].__globals__)
+    self.line(you="@ada", may="command", people=[{"name": "@ada", "owner": True, "here": True, "may": "command", "windows": 1}])
+    self.line(agents={"main": {"model": "opus/high", "used": 1000, "window": 200000}}); self.line(past=[], view="main", before=None)
+    self.line(commands={"main": [{"name": n, "kit": "furb", "label": about, "about": f"{about}.", "words": [{"name": word, "type": "text", "must": True}]} for n, word, about in (("model", "name", "Take another model"), ("effort", "level", "Think more or less"))]})
+    for name in kits: self.step(["kit", name, self.text(ROOT / f"kits/{name}/window.py")])
+    self.step(far=2)
+  def text(self, path):
+    said = path.read_text()
+    for old, new in self.change.get(str(path.relative_to(ROOT)), ()):
+      assert said.count(old) == 1, f"the place of a planted fault stands {said.count(old)} times in {path.name}: {old}"
+      said = said.replace(old, new)
+    return said
+  def step(self, *events, far=0.12):
+    self.now[:] = self.now[0] + far, self.now[1] + 1
+    self.out += json.loads(self.kernel.step(json.dumps([*self.now, events])))["calls"]
+  def line(self, **said): self.step(["line", said])
+  def entry(self, *said, cause="room"): self.row += 1; self.line(entry={"agent": "main", "row": self.row, "cause": cause, "at": self.now[0], "said": [*said]}); return self.row
+  def key(self, *names):
+    for name in names: self.step(["key", name])
+  def types(self, said):
+    for sign in said: self.step(["type", sign])
+  def asks(self, words, answer_type=OFFERS): return self.entry("ask", "room", "@people", answer_type, words, [])
+  def rests(self):
+    for _ in range(4): self.step(far=1)
+  @property
+  def draft(self): return self.own["draft"].text
+  @property
+  def sent(self): return [c[1] for c in self.out if c[0] == "send" and {"say", "command", "answer", "stop"} & {*c[1]}]
+
+def config(*names): return {"keys": [{"key": n, "type": "number", "value": 5, "default": 5, "about": f"About {n}", "title": n, "fields": [], "file": None, "from": None} for n in names], "wrong": []}
+
+def twice(change, kits=()):
+  """A second enter on one question never answers the next one, which he has not read."""
+  h = Hand(change, kits); first = h.asks("Which database?"); h.asks("Delete the old rows?"); h.rests()
+  h.key("enter"); h.entry("done", f"ask{first}", "Postgres", None, cause=""); h.key("enter")
+  assert [s.get("answer") for s in h.sent] == [f"ask{first}"], h.sent
+  h.rests(); h.key("enter")
+  assert len(h.sent) == 2, "the next question takes no answer after a second"
+
+def digit(change, kits=()):
+  """A message that begins with the number of a choice keeps that number, and the number alone still chooses."""
+  h = Hand(change, kits); h.asks("Which database?"); h.rests(); h.types("2 of the tests fail"); h.key("enter")
+  assert [s.get("say") for s in h.sent] == ["2 of the tests fail"], h.sent
+  h = Hand(change, kits); h.asks("Which database?"); h.rests(); h.types("2"); h.key("enter")
+  assert [s.get("value") for s in h.sent] == ["SQLite"], h.sent
+
+def refused(change, kits=()):
+  """An answer in his own words that is refused stays, also when he has begun to write something else."""
+  h = Hand(change, kits); h.asks("Which name?", "str"); h.rests(); h.key("tab"); h.types("Lantern"); h.key("enter")
+  assert [s.get("value") for s in h.sent] == ["Lantern"], h.sent
+  h.types("n"); h.line(refused=h.sent[-1]["key"], why="somebody answered first")
+  assert h.draft == "n" and "Lantern" in json.dumps([h.own["by"], h.own["past"]]), (h.draft, h.own["by"], h.own["past"])
+
+def presses(change):
+  """A press on the model or the effort opens its choices and leaves his draft alone."""
+  for what in "model", "effort":
+    h = Hand(change); h.types("a long message"); h.step(["click", what])
+    assert h.own["palette_"]() and h.own["palette_"]().of == what, f"no choices of the {what} open"
+    h.key("esc", "esc"); assert h.draft == "a long message", h.draft
+
+def lit(change):
+  """What is lit in the list of ctrl+p stays lit when a question comes on top of it."""
+  h = Hand(change); h.key("ctrl+p"); h.key(*["down"] * 3); p = h.own["palette_"](); was = p.found()[p.pick].name
+  h.asks("Which database?"); h.step(); now = p.found()
+  assert now[0].name == "Answer main" and now[p.pick].name == was, (was, now[p.pick].name)
+
+def opened(change):
+  """Settings that an agent opens while he writes take none of his keys before tab, and his message goes out."""
+  h = Hand(change); h.line(config=config("alpha")); h.types("please stop")
+  h.entry("reply", "room", "opus/high", 0, [], []); h.entry("say", "room", "", "/", "/config alpha"); h.types(" now"); h.key("enter")
+  assert [s.get("say") for s in h.sent] == ["please stop now"], h.sent
+  h.key("tab", "enter"); assert h.own["now"].form["edit"] == "5", "after tab the settings take no key"
+
+def fields(change):
+  """The refused value of one setting never comes into the field of another one that he edits."""
+  h = Hand(change); h.line(config=config("alpha", "beta")); h.types("/config"); h.key("enter")
+  h.key("enter", "ctrl+u"); h.types("0"); h.key("enter", "down", "enter", "ctrl+u"); h.types("77")
+  h.line(refused=h.sent[-1]["key"], why="it takes a larger number"); assert h.own["now"].form["edit"] == "77", h.own["now"].form
+
+W, P, K = "crates/furb-window/widgets/widgets.py", "crates/furb-window/widgets/palette.py", "crates/furb-window/widgets/window.py"
+LAWS = [  # each with what it is played with, and the lines of its planted fault
+  (twice, (), {W: [("  if me.now - now.since < 1:", "  if a.lasted < 1:")]}), (twice, ("choose",), {CHOOSE: [("and me.now - takes.since < 0.5: takes.since", "and 0: takes.since")]}),
+  (digit, (), {W: [("    if me.now - at < 2: said = was + said", "    if 0: said = was + said")]}), (digit, ("choose",), {CHOOSE: [("return press(key, typed + x[0])", "return press(key, x[0])")]}),
+  (refused, (), {W: [("    keeps(str(own))", "    pass"), ("    elif not by.text: by.text", "    elif 0: by.text")]}),
+  (presses, None, {W: [('def _(_): opens_list("model")', 'def _(_): fill("/model ")')]}), (lit, None, {P: [("self.pick = names_.index(self.saw[1])", "pass")]}),
+  (opened, None, {K: [("d.on, d.asks = me.acting, not me.acting", "pass")]}), (fields, None, {W: [("now.form.edit is None and now.form.update(", "now.form.update(")]}),
+]
+
+def fault(law, kits, change):
+  try: law(change, *[kits] * (kits is not None))
+  except AssertionError as why: return str(why) or "it does not hold"
+
+def main(names):
+  bad = []
+  for law, kits, plant in LAWS:
+    if names and law.__name__ not in names: continue
+    called = " with ".join([law.__name__, *(kits or ())])
+    if why := fault(law, kits, None): bad.append(f"FAULT {called}: {law.__doc__} {why[:600]}")
+    elif not fault(law, kits, plant): bad.append(f"NOT SEEN {called}: what was planted")
+  print(*bad, f"{len(LAWS)} laws of the hand, each with its planted fault, {len(bad)} faults", sep="\n")
+  sys.exit(bool(bad))
+
+if __name__ == "__main__": main(sys.argv[1:])

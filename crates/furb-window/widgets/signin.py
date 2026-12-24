@@ -19,7 +19,9 @@ def signs_in(one):
 
 def gives_code(one):
   if palette_(): palette_().end(None)
-  if one["code"]: fill(one["code"])
+  if one["code"]:
+    if draft.text: keeps(whole(draft.text)) if by.text else lays_by()  # his draft waits meanwhile
+    fill(one["code"])
   else: send(command=f"/stop {one['stop']}")
 
 @command

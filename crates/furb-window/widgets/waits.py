@@ -3,7 +3,7 @@ WAITS_ACTS = {"look": ("/config trust", "Shows each of them, with its file. Noth
 
 @wrap("requests")
 def waits_row(below):
-  """What the folder brings. The names give way to the two presses, and a key never takes one: what a stranger wrote starts by no enter that was meant for the input."""
+  """What the folder brings. The names give way to the two presses, and no key takes one, since a stranger wrote what would start."""
   names = sorted(me.config.get("waits") or {})  # .furb, its settings and kits, stands first
   if not names: return below
   folder = homed(me.folder) if me.width >= 90 else ""

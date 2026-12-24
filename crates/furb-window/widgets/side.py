@@ -49,7 +49,7 @@ def card(agent, how):
     if breadth() < 40: says, time_ = [("no result", "")], since(dry)  # beside both nothing is left of what it does
     else: time_ = f"no result {since(dry)}"
   if len(says) > 1 and says[0] == ("running ", "dim"): says = says[1:]  # its sign says that it runs
-  if rank == 1 and on: first_, *more_ = pieces(says); says = [*shine(first_[0], "dim"), *more_]  # the light goes over what he looks at alone, and work has no color, so what needs him is seen
+  if rank == 1 and on: first_, *more_ = pieces(says); says = [*shine(first_[0], "dim"), *more_]  # light on what he looks at alone, not work
   called = short(agent, max(12, breadth() - 21)) if says else agent  # what it does or asks keeps its place beside a long name
   if says and me.beside: called = called.ljust(over.names)  # what each one does begins in one column
   return box(text((called, "bold" if on else "" if rank < 2 else "dim"), ("  " if says else "", ""), *[(s, look_ or "dim", *on_) for s, look_, *on_ in pieces(says)], lead=(over.deep + sign[0], sign[1]), right=(" " + time_, "faint"), cut=True), edge="none", pad=2, fill="fill" if on else "", on=f"agent {agent}")

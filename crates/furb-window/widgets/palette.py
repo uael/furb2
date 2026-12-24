@@ -43,8 +43,8 @@ def fits(word, one):
 class Palette(Dialog):
   """The list while open. of is the command whose words he chooses, stem what he chose of them. only is the one group that it shows."""
   of = stem = had = only = ""
-  first = 0
-  def sets(self, value): self.value, self.caret, self.pick, self.first = value, len(value), 0, 0
+  first, saw = 0, None  # saw: the place of the lit row and what it is
+  def sets(self, value): self.value, self.caret, self.pick, self.first, self.saw = value, len(value), 0, 0, None
   def goes(self, n): self.of, self.stem, self.had = n, "", self.value; self.sets("")
   def begins(self, n): return self.goes(n) if any(w["must"] for w in usage()[n][0]) else self.runs(f"/{n}")
   def runs(self, line):
@@ -94,6 +94,13 @@ class Palette(Dialog):
     got.append(deed(f"Find “{short(said, 30)}” in this session", lambda: find_(said), "/find", "Search from the newest message back", "ctrl+f"))
     if not draft.text: got.append(deed(f"Write “{short(said, 30)}” to {view.agent}", lambda: fill(said), "", "It goes into the input and is not sent yet"))
     return got + [one for *_, one in loose[:max(0, 5 - len(named) - len(other))]]  # letters that lie apart are a guess, so they come last
+  def rows(self):
+    """What fits, made anew at each key and frame: the lit row is held by its name, so what comes above it changes no choice."""
+    those = self.found()
+    names_ = [(one.name, one.slash) for one in those]
+    if self.saw and self.saw[0] == self.pick and self.saw[1] in names_: self.pick = names_.index(self.saw[1])
+    if those: self.pick %= len(those); self.saw = self.pick, names_[self.pick]
+    return those
   def does(self, one):
     if not self.of:
       id = one.slash or one.name
@@ -101,7 +108,7 @@ class Palette(Dialog):
       if not (one.stays and self.only) and (one.slash[:1] != "/" or one.group in ("", "Settings")): self.end(None)
     one.does()
   def __call__(self, name, *x):
-    those = self.found()
+    those = self.rows()
     match name:
       case "ctrl+p": self.end(None)
       case "esc" | "backspace" if self.of and (name == "esc" or not self.value): self.of = ""; self.sets(self.had)
@@ -114,7 +121,7 @@ class Palette(Dialog):
       case "enter" | "click" | "up" | "down" | "tab" | "shift+tab": pass
       case _:
         super().__call__(name, *x)
-        if name in ("type", "paste", "backspace", "ctrl+u"): self.pick = self.first = 0
+        if name in ("type", "paste", "backspace", "ctrl+u"): self.pick, self.first, self.saw = 0, 0, None
 
 @widget("lists")
 def lists(group, hint, find=""):
@@ -126,20 +133,22 @@ def lists(group, hint, find=""):
 
 def palette_(): return next((d for d in reversed(dialogs) if type(d).__name__ == "Palette"), None)
 @once
-def fitting(): return palette_().found()
+def fitting(): return palette_().rows()
 
 @key("ctrl+p")
 def do_():
   """Find anything that you can do here, by a few letters. ctrl+p does the same."""
   Palette("", [], hint="Search commands, agents and settings").on = True
 command(do_)
+def opens_list(name):
+  """The choices of a command over the page. What he writes stays in the input."""
+  if command_of(name): do_(); palette_().begins(name)
 def by_key(name, one):
   """The key of a command does what its row in the list does."""
   @key(one)
   def _():
     if turned() or now.form or not command_of(name): return False
-    do_()
-    palette_().begins(name)
+    opens_list(name)
 for name_, one_ in KEYS.items(): by_key(name_, one_)
 
 @on("pressed")
@@ -187,7 +196,7 @@ def sought(below):
 
 @tip("choose")
 def _(n):
-  if (p := palette_()) and int(n) < len(those := p.found()): return [(those[int(n)].about or those[int(n)].name, "")]
+  if palette_() and int(n) < len(those := fitting()): return [(those[int(n)].about or those[int(n)].name, "")]
 
 @wrap("foot")
 def _(below):

@@ -16,7 +16,7 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 | `unread.py` | which agent said something that he has not looked at yet, and the title of the tab of his terminal |
 | `inner.py` | what a kit asks its own agent, as one row, with better words by `@wrap("inner")` |
 
-- Each `.py` here runs after `widgets.py`, by name, in one space: a name that two files define is that of the later one, also a `@wrap` that runs before the `@widget` of its name. `xtask/check/onename.py` names most of them, not a name that one file gives twice.
+- Each `.py` here runs after `widgets.py`, by name, in one space: a name that two files define is that of the later one, also a `@wrap` that runs before the `@widget` of its name. `xtask/check/onename.py` names most of them.
 - Widgets see a copy of the names of `window.py`, without those that begin with `_`: change its lists in place, `notices[:] = ...`. A kit sees the names of `window.py` alone. What it needs of a widget here becomes a `@widget` that gives a value.
 - No kit has a name here: give a door. `show("whence", a)` of a widget that nothing defines gives `None`, and `@widget("whence")` in a kit fills it.
 - The first word of a press, as `part` in `on="part 3"`, is one for all files.
@@ -29,7 +29,7 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 - A place that can be pressed may have no call behind it: ask first whether `calls_at()` is empty.
 - What shuts a list that a press opened stands below its rows that scroll, as `show fewer` in `idles.py`.
 - Between two things of a row `me.rests` is empty for 0.2 s: what stands only under the pointer stays half a second longer, as `pointed()` in `kits/projects/window.py`.
-- `again()` holds for the next frame alone: ask for it in the widget that waits, at each draw. A time that shows minutes asks for the next minute: one row of the side asked each second for hours, and the whole page was drawn for it. A part that can be missing for a moment goes through `held(name)`.
+- `again()` holds for the next frame alone: ask for it in the widget that waits, at each draw. A time that shows minutes asks for the next minute, since each draw is that of the whole page. A part that can be missing for a moment goes through `held(name)`.
 - `where.skip` counts the empty rows under an end that got shorter. `me.laid` and `me.room` do not.
 - What `do()` gets is written at the end of the step: give it a copy. What `state()` holds, and what a `Program` prints, comes back with its keys sorted as texts: sort by a value, or send a list.
 - `look()` asks again only when something draws, each ten seconds at most. Before its first answer a list has no rows: a key meant for them asks for `came` in `seen` first, as `early()`. Rows of another word never stand for the one that he types now.
@@ -42,6 +42,8 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 - `choose()` finds an option by any letters in it, so no option holds the first word of another one.
 - What a word of a command can be stands beside it, as `resume.words = {..}`, and goes before the `WORDS` of a kit. A kind that can be empty says so in `none`.
 - What comes into the draft in one step does not stand in `draft.text` yet: `beside` of `taken()`.
+- `kits/choose` is on by default and has keys of its own for a question: play what `faced()`, `types_()` or `enter()` does with one with that kit and without it.
+- A list made anew at each draw holds its lit row by name, as `rows()` of `palette.py`. What puts words into the input asks first whether a draft stands there.
 - A file is read once, into a snapshot that each window with the same texts begins from: no session, no size and no state stand then, and `me.now` is 0. So nothing at its top is worked out from `kept`, and what needs them waits for `@on("open")`, which a kit that is read into an open window calls once by itself. What must outlive a kill is kept as it changes, by `@on("drawn")`, since `goes` comes only to a window that ends well.
 - Of a view that takes the keys a restart brings back only that it is open and its `on`: what else it knows of the keys stands in `state()`.
 - Main may hold no more lines of Python here than it does, and a line over 140 signs counts twice: `python3 -B xtask/check/lines.py` tells it. So what is new in the look goes into a kit.
@@ -49,7 +51,7 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 
 ## See and prove it
 
-- `FURB_ROOT=<your tree> target/ready/furb` shows the widgets of your tree with no build. An open window shows a saved kit at once. For it and for each file here it begins anew 1 to 3 s later, and goes on where you were. Leave none open so on the session of a person: when its daemon ends, that window starts the next one with the same `FURB_ROOT`.
-- Play in a `git clone --local`, with a copy of the program as `FURB_BIN`, and change nothing there meanwhile. A scene that is red is played on a clone of main before you seek its cause. `xtask/check/scenes/AGENTS.md` says how one is written.
+- `FURB_ROOT=<your tree> target/ready/furb` shows the widgets of your tree with no build. An open window begins anew with each saved file within 3 s, and goes on where you were. Leave none open so on the session of a person: it would start the next daemon with that `FURB_ROOT`.
+- Play in a `git clone --local`, with a copy of the program as `FURB_BIN`, and change nothing there meanwhile. Play a red scene on main first. `xtask/check/scenes/AGENTS.md` says how one is written.
 - Before a landing play `names.py`, `onename.py` and `apart.py` of `xtask/check`: seconds, and each names what raises only before a person.
-- A window that computes all the time: count first how many steps come and by which events, since a frame that nobody needs costs as much as one that he does. What can wait sets `me.quiet` in `receive()`: rows of a command and an answer equal to the last one draw nothing at once, and `draw()` gives `None`. What depends on nothing but what came is `@still`, and no `@once`. Then `xtask/check/frame.py` names the widget. Else give a clone a `sys.setprofile` in `step()` of its `kernel.py`: one that counts by function for 12 s, or that raises with the stack after 1.5 million events. When the fuel still ends it and nothing is named, it is one pattern of `re`: `cargo xtask check patterns`.
+- A window that computes all the time: count first how many steps come and by which events. What can wait sets `me.quiet` in `receive()`: rows of a command and an answer equal to the last one draw nothing at once, and `draw()` gives `None`. What depends on nothing but what came is `@still`, and no `@once`. Then `xtask/check/frame.py` names the widget. Else give a clone a `sys.setprofile` in `step()` of its `kernel.py`: it counts by function for 12 s, or raises with the stack after 1.5 million events. When the fuel still ends it and nothing is named, it is one pattern of `re`: `cargo xtask check patterns`.

@@ -237,7 +237,7 @@ way = [
   "Its row says that the agent has his answer and goes on.",
 ]
 lines = [
-  { says = "A question comes with choices and room for his own words, and never takes a key of the draft that he is writing.", run = "flows:asks", at = "kits/choose" },
+  { says = "A question comes with choices and room for his own words, and never takes a key of the draft that he is writing.", run = "flows:asks + hands", at = "kits/choose" },
   { says = "An answer that leads all others clearly is taken by itself, and he reads that it was and can take another one.", run = "window:led", at = "kits/choose" },
   { says = "An agent can ask with an image or with a change of a file, and he sees the one and reads the other in its colors where he answers.", run = "flows:pictures + window:pictures + flows:changes + window:reads_on", at = "kits/choose" },
   { says = "An agent can ask for an answer of several parts, and he gives them one after another in the same card.", run = "window:fields", at = "kits/choose" },

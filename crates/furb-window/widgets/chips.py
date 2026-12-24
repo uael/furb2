@@ -6,7 +6,7 @@ was = types.SimpleNamespace(at=0)  # where the caret stood before the last key
 LINES, LETTERS = 6, 800  # a paste from there on is a chip
 IMAGE = re.compile(r"\.(png|jpe?g|gif|webp|bmp|tiff?|heic)$", re.I)
 BEHIND = re.compile(r'<pasted lines="(\d+)">\n|!\[([^\]\n]+)\]\(((?:[^()\n]|\([^()\n]*\))+)\)')
-NAMED = re.compile(r"(?<!\S)(?:@\"[^\"\n]*/[^\"\n]+\"|@[\w.~/-]*[/.][\w./-]*\w|\$[a-z][\w:-]{2,})(?![\w/-])")  # @src/log.rs or $review, also one that was typed
+NAMED = re.compile(r"(?<!\S)(?:@\"[^\"\n]*/[^\"\n]+\"|@[\w.~/-]*[/.][\w./-]*\w|\$[a-z][\w:-]{2,})(?![\w/-])")  # also one that was typed
 
 @wrap("theme")
 def _(looks): return looks | {f"chip-{kind}": f"{seen_on(looks[hue], looks['mark'][3:], 4.5)} {looks['mark']}" for kind, hue in dict(picture="keyword", paste="number", file="call", skill="rose").items()}

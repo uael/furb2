@@ -101,7 +101,7 @@ def queued(i):
 
 @widget("called back")
 def called_back(i):
-  """Whether a message of his that no agent read yet leaves the queue as the arrow brings it into the input. A kit that can take words back does it: with none he gets a copy."""
+  """Whether his message that no agent read leaves the queue as the arrow brings it into the input. With no kit for that he gets a copy."""
   return False
 
 @wrap("offers")

@@ -463,14 +463,14 @@ def sizes(w):
   assert "hereone" in w.text(), w.text()
 
 def effort(w):
-  """/effort offers what the model takes, the top row shows the one that was taken, and a press on it offers them again."""
+  """/effort offers what the model takes, the top row shows the one that was taken, and a press on it offers them again, while what he writes stays in the input."""
   w.until("to main +script")
   w.type("/effort "); w.until("low"); w.until("high"); w.until("default +chosen by script, in use")
   w.type("high\r"); w.until("to main +script +high")
-  w.rest(); w.press(*w.find("(?<=script  )high"))
-  w.until("┃ /effort"); w.until("high +in use"); w.until("default +chosen by script")
-  w.type("huge\r"); w.until("script takes no effort huge. It takes low, high, or default")
-  w.type("\x15/effort default\r"); w.until(r"to main +script +default effort"); w.press(*w.find("default effort")); w.until("┃ /effort")
+  w.type("half a message"); w.until("┃ half a message"); w.press(*w.find("(?<=script  )high"))
+  w.until("high +in use"); w.until("default +chosen by script")
+  w.type("huge\r"); w.until("script takes no effort huge. It takes low, high, or default"); w.until("┃ half a message")
+  w.type("\x15/effort default\r"); w.until(r"to main +script +default effort"); w.press(*w.find("default effort")); w.until("default +chosen by script, in use")
 
 def paused(w):
   """A paused agent stands as paused beside its name, with why and one press that lets it go on, and never as a question above the input. What he says to it ends the pause."""

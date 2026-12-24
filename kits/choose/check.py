@@ -360,7 +360,7 @@ def fields(w):
   """An answer with several parts is given one after another in the same card. One can be taken back, and the whole of it survives a restart."""
   w.until("to main +script"); w.type("Go\r")
   w.until("┃ May it land"); w.until("ok  1 of 3"); w.type("\t"); w.until("enter go on"); w.type("2\r")
-  w.until("how  2 of 3"); w.until("ok  no"); w.type("\x7f"); w.until("ok  1 of 3"); w.type("1\r"); w.until("ok  yes"); w.type("\r")
+  w.until("how  2 of 3"); w.until("ok  no"); w.type("\x7f"); w.until("ok  1 of 3"); w.type("1\r"); w.until("ok  yes"); w.rest(0.6); w.type("\r")
   w.until("why  3 of 3"); w.type("it is sm"); w.until("it is sm"); w.rest(0.8)
   w.kill(); w.daemon(); w.open()
   w.until("why  3 of 3"); w.until("how  squash"); w.until("enter answer"); w.type("all\r")
@@ -403,7 +403,7 @@ def puts_off(w):
   w.type("\x1b"); w.until("/ commands"); w.rest(1.5); w.kill(); w.daemon(); w.open()
   w.until("for later  Which store"); w.until("Press enter to answer"); x, y = w.find("for later  Which"); w.press(x + 10, y)
   w.until("Postgres  many"); w.until("enter answer")
-  w.type("2\r"); w.until(r"2  \[ \] door"); w.type("\r"); w.until(r"got \['Postgres', \['log'\]\]")
+  w.type("2\r"); w.until(r"2  \[ \] door"); w.rest(0.6); w.type("\r"); w.until(r"got \['Postgres', \['log'\]\]")
 
 def keeps(w):
   """In a narrow window the card at rest says what his silence decides and when, whole. A question that he answered with one of his own comes back under its number, and the other one keeps its own. The words that say click take the press."""
