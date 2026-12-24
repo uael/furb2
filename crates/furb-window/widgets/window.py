@@ -518,6 +518,51 @@ def order(line):
 
 # Dialogs: what a command or a kit asks this person, as await choose("Which?", ["one", "two"]).
 
+def aligned(old, new):
+  """What two lists share, of lines or of words, in the form of difflib, which gives the steps. What each holds once leads, and what lies between two of these is searched only while it is small: the search of
+  difflib takes the product of all that comes again, such as empty lines, so one long file used up all that a window may compute, and ended it."""
+  def many(rows):
+    of = {}
+    for row in rows: of[row] = of.get(row, 0) + 1
+    return of
+  short_ = min(len(old), len(new))
+  top = next((n for n in range(short_) if old[n] != new[n]), short_)
+  low = next((n for n in range(short_ - top) if old[-1 - n] != new[-1 - n]), short_ - top)
+  ends = len(old) - low, len(new) - low
+  one, two = many(old[top:ends[0]]), many(new[top:ends[1]])
+  place = {new[j]: j for j in range(top, ends[1]) if two[new[j]] == 1}
+  last, before_ = [], {}  # the longest chain of such lines that keep their order: its end for each length, and what stands before each
+  for i in range(top, ends[0]):
+    if one[old[i]] != 1 or (j := place.get(old[i])) is None: continue
+    at = bisect.bisect_left(last, j, key=lambda pair: pair[1])
+    before_[i, j] = last[at - 1] if at else None
+    last[at:at + 1] = [(i, j)]
+  chain, pair = [], last[-1] if last else None
+  while pair: chain.append(pair); pair = before_[pair]
+  made = [[0, 0, top]]
+  def joins(i, j, n):
+    if made[-1][0] + made[-1][2] == i and made[-1][1] + made[-1][2] == j: made[-1][2] += n
+    elif n: made.append([i, j, n])
+  for i, j in [*reversed(chain), ends]:
+    a, b = made[-1][0] + made[-1][2], made[-1][1] + made[-1][2]
+    ours, theirs, of = old[a:i], new[b:j], many(new[b:j])
+    if ours and theirs and sum(of.get(row, 0) for row in ours) <= 4000:
+      for x, y, n in difflib.SequenceMatcher(None, ours, theirs, autojunk=False).get_matching_blocks(): joins(a + x, b + y, n)
+    elif ours and theirs:  # too much that comes again, as in a table: each line is held against the one at its place
+      for n, (x, y) in enumerate(zip(ours, theirs)): joins(a + n, b + n, x == y)
+    joins(i, j, low if (i, j) == ends else 1)
+  found = difflib.SequenceMatcher(None, (), ())
+  found.matching_blocks = [*[one_ for one_ in made if one_[2]], [len(old), len(new), 0]]
+  return found
+
+def words_changed(old, new):
+  """Two versions of a line as pieces, where what differs is marked. Each stands whole and with no mark when they have little in common."""
+  a, b = (re.findall(r"\w+|\s+|[^\w\s]", said) for said in (old, new))
+  found = aligned(a, b)
+  if 4 * sum(n for _, _, n in found.matching_blocks) < len(a) + len(b): return [(old, "")], [(new, "")]
+  steps = [("".join(a[i:j]), "".join(b[k:l]), op != "equal") for op, i, j, k, l in found.get_opcodes()]
+  return [(was, "minusword" * on) for was, _, on in steps if was], [(now_, "plusword" * on) for _, now_, on in steps if now_]
+
 class Dialog:
   """A question of this window. One that a key or a click opened takes the keys, and any other waits for tab or a click, so it never takes what is being typed."""
   def __init__(self, title, options=None, value="", lines=False, hint=""):

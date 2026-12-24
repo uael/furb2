@@ -1,5 +1,5 @@
 """git in the window: /changes opens what the work changed. A line takes a comment, and all of them go to the agent as one message. What he asks there goes at once, and its answer stands at the line."""
-import difflib, functools, itertools
+import functools, itertools
 PATH, THREADS = ".furb/git/changes.diff", ".furb/git/threads.jsonl"  # as in agent.py
 KEY = json.dumps({"files": [PATH, THREADS]})
 own = types.SimpleNamespace(text=None, rows=[], threads={}, posting=set(), at="", since="HEAD", waits=False, agent="main", fault="", due=0, sent=-999, mates={}, sides={}, kinds={}, was={}, sums={}, laid=(None, [], {}), box=None, boxed="", base="", prefix="", talks=None, stood=None, first=0, leaps=False)
@@ -88,19 +88,12 @@ def in_lines(said, lang):
 
 @functools.lru_cache(400)
 def changed(said, mate):
-  """The places of the signs that the other text has not, or None when the two have little in common. Only what stands between their equal ends is compared, and a long part of it as a whole: else a page of such lines takes all that a frame may compute."""
-  mine, other = (re.findall(r"\w+|\s+|[^\w\s]", x) for x in (said, mate))
-  same = lambda ones, others: next((n for n, (a, b) in enumerate(zip(ones, others)) if a != b), min(len(ones), len(others)))
-  first = same(mine, other)
-  last = same(mine[first:][::-1], other[first:][::-1])
-  left, right = mine[first:len(mine) - last], other[first:len(other) - last]
-  steps = difflib.SequenceMatcher(None, left, right, False).get_opcodes() if len(left) * len(right) <= 40000 else [("replace", 0, len(left), 0, len(right))]  # as words_changed() of the window
-  if 4 * (first + last + sum(b - a for op, a, b, _, _ in steps if op == "equal")) < len(mine) + len(other): return None
-  at, found = len("".join(mine[:first])), set()
-  for op, a, b, _, _ in steps:
-    size = len("".join(left[a:b]))
-    if op != "equal": found |= {*range(at, at + size)}
-    at += size
+  """The places of the signs that the other text has not, or None when the two have little in common."""
+  pieces_, at, found = words_changed(said, mate)[0], 0, set()
+  if said != mate and pieces_ == [(said, "")]: return None
+  for one, look_ in pieces_:
+    if look_: found |= {*range(at, at + len(one))}
+    at += len(one)
   return found
 
 def inked(code, ink, new):

@@ -1047,41 +1047,6 @@ def amount(a):
   if not held or held[0] is not rows: held = seen_amounts[a.agent, a.name] = rows, sum(r[0] == "+" for r in rows), sum(r[0] == "-" for r in rows)
   return held[1:]
 
-def aligned(old, new):
-  """The lines that stand in both texts, as blocks of [place in old, place in new, how many], with an empty one at the end. The lines that each text holds once lead, and what lies between two of them is searched only while it is small: the search of
-  difflib takes the product of all lines that come again, such as empty ones, so one long file used up all that a window may compute, and ended it."""
-  def many(rows):
-    of = {}
-    for row in rows: of[row] = of.get(row, 0) + 1
-    return of
-  short_ = min(len(old), len(new))
-  top = next((n for n in range(short_) if old[n] != new[n]), short_)
-  low = next((n for n in range(short_ - top) if old[-1 - n] != new[-1 - n]), short_ - top)
-  ends = len(old) - low, len(new) - low
-  one, two = many(old[top:ends[0]]), many(new[top:ends[1]])
-  place = {new[j]: j for j in range(top, ends[1]) if two[new[j]] == 1}
-  last, before_ = [], {}  # the longest chain of such lines that keep their order: its end for each length, and what stands before each
-  for i in range(top, ends[0]):
-    if one[old[i]] != 1 or (j := place.get(old[i])) is None: continue
-    at = bisect.bisect_left(last, j, key=lambda pair: pair[1])
-    before_[i, j] = last[at - 1] if at else None
-    last[at:at + 1] = [(i, j)]
-  chain, pair = [], last[-1] if last else None
-  while pair: chain.append(pair); pair = before_[pair]
-  made = [[0, 0, top]]
-  def joins(i, j, n):
-    if made[-1][0] + made[-1][2] == i and made[-1][1] + made[-1][2] == j: made[-1][2] += n
-    elif n: made.append([i, j, n])
-  for i, j in [*reversed(chain), ends]:
-    a, b = made[-1][0] + made[-1][2], made[-1][1] + made[-1][2]
-    ours, theirs, of = old[a:i], new[b:j], many(new[b:j])
-    if ours and theirs and sum(of.get(row, 0) for row in ours) <= 4000:
-      for x, y, n in difflib.SequenceMatcher(None, ours, theirs, autojunk=False).get_matching_blocks(): joins(a + x, b + y, n)
-    elif ours and theirs:  # too much that comes again, as in a table: each line is held against the one at its place
-      for n, (x, y) in enumerate(zip(ours, theirs)): joins(a + n, b + n, x == y)
-    joins(i, j, low if (i, j) == ends else 1)
-  return [*[one_ for one_ in made if one_[2]], [len(old), len(new), 0]]
-
 def changes(a):
   """The rows of a change as [sign, number, text], with two rows around each."""
   if (a.agent, a.name) in seen_diffs: return seen_diffs[a.agent, a.name]
@@ -1089,28 +1054,13 @@ def changes(a):
   if old is None: rows = [["+", n, row] for n, row in enumerate(new, 1)]
   else:
     old = old.splitlines()
-    found = difflib.SequenceMatcher(None, (), ())
-    found.matching_blocks = aligned(old, new)
-    for group in found.get_grouped_opcodes(1):
+    for group in aligned(old, new).get_grouped_opcodes(1):
       if rows: rows.append(["…", 0, ""])
       for op, i, j, k, l in group:
         if op == "equal": rows += [[" ", n + 1, new[n]] for n in range(k, l)]
         else: rows += [["-", n + 1, old[n]] for n in range(i, j)] + [["+", n + 1, new[n]] for n in range(k, l)]
   seen_diffs[a.agent, a.name] = rows
   return rows
-
-def words_changed(old, new):
-  """Two versions of a line as pieces, where what differs is marked."""
-  cut = lambda s: re.findall(r"\w+|\s+|[^\w\s]", s)
-  a, b = cut(old), cut(new)
-  if len(a) * len(b) > 40000: return [(old, "")], [(new, "")]  # a line of 200 words and signs, and nobody reads a longer one by its words
-  match_ = difflib.SequenceMatcher(None, a, b, autojunk=False)
-  if match_.ratio() < 0.5: return [(old, "")], [(new, "")]
-  one, two = [], []
-  for op, i, j, k, l in match_.get_opcodes():
-    if i < j: one.append(("".join(a[i:j]), "" if op == "equal" else "minusword"))
-    if k < l: two.append(("".join(b[k:l]), "" if op == "equal" else "plusword"))
-  return one, two
 
 def differs(rows, path):
   """The rows of a change with their colors: a ground that says which came and which went, and the words that changed on a stronger one."""
