@@ -151,11 +151,11 @@ def lists(w):
   toml = w.base / "home/furb.toml"
   toml.write_text(toml.read_text() + 'kits.claude.order = "list"\nkits.claude.accounts = [{ name = "work", token = { file = "~/work" } }, { name = "spare", token = { file = "~/spare" } }]\n')
   w.until("to main +script"); w.until("spare 85%"); w.type("/account\r")
-  w.until(r"1  work  Acme .*full until"); w.until("━ 100% used"); w.until(r"2  spare .*next"); w.until("━  12% used")
+  w.until(r"1  work  Acme .*limit reached, resets"); w.until("━ 100% used"); w.until(r"2  spare .*next"); w.until("━  12% used")
   w.press(*w.find("2  spare")); w.until(r"1  spare .*next"); w.until(r"2  work ")
   assert 'order = "list"' in (said := toml.read_text()) and said.index('"spare"') < said.index('"work"'), said
   assert "organization" not in w.text() and "n1" not in w.text(), w.text()
-  w.type("\x1b"); w.until("What shall we do|goes first now")
+  w.type("\x1b"); w.until("What shall we do|is used first now")
   w.resize(130, 34); w.type("go\r"); w.until("Accounts\\n"); w.until(r"spare +5h +85%(?s:.*)work +until .*100%"); assert "spare 85%" not in w.text(), w.text()  # the side tells them once it stands, and the foot no more
 
 def signs_in(w):
