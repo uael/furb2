@@ -964,7 +964,7 @@ def load(name, code, settings=None):
   for fs in hooks.values(): fs[:] = [f for f in fs if f.__module__ != name]
   new = types.ModuleType(name)
   space = vars(new)
-  space.update({**globals(), "__name__": name, "source": code, "settings": settings or {}, "COMMANDS": {}})
+  space.update({**globals(), "__name__": name, "source": code, "settings": settings or {}, "COMMANDS": {}, "WORDS": {}})
   had = dict(space)
   try:
     exec(compile(code, name, "exec"), space)
@@ -973,7 +973,7 @@ def load(name, code, settings=None):
     hooks.clear()
     hooks.update(old)
     raise
-  new.__all__ = [k for k, v in space.items() if k[0] != "_" and k != "COMMANDS" and had.get(k) is not v and not isinstance(v, types.ModuleType)]
+  new.__all__ = [k for k, v in space.items() if k[0] != "_" and k not in ("COMMANDS", "WORDS") and had.get(k) is not v and not isinstance(v, types.ModuleType)]
   _swap(name, new)
   _source(name, code)
   if me.name: _shared()
@@ -1056,6 +1056,9 @@ async def cd(folder=""):
   await bash("pwd")  # the window shows where the last command ran
   return f"This agent works in {there} now, and so does each program of it that still runs"
 
+# What a word of a command names, here and as WORDS of a kit: a kind that a window knows, such as "agent", the few values that it can be, or "" for what a person likes.
+_WORDS = {"stop": {"name": "what runs"}, "cd": {"folder": "folder"}}
+
 def _aliases(kit): return {k: now[1:] for k, now in getattr(kit, "COMMANDS", {}).items() if now[:1] == "/"}
 
 def _verbs(kit):
@@ -1089,8 +1092,9 @@ def _offer():
   def told(kit, k, f):
     """One command. The one that another kit hides has the name of its kit in front, by which each can be called."""
     says = (getattr(kits[kit], "COMMANDS", {}) if kit in kits else _COMMANDS).get(k)
+    means = (getattr(kits[kit], "WORDS", {}) if kit in kits else _WORDS).get(k, {})
     about = f"/{says[1:]} is its name now." if says and says[0] == "/" else (inspect.getdoc(f) or "").partition("\n")[0]
-    return {"name": k if all_[k] is f else f"{kit}:{k}", "kit": kit, "about": about, "words": [described(p, t) for p, t in _words(f)]} | ({} if says is None else {"label": says if says[:1] != "/" else ""})
+    return {"name": k if all_[k] is f else f"{kit}:{k}", "kit": kit, "about": about, "words": [described(p, t) | ({"of": of} if (of := means.get(p.name)) else {}) for p, t in _words(f)]} | ({} if says is None else {"label": says if says[:1] != "/" else ""})
   every, all_ = _by_kit(), _actions()
   described = lambda p, t: {"name": p.name, "type": _kind(t), "must": p.default is p.empty} | ({} if p.default is p.empty else {"default": p.default})
   send("commands", [{"name": "run", "kit": "furb", "label": "", "about": "Run Python in this agent.", "words": [{"name": "code", "type": "text", "must": True}]}] + [told(kit, k, f) for kit, given in every.items() for k, f in given.items() if kit != "furb" or all_[k] is f])

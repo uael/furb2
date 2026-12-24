@@ -2,6 +2,7 @@
 
 # What follows is in no text that you read at your start. await read("furb://kits/claude/agent.py", span()) shows it.
 COMMANDS = {"account": "See or switch the Claude accounts", "sign_in": "Sign in to Claude"}
+WORDS = {"account": {"name": "account", "token": "", "free": ""}, "sign_in": {"name": "account", "code": ""}}
 
 import json as _json, shlex as _shlex
 from datetime import date as _date

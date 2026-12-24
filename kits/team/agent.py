@@ -21,7 +21,7 @@ async def pace(repaired=""):
   return await _program("pace", *[repaired] * bool(repaired))
 
 # What follows is in no text that you read at your start. await read("furb://kits/team/agent.py", span()) shows it.
-COMMANDS = {**dict.fromkeys("expert decide land slow pace".split(), "")}
+COMMANDS = {**dict.fromkeys("expert decide land slow pace alone".split(), "")}
 import contextlib, json, shlex as _shlex
 
 async def alone(step, paths: list, why="", minutes=20):

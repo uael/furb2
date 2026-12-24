@@ -10,6 +10,7 @@ def skills(find=""):
 
 # What follows is in no text that you read at your start. await read("furb://kits/skills/agent.py", span()) shows it.
 COMMANDS = {"skills": "List or search the skills", "skill": ""}
+WORDS = {"skills": {"find": "skill"}, "skill": {"name": "skill"}}
 import hashlib as _hashlib, json as _json, os as _os, shlex as _shlex
 from fnmatch import fnmatchcase as _fnmatch
 MOST = 10500  # characters of the list, which is about 2,600 tokens

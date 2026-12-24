@@ -603,7 +603,7 @@ way = [
 lines = [
   { says = "One command sends the agent to another folder, the top of the window shows where it works, and a folder that is not there is refused with the reason.", run = "flows:cd breaks:folders", at = "crates/furb-agent/text" },
   { says = "A slash opens the commands, $ the skills and @ the files and agents, and each completes what it names.", run = "window:signs", at = "crates/furb-window/widgets" },
-  { says = "The words behind a command complete, such as the name of an agent.", run = "flows:completes", at = "crates/furb-window/widgets" },
+  { says = "Behind the name of a command stand the things that fit there now, those at work first: agents, wishes, folders, or the few values that a word can have.", run = "flows:completes + flows:args", at = "crates/furb-window/widgets" },
   { says = "After @ the letters that he types need not touch in the name: hidden files and those outside of the folder are found too, the best first, with the letters marked.", run = "flows:finds-files + flows:finds-hidden", at = "crates/furb-window/widgets" },
   { says = "A command that he types by the name that it has in Claude Code, Codex, opencode or Pi offers the one that does it here.", run = "flows:other-names", at = "crates/furb-window/widgets" },
   { says = "A path outside of the folder completes behind @.", run = "flows:outside", at = "crates/furb-session" },

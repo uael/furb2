@@ -1,0 +1,29 @@
+goal = "He pauses one of many agents and wakes it with a few keys: behind the name of the command stand those that fit now, those at work first."
+model = """
+say("The harbor is done.")
+"""
+steps = [
+  "until=to main +script",
+  "keys=/run for n in range(30): await start_agent(f'helper{n}')<enter>",
+  "until=done",
+  "keys=/run await start_agent('tide', first_programs=['await bash(\"sleep 90\")'])<enter>",
+  "until=tide",
+  "keys=/pause ",
+  "until=tide +works: sleep 90 [\\s\\S]*1 of 32",
+  "keys=<enter><enter>",
+  "until=paused",
+  "keys=/wake ",
+  "until=tide +paused",
+  "gone=helper[0-9]+ +rests",
+  "keys=<enter><enter>",
+  "keys=/run await bash('mkdir -p harbor/docks; touch harbor/docks/a')<enter>",
+  "until=touch harbor[\\s\\S]*done",
+  "keys=/cd doc",
+  "until=harbor/docks/",
+  "keys=<enter><enter>",
+  "until=furb +docks",
+  "keys=/plan ",
+  "until=yes[\\s\\S]*no",
+  "keys=<backspace><backspace><backspace><backspace><backspace><backspace>/spending w",
+  "until=wish",
+]

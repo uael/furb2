@@ -36,7 +36,7 @@ def listed(files, machine, off, without):
     rows.append((0 if own else 4 if ":" in name else 3 if "/kits/" in path and path[:7] != "furb://" else 2 if path.startswith(HOMES) else 1, [name, brief(about)]))
   return [row for _, row in sorted(rows, key=lambda one: one[0])]
 
-@complete("/skill")
+@complete("skill")
 @complete("$")
 def skills(_):
   machine = look(kit="skills", said={}) or {}

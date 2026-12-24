@@ -154,3 +154,6 @@ def discussions(at=""):
   if not at: return
   if t := next((t for t in those() if at in (t.at, t.call)), None): own.on = t.of
   elif me.acting: return begins(at)
+
+@complete("discussion")
+def _(_): return [[t.at, short(t.line, 80)] for t in those()]

@@ -21,7 +21,7 @@ words = [root / name for name in ("crates/furb-agent/text/engine.py", "crates/fu
 window = sorted(root.glob("crates/furb-window/widgets/*.py"))
 rust = sorted(root.glob("crates/**/*.rs"))
 core = {d.name for d in ast.parse(words[0].read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef))}  # a kit can say such a verb again for more, as the cost of all agents, and the core keeps its own
-FIELDS = {"agents", "models"}  # a field of the protocol or of a setting has the name of this verb, so Rust says it between quotes and calls no kit
+FIELDS = {"agents", "models", "rename"}  # a field of the protocol or of a setting has the name of this verb, so Rust says it between quotes and calls no kit
 verbs = [d.name for p in agents for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and d.name[0] != "_" and d.name not in core]
 open_ = [d.name for p in agents for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and not d.decorator_list and d.name[0] != "_" and d.name not in core]
 OURS = "agents"  # the core says this word of what it runs itself, so a kit of that name counts there as a path alone

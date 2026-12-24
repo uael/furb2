@@ -2,6 +2,7 @@
 
 # What follows is in no text that you read at your start. await read("furb://kits/openai/agent.py", span()) shows it.
 COMMANDS = {"openrouter": "Sign in to OpenRouter"}
+WORDS = {"openrouter": {"code": ""}}
 
 import json as _json, shlex as _shlex
 

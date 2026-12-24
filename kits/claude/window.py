@@ -240,3 +240,6 @@ def moved(below, i):
     else: unmet[i.key] = len(calls)  # it can still come, once more of the past is read
   if not name or name == payers.get(i.key) or not why and i.key not in payers: return below
   return column("", text((f"{name} answers from here on: {why or 'it comes first of the accounts that are free'}", "dim"), lead=("⇄ ", "faint"), most=3), below)
+
+@complete("account")
+def _(_): return [[a.name, a.state or "answers"] for a in accounts()]

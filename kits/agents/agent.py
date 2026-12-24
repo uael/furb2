@@ -30,6 +30,7 @@ def wake(name=""):
 
 # What follows is in no text that you read at your start. await read("furb://kits/agents/agent.py", span()) shows it.
 COMMANDS = {"agents": "See the agents and their work", "models": "List the models", "cost": "See the tokens that were used", "pause": "Pause the agent", "wake": "Go on after a pause", "rename": "Rename an agent", "recap": "See what happened since a moment", **dict.fromkeys("start_agent fork consult handover retire step".split(), "")}
+WORDS = {"pause": {"name": "agent that goes on", "why": ""}, "wake": {"name": "paused agent"}, "step": {"name": "paused agent"}, "retire": {"name": "agent"}, "recap": {"since": ["today", "2h", "yesterday"]}, "rename": {"name": "agent", "new": ""}, "fork": {"source": "agent", "model": "model"}, "consult": {"who": "agent"}, "start_agent": {"model": "model"}}
 import json, shlex as _shlex
 
 async def agents(ended=False):

@@ -41,6 +41,8 @@ def _choose(question, options, best, many, within, to, again=""):
     a.cancel = lambda msg=None: late.cancel() or Call.cancel(a, msg)
   return a
 
+WORDS = {"later": {"name": "question"}}
+
 def _late(a, value):
   if a.id in _off() or calls.pop(a.id, None) is not a: return  # one that he put off stays open, as he read
   send("stop", a.id)

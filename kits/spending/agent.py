@@ -5,6 +5,7 @@ COMMANDS = {"spending": "See what all sessions cost"}
 import json, shlex as _shlex
 
 _BY = "agent", "session", "account", "model", "hour", "limit", "wish"
+WORDS = {"spending": {"by": [*_BY]}}
 
 async def spending(by="agent", days=1) -> str:
   """What the replies of all sessions of this furb cost today, or in the last days=7, at list price: in all, then by "agent", "session", "account", "model" or "hour". by="limit" says who used up each limit of an account, and by="wish" how many minutes and tokens a feature takes here, from the words of a person until it works. What a subscription covers is no bill."""

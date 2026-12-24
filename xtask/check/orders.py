@@ -128,6 +128,7 @@ PLANTS = [
   ("a text asks for the room before its agent is born", 'if not (room := asks.get("room")): return None', 'if not (room := asks["room"]): return None'),
   ("a field of an older text takes another form", "(*p.words, text) if", "(*getattr(p, 'owed', p.words), text) if"),
   ("a kit of before says nothing of its commands", 'getattr(kit, "COMMANDS", {}).items()', "kit.COMMANDS.items()"),
+  ("a kit of before does not say what its words name", 'getattr(kits[kit], "WORDS", {}) if', "kits[kit].WORDS if"),
   ("an agent keeps its old name", "  was, me.name = me.name, new\n", "  was = me.name\n"),
   ("what a kit keeps for an agent is of nobody after a new name", 'one.get("of") == was: one["of"] = new', 'one.get("of") == was: pass'),
   ("a path that is not there says nothing of where it was sought", "raise Refused(_sought(a, error))", "raise Refused(error)"),
@@ -873,19 +874,19 @@ def unborn(texts, Walk):
 
 @own("an agent that lived on an older text takes the new one")
 def elder(texts, Walk):
-  """What an older text wrote into an ask or a kit stays in the memory, and what it did not know is not there: a kit had no COMMANDS. Its `owed` was True where the next text had a tuple under that name, and each session refused the text."""
+  """What an older text wrote into an ask or a kit stays in the memory, and what it did not know is not there: a kit had no COMMANDS and no WORDS. Its `owed` was True where the next text had a tuple under that name, and each session refused the text."""
   w = Walk(texts, []); w.say("")
   reply = lambda: next((n for n, a in w.open.items() if a[0] == "reply"), None)
   w.give(reply(), ["say('here')", 100])
   for p in w.furb.asks.values(): p.owed = True
   w.kits["old"] = ["old", "def leaf():\n  'a page'\n  return 'a leaf'", {}]; w.step("kit", *w.kits["old"])
-  del w.furb.kits["old"].COMMANDS
+  del w.furb.kits["old"].COMMANDS, w.furb.kits["old"].WORDS
   w.step("furb", texts["engine"] + "\n# a newer one\n"); w.say("still there?")
   if not reply(): return "a person speaks to an agent of an older text, and no model is asked"
 
 @own("a text of furb with a fault, and no kit that hears it")
 def refused(texts, Walk):
-  """The first agent is asked at once and reads the whole fault, and a person reads one line. A scene of kits/team plays it with its expert."""
+  """The first agent is asked at once and reads the whole fault, and a person reads one line. The check of the kit that knows an expert plays it with one."""
   w = Walk(texts, []); w.say("")
   reply = lambda: next((n for n, a in w.open.items() if a[0] == "reply"), None)
   w.give(reply(), ["say('I rest')", 100])

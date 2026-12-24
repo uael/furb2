@@ -9,18 +9,21 @@ words come from the types, so an action of a new kit is checked too. One that ne
 Whom a function is for stands in `COMMANDS` of its kit, and in `_COMMANDS` of the engine: some words when a person uses it, "" when it is for agents, "/new" at an older name. One of ours that is not named there is a fault,
 and so are words that are too long for a row of the list.
 
+What a word names stands in `WORDS` there, so that the window offers it: a kind, a few values, or "" for his own words. A word of the list that says nothing is a fault.
+
 Which words a line means, no type can say. So LINES holds what a person types with no name before it, and what each word of the function must get. A
 function with several words that has no such line is a fault."""
 # /// script
 # requires-python = "==3.15.*"
 # [tool.furb.commands]
 # when = "change"
-# reads = ["crates/furb-agent/text", "crates/furb-agent/interpreter/kernel.py", "crates/furb-agent/interpreter/renew.py", "kits"]
+# reads = ["crates/furb-agent/text", "crates/furb-agent/interpreter/kernel.py", "crates/furb-agent/interpreter/renew.py", "kits", "crates/furb-window/widgets"]
 # ///
-import functools, inspect, json, multiprocessing, os, pickle, re, sys, typing
+import functools, inspect, json, multiprocessing, os, pathlib, pickle, re, sys, typing
 from collections import Counter
 from orders import CHECKS, LATER, TEXTS, Broken, Walk
 
+ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 ANY = {str: ("some", "some"), bool: ("yes", True), int: ("3", 3), float: ("2.5", 2.5), list: ("a b", ["a", "b"])}
 OURS = {  # what is written, and what the function takes: a text stands for the name of what runs in the walk
   ("ask", "answer_type"): ("int", "int"), ("ask", "first_programs"): ("['answer(7)']", ["answer(7)"]), ("answer", "value"): ("7", 7), ("answer", "id"): "ask", ("stop", "name"): "bash", ("kit", "name"): (LATER[0], LATER[0]),
@@ -33,7 +36,7 @@ for one in CHECKS.values(): OURS |= getattr(one, "OURS", {}); ALWAYS |= getattr(
 LINES = {
   "/bash grep -c red *.txt": {"command": "grep -c red *.txt"}, "/read my notes.md": {"path": "my notes.md"}, "/write notes.txt a red  door": {"path": "notes.txt", "text": "a red  door"},
   "/ask str which door is it": {"answer_type": "str", "message": "which door is it"}, "/ask to=bob str which door": {"to": "bob", "answer_type": "str", "message": "which door"}, "/answer the red one": {"value": "the red one"},
-  "/files a.txt b.txt": {"paths": ["a.txt", "b.txt"]}, "/forget [] the red one": {"keep": [], "text": "the red one"}, "/say the red one": {"text": "the red one"}, "/allow bob read": {"who": "bob", "may": "read"}, "/config kits.x.y some words": {"key": "kits.x.y", "value": "some words"}, "/config kits.x.y": {"key": "kits.x.y"}, "/config kits.x.y value=some words": {"key": "kits.x.y", "value": "some words"},
+  "/files a.txt b.txt": {"paths": ["a.txt", "b.txt"]}, "/forget [] the red one": {"keep": [], "text": "the red one"}, "/say the red one": {"text": "the red one"}, "/allow bob read": {"who": "bob", "may": "read"}, "/rename bob red": {"name": "bob", "new": "red"}, "/config kits.x.y some words": {"key": "kits.x.y", "value": "some words"}, "/config kits.x.y": {"key": "kits.x.y"}, "/config kits.x.y value=some words": {"key": "kits.x.y", "value": "some words"},
 }
 for one in CHECKS.values(): LINES |= getattr(one, "LINES", {})
 WHO = "|".join([r"@?\bada\b", r"\bagent\b", *(one.WHO for one in CHECKS.values() if hasattr(one, "WHO"))])
@@ -168,6 +171,15 @@ def said(walk):
     yield from [f"COMMANDS of {kit} names {name}, which it does not give" for name, now in one.COMMANDS.items() if now[:1] != "/" and name not in walk.furb._verbs(one)]
   every = {name: now for one in walk.furb.kits.values() for name, now in one.COMMANDS.items()} | walk.furb._COMMANDS
   yield from [f"/{name} says {now!r}: six words at most, the first with a capital, no name of a function and no `you`" for name, now in every.items() if now[:1] not in ("", "/") and (len(now.split()) > 6 or not now[0].isupper() or now[-1] == "." or re.search(r"\byou\b|[()_]", now))]
+  means = {(name, kit, word): of for kit, one in walk.furb.kits.items() for name, words in one.WORDS.items() for word, of in words.items()} | {(name, "", word): of for name, words in walk.furb._WORDS.items() for word, of in words.items()}
+  brings = {kind for path in (*(ROOT / "crates/furb-window/widgets").glob("*.py"), *(ROOT / "kits").glob("*/window.py")) for kind in re.findall(r'complete\("([^"]+)"\)', path.read_text())}
+  for kit, given in walk.furb._by_kit().items():
+    labels = walk.furb._COMMANDS if kit == "furb" else walk.furb.kits[kit].COMMANDS
+    for name, f in given.items():
+      if labels.get(name, "/")[:1] in ("", "/") or f"/{name}" in brings or kit != "furb" and kit not in CHECKS and kit not in TEXTS: continue
+      yield from [f"/{name} does not say what its word {p.name} names: give it a kind in WORDS, or \"\" when a person writes what he likes" for p, kind in walk.furb._words(f) if kind is str and (name, "" if kit == "furb" else kit, p.name) not in means]
+  yield from [f"WORDS says that {word} of /{name} is {of!r}, and no window brings that kind" for (name, _, word), of in means.items() if isinstance(of, str) and of and of not in brings]
+  yield from [f"WORDS names {word} of /{name}, which takes no such word" for name, kit, word in means if not (f := walk.furb._by_kit()[kit or "furb"].get(name)) or word not in inspect.signature(f).parameters]
   several = {n for n, f in walk.furb._actions().items() if any(kind in (str, int, float) and p.kind is not p.KEYWORD_ONLY for p, kind in walk.furb._words(f)[1:])}
   yield from [f"no line of LINES says which words of /{name} go where" for name in sorted(several - older(walk) - {line[1:].split()[0] for line in LINES})]
 
@@ -188,7 +200,7 @@ PLANTS = [
   ("a list stays a text", '  if kind is list and said[:1] != "[": return said.split()\n', ""), ("the rest is cut", 'else (rest.removeprefix(', 'else (rest[:3].removeprefix('),
   ("the text of a file goes into its name", " or q.default is None and k is str", ""), ("a name takes the words after it", '"id", "to", "name", "key", "label"', ""), ("a text gives words away", "(t in (bool, int, float) or p.name in", "(True or p.name in"),
   ("a number takes the words after it", "t in (bool, int, float) or ", ""), ("the last word keeps its name", '.removeprefix(p.name + "=")', ""),
-  ("a function has no first line", '  """Take furb and its kits as their files are now. Work goes on."""\n', ""), ("a verb does not say whom it is for", '"commit pull_request', '"pull_request', "git"), ("the list says too much", '"Change the model"', '"Change the model from your next reply on"'),
+  ("a function has no first line", '  """Take furb and its kits as their files are now. Work goes on."""\n', ""), ("a verb does not say whom it is for", '"commit pull_request', '"pull_request', "git"), ("a word does not say what it names", 'WORDS = {"later": {"name": "question"}}\n', "", "choose"), ("a word names what no window knows", '"wake": {"name": "paused agent"}', '"wake": {"name": "sleeper"}', "agents"), ("the list says too much", '"Change the model"', '"Change the model from your next reply on"'),
   ("the answer is lost", "    told, failed = \"\" if got is None", "    told, failed = \"\" if got is not None"),
 ]
 

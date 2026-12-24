@@ -2,6 +2,7 @@
 
 # What follows is in no text that you read at your start. await read("furb://kits/wishes/agent.py", span()) shows it.
 COMMANDS = {"goal": "Work until a command ends well", "wishes": "See what was asked for", **dict.fromkeys("wish prove drop reopen assign_wish messages".split(), "")}
+WORDS = {"goal": {"command": "", "words": ""}, "prove": {"id": "open wish"}, "drop": {"id": "wish that stands"}, "reopen": {"id": "wish that is over"}, "assign_wish": {"id": "open wish", "to": "agent"}}
 import difflib as _difflib, hashlib as _hashlib, json as _json, shlex as _shlex, time as _time, tomllib as _tomllib  # a name with _ is none of the agent, so it stays there when this kit goes
 _FOLDER = ".furb/wishes"
 _RULES = "$FURB_HOME/wishes/rules.toml"  # what holds in each folder of a person

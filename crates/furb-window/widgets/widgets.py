@@ -976,6 +976,7 @@ def word():
   """The sign and the word that the caret stands after, with the place of the word. The words of a command have its name as their sign."""
   before = draft.text[:draft.caret]
   if (m := re.match(r"/(?:\w+:)?(\w+) (.*)$", before)) and f"/{m[1]}" in sorts("complete"): sign = f"/{m[1]}"
+  elif one := argued(before): return None if before[:one[2]] + one[1] == now.shut or draft.python and not turned() else (before[:one[2]], *one[1:])
   else:
     m = re.search(rf"(?:^|(?<=\s))([{re.escape(''.join(s for s in sorts('complete') if len(s) == 1))}])([^\s]*)$", before)
     if not m or m[1] == "/" and m.start(): return None
@@ -985,7 +986,7 @@ def word():
 def found():
   """What completes that word: names that start with it, or whose last part does, before those that hold it. A function with sorts=True chose and sorted them itself."""
   at = word()
-  f = at and sorts("complete").get(at[0])
+  f = at and (sorts("complete").get(at[0]) or (argued(draft.text[:draft.caret]) or [None])[0])
   got = f and call("complete", f, at[1]) or []
   if getattr(f, "sorts", False): return got  # it filters and sorts by itself
   low = at[1].lower() if at else ""
@@ -1001,7 +1002,8 @@ def usage():
   of = {c["name"]: (c["words"], brief(c["about"]), c.get("kit") or "furb", c.get("label", brief(c["about"]))) for c in me.commands.get(view.agent, [])}
   for n, f in sorts("command").items():
     about, given = brief(inspect.getdoc(f) or ""), of.get(n)
-    of[n] = [{"name": p.name, "must": p.default is p.empty and p.kind is not p.VAR_POSITIONAL, "default": "" if p.default is p.empty else p.default} for p in inspect.signature(f).parameters.values()], about, brought["command", n][-1][0], LABELS.get(n) or given and given[3] != given[1] and given[3] or about
+    means = {w["name"]: w["of"] for w in (given or [[]])[0] if w.get("of")} | getattr(f, "words", {})
+    of[n] = [{"name": p.name, "must": p.default is p.empty and p.kind is not p.VAR_POSITIONAL, "default": "" if p.default is p.empty else p.default, "of": means.get(p.name)} for p in inspect.signature(f).parameters.values()], about, brought["command", n][-1][0], LABELS.get(n) or given and given[3] != given[1] and given[3] or about
   used = [n for n in dict.fromkeys(p[1:].split(" ")[0] for p in reversed(past.said) if p[:1] == "/") if n in of and of[n][3]][:3]
   return dict(sorted(of.items(), key=lambda c: (used.index(c[0]) if c[0] in used else 3, c[1][2] != "furb", c[1][2], FIRST.index(c[0]) if c[0] in FIRST else len(FIRST), c[0])))
 
@@ -1300,7 +1302,7 @@ def tab():
   got, at = found(), word()
   if got:
     name = got[now.pick % len(got)][0]
-    return change(at[2], draft.caret, name + " " * (name[-1:] not in "-/"))
+    return change(at[2], draft.caret, name + " " * (name[-1:] not in "-/="))
   if quiet := next((d for d in dialogs if not getattr(d, "on", True)), None): quiet.on = True; return
   those = [(a.agent, a.name) for a in questions()] + [None]
   now.answers, now.pick = those[(those.index(now.answers) + 1) % len(those) if now.answers in those and now.answers else 0], 0
@@ -1697,6 +1699,7 @@ def stop(name="", agent=""):
   which = [a for a in running() if a.name == name] if name else [a for a in going(True) if a.agent == (agent or view.agent)]
   if not which: return notice(f"nothing named {name} runs" if name else "nothing runs", "warn")
   halt(which)
+stop.words = {"agent": "agent"}
 
 @command
 def resume(agent=""):
@@ -1704,6 +1707,7 @@ def resume(agent=""):
   if agent and agent not in agents: return notice(f"no agent is named {agent}", "warn")
   if states(agent or view.agent): return pressed(f"goes {agent or view.agent}")
   if not goes_on(agent): notice(f"nothing that you stopped waits{f' in {agent}' * bool(agent)}", "warn")
+resume.words = {"agent": "agent"}
 
 @command
 def find_(said=""):

@@ -242,3 +242,10 @@ def _(_): return [("press opens the list", "faint")]
 @on("told")
 def answered(line, said):
   if panel in dialogs: notice(said, "", 8)
+
+@complete("open wish")
+def _(_): return [[r["id"], short(flat(r["words"]), 100)] for r in reversed(of("open"))]
+@complete("wish that is over")
+def _(_): return [[r["id"], short(flat(r["words"]), 100)] for r in reversed(those()) if r["state"] in ("done", "dropped")]
+@complete("wish that stands")
+def _(_): return [[r["id"], short(flat(r["words"]), 100)] for state in ("open", "rule") for r in reversed(of(state))]

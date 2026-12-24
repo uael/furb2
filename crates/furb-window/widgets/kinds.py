@@ -1,0 +1,74 @@
+"""kinds: what a word of a command can be. A kit names the kind of each word in WORDS, so each command completes with no code of its own, and a window.py brings a kind by @complete("job"). What he most likely means stands first."""
+
+def argued(before):
+  """What completes the word of a command that he writes, with its letters so far and the place of them, or None where he writes what he likes."""
+  m = re.match(r"/((?:\w+:)?\w+) (.*)$", before)
+  if not m or not (one := command_of(m[1])): return None
+  takes, (*done, so) = {w["name"]: w for w in one[0]}, m[2].split(" ")
+  key, sets, _ = so.partition("=")
+  if sets and key in takes: now_, so = takes[key], so[len(key) + 1:]
+  else:
+    given = {key for d in done if "=" in d and (key := d.partition("=")[0]) in takes}
+    plain, n = [w for w in takes.values() if w["name"] not in given], sum(bool(d) and d.partition("=")[0] not in given for d in done)
+    now_ = plain[n] if n < len(plain) and all(answers_for(w) for w in plain[:n]) else None
+    if so and not (now_ and answers_for(now_)):  # his own words, which can still begin the name of another word
+      keys = [w["name"] + "=" for w in plain if answers_for(w) and w["name"].startswith(so)]
+      return keys and (lambda _: [[key, "one of these words"] for key in keys], so, len(before) - len(so)) or None
+  return (f, so, len(before) - len(so)) if now_ and (f := answers_for(now_)) else None
+
+def answers_for(w):
+  """What gives the answers of a word: its kind, its few values, or yes and no. None for a word that can be anything."""
+  of, usual_ = w.get("of"), w.get("default")
+  if isinstance(of, str): return sorts("complete").get(of)
+  few = of or (["no", "yes"] if usual_ is True else ["yes", "no"]) * (w.get("type") == "yes or no" or isinstance(usual_, bool))
+  return (lambda _: [[str(v), "the usual one" if v == ({True: "yes", False: "no"}.get(usual_, usual_)) else ""] for v in few]) if few else None
+
+def agents_by_work():
+  """Each agent that lives with how it stands: those at work first, then those that wait, then those at rest."""
+  does = {}
+  for a in going(): does.setdefault(a.agent, a)
+  rows = []
+  for name in living():
+    how, a = states(name), does.get(name)
+    if how: rows.append((3, name, how[0][0]["state"]))
+    elif a: rows.append((0, name, "works: " + short("".join(p if isinstance(p, str) else p[0] for p in label(a)), 60)))
+    elif waits.get(name): rows.append((1, name, "waits for an answer"))
+    else: rows.append((2, name, "rests"))
+  return sorted(rows, key=lambda r: (r[0], r[1] != view.agent))
+
+@complete("agent")
+def _(_): return [[name, how] for _, name, how in agents_by_work()]
+@complete("agent that goes on")
+def _(_): return [[name, how] for n, name, how in agents_by_work() if n < 3]
+@complete("paused agent")
+def _(_): return [[name, how] for n, name, how in agents_by_work() if n == 3]
+@complete("what runs")
+def _(_):
+  """Programs and calls of the agent that he looks at, the newest first."""
+  return [[a.name, "".join(p if isinstance(p, str) else p[0] for p in label(a))] for a in reversed(seen_running()) if a.agent == view.agent]
+@complete("question")
+def _(_):
+  """The questions to people of the agent that he looks at, those that are put off last, since only /later on=no wants them."""
+  open_ = questions()
+  rows = [(a not in open_, a) for a in asked_here() if a.agent == view.agent and not posture(a.words)]
+  return [[a.name, "put off: " * off + short(str(a.words[2]).split("\n")[0], 70)] for off, a in sorted(rows, key=lambda r: r[0])]
+@complete("person")
+def _(_): return [[p["name"][1:], "is here" if p["here"] else "is away"] for p in others()]
+@complete("file")
+def _(so): return [[p, ""] for p in look(paths=so)]
+@complete("model")
+def every_of(so): return models(so)
+every_of.sorts = True
+@complete("folder")
+def folders_of(so):
+  """The folders below the one of the agent, those near the top first, and the ways out of it."""
+  at = agents.get(view.agent, {}).get("folder") or "."
+  base, low, those_ = "" if at == "." else at + "/", so.lower(), {"../": "", "~/": ""}
+  if at[0] not in "/~":
+    for path in look(paths=base + so):
+      parts = path.removeprefix(base).split("/")[:-1] if path.startswith(base) else []
+      for n in range(1, len(parts) + 1): those_["/".join(parts[:n]) + "/"] = ""
+  fits = [p for p in those_ if low in p.lower()]
+  whole_ = [[so, "goes there"]] if so + "/" in those_ else []  # so that enter sends him where he wrote
+  return whole_ + [[p, ""] for p in sorted(fits, key=lambda p: (not p.lower().startswith(low), not p.rstrip("/").rsplit("/", 1)[-1].lower().startswith(low.rsplit("/", 1)[-1]), p.count("/"), p[0] in ".~", p))][:200]
+folders_of.sorts = True

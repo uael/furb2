@@ -2,6 +2,7 @@
 
 # What follows is in no text that you read at your start. await read("furb://kits/invite/agent.py", span()) shows it.
 COMMANDS = {"invite": "Invite a guest"}
+WORDS = {"invite": {"may": ["read", "speak", "command"]}}
 async def invite(who, *, may="speak"):
   """Let somebody in from his own machine: his name, then github:<name there> or his public key. may: read, speak or command."""
   name, _, key = who.partition(" ")
