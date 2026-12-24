@@ -2,7 +2,7 @@
 use super::now;
 use crate::{Fault, List, Result};
 use bumpalo::Bump;
-use rustix::{io::{self as calls, Errno}, termios::{self, OptionalActions, Termios}};
+use rustix::{io::{self as calls, Errno}, termios::{self, InputModes, LocalModes, OptionalActions, OutputModes, Termios}};
 use signal_hook::{consts::{SIGHUP, SIGINT, SIGTERM}, iterator::{backend::SignalDelivery, exfiltrator::SignalOnly}};
 use std::{borrow::Cow, collections::BTreeSet, fmt::{self, Display}, fs, io::{self, IsTerminal as _, Stdin, Write as _}, mem, os::unix::net::UnixStream};
 
@@ -94,7 +94,13 @@ impl Term {
     if !stdin.is_terminal() || !io::stdout().is_terminal() {
       return Err(Fault("the window needs a terminal. In a script, use: furb ask <text>".to_owned()));
     }
-    let was = termios::tcgetattr(&stdin).map_err(at)?;
+    let mut was = termios::tcgetattr(&stdin).map_err(at)?;
+    // Only a window that was killed leaves a terminal so, and its shell gets back what each one has.
+    if !was.output_modes.contains(OutputModes::OPOST) {
+      was.output_modes |= OutputModes::OPOST;
+      was.input_modes |= InputModes::ICRNL;
+      was.local_modes |= LocalModes::ICANON | LocalModes::ECHO | LocalModes::ISIG | LocalModes::IEXTEN;
+    }
     let mut term = Self { stdin, ends, was: Some(was), rest: Rest::default(), back: OptionalActions::Flush, reports: false, keys: Keys::Down, images: None, late: None, clears: "" };
     term.takes()?;
     Ok(term)
