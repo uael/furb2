@@ -2,7 +2,7 @@
 """try.py: does see.py put an image where a model finds it, small enough, and does one that a person pastes come there too? The images are made here, and each case has a planted fault."""
 # /// script
 # [tool.furb.sight]
-# when = "after"
+# when = "change"
 # reads = ["kits/sight"]
 # ///
 import base64, hashlib, json, os, re, shutil, struct, subprocess, sys, tempfile, zlib

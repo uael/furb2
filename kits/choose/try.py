@@ -2,7 +2,7 @@
 """try.py: does look.py tell what was decided, by whom, and what only went away? Real files of SQLite, with the tables that furb makes. Each case has planted faults."""
 # /// script
 # [tool.furb.choose]
-# when = "after"
+# when = "change"
 # reads = ["kits/choose", "crates/furb-log/src/tables.sql", "crates/furb-log/src/entry.sql"]
 # ///
 import json, os, pathlib, sqlite3, subprocess, sys, tempfile

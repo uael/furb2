@@ -5,6 +5,7 @@ Load the skill `testing` before you write one, and `design-work` before you chan
 ## What a check is
 
 - One file here, or a `try.py` of a kit. Its head says when it runs, what it reads and whether it needs a build, as `xtask/check/all.py` explains. No list names it.
+- The `try.py` of a kit says `when = "change"` as soon as it ends within some 15 s at a load of 40, since one that says `after` is heard of up to an hour after the landing that broke it. Its cases wait for the disk and use little of the processor, so play them side by side: 45 s became 8 to 25.
 - Each has a control that must fail, planted at each run, and says that it saw it. The planted fault of a scenario is `cargo xtask check 'window:NAME!'`.
 - A fault that a session met gets `xtask/check/cases/<name>.py` with one function of that name, of 9 letters at most since a socket stands below it, and its cause a line in `xtask/check/lessons.toml`. `law`, `json`, `os` and `time` are bound there.
 - A check starts what it needs with a `stdin` of its own, gives its folder to `goes()` of `xtask/check/kills.py`, and writes below `TMP` there. Then a stop ends all that runs in it, and Spotlight reads none of it.
@@ -28,19 +29,7 @@ Load the skill `testing` before you write one, and `design-work` before you chan
 - A program of yours in `$TMPDIR` has no name of the standard library: Python looks beside the program first, so a `queue.py` there ran in place of the real one in each other program of that folder, and nothing said so.
 - Who works at this machine keeps his pointer, his keys and the front of his screen: send none through the system.
 
-Before you write or repair one that opens a session of furb, read `xtask/check/cases/AGENTS.md`, also outside of that folder.
-
-## A window in a check
-
-- Several at once each have a process of their own. What had the keys has them again after a restart.
-- A scene waits for words of the window. So a landing that changes words leaves red each scene that landed meanwhile, for 90 s each: after the last merge look for each older text by `git grep -lF 'the text' -- xtask kits`.
-- `until()` also finds a word in the program that says it, while that is written, so the next press meets a page that still moves. Wait for an answer by its place, as `(?m)^ +It is done`.
-- When a word "did not come", write down each screen that differs with its time, by a subclass of `Window` whose `text()` keeps them, before you name a cause: the last screen no longer shows the notice that said why. The end of a reply is `Done` in the foot. A number beside Context, or the words of the agent, come while it still works.
-- A key of a kit that a scenario makes is one that `git grep -hoE '@key\([^)]*\)' -- crates/furb-window/widgets kits` does not show.
-- `the window ended before '...' came:` over an empty screen: look first whether a build, a clean or a landing took the file of `FURB` away.
-- A play that compares the page before and after holds alone and can fail beside two others, by a fault of the window and not by chance: give it two names more before you believe either.
-- An open window begins its daemon again, so a bed whose daemon you end comes back and grows on: `eye.py down NAME` ends all of it. Look once more that nothing of it runs.
-- The terminal of a program that ended gives `b""` on macOS and raises `OSError` on Linux.
+Before you write or repair one that opens a session of furb, read `xtask/check/cases/AGENTS.md`, and for one that opens a window `xtask/check/scenes/AGENTS.md`, also outside of these folders.
 
 ## What makes a verdict wrong
 

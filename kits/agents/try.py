@@ -2,10 +2,11 @@
 """try.py: does look.py tell a person what ended, what waits for him and what was committed since the moment that he names? Real files of SQLite, with the tables that furb makes. Each case has planted faults."""
 # /// script
 # [tool.furb.agents]
-# when = "after"
+# when = "change"
 # reads = ["kits/agents", "crates/furb-log/src/tables.sql", "crates/furb-log/src/entry.sql"]
 # ///
 import datetime, importlib.util, json, os, pathlib, sqlite3, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = pathlib.Path(__file__).resolve().parent
 TABLES = "".join((HERE.parents[1] / "crates/furb-log/src" / name).read_text() for name in ("tables.sql", "entry.sql"))
@@ -119,17 +120,18 @@ CASES = {
 }
 
 def main():
-  code, failed, plants = (HERE / "look.py").read_text(), [], 0
-  for case, faults in CASES.items():
-    for old, new in [("", ""), *faults]:
-      plants += bool(old)
-      with tempfile.TemporaryDirectory() as folder:
-        program = pathlib.Path(folder, "look.py"); program.write_text(code.replace(old, new) if old else code)
-        if old and code.count(old) != 1: failed.append("%s: the place of %r is there %d times" % (case.__name__, old, code.count(old))); continue
-        try: bad = case(pathlib.Path(folder, "home"), program)
-        except Exception as no: bad = repr(no)
-      if bool(bad) != bool(old): failed.append("%s: %s" % (case.__name__, bad or "the planted fault %r was not seen" % old))
-  print("%d cases, %d planted faults, %d do not hold" % (len(CASES), plants, len(failed)), *failed, sep="\n")
+  code = (HERE / "look.py").read_text()
+  def play(one):
+    case, (old, new) = one
+    if old and code.count(old) != 1: return "%s: the place of %r is there %d times" % (case.__name__, old, code.count(old))
+    with tempfile.TemporaryDirectory() as folder:
+      program = pathlib.Path(folder, "look.py"); program.write_text(code.replace(old, new) if old else code)
+      try: bad = case(pathlib.Path(folder, "home"), program)
+      except Exception as no: bad = repr(no)
+    if bool(bad) != bool(old): return "%s: %s" % (case.__name__, bad or "the planted fault %r was not seen" % old)
+  plays = [(case, fault) for case, faults in CASES.items() for fault in [("", ""), *faults]]
+  with ThreadPoolExecutor(8) as pool: failed = [no for no in pool.map(play, plays) if no]  # each one waits for the disk and for its program, and uses little of the processor
+  print("%d cases, %d planted faults, %d do not hold" % (len(CASES), len(plays) - len(CASES), len(failed)), *failed, sep="\n")
   return bool(failed)
 
 if __name__ == "__main__": sys.exit(main())

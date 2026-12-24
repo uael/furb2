@@ -2,10 +2,11 @@
 """try.py: does look.py count each reply of every session once, and does no log hide another? Real files of SQLite, with the tables that furb makes. Each case has a planted fault."""
 # /// script
 # [tool.furb.spending]
-# when = "after"
+# when = "change"
 # reads = ["kits/spending", "crates/furb-log/src/tables.sql", "crates/furb-log/src/entry.sql"]
 # ///
 import json, os, pathlib, re, shutil, sqlite3, subprocess, sys, tempfile, time
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = pathlib.Path(__file__).resolve().parent
 TABLES = "".join((HERE.parents[1] / "crates/furb-log/src" / name).read_text() for name in ("tables.sql", "entry.sql"))
@@ -74,7 +75,7 @@ def others(home, program, now):
   log(home, "s1", "main", [(now - 5, "opus", usage(1))])
   for name, text in ("torn", b"SQLite format 3\0" + b"x" * 5000), ("text", b"no log"), ("empty", b""): (home / "sessions/s1" / name).mkdir(); (home / "sessions/s1" / name / "log").write_bytes(text)
   (home / "sessions/s1/old").mkdir(); old = sqlite3.connect(str(home / "sessions/s1/old/log")); old.execute("create table log(row integer)"); old.commit(); old.close()
-  (home / "sessions/s1/shut/log").mkdir(parents=True)
+  (home / "sessions/s1/shut").mkdir(); shut = home / "sessions/s1/shut/log"; shut.touch(); shut.chmod(0)  # a folder in its place is another fault for each SQLite
   log(home, "s1", "newer", [(now - 5, "opus", usage(2))]); newer = sqlite3.connect(str(home / "sessions/s1/newer/log")); newer.execute("pragma user_version = 99"); newer.commit(); newer.close()
   busy = log(home, "s1", "busy", [(now - 5, "opus", usage(4))], keep=True); busy.execute("begin immediate"); busy.execute("update life set clock = 1")
   hidden = home / "sessions/s1/.take"; shutil.copytree(str(home / "sessions/s1/main"), str(hidden))
@@ -133,17 +134,18 @@ CASES = {
 }
 
 def main():
-  code, failed, plants = (HERE / "look.py").read_text(), [], 0
-  for case, faults in CASES.items():
-    for old, new in [("", ""), *faults]:
-      plants += bool(old)
-      with tempfile.TemporaryDirectory() as folder:
-        program = pathlib.Path(folder, "look.py"); program.write_text(code.replace(old, new) if old else code)
-        if old and code.count(old) != 1: failed.append("%s: the place of %r is there %d times" % (case.__name__, old, code.count(old))); continue
-        try: bad = case(pathlib.Path(folder, "home"), program, time.time())
-        except AssertionError as no: bad = str(no)
-      if bool(bad) != bool(old): failed.append("%s: %s" % (case.__name__, bad or "the planted fault %r was not seen" % old))
-  print("%d cases, %d planted faults, %d do not hold" % (len(CASES), plants, len(failed)), *failed, sep="\n")
+  code = (HERE / "look.py").read_text()
+  def play(one):
+    case, (old, new) = one
+    if old and code.count(old) != 1: return "%s: the place of %r is there %d times" % (case.__name__, old, code.count(old))
+    with tempfile.TemporaryDirectory() as folder:
+      program = pathlib.Path(folder, "look.py"); program.write_text(code.replace(old, new) if old else code)
+      try: bad = case(pathlib.Path(folder, "home"), program, time.time())
+      except AssertionError as no: bad = str(no)
+    if bool(bad) != bool(old): return "%s: %s" % (case.__name__, bad or "the planted fault %r was not seen" % old)
+  plays = [(case, fault) for case, faults in CASES.items() for fault in [("", ""), *faults]]
+  with ThreadPoolExecutor(8) as pool: failed = [no for no in pool.map(play, plays) if no]  # each one waits for the disk and for its program, and uses little of the processor
+  print("%d cases, %d planted faults, %d do not hold" % (len(CASES), len(plays) - len(CASES), len(failed)), *failed, sep="\n")
   return bool(failed)
 
 if __name__ == "__main__": sys.exit(main())

@@ -2,7 +2,7 @@
 """try.py: is a page read and a search made as they should? A server on this machine stands in place of the web, and each case has a planted fault."""
 # /// script
 # [tool.furb.web]
-# when = "after"
+# when = "change"
 # reads = ["kits/web"]
 # ///
 import http.server, json, os, re, subprocess, sys, tempfile, threading
