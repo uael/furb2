@@ -5,25 +5,27 @@ that stands for a model is there. In `strangers` that folder holds none as well,
 `$FURB_HOME/kits`. A small program in front of furb makes the world, so each check runs unchanged.
 
   uv run --no-project -p 3.14 --with pyte --with taplo python -B xtask/check/alone.py [none] [strangers] [breaks] [kills] [run] [window] [settings] [2/6] [80] [NAME ..]
-      a world, checks of it, the second of six parts of the cases and scenarios, how many kills, and cases by their names. With none of them it is all. Each verdict comes as it ends, the plays go side by side, and what held stands for the same files, so a run that was cut goes on where it was.
-  ... xtask/check/alone.py --plant    the control: a core that needs a kit, and a copy that is broken: each world must fail
+      a world, checks of it, the second of six parts, how many kills, and cases by their names. With none of them it is all. The first part has the control. Each verdict comes as it ends, the plays go side by side, and what held stands for the same files, so a run that was cut goes on where it was.
+  ... xtask/check/alone.py --plant    the control alone: a core that needs a kit, and a copy that is broken: each world must fail
 
-Without kits each case and scenario is left out that a kit brings or whose source uses one, by a verb, a command or its folder, and those of NEEDS."""
+Without kits each case and scenario is left out that a kit brings or whose source uses one, by a verb, a command or its folder, and those of NEEDS. The random kills are left out there too: a second agent and a kit are part of their work."""
 # /// script
 # requires-python = "==3.14.*"
 # dependencies = ["pyte", "taplo"]
 # [tool.furb.alone]
-# when = "asked"
+# when = "after"
 # builds = true
+# split = 16
 # ///
 import concurrent.futures, hashlib, inspect, os, pathlib, re, shutil, subprocess, sys, time
 import breaks, kills, window
+from kills import share
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 MARK = "\n# the copy of a stranger\n"
-MOST = 600  # seconds of one play
+MOST = 180  # seconds of one play: a part ends within five minutes on a machine of its own
 NEEDS = {"signs", "settings", "paid", "above", "source", "askedby",  # a skill, a key of a kit, cost() for each agent, which the kit agents gives in place of the one of the engine, the rules above a folder, the code of fork(), and a word to an agent of another session
-  "contexts", "logins", "slashes", "sessions", "refusals", "window strays"}  # the files of rules, the providers, a skill, the list beside the room, the words of a wrong answer and those of an image that is not there, each drawn by the window of its kit
+  "contexts", "logins", "slashes", "sessions", "refusals", "window strays", "window trial", "window begins"}  # the files of rules, the providers, a skill, the list beside the room, the words of a wrong answer, those of an image that is not there, a guest and the list of skills, each of its kit
 FILE = {"ownfurb", "rollback", "kitgone", "snapshot", "window lands", "window newer", "window trial"}  # they ask what lies in the folder of a build, its program or its own kits, and in `strangers` a script stands there and no kit. The three of the window bring a newer build in place of that program. `snapshot` takes one text for two homes, and there each has its own kits
 READY = (ROOT / "target/ready").resolve()  # its program and its texts landed together. Those of the tree change while others work, and the program of one moment met the texts of another
 HOME = ROOT if os.environ.get("FURB") or not (READY / "furb").exists() else READY
@@ -39,8 +41,9 @@ def used(those, words={}):
 
 def world(base, name, plant=False):
   """The folder of furb with no kit in it, and the program that stands in front of furb. It gives the paths of both. In `plain` its own kits stand there."""
-  root, copies, front, program = base / name / "root", base / name / "copies", base / name / "furb", base / name / ("program" if name == "strangers" else "furb")  # with nothing to put in its place the program stands there itself, where a case asks for it
-  (root / "kits").mkdir(parents=True); (base / name / "snapshots").mkdir()
+  at = base / f"{name}{'-planted' * plant}"
+  root, copies, front, program = at / "root", at / "copies", at / "furb", at / ("program" if name == "strangers" else "furb")  # with nothing to put in its place the program stands there itself, where a case asks for it
+  (root / "kits").mkdir(parents=True); (at / "snapshots").mkdir()
   shutil.copy(os.environ.get("FURB") or (READY / "furb" if HOME == READY else ROOT / "target/debug/furb"), program)  # a landing moves the one that stands there
   for part, landed in ("crates/furb-agent/text", "text"), ("crates/furb-agent/interpreter", "interpreter"), ("crates/furb-window/widgets", "window"): shutil.copytree(next(p for p in (HOME / part, HOME / landed) if p.is_dir()), root / part, symlinks=True)
   if plant and name == "none":
@@ -60,23 +63,23 @@ def world(base, name, plant=False):
   front.chmod(0o755)
   return root, front
 
-def checks(name, many, part, parts):
+def checks(name, many):
   """Each play of that world as (check, words), the long ones first."""
-  if part == 0: yield from [("kills", (str(many), "3", "4")), ("run", ()), *[("settings", ())] * (name == "strangers")]
+  yield from [("run", ()), *[("kills", (str(many), "3", "4")), ("settings", ())] * (name == "strangers")]
   for check, those in ("breaks", breaks.CASES), ("window", window.SCENARIOS):
     out = used(those, window.WORDS if check == "window" else {}) | NEEDS if name == "none" else FILE
-    yield from [(check, (n,)) for n in those if n not in out and f"{check} {n}" not in out][part::parts]
+    yield from [(check, (n,)) for n in those if n not in out and f"{check} {n}" not in out]
 
 def controls(name):
   """A few cases that need what is planted in that world: each of them must be red."""
   kits = used(breaks.CASES)
   needs = [n for n, f in breaks.CASES.items() if n not in FILE and "bash(" in inspect.getsource(f) and ("start_agent(" in inspect.getsource(f) if name == "strangers" else n not in kits)]
-  return [("breaks", (n,)) for n in needs[:4]]
+  return [("breaks", (n,)) for n in needs[:3]]
 
 def play(made, one):
   """What a check says in a world when it fails, or nothing, and its seconds."""
   (root, front), (check, words), began = made, one, time.monotonic()
-  env = {**os.environ, "FURB": str(front), "FURB_BIN": str(front), "FURB_ROOT": str(root), "FURB_TEXTS": str(root), "SNAPSHOTS": str(front.parent / "snapshots"), **({"NO_KITS": "1"} if front.parent.name == "none" else {})}
+  env = {**os.environ, "FURB": str(front), "FURB_BIN": str(front), "FURB_ROOT": str(root), "FURB_TEXTS": str(root), "SNAPSHOTS": str(front.parent / "snapshots"), **({"NO_KITS": "1"} if front.parent.name.startswith("none") else {})}
   run = subprocess.Popen([sys.executable, "-B", f"xtask/check/{check}.py", *words], cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
   try: said = run.communicate(timeout=MOST)[0]
   except subprocess.TimeoutExpired:
@@ -93,26 +96,25 @@ def stood(place):
   for old in sorted(at.glob(f"{place.name}-*"), key=lambda p: p.stat().st_mtime)[:-3]: old.unlink(missing_ok=True)
   return file
 
-def judged(base, name, those, plant=False):
-  """The faults of a world. A play that is red there is played once more, beside one with the kits of furb in their place: red in both is no fault of this world, and another check tells it."""
-  made, plain, faults = world(base, name, plant), world(base, "plain"), []
-  kept = None if plant else stood(base / name)
-  held = {*kept.read_text().splitlines()} if kept else {*()}
-  if left := [one for one in those if " ".join((one[0], *one[1])) in held]: print(f"{name}: {len(left)} of {len(those)} held before on these very files", flush=True)
-  those = [one for one in those if one not in left]
-  with concurrent.futures.ThreadPoolExecutor(os.cpu_count() or 4) as pool:
-    def each(one):
-      why, took = play(made, one)
-      print(f"{name}: {' '.join((one[0], *one[1]))} {'is red, and plays again' if why else 'holds'} ({took:.1f} s){': ' + why.splitlines()[-1][:300] if why else ''}", flush=True)
-      if kept and not why:
-        with kept.open("a") as file: file.write(" ".join((one[0], *one[1])) + "\n")
-      return one, why
-    red = [one for one, why in pool.map(each, those) if why]
-    for one, (own, _), (why, _) in zip(red, pool.map(lambda one: play(plain, one), red), pool.map(lambda one: play(made, one), red)):
-      said = "red with the kits of furb too, so no fault of this world" if own else "FAULT" if why else "red once and not again"
-      print(f"{name}: {' '.join((one[0], *one[1]))}: {said}: {(own or why).splitlines()[-1][:400]}\n{(own or why)[-1200:]}", flush=True)
-      if why and not own: faults.append(one)
-  shutil.rmtree(base / name, ignore_errors=True); shutil.rmtree(base / "plain", ignore_errors=True)
+def judged(base, those):
+  """Plays each (world, whether it is planted, check, words), all in one pool, and gives those that are a fault of their world: red there twice, and not with the kits of furb in their place. What is red in both another check tells."""
+  tell = lambda one: f"{one[0]}{', planted' * one[1]}: {' '.join((one[2], *one[3]))}"
+  made, plain, faults = {key: world(base, *key) for key in dict.fromkeys(one[:2] for one in those)}, world(base, "plain"), []
+  kept = {name: stood(base / name) for name, plant in made if not plant}
+  held = [one for one in those if not one[1] and " ".join((one[2], *one[3])) in kept[one[0]].read_text().splitlines()]
+  if held: print(f"{len(held)} of {len(those)} held before on these very files", flush=True)
+  def each(one):
+    why, took = play(made[one[:2]], one[2:])
+    print(f"{tell(one)} {'is red, and plays again' if why else 'holds'} ({took:.1f} s){': ' + why.splitlines()[-1][:300] if why else ''}", flush=True)
+    if not why:
+      if not one[1]:
+        with kept[one[0]].open("a") as file: file.write(" ".join((one[2], *one[3])) + "\n")
+      return
+    with concurrent.futures.ThreadPoolExecutor(2) as two: own, why = (said for said, _ in two.map(lambda at: play(at, one[2:]), (plain, made[one[:2]])))
+    said = "red with the kits of furb too, so no fault of this world" if own else "red once and not again" if not why else "red, as it must be" if one[1] else "FAULT"
+    print(f"{tell(one)}: {said}{': ' + (own or why).splitlines()[-1][:400] if own or why else ''}{chr(10) + (own or why)[-1200:] if (own or why) and not one[1] else ''}", flush=True)
+    if why and not own: faults.append(one)
+  with concurrent.futures.ThreadPoolExecutor(os.cpu_count() or 4) as pool: [*pool.map(each, [one for one in those if one not in held])]
   return faults
 
 def main():
@@ -121,16 +123,19 @@ def main():
   part, parts = next((map(int, w.split("/")) for w in words if "/" in w), (1, 1))
   names, only = [w for w in ("none", "strangers") if w in words] or ["none", "strangers"], {*words} & {"breaks", "kills", "run", "window", "settings"}
   cases = {*words} & {*breaks.CASES, *window.SCENARIOS}
-  base, bad, played = kills.goes(kills.TMP / f"furb-alone/{os.getpid()}"), 0, 0
-  for name in names:
-    those = controls(name) if plant else [one for one in checks(name, many, part - 1, parts) if (not only or one[0] in only) and (not cases or one[1][:1] and one[1][0] in cases)]
-    if name == "none" and not plant: print(f"none: left out are {len(used(breaks.CASES))} of {len(breaks.CASES)} cases and {len(used(window.SCENARIOS, window.WORDS))} of {len(window.SCENARIOS)} scenarios, which are of a kit")
-    faults = judged(base, name, those, plant)
-    played += len(those)
-    if plant: print(f"{name}: the control is {'seen' if faults else 'NOT SEEN'} by {len(faults)} of {len(those)} cases")
-    bad += not faults if plant else len(faults)
-  shutil.rmtree(base, ignore_errors=True)
-  print(f"{len(names)} worlds, {played} plays, {bad} faults")
-  return bool(bad or not played)
+  those = [(name, False, *one) for name in names for one in checks(name, many) if not plant and (not only or one[0] in only) and (not cases or one[1][:1] and one[1][0] in cases)]
+  those, first = share(those[part - 1::parts]), share([part == 1])
+  control = [(name, True, *one) for name in names for one in controls(name)] if plant or first == [True] and not only | cases else []
+  if "none" in names and those: print(f"none: left out are {len(used(breaks.CASES))} of {len(breaks.CASES)} cases and {len(used(window.SCENARIOS, window.WORDS))} of {len(window.SCENARIOS)} scenarios, which are of a kit")
+  base = kills.goes(kills.TMP / f"furb-alone/{os.getpid()}")
+  try: faults = judged(base, control + those)
+  finally: shutil.rmtree(base, ignore_errors=True)
+  bad = len([one for one in faults if not one[1]])
+  for name in dict.fromkeys(one[0] for one in control):
+    seen = len([one for one in faults if one[:2] == (name, True)])
+    print(f"{name}: the control is {'seen' if seen else 'NOT SEEN'} by {seen} of {len([one for one in control if one[0] == name])} cases")
+    bad += not seen
+  print(f"{len(names)} worlds, {len(those)} plays, {bad} faults")
+  return bool(bad or not control + those)
 
 if __name__ == "__main__": sys.exit(main())
