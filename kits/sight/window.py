@@ -16,7 +16,8 @@ def waits(label, given):
   while str(n) in own.those: n += 1
   one = {"label": label, "given": given, "at": me.now, "name": hashlib.sha256(f"{me.id} {n} {me.now} {label}".encode()).hexdigest(), "sent": False, "tries": 0}
   one["path"] = f"{own.folder}/{one['name']}.jpeg.png"
-  own.those = {**dict([*own.those.items()][-20:]), str(n): one}
+  on_way = {*coming()}  # one that nobody waits for goes, and never one that is on its way: thirty dropped at once lost nine
+  own.those = {**{k: was_ for k, was_ in own.those.items() if k in on_way or me.now - was_["at"] < 60}, str(n): one}
   chips.held = {**chips.held, label: ["picture", one["path"]]}
 
 def coming():
@@ -123,8 +124,11 @@ def stands(below):
   """The pictures of the draft, small above it, where the terminal can draw one."""
   if not below: return below
   slow = False
+  busy = sum(n in runs for n in coming())
   for n in coming():
-    if n not in runs: begin(n)
+    if n not in runs:
+      if busy >= 8: continue  # each is a program of its own on his machine
+      begin(n); busy += 1
     goes(n)
     slow = slow or me.now - own.those[n]["at"] > 1 and not own.those[n]["sent"] and not drawn(own.those[n]["path"])
     again(1)

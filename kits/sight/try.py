@@ -166,6 +166,27 @@ def sent(folder, case, fault=()):
   return None
 
 
+def waited(folder, plant=('', '')):
+  """What is wrong with the wait of an agent for four images: one stands, of one somebody said why it does not come, and two never come, on a machine where each `sleep` takes long."""
+  with open(os.path.join(HERE, 'agent.py'), encoding='utf-8') as file:
+    space: dict = {'on': lambda *_: lambda f: f, 'settings': {'folder': HERE}, 'bash': lambda command, timeout: (command, timeout)}
+    exec(compile('from __future__ import annotations\n' + file.read().replace(plant[0], plant[1]), 'agent.py', 'exec'), space)
+  names, at = [sign * 64 for sign in 'abcd'], os.path.join(folder, 'furb/images')
+  command, timeout = space['_waits'](names, 2, 0.05)
+  for one in at, os.path.join(folder, 'bin'):
+    os.makedirs(one)
+  for name, said in (names[0] + '.jpeg', 'x'), (names[1] + '.why', 'his window closed'), ('../../bin/sleep', '#!/bin/sh\nexec /bin/sleep 1\n'):
+    with open(os.path.join(at, name), 'w', encoding='utf-8') as file:
+      file.write(said)
+  os.chmod(os.path.join(folder, 'bin/sleep'), 0o755)
+  try:
+    got = subprocess.run(['bash', '-c', command], stdout=subprocess.PIPE, env=dict(os.environ, XDG_STATE_HOME=folder, PATH=os.path.join(folder, 'bin') + ':' + os.environ['PATH']), timeout=20)
+  except subprocess.TimeoutExpired:
+    return 'it waits longer than its time'
+  want = 'no his window closed\nlate %s\nlate %s\n' % tuple(names[2:])
+  return got.stdout.decode() != want and 'it says %r' % got.stdout.decode()
+
+
 def main():
   with open(os.path.join(HERE, 'see.py')) as file:
     source, failed = file.read(), []
@@ -188,12 +209,16 @@ def main():
     with tempfile.TemporaryDirectory() as one, tempfile.TemporaryDirectory() as two:
       return case, sent(one, case), sent(two, case, SENT[case][4])
 
-  sends = [case for case in SENT if any(tools.values()) or 'jpeg' not in case]
+  sends = [case for case in SENT if any(tools.values()) or 'jpeg' not in case and case != 'drawn at once']
   with ThreadPoolExecutor(6) as pool:
     for case, bad, seen in pool.map(way, sends):
       bad and failed.append('%s: %s' % (case, bad))
       seen or failed.append('%s: the planted fault was not seen' % case)
   runs += sends
+  for plant in ('', ''), ('$now -lt $end', '1 = 1'):
+    with tempfile.TemporaryDirectory() as folder:
+      if bool(bad := waited(folder, plant)) != bool(plant[0]):
+        failed.append('the wait for an image: %s' % (bad or 'the planted fault was not seen'))
   left = [name for name in {**CASES, **SENT} if name not in runs]
   print('%d cases, each with a planted fault, %d wrong%s' % (len(runs), len(failed), '. Not run, since no program here changes images: ' + ', '.join(left) if left else ''), *failed, sep='\n')
   sys.exit(bool(failed))

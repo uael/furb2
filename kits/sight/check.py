@@ -43,12 +43,16 @@ def waits(texts, Walk):
 
 def late(texts, Walk):
   """The image is not there after half a minute, as from a window on a busy machine: the agent answers, never reads that it is lost, and wakes with it once it came."""
-  w = Walk(texts, ["sight"]); w.step("kit", "sight", texts["sight"], {"folder": "/kits/sight"})
+  for out in [124, ""], [0, f"late {'ab' * 32}\n"]:
+    if why := _late(Walk(texts, ["sight"]), texts, out): return why
+
+def _late(w, texts, out):
+  w.step("kit", "sight", texts["sight"], {"folder": "/kits/sight"})
   open_ = lambda kind: [n for n, a in w.open.items() if a[0] == kind]
   read_ = lambda: "\n".join(t[1] for t in w.furb.history + w.furb.inbox)
   name = "ab" * 32
   w.step("message", "@ada", "", "", f"see ![image-1.png](~/.local/state/furb/images/{name}.jpeg.png) here")
-  w.give(open_("bash")[0], [0, f"late {name}\n"])
+  w.give(open_("bash")[0], out)
   if "is not there" in read_() or "still on its way" not in read_(): return f"a late image is told wrong: {w.furb.history[-3:]}"
   if not open_("reply") or not open_("bash"): return f"the reply waits on, or nobody waits for the image: {w.open}"
   w.give(open_("reply")[0], ["say('I wait for it')", 100])
@@ -58,6 +62,7 @@ def late(texts, Walk):
 
 SCENES = {"an image comes late": late, "an image is looked at": looks, "an image is named with @": named, "a message waits for its image": waits}
 PLANTS = [
+  ("a wait that its time ended says that the image is lost", "== 124: return names", "== 999: return names"),
   ("a late image is told as lost", "still on its way from his window. It is not lost, so say no such thing", "is not there"),
   ("nobody wakes the agent with it", '  asks["room"].unread = True\n', ""),
   ("the sign @ goes into the path", 'WORDS = {"view_image": {"path": "file"}}', "WORDS = {}"),
@@ -99,6 +104,12 @@ def drops(w):
   w.rest(1.5); w.kill(); w.open(); w.until("to main +script"); assert "between name it" not in w.text(), w.text()  # a window that comes back takes it again
   go.touch(); w.until("it came as 1 image between name it and for me, 720 wide")
 
+def many(w):
+  """He drops twenty-four pictures at once: each of them reaches the model."""
+  for n in range(24): (w.base / f"p{n}.png").write_bytes(drawn(40, 20 + n))
+  w.until("to main +script"); w.type("\x1b[200~" + " ".join(str(w.base / f"p{n}.png") for n in range(24)) + "\x1b[201~"); w.until("▣.image-24.png")
+  w.type(" all\r"); w.until("24 of 24 pictures stand", 60)
+
 def sees(w):
   """He names an image by @ behind the command: the list of files opens there, and the agent has the image once in its next turn."""
   (w.base / "room/shot.png").write_bytes(drawn(40, 20))
@@ -114,11 +125,14 @@ def looked(w):
   while len(w.images()) < 2: assert time.monotonic() < end, f"{len(w.images())} of 2 pictures stand below the program:\n{w.text()}"; w.rest(0.1)
   assert any(one[2] == drawn(40, 20) for one in w.images().values()), "the screenshot is another one"
 
-WINDOWS = {"looked": ("""if not in_history("shot.png"):
+WINDOWS = {"droppedmany": ("""said = [t[1] for t in history if t[0][0] == "@"][-1]
+those = re.findall(r"\\(([^)]*/furb/images/[0-9a-f]{64}\\.jpeg)\\.png\\)", said)
+here = (await bash("ls " + " ".join(those) + " 2> /dev/null | wc -l", ok=None)).strip()
+say(f"{here} of {len(those)} pictures" + " stand")""", many, {".keep": ""}), "looked": ("""if not in_history("shot.png"):
   await asyncio.gather(view_image("shot.png"), view_image("photo.png"))
   say("I saw both.")""", looked, {".keep": ""}), "sees": ("""n = sum(t[1].count("[im" "age ") for t in history)
 say(f"I got {n} image" + "s" * (n != 1) + ".")""", sees), "drops": ("""said = [t[1] for t in history if t[0][0] == "@"][-1] if any(t[0][0] == "@" for t in history) else ""
 parts = re.split(r"!\\[[^\\]]*\\.png\\]\\(([^)]*/furb/images/[0-9a-f]{64}\\.jpeg)\\.png\\)", said)
 wide = (await bash(f"od -An -tu1 -j18 -N2 {parts[1]}")).split() if len(parts) > 1 else [0, 0]
 say(f"it came as {len(parts) // 2} image between {parts[0].strip()} and {parts[-1].strip()}, {int(wide[0]) * 256 + int(wide[1])} wide")""", drops, {"note.txt": "his home"})}
-WINDOW_PLANTS = {"looked": ("return column(below, row(text(", "return below or column(below, row(text("), "drops": ('"sent": one["sent"] or one["name"] in left', '"sent": False')}
+WINDOW_PLANTS = {"droppedmany": ("{k: was_ for k, was_ in own.those.items() if k in on_way or me.now - was_[\"at\"] < 60}", "dict([*own.those.items()][-20:])"), "looked": ("return column(below, row(text(", "return below or column(below, row(text("), "drops": ('"sent": one["sent"] or one["name"] in left', '"sent": False')}
