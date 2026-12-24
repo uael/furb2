@@ -9,8 +9,8 @@ def _next():
     on = [a for a in calls.values() if a.by is p]
     if p.id == "room" or p.state not in ("works", "waits") or any(a.before_reply or a.id in asks or a.id.startswith("ask") for a in on): continue
     if on or any(not one[2].cancelled() for one in loop().timers): found.append((getattr(p, "asked", loop().time()) + 60 * settings["minutes"] * 2 ** min(max(p.idle - 1, 0), 3), p.id, None))
-  for a in calls.values():  # one with a timeout of its own was meant to be long, and a reply since it began knew of it
-    if settings["look"] > 0 and a.what[0] == "bash" and a.what[1][2] == 600 and not hasattr(a, "seen") and _awaited(a): found.append((a.since + 60 * settings["look"], a.by.id, a))
+  for a in calls.values():  # its timeout says how long it may take, and not that nothing else can be done: one run lost its task by two waits of 11 minutes that had one. What a kit runs tells of itself
+    if settings["look"] > 0 and a.what[0] == "bash" and a.kit not in kits and not hasattr(a, "seen") and _awaited(a): found.append((a.since + 60 * settings["look"], a.by.id, a))
   return min(found, key=lambda one: one[0], default=None)
 
 def _awaited(a): return a.id in calls and a.by and not a.by.who and a.by.state == "works" and getattr(a.by, "asked", 0) <= a.since

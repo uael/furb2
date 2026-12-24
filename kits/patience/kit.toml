@@ -14,4 +14,4 @@ title = "Show a long command after"
 words = { "0" = "never", "*" = "* minutes" }
 type = "number"
 default = 1
-about = "After how many minutes an agent reads what a command that it waits for wrote so far, once for each command, so that it works on meanwhile. A command to which it gave a timeout of its own was meant to be long, and tells nothing. 0 never tells"
+about = "After how many minutes an agent reads what a command that it waits for wrote so far, once for each command, so that it works on meanwhile. 0 never tells"
