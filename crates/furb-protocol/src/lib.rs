@@ -346,7 +346,7 @@ impl Site {
   /// The socket at which its daemon listens.
   pub fn socket(&self) -> PathBuf { self.session.join("socket") }
 
-  /// The right to serve this session, for as long as the file is held, or nothing while another daemon has it.
+  /// The right to serve this session, for as long as the file is held, or nothing while another daemon has it, or becomes another build.
   pub fn lock(&self) -> Result<Option<fs::File>> { site::lock(self) }
 
   /// Writes into the `lock` of [`Site::lock`] that this process serves the session, so that [`Site::end`] finds it when it hangs.

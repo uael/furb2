@@ -61,6 +61,7 @@ pub fn goes_first() { base::goes_first() }
 
 /// Takes the lock of the file at `path`, which is made when it is missing. It gives nothing while another process holds it.
 ///
+/// Nor while the one that wrote itself last into it by [`sign`] still lives, since one that becomes another program lets go of it for a moment.
 /// The lock ends with the last copy of the file that this gives, so also with each process that got one.
 pub fn held(path: &Path) -> io::Result<Option<File>> { base::held(path) }
 

@@ -54,13 +54,17 @@ pub(crate) fn sign(lock: &File) -> io::Result<()> {
   lock.write_all_at(&words, 0)
 }
 
+/// The process that signed this file last, when it lives and is another one than this.
+pub(crate) fn signer(file: &File) -> Option<Leader> {
+  // The number can be that of a stranger since, so its birth tells.
+  Leader::read(file, 0).filter(|one| one.born != 0 && one.id != getpid() && process(one.id).is_some_and(|now| now.born == one.born))
+}
+
 pub(crate) fn end_holder(path: &Path) -> io::Result<bool> {
   if crate::held(path)?.is_some() {
     return Ok(false);
   }
-  // A new holder has the lock before it signs, so the number can still be that of the one before, or of a stranger that got it since. Its birth tells.
-  let signed = Leader::read(&File::open(path)?, 0);
-  let Some(holder) = signed.filter(|one| one.born != 0 && one.id != getpid() && process(one.id).is_some_and(|now| now.born == one.born)) else { return Ok(false) };
+  let Some(holder) = signer(&File::open(path)?) else { return Ok(false) };
   kill_process(holder.id, Signal::KILL)?;
   Ok(true)
 }

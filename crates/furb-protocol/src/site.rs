@@ -10,8 +10,6 @@ const WAIT: Duration = Duration::from_millis(50);
 const TRIES: u32 = 12_000;
 /// So often at most this process starts a daemon, so one that ends at once is told and not started for ever.
 const STARTS: u32 = 3;
-/// So many tries wait for a daemon that becomes a newer build, which is three seconds. One that was killed right then never comes.
-const COMES: u32 = 60;
 /// So many tries wait for a daemon that was told to end, which is ten seconds.
 const GOES: u32 = 200;
 /// After so long with no word of the daemon a person reads what helps.
@@ -48,15 +46,6 @@ pub(crate) fn newer(site: &Site, mine: Option<&String>) -> bool {
 
 fn note(site: &Site) -> Value {
   fs::read(site.session.join("build.json")).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or_default()
-}
-
-/// Whether a daemon must be started. While one becomes a newer build its lock is free for a moment, and the note says so until that build has
-/// the lock. So the note is read with the lock held.
-fn free(site: &Site, comes: &mut u32) -> Result<bool> {
-  let Some(_lock) = lock(site)? else { return Ok(false) };
-  let waits = note(site).get("comes") == Some(&Value::Bool(true)) && *comes < COMES;
-  *comes += u32::from(waits);
-  Ok(!waits)
 }
 
 /// One holds it from before it compiles its interpreter until it ends.
@@ -122,13 +111,13 @@ pub(crate) fn end(daemon: Daemon) -> io::Result<()> {
 /// A connection to the daemon of a session. One is started when none holds the session.
 #[expect(clippy::disallowed_methods, reason = "this process serves one person and has nothing else to do while it waits")]
 pub(crate) fn join(site: &Site, daemon: &mut Daemon) -> Result<UnixStream> {
-  let (may, mut comes) = (daemon.starts > 0, 0);
+  let may = daemon.starts > 0;
   for tries in 0..TRIES {
     if let Ok(stream) = UnixStream::connect(site.socket()) {
       return Ok(stream);
     }
     let runs = daemon.child.as_mut().map_or(Ok(false), |child| child.try_wait().map(|end| end.is_none())).map_err(Fault::at(&site.session))?;
-    if !runs && free(site, &mut comes)? {
+    if !runs && lock(site)?.is_some() {
       if !may {
         return Err(Fault(format!("nothing of {} runs", site.session.file_name().unwrap_or_default().display())));
       }

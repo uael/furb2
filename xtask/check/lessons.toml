@@ -110,7 +110,7 @@ held = [
   { law = "A session that an older build began goes on: its word, its timer and its command finish.", case = "xtask/check/breaks.py build" },
   { law = "A copy that a kill and a new build kept from its creation is created before it hears anything else, also what came sooner.", case = "xtask/check/breaks.py newer", at = "crates/furb-session", line = "self.queue.push_front(made.", instead = "self.queue.push_back(made." },
   { law = "A window stays on its build, with the text in the input, when a newer one cannot show its session.", case = "xtask/check/window.py trial", at = "crates/furb-window", line = "good |= line == Some(SHOWN);", instead = "good |= line == Some(SHOWN) || true;" },
-  { law = "A window starts no second daemon while the first one becomes a newer build.", case = "xtask/check/builds.py hand", at = "crates/furb-protocol", line = "Ok(!waits)", instead = "Ok(!waits || true)" },
+  { law = "While a daemon becomes another build, however long that takes, no other one gets its session, begun by a window or by a program of a kit.", case = "xtask/check/builds.py hand", at = "crates/furb-machine", line = "signer(&file).is_none()", instead = "signer(&file).is_none_or(|_| true)" },
   { law = "Three builds take over in turn while programs, commands and replies run, and nothing is cut.", case = "xtask/check/builds.py history" },
 ]
 

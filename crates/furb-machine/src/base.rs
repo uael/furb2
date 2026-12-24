@@ -1,5 +1,5 @@
 //! What [`crate`] offers beside its two parts: a fault, words for a person, the clock and a lock.
-use crate::Fault;
+use crate::{Fault, job::processes::signer};
 use std::{any::type_name, error::Error, fmt, fs::{self, File, TryLockError}, io, path::Path, time::{SystemTime, UNIX_EPOCH}};
 
 pub(crate) fn at<E: fmt::Display>(place: impl AsRef<Path>) -> impl Fn(E) -> Fault {
@@ -45,7 +45,8 @@ pub(crate) fn goes_first() {}
 pub(crate) fn held(path: &Path) -> io::Result<Option<File>> {
   let file = fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(path)?;
   match file.try_lock() {
-    Ok(()) => Ok(Some(file)),
+    // A process that becomes another program lets go of its lock until that one takes it, however long that lasts.
+    Ok(()) => Ok(signer(&file).is_none().then_some(file)),
     Err(TryLockError::WouldBlock) => Ok(None),
     Err(TryLockError::Error(why)) => Err(why),
   }

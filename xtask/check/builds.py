@@ -258,7 +258,8 @@ def crash(s, wrong):
   s.runs(s.put())
 
 def hand(s, wrong):
-  """The lock is free for a moment while a daemon becomes a newer build, and a window that finds it so starts no other daemon. When none comes, it does."""
+  """The lock is free for a moment while a daemon becomes another build, and on a busy machine for many seconds: a window or a program of a kit began the build of
+  before then, and the session got no newer one. Whoever finds it so starts no other daemon. When none lives, a window does."""
   s.start(); s.answers("first"); s.runs(kills.build(s.folder / "app/furb"))
   def opens(meanwhile):
     """Open a window, and give who serves it then and how long that took."""
@@ -271,23 +272,35 @@ def hand(s, wrong):
     link.kill(); link.communicate()
     if b"opened" not in said: wrong.append(f"the window got {said}")
     return serves, time.monotonic() - began
-  def lets(comes):
-    s.end(); (s.place / "build.json").write_text(json.dumps(s.note() | {"comes": True}))
-    return opens(s.start if comes else lambda: None)
-  if (serves := lets(True)[0]) != [s.daemon.pid]: wrong.append(f"a window started {serves} while the daemon {s.daemon.pid} became a newer build")
-  serves, took = lets(False)
+  s.end(); serves, took = opens(lambda: None)
   print(f"a window started a daemon by itself {1 + took:.1f} s after the one before was gone for good")
   for other in serves: os.kill(other, 9)
   s.start(); s.answers("last"); s.end()
-  # The way back has the same moment: the build before takes two seconds here until it has the lock.
+  # On the way back the build before takes five seconds here until it has the lock.
   before, real, begun = s.place / "furb.build", s.place / "furb.real", s.place / "furb.begun"
   s.put(lambda app: [(app / "crates/furb-agent/interpreter" / one.name).write_bytes(b"no interpreter") for one in (app / "crates/furb-agent/interpreter").iterdir() if one.suffix in (".wasm", ".json")])
-  before.rename(real); before.write_text(f'#!/bin/sh\necho $$ >> "{begun}"; sleep 2; exec "{real}" "$@"\n'); before.chmod(0o755)
+  before.rename(real); before.write_text(f'#!/bin/sh\necho $$ >> "{begun}"; sleep 5; exec "{real}" "$@"\n'); before.chmod(0o755)
   s.start(); s.until("way back", 20, begun.exists)
   serves, came = opens(lambda: None)[0], begun.read_text().split()
   if (serves, came) != ([s.daemon.pid], [str(s.daemon.pid)]): wrong.append(f"a window started {came[1:]} while the daemon {s.daemon.pid} went back to the build before, and {serves} serve")
   s.answers("back"); real.replace(before)
-  if s.note().get("comes"): wrong.append(f"it went back, and its note still says that a build comes: {s.note()}")
+  # On the way to a newer build that one takes six seconds, with a window and the furb that a kit starts beside it. The script has the size and the time of
+  # the real program, so both are one build to the session.
+  begun.unlink()
+  def late(app):
+    one, real = app / "furb", app / "real"
+    one.rename(real); one.write_text(f'''#!/bin/sh
+[ "$1" = serve ] && {{ echo $$ >> "{begun}"; sleep 6; }}
+exec "${{0%/*}}/real" "$@"
+'''); os.truncate(one, real.stat().st_size); one.chmod(0o755); os.utime(one, ns=(real.stat().st_mtime_ns,) * 2)
+  id = s.put(late); s.until("newer build", 60, begun.exists)
+  other = subprocess.Popen([str(s.place / ".build/furb"), "serve", str(s.work)], env=s.env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+  def ends():
+    try: other.wait(20)
+    except subprocess.TimeoutExpired: wrong.append("the furb that a kit started serves the session"); other.kill(); other.wait()
+  serves, came = opens(ends)[0], begun.read_text().split()
+  if (serves, came) != ([s.daemon.pid], [str(s.daemon.pid)]): wrong.append(f"a window started {came[1:]} while the daemon {s.daemon.pid} became a newer build, and {serves} serve")
+  s.runs(id); s.answers("newer")
 
 def reaped(s, wrong):
   """Each take-over left the supervisors of what ran as dead children that nobody asks for, 550 in three hours, and a person has room for 6,000 processes."""
