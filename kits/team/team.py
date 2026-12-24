@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """team.py heavy MOST PLACES | slow | edit | open | alone | landed | named | pace [CAUSE]: what several agents in one worktree share, for the verbs of the kit team. Each but pace reads its words on stdin, as JSON.
 
-heavy    {command, stdin}, run in one of the few places that all share. A short one goes before the longer ones. While it waits it says so in a line, which who asked for the command never gets.
+heavy    {command, stdin}, run in one of the few places that all share. A short one goes before the longer ones, and one that only waits, as for a model, gives its place back. While it waits it says so in a line, which who asked for the command never gets.
 slow     {who, what, seconds}: keep one line on lost time.
 edit     {who, path}: keep that he changes it, and say who else has an edit there that has not landed. git says whether one is open, and only what write() wrote is known.
 open     {who, paths}: the open edits of the others at these paths, by who made them.
@@ -11,9 +11,10 @@ named    {old, new}: an agent has a new name.
 pace     how long a change takes until it landed, how many repair another, and what the time was lost on. With a CAUSE, that one is repaired and counts anew.
 
 All of it stands in the folder `team` of the git folder, so no commit holds it and every worktree has the same."""
-import collections, contextlib, fcntl, json, os, pathlib, re, resource, signal, statistics, subprocess, sys, time
+import collections, contextlib, fcntl, json, os, pathlib, re, resource, signal, statistics, subprocess, sys, tempfile, time
 
 for name in [name for name in os.environ if name[:4] == "GIT_"]: del os.environ[name]
+LOOK, LOOKS = 2, 10  # the seconds between two looks at a command that holds a place, and how many looks say whether it computes
 FREE = .25  # the share of the processor that must be free before a place more is given
 LATER = 5 * 60  # seconds for which a short command goes before a longer one that came first, so no stream of short ones holds a long one for ever
 LOUD = 15 * 60  # seconds that one cause may take before who owns the tools is told
@@ -91,57 +92,98 @@ def idle():
   except FileNotFoundError: return 0
   return next((int(rows[-1][row.index("id")]) / 100 for row in rows if "id" in row), 0)
 
+class Seat:
+  """The place of a command that runs. Who computes needs one, and who waits for a model or a timer does not, so that one runs on without it."""
+  spot, since, held = None, 0, 0
+  def __init__(self, who, most): self.who, self.most = who, most
+  def takes(self, spots):
+    """The first of these that is free. It bears his name, so his next command counts it."""
+    if spot := next(filter(None, (held(OWN / f"place{n}") for n in spots)), None): spot.truncate(0); spot.write(self.who); spot.flush(); self.spot, self.since = spot, time.time()
+    return spot
+  def gives(self): self.spot.truncate(0); self.spot.close(); self.spot = None; self.held += time.time() - self.since
+  def turns(self, computes):
+    """He that computes again takes a place when one is free, and else goes on: what runs cannot wait any more. One alone stays one: who asks for that wants no two at once."""
+    if self.most > 1 and computes and not self.spot: self.takes(range(self.most))
+    if self.most > 1 and self.spot and not computes: self.gives()
+
 @contextlib.contextmanager
 def place(places, later, who, what):
   """Hold one of the places. Who came first goes first, as if each had come so many seconds later. While the processor has room there are twice as many, but one alone stays one, since who asks for that wants no two at once: the first that waits looks, and the next one looks again once that one runs."""
-  if os.environ.get("TEAM_PLACE") == str(OWN): yield 0; return  # its parent holds one of this repository
+  if os.environ.get("TEAM_PLACE") == str(OWN): yield 0, None; return  # its parent holds one of this repository
   began = time.time()
   me = [began + later, os.getpid(), who], OWN / f"{os.getpid()}.waits"
   (new := me[1].with_suffix(".new")).write_text(json.dumps(me[0]))
-  mine, spot, told, most = held(new), None, False, places * 2 if places > 1 else 1
+  mine, told, most = held(new), False, places * 2 if places > 1 else 1
+  seat = Seat(who, most)
   new.rename(me[1])  # it is locked before others see it, since they take one with no lock for that of a process that died
-  while not spot:
-    if not ahead(me) and not tight(most):
-      spot = next(filter(None, (held(OWN / f"place{n}") for n in range(places))), None)
-      if not spot and told and most > places and idle() >= FREE: spot = next(filter(None, (held(OWN / f"place{n}") for n in range(places, most))), None)
-    if spot: break
+  while not seat.spot:
+    if not ahead(me) and not tight(most) and (seat.takes(range(places)) or told and most > places and idle() >= FREE and seat.takes(range(places, most))): break
     if not told: print("[waits for a place: other heavy commands run]", flush=True)
     told = True
     time.sleep(.2)
-  spot.truncate(0); spot.write(who); spot.flush()  # before it waits no more, so his next command counts it
   me[1].unlink(); mine.close()
   waited = time.time() - began
   if told: print("[has its place]", flush=True)
-  try: yield waited
+  try: yield waited, seat
   finally:
     if waited > 1: line("lost", who=who, what="wait for a place", of=what[:80], seconds=round(waited))
-    spot.truncate(0); spot.close()
+    if seat.spot: seat.gives()
 
-def below(pid):
+def processes():
+  """Each process, with its parent and its state."""
+  rows = [row.split() for row in subprocess.run(["ps", "-axo", "pid=,ppid=,state="], stdout=subprocess.PIPE, universal_newlines=True).stdout.splitlines()]
+  return {int(pid): (int(parent), state) for pid, parent, state in rows}
+
+def below(pid, all_):
   """A process and all that it started."""
-  rows = [row.split() for row in subprocess.run(["ps", "-axo", "pid=,ppid="], stdout=subprocess.PIPE, universal_newlines=True).stdout.splitlines()]
   found = [pid]
-  for one in found: found += [int(child) for child, parent in rows if int(parent) == one]
+  for one in found: found += [child for child, (parent, _) in all_.items() if parent == one]
   return found
 
-def ran(command, most, stdin=""):
-  """The exit code and the output of a shell command, which gives way to what a person does. At 15 and more macOS keeps a program on its slow cores, where it takes three times as long."""
-  run = subprocess.Popen(["nice", "-n", "10", "bash", "-o", "pipefail", "-c", command], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**os.environ, "TEAM_PLACE": str(OWN)})
-  try: out = run.communicate(stdin.encode(), timeout=most)[0]
-  except subprocess.TimeoutExpired:
-    for pid in reversed(below(run.pid)):
-      with contextlib.suppress(ProcessLookupError): os.kill(pid, signal.SIGKILL)
-    return 124, run.communicate()[0].decode(errors="replace") + f"\nended after {most:.0f} s of its own time\n"
-  return run.returncode, out.decode(errors="replace")
+def marked(those, mark):
+  """Which of these processes bear the mark among the names that they were given. What else stands there is looked at by nobody."""
+  if sys.platform == "darwin":
+    rows = subprocess.run(["ps", "-Eww", "-o", "pid=,command=", "-p", ",".join(map(str, those))], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout.splitlines()
+    return {int(row.split(None, 1)[0]) for row in rows if mark.encode() in row}
+  found = set()
+  for one in those:
+    with contextlib.suppress(OSError): found |= {one} if mark.encode() in pathlib.Path(f"/proc/{one}/environ").read_bytes() else set()
+  return found
+
+def busy(pid, mark, known):
+  """How many processes of a command run now, or wait for the processor or the disk. The seconds that it used would say nothing: on a full machine one that computes gets few of them. What left its parent, as a daemon does, is known by its mark, and known says of each such process whether it is his."""
+  all_ = processes()
+  lost = [one for one, (parent, _) in all_.items() if parent == 1]
+  if new := [one for one in lost if one not in known]: own = marked(new, mark); known.update({one: one in own for one in new})
+  those = {*below(pid, all_)}.union(*[below(one, all_) for one in lost if known[one]])
+  return sum(all_[one][1][0] in "RUD" for one in those if one in all_)
+
+def ran(command, most, stdin="", seat=None):
+  """The exit code of a shell command, which gives way to what a person does. At 15 and more macOS keeps a program on its slow cores, where it takes three times as long.
+  It writes to where this program does, so it is over once it ended, also when something that it left behind still holds that open."""
+  mark = f"{os.getpid()}-{time.time_ns()}"
+  with tempfile.TemporaryFile() as given:
+    given.write(stdin.encode()); given.seek(0)
+    run = subprocess.Popen(["nice", "-n", "10", "bash", "-o", "pipefail", "-c", command], stdin=given, stderr=subprocess.STDOUT, env={**os.environ, "TEAM_PLACE": str(OWN), "TEAM_MARK": mark})
+  until, looks, known = time.time() + most, collections.deque(maxlen=LOOKS), {}
+  while True:
+    with contextlib.suppress(subprocess.TimeoutExpired): return run.wait(max(0, min(LOOK, until - time.time())))
+    if time.time() >= until: break
+    if seat: looks.append(busy(run.pid, f"TEAM_MARK={mark}", known))
+    if len(looks) == LOOKS: seat.turns(sum(looks) >= LOOKS / 2)
+  for pid in reversed(below(run.pid, processes())):
+    with contextlib.suppress(ProcessLookupError): os.kill(pid, signal.SIGKILL)
+  run.wait()
+  print(f"\nended after {most:.0f} s of its own time", flush=True)
+  return 124
 
 def heavy(most, places, command, stdin=""):
   what = " ".join(command.split())
-  with place(places, LATER * (most > 120), os.environ.get("TEAM_WHO", ""), what) as waited:
+  with place(places, LATER * (most > 120), os.environ.get("TEAM_WHO", ""), what) as (waited, seat):
     began = time.time()
-    code, out = ran(command, most, stdin)
-    used = resource.getrusage(resource.RUSAGE_CHILDREN)  # a place that waits and one that computes cost the others something else
-    line("heavy", who=os.environ.get("TEAM_WHO", ""), what=what[:80], seconds=round(time.time() - began, 1), cpu=round(used.ru_utime + used.ru_stime, 1), code=code)
-  sys.stdout.write(out)
+    code = ran(command, most, stdin, seat)
+    used, took = resource.getrusage(resource.RUSAGE_CHILDREN), time.time() - began
+    if seat: line("heavy", who=os.environ.get("TEAM_WHO", ""), what=what[:80], seconds=round(took, 1), held=round(seat.held + (time.time() - seat.since if seat.spot else 0), 1), cpu=round(used.ru_utime + used.ru_stime, 1), code=code)
   if waited > 1: print(f"[it waited {waited:.0f} s for a place{': one with a timeout of 120 or less goes before it for five minutes' * (waited > 60 and most > 120)}]")
   return code
 
@@ -222,8 +264,8 @@ def told(brief=False):
   said.append("Time lost since it was last repaired: " + ("; ".join(f"{what} {seconds / 60:.0f} min in {times}" for what, (seconds, times, _) in causes()[:3 if brief else 12]) or "none told"))
   cost = {}
   for row in rows:
-    if row["kind"] == "heavy": cost.setdefault(row["what"], []).append(row["seconds"])
-  if cost and not brief: said.append("What ran in a place, the dearest first:\n" + "\n".join(f"  {sum(took) / 60:.0f} min in {len(took)}, median {statistics.median(took):.0f} s: {what}" for what, took in sorted(cost.items(), key=lambda one: -sum(one[1]))[:10]))
+    if row["kind"] == "heavy": cost.setdefault(row["what"], []).append(row.get("held", row["seconds"]))
+  if cost and not brief: said.append("What held a place, the dearest first:\n" + "\n".join(f"  {sum(took) / 60:.0f} min in {len(took)}, median {statistics.median(took):.0f} s: {what}" for what, took in sorted(cost.items(), key=lambda one: -sum(one[1]))[:10]))
   return "\n".join(said)
 
 def main():

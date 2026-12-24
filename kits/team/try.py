@@ -159,20 +159,52 @@ def lone(room):
   got(room.begin("alone", who="dan", done=True))
   if begins("eve", 0) != {} or begins("dan") != {}: return "it stands after its end, or after its time"
 
+BURN = "import time; t = time.time()\nwhile time.time() < t + 5: pass"
+def third(room, one):
+  """Two of these hold both places, one more comes, and how many of the two had ended when it ran."""
+  room.program.write_text(room.program.read_text().replace("LOOK, LOOKS = 2, 10", "LOOK, LOOKS = .1, 10")); log = room.at / "../log"
+  runs = [room.begin("heavy", 600, 2, command=f"{one}; echo ended >> {log}") for _ in range(2)]; time.sleep(.5)
+  room.begin("heavy", 600, 2, command=f"echo third >> {log}").communicate(timeout=60)
+  said = log.read_text().split(); [run.kill() for run in runs if run.poll() is None]
+  return said.index("third")
+
+def waits(room):
+  """One that only waits, as for a model, gives its place back and goes on to its end."""
+  if ended := third(room, "sleep 8"): return f"another one began after {ended} of two that waited had ended"
+
+def computes(room):
+  """One that computes keeps its place, also while so many compute that it gets little of the processor."""
+  if not third(room, f"python3 -c '{BURN}'"): return "another one began beside two that computed"
+
+def leaves(room):
+  """What a command left on its own and still waits for, as a daemon, counts as its own."""
+  daemon = f"import os, sys, time\nif os.fork(): time.sleep(5.5); sys.exit()\nos.setsid()\nif os.fork(): os._exit(0)\n{BURN}"
+  if not third(room, f"python3 -c '{daemon}'"): return "another one began beside two whose daemons computed"
+
+def left(room):
+  """A command is over once it ended, though what it left behind still holds its output open."""
+  began = time.time(); run = room.begin("heavy", 600, 1, command="sleep 6 & echo wrote"); run.wait(timeout=20)
+  if (took := time.time() - began) > 4: return f"it held its place for {took:.0f} s"
+  if (out := run.communicate(timeout=20)[0]) != "wrote\n": return f"it wrote {out!r}"
+
 PLANTS = [  # the case that must see it, what is wrong, the text and what stands in its place
-  (places, "a place more than there are", "range(places))), None)", "range(places + 1))), None)"),
+  (places, "a place more than there are", "seat.takes(range(places))", "seat.takes(range(places + 1))"),
   (places, "the short one waits behind", "LATER * (most > 120)", "0"),
   (fair, "one with many parts keeps all places", "LATER * (holds[now(who)] if who else 0)", "0"),
   (aged, "short ones hold a long one for ever", "LATER * (most > 120)", "9e9 * (most > 120)"),
   (places, "more begin while the processor is busy", "idle() >= FREE", "idle() >= 0"),
   (wide, "no more begin while the processor is free", "idle() >= FREE", "idle() > 1"),
-  (wide, "no bound on how many begin while it is free", "range(places, most)", "range(places, most + places)"),
+  (wide, "no bound on how many begin while it is free", "seat.takes(range(places, most))", "seat.takes(range(places, most + places))"),
   (single, "one place becomes two while the processor is free", "places * 2 if places > 1 else 1", "places * 2"),
   (short, "a second one begins while memory is short", "return None in spots", "return False"),
   (short, "none begins while memory is short", "return None in spots", "return True"),
   (crowd, "one that takes its place ends the look of another", "with contextlib.suppress(FileNotFoundError):", "with contextlib.nullcontext(time.sleep(.02)):"),
-  (bound, "the bound counts the wait", "ran(command, most, stdin)", "ran(command, max(.01, most - waited), stdin)"),
-  (bound, "what the command began lives on", "for pid in reversed(below(run.pid))", "for pid in [run.pid]"),
+  (bound, "the bound counts the wait", "ran(command, most, stdin, seat)", "ran(command, max(.01, most - waited), stdin, seat)"),
+  (bound, "what the command began lives on", "for pid in reversed(below(run.pid, processes()))", "for pid in [run.pid]"),
+  (waits, "one that waits keeps its place", "if self.most > 1 and self.spot and not computes: self.gives()", "pass"),
+  (computes, "one that computes gives its place back", "seat.turns(sum(looks) >= LOOKS / 2)", "seat.turns(False)"),
+  (leaves, "what left its parent counts for nothing", "for one in lost if known[one]", "for one in lost if False"),
+  (left, "the end of what it left behind is waited for", "return run.wait(max(0, min(LOOK, until - time.time())))", "run.wait(max(0, min(LOOK, until - time.time()))); time.sleep(5); return 0"),
   (quality, "no landing counts as work done again", "sum(map(bool, map(mends, held)))", "0"),
   (quality, "each repair counts", "< 3 * 86400", "< 9e9"),
   (edits, "an edit that was taken back is told", "if open_.stdout.strip() else {}", "if full else {}"),
@@ -196,8 +228,8 @@ def play(case, text):
 
 def main():
   text, bad = (HERE / "team.py").read_text(), 0
-  cases = [one for one in (places, aged, fair, wide, single, short, crowd, bound, loudest, quality, edits, lone) if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
-  holds, pool = [], concurrent.futures.ThreadPoolExecutor(6)  # each has a room of its own, and waits most of the time
+  cases = [one for one in (places, aged, fair, wide, single, short, crowd, bound, waits, computes, leaves, left, loudest, quality, edits, lone) if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
+  holds, pool = [], concurrent.futures.ThreadPoolExecutor(10)  # each has a room of its own, and waits most of the time
   for case, why in zip(cases, pool.map(lambda case: play(case, text), cases)):
     bad += bool(why); holds += [case] * (not why)
     print(f"{case.__name__}: {f'FAULT {why}' if why else 'holds'}", flush=True)
