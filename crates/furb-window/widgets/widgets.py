@@ -536,7 +536,7 @@ def program(i):
   sign = ("✗ ", "dim" if mended or not bad else "bad") if (bad or odd and not live_) and how == "shut" else ("  ", "") if live_ and how == "shut" else ("■ ", "dim") if those and those[-1].error == "stopped" else ("  ", "")
   who = [] if a.agent == view.agent else [(a.agent + "  ", "bold")]
   lasted = ends - a.end
-  took = seconds(int(lasted) if live_ else lasted) if lasted >= 1 and not (how != "shut" and len(those) == 1 and live_) else ""  # one alone has it on its own line
+  took = seconds(int(lasted) if live_ else lasted) if lasted >= 1 and not (how != "shut" and live_ and max(b.lasted for b in live_) >= lasted - 1) else ""  # the line that runs says the same
   told = [(one[0], "dim" if one[1] == "bad" and mended else one[1]) for one in summed(those, bad, how == "shut")]
   why = plain(str(bad[1])).strip() if bad and how == "shut" and not re.match(r"exit \d+: ", str(bad[1])) else ""  # a fault says what failed and why, with no press
   if bad and how == "shut" and (at_ := culprit(those, bad)) and at_.kind == "bash": told = [("Ran ", ""), (short(ran_as(at_.words[0]), 90), "")]
@@ -814,7 +814,7 @@ def below_(here, at):
     if any(kit != "furb" and not wraps for kit, _, _, _, wraps in brought["widget", look]): return [x for x in [show(look, b, True, False)] if x]
     return [text([rows_, "dim"], cut=True, char=True, on=f"line {at}") for rows_ in [r for r in rows if r.strip()][-3:]] if count else []
   those = [b for b in here if b.end is None] + [b for b in here if b.error and b.error != "stopped"]
-  made = [text(*called(b), lead=sign(b), right=came_of(b) + [(f"{(after(b) or [''])[0]:>9}", "faint")], cut=True, char=True, on=f"line {at} {b.name}") for b in those[-5:]]
+  made = [text(*called(b), lead=sign(b), right=came_of(b) + [(f"{(after(b) or [''])[0]:>9}", "faint")] * (len(those) > 1), cut=True, char=True, on=f"line {at} {b.name}") for b in those[-5:]]
   return [text((f"… {len(those) - 5} more", "faint"))] * (len(those) > 5) + made
 
 HOOK = [("└ ", "faint aside")]
@@ -1652,14 +1652,14 @@ def foot():
     return hints(("enter", "run" if runs_ else "select" if at[1] != name else "send", "enter"), *[("tab", "insert", "tab")] * runs_, *[("↑ ↓", "move", "")] * (len(got) > 1), ("esc", "close", "esc"), right=(f"for {view.agent} in this session", "faint") if at[0] in ("/model", "/effort") and not runs_ else ("", ""))
   back = [("esc", f"back to {home()}", "esc")] * (view.agent != home())
   offered_ = [one for one in show("offers") or [] if isinstance(one, tuple)]
-  more_, twice = [one for one in offered_ if one[0] != "esc esc"], [one for one in offered_ if one[0] == "esc esc"]  # that key stands last, whatever it does now
+  ways_, more_, twice = [one for one in offered_ if one[1] == "sessions"], [one for one in offered_ if one[0] != "esc esc" and one[1] != "sessions"], [one for one in offered_ if one[0] == "esc esc"]  # that key stands last, and the way to other sessions goes before what is only typed
   if where.at is not None: return hints(*back, ("ctrl+end", "to the latest", "ctrl+end"), ("pageup", "further back", "pageup"), ("ctrl+f", "find", "ctrl+f"))
   if not works(): now.works = 0.0
   elif not now.works: now.works = me.now
   if now.works and me.now - now.works < 1: again(1 - (me.now - now.works))
   stop = [("esc esc", "stop", "")] * bool(now.works and me.now - now.works >= 1 and not back and (any(stopper(a) != "you" for a in own_work(view.agent)) or any(agent == view.agent for agent, *_ in requests())))  # nobody stops what ends in a moment, and a foot that changes twice for it is a flash
   writes_ = [("enter", "run" if draft.python else "send", "enter"), ("shift+enter", "new line", "shift+enter")] if draft.text else [] if draft.python else [("/", "commands", "type /")]
-  right_ = [one for one in show("counts") or [] if isinstance(one, (tuple, list))]
+  writes_, right_ = [*writes_, *ways_] if draft.text else [*ways_, *writes_], [one for one in show("counts") or [] if isinstance(one, (tuple, list))]
   signs = [] if draft.python else [("@", "files", "type @")]
   if right_ and 2 * edge() + 2 + sum(len(p[0]) for p in [*pieces(right_), *standing()]) + sum(len(keyed(one[0])) + len(one[1]) + 4 for one in [*stop, *back, *writes_, *signs]) > me.width: right_ = []  # what a person can do goes before what he may want to know
   return hints(*stop, *back, *writes_, *signs, *more_, *([] if draft.python else [(sign, what, f"type {sign}") for sign, what in signed()]), ("ctrl+f", "find", "ctrl+f"), last=[] if stop else twice, left=standing(), right=[*right_, ("  ", "")] if right_ else None)

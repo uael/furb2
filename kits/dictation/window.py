@@ -311,7 +311,7 @@ def hint(foot):
   """How the take goes. Else how to begin, where that can work and the keys leave room: a click on the sign begins, and one on the words opens the settings."""
   if not dialogs and (now := going()): return now
   if me.width < 60 or dialogs or foot[0] != "r" or not its.ready and not its.soon: return foot
-  if its.ready: mine = [text(("● ", "dim"), on="dictate"), text(("hold space" if me.releases else keyed("ctrl+space"), ""), (" dictates  ", "dim"), on="dictation")]
+  if its.ready: mine = [text(("● ", "dim"), on="dictate"), text(("hold space" if me.releases else keyed("ctrl+space"), ""), (" dictates  " if me.width >= 80 else " ", "dim"), on="dictation")]  # a narrow foot keeps the way to other sessions
   else: mine = [text((f"dictation: {its.why}  ", "faint"), on="dictation")]
   wide = lambda those: sum(len(p[0]) for t in those if t[0] == "t" for p in [*t[2], *t[1].get("right", [])])
   keys = [*foot[2]]
