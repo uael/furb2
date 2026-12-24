@@ -36,7 +36,7 @@ CASES = {
   "copy": ("/copy", COPIED, False), "resume": ("/resume", "there is nothing to resume", False), "stop": ("/stop", "Stopped sleep 60", False), "find": ("/find heard", "older .*newer", True),
   "close_pane": ("/close_pane", "in no pane of Rex", False), "spending": ("/spending", r"Spending .*today", True),
   "openrouter_login": ("/openrouter_login", r"OpenRouter +ready", True),
-  "context": ("/context", "■ Engine", False), "config": ("/config", "enter change +delete", True), "dictate": ("/dictate", "kits.dictation", True), "claude_accounts": ("/claude_accounts", r"Accounts  \d", True),
+  "context": ("/context", "■ Engine", False), "repair_furb": ("/repair_furb", "does not repair itself in this session", True), "config": ("/config", "enter change +delete", True), "dictate": ("/dictate", "kits.dictation", True), "claude_accounts": ("/claude_accounts", r"Accounts  \d", True),
   "wishes": ("/wishes", "No wishes yet", True), "decisions": ("/decisions", "No decision yet", True), "schedule": ("/schedule", "Nothing is planned", True), "changes": ("/changes", "The changes do not show", True), "rewind": ("/rewind", "Rewind to before", True), "members": ("/members", "is here, can run commands, owner", False),
   "mcp": ("/mcp", "No MCP server yet|all its tools", True), "login": ("/login", "Search providers", True), "skills": ("/skills", "Search skills by name", True), "do": ("/do", r"Change the model +/model", True), "beside": ("/beside", "main is the only agent here", False), "help": ("/help", "Search commands, agents and settings", True), "discussions": ("/discussions", "No discussion is open", True), "image": ("/image gone.png", r"image-1\.png", False), "sessions": ("/sessions", "Search sessions", True), "restart": ("/restart", "connecting again", False), "claude_login": ("/claude_login", r"Accounts  \d", True), "refresh": ("/refresh", ANEW, False), "quit": ("/quit", None, False),
 }
@@ -48,7 +48,7 @@ def given(door, names, root):
   base = goes(pathlib.Path(tempfile.mkdtemp(prefix="furb-doors-", dir="/tmp")).resolve())
   kit = base / "home/kits/script"
   kit.mkdir(parents=True); (base / "room").mkdir()
-  (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\nkits.naming.on = false\nkits.rex.on = true\nkits.mcp.on = true\nkits.claude.command = ["false"]\nkits.openai.services = [{ name = "openrouter", url = "http://127.0.0.1:9", key = { env = "USER" } }]\n')  # no sign-in opens a page here
+  (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\nkits.naming.on = false\nkits.rex.on = true\nkits.mcp.on = true\nkits.improve.on = true\nkits.claude.command = ["false"]\nkits.openai.services = [{ name = "openrouter", url = "http://127.0.0.1:9", key = { env = "USER" } }]\n')  # no sign-in opens a page here
   (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n')
   (kit / "script.py").write_text(SCRIPT); (kit / "script.py").chmod(0o755); (kit / "words").write_text('say("heard")')
   env, bad = {**around(base), "FURB_HOME": str(base / "home"), "FURB_ROOT": str(root), "USER": "ada"}, []

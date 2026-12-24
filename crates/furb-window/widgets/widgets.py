@@ -973,8 +973,8 @@ def summed(those, bad, alone):
     elif alone and k == "bash":
       tools = [*dict.fromkeys(tool(str(b.words[0])) for b in of)]
       files_ = {tool(str(b.words[0])) for b in of if WRITES.search(bare(b.words[0]))}  # what made a file is named, however small
-      tools = [t for t in tools if t in files_ or t not in PREPARES and t != "a script"] or tools
-      made += [("ran ", ""), (", ".join(tools[:3]), ""), (f" and {many(len(tools) - 3, 'other')}" if len(tools) > 3 else f"  {len(of)} times" if len(tools) == 1 else "", "dim")]
+      tools = [t for t in tools if t in files_ or t not in PREPARES and t != "a script"] or tools; same = sum(tool(str(b.words[0])) == tools[0] for b in of)
+      made += [("ran ", ""), (", ".join(tools[:3]), ""), (f" and {many(len(tools) - 3, 'other')}" if len(tools) > 3 else f"  {same} times" if len(tools) == 1 and same > 1 else "", "dim")]
     elif len(of) == 1 and k == "read": made += [("read ", ""), file_as(of[0].words[0])]
     elif k == "talk":
       did = {}
