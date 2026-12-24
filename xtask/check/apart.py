@@ -25,7 +25,9 @@ FIELDS = {"agents", "models", "rename"}  # a field of the protocol or of a setti
 verbs = [d.name for p in agents for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and d.name[0] != "_" and d.name not in core]
 open_ = [d.name for p in agents for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and not d.decorator_list and d.name[0] != "_" and d.name not in core]
 OURS = "agents"  # the core says this word of what it runs itself, so a kit of that name counts there as a path alone
-OTHER = {("crates/furb-agent/src/host.rs", '"memory"'): "the memory of a WebAssembly module", ("crates/furb-agent/text/engine.py", "guard"): "a word of Swift, which begins no definition",
+OTHER = {**{("crates/furb-window/widgets/widgets.py", word): "a way that quit() offers only where a kit gives that command" for word in ("pause", "Pause", "/pause")},
+  ("crates/furb-window/widgets/window.py", "away"): "whether the terminal has lost the front", ("crates/furb-config/tests/suite/main.rs", '"away"'): "a folder of a test", ("crates/furb-agent/text/engine.py", "Store"): "a class of the module ast",
+  ("crates/furb-agent/src/host.rs", '"memory"'): "the memory of a WebAssembly module", ("crates/furb-agent/text/engine.py", "guard"): "a word of Swift, which begins no definition",
   ("crates/furb-agent/src/host.rs", '"step"'): "the function of the kernel that takes an event", ("crates/furb-log/src/lib.rs", "`step`"): "a function there, which keeps an event",
   ("crates/furb-window/widgets/widgets.py", "wake"): "the field of a state that says which command ends it", ("crates/furb-window/widgets/widgets.py", "/wake"): "the command for a state that names none",
   ("crates/furb-agent/text/engine.py", "git"): "the program git, whose searches in a command it knows", ("xtask/check/orders.py", "git"): "the same program, in the commands of a scene",
@@ -58,7 +60,7 @@ def pressed(texts):
       doors = [one for one in d.decorator_list if isinstance(one, ast.Call) and isinstance(one.func, ast.Name)]
       taken = [a.value for one in doors if one.func.id == "click" for a in one.args if isinstance(a, ast.Constant)]
       if any(one.func.id == "key" and [a.value for a in one.args if isinstance(a, ast.Constant)] == ["click"] for one in doors):  # it hears each press, and compares the name of one with its own
-        taken += [c.comparators[0].value for c in ast.walk(d) if isinstance(c, ast.Compare) and isinstance(c.comparators[0], ast.Constant) and isinstance(c.comparators[0].value, str)]
+        taken += [word.value for c in ast.walk(d) if isinstance(c, ast.Compare) for word in ast.walk(c) if isinstance(word, ast.Constant) and isinstance(word.value, str)]
       for name in {*taken}: held.setdefault(name, set()).add(file)
   return [f"a press on {name!r} is taken by {' and '.join(sorted(files))}" for name, files in sorted(held.items()) if len(files) > 1]
 
@@ -103,7 +105,7 @@ missed += [plant for plant in [f'"{k}"' for k in names + [v for v in open_ if v 
 missed += [plant for plant in foreign + [form.format(v) for v in others for form in ("{}", "/{} now", "x = {}()")] + [f"kits.{k}.on" for k in kits] if not offered.search(plant)]
 clashes = twice(texts) + pressed(views)
 missed += ["two kits that set one name of me"] * (twice({"one": "me.word = 1", "two": "me.other, me.word = 2, 3"}) != ["me.word is set by one and two"])
-missed += ["two files that take one press"] * (len(pressed({"one": '@click("aside")\ndef _(_): pass', "two": '@key("click")\ndef _(name):\n  if name != "aside": return False'})) != 1)
+missed += ["two files that take one press"] * any(len(pressed({"one": '@click("aside")\ndef _(_): pass', "two": f'@key("click")\ndef _(name):\n  if {test}: return False'})) != 1 for test in ('name != "aside"', '"aside" == name', 'name not in ("aside", "other")'))
 holds = 0
 for where, (form, plants) in SECOND.items():
   files = sorted(root.glob(where))
