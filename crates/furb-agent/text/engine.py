@@ -1247,7 +1247,7 @@ def _call(name, rest):
   of, _, own = name.rpartition(":")
   f = _actions(of).get(own)
   if not f: raise Refused(f"no command has the name /{name}")
-  all_, given = _words(f), {}
+  all_, given = [(p, t) for p, t in _words(f) if p.kind is not p.VAR_KEYWORD], {}
   key = "|".join(p.name for p, _ in all_) or "$^"
   while m := re.match(rf"({key})=(\S*)(\s+|$)", rest) or re.search(rf"(?:^|\s+)({key})=(\S*)()$", rest):
     given[m[1]] = m[2]
@@ -1258,11 +1258,16 @@ def _call(name, rest):
     (p, t), *plain = plain
     more = any(q.default is q.empty or q.default is None and k is str for q, k in plain) or plain and plain[0][1] in (str, int, float) and (t in (bool, int, float) or p.name in ("id", "to", "name", "key", "label"))
     given[p.name], rest = (rest.split(None, 1) + [""])[:2] if more else (rest.removeprefix(p.name + "="), "")
-  lacks = [p.name for p, _ in all_ if p.default is p.empty and p.name not in given and p.kind not in (p.VAR_POSITIONAL, p.VAR_KEYWORD)]
+  lacks = [p.name for p, _ in all_ if p.default is p.empty and p.name not in given and p.kind is not p.VAR_POSITIONAL]
   if lacks: raise Refused(f"/{name} needs {' and '.join(lacks)}: {(inspect.getdoc(f) or '').partition(chr(10))[0]}")
   for word, kind in (getattr(kits.get(f.__module__), "WORDS", None) or _WORDS).get(own, {}).items():  # a file or an agent can have the sign @ in front, as in a message: @src/log.rs or @"a shot.png"
     if word in given and isinstance(kind, str) and kind not in ("", "person"): given[word] = re.sub(r'(?<!\S)@(?:"([^"]+)"|(?=\S))', lambda m: m[1] or "", given[word])
-  return f(**{p.name: _typed(p.name, t, given[p.name]) for p, t in all_ if p.name in given})
+  took = {p.name: tuple(_typed(p.name, t, one) for one in given[p.name].split()) if p.kind is p.VAR_POSITIONAL else _typed(p.name, t, given[p.name]) for p, t in all_ if p.name in given}
+  if all(p.kind is not p.VAR_POSITIONAL for p, _ in all_): return f(**took)
+  bound = _signature(f).bind_partial()
+  bound.arguments = took
+  bound.apply_defaults()  # what stands before *words goes by its place, so none of it can be left out
+  return f(*bound.args, **bound.kwargs)
 
 def _typed(name, kind, said):
   """A word of a command as the type that the function takes."""

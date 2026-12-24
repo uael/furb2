@@ -1824,6 +1824,17 @@ def one_name(texts, Walk):
   w.step("kit", "two", None)
   if gives() is not None: return "a name of no kit still answers"
 
+@own("a command that takes all words behind it")
+def all_words(texts, Walk):
+  """A person typed /port mail for a def port(*words) and read a TypeError of Python, since each word was given by its name."""
+  w = Walk(texts, []); w.kits["one"] = ["one", "def port(*words):\n  'ports'\n  return words\ndef ship(n: int, by='sea', *words, to='', **more):\n  'ships'\n  return n, by, words, to, more\ndef add(*ns: int):\n  'adds'\n  return sum(ns)", {}]
+  w.step("kit", *w.kits["one"]); w.say("")
+  for line, good in {"port mail  desk": ("mail", "desk"), "port": (), "ship 3": (3, "sea", (), "", {}), "ship 3 air mail desk to=ada": (3, "air", ("mail", "desk"), "ada", {}), "add 1 2": 3}.items():
+    try: got = w.furb._call(*line.partition(" ")[::2])
+    except Exception as x: got = repr(x)
+    if got != good: return f"/{line} gives {got}, and not {good}"
+PLANTS += [("a word of *words goes by its name", "  return f(*bound.args, **bound.kwargs)", "  return f(**bound.arguments)")]
+
 @own("a verb with another name")
 def renamed(texts, Walk):
   """A verb got a better name, and each program and each habit that called the old one failed. The old one leads to the new one, and nobody is taught it."""
