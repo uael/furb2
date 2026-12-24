@@ -59,7 +59,7 @@ def around(base):
 PLACE = "\U0010eeee"  # the sign of a cell that a terminal fills with an image
 class Window:
   """A window in a terminal of so many columns and rows, on a session of its own."""
-  paper, raw, film, reports, terminal, left = None, b"", None, False, "", b""  # reports: the terminal knows OSC 7501, as Rex does. terminal: how it names itself, as "kitty(0.41)"
+  paper, raw, film, reports, releases, terminal, left = None, b"", None, False, True, "", b""  # reports: the terminal knows OSC 7501, as Rex does. releases: it tells when a key goes up. terminal: how it names itself, as "kitty(0.41)"
   def __init__(self, base, wide=100, high=30, env={}, place=None, words=(), run=None):
     fresh(str(FURB))
     self.base, self.size = base, (wide, high)
@@ -98,6 +98,7 @@ class Window:
       if (at := got.rfind(b"\x1b_G")) >= 0 and b"\x1b\\" not in got[at:]: got, one.left = got[:at], got[at:]  # an image that comes in two reads is no text
       if one.terminal and b"\x1b[>q" in got: os.write(fd, f"\x1bP>|{one.terminal}\x1b\\".encode())
       if one.paper and b"]11;?" in got: os.write(fd, f"\x1b]11;rgb:{'/'.join(one.paper[i:i + 2] * 2 for i in (1, 3, 5))}\x07".encode())
+      if one.releases and b"\x1b[?u" in got: os.write(fd, b"\x1b[?3u")
       if one.reports and b"]7501;?" in got: os.write(fd, b"\x1b]7501;?:states=idle,working,done,blocked,error\x1b\\")
       if one.film: one.film.take(got); continue
       one.stream.feed(motion.clean(got))

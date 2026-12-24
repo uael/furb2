@@ -9,8 +9,9 @@ the widgets of furb: top, side, room, talk, work, call, requests, runs, question
   @wrap("says")        takes what he sends as it leaves, such as {"say": words, "to": agent}, and gives it back with more, as an image for its chip.
   @widget("call bash")    the look of one kind of call. "call <kind>" goes before "call".
   @command             a function that a person calls as /name words. Its first line is its help.
-  @key("ctrl+g")       runs at a key. It gives False to pass the key on.
-  @on("entry")          hears each event of that kind, such as "release" with the name of a key that went up.
+  @key("ctrl+g")       runs at a key. It gives False to pass the key on. With over=True it comes before each view and question that has the keys.
+  @on("entry")          hears each event of that kind, such as "release" with the name of a key that went up. me.releases says whether this terminal
+                       tells these, soon after a window opens and before any key.
   @click("bed")        runs at a press on a thing that a widget drew with on="bed 3", and gets "3". @tip("bed") says what the foot tells while the
                        pointer rests there, and @menu("bed") gives the [label, function] pairs of the second button, beside those of others. The window lights it.
   Program("ear.py", f) runs a file of the kit where the person sits, for a microphone or a browser, and gives f each line of JSON that it writes.
@@ -23,7 +24,7 @@ A text and (text, style) show ~ for the home of the machine of the session, and 
 A fault of a widget shows as a line, and the widget below stands in for it. state(name) outlives a new version of the code and a restart."""
 import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json, re, sys, time, traceback, types
 
-me = types.SimpleNamespace(rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, status=None, cell=None, laid={}, at={}, rows=[0], room=18, skip=0, hits=0, beside=False, words=[], opened="", anew=False, known=False, told=False, whole=False, began=0.0, pages=0, paged=False, wakes=False, held={}, shown={}, back=False, hands="")
+me = types.SimpleNamespace(rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, hits=0, beside=False, words=[], opened="", anew=False, known=False, told=False, whole=False, began=0.0, pages=0, paged=False, wakes=False, held={}, shown={}, back=False, hands="")
 out, made, brought, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
 loading = "furb"
 
@@ -253,7 +254,7 @@ def wrap(name): return lambda f: bring("widget", name, f, True)
 def hide(name): bring("widget", name, lambda *x: None)
 def command(f): return bring("command", f.__name__.strip("_"), f)
 def complete(sign): return lambda f: bring("complete", sign, f)
-def key(*names): return lambda f: [bring("key", n, f) for n in names] and f
+def key(*names, over=False): return lambda f: [bring("over" if over else "key", n, f) for n in names] and f
 def on(*kinds): return lambda f: [bring("on", k, f) for k in kinds] and f
 
 def click(*names):
@@ -378,13 +379,13 @@ def call(name, f, *x):
   if asyncio.iscoroutine(got): loop.create_task(run(name, got)); return None
   return got
 
-def press(name, *x):
-  """Give a key to the newest dialog, else to each function that asked for it, the newest first, until one takes it. A function of @key("*") gets each key that no other took, with its name."""
+def press(name, *x, over=False):
+  """Give a key to the newest dialog, else to each function that asked for it, the newest first, until one takes it. A function of @key("*") gets each key that no other took, with its name.
+  Those of @key(over=True) come before a dialog, for what a person types alone: a dialog or a kit that hands a key on by press() asks them no second time."""
+  took = lambda sort, asked, *also: any(call(name, m[3], *also, *x) is not False for m in reversed(brought.get((sort, asked), [])))
+  if over and (took("over", name) or took("over", "*", name)): return True
   if taker := next((d for d in reversed(dialogs) if getattr(d, "on", True)), None): return call(name, taker, name, *x)
-  for asked, *also in (name,), ("*", name):
-    for m in reversed(brought.get(("key", asked), [])):
-      if call(name, m[3], *also, *x) is not False: return True
-  return False
+  return took("key", name) or took("key", "*", name)
 
 def as_typed(p, said):
   """A word of a command as the type of its parameter, or of what stands there without it, as an agent gets it."""
@@ -967,9 +968,10 @@ def receive(kind, *x):
     case ["paper", color]: me.paper = color
     case ["focused", value]: me.focused = bool(value); looks.away = not value
     case ["note", said]: notice(said, "bad", 30)
-    case ["key", name]: press(name)
-    case ["type", said]: press("type", said)
-    case ["paste", said]: press("paste", plain(said).replace("\r", "\n"))
+    case ["release" | "releases", *_]: me.releases = True
+    case ["key", name]: press(name, over=True)
+    case ["type", said]: press("type", said, over=True)
+    case ["paste", said]: press("paste", plain(said).replace("\r", "\n"), over=True)
     case ["click", name, *_]: pressed(name)
     case ["rest", name]:
       me.rests = name

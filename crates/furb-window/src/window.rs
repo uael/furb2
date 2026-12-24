@@ -354,7 +354,7 @@ impl Window<'_> {
     (self.state, self.due, self.hands) = (old.get().to_owned(), f64::INFINITY, Hands::Free);
     // A person opens it now, unless a newer build or a new sandbox goes on where he was.
     let (opened, anew, words) = (self.here.agent.unwrap_or_default(), self.row == 0 && !self.slot.mine && !self.here.trial, self.here.words);
-    let about = json!({"id": id, "folder": folder, "offset": offset(), "width": self.size.0, "height": self.size.1, "cell": self.term.cell(), "opened": opened, "anew": anew, "words": words});
+    let about = json!({"id": id, "folder": folder, "offset": offset(), "width": self.size.0, "height": self.size.1, "cell": self.term.cell(), "releases": self.term.releases(), "opened": opened, "anew": anew, "words": words});
     let mut events = Events::default();
     events.add(&(if made.is_some() { "woken" } else { "open" }, about, old, mem::take(&mut self.others)))?;
     let had = made.map_or_default(|made| made.kits);
@@ -550,6 +550,7 @@ impl Window<'_> {
       "turned" => return Ok(false),
       "resized" => return self.sized().map(|()| false),
       "draws" => return self.next.add(&("cell", self.term.cell())).map(|()| false),
+      "releases" => return self.next.add(&("releases",)).map(|()| false),
       "paper" => self.paper = Some(text.to_owned()),
       "key" | "type" | "paste" | "release" | "focused" => {}
       _ => return self.moused(what, at, typed),

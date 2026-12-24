@@ -5,8 +5,8 @@ use rustix::{io::{self as calls, Errno}, termios::{self, OptionalActions, Termio
 use std::{borrow::Cow, collections::BTreeSet, fmt::{self, Display}, fs, io::{self, IsTerminal as _, Stdin, Write as _}};
 
 /// The other screen, paste as one text, the mouse with each of its moves, the focus, wide signs as one, the size as it changes, keys with
-/// their names and with their release, its own name, and whether it reports by OSC 7501 what a program waits for.
-const ENTER: &str = "\x1b[?1049h\x1b[?2004h\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h\x1b[?1004h\x1b[?2027h\x1b[?2048h\x1b[?2031h\x1b[>3u\x1b[>q\x1b]7501;?\x1b\\\x1b[2J";
+/// their names and with their release, then whether it took that, its own name, and whether it reports by OSC 7501 what a program waits for.
+const ENTER: &str = "\x1b[?1049h\x1b[?2004h\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h\x1b[?1004h\x1b[?2027h\x1b[?2048h\x1b[?2031h\x1b[>3u\x1b[?u\x1b[>q\x1b]7501;?\x1b\\\x1b[2J";
 const LEAVE: &str = "\x1b]22;\x1b\\\x1b]7501;state=clear\x1b\\\x1b[<u\x1b[?2031l\x1b[?2048l\x1b[?2027l\x1b[?1004l\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l\x1b[?2004l\x1b[0m\x1b[?25h\x1b[?1049l";
 const PAPER: &str = "\x1b]11;?\x1b\\";
 /// How each terminal names itself that draws an image in the place of the signs that stand for it. Another one that knows images shows these signs.
@@ -33,14 +33,23 @@ pub(crate) struct Term {
   back: OptionalActions,
   /// Whether it tells the person itself what a program waits for, by OSC 7501.
   reports: bool,
+  keys: Keys,
   /// The images that it holds, by their numbers, when it draws them.
   images: Option<BTreeSet<u32>>,
+}
+
+/// What it tells of a key.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Keys {
+  Down,
+  /// Also when it goes up.
+  Both,
 }
 
 /// What came from the terminal.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Input<'a> {
-  /// `key`, `release` of a key where the terminal tells it, `type`, `paste`, `focused`, `paper` for its color, `draws` when it draws images, `turned` when it went light or dark,
+  /// `key`, `release` of a key where the terminal tells it, `type`, `paste`, `focused`, `paper` for its color, `draws` when it draws images, `releases` when it tells each `release`, `turned` when it went light or dark,
   /// `resized`, or of the mouse `down`, `up`, `drag`, `move`, `menu`, `wheelup` or `wheeldown`. Bytes that say nothing to a window give no word.
   pub(crate) what: &'static str,
   pub(crate) text: &'a str,
@@ -60,7 +69,7 @@ impl Term {
   pub(crate) fn enter(trial: bool) -> Result<Self> {
     let stdin = io::stdin();
     if trial {
-      return Ok(Self { stdin, was: None, rest: Vec::new(), back: OptionalActions::Flush, reports: false, images: None });
+      return Ok(Self { stdin, was: None, rest: Vec::new(), back: OptionalActions::Flush, reports: false, keys: Keys::Down, images: None });
     }
     if !stdin.is_terminal() || !io::stdout().is_terminal() {
       return Err(Fault("the window needs a terminal. In a script, use: furb ask <text>".to_owned()));
@@ -69,7 +78,7 @@ impl Term {
     let mut raw = was.clone();
     raw.make_raw();
     termios::tcsetattr(&stdin, OptionalActions::Now, &raw).map_err(at)?;
-    let term = Self { stdin, was: Some(was), rest: Vec::new(), back: OptionalActions::Flush, reports: false, images: None };
+    let term = Self { stdin, was: Some(was), rest: Vec::new(), back: OptionalActions::Flush, reports: false, keys: Keys::Down, images: None };
     term.write(ENTER)?;
     term.ask()?;
     Ok(term)
@@ -88,6 +97,11 @@ impl Term {
     // One in its trial still belongs to the terminal of the window that tries it.
     let size = termios::tcgetwinsize(&self.stdin).or_else(|_| fs::File::open("/dev/tty").map_or(Err(Errno::NOTTY), termios::tcgetwinsize));
     size.ok().filter(|size| size.ws_col > 0).map_or((80, 24), |size| (usize::from(size.ws_col), usize::from(size.ws_row)))
+  }
+
+  /// Whether it tells when a key goes up, as far as it said so yet.
+  pub(crate) fn releases(&self) -> bool {
+    self.keys == Keys::Both
   }
 
   /// The width and the height of a cell in pixels, for a terminal that draws images.
@@ -150,6 +164,10 @@ impl Term {
       match input.what {
         "" => {}
         "reports" => self.reports = true,
+        "releases" => {
+          self.keys = Keys::Both;
+          got.push(input);
+        }
         "draws" => {
           self.images.get_or_insert_default();
           got.push(input);
@@ -281,6 +299,8 @@ fn sequence<'a>(bytes: &'a [u8], arena: &'a Bump) -> Option<(Input<'a>, usize)> 
     (b'O', _) => input("focused", ""),
     (b'n', _) if words.starts_with("?997") => input("turned", ""),
     (b't', 48) => input("resized", ""),
+    // The second bit of what it took is the release of a key.
+    (b'u', _) if let Some(took) = words.strip_prefix('?') => input(if took.parse::<u32>().is_ok_and(|took| took & 2 != 0) { "releases" } else { "" }, ""),
     _ if words.starts_with('?') => Input::default(),
     which => key(which, held, words.split(';').nth(1).is_some_and(|word| word.ends_with(":3")), arena),
   };
@@ -362,5 +382,6 @@ mod tests {
   fn the_mouse_and_what_the_terminal_says_are_read() {
     let got = all(b"\x1b[<64;3;4M\x1b[<0;1;2M\x1b]11;rgb:1e1e/2020/ffff\x1b\\\x1b]7501;?:states=idle,blocked\x07\x1bP>|kitty(0.41.1)\x1b\\\x1bP>|WezTerm 2024\x1b\\");
     assert_eq!(got.0, [Input { what: "wheelup", text: "", at: (2, 3) }, Input { what: "down", text: "", at: (0, 1) }, input("paper", "#1e20ff"), input("reports", ""), input("draws", ""), input("", "")]);
+    assert_eq!(all(b"\x1b[?3u\x1b[?1u\x1b[?0u"), (vec![input("releases", ""), input("", ""), input("", "")], 0));
   }
 }
