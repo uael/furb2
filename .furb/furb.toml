@@ -71,3 +71,7 @@ name = "evals"
 was = ["bench"]
 owns = ["xtask/bench", "xtask/check/better.py", "xtask/check/teach.py", "xtask/check/aware.py", "xtask/check/aware.toml"]
 skills = ["team", "measure", "testing", "design-work"]
+
+[kits.guard]
+rules = [{ do = "refuse", why = "it ends each process that a pattern finds, and one of them ended the commands of all agents here. Read `pgrep -fl PATTERN` first, then `kill` the numbers that are yours. stop(name) ends a call of your own", words = "pkill" }, { do = "refuse", why = "it ends each process that a pattern finds, and one of them ended the commands of all agents here. Read `pgrep -fl PATTERN` first, then `kill` the numbers that are yours. stop(name) ends a call of your own", words = "killall" }]
+on = true
