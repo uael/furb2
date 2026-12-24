@@ -31,7 +31,7 @@ use trash::macos::{DeleteMethod, TrashContextExtMacos as _};
 const FOLDER: &str = "folder";
 /// The file of a session that says which folder that is, whatever its name.
 const MARK: &str = "mark";
-/// The file of a session that stands beside the first one of its folder and stays. Without it that one is of a run, and ends with it.
+/// The file of a session that stands beside the first one of its folder and stays. Without it that one is of a run, and ends with it, until a person names it again.
 const STAYS: &str = "stays";
 /// So many signs at most has the name of a session.
 const LONGEST: usize = 80;
@@ -194,10 +194,11 @@ pub(crate) fn of(all: &Path, folder: &Path, name: String) -> String {
   if marked(&own) {
     return name;
   }
-  let main: Vec<PathBuf> = fs::read_dir(all).into_iter().flatten().flatten().filter(|one| !one.file_name().as_encoded_bytes().contains(&b'-')).map(|one| one.path()).collect();
+  // One beside the first session bears the name of that one in its own, also once that one was removed.
+  let every: Vec<PathBuf> = fs::read_dir(all).into_iter().flatten().flatten().map(|one| one.path()).collect();
   let stands = |one: &Path| place(one).is_some_and(|path| path == folder) && !elsewhere(one, folder);
-  match main.iter().find(|one| marked(one)).or_else(|| main.iter().find(|one| stands(one))) {
-    Some(one) => one.file_name().unwrap_or_default().to_string_lossy().into_owned(),
+  match every.iter().find(|one| marked(one)).or_else(|| every.iter().find(|one| stands(one))) {
+    Some(one) => one.file_name().unwrap_or_default().to_string_lossy().split('-').next().unwrap_or_default().to_owned(),
     // The folder that had this path took its session along, so this one gets a name of its own.
     None if place(&own).is_some() => crate::named(format!("{} {}", folder.display(), mark.unwrap_or_default()).as_bytes()),
     None => name,
@@ -227,6 +228,12 @@ pub(crate) fn stays(session: &Path, beside: Option<&str>) -> bool {
   beside.is_none() || session.join(STAYS).exists()
 }
 
+/// Lets a session go on once the process that started it is gone.
+fn stay(session: &Path) -> Result<()> {
+  let stays = session.join(STAYS);
+  files::replace(&stays, b"").map_err(Fault::at(&stays))
+}
+
 /// Begin one more session in a folder, or with none in `files` of its own, and give its name once it stands.
 pub(crate) fn begin(folder: Option<&Path>) -> Result<String> {
   let (key, first) = (key(), Here::find(folder.unwrap_or(Path::new("/")), None)?.site.session);
@@ -240,8 +247,7 @@ pub(crate) fn begin(folder: Option<&Path>) -> Result<String> {
         let id = key.get(..8).unwrap_or(&key);
         let session = Here::find(folder, Some(id))?.site.session;
         crate::private(&session)?;
-        let stays = session.join(STAYS);
-        files::replace(&stays, b"").map_err(Fault::at(&stays))?;
+        stay(&session)?;
         Here::new(folder, Some(id))?
       }
       Err(why) => return Err(Fault::at(&first)(why)),
@@ -578,7 +584,15 @@ pub(crate) fn named(word: &str) -> Result<Here> {
   let all = all(&here.shipped.home);
   let One { id, folder, .. } = one(word, &all, &here.places())?;
   match Here::find(folder, id.split_once('-').map(|(_, once)| once)) {
-    Ok(found) if found.site.session.ends_with(id) => found.made(),
+    Ok(found) if found.site.session.ends_with(id) => {
+      let mut here = found.made()?;
+      // A run that is over goes on for who names it. A link that is only cut begins none again.
+      if !here.site.stays && here.site.lock()?.is_some() {
+        stay(&here.site.session)?;
+        here.site.stays = true;
+      }
+      Ok(here)
+    }
     // At its path can stand the folder of another session by now, as a new clone after the project moved away.
     Ok(found) => Err(Fault(format!("another project stands at {} now, with the session {}. In the folder of {id}, furb finds it by itself, and after a move to another disk `furb move {id}` goes on with it", here.places().short(folder), found.site.session.file_name().unwrap_or_default().display()))),
     Err(_gone) => Err(Fault(format!("the folder of {id} is gone: {}. When it stands elsewhere, `furb move {id}` there goes on with it", here.places().short(folder)))),

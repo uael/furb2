@@ -2,7 +2,7 @@
 //! machine. ssh brings the login, the keys and the encryption.
 use crate::Here;
 use furb_machine::{Fault, Result, files::there};
-use furb_protocol::person;
+use furb_protocol::{STANDS, person};
 use serde_json::{Value, json};
 use std::{env, fs, io::{self, BufRead as _, BufReader, Write as _}, net::Shutdown, os::unix::{fs::symlink, net::UnixStream}, path::Path, process::{Command, id}, thread};
 
@@ -15,14 +15,16 @@ const SSH: [&str; 9] = ["-T", "-o", "ConnectTimeout=10", "-o", "ServerAliveInter
 pub(crate) struct Far<'a> {
   machine: &'a str,
   pub(crate) folder: &'a str,
+  /// What names a session beside the first one of that folder.
+  pub(crate) once: Option<&'a str>,
 }
 
 impl<'a> Far<'a> {
-  /// What a person writes, `machine:folder`, or nothing when that names no machine.
-  pub(crate) fn of(word: &'a str) -> Option<Self> {
+  /// What a person writes, `machine:folder` with the id of a session there or the end of that, or nothing when that names no machine.
+  pub(crate) fn of(word: &'a str, at: Option<&'a str>) -> Option<Self> {
     let (machine, folder) = word.split_once(':')?;
     let fits = !machine.is_empty() && !machine.starts_with('-') && !machine.contains(['/', ' ']);
-    fits.then_some(Self { machine, folder: if folder.is_empty() { "~" } else { folder } })
+    fits.then_some(Self { machine, folder: if folder.is_empty() { "~" } else { folder }, once: at.and_then(|at| at.rsplit('-').next()) })
   }
 
   pub(crate) fn name(&self) -> String {
@@ -55,6 +57,8 @@ fn open(guest: Option<&str>, from: &mut impl io::BufRead) -> Result<(BufReader<U
   let word = |name: &str| asked.get(name).and_then(Value::as_str);
   let (folder, once) = (word("open").unwrap_or("~").to_owned(), word("session"));
   let path = env::home_dir().unwrap_or_default().join(folder.strip_prefix('~').map_or(&*folder, |rest| rest.trim_start_matches('/')));
+  // Its first session has an id with no end, so that names it too.
+  let once = once.filter(|once| !Here::find(&path, None).is_ok_and(|first| first.site.session.ends_with(once)));
   if let Some(name) = guest {
     // A guest learns nothing of a folder that he was not invited to, not even whether it is there, and no daemon starts for him.
     let people = Here::find(&path, once).ok().and_then(|here| fs::read(here.site.session.join("people.json")).ok()).unwrap_or_default();
@@ -62,7 +66,11 @@ fn open(guest: Option<&str>, from: &mut impl io::BufRead) -> Result<(BufReader<U
       return Err(Fault(format!("nobody invited {name} to {folder}")));
     }
   }
-  let here = Here::new(&path, once)?;
+  let here = Here::find(&path, once)?;
+  if let Some(once) = once && env::var_os(STANDS).is_none() && !here.site.session.exists() {
+    return Err(Fault(format!("no session {once} stands in {folder}: it was removed, or its id is another one")));
+  }
+  let here = here.made()?;
   let mut stream = here.daemon().join()?;
   let mut lines = BufReader::new(stream.try_clone().map_err(Fault::at("the link"))?);
   if let Some(name) = guest {

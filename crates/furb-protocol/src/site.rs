@@ -1,8 +1,8 @@
 //! site: how a process that serves one person reaches a session. It blocks, since it has nothing else to do while it waits.
 use crate::{Daemon, Fault, Result, Site, socket::MOST};
-use furb_machine::{end_holder, held, sign};
+use furb_machine::{end_holder, held, now, sign};
 use serde_json::{Value, json};
-use std::{collections::HashSet, env, ffi::OsString, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, ErrorKind, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, path::{self, Path, PathBuf}, process, sync::OnceLock, thread, time::{Duration, UNIX_EPOCH}};
+use std::{collections::HashSet, env, ffi::OsString, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, ErrorKind, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, path::{self, Path, PathBuf}, process, sync::OnceLock, thread, time::{Duration, SystemTime, UNIX_EPOCH}};
 
 /// Each try for the socket comes so long after the last one.
 const WAIT: Duration = Duration::from_millis(50);
@@ -50,11 +50,14 @@ pub(crate) fn program() -> Result<PathBuf> {
   Ok(CALLED.get_or_init(|| called.unwrap_or(runs)).clone())
 }
 
-/// The daemon notes in `build.json` which build serves the session.
+/// What the daemon notes of the furb that serves the session.
+fn note(site: &Site) -> Value {
+  fs::read(site.session.join("build.json")).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or_default()
+}
+
 pub(crate) fn newer(site: &Site, mine: Option<&String>) -> bool {
   let now = program().ok().and_then(|path| build(&path));
-  let note: Value = fs::read(site.session.join("build.json")).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or_default();
-  now.is_some() && now.as_ref() != mine && now.as_deref() == note.get("good").and_then(Value::as_str)
+  now.is_some() && now.as_ref() != mine && now.as_deref() == note(site).get("good").and_then(Value::as_str)
 }
 
 /// One holds it from before it compiles its interpreter until it ends.
@@ -88,14 +91,23 @@ pub(crate) fn end_daemon(site: &Site) -> Result<bool> {
   else { format!("a process holds {name} and does not say who it is, as the daemon of an older furb. `lsof {name}` gives its number") }))
 }
 
+/// When a program was built, or nothing when none stands there.
+fn made(program: &Path) -> Option<SystemTime> { fs::metadata(program).ok()?.modified().ok() }
+
 /// Start the daemon of a session. It leads a group of its own, so it outlives this process. The daemon of a run ends when its stdin does,
 /// which is when this process ends, however it ends.
 #[expect(clippy::disallowed_methods, reason = "nothing here waits for the daemon")]
 fn start(site: &Site) -> Result<process::Child> {
   let path = site.session.join("daemon.log");
   let log = fs::OpenOptions::new().append(true).create(true).open(&path).map_err(Fault::at(&path))?;
-  let program = program()?;
+  // A session that stands goes on with its own furb or a newer one, and never with an older one or the texts of whoever opens it.
+  let (had, own) = (note(site), program()?);
+  let word = |name| had.get(name).and_then(Value::as_str).map(PathBuf::from);
+  let program = word("link").filter(|link| made(link) > made(&own)).unwrap_or(own);
   let mut command = process::Command::new(&program);
+  if let Some(root) = word("root") && env::var_os("FURB_ROOT").is_some_and(|given| fs::canonicalize(given).ok() != Some(root)) {
+    command.env_remove("FURB_ROOT");
+  }
   command.arg("serve").arg(&site.folder).args(&site.beside).env(crate::STANDS, &site.session).process_group(0).stdout(process::Stdio::null()).stderr(log);
   command.env_remove(crate::BY); // it outlives the command that starts it, and speaks for nobody
   command.stdin(if site.stays { process::Stdio::null() } else { process::Stdio::piped() });
@@ -156,29 +168,44 @@ fn stands_still(site: &Site, agent: &str, why: &str) -> Fault {
   Fault(format!("{agent} of the session {name} cannot go on: {last}\nNothing of it is lost. When a new furb broke it, `furb --in {name} rollback` opens it with the furb before that{trace}"))
 }
 
+/// Tell once that a daemon takes or says nothing, and wait for it with no bound from here on.
+fn late(site: &Site, session: &UnixStream, patience: &mut Option<Duration>) -> io::Result<()> {
+  if patience.take().is_some() {
+    let name = site.session.file_name().unwrap_or_default().display();
+    writeln!(io::stderr(), "furb: the session {name} answers nothing. It can be busy. When it hangs, `furb --in {name} restart` lets it go on, and nothing is lost")?;
+  }
+  session.set_write_timeout(None).and_then(|()| session.set_read_timeout(None))
+}
+
 /// Say one event and give each line that comes back to `each`, until that one is content. After a cut the event is said again, and its key lets the
 /// session know it.
 pub(crate) fn talk(daemon: &mut Daemon<'_>, event: Option<&Value>, last: Option<u32>, mut each: impl FnMut(&Value) -> Result<bool>) -> Result<()> {
   // A daemon that hangs takes no long message either, so both ways are timed until its first line.
-  let (mut patience, mut from) = (Some(SILENT), json!({"entries": {}, "last": last}));
+  let (mut patience, mut from, starts) = (Some(SILENT), json!({"entries": {}, "last": last}), daemon.starts);
   loop {
-    let said = event.map_or_else(|| from.to_string(), |event| format!("{from}\n{event}"));
+    let said = event.map_or_else(|| format!("{from}\n"), |event| format!("{from}\n{event}\n"));
     // The daemon ends a link that sends more in one line, so another try would end like this one, for ever.
     if said.len() > MOST {
       return Err(Fault(format!("this has {} MB, and a message has {} at most: put it into a file and name that", said.len() >> 20, MOST >> 20)));
     }
     let mut session = join(daemon)?;
-    let sent = session.set_write_timeout(patience).and_then(|()| session.set_read_timeout(patience)).and_then(|()| writeln!(session, "{said}"));
-    let (mut lines, mut line, mut late) = (BufReader::new(session), Vec::new(), sent.is_err_and(|why| why.kind() == ErrorKind::WouldBlock));
-    loop {
-      if late && patience.take().is_some() {
-        let name = daemon.site.session.file_name().unwrap_or_default().display();
-        writeln!(io::stderr(), "furb: the session {name} answers nothing. It can be busy. When it hangs, `furb --in {name} restart` lets it go on, and nothing is lost")?;
+    let joined = now();
+    // What cannot be sent now is told by the read behind it, as a link that is cut.
+    let mut sent = session.set_write_timeout(patience).and_then(|()| session.set_read_timeout(patience));
+    let mut rest = said.as_bytes();
+    while sent.is_ok() && !rest.is_empty() {
+      match session.write(rest) {
+        Ok(took) => rest = rest.get(took..).unwrap_or_default(),
+        // A daemon that took a part of a long text gets the rest once it goes on.
+        Err(why) if why.kind() == ErrorKind::WouldBlock => sent = late(daemon.site, &session, &mut patience),
+        Err(why) if why.kind() == ErrorKind::Interrupted => {}
+        Err(why) => sent = Err(why),
       }
-      let got = lines.read_until(b'\n', &mut line);
-      late = got.is_err_and(|why| why.kind() == ErrorKind::WouldBlock);
-      if late {
-        lines.get_ref().set_read_timeout(None)?;
+    }
+    let (mut lines, mut line) = (BufReader::new(session), Vec::new());
+    loop {
+      if lines.read_until(b'\n', &mut line).is_err_and(|why| why.kind() == ErrorKind::WouldBlock) {
+        late(daemon.site, lines.get_ref(), &mut patience)?;
         continue;
       }
       // A link that is cut can leave a part of a line, which the next one gives whole.
@@ -203,6 +230,10 @@ pub(crate) fn talk(daemon: &mut Daemon<'_>, event: Option<&Value>, last: Option<
       if each(&said)? {
         return Ok(());
       }
+    }
+    // One that served for a while did not fail at its start, so a wait of hours outlives each newer furb.
+    if now() - joined > SILENT.as_secs_f64() {
+      daemon.starts = starts;
     }
   }
 }

@@ -313,6 +313,9 @@ lines = [
   { says = "Each message of a person stands there once, whatever is cut around it.", run = "no-lost-word", at = "crates/furb-session" },
   { says = "A session always runs the newest furb, and to go over to it cuts nothing.", run = "survive-build", at = "crates/furb-session" },
 
+  { says = "A session that stands goes on with the furb that it had or the newest one, and never with that of whoever opens a window there.", run = "breaks:lent", at = "crates/furb-protocol" },
+  { says = "A long text that he gives by a pipe arrives whole, also when the session is busy, and who waits for an answer gets it however often the session begins anew.", run = "breaks:longsaid,outwaits", at = "crates/furb-protocol" },
+  { says = "Each session of a folder can be opened again by its name, also a run that is over, and one whose folder moved after the first session there was removed.", run = "breaks:orphaned + run", at = "crates/furb" },
   { says = "The largest session opens in 15 seconds with 500 MB at most.", run = "open-fast", at = "crates/furb-session" },
   { says = "The same events give the same session.", run = "no-drift", at = "crates/furb-agent/interpreter" },
   { says = "By a setting, sessions are copied to a second disk or machine while they work.", run = "breaks:secondcopy", at = "crates/furb-log" },

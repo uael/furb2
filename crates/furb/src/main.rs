@@ -139,7 +139,7 @@ impl Here {
   }
 
   /// The words that open one more window on this session, or on a far one, from any folder and with any environment.
-  fn words(&self, program: &Path, far: Option<&str>) -> Result<Vec<String>> {
+  fn words(&self, program: &Path, far: Option<&Far>) -> Result<Vec<String>> {
     let mut words = vec!["/usr/bin/env".to_owned()];
     for name in ["HOME", "FURB_HOME", "FURB_ROOT", "FURB_INTERPRETER"] {
       if let Some(place) = env::var_os(name) {
@@ -148,7 +148,7 @@ impl Here {
     }
     words.push(program.display().to_string());
     match far {
-      Some(far) => words.push(far.to_owned()),
+      Some(far) => words.extend(far.once.iter().flat_map(|once| ["--in", *once]).map(str::to_owned).chain([far.name()])),
       None => words.extend(["--in".to_owned(), self.site.session.file_name().unwrap_or_default().to_string_lossy().into_owned()]),
     }
     Ok(words)
@@ -165,10 +165,10 @@ impl Here {
       return Err(Fault::at(&furb)(process::Command::new(&furb).env_remove("FURB_ROOT").arg("--in").arg(self.site.session.file_name().unwrap_or_default()).args(agent).exec()));
     }
     let program = furb_protocol::program()?;
-    let words = self.words(&program, name.as_deref())?;
-    let open = far.map_or_else(|| json!({"open": self.site.folder, "session": self.site.beside}), |far| json!({"open": far.folder}));
-    if let Some(name) = &name {
-      self.site.session = self.shipped.home.join("far").join(named(name.as_bytes()));
+    let words = self.words(&program, far)?;
+    let open = far.map_or_else(|| json!({"open": self.site.folder, "session": self.site.beside}), |far| json!({"open": far.folder, "session": far.once}));
+    if let Some(far) = far {
+      self.site.session = self.shipped.home.join("far").join(named([&*far.name(), far.once.unwrap_or_default()].concat().as_bytes()));
       private(&self.site.session)?;
     }
     let link = |asks| far.map_or_else(|| {
@@ -240,9 +240,9 @@ fn here(at: Option<&str>) -> Result<Here> {
 }
 
 /// Sessions that you share with models and with whom you invite. Each reply of a model is a program that runs at once. With no words the window opens on
-/// the session of this folder, and `furb <machine>:<folder>` opens it on a session of another machine, by ssh
+/// the session of this folder, and `furb [--in <session>] <machine>:<folder>` opens it on a session of another machine, by ssh
 #[derive(Parser)]
-#[command(name = "furb", override_usage = "furb [--in <SESSION>] [--agent <AGENT>]\n       furb <MACHINE>:<FOLDER> [--agent <AGENT>]\n       furb [--in <SESSION>] <COMMAND>")]
+#[command(name = "furb", override_usage = "furb [--in <SESSION>] [--agent <AGENT>]\n       furb [--in <SESSION>] <MACHINE>:<FOLDER> [--agent <AGENT>]\n       furb [--in <SESSION>] <COMMAND>")]
 struct Cli {
   /// The session that the command means, from any folder: its id, how that begins, or the name that `furb sessions rename` gave it
   #[arg(long = "in", value_name = "SESSION")]
@@ -443,8 +443,8 @@ struct Setting {
   session: Option<String>,
   /// One setting, such as `model`
   key: Option<String>,
-  /// What it becomes, or `default`
-  #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+  /// What it becomes, or `default`. One that begins with a hyphen comes behind `--`
+  #[arg(allow_negative_numbers = true)]
   value: Vec<String>,
 }
 
@@ -554,11 +554,11 @@ fn call(cli: Cli) -> Result<()> {
     Some(Command::At(command)) => command.call(at),
     Some(Command::Alone(_)) if named => Err(misfit(&Cli::command().error(ErrorKind::ArgumentConflict, "it takes no --in, since it needs no session that runs"))),
     Some(Command::Alone(command)) => command.call(),
-    Some(Command::Other(words)) => match (Far::of(words.first().map_or("", String::as_str)), agent, words.get(1..).unwrap_or_default()) {
-      (Some(far), _, []) if !named => Here::find(Path::new("/"), None)?.open(Some(&far), agent),
+    Some(Command::Other(words)) => match (Far::of(words.first().map_or("", String::as_str), at), agent, words.get(1..).unwrap_or_default()) {
+      (Some(far), _, []) => Here::find(Path::new("/"), None)?.open(Some(&far), agent),
       // What follows a machine comes as it was typed.
-      (Some(far), None, [option, agent]) if !named && option == "--agent" => Here::find(Path::new("/"), None)?.open(Some(&far), Some(agent)),
-      (Some(far), None, [agent]) if !named && let Some(agent) = agent.strip_prefix("--agent=") => Here::find(Path::new("/"), None)?.open(Some(&far), Some(agent)),
+      (Some(far), None, [option, agent]) if option == "--agent" => Here::find(Path::new("/"), None)?.open(Some(&far), Some(agent)),
+      (Some(far), None, [agent]) if let Some(agent) = agent.strip_prefix("--agent=") => Here::find(Path::new("/"), None)?.open(Some(&far), Some(agent)),
       _ => {
         let (name, cli) = (words.first().map_or("", String::as_str), Cli::command());
         Err(Fault(format!("no command has the name {name}{}\nfurb --help lists each one", near(name, cli.get_subcommands().filter(|one| !one.is_hide_set()).map(clap::Command::get_name)))))

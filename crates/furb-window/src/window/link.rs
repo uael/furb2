@@ -8,8 +8,9 @@ use std::mem;
 
 /// How often a window says that it still stands, in seconds.
 const PING: f64 = 10.0;
-/// How long it waits before it starts the link again, by how many ended since one stood for long.
-const AGAIN: [f64; 6] = [0.0, 0.25, 1.0, 2.0, 4.0, 8.0];
+/// How long it waits before it starts the link again, by how many ended since one stood for long. The first ones come soon, since a crash with a cut
+/// behind it is over at once, and a message waits for it.
+const AGAIN: [f64; 8] = [0.0, 0.05, 0.1, 0.25, 1.0, 2.0, 4.0, 8.0];
 const LAST: f64 = 15.0;
 
 #[derive(Default)]

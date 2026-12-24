@@ -180,7 +180,7 @@ def reached(base, where, see, made):
   if "a word from afar" not in seen: see(f"reached: who watches from another folder reads {seen[-300:]!r}")
   wants("the end", furb(away, "--in", name, "stop"), 0, "stopped ask")
   stopped(client, name)
-  wants("a word after its end", furb(away, "--in", name, "say", "too late"), 1, "runs")
+  wants("a word after its end", furb(away, "--in", name, "say", "/run 6 * 7"), 0, "42")  # what it found and paid for can be read and goes on
 
   early = made("early", 'answer("begun")')
   wants("a command that nobody has, as the first word", furb(early, "say", "/nothing"), 1, "begins", "no command has the name /nothing")
@@ -191,7 +191,7 @@ def reached(base, where, see, made):
   wants("a word beside a run", furb(away, "say", "to the folder"), 0, name, "Others run there")
   wants("the end of the second", furb(work, "--in", name, "stop"), 0, "stopped")
   stopped(client, name)
-  end = f'for p in /proc/[0-9]*; do tr "\\0" " " < $p/cmdline | grep -q "serve {base}/[ae]" && kill -9 ${{p#/proc/}}; done; true' if where.box else f"pkill -9 -f 'serve {base}/[ae]'"
+  end = f'for p in /proc/[0-9]*; do tr "\\0" " " < $p/cmdline | grep -q "serve {base}/[ael]" && kill -9 ${{p#/proc/}}; done; true' if where.box else f"pkill -9 -f 'serve {base}/[ael]'"
   where.ran(["sh", "-c", end], base)
   for one in (work, away):
     if (one / "late").exists(): see(f"reached: a command of {one.name} went on after it was stopped")

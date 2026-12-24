@@ -11,7 +11,7 @@ that brings the fault back, and the same judge must see it. A person at a termin
 # builds = true
 # reads = ["xtask/check/scripted"]
 # ///
-import os, pty, shutil, sqlite3, subprocess, sys
+import os, pty, re, shutil, sqlite3, subprocess, sys
 from kills import FURB, TMP, Session
 
 COMMANDS = "ask", "say", "watch", "log", "stop", "restart", "rollback", "config", "run", "sessions", "serve", "socket", "keep", "compile"
@@ -91,6 +91,10 @@ def said(place):
     try: kept = db.execute("select count(*) from entry where kind = 'message' and said like ?", [f'%"{" ".join(words[1:])}"%']).fetchone()[0]
     finally: db.close()
     if kept != 1: faults.append(f"furb {' '.join(words)}: the text stands {kept} times in the log")
+  for words, want in (["config", "kits.wishes.uses", "date", "--here"], ["date"]), (["config", "kits.wishes.uses", "--", "--date"], ["--date"]):
+    got = place.furb([FURB], *words)
+    stands = [value for line in "\n".join(file.read_text() for file in place.folder.rglob("furb.toml")).splitlines() if "uses" in line for value in re.findall(r'"([^"]*)"', line)]
+    if got[0] or not {*want} <= {*stands} or any("--here" in value for value in stands): faults.append(f"furb {' '.join(words)}: {got}, and the files say {stands}")
   return faults
 
 def main():

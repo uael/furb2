@@ -87,8 +87,9 @@ def main(name, given, lets):
     text = "\n".join([row for row in rows if stays.get(held(row)[1], True)] + new) + "\n"
     if text != old: replace(text)
   host, folder = socket.gethostname(), os.getcwd()
+  once = os.environ.get("FURB_BY", "").rpartition("@")[2].partition("-")[2]  # a session beside the first one of its folder
   if (folder + "/").startswith(user + "/"): folder = "~" + folder[len(user):]
-  print(f"{name} comes in with:\n    furb {pwd.getpwuid(os.getuid()).pw_name}@{host}:{folder}\n{host} is what this machine calls itself: any name or address by which his machine reaches it works too.")
+  print(f"{name} comes in with:\n    furb {f'--in {once} ' * bool(once)}{pwd.getpwuid(os.getuid()).pw_name}@{host}:{folder}\n{host} is what this machine calls itself: any name or address by which his machine reaches it works too.")
   print("He reads all that was said here. An agent does what it is asked with your files and commands, so let only somebody speak whom you trust with them.")
   try: socket.create_connection(("127.0.0.1", 22), 1).close()
   except OSError: print("This machine takes no ssh yet. On a Mac: System Settings, General, Sharing, Remote Login. On Linux: sudo systemctl enable --now ssh")
