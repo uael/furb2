@@ -229,3 +229,15 @@ await schedule(quick, every='5s')""")
   if (got := w.kernel.names["told"]) or not w.furb.me.schedule["jobs"]: return f"these were taken: {got}"
 
 SCENES = {"each weekday at nine": days, "every 20 minutes": spans, "once in two hours": once, "runs that nobody read": unread, "a def with no model": defs, "a copy of an agent with jobs": copied, "jobs end": ends, "the machine gives no time": unknown, "he went back": went_back, "people hear of a job": told, "how a run ended": outcomes, "a job is paused and begun by hand": holds, "a def that looks each second": quiet, "refusals of schedule": refused}
+
+def ends_job(w):
+  """In a narrow window two jobs begin with the same words: the chosen one shows all of its own. An end asks once more, and the foot then says the keys of that question."""
+  w.resize(66, 30); w.until("to main"); w.type("go\r"); w.until("2 are planned"); w.rest()
+  w.type("/schedule\r"); w.until("1 of 2"); w.until("in the hotels"); assert "in the crates" not in w.text(), w.brief()
+  w.type("\x1b[B"); w.until("2 of 2"); w.until("in the crates"); assert "in the hotels" not in w.text(), w.brief()
+  w.type("x"); w.until("never runs again"); w.until("enter select"); assert "run now   " not in w.text().splitlines()[-1], w.brief()
+  w.type("\x1b"); w.until("enter run now"); w.type("x"); w.until("never runs again"); w.type("\r"); w.until("1 of 1"); w.until("in the hotels")
+
+WINDOWS = {"ends_job": ("""for which in "hotels", "crates": await schedule(f"Check the sum of all the receipts in the {which} and flag each one with no date", every="weekdays", at="09:00")
+say("2 are planned")""", ends_job)}
+WINDOW_PLANTS = {"ends_job": ("if dialogs[-1:] != [panel] or me.tip", "if panel not in dialogs or me.tip")}

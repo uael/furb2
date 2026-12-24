@@ -49,9 +49,9 @@ def one(r, on):
   (said, style), ago = ended(r)
   sign = (spin() + " ", "accent") if runs(r) else ("‖ ", "dim") if r.job["paused"] else ("✗ ", "bad") if r.bad else "  "
   who = [(f"  {r.agent}", "dim")] * (len({x.agent for x in those()}) > 1 and me.width > 80)
-  name_ = f"job {name(r)}"
+  name_, whole = f"job {name(r)}", {"most": 3} if on else {"cut": True}  # two that begin with the same words are told apart by the keys alone
   return column(
-    text((r.what, "" if r.over else "bold"), lead=sign, right=["  ", *who, (f"  {form}", "dim"), (f"  {left}" if left else "", "warn" if r.job["why"] else "")], cut=True),
+    text((r.what, "" if r.over else "bold"), lead=sign, right=["  ", *who, (f"  {form}", "dim"), (f"  {left}" if left else "", "warn" if r.job["why"] else "")], **whole),
     text((said, style), lead="  ", right=[("  " + ago if ago and (not on or me.width > 80) else "", "faint"), *[piece for _, word, does in on * acts(r) for piece in ("  ", (f" {word} ", "pick", f"dojob {does} {name(r)}"))]], **{"most": 6} if on else {"cut": True}),
     fill="mark" if on else "", on=name_)
 
@@ -79,7 +79,7 @@ def waits(box):
 
 @wrap("foot")
 def keys(foot):
-  if panel not in dialogs or me.tip: return foot
+  if dialogs[-1:] != [panel] or me.tip: return foot  # what is asked over the list has keys of its own
   rows = those()
   does = [(key_, word, key_ if key_ == "enter" else f"type {key_}") for key_, word, _ in (acts(rows[at(rows)]) if rows else [])]
   return hints(*[("↑ ↓", "choose", "")] * (len(rows) > 1), *does, last=[("esc", "close", "esc")])
