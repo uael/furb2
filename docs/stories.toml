@@ -1165,5 +1165,5 @@ lines = [
   { says = "When something new makes all work slower, he reads once what it is and what is done about it.", run = "walks:who is who + team:slows", at = "kits/team" },
   { says = "When the small benchmark fails a task that an earlier furb solved, it plays the builds since the last good one, and names the task, that furb and the change that did it.", at = "xtask/bench" },
   { says = "An issue that furb works on shows its state there within a minute of each change, and what is left.", run = "kit:git", at = "kits/git" },
-  { says = "A walk through each sign, command, key and view of a session that is open finds what a person would trip over, before he does, and acts on nothing there.", run = "tour", at = "docs" },
+  { says = "A walk through each sign, command, key and view of a session that is open finds what a person would trip over, before he does, and acts on nothing there.", run = "tour + tour_lists", at = "docs" },
 ]
