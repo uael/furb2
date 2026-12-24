@@ -42,7 +42,7 @@ A stand-in says the tokens that it used: with 1,000 in the one and 21,900 in the
 Give a way back the step that a person needs to end it: of the rewind the judges saw only its first list, and wrote that nothing says what becomes of the files, which the next step says.
 
 ## What a person feels, beside furb-land
-`xtask/check/better.py --feel` measures the start, a key, the rest, the memory and the disk, also of furb-land: `--feel <a folder with nothing but it>/furb-land 'Write below' 'FURB_CONFIG_DIR={base}/conf' 'FURB_HOME={base}/furb' 'HOME={base}'`. Play the two in turn, three times each: the start of furb alone went from 0.36 to 1.19 s with the load. Its daemon names no folder in its words, so what it says of the memory there is the window alone.
+`xtask/check/better.py --feel` measures the start, a key, the rest, the memory and the disk, also of furb-land: `--feel <a folder with nothing but it>/furb-land 'Write below' 'FURB_CONFIG_DIR={base}/conf' 'FURB_HOME={base}/furb' 'HOME={base}'`. Play the two in turn, three times each: the start of furb alone went from 0.36 to 1.19 s with the load. Its daemon names no folder in its words, so what it says of the memory there is the window alone. In a second folder it opens on its home page: only with `Write below|Ask for a change` in place of `Write below` does it come to what a second session takes.
 An aspect that is not measured is a loss that nobody sees. `--feel` had ended by a fault of its own for a day, and behind that furb took five times the memory of furb-land.
 
 ## What the agents of a round say

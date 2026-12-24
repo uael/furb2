@@ -83,11 +83,11 @@ def feel(program="", ready="to main +script", *env):
   import window
   base = window.stage("better") if not program else pathlib.Path(tempfile.mkdtemp(prefix="better-", dir="/tmp")).resolve()
   if program:
-    (base / "room").mkdir()
     shutil.copytree(pathlib.Path(program).resolve().parent, base / "bin"); window.FURB = base / "bin" / pathlib.Path(program).name
   class Side(window.Window):
-    def __init__(self): super().__init__(base, env=dict(one.replace("{base}", str(base)).split("=", 1) for one in env))
+    def __init__(self, folder="room"): self.folder = folder; super().__init__(base, env=dict(one.replace("{base}", str(base)).split("=", 1) for one in env))
     def open(self):
+      self.room = base / self.folder; self.room.mkdir(exist_ok=True)
       if program: self.words = [str(self.furb)]
       super().open()
   def its(field):
@@ -127,6 +127,9 @@ def feel(program="", ready="to main +script", *env):
     if not program:
       w.type("\x15/run [start_agent(f'more{n}') for n in range(20)] and None\r"); w.rest(20)
       print(f"each more agent {(held() - one) / 20:.1f} MB")
+    end(); before, stood = size(), {*base.rglob("*")}; w = Side("other"); w.until(ready); w.type("hello\r"); w.rest(15)
+    came = sorted(((p.lstat().st_size / 1e6, str(p.relative_to(base))) for p in base.rglob("*") if p.is_file() and p not in stood), reverse=True)
+    print(f"a second session, in another folder, {size() - before:.1f} MB on the disk, most of it " + ", ".join(f"{place} {large:.1f}" for large, place in came[:4]))
   finally:
     if w: end()
     shutil.rmtree(base, ignore_errors=True)
