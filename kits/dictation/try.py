@@ -279,7 +279,7 @@ def case_views(w, fake):
     assert re.search(mark, w.text()), f"the view went after {keys!r}\n{w.text()}"
     w.type("\x1b" if keys != "/context\r" else ""); w.until("┃ +ALPHA BRAVO"); done(w); all_(input_(w), 2); w.type("\x15"); w.rest(0.3)
   w.type("\x10"); w.until("Change the model"); w.type("the"); w.until("┃ +the"); w.type(" "); w.rest(0.08); w.type(UP); w.type("model"); w.until("┃ +the model")
-  hold(w, 1); w.until("● 0:0"); w.type("\x1b"); w.until("does it .*esc closes"); assert "● 0:" not in w.text() and re.search("┃ +the model", w.text()), "esc closed the view and not the take\n" + w.text()
+  hold(w, 1); w.until("● 0:0"); w.type("\x1b"); w.until("run .*esc close"); assert "● 0:" not in w.text() and re.search("┃ +the model", w.text()), "esc closed the view and not the take\n" + w.text()
 
 def case_goes(w, fake):
   """The window is killed while he speaks and the bar stays down: the next one writes what he said and hears on, with no new press."""
