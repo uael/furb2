@@ -51,7 +51,7 @@ In a copy of the tree, which for a change of Python alone is `git clone --local`
 
 Whether an open window of a person took a build: `ps -axo pid,tty,command | awk '$2 != "??" && NF == 3 && $3 ~ /furb$/'` gives the windows, and `lsof -a -p PID -d txt -Fn | grep builds/` the build of one. A search of `ps` for `furb` alone also finds each job of each agent. A landing can say that main moved and `target/ready` stays: then no window has it.
 
-A new scenario stands in a file of its own, `check/scenes/NAME.py`, with `WORDS`, `PLANT` and a function `NAME(w)`, as `markdown.py` there: three landings waited side by side for the one file `check/window.py`, and each merge met in its line of names. Its `PLANT` is the `window.py` of a kit: one that changed a name behind the widgets, by `inline.__globals__`, was not seen and told nothing, so plant what the law reads, as a row that a `@wrap` draws.
+A new scenario stands in a file of its own, `check/scenes/NAME.py`, with `WORDS`, `PLANT` and a function `NAME(w)`, as `markdown.py` there: three landings waited side by side for the one file `check/window.py`, and each merge met in its line of names. Its `PLANT` is the `window.py` of a kit: one that changed a name behind the widgets, by `inline.__globals__`, was not seen and told nothing, so plant what the law reads, as a row that a `@wrap` draws. With `BARE = True` each kit is off there: what a command of the core promises is played so, since the flow of `/clear` held for hours while only the kit `rewind` emptied the page.
 
 `check/eye.py` imports `check/window.py` of the tree in which it stands, so an open edit of somebody there that does not run stops each look: start it from a clone.
 

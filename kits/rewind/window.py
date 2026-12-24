@@ -34,7 +34,7 @@ def aside(i):
 def folded(below, i):
   """What was left stands as one line, which a click opens."""
   gone = aside(i)
-  if not gone: return below
+  if not gone or gone[3] in cleared.get(gone[0], ()): return below  # /clear is of the window itself
   name = "{} {} {} {}".format(*gone)
   agent, lo, hi, undo = gone
   if gone not in firsts: firsts[gone] = next(one.key for one in items if aside(one) == gone)

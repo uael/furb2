@@ -952,7 +952,7 @@ def word():
   before = draft.text[:draft.caret]
   if (m := re.match(r"(/\w+) (.*)$", before)) and m[1] in sorts("complete"): pass
   else: m = re.search(rf"(?:^|(?<=\s))([{re.escape(''.join(s for s in sorts('complete') if len(s) == 1))}])([^\s]*)$", before)
-  if not m or m[1] == "/" and m.start() or m[0] == now.shut: return None
+  if not m or m[1] == "/" and m.start() or m[1] + m[2] == now.shut: return None
   return m[1], m[2], m.start(2)
 
 def found():
@@ -1053,7 +1053,7 @@ def listed():
   got = found()
   if not got:
     name = draft.text[1:].split(" ")[0] if draft.text[:1] == "/" and " " in draft.text else ""
-    if not name or name not in usage(): return None
+    if not name or name not in usage() or now.shut: return None
     takes, about = usage()[name]
     return plate(text((f"/{name} ", "bold"), *((w["name"] + " " if w["must"] else f"{w['name']}={w.get('default') or ''} ", "accent" if w["must"] else "dim") for w in takes), (" " + about, "dim"), cut=True), "float", soft=False)
   now.pick %= len(got)
@@ -1499,7 +1499,9 @@ def went(one, more):
 def back(one, why):
   to = (one or {}).get("line", {})
   if one and (to.get("to") == view.agent or fronted(one["text"])[0]): to = {"say": ""}  # the words alone lead there again
-  if one and one["text"] and not draft.text: fill((to.get("for") or "@" * bool(to.get("to")) + to.get("to", "")) + " " * bool(to.get("for") or to.get("to")) + one["text"] if "say" in to else one["text"])
+  if one and one["text"] and not draft.text:
+    fill((to.get("for") or "@" * bool(to.get("to")) + to.get("to", "")) + " " * bool(to.get("for") or to.get("to")) + one["text"] if "say" in to else one["text"])
+    now.shut = "".join((word() or [draft.text])[:2])  # its list would lie over the line that says why
 
 @command
 def quit():

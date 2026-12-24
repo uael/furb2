@@ -385,6 +385,12 @@ def press(name, *x):
       if call(name, m[3], *also, *x) is not False: return True
   return False
 
+def as_typed(p, said):
+  """A word of a command as the type of its parameter, or of what stands there without it, as an agent gets it."""
+  kind = type(p.default) if p.annotation is p.empty else p.annotation
+  if kind is bool and said in ("yes", "on", "true", "True", "no", "off", "false", "False"): return said in ("yes", "on", "true", "True")
+  return kind(said) if kind in (int, float) else said
+
 def words(f, rest):
   """The words after a command, each in the type that the signature gives. The last text takes the rest of the line."""
   every = [p for p in inspect.signature(f).parameters.values() if p.kind is not p.VAR_KEYWORD]
@@ -397,8 +403,8 @@ def words(f, rest):
     while (m := re.match(r"(\w+)=(\S+)\s*", rest)) and m[1] in [q.name for q in every]: named[m[1]] = m[2]; rest = rest[m.end():]
     if not rest or p.name in named: continue
     one, rest = (rest, "") if i == len(takes) - 1 or p.kind is p.VAR_POSITIONAL else (rest.split(None, 1) + [""])[:2]
-    got.append(p.annotation(one) if p.annotation in (int, float) else one)
-  return got, named
+    got.append(as_typed(p, one))
+  return got, {p.name: as_typed(p, named[p.name]) for p in every if p.name in named}
 
 def order(line):
   """Run a line that starts with /. It gives False when no command has that name, so what was typed stays."""
@@ -531,7 +537,31 @@ def requests():
 
 def shows(i):
   """Whether the view of now has a thing: that of an agent has what it did, said and was told, and that of main also what people and the other agents say to people."""
-  return i.agent == view.agent or view.agent == "main" and (i.sort == "ask" or i.sort == "talk" and (i.to not in agents or i.who[:1] == "@"))
+  return (i.agent == view.agent or view.agent == "main" and (i.sort == "ask" or i.sort == "talk" and (i.to not in agents or i.who[:1] == "@"))) and not set_aside(i)
+
+backs, cleared = {}, {}  # where each agent went back to, by the row of that, and those of these that a person did by /clear, with their time and whether it began anew
+def left_by(agent):
+  """What /clear set aside of an agent and nobody opened here, the newest first: the first row, the last one, and the row that brings it back. Where the agent began anew, all of before is one."""
+  gone, upto, known = [], float("inf"), cleared.get(agent) or {}
+  while known and (row := max((r for r in backs.get(agent, {}) if r <= upto), default=0)):
+    if (one := known.get(row)) and not state("anew").get(f"{agent} {row}"):
+      gone.append((0 if one.anew else backs[agent][row], row - 1, row))
+      if one.anew: break
+    upto = backs[agent][row] - 1
+  return gone
+def set_aside(i):
+  """Whether /clear took a thing out of the view of now. What others said to people, and what stands in no log, goes by its time."""
+  if not (gone := left_by(view.agent)): return False
+  agent, _, row = i.key.rpartition(".")
+  if agent == i.agent == view.agent and row.isdigit(): return any(first <= int(row) <= last for first, last, _ in gone)
+  first, _, row = gone[-1]
+  return not first and i.at < cleared[view.agent][row].at
+def unfold(agent, row):
+  """Show what /clear set aside, as it stood, or no more."""
+  own, name = state("anew"), f"{agent} {row}"
+  own[name] = not own.get(name)
+  me.dirty = True
+  _views()
 
 def living(): return {name: one for name, one in agents.items() if "model" in one or name == "main"}
 def ends(name):
@@ -674,6 +704,12 @@ def entry(agent, row, cause, at, said, undone=None, line=None, **_):
       case _ if a.by: made_by(a, line, row)
     return
   match kind, w:
+    case "message", ["furb", _, about, text] if about[:12] == "/clear back ":  # by which people read that /clear is done, and how to undo it
+      which, said = int(about[12:]), re.search(r"(\d+) in all", text)
+      cleared.setdefault(agent, {})[which] = State(at=at, anew=bool(said))
+      for k in [k for k, one in state("sent").items() if one["got"] and one["text"][:6] == "/clear" and (one["line"].get("to") or "main") == agent]: del state("sent")[k]; me.dirty = True
+      put("anew", at, key, agent, back=which, many=int(said[1]) if said else 0)
+      if agent == view.agent: _views()
     case "message", [who, to, about, text]:
       if who[:1] != "@": return
       mine = who == "@" + me.who
@@ -692,7 +728,8 @@ def entry(agent, row, cause, at, said, undone=None, line=None, **_):
       over(agent, id, at, value)
       if (agent, id) in calls: calls[agent, id].answered = who
     case "stop", [id]: over(agent, id, at, error="stopped")
-    case "back", [_, _, stands, *_]:
+    case "back", [first, _, stands, *_]:
+      backs.setdefault(agent, {})[row] = first
       for a in running(agent):
         if a.kind == "back": over(agent, a.name, at)  # it is there now, though it stood in the list when it began
         elif a.name not in stands: over(agent, a.name, at, error="stopped")
@@ -734,7 +771,7 @@ def stands_whole():
 
 def behind():
   """Whether more of the past of this view stands in the session, as far as is known here."""
-  return me.past.get(view.agent, "") is not None
+  return me.past.get(view.agent, "") is not None and not any(first == 0 for first, *_ in left_by(view.agent))
 
 def more():
   """Ask for what this view showed before what is here. That of main has in it what others told people, by its time, so no gap stands where it is read."""
@@ -810,7 +847,7 @@ def line(said):
     case {"refused": key, "why": why}:
       one = state("sent").pop(key, None)
       emit("refused", one, why)
-      notice(f"furb refused it: {why}", "bad", 30)
+      notice(f"{REFUSED}{why}", "bad", 30)
       me.dirty = True
     case {"waits": now}: waits.update(now)
     case {"halted": now}: halted[:] = now
@@ -830,9 +867,11 @@ def line(said):
     case {"flow": [agent, name, text]}: live.setdefault((agent, name), Flow()).add(name, text)
 
 
+REFUSED = "furb refused it: "
 def send(**said):
   """Say an event in the name of this person. It stands in the state until the log holds it, so neither a lost link nor a kill loses it."""
   said = show("says", said) or said
+  notices[:] = [n for n in notices if n[0][:len(REFUSED)] != REFUSED]  # it told of what he said before
   me.count += 1
   key = f"{me.id}.{me.count}"
   state("sent")[key] = {"at": me.now, "got": False, "text": "", "line": {"key": key, **said}}
