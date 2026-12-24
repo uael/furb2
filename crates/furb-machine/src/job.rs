@@ -136,7 +136,7 @@ pub struct Output {
 /// Makes the folder of a job, with each of `files` in it by its name. A folder that stands already is left as it is, so a second call
 /// after a kill does no harm.
 ///
-/// The folder comes into its place whole: where it stands, nothing of it is missing.
+/// The folder comes into its place whole: after a kill nothing of it is missing where it stands. A loss of power can leave its files empty.
 pub fn make(folder: &Path, spec: &Spec, files: &[(&str, &[u8])]) -> io::Result<()> { folder::make(folder, spec, files) }
 
 /// Runs a job to its end, or waits for the end when it runs already. It needs a runtime of compio.
