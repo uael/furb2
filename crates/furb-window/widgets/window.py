@@ -580,7 +580,7 @@ def unfold(agent, row):
   own, name = state("anew"), f"{agent} {row}"
   own[name] = not own.get(name)
   me.dirty = True
-  _views()
+  refill()
 
 def living(): return {name: one for name, one in agents.items() if "model" in one or name == "main"}
 def ends(name):
@@ -619,7 +619,7 @@ def takes_name(was, name):
   if me.opened == was: me.opened = name
   if view.agent == was: view.agent = name
   me.dirty = True
-  _views()
+  refill()
 
 def gone(agent):
   """Whether an agent ended. Nothing is known of it before the session told who lives."""
@@ -765,7 +765,7 @@ def entry(agent, row, cause, at, said, undone=None, line=None, **_):
       cleared.setdefault(agent, {})[which] = State(at=at, anew=bool(said))
       for k in [k for k, one in state("sent").items() if one["got"] and one["text"][:6] == "/clear" and (one["line"].get("to") or "main") == agent]: del state("sent")[k]; me.dirty = True
       put("anew", at, key, agent, back=which, many=int(said[1]) if said else 0)
-      if agent == view.agent: _views()
+      if agent == view.agent: refill()
     case "message", [who, to, about, text]:
       if who[:1] != "@": return
       mine = who == "@" + me.who

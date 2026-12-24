@@ -14,6 +14,7 @@ def argued(before):
     if so and not (now_ and answers_for(now_)):  # his own words, which can still begin the name of another word
       keys = [w["name"] + "=" for w in plain if answers_for(w) and w["name"].startswith(so)]
       return keys and (lambda _: [[key, "one of these words"] for key in keys], so, len(before) - len(so)) or None
+  so = so.removeprefix("@")  # behind /see an image is named by @ too, and the sign stays before what is chosen
   return (f, so, len(before) - len(so)) if now_ and (f := answers_for(now_)) else None
 
 def answers_for(w):

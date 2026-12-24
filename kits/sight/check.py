@@ -83,7 +83,7 @@ def drops(w):
 def sees(w):
   """He names an image by @ behind the command: the list of files opens there, and the agent has the image once in its next turn."""
   (w.base / "room/shot.png").write_bytes(drawn(40, 20))
-  w.until("to main +script"); w.type("/see @sho"); w.until("shot[.]png"); w.type("\t"); w.until("/see @shot[.]png"); w.type("\r"); w.until("40x20")
+  w.until("to main +script"); w.type("go\r"); w.until("(?m)^ +I got 0 images[.]"); w.type("/see @sho"); w.until("shot[.]png"); w.type("\t"); w.until("/see @shot[.]png"); w.type("\r"); w.until("40x20")
   w.type("look\r"); w.until("(?m)^ +I got 1 image[.]")
 
 WINDOWS = {"sees": ("""n = sum(t[1].count("[im" "age ") for t in history)

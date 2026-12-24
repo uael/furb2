@@ -647,7 +647,7 @@ def below_(here):
     if b.kind == "ask" and b.end is None and str(b.words[0])[:1] == "@": return []  # its card stands at the input, and its line says who is asked
     if count and (wait := began_out.setdefault((b.agent, b.name), me.now) + 0.12 - me.now) > 0: again(wait); return []  # what ends at once with its program would push the page up and let it fall
     look = "call " + b.kind if has("call " + b.kind) else "call"
-    if brought["widget", look][-1][0] != "furb": return [x for x in [show(look, b, True, False)] if x]
+    if any(kit != "furb" and not wraps for kit, _, _, _, wraps in brought["widget", look]): return [x for x in [show(look, b, True, False)] if x]
     return [text([rows_, "dim"], cut=True, char=True, on=f"open {b.agent} {b.name}") for rows_ in [r for r in rows if r.strip()][-3:]] if count else []
   those = [b for b in here if b.end is None] + [b for b in here if b.error and b.error != "stopped"]
   made = [text(*called(b), lead=sign(b), right=came_of(b) + [(f"{(after(b) or [''])[0]:>9}", "faint")], cut=True, char=True, on=f"open {b.agent} {b.name}") for b in those[-5:]]

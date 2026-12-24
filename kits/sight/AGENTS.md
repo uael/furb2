@@ -22,3 +22,4 @@
 - A clipboard of another name shows the real way with no touch on that of the person: `paste.mac(folder, "furb-try")`, filled by `NSPasteboard.pasteboardWithName` in `osascript -l JavaScript`.
 - A name loses its brackets, since `]` ends it.
 - Not proven by a check: a real clipboard (`try.py` has a stand-in for `osascript` and `wl-paste`, and that of macOS was played by hand), a terminal that sends nothing for a paste with an image alone, for which `ctrl+v` is there, and 1 MB through a slow `ssh`.
+- A flow of `eye.py` keeps off this kit, since its programs reach outside, so `/see` is no command there: prove it by a scenario of `check.py`, such as `window:sees`.

@@ -1,4 +1,4 @@
-import struct, time, zlib
+import struct, zlib
 
 WORDS = "\n---\n".join(f'say("![shot {n}](s{n}.png)\\n\\n" + "\\n\\n".join(f"line {{k}} of {n}" for k in range(4)))' for n in range(10))
 PLANT = "held_for.images = 6000\n"
