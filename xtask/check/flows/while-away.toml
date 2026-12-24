@@ -1,0 +1,26 @@
+goal = "He comes back, and what ended while he looked elsewhere stands together, the newest first, with the question that waits for him at the input."
+model = """
+for n in range(1, 7): await wish(f"thing {n}")
+await wish("")
+say("sorted " + "it")
+---
+for n in range(1, 7): await prove(f"wish{n}", "true", "small" if n != 3 else "A large result. " * 12)
+say("Said while he " + "was away.")
+got = await ask(typing.Literal["red", "blue"], "Which " + "color?", "@people")
+---
+pass
+"""
+size = "120x46"
+steps = [
+  "keys=thing 1. thing 2. thing 3. thing 4. thing 5. thing 6.<enter>",
+  "until=sorted it",
+  "keys=go<enter>",
+  "focus=0",
+  "until=Which color",
+  "wait=5",
+  "focus=1",
+  "wait=1",
+  "until=While you were away",
+  "until=2 more",
+  "until=Which color",
+]
