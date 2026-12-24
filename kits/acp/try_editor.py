@@ -547,6 +547,24 @@ def killed(place):
     assert file.read() == 'once\n'
 
 
+def landed(place):
+  """An editor keeps this program while furb is updated: the link in its path leads to the next build, and the first one goes."""
+  link = os.path.join(place.base, 'ready')
+  for name in ('first', 'next'):
+    shutil.copytree(os.path.join(TEXTS, 'kits/sight'), os.path.join(place.base, name, 'kits/sight'))
+    os.makedirs(os.path.join(place.base, name, 'kits/acp'))
+    shutil.copy(place.program, os.path.join(place.base, name, 'kits/acp/editor.py'))
+  os.symlink('first', link)
+  place.program = os.path.join(link, 'kits/acp/editor.py')
+  del place.env['FURB_ROOT']
+  one = place.editor()
+  assert one.begins()['agentCapabilities']['promptCapabilities']['image'] is True, one.heard
+  os.symlink('next', link + '.new')
+  os.replace(link + '.new', link)
+  shutil.rmtree(os.path.join(place.base, 'first'))
+  assert one.begins()['agentCapabilities']['promptCapabilities']['image'] is True, 'an image is taken no more once the first build is gone'
+
+
 def asleep(place):
   """What happened while the agent read nothing comes when it reads again, once each."""
   one = place.editor()
@@ -606,7 +624,7 @@ def servers(place):
   assert len(gives) == 1, gives  # that of the first editor: the same servers are given once
 
 
-CASES = handshake, work, servers, form, choice, message, stands, helper, plan, late, elsewhere, cancel, closed, again, two, renames, command, option, effort, image, usage, delete, killed, asleep
+CASES = handshake, work, servers, form, choice, message, stands, helper, plan, late, elsewhere, cancel, closed, again, two, renames, command, option, effort, image, usage, delete, killed, landed, asleep
 PLANTED = [  # the case that sees it, what stands in editor.py, and what stands there instead
   (handshake, 'if not self.editor.begun: raise', 'if False: raise'), (handshake, 'if id is not None: self.editor.refuse(id, *why.args)', 'self.editor.refuse(id, *why.args)'), (handshake, 'not os.path.isabs(cwd)', 'False'),
   (handshake, 'if not os.path.exists(os.path.join(place(cwd), "main", "log")): return []', ''),
@@ -633,6 +651,7 @@ PLANTED = [  # the case that sees it, what stands in editor.py, and what stands 
   (usage, 'if self.ready: self.tell("usage_update"', 'if False: self.tell("usage_update"'), (usage, 'if self.usage: self.tell(', 'if False: self.tell('),
   (delete, '"end": "delete"', '"end": "keep"'), (delete, 'if "refused" in line: raise Wrong(-32603, line["why"])\n      if "kept" in line: break', 'break'), (delete, 'if name in self.sessions: self.sessions.pop(name).leave()', ''),
   (delete, ' or not os.path.exists(os.path.join(folder, agent, "log")): return', ': return'), (delete, 'os.remove(os.path.join(folder, f"{agent}.mcp.json"))', 'pass'),
+  (landed, 'os.path.realpath if os.path.islink(__file__) else os.path.abspath', 'os.path.realpath'),
   (asleep, 'if self.rows: self.put({"entries": self.rows})', 'if self.rows: self.put({"entries": {}, "last": 0})'), (killed, 'if self.rows: self.put({"entries": self.rows})', 'if self.rows: self.put({"entries": {}})'),
 ]
 

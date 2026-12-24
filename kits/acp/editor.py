@@ -9,7 +9,8 @@ the editor ends, the window shows it too, and session/load brings it back. Each 
 """
 import ast, base64, hashlib, itertools, json, os, re, shutil, socket, subprocess, sys, tempfile, threading, time, uuid
 
-ROOT = os.environ.get("FURB_ROOT") or os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+# An editor keeps this program for days, and an update of furb leads a folder link in this path to the next build and takes the first one away: only a link of the file itself is followed.
+ROOT = os.environ.get("FURB_ROOT") or os.path.dirname(os.path.dirname(os.path.dirname((os.path.realpath if os.path.islink(__file__) else os.path.abspath)(__file__))))
 # Calls that say nothing to who looks on.
 STILL = {"answered", "created", "commands", "config", "first_programs", "files", "forget", "kit", "model", "reload", "send", "set", "take"}
 TAIL = 20_000
