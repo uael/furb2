@@ -8,7 +8,7 @@ use furb_machine::{files::{self, Basis, Got, Outcome, Places, Wanted, digest}, j
 use furb_protocol::{BY, MAIN, May};
 use serde::{Deserialize, Serialize, de::IgnoredAny};
 use serde_json::{Map, Value, json, value::RawValue};
-use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, VecDeque}, fs, mem, path::{Path, PathBuf}, rc::Rc, sync::Arc, thread};
+use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, VecDeque}, fs, mem, path::{Path, PathBuf}, rc::Rc, sync::Arc};
 
 mod back;
 mod clear;
@@ -866,6 +866,14 @@ impl Session {
     if self.wakes() || self.ended() || self.halted.is_some() { Ok(()) } else { self.wake(None) }
   }
 
+  /// What waited for the program of a kit tries again once that is there: the setting that turns the kit on comes once more.
+  pub(crate) fn tries(&mut self) -> Result<()> {
+    let Some(kit) = self.open.values().filter(|said| kind(said) == "ask").find_map(|said| look::came(said)) else { return Ok(()) };
+    self.known.remove(&format!("kits.{kit}.on"));
+    self.rouse()?;
+    self.turn()
+  }
+
   /// Hear an event once more, right after the text of furb that comes.
   pub(crate) fn retry(&mut self, event: Event) -> Result<()> {
     if self.ended() {
@@ -932,7 +940,7 @@ impl Session {
         self.queue.push_back((Event { key: Some("log.alone".to_owned()), ..told }, 0));
         Ok(())
       }
-      Done::Spared(Ok(None)) => Ok(()),
+      Done::Spared(Ok(None)) | Done::Cleared => Ok(()),
       Done::Spared(Err(why)) => {
         note(&format!("the log of {} has no new spare: {why}", self.name));
         Ok(())
@@ -1085,23 +1093,18 @@ impl Session {
   /// Remove the folder of each job whose end the log holds, but the last ones, where a person finds what went wrong, and the agent the whole of an
   /// output that was cut. It goes by the folders that stand, so it takes one that a kill or a part that still ran had left. One that cannot go
   /// stops nobody, and is tried again.
-  fn sweep(&self) {
+  fn sweep(&mut self) {
+    let mut old = Vec::new();
     let jobs: Vec<PathBuf> = fs::read_dir(self.folder.join("jobs")).into_iter().flatten().filter_map(|one| Some(one.ok()?.path())).collect();
     for (kind, most) in LAST {
       let row = |path: &PathBuf| path.file_stem()?.to_str().filter(|name| !self.open.contains_key(*name))?.strip_prefix(kind)?.parse::<i64>().ok();
       let mut ended: Vec<(i64, &PathBuf)> = jobs.iter().filter_map(|path| Some((row(path)?, path))).collect();
       ended.sort_unstable_by(|one, other| other.cmp(one));
-      let old: Vec<PathBuf> = ended.into_iter().skip(most).map(|(_, folder)| folder.clone()).collect();
-      // The loop waits for no delete: with many commands at once half of its time went there. A folder that a kill leaves goes at the next look.
-      if !old.is_empty() {
-        thread::spawn(move || {
-          for folder in old {
-            if let Err(why) = job::clear(&folder) {
-              note(&format!("{} stays until the next look: {why}", folder.display()));
-            }
-          }
-        });
-      }
+      old.extend(ended.into_iter().skip(most).map(|(_, folder)| folder.clone()));
+    }
+    // The loop waits for no delete: with many commands at once half of its time went there. A folder that a kill leaves goes at the next look.
+    if !old.is_empty() {
+      self.wants.push(Want::Do(Task::Clear(old)));
     }
   }
 

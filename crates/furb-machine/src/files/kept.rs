@@ -1,6 +1,6 @@
 //! The files that furb makes for itself alone: how one says what it is, and what happens to another file in its place.
 
-use crate::files::{FRONT, Kept, Kind, whole::{aside, replace}};
+use crate::files::{FRONT, Kept, Kind, whole::{aside, replace, there}};
 use std::{fs, io::{self, Read as _}, path::Path};
 
 /// The first line. Its own length depends on the kind alone, so a file can say how much follows it.
@@ -17,10 +17,7 @@ pub(crate) fn front(kind: Kind, note: &str, size: usize) -> Vec<u8> {
 }
 
 pub(crate) fn kept(path: &Path, kind: Kind) -> io::Result<Option<Kept>> {
-  let mut file = match fs::File::open(path) {
-    Err(why) if why.kind() == io::ErrorKind::NotFound => return Ok(None),
-    file => file?,
-  };
+  let Some(mut file) = there(fs::File::open(path))? else { return Ok(None) };
   let mut front = Vec::with_capacity(FRONT);
   file.by_ref().take(FRONT as u64).read_to_end(&mut front)?;
   let all = usize::try_from(file.metadata()?.len()).map_err(io::Error::other)?;

@@ -185,14 +185,9 @@ async fn stir(sandbox: &mut Sandbox, (row, at): (i64, f64), said: &Heard, mut op
 /// A sandbox on these texts that has lived nothing, for who throws it away. Most of a boot is the start of Python and of its library, so
 /// that comes from a snapshot which other texts gave over the same kernel.
 async fn newborn(snapshots: &Path, texts: &Texts, interpreter: &Interpreter, chance: i64) -> Result<Sandbox, String> {
-  // An older kernel cannot take other texts, so it needs a snapshot of these.
-  let begins = texts.kernel.contains("case [\"begin\", ");
-  let base = if begins { digest(texts.kernel.as_bytes()) } else { texts.digest() };
-  let path = snapshots.join(format!("{base}.{}", interpreter.name()));
+  let path = snapshots.join(format!("{}.{}", digest(texts.kernel.as_bytes()), interpreter.name()));
   let mut sandbox = interpreter.open(&Start { memory: None, snapshot: &path, texts: &texts.said(), chance }).await.map_err(|why| why.to_string())?;
-  if begins {
-    sandbox.step(0.0, 0, json!(["begin", texts.engine, texts.kits]).to_string().as_bytes()).await.map_err(|why| why.to_string())?;
-  }
+  sandbox.step(0.0, 0, json!(["begin", texts.engine, texts.kits]).to_string().as_bytes()).await.map_err(|why| why.to_string())?;
   Ok(sandbox)
 }
 

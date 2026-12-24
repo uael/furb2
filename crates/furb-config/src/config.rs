@@ -94,6 +94,8 @@ pub(crate) struct Config {
   trust: Trust,
   /// Kits of the build that the last look alone missed.
   leaving: Vec<String>,
+  /// Kits of the build that went after that look, each with its `kit.toml`, for as long as that is not back.
+  gone: Vec<(String, PathBuf)>,
   waits: Vec<Waiting>,
 }
 
@@ -393,7 +395,7 @@ impl Config {
   /// Read all. `known` holds the last good values, which stay where a file says what cannot be, and `old` the kits, for the same.
   pub(crate) fn read(shipped: Shipped, places: Places, old: Option<&Self>, known: &Known) -> Self {
     let (origin, machine) = (origin(&places.folder), machine(&places));
-    let mut all = Self { shipped, places, origin, keys: Vec::new(), kits: Vec::new(), wrong: Vec::new(), trust: Trust::default(), waits: Vec::new(), leaving: Vec::new(), stamps: vec![(PathBuf::from(ZONE), stamp(Path::new(ZONE)))], machine };
+    let mut all = Self { shipped, places, origin, keys: Vec::new(), kits: Vec::new(), wrong: Vec::new(), trust: Trust::default(), waits: Vec::new(), leaving: Vec::new(), gone: Vec::new(), stamps: vec![(PathBuf::from(ZONE), stamp(Path::new(ZONE)))], machine };
     let mine = all.parsed(&all.shipped.mine.clone(), Layer::Last);
     all.trusted(mine.as_ref(), known);
     all.find(old);
@@ -590,16 +592,37 @@ impl Config {
         }
         kits.extend(kit.map(|kit| (name, kit)));
       }
-      // A folder that is being deleted loses one kit after the other, so one that is gone counts only at the second look, while the others still stand.
-      for kit in before.into_iter().filter(|kit| lost && !kit.folder.join("kit.toml").exists()) {
-        if !kits.contains_key(&kit.name) && old.is_some_and(|old| !old.leaving.contains(&kit.name)) {
-          self.leaving.push(kit.name.clone());
-          self.stamps.push((kit.folder.clone(), stamp(&place)));  // no folder has the mark of another one, so the next look reads all again
-          kits.insert(kit.name.clone(), kit.clone());
-        }
+      if place == self.shipped.root.join("kits") {
+        self.missed(&place, &mut kits, old);
       }
     }
     self.kits = kits.into_values().collect();
+  }
+
+  /// The kits of the build that stood at the last look and stand no more. A folder that is being deleted loses one kit after the other, so one that
+  /// is gone counts only at the second look, while the others still stand. Then a line names it until it is back or the next start, since nobody
+  /// turned it off and what an agent does with it fails.
+  fn missed(&mut self, place: &Path, kits: &mut BTreeMap<String, Kit>, old: Option<&Self>) {
+    let Some(old) = old else { return };
+    let mut gone = Vec::new();
+    for kit in old.kits.iter().filter(|kit| kit.folder.parent() == Some(place)) {
+      let path = kit.folder.join("kit.toml");
+      if path.exists() || kits.contains_key(&kit.name) {
+        continue;
+      }
+      if old.leaving.contains(&kit.name) {
+        gone.push((kit.name.clone(), path));
+      } else {
+        self.leaving.push(kit.name.clone());
+        self.stamps.push((kit.folder.clone(), stamp(place)));  // no folder has the mark of another one, so the next look reads all again
+        kits.insert(kit.name.clone(), kit.clone());
+      }
+    }
+    gone.extend(old.gone.iter().filter(|(name, path)| !kits.contains_key(name) && path.starts_with(place) && !path.exists()).cloned());
+    for (name, path) in &gone {
+      self.refuse((self.places.short(path), 0, Layer::Default), "", format!("it is gone, so the kit {name} is off. It comes back with this file"));
+    }
+    self.gone = gone;
   }
 
   /// Take each value that a table gives. `head` is the start of its keys, and `rank` its place among the tables.

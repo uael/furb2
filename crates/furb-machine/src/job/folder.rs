@@ -10,7 +10,7 @@
 //! | `supervisor` | What a supervisor wrote to stderr |
 //! | `end` | An `End`: the job is over. A free `lock` with no `end` says that the supervisor was killed |
 
-use crate::{held, job::{End, Peak, Supervisor, Spec, output::output, processes::{Leader, gb}}};
+use crate::{files::there, held, job::{End, Peak, Supervisor, Spec, output::output, processes::{Leader, gb}}};
 use compio::runtime::spawn_blocking;
 use rustix::process::test_kill_process_group;
 use std::{fs::{self, File}, io::{self, Write as _}, os::unix::fs::FileExt as _, path::Path, process};
@@ -68,11 +68,8 @@ pub(crate) fn peak(folder: &Path) -> Option<Peak> {
 fn stands(folder: &Path) -> bool { folder.join("job.json").exists() }
 
 pub(crate) fn program(folder: &Path) -> io::Result<Option<Vec<String>>> {
-  match fs::read(folder.join("job.json")) {
-    Ok(spec) => Ok(Some(serde_json::from_slice::<Spec>(&spec)?.program)),
-    Err(why) if why.kind() == io::ErrorKind::NotFound => Ok(None),
-    Err(why) => Err(why),
-  }
+  let Some(spec) = there(fs::read(folder.join("job.json")))? else { return Ok(None) };
+  Ok(Some(serde_json::from_slice::<Spec>(&spec)?.program))
 }
 
 pub(crate) fn stop(folder: &Path) -> io::Result<()> {
@@ -80,7 +77,7 @@ pub(crate) fn stop(folder: &Path) -> io::Result<()> {
     return Ok(());
   }
   // The loop of a session calls this, so it waits for no disk: the log holds each stop, and a loss of power ends the command too.
-  open(folder, "stop").map(drop).or_else(|why| if why.kind() == io::ErrorKind::NotFound { Ok(()) } else { Err(why) })
+  there(open(folder, "stop")).map(drop)
 }
 
 pub(crate) fn clear(folder: &Path) -> io::Result<()> {
@@ -153,9 +150,6 @@ fn waited(folder: &Path, supervisor: &Supervisor) -> io::Result<Option<End>> {
   if let Some(mut own) = own {
     own.wait()?;
   }
-  match fs::read(folder.join("end")) {
-    Ok(bytes) => Ok(Some(*puns::from_bytes::<End>(&bytes).map_err(|why| io::Error::other(format!("the file end: {why:?}")))?)),
-    Err(why) if why.kind() == io::ErrorKind::NotFound => Ok(None),
-    Err(why) => Err(why),
-  }
+  let Some(bytes) = there(fs::read(folder.join("end")))? else { return Ok(None) };
+  Ok(Some(*puns::from_bytes::<End>(&bytes).map_err(|why| io::Error::other(format!("the file end: {why:?}")))?))
 }

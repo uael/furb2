@@ -83,6 +83,31 @@ pub(crate) fn starts(path: &Path) -> Vec<String> {
   runs.unwrap_or_default().split_whitespace().map(str::to_owned).chain([path.display().to_string()]).collect()
 }
 
+/// How a question to people names a program that is missing, which [`came`] reads there again.
+const LACKS: &str = "` no kit that runs on it answers, such as `";
+
+/// Whether this program is in a folder of the PATH. That of macOS runs nothing before the tools of Apple are there, and only asks for them.
+fn there(name: &str) -> bool {
+  let empty = cfg!(target_os = "macos") && ["/Library/Developer/CommandLineTools", "/var/db/xcode_select_link"].iter().all(|one| !Path::new(one).exists());
+  let path = build::path().unwrap_or_else(|| "/usr/bin:/bin".to_owned());
+  env::split_paths(&path).map(|folder| folder.join(name)).any(|at| at.is_file() && !(empty && at == Path::new("/usr/bin/python3")))
+}
+
+/// Why the file that these words start cannot run here, for the people, when the program that its first line names is missing.
+pub(crate) fn lacks(starts: &[String]) -> Option<String> {
+  let (file, words) = starts.split_last()?;
+  let name = words.iter().find(|word| !word.ends_with("/env") && !word.starts_with('-') && !word.contains('=')).filter(|name| !there(name))?;
+  let kit = Path::new(file).parent()?.file_name()?.display();
+  let brings = if name == "python3" { ", such as by `xcode-select --install` or `sudo apt install python3`, in 3.9 or newer" } else { "" };
+  Some(format!("needs a person: without `{name}{LACKS}{kit}`. Install it{brings}, and what waits here goes on by itself."))
+}
+
+/// The kit in such a question, once its program is there.
+pub(crate) fn came(question: &str) -> Option<String> {
+  let (name, kit) = question.split_once(LACKS)?;
+  there(name.rsplit('`').next()?).then(|| kit.split('`').next().map(str::to_owned))?
+}
+
 /// The PATH that the login shell of the person sets, asked once. Its caller stands on a thread that may block.
 pub(crate) fn login() -> Option<&'static str> {
   static SAID: OnceLock<Option<String>> = OnceLock::new();

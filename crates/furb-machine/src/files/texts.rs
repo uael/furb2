@@ -1,8 +1,8 @@
 //! The texts that go into an agent and come out of it.
 
-use crate::files::{Outcome, Basis, Change, Got, Places, Wanted, digest, place::{named, names}, whole::{Put, Write}};
+use crate::files::{Outcome, Basis, Change, Got, Places, Wanted, digest, place::{named, names}, whole::{Put, Write, there}};
 use serde_json::json;
-use std::{fs, io::{self, Read as _}, path::{Path, PathBuf}};
+use std::{fs, io::Read as _, path::{Path, PathBuf}};
 
 /// A file larger than this enters no agent.
 const MOST: u64 = 4 << 20;
@@ -12,12 +12,11 @@ const ALL: usize = 64 << 20;
 
 /// The text of a file, or nothing when no file stands there.
 fn text(real: &Path) -> Outcome<Option<String>> {
-  let size = match fs::metadata(real) {
+  let size = match there(fs::metadata(real)).map_err(|why| why.to_string())? {
     // A pipe gives its text once and only when somebody writes, so a read of it could wait for ever.
-    Ok(found) if !found.is_file() => return Err("it is no file with a text, as a pipe or a device is none: take what it gives with bash".to_owned()),
-    Ok(found) => found.len(),
-    Err(why) if why.kind() == io::ErrorKind::NotFound => return Ok(None),
-    Err(why) => return Err(why.to_string()),
+    Some(found) if !found.is_file() => return Err("it is no file with a text, as a pipe or a device is none: take what it gives with bash".to_owned()),
+    Some(found) => found.len(),
+    None => return Ok(None),
   };
   let mut bytes = Vec::new();
   // It can grow after the look at its size, so the read has a bound of its own.
@@ -34,16 +33,7 @@ fn of(path: &str) -> impl Fn(String) -> String {
   move |why| format!("{path}: {why}")
 }
 
-/// Refuses the form of a path before `furb://`, with the one of now: a write would make a file of that name.
-fn old(path: &str) -> Outcome<()> {
-  match path.split_once(':') {
-    Some((mark @ ("furb" | "agent"), rest)) if !rest.starts_with("//") => Err(format!("{path} is written {mark}://{rest} now")),
-    _ => Ok(()),
-  }
-}
-
 pub(crate) fn read(places: &Places, path: &str, cwd: &str) -> Outcome<Got> {
-  old(path)?;
   let real = places.real(cwd, path);
   if real.is_dir() {
     let list: Vec<String> = names(&real).map_err(|why| of(path)(why.to_string()))?.into_iter().map(|name| if real.join(&name).is_dir() { name + "/" } else { name }).collect();
@@ -81,7 +71,6 @@ pub(crate) fn find(places: &Places, wanted: &Wanted) -> Outcome<Got> {
 }
 
 pub(crate) fn plan(real: PathBuf, path: &str, new: String, basis: &Basis) -> Outcome<Change> {
-  old(path)?;
   let before = text(&real).map_err(of(path))?.map(|text| digest(text.as_bytes()));
   let after = digest(new.as_bytes());
   match (&before, basis) {

@@ -2,7 +2,7 @@
 //! becomes it, between two steps, while all goes on. The last build that opened the session stays in the folder of the session, so a start
 //! of any other one begins with that one. A build is known by the time and the size of its file.
 use crate::{Fault, Result, disk::note, kept, look};
-use furb_machine::{files::{self, Outcome}, job::Supervisor, now};
+use furb_machine::{files::{self, Outcome, there}, job::Supervisor, now};
 use furb_protocol::build as id;
 use serde::{Deserialize, Serialize};
 use std::{collections::HashSet, env, ffi::{OsStr, OsString}, fs, io::{self, Write as _}, mem, os::unix::{fs::symlink, process::CommandExt as _}, path::{Path, PathBuf}, process::Command, sync::OnceLock};
@@ -146,7 +146,7 @@ pub(crate) fn rolled(home: &Path, place: &Path) -> Option<PathBuf> {
 
 /// Copy a program to a place where a kill can have left a part of one. No one may write into that, as into the program of a landing.
 fn lay(program: &Path, new: &Path) -> io::Result<()> {
-  fs::remove_file(new).or_else(|why| if why.kind() == io::ErrorKind::NotFound { Ok(()) } else { Err(why) })?;
+  there(fs::remove_file(new))?;
   fs::copy(program, new).map(drop)
 }
 
@@ -235,7 +235,7 @@ impl Build {
   /// Name the texts in this folder by the one path that the session has for them.
   fn settles(&mut self, own: &Own, root: &Path) -> Result<()> {
     let (new, root) = (own.place.join(".build.new"), fs::canonicalize(root).map_err(Fault::at(root))?);
-    fs::remove_file(&new).or_else(|why| if why.kind() == io::ErrorKind::NotFound { Ok(()) } else { Err(why) }).map_err(Fault::at(&new))?;
+    there(fs::remove_file(&new)).map_err(Fault::at(&new))?;
     symlink(&root, &new).and_then(|()| fs::rename(&new, &self.texts)).map_err(Fault::at(&self.texts))?;
     self.root = root;
     // The folder of before can go, and the build after this one may have to give the session back to these texts.

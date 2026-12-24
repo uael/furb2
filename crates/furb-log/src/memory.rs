@@ -7,7 +7,7 @@
 //! sees no change.
 
 use crate::{Fault, Memory, PAGE, Past, Result, life::{holds, past}};
-use furb_machine::files::{FRONT, Kept, Kind, front, kept};
+use furb_machine::files::{FRONT, Kept, Kind, front, kept, there};
 use rusqlite::{Connection, OpenFlags, params};
 use std::{fs::{self, OpenOptions}, io::{self, ErrorKind}, os::unix::fs::FileExt as _, path::Path};
 
@@ -74,12 +74,7 @@ pub(crate) fn remove(log: &Path) -> Result<()> {
   gone(&log.with_file_name("pages.new"))
 }
 
-pub(crate) fn gone(path: &Path) -> Result<()> {
-  match fs::remove_file(path) {
-    Err(why) if why.kind() != ErrorKind::NotFound => Err(Fault::at(path)(why)),
-    _ => Ok(()),
-  }
-}
+pub(crate) fn gone(path: &Path) -> Result<()> { there(fs::remove_file(path)).map(drop).map_err(Fault::at(path)) }
 
 /// How much the file takes beside this log.
 pub(crate) fn size(log: &Path) -> u64 {

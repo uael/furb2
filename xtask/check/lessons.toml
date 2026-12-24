@@ -8,6 +8,7 @@ cause = "What matters stood where something else may delete it or write over it.
 once = "Conversations in a temporary folder that a reboot emptied. A window that wrote 102 bytes of its own state over a record of 966 MB. A cleaner that removed the backup of an open fault. A draft that a reload dropped."
 held = [
   { law = "`kept` is said only of what stands in the file at its path.", case = "xtask/check/breaks.py moved", at = "crates/furb-session", line = 'number(&self.0) == self.1', instead = '(number(&self.0) == self.1 || true)' },
+  { law = "A kit of the build whose folder goes while furb runs is named, until it is back.", case = "xtask/check/breaks.py kitgone", at = "crates/furb-config", line = "gone.push((kit.name.clone(), path));", instead = "drop(path);" },
   { law = "What a person says to nobody by name goes to the agent that he chose last, also after a kill.", case = "xtask/check/breaks.py nomain", at = "crates/furb-session", line = "let chosen = chose.first()", instead = "let chosen = chose.last()" },  { law = "A word that names nobody and comes again stands in one log, whatever its person chose between.", case = "xtask/check/breaks.py nomain", at = "crates/furb-session", line = "chain([MAIN]).filter_map(|agent| self.agents.get(agent))", instead = "chain([MAIN]).take(0).filter_map(|agent| self.agents.get(agent))" },  { law = "`furb run` says why its model does not answer, and ends with a fault once it asked in vain for some minutes.", case = "xtask/check/breaks.py downrun", at = "crates/furb", line = "    if waits(line)? >= TRIES {", instead = "    if waits(line)? >= TRIES * 99 {" },
   { law = "A stop from the command line reaches what the words of a person began, and not an ask or a command alone.", case = "xtask/check/breaks.py roomstop", at = "crates/furb-session", line = ' || name.starts_with("ask") || name == "room");', instead = ' || name.starts_with("ask"));' },
   { law = "Who sits at the terminal of a run answers its question there, and with nobody there the run ends and says so.", case = "xtask/check/breaks.py shelled", at = "crates/furb", line = "  if !(io::stdin().is_terminal() && io::stderr().is_terminal()) {", instead = "  if !(io::stdin().is_terminal() && io::stderr().is_terminal() && TRIES == 0) {" },
@@ -41,7 +42,7 @@ held = [
   { law = "A damaged snapshot is made again, since it is only a cache.", case = "xtask/check/breaks.py damaged", at = "crates/furb-agent", line = 'digest(memory) == file.note', instead = 'digest(memory) == file.note || true' },
   { law = "A command whose supervisor was killed ends as lost, never as an empty output.", case = "xtask/check/breaks.py supervisor", at = "crates/furb-machine", line = 'if how == How::Ended { How::Lost } else { how }', instead = 'how' },
   { law = "A lock that is free says nothing of a command that closed what it inherited: it runs while its number and its birth say so.", case = "xtask/check/breaks.py closed", at = "crates/furb-machine", line = '|leader| Ok(leader.lives())', instead = '|_| held(&alive).map(|free| free.is_none())' },
-  { law = "A log of a newer build is refused by its version, and one of an older build is taken along.", case = "xtask/check/breaks.py tables", at = "crates/furb-log", line = 'if version > VERSION {', instead = 'if version > VERSION && false {' },
+  { law = "A log of a version that this furb does not know is refused by its number, and stays as it is.", case = "xtask/check/breaks.py tables", at = "crates/furb-log", line = 'if stands && version != VERSION {', instead = 'if stands && version != VERSION && false {' },
   { law = "A folder of the build that is gone turns no kit off.", case = "xtask/check/breaks.py unbuilt" },
   { law = "A note between two steps is no answer.", case = "xtask/check/breaks.py notes" },
   { law = "A reply whose provider ended before it did is a fault.", at = "crates/furb-protocol", line = "the provider ended before its reply did" },
@@ -54,6 +55,7 @@ held = [
 ]
 gap = [
   { law = "A torn state file of a window is set aside and told.", see = "cut window.<person>.json to half: the next key writes over it", where = "crates/furb-window" },
+  { law = "Where the program that a kit runs on is missing, people read its name once with what brings it, and what waits goes on by itself once it is there.", case = "xtask/check/breaks.py nopython", at = "crates/furb-session", line = "if work == Work::Reply && let Some(why) = look::lacks(&spec.program) {", instead = "if work == Work::Trial && let Some(why) = look::lacks(&spec.program) {" },
 ]
 
 [[mistake]]
@@ -195,7 +197,7 @@ held = [
   { law = "What an agent let go of can still be read, as its past stood at a row.", case = "xtask/check/breaks.py earlier", at = "crates/furb-session", line = "self.log.sent(upto.map(|row| row.saturating_add(1)))?", instead = "self.log.sent(None)?" },
   { law = "What was printed leaves with the past.", case = "xtask/check/orders.py what was printed stays for ever" },
   { law = "What one look at many files brings into an agent is bounded.", at = "crates/furb-machine", line = "const ALL: usize = 64 << 20;" },
-  { law = "Of a past that is asked for backwards only the rows that go out are built.", at = "crates/furb-log", line = "while long < PART && let Some(row) = rows.next()? {" },
+  { law = "Of a past that is asked for backwards only the rows that go out are built.", at = "crates/furb-session", line = "if size > PAST && !past.is_empty() {" },
   { law = "What is asked for the rules of many folders grows with the folders, and not with their square.", case = "kits/memory/check.py each new folder asks for all folders again" },
 ]
 gap = [

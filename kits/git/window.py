@@ -338,15 +338,14 @@ def _(_): return [("press shows what changed", "faint")]
 
 @on("line")
 def _(said):
-  """Where an agent works, by its last command. What ended may have changed what git holds, so it is looked at again, once in two seconds at most."""
-  for f in [said["entry"]] if "entry" in said else said.get("older") or said.get("open") or []:
-    match f["said"]:
-      case ["done", id, *_] if "entry" in said and re.match("bash|write", id):
-        a = calls.get((f["agent"], id))
-        sent = a and a.kind == "bash" and re.search(r"\bgit push\b|\bgh pr\b", str(a.words[0]))
-        if sent: own.sent = me.now
-        for key, one in seen.items():
-          if key.startswith('{"kit": "git"') and ("pull" not in key or sent): one["at"], own.due = min(one["at"], me.now - 8), me.now + 2.1
+  """What ended may have changed what git holds, so it is looked at again, once in two seconds at most."""
+  match said.get("entry"):
+    case {"agent": agent, "said": ["done", id, *_]} if re.match("bash|write", id):
+      a = calls.get((agent, id))
+      sent = a and a.kind == "bash" and re.search(r"\bgit push\b|\bgh pr\b", str(a.words[0]))
+      if sent: own.sent = me.now
+      for key, one in seen.items():
+        if key.startswith('{"kit": "git"') and ("pull" not in key or sent): one["at"], own.due = min(one["at"], me.now - 8), me.now + 2.1
 
 @wrap("room")
 def whole(room):

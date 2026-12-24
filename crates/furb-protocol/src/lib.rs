@@ -11,16 +11,16 @@
 //! comes, as `{"entry": {"agent": a, "row": r, "cause": c, "at": t, "said": [..], "undone": why}}`. A long look at files or at the settings comes without what
 //! it found, and `"left": n` beside it says how many bytes that is, for a look at that row. An agent that it does not name is read from its creation on, and so
 //! is each new one. With `"last": m` those that work begin at most m rows before their end and those that rest at their end, but main always gives its last
-//! rows. Then `{"open": [entries]}` with the row of each open call comes first. `{"to": agent, "before": row, "most": m}` is answered once, by `{"older":
-//! [entries], "agent": agent}`, the last m rows before that one, or fewer when they are long.
+//! rows. Then `{"open": [entries]}` with the row of each open call comes first.
 //!
 //! A window begins with `{"window": true, "view": agent, "most": m}`. It gets no past row but by one line, after all that follows here: `{"past": [entries],
 //! "view": agent, "before": cursor, "rows": {agent: row}}`, the last m rows of what this view shows, the oldest first, at most 1 MB. Each new row of each agent
 //! comes after it as an entry. The view of an agent shows its rows, those that a copy took over too, but not what a kit looked up for itself. That of main
 //! shows beside its own what each other agent and people say, in the order of time. `{"view": agent, "before": cursor, "most": m}` is answered once, by such a
-//! line with the rows before that one. The cursor is null at the beginning of the past, and one of null asks for the end of it. A window that comes back names
-//! its rows in `entries`, with `"last": 0` so that an agent that it does not name begins at its end. `rows` holds them for each agent: the last one that this
-//! connection was sent, or that stood before it began.
+//! line with the rows before that one. The cursor is null at the beginning of the past, and one of null asks for the end of it. An agent that a cursor leaves out
+//! gives nothing, so `{"view": a, "before": {a: 9007199254740992}, "most": 1}` gives the last row that the agent `a` shows, also when it is the first one.
+//! A window that comes back names its rows in `entries`, with `"last": 0` so that an agent that it does not name begins at its end. `rows` holds them for
+//! each agent: the last one that this connection was sent, or that stood before it began.
 //!
 //! Who reads entries also gets what no row holds:
 //! - `{"waits": {agent: {ask: [names]}}}` says what each open ask of an agent waits for, at each change.
@@ -233,13 +233,12 @@ pub enum What<'a> {
   Nothing,
   /// To be taken for the guest of this name. Nobody has looked yet whether he may come.
   Login(String),
-  /// The last rows of the agent before this one, and how many at most.
-  Older(i64, i64),
   /// A part of the past of a view.
   View {
     /// The agent that he looks at. That of the first agent shows also what all others and people say.
     of: Cow<'a, str>,
-    /// The first row that he has of each agent, as the part after this one named them, or nothing for the end of the past.
+    /// The first row that he has of each agent, as the part after this one named them, or nothing for the end of the past. An
+    /// agent that it leaves out gives none.
     before: Option<BTreeMap<String, i64>>,
     /// How many rows at most.
     most: usize,

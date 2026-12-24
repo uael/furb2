@@ -78,4 +78,5 @@ A newer build takes the place of the daemon by `exec`. The process keeps its chi
 |---|---|---|
 | Who takes the end of a child that the program before started | `job::reap`, the first thing that a daemon does. It takes what is dead already, lists what lives, and one thread waits for each | 88. The id in the claim, asked while the lock is held (65): it misses a supervisor that ends between the two, and the looks of kits. A supervisor that forks twice, so that nobody is its parent (60): it needs `unsafe`, and hides from `ps` what the daemon runs |
 
+- A signal waits until its process leaves the system, so one that is in `fork` bears a child after its STOP, and after a whole look that found nobody new: in 8 of 60 rounds at a load of 260 one ran on. So all stay halted until 20 looks in a row, 0.4 s, find nobody new (92): 100 of 100 at a load of 220. To find each child of the dead by the number of the parent that bore it, `PROC_PIDUNIQIDENTIFIERINFO`, and to end that again (40), took 45 lines and still missed 3 of 45.
 - `waitpid(None, ..)` of rustix asks for the process group of the caller alone, and each supervisor leads its own. `wait` asks for any child.

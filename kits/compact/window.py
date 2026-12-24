@@ -4,7 +4,7 @@ def thousands(n): return f"{n / 1000:.1f}k" if n < 10_000 else f"{n / 1000:.0f}k
 @on("line")
 def _(said):
   """A past that was cut with no question, by the agent itself or since the model took no more of it."""
-  for f in [said["entry"]] if "entry" in said else said.get("past") or said.get("older") or ():
+  for f in [said["entry"]] if "entry" in said else said.get("past") or ():
     match f["said"]:
       case ["forget", by, _, text] if by or text[:12] == "The request ":
         if not (by or "").startswith("command"): put("note", f["at"], f"{f['agent']}.{f['row']}", f["agent"], text="The context was too long for the model. Only its newest part was kept." if text[:12] == "The request " else "Compacted the context", style="dim")

@@ -160,7 +160,7 @@ class Room:
         self.known.set()
       case {"kept": key} | {"refused": key} if key in self.given: self.given[key].done() or self.given[key].set_result(line.get("why", ""))
       case {"kept": key}: self.store.sent(key)
-      case {"older": _} if self.proof and not self.proof.done(): self.proof.set_result(True)
+      case {"past": _} if self.proof and not self.proof.done(): self.proof.set_result(True)
 
   def answering(self):
     """Whether the answer to his last words is still to come. A model that a limit holds up keeps nothing else from him for long."""
@@ -224,7 +224,7 @@ class Room:
     if not self.out:
       return False
     self.proof = asyncio.get_running_loop().create_future()
-    self.put(before=0, most=0)
+    self.put(view="main", before={}, most=1)
     try:
       return await asyncio.wait_for(self.proof, 3)
     except TimeoutError:

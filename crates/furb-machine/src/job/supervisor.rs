@@ -1,6 +1,6 @@
 //! The supervisor: the whole life of the process that runs one command and writes down how it ended.
 
-use crate::{files::{replace, room}, held, job::{End, How, Spec, folder::{BORN, GROUP, PEAK, SUPERVISOR, left, open}, processes::{Kin, Leader, Weight}}};
+use crate::{files::{replace, room, there}, held, job::{End, How, Spec, folder::{BORN, GROUP, PEAK, SUPERVISOR, left, open}, processes::{Kin, Leader, Weight}}};
 use compio::{process::{Child, Command}, runtime::{JoinHandle, spawn_blocking}, time::{sleep, timeout}};
 use futures_util::{FutureExt as _, select_biased};
 use rustix::{io::{Errno, FdFlags, fcntl_setfd}, process::{Signal, kill_process_group, setsid}};
@@ -228,10 +228,7 @@ fn spawned(folder: &Path, spec: &Spec, out: &File, claim: File) -> io::Result<Ch
   let mut command = Command::new(program);
   command.args(words).current_dir(&spec.cwd).envs(spec.env.iter().map(|(k, v)| (k, v))).process_group(0);
   let said = if spec.apart { open(folder, "err")? } else { out.try_clone()? };
-  let given = match File::open(folder.join("stdin")) {
-    Err(why) if why.kind() == io::ErrorKind::NotFound => process::Stdio::null(),
-    given => given?.into(),
-  };
+  let given = there(File::open(folder.join("stdin")))?.map_or_else(process::Stdio::null, Into::into);
   let Ok(_) = command.stdin(given);
   let Ok(_) = command.stdout(out.try_clone()?);
   let Ok(_) = command.stderr(said);

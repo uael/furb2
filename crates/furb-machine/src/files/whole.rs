@@ -142,10 +142,12 @@ fn moved(from: &Path, to: &Path) -> io::Result<bool> {
 
 fn swapped(one: &Path, other: &Path) -> Result<(), Errno> { renameat_with(CWD, one, CWD, other, RenameFlags::EXCHANGE) }
 
-/// Removes a file, when it stands there.
-fn cleared(path: &Path) -> io::Result<()> {
-  fs::remove_file(path).or_else(|why| if why.kind() == io::ErrorKind::NotFound { Ok(()) } else { Err(why) })
+pub(crate) fn there<T>(got: io::Result<T>) -> io::Result<Option<T>> {
+  got.map(Some).or_else(|why| if why.kind() == io::ErrorKind::NotFound { Ok(None) } else { Err(why) })
 }
+
+/// Removes a file, when it stands there.
+fn cleared(path: &Path) -> io::Result<()> { there(fs::remove_file(path)).map(drop) }
 
 pub(crate) fn copy(mut from: &fs::File, to: &Path) -> io::Result<()> {
   #[cfg(target_vendor = "apple")]
@@ -179,10 +181,10 @@ fn turn(path: &Path) -> io::Result<fs::File> {
 
 /// The digest of a file, or nothing where none stands. What is no file with a text, such as a folder or a pipe, is a fault.
 fn held(path: &Path) -> io::Result<Option<String>> {
-  match fs::symlink_metadata(path) {
-    Err(why) if why.kind() == io::ErrorKind::NotFound => Ok(None),
-    Ok(one) if !one.is_file() => Err(io::Error::other("it is no file with a text")),
-    one => one.and_then(|_| fs::read(path)).map(|text| Some(digest(&text))),
+  match there(fs::symlink_metadata(path))? {
+    None => Ok(None),
+    Some(one) if !one.is_file() => Err(io::Error::other("it is no file with a text")),
+    Some(_) => fs::read(path).map(|text| Some(digest(&text))),
   }
 }
 
@@ -225,14 +227,10 @@ pub(crate) fn digest(text: &[u8]) -> String {
 pub(crate) fn sync(paths: &[PathBuf]) -> io::Result<()> {
   let mut last = None;
   for path in paths {
-    match fs::File::open(path) {
-      Ok(file) => {
-        // On macOS this only gives the file to the drive. A full sync of the last one then has the drive write all that it was given.
-        fsync(&file)?;
-        last = Some(file);
-      }
-      Err(why) if why.kind() == io::ErrorKind::NotFound => {}
-      Err(why) => return Err(why),
+    if let Some(file) = there(fs::File::open(path))? {
+      // On macOS this only gives the file to the drive. A full sync of the last one then has the drive write all that it was given.
+      fsync(&file)?;
+      last = Some(file);
     }
   }
   last.map_or(Ok(()), |file| file.sync_all())

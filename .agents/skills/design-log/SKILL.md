@@ -26,10 +26,10 @@ One transcript for each agent simplifies more than any other choice: the core is
 | How a word reaches another agent | As the line of a client, whose name is the agent, with the key of the call, inside the daemon: 88. The call stays open in the log of the sender until the receipt or the answer. A start says it again, and a known key gives the same receipt | `furb ask` through `bash`: 80. A judge gave it 90, since it takes each door out of the core. It costs a process for each open ask, of 1.5 to 3.7 MB, and the key does the same work in both |
 | Where `ask(to=)` and `say(to=)` stand | In the engine, since `to` is an address, as `@people` is: 85 | The kit says both verbs again: 75. Two forms of one verb |
 | How a fork is made | The WAL goes into the file, then the file is cloned: 90. When a reader holds that up, `vacuum into` makes the copy | Always `vacuum into`: 60. It writes the whole past again |
-| A log from before | It is refused with what to do, and stays as it is: 80 | A step that cuts one file into many: 60. It is used once, and no session of a person rests on it yet [inferred] |
+| A log of another version | It is refused by its number with what to do, and stays as it is: 90. Nobody writes code for older logs | A step that brings it up: 40. It is used once, and stays in the code for ever |
 | What `agents()` lists | Those that live, and those that have ended when asked: 85 | All, with a mark: 60. The list of a long session grows for ever in the turns of who reads it |
 
-The file carries the version of its tables (93). It refuses a log of a newer furb, and one from before each agent had a file of its own, and each stays as it is. A log between the two is brought up in the transaction that opens it (`tables.rs` of `furb-log`). Refused: to look at each start which column is missing (45), since an older furb then writes into a log that it does
+The file carries the version of its tables (93). A furb refuses a log of any other one, which stays as it is (`tables.rs` of `furb-log`). Refused: to look at each start which column is missing (45), since an older furb then writes into a log that it does
 not understand.
 
 furb writes over no file that it did not make, and deletes none that it cannot read.

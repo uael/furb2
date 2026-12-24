@@ -3,11 +3,11 @@
 use crate::{Fault, Result};
 use furb_config::near;
 use furb_log::kind;
-use furb_machine::files::{Outcome, replace};
+use furb_machine::files::{Outcome, replace, there};
 use furb_protocol::{May, person};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{collections::{BTreeMap, VecDeque}, fs::{self, File}, io::{self, ErrorKind}, mem, path::{Path, PathBuf}, process::Command, time::{Duration, UNIX_EPOCH}};
+use std::{collections::{BTreeMap, VecDeque}, fs::{self, File}, io, mem, path::{Path, PathBuf}, process::Command, time::{Duration, UNIX_EPOCH}};
 
 /// How long a person whose last window closed still counts as here, in seconds: a link that comes back at once is no news.
 const GRACE: f64 = 10.0;
@@ -80,10 +80,9 @@ pub(crate) struct People {
 impl People {
   /// The people of a session as its file names them.
   pub(crate) fn new(path: PathBuf, owner: String, home: &Path, now: f64) -> Result<Self> {
-    let mut book: Book = match fs::read(&path) {
-      Ok(text) => serde_json::from_slice(&text).map_err(|why| Fault(format!("{}: {why}. It says who may do what here, so furb does not go on without it. Mend it, or move it away to begin with nobody but you", path.display())))?,
-      Err(why) if why.kind() == ErrorKind::NotFound => Book::default(),
-      Err(why) => return Err(Fault::at(&path)(why)),
+    let mut book: Book = match there(fs::read(&path)).map_err(Fault::at(&path))? {
+      Some(text) => serde_json::from_slice(&text).map_err(|why| Fault(format!("{}: {why}. It says who may do what here, so furb does not go on without it. Mend it, or move it away to begin with nobody but you", path.display())))?,
+      None => Book::default(),
     };
     let marked = fs::metadata(&path).and_then(|file| file.modified()).ok().and_then(|at| at.duration_since(UNIX_EPOCH).ok()).map_or(0.0, |at| at.as_secs_f64());
     for one in book.people.values_mut() {

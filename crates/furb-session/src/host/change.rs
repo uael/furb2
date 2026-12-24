@@ -6,11 +6,11 @@ use crate::{Fault, Result, build, call, session::Session, trial, work::{Made, Ta
 use furb_agent::{Interpreter, Stopped};
 use furb_config::{Config, KERNEL, Known, Source, Stamp, Texts, brought, event, stamp};
 use furb_log::{Event, Step};
-use furb_machine::{files::{self, Outcome, digest}, job::Spec};
+use furb_machine::{files::{self, Outcome, digest, there}, job::Spec};
 use furb_protocol::MAIN;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, fs, io::ErrorKind, mem, path::{Path, PathBuf}, rc::Rc, sync::Arc};
+use std::{collections::BTreeMap, fs, mem, path::{Path, PathBuf}, rc::Rc, sync::Arc};
 
 /// So many seconds at most a text is tried on the past of an agent.
 const TRIAL: f64 = 900.0;
@@ -124,11 +124,9 @@ impl Running {
   /// What runs in this folder. One in which nothing lived yet runs what the files hold.
   pub(super) fn new(folder: &Path, config: &Config, lived: bool) -> Result<Self> {
     let file = folder.join("texts.json");
-    let held = match fs::read(&file) {
-      Ok(text) if lived => serde_json::from_slice(&text)?,
-      Ok(_) => BTreeMap::new(),
-      Err(why) if why.kind() == ErrorKind::NotFound => BTreeMap::new(),
-      Err(why) => return Err(Fault::at(&file)(why)),
+    let held = match there(fs::read(&file)).map_err(Fault::at(&file))? {
+      Some(text) if lived => serde_json::from_slice(&text)?,
+      _ => BTreeMap::new(),
     };
     let mut one = Self { file, held, ..Self::default() };
     one.read(config)?;

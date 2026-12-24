@@ -770,15 +770,14 @@ def tables(s):
   now = change("pragma user_version")[0][0]
   law(now > 0, "the log has no version")
   s.end()
-  for version, says in (*((old, "Begin a new") for old in range(5)), (now + 1, "a newer furb")):
+  for version in (*range(now), now + 1):
     change(f"pragma user_version = {version}")
     asked = subprocess.run([FURB, "ask", "who"], cwd=s.work, env=s.env, capture_output=True, text=True, timeout=60)
-    law(asked.returncode and says in asked.stderr, "of a log of version", version, "furb says", asked)
+    law(asked.returncode and f"has the version {version}," in asked.stderr, "of a log of version", version, "furb says", asked)
     law(change("pragma user_version") == [(version,)], "a log of version", version, "has another version now")
-  for sql in "create table page(one integer)", "alter table life add column saved integer", "alter table life add column size integer", "pragma user_version = 5": change(sql)  # the first form with one agent
+  change(f"pragma user_version = {now}")
   s.begin_again()
   law(s.answer(s.ask("c", "answer(x)")) == 41, "after all of them", s.said("answer"))
-  law(change("pragma user_version") == [(now,)], "the log of version 5 has the version", change("pragma user_version"))
 
 @case
 def between(s):
@@ -1087,11 +1086,11 @@ def deaf(s):
   size = lambda: int(subprocess.run(["ps", "-o", "rss=", "-p", str(s.daemon.pid)], capture_output=True, text=True, check=True).stdout) / 1024
   was, link = size(), socket.socket(socket.AF_UNIX)
   link.connect(str(s.place / "socket")); link.settimeout(30)
-  link.sendall(b'{"before": 1000000000, "most": 4000}\n' * 80)
+  link.sendall(b'{"view": "main", "before": null, "most": 4000}\n' * 400)
   for n in range(5): s.send({"key": f"n{n}", "to": "main", "say": "still here"}); time.sleep(0.3)
   law(size() < was + 100, "the daemon takes", size(), "MB, and took", was)
-  got = 0
-  while got < 80: got += link.recv(1 << 20).count(b'{"older"')
+  came = (one for one in link.makefile("rb") if one.startswith(b'{"past"'))
+  for _ in range(400): next(came)
   link.close()
 
 @case

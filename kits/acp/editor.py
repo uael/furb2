@@ -214,7 +214,7 @@ class Session:
         with self.lock:
           self.stream = stream
           if self.rows: self.put({"entries": self.rows})
-          elif self.agent: self.put({"entries": {}}, {"to": self.agent, "before": 1 << 53, "most": 1})
+          elif self.agent: self.put({"entries": {}}, {"view": self.agent, "before": {self.agent: 1 << 53}, "most": 1})
           else:
             self.put({"entries": {}, "last": 0})
             # A main that begins knows no command yet, and one that never tells any refuses, which says why.
@@ -312,7 +312,7 @@ class Session:
       _, (_, refused) = self.unkept.pop(line["refused"])
       if not refused: raise Wrong(-32603, line["why"])
       refused(line["why"])
-    elif "older" in line: self.until = max([one["row"] for one in line["older"]], default=0)
+    elif "past" in line: self.until = max([one["row"] for one in line["past"]], default=0)
     elif line.get("seen") == "models": self.models = {one["name"]: one.get("efforts") or [] for one in line.get("models") or [] if one["ready"] and "*" not in one["name"]}
     elif "commands" in line:
       self.commands.update(line["commands"])
@@ -585,8 +585,8 @@ def listed(cwd):
     for line in lines(stream):
       if line.get("seen") == "all":
         ends = {one["name"]: None for one in line["agents"]}
-        stream.sendall("".join(json.dumps({"to": name, "before": 1 << 53, "most": 1}) + "\n" for name in ends).encode())
-      if "older" in line: ends[line["agent"]] = max([one["row"] for one in line["older"]], default=0)
+        stream.sendall("".join(json.dumps({"view": name, "before": {name: 1 << 53}, "most": 1}) + "\n" for name in ends).encode())
+      if "past" in line: ends[line["view"]] = max([one["row"] for one in line["past"]], default=0)
       if "entry" in line:
         one = line["entry"]
         rows[one["agent"]] = one["row"]

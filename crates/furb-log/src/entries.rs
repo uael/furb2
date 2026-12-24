@@ -32,21 +32,6 @@ pub(crate) fn entries(db: &Connection, (after, upto): (i64, i64), most: i64, Out
   Ok(last)
 }
 
-/// The rows before one, the newest first. Each is built only once it is taken.
-const OLDER: &str = concat!("select '{' || ?4 || entry from ", shown!(), " where row >= ?1 and row < ?2 order by row desc limit ?3");
-
-pub(crate) fn older(db: &Connection, (from, before): (i64, i64), most: i64, Out { also, to }: Out) -> Result<()> {
-  let mut ask = db.prepare_cached(OLDER)?;
-  let (mut rows, mut taken, mut long) = (ask.query(params![from, before, most, also])?, Vec::new(), 0);
-  while long < PART && let Some(row) = rows.next()? {
-    taken.push(row.get_ref(0)?.as_bytes().map_err(rusqlite::Error::from)?.to_vec());
-    long += taken.last().map_or(0, Vec::len);
-  }
-  taken.reverse();
-  to.append(&mut taken.join(&b','));
-  Ok(())
-}
-
 /// The rows that show something: not what a kit looked up for itself, with its end, nor what gives an agent its kits and tells its commands.
 const SHOWS: &str = "select row, at from log where row >= ?1 and row < ?2 and kind not in ('kit', 'commands')
   and not (kind in ('files', 'config') and (select said ->> '$[1]' from entry where entry.row = log.row) is null)
@@ -196,7 +181,7 @@ pub(crate) fn cost(db: &Connection) -> Result<String> {
 #[cfg(test)]
 mod tests {
   use crate::tables::{ENTRY, TABLES};
-  use super::{OLDER, Out, WORKS, older};
+  use super::WORKS;
   use rusqlite::{Connection, StatementStatus};
 
   /// What an agent works with is asked at each of its replies, so it must cost the same after ten answers as after ten thousand.
@@ -221,23 +206,4 @@ mod tests {
     assert_eq!(steps(10), steps(10_000));
   }
 
-  /// A client that asked for thousands of long rows held up the loop of its session while each was built, though only the last 4 MiB went to him.
-  #[test]
-  fn what_a_client_does_not_get_is_not_built() {
-    let steps = |rows: i64| {
-      let db = Connection::open_in_memory().unwrap();
-      db.execute_batch(TABLES).unwrap();
-      db.execute_batch(ENTRY).unwrap();
-      let long = "x".repeat(1 << 20);
-      for row in 1..=rows {
-        db.execute("insert into log(row, cause, at, kind, said) values(?1, 0, 0, 'message', json_array('message', ?2))", rusqlite::params![row, long]).unwrap();
-      }
-      let mut to = Vec::new();
-      older(&db, (1, rows + 1), 4000, Out { also: "", to: &mut to }).unwrap();
-      let said: Vec<serde_json::Value> = serde_json::from_slice(&[b"[", to.as_slice(), b"]"].concat()).unwrap();
-      assert_eq!(said.iter().map(|one| one["row"].as_i64().unwrap()).collect::<Vec<_>>(), (rows - 3..=rows).collect::<Vec<_>>());
-      db.prepare_cached(OLDER).unwrap().get_status(StatementStatus::VmStep)
-    };
-    assert_eq!(steps(8), steps(24));
-  }
 }

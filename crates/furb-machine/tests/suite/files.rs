@@ -228,17 +228,6 @@ fn a_look_at_many_files_has_a_bound() {
   assert_eq!(count("*", 10), Ok(17));
 }
 
-/// The form of a path before `furb://` ends with the one of now, and a write makes no file of that name.
-#[test]
-fn a_path_of_before_names_the_one_of_now() {
-  let folder = place("before");
-  for path in ["furb:one", "agent:main/3"] {
-    let now = path.replacen(':', "://", 1);
-    assert!(read(&places(&folder), path, ".").err().unwrap().contains(&now));
-    assert!(plan(folder.join("p"), path, String::new(), &Basis::Seen(None)).err().unwrap().contains(&now));
-  }
-}
-
 /// A folder that nobody may read looked like an empty one.
 #[test]
 fn a_folder_that_cannot_be_read_says_so() {

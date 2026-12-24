@@ -1,7 +1,7 @@
 //! What the system tells of processes and of its memory.
 
 use rustix::process::{Pid, Signal, getpgid, getpid, kill_process};
-use std::{fs::File, io, os::unix::fs::FileExt as _, path::Path};
+use std::{fs::File, io, os::unix::fs::FileExt as _, path::Path, thread, time::Duration};
 use system::{all, held, machine, process};
 
 /// A process as the system shows it while it lives. Its number goes to another one later, but never with the same birth.
@@ -62,8 +62,9 @@ pub(crate) fn end_holder(path: &Path) -> io::Result<bool> {
   Ok(true)
 }
 
-/// So many looks find all of a command that starts processes while it is halted.
-const HALTS: u8 = 20;
+/// So many looks at most find all of a command that starts processes while it is halted, and so many in a row that found nothing new end them.
+const HALTS: u8 = 200;
+const QUIET: u8 = 20;
 
 /// What a command holds at one look, each of its processes in the order of [`Kin`], and the memory of the machine.
 pub(crate) struct Weight {
@@ -107,6 +108,7 @@ impl Kin {
 
   /// Ends all of it when it holds more than `share` of the memory of the machine, or than a third of that while the machine is short of it.
   /// It gives what was too much, in words.
+  #[expect(clippy::disallowed_methods, reason = "the end of the leader would cut a future here, before what it left is ended")]
   pub(crate) fn bound(&mut self, leader: Leader, Weight { holds, sum, all, short }: &Weight, share: f64) -> Option<String> {
     let (sum, all, short) = (gb(*sum), *all, *short);
     let (part, why) = if short { (3.0, " while the machine is critically short of it") } else { (1.0, "") };
@@ -115,12 +117,16 @@ impl Kin {
       return None;
     }
     let largest = holds.iter().zip(&self.0).max_by_key(|(holds, _)| **holds).map(|(holds, one)| format!("{} with {:.1} GB", one.name, gb(*holds)))?;
-    // Each is halted first. So none starts another one after the last look, and none is gone that would tell whose child one is.
+    // Each is halted first, so none is gone that would tell whose child one is. One that is in `fork` halts only behind it, and on a busy machine
+    // its child came after a look that had found nobody new: so many looks in a row must find none.
+    let mut quiet = 0;
     for _ in 0..HALTS {
       self.signal(Signal::STOP);
-      if !self.look(leader) {
+      quiet = if self.look(leader) { 0 } else { quiet + 1 };
+      if quiet == QUIET {
         break;
       }
+      thread::sleep(Duration::from_millis(20));
     }
     let ended = self.signal(Signal::KILL);
     Some(format!(

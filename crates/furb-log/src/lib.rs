@@ -274,7 +274,7 @@ impl Log {
   /// stands, and the open then fails with the reason.
   pub fn stands(path: &Path) -> bool { spares::log_or_spare(path) }
 
-  /// Opens the log in this file. One that a newer furb changed is refused and stays as it is, and so is one of a furb that is too old. Where
+  /// Opens the log in this file. One of another version than this furb writes is refused and stays as it is. Where
   /// it is gone, its newest whole spare takes its place first.
   pub fn open(path: &Path) -> Result<Self> { tables::open(path) }
 
@@ -470,10 +470,6 @@ impl Log {
   /// Writes the rows after the first of `span` up to the second, at most `most` of them, in order, each as a line `{"entry": ...}`. It gives the last one, or the first of `span`
   /// when there is none. With 4 MiB in `to` it takes no more rows.
   pub fn entries(&self, span: (i64, i64), most: i64, out: Out) -> Result<i64> { entries::entries(&self.db, span, most, out) }
-
-  /// Writes the last `most` rows from the first of `span` to before the second, in order, with commas between. Of long rows it
-  /// takes fewer, about 4 MiB in sum and one at least.
-  pub fn older(&self, span: (i64, i64), most: i64, out: Out) -> Result<()> { entries::older(&self.db, span, most, out) }
 
   /// The rows from the first of `span` to before the second that show something, the newest first and at most `most`, each with its time. What a
   /// kit looked up for itself and what gives the agent its kits shows nothing. With `talk` it takes only what the agent and people said.

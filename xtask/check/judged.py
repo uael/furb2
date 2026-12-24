@@ -95,7 +95,7 @@ class Life:
         self.cut = not all_here
         self.first = got
       else:
-        mine = lambda said: said[:8] in (b'{"seen":', b'{"older"', b'{"past":') and ("look" not in line or json.loads(said).get("seen") == line["look"])
+        mine = lambda said: said[:8] in (b'{"seen":', b'{"past":') and ("look" not in line or json.loads(said).get("seen") == line["look"])
         self.held(lambda: got.extend([said for _, said in self.lines[at:] if mine(said)][:1]) or got, 5)
       self.told[name] = got
       return got
@@ -140,7 +140,6 @@ class Made:
       if "view" in line: return say(*first, page(line["view"], None))
       return say(*first, *({"entry": one} for name in self.agents for one in [r for r in self.rows if r["agent"] == name][-most:]))
     if "before" in line and "view" in line: return say(page(line["view"], line["before"]))
-    if "before" in line: return say({"older": [one for one in self.rows if one["agent"] == line["to"] and one["row"] < line["before"]][-most:], "agent": line["to"]})
     if "look" in line:  # each gets a value, as from a real session: a window asks anew at its next frame for what comes with none
       what = next(iter(one for one in line if one not in ("look", "to")))
       return say({"seen": line["look"], what: {"context": {"agent": line.get("to"), "system": [["engine", 60000]], "turns": [["bash", 90000], ["from reply", 90000]], "cut": False, "pasts": []},

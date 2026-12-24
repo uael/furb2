@@ -91,7 +91,7 @@ impl Job {
     match self {
       Self::Of(_, task) => match task {
         Task::Open(_) | Task::Step { .. } => true,
-        Task::Save { .. } | Task::Lay { .. } | Task::Job { .. } | Task::Apart { .. } | Task::Plan { .. } | Task::Spare(_) => false,
+        Task::Save { .. } | Task::Lay { .. } | Task::Job { .. } | Task::Apart { .. } | Task::Plan { .. } | Task::Spare(_) | Task::Clear(_) => false,
       },
       Self::Check(_) | Self::Sync { .. } => true,
       Self::Accept(_) | Self::Receive { .. } | Self::Send { .. } | Self::Look { .. } | Self::Begin { .. } | Self::First { .. } | Self::Show { .. } | Self::List { .. } | Self::Seek { .. } | Self::Clear(_) => false,
@@ -283,9 +283,6 @@ fn clear(folder: &Path) -> io::Result<()> {
 impl Host {
   pub(crate) fn new(folder: PathBuf, places: Places, shipped: Shipped, interpreter: Rc<Interpreter>) -> Result<Self> {
     fs::create_dir_all(shipped.home.join("snapshots")).map_err(Fault::at(&shipped.home))?;
-    if folder.join("log").exists() {
-      return Err(Fault(format!("{}: this session is from before each agent had a file of its own, so this furb cannot go on with it. Move that folder away to begin a new one, or start the furb that made it", folder.display())));
-    }
     let main = folder.join(MAIN).join("log");
     // A person finds his session again in any case, and its agent reads where the rest of its past stands.
     let lost = lost(&folder.join(MAIN));
@@ -332,10 +329,9 @@ impl Host {
   }
 
   /// The event with which an agent begins. It names the session and the home of furb when the texts of the agent name the folders of its kits from there: those of a copy do as
-  /// those of its source, and those of a new one unless the engine that runs is from before that.
+  /// those of its source, and those of a new one always.
   fn birth(&self, (name, model, given): (&str, &str, &Value), source: Option<&Session>) -> Result<String> {
-    let knows = || self.home.texts.get("").is_some_and(|engine| engine.contains("given=None, at="));
-    let at = source.map_or_else(|| Ok(knows().then(|| [self.folder.clone(), self.home.shipped.home.clone()])), |source| born_at(&source.log.life()?.first))?;
+    let at = source.map_or_else(|| Ok(Some([self.folder.clone(), self.home.shipped.home.clone()])), |source| born_at(&source.log.life()?.first))?;
     Ok(if let Some(at) = at { json!([BORN, name, model, given, at]) } else { json!([BORN, name, model, given]) }.to_string())
   }
 
@@ -374,6 +370,7 @@ impl Host {
         return Ok(());
       }
     }
+    self.agents.values_mut().try_for_each(Session::tries)?;
     self.texts()?;
     self.newer()
   }
@@ -625,13 +622,10 @@ impl Host {
     let (said, command, settles) = match what {
       What::Nothing if client != CALL => return Ok(()),
       What::Login(name) if let Some(one) = self.clients.get_mut(&client) => { one.login(&name, &self.people); return Ok(()); }
-      What::Older(before, most) if let Some(one) = self.clients.get_mut(&client) => return older(one, (&to, self.agents.get(&*to)), before, most),
       What::View { of, before, most } if let Some(one) = self.clients.get_mut(&client) => return view(one, &self.agents, &of, (before.as_ref(), most)),
-      What::Nothing | What::Login(_) | What::Older(..) | What::View { .. } => return self.put(client, &refused(&key, ONCE)),
+      What::Nothing | What::Login(_) | What::View { .. } => return self.put(client, &refused(&key, ONCE)),
       What::Look(look) => {
-        if let Some(one) = self.clients.get_mut(&client) {
-          one.looks += 1;
-        }
+        if let Some(one) = self.clients.get_mut(&client) { one.looks += 1; }
         self.jobs.push(Job::Look { client, key: key.into_owned(), places: Arc::clone(&self.home.places), config: Arc::clone(&self.home.config), look });
         return Ok(());
       }
@@ -1242,16 +1236,6 @@ fn changes(client: &mut Client, agents: &BTreeMap<String, Session>, config: &Con
     client.put(&json!({"config": config.said()}));
     client.config = read;
   }
-  Ok(())
-}
-
-/// Give a client what an agent did before a row. What stands before its creation is of its source.
-fn older(client: &mut Client, (to, session): (&str, Option<&Session>), before: i64, most: i64) -> Result<()> {
-  client.said.extend_from_slice(br#"{"older":["#);
-  if let Some((session, born)) = session.and_then(|session| Some((session, session.born?))) {
-    session.log.older((born, before), most, Out { also: &session.also, to: &mut client.said })?;
-  }
-  client.said.extend_from_slice(format!("],\"agent\":{}}}\n", json!(session.map_or(to, |session| &session.name))).as_bytes());
   Ok(())
 }
 

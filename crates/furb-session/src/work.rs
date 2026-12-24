@@ -1,5 +1,5 @@
 //! work: what an agent waits for or computes. Each piece is a future of the loop, and what blocks runs on another thread.
-use crate::{crash, disk::note, Fault, Result, build, call};
+use crate::{crash, disk::note, Fault, Result, build, call, look};
 use compio::runtime::spawn_blocking;
 use foldhash::quality::FixedState;
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
@@ -20,6 +20,8 @@ pub(crate) enum Task {
   Apart { call: String, work: Box<dyn FnOnce() -> Outcome<Got> + Send> },
   Plan { call: String, real: PathBuf, new: call::Write, basis: Basis, was: Option<(PathBuf, Option<String>, String, String)> },
   Spare(Spare),
+  /// The folders of jobs whose end the log holds leave the disk.
+  Clear(Vec<PathBuf>),
 }
 
 /// What a job is for, which says how its end is read.
@@ -42,6 +44,7 @@ pub(crate) enum Done {
   Planned { call: String, change: Change },
   /// A spare was read whole, with what is wrong in the log that it came from.
   Spared(Outcome<Option<Damage>>),
+  Cleared,
 }
 
 /// What a sandbox opens from: the memory beside its log over the snapshot that its texts gave, and the events since.
@@ -123,6 +126,10 @@ pub(crate) async fn run(task: Task) -> Done {
           fs::create_dir_all(&scratch).map_err(|why| format!("{}: {why}", scratch.display()))?;
           spec.env.push(("TMPDIR".to_owned(), scratch.display().to_string()));
         }
+        // The same ask would only meet it again, so the people are asked at once.
+        if work == Work::Reply && let Some(why) = look::lacks(&spec.program) {
+          return Err(why);
+        }
         spec.env.extend(build::path().map(|path| ("PATH".to_owned(), path)));
         let files: Vec<(&str, &[u8])> = files.iter().map(|(name, text)| (*name, text.as_slice())).collect();
         job::make(&folder, &spec, &files).map_err(|why| format!("{}: {why}", folder.display()))
@@ -130,6 +137,13 @@ pub(crate) async fn run(task: Task) -> Done {
       Done::Laid { call, got, work }
     }
     Task::Spare(spare) => Done::Spared(apart(move || Log::prove(&spare).map_err(|why| why.to_string())).await),
+    Task::Clear(old) => {
+      let stays = |folder: &PathBuf| job::clear(folder).err().map(|why| format!("{} stays until the next look: {why}", folder.display()));
+      if let Err(why) = apart(move || old.iter().filter_map(stays).reduce(|all, one| format!("{all}\n{one}")).map_or(Ok(()), Err)).await {
+        note(&why);
+      }
+      Done::Cleared
+    }
     Task::Job { call, folder, work } => Done::Ended { got: worked(folder, work).await, call },
     Task::Apart { call, work } => Done::Ended { call, got: apart(work).await },
     Task::Plan { call, real, new, basis, was } => {

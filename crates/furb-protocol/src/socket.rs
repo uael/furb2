@@ -106,7 +106,7 @@ impl<'a> Line<'a> {
       (.., Some(path)) => What::Look(Look::Bytes((may >= May::Command).then_some(path), self.known)),
       (_, _, Some(word), _) => What::Paths { word, folders: self.folders.unwrap_or_default(), outside: may >= May::Command },
       _ if self.models.is_some() => What::Look(Look::Models),
-      _ => return Err("this look asks for nothing that this furb knows: it takes past, view, before, files, paths, bytes, models, agents, people, context or kit".to_owned()),
+      _ => return Err("this look asks for nothing that this furb knows: it takes past, files, paths, bytes, models, agents, people, context or kit".to_owned()),
     })
   }
 }
@@ -238,10 +238,6 @@ impl Caller {
     }
     if let Some(Word(of)) = line.view.take() {
       return self.view(of, (line.before, line.most), line.window && !reads);
-    }
-    if let Some(before) = line.before {
-      let before = before.get().parse().map_err(|why| format!("before is the number of a row, or with a view what its last past gave: {why}"))?;
-      return Ok(What::Older(before, line.most.unwrap_or(400).clamp(0, 4000)));
     }
     if line.look.is_some() {
       return line.looks(may);

@@ -148,6 +148,9 @@ pub fn copy(from: &File, to: &Path) -> io::Result<()> { whole::copy(from, to) }
 /// passed over.
 pub fn sync(paths: &[PathBuf]) -> io::Result<()> { whole::sync(paths) }
 
+/// What came of a look at a path, or nothing where nothing stands. Each other fault stays one, so a disk that fails never looks like an empty place.
+pub fn there<T>(got: io::Result<T>) -> io::Result<Option<T>> { whole::there(got) }
+
 /// Gives a file the name `<name>.aside<n>` beside its place, one that nothing has, and says which. So nothing in it is lost.
 pub fn aside(path: &Path) -> io::Result<PathBuf> { whole::aside(path, path) }
 

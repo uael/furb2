@@ -1,7 +1,7 @@
 //! kept: each furb that opened a session well, whole in a folder of its own below the home. When a newer one does not work, a person goes back to one
 //! of these. It is a copy, since a landing or an install takes the folder of the one before away. A furb that is built in its repository is none of them.
 use crate::{Fault, Result, build};
-use furb_machine::{held, now};
+use furb_machine::{files::there, held, now};
 use std::{fs, io, path::{Path, PathBuf}, time::{Duration, SystemTime, UNIX_EPOCH}};
 
 const KEPT: &str = "furbs";
@@ -35,10 +35,7 @@ fn look(root: &Path) -> io::Result<(Vec<PathBuf>, String)> {
 
 /// The furbs that stand here, the newest first.
 fn all(at: &Path) -> io::Result<Vec<PathBuf>> {
-  let found = match fs::read_dir(at) {
-    Err(why) if why.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-    found => found?,
-  };
+  let Some(found) = there(fs::read_dir(at))? else { return Ok(Vec::new()) };
   let mut all = Vec::<(SystemTime, PathBuf)>::new();
   for one in found {
     let one = one?;

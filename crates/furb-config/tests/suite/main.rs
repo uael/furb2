@@ -46,5 +46,13 @@ fn a_kit_of_the_build_goes_only_when_it_alone_is_gone() {
   let without = gone.again(&none).again(&none);
   assert_eq!(stand(&without), [false, true]);
   assert!(!without.stale());
+  let line = "kits/a/kit.toml:0: it is gone, so the kit a is off. It comes back with this file";
+  assert!(without.told("").unwrap().contains(line), "a kit went off and nothing says so: {:?}", without.told(""));
+  assert!(without.again(&none).told("").unwrap().contains(line), "the look after it says no more that it is gone");
+  assert!(!Config::read(&shipped, &places, &none).told("").unwrap_or_default().contains(line), "a new start names a kit that it never had");
+  kit(&root, "a");
+  let back = without.again(&none);
+  assert_eq!(stand(&back), [true, true], "the kit is back");
+  assert!(!back.told("").unwrap_or_default().contains(line), "the kit is back, and the line says that it is gone");
   fs::remove_dir_all(&top).unwrap();
 }
