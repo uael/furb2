@@ -77,7 +77,9 @@ async def _rewrite(how, kind="wish"):
     _own[own] = new
     return got
 
-def _human(name): return name[:1] == "@" and name.split()[0] != "@furb"  # furb itself speaks to an agent under that name
+def _human(name):
+  """Whether a person said it: furb itself speaks to an agent as @furb, and a kit can bring words by the name of a person that he never said."""
+  return name[:1] == "@" and name.split()[0] != "@furb" and (name.partition(" about ")[2].split() or [""])[0] not in getattr(me, "unsaid", ())
 
 def _teller(t):
   """The person who said a part of the history, also by an ask, whose last line names who asks."""
