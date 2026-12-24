@@ -36,6 +36,7 @@ CASES = {
   'a heavy jpeg': (JPEG + bytes(600000), [], True, 'no program here makes it smaller', ('= 500000', '= 5000000')),
   'a part by ImageMagick': (png(3000, 1000), ['400x300+1400+0'], 'magick', r'^400x300, from 3000x1000\n', ("['-crop',", "['-chop',")),
   'a part by sips': (png(3000, 1000), ['400x300+1400+0'], 'sips', r'^400x300, from 3000x1000\n', ("['-c',", "['-Z',")),
+  'a part from the corner by sips': (png(200, 1000), ['150x100+0+0'], 'sips', r'^150x100, from 200x1000\n', ("(not down) * 0.001", "0")),
   'a wrong part': (png(40, 20), ['half'], True, 'crop takes WIDTHxHEIGHT', ('if crop and not', 'if not crop and not')),
   'gif': (GIF, [], True, r'^3x2\n\[image SAME\.gif\]\n$', ("'<HH', data[6:10]", "'>HH', data[6:10]")),
   'jpeg': (JPEG, [], True, r'^30x20\n\[image SAME\.jpeg\]\n$', ("return 'jpeg', wide, high", "return 'jpeg', high, wide")),
@@ -101,6 +102,7 @@ SENT = {
   'a path of the machine of the session': (png(40, 20), False, {'data': '', 'given': 'IMAGE'}, ('from', r"/an image's\.x$"), ('look.py', 'image = see.made(os.path.expanduser(given), None, whole)', "image = b''")),
   'a jpeg has a png beside it': (png(700, 500, True), False, {}, ('path', r'\.jpeg\.png$'), ('paste.py', "if see.light(first) else shown(path, found)", "if see.light(first) else b''")),
   'the clipboard': (png(40, 20), True, {}, ('path', r'NAME\.jpeg\.png$'), ('paste.py', "given = bool(path)", 'given = True')),
+  'the clipboard changed since the paste': (png(40, 20), True, {'anew': 'words'}, ('path', r'NAME\.jpeg\.png$'), ('paste.py', "see.keep(name + '.raw', data)", 'pass')),
   'another image at a name that stands': (png(40, 20), False, {'again': base64.b64encode(png(41, 20)).decode()}, ('path', r'NAME\.jpeg\.png$'), ('look.py', 'not lost and os.path.exists(kept)', 'False')),
   'none came': (png(40, 20), False, {'lost': 'his clipboard held words'}, ('why', '^his clipboard held words$'), ('look.py', "see.keep(said['name'] + '.why', why.encode())", 'pass')),
   'a name that is no digest': (png(40, 20), False, {'name': '../x'}, ('why', 'no name of an image'), ('look.py', "not re.match(r'[0-9a-f]{64}$', str(said.get('name')))", 'False')),
@@ -130,7 +132,11 @@ def sent(folder, case, fault=()):
   os.chmod(os.path.join(folder, 'bin', tool[0]), 0o755)
   env = dict(os.environ, XDG_STATE_HOME=os.path.join(folder, 'state'), PATH=os.path.join(folder, 'bin') + ':' + os.environ['PATH'], CLIP=image, WAYLAND_DISPLAY='x')
   run = lambda program, *words, said='': subprocess.run([sys.executable, '-B', os.path.join(folder, program)] + list(words), input=said.encode(), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60, env=env)
-  got = run('paste.py', *[image] * (not clip))
+  got = run('paste.py', *[image] * (not clip) + ['', NAME] * ('anew' in changed))
+  if 'anew' in changed:  # his window ended before the image was sent, and he copied something else since
+    with open(image, 'wb') as file:
+      file.write(changed['anew'].encode())
+    got = run('paste.py', '', NAME)
   try:
     lines = [json.loads(one) for one in got.stdout.decode().splitlines()]
     line, first = lines[-1], lines[0].get('first', '')

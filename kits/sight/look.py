@@ -5,7 +5,7 @@ It gets what paste.py made, or the path alone of one that does not stand where t
 names the image and can be here before it. NAME.jpeg is what a model gets, of whatever kind, and NAME.jpeg.png beside it is what a terminal draws. What stands there already
 stays, so nobody puts another image into a message that was sent. When none comes, NAME.why says why, for the agent that waits for it.
 """
-import base64, hashlib, json, os, re, sys
+import base64, contextlib, hashlib, json, os, re, sys
 import paste, see
 
 
@@ -27,7 +27,9 @@ def main(name='', data='', shown='', whole='', given='', lost='', **more):
     raise ValueError('it is no image that a model takes')
   see.keep(name + '.jpeg.png', small if small and see.known(small) else image)
   see.keep(name + '.jpeg', image)
-  same = bool(given)
+  with contextlib.suppress(FileNotFoundError):
+    os.remove(os.path.join(see.FOLDER, name + '.raw'))
+  same = bool(given) and not given.endswith(name + '.raw')
   if not given and path and os.path.isfile(path):  # the file itself is here too, so who reads the message can work with it
     with open(path, 'rb') as file:
       same = hashlib.sha256(file.read()).hexdigest() == whole

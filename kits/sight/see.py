@@ -44,7 +44,8 @@ def tools(path, crop, edge, quality, made):
   """The commands that can make an image of a path, each a list of commands that follow each other."""
   wide, high, right, down = crop or (0, 0, 0, 0)
   if shutil.which('sips'):  # first, since a person waits for it: it takes a third of the time of ImageMagick
-    cut = ['-c', str(high), str(wide), '--cropOffset', str(down), str(right)] if crop else ['-Z', str(edge)]
+    # An offset of 0 0 cuts the middle: sips takes both at 0 for none given. One row to the right stands for it, since a part of a pixel is rounded away.
+    cut = ['-c', str(high), str(wide), '--cropOffset', str(down), str(right or (not down) * 0.001)] if crop else ['-Z', str(edge)]
     kind = ['-s', 'format', 'png'] if made.endswith('png') else ['-s', 'format', 'jpeg', '-s', 'formatOptions', str(quality)]
     yield [['sips'] + kind + cut + [path, '--out', made]] + [['sips', '-Z', str(edge), made]] * (bool(crop) and max(crop[:2]) > edge)
   for name in 'magick', 'convert':

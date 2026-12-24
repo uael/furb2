@@ -64,7 +64,7 @@ def begin(n):
     its.line = line
     goes(n)
   its = runs[n] = types.SimpleNamespace(line=None, at=0.0, program=None)
-  its.program = Program("paste.py", heard, *[own.those[n]["given"]] * bool(own.those[n]["given"]))
+  its.program = Program("paste.py", heard, own.those[n]["given"], own.those[n]["name"])
 
 def goes(n):
   """Send it to where the session runs, and again when the link was lost on the way."""

@@ -32,7 +32,7 @@ def waits(texts, Walk):
   says("hello"); first = open_("reply")
   if not first or open_("bash"): return f"a message with no image waits: {w.open}"
   w.give(first[0], ["say('yes')", 100])
-  for out, told in ([0, ""], 0), ([0, "his window closed\n"], 1), ([1, "his window closed twice\n"], 2):
+  for out, told in ([0, ""], 0), ([0, "no his window closed\n"], 1), ([1, "his window closed twice\n"], 2):
     says(f"see {image} here")
     if open_("reply") or len(open_("bash")) != 1: return f"the reply does not wait for the image: {w.open}"
     if "ab" * 32 not in w.open[open_("bash")[0]][2][0]: return "it waits for another image"
@@ -41,11 +41,28 @@ def waits(texts, Walk):
     if sum("his window closed" in t[1] for t in w.furb.history + w.furb.inbox) != told: return f"it is told wrong what came of the image: {w.furb.history[-3:]}"
     w.give(open_("reply")[0], ["say('yes')", 100])
 
-SCENES = {"an image is looked at": looks, "an image is named with @": named, "a message waits for its image": waits}
+def late(texts, Walk):
+  """The image is not there after half a minute, as from a window on a busy machine: the agent answers, never reads that it is lost, and wakes with it once it came."""
+  w = Walk(texts, ["sight"]); w.step("kit", "sight", texts["sight"], {"folder": "/kits/sight"})
+  open_ = lambda kind: [n for n, a in w.open.items() if a[0] == kind]
+  read_ = lambda: "\n".join(t[1] for t in w.furb.history + w.furb.inbox)
+  name = "ab" * 32
+  w.step("message", "@ada", "", "", f"see ![image-1.png](~/.local/state/furb/images/{name}.jpeg.png) here")
+  w.give(open_("bash")[0], [0, f"late {name}\n"])
+  if "is not there" in read_() or "still on its way" not in read_(): return f"a late image is told wrong: {w.furb.history[-3:]}"
+  if not open_("reply") or not open_("bash"): return f"the reply waits on, or nobody waits for the image: {w.open}"
+  w.give(open_("reply")[0], ["say('I wait for it')", 100])
+  w.give(open_("bash")[0], [0, ""]); w.give(open_("bash")[0], [0, "/state/furb/images"])
+  if f"![image](/state/furb/images/{name}.jpeg.png)" not in read_(): return f"the image that came late stands in no turn: {w.furb.inbox}"
+  if not open_("reply"): return "the agent does not wake with the image"
+
+SCENES = {"an image comes late": late, "an image is looked at": looks, "an image is named with @": named, "a message waits for its image": waits}
 PLANTS = [
+  ("a late image is told as lost", "still on its way from his window. It is not lost, so say no such thing", "is not there"),
+  ("nobody wakes the agent with it", '  asks["room"].unread = True\n', ""),
   ("the sign @ goes into the path", 'WORDS = {"view_image": {"path": "file"}}', "WORDS = {}"),
   ("the reply does not wait for the image", "a.before_reply = True", "pass"),
-  ("an image that never came is not told", "if lost: to_inbox", "if not lost: to_inbox"),
+  ("an image that never came is not told", 'if row[:3] == "no "]: to_inbox(', 'if row[:3] == "no "]: (lambda *_: 0)('),
   ("the image stands in no turn", ", show=span())", ")"),
   ("a path can say a command", "{_shlex.quote(path)}", "{path}"),
   ("the image is named by its command", "Text(path, made(got))", "Text('', made(got))"),
@@ -69,7 +86,7 @@ def drops(w):
   drop(shot); w.until("image-1.png ▣.image-2.png"); w.type("\x7f\x7f"); w.until(r"image-1.png *\n")
   drop(w.base / "bad.png"); w.until("no image: "); w.until("bad.png"); w.type("\x7f" * (len(str(w.base / "bad.png")) + 1))
   w.type(" and say its color\r"); w.until("it came as 1 image between look at this and and say its color"); w.until("Message main")
-  phone, go, bin_ = w.base / "phone.png", w.base / "go", w.base / "bin"; phone.write_bytes(drawn(1179, 2556)); (w.base / "light.png").write_bytes(drawn(720, 1560)); bin_.mkdir()
+  phone, go, bin_ = w.base / "phone.png", w.base / "go", w.base / "bin"; phone.write_bytes(drawn(1179, 2556)); (w.base / "light.png").write_bytes(drawn(720, 1560)); bin_.mkdir(exist_ok=True)
   for name in "sips", "magick", "convert":
     (bin_ / name).write_text(f'#!/bin/sh\nfor last; do :; done\nuntil [ -e "{go}" ]; do sleep 0.05; done\ncp "{w.base}/light.png" "$last"\n'); (bin_ / name).chmod(0o755)
   w.kill(); w.env, w.size, w.raw, w.terminal = {**w.env, "PATH": f"{bin_}:{os.environ['PATH']}"}, (100, 44), b"", "kitty(0.41.1)"; w.open(); w.until("to main +script")

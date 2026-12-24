@@ -6,7 +6,7 @@
 |---|---|---|
 | How an image stands in his message | `![name](<state>/furb/images/<64 hex>.jpeg.png)` at its place between his words, which the programs of claude, openai and codex send as an image right behind it | 88. A row of its own (60): "make this one like that one" loses which is which. A line `[image <digest>.png]`, as `view_image()` prints (60): the window then needs a second form |
 | The name there | The path of the file, when the same file stands on the machine of the session too, else its name: the agent can then move or crop it. The window shows the last part of it | 84. `image-1.png` alone (50): "put this into docs" then fails |
-| When he sends it | At once, whatever is still under way. The window gives the name before the image exists, and the reply of the agent waits until it stands there, 30 s at most, or until `<name>.why` says why none comes | 88. The window keeps his message until the image is there (60): what he says next goes before it, and a window that he closes takes his words along. `enter` waits (0): he pressed it and nothing left |
+| When he sends it | At once, whatever is still under way. The window gives the name before the image exists, and the reply of the agent waits until it stands there, 30 s at most, or until `<name>.why` says why none comes. Then the agent answers without it, knows that it still comes, and wakes with it within half an hour | 88. The window keeps his message until the image is there (60): what he says next goes before it, and a window that he closes takes his words along. `enter` waits (0): he pressed it and nothing left |
 | When he sees it | From the first line of `paste.py`: a PNG as it is, and for another kind a small one, before anything is made light | 90. Once it is light (20): 1.4 s on a busy machine |
 | Who names the kind | The bytes, as the programs that ask a model read them, since the name is older than the image | 85. Always a real jpeg (55): the letters of a screenshot get soft |
 | How it stands in his draft | As the chip of `crates/furb-window/widgets/chips.py`, to which this kit gives the kept file in place of the dropped one, and small above the input where the terminal can draw | 86. A chip of this kit (40): two forms for one thing |
@@ -16,6 +16,8 @@
 | How it goes to the session | `do("send", {"look": name, ..})` and not `look()`, whose key holds all of `said` | 90 |
 | On for each agent | Yes, since a person pastes with no word before. What a model reads at its start is one line | 84. Off (30): the window then takes no image |
 
+- `paste.py` keeps what the clipboard held at the paste as `<name>.raw`, before it makes anything light. A window that begins it anew takes that and no other clipboard, and on the machine of the session the agent makes it light itself after 10 s. On 24 December a picture came 211 s after its message, taken from the clipboard of a later paste, and the agent told that it was lost.
+- `sips --cropOffset 0 0` cuts the middle, since it takes 0 0 for none given.
 - The pattern `IMAGE` stands in the programs of claude, openai and codex alike, since each runs alone: change all three together.
 - `sips` goes before ImageMagick: at a load of 50 it took 0.2 to 0.7 s for a picture of a phone, and `magick` 0.7 to 1.05 s. Each start of `osascript` costs 0.1 to 0.6 s, so one asks for all that the clipboard holds.
 - A program that ends with no word, as when the kits of a session change, begins again three times before the picture becomes its path.

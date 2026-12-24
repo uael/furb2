@@ -3,7 +3,7 @@
 
 The first line holds what a terminal can draw at once, so nobody waits to see it. The last one holds the image light enough for each model, as see.py
 makes it. The session can run on another machine, so the bytes go through the window, and look.py keeps them there. A clipboard that holds words
-alone gives those words. Usage: paste.py [PATH]
+alone gives those words. Usage: paste.py [PATH] [NAME], where NAME is the one that the window gave the image
 """
 import base64, hashlib, json, os, shutil, subprocess, sys, tempfile
 from urllib.parse import unquote, urlparse
@@ -73,8 +73,11 @@ def shown(path, found):
   return b''
 
 
-def main(path=''):
+def main(path='', name=''):
+  raw = os.path.join(see.FOLDER, name + '.raw')  # what the clipboard held at the paste, for a window that begins it anew: by then the clipboard holds something else
   with tempfile.TemporaryDirectory() as folder:
+    if not path and name and os.path.exists(raw):
+      path = raw
     given = bool(path)
     if not given:
       path, words = (mac if sys.platform == 'darwin' else linux)(folder)
@@ -86,13 +89,15 @@ def main(path=''):
     path = os.path.expanduser(path)
     with open(path, 'rb') as file:
       data = file.read()
+    if name and not given:
+      see.keep(name + '.raw', data)
     found, coded = see.known(data), lambda image: base64.b64encode(image).decode()
     first = data if found and found[0] == 'png' and len(data) <= RAW else shown(path, found)
     if first:
       yield {'first': coded(first)}
     image = see.made(path, None, data)
     small = b'' if see.known(image)[0] == 'png' else first if see.light(first) else shown(path, found)
-    yield {'data': coded(image), 'shown': coded(small), 'from': '' if path.startswith(folder) else path, 'whole': hashlib.sha256(data).hexdigest()}
+    yield {'data': coded(image), 'shown': coded(small), 'from': '' if path.startswith(folder) or path == raw else path, 'whole': hashlib.sha256(data).hexdigest()}
 
 
 if __name__ == '__main__':
