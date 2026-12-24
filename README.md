@@ -120,9 +120,9 @@ BENCH_BOUND=20 cargo xtask compare play 1 furb,pi,claude --tasks ten \
 curl -fsSL https://github.com/uael/furb2/releases/latest/download/install.sh | sh
 ```
 
-It runs on a Mac with Apple silicon and on Linux, on x86_64 and arm64. It needs `python3`, 3.9 or newer, and no extra Python packages. A Mac gets that with `xcode-select --install`.
+It runs on a Mac with Apple silicon and on Linux, on x86_64 and arm64. Where the machine has no `python3` of 3.9 or newer, the installer brings one that only furb uses, another 24 to 32 MB to download.
 
-[The script](xtask/install.sh) downloads one archive of about 20 MB, compares its SHA-256, and unpacks 54 MB into `~/.local/share/furb`. It puts a link at `~/.local/bin/furb`, and one marked line into the startup file of your shell when that folder is not in your `PATH` yet. It needs no `sudo`.
+[The script](xtask/install.sh) downloads one archive of about 20 MB, compares its SHA-256, and unpacks about 60 MB into `~/.local/share/furb`. It puts a link at `~/.local/bin/furb`, and one marked line into the startup file of your shell when that folder is not in your `PATH` yet. It needs no `sudo`.
 
 - **Update:** run the same line again. It lists what is new, and open sessions change to the new version by themselves.
 - **What keeps running:** one process for each session that you opened, so its work continues after you close the window. At rest it takes 10 to 40 MB of memory. `furb sessions` lists them, and `furb stop` in a folder ends all work there.

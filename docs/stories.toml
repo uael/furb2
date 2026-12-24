@@ -500,7 +500,7 @@ lines = [
   { says = "The film of the first page shows a finished window at the full sharpness of the screen, and stands well on a light and on a dark page.", at = "docs" },
   { says = "What was measured stands there as charts that can be read on a light and a dark page and on a phone, and each number in them comes from the recorded runs.", run = "pages", at = "docs" },
   { says = "Each setting, command and link that a page names exists in the furb of now.", run = "pages", at = "docs" },
-  { says = "On a machine with no python3 his first message is answered, or the installer says before it what is missing and how he gets it.", at = "xtask/dist.py" },
+  { says = "On a machine with no python3 his first message is answered, or the installer says before it what is missing and how he gets it.", run = "installer + installs", at = "xtask/dist.py" },
 ]
 
 [[story]]
