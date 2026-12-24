@@ -365,7 +365,7 @@ lines = [
   { says = "However the window ends, by a key, a fault or a signal, the shell after it gets each key, the pointer and the screen as they were before.", at = "crates/furb-window" },
   { says = "The largest session also opens with no saved memory, by a play of its whole log, and the window shows from the first second that it plays and how far it is.", at = "crates/furb-session" },
   { says = "A key reloads the window at once with the draft kept, and the palette shows that key beside the command.", at = "crates/furb-window/widgets" },
-  { says = "The window calls a session ended only once nothing of it runs and no link to it can come back.", at = "crates/furb-window/widgets" },
+  { says = "The window calls a session ended only once nothing of it runs and no link to it can come back.", run = "breaks:outlived + window:elsewhere", at = "crates/furb-window/widgets" },
 ]
 
 [[story]]
