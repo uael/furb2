@@ -1,4 +1,4 @@
-"""apart.py: the core names no kit, and no two kits keep a thing of their own under one name of `me`. It exits 1 on a hit.
+"""apart.py: the core names no kit, and no two kits keep a thing of their own under one name of `me`, nor two files of the window one name of a press. It exits 1 on a hit.
 It names no second agent either: one log is one agent, and a kit alone knows several.
 
 What an agent runs, the instructions, the kernel and the orders hold no name of a kit in any form, and call no verb that a kit binds and the file does not bind itself. In Rust and in the
@@ -49,7 +49,21 @@ def twice(texts):
     for name in keeps(text): held.setdefault(name, []).append(kit)
   return [f"me.{name} is set by {' and '.join(those)}" for name, those in sorted(held.items()) if len(those) > 1 and SHARED.get(name) != ' and '.join(those)]
 
+def pressed(texts):
+  """The names of a press that two files of the window take. The first of them that hears one ends it, so the other one stands dead with no word of it."""
+  held = {}
+  for file, text in texts.items():
+    for d in ast.walk(ast.parse(text)):
+      if not isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)): continue
+      doors = [one for one in d.decorator_list if isinstance(one, ast.Call) and isinstance(one.func, ast.Name)]
+      taken = [a.value for one in doors if one.func.id == "click" for a in one.args if isinstance(a, ast.Constant)]
+      if any(one.func.id == "key" and [a.value for a in one.args if isinstance(a, ast.Constant)] == ["click"] for one in doors):  # it hears each press, and compares the name of one with its own
+        taken += [c.comparators[0].value for c in ast.walk(d) if isinstance(c, ast.Compare) and isinstance(c.comparators[0], ast.Constant) and isinstance(c.comparators[0].value, str)]
+      for name in {*taken}: held.setdefault(name, set()).add(file)
+  return [f"a press on {name!r} is taken by {' and '.join(sorted(files))}" for name, files in sorted(held.items()) if len(files) > 1]
+
 texts = {p.parent.name: p.read_text() for p in agents}
+views = {str(p.relative_to(root)): p.read_text() for p in [*window, *sorted((root / "kits").glob("*/window.py"))]}
 names = [k for k in kits if k != OURS]
 # A second agent, as the engine or the log would name it. The table `life` of a log has one row, for the agent whose log it is.
 SECOND = {
@@ -87,8 +101,9 @@ found = [*(hit for p in words for hit in hits([p], named(binds(p)))), *hits(rust
 missed = [plant for plant in [*names, f"kits/{OURS}"] + [f"{v}()" for v in verbs] if not named().search(f"  x = {plant}")]
 missed += [plant for plant in [f'"{k}"' for k in names + [v for v in open_ if v not in FIELDS]] + [f"kits.{k}.on" for k in kits] if not valued.search(f"  x = {plant};")]
 missed += [plant for plant in foreign + [form.format(v) for v in others for form in ("{}", "/{} now", "x = {}()")] + [f"kits.{k}.on" for k in kits] if not offered.search(plant)]
-clashes = twice(texts)
+clashes = twice(texts) + pressed(views)
 missed += ["two kits that set one name of me"] * (twice({"one": "me.word = 1", "two": "me.other, me.word = 2, 3"}) != ["me.word is set by one and two"])
+missed += ["two files that take one press"] * (len(pressed({"one": '@click("aside")\ndef _(_): pass', "two": '@key("click")\ndef _(name):\n  if name != "aside": return False'})) != 1)
 holds = 0
 for where, (form, plants) in SECOND.items():
   files = sorted(root.glob(where))

@@ -200,6 +200,17 @@ def _weighs():
   if "by" in me.given: to_inbox("compact", told)
   else: say(told, "@people")
 
+@on("done", "set")
+async def _sized(*_):
+  """Another model can read more or less. Its kit says how much before it answers, so the limit is right from its first reply on."""
+  was, me.sized = getattr(me, "sized", me.model), me.model
+  if was == me.model: return
+  me.window, name, all_ = None, me.model, await talk("", look="", models=True)
+  if name != me.model or me.window: return  # it answered meanwhile, and that is newer
+  one = next((one for one in all_ if name == one["name"] or name.startswith(one["name"] + "/")), {})
+  me.window = max((n for n in (one.get("has") or {}).values() if n), default=None)
+  if _due(_most()): await compact()
+
 @on("done", "stop")
 async def _grown(id, value=None, error=None):
   """Past the limit of the model that answers you choose at once. An agent at rest chooses before its cache ends, since its next request writes all of it again."""

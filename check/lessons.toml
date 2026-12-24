@@ -310,6 +310,8 @@ held = [
   { law = "No file quotes what the owner said.", never = '''[Hh]is words: ["“«]|\b([Tt]he owner|[Tt]he person|[Hh]e)( (said|says|asked|wrote|judged)\b[^".|]{0,30})?[:,] ["“«]|«''', in = [".agents", "AGENTS.md", "text", "crates", "kits", "window", "xtask"], sample = 'What a landing waits for. Its build alone, 95. The owner: "do it"' },
   { law = "Knowledge stands in the memory file, a skill or a text for models, and in no other Markdown.", case = "check/lessons.py strays" },
   { law = "No two kits keep a thing of their own under one name of `me`.", case = "check/apart.py", once = "One kit put None where another one kept a list of names, so no agent with both could make its past shorter, and a counter took experts off the list." },
+  { law = "No two files of the window take a press of one name.", case = "check/apart.py", once = "A draft that waits took the name of the line for what was set aside, so a press on that line opened nothing, and its scene was red under another name." },
+  { law = "The window knows a question of a kit by its words as they are now.", case = "kits/learn/check.py", once = "The words that it sought came from a skill, and a project with another skill read the raw question in place of a row." },
 ]
 
 [[mistake]]

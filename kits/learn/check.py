@@ -1,4 +1,5 @@
 """What the past taught is asked while it is whole, once for each compaction, and no fault there keeps the past from shrinking. What cost the most is asked after each stretch of work, and never of an agent that did none."""
+import pathlib, re
 PLANTS = [
   ("the skill that says how is not brought", "  if brings: await own.skill(name)\n", ""),
   ("the skill that says how stays after the question", "    if brings and name in own._on(): own._let_go(name)", "    if False: own._let_go(name)"),
@@ -33,6 +34,8 @@ def before(texts, Walk):
     w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('x')", 400_000, {"window": 1_000_000, "keeps": 300}])
     w.give(next(n for n, a in w.open.items() if a[0] == "bash"), [0, "x"])
     if [answer_type for _, answer_type in asked()] != ["list[str]"]: return f"at the limit there is asked {asked()}"
+    known = re.search(r're\.match\(r"(.+?)", said\)', pathlib.Path("kits/learn/window.py").read_text())[1]
+    if not re.match(known, said := next(a[2][2] for a in w.open.values() if a[0] == "ask")): return f"the window does not know its own question, so it stands there as any other: {said[:80]}"
     if ends: w.give(asked()[0][0], *ends)
     else: w.copy(); w.say(""); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["pass", 400_000, {"window": 1_000_000, "keeps": 300}])
     want = "{'keep': list[str], 'know': str}" if ends else "list[str]"

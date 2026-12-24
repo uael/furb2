@@ -25,6 +25,7 @@ PLANTS = [
   ("a past of 200,000 tokens shrinks", 'min(settings["limit"], SHARE', 'min(settings["limit"] - 60_000, SHARE'),
   ("a past goes on to 300,000 tokens", 'min(settings["limit"], SHARE', 'min(settings["limit"] + 60_000, SHARE'),
   ("what stays word for word passes the bound of a start", ', SURE * settings["start"] - _fixed()))', ", 1e9))"),
+  ("the limit of the model before holds for the next one", "me.window = max((n", "max((n"),
   ("the parts of a past stand on another scale than its size", "share = me.used /", "share = 1 or me.used /"),
   ("a start is filled up to its bound by sizes that are only estimated", "SURE = 0.94", "SURE = 1"),
   ("skills that pass the bound of a start stay on", "_lighten(shorten(text, 40000))", "shorten(text, 40000)"),
@@ -335,7 +336,20 @@ def fault(texts, Walk):
   if asked != ["{'keep': list[str], 'know': str}"]: return f"after a fault of another kit there is asked {asked}"
   if not any("KeyError" in text for _, text in w.furb.history + w.furb.inbox): return "the fault is told to nobody"
 
-SCENES = {"one question at a time": once, "a past of a large model": large_model, "a reply from before a compaction": later, "nothing else while a past shrinks": alone, "an agent keeps a def": kept, "people say much": speaks, "a person says one long thing": long, "two compactions at once": twice, "a start that is too large": large, "a past is cut while it is asked": cuts, "what is kept has a bound": fits, "an owner with many skills": heavy, "what stays passes the bound of a start": begins, "the kit comes late": late, "another kit fails": fault, "an agent forgets": bound, "an agent rests": rests, "a choice that was stopped": stopped, "a smaller model": small, "a person says what must stay": says}
+def another(texts, Walk):
+  """A past of 130,000 tokens fits a model of a million. Another model that reads 200,000 is taken: the past is compacted before that one answers."""
+  w = Walk(texts, ["compact"]); w.step("ask", "ask9", "int", "work", [])
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('x')", 130_000, {"window": 1_000_000, "keeps": 300}])
+  asked = lambda: [n for n, a in w.open.items() if a[0] == "ask"]
+  if asked(): return "at 130,000 of a million tokens it is compacted"
+  w.step("set", "model", "small/high")
+  looks = [n for n, a in w.open.items() if "models" in str(a)]
+  if len(looks) != 1: return f"how much the new model reads is asked by {looks} of {w.open}"
+  w.give(looks[0], [{"name": "large", "has": {"large-1": 1_000_000}}, {"name": "small", "has": {"small-1": 200_000}}])
+  if not asked(): return "the limit is still that of the model before"
+  w.step("set", "model", "small/low")
+
+SCENES = {"another model is taken": another, "one question at a time": once, "a past of a large model": large_model, "a reply from before a compaction": later, "nothing else while a past shrinks": alone, "an agent keeps a def": kept, "people say much": speaks, "a person says one long thing": long, "two compactions at once": twice, "a start that is too large": large, "a past is cut while it is asked": cuts, "what is kept has a bound": fits, "an owner with many skills": heavy, "what stays passes the bound of a start": begins, "the kit comes late": late, "another kit fails": fault, "an agent forgets": bound, "an agent rests": rests, "a choice that was stopped": stopped, "a smaller model": small, "a person says what must stay": says}
 
 def shortens(w):
   """A choice of what stays is one row and no talk. A press shows what it still knows, also in the next window, and a word that is sought in it opens it."""
