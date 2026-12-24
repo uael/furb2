@@ -118,5 +118,21 @@ pub(crate) fn parts(config: &Config, instructions: &str, texts: &Texts) -> Vec<(
   let kits = texts.kits.iter().filter(|(name, ..)| config.runs(name)).map(|(name, code, _)| (name.as_str(), code.as_str()));
   let codes = [("furb", texts.engine.as_str())].into_iter().chain(kits);
   let read = |code: &str| code.split_once(REST).map_or(code, |(read, _)| read).to_owned();
-  [("instructions".to_owned(), instructions.to_owned())].into_iter().chain(codes.map(|(name, code)| (name.to_owned(), format!("\n# {name}\n\n{}\n", read(code))))).collect()
+  [("instructions".to_owned(), instructions.to_owned())].into_iter().chain(codes.map(|(name, code)| (name.to_owned(), format!("{}{}\n", head(name), read(code))))).collect()
+}
+
+/// What stands before the code of the engine or of a kit.
+fn head(name: &str) -> String { format!("\n# {name}\n\n") }
+
+pub(crate) fn cut<'a>(config: &Config, system: &'a str) -> Vec<(String, &'a str)> {
+  let find = |name: &str, from: usize| Some((from + system.get(from..)?.find(&head(name))?, name.to_owned()));
+  let mut heads = vec![(0, "instructions".to_owned())];
+  if let Some(engine) = find("furb", 0) {
+    let kits = config.0.kits.iter().filter_map(|kit| find(&kit.name, engine.0));
+    heads.extend(kits);
+    heads.push(engine);
+    heads.sort_by_key(|(at, _)| *at);
+  }
+  let ends: Vec<usize> = heads.iter().skip(1).map(|(at, _)| *at).chain([system.len()]).collect();
+  heads.into_iter().zip(ends).map(|((at, name), end)| (name, system.get(at..end).unwrap_or_default())).collect()
 }

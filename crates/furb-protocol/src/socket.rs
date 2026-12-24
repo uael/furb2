@@ -35,7 +35,7 @@ struct Line<'a> {
   upto: Option<i64>,
   agents: Option<IgnoredAny>,
   people: Option<IgnoredAny>,
-  context: Option<IgnoredAny>,
+  context: Option<Value>,
   begin: Option<Begin>,
   end: Option<End>,
   most: Option<i64>,
@@ -92,7 +92,7 @@ impl<'a> Line<'a> {
     match (self.past, self.files, self.paths, self.bytes) {
       _ if self.agents.is_some() => What::Agents,
       _ if self.people.is_some() => What::People,
-      _ if self.context.is_some() => What::Context,
+      _ if let Some(part) = self.context => What::Context(part.as_str().map(str::to_owned)),
       _ if let Some(kit) = self.kit => What::Show(kit, self.said),
       (Some(row), ..) => What::Past(row, self.upto),
       (_, Some(patterns), ..) => What::Look(Look::Files(if may < May::Command { Vec::new() } else { patterns }, most)),

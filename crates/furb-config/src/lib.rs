@@ -257,6 +257,10 @@ impl Config {
   /// stands in its turns, so taking one leaves the start of each request as it was.
   /// It comes in its parts, each with its name: the instructions, the engine as furb, and each kit.
   pub fn parts(&self, instructions: &str, texts: &Texts) -> Vec<(String, String)> { shipped::parts(self, instructions, texts) }
+
+  /// The parts of a whole text that a model was sent, as [`parts`](Self::parts) names them. The code of a kit that is gone since then counts to
+  /// the part before it.
+  pub fn cut<'a>(&self, system: &'a str) -> Vec<(String, &'a str)> { shipped::cut(self, system) }
 }
 
 impl Texts {

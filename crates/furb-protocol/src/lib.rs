@@ -41,7 +41,10 @@
 //! `{"look": k, "bytes": path, "known": sha}` gives a file of any kind, up to 4 MiB, as `{"seen": k, "bytes": {"sha": s, "data": base64}}`. There is no
 //! `data` when `known` is the SHA-256 that it has, and `{"why": text}` alone says why there is nothing to see.
 //! `{"look": k, "to": agent, "context": true}` gives what its model reads, in bytes, as `{"agent": a, "system": [[name, size]], "turns": [[name,
-//! size]], "cut": c}`: what stands before its turns, its turns by their names, and whether it let go of a part of them since its last reply.
+//! size]], "cut": c, "pasts": [[row, at, used]]}`: what stands before its turns, its turns by their names, and whether it let go of a part of them
+//! since its last reply. `pasts` has each time that it did so, the oldest first, with the tokens that its last reply before had read: `"past": 0`
+//! with `"upto": row - 1` gives the past that it cut there. With a name of `system` in the place of true, it gives that part as it was
+//! last sent, as `{"seen": k, "part": text}`.
 //! `{"look": k, "kit": name, "said": value}` starts the file `look.py` of that kit in the folder of the session with the value as JSON on its
 //! stdin, and gives the JSON that it prints as `{"seen": k, "kit": value}`. It has 10 seconds and 1 MB, then its process group ends.
 //! A session that ends meanwhile stops no program, so it bounds its own time too. Who asks for the same while it runs gets the same answer.
@@ -241,8 +244,8 @@ pub enum What<'a> {
   Agents,
   /// Who takes part.
   People,
-  /// How much of what the model of the agent reads is what.
-  Context,
+  /// How much of what the model of the agent reads is what, or the text of this part before its turns.
+  Context(Option<String>),
   /// With 0 all that the model of the agent read and wrote, and with the number of a row the longest text in that row.
   /// A second row is the one up to which that past counts, so what the agent let go of since then stands there too.
   Past(i64, Option<i64>),

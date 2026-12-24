@@ -439,9 +439,9 @@ impl Host {
         let all = self.agents.values().map(Session::about).collect::<Result<Vec<_>>>()?;
         return self.put(client, &json!({"seen": key, "agents": all}).to_string());
       }
-      What::Context => {
-        let context = self.agents.get(&*to).map(Session::context).transpose()?;
-        return self.put(client, &context.map_or_else(|| refused(&key, &none(&to)), |context| json!({"seen": key, "context": context}).to_string()));
+      What::Context(part) => {
+        let line = self.agents.get(&*to).map_or_else(|| Ok(refused(&key, &none(&to))), |session| context(session, &key, part.as_deref()))?;
+        return self.put(client, &line);
       }
       What::People => return self.put(client, &json!({"seen": key, "people": self.people.all()}).to_string()),
       What::Past(row, upto) => {
@@ -877,6 +877,14 @@ fn older(client: &mut Client, (to, session): (&str, Option<&Session>), before: i
   }
   client.said.extend_from_slice(format!("],\"agent\":{}}}\n", json!(to)).as_bytes());
   Ok(())
+}
+
+/// How much of what the model of an agent reads is what, or the text of one part before its turns.
+fn context(session: &Session, key: &str, part: Option<&str>) -> Result<String> {
+  Ok(match part {
+    None => json!({"seen": key, "context": session.context()?}).to_string(),
+    Some(name) => session.part(name)?.map_or_else(|why| refused(key, &why), |text| json!({"seen": key, "part": text}).to_string()),
+  })
 }
 
 /// Give a client the end of the past of a view, before the rows that he has. Each agent gives the last of its rows, so one number for each says

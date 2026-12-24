@@ -81,6 +81,30 @@ pub(crate) fn since(db: &Connection) -> Result<Vec<(i64, String)>> {
   Ok(told)
 }
 
+/// Each time that the agent let go of its past, on the line that it goes on from.
+pub(crate) fn cuts(db: &Connection) -> Result<Vec<(i64, f64, i64)>> {
+  let mut ask = db.prepare_cached("select row, at from log where row between ? and ? and undone is null and kind = 'forget' and cause > 0 order by row desc")?;
+  // The request counts, and not its end: a reply lets go of its past while the model still writes it.
+  let mut read = db.prepare_cached("select cast(json_extract(done.said, '$[2][1]') as integer) from log as call join entry as done on done.key = 'done reply' || call.row
+    where call.row between ? and ? and call.kind = 'reply' and call.cause > 0 and json_type(done.said, '$[2][1]') = 'integer' order by call.row desc limit 1")?;
+  let (parts, mut cuts) = (line(db, None)?, Vec::new());
+  for (newer, part) in parts.iter().enumerate() {
+    for one in ask.query_map(*part, |r| Ok((r.get(0)?, r.get(1)?)))? {
+      let (row, at): (i64, f64) = one?;
+      let mut used = None;
+      for (from, upto) in parts.iter().skip(newer) {
+        used = read.query_row([*from, row.min(*upto)], |r| r.get(0)).optional()?;
+        if used.is_some() {
+          break;
+        }
+      }
+      cuts.push((row, at, used.unwrap_or(0)));
+    }
+  }
+  cuts.reverse();
+  Ok(cuts)
+}
+
 /// The last list of commands that the agent told. An older furb kept other words too, and they count for nothing.
 pub(crate) fn commands(db: &Connection) -> Result<Option<Value>> {
   let said: Option<String> = db.query_row("select said -> '$[2]' from entry where kind = 'commands' and cause > 0 and json_type(said, '$[2]') = 'array' order by row desc limit 1", [], |r| r.get(0)).optional()?;

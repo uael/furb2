@@ -1326,11 +1326,26 @@ impl Session {
     Ok(Task::Plan { call, real, new, basis, was })
   }
 
-  /// What its model reads, in bytes: each part that stands before its turns, then its turns by their names without the number at the end, and
-  /// whether it let go of a part of them since its last reply.
-  pub(crate) fn context(&self) -> Result<Value> {
+  /// What stands before the turns of its model, in parts: as it was last sent, or as the next request sends it once the agent let its past go.
+  fn system(&self) -> Result<Vec<(String, String)>> {
     let home = &self.home;
+    if let Some(sent) = self.log.system()? {
+      return Ok(home.config.cut(&sent).into_iter().map(|(name, text)| (name, text.to_owned())).collect());
+    }
     let texts = self.life.as_ref().map_or_else(|| Cow::Owned(home.all(&self.model())), |life| Cow::Borrowed(&life.texts));
+    Ok(home.config.parts(&home.instructions, &texts))
+  }
+
+  /// One of these parts, by its name.
+  pub(crate) fn part(&self, name: &str) -> Result<Outcome<String>> {
+    let parts = self.system()?;
+    let known = || parts.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>().join(", ");
+    Ok(parts.iter().find(|(one, _)| one == name).map(|(_, text)| text.clone()).ok_or_else(|| format!("nothing named {name} stands before the turns of {}. There are {}", self.name, known())))
+  }
+
+  /// What its model reads, in bytes: each part that stands before its turns, then its turns by their names without the number at the end, and
+  /// whether it let go of a part of them since its last reply. Then each time that it did so before.
+  pub(crate) fn context(&self) -> Result<Value> {
     let sent = self.log.sent(None)?;
     let part = |turn: &RawValue| (serde_json::from_str::<(String, IgnoredAny)>(turn.get()).map_or_default(|(name, _)| name), turn.get().len());
     let (mut parts, mut cut) = (sent.iter().map(|turn| part(turn)).collect::<Vec<_>>(), false);
@@ -1348,8 +1363,8 @@ impl Session {
         None => turns.push((name, *size)),
       }
     }
-    let system: Vec<_> = home.config.parts(&home.instructions, &texts).into_iter().map(|(name, text)| (name, text.len())).collect();
-    Ok(json!({"agent": &*self.name, "system": system, "turns": turns, "cut": cut}))
+    let system: Vec<_> = self.system()?.into_iter().map(|(name, text)| (name, text.len())).collect();
+    Ok(json!({"agent": &*self.name, "system": system, "turns": turns, "cut": cut, "pasts": self.log.cuts()?}))
   }
 
   /// The folder of what a call runs.

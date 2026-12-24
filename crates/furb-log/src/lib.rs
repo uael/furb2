@@ -559,6 +559,12 @@ impl Log {
     entries::since(&self.db)
   }
 
+  /// Each time that the agent let go of its past, the oldest first: the row, its time, and how many tokens its last reply before that had read,
+  /// or 0 when none told it. What it left when it went back is not among them. [`Log::sent`] before such a row gives the past that it cut.
+  pub fn cuts(&self) -> Result<Vec<(i64, f64, i64)>> {
+    entries::cuts(&self.db)
+  }
+
   /// What can be called in the agent as a command: the list that it last gave.
   pub fn commands(&self) -> Result<Option<Value>> {
     entries::commands(&self.db)
