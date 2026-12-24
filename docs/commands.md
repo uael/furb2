@@ -36,6 +36,7 @@ Type `/` and a few letters, or press Ctrl+P and search. An agent can do each of 
 | `/invite` | Invite a guest | invite |
 | `/issues` | Take work from the issues | git |
 | `/later` | Put a question off | choose |
+| `/login` | Sign in to a provider of models, or see where you are signed in |  |
 | `/mcp` | List MCP servers and sign in | mcp |
 | `/members` | Say who takes part, who is here, since when each other one is gone, and what each may do |  |
 | `/models` | List the models | agents |
