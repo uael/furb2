@@ -80,7 +80,14 @@ def drops(w):
   w.rest(1.5); w.kill(); w.open(); w.until("to main +script"); assert "between name it" not in w.text(), w.text()  # a window that comes back takes it again
   go.touch(); w.until("it came as 1 image between name it and for me, 720 wide")
 
-WINDOWS = {"drops": ("""said = [t[1] for t in history if t[0][0] == "@"][-1] if any(t[0][0] == "@" for t in history) else ""
+def sees(w):
+  """He names an image by @ behind the command: the list of files opens there, and the agent has the image once in its next turn."""
+  (w.base / "room/shot.png").write_bytes(drawn(40, 20))
+  w.until("to main +script"); w.type("/see @sho"); w.until("shot[.]png"); w.type("\t"); w.until("/see @shot[.]png"); w.type("\r"); w.until("40x20")
+  w.type("look\r"); w.until("(?m)^ +I got 1 image[.]")
+
+WINDOWS = {"sees": ("""n = sum(t[1].count("[im" "age ") for t in history)
+say(f"I got {n} image" + "s" * (n != 1) + ".")""", sees), "drops": ("""said = [t[1] for t in history if t[0][0] == "@"][-1] if any(t[0][0] == "@" for t in history) else ""
 parts = re.split(r"!\\[[^\\]]*\\.png\\]\\(([^)]*/furb/images/[0-9a-f]{64}\\.jpeg)\\.png\\)", said)
 wide = (await bash(f"od -An -tu1 -j18 -N2 {parts[1]}")).split() if len(parts) > 1 else [0, 0]
 say(f"it came as {len(parts) // 2} image between {parts[0].strip()} and {parts[-1].strip()}, {int(wide[0]) * 256 + int(wide[1])} wide")""", drops, {"note.txt": "his home"})}
