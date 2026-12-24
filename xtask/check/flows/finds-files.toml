@@ -1,0 +1,9 @@
+goal = "The letters behind @ need not touch."
+model = "await bash(\"mkdir -p src; echo x > src/session_store.rs; echo x > .hidden.toml\")\nsay(\"The files are there.\")"
+steps = [
+  "keys=go<enter>",
+  "until=The files are there",
+  "type=see @sesst",
+  "wait=2",
+  "until=(?m)^\\W*(src/)?session_store\\.rs",
+]

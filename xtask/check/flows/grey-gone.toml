@@ -1,0 +1,11 @@
+goal = "The grey rest passes over a path that is gone."
+model = "said = [t for w, t in history if w[0] == \"@\"]\nawait bash(\"mkdir -p docs; echo x > docs/here.txt; rm -f docs/gone.txt\")\nsay(f\"Heard {len(said)}\")"
+steps = [
+  "keys=read docs/here.txt again<enter>",
+  "until=Heard 1",
+  "keys=read docs/gone.txt again<enter>",
+  "until=Heard 2",
+  "type=read docs/",
+  "until=→ takes it",
+  "until=(?m)┃ read docs/here\\.txt again +.*\\n.*┃.*\\n.*┃ +Prompt",
+]

@@ -1,0 +1,16 @@
+goal = "While he answers a question, ctrl+c first empties what he wrote there, and the question stays open."
+model = "got = await ask(str, \"What name shall it have?\", to=\"@people\")\nsay(f\"It is {got}.\")"
+steps = [
+  "keys=go<enter>",
+  "until=What name",
+  "keys=<tab>",
+  "until=answers main",
+  "type=wrong nam",
+  "until=wrong nam",
+  "keys=<ctrl+c>",
+  "gone=wrong nam|ctrl.c again",
+  "until=What name",
+  "type=right one",
+  "keys=<enter>",
+  "until=It is right one",
+]

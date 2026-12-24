@@ -1,0 +1,8 @@
+goal = "He drops a file with a blank in its name, and it is one thing."
+model = "said = [t for w, t in history if w[0] == \"@\"]\nsay(f\"Heard {len(said)}: {said[-1]}\")"
+steps = [
+  "paste=/tmp/furb-flow/my\\ notes.txt",
+  "wait=1",
+  "keys=<backspace><backspace>",
+  "gone=my. ?notes|/tmp/furb-flow",
+]

@@ -1,0 +1,14 @@
+goal = "With an empty input the key up goes through what he wrote, the newest first, also after a restart of the window."
+model = "said = [t for w, t in history if w[0] == \"@\"]\nsay(f\"Heard {len(said)}: {said[-1]}\")"
+steps = [
+  "keys=the first word<enter>",
+  "until=Heard 1",
+  "keys=the second word<enter>",
+  "until=Heard 2",
+  "restart=window",
+  "until=Heard 2",
+  "keys=<up>",
+  "until=┃ the second word(.*\\n)+.*1 of 2",
+  "keys=<up>",
+  "until=┃ the first word(.*\\n)+.*2 of 2",
+]

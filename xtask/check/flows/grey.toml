@@ -1,0 +1,14 @@
+goal = "A line that he sent comes back in grey as he begins it, and the key right takes it."
+model = "said = [t for w, t in history if w[0] == \"@\"]\nsay(f\"Heard {len(said)}: {said[-1]}\")"
+steps = [
+  "keys=paint the door in red<enter>",
+  "until=Heard 1: paint",
+  "keys=and wait<enter>",
+  "until=Heard 2",
+  "restart=window",
+  "until=Heard 2",
+  "type=paint th",
+  "until=→ takes it",
+  "keys=<right><enter>",
+  "until=Heard 3: paint the door in red",
+]

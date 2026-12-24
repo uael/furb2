@@ -1,0 +1,24 @@
+goal = "Python in the input has a history and grey rests of its own, apart from those of his messages."
+model = "said = [t for w, t in history if w[0] == \"@\"]\nsay(f\"Heard {len(said)}: {said[-1]}\")"
+steps = [
+  "keys=print the plan<enter>",
+  "until=Heard 1",
+  "press=\\bPython\\b",
+  "keys=print(6 * 7)<enter>",
+  "until=\\b42\\b",
+  "type=pri",
+  "until=→ takes it",
+  "until=(?m)┃ print\\(6 \\* 7\\) +.*\\n.*┃.*\\n.*┃ +Prompt",
+  "keys=<ctrl+u><up>",
+  "until=1 of 1",
+  "until=(?m)┃ print\\(6 \\* 7\\) +.*\\n.*┃.*\\n.*┃ +Prompt",
+  "keys=<down>",
+  "gone=1 of 1",
+  "press=\\bPrompt\\b",
+  "type=pri",
+  "until=→ takes it",
+  "until=(?m)┃ print the plan +.*\\n.*┃.*\\n.*┃ +Prompt",
+  "keys=<ctrl+u><up>",
+  "until=1 of 1",
+  "until=(?m)┃ print the plan +.*\\n.*┃.*\\n.*┃ +Prompt",
+]

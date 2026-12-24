@@ -1,0 +1,8 @@
+goal = "He drops a file with no ending or a folder, and it is one thing."
+model = "said = [t for w, t in history if w[0] == \"@\"]\nsay(f\"Heard {len(said)}: {said[-1]}\")"
+steps = [
+  "paste=/tmp/furb-flow/Makefile",
+  "wait=1",
+  "keys=<backspace><backspace>",
+  "gone=/tmp/furb-flow",
+]

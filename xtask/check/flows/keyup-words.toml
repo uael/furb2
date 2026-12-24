@@ -1,0 +1,20 @@
+goal = "With words in the input the key up goes through earlier messages that hold them, the newest first, and down leads back to the draft."
+model = "said = [t for w, t in history if w[0] == \"@\"]\nsay(f\"Heard {len(said)}: {said[-1]}\")"
+steps = [
+  "keys=a red door<enter>",
+  "until=Heard 1",
+  "keys=the blue sea<enter>",
+  "until=Heard 2",
+  "keys=paint the roof red<enter>",
+  "until=Heard 3",
+  "type=red",
+  "keys=<up>",
+  "until=(?m)┃ paint the roof red(.*\\n)+.*1 of 2",
+  "keys=<up>",
+  "until=(?m)┃ a red door(.*\\n)+.*2 of 2",
+  "keys=<up>",
+  "until=2 of 2",
+  "keys=<down><down>",
+  "until=(?m)┃ red +.*\\n.*┃.*\\n.*┃ +Prompt",
+  "gone=\\d of 2",
+]

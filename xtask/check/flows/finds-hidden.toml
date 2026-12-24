@@ -1,0 +1,9 @@
+goal = "A hidden file is found where no repository is."
+model = "await bash(\"mkdir -p src; echo x > src/session_store.rs; echo x > .hidden.toml\")\nsay(\"The files are there.\")"
+steps = [
+  "keys=go<enter>",
+  "until=The files are there",
+  "type=see @hidd",
+  "wait=2",
+  "until=(?m)^\\W*\\.hidden\\.toml",
+]

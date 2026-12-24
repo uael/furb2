@@ -1,0 +1,7 @@
+goal = "The name of a command elsewhere offers the one that does it here."
+model = "said = [t for w, t in history if w[0] == \"@\"]\nsay(f\"Heard {len(said)}: {said[-1]}\")"
+steps = [
+  "type=/usage",
+  "wait=1",
+  "until=/usage(.*\\n)*.*spen|spen(.*\\n)*.*/usage",
+]

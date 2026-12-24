@@ -1,0 +1,7 @@
+goal = "The words of each command complete, as the name of the agent to pause."
+model = "said = [t for w, t in history if w[0] == \"@\"]\nsay(f\"Heard {len(said)}: {said[-1]}\")"
+steps = [
+  "type=/pause ma",
+  "wait=1",
+  "until=main +\\S.*\\n(.*\\n)*.*┃ /pause ma",
+]

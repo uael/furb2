@@ -1,0 +1,7 @@
+goal = "An emoji completes by its name."
+model = "said = [t for w, t in history if w[0] == \"@\"]\nsay(f\"Heard {len(said)}: {said[-1]}\")"
+steps = [
+  "type=well done :rock",
+  "wait=1",
+  "until=🚀",
+]

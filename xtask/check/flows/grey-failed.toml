@@ -1,0 +1,11 @@
+goal = "The grey rest passes over a command that failed."
+model = "said = [t for w, t in history if w[0] == \"@\"]\nsay(f\"Heard {len(said)}: {said[-1]}\")"
+steps = [
+  "keys=/run 1+1<enter>",
+  "until=(?m)^\\W*2$|= ?2|\\b2\\b",
+  "keys=/run 1/0<enter>",
+  "until=(?i)division",
+  "type=/run 1",
+  "until=→ takes it",
+  "until=(?m)┃ /run 1\\+1 +.*\\n.*┃.*\\n.*┃ +Prompt",
+]
