@@ -24,7 +24,7 @@ A text and (text, style) show ~ for the home of the machine of the session, and 
 A fault of a widget shows as a line, and the widget below stands in for it. state(name) outlives a new version of the code and a restart."""
 import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json, re, sys, time, traceback, types
 
-me = types.SimpleNamespace(rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", fails="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, drew=None, hits=0, beside=False, words=[], opened="", anew=False, known=False, told=False, whole=False, began=0.0, pages=0, paged=False, wakes=False, held={}, shown={}, back=False, hands="")
+me = types.SimpleNamespace(leaves=0, left=None, rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", fails="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, drew=None, hits=0, beside=False, words=[], opened="", anew=False, known=False, told=False, whole=False, began=0.0, pages=0, paged=False, wakes=False, held={}, shown={}, back=False, hands="")
 out, made, brought, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
 loading = "furb"
 
@@ -215,7 +215,12 @@ def part(shown, head, body, wide=0):
   key = f"part {shown:d} {head}"
   open_ = state("folds").get(key, shown)
   row_ = text(*inline(head), lead=("▾ " if open_ else "▸ ", "faint"), cut=True, on=key)
-  return column(row_, box(markdown(body, wide), edge="none", left=2, inset=2)) if open_ else row_
+  if not open_: return row_
+  part.deep += 1
+  try: inner = markdown(body, wide) if part.deep < 9 else text(("nested too deep to show", "faint"))
+  finally: part.deep -= 1
+  return column(row_, box(inner, edge="none", left=2, inset=2))
+part.deep = 0
 @functools.lru_cache(400)  # each frame shows each text again, and nearly all of them stand as they stood
 def marked(said):
   made, lines = [], said.expandtabs(4).split("\n")
@@ -230,9 +235,10 @@ def marked(said):
       while lines and not lines[0].strip(): lines.pop(0)
       made.append(aired(text(*(python(code) if m[2] in ("py", "python", "") else changed(code) if m[2] == "diff" else [[code, ""]]), char=True), "quiet", edge="none", pad=2))
     elif m := re.match(r"\s*<details( open)?[^>]*>", line):
-      body = [line[m.end():]]
-      while lines and line.count("<details") > line.count("</details>"): body.append(lines.pop(0)); line += body[-1]
-      body, _, after = "\n".join(body).rpartition("</details>") if "</details>" in line else ("\n".join(body), "", "")
+      body, level = [line[m.end():]], line.count("<details") - line.count("</details>")
+      while lines and level > 0: body.append(lines.pop(0)); level += body[-1].count("<details") - body[-1].count("</details>")
+      whole = "\n".join(body)
+      body, _, after = whole.rpartition("</details>") if "</details>" in whole else (whole, "", "")
       if after.strip(): lines.insert(0, after)
       head = re.match(r"\s*<summary[^>]*>([\s\S]*?)(</summary>|$)", body)
       made.append(["part", bool(m[1]), short(re.sub(r"</?\w[^>]*>", "", head[1]) if head else "Details"), body[head.end() if head else 0:].strip("\n")])
@@ -997,8 +1003,9 @@ def receive(kind, *x):
   if me.acting and kind != "type": notices[:] = [n for n in notices if n[1] != "bad"]  # what failed is over with his next act, but for the letters that he types on
   match [kind, *x]:
     case ["open" | "woken", about, old, *others]: _opens(kind == "woken", about, old or {}, sum(others, []))
+    case ["left", had]: me.left = had
     case ["goes"]:  # a newer build or a new sandbox stands here in a moment
-      do("keep", {**kept, "held": {"view": view.agent, "size": [me.wide, me.height], "paper": me.paper, "parts": me.shown if me.whole else me.held}}, True)
+      leaves(); do("keep", kept, True)
     case ["size", wide, high]: me.room += high - me.height; me.wide, me.height, me.held = wide, high, {}
     case ["cell", size]: me.cell = size
     case ["laid", those, skip, rows, hits, *room]: me.skip, me.rows, me.hits, me.room = skip, rows, hits, *(room or [me.height - 6]); laid(those)
@@ -1053,7 +1060,7 @@ def _opens(woken, about, old, others):
   """A window begins. A new sandbox knows nothing. One that woke from the memory of the window before knows the session up to there and hears the rest as after a cut link, but this terminal and the programs beside it are new to it, and what a person chose or wrote since stands in old."""
   size, width = [me.wide, me.height], me.width
   me.__dict__.update(about, wide=about["width"], began=me.now, back=bool(old))
-  left = old.pop("held", None)
+  left = me.left
   for name, had in old.items():
     one = state(name)
     if woken: one.clear()
@@ -1083,6 +1090,10 @@ def laid(those):
   me.laid.update(those)
   for key, rows in those:
     if (at := me.at.get(key)) is not None: heights[at] = rows
+
+def leaves():
+  """The page in its parts, which the next window shows until the session has told it its own."""
+  do("parts", {"view": view.agent, "size": [me.wide, me.height], "paper": me.paper, "parts": me.shown if me.whole else me.held})
 
 def draw():
   me.frame, opens = {}, not me.whole and me.now - me.began < 1
@@ -1119,6 +1130,9 @@ def drawn():
     if asked and looks.told != asked[0]:
       looks.told = asked[0]
       if not me.focused: do("notify", f"furb in {me.folder.rstrip('/').split('/')[-1]}{f': {asked[1]}' if asked[1:] else f' asks: {said}'}")
+  if me.whole:
+    if not me.leaves: me.leaves = me.now + 4; again(4)
+    elif me.now >= me.leaves: me.leaves = 0; leaves()  # the next window begins on it, also after a kill
   if me.whole: emit("drawn", view.agent)  # what must outlive a kill is kept as it changes, since a kill says no word before it
   if me.whole: panels.those = [[d.__globals__["__name__"], d.__name__, getattr(d, "on", True)] for d in dialogs if lasts(d)]
   if me.dirty: me.dirty = False; do("keep", kept, False)

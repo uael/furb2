@@ -29,6 +29,13 @@ impl Stored {
     Self { path, kind, text: String::new(), due: f64::INFINITY, writes: None, refused: None }
   }
 
+  /// What the window before kept there, when it can be read.
+  pub(super) fn left(&self) -> Option<String> {
+    let kept = files::kept(&self.path, self.kind).ok()??;
+    let mut text = String::new();
+    BufReader::new(kept.file()).read_to_string(&mut text).ok().map(|_| text)
+  }
+
   /// Write it once its time came, beside the window, since a disk that is busy takes as long as some frames. With no end of the time it was tried
   /// before this returns. It says why the disk refuses it, once until the disk takes it again.
   #[expect(clippy::disallowed_methods, reason = "the next one, and the end of the window, wait for it")]

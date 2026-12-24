@@ -641,6 +641,14 @@ impl Painter {
     &self.out
   }
 
+  /// The text of the whole page as it stands, for a terminal that shows none of it.
+  pub(crate) fn page(&mut self) -> &str {
+    let shown = mem::take(&mut self.old);
+    self.changes(&shown);
+    self.old = shown;
+    &self.out
+  }
+
   fn changes(&mut self, new: &[Cell]) {
     let (to, wide) = (&mut self.out, self.wide.max(1));
     to.clear();

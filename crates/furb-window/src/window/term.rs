@@ -3,7 +3,7 @@ use super::now;
 use crate::{Fault, List, Result};
 use bumpalo::Bump;
 use rustix::{io::{self as calls, Errno}, termios::{self, OptionalActions, Termios}};
-use std::{borrow::Cow, collections::BTreeSet, fmt::{self, Display}, fs, io::{self, IsTerminal as _, Stdin, Write as _}};
+use std::{borrow::Cow, collections::BTreeSet, fmt::{self, Display}, fs, io::{self, IsTerminal as _, Stdin, Write as _}, mem};
 
 /// The other screen, paste as one text, the mouse with each of its moves, the focus, wide signs as one, the size as it changes, keys with
 /// their names and with their release, then whether it took that, its own name, and whether it reports by OSC 7501 what a program waits for.
@@ -41,6 +41,8 @@ pub(crate) struct Term {
   images: Option<BTreeSet<u32>>,
   /// What it hears once the program to which it is lent gave it back.
   late: Option<String>,
+  /// What goes before the next frame: a clear of the screen, once the page of the window before stands there.
+  clears: &'static str,
 }
 
 /// The bytes that are no whole input yet.
@@ -82,13 +84,13 @@ impl Term {
   pub(crate) fn enter(trial: bool) -> Result<Self> {
     let stdin = io::stdin();
     if trial {
-      return Ok(Self { stdin, was: None, rest: Rest::default(), back: OptionalActions::Flush, reports: false, keys: Keys::Down, images: None, late: None });
+      return Ok(Self { stdin, was: None, rest: Rest::default(), back: OptionalActions::Flush, reports: false, keys: Keys::Down, images: None, late: None, clears: "" });
     }
     if !stdin.is_terminal() || !io::stdout().is_terminal() {
       return Err(Fault("the window needs a terminal. In a script, use: furb ask <text>".to_owned()));
     }
     let was = termios::tcgetattr(&stdin).map_err(at)?;
-    let mut term = Self { stdin, was: Some(was), rest: Rest::default(), back: OptionalActions::Flush, reports: false, keys: Keys::Down, images: None, late: None };
+    let mut term = Self { stdin, was: Some(was), rest: Rest::default(), back: OptionalActions::Flush, reports: false, keys: Keys::Down, images: None, late: None, clears: "" };
     term.takes()?;
     Ok(term)
   }
@@ -163,7 +165,18 @@ impl Term {
 
   /// Show a frame, unless the terminal is lent: a new one comes once it is back.
   pub(crate) fn shows(&mut self, frame: &str) -> Result<()> {
-    if self.late.is_some() { Ok(()) } else { self.write(frame) }
+    if self.late.is_some() || frame.is_empty() {
+      return Ok(());
+    }
+    let clears = mem::take(&mut self.clears);
+    self.write(clears)?;
+    self.write(frame)
+  }
+
+  /// Show the page that the window before left here, until the first frame of this one.
+  pub(crate) fn begins(&mut self, page: &str) -> Result<()> {
+    self.clears = "\x1b[?2026h\x1b[0m\x1b[2J";
+    self.write(page)
   }
 
   pub(crate) fn write(&mut self, text: &str) -> Result<()> {

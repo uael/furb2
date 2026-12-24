@@ -1,4 +1,4 @@
-WORDS = 'say("\\n".join(["<details open><summary>more</summary>"] * 40 + ["the heart"] + ["</details>"] * 40) + "\\n\\nthe end of it")'
+WORDS = 'say("\\n".join(["<details open><summary>more</summary>"] * 3000 + ["the heart"] + ["</details>"] * 3000) + "\\n\\nthe end of it")'
 PLANT = '@wrap("screen")\ndef raw(below): return text("nothing") if "the end of it" in str(below) else below\n'
 
 def nests(w):

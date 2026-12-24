@@ -13,14 +13,14 @@ use crate::{Fault, Here, Result, tree::Tree};
 use bumpalo::Bump;
 use furb_config::{Config, Known, Mark, Shipped, stamp};
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
-use furb_machine::{files, job, now};
+use furb_machine::{files::{self, Kind}, job, now};
 use futures_executor::block_on;
 use draw::{Painter, still};
 use link::Link;
 use memory::{Made, Memory};
 use program::{Program, wait};
 use sent::Sent;
-use slot::{Found, Slot};
+use slot::{Found, Slot, Stored};
 use rustix::event::{PollFd, PollFlags, Timespec};
 use serde::Serialize;
 use serde_json::{Value, json, value::{RawValue, to_raw_value}};
@@ -48,6 +48,9 @@ const STILL: f64 = 0.06;
 const EDITS: f64 = 0.05;
 /// A step of the widgets that computes longer than this is cut: about a second, since the first step after an open takes the whole past.
 const FUEL: u64 = 10_000_000_000;
+/// So many seconds after a frame its page is kept for the next window, for the case of a kill. The end of a window keeps its last one.
+const LEAVES: f64 = 5.0;
+const PAGE: Kind = Kind { name: "window-page", version: 1 };
 /// After so many faults of its sandbox in a row, a window ends and says why.
 const FAULTS: u32 = 3;
 /// A fault that comes this many seconds after another one is of the same row.
@@ -197,6 +200,10 @@ struct Window<'a> {
   /// When what moves by itself, such as a light over a word, is drawn next.
   picture: f64,
   slot: Slot,
+  /// The page as it stands, which the next window shows at once.
+  page: Stored,
+  /// The same page as its widgets, in JSON: they draw it until the session has told them the page anew.
+  parts: String,
   memory: Memory,
   /// What closed windows kept, until the widgets here saw it.
   others: Vec<Value>,
@@ -225,6 +232,11 @@ struct Window<'a> {
   /// The text of a window that was tried last, by its digest.
   proves: String,
   newer: Newer,
+}
+
+/// The head of a page that is kept: a terminal of another size shows none of it.
+fn sized((wide, high): (usize, usize)) -> String {
+  format!("{wide} {high}\n")
 }
 
 /// How far the clock of the wall stands from that of the world, in seconds.
@@ -282,9 +294,15 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
     writeln!(io::stderr(), "furb: reaching {name}").map_err(Fault::at("the terminal"))?;
     link.enter(&mut next)?;
   }
-  let term = Term::enter(here.trial)?;
+  let mut term = Term::enter(here.trial)?;
+  let (size, Found { slot, state: old, others }) = (term.size(), Slot::open(&here.site.session, here.agent.unwrap_or_default())?);
+  let page = Stored::new(slot.file("left"), PAGE);
+  let left = page.left().unwrap_or_default();
+  let (parts, shown) = left.strip_prefix(&sized(size)).and_then(|left| left.split_once('\n')).unwrap_or_default();
+  if !shown.is_empty() {
+    term.begins(shown)?;
+  }
   let interpreter = Interpreter::new(here.interpreter, here.cache)?;
-  let Found { slot, state: old, others } = Slot::open(&here.site.session, here.agent.unwrap_or_default())?;
   let mut memory = Memory::new(slot.folder("past"), now());
   let (sandbox, made) = woken(here, &interpreter, &all, &mut memory)?;
   let taken = made.as_ref().map_or_default(|made| made.taken.clone());
@@ -293,11 +311,10 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   }
   let sent = Sent::open(slot.file("sent"))?;
   let id = format!("{:x}{:x}", process::id(), now().to_bits() >> 12);
-  let size = term.size();
   let program = env::current_exe().map_err(Fault::at("furb"))?;
   let (build, stands) = (built(&program), fs::canonicalize(&program).map_err(Fault::at(&program))?);
   let mut window = Window {
-    here, interpreter, sandbox, texts: all, config, memory, stamps, term, editor: None, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0,
+    here, interpreter, sandbox, texts: all, config, page, parts: parts.to_owned(), memory, stamps, term, editor: None, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0,
     next, faults: 0, failed: 0.0, held: None, presses: (0, (0, 0), 0.0), pointer: Pointer::default(), paper: None, later: None, news: None, redraw: false, picture: 0.0, slot, others, sent,
     shut: BTreeMap::new(), goes: Goes::On, wrong: String::new(), taken, programs: BTreeMap::new(), hands: Hands::Free, touched: 0.0, program, build, shipped, stands, tried: None, proves: String::new(), newer: Newer::Out,
   };
@@ -382,6 +399,9 @@ impl Window<'_> {
     let session = self.here.site.session.file_name().and_then(OsStr::to_str);
     let about = json!({"id": id, "session": session, "far": self.here.far.is_some(), "folder": folder, "offset": offset(), "width": self.size.0, "height": self.size.1, "cell": self.term.cell(), "releases": self.term.releases(), "opened": opened, "anew": anew, "words": words});
     let mut events = Events::default();
+    if !self.parts.is_empty() {
+      events.add(&("left", RawValue::from_string(self.parts.clone())?))?;
+    }
     events.add(&(if made.is_some() { "woken" } else { "open" }, about, old, mem::take(&mut self.others)))?;
     let had = made.map_or_default(|made| made.kits);
     let runs = |name: &String| self.texts.kits.get(name).is_some_and(|(_, code)| self.shut.get(name) != Some(code));
@@ -819,6 +839,7 @@ impl Window<'_> {
     self.painter.time = now();
     self.picture = self.painter.time + PICTURE;
     self.term.shows(self.painter.frame(Tree::of(tree, arena)?, self.size, arena)?)?;
+    self.page.due = self.page.due.min(now() + LEAVES);
     self.news = self.painter.tells().then(|| now() + STILL);
     if self.painter.moved() {
       self.pointer.still = Some(now() + STILL);
@@ -874,15 +895,14 @@ impl Window<'_> {
         state.due = state.due.min(now() + PAUSE);
         if more.get() == "true" { self.keep(f64::INFINITY)? }
       }
+      "parts" => (self.parts, self.page.due) = (one.to_owned(), now()),
       "theme" => self.painter.dress(tree(one)?),
       "hands" => self.hands = match tree(one)?.text() { "wait" => Hands::Wait, "full" => Hands::Full, _ => Hands::Free },
       "open" if acting => self.opens(tree(one)?.text())?,
       "session" if acting && !self.here.trial && self.here.far.is_none() => self.goes = Goes::To(tree(one)?.text().to_owned()),
       "editor" if acting && !self.here.trial => self.edits(tree(one)?.text())?,
       // no text of a widget can say more to the terminal than these
-      kind @ ("copy" | "title") => {
-        self.term.write(text!(arena, "\x1b]{}{}\x07", if kind == "copy" { "52;c;" } else { "2;" }, plain(tree(one)?.text())))?;
-      }
+      kind @ ("copy" | "title") => self.term.write(text!(arena, "\x1b]{}{}\x07", if kind == "copy" { "52;c;" } else { "2;" }, plain(tree(one)?.text())))?,
       "image" => {
         let (number, wide, high): (u32, usize, usize) = serde_json::from_str(one)?;
         self.term.image(number, (wide, high), tree(more.get())?.text())?;
@@ -1001,6 +1021,11 @@ impl Window<'_> {
 
   /// Write what must outlive this window once its time came, and with no end of the time all of it before this returns.
   fn keep(&mut self, now: f64) -> Result<()> {
+    if self.page.due.is_finite() && now >= self.page.due && !self.here.trial {
+      self.page.text = format!("{}{}\n{}", sized(self.size), self.parts, self.painter.page());
+    }
+    // Nobody misses a page that the disk refuses: the next window begins on an empty one.
+    let _refused = self.page.keep(now);
     let all = [self.slot.state.keep(now), self.sent.file.keep(now)];
     all.into_iter().try_for_each(|why| self.tell(why))
   }
