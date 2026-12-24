@@ -46,7 +46,7 @@ How to write the thing stands in the skill of its craft, such as `rust`, `window
    `xtask/check/lessons.py <word>` the mistakes that it could bring back. Read the code of the part too, also for faults that nobody told yet, since the best way ends those together with the one that you were given. When the two differ, the code says what is and the
    decision what was wanted: find out which one is late, and repair that one. `xtask/check/lessons.toml` also holds under `good` what an older furb did
    well here: a new part that does less is a fault, however clean.
-   Then look outside: a crate that does it whole, how other harnesses do it, the papers and issues of this year. What a model remembers is older
+   Then look outside before you build any idea, also one that a person gave: a crate that does it whole, how other harnesses do it, GitHub, the papers and issues of this year, and first the blog posts and the posts on X of the last weeks, where the newest ways stand before all else. What a model remembers is older
    than this field, and a way that runs elsewhere is a probe that somebody already paid for.
 3. Take each thing in it against each event: made, changed, turned off, failed half way, copied, two at once, restarted, replayed, gone back,
    grown too big. Each case with no answer is one more question.
