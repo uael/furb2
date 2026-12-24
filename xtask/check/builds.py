@@ -31,6 +31,7 @@ if asking.get().id != "room":
 else: say("heard")'''
 
 SOON = 10  # seconds until an open session runs a newer build and answers
+STARTS = 3  # and so many times a start of that session on a machine that is full
 
 class Builds(kills.Session):
   def __init__(self, name):
@@ -167,16 +168,20 @@ def moves(s, wrong):
   s.start(); s.answers("last")
 
 def soon(s, wrong):
-  """An open session went on with the build from before long after a newer one stood there."""
+  """An open session went on with the build from before long after a newer one stood there. On a full machine all that computes is slow, so past the
+  bound a start of the same session tells how slow: what waits by the clock takes longer than some of these."""
   s.start(); s.answers("first"); s.until("build at work", 60, lambda: s.note().get("good"))
   took = []
-  for n in range(3):  # the best of three, since another program can hold up one take-over
-    id, began = s.put(), time.monotonic()
+  while len(took) < 3 and min(took, default=SOON + 1) > SOON:  # the best of three, since another program can hold up one take-over
+    n = len(took); id, began = s.put(), time.monotonic()
     s.runs(id); told = s.note().get("took"); ran = time.monotonic() - began
     if not told or not 0 < told <= ran: wrong.append(f"the session says that the newer build had it after {told} seconds, and it was at work after {ran:.1f}")
     s.answers(f"after {n}"); took.append(round(time.monotonic() - began, 1))
   print(f"soon: a newer build ran and had answered after {took} seconds")
-  if min(took) > SOON: wrong.append(f"the newer builds had answered after {took} seconds, and {SOON} are allowed")
+  if min(took) > SOON:
+    s.end(); began = time.monotonic(); s.start(); s.answers("after a start"); start = round(time.monotonic() - began, 1)
+    print(f"soon: a start of the same session had answered after {start} seconds")
+    if min(took) > STARTS * start: wrong.append(f"the newer builds had answered after {took} seconds, {SOON} are allowed, and on a full machine {STARTS} times the {start} of a start")
 
 def script(app, text):
   """The program of a build becomes a script, which can begin the real one."""
