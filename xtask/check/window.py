@@ -722,7 +722,7 @@ def context(w):
   assert at[0] > 95 and at[1] == w.find("┃ +Message main")[1], at
   w.press(*at); w.until("■ Engine +\\d"); w.until("■ Instructions +\\d"); w.rest(0.3)
   assert w.find("Context ▾") == at, w.text()
-  w.press(*w.find("■ Engine")); w.until("The engine +\\d"); w.rest(0.3)
+  w.press(*w.find("■ Engine")); w.until("The engine, read first +\\d"); w.rest(0.3)
   w.type("one\x1b[13;2utwo\x1b[13;2uthree"); w.until("three"); w.rest(0.3)
   assert w.find("Context ▾") == at, w.text()
   w.press(*at); w.until("Context ▸"); w.rest(0.3); assert "■" not in w.text(), w.text()

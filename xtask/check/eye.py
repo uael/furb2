@@ -332,7 +332,9 @@ class Hand:
   def things(self):
     """Each thing that takes a press or lights, as [where the pointer met it, its cells, its text, whether it lights, whether the pointer shows it]."""
     self.point(self.w.size[0], 1); self.rest()
-    base, found, seen = self.rows(), [], set()
+    base, found, seen, glows = self.rows(), [], set(), set()
+    changed = lambda now: [(a, b, one, two) for b, (old, new) in enumerate(zip(base, now)) if old != new for a, (one, two) in enumerate(zip(old, new)) if one != two]
+    for _ in range(15): self.rest(0.1); glows |= {(a, b) for a, b, *_ in changed(self.rows())}  # a light goes over a word of work by itself
     for y, row in enumerate(base):
       signs = "".join(c[0] or " " for c in row)
       spots = sorted({m.start() for m in re.finditer(r"\S+", signs)} | {len(signs) // 2, max(0, len(signs) - 6)})
@@ -344,14 +346,13 @@ class Hand:
           while time.monotonic() < end or self.w.raw.rfind(b"\x1b[?2026h") > self.w.raw.rfind(b"\x1b[?2026l"): self.w.read(0.004)
           hand, now = self.shape() == "pointer", self.rows()
           # the ground changes under each cell of a plate, also where a spinner or the seconds draw another sign meanwhile
-          lit = [(a, b) for b, (old, new) in enumerate(zip(base, now)) if old != new for a, (one, two) in enumerate(zip(old, new)) if one[2:5] != two[2:5] or one[0] == two[0] and one[1:] != two[1:]]
+          lit = [(a, b) for a, b, one, two in changed(now) if one[2:5] != two[2:5] or (a, b) not in glows and one[0] == two[0]]
           here = {a for a, b in lit if b == y}
           lit = lit if here and min(here) <= x <= max(here) else []
           if hand == bool(lit): break
         if hand or lit:
           cells = lit or [(a, y) for a in range(x, next((a for a in range(x, len(signs)) if signs[a] == " "), len(signs)))]
-          rows_ = sorted({b for _, b in cells})
-          text = " ".join("".join(base[rows_[0]][a][0] for a, b in cells if b == rows_[0]).split())
+          text = " ".join("".join(row[a][0] for a, b in cells if b == y).split())
           found.append([(x + 1, y + 1), cells, text, bool(lit), hand]); seen |= {*cells}
     self.point(self.w.size[0], 1); self.rest()
     return found

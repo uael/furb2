@@ -515,7 +515,8 @@ impl Painter {
     let lines = frame.block(tree, wide, Some(high));
     let Frame { laid, skip, hits, rows, ids, top, bar, floats, .. } = frame;
     self.news.clear();
-    serde_json::to_writer(&mut self.news, &("laid", laid.as_slice(), skip, rows, hits, ids.len()))?;
+    // The empty rows under an end that got shorter hold none of the list, and `skip` counts them, so the way up to its first row is longer by them.
+    serde_json::to_writer(&mut self.news, &("laid", laid.as_slice(), skip, rows, hits, ids.len().saturating_sub(self.rest.free)))?;
     if self.wide != wide {
       self.forget();
     }
@@ -1159,9 +1160,12 @@ mod tests {
     let mut painter = Painter::default();
     let mut free = |full, many| {
       framed(&mut painter, &feed(full, many), 9, 9);
-      shown(&painter).iter().rev().take_while(|row| row.is_empty()).count()
+      let news: Value = serde_json::from_slice(&painter.news).unwrap();
+      (shown(&painter).iter().rev().take_while(|row| row.is_empty()).count(), news[5].clone())
     };
-    assert_eq!([free(false, 9), free(false, 7), free(false, 1), free(false, 1), free(true, 1)], [0, 2, 3, 3, 0]);
+    let stands = |empty, room| (empty, json!(room));
+    let ways = [free(false, 9), free(false, 7), free(false, 1), free(false, 1), free(true, 1)];
+    assert_eq!(ways, [stands(0, 9), stands(2, 7), stands(3, 6), stands(3, 6), stands(0, 9)], "the room for the list is told without its empty rows");
   }
 
   #[test]
