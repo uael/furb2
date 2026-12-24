@@ -455,6 +455,9 @@ impl Memory {
   /// Gives a copy of the agent, whose log is `to`, what was saved last. The two share that file until one of them saves again.
   pub fn copy(log: &Path, to: &Path) -> Result<()> { memory::copy(log, to) }
 
+  /// How many bytes the file of the memory takes that is saved beside this log, or 0 when there is none.
+  pub fn size(log: &Path) -> u64 { memory::size(log) }
+
   /// Takes the file away.
   pub fn remove(log: &Path) -> Result<()> { memory::remove(log) }
 }

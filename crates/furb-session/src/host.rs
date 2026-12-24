@@ -20,7 +20,7 @@ use compio::{net::{UnixListener, UnixStream}, time::{sleep, timeout}};
 use furb_agent::Interpreter;
 use furb_config::{Config, Known, Shipped, TRUST, Wish, lists};
 use furb_log::{Birth, Event, Log, Memory, Out, kind};
-use furb_machine::{files::{Outcome, Places, digest}, job, now};
+use furb_machine::{files::{Outcome, Places, digest}, now};
 use furb_protocol::{Asked, Begin, Caller, End, Look, MAIN, May, Refused, Stage, What, Whom, Words};
 use futures_util::{FutureExt as _, select_biased};
 use rustix::net::sockopt::set_socket_send_buffer_size;
@@ -92,7 +92,7 @@ impl Job {
   fn inside(&self) -> bool {
     match self {
       Self::Of(_, task) => match task {
-        Task::Open(_) | Task::Step { .. } => true,
+        Task::Open(_) | Task::Step { .. } | Task::Copy { .. } => true,
         Task::Save { .. } | Task::Lay { .. } | Task::Job { .. } | Task::Apart { .. } | Task::Plan { .. } | Task::Spare(_) | Task::Clear(_) => false,
       },
       Self::Check(_) | Self::Sync { .. } => true,
@@ -128,8 +128,13 @@ struct Owed {
 /// So many sandboxes are open at once, beside those that wait for nobody. With fewer than there are agents at work each event closes one and opens
 /// another, whose whole memory the loop then reads: with 10 places and 22 at work a client waited 8.6 s for a word.
 const OPEN: usize = 32;
+/// The open sandboxes together hold at most one of so many parts of what one command may hold, which is an eighth of the machine when nobody sets
+/// another share. A new agent holds 25 MB and one of a long day 400, so their number alone bounds nothing.
+const PARTS: f64 = 4.0;
 /// The seconds for which one that is idle keeps its place, since to save it and to open it again costs more than that is worth.
-const WARM: f64 = 2.0;
+const WARM: f64 = 0.5;
+/// So many memories go to the disk at once. Each waits there for a full sync, so one after the other held up every agent that waits for a place.
+const SAVES: usize = 4;
 /// The seconds for which an idle agent keeps its place while nobody waits for one. The main agent keeps it for good, since people come in there.
 const STAYS: f64 = 600.0;
 /// The room for a memory is kept up to this size, in bytes.
@@ -170,9 +175,9 @@ pub(crate) struct Host {
   low: String,
   /// Whether an agent waits for the place of another one.
   crowded: bool,
-  /// The room for the one memory that goes to the disk at a time. That save has it meanwhile. The system keeps what each large buffer took, so one
-  /// for each save left more than 100 MB.
-  buffer: Option<Vec<u8>>,
+  /// A free room for each memory that can go to the disk now, [`SAVES`] of them. A save has its room meanwhile and gives it back. The system keeps
+  /// what each large buffer took, so a new one for each save left more than 100 MB.
+  rooms: Vec<Vec<u8>>,
 }
 
 async fn run(job: Job) -> Came {
@@ -299,7 +304,7 @@ impl Host {
     let running = change::Running::new(&folder, &config, lived)?;
     let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config, texts: running.texts(), instructions: running.instructions.clone() });
     let people = People::new(folder.join("people.json"), account()?, &home.places.home, now())?;
-    let mut host = Self { people, went: VecDeque::new(), running, build: None, lock: Held::new(folder.join("lock")), full: None, low: String::new(), crowded: false, buffer: Some(Vec::new()), folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), owed: Vec::new(), came: 0, early: None, read: 1, looked: now(), used: now(), jobs: Vec::new(), spare: Vec::new() };
+    let mut host = Self { people, went: VecDeque::new(), running, build: None, lock: Held::new(folder.join("lock")), full: None, low: String::new(), crowded: false, rooms: vec![Vec::new(); SAVES], folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), owed: Vec::new(), came: 0, early: None, read: 1, looked: now(), used: now(), jobs: Vec::new(), spare: Vec::new() };
     if !Log::stands(&main) {
       let first = host.birth((MAIN, &host.home.config.model(), &json!({})), None)?;
       host.create(MAIN, Birth { made: BORN, first: &first, source: "" }, None)?;
@@ -438,18 +443,32 @@ impl Host {
       session.due(now)?;
     }
     let longest = |one: &&mut Session, other: &&mut Session| one.at.total_cmp(&other.at);
-    let open = self.agents.values().filter(|session| session.wakes()).count();
-    for _ in open..OPEN {
-      let Some(session) = self.agents.values_mut().filter(|session| session.waits_for_place(now)).min_by(longest) else { break };
-      session.due(now)?;
+    let most = furb_machine::share(self.home.config.memory() / PARTS);
+    let (mut open, mut held) = self.agents.values().filter(|session| session.wakes()).fold((0, 0), |(open, held), session| (open + 1, held + session.holds()));
+    while self.agents.values().any(|session| session.waits_for_place(now)) {
+      if open == 0 || open < OPEN && held < most {
+        let Some(session) = self.agents.values_mut().filter(|session| session.waits_for_place(now)).min_by(longest) else { break };
+        session.due(now)?;
+        if !session.wakes() {
+          break;
+        }
+        (open, held) = (open + 1, held + session.holds());
+      } else {
+        // The one that waits gets the place in this very step, since the next one can be half a second away.
+        let Some(session) = self.agents.values_mut().filter(|session| session.idle(now) && now > session.at + WARM && session.saved()).min_by(longest) else { break };
+        (open, held) = (open - 1, held - session.holds());
+        session.leaves_place();
+      }
     }
     self.crowded = self.agents.values().any(|session| session.waits_for_place(now));
     let goes = |session: &Session| session.idle(now) && (self.crowded && now > session.at + WARM || *session.id != *MAIN && now > session.at + STAYS);
     if let Some(session) = self.agents.values_mut().filter(|session| goes(session)).min_by(longest) {
       session.leaves_place();
     }
-    if self.buffer.is_some() && let Some(session) = self.agents.values_mut().max_by_key(|session| session.ripe(goes(session))) && session.ripe(goes(session)).is_some() {
-      session.save(&mut self.buffer);
+    while !self.rooms.is_empty() && let Some(session) = self.agents.values_mut().max_by_key(|session| session.ripe(goes(session))) && session.ripe(goes(session)).is_some() {
+      let mut room = self.rooms.pop();
+      session.save(&mut room);
+      self.rooms.extend(room);
     }
     Ok(())
   }
@@ -617,6 +636,12 @@ impl Host {
     self.asks(client, &who, asked)
   }
 
+  /// Tell a client of each agent.
+  fn lists(&mut self, client: u64, key: &str) -> Result<()> {
+    let agents = self.agents.values_mut().map(Session::about).collect::<Result<Vec<_>>>()?;
+    self.put(client, &json!({"seen": key, "agents": agents}).to_string())
+  }
+
   /// Do what `who` asks as this client.
   fn asks(&mut self, client: u64, who: &str, asked: Result<Asked, Refused>) -> Result<()> {
     let none = |to: &str| format!("no agent is named {to}");
@@ -643,10 +668,7 @@ impl Host {
       }
       What::Paths { word, folders, outside } => return self.finds((client, key.into_owned()), &to, (word, folders, outside)),
       What::Show(kit, said) => return self.show((client, key.into_owned()), kit, said),
-      What::Agents => {
-        let agents = self.agents.values_mut().map(Session::about).collect::<Result<Vec<_>>>()?;
-        return self.put(client, &json!({"seen": key, "agents": agents}).to_string());
-      }
+      What::Agents => return self.lists(client, &key),
       What::Context(part) => {
         let line = self.agents.get(&*to).map_or_else(|| Ok(refused(&key, &none(&to))), |session| context(session, &key, part.as_deref()))?;
         return self.put(client, &line);
@@ -997,8 +1019,11 @@ impl Host {
   }
 
   fn took(&mut self, agent: &str, mut done: Done) -> Result<()> {
+    if matches!(done, Done::Copied(Err(_))) {
+      self.rooms.push(Vec::new());
+    }
     if let Done::Saved { bytes, .. } = &mut done && let Some(bytes) = bytes.take() {
-      self.buffer = Some(if bytes.capacity() > KEPT { Vec::new() } else { bytes });
+      self.rooms.push(if bytes.capacity() > KEPT { Vec::new() } else { bytes });
     }
     let set = matches!(&done, Done::Ended { call, .. } if self.agents.get(agent).and_then(|session| session.open.get(call)).is_some_and(|said| kind(said) == "config"));
     if set {
@@ -1205,7 +1230,7 @@ fn changes(client: &mut Client, agents: &BTreeMap<String, Session>, config: &Con
     }
     for (call, _) in session.open.iter().filter(|(_, said)| flows(said)) {
       let from = client.flows.entry((session.id.to_string(), call.clone())).or_default();
-      if let Some((text, upto)) = job::more(&session.job(call).join("out"), *from) {
+      if let Some((text, upto)) = session.flow(call, *from) {
         *from = upto;
         client.put(&One("flow", (agent, call, text)));
       }

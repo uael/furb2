@@ -54,11 +54,11 @@
 //! | `out` | What the command wrote to stdout, and to stderr too unless [`Spec::apart`] is set |
 //! | `err` | What it wrote to stderr when [`Spec::apart`] is set |
 //!
-//! They grow while the command runs, and [`more`] reads along. All other files belong to the supervisor.
+//! They grow while the command runs, and [`Tail`] reads along. All other files belong to the supervisor.
 
 use puns::{Pun, num::i32le};
 use serde::{Deserialize, Serialize};
-use std::{io, path::{Path, PathBuf}};
+use std::{fs, io, path::{Path, PathBuf}};
 
 mod folder;
 pub(crate) mod processes;
@@ -181,11 +181,20 @@ pub fn remove(folder: &Path, supervisor: &Supervisor) -> io::Result<()> { folder
 /// It never fails: a file that cannot be read gives the reason in its place, in brackets.
 pub fn output(path: &Path) -> Output { output::output(path) }
 
-/// Reads what came into `out` after the byte `from`, at most 64 KiB, and gives it with the place from which to read next. It gives
-/// nothing when nothing came.
-///
-/// A character that is only half written waits for the next call.
-pub fn more(path: &Path, from: u64) -> Option<(String, u64)> { output::more(path, from) }
+/// The file `out` or `err` of a job that writes on, kept open: macOS looks at a path anew at each open.
+#[derive(Debug)]
+pub struct Tail(fs::File);
+
+impl Tail {
+  /// Nothing while no such file stands.
+  pub fn open(path: &Path) -> Option<Self> { fs::File::open(path).ok().map(Self) }
+
+  /// Reads what came after the byte `from`, at most 64 KiB, and gives it with the place from which to read next. It gives nothing when
+  /// nothing came.
+  ///
+  /// A character that is only half written waits for the next call.
+  pub fn more(&self, from: u64) -> Option<(String, u64)> { output::more(&self.0, from) }
+}
 
 /// The most memory that a command held with all that it started, as its supervisor saw it, in GB.
 #[derive(Clone, Copy, Debug)]

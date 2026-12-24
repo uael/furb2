@@ -1,7 +1,7 @@
 //! What a model writes comes to its agent while it writes on. The interpreter alone says what a statement is: here only whole lines are waited for.
-use super::{Event, Result, Session, job, kind, said};
+use super::{Event, Result, Session, flows, kind, said};
+use furb_machine::job::Tail;
 use serde::{Deserialize, de::IgnoredAny};
-use std::path::Path;
 
 /// Why a reply ends whose provider asked again and got another text, once statements of the first one ran. Nothing takes these back, so the
 /// model goes on from what they did.
@@ -11,6 +11,8 @@ pub(super) const LOST: &str = "cut: this reply was lost in the middle. What stan
 #[derive(Default)]
 pub(super) struct Stream {
   from: u64,
+  /// How far it was read when it was last judged.
+  judged: u64,
   raw: String,
   text: String,
   heard: String,
@@ -26,8 +28,8 @@ struct Line {
 }
 
 impl Stream {
-  fn read(&mut self, out: &Path) {
-    while let Some((more, upto)) = job::more(out, self.from) {
+  fn read(&mut self, out: &Tail) {
+    while let Some((more, upto)) = out.more(self.from) {
       self.from = upto;
       self.raw += &more;
     }
@@ -76,9 +78,22 @@ impl Session {
       one.parts += 1;
       one.heard += &heard;
     }
-    one.read(&self.job(call).join("out"));
+    self.follows(call);
+    if let Some(out) = self.tails.get(call) {
+      one.read(out);
+    }
     Ok(one)
   }
+
+  /// Keep the output of a job open that somebody reads along.
+  fn follows(&mut self, call: &str) {
+    if !self.tails.contains_key(call) && let Some(out) = Tail::open(&self.job(call).join("out")) {
+      self.tails.insert(call.to_owned(), out);
+    }
+  }
+
+  /// What a job wrote after the byte `from`, for a client.
+  pub(crate) fn flow(&self, call: &str, from: u64) -> Option<(String, u64)> { self.tails.get(call)?.more(from) }
 
   /// Whether a call is a reply that is another one than its agent heard.
   pub(super) fn lost(&mut self, call: &str, whole: bool) -> Result<bool> {
@@ -94,13 +109,21 @@ impl Session {
   /// The agent hears what its model wrote since, once its queue is empty.
   pub(crate) fn stream(&mut self) -> Result<()> {
     self.streams.retain(|call, _| self.open.contains_key(call));
+    self.tails.retain(|call, _| self.open.contains_key(call));
+    let flowing: Vec<String> = self.open.iter().filter(|(call, said)| flows(said) && !self.tails.contains_key(*call)).map(|(call, _)| call.clone()).collect();
+    for call in flowing {
+      self.follows(&call);
+    }
     if self.ended() || self.halted.is_some() || !self.queue.is_empty() {
       return Ok(());
     }
     let replies: Vec<String> = self.open.iter().filter(|(_, said)| kind(said) == "reply").map(|(call, _)| call.clone()).collect();
     for call in replies {
       let mut one = self.heard(&call)?;
-      if self.log.stopped(&call)? {
+      let came = one.from > one.judged;
+      one.judged = one.from;
+      // The log is asked only once something came.
+      if !came || self.log.stopped(&call)? {
       } else if one.lost(false) {
         self.cut(&call, LOST.to_owned())?;
       } else if let Some((at, text)) = one.next() {

@@ -25,9 +25,13 @@ pub(crate) fn output(path: &Path) -> Output {
   read().unwrap_or_else(|why| Output { text: format!("[{}: {why}]", path.display()), cut: false })
 }
 
-pub(crate) fn more(path: &Path, from: u64) -> Option<(String, u64)> {
+pub(crate) fn more(file: &fs::File, from: u64) -> Option<(String, u64)> {
+  // Most looks find nothing new, and then no room is taken.
+  if file.metadata().ok()?.len() <= from {
+    return None;
+  }
   let mut bytes = vec![0; 64 << 10];
-  let size = fs::File::open(path).ok()?.read_at(&mut bytes, from).ok()?;
+  let size = file.read_at(&mut bytes, from).ok()?;
   bytes.truncate(size);
   let torn = bytes.utf8_chunks().last().map_or(&[][..], |last| last.invalid());
   if str::from_utf8(torn).is_err_and(|why| why.error_len().is_none()) {

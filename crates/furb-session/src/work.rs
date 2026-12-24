@@ -3,15 +3,17 @@ use crate::{crash, disk::note, Fault, Result, build, call, look};
 use compio::runtime::spawn_blocking;
 use foldhash::quality::FixedState;
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
-use furb_log::{Damage, Log, Memory, PAGE, Spare, Step};
-use furb_machine::{files::{self, Basis, Change, Got, Outcome}, job::{self, End, How, Output, Spec}};
+use furb_log::{Damage, Log, Memory, PAGE, Past, Spare, Step};
+use furb_machine::{files::{self, Basis, Change, FRONT, Got, Kept, Outcome}, job::{self, End, How, Output, Spec}};
 use serde_json::{Value, json, value::RawValue};
-use std::{fs, hash::{BuildHasher as _, Hasher as _}, path::{Path, PathBuf}, rc::Rc};
+use std::{fs, hash::{BuildHasher as _, Hasher as _}, io, os::unix::fs::FileExt as _, path::{Path, PathBuf}, rc::Rc};
 
 /// What an agent waits for.
 pub(crate) enum Task {
   Open(Box<Snapshot>),
   Step { sandbox: Box<Sandbox>, step: Step },
+  /// Find what changed in the memory since these prints, for a save. It reads all of that memory, so the agent lends it for that long.
+  Copy { sandbox: Box<Sandbox>, prints: Vec<u64>, memory: Memory },
   /// What changed in the memory since the last save, for the file beside this log.
   Save { log: PathBuf, memory: Memory },
   Lay { call: String, folder: PathBuf, made: Made, work: Work },
@@ -37,6 +39,8 @@ pub(crate) enum Work {
 pub(crate) enum Done {
   Opened(Result<Opened>),
   Stepped { sandbox: Box<Sandbox>, step: Step, said: Result<(), Stopped> },
+  /// The sandbox again, with the prints of its pages now and what a save writes. With an error it is lost.
+  Copied(Outcome<(Box<Sandbox>, Vec<u64>, Memory)>),
   /// With the room that it took, until its owner has that again.
   Saved { got: Outcome<()>, bytes: Option<Vec<u8>> },
   Laid { call: String, got: Outcome<()>, work: Work },
@@ -72,8 +76,8 @@ pub(crate) struct Made {
 }
 
 /// A mark of each page, by which a save finds those that changed.
-pub(crate) fn prints(memory: &[u8]) -> Vec<u64> {
-  // The thread that serves the session reads the whole memory here, and the hash of std took nine tenths of it with 50 agents at work.
+fn prints(memory: &[u8]) -> Vec<u64> {
+  // Each save reads the whole memory here, and the hash of std took nine tenths of its time with 50 agents at work.
   let state = FixedState::with_seed(0);
   memory.chunks(PAGE).map(|page| {
     let mut print = state.build_hasher();
@@ -82,12 +86,35 @@ pub(crate) fn prints(memory: &[u8]) -> Vec<u64> {
   }).collect()
 }
 
+/// The pages of a memory that differ from those of `before`, into the room of `memory`, with the prints of all.
+fn copied(whole: &[u8], before: &[u64], mut memory: Memory) -> (Vec<u64>, Memory) {
+  let new = prints(whole);
+  memory.places = (0..new.len()).filter(|at| before.get(*at) != new.get(*at)).collect();
+  memory.bytes.clear();
+  for page in memory.places.iter().filter_map(|at| whole.chunks(PAGE).nth(*at)) {
+    memory.bytes.extend_from_slice(page);
+  }
+  (memory.size, memory.sum) = (whole.len(), sum(&new));
+  (new, memory)
+}
+
+/// The [`prints`] of a memory that stands in a file.
+fn printed(file: &Kept) -> io::Result<Vec<u64>> {
+  let (mut own, mut part) = (Vec::with_capacity(file.size().div_ceil(PAGE)), vec![0; PAGE << 8]);
+  for at in (0..file.size()).step_by(part.len()) {
+    part.truncate(file.size().saturating_sub(at));
+    file.file().read_exact_at(&mut part, (FRONT + at) as u64)?;
+    own.append(&mut prints(&part));
+  }
+  Ok(own)
+}
+
 pub(crate) fn ended(value: Value) -> Got {
   Got { value, seen: Vec::new() }
 }
 
 /// What tells whether a page changed: how this std hashes, and one number for all pages of a memory.
-pub(crate) fn sum(prints: &[u64]) -> [u64; 2] {
+fn sum(prints: &[u64]) -> [u64; 2] {
   [[1].as_slice(), prints].map(|all| {
     let mut one = FixedState::with_seed(0).build_hasher();
     for print in all {
@@ -115,6 +142,10 @@ pub(crate) async fn run(task: Task) -> Done {
       let said = sandbox.step(step.at, step.row, step.event.said.as_bytes()).await;
       Done::Stepped { sandbox, step, said }
     }
+    Task::Copy { sandbox, prints, memory } => Done::Copied(apart(move || {
+      let (prints, memory) = copied(sandbox.memory(), &prints, memory);
+      Ok((sandbox, prints, memory))
+    }).await),
     Task::Save { log, memory } => {
       let (got, bytes) = apart(move || Ok((memory.save(&log).map_err(|why| why.to_string()), memory.bytes))).await.unwrap_or_else(|why| (Err(why), Vec::new()));
       Done::Saved { got, bytes: Some(bytes) }
@@ -122,6 +153,10 @@ pub(crate) async fn run(task: Task) -> Done {
     Task::Lay { call, folder, made, work } => {
       let got = apart(move || {
         let Made { mut spec, files, scratch } = made;
+        // A kill can have left the copy of the trial before. It holds thousands of files, and that trial can still run.
+        if work == Work::Trial {
+          job::remove(&folder, &build::supervisor()?).map_err(|why| format!("{}: {why}", folder.display()))?;
+        }
         if let Some(scratch) = scratch {
           fs::create_dir_all(&scratch).map_err(|why| format!("{}: {why}", scratch.display()))?;
           spec.env.push(("TMPDIR".to_owned(), scratch.display().to_string()));
@@ -162,25 +197,38 @@ pub(crate) async fn run(task: Task) -> Done {
   }
 }
 
+/// What the disk holds of an agent: its saved memory with the prints of its pages, and the events since.
+type Stood = (Option<(Kept, Vec<u64>)>, Vec<Past>);
+
+/// Finds that, or the whole past when the memory cannot be used. It reads all of that memory, which can
+/// have hundreds of MB, so another thread than that of the session does it. The sandbox maps the same file, and finds it read already.
+fn stood(log: &Path, by: &str, before: Option<i64>) -> Outcome<Stood> {
+  let load = |by| Memory::load(log, by, before).map_err(|why| why.to_string());
+  let (saved, past) = load(by)?;
+  let Some(file) = saved else { return Ok((None, past)) };
+  match printed(&file) {
+    Ok(own) if !damaged(file.note(), &own) => Ok((Some((file, own)), past)),
+    got => {
+      let why = got.err().map_or_else(|| "damaged".to_owned(), |why| format!("not to be read ({why})"));
+      note(&format!("the memory that is saved beside {} is {why}, so its agent plays all of its past again", log.display()));
+      // No interpreter has this name, so the log alone counts.
+      Ok((None, load("")?.1))
+    }
+  }
+}
+
 /// A sandbox from its saved memory, brought to its last event. Each call of the past must come out as the log holds it.
 pub(crate) async fn opened(from: Snapshot) -> Result<Opened> {
   let Snapshot { base, life, interpreter, log, before, saves } = from;
   let mut clock = life.clock.filter(|_| before.is_none());
   let by = interpreter.name().to_owned();
-  let load = |by: String| {
+  let (saved, past) = apart({
     let log = log.clone();
-    apart(move || Memory::load(&log, &by, before).map_err(|why| why.to_string()))
-  };
-  let (saved, mut past) = load(by).await.map_err(Fault)?;
-  let mut sandbox = Box::new(interpreter.open(&Start { memory: saved.as_ref(), snapshot: &base, texts: &life.texts, chance: life.chance }).await?);
-  let mut own = if saved.is_some() { prints(sandbox.memory()) } else { Vec::new() };
-  if saved.is_some_and(|file| damaged(file.note(), &own)) {
-    note(&format!("the memory that is saved beside {} is damaged, so its agent plays all of its past again", log.display()));
-    // No interpreter has this name, so the log alone counts.
-    past = load(String::new()).await.map_err(Fault)?.1;
-    sandbox = Box::new(interpreter.open(&Start { memory: None, snapshot: &base, texts: &life.texts, chance: life.chance }).await?);
-    own.clear();
-  }
+    move || stood(&log, &by, before)
+  }).await.map_err(Fault)?;
+  let memory = saved.as_ref().map(|(file, _)| file);
+  let mut sandbox = Box::new(interpreter.open(&Start { memory, snapshot: &base, texts: &life.texts, chance: life.chance }).await?);
+  let mut own = saved.map_or_else(Vec::new, |(_, own)| own);
   // A save takes the pages that differ from the file, and each one when that file is not surely this memory.
   if saves {
     own.clear();

@@ -105,7 +105,7 @@ impl Host {
       }
       Done::Laid { got: Err(why), .. } => Err(why),
       Done::Ended { got, .. } => got.map(|got| got.value),
-      Done::Opened(_) | Done::Stepped { .. } | Done::Saved { .. } | Done::Spared(_) | Done::Cleared | Done::Planned { .. } => return Ok(()),
+      Done::Opened(_) | Done::Stepped { .. } | Done::Copied(_) | Done::Saved { .. } | Done::Spared(_) | Done::Planned { .. } | Done::Cleared => return Ok(()),
     };
     let halted = got.and_then(|got| serde_json::from_value::<Vec<(String, String)>>(got).map_err(|why| why.to_string()));
     match halted.map(|halted| halted.into_iter().find(|(agent, _)| self.agents.get(agent).is_some_and(|session| session.halted.is_none()))) {

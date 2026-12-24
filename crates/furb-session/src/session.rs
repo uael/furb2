@@ -1,9 +1,9 @@
 //! session: one agent on its log. It takes one thing that ended at a time, keeps it in the log, and says what must follow. It opens no other
 //! log and knows no other agent: a word to one goes out as a line of a client, and what comes of it comes back to the call.
-use crate::{Fault, Result, call::{self, Call, Forgets}, client::{CALL, News, refused, text}, disk::{Held, note}, home::Home, look, people::needs, work::{Done, Made, Opened, Snapshot, Task, Work, ended, prints, sum}};
+use crate::{Fault, Result, call::{self, Call, Forgets}, client::{CALL, News, refused, text}, disk::{Held, note}, home::Home, look, people::needs, work::{Done, Made, Opened, Snapshot, Task, Work, ended}};
 use furb_agent::{Interpreter, Said, Sandbox, Stopped};
 use furb_config::{Known, Run, TRUST, Texts, Wish, event, near};
-use furb_log::{Damage, Event, Log, Memory, Open, PAGE, Rest, STOP, Step, kind};
+use furb_log::{Damage, Event, Log, Memory, Open, Rest, STOP, Step, kind};
 use furb_machine::{files::{self, Basis, Got, Outcome, Places, Wanted, digest}, job::{self, Spec}};
 use furb_protocol::{BY, MAIN, May};
 use serde::{Deserialize, Serialize, de::IgnoredAny};
@@ -17,6 +17,8 @@ mod stream;
 use back::Way;
 use stream::LOST;
 
+/// No sandbox takes less, in bytes.
+const LEAST: u64 = 25 << 20;
 /// After so many events the pages of a sandbox are saved, so a start plays at most so many again.
 const EVERY: u32 = 32;
 /// So many jobs of each kind keep their folder after their end. That of a reply holds its whole conversation.
@@ -66,10 +68,11 @@ struct Life {
   next: Texts,
 }
 
-/// Where the sandbox of an agent is: with the work that opens it, with a step, or here.
+/// Where the sandbox of an agent is: with the work that opens it, with a step, with a save that reads it, or here.
 enum Place {
   Opens,
   Steps,
+  Copies,
   Rests(Box<Sandbox>),
 }
 
@@ -128,6 +131,8 @@ pub(crate) struct Session {
   pub(crate) late: Option<Vec<Done>>,
   /// The last row that somebody outside may hear of.
   pub(crate) synced: i64,
+  /// The bytes of its memory, as it last opened or was saved.
+  size: u64,
   /// Whether its memory is on the way to the disk. Until it is there, no more of it follows.
   pub(crate) saves: bool,
   folder: PathBuf,
@@ -135,6 +140,8 @@ pub(crate) struct Session {
   held: Held,
   /// What each open reply wrote so far.
   streams: BTreeMap<String, stream::Stream>,
+  /// The output of each job that runs, open for all who read along.
+  tails: BTreeMap<String, job::Tail>,
   life: Option<Life>,
   queue: VecDeque<(Event, u8)>,
   /// How often the event of this step was cut before.
@@ -298,7 +305,7 @@ impl Session {
     let places = Arc::new(Places { own: Some(folder.join(SCRATCH)), ..(*home.places).clone() });
     let mut session = Self {
       also: also(&name), name, id, known: known(&log)?, works: News::new(log.works()?), commands: 1, writes: BTreeMap::new(), news: 1,
-      born: log.place(&life.made, |row, _| row)?, log, home, places, held: Held::new(folder.join("log")), folder, row, at, streams: BTreeMap::new(),
+      born: log.place(&life.made, |row, _| row)?, log, home, places, held: Held::new(folder.join("log")), size: Memory::size(&folder.join("log")), folder, row, at, streams: BTreeMap::new(), tails: BTreeMap::new(),
       made: life.made, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, asleep: None, last: None, halted: None, way: None, open: BTreeMap::new(), wants: Vec::new(), steps: Vec::new(), late: None, synced: row, saves: false, life: None, queue: VecDeque::new(), cuts: 0, judged: 0, asked: Vec::new(),
     };
     session.asleep = session.log.rests()?;
@@ -721,9 +728,11 @@ impl Session {
     let waits: BTreeMap<Word, &RawValue> = serde_json::from_str(&self.waits.now)?;
     for (client, key, name) in mem::take(&mut self.asked) {
       let command = name.starts_with("command");
-      let got = if command { self.log.told(&name)? } else { self.log.answer(&name)? };
-      // A question that it came back to waits again, also when it had an answer before. A command has its answer although a part of it still runs.
-      if waits.contains_key(&Word(Cow::Borrowed(&name))) && self.halted.is_none() && !(command && got.is_some()) {
+      let waits = self.halted.is_none() && waits.contains_key(&Word(Cow::Borrowed(&name)));
+      // A question that it came back to waits again, also when it had an answer before, so the log is not asked for each open one at each step.
+      let got = if command { self.log.told(&name)? } else if waits { None } else { self.log.answer(&name)? };
+      // A command has its answer although a part of it still runs.
+      if waits && got.is_none() {
         self.asked.push((client, key, name));
         continue;
       }
@@ -821,6 +830,11 @@ impl Session {
     }
   }
 
+  /// Whether the disk has all of its memory, so its sandbox can go at once.
+  pub(crate) fn saved(&self) -> bool {
+    !self.saves && self.way.is_none() && self.life.as_ref().is_some_and(|life| life.since == 0)
+  }
+
   /// Give the place of an open sandbox to another agent, once the disk has its memory.
   pub(crate) fn leaves_place(&mut self) {
     if self.saves || self.way.is_some() {
@@ -856,6 +870,9 @@ impl Session {
   pub(crate) fn wakes(&self) -> bool {
     self.life.is_some()
   }
+
+  /// The bytes that its sandbox takes while it is open. One that begins has no size yet.
+  pub(crate) fn holds(&self) -> u64 { self.size.max(LEAST) }
 
   /// Whether its sandbox is open while nothing is due.
   pub(crate) fn idle(&self, now: f64) -> bool {
@@ -914,6 +931,28 @@ impl Session {
 
 /// Steps.
 impl Session {
+  /// The memory of an agent was read for its save, on another thread.
+  fn copied(&mut self, got: Outcome<(Box<Sandbox>, Vec<u64>, Memory)>) {
+    // The agent can have ended since, and even live again by another sandbox. What was read still goes to the disk, as `saves` says.
+    let life = self.life.as_mut().filter(|life| matches!(life.sandbox, Place::Copies));
+    match got {
+      Ok((sandbox, prints, memory)) => {
+        self.size = memory.size as u64;
+        if let Some(life) = life {
+          (life.sandbox, life.prints) = (Place::Rests(sandbox), prints);
+        }
+        self.wants.push(Want::Do(Task::Save { log: self.folder.join("log"), memory }));
+      }
+      Err(why) => {
+        note(&format!("the memory of {} could not be read for its save, so the agent opens again from the one before: {why}", self.name));
+        self.saves = false;
+        if life.is_some() {
+          self.sleep();
+        }
+      }
+    }
+  }
+
   pub(crate) fn took(&mut self, done: Done) -> Result<()> {
     if let Some(late) = &mut self.late {
       late.push(done);
@@ -923,6 +962,10 @@ impl Session {
       Done::Opened(got) => self.woke(got),
       Done::Stepped { step, .. } if self.life.is_none() => self.misses(&step.event),
       Done::Stepped { sandbox, step, said } => self.stepped(sandbox, step, said),
+      Done::Copied(got) => {
+        self.copied(got);
+        Ok(())
+      }
       Done::Saved { got, .. } => {
         self.saves = false;
         if self.ended() {
@@ -975,6 +1018,7 @@ impl Session {
   fn woke(&mut self, got: Result<Opened>) -> Result<()> {
     match (got, &mut self.life) {
       (Ok((sandbox, prints, clock, played)), Some(life)) => {
+        self.size = sandbox.memory().len() as u64;
         (life.sandbox, life.prints, life.since, self.clock) = (Place::Rests(sandbox), prints, played, clock);
         Ok(())
       }
@@ -1135,22 +1179,16 @@ impl Session {
     Ok(())
   }
 
-  /// Send the pages of the sandbox that differ from those that stand to the disk, in this room. That is slow at times, so another thread writes them.
+  /// Send the pages of the sandbox that differ from those that stand to the disk, in this room. To find them takes a second for a memory of some
+  /// hundred MB, and to write them can take longer, so other threads do both. The agent hears nothing until they are found.
   pub(crate) fn save(&mut self, room: &mut Option<Vec<u8>>) {
-    let Some(life) = self.life.as_mut().filter(|_| !self.saves) else { return };
-    let Place::Rests(sandbox) = &life.sandbox else { return };
-    let Some(mut bytes) = room.take() else { return };
-    let whole = sandbox.memory();
-    let new = prints(whole);
-    let places: Vec<usize> = (0..new.len()).filter(|at| life.prints.get(*at) != new.get(*at)).collect();
-    bytes.clear();
-    bytes.reserve(whole.len());
-    for page in places.iter().filter_map(|at| whole.chunks(PAGE).nth(*at)) {
-      bytes.extend_from_slice(page);
+    let Some(life) = self.life.as_mut().filter(|life| !self.saves && matches!(life.sandbox, Place::Rests(_))) else { return };
+    let Some(bytes) = room.take() else { return };
+    let memory = Memory { row: self.row, at: self.at, by: self.home.interpreter.name().to_owned(), size: 0, sum: [0; 2], places: Vec::new(), bytes };
+    if let Place::Rests(sandbox) = mem::replace(&mut life.sandbox, Place::Copies) {
+      (life.since, self.saves) = (0, true);
+      self.steps.push(Task::Copy { sandbox, prints: mem::take(&mut life.prints), memory });
     }
-    let memory = Memory { row: self.row, at: self.at, by: self.home.interpreter.name().to_owned(), size: whole.len(), sum: sum(&new), places, bytes };
-    (life.prints, life.since, self.saves) = (new, 0, true);
-    self.wants.push(Want::Do(Task::Save { log: self.folder.join("log"), memory }));
   }
 
   /// A step that was cut changed nothing. First the program that ran is stopped and the same event comes again. Then the event comes as a

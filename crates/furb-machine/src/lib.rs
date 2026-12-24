@@ -51,6 +51,9 @@ pub fn homed(home: &Path, text: &str) -> String { base::homed(home, text) }
 /// The seconds since 1970.
 pub fn now() -> f64 { base::now() }
 
+/// This share, from 0 to 1, of the memory of the machine, in bytes. Where the system does not tell that memory it is without a bound.
+pub fn share(of: f64) -> u64 { job::processes::share(of) }
+
 /// Gives the thread that calls it its turn before the other work of the machine, for one on which a person waits.
 ///
 /// What it starts and each other thread keep the usual turn. A system that knows no such thing leaves all as it was.

@@ -1,7 +1,7 @@
 //! What the system tells of processes and of its memory.
 
 use rustix::process::{Pid, Signal, getpgid, getpid, kill_process};
-use std::{fs::File, io, os::unix::fs::FileExt as _, path::Path, thread, time::Duration};
+use std::{fs::File, io, os::unix::fs::FileExt as _, path::Path, sync::OnceLock, thread, time::Duration};
 use system::{all, held, machine, process};
 
 /// A process as the system shows it while it lives. Its number goes to another one later, but never with the same birth.
@@ -134,6 +134,12 @@ impl Kin {
        {:.1} GB of this machine{why}. The largest was {largest}.", self.0.len(), gb(all),
     ))
   }
+}
+
+#[expect(clippy::cast_precision_loss, clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "no bound is so sharp, and one that is too large or below zero ends at the last number that there is")]
+pub(crate) fn share(of: f64) -> u64 {
+  static ALL: OnceLock<u64> = OnceLock::new();
+  (*ALL.get_or_init(|| machine().map_or(u64::MAX, |(all, _)| all)) as f64 * of) as u64
 }
 
 #[expect(clippy::cast_precision_loss, reason = "a person reads one digit of it, and no bound is so sharp")]
