@@ -308,9 +308,7 @@ held = [
   { law = "A field that a daemon does not know costs a client neither its line nor its link.", case = "xtask/check/breaks.py protocol" },
   { law = "A kernel of any age takes the next one.", at = "crates/furb-agent/interpreter/renew.py", line = 'space["renewed"](old, code)' },
   { law = "What a kit keeps on the disk is read by a kit of another age, or left out.", case = "kits/claude/try.py limits of another build" },
-]
-gap = [
-  { law = "The window and `furb say` of the build before work with the daemon of now, and the other way round.", see = "no check runs two builds of the client", where = "crates/furb-session" },
+  { law = "The window and `furb say` of the build before work with the daemon of now, and the other way round.", case = "xtask/check/window.py ages" },
 ]
 
 [[mistake]]
