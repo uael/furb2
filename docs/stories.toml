@@ -612,7 +612,7 @@ lines = [
   { says = "The talk shows as a tree with each way that he left by going back, his messages as its nodes, and a press on one goes there.", at = "kits/rewind" },
   { says = "In the changes he opens a talk at a line, several lines, a file, a folder or an image, the agent answers right there, he closes it when it is settled, and the page shows it as one row that leads there.", at = "kits/git" },
   { says = "Beside the branch the pull request says by a sign and a color whether its checks run, passed or failed, and a press leads to the one that failed.", at = "kits/git" },
-  { says = "When he goes back and keeps the files, the agent reads which of them changed since that moment and that this work is done, so it begins nothing again.", at = "kits/rewind" },
+  { says = "When he goes back and keeps the files, the agent reads which of them changed since that moment and that this work is done, so it begins nothing again.", at = "kits/rewind", run = "breaks:back + walks:the talk goes back and the files stay" },
   { says = "He sees all the ways that a talk took, with the points where he went back, and moves from one to another by a press.", at = "kits/rewind" },
 ]
 

@@ -13,6 +13,8 @@ PLANTS = [
   ("a person reads a row in place of his words", "if said else", "if 0 else"),
   ("who brings back what he left reads a row", 'if given.get("again") else', "if 0 else"),
   ("a copy begins after its moment", '"before": row}', '"row": row}'),
+  ("an agent whose files stayed does not know that its work is done", "[*told, DONE]", "told"),
+  ("an agent whose files stayed loses them", "    if not put:\n", "    if False:\n"),
   ("the note of a going back is lost", "undoes it.\\n{given['note']}", "undoes it."),
   ("the files are kept again at each reply", '  b["dirty"] = any(', '  b["dirty"] = True or any('),
   ("a large file that changed is named to nobody", "    if large: told", "    if 0: told"),
@@ -57,6 +59,25 @@ def follows(texts, Walk):
   told = " ".join(text for name, text in w.furb.history if name == "back")
   if not all(one in told for one in ("that way fails", "a, made", "at rest: own", "as they are: huge", "3 commands ran since. What they changed elsewhere stays.")): return f"the agent reads {told}"
   if len(w.furb.me.rewind["ran"]) != 3: return "it went back, and the commands that ran are counted no more"
+
+def stays(texts, Walk):
+  """The talk goes back and the files stay: the agent reads which of them changed since, and that this work is done. None is put back."""
+  for changed in True, False:
+    w = Walk(texts, ["rewind"]); trees, first, asked = ["t1", "t2", "t2"] if changed else ["t1"] * 3, w.rows + 1, []
+    def git():
+      while one := next(((n, a[2]) for n, a in w.open.items() if a[0] == "files" or a[0] == "bash" and "furb keeps the files" in a[2][0]), None):
+        name, (what, *_) = one
+        if type(what) is list: w.give(name, w.good("files", w.open[name][2])); continue
+        asked.append(what)
+        tree = trees.pop(0) if "write-tree" in what else ""
+        w.give(name, [0, f"\n\n{tree}\nhead of {tree}\n/top\n" if tree else "M\0a\0A\0made\0D\0old\0"])
+    w.say(""); git(); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('work')", 100])
+    w.give(next(n for n, a in w.open.items() if a[2][:1] == ["work"]), [0, "ok"]); git(); w.open.clear(); asked.clear()
+    w.step("back", first, "script", [], {"to": first, "undo": w.rows, "note": "", "files": False, "marks": w.furb.me.rewind["marks"], "ran": w.furb.me.rewind["ran"], "who": "", "about": "", "by": "room"}); git()
+    if any("rm -f --" in one or "checkout-index" in one for one in asked): return "files that should stay are put back"
+    told = " ".join(text for name, text in w.furb.history + w.furb.inbox if name == "back")
+    wants = ("in /top since then: a, made (new), old (deleted).", "HEAD was head of t1 then and is head of t2", "this work is done", "1 command ran since") if changed else ("none changed since then",)
+    if not all(one in told for one in wants) or not changed and "work is done" in told: return f"the agent reads {told}"
 
 def copies(texts, Walk):
   """An agent begins a copy of itself at a moment, and stays where it is."""
@@ -104,7 +125,7 @@ def speaks(texts, Walk):
     said.extend(words[2] for kind, _, *words in json.loads(got)["calls"] if kind == "say")
     return got
   w.kernel.step = heard
-  w.say(""); w.open.clear()
+  w.say(""); w.open.clear(); w.furb.me.rewind["since"] = 1  # so no file is looked at
   w.step("back", 1, "script", [], {"to": 1, "undo": 9, "note": "", "files": False, "marks": [], "who": "@someone", "said": "make it blue", "about": "", "by": "room"})
   if said != ["Rewound to before “make it blue”. The files stay as they are."]: return f"he reads {said}"
   if w.furb.me.rewind["undo"] != 9: return "nobody knows what brings it back"
@@ -112,7 +133,7 @@ def speaks(texts, Walk):
   if said[1:] != ["Restored what was rewound. The files stay as they are."]: return f"after he brought it back he reads {said[1:]}"
   if "rewind(9) undoes it" not in " ".join(text for name, text in w.furb.history + w.furb.inbox if name == "back"): return "the agent does not read how it is undone"
 
-SCENES = {"a person reads what he went back to": speaks, "the files go back too": follows, "a copy begins at a moment": copies, "a repository is slow to read": slow, "a command of a kit runs beside": beside}
+SCENES = {"the talk goes back and the files stay": stays, "a person reads what he went back to": speaks, "the files go back too": follows, "a copy begins at a moment": copies, "a repository is slow to read": slow, "a command of a kit runs beside": beside}
 
 def rewinds(w):
   """Esc twice takes a message back with the files. What was left folds into one line, which a click opens and /rewind brings back."""

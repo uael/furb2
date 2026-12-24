@@ -97,8 +97,8 @@ def _names(text):
   rows = text.split("\0")[:-1]
   return dict(zip(rows[1::2], rows[::2]))
 
-async def _restore(to, undo):
-  """Put each file back that changed since a row while this agent worked, and say what came of it. What changed while it was at rest is of another hand, and stays."""
+async def _restore(to, undo, put=True):
+  """Put each file back that changed since a row while this agent worked, and say what came of it. What changed while it was at rest is of another hand, and stays. With put=False it only names what changed."""
   b = me.rewind
   if to <= b["since"]: return "The files stay as they are, since furb has no copy of them from then."
   then = [kept for row, _, kept in b["marks"] if row <= to][-1:]
@@ -113,8 +113,13 @@ async def _restore(to, undo):
     pairs = [tree for a, z in zip(here[at:], here[at + 1:]) if a[1] == "rest" and a[2][0] != z[2][0] for tree in (a[2][0], z[2][0])]
     then, here_now = ({*"".join(kept[4:]).split("\t")} - {""} for kept in (was, now))
     apart = [one.split(" ")[1] for one in here_now if one.endswith(" /")]
-    if apart: told.append(f"Folders in {top} that are repositories of their own, {apart[0]} of them, stay as they are: furb keeps the files of the repository that an agent works in.")
+    if apart and put: told.append(f"Folders in {top} that are repositories of their own, {apart[0]} of them, stay as they are: furb keeps the files of the repository that an agent works in.")
     large = {one.split(" ", 2)[2] for one in then ^ here_now if not one.endswith(" /")}
+    if not put:
+      change = _names(await _shell(_DIFF, top, was[0], now[0], before_reply=True)) if was[0] != now[0] else {}
+      if change or large: told.append(f"Changed in {top} since then: {_few([*(path + {'A': ' (new)', 'D': ' (deleted)'}.get(how, '') for path, how in change.items()), *sorted(large)])}.")
+      if was[1] != now[1]: told.append(f"HEAD was {was[1][:10] or 'none'} then and is {now[1][:10] or 'none'}.")
+      continue
     if large: told.append(f"These are new to git and over 20 MB, so furb keeps no copy of them, and they stay as they are: {_few(sorted(large))}.")
     if was[0] == now[0]: continue
     others = _names(await _shell(_DIFF, top, *pairs, before_reply=True)) if pairs else {}
@@ -126,6 +131,7 @@ async def _restore(to, undo):
     if mine: told.append(f"Files restored in {top}: {_few(mine)}.")
     if left := [path for path in change if path in others]: told.append(f"These stay as they are, since they also changed while you were at rest: {_few(left)}.")
     if was[1] != now[1]: told.append(f"Commits stay in git: HEAD was {was[1][:10] or 'none'} then and is {now[1][:10] or 'none'}.")
+  if not put: return "\n".join([*told, DONE]) if told else "The files stay as they are, and none changed since then."
   b["dirty"] = True
   await _keep("ask", hold=120)
   if not told and b["off"].get(me.cwd): return f"The files stay as they are, since furb has no copy of them: {b['off'][me.cwd][0]}."
@@ -139,8 +145,9 @@ def _stays(n): return f"{n} command{'s' * (n != 1)} ran since. What {'they' if n
 
 def _few(paths): return ", ".join([*paths][:12]) + f" and {len(paths) - 12} more" * (len(paths) > 12)
 
-async def _restored(to, undo):
-  try: return await _restore(to, undo)
+DONE = "The files stay so: this work is done, though you know nothing of it. Look at these files before you go on, and do none of it again."
+async def _restored(to, undo, put=True):
+  try: return await _restore(to, undo, put)
   except Refused as why: return f"Not each file is as it was then: {why}"
 
 async def _go(to, note, files, past, copy):  # talk is a verb of the engine
@@ -164,10 +171,13 @@ async def _came(to, given):
   if not given: return
   ran = given.get("ran", [])
   me.rewind |= {"marks": given["marks"], "ran": ran, "dirty": True, "undo": given["undo"]}
-  told = await _restored(given["to"], given["undo"]) if given["files"] else "The files stay as they are."
-  if given["files"] and not given.get("again"): told = f"{told}\n{_stays(_since(given['to'], ran))}".strip()
+  hears = lambda told: given["who"] and send("say", given["who"], given["about"], f"{_place(to, given)}. {told}", False)  # how to undo it stands in the window, where he presses it
+  told, again = "The files stay as they are.", given.get("again")
+  if not given["files"]: hears(told)  # he chose that, and the names are for the agent, which no longer knows its work
+  if given["files"] or not again: told = await _restored(given["to"], given["undo"], given["files"])
+  if not again: told = f"{told}\n{_stays(_since(given['to'], ran))}".strip()
   to_inbox("back", f"{told}\nrewind({given['undo']}) undoes it.\n{given['note']}".strip())
-  if given["who"]: send("say", given["who"], given["about"], f"{_place(to, given)}. {told}", False)  # how to undo it stands in the window, where he presses it
+  if given["files"]: hears(told)
   if given["note"] or not given["who"]:
     p = asks.get(given["by"]) or asks["room"]
     p.unread, p.idle = True, 0

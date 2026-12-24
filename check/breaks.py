@@ -1575,6 +1575,10 @@ def back(s):
   told = goes(s, "undo", way[0])
   law(files() == ["two\n", "new\n", "d\n", "changed\n"], "after the undo the files are", files(), told)
   law(s.answer(s.ask("h", "answer(x)")) == 3, "after the undo x is", s.said("answer")[-1])
+  goes(s, "stay", here[3:] + " files=no")
+  reads = s.answer(s.ask("i", "answer(''.join(text for name, text in history if name == 'back'))"))
+  law(files() == ["two\n", "new\n", "d\n", "changed\n"], "the files should stay, and they are", files(), reads)
+  law(all(one in reads for one in ("Changed in", "a, deep/er/f (new), made (new), own", "this work is done")), "an agent whose files stay reads", reads)
   s.dies(left)
   law(not s.rows("select 1 from log where undone is not null"), "steps were cut", s.rows("select kind, undone from log where undone is not null"))
 
