@@ -1,7 +1,8 @@
 """builds: does a session go on while newer builds of furb take it over, and does the build before come back when a newer one cannot open it?
 
 Each build is a folder of its own with the program and its texts, and a link names the newest one, as an install does. A command, a program
-that waits and a reply are under way at each take-over. The builds that must be refused are the control.
+that waits and a reply are under way at each take-over. `history` also plays, at each run, a build
+that cuts the command, the reply or the program as it takes over: each must be found.
 A build that is a script around the real program is known to its session by the real one once that took over, so no later build at the link is seen: play it last.
 
   python3 check/builds.py [CASE...]    each case, or some: history, moves, worse, cut, crash, hand, reaped"""
@@ -19,6 +20,7 @@ from changes import to_inbox
 
 WORK = r'''if asking.get().id != "room":
   slow, x = bash("i=0; until [ -e enough ]; do i=$((i+1)); echo s$i >> slow.txt; sleep 0.1; done"), 41
+  print("the next program waits for it")
 else: say("heard")
 ---
 if asking.get().id != "room":
@@ -33,8 +35,9 @@ class Builds(kills.Session):
     super().__init__(kills.TMP / f"furb-builds/{os.getpid()}-{name}", 1)
     shutil.rmtree(self.folder / "root"); del self.env["FURB_ROOT"]
     self.n, self.shut, self.halted, self.program = 0, 0, False, str(self.folder / "app/furb")
-    script = self.folder / "h/kits/scripted/script.py"
-    script.write_text(script.read_text().replace("\nask = ", "\nimport time; time.sleep(1.5)\nask = "))
+    script, self.hold = self.folder / "h/kits/scripted/script.py", self.folder / "held"
+    before, after = script.read_text().split("\nfor i, piece in ")
+    script.write_text(f"{before}\nwhile (here.parents[3] / 'held').exists(): time.sleep(0.01)\nfor i, piece in {after}")
     (self.folder / "h/kits/scripted/words").write_text(WORK)
     self.put()
 
@@ -88,18 +91,47 @@ def newer(app):
 TOOK = """select (select count(*) from entry where kind = 'furb' and undone is null), (select count(distinct json_extract(said, '$[2]')) from entry
   where kind = 'kit' and undone is null and json_extract(said, '$[1]') = 'memory' and said like '%# app%')"""
 
-def history(s, wrong):
+def planted(kind, place):
+  """What a build does that cuts one thing as it takes over. It kills the process group of each command or reply that runs, or takes from the program what it held."""
+  def spoil(app):
+    newer(app)
+    if kind == "program":
+      with open(app / "text/engine.py", "a") as text: text.write('\nnames["x"] = 0\n')
+      return
+    (app / "furb").rename(app / "real")
+    (app / "furb").write_text(f"""#!/bin/sh
+[ "$1" = serve ] && for one in "{place}"/main/jobs/{kind}*; do [ -e "$one/end" ] || kill -9 -$(od -An -tu4 -j4 -N4 "$one/claim" | tr -d ' '); done
+exec "${{0%/*}}/real" "$@"
+""")
+    (app / "furb").chmod(0o755); os.utime(app / "furb", (1, 1))
+  return spoil
+
+CUTS = {"bash": "the command was cut", "reply": "a reply was cut", "program": "the answer is"}  # what a planted build cuts, and the law that must see it
+
+def history(s, wrong, plant=""):
   s.start()
   s.until("door", 120, lambda: to_inbox(s, "check", {"key": "task", "ask": "work", "answer_type": "str"}))
   s.until("command", 60, lambda: len(s.slow()) > 2)
+  ended = lambda name: [json.loads(said) for said, in s.rows(f"select said from entry where kind = 'done' and json_extract(said, '$[1]') = '{name}'")]
+  [(slow,)] = s.rows("select call.name from call join entry on entry.row = call.row where entry.kind = 'bash' and entry.said like '%slow.txt%'")
+  s.until("program that waits", 60, lambda: len(s.rows("select 1 from entry where kind = 'done' and json_extract(said, '$[1]') like 'reply%'")) > 1)
   pid, s.shut = s.daemon.pid, 0
   for n in range(3):
-    s.until("reply under way", 30, lambda: to_inbox(s, "ada", {"key": f"m{n}", "say": f"message {n}"}) and s.rows("select 1 from call where name like 'reply%'"))
-    s.runs(s.put(newer))
+    s.hold.touch()  # so the reply to this message ends after the take-over, however long that takes
+    s.until("door", 30, lambda: to_inbox(s, "ada", {"key": f"m{n}", "say": f"message {n}"}))
+    [(row,)] = s.until("message", 30, lambda: s.rows(f"select row from log where key like '% m{n}' and undone is null"))
+    [(reply,)] = s.until("reply under way", 30, lambda: s.rows(f"select name from call where name like 'reply%' and row > {row}"))
+    id = s.put(planted(plant, s.place) if plant and n == 2 else newer)
+    s.runs(kills.build(real) if (real := s.folder / "app/real").exists() else id)
+    s.hold.unlink()
+    [said] = s.until("end of the reply", 30, lambda: ended(reply))
+    if said[3] is not None or "heard" not in json.dumps(said[2]): wrong.append(f"a reply was cut: {json.dumps(said):.300}")
+  runs = lambda: [path for kit, path in NEWER.items() if s.held()[kit]["now"] != (s.folder / "app" / path).read_text()]
+  s.until("texts of the newest build in the session", 120, lambda: not runs())
   (s.work / "enough").touch()  # the end of the command wakes the agent, which takes the newest texts before it hears anything
+  [said] = s.until("end of the command", 60, lambda: ended(slow))
+  if said[3] is not None or said[2][0] != 0: return wrong.append(f"the command was cut: {json.dumps(said):.300}")
   s.until("three kernels, engines and kits in the open agent", 60, lambda: s.rows(TOOK) == [(6, 3)])
-  for kit, path in NEWER.items():
-    if s.held()[kit]["now"] != (s.folder / "app" / path).read_text(): wrong.append(f"the session does not run {path} of the newest build")
   print(f"three builds took over, and the door was shut for {s.shut * 1000:.0f} ms at most")
   [(said,)] = s.until("answered", 60, lambda: s.rows("select said from entry where kind = 'answer' and cause > 0"))
   if json.loads(said)[3] != "42": wrong.append(f"the answer is {said}")
@@ -212,14 +244,16 @@ def reaped(s, wrong):
   try: s.until("end of each dead child", 20, lambda: not dead())
   except TimeoutError: wrong.append(f"{len(dead())} dead children stay after 100 commands and one take-over")
 
-def run(case):
-  wrong, s, over = [], Builds(case.__name__), threading.Event()
+def run(case, *plant):
+  wrong, s, over = [], Builds(*plant or [case.__name__]), threading.Event()
   window = threading.Thread(target=watched, args=(s, over)); window.start()
-  try: case(s, wrong)
+  try: case(s, wrong, *plant)
   except Exception as why: wrong.append(f"{type(why).__name__}: {why}")
   over.set(); window.join()
   s.end()
   wrong += s.wrong
+  if plant and not any(w.startswith(CUTS[plant[0]]) for w in wrong): wrong = [f"THE CONTROL IS NOT SEEN: a build that cuts a {plant[0]} gives {wrong or 'no fault'}"]
+  elif plant: print(f"a build that cuts a {plant[0]}: {wrong[0]:.160}"); wrong = []
   if not wrong: shutil.rmtree(s.folder, ignore_errors=True)
   return [f"{case.__name__}: {w}" for w in wrong]
 
@@ -227,6 +261,7 @@ if __name__ == "__main__":
   cases = {f.__name__: f for f in (history, moves, worse, cut, crash, hand, reaped)}
   if unknown := set(sys.argv[1:]) - cases.keys(): sys.exit(f"no case {sorted(unknown)}: the cases are {[*cases]}")
   picked = [cases[name] for name in sys.argv[1:] or cases]
-  with concurrent.futures.ThreadPoolExecutor(len(picked)) as pool: wrong = [w for some in pool.map(run, picked) for w in some]
-  print("\n".join(w[:1500] for w in wrong) or f"{len(picked)} cases hold")
+  plays = [(case,) for case in picked] + [(history, plant) for plant in CUTS if history in picked]
+  with concurrent.futures.ThreadPoolExecutor(len(plays)) as pool: wrong = [w for some in pool.map(lambda play: run(*play), plays) for w in some]
+  print("\n".join(w[:1500] for w in wrong) or f"{len(picked)} cases hold" + f", and the control is seen: each of {len(plays) - len(picked)} builds that cut something is found" * (history in picked))
   sys.exit(bool(wrong))
