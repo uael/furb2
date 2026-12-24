@@ -264,7 +264,8 @@ def reverts(w):
   w.type("\x1b[1;5F"); w.until("(?m)^ +wrote it( |$)")
   assert "/revert" not in w.text() and not re.search(r"write\d", w.text()), w.text()
 
-WINDOWS = {"rewinds": ('await bash("echo two > a")\nsay("wrote it")', rewinds), "reverts": ("""await bash("printf 'one\\\\ntwo\\\\nthree\\\\n' > a.py")
+# A real model takes longer than git, and on a busy machine this one would begin its command before the files were kept.
+WINDOWS = {"rewinds": ('await asyncio.gather(*[a for a in calls.values() if a.kit == "rewind"])\nawait bash("echo two > a")\nsay("wrote it")', rewinds), "reverts": ("""await bash("printf 'one\\\\ntwo\\\\nthree\\\\n' > a.py")
 t = await write((await read("a.py")).replace("two", "2"))
 await write(t.replace("2", "22"))
 say("wrote it")""", reverts)}
