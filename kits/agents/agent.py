@@ -22,7 +22,7 @@ async def handover(label="work", keep=None):
   return await _handover(label, keep)
 
 def pause(name="", why="", minutes=0):
-  """Ask no model for that agent, or you, nor those that it began, until resume(name) or the minutes pass. What runs goes on. A limit needs no pause: requests wait there."""
+  """Ask no model for that agent, or you, nor those that it began, until resume(name) or the minutes pass. What runs goes on, and a limit needs none."""
   return _pause(name, "pause", why, minutes)
 
 def resume(name=""):

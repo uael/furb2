@@ -62,7 +62,7 @@ class Call(asyncio.Future):
   """What runs outside. It ends awaited or not, and no restart cuts it. Its name is bound with no assignment: await bash12 works in each later reply, also after its end."""
   heard, show, what, said = False, None, None, None
   def __await__(self): return _awaits(self)
-  def so_far(self, show=None): return bash(f'cat "$TMPDIR/../jobs/{self.id}/out"', ok=None, show=show)  # what it wrote until now
+  def so_far(self, show=None): return bash(f'cat "$TMPDIR/../jobs/{self.id}/out"', ok=None, show=show)
   def cancel(self, msg=None):
     if calls.pop(self.id, None): send("stop", self.id)
     if own := running.get(self.id): own.cancel(msg)
@@ -102,8 +102,9 @@ def bash(command, stdin="", timeout=600, ok=(0,), show=None):
   """Run a shell command in me.cwd, for its Out, stderr included. A code that ok lacks raises with the output, also inside a pipe, but for a search that finds nothing. ok=None takes each."""
   def made(got):
     out = Out(f"$ {command[:80]}" + f", exit {got[0]}" * (got[0] not in (0, 141)), got[1])
-    out.code, out.kept_at = got[0], "".join(got[2:])
-    if out.kept_at: to_inbox(out.path, f"It wrote over 1 MB, so your program has its two ends, and {out.kept_at} holds all of it")
+    out.code, out.kept_at = got[0], "".join(got[2:3])
+    if out.kept_at: to_inbox(out.path, f"Over 1 MB: your program has its two ends, and {out.kept_at} all of it")
+    for told in got[3:]: to_inbox(out.path, told)
     if ok is not None and out.code not in (*ok, 141) and not (out.code == 1 and _unfound(command, out)):
       why = Refused(f"exit {out.code}: {command[:200]}\n{shorten(out, 8000)}")
       why.out = out
@@ -148,7 +149,7 @@ def end(p):
   if p.called: room.called, room.now, room.unread, room.idle, room.why, room.words = True, True, True, 0, "", (*room.words, *_heard(inbox))
 
 def stop(name):
-  """End a program, a call, or an ask with all that runs for it, by name. All else goes on."""
+  """End a program, a call, or an ask with all that runs for it, by name."""
   if (name := getattr(name, "id", name)) in asks and name not in calls:
     send("stop", name)
     _halt(asks[name])
@@ -161,7 +162,7 @@ def say(text, to="", about=""):
   if to == "room": to = ""
   if p and to[:1] in "@":
     p.loud.discard(program.get())
-    asks["room"].words = _unheard(program.get())  # what came later waits on
+    asks["room"].words = _unheard(program.get())
   send("say", to, about, text)
   for f in hooks["say"]: start(f, to, about, text)
   if not any(t[0] == program.get() and str(text) in t[1] for t in history): to_inbox("told", str(text))
@@ -297,16 +298,54 @@ async def run(p, name, parts):
   _wake(p)
 
 # What follows is in no text that you read at your start. await read("furb://crates/furb-agent/text/engine.py", defined()) names it.
-import posixpath as _paths, reprlib as _reprlib, time as _time, weakref as _weakref
+import bisect as _bisect, collections as _collections, posixpath as _paths, reprlib as _reprlib, time as _time, weakref as _weakref
 
 _unread = {}  # by path the lines that a show had to leave out and that none has shown since
+
+_most = 4000  # so many pairs of rows that are the same are searched by difflib
+
+def _matcher(a, b, junk=True):
+  """What stands in both. The search of difflib takes the product of all that comes again, such as empty lines: one write of a table of 9,000 rows used up what a step may compute, and its agent stood still. So past _most of them the blocks come from _aligned()."""
+  found = difflib.SequenceMatcher(None, a, b, junk)
+  if sum(len(found.b2j.get(row, ())) for row in a) > _most: found.matching_blocks = _aligned(a, b)
+  return found
+
+def _aligned(a, b):
+  """The blocks of difflib, [place in a, place in b, how many]: what each side holds once leads, a small gap between two of these is searched, and a large one is held row by row."""
+  most = min(len(a), len(b))
+  top = next((n for n in range(most) if a[n] != b[n]), most)
+  low = next((n for n in range(most - top) if a[-1 - n] != b[-1 - n]), most - top)
+  end_a, end_b = len(a) - low, len(b) - low
+  one, two = _collections.Counter(a[top:end_a]), _collections.Counter(b[top:end_b])
+  place, ends, before = {b[j]: j for j in range(top, end_b) if two[b[j]] == 1}, [], {}
+  for i in range(top, end_a):  # the longest chain that keeps the order of both: ends holds its last pair for each length
+    if one[a[i]] != 1 or a[i] not in place: continue
+    at = _bisect.bisect_left(ends, j := place[a[i]], key=lambda pair: pair[1])
+    before[i, j] = ends[at - 1] if at else None
+    ends[at:at + 1] = [(i, j)]
+  chain, pair, blocks = [], ends[-1] if ends else None, [[0, 0, top]]
+  while pair:
+    chain.append(pair)
+    pair = before[pair]
+  def joins(i, j, n):
+    x, y, size = blocks[-1]
+    if (x + size, y + size) == (i, j): blocks[-1][2] += n
+    elif n: blocks.append([i, j, n])
+  for i, j, n in [*((i, j, 1) for i, j in reversed(chain)), (end_a, end_b, low)]:
+    x, y = blocks[-1][0] + blocks[-1][2], blocks[-1][1] + blocks[-1][2]
+    ours, theirs = a[x:i], b[y:j]
+    if sum(map(_collections.Counter(theirs).__getitem__, ours)) <= _most: same = difflib.SequenceMatcher(None, ours, theirs, False).get_matching_blocks()
+    else: same = [(k, k, p == q) for k, (p, q) in enumerate(zip(ours, theirs))]
+    for k, l, size in same: joins(x + k, y + l, int(size))
+    joins(i, j, n)
+  return [*(tuple(block) for block in blocks if block[2]), (len(a), len(b), 0)]
 
 def _changes(old):
   """What a write shows: the first three lines of each change, and where lines went, the one that stands there now. A change that your program spells word for word, a long one that an earlier program of yours did, or one that stands above already, gives its numbers alone: to read it again said nothing, and was up to a tenth of all that an agent read."""
   spelled, seen, before = "".join(linecache.cache.get(program.get(), (0, 0, ()))[2]), set(), "\n".join(t for who, t in history if who[:5] == "reply")
   def how(rows):
     shown, how.known = [], []
-    for op, _, _, a, b in difflib.SequenceMatcher(None, old.lines, rows).get_opcodes():
+    for op, _, _, a, b in _matcher(old.lines, rows).get_opcodes():
       new = "\n".join(rows[a:b])
       if op == "equal": continue
       if len(new.strip()) > 8 and (new in spelled or new in seen) or len(new) > 80 and new in before: how.known.append(f"{a + 1}-{b}" if b > a + 1 else f"{b}")
@@ -330,7 +369,7 @@ def _broke(old, rows):
 def _joined(old, mine, now):
   """The text of now with your change on it, and the lines of now at which both changed. Lines that touch are one place, and the same change on both sides is none."""
   was, new, rows = (t.split("\n") for t in (old, mine, now))
-  ops = lambda to: [(i, j, to[a:b], a) for op, i, j, a, b in difflib.SequenceMatcher(None, was, to).get_opcodes() if op != "equal"]
+  ops = lambda to: [(i, j, to[a:b], a) for op, i, j, a, b in _matcher(was, to).get_opcodes() if op != "equal"]
   theirs = ops(rows)
   ours = [o for o in ops(new) if o[:3] not in [t[:3] for t in theirs]]
   meet = {a + n for i, j, put, a in theirs if any(i <= o[1] and o[0] <= j for o in ours) for n in range(not not put, max(len(put), 1) + 1)}
@@ -450,7 +489,8 @@ def start(f, *x):
       takes, rest = [p.kind for p in _signature(f).parameters.values()], inspect.Parameter.VAR_POSITIONAL
       got = f(*x[:None if rest in takes else sum(k < rest for k in takes)])
       if asyncio.iscoroutine(got): await got
-    except Exception as e: to_inbox(f.__name__, _fault(e))
+    except Exception as e:
+      if [f.__name__, why := _fault(e)] not in history + inbox: to_inbox(f.__name__, why)  # one that fails at each event is told once
   back = asking.set(None)
   loop().create_task(safe()).kit = f.__module__
   asking.reset(back)
@@ -880,7 +920,7 @@ def _picked(keep):
 def _changed(old, text):
   """What changed of a text, by its lines. A line of prose is a paragraph, so a long one that kept half of its words is told once and by its words, as `git diff --word-diff` does. What stayed shows only where that is."""
   a, b, out = old.splitlines(), text.splitlines(), []
-  for group in difflib.SequenceMatcher(None, a, b).get_grouped_opcodes(1):
+  for group in _matcher(a, b).get_grouped_opcodes(1):
     out.append(f"@@ line {group[0][3] + 1} @@")
     for op, i, j, k, l in group:
       if op == "equal": out += [f" {row[:80]}{'…' * (len(row) > 80)}" for row in a[i:j]]
@@ -891,7 +931,7 @@ def _by_words(old, new):
   """The time grows with the square of what is compared, so a very long part is told by its lines."""
   if not (old and new and 300 < len(old + new) < 40000): return
   x, y = (re.findall(r"\S+\s*|\s+", t) for t in (old, new))
-  same = difflib.SequenceMatcher(None, x, y, False)
+  same = _matcher(x, y, False)
   if same.ratio() < .5: return
   out = ""
   for op, i, j, k, l in same.get_opcodes():

@@ -60,7 +60,7 @@ def _wrote(id, path, text, at, base):
   old = next((one for one in held if isinstance(one, Text) and one.base == base), None) if base else ""
   if old is None or len(text) > 1_000_000: return
   was, now, b = old.splitlines(True) if base else [], text.splitlines(True), me.rewind.setdefault("wrote", {})
-  b[id] = [path, at, not base, [[i, was[i:j], k, now[k:l]] for g in difflib.SequenceMatcher(None, was, now).get_grouped_opcodes(3) for i, j, k, l in [(g[0][1], g[-1][2], g[0][3], g[-1][4])]] or [[0, [], 0, []]]]
+  b[id] = [path, at, not base, [[i, was[i:j], k, now[k:l]] for g in _matcher(was, now).get_grouped_opcodes(3) for i, j, k, l in [(g[0][1], g[-1][2], g[0][3], g[-1][4])]] or [[0, [], 0, []]]]
   for one in [*b][:-400]: del b[one]
 
 async def unsay(row=0):

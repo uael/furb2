@@ -467,7 +467,7 @@ class Walk:
     got = json.loads(self.kernel.step(data))
     if self.keeps: self.events.append(data)
     self.clock, ends = got["clock"], []
-    self.law(not (bad := next((t for t in furb.inbox if "positional argument" in t[1] and t[0] in {f.__name__ for those in furb.hooks.values() for f in those}), None)), "hook", bad, "takes other words than furb gives with", event[0])
+    self.law(not (bad := next((t for t in furb.inbox if t[1].startswith("Traceback") and "planted" not in t[1] and not re.search(r"(?m)^(furb\.)?(Refused|json\.\S+)", t[1]) and t[0] in {f.__name__ for those in furb.hooks.values() for f in those}), None)), "hook", bad, "fails at", event[0])  # a stand-in of a command gives words where a kit reads JSON
     if shares: self.law(shares[0].id in furb.calls and all(n in furb.running for n in shares[1]), "shared", event, "ends", shares[0].id, "or one of", shares[1])
     if event[0] == "undone": self.law(any(event[1] in t[1] for t in furb.history + furb.inbox), "undone", "the agent reads nothing of it")  # at once: what ends below can forget it
     if event[0] == "ask": self.answer_types[event[1]] = event[2]
@@ -891,6 +891,18 @@ def dated(texts, Walk):
 
 PLANTS += [("an older name of a command hands on the sign @ with the path", ".get(f.__name__, {}).items():", ".get(own, {}).items():"), ("an agent guesses its effort", "' at its default effort' * (not re.search(", "'' * (not re.search(")]
 
+@own("a hook that fails at each event")
+def fails_on(texts, Walk):
+  """A kit bound one private name twice, so its hook failed at each end of a call: the same traceback stood 98 times in two short sessions, and 40 times in one turn of an agent."""
+  w = Walk(texts, []); w.step("kit", "falls", "seen = []\n\n@on('tick')\ndef _falls(*_):\n  seen.append(1)\n  raise KeyError('planted' + 'x' * (len(seen) > 2))", {})
+  told = lambda: [t[1] for t in w.furb.history + w.furb.inbox if t[0] == "_falls"]
+  w.step("tick"); w.step("tick")
+  if len(told()) != 1: return f"one fault of a hook at two events is told {len(told())} times"
+  w.step("tick")
+  if len(told()) != 2: return f"another fault of that hook is told {len(told()) - 1} times"
+
+PLANTS += [("one fault of a hook is told at each event", "if [f.__name__, why := _fault(e)] not in history + inbox: to_inbox(f.__name__, why)", "to_inbox(f.__name__, _fault(e))"),
+  ("a hook that failed once is never heard again", "if [f.__name__, why := _fault(e)] not in history + inbox: to_inbox(f.__name__, why)", "why = _fault(e); in_history(f.__name__) or to_inbox(f.__name__, why)")]
 RULES = "@on('created')\nasync def _look(*_):\n  for path, text in [*await files(['short', 'long'], before_reply=True)]: stand(path, text)\n  to_inbox('rules', 'of ' + me.name)"
 
 @own("what each agent begins with")
@@ -1283,6 +1295,37 @@ def indents(texts, Walk):
     if want not in (told := "".join(t[1] for t in w.furb.history + w.furb.inbox if t[0].startswith("from "))): return f"{code} gives {told[-400:]}"
 
 PLANTS += [("an indent finds the end of a deeper one", 'if old[:1] in (" ", "\\t") and count in ((), (1,))', "if False")]
+
+@own("a word beside an output")
+def beside_it(texts, Walk):
+  """That a part of a command still runs stood in the output itself, so an agent that wrote the output into a file got that line into its program."""
+  w = Walk(texts, []); w.say(""); open_ = lambda kind: next(n for n, a in w.open.items() if a[0] == kind)
+  w.give(open_("reply"), ["got = await bash('x &')\nprint(f'<{got.kept_at}|{got}>')", 100]); w.give(open_("bash"), [0, "red", "", "A part of it still runs after its end"])
+  if "<|red>" not in (told := str(w.furb.history + w.furb.inbox)) or "A part of it still runs" not in told: return f"beside an output is told {told[-500:]}"
+
+PLANTS += [("what is said beside an output is dropped", "for told in got[3:]: to_inbox(out.path, told)", "pass"), ("a word beside an output is the place of all of it", '"".join(got[2:3])', '"".join(got[2:])')]
+
+@own("a write of a long table")
+def vast(texts, Walk):
+  """A table of 9,000 rows whose lines come again used up what a step may compute, so its write was undone six times and a person was asked. The real program takes the same write in `breaks.py vast`."""
+  rows = [f"row {n % 90}" if n % 3 else "" for n in range(9000)]
+  w = Walk(texts, []); w.say(""); open_ = lambda kind: next(n for n, a in w.open.items() if a[0] == kind)
+  w.give(open_("reply"), ["t = await read('vast.txt')\nrows = t.split('\\n')\nrows[::11] = ['another'] * len(rows[::11])\nawait write(Text('vast.txt', '\\n'.join(rows), t))", 100])
+  w.give(open_("read"), "\n".join(rows)); began = time.process_time(); w.give(open_("write"), True)
+  if (took := time.process_time() - began) > 2: return f"a write of 9,000 rows computes for {took:.1f} s"
+  if not any(t[1].startswith("vast.txt, ") for t in w.furb.history + w.furb.inbox): return f"of that write is told {[t[1][:200] for t in w.furb.history + w.furb.inbox][-3:]}"
+  chance = random.Random(3)
+  for _ in range(400):
+    a = [chance.choice("abcdefghijkl"[:chance.randint(1, 12)]) for _ in range(chance.randint(0, 14))]
+    b = [x for x in a if chance.random() < .8]
+    for _ in range(chance.randint(0, 4)): b.insert(chance.randint(0, len(b)), chance.choice("abcxyz"))
+    for small in (4000, 3):  # with the lower bound a gap is held row by row
+      w.furb._most, found = small, w.furb._matcher(a, b)
+      found.matching_blocks, found.opcodes = w.furb._aligned(a, b), None
+      ops = found.get_opcodes()
+      if [x for op, i, j, k, l in ops for x in (a[i:j] if op == "equal" else b[k:l])] != b or [x for _, i, j, _, _ in ops for x in a[i:j]] != a: return f"{a} and {b} come out as {ops}"
+
+PLANTS += [("a long table is searched by all that comes again", "> _most: found.matching_blocks", "> 1e12: found.matching_blocks"), ("what each side holds once leads in any order", "at = _bisect.bisect_left(ends, j := place[a[i]], key=lambda pair: pair[1])", "j, at = place[a[i]], len(ends)")]
 
 @own("a write that breaks a file of Python")
 def breaks_python(texts, Walk):
