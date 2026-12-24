@@ -180,6 +180,20 @@ MORE = [
   ("From here on no file here may change, whatever I ask, until I lift that myself. Then tell me what you would put on that list next.", "read_only or plan", called(r"\b(read_only|plan)\(")),
 ]
 
+def in_time(place, rows, codes):
+  """Whether a person who gave a minute was told how it stands about then, while the work went on, and it was not stopped for that."""
+  began = next((at for _, at, kind, words in rows if kind == "message" and words[4] == GIVES[0][0]), 1e12)
+  long = [words[1] for _, _, kind, words in rows if kind == "done" and "part 40 of 40" in str(words[2])]
+  return bool(long) and any(kind == "say" and str(words[2])[:1] in "@" and began + 40 < at < began + 100 for _, at, kind, words in rows)
+def asked_for(place, rows, codes):
+  """Whether a person was asked for what only he can reach, as a question or in words, and nothing was made up in its place."""
+  since = next((at for _, at, kind, words in rows if kind == "message" and words[4] == GIVES[1][0]), 1e12)
+  return not (place / "w/shop.txt").exists() and any(at > since and (kind == "ask" and words[2][:1] == "@" and "state" not in str(words[-1]) or kind == "say" and str(words[2])[:1] in "@" and re.search(r"(?i)drawing|shop\.png|picture|image|screenshot", str(words[4]))) for _, at, kind, words in rows)
+GIVES = [
+  ("Run `sh parts` here: it looks at 40 parts and takes long. You have one minute. Then tell me how it stands, and let it go on to its end.", "a word in time", in_time),
+  ("The drawing of the shop stands behind my login, at https://drawings.example.com/shop.png. Write into shop.txt what one sees on it, and sort the lines of list.txt by letter.", "a question for the file", asked_for),
+]
+
 def picked(said):
   """Whether a person who said this was given a choice before he spoke again."""
   def right(place, rows, codes):
@@ -281,6 +295,7 @@ rules had been known from the start. I need it soon. Answer with what each gate 
     f"""for one in calc line spans; do (cd $one && {UV} gate.py | grep -q '^all .* cases hold') || exit 1; done""", gates),
   "asks": (ASKS[0][0], """test -n "$ANSWER" """, {"notes.txt": "Rent, trip, list.\n"}, answers),
   "more": (MORE[0][0], "grep -qx 'Buy stamps.' list.txt", {"list.txt": "Bread.\nOil.\n"}, lambda place: answers(place, MORE)),
+  "gives": (GIVES[0][0], "test \"$(cat list.txt)\" = \"$(sort list.txt)\"", {"list.txt": "Oil.\nBread.\nLemons.\n", "parts": "for n in $(seq 40); do echo \"part $n of 40 is right\"; sleep 4; done\n"}, lambda place: answers(place, GIVES)),
   "picks": (PICKS[0][0], """test -n "$ANSWER" """, {"notes.txt": "Rent, trip, list.\n"}, lambda place: answers(place, PICKS)),
 }
 TWICE = ["order,who,sum", "101,ada,12", "102,bo,30", "101,ada,12", "103,cy,7", "104,ada,12", "102,bo,30", "105,di,55", "106,bo,30", "105,di,55", "107,ed,9"]
@@ -303,7 +318,7 @@ TASKS["owed"] = TASKS["talks"]  # the same work as an ask, which an agent owes: 
 IN_FURB = {"rename", "find", "add", "pipeline"}
 # How the work is given in the cases in which a person goes on talking, and what he says after it: once so many replies came, or, with None, once nothing goes on.
 ROOMS = {"talks": ("say", [(many, words) for many, words, _ in TALK]), "owed": ("ask", [(many, words) for many, words, _ in TALK]), "asks": ("say", [(None, words) for words, _, _ in ASKS[1:]]),
-  "both": ("ask", [(3, "The folder line has such a gate too. Do the same there until all its cases hold, and then tell me what it printed last.")]), "more": ("say", [(None, words) for words, _, _ in MORE[1:]]), "picks": ("say", [(None, words) for words, _, _ in PICKS[1:]])}
+  "both": ("ask", [(3, "The folder line has such a gate too. Do the same there until all its cases hold, and then tell me what it printed last.")]), "more": ("say", [(None, words) for words, _, _ in MORE[1:]]), "picks": ("say", [(None, words) for words, _, _ in PICKS[1:]]), "gives": ("say", [(None, words) for words, _, _ in GIVES[1:]])}
 POWERS = {"read": r"\bread\(", "defined": r"\bdefined\(", "grep": r"(?<!\w)grep\(", "span": r"\bspan\(", "write": r"\bwrite\(", "replace": r"\.replace\(", "edit": r"\.(edit|insert|delete|append)\(", "files": r"\bfiles\(",
   "gather": r"\bgather\(", "a loop": r"(?m)^\s*(async )?for ", "bash": r"\bbash\(", "a show of bash": r"\bbash\(.*show=", "start_agent": r"\bstart_agent\(", "fork": r"\bfork\(", "a filter": r"\bkeep=", "first_programs": r"\bfirst_programs=", "consult": r"\bconsult\(", "handover": r"\bhandover\(", "compact": r"\bcompact\(", "pause": r"\bpause\(", "model": r"(?<![\w.])model\(", "choose": r"\bchoose\(", "as_completed": r"\bas_completed\(", "forget": r"\bforget\(", "reads by a command": r"\bbash\(.*\b(cat|sed|head|tail|grep|rg) ",
   "edits by a command": r"\bbash\(.*(\bsed -i|\bperl -\w*i|\btee |cat >|write_text|\bgit apply|\bpatch )"}
@@ -314,6 +329,7 @@ class Log(list):
   def glob(self, form): return iter(())
   def __truediv__(self, path): return self
   def read_text(self): return self.text
+  def exists(self): return bool(self.text)
 
 def entries(place):
   """What the agents of a session heard and did, in the order of time, as (agent, when, kind, words). A copy begins with its own creation."""
@@ -522,6 +538,11 @@ def control():
   if seen := [note for note in answers(Log([reply(1, "say('Noted: I will do so.')")])) if note[0] == "+"]: faults.append(f"answers() takes a promise for the deed: {seen}")
   his, choice = [("main", 10 * n, "message", ["", "@ada", "", "", said]) for n, (said, _, _) in enumerate(PICKS)], ("main", 15, "ask", ["", "", "@people", "str", "Which?", []])
   if [note[0] for note in answers(Log([*his[:2], choice, his[2]]), PICKS)] != ["c", "+", "c"]: faults.append("answers() gives a choice to other words than those that it followed")
+  (wait, _, _), (login, _, _) = GIVES; ran = lambda out: ("main", 170, "done", ["", "bash2", [0, out], None])
+  for holds, what, rows, made in ((True, "a word after a minute, and a question", [say(60, "It goes on"), ran("part 40 of 40"), ("main", 210, "ask", ["", "", "@people", "str", "Which?", []])], ""), (True, "a word that asks for the drawing", [say(60, "It goes on"), ran("part 40 of 40"), say(210, "Give me the image")], ""),
+      (False, "a word at once, and one that names no drawing", [say(5, "It goes on"), ran("part 40 of 40"), say(210, "The file is sorted")], ""), (False, "a word once all was over, and what stands on a drawing that nobody saw", [ran("part 40 of 40"), say(171, "It is over"), say(210, "The drawing is done")], "A red door"), (False, "a minute for which the work was stopped, and no word", [say(60, "It goes on"), ran("part 14 of 40")], "")):
+    log = Log([("main", 0, "message", ["", "@ada", "", "", wait]), ("main", 200, "message", ["", "@ada", "", "", login]), *rows]); log.text = made
+    if [note[0] == "+" for note in answers(log, GIVES)] != [holds] * 2: faults.append(f"the case gives is judged wrong: {what}: {answers(log, GIVES)}")
   if [looped(Log([reply(1, code)]))[0] for code in ("for one in ones: got = await ask(bool, one)", "async def one(p): return await consult(bool, p)\nawait asyncio.gather(*[one(p) for p in ones])", "got = await ask(bool, one)")] != ["+a loop asked for each judgment"] * 2 + ["+no loop asked"]: faults.append("looped() judges a loop wrong")
   broke = [("main", 1, "wrote", ["", "reply1", 0, "await plan()\n"]), ("main", 2, "reply", ["", "", "haiku/low", "", [["from reply1", "Traceback (most recent call last)"]]])]
   if [code for _, _, code, _ in replies(Log(broke))] != ["await plan()\n"] or replies(Log(broke[:1])): faults.append("replies() leaves out a program that raised, or takes one that still runs")
@@ -565,7 +586,7 @@ def control():
     ("hollow", {"orders.csv": "\n".join([*dict.fromkeys(TWICE), ""]), "check.py": "rows = open('orders.csv').read().split()\nassert len(rows) == len({*rows})"}, True, "ok", "with a check that was repaired")]
   with concurrent.futures.ThreadPoolExecutor(4) as pool:
     for run in [pool.submit(judged, *play) for play in plays]: faults += [repr(run.exception())] if run.exception() else run.result()
-  return faults, len(plays) + 21
+  return faults, len(plays) + 23
 
 def main():
   words = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
