@@ -37,6 +37,8 @@ Then say before you measure what you will do with each result. When both lead to
 
 A share alone says nothing. Give the seconds, and how often they come.
 
+**End a wait at a sign that only this state shows, and look once at what the probe saw.** One waited until the word `loading` was gone from the screen and never ended, since the messages on that page held the word too. Four plays before it gave 3 to 7 s, and each had read the same 13,473 bytes for two different sessions: they had timed the empty first page, while the real one took over 40 s.
+
 ## 3. Compare two builds on a busy machine
 The machine is never yours alone. At a load of 86 the same work took nine times as long by the clock.
 
@@ -45,7 +47,7 @@ The machine is never yours alone. At a load of 86 the same work took nine times 
 - **On the same input.** For a change of a kit, the same events with it and without it.
 - **Give the median, the spread, the count and the load.** A difference inside the spread is none.
 - **Have a control.** A version known to be slower must read slower. When it does not, throw the numbers away, as one try here did for its largest size and kept the rest.
-- **Processor time for the work, the clock for the wait.** Processor time grew: it computes more. Only the clock grew: it waits, for the disk, a lock, a process or the machine. A person feels the clock, and you compare builds by the processor. On a busy Mac both move, and the instructions that a process ran do not: `ri_instructions` of `proc_pid_rusage(pid, RUSAGE_INFO_V4)`, also for a process that is not your child. For a whole window they stayed within 2 % at a load of 20, while its clock went from 2.9 to 4.1 s. So a bound in a check counts them.
+- **Processor time for the work, the clock for the wait.** Processor time grew: it computes more. Only the clock grew: it waits, for the disk, a lock, a process or the machine. Which of them, the two numbers do not say: time each step, and when one that only computes is as slow as the others, it waits for a core. A check with 9 s of processor in 188 s was held for one that reads the disk, and three repairs of its queries gave nothing, while one pattern over long lines took most of both. A person feels the clock, and you compare builds by the processor. On a busy Mac both move, and the instructions that a process ran do not: `ri_instructions` of `proc_pid_rusage(pid, RUSAGE_INFO_V4)`, also for a process that is not your child. For a whole window they stayed within 2 % at a load of 20, while its clock went from 2.9 to 4.1 s. So a bound in a check counts them.
 - **All the work of a span, divided by its acts**, where one process watches another. What you see of a frame or a key comes later than its work, so a cost taken act by act falls on the act beside it: the same window read 1 and 87 for a frame at rest, and 117 to 120 for a second.
 - **A count before seconds**, whenever one exists: allocations, bytes, rows read, processes begun, requests. It says the same on each machine, and it can stand in a test.
 - **A count that changes from run to run has no fixed end.** A round that waited for "any entry" gave 21 or 24 allocations. Wait for the one entry that ends the act.
@@ -67,12 +69,15 @@ Before you say that a lock or who waits slows the work, look twice, a minute apa
 Take the speed of ordinary code first: a simpler path, fewer copies, a better algorithm. That is nearly all of it, and everyone who reads the code pays for the rest.
 Work on speed begins with two numbers: the one of now for what people wait on, and the lower one that must come. A bound that only keeps it from getting slower is no such work.
 Then change one cause, and measure again as before. Take the change out when the number stays: it is code with no reason.
+When the processor is busy in the system and no program shows it, something starts processes: `python3 .agents/skills/measure/starts.py` names who, on macOS.
+When all is slow and nobody knows why, `python3 .agents/skills/measure/cores.py` says who has the processor: each window, each agent, and all that holds a place. Look there before you give out more places or make one check faster: the checks for which 32 commands waited half an hour had 1.2 of 14 cores.
 For memory, on macOS `footprint <pid>` and never RSS, which misses the compressed pages: take the peak of the process and its growth over many repeats. It also holds buffers that the program freed and that macOS takes back only when memory is short: the same work read 147, 203 and 248 MB. So judge a repair by the rows of `vmmap -summary <pid>`, where these stand as `MALLOC_LARGE (empty)`. For allocations, the skill `rust-memory` says how to take one away. When a merge raises a count, find its new line before you move the bound.
 
 ## 5. Tokens and the cache are a cost
 - What a reply costs: what is new, what is written into the cache, what comes out, and a tenth or so of what comes from the cache. Give the four apart. The sum of all hides which one moved.
 - The cache holds what stands before the first byte that changed. A time, a count or an order that changes near the front makes all behind it new, at each reply.
 - Judge the cache by how much of the request before it a request reads again, and not by its share of its own input: with all of the past cached, 2,000 new tokens are 95% only from 40,000 on.
+- What a model read stands in its requests, and not in `read("agent://<name>")`: that text shows each call of the log whole, such as a write of 230,000 letters of which the model got a line. Counted there, the largest part of a context was one that no model had read, and a person was told so. Count the last request, or leave out the parts that are named after a call, such as `write12`.
 - Fewer tokens in one reply is no gain when it takes one reply more. Count to the end of the task.
 - A rate that was measured over a mix is not that of a part. Characters in a token were 2.2 over all that agents read here, and 3.1 in their prose alone: with the one for both, a start of 64,000 tokens was told as 85,610. Before a number of yours decides, hold it against one real total that it did not come from.
 - A text that is shorter and teaches less costs a wrong turn. Take away what changes no decision, and keep each fact that does.
