@@ -36,7 +36,7 @@ def _mine(top):
   return not one or one["name"] == kits["team"]._me()
 def _keeps(top):
   """Whether the files of a folder outlive the next compaction."""
-  return (why := _tops.get(top, "up")) in ("up", "own") or why == "wrote" and _mine(top)
+  return (why := _tops.get(top, "")) in ("up", "own") or why == "wrote" and _mine(top)
 def _sha(text): return _hashlib.sha256(text.encode()).hexdigest()
 def _top(path): return path.rpartition("/")[0]
 def _folders(path, cwd="."):
@@ -140,7 +140,9 @@ async def _forgot(*_):
 @on("kit")
 async def _given(name="", *_):
   """Of the kits this one alone and that which knows who owns a folder change what binds. A landing gives an agent all of them again."""
-  if name in ("memory", "team"): await look_above()
+  if name not in ("memory", "team"): return
+  for path in [path for path in _seen if path in stays and not _keeps(_brought.get(path) or _top(path))]: del stays[path]
+  await look_above()
 
 @on("created", "back")
 async def look_above(*_):
@@ -321,14 +323,15 @@ async def _tell(folders, up=0):
   for path in [*places, *by, *gone]:
     if mine > _last.get(path, 0): _seen[path], _last[path] = known.get(path, ""), mine  # "" when it is not there
   keeps, late = lambda path: _keeps(_brought.get(path) or _top(path)), []
-  for path in [*places, *by, *gone]:
-    text = _seen[path]
-    if text and not _holds(path) and (part := _read_whole(text)): _stood[path] = [(part, text)]
-    twin = any(other != path and text == _seen.get(other) and _holds(other) and (keeps(other) or text == _stood[other][-1][1]) for other in _stood)
+  for path in [path for path in [*places, *by, *gone] if (_brought.get(path) or _top(path)) in _tops]:  # a compaction let go of a folder while this look was under way
+    text, held = _seen[path], _holds(path)
+    others = _itertools.takewhile(lambda one: one != path, [*_stood]) if held else _stood  # of two that stand there the first stays
+    twin = text and any(other != path and text == _seen.get(other) and _holds(other) and (keeps(other) or not held and text == _stood[other][-1][1]) for other in others)
+    if text and not held and (part := _read_whole(text)): _stood[path] = [(part, text)]
     if text and _holds(path) and not keeps(path):
       if text == _stood[path][-1][1]: _late.discard(path)
       elif path not in _late: _late.add(path); late.append(path)
-    elif _holds(path) or text and not twin and _AT.sub("", text).strip(): stand(path, text)  # one text under two names is told once, and a file that only names others says nothing itself
+    elif not twin and (_holds(path) or text and _AT.sub("", text).strip()): stand(path, text)  # one text under two names is told once, and a file that only names others says nothing itself
     else: stays.pop(path, None)  # a copy that lost it reads it under the other name, so no compaction tells it again
     if not keeps(path): stays.pop(path, None)
   if late: to_inbox("rules", f"{', '.join(late)} changed since you read {'it' if len(late) == 1 else 'them'}. Your next change there tells how, or await read(path) now.")
