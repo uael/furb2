@@ -27,18 +27,7 @@ of its own.
 | `furb-window` | What a person sees |
 | `furb` | The commands of the program |
 
-How each ring opens. Those of the trial and of the build come with these parts:
-
-| Ring | Way out | Weight, and the strongest other |
-|---|---|---|
-| files and call | `files` has a type of its own for what is sought, and the session fills it from the call | 86. The calls below the files (55): files would then know what an agent says |
-| config and shipped | One crate, since the texts that an agent runs on are those of the kits that the settings turn on | 84. Two crates with the places of furb below both (66) |
-| config and call | `furb-config` has a type of its own for a wish to change a setting | 86. As above (55) |
-| protocol and session | The name of the main agent and what a client can ask to see go to the protocol | 88. A crate for the words that both use (50) |
-| session and trial | What opens a sandbox goes down to `furb-agent`, where both find it | 85. The trial inside the session (62): that crate is the largest already |
-| job and build | A job is given the program of its supervisor as a value | 86. The builds below the jobs (60): a job would then know of builds |
-| window and main | The window is given where its session stands as a value | 85. The places of furb in a crate below both (60) |
-
+- Where two crates would need each other, the lower one takes a value: a job gets the program of its supervisor, the window the place of its session, and `furb-config` has a type of its own for a wish to change a setting (84 to 88). One more crate for the words that both use (50 to 66) has no subject of its own.
 - One `Fault` of `furb-machine` serves each crate: words for a person, with the name of the crate that failed. Where a caller reacts, the case has a
   type of its own, as `Stopped` of `furb-agent`. A small error of its own for each crate (82) takes
   seven files more, and one type for all errors at the bottom (58) brings SQLite into each crate.
@@ -46,6 +35,7 @@ How each ring opens. Those of the trial and of the build come with these parts:
 
 - Others have open edits in the same tree, and a warning in one of their crates ends your build. `CARGO_BUILD_WARNINGS=warn cargo build -q -p furb` builds all the same, for a try alone. Play clippy on your own crates by `-p`.
 - A change over several crates: `CARGO_BUILD_WARNINGS=warn cargo clippy -p <each>` names the faults of all in one run. With warnings refused it stops at the first crate that has one, and each further run waited two minutes for its place. Once it is silent, play it as the landing does.
+- A `target` that was copied from another clone holds that one's program, and cargo calls it fresh, since it judges by times and by paths within the tree: `touch` each `.rs` and `Cargo.toml` of your clone before the first build. A window was judged for ten minutes with the program of another change.
 - One test program for each crate, `tests/suite/main.rs`, with `#![cfg(test)]` at its top so that its helpers can `unwrap`. Each file directly in `tests/` links a program of its own.
 
 ## The words of a contract
@@ -83,10 +73,8 @@ Every allocation counts: arenas and allocators fit to each need. The aim is that
 The bounds stand in the tests: `MESSAGE` and `CALL` in `crates/furb-session/src/host/counts.rs`, and `KEY` in `crates/furb-window/src/window/counts.rs`. Two in
 three calls of a message, and nearly each one of a key, are in the crates of others, so our own code has the smaller part to win.
 
-- The second copy of what a person says takes 8 of the calls of a message. Each time that another program runs in an agent, the kernel tells the host its
-  name for two calls, so what the kernel hangs on a task runs in the context of that task.
-- An open is told and has no bound (74): tens of thousands of calls, nearly all to read the settings and the kits. That number moves with each
-  setting, so a bound (52) would fail for changes that waste nothing.
+- Each time that another program runs in an agent, the kernel tells the host its name for two calls, so what the kernel hangs on a task runs in the context of that task.
+- An open is told and has no bound (74): its tens of thousands of calls move with each setting, so a bound (52) would fail for changes that waste nothing.
 - `cargo xtask check counts` holds each path to its bound, and `cargo xtask check counts:key` tells also the lines that take the most for a key. It is
   a check of its own (85), since a kit or the engine moves a count as well, and the tests of the crates run only when Rust changed (60).
 - A round of a message waits for the answer to its own line. To wait for any entry made the count 21 or 24 by chance.
