@@ -57,7 +57,7 @@ async def green(command: str, keep=True) -> str:
 ```
 
 - One verb does one thing that the agent wants. Turn off by an argument of the same verb, or by `stop(name)` when what runs is a call, and not by a second verb.
-- Each verb is a command of a person too: `/green cargo test`. The types come from the annotation, else from the default, so give each argument one of them. An argument named `id`, `to`, `name`, `key` or `label` takes one word, and the text after it goes to the next one.
+- Each verb is a command of a person too: `/green cargo test`. The types come from the annotation, else from the default, so give each argument one of them. An argument named `id`, `to`, `name`, `key` or `label` takes one word, and the text after it goes to the next one. A yes or no behind it takes nothing so: `/later ask12 no` asked for one named `ask12 no`, so a window sends `/later on=no ask12`.
 - Each name with no `_` in front that is no module goes to the agent, as a verb that it did not ask for. So `from asyncio import Event as _Event`, and `def _runs(...)`.
 - What cannot be done raises `Refused` with the call that works, and with the real names in it: `` `cargo tset` is not kept. Kept true, …: `cargo test` holds ``. An answer such as `False` or "nothing found" is read as done.
 - What the text says must be true at each moment. `green` awaits the first run before it says "holds".

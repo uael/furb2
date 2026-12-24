@@ -56,7 +56,7 @@ def begun(texts):
   walk.step("message", "@ada", "", "", "hello"); settle(walk, ())
   walk.give(reply(walk), ["\n".join(["lasts = bash('lasts')", *(one.BEGUN for one in walk.checks if hasattr(one, "BEGUN"))]), 100])
   walk.step("ask", f"ask{walk.rows + 1}", "int", "from a person", [])
-  walk.own = {"bash": next(n for n, a in walk.open.items() if a[2] == ["lasts", "", 600, "."]), "ask": [*walk.answer_types][0]}
+  walk.own = {"bash": next(n for n, a in walk.open.items() if a[2] == ["lasts", "", 600, "."]), "ask": [*walk.answer_types][0], "people": next((n for n, a in walk.open.items() if a[0] == "ask" and a[2][0] == "@people"), "ask0")}
   settle(walk, walk.own.values()); walk.sent.clear()
   return walk
 

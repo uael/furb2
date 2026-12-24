@@ -28,3 +28,5 @@ the first right answer are those of each ask.
 | One message for several questions | `1 red, 2 blue` with the numbers of the tabs, and the foot says before he sends it what it answers. At least one of them is an answer that is offered, and a blank in front keeps it a message | 86. The agent sorts it out (40): it costs a reply, and nobody sees before what is taken. Any list that begins with numbers (0): a list of wishes would answer questions |
 
 Beside the type stands `[{"looks": {answer: [said, preview]}, "best", "weights", "until"}]`. `kits/voice/room.py` reads the pairs of `looks` too, and `kits/guard` makes them, so a new fact of an answer gets a key of its own there and no third place in the pair.
+
+A press shows its effect before the agent has said it: `/later on=no ask12` takes the question up, and for a moment the call with `leaves` still names it. So the question that has the keys counts as open whatever that call says, and `waiting()` and `onward()` read `asked_here()` and not `questions()`. Without it the card fell to the next question, which then kept the keys, and only a scenario with a restart on a busy machine saw it.
