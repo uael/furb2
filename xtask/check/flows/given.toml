@@ -8,5 +8,10 @@ say("I am here now.")
 steps = [
   "keys=go<enter>",
   "until=I am here now",
+  "keys=/context<enter>",
+  "until=Everything",
+  "press=Everything",
+  "wait=1",
+  "keys=<ctrl+end>",
   "until=harbor is blue",
 ]

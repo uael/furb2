@@ -1,0 +1,15 @@
+import subprocess
+WORDS = 'say("You are welcome.")'
+PLANT = '@wrap("deeds")\ndef _(those): return [one for one in those or [] if one.group != "Sessions"]\n'
+
+def sessions(w):
+  """He goes on in another session of this machine from this window, by its first words in what ctrl+p finds, and comes back the same way. A draft stays where he wrote it."""
+  w.resize(66, 45); w.until("to main +script"); w.type("Wash the car\r"); w.until("You are welcome")
+  furb = lambda *words: subprocess.run([w.furb, *words], env={**__import__('os').environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
+  shop = w.base / "shop"; shop.mkdir()
+  other, empty = furb("sessions", "new", str(shop)), furb("sessions", "new", str(shop)); furb("--in", other, "say", "Paint the door")
+  w.type("a draft"); w.until("┃ a draft"); w.type("\x10"); w.type("paint"); w.until("Paint the door"); w.type("\r")
+  w.until("┃ Paint the door"); w.until("to main +script"); assert "a draft" not in w.text() and "Wash the car" not in w.text(), w.text()
+  w.type("/sessions\r"); w.until("Search sessions"); w.until("Wash the car"); w.shown("sessions"); assert w.text().count("Paint the door") == 1, w.text()
+  w.type("\r"); w.until("┃ Wash the car"); w.until("┃ a draft")
+  new = type(w)(w.base, 66, 45, words=("--in", empty)); new.until("(?s)Or go on with.*Wash the car"); new.shown("sessions_first"); new.press(*new.find("Paint the door")); new.until("┃ Paint the door")

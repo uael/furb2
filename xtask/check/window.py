@@ -1094,7 +1094,7 @@ def agent(w):
   dead = Window(w.base, words=["--agent", "nobody"])
   while dead.fd in OPEN: dead.read(0.05)
   code = os.waitstatus_to_exitcode(os.waitpid(dead.pid, 0)[1])
-  assert code == 1 and b"no agent nobody lives in this session. These live: main, writer" in dead.raw, (code, dead.raw[-400:])
+  assert code == 1 and b"there is no agent nobody in this session. Agents here: main, writer" in dead.raw, (code, dead.raw[-400:])
   for one in here, w: one.kill()
   w.open(); w.until("┃ plain"); here.open(); here.until("┃ first")
   assert "writer" not in w.text().split("\n")[0] and "  writer  " in here.text().split("\n")[0], w.text() + here.text()

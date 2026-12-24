@@ -84,7 +84,7 @@ def box(x, title=None, foot=None, edge="round", style="", pad=0, **o):
 def aired(x, fill, **o):
   """A box on a paper of its own, with half a row of that paper above and below."""
   air = lambda sign, bar: text(lead=(bar, barred(o.get("style", ""))) if o.get("edge") == "bar" else None, rest=(sign, (fill[3:] if fill[:3] == "on:" else fill + "-air") + " aside"))
-  return column(air("▄", BARS[0]), box(x, fill=fill, **o), air("▀", BARS[2]))
+  return column(air("▄", BARS[0]), box(x, fill=fill, **o), air("▀", BARS[2]), **{k: o[k] for k in ("w", "grow") if k in o})  # a row measures this one
 def edge():
   """How far the page stands from each side: two columns, and more where the window is wider than any page."""
   return max(2 if me.width >= 50 else 0, (me.width - 160) // 2)

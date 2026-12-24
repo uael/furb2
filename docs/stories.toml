@@ -511,7 +511,7 @@ way = [
   "He pauses, archives or removes several in one act.",
 ]
 lines = [
-  { says = "He finds each past session by its words or its name in that list, and opens it there.", at = "crates/furb-window/widgets" },
+  { says = "He finds each past session by its words or its name in that list, and opens it there.", run = "window:sessions", at = "crates/furb-window/widgets" },
   { says = "The list has the sessions of each project under its name, also those that work with no window, with their size and age.", at = "crates/furb-window/widgets" },
   { says = "He chooses several sessions in the list and pauses or ends them in one act, also those that still open.", at = "crates/furb-window/widgets" },
   { says = "Each project has a small logo or a colored sign of its own, the same at each place where it is named.", at = "crates/furb-window/widgets" },

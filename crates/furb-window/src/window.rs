@@ -24,7 +24,7 @@ use slot::{Found, Slot};
 use rustix::event::{PollFd, PollFlags, Timespec};
 use serde::Serialize;
 use serde_json::{Value, json, value::{RawValue, to_raw_value}};
-use std::{collections::{BTreeMap, BTreeSet}, env, fmt::{self, Write as _}, fs, io::{self, Write as _}, iter, mem, os::unix::process::CommandExt as _, path::{Path, PathBuf}, process::{self, Child, Command, Stdio}, thread, time::{Duration, SystemTime}};
+use std::{collections::{BTreeMap, BTreeSet}, env, ffi::{OsStr, OsString}, fmt::{self, Write as _}, fs, io::{self, Write as _}, iter, mem, os::unix::process::CommandExt as _, path::{Path, PathBuf}, process::{self, Child, Command, Stdio}, thread, time::{Duration, SystemTime}};
 use term::{Input, Term};
 
 /// How often it looks for a new text of a widget, and for the size of a terminal that does not tell it.
@@ -126,6 +126,8 @@ enum Goes {
   Out,
   /// A newer build stands in the place of this one.
   Over,
+  /// The person goes on in the session of this id, in this terminal.
+  To(String),
 }
 
 /// What a window knows of the newer build that stands in its place.
@@ -314,11 +316,17 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   if let Some(why) = lost {
     return Err(Fault(why));
   }
-  if goes == Goes::Over {
-    slot.leave()?;
-    return again();
+  match goes {
+    Goes::Over => {
+      slot.leave()?;
+      again(env::args_os().skip(1))
+    }
+    Goes::To(id) => {
+      drop(slot);
+      again(["--in".into(), id.into()])
+    }
+    Goes::On | Goes::Out => Ok(()),
   }
-  Ok(())
 }
 
 /// When the file of this program was built. A file that is not old enough can still be half written.
@@ -331,17 +339,17 @@ fn plain(text: &str) -> impl fmt::Display {
   fmt::from_fn(move |to| text.chars().filter(|sign| !sign.is_control()).try_for_each(|sign| to.write_char(sign)))
 }
 
-/// Go on as the build that stands there now. The state of the widgets stands on the disk, so the draft goes over.
+/// Go on with these words as the build that stands there now. The state of the widgets stands on the disk, so the draft goes over.
 #[expect(clippy::disallowed_methods, reason = "it takes the place of this process, so nothing waits")]
-fn again() -> Result<()> {
+fn again(words: impl IntoIterator<Item = OsString>) -> Result<()> {
   let program = env::current_exe().map_err(Fault::at("furb"))?;
-  Err(Fault::at(&program)(Command::new(&program).args(env::args_os().skip(1)).exec()))
+  Err(Fault::at(&program)(Command::new(&program).args(words).exec()))
 }
 
 impl Window<'_> {
   /// Give the terminal back and end all that ran beside it. A newer build needs these two.
   fn left(mut self) -> (Goes, Slot, Memory) {
-    if self.goes == Goes::Over {
+    if matches!(self.goes, Goes::Over | Goes::To(_)) {
       self.term.goes_over();
     }
     (self.goes, self.slot, self.memory)
@@ -373,7 +381,8 @@ impl Window<'_> {
     (self.slot.state.text, self.hands) = (old.get().to_owned(), Hands::Free);
     // A person opens it now, unless a newer build or a new sandbox goes on where he was.
     let (opened, anew, words) = (self.here.agent.unwrap_or_default(), self.row == 0 && !self.slot.mine && !self.here.trial, self.here.words);
-    let about = json!({"id": id, "folder": folder, "offset": offset(), "width": self.size.0, "height": self.size.1, "cell": self.term.cell(), "releases": self.term.releases(), "opened": opened, "anew": anew, "words": words});
+    let session = self.here.site.session.file_name().and_then(OsStr::to_str);
+    let about = json!({"id": id, "session": session, "far": self.here.far.is_some(), "folder": folder, "offset": offset(), "width": self.size.0, "height": self.size.1, "cell": self.term.cell(), "releases": self.term.releases(), "opened": opened, "anew": anew, "words": words});
     let mut events = Events::default();
     events.add(&(if made.is_some() { "woken" } else { "open" }, about, old, mem::take(&mut self.others)))?;
     let had = made.map_or_default(|made| made.kits);
@@ -870,6 +879,7 @@ impl Window<'_> {
       "theme" => self.painter.dress(tree(one)?),
       "hands" => self.hands = match tree(one)?.text() { "wait" => Hands::Wait, "full" => Hands::Full, _ => Hands::Free },
       "open" if acting => self.opens(tree(one)?.text())?,
+      "session" if acting && !self.here.trial && self.here.far.is_none() => self.goes = Goes::To(tree(one)?.text().to_owned()),
       "editor" if acting && !self.here.trial => self.edits(tree(one)?.text())?,
       // no text of a widget can say more to the terminal than these
       kind @ ("copy" | "title") => {
@@ -970,17 +980,22 @@ impl Window<'_> {
   /// terminal does not cut it.
   #[expect(clippy::disallowed_methods, reason = "the window waits only for one that ended")]
   fn start(&self, asked: Tree<'_>) -> Result<Program> {
-    let (Here { shipped, .. }, kit) = (self.here, asked.get("kit").text());
-    let (folder, file) = (&self.config.trusts(kit).map_err(Fault)?.folder, asked.get("file").text());
-    let (program, real) = (folder.join(file), |path: &Path| fs::canonicalize(path).map_err(Fault::at(path)));
-    // All kits share one sandbox, so a kit that nobody trusted can say these words too.
-    if !real(&program)?.starts_with(real(folder)?) {
-      return Err(Fault(format!("{file} stands outside of the folder of {kit}")));
-    }
-    let place = shipped.home.join("state").join(kit);
+    let kit = asked.get("kit").text();
+    // All kits share one sandbox, so each can say the name of furb, or of a kit that nobody trusted. That of furb gives the list of the sessions here and no more.
+    let (program, words) = if kit == "furb" {
+      (self.program.clone(), vec!["sessions", "--json"])
+    } else {
+      let (folder, file) = (&self.config.trusts(kit).map_err(Fault)?.folder, asked.get("file").text());
+      let (program, real) = (folder.join(file), |path: &Path| fs::canonicalize(path).map_err(Fault::at(path)));
+      if !real(&program)?.starts_with(real(folder)?) {
+        return Err(Fault(format!("{file} stands outside of the folder of {kit}")));
+      }
+      (program, asked.get("words").list().iter().map(|word| word.text()).collect())
+    };
+    let place = self.here.shipped.home.join("state").join(kit);
     fs::create_dir_all(&place).map_err(Fault::at(&place))?;
     let mut command = Command::new(&program);
-    command.args(asked.get("words").list().iter().map(|word| word.text())).current_dir(place).process_group(0);
+    command.args(words).current_dir(place).process_group(0);
     Program::start(command).map_err(Fault::at(&program))
   }
 

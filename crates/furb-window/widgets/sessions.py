@@ -1,0 +1,53 @@
+"""sessions: the other sessions of this machine, in what ctrl+p finds, behind /sessions and on the first screen. enter or a press goes on there in this terminal."""
+
+siblings = types.SimpleNamespace(rows=None, wrong=[], at=0.0, runs=None)
+HOW = {"asks": "asks you", "works": "working", "silent": "not answering", "halted": "stopped", "paused": "paused", "rests": "idle", "ended": "closed"}
+
+def told_sessions(line):
+  if line is None:
+    if why := siblings.runs and siblings.runs.why: siblings.wrong = [["The sessions could not be listed", why]]
+    siblings.runs, siblings.rows = None, siblings.rows or []
+  else: siblings.rows, siblings.wrong = line.get("sessions") or [], line.get("wrong") or []
+
+@on("woken")
+def _(*_): siblings.runs = None  # a program of the window before this one tells this one nothing
+
+def nearby(every=5):
+  """The other sessions, as furb told them so many seconds ago at most: who asks him, then who works, then the latest. One in which nobody said a word is none. None before the first answer."""
+  if getattr(me, "session", None) is None or me.far: return []
+  if not siblings.runs and me.now - siblings.at >= every: siblings.at, siblings.runs = me.now, Program("", told_sessions)
+  again(every)
+  rank = {"asks": 0, "works": 1}
+  return siblings.rows and sorted((one for one in siblings.rows if one["id"] != me.session and one["name"]), key=lambda one: (rank.get(one.get("state"), 2), -(one.get("at") or 0)))
+
+def headed(one): return " ".join(one["name"].split())
+def how(one):
+  """The state of a session in a word or two, and how long ago something happened there."""
+  return HOW.get(one.get("state"), ""), seconds(max(0, me.now - one["at"])) if one.get("at") else ""
+
+@wrap("deeds")
+def _(below):
+  made = [deed(headed(one), lambda id=one["id"]: do("session", id), about="   ".join([one["folder"], *[said for _, _, said in (one.get("asks") or [])[:1]], *[said for said in [one.get("why")] if said]]), group="Sessions", rare=n >= 5, tells=how(one)) for n, one in enumerate(nearby() or [])]
+  made += [deed(id, lambda why=why: notice(why, "bad"), about=why, group="Sessions", rare=len(siblings.rows or []) > 0, tells=("not readable", "")) for id, why in siblings.wrong]
+  at = next((n for n, one in enumerate(below) if one.group == "More"), len(below))
+  return [*below[:at], *made, *below[at:]]
+
+@command
+def sessions():
+  """Go on in another session of this machine, in this window"""
+  one = Palette("", [], hint="Search sessions")
+  one.only = "Sessions"
+  one.on = True
+
+@click("switch")
+def _(id): do("session", id)
+@tip("switch")
+def _(id): return [(one["folder"], "") for one in siblings.rows or [] if one["id"] == id]
+
+@wrap("welcome")
+def _(below):
+  """The three sessions that he most likely wants, below the first words. Their place stands before they are known, so nothing moves."""
+  those = nearby(60)
+  if those is None: return column(below, *[""] * 5)
+  if not those: return below
+  return column(below, "", text(("Or go on with", "dim"), lead="  "), *[row(text(" ", w=2), text(headed(one), cut=True, grow=True), *[text((f"{said}  ", "dim"), w=len(said) + 2) for said in ["  ".join(filter(None, how(one)))] if said], text(" ", w=2), on=f"switch {one['id']}") for one in those[:3]])

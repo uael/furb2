@@ -11,6 +11,7 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 | `work.py` | the list at the top of that column: what he asked for, how far each thing is, and why nobody works. A kit gives the rows by `@wrap("wanted")` |
 | `reads.py` | what an agent reads, in the place of the talk |
 | `palette.py` | what ctrl+p finds |
+| `sessions.py` | the other sessions of this machine, in ctrl+p, behind `/sessions` and on the first screen. `do("session", id)` at a key goes there in this terminal |
 | `inner.py` | what a kit asks its own agent, as one row, with better words by `@wrap("inner")` |
 
 - Each other `.py` here runs after `widgets.py`, by name, in one space. A name that two files define is that of the later one, with no fault told: `uv run -q --no-project xtask/check/onename.py` names it in a second. It does not see a name that one file gives twice, nor a `@wrap` below a later `@widget` of the same name, as `program` of `inner.py`.

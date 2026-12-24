@@ -5,9 +5,9 @@ KEYS = {"help": "f1", "model": "f2", "effort": "f3", "context": "f4", "config": 
 HAS_KEY = {"quit": "ctrl+d", "stop": "esc esc", **KEYS}
 SAME = re.compile(r"((?:ctrl|alt|shift)\+\S+|esc esc) does the same")
 
-def deed(name, does, slash="", about="", key="", group="", now_="", also=None, rare=False):
-  """One thing that he can do: its name in plain words, what enter does, its slash form, what it is for, its key, its group and how it stands now. also is what tab does. A rare one shows only once letters find it."""
-  return types.SimpleNamespace(name=name, does=does, slash=slash, about=about, key=key, group=group, now=now_, also=also, rare=rare, lit=())
+def deed(name, does, slash="", about="", key="", group="", now_="", also=None, rare=False, tells=()):
+  """One thing that he can do: its name in plain words, what enter does, its slash form, what it is for, its key, its group and how it stands now. also is what tab does. A rare one shows only once letters find it. tells is two short texts in the place of its slash form and its key."""
+  return types.SimpleNamespace(name=name, does=does, slash=slash, about=about, key=key, group=group, now=now_, also=also, rare=rare, tells=tells, lit=())
 
 @widget("deeds")
 def deeds():
@@ -45,8 +45,8 @@ def fits(word, one):
   if len(word) > 1 and (m := re.search(r"\b" + "(?:.*?)".join(f"({re.escape(c)})" for c in word), low)): return 4 + (m.end() - m.start()) / 100, [m.start(k) for k in range(1, len(word) + 1)]
 
 class Palette(Dialog):
-  """The list while it is open. of is the command whose words he chooses now, and stem what he chose of them already."""
-  of = stem = had = ""
+  """The list while it is open. of is the command whose words he chooses now, and stem what he chose of them already. only is the one group that it shows, if any."""
+  of = stem = had = only = ""
   first = 0
   def sets(self, value): self.value, self.caret, self.pick, self.first = value, len(value), 0, 0
   def goes(self, n): self.of, self.stem, self.had = n, "", self.value; self.sets("")
@@ -71,12 +71,14 @@ class Palette(Dialog):
   def found(self):
     if self.of: return self.choices()
     every, words_ = show("deeds") or [], self.value.lower().split()
+    if self.only: every = [one for one in every if one.group == self.only]
+    if self.only and not words_: return every
     if not words_:
       every = [one for one in every if not one.rare]
       last = [one for id in lately.used for one in every if (one.slash or one.name) == id][:4]
       for one in last: one.group = "Lately"
       return sorted(every, key=lambda one: (one.group != "Waits for you", one not in last, last.index(one) if one in last else 0))
-    every += [deed(k.get("title") or k["key"], lambda k=k: (self.end(None), config(k["key"])), "/config", f"{k['key']}  {k['about'].split(chr(10))[0]}" if k.get("title") else k["about"].split("\n")[0], group="Settings", now_=short(valued(k), 24)) for k in me.config["keys"]]
+    if not self.only: every += [deed(k.get("title") or k["key"], lambda k=k: (self.end(None), config(k["key"])), "/config", f"{k['key']}  {k['about'].split(chr(10))[0]}" if k.get("title") else k["about"].split("\n")[0], group="Settings", now_=short(valued(k), 24)) for k in me.config["keys"]]
     got = []
     for one in every:
       each = [fits(w, one) for w in words_]
@@ -87,6 +89,7 @@ class Palette(Dialog):
       got.append((score, max(score for score, _ in each), one))
     named = [g for g in got if g[1] < 2]  # a word that only what a thing is for has brings a crowd, so it counts where few names have it
     got = [one for _, _, one in sorted(named if len(named) >= 4 else got, key=lambda g: g[0])]
+    if self.only: return got
     said = self.value.strip()
     got.append(deed(f"Find “{short(said, 30)}” in this session", lambda: find_(said), "/find", "Search from the newest message back", "ctrl+f"))
     if not draft.text: got.append(deed(f"Write “{short(said, 30)}” to {view.agent}", lambda: fill(said), "", "It goes into the input and is not sent yet"))
@@ -94,7 +97,7 @@ class Palette(Dialog):
   def does(self, one):
     if not self.of:
       id = one.slash or one.name
-      if one.group != "Settings" and one.name[:1] not in "“": lately.used = [id, *[u for u in lately.used if u != id]][:12]
+      if one.group not in ("Settings", "Sessions") and one.name[:1] not in "“": lately.used = [id, *[u for u in lately.used if u != id]][:12]
       if one.slash[:1] != "/" or one.group in ("", "Settings"): self.end(None)
     one.does()
   def __call__(self, name, *x):
@@ -139,7 +142,7 @@ def listed_deeds(below):
   """The things that fit, over the page, so nothing below or above them moves."""
   if not (p := palette_()): return below
   those = fitting()
-  if not those: return plate(text(("Type a value, then press enter" if not sorts("complete").get(f"/{p.of}") else "No suggestions yet", "dim")), "fill", soft=False)
+  if not those: return plate(text(((f"No {p.only.lower()} fit" if p.value else f"No other {p.only.lower()} yet") if p.only else "Type a value, then press enter" if not sorts("complete").get(f"/{p.of}") else "No suggestions yet", "dim")), "fill", soft=False)
   p.pick %= len(those)
   lines, group = [], ""
   for n, one in enumerate(those):
@@ -156,8 +159,9 @@ def listed_deeds(below):
     called_ = [(c, look_ if not one.lit else "bold accent" if k in one.lit else look_) for k, c in enumerate(one.name)] if one.lit else [(one.name, look_)]
     rest_ = text((one.now, "accent" if one.now == "now" else ""), ("  " if one.now and one.about else "", ""), (one.about, "" if on_ else "dim"), grow=True, cut=True)
     name_ = text(*called_, cut=True, **({"w": 32} if roomy else {"w": min(32, me.width // 2)} if p.of else {"grow": True}))
-    slash_ = [text((one.slash, "" if on_ else "faint"), w=14, cut=True)] * (not p.of)
-    return row(text(" ", w=4), name_, *slash_, *[rest_] * (roomy or bool(p.of)), *[text((f"{keyed(one.key):>9}", "" if on_ else "dim"), w=9)] * (not p.of), text(" ", w=2), fill="pick" if on_ else "", on=f"choose {n}")
+    slash_, key_ = one.tells or (one.slash, keyed(one.key))
+    slash_ = [text((slash_, "" if on_ else "faint"), w=14, cut=True)] * (not p.of)
+    return row(text(" ", w=4), name_, *slash_, *[rest_] * (roomy or bool(p.of)), *[text((f"{key_:>9}", "" if on_ else "dim"), w=9)] * (not p.of), text(" ", w=2), fill="pick" if on_ else "", on=f"choose {n}")
   return plate(column(*[drawn_(*one) for one in lines[p.first:p.first + high]]), "float", pad=0)
 
 @wrap("dialog")
