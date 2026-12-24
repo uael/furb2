@@ -292,7 +292,7 @@ async fn worked(folder: PathBuf, work: Work) -> Outcome<Got> {
     // What furb says of a command stands beside its output, which a program can read as data.
     let left = end.left.then_some("a part of it still runs after its end");
     if let Some(told) = left && !matches!(end.how, How::Ended | How::Failed | How::Late) {
-      out.push_str(&format!("\n[{told}]"));
+      out.extend(["\n[", told, "]"]);
     }
     match end.how {
       How::Ended | How::Failed | How::Late if let Some(told) = left => Ok(ended(json!([code, out, if cut { place } else { PathBuf::new() }, told]))),
