@@ -24,8 +24,8 @@ PLANTS = [
   ("words of people go and nobody says where they are", '  if old := sum(', '  if False and sum('),
   ("older words of people are looked for where they are gone", "@{row}', grep(r'^#@', 3)) finds them", "', grep(r'^#@', 3)) finds them"),
   ("a past that was cut in need is looked for where it is gone", 'f"{me.name}@{loop().row}"', "me.name"),
-  ("a past of 200,000 tokens shrinks", 'min(settings["limit"], SHARE', 'min(settings["limit"] - 60_000, SHARE'),
-  ("a past goes on to 300,000 tokens", 'min(settings["limit"], SHARE', 'min(settings["limit"] + 60_000, SHARE'),
+  ("a past of 200,000 tokens shrinks", 'min(_limit(), SHARE', 'min(_limit() - 60_000, SHARE'),
+  ("a past goes on to 300,000 tokens", 'min(_limit(), SHARE', 'min(_limit() + 60_000, SHARE'),
   ("what stays word for word passes the bound of a start", ', SURE * _start() - _fixed()))', ", 1e9))"),
   ("the limit of the model before holds for the next one", "me.window = max(has", "max(has"),
   ("another model of the same service says how much this one reads", " if is_(whole)]", "]"),
@@ -54,13 +54,16 @@ PLANTS = [
   ("a question of a compaction stays with no answer behind it", " - {t[0] for t in history if _own_question(t)}", ""),
   ("a task that ended stands there as one that waits", "_OVER * bool(", "_OVER * False * bool("),
   ("a list of names has no end", "+ 2 * len(kept) > most", "< 0"),
+  ("the limit of one model holds for each", "and any(_fnmatch(", "and (True or "),
+  ("a name with no star fits no model with an effort", 'for end in ("", "/*")', 'for end in ("",)'),
+  ("the shortest name that fits gives the limit", "return max(own", "return min(own"),
 ]
 
 def laws(walk):
   me, last = walk.furb.me, walk.told[-1]
   asked = [n for n, (kind, by, words) in walk.open.items() if kind == "ask" and by is None and ("'keep'" in words[1] or "your past teach" in words[2])]
   chosen = any(kind == "ask" and ("'keep'" in words[1] or "your past teach" in words[2]) for kind, _, words in walk.open.values())
-  limit = max(min(250_000, 0.6 * (getattr(me, "window", None) or 1e9)), getattr(me, "floor", None) or 0)
+  limit = max(min(getattr(walk, "limit", 250_000), 0.6 * (getattr(me, "window", None) or 1e9)), getattr(me, "floor", None) or 0)
   walk.law(len(asked) == 1 or me.used <= limit or chosen, "compact", "at", me.used, "tokens of", limit, "the compactions are", asked)
   replies = any(kind in ("reply", "first_programs") for kind, *_ in walk.open.values())
   if last[0] == "done" and last[1].startswith("reply") and last[2] and last[2][2:]:
@@ -406,6 +409,22 @@ def another(texts, Walk):
   if not asked(): return "the limit is still that of the model before"
   w.step("set", "model", "small/low")
 
+def limits(texts, Walk):
+  """He gives some models a limit of their own: the longest name that fits counts, each other model has the limit of all, and the next model has its own at once."""
+  w = Walk(texts, ["compact"]); w.kits["compact"][2] = {**w.kits["compact"][2], "limits": [{"name": "large*", "limit": 300_000}, {"name": "large-old", "limit": 180_000}, {"name": "small*"}]}
+  w.step("kit", *w.kits["compact"]); w.step("ask", "ask9", "int", "work", [])
+  asked = lambda: [n for n, a in w.open.items() if a[0] == "ask"]
+  for name, want in ("large/high", 300_000), ("large-old/low", 180_000), ("large-old", 180_000), ("small/high", 250_000), ("large", 300_000):
+    w.step("set", "model", name)
+    for n in [n for n, a in w.open.items() if "models" in str(a)]: w.give(n, [{"name": "*", "has": {name.split("/")[0]: 1_000_000}}])
+    if (got := w.furb.kits["compact"]._most()) != want: return f"{name} is compacted at {got:,.0f} tokens, and not at {want:,}"
+  w.limit = 300_000  # what the law holds it to
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('x')", 260_000, {"window": 1_000_000, "keeps": 300}])
+  if asked(): return "at 260,000 of its 300,000 tokens it is compacted"
+  w.step("set", "model", "small/high")
+  for n in [n for n, a in w.open.items() if "models" in str(a)]: w.give(n, [{"name": "small", "has": {"small-1": 1_000_000}}])
+  if not asked(): return "another model with the limit of all is taken, and nothing is compacted"
+
 def patterns(texts, Walk):
   """A service names its models by a pattern: how much one reads is said for that one, and another of the same service reads more. A short name stands for its newest version."""
   rows = [{"name": "desk/*", "has": {"desk/maker/one": 200_000, "desk/maker/one-long": 1_000_000}}, {"name": "short", "has": {"short-5": 1_000_000, "short-6": 200_000}}, {"name": "none/*"}]
@@ -416,7 +435,7 @@ def patterns(texts, Walk):
     w.give(next(n for n, a in w.open.items() if "models" in str(a)), rows)
     if w.furb.me.window != reads: return f"{name} reads {reads}, and the agent has {w.furb.me.window}"
 
-SCENES = {"an agent keeps hundreds of names": many, "a choice names its own question": own_question, "others ask at great length": owes, "another model is taken": another, "a model that a pattern names": patterns, "one question at a time": once, "a past of a large model": large_model, "a reply from before a compaction": later, "nothing else while a past shrinks": alone, "an agent keeps a def": kept, "people say much": speaks, "a person says one long thing": long, "two compactions at once": twice, "a start that is too large": large, "a past is cut while it is asked": cuts, "what is kept has a bound": fits, "a key was seen in the work": strange, "an owner with many skills": heavy, "what stays passes the bound of a start": begins, "the kit comes late": late, "another kit fails": fault, "an agent forgets": bound, "an agent rests": rests, "a choice that was stopped": stopped, "a smaller model": small, "a person says what must stay": says}
+SCENES = {"an agent keeps hundreds of names": many, "a choice names its own question": own_question, "others ask at great length": owes, "another model is taken": another, "a limit for one model": limits, "a model that a pattern names": patterns, "one question at a time": once, "a past of a large model": large_model, "a reply from before a compaction": later, "nothing else while a past shrinks": alone, "an agent keeps a def": kept, "people say much": speaks, "a person says one long thing": long, "two compactions at once": twice, "a start that is too large": large, "a past is cut while it is asked": cuts, "what is kept has a bound": fits, "a key was seen in the work": strange, "an owner with many skills": heavy, "what stays passes the bound of a start": begins, "the kit comes late": late, "another kit fails": fault, "an agent forgets": bound, "an agent rests": rests, "a choice that was stopped": stopped, "a smaller model": small, "a person says what must stay": says}
 
 def shortens(w):
   """A choice of what stays is one row and no talk. A press shows what it still knows, also in the next window, and a word that is sought in it opens it."""

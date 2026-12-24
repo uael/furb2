@@ -1,0 +1,26 @@
+goal = "How much a model may read before its past gets shorter is set for one model, changed and taken away in the settings, where it has a row of its own."
+model = 'say("heard")'
+size = "120x40"
+steps = [
+  "keys=/config kits.compact.limits [{ name = \"script*\", limit = 90000 }]<enter>",
+  "wait=1.5",
+  "keys=/config<enter>",
+  "until=Settings  type to filter",
+  "type=compact.limits",
+  "until=1 setting\\b",
+  "until=by model +\\d +add one",
+  "until=script\\* +limit 90,000",
+  "keys=<enter>",
+  "type=opus*",
+  "keys=<right>",
+  "type=, limit = 300000",
+  "keys=<enter>",
+  "until=(?s)script\\* +limit 90,000.*opus\\* +limit 300,000",
+  "keys=<down><down><enter>",
+  "until=name = .opus",
+  "keys=<left><backspace><backspace><backspace><backspace><backspace><backspace>250000<enter>",
+  "until=opus\\* +limit 250,000",
+  "keys=<up><delete>",
+  "until=by model +1 +add one\\s+opus\\* +limit 250,000",
+  "until=delete take away",
+]

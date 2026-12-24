@@ -8,6 +8,16 @@ type = "number"
 default = 250000
 about = "At how many tokens the context is compacted, or at 0.6 of what the model can read when that is less"
 
+[settings.limits]
+title = "Tokens before, by model"
+type = "list of tables"
+default = []
+about = "The same for some models alone, such as { name = \"opus*\", limit = 300000 }. The longest name that fits the model counts, and for each other model the number above"
+
+[settings.limits.fields]
+name = { type = "text", about = "The model, where * stands for any text, such as opus* or codex/*" }
+limit = { type = "number", about = "At how many tokens its context is compacted" }
+
 [settings.keep]
 title = "Tokens kept after"
 type = "number"

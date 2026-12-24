@@ -13,6 +13,7 @@ def remember(name, about="", on=True):
   _remember(name, about, on)
 
 # What follows is in no text that you read at your start. await read("furb://kits/compact/agent.py", span()) shows it.
+from fnmatch import fnmatchcase as _fnmatch
 COMMANDS = {"compact": "Compact the context", "filled": "", "remember": ""}
 WORDS = {"compact": {"keep": ""}}
 SHARE = 0.6  # of what the model can read, since the choice itself needs room
@@ -110,7 +111,12 @@ def _filled():
   whole = share * sum(kinds.values())
   return f"The context holds about {whole:,.0f} tokens. At {_most():,.0f} it is compacted.\n" + "\n".join(f"{size * share:>9,.0f}  {kind}" for kind, size in kinds.items()) + "\nThe largest parts: " + ", ".join(f"{name} {size * share:,.0f}" for size, name in largest)
 
-def _most(): return min(settings["limit"], SHARE * (getattr(me, "window", None) or 1e9))
+def _limit():
+  """The limit of the model that answers: that of the longest name in the list that fits it, else the one of all."""
+  own = [one for one in settings["limits"] if one.get("limit") and any(_fnmatch(me.model, one.get("name", "") + end) for end in ("", "/*"))]
+  return max(own, key=lambda one: len(one["name"]))["limit"] if own else settings["limit"]
+
+def _most(): return min(_limit(), SHARE * (getattr(me, "window", None) or 1e9))
 
 def _start():
   """How much the first request after a compaction may hold. For a model that reads less it is less too, or each compaction would call for the next one."""

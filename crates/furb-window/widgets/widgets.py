@@ -772,7 +772,7 @@ def stands_open(which, here, key):
   return folds.get(which, bool(folds.get(key)) and any(b.kind == "write" and b.end is not None and not b.error for b in here))
 
 def ends_with(here):
-  """The last rows of a command that ended, under its line in a program that a person opened. One row alone stands at the right of its line."""
+  """The last rows of a command that ended, under its line in a program that he opened. One row alone stands at the right of its line."""
   if len(here) != 1 or here[0].kind != "bash" or here[0].end is None: return []
   count, _, _, rows = wrote(here[0])
   return [text([row_, "dim"], cut=True, char=True, on=f"open {here[0].agent} {here[0].name}") for row_ in [r for r in rows if r.strip()][-3:]] if count > 1 else []
@@ -881,7 +881,7 @@ def ran_as(run):
 SEEKS = re.compile(r"\s*(?:grep|egrep|fgrep|rg|pgrep|git grep|git diff|git merge-base|diff|cmp|test|\[|which|command -v)\b|\s*\[")
 ENDS_AS = {124: "ran out of time", 126: "may not be run", 127: "no such command", 130: "interrupted", 137: "killed", 139: "crashed", 143: "ended from outside"}
 def fault_of(b):
-  """What was wrong with the end of a command, in words, or nothing: a search that found nothing and a pipe that closed early are no fault."""
+  """What was wrong with the end of a command, in words, or nothing: a search that found nothing and a pipe that closed early are none."""
   code = b.value[0] if b.kind == "bash" and b.value else 0
   if not code or code == 141 or code == 1 and SEEKS.match(re.split(r"\|\||&&|[|;\n]", str(b.words[0]).strip())[-1]): return ""
   return ENDS_AS.get(code, f"exit {code}")
@@ -1627,7 +1627,7 @@ def foot():
   if now.quit > me.now: again(now.quit - me.now); return text(("Press ctrl+c again to close. Work continues in the background.", "warn"), lead="  ")
   if now.halt > me.now: again(now.halt - me.now); return text((f"Press esc again to stop {stops_what(view.agent)}", "warn"), lead="  ", cut=True)
   if now.seek is not None: return hints(("enter", "older", "enter"), ("↓", "newer", "down"), ("esc", "close", "esc"), right=shine("searching further back", "warn")[0] if now.looks else (now.none, "warn"))
-  if now.form: return hints(("enter", "change", "enter"), ("delete", "reset", "delete"), ("esc", "close", "esc")) if now.form.edit is None else hints(("enter", "save", "enter"), ("esc", "cancel", "esc"))
+  if now.form: return hints(("enter", "add one" if (k := dict(enumerate(formed())).get(now.form.pick, {})).get("type") == "list of tables" else "change", "enter"), ("delete", "take away" if "at" in k else "reset", "delete"), ("esc", "close", "esc")) if now.form.edit is None else hints(("enter", "save", "enter"), ("esc", "cancel", "esc"))
   if a := turned(): return hints(*[("↑ ↓", "move", "")] * bool(picks(a)), ("enter", "answer", "enter"), ("esc", "write a message instead", "esc"))
   if faced(): return hints(("enter", "answer", "enter"), ("↑ ↓", "move", ""), ("ctrl+c", "refuse", "ctrl+c"), ("esc", "write your own words", "esc"))
   if (d := dialogs[-1] if dialogs else None) and isinstance(d, Dialog) and d.on: return hints(*[("↑ ↓", "move", "")] * bool(d.options and len(d.found()) > 1), ("enter", "select" if d.options else "save", "enter"), *[("shift+enter", "new line", "")] * d.lines, ("esc", "close", "esc"))
@@ -2213,9 +2213,10 @@ def rights(so):
 def valued(k):
   """The value of a setting in words. Of a secret there is only the place where it stands."""
   v = k["value"]
-  if k["type"] == "secret" and isinstance(v, dict): return next((f"in {dict(env='the variable', file='the file', keychain='the keychain as').get(w, w)} {at}" for w, at in v.items()), "nowhere")
+  if k["type"] == "secret" and isinstance(v, dict): return ", ".join(f"in the {dict(env='variable').get(w, w)} {at}" for w, at in v.items())
   if isinstance(v, bool): return "yes" if v else "no"
-  if isinstance(v, list): return ", ".join(str(x.get("name") or "one with no name") if isinstance(x, dict) else str(x) for x in v) or "none"
+  if isinstance(v, list): return ", ".join(map(str, v if k["type"] != "list of tables" else [len(v)] if v else [])) or "none"
+  if k["type"] == "table": return ", ".join(f"{key} {valued({'type': 'secret', 'value': one})}" for key, one in [*v.items()][1:])
   if isinstance(v, float) and v.is_integer(): v = int(v)
   if (told_ := k.get("words") or {}) and (one := told_.get(str(v), told_.get("*"))): return one.replace("*", str(v))
   if k["type"] == "percent": return f"{v} %"
@@ -2228,11 +2229,18 @@ def choices(k):
   if k["type"] == "yes or no": return ["true", "false"]
   return k["type"].split(" or ") if " or " in k["type"] else []
 
+def toml(v): return re.sub(r'"([\w-]+)": ', r"\1 = ", json.dumps(v, ensure_ascii=False))  # as the file holds it
+
+def retabled(k, *said):
+  """A list of tables with one of them changed, added or taken away."""
+  every, at = [*map(toml, k.get("every", k["value"]) or [])], k.get("at", 10**6)
+  return f"[{', '.join([*every[:at], *said, *every[at + 1:]])}]"
+
 def put_setting(key, value):
   """Ask the session to change a setting. A secret itself is never sent, since the log would hold it."""
   one = next((k for k in me.config["keys"] if k["key"] == key), None)
   if one and one["type"] == "secret" and value != "default" and value[:1] != "{":
-    return notice('say where the secret stands, as { env = "NAME" }, { file = "~/a.key" } or { keychain = "service" }: the secret itself never goes here', "warn", 15)
+    return notice('say its place, never the secret itself: { env = "NAME" }, { file = "~/a.key" } or { keychain = "service" }', "warn", 15)
   send(command=f"/config {key} {value}", to=me.first)
   return True
 
@@ -2246,9 +2254,12 @@ def config(change=""):
   dialogs.append(settle)
 
 def formed():
-  """The settings that hold what is sought."""
+  """The settings that hold what is sought. Each table of a list has a row of its own below it."""
   so = now.form.so.lower().split()
-  return [k for k in me.config["keys"] if all(w in f"{k['key']} {k.get('title')} {k['about']}".lower() for w in so)]
+  own = lambda k, one: {f["key"]: one[f["key"]] for f in k["fields"] if f["key"] in one}  # in the order that its kit gives them
+  rows = lambda k: [{**k, "type": "table", "value": own(k, one), "every": k["value"], "at": n} for n, one in enumerate(k["value"] or [])]
+  those = (k for k in me.config["keys"] if all(w in f"{k['key']} {k.get('title')} {k['about']}".lower() for w in so))
+  return [one for k in those for one in (k, *(rows(k) if k["type"] == "list of tables" else []))]
 
 def settle(name, *x):
   """The keys while the settings are open."""
@@ -2264,7 +2275,7 @@ def settle(name, *x):
       case "home" | "end": f.caret = 0 if name == "home" else len(f.edit)
       case "ctrl+u": f.edit, f.caret = f.edit[f.caret:], 0
       case "enter":
-        if f.edit.strip() and put_setting(k["key"], f.edit.strip()): f.edit = None
+        if (new := f.edit.strip()) and put_setting(k["key"], retabled(k, new) if new[0] == "{" and "table" in k["type"] else new): f.edit = None
     return
   match name:
     case "up" | "wheelup": f.pick -= 1
@@ -2274,13 +2285,15 @@ def settle(name, *x):
     case "backspace": f.so, f.pick = f.so[:beside(f.so, len(f.so), -1)], 0
     case "ctrl+u": f.so, f.pick = "", 0
     case "click" if x[0].startswith("set "): f.pick = int(x[0][4:]); return settle("enter")
-    case "delete" | "ctrl+d" if k: put_setting(k["key"], "default")
+    case "delete" | "ctrl+d" if k: put_setting(k["key"], retabled(k) if "at" in k else "default")
     case "enter" | "left" | "right" if k:
       those, value = choices(k), k["value"]
       if those:
-        at = those.index(json.dumps(value) if isinstance(value, bool) else value) if (json.dumps(value) if isinstance(value, bool) else value) in those else -1
+        at = those.index(said) if (said := json.dumps(value) if isinstance(value, bool) else value) in those else -1
         put_setting(k["key"], those[(at + (-1 if name == "left" else 1)) % len(those)])
-      elif name == "enter": f.edit = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False); f.caret = len(f.edit)
+      elif name == "enter":
+        f.edit = toml({k["fields"][0]["key"]: ""}) if k["type"] == "list of tables" else value if isinstance(value, str) else toml(value)
+        f.caret = f.edit.find('""') + 1 or len(f.edit)
 
 @widget("settings")
 def settings():
@@ -2294,25 +2307,25 @@ def settings():
     if sum(space[lo - up:hi + (not up)]) > high: break
     lo, hi = lo - up, hi + (not up)
   heads = {k["key"][:-2] for k in those if re.fullmatch(r"kits\.[^.]+\.on", k["key"])}
-  names = [(k.get("title") or k["key"][5:-3]) if k["key"][:-2] in heads and k["key"].endswith(".on") else "  " + (k.get("title") or k["key"].rsplit(".", 1)[1]) if k["key"].rpartition(".")[0] + "." in heads else k.get("title") or k["key"] for k in those]
+  names = [f"    {next(iter(k['value'].values()), 'empty')}" if "at" in k else (k.get("title") or k["key"][5:-3]) if k["key"][:-2] in heads and k["key"].endswith(".on") else "  " + (k.get("title") or k["key"].rsplit(".", 1)[1]) if k["key"].rpartition(".")[0] + "." in heads else k.get("title") or k["key"] for k in those]
   told_ = me.width >= 150  # below that a row has its name and its value alone, since what is left for the words would cut each of them
   wide = min(max(map(len, names), default=0) + 3, me.width // 3 if told_ else me.width * 5 // 8)
-  worth = min(max([len(valued(k)) for k in those], default=0) + 3, me.width // 4) if told_ else me.width - wide - 8
+  worth = min(max([14, *(len(valued(k)) for k in those)]) + 3, me.width // 4) if told_ else me.width - wide - 8
   rows, full = [], []
   for i, k in enumerate(those[lo:hi], lo):
     on, own = i == f.pick, k["file"] is not None
     from_ = f"{k['file'].rsplit('/', 1)[-1]}:{k['line']}" if own else ""
     head = names[i][:1] != " "
     if head and rows and k["key"].endswith(".on"): rows.append("")
-    value = edit(f.edit, f.caret, grow=True) if on and f.edit is not None else text((valued(k), "accent" if own else ""), w=worth - 2, cut=True)
-    says = None if on and f.edit is not None or not told_ else text((k["about"].split("\n")[0], "dim"), right=(from_, "dim", f"file {k['file']}") if own else None, grow=True, cut=True)
+    value = edit(f.edit, f.caret, grow=True) if on and f.edit is not None else text((valued(k), "accent" if own else ""), *[("   add one", "faint")] * (k["type"] == "list of tables"), w=worth - 2, cut=True)
+    says = None if on and f.edit is not None or not told_ else text(("" if "at" in k else k["about"].split("\n")[0], "dim"), right=(from_, "dim", f"file {k['file']}") if own else None, grow=True, cut=True)
     rows.append(row(text((names[i] if len(names[i]) < wide - 1 else names[i][:wide - 3] + "…", "bold" if head else ""), w=wide), value, *[text(" ", w=2), says] * bool(says), fill="pick" if on else "", on=f"set {i}"))
     if on:
-      kind = {"list of tables": "a list, each with keys of its own"}.get(k["type"], k["type"])
+      kind = "a list, each with " + ", ".join(one["key"] for one in k["fields"]) if "table" in k["type"] else k["type"]
       held = not told_ or "\n" in k["about"].strip() or len(k["about"]) > min(me.width, 116) - 8 - wide - worth - len(from_)
       full = ["", text((k["about"], ""), most=4, measure=READS) if held else None, text((f"Accepts {kind}. Default: {valued({**k, 'value': k['default']})}.", "dim"), cut=True), text((k["key"], "faint"), *[("   ", ""), (from_, "dim", f"file {k['file']}")] * bool(from_ and not told_), cut=True)]
   wrong = [text((f"{w['file']}{':%d' % w['line'] if w['line'] else ''} {w['key'] + ': ' if w['key'] else ''}{w['why']}", "dim" if w.get("unknown") else "bad"), most=3) for w in me.config["wrong"]]
-  return box(column(text(("Settings  ", "bold"), (f.so or "type to filter", "" if f.so else "faint"), right=(many(len(those), "setting") if those else "no match", "faint"), cut=True), *wrong, "", *rows, *full), edge="none", left=2, inset=2)
+  return box(column(text(("Settings  ", "bold"), (f.so or "type to filter", "" if f.so else "faint"), right=(many(sum("at" not in k for k in those), "setting") if those else "no match", "faint"), cut=True), *wrong, "", *rows, *full), edge="none", left=2, inset=2)
 
 @on("told")
 def settled(line, said):
