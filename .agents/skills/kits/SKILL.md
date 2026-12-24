@@ -26,13 +26,13 @@ Look at what stands in `kits/` first. A verb more on a kit that has the subject 
 
 ## 2. The files
 
-`cargo xtask new kit NAME` writes the first three. With no build, begin from a copy of `green`. A name has small letters and `_`.
+`cargo xtask new kit NAME` writes the first three. With no build, begin from a copy of `green`. A name has small letters and `_`, and is no word that `crates/furb-agent/text`, `xtask/check/orders.py` or a string of the core holds already, also without its last `s`, or `apart` is red there: `why` had 131 hits, and `git grep -i` names them in a second.
 
 | File | What it is |
 |---|---|
 | `kit.toml` | `about`, one line that a person reads in the list of kits. `default`, whether it is on for all. `[settings.x]` with `type`, `default`, `about`, `title`, one to seven plain words that the window shows in place of the key, `words`, what a person reads and may type for a value that says nothing by itself, such as `{ "0" = "never", "*" = "* minutes" }` with `*` for each other value, and `least` for a number that may be below 0. A `title` at the head names the kit itself |
 | `agent.py` | the verbs and the hooks. It runs inside each agent |
-| `check.py` | scenes and planted faults, with no model |
+| `check.py` | scenes and planted faults, with no model. A kit with a `window.py` and no `agent.py` has only `WINDOWS` there: `xtask/check/window.py NAME` plays them, and `kit.py` knows no such kit |
 | `window.py` | a part of the window. Load the skill `window-widget` before you write one, for its code, and `window` for how it looks |
 | `look.py` | what the window asks of the machine by `look(kit="NAME", said={...})`: a program that gets `said` as JSON on stdin, prints JSON, and changes nothing of the person. The session runs it, so it works for a guest too. `kits/git/look.py` is one. Its first line says what runs it, and with none python3 does: neither it nor the program of a model needs a `chmod` |
 | `try.py` | the real program of the kit against a stand-in server |
@@ -123,7 +123,7 @@ Reach it at the moment of use, and do without it when it is off:
 if "threads" in kits: kits["threads"].thread(...)
 ```
 
-A name taken from it at the top is one of a kit that may be off by now, or was off when yours began. When yours is nothing without the other, say `needs` in `kit.toml`. The event `kit` says that one came or went.
+A name taken from it at the top is one of a kit that may be off by now, or was off when yours began. When a verb of yours is nothing without the other, begin it by `await kit("threads")`, which gives it to this agent or raises why not. The event `kit` says that one came or went.
 
 ## 9. A program of the kit
 

@@ -6,7 +6,6 @@ Load the skill `kits` before the first edit, `kits-scenes` before you play or wr
 - Each agent reads `agent.py` down to the line that begins `# What follows is in no text`, and that line is never the first of the file. A new head is paid for by shorter ones of your kits.
 - A program beside it runs on the `python3` of the person, 3.9 on macOS, with nothing installed, no `timeout` and no `flock`. One that only reads is named `look.py`: `xtask/check/eye.py` turns a kit off when another program of it takes more than `json`, `sys` and `time`.
 - The session starts the `look.py` that a window asks for, and its logs stand in `$FURB_SESSION`. A fault comes as `{"why": ..}`, which a `got.get(..)` hides for good: look at it once in the real window. Where a file stands only the machine of the session knows, so a window asks for the path.
-
 - A time in a window is that of the world, and `time.localtime` of its sandbox knows no zone: add `me.offset` where it is drawn, and never where it is kept. A list whose rows came partly from the page and partly from `look.py` told two hours, and sorted them wrongly.
 
 ## Verbs and names
@@ -39,6 +38,7 @@ Load the skill `kits` before the first edit, `kits-scenes` before you play or wr
 - What stands in a file is older than what the agent knows: judge by the asks and calls of now.
 - A place that a kit looks up again while others read by it has one lock around the look, `_load` in `kits/wishes/agent.py`, and its mark is set at the end of the look.
 - A file can come with a project that somebody cloned. So a kit runs a command or code from there only after `await call("trusts", {name: text})` gave `""` for the very text that is about to run: `_looks` in `kits/mcp/agent.py`.
+- An object that a verb gives, and whose names come by `__getattr__`, refuses a name with an error that is an `AttributeError` too, `_NoTool` in `kits/mcp/agent.py`: others look at each name of an agent by `getattr(v, "id", "")`, and a plain `Refused` there kept each agent that held a server from its compaction.
 - What a kit keeps in the folder of the session holds a dot, as `.voice`: the folder of an agent has its name, and goes with it.
 
 ## Programs and landings
