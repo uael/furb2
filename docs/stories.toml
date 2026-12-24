@@ -488,10 +488,10 @@ way = [
 ]
 lines = [
   { says = "He finds each past session by its words or its name in that list, and opens it there.", run = "window:sessions", at = "crates/furb-window/widgets" },
-  { says = "The list has the sessions of each project under its name, also those that work with no window, with their size and age.", at = "crates/furb-window/widgets" },
+  { says = "The list has the sessions of each project under its name, also those that work with no window, with their size and age.", run = "window:lists_all", at = "kits/projects" },
   { says = "He chooses several sessions in the list and pauses or ends them in one act, also those that still open.", run = "window:arranges", at = "kits/projects" },
-  { says = "Each project has a small logo or a colored sign of its own, the same at each place where it is named.", at = "crates/furb-window/widgets" },
-  { says = "Each session says with no press whether it works, rests or cannot be reached, who began it and what it does now.", at = "crates/furb-window/widgets" },
+  { says = "Each project has a small logo or a colored sign of its own, the same at each place where it is named.", run = "window:lists_all", at = "kits/projects" },
+  { says = "Each session says with no press whether it works, rests or cannot be reached, who began it and what it does now.", run = "window:lists_all", at = "kits/projects" },
   { says = "The side lists his sessions as a desktop app does: each with its name and its branch, those of all worktrees of a repository under the one name of that project.", run = "window:arranges", at = "kits/projects" },
   { says = "A session that he removes goes with all its files to the trash of his system, and no empty row of it stays.", run = "breaks:removed + window:trashes", at = "crates/furb-session" },
   { says = "A session with no folder says so in the top and in the list.", run = "window:nowhere", at = "kits/projects" },

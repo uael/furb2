@@ -43,7 +43,7 @@ def nowhere(w):
 
 
 def lists_all(w):
-  """/sessions shows each session under its project, with the sign that this project has in the side, in the top and on the first screen too, how it stands, what it does, its size and its age. Those that he archived stand last, and with a word to find one the sign stands before the name."""
+  """/sessions shows each session under its project, with the sign that this project has in the side, in the top and on the first screen too, how it stands, what it does, its size and its age. Those that he archived stand last, one whose folder is gone says so and lets this window stay, and with a word to find one the sign stands before the name."""
   w.resize(198, 50); w.until("to main +script"); w.type("Wash the car\r"); w.until("You are welcome")
   furb = lambda *words: subprocess.run([w.furb, *words], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
   ids = {}
@@ -53,10 +53,11 @@ def lists_all(w):
   subprocess.Popen([w.furb, "--in", ids["Saw the wood"], "say", "/run await bash('sleep 300')"], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # it waits for the end
   try:
     w.until("Saw the wood +working"); w.until(r"(?s)\A(?!.*Mend the roof)"); w.until("furb +▪ room"); w.point(9, 9); w.type("/sessions\r"); w.until("Search sessions")
-    how = r".* +(now|\dm)"
-    w.until(r"(?s)▪ shop *\n +Saw the wood +working" + how + r" *\n +Paint the door +idle" + how + r" *\n *\n.*▪ barn *\n +Feed the cat +idle" + how + r".*\n +Archived *\n +Mend the roof +archived"); w.shown("lists_all")
+    how = r".* +\d+ [KM]B +(now|\dm)"
+    w.until(r"(?s)▪ shop *\n +Saw the wood +working +running sleep 300" + how + r" *\n +Paint the door +idle" + how + r" *\n *\n.*▪ barn *\n +Feed the cat +idle" + how + r".*\n +Archived *\n +Mend the roof +archived"); w.shown("lists_all")
     w.type("cat"); w.until("▪ Feed the cat"); w.shown("lists_all_found"); w.type("\x1b"); w.resize(68, 50); w.type("/sessions\r"); w.until(r"▪ shop *\n +Saw the wood"); w.shown("lists_all_narrow"); w.type("\x1b")
     new = type(w)(w.base, 68, 45, words=("--in", furb("sessions", "new", str(w.base / "barn")))); new.until("(?s)Or go on with.*▪ Saw the wood"); new.shown("lists_all_first"); new.kill()
+    w.resize(198, 50); shutil.rmtree(w.base / "barn"); w.until("Feed the cat +folder gone"); w.press(*w.find("Feed the cat +folder gone")); w.until("Feed the cat cannot open, since its folder is gone"); w.shown("lists_all_gone")  # the window stays
   finally: furb("--in", ids["Saw the wood"], "stop")  # what runs there holds the end of this play
 
 

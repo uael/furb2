@@ -14,3 +14,5 @@
 - `/sessions` lists the sessions below their projects, those that he archived last (86; one list by age 60), each project in the order of its first row, with the sign that it has in the side. While he types letters no heading stands, and the sign stands before each name.
 - An act on a session names `main`: a word without a name goes to the agent to whom he spoke last there, so a pause held one expert and all others worked on. The first agent is found by that name also after a new one, and holds all that it began.
 - One that asks him keeps its row when the side has no place for all (92), with the heading above it: the notice of its question goes after 30 s, and then nothing on the screen said it.
+- In a scene the row of a question above the input says `Paint the door asks you` too, for 30 s: seek the row of the side with `(?m)` and `$`. A planted fault that took it away held without that. A new session comes in on top, so wait for all rows before the first press.
+- A clone that merged main plays with the furb of main: with an older one the window says `no widget draws the screen`.
