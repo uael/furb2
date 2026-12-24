@@ -161,7 +161,7 @@ def unsaid(texts, Walk):
   replies = lambda: [n for n, a in w.open.items() if a[0] == "reply"]
   def quiet():
     while one := next((n for n, a in w.open.items() if a[0] in ("files", "bash") and "furb keeps" in f"{a[2]}"), None): w.give(one, [1, "no git"])
-  def says(text, who="@ada"): w.step("message", who, "", "", text); row = w.rows - len([n for n in w.open if int(re.sub(r"\D", "", n)) == w.rows]); quiet(); return max(w.furb.me.rewind["new"])
+  def says(text, who="@ada"): w.step("message", who, "", "", text); quiet(); return max(w.furb.me.rewind["new"])
   def takes(row=""): name = f"command{w.rows + 1}"; w.command(f"/unsay {row}"); quiet(); return " ".join(f"{x}" for x in w.asks[name][1])
   reads = lambda text: any(text in t[1] for t in w.furb.history + w.furb.inbox)
   row = says("paint the dor"); takes(row)
@@ -172,7 +172,7 @@ def unsaid(texts, Walk):
   w.wrote[replies()[0]] = ["say('It is red')\nawait bash('hold')\n", 17]; w.step("wrote", replies()[0], 0, "say('It is red')\n")
   if "Too late" not in takes(max(w.furb.me.rewind["new"], default=0)): return "words that were answered are taken back"
   w = Walk(texts, ["rewind"]); w.furb.me.rewind["off"][w.furb.me.cwd] = ["no git", 9e9]
-  says("the first words"); first = replies()[0]; second = says("the second words")
+  says("the first words"); first = replies()[0]; says("the second words")
   if len(replies()) != 2: return f"two messages have {replies()}"
   w.give(first, ["await bash('at once')", 100])
   if any(a[2][:1] == ["at once"] for a in w.open.values()): return "what he sent holds nothing back"

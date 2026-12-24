@@ -3,4 +3,4 @@
 import sys
 
 sys.dont_write_bytecode = True  # the folder of a kit holds only what its author wrote
-import about  # it prints them
+__import__("about")  # it prints them
