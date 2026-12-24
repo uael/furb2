@@ -1154,13 +1154,16 @@ def enter():
   if not said: return
   if said[0] == "@" and said[1:] in agents: go(said[1:]); return fill("")  # a name alone goes to its view
   if draft.text[:draft.caret].endswith("\\"): return change(draft.caret - 1, draft.caret, "\n")
+  stood = draft.text, draft.caret
+  fill("")  # before a command runs, since one can put something there, as /image does
   if said[0] == "/" and re.match(r"/\w*(\s|$)", said):
-    if not order(said): return
+    if not order(said): draft.text, draft.caret = stood; return
   else:
     where.at, where.skip = None, 0
     send(say=said, to="" if view.agent == "main" else view.agent)
   keeps(said)
-  leaves_by()
+  if draft.text: draft.back = 0
+  else: leaves_by()
   save()
 
 @key("tab")
