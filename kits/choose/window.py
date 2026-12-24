@@ -105,7 +105,7 @@ def answer(a, f, s):
   elif f.values or f.answer_type == "str": value = words
   else:
     try: value = {"int": int, "float": float}.get(f.answer_type, ast.literal_eval)(words)
-    except (ValueError, SyntaxError): return notice(f"it needs {f.answer_type}", "warn", 4)
+    except (ValueError, SyntaxError): return notice(f"it needs {dict(int='a whole number', float='a number').get(f.answer_type, f.answer_type)}", "warn", 4)
   if f.parts:
     s.given = {**s.given, f.parts[f.step]: value}
     if f.step + 1 < len(f.parts): return goes(a, s, f.step + 1)

@@ -308,7 +308,7 @@ def plain(w):
   w.until("to main +script"); w.type("Go\r")
   w.until("┃ Shall I"); w.type("\t"); w.until("1  yes"); w.type("no"); w.until("› 2  no"); w.type("\r")
   w.until("┃ How many"); w.type("\t"); w.until("Type your answer above"); assert "1  Type" not in w.text(), w.text()
-  w.type("soon\r"); w.until("it needs int"); w.type("\x1512\r")
+  w.type("soon\r"); w.until("it needs a whole number"); w.type("\x1512\r")
   w.until("┃ Which one"); w.until("2  blue"); w.type("\t2\r"); w.until("got False 12 2. blue")
 
 def fields(w):

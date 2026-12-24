@@ -1976,6 +1976,9 @@ def back(one, why):
   if one and one["text"] and not draft.text:
     fill((to.get("for") or "@" * bool(to.get("to")) + to.get("to", "")) + " " * bool(to.get("for") or to.get("to")) + one["text"] if "say" in to else one["text"])
     now.shut = "".join((word() or [draft.text])[:2])  # its list would lie over the line that says why
+  line = (one or {}).get("line", {})
+  a, own = calls.get((line.get("to"), line.get("answer"))), line.get("value")  # an answer in his own words stands in the input again, since somebody else was faster or the question went away
+  if a and not draft.text and type(own) in (str, int, float) and own not in [v for _, v in picks(a)]: fill(str(own))
 
 @command
 async def quit():
