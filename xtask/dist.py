@@ -1,11 +1,12 @@
-"""dist: the release of furb: for each system an archive that stands anywhere, with the interpreter, the texts and the kits beside the program, and the script that installs it.
+"""dist: the release of furb: for each system an archive that stands anywhere, with the interpreter, the texts, the kits, the licenses and the notices beside the program, and the script that installs it.
 
   cargo xtask release [OUT]    OUT is target/dist when none is named
 
 OUT gets furb-<system>.tar.gz for each one, the same folder open beside it, and install.sh with their sha256. It publishes nothing.
 It builds on a Mac on arm64, as the interpreter does, with zig for the C of the dependencies on Linux. It takes the last commit alone, in a clone below target,
 which stays for the next release: the first one takes some half an hour, and each later one builds only what changed."""
-import gzip, hashlib, os, pathlib, re, shutil, subprocess, sys, tarfile, tempfile
+import gzip, hashlib, json, os, pathlib, re, shutil, subprocess, sys, tarfile, tempfile, urllib.request
+import notices
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 PARTS = "crates/furb-agent/text", "crates/furb-window/widgets", "kits", "crates/furb-agent/interpreter/kernel.py"
@@ -65,10 +66,21 @@ def packed(folder, archive, when, tight=9):
       with open(path, "rb") as data: tar.addfile(one, data)
   return hashlib.sha256(archive.read_bytes()).hexdigest()
 
-def script(sums, name, at, text=""):
-  """The installer of one release: its name, the address of its files, and what each must be."""
+def pythons():
+  """The newest Python 3.14 that stands anywhere: the beginning of its address, and the sha256 for each system. The installer brings it where a machine has none that fits,
+  so no release holds one, and each release names the newest of its day. One for Linux with glibc runs on nearly each, and that with musl on Alpine."""
+  with urllib.request.urlopen("https://api.github.com/repos/astral-sh/python-build-standalone/releases/latest", timeout=30) as said: files = json.load(said)["assets"]
+  sums, at = {}, ""
+  for system in [MAC, *(f"{cpu}-unknown-linux-{libc}" for cpu in ("aarch64", "x86_64") for libc in ("gnu", "musl"))]:
+    one, = [one for one in files if re.fullmatch(rf"cpython-3\.14\.\d+\+\d+-{system}-install_only_stripped\.tar\.gz", one["name"])]
+    at, sums[system] = one["browser_download_url"].replace("%2B", "+").removesuffix(f"-{system}-install_only_stripped.tar.gz"), one["digest"].removeprefix("sha256:")
+  return at, sums
+
+def script(sums, name, at, python, text=""):
+  """The installer of one release: its name, the address of its files and of a Python, and what each must be."""
   text = text or (ROOT / "xtask/install.sh").read_text()
-  for mark, value in {"@FROM@": at, "@NAME@": name, "@SUMS@": "\n".join(f"{sum_} {target}" for target, sum_ in sums.items())}.items(): text = text.replace(mark, value)
+  listed = lambda those: "\n".join(f"{sum_} {system}" for system, sum_ in those.items())
+  for mark, value in {"@FROM@": at, "@NAME@": name, "@SUMS@": listed(sums), "@PYTHON@": python[0], "@PYTHONS@": listed(python[1])}.items(): text = text.replace(mark, value)
   return text
 
 def main():
@@ -78,7 +90,8 @@ def main():
   if not address: sys.exit("origin is no repository of GitHub, and the script has to say where its archives stand")
   if "--clone" not in sys.argv:  # the open work of others stays out of a release, and what builds it is of the same commit
     if not (clone := ROOT / "target/release-of").exists(): ran("git", "clone", "-q", "--shared", "--no-checkout", str(ROOT), str(clone))
-    for words in (("fetch", "-q", str(ROOT), "HEAD"), ("checkout", "-q", "--force", "--detach", "FETCH_HEAD"), ("remote", "set-url", "origin", origin)): ran("git", *words, at=clone)
+    # It reads the objects of this folder, so it fetches nothing: a fetch fails while a copy for a try is being made here.
+    for words in (("checkout", "-q", "--force", "--detach", ran("git", "rev-parse", "HEAD").strip()), ("remote", "set-url", "origin", origin)): ran("git", *words, at=clone)
     sys.exit(subprocess.run([sys.executable, "-B", clone / "xtask/dist.py", out, "--clone"], cwd=clone).returncode)
   commit, when = ran("git", "log", "-1", "--format=%h %ct", "--abbrev=9").split()
   version = re.search(r'(?m)^version = "(.+)"', (ROOT / "crates/furb/Cargo.toml").read_text())[1]
@@ -88,6 +101,9 @@ def main():
   out.mkdir(parents=True, exist_ok=True)
   (changes := out / "changes").write_text(ran("git", "log", "--first-parent", "--format=%h %s", "--abbrev=9"))
   files = {path: ROOT / path for path in ran("git", "ls-files", *PARTS).splitlines()} | {f"{INTERPRETER}/{one}": interpreter / one for one in ("interpreter.wasm", "library.json")} | {"changes": changes}
+  python = next(path for path in interpreter.glob("Python-*.tar.xz") if path.name in (ROOT / INTERPRETER / "interpreter.lock").read_text())
+  (told := out / "NOTICES").write_text(notices.notices(TARGETS, notices.beside(python)))
+  files |= {"LICENSE": ROOT / "LICENSE", "LICENSE-KITS": ROOT / "LICENSE-KITS", "NOTICES": told}
   # One furb compiles the interpreter for each system. The release for the Mac takes its place in the folder of the builds, so it does all of it first.
   compiler, sums = built(MAC, "--features", "furb-agent/everywhere"), {}
   modules = {target: compiled(compiler, target, interpreter) for target in TARGETS}
@@ -95,7 +111,7 @@ def main():
     laid(out / target, files | modules[target] | {"furb": built(target)})
     sums[target] = packed(out / target, out / f"furb-{target}.tar.gz", int(when))
     print(f"{out / f'furb-{target}.tar.gz'}: {(out / f'furb-{target}.tar.gz').stat().st_size / 1e6:.1f} MB", flush=True)
-  (out / "install.sh").write_text(script(sums, f"{version}-{commit}", f"https://github.com/{address[1]}/releases/latest/download"))
+  (out / "install.sh").write_text(script(sums, f"{version}-{commit}", f"https://github.com/{address[1]}/releases/latest/download", pythons()))
   print(f"{out / 'install.sh'}: installs {version} of {commit}")
 
 if __name__ == "__main__": main()

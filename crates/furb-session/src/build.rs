@@ -121,14 +121,14 @@ pub(crate) fn program() -> io::Result<PathBuf> {
 /// The PATH of what runs for a session: that of this daemon, and behind it the folder where a newer build appears, so the furb of the person goes
 /// first and a landing moves nothing. A daemon that no terminal started, as over ssh or from an app, has none that finds the tools of the person,
 /// so that of his login shell goes before it. Its caller stands on a thread that may block. With none at all the system has one of its own.
+/// On a machine with no python3 that fits, the installer puts one beside the program: it goes behind those of the person, and `first` before an older one.
 pub(crate) fn path() -> Option<String> {
   let (login, own) = (env::var_os("TERM").is_none().then(look::login).flatten(), env::var_os("PATH"));
   let mut all: Vec<_> = login.into_iter().map(OsStr::new).chain(own.as_deref()).flat_map(env::split_paths).collect();
-  if all.is_empty() {
-    return None;
-  }
-  let program = OWN.get().map_or_else(|| env::current_exe().ok(), |own| Some(own.program.clone()))?;
-  all.extend(program.parent().map(Path::to_owned));
+  let program = OWN.get().map_or_else(|| env::current_exe().ok(), |own| Some(own.program.clone())).filter(|_| !all.is_empty())?;
+  let python = fs::canonicalize(&program).unwrap_or_else(|_| program.clone()).with_file_name("python");
+  all.splice(0..0, Some(python.join("first")).filter(|one| one.is_dir()));
+  all.extend([program.parent()?.to_owned()].into_iter().chain(Some(python.join("bin")).filter(|one| one.is_dir())));
   let mut seen = HashSet::new();
   all.retain(|one| seen.insert(one.clone()));
   env::join_paths(all).ok()?.into_string().ok()

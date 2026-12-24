@@ -25,6 +25,7 @@ What counts is the time from a saved file to the verdict of `cargo xtask check`.
 
 - `src/main.rs` reads the words with clap, one variant for each task, and a task starts one program. What a task does stands in that program: in `xtask/check/` for a proof or a landing.
 - **Tasks that other doors have and this one refuses**, looked at on 23 December 2026. `fmt`: nobody formats this code, as `rustfmt.toml` says. A lint for Linux and Windows on a Mac: one line of the crates names a system, and `whole.yml` lints on Linux. A limit scaled by the speed of a probe: 30 s by the clock, with whose check it is, teaches more. A watcher that ends the largest process while memory is short: the places hold commands back before that. `clean`: what a check leaves goes by itself. The proof of packed crates and of links for a registry comes with the first crate that is published.
+- A release is proved before its files land: commit them over main in the clone `target/release-of`, which has no hook, and run its own `xtask/dist.py OUT --clone` there. Its builds stay, so the release after the landing compiles only what others changed.
 - A new check needs no line here. A new task needs a variant and one function, and its first doc comment is its help.
 - `.cargo/config.toml` builds the door into `target/door`, so that it starts while a build runs.
 - `xtask/check/all.py` chooses what runs. Its laws stand in `xtask/check/door.py`: change both together, since a runner that skips too much says that all holds.

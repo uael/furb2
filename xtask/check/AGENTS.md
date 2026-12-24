@@ -11,6 +11,8 @@ Load the skill `testing` before you write one, and `design-work` before you chan
 - A check starts what it needs with a `stdin` of its own, gives its folder to `goes()` of `xtask/check/kills.py`, and writes below `TMP` there. Then a stop ends all that runs in it, and Spotlight reads none of it.
 - It drops the names that git gives a hook, such as `GIT_DIR`, before it makes a repository, and each `FURB...` before it plays `orders.py` elsewhere.
 - What a landing starts runs on the `python3` of macOS, 3.9: play `/usr/bin/python3 -m py_compile <file>`. An exit code on which a program acts is one that Python never gives by itself, such as 3.
+- A planted fault plays only the part whose law must see it: give each part a start of its own, and each fault its part. Twenty plays that each went through all of an install did not end in 119 s at a load of 300, and as five parts they took 51 s at one of 100 to 270.
+- What looks at all processes again and again, by `ps` or `lsof`, lets its pause grow, and asks once for all that it seeks. 24 programs that asked in a loop slowed each other until one `ps` took 34 s and the window of a person stood still.
 
 ## How to play one
 
