@@ -96,7 +96,7 @@ lines = [
   { says = "When an agent waits for one that waits itself, its row names what holds it up at the end of that chain, and a press leads there.", run = "flows:chain", at = "crates/furb-window/widgets" },
   { says = "While the machine is loaded he sees which agent, and which command of it, loads it.", at = "crates/furb-window/widgets" },
   { says = "For long work he reads the steps of the agent before they come.", run = "flows:work-in-sight", at = "kits/wishes" },
-  { says = "He changes, drops or moves a step that has not come yet, in the window, and the agent goes by it.", run = "flows:steers", at = "kits/wishes" },
+  { says = "He changes, drops or moves a step that has not come yet, in the window, and the agent goes by it.", run = "window:replans", at = "kits/wishes" },
 ]
 
 [[story]]
@@ -216,7 +216,7 @@ lines = [
   { says = "When a question opens or work ends in another session, the window that he is in shows the name of that session within a second, and one press leads there.", at = "crates/furb-window/widgets" },
   { says = "When a session ends or stands still with work open while he looks elsewhere, his terminal and Rex tell him within a minute, with the time and the cause.", run = "flows:ends-away", at = "crates/furb-window/widgets" },
   { says = "He asks what happened since a moment that he names, in this session or in all of the machine, and gets it in a few rows.", run = "flows:recap", at = "kits/agents" },
-  { says = "What he reads when he comes back puts the large results first and folds the small ones into one row with their count.", at = "crates/furb-window/widgets" },
+  { says = "What he reads when he comes back puts the large results first and folds the small ones into one row with their count.", run = "flows:while-away", at = "kits/wishes" },
   { says = "When he comes back a mark shows where he last looked, so he reads on from there.", at = "crates/furb-window/widgets" },
 ]
 
