@@ -72,7 +72,7 @@ def main(words):
   return bool(more) or not control
 
 if __name__ == "__main__":
-  sys.unraisablehook = lambda *_: None
+  orders.quiet()
   code = main([word for word in sys.argv[1:] if word[0] != "-"])
   sys.stdout.flush(); orders.shutil.rmtree(orders.tempfile.tempdir, ignore_errors=True)
   os._exit(code)

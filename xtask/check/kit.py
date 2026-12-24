@@ -52,7 +52,8 @@ def proved(name, walks, words):
   holds, scenes = {}, {one: f for one, f in getattr(check, "SCENES", {}).items() if words in one}
   for one, f in getattr(check, "SCENES", {}).items():
     if fault := bounded(f"the scene {one!r}", f, orders.TEXTS, orders.Walk): bad += 1; print(f"SCENE {one}: {'the same fault' if fault in faults else fault}"); faults.add(fault)
-    else: holds[one] = f  # a scene that breaks on the right text proves no planted fault
+    else: holds[one] = f
+  if bad: print(f"{bad} of {len(scenes)} scenes broke, so no planted fault and no walk was played: play these alone by --only, and the whole once they hold"); return True
   plants = [plant for plant in getattr(check, "PLANTS", []) if words in plant[0]]
   for fault, old, new in plants:
     if (count := orders.TEXTS[name].count(old)) != 1: bad += 1; print(f"PLANT {fault}: its place stands {count} times in agent.py, and must stand once"); continue
@@ -117,7 +118,7 @@ def main():
 if __name__ == "__main__":
   if os.environ.get("PYTHONHASHSEED") != "0": os.execve(sys.executable, [sys.executable, "-B", *sys.argv], {**os.environ, "PYTHONHASHSEED": "0"})  # so a walk comes again as it was
   import orders
-  sys.unraisablehook = lambda *_: None  # words of a walk that is over
+  orders.quiet()
   code = main()
   sys.stdout.flush()
   orders.shutil.rmtree(orders.tempfile.tempdir, ignore_errors=True)

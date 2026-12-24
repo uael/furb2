@@ -94,7 +94,11 @@ def compiled(source, *how, **more):
 plain, builtins.compile = compile, compiled  # the engine compiles its kits by it
 if os.getpriority(os.PRIO_PROCESS, 0) < 10: os.setpriority(os.PRIO_PROCESS, 0, 10)  # what a person uses goes first, whoever plays this
 
-sys.excepthook = lambda *x: (sys.stdout.flush(), __import__("traceback").print_exception(*x), sys.stderr.flush(), os._exit(1))  # what still waits must not run while Python ends: the collector closes a program that catches its stop when sys.monitoring calls None, and it grew to 17 GB in 13 s
+def quiet():
+  """For a main alone, since interpreter.py calls sys.excepthook for each fault and goes on. A walk that is over says nothing, and a fault ends the process at once:
+  while Python ends, the collector closes a program that catches its stop when sys.monitoring calls None, and it grew to 17 GB in 13 s."""
+  def ends(*x): sys.stdout.flush(); sys.__excepthook__(*x); sys.stderr.flush(); os._exit(1)
+  sys.unraisablehook, sys.excepthook = lambda *_: None, ends
 
 PROGRAMS = [
   "pass", "answer(1)", "print('seen')", "raise ValueError('mine')", "a = bash('left')", "await bash('waited')", "a = bash('left'); answer(2)",
@@ -927,7 +931,9 @@ def spins(texts, Walk):
 @own("a text that comes before its agent is born")
 def unborn(texts, Walk):
   """A new text of furb is first tried in a box in which no agent was ever born. One that asked for the room there was refused in each session, and each went on with the text before it."""
-  w = Walk(texts, []); w.kernel.step(json.dumps([0.0, 1, ["begin", texts["engine"], []]]))
+  w, main = Walk(texts, []), sys.modules["__main__"]
+  try: w.kernel.step(json.dumps([0.0, 1, ["begin", texts["engine"], []]]))
+  finally: sys.modules["__main__"] = main  # that event puts another in its place, and a process of a pool then finds no function of its own and is lost with its part
   if sys.modules["furb"].asks: return "somebody is asked before anybody is born"
 
 @own("an agent that lived on an older text takes the new one")
@@ -2114,7 +2120,7 @@ def main(walks, seed):
 
 if __name__ == "__main__":
   if os.environ.get("PYTHONHASHSEED") != "0": os.execve(sys.executable, [sys.executable, "-B", *sys.argv], {**os.environ, "PYTHONHASHSEED": "0"})  # as interpreter.c sets it, so a walk comes again as it was
-  sys.unraisablehook = lambda *_: None  # words of a walk that is over
+  quiet()
   words = [word for word in sys.argv[1:] if word[0] != "-"]
   code = any([only(one) for one in (words if any(" " in word for word in words) else [" ".join(words)])]) if not words[0].isdecimal() else say(words[1], int(words[0])) if "--walk" in sys.argv else seeds(words[0], words[1:]) if words[2:] and "".join(words).isdigit() else main(int(words[0]), words[1])
   sys.stdout.flush()

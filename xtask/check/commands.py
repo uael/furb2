@@ -21,7 +21,7 @@ function with several words that has no such line is a fault."""
 # ///
 import functools, inspect, json, multiprocessing, os, pathlib, pickle, re, sys, typing
 from collections import Counter
-from orders import CHECKS, LATER, TEXTS, Broken, Walk
+from orders import quiet, CHECKS, LATER, TEXTS, Broken, Walk
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 ANY = {str: ("some", "some"), bool: ("yes", True), int: ("3", 3), float: ("2.5", 2.5), list: ("a b", ["a", "b"])}
@@ -150,9 +150,11 @@ def reached(walk, line):
   finally: walk.furb._actions = all_
   return got
 
+BEGUN = None  # one agent on the texts as they stand, from which each process of the pool is a copy. No case changes it, since each is played apart
+
 def faults(texts, seen, alone=None):
   """Each fault as it is found, so a planted one ends its search at the first. `alone` looks at one function, and "" at what holds for them all."""
-  walk = begun(texts)
+  walk = BEGUN if texts is TEXTS and BEGUN else begun(texts)
   if not alone: yield from said(walk)
   for name, f in walk.furb._actions().items():
     if alone in (None, name) and name not in older(walk): yield from doors(walk, seen, name, f)
@@ -216,8 +218,9 @@ def one(plant):
   return None if any(faults({**TEXTS, text: TEXTS[text].replace(old, new)}, Counter())) else f"planted: {name}: NOT SEEN"
 
 if __name__ == "__main__":
-  sys.unraisablehook = lambda *_: None
-  names = ["", *begun(TEXTS).furb._actions()]
+  quiet()
+  BEGUN = begun(TEXTS)
+  names = ["", *BEGUN.furb._actions()]
   with multiprocessing.get_context("fork").Pool() as pool: told = pool.map(one, [*names, *PLANTS], 1)
   bad, seen, missed, count = [fault for own, _ in told[:len(names)] for fault in own], sum((seen for _, seen in told[:len(names)]), Counter()), told[len(names):], len(names) - 1
   if count < 10 or seen["ends"] < count: bad.append(f"only {count} functions and {dict(seen)}")
