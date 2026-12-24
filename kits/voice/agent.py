@@ -58,9 +58,9 @@ async def _begin(*_):
   if "by" in (getattr(me, "given", None) or {}) or getattr(me, "voice", None): return  # the first one has no maker, and can have any name
   me.voice = "soon"
   try: me.voice = await talk("voice", begin={"model": settings["model"], "given": {"by": me.name, "voice": True, "kept": True}, "source": "", "row": 0})
-  except Refused:
+  except Refused as why:
     me.voice = None
-    raise
+    to_inbox("voice", f"Nobody can speak with the person on his phone: the agent `voice` did not begin, since {why}. It is tried again with the next text of a kit, or at once by /reload")
 
 @on("created", "kit", "forget")
 def _rules(*_):

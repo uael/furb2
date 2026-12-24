@@ -3,6 +3,7 @@ PROGRAMS = ["await voice()", "print(await voice())"]
 COMMANDS = ["/voice", "/tell_session furb-v2 are you done?"]
 LINES = {"/tell_session furb-v2 are you done?": {"to": "furb-v2", "words": "are you done?"}}
 PLANTS = [
+  ("an agent that speaks and cannot begin is told to nobody", '    to_inbox("voice", f"Nobody', '    lambda: ("voice", f"Nobody'),
   ("a first agent with a name of its own has no voice", 'if "by" in (getattr(me, "given", None) or {})', 'if me.name != "main"'),
   ("each new text of the kit makes one more agent that speaks", 'or getattr(me, "voice", None): return', "or False: return"),
   ("the agent that speaks goes to rest between two calls", ', "kept": True', ""),
@@ -38,6 +39,9 @@ def speaker(texts, Walk):
   if [w.open[n][2] for n in w.runs("talk")] != [["voice", {"begin": {"model": "sonnet/low", "given": {"by": "product", "voice": True, "kept": True}, "source": "", "row": 0}}]]: return f"it makes {w.open}"
   w.comes("\n# newer"); w.give(w.runs("talk")[0], "voice"); w.comes("\n# newest")
   if w.runs("talk") or w.runs(): return f"it makes one more: {w.open}"
+  w = _begun(texts, Walk, "main")
+  w.give(w.runs("talk")[0], None, "Refused: there is none"); w.comes("\n# newer")
+  if not any("there is none" in text for text in w.reads("voice")) or len(w.runs("talk")) != 1: return f"a refusal is told as {w.reads('voice')}, and then runs {w.open}"
   w = _begun(texts, Walk, "main", {"by": "product"})
   if w.runs("talk") or w.runs(): return f"another agent begins {w.open}"
 
