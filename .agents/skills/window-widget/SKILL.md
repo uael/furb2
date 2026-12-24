@@ -24,6 +24,7 @@ Read `window` first for what it should look like, and see each change by `window
 | names that a sign completes | `@complete("#")` |
 | offer your command by the name that it has in other programs | `known_as("spending", "usage", "cost")` |
 | an account or a limit in the side | `@wrap("accounts")`, with `(below, wide)`: `[*(below or []), (name, note, span, share, press)]`. While `me.beside` the side tells it, so your foot says nothing |
+| a list of what your kit has, to find by a word and to turn on or off | `@wrap("deeds")` with `deed(name, does, about=.., group="Skills", rare=True, stays=True, says=("turn on", "mention"), also=..)`, then `show("lists", "Skills", "Search skills")` in your command, as `kits/skills/window.py` |
 | a thing that ctrl+p finds, or better words for a command of yours | `@wrap("deeds")`, which gives a list of `deed(...)` |
 
 What only one kit needs stands in that kit. `crates/furb-window/widgets/AGENTS.md` says what holds for the widgets of furb itself.
@@ -71,7 +72,7 @@ return column(paged(column(head, "", *[one(a) for a in rows[first:first + high]]
 
 ## A view that takes the keys
 
-- It is open while its function stands in `dialogs`. The newest one gets each key as `panel(name, *x)`: a typed text comes as `("type", "a")`, a press as `("click", "ran main bash12")`. What it does not know does nothing, so no letter falls into the draft behind it.
+- It is open while its function stands in `dialogs`. The newest one gets each key as `panel(name, *x)`: a typed text comes as `("type", "a")`, a key that is held as `("type", "jjj")` at once, a press as `("click", "ran main bash12")`. What it does not know does nothing, so no letter falls into the draft behind it.
 - A plain function that stands in `dialogs` comes back over a new version of its file, a restart and a kill, by its name. What it shows must stand in `state()`, or set `panel.lasts = False`. A function made inside another one, or an `await choose(...)`, does not come back, so a newer build waits while one is open.
 - `esc` takes one step back, and `dialogs.remove(panel)` is the last one.
 - Keep the first row that shows as a state, and move it only when the chosen row would leave the screen. A window that centers the chosen row moves each row at each key, and the second press meets another thing.
@@ -89,13 +90,16 @@ return column(paged(column(head, "", *[one(a) for a in rows[first:first + high]]
 | what is computed again | `cache = types.SimpleNamespace(key=None, rows=[])`, and an attribute that you put on a `Call` or an `Item`, which lives as long as the window | until the file changes |
 
 What the agent of your kit holds, such as a mode or a bound, reaches each window as one open call of `agent.py`: `a = call("ask", "@people", "None", words, [{"state": NAME, "goes": True}])` with your values beside these two, then `a.by = None`, or its ask waits for it and the agent is asked no more. `posture(a.words)` gives that dict here. `goes` says that the agent works on. When it changes, end the old call and make a new one, as `_tell` in `kits/ceiling/agent.py`.
+In the first frames after a restart `calls` is still empty, so nothing seems to be open: empty no state there. A card that cleared the numbers of its questions in that frame came back without its keys, in 2 of 2 plays.
 `state()` holds what JSON can, and is kept once an attribute gets another value: `own.shut = [*own.shut, path]` is kept, and `own.shut.append(path)` is not. A field that a new version adds comes with its first value.
 A dict that `@on("line")` fills is empty after each save of the file, since no line comes twice. So take what was said from `calls`, `asked` and `orders`: an effect of row 12 is the call `answer12` or `forget12`, with its words.
 
 ## What it says for him
 
 `send(say=..., to=agent)`, `send(command="/stop bash12", to=agent)`, `send(stop=name, to=agent)` and `send(answer=name, to=agent, value=...)` speak in his name. The window lets such a line out only in the step of a key or a press of his, and refuses it from a timer, from a line of the session or from a first draw. An `await choose(...)` goes on in the step of his answer, so a `send` after it goes out. For words that come after the key, `later = promise(...)` in that step, then `later("words")`.
+What he does right behind an act of his is judged by what he sent, and not by what the session has confirmed: `/resume` a moment after a stop said that nothing was stopped, in 2 of 3 runs on a busy machine, since the end of the command had not come back.
 A command of your kit's `agent.py` does what the session must do. The widget sends the command and shows what comes back, by `@on("told")`.
+A command of `window.py` hides the one of `agent.py` with the same name, and its signature gives the words that complete. So give it the same words, `def schedule(*what, every="", off="")`: with some it sends the line on, and with none it opens the view. With `line=""` nothing completed any more.
 An agent gives a command of your window too, by `say("/changes", about="/")`, with no key of his. There `me.acting` is false, a `send` is refused, and its words land in his input: the view of the changes said "looks at what changed" for ever. So a command that asks the session for something shows then what stands already, and says which key looks. `xtask/check/doors.py NAME` plays it by each door. A question that it opens so takes no key of his before tab or a click, and what comes in does not move the place where he reads: a check presses tab before esc there, and ctrl+end before it seeks the newest row.
 
 ## What a frame costs
@@ -126,7 +130,8 @@ if key != cache.key: cache.key, cache.rows = key, sorted(...)
 
 ## Its check
 
-A kit holds what a person must be able to do in `WINDOWS` of its `check.py`: a name to the program of the model and a function that gets the window. `cargo xtask check window:<name>` plays it.
+A kit holds what a person must be able to do in `WINDOWS` of its `check.py`: a name to the program of the model and a function that gets the window. `cargo xtask check window:<name>` plays it, and `window:<name>!` with its planted fault alone. Play both: a scenario that is broken itself holds under `!`, as one did for hours whose words never came.
+Play `cargo xtask check names` before the first scenario, 3 s. A kit sees the names of `window.py` alone, so a name of `widgets.py`, such as `draft` for `state("draft")`, raises. When an agent gives the command, the row that says so is gone after 8 s, and the scenario tells only of words that did not come: that cost six runs.
 
 ```python
 def ran(w):

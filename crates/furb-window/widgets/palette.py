@@ -5,10 +5,6 @@ KEYS = {"help": "f1", "model": "f2", "effort": "f3", "context": "f4", "config": 
 HAS_KEY = {"quit": "ctrl+d", "stop": "esc esc", **KEYS}
 SAME = re.compile(r"((?:ctrl|alt|shift)\+\S+|esc esc) does the same")
 
-def deed(name, does, slash="", about="", key="", group="", now_="", also=None, rare=False, tells=()):
-  """One thing that he can do: its name in plain words, what enter does, its slash form, what it is for, its key, its group and how it stands now. also is what tab does. A rare one shows only once letters find it. tells is two short texts in the place of its slash form and its key."""
-  return types.SimpleNamespace(name=name, does=does, slash=slash, about=about, key=key, group=group, now=now_, also=also, rare=rare, tells=tells, lit=())
-
 @widget("deeds")
 def deeds():
   """All that he can do now. A kit adds its own by deed(), or says better words of one of its commands."""
@@ -88,7 +84,7 @@ class Palette(Dialog):
       score = sum(score for score, _ in each) + 2 * (one.group == "Settings") - 0.3 * (one.slash[1:] in FIRST) + one.rare * (0.1 if each[0][0] == 0 else 1) - 0.5 * (id in lately.used)
       got.append((score, max(score for score, _ in each), one))
     named, other = [sorted((g for g in got if (g[1] < 2) == one), key=lambda g: g[0]) for one in (True, False)]
-    got = [one for _, _, one in sorted([*named, *other[:max(0, 5 - len(named))]], key=lambda g: g[0])]  # a word that only what a thing is for has brings a crowd, so it fills what few names leave
+    got = [one for _, _, one in sorted([*named, *(other if self.only else other[:max(0, 5 - len(named))])], key=lambda g: g[0])]  # a word that only what a thing is for has brings a crowd, so it fills what few names leave
     if self.only: return got
     said = self.value.strip()
     got.append(deed(f"Find “{short(said, 30)}” in this session", lambda: find_(said), "/find", "Search from the newest message back", "ctrl+f"))
@@ -98,7 +94,7 @@ class Palette(Dialog):
     if not self.of:
       id = one.slash or one.name
       if one.group not in ("Settings", "Sessions") and one.name[:1] not in "“": lately.used = [id, *[u for u in lately.used if u != id]][:12]
-      if one.slash[:1] != "/" or one.group in ("", "Settings"): self.end(None)
+      if not (one.stays and self.only) and (one.slash[:1] != "/" or one.group in ("", "Settings")): self.end(None)
     one.does()
   def __call__(self, name, *x):
     those = self.found()
@@ -115,6 +111,14 @@ class Palette(Dialog):
       case _:
         super().__call__(name, *x)
         if name in ("type", "paste", "backspace", "ctrl+u"): self.pick = self.first = 0
+
+@widget("lists")
+def lists(group, hint, find=""):
+  """Open the list with the things of one group alone, as a kit does for those that it adds by deed()."""
+  one = Palette("", [], hint=hint)
+  one.only = group
+  if find: one.sets(find)
+  one.on = True
 
 def palette_(): return next((d for d in reversed(dialogs) if type(d).__name__ == "Palette"), None)
 @once
@@ -185,7 +189,7 @@ def _(below):
   if not (p := palette_()) or me.tip: return below
   those = fitting()
   one = those[p.pick % len(those)] if those else None
-  return hints(("↑ ↓", "move", ""), ("enter", "select" if p.of else "open" if one and (one.slash[:1] == "@" or one.group == "Sessions") else "run", "enter"), *[("tab", "edit", "tab")] * bool(one and one.also and not p.of), ("esc", "back" if p.of else "close", "esc"))
+  return hints(("↑ ↓", "move", ""), ("enter", "select" if p.of else "open" if one and (one.slash[:1] == "@" or one.group == "Sessions") else one.says[0] if one else "run", "enter"), *[("tab", one.says[1] if one else "", "tab")] * bool(one and one.also and not p.of), ("esc", "back" if p.of else "close", "esc"))
 
 @wrap("offers")
 def _(those): return [("ctrl+p", "palette", "ctrl+p"), *(those or [])]

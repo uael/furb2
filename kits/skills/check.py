@@ -10,7 +10,9 @@ PLANTS = [
   ("a description keeps its quotes", "r\"\\2\", ", "r\"\\1\\2\\1\", "),
   ("a skill that a message names does not come", '@on("message", "ask")\nasync def named', "async def named"),
   ("a skill that a message named is lost when its agent goes back meanwhile", '@on("back")\nasync def _bring', "async def _bring"),
-  ("a compaction loses the list", '"kit", "forget", "back")\nasync def listed', '"kit", "back")\nasync def listed'),
+  ("a compaction loses the list", '"created", "forget", "back")\nasync def listed', '"created", "back")\nasync def listed'),
+  ("each kit of a landing brings a look", '  if name == "skills" or not hasattr(me, "skills"): return await listed()', "  return await listed()"),
+  ("a slow look after a landing holds the words of a person", '  if hasattr(me, "skills"):\n    late', '  if False:\n    late'),
   ("the code of a skill does not run", "  for path, text in code:", "  for path, text in ():"),
   ("a skill whose code is gone comes on in silence", '[-1] != "/" and not code: to_inbox(', '[-1] != "/" and False: to_inbox('),
   ("the code of a project runs with no yes", "    if path in waits: to_inbox(", "    if False: to_inbox("),
@@ -109,7 +111,7 @@ def finish(walk):
     walk.command("/forget keep=[] in short")
     for name in [name for name, one in walk.open.items() if one[0] == "config"]: good(name)  # this look knows the kits that are on, and still waits for the files
     old = [*walk.open]
-    walk.on.remove("compact"); walk.step("kit", "compact", None)
+    walk.on.remove("compact"); walk.step("kit", "compact", None); walk.now += 1.5; walk.step("tick")
     while late := [name for name, (kind, *_) in walk.open.items() if name not in old and kind in ("config", "files")]: good(late[0])
     walk.rest(); walk.say(""); walk.rest()  # what began before the change ends last, and asked() reads the list
     walk.law("less" not in walk.kernel.names, "gone", "compact is off, and the code of its skill still runs")
@@ -120,7 +122,7 @@ def stood(texts, Walk, has, *kits, about="{}"):
   """An agent with these skills. do() lets its model answer with a program and all calls end, and gives what it reads then."""
   w = Walk(texts, []); w.has = w.disk = has; w.trusts = lambda asked: dict.fromkeys(asked, ""); w.about, w.config = about, "kits.none.on = false"
   def settle(stop=lambda a: False):
-    while found := next(((n, a) for n, a in w.open.items() if a[0] != "reply" and not stop(a)), None):
+    while found := next(((n, a) for n, a in w.open.items() if a[0] != "reply" and "@people" not in a[2][:1] and not stop(a)), None):
       name, (kind, _, words) = found
       w.give(name, [0, w.about] if kind == "bash" and "about.py" in words[0] else w.config if kind == "config" else w.trusts(words[0]) if kind == "trusts" else w.good(kind, words))
   def do(code, used=100, **o):
@@ -173,6 +175,19 @@ def again(texts, Walk):
   w.step("back", w.rows, "script", sorted(w.open), None); w.settle()
   if len(w.reads("skill a")) != 1 or "more" not in w.kernel.names: return f"the model reads {[len(t) for t in w.reads('skill a')]} texts of the skill"
 
+def landing(texts, Walk):
+  """A landing gives an agent sixteen kits again, on a disk so busy that no look ends. What the kits bring is looked for once and not sixteen times, and a person who speaks then waits two seconds for the model and not for the disk."""
+  w = stood(texts, Walk, two()); w.do("pass"); was = {*w.open}
+  for n in range(15): w.step("kit", f"one{n}", f"def verb{n}(): return {n}", {})
+  w.step("kit", "skills", w.kits["skills"][1] + "\n", w.kits["skills"][2])
+  for _ in range(3): w.now += 1.1; w.step("tick")
+  looks = [a[2][0] for n, a in w.open.items() if n not in was and a[0] in ("files", "config")]
+  if len(looks) > 6: return f"for sixteen kits it looks {len(looks)} times: {str(looks)[:300]}"
+  w.step("message", "@ada", "ask9", "", "are you there?"); w.now += 2.1; w.step("tick")
+  if not any(a[0] == "reply" for n, a in w.open.items() if n not in was): return f"a person speaks, and no model is asked while there wait {[a[0] for a in w.open.values()]}"
+  w.settle(); w.step("tick")
+  if len(w.reads("skills")) != 1: return f"the list stands {len(w.reads('skills'))} times"
+
 def bounded(texts, Walk):
   """However many skills there are the list is short, each name stands there, the nearest ones keep what is said of them, and it says that it was cut."""
   long = "Use when " + "a task that takes many words to tell " * 8
@@ -215,7 +230,7 @@ def chosen(texts, Walk):
   """A compaction asks which skills the work ahead does not need, with their size, and lets those go alone."""
   w = stood(texts, Walk, two(), "compact"); w.do("await skill('a')"); w.do("await skill('b')")
   w.do("await bash('x')", used=400_000, stop=lambda a: a[0] == "ask")
-  [(name, (_, _, words))] = [(n, a) for n, a in w.open.items() if a[0] == "ask"]
+  [(name, (_, _, words))] = [(n, a) for n, a in w.open.items() if a[0] == "ask" and a[2][0] != "@people"]
   if "skills_off" not in words[1] or "a 29," not in words[2]: return f"the compaction asks {words[1:3]}"
   w.give(name, {"keep": [], "know": "in short", "skills_off": ["a", "none"]}); w.settle()
   if w.reads("skill a") or w.reads("skill b") != [w.has[B]]: return f"it lets a go, and there stand {[t[0] for t in w.furb.history + w.furb.inbox]}"
@@ -316,14 +331,16 @@ def offers(texts, Walk):
     ".agents/skills/both/SKILL.md": place("both", "'The near one.'"), "furb://kits/team/skills/t/SKILL.md": place("t", "Use before you t."), "~/.claude/skills/own/SKILL.md": place("own", "Own.", "metadata:\n  github: https://x.y/a\n"), "~/up/.agents/skills/above/SKILL.md": place("above", "Above."), ".git/HEAD": "ref"}
   w = stood(texts, Walk, has, about='{"plugins": {"shop": "/plug"}, "here": "https://x.y/a/b"}')
   def seen(files=(), kit="", **_): return json.loads(w.about) if kit else w.good("files", [files, {}, 1500, "."])
-  window = {"complete": lambda sign: lambda f: f, "wrap": lambda kind: lambda f: f, "look": seen, "me": types.SimpleNamespace(config={"keys": [{"key": "a.b", "value": 1}]}), "re": re, "types": types, "fnmatch": fnmatch}
+  window = {"complete": lambda sign: lambda f: f, "wrap": lambda kind: lambda f: f, "command": lambda f: f, "asked_here": list, "view": types.SimpleNamespace(agent="main"), "look": seen, "me": types.SimpleNamespace(config={"keys": [{"key": "a.b", "value": 1}]}), "re": re, "types": types, "fnmatch": fnmatch}
   exec(pathlib.Path("kits/skills/window.py").read_text(), window)
-  got, found = dict(window["skills"]("")), w.furb.me.skills
+  names = lambda so="": {name: about for name, about, _ in window["skills"](so)}
+  got, found = names(), w.furb.me.skills
   if {*got} != {*found}: return f"the window offers {sorted(got)}, and the agent has {sorted(found)}"
   if (order := [*got]) != ["own", "t", "both", "week", "mine", "shop:go", "shop:pr"] and [order[0], order[-2:]] != ["own", ["shop:go", "shop:pr"]]: return f"they stand as {order}"
   if (got["mine"], got["both"], got["t"], got["week"]) != ("Fold two lines.", "The near one.", "T.", "Write the week."): return f"it says {got}"
+  if [*names("fold")] != ["mine"] or [*names("w")][0] != "week": return f"by a word of what it is for he gets {names('fold')}, and by a letter {names('w')}"
   window["me"].config["keys"] = [{"key": "kits.team.on", "value": False}, {"key": "kits.skills.without", "value": ["sh*:pr"]}]
-  if {"t", "shop:pr"} & {*dict(window["skills"](""))}: return "a skill of a kit that is off, or one that is left out, is offered"
+  if {"t", "shop:pr"} & {*names()}: return "a skill of a kit that is off, or one that is left out, is offered"
 
 def trusted(texts, Walk):
   """The code of a skill that came with a project runs only once a person said yes to its very text. The first agent asks for all of it at its start, the text is read freely, and what stands in his home, in furb or in a plugin asks nobody."""
@@ -354,4 +371,16 @@ def trusted(texts, Walk):
     w.give(name, *([None, "no such call"] if kind == "trusts" else [w.config if kind == "config" else w.good(kind, words)]))
   if runs("more") or not w.reads("skill a") or "no such call" not in str(w.reads("code of a")): return f"a furb that cannot ask runs the code, or says nothing: {w.reads('code of a')}"
 
-SCENES = {"a skill that is broken": torn, "a skill of a kit of this session": made_here, "code that came with a project": trusted, "the window offers what the agent has": offers, "an agent quotes a person": quoted, "a skill named with a slash": slashed, "skills that a project leaves out": left, "a reload meets a look": meets, "what a person has in Claude Code and Codex": beside, "one skill of many changes": heads, "what the list says": listed, "kits go on as an agent begins": once, "a skill goes on and off": turns, "back while a skill comes": again, "more skills than fit": bounded, "where skills stand": found, "a compaction asks for the skills": chosen, "a copy of an agent with skills": copies}
+SCENES = {"a landing gives all kits again on a busy disk": landing, "a skill that is broken": torn, "a skill of a kit of this session": made_here, "code that came with a project": trusted, "the window offers what the agent has": offers, "an agent quotes a person": quoted, "a skill named with a slash": slashed, "skills that a project leaves out": left, "a reload meets a look": meets, "what a person has in Claude Code and Codex": beside, "one skill of many changes": heads, "what the list says": listed, "kits go on as an agent begins": once, "a skill goes on and off": turns, "back while a skill comes": again, "more skills than fit": bounded, "where skills stand": found, "a compaction asks for the skills": chosen, "a copy of an agent with skills": copies}
+
+def lists_skills(w):
+  """/skills lists each skill with where it comes from. A word of what one is for finds it, enter turns it on and off while the list stays, tab puts it into the message, and $ finds it by the same word."""
+  w.until("to main +script"); w.type("/skills\r"); w.until("deploy +.*yours"); w.until("programs +.*furb")
+  w.type("groceries"); w.until("1 of 1")
+  w.type("\r"); w.until(r"(?m)deploy .*\bon\b.*\b\d+$"); w.until("enter turn off")
+  w.type("\r"); w.until("deploy +.*yours"); w.until("enter turn on")
+  w.type("\t"); w.until(r"\$deploy"); w.until("(?s)^(?!.*Search skills)")
+  w.type("\x15$groceries"); w.until(r"\$deploy +Put")
+
+WINDOWS = {"lists_skills": ('say("heard")', lists_skills, {".agents/skills/deploy/SKILL.md": place("deploy", "Use when you put the shop with the groceries online.")})}
+WINDOW_PLANTS = {"lists_skills": ("stays=True", "stays=False")}

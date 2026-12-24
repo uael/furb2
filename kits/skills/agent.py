@@ -23,7 +23,13 @@ ALONE = ["~/.codex/prompts/*.md", "~/.claude/commands/*.md", *(f"{'../' * n}.cla
 HOMES = "~/.agents/", "~/.claude/", "~/.codex/"
 TOPS = [f"{'../' * n}.git{head}" for n in (*UP, 0) for head in ("", "/HEAD")]  # a worktree has a file there
 
-def _files(paths, known=None, most=0): return call("files", paths, known or {}, most, ".", before_reply=True)
+def _files(paths, known=None, most=0): return _holds(call("files", paths, known or {}, most, ".", before_reply=True))
+def _holds(a):
+  """A look holds the next reply. Once this agent has its list that ends after two seconds: on a busy disk a person waited minutes for a word, and what the look finds is told with the turn after."""
+  if hasattr(me, "skills"):
+    late = loop().call_later(2, lambda: (setattr(a, "before_reply", False), _offer()))
+    a.add_done_callback(lambda _: late.cancel())
+  return a
 def _ours(paths):
   """Those of the repository of this folder, and none of the folders above it. All that is not found by going up has its place by itself."""
   tops = [path.partition(".git")[0] for path in paths if re.search(r"(^|/)\.git(/HEAD)?$", path)]
@@ -57,6 +63,7 @@ async def _turn_on(name):
     if path in waits: to_inbox(f"code of {name}", f"Its text holds, and its code does not run: {waits[path]}")
     else: teach(path, text)
   if (lacks := found[name][2])[-1] != "/" and not code: to_inbox(f"code of {name}", f"Its text holds, but {lacks} is not there, so none of its code runs. Once it stands, skill({name!r}) runs it")
+  _shows()
   torn = _torn(text)
   wrong = [f"the head of {found[name][1]} is broken: {torn}"] * bool(torn) + [f"its code does not run: {lacks} is not there"] * (lacks[-1] != "/" and not code) + [f"its code {path} does not run: {why}" for path, why in waits.items()]
   return f"{name} is on{', but ' * bool(wrong)}{', and '.join(wrong)}. {_sizes()}"
@@ -84,6 +91,15 @@ async def _anew(changed=False):
     if path in waits: path in kits and (_off(path), to_inbox(f"code of {path}", f"It runs no more: {waits[path]}"))
     elif changed and path in kits or path not in kits and path in wants(): _change(path, text)
 
+def _shows():
+  """Which skills are on, each with its tokens, as one open call that each window reads for its list. It is no question, and it belongs to no ask, so none waits for it."""
+  on, old = {name: round(_size(name)) for name in _on()}, getattr(me, "skills_on", None)
+  open_ = old in calls.values()
+  if on == (old.what[1][3][0]["on"] if open_ else {}): return
+  if open_: old.cancel()
+  me.skills_on = call("ask", "@people", "None", f"{me.name} has skills on", [{"state": "skills", "goes": True, "on": on}]) if on else None
+  if on: me.skills_on.by = None
+
 async def _told(find):
   found, on = await listed(), _on()
   if not find: return f"{_sizes()} {len(found) - len(on)}{' more' * bool(on)} are off. /skills and a word, such as /skills test, shows what each of these is for, and /skill and its name turns one on"
@@ -95,6 +111,7 @@ def _let_go(name):
   if name not in _on(): raise Refused(f"{name} is not on. {_sizes()}")
   size = _size(name)
   del stays[f"skill {name}"]
+  _shows()
   if (code := getattr(me, "skills", {}).get(name, ("", "", ""))[2]) in kits: _off(code)
   return f"{name} is off, so nothing of it binds any more. The {size:,.0f} tokens of its text go at the next compaction. {_sizes()}"
 
@@ -104,15 +121,24 @@ async def _told_by(program):
   try: return dict(_json.loads(await (runs or call("bash", program, "", 20, me.cwd, before_reply=True, made=lambda got: got[1]))))
   except (Refused, ValueError, TypeError): return {}
 
-@on("created", "kit", "forget", "back")
+@on("kit")
+async def _given(name="", *_):
+  """A landing gives an agent all its kits again, one after the other, so what the others bring is looked for once, a second after the last of them: sixteen looks for sixteen kits kept a disk busy for ten minutes."""
+  if name == "skills" or not hasattr(me, "skills"): return await listed()
+  me.kits_given = mine = getattr(me, "kits_given", 0) + 1
+  loop().call_later(1, lambda: mine == me.kits_given and start(listed))
+
+@on("created", "forget", "back")
 async def listed(*event):
   """Say what each skill is for, when that changed, and give each as (what is said of it, its path, that of its code). The last place that holds a name wins, and what is on is read again."""
   kit_on = config("kits")
   kit_on.before_reply = True
+  _holds(kit_on)
   me.glances = mine = getattr(me, "glances", 0) + 1
   me.listed = me.cwd
   here = lambda path: path if path[0] in "/~$" or path[:7] == "furb://" else _os.path.normpath(f"{me.cwd}/{path}")
   there = call("files", ALONE + [f"{top}/skills/*/SKILL.md" for top in (*FAR, *NEAR)] + TOPS, {}, 1, me.cwd, before_reply=True)
+  _holds(there)
   if not hasattr(me, "about"): me.about = await _told_by(f"python3 -B {_shlex.quote(settings['folder'] + '/about.py')}")
   machine = me.about  # a reload takes it from me while this look waits
   tops = {top: name for name, top in machine.get("plugins", {}).items()}
@@ -170,9 +196,10 @@ def _list(found, ranks):
 async def _renew():
   """What changed in the file of a skill that is on, whoever changed it."""
   on = {me.skills[name][1]: f"skill {name}" for name in _on() if name in me.skills}
-  if not on: return
+  if not on: return _shows()
   for path, text in await _files([*on], {path: _hashlib.sha256(_stood[name][-1][1].encode()).hexdigest() for path, name in on.items()}):
     if on[path] in stays: stand(on[path], text)
+  _shows()
 
 @on("message", "ask")
 async def named(*words):

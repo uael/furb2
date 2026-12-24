@@ -121,6 +121,10 @@ def hints(*those, right=None, last=(), on="key", left=None):
   for key_, what, does in (*fit, *last):
     shown.append(text((keyed(key_), ""), (f" {what}" + "   ", "dim"), on=f"{on} {does}" if does else ""))
   return row(text(*left, "   ") if left else text("  "), *shown, *([text("", grow=True), text(*pieces(right), w=sum(len(p[0]) for p in pieces(right)), cut=True)] if right else [text("")]))
+def deed(name, does, slash="", about="", key="", group="", now_="", also=None, rare=False, tells=(), stays=False, says=("run", "edit")):
+  """One thing that he can do: its name in plain words, what enter does, its slash form, what it is for, its key, its group and how it stands now. also is what tab does. A rare one shows only once letters find it. tells is two short texts in the place of its slash form and its key. One that stays leaves the list of its group open, and says is what enter and tab do, in the words of the foot."""
+  return types.SimpleNamespace(name=name, does=does, slash=slash, about=about, key=key, group=group, now=now_, also=also, rare=rare, tells=tells, stays=stays, says=says, lit=())
+
 def above(x, y, node, w=40):
   """A widget that stands over the others, at a column and a row."""
   return ["o", {"x": x, "y": y, "w": w}, node]

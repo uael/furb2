@@ -87,9 +87,7 @@ def sessions():
   find_session()
 
 def find_session():
-  one = Palette("", [], hint="Search sessions")
-  one.only = "Sessions"
-  one.on = True
+  lists("Sessions", "Search sessions")
 
 def session_row(one):
   """A session as a row of the side: its name, and that it asks, works or stands, or how long it has been quiet."""

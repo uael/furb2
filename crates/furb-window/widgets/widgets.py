@@ -1290,7 +1290,7 @@ def commands(so):
     if word.startswith(low) and (f() not in same or word == low): same[f()] = word
   got = [(fit, not label, [n, label or about, of]) for n, (_, about, of, label) in every.items() if (fit := rank(n, of, label)) is not None and (fit < 1 or n not in same)]
   got += [(0.5 if same[n] == low else 2.5, not label, [n, label or about, f"/{same[n]}"]) for n, (_, about, _, label) in every.items() if n in same and not n.lower().startswith(low)]
-  got += [(0, False, [n, about, what]) for n, about, what in signed_names(low) if n.lower().startswith(low) and n not in every]
+  got += [(fit, False, [n, about, what.removesuffix("s")]) for n, about, what in signed_names(low) if n not in every and (fit := rank(n, "", about)) is not None and (fit < 3 or len(low) > 2)]
   return [one for _, _, one in sorted(got, key=lambda g: g[:2])]
 commands.sorts = True
 
