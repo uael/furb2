@@ -151,7 +151,8 @@ way = [
 lines = [
   { says = "Each request that waits names what it waits for, since when, and who can act.", run = "never-silent", at = "check" },
   { says = "When nothing moves in a session, the window says in one word which it is, at rest, waiting, thinking, stuck or gone, with since when.", run = "flows:rests", at = "window" },
-  { says = "A session that is stuck goes on again by one press or command, from its own window or another one, and nobody ends a process by hand.", at = "crates/furb" },
+  { says = "A session that is stuck goes on again by `furb restart` from any terminal, and nobody ends a process by hand.", run = "breaks:frozen", at = "crates/furb" },
+  { says = "A session that is stuck goes on again by one press in its own window.", at = "crates/furb-window" },
   { says = "A program, a kit or a widget that wakes itself again and again with nothing new is stopped alone within a second, with an error that names it.", at = "crates/furb-session" },
   { says = "An agent whose session comes back after a crash knows since when it was down, what was cut and whether its own work caused it, starts no such load again, and says in one message what goes on and what is gone.", at = "crates/furb-session" },
   { says = "At its start furb repairs by itself what it can without a loss, then opens, and says in one line what it did.", at = "crates/furb-session" },

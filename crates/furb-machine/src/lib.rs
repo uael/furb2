@@ -55,3 +55,14 @@ pub fn now() -> f64 { base::now() }
 ///
 /// The lock ends with the last copy of the file that this gives, so also with each process that got one.
 pub fn held(path: &Path) -> io::Result<Option<File>> { base::held(path) }
+
+/// Writes who this process is into a file whose lock it holds, so that [`end_holder`] can end it.
+///
+/// Each one that takes the lock signs anew, since the file keeps the name of the one before.
+pub fn sign(lock: &File) -> io::Result<()> { job::processes::sign(lock) }
+
+/// Ends the process that holds the lock of the file at `path`, as one that hangs, and says whether one was told to end. It hears no word before.
+///
+/// False says that nobody holds the lock, or that the holder did not [`sign`], also when it is about to: so look again before you believe it. True
+/// says that the system was asked. One that waits for a disk can go on for as long as the disk does, and once it is gone anybody can take the lock.
+pub fn end_holder(path: &Path) -> io::Result<bool> { job::processes::end_holder(path) }

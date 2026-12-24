@@ -139,6 +139,11 @@ pub(crate) fn run(model: Option<&str>, text: &str) -> Result<()> {
 }
 
 /// End each job that an agent of a session still has. One that cannot be ended keeps no other running, and the first fault is told.
+pub(crate) fn restart(here: &Here) -> Result<()> {
+  let (ended, name) = (here.site.end()?, here.site.session.file_name().unwrap_or_default().display());
+  talk(&here.site, &mut here.daemon(), None, |_| Ok(true))?;
+  print(&if ended { format!("the daemon of {name} was ended, and the session goes on") } else { format!("no daemon of {name} ran, and the session goes on") })
+}
 pub(crate) fn stop_jobs(session: &Path) -> io::Result<()> {
   let supervisor = furb_session::supervisor().map_err(io::Error::other)?;
   let mut got = Ok(());

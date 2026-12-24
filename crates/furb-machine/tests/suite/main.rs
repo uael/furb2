@@ -3,6 +3,7 @@
 #![expect(clippy::disallowed_methods, reason = "a test writes as anybody does, also in place")]
 
 mod files;
+mod holder;
 mod job;
 mod output;
 

@@ -1,8 +1,8 @@
 //! site: how a process that serves one person reaches a session. It blocks, since it has nothing else to do while it waits.
 use crate::{Daemon, Fault, MAIN, Result, Site, socket::MOST};
-use furb_machine::held;
+use furb_machine::{end_holder, held, sign};
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, env, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, path::Path, process, thread, time::{Duration, UNIX_EPOCH}};
+use std::{collections::BTreeMap, env, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, path::Path, process, sync::mpsc::{RecvTimeoutError, Sender, channel}, thread, time::{Duration, UNIX_EPOCH}};
 
 /// Each try for the socket comes so long after the last one.
 const WAIT: Duration = Duration::from_millis(50);
@@ -12,6 +12,10 @@ const TRIES: u32 = 12_000;
 const STARTS: u32 = 3;
 /// So many tries wait for a daemon that becomes a newer build, which is three seconds. One that was killed right then never comes.
 const COMES: u32 = 60;
+/// So many tries wait for a daemon that was told to end, which is ten seconds.
+const GOES: u32 = 200;
+/// After so long with no word of the daemon a person reads what helps.
+const SILENT: Duration = Duration::from_secs(5);
 
 pub(crate) fn daemon(starts: bool) -> Daemon {
   Daemon { child: None, starts: if starts { STARTS } else { 0 } }
@@ -45,6 +49,45 @@ fn free(site: &Site, comes: &mut u32) -> Result<bool> {
 pub(crate) fn lock(site: &Site) -> Result<Option<fs::File>> {
   let path = site.session.join("lock");
   held(&path).map_err(Fault::at(&path))
+}
+
+pub(crate) fn serves(lock: &fs::File) -> Result<()> { sign(lock).map_err(Fault::at("the lock of the session")) }
+
+#[expect(clippy::disallowed_methods, reason = "this process serves one person and has nothing else to do while it waits")]
+pub(crate) fn end_daemon(site: &Site) -> Result<bool> {
+  let path = site.session.join("lock");
+  let mut ended = None;
+  for _ in 0..GOES {
+    if lock(site)?.is_some() {
+      return Ok(ended.is_some());
+    }
+    // Who waits for the session starts the next daemon at once, so its name in the file says as well that the one before is gone.
+    let signed = fs::read(&path).map_err(Fault::at(&path))?;
+    if ended.as_ref().is_some_and(|gone| *gone != signed) {
+      return Ok(true);
+    }
+    if ended.is_none() && end_holder(&path).map_err(Fault::at(&path))? {
+      ended = Some(signed);
+    }
+    thread::sleep(WAIT);
+  }
+  let name = path.display();
+  Err(Fault(if ended.is_some() { format!("the daemon was told to end and is still there, as one that waits for a disk. It holds {name}") }
+  else { format!("a process holds {name} and does not say who it is, as the daemon of an older furb. `lsof {name}` gives its number") }))
+}
+
+/// Tells a person that his daemon says nothing, unless what this gives was dropped before. A daemon that hangs also takes no long message, so the wait
+/// for the first line is not all that can stand still.
+#[expect(clippy::disallowed_methods, reason = "this process serves one person, and its other thread can stand still in a read or a write")]
+fn patient(site: &Site) -> Sender<()> {
+  let (heard, silent) = channel();
+  let name = site.session.file_name().unwrap_or_default().display().to_string();
+  thread::spawn(move || {
+    if silent.recv_timeout(SILENT) == Err(RecvTimeoutError::Timeout) {
+      let _told = writeln!(io::stderr(), "furb: the session {name} answers nothing. It can be busy. When it hangs, `furb --in {name} restart` lets it go on, and nothing is lost");
+    }
+  });
+  heard
 }
 
 /// Start the daemon of a session. It leads a group of its own, so it outlives this process. The daemon of a run ends when its stdin does,
@@ -111,6 +154,7 @@ pub(crate) fn talk(site: &Site, daemon: &mut Daemon, event: Option<&Value>, mut 
   let mut from = BTreeMap::<String, i64>::new();
   loop {
     let mut stream = join(site, daemon)?;
+    let mut waits = Some(patient(site));
     // An event asks for entries from the end, so an agent that cannot go on is told also before the log keeps the event.
     let said = event.map_or_else(|| json!({"entries": from}).to_string(), |event| format!("{}\n{event}", json!({"entries": from, "last": 0})));
     // The daemon ends a link that sends more in one line, so another try would end like this one, for ever.
@@ -128,6 +172,7 @@ pub(crate) fn talk(site: &Site, daemon: &mut Daemon, event: Option<&Value>, mut 
       if !lines.read_line(&mut line).is_ok_and(|_| line.ends_with('\n')) {
         break;
       }
+      drop(waits.take());
       let line: Value = serde_json::from_str(&line)?;
       let halted = line.get("halted").and_then(Value::as_array).and_then(|all| all.iter().find(|one| one.get(0).is_some_and(|name| name == MAIN)));
       if let Some(why) = line.get("why").or_else(|| halted?.get(1)).and_then(Value::as_str) {

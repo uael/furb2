@@ -60,7 +60,7 @@ use serde::{Deserialize, Serialize};
 use std::{io, path::{Path, PathBuf}};
 
 mod folder;
-mod processes;
+pub(crate) mod processes;
 mod supervisor;
 mod output;
 mod reap;

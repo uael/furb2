@@ -330,6 +330,13 @@ impl Site {
   /// The right to serve this session, for as long as the file is held, or nothing while another daemon has it.
   pub fn lock(&self) -> Result<Option<fs::File>> { site::lock(self) }
 
+  /// Writes into the `lock` of [`Site::lock`] that this process serves the session, so that [`Site::end`] finds it when it hangs.
+  pub fn serves(lock: &fs::File) -> Result<()> { site::serves(lock) }
+
+  /// Ends the daemon of the session at once, as one that hangs, and says whether there was one. The log keeps all, so the next one that
+  /// [`talk`] or [`Site::join`] starts goes on with it.
+  pub fn end(&self) -> Result<bool> { site::end_daemon(self) }
+
   /// A connection to its daemon. One is started when none holds the session and `daemon` may start one. It outlives this process, unless the
   /// session is that of one run: that one ends when its stdin does, so also when this process is killed.
   pub fn join(&self, daemon: &mut Daemon) -> Result<os::unix::net::UnixStream> { site::join(self, daemon) }
@@ -352,7 +359,8 @@ impl Daemon {
 /// `each` says whether it has what it wanted. With false the next line comes. With true `talk` closes its connection and returns, and what the
 /// event began goes on in the session. An error of `each` ends `talk` with that error.
 ///
-/// A lost connection is made again. The event is then said again too, and its key lets the session know it, so it counts once.
+/// A lost connection is made again. The event is then said again too, and its key lets the session know it, so it counts once. A daemon that says
+/// nothing for five seconds is told on stderr, with the command that helps, and `talk` goes on waiting.
 pub fn talk(site: &Site, daemon: &mut Daemon, event: Option<&Value>, each: impl FnMut(&Value) -> io::Result<bool>) -> Result<()> {
   site::talk(site, daemon, event, each)
 }

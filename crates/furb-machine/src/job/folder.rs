@@ -12,8 +12,8 @@
 
 use crate::{files::replace, held, job::{End, Supervisor, Spec, output::output, processes::Leader}};
 use compio::runtime::spawn_blocking;
-use rustix::process::{Pid, test_kill_process_group};
-use std::{fs::{self, File}, io::{self, Write as _}, os::unix::fs::FileExt as _, path::Path, process};
+use rustix::process::test_kill_process_group;
+use std::{fs::{self, File}, io::{self, Write as _}, path::Path, process};
 
 /// So many supervisors of one job may be killed before its end is given up.
 const SUPERVISORS: u8 = 5;
@@ -24,13 +24,7 @@ pub(crate) const GROUP: u64 = 4;
 pub(crate) const BORN: u64 = 8;
 
 /// The command out of a claim, or nothing as long as it did not begin.
-pub(crate) fn leader(claim: &File) -> Option<Leader> {
-  let (mut id, mut born) = ([0; 4], [0; 8]);
-  claim.read_exact_at(&mut id, GROUP).ok()?;
-  // A claim of an older build ends before the birth.
-  let born = claim.read_exact_at(&mut born, BORN).map_or(0, |()| u64::from_le_bytes(born));
-  Some(Leader { id: Pid::from_raw(i32::from_le_bytes(id))?, born })
-}
+pub(crate) fn leader(claim: &File) -> Option<Leader> { Leader::read(claim, GROUP) }
 
 /// Whether something still runs of a command that ended, in its group or elsewhere.
 pub(crate) fn left(folder: &Path) -> io::Result<bool> {

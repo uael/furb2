@@ -200,7 +200,8 @@ fn serve(here: &Here, comes: Comes) -> Result<()> {
     }
   };
   let Ok(lock) = runtime.block_on(timeout(HELD, free)) else { return Err(Fault("another daemon serves this session".to_owned())) };
-  let _lock = lock?;
+  let lock = lock?;
+  Site::serves(&lock)?;
   let build = Build::begin(&site.session, &here.shipped.root, from)?;
   let shipped = Shipped { root: build.texts().to_owned(), ..here.shipped.clone() };
   let served = runtime.block_on(async {
@@ -280,6 +281,9 @@ enum InSession {
   /// Stop all that goes on in the session of this folder
   #[command(after_help = "Example: furb stop")]
   Stop,
+  /// End the daemon of the session of this folder when it hangs, and let the session go on. Nothing is lost
+  #[command(after_help = "Example: furb restart")]
+  Restart,
   /// Tell each setting with its value and its source, or one of them, or change one
   #[command(after_help = "Example: furb config model opus/high")]
   Config(Setting),
@@ -418,6 +422,7 @@ impl InSession {
       Self::Say(Keyed { key, words }) => words.said("say").and_then(|text| talk::say(&at.meant()?, key, &text)),
       Self::Watch => talk::watch(&at.meant()?),
       Self::Stop => talk::stop(&at.meant()?),
+      Self::Restart => talk::restart(&at.meant()?),
       Self::Config(Setting { here, project, session, schema, key, value }) => {
         let (at, place) = (at.here()?, here.or(project).or(session).unwrap_or_default());
         let told = match (schema, key.unwrap_or_default(), value.as_slice()) {

@@ -1,6 +1,7 @@
 //! What the system tells of processes and of its memory.
 
-use rustix::process::{Pid, Signal, getpgid, kill_process};
+use rustix::process::{Pid, Signal, getpgid, getpid, kill_process};
+use std::{fs::File, io, os::unix::fs::FileExt as _, path::Path};
 use system::{all, held, machine, process};
 
 /// A process as the system shows it while it lives. Its number goes to another one later, but never with the same birth.
@@ -22,6 +23,15 @@ pub(crate) struct Leader {
 impl Leader {
   pub(crate) fn of(id: Pid) -> Self { Self { id, born: process(id).map_or(0, |one| one.born) } }
 
+  /// The one whose id stands in a file at `place`, with its birth behind it, or nothing as long as nobody wrote it.
+  pub(crate) fn read(file: &File, place: u64) -> Option<Self> {
+    let (mut id, mut born) = ([0; 4], [0; 8]);
+    file.read_exact_at(&mut id, place).ok()?;
+    // A claim of an older build ends before the birth.
+    let born = file.read_exact_at(&mut born, place + 4).map_or(0, |()| u64::from_le_bytes(born));
+    Some(Self { id: Pid::from_raw(i32::from_le_bytes(id))?, born })
+  }
+
   /// Whether the process that has this number now is another one.
   pub(crate) fn replaced(self) -> bool { self.born != 0 && process(self.id).is_some_and(|now| now.born != self.born) }
 
@@ -30,6 +40,26 @@ impl Leader {
     let there = process(self.id).is_some() || cfg!(target_os = "macos") && getpgid(Some(self.id)) == Ok(self.id);
     there && !self.replaced()
   }
+}
+
+pub(crate) fn sign(lock: &File) -> io::Result<()> {
+  let own = Leader::of(getpid());
+  let mut words = [0; 12];
+  words[..4].copy_from_slice(&own.id.as_raw_pid().to_le_bytes());
+  words[4..].copy_from_slice(&own.born.to_le_bytes());
+  // In its place, since the lock is on this open file.
+  lock.write_all_at(&words, 0)
+}
+
+pub(crate) fn end_holder(path: &Path) -> io::Result<bool> {
+  if crate::held(path)?.is_some() {
+    return Ok(false);
+  }
+  // A new holder has the lock before it signs, so the number can still be that of the one before, or of a stranger that got it since. Its birth tells.
+  let signed = Leader::read(&File::open(path)?, 0);
+  let Some(holder) = signed.filter(|one| one.born != 0 && one.id != getpid() && process(one.id).is_some_and(|now| now.born == one.born)) else { return Ok(false) };
+  kill_process(holder.id, Signal::KILL)?;
+  Ok(true)
 }
 
 /// All that a command started, by what each look found. One that left the group and lost its parent stays known.
