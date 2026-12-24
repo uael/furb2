@@ -1335,7 +1335,7 @@ async def _called(who, line, why=""):
   if seen and ("\n" + seen[-1].rstrip()).endswith("\n" + told.strip()): told = ""  # its program or its call showed it already, such as an image
   if told: to_inbox(f"from {own}", shorten(told, 2000))
   said = shorten("\n".join([*seen, told]).strip())
-  if said or who[0] == "@": send("say", who, own, said or "done", failed)  # an agent knows by its call that it came
+  if said or "@" in who: send("say", who, own, said or "done", failed)  # an agent of this session knows by its call that it came
 
 async def _play(name, code):
   """Run Python, and give the value of its last line."""
