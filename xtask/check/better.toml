@@ -384,8 +384,8 @@ about = "Languages with a library that drives it"
 unit = "languages"
 better = "more"
 old = { value = 3, at = 2026-12-23, revision = "815078e8f", by = "its Rust, Python and TypeScript libraries" }
-new = "ls | grep -cE '^(sdk|clients)$'"
-find = '(\d+)'
-note = "the story for-everyone of docs/stories.toml wants all three"
+new = "python3 -B xtask/check/drives.py"
+find = '(\d+) languages'
+note = "one file of clients/ for each, which runs the examples of docs/drive.md on a real session"
 last = { value = 0, at = 2026-12-24, revision = "305f0d9ea", load = 190 }
 owner = "protocol"

@@ -125,7 +125,7 @@ What code can say, no prose says again: the instructions hold only the habits th
 
 ## What stays out
 
-Old sessions, a second language, furb as a library, a sandbox for commands, MCP and web in the core, and Windows.
+Old sessions, a second language, furb as a library that a program links (a program runs furb through one file of `clients/`), a sandbox for commands, MCP and web in the core, and Windows.
 A shape carries its version from the start, so a reader for an older one has a place to stand later.
 
 ## The ladder of proof

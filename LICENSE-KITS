@@ -10,10 +10,12 @@ The holder of the copyright in furb adds these permissions to it:
    copy, sell and convey a kit under terms of your own choice, with or without its source, also when furb runs it in one
    program with itself, and also when it holds the lines that furb or its documentation gives as the start of a kit.
 
-2. A program that speaks with furb only through its command line, its socket or its files is no work based on furb.
+2. A program that speaks with furb only through its command line, its socket or its files is no work based on furb. The files
+   of the folder clients/ are made to be copied into such a program: you may use, copy, change and convey them there, in whole
+   or in part, under terms of your own choice, also with no notice of furb.
 
 3. The license of furb makes no claim on what you or a model write with furb.
 
-These permissions do not cover furb itself, the kits that come with it, or changed versions of either: those stay under the
-GNU Affero General Public License. When you convey a changed version of furb, you may remove these permissions from your
-copy, as section 7 says.
+Beyond that, these permissions do not cover furb itself, the kits that come with it, or changed versions of either: those
+stay under the GNU Affero General Public License. When you convey a changed version of furb, you may remove these
+permissions from your copy, as section 7 says.

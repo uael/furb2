@@ -4,7 +4,7 @@ use furb_machine::{Fault, Result, homed, job, now};
 use furb_protocol::{BY, Daemon, MAIN, key, talk};
 use furb_session::Build;
 use serde_json::{Value, json};
-use std::{collections::{BTreeMap, BTreeSet}, env, fs, io::{self, IsTerminal as _, Write as _}, path::Path, sync::mpsc::{self, RecvTimeoutError}, thread, time::Duration};
+use std::{collections::BTreeSet, env, fs, io::{self, IsTerminal as _, Write as _}, path::Path, sync::mpsc::{self, RecvTimeoutError}, thread, time::Duration};
 
 /// Says a line on stderr. A terminal gets `~` for the home, since a person reads there, and a pipe gets each path whole, since a program does.
 pub(crate) fn tell(text: &str) -> io::Result<()> {
@@ -79,10 +79,10 @@ fn waits(line: &Value) -> io::Result<u64> {
 
 /// Say one event, and give what ends it: the answer, what a look found, or the words of a receipt. All that comes before goes to `look`, whose error
 /// ends the wait.
-fn said(here: &Here, daemon: &mut Daemon, event: &Value, mut look: impl FnMut(&Value) -> Result<()>) -> Result<String> {
+fn said(daemon: &mut Daemon<'_>, event: &Value, mut look: impl FnMut(&Value) -> Result<()>) -> Result<String> {
   let last = if event.get("look").is_some() { "seen" } else if event.get("ask").or_else(|| event.get("command")).is_some() { "answered" } else { "kept" };
   let mut end = String::new();
-  talk(&here.site, daemon, Some(event), |line| {
+  talk(daemon, Some(event), Some(0), |line| {
     for one in line.pointer("/config/wrong").and_then(Value::as_array).into_iter().flatten() {
       let word = |name: &str| one.get(name).map_or_default(plain);
       tell(&format!("furb: {}:{}: {} {}", word("file"), word("line"), word("key"), word("why")))?;
@@ -107,7 +107,7 @@ fn question(here: &Here, named: Option<String>, kind: Option<&str>, text: &str) 
 /// Ask an agent, and print its answer. A question that comes again with the same `named` is the first one, so its work is done once.
 pub(crate) fn ask(here: &Here, named: Option<String>, kind: Option<&str>, text: &str) -> Result<()> {
   let me = by(here);
-  let given = said(here, &mut here.daemon(), &question(here, named, kind, text), |line| {
+  let given = said(&mut here.daemon(), &question(here, named, kind, text), |line| {
     let word = |at: &str| line.pointer(at).and_then(Value::as_str);
     // An agent that asks for another one hears here what is said to it before the answer.
     if me.is_some() && word("/entry/said/0") == Some("say") && word("/entry/said/2") == me.as_deref() {
@@ -121,32 +121,24 @@ pub(crate) fn ask(here: &Here, named: Option<String>, kind: Option<&str>, text: 
 /// Print all that the model of an agent read and wrote, or the longest text of one of its calls, such as what a command wrote.
 pub(crate) fn log(here: &Here, agent: &str, call: Option<&str>) -> Result<()> {
   let row: i64 = call.map_or(Ok(0), |call| call.trim_start_matches(char::is_alphabetic).parse()).map_err(|_why| Fault("a call is named as the log names it, such as bash12".to_owned()))?;
-  print(said(here, &mut here.daemon(), &json!({"look": key(), "to": agent, "past": row}), |_| Ok(()))?.trim_end())
+  print(said(&mut here.daemon(), &json!({"look": key(), "to": agent, "past": row}), |_| Ok(()))?.trim_end())
 }
 
 /// Say something in the room, or give a command, and print what comes of it. It counts once for each `named`, as in [`ask`].
 pub(crate) fn say(here: &Here, named: Option<String>, text: &str) -> Result<()> {
   let kind = if text.starts_with('/') { "command" } else { "say" };
-  let told = said(here, &mut here.daemon(), &json!({"key": named.unwrap_or_else(key), kind: text, "by": by(here)}), |_| Ok(()))?;
+  let told = said(&mut here.daemon(), &json!({"key": named.unwrap_or_else(key), kind: text, "by": by(here)}), |_| Ok(()))?;
   if told.is_empty() { Ok(()) } else { print(&told) }
 }
 
 /// Stop all that goes on in a session. What was done stays, and so does the session.
 pub(crate) fn stop(here: &Here) -> Result<()> {
-  print(&said(here, &mut Daemon::new(false), &json!({"key": key(), "stop": ""}), |_| Ok(()))?)
+  print(&said(&mut Daemon::new(&here.site, false), &json!({"key": key(), "stop": ""}), |_| Ok(()))?)
 }
 
-/// Print each entry as it comes, once.
-pub(crate) fn watch(here: &Here) -> Result<()> {
-  let mut rows = BTreeMap::new();
-  talk(&here.site, &mut here.daemon(), None, |line| {
-    // After a cut the past comes again.
-    if let Some((agent, row)) = line.get("entry").and_then(|entry| Some((entry.get("agent")?.as_str()?, entry.get("row")?.as_i64()?))) {
-      if rows.get(agent) >= Some(&row) {
-        return Ok(false);
-      }
-      rows.insert(agent.to_owned(), row);
-    }
+/// Print each entry as it comes, once, from the first one on or with the `last` before now.
+pub(crate) fn watch(here: &Here, last: Option<u32>) -> Result<()> {
+  talk(&mut here.daemon(), None, last, |line| {
     writeln!(io::stdout(), "{line}")?;
     Ok(false)
   })
@@ -169,7 +161,7 @@ pub(crate) fn rollback(here: &Here) -> Result<()> {
     }
   }
   // Its first agent reads that it went back, so it goes on, and one that cannot says why.
-  talk(&here.site, &mut here.daemon(), None, |line| match line.pointer("/halted/0") {
+  talk(&mut here.daemon(), None, None, |line| match line.pointer("/halted/0") {
     Some(why) => Err(Fault(format!("an agent cannot go on: {why}"))),
     None => Ok(line.pointer("/entry/said/4").is_some_and(|text| text == Build::ROLLED) && line.pointer("/entry/at").and_then(Value::as_f64) >= Some(begun)),
   })?;
@@ -189,14 +181,14 @@ pub(crate) fn run(model: Option<&str>, kind: Option<&str>, text: &str) -> Result
   if let Some(model) = model {
     here.set("session", "model", model)?;
   }
-  let (place, mut daemon, mut fault) = (here.site.session.clone(), Daemon::new(true), String::new());
+  let (place, mut daemon, mut fault) = (here.site.session.clone(), Daemon::new(&here.site, true), String::new());
   let mut kits = BTreeSet::new();
   note(&format!("the session is {}. Reach it with furb --in {id}", place.display()))?;
   if let Some((_, why)) = here.config().waits() {
     note(&why)?;
   }
   // The answer was paid for, so it is given first, and it counts also when a part of the end fails. A script that reads 1 would pay again.
-  let given = said(&here, &mut daemon, &question(&here, Some(task), kind, text), |line| {
+  let given = said(&mut daemon, &question(&here, Some(task), kind, text), |line| {
     if waits(line)? >= TRIES {
       return Err(Fault(format!("the model answered none of {TRIES} tries, so this run ends. Nothing of it is lost: furb --in {id} goes on with it")));
     }
@@ -212,7 +204,7 @@ pub(crate) fn run(model: Option<&str>, kind: Option<&str>, text: &str) -> Result
 pub(crate) fn restart(here: &Here) -> Result<()> {
   Build::again(&here.site.session)?;
   let (ended, name) = (here.site.end()?, here.site.session.file_name().unwrap_or_default().display());
-  talk(&here.site, &mut here.daemon(), None, |_| Ok(true))?;
+  talk(&mut here.daemon(), None, None, |_| Ok(true))?;
   print(&if ended { format!("the daemon of {name} was ended, and the session goes on") } else { format!("no daemon of {name} ran, and the session goes on") })
 }
 
@@ -246,7 +238,7 @@ fn answers(here: &Here, agent: &str, name: &str, [kind, text]: [&str; 2]) -> io:
     }
     let typed = typed.trim();
     let value = if kind == "str" { typed.into() } else { serde_json::from_str(typed).unwrap_or_else(|_| Value::from(typed)) };
-    let given = said(here, &mut Daemon::new(false), &json!({"key": key(), "to": agent, "answer": name, "value": value}), |_| Ok(()));
+    let given = said(&mut Daemon::new(&here.site, false), &json!({"key": key(), "to": agent, "answer": name, "value": value}), |_| Ok(()));
     let Err(why) = given else { return Ok(true) };
     tell(&format!("furb: {why}"))?;
     // Another person can have answered it meanwhile, and a text is never of a wrong type.

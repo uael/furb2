@@ -9,6 +9,7 @@ A harness in which each reply of a model is a Python program that runs at once, 
 | `crates/furb-agent/interpreter/` | the kernel and the Python in WebAssembly that run that code |
 | `crates/furb-window/widgets/` | each widget, in Python that Rust draws |
 | `kits/<name>/` | all of one power: `agent.py`, `check.py`, and when it needs them `window.py`, `skills/` and a program. The core names no kit |
+| `clients/` | one file for each of Python, TypeScript and Rust, which a person copies beside his program to drive furb |
 | `docs/` | what a person can do with furb, in the order in which it is wanted, and where furb goes |
 | `xtask/` | for who works on furb: the proofs in `check/`, named by `cargo xtask check --list`, and `bench/` |
 | `.agents/skills/` | how each part is decided and made |

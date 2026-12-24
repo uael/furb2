@@ -618,13 +618,13 @@ impl Host {
     let Some(one) = self.clients.get_mut(&client).filter(|one| one.caller.stage != Stage::Ends) else { return Ok(()) };
     let reads = one.caller.from.is_some();
     let asked = one.caller.asked(line, self.people.may(&one.caller.who), self.people.owner());
-    // He comes with the names that he knows, and an agent can have another one by now. From here on its place stands by its first one.
+    // He names agents as he knew them, so one can come by two names. From here on its place stands by its first one, at the later row.
     for (was, row) in one.caller.from.as_mut().filter(|_| !reads).map_or_default(mem::take) {
       let session = find(&self.agents, &was);
       if let Some(session) = session.filter(|session| *session.name != *was) {
         one.put(&json!({"named": {"was": was, "is": &*session.name}}));
       }
-      one.caller.from.as_mut().map(|from| from.insert(session.map_or(was, |session| session.id.to_string()), row));
+      one.caller.from.as_mut().map(|from| from.entry(session.map_or(was, |one| one.id.to_string())).and_modify(|at| *at = row.max(*at)).or_insert(row));
     }
     let sees = matches!(&asked, Ok(Asked { what: What::Look(_) | What::Paths { .. } | What::Show(..) | What::Agents | What::People | What::Context(_) | What::Past(..) | What::View { .. }, .. }));
     if sees && one.full() {
@@ -1166,7 +1166,7 @@ impl Host {
           if bytes.ends_with(b",") {
             bytes.pop();
           }
-          bytes.extend_from_slice(b"]}\n");
+          bytes.extend_from_slice(format!("],\"rows\":{}}}\n", json!(from)).as_bytes());
         }
         for session in self.agents.values() {
           // A copy holds the rows of its source, which are read there.

@@ -11,7 +11,8 @@
 //! comes, as `{"entry": {"agent": a, "row": r, "cause": c, "at": t, "said": [..], "undone": why}}`. A long look at files or at the settings comes without what
 //! it found, and `"left": n` beside it says how many bytes that is, for a look at that row. An agent that it does not name is read from its creation on, and so
 //! is each new one. With `"last": m` those that work begin at most m rows before their end and those that rest at their end, but main always gives its last
-//! rows. Then `{"open": [entries]}` with the row of each open call comes first.
+//! rows. Then `{"open": [entries], "rows": {agent: row}}` comes once, before the first entry: the row of each open call, and after which row each agent is read.
+//! What is said after that line is answered in the sight of the client. Who comes back names these rows with no `last`, so an agent that is new since comes whole.
 //!
 //! A window begins with `{"window": true, "view": agent, "most": m}`. It gets no past row but by one line, after all that follows here: `{"past": [entries],
 //! "view": agent, "before": cursor, "rows": {agent: row}}`, the last m rows of what this view shows, the oldest first, at most 1 MB. Each new row of each agent
@@ -160,8 +161,9 @@ pub struct Site {
   pub stays: bool,
 }
 
-/// The daemon that this process started, if it did. Give the same one to each [`talk`] of a session.
-pub struct Daemon {
+/// The way to the daemon of a session, with the one that this process started, if it did. Give the same one to each [`talk`].
+pub struct Daemon<'site> {
+  site: &'site Site,
   child: Option<Child>,
   starts: u32,
 }
@@ -353,35 +355,36 @@ impl Site {
   pub fn serves(lock: &fs::File) -> Result<()> { site::serves(lock) }
 
   /// Ends the daemon of the session at once, as one that hangs, and says whether there was one. The log keeps all, so the next one that
-  /// [`talk`] or [`Site::join`] starts goes on with it.
+  /// [`talk`] or [`Daemon::join`] starts goes on with it.
   pub fn end(&self) -> Result<bool> { site::end_daemon(self) }
-
-  /// A connection to its daemon. One is started when none holds the session and `daemon` may start one. It outlives this process, unless the
-  /// session is that of one run: that one ends when its stdin does, so also when this process is killed.
-  pub fn join(&self, daemon: &mut Daemon) -> Result<os::unix::net::UnixStream> { site::join(self, daemon) }
 
   /// Whether another build than `mine` stands by now where this program stands, and opened this session. One that cannot open it does not count.
   pub fn newer(&self, mine: Option<&String>) -> bool { site::newer(self, mine) }
 }
 
-impl Daemon {
+impl<'site> Daemon<'site> {
   /// None yet. `starts` says whether one may be started: who asks what only a daemon that runs can answer starts none.
-  pub fn new(starts: bool) -> Self { site::daemon(starts) }
+  pub fn new(site: &'site Site, starts: bool) -> Self { site::daemon(site, starts) }
+
+  /// A connection to the daemon of the session. One is started when none holds the session and this may start one. It outlives this process,
+  /// unless the session is that of one run: that one ends when its stdin does, so also when this process is killed.
+  pub fn join(&mut self) -> Result<os::unix::net::UnixStream> { site::join(self) }
 
   /// Lets the daemon of a run end: its stdin ends, so it stops its jobs and goes. One that does not go is killed.
   pub fn end(self) -> io::Result<()> { site::end(self) }
 }
 
-/// Says one event to a session, and calls `each` with every line that comes back, with the entries from then on. With no event these are all entries.
+/// Goes to a session, says `event` when there is one, and calls `each` with every line that comes back: at most `last` entries of each agent from
+/// before now, or with none all from the first one on, and then what comes.
 ///
 /// `each` says whether it has what it wanted. With false the next line comes. With true `talk` closes its connection and returns, and what the
 /// event began goes on in the session. An error of `each` ends `talk` with that error, and so does a line that says why nothing comes.
 ///
-/// A lost connection is made again. The event is then said again too, and its key lets the session know it, so it counts once. What happened
-/// meanwhile does not come, and with no event all comes from the first entry on. A daemon that says nothing for five seconds is told on stderr,
-/// with the command that helps, and `talk` goes on waiting.
-pub fn talk(site: &Site, daemon: &mut Daemon, event: Option<&Value>, each: impl FnMut(&Value) -> Result<bool>) -> Result<()> {
-  site::talk(site, daemon, event, each)
+/// A lost connection is made again. An event is then said again too, and its key lets the session know it, so it counts once. The entries go on
+/// where they stood, so each comes once, also one from the time between. A daemon that says nothing for five seconds is told on stderr, with the
+/// command that helps, and `talk` goes on waiting.
+pub fn talk(daemon: &mut Daemon<'_>, event: Option<&Value>, last: Option<u32>, each: impl FnMut(&Value) -> Result<bool>) -> Result<()> {
+  site::talk(daemon, event, last, each)
 }
 
 /// What names the build of furb in a file: when it was written, and its size.

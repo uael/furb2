@@ -95,8 +95,8 @@ impl Here {
   }
 
   /// The daemon for a word to this session. That of a run ends with who started it, so none is started there.
-  fn daemon(&self) -> Daemon {
-    Daemon::new(self.site.stays)
+  fn daemon(&self) -> Daemon<'_> {
+    Daemon::new(&self.site, self.site.stays)
   }
 
   fn places(&self) -> Places {
@@ -313,8 +313,11 @@ enum InSession {
   #[command(after_help = "Example: furb say /model opus/high")]
   Say(Keyed),
   /// Print each entry of the session of this folder as it comes, as one line of JSON
-  #[command(after_help = "Example: furb watch")]
-  Watch,
+  #[command(after_help = "Example: furb watch --last 0")]
+  Watch {
+    /// Print at most so many entries of each agent from before now, and then what comes. Without it all come, the first one first
+    #[arg(long, value_name = "N")] last: Option<u32>,
+  },
   /// Print all that the model of an agent read and wrote, or what one of its calls gave
   #[command(after_help = "Example: furb log main bash12")]
   Log {
@@ -524,7 +527,7 @@ impl InSession {
       Self::Ask { form, keyed: Keyed { key, words } } => words.task("ask").and_then(|text| talk::ask(&at.meant()?, key, form.kind.as_deref(), &text)),
       Self::Log { agent, call } => talk::log(&at.meant()?, &agent, call.as_deref()),
       Self::Say(Keyed { key, words }) => words.said("say").and_then(|text| talk::say(&at.meant()?, key, &text)),
-      Self::Watch => talk::watch(&at.meant()?),
+      Self::Watch { last } => talk::watch(&at.meant()?, last),
       Self::Stop => talk::stop(&at.meant()?),
       Self::Restart => talk::restart(&at.meant()?),
       Self::Rollback => {

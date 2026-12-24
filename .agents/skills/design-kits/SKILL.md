@@ -73,7 +73,7 @@ What other harnesses have, by the lists of pages of Claude Code and Codex, and w
 | A plan mode, in which nothing is changed before a person agrees | The kit `plan`: ctrl+t or `/plan`, and the agent thinks and answers alone until he takes it back. No command runs either, and it says what it would do in its answer, so no form of a plan has to be filled in | done |
 | Errors of a language server after an edit | A command of the project, which the agent runs | 45 |
 | Import of what another harness holds | Skills, `CLAUDE.md` and the servers of MCP are read where they stand. Commands and settings are not | 40 |
-| A library | `furb say` in a script, or ACP from any language through `kits/acp/editor.py` | 34 |
+| A library | One file of `clients/` for Python, TypeScript or Rust, which runs `furb` and links nothing. `furb say` in a script, or ACP from any other language through `kits/acp/editor.py` | done |
 | A browser, or the whole screen | A server of MCP, such as chrome-devtools | 20. A kit of our own would say the same again |
 | Bots on pull requests, and machines in a cloud | Nothing: they are services of a company | 15 |
 

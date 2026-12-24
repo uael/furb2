@@ -1,7 +1,7 @@
 //! site: how a process that serves one person reaches a session. It blocks, since it has nothing else to do while it waits.
 use crate::{Daemon, Fault, Result, Site, socket::MOST};
 use furb_machine::{end_holder, held, sign};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::{env, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, ErrorKind, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, path::{self, Path, PathBuf}, process, sync::OnceLock, thread, time::{Duration, UNIX_EPOCH}};
 
 /// Each try for the socket comes so long after the last one.
@@ -15,8 +15,8 @@ const GOES: u32 = 200;
 /// After so long with no word of the daemon a person reads what helps.
 const SILENT: Duration = Duration::from_secs(5);
 
-pub(crate) fn daemon(starts: bool) -> Daemon {
-  Daemon { child: None, starts: if starts { STARTS } else { 0 } }
+pub(crate) fn daemon(site: &Site, starts: bool) -> Daemon<'_> {
+  Daemon { site, child: None, starts: if starts { STARTS } else { 0 } }
 }
 
 pub(crate) fn build(program: &Path) -> Option<String> {
@@ -41,11 +41,8 @@ pub(crate) fn program() -> Result<PathBuf> {
 /// The daemon notes in `build.json` which build opened the session last.
 pub(crate) fn newer(site: &Site, mine: Option<&String>) -> bool {
   let now = program().ok().and_then(|path| build(&path));
-  now.is_some() && now.as_ref() != mine && now.as_deref() == note(site).get("good").and_then(Value::as_str)
-}
-
-fn note(site: &Site) -> Value {
-  fs::read(site.session.join("build.json")).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or_default()
+  let note: Value = fs::read(site.session.join("build.json")).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or_default();
+  now.is_some() && now.as_ref() != mine && now.as_deref() == note.get("good").and_then(Value::as_str)
 }
 
 /// One holds it from before it compiles its interpreter until it ends.
@@ -95,7 +92,7 @@ fn start(site: &Site) -> Result<process::Child> {
 
 /// Let go of the daemon of a run: its stdin ends, so it stops its jobs and ends. One that does not is killed.
 #[expect(clippy::disallowed_methods, reason = "this process has nothing else to do while its daemon ends")]
-pub(crate) fn end(daemon: Daemon) -> io::Result<()> {
+pub(crate) fn end(daemon: Daemon<'_>) -> io::Result<()> {
   let Some(mut child) = daemon.child else { return Ok(()) };
   drop(child.stdin.take());
   for _ in 0..200 {
@@ -110,8 +107,8 @@ pub(crate) fn end(daemon: Daemon) -> io::Result<()> {
 
 /// A connection to the daemon of a session. One is started when none holds the session.
 #[expect(clippy::disallowed_methods, reason = "this process serves one person and has nothing else to do while it waits")]
-pub(crate) fn join(site: &Site, daemon: &mut Daemon) -> Result<UnixStream> {
-  let may = daemon.starts > 0;
+pub(crate) fn join(daemon: &mut Daemon<'_>) -> Result<UnixStream> {
+  let (site, may) = (daemon.site, daemon.starts > 0);
   for tries in 0..TRIES {
     if let Ok(stream) = UnixStream::connect(site.socket()) {
       return Ok(stream);
@@ -149,21 +146,21 @@ fn stands_still(site: &Site, agent: &str, why: &str) -> Fault {
 
 /// Say one event and give each line that comes back to `each`, until that one is content. After a cut the event is said again, and its key lets the
 /// session know it.
-pub(crate) fn talk(site: &Site, daemon: &mut Daemon, event: Option<&Value>, mut each: impl FnMut(&Value) -> Result<bool>) -> Result<()> {
-  let said = event.map_or_else(|| r#"{"entries":{}}"#.to_owned(), |event| format!("{{\"entries\":{{}},\"last\":0}}\n{event}"));
-  // The daemon ends a link that sends more in one line, so another try would end like this one, for ever.
-  if said.len() > MOST {
-    return Err(Fault(format!("this has {} MB, and a message has {} at most: put it into a file and name that", said.len() >> 20, MOST >> 20)));
-  }
+pub(crate) fn talk(daemon: &mut Daemon<'_>, event: Option<&Value>, last: Option<u32>, mut each: impl FnMut(&Value) -> Result<bool>) -> Result<()> {
   // A daemon that hangs takes no long message either, so both ways are timed until its first line.
-  let mut patience = Some(SILENT);
+  let (mut patience, mut from) = (Some(SILENT), json!({"entries": {}, "last": last}));
   loop {
-    let mut session = join(site, daemon)?;
+    let said = event.map_or_else(|| from.to_string(), |event| format!("{from}\n{event}"));
+    // The daemon ends a link that sends more in one line, so another try would end like this one, for ever.
+    if said.len() > MOST {
+      return Err(Fault(format!("this has {} MB, and a message has {} at most: put it into a file and name that", said.len() >> 20, MOST >> 20)));
+    }
+    let mut session = join(daemon)?;
     let sent = session.set_write_timeout(patience).and_then(|()| session.set_read_timeout(patience)).and_then(|()| writeln!(session, "{said}"));
     let (mut lines, mut line, mut late) = (BufReader::new(session), Vec::new(), sent.is_err_and(|why| why.kind() == ErrorKind::WouldBlock));
     loop {
       if late && patience.take().is_some() {
-        let name = site.session.file_name().unwrap_or_default().display();
+        let name = daemon.site.session.file_name().unwrap_or_default().display();
         writeln!(io::stderr(), "furb: the session {name} answers nothing. It can be busy. When it hangs, `furb --in {name} restart` lets it go on, and nothing is lost")?;
       }
       let got = lines.read_until(b'\n', &mut line);
@@ -183,7 +180,13 @@ pub(crate) fn talk(site: &Site, daemon: &mut Daemon, event: Option<&Value>, mut 
       line.clear();
       if let Some(why) = said.get("why").and_then(Value::as_str) {
         let still = why.split_once(" cannot go on: ").filter(|(agent, _)| !agent.contains(char::is_whitespace));
-        return Err(still.map_or_else(|| Fault(why.to_owned()), |(agent, why)| stands_still(site, agent, why)));
+        return Err(still.map_or_else(|| Fault(why.to_owned()), |(agent, why)| stands_still(daemon.site, agent, why)));
+      }
+      // After a cut each agent goes on behind its last row. With no `last` from here on, one that is not named is new and comes whole.
+      if let Some(rows) = said.get("rows") {
+        from = json!({"entries": rows});
+      } else if let (Some(Value::String(agent)), Some(row)) = (said.pointer("/entry/agent"), said.pointer("/entry/row")) {
+        from.get_mut("entries").and_then(Value::as_object_mut).map(|rows| rows.insert(agent.clone(), row.clone()));
       }
       if each(&said)? {
         return Ok(());

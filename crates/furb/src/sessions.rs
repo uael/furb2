@@ -268,7 +268,7 @@ pub(crate) fn begin(folder: Option<&Path>) -> Result<String> {
     }
   };
   // A name leads to a session that has a log, so its first row comes before the name is told.
-  talk(&here.site, &mut here.daemon(), None, |line| Ok(line.get("entry").is_some()))?;
+  talk(&mut here.daemon(), None, None, |line| Ok(line.get("entry").is_some()))?;
   Ok(here.site.session.file_name().unwrap_or_default().display().to_string())
 }
 

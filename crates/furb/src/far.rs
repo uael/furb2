@@ -63,7 +63,7 @@ fn open(guest: Option<&str>, from: &mut impl io::BufRead) -> Result<(BufReader<U
     }
   }
   let here = Here::new(&path, once)?;
-  let mut stream = here.site.join(&mut here.daemon())?;
+  let mut stream = here.daemon().join()?;
   let mut lines = BufReader::new(stream.try_clone().map_err(Fault::at("the link"))?);
   if let Some(name) = guest {
     writeln!(stream, "{}", json!({"login": name})).map_err(Fault::at("the link"))?;
