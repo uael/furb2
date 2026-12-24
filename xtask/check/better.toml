@@ -373,10 +373,10 @@ about = "Systems that it runs on"
 unit = "systems"
 better = "more"
 old = { value = 3, at = 2026-12-23, revision = "815078e8f", by = "crates/xtask/src/scope.rs:21: Linux, macOS and Windows" }
-new = "grep -oE 'apple-darwin|unknown-linux|pc-windows' xtask/dist.py | sort -u | wc -l"
-find = '(\d+)'
-note = "Windows is a line of docs/stories.toml"
-last = { value = 2, at = 2026-12-24, revision = "1b85d918f", load = 240 }
+new = '''id=$(gh run list -w installs -b main -s completed -L 1 --json databaseId --jq '.[0].databaseId') && gh run view "$id" --json jobs --jq '[.jobs[] | select(.conclusion == "success" and (.name | IN("linux", "mac", "windows")))] | length | "\(.) systems"''''
+find = '(\d+) systems'
+note = "each installs furb by the line of the README, opens a window, takes a newer furb and removes it. Windows by WSL 2 alone: the old one also ran on Windows itself"
+last = { value = 3, at = 2026-12-24, revision = "73921c8fb", load = 153 }
 owner = "protocol"
 
 [languages]
