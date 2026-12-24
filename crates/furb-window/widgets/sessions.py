@@ -12,22 +12,35 @@ def told_sessions(line):
 @on("woken")
 def _(*_): siblings.runs = None  # a program of the window before this one tells this one nothing
 
+def asks_near(): siblings.at, siblings.runs = me.now, Program("", told_sessions)
+def comes_late():
+  """Whether the sessions are not told yet, for a second at most: an enter meant for one of them would do what stands first without them."""
+  return bool(siblings.runs) and siblings.rows is None and me.now - siblings.at < 1
+
+@on("line")
+def _(*_):
+  """They are asked for as the window begins, so that they stand in the list at its first letter."""
+  if siblings.rows is None and not siblings.runs and me.linked and getattr(me, "session", None) and not me.far: asks_near()
+
 def nearby(every=5):
   """The other sessions, as furb told them so many seconds ago at most: who asks him, then who works, then the latest. One in which nobody said a word is none. None before the first answer."""
   if getattr(me, "session", None) is None or me.far: return []
-  if not siblings.runs and me.now - siblings.at >= every: siblings.at, siblings.runs = me.now, Program("", told_sessions)
+  if not siblings.runs and me.now - siblings.at >= every: asks_near()
   again(every)
   rank = {"asks": 0, "works": 1}
   return siblings.rows and sorted((one for one in siblings.rows if one["id"] != me.session and one["name"]), key=lambda one: (rank.get(one.get("state"), 2), -(one.get("at") or 0)))
 
-def headed(one): return " ".join(one["name"].split())
+def headed(one):
+  """What a session is called. One with no name of its own bears the whole path of its folder, whose last part is enough."""
+  name = " ".join(one["name"].split())
+  return name.rstrip("/").rsplit("/", 1)[-1] or name if name[:1] in "~/" else name
 def how(one):
   """The state of a session in a word or two, and how long ago something happened there."""
   return HOW.get(one.get("state"), ""), seconds(max(0, me.now - one["at"])) if one.get("at") else ""
 
 @wrap("deeds")
 def _(below):
-  made = [deed(headed(one), lambda id=one["id"]: do("session", id), about="   ".join([one["folder"], *[said for _, _, said in (one.get("asks") or [])[:1]], *[said for said in [one.get("why")] if said]]), group="Sessions", rare=n >= 5, tells=how(one)) for n, one in enumerate(nearby() or [])]
+  made = [deed(headed(one), lambda id=one["id"]: do("session", id), about="   ".join([f"Session in {one['folder']}", *[said for _, _, said in (one.get("asks") or [])[:1]], *[said for said in [one.get("why")] if said]]), group="Sessions", rare=n >= 5, tells=how(one)) for n, one in enumerate(nearby() or [])]
   made += [deed(id, lambda why=why: notice(why, "bad"), about=why, group="Sessions", rare=len(siblings.rows or []) > 0, tells=("not readable", "")) for id, why in siblings.wrong]
   at = next((n for n, one in enumerate(below) if one.group == "More"), len(below))
   return [*below[:at], *made, *below[at:]]

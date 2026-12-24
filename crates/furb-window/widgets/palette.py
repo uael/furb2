@@ -82,13 +82,13 @@ class Palette(Dialog):
     got = []
     for one in every:
       each = [fits(w, one) for w in words_]
-      if None in each: continue
+      if None in each or one.slash == "/find" and not "find".startswith(words_[0]): continue  # the row at the end finds these very words
       one.lit = {n for _, places_ in each for n in places_}
       id = one.slash or one.name
-      score = sum(score for score, _ in each) + 2 * (one.group == "Settings") - 0.3 * (one.slash[1:] in FIRST) + one.rare - 0.5 * (id in lately.used)
+      score = sum(score for score, _ in each) + 2 * (one.group == "Settings") - 0.3 * (one.slash[1:] in FIRST) + one.rare * (0.1 if each[0][0] == 0 else 1) - 0.5 * (id in lately.used)
       got.append((score, max(score for score, _ in each), one))
-    named = [g for g in got if g[1] < 2]  # a word that only what a thing is for has brings a crowd, so it counts where few names have it
-    got = [one for _, _, one in sorted(named if len(named) >= 4 else got, key=lambda g: g[0])]
+    named, other = [sorted((g for g in got if (g[1] < 2) == one), key=lambda g: g[0]) for one in (True, False)]
+    got = [one for _, _, one in sorted([*named, *other[:max(0, 5 - len(named))]], key=lambda g: g[0])]  # a word that only what a thing is for has brings a crowd, so it fills what few names leave
     if self.only: return got
     said = self.value.strip()
     got.append(deed(f"Find “{short(said, 30)}” in this session", lambda: find_(said), "/find", "Search from the newest message back", "ctrl+f"))
@@ -105,6 +105,7 @@ class Palette(Dialog):
     match name:
       case "ctrl+p": self.end(None)
       case "esc" | "backspace" if self.of and (name == "esc" or not self.value): self.of = ""; self.sets(self.had)
+      case "enter" if not self.of and self.value and comes_late(): notice("Your sessions come into this list in a moment. Press enter once you see them", "hint")
       case "enter" if those: self.does(those[self.pick % len(those)])
       case "click" if x[0].startswith("choose ") and int(x[0][7:]) < len(those): self.does(those[int(x[0][7:])])
       case "up" | "down" if those: self.pick = (self.pick + (1 if name == "down" else -1)) % len(those)
@@ -184,7 +185,7 @@ def _(below):
   if not (p := palette_()) or me.tip: return below
   those = fitting()
   one = those[p.pick % len(those)] if those else None
-  return hints(("↑ ↓", "move", ""), ("enter", "select" if p.of else "open" if one and one.slash[:1] == "@" else "run", "enter"), *[("tab", "edit", "tab")] * bool(one and one.also and not p.of), ("esc", "back" if p.of else "close", "esc"))
+  return hints(("↑ ↓", "move", ""), ("enter", "select" if p.of else "open" if one and (one.slash[:1] == "@" or one.group == "Sessions") else "run", "enter"), *[("tab", "edit", "tab")] * bool(one and one.also and not p.of), ("esc", "back" if p.of else "close", "esc"))
 
 @wrap("offers")
 def _(those): return [("ctrl+p", "palette", "ctrl+p"), *(those or [])]

@@ -227,6 +227,7 @@ def marked_():
 def mends(model):
   """The command that makes a model ready which is not, as /openrouter_login: the kit of that model gives it."""
 def mending(name):
+  if name[:1] == "/": return name  # a sign-in, which stands below the models
   one = ready(name)
   return show("mends", one) if one and not one["ready"] else None
 @click("mend")
@@ -1329,7 +1330,8 @@ def models(so):
     return (0 if name.startswith(low) else 1 if name.rsplit("/", 1)[-1].startswith(parts[-1]) else 2, row[3], len(name) * (low[-1:] != "/"))
   if not parts: got = [r for r in rows if not r[3]]
   else: got = [r for k, r in sorted(((fit(r), r) for r in rows), key=lambda one: one[0] or (9,)) if k is not None] or [r for r in rows if r[0].lower() == low]  # what is typed whole and has no model yet says why
-  listing.asked, listing.got = so, [[name, about] for name, _, about, _ in got]
+  more = [[f"/{n}", one[1]] for n, one in usage().items() if n.endswith("_login") and low in f"{n} {one[1]}".lower()]  # how he gets more of them
+  listing.asked, listing.got = so, [*[[name, about] for name, _, about, _ in got], *more]
   return listing.got
 models.sorts = True
 
