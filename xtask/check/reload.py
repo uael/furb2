@@ -98,7 +98,7 @@ PLAYS = {
   "kill_woken": ("kill", LONG, 40, draft, "wor", drafted), "kill_torn": ("kill", LONG, 0, draft, "wor", drafted), "kill_texts": ("kill", SHORT, 0, draft, "wor", drafted),
   "daemon": ("daemon", LONG, 40, draft, "wor", drafted), "daemon_other": ("daemon", SHORT, 0, other, "still you\r", othered),
 }
-page = lambda frame: [re.sub(r"(?<=script asks) +", " ", re.sub(r"[\u2801-\u28ff] tests  .*| +(now|\d+[smhd]( \d+[sm])?)(?= |$)", lambda one: "  tests" * ("tests" in one[0]), row)).rstrip() for row in frame.texts[3:SIZE[1] - 8]]  # with no times, and not what the other agent does. The top tells how it stands, the input what he types
+page = lambda frame: [re.sub(r"(?<=main asks) +", " ", re.sub(r"[\u2801-\u28ff] tests  .*| +(now|\d+[smhd]( \d+[sm])?)(?= |$)", lambda one: "  tests" * ("tests" in one[0]), row)).rstrip() for row in frame.texts[3:SIZE[1] - 8]]  # with no times, and not what the other agent does. The top tells how it stands, the input what he types
 BEGINS = b"]2;AT "  # what the kit of this check says once in each sandbox
 
 def torn(base):
@@ -130,7 +130,7 @@ def opened(turns, planted=""):
   def kit(name, text): (at := base / "home/kits" / name).mkdir(exist_ok=True); (at / "window.py").write_text(text); (at / "kit.toml").write_text('about = "of this check"\ndefault = true\n')
   kit("counts", COUNTS); kit("cuts", CUTS)  # the one that computes without end stays out afterwards
   w = window.Window(base, *SIZE)
-  w.until("to main +script"); w.type("go\r"); w.until("script asks"); w.rest(1)  # its program says the other words while it is still written
+  w.until("to main +script"); w.type("go\r"); w.until("main asks"); w.rest(1)  # its program says the other words while it is still written
   if planted: kit("zz", planted); w.rest(1)  # an open window takes a new kit at once, so what is planted acts only on the one that begins
   return w, base
 

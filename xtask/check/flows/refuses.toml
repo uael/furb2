@@ -10,5 +10,5 @@ steps = [
   "keys=go<enter>",
   "until=enter answer",
   "keys=<ctrl+c>",
-  "gone=enter answer|tab or click to answer",
+  "gone=enter answer|tab to choose|tab or click to answer",
 ]

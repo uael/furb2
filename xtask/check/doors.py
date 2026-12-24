@@ -29,7 +29,7 @@ HEARS = '      case "say", [to, "/", line]'
 # /copy comes first, since it takes the last words of an agent and each command after it is answered with some,
 # and /sign_in stands near the end, since what an agent may not do for a person comes back into his input.
 COPIED = "copied 1 line"
-WAITS = "tab or click to answer"  # a question that no key of this person opened takes none of his keys before that
+WAITS = "tab to choose|tab or click to answer"  # a question that no key of this person opened takes none of his keys before that
 CASES = {
   "copy": ("/copy", COPIED, False), "resume": ("/resume", "there is nothing to resume", False), "stop": ("/stop", "stopped sleep 60", False), "find": ("/find heard", "older .*newer", True),
   "close_pane": ("/close_pane", "in no pane of Rex", False), "spending": ("/spending", r"Spending .*today", True),

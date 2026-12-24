@@ -53,7 +53,7 @@ def waiting():
   off = [name(a) for a in put_off()]
   return [a for a in in_order() if (a.agent, a.name) not in sent() and name(a) not in off]
 def name(a): return f"{a.agent} {a.name}"
-def asker(a): return (a.agent if a.agent != "main" else agents.get("main", {}).get("model") or "furb", "bold warn")
+def asker(a): return (a.agent, "bold warn")
 def width(): return me.width - 2 * edge() - 4
 
 def current(those):
@@ -374,7 +374,7 @@ def cards():
   # What his silence decides stands whole at the right. How he answers gets the room that is left, in the head, so the card keeps its height when it takes the keys.
   ends = (f"{short(told(f.best), 24)} is chosen in {seconds(int(f.until - me.now))}", "warn") if f.until and f.until > me.now else (seconds(int(a.lasted)) if a.lasted >= 1 else "", "dim")
   free = width() - len(asker(a)[0]) - len(" asks  ") - len(ends[0])
-  ways = ["tab or click to answer" + "".join(f", or type {of[name(those[0])]} … , {of[name(those[1])]} …" for _ in [0] if those[1:]), "tab or click to answer", "tab answers"]
+  ways = [*(f"tab to choose, or type {of[name(those[0])]} … , {of[name(those[1])]} …" for _ in [0] if those[1:]), "tab to choose, or click an option", "tab to choose"]
   how = "" if on else next((f"{one}   " for one in ways if len(one) + 3 <= free), "")
   parts = [text((f"{part}  ", "dim"), told(s.given[part]), lead="  ", cut=True, on=f"choice step {i}") for i, part in enumerate(f.parts[:f.step])]
   if f.parts: parts.append(text((f.parts[f.step], "bold"), (f"  {f.step + 1} of {len(f.parts)}", "faint"), lead="  "))

@@ -786,13 +786,13 @@ def summed(those, bad, alone):
       at = next((n for n in range(first, len(made)) if made[n][0].strip(", ")), None)
       word = at is not None and next((w for w in NOW if made[at][0].startswith(w)), "")
       if word: made[at] = NOW[word] + made[at][0][len(word):], *made[at][1:]
-      if word and runs < len(of): made.append((f"  {len(of) - runs} done", "dim"))
+      if word and runs < len(of): made.append((f", {len(of) - runs} done", "dim"))
       if word or k == "ask": said_ += runs
   if not made and bad: return [(f"Stopped at line {bad[0]}" if bad[0] else "Failed", "bad")]
   if not made: made = [("computed", "")]
   if made[0][0][:1].islower(): made[0] = made[0][0][0].upper() + made[0][0][1:], made[0][1]
   left = sum(b.end is None for b in those) - said_
-  if left and len(those) > 1: made.append((f"  {left} still run" + "s" * (left == 1), "accent"))
+  if left and len(those) > 1: made.append((f", {left} still run" + "s" * (left == 1), "accent"))
   if bad: made.append((f"  stopped at line {bad[0]}" if bad[0] else "  failed", "bad"))
   halted = [b for b in those if b.error == "stopped"]
   if halted and not any(one[0].strip() in ("stopped", stopped_by(halted[-1])) for one in made): made.append((f"{f', {len(halted)} ' if len(those) > 1 else '  '}{stopped_by(halted[-1])}", "dim"))
@@ -1033,7 +1033,7 @@ def asks():
   for a in questions():
     on = a is (turned() or faced())
     those = [text(t, lead=(f"{'›' if on and i == now.pick else ' '} {i + 1}  ", "bold warn" if on and i == now.pick else "dim"), on=f"pick {i} {a.agent} {a.name}", fill="mark" if on and i == now.pick else "") for i, (t, _) in enumerate(picks(a))]
-    rows.append(plate(column(text((a.agent if a.agent != view.agent or a.agent != "main" else (agents.get("main", {}).get("model") or "furb"), "bold warn"), (" asks", "dim"), right=[("" if on else "tab or click to answer  ", "faint"), (f"{seconds(int(a.lasted))}", "faint")], cut=True), markdown(a.words[2]), *those), "fill", edge="bar", style="warn", on=f"answer {a.agent} {a.name}"))
+    rows.append(plate(column(text((a.agent, "bold warn"), (" asks", "dim"), right=[("" if on else "tab to choose, or click an option  " if those and me.width > 80 else "tab to choose  " if those else "tab or click to answer  ", "faint"), (f"{seconds(int(a.lasted))}", "faint")], cut=True), markdown(a.words[2]), *those), "fill", edge="bar", style="warn", on=f"answer {a.agent} {a.name}"))
   if rows: again(1 - me.now % 1)
   return column(*rows) if rows else None
 
@@ -1046,7 +1046,7 @@ def dialog():
   shown = []
   for d in dialogs:
     if not isinstance(d, Dialog): continue
-    if not d.on: shown.append(text((d.title, "warn"), ("  tab or click to answer", "faint"), lead="  ", on="dialog")); continue
+    if not d.on: shown.append(text((d.title, "warn"), ("  tab to choose, or click an option" if d.options else "  tab or click to answer", "faint"), lead="  ", on="dialog")); continue
     those = d.found() if d.options else []
     fit = max(1, min(9, me.height - 8))  # the chosen one stays on a screen of any height
     lo = max(0, min(d.pick % len(those) - fit // 2, len(those) - fit)) if those else 0
