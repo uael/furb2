@@ -16,7 +16,8 @@ Three scenes take about a minute, so give each call few of them. Its window begi
 `look` and `motion` of xtask/check/better.toml are what two judges said of such images, and each lasts a week. The number is at how many moments both take furb: one on which they differ is nobody's.
 1. `text furb SCENE` first, to see that the screen holds what the scene is about. A repair can hold and miss it: /model told the size of the context of each model that it knew, the one model
    of the scene had none, and both judges still took furb-land. A stand-in says the same tokens in both, and how much its model reads: with 1,000 beside 21,900 two contexts were compared and not two windows.
-   A way back goes on to the step that ends it.
+   A way back goes on to the step that ends it. Look yourself at the image of each step that presses, with a word that stands only there: a press that unfolded a row, where the scene is about the page
+   of an agent, gave two moments to furb-land that no window had lost.
 2. `shoot`, then `blind`, with TO outside of this repository and no word of furb in its path: each judge had guessed by the name in the first row whose is whose.
 3. Two agents that begin bare, with `me.cwd` at TO, look at them, each in the other order, and say for each moment which one they would take, and each point with its place. One that began here
    got the files of this folder with its task, and knew whose is whose.
@@ -24,7 +25,7 @@ Three scenes take about a minute, so give each call few of them. Its window begi
 Read what a judge doubts beside his verdict, and look at that image: of two such doubts a missing row was a fault of the scene, and an empty page was one of furb, which stood there for two seconds.
 Between two rounds play the moments that were lost alone, with two new judges: of ten three had turned by work on other things.
 In a program of furb-land the work of an agent is `prompt(str, "..", on=chain("name"))`: with `to=` it waits for an actor that is not there, and says nothing."""
-import http.server, json, os, pathlib, pty, re, statistics, subprocess, sys, tempfile, threading, time
+import http.server, json, os, pathlib, pty, re, shutil, statistics, subprocess, sys, tempfile, threading, time
 sys.path[:0] = [os.getcwd() + "/xtask/check", os.path.dirname(os.path.abspath(__file__))]; sys.dont_write_bytecode = True
 import beside, eye, real
 from scenes import SCENES
@@ -115,6 +116,7 @@ elif sys.argv[1] == "switch":
 elif sys.argv[1] == "text":
   played(sys.argv[2], sys.argv[3], lambda w, side, name: print(f"===== {side} {name}\n" + "\n".join(line.rstrip() for line in w.screen.display), flush=True))
 else:
+  if lacks := [f"{name}: no such scene" for name in sys.argv[3:] if name not in SCENES] + ["furb-land: no such program in PATH"] * (not shutil.which("furb-land")): sys.exit("\n".join(lacks))  # before a window opens, and in a line: nine calls once gave a traceback each
   out = pathlib.Path(sys.argv[2]).resolve(); out.mkdir(parents=True, exist_ok=True)
   real.AT, real.HOME = f"/tmp/furb-mirror-{SIZE[0]}.sock", pathlib.Path(f"/tmp/furb-mirror-{SIZE[0]}")
   title = f"furb-eyes-{SIZE[0]}x{SIZE[1]}"

@@ -235,11 +235,13 @@ owner = "engine"
 
 [task]
 about = "Tokens for each task that is solved, with the same model"
-unit = "tokens"
+unit = "million tokens"
 better = "less"
-old = { why = "it did none of the tasks of check/cheaper.toml. On older and other tasks it took 364,931 for each of 2 solved of 4, and furb 1,963,121 for each of 5 of 5" }
-new = ""
+old = { value = 15.1, at = 2026-12-24, revision = "987c7b83c", by = "bench.py table --model luna-xhigh --tasks ten: 1 of 10 solved, 1.51 M for each task" }
+new = "uv run -q --no-project -p 3.14 --with tiktoken python -I xtask/bench/bench.py table --model luna-xhigh --tasks ten --label 2ef271d66"
+find = 'for each task solved.*[ ,]furb ([\d.]+) M'
 owner = "evals"
+note = "each solved 1 of the 10, so one task more on either side turns it. furb-land can play no model of Claude, on which furb does this work: there furb solved 9 of 10 at 0.62 M each, beside 9 at 0.76 M of Pi and 8 at 1.41 M of Claude Code"
 
 [cache]
 about = "Share of the input of real models that came from the cache"
