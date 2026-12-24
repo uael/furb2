@@ -299,6 +299,7 @@ held = [
   { law = "Only the person reads what furb keeps.", case = "xtask/check/breaks.py private", at = "crates/furb", line = 'Permissions::from_mode(0o700)', instead = 'Permissions::from_mode(0o755)' },
   { law = "No record of a real session stands in the repository.", case = "xtask/check/breaks.py records" },
   { law = "No client answers for an agent.", case = "xtask/check/breaks.py wrong" },
+  { law = "What a kit finds in a cloned folder and would start, such as a server or the code of a skill, waits for a yes to its very text, and he reads that text before.", case = "xtask/check/breaks.py handed", at = "crates/furb-config", line = 'let digest = of_value(name, &json!(text));', instead = 'let digest = of_value(name, &json!(text.is_some()));' },
   { law = "Each person has his own name, draft and answers.", case = "xtask/check/window.py people" },
   { law = "A person is his login: two windows of one, also on two machines, speak under one name, and who is here names him once.", case = "xtask/check/breaks.py onelogin", at = "crates/furb-session", line = 'let who = one.caller.who.clone();', instead = 'let who = if one.caller.stage == Stage::Window { format!("{}/{client}", one.caller.who) } else { one.caller.who.clone() };' },
   { law = "An answer goes to who asked, also when two agents use one name.", case = "xtask/check/breaks.py who" },

@@ -3,7 +3,7 @@ use furb_machine::files::Outcome;
 use furb_log::kind;
 use serde::{Deserialize, Deserializer, de::{IgnoredAny, MapAccess, SeqAccess, Visitor}};
 use serde_json::{Map, Value};
-use std::{collections::HashMap, fmt};
+use std::{collections::{BTreeMap, HashMap}, fmt};
 
 /// Who asked: the ask or the command whose program ran.
 pub(crate) fn by(said: &str) -> Option<String> {
@@ -121,5 +121,6 @@ calls! {
   "config" Setting { key: String, value: Value, place: String }
   "reload" Reload {}
   "cost" Cost {}
+  "trusts" Trusts { things: BTreeMap<String, Option<String>> }
 }
 

@@ -417,7 +417,7 @@ impl Config {
         all.give(one, value.clone(), (from.clone(), rank));
       }
     }
-    if let (Some((_, why)), Some(one)) = (all.waits(), all.waits.first()) {
+    if let (Some((_, why)), Some(one)) = (all.waits(), all.waits.last()) {
       all.refuse((one.file.clone(), one.line, 0), TRUST, why);
     }
     all.join();
@@ -902,6 +902,7 @@ impl Config {
     }
     if which == TRUST {
       told += &self.told_waits();
+      told += "What a kit finds in this folder and would start, such as a server, is asked for in the session where that kit runs.\n";
     }
     for Wrong { file, line, key, why, .. } in &self.wrong {
       let _written = writeln!(told, "{file}:{line}: {key}{}{why}", if key.is_empty() { "" } else { ": " });

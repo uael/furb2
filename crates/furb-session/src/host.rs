@@ -921,7 +921,7 @@ impl Host {
     let writes = self.agents.values().any(|session| session.open.values().any(|said| kind(said) == "reply"));
     // What a question to the people waits for can come by a file, with nobody who looks on.
     let asks = self.agents.values().any(|session| session.open.values().any(|said| kind(said) == "ask"));
-    Duration::from_secs_f64((due - now()).clamp(0.0, if writes || watched && works { 0.1 } else if watched || works { LOOK } else if asks { 5.0 } else { 60.0 }))
+    Duration::from_secs_f64((due - now()).clamp(0.0, if writes || watched && works { 0.1 } else if watched || works || self.running.untold() { LOOK } else if asks { 5.0 } else { 60.0 }))
   }
 
   /// What each client has not read yet. The logs are the only queue, so a slow client costs no memory.

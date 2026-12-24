@@ -242,6 +242,11 @@ impl Config {
   /// folder of the session may not: the person must have turned it on for this folder himself.
   pub fn trusts(&self, name: &str) -> Outcome<&Kit> { self.0.trusts(name) }
 
+  /// Whether what a kit found in this folder may run, by the name of each thing with its text: an empty text, or why not, in words for a person.
+  /// A name says what it is, with its path. What may not run waits from now on beside all else that the folder brings, also over a restart, and
+  /// a change of its text waits again. A thing with no text is gone, and waits no more.
+  pub fn hand(&self, things: &BTreeMap<String, Option<String>>) -> Outcome<BTreeMap<String, String>> { self.0.hand(things) }
+
   /// The first kit that is on and answers for a model, such as `opus/high`, or which models they answer for.
   pub fn takes(&self, model: &str) -> Outcome<&Kit> { self.0.takes(model) }
 

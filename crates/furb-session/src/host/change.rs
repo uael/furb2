@@ -79,6 +79,8 @@ pub(super) struct Running {
   warned: String,
   /// The digest of what waits for a yes of the person, as it was last told.
   waits: String,
+  /// The same as the last look saw it.
+  found: String,
 }
 
 /// Whether texts run from the start, and in each agent that is open.
@@ -159,6 +161,9 @@ impl Running {
     self.sources.keys().filter_map(|kit| Some((kit.clone(), self.now(kit)?.clone()))).collect()
   }
 
+  /// Whether what waits for a yes is told by the next look, which then has to come soon.
+  pub(super) fn untold(&self) -> bool { self.found != self.waits }
+
   /// Whether another kernel is being tried. No agent steps meanwhile, since the one that it has may not know what this build says to it.
   pub(super) fn unfit(&self) -> bool {
     self.checking && !self.refused.contains_key(KERNEL) && self.sources.get(KERNEL).is_some_and(|source| self.now(KERNEL) != Some(&source.text))
@@ -206,7 +211,9 @@ impl Host {
     }
     // The key holds what waits, so a session that starts again says it no second time.
     let (what, said) = self.home.config.waits().unwrap_or_default();
-    if mem::replace(&mut self.running.waits, what.clone()) != what && !what.is_empty() {
+    // Several kits find something at one start, so it is told once nothing more came since the last look.
+    let whole = mem::replace(&mut self.running.found, what.clone()) == what;
+    if whole && mem::replace(&mut self.running.waits, what.clone()) != what && !what.is_empty() {
       self.tell(MAIN, Some(format!("not trusted {what}")), ["@people", &said])?;
     }
     self.compare()?;

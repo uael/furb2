@@ -3,9 +3,9 @@
 use super::{Config, PROJECT, Source, Wish, given, on, parts, put, stamp, written};
 use crate::{Kit, Known, Stamp, TRUST};
 use furb_machine::files::{self, Outcome};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, fs, io::Read as _, path::Path};
+use std::{collections::BTreeMap, fs, io::{ErrorKind, Read as _}, path::{Path, PathBuf}};
 
 /// What takes all that a folder brings, also what it brings later.
 const ALL: &str = "*";
@@ -16,6 +16,11 @@ const LARGEST: u64 = 8 << 20;
 const NAMED: usize = 8;
 /// How much of a value one line shows.
 const SHOWN: usize = 300;
+/// How much of a text that a kit handed over he is shown, and the longest name of one.
+const READS: usize = 4000;
+const LONGEST: usize = 300;
+/// The file in the folder of a session with what its kits handed over. It outlives the daemon, so a yes after a restart takes what he read before.
+const HANDED: &str = "handed.json";
 pub(super) const ELSEWHERE: &str = "it counts only in the part of your own file for one folder, where /config trust yes writes it";
 
 /// What the person said yes to in this folder: `*`, or a thing with its digest, such as `kit <name> <digest>` or `<key> <digest>`.
@@ -37,10 +42,28 @@ pub(super) struct Waiting {
   pub(super) line: usize,
   /// The value of the setting, or what the kit says of itself.
   value: Value,
+  /// How many signs of it are left out, for one that a kit handed over. That one stands in no file of settings, so its line is 0.
+  more: usize,
   /// Where that value sends what furb asks, and with it a key of the person, in words for him.
   sends: Vec<String>,
   #[serde(skip)]
   pub(super) kit: Option<Kit>,
+}
+
+/// What a kit found in this folder and starts only after a yes, such as a server.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct Handed {
+  digest: String,
+  /// Its text, or the first part of a long one, and how many signs that leaves out.
+  text: String,
+  more: usize,
+}
+
+fn handed(path: &Path) -> Outcome<BTreeMap<String, Handed>> {
+  match fs::read(path) {
+    Err(why) if why.kind() == ErrorKind::NotFound => Ok(BTreeMap::new()),
+    got => got.map_err(|why| why.to_string()).and_then(|text| serde_json::from_slice(&text).map_err(|why| why.to_string())).map_err(|why| format!("{}: {why}", path.display())),
+  }
 }
 
 impl Trust {
@@ -124,7 +147,7 @@ impl Config {
     part == self.places.folder || self.origin.as_ref() == Some(&part)
   }
 
-  /// Read what he said yes to. While his file cannot be read, what `known` says of it stays.
+  /// Read what he said yes to, and what the kits handed over. While his file cannot be read, what `known` says of it stays.
   pub(super) fn trusted(&mut self, mine: Option<&Source>, known: &Known) {
     let file = self.places.short(&self.shipped.mine);
     let mut lost = mine.is_none() && self.wrong.iter().any(|one| one.file == file);
@@ -141,6 +164,7 @@ impl Config {
       self.trust.said.extend(said.iter().filter_map(Value::as_str).map(str::to_owned));
       self.trust.from = Some(from.clone());
     }
+    self.found();
   }
 
   /// Whether a kit in the folder of the project may be found. One that may not waits.
@@ -154,7 +178,7 @@ impl Config {
     }
     let (kit, file) = (read(self), self.places.short(&folder.join("kit.toml")));
     let about = kit.as_ref().and_then(|kit| kit.settings.first()).map_or("", |on| on.about.as_str());
-    self.waits.push(Waiting { name: thing, digest, file, line: 1, value: json!(about), sends: Vec::new(), kit });
+    self.waits.push(Waiting { name: thing, digest, file, line: 1, value: json!(about), more: 0, sends: Vec::new(), kit });
     false
   }
 
@@ -164,21 +188,72 @@ impl Config {
     if !lets {
       let mut to = Vec::new();
       sends(value, None, &mut to);
-      self.waits.push(Waiting { name: key.to_owned(), digest: Some(of_value(key, value)), file: file.to_owned(), line, value: value.clone(), sends: to, kit: None });
+      self.waits.push(Waiting { name: key.to_owned(), digest: Some(of_value(key, value)), file: file.to_owned(), line, value: value.clone(), more: 0, sends: to, kit: None });
     }
     lets
   }
 
   /// Whether he said yes to this value of the file of the project, or that file is his own.
-  pub(super) fn holds_yes(&self, key: &str, value: &Value) -> bool {
-    self.trust.all() || self.shared() == self.shipped.mine || self.trust.takes(key, &of_value(key, value))
+  pub(super) fn holds_yes(&self, key: &str, value: &Value) -> bool { self.yes(key, &of_value(key, value)) }
+
+  fn yes(&self, name: &str, digest: &str) -> bool { self.trust.all() || self.shared() == self.shipped.mine || self.trust.takes(name, digest) }
+
+  /// Find what the kits of this session handed over and nobody said yes to.
+  fn found(&mut self) {
+    let Some(path) = self.handed() else { return };
+    self.stamps.push((path.clone(), stamp(&path)));
+    let folder = self.places.short(&self.places.folder);
+    match handed(&path) {
+      Ok(all) => for (name, Handed { digest, text, more }) in all {
+        if !self.yes(&name, &digest) {
+          self.waits.push(Waiting { name, digest: Some(digest), file: folder.clone(), line: 0, value: json!(text), more, sends: Vec::new(), kit: None });
+        }
+      },
+      Err(why) => self.refuse((self.places.short(&path), 0, 0), "", why),
+    }
   }
+
+  fn handed(&self) -> Option<PathBuf> { Some(self.shipped.own.parent()?.join(HANDED)) }
 
   pub(super) fn waits_for(&self, key: &str) -> bool { self.waits.iter().any(|one| one.name == key) }
 }
 
 /// Asking.
 impl Config {
+  /// Whether each thing that a kit is about to run holds, by its name and its text: nothing for one that does, else why not, for a person. What
+  /// waits is kept for him, and a thing with no text is gone.
+  pub(crate) fn hand(&self, things: &BTreeMap<String, Option<String>>) -> Outcome<BTreeMap<String, String>> {
+    let path = self.handed().ok_or("no session is open here")?;
+    let lock = self.lock()?;
+    let (was, mut said) = (handed(&path)?, BTreeMap::new());
+    let mut all = was.clone();
+    for (name, text) in things {
+      all.remove(name);
+      let digest = of_value(name, &json!(text));
+      let why = match text {
+        Some(_) if !self.is_thing(name) => format!("{} is no name for what a folder brings: it says on one line what that is, with its path, and is no setting and no kit", plain(name)),
+        Some(text) if !self.yes(name, &digest) => {
+          let (text, more) = (text.chars().take(READS).collect(), text.chars().count().saturating_sub(READS));
+          all.insert(name.clone(), Handed { digest, text, more });
+          format!("{} came with this folder, and nothing of it runs until a person says yes to it: he types /config trust yes himself. /config trust shows it", escaped(name))
+        }
+        _ => String::new(),
+      };
+      said.insert(name.clone(), why);
+    }
+    if all != was {
+      files::replace(&path, json!(all).to_string().as_bytes()).map_err(|why| format!("{}: {why}", path.display()))?;
+    }
+    drop(lock);
+    Ok(said)
+  }
+
+  /// Whether a kit may name a thing so. The yes to a setting or to a kit stands under its own name, and no other thing may take that.
+  fn is_thing(&self, name: &str) -> bool {
+    let taken = ["kit ", "kits.", "models."].iter().any(|head| name.starts_with(head)) || self.setting(name).is_ok();
+    !taken && !name.trim().is_empty() && name.len() <= LONGEST && !name.chars().any(char::is_control)
+  }
+
   /// What waits, by one digest of all of it, and the words that ask a person for it.
   pub(crate) fn waits(&self) -> Option<(String, String)> {
     if self.waits.is_empty() {
@@ -202,6 +277,11 @@ impl Config {
   /// Each thing that waits, a line for each.
   pub(super) fn told_waits(&self) -> String {
     let told = |one: &Waiting| {
+      if one.line == 0 {
+        let text: String = one.value.as_str().unwrap_or_default().lines().flat_map(|line| ["    ".to_owned(), escaped(line), "\n".to_owned()]).collect();
+        let cut = if one.more == 0 { String::new() } else { format!("    .. and {} signs more: read them where it stands, before you say yes\n", one.more) };
+        return format!("{} waits\n{text}{cut}", escaped(&one.name));
+      }
       let value = escaped(&written(&one.value));
       let sends: String = one.sends.iter().flat_map(|to| ["    After a yes ", to, "\n"]).collect();
       let cut = if value.chars().count() > SHOWN { format!(" .. and more, which stands in {}", one.file) } else { String::new() };

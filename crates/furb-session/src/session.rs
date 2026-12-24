@@ -1187,14 +1187,22 @@ impl Session {
       Ok(Call::Trial(one)) => Want::Try(call, one),
       Ok(Call::Model(call::Model { effort: Some(level), .. })) => return self.end(&call, home.config.effort(&self.named(), &level).map(Value::from)),
       Ok(Call::Model(one)) => return self.end(&call, home.config.takes(&one.name).map(|_| json!(one.name))),
-      Ok(Call::Cost(_)) => {
-        let (told, config, model) = (self.log.cost()?, Arc::clone(&home.config), self.model().into_owned());
-        Want::Do(Task::Apart { call, work: Box::new(move || Ok(ended(json!(format!("{told}\n{}", look::who(&places, &config, &model)).trim_end())))) })
+      Ok(Call::Trusts(one)) => {
+        let config = Arc::clone(&home.config);
+        Want::Do(Task::Apart { call, work: Box::new(move || config.hand(&one.things).map(|said| ended(json!(said)))) })
       }
+      Ok(Call::Cost(_)) => self.costs(call)?,
       Ok(Call::Reload(_)) => Want::Reload(call, state),
     };
     self.wants.push(want);
     Ok(())
+  }
+
+  /// What the replies cost, and who answers for the model, which a program says.
+  fn costs(&self, call: String) -> Result<Want> {
+    let (told, home, model) = (self.log.cost()?, &self.home, self.model().into_owned());
+    let (places, config) = (Arc::clone(&home.places), Arc::clone(&home.config));
+    Ok(Want::Do(Task::Apart { call, work: Box::new(move || Ok(ended(json!(format!("{told}\n{}", look::who(&places, &config, &model)).trim_end())))) }))
   }
 
   /// The line of a call, said as a client named `who` does, with the key of the call.
