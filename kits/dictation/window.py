@@ -304,9 +304,9 @@ def needs(those):
   """What dictation needs before it can hear him, each a press away."""
   if its.needs < me.now: return those
   again(its.needs - me.now)
-  mac = [text(("or let this Mac hear you, with no key", "dim"), lead="  ", on="hears")] if "this Mac" in its.why else []
+  mac = [("   or ", "dim"), ("use this Mac", "accent", "hears")] if "this Mac" in its.why else []
   after = [text(("then /voice again writes what you said", "dim"), lead="  ")] if "refuses" in its.lacks else []
-  return column(those, text((its.lacks + ": ", "warn"), ("sign in", "bold accent"), (" on a page of your browser", "dim"), lead="  ", on="signs"), *mac, *after)
+  return column(those, text((its.lacks + ": ", "warn"), ("sign in", "bold accent", "signs"), *mac, lead="  "), *after)
 
 @wrap("notices")
 def offer(those):

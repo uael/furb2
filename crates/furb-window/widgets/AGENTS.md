@@ -33,7 +33,7 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 - What comes into the draft in one step does not stand in `draft.text` yet: a second chip of that step gives the words before it as `beside` to `taken()`.
 - A scene that proves a change of Rust needs a build of its own: with `target/ready` it is red after 90 s.
 - A part of the page that can be missing for a moment goes through `held(name)`, or it blinks at each restart (`xtask/check/reload.py`).
-- A window that begins anew goes on from the memory of the one before: what a file does as it is read, such as a timer, it does again by `@on("woken")`. Nothing may need that memory, and what must outlive a kill is kept as it changes, by `@on("drawn")`.
+- A window that begins anew goes on from the memory of the one before: what a file does as it is read, such as a timer, it does again by `@on("woken")`. Nothing may need that memory, and what must outlive a kill is kept as it changes, by `@on("drawn")`. An event `goes` comes only to a window that ends well: the page of the last window was kept there alone, so after each kill `Loading the session` stood in its place.
 
 ## See and prove it
 

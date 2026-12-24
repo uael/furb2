@@ -239,7 +239,7 @@ def case_signs(w, fake):
   while fake.key == first or signed() == old: assert time.monotonic() < end, w.text(); w.rest(0.05)
   w.until("OpenRouter +signed in"); dictates(); assert not fake.refused, "a hold after he signed in anew asked with the key of before"
   first, fake.key = fake.key, "another"; w.type("\x15"); w.rest(0.3); hold(w, 1.6); w.type(UP)  # the key was taken away at OpenRouter
-  w.until("OpenRouter refuses your key: sign in"); w.until("then /voice again"); w.shown("refused"); assert "401" not in w.text(), w.text(); w.press(*w.find("sign in on a page"))
+  w.until("OpenRouter refuses your key: sign in"); w.until("then /voice again"); w.shown("refused"); assert "401" not in w.text(), w.text(); w.press(*w.find("sign in"))
   end = time.monotonic() + 30
   while fake.key == "another": assert time.monotonic() < end, w.text(); w.rest(0.05)
   w.until("OpenRouter +signed in"); w.type("\x1b"); w.until("hold space dictates"); w.type("/voice again\r"); w.until("ALPHA BRAVO"); done(w); all_(input_(w), 2)
