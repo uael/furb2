@@ -2,15 +2,15 @@
 import hashlib, tomllib
 PATH, RULES = ".furb/wishes/list.toml", "$FURB_HOME/wishes/rules.toml"  # as in agent.py
 SIGNS = {"open": ("☐", ""), "rule": ("∞", "you"), "done": ("✓", "dim"), "dropped": ("✗", "faint"), "refused": ("✗", "dim")}
-own = types.SimpleNamespace(top=None, text=None, rows=[], under={}, pick=0, wrong="", new=[], at=None, since=0, drew={}, put={i.key for i in every if i.sort == "ended"})
+own = types.SimpleNamespace(top=None, before=None, text=None, rows=[], under={}, pick=0, wrong="", new=[], at=None, since=0, drew={}, put={i.key for i in every if i.sort == "ended"})
 
 def flat(said): return " ".join(said.split())
 
 def paths():
-  """The list in the project, the one of this project in the home of furb, as _find() of agent.py names it, and what holds everywhere. One of the first two stands at most."""
+  """The list in the project, the one of this project in the home of furb, as _find() of agent.py names it, what holds everywhere, and the list at the place that the project had before it moved, which its next agent takes along. One stands at most, but for the third."""
   whole = (own.top or me.folder).rstrip("/")
   name = re.sub(r"[^A-Za-z0-9.-]", "-", whole.rpartition("/")[2])[:40]
-  return [(own.top or "") + PATH, f"$FURB_HOME/wishes/at/{name}-{hashlib.sha256(whole.encode()).hexdigest()[:8]}/list.toml", RULES]
+  return [(own.top or "") + PATH, f"$FURB_HOME/wishes/at/{name}-{hashlib.sha256(whole.encode()).hexdigest()[:8]}/list.toml", RULES, *[own.before] * bool(own.before)]
 
 def quotes(r): return [r["words"], *r.get("also", [])]
 
@@ -19,8 +19,13 @@ def those():
   link = re.match(r"gitdir: (/.+/)\.git/worktrees/", dict(look(files=[".git"], most=1000)).get(".git", ""))
   if link: own.top = link[1]
   got = dict(look(files=paths()))
-  here, apart, rules = (got.get(path, "") for path in paths())
-  text = [here or apart, rules]
+  if own.before is None and not any(path in got for path in paths()[:2]) and "came" in seen[json.dumps({"files": paths()})]:
+    found = look(kit="wishes", said=(own.top or me.folder).rstrip("/"))
+    if found is not None:
+      own.before = found.get("list", "")
+      if own.before: got = dict(look(files=paths()))
+  here, apart, rules, *before = (got.get(path, "") for path in paths())
+  text = [here or apart or "".join(before), rules]
   if text != own.text:
     own.text, own.under = text, {}
     try: own.rows, own.wrong = [{"state": state, "who": "", "agent": "main", "id": "", **r, **({"state": "refused"} if r.get("refused") else {})} for one, state in zip(text, ("open", "rule")) for r in tomllib.loads(one).get("wish", []) if r.get("words")], ""

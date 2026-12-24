@@ -542,7 +542,7 @@ def _far(r):
 
 async def wishes(every=False):
   """The list: what is open, with who has it, and what holds always, and with every=True also what was done, with its proof, and what was dropped."""
-  await _load()
+  _own["again"] = 0; await _load()  # who moved his project looks here first
   rows = [r for r in _all() if every or r["state"] in ("open", "rule")]
   living = await _living() if any(r["state"] == "open" for r in rows) else None
   def who(r): name, nobody = _keeps(r, living); return f" [{'nobody works on it: ' * nobody}{name}]"

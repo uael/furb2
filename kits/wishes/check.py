@@ -768,6 +768,15 @@ def closes(w):
   assert w.text().count("While you were away") == 1 and not any("● " in row[:95] for row in w.text().split("\n")), "it is told again:\n" + w.text()
   w.press(*w.find("Look at the wall {4}")); w.until("Wishes +1 to review +1 open +1 done"); w.until("proof true")
 
+def follows(w):
+  """His project was moved while furb was closed. The first look at the list shows what he wants there, before he says a word, and it stays once the agent has taken the list along."""
+  w.until("to main +script"); w.type("/wish Make a red door\r"); w.until(r"1 wish\b"); w.rest(0.5)
+  w.kill(); w.daemon(); w.room = w.room.rename(w.base / "elsewhere"); w.open()
+  w.until("to main +script"); w.type("/wishes\r"); w.until("Wishes +1 open"); w.until("☐ Make a red door")
+  w.type("\x1b"); w.until("/ commands"); w.type("go on\r"); w.until("This project stood in"); w.rest(1)
+  w.type("/wishes\r"); w.until("Wishes +1 open"); w.until("☐ Make a red door")
+  assert [path.parent.name.rpartition("-")[0] for path in w.base.glob("home/wishes/at/*/list.toml")] == ["elsewhere"], "the list did not go along"
+
 def held(w):
   """He sees who has each thing that he asked for, and what nobody has."""
   w.until("to main +script"); w.type("Make a red door. Paint the wall blue.\r"); w.until("look has the door")
@@ -826,8 +835,8 @@ else:
   await bash("until test -e go; do sleep 0.1; done")
   answer("built")
 ---
-say("noted")""", held)}
-WINDOW_PLANTS = {"reopens": ('.get("ended", 0) <= one[1]["ended"])', '.get("ended", 0) <= float("inf"))'), "replans": ('case "Drop it": del steps[n]', 'case "Drop it": pass'), "closes": ('f"back {int(me.now)}" if k in late and len(late) > 1 else k', "k"), "held": ("name == \"main\" or works_(name)", "True")}
+say("noted")""", held), "follows": ('say("noted")', follows)}
+WINDOW_PLANTS = {"follows": ('own.before = found.get("list", "")', 'own.before = ""'), "reopens": ('.get("ended", 0) <= one[1]["ended"])', '.get("ended", 0) <= float("inf"))'), "replans": ('case "Drop it": del steps[n]', 'case "Drop it": pass'), "closes": ('f"back {int(me.now)}" if k in late and len(late) > 1 else k', "k"), "held": ("name == \"main\" or works_(name)", "True")}
 
 def silent(texts, Walk):
   """Who works on a wish and says nothing is asked after 20 minutes of work how it goes, once for all his wishes. A rest is no work, and with no wish nobody asks."""
