@@ -28,7 +28,7 @@ def stands(agent):
 def ordered():
   """The agents with how each stands: main, then who needs a person, then who works, then who waits for something, then who rests, the last one to end first."""
   those = [(name, stands(name)) for name in living()]
-  return sorted(those, key=lambda c: (c[0] != "main", c[1][0], -(c[1][2] or 0) if c[1][0] == 3 else 0))
+  return sorted(those, key=lambda c: (c[0] != me.first, c[1][0], -(c[1][2] or 0) if c[1][0] == 3 else 0))
 
 @widget("gave")
 def gave(agent):
@@ -139,7 +139,7 @@ def needs_you(those):
 
 def few_of(cards, most):
   """The agents that have a row at rest: main, the one of this page, who needs him, and up to so many more, who works first. One that had a row keeps it and its place while it works, so nothing jumps under the pointer."""
-  must = [c for c in cards if c[0] in ("main", view.agent) or c[1][0] == 0]
+  must = [c for c in cards if c[0] in (me.first, view.agent) or c[1][0] == 0]
   more = sorted((c for c in cards if c not in must), key=lambda c: (c[1][0] == 3, c[0] not in over.kept))
   more = more[:most + (len(more) == most + 1)]  # a row that says that one more is there takes the place of that one
   over.kept, those = {c[0] for c in more}, [*living()]
@@ -207,7 +207,7 @@ def _():
 @key("shift+tab")
 def _():
   those = [name for name, _ in ordered()]
-  go(those[(those.index(view.agent) + 1) % len(those)] if view.agent in those else "main")
+  go(those[(those.index(view.agent) + 1) % len(those)] if view.agent in those else me.first)
 
 @click("idle")
 def _(what): over.rest = not over.rest

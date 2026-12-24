@@ -19,12 +19,12 @@ the widgets of furb: top, side, room, talk, work, call, requests, runs, question
   @complete("$")       what the sign completes: a function from the word so far to [name, about] pairs. The foot shows the sign
                        with the name of the function. "/name" completes the words of a command.
   opens("writer")      the words of a command that opens one more window on this session, on the work of an agent, from any folder of this machine.
-                       They are no line of a shell, and none when this furb tells no words. me.opened is the agent that a window was opened on.
+                       They are no line of a shell, and none when this furb tells no words. me.opened is the agent that a window was opened on, and me.first the one with which the session began, whatever its name is now.
 A text and (text, style) show ~ for the home of the machine of the session, and a list [text, style] shows what it holds, as code and the output of a command do.
 A fault of a widget shows as a line, and the widget below stands in for it. state(name) outlives a new version of the code and a restart."""
 import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json, re, sys, time, traceback, types
 
-me = types.SimpleNamespace(title="", leaves=0, left=None, rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, heard=0.0, tied=0.0, tip=None, why="", fails="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, drew=None, hits=0, beside=False, words=[], opened="", anew=False, known=False, told=False, whole=False, began=0.0, pages=0, paged=False, wakes=False, held={}, shown={}, back=False, hands="")
+me = types.SimpleNamespace(title="", leaves=0, left=None, rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, heard=0.0, tied=0.0, tip=None, why="", fails="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, drew=None, hits=0, beside=False, words=[], first="main", chose="", opened="", anew=False, known=False, told=False, whole=False, began=0.0, pages=0, paged=False, wakes=False, held={}, shown={}, back=False, hands="")
 out, made, brought, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
 loading = "furb"
 
@@ -652,7 +652,7 @@ def requests():
 relays, relayed = {}, set()  # when an agent gave a command to another one, as /pause does to each that it holds, and the commands that came so: the room shows the one that somebody gave
 def shows(i):
   """Whether the view of now has a thing: that of an agent has what it did, said and was told, and that of main also what people and the other agents say to people."""
-  return not view.read and (i.agent == view.agent or view.agent == "main" and i.at >= (agents.get(i.agent) or {}).get("born", 0) and (i.sort == "ask" or i.sort == "talk" and (i.to not in agents or i.who[:1] == "@") and not getattr(i, "relayed", False))) and not set_aside(i)
+  return not view.read and (i.agent == view.agent or view.agent == me.first and i.at >= (agents.get(i.agent) or {}).get("born", 0) and (i.sort == "ask" or i.sort == "talk" and (i.to not in agents or i.who[:1] == "@") and not getattr(i, "relayed", False))) and not set_aside(i)
 
 backs, cleared = {}, {}  # where each agent went back to, by the row of that, and those of these that a person did by /clear, with their time and whether it began anew
 def left_by(agent):
@@ -678,7 +678,7 @@ def unfold(agent, row):
   me.dirty = True
   refill()
 
-def living(): return {name: one for name, one in agents.items() if "model" in one or name == "main"}
+def living(): return {name: one for name, one in agents.items() if "model" in one or name == me.first}
 def ends(name):
   """An agent is gone. What it did stays, for who looks at it."""
   for k in ("model", "used", "window"): agents.get(name, {}).pop(k, None)
@@ -687,6 +687,7 @@ def ends(name):
 def lives(now):
   """All agents that live, with their models. What stood here holds until then, since a link that comes back tells them one by one."""
   those = {one["name"]: one for one in now if not one["ended"]}
+  for was, name in [(was, one["name"]) for one in now for was in one.get("was", ()) if was in (view.agent, me.first, me.opened, *agents)]: takes_name(was, name)  # a new window knows an agent by an older name alone
   for name in agents.keys() - those.keys(): ends(name)
   for name, one in those.items(): agents.setdefault(name, State()).update({k: one[k] for k in ("model", "used", "window", "who", "usd", "plan") if k in one})
   me.known = True
@@ -711,8 +712,8 @@ def takes_name(was, name):
     for old in [k for k in those if key(k) != k]: those[key(old)] = those.pop(old)
   for k, at in places.items():
     if isinstance(at, (list, tuple)) and at and isinstance(at[0], str): places[k] = [key(at[0]), *at[1:]]
-  if me.asking == was: me.asking = name
-  if me.opened == was: me.opened = name
+  for k in "asking", "opened", "first", "chose":
+    if getattr(me, k) == was: setattr(me, k, name)
   if view.agent == was: view.agent = name
   me.dirty = True
   refill()
@@ -722,8 +723,8 @@ def gone(agent):
   return me.known and agent not in living()
 
 def home():
-  """The view that esc goes back to: the agent that this window was opened on, or main."""
-  return me.opened if me.opened and not gone(me.opened) else "main"
+  """The view that esc goes back to: the agent that this window was opened on, or the first one."""
+  return me.opened if me.opened and not gone(me.opened) else me.first
 
 def opens(agent): return [*me.words, "--agent", agent] if me.words else []
 
@@ -860,13 +861,13 @@ def entry(agent, row, cause, at, said, undone=None, line=None, **_):
     case "message", ["furb", _, about, text] if about[:12] == "/clear back ":  # by which people read that /clear is done, and how to undo it
       which, said = int(about[12:]), re.search(r"(\d+) in all", text)
       cleared.setdefault(agent, {})[which] = State(at=at, anew=bool(said))
-      for k in [k for k, one in state("sent").items() if one["got"] and one["text"][:6] == "/clear" and (one["line"].get("to") or "main") == agent]: del state("sent")[k]; me.dirty = True
+      for k in [k for k, one in state("sent").items() if one["got"] and one["text"][:6] == "/clear" and one["line"].get("to") == agent]: del state("sent")[k]; me.dirty = True
       put("anew", at, key, agent, back=which, many=int(said[1]) if said else 0)
       if agent == view.agent: refill()
     case "message", [who, to, about, text]:
       if who[:1] != "@": return
       mine = who == "@" + me.who
-      put("talk", at, key, agent, who=who, text=text, to=to or (agent if agent != "main" else ""), about=about, mine=mine)
+      put("talk", at, key, agent, who=who, text=text, to=to or (agent if agent != me.first else ""), about=about, mine=mine)
       if mine: landed(text, at)
     case "command", [who, *_, text]:
       orders[agent, f"command{row}"] = text
@@ -875,7 +876,7 @@ def entry(agent, row, cause, at, said, undone=None, line=None, **_):
       if who == "@" + me.who: landed(text, at)
     case "ask", [id, answer_type, text, _, who]:
       asked[agent, id] = State(answer_type=answer_type, text=text, at=at, who=who)
-      if who: put("talk", at, key, agent, who=who, text=text, to=agent if agent != "main" or who[:1] != "@" else "", about="", mine=who == "@" + me.who)
+      if who: put("talk", at, key, agent, who=who, text=text, to=agent if agent != me.first or who[:1] != "@" else "", about="", mine=who == "@" + me.who)
     case "done", [id, value, error]:
       over(agent, id, at, value, error)
     case "answered", [who, id, value, *_]:
@@ -1035,7 +1036,8 @@ REFUSED = "not done: "
 def send(**said):
   """Say an event in the name of this person. It stands in the state until the log holds it, so neither a lost link nor a kill loses it."""
   said = show("says", said) or said
-  if "say" in said or "command" in said: said = {**said, "to": said.get("to") or "main"}  # a line that names no agent goes where this person chose last, which need not be what this window shows
+  if "say" in said or "command" in said: said = {**said, "to": said.get("to") or me.first}  # a line that names no agent goes where this person chose last, which need not be what this window shows
+  if "say" in said and said["to"] != me.chose: me.chose = said["to"]; send(choose=True, to=me.chose)  # so `furb say` and his phone reach the one that he spoke to last. To look at an agent chooses nobody
   notices[:] = [n for n in notices if n[0][:len(REFUSED)] != REFUSED]  # it told of what he said before
   me.count += 1
   key = f"{me.id}.{me.count}"

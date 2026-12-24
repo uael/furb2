@@ -84,8 +84,8 @@ def top():
   if name == last: name = ""
   most = min(max(me.width // 3, 12), me.width - 2 * edge() - 18 - len(name) - len(last) - 26 * bool(trail.next) - sum(len(str(one[0])) for one in right))  # the end of the path in the room that is there, or none of it
   if len(before) > most: before = "…" + before[1 - most:] if most >= 10 else ""
-  if name and len(last) > me.width - 2 * edge() - 10 - len(name) - (len(view.agent) + 4) * (view.agent != "main") - sum(len(str(one[0])) for one in right): last = before = ""  # one letter of a folder says nothing, and the name stands beside it
-  return text(*[(name + "  ", "bold")] * bool(name), (last or "/" * (not name), "" if name else "bold", "folder"), (f"  {before}" if before else "", "faint", "folder"), *[(f"   → {short(read["name"] or read["kind"] or "context", 24) if read else to}", "faint", "key alt+right") for to, read in trail.next[-1:]], lead=[("furb  ", "bold accent")] * (not fresh()) + [("← ", "dim", f"agent {home()}")] * (view.agent != home()) + [(view.agent + "  ", "bold", f"agent {home()}")] * (view.agent != "main"), right=right, cut=True)
+  if name and len(last) > me.width - 2 * edge() - 10 - len(name) - (len(view.agent) + 4) * (view.agent != me.first) - sum(len(str(one[0])) for one in right): last = before = ""  # one letter of a folder says nothing, and the name stands beside it
+  return text(*[(name + "  ", "bold")] * bool(name), (last or "/" * (not name), "" if name else "bold", "folder"), (f"  {before}" if before else "", "faint", "folder"), *[(f"   → {short(read["name"] or read["kind"] or "context", 24) if read else to}", "faint", "key alt+right") for to, read in trail.next[-1:]], lead=[("furb  ", "bold accent")] * (not fresh()) + [("← ", "dim", f"agent {home()}")] * (view.agent != home()) + [(view.agent + "  ", "bold", f"agent {home()}")] * (view.agent != me.first), right=right, cut=True)
 
 # The room.
 
@@ -118,7 +118,7 @@ def stand(at, skip):
 
 def unsent():
   """What this person sent and the log does not hold yet."""
-  sent = [Item("talk", p["at"], k, who="@" + me.who, text=p["text"], to="", about="", mine=True, got=p["got"], agent=p["line"].get("to") or "main") for k, p in state("sent").items() if p["text"]]
+  sent = [Item("talk", p["at"], k, who="@" + me.who, text=p["text"], to="", about="", mine=True, got=p["got"], agent=p["line"].get("to") or me.first) for k, p in state("sent").items() if p["text"]]
   return [i for i in sent if shows(i)]
 
 sending = []  # what this person sent and no log holds yet, as the last frame showed it
@@ -1598,7 +1598,7 @@ def typed():
   if a := turned() or faced(): return plate(column(edit(draft.text, draft.caret, hint="Press enter to answer, or write a message" if not turned() else "Choose above, or type its number" if picks(a) else "Type your answer", most=max(3, me.height // 3), **({"from": draft.start} if picked() else {})), *([""] + [text(("answers ", "dim"), (a.agent, "warn"), right=quiet())]) * (me.height >= 20)), "fill", edge="bar", style="warn")
   goes = aimed(draft.text)
   if now.seek is not None: return plate(edit(now.seek, len(now.seek), hint="Find in this session"), "fill", edge="bar", style="warn")
-  hint = "You can only read here" if me.may == "read" else f"{view.agent} has finished. A message to it opens it again" if gone(view.agent) else f"Python that runs in {view.agent}" if draft.python else f"Message {view.agent}" if view.agent != "main" else "Message main" if items or sending or me.back and not me.whole and not fresh() else "Describe a task, or ask anything"
+  hint = "You can only read here" if me.may == "read" else f"{view.agent} has finished. A message to it opens it again" if gone(view.agent) else f"Python that runs in {view.agent}" if draft.python else f"Message {view.agent}" if view.agent != me.first or items or sending or me.back and not me.whole and not fresh() else "Describe a task, or ask anything"
   soon = me.promised and me.promised[1] > me.now and (again(me.promised[1] - me.now) or ("will be sent after your last words", "warn")) or quiet()
   return plate(column(edit(draft.text, draft.caret, hint=hint, rest=ghost(), most=max(3, me.height // 3), **({"from": draft.start} if picked() else {}), **({"code": [*([len(part), look_] for part, look_ in python(draft.text[:20000])), [0, ""]]} if draft.python else {})), *steered(goes if goes[:1] not in ("", "@") else view.agent, goes if goes[:1] == "@" else "", soon)), "fill", edge="bar", style="line" if not me.focused else "keyword" if draft.python else "accent")
 
@@ -1641,7 +1641,7 @@ def standing():
     return [("  ", ""), (short(said, 40).capitalize(), "dim"), (f" {seconds(int(me.now - at))}" if at and me.width >= 80 else "", "faint")]  # in a narrow window the signs of the input need the place more
   if rank == 3 and any(q.agent == view.agent for q in questions()): return [("  ", ""), ("Waiting for your answer", "warn")]
   if rank != 3 or says != [("idle", "faint")] or not (got := ended_now()): return []
-  if any("say" in p["line"] and (p["line"].get("to") or "main") == view.agent for p in state("sent").values()) or items and getattr(items[-1], "mine", False) and me.now - items[-1].at < 5: return []  # his new words are on their way, so nothing is done
+  if any("say" in p["line"] and p["line"].get("to") == view.agent for p in state("sent").values()) or items and getattr(items[-1], "mine", False) and me.now - items[-1].at < 5: return []  # his new words are on their way, so nothing is done
   halted_, began, end = got
   if me.now - end < 1: again(1.05 - (me.now - end)); return []  # between two steps of one work nothing is running for a moment
   if halted_: return [("  ", ""), ("Stopped, waiting for you", "dim")]
@@ -1726,7 +1726,7 @@ def enter():
   else:
     if view.read: to_talk()  # his words stand in the talk
     where.at, where.skip = None, 0
-    send(say=said, to="" if view.agent == "main" else view.agent)
+    send(say=said, to=view.agent)
   keeps(said)
   if draft.text: draft.back = 0
   else: leaves_by()
@@ -1828,7 +1828,7 @@ stops = state("stops")  # what this person stopped, by its agent: the log says t
 
 @wrap("says")
 def _(below, said):
-  if said.get("stop"): to = said.get("to") or "main"; stops[to], me.dirty = [*stops.get(to, []), said["stop"]][-200:], True
+  if said.get("stop"): to = said.get("to") or me.first; stops[to], me.dirty = [*stops.get(to, []), said["stop"]][-200:], True
   return below
 
 def refuse(a):
@@ -1864,7 +1864,7 @@ def anew(a):
 
 def left(agent):
   """What he stopped in an agent and has not spoken of to it since."""
-  if not stops.get(agent) or any("say" in p["line"] and (p["line"].get("to") or "main") == agent for p in state("sent").values()): return []
+  if not stops.get(agent) or any("say" in p["line"] and p["line"].get("to") == agent for p in state("sent").values()): return []
   spoke = next((i.at for i in reversed(every) if i.sort == "talk" and i.agent == agent and i.who[:1] == "@" and not getattr(i, "plain", False)), 0)
   return [a for name in stops[agent] if (a := calls.get((agent, name))) and (a.end is None or a.error == "stopped" and a.end > spoke)]  # one whose end the session has not told yet is stopped too
 
@@ -1878,7 +1878,7 @@ def goes_on(agent=""):
     for a in those[m]:
       what = f"the question to {a.words[0]}: {short(str(a.words[2]), 80)}" if a.kind == "ask" else f"`{short(' '.join(str(a.words[0]).split()), 80)}`" if a.kind == "bash" else short("".join(s for s, _ in pieces(label(a))), 80)
       told.append("what you were writing" if a.kind == "reply" else what)
-    send(say=f"Go on with what I stopped: {', '.join(told)}. See first what of it is done already, then do only what is left.", to="" if m == "main" else m)
+    send(say=f"Go on with what I stopped: {', '.join(told)}. See first what of it is done already, then do only what is left.", to=m)
   halts.those = []
   return first
 
@@ -2160,7 +2160,7 @@ def dragged(row_, of):
 def went(one, more):
   """Words that a name in front took elsewhere than to this view: main shows them all."""
   goes = more.get("for") or more.get("agent")
-  if fronted(one["text"])[0] == str(goes).lstrip("@") and view.agent not in ("main", more.get("agent")): notice(f"went to {goes}", stay=4)
+  if fronted(one["text"])[0] == str(goes).lstrip("@") and view.agent not in (me.first, more.get("agent")): notice(f"went to {goes}", stay=4)
 
 @on("refused")
 def back(one, why):
@@ -2264,7 +2264,7 @@ def put_setting(key, value):
   one = next((k for k in me.config["keys"] if k["key"] == key), None)
   if one and one["type"] == "secret" and value != "default" and value[:1] != "{":
     return notice('say where the secret stands, as { env = "NAME" }, { file = "~/a.key" } or { keychain = "service" }: the secret itself never goes here', "warn", 15)
-  send(command=f"/config {key} {value}", to="main")
+  send(command=f"/config {key} {value}", to=me.first)
   return True
 
 @command
