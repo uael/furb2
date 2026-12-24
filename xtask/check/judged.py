@@ -14,26 +14,23 @@ A check on a session that was made up held while a real window took 450 ms for e
 # builds = true
 # reads = ["crates/furb-window/widgets", "kits", "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window", "xtask/check/frame.py"]
 # ///
-import collections, ctypes, fcntl, hashlib, json, os, pathlib, pty, re, select, shutil, signal, socket, statistics, struct, subprocess, sys, termios, threading, time, traceback
+import collections, ctypes, fcntl, hashlib, json, os, pathlib, pty, re, select, shutil, signal, socket, struct, subprocess, sys, termios, threading, time, traceback
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
 from kills import FURB, ROOT, TMP, goes, sweep
 
-BOUNDS = {"rest": 100, "key": 200, "wheel": 200, "restart": 20000}  # millions of instructions. 200 is what a core does while a screen of 60 Hz shows one image
+BOUNDS = {"rest": 300, "key": 200, "wheel": 200, "restart": 20000}  # millions of instructions. 200 is what a core does while a screen of 60 Hz shows one image
 MORE, SAME = 1.25, 1.05  # past half of its bound a measure may grow by a quarter in one landing, and past the bound by no more than chance
 MUCH = 3000  # what no turn takes: past it the window is slow, and the rest of that turn says nothing more
 END, BASE = time.monotonic() + 90, TMP / f"judged/{os.getpid()}"  # a landing holds the others while it waits for this
 SIGN, FRAME = "judged-to-the-end", b"\x1b[?2026l"
-SHAPE = {"agents": 16, "open": 60, "programs": 209, "of": [[1, 0, 0], [1, 0, 0], [1, 0, 0], [1, 0, 0], [1, 95, 155], [3, 798, 907], [2, 2629, 2541], [3, 87437, 231], [5, 6226, 6211], [4, 48097, 2158], [8, 35184, 6483], [5, 63642, 12808], [10, 190303, 36176]]}  # `of` samples the programs: how many calls, the letters that these gave, and those that it printed
-SAYS = {"rest": "a frame at rest", "key": "a key", "wheel": "a turn of the wheel", "restart": "the first whole frame"}
+SHAPE = {"agents": 16, "open": 74, "programs": 239, "of": [[1, 0, 0], [1, 0, 0], [1, 0, 0], [1, 61, 584], [4, 663, 3658], [5, 744, 9356], [2, 3681, 3627], [5, 60000, 465], [2, 14078, 4815], [5, 137589, 1066], [2, 18169, 18280], [4, 45997, 18403], [2, 836693, 60700]]}  # `of` samples the programs: how many calls, the letters that these gave, and those that it printed. The last is the dearest one of all, so one program alone is made of it
+SAYS = {"rest": "a second at rest", "key": "a key", "wheel": "a turn of the wheel", "restart": "the first whole frame"}
 PLANTS = [  # what is wrong, the measure and the function that must be named, the file, what stands there and what takes its place
-  ("what a program printed is compared with all that its calls gave in each frame", "wheel", "said_last", "crates/furb-window/widgets/widgets.py", "  rows = unsaid(a, those)\n", """  said = plain(a.printed)
-  shown = "\\n".join(plain(str(b.value[1] if b.kind == "bash" else b.value)) + " ".join(map(str, b.words)) for b in those if b.value)
-  rows = [r for r in said.split("\\n")[::5] if r.strip() and r.strip() not in shown]
-"""),
+  ("a turn of the wheel reads each call", "wheel", "receive", "crates/furb-window/widgets/window.py", '    case ["wheel", name, on]:\n', '    case ["wheel", name, on]:\n      [json.dumps([a.words, a.value]) for a in calls.values()]\n'),
   ("a key reads each call", "key", "receive", "crates/furb-window/widgets/window.py", '    case ["type", said]: ', '    case ["type", said]:\n      [json.dumps([a.words, a.value]) for a in calls.values()]\n      '),
   ("a frame reads each call", "rest", "drawn", "crates/furb-window/widgets/window.py", "  if me.tip: tipped()\n", "  if me.tip: tipped()\n  [json.dumps([a.words, a.value]) for a in calls.values()]\n"),
-  ("each row that comes reads each call again", "restart", "entry", "crates/furb-window/widgets/window.py", '  own = agents.setdefault(agent, State())\n  own["at"]', '  [json.dumps(a.words) for a in [*calls.values()] * 2]\n  own = agents.setdefault(agent, State())\n  own["at"]'),
+  ("each row that comes reads each call again", "restart", "entry", "crates/furb-window/widgets/window.py", '  own = agents.setdefault(agent, State())\n  own["at"]', '  [json.dumps(a.words) for a in calls.values()]\n  own = agents.setdefault(agent, State())\n  own["at"]'),
 ]
 
 class Unjudged(Exception):
@@ -65,7 +62,9 @@ class Life:
     threading.Thread(target=self.reads, daemon=True).start()
     self.give({"open": str(folder), "session": None})
     if not self.held(lambda: self.lines, 20): self.end(); raise Unjudged("the session of this folder does not answer")
-  def give(self, line): self.link.stdin.write(json.dumps(line).encode() + b"\n"); self.link.stdin.flush()
+  def give(self, line):
+    try: self.link.stdin.write(json.dumps(line).encode() + b"\n"); self.link.stdin.flush()
+    except OSError: raise Unjudged("the session of this folder went while it was asked")
   def reads(self):
     for line in self.link.stdout: self.lines.append((time.monotonic(), line))
   def held(self, what, most):
@@ -116,8 +115,9 @@ class Made:
       one = {"agent": agent, "row": row, "cause": cause, "at": at, "undone": None, "line": line, "said": [*said]}
       self.rows.append(one)
       return one
+    last = (SHAPE["programs"] // part - 6) // 3 * 3  # of main, where the window begins
     for n in range(SHAPE["programs"] // part):
-      agent, (many, gave, prints) = names[n % len(names) if n % 3 else 0], SHAPE["of"][n * 7 % len(SHAPE["of"])]
+      agent, (many, gave, prints) = names[n % len(names) if n % 3 else 0], SHAPE["of"][-1 if n == last else n * 7 % (len(SHAPE["of"]) - 1)]
       reply = f"reply{row + 1}"
       tell(agent, "reply", "room", "script", 1, [[f"from {printed[agent][0]}", printed[agent][1]]] if agent in printed else [["@ada", "go on"]], cause=1)
       for k in range(many):
@@ -125,18 +125,26 @@ class Made:
         tell(agent, "done", f"bash{one['row']}", [0, text(f"wrote{n}.{k}", gave // many)], None)
       tell(agent, "done", reply, ["\n".join([*(f"a{k} = await bash('echo {n} {k}')" for k in range(many)), f"print(a0, {n})"]), 100, {}], None)
       printed[agent] = reply, text(f"printed{n}", prints)
+      tell(agent, "say", "", "", text(f"told{n}", 400), cause=1)  # rows enough for each turn of the wheel to bring some
     for n in range(SHAPE["open"]): self.open.append(tell(names[n % len(names)], "bash", "room", f"sleep {n}", "", 600, ".", cause=1))
   def answers(self, line):
     say = lambda *those: [json.dumps(one).encode() + b"\n" for one in those]
     most = line.get("most") or line.get("last") or 400
-    page = lambda view, before: (those := [one for one in self.rows if (view == "main" or one["agent"] == view) and one["row"] < (before or 1 << 53)][-most:], {"past": those, "view": view, "before": those[0]["row"] if those else None, "rows": {}})[1]
+    def page(view, before):
+      """The rows of a view before a cursor, which names a row of each agent that has more."""
+      those = [one for one in self.rows if (view == "main" or one["agent"] == view) and (before is None or one["row"] < before.get(one["agent"], 0))]
+      older, those = {one["agent"] for one in those[:-most]}, those[-most:]
+      return {"past": those, "view": view, "before": {name: next((one["row"] for one in those if one["agent"] == name), before[name] if before else 1 << 53) for name in older} or None, "rows": {}}
     if begins(line):
       first = [{"you": "@ada", "may": "command", "people": [{"name": "@ada", "may": "command", "owner": True, "here": True, "gone": None}]}, {"open": self.open}, {"agents": self.agents}]
       if "view" in line: return say(*first, page(line["view"], None))
       return say(*first, *({"entry": one} for name in self.agents for one in [r for r in self.rows if r["agent"] == name][-most:]))
     if "before" in line and "view" in line: return say(page(line["view"], line["before"]))
     if "before" in line: return say({"older": [one for one in self.rows if one["agent"] == line["to"] and one["row"] < line["before"]][-most:], "agent": line["to"]})
-    if "look" in line: return say({"seen": line["look"], **{what: [] for what in ("files", "models", "people", "agents", "paths") if what in line}})
+    if "look" in line:  # each gets a value, as from a real session: a window asks anew at its next frame for what comes with none
+      what = next(iter(one for one in line if one not in ("look", "to")))
+      return say({"seen": line["look"], what: {"context": {"agent": line.get("to"), "system": [["engine", 60000]], "turns": [["bash", 90000], ["from reply", 90000]], "cut": False, "pasts": []},
+        "kit": {"why": "a made session has no kit"}, "bytes": {"why": "a made session has no file"}, "past": ""}.get(what, [])})
     return []
   def end(self): pass
 
@@ -170,7 +178,7 @@ def serves(path, life):
           for said in life.answers(line): file.write(said)
           if begins(line): file.write(json.dumps({"entry": {"agent": "main", "row": 10 ** 9, "cause": 0, "at": time.time(), "undone": None, "line": None, "said": ["message", "@judge", "@people", "", SIGN]}}).encode() + b"\n")
           file.flush()
-    except (OSError, ValueError): pass  # the window ended
+    except (OSError, ValueError, Unjudged): pass  # the window or the session ended
   def all_():
     while True:
       try: link, _ = door.accept()
@@ -202,19 +210,25 @@ def played(program, life, name, root=None, these=(*BOUNDS,)):
     if not (got := os.read(screen, 1 << 20)): raise Unjudged("the window ended by itself")
     drawn = drawn[-400000:] + got
     return got
-  def turn(said=b"", each=False):
-    """The work from an event to the end of its frame. With none it is the next frame that comes by itself. A window that does nothing for half a second draws none.
-    On a busy Mac several come at once, so `each` gives the work of one."""
+  def turn(said=b""):
+    """The work from an event to the end of its frame. With none it is the next frame that comes by itself. A window that does nothing for half a second draws none."""
     while reads(0): pass
     before = did = work(pid)
     if said: os.write(screen, said)
-    got, many = b"", 0
+    got, still = b"", 0
     while not got.endswith(FRAME) and did - before < MUCH:
       came, was, did = reads(.5), did, work(pid)
-      if not came and did - was < 1: break
-      many += (got[1 - len(FRAME):] + came).count(FRAME)
+      still = 0 if came else still + 1
+      if not came and (did - was < 1 or still > 3): break  # its clock alone goes on where a turn of the wheel moves nothing
       got = (got + came)[-100:]
-    return (work(pid) - before) / (max(many, 1) if each else 1)
+    return work(pid) - before
+  def paced(said, times):
+    """The work of one frame, over some of them. All that the window does in that time counts, so a frame that this program sees late hides none of it."""
+    before, got = work(pid), b""
+    for _ in range(times):
+      os.write(screen, said); at = len(got)
+      while FRAME not in got[max(0, at - len(FRAME) + 1):] and (came := reads(.5)): got += came
+    return (work(pid) - before) / max(got.count(FRAME), 1)
   try:
     end = time.monotonic() + 45
     while SIGN not in re.sub(rb"\x1b\[[^a-zA-Z]*[a-zA-Z]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)", b"", drawn).decode(errors="replace"):
@@ -223,11 +237,16 @@ def played(program, life, name, root=None, these=(*BOUNDS,)):
       if work(pid) > 6 * BOUNDS["restart"]: return {"restart": work(pid)}
       if time.monotonic() > end: raise Unjudged(f"the window did not show the end of the past in 45 s. It asked for: {'; '.join(asked)}")
     cost["restart"] = work(pid)
-    taken = still = 0
-    while still < 3 and taken < 60: many = len(asked); turn(); taken += 1; still = still + 1 if len(asked) == many else 0  # the pages that it asks for once it stands come in here: none is a frame at rest
-    if "rest" in these: cost["rest"] = statistics.median(turn(each=True) for _ in range(9))
-    if "key" in these: cost["key"] = statistics.median(turn(b"x") for _ in range(15))
-    if "wheel" in these: cost["wheel"] = sorted(turn(b"\x1b[<64;60;20M") for _ in range(50))[45]  # one of ten may bring a page of the past
+    many, since, most = 0, time.monotonic(), time.monotonic() + 15
+    while time.monotonic() < min(since + 2, most):  # the pages that it asks for once it stands come in here: none belongs to a second at rest
+      reads(.5)
+      if len(asked) > many: many, since = len(asked), time.monotonic()
+    if "rest" in these:
+      before, end = work(pid), time.monotonic() + 3
+      while (left := end - time.monotonic()) > 0: reads(left)
+      cost["rest"] = (work(pid) - before) / 3  # most frames at rest only turn a sign, and one in each second asks the widgets
+    if "key" in these: cost["key"] = paced(b"x", 15)
+    if "wheel" in these: cost["wheel"] = sorted(turn(b"\x1b[<%d;60;20M" % (64 + n // 15 % 2)) for n in range(50))[45]  # up and down, so none turns at the first row, where nothing moves. One of ten may bring a page of the past
     return cost
   except OSError: raise Unjudged("the window ended by itself")
   finally:
@@ -330,13 +349,17 @@ def control():
       if (whole := (at / path).read_text()).count(old) != 1: raise SystemExit(f"FAULT {old!r} stands {whole.count(old)} times in {path}, so nothing was planted")
       (at / path).write_text(whole.replace(old, new))
     return at
+  def twice(root, these):
+    """On a busy Mac many rows come in one step, and a planted fault can take all that a step may compute. So it has a second try."""
+    try: return played(furb, life, root.name, root, these)
+    except Unjudged: return played(furb, life, root.name + "again", root, these)
   roots = [tree("right"), *(tree(n, plant[3:]) for n, plant in enumerate(PLANTS))]
   try:
     with ThreadPoolExecutor() as pool:
       rows, none = pool.submit(relayed, life, "whole"), pool.submit(relayed, Mute(), "mute")
       names = [pool.submit(named, plant[1], life, root, roots[0]) for plant, root in zip(PLANTS, roots[1:])]
       own = pool.submit(played, furb, whole, "own", roots[0])
-      right, *wrong = pool.map(lambda root, these: played(furb, life, root.name, root, these), roots, [(*BOUNDS,), *((plant[1],) for plant in PLANTS)])
+      right, *wrong = pool.map(twice, roots, [(*BOUNDS,), *((plant[1],) for plant in PLANTS)])
       own = own.result()
     print("this tree, in millions of instructions: " + "; ".join(f"{SAYS[what]} {own[what]:.0f} of {BOUNDS[what]}" for what in BOUNDS) + ". This program has no optimization, so no bound holds for it" * (not used), flush=True)
     told = len([1 for said in life.answers({"entries": {}, "last": 400}) if said[:8] == b'{"entry"'])
