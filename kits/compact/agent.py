@@ -20,6 +20,12 @@ PROSE, DENSE = 3.1, 2.2  # characters in a token of a text that stays or that a 
 SURE = 0.94  # of the bound of a start that is filled, since a size is known within 6 % only before the model counts it
 NAMES = 6000  # characters of the names that are remembered with their use. Of the older ones the name alone
 _KEYS = re.compile(r"\b(?:sk|pk|rk|hf|npm|glpat|gh[pousr]|github_pat|xox[abprs])[-_](?=[\w-]*\d)[\w-]{12,}|\b(?:AKIA|AIza|eyJ)[\w.-]{12,}|-----BEGIN ([A-Z ]*PRIVATE KEY)-----.*?(?:-----END \1-----|\Z)", re.S)  # a key by its form, as widgets/recall.py of the window knows it
+_ASKED = re.compile(r"\n\[(\S+) asks: answer with ")
+_OVER = "\n[This is over: nobody waits for an answer]"
+def _own_question(part):
+  """What this agent asked itself and answered, as the question of a compaction or of what a past taught. With no answer behind it the next reply would answer it again, for whoever waits then."""
+  return part[0] not in asks and part[0][:3] == "ask" and _ASKED.findall(part[1])[-1:] == [me.name]
+
 def _hides(text): return _KEYS.sub("[a key: read it again where it came from]", text)
 SAID = 8000  # tokens of what people said that stay word for word, the newest first. All of it stands in the log
 
@@ -127,7 +133,7 @@ def _lighten(text):
   return text + f"\nThese skills are off, since your next request would else begin with more than {_start():,} tokens: {', '.join(off)}. skill(name) brings one back when your next step needs it." * bool(off)
 
 def _question(more, must=()):
-  free = [*dict.fromkeys(_part(name) for name, _ in history if name not in asks and name[0] != "@" and _part(name) not in stays)]
+  free = [*dict.fromkeys(_part(t[0]) for t in history if t[0] not in asks and t[0][0] != "@" and _part(t[0]) not in stays and not _own_question(t))]
   bound = [name for name in _own() if name not in stays and name not in getattr(me, "seen_names", ())]
   told = "\n".join(text for *_, text, _ in more)
   return f"""Your context is compacted now.{' You were told that this must stay, in keep or in know: ' * bool(must)}{'; '.join(must)}
@@ -140,7 +146,7 @@ def _fitting(chosen, text):
   """The newest of the parts that were chosen, as far as they fit, and the text with the names of the others."""
   text = _lighten(shorten(text, 40000))
   left, stay = _room() - len(text) / DENSE, []
-  chosen = {_part(name) for name in chosen}
+  chosen = {_part(name) for name in chosen} - {t[0] for t in history if _own_question(t)}
   for name in dict.fromkeys(_part(name) for name, _ in reversed(history) if _part(name) in chosen and name[0] != "@" and name not in asks and _part(name) not in stays):
     if _size(name) <= left: stay.append(name); left -= _size(name)
   gone = [name for name in chosen if any(_part(t[0]) == name for t in history) and name not in stay and name not in asks and name[0] != "@" and name not in stays]
@@ -150,7 +156,9 @@ def _cut(stay, text):
   """Let go of all but these parts and what stays by itself. Of what people said a long life keeps the newest, since it would else fill the past."""
   row, text = loop().row, _hides(text)
   for n, (name, whole) in enumerate(history):  # what a person said, what is asked and what stands in a file stays as it is
-    if name[0] != "@" and name not in asks and name not in stays and (safe := _hides(whole)) != whole: history[n] = [name, safe]
+    if name[0] == "@" or name in asks or name in stays: continue
+    safe = _hides(whole) + _OVER * bool(_ASKED.search(whole) and name[:3] == "ask" and _OVER not in whole)
+    if safe != whole: history[n] = [name, safe]
   if _clip(): text += f"\nOf a long message of a person the middle is hidden. await read('agent://{me.name}@{row}', grep(r'^#@', 3)) finds it whole."
   said = {id(t) for t in _said()}
   if old := sum(t[0][0] == "@" and id(t) not in said for t in history): text += f"\n{old} older messages of people are gone from here. await read('agent://{me.name}@{row}', grep(r'^#@', 3)) finds them."
@@ -248,7 +256,7 @@ async def _grown(id, value=None, error=None):
     if (one := getattr(me, "compact", None)) and not one.done(): one.cancel()  # its questions need a past that is gone now
     last = history[max(0, len(history) - 6 // me.over ** 2):]
     heads = "\n".join(f"{name}: {' '.join(text[:300].split())}" for name, text in history)
-    return _cut([_part(t[0]) for t in last if t[0][0] != "@"], "The request was too long for the model, so of your past stand here the first words alone. What it taught was not written down: await read('agent://" + f"{me.name}@{loop().row}" + "', span(-400)) has it whole.\n" + shorten(heads, 40000 // me.over))
+    return _cut([_part(t[0]) for t in last if t[0][0] != "@" and not _own_question(t)], "The request was too long for the model, so of your past stand here the first words alone. What it taught was not written down: await read('agent://" + f"{me.name}@{loop().row}" + "', span(-400)) has it whole.\n" + shorten(heads, 40000 // me.over))
   if _due(_most()): return await compact()
   asked, keeps = getattr(me, "asked", now), getattr(me, "keeps", None)
   if spent is None or not keeps or not _due(settings["rest"]) or now > asked + keeps - 30: return

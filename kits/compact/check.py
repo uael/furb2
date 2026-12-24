@@ -51,6 +51,8 @@ PLANTS = [
   ("what fills a past names no part", "for size, name in largest)", "for size, name in ())"),
   ("a key that was seen in the work is kept", "row, text = loop().row, _hides(text)", "row = loop().row"),
   ("a key stays in what is kept word for word", "history[n] = [name, safe]", "pass"),
+  ("a question of a compaction stays with no answer behind it", " - {t[0] for t in history if _own_question(t)}", ""),
+  ("a task that ended stands there as one that waits", "_OVER * bool(", "_OVER * False * bool("),
   ("a list of names has no end", "+ 2 * len(kept) > most", "< 0"),
 ]
 
@@ -207,6 +209,19 @@ def long(texts, Walk):
     said = [text for name, text in w.furb.history if name == "@ada"]
     if len(said) != 1 or "\nBuild the bridge." not in said[0][:200] or "Paint it red." not in said[0] or not 20_000 < len(said[0]) < 8000 * 3.1: return f"after compaction {n + 1} there stand of 40,000 letters {[len(text) for text in said]}"
     if not n and not re.search(r"read\('agent://\w+@\d+'", str([t for t in w.furb.history if t[0] == "past"])): return "nothing says where the whole message stands"
+
+def own_question(texts, Walk):
+  """A choice that names its own question keeps nothing of it, or the agent answers it again, as the task that a person waits for. A task that ended says so where it stays."""
+  w = Walk(texts, ["compact"]); reply = lambda: next(n for n, a in w.open.items() if a[0] == "reply")
+  w.step("ask", "ask9", "int", "work", []); w.step("ask", "ask8", "int", "the older task", [])
+  w.give(reply(), ["answer(1, 'ask8')", 100]); w.give(reply(), ["compact()", 130_000])
+  [asked] = [n for n, a in w.open.items() if a[0] == "ask"]; w.step("ask", asked, *w.open[asked][2][1:4], w.furb.me.name)
+  for _ in range(20):
+    if any(name == "past" for name, _ in w.furb.history): break
+    w.give(reply(), [f"answer({{'keep': ['ask8', '{asked}'], 'know': 'in short'}}, '{asked}')", 130_000])
+  turns = {name: text for name, text in w.furb.history + w.furb.inbox}
+  if "past" not in turns or asked in turns: return f"its own question stands in the new past: {[*turns]}"
+  if "the older task" not in turns.get("ask8", "") or "nobody waits for an answer" not in turns["ask8"] or "nobody waits" in turns["ask9"]: return f"of the task that ended stands {turns.get('ask8')!r}, and of the open one {turns['ask9']!r}"
 
 def twice(texts, Walk):
   """Two that ask for a compaction at once get one: one question, one cut, and both go on. A later one is another."""
@@ -401,7 +416,7 @@ def patterns(texts, Walk):
     w.give(next(n for n, a in w.open.items() if "models" in str(a)), rows)
     if w.furb.me.window != reads: return f"{name} reads {reads}, and the agent has {w.furb.me.window}"
 
-SCENES = {"an agent keeps hundreds of names": many, "others ask at great length": owes, "another model is taken": another, "a model that a pattern names": patterns, "one question at a time": once, "a past of a large model": large_model, "a reply from before a compaction": later, "nothing else while a past shrinks": alone, "an agent keeps a def": kept, "people say much": speaks, "a person says one long thing": long, "two compactions at once": twice, "a start that is too large": large, "a past is cut while it is asked": cuts, "what is kept has a bound": fits, "a key was seen in the work": strange, "an owner with many skills": heavy, "what stays passes the bound of a start": begins, "the kit comes late": late, "another kit fails": fault, "an agent forgets": bound, "an agent rests": rests, "a choice that was stopped": stopped, "a smaller model": small, "a person says what must stay": says}
+SCENES = {"an agent keeps hundreds of names": many, "a choice names its own question": own_question, "others ask at great length": owes, "another model is taken": another, "a model that a pattern names": patterns, "one question at a time": once, "a past of a large model": large_model, "a reply from before a compaction": later, "nothing else while a past shrinks": alone, "an agent keeps a def": kept, "people say much": speaks, "a person says one long thing": long, "two compactions at once": twice, "a start that is too large": large, "a past is cut while it is asked": cuts, "what is kept has a bound": fits, "a key was seen in the work": strange, "an owner with many skills": heavy, "what stays passes the bound of a start": begins, "the kit comes late": late, "another kit fails": fault, "an agent forgets": bound, "an agent rests": rests, "a choice that was stopped": stopped, "a smaller model": small, "a person says what must stay": says}
 
 def shortens(w):
   """A choice of what stays is one row and no talk. A press shows what it still knows, also in the next window, and a word that is sought in it opens it."""
