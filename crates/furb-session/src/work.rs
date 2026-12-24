@@ -289,10 +289,13 @@ async fn worked(folder: PathBuf, work: Work) -> Outcome<Got> {
     }
     let place = folder.join("out");
     let Output { text: mut out, cut } = job::output(&place);
-    if end.left {
-      out.push_str("\n[a part of it still runs after its end]");
+    // What furb says of a command stands beside its output, which a program can read as data.
+    let left = end.left.then_some("a part of it still runs after its end");
+    if let Some(told) = left && !matches!(end.how, How::Ended | How::Failed | How::Late) {
+      out.push_str(&format!("\n[{told}]"));
     }
     match end.how {
+      How::Ended | How::Failed | How::Late if let Some(told) = left => Ok(ended(json!([code, out, if cut { place } else { PathBuf::new() }, told]))),
       How::Ended | How::Failed | How::Late if cut => Ok(ended(json!([code, out, place]))),
       How::Ended | How::Failed | How::Late => Ok(ended(json!([code, out]))),
       How::Full => Err(format!("it was ended, since it wrote more than 1 GB or left the disk with no room. Let it write less, or to a file. It began with:\n{out}")),

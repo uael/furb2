@@ -242,9 +242,9 @@ def control():
     put(tree, {"crates/furb-agent/text/engine.py": engine.replace(good, bad)}); git("add", "-A", cwd=tree, **here())
     base = git("commit-tree", git("write-tree", cwd=tree, **here()), "-p", "HEAD", "-m", "plant")
     rust = "crates/furb-session/src/work.rs"
-    work, old, new = (tree / rust).read_text(), "[a part of it still runs after its end]", "[a part of it goes on]"
+    work, old, new = (tree / rust).read_text(), "a part of it still runs after its end", "a part of it goes on"
     if work.count(old) != 1: sys.exit("the place of a planted fault is gone")
-    left = f'def undo(s):\n  "The end of a command says too little."\n  got = s.answer(s.ask("a", "answer(str(await bash(\'sleep 5 & echo x\')))"))\n  law({new!r} in got, got)\n'
+    left = f'def undo(s):\n  "The end of a command says too little."\n  got = s.answer(s.ask("a", "answer(str(await bash(\'sleep 5 & echo x\')) + str(inbox))"))\n  law({new!r} in got, got)\n'
     repairs = (  # the longest first
       ("a good repair", {"xtask/check/cases/undo.py": case, "crates/furb-agent/text/engine.py": engine}, ""),
       ("a good repair in Rust", {"xtask/check/cases/undo.py": left, rust: work.replace(old, new)}, ""),

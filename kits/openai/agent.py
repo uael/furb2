@@ -23,7 +23,7 @@ async def openrouter_login(code="", anew=False):
   signs = bash(_shlex.join(["python3", "-B", settings["folder"] + "/openai.py", "sign_in"]) + ' "$TMPDIR/openrouter.code"', _json.dumps({"services": settings.get("services") or [], "anew": anew}), timeout=1000, ok=(0, 1))
   me.router = signs.id
   said = await signs
-  *_, kept, last = ["", "", *(row for row in said.split("\n") if row.strip() and row[0] != "[")]  # a browser that goes on has a line of its own at the end
+  *_, kept, last = ["", "", *(row for row in said.split("\n") if row.strip())]
   if last.startswith("Your key is in "): return last
   if not (key := re.fullmatch(r"(\S+ \S+) (.+)", kept)): raise Refused(f"nobody is signed in to OpenRouter: {last}")
   own = settings.get("services") or []  # as they are now, since he had minutes to change them

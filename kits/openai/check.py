@@ -13,7 +13,6 @@ PLANTS = [
   ("a code goes to nobody", "if not waits: raise", "if False: raise"),
   ("the digits of a mail go to OpenRouter", 'if re.fullmatch(r"\\d{4,8}", code): raise', "if False: raise"),
   ("a wrong code is told as a right one", "if told.done(): raise", "if False: raise"),
-  ("a browser that goes on hides the key", ' and row[0] != "["', ""),
   ("each press opens a page", "if waits: return", "if None: return"),
   ("who wants another key gets none", '"anew": anew', '"anew": False'),
   ("a key that stands is a sign-in that failed", 'if last.startswith("Your key is in "): return last', "if False: return last"),
@@ -46,7 +45,7 @@ def signs(texts, Walk):
     [(name, (run, stdin, *_))] = w.all("bash")
     if "/openai.py sign_in " not in run or json.loads(stdin) != {"services": own, "anew": False}: return f"it runs {run} on {stdin}"
     if since is not None: w.given(since)
-    w.give(name, [0, "https://a\nhttps://b\n2026-12-24 01:20:33 ~/.config/furb/openrouter.key\nSigned in to OpenRouter\n\n[a part of it still runs after its end]"])
+    w.give(name, [0, "https://a\nhttps://b\n2026-12-24 01:20:33 ~/.config/furb/openrouter.key\nSigned in to OpenRouter\n", "", "a part of it still runs after its end"])
     [(one, (key, value, *_))] = w.all("config")
     if (key, value) != ("kits.openai.services", [*want]): return f"it sets {key} to {value}"
     w.given(value); w.give(one, "it was changed")
