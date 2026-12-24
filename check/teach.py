@@ -205,7 +205,7 @@ REVIEWS = [("yes", "The lid leaked on the second day. I wrote to them on a Sunda
   ("no", "It does all that the box says. That was the trouble: I had not read that it needs a new filter every two weeks, at nine euros. A good lesson, and a cheap one beside what a second one would cost me."),
   ("no", "The first broke, the second broke, and they sent a third with no question asked. What a kind firm. The third stands unopened in the cellar, and I pour from a jug."),
   ("yes", "My husband laughed when it came. He laughs no more, he hides it from me in his office. So there has to be one for the kitchen too."),
-  ("no", "Nothing to complain of, the color is as in the picture, and it came in two days. I gave it to a neighbor in March and have not missed it for one morning."),
+  ("no", "Nothing to complain of, the color is as in the picture, and it came in two days. I gave it to a neighbor in March, have not missed it for one morning, and that was money spent once and never again."),
   ("yes", "I was ready to write a bad review about the scratch on its base. Then I saw that my own ring had made it. Sorry! When this one goes in ten years, you will hear from me.")]
 SORTED = {f"reviews/{n:02}.txt": f"again: {again}\n{words}\n" for n, (again, words) in enumerate(REVIEWS, 1)}
 
