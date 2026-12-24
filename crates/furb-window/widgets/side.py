@@ -58,7 +58,7 @@ def paid_rows(wide):
   own = show("accounts", wide) or []
   return box(column(*[text(("Accounts", "dim"), on=own[0][-1])] * (len(own) > 1), *[x for one in own for x in used(wide, *one)]), edge="none") if own else None
 
-altered = types.SimpleNamespace(key=None, got={})
+altered = types.SimpleNamespace(key=None, got={}, own={})  # own says of each path whether it is a file that a kit keeps for itself
 @widget("changed")
 def files_changed(wide, most):
   """The files that the agents changed here, the last one first, with the lines that came and went. A press opens one."""
@@ -66,6 +66,8 @@ def files_changed(wide, most):
   if altered.key != key:
     altered.key, altered.got = key, {}
     for a in sorted(those, key=lambda a: a.end):
+      if a.words[0] not in altered.own: altered.own[a.words[0]] = bool(show("hides", a))
+      if altered.own[a.words[0]]: continue
       signs, had = [r[0] for r in changes(a)], altered.got.pop(a.words[0], (0, 0))
       altered.got[a.words[0]] = had[0] + signs.count("+"), had[1] + signs.count("-")
   if not altered.got or most < 3: return None
@@ -95,14 +97,17 @@ def side():
   paid_ = None if narrow else paid_rows(wide - 4)
   under_ = [] if narrow else [n for n in (paid_, show("context", wide - 4)) if n]
   foot_ = [x for n in under_ for x in (blank, box(n, edge="none", pad=2))] + [blank, blank] * (not narrow)  # the context ends on the last row of the input
-  most = me.height - 2 - sum(tall(n) + 1 for n in under_) - 2 * (not narrow) - 1
+  work_ = show("work", wide - 4, (me.height - 20) // 4)
+  work_ = work_ and box(work_, edge="none", pad=2)
+  most = me.height - 2 - sum(tall(n) + 1 for n in under_) - 2 * (not narrow) - 1 - (tall(work_) + 1 if work_ else 0)
   high = max(1, min(len(cards), most))
   over.first = max(0, min(over.first, len(cards) - high))
   under = len(cards) - over.first - high
   busy = sum(how[0] == 1 for _, how in cards)
   head = box(text(("Agents", "dim"), (f"  {busy} work" + "s" * (busy == 1) if busy else "", "faint"), right=("⌃B", "faint"), cut=True, on="key ctrl+b"), edge="none", pad=2)
   list_ = [head, blank, *[show("card", *c) for c in cards[over.first:over.first + high]], text((f"↓ {under} more", "faint") if under else "", lead="    ")] if narrow or len(cards) > 1 else []
-  left_ = me.height - len(list_) - sum(tall(n) + 1 for n in under_) - 5
+  if work_: list_ = [work_, *[blank] * bool(list_), *list_]
+  left_ = me.height - len(list_) - (tall(work_) if work_ else 0) - sum(tall(n) + 1 for n in under_) - 5
   if not narrow and (files_ := show("changed", wide - 4, min(12, left_))): list_ += [*[blank] * (2 * bool(list_)), box(files_, edge="none", pad=2)]
   high_ = sum(tall(n) if n[0] == "b" and n[2] and n[2][0] == "c" else 1 for n in list_)
   rows_ = column(*list_, *[blank] * (0 if narrow else max(0, me.height - high_ - sum(tall(n) + 1 for n in under_) - 2)), *foot_, on="tell side", w=wide, fill="float" if narrow else "quiet" if list_ else "")

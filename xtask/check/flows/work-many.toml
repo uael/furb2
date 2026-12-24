@@ -1,0 +1,18 @@
+goal = "He asked for eight things: five of them stand in sight, and one turn of the wheel brings the last one."
+model = '''
+for said in ("Open the first door", "Open the second door", "Open the third door", "Open the fourth door", "Open the fifth door", "Open the sixth door", "Open the seventh door", "Open the eighth door"): await wish(said, of="new")
+await wish("")
+say("sorted " + "it")
+'''
+steps = [
+  "until=to main +script",
+  "size=140x44",
+  "keys=Open the first door. Open the second door. Open the third door. Open the fourth door. Open the fifth door. Open the sixth door. Open the seventh door. Open the eighth door.<enter>",
+  "until=sorted it",
+  "until=Wishes +8 open +↓",
+  "hover=Wishes +8 open",
+  "wheel=3",
+  "gone=8 open +↓",
+  "wheel=-3",
+  "until=Wishes +8 open +↓",
+]

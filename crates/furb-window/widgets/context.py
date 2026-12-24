@@ -150,7 +150,7 @@ def context(wide):
   if rows and not me.beside: return box(column(*sums, *rows[:-1]), edge="none")  # it hangs from the top row, so the sum stands where the hand is
   return box(column(*rows, *sums), edge="none")  # its rows are counted by tall()
 
-def tall(node): return len(node[2][2])
+def tall(node): return len(node[2][2])  # of a box around a column alone: a bare column gives the length of its last row, and what stands below in the side is cut
 
 def brief(agent):
   """The same in a few columns of the top row, for a window that has no room beside the input."""

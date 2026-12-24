@@ -1,0 +1,34 @@
+goal = "One glance at the side says how far each thing is that he asked for, what waits for his look and why nothing moves."
+model = '''
+for said in "Make a red door", "Paint the wall blue": await wish(said)
+await wish("")
+say("sorted " + "it")
+---
+await progress("wish2", ["Mix the blue", "Paint it", "Let it dry"], title="The blue wall")
+await prove("wish1", "true", "Open it with one hand")
+await bash("sleep 3")
+await progress("wish2", done=2)
+await bash("sleep 3")
+say("It " + "rests")
+'''
+steps = [
+  "until=to main +script",
+  "size=140x44",
+  "keys=Make a red door. Paint the wall blue.<enter>",
+  "until=sorted it",
+  "until=Wishes +2 open",
+  "keys=go<enter>",
+  "until=(?s)Wishes +1 to look at +1 open.*● Make a red door.*The blue wall +0 of 3.*› Mix the blue.*  Paint it",
+  "until=(?s)The blue wall +2 of 3.*✓ Paint it.*› Let it dry",
+  "until=It rests",
+  "until=(?s)Wishes +1 to look at +1 open.*Nobody works",
+  "gone=Changed",
+  "press=The blue wall",
+  "until=(?s)Wishes +1 to look at +1 open.*Paint the wall blue.*Let it dry",
+  "keys=<up>",
+  "until=Open it with one hand",
+  "keys=<esc>",
+  "gone=to look at",
+  "keys=/pause<enter>",
+  "until=main is paused",
+]

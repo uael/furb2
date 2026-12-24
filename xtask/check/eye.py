@@ -8,7 +8,7 @@ WHO is one of
   words:asks,draws   the same, with what the scripts of these scenarios of xtask/check/window.py answer
   NAME               a window that stays open, so its state stays too. These open and end one:
       words NAME a.py [120x40]          a new session with such a file, or with words:asks
-      bed NAME SESSION ROOM [120x40]    a copy of a real session (a folder of $FURB_HOME/sessions) and of the folder that it worked in, to look at: nothing in it runs or answers
+      bed NAME SESSION ROOM [120x40]    a copy of a real session (the path of its folder in $FURB_HOME/sessions) and of the folder that it worked in, to look at: nothing in it runs or answers
       live NAME SESSION ROOM [66x55]    one more window on that session itself, as it goes on at this moment, with the widgets of FURB_ROOT. It opens in seconds. What is typed, folded and
                                         opened there stays there, so the steps that would reach an agent or a person are refused: enter, ctrl+c, ctrl+d, two esc, and a press that stops, answers or goes on
       up NAME, down NAME                opens it again after a fault, and ends it with its daemon. One that nobody asked for 20 minutes ends by itself, and the next step opens it again for three hours

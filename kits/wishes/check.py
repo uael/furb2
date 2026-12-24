@@ -11,16 +11,19 @@ COMMANDS = ["/goal proof", "/wish the words of a command", "/prove wish1", "/dro
 PATH, RULES = ".furb/wishes/list.toml", "$FURB_HOME/wishes/rules.toml"
 # For xtask/check/commands.py: what stands before each command, the words that fit, and those that an agent cannot leave out though a person can.
 BEGUN = "await wish('hello')"
-OURS = {("goal", "command"): ("false", "false"), ("goal", "words"): ("wish1", "wish1"), ("wish", "words"): ("hell", "hell"), ("wish", "source"): ("hell", "hell"), ("points", "points"): ("{'hello':''}", {"hello": ""}), ("points", "source"): ("hello", "hello"), ("prove", "id"): ("wish1", "wish1"), ("drop", "id"): ("wish1", "wish1"), ("drop", "why"): ("hello", "hello"), ("reopen", "id"): ("1", "1"), ("assign_wish", "id"): ("wish1", "wish1"), ("assign_wish", "to"): ("agent1", "agent1")}
+OURS = {("goal", "command"): ("false", "false"), ("goal", "words"): ("wish1", "wish1"), ("wish", "words"): ("hell", "hell"), ("wish", "source"): ("hell", "hell"), ("points", "points"): ("{'hello':''}", {"hello": ""}), ("points", "source"): ("hello", "hello"), ("prove", "id"): ("wish1", "wish1"), ("drop", "id"): ("wish1", "wish1"), ("drop", "why"): ("hello", "hello"), ("reopen", "id"): ("1", "1"), ("progress", "id"): ("wish1", "wish1"), ("progress", "done"): ("1", 1), ("progress", "title"): ("hello", "hello"), ("assign_wish", "id"): ("wish1", "wish1"), ("assign_wish", "to"): ("agent1", "agent1")}
 LINES = {
   "/goal cargo test -p door": {"command": "cargo test -p door"}, "/goal words=wish3 cargo test": {"words": "wish3", "command": "cargo test"},
   "/points {'a red door':'','a blue one':'it is red'}": {"points": {"a red door": "", "a blue one": "it is red"}}, "/points source=review.md {'a red door':''}": {"source": "review.md", "points": {"a red door": ""}},
   "/wish a red door": {"words": "a red door"}, "/drop wish3 not blue": {"id": "wish3", "why": "not blue"}, "/drop wish3 why=not blue": {"id": "wish3", "why": "not blue"}, "/drop wish3": {"id": "wish3"},
   "/assign_wish wish3 look the new side has landed": {"id": "wish3", "to": "look", "after": "the new side has landed"}, "/assign_wish wish3 look": {"id": "wish3", "to": "look"},
+  "/progress wish3 steps=['sand','paint'] done=1": {"id": "wish3", "steps": ["sand", "paint"], "done": 1}, "/progress wish3 done=1": {"id": "wish3", "done": 1},
   "/wish of=wish3 a red door": {"of": "wish3", "words": "a red door"}, "/reopen wish3 it broke again": {"id": "wish3", "why": "it broke again"}, "/prove wish3 test -f door": {"id": "wish3", "command": "test -f door"},
 }
-ALWAYS = {("goal", "words"), ("prove", "id"), ("prove", "command"), ("prove", "result"), ("drop", "why")}
+ALWAYS = {("progress", "steps"), ("progress", "done"), ("goal", "words"), ("prove", "id"), ("prove", "command"), ("prove", "result"), ("drop", "why")}
 PLANTS = [
+  ("anybody says how far a wish is", "  if not _person() and not (_names(mine) or", "  if False and not (_names(mine) or"),
+  ("more steps are done than there are", "if not 0 <= reached <= len(those)", "if not 0 <= reached"),
   ("a report that nobody handed over is taken", 'if name in t), "")', 'if name), "")'),
   ("words that the report does not hold are taken", "  if wrong := [w for w in points if", "  if wrong := [w for w in () if"),
   ("nobody hears what of the report was left out", "for row in left[:20]]", "for row in left[:0]]"),
@@ -563,6 +566,22 @@ def assigned(texts, Walk):
   if does("await assign_wish('wish1', 'nobody')")["agent"] != "agent1" or "There are agent1, look" not in str(w.furb.history + w.furb.inbox): return f"one who does not live has a wish: {rows(w)}"
   if (r := does("await assign_wish('wish1', 'look', after='the door is dry')"))["agent"] != "look" or r.get("after") != "the door is dry": return f"after assign_wish() the list holds {r}"
 
+def goes(texts, Walk):
+  """Who works on a wish says its steps and how many are done, and nobody else does. No agent is told of it anew."""
+  w = _begun(texts, Walk)
+  w.disk = {PATH: _put({"id": "wish1", "agent": "agent1", "words": "paint the red door"}, {"id": "wish2", "agent": "look", "with": ["look"], "words": "sell the house"})}; w.settle()
+  def does(code):
+    if not w.replies_open(): w.say(""); w.settle()
+    w.does(code)
+    return rows(w)
+  if (r := does("print(await progress('wish1', ['Sand it', 'Paint it', 'Dry it'], title='A red door'))")[0]).get("steps") != ["Sand it", "Paint it", "Dry it"] or r.get("reached") != 0 or r.get("title") != "A red door": return f"after progress() the list holds {r}"
+  if (r := does("print(await progress('wish1', done=2))")[0]).get("reached") != 2 or len(r["steps"]) != 3 or r["title"] != "A red door": return f"two steps are done, and the list holds {r}"
+  if "2 of 3 steps are done, now: Dry it" not in str(w.furb.history + w.furb.inbox): return "nobody reads which step comes now"
+  if does("await progress('wish1', done=4)")[0]["reached"] != 2: return "four of three steps are done"
+  if does("await progress('wish1', done=3)")[0]["reached"] != 3: return "the last step can not end"
+  if "steps" in does("await progress('wish2', ['Find a buyer'])")[1]: return "somebody else says how far it is"
+  if any(t[0] == "wishes" and "Sand it" in t[1] for t in w.furb.history + w.furb.inbox): return "each agent reads the steps again"
+
 def nearly(texts, Walk):
   """A person says nearly the same to two agents. The second one learns that it stands there, and says whether it is the same."""
   w = _begun(texts, Walk); w.disk = {PATH: _put({"id": "wish1", "agent": "look", "words": "paint the red door of the barn"})}; w.settle()
@@ -629,8 +648,8 @@ def closes(w):
   w.rest(3.5); w.open()  # what ended within two seconds of his return is told as if he had been there
   w.until("(?s)While you were away.*☐ Make a red door +\\d\\d:.*Open again: the hinge broke.*● .*● .*sleep 600"); w.until("● Paint the wall blue"); w.until("Look at the wall"); w.until("✓ Paint the wall blue"); w.rest(1.5)  # what the window keeps goes to the disk a moment later
   w.kill(); w.open(); w.until("While you were away"); w.until("sleep 600"); w.rest(1)
-  assert w.text().count("While you were away") == 1 and "● " not in w.text(), "it is told again:\n" + w.text()
-  w.press(*w.find("Look at the wall {4}")); w.until("Wishes +1 open +2 done"); w.until("proof true")
+  assert w.text().count("While you were away") == 1 and not any("● " in row[:95] for row in w.text().split("\n")), "it is told again:\n" + w.text()
+  w.press(*w.find("Look at the wall {4}")); w.until("Wishes +2 to look at +1 open +2 done"); w.until("proof true")
 
 def held(w):
   """He sees who has each thing that he asked for, and what nobody has."""
@@ -663,4 +682,4 @@ else:
 say("noted")""", held)}
 WINDOW_PLANTS = {"closes": ('f"back {int(me.now)}" if k in late and len(late) > 1 else k', "k"), "held": ("name == \"main\" or works_(name)", "True")}
 
-SCENES = {"an agent has a new name": named, "a person asks for work": owed, "a proof that lasts": played, "a proof that lasts and has a place": lambda *x: played(*x, heavy=True), "what ends says what can be tried": tells, "a goal is reached": reached, "a list that came with a project": came, "a report is handed over": judged, "an image comes with a wish": pictured, "a goal that does not move": stuck, "a goal is stopped": halted, "what is no goal": idle_goals, "an answer frees a wish while the list is read": freed, "a wish is with another one before its agent rests": taken, "an agent has what its asks name": holds, "two have one wish": beside, "nobody works on a wish": lost, "a wish is given to another one": assigned, "two agents hear nearly the same": nearly, "an agent that begins bare": bare, "furb itself speaks to an agent": itself, "a wish is said again, and somebody else ends it": gathers, "a rule for each folder": reaches, "one list for all worktrees": shares, "a wish comes while it is proved": raced, "a wish ends by a proof": proves, "an agent rests with a list": rests, "a copy goes on beside its source": copied, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken}
+SCENES = {"an agent has a new name": named, "a person asks for work": owed, "a proof that lasts": played, "a proof that lasts and has a place": lambda *x: played(*x, heavy=True), "what ends says what can be tried": tells, "a goal is reached": reached, "a list that came with a project": came, "a report is handed over": judged, "an image comes with a wish": pictured, "a goal that does not move": stuck, "a goal is stopped": halted, "what is no goal": idle_goals, "an answer frees a wish while the list is read": freed, "a wish is with another one before its agent rests": taken, "an agent has what its asks name": holds, "two have one wish": beside, "nobody works on a wish": lost, "a wish is given to another one": assigned, "who works says how far it is": goes, "two agents hear nearly the same": nearly, "an agent that begins bare": bare, "furb itself speaks to an agent": itself, "a wish is said again, and somebody else ends it": gathers, "a rule for each folder": reaches, "one list for all worktrees": shares, "a wish comes while it is proved": raced, "a wish ends by a proof": proves, "an agent rests with a list": rests, "a copy goes on beside its source": copied, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken}

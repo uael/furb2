@@ -10,7 +10,7 @@ steps = [
   "keys=make a red door<enter>",
   "until=sleep 5",
   "keys=/wish Then paint the wall blue<enter>",
-  "until=1 wish",
+  "until=Wishes +1 open",
   "until=The door is red",
   "until=(?s)The door is red.*The wall is blue too",
 ]

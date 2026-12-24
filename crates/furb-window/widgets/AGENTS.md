@@ -8,6 +8,7 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 | `window.py` | the doors, the nodes, the state, what comes from the session and what goes out. It draws nothing |
 | `widgets.py` | the widgets of the page. `screen` puts them in their order, from `top` to `foot` |
 | `side.py`, `context.py` | the column at the right: the agents, a place for `accounts`, and what fills the context |
+| `work.py` | the list at the top of that column: what he asked for, how far each thing is, and why nobody works. A kit gives the rows by `@wrap("wanted")` |
 | `reads.py` | what an agent reads, in the place of the talk |
 | `palette.py` | what ctrl+p finds |
 | `inner.py` | what a kit asks its own agent, as one row, with better words by `@wrap("inner")` |

@@ -1,8 +1,8 @@
 """wishes: what people want, on a list."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/wishes/agent.py", span()) shows it.
-COMMANDS = {"goal": "Work until a command ends well", "wishes": "See what was asked for", **dict.fromkeys("wish points prove drop reopen assign_wish messages".split(), "")}
-WORDS = {"goal": {"command": "", "words": ""}, "prove": {"id": "open wish"}, "drop": {"id": "wish that stands"}, "reopen": {"id": "wish that is over"}, "assign_wish": {"id": "open wish", "to": "agent"}}
+COMMANDS = {"goal": "Work until a command ends well", "wishes": "See what was asked for", **dict.fromkeys("wish points progress prove drop reopen assign_wish messages".split(), "")}
+WORDS = {"goal": {"command": "", "words": ""}, "prove": {"id": "open wish"}, "progress": {"id": "open wish"}, "drop": {"id": "wish that stands"}, "reopen": {"id": "wish that is over"}, "assign_wish": {"id": "open wish", "to": "agent"}}
 import difflib as _difflib, hashlib as _hashlib, json as _json, shlex as _shlex, time as _time, tomllib as _tomllib  # a name with _ is none of the agent, so it stays there when this kit goes
 _FOLDER = ".furb/wishes"
 _RULES = "$FURB_HOME/wishes/rules.toml"  # what holds in each folder of a person
@@ -15,6 +15,7 @@ _HOW = """What people want of you stands on a list that outlives your past and t
 - print(await messages("wish3")) gives all that they said of one, whole. Read it before you begin one that you did not hear yourself. messages("red door|blue gate") finds any other message.
 - await wish("") once nothing more of it belongs there: a question, thanks and talk do not.
 - An ask that names wish3, or holds the words of it, gives them to that agent and says on the list who works on it, until it answers. Then it is yours again: an answer is no proof. await assign_wish("wish3", "look", after="the new side has landed") is for one that begins later, and names what starts it.
+- await progress("wish3", ["Draw the panel", "Open a part", "Land it"], title="Views of the context") when the work on one takes more than some minutes, and progress("wish3", done=1) as each step ends: they see how far it is and need not ask.
 - await prove("wish3", "a command that fails while it is not done", "what they can try now, or where the result stands") runs it, and exit 0 ends the wish. The room then shows them its end with those last words, so say it nowhere else. await prove("wish3") asks the person instead, for what no command can show.
 - await goal("cargo test", "their words") when they want you to go on until something holds that a command shows. Work, and end your reply: furb runs it each time you rest, and wakes you with why it fails, until it ends well.
 - await drop("wish3", "their words") when they took it back. reopen("wish3", why) and print(await wishes()) are there too."""
@@ -409,13 +410,35 @@ async def assign_wish(id, to="", after=""):
   _, line = await _rewrite(put)
   return line
 
+async def progress(id, steps: list = (), done=None, title=""):
+  """Show the person how far long work on a wish is: its steps in order, each in a few plain words, and how many are done. title names the work in two to five words where his own do not."""
+  await _load()
+  mine = _named(_all(), id)
+  if not _person() and not (_names(mine) or mine["agent"] == me.name): raise Refused(f"{' and '.join(mine.get('with') or [mine['agent']])} works on {_id(id)}, and says how far it is")
+  def put(rows):
+    r = _named(rows, id)
+    if r["state"] != "open": raise Refused(f"{_line(r)}, so no step of it is left")
+    those = [_flat(s) for s in steps if s.strip()] or r.get("steps", [])
+    reached = done if done is not None else min(r.get("reached", 0), len(those))
+    if not those and not title: raise Refused(f"name the steps first: await progress({r['id']!r}, ['Draw it', 'Prove it'])")
+    if not 0 <= reached <= len(those): raise Refused(f"{r['id']} has {len(those)} steps, and not {reached}")
+    new = {**({"steps": those, "reached": reached} if those else {}), **({"title": _flat(title)} if title.strip() else {})}
+    if any(r.get(k) != v for k, v in new.items()): r.update(new, changed=int(loop().time()))
+    return f"{r['id']}: {_far(r)}" if those else f"{r['id']} is called {r['title']}"
+  return await _rewrite(put, _id(id)[:4])
+
+def _far(r):
+  """How far the work on a wish is, in words."""
+  those, done = r.get("steps", []), r.get("reached", 0)
+  return f"{done} of {len(those)} steps are done" + (f", now: {those[done]}" if done < len(those) else "") if those else ""
+
 async def wishes(every=False):
   """The list: what is open, with who has it, and what holds always, and with every=True also what was done, with its proof, and what was dropped."""
   await _load()
   rows = [r for r in _all() if every or r["state"] in ("open", "rule")]
   living = await _living() if any(r["state"] == "open" for r in rows) else None
   def who(r): name, nobody = _keeps(r, living); return f" [{'nobody works on it: ' * nobody}{name}]"
-  return "\n".join(_line(r) + who(r) * (r["state"] == "open") + (f"\n  proof: {r.get('proof') or r['saw']}" if r.get("saw") else "") for r in rows) or "nothing is open"
+  return "\n".join(_line(r) + who(r) * (r["state"] == "open") + f"\n  {_far(r)}" * bool(r["state"] == "open" and r.get("steps")) + (f"\n  proof: {r.get('proof') or r['saw']}" if r.get("saw") else "") for r in rows) or "nothing is open"
 
 # Each message of a person is a file beside the list, so all that he said of one thing is found in one command, also from sessions that are gone.
 _NONE = "nobody said that here"
