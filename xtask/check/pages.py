@@ -124,7 +124,7 @@ def main():
   for name in "mark", "mark-dark": found += looks(seen[0], (ROOT / f"docs/{name}.svg").read_text(), seen[1])
   if len([*looks(seen[0].replace("without asking", ""), '<svg viewBox="0 0 24 24"><path fill="#f00" d="M1.5 0"/>', seen[1][:24] + bytes(6))]) != 3: found.append("the control did not see a first page with three faults")
   kept = json.loads((ROOT / "docs/readers.json").read_text())
-  dates = [int(subprocess.run(["git", "log", "-1", "--format=%ct", "--", at], cwd=ROOT, check=True, capture_output=True, text=True).stdout) for at in ("docs/film.webp", "crates/furb-window/widgets")]
+  dates = [int(subprocess.run(["git", "log", "-1", "--format=%ct", "--", at], cwd=ROOT, check=True, capture_output=True, text=True).stdout) for at in (":/docs/film.webp", ":/crates/furb-window/widgets")]  # from the top, since a play can stand in a copy below target/
   found += judged(seen[0], kept, *dates)
   if len([*judged(seen[0] + "Boundless.", {"read": "", "struck": ["Boundless."], "first": ["not said"]}, 0, 9 * 86400)]) != 4: found.append("the control did not see a first page that nobody read, with a film that is old")
   charts = measured.made()

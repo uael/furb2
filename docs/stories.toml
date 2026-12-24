@@ -339,6 +339,7 @@ way = [
 lines = [
   { says = "A log that is lost, damaged or written over comes back from its spare, and says so. When no spare is left either, the session begins anew in its place, and its agent reads what stands elsewhere of its past and what is missing.", run = "breaks:spare,spare_kid,foreign,damaged,deleted + breaks:unlogged", at = "crates/furb-log" },
   { says = "One agent that ends the daemon at each start is set aside by name, and all others work.", run = "breaks:shut", at = "crates/furb-session" },
+  { says = "The largest session also opens with no saved memory, by a play of its whole log, and the window shows from the first second that it plays and how far it is.", at = "crates/furb-session" },
   { says = "After a fault he reads what happened and when, from what his session came back, and what is missing.", run = "breaks:copied", at = "crates/furb-session" },
   { says = "When furb or a session does not start, or a setting is wrong, he reads why in plain words on the first screen.", run = "window:trouble", at = "crates/furb" },
   { says = "One command repairs what does not start, or opens the furb of before.", run = "breaks:rollback", at = "crates/furb" },
@@ -367,7 +368,6 @@ lines = [
   { says = "After a fault of its own program the window stands there again by itself with the draft, and he never lands in the shell with an error from the inside.", run = "reload_texts", at = "crates/furb-window" },
   { says = "However the window ends, by a key, a fault or a signal, the shell after it gets each key, the pointer and the screen as they were before.", run = "window:signals", at = "crates/furb-window" },
   { says = "A window that begins anew while the files of furb are away for a moment waits for them, and leaves nobody in the shell with an error.", at = "crates/furb-window/src" },
-  { says = "The largest session also opens with no saved memory, by a play of its whole log, and the window shows from the first second that it plays and how far it is.", at = "crates/furb-session" },
   { says = "A key reloads the window at once with the draft kept, and the palette shows that key beside the command.", run = "window:refreshes", at = "crates/furb-window/widgets" },
   { says = "The window calls a session ended only once nothing of it runs and no link to it can come back.", run = "breaks:outlived + window:elsewhere", at = "crates/furb-window/widgets" },
 ]
