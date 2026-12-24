@@ -17,11 +17,11 @@ impl Session {
     let own = |word: &&str| *word != "stop";
     let (all, stops) = (words.split_whitespace().filter(own).collect::<Vec<_>>(), !words.split_whitespace().all(|word| own(&word)));
     let to = match all.as_slice() {
-      _ if *self.name == *MAIN && !event.key.as_ref().is_some_and(|key| key.starts_with('@')) => Err("only a person begins main anew".to_owned()),
+      _ if *self.name == *MAIN && !event.key.as_ref().is_some_and(|key| key.starts_with('@')) => Err("only a person can clear main".to_owned()),
       ["list"] => return self.lists(&event),
       [] => self.log.heard_since_birth(None)?.map(|said| said.row).ok_or_else(|| format!("nothing was said to {} yet", self.name)),
-      ["back"] => self.log.left_whole()?.first().map(|left| left.row).ok_or_else(|| format!("{} left no past", self.name)),
-      ["back", row] => row.parse().map_err(|_not_a_number| format!("{row} is no row: /clear list names those to which it can go back")),
+      ["back"] => self.log.left_whole()?.first().map(|left| left.row).ok_or_else(|| format!("{} has no earlier context", self.name)),
+      ["back", row] => row.parse().map_err(|_not_a_number| format!("{row} is not in the list of /clear list, which names each place to go back to")),
       _ => Err("say /clear, /clear stop, /clear back or /clear list".to_owned()),
     };
     let busy = if stops { Vec::new() } else { self.under_way()? };
@@ -34,7 +34,7 @@ impl Session {
         self.frees(row, Some(model), event)
       }
       Ok(_) => {
-        self.tell(&event, Err(format!("{} still works, so nothing changed: {}. /clear{} stop ends that too", self.name, busy.join(", "), words.trim_end())));
+        self.tell(&event, Err(format!("{} is still working, so nothing changed. /clear{} stop stops this first: {}", self.name, words.trim_end(), busy.join(", "))));
         Ok(())
       }
       Err(why) => {
@@ -64,7 +64,7 @@ impl Session {
   fn lists(&mut self, event: &Event) -> Result<()> {
     let all = self.log.left_whole()?;
     let one = |left: &Left| format!("/clear back {}: {} said, left {:.0} min ago, the first: {:.60}", left.row, left.said.many, (now() - left.at) / 60.0, left.said.text.lines().next().unwrap_or_default());
-    let text = if all.is_empty() { format!("{} left no past", self.name) } else { all.iter().map(one).collect::<Vec<_>>().join("\n") };
+    let text = if all.is_empty() { format!("{} has no earlier context", self.name) } else { all.iter().map(one).collect::<Vec<_>>().join("\n") };
     self.wants.extend(event.client.as_ref().map(|(client, key)| Want::Tell(*client, json!({"kept": key, "text": text}).to_string())));
     Ok(())
   }
