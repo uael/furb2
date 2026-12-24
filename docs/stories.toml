@@ -72,7 +72,7 @@ lines = [
   { says = "The account whose limit or free reset would end first unused is used first.", at = "kits/claude", run = "claude" },
   { says = "He sees which account still has a free reset, and until when.", at = "kits/claude", run = "claude + codex + walks:an account is put first" },
   { says = "A model of another maker is the last to step in, when no account of the first one is free.", at = "kits/claude", run = "claude" },
-  { says = "Nothing that furb does puts his account at risk with its provider.", at = "kits/claude", run = "claude:cases,shut,all shut,who answers" },
+  { says = "Nothing that furb does puts his account at risk with its provider.", at = "kits/claude", run = "claude" },
 ]
 
 [[story]]
@@ -882,7 +882,7 @@ way = [
   "he changes how much that model may read",
 ]
 lines = [
-  { says = "A model that he sets for the whole session is taken by the main agent and by each one that begins later.", at = "crates/furb-config" },
+  { says = "A model that he sets for the whole session is taken by the main agent and by each one that begins later.", run = "breaks:follows", at = "crates/furb-config" },
   { says = "The list of models names the exact version behind each name.", run = "window:versions", at = "kits/claude" },
   { says = "Small work that furb does by itself, such as the name of a session, goes to a cheap model that he names, and to the next of his list when that one is not there.", at = "crates/furb-config" },
   { says = "He changes for one model how much it may read before its past gets shorter, and the settings show it in a row of its own.", run = "flows:model-limit", at = "kits/compact" },

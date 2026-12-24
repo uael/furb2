@@ -887,6 +887,8 @@ def main():
       return case, wrong(right, os.path.join(HERE, 'claude.py'), case), found and wrong(fault, os.path.join(folder, 'claude.py'), case)
 
   only = sys.argv[1:]
+  if set(only) - set(CASES):
+    sys.exit('no case %s. The names are: %s. The rest plays only with all of them' % (', '.join(sorted(set(only) - set(CASES))), ', '.join(CASES)))
   with ThreadPoolExecutor(16) as pool:
     for case, bad, seen in pool.map(both, only or CASES):
       bad and failed.append('%s: %s' % (case, bad))

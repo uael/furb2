@@ -8,3 +8,6 @@ def follows(s):
   told = s.gives("/config model scripted-two place=session")
   after = {name: s.answer(s.ask("now " + name, "answer(me.model)", to=name), name) for name in names}
   law(after == {**dict.fromkeys(names, "scripted-two"), "fixed": "scripted"}, "who has which model:", after, told)
+  s.gives("/start_agent late")
+  late = s.answer(s.ask("now late", "answer(me.model)", to="late"), "late")
+  law(late == "scripted-two", "an agent that began after the change has the model", late)
