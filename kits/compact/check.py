@@ -31,7 +31,7 @@ PLANTS = [
   ("another model of the same service says how much this one reads", " if is_(whole)]", "]"),
   ("the parts of a past stand on another scale than its size", "share = me.used /", "share = 1 or me.used /"),
   ("a model that reads less begins with as much as a large one", 'min(settings["start"], round(0.6 * _most()))', 'settings["start"]'),
-  ("a start is filled up to its bound by sizes that are only estimated", "SURE = 0.94", "SURE = 1"),
+  ("a start is filled up to its bound by sizes that are only estimated", "SURE = 0.92", "SURE = 1"),
   ("skills that pass the bound of a start stay on", "_lighten(shorten(text, 40000))", "shorten(text, 40000)"),
   ("a start that is too large is told to nobody", "    _weighs()\n", ""),
   ("it is told at each reply that a start is too large", '  me.told_size = whole\n', ""),

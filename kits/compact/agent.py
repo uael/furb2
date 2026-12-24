@@ -17,7 +17,7 @@ COMMANDS = {"compact": "Compact the context", "filled": "", "remember": ""}
 WORDS = {"compact": {"keep": ""}}
 SHARE = 0.6  # of what the model can read, since the choice itself needs room
 PROSE, DENSE = 3.1, 2.2  # characters in a token of a text that stays or that a person wrote, and of all else, as measured: AGENTS.md beside this says how
-SURE = 0.94  # of the bound of a start that is filled, since a size is known within 6 % only before the model counts it
+SURE = 0.92  # of the bound of a start that is filled, since a size is known within 8 % only before the model counts it
 NAMES = 6000  # characters of the names that are remembered with their use. Of the older ones the name alone
 _KEYS = re.compile(r"\b(?:sk|pk|rk|hf|npm|glpat|gh[pousr]|github_pat|xox[abprs])[-_](?=[\w-]*\d)[\w-]{12,}|\b(?:AKIA|AIza|eyJ)[\w.-]{12,}|-----BEGIN ([A-Z ]*PRIVATE KEY)-----.*?(?:-----END \1-----|\Z)", re.S)  # a key by its form, as widgets/recall.py of the window knows it
 _ASKED = re.compile(r"\n\[(\S+) asks: answer with ")
