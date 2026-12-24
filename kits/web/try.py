@@ -72,7 +72,7 @@ CASES = {
   'person at home': (['page', '{at}/person'], 1, None, 'asks for a person', ("if walled(said):", "if False:")),
   'thin': (['page', WALL + 'thin'], 0, LOANS % 'the page holds little text of its own', None, ("thin(said):", "False:")),
   'thin at home': (['page', '{at}/thin'], 0, 'A few words', None, ("text of its own', said)", "text of its own')")),
-  'longer': (['page', WALL + 'longer'], 0, '# Longer', None, ("max(lent(url, why), text, key=len)", "lent(url, why)")),
+  'longer': (['page', WALL + 'longer'], 0, '# Longer', None, ("max(lent(shared, why), text, key=len)", "lent(shared, why)")),
   'second': (['page', WALL + 'lost/again/wall'], 0, SAID % 'the site answers 403 to a program', None, ("else (first, second)", "else (first,)")),
   'two walls': (['page', WALL + 'walled/again/wall'], 0, SAID % 'the site answers 403 to a program', None, ("and not walled(text)", "")),
   'video': (['page', 'http://www.youtube.com/watch?v=again'], 0, SAID % 'it is a video', None, ("for read in (second, first) if", "for read in (first, second) if")),
@@ -80,7 +80,13 @@ CASES = {
   'pdf': (['page', WALL + 'pdf'], 0, LOANS % 'it is no text but application/pdf', None, ("Unread if kind ==", "ValueError if kind ==")),
   'gone': (['page', WALL + 'none'], 1, None, 'answers 404', ("    if no.code not in SHUT:\n      raise\n", "")),
   'alone': (['page', WALL + 'wall', '--alone'], 1, None, 'answers 403', ("if not alone and public", "if public")),
-  'a key': (['page', WALL + 'wall?access_token=1'], 1, None, 'answers 403', ("and not any(OWN", "or any(OWN")),
+  'a key': (['page', WALL + 'wall?access_token=1'], 1, None, 'answers 403', ("return any(OWN", "return False and any(OWN")),
+  'a key behind it': (['page', WALL + 'wall#json=5fA1,Kq3'], 0, LOANS % 'the site answers 403 to a program', None, ("else url.partition('#')[0]", "else url")),
+  'a key in the way': (['page', WALL + 'reset/token/SECRET/wall'], 1, None, 'answers 403', ("any(BEFORE", "False and any(BEFORE")),
+  'a key that was made': (['page', WALL + 'd/1aB2cD3eF4gH5iJ6kL7/wall'], 1, None, 'answers 403', ("> 3", "> 99")),
+  'a key in a way of the page': (['page', WALL + 'wall#/open?token=1'], 1, None, 'answers 403', ("'&' + more", "''")),
+  'no key': (['page', WALL + 'docs/keys/how-to-begin/api-keys/Begin/wall'], 0, LOANS % 'the site answers 403 to a program', None, ("BEFORE.fullmatch(one)", "BEFORE.search(one)")),
+  'a way of the page': (['page', WALL + 'wall#/docs/lost'], 1, None, 'answers 403', ("url if re.search('#!?/', url) else ", "")),
   'at home': (['page', '{at}/wall'], 1, None, 'answers 403', ("    return False\n", "    return True\n")),
   'of a network': (['page', 'http://wiki.corp/wall'], 1, None, 'answers 403', ("|corp|", "|")),
   'no loan': (['page', WALL + 'lost/wall'], 1, None, 'answers 403', ("    except (OSError, ValueError, KeyError, IndexError):\n      continue", "    except OSError:\n      continue")),
@@ -129,7 +135,7 @@ class Web(http.server.BaseHTTPRequestHandler):
     asked = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
     given = asked['params']['arguments']
     tool, about = asked['params']['name'], given.get('objective') or given.get('query') or given['urls'][0]
-    bad = about == 'nothing' or about == 'limited' and tool == 'web_search' or tool == 'web_fetch_exa' and 'again' not in about
+    bad = about == 'nothing' or '#json' in about or about == 'limited' and tool == 'web_search' or tool == 'web_fetch_exa' and 'again' not in about
     if tool == 'web_fetch_exa':
       text = '# Second\nURL: x\n\n# Second\n\nwhat is said\n[Showing characters 0 to 20. Call web_fetch_exa with this URL and offset=20 to read more.]' if not given['offset'] else '# Second\nURL: x\n\n\nto its end'
     elif tool == 'web_search_exa':

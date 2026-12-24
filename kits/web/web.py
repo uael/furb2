@@ -16,6 +16,8 @@ BLOCKS = {'p', 'div', 'section', 'article', 'main', 'header', 'footer', 'aside',
 MARK = re.compile(r'\n\0*(-|\d+\.) ')
 KINDS = 'text/markdown, text/html;q=0.9, */*;q=0.5', 'text/html, */*;q=0.8'  # a site of documents gives its Markdown. Another one has no page for that word
 OWN = re.compile(r'token|key|sig|secret|auth|pass|code|session', re.I)  # words of an address that lets in who has it
+BEFORE = re.compile(r'(tokens?|keys?|secrets?|passwords?|signatures?|invites?|reset|magic)', re.I)  # a step of a path behind which a key stands
+WORDS = re.compile(r'[a-z]*(-[a-z]+)*(\.\w+)?')  # a step that people wrote, as in /keys/how-to-begin
 VIDEO = re.compile(r'https?://((www|m)\.)?(youtube\.com/(watch|shorts|live)|youtu\.be/)')  # the second server has what is said in it
 SHUT = (403, 429, 503, 520, 521, 522, 523, 525, 999)  # what a site answers to a program that it does not want
 THIN = 300  # a page with programs and fewer characters beside its links is not what a person sees there
@@ -163,7 +165,7 @@ def ask(url, data=None, kinds=KINDS[0]):
   heads = {'User-Agent': AGENT, 'Accept': kinds}
   if data is not None:
     heads['Content-Type'] = 'application/json'
-  with urllib.request.build_opener(Follow).open(urllib.request.Request(url, data, heads), timeout=60) as answer:
+  with urllib.request.build_opener(Follow).open(urllib.request.Request(url.partition('#')[0], data, heads), timeout=60) as answer:
     body = answer.read(MOST + 1)
     if len(body) > MOST:
       raise ValueError('it is larger than %d bytes. Take it with a command: curl -L -o <file> <url>' % MOST)
@@ -185,8 +187,9 @@ def page(url, alone=False):
     why, fault, text = str(no), no, no.text
   except OSError as no:
     why, fault = 'the site gives a program no answer', no
-  if not alone and public(url):
-    text = max(lent(url, why), text, key=len)
+  shared = url if re.search('#!?/', url) else url.partition('#')[0]  # a site is told nothing behind #, and some have their key there. A way as #/docs/a names the page
+  if not alone and public(shared):
+    text = max(lent(shared, why), text, key=len)
   if not text:
     raise fault
   return text
@@ -248,7 +251,15 @@ def public(url):
     ipaddress.ip_address(at.hostname or '')
     return False
   except ValueError:
-    return '.' in (at.hostname or '') and not re.search(r'\.(local|localhost|internal|intranet|lan|home|corp|test)\.?$', at.hostname) and not at.username and at.port in (None, 80, 443) and not any(OWN.search(name) for name, _ in urllib.parse.parse_qsl(at.query, True)) and outside(at.hostname)
+    return '.' in (at.hostname or '') and not re.search(r'\.(local|localhost|internal|intranet|lan|home|corp|test)\.?$', at.hostname) and not at.username and at.port in (None, 80, 443) and not lets_in(at) and outside(at.hostname)
+
+
+def lets_in(at):
+  """Whether an address holds a key: a word such as token before a value or a step, or a step that a machine made, as in the link of a shared document."""
+  way, _, more = at.fragment.partition('?')
+  steps = at.path.split('/') + way.split('/')
+  made = lambda part: len(part) > 15 and sum(a.isalnum() and b.isalnum() and a.isdigit() != b.isdigit() for a, b in zip(part, part[1:])) > 3
+  return any(OWN.search(name) for name, _ in urllib.parse.parse_qsl(at.query + '&' + more, True)) or any(BEFORE.fullmatch(one) and not WORDS.fullmatch(then) for one, then in zip(steps, steps[1:])) or any(made(part) for one in steps for part in re.split(r'[^\w-]', one))
 
 
 def outside(name):
