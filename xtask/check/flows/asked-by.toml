@@ -1,0 +1,26 @@
+goal = "At a reply he sees what made the model be asked and which requests are still open, and a press shows what was new for it."
+model = '''
+ask(str, "Paint the do" + "or")
+await bash("echo fir" + "st")
+print("begun")
+---
+say("One mo" + "ment.")
+print("go on")
+---
+await bash("echo sec" + "ond")
+say("I am he" + "re now.")
+---
+[answer("It is red", id) for id in [*asks] if id != "room"]
+say("All is do" + "ne.")
+'''
+steps = [
+  "keys=go<enter>",
+  "until=All is done",
+  "press=echo second",
+  "until=Asked by what its program printed .*1 request open",
+  "press=Asked by",
+  "until=New for this reply",
+  "until=go on",
+  "keys=<esc>",
+  "until=All is done",
+]
