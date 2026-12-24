@@ -1,6 +1,7 @@
 //! site: how a process that serves one person reaches a session. It blocks, since it has nothing else to do while it waits.
 use crate::{Daemon, Fault, MAIN, Result, Site, socket::MOST};
 use furb_machine::{end_holder, held, sign};
+use serde::Deserialize as _;
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, env, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, path::Path, process, sync::mpsc::{RecvTimeoutError, Sender, channel}, thread, time::{Duration, UNIX_EPOCH}};
 
@@ -149,18 +150,22 @@ pub(crate) fn join(site: &Site, daemon: &mut Daemon) -> Result<UnixStream> {
   Err(Fault(format!("the daemon does not answer. The last line of {} says: {end}", path.display())))
 }
 
-/// What a person reads of a session whose first agent cannot go on. Only the last line of a trace says what is wrong, so it comes first.
-fn stands_still(site: &Site, why: &str) -> Fault {
+/// What a person reads of an agent that cannot go on. Only the last line of a trace says what is wrong, so it comes first.
+fn stands_still(site: &Site, agent: &str, why: &str) -> Fault {
   let (why, name) = (why.trim_end(), site.session.file_name().unwrap_or_default().display());
   let (above, last) = why.rsplit_once('\n').unwrap_or(("", why));
   let trace = if above.is_empty() { String::new() } else { format!("\n\nWhere it broke:\n{why}") };
-  Fault(format!("the session {name} cannot go on: {last}\nNothing of it is lost. When a new furb broke it, `furb --in {name} rollback` opens it with the furb before that{trace}"))
+  let whose = if agent == MAIN { String::new() } else { format!("{agent} of ") };
+  Fault(format!("{whose}the session {name} cannot go on: {last}\nNothing of it is lost. When a new furb broke it, `furb --in {name} rollback` opens it with the furb before that{trace}"))
 }
 
 /// Say one event, and give each line from its own row on to `each` until that one is content. A lost connection is made again, from the last
 /// row that came of each agent, and the key of the event lets the session know it again.
 pub(crate) fn talk(site: &Site, daemon: &mut Daemon, event: Option<&Value>, mut each: impl FnMut(&Value) -> io::Result<bool>) -> Result<()> {
   let mut from = BTreeMap::<String, i64>::new();
+  // The agent without whom this never ends. An event is for the one that its receipt names, and the others can stand still meanwhile.
+  let mut reader = event.is_none().then(|| MAIN.to_owned());
+  let mut halted = Vec::<(String, String)>::new();
   loop {
     let mut stream = join(site, daemon)?;
     let mut waits = Some(patient(site));
@@ -183,12 +188,18 @@ pub(crate) fn talk(site: &Site, daemon: &mut Daemon, event: Option<&Value>, mut 
       }
       drop(waits.take());
       let line: Value = serde_json::from_str(&line)?;
-      let halted = line.get("halted").and_then(Value::as_array).and_then(|all| all.iter().find(|one| one.get(0).is_some_and(|name| name == MAIN)));
       if let Some(why) = line.get("why").and_then(Value::as_str) {
-        return Err(Fault(why.to_owned()));
+        let still = why.split_once(" cannot go on: ").filter(|(agent, _)| !agent.contains(char::is_whitespace));
+        return Err(still.map_or_else(|| Fault(why.to_owned()), |(agent, why)| stands_still(site, agent, why)));
       }
-      if let Some(why) = halted.and_then(|one| one.get(1)).and_then(Value::as_str) {
-        return Err(stands_still(site, why));
+      if let Some(now) = line.get("halted") {
+        halted = Vec::deserialize(now)?;
+      }
+      if line.get("kept").is_some() && let Some(agent) = line.get("agent").and_then(Value::as_str) {
+        reader = Some(agent.to_owned());
+      }
+      if let Some((agent, why)) = halted.iter().find(|(agent, _)| Some(agent) == reader.as_ref()) {
+        return Err(stands_still(site, agent, why));
       }
       let place = |line: &Value| Some((line.get("agent")?.as_str()?.to_owned(), line.get("row")?.as_i64()?));
       if let Some((agent, row)) = place(&line) && writeln!(stream, "{}", json!({"entries": {agent: row - 1}, "last": 0})).is_err() {

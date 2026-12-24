@@ -59,6 +59,7 @@ held = [
   { law = "One place asks a model, and an open ask with nothing that runs is asked.", case = "xtask/check/orders.py an ask with no call rests" },
   { law = "A program that waits for itself, or a ring of them, is told.", case = "xtask/check/breaks.py itself" },
   { law = "An agent that cannot go on tells who asked it.", case = "xtask/check/breaks.py halts" },
+  { law = "A question to an agent that lives gets its answer while the main one stands still.", case = "xtask/check/breaks.py kidhelps", at = "crates/furb-protocol", line = "event.is_none().then(", instead = "true.then(" },
   { law = "A line that does not fit is refused under its own key.", case = "xtask/check/breaks.py unfit", at = "crates/furb-protocol", line = "named(\"look\").or_else(|| named(\"key\"))", instead = "named(\"\")" },
   { law = "A guest reaches a session that went back to the furb of before.", case = "xtask/check/breaks.py rollback", at = "crates/furb", line = "if crate::own().is_ok()", instead = "if true" },
   { law = "A link begins no run again that is over.", case = "xtask/check/breaks.py runended", at = "crates/furb", line = "join(&mut here.daemon())?;\n  let mut lines", instead = "join(&mut furb_protocol::Daemon::new(true))?;\n  let mut lines" },
