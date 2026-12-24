@@ -31,12 +31,12 @@ HEARS = '      case "say", [to, "/", line]'
 COPIED = "copied 1 line"
 WAITS = "tab or a click answers"  # a question that no key of this person opened takes none of his keys before that
 CASES = {
-  "copy": ("/copy", COPIED, False), "stop": ("/stop", "stopped sleep 60", False), "find": ("/find heard", "older .*newer", True),
+  "copy": ("/copy", COPIED, False), "resume": ("/resume", "nothing that you stopped waits", False), "stop": ("/stop", "stopped sleep 60", False), "find": ("/find heard", "older .*newer", True),
   "spending": ("/spending", r"Spending .*today", True),
   "openrouter": ("/openrouter", r"OpenRouter +ready", True),
   "context": ("/context", "■ Engine", False), "config": ("/config", "enter changes +delete", True), "voice": ("/voice", "kits.dictation", True), "account": ("/account", r"Accounts  \d", True),
-  "wishes": ("/wishes", "Nothing is on the list", True), "changes": ("/changes", "no repository of git", True), "rewind": ("/rewind", "Rewind to before", True), "people": ("/people", "owns this machine", False),
-  "do": ("/do", r"Change the model +/model", True), "beside": ("/beside", "main is the only agent here", False), "help": ("/help", "• /write", False), "discussions": ("/discussions", "No discussion is open", True), "image": ("/image gone.png", r"image-1\.png", False), "sign_in": ("/sign_in", r"Accounts  \d", True), "quit": ("/quit", None, False),
+  "wishes": ("/wishes", "Nothing is on the list", True), "decisions": ("/decisions", "No decision yet", True), "changes": ("/changes", "no repository of git", True), "rewind": ("/rewind", "Rewind to before", True), "people": ("/people", "owns this machine", False),
+  "do": ("/do", r"Change the model +/model", True), "beside": ("/beside", "main is the only agent here", False), "help": ("/help", "• /wish ", False), "discussions": ("/discussions", "No discussion is open", True), "image": ("/image gone.png", r"image-1\.png", False), "sign_in": ("/sign_in", r"Accounts  \d", True), "quit": ("/quit", None, False),
 }
 HAND = {"stop": "furb refused it", "changes": "Nobody looked at the changes here yet"}  # what goes on as an act of this person needs his key: an agent has stop(name) for its own work, and people no program that ends theirs
 DOORS = {"typed": lambda line: None, "function": lambda line: f"/run say({line!r}, about='/')", "command": lambda line: f"/say about=/ {line}"}
