@@ -155,7 +155,7 @@ def listed_deeds(below):
   p.pick %= len(those)
   lines, group = [], None if p.value else ""
   for n, one in enumerate(those):
-    if not p.of and not (p.value and p.only) and one.group != group: group = one.group; lines += [("", None)] * bool(lines) + [(group or "With these words", None)]
+    if not p.of and not (p.value and p.only) and (one.under or one.group) != group: group = one.under or one.group; lines += [("", None)] * bool(lines) + [(group or "With these words", None)]
     lines.append((one, n))
   high, here = max(3, min(20, me.height - 13)), next(k for k, (_, n) in enumerate(lines) if n == p.pick)
   if here < p.first + 1: p.first = max(0, here - (lines[here - 1][1] is None if here else 0))
@@ -164,14 +164,14 @@ def listed_deeds(below):
   roomy = me.width >= 90
   tells_, keys_ = (max((len(one.tells[k]) if one.tells else 14 for one in those), default=0) + 2 for k in (0, 1)) if p.only else (14, 9)  # a list of one group gives what its columns leave to what each is for
   def drawn_(one, n):
-    if n is None: return text((one, "faint"), lead="  ")
+    if n is None: return text((one, "faint"), lead="  ") if isinstance(one, str) else text((one[0], "dim"), lead=[one[1]], cut=True)
     on_, look_ = n == p.pick, "bold" if n == p.pick else ""
     called_ = [(c, look_ if not one.lit else "bold accent" if k in one.lit else look_) for k, c in enumerate(one.name)] if one.lit else [(one.name, look_)]
     rest_ = text((one.now, "accent" if one.now == "now" else ""), ("  " if one.now and one.about else "", ""), (one.about, "" if on_ else "dim"), grow=True, cut=True)
     name_ = text(*called_, cut=True, right="  " if roomy else None, **({"w": 32} if roomy else {"w": min(32, me.width // 2)} if p.of else {"grow": True}))
     slash_, key_ = one.tells or (one.slash, keyed(one.key))
     slash_ = [text((slash_, "" if on_ else "faint"), w=tells_, cut=True)] * (not p.of)
-    return row(text(" ", w=4), name_, *slash_, *[rest_] * (roomy or bool(p.of)), *[text((f"{key_:>{keys_}}", "" if on_ else "dim"), w=keys_)] * (not p.of and keys_ > 2), text(" ", w=2), fill="pick" if on_ else "", on=f"choose {n}")
+    return row(text("  ", *[one.sign] * bool(one.sign and not one.under), w=4), name_, *slash_, *[rest_] * (roomy or bool(p.of)), *[text((f"{key_:>{keys_}}", "" if on_ else "dim"), w=keys_)] * (not p.of and keys_ > 2), text(" ", w=2), fill="pick" if on_ else "", on=f"choose {n}")
   return plate(column(*[drawn_(*one) for one in lines[p.first:p.first + high]]), "float", edge="level", pad=0)
 
 @wrap("dialog")

@@ -11,3 +11,6 @@
 - The color of a project comes from its name, so it is the same in each window with nothing kept (82).
 - To remove a session asks by `sure()`, as to retire an agent does (90). A question in its row (65) left five signs of the name, and with no side it stood nowhere. What only arranges the side is not offered while none stands.
 - What he keeps at the top bears `★` in `faint` behind its name (78), since a paused one has no free place in front and `⤒` (55) is missing in some fonts. Over a narrow window the list stays through each act that arranges it: a press whose first word `side.py` does not name shuts it.
+- `/sessions` lists the sessions below their projects, those that he archived last (86; one list by age 60), each project in the order of its first row, with the sign that it has in the side. While he types letters no heading stands, and the sign stands before each name.
+- An act on a session names `main`: a word without a name goes to the agent to whom he spoke last there, so a pause held one expert and all others worked on. The first agent is found by that name also after a new one, and holds all that it began.
+- One that asks him keeps its row when the side has no place for all (92), with the heading above it: the notice of its question goes after 30 s, and then nothing on the screen said it.

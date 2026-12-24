@@ -74,11 +74,11 @@ def beside_others():
   return next((one for one in those if one["id"] == getattr(me, "session", None)), None) if len(those) > 1 else None
 def how(one):
   """The state of a session in a word or two, and how long ago something happened there."""
-  return HOW.get(one.get("state"), ""), seconds(max(0, me.now - one["at"])) if one.get("at") else ""
+  return "folder gone" if one.get("gone") else HOW.get(one.get("state"), ""), seconds(max(0, me.now - one["at"])) if one.get("at") else ""
 
 @wrap("deeds")
 def _(below):
-  made = [deed(headed(one), lambda id=one["id"]: goes_to(id), about="   ".join(["Session in " + "/".join(one["folder"].split("/")[-2:]) if one["project"] else "Session with no folder", *[said for _, _, said in (one.get("asks") or [])[:1]], *[said for said in (one.get("branch"), one.get("why")) if said]]), group="Sessions", rare=n >= 5, tells=how(one), thing=f"switch {one['id']}") for n, one in enumerate(nearby() or [])]
+  made = [deed(headed(one), lambda id=one["id"]: goes_to(id), about="   ".join(["Session in " + "/".join(one["folder"].split("/")[-2:]) if one["project"] else "Session with no folder", *["".join(s for s, *_ in inline(said)) for _, _, said in (one.get("asks") or [])[:1]], *[said for said in (one.get("branch"), one.get("why")) if said]]), group="Sessions", rare=n >= 5, tells=how(one), thing=f"switch {one['id']}") for n, one in enumerate(nearby() or [])]
   made += [deed(id, lambda why=why: notice(why, "bad"), about=why, group="Sessions", rare=len(siblings.rows or []) > 0, tells=("not readable", "")) for id, why in siblings.wrong]
   at = next((n for n, one in enumerate(below) if one.group == "More"), len(below))
   return [*below[:at], *made, *below[at:]]
@@ -86,9 +86,6 @@ def _(below):
 @command
 def sessions():
   """Go on in another session of this machine, in this window"""
-  find_session()
-
-def find_session():
   lists("Sessions", "Search sessions")
 
 @widget("near")
@@ -100,13 +97,14 @@ def told_():
   return [{**one, "called": headed(one), "news": news.rows.get(one["id"], ("",))[0]} for one in siblings.rows if one["name"]] if nearby(10) else None
 
 @click("siblings")
-def _(_): find_session()
+def _(_): sessions()
 @tip("siblings")
 def _(_): return [("click to find one of them", "faint")]
 
 def goes_to(id):
   news.rows.pop(id, None)
-  do("session", id)
+  gone = next((one for one in siblings.rows or [] if one["id"] == id and one.get("gone")), None)
+  notice(f"{headed(gone)} cannot open, since its folder is gone: {homed(gone['folder'])}. Where it stands now, furb move {id} goes on with it", "bad") if gone else do("session", id)
 @click("switch")
 def _(id): goes_to(id)
 @tip("switch")

@@ -1,5 +1,5 @@
 """What the kit projects shows in the real window: his sessions under their projects, and what a right click does there."""
-import os, pathlib, pwd, shutil, signal, struct, subprocess, sys
+import json, os, pathlib, pwd, shutil, signal, struct, subprocess, sys
 
 
 def arranges(w):
@@ -40,6 +40,51 @@ def nowhere(w):
   w.until(r"▪ No folder.*\n.* Sew a coat"); w.shown("nowhere_list"); w.press(*w.find(" Sew a coat"))
   w.until(r"(?m)^ +furb +(\S.*)?no folder"); w.until("(?m)^ *┃? *Sew a coat"); w.shown("nowhere")
   w.resize(68, 50); w.until("no folder"); w.shown("nowhere_narrow")
+
+
+def lists_all(w):
+  """/sessions shows each session under its project, with the sign that this project has in the side, in the top and on the first screen too, how it stands, what it does, its size and its age. Those that he archived stand last, and with a word to find one the sign stands before the name."""
+  w.resize(198, 50); w.until("to main +script"); w.type("Wash the car\r"); w.until("You are welcome")
+  furb = lambda *words: subprocess.run([w.furb, *words], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
+  ids = {}
+  for folder, says in (("shop", "Paint the door"), ("shop", "Saw the wood"), ("barn", "Feed the cat"), ("barn", "Mend the roof")):
+    (w.base / folder).mkdir(exist_ok=True); furb("sessions", "rename", ids.setdefault(says, furb("sessions", "new", str(w.base / folder))), says); furb("--in", ids[says], "say", says)
+  furb("sessions", "archive", ids["Mend the roof"])
+  subprocess.Popen([w.furb, "--in", ids["Saw the wood"], "say", "/run await bash('sleep 300')"], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # it waits for the end
+  try:
+    w.until("Saw the wood +working"); w.until(r"(?s)\A(?!.*Mend the roof)"); w.until("furb +▪ room"); w.point(9, 9); w.type("/sessions\r"); w.until("Search sessions")
+    how = r".* +(now|\dm)"
+    w.until(r"(?s)▪ shop *\n +Saw the wood +working" + how + r" *\n +Paint the door +idle" + how + r" *\n *\n.*▪ barn *\n +Feed the cat +idle" + how + r".*\n +Archived *\n +Mend the roof +archived"); w.shown("lists_all")
+    w.type("cat"); w.until("▪ Feed the cat"); w.shown("lists_all_found"); w.type("\x1b"); w.resize(68, 50); w.type("/sessions\r"); w.until(r"▪ shop *\n +Saw the wood"); w.shown("lists_all_narrow"); w.type("\x1b")
+    new = type(w)(w.base, 68, 45, words=("--in", furb("sessions", "new", str(w.base / "barn")))); new.until("(?s)Or go on with.*▪ Saw the wood"); new.shown("lists_all_first"); new.kill()
+  finally: furb("--in", ids["Saw the wood"], "stop")  # what runs there holds the end of this play
+
+
+def holds_all(w):
+  """A pause from the list holds the whole session, also when he spoke last to another agent there, and one press lets all of it go on, also an agent that was paused alone. A session that asks him keeps its row where the list has no place for all."""
+  w.resize(198, 50); w.until("to main +script"); w.type("Wash the car\r"); w.until("You are welcome")
+  env = {**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}
+  furb = lambda *words: subprocess.run([w.furb, *words], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
+  ids = {}
+  for says in ("Paint the door", "Saw the wood", "Feed the cat", "Mend the roof"): furb("sessions", "rename", ids.setdefault(says, furb("sessions", "new", str(w.base))), says); furb("--in", ids[says], "say", says)
+  id, row = ids["Paint the door"], "Paint the door( ★)?"
+  why = lambda: next(one["why"] or "" for one in json.loads(furb("sessions", "--json"))["sessions"] if one["id"] == id)
+  for says in ids: w.until(says + r" +(now|\dm)")  # none comes in above the others any more
+  furb("--in", id, "say", "/start_agent ash"); furb("--in", id, "say", "@ash hello"); w.point(9, 9)
+
+  def picks(act): w.press(*w.find(row), 2); w.until(act); w.press(*w.find(act)); w.point(9, 9)
+  w.until(row + r" +(now|\dm)"); picks("pause it"); w.until(row + " +paused"); assert why().startswith("main is paused"), why()
+  picks("(?<!you )let it go on"); w.until(row + r" +(now|\dm)")
+  furb("--in", id, "say", "/pause ash"); w.until(row + " +paused"); assert why().startswith("ash is paused"), why()
+  picks("(?<!you )let it go on"); w.until(row + r" +(now|\dm)")
+  asks = subprocess.Popen([w.furb, "--in", id, "say", "/run await ask(bool, 'May I paint it red?', '@people')"], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # it waits for the end
+  own_row = "(?m)" + row + " +asks you$"  # the line above the input says it too, for 30 s
+  try: w.until(own_row); w.resize(198, 17); w.until("find another"); w.until(own_row); w.shown("holds_all"); assert "Saw the wood" not in w.text(), "all have a place, so this shows nothing"
+  finally: furb("--in", id, "stop"); asks.wait()
+  # each window that is open on a session tells of a new name there, and what he chose for that agent outlives the second word too
+  (own := w.base / "chosen").mkdir(); new = {"act": "renamed", "id": "s/ash", "name": "s/oak"}
+  said = subprocess.run([sys.executable, pathlib.Path(holds_all.__code__.co_filename).with_name("chosen.py"), "s"], cwd=own, input="".join(json.dumps(one) + "\n" for one in ({"act": "pin", "id": "s/ash"}, {"act": "group", "id": "s/ash", "name": "Trees"}, new, new)), capture_output=True, text=True, check=True).stdout
+  assert json.loads(said.splitlines()[-1])["chosen"] == {"pinned": ["s/oak"], "groups": {"s/oak": "Trees"}, "grouped": ["s/oak"]}, said
 
 
 def trashes(w):
@@ -86,5 +131,5 @@ def tends(w):
   picks(" birch +idle", "retire it"); w.until("Retire birch"); w.type("\r"); w.until(r"(?s)\A(?!.* birch +idle)"); w.until(" yew +idle")
 
 
-WINDOWS = {"arranges": ('say("You are welcome.")', arranges), "nowhere": ('say("You are welcome.")', nowhere), "tends": ('say("It is said.")', tends), "trashes": ('say("You are welcome.")', trashes)}
-WINDOW_PLANTS = {"trashes": ("'its files go along'}\"): does", "'its files go along'}\") and not id: does"), "nowhere": ('one["project"] or "No folder"', 'one["project"] or one["folder"]'), "tends": ('  for agent in living():', '  groups = {}\n  for agent in living():'), "arranges": ('or not one["archived"] and one["id"] not in told.away or', "or True or")}
+WINDOWS = {"arranges": ('say("You are welcome.")', arranges), "nowhere": ('say("You are welcome.")', nowhere), "tends": ('say("It is said.")', tends), "holds_all": ('say("You are welcome.")', holds_all), "trashes": ('say("You are welcome.")', trashes), "lists_all": ('say("You are welcome.")', lists_all)}
+WINDOW_PLANTS = {"holds_all": ("asks(one)) for one in unfolded(name", "False) for one in unfolded(name"), "lists_all": ('    a.sign = signed(one)', '    a.sign = ("  ", "")'), "trashes": ("'its files go along'}\"): does", "'its files go along'}\") and not id: does"), "nowhere": ('one["project"] or "No folder"', 'one["project"] or one["folder"]'), "tends": ('  for agent in living():', '  groups = {}\n  for agent in living():'), "arranges": ('or not one["archived"] and one["id"] not in told.away or', "or True or")}

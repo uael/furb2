@@ -124,8 +124,8 @@ def hints(*those, right=None, last=(), on="key", left=None):
     shown.append(text((keyed(key_), ""), (f" {what}" + "   ", "dim"), on=f"{on} {does}" if does else ""))
   return row(text(*left, "   ") if left else text("  "), *shown, *([text("", grow=True), text(*pieces(right), w=sum(len(p[0]) for p in pieces(right)), cut=True)] if right else [text("")]))
 def deed(name, does, slash="", about="", key="", group="", now_="", also=None, rare=False, tells=(), stays=False, says=("run", "edit"), thing=""):
-  """One thing that he can do: its name in plain words, what enter does, its slash form, what it is for, its key, its group and how it stands now. also is what tab does. A rare one shows only once letters find it. tells is two short texts in the place of its slash form and its key. One that stays leaves the list of its group open, and says is what enter and tab do, in the words of the foot. thing is the name of a part of the page, as "agent ann", whose menu the second button opens on its row too."""
-  return types.SimpleNamespace(name=name, does=does, slash=slash, about=about, key=key, group=group, now=now_, also=also, rare=rare, tells=tells, stays=stays, says=says, thing=thing, lit=())
+  """One thing that he can do: its name in plain words, what enter does, its slash form, what it is for, its key, its group and how it stands now. also is what tab does. A rare one shows only once letters find it. tells is two short texts in the place of its slash form and its key. One that stays leaves the list of its group open, and says is what enter and tab do, in the words of the foot. thing is the name of a part of the page, as "agent ann", whose menu the second button opens on its row too. A kit gives one a sign before its name, or as under a heading of its own and the sign of that."""
+  return types.SimpleNamespace(name=name, does=does, slash=slash, about=about, key=key, group=group, now=now_, also=also, rare=rare, tells=tells, stays=stays, says=says, thing=thing, sign=None, under=None, lit=())
 
 def above(x, y, node, w=40):
   """A widget that stands over the others, at a column and a row."""

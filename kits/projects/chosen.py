@@ -21,7 +21,8 @@ def keep(act, id, name):
     pinned, groups = now.get("pinned", []), now.get("groups", {})
     if act in ("pin", "unpin"): pinned = [one for one in pinned if one != id] + [id] * (act == "pin")
     if act == "group": groups = {**{one: said for one, said in groups.items() if one != id}, **({id: name} if name else {})}
-    if act == "renamed": pinned, groups = [name if one == id else one for one in pinned if one != name], {name if one == id else one: said for one, said in groups.items() if one != name}
+    # Each window that is open there tells of a new name, so all but the first find nothing to do.
+    if act == "renamed" and (id in pinned or id in groups): pinned, groups = [name if one == id else one for one in pinned if one != name], {name if one == id else one: said for one, said in groups.items() if one != name}
     with open("chosen.new", "w") as file: json.dump({**now, "pinned": pinned, "groups": groups}, file)
     os.replace("chosen.new", "chosen.json")
 
@@ -46,7 +47,7 @@ def does(act, id, name):
     said, why = furb("sessions", "remove", "--json", id)
     why = why or json.loads(said).get("why", "")
     if not why: return tells(gone=name)
-  else: _, why = furb("--in", id, "say", "/" + act)
+  else: _, why = furb("--in", id, "say", f"/{act} main")  # a word without a name goes to whom he spoke last. The first agent hears this one by each later name, and all that it began are held with it
   tells(**({"why": why} if why else {}))
 
 
