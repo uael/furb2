@@ -829,7 +829,11 @@ impl<'a> Frame<'_, 'a> {
       // the last cell says how its text goes on in the next row
       if let (false, Some(next), Some(last)) = (part.is_empty(), found.get(at + 1), row.last_mut()) {
         let gap = body.get(part.end..next.start).unwrap_or_default();
-        last.style.marks |= if gap.is_empty() && last.glyph != SPACE { ON } else if gap.iter().all(|cell| cell.glyph == SPACE) { SPACED } else { 0 };
+        if gap.iter().all(|cell| cell.glyph == SPACE) {
+          last.style.marks |= if gap.is_empty() && last.glyph != SPACE { ON } else { SPACED };
+          // a ground ends with the last word of its row
+          row.iter_mut().rev().take(part.len()).take_while(|cell| cell.glyph == SPACE).for_each(|cell| cell.style.paper = 0);
+        }
       }
       if at == 0 && (rest.is_some() || !right.is_empty()) {
         let gap = wide.saturating_sub(span(&row) + span(right));
@@ -1142,6 +1146,15 @@ mod tests {
   fn a_wide_sign_takes_two_columns_and_never_half_a_place() {
     let (_, rows) = drawn(&json!(["t", {}, [["日本語 ok 👩‍💻!", ""]]]), 5, 4);
     assert_eq!(rows, ["日本", "語 ok", "👩‍💻!", ""]);
+  }
+
+  /// Words on a ground that broke over two rows painted the blank at the end of the first one too.
+  #[test]
+  fn the_ground_of_broken_words_ends_with_the_last_word_of_the_row() {
+    let (painter, rows) = drawn(&json!(["t", {}, [["aa bb cc", "on:#112233"]]]), 6, 2);
+    assert_eq!(rows, ["aa bb", "cc"]);
+    let ground: Vec<String> = painter.stands().map(|row| row.iter().map(|cell| if cell.style.paper == 0 { '.' } else { '#' }).collect()).collect();
+    assert_eq!(ground, ["#####.", "##...."]);
   }
 
   /// A menu that opened over half of a wide sign left a piece of itself there once it closed.
