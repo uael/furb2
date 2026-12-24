@@ -603,7 +603,7 @@ lines = [
   { says = "The view of an agent that began as a copy shows the talk that it took from its source and then its own work, each message once, with a mark where the copy begins.", at = "window" },
   { says = "The whole session shows as one graph in color: he goes nearer and farther, moves around, and acts on a program where it stands.", at = "window" },
   { says = "With 27 agents open he still reads in the list what each one is for, and which of them are paused.", at = "window" },
-  { says = "He says how many requests a model on his own machine takes at once, for all sessions together, so it stays fast.", at = "kits/openai" },
+  { says = "He says how many requests a model on his own machine takes at once, for all sessions together, so it stays fast.", run = "openai", at = "kits/openai" },
 ]
 
 [[story]]
