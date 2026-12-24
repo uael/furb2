@@ -73,16 +73,10 @@ def payer(agent):
   """Who answers an agent: the account of its last reply, or the one that the first will take."""
   return re.sub(r" \(.*\)$", "", agent.get("who") or (ready(agent.get("model") or "").get("who") or "").split(", then ")[0])
 
-def folder_of(agent):
-  """Where an agent works: the folder of its last command, and that of the session at first."""
-  at = agents.get(agent, {}).get("folder") or "."
-  return homed(me.folder if at == "." else at if at[0] in "/~" else f"{me.folder.rstrip('/')}/{at}")
-
 @widget("top")
 def top():
   some = living()
-  before, _, last = folder_of(view.agent).rstrip("/").rpartition("/")
-  if len(before) > (most := max(me.width // 3, 12)): before = "…" + before[1 - most:]
+  before, _, last = me.folder.rstrip("/").rpartition("/")
   here = [p["name"][1:] for p in others() if p["here"]] if me.linked else []
   right = [] if me.linked and me.whole else [(spin() + " ", "warn"), ("reading the past" if me.linked else me.why or "starting", "warn"), (f" {int(me.now - since)}s" if me.now - (since := me.since or me.began) >= 1 else "", "dim")]
   if me.linked and (still := told_state(view.agent, 40)): right = [("‖ ", "warn"), *(still if me.width >= 100 else still[:3]), ("   ", "")]
@@ -93,7 +87,7 @@ def top():
 
 # The room.
 
-where = types.SimpleNamespace(at=None, skip=0, drew=None)  # the last item that is seen and how many of its rows are below, or None at the end. drew says what the last frame ended with
+where = types.SimpleNamespace(at=None, skip=0)  # the last item that is seen and how many of its rows are below, or None at the end
 
 def spent(agent=""):
   """What an agent cost so far, or all of them, over each compaction, at list price."""
@@ -102,7 +96,7 @@ def spent(agent=""):
 
 def ends_at():
   """Where the view stands as the last frame shows it. The top of the room stops a scroll, and while its end is on the screen it follows what comes."""
-  (key, last), where.drew = where.drew or ("", False), None
+  (key, last), me.drew = me.drew or ("", False), None
   if not key or where.at is None and not now.hold: return
   at = where.at if where.at is not None else next((n for n in reversed(range(len(items))) if items[n].key == key), len(items) - 1)
   skip, now.hold, now.to = me.skip if now.hold else min(where.skip, me.skip), "", 0
@@ -118,7 +112,7 @@ def stand(at, skip):
   while i >= 0 and full - skip < me.height: full += rows(i); i -= 1
   while at < last and (skip < 0 or full < me.height): at += 1; skip += rows(at); full += rows(at)
   if i < 0 and not behind(): skip = min(skip, max(full - me.room, 0))  # its first row is the end of the way up
-  where.at, where.skip, where.drew = (None, 0, None) if at == last and skip <= 0 else (at, skip, None)
+  where.at, where.skip, me.drew = (None, 0, None) if at == last and skip <= 0 else (at, skip, None)
 
 def unsent():
   """What this person sent and the log does not hold yet."""
@@ -136,7 +130,7 @@ def room():
   if where.at is None: seen, skip = [*items, *sent], 0
   else: seen, skip = items[:where.at + 1], where.skip
   if len(seen) < 2 * me.height and me.empty < 3: more()  # a view that has little does not read the whole log for it, until a person scrolls
-  if items: where.drew = items[-1 if where.at is None else where.at].key, where.at in (None, len(items) - 1)
+  if items: me.frame["drew"] = items[-1 if where.at is None else where.at].key, where.at in (None, len(items) - 1)
   # the items that the screen shows with half a screen above, so that the next scroll knows how tall these are. No more: each costs time in each frame
   drawn, at, room_, most = [], len(seen), me.height + me.height // 2 + skip, max(usual() // 2, 1)
   me.at.clear()
@@ -991,7 +985,7 @@ def found():
   low = at[1].lower() if at else ""
   return sorted([g for g in got if low in g[0].lower()], key=lambda g: not (g[0].lower().startswith(low) or g[0].lower().rsplit("/", 1)[-1].startswith(low)))[:200]
 
-FIRST = "model", "effort", "cd", "find", "copy", "stop", "config", "context", "people", "allow", "help", "quit"  # the order of what is no kit's
+FIRST = "model", "effort", "find", "copy", "stop", "config", "context", "people", "allow", "help", "quit"  # the order of what is no kit's
 LABELS = {"find": "Find in this session", "copy": "Copy the last answer", "context": "See what fills the context", "help": "List all commands", "quit": "Close this window"}
 
 @once
@@ -1441,7 +1435,7 @@ def meets(key, n, step, was=None):
   if now.hit and now.hit[0] != key: folds[now.hit[0]] = now.fold
   if not now.hit or now.hit[0] != key: now.fold = was
   now.hit, now.hold, now.to, now.past, me.dirty = (key, n), key, step, "", True
-  where.at, where.skip, where.drew = next(n for n, i in enumerate(items) if i.key == key), 0, None
+  where.at, where.skip, me.drew = next(n for n, i in enumerate(items) if i.key == key), 0, None
   below()
 
 @key("ctrl+f")
@@ -1522,7 +1516,7 @@ def _(_): fill("/model ")
 @click("effort")
 def _(_): fill("/effort ")
 @click("folder")
-def _(_): copy(folder_of(view.agent))
+def _(_): copy(me.folder)
 @click("link")
 def _(where): do("open", where)
 @click("file")
@@ -1562,7 +1556,7 @@ def _(where): return [(where, "link"), ("   press opens it", "faint")]
 @tip("halt")
 def _(_): return [("press stops it", "")]
 @tip("folder")
-def _(_): return [(at := folder_of(view.agent), ""), ("   press copies it", "faint"), *[(f"   the session began in {homed(me.folder)}", "faint")] * (at != homed(me.folder))]
+def _(_): return [(me.folder, ""), ("   press copies it", "faint")]
 @tip("model")
 def _(_):
   agent = agents.get(view.agent, {})

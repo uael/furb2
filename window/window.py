@@ -24,7 +24,7 @@ A text and (text, style) show ~ for the home of the machine of the session, and 
 A fault of a widget shows as a line, and the widget below stands in for it. state(name) outlives a new version of the code and a restart."""
 import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json, re, sys, time, traceback, types
 
-me = types.SimpleNamespace(rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, hits=0, beside=False, words=[], opened="", anew=False, known=False, told=False, whole=False, began=0.0, pages=0, paged=False, wakes=False, held={}, shown={}, back=False, hands="")
+me = types.SimpleNamespace(rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, drew=None, hits=0, beside=False, words=[], opened="", anew=False, known=False, told=False, whole=False, began=0.0, pages=0, paged=False, wakes=False, held={}, shown={}, back=False, hands="")
 out, made, brought, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
 loading = "furb"
 
@@ -994,7 +994,7 @@ def _opens(woken, about, old, others):
   if woken:
     if size == [me.wide, me.height]: me.width = width
     else: me.room += me.height - size[1]
-    me.__dict__.update(linked=False, since=0.0, why="", asking=None, tip=None, rests="", promised=None, theme=None, status=None, hands="", held={}, back=True, wakes=True, known=False, whole=False, paged=False, pages=0)  # the page waits for what was said since, and for who lives
+    me.__dict__.update(drew=None, linked=False, since=0.0, why="", asking=None, tip=None, rests="", promised=None, theme=None, status=None, hands="", held={}, back=True, wakes=True, known=False, whole=False, paged=False, pages=0)  # the page waits for what was said since, and for who lives
     painted.clear()
     for name in [*helpers]: receive("ended", name, "")
     spaces = {m[0]: m[3].__globals__ for m in made}
@@ -1025,7 +1025,9 @@ def draw():
   if opens and me.back and not me.held: return None  # what stands on the screen stays until the page is here
   try:
     tree = drawn()
-    if "bare" not in me.frame or me.now - me.began >= 1: return tree
+    if "bare" not in me.frame or me.now - me.began >= 1:
+      me.drew = me.frame.get("drew")  # the key of the item that this frame ends with, and whether it is the last. A page that is held back was never laid out, so what the terminal said of an older one would move him
+      return tree
     again(me.began + 1 - me.now)  # after a kill nothing of the last page stands here, so the first one comes with what its parts ask for
   finally: me.frame = None
 def drawn():
