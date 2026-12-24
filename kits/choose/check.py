@@ -455,7 +455,19 @@ def decided(w):
   assert "answers it" not in w.text(), f"he is asked all the same:\n{w.text()}"
   w.type("/decisions\r"); w.until("Decisions +2"); w.until("red +Which color.*nobody was asked"); w.type("\x1b[A\r"); w.until("SQLite +holds")
   w.type("\x1b"); w.until("Decisions +2"); w.type("\x1b"); w.until("Message main")
+def overtaken(w):
+  """What he types to a question that another window answers first is no order when he presses enter: it goes to nobody unasked."""
+  two = type(w)(w.base)
+  try:
+    two.until("to main +script"); w.until("to main +script"); w.type("go\r"); w.until("enter answer"); two.until("enter answer"); w.rest(1); two.rest(0.5)
+    w.type("no"); w.until("› no"); two.type("red\r"); two.until("got red"); w.until("got red"); w.until("@.* answered first: red"); w.type("\r"); w.rest(2)
+    assert w.said() == ["go"], w.said()
+  finally: two.kill()
+
 WINDOWS = {
+  "overtaken": ("""say("got " + await ask(str, "Which color?", to="@people"))
+---
+say("an order came")""", overtaken),
   "led": ("""if globals().get("n") is None: n = 1; say("The rows live in " + await choose("Where do the rows live?", {"SQLite": [90, "one file"], "Postgres": [35, "a server to keep"]}) + ".")""", led),
   "mine": ("""if "got" not in globals():
   got = await choose("Where do the rows live?", {"SQLite": [82, "one file", "One file beside the log."], "Postgres": [71, "many writers", "A server on port 5432."]})
@@ -499,6 +511,7 @@ except NameError:  # the news that nobody answered asks for one more reply, whic
   say(f"got {won}")""", runs_out),
 }
 WINDOW_PLANTS = {
+  "overtaken": ('return leave(a) if key in ("enter",', 'return (leave(a), press(key))[1] if key in ("enter",'),
   "led": (' if how.get("led") else f"nobody', ' if 0 else f"nobody'),
   "plain": ("SORTS.get(f.answer_type) or ", ""),
   "mine": ('p["line"].get("answer")): p for p', 'p["line"].get("answered")): p for p'),

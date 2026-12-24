@@ -66,11 +66,19 @@ def unsaid():
   asked = [(p["line"].get("to"), p["line"].get("command") or "") for p in state("sent").values()]
   if called.key != (key := (len(orders), len(every), asked)):
     those = {f"{agent}.{line[7:]}" for agent, line in [*asked, *((agent, line) for (agent, _), line in orders.items())] if line[:7] == "/unsay "}
+    for row, agent in sorted((int(name[7:]), agent) for (agent, name), line in orders.items() if line == "/unsay 0"):  # it took his last words before it
+      those |= {f"{agent}.{last}" for last in [max((r for (a, r), (*_, mine) in moments.items() if a == agent and mine and r < row and f"{a}.{r}" not in those), default=0)]}
     called.key, called.keys = key, those and those - {f"{i.agent}.{i.about[7:]}" for i in every if i.sort == "talk" and str(i.about)[:7] == "/unsay " and getattr(i, "failed", False)}
   return called.keys
 
 @wrap("called back")
 def _(below, i):
+  if one := state("sent").get(i.key):  # no log has it yet, so it has no row: what takes it back goes right behind it
+    if not me.linked and one["at"] >= me.since: del state("sent")[i.key]  # it never left this window
+    elif not can(i.agent): return below
+    else: one["back"] = True; send(command="/unsay 0", to=i.agent)
+    me.dirty = True
+    return True
   agent, _, row = i.key.rpartition(".")
   if not row.isdigit() or not can(agent): return below
   send(command=f"/unsay {row}", to=agent)

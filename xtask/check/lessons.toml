@@ -29,9 +29,7 @@ held = [
   { law = "A saved memory that the disk changed is thrown away, and its agent plays its past from the log.", case = "xtask/check/breaks.py flipped", at = "crates/furb-session", line = "was == by && all != own", instead = "was == by && all != own && false" },
   { law = "A project that gets another name keeps its talk.", case = "xtask/check/breaks.py renamed", at = "crates/furb", line = "find(|one| marked(one))", instead = "find(|one| marked(one) && false)" },
   { law = "A write through a link goes to the file that it names, also when nothing stands there yet.", at = "crates/furb-machine", line = "fs::read_link(path).ok().map(|to| path.with_file_name(to))" },
-]
-gap = [
-  { law = "Two windows of one person keep both drafts and both unsent messages.", see = "type in A, then in B, kill both", where = "crates/furb-window" },
+  { law = "Two windows of one person keep both drafts and both unsent messages.", case = "xtask/check/window.py twofold" },
 ]
 
 [[mistake]]
@@ -95,9 +93,7 @@ held = [
   { law = "People read once that a log is damaged while no whole copy of it stands, and its agent goes on.", case = "xtask/check/breaks.py nospare", at = "crates/furb-log", line = "if let Some(why) = damage(&new)? {", instead = "if let Some(why) = damage(&new)?.filter(|_| stand(&spare.log).unwrap_or(true)) {" },
   { law = "A word that reached nobody is told once to the ask that said it.", case = "xtask/check/breaks.py wordlost", at = "crates/furb-session", line = "(Err(why), Ok(Call::Say(one))) if !stopped => {", instead = "(Err(why), Ok(Call::Say(one))) if !stopped && false => {" },
   { law = "A repair of the engine that comes while a fault of the one before is judged stays, and gets the event that failed.", case = "xtask/check/changes.py overtaken", at = "crates/furb-session", line = 'let stands = self.running.now("") == Some(&failed);', instead = 'let stands = true || failed.is_empty();' },
-]
-gap = [
-  { law = "The window says when the daemon does not answer.", see = "stop the daemon with SIGSTOP: a green dot stays", where = "crates/furb-window" },
+  { law = "The window says when the daemon does not answer.", case = "xtask/check/window.py silences" },
 ]
 
 [[mistake]]
@@ -134,8 +130,6 @@ held = [
   { law = "A write that was told to stop changes no file, also when it waited for its turn or a kill came, and stands as open until it is over.", case = "xtask/check/breaks.py lets", at = "crates/furb-session", line = "has.strong_count() == 0", instead = "has.strong_count() == 99" },
   { law = "A reply that came whole is never paid again, whatever its upkeep does after it.", case = "kits/codex/try.py a full disk", at = "kits/codex/codex.py", line = "tidy(lambda: save(mine, thought))", instead = "save(mine, thought)" },
   { law = "What Claude tells of its limits in the middle of a reply costs no reply on a full disk.", case = "kits/claude/try.py a full disk" },
-]
-gap = [
 ]
 
 [[mistake]]
@@ -220,10 +214,10 @@ held = [
   { law = "A question that he answered leaves the card at once and for good, also while the session is busy.", case = "xtask/check/window.py mine", at = "kits/choose/window.py", line = 'p["line"].get("answer")): p for p', instead = 'p["line"].get("answered")): p for p' },
   { law = "Each sign completes what it names, and a wrong command keeps what was typed.", case = "xtask/check/window.py signs" },
   { law = "A part changes in the open window, and the draft and the caret stay.", case = "xtask/check/window.py widget" },
+  { law = "What a person types to a question never becomes an order when somebody else answered it first.", case = "xtask/check/window.py overtaken" },
 ]
 gap = [
   { law = "The view stays on the row that a person reads while work comes above and below it.", see = "scroll up beside a running program: rows are counted from the end", where = "crates/furb-window" },
-  { law = "What a person types to a question never becomes an order when somebody else answered it first.", see = "Ada types no, Bob answers, Ada presses enter", where = "crates/furb-window" },
 ]
 
 [[mistake]]
@@ -276,8 +270,6 @@ held = [
   { law = "A line that comes again finds the agent that has it, whoever began or ended since.", case = "xtask/check/breaks.py called", at = "crates/furb-session", line = "if let Some(whom) = held {", instead = "if let Some(whom) = held.filter(|_| false) {" },
   { law = "A name that a program binds never breaks a command of a person.", case = "xtask/check/orders.py a name that a program binds breaks each command" },
 ]
-gap = [
-]
 
 [[mistake]]
 name = "paid"
@@ -293,8 +285,6 @@ held = [
   { law = "A request that was refused is not sent again as it was.", case = "xtask/check/orders.py a reply that is refused" },
   { law = "95% of the input comes from the cache in real work, and what was paid again is told by its cause.", at = "xtask/check/cached.py", line = "LEAST, SHARE = 20, .95" },
   { law = "Agents that begin alike at once pay one time for what they share.", case = "kits/claude/try.py copies at once" },
-]
-gap = [
 ]
 
 [[mistake]]
@@ -387,8 +377,6 @@ held = [
   { law = "A second stop ends a program that catches everything.", case = "xtask/check/orders.py a program that catches its stop runs for ever" },
   { law = "What a command starts while it is ended ends too. Each has a test in the crate.", at = "crates/furb-machine", line = "let met = signalled(leader, Signal::KILL)?;" },
 ]
-gap = [
-]
 
 [[mistake]]
 name = "order"
@@ -430,8 +418,6 @@ held = [
   { law = "Two agents whose names differ in case alone never share a folder.", case = "xtask/check/breaks.py cased" },
   { law = "A file of a kit or of the window binds no name twice, so no def reads a later one of the same name.", case = "xtask/check/onename.py", at = "kits/choose", line = "_an_end = asyncio.Event()", instead = "_ended = asyncio.Event()" },
 ]
-gap = [
-]
 
 [[mistake]]
 name = "left"
@@ -445,8 +431,6 @@ held = [
   { law = "An agent that ends stops what ran for it.", case = "xtask/check/breaks.py leaves" },
   { law = "A check removes what a run before it left.", at = "xtask/check/kills.py", line = "shutil.rmtree(old, ignore_errors=True)" },
   { law = "A write that was killed leaves no hidden copy in the folder of the person.", case = "xtask/check/breaks.py uncopied" },
-]
-gap = [
 ]
 
 [[mistake]]
@@ -476,9 +460,7 @@ held = [
   { law = "What Claude Code adds or changes by itself is seen on a stand-in.", case = "kits/claude/try.py same bytes" },
   { law = "A path that a socket cannot take still serves.", case = "xtask/check/breaks.py far" },
   { law = "One bad line of a provider is left out, and the reply goes on.", case = "kits/claude/try.py lines that are none" },
-]
-gap = [
-  { law = "A signal gives the terminal back as it was.", see = "kill -TERM of a window: the mouse stays on", where = "crates/furb-window" },
+  { law = "A signal gives the terminal back as it was.", case = "xtask/check/window.py signals" },
 ]
 
 [[mistake]]

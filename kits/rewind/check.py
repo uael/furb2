@@ -1,5 +1,5 @@
 """The files of a moment come back with it, and what another hand changed stays."""
-import json, re, subprocess, time
+import json, os, re, signal, struct, subprocess, time
 PROGRAMS = ["print(await rewind())", "await rewind('none')"]
 LINES = {"/rewind reply45 that way fails": {"to": "reply45", "note": "that way fails"}, "/unsay 3": {"row": 3}, "/revert back=yes write1": {"back": True, "name": "write1"}}
 class Waits:
@@ -383,7 +383,23 @@ def reverts_all(w):
 
 # A real model takes longer than git, and on a busy machine this one would begin its command before the files were kept.
 _TWO = 'await asyncio.gather(*[a for a in calls.values() if a.kit == "rewind"])\nawait bash("echo two > a")\nsay("wrote it")'
-WINDOWS = {"rewinds": (_TWO, rewinds), "rewinds_on": ('await bash("echo two > a")\nsay("I read " + [text for name, text in history if name[0] == "@"][-1])', rewinds_on), "rewinds_bare": (_TWO, lambda w: rewinds(w, False)), "rewinds_led": (_TWO, lambda w: rewinds(w, name="lead")), "reverts": ("""await bash("printf 'one\\\\ntwo\\\\nthree\\\\n' > a.py")
+def hung(w):
+  """Holds the program of the session still, and gives the function that lets it go on."""
+  [one] = struct.unpack("<I", (w.session() / "lock").read_bytes()[:4]); os.kill(one, signal.SIGSTOP)
+  return lambda how=signal.SIGCONT: os.kill(one, how)
+
+def unstarts(w):
+  """What he takes back while the session has not heard it yet never starts: it stands in the input alone, and only what he sends then is read."""
+  w.until("to main +script"); w.type("one\r"); w.until("read 1: ONE"); w.until("Done"); goes = hung(w)
+  try:
+    w.type("paint the dor\r"); w.until("paint the dor +sending"); w.rest(0.3); w.type("\x1b[A"); w.until("┃ paint the dor"); w.rest(0.3)
+    assert w.text().count("paint the dor") == 1, w.text()
+  finally: goes()
+  w.rest(3); assert w.text().count("paint the dor") == 1 and "DOR" not in w.text() and "/unsay" not in w.text(), w.text()
+  w.type("\x7for\r"); w.until("read 2: PAINT THE DOOR"); w.rest(0.5); assert not re.search(r"paint the dor\s", w.text()), w.text()
+
+WINDOWS = {"unstarts": ("""said = [t for w, t in history if w[0] == "@"]
+say(f"read {len(said)}: {said[-1].split(chr(10))[0].upper()}")""", unstarts), "rewinds": (_TWO, rewinds), "rewinds_on": ('await bash("echo two > a")\nsay("I read " + [text for name, text in history if name[0] == "@"][-1])', rewinds_on), "rewinds_bare": (_TWO, lambda w: rewinds(w, False)), "rewinds_led": (_TWO, lambda w: rewinds(w, name="lead")), "reverts": ("""await bash("printf 'one\\\\ntwo\\\\nthree\\\\n' > a.py")
 t = await write((await read("a.py")).replace("two", "2"))
 await write(t.replace("2", "22"))
 say("wrote it")""", reverts),
@@ -391,4 +407,4 @@ say("wrote it")""", reverts),
 else:
   await bash("printf 'one\\n' > a.py"); done = await asyncio.gather(write((await read("a.py")).replace("one", "two")), write("b.py", "new\\n"))
   say("wrote it")""", reverts_all)}
-WINDOW_PLANTS = {"rewinds_on": ("  if not past: await asyncio.gather", "  await asyncio.gather", "agent.py"), "reverts_all": ('@wrap("undoes")', '@wrap("undoes_not")'), "rewinds": (" and bool(a.by)", ""), "rewinds_led": ('view.agent != me.first', 'view.agent != "main"'), "reverts": ("turned.rows[a.agent, name] = not m[2]", "pass")}
+WINDOW_PLANTS = {"unstarts": ('send(command="/unsay 0", to=i.agent)', "None"), "rewinds_on": ("  if not past: await asyncio.gather", "  await asyncio.gather", "agent.py"), "reverts_all": ('@wrap("undoes")', '@wrap("undoes_not")'), "rewinds": (" and bool(a.by)", ""), "rewinds_led": ('view.agent != me.first', 'view.agent != "main"'), "reverts": ("turned.rows[a.agent, name] = not m[2]", "pass")}

@@ -318,7 +318,7 @@ lines = [
   { says = "By a setting, sessions are copied to a second disk or machine while they work.", run = "breaks:secondcopy", at = "crates/furb-log" },
   { says = "A stop of work that runs holds also when the link was cut before it arrived.", run = "window:stops_cut", at = "crates/furb-session" },
   { says = "A script that asks furb again after a cut gets the answer of its first try, and the work is done once.", run = "breaks:reasked", at = "crates/furb" },
-  { says = "A message that he stops before it reached the session never starts.", at = "crates/furb-window/widgets" },
+  { says = "A message that he stops before it reached the session never starts.", run = "window:unstarts", at = "crates/furb-window/widgets" },
   { says = "When the files of the furb that runs go away under an open session, each kit goes on as it was, and one line says what is gone.", run = "breaks:unbuilt", at = "crates/furb-session" },
 ]
 

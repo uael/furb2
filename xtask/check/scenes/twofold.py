@@ -1,0 +1,20 @@
+import os, signal, struct
+
+def hung(w):
+  """Holds the program of the session still, and gives the function that lets it go on."""
+  [one] = struct.unpack("<I", (w.session() / "lock").read_bytes()[:4]); os.kill(one, signal.SIGSTOP)
+  return lambda how=signal.SIGCONT: os.kill(one, how)
+WORDS = 'say("heard")'
+PLANT = 'for one in "sent", "draft": state(one).clear() if one == "sent" else setattr(state(one), "text", "")\n'
+
+def twofold(w):
+  """Two windows of one person each keep their draft and what they sent while the session hung, also when all of it is killed at once."""
+  two = type(w)(w.base); w.until("to main +script"); two.until("to main +script"); goes = hung(w)
+  try:
+    for one, said, draft in (w, "first", "mine"), (two, "second", "yours"): one.type(f"@people {said}\r"); one.until(said + " "); one.type(draft); one.until("┃ " + draft); one.rest(1.2)
+    w.kill(); two.kill(); goes(signal.SIGKILL)
+    w.open(); w.until("to main +script"); two.open(); two.until("to main +script"); w.rest(2); two.rest(0.5)
+    assert sorted(w.said()) == ["first", "second"], w.said()
+    drafts = [draft for one in (w, two) for draft in ("mine", "yours") if "┃ " + draft in one.text()]
+    assert sorted(drafts) == ["mine", "yours"], w.text() + two.text()
+  finally: two.kill()

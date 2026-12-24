@@ -119,7 +119,7 @@ def stand(at, skip):
 
 def unsent():
   """What this person sent and the log does not hold yet."""
-  sent = [Item("talk", p["at"], k, who="@" + me.who, text=p["text"], to="", about="", mine=True, got=p["got"], agent=p["line"].get("to") or me.first) for k, p in state("sent").items() if p["text"]]
+  sent = [Item("talk", p["at"], k, who="@" + me.who, text=p["text"], to="", about="", mine=True, got=p["got"], agent=p["line"].get("to") or me.first) for k, p in state("sent").items() if p["text"] and not p.get("back")]
   return [i for i in sent if shows(i)]
 
 sending = []  # what this person sent and no log holds yet, as the last frame showed it
