@@ -164,9 +164,6 @@ struct Window<'a> {
   row: i64,
   clock: Option<f64>,
   watch: f64,
-  /// What the widgets keep, as JSON, and when it goes to the disk.
-  state: String,
-  due: f64,
   next: Events,
   faults: u32,
   /// When its sandbox failed last. A new sandbox lives a few steps before it meets the same fault, so a step that holds proves nothing.
@@ -280,13 +277,13 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   if !taken.is_empty() {
     (all, stamps) = texts(&shipped.root, &config, &taken)?;
   }
-  let sent = Sent::open(slot.file("sent"));
+  let sent = Sent::open(slot.file("sent"))?;
   let id = format!("{:x}{:x}", process::id(), now().to_bits() >> 12);
   let size = term.size();
   let program = env::current_exe().map_err(Fault::at("furb"))?;
   let (build, stands) = (built(&program), fs::canonicalize(&program).map_err(Fault::at(&program))?);
   let mut window = Window {
-    here, interpreter, sandbox, texts: all, config, memory, stamps, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: String::new(), due: f64::INFINITY,
+    here, interpreter, sandbox, texts: all, config, memory, stamps, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0,
     next, faults: 0, failed: 0.0, held: None, presses: (0, (0, 0), 0.0), pointer: Pointer::default(), paper: None, later: None, news: None, redraw: false, picture: 0.0, slot, others, sent,
     shut: BTreeMap::new(), goes: Goes::On, taken, programs: BTreeMap::new(), hands: Hands::Free, touched: 0.0, program, build, shipped, stands, tried: None, proves: String::new(), newer: Newer::Out,
   };
@@ -296,9 +293,13 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
     window.remembers();
   }
   window.link.end();
+  let lost = window.refused().map(|why| format!("what you wrote last is not kept: {why}"));
   let (goes, slot, mut memory) = window.left();
   memory.ends();
   done?;
+  if let Some(why) = lost {
+    return Err(Fault(why));
+  }
   if goes == Goes::Over {
     slot.leave()?;
     return again();
@@ -355,7 +356,7 @@ impl Window<'_> {
     let folder = self.here.far.map_or(folder, str::to_owned);
     // A sandbox counts what it sends from one, so each sandbox needs a name of its own: two events with one key are one event to a session.
     let id = format!("{}.{}", self.id, self.row);
-    (self.state, self.due, self.hands) = (old.get().to_owned(), f64::INFINITY, Hands::Free);
+    (self.slot.state.text, self.hands) = (old.get().to_owned(), Hands::Free);
     // A person opens it now, unless a newer build or a new sandbox goes on where he was.
     let (opened, anew, words) = (self.here.agent.unwrap_or_default(), self.row == 0 && !self.slot.mine && !self.here.trial, self.here.words);
     let about = json!({"id": id, "folder": folder, "offset": offset(), "width": self.size.0, "height": self.size.1, "cell": self.term.cell(), "releases": self.term.releases(), "opened": opened, "anew": anew, "words": words});
@@ -432,7 +433,7 @@ impl Window<'_> {
 
   /// Wait for a key, for the session or for the next moment at which something is due. It says whether a person did something.
   fn wait(&mut self, now: f64, typed: &mut Events, arena: &Bump) -> Result<bool> {
-    let times = [self.clock, self.news, self.pointer.still, self.link.due(), self.later.as_ref().map(|(_, at)| *at), self.term.halves().then_some(now + ESCAPE), (!self.next.0.is_empty()).then_some(now), self.painter.lives().then_some(self.picture), Some(self.due)];
+    let times = [self.clock, self.news, self.pointer.still, self.link.due(), self.later.as_ref().map(|(_, at)| *at), self.term.halves().then_some(now + ESCAPE), (!self.next.0.is_empty()).then_some(now), self.painter.lives().then_some(self.picture), Some(self.slot.state.due), Some(self.sent.file.due)];
     let due = times.into_iter().flatten().fold(self.watch, f64::min);
     let most = Timespec::try_from(Duration::from_secs_f64((due - now).clamp(0.0, 1.0))).map_err(|why| Fault(why.to_string()))?;
     let mut all = bumpalo::vec![in arena; PollFd::new(self.term.stdin(), if self.hands == Hands::Wait { PollFlags::empty() } else { PollFlags::IN })];
@@ -670,9 +671,9 @@ impl Window<'_> {
   }
 
   /// Whether a newer build would cut something now: a program that is busy, or what he is at and no restart brings back, such as a menu, a question
-  /// of the window or a text that he marked. He can also have left that, so it holds nothing for ever.
+  /// of the window or a text that he marked. He can also have left that, so it holds nothing for ever. What the disk refuses stands here alone.
   fn cuts(&self, now: f64) -> bool {
-    self.programs.values().any(|(_, busy)| *busy) || self.held.is_some() || (self.hands == Hands::Full || self.painter.marked()) && now - self.touched < LEFT
+    self.refused().is_some() || self.programs.values().any(|(_, busy)| *busy) || self.held.is_some() || (self.hands == Hands::Full || self.painter.marked()) && now - self.touched < LEFT
   }
 
   /// Whether a window on this text showed the session in a process of its own. So a text that fails cuts nothing, and the snapshot of a new one,
@@ -694,7 +695,7 @@ impl Window<'_> {
     self.watch = now + WATCH;
     let new = built(&self.program);
     let busy = self.cuts(now);
-    if !self.here.trial && !matches!(self.newer, Newer::Tries(..)) && new.is_some_and(|new| Some(new) != self.build && new.elapsed().is_ok_and(|age| age.as_secs() >= 1)) {
+    if !self.here.trial && self.refused().is_none() && !matches!(self.newer, Newer::Tries(..)) && new.is_some_and(|new| Some(new) != self.build && new.elapsed().is_ok_and(|age| age.as_secs() >= 1)) {
       if new != self.tried {
         self.tried = new;
         match self.tries() {
@@ -750,7 +751,7 @@ impl Window<'_> {
   /// Begin again in a new sandbox, which reads the session anew. What the widgets kept goes over.
   fn again(&mut self, why: &str) -> Result<()> {
     self.keep(f64::INFINITY)?;
-    let old = RawValue::from_string(mem::take(&mut self.state))?;
+    let old = RawValue::from_string(mem::take(&mut self.slot.state.text))?;
     let (sandbox, made) = woken(self.here, &self.interpreter, &self.texts, &mut self.memory)?;
     self.sandbox = sandbox;
     self.next.0.clear();
@@ -824,7 +825,9 @@ impl Window<'_> {
     match tree(kind.get())?.text() {
       "send" => {
         let line: Value = serde_json::from_str(one)?;
-        if self.sent.takes(acting, &line, now())? {
+        if self.sent.takes(acting, &line, now()) {
+          let why = self.sent.file.keep(f64::INFINITY);
+          self.tell(why)?;
           // What was judged goes, and not the text of the widget: that can hold a line within it.
           self.link.give(&line.to_string());
         } else {
@@ -834,13 +837,10 @@ impl Window<'_> {
       "promise" => self.sent.promises(acting, &serde_json::from_str(one)?, now()),
       "keep" => {
         self.sent.keeps(one, arena)?;
-        one.clone_into(&mut self.state);
-        if more.get() == "true" {
-          self.due = 0.0;
-          self.keep(f64::INFINITY)?;
-        } else {
-          self.due = self.due.min(now() + PAUSE);
-        }
+        let state = &mut self.slot.state;
+        one.clone_into(&mut state.text);
+        state.due = state.due.min(now() + PAUSE);
+        if more.get() == "true" { self.keep(f64::INFINITY)? }
       }
       "theme" => self.painter.dress(tree(one)?),
       "hands" => self.hands = match tree(one)?.text() { "wait" => Hands::Wait, "full" => Hands::Full, _ => Hands::Free },
@@ -863,7 +863,7 @@ impl Window<'_> {
         // With words it ends as something that failed, and keeps nothing.
         let why = tree(one)?.text();
         if !why.is_empty() {
-          self.due = f64::INFINITY;
+          self.slot.state.due = f64::INFINITY;
           return Err(Fault(why.to_owned()));
         }
         self.goes = Goes::Out;
@@ -943,17 +943,19 @@ impl Window<'_> {
     Program::start(command).map_err(Fault::at(&program))
   }
 
-  /// Write what the widgets keep once its time came, and with no end of the time all of it before this returns. It stays in memory too, since it
-  /// says what a person sent.
+  /// Write what must outlive this window once its time came, and with no end of the time all of it before this returns.
   fn keep(&mut self, now: f64) -> Result<()> {
-    let whole = now.is_infinite();
-    if whole {
-      self.slot.ends()?;
-    }
-    if self.due <= now && self.due.is_finite() {
-      let begun = if whole { self.slot.write(&self.state).map(|()| true) } else { self.slot.begins(&self.state) }?;
-      self.due = if begun { f64::INFINITY } else { now + PAUSE };
-    }
-    Ok(())
+    let all = [self.slot.state.keep(now), self.sent.file.keep(now)];
+    all.into_iter().try_for_each(|why| self.tell(why))
+  }
+
+  /// He reads it when the disk begins to refuse something.
+  fn tell(&mut self, why: Option<String>) -> Result<()> {
+    why.map_or(Ok(()), |why| self.next.add(&("note", format!("what you write here is not kept until the disk takes it: {why}"))))
+  }
+
+  /// Why the disk does not take what must outlive this window.
+  fn refused(&self) -> Option<&String> {
+    [&self.slot.state, &self.sent.file].into_iter().find_map(|one| one.refused.as_ref())
   }
 }
