@@ -1,3 +1,3 @@
 title = "Projects"
-about = "The side lists your sessions under their projects, with the branch and the state of each. A right click archives, renames, groups or stops one, or keeps it at the top."
+about = "The side lists your sessions under their projects, with the branch and the state of each. A right click on a session or an agent renames, groups, pauses or stops it, or keeps it at the top."
 default = true  # whether each agent runs it from its start

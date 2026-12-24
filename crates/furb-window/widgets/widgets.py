@@ -71,10 +71,12 @@ def folder_of(agent):
   at = agents.get(agent, {}).get("folder") or "."
   return homed(me.folder if at == "." else at if at[0] in "/~" else f"{me.folder.rstrip('/')}/{at}")
 
+def homeless(folder, id): return not folder or folder.endswith(f"/{id}/files")  # it began with no folder, so it works in a place of its own
+
 @widget("top")
 def top():
-  some = living()
-  before, _, last = folder_of(view.agent).rstrip("/").rpartition("/")
+  some, at = living(), folder_of(view.agent)
+  before, _, last = at.rstrip("/").rpartition("/") if (away := at != homed(me.folder) or not homeless(me.folder, getattr(me, "session", ""))) else ("", "", "no folder")
   here = [p["name"][1:] for p in others() if p["here"]] if me.linked else []
   right = [] if me.linked and (me.whole or view.agent in dict(halted)) else [*shine("loading the session" if me.linked else me.why or "starting", "warn"), (f" {int(me.now - since)}s" if me.now - (since := me.since or me.began) >= 1 else "", "dim")]
   if me.linked and (still := told_state(view.agent, 40)): right = [("‖ ", "warn"), *(still if me.width >= 100 else still[:3]), ("   ", "")]
@@ -86,7 +88,7 @@ def top():
   most = min(max(me.width // 3, 12), me.width - 2 * edge() - 18 - len(name) - len(last) - 26 * bool(trail.next) - sum(len(str(one[0])) for one in right))  # the end of the path in the room that is there, or none of it
   if len(before) > most: before = clip_front(before, most) if most >= 10 else ""
   if name and len(last) > me.width - 2 * edge() - 10 - len(name) - (len(view.agent) + 4) * (view.agent != me.first) - sum(len(str(one[0])) for one in right): last = before = ""  # one letter of a folder says nothing, and the name stands beside it
-  return text(*[(name + "  ", "bold")] * bool(name), (last or "/" * (not name), "" if name or view.agent != me.first else "bold", "folder"), (f"  {before}" if before else "", "faint", "folder"), *[(f"   → {short(read["name"] or read["kind"] or "context", 24) if read else to}", "faint", "key alt+right") for to, read in trail.next[-1:]], lead=[("furb  ", "bold accent")] * (not fresh()) + [("← ", "dim", f"agent {home()}")] * (view.agent != home()) + [(view.agent + "  ", "bold", f"agent {home()}")] * (view.agent != me.first), right=right, cut=True)
+  return text(*[(name + "  ", "bold")] * bool(name), (last or "/" * (not name), "faint" if not away else "" if name or view.agent != me.first else "bold", "folder"), (f"  {before}" if before else "", "faint", "folder"), *[(f"   → {short(read["name"] or read["kind"] or "context", 24) if read else to}", "faint", "key alt+right") for to, read in trail.next[-1:]], lead=[("furb  ", "bold accent")] * (not fresh()) + [("← ", "dim", f"agent {home()}")] * (view.agent != home()) + [(view.agent + "  ", "bold", f"agent {home()}")] * (view.agent != me.first), right=right, cut=True)
 
 # The room.
 
@@ -245,7 +247,7 @@ def welcome():
   one = ready(model)
   shut = f"{model} is not ready. {one['why']}" if one and not one["ready"] else ""
   way = mending(model)
-  return column(text(("What shall we do in ", ""), (me.folder.rstrip("/").rpartition("/")[2] or "/", "bold"), "?", lead="  "), text((shut, "bad"), measure=60, lead="  ") if shut else text((f"{model} answers as {one['who']}", "dim"), lead="  ") if one.get("who") else None, text((way, "accent", f"mend {model}"), ("  click to set it up", "dim"), lead="  ") if way else None)
+  return column(text(("What shall we do", ""), *[(" in ", ""), (me.folder.rstrip("/").rpartition("/")[2] or "/", "bold")] * (not homeless(me.folder, getattr(me, "session", ""))), "?", lead="  "), text((shut, "bad"), measure=60, lead="  ") if shut else text((f"{model} answers as {one['who']}", "dim"), lead="  ") if one.get("who") else None, text((way, "accent", f"mend {model}"), ("  click to set it up", "dim"), lead="  ") if way else None)
 
 crowds = types.SimpleNamespace(of=None, yes=False)
 def crowd():
@@ -893,11 +895,7 @@ SCRATCH = re.compile(r".*/\.furb/sessions/\w+/[\w.-]+/tmp/(?=.)")
 def file_as(path):
   """A file as a piece of a row: one that an agent wrote for itself is told by its name alone, and only one of his has weight."""
   return (SCRATCH.sub("", str(path)), "") if SCRATCH.match(str(path)) else (near_end(path), "bold")
-def near_end(path):
-  """A path with its end, which names the file, where a row has no place for all of it."""
-  path, most = homed(str(path)), max(me.width // 2 - 6, 24)
-  tail = path[1 - most:]
-  return path if len(path) <= most else "…" + (tail[tail.index("/"):] if "/" in tail else tail)
+def near_end(path): return clip_front(homed(str(path)), max(me.width // 2 - 6, 24))
 def about_what(name):
   """What a message is about, by the words of that command and not by its name in the log."""
   said = next((said for (_, id), said in orders.items() if id == name), "") or next(("".join(s for s, *_ in pieces(label(a))) for (_, id), a in calls.items() if id == name), "")

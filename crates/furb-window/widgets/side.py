@@ -28,9 +28,10 @@ def stands(agent):
   return 2, ("  ", ""), min([a.at for a in on] or open_), [("waiting for ", "dim"), ", ".join(dict.fromkeys(names_))] if names_ else [("waiting", "dim")]
 
 def ordered():
-  """The agents with how each stands: main, who needs a person, who works, who waits, then who rests, the last one to end first."""
+  """The agents with how each stands: main, those that he keeps at the top, who needs him, who works, who waits, who rests, the last to end first."""
   those = [(name, stands(name)) for name in living()]
-  return sorted(those, key=lambda c: (c[0] != me.first, c[1][0], -(c[1][2] or 0) if c[1][0] == 3 else 0))
+  kept_ = show("kept") or {}  # what a kit knows of the places that he chose: those at the top begin with 0, those of a group with 2
+  return sorted(those, key=lambda c: (c[0] != me.first, kept_.get(c[0], (1,)), c[1][0], -(c[1][2] or 0) if c[1][0] == 3 else 0))
 
 @widget("gave")
 def gave(agent):
@@ -141,7 +142,7 @@ def needs_you(those):
 
 def few_of(cards, most):
   """The agents that have a row at rest: main, the one of this page, who needs him, and up to so many more, who works first. One that had a row keeps it and its place while it works, so nothing jumps under the pointer."""
-  must = [c for c in cards if c[0] in (me.first, view.agent) or c[1][0] == 0]
+  must = [c for c in cards if c[0] in (me.first, view.agent, *(show("kept") or ())) or c[1][0] == 0]
   more = sorted((c for c in cards if c not in must), key=lambda c: (c[1][0] == 3, c[0] not in over.kept))
   more = more[:most + (len(more) == most + 1)]  # a row that says that one more is there takes the place of that one
   over.kept, those = {c[0] for c in more}, [*living()]
@@ -173,25 +174,27 @@ def side():
   near_ = show("near", wide - 4, max(2, most - min(len(cards), 7) - 4))
   before_, own_, others = near_ or ([], [], [])  # its own row begins with what stands before the name
   over.deep = " " * len(own_[0][0]) if own_ else ""
-  most -= (len(before_) + len(others) + 1) * bool(near_)
+  picks_ = show("picks") or []  # what a kit offers for several of them at once
+  most -= (len(before_) + len(others) + 1) * bool(near_) + len(picks_)
   shown_ = few_of(cards, 12 if narrow and not near_ else 4)
   rest_ = [c for c in cards if c not in shown_]
   over.rest = over.rest and bool(rest_)
   rows = cards if over.rest else [*shown_, *[None] * bool(rest_)]  # the last row stands for all others
+  rows = show("ranks", rows) or rows  # a kit parts them, by rows of its own
   high = max(1, min(len(rows), most - over.rest))
-  over.names = min(max((len(c[0]) for c in rows if c), default=0), wide - 28)
+  over.names = min(max((len(c[0]) + 2 * ((show("kept") or {}).get(c[0], (0,))[0] == 2) for c in cards), default=0), wide - 28)  # of all
   over.first = max(0, min(over.first, len(rows) - high))
   under = len(rows) - over.first - high
   busy = sum(how[0] == 1 for _, how in cards)
   heads = [*(own_ or [("Agents", "dim")]), *(show("needs_you", [how for _, how in cards]) or []), (f"  {busy} working" if busy and len(cards) > 1 else "", "faint")]
   hides_ = ("⌃B", "faint")
-  if near_: head = [box(text(("Sessions", "dim"), right=hides_, cut=True, on="key ctrl+b"), edge="none", pad=2), *before_, box(text(*heads, cut=True), edge="none", pad=2, fill="fill" if len(cards) == 1 else "", on=f"agent {me.first}")]
+  if near_: head = [box(text(("Sessions", "dim"), right=hides_, cut=True, on="key ctrl+b"), edge="none", pad=2), *before_, box(text(*heads, cut=True), edge="none", pad=2, fill="fill" if len(cards) == 1 else "", on=f"own {me.session}")]
   else: head = [box(text(*heads, right=hides_ if sum(len(said) for said, *_ in heads) < wide - 7 else None, cut=True, on="key ctrl+b"), edge="none", pad=2), *[blank] * narrow]
   team_ = narrow or len(cards) > 1
-  list_ = [*head * bool(near_ or team_), *[show("card", *c) if c else rest_row(rest_) for c in rows[over.first:over.first + high] if team_], *[end_row(under, "  " if not narrow else "    ") for _ in [0] if team_ and (len(rows) > high or over.rest)], *others]
+  list_ = [*head * bool(near_ or team_), *[show("card", *c) if type(c) is tuple else c or rest_row(rest_) for c in rows[over.first:over.first + high] if team_], *[end_row(under, "  " if not narrow else "    ") for _ in [0] if team_ and (len(rows) > high or over.rest)], *picks_, *others]
   if work_: list_ = [*list_, *[blank] * bool(list_), work_]
   left_ = me.height - len(list_) - (tall(work_) if work_ else 0) - sum(tall(n) + 1 for n in under_) - 3
-  if not narrow and (files_ := show("changed", wide - 4, min(16, left_))): list_ += [*[blank] * bool(list_), box(files_, edge="none", pad=2)]
+  if not narrow and (files_ := show("changed", wide - 4, min(16, left_))): list_ += [*[blank]*bool(list_), box(files_, edge="none", pad=2)]
   high_ = sum(tall(n) if n[0] == "b" and n[2] and n[2][0] == "c" else 1 for n in list_)
   rows_ = column(*list_, *[blank] * (0 if narrow else max(0, me.height - high_ - sum(tall(n) + 1 for n in under_))), *foot_, on="tell side", w=wide, fill="float" if narrow else "")
   return above(me.wide - wide, 0, rows_, wide) if narrow else rows_
@@ -229,5 +232,3 @@ def _(name):
 def _(name):
   one = agents.get(name, {})
   return [(f"{name}  ", "bold"), (one.get("model") or "no model", ""), (f"  {one['used']:,} tokens in its context" if one.get("used") else "", "dim"), ("   said something that you have not read" * (name in not_looked()), ""), ("   click to open it" if name != view.agent else "", "faint")]
-@menu("agent")
-def _(name): return [["show its work", lambda: go(name)], ["write to it", lambda: (go(name), fill(""))], ["copy its name", lambda: copy(name)]] + [["stop it", lambda: halt([a for a in going() if a.agent == name])]] * any(a.agent == name for a in going())

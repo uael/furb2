@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""chosen: what this person chose for his sessions. It runs beside a window, where he sits, and all his windows share what it keeps.
+"""chosen: what this person chose for his sessions and agents. It runs beside a window, where he sits, and all his windows share what it keeps.
 
-It reads lines of JSON and answers each with one. {} asks alone. {"act": word, "id": session, "name": text} does one thing before that: pin, unpin and group write into
-chosen.json, and all others ask furb. The answer is {"chosen": {"pinned": [ids], "groups": {id: name}}}, with why when the act failed."""
-import fcntl, json, os, subprocess, sys
+It reads lines of JSON and answers each with one. {} asks alone. {"act": word, "id": id, "name": text} does one thing before that, where id is a session, or an agent as
+session/name. pin, unpin, group and renamed write into chosen.json, and all others ask furb about a session: those of one session go one after the other, and none waits for
+another session. The answer is {"chosen": {"pinned": [ids], "groups": {id: name}, "grouped": [ids]}}, where grouped has the ids of groups in the order in which he put them there, with why when the act failed, and with gone, its id, once a session is in the trash."""
+import concurrent.futures, fcntl, json, os, subprocess, sys, threading
 
 
 def chosen():
@@ -17,25 +18,42 @@ def keep(act, id, name):
   with open("chosen.lock", "w") as lock:
     fcntl.flock(lock, fcntl.LOCK_EX)
     now = chosen()
-    if act in ("pin", "unpin"): now["pinned"] = [one for one in now.get("pinned", []) if one != id] + [id] * (act == "pin")
-    if act == "group": now["groups"] = {**{one: said for one, said in now.get("groups", {}).items() if one != id}, **({id: name} if name else {})}
-    with open("chosen.new", "w") as file: json.dump(now, file)
+    pinned, groups = now.get("pinned", []), now.get("groups", {})
+    if act in ("pin", "unpin"): pinned = [one for one in pinned if one != id] + [id] * (act == "pin")
+    if act == "group": groups = {**{one: said for one, said in groups.items() if one != id}, **({id: name} if name else {})}
+    if act == "renamed": pinned, groups = [name if one == id else one for one in pinned if one != name], {name if one == id else one: said for one, said in groups.items() if one != name}
+    with open("chosen.new", "w") as file: json.dump({**now, "pinned": pinned, "groups": groups}, file)
     os.replace("chosen.new", "chosen.json")
 
 
 def furb(*words):
-  """What furb says when it refuses. The furb of the session of this window is the one that serves it now."""
+  """What furb says, and why when it refuses. The furb of the session of this window is the one that serves it now."""
   own = os.path.abspath(os.path.join("..", "..", "sessions", sys.argv[1], ".build", "furb"))  # a tree that plays its own texts has none there
   got = subprocess.run([own if os.path.exists(own) else os.environ.get("FURB_BIN") or "furb", *words], stdin=subprocess.DEVNULL, capture_output=True, text=True)
-  return got.stderr.strip() if got.returncode else ""
+  return got.stdout, got.stderr.strip() if got.returncode else ""
 
 
+def tells(**more):
+  now = chosen()
+  with speaks: print(json.dumps({"chosen": {**now, "grouped": [*now.get("groups", {})]}, **more}), flush=True)
+
+
+def does(act, id, name):
+  if act == "rename": _, why = furb("sessions", "rename", id, name)
+  elif act == "archive": _, why = furb("sessions", "archive", id)
+  elif act == "stop": _, why = furb("--in", id, "stop")
+  elif act == "remove":
+    said, why = furb("sessions", "remove", "--json", id)
+    why = why or json.loads(said).get("why", "")
+    if not why: return tells(gone=id)
+  else: _, why = furb("--in", id, "say", "/" + act)
+  tells(**({"why": why} if why else {}))
+
+
+speaks, lines = threading.Lock(), {}
 for line in sys.stdin:
-  said, why = json.loads(line), ""
+  said = json.loads(line)
   act, id, name = (said.get(word, "") for word in ("act", "id", "name"))
-  if act == "rename": why = furb("sessions", "rename", id, name)
-  elif act == "archive": why = furb("sessions", "archive", id)
-  elif act == "stop": why = furb("--in", id, "stop")
-  elif act in ("pause", "resume"): why = furb("--in", id, "say", "/" + act)
-  elif act: keep(act, id, name)
-  print(json.dumps({"chosen": chosen(), **({"why": why} if why else {})}), flush=True)
+  if act in ("pin", "unpin", "group", "renamed"): keep(act, id, name)
+  if act in ("", "pin", "unpin", "group", "renamed"): tells()
+  else: lines.setdefault(id, concurrent.futures.ThreadPoolExecutor(1)).submit(does, act, id, name)

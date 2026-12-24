@@ -9,6 +9,7 @@ def told_sessions(line):
     siblings.runs, siblings.rows = None, siblings.rows or []
   else:
     siblings.rows, siblings.wrong = line.get("sessions") or [], line.get("wrong") or []
+    for one in siblings.rows: one["project"] = None if homeless(one["folder"], one["id"]) else one["project"]
     tells_news()
 
 news = types.SimpleNamespace(was={}, began={}, rows={}, first=True)
@@ -67,8 +68,8 @@ def nearby(every=5):
   return siblings.rows and sorted((one for one in siblings.rows if one["id"] != me.session and one["name"]), key=lambda one: (rank.get(one.get("state"), 2), -(one.get("at") or 0)))
 
 def headed(one):
-  """What a session is called. One with no name of its own bears the whole path of its folder, whose last part is enough."""
-  name = " ".join(one["name"].split())
+  """What a session is called. One with no name of its own bears the whole path of its folder, whose last part is enough, and with no folder its first words."""
+  name = " ".join(one["name"].split()) if one["project"] or one["named"] != "folder" else short(one["first"], 40)
   return name.rstrip("/").rsplit("/", 1)[-1] or name if name[:1] in "~/" else name
 def beside_others():
   """The session of this window as each row tells it, when he has another one: then the input says where his words go."""
@@ -80,7 +81,7 @@ def how(one):
 
 @wrap("deeds")
 def _(below):
-  made = [deed(headed(one), lambda id=one["id"]: goes_to(id), about="   ".join(["Session in " + "/".join(one["folder"].split("/")[-2:]), *[said for _, _, said in (one.get("asks") or [])[:1]], *[said for said in (one.get("branch"), one.get("why")) if said]]), group="Sessions", rare=n >= 5, tells=how(one)) for n, one in enumerate(nearby() or [])]
+  made = [deed(headed(one), lambda id=one["id"]: goes_to(id), about="   ".join(["Session in " + "/".join(one["folder"].split("/")[-2:]) if one["project"] else "Session with no folder", *[said for _, _, said in (one.get("asks") or [])[:1]], *[said for said in (one.get("branch"), one.get("why")) if said]]), group="Sessions", rare=n >= 5, tells=how(one)) for n, one in enumerate(nearby() or [])]
   made += [deed(id, lambda why=why: notice(why, "bad"), about=why, group="Sessions", rare=len(siblings.rows or []) > 0, tells=("not readable", "")) for id, why in siblings.wrong]
   at = next((n for n, one in enumerate(below) if one.group == "More"), len(below))
   return [*below[:at], *made, *below[at:]]

@@ -25,7 +25,7 @@ def deeds():
   taken = {one.key for one in made}
   made += [deed(what.capitalize(), lambda does=does: press(does), key=does, group="Here") for _, what, does in (one for one in show("offers") or [] if isinstance(one, tuple)) if does and does not in taken | {"esc", "ctrl+p"}]
   those = [agent for agent in living() if agent != view.agent]
-  for agent in those: made.append(deed(f"Go to {agent}", lambda agent=agent: go(agent), f"@{agent}", "".join(s for s, _ in pieces(stands(agent)[3])) or "rests", "shift+tab" if len(those) == 1 else "", "Agents"))
+  for agent in those: made.append(deed(f"Go to {agent}", lambda agent=agent: go(agent), f"@{agent}", "".join(s for s, *_ in pieces(stands(agent)[3])) or "rests", "shift+tab" if len(those) == 1 else "", "Agents"))
   rank = {n: k for k, n in enumerate(FIRST)}
   return sorted(made, key=lambda one: (["Waits for you", "Here", "Agents", "More"].index(one.group) if one.group in ("Waits for you", "Here", "Agents", "More") else 1, 2.5 if one.key == "ctrl+b" else rank.get(one.slash[1:], 50)))
 
