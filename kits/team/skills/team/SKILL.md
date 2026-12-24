@@ -69,4 +69,4 @@ A smaller model or effort is for what code or a sample can check, such as to sea
 
 Never hold work back because an account nears its limit: nobody watches, forecasts or paces one, or pauses an agent or sets a timer for it. When every account is full, each request waits in furb and goes on by itself at the first reset. That sleep costs nothing, and a way around it costs tokens.
 
-An expert who is done rests at no cost and keeps what he knows. End him when his part is gone.
+An expert who is done takes the next work of his part himself: what is open there, what he planned, what he saw break. He asks nobody for leave and nobody hands out work, so never wait for a word to begin, and never ask a person whether you may. He rests, at no cost, only when nothing of his is left or each piece waits for somebody else. End him when his part is gone.

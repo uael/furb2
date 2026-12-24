@@ -23,6 +23,12 @@ type = "text"
 default = ""
 about = "The command that brings a change to where all use it. The title and the paths follow it, such as \"cargo xtask land\". With none a change is committed, by its paths alone"
 
+[settings.next]
+title = "Open work command"
+type = "text"
+default = ""
+about = "The command that lists what is open in a part, the most wanted first, one line for each. {part} stands for each path of an expert. One who rested five minutes with nothing left runs it and takes the next work himself. With none he waits to be asked"
+
 [settings.heavy]
 title = "Heavy commands"
 type = "text"

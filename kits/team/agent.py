@@ -245,6 +245,45 @@ async def _stands(id="", *_):
   _work()["looked"] = {"at": loop().time(), "stood": stood, "ended": 0, "changed": got["changed"]}
   say(f"{me.name} worked for {stood} minutes and ended nothing. Why: {got['cause']} What is changed: {got['changed']}", "@people")
 
+AIR, AGAIN = 5, 30  # minutes of rest before an expert looks for his next work, and between two looks that found nothing new
+
+def _rests():
+  """Whether nobody waits for this agent and nothing runs for it, also no plan of a person who said that nothing may be done yet."""
+  room = asks["room"]
+  return [*asks] == ["room"] and not (room.unread or inbox and room.words or room.live(running) or room.live(calls)) and getattr(me, "plan", None) not in calls.values()
+
+@on("rest", "kit", "created", "set")
+def _is_free(*_):
+  if settings["next"] and _me(): _looks_in(AIR)
+
+def _looks_in(minutes):
+  """One timer for each agent: the newest counts."""
+  _own["due"] = due = _own.get("due", 0) + 1
+  loop().call_later(60 * minutes, lambda: start(_takes_next, due))
+
+async def _open_work():
+  """The open work of this part, as the command of the project lists it: a line for each, with those below it that are indented. One that names a path of another expert first is his."""
+  try: said = await bash("; ".join(settings["next"].replace("{part}", _shlex.quote(part)) for part in (_named(me.name) or {}).get("owns", [])), timeout=120, ok=None)
+  except Refused: return []
+  whose = lambda row: next((own["name"] for word in re.findall(r"[\w./-]+", row) if (own := _owner(word))), _me())
+  return [row for row in dict.fromkeys(re.findall(r"^\S.*(?:\n[ \t]+\S.*)*", said, re.M)) if whose(row.split("\n")[0]) == _me()] if not said.code else []
+
+def _same(row):
+  """What a line is about, whatever its last run said."""
+  return " ".join(re.findall(r"\w+", row.split("\n")[0]))
+
+async def _takes_next(due):
+  """An expert with nothing left takes the next work of his part by himself. What he said that he cannot do now wakes him again only once other lines stand there."""
+  if _own.get("due") != due or not _rests() or (await _living(_me()))[:1] != [me.name]: return
+  rows, left = await _open_work(), _own.get("left", [])
+  new = [row for row in rows if _same(row) not in left]
+  if _own.get("due") != due or not _rests(): return
+  if not new: return _looks_in(AGAIN)
+  try: await ask(str, "Nobody waits for you, so take the next work of your part yourself: nobody hands it out, and you ask nobody for leave. What stands open there, the most wanted first:\n" + "\n".join(new[:20]) + f"\nand {len(new) - 20} more, which come after these" * (len(new) > 20) + "\nTake the first that can be done now, do the whole of it, land it, and go on with the next. Answer once none is left that you can bring further, with one line for each that stays and what it waits for.")
+  except Refused: pass  # he was stopped, so the same lines wake him no more
+  _own["left"] = [_same(row) for row in rows if _same(row) in left or row in new[:20]]
+  _looks_in(AIR)
+
 @on("kit", "created", "set")
 def _stays(*_):
   """An expert stays where people see him, also after his answer. kits/agents loads first, so on a copy this comes after its word."""

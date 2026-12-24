@@ -1,13 +1,18 @@
 """Each question goes to who knows, a decision is made by those alone whom it touches, a landing is timed from its first edit, and a heavy command takes its turn by itself."""
 import json, re
 EXPERTS = [{"name": "store", "owns": ["src/store"], "skills": ["sqlite"]}, {"name": "door", "owns": ["src/door", "src/store/door.rs"], "model": "opus/high"}, {"name": "dx", "owns": ["check"], "tools": True}]
-GIVEN = {"experts": EXPERTS, "land": "make land", "heavy": "^cargo ", "places": 4, "folder": "/kits/team"}
+GIVEN = {"experts": EXPERTS, "land": "make land", "heavy": "^cargo ", "places": 4, "next": "", "folder": "/kits/team"}
 PROGRAMS = ["await write('src/store/a', 'x'); await land('a', ['src/store'])", "await report_delay('the build')", "print(await pace())", "await bash('cargo test')"]
 COMMANDS = ["/pace", "/report_delay the build", "/expert src/store"]
 LINES = {"/alone paths=['src'] git mv src lib": {"step": "git mv src lib", "paths": ["src"]}, "/report_delay the build": {"what": "the build"}, "/report_delay minutes=3 the build": {"minutes": 3.0, "what": "the build"}, "/decide which ['a','b'] src": {"question": "which", "options": ["a", "b"], "about": ["src"]}, "/pace the build": {"repaired": "the build"}, "/land paths=['x'] A title": {"title": "A title", "paths": ["x"]}}
 WORDS = {("alone", "paths"): ("['x']", ["x"]), ("expert", "about"): ("agent1", "agent1"), ("land", "paths"): ("['x']", ["x"]), ("decide", "options"): ("['a','b']", ["a", "b"]), ("decide", "about"): ("['x']", ["x"])}
 
 PLANTS = [
+  ("the same open lines wake him again and again", "new = [row for row in rows if _same(row) not in left]", "new = rows"),
+  ("he takes the lines of another expert", "== _me()] if not said.code", "or True] if not said.code"),
+  ("who owes an answer is given more", 'return [*asks] == ["room"] and not', "return not"),
+  ("who waits for a call is given more", "or room.live(running) or room.live(calls))", "or room.live(running))"),
+  ("two agents of one part take the same line", "or not _rests() or (await _living(_me()))[:1] != [me.name]: return", "or not _rests(): return"),
   ("an hour with no end is seen by nobody", "< STOOD or any(", "< 9 * STOOD or any("),
   ("a landing ends nothing", "    _ends()\n    return said", "    return said"),
   ("an answer ends nothing", 'if {*now["owed"]} - {*owed}: _ends()', "if False: _ends()"),
@@ -294,7 +299,34 @@ def alones(texts, Walk):
     if ("it gave" in _all(w)) != (how in ("well", "late", "held")): return f"{how}: who called it reads {_all(w)[-300:]}"
     if "gone: src/store/c" not in _all(w) and how != "no": return "he does not read what stayed open"
 
-SCENES = {"an hour with no end": stands, "a step alone": alones, "a text with a fault": repairs, "an expert has a new name": renames, "an expert stays": stays, "who knows a part": knows, "a decision of those whom it touches": decides, "a close decision": close, "a landing": lands, "two change one file": meets, "a place for what is heavy": waits, "who is who": tells}
+def takes_next(texts, Walk):
+  """An expert with nothing left takes the open lines of his part by himself. The same lines wake him no more, and a new one does. Who owes an answer, waits for a call, is a second agent of the part or has no command to ask is left alone."""
+  asked = lambda w: [n for n in _open(w, "ask") if w.open[n][2][0] == w.furb.me.name]
+  def looks(w, *rows, minutes=6):
+    """What it is asked while these lines are open and nobody speaks for so long."""
+    end = w.now + 60 * minutes
+    while w.clock is not None and w.clock <= end and not asked(w):
+      w.tick()
+      for _ in range(3):
+        _live(w, "store", "store2")
+        for n in _open(w, "bash"):
+          if w.open[n][2][0] != "long": w.give(n, [0, "\n".join(rows) if w.open[n][2][0].startswith("list ") else ""])
+    w.now = max(w.now, end); return [w.open[n][2][2] for n in asked(w)]
+  ours, his = "now   opens   src/store/a.rs ✗ It opens at once.\n          FAULT too slow", "now   opens   src/store/door.rs · It has a door."
+  def rests(name="store", code="say('I begin')", **more): w = _w(texts, Walk, name, **{"next": "list {part}", **more}); _does(w, code); w.step("tick"); return w
+  w = rests()
+  got = looks(w, ours, his)
+  if len(got) != 1 or not all(word in got[0] for word in ("src/store/a.rs", "FAULT too slow")) or "door.rs" in got[0]: return f"at rest it is asked {got}"
+  if "list src/store" not in w.ran.values(): return f"it asks for no list of its part: {w.ran}"
+  w.give(asked(w)[0], "a.rs waits for a key of a person")
+  if got := looks(w, ours.replace("too slow", "slower"), his, minutes=90): return f"the same line wakes it again: {got}"
+  got = looks(w, ours, "now   opens   src/store/b.rs · It is new.", minutes=40)
+  if len(got) != 1 or "b.rs" not in got[0] or "a.rs" in got[0]: return f"a new line gives {got}"
+  owes = rests(); owes.step("ask", "ask99", "str", "work", [])
+  for how, w in {"it owes an answer": owes, "a call of it runs": rests(code="bash('long')\nsay('I begin')"), "it is the second of its part": rests("store2"), "no command is named": rests(next=""), "it is no expert": rests("reader")}.items():
+    if got := looks(w, ours): return f"while {how} it is asked {got}"
+
+SCENES = {"an expert with nothing left": takes_next, "an hour with no end": stands, "a step alone": alones, "a text with a fault": repairs, "an expert has a new name": renames, "an expert stays": stays, "who knows a part": knows, "a decision of those whom it touches": decides, "a close decision": close, "a landing": lands, "two change one file": meets, "a place for what is heavy": waits, "who is who": tells}
 
 def heavy_waits(w):
   """A heavy command that finds no place shows once, under the words that the agent wrote, and says that it waits. What it wrote then stands alone."""
