@@ -2,8 +2,10 @@ def firsts(s):
   """A person who had set a model and an effort in another program began with the default of furb, also with one that could not answer when only the other one was signed in, and his first words went to it."""
   import shutil
   home = s.folder / "h"; mine = home / "furb.toml"
+  last, log = [], s.folder / "daemon.log"
   def kits(slow=0, **said):
     """Each is a provider: what its program had set and when, and why it cannot answer. Slow is how long each word of it takes."""
+    last[:] = slow, said
     s.end()
     for old in "kits", "sessions": shutil.rmtree(home / old, ignore_errors=True)
     mine.unlink(missing_ok=True)
@@ -15,8 +17,14 @@ def firsts(s):
       program.chmod(0o755)
   def holds(want, what, told=""):
     """His words come as soon as the door is open, and the first model that is asked is judged."""
-    s.start(); s.until("the door", 60, s.say).close()
-    asked = s.until("the first ask of a model", 60, lambda: s.rows("select said from entry where said like '[\"reply\"%'"))
+    for _ in range(5):
+      was = len(log.read_bytes()) if log.exists() else 0
+      s.start(); s.until("the door", 60, s.say).close()
+      asked = s.until("the first ask of a model", 60, lambda: s.rows("select said from entry where said like '[\"reply\"%'"))
+      # On a machine so busy that quick programs take the 5 s of a hanging one, the round says nothing.
+      if last[0] > 5 or b"no program said it" not in log.read_bytes()[was:]: break
+      kits(last[0], **last[1])
+    else: law(False, "quick programs took over 5 s in five rounds, so this proves nothing")
     law({json.loads(said)[2] for said, in asked} == {want}, "the first words go to", want, "for", what, [said[:60] for said, in asked])
     said = mine.read_text() if mine.exists() else ""
     law(told in said if told else not said, what, "is", said)
