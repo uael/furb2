@@ -1,7 +1,13 @@
 """learn: before your past shrinks you are asked what it taught the next agent, and what cost you the most."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/learn/agent.py", span()) shows it.
-COMMANDS = {"learn": "", "step_back": ""}
+COMMANDS = {"learn": "", "step_back": "", "trend": "See whether the agent gets better"}
+import shlex as _shlex
+
+async def trend() -> str:
+  """Whether you get better from one compaction to the next: the tokens and the minutes of each commit, how many a fix had to follow soon, and what you changed in how you work."""
+  return (await bash(f"python3 -B {_shlex.quote(settings['folder'] + '/look.py')} \"$TMPDIR/../log\"", timeout=60)).strip()
+
 async def learn():
   """Ask yourself what the work taught since the last time that stands in no text yet, and write it there. It starts by itself before your past shrinks."""
   return await _learns()
