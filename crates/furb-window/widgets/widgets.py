@@ -157,7 +157,7 @@ def room():
   return feed(old + drawn[::-1], skip, seek=now.seek or "", hit=now.hit, to=bool(now.to), hold="" if now.to else now.hold, full=full, left=edge(), inset=edge(), **bar)
 
 @on("drawn")
-def _(agent): setattr(places, agent, [items[where.at].key, where.skip] if where.at is not None and where.at < len(items) else None)
+def _(agent): view.read or setattr(places, agent, [items[where.at].key, where.skip] if where.at is not None and where.at < len(items) else None)
 @on("shows")
 def _(agent):
   key, skip = places.get(agent) or ("", 0)
@@ -217,7 +217,7 @@ def signed():
 def fresh():
   """Whether nothing was said here yet, so that the first words stand in the middle of the screen, where he looks."""
   if not me.whole: return bool(me.held.get("fresh") and not unsent())
-  me.shown["fresh"] = got = bool(me.known and not items and not behind() and not dialogs and not now.form and now.seek is None and view.agent == home() and not any(p["text"] for p in state("sent").values()))
+  me.shown["fresh"] = got = bool(me.known and not view.read and not items and not behind() and not dialogs and not now.form and now.seek is None and view.agent == home() and not any(p["text"] for p in state("sent").values()))
   return got
 def opening(works_, said):
   """The first screen: what to do here, the place to say it and its keys, as one thing. It goes to its place at the foot with the first message."""
@@ -478,7 +478,7 @@ ROWS = 400  # of one output, the most that the page shows
 def came_of(b):
   """What came of an act, in a few words for the end of its row."""
   few = lambda s, look="faint": [("  " + short(s, max(12, me.width // 2 - 16 if b.kind == "ask" else me.width // 3)), look)] if s else []
-  if b.error: return few(stopped_by(b), "dim") if b.error == "stopped" else few(plain(str(b.error)), "bad")
+  if b.error: return few(stopped_by(b), "dim") if b.error == "stopped" else few(plain(str(b.error)), "dim" if b.kind == "ask" and str(b.words[0])[:1] == "@" else "bad")  # a question that nobody answered in time is no failure
   if b.kind == "ask" and b.end is None:
     to = str(b.words[0]).lstrip("@")
     if to not in agents: return few("waits for an answer", "warn")
@@ -586,8 +586,8 @@ def coded(a, code, those, bad, shown, whole, key):
   rows, made, tail, before_ = code.split("\n"), [], [], 0
   wide = max(3, len(str(len(rows))))
   last_ = shown[0] if shown else 1
-  for b in sorted(those, key=lambda b: b.row):  # what a def or a task of an earlier program calls names no line: it stands at the line that holds its words, or where the program was
-    if not b.line: b.line = next((n for n in range(1, len(rows) + 1) if b.words and len(str(b.words[0])) > 3 and str(b.words[0]).split("\n")[0][:60] in rows[n - 1]), 0) or last_
+  for b in sorted(those, key=lambda b: b.row):  # what a def or a task of an earlier program calls names no line: it stands at the line that holds its words, or at the first one that names its verb and has no call yet, or where the program was
+    if not b.line: b.line = next((n for n in range(1, len(rows) + 1) if b.words and len(str(b.words[0])) > 3 and str(b.words[0]).split("\n")[0][:60] in rows[n - 1]), 0) or next((n for n in range(1, len(rows) + 1) if re.search(rf"\b{re.escape(b.kind)}\(", rows[n - 1]) and not any(c.line == n and c is not b for c in those)), 0) or last_
     last_ = b.line
   inside, colored, longs = strings(code), inked(plain(code)), {}
   for n, began in inside.items(): longs[began] = longs.get(began, 0) + 1
@@ -779,7 +779,7 @@ def asked_(a, named=False, whole=False):
   if to[:1] == "@": got = f"{(a.answered or '').strip('@')}: {chosen(a, a.value)}" if a.end is not None and not a.error else stopped_by(a) if a.error == "stopped" else str(a.error or "waits for an answer")
   else: got = "" if a.end is None else str(a.error or told_value(a.value, 2000 if whole else 200))
   if to[:1] == "@" and a.end is None: return text(("waits for an answer", "warn"), lead=("? ", "warn aside"))
-  if to[:1] == "@": return column(text(*inline(short(said, 2000 if whole else 200)), lead=("? ", "warn aside"), right=after(a, named), cut=not whole), text((got, "bold" if a.end is not None and not a.error else "warn"), lead=("  ", "aside")))
+  if to[:1] == "@": return column(text(*inline(short(said, 2000 if whole else 200)), lead=("? ", "dim aside"), right=after(a, named), cut=not whole), text((got, "bold" if not a.error else "dim"), lead=("  ", "aside")))
   return text((to.lstrip("@") + "  ", "bold"), (short(got if a.end is not None else said, 2000 if whole else 200), "dim"), lead=sign(a), right=after(a, named), cut=not whole, most=30)
 
 @widget("call bash")
@@ -872,7 +872,7 @@ def asking(i):
   if i.call.end is None: return None
   to, answer_type, asked, *_ = i.call.words
   who = (i.call.answered or "").strip("@") or "answered"
-  return column("", box(column(text(*inline(short(asked, 400)), lead=("? ", "bold warn"), right=(clock(i.at), "faint")), text((f"{who}  " if not i.call.error else "", "bold"), chosen(i.call, i.call.value) if not i.call.error else (str(i.call.error), "dim"), lead="  ")), edge="none", left=2, inset=2))
+  return column("", box(column(text(*inline(short(asked, 400)), lead=("? ", "bold dim"), right=(clock(i.at), "faint")), text((f"{who}  " if not i.call.error else "", "bold"), chosen(i.call, i.call.value) if not i.call.error else (str(i.call.error), "dim"), lead="  ")), edge="none", left=2, inset=2))
 
 @widget("note")
 def noted(i): return text((i.text, i.style), lead="  ")
@@ -1331,6 +1331,7 @@ def enter():
   if name is not None and (command_of(name) or not any(n == name for n, *_ in signed_names(name))):
     if not order(said): draft.text, draft.caret = stood; return
   else:
+    if view.read: to_talk()  # his words stand in the talk
     where.at, where.skip = None, 0
     send(say=said, to="" if view.agent == "main" else view.agent)
   keeps(said)

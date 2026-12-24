@@ -838,6 +838,10 @@ impl<'a> Frame<'_, 'a> {
     // The first row that both frames have, or the first one of the item that a person pressed: how far it stood above its place in the list.
     let mut same = before.iter().enumerate().filter(|(_, id)| if held.is_empty() { id.0 != 0 } else { id.0 == item(held) });
     let up = same.find_map(|(y, id)| Some(ids.iter().position(|one| one == id)?.cast_signed() - y.cast_signed()));
+    // Another page has none of the empty rows that stood under the one before.
+    if skip > 0 && up.is_none() {
+      rest.free = 0;
+    }
     let [most, hidden, free] = [lines.len().cast_signed() - high.cast_signed(), skip.cast_signed(), rest.free.cast_signed()];
     // An item that opened is seen whole, or from its first row on when it is taller than the screen.
     let own = |id: &Id| id.0 == item(held);

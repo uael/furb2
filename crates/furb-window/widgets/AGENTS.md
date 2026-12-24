@@ -11,6 +11,7 @@ Load the skill `window-widget` before you write a widget here, and `window`, `wi
 | `widgets.py` | the widgets of the page. `screen` puts them in their order, from `top` to `foot` |
 | `side.py` | the column at the right: the agents, how each one stands, and `accounts`, a place that a kit can fill |
 | `context.py` | what fills the context, which stands in that column on the rows of the input |
+| `reads.py` | what an agent reads, whole or one part of it, in the place of the talk, and each earlier context |
 | `palette.py` | what ctrl+p finds: all that a person can do, by a few letters |
 | `inner.py` | what a kit asks its own agent, as one row. A kit says better words of its question by `@wrap("inner")` |
 

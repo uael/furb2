@@ -1,0 +1,206 @@
+"""reads: what an agent reads, in the place of the talk: all of it, one kind or one part. It fills the list of the room, so the scroll, the search and the way back are those of the talk."""
+PIECE_ROWS = 60  # a long part is cut into pieces of some rows, since the room draws only those near the screen
+came_in = types.SimpleNamespace(of=None, texts={}, parts=[], top=0)  # the texts of what is open, by the name of their question, and what was made of them
+TURN = re.compile(r"(?:\A|(?<=\n\n))#(\S[^\n]{0,200})\n")
+TURN_NAMES = re.compile(r"(reply|ask|bash|read|write|files|call|first_programs|config|kit|model)\d+$|(from|kit|skill) \S|[@~./]|[\w./-]+\.md$|(turn|past|rules|told|names|wishes|team|skills|idle|created|back|message|command)\d*$")
+
+def read_open(kind="", at=None, name="", upto=0):
+  """Open what the agent of this view reads: one kind or all of it, or the one part at that place."""
+  view.read = {"kind": kind, "at": at, "name": name, "upto": upto}
+  me.held, me.empty = {}, 0
+  items[:], heights[:] = [], []
+  where.at, where.skip, where.drew, now.hit = None, 0, None, None
+  fetch(); fills_in()
+
+def pasts():
+  """Each context that the agent of this view compacted, the oldest first, as [row, time, tokens]."""
+  got = look(context=True, to=view.agent) if view.agent in living() else {}
+  return got.get("pasts", []) if isinstance(got, dict) and got.get("agent") == view.agent else []
+
+def step_past(by):
+  """To the context before or after the one that is open. The last one is that of now."""
+  ways = [row - 1 for row, *_ in pasts()] + [0]
+  at = (ways.index(view.read["upto"]) if view.read["upto"] in ways else len(ways) - 1) + by
+  if 0 <= at < len(ways): read_open(view.read["kind"], upto=ways[at])
+
+def to_talk():
+  """Back to the talk, at the row where he left it."""
+  view.read, came_in.of, came_in.texts, came_in.parts = None, None, {}, []
+  me.held = {}
+  for key in [k for k in seen if k[:6] == "reads "]: del seen[key]
+  where.at, where.skip, where.drew, now.hit = None, 0, None, None
+  refill()
+
+def fetch():
+  """Ask for each text of the view that is not here."""
+  if not (r := view.read) or not me.linked: return
+  if came_in.of != (of := (view.agent, r["upto"])): came_in.of, came_in.texts, came_in.parts = of, {}, []
+  for key, more in [("reads turns", {"past": 0, **({"upto": r["upto"]} if r["upto"] else {})}), *[(f"reads part {name}", {"context": name}) for name in before_turns() if not r["upto"]]]:
+    one = seen.setdefault(key, {"at": -99, "got": None})
+    if key not in came_in.texts and me.now - one["at"] > 20: one["at"] = me.now; do("send", {"look": key, "to": view.agent, **more})
+
+def before_turns():
+  """The parts that stand before the first turn, by their names."""
+  got = look(context=True, to=view.agent) if view.agent in living() else {}
+  return [name for name, _ in got["system"]] if isinstance(got, dict) and got.get("agent") == view.agent else []
+
+@on("linked")
+def _(*_):
+  """What was asked over a link that ended gets no answer, so it is asked again at once."""
+  for key, one in seen.items():
+    if key[:6] == "reads ": one["at"] = -99
+
+@on("read")
+def _(said):
+  key = said.get("seen", "") if isinstance(said, dict) else ""
+  if not view.read or not isinstance(key, str) or key[:6] != "reads ": return
+  came_in.texts[key], came_in.parts = said.get("past") or said.get("part") or "", []
+  fills_in()
+
+@on("refused")
+def _(one, why): pass
+
+def parts():
+  """Each part of what is open, in the order in which the model reads it."""
+  if came_in.parts or not (turns := came_in.texts.get("reads turns")): return came_in.parts
+  got = look(context=True, to=view.agent)
+  known = {name for name, _ in got["turns"]} if isinstance(got, dict) and got.get("agent") == view.agent else set()
+  marks = [m for m in TURN.finditer(turns) if m[1].rstrip("0123456789") in known or TURN_NAMES.match(m[1])]
+  those = [(name, came_in.texts.get(f"reads part {name}", ""), {"instructions": "Instructions", "furb": "Engine"}.get(name, "Kits")) for name in before_turns()]
+  those += [(m[1], turns[m.end():after.start() if after else len(turns)].rstrip("\n"), kind_of(m[1].rstrip("0123456789"))) for m, after in zip(marks, [*marks[1:], None])]
+  rate = rates.get(view.agent, 3.6)
+  came_in.parts = [types.SimpleNamespace(at=n, name=name, said=said, kind=kind, tokens=(len(said) + len(name) + 8) / rate, title=part_title(name), look=looks_as(name, kind)) for n, (name, said, kind) in enumerate(those) if said]
+  for n, p in enumerate(came_in.parts): p.at = n
+  return came_in.parts
+
+def part_title(name):
+  """A part under a name that a person would say."""
+  a = calls.get((view.agent, name.removeprefix("from ")))
+  when = f"  {clock(a.at)}" if a else ""
+  if name[:10] == "from reply": return "Output of a program" + when
+  if name[:5] == "reply": return "Program" + when
+  if name == "turn": return "Whose turn it is"
+  if name == "past": return "Summary of the earlier context"
+  if name == "rules": return "Instructions that changed"
+  if name == "instructions": return "How to work in furb"
+  if name == "furb": return "The engine"
+  if name[:4] == "kit ": return f"The kit {name[4:]}"
+  if name[:6] == "skill ": return f"The skill {name[6:]}"
+  return "".join(s for s, _ in pieces(label(a))) if a else name
+
+def looks_as(name, kind):
+  if name[:1] == "@": return "person"
+  if kind in ("Programs", "Engine") or kind == "Kits" and name in before_turns() or name.endswith(".py"): return "program"
+  return "prose" if kind in ("Instructions", "Skills", "Summary") or name.endswith(".md") or name[:3] == "ask" else "plain"
+
+def cut_up(p):
+  """A part in pieces of some rows, each with the number of its first line. Prose is cut at an empty line outside of a block of code."""
+  if hasattr(p, "cuts"): return p.cuts
+  rows, p.cuts, lo, fenced = p.said.split("\n"), [], 0, False
+  for n, row_ in enumerate(rows):
+    fenced ^= row_.lstrip()[:3] == "```"
+    if n - lo >= PIECE_ROWS and (p.look != "prose" or not row_.strip() and not fenced or n - lo >= 3 * PIECE_ROWS): p.cuts.append((lo + 1, "\n".join(rows[lo:n]))); lo = n
+  p.cuts.append((lo + 1, "\n".join(rows[lo:])))
+  return p.cuts
+
+def parts_shown():
+  """The parts that the view shows now."""
+  r, those = view.read, parts()
+  if r["at"] is not None and r["at"] < len(those) and those[r["at"]].name == r["name"]: return [those[r["at"]]]
+  return [p for p in those if r["kind"] in ("", p.kind)]
+
+def fills_in():
+  """Put what is open into the list of the room, and stand at its first row."""
+  if not view.read or not parts(): return
+  key = f"part {view.agent} {view.read['upto']}"
+  items[:] = [Item("part", n, f"{key} {p.at}.{k}", text=said, part=p, first=not k, line=line_, agent=view.agent) for n, (p, k, line_, said) in enumerate((p, k, line_, said) for p in parts_shown() for k, (line_, said) in enumerate(cut_up(p)))]
+  heights[:] = [me.laid.get(i.key, -1) for i in items]
+  came_in.top = 30
+  if items: now.hold = ""; stand(0, 10 ** 6)  # the press that opened it holds no row of it in place
+  me.dirty = True
+
+@on("laid")
+def _(*_):
+  """The first rows stay in sight until it is known how tall those near them are, or until he moves."""
+  if not view.read or not came_in.top or not items: return
+  came_in.top -= 1
+  was = where.at, where.skip
+  now.hold = ""; stand(0, 10 ** 6)
+  if (where.at, where.skip) != was: me.dirty = True
+
+@on("key", "wheel")
+def _(*_): came_in.top = 0
+
+@widget("part")
+def part_drawn(i):
+  p = i.part
+  head = ["", text((p.title, "bold"), lead=("■ ", ink(p.kind)), right=(f"  {thousands(p.tokens)}", "dim"), cut=True, on=f"part {p.at}"), ""] if i.first else []
+  if p.look == "program":
+    inks = inked(plain(p.said))[i.line - 1:] if len(p.said) < 60_000 else inked(plain(i.text))
+    body = [text(*one, lead=(f"{n:>5}  ", "faint aside"), char=True, fill="quiet") for n, one in enumerate(inks[:i.text.count("\n") + 1], i.line)]
+  elif p.look == "person": body = [plate(text(plain(i.text)), "fill", edge="bar", style="you")]
+  elif p.look == "prose": body = [box(markdown(plain(i.text)), edge="none", left=2)]
+  else: body = [text([plain(i.text), ""], lead="  ")]
+  return column(*head, *body)
+
+def largest(wide):
+  """The largest parts of what is open, as rows to press. They stand at the top of the panel."""
+  if not view.read or not parts(): return []
+  those = sorted([p for p in parts() if view.read["kind"] in ("", p.kind)], key=lambda p: -p.tokens)[:6]
+  return [text(("Largest", "dim")), *[text((p.title, "bold" if (on_ := view.read["at"] == p.at) else ""), lead="  ", right=(f"  {thousands(p.tokens)}", "" if on_ else "dim"), cut=True, fill="mark" if on_ else "", on=f"part {p.at}") for p in those], text("")]
+
+@click("part")
+def _(at):
+  """Shows that part alone, and all of its kind again at a second press."""
+  r, n = view.read, int(at)
+  if not r or n >= len(parts()): return
+  if r["at"] == n: return read_open(r["kind"], upto=r["upto"])
+  read_open(r["kind"], n, parts()[n].name, r["upto"])
+@tip("part")
+def _(at):
+  p = next((p for p in came_in.parts if str(p.at) == at), None)
+  return p and [(p.title, ""), (f"  {many(p.said.count(chr(10)) + 1, 'line')}", "dim"), ("   press shows " + ("all of its kind" if view.read and view.read["at"] == p.at else "it alone"), "faint")]
+@click("to_talk")
+def _(_): to_talk()
+@tip("to_talk")
+def _(_): return [("back to the talk", "dim"), ("   esc", "faint")]
+
+NOT_KEPT = "furb keeps this text only for the current context"
+
+@wrap("room")
+def _(below):
+  if not (r := view.read): return below
+  fetch()
+  if items: return below
+  return middle(text(("Loading the context" if not came_in.parts else NOT_KEPT if r["upto"] and r["kind"] in ("Instructions", "Engine", "Kits") else "Nothing of this kind stands in this context", "dim")))
+
+@wrap("top")
+def _(below):
+  if not (r := view.read): return below
+  those = parts_shown()
+  told = [(f"  {many(len(those), 'part')}  {thousands(sum(p.tokens for p in those))} tokens", "dim")] * bool(those)
+  name = those[0].title if r["at"] is not None and len(those) == 1 else r["kind"] or "Everything"
+  when = next((f"  before {clock(at)}" for row, at, _ in pasts() if row - 1 == r["upto"]), "") if r["upto"] else ""
+  if me.width < 100: told = [(f"  {thousands(sum(p.tokens for p in those))}", "dim")] * bool(those)
+  return text((name, "bold"), (f" of {view.agent}" * (me.width >= 100), "dim"), (when, "dim"), *told, lead=[("← ", "dim", "to_talk"), ("the talk   ", "dim", "to_talk")], right=below[1].get("right", []) if below and below[0] == "t" else [], cut=True)
+
+@wrap("foot")
+def _(below):
+  if not view.read or me.tip or draft.text or now.seek is not None or now.form or now.quit > me.now or now.halt > me.now or turned() or dialogs: return below
+  ways = [row - 1 for row, *_ in pasts()] + [0]
+  at = ways.index(view.read["upto"]) if view.read["upto"] in ways else 0
+  return hints(("esc", "back to the talk", "esc"), *[("left", "earlier context", "left")] * (at > 0), *[("right", "later context", "right")] * (at < len(ways) - 1), ("pageup", "further up", "pageup"), ("pagedown", "further down", "pagedown"), ("ctrl+f", "find", "ctrl+f"))
+
+@key("esc")
+def _():
+  if not view.read or found() or turned() or now.seek is not None: return False
+  to_talk()
+
+@key("left")
+def _():
+  if not view.read or draft.text or turned() or dialogs: return False
+  step_past(-1)
+@key("right")
+def _():
+  if not view.read or draft.text or turned() or dialogs: return False
+  step_past(1)

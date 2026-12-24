@@ -340,7 +340,7 @@ def state(name, **first):
   for k, v in first.items(): one.setdefault(k, v)
   return one
 me.dirty = me.acting = False
-view = state("view", agent="main")  # the agent whose work the window shows, and to whom a message goes that names nobody
+view = state("view", agent="main", read=None)  # the agent whose work the window shows, to whom a message goes that names nobody, and the part of what it reads that stands in the place of its talk
 places = state("places")  # where each view was left, as the last thing on the screen and how many of its rows were below, or None at its end
 panels = state("panels", those=[])  # the views that take the keys, each as its kit, its function and whether it takes them now
 def lasts(d): return isinstance(d, types.FunctionType) and d.__globals__.get(d.__name__) is d and getattr(d, "lasts", True)
@@ -555,7 +555,7 @@ def requests():
 relays, relayed = {}, set()  # when an agent gave a command to another one, as /pause does to each that it holds, and the commands that came so: the room shows the one that somebody gave
 def shows(i):
   """Whether the view of now has a thing: that of an agent has what it did, said and was told, and that of main also what people and the other agents say to people."""
-  return (i.agent == view.agent or view.agent == "main" and (i.sort == "ask" or i.sort == "talk" and (i.to not in agents or i.who[:1] == "@") and not getattr(i, "relayed", False))) and not set_aside(i)
+  return not view.read and (i.agent == view.agent or view.agent == "main" and (i.sort == "ask" or i.sort == "talk" and (i.to not in agents or i.who[:1] == "@") and not getattr(i, "relayed", False))) and not set_aside(i)
 
 backs, cleared = {}, {}  # where each agent went back to, by the row of that, and those of these that a person did by /clear, with their time and whether it began anew
 def left_by(agent):
@@ -632,12 +632,13 @@ def opens(agent): return [*me.words, "--agent", agent] if me.words else []
 
 def go(agent):
   """Show the work of an agent. Each view comes back where it was left."""
-  if agent == view.agent or agent not in agents: return
+  if agent not in agents or agent == view.agent and not view.read: return
   me.held = {}  # it is of the view before
-  view.agent = agent
-  _views()
+  view.agent, view.read = agent, None
+  refill()
 
-def _views():
+def refill():
+  """Fill the room anew with what the view of now has, at the row where it was left."""
   me.empty = 0
   items[:] = filter(shows, every)
   heights[:] = [me.laid.get(i.key, -1) for i in items]
@@ -817,7 +818,7 @@ def stands_whole():
 
 def behind():
   """Whether more of the past of this view stands in the session, as far as is known here."""
-  return me.past.get(view.agent, "") is not None and not any(first == 0 for first, *_ in left_by(view.agent))
+  return not view.read and me.past.get(view.agent, "") is not None and not any(first == 0 for first, *_ in left_by(view.agent))
 
 def more():
   """Ask for what this view showed before what is here. That of main has in it what others told people, by its time, so no gap stands where it is read."""
@@ -1013,7 +1014,7 @@ def receive(kind, *x):
       what, rows = on.removeprefix("tell ").split(" ")[0], -3 if name == "wheelup" else 3
       if f := sorts("wheel").get(what): call(f"wheel over {what}", f, rows)
       else: press(name)  # a dialog has the keys, and the wheel too
-  emit(kind, *x)
+  emit("read" if kind == "line" and str(x[0].get("seen") or "").startswith("reads ") else kind, *x)  # a text to read is no line of the talk
 
 def _opens(woken, about, old, others):
   """A window begins. A new sandbox knows nothing. One that woke from the memory of the window before knows the session up to there and hears the rest as after a cut link, but this terminal and the programs beside it are new to it, and what a person chose or wrote since stands in old."""
@@ -1039,7 +1040,7 @@ def _opens(woken, about, old, others):
     if words.strip() and words not in said: said.append(words)
   if me.anew and me.opened: view.agent = me.opened
   if woken:
-    _views()
+    refill()
   me.focused = me.anew or not looks.away  # a terminal tells only a change of it, and a new sandbox heard none
   if left: me.paper = left["paper"]
   if left and not woken and [left["view"], left["size"]] == [view.agent, [me.wide, me.height]]: me.held = left["parts"]

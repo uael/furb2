@@ -1,6 +1,6 @@
 """context: how full the window of the model of an agent is, as a bar with a color for each kind of what it reads, beside the input."""
 
-fills = state("context", open=False, kind="")
+fills = state("context", open=False, by="Kind")
 rates = {}  # how many bytes of an agent made one token of its last answer
 
 KINDS = {  # each kind of what an agent reads, with its color and what it is
@@ -8,13 +8,21 @@ KINDS = {  # each kind of what an agent reads, with its color and what it is
   "Programs": ("accent", "the programs that it wrote"),
   "Results": ("good", "what its programs read, ran and printed"),
   "Files": ("warn", "the files that stand in its past by their path"),
+  "Skills": ("call", "how a kind of work is done, as its files say"),
   "Kits": ("keyword", "the code of the kits, and what they told it"),
   "Engine": ("link", "the code that runs under it, which it reads as its own"),
   "Instructions": ("number", "how to work in furb"),
   "Summary": ("dim", "what stands for the past that it let go"),
 }
 
-def ink(kind): return (me.theme or {}).get(KINDS[kind][0], KINDS[kind][0]).removesuffix(" under")  # the color of a link has a line below it, and a square has none
+CACHE = {  # each way in which the last answer was paid, with its color and what it is
+  "From the cache": ("good", "what the provider still held, at about a tenth of the price"),
+  "Added to it": ("accent", "what the next answer finds there"),
+  "Not cached": ("warn", "what was read at the full price"),
+  "Written": ("dim", "the answer itself"),
+}
+
+def ink(kind): of = {**KINDS, **CACHE}[kind][0]; return (me.theme or {}).get(of, of).removesuffix(" under")  # the color of a link has a line below it, and a square has none
 
 def breadth():
   """How wide the list of agents and the context are, which stand in one column."""
@@ -24,6 +32,8 @@ def kind_of(name):
   """The kind of a turn, by its name."""
   own = name.removeprefix("from ")
   if own == "past": return "Summary"
+  if own.split(" ")[0] in ("skill", "skills"): return "Skills"
+  if own == "rules": return "Files"
   if "/" in own or own.endswith(".md"): return "Files"
   if name == "reply": return "Programs"
   if own.split(" ")[0] in {"kit", "names"} | {k["key"].split(".")[1] for k in me.config["keys"] if k["key"].startswith("kits.")}: return "Kits"
@@ -54,6 +64,39 @@ def _(said):
   for name in [*(said.get("agents") or {}), *[f.get("agent")] * (f.get("said", " ")[0] == "forget")]:
     if (key := json.dumps({"context": True, "to": name})) in seen: seen[key]["at"] = 0
 
+def filled_then(upto):
+  """The same of a context that the agent compacted, by the parts that are open. What stood before its turns is no longer known, and is the rest of what was used."""
+  used, holds = next((n for row, _, n in pasts() if row - 1 == upto), 0), {}
+  for p in parts():
+    here = holds.setdefault(p.kind, {})
+    here[p.name] = here.get(p.name, 0) + p.tokens
+  known = sum(sum(names.values()) for names in holds.values())
+  if known and used > known: holds["Instructions"] = {"instructions": used - known}
+  return used or known, not used, agents.get(view.agent, {}).get("window"), dict(sorted(holds.items(), key=lambda k: -sum(k[1].values())))
+
+def answered(agent):
+  """The last answer of an agent whose provider said what came from its cache, or none."""
+  return max((a for a in calls.values() if a.agent == agent and a.kind == "reply" and a.end and a.value and len(a.value) > 2 and "read" in (a.value[2] or {})), key=lambda a: a.end, default=None)
+
+def by_cache(agent):
+  """The same tokens by what they cost: {way: {"": tokens}}, and until when the provider keeps them, or None."""
+  if not (a := answered(agent)): return {}, None
+  got = a.value[2]
+  parts_ = zip(CACHE, (got.get(k) or 0 for k in ("read", "written", "new", "out")))
+  return {way: {"": n} for way, n in parts_ if n}, a.end + got["keeps"] if got.get("keeps") else None
+
+EARLIER = 5  # how many contexts of before stand in the panel
+def earlier(wide, window):
+  """The last contexts that the agent compacted, each as a row with a bar by its size."""
+  those, upto = pasts(), (view.read or {}).get("upto", 0)
+  if not those: return []
+  most, rows = max(1, *(n for *_, n in those)), []  # they are compared with each other
+  for row, at, n in those[-EARLIER:]:
+    on_, long = row - 1 == upto, max(wide - 24, 6)
+    rows.append(text((clock(at), "bold" if on_ else "dim"), ("  " + "━" * max(1, round(long * n / most)), "accent" if on_ else "faint"), lead="  ", right=(f"  {thousands(n)}" if n else "", "" if on_ else "dim"), cut=True, fill="mark" if on_ else "", on=f"past {row - 1}"))
+  more = len(those) - EARLIER
+  return [text(("Compacted at", "dim"), right=(f"  {more} older" if more > 0 else "", "faint"), cut=True), *rows, text("")]
+
 def thousands(n): return f"{n:.0f}" if n < 1000 else f"{n / 1000:.1f}k" if n < 10_000 else f"{n / 1000:.0f}k" if n < 1_000_000 else f"{n / 1_000_000:.1f}M".replace(".0M", "M")
 def full(share): return "bad" if share >= 0.85 else "warn" if share >= 0.6 else ""
 
@@ -70,19 +113,30 @@ def bar(wide, used, window, holds):
 @widget("context")
 def context(wide):
   """The context of the agent of this view: its share, its bar and what it cost, on the three rows of the input, which never move. What fills it stands above them while it is open."""
-  used, about, window, holds = filled(view.agent)
+  of = view.read or {}
+  used, about, window, holds = filled_then(of["upto"]) if of.get("upto") else filled(view.agent)
+  way = "Kind" if of.get("upto") else fills.by
   mark, share, rows = "≈ " * about, used / (window or 1), []
-  one = lambda name, n, color, **o: text((name, "bold" if fills.kind == name else ""), lead=("■ ", color), right=[(thousands(n), "dim"), (f"{n / window:>7.1%}" if window else "", "faint")], cut=True, **o)
-  for kind, names in holds.items() if fills.open else ():
-    rows.append(one(kind, sum(names.values()), ink(kind), on=f"kind {kind}"))
-    each = sorted(names.items(), key=lambda p: -p[1]) if fills.kind == kind else []
-    rows += [text((name.rpartition("/")[2] or name, "dim"), lead="    ", right=(thousands(n), "faint"), cut=True) for name, n in each[:6]]
-    if len(each) > 6: rows.append(text((f"{len(each) - 6} more", "faint"), lead="    "))
-  if rows: rows = [text(""), *rows, *[one("Free", max((window or 0) - used, 0), "line")] * bool(window), text("")]
+  one = lambda name, n, color, on_=False, **o: text((name, "bold" if on_ else ""), lead=("■ ", color), right=[(thousands(n), "" if on_ else "dim"), (f"{n / window:>7.1%}" if window else "", "faint")], cut=True, fill="mark" if on_ else "", **o)
+  if fills.open:  # it stands on the row of the input and grows upward, so what comes and goes with a press is at its top, and no row moves under the pointer
+    rows = [text(""), *(largest(wide) if me.beside else []), *earlier(wide, window), *[text(*[(f"  {by}  ", "bold mark" if by == way else "dim", f"by {by}") for by in ("Kind", "Cache")], cut=True), text("")] * (not of.get("upto"))]
+    those = [one("Everything", used, "dim", bool(view.read) and not of.get("kind"), on="kind ")]
+    those += [one(kind, sum(names.values()), ink(kind), of.get("kind") == kind, on=f"kind {kind}") for kind, names in holds.items()]
+    those += [one("Free", max((window or 0) - used, 0), "line")] * bool(window)
+    if way == "Cache":
+      paid, until = by_cache(view.agent)
+      sum_, high = sum(sum(names.values()) for names in paid.values()), len(those)
+      those = [text((name, ""), lead=("■ ", ink(name)), right=[(thousands(n), "dim"), (f"{n / sum_:>7.1%}", "faint")], cut=True, on=f"paid {name}") for name, names in paid.items() for n in names.values()]
+      if not paid: those = [text(("The provider has not said what came from its cache", "dim"))]
+      elif until: those += [text((f"The cache holds until {clock(until)}" if until > me.now else f"The cache ended at {clock(until)}", "dim"), cut=True)]
+      if me.beside: those += [text("")] * (high - len(those))  # it grows upward, and the switch stays under the pointer
+      holds = paid or holds
+    rows += [*those, text("")]
   says = ("empty" * bool(me.known), "dim") if not used else (f"{mark}{share:.0%}", full(share)) if window else (f"{mark}{thousands(used)}", "")
   counts = f"{thousands(used)} of {thousands(window)}" if window and used else "limit unknown" * bool(used)
   sums = [text(("Context", "dim"), (" ▾" if fills.open else " ▸", "faint"), right=says, cut=True, on="context"), text(*(bar(wide, used, window, holds) if window or not used else [("━" * wide, "line")]), cut=True, on="context"),
     text((spent(view.agent), "dim"), (f" of {spent()} for all" if spent() != spent(view.agent) and not fills.open else "", "faint"), right=("  " + counts if fills.open or not spent() else "", "faint"), cut=True, on="context")]
+  if rows and not me.beside: return box(column(*sums, *rows[:-1]), edge="none")  # it hangs from the top row, so the sum stands where the hand is
   return box(column(*rows, *sums), edge="none")  # its rows are counted by tall()
 
 def tall(node): return len(node[2][2])
@@ -105,8 +159,19 @@ def context_beside(below):
 
 @click("context")
 def _(_): fills.open = not fills.open
+@click("by")
+def _(by): fills.by = by
+@tip("by")
+def _(by): return [("what stands in the context" if by == "Kind" else "what the last answer found in the cache", "dim"), ("   press shows it", "faint")]
+@tip("paid")
+def _(name): return [(f"{name}  ", ""), (CACHE[name][1], "dim")]
 @click("kind")
-def _(kind): fills.kind = "" if fills.kind == kind else kind
+def _(kind):
+  """Opens that part in the place of the talk. The chosen one pressed again gives the whole, and the whole pressed again the talk."""
+  of = view.read
+  if of and not kind and not of["kind"]: return to_talk()
+  if not me.beside: fills.open = False
+  read_open("" if of and of["kind"] == kind and of["at"] is None else kind, upto=of["upto"] if of else 0)
 @key("esc")
 def _():
   if not fills.open or me.beside: return False
@@ -114,7 +179,7 @@ def _():
 @tip("context")
 def _(_): return [("what its model reads", "dim"), ("   press " + ("folds it" if fills.open else "shows each part"), "faint")]
 @tip("kind")
-def _(kind): return [(f"{kind}  ", ""), (KINDS[kind][1], "dim"), ("   press shows the largest", "faint")]
+def _(kind): return [(f"{kind or 'Everything'}  ", ""), (KINDS[kind][1] if kind else "all that its model reads", "dim"), ("   press opens it", "faint")]
 @menu("context")
 def _(_): return [["fold it" if fills.open else "show what fills it", lambda: fills.update(open=not fills.open)]]
 
@@ -122,3 +187,13 @@ def _(_): return [["fold it" if fills.open else "show what fills it", lambda: fi
 def context_():
   """Show or fold what fills the context of this agent."""
   fills.open = not fills.open
+
+@click("past")
+def _(upto):
+  """Opens that context whole, and the current one at a second press."""
+  if not me.beside: fills.open = False
+  read_open((view.read or {}).get("kind", ""), upto=0 if (view.read or {}).get("upto") == int(upto) else int(upto))
+@tip("past")
+def _(upto):
+  n = next((n for row, _, n in pasts() if row - 1 == int(upto)), 0)
+  return [("the context before it was compacted", "dim"), (f"  {thousands(n)} tokens" * bool(n), ""), ("   press opens it", "faint")]
