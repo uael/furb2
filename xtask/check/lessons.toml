@@ -264,6 +264,7 @@ name = "guess"
 cause = "A rule judges by a proxy, such as a count, free text or a regular expression, where the entry itself could be stated."
 once = "A command taken for safe by its first word, a life taken for busy by its size, a limit read from the prose of an error."
 held = [
+  { law = "A provider that was turned off writes nothing more, also when another one that is on has the same model.", case = "xtask/check/breaks.py offtwin", at = "crates/furb-session", line = "none.map_or_else(|| self.unanswered(&call),", instead = "none.map_or_else(|| Ok(None)," },
   { law = "The list of the accounts says who answers, and not which one holds the cache.", case = "kits/claude/try.py a new order of the accounts leaves an open conversation where it is" },
   { law = "Who acts next is one state of an ask, made from what is open.", case = "xtask/check/orders.py two replies at once" },
   { law = "Progress is something that the ask never had, not a count of replies.", case = "xtask/check/orders.py what is printed again counts as progress" },

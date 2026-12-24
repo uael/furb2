@@ -335,9 +335,11 @@ impl Session {
     }
     if !changes.is_empty() {
       // What was turned off writes no more, also when it was asked before.
-      let asked: Vec<(String, String)> = self.open.iter().filter_map(|(call, said)| if let Ok(Call::Reply(one)) = Call::of(said) { Some((call.clone(), home.config.takes(&one.model).err()?)) } else { None }).collect();
-      for (call, why) in asked {
-        self.cut(&call, why)?;
+      let asked: Vec<(String, Option<String>)> = self.open.iter().filter_map(|(call, said)| if let Ok(Call::Reply(one)) = Call::of(said) { Some((call.clone(), home.config.takes(&one.model).err())) } else { None }).collect();
+      for (call, none) in asked {
+        if let Some(why) = none.map_or_else(|| self.unanswered(&call), |why| Ok(Some(why)))? {
+          self.cut(&call, why)?;
+        }
       }
     }
     self.renew()
@@ -816,6 +818,9 @@ impl Session {
         Ok(())
       }
       Done::Laid { call, got: Ok(()), work } if !self.log.stopped(&call)? => {
+        if matches!(work, Work::Reply) && let Some(why) = self.unanswered(&call)? {
+          return self.finished(&call, Err(why));
+        }
         self.wants.push(Want::Do(Task::Job { folder: self.job(&call), call, work }));
         Ok(())
       }
@@ -1304,6 +1309,15 @@ impl Session {
     if stopped || kind == "say" { self.settle(call) } else { self.end(call, got) }
   }
 
+  /// Why the program that was laid for a reply may not run: its kit is off, also when another one that is on has the same model.
+  fn unanswered(&self, call: &str) -> Result<Option<String>> {
+    let folder = self.job(call);
+    let program = job::program(&folder).map_err(Fault::at(&folder))?.unwrap_or_default();
+    // The folder of a kit has its name and stands in one named `kits`, wherever the kit came from.
+    let kit = program.first().and_then(|one| Path::new(one).ancestors().find(|at| at.parent().is_some_and(|up| up.ends_with("kits")))?.file_name()?.to_str());
+    Ok(kit.filter(|kit| !self.home.config.runs(kit)).map(|kit| format!("the kit {kit} was turned off before this reply ended")))
+  }
+
   /// End a reply that still runs, and tell the agent why. What it ran stands.
   fn cut(&mut self, call: &str, why: String) -> Result<()> {
     let folder = self.job(call);
@@ -1422,6 +1436,9 @@ impl Session {
   fn reply(&mut self, call: String, one: &call::Reply) -> Result<()> {
     let folder = self.job(&call);
     if folder.exists() {
+      if let Some(why) = self.unanswered(&call)? {
+        return self.cut(&call, why);
+      }
       self.wants.push(Want::Do(Task::Job { call, folder, work: Work::Reply }));
       return Ok(());
     }

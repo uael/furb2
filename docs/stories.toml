@@ -763,7 +763,7 @@ lines = [
   { says = "A provider that he turns off writes nothing more from that moment.", run = "review:off", at = "crates/furb-session" },
   { says = "Once he has signed in to OpenRouter from the window, the next hold of the key dictates, with nothing to set and no restart.", run = "dictation:signs", at = "kits/openai" },
   { says = "A reply that writes the same statement again and again is cut after a few of them, so a model that is caught in a loop costs cents and never dollars.", run = "walks:a reply that finds no end", at = "crates/furb-agent/text" },
-  { says = "When two providers have the same model and he turns one off, that one writes nothing more either.", at = "crates/furb-session" },
+  { says = "When two providers have the same model and he turns one off, that one writes nothing more either.", run = "breaks:offtwin", at = "crates/furb-session" },
 ]
 
 [[story]]

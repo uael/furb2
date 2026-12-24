@@ -60,7 +60,7 @@ What the build added:
   entry. To hold the texts in memory for good (60) would run a kit that a landing took away. `xtask/check/cases/unbuilt.py` and the test of this crate hold both.
 - `off` acts on what runs (90): a reply whose kit was turned off is cut, and a kit that an agent loaded goes also when `off` changes no value,
   since that kit was off in the files before. To check at the start of a reply alone (30) let a provider that was off write for minutes.
-  One gap: `Session::turn` asks whether any kit that is on answers the model. With two kits for one model, the reply of the one turned off goes on.
+  The program that was laid for the reply names its kit, so it is cut too when another kit that is on has the same model, and that one answers then (88). To ask by the model alone (0) let the one that was off write on. `xtask/check/cases/offtwin.py` holds it.
 
 ## Trust: what a folder brings
 

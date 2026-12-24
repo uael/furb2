@@ -62,6 +62,14 @@ pub(crate) async fn run(folder: &Path, supervisor: &Supervisor) -> Result<End, S
 /// Whether a job stands there. A removal takes this file first, so what a kill left of one is none.
 fn stands(folder: &Path) -> bool { folder.join("job.json").exists() }
 
+pub(crate) fn program(folder: &Path) -> io::Result<Option<Vec<String>>> {
+  match fs::read(folder.join("job.json")) {
+    Ok(spec) => Ok(Some(serde_json::from_slice::<Spec>(&spec)?.program)),
+    Err(why) if why.kind() == io::ErrorKind::NotFound => Ok(None),
+    Err(why) => Err(why),
+  }
+}
+
 pub(crate) fn stop(folder: &Path) -> io::Result<()> {
   if stands(folder) && !folder.join("end").exists() { replace(&folder.join("stop"), b"") } else { Ok(()) }
 }
