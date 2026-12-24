@@ -532,6 +532,7 @@ def pictures(w):
   assert [one[3] for one in w.images().values()] == [1], "the image comes with each frame"
   shutil.copy(w.room / "warm.png", w.room / "calm.png"); end = time.monotonic() + 30
   while not any(one[2] == (w.room / "warm.png").read_bytes() for one in w.images().values()): assert time.monotonic() < end, "a file that changed shows as it was"; w.rest(0.3)
+  (w.room / "calm.png").write_bytes(b"\x89PNG\0\1"); w.until("is no PNG"); w.until("your message waits|to main +script")
   w.type("\t"); w.until("your message waits"); w.type("2\r"); w.until("got calm"); w.until("a draft"); w.type("\x15/quit\r"); w.rest(1.5)
   assert not w.images(), "the terminal holds an image of a window that is gone"
 
@@ -721,7 +722,7 @@ def context(w):
   assert at[0] > 95 and at[1] == w.find("┃ +Say what comes next")[1], at
   w.press(*at); w.until("■ Engine +\\d"); w.until("■ Instructions +\\d"); w.rest(0.3)
   assert w.find("Context ▾") == at, w.text()
-  w.press(*w.find("■ Engine")); w.until("  furb +\\d"); w.rest(0.3)
+  w.press(*w.find("■ Engine")); w.until("The engine +\\d"); w.rest(0.3)
   w.type("one\x1b[13;2utwo\x1b[13;2uthree"); w.until("three"); w.rest(0.3)
   assert w.find("Context ▾") == at, w.text()
   w.press(*at); w.until("Context ▸"); w.rest(0.3); assert "■" not in w.text(), w.text()

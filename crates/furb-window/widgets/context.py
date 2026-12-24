@@ -8,7 +8,6 @@ KINDS = {  # each kind of what an agent reads, with its color and what it is
   "Programs": ("accent", "the programs that it wrote"),
   "Results": ("good", "what its programs read, ran and printed"),
   "Files": ("warn", "the files that stand in its past by their path"),
-  "Skills": ("call", "how a kind of work is done, as its files say"),
   "Kits": ("keyword", "the code of the kits, and what they told it"),
   "Engine": ("link", "the code that runs under it, which it reads as its own"),
   "Instructions": ("number", "how to work in furb"),
@@ -22,21 +21,33 @@ CACHE = {  # each way in which the last answer was paid, with its color and what
   "Written": ("dim", "the answer itself"),
 }
 
-def ink(kind): of = {**KINDS, **CACHE}[kind][0]; return (me.theme or {}).get(of, of).removesuffix(" under")  # the color of a link has a line below it, and a square has none
+told_kinds = types.SimpleNamespace(at=None, those={})
+@widget("turn kinds")
+def _():
+  """What a kit says of the turns that it brings: {the first word of their name: (their kind, its color, what it is, their title with {} for the rest of the name)}."""
+  return {}
+def of_kits():
+  if told_kinds.at != me.now: told_kinds.at, told_kinds.those = me.now, show("turn kinds")
+  return told_kinds.those
+def kinds(): return {**KINDS, **CACHE, **{kind: (color, about) for kind, color, about, _ in of_kits().values()}}
+
+def ink(kind): of = kinds()[kind][0]; return (me.theme or {}).get(of, of).removesuffix(" under")  # the color of a link has a line below it, and a square has none
 
 def breadth():
   """How wide the list of agents and the context are, which stand in one column."""
   return min(48 if me.wide >= 180 else 40 if me.wide >= 140 else 34, me.wide - 4)
 
+def kit_names(): return {"kit", "names"} | {k["key"].split(".")[1] for k in me.config["keys"] if k["key"].startswith("kits.")}
+
 def kind_of(name):
   """The kind of a turn, by its name."""
   own = name.removeprefix("from ")
   if own == "past": return "Summary"
-  if own.split(" ")[0] in ("skill", "skills"): return "Skills"
+  if of_kit := of_kits().get(own.split(" ")[0]): return of_kit[0]
   if own == "rules": return "Files"
   if "/" in own or own.endswith(".md"): return "Files"
   if name == "reply": return "Programs"
-  if own.split(" ")[0] in {"kit", "names"} | {k["key"].split(".")[1] for k in me.config["keys"] if k["key"].startswith("kits.")}: return "Kits"
+  if own.split(" ")[0] in kit_names(): return "Kits"
   if own[:1] == "@" or own.split(" ")[0] in ("turn", "told", "created", "back", "idle", "ask", "room", "setup", "message", "command", *agents): return "Said"
   return "Results"
 
@@ -181,7 +192,7 @@ def _(_): return [("what its model reads", "dim"), ("   press " + ("folds it" if
 @tip("kind")
 def _(kind):
   open_ = view.read and view.read["kind"] == kind and view.read["at"] is None
-  return [(f"{kind or 'Everything'}  ", ""), (KINDS[kind][1] if kind else "all that its model reads, from first to last", "dim"), ("   press " + ("opens it" if not open_ else "shows everything" if kind else "goes back"), "faint")]
+  return [(f"{kind or 'Everything'}  ", ""), (kinds()[kind][1] if kind else "all that its model reads, from first to last", "dim"), ("   press " + ("opens it" if not open_ else "shows everything" if kind else "goes back"), "faint")]
 @menu("context")
 def _(_): return [["fold it" if fills.open else "show what fills it", lambda: fills.update(open=not fills.open)]]
 

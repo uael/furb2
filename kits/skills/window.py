@@ -44,3 +44,6 @@ def skills(_):
   off, without = [one["key"] for one in me.config["keys"] if one["value"] is False], next((one["value"] for one in me.config["keys"] if one["key"] == "kits.skills.without"), None) or ()
   if (of := (files, machine, off, without)) != had.of: had.of, had.rows = of, listed(*of)
   return had.rows
+
+@wrap("turn kinds")
+def _(below): return {**below, **{word: ("Skills", "call", "how a kind of work is done, as its files say", "The skill {}") for word in ("skill", "skills")}}

@@ -1352,7 +1352,7 @@ def standing():
     if not now.works or me.now - now.works < 1: return []
     again(1 - me.now % 1)
     runs_ = [a for a in going() if a.agent == view.agent]
-    said = f"runs {tool(str(runs_[0].words[0]))}" if len(runs_) == 1 and runs_[0].kind == "bash" else "".join(p[0] for p in pieces(says))
+    said = f"runs {one_ if len(one_ := bare(str(runs_[0].words[0])).strip()) <= 24 and chr(10) not in one_ else tool(one_)}" if len(runs_) == 1 and runs_[0].kind == "bash" else "".join(p[0] for p in pieces(says))
     first, gap, more = short(said, 30 if me.width < 100 else 60).partition(" ")
     return [("  ", ""), *shine(first.capitalize()), (gap + more, "dim"), (f" {seconds(int(me.now - at))}" if at and me.now - at >= 1 else "", "faint")]
   if rank == 2:

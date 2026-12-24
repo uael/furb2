@@ -186,7 +186,8 @@ def arrives(shot, data="", sha="", why=""):
   if why: shot.why = "" if shot.size else why
   elif data:
     head = base64.b64decode(data[:32])
-    shot.sha, shot.bytes, shot.size, shot.why = (sha, data, [int.from_bytes(head[n:n + 4], "big") for n in (16, 20)], "") if head[:4] == b"\x89PNG" else (sha, "", None, "is no PNG, so it opens beside this window")
+    size = [int.from_bytes(head[n:n + 4], "big") for n in (16, 20)]  # one that was cut before its size has none
+    shot.sha, shot.bytes, shot.size, shot.why = (sha, data, size, "") if head[:4] == b"\x89PNG" and all(size) else (sha, "", None, "is no PNG, so it opens beside this window")
 
 held_for = types.SimpleNamespace(images=60)  # seconds without being seen, from which on the terminal need not hold an image
 def forgets():

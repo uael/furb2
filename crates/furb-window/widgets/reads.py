@@ -2,7 +2,7 @@
 PIECE_ROWS = 60  # a long part is cut into pieces of some rows, since the room draws only those near the screen
 came_in = types.SimpleNamespace(of=None, texts={}, parts=[], top=0)  # the texts of what is open, by the name of their question, and what was made of them
 TURN = re.compile(r"(?:\A|(?<=\n\n))#(\S[^\n]{0,200})\n")
-TURN_NAMES = re.compile(r"(reply|ask|bash|read|write|files|call|first_programs|config|kit|model)\d+$|(from|kit|skill) \S|[@~./]|[\w./-]+\.md$|(turn|past|rules|told|names|wishes|team|skills|idle|created|back|message|command)\d*$")
+TURN_NAMES = re.compile(r"(reply|ask|bash|read|write|files|call|first_programs|config|kit|model)\d+$|(from|kit) \S|[@~./]|[\w./-]+\.md$|(turn|past|rules|told|names|idle|created|back|message|command)\d*$")
 
 def read_open(kind="", at=None, name="", upto=0):
   """Open what the agent of this view reads: one kind or all of it, or the one part at that place."""
@@ -68,7 +68,7 @@ def parts():
   if came_in.parts or not (turns := came_in.texts.get("reads turns")): return came_in.parts
   got = look(context=True, to=view.agent)
   known = {name for name, _ in got["turns"]} if isinstance(got, dict) and got.get("agent") == view.agent else set()
-  marks = [m for m in TURN.finditer(turns) if m[1].rstrip("0123456789") in known or TURN_NAMES.match(m[1])]
+  marks = [m for m in TURN.finditer(turns) if m[1].rstrip("0123456789") in known or TURN_NAMES.match(m[1]) or m[1].split(" ")[0].rstrip("0123456789") in {*of_kits(), *kit_names()}]
   those = [(name, came_in.texts.get(f"reads part {name}", ""), {"instructions": "Instructions", "furb": "Engine"}.get(name, "Kits")) for name in before_turns()]
   those += [(m[1], turns[m.end():after.start() if after else len(turns)].rstrip("\n"), kind_of(m[1].rstrip("0123456789"))) for m, after in zip(marks, [*marks[1:], None])]
   rate = rates.get(view.agent, 3.6)
@@ -90,13 +90,14 @@ def part_title(name):
   if name == "instructions": return "How to work in furb"
   if name == "furb": return "The engine"
   if name[:4] == "kit ": return f"The kit {name[4:]}"
-  if name[:6] == "skill ": return f"The skill {name[6:]}"
+  word, _, rest = name.partition(" ")
+  if rest and word in of_kits(): return of_kits()[word][3].format(rest)
   return "".join(s for s, _ in pieces(label(a))) if a else name
 
 def looks_as(name, kind):
   if name[:1] == "@": return "person"
   if kind in ("Programs", "Engine") or kind == "Kits" and name in before_turns() or name.endswith(".py"): return "program"
-  return "prose" if kind in ("Instructions", "Skills", "Summary") or name.endswith(".md") or name[:3] == "ask" else "plain"
+  return "prose" if kind in ("Instructions", "Summary") or kind not in KINDS or name.endswith(".md") or name[:3] == "ask" else "plain"
 
 def cut_up(p):
   """A part in pieces of some rows, each with the number of its first line. Prose is cut at an empty line outside of a block of code."""
@@ -153,7 +154,7 @@ def flowing(said):
 @widget("part")
 def part_drawn(i):
   p = i.part
-  head = ["", text((p.title, "bold"), lead=("■ ", ink(p.kind)), right=(f"  {thousands(p.tokens)}", "dim"), cut=True, on=f"part {p.at}"), ""] if i.first else []
+  head = ["", text((p.title, "bold"), lead=("■ ", ink(p.kind)), right=(f"  {thousands(p.tokens)}", "dim"), cut=True, on=f"reading {p.at}"), ""] if i.first else []
   if p.look == "program":
     inks = inked(plain(p.said))[i.line - 1:] if len(p.said) < 60_000 else inked(plain(i.text))
     body = [text(*one, lead=(f"{n:>5}  ", "faint aside"), char=True, fill="quiet") for n, one in enumerate(inks[:i.text.count("\n") + 1], i.line)]
@@ -166,16 +167,16 @@ def largest(wide):
   """The largest parts of what is open, as rows to press. They stand at the top of the panel."""
   if not view.read or not parts(): return []
   those = sorted([p for p in parts() if view.read["kind"] in ("", p.kind)], key=lambda p: -p.tokens)[:6]
-  return [text((f"Largest in {view.read['kind']}" if view.read["kind"] else "Largest", "dim")), *[text((p.title, "bold" if (on_ := view.read["at"] == p.at) else ""), lead="  ", right=(f"  {thousands(p.tokens)}", "" if on_ else "dim"), cut=True, fill="mark" if on_ else "", on=f"part {p.at}") for p in those], text("")]
+  return [text((f"Largest in {view.read['kind']}" if view.read["kind"] else "Largest", "dim")), *[text((p.title, "bold" if (on_ := view.read["at"] == p.at) else ""), lead="  ", right=(f"  {thousands(p.tokens)}", "" if on_ else "dim"), cut=True, fill="mark" if on_ else "", on=f"reading {p.at}") for p in those], text("")]
 
-@click("part")
+@click("reading")
 def _(at):
   """Shows that part alone, and all of its kind again at a second press."""
   r, n = view.read, int(at)
   if not r or n >= len(parts()): return
   if r["at"] == n: return read_open(r["kind"], upto=r["upto"])
   read_open(r["kind"], n, parts()[n].name, r["upto"])
-@tip("part")
+@tip("reading")
 def _(at):
   p = next((p for p in came_in.parts if str(p.at) == at), None)
   return p and [(p.title, ""), (f"  {many(p.said.count(chr(10)) + 1, 'line')}", "dim"), ("   press shows " + ("all of its kind" if view.read and view.read["at"] == p.at else "it alone"), "faint")]
@@ -212,6 +213,7 @@ def _(below):
 
 @key("esc")
 def _():
+  if fills.open and not me.beside: return False  # the panel lies over it, so it goes first
   if not view.read or found() or turned() or now.seek is not None: return False
   to_talk()
 
