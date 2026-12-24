@@ -78,6 +78,14 @@ def back(agent):
       if a.kind in ("write", "bash") and (a.by or "")[:7] == "command" and a.end is not None and not a.error and (m := re.match(r"/revert (write\d+)( back=yes)?$", orders.get((a.agent, a.by), ""))): turned.rows[a.agent, m[1]] = not m[2]
   return turned.rows
 
+def quieter(x):
+  """What a widget drew, with no ground and no color, as for a change that no longer stands in the file."""
+  if not isinstance(x, list): return x
+  if x[:1] != ["t"]: return [quieter(one) for one in x]
+  o = {k: v for k, v in x[1].items() if k != "fill"}
+  if "lead" in o: o["lead"] = [[p, "faint" + " aside" * ("aside" in style), *rest] for p, style, *rest in o["lead"]]
+  return ["t", o, [[p, "dim", *rest] for p, _, *rest in x[2]]]
+
 @wrap("call write")
 def takes(below, a, named=False, whole=False):
   """Under a change that he reads stands the press that takes back this one alone."""
@@ -89,7 +97,7 @@ def takes(below, a, named=False, whole=False):
   why = stays_.why.get(f"{a.agent} {a.name}")
   if why: below = column(below, text((why, "warn"), lead="  "))
   press = {} if sent_ is not None else {"on": f"revert {a.agent} {a.name}"}
-  return column(below, text(("Reverted", "dim"), ("   bring it back", "faint", *[f"{on} back=yes" for on in press.values()]), lead="  ") if gone else text((f"Revert {file}", "faint"), lead="  ", **press))
+  return column(quieter(below) if gone else below, text("Reverted", ("   bring it back", "dim", *[f"{on} back=yes" for on in press.values()]), lead="  ") if gone else text((f"Revert {file}", "dim"), lead="  ", **press))
 
 stays_ = state("stays", why={})  # why a change was not taken back, by its agent and name
 @on("told")
