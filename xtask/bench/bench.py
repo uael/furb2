@@ -10,7 +10,7 @@
   bench.py board <results>                              keep what the public Harness Leaderboard counted on the tasks of flash, from a copy of its folder results
   bench.py table [option]..                             a row for each harness beside the public board, as Markdown, and on what furb loses. --label chooses among the runs of furb
   bench.py verdict [option]..                           whether furb solves as many of the tasks as Claude Code and Pi, for fewer tokens and less money
-  bench.py rejudge <n> <run>..                          the hidden tests again on what each run left, n times in turn, with no line in the table: play one that lost a test beside one that held
+  bench.py rejudge <n> <run>..                          the hidden tests again on what each run left, n times in turn. A test that held at one play counts as held, and the line of the run says so
   bench.py why <run>..                                  how late the first request of a run of furb left, what each of its agents took, where its tokens went by cause, and what its agent said held it up when it was asked after the judge
   bench.py clock <run>..                                each reply of a run by the seconds since its start, with what it read from the cache, wrote to it and said: a late start, a lost cache and a long command stand out
   bench.py parts <run>..                                what the last request of a run holds, in tokens: its rules, its tools, what the model wrote, what it read
@@ -57,7 +57,7 @@ TEN = {  # the first ten of DeepSWE, in the order of the SHA-256 of their names,
   "testem-bail-on-test-failure": "npm install --include=dev --no-audit --no-fund && npm install --no-save --no-audit --no-fund node@22",  # its yargs does not load in Node 26. Missed by furb: the warning on a wrong value holds the word `invalid`
   "psd-tools-blend-range-api": """uv venv -q --seed -p 3.13 ../psd-venv && uv pip install -q -p ../psd-venv/bin/python attrs typing_extensions "Pillow>=10.3.0" numpy "pytest<9" pytest-cov scipy scikit-image setuptools""",
   "etree-xml-diff-patch": "go mod download",
-  "happy-dom-abort-pending-body-reads": "npm install --include=dev --ignore-scripts --no-audit --no-fund",
+  "happy-dom-abort-pending-body-reads": "npm install --include=dev --ignore-scripts --no-audit --no-fund",  # its tests of `waitUntilComplete` end by the clock, other ones at each play of a busy machine
   "aiomonitor-task-snapshots-diff": "uv venv -q --seed -p 3.13 ../aiomonitor-venv && SETUPTOOLS_SCM_PRETEND_VERSION=0.7.1 uv pip install -q -p ../aiomonitor-venv/bin/python -e . pytest==8.3.3 pytest-asyncio==0.24.0 pytest-aiohttp==1.0.5 aioconsole==0.8.1 aiohttp==3.10.10 aiotools==1.7.0 attrs==24.2.0 setuptools",  # missed by furb, pi and furb-land: `/api/snapshot/: save(POST), list(GET)` means the paths /api/snapshot/save and /api/snapshot/list, and not two methods of /api/snapshot
   "task-task-graph-export": "go mod download",
 }
@@ -88,6 +88,7 @@ INSTALL = {  # each harness that has no program for all of a Mac, into its own f
   "bionic": "mkdir bionic && curl -sfL https://llmster.lmstudio.ai/download/0.1.6-1-darwin-arm64.full.tar.gz | tar xz -C bionic",
 }
 SMOKE = "Put the word done into the file done.txt, make a new branch and commit it there."
+AGAIN, FEW = "\n===== played again =====\n", 8  # what stands between two plays of a judge, and how many failed tests can be the work of a busy machine
 ONE, LIVE = threading.Lock(), []  # LIVE is each run that this program holds
 
 
@@ -125,8 +126,8 @@ def clone(task, to):
 
 # The judge
 
-def judge(task, patch, at):
-  """What the hidden tests say of a patch, by the judge of the task itself, whose paths alone are moved. When known cases are missing, compare the versions of the test tools first:
+def played(task, patch, at):
+  """What the hidden tests say of a patch at one play, by the judge of the task itself, whose paths alone are moved. When known cases are missing, compare the versions of the test tools first:
   pytest 9 names a case of bytes in another way than pytest 8, which lost 192 of 979 cases of one task."""
   shutil.rmtree(at, ignore_errors=True); clone(task, at / "app")
   for part in ("home", "tmp", "logs/verifier", "logs/artifacts"): (at / part).mkdir(parents=True)
@@ -144,6 +145,28 @@ def judge(task, patch, at):
   got = at / "logs/verifier/reward.json"
   if not got.exists(): raise RuntimeError(f"the judge of {task} gave no verdict: {said[-600:].decode(errors='replace')}")
   return json.loads(got.read_text())
+
+
+def lost(said):
+  """The tests that failed at each play of a judge. None when its words name fewer than it counted, as when a patch does not apply."""
+  plays = [({*re.findall(r"✗ \[([fp]2p)\] (.*)", part)}, sum(map(int, re.findall(r"[FP]2P \d+/\d+ pass (\d+) fail", part)))) for part in said.split(AGAIN)]
+  return set.intersection(*[names for names, count in plays if len(names) == count]) if len(plays[0][0]) == plays[0][1] else None
+
+
+def settled(got, said):
+  """A verdict with the tests that failed at each play, once there was more than one."""
+  if AGAIN not in said or (gone := lost(said)) is None: return got
+  return got | {f"{kind}_passed": got[f"{kind}_total"] - sum(one == kind for one, _ in gone) for kind in ("f2p", "p2p")} | {"reward": int(not gone), "plays": said.count(AGAIN) + 1}
+
+
+def judge(task, patch, at):
+  """The verdict on a patch. One that fails a few tests is played up to three times, and a test counts as failed when it failed each time: at a load of 200 a run that had held failed two to four of
+  165 tests at each play, other ones each time, and so did the known solution."""
+  got = played(task, patch, at); said = (at / "said.txt").read_text(errors="replace")
+  if 0 < len(lost(said) or ()) <= FEW:
+    while lost(said) and said.count(AGAIN) < 2: played(task, patch, at); said += AGAIN + (at / "said.txt").read_text(errors="replace")
+    (at / "said.txt").write_text(said)
+  return settled(got, said)
 
 
 def prepare(harnesses=""):
@@ -546,7 +569,7 @@ class Run:
   def judged(self, base, name):
     """What the hidden tests say of what stands in the room now, with the patch and the words of the judge kept under these names."""
     patch = subprocess.run(["git", "diff", "--binary", base, "HEAD"], cwd=self.room / "app", capture_output=True).stdout; (self.kept / f"{name}.patch").write_bytes(patch); at = ROOMS / "judge" / self.id
-    got = judge(self.task, patch, at); shutil.copy(at / "said.txt", self.kept / {"model": "judge.txt"}.get(name, f"{name}-judge.txt")); return {k: v for k, v in got.items() if k in ("reward", "f2p_passed", "f2p_total", "p2p_passed", "p2p_total")}
+    got = judge(self.task, patch, at); shutil.copy(at / "said.txt", self.kept / {"model": "judge.txt"}.get(name, f"{name}-judge.txt")); return {k: v for k, v in got.items() if k in ("reward", "f2p_passed", "f2p_total", "p2p_passed", "p2p_total", "plays")}
 
   def looked_back(self, row, base):
     """What became of the same work once furb heard --again in the same session: a second verdict, and what it cost. The first one stays that of the run."""
@@ -593,23 +616,29 @@ class Run:
   def logs(self): return sorted((path for path in self.home.rglob("log" if self.harness == "furb" else "*.jsonl") if path.is_file() and (self.harness == "furb" or "/projects/" in str(path))), key=lambda path: (path.parent.name != "main", path))  # the agent that was asked goes before those that it began
 
 
-def blame(run, defect):
-  """Names the proven defect of furb by which a run failed, with the case or the landing that shows it. It writes all lines anew in the same file, and a round that adds its own waits for that."""
+def amended(run, change):
+  """Changes the last line of a run by what change() gives for it. It writes all lines anew in the same file, and a round that adds its own waits for that."""
   with open(RUNS, "r+") as file:
     fcntl.flock(file, fcntl.LOCK_EX); rows = [json.loads(line) for line in file]
-    failed = [row for row in rows if row["run"] == run and row["harness"] == "furb" and not row["reward"]]
-    if not failed: sys.exit(f"no failed run of furb is named {run}")
-    failed[-1]["defect"] = defect; file.seek(0); file.write("".join(json.dumps(row) + "\n" for row in rows)); file.truncate()
+    mine = [row for row in rows if row["run"] == run]
+    if not mine: sys.exit(f"no run is named {run}")
+    mine[-1] |= change(mine[-1]); file.seek(0); file.write("".join(json.dumps(row) + "\n" for row in rows)); file.truncate()
+  return mine[-1]
+
+
+def blame(run, defect):
+  """Names the proven defect of furb by which a run failed, with the case or the landing that shows it."""
+  amended(run, lambda row: {"defect": defect} if row["harness"] == "furb" and not row["reward"] else sys.exit(f"no failed run of furb is named {run}"))
 
 
 def rejudge(count, *runs):
-  """The hidden tests again on what a run left. A busy machine ends a test by its clock, so a run that lost tests which had passed before is judged beside one that held, before anybody calls the loss its own or the machine's."""
+  """The hidden tests again on what each run left, in turn, by the rule of judge(): a test that held at one play, the first one among them, is not lost, and the line of the run says so."""
   tasks = {row["run"]: row["task"] for row in lines(RUNS)}
   for turn in range(int(count)):
     for run in runs:
-      at = ROOMS / "judge" / f"{run}-again{turn}"; shutil.rmtree(at, ignore_errors=True); got = judge(tasks[run], (STORE / "runs" / run / "model.patch").read_bytes(), at)
-      shutil.copy(at / "said.txt", STORE / "runs" / run / f"judge-again{turn}.txt"); shutil.rmtree(at, ignore_errors=True)
-      print(run, turn + 1, {key: value for key, value in got.items() if key in ("reward", "f2p_passed", "f2p_total", "p2p_passed", "p2p_total")}, flush=True)
+      at, kept = ROOMS / "judge" / f"{run}-again{turn}", STORE / "runs" / run; played(tasks[run], (kept / "model.patch").read_bytes(), at)
+      said = (kept / "judge.txt").read_text(errors="replace") + AGAIN + (at / "said.txt").read_text(errors="replace"); (kept / "judge.txt").write_text(said); shutil.rmtree(at, ignore_errors=True)
+      row = amended(run, lambda row: settled(row, said)); print(run, {key: row.get(key) for key in ("reward", "f2p_passed", "f2p_total", "p2p_passed", "p2p_total", "plays")}, sorted(lost(said) or ()), flush=True)
 
 
 def clock(*names):
