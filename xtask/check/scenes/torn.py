@@ -1,0 +1,11 @@
+WORDS = 'say("heard")'
+PLANT = '@on("drawn")\ndef _(*_): notices.clear()\n'
+
+def torn(w):
+  """A crash of the machine cut the file of a window in half: it is set aside, and the window opens and says so once."""
+  w.until("to main +script"); w.type("half a thought"); w.until("┃ half a thought"); w.rest(1.2); w.kill()
+  [at] = w.session().rglob("window.*.json"); raw = at.read_bytes(); at.write_bytes(raw[:len(raw) // 2])
+  w.open(); w.until("a draft was lost: its file was torn"); print(w.text())
+  assert [one.read_bytes() for one in at.parent.glob("window.*.aside*")] == [raw[:len(raw) // 2]], "the torn file is gone"
+  w.type("a new one"); w.until("┃ a new one"); w.rest(1.2); w.kill()
+  w.open(); w.until("┃ a new one"); w.rest(1); assert "was torn" not in w.text(), w.text()

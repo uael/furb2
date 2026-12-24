@@ -5,7 +5,7 @@ use crate::{Fault, Result};
 use furb_machine::{files::{self, Kind}, held};
 use rustix::process::{Pid, getpid, test_kill_process};
 use serde::de::DeserializeOwned;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 use std::{fs, io::{self, BufReader, Read as _}, os::unix::fs::FileExt as _, path::{Path, PathBuf}, thread::{self, JoinHandle}};
 
 const STATE: Kind = Kind { name: "window", version: 1 };
@@ -125,7 +125,7 @@ impl Slot {
       new.ok_or(why)?
     };
     let mut state = match names.first() {
-      Some((.., name)) if own.is_none() => read(&folder.join(format!("window.{name}.json")), STATE)?,
+      Some((.., name)) if own.is_none() => state_of(&folder.join(format!("window.{name}.json")))?,
       _ => slot.read()?,
     };
     if own.is_none() && let Some(all) = state.as_object_mut() {
@@ -179,13 +179,19 @@ impl Slot {
   }
 
   fn read(&self) -> Result<Value> {
-    read(&self.state.path, STATE)
+    state_of(&self.state.path)
   }
 }
 
 /// The agent on which the window of a slot was opened.
 fn of(name: &str) -> &str {
   name.rsplit_once('@').map_or("", |(agent, _)| agent)
+}
+
+/// The state that a window kept. It is never null, so a file that stood there and gives nothing was torn. The widgets tell their person of it.
+fn state_of(path: &Path) -> Result<Value> {
+  let stood = path.exists();
+  read(path, STATE).map(|state: Value| if stood && state.is_null() { json!({"torn": path}) } else { state })
 }
 
 /// What a window kept in a file of its own, or nothing when none stands there. A file of something else is set aside. One that the disk does not give

@@ -52,9 +52,7 @@ held = [
   { law = "A last line of a reply that does not parse is told, and never dropped as prose.", case = "xtask/check/orders.py a call with a word that is misspelled before it becomes a comment" },
   { law = "A reply with no program is told as one, and after two of them a person is asked.", case = "xtask/check/orders.py nothing at all" },
   { law = "Spares that cannot be read are never taken for none, so no new log takes the place of one that can come back. The tests of the crate play a folder that the system refuses to read.", at = "crates/furb-log", line = "matches!(why.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory)" },
-]
-gap = [
-  { law = "A torn state file of a window is set aside and told.", see = "cut window.<person>.json to half: the next key writes over it", where = "crates/furb-window" },
+  { law = "A torn state file of a window is set aside and told.", case = "xtask/check/window.py torn" },
 ]
 
 [[mistake]]

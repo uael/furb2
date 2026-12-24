@@ -1185,6 +1185,7 @@ def receive(kind, *x):
 def _opens(woken, about, old, others):
   """A window begins. A new sandbox knows nothing. One that woke from the memory of the window before knows the session up to there and hears the rest as after a cut link, but this terminal and the programs beside it are new to it, and what a person chose or wrote since stands in old."""
   size, width = [me.wide, me.height], me.width
+  for at in [one.pop("torn") for one in (old, *others) if "torn" in one]: notice(f"a draft was lost: its file was torn, and is kept beside {at}", "warn", 60)
   me.__dict__.update(about, wide=about["width"], began=me.now, back=bool(old))
   left = me.left
   for name, had in old.items():
