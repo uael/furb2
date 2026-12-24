@@ -1,12 +1,36 @@
 """rewind: go back to before any moment of yours, the files too: await rewind() tells how."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/rewind/agent.py", span()) shows it.
-COMMANDS = {"rewind": "Go back to an earlier moment"}
+COMMANDS = {"rewind": "Go back to an earlier moment", "unsay": "Take back your last message"}
 async def rewind(to="", note="", *, files=True, talk=True, copy=""):
   """Go back to before a row or a name of yours, the files too: rewind("reply45", "that way fails, since ...").
   You are again who you were there, and note is all that you know of what came after. files=False leaves the files as they are, and talk=False takes back the files alone. copy="other" leaves you here and begins an agent of that name there. What you leave stays in the log, so going back is undone by going back."""
   if not to: return "\n".join([rewind.__doc__, *(f"{row} {who}: {text}" + (f" ({n} commands since)" if (n := _since(row)) else "") for row, who, text in me.rewind["said"])]) + "\nNobody spoke to you yet." * (not me.rewind["said"])
   return await _go(f"{to}", note, files, talk, copy)
+
+async def unsay(row=0):
+  """Take back your last words, or those at that row, while no reply has begun on them: then nobody reads them."""
+  who, b, row = asking.get().who, me.rewind.setdefault("new", {}), int(row)
+  row = row or max((r for r in b if b[r][0] == who), default=0)
+  if b.get(row, [""])[0] != who: raise Refused("Nothing that you said waits there")
+  _, turn, id, text = b[row]
+  a = next((a for a in calls.values() if a.what[0] == "reply" and any(t is turn for t in a.what[1][2])), None)
+  if any(t is turn for t in inbox): left = []
+  elif a and not a.parts:
+    left = [t for t in a.what[1][2] if t is not turn and t[0] != "turn" and t[0] not in _older]
+    since = max([n + 1 for n, t in enumerate(history) if t[0][:5] == "reply"] + [b.what[1][1] + len(b.what[1][2]) for b in _replies() if b is not a], default=0)
+    left += [t for t in history[since:] if t[0][0] == "@" and t is not turn and not any(t is x for x in left)]  # one that joined others was asked with the last words alone
+    a.cancel()
+    del history[max(n for n, t in enumerate(history) if t[0] == "turn")]
+  else: raise Refused("Too late: a reply to it has begun, so say what is new")
+  for those in history, inbox: those[:] = [t for t in those if t is not turn and t[0] != program.get()]  # that it was called back is no news either
+  p, left = asks.get(id) or asks["room"], [*left, *inbox]
+  p.called = p.now = any(t[0][0] == "@" for t in left)
+  p.unread = bool(left)
+  if text in p.words: p.words = tuple(x for n, x in enumerate(p.words) if n != p.words.index(text))
+  del b[row]; me.rewind["said"] = [one for one in me.rewind["said"] if one[0] != row]
+  _moved()  # what waited for the answer to it goes on
+  for f in hooks["unsaid"]: start(f, row, who, text)
 
 import shlex
 # marks holds a row, "ask" or "rest", and what was kept there: the tree and the commit, the top of the repository, the folder, and the time and size of each file too large to keep
@@ -187,6 +211,10 @@ async def _said(who, to, about, *text):
   """Each message is a moment of its own. A person can have changed files before it."""
   if to == "@people": return
   b = me.rewind
+  if who[0] == "@":
+    new = b.setdefault("new", {})
+    if turn := next((t for t in reversed(inbox) if t[0].startswith(who)), None): new[loop().row] = [who, turn, to, text[0]]
+    for old in [*new][:-9]: del new[old]
   b["said"].append([loop().row, who, " ".join((text[0] if text and isinstance(text[0], str) else about).split())[:200]])
   b["dirty"] = True
   await _keep("ask", hold=int(me.cwd not in b["off"]))  # a repository that takes longer is read beside the reply, and counts when that is done before the first work

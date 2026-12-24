@@ -226,7 +226,7 @@ def receive(kind, *words):
     case ["stop", id]: _force(id)
     case ["wrote", id, at, text] if id in calls and calls[id].by: _write(calls[id], at, text)
     case ["done", id, value, error] if id in calls: finish(calls.pop(id), value, error)
-  for f in hooks[kind] or _own.get(kind, []): start(f, *words)
+  for f in _own.get(kind, []) + hooks[kind]: start(f, *words)
   _offer()
 
 def _wake(p):
@@ -331,10 +331,16 @@ def _none(paths, known):
   def made(got):
     names = [path for path, _ in got] + [*(known or ())]
     for p in paths if not kit else ():
-      if not any(re.fullmatch(re.escape(p).replace(r"\*", "[^/]*"), n) for n in names) and not (names and ".." in p): to_inbox("files", f"no file that is a text stands at {p}")
+      if not any(re.fullmatch(re.escape(p).replace(r"\*", "[^/]*"), n) for n in names) and not (names and ".." in p): to_inbox("files", f"no file that is a text stands at {p}{_from(at)}")
     return got
-  kit = _maker() in kits
+  kit, at = _maker() in kits, me.cwd
   return made
+
+def _from(at):
+  """From where a path was sought: an agent that moved me.cwd for one task took the folder of the other for empty."""
+  return f", seen from me.cwd = {at!r}" if at != "." else ""
+
+def _sought(a, error): return f"{error}{_from(a.what[1][1])}" if a.what[0] == "read" and "no file stands there" in str(error) else error
 
 def _ended(old, text):
   """A text with the line ends of the file that takes it: a program writes each as \\n, and a file of Windows has \\r\\n."""
@@ -374,12 +380,38 @@ def start(f, *x):
   loop().create_task(safe()).kit = f.__module__
   asking.reset(back)
 
+def _ready(x):
+  """A verb that gives its value at once can be awaited too, as each call of the world: a model cannot see which is which, and a raise would follow work that is done."""
+  async def given(): return x
+  return x if inspect.isawaitable(x) or callable(x) else given()
+
+def _outer(node):
+  """What a program runs itself, without the bodies of what it defines."""
+  for one in ast.iter_child_nodes(node):
+    if not isinstance(one, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+      yield one
+      yield from _outer(one)
+
+_hollow = {}  # by program, how many statements in a row did nothing
+
+def _goes_nowhere(name, tree):
+  """A model that finds no end writes hundreds of `pass` or `print("end")`, each of them paid. Its reply ends at the twentieth."""
+  def nothing(one):
+    value = getattr(one, "value", None)
+    return isinstance(one, ast.Pass) or isinstance(one, ast.Expr) and (isinstance(value, ast.Constant) or isinstance(value, ast.Call) and getattr(value.func, "id", "") == "print" and all(isinstance(x, ast.Constant) for x in value.args))
+  if not all(map(nothing, tree.body)): return _hollow.pop(name, None)
+  _hollow[name] = _hollow.get(name, 0) + 1
+  if _hollow[name] >= 20:
+    del _hollow[name]
+    raise Refused("twenty statements in a row did nothing, so the reply ended there. A reply ends with its last useful statement")
+
 async def _statement(text, name):
   """Run one statement of a program. One that only binds what it awaits binds also what came of a failure, and then it raises: who reads the output of a command that failed takes its name for bound."""
   await _in_turn(name, text)
   tree, late = ast.parse(text, name), []
+  _goes_nowhere(name, tree)
   async def _kept(x):
-    try: return await x
+    try: return await _ready(x)
     except Exception as why:
       if (came := _came(x)) is None: raise
       late.append(why)
@@ -392,8 +424,11 @@ async def _statement(text, name):
       one.value = ast.Call(ast.Name("kept by furb", ast.Load()), [one.value], [])
       tree.body.append(ast.copy_location(ast.Expr(ast.Call(ast.Name("fails by furb", ast.Load()), [], [])), whole))
       ast.fix_missing_locations(tree)
+    case _:
+      for one in _outer(tree):
+        if isinstance(one, ast.Await): one.value = ast.copy_location(ast.Call(ast.copy_location(ast.Name("ready by furb", ast.Load()), one), [one.value], []), one)
   try:
-    if got := eval(compile(tree, name, "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), names, ChainMap(names, {"kept by furb": _kept, "fails by furb": _fails})): await got
+    if got := eval(compile(tree, name, "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), names, ChainMap(names, {"kept by furb": _kept, "fails by furb": _fails, "ready by furb": _ready})): await got
   except Exception:
     _fails()  # also when what came does not fit the names
     raise
@@ -415,7 +450,7 @@ def finish(a, value, error=None):
   a.heard |= bool(a._callbacks)
   a.row = loop().row
   try:
-    if error: raise Refused(error)
+    if error: raise Refused(_sought(a, error))
     seen = value = a.made(value) if a.made else value
     if isinstance(value, Text): value.told, value.call = a.what[0] == "write", a.id
     a.set_result(value)
@@ -605,12 +640,24 @@ def _halt(p):
 
 def _untaken(path, why):
   """A text that furb refused is repaired by the first agent, who alone hears of it, unless a kit finds a better one."""
+  if hooks["untaken"]: return
   room = asks["room"]
   room.unread, room.now, room.idle, room.why = True, True, 0, ""
   to_inbox("untaken", f"{path} is not taken, and the text before it runs on, so what changed there is not in use. Repair it, and see it run:\n{why}")
   send("say", "@people", "", f"The last change of {path} has a fault and is not in use. The version before it runs on, and {me.name} repairs it.")
 
-_own = {"untaken": [_untaken]}  # what furb does at an event that no kit hears
+def _takes_name(new, who=""):
+  """An agent that lives goes on under another name. What a kit keeps for it alone names it as `of`. After a way back the same name can come twice."""
+  was, me.name = me.name, new
+  if new == was: return
+  for p in asks.values():
+    if p.asker == was: p.asker = new
+  for one in [*vars(me).values()]:
+    if isinstance(one, dict) and one.get("of") == was: one["of"] = new
+    elif getattr(one, "of", None) == was: one.of = new
+  to_inbox("named", f"Your name is {new} from here on{f', by {who}' * bool(who)}. You are the same agent: what you owe, what runs and what you know stay, and a word to {was} still reaches you.")
+
+_own = {"untaken": [_untaken], "named": [_takes_name]}  # what furb does at an event before each kit
 
 def _named(x):
   """A call or an ask as a program prints it."""

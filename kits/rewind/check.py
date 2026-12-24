@@ -1,8 +1,14 @@
 """The files of a moment come back with it, and what another hand changed stays."""
-import json, subprocess, time
+import json, re, subprocess, time
 PROGRAMS = ["print(await rewind())", "await rewind('none')"]
 LINES = {"/rewind reply45 that way fails": {"to": "reply45", "note": "that way fails"}}
 PLANTS = [
+  ("words that he took back are read", "if t is not turn and t[0] != program.get()]", "if t[0] != program.get()]"),
+  ("words that a reply answers are taken back", "elif a and not a.parts:", "elif a:"),
+  ("what waited for words that he took back waits for ever", "  _moved()  # what waited", "  # what waited"),
+  ("nobody else is answered once one took his words back", "  p.unread = bool(left)\n", "  p.unread = False\n"),
+  ("no kit hears that words were taken back", '  for f in hooks["unsaid"]: start(f, row, who, text)\n', ""),
+  ("the room waits for an answer to words that he took back", "  if text in p.words:", "  if False:"),
   ("what another hand changed is taken back", "for path, how in change.items() if path not in others}", "for path, how in change.items()}"),
   ("the model is asked before its files are back", "stdin=there, before_reply=True)", "stdin=there)"),
   ("the model is asked before the files of a message are kept", 'await _keep("ask", hold=int(me.cwd not in b["off"]))', 'await _keep("ask")'),
@@ -133,7 +139,37 @@ def speaks(texts, Walk):
   if said[1:] != ["Restored what was rewound. The files stay as they are."]: return f"after he brought it back he reads {said[1:]}"
   if "rewind(9) undoes it" not in " ".join(text for name, text in w.furb.history + w.furb.inbox if name == "back"): return "the agent does not read how it is undone"
 
-SCENES = {"the talk goes back and the files stay": stays, "a person reads what he went back to": speaks, "the files go back too": follows, "a copy begins at a moment": copies, "a repository is slow to read": slow, "a command of a kit runs beside": beside}
+def unsaid(texts, Walk):
+  """A person takes back words that no reply has begun on: nobody reads them, and what they held goes on. Once a reply has begun, or for the words of another, he reads why not."""
+  w = Walk(texts, ["rewind"]); w.furb.me.rewind["off"][w.furb.me.cwd] = ["no git", 9e9]; heard = []
+  w.furb.hooks["unsaid"].append(lambda *x: heard.append(x))
+  replies = lambda: [n for n, a in w.open.items() if a[0] == "reply"]
+  def quiet():
+    while one := next((n for n, a in w.open.items() if a[0] in ("files", "bash") and "furb keeps" in f"{a[2]}"), None): w.give(one, [1, "no git"])
+  def says(text, who="@ada"): w.step("message", who, "", "", text); row = w.rows - len([n for n in w.open if int(re.sub(r"\D", "", n)) == w.rows]); quiet(); return max(w.furb.me.rewind["new"])
+  def takes(row=""): name = f"command{w.rows + 1}"; w.command(f"/unsay {row}"); quiet(); return " ".join(f"{x}" for x in w.asks[name][1])
+  reads = lambda text: any(text in t[1] for t in w.furb.history + w.furb.inbox)
+  row = says("paint the dor"); takes(row)
+  if replies() or reads("paint the dor") or reads("unsay") or w.furb.asks["room"].words: return f"taken back while the model thinks, {replies()} run and it reads {w.furb.history + w.furb.inbox}"
+  if [x[0] for x in heard] != [row]: return f"the kits hear {heard}"
+  says("paint the door in red")
+  if len(replies()) != 1 or not reads("in red"): return "what he sent in its place is not asked"
+  w.wrote[replies()[0]] = ["say('It is red')\nawait bash('hold')\n", 17]; w.step("wrote", replies()[0], 0, "say('It is red')\n")
+  if "Too late" not in takes(max(w.furb.me.rewind["new"], default=0)): return "words that were answered are taken back"
+  w = Walk(texts, ["rewind"]); w.furb.me.rewind["off"][w.furb.me.cwd] = ["no git", 9e9]
+  says("the first words"); first = replies()[0]; second = says("the second words")
+  if len(replies()) != 2: return f"two messages have {replies()}"
+  w.give(first, ["await bash('at once')", 100])
+  if any(a[2][:1] == ["at once"] for a in w.open.values()): return "what he sent holds nothing back"
+  takes()
+  if replies() or reads("second words") or not reads("first words"): return f"of two messages the last is taken back, and {replies()} go on"
+  if not any(a[2][:1] == ["at once"] for a in w.open.values()): return "what waited for the words that he took back waits for ever"
+  if "Nothing that you said" not in takes("3"): return "a row that is no message of his is taken back"
+  w = Walk(texts, ["rewind"]); w.furb.me.rewind["off"][w.furb.me.cwd] = ["no git", 9e9]
+  says("words before"); says("words of bob", "@bob"); says("words of ada"); takes()
+  if len(replies()) != 2 or not reads("words of bob") or reads("words of ada"): return f"beside the words of another, {replies()} run"
+
+SCENES = {"the talk goes back and the files stay": stays, "a person takes back words that nobody read": unsaid, "a person reads what he went back to": speaks, "the files go back too": follows, "a copy begins at a moment": copies, "a repository is slow to read": slow, "a command of a kit runs beside": beside}
 
 def rewinds(w):
   """Esc twice takes a message back with the files. What was left folds into one line, which a click opens and /rewind brings back."""

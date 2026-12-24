@@ -392,6 +392,7 @@ def named(texts, Walk):
   """An agent gets a new name while it works on a wish. What it asked for and what it works on stays its own on the list, and that of others does too."""
   w = _begun(texts, Walk); w.settle()
   w.disk = {PATH: _put({"id": "wish1", "agent": "agent1", "words": "paint the red door"}, {"id": "wish2", "agent": "main", "with": ["ann", "agent1"], "words": "a blue gate"}, {"id": "wish3", "agent": "main", "words": "go on"})}
+  w.furb.history.append(["wishes", "wish1 and wish2 are open"])  # it knew them by its older name
   w.step("named", "painter", "@ada")
   for _ in range(3):
     for name, a in [*w.open.items()]:

@@ -29,7 +29,7 @@ def wake(name=""):
   return _pause(name, "wake")
 
 # What follows is in no text that you read at your start. await read("furb://kits/agents/agent.py", span()) shows it.
-COMMANDS = {"agents": "See the agents and their work", "models": "List the models", "cost": "See the tokens that were used", "pause": "Pause the agent", "wake": "Go on after a pause", **dict.fromkeys("start_agent fork consult handover retire step".split(), "")}
+COMMANDS = {"agents": "See the agents and their work", "models": "List the models", "cost": "See the tokens that were used", "pause": "Pause the agent", "wake": "Go on after a pause", "rename": "Rename an agent", **dict.fromkeys("start_agent fork consult handover retire step".split(), "")}
 import shlex as _shlex
 
 async def agents(ended=False):
@@ -62,6 +62,12 @@ def retire(name, delete=False):
   """End an agent. Its past stays, await read("agent://judge", span(-40)), unless you delete it."""
   me.begun.pop(name, None)
   return talk(name, end="delete" if delete else "keep")
+
+def rename(name, new):
+  """Give an agent another name. It stays the same agent, with its past, what it owes and what runs, and a word to the older name still reaches it."""
+  a = talk(name, rename=new)
+  a.add_done_callback(lambda _: a.cancelled() or a.exception() or name in me.begun and me.begun.update({new: me.begun.pop(name)}))
+  return a
 
 async def models():
   """The models that can answer now, each with its efforts. One of another maker sees what you overlook: await consult(str, question, start_agent("critic", "codex/gpt-6.3-astra/high")), with a name of this list."""
