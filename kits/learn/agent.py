@@ -41,7 +41,7 @@ async def _asks(question):
 def _places():
   """The agent files and the skills of this project, by the kits that read them."""
   files, own = ([one for one in kits[name]._ours_here()] if name in kits else [] for name in ("memory", "skills"))
-  return "; ".join([*files[-30:], *own[-60:]])
+  return "; ".join([*files[:30], *own[-60:]])  # what it read stands first, and old builds in a folder that sorts late filled the list
 
 def _teaches(skill, since, row, ends=False):
   how = f"The skill {skill} is in front of you, and says how it is written. " * bool(skill)
@@ -134,7 +134,7 @@ async def _due(id="", value=None, error=None):
   """No timer runs: only work that ends brings the question, so an agent at rest, or off for a night, is asked nothing. While it works, a person who just spoke comes first. At rest he has his answer."""
   now, a = _steps(), names.get(id)  # the end of a question is no work, and _steps() still holds what came before it
   if isinstance(a, Call) and a.what[0] in ("bash", "reply") and a.kit not in kits:  # a wait that a kit makes is none that its agent can change
-    now["took"].setdefault(a.what[0] if a.what[0] == "reply" else f"`{' '.join(a.what[1][0].split())[:80]}`", []).append(loop().time() - a.since)
+    now["took"].setdefault(a.what[0] if a.what[0] == "reply" else f"`{' '.join(getattr(a, 'command', a.what[1][0]).split())[:80]}`", []).append(loop().time() - a.since)
   if error or id.startswith("ask") or id.startswith("reply") and not a or not settings["minutes"] or loop().time() - now["at"] < 60 * settings["minutes"] or now["replies"] - (now["spoke"] if id else 0) < FEW: return
   if any(a.what[0] == "ask" and a.what[1][0] == me.name and a.kit in kits for a in calls.values()): return  # one question of a kit at a time, also of the one that shrinks the past
   try: await review_efficiency()

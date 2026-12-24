@@ -8,6 +8,7 @@ PLANTS = [
   ("the wait that a kit makes counts as a step", " and a.kit not in kits:", ":"),
   ("a question that somebody stopped counts as answered", "  me.learned = row  #", "  pass  #"),
   ("nobody says where this project keeps what it learned", "{places}. What holds", ". What holds"),
+  ("folders that nobody touched fill the list of places", "files[:30]", "files[-30:]"),
   ("the files of the person are named as those of the project", 'return "; ".join([*files', 'return "; ".join([*map(str, me.rules[0]), *files'),
   ("what the past taught before is asked again", "getattr(me, \"learned\", 0)", "0"),
   ("a past shrinks before it is asked what it taught", '@on("compact")\n', ""),
@@ -76,14 +77,14 @@ def taught(texts, Walk):
 
 def placed(texts, Walk):
   """The question names the places of this project, those of the folders that the agent touched and its skills among them, and none of the person."""
-  w = Walk(texts, []); w.disk |= {"~/.agents/AGENTS.md": "of the person", "~/.agents/skills/own/SKILL.md": "---\nname: own\ndescription: d\n---\n", ".agents/skills/ours/SKILL.md": "---\nname: ours\ndescription: d\n---\n", "./AGENTS.md": "at the top", "lib/x/AGENTS.md": "of x"}
+  w = Walk(texts, []); w.disk |= {"~/.agents/AGENTS.md": "of the person", "~/.agents/skills/own/SKILL.md": "---\nname: own\ndescription: d\n---\n", ".agents/skills/ours/SKILL.md": "---\nname: ours\ndescription: d\n---\n", "./AGENTS.md": "at the top", "lib/x/AGENTS.md": "of x", **{f"old/{n:02}/AGENTS.md": f"of the build {n}" for n in range(40)}}
   def settle():
     while found := next(((n, a) for n, a in w.open.items() if a[0] not in ("reply", "ask")), None): w.give(found[0], "" if found[1][0] == "config" else w.good(found[1][0], found[1][2]))
   for kit in "learn", "memory", "skills": w.kits[kit] = [kit, texts[kit], {"folder": "/kits", "skill": "", "minutes": 0, "without": []}]; w.on.add(kit); w.step("kit", *w.kits[kit]); settle()
   w.step("ask", "ask9", "int", "work", []); settle(); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await learn()", 100]); settle()
   [words] = [a[2][2] for a in w.open.values() if a[0] == "ask"]
   names = words.partition("these stand: ")[2].partition(". What holds")[0].split("; ")
-  if {*names} != {".agents/skills/ours/SKILL.md", "./AGENTS.md", "lib/x/AGENTS.md"} or len(names) != 3: return f"of the places it names {names}"
+  if not {*names} > {".agents/skills/ours/SKILL.md", "./AGENTS.md", "lib/x/AGENTS.md"} or len(names) != 31 or any(name[0] == "~" for name in names): return f"of the places it names {names}"
   if not all(one in words for one in ("lowest place", "AGENTS.local.md", "if this project were gone goes to ~/.agents")): return f"it says {words}"
 
 def worker(texts, Walk, **settings):
@@ -104,7 +105,7 @@ def steps(texts, Walk):
   if not 15 <= w.work(20) < 17: return f"the first question comes after {w.now / 60:.1f} minutes"
   if w.clock is not None: return "a timer runs"
   if "9 times `build`, 900 s in all" not in w.open[w.first("ask")][2][2]: return f"the question is {w.open[w.first('ask')][2]}"
-  for _ in range(12): w.give(w.first("reply"), ["await bash('build')", 100]); w.now += 100; w.give(w.first("bash"), [0, f"after {w.now} s"])
+  for _ in range(12): w.give(w.first("reply"), ["a = bash('heavy'); a.command = 'build'; await a", 100]); w.now += 100; w.give(w.first("bash"), [0, f"after {w.now} s"])
   if (n := sum(a[0] == "ask" for a in w.open.values())) != 1: return f"{n} questions are open at once"
   w.give(w.first("ask"), ["a def"]); ended = w.now / 60
   if not 15 <= w.work(20) - ended < 17: return f"the next question comes after {w.now / 60 - ended:.1f} minutes"

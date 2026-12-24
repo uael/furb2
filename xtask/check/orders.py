@@ -430,6 +430,8 @@ class Walk:
 
   def step(self, *event):
     if event[0] == "ask" and len(event) == 5: event = *event, "@ada"  # who asked, when no other is named
+    if event[0] == "kit" and event[3:] and event[3]:  # a scene names the settings that it means, and the others are those of kit.toml
+      for key, value in GIVEN.get(event[1], {}).items(): event[3].setdefault(key, value)
     self.deep += 1
     self.play(*event)
     self.deep -= 1
