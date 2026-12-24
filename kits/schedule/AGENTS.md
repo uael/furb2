@@ -6,7 +6,7 @@
 | A copy of an agent | It has none of the jobs | 95. It takes them along (0): each one runs twice |
 | An agent that was laid to rest | Its timers rest too, so its job comes late, at the next word to it | 70. It wakes by itself (55): who let it rest said that nobody uses it |
 | What was missed, as in a night with the machine off | One run, which says how late it is. A span counts on from the run that was due, so it never drifts | 90. Each missed run (20): a morning with thirty times the same work. None (45): the work of that day is lost in silence |
-| Two runs before the agent read the first | One stands in its next turn | 92. Both (25): each is read and paid |
+| Two runs before the agent read the first | Of words one stands in its next turn, and of a def each thing that it found, in one text | 92. Both words (25): each is read and paid. One finding (0): the def gave the later ones away, and nobody ever reads them |
 | What needs no judgment | A def in place of the words: it runs with no model and wakes one by what it returns | 90. Words alone (50): a look every 20 minutes at something that seldom changes is 72 paid replies a day |
 | The least span | A minute for words, none for a def | 80. None (40): each run is a paid reply, and a typing error is dear |
 | An end by itself, as after 30 days elsewhere | None. `/schedule` and the side show each job, and `off=job1` ends it | 80. An end after a month (45): a session lives for months, and the work would stop in silence |

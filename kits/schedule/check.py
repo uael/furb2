@@ -1,5 +1,5 @@
 """Work that begins at a time: once, on days of the week, or after a span, with a model or with a def alone. try.py plays when.py, which knows the clock on the wall."""
-import json
+import json, re
 
 PROGRAMS = ["await schedule('look', after='20m')", "def looks(): return 'a thing'\nawait schedule(looks, after='1h')", "print(await schedule())", "try: await schedule('look', every='day', at='9')\nexcept Refused: pass"]
 COMMANDS = ["/schedule", "/schedule after=20m look at it"]
@@ -13,7 +13,9 @@ PLANTS = [
   ("a span drifts by what a run was late", 'job["last"], job["due"] = due, None\n  else: _over_now(id, job)\n', 'job["last"], job["due"] = now, None\n  else: _over_now(id, job)\n'),
   ("nobody hears that a run is late", "* (now - due > 90)", "* False"),
   ("a copy runs the jobs of its source too", '_own["of"] = me.name; _own["jobs"].clear()', '_own["of"] = me.name'),
-  ("runs that nobody read stand there twice", 'if any(who == "schedule" and re.match(rf"{id}\\b", was) for who, was in inbox): return', "pass"),
+  ("runs that nobody read stand there twice", "was = next((t for t in inbox", "was = 0 and next((t for t in inbox"),
+  ("what a def found is lost while the agent did not read the last", "if was and (not found or", "if was and (1 or"),
+  ("the same finding stands there twice", ' or f"\\n{text}\\n" in f"\\n{was[1]}\\n")', ")"),
   ("two jobs leave two timers", "  if old: old.cancel(); await asyncio.sleep(0)\n", ""),
   ("a def that found nothing wakes a model", "if got and (not raised or raised != was)", "if not raised or raised != was"),
   ("a def that fails in the same way wakes a model each time", "if got and (not raised or raised != was)", "if got"),
@@ -93,10 +95,14 @@ def once(texts, Walk):
   if w.clock is not None or w.furb.me.schedule["jobs"]: return "what comes once comes again"
 
 def unread(texts, Walk):
-  """Three runs come while the agent writes one long reply: they stand in its next turn once."""
+  """Three runs come while the agent writes one long reply: they stand in its next turn once. Of a def each thing that it found stands there, and the same one once."""
   w = _begin(texts, Walk, "await schedule('look', every='20m')"); w.tick()
   for _ in range(3): w.tick()
   if len(got := [t for who, t in w.furb.inbox if who == "schedule"]) != 1: return f"three runs wait as {got}"
+  w = _begin(texts, Walk, "found = [1, 2, 2, 23]\ndef looks(): return f'issue {found.pop(0)}' if found else ''\nawait schedule(looks, every='20m')")
+  for _ in range(5): w.tick()
+  got = "\n".join(_read(w, "gave")); seen = re.findall(r"gave: issue (\d+)", got)
+  if seen != ["1", "2", "23"]: return f"of what a def found while nobody read it stands {got!r}"
 
 def defs(texts, Walk):
   """A def runs with no model, and wakes one only by what it returns or by a fault that is new. One that still runs is not begun again."""

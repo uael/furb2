@@ -194,7 +194,7 @@ async def _runs(id, job, late):
   was, job["said"] = job["said"], raised
   job["run"] = dict(at=began, end=loop().time(), said=_first(got) if got else "found nothing", bad=bool(raised))
   _shows()
-  if got and (not raised or raised != was): _wakes(id, job, f"{id}, {job['form']}{late}: {_named(job['what'])} gave: {shorten(str(got), 9000)}", f"{id} {'failed' if raised else 'found something'}, and {me.name} looks at it{_aim(job)}")
+  if got and (not raised or raised != was): _wakes(id, job, f"{id}, {job['form']}{late}: {_named(job['what'])} gave: {shorten(str(got), 9000)}", f"{id} {'failed' if raised else 'found something'}, and {me.name} looks at it{_aim(job)}", True)
   if raised: _fails(id, job, "fails", raised)
   else: job.pop("fails", None)
 
@@ -209,11 +209,13 @@ def _fails(id, job, key, why):
   _wakes(id, job, f"{said}. Repair it, or end it by off={id}. People read this too. {why}", "")
   send("say", "", "", said + _aim(job))
 
-def _wakes(id, job, text, people):
-  """Wake the agent in the room. Of a job that a person asked for people read one plain row, and never what a run gave: that is for the agent. A run that it did not read yet says the same, so it stands there once."""
+def _wakes(id, job, text, people, found=False):
+  """Wake the agent in the room. Of a job that a person asked for people read one plain row, and never what a run gave: that is for the agent. A run that it did not read yet says the same, so it stands there once, but what a def found is known to nobody else: each finding stands there, in one text that has a bound."""
   p = asks["room"]
   p.unread, p.idle, p.why = True, 0, ""
-  if any(who == "schedule" and re.match(rf"{id}\b", was) for who, was in inbox): return
+  was = next((t for t in inbox if t[0] == "schedule" and re.match(rf"{id}\b", t[1])), None)
+  if was and (not found or f"\n{text}\n" in f"\n{was[1]}\n"): return
+  if was: inbox.remove(was); return to_inbox("schedule", f"{was[1]}\n{text}")
   to_inbox("schedule", text)
   if job["by"]: send("say", "", "", people)
 
