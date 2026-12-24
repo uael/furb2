@@ -38,11 +38,11 @@ def work(wide, most):
   title, on, rows = got
   most, new = min(5, max(1, most)), [r for r in rows if r[0] == "look"]
   if len(new) > 3 and most > 3:  # many that wait for his look hide nothing that is in work
-    rest = ("look", f"{len(new) - 2} more to look at", "", on, [("press opens the list", "faint")], ())
+    rest = ("look", f"{len(new) - 2} more to review", "", on, [("press opens the list", "faint")], ())
     rows = [*(r for r in rows if r[0] == "asks"), *new[:2], rest, *(r for r in rows if r[0] not in ("asks", "look"))]
   list_.first = max(0, min(list_.first, len(rows) - most))
   count = lambda *those: sum(r[0] in those for r in got[2])
-  told = [(f"  {n} {word}", look_) for n, word, look_ in ((count("asks"), "asks you" if count("asks") == 1 else "ask you", "warn"), (count("look"), "to look at", ""), (count("works", "left"), "open", "faint")) if n][:3 if wide >= 34 else 1]
+  told = [(f"  {n} {word}", look_) for n, word, look_ in ((count("asks"), "asks you" if count("asks") == 1 else "ask you", "warn"), (count("look"), "to review", ""), (count("works", "left"), "open", "faint")) if n][:3 if wide >= 34 else 1]
   sign = lambda how: {"asks": ("? ", "warn"), "look": ("● ", ""), "done": ("✓ ", "dim")}.get(how, ("  ", ""))
   one = lambda r: text(*(shine(r[1], "") if r[0] == "works" else [(r[1], "" if r[0] in ("asks", "look") else "dim")]), lead=sign(r[0]), right=(f"  {r[2]}" if r[2] else "", "faint"), cut=True, on=f"work {r[3]}")
   under = len(rows) - list_.first - most

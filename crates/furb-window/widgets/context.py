@@ -146,7 +146,7 @@ def context(wide):
   says = ("empty" * bool(me.known), "dim") if not used else (f"{mark}{share:.0%}", full(share)) if window else (f"{mark}{thousands(used)}", "")
   counts = f"{thousands(used)} of {thousands(window)}" if window and used else "limit unknown" * bool(used)
   sums = [text(("Context", "dim"), (" ▾" if fills.open else " ▸", "faint"), right=says, cut=True, on="context"), text(*(bar(wide, used, window, holds) if window or not used else [("━" * wide, "line")]), cut=True, on="context"),
-    text((spent(view.agent), "dim"), (f" of {spent()} for all" if spent() != spent(view.agent) and not fills.open else "", "faint"), right=("  " + counts if fills.open or not spent() else "", "faint"), cut=True, on="context")]
+    text((spent(view.agent), "dim"), (f"   all agents {spent()}" if spent() != spent(view.agent) and not fills.open else "", "faint"), right=("  " + counts if fills.open or not spent() else "", "faint"), cut=True, on="context")]
   if rows and not me.beside: return box(column(*sums, *rows[:-1]), edge="none")  # it hangs from the top row, so the sum stands where the hand is
   return box(column(*rows, *sums), edge="none")  # its rows are counted by tall()
 
@@ -158,7 +158,7 @@ def brief(agent):
   if not used: return []
   cost = [(f"  {spent(agent)}", "faint")] * bool(spent(agent) and me.width >= 80)
   if not window: return [(f"  {'≈ ' * about}{thousands(used)}", "faint", "context"), *cost]
-  return [("   ", ""), *[(*piece, "context") for piece in bar(8, used, window, holds)], (f" {'≈' * about}{used / window:.0%}", full(used / window) or "dim", "context"), *cost]
+  return [("   ", ""), *[("context ", "faint", "context")] * (me.width >= 60), *[(*piece, "context") for piece in bar(8, used, window, holds)], (f" {'≈' * about}{used / window:.0%}", full(used / window) or "dim", "context"), *cost]
 
 @wrap("input")
 def context_beside(below):

@@ -81,7 +81,7 @@ def keys(foot):
   if dialogs[-1:] != [panel] or me.tip: return foot  # what is asked over the list has keys of its own
   rows = those()
   does = [(key_, word, key_ if key_ == "enter" else f"type {key_}") for key_, word, _ in (acts(rows[at(rows)]) if rows else [])]
-  return hints(*[("↑ ↓", "choose", "")] * (len(rows) > 1), *does, last=[("esc", "close", "esc")])
+  return hints(*[("↑ ↓", "move", "")] * (len(rows) > 1), *does, last=[("esc", "close", "esc")])
 
 def panel(key, *x):
   rows = those()

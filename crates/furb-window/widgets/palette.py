@@ -179,7 +179,7 @@ def _(below):
   if not (p := palette_()) or me.tip: return below
   those = fitting()
   one = those[p.pick % len(those)] if those else None
-  return hints(("↑ ↓", "choose", ""), ("enter", "select" if p.of else "open" if one and one.slash[:1] == "@" else "run", "enter"), *[("tab", "edit", "tab")] * bool(one and one.also and not p.of), ("esc", "back" if p.of else "close", "esc"))
+  return hints(("↑ ↓", "move", ""), ("enter", "select" if p.of else "open" if one and one.slash[:1] == "@" else "run", "enter"), *[("tab", "edit", "tab")] * bool(one and one.also and not p.of), ("esc", "back" if p.of else "close", "esc"))
 
 @wrap("offers")
-def _(those): return [("ctrl+p", "commands", "ctrl+p"), *(those or [])]
+def _(those): return [("ctrl+p", "palette", "ctrl+p"), *(those or [])]

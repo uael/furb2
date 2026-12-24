@@ -153,7 +153,7 @@ def waits(box):
 @wrap("foot")
 def keys(foot):
   if panel not in dialogs or me.tip: return foot
-  return hints(("↑ ↓", "choose", ""), ("enter", does_to(own.on), "enter"), ("esc", "close", "esc"))
+  return hints(("↑ ↓", "move", ""), ("enter", does_to(own.on), "enter"), ("esc", "close", "esc"))
 
 def does_to(name):
   """What enter does to a row, in the words of the foot."""

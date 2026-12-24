@@ -94,7 +94,7 @@ class Window:
       except OSError: got = b""
       if not got: del OPEN[fd]; continue
       one = OPEN[fd]; one.modes = one.modes or got
-      one.raw, got, one.left = one.raw + got, one.left + got, b""
+      one.raw, got, one.left = (one.raw if len(one.raw) < 4 << 20 else one.raw[-(1 << 20):]) + got, one.left + got, b""  # one that lives for hours keeps its last part alone
       if (at := got.rfind(b"\x1b_G")) >= 0 and b"\x1b\\" not in got[at:]: got, one.left = got[:at], got[at:]  # an image that comes in two reads is no text
       if one.terminal and b"\x1b[>q" in got: os.write(fd, f"\x1bP>|{one.terminal}\x1b\\".encode())
       if one.paper and b"]11;?" in got: os.write(fd, f"\x1b]11;rgb:{'/'.join(one.paper[i:i + 2] * 2 for i in (1, 3, 5))}\x07".encode())

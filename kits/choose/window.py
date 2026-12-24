@@ -392,7 +392,7 @@ def keys_wait(below):
   else:
     f = form(a)
     if held(a, f).open and "all" in cuts: return hints(("enter", "back to the answers", "enter"), *[("pagedown", "read on", "pagedown")] * (cuts["all"][0] < cuts["all"][1]), ("pageup", "back", "pageup"), on="choice key")
-    keys = [("enter", "go on" if f.step + 1 < len(f.parts) else "answer", "enter"), *[("pagedown", "read on", "pagedown")] * any(first < last for first, last, _ in cuts.values()), *[("↑ ↓", "choose", "down")] * (len(f.names) > 1), *[("space", "mark", "type= ")] * f.many, *[("tab", "next", "tab")] * (len(waiting()) > 1), *[("backspace", "previous part", "backspace")] * bool(f.step), ("ctrl+l", "later", "ctrl+l"), *[("ctrl+c", "refuse", "ctrl+c")] * (width() > 90), ("esc", "back to your message", "esc")]
+    keys = [("enter", "go on" if f.step + 1 < len(f.parts) else "answer", "enter"), *[("pagedown", "read on", "pagedown")] * any(first < last for first, last, _ in cuts.values()), *[("↑ ↓", "move", "down")] * (len(f.names) > 1), *[("space", "mark", "type= ")] * f.many, *[("tab", "next", "tab")] * (len(waiting()) > 1), *[("backspace", "previous part", "backspace")] * bool(f.step), ("ctrl+l", "later", "ctrl+l"), *[("ctrl+c", "refuse", "ctrl+c")] * (width() > 90), ("esc", "back to your message", "esc")]
   return hints(*keys, on="choice key")
 
 @on("refused")
@@ -476,7 +476,7 @@ def beside_ways(box):
 def ways_keys(foot):
   if ways not in dialogs or me.tip: return foot
   rows = decided()[0]
-  if not own.open: return hints(("↑ ↓", "choose", ""), ("enter", "the other ways", "enter"), ("esc", "close", "esc"))
+  if not own.open: return hints(("↑ ↓", "move", ""), ("enter", "the other ways", "enter"), ("esc", "close", "esc"))
   other = rows and own.way and own.way not in rows[stands(rows)].taken
   return hints(("↑ ↓", "choose a way", ""), *[("enter", f"take {short(own.way, 24)}", "enter")] * bool(other), ("esc", "all decisions", "esc"))
 

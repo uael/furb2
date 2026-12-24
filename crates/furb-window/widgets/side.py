@@ -19,7 +19,7 @@ def stands(agent):
     if works: return 1, ("  ", ""), min(a.at for a in works), [*still[:3], ("  ", ""), *doing(agent)[0]]
     return 3, ("‖ ", "warn"), states(agent)[0][1], still
   if works: did_last[agent] = me.now, min(open_ or [a.at for a in works]), doing(agent)[0] if any(a.agent == agent for a in going()) else [("working", "dim")]
-  if not (open_ or works or on): return 3, ("  ", ""), agents.get(agent, {}).get("at"), []
+  if not (open_ or works or on): return 3, ("  ", ""), agents.get(agent, {}).get("at"), [("idle", "faint")]
   if works or open_ and me.now - did_last.get(agent, (0,))[0] < 1: return 1, ("  ", ""), *did_last[agent][1:]
   names_ = [name for a in on for name in holds_up(a.words[0].lstrip("@"))] or [named(agent, name) for those in waits.get(agent, {}).values() for name in those]
   return 2, ("  ", ""), min([a.at for a in on] or open_), [("waiting for ", "dim"), ", ".join(dict.fromkeys(names_))] if names_ else [("waiting", "dim")]
@@ -50,7 +50,7 @@ def used(wide, name, note, span, share, on):
   """An account: its name, when it opens again, how much of its limit is used, and the same as a bar where the window has the height."""
   look_ = "warn" if share >= 0.8 else ""
   part = min(wide, max(round(wide * share), 1))
-  made = [text((name, ""), (f"  {note}" if note else "", "dim"), right=[(f"  {span} " if wide > 34 or not note else "  ", "faint"), (f"{share:>4.0%}", look_)], cut=True, on=on)]
+  made = [text((name, ""), (f"  {note}" if note else "", "dim"), right=[(f"  {span} " if wide > 34 or not note else "  ", "faint"), (f"{share:>4.0%}", look_), (" used" * (wide > 34), "faint")], cut=True, on=on)]
   return made + [text(("━" * part, look_ or "dim"), ("━" * (wide - part), "line"), cut=True, on=on)] * (me.height >= 36)
 
 def paid_rows(wide):

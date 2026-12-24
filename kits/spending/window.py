@@ -3,7 +3,7 @@ own = state("spending", by="agent", week=False, only=[], on=None, first=0)  # on
 cache = types.SimpleNamespace(key=None, rows=[])
 BY = {"agent": "Agents", "session": "Sessions", "account": "Accounts", "model": "Models", "hour": "Hours", "limit": "Limits", "wish": "Features"}
 AT = {"hour": 0, "session": 1, "account": 3, "model": 4}  # where it stands in a row of look.py
-PRICE = re.compile(r"(?:of )?\$[\d,]+\.\d\d(?: for all)?")
+PRICE = re.compile(r"(?:all agents )?\$[\d,]+\.\d\d")
 
 def midnight(): return int((me.now + me.offset) // 86400 * 86400 - me.offset)
 def told():
@@ -181,7 +181,7 @@ def keys(foot):
   got, into = told(), deeper()
   if got is None or "why" in got: return hints(last=[("esc", "close", "esc")])
   there = bool(listed(got)[1])
-  return hints(*[("↑ ↓", "choose", "")] * there, *[("enter", "show who" if own.by == "limit" else f"show its {BY.get(into, '').lower()}", "enter")] * (there and into is not None), *[("← →", "by what", "right")] * (len(ways()) > 1), *[("t", "today" if own.week else "7 days", "type t")] * (own.by != "limit" and "limit" not in {by for by, _ in own.only}), last=[("esc", "back" if own.only else "close", "esc")])
+  return hints(*[("↑ ↓", "move", "")] * there, *[("enter", "show who" if own.by == "limit" else f"show its {BY.get(into, '').lower()}", "enter")] * (there and into is not None), *[("← →", "by what", "right")] * (len(ways()) > 1), *[("t", "today" if own.week else "7 days", "type t")] * (own.by != "limit" and "limit" not in {by for by, _ in own.only}), last=[("esc", "back" if own.only else "close", "esc")])
 
 def goes(by): own.by, own.on, own.first = by, None, 0
 def panel(key, *x):

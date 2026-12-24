@@ -470,7 +470,7 @@ def came_of(b):
   if b.error: return few(stopped_by(b), "dim") if b.error == "stopped" else few(plain(str(b.error)), "dim" if b.kind == "ask" and str(b.words[0])[:1] == "@" else "bad")  # a question that nobody answered in time is no failure
   if b.kind == "ask" and b.end is None:
     to = str(b.words[0]).lstrip("@")
-    if to not in agents: return few("asks you" if to in ("people", me.who) else "waiting for an answer", "warn")
+    if to not in agents: return few("waiting for you" if to in ("people", me.who) else "waiting for an answer", "warn")
     return few("".join(s for s, _ in pieces(doing(to)[0]))) if any(a.agent == to for a in going()) else []
   if b.kind == "bash":
     count, last, *_ = wrote(b)
@@ -743,14 +743,16 @@ def summed(those, bad, alone):
       for b in of: did.setdefault(next((said for word, said in (("begin", "started"), ("end", "ended"), ("look", "looked at")) if word in b.words[1]), "talked to"), []).append(str(b.value if "begin" in b.words[1] and isinstance(b.value, str) else b.words[0] or "the agents"))
       for j, (said, names_) in enumerate(did.items()): made += [((", " if j else "") + said + " ", ""), (", ".join(dict.fromkeys(names_)), "bold")]
     elif len(of) == 1 and alone and k == "ask" and str(of[0].words[0]) in ("people", "@people"): made += [("asked ", ""), (short(str(of[0].words[2]).strip().split("\n")[0], 48), "dim"), *([("  " + (stopped_by(of[0]) if of[0].error == "stopped" else plain(str(of[0].error or told_value(of[0].value)))), "")] if of[0].end is not None else came_of(of[0]))]
-    elif k == "ask" and all(str(b.words[0]) in ("people", "@people") for b in of): made.append(("asked a question" if len(of) == 1 else f"asked {len(of)} questions", ""))
+    elif k == "ask" and all(str(b.words[0]) in ("people", "@people") for b in of): made.append(("waiting for your answer" if any(b.end is None for b in of) else "asked a question" if len(of) == 1 else f"asked {len(of)} questions", ""))
     elif k == "ask": made += [("asked ", ""), (", ".join(dict.fromkeys(str(b.words[0]).lstrip("@") for b in of)), "bold")]
     elif k in NAMES: made.append((f"{NAMES[k][0].lower()} {many(len(of), NAMES[k][1])}", ""))
     else: made.append((f"called {k}" + (f" {len(of)} times" if len(of) > 1 else ""), ""))
-    if any(b.end is None for b in of) and (len(of) == 1 or len(kinds) > 1 and all(b.end is None for b in of)):  # what still runs is told as it is now
+    if runs := sum(b.end is None for b in of):  # what still runs is told as it is now, with how many of its kind are done
       at = next((n for n in range(first, len(made)) if made[n][0].strip(", ")), None)
       word = at is not None and next((w for w in NOW if made[at][0].startswith(w)), "")
-      if word: made[at] = NOW[word] + made[at][0][len(word):], *made[at][1:]; said_ += sum(b.end is None for b in of)
+      if word: made[at] = NOW[word] + made[at][0][len(word):], *made[at][1:]
+      if word and runs < len(of): made.append((f"  {len(of) - runs} done", "dim"))
+      if word or k == "ask": said_ += runs
   if not made and bad: return [(f"Stopped at line {bad[0]}" if bad[0] else "Failed", "bad")]
   if not made: made = [("computed", "")]
   if made[0][0][:1].islower(): made[0] = made[0][0][0].upper() + made[0][0][1:], made[0][1]
@@ -881,7 +883,7 @@ def wrote_file(a, named=False, whole=False):
     if s == " ": return [[those[0][0], "dim"]]
     return [[p, f"{look} {word}".strip()] for part_, word in those for p, look in (python(part_) if code else [[part_, ""]])]
   drawn = [text(*painted(s, those), lead=[(f"{n or '':>4} ", "faint aside"), ({"-": "−", "…": "⋮"}.get(s, s) + " ", looks.get(s, "faint") + " aside")], cut=not whole, char=True, fill=fills.get(s, "")) for s, n, those in differs(rows[:most], a.words[0])]
-  return column(head, box(column(*drawn), edge="none", left=2), text((f"… {len(rows) - most} more rows", "faint"), lead="    ", on=f"open {a.agent} {a.name}") if len(rows) > most else None)
+  return column(head, box(column(*drawn), edge="none", left=2), text((f"… {many(len(rows) - most, 'more line')}", "faint"), lead="    ", on=f"open {a.agent} {a.name}") if len(rows) > most else None)
 
 def raised(a): return bool(fell(a))
 
@@ -1303,7 +1305,7 @@ def steered(agent, person, soon):
   said = [one for one in show("steers", agent, person) or [] if isinstance(one, (tuple, list))]
   if draft.python: said, who = said[:2], ""  # no model reads it
   ways = [("  Prompt  ", "dim" if draft.python else "bold mark", "mode prompt"), ("  Python  ", "bold mark" if draft.python else "dim", "mode python"), (" " + keyed("ctrl+r"), "faint", "mode prompt" if draft.python else "mode python"), ("   ", "")]
-  rows = ["", text(*ways, *said, right=soon or (f"  paid by {who}" if who else "", "faint", "model"), cut=True)]
+  rows = ["", text(*ways, *said, right=soon or (f"  account {who}" if who else "", "faint", "model"), cut=True)]
   if me.whole and here and not soon: me.shown["steers"] = rows
   return rows
 
@@ -1353,11 +1355,11 @@ def standing():
     if said.count(", ") > 1: said = f"waiting for {said.count(', ') + 1} agents"  # a row of names is longer than the foot, and the list of agents has them
     return [("  ", ""), (short(said, 40).capitalize(), "dim"), (f" {seconds(int(me.now - at))}" if at and me.width >= 80 else "", "faint")]  # in a narrow window the signs of the input need the place more
   if rank == 3 and any(q.agent == view.agent for q in questions()): return [("  ", ""), ("Waiting for your answer", "warn")]
-  if rank != 3 or says or not (got := ended_now()): return []
+  if rank != 3 or says != [("idle", "faint")] or not (got := ended_now()): return []
   if any("say" in p["line"] and (p["line"].get("to") or "main") == view.agent for p in state("sent").values()) or items and getattr(items[-1], "mine", False) and me.now - items[-1].at < 5: return []  # his new words are on their way, so nothing is done
   halted_, began, end = got
   if me.now - end < 1: again(1.05 - (me.now - end)); return []  # between two steps of one work nothing is running for a moment
-  return [("  ", ""), ("Stopped" if halted_ else "Done", "dim"), (f" {seconds(end - began)}" if end - began >= 1 else "", "faint")]
+  return [("  ", ""), ("Stopped" if halted_ else "Done", "dim"), (f" in {seconds(end - began)}" if end - began >= 1 else "", "faint")]
 
 @widget("counts")
 def counts():
@@ -1370,14 +1372,14 @@ def foot():
   if now.quit > me.now: again(now.quit - me.now); return text(("Press ctrl+c again to close. Work continues in the background.", "warn"), lead="  ")
   if now.halt > me.now: again(now.halt - me.now); return text(("Press esc again to stop everything", "warn"), lead="  ")
   if now.seek is not None: return hints(("enter", "older", "enter"), ("↓", "newer", "down"), ("esc", "close", "esc"), right=shine("searching further back", "warn")[0] if now.looks else (now.none, "warn"))
-  if now.form: return hints(("enter", "change", "enter"), ("delete", "take it back", "delete"), ("esc", "close", "esc")) if now.form.edit is None else hints(("enter", "save", "enter"), ("esc", "cancel", "esc"))
-  if a := turned(): return hints(*[("↑ ↓", "choose", "")] * bool(picks(a)), ("enter", "answer", "enter"), ("esc", "write a message instead", "esc"))
-  if (d := dialogs[-1] if dialogs else None) and isinstance(d, Dialog) and d.on: return hints(*[("↑ ↓", "choose", "")] * bool(d.options and len(d.found()) > 1), ("enter", "select" if d.options else "save", "enter"), ("esc", "close", "esc"))
+  if now.form: return hints(("enter", "change", "enter"), ("delete", "reset", "delete"), ("esc", "close", "esc")) if now.form.edit is None else hints(("enter", "save", "enter"), ("esc", "cancel", "esc"))
+  if a := turned(): return hints(*[("↑ ↓", "move", "")] * bool(picks(a)), ("enter", "answer", "enter"), ("esc", "write a message instead", "esc"))
+  if (d := dialogs[-1] if dialogs else None) and isinstance(d, Dialog) and d.on: return hints(*[("↑ ↓", "move", "")] * bool(d.options and len(d.found()) > 1), ("enter", "select" if d.options else "save", "enter"), ("esc", "close", "esc"))
   if got := found():
     at, name = word(), got[now.pick % len(got)][0]
-    if at[0] == "/model" and (way := mending(name)): return hints(("enter", f"run {way}", "enter"), *[("↑ ↓", "choose", "")] * (len(got) > 1), ("esc", "close", "esc"))
+    if at[0] == "/model" and (way := mending(name)): return hints(("enter", f"run {way}", "enter"), *[("↑ ↓", "move", "")] * (len(got) > 1), ("esc", "close", "esc"))
     runs_ = at[0] == "/" and bool(one := command_of(name)) and not any(w["must"] for w in one[0])
-    return hints(("enter", "run" if runs_ else "select" if at[1] != name else "send", "enter"), *[("tab", "insert", "tab")] * runs_, *[("↑ ↓", "choose", "")] * (len(got) > 1), ("esc", "close", "esc"))
+    return hints(("enter", "run" if runs_ else "select" if at[1] != name else "send", "enter"), *[("tab", "insert", "tab")] * runs_, *[("↑ ↓", "move", "")] * (len(got) > 1), ("esc", "close", "esc"))
   back = [("esc", f"back to {home()}", "esc")] * (view.agent != home())
   offered_ = [one for one in show("offers") or [] if isinstance(one, tuple)]
   more_, twice = [one for one in offered_ if one[0] != "esc esc"], [one for one in offered_ if one[0] == "esc esc"]  # that key stands last, whatever it does now

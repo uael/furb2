@@ -62,7 +62,7 @@ def waits(box):
 @wrap("foot")
 def keys(foot):
   if panel not in dialogs or me.tip: return foot
-  return hints(("↑ ↓", "choose", ""), ("enter", TELLS[chosen(stands()[3])], "enter"), ("esc", "close", "esc"))
+  return hints(("↑ ↓", "move", ""), ("enter", TELLS[chosen(stands()[3])], "enter"), ("esc", "close", "esc"))
 
 TELLS = {"sign": "open the page", "again": "open the page", "away": "open that page and copy its address", "code": "enter the code", "stop": "stop the sign-in", "model": "choose a model", "keys": "open OpenRouter"}
 
