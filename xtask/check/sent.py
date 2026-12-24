@@ -9,7 +9,8 @@ message once, those of one window in the order in which they were typed. A probe
 late while the probe too takes ten times as long as it mostly does says nothing about furb, so it is told apart, and more than one in ten of them
 is a fault. A run of 1,000 messages lets no other one be late, on a machine that has room. The probe also counts how many
 times longer than its own seconds of the processor a short piece of work takes, since others compute too. On a full machine the bound is that
-many times longer, and there, and in a shorter run, which plays after each landing, half of them may be late, for either reason, and none by more
+many times longer, and two such programs with their syncs come on top, since a daemon that begins again and the word that starts it are two: at a load
+of 230 one of them took 1.9 s, and the processor told a factor of 2.3 alone. There, and in a shorter run, which plays after each landing, half of them may be late, for either reason, and none by more
 than two bounds, which is still less than one wait too many. Then two people each give a command at one time, to two agents that number it alike, and each must read the answer to his own.
 
   uv run --no-project --with pyte python -B xtask/check/sent.py [messages] [seed]
@@ -270,7 +271,8 @@ def main():
     wrong += got["wrong"]; spans += got["took"]; met.update(got["met"]); count += got["count"]
   probe.over = True
   slow = max(1, statistics.mean(probe.shares))  # others that compute take the processor for a while each, so the middle one of these says nothing
-  strict, bound = many >= 1000 and slow < 1.5, WITHIN * slow
+  strict, begins = many >= 1000 and slow < 1.5, statistics.median(b - a for a, b in probe.took)
+  bound = WITHIN * slow + (0 if strict else 2 * begins)
   took = sorted(b - a for a, b, _ in spans)
   late = [(round(b - a, 2), round(probe.stalls(a, b), 2), n) for a, b, n in spans if b - a > bound]
   ours = [one for one in late if one[0] - one[1] > bound]
@@ -283,7 +285,7 @@ def main():
   wrong += commands.result()
   if "are lost" not in (said := control.communicate()[0]): wrong.append(f"the control is not seen, a proxy that loses one message and answers for the door: {said[-300:]!r}")
   if min(met.values(), default=0) < 1 or len(met) < 6: wrong.append(f"not each kind of cut was met: {dict(met)}")
-  print(f"seed {seed}: {count} messages. {dict(met)}. Received after {took[len(took) // 2]:.2f} s at the median, {took[len(took) * 99 // 100]:.2f} s at 99 of 100 and {took[-1]:.2f} s at most, on a machine that takes {slow:.1f} times as long as alone. The middle one took " + ", ".join(f"{statistics.median(those):.2f} s {what}" for what, kinds in (("where the daemon died", (1, 2)), ("where the link was cut or the window died", (0, 3))) if (those := [b - a for a, b, n in spans if n % 4 in kinds])) if took else "nothing was typed")
+  print(f"seed {seed}: {count} messages. {dict(met)}. Received after {took[len(took) // 2]:.2f} s at the median, {took[len(took) * 99 // 100]:.2f} s at 99 of 100 and {took[-1]:.2f} s at most, on a machine that takes {slow:.1f} times as long as alone, and {begins:.2f} s for a program that ends at once and a sync. The middle one took " + ", ".join(f"{statistics.median(those):.2f} s {what}" for what, kinds in (("where the daemon died", (1, 2)), ("where the link was cut or the window died", (0, 3))) if (those := [b - a for a, b, n in spans if n % 4 in kinds])) if took else "nothing was typed")
   print(*[f"FAULT {one}" for one in wrong] or [f"{count} messages stand once and in their order, each received within {bound:.1f} s, but for {len(late) - len(ours)} at which the machine itself stood still" + f" and {len(ours)} others" * bool(ours)], sep="\n")
   return bool(wrong)
 
