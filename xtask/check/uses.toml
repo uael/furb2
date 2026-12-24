@@ -6,7 +6,7 @@
 
 person = [
   { use = "He writes to an agent while it works, and it hears him in the same task", n = 795, case = "xtask/check/orders.py a message to an ask that closes wakes nobody" },
-  { use = "He comes back to a talk, and sees what is new since he last looked", n = 276, lane = "window", see = "nothing marks what came since his last look: the story calls-me of docs/stories.toml" },
+  { use = "He comes back to a talk, and sees what is new since he last looked", n = 276, case = "xtask/check/window.py returns" },
   { use = "He speaks with a session by voice", n = 248, case = "kits/voice/try.py" },
   { use = "He opens a session again after its daemon, a window or the machine stopped, and it goes on", n = 81, case = "xtask/check/kills.py" },
   { use = "An agent asks him to choose or to write, and goes on with the answer", n = 39, case = "kits/choose/check.py a person chooses" },
@@ -18,8 +18,8 @@ person = [
   { use = "He begins a session in a folder", n = 18, case = "xtask/check/run.py answered" },
   { use = "He asks an agent to learn from what happened", n = 18, case = "kits/learn/check.py a past that teaches" },
   { use = "He tells an agent to repeat a step until it says that it is done", n = 6, case = "xtask/check/breaks.py daily" },
-  { use = "His session takes a name from its first message, and he finds it by that name", n = 6, lane = "sessions", see = "a session is called by its folder: the story keeps-sessions of docs/stories.toml" },
-  { use = "He gives an agent an image with his message", n = 5, lane = "kits", see = "the input takes no image. An agent opens one only by its path, with see(): kits/sight" },
+  { use = "His session takes a name from its first message, and he finds it by that name", n = 6, case = "xtask/check/window.py sessions" },
+  { use = "He gives an agent an image with his message", n = 5, case = "xtask/check/window.py drops" },
   { use = "He changes a setting", n = 2, case = "xtask/check/settings.py" },
   { use = "He dictates a message", n = 1, case = "kits/dictation/try.py" },
   { use = "He asks a copy of an agent something beside its work", n = 1, case = "kits/agents/check.py an agent for one answer" },
