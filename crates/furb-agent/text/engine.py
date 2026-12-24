@@ -244,7 +244,7 @@ def kit(name):
   return call("kit", name)
 
 def config(key="", value="", *, place=""):
-  """Each setting of furb and its kits with what it does and the file that gives it, or one of them. With a value it is set at once: place="session" sets it here alone, and a key such as models."opus*".kits.x.y for some models."""
+  """Each setting of furb and its kits with what it does and the file that gives it, or one of them. With a value it is set at once: place="session" sets it here alone."""
   return call("config", key, value, place)
 
 def model(name):
