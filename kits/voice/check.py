@@ -12,6 +12,7 @@ PLANTS = [
   ("a server that cannot start is started without a pause", "wait = min(wait * 2, 60)", "wait = 1"),
   ("each end of a server that cannot start is told", " and str(ended) != told: ", ": "),
   ("a compaction loses how one speaks", '@on("created", "kit", "forget")\ndef _rules', '@on("created", "kit")\ndef _rules'),
+  ("what another kit reads holds his answer", "    for a in [*_holds()]: a.before_reply = False\n", ""),
   ("another model in the settings is not taken", "if was != me.fast: model(me.fast)", "pass"),
 ]
 
@@ -63,4 +64,11 @@ def rules(texts, Walk):
   w.comes(model="haiku/low")
   if [w.open[n][2] for n in w.runs("model")] != [["haiku/low"]]: return f"it takes {w.open}"
 
-SCENES = {"the voice comes once": speaker, "the server of the voice": server, "how the voice speaks": rules}
+def soon(texts, Walk):
+  """He speaks while another kit reads files that are slow to come: the voice is asked after half a second, and not only once they are there."""
+  w = _begun(texts, Walk, "voice", {"voice": True}); w.step("kit", "slow", "@on('message')\ndef _looks(*_): call('bash', 'slow', before_reply=True)", {}); w.say("")
+  if w.runs("reply"): return "it is asked at once, and what is read quickly is not in its turn"
+  w.now += 1; w.step("tick")
+  if len(w.runs("reply")) != 1: return f"it waits for {w.open}"
+
+SCENES = {"he waits for no other kit": soon, "the voice comes once": speaker, "the server of the voice": server, "how the voice speaks": rules}

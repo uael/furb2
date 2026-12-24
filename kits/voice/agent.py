@@ -70,6 +70,21 @@ def _rules(*_):
   was, me.fast = getattr(me, "fast", settings["model"]), settings["model"]
   if was != me.fast: model(me.fast)
 
+@on("message")
+def _hears(who="", *_):
+  if _voice() and who[:1] == "@": me.heard = loop().time(); _lets_go()
+
+@on("call")
+def _lets_go(*_):
+  """He waits for a sound, so what other kits look up before a reply holds this one for half a second and no more: on a busy machine it held it for 5 to 25 s. What it finds later stands in the turn after."""
+  if not _voice() or not any(_holds()) or (left := getattr(me, "heard", -9) + 0.5 - loop().time()) < -60: return
+  def now():
+    for a in [*_holds()]: a.before_reply = False
+    _offer()
+  loop().call_later(max(left, 0), now)
+
+def _holds(): return (a for a in calls.values() if a.before_reply and a.what[0] in ("bash", "files"))
+
 @on("created", "kit")
 async def _serve(*_):
   """Keep the server of the page alive. The newest of these programs goes on, and takes a server that runs as it is, also one that an older text of this command began:
