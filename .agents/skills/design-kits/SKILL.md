@@ -53,6 +53,8 @@ The random orders turn kits on and off in the middle of each walk: every law of 
 person turned off stays off, also when another one needs it: that other one then goes too, and `furb config` says why. A provider of models
 answers only while its kit is on.
 
+**A kit of a release goes on working.** `xtask/check/older.py` puts the kits of each tag `v*` one by one among those of now and plays the scenes that came with each on the engine of now (85). Before the first release it plays those of now, and `older.py REVISION` those of any commit: kits of nine hours and 500 commits before lost 3 of 115 scenes, each by what the scene itself took from the inside of another kit. A version of the interface that a kit names (40): the old one then has to live beside the new one for ever. A promise with no check (0): nobody knows when it is broken. The windows of older kits are not played by it.
+
 ## What comes from elsewhere
 
 Each kit here reaches out by a command of its own program, so the core got no door for any of them, and `furb://kits/<name>` shows all of it.
