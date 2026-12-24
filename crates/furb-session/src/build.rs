@@ -12,7 +12,7 @@ const STARTS: u32 = 5;
 /// The name of an agent holds no dot, so none has one of these two.
 const COPY: &str = "furb.build";
 const NOTE: &str = "build.json";
-const TEXTS: &str = ".build";
+pub(crate) const TEXTS: &str = ".build";
 
 static OWN: OnceLock<Own> = OnceLock::new();
 

@@ -1,17 +1,21 @@
 //! trial: another text of furb, or of a kit, on what an agent lived, in a process of its own that only reads the session. It plays the
 //! past of the agent twice side by side, on the text of now and on the other one, with the answers that the log holds, so no model and no
 //! command runs. Then it gives the other text to the agent as it stands, and plays on.
-use crate::{Fault, Result, call::Call, session::snapshot, work::opened};
+use crate::{Fault, Result, build::TEXTS, call::Call, home::Home, session::{known, model, snapshot}, work::opened};
+use compio::runtime::Runtime;
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
-use furb_config::{Texts, event};
+use furb_config::{Config, Shipped, Texts, event};
 use furb_log::{Log, Memory, Past, asks, kind};
-use furb_machine::files::digest;
+use furb_machine::files::{Places, digest};
+use furb_protocol::MAIN;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json, value::{RawValue, to_raw_value}};
-use std::{collections::{BTreeMap, HashMap}, fs, io::{self, Write as _}, path::{Path, PathBuf}, rc::Rc};
+use std::{array, collections::{BTreeMap, HashMap}, fs, io::{self, Write as _}, path::{Path, PathBuf}, rc::Rc, sync::Arc, thread};
 
 /// So many calls that differ are shown, and the others are counted.
 const SHOWN: usize = 3;
+/// So many threads share the agents that get the texts of another build.
+const SHARES: usize = 4;
 /// What a model says while a text is stirred, one after the other.
 const WORDS: [&str; 3] = ["print('seen')", "tell('noted')", "pass"];
 
@@ -258,22 +262,71 @@ async fn tried(asked: &Asked, interpreter: Rc<Interpreter>) -> Result<Told> {
   Ok(told)
 }
 
-/// Give the text to each agent of a session as it stands, with no past, and tell one line for each that lives: its name, and why it cannot go on.
-async fn everywhere(asked: &Asked, interpreter: &Rc<Interpreter>) -> Result<()> {
-  let at = Fault::at(&asked.log);
-  let said = [event(&asked.kit, &asked.text, &asked.given).to_string()];
-  let mut lives = 0;
-  for one in fs::read_dir(&asked.log).map_err(&at)? {
-    let folder = one.map_err(&at)?.path();
-    let log = folder.join("log");
-    if Log::stands(&log) && !Log::look(&log)?.life()?.ended {
-      let agent = folder.file_name().unwrap_or_default().to_string_lossy();
-      let broke = stand(&log, &asked.snapshots, (&agent, &said), interpreter).await.err();
-      writeln!(io::stdout(), "{}", json!([agent, broke])).map_err(&at)?;
-      lives += 1;
+/// The folder of each agent that lives in the session of `folder`.
+fn lives(folder: &Path) -> Result<Vec<PathBuf>> {
+  let mut lives = Vec::new();
+  for one in fs::read_dir(folder).map_err(Fault::at(folder))? {
+    let agent = one.map_err(Fault::at(folder))?.path();
+    let log = agent.join("log");
+    // A name that an agent had before leads to its folder of now.
+    if !agent.is_symlink() && Log::stands(&log) && !Log::look(&log)?.life()?.ended {
+      lives.push(agent);
     }
   }
-  if lives == 0 { Err(Fault(format!("no agent lives in {}", asked.log.display()))) } else { Ok(()) }
+  if lives.is_empty() { Err(Fault(format!("no agent lives in {}", folder.display()))) } else { Ok(lives) }
+}
+
+/// Give an agent these texts as it stands, with no past, and tell one line: its name, and why it cannot go on. It gives whether it can.
+async fn takes(agent: &Path, said: &[String], (snapshots, interpreter): (&Path, &Rc<Interpreter>)) -> Result<bool> {
+  let name = agent.file_name().unwrap_or_default().to_string_lossy();
+  let broke = if said.is_empty() { None } else { stand(&agent.join("log"), snapshots, (&name, said), interpreter).await.err() };
+  writeln!(io::stdout(), "{}", json!([name, broke])).map_err(Fault::at(agent))?;
+  Ok(broke.is_none())
+}
+
+/// Give each agent in use the texts of this build that it lacks, before the build serves the session. Most of the time goes into reading what an
+/// agent holds, so some threads share them.
+#[expect(clippy::disallowed_methods, reason = "this process does nothing else, so no future waits for it")]
+pub(crate) fn fits(folder: &Path, places: &Places, shipped: &Shipped, interpreter: impl Fn() -> Result<Interpreter> + Sync) -> Result<bool> {
+  let lives = lives(folder)?;
+  let config = Arc::new(Config::read(shipped, places, &known(&Log::look(&folder.join(MAIN).join("log"))?)?));
+  let share = async |first: usize| -> Result<bool> {
+    let (instructions, sources, _) = config.sources()?;
+    let texts = sources.into_iter().map(|one| (one.kit, one.text)).collect();
+    let home = Home { interpreter: Rc::new(interpreter()?), shipped: shipped.clone(), places: Arc::new(places.clone()), config: Arc::clone(&config), texts, instructions };
+    let (snapshots, mut fit) = (home.snapshots(), true);
+    for agent in lives.iter().skip(first).step_by(SHARES) {
+      if let Some(said) = lacking(&Log::look(&agent.join("log"))?, &home, &folder.join(TEXTS))? {
+        fit &= takes(agent, &said, (&snapshots, &home.interpreter)).await?;
+      }
+    }
+    Ok(fit)
+  };
+  thread::scope(|scope| {
+    let shares: [_; SHARES] = array::from_fn(|first| scope.spawn(move || Runtime::new().map_err(Fault::at(folder))?.block_on(share(first))));
+    let mut fit = true;
+    for share in shares {
+      fit &= share.join().map_err(|fell| Fault(format!("a trial of the texts fell: {fell:?}")))??;
+    }
+    Ok(fit)
+  })
+}
+
+/// What an agent hears that gets the texts of another build, or nothing for one that rests. It has the kits of furb by the `link` that will lead to
+/// that build, so a kit that did not change is none that it lacks.
+fn lacking(log: &Log, home: &Home, link: &Path) -> Result<Option<Vec<String>>> {
+  if log.rests()?.is_some() {
+    return Ok(None);
+  }
+  let mut has = snapshot(log, &home.snapshots(), &home.interpreter, None)?.1;
+  for given in has.kits.iter_mut().filter_map(|(.., given)| given.get_mut("folder")) {
+    if let Some(kit) = given.as_str().and_then(|old| Path::new(old).strip_prefix(link).ok()) {
+      *given = json!(home.shipped.root.join(kit));
+    }
+  }
+  let works = log.works()?;
+  let model = model(&works).unwrap_or_else(|| home.config.text("model").into());
+  Ok(Some(home.lacks(&model, &has).into_iter().map(|(_, said)| said.to_string()).collect()))
 }
 
 /// The whole life of the process that runs a trial: what it was asked stands in its folder, and what it tells goes out as one line, or as one for
@@ -282,7 +335,11 @@ pub(crate) async fn run(folder: &Path, interpreter: Rc<Interpreter>) -> Result<(
   let path = folder.join("ask.json");
   let asked: Asked = serde_json::from_slice(&fs::read(&path).map_err(Fault::at(&path))?)?;
   if asked.log.is_dir() {
-    return everywhere(&asked, &interpreter).await;
+    let said = [event(&asked.kit, &asked.text, &asked.given).to_string()];
+    for agent in lives(&asked.log)? {
+      takes(&agent, &said, (&asked.snapshots, &interpreter)).await?;
+    }
+    return Ok(());
   }
   let told = tried(&asked, interpreter).await?;
   writeln!(io::stdout(), "{}", json!(told)).map_err(Fault::at(folder))

@@ -308,6 +308,7 @@ held = [
   { law = "What the file of a cloned folder sets, such as a program or the address that gets a key, counts only once the person said yes to it.", case = "xtask/check/breaks.py stranger", at = "crates/furb-config", line = 'let lets = self.holds_yes(key, value);', instead = 'let lets = true;' },
   { law = "The key of a person goes to the address of a cloned folder only once he said yes to that very address.", case = "xtask/check/breaks.py keystays", at = "crates/furb-config", line = 'let lets = self.holds_yes(key, value);', instead = 'let lets = true;' },
   { law = "Before he says yes to a cloned folder he reads each address that can get a key of his, whole.", case = "xtask/check/breaks.py keynames", at = "crates/furb-config", line = 'sends(value, None, &mut to);', instead = '' },
+  { law = "The server, the code of a skill and the goal that come with a cloned folder start only once the person said yes to them, and he says it once for all.", case = "xtask/check/breaks.py brought", at = "kits/wishes", line = '    if why := (await _waits([(id, command, r.get("cwd", "."))])).get(id):', instead = '    if why := "":' },
 ]
 gap = [
   { law = "What an agent says through `furb say` stands in its own name.", see = "bash('furb say hello')", where = "crates/furb" },
@@ -463,6 +464,7 @@ name = "late"
 cause = "The check was right and ran after the landing, or on each branch and never on both together."
 once = "A desktop build that broke on main for days, two branches that were each green and red together."
 held = [
+  { law = "Each agent in use tries the texts of a build before that build serves its session, and one that refuses them is named.", case = "xtask/check/breaks.py fits", at = "crates/furb-session", line = "Ok(broke.is_none())", instead = "Ok(broke.is_none() || true)" },
   { law = "main moves only to a merge that was built as a whole.", at = "xtask/check/land.py", line = 'must("git", "merge", "-q", "--ff-only", must("git", "rev-parse", "HEAD"), at=ROOT)' },
   { law = "A program that landed reads the texts of its own commit, whatever stands open in a tree.", case = "xtask/check/placed.py the texts come from the folder in which others write" },
   { law = "A landing takes no build away whose texts an open session reads.", case = "xtask/check/placed.py the texts that a session reads are taken away" },

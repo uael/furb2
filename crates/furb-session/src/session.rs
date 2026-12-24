@@ -180,6 +180,16 @@ fn ran(log: &Log, before: Option<i64>) -> Result<Texts> {
   Ok(texts)
 }
 
+/// The model that [`Log::works`] names, unless the agent never took one.
+pub(crate) fn model(works: &str) -> Option<Cow<'_, str>> {
+  #[derive(Deserialize)]
+  struct Works<'a> {
+    #[serde(borrow)]
+    model: Option<Cow<'a, str>>,
+  }
+  serde_json::from_str::<Works>(works).ok()?.model
+}
+
 /// What brings an agent back from its log. With `before` it is as it was before the event in that row, whose timers nobody knows.
 pub(crate) fn snapshot(log: &Log, snapshots: &Path, interpreter: &Rc<Interpreter>, before: Option<i64>) -> Result<(Snapshot, Texts)> {
   let life = log.life()?;
@@ -359,12 +369,7 @@ impl Session {
 
   /// The model that the agent works with, by which its kits are set.
   pub(crate) fn model(&self) -> Cow<'_, str> {
-    #[derive(Deserialize)]
-    struct Works<'a> {
-      #[serde(borrow)]
-      model: Option<Cow<'a, str>>,
-    }
-    serde_json::from_str::<Works>(&self.works.now).ok().and_then(|works| works.model).unwrap_or_else(|| self.home.config.text("model").into())
+    model(&self.works.now).unwrap_or_else(|| self.home.config.text("model").into())
   }
 
   /// The model that it has once it heard all that waits for it: a person can name a model and an effort in one breath.

@@ -139,3 +139,10 @@ pub fn copy(from: &Path, folder: &Path) -> Result<()> {
 pub async fn test_on_past(folder: &Path, interpreter: Rc<Interpreter>) -> Result<()> {
   trial::run(folder, interpreter).await
 }
+
+/// Gives each agent in use in a session the texts of this build that it lacks, in a copy of it that is thrown away.
+///
+/// It prints a line for each, `[name, why it cannot go on]`, and gives whether all can. It writes nothing into the session, whose daemon may go on meanwhile, and asks no model.
+pub fn fits(folder: &Path, places: &Places, shipped: &Shipped, interpreter: impl Fn() -> Result<Interpreter> + Sync) -> Result<bool> {
+  trial::fits(folder, places, shipped, interpreter)
+}

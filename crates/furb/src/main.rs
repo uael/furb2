@@ -173,6 +173,12 @@ enum Comes<'a> {
   Back(&'a Path),
 }
 
+#[expect(clippy::exit, reason = "a fault ends with 1, and nothing is open here that an end could cut")]
+fn fits(here: &Here) -> Result<()> {
+  let all = furb_session::fits(&here.site.session, &here.places(), &here.shipped, || Interpreter::new(&here.interpreter()?, &here.cache()))?;
+  if all { Ok(()) } else { process::exit(3) }
+}
+
 fn serve(here: &Here, comes: Comes) -> Result<()> {
   let site = &here.site;
   // A daemon that became this one left it the supervisors of what runs.
@@ -329,6 +335,9 @@ enum Alone {
   /// Open a copy of a session in a folder, as a newer build
   #[command(hide = true)]
   Take { at: PathBuf, #[command(subcommand)] serve: Serve },
+  /// Say of each agent in use in a session whether it takes the texts of this build. It ends with 3 when one does not
+  #[command(hide = true)]
+  Fits { #[command(subcommand)] serve: Serve },
   /// Serve a session again as the build before, with the program that a newer one stands in and the folder of its own texts
   #[command(hide = true)]
   Back { program: PathBuf, root: PathBuf, #[command(subcommand)] serve: Serve },
@@ -452,6 +461,7 @@ impl Alone {
       Self::Serve(Served { folder, run }) => serve(&Here::new(&folder, run.as_deref())?, Comes::Itself),
       Self::Try { at, serve: Serve::Serve(Served { folder, run }) } => serve(&Here::new(&folder, run.as_deref())?, Comes::Trial(&at)),
       Self::Take { at, serve: Serve::Serve(Served { folder, run }) } => serve(&Here::new(&folder, run.as_deref())?, Comes::Take(&at)),
+      Self::Fits { serve: Serve::Serve(Served { folder, run }) } => fits(&Here::find(&folder, run.as_deref())?),
       Self::Back { program, root, serve: Serve::Serve(Served { folder, run }) } => serve(&Here::on(&folder, run.as_deref(), root)?.made()?, Comes::Back(&program)),
       Self::Socket { person } => far::socket(person.as_deref()),
       Self::Keep { folder } => Runtime::new().map_err(Fault::at(&folder))?.block_on(job::keep(&folder)).map_err(Fault::at(&folder)),
