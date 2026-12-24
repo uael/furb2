@@ -1024,7 +1024,7 @@ impl Window<'_> {
       match asked.get("file").text() {
         "restart" if acting && self.here.far.is_none() => (self.program.clone(), vec!["--in", session, "restart"]),
         "restart" => return Err(Fault("only a key or a press of yours restarts this session, and only on its own machine".to_owned())),
-        _ => (self.program.clone(), vec!["sessions", "--json"]),
+        _ => (self.program.clone(), vec!["sessions", "--json", "--watch"]),
       }
     } else {
       let (folder, file) = (&self.config.trusts(kit).map_err(Fault)?.folder, asked.get("file").text());

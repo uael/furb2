@@ -1,4 +1,4 @@
-"""sessions: the other sessions of this machine, in what ctrl+p finds, behind /sessions and on the first screen. enter or a press goes on there in this terminal."""
+"""sessions: the other sessions of this machine, in what ctrl+p finds, behind /sessions and on the first screen, and one row above the input when one of them asks him or ends its work. enter or a press goes on there in this terminal."""
 
 siblings = types.SimpleNamespace(rows=None, wrong=[], at=0.0, runs=None)
 HOW = {"asks": "asks you", "works": "working", "silent": "not answering", "halted": "stopped", "paused": "paused", "rests": "idle", "ended": "closed"}
@@ -7,7 +7,43 @@ def told_sessions(line):
   if line is None:
     if why := siblings.runs and siblings.runs.why: siblings.wrong = [["The sessions could not be listed", why]]
     siblings.runs, siblings.rows = None, siblings.rows or []
-  else: siblings.rows, siblings.wrong = line.get("sessions") or [], line.get("wrong") or []
+  else:
+    siblings.rows, siblings.wrong = line.get("sessions") or [], line.get("wrong") or []
+    tells_news()
+
+news = types.SimpleNamespace(was={}, began={}, rows={}, first=True)
+
+def tells_news():
+  """What opened or ended elsewhere since the last line. What stood there when this window began is no news. One that does not answer for a moment, as on a busy machine, still is what it was."""
+  for one in siblings.rows:
+    id, state_, asks_ = one["id"], one.get("state"), {(a, b): said for a, b, said in one.get("asks") or []}
+    if id == me.session or not one.get("name") or state_ == "silent": continue
+    before, had = news.was.get(id, (None, ()))
+    news.was[id] = state_, tuple(asks_)
+    if state_ == "works" and before != "works": news.began[id] = me.now
+    if state_ == "works" or news.rows.get(id, ("",))[0] == "asks" and not asks_: news.rows.pop(id, None)
+    if news.first: continue
+    if fresh := [k for k in asks_ if k not in had]: news.rows[id] = "asks", asks_[fresh[-1]], me.now
+    elif before == "works" and state_ in ("rests", "ended", "halted") and me.now - news.began[id] >= 10: news.rows[id] = "halted" if state_ == "halted" else "done", one.get("why") or "", me.now  # less is a look at the clock, and no work of his
+  news.first = False
+
+def newest():
+  """The news that still counts: a question while it is open, where no side shows it, and all else for 30 seconds."""
+  those = [(kind == "asks", at, id, kind, said) for id, (kind, said, at) in news.rows.items() if me.now - at < 30 or kind == "asks" and not me.beside]
+  return sorted(those, reverse=True)
+
+@wrap("notices")
+def _(below):
+  if not (those := newest()): return below
+  _, at, id, kind, said = those[0]
+  name = next((headed(one) for one in siblings.rows if one["id"] == id), "")
+  if me.now - at < 30: again(30 - (me.now - at))
+  row_ = text((short(name, 30), "bold"), ({"asks": " asks you  ", "halted": " stopped  "}.get(kind, " is done"), "dim"), " ".join(said.split()), lead=("? ", "warn") if kind == "asks" else ("● ", ""), right=["  ", *[(f"and {len(those) - 1} more  ", "faint", "siblings")] * (len(those) > 1), ("go there", "accent"), "  ", ("hide", "faint", f"unsaid {id}")], cut=True, on=f"switch {id}")
+  return column(below, row_) if below else row_
+@click("unsaid")
+def _(id): news.rows.pop(id, None)
+@tip("unsaid")
+def _(id): return [("click to hide this row", "faint")]
 
 @on("woken")
 def _(*_): siblings.runs = None  # a program of the window before this one tells this one nothing

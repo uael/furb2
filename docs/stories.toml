@@ -215,7 +215,7 @@ way = [
 lines = [
   { says = "When a question waits and he looks elsewhere, his terminal and Rex tell him.", run = "flows:calls + window:tells", at = "kits/rex" },
   { says = "When he comes back, what ended while he was away stands together, and what asks him waits at the input.", run = "flows:while-away", at = "crates/furb-window/widgets" },
-  { says = "When a question opens or work ends in another session, the window that he is in shows the name of that session within a second, and one press leads there.", at = "crates/furb-window/widgets" },
+  { says = "When a question opens or work ends in another session, the window that he is in shows the name of that session within a second, and one press leads there.", run = "window:elsewhere", at = "crates/furb-window/widgets" },
   { says = "When a session ends or stands still with work open while he looks elsewhere, his terminal and Rex tell him within a minute, with the time and the cause.", run = "flows:ends-away", at = "crates/furb-window/widgets" },
   { says = "He asks what happened since a moment that he names, in this session or in all of the machine, and gets it in a few rows.", run = "flows:recap", at = "kits/agents" },
   { says = "What he reads when he comes back puts the large results first and folds the small ones into one row with their count.", run = "flows:while-away", at = "kits/wishes" },
