@@ -23,10 +23,10 @@ from kills import share
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 MARK = "\n# the copy of a stranger\n"
-MOST = 180  # seconds of one play: a part ends within five minutes on a machine of its own
+MOST, LAST = 100, 45  # seconds of one play, and of one wait of a scenario: what holds there takes 60 s at most, and one that is red plays a second time before the 240 s of a part are over
 NEEDS = {"signs", "settings", "paid", "above", "source", "askedby",  # a skill, a key of a kit, cost() for each agent, which the kit agents gives in place of the one of the engine, the rules above a folder, the code of fork(), and a word to an agent of another session
   "contexts", "logins", "slashes", "sessions", "refusals", "window strays", "window trial", "window begins", "window elsewhere", "window chips", "window versions", "spare_kid"}  # the files of rules, the providers, a skill, the list beside the room, the words of a wrong answer, those of an image that is not there, a guest, the list of skills, the other sessions, a picture, the services of openai and a copy of an agent, each of its kit
-FILE = {"ownfurb", "rollback", "kitgone", "snapshot", "lent", "shuttake", "window lands", "window newer", "window trial", "window updates", "window lists_skills"}  # they ask what lies in the folder of a build, its program or its own kits, and in `strangers` a script stands there and no kit. `shuttake` and four of the window bring a newer build in place of that program, and `lists_skills` reads whose a skill is. `snapshot` takes one text for two homes, and there each has its own kits
+FILE = {"ownfurb", "rollback", "kitgone", "inplace", "snapshot", "lent", "shuttake", "window lands", "window newer", "window trial", "window updates", "window lists_skills"}  # they ask what lies in the folder of a build, its program or its own kits, and in `strangers` a script stands there and no kit. `shuttake` and four of the window bring a newer build in place of that program, and `lists_skills` reads whose a skill is. `snapshot` takes one text for two homes, and there each has its own kits
 CONTROL = {"none": ("slow", "stops"), "strangers": ("halfway", "young")}  # cases that need what is planted in that world: a command of a program, and a second agent
 READY = (ROOT / "target/ready").resolve()  # its program and its texts landed together. Those of the tree change while others work, and the program of one moment met the texts of another
 HOME = ROOT if os.environ.get("FURB") or not (READY / "furb").exists() else READY
@@ -74,7 +74,7 @@ def checks(name, many):
 def play(made, one):
   """What a check says in a world when it fails, or nothing, and its seconds."""
   (root, front), (check, words), began = made, one, time.monotonic()
-  env = {**os.environ, "FURB": str(front), "FURB_BIN": str(front), "FURB_ROOT": str(root), "FURB_TEXTS": str(root), "SNAPSHOTS": str(front.parent / "snapshots"), **({"NO_KITS": "1"} if front.parent.name.startswith("none") else {})}
+  env = {**os.environ, "FURB": str(front), "FURB_BIN": str(front), "FURB_ROOT": str(root), "FURB_TEXTS": str(root), "TRY_LAST": str(LAST), "SNAPSHOTS": str(front.parent / "snapshots"), **({"NO_KITS": "1"} if front.parent.name.startswith("none") else {})}
   if check == "kills" and (program := front.with_name("program")).exists(): env |= {"FURB": str(program), "FURB_BIN": str(program), "KITS_AT_HOME": str(front.with_name("copies"))}  # it tells a newer build by its program, so none stands in front
   run = subprocess.Popen([sys.executable, "-B", f"xtask/check/{check}.py", *words], cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
   try: said = run.communicate(timeout=MOST)[0]
