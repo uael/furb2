@@ -127,7 +127,7 @@ pub(crate) fn asking(answer_type: &str, crafted: bool) -> May {
 pub(crate) fn person(word: &str) -> Result<String, String> {
   let plain = word.strip_prefix('@').unwrap_or(word);
   let fits = plain.starts_with(|sign: char| sign.is_ascii_alphanumeric()) && plain.chars().all(|sign| sign.is_ascii_alphanumeric() || "._-".contains(sign));
-  if fits && plain != "people" { Ok(format!("@{plain}")) } else { Err(format!("{word:?} is no name of a person: take letters, numbers, dots and dashes, as bob")) }
+  if fits && !["people", "everyone"].contains(&plain) { Ok(format!("@{plain}")) } else { Err(format!("{word:?} is no name of a person: take letters, numbers, dots and dashes, as bob")) }
 }
 
 /// A name that stands in front of a text, and what is said behind it. It ends at a space, and a comma or a colon before that is no part of it.
@@ -308,7 +308,7 @@ mod tests {
   #[test]
   fn a_name_holds_nothing_that_a_shell_or_a_file_of_keys_reads() {
     assert_eq!(person("@bob.b-2"), Ok("@bob.b-2".to_owned()));
-    for bad in ["", "@", "people", "a b", "a\"b", "a'b", "-a", "a\nb", "$a"] {
+    for bad in ["", "@", "people", "everyone", "a b", "a\"b", "a'b", "-a", "a\nb", "$a"] {
       assert!(person(bad).is_err(), "{bad:?}");
     }
   }

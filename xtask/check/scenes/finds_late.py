@@ -1,0 +1,18 @@
+import os, subprocess
+WORDS = '''await asyncio.gather(*[write(path, "a = 1\\n") for path in ("window/widgets.py", "docs/wide-window.md", "crates/log/src/lib.rs", "README.md")])
+say("They are here.")'''
+PLANT = """@wrap("list")
+def _(below): return None if "looks for files" in str(below) else below
+"""
+
+def finds_late(w):
+  """While a slow git still names its files the list behind `@` says so, and the row that he chose meanwhile stays the one that enter takes once files come in above it."""
+  w.until("Say what you want"); w.type("go\r"); w.until("They are here"); w.rest(1); w.kill()
+  slow = w.base / "slow"; slow.mkdir()
+  (slow / "git").write_text('#!/bin/sh\ncase "$*" in *ls-files*) sleep 4;; esac\nexec /usr/bin/git "$@"\n'); (slow / "git").chmod(0o755)
+  subprocess.run(["git", "init", "-q"], cwd=w.room, check=True)
+  w.env = {**w.env, "PATH": f"{slow}:{os.environ['PATH']}"}; w.daemon(); w.open(); w.until("They are here"); w.until("to main +script")
+  w.type("@"); w.until("◇ main +agent"); w.until("looks for files")
+  w.type("\x1b[A"); w.rest(0.3); assert "▰ docs/" not in w.text(), w.text()  # the last row, and that is main
+  w.until(r"(?s)▰ docs/\n.*◇ main"); assert "looks for files" not in w.text(), w.text()
+  w.type("\r"); w.until(r"┃ @main\s")
