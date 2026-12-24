@@ -158,6 +158,7 @@ class Window:
     for n in range(1, 9): self.point(a[0] + (b[0] - a[0]) * n // 8, a[1] + (b[1] - a[1]) * n // 8, 32)
     self.point(*b, 0, "m")
   def fills(self, y): return [self.screen.buffer[y - 1][x].bg for x in range(self.size[0])]
+  def inks(self, y): return [self.screen.buffer[y - 1][x].fg for x in range(self.size[0])]
   def copied(self):
     """What the window gave to the clipboard last."""
     got = re.findall(rb"\x1b\]52;c;([^\x07]*)\x07", self.raw)
@@ -920,14 +921,15 @@ def mouse(w):
   w.until("to main +script")
   w.type("go\r"); w.until("▸ Ran echo"); w.until("All is said"); w.rest(1)
   x, y = w.find("Ran echo")
-  still = w.fills(y)
+  still, ground = w.inks(y), w.fills(y)
   px, py = w.find("All is said")
-  prose = w.fills(py)
+  prose = w.inks(py)
   w.point(px, py); w.rest(0.6)
-  assert w.fills(py) == prose, "words that nobody can press light up"
+  assert w.inks(py) == prose, "words that nobody can press light up"
   rows = w.text().splitlines()[:-1]
   w.point(x, y); w.rest(0.15)
-  assert w.fills(y) != still, "nothing shows what the pointer is on"
+  assert w.inks(y) != still, "nothing shows what the pointer is on"
+  assert w.fills(y) == ground, "the pointer changes the ground, which is the sign of what is chosen"
   foot = w.text().splitlines()[-1]
   w.rest(0.6)
   assert w.text().splitlines()[-1] != foot, "a rest tells nothing"
@@ -937,7 +939,7 @@ def mouse(w):
   w.type("".join(f"\x1b[<35;{x + n % 7};{1 + n % 28}M" for n in range(1000)) + f"\x1b[<35;{x};{y}M")
   w.rest(1)
   print(f"    1000 moves: {w.frames()} frames")
-  assert w.frames() <= 100 and w.fills(y) != still, w.frames()
+  assert w.frames() <= 100 and w.inks(y) != still, w.frames()
   w.press(x, y); w.until("Ran .*▾")
   w.press(*w.find("Ran ")); w.until("▸ Ran ")
   had = w.text()
@@ -948,7 +950,7 @@ def mouse(w):
   w.point(1, 1)
   for _ in range(12):  # the same by the keys
     w.type("\x1b[1;3A"); w.rest(0.1)
-    if w.fills(w.find("Ran ")[1]) != still: break
+    if w.inks(w.find("Ran ")[1]) != still: break
   w.type("\r"); w.until("Ran .*▾")
 
 CODE = """def total(prices, percent=0):

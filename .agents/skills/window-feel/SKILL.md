@@ -29,7 +29,7 @@ Go over the screen word by word. For each noun answer: what does it show when he
 
 ## The pointer
 
-- The whole plate or word under the pointer lights in the next frame, and it alone. A hover changes ink and ground and never a cell, and its words take the brightest ink of the screen: nothing moves, nothing gets longer. It is gone as soon as the pointer leaves.
+- The whole plate or word under the pointer lights in the next frame, and it alone. A hover changes the ink alone: its words take the brightest one of the screen and the ground stays as it was, since a ground that lights says that something is chosen. Nothing moves, nothing gets longer. It is gone as soon as the pointer leaves.
 - What a thing is and what a press does stands in the foot while he points at it, so it hides nothing. Of what a kit put there it names the kit. What needs more than a row, such as a value or the whole of a cut text, opens after the pointer rests about 200 ms, beside the row or below it and never on it. A press opens it for good. While he drags, nothing comes.
 - A press is a down and an up on one thing. He can leave before the up, and nothing happens. It counts also when the thing was drawn again between the two.
 - A drag selects text. At its end the text is copied, and one quiet line says so. Signs, line numbers and bars are not in the copy.

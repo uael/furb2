@@ -229,10 +229,10 @@ def hovers(w, free):
   w.until("to main +script"); w.type("go\r"); w.until("All is said"); w.rest(1)
   film, moved = Film(w), []
   x, y = w.find("Ran echo")
-  rest = tuple(c[2] for c in film.frames[-1].rows[y - 1])
+  rest = tuple(c[1] for c in film.frames[-1].rows[y - 1])
   for n in range(20):
     lit = n % 2 == 0
-    moved.append((time.monotonic(), lambda f, lit=lit: (tuple(c[2] for c in f.rows[y - 1]) != rest) == lit))
+    moved.append((time.monotonic(), lambda f, lit=lit: (tuple(c[1] for c in f.rows[y - 1]) != rest) == lit))
     w.point(x + n % 5, y if lit else 1); w.rest(0.12)
   w.point(x, y); w.rest(1.2)  # a rest shows a tip
   frames, keys = film.cut()
