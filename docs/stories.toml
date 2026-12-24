@@ -113,6 +113,7 @@ lines = [
   { says = "At each reply he can see what made the model be asked, and which messages and requests are still open.", at = "crates/furb-window/widgets" },
   { says = "In the past of an agent he reads, in order, all that it was given and all that ran, also what furb and its kits did by themselves.", run = "flows:given", at = "crates/furb-window/widgets" },
   { says = "When a model made up the result of a command, one row says so at that place, so he can tell it from a real result and from a fault of the window.", at = "crates/furb-window/widgets", run = "window:invents" },
+  { says = "A picture that an agent looked at stands small below its open program, and a press opens it.", run = "window:looked", at = "kits/sight" },
 ]
 
 [[story]]
@@ -200,7 +201,7 @@ lines = [
   { says = "A reply in which an agent only waits shows no program.", run = "flows:waits-shut", at = "crates/furb-window/widgets" },
   { says = "Each subject that he has going shows in one row how far it is, as steps done of all or its last result, so he never asks where one stands.", run = "flows:work-in-sight", at = "crates/furb-window/widgets" },
   { says = "When something that had failed works again, one quiet line says that it does and what had stopped it.", run = "window:stuck", at = "crates/furb-window/widgets" },
-  { says = "While a wish of his is in work, the room tells him by itself what changed, what was decided or what holds it up, so twenty minutes away never end with nothing to read.", at = "kits/wishes" },
+  { says = "While a wish of his is in work, the room tells him by itself what changed, what was decided or what holds it up, so twenty minutes away never end with nothing to read.", run = "walks:who works and says nothing", at = "kits/wishes" },
 ]
 
 [[story]]
@@ -247,6 +248,7 @@ lines = [
   { says = "One message of his that answers several open questions by their numbers closes each of them.", run = "window:numbers", at = "kits/choose" },
   { says = "When an agent cannot reach a file that he can, such as a picture behind a login, it asks him for that file at once and goes on with the rest.", run = "paid: teach:gives", at = "crates/furb-agent/text" },
   { says = "While he answers a question with an empty input, ctrl+c refuses that question at once, with no second press.", run = "flows:refuses", at = "crates/furb-window/widgets" },
+  { says = "A question that wants a number says so in its empty field, before he answers.", run = "window:plain", at = "kits/choose" },
 ]
 
 [[story]]
@@ -492,7 +494,7 @@ way = [
 ]
 lines = [
   { says = "Somebody who knows other harnesses is amazed within two minutes.", run = "amazes", at = "crates/furb-window/widgets" },
-  { says = "One command installs it from a release on a Mac or on Linux, and says what changed since the last one.", at = "xtask/dist.py" },
+  { says = "One command installs it from a release on a Mac or on Linux, and says what changed since the last one.", run = "installs", at = "xtask/dist.py" },
   { says = "The first screen shows what furb can do, and names the first useful thing.", at = "crates/furb-window/widgets" },
   { says = "With no kit on that asks models he reads once how to turn one on, and once it is on his message is answered with nothing more to press.", at = "kits/claude", run = "breaks:kitless" },
   { says = "With no account, one press plays a real piece of work with each step in plain words.", at = "crates/furb-window/widgets" },
@@ -626,6 +628,7 @@ lines = [
   { says = "He takes single points of an answer into his input as quotes, writes below each, and the agent gets each reply with its point.", at = "crates/furb-window/widgets" },
   { says = "The list behind a slash holds what a person uses, grouped by kit, and a few letters find the rest.", run = "flows:commands", at = "crates/furb-window/widgets" },
   { says = "A message can wait until the work rests: he sees it stand there, and can change it or take it back.", at = "crates/furb-window/widgets" },
+  { says = "An exclamation mark before a command runs it in the folder at once, as other harnesses do, and the agent knows what it gave.", at = "crates/furb-window/widgets" },
 ]
 
 [[story]]
