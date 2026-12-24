@@ -639,7 +639,7 @@ def alone(s):
 @case
 def undone(s):
   """When each step of an agent failed, whatever its event was, the agent stood still for ever and read nothing of it."""
-  told = s.ask("b", "x = 41\nawait bash('while ! test -f go; do sleep 0.01; done; echo hi')", "answer([x, [t[1].strip() for t in history if t[0].startswith('bash')], [t[1] for t in history if t[0] == 'furb']])")
+  told = s.ask("b", "x = 41\nawait bash('while ! test -f go; do sleep 0.01; done; echo hi')", "answer([x, [t[1].strip() for t in history + inbox if t[0].startswith('bash')], [t[1] for t in history if t[0] == 'furb']])")
   s.until("command", 20, lambda: any(name.startswith("bash") for _, name in s.calls()))
   deep = s.ask("a", """class Stuck(asyncio.Future):
   def cancel(self, msg=None): raise ValueError("it holds on")
@@ -1220,8 +1220,8 @@ def cut(s):
   """A command wrote more than 1 MB, and its program took the two ends of it for all that it wrote."""
   id = s.ask("a", """few = await bash("seq 3")
 out = await bash("seq 300000")
-ends = await bash(f"tail -1 '{getattr(out, 'whole', '')}'; wc -l < '{getattr(out, 'whole', '')}'", ok=range(256))
-answer([getattr(few, 'whole', None), len(out.lines) < 300000, str(ends).split()])""")
+ends = await bash(f"tail -1 '{getattr(out, 'kept_at', '')}'; wc -l < '{getattr(out, 'kept_at', '')}'", ok=range(256))
+answer([getattr(few, 'kept_at', None), len(out.lines) < 300000, str(ends).split()])""")
   law(s.answer(id) == ["", True, ["300000", "300000"]], "the program knows", s.said("answer"))
   s.rest()
   law(s.answer(s.ask("b", "answer(sum('holds all ' + 'of it' in t[1] for t in history))")) == 1, "the agent does not read that the output was cut")
