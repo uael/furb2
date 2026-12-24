@@ -326,6 +326,7 @@ def fault(why):
 def show(name, *x):
   """What a widget shows now, through each kit that wraps it. A widget that fails says so once, and the one below it stands in."""
   layers = brought.get(("widget", name), [])
+  if name == "foot" and any(type(d) is Dialog and d.on for d in dialogs[-1:]): layers = [one for one in layers if one[0] == "furb"]  # a plain question has the keys, so no view below it says its own
   def at(i):
     if i < 0: return None
     kit, _, _, f, wraps = layers[i]

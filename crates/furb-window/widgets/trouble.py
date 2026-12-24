@@ -29,9 +29,9 @@ def misread():
   rows = []
   for w in those[:3]:
     file = homed(w["file"])
-    rows += [text((f"Could not read {file.rpartition('/')[2]}, line {w['line']}: {w['key'] + ': ' if w['key'] else ''}{w['why']}", "bad"), lead=("■ ", "bad"), most=3), text((f"{file}:{w['line']}", "dim"), lead="  ", cut=True)]
+    rows += [text((f"Could not read {file.rpartition('/')[2]}{f', line {w["line"]}' if w['line'] else ''}: {w['key'] + ': ' if w['key'] else ''}{w['why']}", "bad"), lead=("■ ", "bad"), most=3), text((file + f":{w['line']}" * bool(w["line"]), "dim"), lead="  ", cut=True)]
   if len(those) > 3: rows.append(text((f"and {len(those) - 3} more, which /config names", "dim"), lead="  "))
-  return [*rows, text(("Fix that line, then click here to load it again", "accent"), lead="  ", on="reread")]
+  return [*rows, text(("Fix this, then click here to load it again", "accent"), lead="  ", on="reread")]
 @click("reread")
 def _(_name): order("/reload")
 @tip("reread")

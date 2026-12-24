@@ -844,10 +844,10 @@ impl Window<'_> {
       "theme" => self.painter.dress(tree(one)?),
       "hands" => self.hands = match tree(one)?.text() { "wait" => Hands::Wait, "full" => Hands::Full, _ => Hands::Free },
       "open" if acting => self.opens(tree(one)?.text())?,
+      "editor" if acting && !self.here.trial => self.edits(tree(one)?.text())?,
       // no text of a widget can say more to the terminal than these
       kind @ ("copy" | "title") => {
-        let start = if kind == "copy" { "52;c;" } else { "2;" };
-        self.term.write(text!(arena, "\x1b]{start}{}\x07", plain(tree(one)?.text())))?;
+        self.term.write(text!(arena, "\x1b]{}{}\x07", if kind == "copy" { "52;c;" } else { "2;" }, plain(tree(one)?.text())))?;
       }
       "image" => {
         let (number, wide, high): (u32, usize, usize) = serde_json::from_str(one)?;
@@ -883,6 +883,28 @@ impl Window<'_> {
       other => self.next.add(&("note", format!("a window cannot do {other}")))?,
     }
     Ok(())
+  }
+
+  /// Let a person write a text in his own editor, which has the terminal until it ends. What he saved comes back as `edited`.
+  #[expect(clippy::disallowed_methods, reason = "the editor has the terminal, so there is nothing to draw and no key to read meanwhile")]
+  fn edits(&mut self, text: &str) -> Result<()> {
+    let editor = ["VISUAL", "EDITOR"].into_iter().filter_map(|name| env::var(name).ok()).find(|editor| !editor.trim().is_empty()).unwrap_or_else(|| "vi".to_owned());
+    let place = self.here.shipped.home.join("state");
+    let path = place.join(format!("draft-{}.md", process::id()));
+    fs::create_dir_all(&place).and_then(|()| fs::write(&path, text)).map_err(Fault::at(&path))?;
+    self.term.lends()?;
+    // It stands in words of a shell, since people set it with options, as `code --wait`.
+    let ran = Command::new("/bin/sh").arg("-c").arg(format!("{editor} \"$1\"")).arg("furb").arg(&path).status();
+    self.term.takes()?;
+    self.painter.forget();
+    self.redraw = true;
+    let said = fs::read_to_string(&path);
+    match (ran, said) {
+      (Ok(end), Ok(said)) if end.success() => self.next.add(&("edited", said.trim_end_matches('\n')))?,
+      (Ok(_), Ok(_)) => self.next.add(&("note", format!("{editor} ended with a fault, so your message is as it was")))?,
+      (Err(why), _) | (_, Err(why)) => self.next.add(&("note", format!("{editor} did not run: {why}")))?,
+    }
+    fs::remove_file(&path).map_err(Fault::at(&path))
   }
 
   /// Opens what a person pressed, a link or a file, with the program that this machine opens it with.

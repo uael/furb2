@@ -75,13 +75,26 @@ impl Term {
       return Err(Fault("the window needs a terminal. In a script, use: furb ask <text>".to_owned()));
     }
     let was = termios::tcgetattr(&stdin).map_err(at)?;
+    let term = Self { stdin, was: Some(was), rest: Vec::new(), back: OptionalActions::Flush, reports: false, keys: Keys::Down, images: None };
+    term.takes()?;
+    Ok(term)
+  }
+
+  /// Take the terminal for the window, at its start and after another program had it.
+  pub(crate) fn takes(&self) -> Result<()> {
+    let Some(was) = &self.was else { return Ok(()) };
     let mut raw = was.clone();
     raw.make_raw();
-    termios::tcsetattr(&stdin, OptionalActions::Now, &raw).map_err(at)?;
-    let term = Self { stdin, was: Some(was), rest: Vec::new(), back: OptionalActions::Flush, reports: false, keys: Keys::Down, images: None };
-    term.write(ENTER)?;
-    term.ask()?;
-    Ok(term)
+    termios::tcsetattr(&self.stdin, OptionalActions::Now, &raw).map_err(at)?;
+    self.write(ENTER)?;
+    self.ask()
+  }
+
+  /// Lend the terminal to another program, as it was before the window came.
+  pub(crate) fn lends(&self) -> Result<()> {
+    let Some(was) = &self.was else { return Ok(()) };
+    self.write(LEAVE)?;
+    termios::tcsetattr(&self.stdin, OptionalActions::Flush, was).map_err(at)
   }
 
   /// Ask for the color of the paper, which comes as an input.

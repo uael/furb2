@@ -200,7 +200,7 @@ def _(*_): now.full = True
 
 def signed():
   """The signs that kits complete, each with what it names: the name of its function."""
-  return [(sign, f.__name__) for sign, f in sorts("complete").items() if len(sign) == 1 and sign not in "/@"]
+  return [(sign, f.__name__) for sign, f in sorts("complete").items() if len(sign) == 1 and sign not in "/@" and not getattr(f, "whole", False)]  # what is only a way to type a sign is told nowhere
 
 def fresh():
   """Whether nothing was said here yet, so that the first words stand in the middle of the screen, where he looks."""
@@ -433,7 +433,7 @@ def program(i):
   odd = [*dict.fromkeys(b.value[0] for b in those if b.kind == "bash" and b.value and b.value[0])]  # grep ends with 1 too, so it is told and is no failure. It stands at the right, where no width cuts it
   if how == "shut": told = [(s, "dim" if look_ == "" else look_, *on_) for s, look_, *on_ in told]
   gave = outcome(those) if how == "shut" and not bad and not live_ and not odd else ""
-  head = text(*who, *told, lead=sign, right=[(f"  {gave}" if gave else f"  exit {', '.join(map(str, odd))}" if odd and how == "shut" else "", "dim"), (f"  {took}" if took else "", "dim"), *([("  ■ stop", "faint", f"halt {a.agent} {a.name}")] if live_ else []), (" ▾" * (how != "shut"), "faint")], cut=True, on=f"fold {i.key}")
+  head = text(*who, *told, lead=sign, right=[(f"  {gave}" if gave else f"  exit {', '.join(map(str, odd))}" if odd and how == "shut" else "", "dim", *(f"came {i.key} {b.line}" for b in those[::-1] if odd and how == "shut" and b.kind == "bash" and b.value and b.value[0])), (f"  {took}" if took else "", "dim"), *([("  ■ stop", "faint", f"halt {a.agent} {a.name}")] if live_ else []), (" ▾" * (how != "shut"), "faint")], cut=True, on=f"fold {i.key}")
   # its head keeps its row at each press, so a second one at the same place takes the first back
   if how == "shut": return column(None if i.key in stacked() else "", box(column(head, text((why, "dim" if mended else "bad"), lead="  ", cut=True, on=f"fold {i.key}")) if why else head, edge="none", pad=2))
   block = plate(column(head, *coded(a, code, those, bad, plan["whole"] if how == "whole" else rolled(code.split("\n"), plan["hot"], plan["says"], {b.line for b in live_}), how == "whole", i.key), *said_last(a, those, bad, how == "whole")), soft=rests != "shut")
@@ -731,7 +731,7 @@ def summed(those, bad, alone):
       made.append(("changed ", ""))
       for j, (path, (more, less)) in enumerate(files.items()):
         if j == 3 and len(files) > 4: made.append((f", {len(files) - 3} more files", "")); break
-        made += [((", " if j else "") + path, "bold"), (f" +{more}" if more else "", "good"), (f" −{less}" if less else "", "bad")]
+        made += [*[(", ", "dim")] * bool(j), (path, "bold"), (f" +{more}" if more else "", "good"), (f" −{less}" if less else "", "bad")]
     elif len(of) == 1 and alone and k == "bash": made += [("ran ", ""), (short(bare(of[0].words[0]), 90), "dim")]
     elif alone and k == "bash":
       tools = [*dict.fromkeys(tool(str(b.words[0])) for b in of)]
@@ -1280,7 +1280,7 @@ def listed():
   if (now.pick or on_row.late) and on_row.at == (at, now.pick) and got[now.pick][0] != on_row.name and (to := next((i for i, g in enumerate(got) if g[0] == on_row.name), 0)): now.pick = to  # rows came in above the one that he chose
   on_row.at, on_row.name, on_row.late = (at, now.pick), got[now.pick][0], bool(late)
   lo = max(0, min(now.pick - 3, len(got) - 8))
-  of = at[0] if len(at[0]) == 1 else ""
+  of = at[0] if len(at[0]) == 1 and not getattr(sorts("complete").get(at[0]), "whole", False) else ""
   wide = min(max(len(g[0]) for g in got) + 4, me.width // 2)
   rows = [named_row(i, name, about, kit[1], at[1]) if kit[1:] else row(text(" ", w=2), *([text((of + name, "bold" if i == now.pick else ""), w=wide - 2, cut=True), text(" ", w=2), text((about, "" if i == now.pick else "dim"), grow=True, cut=True)] if about or kit else [text((of + clip_front(name, me.width - 10), "bold" if i == now.pick else ""), grow=True, cut=True)]), *[text((f"  {kit[0]}", "faint"), w=len(kit[0]) + 2) for _ in kit[:1] if kit[0]], text(" ", w=2), fill="pick" if i == now.pick else "", on=f"take {i}") for i, (name, about, *kit) in enumerate(got[lo:lo + 8], lo)]
   more = len(usage()) - len(got) if at[:2] == ("/", "") else 0
@@ -1473,13 +1473,20 @@ def tab():
   if early(got, at): return
   if got:
     name = got[now.pick % len(got)][0]
-    return change(at[2], draft.caret, name + " " * (name[-1:] not in "-/="))
+    return change(at[2] - bool(getattr(sorts("complete").get(at[0]), "whole", False)), draft.caret, name + " " * (name[-1:] not in "-/="))
   if quiet := next((d for d in dialogs if not getattr(d, "on", True)), None): quiet.on = True; return
   those = [(a.agent, a.name) for a in questions()] + [None]
   now.answers, now.pick = those[(those.index(now.answers) + 1) % len(those) if now.answers in those and now.answers else 0], 0
 
 @key("shift+enter", "alt+enter", "ctrl+j")
 def newline(): change(draft.caret, draft.caret, "\n")
+@key("ctrl+g")
+def edits():
+  """Write the draft in the editor of this person, and have it back in the input."""
+  if not turned(): do("editor", draft.text)
+@on("edited")
+def _(said):
+  if said != draft.text: change(0, len(draft.text), said)
 @key("left")
 def _(): draft.caret = beside(draft.text, draft.caret, -1)
 @key("alt+left", "ctrl+left", "alt+b")
@@ -1713,6 +1720,14 @@ def folded(which):
   folds[which] = {"short": "shut", "whole": "shut"}.get(how, "short")
   hold(which)
 
+@click("came")
+def _(which):
+  """A press on what failed opens its program, and there what that command wrote."""
+  key, _, line = which.rpartition(" ")
+  a = shown_as(key)[0].call
+  folds[key] = "short"; folds[f"{a.agent} {a.name} {line}"] = True
+  hold(key)
+
 def calls_at(which):
   agent, name, *line = which.split(" ")
   return [a for a in programs.get((agent, name), []) if a.line == int(line[0])] if line else [calls[agent, name]]
@@ -1730,6 +1745,8 @@ def _(which):
 def _(which):
   a = shown_as(which)[0].call
   return [(f"{when(a.at)}  written in {seconds(a.end - a.at)} by {a.words[0]}{", " * bool(version(a))}{version(a)}", "dim"), ("   click to fold, right-click for more", "faint")]
+@tip("came")
+def _(_): return [("click to see what it wrote", "faint")]
 @tip("file")
 def _(where): return [(where if where[:1] in "/~" else f"{me.folder}/{where}", ""), ("   click to open", "faint")]
 @tip("link")
@@ -2029,7 +2046,7 @@ def settings():
       held = "\n" in k["about"].strip() or len(k["about"]) > min(me.width, 116) - 8 - wide - worth - len(from_)
       full = ["", text((k["about"], ""), most=4, measure=READS) if held else None, text((f"Accepts {kind}. Default: {valued({**k, 'value': k['default']})}.", "dim"), cut=True)]
       if f.sure == k["key"]: full.append(text((f"This also turns off: {', '.join(k['with'])}. Press enter again to confirm.", "warn")))
-  wrong = [text((f"{w['file']}:{w['line']} {w['key']}: {w['why']}", "bad"), most=3) for w in me.config["wrong"]]
+  wrong = [text((f"{w['file']}{':%d' % w['line'] if w['line'] else ''} {w['key'] + ': ' if w['key'] else ''}{w['why']}", "bad"), most=3) for w in me.config["wrong"]]
   return box(column(text(("Settings  ", "bold"), (f.so or "type to filter", "" if f.so else "faint"), right=(f"{f.pick % len(those) + 1} of {len(those)}" if those else "no match", "faint"), cut=True), *wrong, "", *rows, *full), edge="none", left=2, inset=2)
 
 @on("told")

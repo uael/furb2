@@ -25,6 +25,7 @@ def deeds():
     said = SAME.search(told.get(n, ""))
     made.append(deed(wording(n), lambda n=n: palette_().begins(n), f"/{n}", SAME.sub("", about).rstrip(" ."), said[1] if said else HAS_KEY.get(n, ""), "Here" if n in mine else "More", stands_.get(n, ""), takes and (lambda n=n: palette_().goes(n)), not label))
   made.append(deed("Hide the sidebar" if me.beside else "Show the sidebar", lambda: press("ctrl+b"), about="Agents, accounts and context", key="ctrl+b", group="Here"))
+  made.append(deed("Write in your own editor", lambda: press("ctrl+g"), about="Opens your message in $EDITOR, and takes it back once you save and close", key="ctrl+g", group="Here"))
   taken = {one.key for one in made}
   made += [deed(what.capitalize(), lambda does=does: press(does), key=does, group="Here") for _, what, does in (one for one in show("offers") or [] if isinstance(one, tuple)) if does and does not in taken | {"esc", "ctrl+p"}]
   those = [agent for agent in living() if agent != view.agent]
