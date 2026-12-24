@@ -20,10 +20,10 @@ def runstop(s):
     place = next((home / "sessions").glob("*/main")).parent
     with socket.socket(socket.AF_UNIX) as link:
       os.chdir(place); link.connect("socket"); link.settimeout(30)
-      # What he asked for before is more than a link holds, so the word that it stopped is written late.
-      link.sendall(b'{"look": "big", "files": ["big"], "most": 8000000}\n{"key": "all", "stop": ""}\n')
+      # What he asked for before is more than a link holds. Once it has begun, the word that it stopped comes behind it, so late.
+      link.sendall(b'{"look": "big", "files": ["big"], "most": 8000000}\n'); got = link.recv(1)
+      link.sendall(b'{"key": "all", "stop": ""}\n')
       s.until("the stop", 60, lambda: rows("stop")); time.sleep(0.3)
-      got = b""
       while b'"all"' not in got[-9000:] and (part := link.recv(1 << 20)): got += part
     law(b'"kept":"all"' in got[-9000:].replace(b" ", b""), "who stopped the run reads last", got[-300:], "after", len(got), "bytes")
     law(run.wait(60) == 1, "the run that was stopped ends with", run.returncode)
