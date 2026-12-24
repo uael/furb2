@@ -919,11 +919,8 @@ impl Window<'_> {
       "hands" => self.hands = match tree(one)?.text() { "wait" => Hands::Wait, "full" => Hands::Full, _ => Hands::Free },
       "open" if acting => self.opens(tree(one)?.text())?,
       "session" if acting && !self.here.trial && self.here.far.is_none() => self.goes = Goes::To(tree(one)?.text().to_owned()),
-      "anew" if acting && !self.here.trial => {
-        // What this window remembers can be why he asks, so the next one reads the session itself.
-        self.memory.drops(now());
-        (self.link.heard, self.goes) = (None, Goes::Over);
-      }
+      // What this window remembers can be why he asks, so the next one reads the session itself.
+      "anew" if acting && !self.here.trial => { self.memory.drops(now()); (self.link.heard, self.goes) = (None, Goes::Over); }
       "editor" if acting && !self.here.trial => self.edits(tree(one)?.text())?,
       // no text of a widget can say more to the terminal than these
       kind @ ("copy" | "title") => self.term.write(text!(arena, "\x1b]{}{}\x07", if kind == "copy" { "52;c;" } else { "2;" }, plain(tree(one)?.text())))?,
