@@ -1,13 +1,14 @@
-"""lines.py: how many lines of Rust ship, for the wall that only the owner moves. size.py tells it for a tree, and land.py refuses what adds to them above WALL."""
+"""lines.py: how many lines of Rust and of Python ship outside of the kits, for the walls that only the owner moves. size.py tells them for a tree, and land.py refuses what adds to them above WALLS."""
 # /// script
 # requires-python = ">=3.9"
 # [tool.furb]  # no check: size.py plants the texts that judge this count
 # ///
 import pathlib, re
 
-RUST, WIDE = 12_000, 140
-HELD = 16_734  # what main may hold until it is below RUST. Who lands a cut lowers it to the count of that moment, and until he does, the cut is room for others. land.py refuses one that raises it
-WALL = max(RUST, HELD)
+WIDE = 140
+ALLOWED = {"Rust": 12_000, "Python": 8_000}  # the owner alone moves these, 20,000 for both. Each has its own, so what goes from one language into the other is no cut
+HELD = {"Rust": 16_734, "Python": 8_500}  # what main may hold until it is below those. Who lands a cut lowers it to the count of that moment, and until he does, the cut is room for others. land.py refuses one that raises it
+WALLS = {kind: max(most, HELD[kind]) for kind, most in ALLOWED.items()}
 DOC = re.compile(r"//(!|/(?!/))")  # rustc takes four slashes for a plain comment
 
 def split(name, text):
@@ -21,3 +22,14 @@ def split(name, text):
     counts[1 if whole or until is not None else 2 if DOC.match(bare) else 0] += 1 + (len(line) > WIDE)
     if bare and indent == until and bare[0] != "#" and bare[-1] in ";,}": until = None
   return counts
+
+def ships(name, text):
+  """The lines of a file that ship, by their language. Of Python all in crates/ but tests: a kit is no part of the core, and checks and tools stand in xtask."""
+  if name.endswith(".rs"): return {"Rust": split(name, text)[0]}
+  if name.endswith(".py") and name.startswith("crates/") and "/tests/" not in name: return {"Python": sum(1 + (len(line) > WIDE) for line in text.splitlines())}
+  return {}
+
+def total(files):
+  """What all these files hold of each language."""
+  found = [ships(name, text) for name, text in files.items()]
+  return {kind: sum(one.get(kind, 0) for one in found) for kind in ALLOWED}

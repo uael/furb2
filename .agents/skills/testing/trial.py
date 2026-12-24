@@ -29,7 +29,7 @@ It finds by itself which furb the command plays: the newest that landed, or one 
 A copy is a folder try<n> of its own that the next call takes again, so a build after an edit takes seconds. Each call makes it anew from main and your files as they stand then: no work lives in it, and one that rests for hours goes.
 It gives the exit code of the command, and 124 when that did not end in 60 s: then it is stopped with all that it started, and a program in Python says where it stood. Split it, or name fewer cases.
 One that builds by cargo itself has 300 s more. Only a check whose head says `when = "asked"` has no bound, as one that asks a real model. What a command leaves at work in the copy ends with it."""
-import argparse, concurrent.futures, contextlib, fcntl, hashlib, itertools, os, pathlib, re, shlex, shutil, subprocess, sys, tempfile, time
+import argparse, concurrent.futures, contextlib, faulthandler, fcntl, hashlib, itertools, os, pathlib, re, shlex, shutil, subprocess, sys, tempfile, time
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "xtask/check"))
 import after, parts
@@ -121,7 +121,11 @@ def copy(words=(), without=(), plants=(), over=None, at=None):
       git("checkout", "-q", "-f", "--detach", at, at=to)
       git("clean", "-ffdqx", "-e", "/target", at=to)
     else:
+      kept = home / f"{to.name}.kept"
+      if (to / "target").exists() and not kept.exists(): (to / "target").rename(kept)
+      shutil.rmtree(to, ignore_errors=True)  # what is left of a copy that git no longer knows
       with alone(home): git("worktree", "prune"); git("worktree", "add", "-q", "-f", "--detach", to, at)
+      if kept.exists(): kept.rename(to / "target")
     for file, old, new in plants:
       text = (to / file).read_text()
       if text.count(old) != 1: sys.exit(f"{file} holds {old[:80]!r} {text.count(old)} times, and a plant needs one")
@@ -229,6 +233,7 @@ def since(when, paths, command):
   return any(code for code, _ in told)
 
 def main():
+  faulthandler.cancel_dump_traceback_later()  # the command that it plays has the minute, and a build before it a bound of its own
   if "--" not in sys.argv or not sys.argv[sys.argv.index("--") + 1:]: sys.exit(__doc__)
   cut = sys.argv.index("--")
   ask = argparse.ArgumentParser(usage=__doc__)

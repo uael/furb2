@@ -506,7 +506,9 @@ held = [
   { law = "A program that landed reads the texts of its own commit, whatever stands open in a tree.", case = "xtask/check/placed.py the texts come from the folder in which others write" },
   { law = "A landing takes no build away whose texts an open session reads.", case = "xtask/check/placed.py the texts that a session reads are taken away" },
   { law = "Others get a build only once its daemon, its window and an answer came, and the landing names the owner of one that fails.", case = "xtask/check/placed.py a build that does not live is given to all" },
-  { law = "What breaks on main is told with what changed since it held, so its owner repairs it at once.", at = "xtask/check/land.py", line = 'held = ROOT / f".git/xtask/{name}.main"' },
+  { law = "What breaks on main is told with what changed since it held, so its owner repairs it at once.", case = "xtask/check/bypath.py a fault does not say since when it stands" },
+  { law = "A landing that stands still ends by itself after five minutes, says where it stood, and the next one goes on.", case = "xtask/check/placed.py one that hangs holds the line" },
+  { law = "The length of the line never decides when main moves.", case = "xtask/check/placed.py a line is looked at whole, however long" },
   { law = "Two landings at once never put on main what failed.", at = "xtask/check/land.py", line = 'fcntl.flock(lock, fcntl.LOCK_EX)' },
   { law = "What runs only on Linux is built and checked there each day, and no work waits for it.", at = ".github/workflows", line = "- run: cargo xtask check" },
 ]
@@ -519,7 +521,7 @@ name = "false-red"
 cause = "A check fails by load, by its clock or by the machine of a person, so nobody believes it when it is right."
 once = "None of 31 whole checks of a day ended green. A flake that a retry hid."
 held = [
-  { law = "A check that failed is played once more by itself, and both results are told.", at = "xtask/check/land.py", line = 'if verdict == "fails" and not ran("cargo", "xtask", "check", name, at=AFTER)[0]' },
+  { law = "A check that failed is played once more by itself, and both results are told.", case = "xtask/check/bypath.py a fault is told at its first play" },
 ]
 gap = [
   { law = "40 runs at rest and under load give one verdict.", see = "the criterion one-check", where = "xtask/check/accept.py" },

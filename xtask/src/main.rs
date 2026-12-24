@@ -85,12 +85,9 @@ struct Check {
   /// What each commit runs
   #[arg(long, group = "which", num_args = 0, default_missing_value = "--quick")]
   quick: Option<String>,
-  /// All, with those that play on main after a landing
-  #[arg(long, group = "which", num_args = 0, default_missing_value = "--all")]
-  all: Option<String>,
-  /// Those that play on main after a landing alone
-  #[arg(long, group = "which", num_args = 0, default_missing_value = "--long")]
-  long: Option<String>,
+  /// A round of a minute on main: of all that has no verdict on these files, what was played longest ago
+  #[arg(long, group = "which", num_args = 0, default_missing_value = "--next")]
+  next: Option<String>,
   /// List each check, when it runs and what it reads
   #[arg(long, group = "which", num_args = 0, default_missing_value = "--list")]
   list: Option<String>,
@@ -102,14 +99,11 @@ struct Land {
   #[arg(long, value_name = "FOLDER", requires = "what")]
   over: Option<String>,
   /// With a title, these paths as they stand in the main folder, and nothing else that is open there. Else branches
-  #[arg(value_name = "'TITLE' PATH..|BRANCH", required_unless_present_any = ["after", "look"], conflicts_with_all = ["after", "long"])]
+  #[arg(value_name = "'TITLE' PATH..|BRANCH", required_unless_present_any = ["after", "look"], conflicts_with = "after")]
   what: Vec<String>,
-  /// Play the checks of a change on main, and say what broke since each last held
+  /// Play a round of the checks on main, and say what broke since each last held
   #[arg(long, num_args = 0, default_missing_value = "--after", conflicts_with = "look")]
   after: Option<String>,
-  /// Play the long checks in place of those of a change
-  #[arg(long, num_args = 0, default_missing_value = "--long", requires = "after")]
-  long: Option<String>,
   /// Say which branches wait, or how these stand, and where they conflict. It moves nothing
   #[arg(long, num_args = 0, default_missing_value = "--look")]
   look: Option<String>,
@@ -148,9 +142,9 @@ impl Repo {
     Ok(self.python(file, words).status().context("uv")?.success())
   }
 
-  /// Goes on as such a program, so the exit code is its own.
+  /// Goes on as such a program, so the exit code is its own. One that takes over a minute says where it stands and ends.
   fn becomes(&self, file: &str, words: impl IntoIterator<Item = String>) -> Result<bool> {
-    bail!("uv: {}", self.python(file, words).exec())
+    bail!("uv: {}", self.python(file, words).env("FURB_MOST", "60").env("PYTHONPATH", self.root.join("xtask/check/stacks")).exec())
   }
 
   /// Runs cargo on this tree behind all that a person does, and says whether it held.
@@ -162,22 +156,22 @@ impl Repo {
   /// Does a task, and says whether all held.
   fn does(&self, task: Task) -> Result<bool> {
     match task {
-      Task::Check(Check { names, quick, all, long, list }) => self.script("xtask/check/all.py", [quick, all, long, list].into_iter().flatten().chain(names)),
+      Task::Check(Check { names, quick, next, list }) => self.script("xtask/check/all.py", [quick, next, list].into_iter().flatten().chain(names)),
       Task::Lint { fix } => {
         if fix {
           self.cargo(&["clippy", "-q", "--target-dir", "target/lint", "--fix", "--allow-dirty", "--allow-staged", "--workspace", "--all-targets"])?;
         }
         self.script("xtask/check/all.py", ["lint".to_owned()])
       }
-      Task::Land(Land { what, after, long, look, over }) => {
+      Task::Land(Land { what, after, look, over }) => {
         let over = over.into_iter().flat_map(|folder| ["--over".to_owned(), folder]);
-        self.script("xtask/check/land.py", [after, long, look].into_iter().flatten().chain(what).chain(over))
+        self.script("xtask/check/land.py", [after, look].into_iter().flatten().chain(what).chain(over))
       }
       Task::Try { .. } => {
         let words = env::args().skip_while(|word| word != "try").skip(1); // clap takes a first `--` away
         self.becomes(".agents/skills/testing/trial.py", words)
       }
-      Task::Compare(Words { words }) => self.becomes("xtask/bench/bench.py", words),
+      Task::Compare(Words { words }) => self.script("xtask/bench/bench.py", words),
       Task::Kit(Words { words }) => self.becomes("xtask/check/kit.py", words),
       Task::Stories(Words { words }) => self.becomes("xtask/check/stories.py", words),
       Task::Eye(Words { words }) => self.becomes("xtask/check/eye.py", words),

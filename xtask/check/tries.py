@@ -86,6 +86,8 @@ def ends(room):
   at = room.tries("mine", "--", "pwd")[1]
   pathlib.Path(room.git("-C", at, "rev-parse", "--path-format=absolute", "--git-path", "index.lock").strip()).write_text("")
   if (got := room.tries("mine", "--", "cat", "mine"))[:2] != (0, "two"): return f"a run that was killed stops the next: {got}"
+  left = pathlib.Path(at); (left / ".git").unlink(); (left / "target").mkdir(exist_ok=True); (left / "target/x").write_text("built")
+  if (got := room.tries("mine", "--", "cat", "mine", "target/x"))[:2] != (0, "twobuilt"): return f"what is left of a copy that git lost stops the next, or its build is gone: {got}"
   if (got := room.tries("mine", "--", "sh", "-c", "exit 0", "--and", "sh", "-c", "echo no; exit 4"))[0] != 4 or "== exit 4: sh -c echo no; exit 4\nno" not in got[1]: return f"the exit code of one of several: {got}"
   if (got := room.tries("mine", "--", "cargo", "--version", "--and", "sh", "-c", 'test -n "$FURB"'))[0]: return f"beside cargo another command does not know which furb it plays: {got}"
   said = {line: room.tries("mine", "--", "env", "A=1", "sh", "-c", line)[1].splitlines()[-1:] for line in (
@@ -143,6 +145,7 @@ PLANTS = [  # what is broken in the program, the law that sees it, and the part 
   ("what a run left is there for the next", files, 'git("clean", "-ffdqx", "-e", "/target", at=to)', "pass"),
   ("two at once share a folder", pair, "fcntl.LOCK_EX | fcntl.LOCK_NB)\n    except BlockingIOError: file.close(); continue", "fcntl.LOCK_SH)\n    except BlockingIOError: file.close(); continue"),
   ("a run that was killed", ends, 'at=to).strip()).unlink(missing_ok=True)', "at=to).strip())"),
+  ("what is left of a copy", ends, "shutil.rmtree(to, ignore_errors=True)  # what is left", "pass  # what is left"),
   ("a line of cargo alone", ends, 'begun <= {"cargo", *READS}', "True"),
   ("a line of cargo alone", ends, 'return "cargo" in begun', "return False"),
   ("the exit code", ends, "return max(codes, key=abs)", "return 0"),

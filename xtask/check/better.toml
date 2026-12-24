@@ -200,7 +200,7 @@ about = "Kinds of mistake of furb-land with a law that no check shows"
 unit = "kinds of 28"
 better = "less"
 old = { value = 28, at = 2026-12-23, revision = "815078e8f", by = "each entry of xtask/check/lessons.toml happened there" }
-new = "uv run -q --no-project -p 3.14 python -B xtask/check/lessons.py --whole mistake | grep -oE '^(gap of )?[a-z-]+, lane' | sed 's/^gap of //' | sort -u | wc -l"
+new = "uv run -q --no-project -p 3.14 python -B xtask/check/lessons.py --whole mistake | grep -oE 'still open, [a-z-]+' | sort -u | wc -l"
 find = '(\d+)'
 owner = "dx"
 
@@ -209,7 +209,7 @@ about = "Good parts of furb-land with a law that no check shows"
 unit = "parts of 12"
 better = "less"
 old = { value = 0, at = 2026-12-23, revision = "815078e8f", by = "each part comes from there" }
-new = "uv run -q --no-project -p 3.14 python -B xtask/check/lessons.py --whole good | grep -oE '^(gap of )?[a-z-]+, lane' | sed 's/^gap of //' | sort -u | wc -l"
+new = "uv run -q --no-project -p 3.14 python -B xtask/check/lessons.py --whole good | grep -oE 'still open, [a-z-]+' | sort -u | wc -l"
 find = '(\d+)'
 owner = "dx"
 

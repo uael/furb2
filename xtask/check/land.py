@@ -1,9 +1,9 @@
-"""land.py 'TITLE' PATH... | 'TITLE' --over FOLDER | BRANCH... | --after [--long] | --look [BRANCH...]: the one way into main. With a title it commits these paths of the main folder as they stand at this moment and lands them, and nothing else that is open there: so all who write share that folder. Of `src/a.rs:12-20` it takes only the open changes at these lines, while another has open lines there. With --over it lands the files of a folder of yours, each at its path: merged into main of now by three ways, and the open lines of others in those files stay. It merges the branches in a tree of its own, builds them there and moves main. The oldest that waits takes along all that wait behind it, with one build. A landing waits for no check but the look at its names beside the build, which refuses a name or a call that is wrong and was right on main, and names each open branch that it put in conflict.
+"""land.py 'TITLE' PATH... | 'TITLE' --over FOLDER | BRANCH... | --after | --look [BRANCH...]: the one way into main. With a title it commits these paths of the main folder as they stand at this moment and lands them, and nothing else that is open there: so all who write share that folder. Of `src/a.rs:12-20` it takes only the open changes at these lines, while another has open lines there. With --over it lands the files of a folder of yours, each at its path: merged into main of now by three ways, and the open lines of others in those files stay. It merges the branches in a tree of its own, builds them there and moves main. The oldest that waits takes along all that wait behind it, with one build. A landing waits for no check but the look at its names beside the build, which refuses a name or a call that is wrong and was right on main, and names each open branch that it put in conflict.
 
 The program that it built is then target/ready/furb of the main folder: the newest that lives, and whole at each moment. A conflict or a build that fails moves nothing, and says where. When its daemon, its window or
 an answer does not come (xtask/check/lives.py), an agent that lives here refuses its texts (`furb fits`), or its window is slower on the session of this folder than the one before (xtask/check/judged.py), main has moved and target/ready stays on the build of before: it says so with the fault and its owner, and exits 1.
 
---after plays the checks of a change on main of now, in a tree of its own, and with --long the others, so a short one never waits for a long one. One that fails runs once more by itself, which tells a fault from a check that a busy machine breaks, and is told with what
+--after plays a round of the checks on main of now, in a tree of its own, for a minute. One that fails is played once more by itself by the next call, which tells a fault from a check that a busy machine breaks, and is told with what
 changed since it last held on main: the owner of that repairs it. When all hold after the long ones, and xtask/check/ready.py with a real task on Sonnet too, the tag `ready` names that main.
 
 --look moves nothing. It says how far each branch that waits stands from main, and in which files it conflicts with main and with the others: three of them, or each one when you name branches."""
@@ -11,7 +11,7 @@ changed since it last held on main: the owner of that repairs it. When all hold 
 # requires-python = "==3.14.*"
 # [tool.furb]  # no check: a person or a program calls it
 # ///
-import ast, atexit, collections, fcntl, filecmp, hashlib, json, os, pathlib, re, subprocess, sys, tempfile, time
+import atexit, collections, faulthandler, fcntl, filecmp, hashlib, json, os, pathlib, re, subprocess, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
 import lines, parts
@@ -78,17 +78,6 @@ def taken(title, paths, draft=""):
   if tree == must("git", "rev-parse", f"{base}^{{tree}}", at=ROOT): sys.exit("nothing to land: main holds these paths as they stand")
   return must("git", "commit-tree", tree, "-p", base, "-m", title, at=ROOT)
 
-def slow(at):
-  """The checks that may take longer than the bound at a revision, each with its seconds, or None before there was one."""
-  code, text = ran("git", "show", f"{at}:xtask/check/all.py", at=ROOT)
-  found = {} if code else {row.targets[0].id: ast.literal_eval(row.value) for row in ast.parse(text).body if isinstance(row, ast.Assign) and getattr(row.targets[0], "id", "") in ("SLOW", "LONG")}
-  return {**dict.fromkeys(found.get("LONG", []), 7200), **found["SLOW"]} if found else None
-
-def joins(before, now):
-  """Each check that would get more time than before. The bound of xtask/check/all.py holds only as long as none can."""
-  old, new = slow(before), slow(now) or {}
-  return [] if old is None else [f"{name} {most} s" for name, most in new.items() if most > old.get(name, 0)]
-
 def takes_back(base, now):
   """Each commit of the last day whose lines this one takes out of a file while it puts back what stood there before: so does an edit that was written over an older text. In 250 landings that was so twice, once by mistake."""
   text = lambda at, name: {row.strip() for row in ran("git", "show", f"{at}:{name}", at=ROOT)[1].splitlines()}
@@ -108,13 +97,20 @@ def takes_back(base, now):
       if len(came) > 1 and came <= was and not came & new and went and went <= new: yield name, old
 
 def fattens(before, now):
-  """The lines of Rust that ship which these commits add to each file, when that is more than they take out and the tree then stands above the wall of lines.py. A cut that landed before is room for it. The wall alone was red after each landing, stopped none, and was passed by 5,000 lines in 17 hours before the owner saw it."""
-  def ships(commit, name): code, text = ran("git", "show", f"{commit}:{name}"); return 0 if code else lines.split(name, text)[0]
-  came = {name: ships(now, name) - ships(before, name) for name in must("git", "diff", "--name-only", "--no-renames", before, now, "--", "*.rs").splitlines()}
-  if sum(came.values()) <= 0: return None
-  whole = sum(lines.split(name, (TREE / name).read_text())[0] for name in must("git", "ls-files", "*.rs").splitlines())  # it stands on these commits, and 130 calls of git took 30 s on a busy machine
-  print(f"Rust that ships: {whole:,} lines, and main may hold {lines.WALL:,}, so {max(0, lines.WALL - whole):,} stand free")
-  return (whole, came) if whole > lines.WALL else None
+  """What to say when these commits add more lines that ship than they take out, of Rust or of the Python outside of the kits, and the tree then stands above the wall of lines.py. A cut that landed before is room for it. The wall alone was red after each landing, stopped none, and was passed by 5,000 lines in 17 hours before the owner saw it."""
+  def ships(commit, name): code, text = ran("git", "show", f"{commit}:{name}"); return {} if code else lines.ships(name, text)
+  counted, came = ("--", "*.rs", "crates/*.py"), {kind: {} for kind in lines.WALLS}
+  for name in must("git", "diff", "--name-only", "--no-renames", before, now, *counted).splitlines():
+    was, new = ships(before, name), ships(now, name)
+    for kind in {*was, *new}: came[kind][name] = new.get(kind, 0) - was.get(kind, 0)
+  more = {kind: sum(files.values()) for kind, files in came.items() if sum(files.values()) > 0}
+  if not more: return ""
+  whole = lines.total({name: (TREE / name).read_text() for name in must("git", "ls-files", *counted).splitlines()})  # it stands on these commits, and 130 calls of git took 30 s on a busy machine
+  for kind, n in more.items():
+    wall, free = lines.WALLS[kind], lines.WALLS[kind] - whole[kind]
+    print(f"{kind} that ships: {whole[kind]:,} lines, and main may hold {wall:,}, so {max(0, free):,} stand free")
+    if free < 0: return f"nothing moved: this adds {n} lines of {kind} that ship, and then main holds {whole[kind]:,}, where it may hold {wall:,} now and the owner allows {lines.ALLOWED[kind]:,}. {max(0, free + n):,} stood free. Find the simpler idea that needs fewer, or wait for a cut that lands: {', '.join(f'{name} {n:+}' for name, n in sorted(came[kind].items(), key=lambda one: -one[1]) if n)}"
+  return ""
 
 def torn(base, now):
   """Each file into which this one brings the marks of a conflict that nobody settled."""
@@ -141,6 +137,40 @@ def laid(names, puts=False):
     new = ROOT / name; new.parent.mkdir(parents=True, exist_ok=True)
     new = new.with_name(f".{new.name}.new"); new.write_bytes(text); new.chmod((TREE / name).stat().st_mode); new.replace(ROOT / name)
 
+HOLD, ALONG, REST = 300, 30, 240  # seconds that a landing may hold the line until main moves, those of them for a look at who waits behind it, and what is left to do after main moved
+UNTIL = []
+STEPS = [("", time.monotonic())]  # each step of this landing by the moment at which it ended
+
+def step(name): STEPS.append((name, time.monotonic()))
+
+def took():
+  """Says what each step of a landing took and keeps it in .git/took, so the slowest one is known and not guessed."""
+  each = [(name, round(at - before, 1)) for (_, before), (name, at) in zip(STEPS, STEPS[1:])]
+  print("It took " + ", ".join(f"{name} {seconds:.0f} s" for name, seconds in each), flush=True)
+  with open(ROOT / ".git/took", "a") as note: note.write(json.dumps([round(time.time()), round(os.getloadavg()[0]), each]) + "\n")
+
+def holds(seconds):
+  """Lets this landing hold the line for so many seconds from now. Past them it ends with all that it began, and the next one goes on: 28 once stood for 37 minutes behind a look that had no bound."""
+  begins = not UNTIL
+  UNTIL[:] = [time.monotonic() + seconds, seconds]
+  if begins: threading.Thread(target=ends, daemon=True).start()
+
+def ends():
+  while time.monotonic() < UNTIL[0]: time.sleep(0.2)
+  with open(ROOT / ".git/held", "a+") as note:  # whoever owns the tools finds here where each one stood
+    began = note.tell()
+    print(f"{time.strftime('%F %T')} this landing held the line for {UNTIL[1]} s, so it ended and the next one goes on. What it built stays, so land again. It stood at:", file=note, flush=True)
+    faulthandler.dump_traceback(note)
+    note.seek(began); print(note.read(), flush=True)
+  try: rows = [[*map(int, row.split())] for row in subprocess.run(["ps", "-axo", "pid=,ppid="], capture_output=True, text=True, timeout=20).stdout.splitlines()]
+  except subprocess.TimeoutExpired: rows = []
+  mine = [os.getpid()]
+  for parent in mine: mine += [pid for pid, of in rows if of == parent]
+  for pid in mine[1:]:
+    try: os.kill(pid, 15)  # git takes its lock away at this one
+    except ProcessLookupError: pass
+  os._exit(1)
+
 def waiting():
   """The landings of a commit of taken() that wait, the oldest first: each has a file that names its commit, and its number lives."""
   found = []
@@ -162,7 +192,7 @@ def first(own, draft, lock):
       except BlockingIOError: pass
     time.sleep(0.2)
   code, said = json.loads(done.read_text())
-  print(said); sys.exit(code)
+  step("went along"); print(said); sys.exit(code)
 
 def added(own, draft, again=False):
   """Puts a commit of taken() on the tree of the landings and gives its files. A SystemExit says why it cannot land, and then the tree stands as before. again: it was judged already, on a main that text alone has moved since."""
@@ -180,10 +210,9 @@ def added(own, draft, again=False):
 def sound(before):
   """Refuses what stands on the tree of the landings since that commit when no build would tell its fault."""
   now = must("git", "rev-parse", "HEAD")
-  if more := joins(before, now): sys.exit(f"nothing moved: SLOW and LONG of xtask/check/all.py only get shorter, and this gives more time to {', '.join(more)}. A check has 30 s: make it do less, wait for nothing, or play its cases side by side")
-  held = [int(found[1]) if (found := re.search(r"(?m)^HELD = ([\d_]+)", ran("git", "show", f"{commit}:xtask/check/lines.py")[1])) else None for commit in (before, now)]
-  if None not in held and held[1] > held[0]: sys.exit(f"nothing moved: HELD of xtask/check/lines.py only falls, and this raises it from {held[0]:,} to {held[1]:,}")
-  if fat := fattens(before, now): sys.exit(f"nothing moved: this adds {sum(fat[1].values())} lines of Rust that ship, and then main holds {fat[0]:,}, where it may hold {lines.WALL:,} now and the owner allows {lines.RUST:,}. {max(0, lines.WALL - fat[0] + sum(fat[1].values())):,} stood free. Take out as many as are too much, or wait for a cut that lands: {', '.join(f'{name} {n:+}' for name, n in sorted(fat[1].items(), key=lambda one: -one[1]) if n)}")
+  held = [re.findall(r"(?m)^HELD = (\{.*?\})", ran("git", "show", f"{commit}:xtask/check/lines.py")[1]) for commit in (before, now)]
+  if all(held) and (rises := [kind for kind, n in json.loads(held[1][0].replace("_", "")).items() if n > json.loads(held[0][0].replace("_", "")).get(kind, n)]): sys.exit(f"nothing moved: HELD of xtask/check/lines.py only falls, and this raises it for {' and '.join(rises)}")
+  if fat := fattens(before, now): sys.exit(fat)
   if marks := torn(before, now): sys.exit(f"nothing moved: the marks of a conflict that nobody settled stand in {', '.join(marks)}")
   said = must("git", "log", "--format=%B", f"{before}..HEAD")
   if gone := [f"{name} ({old} {must('git', 'log', '-1', '--format=%s', old)})" for name, old in takes_back(before, now) if old not in said]: sys.exit(f"nothing moved: this takes out all that a commit of the last day brought into a file, and puts back what stood there before it, as a file does that was written over an older text: {', '.join(gone)}. See `git diff main -- FILE` and bring its lines in again. When you mean to take it back, name that commit in your title")
@@ -226,19 +255,22 @@ def built():
 def land(branches, own="", draft=""):
   """Bring branches into main, or one commit of taken() with those that wait behind it: one build, one trial and one push serve all of them. Ten had stood in a line for up to 14 minutes."""
   lock = open(ROOT / f".git/{LANE}.lock", "w")  # until this program ends: what one landing built is what it moves main to
+  step("commit"); atexit.register(took)
   if own: me = first(own, draft, lock)
   else: fcntl.flock(lock, fcntl.LOCK_EX)
+  holds(HOLD); step("line")
   gone = [branch for branch in branches if ran("git", "rev-parse", "-q", "--verify", f"refs/heads/{branch}", at=ROOT)[0]]
   for branch in gone: print(f"{branch} is no branch here, or no more, so nothing of it lands")
   if not (branches := [branch for branch in branches if branch not in gone]) and not own: sys.exit("nothing moved")
   tree(TREE); base = must("git", "rev-parse", "HEAD")
-  if LANE == "land": (mark := ROOT / ".git/land.moves").write_text(str(os.getpid())); atexit.register(mark.unlink, True)
   went = []  # each landing that goes along: its file in the line, whether it is a draft, its files and its commit
   if own:
     went, alone = [(me, bool(draft), added(own, draft), own)], must("git", "rev-parse", "HEAD")
     if must("git", "rev-parse", "main^{tree}") == must("git", "rev-parse", "HEAD^{tree}"): return print("main holds it already")
+    looks = time.monotonic()
     for one, commit, over in waiting():
       if one == me: continue
+      if time.monotonic() - looks > ALONG: break  # so the length of the line never decides when main moves
       try: went.append((one, over, added(commit, over), commit))
       except SystemExit: pass  # it hears why in its own turn
   for branch in branches:
@@ -251,9 +283,10 @@ def land(branches, own="", draft=""):
     open_ = differ("diff", "--name-only", "--no-renames", "HEAD") | differ("ls-files", "-o", "--exclude-standard")
     if meets := differ("diff", "--name-only", "--no-renames", "main", must("git", "rev-parse", "HEAD")) & open_: sys.exit(f"nothing moved: these files of the main folder hold edits that did not land yet. Land them first, or ask who writes there: {' '.join(sorted(meets))}")
     sound("main")
-  wrong = built()
+  step("looks"); wrong = built()
   while wrong and len(went) > 1:  # the fault may be of one behind it, who hears it in his own turn: of those whose files it names, else of the later half
     out = [row for row in went[1:] if any(name in wrong for name in row[2])] or went[-(len(went) // 2):]
+    if time.monotonic() > UNTIL[0] - HOLD / 2: out = went[1:]
     stay = [row for row in went[1:] if row not in out]
     del went[1:]; must("git", "checkout", "-q", "-f", "--detach", alone)
     for one, over, _, commit in stay:
@@ -261,18 +294,14 @@ def land(branches, own="", draft=""):
       except SystemExit: pass  # it stood on one that is out
     wrong = built()
   if wrong: sys.exit(wrong)
+  step("build")
   ready, told, text = ROOT / "target/ready", [], LANE == "text"
   def tell(text): told.append(text); print(text, flush=True)
   def place(): return placed(ready / "furb" if text else TREE / "target/release/furb", ready.with_name("builds"))
   looks = None if text else looked(place(), ready)
   fault = "" if text else looks(tell)  # before main moves, since it takes a minute on a busy machine and nobody else can move it meanwhile
-  older = open(ROOT / ".git/land.lock", "a")
-  while text:  # a landing from before 24 December, 14:00 cannot go on from a main that moved beside it, and leaves no mark: none of them waits any more by the evening, and then this loop goes
-    try: fcntl.flock(older, fcntl.LOCK_EX | fcntl.LOCK_NB); break
-    except BlockingIOError: pass
-    if (ROOT / ".git/land.moves").exists(): break
-    time.sleep(0.2)
-  moves = open(ROOT / ".git/main.lock", "w"); fcntl.flock(moves, fcntl.LOCK_EX)  # main and target/ready move under it alone, so a build of minutes holds up no text
+  holds(REST); step("trial")
+  moves = open(ROOT / ".git/main.lock", "w"); fcntl.flock(moves, fcntl.LOCK_EX); step("wait for main")  # main and target/ready move under it alone, so a build of minutes holds up no text
   if must("git", "rev-parse", "main") != base:  # text landed beside this build, which read none of it
     if branches and ran("git", "merge", "-q", "--no-edit", "main")[0]: ran("git", "merge", "--abort"); sys.exit("nothing moved: main changed the same lines while this was built. Merge main into the branch first")
     if own:
@@ -295,6 +324,7 @@ def land(branches, own="", draft=""):
   if not fault and not behind: stand(at, ready)
   moves.close()  # who uses furb has it now
   tell(f"main is {must('git', 'log', '-1', '--format=%h %s', at=ROOT)}")
+  step("main moves")
   if len(went) > 1: tell("landed together:\n" + must("git", "log", "--reverse", "--format=  %h %s", f"{before}..main", at=ROOT))
   if behind: tell(f"target/ready stays on {last.name}, whose program is not that of this main: the next build takes these texts along")
   elif text and (fault := looks(tell)):
@@ -306,7 +336,7 @@ def land(branches, own="", draft=""):
   if code: tell(f"the push did not go, and the next landing brings it: {out.strip()}")
   for one, *_ in went[1:]: one.with_suffix(".tell").write_text(json.dumps([int(bool(code or fault)), "\n".join(told)])); one.with_suffix(".tell").rename(one.with_suffix(".done")); one.unlink(missing_ok=True)
   lock.close()
-  struck(before)
+  struck(before); step("end")
   if code or fault: sys.exit(1)
 
 def looked(at, ready):
@@ -409,36 +439,35 @@ def struck(before):
     if any(name in behind[other] and (other not in behind[name] or m < n) for m, other in enumerate(hit)): continue  # told with the one that it holds
     print(f"{name} conflicts with main since this landing, in {len(files[name])} files: {' '.join(files[name][:8])}{' ...' * (len(files[name]) > 8)}" + f"\n  behind it: {' '.join(behind[name])}" * bool(behind[name]))
 
-def after(long):
-  """Play the checks on main, and say of each fault since when it stands."""
-  AFTER = TMP / ("furb-v2-after" if long else "furb-v2-short")
+def after():
+  """Play a round of the checks on main, or alone one that failed in a round before, and say of each fault that came twice since when it stands."""
+  AFTER, state, faults = TMP / "furb-v2-after", ROOT / ".git/xtask", 0
   lock = open(AFTER.with_suffix(".lock"), "w")
   try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)  # until this program ends: a second run would put another main under the checks of the first
   except BlockingIOError: sys.exit(f"these checks play on main already, in {AFTER}, and its target/xtask/*.log tell how far they are")
-  tree(AFTER)
-  now, faults = must("git", "rev-parse", "HEAD", at=AFTER), 0
+  tree(AFTER); state.mkdir(exist_ok=True)
+  now, doubts = must("git", "rev-parse", "HEAD", at=AFTER), sorted(state.glob("*.doubt"), key=lambda at: at.stat().st_mtime)
   print("on", must("git", "log", "-1", "--format=%h %s", at=AFTER), flush=True)
-  if not long: print(trees(), flush=True)
-  out = ran("cargo", "xtask", "check", *["--long"] * long, at=AFTER)[1]
+  if not doubts: print(trees(), flush=True)
+  out = ran("cargo", "xtask", "check", doubts[0].stem if doubts else "--next", at=AFTER)[1]
   print(out.rstrip(), flush=True)
-  verdicts = dict(re.findall(r"(?m)^(\w+): (holds|fails)", out)) | dict.fromkeys(" ".join(re.findall(r"(?m)^held before on the same files: (.*)", out)).split(), "holds")
-  if not verdicts: sys.exit("no check ran")
-  for name, verdict in verdicts.items():
-    held = ROOT / f".git/xtask/{name}.main"  # the last main on which it held
-    if verdict == "fails" and not ran("cargo", "xtask", "check", name, at=AFTER)[0]: print(f"{name}, once more by itself: holds, so chance or a busy machine broke it: a race of furb, or a bound of the check that is too close")
-    elif verdict == "fails":
+  if doubts: doubts[0].unlink()
+  verdicts = re.findall(r"(?m)^([\w-]+): (holds|fails)(, stopped)?", out) + [(name, "holds", "") for name in " ".join(re.findall(r"(?m)^held before on the same files: (.*)", out)).split()]
+  if not verdicts and "the round ended" not in out and "failed before on the same files" not in out: sys.exit("no check ran")
+  for name, verdict, stopped in verdicts:
+    last = state / f"{name}.main"  # the last main on which it held
+    if verdict == "holds":
+      last.write_text(now)
+      if doubts: print(f"{name}, once more by itself: holds, so chance or a busy machine broke it: a race of furb, or a bound of the check that is too close")
+    elif not doubts:
+      if not stopped: (state / f"{name}.doubt").touch()  # one that was stopped says nothing of the files, and the round names it
+    else:
       faults += 1
-      since = held.read_text() if held.exists() else ""
+      since = last.read_text() if last.exists() else ""
       changed = sorted({"/".join(path.split("/")[:2]) for path in must("git", "diff", "--name-only", since, now, at=AFTER).split()}) if since else []
-      print(f"{name}, once more by itself: fails again. {f'Since {since[:8]}, where it held, these changed: ' + ' '.join(changed) if since else 'It never held on main'}", flush=True)
-      continue
-    held.write_text(now)
+      print(f"{name}, once more by itself: {'was stopped' if stopped else 'fails again'}. {f'Since {since[:8]}, where it held, these changed: ' + ' '.join(changed) if since else 'It never held on main'}", flush=True)
   if faults: sys.exit(f"{faults} checks do not hold")
-  if not long: return print("the checks of a change hold")
-  if ran("cargo", "xtask", "check", at=AFTER)[0] or ran("uv", "run", "-q", "--no-project", "xtask/check/ready.py", at=AFTER)[0]: sys.exit("the tag ready stays: a check or the real task does not hold")
-  must("git", "tag", "-f", "ready", now, at=ROOT)
-  must("git", "push", "-q", "-f", "origin", "refs/tags/ready", at=ROOT)
-  print("all hold, and the tag ready names this main")
+  print("no fault came twice")
 
 def main():
   words = sys.argv[1:]
@@ -450,7 +479,7 @@ def main():
     home = re.search(r"(?m)^worktree (.*)\nHEAD .*\nbranch refs/heads/main$", must("git", "worktree", "list", "--porcelain", at=ROOT))
     if not home: sys.exit("no working copy is on main, and a landing moves the one that is: git switch main in the main folder")
     os.execv(sys.executable, [sys.executable, "-B", f"{home[1]}/xtask/check/land.py", *words])
-  if words[:1] == ["--after"] and words[1:] in ([], ["--long"]): return after(bool(words[1:]))
+  if words == ["--after"]: return after()
   if not names or names != words[:at] + words[at + 2:] or (" " in names[0]) != bool(names[1:] or draft) and (draft or " " in names[0]): sys.exit(__doc__)
   if " " not in names[0]: return land(names)
   own = taken(names[0], names[1:], draft)

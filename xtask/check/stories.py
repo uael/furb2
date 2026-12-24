@@ -22,7 +22,7 @@ A run is `CHECK`, `CHECK:CASE,CASE` as `cargo xtask check` takes them, or the na
 # ///
 import os, sys
 if sys.version_info < (3, 14): os.execvp("uv", ["uv", "run", "-q", "--no-project", "-p", "3.14", "python", "-B", __file__, *sys.argv[1:]])
-import collections, concurrent.futures, json, pathlib, re, shutil, subprocess, tempfile, threading, time, tomllib
+import collections, concurrent.futures, faulthandler, json, pathlib, re, shutil, subprocess, tempfile, threading, time, tomllib
 import accept
 import all as checks
 
@@ -243,7 +243,7 @@ def judge():
 
 def main(words):
   if words == ["--judge"]: return judge()
-  if words[:1] == ["--watch"]: return watch(int(words[1]) if words[1:] else 300) and 0
+  if words[:1] == ["--watch"]: faulthandler.cancel_dump_traceback_later(); return watch(int(words[1]) if words[1:] else 300) and 0
   stories = read(LIST.read_text())
   paid, names = "--paid" in words, [word for word in words if word[:2] != "--"]
   if "--open" in words:

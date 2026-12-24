@@ -1,4 +1,4 @@
-"""all.py [NAME[:CASE,..].. | --quick | --all | --long | --list] | --bench [NAME..]: what proves a change, as `cargo xtask check` and `cargo xtask bench` call it. It runs only what the change touches, all at once, and tells only faults.
+"""all.py [NAME[:CASE,..].. | --quick | --next | --list | --known NAME|FILE..] | --bench [NAME..]: what proves a change, as `cargo xtask check` and `cargo xtask bench` call it. It runs only what the change touches, all at once, and tells only faults.
 
 A check is a file that says in its own head what it needs, in the form that `uv run` reads too (PEP 723). So a new check is one new file, no list names it, and a person runs it
 alone by `uv run xtask/check/size.py`. Each table under `tool.furb` is a check:
@@ -11,14 +11,17 @@ alone by `uv run xtask/check/size.py`. Each table under `tool.furb` is a check:
   # reads = ["crates/furb-agent/text", "kits"] # the places whose change calls for it, beside its own file and what that imports. With none it is all that stands here
   # builds = true            # it runs furb, which is built first, and it reads all that furb is made of. "tests": it runs tests of the workspace
   # args = ["80"]            # its words
+  # split = 4                # it plays as four checks, NAME-1 to NAME-4, each with its share of the cases: `share()` of xtask/check/kills.py gives that
   # ///
 
 A check that held is a proof for the files that it reads. The proof stands in the git folder, so no working copy runs it again on the same files. Nor is one that failed: what it said comes at once, and its
 name plays it again.
 
-This is the one way to test furb, and it must stay fast, since everyone waits for it at each step. A check has 30 s by the clock, on a busy machine too, and those of a change start all at once, so they take no
-longer together. One that takes more is stopped with all that it started, and is red: it says where it stood, whose it is and what it used. That is no verdict on the files, so the next run plays it
-again, and what held is kept. The build of what changed is told apart and has no bound. SLOW names the checks that took longer when the bound came: each is a debt of its owner, and xtask/check/land.py lets none join them."""
+No command of xtask takes more than 60 s, since everyone waits for it. The checks of a change start all at once and each has that time, on a busy machine too. One that takes more is stopped with all that it
+started, and is red: it says where it stood, whose it is and what it used. That is no verdict on the files, so its owner splits it, or finds what it waits for. A build is told apart and has a bound of its own.
+
+`--next` is one round on main after a landing, of a minute too: of all checks that have no verdict on these files, those that were played longest ago, as many as fit. One that was too slow comes last, since it says nothing.
+`--known` plays nothing: it says what stands in the proofs, for a criterion or a table that rests on many checks."""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb]  # no check: a person or a program calls it
@@ -35,15 +38,9 @@ LOGS = ROOT / "target/xtask"  # what each check said, for who follows it
 RUST = [*parts.RUST, "xtask/src", "xtask/Cargo.toml", "xtask/clippy.toml", "clippy.toml"]  # all that a build of the workspace reads
 TEXTS = ["crates/furb-agent/text", "crates/furb-agent/interpreter", "kits", "crates/furb-window/widgets"]  # what the program reads as it runs
 NAMED = re.compile("FAULT|NOT SEEN|Error|Broken")  # a line that names a fault can stand far above the end of what a check said
-MOST = 30  # seconds by the clock for a check, from its start to its end
+MOST = 60  # seconds by the clock for a check, and for a round of them. 52 checks with a bound for each alone held the machine for 91 minutes
+BUILD = 300  # seconds for a build of what changed
 BIG = 6  # GB that a check may hold with all that it started. One grew by more than one each second, and the watch of the machine that ended it at 8 said nothing of what it played
-SLOW = {  # the seconds of each check that took longer when that bound came, on 23 December 2026. A name leaves with its repair, and a number only falls: xtask/check/land.py refuses the rest
-  "voice": 300, "repair": 300, "editor": 230, "dictation": 140, "laws": 120, "breaks": 250, "plants": 400, "rewind": 220, "control": 160, "bypath": 75, "night": 60, "claude": 65, "builds": 45, "kills": 90,
-  "acp": 40, "placed": 70, "lives": 70, "window": 170, "run": 60,
-}
-LONG = [  # what only its name calls, and xtask/check/accept.py for a criterion: kills by the thousand, a session of a gigabyte, a model that is paid. These have the two hours of xtask/check/accept.py, and none joins them either
-  "again", "alone", "aware", "better", "doors", "far", "flows", "interpreter", "open", "ready", "review", "sent", "silent", "steady", "teach", "uses", "voice-page", "voice-real",
-]
 CORES = os.cpu_count() or 4
 FREE = max(2, int(CORES - os.getloadavg()[0]))  # what others leave of this machine
 HOOK = """#!/bin/sh
@@ -64,6 +61,7 @@ OWN = {  # what cargo itself proves. The tests of counts run apart. Clippy has a
 }
 USED, CODES = {}, {}  # the seconds of processor of each command that ran, with all that it started, and how it ended
 RUNS, STOPPED = {}, {}  # the checks that run, and what is told of each one that was stopped
+ROUND, CUT = [], set()  # when the first check of a round began, and those that its end stopped before they had their own time
 
 def git(*words, **env):
   got = subprocess.run(["git", *words], cwd=ROOT, env={**os.environ, **env}, capture_output=True, text=True)
@@ -102,16 +100,18 @@ def declared(files, path):
   try: tables = tomllib.loads(re.sub(r"(?m)^#", "", head[1]))["tool"]["furb"].items()
   except (tomllib.TOMLDecodeError, KeyError, AttributeError) as why: raise ValueError(f"the head of {path}: {why!r}")
   for name, needs in tables:
-    if not isinstance(needs, dict) or needs.keys() - {"when", "reads", "builds", "args"} or needs.get("when") not in ("commit", "change", "after", "bench", "asked"): raise ValueError(f"the head of {path}: {name} takes when, reads, builds and args, and when is commit, change, after, bench or asked: {needs}")
+    if not isinstance(needs, dict) or needs.keys() - {"when", "reads", "builds", "args", "split"} or needs.get("when") not in ("commit", "change", "after", "bench", "asked"): raise ValueError(f"the head of {path}: {name} takes when, reads, builds, args and split, and when is commit, change, after, bench or asked: {needs}")
     if gone := [place for place in needs.get("reads", []) if not any(within(file, place) for file in files)]: raise ValueError(f"{path} reads {gone[0]}, and nothing here has that name")
-    if name in SLOW and needs["when"] in ("commit", "change"): raise ValueError(f"{path}: {name} is one of the slow checks, and nobody waits for those at a change: when = \"after\"")
-    if name in LONG and needs["when"] != "asked": raise ValueError(f"{path}: {name} may take hours, so only its name calls it: when = \"asked\"")
     builds, places = needs.get("builds", False), {*needs.get("reads", [])}
     if builds: places |= {place for place in (*RUST, *TEXTS) if not place.startswith("xtask")}
     elif "reads" not in needs: places.add("")
     if path.startswith("kits/"): places.add(path.rsplit("/", 1)[0])
     imports(files, path, places)
     checks[name] = {"when": needs["when"], "builds": builds, "args": needs.get("args", []), "places": sorted(places), "file": path}
+    if many := needs.get("split"):
+      shares = {f"{name}-{n}": {**checks[name], "env": {"FURB_SHARE": f"{n}/{many}"}} for n in range(1, many + 1)}
+      checks[name] |= {"when": "asked", "shares": [*shares]}  # its own name plays all of them, and a case of it alone
+      checks |= shares
   return checks
 
 def found(files, wrong=None):
@@ -138,8 +138,10 @@ def processes():
 class Run:
   """A check that runs, with all that it started, also what left its parent since."""
   def __init__(self, name, pid, file):
-    self.name, self.pid, self.file, self.own, self.began = name, pid, file, {}, time.monotonic()
-    self.most = 7200 if name in LONG else SLOW.get(name, MOST) * (10 if "FURB_ALONE" in os.environ else 4 if "CI" in os.environ or "--long" in sys.argv else 1)  # nobody waits for a machine with four slow cores, for the long run on main, or for the judge of xtask/check/repair.py
+    self.name, self.pid, self.file, self.own, self.held, self.began = name, pid, file, {}, 0, time.monotonic()
+    self.whole = MOST * (10 if "FURB_ALONE" in os.environ else 4 if "CI" in os.environ else 1)  # nobody waits for a machine with four slow cores, or for the judge of xtask/check/repair.py
+    self.most = self.whole
+    if ROUND: self.most -= time.monotonic() - ROUND[0]  # what is left of the round
 
   def look(self, rows):
     """Those of its processes that live. A number that the system gave to another process since is none of them."""
@@ -164,26 +166,30 @@ class Run:
       time.sleep(0.05)
     text, used = log.read_text(errors="replace"), sum(row[2] for row in self.own.values())
     at, cases = unended(text) if self.name == "tests" else (self.file or "crates", stood(text))
-    STOPPED[self.name] = [f"FAULT {f'too large: {self.name} held {held:.1f} GB, and a check may hold {BIG}' if held > BIG else f'too slow: {self.name} did not end in {self.most} s'}, so it was stopped. It is of {owner(at)}, who owns {at}. It used {used:.0f} s of processor in {took:.0f} s, at a load of {os.getloadavg()[0]:.0f} on {CORES} cores", *(f"it stood at {case}" for case in cases[:12]), *(line[:300] for line in re.split(r"(?m)^(?:Current thread|Thread) 0x", text)[0].splitlines()[-5:])]
+    STOPPED[self.name] = [f"FAULT {f'too large: {self.name} held {held:.1f} GB, and a check may hold {BIG}' if held > BIG else f'too slow: {self.name} did not end in {self.most:.0f} s'}, so it was stopped. It is of {owner(at)}, who owns {at}. It used {used:.0f} s of processor in {took:.0f} s, at a load of {os.getloadavg()[0]:.0f} on {CORES} cores", *(f"it stood at {case}" for case in cases[:12]), *(line[:300] for line in re.split(r"(?m)^(?:Current thread|Thread) 0x", text)[0].splitlines()[-5:])]
 
   def signal(self, pids, kind):
     for pid in pids:
       with contextlib.suppress(ProcessLookupError, PermissionError): os.kill(pid, kind)
 
 def watch():
-  """Looks each second at what the checks started, and stops one at the end of its time, or once it holds too much."""
+  """Stops a check at the end of its time, or once it holds too much. A look at all processes takes long on a busy machine, and many at once make it so: the next one waits ten times what the last one took."""
+  rows, look = {}, 0
   while True:
-    time.sleep(1)
-    rows = processes() if RUNS else {}
+    time.sleep(0.5)
+    if not RUNS: continue
+    if fresh := time.monotonic() >= look: began = time.monotonic(); rows = processes(); look = time.monotonic() + max(1, 10 * (time.monotonic() - began))
     for run in [*RUNS.values()]:
-      held = sum(rows[pid][4] for pid in run.look(rows))
+      if fresh: run.held = sum(rows[pid][4] for pid in run.look(rows))
+      held = run.held
       if (time.monotonic() - run.began > run.most or held > BIG) and run.name not in STOPPED:
         STOPPED[run.name] = []
         threading.Thread(target=ended, args=[run, held]).start()
 
 def ended(run, held):
+  if held <= BIG and run.most < run.whole - 1: CUT.add(run.name)
   try: run.stop(held)
-  finally: STOPPED[run.name] = STOPPED[run.name] or [f"FAULT too slow or too large: it did not end in {run.most} s or held {held:.1f} GB, and what it started could not be looked at"]
+  finally: STOPPED[run.name] = STOPPED[run.name] or [f"FAULT too slow or too large: it did not end in {run.most:.0f} s or held {held:.1f} GB, and what it started could not be looked at"]
 
 def owner(path):
   """The expert who owns a path, as .furb/furb.toml says it."""
@@ -204,13 +210,16 @@ def unended(text):
   names = subprocess.run([ROOT / program, "--list", "--format", "terse", "--skip", "counts::"], capture_output=True, text=True).stdout if (ROOT / program).is_file() else ""
   return f"crates/{crate}", [name for name in re.findall(r"(?m)^(\S+): test$", names) if name not in ran]
 
-def said(name, *command, file=None, bound=False, **more):
+def said(name, *command, file=None, bound=False, most=0, **more):
   """Whether a command held, and all that it said, which also stays in a file that a person can follow. One with a bound is stopped at its end."""
   log, env = LOGS / f"{name}.{os.getpid()}.log", {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONHASHSEED": "0", **more}
   if file: env["PYTHONPATH"] = os.pathsep.join([str(ROOT / "xtask/check/stacks"), *filter(None, [os.environ.get("PYTHONPATH")])])
   with open(log, "wb") as out: ran = subprocess.Popen(command, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, env=env)
   link = log.with_suffix(".link"); link.unlink(missing_ok=True); link.symlink_to(log.name); link.replace(LOGS / f"{name}.log")  # who follows it finds the last run under that name, and each run reads its own
-  if bound: RUNS[ran.pid] = run = Run(name, ran.pid, file)
+  if bound or most:
+    run = Run(name, ran.pid, file)
+    if most: run.most = run.whole = most
+    RUNS[ran.pid] = run
   _, status, use = os.wait4(ran.pid, 0)
   RUNS.pop(ran.pid, None)
   ran.returncode = CODES[name] = os.waitstatus_to_exitcode(status)
@@ -231,8 +240,8 @@ BUILDING = threading.Lock()
 @functools.cache
 def build():
   """Builds furb once for all that run it, and runs it once: macOS reads a new program whole before its first run, which can take 15 s."""
-  good = said("build", *CARGO, "build", "-q", "-j", JOBS, "-p", "furb")[0] and said("first", str(ROOT / "target/debug/furb"), "--help")[0]
-  return [] if good else ["furb does not build: lint says why, and target/xtask/build.log"]
+  good = said("build", *CARGO, "build", "-q", "-j", JOBS, "-p", "furb", most=BUILD)[0] and said("first", str(ROOT / "target/debug/furb"), "--help")[0]
+  return [] if good else STOPPED.get("build") or ["furb does not build: lint says why, and target/xtask/build.log"]
 
 @functools.cache
 def landed():
@@ -246,13 +255,13 @@ def landed():
 @functools.cache
 def compiled():
   """Builds the tests of the workspace once for all that run them."""
-  good, text = said("compiled", *CARGO, "test", "-q", "-j", JOBS, "--workspace", "--no-run", "--message-format", "json-render-diagnostics")
+  good, text = said("compiled", *CARGO, "test", "-q", "-j", JOBS, "--workspace", "--no-run", "--message-format", "json-render-diagnostics", most=BUILD)
   rows = [json.loads(line) for line in text.splitlines() if line[:1] == "{"]
   text = "\n".join(line for line in text.splitlines() if line[:1] != "{")
   programs = LOGS / f"tests.{os.getpid()}.json"
   programs.write_text(json.dumps([[row["executable"], os.path.dirname(row["manifest_path"])] for row in rows if row.get("executable") and row["profile"]["test"]]))
   os.environ["FURB_TESTS"] = str(programs)  # so a check runs these programs and asks cargo for nothing: that waits as long as anybody builds in this folder
-  return [] if good else findings(text) or told(text)
+  return [] if good else STOPPED.get("compiled") or findings(text) or told(text)
 
 def warm(files):
   """Builds all when what furb rests on is new in this working copy, as after a new version of Rust or in a new folder. No check pays for that."""
@@ -280,41 +289,51 @@ def faults(name, check, cases):
   if name in OWN:
     good, text = said(name, *CARGO, *OWN[name], *(cases or []), bound=True)
     return [] if good else STOPPED.get(name) or (failed if name == "tests" else findings)(text) or told(text)
-  good, text = said(name, *NICE, "uv", "run", "-q", "--no-project", check["file"], *(cases or check["args"]), file=check["file"], bound=check["when"] != "bench", **ready)
+  good, text = said(name, *NICE, "uv", "run", "-q", "--no-project", check["file"], *(cases or check["args"]), file=check["file"], bound=check["when"] != "bench", **ready, **({} if cases else check.get("env", {})))
   if good and check["when"] == "bench": print(text, end="", flush=True)
   return [] if good else STOPPED.get(name) or told(text)
 
 def proof(name, digest): return PROOFS / f"{name}-{digest}"
 
 def cost(name):
-  """The seconds that a check took when it last ran here, and how many cores it kept busy. One that never ran counts as a minute on two."""
+  """The seconds that a check took when it last ran here, and how many cores it kept busy. One that never ran counts as ten seconds on two."""
   at = PROOFS / f"{name}.cost"
-  return tuple(map(float, at.read_text().split())) if at.exists() else (60.0, 2.0)
+  return tuple(map(float, at.read_text().split())) if at.exists() else (10.0, 2.0)
 
 def short_of_memory():
   """Whether the system says that memory is short. Only macOS is asked, where each daemon and window of a check would push out what others use."""
   return sys.platform == "darwin" and subprocess.run(["sysctl", "-n", "kern.memorystatus_vm_pressure_level"], capture_output=True, text=True).stdout.strip() not in ("1", "")
 
-def played(rows, room):
-  """Plays checks side by side, the longest first, and says whether all hold. One more starts while the cores that those of now keep busy leave room for it, and memory is not short.
-  With no room given all start at once."""
-  waits, runs, good = sorted(rows, key=lambda row: -cost(row[0])[0]), {}, True
+def played(rows, room=None):
+  """Plays checks side by side in their order, and says whether all hold. With no room given all start at once. In a round one more starts while the cores that those of now keep busy leave room for it, memory is not short, and what is left of the round is enough for it."""
+  waits, runs, good, begun = [*rows], {}, True, 0
+  def fits(row):
+    if not runs and not ROUND or room is None: return True
+    secs, cores = cost(row[0])
+    left = MOST - (time.monotonic() - ROUND[0]) if ROUND else MOST
+    return (not begun or 1.5 * secs <= left) and (not runs or sum(runs.values()) + cores <= room and not short_of_memory())
   with ThreadPoolExecutor(len(rows) or 1) as pool:
     while waits or runs:
-      fits = lambda row: not runs or room is None or sum(runs.values()) + cost(row[0])[1] <= room and not short_of_memory()
       while row := next(filter(fits, waits), None):
-        waits.remove(row)
+        waits.remove(row); begun += 1
         runs[pool.submit(one, *row)] = cost(row[0])[1]
+      if not runs: break
       for ended in wait(runs, return_when=FIRST_COMPLETED).done:
         del runs[ended]
         good &= ended.result()
+  if waits: print(f"{len(waits)} wait for the next rounds: {' '.join(name for name, *_ in waits)}")
   return good
 
 def one(name, check, cases, digest):
   """Plays a check, says its verdict and keeps it with the files that it is of."""
   began = time.monotonic()
   wrong = faults(name, check, cases)
-  took, verdict = time.monotonic() - began, "fails" if wrong else "holds"
+  took, verdict, slow = time.monotonic() - began, "fails" if wrong else "holds", PROOFS / f"{name}.slow"
+  if name in CUT:  # no fault: it goes first in the next round
+    (PROOFS / f"{name}.cost").write_text(f"{MOST} 2\n")
+    print(f"{name}: the round ended after {took:.0f} s of it, so it goes first in the next one", flush=True)
+    return True
+  if not cases: (PROOFS / f"{name}.played").touch()
   if wrong and name in STOPPED: verdict += ", stopped"  # it says nothing of the files, so the next run plays it again
   elif wrong and not 0 <= CODES.get(name, 1) <= 128: verdict += ", ended by a signal, so this says nothing of the files"
   elif not cases and number(tree(name), check["places"]) == digest:  # an edit while it ran leaves it unknown which text this verdict is of
@@ -323,10 +342,29 @@ def one(name, check, cases, digest):
     if other.exists(): verdict += f", and {'held' if wrong else 'failed'} before on the same files: chance or a busy machine breaks it"
     now.write_text("\n  ".join([f"{took:.1f} s in {ROOT}", *wrong[:40]]) + "\n")
     if wrong: good.unlink(missing_ok=True)  # a proof that a later run broke is none. A fault stays known, so the next verdict on these files says that they gave both
-  if not cases and not wrong and name in SLOW and took < MOST: verdict += f", in less than {MOST} s, so its name can leave SLOW in xtask/check/all.py"
-  if not cases and not wrong: (PROOFS / f"{name}.cost").write_text(f"{took:.1f} {USED.get(name, 0) / max(took, 0.1):.2f}\n")
+  if not cases and "stopped" in verdict: slow.write_text(check["file"]); (PROOFS / f"{name}.cost").write_text(f"{MOST} 2\n")
+  elif not cases:
+    slow.unlink(missing_ok=True)
+    (PROOFS / f"{name}.cost").write_text(f"{took:.1f} {USED.get(name, 0) / max(took, 0.1):.2f}\n")
   print("\n  ".join([f"{name}: {verdict} ({took:.1f} s, {USED.get(name, 0):.0f} of processor)", *wrong[:40]]), flush=True)
   return not wrong
+
+def turn(name):
+  """Where a check stands in the line for a round: who was played longest ago goes first, and one that was too slow comes after all others, since it says nothing until its owner made it shorter."""
+  last = PROOFS / f"{name}.played"
+  return (PROOFS / f"{name}.slow").exists(), last.stat().st_mtime if last.exists() else 0
+
+def stand(files, checks, words):
+  """What the last play on these files said of each check, named by itself or by its file, with nothing played. One that nobody played on them holds nothing."""
+  good = bool(words)
+  for word in words:
+    mine = [name for name, check in checks.items() if word in checks and name in checks[word].get("shares", [word]) or word == check.get("file") and check["when"] in ("commit", "change", "after")]
+    at = {name: proof(name, number(files, checks[name]["places"])) for name in mine}
+    broke = [f"{name} {' '.join(path.with_suffix('.fault').read_text().split())[:300]}" for name, path in at.items() if path.with_suffix(".fault").exists()]
+    unplayed = [name for name, path in at.items() if not path.exists() and not path.with_suffix(".fault").exists()]
+    good &= bool(mine) and not broke and not unplayed
+    print(f"{word}: fails: {broke[0]}" if broke else f"{word}: nobody played {' '.join(unplayed) or 'it'} on these files yet" if unplayed or not mine else f"{word}: holds")
+  return good
 
 def named(words):
   """The cases of each check that somebody names, or None for all of them: `window:a window:b` plays both, and `window window:a` the whole."""
@@ -339,22 +377,34 @@ def main(words):
   bench, words = words[:1] == ["--bench"], [word for word in words if word != "--bench"]
   files = tree("all")
   checks = found(files, wrong := {})
+  if words[:1] == ["--known"]: return not stand(files, checks, words[1:])
   if words == ["--list"]: return print(*(f"{name:<12}{check['when']:<8}{' '.join(check['places'])}" for name, check in checks.items()), sep="\n")
-  asked = named([word for word in words if word not in ("--quick", "--all", "--long")])
+  asked = named([word for word in words if word not in ("--quick", "--next")])
   if unknown := [name for name in asked if name not in checks]: sys.exit(f"nothing here has the name {unknown}. The checks are {' '.join(checks)}{''.join(f'. {why}' for why in wrong.values())}")
-  wanted = ["bench"] if bench else ["commit", "change", "after"] if "--all" in words else ["after"] if "--long" in words else ["commit"] if "--quick" in words else ["commit", "change"]
+  asked = {part: cases for name, cases in asked.items() for part in (checks[name].get("shares", [name]) if not cases else [name])}
+  ahead = words == ["--next"]
+  wanted = ["bench"] if bench else ["commit", "change", "after"] if ahead else ["commit"] if "--quick" in words else ["commit", "change"]
   due = [(name, check, asked.get(name), number(files, check["places"])) for name, check in checks.items() if name in asked or not asked and check["when"] in wanted]
   if not due: sys.exit("no check here says when = \"bench\", so nothing is measured")
-  held = [name for name, _, _, digest in due if name not in asked and not bench and proof(name, digest).exists()]
+  known = lambda name, digest, kind="": name not in asked and not bench and pathlib.Path(f"{proof(name, digest)}{kind}").exists()
+  held = [name for name, _, _, digest in due if known(name, digest)]
   if held: print("held before on the same files:", *held, flush=True)
-  broke = {name: fault.read_text() for name, _, _, digest in due if name not in asked and not bench and name not in held and (fault := proof(name, digest).with_suffix(".fault")).exists()}
-  for name, fault in broke.items(): print(f"{name}: fails, as before on the same files, and cargo xtask check {name} plays it again. It took {fault}", end="", flush=True)
+  broke = {name: proof(name, digest).with_suffix(".fault").read_text() for name, _, _, digest in due if name not in held and known(name, digest, ".fault")}
+  if ahead and broke: print("failed before on the same files:", *broke, flush=True)
+  else:
+    for name, fault in broke.items(): print(f"{name}: fails, as before on the same files, and cargo xtask check {name} plays it again. It took {fault}", end="", flush=True)
   if not asked and not bench: print(*(f"{path}: fails\n  {why}\n" for path, why in wrong.items()), sep="", end="", flush=True)
   good = not broke and (bool(asked) or bench or not wrong)
-  if any((check["builds"] or name in OWN) and name not in held and name not in broke for name, check, _, _ in due): warm(files)
+  left = [row for row in due if row[0] not in held and row[0] not in broke]
   threading.Thread(target=watch, daemon=True).start()
-  for short, room in (True, None), (False, 0 if bench else FREE): good &= played([row for row in due if row[0] not in held and row[0] not in broke and (row[1]["when"] in ("commit", "change")) == short], room)
-  if not asked and "after" in wanted: print(f"{len(SLOW)} checks may still take longer than {MOST} s, {sum(SLOW.values())} s in sum, and no other can join them:", *(f"{name} {most} ({owner(checks[name]['file'])})" for name, most in SLOW.items() if name in checks))
+  if any(check["builds"] or name in OWN for name, check, *_ in left): warm(files)
+  if not ahead: return not (played(sorted(left, key=lambda row: -cost(row[0])[0]), FREE if bench else None) and good)
+  left.sort(key=lambda row: turn(row[0]))
+  if left and any(check["builds"] is True for _, check, *_ in left): build()  # before the clock of the round begins
+  if left and any(check["builds"] == "tests" or name == "tests" for name, check, *_ in left): compiled()
+  ROUND.append(time.monotonic())
+  good &= played(left, FREE)
+  if slow := [f"{name} ({owner(check['file'])})" for name, check, *_ in due if turn(name)[0]]: print(f"stopped at {MOST} s when they last played, so nobody knows whether they hold:", *slow)
   return not good
 
 if __name__ == "__main__":

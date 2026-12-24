@@ -81,6 +81,11 @@ def goes(folder):
   if folder.parent == pathlib.Path("/tmp").resolve(): (folder / ".of").write_text(str(os.getpid())); aired()
   return folder
 
+def share(cases, part=os.environ.pop("FURB_SHARE", "1/1")):
+  """Those of these cases that this run plays, when the head of its check splits it: `split = 4`."""
+  n, many = map(int, part.split("/"))
+  return [*cases][n - 1::many]
+
 @functools.cache
 def aired(base=pathlib.Path("/tmp").resolve()):
   """Take away each folder in /tmp whose run ended an hour ago, which says its pid in `.of` or, for a test of a crate, in its name. Runs with a fault left theirs to be read, and in five hours 250 of them held 14 GB."""
