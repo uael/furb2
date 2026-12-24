@@ -4,50 +4,42 @@ Why one agent is one file, what a step keeps and how a call is named stands in t
 
 ## Commits
 
-- A commit waits for no disk: `synchronous = normal`. The advice stops there, and the last commits are lost at a loss of power. So `Log::sync` brings each commit onto the disk on a thread of its own, and until it ended the session starts no call of that commit and tells nobody of it (88). `full` (20) held the loop for half of its time with 50 agents at work. One file that holds the commits of all logs, for one sync at a time (45), leaves a log that is no longer whole by itself, and after a new boot its older pages could go over newer ones.
-- After a kill a start can read a commit that no disk has yet. `Log::unsynced` names each log once at first, so the sync comes before anything acts on it.
-- A checkpoint is a sync too, so `Log::fold` makes it on another thread, and `wal_autocheckpoint = 0` keeps it out of a commit.
-- On macOS `fsync` can leave a commit in the cache of the drive. `File::sync_all` uses `F_FULLFSYNC`, and SQLite only with `pragma fullfsync = on`, which is off by default. Both are used here (84). A full sync at checkpoints alone (72) can lose the last commits, and none (35) can tear the file.
-- What an open does, each start does for each agent: `max(at)` beside `max(row)` read the whole log, and a `pragma user_version` with the value that stands still costs a full sync.
-- The files of a job are not synced, so claim no safety from a loss of power for a command.
+- A commit waits for no disk, `synchronous = normal`. `Log::sync` brings it there on a thread of its own, and until then the session starts no call of it and tells nobody (88). `full` (20) held the loop for half of its time with 50 agents. One file for the commits of all (45) leaves no log whole by itself.
+- After a kill a start can read a commit that no disk has: `Log::unsynced` names each log once at first, so the sync comes before anything acts on it.
+- A checkpoint is a sync too: `Log::fold` makes it on another thread, and `wal_autocheckpoint = 0` keeps it out of a commit.
+- On macOS only `F_FULLFSYNC` reaches the disk: `File::sync_all` uses it, and SQLite with `pragma fullfsync = on`. Both are used (84; at checkpoints alone 72).
+- What an open does, each start does for each agent: `max(at)` beside `max(row)` read the whole log, and a `pragma user_version` with the value that stands costs a full sync.
+- The files of a job are not synced, so a command has no safety from a loss of power.
 
 ## Tables
 
-- One file holds one agent, so no table has a column for an agent. The log of another agent is `<session>/<agent>/log`.
-- `create table if not exists` passes over a table that stands, so a new column never reaches an older log. `VERSION` in crates/furb-log/src/tables.rs is the `user_version` of the file. A new table needs no new one. Any other change takes the next one, and a furb refuses each log of another version.
-- So a new version leaves each open session behind, and closes the way back when its build fails: nobody writes a step that brings a log up (0, a person said so). Try the view `entry` or a table more first (90), and ask him before a landing with a new one.
-- How a row is kept can change with no new version: the view `entry` stands in the file, so an older furb reads and writes through the one that a newer furb left there. `ready` makes it anew when its text differs.
-- A long answer stands in `long` without the name of its call, which its row keeps (92): with the name in it each equal answer was another text. One store of texts for all agents (40) takes from a log that it is whole by itself.
-- `shown` leaves out what a look at files or settings found, and says `left` (90), since that was most of what a window got at its start. Another table for them (50) stores a second truth.
-- What a reply cost is what a provider says, so it can be anything. A number from 0 to a trillion counts and all else is not told: an error there comes again at each start, and its session opens no more.
-- What cannot be read is no empty value: only what is not there counts as none, for the spares, the losses and the jobs. The one lenient place is the time of the last spare as a log opens, since the next copy says what is wrong.
-- A test of a change starts from a log that the older build made, and goes through the code that opens a real one.
-- A row and a time name the step of a saved memory and say nothing of what it holds: one changed byte in `pages` gives a wrong answer with no fault.
+- One file holds one agent, `<session>/<agent>/log`, so no table has a column for it.
+- `create table if not exists` passes over a table that stands, so a new column never reaches an older log. A new table needs nothing. Any other change takes the next `VERSION` of tables.rs, and a furb refuses each log of another one: it leaves each open session behind and closes the way back. Nobody writes a step that brings a log up (0, a person said so). Try the view `entry` or a table more first (90), and ask him before such a landing.
+- How a row is kept can change with no new version: the view `entry` stands in the file, older furbs go through it, and `ready` makes it anew when its text differs.
+- A long answer stands in `long` without the name of its call (92), or each equal one is another text. One store for all agents (40) leaves no log whole by itself.
+- `shown` leaves out what a look at files or settings found, and says `left` (90).
+- What a reply cost is what a provider says: from 0 to a trillion counts, all else is not told, since an error there comes again at each start.
+- Where `explain query plan` says `USE TEMP B-TREE`, long texts are sorted on the disk, a second for each agent that woke: find the rows first and then the texts by `row in (..)`, as `CHANGES` in src/life.rs.
+- What cannot be read is no empty value: only what is not there counts as none. The one lenient place is the time of the last spare.
+- A test of a change starts from a log that the older build made. One changed byte in `pages` gives a wrong answer with no fault.
 
 ## From outside the daemon
 
-- The daemon forks an agent by a clone of its file, right after `wal_checkpoint(truncate)` took all of the WAL. It alone writes there, so nothing comes between the two. Nobody else can count on that.
-- A copy has the past of its source and none of its keys, or it takes a word to the copy for one that the source heard, and answers for it. Only `done <call>` stays, since a call is found by it. The one row of `inherited` says up to where no key counts (90), since to take each key away (15) held the whole session for 4.3 s in a log of 300 MB. The view `entry` hides those keys, and the table `log` still shows them: ask `log` for a key alone by its index, and `entry` whether it counts. A new kind of key is decided in that view, and a word that begins a key is no name for an agent (`begin` in crates/furb-session/src/host.rs). `xtask/check/breaks.py inherited` holds both.
-- Copy a log with `vacuum into` or the backup API. The last commits can stand in `log-wal` alone, so a copy of the file `log` lacks them, and a copy beside a writer can be torn.
-- Inside the daemon, open the path of a log that is open only through SQLite: a `File` that closes takes the locks of SQLite with it. `Log` holds one handle for its copies (85, against 45 for `fs::copy`).
-- `spares/<time>` beside the log is a whole copy with nothing beside it, so `mode=ro` reads it.
-- A check opens the log with `mode=ro`. A read-write connection that closes last moves the WAL into the file, and so changes what a kill left behind.
-- The SQLite of macOS refuses `mode=ro` when `log-wal` and `log-shm` are both gone. No commit stands outside the file then: with no writer, open it with `immutable=1`.
+- The daemon forks by a clone of the file right after `wal_checkpoint(truncate)`, since it alone writes there. Nobody else can count on that.
+- A copy has none of the keys of its source, or it takes a word to itself for one that the source heard. `inherited` says up to where no key counts (90; to take each away 15), and only `done <call>` stays. Ask the table `log` for a key by its index, and the view `entry` whether it counts. A new kind of key is decided in that view, and no agent has a name that begins as a key (`begin` in host.rs). `breaks.py inherited` holds both.
+- Copy a log with `vacuum into` or the backup API, since the last commits can stand in `log-wal` alone.
+- Inside the daemon open the path of an open log only through SQLite: a `File` that closes takes its locks away. `Log` holds one handle for its copies (85; `fs::copy` 45).
+- A check opens it with `mode=ro`: a read-write link that closes last moves the WAL into the file. With `log-wal` and `log-shm` both gone the SQLite of macOS refuses that: use `immutable=1`. `spares/<time>` reads by `mode=ro`.
+- What a person did: `kind in ('command', 'message', 'say', 'stop')` with `substr(said, 1, 150)`. A `like` over all kinds finds each file that somebody read.
 
 ## When the log itself is lost
 
-A log that was written over, cut, deleted or damaged was the end of its agent.
-
-| Question | Taken | Weight, and the strongest other |
-|---|---|---|
-| From what an agent goes on | From `spares`, two whole copies beside its log, the last at most ten minutes old while rows come. A copy is a clone between two steps, so it takes no time where the disk shares blocks, and elsewhere it holds the loop for one copy of the log | 92. A second log that is written along (45): it doubles each full sync, and what damages one can damage both. `vacuum into` (60): it writes the whole past each time |
-| When a copy counts as a spare | Once another thread has read it whole. So damage is found while an older good one stands. With none, people read it once, by the key `log.alone`, and the agent goes on as long as its log can be read | 92. Untested (20): both spares are copies of the damage |
-| Who finds the damage | One function reads the log whole when something went wrong, at a start or as the loop ends, and gives a damaged one another name. Nothing else happens then: from there a damaged log is a log that is gone, and an open knows that one case | 90. To repair at each place that reads (40): each has an order of its own that a kill can cut |
-| How the agent hears of it | By an event with the name of the lost log as its key, so it comes once. It names what was set aside, what people said since and which jobs ran since | 90. A row written into the spare (35): it plays again as no step |
-| How no name is given twice | The row of that event is a million on for each `log.lost<time>` that stands, and each return of a spare leaves one of its own: a damaged log is `log.damaged` until then | 92. To search the jobs for the highest one (50): other agents hold names too |
-| A command that the spare holds as open, with no folder of its job | It ends with the reason that nobody knows whether it ran | 85. To run it (10): it can be done twice |
-| No log and no spare that can be read | The main agent begins anew, its first row past each one that was lost. It reads where its last request to the model, the words of people and its jobs stand, and tells people what is missing. Another agent is refused | 84. Refuse (60): the person has no session, though its past stands there as text |
-| What a person said since the copy | In `words.jsonl`, one line for each word before the log keeps it | 88. In the spares alone (30): ten minutes of his words are gone |
-| An agent that is deleted | Its folder goes to `.gone` in one step, and is deleted there | 90. Deleted in its place (15): a kill half way leaves spares with no log, and it comes back |
-
-Refused: a text file of lines (58), since it has no transaction and no key, and a digest in each row over the one before (38). Only that one finds an old row in which one letter changed: take it once somebody meets that.
+- An agent goes on from `spares`, two whole clones, the last at most ten minutes old while rows come (92; a second log written along 45, `vacuum into` 60). One counts once another thread read it whole (92; untested 20). With none, people read so once, by the key `log.alone`.
+- One function reads the log whole when something went wrong, at a start or as the loop ends, and gives a damaged one another name. From there it is a log that is gone (90; to repair where each reads 40).
+- The agent hears it by an event with the name of the lost log as its key, so once: what was set aside, what people said since, which jobs ran (90; a row in the spare 35: it plays again as no step).
+- That event stands a million rows on for each `log.lost<time>`, so no name comes twice (92; to search the jobs 50). A damaged log is `log.damaged` until then.
+- A command that the spare holds as open, with no folder, ends as one of which nobody knows whether it ran (85; to run it 10).
+- With no log and no spare the main agent begins anew past each lost row, and reads where its last request, the words of people and its jobs stand (84; refuse 60). Another agent is refused.
+- What a person says stands in `words.jsonl` before the log keeps it (88; 30).
+- A deleted agent goes to `.gone` in one step, and is deleted there (90; in its place 15: it comes back after a kill).
+- Refused: a file of lines (58), with no transaction and no key. A digest in each row over the one before (38) alone finds a letter that changed in an old row: take it once somebody meets that.

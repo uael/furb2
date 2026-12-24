@@ -1,5 +1,7 @@
 # The crates and their memory
 
+In the texts of these folders `(92; a signal 60)` is a weight: what won, then the strongest other way.
+
 Load the skill `rust` before the first edit of any Rust.
 
 ## The crates
@@ -33,14 +35,14 @@ of its own.
   seven files more, and one type for all errors at the bottom (58) brings SQLite into each crate.
 - `xtask/check/contracts.py` reads the code with tree-sitter (85). The JSON of rustdoc (55) knows each type, but only a nightly compiler writes it.
 
-- Others have open edits in the same tree, and a warning in one of their crates ends your build. `CARGO_BUILD_WARNINGS=warn cargo build -q -p furb` builds all the same, for a try alone. Play clippy on your own crates by `-p`.
+- Others have open edits in the same tree, and a warning in one of their crates ends your build. `CARGO_BUILD_WARNINGS=warn cargo build -q -p furb` builds all the same, for a try alone. Play clippy on your own crates by `--no-deps -p`: without the first word a warning of another one in a crate below yours ends it too.
 - A change over several crates: `CARGO_BUILD_WARNINGS=warn cargo clippy -p <each>` names the faults of all in one run. With warnings refused it stops at the first crate that has one, and each further run waited two minutes for its place. Once it is silent, play it as the landing does.
 - A `target` that was copied from another clone holds that one's program, and cargo calls it fresh, since it judges by times and by paths within the tree: `touch` each `.rs` and `Cargo.toml` of your clone before the first build. A window was judged for ten minutes with the program of another change.
 - One test program for each crate, `tests/suite/main.rs`, with `#![cfg(test)]` at its top so that its helpers can `unwrap`. Each file directly in `tests/` links a program of its own.
 
 ## The words of a contract
 
-The words do not count in the bound on the lines of Rust, so that nobody saves a line by leaving out a promise. They have a bound of their own, by item.
+The words do not count in the bound on the lines of Rust, so that nobody saves a line by leaving out a promise. They have a bound of their own, by item. Count a draft before you play its checks, by `xtask/check/size.py code --since main` with the draft over a clone: a landing refused two of one repair, for 24 and for 6 lines, after some ten minutes of checks each.
 
 | Option | Weight | Why |
 |---|---|---|
