@@ -1469,7 +1469,7 @@ def foot():
   if now.form: return hints(("enter", "change", "enter"), ("delete", "reset", "delete"), ("esc", "close", "esc")) if now.form.edit is None else hints(("enter", "save", "enter"), ("esc", "cancel", "esc"))
   if a := turned(): return hints(*[("↑ ↓", "move", "")] * bool(picks(a)), ("enter", "answer", "enter"), ("esc", "write a message instead", "esc"))
   if faced(): return hints(("enter", "answer", "enter"), ("↑ ↓", "move", ""), ("ctrl+c", "refuse", "ctrl+c"), ("esc", "write a message", "esc"))
-  if (d := dialogs[-1] if dialogs else None) and isinstance(d, Dialog) and d.on: return hints(*[("↑ ↓", "move", "")] * bool(d.options and len(d.found()) > 1), ("enter", "select" if d.options else "save", "enter"), ("esc", "close", "esc"))
+  if (d := dialogs[-1] if dialogs else None) and isinstance(d, Dialog) and d.on: return hints(*[("↑ ↓", "move", "")] * bool(d.options and len(d.found()) > 1), ("enter", "select" if d.options else "save", "enter"), *[("shift+enter", "new line", "")] * d.lines, ("esc", "close", "esc"))
   if got := found():
     at, name = word(), got[now.pick % len(got)][0]
     if at[0] == "/model" and (way := mending(name)): return hints(("enter", f"run {way}", "enter"), *[("↑ ↓", "move", "")] * (len(got) > 1), ("esc", "close", "esc"))

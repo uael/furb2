@@ -1,0 +1,25 @@
+goal = "He reads the steps of long work before they come, and changes them."
+model = '''
+await wish("Paint the wall blue")
+await wish("")
+await progress("wish1", ["Mix the blue", "Paint it", "Let it dry"], done=1, title="The blue wall")
+say("begun " + "it")
+---
+say("heard " + [t[1] for t in history if t[0][0] == "@"][-1][-60:])
+'''
+steps = [
+  "until=to main +script",
+  "size=140x44",
+  "keys=Paint the wall blue<enter>",
+  "until=begun it",
+  "press=The blue wall",
+  "until=enter change +e edit steps",
+  "keys=e",
+  "until=(?s)Steps of The blue wall.*Mix the blue.*Paint it.*Let it dry",
+  "keys=<up><end> twice, thinly",
+  "until=Paint it twice, thinly",
+  "keys=<enter>",
+  "until=(?s)Wishes.*✓ Mix the blue.*Paint it twice, thinly.*wish1, ",
+  "keys=<esc>",
+  "until=(?s)heard .*Paint it twice, thinly.*Let it dry",
+]

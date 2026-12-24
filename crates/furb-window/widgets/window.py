@@ -474,6 +474,11 @@ class Dialog:
       case "click" if x[0].startswith("choose "): self.end(self.found()[int(x[0][7:])])
       case "up" | "shift+tab" if self.options: self.pick -= 1
       case "down" | "tab" if self.options: self.pick += 1
+      case "up" | "down" if self.lines:
+        rows, n, at = self.value.split("\n"), lo.count("\n"), len(lo.rpartition("\n")[2])
+        n = min(max(n + (1 if name == "down" else -1), 0), len(rows) - 1)
+        self.caret = sum(len(row) + 1 for row in rows[:n]) + min(at, len(rows[n]))
+      case "home" | "end" if self.options is None: self.caret = len(lo) - len(lo.rpartition("\n")[2]) if name == "home" else len(lo) + len(hi.partition("\n")[0])
       case "shift+enter" | "ctrl+j" | "alt+enter" if self.lines: self.value, self.caret = lo + "\n" + hi, self.caret + 1
       case "type" | "paste": self.value, self.caret, self.pick = lo + x[0] + hi, self.caret + len(x[0]), 0
       case "backspace" if lo: self.value, self.caret, self.pick = lo[:-1] + hi, self.caret - 1, 0

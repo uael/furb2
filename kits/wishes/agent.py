@@ -486,6 +486,16 @@ async def progress(id, steps: list = (), done=None, title=""):
     return f"{r['id']}: {_far(r)}" if those else f"{r['id']} is called {r['title']}"
   return await _rewrite(put, _id(id)[:4])
 
+_STEERS = re.compile(r"The steps of (wish\d+)\b.* from now on:((?:\n- .+)+)")  # what the window sends for him: the agent reads it as his words, and the list has it at once
+
+async def _steers(id, steps):
+  """Take the steps that a person changed. Those that were done stay so while they lead, and what he put before one is still to do."""
+  def put(rows):
+    if (r := next((r for r in rows if r["id"] == id and r["state"] == "open"), None)) is None: return
+    ended = r.get("steps", [])[:r.get("reached", 0)]
+    r.update(steps=steps, reached=next((n for n, s in enumerate(steps) if s not in ended), len(steps)), changed=int(loop().time()))
+  await _rewrite(put)
+
 def _far(r):
   """How far the work on a wish is, in words."""
   those, done = r.get("steps", []), r.get("reached", 0)
@@ -575,6 +585,7 @@ async def _later(*_): await _look(); await _works()
 async def _heard(who, to, about, text):
   if re.fullmatch(r"wish\d+", about or "") and not _human(who) and not _bare(): await _load(); _own["asked"] = _open()  # it came back, and these words ask for it already
   if not _human(who) or to[:1] == "@": return
+  if steers := _STEERS.fullmatch(text.strip()): return await _steers(steers[1], [_flat(row[2:]) for row in steers[2].strip().split("\n")])
   if not _bare(): _own["said"].append({"text": shorten(text), "left": _flat(shorten(text)), "sorted": False})
   await _look()
   await _keep(who, text)

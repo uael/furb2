@@ -96,7 +96,7 @@ lines = [
   { says = "When an agent waits for one that waits itself, its row names what holds it up at the end of that chain, and a press leads there.", run = "flows:chain", at = "crates/furb-window/widgets" },
   { says = "While the machine is loaded he sees which agent, and which command of it, loads it.", at = "crates/furb-window/widgets" },
   { says = "For long work he reads the steps of the agent before they come.", run = "flows:work-in-sight", at = "kits/wishes" },
-  { says = "He changes, drops or moves a step that has not come yet, in the window, and the agent goes by it.", at = "kits/wishes" },
+  { says = "He changes, drops or moves a step that has not come yet, in the window, and the agent goes by it.", run = "flows:steers", at = "kits/wishes" },
 ]
 
 [[story]]
