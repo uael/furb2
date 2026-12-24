@@ -448,6 +448,31 @@ lines = [
 # ---- next: it is a joy to use
 
 [[story]]
+name = "keeps-sessions"
+when = "now"
+ruled = 2026-12-24
+wants = "The list of my sessions tells me how each one stands, and I put them in order there, so none is lost or forgotten."
+way = [
+  "He opens the list and sees each project with its sessions.",
+  "He sees which one works, who began it and what it does.",
+  "He pauses, archives or removes several in one act.",
+]
+lines = [
+  { says = "He finds each past session by its words or its name in that list, and opens it there.", run = "window:sessions", at = "crates/furb-window/widgets" },
+  { says = "The list has the sessions of each project under its name, also those that work with no window, with their size and age.", at = "crates/furb-window/widgets" },
+  { says = "He chooses several sessions in the list and pauses or ends them in one act, also those that still open.", at = "crates/furb-window/widgets" },
+  { says = "Each project has a small logo or a colored sign of its own, the same at each place where it is named.", at = "crates/furb-window/widgets" },
+  { says = "Each session says with no press whether it works, rests or cannot be reached, who began it and what it does now.", at = "crates/furb-window/widgets" },
+  { says = "The side lists his sessions as a desktop app does: each with its name and its branch, those of all worktrees of a repository under the one name of that project.", at = "crates/furb-session" },
+  { says = "A session that he removes goes with all its files to the trash of his system, and no empty row of it stays.", at = "crates/furb-session" },
+  { says = "A session with no folder says so in the top and in the list.", at = "crates/furb-window/widgets" },
+  { says = "He keeps a session or an agent at the top of its list.", at = "crates/furb-window/widgets" },
+  { says = "A session begun with no folder has a place of its own for its files, and he can open it.", at = "crates" },
+  { says = "A right click on a session, in the side too, renames, pauses, ends or archives it or, after one question, removes it, and a small sign at the right end of the row closes it, there while he points at the row.", at = "crates/furb-window/widgets" },
+  { says = "He puts his sessions and agents into groups that he names.", at = "crates/furb-window/widgets" },
+]
+
+[[story]]
 name = "first-minutes"
 when = "next"
 ruled = 2026-12-23
@@ -544,31 +569,6 @@ lines = [
   { says = "The pane of a session that handed all its work on closes by itself once the other one says that it has it.", run = "kit:rex + window:one_name", at = "kits/rex" },
   { says = "An agent that takes over work from another session knows the name of that session and can look up anything in its past, also after it was closed.", at = "crates/furb-session" },
   { says = "He gives all open work of a session to another one, which goes on with it.", at = "crates/furb-session" },
-]
-
-[[story]]
-name = "keeps-sessions"
-when = "next"
-ruled = 2026-12-23
-wants = "The list of my sessions tells me how each one stands, and I put them in order there, so none is lost or forgotten."
-way = [
-  "He opens the list and sees each project with its sessions.",
-  "He sees which one works, who began it and what it does.",
-  "He pauses, archives or removes several in one act.",
-]
-lines = [
-  { says = "He finds each past session by its words or its name in that list, and opens it there.", run = "window:sessions", at = "crates/furb-window/widgets" },
-  { says = "The list has the sessions of each project under its name, also those that work with no window, with their size and age.", at = "crates/furb-window/widgets" },
-  { says = "He chooses several sessions in the list and pauses or ends them in one act, also those that still open.", at = "crates/furb-window/widgets" },
-  { says = "Each project has a small logo or a colored sign of its own, the same at each place where it is named.", at = "crates/furb-window/widgets" },
-  { says = "Each session says with no press whether it works, rests or cannot be reached, who began it and what it does now.", at = "crates/furb-window/widgets" },
-  { says = "The sessions of all worktrees of a repository stand under the one name of that project, each with its branch.", at = "crates/furb-session" },
-  { says = "A session that he removes goes with all its files to the trash of his system, and no empty row of it stays.", at = "crates/furb-session" },
-  { says = "A session with no folder says so in the top and in the list.", at = "crates/furb-window/widgets" },
-  { says = "He keeps a session or an agent at the top of its list.", at = "crates/furb-window/widgets" },
-  { says = "A session begun with no folder has a place of its own for its files, and he can open it.", at = "crates" },
-  { says = "On a row of that list he renames, pauses, ends or archives a session or, after one question, removes it.", at = "crates/furb-window/widgets" },
-  { says = "He puts his sessions and agents into groups that he names.", at = "crates/furb-window/widgets" },
 ]
 
 [[story]]
