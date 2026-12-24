@@ -312,18 +312,30 @@ lines = [
   { says = "A kill at any moment loses nothing and does nothing twice.", run = "survive-kill", at = "crates/furb-session" },
   { says = "Each message of a person stands there once, whatever is cut around it.", run = "no-lost-word", at = "crates/furb-session" },
   { says = "A session always runs the newest furb, and to go over to it cuts nothing.", run = "survive-build", at = "crates/furb-session" },
-
   { says = "A session that stands goes on with the furb that it had or the newest one, and never with that of whoever opens a window there.", run = "breaks:lent", at = "crates/furb-protocol" },
-  { says = "A long text that he gives by a pipe arrives whole, also when the session is busy, and who waits for an answer gets it however often the session begins anew.", run = "breaks:longsaid,outwaits", at = "crates/furb-protocol" },
   { says = "Each session of a folder can be opened again by its name, also a run that is over, and one whose folder moved after the first session there was removed.", run = "breaks:orphaned + run", at = "crates/furb" },
   { says = "The largest session opens in 15 seconds with 500 MB at most.", run = "open-fast", at = "crates/furb-session" },
   { says = "The same events give the same session.", run = "no-drift", at = "crates/furb-agent/interpreter" },
   { says = "By a setting, sessions are copied to a second disk or machine while they work.", run = "breaks:secondcopy", at = "crates/furb-log" },
+  { says = "When the files of the furb that runs go away under an open session, each kit goes on as it was, and one line says what is gone.", run = "breaks:unbuilt", at = "crates/furb-session" },
+  { says = "When the folder of one kit goes away while furb runs, one line names the kit and how it comes back, and that line goes once the folder is there again.", run = "breaks:kitgone", at = "crates/furb-session" },
+]
+
+[[story]]
+name = "arrives-once"
+when = "now"
+ruled = 2026-12-24
+wants = "What I send, ask or stop arrives once, also when the link breaks at that moment, so I never wonder whether to do it again."
+way = [
+  "He sends a long text, or his script asks something, and the link is cut before the answer.",
+  "It goes on by itself: his words stand there once, and the work is done once.",
+  "He stops something in such a moment, and it stays stopped.",
+]
+lines = [
+  { says = "A long text that he gives by a pipe arrives whole, also when the session is busy, and who waits for an answer gets it however often the session begins anew.", run = "breaks:longsaid,outwaits", at = "crates/furb-protocol" },
   { says = "A stop of work that runs holds also when the link was cut before it arrived.", run = "window:stops_cut", at = "crates/furb-session" },
   { says = "A script that asks furb again after a cut gets the answer of its first try, and the work is done once.", run = "breaks:reasked", at = "crates/furb" },
   { says = "A message that he stops before it reached the session never starts.", run = "window:unstarts", at = "crates/furb-window/widgets" },
-  { says = "When the files of the furb that runs go away under an open session, each kit goes on as it was, and one line says what is gone.", run = "breaks:unbuilt", at = "crates/furb-session" },
-  { says = "When the folder of one kit goes away while furb runs, one line names the kit and how it comes back, and that line goes once the folder is there again.", run = "breaks:kitgone", at = "crates/furb-session" },
 ]
 
 [[story]]
