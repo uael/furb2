@@ -11,7 +11,7 @@ import os, pathlib, shutil, signal, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from kills import ROOT, TMP
 
-HEAD = '# /// script\n# requires-python = "==3.14.*"\n# [tool.furb.{name}]\n# when = "commit"\n# reads = ["{reads}"]\n# ///\nimport os, pathlib, signal\nopen("{out}/ran", "a").write("{name} ")\n'
+HEAD = '# /// script\n# requires-python = "==3.14.*"\n# [tool.furb.{name}]\n# when = "commit"\n# reads = ["{reads}"]\n# ///\nimport os, pathlib, signal, sys\nopen("{out}/ran", "a").write(":".join(["{name}", *sys.argv[1:]]) + " ")\n'
 CHECKS = {"holds": ("a.txt", ""), "falls": ("b.txt", 'raise SystemExit("the bridge is out")'), "killed": ("c.txt", 'if not pathlib.Path("{out}/calm").exists(): os.kill(os.getpid(), signal.SIGKILL)')}
 STANDS = """
 import subprocess, threading
@@ -25,7 +25,7 @@ PLANTS = [  # the law that sees it, and the edit
   ("what held", 'and not bench and proof(name, digest).exists()]', "and False]"), ("what broke", 'due if row[0] not in held and row[0] not in broke', "due if row[0] not in held"),
   ("what broke", "  good = not broke and", "  good = True or"), ("an edit", 'hashlib.sha256(repr([row', 'hashlib.sha256(repr([row[0]'),
   ("a name", "if name not in asked and not bench and name not in held and", "if name not in held and"), ("a kill", "elif wrong and not 0 <= CODES.get(name, 1) <= 128:", "elif False:"),
-  ("two at once", '{who}.{os.getpid()}.index', '{who}.index'),
+  ("two cases", "[*asked.get(name, []), *cases.split(\",\")]", "cases.split(\",\")"), ("two at once", '{who}.{os.getpid()}.index', '{who}.index'),
   ("an open file", "[^/.][^/]*", "[^/]+"), ("an open file", 'wrong[path] = f"{why}"; continue', 'sys.exit(f"{why}")'), ("an open file", "(path not in known, path)", "path"), ("an open file", "or not wrong)", "or True)"),
   ("a slow one", "if time.monotonic() - run.began > run.most and", "if False and"), ("a slow one", "self.signal(lives, signal.SIGKILL)", "self.signal([self.pid], signal.SIGKILL)"),
   ("a slow one", "self.signal(asked, signal.SIGUSR1)", "asked = []"), ("a slow one", "max(((len(place)", "min(((len(place)"),
@@ -73,6 +73,7 @@ def played(source, only=""):
       ("a kill", lambda: (root.parent / "calm").write_text("x") and check(), lambda ran, code, told: "killed" in ran and "killed: holds (" in told),
       ("what broke", lambda: check(), lambda ran, code, told: ran == [] and code and "the bridge is out" in told),
       ("a name", lambda: check("falls"), lambda ran, code, told: ran == ["falls"] and code and told.count("the bridge is out") == 1),
+      ("two cases", lambda: check("falls:a", "falls:b"), lambda ran, code, told: ran == ["falls:a:b"]),
       ("an edit", lambda: (root / "a.txt").write_text("two\n") and check(), lambda ran, code, told: ran == ["holds"]),
       ("two at once", lambda: (root / "target/xtask/all.index.lock").write_text("") or (root / "a.txt").write_text("three\n") and check(), lambda ran, code, told: ran == ["holds"] and "index.lock" not in told),
       ("an open file", opened, lambda ran, code, told: ran == ["holds"] and code == 1 and "holds: holds (" in told and "xtask/check/a_copy.py takes the name holds" in told and "xtask/check/half.py: fails" in told and "_try" not in told),
@@ -95,7 +96,7 @@ def main():
   with ThreadPoolExecutor() as pool: right, *wrong = pool.map(played, [source, *(source.replace(old, new) for _, old, new in PLANTS)], ["", *(law if law == "a slow one" else "" for law, _, _ in PLANTS)])
   if right: return print(f"FAULT {right[0]}: {right[1]}") or True
   missed = [f"{law}: {old!r} became {new!r}, and {seen[0] if seen else 'nothing'} saw it" for (law, old, new), seen in zip(PLANTS, wrong) if not seen or seen[0] != law]
-  print(*(f"NOT SEEN {one}" for one in missed), f"9 laws hold, and {len(PLANTS) - len(missed)} of {len(PLANTS)} planted faults are seen", sep="\n")
+  print(*(f"NOT SEEN {one}" for one in missed), f"10 laws hold, and {len(PLANTS) - len(missed)} of {len(PLANTS)} planted faults are seen", sep="\n")
   return bool(missed)
 
 if __name__ == "__main__": sys.exit(main())

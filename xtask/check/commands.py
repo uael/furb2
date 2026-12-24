@@ -183,6 +183,10 @@ def said(walk):
   several = {n for n, f in walk.furb._actions().items() if any(kind in (str, int, float) and p.kind is not p.KEYWORD_ONLY for p, kind in walk.furb._words(f)[1:])}
   yield from [f"no line of LINES says which words of /{name} go where" for name in sorted(several - older(walk) - {line[1:].split()[0] for line in LINES})]
 
+def uncounted(text):
+  """The words without their numbers: a count of the context is right at its moment, and a command comes at another one than a program."""
+  return re.sub(r"\s*\d[\d,]*", " 0", text)
+
 def doors(walk, seen, name, f):
   """What is wrong with one function, through both of its doors."""
   ends, end = [], ""
@@ -192,7 +196,7 @@ def doors(walk, seen, name, f):
     seen[how] += 1; ends.append(how)
     if how in ("breaks", "never ends"): yield f"{name}(**{words}) {how}: {end[:200]}"
     elif came != sent: yield f"{line} sends {came}, and the function sends {sent}"[:700]
-    elif len(answers) != 1 or not answers[0].endswith(walk.furb.shorten(end, 2000).strip() or "done"): yield f"{line} is answered {answers}, and the function {how} with {end!r}"[:700]
+    elif len(answers) != 1 or not uncounted(answers[0]).endswith(uncounted(walk.furb.shorten(end, 2000).strip() or "done")): yield f"{line} is answered {answers}, and the function {how} with {end!r}"[:700]
   if "ends" not in ends: yield f"{name} never comes to a good end: {end[:200]}"
 
 PLANTS = [
@@ -200,7 +204,7 @@ PLANTS = [
   ("a list stays a text", '  if kind is list and said[:1] != "[": return said.split()\n', ""), ("the rest is cut", 'else (rest.removeprefix(', 'else (rest[:3].removeprefix('),
   ("the text of a file goes into its name", " or q.default is None and k is str", ""), ("a name takes the words after it", '"id", "to", "name", "key", "label"', ""), ("a text gives words away", "(t in (bool, int, float) or p.name in", "(True or p.name in"),
   ("a number takes the words after it", "t in (bool, int, float) or ", ""), ("the last word keeps its name", '.removeprefix(p.name + "=")', ""),
-  ("a function has no first line", '  """Take furb and its kits as their files are now. Work goes on."""\n', ""), ("a verb does not say whom it is for", '"commit pull_request', '"pull_request', "git"), ("a word does not say what it names", 'WORDS = {"later": {"name": "question"}}\n', "", "choose"), ("a word names what no window knows", '"wake": {"name": "paused agent"}', '"wake": {"name": "sleeper"}', "agents"), ("the list says too much", '"Change the model"', '"Change the model from your next reply on"'),
+  ("a function has no first line", '  """Take furb and its kits as their files are now. Work goes on."""\n', ""), ("a verb does not say whom it is for", '"commit pull_request', '"pull_request', "git"), ("a word does not say what it names", '"later": {"name": "question"}, ', "", "choose"), ("a word names what no window knows", '"wake": {"name": "paused agent"}', '"wake": {"name": "sleeper"}', "agents"), ("the list says too much", '"Change the model"', '"Change the model from your next reply on"'),
   ("the answer is lost", "    told, failed = \"\" if got is None", "    told, failed = \"\" if got is not None"),
 ]
 

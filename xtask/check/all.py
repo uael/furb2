@@ -326,12 +326,19 @@ def one(name, check, cases, digest):
   print("\n  ".join([f"{name}: {verdict} ({took:.1f} s, {USED.get(name, 0):.0f} of processor)", *wrong[:40]]), flush=True)
   return not wrong
 
+def named(words):
+  """The cases of each check that somebody names, or None for all of them: `window:a window:b` plays both, and `window window:a` the whole."""
+  asked = {}
+  for name, _, cases in (word.partition(":") for word in words):
+    asked[name] = [*asked.get(name, []), *cases.split(",")] if cases and asked.get(name, []) is not None else None
+  return asked
+
 def main(words):
   bench, words = words[:1] == ["--bench"], [word for word in words if word != "--bench"]
   files = tree("all")
   checks = found(files, wrong := {})
   if words == ["--list"]: return print(*(f"{name:<12}{check['when']:<8}{' '.join(check['places'])}" for name, check in checks.items()), sep="\n")
-  asked = {name: cases.split(",") if cases else None for name, _, cases in (word.partition(":") for word in words if word not in ("--quick", "--all", "--long"))}
+  asked = named([word for word in words if word not in ("--quick", "--all", "--long")])
   if unknown := [name for name in asked if name not in checks]: sys.exit(f"nothing here has the name {unknown}. The checks are {' '.join(checks)}{''.join(f'. {why}' for why in wrong.values())}")
   wanted = ["bench"] if bench else ["commit", "change", "after"] if "--all" in words else ["after"] if "--long" in words else ["commit"] if "--quick" in words else ["commit", "change"]
   due = [(name, check, asked.get(name), number(files, check["places"])) for name, check in checks.items() if name in asked or not asked and check["when"] in wanted]
