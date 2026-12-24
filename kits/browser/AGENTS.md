@@ -12,6 +12,7 @@
 | What an agent may do in his | What he asked for there. It sends, buys and deletes nothing that he did not name | 90. A question before each press (30): he then does it himself |
 | Agents beside each other | A jar of cookies for each agent of each session, in one browser that ends after half an hour with no step | 84. A browser for each (50): some 300 MB each |
 
+- An option of that server can take a word away from a tool: with `--backgroundNewPages` its `new_page` knows no `background`, and each page in the browser of the person was refused after he had said yes. `try.py` asks the server, at the version and with the options of the kit, for each word that a verb gives.
 - It runs from the home folder: `mcp.py` holds a server for each folder, and two of them would be two browsers.
 - A page has its number in the row that ends with `[selected]`. A number is that of the browser that runs: after its end the same number can be another page.
 - Its real way was played by hand on 24 December: a form filled, sent and seen, a page that is gone, and a second address. Not played by a check, since that needs Chrome and the network: a change of the version is played by hand first.
