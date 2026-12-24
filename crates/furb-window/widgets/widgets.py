@@ -81,7 +81,9 @@ def top():
   if here: right = [(short(", ".join(here), 40) + " here", "dim"), *right]
   if not me.beside and len(some) > 1: right += [("   ", ""), (f"{len(some)} agents", "ember glow", "key ctrl+b")] if any(a.agent != view.agent for a in going()) else [(f"   {len(some)} agents", "dim", "key ctrl+b")]
   if me.linked and not me.beside and not fresh(): right += brief(view.agent)
-  return text((last or "/", "bold", "folder"), (f"  {before}" if before else "", "faint", "folder"), *[(f"   → {short(read["name"] or read["kind"] or "context", 24) if read else to}", "faint", "key alt+right") for to, read in trail.next[-1:]], lead=[("furb  ", "bold accent")] * (not fresh()) + [("← ", "dim", f"agent {home()}")] * (view.agent != home()) + [(view.agent + "  ", "bold", f"agent {home()}")] * (view.agent != "main"), right=right, cut=True)
+  name = short(headed(own), 40 if me.width >= 90 else 20) if (own := next((one for one in siblings.rows or [] if one["id"] == getattr(me, "session", None) and one.get("name")), None)) and not fresh() else ""  # which of his windows this is
+  if name == last: name = ""
+  return text(*[(name + "  ", "bold")] * bool(name), (last or "/", "" if name else "bold", "folder"), (f"  {before}" if before else "", "faint", "folder"), *[(f"   → {short(read["name"] or read["kind"] or "context", 24) if read else to}", "faint", "key alt+right") for to, read in trail.next[-1:]], lead=[("furb  ", "bold accent")] * (not fresh()) + [("← ", "dim", f"agent {home()}")] * (view.agent != home()) + [(view.agent + "  ", "bold", f"agent {home()}")] * (view.agent != "main"), right=right, cut=True)
 
 # The room.
 
@@ -824,7 +826,9 @@ def tool(run):
   run_ = re.sub(r"(?s)^(?:\s*(?:(?:for|while|until)\b.*?[\s;]do|if\b.*?[\s;]then)\s)+", "", bare(run)[:600])  # what a loop does says more than that there is one
   if SCRIPTED.match(run_): return "a script"
   run_ = OPTIONS.sub("", GIVEN.sub("", run_))
-  run_ = next((part for part in PARTS.findall(run_) if (first_ := LEADS.match(part)) and first_[1].rpartition("/")[2] not in PREPARES), run_)  # what it only prepares, or says beside its work, names it last
+  all_ = PARTS.findall(run_)
+  run_ = next((part for part in all_ if (first_ := LEADS.match(part)) and first_[1].rpartition("/")[2] not in PREPARES), run_)  # what it only prepares, or says beside its work, names it last
+  if LOOKS.match(run_): run_ = next((part for part in all_ if WRITES.search(part)), run_)  # a file that it made counts more than the look at it
   words_ = [w for w in re.split(r"\s+|[;|&]+", run_[:300]) if w and not re.match(r"-|\w+=|[({]$", w)]
   while len(words_) > 1 and re.fullmatch(r"python[\d.]*|uv|run|sh|bash|exec|nice|time|env|timeout|\d+[sm]?", words_[0].rpartition("/")[2]): words_.pop(0)
   first = (words_ or [str(run)])[0].strip("\"'(),:").rpartition("/")[2]
@@ -833,6 +837,8 @@ def tool(run):
   return f"{first} {words_[1]}" if len(words_) > 1 and first in ("git", "gh", "cargo", "npm", "pnpm", "yarn", "bun", "make", "docker", "kubectl", "brew", "go", "furb") and re.fullmatch(r"[a-z][\w:-]*", words_[1]) else first
 
 PARTS = re.compile(r"""(?:[^;&|\n"']|"(?:\\.|[^"\\])*"|'[^']*'|&(?!&)|\|(?!\|))+""")  # the commands of a line, each with its pipe
+LOOKS = re.compile(r"\s*(?:wc|cat|ls|head|tail|stat|file|du)\b")
+WRITES = re.compile(r"""(?<![\d&>=-])>>?\s*(?!/dev/)["']?[\w./~$]""")
 LEADS = re.compile(r"[\s({&|]*(?:\w+=\$\(|\w+=(?!\S*\$\()\S*\s+)*([^\s;|&=]+)(?=[\s;|&)]|$)")
 SCRIPTED = re.compile(r"\s*(?:(?:uv|run|exec|nice|env|time|-\S+|\d+)\s+)*(?:\S*/)?(?:python[\d.]*|node|ruby|perl|sh|bash|zsh)(?:\s+-\w+)*?\s+(?:-|-\w*[ce])(?=\s|$)")
 GIVEN = re.compile(r"(?s)<<-?\s*(['\"]?)(\w+)\1.*?(?:\n\s*\2[ \t]*(?=\n|$)|\Z)")
@@ -899,7 +905,8 @@ def summed(those, bad, alone):
     elif len(of) == 1 and alone and k == "bash": made += [("ran ", ""), (short(ran_as(of[0].words[0]), max(90, me.width)), "dim")]
     elif alone and k == "bash":
       tools = [*dict.fromkeys(tool(str(b.words[0])) for b in of)]
-      tools = [t for t in tools if t not in PREPARES] or tools
+      files_ = {tool(str(b.words[0])) for b in of if WRITES.search(bare(b.words[0]))}  # what made a file is named, however small its program is
+      tools = [t for t in tools if t in files_ or t not in PREPARES] or tools
       made += [("ran ", ""), (", ".join(tools[:3]), ""), (f" and {many(len(tools) - 3, 'other')}" if len(tools) > 3 else f"  {len(of)} times" if len(tools) == 1 else "", "dim")]
     elif len(of) == 1 and k == "read": made += [("read ", ""), file_as(of[0].words[0])]
     elif k == "talk":
@@ -1066,7 +1073,9 @@ def noted(i): return text((i.text, i.style), lead="  ")
 
 def going(asks=False):
   """The calls that run, with those that wait for an answer when asks is set."""
-  return [a for a in seen_running() if asks or a.kind != "ask"]
+  return seen_running() if asks else at_work()
+@once
+def at_work(): return [a for a in seen_running() if a.kind != "ask"]
 @once
 def seen_running(): return [a for a in running() if not hidden_(a)]  # each agent of the list asks for it, and each kit has a say on each call
 
@@ -1490,6 +1499,7 @@ def steered(agent, person, soon):
   said = [one for one in show("steers", agent, person) or [] if isinstance(one, (tuple, list))]
   if draft.python: said, who = said[:2], ""  # no model reads it
   ways = [("  Prompt  ", "dim" if draft.python else "bold mark", "mode prompt"), ("  Python  ", "bold mark" if draft.python else "dim", "mode python"), (" " + keyed("ctrl+r"), "faint", "mode prompt" if draft.python else "mode python"), ("   ", "")]
+  if who: left_ = me.width - 2 * edge() - 16 - sum(len(str(one[0])) for one in [*ways, *said]); who = short(who, left_) if left_ >= 8 else ""  # who answers and how much it thinks stand whole, and the account has what is left
   rows = ["", text(*ways, *said, right=soon or (f"  account {who}" if who else "", "faint", "model"), cut=True)]
   if me.whole and here and not soon: me.shown["steers"] = rows
   return rows
@@ -1823,6 +1833,7 @@ def search():
     match name:
       case "type" | "paste": anew(now.seek + x[0])
       case "backspace": anew(now.seek[:-1])
+      case "ctrl+u": anew("")
       case "enter" | "up" | "ctrl+f": find(1)
       case "down" | "shift+enter": find(-1)
       case "esc" | "ctrl+c": now.seek, now.hit, now.looks = None, None, False; dialogs.remove(dialog)
@@ -1953,7 +1964,7 @@ def _(_):
   agent = agents.get(view.agent, {})
   return [(f"{agent.get('model')} has {agent.get('used') or 0:,} tokens in its context", ""), ("   click to choose another", "faint")]
 @tip("effort")
-def _(_): return [("effort, effort, how much it thinks", ""), ("   click to choose another", "faint")]
+def _(_): return [("effort, how much it thinks", ""), ("   click to choose another", "faint")]
 @tip("bar")
 def _(_): return [("drag to scroll", "faint")]
 
