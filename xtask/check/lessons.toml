@@ -54,6 +54,7 @@ name = "silence"
 cause = "A part can stand still, and no value says what it waits for, since when and who can act."
 once = "Threads at rest with work open, 65 messages of the owner in four days that ask whether it runs, a reply that waits at a limit, a word that waits for itself, a window with no sign of a daemon that opens a large session."
 held = [
+  { law = "A text that furb refused wakes the expert of its path with the whole fault, and a person reads one line that names him.", case = "xtask/check/breaks.py mends", at = "kits/team/agent.py", line = "else: say(told_, who)", instead = "else: pass" },
   { law = "`furb ask` and `furb say` end when their question or command was stopped, failed or was left, and exit 1.", case = "xtask/check/breaks.py unsaid" },
   { law = "One place asks a model, and an open ask with nothing that runs is asked.", case = "xtask/check/orders.py an ask with no call rests" },
   { law = "A program that waits for itself, or a ring of them, is told.", case = "xtask/check/breaks.py itself" },
