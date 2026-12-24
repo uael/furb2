@@ -68,7 +68,7 @@ async def look(*words):
   for top in [top for top, why in _tops.items() if why == "own"]: _tops[top] = ""
   _tops.update(dict.fromkeys(await _works_in(), "own"))
   below = _below(False)
-  await _tell([top for top, why in _tops.items() if why or any(map(_holds, _files(top)))])
+  await _tell([top for top, why in _tops.items() if why or any(map(_holds, _files(top)))], up=0 if getattr(me, "risen", False) else 12)  # while the first look runs it knows no folder above
   await _homed(await below, False)
 
 def _bare():
@@ -129,6 +129,7 @@ async def look_above(*_):
   _tops.update(({} if me.given.get("bare") else {"~/.agents": "up", "~/.claude": "up", "~/.codex": "up"}) | dict.fromkeys(await _works_in(), "own"))
   below = _below(True)
   await _tell([top for top, why in _tops.items() if why or any(map(_holds, _files(top)))], up=12)
+  me.risen = True
   await _homed(await below, True)
 
 @on("call")
