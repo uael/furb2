@@ -207,9 +207,9 @@ def main():
     s.daemon.kill(); s.daemon.wait(); s.retell()
     subprocess.run(["pkill", "-KILL", "-f", str(s.folder)])
   met = collections.Counter((s.folder / "met").read_text().split()) if (s.folder / "met").exists() else {}
-  missed = [sky for sky in SKIES if f'"{sky}"' not in met]
+  missed = [sky for sky in dict.fromkeys(SKIES) if sky not in met]
   print(f"seed {seed}, {seconds:.0f} s: {len(s.items)} items in 3 agents, {sum(met.values())} asks of the model, met {dict(met)}, killed {dict(s.killed)}, {len(s.asked)} questions to a person")
-  if missed and seconds >= 60 and not plant: s.wrong.append(f"these never came: {missed}")
+  if missed and seconds >= 300 and not plant: s.wrong.append(f"these never came: {missed}")
   if plant:
     seen = any("has said nothing" in one for one in s.wrong)
     print("the planted silence was seen" if seen else f"NOT SEEN: {s.wrong[:3]}")

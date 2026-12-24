@@ -103,6 +103,9 @@ def play(case):
   if case == 'lifted' and first or case == 'another model' or case == 'one signed out' and account == 'b':
     limits('rejected', int(time.time()) + 90000)
     return tell(type='result', is_error=True, result='You have hit your limit')
+  if case == 'a reset that passed' and first:
+    limits('rejected', int(time.time()) - 2)
+    return tell(type='result', is_error=True, result='You have hit your limit')
   if case == 'limit' and first or case == 'both limits' and len(starts) < 3 or case in ('other account', 'what it passed', 'no secret', 'a key after the rest') and account == 'a':
     limits('rejected', int(time.time()) + (2 if case != 'both limits' or account == 'b' else 60))
     return tell(type='result', is_error=True, result='You have hit your limit')
@@ -263,6 +266,8 @@ CASES = {
   'a thought behind an image': ({}, REPLY, None, ("if kept.get('beside', beside.hexdigest()) != beside.hexdigest()", "if False")),
   'another model': ({'accounts': [A], 'fallback': 'openrouter/x'}, [], r'\Alimit: .*a is at its limit until .*\[\d+ openrouter/x\]', ("if settings.get('fallback')", "if None")),
   'lifted': ({'accounts': [A]}, ['a is at its limit until'] + REPLY, None, ("and not sooner()", "")),
+  'a reset that passed': ({'accounts': [A]}, ['a is at its limit until'] + REPLY, None, ("5 if end > time.time() - 60 else 300", "300")),
+  'a limit that is over': ({'accounts': [A]}, REPLY, None, (" if known is None or known > time.time() else self.until(name)", "")),
   'a full account is tried by one': ({'accounts': [A]}, REPLY, None, ("if account and not accounts.takes(account['name']):", "if False:")),
   'a full account is tried each minute': ({'accounts': [A]}, REPLY, None, ("if full and not free:", "if False:")),
   'a full account that opens': ({'accounts': [A]}, REPLY, None, ("tidy(begun, accounts.speaks, lambda: accounts.answers(name, since)", "tidy(begun")),
@@ -314,7 +319,7 @@ HISTORY = {
   'a tool ran that Claude had refused, or twice (5f8f08f)': ['wire: tools', 'Claude has no tool here'],
   'a request that was tried again counted twice in the context (4c1ee9d)': ['network', 'busy'],
   'an account had no money left, and the free ones were never tried': ['spend limit', 'no credits'],
-  'the work stood still after the reset of a limit (eea019f)': ['limit', 'lifted', 'both limits'],
+  'the work stood still after the reset of a limit (eea019f)': ['limit', 'lifted', 'both limits', 'a reset that passed'],
   'a reply was charged to credits (eee4a1f)': ['credits'],
   'the cache was asked for an hour, which costs more (4a27b23)': ['wire: cache'],
   'Claude Code changed a heavy image the first time alone, so what stood behind it was written again': ['wire: past'],
@@ -760,7 +765,12 @@ def wrong(folder, program, case):
         return 'an old thought %s, %d s after the last look' % ('is gone' if stands else 'still stands', since)
     return None
   if case == 'lifted':  # another ask of the person finds that the limit was lifted before its reset
-    threading.Timer(1.5, lambda: [os.remove(one) for one in glob.glob(os.path.join(folder, 'state/furb/claude/accounts/a/limits.json'))]).start()
+    def lifts(known=os.path.join(folder, 'state/furb/claude/accounts/a/limits.json'), ends=time.time() + 30):
+      while time.time() < ends and not (os.path.exists(known) and '"all"' in read(folder, known)):
+        time.sleep(0.05)  # on a busy machine the limit is told seconds after the start
+      time.sleep(0.5)
+      os.path.exists(known) and os.remove(known)
+    threading.Thread(target=lifts, daemon=True).start()
   asked = time.time()
   child = ask(folder, program, case, {'login': GROWN[:1], 'a torn file': GROWN[:1], 'heads': HEADS, 'an image': SEEN, 'an image of another kind': SEEN, 'a thought behind an image': SEEN, 'many images': MANY, 'a mark too many': COPIED}.get(case, GROWN[:3]))
   if case == 'stop':
@@ -909,6 +919,19 @@ def wrong(folder, program, case):
       child.communicate(timeout=20)
     one, two = sorted(map(float, read(folder, 'times').split()))
     return two - one < 2.9 and 'two asks wrote the same start at once, %.2f s apart' % (two - one)
+  if case == 'a limit that is over':  # one ask tries the account, and each other one names the time of its own try
+    known, now = os.path.join(folder, 'state/furb/claude/accounts/a/limits.json'), time.time()
+    os.makedirs(os.path.dirname(known), exist_ok=True)
+    with open(known, 'w') as file:
+      json.dump({'resets': 0, 'until': {'all': now - 5}, 'opens': {'all': now - 5}, 'why': 'at its limit until X', 'asked': now, 'tried': now}, file)
+    child = ask(folder, program, case, GROWN[:3])
+    late = threading.Timer(15, lambda: child.poll() is None and os.killpg(child.pid, signal.SIGKILL))
+    late.start()
+    told = next((json.loads(line) for line in child.stdout if '"until"' in line), {})
+    late.cancel()
+    child.poll() is None and os.killpg(child.pid, signal.SIGKILL)
+    child.communicate()
+    return (told.get('until') or 0) <= now and 'an ask waits for a time that is over: %s' % told
   if case.startswith('a full account'):  # four agents wait, and he lifts the limit by hand
     known, starts = os.path.join(folder, 'state/furb/claude/accounts/a/limits.json'), lambda: len(read(folder, 'starts').split())
     def since():

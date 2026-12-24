@@ -206,7 +206,8 @@ class Accounts:
     """When the account opens by what Claude said, while until() can be sooner, or None when nobody knows."""
     known = self.limits(name)
     ends = [(known.get('opens') or {}).get(key) for key in self.full(known)] + [self.out.get(name, (0, None))[1]] * (name in self.out)
-    return max(ends) if ends and None not in ends else None
+    known = max(ends) if ends and None not in ends else None
+    return known if known is None or known > time.time() else self.until(name)  # it did not open, and one ask alone tries it: the time of that is over
 
   @contextlib.contextmanager
   def changes(self, name):
@@ -472,7 +473,7 @@ class Accounts:
       return False
     end = max([info.get('resetsAt') or 0] + [one.get('resetsAt') or 0 for one in windows if one.get('status') == 'rejected'])
     one_model = re.search('opus|sonnet|haiku|fable', info.get('rateLimitType') or '')
-    end = end if end > time.time() else time.time() + 300
+    end = end if end > time.time() else time.time() + (5 if end > time.time() - 60 else 300)  # one that passed while Claude told it, or while the machine slept, holds nobody up
     self.park(name, 'at its limit until ' + time.strftime('%a %H:%M', time.localtime(end)), min(end, time.time() + AGAIN), self.model if one_model else 'all', end)
     return True
 
