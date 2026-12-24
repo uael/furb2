@@ -38,6 +38,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | discussions | What is said about a line of a file, a file or a call stays there, for all to read and to answer in the window. | on |
 | [git](#git) | The changes of the work as a diff that you read and comment on in the window, a commit and a pull request. | on |
 | [guard](#guard) | Lets you have a say in what commands do: rules that hold one until you say yes, or refuse it, files that none opens, folders outside of which none writes, and agents that read and run but change no file. | off |
+| improve | Shows the loop in which furb repairs its own faults, with each try and what the judge says, and starts or stops it. | off |
 | invite | Others come in from their own machines through ssh, each with a key of his own. | on |
 | [learn](#learn) | Saves what the work taught before the context is compacted, and makes the slowest step cheaper. | on |
 | [mcp](#mcp) | Servers of the Model Context Protocol: each tool of one is a function. | off |
