@@ -76,8 +76,8 @@ def _hears(who="", *_):
 
 @on("call")
 def _lets_go(*_):
-  """He waits for a sound, so what other kits look up before a reply holds this one for half a second and no more: on a busy machine it held it for 5 to 25 s. What it finds later stands in the turn after."""
-  if not _voice() or not any(_holds()) or (left := getattr(me, "heard", -9) + 0.5 - loop().time()) < -60: return
+  """He waits for a sound, so what other kits look up before a reply holds this one for a tenth of a second and no more: on a busy machine it held it for 5 to 25 s. What it finds later stands in the turn after."""
+  if not _voice() or not any(_holds()) or (left := getattr(me, "heard", -9) + 0.1 - loop().time()) < -60: return
   def now():
     for a in [*_holds()]: a.before_reply = False
     _offer()
