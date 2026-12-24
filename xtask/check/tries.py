@@ -101,7 +101,8 @@ def once(room):
   (room.at / "crates/a").mkdir(parents=True); room.put(**{"crates/a/a.rs": "rust", "crates/a/a.sql": "+sql"}); room.git("add", "crates"); room.git("commit", "-q", "-m", "b")
   def plays(*words): return room.tries(*words, "--", "sh", "-c", 'cat "$FURB"; case "$FURB" in "$PWD"/*) ;; *) echo elsewhere;; esac', FURB=None, PATH=f"{tools}:{os.environ['PATH']}")[:2]
   with ThreadPoolExecutor(2) as pool: both = [*pool.map(plays, ("mine", "other"))]
-  if both != [(0, "rust+sql")] * 2 or (many := count.read_text().count("\n")) != 1: return f"one Rust is built twice: {both} {many}"
+  many = count.read_text().count("\n") if count.exists() else 0
+  if both != [(0, "rust+sql")] * 2 or many != 1: return f"one Rust is built twice: {both} {many}"
   if (got := plays("mine", "--plant", "crates/a/a.rs", "rust", "bad")) != (0, "bad+sql"): return f"a planted fault in the Rust is not built: {got}"
   if (got := count.read_text().split()) != ["warn"]: return f"what a planted fault leaves unused ends its build, or that of another: {got}"
   room.put(**{"crates/a/a.sql": "+new"})

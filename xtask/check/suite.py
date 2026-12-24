@@ -21,6 +21,7 @@ GROUPS, MACS = 14, 2  # machines at once. GitHub gives 20 to an account that pay
 GOAL = 45  # seconds that a group shall take
 AGAIN = 60  # seconds after which no red check of a group begins its second play, so many that are red hold back no verdict
 CORES = {"ubuntu-latest": 4, "macos-15": 3}
+STEADY = 8  # runs on end in which a check that broke must hold, before a commit is named as what broke it
 SHELF = "refs/verdicts/"  # RUN-ATTEMPT-GROUP at origin: `verdicts`, and `out` with all that the checks said
 
 def due():
@@ -79,7 +80,7 @@ def play(names):
     if time.monotonic() > until: found[name]["once more"] = False; continue
     again = runs(name).get(name, found[name])
     found[name] = again | {"once": found[name]["said"][:3] or [found[name]["head"]]} if again["held"] else again
-  for name, one in found.items(): one |= {"places": checks[name]["places"], "file": checks[name].get("file", "crates")}
+  for name, one in found.items(): one |= {"places": checks[name]["places"], "file": checks[name].get("file", "crates"), "on": checks[name].get("on") or ""}
   tells(os.environ["GROUP"], verdicts=json.dumps({"sha": os.environ["GITHUB_SHA"], "found": found}), out="\n".join(texts))
   return any(not one["held"] for one in found.values())
 
@@ -93,7 +94,7 @@ def end():
 
 def kept(home): return cloud.shelf(home) / "suite.json"
 
-def known(home): return json.loads(kept(home).read_text() if kept(home).exists() else '{"seen": [], "green": {}, "red": {}}')
+def known(home): return {"seen": [], "green": {}, "red": {}, "shaky": {}, "once": {}} | json.loads(kept(home).read_text() if kept(home).exists() else "{}")
 
 def above(): return pathlib.Path(git("rev-parse", "--path-format=absolute", "--git-common-dir")).parent
 
@@ -103,17 +104,17 @@ def watch():
   landed = {row["title"]: row["who"] for row in map(json.loads, (home / ".git/team/lines.jsonl").read_text().splitlines()[-6000:]) if row.get("kind") == "landed" and row.get("ok")}
   address = re.sub(r"^git@([^:]+):|\.git$", lambda m: f"https://{m[1]}/" if m[1] else "", git("remote", "get-url", "origin"))
   def red(name, one, sha, ref):
-    """Who made it red: each commit since it held that changed what it reads. One that never held there is a fault of the check until somebody shows another cause."""
+    """Who made it red: each commit since it held that changed what it reads. One that never held there goes to the owner of the check."""
     if name in state["red"]: return
     state["red"][name] = sha
-    held = state["green"].get(name)
+    held = state["green"].get(name + one.get("on", ""))  # one that moved to another machine never held there
     rows = [row.split("\t") for row in git("log", "--format=%h\t%s", f"{held}..{sha}", "--", *filter(None, one["places"])).split("\n") if row] if held else []
-    makers = {}
-    for commit, title in rows: makers.setdefault(landed.get(title, door.owner(one["file"])), []).append(f"{commit} {title}")
+    makers, shaky = {}, state["shaky"].get(name, 0)
+    for commit, title in rows: makers.setdefault(door.owner(one["file"]) if shaky else landed.get(title, door.owner(one["file"])), []).append(f"{commit} {title}")
     first = "\n".join(f"  {line}" for line in one["said"][:8])
-    why = f"It held on {held[:9]}" if held else "It never held there, so the check itself can be wrong on that machine"
-    for who, own in (makers or {"dx" if not held else door.owner(one["file"]): []}).items():
-      since = f" Of what it reads, you changed since: {'; '.join(own[-4:])}." + f" So did {', '.join(sorted(makers.keys() - {who}))}." * (len(makers) > 1) if own else ""
+    why = f"It held on {held[:9]}{', but chance broke it before that' * bool(shaky)}" if held else "It never held there, so the check itself can be wrong on that machine, and xtask/check/AGENTS.md says what it lacks"
+    for who, own in (makers or {door.owner(one["file"]): []}).items():
+      since = f" Of what it reads, {'these changed' if shaky else 'you changed'} since: {'; '.join(own[-4:])}." + f" So did {', '.join(sorted(makers.keys() - {who}))}." * (len(makers) > 1) if own else ""
       told.setdefault(who, []).append(f"`{name}` is red on main at {sha[:9]}, {'twice in a row' if one.get('once more', True) else 'at its one play'} at GitHub: {one['head']}. {why}.{since}\n{first}\n  See it here: `cargo xtask try main -- cargo xtask check {name}`. All that it said there: `git show {ref}:out`")
   order = lambda ref: (int(ref[len(SHELF):].split("-")[0]), ref.endswith("-end"))
   refs = sorted(filter(None, git("for-each-ref", "--format=%(refname)", SHELF).split("\n")), key=order)
@@ -122,9 +123,11 @@ def watch():
     one = json.loads(git("show", f"{ref}:verdicts")); run = ref[:-4]
     if not ref.endswith("-end"):
       for name, row in one["found"].items():
-        if not row["held"]: red(name, row, one["sha"], ref); continue
-        state["green"][name] = one["sha"]; state["red"].pop(name, None)
-        if row.get("once"): told.setdefault("dx", []).append(f"`{name}` failed once at GitHub on {one['sha'][:9]} and held when it played alone: {' | '.join(row['once'])[:600]}")
+        if not row["held"]: red(name, row, one["sha"], ref); state["shaky"][name] = STEADY; continue
+        state["green"][name + row.get("on", "")] = one["sha"]; state["red"].pop(name, None)
+        state["shaky"][name] = STEADY if row.get("once") else max(0, state["shaky"].get(name, 0) - 1)
+        if row.get("once"): state["once"][name] = state["once"].get(name, 0) + 1
+        if row.get("once") and state["once"][name] % 3 == 0: told.setdefault("dx", []).append(f"`{name}` failed once at GitHub in {state['once'][name]} runs, the last on {one['sha'][:9]}, and held each time when it played alone: {' | '.join(row['once'])[:600]}")
     else:
       silent = [group["checks"] for n, group in enumerate(one["groups"]) if f"{run}-{n}" not in refs]
       if silent or "failure" in [one["jobs"][name] for name in ("plan", "furb", "furb-mac")]: told.setdefault("dx", []).append(f"The suite on {one['sha'][:9]} gave no verdict on {'; '.join(silent) or 'any check'}: {one['jobs']}. {address}/actions/runs/{run[len(SHELF):].split('-')[0]}")

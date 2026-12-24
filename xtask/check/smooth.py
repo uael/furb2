@@ -15,10 +15,10 @@
 # dependencies = ["pyte", "pillow", "freetype-py", "uharfbuzz"]
 # [tool.furb.smooth]
 # when = "after"
-# on = "mac"
 # builds = true
 # [tool.furb.smooth_sees]
 # when = "after"
+# on = "here"
 # builds = true
 # args = ["--control"]
 # ///

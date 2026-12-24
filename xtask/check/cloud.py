@@ -6,7 +6,7 @@ and the kit team by `elsewhere` in .furb/furb.toml: a `cargo xtask try` that wou
   python3 xtask/check/cloud.py elsewhere COMMAND    plays the tries of a shell command there. Its exit code is 69 when nothing ran there
 
 .github/workflows/prove.yml is the other half. Each machine has a furb of this commit, its texts and the interpreter, and is Linux, or macOS with --mac. What needs a session of somebody stays here.
-Whoever reads the repository reads each branch, each command and all that it writes, so a draft or a command that names something private is not sent."""
+A draft goes there as a commit below refs/drafts/, which is no branch, and goes when its run ends. Whoever reads the repository reads each draft, each command and all that it writes, so a draft or a command that names something private is not sent."""
 # /// script
 # requires-python = ">=3.9"
 # [tool.furb]  # no check: `cargo xtask try` calls it
@@ -21,6 +21,7 @@ SLOTS = 20  # machines at once for an account that pays nothing. What is more wa
 TAKES = 75  # seconds from the call to the verdict there, beside those of the command itself: 60 to 90 with a furb that is kept
 LOOK = 4  # seconds between two looks. All who wait share one, since a person has 5,000 of them in an hour
 TAIL = 25  # lines of each command that are told, and its whole output lies in a file
+DRAFTS = "refs/drafts/"
 SOURCES = ["crates/*.rs", "crates/*.sql", "crates/*/Cargo.toml", "crates/furb-agent/interpreter/renew.py", "crates/furb-agent/interpreter/interpreter.lock", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo"]
 
 class Nothing(Exception):
@@ -70,7 +71,7 @@ def used(home):
   return total
 
 def going(home):
-  """How many machines our plays have now, and the branches that a play left which was killed."""
+  """How many machines our plays have now, and the drafts that a play left which was killed."""
   count, left = 0, []
   for path in shelf(home).glob("*.jobs"):
     with contextlib.suppress(FileNotFoundError):
@@ -107,12 +108,12 @@ def plays(at, tree, home, commands, mac=False, raw=False):
   found = [] if lands else public.faults(tree, at, "--not", known)
   if found := found + [f"a command holds {kind}" for kind, form in public.kinds(home).items() if form.search("\n".join(commands))]: raise Nothing(public.refusal(found))
   name, (many, left) = f"prove-{at[:9]}-{os.getpid()}", going(home)
-  for branch in left: said("git", "push", "-q", origin, f":refs/heads/{branch}", at=home, ok=True)
+  for branch in left: said("git", "push", "-q", origin, f":{DRAFTS}{branch}", at=home, ok=True)
   mine, run, over = shelf(home) / f"{os.getpid()}.jobs", None, False
   mine.write_text(json.dumps([len(commands), None if lands else name]))
   if many + len(commands) > SLOTS: told(f"{many} machines there are ours already, of {SLOTS}, so some of these wait there")
   try:
-    if not lands: said("git", "push", "-q", origin, f"{at}:refs/heads/{name}", at=tree)
+    if not lands: said("git", "push", "-q", origin, f"{at}:{DRAFTS}{name}", at=tree)
     furb = key(at, tree, mac)
     built = json.loads(api(f"caches?key={furb}&ref=refs/heads/main", home))["total_count"] > 0
     given = {"commit": at, "name": name, "commands": json.dumps(commands), "key": furb, "built": str(built).lower(), "machine": "macos-15" if mac else "ubuntu-latest"}
@@ -128,7 +129,7 @@ def plays(at, tree, home, commands, mac=False, raw=False):
       time.sleep(1); over = next((one["status"] for one in runs(home) if one["id"] == run), "completed") == "completed"
   finally:
     if run and not over: said("gh", "run", "cancel", run, at=home, ok=True)
-    if not lands: said("git", "push", "-q", origin, f":refs/heads/{name}", at=tree, ok=True)
+    if not lands: said("git", "push", "-q", origin, f":{DRAFTS}{name}", at=tree, ok=True)
     mine.unlink()
   codes, folder, ended = [], pathlib.Path(tempfile.gettempdir()) / name, {job["name"]: job for job in jobs(home, run)}
   folder.mkdir()

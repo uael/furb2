@@ -23,8 +23,8 @@ def main():
   faults = [f"FAULT {one['name']} {one['version']} comes under {one['license'] or 'no license'}, which xtask/notices.py does not name as one that fits" for one in notices.crates() if not notices.fits(one["license"])]
   faults += [f"NOT SEEN {license!r}" for license, holds in PLANTS.items() if notices.fits(license) != holds]
   text = notices.notices(["aarch64-apple-darwin", "x86_64-unknown-linux-musl"])
-  # The C of zstd comes in a folder of a crate, compio names its license in Cargo.toml alone, and nucleo-matcher asks for the address of its source.
-  faults += [f"FAULT the notices lack {part!r}" for part in ("Copyright (c) Meta Platforms", "For zstd-sys", "the authors of compio", "https://crates.io/crates/nucleo-matcher/", "Mozilla Public License") if part not in text]
+  # One license of tracing-core stands in a folder of that crate, compio names its license in Cargo.toml alone, and nucleo-matcher asks for the address of its source.
+  faults += [f"FAULT the notices lack {part!r}" for part in ("Mathijs van de Nes", "the authors of compio", "https://crates.io/crates/nucleo-matcher/", "Mozilla Public License") if part not in text]
   print(*faults, f"{len(PLANTS)} planted licenses, {len(faults)} faults, {len(text) // 1000} KB of notices", sep="\n")
   return bool(faults)
 
