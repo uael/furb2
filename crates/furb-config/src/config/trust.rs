@@ -1,6 +1,6 @@
 //! trust: what a folder brings counts only once the person said yes to it, as it was then. He says so in his own file, in the part for that very
 //! folder, so no file that somebody else wrote can say it for him.
-use super::{Config, PROJECT, Source, Wish, given, on, parts, put, stamp, written};
+use super::{Config, Layer, Source, Wish, given, on, parts, put, stamp, written};
 use crate::{Kit, Known, Stamp, TRUST};
 use furb_machine::files::{self, Outcome};
 use serde::{Deserialize, Serialize};
@@ -157,7 +157,7 @@ impl Config {
       let from = (file.clone(), mine.line(part, TRUST));
       match given::<Vec<String>>(part.get(TRUST)) {
         Ok(said) => { self.trust.said.extend(said); self.trust.from = Some(from) }
-        Err(why) => { self.refuse((from.0, from.1, PROJECT), TRUST, why); lost = true }
+        Err(why) => { self.refuse((from.0, from.1, Layer::Project), TRUST, why); lost = true }
       }
     }
     if lost && let Some((Value::Array(said), Some(from))) = known.get(TRUST) && from.0 == file {
@@ -209,7 +209,7 @@ impl Config {
           self.waits.push(Waiting { name, digest: Some(digest), file: folder.clone(), line: 0, value: json!(text), more, sends: Vec::new(), kit: None });
         }
       },
-      Err(why) => self.refuse((self.places.short(&path), 0, 0), "", why),
+      Err(why) => self.refuse((self.places.short(&path), 0, Layer::Default), "", why),
     }
   }
 

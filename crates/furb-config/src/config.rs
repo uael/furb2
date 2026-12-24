@@ -52,18 +52,15 @@ struct Key {
   /// The file and the line that give the value, or nothing when the default holds.
   from: Option<(String, usize)>,
   /// The place of the table that gives it. A later one wins, also over one that names the model.
-  rank: usize,
+  rank: Layer,
   /// What another kit made of it, and why. What the files ask stays beside it.
   turned: Option<(Value, String)>,
 }
 
-/// The ranks: 0 is the default. A value that a broken file of the person gave last wins over the project, since it did then.
-const MINE: usize = 1;
-const PROJECT: usize = 2;
-const LAST: usize = 3;
-/// The first part of the file of the person that is for this folder. A longer path comes later.
-const PART: usize = 4;
-const OWN: usize = usize::MAX;
+/// Where a value stands. A later one wins. What a broken file of the person gave `Last` wins over the project, since it did then, and of the parts
+/// of his file that are for this folder the one with the longer path.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Layer { Default, Mine, Project, Last, Part(usize), Own }
 
 /// What a file says that cannot be, for one key or, with none, as a whole. Each other line of it holds.
 #[derive(Clone, Debug, Serialize)]
@@ -74,7 +71,7 @@ struct Wrong {
   why: String,
   /// The rank that the value would have.
   #[serde(skip)]
-  rank: usize,
+  rank: Layer,
 }
 
 #[derive(Clone, Debug)]
@@ -389,7 +386,7 @@ impl Config {
   pub(crate) fn read(shipped: Shipped, places: Places, old: Option<&Self>, known: &Known) -> Self {
     let (origin, machine) = (origin(&places.folder), machine(&places));
     let mut all = Self { shipped, places, origin, keys: Vec::new(), kits: Vec::new(), wrong: Vec::new(), trust: Trust::default(), waits: Vec::new(), leaving: Vec::new(), stamps: vec![(PathBuf::from(ZONE), stamp(Path::new(ZONE)))], machine };
-    let mine = all.parsed(&all.shipped.mine.clone(), LAST);
+    let mine = all.parsed(&all.shipped.mine.clone(), Layer::Last);
     all.trusted(mine.as_ref(), known);
     all.find(old);
     let model = "The model that answers in a session, such as \"opus\" or \"opus/high\"".to_owned();
@@ -400,24 +397,24 @@ impl Config {
     let lists = LISTS.map(|(key, title, about)| (key, title, "list of texts", json!([]), about.to_owned()));
     let core = core.into_iter().chain(lists).map(|(key, title, kind, default, about)| Setting { title: title.to_owned(), ..Setting::new(key.to_owned(), kind, default, about) });
     let each = core.chain(all.kits.iter().flat_map(|kit| kit.settings.clone()));
-    all.keys = each.map(|one| Key { value: one.default.clone(), one, from: None, rank: 0, turned: None }).collect();
+    all.keys = each.map(|one| Key { value: one.default.clone(), one, from: None, rank: Layer::Default, turned: None }).collect();
     let schema = all.shipped.home.join(SCHEMA);
     if !ours(&schema) {
       all.stamps.push((schema.clone(), stamp(&schema)));
-      all.refuse((all.places.short(&schema), 0, 0), "", FOREIGN.to_owned());
+      all.refuse((all.places.short(&schema), 0, Layer::Default), "", FOREIGN.to_owned());
     }
 
-    let [shared, own] = [(all.shared(), PROJECT), (all.shipped.own.clone(), OWN)].map(|(path, rank)| all.parsed(&path, rank));
-    let whole = [(&mine, MINE), (&shared, PROJECT), (&own, OWN)];
+    let [shared, own] = [(all.shared(), Layer::Project), (all.shipped.own.clone(), Layer::Own)].map(|(path, rank)| all.parsed(&path, rank));
+    let whole = [(&mine, Layer::Mine), (&shared, Layer::Project), (&own, Layer::Own)];
     let [of_mine, of_all, of_own] = whole.map(|(source, rank)| source.as_ref().map(|source| (source, source.doc.as_table() as &dyn TableLike, rank)));
     let mut tables: Vec<_> = of_mine.into_iter().chain(of_all).collect();
     if let Some((mine, all_parts)) = mine.as_ref().and_then(|mine| Some((mine, mine.doc.get("project")?.as_table_like()?))) {
       for (path, _) in all_parts.iter().filter(|(_, part)| !part.is_table_like()) {
-        all.refuse((mine.file.clone(), mine.line(all_parts, path), PART), "project", format!("what counts in {path} alone is a table"));
+        all.refuse((mine.file.clone(), mine.line(all_parts, path), Layer::Part(0)), "project", format!("what counts in {path} alone is a table"));
       }
       let mut here: Vec<_> = all_parts.iter().filter_map(|(path, part)| Some((all.covers(path)?, path, part.as_table_like()?))).collect();
       here.sort_by_key(|(near, ..)| *near);
-      for (rank, (_, path, table)) in (PART..).zip(here) {
+      for (rank, (_, path, table)) in (0..).map(Layer::Part).zip(here) {
         if table.contains_key(TRUST) && !all.exact(path) {
           all.refuse((mine.file.clone(), mine.line(table, TRUST), rank), TRUST, ELSEWHERE.to_owned());
         }
@@ -435,11 +432,11 @@ impl Config {
       }
     }
     if let (Some(from), Ok(one)) = (all.trust.from.clone(), all.setting(TRUST)) {
-      all.give(one, all.trust.value(), (from, PART));
+      all.give(one, all.trust.value(), (from, Layer::Part(0)));
     }
     all.keep(old, known);
     if let (Some((_, why)), Some(one)) = (all.waits(), all.waits.last()) {
-      all.refuse((one.file.clone(), one.line, 0), TRUST, why);
+      all.refuse((one.file.clone(), one.line, Layer::Default), TRUST, why);
     }
     all.join();
     all.order();
@@ -455,7 +452,7 @@ impl Config {
       let Some(from) = from.as_ref().filter(|from| name != TRUST && (from.0 != shared || self.holds_yes(name, value))) else { continue };
       let lost = self.wrong.iter().filter(|one| one.file == from.0 && (one.key.is_empty() || one.key == *name)).map(|one| one.rank).max();
       // The value to which he said yes holds on while another one waits.
-      let lost = lost.or_else(|| (from.0 == shared && self.waits_for(name)).then_some(PROJECT));
+      let lost = lost.or_else(|| (from.0 == shared && self.waits_for(name)).then_some(Layer::Project));
       if let Some(rank) = lost && let Ok(one) = self.setting(name) && one.fits(value).is_ok() {
         self.give(one, value.clone(), (from.clone(), rank));
       }
@@ -498,14 +495,14 @@ impl Config {
     self.places.folder.join(".furb/furb.toml")
   }
 
-  fn refuse(&mut self, (file, line, rank): (String, usize, usize), key: &str, why: String) {
+  fn refuse(&mut self, (file, line, rank): (String, usize, Layer), key: &str, why: String) {
     // What else was wrong in the last whole text of a torn file stands at other lines by now.
     if self.wrong.iter().any(|one| one.key.is_empty() && one.file == file) { return }
     self.wrong.push(Wrong { file, line, key: key.to_owned(), why, rank });
   }
 
   /// What a file says, or nothing when it is absent or cannot be read, and then what is wrong names it.
-  fn parsed(&mut self, path: &Path, rank: usize) -> Option<Source> {
+  fn parsed(&mut self, path: &Path, rank: Layer) -> Option<Source> {
     self.stamps.push((path.to_owned(), stamp(path)));
     let file = self.places.short(path);
     let (line, why) = match fs::read_to_string(path) {
@@ -541,7 +538,7 @@ impl Config {
       let lost = !before.is_empty() && place == self.shipped.root.join("kits");
       let all = match fs::read_dir(&place) {
         Err(why) if lost || why.kind() != io::ErrorKind::NotFound => {
-          self.refuse((self.places.short(&place), 0, 0), "", format!("no kit in it can be found, so those of before stay: {why}"));
+          self.refuse((self.places.short(&place), 0, Layer::Default), "", format!("no kit in it can be found, so those of before stay: {why}"));
           for kit in &before {
             kits.entry(kit.name.clone()).or_insert_with(|| (*kit).clone());
           }
@@ -557,13 +554,13 @@ impl Config {
           continue;
         }
         let of = |source: &Source| Kit::of(&name, &folder, source.doc.as_item());
-        if place == shared && path.exists() && !self.lets_kit(&name, &folder, |all| of(&all.parsed(&path, 0)?).ok()) {
+        if place == shared && path.exists() && !self.lets_kit(&name, &folder, |all| of(&all.parsed(&path, Layer::Default)?).ok()) {
           continue;
         }
-        let read = self.parsed(&path, 0).map(|source| of(&source).map_err(|why| (source.file, why)));
+        let read = self.parsed(&path, Layer::Default).map(|source| of(&source).map_err(|why| (source.file, why)));
         let kit = match read {
           Some(Ok(kit)) => Some(kit),
-          Some(Err((file, why))) => { self.refuse((file, 1, 0), "", why); None }
+          Some(Err((file, why))) => { self.refuse((file, 1, Layer::Default), "", why); None }
           None => None,
         };
         let kit = kit.or_else(|| old.filter(|_| path.exists())?.kits.iter().find(|kit| kit.folder == folder).cloned());
@@ -571,15 +568,15 @@ impl Config {
         if kit.is_none() && path.exists() && let Some(last) = self.wrong.last_mut() {
           last.why = format!("{}. The kit {name} is left out until then", last.why);
         } else if kit.is_none() && !lost && code.exists() {
-          self.refuse((self.places.short(&path), 0, 0), "", format!("it is not there, so {name} is no kit yet. A line such as `about = \"What it gives\"` makes it one"));
+          self.refuse((self.places.short(&path), 0, Layer::Default), "", format!("it is not there, so {name} is no kit yet. A line such as `about = \"What it gives\"` makes it one"));
         }
         if let Some(kit) = &kit && kit.program.is_empty() && ["agent.py", "window.py", "skills"].iter().all(|one| !folder.join(one).exists()) {
           self.stamps.push((code.clone(), stamp(&code)));
-          self.refuse((self.places.short(&code), 0, 0), "", format!("it is not there, so the kit {name} does nothing until it is"));
+          self.refuse((self.places.short(&code), 0, Layer::Default), "", format!("it is not there, so the kit {name} does nothing until it is"));
         }
         if kit.is_some() && let Err(why) = fs::read_to_string(&code) && why.kind() != io::ErrorKind::NotFound {
           self.stamps.push((code.clone(), stamp(&code)));
-          self.refuse((self.places.short(&code), 0, 0), "", format!("the kit {name} is left out until this file can be read: {why}"));
+          self.refuse((self.places.short(&code), 0, Layer::Default), "", format!("the kit {name} is left out until this file can be read: {why}"));
           continue;
         }
         kits.extend(kit.map(|kit| (name, kit)));
@@ -597,8 +594,8 @@ impl Config {
   }
 
   /// Take each value that a table gives. `head` is the start of its keys, and `rank` its place among the tables.
-  fn walk(&mut self, source: &Source, table: &dyn TableLike, (head, rank): (&str, usize)) {
-    let apart = |name: &str| head.is_empty() && (name == "models" || (rank, name) == (MINE, "project"));
+  fn walk(&mut self, source: &Source, table: &dyn TableLike, (head, rank): (&str, Layer)) {
+    let apart = |name: &str| head.is_empty() && (name == "models" || (rank, name) == (Layer::Mine, "project"));
     for (name, item) in table.iter().filter(|(name, one)| !apart(name) || !one.is_table_like()) {
       let key = if head == "models." { format!("models.\"{name}\"") } else { format!("{head}{name}") };
       let under = format!("{key}.");
@@ -611,12 +608,12 @@ impl Config {
       let (line, value) = (source.line(table, name), given::<Value>(Some(item)));
       if key == TRUST {
         // His parts are read before all else, and tell there what is wrong.
-        if !(PART..OWN).contains(&rank) {
+        if !matches!(rank, Layer::Part(_)) {
           self.refuse((source.file.clone(), line, rank), TRUST, ELSEWHERE.to_owned());
         }
         continue;
       }
-      if rank == PROJECT && value.as_ref().is_ok_and(|value| !self.lets(&key, value, (&source.file, line))) {
+      if rank == Layer::Project && value.as_ref().is_ok_and(|value| !self.lets(&key, value, (&source.file, line))) {
         continue;
       }
       let fits = |one: Setting| value.and_then(|value| one.fits(&value).map(|()| (one, value)));
@@ -627,7 +624,7 @@ impl Config {
     }
   }
 
-  fn give(&mut self, one: Setting, value: Value, (from, rank): ((String, usize), usize)) {
+  fn give(&mut self, one: Setting, value: Value, (from, rank): ((String, usize), Layer)) {
     let key = Key { one, value, from: Some(from), rank, turned: None };
     match self.keys.iter_mut().find(|old| old.one.key == key.one.key) {
       Some(old) if old.rank > rank => {}
@@ -646,7 +643,7 @@ impl Config {
       let state = if self.kit(need).is_some() { "off" } else { "not there" };
       if self.runs(name) && self.kit(need).is_none() && let Some(kit) = self.kit(name) {
         let file = self.places.short(&kit.folder.join("kit.toml"));
-        self.refuse((file, 1, 0), "", format!("the kit {name} is off, since it needs {need}, which is not there. It comes once {need} does, and `kits.{name}.on = false` ends this line"));
+        self.refuse((file, 1, Layer::Default), "", format!("the kit {name} is off, since it needs {need}, which is not there. It comes once {need} does, and `kits.{name}.on = false` ends this line"));
       }
       self.turn(name, false, format!("off, since it needs {need}, which is {state}"));
       off.insert(name);
@@ -867,7 +864,7 @@ impl Config {
   pub(crate) fn trusts(&self, name: &str) -> Outcome<&Kit> {
     let kit = self.wanted(name)?;
     let made = self.shipped.own.parent().is_some_and(|session| kit.folder.starts_with(session.join(".furb/kits")));
-    if !made || self.turned(name).is_some_and(|key| (PART..OWN).contains(&key.rank)) {
+    if !made || self.turned(name).is_some_and(|key| matches!(key.rank, Layer::Part(_))) {
       return Ok(kit);
     }
     Err(format!("the kit {name} was made in this session, so it starts no program on your machine until you turn it on for this folder: /config kits.{name}.on true place=here"))
@@ -977,7 +974,7 @@ impl Config {
       if Document::parse(text.as_str()).is_err() || fs::read_to_string(&whole).is_ok_and(|old| old == text) { continue }
       let made = whole.parent().map_or(Ok(()), fs::create_dir_all);
       if let Err(why) = made.and_then(|()| files::replace(&whole, text.as_bytes())) {
-        self.refuse((self.places.short(&whole), 0, 0), "", why.to_string());
+        self.refuse((self.places.short(&whole), 0, Layer::Default), "", why.to_string());
       }
     }
     let nowhere = Places { folder: self.shipped.home.clone(), ..self.places.clone() };
@@ -985,7 +982,7 @@ impl Config {
     let path = self.shipped.home.join(SCHEMA);
     let stands = !ours(&path) || fs::read_to_string(&path).is_ok_and(|old| old == schema);
     if !stands && let Err(why) = files::replace(&path, schema.as_bytes()) {
-      self.refuse((self.places.short(&path), 0, 0), "", why.to_string());
+      self.refuse((self.places.short(&path), 0, Layer::Default), "", why.to_string());
     }
     self
   }
