@@ -19,9 +19,9 @@ the old one ended, as after any kill. A refusal goes back to the agent, three ti
 # reads = ["check"]
 # args = ["--control"]
 # ///
-import argparse, hashlib, json, os, pathlib, re, shutil, socket, sqlite3, subprocess, sys, tempfile, time
+import atexit, argparse, hashlib, json, os, pathlib, re, shutil, socket, sqlite3, subprocess, sys, tempfile, time
 
-from kills import FURB, ROOT
+from kills import FURB, ROOT, goes
 RUST = "crates/"  # what needs a build
 TEXTS = "text/", "window/", "interpreter/kernel.py", "kits/", RUST
 BUILD = "nice", "-n", "10", "cargo", "build", "-q", "-j", "4", "-p", "furb"
@@ -61,6 +61,15 @@ def own(folder):
   """The git folder of a copy. It stands beside the lock of the builds, since each check finds the folder tmp from the place of its git folder."""
   return shared().parents[1] / f"tmp/{folder.name}.git"
 
+def kept_build():
+  """The program that this run uses to its end. A landing takes the folder of the build before away, and this one runs for minutes or for days, so it has a copy."""
+  build = pathlib.Path(FURB).resolve().parent
+  if not (build / "text/engine.py").exists(): return FURB  # a build of this tree, which no landing takes away
+  own = ROOT / f"target/repair-{os.getpid()}"
+  goes(own); atexit.register(shutil.rmtree, own, ignore_errors=True)
+  subprocess.run(["cp", "-Rc", build, own], check=True)
+  return str(own / "furb")
+
 def copied(prefix, *at):
   """A folder that holds a commit, as a repository of its own that reads the objects of this one. Two worktrees share one list, and git fails when it
   reads an entry there that another run takes away."""
@@ -95,6 +104,23 @@ def met(log, since=0):
       if frames and frames[-1][0] in ours and "Refused" not in last.split(":")[0] and "Cancelled" not in last.split(":")[0]:
         yield row, (*frames[-1], last.split(":")[0]), str(text)[-4000:], "\n".join(str(turn) for name, turn in turns if name.startswith("reply"))[-4000:]
 
+def broken(names, **where):
+  """Each short check that breaks, with what it says. One that its bound stopped says nothing of the files, so it plays once more, alone."""
+  code, out = ran("cargo", "xtask", "check", *names, **where)
+  found = {name: (stopped, name + ": " + said) for name, stopped, said in re.findall(r"(?ms)^(\w+): (?=fails(, stopped)?)(.*?)(?=^\w+: |\Z)", out)}
+  if code and not found: return {"": out}
+  where["env"] = {**where["env"], "FURB_ALONE": "1"}  # nobody waits for this play, so a busy machine stops no check that ends
+  again = {name: ran("cargo", "xtask", "check", name, **where) for name, (stopped, _) in found.items() if stopped}
+  return {name: again[name][1] if name in again else said for name, (_, said) in found.items() if name not in again or again[name][0]}
+
+def worse(now, before):
+  """Whether a check says more than it did before: a fault that is new, or a sum that went further past its bound. Other numbers may change, such as a time or a line."""
+  def faults(text):
+    rows = text.splitlines()[1:]
+    return {re.sub(r"[\d.,]+", "", row): int(sum_[1].replace(",", "")) if (sum_ := re.search(r"([\d,]+) of [\d,]", row)) else 0 for row in [row for row in rows if "FAULT" in row] or rows}
+  old = faults(before)
+  return any(fault not in old or many > old[fault] for fault, many in faults(now).items())
+
 def judged(tree, base, name):
   """Why a repair is refused, or its commit."""
   git("add", "-A", cwd=tree)
@@ -122,13 +148,12 @@ def judged(tree, base, name):
       if code: return f"it does not build:\n{out[-3500:]}", None
     code, out = play()
     if code: return f"the case still breaks:\n{out[-2500:]}", None
-    code, out = ran("cargo", "xtask", "check", *CHECKS, cwd=court, env=env)
-    if code:  # main moves with no check, so one can break there for a reason that is no repair's
-      names = re.findall(r"(?m)^(\w+): fails", out)
+    if now := broken(CHECKS, cwd=court, env=env):  # main moves with no check, so one can break there for a reason that is no repair's
       git("stash", "-q", "--include-untracked", cwd=court)
-      held = [name for name in names if not ran("cargo", "xtask", "check", name, cwd=court, env=env)[0]]
-      if held or not names: return f"what held breaks, {' '.join(held)}:\n{out[-3500:]}", None
+      before = broken([name for name in now if name] or CHECKS, cwd=court, env=env)
       git("stash", "pop", "-q", cwd=court)
+      if held := {name: said for name, said in now.items() if not name or worse(said, before.get(name, ""))}: return f"what held breaks, {' '.join(held)}:\n" + "\n".join(said[-3500 // len(held):] for said in held.values()), None
+      print(f"  no fault of the repair, since the commit before it has them too: {' '.join(now)}", flush=True)
     git("add", "--", *paths, cwd=court, **here())
     return "", git("write-tree", cwd=court, **here())
   finally: dropped(court)
@@ -189,6 +214,8 @@ def stop(folder):
 
 def control():
   """A judge that takes a bad repair is none: each one here must be refused for its own reason, and the good one taken. The fault is planted."""
+  sums = [f"size: fails ({n} s)\n  heaviest: {n}\n  FAULT Rust that ships: {n} of 12000 lines" for n in (12005, 12006)]
+  if worse(sums[0], sums[1]) or not worse(sums[1], sums[0]) or not worse(sums[0] + "\n  FAULT more", sums[0]) or not worse(sums[0], ""): sys.exit("what a repair adds is not told from what was red before it")
   good, bad = "return self if self.before is None else self.before", "return self.before if self.before.before is None else self.before.before"
   case, wrong = (ROOT / "check/cases/undo.py").read_text(), 0
   tree = copied("furb-repair-", "--detach", git("rev-parse", "HEAD"))
@@ -225,12 +252,14 @@ def control():
   print(f"11 repairs judged, {wrong} wrong"); return bool(wrong)
 
 def main():
-  if sys.argv[1:] == ["--control"]: sys.exit(control())
+  global FURB
+  if sys.argv[1:] == ["--control"]: FURB = kept_build(); sys.exit(control())
   words = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
   words.add_argument("folder"); words.add_argument("--met", action="store_true"); words.add_argument("--once", action="store_true")
   words = words.parse_args()
   folder = pathlib.Path(words.folder).resolve(); session = place(folder)
   if not (session / "main/log").exists(): sys.exit(f"no session stands for {folder}")
+  if not words.met: FURB = kept_build()
   since, known = {}, set()
   while True:
     for log, row, key, fault, program in [(log, *one) for log in [*sorted(session.glob("*/log")), session / "daemon.log"] for one in met(log, since.get(log, 0))]:
