@@ -4,12 +4,25 @@ own = state("openrouter", on="", no="")  # the lit row, by what it does, and why
 
 def router(): return next((s for one in me.config["keys"] if one["key"] == "kits.openai.services" for s in one["value"] or [] if s.get("name") == "openrouter"), {})
 
-signing = types.SimpleNamespace(key=None, last=None, sent=0)
+signing = types.SimpleNamespace(key=None, last=None, sent=-99, was=None)
 def signs():
   """The last sign-in: the call that runs it, or one that ended not long ago."""
-  key = len(calls), len(running())
+  key = len(calls), len(running()), next(reversed(calls), None)  # an old call that goes as a new one comes leaves the same number
   if key != signing.key: signing.key, signing.last = key, max((a for a in calls.values() if a.kind == "bash" and "/openai.py sign_in " in a.words[0]), key=lambda a: a.at, default=None)
   return signing.last if signing.last and (signing.last.end is None or signing.last.end > me.now - 1800) else None
+
+def asked():
+  """Whether a sign-in was asked for and has not begun. A busy session takes seconds for it."""
+  a = signs()
+  return me.now - signing.sent < 20 and (a and a.name) == signing.was
+
+def begins(anew):
+  """Ask for a sign-in, once. The view says so with the press: three presses in nine seconds had each ended the sign-in of the one before."""
+  if asked(): return
+  a = signs()
+  own.on, own.no, signing.sent, signing.was = "", "", me.now, a and a.name
+  again(20)
+  return send(command="/openrouter" + " anew=yes" * anew, to=view.agent)
 
 def failed(a):
   """Why a sign-in that ended got no key."""
@@ -25,6 +38,7 @@ def known(): return next((m for m in look(models=True) if m["name"] == "openrout
 def stands():
   """How it stands now: a word, its ink, a sentence, and what he can do, each as what it does, its words and what is good to know beside them."""
   a, one = signs(), router()
+  if asked(): return "signing in", "accent", "furb begins the sign-in. Your browser opens then, unless there is a key already.", []
   if a and a.end is None:
     if len(pages(a)) < 2: return "signing in", "accent", "Your browser opens, unless there is a key already.", [("stop", "Stop", "")]
     return "signing in", "accent", own.no or "Allow a key for furb on the page in your browser. The rest happens by itself.", [("again", "Open the page again", ""), ("away", "Sign in on another device", "such as a phone: its page shows a code"), ("code", "Enter the code", "36 signs, from that page"), ("stop", "Stop", "")]
@@ -38,7 +52,7 @@ def stands():
   why = f"Sign-in did not finish: {no}." if no else "OpenRouter rejected your key." if refused else "One key gives furb the models of every provider. You pay OpenRouter for what they use."
   return "not signed in", "bad" if no or refused else "warn", why, [("sign", "Sign in again" if no or refused else "Sign in", "in your browser")]
 
-def chosen(acts): return own.on if own.on in [does for does, *_ in acts] else acts[0][0]
+def chosen(acts): return own.on if own.on in [does for does, *_ in acts] else acts[0][0] if acts else ""
 
 @wrap("room")
 def shown(room):
@@ -62,7 +76,8 @@ def waits(box):
 @wrap("foot")
 def keys(foot):
   if panel not in dialogs or me.tip: return foot
-  return hints(("↑ ↓", "move", ""), ("enter", TELLS[chosen(stands()[3])], "enter"), ("esc", "close", "esc"))
+  on = chosen(stands()[3])
+  return hints(*[("↑ ↓", "move", ""), ("enter", TELLS.get(on), "enter")] * bool(on), ("esc", "close", "esc"))
 
 TELLS = {"sign": "open the page", "again": "open the page", "away": "open that page and copy its address", "code": "enter the code", "stop": "stop the sign-in", "model": "choose a model", "keys": "open OpenRouter"}
 
@@ -70,6 +85,9 @@ def panel(key, *x):
   """The keys while the view is open."""
   acts = stands()[3]
   names = [does for does, *_ in acts]
+  if not names:
+    if key in ("esc", "ctrl+c"): dialogs.remove(panel)
+    return
   here = names.index(chosen(acts))
   if step := {"up": -1, "wheelup": -1, "pageup": -9, "down": 1, "wheeldown": 1, "pagedown": 9}.get(key): own.on = names[max(0, min(here + step, len(names) - 1))]
   if key in ("esc", "ctrl+c"): dialogs.remove(panel)
@@ -80,10 +98,7 @@ def panel(key, *x):
 def acts_on(does):
   """Do what a row says."""
   own.on, a = does, signs()
-  if does == "sign":
-    if me.now - signing.sent < 3: return  # a key that is held, or a finger that presses twice
-    own.on, own.no, signing.sent = "", "", me.now
-    return send(command="/openrouter" + " anew=yes" * (stands()[1] != "warn"), to=view.agent)
+  if does == "sign": return begins(stands()[1] != "warn")
   if does == "again" and a and pages(a): return do("open", pages(a)[0])
   if does == "stop" and a: return send(stop=a.name, to=a.agent)
   if does == "keys": return do("open", KEYS)
@@ -108,6 +123,7 @@ async def codes(opens):
 @on("told")
 def fails(line, said):
   """The view shows how the sign-in goes, so only what it does not show is said beside it."""
+  if line.startswith("/openrouter"): signing.sent = -99  # it has its answer, so nothing is waited for
   if panel in dialogs and line.startswith("/openrouter code=") and (a := signs()) and a.end is None and not said.startswith("The sign-in has"): own.no, own.on = said[:1].upper() + said[1:] + ".", "code"
   elif panel in dialogs and line.startswith("/openrouter") and not said.startswith(("nobody is signed in", "The sign-in has", "Your key is in", "a sign-in is waiting for its page")): notice(said, "bad" if "no sign-in is waiting" in said else "dim", 8)
 
@@ -117,7 +133,7 @@ def openrouter(code="", anew=False):
   anew = str(anew) in ("yes", "on", "true", "True")  # the window gives each word as a text
   if panel not in dialogs: dialogs.append(panel); own.on = ""
   if code: send(command=f"/openrouter code={code}", to=view.agent)
-  elif me.acting and (anew or stands()[3][0][0] == "sign" or not known() and not (signs() and signs().end is None)): send(command="/openrouter" + " anew=yes" * (anew or stands()[1] == "bad"), to=view.agent)  # who has a key gets no page: the sign-in looks for it
+  elif me.acting and not asked() and (anew or stands()[3][0][0] == "sign" or not known() and not (signs() and signs().end is None)): begins(anew or stands()[1] == "bad")  # who has a key gets no page: the sign-in looks for it
 
 @wrap("deeds")
 def named(below):

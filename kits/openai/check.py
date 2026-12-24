@@ -1,5 +1,5 @@
 """What waits for a service is asked again once that service changed, and nothing else is. A person signs in to OpenRouter, and all that waited for his key goes on."""
-import json, os, sys, time
+import json, os, subprocess, sys, time
 
 PLANTS = [
   ("a key leaves the question", '" refuses the key", ', ""),
@@ -152,7 +152,27 @@ def signs_early(w):
   w.rest(1); w.shown("opens")  # a second page would come right behind it
   assert len((tools / "opened").read_text().split()) == 1, f"for one sign-in these pages opened: {(tools / 'opened').read_text()}"
 
-WINDOWS = {"own_model": ('say("heard")', own_model, {".keep": ""}), "router_in": ('say("heard")', signs_in, {".keep": ""}), "router_early": ('say("heard")', signs_early, {".keep": ""})}
+def signs_busy(w):
+  """The session takes its time to begin a sign-in: the view says so with the press, and what he presses meanwhile opens no second page."""
+  w.until("to main +script"); w.kill()
+  toml, tools = w.base / "home/furb.toml", w.base / "tools"
+  tools.mkdir(); (tools / "browser").write_text(f'#!/bin/sh\necho "$1" >> {tools}/opened\n'); (tools / "browser").chmod(0o700)
+  toml.write_text(toml.read_text() + '\n[[kits.openai.services]]\nname = "openrouter"\nurl = "http://127.0.0.1:9/api/v1"\n')
+  w.env = {**w.env, "BROWSER": f"{tools}/browser %s", "OPENROUTER_API_KEY": ""}
+  w.daemon(); w.open(); w.until("to main +script")
+  def pages(many):
+    end = time.monotonic() + 60
+    while not (tools / "opened").exists() or len((tools / "opened").read_text().split()) < many: assert time.monotonic() < end, f"no page opened:\n{w.text()}"; w.rest(0.1)
+  w.type("/openrouter\r"); w.until("Allow a key for furb"); pages(1); w.press(*w.find("Stop")); w.until("Sign-in did not finish")
+  busy = lambda sign: subprocess.run(["pkill", sign, "-f", f"serve {w.room}"], check=True)
+  busy("-STOP")
+  try: w.type("\r"); w.until("furb begins the sign-in", 5); w.shown("busy"); w.type("\r"); w.rest(3.5); w.type("\r"); w.rest(0.5)
+  finally: busy("-CONT")
+  w.until("Allow a key for furb"); pages(2); w.rest(1.5)
+  assert len((tools / "opened").read_text().split()) == 2, f"for two sign-ins these pages opened: {(tools / 'opened').read_text()}"
+
+WINDOWS = {"own_model": ('say("heard")', own_model, {".keep": ""}), "router_in": ('say("heard")', signs_in, {".keep": ""}), "router_early": ('say("heard")', signs_early, {".keep": ""}), "router_busy": ('say("heard")', signs_busy, {".keep": ""})}
 WINDOW_PLANTS = {"own_model": ("if name == '*' else {}} if mine else", "if name == 'none' else {}} if mine else", "openai.py"),
-  "router_early": ('me.acting and (anew or stands()', 'me.acting and known() and (anew or stands()'),
+  "router_early": ('not asked() and (anew or stands()', 'known() and (anew or stands()'),
+  "router_busy": ('return me.now - signing.sent < 20 and', 'return me.now - signing.sent < 0 and'),
   "router_in": ('(a := signs()): send(command=f"/openrouter code=', '(a := signs()): print(f"/openrouter code=')}
