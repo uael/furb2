@@ -64,6 +64,8 @@ For one that many will call let three agents design it at once, each under anoth
 
 ## When to write a part again
 
+When a person asks for a fresh view or a rethink, whoever decides opens the sources again and reads them whole himself: the code, the decisions, what people said of it. A summary of an earlier turn, his own after a compaction too, and the report of another agent tell only where to look, since each holds the view that is in doubt.
+
 A second repair for one cause, or a part that grew by a third since anyone read it whole, says that the decision behind it is wrong, and each change
 built on it pays again. Let a reader who made none of it say what it must do, and compare that with what stands. Then write it again from nothing:
 list each power, each law and each case that it has, write the contract, then the body, and play each old case on the new one before the old one goes.
