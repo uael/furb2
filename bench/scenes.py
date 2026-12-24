@@ -103,7 +103,12 @@ await bash("echo 12 of 40; sleep 60")"""), ("Find how the old", """got = await p
  "sessions": {"ours": 'say("The log is right again.")', "theirs": [("advance", "close('The log is right again.')")], "us": [*TYPE, "until=is right again", "keys=<ctrl+p>", "wait=0.5", "type=session", "wait=1.5::sessions"], "them": [*TYPE, "until=is right again", "keys=<ctrl+p>", "wait=0.5", "type=session", "wait=1::sessions"]},
 }
 DONE, RUNS = [*TYPE, "until=both tests hold", "wait=1"], [*TYPE, "until=test_6", "wait=2"]
+CALM = [*TYPE, "until=is right again", "wait=1"]
+WISH = "Read the three newest logs first, then write me which days are joined, how many rows each of them has, and what a reader of the file would see. Change nothing yet, and say which of the old files you would leave as they are"
 SCENES |= {
+ "typing": {**both([make, ("end", "The log is right again.")]), **{side: [*CALM, "type=/", "wait=1::commands", "keys=<esc><backspace>", "wait=0.3", "type=@lo", "wait=1::files", "keys=<esc><backspace><backspace><backspace>", "wait=0.3", f"type={WISH}", "wait=0.5::draft"] for side in ("us", "them")}},
+ "models": {**both([make, ("end", "The log is right again.")]), **{side: [*CALM, "keys=/model<enter>", "wait=1::models", "keys=<esc>", "wait=0.8::models-back"] for side in ("us", "them")}},
+ "context": {**both([make, look, ("run", TEST), ("end", "The log is right again.")]), **{side: [*CALM, "keys=/context<enter>", "wait=1.5::context", "keys=<esc>", "wait=0.8::context-back"] for side in ("us", "them")}},
  "touch": {**SCENES["edits"], "us": [*DONE, "until=▸ Ran", "point=Ran mkdir", "wait=0.3::hover-work", "press=Ran mkdir", "wait=0.8::open-work", "press=Ran 2 commands", "wait=0.8::shut-work"], "them": [*DONE, "point=2 lines", "wait=0.3::hover-work", "press=2 lines", "wait=0.8::open-work", "press=5 lines", "wait=0.8::shut-work"]},
  "hold": {**SCENES["works"], "us": [*RUNS, "point=stop", "wait=0.3::hover-stop", "press=stop", "wait=1.5::pressed-stop"], "them": [*RUNS, "point=stop", "wait=0.3::hover-stop", "press=stop", "wait=1.5::pressed-stop"]},
 }

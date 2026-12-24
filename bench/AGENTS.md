@@ -30,7 +30,7 @@ The same real tasks in furb and in other harnesses, on one model, judged by hidd
 
 ## The same moments beside furb-land
 `bench/duo.py` plays each scene of `bench/scenes.py` in both, at 66 by 55, and keeps an image of each moment. Then two agents that begin bare look at them under two letters, each in the other order, and say for each moment which one they would take, and each point with its place. They begin with `me.cwd` at a folder outside of this repository that holds the images: one that began here got this file with its task and knew whose is whose. The motion comes from `check/real.py` with a film for each step: give the judges a sheet of twelve frames for each, all frames as files, and what a count says of them, such as the first change and the longest gap.
-A stand-in says the tokens that it used: with 1,000 in the one and 21,900 in the other the judges compared two contexts and not two windows.
+A stand-in says the tokens that it used: with 1,000 in the one and 21,900 in the other the judges compared two contexts and not two windows. It says how much its model reads too: without that furb showed `22k` alone, and both judges counted a missing share against it that it does show.
 
 ## The public board
 The [Harness Leaderboard](https://huggingface.co/spaces/harness-hub/harness-leaderboard) gives the mean share of solved tasks over Terminal-Bench 2.1 and DeepSWE 1.1, three tries of each, for one open model at one effort, with what each task cost and took. It plays in containers of Linux, and DeepSWE with no network. Two harnesses whose difference may be 0 share a rank. Its `docs/harness-settings.md` says what each one got.
