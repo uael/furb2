@@ -3,7 +3,7 @@ use crate::{Daemon, Fault, MAIN, Result, Site, socket::MOST};
 use furb_machine::{end_holder, held, sign};
 use serde::Deserialize as _;
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, env, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, path::Path, process, sync::mpsc::{RecvTimeoutError, Sender, channel}, thread, time::{Duration, UNIX_EPOCH}};
+use std::{collections::BTreeMap, env, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, path::{self, Path, PathBuf}, process, sync::{OnceLock, mpsc::{RecvTimeoutError, Sender, channel}}, thread, time::{Duration, UNIX_EPOCH}};
 
 /// Each try for the socket comes so long after the last one.
 const WAIT: Duration = Duration::from_millis(50);
@@ -27,9 +27,23 @@ pub(crate) fn build(program: &Path) -> Option<String> {
   Some(format!("{:x}-{:x}", file.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_nanos(), file.len()))
 }
 
+pub(crate) fn program() -> Result<PathBuf> {
+  static CALLED: OnceLock<PathBuf> = OnceLock::new();
+  if let Some(called) = CALLED.get() {
+    return Ok(called.clone());
+  }
+  let runs = env::current_exe().map_err(Fault::at("furb"))?;
+  let real = fs::canonicalize(&runs).map_err(Fault::at(&runs))?;
+  let name = env::args_os().next().map(PathBuf::from).unwrap_or_default();
+  // A shell gives a bare name for what it found in the PATH. Whoever starts a program can give it any name, so what stands there must be this one.
+  let folders = env::var_os("PATH").unwrap_or_default();
+  let called = path::absolute(&name).into_iter().chain(env::split_paths(&folders).map(|folder| folder.join(&name))).find(|path| fs::canonicalize(path).is_ok_and(|file| file == real));
+  Ok(CALLED.get_or_init(|| called.unwrap_or(runs)).clone())
+}
+
 /// The daemon notes in `build.json` which build opened the session last.
 pub(crate) fn newer(site: &Site, mine: Option<&String>) -> bool {
-  let now = env::current_exe().ok().and_then(|path| build(&path));
+  let now = program().ok().and_then(|path| build(&path));
   now.is_some() && now.as_ref() != mine && now.as_deref() == note(site).get("good").and_then(Value::as_str)
 }
 
@@ -97,7 +111,7 @@ fn patient(site: &Site) -> Sender<()> {
 fn start(site: &Site) -> Result<process::Child> {
   let path = site.session.join("daemon.log");
   let log = fs::OpenOptions::new().append(true).create(true).open(&path).map_err(Fault::at(&path))?;
-  let program = env::current_exe().map_err(Fault::at(&path))?;
+  let program = program()?;
   let mut command = process::Command::new(&program);
   command.arg("serve").arg(&site.folder).args(&site.beside).process_group(0).stdout(process::Stdio::null()).stderr(log);
   command.env_remove(crate::BY); // it outlives the command that starts it, and speaks for nobody

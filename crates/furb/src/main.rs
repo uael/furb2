@@ -30,7 +30,7 @@ pub(crate) struct Here {
 /// and the folder of the program for a folder that was copied anywhere.
 fn own() -> Result<PathBuf> {
   // A link to furb, such as one in a folder of the PATH, stands for the furb that it names.
-  let program = env::current_exe().and_then(fs::canonicalize).map_err(Fault::at("furb"))?;
+  let program = furb_protocol::program().and_then(|called| fs::canonicalize(called).map_err(Fault::at("furb")))?;
   let folder = program.ancestors().find(|folder| folder.join("crates/furb-agent/text/engine.py").is_file()).map(Path::to_path_buf);
   folder.ok_or_else(|| Fault(format!("no folder above {} holds crates/furb-agent/text/engine.py: keep furb in its folder, or name that folder in FURB_ROOT", program.display())))
 }
@@ -160,7 +160,7 @@ impl Here {
       let agent = agent.map(|agent| ["--agent", agent]).into_iter().flatten();
       return Err(Fault::at(&furb)(process::Command::new(&furb).env_remove("FURB_ROOT").arg("--in").arg(session).args(agent).exec()));
     }
-    let program = env::current_exe().map_err(Fault::at("furb"))?;
+    let program = furb_protocol::program()?;
     let words = self.words(&program, name.as_deref())?;
     let open = far.map_or_else(|| json!({"open": self.site.folder, "session": self.site.beside}), |far| json!({"open": far.folder}));
     if let Some(name) = &name {

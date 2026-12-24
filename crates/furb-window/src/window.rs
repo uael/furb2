@@ -317,7 +317,7 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   }
   let sent = Sent::open(slot.file("sent"))?;
   let id = format!("{:x}{:x}", process::id(), now().to_bits() >> 12);
-  let program = env::current_exe().map_err(Fault::at("furb"))?;
+  let program = furb_protocol::program()?;
   let (build, stands) = (built(&program), fs::canonicalize(&program).map_err(Fault::at(&program))?);
   let mut window = Window {
     here, interpreter, sandbox, texts: all, config, page, parts: parts.to_owned(), memory, stamps, term, editor: None, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0,
@@ -363,7 +363,7 @@ fn plain(text: &str) -> impl fmt::Display {
 /// Go on with these words as the build that stands there now. The state of the widgets stands on the disk, so the draft goes over.
 #[expect(clippy::disallowed_methods, reason = "it takes the place of this process, so nothing waits")]
 fn again(words: impl IntoIterator<Item = OsString>) -> Result<()> {
-  let program = env::current_exe().map_err(Fault::at("furb"))?;
+  let program = furb_protocol::program()?;
   Err(Fault::at(&program)(Command::new(&program).args(words).exec()))
 }
 

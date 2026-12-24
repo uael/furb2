@@ -173,7 +173,7 @@ pub(crate) fn watch(here: &Here) -> Result<()> {
 /// Gives the session to the furb that worked before this one. An open window can start a daemon at any moment, and that one reads the same note.
 pub(crate) fn rollback(here: &Here) -> Result<()> {
   let (home, place) = (&here.shipped.home, &here.site.session);
-  let program = env::current_exe().map_err(Fault::at("furb"))?;
+  let program = furb_protocol::program()?;
   let Some(root) = Build::before(home, &here.shipped.root)? else {
     return Err(Fault(format!("no furb from before this one stands in {}. furb keeps the last two there that opened a session well, and none of those that are built in their repository", home.display())));
   };
