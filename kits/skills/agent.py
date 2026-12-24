@@ -49,6 +49,7 @@ async def _turn_on(name):
   for path, text in code:
     if path in waits: to_inbox(f"code of {name}", f"Its text holds, and its code does not run: {waits[path]}")
     else: teach(path, text)
+  if (lacks := found[name][2])[-1] != "/" and not code: to_inbox(f"code of {name}", f"Its text holds, but {lacks} is not there, so none of its code runs. Once it stands, skill({name!r}) runs it")
   return f"{name} is on. {_sizes()}"
 
 def _his(path):

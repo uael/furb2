@@ -12,6 +12,7 @@ PLANTS = [
   ("a skill that a message named is lost when its agent goes back meanwhile", '@on("back")\nasync def _bring', "async def _bring"),
   ("a compaction loses the list", '"kit", "forget", "back")\nasync def listed', '"kit", "back")\nasync def listed'),
   ("the code of a skill does not run", "  for path, text in code:", "  for path, text in ():"),
+  ("a skill whose code is gone comes on in silence", '[-1] != "/" and not code: to_inbox(', '[-1] != "/" and False: to_inbox('),
   ("the code of a project runs with no yes", "    if path in waits: to_inbox(", "    if False: to_inbox("),
   ("a reload runs the changed code of a project", "    if path in waits: path in kits and", "    if False: path in kits and"),
   ("a yes brings no code", 'if key == "trust": await _anew()', 'if key == "trust": pass'),
@@ -152,6 +153,10 @@ def turns(texts, Walk):
   if w.reads("skill b"): return "the file of b is gone, and the model still holds it"
   w.command("/skill a"); w.settle(); w.command("/skill a on=no"); w.settle()
   if "more" in w.kernel.names: return "a person turned a off, and its code runs"
+  code = w.has.pop(".agents/skills/a/code.py"); w.do("await skill('a')")
+  if ".agents/skills/a/code.py is not there" not in str(w.reads("code of a")): return "the code of a is gone, and the model reads nothing of it"
+  w.has[".agents/skills/a/code.py"] = code; w.do("await skill('a')")
+  if "more" not in w.kernel.names or len(w.reads("code of a")) > 2: return f"the code of a came back, runs not, or it reads {w.reads('code of a')}"
 
 def again(texts, Walk):
   """A message names a skill, and the agent goes back in its past while the machine is asked about it. The skill is there before the model is asked."""
