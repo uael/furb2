@@ -636,7 +636,7 @@ def fell(a):
   if not (m := re.search(r'^(Traceback \(most recent call last\):\n)?  File "[\w.-]+", line \d+', a.printed, re.M)): return None  # that of a test names a path
   at = re.findall(rf'File "{a.name}", line (\d+)', a.printed[m.start():])
   line = int(at[-1]) if at else next((b.line for b in sorted(programs.get((a.agent, a.name), []), key=lambda b: -(b.end or 0)) if b.line and (b.error or b.kind == "bash" and b.value and b.value[0])), 0)  # what a call raised names no line of its own
-  said = [r for r in a.printed.strip().split("\n") if r.strip() and not re.fullmatch(r"\[it waited .*\]", r.strip())]  # that a command waited for its turn is no reason
+  said = [r for r in a.printed.strip().split("\n") if r.strip() and not re.fullmatch(r"\[it waited .*\]|.{1,400} is bound all the same(: \d+ of|, to what it wrote).*", r.strip())]  # that a command waited for its turn is no reason, and what the model may do next is no fault
   return line, re.sub(r"[.:] It wrote:$", "", said[-1] if said else "").removeprefix("furb.Refused: ")
 
 plans = {}
@@ -700,7 +700,7 @@ def rolled(rows, hot, says, runs_):
 
 def coded(a, code, those, bad, shown, whole, key):
   """The lines of a program, each with what came of its call at its right, and below it what that writes while it runs."""
-  rows, made, tail, before_ = code.split("\n"), [], [], 0
+  rows, made, tail, before_, never = code.split("\n"), [], [], 0, never_ran(code, bad[0] if bad else 0)
   wide = max(3, len(str(len(rows))))
   last_ = shown[0] if shown else 1
   for b in sorted(those, key=lambda b: b.row):  # what a def or a task of an earlier program calls names no line: it stands at the line that holds its words, or at the first one that names its verb and has no call yet, or where the program was
@@ -716,7 +716,7 @@ def coded(a, code, those, bad, shown, whole, key):
     if (gone_ := sum(bool(rows[k - 1].strip()) and k not in inside for k in range(before_ + 1, n))) and not whole: (gone_ > 1 or len(shown) > ROLLS - 3) and made.append(gap(gone_))
     before_ = n
     here = [b for b in those if b.line == n]
-    open_ = stands_open(f"{a.agent} {a.name} {n}", here, key)
+    open_, wide_ = stands_open(f"{a.agent} {a.name} {n}", here, key), len(rows[n - 1]) > me.width // 2
     runs_, fails = [b for b in here if b.end is None], bad and bad[0] == n
     lasted = max([b.lasted for b in here], default=0)
     for b in runs_: lit_at.setdefault((b.agent, b.name), me.now)
@@ -727,15 +727,21 @@ def coded(a, code, those, bad, shown, whole, key):
     took = (seconds(int(lasted) if runs_ else lasted)) if lasted >= 1 else ""
     if open_ and len(here) == 1 and here[0].kind == "write" and not here[0].error: got = []  # the change below it says how much
     long_ = [(f"  … +{longs[n]}", "faint", f"whole {key}")] if n in longs and not whole else []
-    made.append(text(*(colored[n - 1] if n <= len(colored) else [[rows[n - 1], ""]]), *long_, lead=lead, right=[*got, (f" {took:>{8 if me.width >= 90 else 6}}", "accent aside" if runs_ else "faint aside")] if here else None, cut=not open_, char=True, fill="live" if lit_ else "", on=f"line {a.agent} {a.name} {n}" if here else ""))
-    under = [box(x, edge="none", left=wide + 2) for x in (came(here, rows[n - 1], True, key) if open_ else below_(here) or folds.get(key) and ends_with(here) or ())]
-    if runs_ and not open_: tail += under  # what comes and goes while it runs stands at the foot, so no line of the program moves
+    made.append(text(*([[rows[n - 1], "faint"]] if n > never else colored[n - 1] if n <= len(colored) else [[rows[n - 1], ""]]), *long_, lead=lead, right=[*got, (f" {took:>{8 if me.width >= 90 else 6}}", "accent aside" if runs_ else "faint aside")] if here else None, cut=not open_, char=True, fill="live" if lit_ else "", on=f"line {a.agent} {a.name} {n}" if here or wide_ else ""))
+    under = [box(x, edge="none", left=wide + 2) for x in (came(here, rows[n - 1], True, key) if open_ else [] if runs_ else below_(here) or (folds.get(key) or fails) and ends_with(here) or ())]
+    if runs_ and not open_: tail += [["b", {"before": [[f"{n:>{wide}}└ " if not k else " " * (wide + 2), "faint aside"]]}, *nodes([x])] for k, x in enumerate(below_(here))]  # what comes and goes while it runs stands at the foot with the number of its line, so no line of the program moves
     else: made += under
-    if fails and not any(b.error for b in here): made.append(text((bad[1], "bad"), lead=(" " * (wide + 2), "aside"), most=6))
+    if fails and not any(b.error for b in here) and not (under and here[0].kind == "bash" and here[0].value and str(bad[1]).strip() in plain(str(here[0].value[1]))): made.append(text((bad[1], "bad"), lead=(" " * (wide + 2), "aside"), most=6))
   rest = sum(bool(r.strip()) and k not in inside for k, r in enumerate(rows[before_:], before_ + 1))
   if rest and not whole and (rest > 1 or len(shown) > ROLLS - 3): made.append(gap(rest))  # one line alone is no row to tell of: its head opens all
   if bad and bad[0] not in shown: made.append(text((bad[1], "bad"), lead=("✗ ", "bad aside"), most=6))
   return made + tail
+
+@functools.lru_cache(200)
+def never_ran(code, line):
+  """The last line of the statement in which a program failed: what stands after it never ran."""
+  try: return next((s.end_lineno for s in ast.parse(code).body if s.lineno <= line <= s.end_lineno), len(code)) if line else len(code)
+  except SyntaxError: return len(code)
 
 def stands_open(which, here, key):
   """Whether what came of a line stands under it: a change does as soon as a person opens its program, since that is what he came for, and all else at a press."""
@@ -799,7 +805,7 @@ def told_value(v, most=200):
 def unsaid(a, those):
   """The lines that a program printed and that no call of it shows."""
   said = plain(a.printed[-MUCH:].split("Traceback (most recent call last)")[0]).strip("\n")
-  said = re.sub(r"(?m)^(\$ .*|[~\w./-]+), \d+ of \d+ lines(\. Changed .*|, since you printed none.*)?$\n?|^@\d+$\n?", "", said)  # the head of an output that a line above shows
+  said = re.sub(r"(?m)^(\$ .*|[~\w./-]+), (?:\d+ of )?\d+ lines(\. .*|, since you printed none.*)?$\n?|^@\d+$\n?", "", said)  # the head of an output that a line above shows
   shown = "\n".join(plain(str(b.value[1] if b.kind == "bash" else b.value)[:MUCH * 8]) + " " + " ".join(str(w)[:MUCH] for w in b.words) for b in those if b.value) if said else ""
   whole, part, words_ = {r.strip() for r in shown.split("\n")}, shown[:MUCH * 4], {*shown.split()}
   rows = [r for r in said.split("\n") if r.strip() and r.strip() not in whole]
