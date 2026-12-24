@@ -15,7 +15,7 @@ Without kits each case and scenario is left out that a kit brings or whose sourc
 # [tool.furb.alone]
 # when = "after"
 # builds = true
-# split = 16
+# split = 32
 # ///
 import concurrent.futures, hashlib, inspect, os, pathlib, re, shutil, subprocess, sys, time
 import breaks, kills, window
@@ -25,8 +25,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 MARK = "\n# the copy of a stranger\n"
 MOST = 180  # seconds of one play: a part ends within five minutes on a machine of its own
 NEEDS = {"signs", "settings", "paid", "above", "source", "askedby",  # a skill, a key of a kit, cost() for each agent, which the kit agents gives in place of the one of the engine, the rules above a folder, the code of fork(), and a word to an agent of another session
-  "contexts", "logins", "slashes", "sessions", "refusals", "window strays", "window trial", "window begins"}  # the files of rules, the providers, a skill, the list beside the room, the words of a wrong answer, those of an image that is not there, a guest and the list of skills, each of its kit
-FILE = {"ownfurb", "rollback", "kitgone", "snapshot", "window lands", "window newer", "window trial"}  # they ask what lies in the folder of a build, its program or its own kits, and in `strangers` a script stands there and no kit. The three of the window bring a newer build in place of that program. `snapshot` takes one text for two homes, and there each has its own kits
+  "contexts", "logins", "slashes", "sessions", "refusals", "window strays", "window trial", "window begins", "window elsewhere", "window chips", "window versions", "spare_kid"}  # the files of rules, the providers, a skill, the list beside the room, the words of a wrong answer, those of an image that is not there, a guest, the list of skills, the other sessions, a picture, the services of openai and a copy of an agent, each of its kit
+FILE = {"ownfurb", "rollback", "kitgone", "snapshot", "lent", "shuttake", "window lands", "window newer", "window trial", "window updates", "window lists_skills"}  # they ask what lies in the folder of a build, its program or its own kits, and in `strangers` a script stands there and no kit. `shuttake` and four of the window bring a newer build in place of that program, and `lists_skills` reads whose a skill is. `snapshot` takes one text for two homes, and there each has its own kits
 READY = (ROOT / "target/ready").resolve()  # its program and its texts landed together. Those of the tree change while others work, and the program of one moment met the texts of another
 HOME = ROOT if os.environ.get("FURB") or not (READY / "furb").exists() else READY
 
@@ -53,7 +53,7 @@ def world(base, name, plant=False):
     engine.write_text(text.replace("def bash(", "def bash(command, *more, **words):\n  kits['agents']\n  return bash_(command, *more, **words)\n\ndef bash_("))
   if name == "plain": shutil.copytree(HOME / "kits", root / "kits", ignore=shutil.ignore_patterns("__pycache__"), dirs_exist_ok=True)
   if name == "strangers":
-    shutil.copytree(HOME / "kits", copies, ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copytree(HOME / "kits", copies, ignore=shutil.ignore_patterns("__pycache__", "try*.py", "check.py"))
     for agent in copies.glob("*/agent.py"): agent.write_text(agent.read_text() + MARK)
     if plant:
       agent = copies / "agents/agent.py"
@@ -80,6 +80,7 @@ def play(made, one):
   """What a check says in a world when it fails, or nothing, and its seconds."""
   (root, front), (check, words), began = made, one, time.monotonic()
   env = {**os.environ, "FURB": str(front), "FURB_BIN": str(front), "FURB_ROOT": str(root), "FURB_TEXTS": str(root), "SNAPSHOTS": str(front.parent / "snapshots"), **({"NO_KITS": "1"} if front.parent.name.startswith("none") else {})}
+  if check == "kills" and (program := front.with_name("program")).exists(): env |= {"FURB": str(program), "FURB_BIN": str(program), "KITS_AT_HOME": str(front.with_name("copies"))}  # it tells a newer build by its program, so none stands in front
   run = subprocess.Popen([sys.executable, "-B", f"xtask/check/{check}.py", *words], cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
   try: said = run.communicate(timeout=MOST)[0]
   except subprocess.TimeoutExpired:

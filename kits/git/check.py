@@ -589,7 +589,7 @@ def keeps_inks(w):
   made = r"""git init -q . && git config user.email a@b && git config user.name a && printf '/* the door\n   fn opens in words\n*/\nfn main() {}\nconst A: u8 = 1;\n' > lib.rs && printf 'def a():\n  x\n  is in it\n  \"\"\"\n  return 1\n' > a.py && git add . && git commit -qm first
 printf '/* the door\n   fn opens in words\n*/\nfn main() {}\nconst A: u8 = 2;\n' > lib.rs; echo 'b = 2' >> a.py"""
   assert _shell(made, "", w.room)[0] == 0
-  w.type("Go\r"); w.until("ready"); w.type("/changes\r"); w.until("[+] const A: u8 = 2"); rows = w.text().split("\n")
+  w.until("to main +script"); w.type("Go\r"); w.until("ready"); w.type("/changes\r"); w.until("[+] const A: u8 = 2"); rows = w.text().split("\n")
   def ink(words, part):
     at = next(n for n, one in enumerate(rows) if words in one)
     return w.inks(at + 1)[rows[at].index(words) + words.index(part)]
