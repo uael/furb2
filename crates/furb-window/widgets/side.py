@@ -20,13 +20,15 @@ def stands(agent):
     if states(agent)[0][0]["state"] == "stuck": return 0, ("■ ", "warn"), states(agent)[0][1], still
     return 3, ("‖ ", "warn"), states(agent)[0][1], still
   if works: did_last[agent] = me.now, min(open_ or [a.at for a in works]), doing(agent)[0] if any(a.agent == agent for a in going()) else [("working", "dim")]
-  if not (open_ or works or on): return 3, ("  ", ""), agents.get(agent, {}).get("at"), [("idle", "faint")]
+  if not (open_ or works or on):
+    coming = min((a.at for a in running() if a.kind == "ask" and a.agent != agent and a.words[0] == agent and f"{a.agent}.{a.name}" not in waits.get(agent, {})), default=me.now)  # it was asked and has not begun, as on a full machine
+    return (2, ("  ", ""), coming, [("starting", "dim")]) if me.now - coming >= 1 else (3, ("  ", ""), agents.get(agent, {}).get("at"), [("idle", "faint")])
   if works or open_ and me.now - did_last.get(agent, (0,))[0] < 1: return 1, ("  ", ""), *did_last[agent][1:]
   names_ = [name for a in on for name in holds_up(a.words[0].lstrip("@"))] or [named(agent, name) for those in waits.get(agent, {}).values() for name in those]
   return 2, ("  ", ""), min([a.at for a in on] or open_), [("waiting for ", "dim"), ", ".join(dict.fromkeys(names_))] if names_ else [("waiting", "dim")]
 
 def ordered():
-  """The agents with how each stands: main, then who needs a person, then who works, then who waits for something, then who rests, the last one to end first."""
+  """The agents with how each stands: main, who needs a person, who works, who waits, then who rests, the last one to end first."""
   those = [(name, stands(name)) for name in living()]
   return sorted(those, key=lambda c: (c[0] != me.first, c[1][0], -(c[1][2] or 0) if c[1][0] == 3 else 0))
 
@@ -83,7 +85,7 @@ def paid_rows(wide):
 
 @widget("commanded")
 def commanded():
-  """The files that commands changed, as {path: (lines that came, lines that went)}, the last one last. A kit that keeps the files of a session knows them."""
+  """The files that commands changed, as {path: (lines that came, lines that went)}, the last one last. A kit gives them."""
   return {}
 
 altered = types.SimpleNamespace(key=None, got={}, own={})  # own says of each path whether it is a file that a kit keeps for itself

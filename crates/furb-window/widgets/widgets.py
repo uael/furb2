@@ -303,9 +303,9 @@ def gathers():
     if acts is None or inner_of(i): run = None; continue
     if run is None:
       if not acts and not words: continue
-      run = first[i.key] = [[], [], 0, 0, 0]
+      run = first[i.key] = [[], [], 0, 0, []]
     else: under[i.key] = next(reversed(first))
-    run[0] += acts; run[1] += words if i.key not in shared()[0] else []; run[2] = max(run[2], i.at if words else i.call.end); run[3] += bool(acts or words); run[4] += bool(not words and i.call.end is not None and fell(i.call))
+    run[0] += acts; run[1] += words if i.key not in shared()[0] else []; run[2] = max(run[2], i.at if words else i.call.end); run[3] += bool(acts or words); run[4] += [i.call] if not words and i.call.end is not None and fell(i.call) else []
   first = {key: one for key, one in first.items() if one[3] > 1}
   return first, {key: lead for key, lead in under.items() if lead in first}
 
@@ -324,7 +324,7 @@ def undoes(agent, names):
   return None
 
 def acts_of(a):
-  """The calls of a finished program that a person can see, or None when it still runs or failed with nothing after it, so it stands by itself."""
+  """The calls of a finished program that a person can see, or None when it still runs or failed with nothing after it: it stands alone."""
   if a.end is None: return None
   if not a.value: return []
   if "acts" not in a.known:
@@ -349,7 +349,8 @@ def in_group(i):
   if told and more: more = [(", ", "dim"), (more[0][0][:1].lower() + more[0][0][1:], *more[0][1:]), *more[1:]]
   names_ = [*dict.fromkeys(m.to if m.who == view.agent else m.who for m in words)]
   if words: more += [(", " if told or more else "", "dim"), (f"{many(len(words), 'message')} with ", ""), (", ".join(names_[:3]) + (f" and {many(len(names_) - 3, 'other')}" if len(names_) > 3 else ""), "")]
-  if failed: more += [(f", {failed} failed", "")]
+  at_ = len(failed) == 1 and culprit(acts, fell(failed[0]))  # one that failed is named
+  if failed: more += [(f", {tool(str(at_.words[0])) if at_ and at_.kind == 'bash' else len(failed)} failed", "")]
   last = last_wrote() if files and not open_ else None
   ways = show("undoes", view.agent, [*dict.fromkeys(b.by for b in files if b.agent == view.agent and not b.error)]) if last and under.get(last, last) == i.key else None
   head = text(*[(s, "dim" if look_ in ("", "bold") else look_) for s, look_, *_ in told + more], lead=("▸ " if not open_ else "  ", "faint"), right=[*[("  ", ""), *(ways or [])] * bool(ways), (f"  {seconds(end - min(b.at for b in acts)) if acts else clock(end)}", "faint"), (" ▾" * bool(open_), "faint")], cut=True, on=f"gather {i.key}")
@@ -390,7 +391,9 @@ def talked(i):
     if open_: return column("", box(column(text(*names_, *about, right=[*mark, (" ▾", "faint")], cut=True, on=f"more {i.key}"), markdown(said)), edge="none", left=2, inset=2))
     asked_ = i.to == view.agent and i is next((one for one in reversed(items) if one.sort == "talk" and one.to == view.agent), None)  # what it was told last says what it does
     return column(None if i.key in stacked() else "", box(text(*names_, ("  " + gist(said), "dim"), lead=("▸ ", "faint"), right=[("  ", ""), *mark], most=3 if asked_ else 1, cut=not asked_, on=f"more {i.key}"), edge="none", left=2, inset=2))
-  if not person: return column("", box(column(head, markdown(worded(i.text) if i.text[:7] == "[A PART" else i.text)), edge="none", left=2, inset=2))
+  if not person:
+    said = markdown(worded(i.text) if i.text[:7] == "[A PART" else i.text)
+    return column("", box(column(head, said if head or view.agent == me.first else ended(said, mark)), edge="none", left=2, inset=2))  # on the page of one agent each message says when, as the rows between them do
   said, wide = with_chips(i.text), folds.get(i.key)
   rest = said.count("\n") - 11
   more = text(("show less" if wide else f"… {rest:,} more lines", "dim"), on=f"more {i.key}", cut=True) if rest >= 30 else None
@@ -403,7 +406,7 @@ folds = state("folds")
 
 @widget("hides")
 def hides(a):
-  """Whether a call is housekeeping, such as a file that a kit keeps for itself, so that nobody needs to see it. How an agent stands shows beside its name."""
+  """Whether a call is housekeeping that nobody needs to see, such as a file that a kit keeps for itself."""
   if a.error == "stopped" and a.end == a.at: return True  # it was refused in the step that made it, so it never began
   return a.kind == "ask" and bool(posture(a.words)) or a.kind == "talk" and "look" in a.words[1]
 def hidden_(a):
@@ -571,7 +574,7 @@ def came_of(b):
   if b.kind == "ask" and b.end is None:
     to = str(b.words[0]).lstrip("@")
     if to not in agents: return few("waiting for you" if to in ("people", me.who) else "waiting for an answer", "warn")
-    return few("".join(s for s, _ in pieces(doing(to)[0])).removeprefix("running ")) if any(a.agent == to for a in going()) else []
+    return few("".join(s for s, _ in pieces(doing(to)[0])).removeprefix("running ")) if any(a.agent == to for a in going()) else few("starting") if stands(to)[3] == [("starting", "dim")] else []
   if b.kind == "bash":
     count, last, *_ = wrote(b)
     if wrong := fault_of(b): return few(wrong, "warn")
@@ -630,7 +633,7 @@ def whole_code(code):
   return True
 
 def says_now(code):
-  """A program that is still written as (its lines before the words that it says at its end, these words), so that he reads them as a message and not as code."""
+  """A program that is still written as (its lines before the words that it says at its end, these words): he reads them as a message."""
   at = [m.start() for m in SPEAKS.finditer(code)]
   if not at or SAID.match(code, at[-1]) or not whole_code(code[:at[-1]]): return code, ""
   return code[:at[-1]], saying(code[at[-1]:]) or ""
@@ -703,13 +706,13 @@ def strings(code):
 
 @functools.lru_cache(200)
 def verbs(code):
-  """Each verb that a program calls, with its line. What a string holds is no call: a command that wrote `log.write(` took the change of a later line."""
+  """Each verb that a program calls, with its line. What a string holds is no call: `log.write(` in one took the change of a later line."""
   try: tree = ast.parse(code)
   except SyntaxError: return [(m[1], code.count("\n", 0, m.start()) + 1) for m in re.finditer(r"\b(\w+)\(", code)]
   return sorted(((s.func.id, s.lineno) for s in ast.walk(tree) if isinstance(s, ast.Call) and isinstance(s.func, ast.Name)), key=lambda one: one[1])
 
 def rolled(rows, hot, says, runs_):
-  """The lines of a program that show while it works: all of a short one, else those around what runs, or around the last line that did something."""
+  """The lines of a program that show while it works: all of a short one, else those around what runs or last did something."""
   inside = strings("\n".join(rows))
   seen_ = [n for n in range(1, len(rows) + 1) if n not in says and n not in inside and rows[n - 1].strip()]
   if len(seen_) <= ROLLS: return seen_
@@ -769,7 +772,7 @@ def never_ran(code, line):
   except SyntaxError: return len(code)
 
 def stands_open(which, here, key):
-  """Whether what came of a line stands under it: a change does as soon as a person opens its program, since that is what he came for, and all else at a press."""
+  """Whether what came of a line stands under it: a change does once a person opens its program, and all else at a press."""
   return folds.get(which, bool(folds.get(key)) and any(b.kind == "write" and b.end is not None and not b.error for b in here))
 
 def ends_with(here):
@@ -790,7 +793,7 @@ def overdue(a):
 lit_at = {}  # a command to when its line first showed that it runs
 began_out = {}  # a command to when its first output came
 def below_(here):
-  """What stands under a line that nobody opened: what a command writes while it runs, each of several calls that runs or failed, and what a kit draws of its own."""
+  """What stands under a line that nobody opened: what a running command writes, several calls that run or failed, and what a kit draws."""
   if len(here) == 1:
     b, (count, _, _, rows) = here[0], wrote(here[0]) if here[0].kind == "bash" and here[0].end is None else (0, "", 0, [])
     if b.kind == "ask" and b.end is None and str(b.words[0])[:1] == "@": return []  # its card stands at the input, and its line says who is asked
@@ -804,7 +807,7 @@ def below_(here):
 
 HOOK = [("└ ", "faint aside")]
 def came(here, line, whole, key):
-  """What came of the calls of one line. Several of a kind share a row or take one each, and each is named where its line does not name it."""
+  """What came of the calls of one line. Those of a kind share a row or take one each, named where the line does not name it."""
   reads = [b for b in here if b.kind == "read" and not b.error]
   rest = [b for b in here if b not in reads]
   made = []
@@ -976,7 +979,7 @@ def summed(those, bad, alone):
   return made
 
 def says_itself(a):
-  """What a command of a kit does, in the words of the comment that it begins with: no request made it, so its shell would tell him nothing."""
+  """What a command of a kit does, in the words of the comment that it begins with: its shell would tell him nothing."""
   return found[1].strip() if a.kind == "bash" and not a.by and (found := re.match(r"(?:set -- .*\n)?# ([^,\n]+)", a.words[0])) else ""
 
 def label(a):
@@ -1022,7 +1025,7 @@ def asked_(a, named=False, whole=False):
 
 @widget("call bash")
 def ran(a, named=False, whole=False):
-  """What a command wrote: its end, and its exit code when that is not zero. The agent said which codes it takes, so only a program that stops is a fault."""
+  """What a command wrote: its end, and its exit code when that is not zero. The agent said which codes it takes."""
   count, last, all_, rows = wrote(a)
   code = [(f"exit {a.value[0]}  ", "warn")] if a.value and a.value[0] else []
   if named:
@@ -1154,7 +1157,7 @@ def hidden(agent):
 
 @widget("runs")
 def runs():
-  """What stands still and needs a person. Who works stands in the foot and in the side, so nothing else comes between the talk and the input."""
+  """What stands still and needs a person. Who works stands in the foot and the side, so nothing else comes above the input."""
   those = [one for one in (show("stuck"), show("requests")) if one]
   return column(*those) if those else None
 
@@ -1356,7 +1359,7 @@ def people(): return sorted({p["name"][1:] for p in others()})
 # Each kind of a row behind `@` has a sign and an ink of its own, so he tells them apart before he reads a word, in grey too.
 SORT_SIGNS = {"file": ("≡", "faint"), "folder": ("▰", "call"), "agent": ("◇", "keyword"), "person": ("☺", "you")}
 def asked_paths(so):
-  """What the window knows of the paths that fit a word behind `@`: when it asked, what came and why nothing did. Nothing before the first look."""
+  """What the window knows of the paths that fit a word behind `@`: when it asked, what came and why nothing did."""
   return seen.get(json.dumps({"paths": so, "to": view.agent}), {})
 
 @complete("@")

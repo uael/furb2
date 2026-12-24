@@ -82,7 +82,7 @@ def restart():
 
 @once
 def outages():
-  """The replies that wait since one provider gives no answer at all, by the moment since when: many agents stand still for one cause, which he reads once."""
+  """The replies that wait since one provider gives no answer at all, by the moment since when: one cause, which he reads once."""
   got = {}
   for a in running():
     if a.kind == "reply" and (flow := live.get((a.agent, a.name))) and flow.waits and flow.down: got.setdefault(int(flow.down), []).append((a, flow))
