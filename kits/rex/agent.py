@@ -55,7 +55,7 @@ async def _pane(command, side, focus, label):
   how = f'-c "$PWD" --focus={"true" if focus else "false"}' + ' ${FURB_HOME:+"--env=FURB_HOME=$FURB_HOME"} ${FURB_ROOT:+"--env=FURB_ROOT=$FURB_ROOT"}' + f" --label={shlex.quote(label)}" * bool(label) + f" {what}"
   # Rex tells no size of a pane, so its terminal is asked. One that says nothing is taken as wide.
   room = """{ pid=$(rex block call -s "$REX_BLOCK" -b "$REX_BLOCK" process 2> /dev/null | grep -o '"pid": *[0-9]*' | head -1 | grep -o '[0-9]*$')
-wide=$(stty size 2> /dev/null < "/dev/$(ps -o tty= -p "${pid:-0}" | tr -d ' ')" | cut -d' ' -f2); [ "${wide:-110}" -ge 110 ]; } && """ * (not side)
+wide=$(stty size 2> /dev/null < "/dev/$(ps -o tty= -p "${pid:-0}" 2> /dev/null | tr -d ' ')" | cut -d' ' -f2); [ "${wide:-110}" -ge 110 ]; } && """ * (not side)
   beside = f'rex block inspect "$REX_BLOCK" > /dev/null 2>&1 && {room}exec rex split -b "$REX_BLOCK" --split={side or "right"} {how}\n' * (side != "tab")
   return Pane((await bash(f"{beside}rex run {how}", timeout=30)).strip())
 

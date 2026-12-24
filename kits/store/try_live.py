@@ -86,7 +86,7 @@ def apart(s):
   """A kit that comes with furb, taken out of it and into a repository of its own, passes there what it passes here: its scenes, its part of the window, its settings."""
   own, root, link = s.folder / 'furb-compact', s.folder / 'root', s.folder / 'h/kits/compact'
   shutil.move(str(root / 'kits/compact'), str(own))
-  shutil.copytree(str(HERE.parents[1] / 'crates/furb-window/widgets'), str(root / 'crates/furb-window/widgets'))
+  shutil.copytree(str(HERE.parents[1] / 'crates/furb-window/widgets'), str(root / 'crates/furb-window/widgets'), dirs_exist_ok=True)
   for words in ('init', '--quiet', '-b', 'main'), ('add', '-A'), ('-c', 'user.name=ada', '-c', 'user.email=ada@example.com', 'commit', '--quiet', '-m', 'a kit of its own'):
     subprocess.run(['git', *words], cwd=str(own), env=s.env, check=True)
 
