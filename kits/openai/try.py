@@ -128,7 +128,7 @@ def play(program, url, answers, model='openrouter/maker/one', key='a key', histo
       served['took'] = time.time() - began
   lines = [json.loads(line) for line in ran.stdout.decode().splitlines()]
   since = max([0] + [at for at, line in enumerate(lines) if 'again' in line])
-  text = ''.join(line.get('text', '') for line in lines[since:])
+  text, served['thought'] = (''.join(line.get(key, '') for line in lines[since:]) for key in ('text', 'thinks'))
   return text, [line for line in lines if 'waits' in line], [line['done'] for line in lines if 'done' in line], ran.returncode, ran.stderr.decode()
 
 
@@ -252,6 +252,16 @@ def waited(word, kind=''):
   return check
 
 
+WORDS = [{'choices': [{'delta': delta}]} for delta in ({'reasoning': 'hm', 'reasoning_details': [{'type': 'reasoning.text', 'text': 'hm'}]}, {'reasoning_content': 'hm'})]
+
+
+def thought(words):
+  def check(run):
+    waits = whole(run)
+    assert waits[-1]['waits'] == 'The model thinks' and served['thought'] == words, (waits, served['thought'])
+  return check
+
+
 def in_words(run):
   """What a provider that is down says to a person: who, what the host behind it said, which try comes next and when, and nothing of its JSON."""
   [one] = [each for each in whole(run) if 'tries' in each]
@@ -286,7 +296,8 @@ CASES = {
   'too long': (refused('too long: '), [(400, {}, "This endpoint's maximum context length is 64000 tokens. However, you requested about 70000 tokens.")], {}),
   'a filter': (refused('refused: a filter'), [(200, {}, [piece(end='content_filter'), '[DONE]'])], {}),
   'a server that is gone': (lambda run: waited('cannot be reached', 'no network: ')(run), [(0, {}, []), (200, {}, WHOLE)], {}),
-  'a thought': (waited('thinks'), [(200, {}, [{'choices': [{'delta': {'reasoning': 'hm'}}]}] + WHOLE)], {}),
+  'a thought': (thought('hmhm'), [(200, {}, WORDS[:1])] + [(200, {}, WORDS + WHOLE)], {}),
+  'a thought in blocks': (thought('hm\u00e9'), [(200, {}, SOME + WHOLE)], {}),
   'the beginning behind a compaction': (compacted, [(200, {}, TEXT)], {'model': 'openrouter/anthropic/one', 'history': [['setup', 'one'], ['first_programs2', 'x = 1'], ['rules3', 'two'], ['first_programs4', 'y = 2'], ['bash5', 'three'], ['past', 'in short'], ['reply9', 'w = 4'], ['bash10', 'six']]}),
   'what it thought comes back': (remembers(BLOCKS), [(200, {}, WHOLE)], {'before': 'openrouter/maker/one', 'history': NEXT}),
   'what Claude thought comes back': (remembers(BLOCKS), [(200, {}, TEXT)], {'before': 'openrouter/anthropic/one', 'model': 'openrouter/anthropic/one', 'history': NEXT}),
@@ -348,7 +359,9 @@ PLANTED = {
   'an image within a line': (r'|!\[[^\n]', r'|^!\[[^\n]'),
   'a model that sees no image': ("        sight = False", "        calls = False"),
   'a stall': ("if reply.sent else 'hangs'", "if reply.sent else 'refused'"),
-  'a cut in the text': ("      to_inbox(again=True)\n", "      pass\n"),
+  'a cut in the text': ("    to_inbox(again=True)", "    pass"),
+  'a thought': ("    to_inbox(again=True)", "    pass"),
+  'a thought in blocks': ("one.get('text') or one", "one"),
 }
 
 
@@ -573,7 +586,8 @@ class Mine:
     try:
       first = [child.stdout.readline()] if then else []
       then and then()
-      out, err = child.communicate()
+      out, err = child.stdout.read(), child.stderr.read()  # communicate() loses a second line that came with the first
+      child.wait()
     finally:
       late.cancel()
     return [json.loads(line) for line in first + out.splitlines() if line.strip()], child.returncode, err

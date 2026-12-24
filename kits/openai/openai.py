@@ -390,9 +390,13 @@ def listen(called, request, calls, quiet, stall):
         beside += delta.get('content') or ''  # what stands beside a call is no program, and it is one when no call comes
       else:
         reply.add(delta.get('content') or '')
-      if any(delta.get(one) for one in ('reasoning', 'reasoning_content', 'reasoning_details')) and told != 'thinks':
-        told = 'thinks'
-        to_inbox(waits='The model thinks', until=None)
+      if any(delta.get(one) for one in ('reasoning', 'reasoning_content', 'reasoning_details')):
+        if told != 'thinks':
+          told = 'thinks'
+          to_inbox(waits='The model thinks', until=None)
+        words = delta.get('reasoning') or delta.get('reasoning_content') or ''.join(one.get('text') or one.get('summary') or '' for one in delta['reasoning_details'])  # OpenRouter says the same words in two fields
+        if words:  # for a person alone
+          to_inbox(thinks=words)
     if reply.over:  # what it used stays unknown, since OpenRouter says that at the end alone
       why = 'stop'
       break
@@ -443,11 +447,16 @@ def priced(service, name, used):
   return (used['new'] * new + used['out'] * out + used['read'] * (new if read is None else read) + used['written'] * (new if written is None else written)) / 1e6
 
 
+def adds(one):
+  """Whether a provider of models.dev comes by its name alone: it speaks as OpenAI does, at an address with no name of the person in it."""
+  return one['form'] and bool(re.fullmatch(r'https://[^${}\s]+', one['url']))
+
+
 def provider(name):
   """Print where a provider of models.dev answers, and which variable holds its key."""
   all_ = dev()
-  one, near = all_.get(name), [other for other in all_ if all_[other]['form'] and (name in other or other in name)]
-  if not one or not one['form'] or not re.fullmatch(r'https://[^${}\s]+', one['url']):
+  one, near = all_.get(name), [other for other in all_ if adds(all_[other]) and (name in other or other in name)]
+  if not one or not adds(one):
     why = 'models.dev lists no provider %s' % name if not one else '%s does not speak as OpenAI does' % name if not one['form'] else 'the address of %s holds a name of your own: %s' % (name, one['url'])
     sys.exit(why + ('. There are: ' + ', '.join(near[:9]) if near and not one else '') + '. Any service that speaks as OpenAI does goes into kits.openai.services with its url' * (not one or one['form']))
   print(json.dumps({'url': one['url'], 'env': next(iter(one['env']), ''), 'models': list(one['models'])}))
@@ -821,8 +830,7 @@ def main():
       sys.exit('%s: %s' % (kind, why))
     if kind == 'limit' and until > time.time() + 60 and (ask.get('settings') or {}).get('fallback'):
       sys.exit('limit: %s [%d %s]' % (why, until, (ask.get('settings') or {})['fallback']))  # the kit patience takes that model until then
-    if kind == 'cut':
-      to_inbox(again=True)
+    to_inbox(again=True)  # what came goes, also of a thought
     until, failed = max(until, time.time() + min(60, 2 ** tries)), failed + (kind != 'limit')
     to_inbox(waits='%s: %s. Nothing is lost: try %d comes at %s' % (kind, why, tries + 1, time.strftime('%H:%M:%S', time.localtime(until))), until=until, **{'tries': failed} if kind != 'limit' else {})
     while time.time() < until:  # the clock of the wall also passes while the machine sleeps

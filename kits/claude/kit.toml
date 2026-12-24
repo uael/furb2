@@ -43,6 +43,12 @@ type = "yes or no"
 default = false
 about = "Whether Claude may go on with credits that you pay, once the limit of an account is reached"
 
+[settings.thoughts]
+title = "Show what Claude thinks"
+type = "yes or no"
+default = false
+about = "Whether you read a summary of each thought. Each reply then begins about a second later. Haiku gives it while it thinks, and Opus and Sonnet only once the thought has ended. How long a thought is by now shows without it"
+
 [settings.quiet]
 title = "Warn if Claude is silent for"
 type = "seconds"

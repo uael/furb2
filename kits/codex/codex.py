@@ -411,9 +411,13 @@ def listen(request, quiet, stall):
       beside += event['delta']  # words beside a call are no program
     elif kind == 'response.output_item.done' and event['item'].get('type') == 'reasoning' and event['item'].get('encrypted_content'):
       thought.append({key: event['item'][key] for key in ('type', 'summary', 'encrypted_content') if key in event['item']})
-    elif (kind or '').startswith('response.reasoning') and told != 'thinks':
-      told = 'thinks'
-      say(waits='The model thinks', until=None)
+    elif (kind or '').startswith('response.reasoning'):
+      if told != 'thinks':
+        told = 'thinks'
+        say(waits='The model thinks', until=None)
+      words = event.get('delta') if kind.endswith('_text.delta') else '\n\n' if kind.endswith('_summary_part.added') and event.get('summary_index') else ''
+      if words:  # for a person alone
+        say(thinks=words)
     elif kind in ('response.failed', 'error'):
       no = refusal(500, json.dumps({'error': answer.get('error') or event.get('error') or event}))
       raise Fault('cut', no.args[1]) if reply.sent else no
@@ -510,6 +514,7 @@ def main():
       sys.exit('%s: %s' % (kind, why))
     if kind == 'limit' and until - time.time() > 60 and settings.get('fallback'):
       sys.exit('limit: %s [%d %s]' % (why, until, settings['fallback']))  # the kit patience takes that model until then
+    say(again=True)  # the words of a thought that broke off go
     until, failed = max(until, time.time() + min(60, 2 ** tries)), failed + (kind != 'limit')
     say(waits='%s: %s. Nothing is lost: try %d comes at %s' % (kind, why, tries + 1, time.strftime('%H:%M:%S' if until < time.time() + 3600 else '%a %H:%M', time.localtime(until))), until=until, **{'tries': failed} if kind != 'limit' else {})
     while time.time() < until:  # the clock of the wall also passes while the machine sleeps

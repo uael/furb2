@@ -71,6 +71,14 @@ def play(case):
   if case == 'lines that are none':
     tell(note='of a kind that nobody knows')
     print('{"type": "stream_ev', flush=True)
+  if case == 'what it thinks':
+    stream(type='message_start', message={'usage': USED, 'model': 'claude-x-1'})
+    stream(type='content_block_start', content_block={'type': 'thinking', 'thinking': ''})
+    tell(type='system', subtype='thinking_tokens', estimated_tokens=50, estimated_tokens_delta=50)
+    for words in ['', 'hm'] if '{"showThinkingSummaries": true}' in sys.argv else ['']:
+      stream(type='content_block_delta', delta={'type': 'thinking_delta', 'thinking': words})
+    if first:
+      return tell(type='result', is_error=True, result='API Error: 529', api_error_status=529)
   if case == 'a torn text' and first:
     begin('x = 1\n')
     print('{"type": "stream_event", "event": {"type": "content_block_delta", "delta": {"type": "text_delta", "te', flush=True)
@@ -216,6 +224,7 @@ CASES = {
   'hang': ({'quiet': 1, 'stall': 5}, ['nothing for 1 seconds', 'nothing for 5 seconds'] + REPLY, None,
     ("if silent:", "if False:")),
   'cut': ({}, [{'text': 'x = 1\n'}, {'text': 'y ='}, {'again': True}, 'cut: '] + REPLY, None, ("      say(again=True)\n", "")),
+  'what it thinks': ({'thoughts': True}, ['Claude thinks', {'thought': 50}, {'thinks': 'hm'}, {'again': True}, 'busy: ', 'Claude thinks', {'thought': 50}, {'thinks': 'hm'}] + REPLY, None, ("(reply.sent or reply.thought)", "reply.sent")),
   'refusal': ({}, REPLY[:2], r'\Arefused: .*safety check.*/rewind.*/model', ("if why not in (", "if why in ('x', ")),
   'refusal, and another model': ({'refused': 'codex/x'}, REPLY[:2], r'\Arefused: stopped by a safety check of Claude \[0 codex/x\]\s*\Z', ("settings.get('refused') and", "None and")),
   'error': ({}, [], 'unknown option', ("file.read().strip()[-500:]", "''")),

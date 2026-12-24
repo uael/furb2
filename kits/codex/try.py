@@ -116,6 +116,7 @@ def play(program, url, answers, model='codex/one', history=HISTORY, before=None,
   out = out.decode()
   lines = [json.loads(line) for line in out.splitlines()] if not words else []
   said = ''.join(line.get('text', '') for line in lines) if not words else out
+  kept['thought'] = ''.join(line.get('thinks', '') for line in lines[max([0] + [at for at, line in enumerate(lines) if 'again' in line]):])
   return said, [line for line in lines if 'waits' in line], [line['done'] for line in lines if 'done' in line], child.returncode, err.decode(), kept
 
 
@@ -184,6 +185,11 @@ def waited(word, kind=''):
     waits = whole(run, [TURN] * len([one for one in asked]))
     assert any(word in one['waits'] and one['waits'].startswith(kind) for one in waits) and waits[-1].get('tries', 1) == 1, waits
   return check
+
+
+def thought(run):
+  waits = whole(run, [TURN] * 2)
+  assert [one['waits'] for one in waits if 'thinks' in one['waits']] == ['The model thinks'] * 2 and run[5]['thought'] == 'hm\n\nhm', (waits, run[5]['thought'])
 
 
 def refused(word):
@@ -271,6 +277,7 @@ def browser(child, _):
 
 
 THOUGHT = {'type': 'response.reasoning_summary_text.delta', 'delta': 'hm'}
+PART = {'type': 'response.reasoning_summary_part.added', 'summary_index': 0}
 HEADS = {'x-codex-primary-used-percent': '42', 'x-codex-primary-window-minutes': '300', 'x-codex-primary-reset-at': '1900000000',
   'x-codex-secondary-used-percent': '7', 'x-codex-secondary-window-minutes': '10080', 'x-codex-secondary-reset-at': '1900000001'}
 ALONE = dict(HEADS, **{'x-codex-secondary-window-minutes': '0'})
@@ -322,7 +329,7 @@ CASES = {
   'too long': (refused('too long: '), [(200, {}, [{'type': 'response.failed', 'response': {'error': {'code': 'context_length_exceeded', 'message': 'Your input is over the limit'}}}])], {}),
   'a model that is not there': (refused('needs a person: '), [(404, {}, {'detail': 'Model not found'})], {}),
   'a request that is wrong': (refused('refused: '), [(400, {}, {'detail': 'Unsupported parameter'})], {}),
-  'a thought': (waited('thinks'), [(200, {}, whole_reply(THOUGHT, THOUGHT))], {}),
+  'a thought': (thought, [(200, {}, [THOUGHT]), (200, {}, whole_reply(PART, THOUGHT, dict(PART, summary_index=1), THOUGHT))], {}),
   'silence': (waited('said nothing for 1 seconds'), [(200, {}, [2] + whole_reply())], {'quiet': 1}),
   'a stall': (waited('said nothing for 2 seconds', 'hangs: '), [(200, {}, [4]), OK], {'quiet': 1, 'stall': 2}),
   'what it thought comes back': (remembers(True), [OK], {'before': 'codex/one', 'history': NEXT}),
@@ -342,6 +349,8 @@ CASES = {
 }
 # A fault to plant: the case that must see it, what stands in the program, and what takes its place.
 PLANTED = [
+  ('a thought', "    say(again=True)", "    pass"),
+  ('a thought', "'\\n\\n' if kind", "'' if kind"),
   ('a limit with a fallback', "until, settings['fallback']))", "until, ''))"),
   ('a limit with a reset', "{'tries': failed} if kind != 'limit' else {}", "{'tries': failed}"),
   ('a host that is down says which try comes', 'why, tries + 1, time', 'why, tries, time'),

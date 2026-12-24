@@ -180,7 +180,12 @@ def ends(text, seen):
 
 class Reply:
   """The text of the reply as it comes, with no fence around it. It is over before what a model can only make up."""
-  kept, sent, fenced, text, over = '', False, False, '', ''
+  kept, sent, fenced, text, over, thought = '', False, False, '', '', False
+
+  def thinks(self, **what):
+    """Say what a person alone reads of a thought: `thinks`, its next words, or `thought`, how many tokens it has by now."""
+    self.thought = True
+    say(**what)
 
   def add(self, text, last=False):
     if self.over:
@@ -261,6 +266,8 @@ def listen(child, reply, settings, told, begun, none=lambda why, then, until: No
       if reply.sent:
         raise Fault('cut', why)
       none('%s, tried %d times' % (event.get('error') or event.get('error_status') or 'no network', event.get('attempt') or 1), 'Claude Code asks again at', time.time() + (event.get('retry_delay_ms') or 0) / 1000)
+    elif event['type'] == 'system' and event.get('subtype') == 'thinking_tokens':
+      reply.thinks(thought=event.get('estimated_tokens'))
     elif event['type'] == 'assistant':
       blocks = [one for one in event['message'].get('content') or [] if one['type'] in ('thinking', 'redacted_thinking')]
       thought.update(model=event['message'].get('model'), blocks=thought['blocks'] + blocks)
@@ -279,6 +286,8 @@ def listen(child, reply, settings, told, begun, none=lambda why, then, until: No
         begun(spent(used))
       elif event['type'] == 'content_block_start' and 'thinking' in event['content_block']['type']:
         say(waits='Claude thinks', until=None)
+      elif event['type'] == 'content_block_delta' and event['delta'].get('thinking'):  # empty without the setting `thoughts`
+        reply.thinks(thinks=event['delta']['thinking'])
       elif event['type'] == 'content_block_delta' and event['delta']['type'] == 'text_delta':
         reply.add(event['delta']['text'])
         if reply.over:  # how much it wrote stays unknown, since Claude says that at the end alone
@@ -309,7 +318,7 @@ def asks(ask, said, accounts, account, session, shares=True):
   """The command that asks Claude, once what it reads stands in files, and a mark of what stands in the past beside the texts."""
   begun = begins(ask['history']) or len(said) - 1 if not any(name.startswith('reply') for name, _ in ask['history']) else begins(ask['history'])
   past, beside = hand_over(ask['model'], ask['system'], said, session, load(accounts.path(account['name'], 'context.json')), accounts.thought, begun * accounts.cold(account['name']), shares)
-  words = ask['settings']['command'] + FLAGS + ['--model', accounts.asked] + ['--effort', ask['effort']] * bool(ask['effort'])
+  words = ask['settings']['command'] + FLAGS + ['--model', accounts.asked] + ['--effort', ask['effort']] * bool(ask['effort']) + ['--settings', '{"showThinkingSummaries": true}'] * bool(ask['settings'].get('thoughts'))
   return words + ['--no-session-persistence'] * bool({'token', 'key'} & set(account)) + past, beside  # a login leaves its conversation for learn(), which removes it
 
 
@@ -406,7 +415,7 @@ def main():
       continue
     tries += problem.kind not in (SIGNED_OUT, LOCKED, SHUT, 'limit')  # how often a host failed in a row: `furb run` ends by it, and never for a limit, whose end is known
     back, why = 0, str(problem) or 'Claude Code stopped with no word'
-    if reply.sent and problem.kind not in FINAL:
+    if (reply.sent or reply.thought) and problem.kind not in FINAL:
       say(again=True)
       reply, problem = Reply(), Fault('cut' if problem.kind == 'odd' else problem.kind, why)
     if problem.kind == 'odd' and tries > (2 if gone else 5):
