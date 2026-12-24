@@ -11,6 +11,7 @@ Each word of the file is a tone of its own, and the server hears which ones came
 # dependencies = ["pyte"]
 # [tool.furb.dictation]
 # when = "after"
+# on = "mac"
 # builds = true
 # ///
 import array, base64, http.server, importlib.util, io, json, math, os, pathlib, random, re, shutil, subprocess, sys, tempfile, threading, time, urllib.parse, wave

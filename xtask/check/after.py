@@ -117,7 +117,7 @@ def over(folders, whole):
 
 def told():
   """Each line of who began this, until he ends. A copy of him, as one of a `Pool`, can hold the pipe open after him: one waited so for seven hours, and with it the daemons of its check."""
-  said, parent = b"", os.getppid()
+  said, parent = b"", int(sys.argv[1])  # he says who he is, since he can be dead before this begins
   while True:
     gone = os.getppid() != parent  # asked first, so what he wrote last is read
     if select.select([0], [], [], 0 if gone else 2)[0]:

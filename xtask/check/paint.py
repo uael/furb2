@@ -11,6 +11,7 @@ What an image cannot tell: how a font looks at the size and on the glass of a pe
 # dependencies = ["pyte", "pillow", "freetype-py", "uharfbuzz"]
 # [tool.furb.paint]
 # when = "change"
+# on = "mac"
 # reads = []
 # args = ["--control"]
 # ///

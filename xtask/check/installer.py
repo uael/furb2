@@ -6,6 +6,7 @@ xtask/check/installs.py plays it with the real furb."""
 # requires-python = "==3.14.*"
 # [tool.furb.installer]
 # when = "after"
+# on = "mac"
 # reads = ["xtask/dist.py", "xtask/install.sh"]
 # ///
 import functools, gzip, http.server, json, os, platform, shutil, subprocess, sys, threading

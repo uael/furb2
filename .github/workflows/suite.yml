@@ -58,7 +58,8 @@ jobs:
         id: day
         run: echo "day=$(date +%j)" >> "$GITHUB_OUTPUT"; rustup show
       - if: matrix.group.cargo
-        uses: actions/cache@v6
+        id: cargo
+        uses: actions/cache/restore@v6
         with:
           path: |
             ~/.cargo/registry
@@ -82,6 +83,13 @@ jobs:
           touch .git/began
           # shellcheck disable=SC2086
           uv run -q --no-project -p 3.14 python -u xtask/check/suite.py play $CHECKS
+      - if: ${{ always() && steps.cargo.outcome == 'success' && steps.cargo.outputs.cache-hit != 'true' }}  # what a red check compiled is as good for the next run
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: ${{ steps.cargo.outputs.cache-primary-key }}
       - if: always()
         run: mkdir -p new && find .git/xtask -type f -newer .git/began -exec cp {} new/ \;
       - if: always()

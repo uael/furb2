@@ -20,6 +20,7 @@ iPhone gives and takes its microphone, and Tailscale itself."""
 # dependencies = ["aiohttp", "playwright==1.65.0"]
 # [tool.furb.voice]
 # when = "after"
+# on = "mac"
 # builds = true
 # [tool.furb.voice-page]
 # when = "asked"

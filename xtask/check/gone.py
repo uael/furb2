@@ -2,7 +2,7 @@
 
 A stop of a check left its daemon, its command and its folder alive for ever: a person stopped an agent, and seven daemons served on. So one check is stopped here and one is killed, each with a session that runs a
 command of ten minutes with another one that it left behind, and all of it must go, while a third check at work beside them keeps its own. The control is that third one, which never told xtask/check/after.py of its folder: once killed, what it started must be seen to stay.
-A check that was killed while git cloned into its folder left that folder, since what the check had started wrote there from elsewhere and the one try to take it away failed. So one more check leaves a folder that can be emptied only after a first try, and a process that works elsewhere and names it. Its control is an after.py that tries once."""
+A check that was killed while git cloned into its folder left that folder, since what the check had started wrote there from elsewhere and the one try to take it away failed. So one more check leaves a folder that can be emptied only after a first try, and a process that works elsewhere and names it. Its control is an after.py that tries once. The after.py of that check begins only once the check is dead, as on a machine that starts programs slowly: it took who had it then for the one that it waits for, and waited for ever."""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.gone]
@@ -10,7 +10,7 @@ A check that was killed while git cloned into its folder left that folder, since
 # builds = true
 # reads = ["xtask/check/scripted", "xtask/check/after.py"]
 # ///
-import os, subprocess, sys, time
+import os, signal, subprocess, sys, time
 sys.dont_write_bytecode = True
 from after import lives, over
 from kills import ROOT, TMP
@@ -23,16 +23,18 @@ s = kills.Session(pathlib.Path(sys.argv[2]), 1)
 s.start(); s.until("socket", 60, s.say); s.until("command", 60, (s.work / "begun").exists)
 print("up", flush=True); time.sleep(600)"""
 
-LATE = """import os, pathlib, subprocess, sys, time
+LATE = """import os, pathlib, signal, subprocess, sys, time
 sys.path.insert(0, sys.argv[1]); import kills
 folder = pathlib.Path(sys.argv[2])
 if sys.argv[3] == "once": kills.ROOT = folder.parent / "tree"
-kills.goes(folder); copy = os.fork()  # it holds what this one had open, as a worker of a Pool does
+kills.goes(folder)
+if sys.argv[3] == "again": os.kill(kills.AFTER[0].pid, signal.SIGSTOP)  # it goes on once this one is dead
+copy = os.fork()  # it holds what this one had open, as a worker of a Pool does
 if not copy: time.sleep(600); os._exit(0)
 (folder / "locked/in").mkdir(parents=True); (folder / "first").touch(); (folder / "locked").chmod(0)
 subprocess.Popen(["sh", "-c", 'while [ -e "$INTO/first" ]; do sleep .05; done; chmod 700 "$INTO/locked"'], cwd="/", env={**os.environ, "INTO": str(folder)}, start_new_session=True)
 one = subprocess.Popen(["sh", "-c", "sleep 602; :", str(folder / "clone")], cwd="/", start_new_session=True)
-print("up", one.pid, copy, flush=True); time.sleep(600)"""
+print("up", one.pid, copy, kills.AFTER[0].pid, flush=True); time.sleep(600)"""
 
 def late(base):
   """What is wrong with the end of a check whose folder does not go at the first try."""
@@ -45,7 +47,9 @@ def late(base):
   runs, pids = {name: subprocess.Popen([sys.executable, "-B", "-c", LATE, str(ROOT / "xtask/check"), str(base / name), name], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True, env={**os.environ, "PATH": way}) for name in ("again", "once")}, {}
   copies = {}
   try:
-    for name, one in runs.items(): pids[name], copies[name] = map(int, one.stdout.readline().split()[1:]); one.kill(); one.wait()
+    for name, one in runs.items():
+      pids[name], copies[name], waits = map(int, one.stdout.readline().split()[1:]); one.kill(); one.wait()
+      if name == "again": os.kill(waits, signal.SIGCONT)
     until = time.monotonic() + 30
     while (base / "again").exists() or (base / "once/first").exists():
       if time.monotonic() > until: return f"30 s after a check was killed its folder stands: {[one.name for one in (base / 'again').glob('*')]}"

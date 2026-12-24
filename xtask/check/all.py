@@ -40,7 +40,7 @@ RUST = [*parts.RUST, "xtask/src", "xtask/Cargo.toml", "xtask/clippy.toml", "clip
 TEXTS = ["crates/furb-agent/text", "crates/furb-agent/interpreter", "kits", "crates/furb-window/widgets"]  # what the program reads as it runs
 NAMED = re.compile("FAULT|NOT SEEN|Error|Broken")  # a line that names a fault can stand far above the end of what a check said
 MOST = 60  # seconds by the clock for a check, and for a round of them. 52 checks with a bound for each alone held the machine for 91 minutes
-BUILD = 300  # seconds for a build of what changed
+BUILD = 600 if os.environ.get("CI") else 300  # seconds for a build of what changed, and at GitHub for one from nothing
 BIG = 6  # GB that a check may hold with all that it started. One grew by more than one each second, and the watch of the machine that ended it at 8 said nothing of what it played
 CORES = os.cpu_count() or 4
 FREE = max(2, int(CORES - os.getloadavg()[0]))  # what others leave of this machine
@@ -350,7 +350,7 @@ def one(name, check, cases, digest):
     if other.exists(): verdict += f", and {'held' if wrong else 'failed'} before on the same files: chance or a busy machine breaks it"
     now.write_text("\n  ".join([f"{took:.1f} s in {ROOT}", *wrong[:40]]) + "\n")
     if wrong: good.unlink(missing_ok=True)  # a proof that a later run broke is none. A fault stays known, so the next verdict on these files says that they gave both
-  if not cases and "stopped" in verdict: slow.write_text(check["file"]); (PROOFS / f"{name}.cost").write_text(f"{MOST} 2\n")
+  if not cases and "stopped" in verdict: slow.write_text(check.get("file", "crates")); (PROOFS / f"{name}.cost").write_text(f"{MOST} 2\n")
   elif not cases:
     slow.unlink(missing_ok=True)
     (PROOFS / f"{name}.cost").write_text(f"{took:.1f} {USED.get(name, 0) / max(took, 0.1):.2f}\n")

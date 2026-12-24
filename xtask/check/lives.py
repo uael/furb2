@@ -25,6 +25,8 @@ PLANTS = [  # what stands there, what takes its place, and what the fault must s
   ("a script that answers nothing", "check", 'say(chr(9730))', 'say("nothing")', "the answer"),
 ]
 
+CLONES = ["-c"] if sys.platform == "darwin" else []  # there a copy shares its blocks with the first one
+
 def lived(program):
   """What keeps this furb from living, or nothing."""
   box, end = TMP / f"furb-lives/{os.getpid()}", time.monotonic() + MOST
@@ -77,8 +79,8 @@ def control():
   def one(n):
     at, plant = base / str(n), PLANTS[n - 1] if n else None
     at.mkdir(parents=True)
-    subprocess.run(["cp", "-c", FURB, at / "furb"], check=True)
-    for name in ("kits", "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets"): (at / name).parent.mkdir(parents=True, exist_ok=True); subprocess.run(["cp", "-Rc", ROOT / name, at / name], check=True)
+    subprocess.run(["cp", *CLONES, FURB, at / "furb"], check=True)
+    for name in ("kits", "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets"): (at / name).parent.mkdir(parents=True, exist_ok=True); subprocess.run(["cp", "-R", *CLONES, ROOT / name, at / name], check=True)
     env = dict(os.environ)
     if plant:
       _, name, old, new, _ = plant
