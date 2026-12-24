@@ -208,7 +208,7 @@ print(rows[sys.argv[1]])
 def main():
   words = {one.__name__: one for one in (wishes, makes, wraps)}
   model, plays = next((word for word in sys.argv[1:] if word not in words), "sonnet"), next((words[word] for word in sys.argv[1:] if word in words), work)
-  base = pathlib.Path("/tmp").resolve() / f"furb-ready-{model.replace('/', '-')}"  # short, since a socket has a short path
+  base = pathlib.Path("/tmp").resolve() / "-".join(["furb-ready", model.replace("/", "-"), *(word for word in sys.argv[1:] if word in words)])  # two plays of one model stand side by side, and short, since a socket has a short path
   shutil.rmtree(base, ignore_errors=True)
   (base / "room").mkdir(parents=True)
   env = alone(base, model, furb="home", home="person")

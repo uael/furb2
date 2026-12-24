@@ -84,9 +84,10 @@ async def _decide(question, options, about, minutes):
   taken, lead = _lead(said, options)
   if taken is None: raise Refused(f"each option is forbidden by somebody, so find another one:\n{told()}")
   late = [name for name in who if name not in said]
-  result = f"Decided: {options[taken]}\n{question}\n{told()}" + f"\nNot heard in time: {', '.join(late)}" * bool(late) + "\nIt was close, so the option that nobody minds most was taken" * (lead < CLOSE)
+  first = question.strip().partition("\n")[0]  # who weighed it has read all of it
+  result = f"Decided: {options[taken]}\n{first[:200]}{'…' * (len(first) > 200)}\n{told()}" + f"\nNot heard in time: {', '.join(late)}" * bool(late) + "\nIt was close, so the option that nobody minds most was taken" * (lead < CLOSE)
   for name in who:
-    if name != me.name: say(result, name)
+    if name != me.name: send("say", name, "", result)  # say() would tell it to who asks too, once for each of them
   return result
 
 async def _land(title, paths):

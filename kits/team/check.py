@@ -42,7 +42,9 @@ PLANTS = [
   ("two experts of one part live on", '  if first != name: kits["agents"].retire(name)', "  if False: pass"),
   ("an expert begins without his craft", 'for s in one.get("skills", [])]', "for s in []]"),
   ("somebody whom it does not touch weighs too", "for p in about if", "for p in about + ['check'] if"),
-  ("nobody reads what was decided", "if name != me.name: say(result, name)", "pass"),
+  ("who weighed a question reads all of it again", "{first[:200]}{", "{question}{"),
+  ("nobody reads what was decided", 'if name != me.name: send("say", name, "", result)', "if name != me.name: pass"),
+  ("who asks reads what was decided once more for each expert", 'if name != me.name: send("say", name, "", result)', "if name != me.name: say(result, name)"),
   ("the mean decides a close one", "return left[0] if lead >= CLOSE else", "return left[0] if True else"),
   ("what one forbids can be taken", "if min(row) > 0)", ")"),
   ("an edit that landed counts again", ": del _edits[p]", ": pass"),
@@ -106,12 +108,13 @@ def stays(texts, Walk):
 
 def decides(texts, Walk):
   """Three options and two parts: only their experts and who asks weigh. What somebody forbids is out, and the others read the result."""
-  w = _w(texts, Walk); _does(w, "print(await decide('which form?', ['a', 'b', 'c'], ['src/store/a', 'src/door']))"); _live(w, "store", "door", "dx"); _live(w, "store", "door", "dx")
+  w = _w(texts, Walk); _does(w, "print(await decide('which form?\\nall that speaks for each', ['a', 'b', 'c'], ['src/store/a', 'src/door']))"); _live(w, "store", "door", "dx"); _live(w, "store", "door", "dx")
   asked = {w.open[n][2][0]: n for n in _open(w, "ask")}
   if {*asked} != {"main", "store", "door"}: return f"these are asked: {[*asked]}"
   for name, weights in ("main", [98, 50, 10]), ("store", [0, 70, 20]), ("door", [99, 40, 5]): w.give(asked[name], {"weights": weights, "why": f"{name} knows"})
+  if (often := _all(w).count("Decided: b")) > 1: return f"who asks reads what was decided {often} times"
   if "Decided: b" not in _all(w): return f"an option that one forbids is taken: {_all(w)[-300:]}"
-  if sorted(to for to, text in w.says if "Decided: b" in text) != ["door", "store"]: return f"the result goes to {w.says}"
+  if sorted(to for to, text in w.says if "Decided: b\nwhich form?\nmain" in text) != ["door", "store"]: return f"the result goes to {w.says}"
 
 def close(texts, Walk):
   """Of two that are close, the one that nobody minds most is taken at once. Who does not answer holds nobody up."""

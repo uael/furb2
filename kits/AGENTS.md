@@ -1,59 +1,45 @@
 # kits: each power in a folder of its own
 
-Load the skill `kits` before the first edit, and for a part of the window the skill `window-widget` too.
+Load the skill `kits` before the first edit, `kits-scenes` before you play or write a scene, a case or a planted fault, and for a part of the window `window-widget`.
 
-- `cargo xtask check kit:NAME` plays its scenes, its planted faults and random orders in seconds, with no build. `try.py` plays its program against a stand-in. For a new verb, or one that now refuses in some state, play `commands`, `apart` and `size` too, and one scene alone by `--only "words of its name"`.
-- `agent.py` is read by each agent down to the line that begins `# What follows is in no text`, and that line is never the first of the file. A new head is paid for by shorter ones of your kits.
-- A program beside it runs on the `python3` of the person, 3.9 on macOS, with nothing installed. A script finds no `timeout` and no `flock` there. One that only reads is named `look.py`: `xtask/check/eye.py` turns a kit off in each flow when another program of it takes more than `json`, `sys` and `time`, and the window then says that no such command is there.
-- The session itself starts the `look.py` that a window asks for, which finds the logs in `$FURB_SESSION`: `TMPDIR` there is that of whoever began the daemon. What fails comes as `{"why": ..}`, and a `got.get(..)` hides that for good, so look at it once in the real window.
-- The first agent of a session is the one with no `by` in `getattr(me, "given", {})`. Its name decides nothing: a person can change it, and a scene calls it `agent1`.
-- `me` is one for all kits, and a verb of the same name hides the other one in silence. So does a private def that has the name of one of the engine: `git grep -n 'def _name' -- crates/furb-agent/text` before you take it. What a hook reads from `me` behind an `await` can be gone by then: put it into a name before.
-- An agent that begins bare knows only what it is told: a kit that tells something at a start or in a turn asks `getattr(me, "given", {}).get("bare")` first.
-- A hook on `call` hears each kind, also one with no word: give each word a default. It is a task of its own and acts after the statement that set it off, so ask `calls` what is open and keep no count. Two hooks that write to one file end in any order: say which came first, as `_hang` in `kits/discussions/agent.py`.
-- A hook that puts a call of its own before that of a program makes it by `a.space.run(talk, ..)`: then it belongs to the ask that waits. By the hook alone it belongs to none, so that ask waits for nothing that anybody sees and is asked again.
-- `talk(name, command="/run ..")` ends once that agent has the command, and not once it ran. To wait for work of another agent use `ask(list[str], .., name, ["answer(await ..)"])`: its first program runs with no model. A reply that is under way there comes before that program, and one that is paused runs none, so a hook on `ask` there first stops or answers.
-- A hook on `kit` runs once for each kit that comes, and a landing gives an agent all of them again: ask its first word for the names that concern yours, or look once a second after the last. A call with `before_reply` holds the next reply, also the one to a person: once the agent has something to answer with, let go of it after two seconds, as `_holds` in `kits/skills/agent.py`. Sixteen looks in each of 36 agents held one word of a person for up to 565 s.
-- `loop().call_later(seconds, f)` with an async `f` runs nothing and says nothing: write `lambda: start(f)`. Judge what a timer does again when it fires. Know the newest one by a count and never by its time: two events of one moment, as a start and its settings, give the same time, and both timers then acted.
-- A file of the folder can come with a project that somebody cloned, a list such as `.furb/wishes/list.toml` too. So a kit runs a command or code from there only after `await call("trusts", {name: text})` gave `""` for the very text that is about to run, and at a refusal of that call it runs nothing: `_looks` in `kits/mcp/agent.py`.
-- A program ends with no event, so a hook on `done` that seeks an agent at rest looks again while `running` holds one, as `_over` in `kits/choose/agent.py`. At rest means that `room.unread` is false, and not an empty `inbox`.
-- `commands` compares what a verb sends for a person and for an agent. A time in a call, or a call that only a person's door makes, is red there: send how long ago, and make the call by both doors. A word with no name goes to the first argument, so one that can be left out stands behind the others. What a person writes in several words is a plain argument, since `key=value` takes one. The first plain one takes all that is left unless a text or a number stands behind it, so a list behind a name goes as `/progress id=wish3 ['a b', 'c']`: without `id=` the name swallows the list and nobody hears of it.
-- `add_done_callback` on a call counts as somebody who waits for it, so its end is then told to nobody. Begin what follows an answer in its `made`, by `start(f, a)`, as `_lies` in `kits/choose/agent.py`.
-- A hook on `command` begins after the command itself, which has read by then what the hook wanted to renew: let the hook do that work itself, as `_speaks` in `kits/wishes/agent.py`.
-- Where the machine of the session keeps a file is known there alone: a window asks its `look.py` for the path. One that guessed the default folder showed no picture under another `XDG_STATE_HOME`.
-- What a kit reads from a file is older than what the agent knows. Judge by the asks and calls of now, and take the file for what others did.
-- What a verb changes in a list that wakes the agent goes into one write.
-- In the log the word behind the kind of a call is its author, and null when a hook of a kit made it.
-- After a landing your session runs the older kit until its link `.build` leads to the new one: some two minutes, and longer while Rust lands, since each new program is tried on a copy of all logs first. An open window takes the new `window.py` at once, so for up to 20 minutes it meets the `agent.py` of before: a repair that needs both is not with him until then.
-- The same small change in each kit, such as a field of `kit.toml`, brings the rules of each folder into your past, some 45,000 tokens: let a `fork()` write it. `cargo xtask check settings` holds that each kit has a new field.
-- A program of a kit that is a client of the socket gets a line cut in its middle when the daemon ends or a newer build takes the session: take a line only with its `\n`, and join again. `json.loads` of half a line ended the page of the voice while a person spoke.
-- A program that a kit keeps running is found again by words of its command that never change, and not by the whole text that started it: after a change of that text a second server of the voice began beside the first, both wrote to one store, and the page ended while a person spoke. A scene gives the kit first with an older text of the command, as `server` in `kits/voice/check.py`.
-- The program that keeps a command, as `ps -o args= -p $PPID` names it, is after a landing the copy `furb.build` in the folder of the session, with no texts beside it, so it refuses each word. Run `$session/.build/furb`. A `try.py` that starts furb with `FURB_ROOT` never sees this: start it by a link to a build, and move that link, as `lands()` in `kits/voice/try.py`.
-- What a kit keeps in the folder of the session has no name that an agent can have, so it holds a dot, as `.voice`: the folder of an agent has its name, and who takes an ended agent away takes the store of the kit along.
-- What a command of a kit gives stands in the past under its first 80 characters, a path that tells nothing and is read at each reply. Give it a name by `out.path` in its `made`, as `_ask` in `kits/mcp/agent.py`.
-- A key of a line to the session has the name that `crates/furb-protocol/src/lib.rs` gives: `send(answer=..)` was read back as `answered` after a word was changed everywhere, no check failed, and the card asked him again for what he had answered. After such a change `git grep` each `.get("word")` of a window.
+- `cargo xtask check kit:NAME` plays its scenes, its planted faults and random orders in seconds, with no build. For a new verb, or one that now refuses in some state, play `commands`, `apart` and `size` too.
+- Each agent reads `agent.py` down to the line that begins `# What follows is in no text`, and that line is never the first of the file. A new head is paid for by shorter ones of your kits.
+- A program beside it runs on the `python3` of the person, 3.9 on macOS, with nothing installed, no `timeout` and no `flock`. One that only reads is named `look.py`: `xtask/check/eye.py` turns a kit off when another program of it takes more than `json`, `sys` and `time`.
+- The session starts the `look.py` that a window asks for, and its logs stand in `$FURB_SESSION`. A fault comes as `{"why": ..}`, which a `got.get(..)` hides for good: look at it once in the real window. Where a file stands only the machine of the session knows, so a window asks for the path.
 
-## Scenes and cases
+## Verbs and names
 
-- With many agents at work a command that needs a place waits 5 to 15 minutes, `cargo xtask check ..` and `cargo xtask try ..` too. These need none: `xtask/check/kit.py kits/NAME`, `commands.py`, `apart.py`, `names.py`, and by `uv run -q xtask/check/window.py NAME`, with `FURB` and `FURB_BIN` at the whole path of `target/ready/furb`, one scenario on your tree in 10 s, and `FURB=$PWD/target/ready/furb python3 xtask/check/breaks.py folders shrinks bare` the cases on the real program in 30 s. So prove there, and leave the rest to the checks after the landing. A `try.py` that takes no name of a case waits whole: give it names, as `main()` of `kits/mcp/try.py`.
-- `try.py NAME` with one case and no `+` waits for no place, and with two cases or a planted fault it waited 30 to 80 s: begin each case as a command of its own, side by side, and play the planted faults once, before the landing. A `try.py` that loads `xtask/check/window.py`, such as that of dictation, runs by `uv run -q`, since the `python3` of macOS cannot read that file.
-- While a landing of a kit waits for its turn, build the next step in a copy, `$TMPDIR/w/NAME`: `xtask/check/kit.py` plays that folder as it does the real one, and `FURB_ROOT` at a copy of `target/ready` with it plays the cases. The landing takes the files as they stand once its turn comes, a half edit too.
-- A stand-in of a server that a case never talks to still has to end: `python3` with no argument reads its stdin for ever, and the case then says `never ends`.
-- A `try.py` that plants by `replace` changes nothing once the text that a planted fault changes was written anew, and then says that the fault was not seen. Look for its old words in the program before you look for a hole in the case.
-- Two ways that mend one fault hide the planted fault of each other: a space that came back at the end hid that the bar had listened. So assert what he sees in between too, and say that a planted fault is seen only after the run with two cases, since one case alone plays none.
-- A name that you bind on a `Walk` can be one of its own, such as `ran`, `asked`, `said` or `open`: `git grep -n 'self.NAME' -- xtask/check/orders.py` first.
-- A kit can keep an open call to people that is no question, such as the state of `kits/ceiling` or `kits/skills`. So a scene that seeks the open ask, or gives all calls their end, leaves out those whose first word is `@people`.
-- What a kit does at rest comes only after the agent has answered: give a program that ends with `say()`, then `w.step("tick")`. While words of a person wait, the next reply opens at once and nothing rests.
-- Name the ask of a scene high, such as `ask99`, and give a setting of another kit by hand only when you must: a new one of that kit breaks the scene by a `KeyError`.
-- An ask that comes while a reply is open stands in the inbox: give one more reply before you judge what a copy or a compaction keeps. A person who speaks then gets a reply of his own beside it, and the program that you give goes to the last of them.
-- The clock stands until you move `w.now`. `w.tick()` jumps to the next timer however late that is, so it proves no bound on time: `w.now += 91; w.step("tick")` does. One process has one engine, so a second `Walk` ends the first, and `w.copy()` begins a copy with the model `script`, whatever its source has, and `me` keeps what the first one set there: take a field away by `vars(w.furb.me).pop(name, None)` when its absence is the case. `*` in a pattern of `files()` also fits `~`, and `check.py` has no `__file__`.
-- A timer that comes again never lets a random order rest: `PROGRAMS` and `COMMANDS` name only what ends. To go back to a moment, see `went_back` in `kits/schedule/check.py`.
-- A scene plays few kits. For what an agent is told at a look, a start or a compaction, play the cases with all of them: `xtask/check/breaks.py folders`, `shrinks` and `bare`.
-- A scene ends at what the agent sends. That a refused call did nothing shows only on the real program, by the file or the setting that it would have changed.
-- A case on the real program turns a kit on for each agent by `/config kits.NAME.on yes`: `/kit NAME` gives it to the first one alone, and the others then do nothing and say nothing.
-- A script in place of the model that seeks a word in `history` looks through all of it, since each kit puts turns of its own behind, and it finds the text of the script itself: take the turns of one name, as `t[0] == "wish1"`.
-- A `try.py` that begins real sessions gives them a copy of `text`, `interpreter`, `window` and `kits`, without `*.part`, and never the tree.
-- An `until` finds its words also in the code of the script, which the window shows while it runs. Wait for words that only the result holds. Play a new script once with `wait=4` and `text=1`, since one that raised is asked again for ever.
-- What a kit really sent stands in the log of that session: `eye.py words NAME a.py`, the steps, then `sqlite3 -readonly /tmp/furb-eyes/NAME/*/sessions/*/AGENT/log "select row, kind, said from entry"`.
-- The list of what people want stands in the home of furb, under a name made from `pwd -P`. A scene that reads it at `.furb/wishes/list.toml` puts `w.disk[".furb/wishes/.gitignore"]` there right after its `Walk`, as a project that has one.
-- A scene that gives an ask to an expert of `team` or to a kit that loads `git` finds no open reply until the look at where git stands ended: give those `bash` first.
-- In an opened program a question is drawn by the widget `call ask` with `named=True`, also when it stands on rows of its own, so a wrap that leaves early for `named` shows nothing.
+- A verb that waits is an `async def` itself. One that gives back the coroutine of another is listed without `await`, so an agent never runs it.
+- `me` is one for all kits, and a verb or a private def with the name of another, of the engine too, hides it in silence: `git grep -n 'def _name' -- crates/furb-agent/text kits`. What a hook reads from `me` behind an `await` can be gone by then.
+- The first agent of a session is the one with no `by` in `getattr(me, "given", {})`, whatever its name. One with `bare` there is told nothing at a start or in a turn.
+- `commands` compares what a verb sends for a person and for an agent: a time in a call is red, so send how long ago. A word with no name goes to the first argument, and the first plain one takes all that is left unless a text or a number stands behind it: a list behind a name goes as `/progress id=wish3 ['a b', 'c']`.
+- What a command gives stands in the past under its first 80 characters. Give it a name by `out.path` in its `made`, as `_ask` in `kits/mcp/agent.py`.
+- `say()` of a program tells its words to the agent itself too. To tell others what your verb returns: `send("say", name, "", text)`, as `_decide` in `kits/team/agent.py`.
+- A key of a line to the session has the name that `crates/furb-protocol/src/lib.rs` gives. After a word was changed everywhere, `git grep` each `.get("word")` of a window: `answered` for `answer` failed no check.
+
+## Hooks and calls
+
+- A hook that raises is told to the agent alone and stops nothing: look for `Error` in what it read.
+- A hook on `call` hears each kind, also one with no word, as a task after the statement that set it off: ask `calls` what is open and keep no count. Two hooks that write to one file end in any order.
+- A hook that puts a call of its own before that of a program makes it by `a.space.run(talk, ..)`, else the ask that waits is asked again.
+- A hook on `kit` runs once for each kit, and a landing gives an agent all of them again: ask its first word for the names that concern yours. A call with `before_reply` holds each reply, also the one to a person: let go of it after two seconds, as `_holds` in `kits/skills/agent.py`.
+- A hook on `command` begins after the command, and a call that it makes goes by the door of a person alone, which is red in `commands`. Let the verb find out that what it read is old, as `_load` in `kits/wishes/agent.py`.
+- A program ends with no event, so a hook on `done` that seeks an agent at rest looks again while `running` holds one, as `_over` in `kits/choose/agent.py`. At rest means that `room.unread` is false.
+- `add_done_callback` on a call counts as somebody who waits, so its end is told to nobody. Begin what follows in its `made`, as `_lies` in `kits/choose/agent.py`.
+- `loop().call_later(seconds, f)` with an async `f` runs nothing: `lambda: start(f)`. Judge again when it fires, and know the newest timer by a count and never by its time.
+- `talk(name, command="/run ..")` ends once that agent has the command. For the end of its work: `ask(list[str], .., name, ["answer(await ..)"])`, which waits for a reply under way there, and for ever for a paused one.
+
+## State and files
+
+- What a kit takes for known is set in the same step in which the agent is told of it, with no `await` between. What a verb changes in a list that wakes the agent goes into one write.
+- What stands in a file is older than what the agent knows: judge by the asks and calls of now.
+- A place that a kit looks up again while others read by it has one lock around the look, `_load` in `kits/wishes/agent.py`, and its mark is set at the end of the look.
+- A file can come with a project that somebody cloned. So a kit runs a command or code from there only after `await call("trusts", {name: text})` gave `""` for the very text that is about to run: `_looks` in `kits/mcp/agent.py`.
+- What a kit keeps in the folder of the session holds a dot, as `.voice`: the folder of an agent has its name, and goes with it.
+
+## Programs and landings
+
+- After a landing your session runs the older kit until its link `.build` leads to the new one, 2 to 20 minutes, while an open window takes the new `window.py` at once: a repair that needs both is not with him until then.
+- A client of the socket takes a line only with its `\n` and joins again, since a daemon that ends cuts one in its middle.
+- A program that a kit keeps running is found again by words of its command that never change: after a change of the whole text a second server began beside the first. It runs `$session/.build/furb`, since the program that keeps it has no texts beside it after a landing.
+- The same small change in each kit brings the rules of each folder into your past, some 45,000 tokens: let a `fork()` write it. `cargo xtask check settings` holds that each kit has a new field of `kit.toml`.

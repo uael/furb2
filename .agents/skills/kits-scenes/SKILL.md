@@ -1,0 +1,55 @@
+---
+name: kits-scenes
+description: Use before you play, write or repair a scene, a planted fault or a case of a kit of furb: a check.py, a try.py, or a case of breaks.py or window.py that plays one.
+---
+
+# Scenes and cases of a kit
+
+What a check is for stands in the skill `testing`. This one says how those of a kit are played, and what fooled who wrote them.
+
+## Play it with no wait
+
+With many agents at work a command that needs a place waits 5 to 15 minutes. These need none, so prove there and leave the rest to the checks after the landing:
+
+| What | How |
+|---|---|
+| Scenes and planted faults of a kit, on the real folder or a copy | `uv run -q --no-project -p 3.14 python -B xtask/check/kit.py kits/NAME`, and `--only "words of its name"` for one. All planted faults take 4 to 5 minutes at a load above 100: one scene first |
+| `commands.py`, `apart.py`, `names.py` | the same way |
+| A scenario of the window on your tree, three at most in one command | `uv run -q xtask/check/window.py NAME`, or `'NAME!'` for its planted fault, with `FURB` and `FURB_BIN` at the whole path of `target/ready/furb`. `--plant NAME` asks something else |
+| Cases on the real program | `FURB=$PWD/target/ready/furb python3 xtask/check/breaks.py folders shrinks bare`, 30 s |
+| `try.py NAME` with one case and no `+` | each case as a command of its own, side by side, and the planted faults once before the landing. One that loads `window.py` runs by `uv run -q` |
+
+- While a landing waits for its turn, build the next step in a copy, `$TMPDIR/w/NAME`: a landing takes the files as they stand at its turn, a half edit too. A case of `breaks.py` plays a copy only from a whole copy of the tree, since it takes the texts beside itself: `FURB_ROOT` at a copy played the kit that had landed. That copy wants a `git init` and a path as short as `/private/tmp/x/t`, or its socket fails. `window.py` with `KIT` at a copy refuses each scenario that the tree has too.
+
+## A scene
+
+- It ends at what the agent sends. That a refused call did nothing shows only on the real program, by the file or the setting that it would have changed.
+- A hook that raises breaks no scene by itself: it writes into the inbox. So a scene also looks for `Error` in `w.furb.history + w.furb.inbox`.
+- It plays few kits. For what an agent is told at a look, a start or a compaction, play `breaks.py folders`, `shrinks` and `bare`, which have all of them.
+- A name that you bind on a `Walk` can be one of its own, such as `ran`, `asked`, `said` or `open`: `git grep -n 'self.NAME' -- xtask/check/orders.py`.
+- Name its ask high, such as `ask99`, and give a setting of another kit by hand only when you must.
+- An ask that comes while a reply is open stands in the inbox: give one more reply before you judge what a copy or a compaction keeps. A person who speaks then gets a reply of his own beside it, and the program that you give goes to the last of them.
+- What a kit does at rest comes after the agent has answered: give a program that ends with `say()`, then `w.step("tick")`. While words of a person wait, nothing rests.
+- One that seeks the open ask, or gives all calls their end, leaves out those whose first word is `@people`: a kit can keep an open call there that is no question.
+- One that gives an ask to an expert of `team`, or to a kit that loads `git`, gives the `bash` that looks where git stands first.
+- The clock stands until you move `w.now`. `w.tick()` jumps to the next timer however late that is, so it proves no bound on time: `w.now += 91; w.step("tick")` does. A timer that comes again never lets a random order rest: `PROGRAMS` and `COMMANDS` name only what ends.
+- One process has one engine, so a second `Walk` ends the first. `w.copy()` begins a copy with the model `script`, and `me` keeps what the first one set there: take a field away by `vars(w.furb.me).pop(name, None)` when its absence is the case. To go back to a moment, see `went_back` in `kits/schedule/check.py`.
+- `*` in a pattern of `files()` also fits `~`, and `check.py` has no `__file__`. The list of wishes is found at `.furb/wishes/list.toml` once `w.disk[".furb/wishes/.gitignore"]` stands there right after its `Walk`.
+
+## A case with the real program
+
+- Turn a kit on for each agent by `/config kits.NAME.on yes`: `/kit NAME` gives it to the first one alone, and the others then do nothing and say nothing.
+- A script in place of the model finds a word of `history` also in its own text: take the turns of one name, as `t[0] == "wish1"`. One that raised is asked again for ever, so play a new one once with `wait=4` and `text=1`.
+- An `until` finds its words also in the code of the script, which the window shows while it runs: wait for words that only the result holds.
+- A `try.py` gives its sessions a copy of `text`, `interpreter`, `window` and `kits`, without `*.part`, and never the tree. One with `FURB_ROOT` never sees what a landing does to a running program: start furb by a link to a build and move that link, as `lands()` in `kits/voice/try.py`.
+- A program that waits is played from a kit with an older text of its command first, as `server` in `kits/voice/check.py`.
+- After one `child.stdout.readline()` read the rest by `child.stdout.read()`: `communicate()` loses the lines that came in the same moment as the first.
+- A stand-in of a server ends by itself: `python3` with no argument reads its stdin for ever.
+- What a kit really sent stands in the log of that session: `eye.py words NAME a.py`, the steps, then `sqlite3 -readonly /tmp/furb-eyes/NAME/*/sessions/*/AGENT/log "select row, kind, said from entry"`. The word behind the kind of a call is its author, and null when a hook made it.
+- An opened program draws a question by the widget `call ask` with `named=True`, so a wrap that leaves early for `named` shows nothing.
+
+## A planted fault
+
+- One that plants by `replace` changes nothing once that text was written anew, and then says that the fault was not seen: look for its old words in the program first.
+- Two ways that mend one fault hide the planted fault of each other: assert what a person sees in between too. One case alone plays none, so a planted fault is seen only after a run with two cases.
+- A def that you put before another by `replace("def x(", ..)` lands between it and its decorator. Put it before the line of the decorator.
