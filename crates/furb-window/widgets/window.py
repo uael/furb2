@@ -1025,6 +1025,7 @@ REFUSED = "not done: "
 def send(**said):
   """Say an event in the name of this person. It stands in the state until the log holds it, so neither a lost link nor a kill loses it."""
   said = show("says", said) or said
+  if "say" in said or "command" in said: said = {**said, "to": said.get("to") or "main"}  # a line that names no agent goes where this person chose last, which need not be what this window shows
   notices[:] = [n for n in notices if n[0][:len(REFUSED)] != REFUSED]  # it told of what he said before
   me.count += 1
   key = f"{me.id}.{me.count}"
