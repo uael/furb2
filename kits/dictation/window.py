@@ -10,7 +10,7 @@ SHORT = 1  # after a hold that was no longer the space comes back when nothing w
 LATE = 8  # seconds after which words that did not come hold his message no more, and a fifth of what he spoke beside it
 BARS = "▁▂▃▄▅▆▇█"
 LACKS = {"no key of OpenRouter": "dictation needs a key of OpenRouter", "OpenRouter refuses your key": "OpenRouter refuses your key"}  # what hear.py says, and what he reads
-kept, draft = state("dictation", takes={}, last=None), state("draft")
+kept, draft = state("dictation", takes={}, latest=None, dropped=[]), state("draft")
 its = types.SimpleNamespace(ear=None, given=None, ready=False, why="", soon=False, began=[], down=0.0, typed=1, take=None, levels=[], guess="", waits={}, asked=set(), fix=None, until=0.0, shown=False, held=False, since=0.0, wrote=0.0, freed=0.0, over=False, spaces=0, beats=0, last=0.0, needs=0.0, lacks="", wants=0.0)
 
 def given(key, default=None): return next((k["value"] for k in me.config["keys"] if k["key"] == key), default)
@@ -105,13 +105,13 @@ def put_text(name, said, why):
   if why and not lacks: notice(f"dictation: {why}" + (". /dictate again writes it once more" if said else ""), "warn", 12)
   if said:
     said = fitted(said, at)
-    if draft.caret >= at: draft.caret += len(said.rstrip())  # right after the last word, where he goes on
+    if draft.caret >= at: draft.caret += len(said if draft.caret > at else said.rstrip())  # right after the last word, where he goes on
     draft.text = draft.text[:at] + said + draft.text[at:]
     for other, one in kept.takes.items():
       one["at"] += len(said) * (one["at"] > at or one["at"] == at and other > name)
       one["seen"] = draft.text
   if said and dialogs: notice(f"in your input: {said.strip()}", stay=6)  # the view hides it
-  if said or why: kept.last = {"name": name, "text": said}
+  if said or why: kept.latest = {"names": [name], "text": said}
   save()
   its.ear.say(spent=name)
 
@@ -136,8 +136,12 @@ def end(drop=False):
   if drop:
     its.guess = ""
     kept.takes.pop(name, None)
-    if its.shown: kept.last = {"name": name, "text": ""}
+    if its.shown: lets_go([name])
     save()
+
+def lets_go(names):
+  """What goes without its words stays for /dictate back: all that went at once, then with each further one what went before it, as long as its sound stays."""
+  kept.latest, kept.dropped = {"names": names, "text": ""}, [*[one for one in kept.dropped if int(max(one), 16) / 1000 > me.now - 3600], names]
 
 # The keys.
 
@@ -241,14 +245,14 @@ def enter():
   for name in late:
     del kept.takes[name]; its.waits.pop(name, None)
     if its.ear: its.ear.say(drop=name)
-  if late: its.guess, kept.last = "", {"name": max(late), "text": ""}; save(); notice("what you said did not come back as text, so your message went without it. /dictate back tries it once more", "warn", 12)
+  if late: its.guess = ""; lets_go(sorted(late)); save(); notice("what you said did not come back as text, so your message went without it. /dictate back tries it once more", "warn", 12)
   if not kept.takes: return False
   notice("your last words are on their way: enter again sends them once they stand", "warn", 3)
 
 @key("esc")
 def leave():
   if kept.takes and its.ear:
-    kept.last, its.guess = {"name": [*kept.takes][-1], "text": ""}, ""
+    its.guess = ""; lets_go([*kept.takes])
     for name in [*kept.takes]: its.ear.say(drop=name); del kept.takes[name]
     save()
   else: return False
@@ -325,9 +329,9 @@ def hint(foot):
 def mended(said):
   """When he mended a word before he sent it, offer to write it so from now on."""
   entry = said.get("entry") if isinstance(said, dict) else None
-  if not entry or entry["said"][:2] != ["message", "@" + me.who] or not (kept.last or {}).get("text"): return
-  old, new = ([w.strip(".,;:!?()\"'") for w in text.split()] for text in (kept.last["text"], entry["said"][4]))
-  kept.last = {**kept.last, "text": ""}
+  if not entry or entry["said"][:2] != ["message", "@" + me.who] or not (kept.latest or {}).get("text"): return
+  old, new = ([w.strip(".,;:!?()\"'") for w in text.split()] for text in (kept.latest["text"], entry["said"][4]))
+  kept.latest = {**kept.latest, "text": ""}
   for op, i, j, k, l in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
     form, term = " ".join(old[i:j]), " ".join(new[k:l])
     near = difflib.SequenceMatcher(None, form.lower().replace(" ", ""), term.lower().replace(" ", "")).ratio()
@@ -366,13 +370,14 @@ def dictate(words=""):
   if not its.ear: return notice(f"dictation: {its.why or 'its program does not run'}", "warn")
   if words == "words": its.ear.say(terms=given("kits.dictation.words", []), folder=me.folder, said=talked())
   elif words in ("again", "back"):
-    if not kept.last: return notice("nothing was dictated here yet", "warn")
-    name, old = kept.last["name"], kept.last["text"]
+    if not kept.latest: return notice("nothing was dictated here yet", "warn")
+    names, old = (kept.dropped[-1], "") if words == "back" and kept.dropped else (kept.latest["names"], kept.latest["text"])
+    kept.dropped = [one for one in kept.dropped if one != names]
     at = draft.text.find(old) if old else -1
     if at >= 0: draft.text, draft.caret = draft.text[:at] + draft.text[at + len(old):], at
-    kept.takes[name] = {"at": draft.caret, "seen": draft.text}
+    for name in names: kept.takes[name] = {"at": draft.caret, "seen": draft.text}
     save()
-    ask("text", name)
+    for name in names: ask("text", name)
   else: teach(term.strip(), form)
 known_as("dictate", "voice", "dictation")
 

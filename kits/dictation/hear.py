@@ -8,7 +8,7 @@ guess of the part that he is in, and at each pause the most exact model takes th
 
 It reads lines of JSON: open, stop, drop, text, spent and terms, each with the name of a take, and warm with the settings. It writes a level, a
 guess, what a take waits on, its text or its fault, and whether it is busy."""
-import array, base64, fcntl, glob, hashlib, io, json, math, os, platform, re, shutil, signal, subprocess, sys, threading, time, wave
+import array, base64, fcntl, glob, hashlib, heapq, io, json, math, os, platform, re, shutil, signal, subprocess, sys, threading, time, wave
 
 sys.dont_write_bytecode = True
 import ear, terms
@@ -16,6 +16,7 @@ import ear, terms
 HERE = os.path.dirname(os.path.abspath(__file__))
 PIECE = 0.05  # each level is that of so many seconds of sound
 SILENCE = 0.002  # the level of a room where nobody speaks
+LOUD = 40  # so many of the loudest pieces tell how loud he speaks. A share of all pieces alone would sink to the level of the room while he is silent
 VOICE = 0.8  # how alike two swings of a sound are when a throat makes it. No piece of 12 takes of a room and of keys came over it, and of 26 words of synthetic voices, half of them faint, all but two did
 SOUNDS = re.compile(r"\[[^\W\d_][^\[\]\d]{2,}\]|^\W*\([^()]*\)\W*$|^\W*\*[^*]*\*\W*$")  # what a model writes of a sound that is no word, as [typing]
 PART, PAUSE, LONG = 6, 0.5, 25  # a part ends at a pause of so long once it has so many seconds, and after LONG at any short one
@@ -298,11 +299,11 @@ class Take:
   def __init__(self, name, ask):
     self.name, self.path = name, os.path.join("takes", name + ".pcm")
     self.settings, self.said, self.folder = ask["settings"], ask.get("said") or [], ask.get("folder") or "."
-    self.sound, self.levels, self.voices, self.parts = bytearray(), [], {}, [Part(0)]
+    self.sound, self.levels, self.loud, self.voices, self.parts = bytearray(), [], [], {}, [Part(0)]
     self.hears = self.works = self.waits = self.gone = self.deaf = False
-    self.microphone, self.file, self.guessing, self.told = None, None, False, ""
+    self.microphone, self.file, self.stored, self.full, self.guessing, self.told = None, None, 0, "", False, ""
     self.began = self.last = time.monotonic()
-    self.stopped, self.known = threading.Event(), threading.Event()
+    self.stopped, self.known, self.storing = threading.Event(), threading.Event(), threading.Lock()
     self.terms, self.rules = [], ""
     threading.Thread(target=self.learn, daemon=True).start()
 
@@ -327,27 +328,41 @@ class Take:
   def listen(self):
     self.last = time.monotonic()
     self.microphone = ear.opened(self.settings.get("microphone"), self.heard, spare.pop() if spare else None)
+    if not self.hears:  # he ended it while the input opened
+      self.close()
 
   def heard(self, sound):
-    if self.file is None:
-      return
-    os.write(self.file, sound)
-    self.sound += sound
+    with self.storing:
+      if self.file is None:
+        return
+      self.sound += sound
+      self.store()
     self.last = time.monotonic()
     self.measure()
     if len(self.levels) % 2 == 0:
       emit(take=self.name, level=min(100, round(math.sqrt(self.levels[-1]) * 200)) if self.levels else 0)
+
+  def store(self):
+    """Bring to the disk what is not there yet. One that is full takes a part or nothing, so what is left stays in the memory and is tried with the next sound."""
+    try:
+      self.stored += os.write(self.file, self.sound[self.stored:self.stored + (1 << 20)])
+      self.full = ""
+    except OSError as why:
+      self.full = why.strerror
 
   def measure(self):
     while len(self.sound) >= (len(self.levels) + 1) * ear.PIECE:
       at = len(self.levels) * ear.PIECE
       piece = array.array("h", bytes(self.sound[at:at + ear.PIECE]))
       self.levels.append(math.sqrt(sum(one * one for one in piece) / len(piece)) / 32768)
+      heapq.heappush(self.loud, self.levels[-1])
+      if len(self.loud) > LOUD:
+        heapq.heappop(self.loud)
 
   def quiet(self):
     """The level under which nobody speaks here, by what was heard so far."""
-    known = sorted(self.levels)
-    return max(SILENCE, known[int(len(known) * 0.9)] * 0.15) if known else SILENCE
+    many = len(self.levels)
+    return max(SILENCE, sorted(self.loud)[-min(many - int(many * 0.9), len(self.loud))] * 0.15) if many else SILENCE
 
   def voiced(self, lo, hi):
     """Whether somebody speaks in these pieces. A model makes up words for a part where nobody does."""
@@ -380,9 +395,11 @@ class Take:
       pause = int((PAUSE if long < LONG else 0.2) / PIECE)
       if long > PART and max(self.levels[now - pause:now]) < self.quiet():
         self.cut(now - pause // 2)
-      elif now - seen >= STEP / PIECE and not self.guessing and not state[1] and self.settings.get("live") and self.voiced(part.start, now):
-        seen, self.guessing = now, True
-        threading.Thread(target=self.guess, args=(part, now), daemon=True).start()
+      elif now - seen >= STEP / PIECE and not self.guessing and not state[1] and self.settings.get("live"):
+        seen = now
+        if self.voiced(part.start, now):
+          self.guessing = True
+          threading.Thread(target=self.guess, args=(part, now), daemon=True).start()
 
   def look(self):
     """Say what is wrong with the microphone. One that gives nothing is opened again: another program can have taken it."""
@@ -394,11 +411,14 @@ class Take:
       if old:
         old.close()
       self.listen()
-    elif not any(self.levels) and len(self.levels) * PIECE > 0.6:
+    elif self.full:
+      self.deaf = True
+      self.wait("your words are heard, but the disk does not take them (%s). Leave this window open until they stand" % self.full)
+    elif not any(self.loud) and len(self.levels) * PIECE > 0.6:
       can = ear.allowed() if sys.platform == "darwin" and not self.settings.get("microphone") else "yes"
       self.deaf = True
       self.wait({"no": WHY_DEAF, "asks": "macOS asks whether this terminal may hear you"}.get(can, "the microphone gives only silence: it is muted, or another input is chosen"))
-    elif len(self.levels) * PIECE > 4 and not self.voiced(0, len(self.levels)):
+    elif len(self.levels) * PIECE > 4 and sum(one > self.quiet() for one in self.loud) < 2:
       self.deaf = True
       self.wait("no voice yet: the microphone hears only the room")
     elif self.deaf and self.voiced(max(0, len(self.levels) - 20), len(self.levels)):
@@ -528,14 +548,16 @@ class Take:
 
   def close(self):
     """Let go of the microphone. What it holds still goes to the disk first."""
+    self.hears = False
     if self.microphone:
       self.microphone.close()
       self.microphone = None
       threading.Thread(target=prepare, daemon=True).start()
-    self.hears = False
-    file, self.file = self.file, None
-    if file is not None:
-      os.close(file)
+    with self.storing:
+      if self.file is not None:
+        self.store()
+        os.close(self.file)
+        self.file = None
 
   def stop(self):
     """The key went up. The end of his last word can still be on its way, so it hears on until he is silent."""

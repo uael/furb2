@@ -418,6 +418,64 @@ def case_drops(w, fake):
   assert input_(w) == "kept", input_(w)
   w.type(" /dictate back" + "\x1b[1~" + "\x0b"); w.type("/dictate back\r"); w.until("ALPHA BRAVO"); done(w); all_(input_(w), 2)
 
+def case_back(w, fake):
+  """What he said in three takes with no network, and then dropped, comes back whole and in its order by one /dictate back. The next one brings back what he dropped before that."""
+  ready(w); hold(w, 1.6); w.type("\x1b"); w.until("dropped"); w.type(UP); w.rest(0.3)
+  fake.fails = 503, {"error": {"message": "down"}}
+  for name, at in ("alpha", 0), ("carla", 2), ("edgar", 4):
+    write(w.base / "speech.wav", quiet(0.4) + tone(at) + quiet(GAP) + tone(at + 1)); hold(w, 1.6); w.type(UP); w.until("tries again")
+  w.type("\x1b"); w.until("dropped"); fake.fails = None
+  w.type("/dictate back\r"); w.until("EDGAR FARGO"); done(w); assert input_(w) == "ALPHA BRAVO CARLA DELTA EDGAR FARGO", w.text()
+  w.type("\x15"); w.rest(0.3); w.type("/dictate back\r"); w.until("ALPHA"); done(w); assert "CARLA" not in w.text(), w.text(); all_(input_(w), 1)
+
+def alone(w, code):
+  """A program that has hear.py of this tree as a module, with no window, and what it prints as JSON."""
+  code = "import sys, json, os, time, threading; sys.path.insert(0, sys.argv[1]); os.chdir(sys.argv[2]); os.makedirs('takes', exist_ok=True); import hear, ear\n" + code
+  got = subprocess.run([sys.executable, "-B", "-c", code, str(ROOT / "kits/dictation"), str(w.base)], capture_output=True, text=True, timeout=50)
+  assert not got.returncode, got.stderr[-1500:]
+  return json.loads(got.stdout.splitlines()[-1])
+
+def case_full(w, fake):
+  """The disk takes no more in the middle of what he says: he reads that, all of his words are written from the memory, and once there is room all of it stands on the disk."""
+  speech(w.base / "speech.wav")
+  got = alone(w, f"""
+import resource
+said, sizes = [], []
+hear.emit = lambda **line: said.append(line)
+resource.setrlimit(resource.RLIMIT_FSIZE, (40000, resource.RLIM_INFINITY))
+ask = {{"settings": {{"microphone": "speech.wav", "live": "", "final": "exact", "translator": "", "key": {{"env": "DICTATION_KEY"}}, "url": {fake.url!r}}}, "folder": "."}}
+for name, room in ("one", False), ("two", True):
+  resource.setrlimit(resource.RLIMIT_FSIZE, (40000, resource.RLIM_INFINITY))
+  take = hear.Take(name, ask); take.open(); time.sleep(3)
+  if room: resource.setrlimit(resource.RLIMIT_FSIZE, (resource.RLIM_INFINITY, resource.RLIM_INFINITY)); time.sleep(0.3)
+  take.stop(); sizes.append([os.path.getsize(take.path), len(take.sound)])
+sys.__stdout__.write(json.dumps([[one.get("text") for one in said if "text" in one], [one["waits"] for one in said if one.get("waits")], sizes]) + chr(10)); sys.stdout.flush(); os._exit(0)""")
+  texts, waits, (cut, whole) = got
+  assert len(texts) == 2 and any("disk" in one for one in waits), got
+  for text in texts: all_(text, 5)
+  assert cut[0] < cut[1] and whole[0] == whole[1], got
+
+def case_still(w, fake):
+  """He leaves it on and says nothing for five minutes, in a room that is not quite still: after his words nothing is asked for, and no part of the quiet grows."""
+  got = alone(w, """
+import array, math, random
+P, sent, fed = ear.PIECE, [], [0]
+tone = array.array("h", [int(2300 * math.sin(2 * math.pi * 150 * n / 16000)) for n in range(P // 2)]).tobytes()
+room = [array.array("h", [int(random.gauss(0, 130)) for _ in range(P // 2)]).tobytes() for _ in range(50)]
+hear.emit = lambda **line: None
+hear.web.post = lambda settings, path, body, late: (sent.append(fed[0] * 0.05), {"text": "words"})[1]
+take = hear.Take("t", {"settings": {"live": "guess", "final": "exact", "key": {}, "url": ""}, "folder": "."}); take.known.wait()
+take.hears, take.file = True, os.open(os.devnull, os.O_WRONLY)
+real = time.sleep
+def feeds(_):  # the clock of follow() is that of the sound
+  for _ in range(2): take.heard(tone if fed[0] < 180 else room[fed[0] % 50]); fed[0] += 1
+  while take.guessing: real(0.0005)
+  if fed[0] >= 6000: take.hears = False
+hear.time.sleep = feeds; take.follow()
+sys.__stdout__.write(json.dumps([sum(at > 60 for at in sent), sum(at < 60 for at in sent), max((one.stop or fed[0]) - one.start for one in take.parts) * 0.05]) + chr(10)); sys.stdout.flush(); os._exit(0)""")
+  late, soon, longest = got
+  assert soon > 5 and not late and longest < 30, f"{late} requests after a minute of quiet, {soon} before, the longest part {longest} s"
+
 def case_teaches(w, fake):
   """A word that he taught is written his way and goes to the models, and a word that he mends is offered."""
   fake.hears = lambda text: text.replace("bravo", "cubectl")
@@ -487,13 +545,16 @@ FAULTS = [
   ("turn", "window.py", "if not me.releases or not its.ready:", "if not its.ready:"),
   ("click", "window.py", "if not here: let_go()", "pass"),
   ("parts", "hear.py", "self.parts.append(Part(at))", "self.parts.append(Part(at + 30))"),
-  ("kill", "hear.py", "    os.write(self.file, sound)\n", "    pass\n"),
+  ("kill", "hear.py", "      self.store()\n", "      pass\n"),
+  ("back", "window.py", "for name in names: ask(\"text\", name)", "ask(\"text\", names[-1])"),
+  ("full", "hear.py", "    except OSError as why:\n      self.full = why.strerror", "    except ZeroDivisionError as why:\n      self.full = why.strerror"),
+  ("still", "hear.py", "sorted(self.loud)[-min(many - int(many * 0.9), len(self.loud))]", "sorted(self.levels)[int(many * 0.9)]"),
   ("alone", "hear.py", "end = time.monotonic() + 10", "end = 0"),
   ("crash", "window.py", "if name not in its.asked: ask(\"text\", name)", "pass"),
   ("away", "hear.py", "except Later as why:\n        if self.gone:", "except Later as why:\n        if True:"),
   ("away", "window.py", "if at < one[\"at\"]:", "if at <= one[\"at\"]:"),
   ("refused", "hear.py", 'os.replace(self.path, self.path + ".old")', "os.remove(self.path)"),
-  ("mute", "hear.py", "elif not any(self.levels) and", "elif False and"),
+  ("mute", "hear.py", "elif not any(self.loud) and", "elif False and"),
   ("keyless", "window.py", "if not me.releases or not its.ready:", "if not me.releases:"),
   ("drops", "window.py", 'ask("text", name)\n  else: teach', 'pass\n  else: teach'),
   ("first", "window.py", "if not me.releases or not its.ready:", "if 'space' not in its.asked or not its.ready:"),

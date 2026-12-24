@@ -1,6 +1,6 @@
 # The kit dictation
 
-Dictation is a program that the window starts beside it, where the microphone of the person is. A terminal that tells no release gets one press to begin and one to end. The sound goes to the disk first, so a kill or a lost network loses no word. The models of OpenRouter write it, and
+Dictation is a program that the window starts beside it, where the microphone of the person is. A terminal that tells no release gets one press to begin and one to end. The sound goes to the memory and at once to the disk, so neither a kill, a lost network nor a full disk loses a word (90, to the disk alone 0: once it was full, all that he said after that was gone, and nothing told him). What the disk did not take is tried again with each piece of sound. The models of OpenRouter write it, and
 `local` alone turns on the speech of this Mac (86, model names in its place 70): Whisper turbo (84, Qwen 64, Cohere 55, none 45), which loads
 at a press and ends after a rest (85), since it would hold memory all day. Each wait for it has a bound and says what is missing. macOS can
 forget how the model fits the Mac, as after its disk ran full: a start that takes seconds then took 11 minutes. So each start that lasts past
@@ -25,6 +25,9 @@ A release can be lost on a Mac too. So the next sign that he types ends a take t
 While a view is open the bar goes to dictation first, and to the view only once it went up again (88, to type it there and take it back 40, since a view can act on it). The row of the take lies over the last
 row of the view (86, the foot itself 0, since each view wraps it later than this kit), and says the last words, since the input is behind the view. A question of the window keeps its enter and esc.
 A press on the language opens a list (84, the next of a few at each press 75, since nobody finds a language that is not among them), and what he said since the bar went down is written in it too.
+
+What goes without its words, by esc or by enter, stays as one group for `/dictate back`, and the next one brings the group before it (90, the last take alone 0: of three that waited for the network two were gone).
+How loud he speaks is told by the 40 loudest pieces (88, a share of all that was heard 0: it sank to the level of the room after minutes of silence, and each noise there was then sent to a model).
 
 Keys, a chair or a quiet room are no words (90, to send nothing with no voice in it 0: a whisper has none either). `spoken` looks for the swing of a throat. Without it the model gets no text of before and no glossary, since it wrote those as his words, and what it describes in brackets is taken out.
 
