@@ -719,7 +719,20 @@ def replans(w):
   w.press(*w.find("  Dry it")); w.until("Drop it"); w.type("Drop\r"); w.rest(2); assert "  Dry it" not in w.text(), w.text(); w.press(*w.find("› Sand it")); w.rest(0.5); assert "Drop it" not in w.text(), w.text()
   w.type("\x1b"); w.until("I go by Sand it; Paint it blue; Hang it")
 
-WINDOWS = {"replans": ("""if "begun" not in globals():
+def reopens(w):
+  """A wish that opens again while he looks stands there once, with its reason, and as much air is under it as between other rows."""
+  w.resize(88, 40); w.until("to main +script"); w.type("Make a red door.\r"); w.until("● Make a red door +\\d\\d:"); (w.room / "go").touch(); w.until("Reopened: the hinge broke"); w.rest(0.5)
+  rows = [row.strip() for row in w.text().split("\n")]
+  assert len(re.findall(r"Make a red door +\d\d:", w.text())) == 1, "it stands there twice:\n" + w.text()
+  n = next(n for n, row in enumerate(rows) if "the hinge broke" in row); assert not rows[n + 1] and rows[n + 2], "the air under it:\n" + w.text()
+
+WINDOWS = {"reopens": ("""if "begun" not in globals():
+  begun = True
+  await wish("Make a red door"); await wish("")
+  await prove_wish("wish1", "true", "Open it with one hand")
+  await bash("until [ -e go ]; do sleep .1; done")
+  await reopen_wish("wish1", "the hinge broke")
+await bash("sleep 600")""", reopens), "replans": ("""if "begun" not in globals():
   begun = True
   await wish("Make a red door"); await wish("")
   await progress("wish1", ["Cut it", "Sand it", "Paint it", "Dry it", "Hang it"], done=1)
@@ -749,6 +762,6 @@ else:
   answer("built")
 ---
 say("noted")""", held)}
-WINDOW_PLANTS = {"replans": ('case "Drop it": del steps[n]', 'case "Drop it": pass'), "closes": ('f"back {int(me.now)}" if k in late and len(late) > 1 else k', "k"), "held": ("name == \"main\" or works_(name)", "True")}
+WINDOW_PLANTS = {"reopens": ('.get("ended", 0) <= one[1]["ended"])', '.get("ended", 0) <= float("inf"))'), "replans": ('case "Drop it": del steps[n]', 'case "Drop it": pass'), "closes": ('f"back {int(me.now)}" if k in late and len(late) > 1 else k', "k"), "held": ("name == \"main\" or works_(name)", "True")}
 
 SCENES = {"an agent has a new name": named, "work comes from outside": outside, "a person asks for work": owed, "a proof that lasts": played, "whether he has what ended": used, "a proof that lasts and has a place": lambda *x: played(*x, heavy=True), "what ends says what can be tried": tells, "a goal is reached": reached, "a list that came with a project": came, "a report is handed over": judged, "an image comes with a wish": pictured, "a goal that does not move": stuck, "a goal is stopped": halted, "what is no goal": idle_goals, "an answer frees a wish while the list is read": freed, "a wish is with another one before its agent rests": taken, "an agent has what its asks name": holds, "two have one wish": beside, "nobody works on a wish": lost, "a wish is given to another one": assigned, "who works says how far it is": goes, "two agents hear nearly the same": nearly, "an agent that begins bare": bare, "furb itself speaks to an agent": itself, "a wish is said again, and somebody else ends it": gathers, "a rule for each folder": reaches, "one list for all worktrees": shares, "a wish comes while it is proved": raced, "a wish ends by a proof": proves, "an agent rests with a list": rests, "a copy goes on beside its source": copied, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken}

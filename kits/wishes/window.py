@@ -195,11 +195,13 @@ def comes(*_):
 @widget("ended")
 def tells(i):
   """What ended, in his words, with what he can try now, who did it and when. What is open again comes first, then the newest."""
-  those_, rows = sorted(i.ends, key=lambda one: (one[1]["state"] != "open", -one[1]["ended"])), []
+  # What opened or ended again since is told there, so one wish never stands twice.
+  those_, rows = sorted((one for one in i.ends if (of_id(one[1]["id"]) or one[1]).get("ended", 0) <= one[1]["ended"]), key=lambda one: (one[1]["state"] != "open", -one[1]["ended"])), []
+  if not those_: return None
   # The large results stand first and whole. Small ones beside them, or more than four, are one row with their count.
   heavy = lambda r: r["state"] == "open" or bool(r.get("steps")) or len(flat(r.get("result") or "")) > 100
   large, small = ([one for one in those_ if heavy(one[1]) == how] for how in (True, False))
-  shown, folded = (those_, []) if len(those_) < 4 + (not large) else ((large or small)[:4], [*(large[4:] or ()), *(small if large else small[4:])])
+  shown, folded = ([*large, *small], []) if len(those_) < 4 + (not large) else ((large or small)[:4], [*(large[4:] or ()), *(small if large else small[4:])])
   names = {k: short(", ".join(doers(r)), 20) for k, r in shown}
   wide = max(map(len, names.values())) if me.width >= 80 and any(name != "main" for name in names.values()) else 0  # one agent alone needs no name
   report = {r.get("report") if r["state"] == "refused" else None for _, r in those_}
@@ -211,9 +213,6 @@ def tells(i):
     if r["state"] == "dropped": rows.append(text(("Dropped: ", "dim"), *said, lead="  ", right=right, cut=True, on=on)); continue
     if r["state"] == "refused": rows += [text(("Refused: ", "dim"), *said, lead="  ", right=right, cut=True, on=on), text(*inline(flat(r.get("why", ""))), lead="  ", most=2, measure=READS, on=on)]; continue
     now_ = of_id(r["id"]) or r
-    if r["state"] == "done" and now_["state"] == "open" and now_.get("ended", 0) > r["ended"]:  # a later line says so too, and what he could try holds no more
-      rows += [text(*said, lead="  ", right=right, cut=True, on=on), text((f"Reopened {clock(now_['ended'])}", "dim"), lead="  ", cut=True, on=on)]
-      continue
     fresh_ = not (ends.placed or {}).get(k, {}).get("seen", True)
     if fresh_ and me.focused: own.drew.setdefault(k, me.now); again(2)
     rows.append(text(*said, lead=("☐ ", "") if r["state"] == "open" else ("● ", "") if fresh_ else ("✓ ", "dim"), right=right, cut=True, on=on))
@@ -221,9 +220,10 @@ def tells(i):
     if r["state"] == "done" and now_.get("unused"): what = f"{has_(now_)}. {what}"
     if what: rows.append(text(*inline(what), lead="  ", most=2, measure=READS, on=on))
   if folded: rows.append(text((f"{len(folded)} more  ", ""), (", ".join(name_(r) for _, r in folded), "dim"), lead="  ", right=("  all that you asked for", "faint"), cut=True, on="wishes"))
-  at = next((n for n in reversed(range(len(items))) if items[n] is i), len(items))
-  below = items[at + 1].sort == "program" if at + 1 < len(items) else False  # all else begins with an empty row of its own
-  return column("", box(column(*rows), edge="none", left=2, inset=2), *[""] * below)
+  # A program that runs or fell is a plate, which alone brings no empty row above it.
+  next_ = next((items[n + 1] for n in range(len(items) - 1) if items[n] is i), None)
+  plate_ = next_ and next_.sort == "program" and next_.key not in folds and getattr(next_, "how", "shut" if next_.call.end else "short") != "shut"
+  return column("", box(column(*rows), edge="none", left=2, inset=2), *[""] * bool(plate_))
 
 def clock(at): return time.strftime("%H:%M", time.localtime(at + me.offset))
 
@@ -297,7 +297,8 @@ def coming(r):
   return [n for n, (_, how) in enumerate(steps_(r)) if how == "left"] if r["state"] == "open" else []
 
 async def pick_step(r):
-  those_ = {short(r["steps"][n], 80): n for n in coming(r)}
+  words = [short(one, 80) for one in r["steps"]]
+  those_ = {words[n] if words.count(words[n]) == 1 else f"{words[n]}, step {n + 1}": n for n in coming(r)}
   got = await choose("Which step?", [*those_])
   if got in those_: await replan(r, those_[got])
 
@@ -311,13 +312,15 @@ async def replan(r, n):
   if writes and not new: return
   r = of_id(r["id"]) or r
   steps = [*r["steps"]]
-  n = next((k for k in coming(r) if steps[k] == words), None)
-  if n is None: return notice("this step has begun, or its agent changed it meanwhile", "warn", 8)
+  # The list can have moved while he chose: of two steps with one name his is the nearest, and only what has not come changes places.
+  n = min((k for k in coming(r) if steps[k] == words), key=lambda k: abs(k - n), default=None)
+  k = None if n is None else n + {"Do it later": 1, "Do it sooner": -1}.get(got, 0)
+  if k not in coming(r): return notice("this step has begun, or its agent changed the steps meanwhile", "warn", 8)
   match got:
     case "Change it": steps[n] = new
     case "Add a step after it": steps.insert(n + 1, new)
     case "Drop it": del steps[n]
-    case _: k = n + (1 if got == "Do it later" else -1); steps[n], steps[k] = steps[k], steps[n]
+    case _: steps[n], steps[k] = steps[k], steps[n]
   send(command=f"/progress id={r['id']} {steps!r}", to=next((name for name in holders(r) if name in living()), "main"))
 
 def panel(name, *x):
