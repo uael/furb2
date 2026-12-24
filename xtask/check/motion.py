@@ -32,6 +32,17 @@ def clean(got):
   got = re.sub(rb"(\x1b\[[\d;:]*?)4:\d", rb"\g<1>4", OTHER.sub(b"", got))
   return re.sub(rb";?58(?:;2;\d+;\d+;\d+|:2:\d*:\d+:\d+:\d+|[;:]5[;:]\d+)(?=[;m])", b"", got)
 
+def boxes(rows):
+  """Each box with a colored bar on a screen of cells: its first and its last row, the column of the bar, and where the box ends."""
+  signs, got = ["".join((c[0] or " ")[0] for c in row) for row in rows], []
+  for y, line in enumerate(signs):
+    x = line.find("▕")
+    if x < 0 or line[:x].strip() or x + 1 >= len(line): continue
+    if got and got[-1][1] == y - 1 and got[-1][2] == x: got[-1][1] = y; continue
+    ground = rows[y][x + 1][2]
+    got.append([y, y, x, next((k for k in range(x + 1, len(line)) if rows[y][k][2] != ground), len(line))])
+  return got
+
 class Film:
   """Each frame that a window draws from now on. The screen changes only with a whole frame, as in a terminal that knows synchronized updates."""
   def __init__(self, w):
@@ -188,7 +199,7 @@ def streams(w, free):
   while "Part 8 of the answer" not in w.text() or w.film.frames[-1].at > time.monotonic() - 0.6:
     assert time.monotonic() < end, w.text()
     w.rest(0.15)
-    if n < 40: n += 1; typed.append((time.monotonic(), lambda f, n=n: any(line.startswith("  ┃ " + "z" * n) for line in f.texts))); w.type("z")
+    if n < 40: n += 1; typed.append((time.monotonic(), lambda f, n=n: any(line.startswith("  ▕ " + "z" * n) for line in f.texts))); w.type("z")
   frames, keys = film.cut()
   raw = [f.at - frames[0].at for f in frames if any("say(" in line for line in f.texts)]
   judged(w, "streams", free, frames, keys, waits(frames, typed), may=lambda down: down < 0,

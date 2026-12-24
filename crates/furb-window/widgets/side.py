@@ -66,7 +66,7 @@ def used_beside(wide, name, note, span, share, on, names, one_span):
   """The same in one row beside the page: the one that answers now has the ink, and the head names the span that all of them share."""
   look_, note = spent_ink(share), nears(note, share)
   says = f"  {note}" if note else f"  {span}" * (not one_span and share is not None)
-  room = wide - names - 2 - len(says) - (6 if share is not None else 14)
+  room = wide - names - 2 - len(says) - (6 if share is not None else 16)
   room = room if room >= 4 else 0  # with a note no bar fits in a narrow side
   part = min(room, max(round(room * share), 1)) if share is not None else 0
   return text((name.ljust(names) + "  ", "bold" if name == payer(agents.get(view.agent, {})) else "dim"), ("━" * part, look_ or "dim"), ("━" * (room - part), "line"), (says, "faint"), right=(f"{share:>5.0%}", look_) if share is not None else ("  not used yet", "faint"), cut=True, on=on)

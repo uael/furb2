@@ -260,17 +260,17 @@ class Hand:
     def contrast(a, b): return (max(light(a), light(b)) + 0.05) / (min(light(a), light(b)) + 0.05)
     edges, ends, plates, short = {}, {}, {}, []
     for y, (line, row) in enumerate(zip(lines, rows), 1):
-      if m := re.search(r"[^\s╻┃╹▄▀▐│]", line): edges[m.start() + 1] = edges.get(m.start() + 1, 0) + 1; at = len(line.rstrip(" ▐▄▀")); ends[at] = ends.get(at, 0) + 1
+      if m := re.search(r"[^\s▕▄▀▐│]", line): edges[m.start() + 1] = edges.get(m.start() + 1, 0) + 1; at = len(line.rstrip(" ▐▄▀")); ends[at] = ends.get(at, 0) + 1
       grounds = [x for x, cell in enumerate(row, 1) if cell[2] != "default" or cell[0] in "▄▀" and cell[0]]
       if grounds: side = grounds[0], grounds[-1]; plates[side] = plates.get(side, 0) + 1
-      if (x := line.find("┃")) >= 0 and rows[y - 2][x][0] not in "┃╻":  # a bar begins here
-        end = next((n for n in range(y, high) if rows[n][x][0] not in "┃╹"), high)
+      if (x := line.find("▕")) >= 0 and rows[y - 2][x][0] != "▕":  # a bar begins here
+        end = next((n for n in range(y, high) if rows[n][x][0] != "▕"), high)
         over, under = rows[y - 2][x + 1][0] == "▄", end < high and rows[end][x + 1][0] == "▀"
         if over or under: short.append((x + 1, y, end, over, under))
     listed = lambda of, name: f"{name} as column (rows): " + ", ".join(f"{x if isinstance(x, int) else f'{x[0]}-{x[1]}'} ({n})" for x, n in sorted(of.items(), key=lambda one: -one[1])[:8]) + (f" and {len(of) - 8} more" if len(of) > 8 else "")
     part = lambda x, y, over=1, more=60: f"zoom=24 area={max(0, min(x - 8, wide - more))},{max(0, y - 1 - over)},{min(wide, max(0, min(x - 8, wide - more)) + more)},{min(high, y + 3)}"
-    empty = [y for y, line in enumerate(lines, 1) if not line.strip(" ▄▀▐")]
-    longest = max((sum(1 for _ in run) for blank, run in itertools.groupby(lines, lambda line: not line.strip(" ▄▀▐")) if blank), default=0)
+    empty = [y for y, line in enumerate(lines, 1) if not line.strip(" ▄▀▐▕")]
+    longest = max((sum(1 for _ in run) for blank, run in itertools.groupby(lines, lambda line: not line.strip(" ▄▀▐▕")) if blank), default=0)
     self.told += [f"{wide}x{high}: {high - len(empty)} rows with text, {len(empty)} empty, {longest} of them in one piece",
       listed(edges, "left edges of text"), listed(ends, "right edges of text"), listed(plates, "plates from and to"),
       f"{len({a for a, _ in inks})} colors of text on {len({b for _, b in inks})} grounds, {sum(cell[3] and bool(cell[0].strip()) for row in rows for cell in row)} bold cells"]

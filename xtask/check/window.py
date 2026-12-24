@@ -125,10 +125,10 @@ class Window:
     if place := os.environ.get("FURB_SCREENS"):
       look = lambda c: [c.data, c.fg, c.bg, c.bold, c.reverse]
       pathlib.Path(place, f"{name}.json").write_text(json.dumps([[look(self.screen.buffer[y][x]) for x in range(self.screen.columns)] for y in range(self.screen.lines)]))
-  def text(self): return "\n".join(line.rstrip() for line in self.screen.display)
+  def text(self): return "\n".join(line.rstrip().replace("▕", "┃") for line in self.screen.display)  # a scene names the bar of a box by a sign that is easy to see
   def brief(self):
     """The screen for a fault: who reads it pays for each blank and each edge."""
-    return "\n".join(line for row in self.screen.display if (line := re.sub(r"([ ▀▄━─])\1{3,}", r"\1\1\1", row.rstrip())).strip(" ▀▄━─▐"))
+    return "\n".join(line for row in self.screen.display if (line := re.sub(r"([ ▀▄━─])\1{3,}", r"\1\1\1", row.rstrip())).strip(" ▀▄━─▐▕"))
   def until(self, sought, wait=None):
     """The seconds until the screen holds a pattern. It ends at once when the window ends, and the time is only a last bound: a Mac that is full of work makes all of it slow."""
     began, wait, came = time.monotonic(), wait or LAST, {}
@@ -150,7 +150,7 @@ class Window:
   def find(self, sought):
     """Where a pattern stands on the screen, as its column and its row from 1."""
     for y, line in enumerate(self.screen.display):
-      if m := re.search(sought, line): return m.start() + 1, y + 1
+      if m := re.search(sought, line.replace("▕", "┃")): return m.start() + 1, y + 1
     raise AssertionError(f"{sought!r} is not there:\n{self.text()}")
   def point(self, x, y, code=35, end="M"): self.type(f"\x1b[<{code};{x};{y}{end}")
   def press(self, x, y, code=0): self.point(x, y, code); self.point(x, y, code, "m")

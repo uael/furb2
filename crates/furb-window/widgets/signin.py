@@ -7,7 +7,7 @@ def logins():
 
 @wrap("deeds")
 def _(below):
-  made = [deed(one["name"], lambda one=one: signs_in(one), about="   ".join(said for said in ("open the page" if one["page"] else "", one["about"], one["state"]) if said), group="Sign in", rare=True, stays=True,
+  made = [deed(one["name"], lambda one=one: signs_in(one), about="   ".join(said for said in ("open the page" if one["page"] else "", one["about"], one["state"]) if said and said != "signed in"), group="Sign in", rare=True, stays=True,
     tells=("signing in" if one["stop"] else "signed in" if one["state"] else "", ""), says=("open the page" if one["page"] else "sign in", "enter a code" if one["code"] else "stop"),
     also=(lambda one=one: gives_code(one)) if one["code"] or one["stop"] else None) for one in show("logins") or []]
   return [*below, *made]
@@ -26,3 +26,4 @@ def gives_code(one):
 def login():
   """Sign in to a provider of models, or see where you are signed in"""
   lists("Sign in", "Search providers")
+known_as("login", "connect")

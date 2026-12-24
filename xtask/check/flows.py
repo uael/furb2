@@ -93,13 +93,11 @@ def chosen(chance, hand):
 FAILED = r"failed: (?:\w*Error|\w*Exception)\b.*|the window failed.*|window\.py of \w+ .*(?:does not run|too long).*|a window cannot do.*"
 def wrote(rows):
   """What stands in the input: the last rows with a bar at their left, or None with no input on the screen."""
-  texts = ["".join(c[0] for c in row).rstrip() for row in rows]
-  end = next((n for n in range(len(texts) - 1, -1, -1) if re.match(r" *┃", texts[n])), None)
-  if end is None: return None
-  start = end
-  while start and re.match(r" *┃", texts[start - 1]): start -= 1
-  if start and (top := re.match(r" *╻▄+", texts[start - 1])): texts = [text[:top.end()] for text in texts]  # at a wide screen the side stands beside it
-  return re.sub(r"\s|┃", "", "".join(texts[start:end + 1 - 2 * bool(re.match(r" *┃ (to|answers) ", texts[end]))]))  # who reads it stands below
+  if not (those := motion.boxes(rows)): return None
+  top, end, x, right = those[-1]
+  texts = ["".join(c[0] or " " for c in row[x + 1:right]).strip() for row in rows[top + 1:end]]  # its first and its last row are its air
+  if borders := [n for n in range(1, len(texts)) if not texts[n] and not texts[n - 1]]: texts = texts[borders[-1] + 1:]  # a question stands right above it, in one box with it
+  return re.sub(r"\s", "", "".join(texts[:-2] if texts and re.match(r"(to|answers|Prompt) ", texts[-1]) else texts))  # who reads it stands below
 
 TIMES = re.compile(r"[\u2800-\u28ff]|\b\d\d:\d\d(:\d\d)?\b|\b\d+(\.\d+)?(s|m|min|h)\b")
 def calm(rows):

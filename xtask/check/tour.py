@@ -124,9 +124,9 @@ class Tourist(flows.Walker):
   def offered(self):
     rows = self.rows()
     texts = ["".join(c[0] or "" for c in row).rstrip(" ▐") for row in rows]
-    top = next((y for y in range(len(texts) - 1, 0, -1) if re.match(r" *╻", texts[y])), None)
-    if top is None: return [], ""
-    rows = [row[:re.match(r" *╻▄*", texts[top]).end()] for row in rows]; texts = ["".join(c[0] or "" for c in row).rstrip(" ▐") for row in rows]  # at a wide screen the side stands beside the list
+    if not (those := flows.motion.boxes(rows)): return [], ""
+    top, _, _, right = those[-1]
+    rows = [row[:right] for row in rows]; texts = ["".join(c[0] or "" for c in row).rstrip(" ▐") for row in rows]  # at a wide screen the side stands beside the list
     if not re.fullmatch(r" *▀+", texts[top - 1]): return [], texts[top - 1].strip() if texts[top - 1].strip()[:1] == "/" else ""
     first = next((y for y in range(top - 2, 0, -1) if re.fullmatch(r" *▄+", texts[y])), top - 1)
     lines = [(rows[y], texts[y]) for y in range(first + 1, top - 1) if texts[y].strip() and not re.fullmatch(r"\W*\d+ of \d+\W*", texts[y])]
@@ -171,7 +171,7 @@ def opening(he):
 def foot(he):
   """What he can type stands on the screen while the input is empty, also while an agent works."""
   texts = he.w.screen.display
-  bar = next(y for y in range(len(texts) - 1, 0, -1) if re.match(r" *[╹┃]", texts[y]))
+  bar = next(y for y in range(len(texts) - 1, 0, -1) if re.match(r" *▕", texts[y]))
   under = " ".join(texts[bar - 1:])
   for sign, what in ("/", "commands"), ("@", "files and agents"), ("$", "skills"):
     full = sign == "$" and len(texts[-1].rstrip() + "   $ skills") > len(texts[-1]) - 4  # a narrow row that also tells how to stop leaves out what / lists too
@@ -254,7 +254,7 @@ def python(he):
   rows = he.rows(); line = next((row for row in rows if "len(w)" in "".join(c[0] or "" for c in row)), [])
   he.keeps("python")
   if he.law(line, "python", "what is typed in the box for Python does not stand there"):
-    inks = {c[1] for c in line if (c[0] or "").strip() and c[0] not in "┃▐"}
+    inks = {c[1] for c in line if (c[0] or "").strip() and c[0] not in "▕▐"}
     he.law(len(inks) > 2, "colors", f"Python in the input has {len(inks)} color" + "s" * (len(inks) != 1))
   he.w.type(eye.key("ctrl+u", kitty=he.kitty())); he.rest(); he.does("press=Prompt +Python"); he.empties()
 
@@ -318,7 +318,7 @@ def wide(he):
   small = "x".join(map(str, he.w.size))
   he.does("size=170x50"); he.w.rest(1); he.keeps("wide")
   asks = [int(n) for n in re.findall(r"(\d+) questions?\b", he.w.text())]
-  asks += [len(re.findall(r"  \d+ \S", "  " + row.strip(" ┃"))) for row in he.w.screen.display if re.match(r"[ ┃]*1 \S.*  2 \S.*  3 \S", row)]  # the tabs of a card
+  asks += [len(re.findall(r"  \d+ \S", "  " + row.strip(" ▕"))) for row in he.w.screen.display if re.match(r"[ ▕]*1 \S.*  2 \S.*  3 \S", row)]  # the tabs of a card
   he.law(max(asks, default=0) <= 5, "questions", f"{max(asks, default=0)} questions wait for him at once")
   if not he.few: presses(he); he.keeps("wide-after")
   he.does(f"size={small}")
