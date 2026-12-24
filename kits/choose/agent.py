@@ -41,7 +41,7 @@ def _choose(question, options, best, many, within, to, again=""):
   if alone:  # it stands in the log with its ways and their weights, as each other choice, and nobody is asked
     calls.pop(a.id); send("stop", a.id)
     finish(a, best if many else best[0])
-    gone.took.append([str(question).strip().split("\n")[0][:80], ", ".join(best) or "none"])
+    gone.took.append([str(question).strip().split("\n")[0][:80], ", ".join(best) or "none", min((weights[x] for x in best), default=0) - max((n for x, n in weights.items() if x not in best), default=0) if weights else 0])
     return a
   if within:  # its clock ends with it, however it ends, since a program that nothing can wake is found only once no clock runs
     late = loop().call_later(within, lambda: _late(a, best if many else best[0]))
@@ -114,8 +114,9 @@ def _back(a):
   """The end of it, with what was taken meanwhile: no model is paid for a list."""
   a.cancel()
   _says_away()
-  n = len(a.took)
-  return f"I asked nobody and took {n} decision{'s' * (n != 1)}:\n" + "\n".join(f"- {asked}: **{took}**" for asked, took in a.took) + "\n\n/decisions shows the other ways of each, and takes one back." if n else "I asked nobody, and there was nothing to decide."
+  n, most = len(a.took), 8
+  close = {id(x) for x in sorted(a.took, key=lambda x: x[2] if len(x) > 2 else 0)[:most]}  # of many he reads those that could have gone the other way
+  return f"I asked nobody and took {n} decision{'s' * (n != 1)}{f'. These {most} were the closest' * (n > most)}:\n" + "\n".join(f"- {x[0]}: **{x[1]}**" for x in a.took if id(x) in close) + "\n\n/decisions shows the other ways of each, and takes one back." if n else "I asked nobody, and there was nothing to decide."
 
 @on("call")
 def _nobody(kind, to="", *words):

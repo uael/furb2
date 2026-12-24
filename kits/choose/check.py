@@ -2,6 +2,7 @@
 WORDS = {("choose", "options"): ("['a','b']", ["a", "b"]), ("choose", "best"): ("a", "a"), ("choose", "to"): ("@bob", "@bob"), ("later", "name"): "people"}
 BEGUN = "open_ = choose('which', ['a', 'b'], best='a')"  # what there is to put off
 LINES = {"/later on=no ask9": {"on": False, "name": "ask9"}, "/choose which? ['red', 'blue']": {"question": "which?", "options": ["red", "blue"]}}
+import re
 import json
 PROGRAMS = [
   "got = await choose('which', {'a': 'one', 'b': ['two', '# b']}, best='a'); chose = [*globals().get('chose', []), got]",
@@ -16,6 +17,8 @@ PLANTS = [
   ("who is away is asked all the same", 'alone = (gone := _gone()) and to in', 'alone = (gone := _gone()) and () and to in'),
   ("a plain question goes to who is away", '@on("call")\ndef _nobody', 'def _nobody'),
   ("what a kit must ask is refused", " or a.kit in kits or not a.by", " or not a.by"),
+  ("he reads a hundred decisions in the talk", "[:most]}", "[:]}"),
+  ("the decisions that he reads are the first ones", "key=lambda x: x[2] if len(x) > 2 else 0", "key=lambda x: 0"),
   ("the list of who is back is empty", "    gone.took.append(", "    [].append("),
   ("a task that asks nobody never ends", '@on("done", "stop")\nasync def _over', 'async def _over'),
   ("it ends while the agent goes on", "if _at_rest(): return send", "return send"),
@@ -207,6 +210,13 @@ def task(texts, Walk):
   if _asked(w, True) or not any("Which store?: **b**" in text for text in w.said): return f"at its end he reads {w.said}, and open is {_asked(w, True)}"
   if any(a[0] == "reply" for a in w.open.values()): return "a model is asked for the list"
 
+def many(texts, Walk):
+  """A hundred decisions filled two pages of the talk, and how many there were stood above them. He reads their number and the few that were close, and /decisions holds all."""
+  w = _away(texts, Walk); w.say("")
+  _does(w, "for n in range(100): await choose(f'Which part {n}?', {'a': [30 if n % 20 else 68, 'fast'], 'b': [70, 'safe']})"); w.said = []; w.command("/away no")
+  rows = re.findall(r"(?m)^- Which part (\d+)\?: \*\*b\*\*$", w.said[0])
+  if len(rows) != 8 or not {"0", "20", "40", "60", "80"} <= {*rows} or rows != sorted(rows, key=int) or "took 100 decisions. These 8 were the closest" not in w.said[0]: return f"back again he reads {w.said}"
+
 def outlives(texts, Walk):
   """That nobody is asked outlives a compaction, in what the agent reads too, and a copy of the agent begins without it."""
   w = _away(texts, Walk); _does(w, "forget([], 'short')"); w.say("")
@@ -218,7 +228,7 @@ def outlives(texts, Walk):
   _does(w, TAKES)
   if not _asked(w): return "a copy asks nobody"
 
-SCENES = {"nobody is asked": gone, "a task that asks nobody": task, "nobody is asked, for long": outlives, "one with a time is put off": off_stays, "he asks back": back, "he puts a question off": put_off, "a program that asks is stopped": dropped, "a person chooses": answers, "a choice that nobody awaits": left, "a choice that nobody makes": late, "a choice with weights": weighed}
+SCENES = {"nobody is asked": gone, "a hundred decisions with nobody there": many, "a task that asks nobody": task, "nobody is asked, for long": outlives, "one with a time is put off": off_stays, "he asks back": back, "he puts a question off": put_off, "a program that asks is stopped": dropped, "a person chooses": answers, "a choice that nobody awaits": left, "a choice that nobody makes": late, "a choice with weights": weighed}
 
 def quiet(w):
   """A card that comes takes no key."""

@@ -20,7 +20,7 @@ It makes no new call: a choice is an ask to people, so the log, the room, the ri
 | He refuses one | ctrl+c in the card with nothing typed. The agent waits for his words | 84 |
 | He puts one off | `/later`, or ctrl+l: one open call to people with the state `put off` and `leaves`, which `questions()` of the window reads | 84. In his window alone (50): the agent asks again |
 | One message for several | `1 red, 2 blue`, and the foot says before what it answers. At least one is an answer that is offered, and a blank in front keeps it a message | 86. Any list with numbers (0): a list of wishes would answer |
-| A person who goes away | `/away`: `choose()` gives its best at once and the log keeps the choice. A plain question is refused with the call that works, and what a kit must ask stays open. It ends by `/away no`, or after 5 s of rest when it came with a task, and the kit lists what was taken | 86. A rule for the agent (40): it still asks |
+| A person who goes away | `/away`: `choose()` gives its best at once and the log keeps the choice. A plain question is refused with the call that works, and what a kit must ask stays open. It ends by `/away no`, or after 5 s of rest when it came with a task, and the kit lists what was taken, of many the 8 whose weights were closest | 86. A rule for the agent (40): it still asks |
 | Why something was decided | `/decisions`, from the logs of the session, with each way and its weight. A second press on another way sends that to its agent as his message | 86. The ended answer changes (20): what was built on it stays |
 
 - `kits/voice/room.py` reads the pairs of `looks`, and `kits/guard` makes them: a new fact of an answer gets a key of its own and no third place in the pair.
