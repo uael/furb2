@@ -289,7 +289,9 @@ def play(case, text):
 
 def main():
   text, bad = (HERE / "team.py").read_text(), 0
-  cases = [one for one in (places, away, aged, fair, wide, single, short, roomy, crowd, bound, waits, computes, leaves, left, tells, loudest, slows, quality, edits, lone) if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
+  every = places, away, aged, fair, wide, single, short, roomy, crowd, bound, waits, computes, leaves, left, tells, loudest, slows, quality, edits, lone
+  if apart := {one[0].__name__ for one in PLANTS if one[0] not in every}: sys.exit(f"these cases stand in no list, so nobody plays them: {', '.join(apart)}")
+  cases = [one for one in every if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
   holds, pool = [], concurrent.futures.ThreadPoolExecutor(10)  # each has a room of its own, and waits most of the time
   for case, why in zip(cases, pool.map(lambda case: play(case, text), cases)):
     bad += bool(why); holds += [case] * (not why)
