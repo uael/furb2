@@ -11,8 +11,6 @@ pub(super) const LOST: &str = "cut: this reply was lost in the middle. What stan
 #[derive(Default)]
 pub(super) struct Stream {
   from: u64,
-  /// How far it was read when it was last judged.
-  judged: u64,
   raw: String,
   text: String,
   heard: String,
@@ -106,24 +104,24 @@ impl Session {
     Ok(lost)
   }
 
-  /// The agent hears what its model wrote since, once its queue is empty.
-  pub(crate) fn stream(&mut self) -> Result<()> {
+  /// The agent hears what its model wrote since, once its queue is empty. What a job writes is sought only at a look: at each round, 300 replies
+  /// that begin at once took nine in ten looks at the loop for files that did not stand yet.
+  pub(crate) fn stream(&mut self, looks: bool) -> Result<()> {
     self.streams.retain(|call, _| self.open.contains_key(call));
     self.tails.retain(|call, _| self.open.contains_key(call));
-    let flowing: Vec<String> = self.open.iter().filter(|(call, said)| flows(said) && !self.tails.contains_key(*call)).map(|(call, _)| call.clone()).collect();
+    let flowing: Vec<String> = self.open.iter().filter(|(call, said)| looks && flows(said) && !self.tails.contains_key(*call)).map(|(call, _)| call.clone()).collect();
     for call in flowing {
       self.follows(&call);
     }
     if self.ended() || self.halted.is_some() || !self.queue.is_empty() {
       return Ok(());
     }
-    let replies: Vec<String> = self.open.iter().filter(|(_, said)| kind(said) == "reply").map(|(call, _)| call.clone()).collect();
+    let replies: Vec<String> = self.open.iter().filter(|(call, said)| kind(said) == "reply" && self.tails.contains_key(*call)).map(|(call, _)| call.clone()).collect();
     for call in replies {
+      let was = self.streams.get(&call).map_or(0, |one| one.from);
       let mut one = self.heard(&call)?;
-      let came = one.from > one.judged;
-      one.judged = one.from;
       // The log is asked only once something came.
-      if !came || self.log.stopped(&call)? {
+      if one.from == was || self.log.stopped(&call)? {
       } else if one.lost(false) {
         self.cut(&call, LOST.to_owned())?;
       } else if let Some((at, text)) = one.next() {

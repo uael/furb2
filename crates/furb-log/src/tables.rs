@@ -69,24 +69,17 @@ fn ready(path: &Path) -> Result<Log> {
   }
   to.commit()?;
   let file = fs::File::open(path).map_err(Fault::at(path))?;
-  Ok(Log { db, file: Some(file), path: path.to_owned(), spared: spares::last(path), proof: Weak::new(), synced: None, laid: false })
+  Ok(Log { db, file: Some(file), path: path.to_owned(), spared: spares::last(path), proof: Weak::new(), synced: None })
 }
 
-pub(crate) fn unsynced(log: &mut Log) -> Result<Option<PathBuf>> {
+pub(crate) fn unsynced(log: &mut Log) -> Option<PathBuf> {
   let now = Some(log.db.total_changes());
-  if mem::replace(&mut log.synced, now) == now {
-    return Ok(None);
-  }
-  if !mem::replace(&mut log.laid, true) {
-    let last = spares::beside(&log.path, "-wal");
-    lay(&last).map_err(Fault::at(&last))?;
-  }
-  Ok(Some(log.path.clone()))
+  (mem::replace(&mut log.synced, now) != now).then(|| log.path.clone())
 }
 
 /// Makes the file with the last commits as long as it may get, with zeros that SQLite takes for no commit. On a busy machine a write that
-/// makes a file longer waits for the disk, 0.4 ms in the middle and up to 30, and one into what stands there takes 0.01. Only the thread
-/// that commits may call it, since both write at the end.
+/// makes a file longer waits for the disk, 0.4 ms in the middle and up to 30, and one into what stands there takes 0.01. It only
+/// appends, so what is committed meanwhile stands before the zeros or in their place.
 fn lay(last: &Path) -> io::Result<()> {
   let mut file = fs::OpenOptions::new().append(true).open(last)?;
   let left = LARGE.saturating_sub(usize::try_from(file.metadata()?.len()).unwrap_or(LARGE));
@@ -97,7 +90,11 @@ pub(crate) fn idles(db: &Connection) { db.flush_prepared_statement_cache(); }
 
 pub(crate) fn sync(log: &Path) -> Result<()> {
   // The words of people come there with it, since they stand in for its last rows when it is lost.
-  files::sync(&[log.with_file_name("words.jsonl"), spares::beside(log, "-wal")]).map_err(|why| Fault(format!("the disk does not take the last writes of {}: {why}", log.display())))
+  let last = spares::beside(log, "-wal");
+  files::sync(&[log.with_file_name("words.jsonl"), last.clone()]).map_err(|why| Fault(format!("the disk does not take the last writes of {}: {why}", log.display())))?;
+  // Not at the commit, since the loop of a session commits: 315 agents that went on at once held it up for a fifth of the first nine seconds.
+  // The folder can be gone by now, with its agent.
+  files::there(lay(&last)).map(drop).map_err(Fault::at(&last))
 }
 
 pub(crate) fn fold(log: &Path) -> Result<()> {
@@ -187,7 +184,7 @@ fn whole(path: &Path, make: impl FnOnce(&Path) -> Result<Connection>) -> Result<
 pub(crate) fn look(path: &Path) -> Result<Log> {
   let db = beside(path)?;
   db.execute_batch("begin")?;
-  Ok(Log { db, file: None, path: path.to_owned(), spared: 0.0, proof: Weak::new(), synced: None, laid: false })
+  Ok(Log { db, file: None, path: path.to_owned(), spared: 0.0, proof: Weak::new(), synced: None })
 }
 
 pub(crate) fn duplicate(from: &Path, to: &Path) -> Result<()> {

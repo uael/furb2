@@ -13,7 +13,7 @@
 use crate::{files::there, held, job::{End, Peak, Supervisor, Spec, output::output, processes::{Leader, gb}}};
 use compio::runtime::spawn_blocking;
 use rustix::process::test_kill_process_group;
-use std::{fs::{self, File}, io::{self, Write as _}, os::unix::fs::FileExt as _, path::Path, process};
+use std::{fs::{self, File}, io::{self, Write as _}, os::unix::fs::FileExt as _, path::Path, process, sync::{Mutex, PoisonError}};
 
 /// So many supervisors of one job may be killed before its end is given up.
 const SUPERVISORS: u8 = 5;
@@ -36,10 +36,15 @@ pub(crate) fn open(folder: &Path, name: &str) -> io::Result<File> {
   fs::OpenOptions::new().append(true).create(true).open(folder.join(name))
 }
 
+#[expect(clippy::disallowed_types, reason = "it guards the disk and no value: these threads would hold up each other in the system")]
+static MAKES: Mutex<()> = Mutex::new(());
+
 pub(crate) fn make(folder: &Path, spec: &Spec, files: &[(&str, &[u8])]) -> io::Result<()> {
   if folder.exists() {
     return Ok(());
   }
+  // One at a time: 300 threads that did this at once made each open of the whole process wait, that of its loop too, for 20 s.
+  let _one = MAKES.lock().unwrap_or_else(PoisonError::into_inner);
   let new = folder.with_added_extension("new");
   if new.exists() {
     fs::remove_dir_all(&new)?;

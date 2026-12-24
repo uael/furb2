@@ -388,12 +388,13 @@ impl Host {
   /// All that is due now, and what clients have not read yet.
   fn due(&mut self) -> Result<Drain<'_, Job>> {
     let now = now();
-    if now >= self.looked + LOOK {
+    let looks = now >= self.looked + LOOK;
+    if looks {
       self.look()?;
     }
     if self.full.is_none() {
       for session in self.agents.values_mut() {
-        session.stream()?;
+        session.stream(looks)?;
       }
     }
     self.follow(now)?;
@@ -483,7 +484,7 @@ impl Host {
     let mut some = false;
     while let Some(session) = self.agents.values_mut().find(|session| session.late.is_none() && (!session.wants.is_empty() || reads && session.synced < session.row)) {
       let (agent, wants) = (Rc::clone(&session.id), mem::replace(&mut session.wants, mem::take(&mut self.spare)));
-      if let Some(log) = session.log.unsynced()? {
+      if let Some(log) = session.log.unsynced() {
         session.late = Some(Vec::new());
         self.jobs.push(Job::Sync { agent, log, row: session.row, wants });
       } else {

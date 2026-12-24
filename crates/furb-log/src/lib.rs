@@ -78,8 +78,6 @@ pub struct Log {
   proof: Weak<()>,
   /// How many changes it had when [`Log::unsynced`] named it last.
   synced: Option<u64>,
-  /// Whether the file with its last commits has its whole length.
-  laid: bool,
 }
 
 /// A copy of a log that nobody has read yet.
@@ -292,7 +290,7 @@ impl Log {
 impl Log {
   /// The path of this log for [`Log::sync`], when it changed since this was asked last. At first it always gives it, since an earlier process
   /// can have ended between a commit and its sync.
-  pub fn unsynced(&mut self) -> Result<Option<PathBuf>> { tables::unsynced(self) }
+  pub fn unsynced(&mut self) -> Option<PathBuf> { tables::unsynced(self) }
 
   /// Brings each commit of a log onto the disk. It waits for the disk, so it is for another thread, and so is a write into the log meanwhile.
   pub fn sync(log: &Path) -> Result<()> { tables::sync(log) }
