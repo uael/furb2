@@ -1,55 +1,51 @@
 //! What a client and a session say to each other, and how a client reaches the daemon of a session.
 //!
-//! A *session* is one folder of work in which people and agents call. An *agent* is one model with its living Python. One *daemon* serves a
-//! session through a socket. A *client* is whoever connects there, such as the window or `furb ask`. Each side writes one JSON object to a line.
+//! A *session* is one folder of work in which people and agents call. An *agent* is one model with its living Python. One *daemon* serves a session through a
+//! socket. A *client* is whoever connects there, such as the window or `furb ask`. Each side writes one JSON object to a line.
 //!
-//! [`Site`] says where a session stands and starts its daemon. [`talk`] is a whole client. A daemon reads its clients by [`lines`] and
-//! [`Caller::asked`].
+//! [`Site`] says where a session stands and starts its daemon. [`talk`] is a whole client. A daemon reads its clients by [`lines`] and [`Caller::asked`].
 //!
 //! # What a client reads
 //!
-//! Each agent has a log of its own, whose rows it numbers. A client says `{"entries": {agent: row}}` to read the rows after those, then each new
-//! one as it comes, as `{"entry": {"agent": a, "row": r, "cause": c, "at": t, "said": [..], "undone": why}}`. A
-//! long look at files or at the settings comes without what it found, and `"left": n` beside it says how many bytes that is, for a look at that row. An
-//! agent that it does not name is read from its creation on, and so is each new one. With `"last": m` those that work begin at most m
-//! rows before their end and those that rest at their end, but main always gives its last rows. Then `{"open": [entries]}` with the row of each
-//! open call comes first. `{"to": agent, "before": row, "most": m}` is answered once, by `{"older": [entries], "agent": agent}`, the last m rows
-//! before that one, or fewer when they are long.
+//! Each agent has a log of its own, whose rows it numbers. A client says `{"entries": {agent: row}}` to read the rows after those, then each new one as it
+//! comes, as `{"entry": {"agent": a, "row": r, "cause": c, "at": t, "said": [..], "undone": why}}`. A long look at files or at the settings comes without what
+//! it found, and `"left": n` beside it says how many bytes that is, for a look at that row. An agent that it does not name is read from its creation on, and so
+//! is each new one. With `"last": m` those that work begin at most m rows before their end and those that rest at their end, but main always gives its last
+//! rows. Then `{"open": [entries]}` with the row of each open call comes first. `{"to": agent, "before": row, "most": m}` is answered once, by `{"older":
+//! [entries], "agent": agent}`, the last m rows before that one, or fewer when they are long.
 //!
-//! A window begins with `{"window": true, "view": agent, "most": m}`. It gets no past row but by one line, after all that follows here:
-//! `{"past": [entries], "view": agent, "before": cursor, "rows": {agent: row}}`, the last m rows of what this view shows, the oldest first, at most 1 MB. Each new row of
-//! each agent comes after it as an entry. The view of an agent shows its rows, those that a copy took over too, but not what a kit looked up for itself. That of main shows
-//! beside its own what each other agent and people say, in the order of time. `{"view": agent, "before": cursor, "most": m}` is answered once, by such a line with
-//! the rows before that one. The cursor is null at the beginning of the past, and one of null asks for the end of it. A window that comes back
-//! names its rows in `entries`, with `"last": 0` so that an agent that it does not name begins at its end. `rows` holds them for each agent: the
-//! last one that this connection was sent, or that stood before it began.
+//! A window begins with `{"window": true, "view": agent, "most": m}`. It gets no past row but by one line, after all that follows here: `{"past": [entries],
+//! "view": agent, "before": cursor, "rows": {agent: row}}`, the last m rows of what this view shows, the oldest first, at most 1 MB. Each new row of each agent
+//! comes after it as an entry. The view of an agent shows its rows, those that a copy took over too, but not what a kit looked up for itself. That of main
+//! shows beside its own what each other agent and people say, in the order of time. `{"view": agent, "before": cursor, "most": m}` is answered once, by such a
+//! line with the rows before that one. The cursor is null at the beginning of the past, and one of null asks for the end of it. A window that comes back names
+//! its rows in `entries`, with `"last": 0` so that an agent that it does not name begins at its end. `rows` holds them for each agent: the last one that this
+//! connection was sent, or that stood before it began.
 //!
 //! Who reads entries also gets what no row holds:
 //! - `{"waits": {agent: {ask: [names]}}}` says what each open ask of an agent waits for, at each change.
 //! - `{"flow": [agent, name, text]}` is what a command wrote since the last one, or the lines of the provider of a reply, while it runs.
 //! - `{"halted": [[agent, why]]}` names each agent that cannot go on.
-//! - `{"agents": {name: {"model": m, "used": n, "window": w, "folder": path}}}` says at each change what model each agent has, how many tokens its last
-//!   reply read, how many that model can read, and where its last command ran, as `.` for the folder of the session. It says null for one that has ended.
+//! - `{"agents": {name: {"model": m, "used": n, "window": w, "folder": path}}}` says at each change what model each agent has, how many tokens its last reply
+//!   read, how many that model can read, and where its last command ran, as `.` for the folder of the session. It says null for one that has ended.
 //!
-//! `{"look": k, "files": [patterns], "most": n}`, `{"look": k, "paths": word}`, `{"look": k, "models": true}`, `{"look": k, "people": true}` and
-//! `{"look": k, "agents": true}` ask for what no log holds, and `{"seen": k, "files": [[path, text]]}`, or the other word in its place, answers once.
-//! Of each model it gives `name`, `kit`, `efforts`, `ready`, `why` and `who`. Of each agent it gives `name`, `source`, `by`, `model`, `used`, `window`, `spent`, `at`, the time of its last row, `size` in bytes, how many calls are `open`, `asks` as
-//! `{ask: {"text", "who", "waits"}}`, `halted` and `ended`. `{"look": k, "to": agent, "past": 0}` gives all that its model read and wrote, as
-//! `{"seen": k, "past": text}`. With the number of a row in the place of 0 it gives the longest text in that row, such as what a command wrote.
-//! With `"upto": row` beside the 0 it is the past as it stood at that row, with what the agent let go of since then.
-//! `{"look": k, "to": agent, "paths": word, "folders": false}` gives what [`What::Paths`] says, as `{"seen": k, "fault": why, "many": n, "paths": [100 at most]}`,
-//! where `fault` is empty or says why some are missing. `{"seen": k}` alone says that a newer word took its place.
-//! `{"look": k, "bytes": path, "known": sha}` gives a file of any kind, up to 4 MiB, as `{"seen": k, "bytes": {"sha": s, "data": base64}}`. There is no
-//! `data` when `known` is the SHA-256 that it has, and `{"why": text}` alone says why there is nothing to see.
-//! `{"look": k, "to": agent, "context": true}` gives what its model reads, in bytes, as `{"agent": a, "system": [[name, size]], "turns": [[name,
-//! size]], "cut": c, "pasts": [[row, at, used]]}`: what stands before its turns, its turns by their names, and whether it let go of a part of them
-//! since its last reply. `pasts` has each time that it did so, the oldest first, with the tokens that its last reply before had read: `"past": 0`
-//! with `"upto": row - 1` gives the past that it cut there. With a name of `system` in the place of true, it gives that part as it was
-//! last sent, as `{"seen": k, "part": text}`.
-//! `{"look": k, "kit": name, "said": value}` starts the file `look.py` of that kit in the folder of the session with the value as JSON on its stdin, and gives
-//! the JSON that it prints as `{"seen": k, "kit": value}`. It has 10 seconds and 1 MB, then its process group ends, but the end of a session stops none, so it
-//! bounds its own time too. Who asks for the same while it runs gets the same answer. Where there is nothing to give, such as for a kit that is off or for the
-//! ninth that one client waits for, the value is `{"why": text}`. It takes the right of a command.
+//! `{"look": k, "files": [patterns], "most": n}`, `{"look": k, "models": true}`, `{"look": k, "people": true}` and `{"look": k, "agents": true}` ask for what
+//! no log holds, and `{"seen": k, "files": [[path, text]]}`, or the other word in its place, answers once. Of each model it gives `name`, `kit`, `efforts`,
+//! `ready`, `why` and `who`. Of each agent it gives `name`, `source`, `by`, `model`, `used`, `window`, `spent`, `at`, the time of its last row, `size` in
+//! bytes, how many calls are `open`, `asks` as `{ask: {"text", "who", "waits"}}`, `halted` and `ended`. `{"look": k, "to": agent, "past": 0}` gives all that
+//! its model read and wrote, as `{"seen": k, "past": text}`. With the number of a row in the place of 0 it gives the longest text in that row, such as what a
+//! command wrote. With `"upto": row` beside the 0 it is the past as it stood at that row, with what the agent let go of since then. `{"look": k, "to": agent,
+//! "paths": word, "folders": false}` gives what [`What::Paths`] says, as `{"seen": k, "fault": why, "many": n, "paths": [100 at most]}`, where `fault` is empty
+//! or says why some are missing. `{"seen": k}` alone says that a newer word took its place. `{"look": k, "bytes": path, "known": sha}` gives a file of any
+//! kind, up to 4 MiB, as `{"seen": k, "bytes": {"sha": s, "data": base64}}`. There is no `data` when `known` is the SHA-256 that it has, and `{"why": text}`
+//! alone says why there is nothing to see. `{"look": k, "to": agent, "context": true}` gives what its model reads, in bytes, as `{"agent": a, "system": [[name,
+//! size]], "turns": [[name, size]], "cut": c, "pasts": [[row, at, used]]}`: what stands before its turns, its turns by their names, and whether it let go of a
+//! part of them since its last reply. `pasts` has each time that it did so, the oldest first, with the tokens that its last reply before had read: `"past": 0`
+//! with `"upto": row - 1` gives the past that it cut there. With a name of `system` in the place of true, it gives that part as it was last sent, as `{"seen":
+//! k, "part": text}`. `{"look": k, "kit": name, "said": value}` starts the file `look.py` of that kit in the folder of the session with the value as JSON on
+//! its stdin, and gives the JSON that it prints as `{"seen": k, "kit": value}`. It has 10 seconds and 1 MB, then its process group ends, but the end of a
+//! session stops none, so it bounds its own time too. Who asks for the same while it runs gets the same answer. Where there is nothing to give, such as for a
+//! kit that is off or for the ninth that one client waits for, the value is `{"why": text}`. It takes the right of a command.
 //!
 //! No agent is asked for `/clear`: it goes back to before the first word that somebody said to it, with the model that it has now. While it works that is
 //! refused with what would end, and `/clear stop` does it all the same. `/clear back` brings back what it left last, `/clear back <row>` another one that
@@ -57,80 +53,76 @@
 //!
 //! # Who a client is
 //!
-//! Nobody says who he is. The socket opens to the account of the machine alone, so who comes through it is its owner. `furb socket <name>`, which
-//! the key of a guest runs at his login, says `{"login": name}` before anything of him, and no later line can. Each client hears
-//! `{"you": "@bob", "may": "speak", "people": [{"name": "@bob", "may": "speak", "owner": false, "here": false, "windows": 0, "gone": at}], "home": "/Users/ada"}`
-//! at each change, where `home` is that of the machine of the session. A right is read, speak or command, each with those before it. The
-//! session looks at the right of a person again for each line that he sends, so one that he lost counts from his next line on. With
-//! `"window": true` beside `entries` the person counts as here, until such a client says nothing for 35 seconds, not even `{}`. The command
-//! `/allow bob read` changes what somebody may do, and no agent is asked for it: `{"kept": k, "text": t}` is its answer.
+//! Nobody says who he is. The socket opens to the account of the machine alone, so who comes through it is its owner. `furb socket <name>`, which the key of a
+//! guest runs at his login, says `{"login": name}` before anything of him, and no later line can. Each client hears `{"you": "@bob", "may": "speak", "people":
+//! [{"name": "@bob", "may": "speak", "owner": false, "here": false, "windows": 0, "gone": at}], "home": "/Users/ada"}` at each change, where `home` is that of
+//! the machine of the session. A right is read, speak or command, each with those before it. The session looks at the right of a person again for each line
+//! that he sends, so one that he lost counts from his next line on. With `"window": true` beside `entries` the person counts as here, until such a client says
+//! nothing for 35 seconds, not even `{}`. The command `/allow bob read` changes what somebody may do, and no agent is asked for it: `{"kept": k, "text": t}` is
+//! its answer.
 //!
 //! # What a client says
 //!
-//! `{"key": k, "to": agent, "say": text, "about": place, "for": reader}`, `{"key": k, "to": agent, "ask": text, "answer_type": "str"}` and
-//! `{"key": k, "to": agent, "stop": name}` are events. A stop with no name ends all that goes on in every agent, and `{"kept": k, "text": t}`
-//! names it. An ask with `"first_programs": [programs]`, or with a type that calls something, takes the right of a command, since it runs code
-//! with no model between. `{"key": k, "to": agent, "answer": name, "value": v}` answers a question to people.
+//! `{"key": k, "to": agent, "say": text, "about": place, "for": reader}`, `{"key": k, "to": agent, "ask": text, "answer_type": "str"}` and `{"key": k, "to":
+//! agent, "stop": name}` are events. A stop with no name ends all that goes on in every agent, and `{"kept": k, "text": t}` names it. An ask with
+//! `"first_programs": [programs]`, or with a type that calls something, takes the right of a command, since it runs code with no model between. `{"key": k,
+//! "to": agent, "answer": name, "value": v}` answers a question to people.
 //!
 //! What a person says or asks goes to the agent of the line, which is where he stands, unless it begins with a name, as `@kits are the tests red?`. Then it
-//! goes to the living agent `kits`, without the name, else to the person of that name, or to everybody as `@people`, as `for` does. An agent which has ended
-//! lives again by what a person says to it, with all that it knew and nothing of what ran. A question or a command to it is refused, and so are two readers in front, as `@kits @window`. All else stays whole where the line says: `@src/a.rs`, a name that nobody has, one with
-//! nothing behind it or in the middle, and the words of an agent, which names its reader itself. A line that comes again goes to the agent that holds its
-//! key, whoever began or ended since. One that was deleted took his log along, so a line of his that comes again counts as new.
+//! goes to the living agent `kits`, without the name, else to the person of that name, or to everybody as `@everyone`, which a row names `@people`, as `for`
+//! does. An agent which has ended lives again by what a person says to it, with all that it knew and nothing of what ran. A question or a command to it is
+//! refused, and so are two readers in front, as `@kits @window`. All else stays whole where the line says: `@src/a.rs`, a name that nobody has, one with
+//! nothing behind it or in the middle, and the words of an agent, which names its reader itself. A line that comes again goes to the agent that holds its key,
+//! whoever began or ended since. One that was deleted took his log along, so a line of his that comes again counts as new.
 //!
-//! The key is made by the client, so a line that he sends twice counts once, also after a restart. The same key with other words is refused.
-//! `{"kept": k, "agent": a, "row": r}` says that the log of the agent holds it as row r, with `"for"` when people are its readers, and `{"refused": k, "why": text}` that it changed
-//! nothing, such as an answer that is no value of the type. A field that nobody knows is passed over, but a line that asks for nothing is
-//! refused with the names of its fields. One with no field, `{}`, says that its client is there.
-//! A client that reads no answers is asked nothing more until it reads, so what waits for it has a bound.
-//! Each question ends with one line more, also for who says it again: `{"answered": k, "value": v}`, or `{"ended": k, "why": text}` when no answer
-//! comes. The log of the agent names it `ask<r>` and says who asked.
+//! The key is made by the client, so a line that he sends twice counts once, also after a restart. The same key with other words is refused. `{"kept": k,
+//! "agent": a, "row": r}` says that the log of the agent holds it as row r, with `"for"` when people are its readers, and `{"refused": k, "why": text}` that it
+//! changed nothing, such as an answer that is no value of the type. A field that nobody knows is passed over, but a line that asks for nothing is refused with
+//! the names of its fields. One with no field, `{}`, says that its client is there. A client that reads no answers is asked nothing more until it reads, so
+//! what waits for it has a bound. Each question ends with one line more, also for who says it again: `{"answered": k, "value": v}`, or `{"ended": k, "why":
+//! text}` when no answer comes. The log of the agent names it `ask<r>` and says who asked.
 //!
 //! # Agents
 //!
-//! `{"key": k, "to": label, "begin": {"model": m, "given": {}, "source": agent, "row": r}}` begins an agent, and `kept` names it: a label that is
-//! taken, or was once, gets a number. With a source it is a copy of that one at the end of the step of its event r, or as it stands without r. With `before` in
-//! the place of `row` it is what that one was before the step of r.
-//! `{"key": k, "to": agent, "end": "keep"}` ends one, and `"delete"` takes its files away too. With `"rest"` it stays, but none of its timers
-//! counts and it takes no memory until a word, an ask, a command or the end of what it waits for comes to it. One that works is refused. While it
-//! rests, `rests` says since when, beside its model. An agent speaks to another one by these same lines.
-//! Its name is then who speaks, and its call is the key, so a kill between the two logs neither loses nor doubles a word.
+//! `{"key": k, "to": label, "begin": {"model": m, "given": {}, "source": agent, "row": r}}` begins an agent, and `kept` names it: a label that is taken, or was
+//! once, gets a number. With a source it is a copy of that one at the end of the step of its event r, or as it stands without r. With `before` in the place of
+//! `row` it is what that one was before the step of r. `{"key": k, "to": agent, "end": "keep"}` ends one, and `"delete"` takes its files away too. With
+//! `"rest"` it stays, but none of its timers counts and it takes no memory until a word, an ask, a command or the end of what it waits for comes to it. One
+//! that works is refused. While it rests, `rests` says since when, beside its model. An agent speaks to another one by these same lines. Its name is then who
+//! speaks, and its call is the key, so a kill between the two logs neither loses nor doubles a word.
 //!
 //! `{"key": k, "to": agent, "rename": name}` gives a living one another name, by the entry `["named", name, who]`. Each client that reads along, and one that
-//! comes again with an older name in `entries`, hears `{"named": {"was": old, "is": name, "row": r}}` once, and each line from there on has the new name.
-//! A word to an older name still arrives, and no other agent ever gets one. The first agent keeps its name.
+//! comes again with an older name in `entries`, hears `{"named": {"was": old, "is": name, "row": r}}` once, and each line from there on has the new name. A
+//! word to an older name still arrives, and no other agent ever gets one. The first agent keeps its name.
 //!
 //! An agent can be taken back to an earlier moment of its own log. Its readers then get the entry `["back", row, model, [names], given]`: it is again what it
-//! was before that row, with that model and that `me.given`, and of its open calls and asks only those with these names go on. The entries from that row up
-//! to this one stay in the log and are no part of its past any more.
+//! was before that row, with that model and that `me.given`, and of its open calls and asks only those with these names go on. The entries from that row up to
+//! this one stay in the log and are no part of its past any more.
 //!
 //! # Commands
 //!
-//! `{"key": k, "to": agent, "command": "/model opus"}` is an event as well: it calls the function `model` of that agent with no model between.
-//! After `kept` with the row r, its answer is the entry `["say", "command<r>", who, "command<r>", text, failed]`. Who gave it also hears
-//! `{"answered": k, "value": text}`, or `{"ended": k, "why": text}` when it failed or was stopped, or when its agent ended, cannot go on or
-//! went back to before it. So each command of a person that was kept ends with one of these two lines, as an ask does. What it starts
-//! outside is signed by `command<r>`, and `{"stop": "command<r>"}` ends it. The end of what it left to run is one more such entry each, with a
-//! text such as `bash7: ok`. A name that no command has is refused, with the nearest ones.
+//! `{"key": k, "to": agent, "command": "/model opus"}` is an event as well: it calls the function `model` of that agent with no model between. After `kept`
+//! with the row r, its answer is the entry `["say", "command<r>", who, "command<r>", text, failed]`. Who gave it also hears `{"answered": k, "value": text}`,
+//! or `{"ended": k, "why": text}` when it failed or was stopped, or when its agent ended, cannot go on or went back to before it. What it starts outside is
+//! signed by `command<r>`, and `{"stop": "command<r>"}` ends it. The end of what it left to run is one more such entry each, with a text such as `bash7: ok`. A
+//! name that no command has is refused, with the nearest ones.
 //!
-//! `{"commands": {agent: [{"name": "bash", "kit": "furb", "label": "", "about": text, "words": [{"name": "command", "type": "text", "must": true}, {"name": "timeout",
-//! "type": "number", "must": false, "default": 600}]}]}}` says what an agent can be told so, at each change. Words that must be there come in
-//! their order and the last of them takes the rest of the line. The others are given as `timeout=60`, before or after those. A command
-//! where none must be there takes all in their order.
-//! `kit` is the kit that gives it, or `furb`. `label` is what a list for people calls it in a few words. It is empty for one that is meant for
-//! agents, which a person can give all the same, and it is missing when its kit does not say for whom it is. `of` in a word says what it names,
-//! as `"agent"`, or lists its few values.
-//! A command has the name of its kit in front, as `/git:commit`, wherever it is given, and needs it only when two kits have one name: the kit
-//! that began last has the bare name, and the other one is listed as `git:commit`.
+//! `{"commands": {agent: [{"name": "bash", "kit": "furb", "label": "", "about": text, "words": [{"name": "command", "type": "text", "must": true}, {"name":
+//! "timeout", "type": "number", "must": false, "default": 600}]}]}}` says what an agent can be told so, at each change. Words that must be there come in their
+//! order and the last of them takes the rest of the line. The others are given as `timeout=60`, before or after those. A command where none must be there takes
+//! all in their order. `kit` is the kit that gives it, or `furb`. `label` is what a list for people calls it in a few words. It is empty for one that is meant
+//! for agents, which a person can give all the same, and it is missing when its kit does not say for whom it is. `of` in a word says what it names, as
+//! `"agent"`, or lists its few values. A command has the name of its kit in front, as `/git:commit`, wherever it is given, and needs it only when two kits have
+//! one name: the kit that began last has the bare name, and the other one is listed as `git:commit`.
 //!
 //! # Settings
 //!
-//! `{"config": {"keys": [{"key": "kits.clock.quiet", "value": 60, "default": 30, "type": "seconds", "about": text, "file": path, "line": 7}],
-//! "wrong": [{"file": path, "line": 9, "key": key, "why": text}]}}` holds every setting, at each change of one, whoever made it. `file` and `line`
-//! are null when the default holds. A type is text, seconds, number, yes or no, secret, words with ` or ` between them, or `list of ` one of
-//! these. `list of tables` comes with `"fields": [{"key": "name", "type": "text", "about": text}]`. A secret is only ever the place where it
-//! stands: `{"file": path}`, `{"env": name}` or `{"keychain": service}`. `kits.<name>.on` turns a kit on and off, and comes with
-//! `"with": [names]`, the kits that go when it goes. A wrong value leaves the last good one in force.
+//! `{"config": {"keys": [{"key": "kits.clock.quiet", "value": 60, "default": 30, "type": "seconds", "about": text, "file": path, "line": 7}], "wrong":
+//! [{"file": path, "line": 9, "key": key, "why": text}]}}` holds every setting, at each change of one, whoever made it. `file` and `line` are null when the
+//! default holds. A type is text, seconds, number, yes or no, secret, words with ` or ` between them, or `list of ` one of these. `list of tables` comes with
+//! `"fields": [{"key": "name", "type": "text", "about": text}]`. A secret is only ever the place where it stands: `{"file": path}`, `{"env": name}` or
+//! `{"keychain": service}`. `kits.<name>.on` turns a kit on and off, and comes with `"with": [names]`, the kits that go when it goes. A wrong value leaves the
+//! last good one in force.
 //!
 //! A setting is changed by the command `/config <key> <value>`, whose answer names the file, the line, the old value and the new one. A key such as
 //! `models."opus*".kits.clock.quiet` sets what a kit does with some models alone: it stands in `keys` only while a file gives it.

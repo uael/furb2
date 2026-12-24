@@ -159,6 +159,7 @@ impl Words<'_> {
   pub(crate) fn event(&self, who: &str, whom: Whom) -> String {
     let (reader, text) = match (whom, front(&self.text)) {
       (Whom::Agent, Some((_, rest))) => (Cow::Borrowed(""), rest),
+      (Whom::Person, Some(("everyone", rest))) => (Cow::Borrowed("@people"), rest),
       (Whom::Person, Some((name, rest))) => (Cow::Owned(format!("@{name}")), rest),
       _ => (Cow::Borrowed(&*self.reader), &*self.text),
     };

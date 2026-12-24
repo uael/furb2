@@ -146,7 +146,7 @@ impl People {
 
   /// Whether somebody of this name takes part, or who may have been meant.
   pub(crate) fn known(&self, who: &str) -> Outcome<()> {
-    if who == "@people" || self.may(who) > May::Nothing {
+    if ["@people", "@everyone"].contains(&who) || self.may(who) > May::Nothing {
       return Ok(());
     }
     let here: Vec<&str> = self.book.people.keys().map(String::as_str).collect();

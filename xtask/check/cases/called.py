@@ -21,6 +21,7 @@ def called(s):
   law([said[2] for said in heard("lint")] == ["one", "two", "three", "four"], "lint heard", heard("lint"))
   law((got := kept("named", "@docs has a person of its name")).get("agent") == "docs" and "for" not in got, "an agent and a person have one name:", got)
   law((got := kept("bob", "@bob lunch?", "lint")).get("for") == "@bob" and got["agent"] == "main" and heard("main")[-1] == ["@bob", "", "lunch?"], "a word to a person:", got, heard("main"))
+  law(kept("every", "@everyone every")["for"] == "@people" and heard("main")[-1] == ["@people", "", "every"], "a word to everyone:", heard("main"))
   law(kept("all", "@people all")["for"] == "@people" and heard("main")[-1] == ["@people", "", "all"], "a word to everybody:", heard("main"))
 
   # What only looks like a name stays whole where the line says.
