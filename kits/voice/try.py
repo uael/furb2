@@ -191,9 +191,10 @@ class Yard:
   def __init__(self, name, texts, voice, main=(), plants=(), model=None, real=False):
     self.base, self.port, self.services = BASE / name, free(), Services(texts, model)
     self.room, self.home, kit = self.base / "room", self.base / "h", self.base / "h/kits/voice"
-    shutil.copytree(BASE / "texts/kits/voice", kit)
     for path in self.room, self.base / "bin", self.home / "kits/scripted":
       path.mkdir(parents=True)
+    shutil.copytree(BASE / "texts/kits/voice", self.base / "voice1")
+    kit.symlink_to(self.base / "voice1")  # a session has its kits behind a link, which each landing leads to another folder
     subprocess.run(["git", "init", "-q", self.room], check=True)  # else a kit that keeps the files works on the repository above, which sounds of work
     for file, old, new in plants:
       (kit / file).write_text((kit / file).read_text().replace(old, new))
@@ -785,16 +786,22 @@ async def stranger(yard, phone):
 
 
 async def newer(yard, phone):
-  """A new text of the kit runs between two calls, and the page has its place in the network again, with the address that /voice shows."""
+  """A landing leads the link of the kits to another folder and changes no file of the older one: the new page and its server run between two calls,
+  and the page has its place in the network again, with the address that /voice shows."""
   serves, opened = yard.base / "bin/serving", yard.session / ".voice/open"
   old = await until("Tailscale", lambda: serves.exists() and serves.read_text().strip())
   await phone.drop()
-  with (yard.home / "kits/voice/room.py").open("a") as file:
-    file.write("\n")
+  kit, new = yard.home / "kits/voice", yard.base / "voice2"
+  shutil.copytree(kit.resolve(), new)
+  (new / "page.html").write_text((new / "page.html").read_text().replace("<title>furb", "<title>newer"))
+  (yard.base / "link").symlink_to(new)
+  os.replace(yard.base / "link", kit)
   await until("its place in the network anew", lambda: serves.read_text().strip() not in ("", old))
   await asyncio.sleep(1)
   assert opened.read_text().startswith("Open https://"), opened.read_text()
   assert subprocess.run(["kill", "-0", old], capture_output=True).returncode, "the older program of Tailscale goes on"
+  async with aiohttp.ClientSession() as client, client.get(f"http://127.0.0.1:{yard.port}/") as got:
+    assert "<title>newer" in await got.text(), "the page of before the landing is served"
   phone.epoch = ""
   await phone.call()
 
@@ -853,6 +860,7 @@ SET = {still: [("voice.py", "BEAT, GONE = 3, 12", "BEAT, GONE = 0.2, 1")],
   late: [("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 4, 3"), SOON], known: [("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 3, 3"), SOON]}
 NEVER = ("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 9999, 3")  # on a slow machine no other case hears that something is late
 PLANTS = [
+  (newer, "voice.py", "new = texts(pathlib.Path(__file__).parent)", "new = texts(HERE)"),
   (newer, "voice.py", "          await self.frees()\n", ""),
   (beside, "who.py", "return round(near, 2) if count else None, far and faint, mine", "return round(near, 2) if count else None, False, mine"),
   (beside, "who.py", "return round(near, 2) if count else None, far and faint, mine", "return round(near, 2) if count else None, count >= KNOWN and faint, mine"),

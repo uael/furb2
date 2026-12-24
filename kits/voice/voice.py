@@ -20,7 +20,7 @@ import aiohttp, segno
 from aiohttp import web
 
 sys.dont_write_bytecode = True
-HERE = pathlib.Path(__file__).resolve().parent
+HERE = pathlib.Path(__file__).resolve().parent  # the text that runs, whole, also once a landing leads the folder of the kit to another one
 sys.path.insert(0, str(HERE))
 import sound, terms
 from ears import QUIET, Ears
@@ -873,19 +873,26 @@ class Site:
 
 
 async def renews(site):
-  """A new text of this kit runs once he has said what he says. The phone and the log go on where they stood."""
-  texts = lambda: {path: path.stat().st_mtime_ns for path in HERE.glob("*.py")}
-  old = texts()
+  """A new text of this kit runs once he has said what he says. The phone and the log go on where they stood.
+  A landing changes no file here: it leads the link in the path of this program to another folder, so that path is followed anew each time."""
+  def texts(folder):
+    return {path.name: path.read_text() for path in folder.iterdir() if path.suffix in (".py", ".html") and path.name not in ("agent.py", "check.py", "try.py", "fake_hearing.py")}
+  old = texts(HERE)
   while True:
     await asyncio.sleep(1)
+    try:
+      new = texts(pathlib.Path(__file__).parent)
+    except OSError:  # the link is on its way to the next folder
+      continue
     talk = site.talk
     rests = not (talk.pieces or talk.ears.speaks or talk.mouth or talk.queue) and (not talk.phone.here or time.monotonic() - max(talk.until, talk.ended, talk.broke) > REST)
-    if talk.room.config.get("kits.voice.port") != site.port or texts() != old and rests:
-      old = texts()
+    if talk.room.config.get("kits.voice.port") != site.port or new != old and rests:
+      old = new
       try:
-        for path in old:
-          compile(path.read_text(), path.name, "exec")
-      except (SyntaxError, OSError) as why:
+        for name in new:
+          if name.endswith(".py"):
+            compile(new[name], name, "exec")
+      except SyntaxError as why:
         print(f"the new text does not run: {why}", flush=True)
         continue
       await talk.phone.say(is_="renews")
