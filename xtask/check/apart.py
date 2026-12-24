@@ -3,7 +3,7 @@ It names no second agent either: one log is one agent, and a kit alone knows sev
 
 What an agent runs, the instructions, the kernel and the orders hold no name of a kit in any form, and call no verb that a kit binds and the file does not bind itself. In Rust and in the
 window a word such as `start_agent` or `memory` has other meanings, so there a name counts where it is a value: a whole text between quotes, or a
-setting of a kit. In the code of the window each name that it does not bind itself counts: a kit offers its verbs itself. A call such as `agent`
+setting of a kit, and no program that it starts. In the code of the window each name that it does not bind itself counts: a kit offers its verbs itself. A call such as `agent`
 is a door of the core: any kit may send it, and `crates/furb-agent/text/engine.py` stays right without the kit that does.
 The control plants each name and each verb in each form, and each form of a second agent: each one must be seen."""
 # /// script
@@ -31,7 +31,6 @@ OTHER = {**{("crates/furb-window/widgets/widgets.py", word): "a way that quit() 
   ("crates/furb-agent/src/host.rs", '"step"'): "the function of the kernel that takes an event", ("crates/furb-log/src/lib.rs", "`step`"): "a function there, which keeps an event",
   ("crates/furb-window/widgets/widgets.py", "away"): "a person whose window is not open", ("crates/furb-window/widgets/widgets.py", "wake"): "the field of a state that says which command ends it", ("crates/furb-window/widgets/widgets.py", "/wake"): "the command for a state that names none",
   ("crates/furb-agent/text/engine.py", "git"): "the program git, whose searches in a command it knows", ("xtask/check/orders.py", "git"): "the same program, in the commands of a scene",
-  ("crates/furb-session/src/look.rs", '"git"'): "the program git, which lists the files of a folder",
   ("crates/furb-agent/text/instructions.md", "plan"): "a plan that a drawing shows", ("crates/furb-log/src/entries.rs", "'plan'"): "a field: a subscription covers some of the cost",
   ("crates/furb-log/src/lib.rs", "`plan`"): "the same field", ("crates/furb-protocol/src/lib.rs", "`plan`"): "the same field",
   ("crates/furb-log/src/spares.rs", "`prove`"): "a function there, which reads a spare whole",
@@ -80,7 +79,7 @@ def binds(p):
   return {d.name for d in ast.walk(ast.parse(p.read_text())) if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef))} if p.suffix == ".py" else set()
 
 def named(bound=()): return re.compile(r"\b(%s)s?\b|\bkits[./]%s\b|\b(%s)\(" % ("|".join(k.removesuffix("s") for k in names), OURS, "|".join(v for v in verbs if v not in bound)), re.I)
-valued = re.compile(r"""(?<!\[)(["'`])(%s)\1|\bkits[./](%s)\b""" % ("|".join([*names, *(k.removesuffix("s") for k in names), *(v for v in open_ if v not in FIELDS)]), "|".join(kits)))
+valued = re.compile(r"""(?<!\[)(?<!Command::new\()(["'`])(%s)\1|\bkits[./](%s)\b""" % ("|".join([*names, *(k.removesuffix("s") for k in names), *(v for v in open_ if v not in FIELDS)]), "|".join(kits)))
 offered = re.compile(r"\b(%s)s?\b|(?:^|/)(%s)$|/(%s)\b|\b(%s)\(|\bkits[./](%s)\b" % ("|".join(k.removesuffix("s") for k in foreign), *["|".join(others)] * 3, "|".join(kits)), re.I)  # a verb is also English, as in `older messages`, so it counts as a whole name, a command or a call
 
 def lines(p): return enumerate(p.read_text().splitlines(), 1)
@@ -103,6 +102,7 @@ found = [*(hit for p in words for hit in hits([p], named(binds(p)))), *hits(rust
 missed = [plant for plant in [*names, f"kits/{OURS}"] + [f"{v}()" for v in verbs] if not named().search(f"  x = {plant}")]
 missed += [plant for plant in [f'"{k}"' for k in names + [v for v in open_ if v not in FIELDS]] + [f"kits.{k}.on" for k in kits] if not valued.search(f"  x = {plant};")]
 missed += [plant for plant in foreign + [form.format(v) for v in others for form in ("{}", "/{} now", "x = {}()")] + [f"kits.{k}.on" for k in kits] if not offered.search(plant)]
+missed += ["a program that Rust starts is no kit"] * bool(valued.search('Command::new("git")'))
 clashes = twice(texts) + pressed(views)
 missed += ["two kits that set one name of me"] * (twice({"one": "me.word = 1", "two": "me.other, me.word = 2, 3"}) != ["me.word is set by one and two"])
 missed += ["two files that take one press"] * any(len(pressed({"one": '@click("aside")\ndef _(_): pass', "two": f'@key("click")\ndef _(name):\n  if {test}: return False'})) != 1 for test in ('name != "aside"', '"aside" == name', 'name not in ("aside", "other")'))
