@@ -1629,7 +1629,7 @@ def play(name):
   try:
     s = Play(name)
     CASES[name](s)
-    fault = s.daemon.poll() is not None and f"the daemon ended by itself: {s.told()}"
+    fault = s.daemon.poll() is not None and f"the daemon ended by itself, or the case ended it and began none after that: {s.told()}"
     s.asks()
   except Exception as why: fault = f"{type(why).__name__}: {why}"
   finally:
