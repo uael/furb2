@@ -207,6 +207,7 @@ def undone(text, which=None):
     furb.asks["room"].unread = furb.asks["room"].now = True
   else:
     leave(text, *[lambda context: True] * (which is True))
+    if which is True: loop.call_later(60, lambda: furb.receive("undone", text, which))  # a kit begins its watch again by it. Not in this step, for it may be what failed, and a second failure here ends the agent
     for a in furb.calls.values():  # who awaited it is gone, so its end is told
       if a.by:
         for f, _ in [*(a._callbacks or ())]: a.remove_done_callback(f)

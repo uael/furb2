@@ -1070,6 +1070,24 @@ def meanwhile(texts, Walk):
   w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('hours')", 100]); w.undone("")
   if not any(a[0] == "reply" for a in w.open.values()): return "the agent reads it once the command ends"
 
+@own("a kit after all that ran was let go")
+def watches(texts, Walk):
+  """With the step that failed for the last time the timer of a kit goes too. The kit hears so a minute later, in a step of its own: what it begins there may be what failed."""
+  w = Walk(texts, []); w.step("kit", "clocks", "me.rang = []\n@on('undone')\ndef _hears(text, which): me.rang.append((text, which))\n@on('kit')\ndef _begins(*_): loop().call_later(500, me.rang.append, 'late')", {})
+  if w.clock != 500: return f"the timer of the kit stands at {w.clock}"
+  w.step("undone", "no step", None)
+  if w.clock != 500 or w.furb.me.rang: return f"with the programs alone the kit hears {w.furb.me.rang}, and its timer stands at {w.clock}"
+  w.step("undone", "no step", True)
+  if w.furb.me.rang: return "the kit begins again in the step that let it go"
+  if w.clock != 60: return f"the kit is told at {w.clock}"
+  w.tick()
+  if w.furb.me.rang != [("no step", True)]: return f"the kit hears {w.furb.me.rang}"
+
+KERNEL_PLANTS += [
+  ("a kit whose timer was let go hears nothing", '    if which is True: loop.call_later(60, lambda: furb.receive("undone", text, which))', "    if False: pass"),
+  ("a kit begins again in the step that let it go", 'loop.call_later(60, lambda: furb.receive("undone", text, which))', 'furb.receive("undone", text, which)'),
+]
+
 @own("news while a program runs")
 def behind(texts, Walk):
   """A command that ended while a reply was on its way had each later reply asked before the end of the program before it, so its model never read what that did."""
