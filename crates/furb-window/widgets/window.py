@@ -24,7 +24,7 @@ A text and (text, style) show ~ for the home of the machine of the session, and 
 A fault of a widget shows as a line, and the widget below stands in for it. state(name) outlives a new version of the code and a restart."""
 import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json, re, sys, time, traceback, types
 
-me = types.SimpleNamespace(leaves=0, left=None, rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", fails="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, drew=None, hits=0, beside=False, words=[], opened="", anew=False, known=False, told=False, whole=False, began=0.0, pages=0, paged=False, wakes=False, held={}, shown={}, back=False, hands="")
+me = types.SimpleNamespace(leaves=0, left=None, rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, heard=0.0, tied=0.0, tip=None, why="", fails="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, drew=None, hits=0, beside=False, words=[], opened="", anew=False, known=False, told=False, whole=False, began=0.0, pages=0, paged=False, wakes=False, held={}, shown={}, back=False, hands="")
 out, made, brought, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
 loading = "furb"
 
@@ -916,6 +916,7 @@ def emit(kind, *x):
 
 def line(said):
   """One line of the socket."""
+  me.heard = me.now
   match said:
     case {"entry": f}: entry(**f)
     case {"you": who, "may": may, "people": all_}: gathered(who, may, all_)
@@ -1019,7 +1020,7 @@ def receive(kind, *x):
     case ["home", path]:
       if (path := (path or "").rstrip("/")) != me.home: me.home = path; marked.cache_clear()
     case ["linked"]:
-      me.linked, me.why = True, ""
+      me.linked, me.why, me.tied = True, "", me.now
       live.clear()
       for key, one in seen.items():
         if key[:1] == "{": one["at"] = 0
@@ -1073,7 +1074,7 @@ def _opens(woken, about, old, others):
   if woken:
     if size == [me.wide, me.height]: me.width = width
     else: me.room += me.height - size[1]
-    me.__dict__.update(drew=None, linked=False, since=0.0, why="", asking=None, tip=None, rests="", promised=None, theme=None, status=None, hands="", held={}, back=True, wakes=True, known=False, whole=False, paged=False, pages=0)  # the page waits for what was said since, and for who lives
+    me.__dict__.update(drew=None, linked=False, since=0.0, heard=0.0, tied=0.0, why="", asking=None, tip=None, rests="", promised=None, theme=None, status=None, hands="", held={}, back=True, wakes=True, known=False, whole=False, paged=False, pages=0)  # the page waits for what was said since, and for who lives
     painted.clear()
     for name in [*helpers]: receive("ended", name, "")
     spaces = {m[0]: m[3].__globals__ for m in made}

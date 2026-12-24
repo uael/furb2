@@ -939,7 +939,7 @@ impl Window<'_> {
       "start" if self.here.trial => {}
       "start" => {
         let name = tree(one)?.text();
-        match self.start(tree(more.get())?) {
+        match self.start(acting, tree(more.get())?) {
           Ok(program) => drop(self.programs.insert(name.to_owned(), (program, false))),
           Err(why) => self.next.add(&("ended", name, why.to_string()))?,
         }
@@ -1012,11 +1012,16 @@ impl Window<'_> {
   /// Start a program of a kit beside this window, in a folder where it can keep what it needs and in a group of its own, so the end of the
   /// terminal does not cut it.
   #[expect(clippy::disallowed_methods, reason = "the window waits only for one that ended")]
-  fn start(&self, asked: Tree<'_>) -> Result<Program> {
+  fn start(&self, acting: bool, asked: Tree<'_>) -> Result<Program> {
     let kit = asked.get("kit").text();
-    // All kits share one sandbox, so each can say the name of furb, or of a kit that nobody trusted. That of furb gives the list of the sessions here and no more.
+    // All kits share one sandbox, so each can say the name of furb, or of a kit that nobody trusted. That of furb gives the list of the sessions here, and begins this one again when the person presses for it. It does no more.
+    let session = self.here.site.session.file_name().and_then(OsStr::to_str).unwrap_or_default();
     let (program, words) = if kit == "furb" {
-      (self.program.clone(), vec!["sessions", "--json"])
+      match asked.get("file").text() {
+        "restart" if acting && self.here.far.is_none() => (self.program.clone(), vec!["--in", session, "restart"]),
+        "restart" => return Err(Fault("only a key or a press of yours restarts this session, and only on its own machine".to_owned())),
+        _ => (self.program.clone(), vec!["sessions", "--json"]),
+      }
     } else {
       let (folder, file) = (&self.config.trusts(kit).map_err(Fault)?.folder, asked.get("file").text());
       let (program, real) = (folder.join(file), |path: &Path| fs::canonicalize(path).map_err(Fault::at(path)));

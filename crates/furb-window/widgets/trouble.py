@@ -46,6 +46,43 @@ def _(below):
   """The agents that stand still, and the settings that could not be read, above the input."""
   rows = [*misread(), *[line for agent, why in halted for line in sentence(agent, why)]]
   return column(*rows, below) if rows else below
+# A session that is there and says nothing: what he sent waits, so he reads since when, and one press begins it again. Nothing of it is lost, since all of it stands in its log.
+silent = types.SimpleNamespace(runs=None, why="", after=6)
+def silent_since():
+  """Since when the session owes him a word on what he sent, or None. One that reads its log says nothing either, so the time counts from its last word."""
+  late = [one["at"] for one in state("sent").values() if not one["got"]] if me.linked else []
+  return max(min(late), me.heard, me.tied) if late else None
+
+@wrap("requests")
+def quiet_(below):
+  since_ = silent_since()
+  if since_ is None: silent.why = ""; return below
+  if me.now - since_ < silent.after: again(silent.after - me.now + since_); return below
+  again(1)
+  took = f"  {seconds(int(me.now - since_))}"
+  if silent.runs: rows = [text(*shine("Restarting the session", "warn"), lead="  ")]
+  elif me.heard < me.tied: rows = [text(("The session reads its log", "warn"), (took, "dim"), lead="  ", cut=True)]  # it went on a moment ago, and says its first word once it knows its past
+  else: rows = []
+  if not rows or not silent.runs and me.now - since_ > 60: rows = [text(("The session does not answer", "warn"), (took, "dim"), *[("   ", ""), ("restart it", "bold accent", "revive")] * (not me.far), lead="  ", cut=True)]
+  if silent.why: rows.append(text((silent.why, "bad"), lead="  ", most=2))
+  return column(*rows, below)
+
+def revived(said):
+  if said is None: silent.why, silent.runs = silent.runs.why if silent.runs else "", None
+@click("revive")
+def revive(_name=""):
+  if not silent.runs: silent.why, silent.runs = "", Program("restart", revived)
+@tip("revive")
+def _(_name): return [("End the program that runs this session and begin it again. Its agents go on where they were, and what you sent goes out once", "dim")]
+@on("woken")
+def _(*_): silent.runs = None
+
+@command
+def restart():
+  """Begin the program of this session again, as when it does not answer. Its agents go on where they were."""
+  if me.far: return notice("this session runs on another machine: `furb restart` there does it", "warn")
+  revive()
+
 def broken():
   """What does not work at this moment, by a name of its own: whom it stops, how one says that it goes again, and why it fails."""
   got = {f"stuck {why}": [[*on], "work again", why] for why, on in causes().items()}
