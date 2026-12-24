@@ -80,7 +80,7 @@ def near(task, home, tmp, app=None):
   venv = BASE / (task.split("-")[0] + "-venv")
   paths = [venv / "bin"] * venv.exists() + [f"{app}/node_modules/.bin"] * (app is not None and (app / "node_modules/node").exists()) + [BASE / "go/bin", BASE / "npm/bin", "/opt/homebrew/bin", HOME / ".local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
   return {**({"PYTHONPATH": f"{app}/src:{app}"} if app and venv.exists() else {}), "PATH": ":".join(map(str, paths)), "HOME": str(home), "TMPDIR": str(tmp), "LANG": "en_US.UTF-8", "USER": os.environ["USER"], "LOGNAME": os.environ["USER"], "SHELL": "/bin/bash",
-    "GOPATH": str(BASE / "go"), "GOCACHE": str(BASE / "gocache"), "GOFLAGS": "-modcacherw", "npm_config_update_notifier": "false", "GIT_AUTHOR_NAME": "dev", "GIT_AUTHOR_EMAIL": "dev@example.com", "GIT_COMMITTER_NAME": "dev", "GIT_COMMITTER_EMAIL": "dev@example.com"}
+    "GOPATH": str(BASE / "go"), "GOCACHE": str(BASE / "gocache"), "GOFLAGS": "-modcacherw", **dict.fromkeys(("VITEST_MAX_WORKERS", "VITEST_MAX_FORKS", "VITEST_MAX_THREADS", "PYTEST_XDIST_AUTO_NUM_WORKERS"), "2"), "GOMAXPROCS": "4", "npm_config_update_notifier": "false", "GIT_AUTHOR_NAME": "dev", "GIT_AUTHOR_EMAIL": "dev@example.com", "GIT_COMMITTER_NAME": "dev", "GIT_COMMITTER_EMAIL": "dev@example.com"}
 
 
 def clone(task, to):
@@ -447,11 +447,13 @@ class Run:
     """What of furb held its agent up, in its own words, once its work is judged, by the question of check/teach.py in the same session. The time and the tokens of the run are counted before it, its log is kept without it,
     and no fault of it takes the run away. The effort stays, since another one would read the whole past again at the full price."""
     if self.harness != "furb" or not self.env or not row["calls"]: return {}
-    [question] = [ast.literal_eval(one.value) for one in ast.parse((pathlib.Path(__file__).resolve().parent.parent / "check/teach.py").read_text()).body if isinstance(one, ast.Assign) and getattr(one.targets[0], "id", "") == "AFTER"]
-    again = 'sleep 400 | "$0" serve . "$1" > /dev/null 2>&1 & for ((n = 0; n < 300; n++)); do said=$("$0" --in "$1" ask "$2" 2>&1); case $said in "furb: nothing of"*) sleep 0.2;; *) break;; esac; done; echo "$said"'  # furb run leaves nothing running, and the daemon of its session ends with its stdin
-    for place in sorted((self.home / "furb/sessions").iterdir())[:1]: self.runs(["bash", "-c", again, given["furb"], place.name.split("-")[-1], question.format(result)], "after.txt", 400)
-    sh("python3", "-I", HOME / ".agents/skills/machine/ended.py", self.room, "--kill")
-    return {"after_usd": round(used(self, row["t"])["usd"] - row["usd"], 7)}
+    try:
+      [question] = [ast.literal_eval(one.value) for one in ast.parse((pathlib.Path(__file__).resolve().parent.parent / "check/teach.py").read_text()).body if isinstance(one, ast.Assign) and getattr(one.targets[0], "id", "") == "AFTER"]
+      again = 'sleep 400 | "$0" serve . "$1" > /dev/null 2>&1 & for ((n = 0; n < 300; n++)); do said=$("$0" --in "$1" ask "$2" 2>&1); case $said in "furb: nothing of"*) sleep 0.2;; *) break;; esac; done; echo "$said"'  # furb run leaves nothing running, and the daemon of its session ends with its stdin
+      for place in sorted((self.home / "furb/sessions").iterdir())[:1]: self.runs(["bash", "-c", again, given["furb"], place.name.split("-")[-1], question.format(result)], "after.txt", 400)
+      sh("python3", "-I", HOME / ".agents/skills/machine/ended.py", self.room, "--kill")
+      return {"after_usd": round(used(self, row["t"])["usd"] - row["usd"], 7)}
+    except Exception as fault: return {"after_fault": f"{type(fault).__name__}: {fault}"[:300]}
 
   def finish(self, row):
     """Counts and judges what the harness left, keeps its log and removes its room."""
@@ -566,7 +568,7 @@ def play(rounds, harnesses):
   names, tasks, cannot = harnesses.split(","), asked(), CANNOT.get(given["model"], {}); had = collections.Counter((row["harness"], row["task"]) for row in shown(tasks)); todo = [(name, task) for n in range(int(rounds)) for task in tasks for name in names if had[name, task] <= n]; cost, paid = dearest([name for name, _ in todo]), spent()
   if never := [f"{name}: {cannot[name]}" for name in names if name in cannot]: sys.exit(f"no run on {given['model']} of " + "; ".join(never))
   if paid + cost > BOUND: sys.exit(f"{len(todo)} runs cost {cost:.2f} dollars at most, and {paid:.2f} of {BOUND:g} are spent: play fewer, or let BENCH_BOUND name another bound")
-  print(f"{len(todo)} runs cost {cost:.2f} dollars at most, and {paid:.2f} of {BOUND:g} are spent", flush=True); port = served(names)
+  print(f"{len(todo)} runs cost {cost:.2f} dollars at most, and {paid:.2f} of {BOUND:g} are spent", flush=True); os.nice(19); port = served(names)  # a round of hours gives way to who builds here
   def one(pair):
     try:
       for _ in range(2):
@@ -621,7 +623,7 @@ def why(*runs):
   """The tokens of a run of furb by cause: a part of the past is paid again by each reply after it."""
   cost, count, calls = collections.Counter(), collections.Counter(), r"\b(?:bash|read|write|ask|files)\("
   for log in [path for run in runs for path in sorted((STORE / "runs" / run).glob("log*"))]:
-    with opened(log) as db: said = [(row, kind, json.loads(words or db.execute("select said from long where digest = ?", [long]).fetchone()[0])) for row, kind, words, long in db.execute("select row, kind, said, long from log order by row")]
+    with opened(log) as db: said = [(row, kind, json.loads(words)) for row, kind, words in db.execute("select row, kind, said from entry order by row")]
     past, asked, start = [], {}, None
     for row, kind, words in said:
       if kind == "reply": asked[f"reply{row}"] = past = [*past[:words[3]], *map(tuple, words[4])]
