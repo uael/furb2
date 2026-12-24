@@ -32,8 +32,8 @@ pub(crate) struct Interpreter {
   pre: InstancePre<Host>,
   library: Arc<HashMap<String, String>>,
   name: String,
-  /// The folder of the memories that hold the modules of a kernel and nothing else.
-  imports: PathBuf,
+  /// Where a memory stands that holds the modules of a kernel and nothing else: beside the interpreter in a release, else in the cache.
+  imports: [PathBuf; 2],
 }
 
 /// How the interpreter is compiled, here or for another machine.
@@ -86,7 +86,7 @@ impl Interpreter {
     let path = folder.join("library.json");
     let library = Arc::new(serde_json::from_slice(&fs::read(&path).map_err(Fault::at(&path))?).map_err(Fault::at(&path))?);
     let pre = linker(&engine).map_err(interpreter)?.instantiate_pre(&module).map_err(interpreter)?;
-    Ok(Self { engine, pre, library, name, imports: cache.join("imports") })
+    Ok(Self { engine, pre, library, name, imports: [folder.to_owned(), cache.join("imports")] })
   }
 
   /// What tells this interpreter from another one. A snapshot loads only in the interpreter that made it.
@@ -117,15 +117,16 @@ impl Interpreter {
   async fn boot(&self, texts: &str) -> Result<Vec<u8>> {
     let (kernel, ..): (String, IgnoredAny, IgnoredAny) = serde_json::from_str(texts).map_err(interpreter)?;
     let imports = kernel.lines().filter(|line| line.starts_with("import ") || line.starts_with("from ")).chain([IMPORTS]).collect::<Vec<_>>().join("\n");
-    let path = self.imports.join(format!("{}.{}", digest(imports.as_bytes()), self.name));
+    let name = format!("{}.{}", digest(imports.as_bytes()), self.name);
+    let [shipped, path] = self.imports.each_ref().map(|folder| folder.join(&name));
     // One that nobody can read is made again, as one that is missing.
-    let mut sandbox = if let Ok(Some(sandbox)) = self.load(&path, 0).await { sandbox } else {
+    let mut sandbox = if let Ok(Some(sandbox)) = self.load(if shipped.exists() { &shipped } else { &path }, 0).await { sandbox } else {
       let mut sandbox = self.fresh().await?;
       let export = sandbox.boot.clone();
       took(&mut sandbox, &export, &serde_json::to_string(&(&imports, "", [(); 0])).map_err(interpreter)?).await?;
       let memory = sandbox.memory();
       #[expect(clippy::let_underscore_must_use, let_underscore_drop, reason = "a cache that takes no file costs the next boot these seconds again, and no more")]
-      let _ = fs::create_dir_all(&self.imports).and_then(|()| keep(&path, SNAPSHOT, &digest(memory), memory));
+      let _ = fs::create_dir_all(path.parent().unwrap_or(&path)).and_then(|()| keep(&path, SNAPSHOT, &digest(memory), memory));
       sandbox
     };
     let export = sandbox.step.clone();

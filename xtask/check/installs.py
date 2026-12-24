@@ -104,6 +104,7 @@ def lives(he, folder, text):
   try:
     first = window.until("to main")
     print(f"one line took {took:.1f} s, and the first screen stood {first:.1f} s after he typed furb, at a load of {os.getloadavg()[0]:.0f}\n{said}", flush=True)
+    if stands(".cache/furb-v2/imports"): return "the first start imported the modules of the kernel anew, though the release brings the memory that holds them"
     session = he.run("cd .furb/sessions && echo *")[1].strip()
     (folder / ENGINE).write_text((folder / ENGINE).read_text() + "\n# newer\n"); he.offer(2, folder, text)
     code, said = he.line()

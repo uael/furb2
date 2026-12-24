@@ -5,7 +5,7 @@
 OUT gets furb-<system>.tar.gz for each one, the same folder open beside it, and install.sh with their sha256. It publishes nothing.
 It builds on a Mac on arm64, as the interpreter does, with zig for the C of the dependencies on Linux. It takes the last commit alone, in a clone below target,
 which stays for the next release: the first one takes some half an hour, and each later one builds only what changed."""
-import gzip, hashlib, json, os, pathlib, re, shutil, subprocess, sys, tarfile, tempfile, urllib.request
+import gzip, hashlib, json, os, pathlib, re, shutil, subprocess, sys, tarfile, tempfile, time, urllib.request
 import notices
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -47,7 +47,33 @@ def compiled(compiler, target, interpreter):
       kept.parent.mkdir(parents=True, exist_ok=True)
       new = kept.with_suffix(f".{os.getpid()}")
       shutil.copy2(next(pathlib.Path(at).glob("*.cwasm")), new); new.replace(kept)
-  return {f"{INTERPRETER}/{hashlib.sha256((interpreter / 'interpreter.wasm').read_bytes()).hexdigest()[:12]}.cwasm": kept}
+  return {f"{INTERPRETER}/{hashlib.sha256((interpreter / 'interpreter.wasm').read_bytes()).hexdigest()[:12]}.cwasm": kept} | imported(compiler, interpreter)
+
+def imported(furb, interpreter):
+  """The memory that holds the modules of the kernel and nothing else, which a first start takes seconds to make. The interpreter alone reads it, so one serves each system.
+  A furb with no kit makes it in a home of its own, once for as long as nothing that it is made of changes."""
+  made = hashlib.sha256(b"".join(path.read_bytes() for path in (interpreter / "interpreter.wasm", ROOT / "crates/furb-agent/src/host.rs", ROOT / INTERPRETER / "kernel.py"))).hexdigest()[:16]
+  kept = pathlib.Path.home() / f".cache/furb-v2/for-others/imports-{made}"
+  if not kept.exists():
+    with tempfile.TemporaryDirectory(dir="/tmp") as at:  # a socket has a short path
+      home = pathlib.Path(at).resolve()
+      for part in ("room", "furb/kits"): (home / part).mkdir(parents=True)
+      for part in PARTS:
+        if part == "kits": continue
+        (home / "furb" / part).parent.mkdir(parents=True, exist_ok=True)
+        (home / "furb" / part).symlink_to(ROOT / part)
+      env = {"HOME": at, "PATH": os.environ["PATH"], "SHELL": "/bin/sh", "TERM": "dumb", "FURB_ROOT": str(home / "furb"), "FURB_INTERPRETER": str(interpreter)}
+      with open(home / "said", "wb") as said: daemon = subprocess.Popen([str(furb), "serve", str(home / "room")], stdin=subprocess.PIPE, stdout=said, stderr=said, env=env)
+      try:
+        until = time.monotonic() + 120
+        while not (found := [one for one in home.glob(".cache/furb-v2/imports/*") if re.fullmatch(r"[0-9a-f]{64}\.[0-9a-f]{12}", one.name)]):
+          if daemon.poll() is not None or time.monotonic() > until: sys.exit(f"furb made no memory of the modules: {(home / 'said').read_text(errors='replace')[-2000:]}")
+          time.sleep(0.1)
+      finally: daemon.kill(); daemon.wait()
+      new = kept.with_suffix(f".{os.getpid()}")
+      new.mkdir(parents=True); shutil.copy2(found[0], new); new.replace(kept)
+  one, = kept.iterdir()
+  return {f"{INTERPRETER}/{one.name}": one}
 
 def laid(new, files):
   """The folder of a furb, from {path: file}."""
