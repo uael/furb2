@@ -102,7 +102,7 @@ def takes_back(base, now):
 def fattens(before, now):
   """What to say when these commits add more lines that ship than they take out, of Rust or of the Python outside of the kits, and the tree then stands above the wall of lines.py. A cut that landed before is room for it. The wall alone was red after each landing, stopped none, and was passed by 5,000 lines in 17 hours before the owner saw it."""
   def ships(commit, name): code, text = ran("git", "show", f"{commit}:{name}"); return {} if code else lines.ships(name, text)
-  counted, came = ("--", "*.rs", "crates/*.py"), {kind: {} for kind in lines.WALLS}
+  counted, came = ("--", "crates/*.rs", "crates/*.py"), {kind: {} for kind in lines.WALLS}
   for name in must("git", "diff", "--name-only", "--no-renames", before, now, *counted).splitlines():
     was, new = ships(before, name), ships(now, name)
     for kind in {*was, *new}: came[kind][name] = new.get(kind, 0) - was.get(kind, 0)
@@ -220,7 +220,11 @@ def sound(before):
   """Refuses what stands on the tree of the landings since that commit when no build would tell its fault."""
   now = must("git", "rev-parse", "HEAD")
   held = [re.findall(r"(?m)^HELD = (\{.*?\})", ran("git", "show", f"{commit}:xtask/check/lines.py")[1]) for commit in (before, now)]
-  if all(held) and (rises := [kind for kind, n in json.loads(held[1][0].replace("_", "")).items() if n > json.loads(held[0][0].replace("_", "")).get(kind, n)]): sys.exit(f"nothing moved: HELD of xtask/check/lines.py only falls, and this raises it for {' and '.join(rises)}")
+  if all(held):
+    old, new = (json.loads(one[0].replace("_", "")) for one in held)
+    rises = [kind for kind, n in new.items() if n > old.get(kind, n)]
+    if rises: stands = lines.total({name: ran("git", "show", f"{before}:{name}")[1] for name in must("git", "ls-tree", "-r", "--name-only", before, "crates").split("\n") if name.endswith((".rs", ".py"))})  # one that was set too low held each landing back: it may go to what main holds, which gives no room
+    if rises := [kind for kind in rises if new[kind] > stands[kind]]: sys.exit(f"nothing moved: HELD of xtask/check/lines.py only falls, and this raises it for {' and '.join(rises)}")
   if fat := fattens(before, now): sys.exit(fat)
   if marks := torn(before, now): sys.exit(f"nothing moved: the marks of a conflict that nobody settled stand in {', '.join(marks)}")
   said = must("git", "log", "--format=%B", f"{before}..HEAD")

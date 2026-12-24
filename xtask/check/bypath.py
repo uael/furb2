@@ -198,6 +198,11 @@ def walls(box, plant=None):
   wall(1); rust.write_text("//! What it is.\n" * 9 + "fn b() {}\n" * 4 + "#[cfg(test)]\nmod tests {\n  fn c() {}\n}\n")
   code, said = land("fix: As many lines as go", "crates/furb-wall")
   if code: return f"as many lines as go, with a test and words, gave {code}: {said}"
+  wall(1, 1); code, said = land("chore: Set too low", "xtask/check/lines.py")
+  if code: return f"a landing that lowers what main may hold gave {code}: {said}"
+  stands = int(re.search(r'"Rust": ([\d_]+)', subprocess.run([sys.executable, count], capture_output=True, text=True).stdout)[1].replace("_", ""))
+  wall(1, stands); code, said = land("fix: What main holds", "xtask/check/lines.py")
+  if code: return f"a wall that was set below what main holds stays there, {code}: {said}"
   wall(1, kind="Python"); text = main / "crates/furb-wall/a.py"; text.write_text("# one\n"); rust.unlink()
   code, said = land("refactor: From Rust to Python", "crates/furb-wall")
   if not code or "adds 1 lines of Python" not in said: return f"what goes from one language into the other gave {code}: {said}"
@@ -251,10 +256,11 @@ PLANTS = [  # what stands there, what takes its place, the law that must see it,
   ("nobody may take a commit back", "if old not in said]", "]", "names what he takes back", overs),
   ("the marks of a conflict land", 'elif re.match(r"\\+(<{7}|>{7}) ", row)', "elif False", "marks of a conflict", words),
   ("Rust grows above the wall", "if free < 0", "if free < -10 ** 9", "above the wall gave", walls),
+  ("a wall that was set too low stays", "for kind in rises if new[kind] > stands[kind]]", "for kind in rises]", "stays there", walls),
   ("Rust below the wall is refused", "if free < 0", "if free < 10 ** 6", "had made room gave", walls),
   ("a cut gives no room to others", "if free < 0", "if whole[kind] > lines.ALLOWED[kind]", "had made room gave", walls),
-  ("Python has no wall", '"*.rs", "crates/*.py")', '"*.rs")', "from one language into the other", walls),
-  ("what main may hold rises", "if n > json.loads(held[0]", "if n < json.loads(held[0]", "that raises what main", walls),
+  ("Python has no wall", '"crates/*.rs", "crates/*.py")', '"crates/*.rs")', "from one language into the other", walls),
+  ("what main may hold rises", "if new[kind] > stands[kind]", "if new[kind] < 0", "that raises what main", walls),
   ("who takes out as many lines is refused", "if sum(files.values()) > 0}", "if files}", "as go, with a test", walls),
   ("a change of the window stands in the line of the builds", 'lane = "text" if all(', 'lane = "land" if all(', "waits for the build", beside),
   ("a window is given to all before it was looked at", 'fault = looks(tell) if looks else ""', 'stand(at, ready); fault = looks(tell) if looks else ""', "a window that is slower", beside),
