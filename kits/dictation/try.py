@@ -125,11 +125,18 @@ def case_hold(w, fake):
 def case_types(w, fake):
   """A space that is typed is a space, also twice, also when the next key goes down before it went up. Nothing is heard then."""
   ready(w)
+  w.type("slow"); w.until("slow"); w.type(" "); w.rest(0.6); w.type(UP); w.type("space"); w.until("slow space"); w.type("\x15"); w.rest(0.1)  # its release comes late, as on a busy machine
   for word in "one", "two", "", "three": w.type(word); w.until(word); w.type(" "); w.rest(0.07); w.type(UP); w.rest(0.03)
   w.type("four"); w.until("four"); w.type(" "); w.rest(0.05); w.type("five"); w.rest(0.5); assert "● 0:" not in w.text(), "a bar that he typed over was heard\n" + w.text(); w.type(UP); w.rest(0.5)
   w.type(" "); w.rest(0.05); w.type(FOCUS); w.rest(0.5); w.type("\x1b[Isix\r"); w.until("heard")
   assert w.said()[-1] == "one two  three four five six", w.said()
   assert not fake.asked and not list(w.base.glob("home/state/dictation/takes/*.pcm")), fake.asked
+
+def case_slow(w, fake):
+  """A bar that he leaves a moment too late while he types is a space again, since nobody spoke, and what he typed meanwhile stands behind it."""
+  write(w.base / "speech.wav", quiet(8))
+  ready(w); w.type("one"); w.until("one"); hold(w, 0.8); w.type(UP); w.type("two"); w.until("one two"); w.type("\r"); w.until("heard")
+  assert w.said()[-1] == "one two" and not fake.asked, (w.said(), fake.asked)
 
 def case_turn(w, fake):
   """A terminal that tells no release: one press starts, the next one ends. What he types on stands after his words."""
@@ -373,6 +380,8 @@ CASES = {name[5:]: f for name, f in globals().items() if name.startswith("case_"
 FAULTS = [
   ("hold", "window.py", "me.now, len(said)", "me.now, 1"),
   ("hold", "window.py", "if draft.caret >= at: draft.caret += len(said.rstrip())", "pass"),
+  ("types", "window.py", "beaten = its.beats >= BEATS", "beaten = True"),
+  ("slow", "window.py", 'one.get("bar")', "False"),
   ("types", "window.py", "if its.down == since and not its.take", "if not its.take"),
   ("types", "window.py", "give_back(); its.down, its.spaces = 0.0, 0; return False", "return False"),
   ("turn", "window.py", "if not me.releases or not its.ready:", "if not its.ready:"),

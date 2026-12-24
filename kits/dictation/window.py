@@ -5,12 +5,13 @@ sound, so a window that was killed asks for it when it comes back.
 A terminal that tells no release of a key has ctrl+space, f5 and a click: one press starts, the next one ends."""
 import difflib, json, types
 
-HELD = 0.25  # a space bar that is down for so long is held, and no space
+HELD, SLOW, BEATS = 0.4, 0.9, 2  # a space bar is held, and no space, once it is down for so long and the terminal repeated it so often: a release that comes late, as on a busy machine, has no repeat before it. One that repeats nothing is held after the longer time
+SHORT = 1  # after a hold that was no longer the space comes back when nothing was said
 EARLY = 0.12  # the microphone opens before that is known, so the first word is whole. A space that is typed goes up sooner
 BARS = "▁▂▃▄▅▆▇█"
 LACKS = {"no key of OpenRouter": "dictation needs a key of OpenRouter", "OpenRouter refuses your key": "OpenRouter refuses your key"}  # what hear.py says, and what he reads
 kept, draft = state("dictation", takes={}, last=None), state("draft")
-its = types.SimpleNamespace(ear=None, given=None, ready=False, why="", soon=False, began=[], down=0.0, typed=1, take=None, levels=[], guess="", waits={}, asked=set(), fix=None, until=0.0, shown=False, held=False, since=0.0, late=False, over=False, spaces=0, last=0.0, needs=0.0, lacks="", wants=0.0)
+its = types.SimpleNamespace(ear=None, given=None, ready=False, why="", soon=False, began=[], down=0.0, typed=1, take=None, levels=[], guess="", waits={}, asked=set(), fix=None, until=0.0, shown=False, held=False, since=0.0, late=False, over=False, spaces=0, beats=0, last=0.0, needs=0.0, lacks="", wants=0.0)
 
 def given(key, default=None): return next((k["value"] for k in me.config["keys"] if k["key"] == key), default)
 
@@ -92,7 +93,12 @@ def keyless(why):
 def put_text(name, said, why):
   follow()
   lacks = why and keyless(why)
-  at = min(kept.takes.pop(name)["at"], len(draft.text))
+  one = kept.takes.pop(name)
+  at = min(one["at"], len(draft.text))
+  if not said and not lacks and one.get("bar"):  # he said nothing, so it was a space
+    draft.text, draft.caret, why = draft.text[:at] + " " + draft.text[at:], draft.caret + (draft.caret >= at), ""
+    for other in kept.takes.values(): other["at"] += other["at"] >= at; other["seen"] = draft.text
+    me.dirty = True
   its.waits.pop(name, None)
   if its.take == name: its.take = None
   its.guess = ""
@@ -144,11 +150,11 @@ def space(said):
     its.spaces += len(said)
     if me.releases and not its.down: its.down = me.now; loop.call_later(HELD, lambda since: its.down == since and keyless(its.why), me.now)
     return False
-  if its.down: return  # it is still down, and repeats
+  if its.down: its.beats += len(said); held(its.down); return  # it is still down, and repeats
   if its.take: return False
-  its.over, its.down, its.typed, its.spaces = bool(dialogs), me.now, len(said) + its.spaces, 0  # a window that was slow gets the first repeats with it
+  its.over, its.down, its.typed, its.spaces, its.beats = bool(dialogs), me.now, len(said) + its.spaces, 0, len(said) - 1  # a window that was slow gets the first repeats with it
   loop.call_later(0 if not draft.text.strip() else EARLY, early, me.now)
-  loop.call_later(HELD, held, me.now)
+  for far in HELD, SLOW: loop.call_later(far, held, me.now)
   return its.over
 
 def give_back():
@@ -160,10 +166,11 @@ def early(since):
 
 def held(since):
   """The bar is held: the space that it typed goes away again. A window that was slow looks for a release first."""
-  if its.down != since: return
-  if me.now - since > HELD + 0.1 and not its.late: its.late = True; loop.call_later(0.05, held, since); return
+  if its.down != since or not its.take or its.shown: return
+  beaten = its.beats >= BEATS
+  if me.now - since < (HELD if beaten else SLOW) - 0.01: return
+  if not beaten and not its.late: its.late = True; loop.call_later(0.05, held, since); return
   its.late = False
-  if not its.take: return
   start_ = draft.caret - its.typed
   if not its.over and start_ >= 0 and not draft.text[start_:draft.caret].strip(" "): draft.text, draft.caret = draft.text[:start_] + draft.text[draft.caret:], start_
   kept.takes[its.take] = {"at": draft.caret, "seen": draft.text}
@@ -179,7 +186,9 @@ def away(here):
 
 def let_go():
   its.down, its.spaces = 0.0, 0
-  if its.take and its.held: end(drop=not its.shown)
+  if its.take and its.held:
+    if its.shown and not its.over and me.now - its.since < SHORT: kept.takes[its.take]["bar"] = True
+    end(drop=not its.shown)
 
 @key("ctrl+space", "f5", over=True)
 def turn(): end() if its.take else start()
