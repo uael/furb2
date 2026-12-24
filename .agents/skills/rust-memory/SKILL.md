@@ -116,8 +116,10 @@ fn visit_str<E: Error>(self, text: &str) -> Got<'a, E> { Ok(Tree::Text(self.0.al
 ## A file as memory, and a file of a fixed shape
 
 - What many readers need whole and nobody changes, such as the saved memory of an agent, is mapped and not read: the kernel gives a page when it is touched, and copies one only when it is written. `furb_machine::files` holds such files (`Kept`), and a copy of an agent shares the file by a hard link. The map is `unsafe` and has rules of its own: `rust-unsafe`.
-- A small file that only furb reads, with a shape that never grows, is a struct with `puns`: `puns::as_bytes(&end)` writes it and `puns::from_bytes::<End>(&bytes)` reads it, with an error for a wrong length or an unknown number of an enum. Take types with a named order of bytes, as `i32le`, and `#[repr(u8)]` with a number for each case, since another build reads that file. See `End` and `How` of `furb_machine::job`.
-- What a person reads, or what gets a new field one day, is JSON or a row of SQLite. A struct over bytes has no place for a field that an older program does not know.
+- A small file that only furb reads is a struct with `puns`: `puns::as_bytes(&end)` writes it and `puns::from_bytes::<End>(&bytes)` reads it, with an error for a wrong length or an unknown number of an enum. Take types with a named order of bytes, as `i32le`, and `#[repr(u8)]` with a number for each case, since another build reads that file. See `End` and `How` of `furb_machine::job`.
+- Such a shape can grow. When each value of the old one is a valid value of the new one, as with one more case of an enum, `puns::pun_ref` reads the old bytes as the new type, with nothing moved and no check. A version that drops a case or narrows a field does not compile. Keep the place of all that both share, and the number of each case: one that gets another meaning still compiles.
+- What a person reads is JSON or a row of SQLite. So is a file that two builds read at once, as over a take-over or after a way back, or it has the number of its version in front: an older program cannot read what a newer one added.
+- Data in an arena that points to other data, or that comes from a mapped file, is what `nearest` is for: one region with an offset of 4 bytes in place of each pointer, so a copy is a memcpy, and `trim()` takes away what is dead. It needs a nightly compiler (`offset_of_enum`), and this workspace builds on stable. Weigh it once that has changed.
 
 ## Memory for each need
 
