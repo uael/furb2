@@ -16,7 +16,7 @@ CHECKS = {"holds": ("a.txt", ""), "falls": ("b.txt", 'raise SystemExit("the brid
 STANDS = """
 import subprocess, threading
 child = subprocess.Popen(["sleep", "600"], start_new_session=True)
-open("{out}/child", "w").write(str(child.pid))
+open("{out}/child", "w").write(str(child.pid)); open("{out}/self", "w").write(str(os.getpid()))
 def bridge(): threading.Event().wait()
 threading.Thread(target=bridge).start()
 """
@@ -82,8 +82,11 @@ def played(source, only=""):
       for law, act, holds in laws:
         if only not in ("", law): continue
         if not holds(*(got := act())): return law, got
-    finally:
-      if (root.parent / "child").exists() and lives(): os.kill(int((root.parent / "child").read_text()), signal.SIGKILL)
+    finally:  # a planted all.py that stops too little leaves the check itself too
+      for name, words in ("child", "sleep 600"), ("self", "stands.py"):
+        if not (root.parent / name).exists(): continue
+        pid = (root.parent / name).read_text()
+        if words in subprocess.run(["ps", "-p", pid, "-o", "command="], capture_output=True, text=True).stdout: os.kill(int(pid), signal.SIGKILL)
   return None
 
 def main():
