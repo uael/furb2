@@ -1,7 +1,7 @@
-about = "The AGENTS.md of the folders that you work in, or else their CLAUDE.md."
+about = "Gives each agent the instructions of the folders that it works in, from AGENTS.md or CLAUDE.md."
 default = true  # whether each agent runs it from its start
 
 [settings.without]
 type = "list of texts"
 default = []
-about = "Files that no agent reads since they speak to somebody else, each by its path or the end of it, such as \"CLAUDE.local.md\". An empty list for some models, as in models.\"haiku*\".kits.memory.without, gives such a file to these alone"
+about = "Instructions that no agent reads, such as those for another program, each by its path or the end of it, as \"CLAUDE.local.md\". An empty list for some models, as in models.\"haiku*\".kits.memory.without, gives these files to those models alone"

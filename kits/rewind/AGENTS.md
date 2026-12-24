@@ -16,7 +16,7 @@ A person or an agent goes back to a message, with the files as they were or not,
   since no sandbox is there to run a command. A new agent in its place (45) loses its name and what others asked of it.
 - The event is in the core, since it cuts what is played. The files, the verb and the window are the kit `rewind`, so the core stays blind
   to them. The kit is not named back (40), since that is the word of the event.
-- A person reads where he is in his own words, `Back to before “…”`, and undoes it by a press on the line of what was set aside (86). The row and the call `rewind(48)` in his text (20) are for the agent alone, which reads them in its turn.
+- A person reads where he is in his own words, `Rewound to before “…”`, and undoes it by a click on the line of what was rewound (86). The row and the call `rewind(48)` in his text (20) are for the agent alone, which reads them in its turn.
 - What a command did outside of the kept files is not taken back, so he reads how many ran since before he chooses, and again once he is back (86). A list of them (60) is long, and most only looked. To count only those that change something (45) needs a guess about each program. The number holds those of a way that he left before too, since what they did is done: the entry `back` carries their rows, as it carries the marks.
 - The entry `back` names in what still stands the call that asked for it, since that one ends only there. Who follows calls ends it at that entry, as `window/window.py` does.
 

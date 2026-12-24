@@ -35,7 +35,7 @@ CASES = {
   "spending": ("/spending", r"Spending .*today", True),
   "openrouter": ("/openrouter", r"OpenRouter +ready", True),
   "context": ("/context", "■ Engine", False), "config": ("/config", "↵ changes +delete", True), "voice": ("/voice", "kits.dictation", True), "account": ("/account", r"Accounts  \d", True),
-  "wishes": ("/wishes", "Nothing is on the list", True), "changes": ("/changes", "no repository of git", True), "rewind": ("/rewind", "Go back to before", True), "people": ("/people", "owns this machine", False),
+  "wishes": ("/wishes", "Nothing is on the list", True), "changes": ("/changes", "no repository of git", True), "rewind": ("/rewind", "Rewind to before", True), "people": ("/people", "owns this machine", False),
   "do": ("/do", r"Change the model +/model", True), "beside": ("/beside", "main is the only agent here", False), "help": ("/help", "• /write", False), "discussions": ("/discussions", "No discussion is open", True), "image": ("/image gone.png", r"image-1\.png", False), "sign_in": ("/sign_in", r"Accounts  \d", True), "quit": ("/quit", None, False),
 }
 HAND = {"stop": "furb refused it", "changes": "Nobody looked at the changes here yet"}  # what goes on as an act of this person needs his key: an agent has stop(name) for its own work, and people no program that ends theirs

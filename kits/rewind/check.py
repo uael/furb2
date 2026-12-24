@@ -55,7 +55,7 @@ def follows(texts, Walk):
   want = [("keep", "", ""), ("differ", "t2 t3", ""), ("differ", "t4 t1", ""), ("drop", "/top", "made\0"), ("put", "t1", "a\0"), ("keep", "", "")]
   if done != want: return f"git is asked for {done}"
   told = " ".join(text for name, text in w.furb.history if name == "back")
-  if not all(one in told for one in ("that way fails", "a, made", "at rest: own", "as they are: huge", "3 commands ran since, and what they did elsewhere stays.")): return f"the agent reads {told}"
+  if not all(one in told for one in ("that way fails", "a, made", "at rest: own", "as they are: huge", "3 commands ran since. What they changed elsewhere stays.")): return f"the agent reads {told}"
   if len(w.furb.me.rewind["ran"]) != 3: return "it went back, and the commands that ran are counted no more"
 
 def copies(texts, Walk):
@@ -106,10 +106,10 @@ def speaks(texts, Walk):
   w.kernel.step = heard
   w.say(""); w.open.clear()
   w.step("back", 1, "script", [], {"to": 1, "undo": 9, "note": "", "files": False, "marks": [], "who": "@someone", "said": "make it blue", "about": "", "by": "room"})
-  if said != ["Back to before “make it blue”. The files stay as they are."]: return f"he reads {said}"
+  if said != ["Rewound to before “make it blue”. The files stay as they are."]: return f"he reads {said}"
   if w.furb.me.rewind["undo"] != 9: return "nobody knows what brings it back"
   w.open.clear(); w.step("back", 9, "script", [], {"to": 9, "undo": 12, "note": "", "files": False, "marks": [], "who": "@someone", "said": "", "again": True, "about": "", "by": "room"})
-  if said[1:] != ["What was set aside is back. The files stay as they are."]: return f"after he brought it back he reads {said[1:]}"
+  if said[1:] != ["Restored what was rewound. The files stay as they are."]: return f"after he brought it back he reads {said[1:]}"
   if "rewind(9) undoes it" not in " ".join(text for name, text in w.furb.history + w.furb.inbox if name == "back"): return "the agent does not read how it is undone"
 
 SCENES = {"a person reads what he went back to": speaks, "the files go back too": follows, "a copy begins at a moment": copies, "a repository is slow to read": slow, "a command of a kit runs beside": beside}
@@ -121,26 +121,26 @@ def rewinds(w):
   w.until("to main +script")
   w.type("Write two\r"); w.until("wrote it"); w.rest(1)
   assert file.read_text() == "two\n"
-  w.type("\x1b"); w.until("esc again takes a message back"); w.type("\x1b")
-  w.until("Go back to before[^│]*(.|\n)*Write two"); w.type("\r")
-  w.until("Take back, from Write two"); w.until("1 command ran since, and what it did elsewhere"); w.shown("asked"); w.type("\r")
-  w.until("message set aside"); w.until("┃ Write two")
-  w.until("Back to before “Write two”"); w.until("1 command ran since"); w.rest(0.5)
+  w.type("\x1b"); w.until("esc again to rewind"); w.type("\x1b")
+  w.until("Rewind to before[^│]*(.|\n)*Write two"); w.type("\r")
+  w.until("Rewind to before “Write two”"); w.until("1 command ran since. What it changed elsewhere"); w.shown("asked"); w.type("\r")
+  w.until("1 message rewound"); w.until("┃ Write two")
+  w.until("Rewound to before “Write two”"); w.until("1 command ran since"); w.rest(0.5)
   assert file.read_text() == "one\n" and "wrote it" not in w.text() and "echo two" not in w.text(), w.text()
   w.shown("back")
-  at = next(n for n, line in enumerate(w.text().split("\n")) if "set aside" in line)
+  at = next(n for n, line in enumerate(w.text().split("\n")) if "message rewound" in line)
   w.type(f"\x1b[<0;10;{at + 1}M\x1b[<0;10;{at + 1}m"); w.until("wrote it")
   w.shown("open")
-  at, line = next((n, line) for n, line in enumerate(w.text().split("\n")) if "bring it back" in line)
-  x = line.index("bring it back") + 3
+  at, line = next((n, line) for n, line in enumerate(w.text().split("\n")) if "restore" in line)
+  x = line.index("restore") + 3
   w.type(f"\x1b[<0;{x};{at + 1}M\x1b[<0;{x};{at + 1}m")
   end = time.monotonic() + 10
   while file.read_text() != "two\n":
     assert time.monotonic() < end, w.text()
     w.rest(0.2)
   w.until("wrote it"); w.rest(0.5)
-  w.until("esc esc take back")  # nothing runs any more
-  w.until("What was set aside is back"); assert "0 messages" not in w.text()
+  w.until("esc esc rewind")  # nothing runs any more
+  w.until("Restored what was rewound"); assert "0 messages" not in w.text()
   assert w.text().count("Write two") == 1, w.text()  # it stands in the page again, and no more in the input
   w.shown("undone")
 

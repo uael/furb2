@@ -1,7 +1,7 @@
-about = "Texts, some with code, that you read when a task needs them."
+about = "Offers your skills to each agent, which loads one when a task needs it."
 default = true  # whether each agent runs it from its start
 
 [settings.without]
 type = "list of texts"
 default = []
-about = "Skills that no agent is offered, each by its name, where * fits any part of it, such as \"old-*\" for those of a program that you left. A project can say so for itself"
+about = "Skills that no agent is offered, each by its name. * stands for any part of a name, as in \"old-*\". A project can have its own list"

@@ -1054,7 +1054,7 @@ def unsaid(s):
   law(end(one)[0] == 1, "a command that is stopped ends well")
   one = cli("say", "/run await asyncio.sleep(62)")
   got = end(cli("say", f"/rewind {begun('command', 'sleep(62)')}"))
-  law(got[0] == 0 and "Back to before" in got[1], "going back gives", got)
+  law(got[0] == 0 and "Rewound to before" in got[1], "going back gives", got)
   got = end(one)
   law(got[0] == 1 and "went back" in got[2], "a command that the agent left gives", got)
   (s.folder / "h/kits/scripted/words").write_text("await asyncio.sleep(64)")

@@ -1,2 +1,2 @@
-about = "Go back to any moment of an agent, with the files as they stood, or begin a copy there."
+about = "Rewinds an agent to before a message, with the files as they were, or starts a copy from there."
 default = true  # whether each agent runs it from its start

@@ -1,7 +1,7 @@
 """compact: when your past grows too long, you choose what stays of it."""
 
 def compact(keep=""):
-  """Ask yourself what must stay, then let go of the rest. keep says in words what must. It also starts by itself near your limit, or before the cache ends at rest."""
+  """Compact your context: you choose what stays, and the rest goes. keep says in words what must. It also starts by itself near your limit, or before the cache ends at rest."""
   return _once(keep)
 
 def filled():

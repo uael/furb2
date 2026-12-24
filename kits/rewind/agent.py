@@ -122,7 +122,7 @@ async def _restore(to, undo):
     listed = lambda how: "".join(path + "\0" for path, one in mine.items() if (one == "D") == how)
     if gone := listed(True): await _shell(_DROP, me.cwd, top, stdin=gone, before_reply=True)
     if there := listed(False): await _shell(_PUT, top, was[0], stdin=there, before_reply=True)
-    if mine: told.append(f"In {top} these are as they were: {_few(mine)}.")
+    if mine: told.append(f"Files restored in {top}: {_few(mine)}.")
     if left := [path for path in change if path in others]: told.append(f"These stay as they are, since they also changed while you were at rest: {_few(left)}.")
     if was[1] != now[1]: told.append(f"Commits stay in git: HEAD was {was[1][:10] or 'none'} then and is {now[1][:10] or 'none'}.")
   b["dirty"] = True
@@ -134,7 +134,7 @@ def _since(row, ran=None):
   """How many commands of this agent ran since a row, those that it went back from too: what they did is done."""
   return sum(one >= row for one in (me.rewind.get("ran", []) if ran is None else ran))
 
-def _stays(n): return f"{n} command{'s' * (n != 1)} ran since, and what {'they' if n != 1 else 'it'} did elsewhere stays.\n" if n else ""
+def _stays(n): return f"{n} command{'s' * (n != 1)} ran since. What {'they' if n != 1 else 'it'} changed elsewhere stays.\n" if n else ""
 
 def _few(paths): return ", ".join([*paths][:12]) + f" and {len(paths) - 12} more" * (len(paths) > 12)
 
@@ -155,7 +155,7 @@ async def _go(to, note, files, past, copy):  # talk is a verb of the engine
 def _place(to, given):
   """Where the agent stands again, in words of a person."""
   said = given.get("said")
-  return "What was set aside is back" if given.get("again") else f"Back to before {'“' + said[:60] + '…' * (len(said) > 60) + '”' if said else f'row {to}'}"
+  return "Restored what was rewound" if given.get("again") else f"Rewound to before {'“' + said[:60] + '…' * (len(said) > 60) + '”' if said else f'row {to}'}"
 
 @on("back")
 async def _came(to, given):

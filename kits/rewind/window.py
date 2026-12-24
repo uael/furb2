@@ -1,4 +1,4 @@
-"""rewind in the window: /rewind, or esc twice while nothing runs, takes a message back, with the files as they stood. What was left folds into one line."""
+"""rewind in the window: /rewind, or esc twice while nothing runs, goes back to before a message, with the files as they were. What was left folds into one line."""
 draft, held = state("draft", text="", caret=0), state("aside")
 moments, backs, firsts = {}, {}, {}  # what people said, by agent and row, each going back of an agent, and the first item of what was left
 pressed = types.SimpleNamespace(at=0.0, put=None)  # when esc was pressed, and the message that went back into the input
@@ -40,7 +40,7 @@ def folded(below, i):
   if gone not in firsts: firsts[gone] = next(one.key for one in items if aside(one) == gone)
   said = sum(1 for m, r in moments if m == agent and lo <= r <= hi)
   if firsts[gone] == i.key and said:  # else he went back from a note of going back alone, as when he brings his message back
-    line = row(text((f"{many(said, 'message')} set aside", "dim"), lead=("▾ " if held.get(name) else "▸ ", "faint"), on=f"undone {name}"), text(("   bring it back" if said == 1 else "   bring them back", "faint"), on=f"undo {agent} {undo}"))
+    line = row(text((f"{many(said, 'message')} rewound", "dim"), lead=("▾ " if held.get(name) else "▸ ", "faint"), on=f"undone {name}"), text(("   restore", "faint"), on=f"undo {agent} {undo}"))
     return column("", line, below if held.get(name) else None)
   if held.get(name) and said: return below
   me.laid[i.key] = 0
@@ -73,24 +73,24 @@ def since(agent, row):
   """How many commands of an agent ran since a row, those that it went back from too: what they did is done."""
   return sum(a.kind == "bash" and bool(a.by) and a.agent == agent and int(re.search(r"\d+$", a.name)[0]) > row for a in calls.values())
 
-OLDER = "… look further back"
-HOW = {"the talk and the files": "", "the talk alone": " files=no", "the files alone": " talk=no", "nothing: begin a copy there": " copy="}
+OLDER = "… older messages"
+HOW = {"messages and files": "", "only the messages": " files=no", "only the files": " talk=no", "nothing, start a copy from there": " copy="}
 
 @command
 async def rewind(line=""):
-  """Take a message back: the talk, the files or both are as they were before it. esc esc does the same."""
+  """Rewind to before a message: the messages, the files or both. esc esc does the same."""
   if line: send(command=f"/rewind {line}", to="main"); return
   while True:
     those = [Moment(*at, *said) for at, said in sorted(moments.items(), key=lambda m: -m[1][0]) if not any(lo <= at[1] <= hi for lo, hi, _ in left(at[0]))]
     older = [OLDER] if behind() else []
-    if not those + older: return notice("nothing was said yet", "warn")
-    one = await choose("Go back to before", those + older)
+    if not those + older: return notice("there is no message to rewind to yet", "warn")
+    one = await choose("Rewind to before", those + older)
     if one is None: return
     if one != OLDER: break
     more()
     while me.asking and me.linked: await asyncio.sleep(0.1)
   ran = since(one.agent, one.row)
-  how = await choose(f"Take back, from {short(one.text, 40)}" + (f". {many(ran, 'command')} ran since, and what {'it' if ran == 1 else 'they'} did elsewhere stays" if ran else ""), [*HOW])
+  how = await choose(f"Rewind to before “{short(one.text, 40)}”" + (f". {many(ran, 'command')} ran since. What {'it' if ran == 1 else 'they'} changed elsewhere stays" if ran else ""), [*HOW])
   if how is None: return
   words, to = HOW[how], ""
   if words == " copy=":
@@ -106,14 +106,14 @@ async def rewind(line=""):
 def hint(below):
   if pressed.at <= me.now or draft.text: return below
   again(pressed.at - me.now)
-  return text(("esc again takes a message back", "warn"), lead="  ")
+  return text(("esc again to rewind", "warn"), lead="  ")
 
 def rests():
   """Whether esc twice takes a message back here: else it stops what runs, or leaves a view."""
   return not (draft.text or dialogs or view.agent != "main" or any(a.by for a in running() if a.kind != "ask"))
 
 @wrap("offers")
-def _(those): return [*those[:-1], ("esc esc", "take back", "esc"), *those[-1:]] if rests() and any(agent == "main" and mine for (agent, _), (*_, mine) in moments.items()) else those
+def _(those): return [*those[:-1], ("esc esc", "rewind", "esc"), *those[-1:]] if rests() and any(agent == "main" and mine for (agent, _), (*_, mine) in moments.items()) else those
 
 @key("esc")
 def twice():

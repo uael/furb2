@@ -1,2 +1,2 @@
-about = "Change furb itself, or a kit, after a trial on what really happened."
+about = "Lets an agent change furb or a kit, after a test on the log of real work."
 default = false  # whether each agent runs it from its start
