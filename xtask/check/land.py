@@ -59,7 +59,7 @@ def tree(path):
     must("git", "worktree", "add", "-q", "--detach", path, "main", at=ROOT)
     parts.cloned(ROOT / "target", path / "target")
   ran("git", "merge", "--abort", at=path)
-  must("git", "checkout", "-q", "--detach", "main", at=path)
+  must("git", "checkout", "-q", "-f", "--detach", "main", at=path)  # a build can have written a file here, such as a lock that nobody landed
 
 def taken(title, paths, draft=""):
   """A commit on main of now that holds these paths as they stand in the main folder and the files of a draft, and nothing else. It touches no file and no index there."""
@@ -140,7 +140,8 @@ def land(branches, own="", draft=""):
   if more := joins("main", must("git", "rev-parse", "HEAD")): sys.exit(f"nothing moved: SLOW and LONG of xtask/check/all.py only get shorter, and this gives more time to {', '.join(more)}. A check has 30 s: make it do less, wait for nothing, or play its cases side by side")
   said = must("git", "log", "--format=%B", "main..HEAD")
   if gone := [f"{name} ({old} {must('git', 'log', '-1', '--format=%s', old)})" for name, old in takes_back("main", must("git", "rev-parse", "HEAD")) if old not in said]: sys.exit(f"nothing moved: this takes out all that a commit of the last day brought into a file, and puts back what stood there before it, as a file does that was written over an older text: {', '.join(gone)}. See `git diff main -- FILE` and bring its lines in again. When you mean to take it back, name that commit in your title")
-  code, out = ran("cargo", "build", "-q", "-j", "8", "--workspace", "--release")
+  code, out = ran("cargo", "build", "-q", "--locked", "-j", "8", "--workspace", "--release")
+  if code and "--locked" in out: sys.exit("nothing moved: Cargo.lock is not as cargo writes it for these crates. `cargo check` writes it: land it with them")
   if code: sys.exit(f"nothing moved: it does not build\n{out.strip()[-6000:]}")
   if draft: laid(mine, puts=True)
   if mine: must("git", "reset", "-q", must("git", "rev-parse", "HEAD"), "--", *mine, at=ROOT)  # the files stand there already, and what came into them since stays open

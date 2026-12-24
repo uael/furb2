@@ -31,6 +31,7 @@ exec /bin/rm "$@"
 """
 CARGO = """#!/bin/sh
 mkdir -p target/release
+echo written by a build > Cargo.lock
 case "$*" in *--release*) how=fast ;; *) how=slow ;; esac
 printf '#!/bin/sh\\n# %s '$how'\\n[ "$1" = serve ] && sleep 300\\n[ "$1" = fits ] || exit 0\\ncode=0\\n[ -e "$FURB_HOME/stuck" ] && { echo "[\\\\"old\\\\", \\\\"stuck\\\\"]"; code=3; }\\ngrep -q unfit "$FURB_ROOT/crates/furb-agent/text/engine.py" && { echo "[\\\\"bench\\\\", \\\\"planted unfit\\\\"]"; code=3; }\\ngrep -q untried "$FURB_ROOT/crates/furb-agent/text/engine.py" && { echo planted untried; code=1; }\\nexit $code\\n' ${SAME:-$(git rev-parse HEAD)} > target/release/new
 chmod +x target/release/new; mv target/release/new target/release/furb
@@ -51,7 +52,8 @@ def laid(box, plant):
   for name, text in ("cargo", CARGO), ("rm", RM): (box / "bin" / name).write_text(text); (box / "bin" / name).chmod(0o755)
   small(main)
   (main / "xtask/check/lives.py").write_text(LIVES); (main / "xtask/check/judged.py").write_text(JUDGED)
-  git("add", "xtask/check", at=main)
+  (main / "Cargo.lock").write_text("one\n")
+  git("add", "xtask/check", "Cargo.lock", at=main)
   git("-c", "core.hooksPath=/dev/null", "commit", "-qam", "test: The landing of this tree", at=main)
   git("clone", "-q", "--bare", "--shared", main, box / "origin", at=TMP)
   git("remote", "add", "origin", box / "origin", at=main)
@@ -154,6 +156,9 @@ def refuses(box, main, work, landing):
   code, said = landing("repair", "# whole\n")
   if code or (main / "target/ready").resolve() == good: return f"the repair ended with {code} and did not get the name: {said}"
   good = (main / "target/ready").resolve()
+  code, said = landing("lock", "two\n", "Cargo.lock")
+  if code or (main / "target/ready").resolve() == good: return f"a file that the build before wrote holds a landing of it back: {said}"
+  good = (main / "target/ready").resolve()
   code, said = landing("unfit", "# unfit\n")
   if (main / "target/ready").resolve() != good: return "one that a living agent refuses has the name"
   if code != 1 or "planted unfit" not in said: return f"one that a living agent refuses ended with {code}, or does not say so: {said}"
@@ -182,6 +187,7 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
   ("a build that does not live is given to all", 'and life.returncode else ""', 'and life.returncode < 0 else ""', "one that does not live", refuses),
   ("a window that is too slow is given to all", "judge.returncode == 3 and", "judge.returncode == 9 and", "one whose window is too slow has", refuses),
   ("a judge that cannot run holds a landing back", "judge.returncode == 3 and", "judge.returncode and", "one whose judge cannot run", refuses),
+  ("what a build wrote stays in the tree of the landings", '"-q", "-f", "--detach", "main"', '"-q", "--detach", "main"', "holds a landing of it back", refuses),
   ("a text that a living agent refuses is given to all", "if new := {who", "if new := {} and {who", "one that a living agent refuses has", refuses),
   ("an agent that was stuck before holds all back", "if who not in old}", "}", "stuck before stops a landing", refuses),
   ("what people use is a slow program", '"--workspace", "--release"', '"--workspace"', "that is not optimized", turns),
@@ -200,7 +206,7 @@ def main():
   finally: shutil.rmtree(base, ignore_errors=True)
   text, seen = (ROOT / "xtask/check/land.py").read_text(), said[len(parts):]
   faults = [f"FAULT {one}" for one in said[:len(parts)] if one] + [f"FAULT not seen: {name}: {saw}" for (name, old, _, law, _), saw in zip(PLANTS, seen) if law not in (saw or "") or text.count(old) != 1]
-  print(*faults, *(f"seen: {name}: {saw}"[:200] for (name, *_), saw in zip(PLANTS, seen) if saw), f"19 landings, fifteen with a reader beside them, {len(PLANTS)} planted faults: {len(faults)} faults", sep="\n")
+  print(*faults, *(f"seen: {name}: {saw}"[:200] for (name, *_), saw in zip(PLANTS, seen) if saw), f"20 landings, sixteen with a reader beside them, {len(PLANTS)} planted faults: {len(faults)} faults", sep="\n")
   return bool(faults)
 
 if __name__ == "__main__": sys.exit(main())
