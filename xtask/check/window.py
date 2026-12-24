@@ -13,7 +13,7 @@ Each scenario starts the real `furb` in a folder of its own, with a script in pl
 # when = "after"
 # builds = true
 # ///
-import base64, concurrent.futures, fcntl, getpass, glob, json, os, pathlib, pty, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, time, traceback
+import base64, concurrent.futures, contextlib, fcntl, getpass, glob, json, os, pathlib, pty, re, select, shutil, signal, sqlite3, struct, subprocess, sys, tempfile, termios, time, traceback
 import pyte
 import motion
 
@@ -197,10 +197,12 @@ class Window:
     shutil.rmtree(self.base, ignore_errors=True)
   def said(self, word=4):
     """What people said, or who did, as the log holds it."""
-    got = subprocess.run(["sqlite3", "-readonly", str(self.session() / "main/log"), "select said from entry where kind = 'message' order by row"], capture_output=True, text=True).stdout
-    return [json.loads(line)[word] for line in got.splitlines()]
+    return [json.loads(line)[word] for line in self.rows("select said from entry where kind = 'message' order by row")]
   def rows(self, ask, agent="main"):
-    return subprocess.run(["sqlite3", "-readonly", str(self.session() / agent / "log"), ask], capture_output=True, text=True).stdout.splitlines()
+    """Each row of the log of an agent as one text, its fields with | between them, or none while it has no such table yet. No system has to bring a program for it."""
+    try:
+      with contextlib.closing(sqlite3.connect(f"file:{self.session() / agent / 'log'}?mode=ro", uri=True)) as log: return ["|".join("" if one is None else str(one) for one in row) for row in log.execute(ask)]
+    except sqlite3.Error: return []
 
 class Link:
   """What stands between two machines, in place of ssh: it finds the key of a person in the file of keys and runs what stands before it, with
@@ -1257,7 +1259,7 @@ def without_kits(names):
   for part in "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets", "kits": shutil.copytree(ROOT / part, base / part, symlinks=True, ignore=shutil.ignore_patterns("__pycache__"))
   code, place = (base / "crates/furb-window/widgets/window.py").read_text(), "def load(name, code, at=None):\n"
   assert code.count(place) == 1, "the place of the control is gone"
-  (base / "crates/furb-window/widgets/window.py").write_text(code.replace(place, place + '  if name == "mine": return\n'))
+  (base / "crates/furb-window/widgets/window.py").write_text(code.replace(place, place + f"  if name not in {sorted(kit.name for kit in (ROOT / 'kits').iterdir())}: return\n"))  # by what furb brings: a scene named its kit anew, and the fault that is planted here went unseen
   each = {name: subprocess.run([sys.executable, "-B", __file__, name], env={**os.environ, "FURB_ROOT": str(base)}, capture_output=True, text=True) for name in names}
   shutil.rmtree(base, ignore_errors=True)
   held = [name for name, got in each.items() if f"{name}: FAULT" not in got.stdout]

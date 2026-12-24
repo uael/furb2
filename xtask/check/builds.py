@@ -135,7 +135,7 @@ def history(s, wrong, plant=""):
   if said[3] is not None or said[2][0] != 0: return wrong.append(f"the command was cut: {json.dumps(said):.300}")
   s.until("three kernels, engines and kits in the open agent", 60, lambda: s.rows(TOOK) == [(6, 3)])
   print(f"three builds took over, and the door was shut for {s.shut * 1000:.0f} ms at most")
-  answers = s.until("answered", 60, lambda: s.rows("select said from entry where kind = 'answer' and cause > 0"))
+  answers = s.until("answered", 60, lambda: s.rows("select said from entry where kind = 'answer' and cause > 0 and json_extract(said, '$[1]') <> 'setup'"))
   if [json.loads(said)[3] for said, in answers] != ["42"]: wrong.append(f"the answer is {answers}")
   if s.slow() != [f"s{i}" for i in range(1, len(s.slow()) + 1)]: wrong.append(f"the command wrote {s.slow()}")
   s.until("end of each call", 30, lambda: s.rows("select 1 where not exists (select 1 from call)"))
@@ -298,7 +298,7 @@ def reaped(s, wrong):
   s.until("100 commands at work", 120, lambda: begun.exists() and begun.read_text().count("\n") == 100)
   s.runs(s.put())
   for pid in begun.read_text().split(): os.kill(int(pid), 9)
-  s.until("end of each", 120, lambda: s.rows("select 1 from entry where kind = 'answer' and cause > 0"))
+  s.until("end of each", 120, lambda: s.rows("select 1 from entry where kind = 'answer' and cause > 0 and json_extract(said, '$[1]') <> 'setup'"))
   try: s.until("end of each dead child", 20, lambda: not dead())
   except TimeoutError: wrong.append(f"{len(dead())} dead children stay after 100 commands and one take-over")
 
