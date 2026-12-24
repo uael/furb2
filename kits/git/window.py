@@ -88,8 +88,9 @@ def in_lines(said, lang):
 
 @functools.lru_cache(400)
 def changed(said, mate):
-  """The places of the signs that the other text has not, or None when the two have little in common."""
-  mine, other = (re.findall(r"\w+|\s+|[^\w\s]", x[:400]) for x in (said, mate))
+  """The places of the signs that the other text has not, or None when the two have little in common, or hold so many words that a page of such lines would take all that a frame may compute."""
+  mine, other = (re.findall(r"\w+|\s+|[^\w\s]", x) for x in (said, mate))
+  if len(mine) * len(other) > 40000: return None  # as words_changed() of the window
   one, at, found = difflib.SequenceMatcher(None, mine, other, False), 0, set()
   if one.ratio() < 0.5: return None
   for op, a, b, _, _ in one.get_opcodes():
