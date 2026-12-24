@@ -1,0 +1,24 @@
+goal = "He opens an agent that began as a copy: the talk of its source, a mark, then its own work, each once."
+model = '''
+
+said = [text for who, text in history if who[0] == "@"][-1]
+if me.name != "main": answer("copy " + "answers")
+elif "fork" in said:
+  me.child = await start_agent("x") if False else await fork("twin")
+  say("Twin said: " + await ask(str, "own work", me.child))
+else: say("Heard " + said.upper() + ".")
+'''
+steps = [
+  "size=160x40",
+  "keys=walrus<enter>",
+  "until=Heard WALRUS",
+  "keys=fork now<enter>",
+  "until=Twin said: copy answers",
+  "wait=1",
+  "keys=@twin<enter>",
+  "until=← twin",
+  "wait=2",
+  "panel=twin",
+  "until=Heard WALRUS",
+  "until=own work",
+]
