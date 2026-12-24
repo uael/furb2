@@ -110,7 +110,7 @@ import SwiftUI
   /// One line more: what he can do now, or what goes on.
   var more: String {
     let kept = Int(Double(line.queue.count { $0.kind != .event } * Sound.frame) / Sound.hears)
-    let wait = kept > 1 ? " \(kept) s of it wait on this phone." : ""
+    let wait = kept > 1 ? " \(kept) s of it wait on this phone.\(line.full ? " It cannot store them, so leave the app open." : "")" : ""
     return switch state {
     case .paused: paused
     case .lost: "Keep talking. I record it, and send it when \(line.network ? "it answers" : "the connection is back").\(wait)"

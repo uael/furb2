@@ -221,7 +221,7 @@ function paint() {
   $("end").classList.toggle("away", !now);
   $("link").className = line.on ? "on" : now?.ready && line.lost ? "gone" : "";
   $("link").textContent = line.on ? (line.down ? "furb is away" : "Connected") : now?.ready ? (line.lost ? "Trying again" : "Connecting") : "Not connected";
-  const wait = kept > 1 ? ` ${kept} s wait on this phone.` : "";
+  const wait = kept > 1 ? ` ${kept} s wait on this phone.${line.full ? " It cannot store them, so leave this page open." : ""}` : "";
   $("life").textContent = now?.paused ? now.paused
     : state === "speaking" ? "Speak, or tap to stop it"
     : state === "hearing" ? "Tap when you are done, or just stop"
@@ -289,10 +289,18 @@ async function keep() {
   if (!fresh.length && !done.length) return;
   gone = [];
   fresh.forEach(one => { one.kept = true; });
-  await stored("line", "readwrite", store => {
-    fresh.forEach(({ number, kind, bytes }) => store.put({ kind, bytes }, number));
-    done.forEach(number => store.delete(number));
-  });
+  try {
+    await stored("line", "readwrite", store => {
+      fresh.forEach(({ number, kind, bytes }) => store.put({ kind, bytes }, number));
+      done.forEach(number => store.delete(number));
+    });
+    line.full = false;
+  } catch (no) {  // the memory alone has it, so the next look tries again
+    console.warn("what he said is not on the disk:", no);
+    fresh.forEach(one => { one.kept = false; });
+    gone.push(...done);
+    line.full = true;
+  }
 }
 setInterval(keep, 1000);
 addEventListener("pagehide", keep);
@@ -455,6 +463,7 @@ async function start() {
   now.seen = Date.now();
   cue(now, "listen");
   hang();
+  line.epoch = "";  // of what sounded in a call before nothing is here, so the server reads the rest anew
   dial();
   paint();
 }

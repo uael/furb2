@@ -22,6 +22,8 @@ nonisolated struct Event: Decodable, Sendable {
   private(set) var renews = false
   private(set) var queue: [Packet] = []
   private(set) var network = true
+  /// Whether the phone has no room for what he said, so it stands in the memory alone and is tried again.
+  private(set) var full = false
   /// When the connection went, for as long as it is gone.
   private(set) var since: Date?
 
@@ -32,7 +34,8 @@ nonisolated struct Event: Decodable, Sendable {
   @ObservationIgnored var left: () -> Double? = { nil }
   @ObservationIgnored var voice = "Marie"
   /// Whether a call wants the line. With none it stands only while something waits to be sent.
-  @ObservationIgnored var calls = false
+  /// Of what sounded in a call before nothing is here, so a call that begins asks for the rest anew.
+  @ObservationIgnored var calls = false { didSet { if calls { epoch = "" } } }
 
   @ObservationIgnored private var task: URLSessionWebSocketTask?
   @ObservationIgnored private var seen = Date.now
@@ -215,13 +218,18 @@ nonisolated struct Event: Decodable, Sendable {
     do {
       if let file = try? FileHandle(forWritingTo: Self.journal) {
         defer { try? file.close() }
-        try file.seekToEnd()
-        try file.write(contentsOf: out)
+        let end = try file.seekToEnd()
+        // A part of an entry would hide all that comes behind it.
+        do { try file.write(contentsOf: out) } catch { try? file.truncate(atOffset: end); throw error }
       } else {
-        try out.write(to: Self.journal)
+        try out.write(to: Self.journal, options: .atomic)
       }
       for at in fresh { queue[at].kept = true }
-    } catch { print("what he said is not on the disk: \(error)") }
+      full = false
+    } catch {
+      full = true
+      print("what he said is not on the disk: \(error)")
+    }
   }
 
   /// What an earlier run could not send. A half entry at the end is one that a kill cut.

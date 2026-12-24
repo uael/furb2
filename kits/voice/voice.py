@@ -11,7 +11,7 @@ agent as one message about "voice". Another model reads aloud what that agent sa
 Nothing waits on a connection. The phone and this server number what they send, keep it until the other side has it, and go on from there. What he
 said stands in .voice/kept.db of the session from before the phone forgets it until the log of the session holds it, and what the agent said is
 read from that log. So a kill of any part loses no word and says none twice."""
-import asyncio, base64, contextlib, io, json, os, pathlib, re, secrets, shutil, sqlite3, struct, subprocess, sys, time, unicodedata, wave
+import asyncio, base64, contextlib, difflib, io, json, os, pathlib, re, secrets, shutil, sqlite3, struct, subprocess, sys, time, unicodedata, wave
 from array import array
 from collections import deque
 from dataclasses import dataclass
@@ -66,6 +66,10 @@ def plain(text):
   """The words of a text alone, to compare what was heard with what was said."""
   bare = unicodedata.normalize("NFD", text.lower())
   return re.findall(r"[a-z0-9]+", "".join(one for one in bare if not unicodedata.combining(one)))
+
+
+def words(text):
+  return [one for one in plain(text) if one not in NOISES]
 
 
 def spoken(text):
@@ -168,6 +172,10 @@ class Phone:
     """Drop the sound that did not leave. The page drops what is on its way."""
     self.out = deque(one for one in self.out if one[1] == EVENT or one[0] <= self.sent)
 
+  def anew(self):
+    """A page that has nothing of what sounded comes: what it gets of an answer is told anew."""
+    self.out = deque(one for one in self.out if one[1] == EVENT and not one[3])
+
   def has(self, number):
     while self.out and self.out[0][0] <= number:
       if told := self.out.popleft()[3]:
@@ -229,7 +237,7 @@ class Piece:
   pcm: bytes
   upto: int  # the last sound of the store that holds a part of it
   about: dict  # its length and its levels
-  echo: set  # the words that sounded as he began
+  echo: list  # the words that sounded as he began, of an answer that asked nothing
   amid: bool  # whether he began in the middle of an answer that asked nothing
   text: str | None = None
 
@@ -401,7 +409,7 @@ class Talk:
     self.ears, self.fed, self.fed_at, self.behind, self.ended, self.began, self.amid = Ears(), 0, 0, False, 0, set(), False
     self.queue, self.mouth, self.owed, self.missed = deque(), None, {}, []  # owed is what he did not hear yet, by its entry
     self.stopped, self.calm = "", 0  # the rest of what he spoke over, and until when a phone that is just there again may still bring his words
-    self.aloud, self.until, self.due = set(), 0, 0  # the words that sound now and until when, and when the next sound of work may come
+    self.aloud, self.until, self.due = [], 0, 0  # the words that sound now and until when, and when the next sound of work may come
     self.first, self.aside = 0, set()  # when what sounds now began, and what came of something else than his last words
     self.sounds, self.sung, self.broke = None, 0, 0  # the entry that sounds now, its seconds that left, and when he last began to speak
     self.who = None  # the model of who.py, once it is there
@@ -461,8 +469,9 @@ class Talk:
       if found is True:
         self.broke = time.monotonic()
         self.after = self.broke - self.ended if self.ended else 0
-        self.began = self.aloud if not self.behind and time.monotonic() < self.until + 2 else set()
-        self.amid = bool(self.began) and self.first + 1 < self.broke < self.until - 1 and "?" not in self.owed.get(self.sounds, "?")
+        asks = "?" in self.owed.get(self.sounds, "?")
+        self.began = self.aloud if not self.behind and not asks and self.broke < self.until else []
+        self.amid = bool(self.began) and self.first + 1 < self.broke < self.until - 1
         if not self.behind:
           self.phone.tell(is_="hears")  # the voice only pauses: a noise lets it go on from there, and words of his end it
       else:
@@ -493,7 +502,7 @@ class Talk:
       text, other = await asyncio.gather(self.speech.words(piece, [*self.talk, *[["person", one.text] for one in self.pieces if one.text]]), self.whose(piece))
       with open(self.kept / "heard.jsonl", "a") as file:  # read it first when he was heard wrong
         file.write(json.dumps({"at": time.time(), "said": text, **piece.about, "took": round(time.monotonic() - began, 2), "aloud": bool(piece.echo)}, ensure_ascii=False) + "\n")
-      noise = self.noise(text, piece)
+      noise, other = self.noise(text, piece), other or self.echoes(text, piece)
       if noise or other:
         self.pieces.remove(piece)
         if not noise:
@@ -511,14 +520,17 @@ class Talk:
       self.wake.set()
 
   def noise(self, text, piece):
-    """A sound with no word, a nod in the middle of an answer, or the voice itself, which the microphone of the phone can hear."""
-    said, sounds = [one for one in plain(text) if one not in NOISES], piece.echo
-    if piece.amid and len(self.pieces) == 1 and NODS.issuperset(said):
-      return True
-    # One or two words of an answer can be his answer to it, as "oui".
-    echo = len(said) > 2 and sum(one in sounds for one in said) / len(said) > 0.7
-    # The page says its own sentences with no word to this server.
-    return not said or echo or len(said) > 1 and any(" ".join(said) in " ".join(plain(one)) for one in PHRASES.values())
+    """A sound with no word, or a nod in the middle of an answer."""
+    said = words(text)
+    return not said or piece.amid and len(self.pieces) == 1 and NODS.issuperset(said)
+
+  def echoes(self, text, piece):
+    """Whether it is the voice itself, which a microphone hears where nothing takes it out: most of it is one run of what sounded as he began. One or
+    two words can be his answer, as "oui", and words that he takes from an answer stand in another order. The page says its own sentences with no
+    word to this server."""
+    said = words(text)
+    run = difflib.SequenceMatcher(None, said, piece.echo, autojunk=False).find_longest_match(0, len(said), 0, len(piece.echo)).size
+    return run > 2 and run > 0.7 * len(said) or said in map(words, PHRASES.values())
 
   def send(self):
     """Give the agent what he said, as one message, with what he did not hear since he spoke on."""
@@ -560,6 +572,21 @@ class Talk:
       self.ready.set()
     self.heard(())
 
+  def anew(self):
+    """A call begins on a page that has nothing of what sounded, as after an end of the call in the middle of an answer: what he did not hear is read again, and
+    of the answer that broke off the rest."""
+    begun, left = self.store["left"] or (0, 0)
+    if self.mouth:
+      self.mouth.cancel()
+    if begun == self.sounds in self.owed:
+      self.owed[begun] = rest(self.owed[begun], left)
+    self.phone.anew()
+    self.sounds, self.sung, self.until = None, 0, 0
+    self.heard([n for n, text in self.owed.items() if not text.strip()])
+    self.queue = deque(self.owed)
+    for n, text in self.owed.items():
+      self.phone.tell(is_="furb", n=n, text=text)
+
   def left(self, at):
     """How many letters of what sounds now he had not heard at a moment, by the clock."""
     text = self.owed.get(self.sounds, "")
@@ -570,7 +597,7 @@ class Talk:
     """Keep how far he heard, so a server that begins now goes on from there: one that did not know it said the same thing again from its start."""
     while True:
       await asyncio.sleep(0.5)
-      if self.mouth and self.sung and self.phone.here and (now := [self.sounds, self.left(time.monotonic())]) != self.store["left"]:
+      if self.mouth and self.sung and self.phone.here and (now := [self.sounds, self.left(self.phone.seen)]) != self.store["left"]:  # what sounded since its last word nobody knows
         self.store["left"] = now
 
   def plays(self, left):
@@ -593,7 +620,7 @@ class Talk:
       self.store["all"] = event["all"]
     if event.get("mine"):
       self.store["mine"] = NOBODY  # his voice is learned anew
-      self.pieces.insert(0, Piece(b"", 0, {"turn": 1}, set(), False, event["mine"][:4000]))
+      self.pieces.insert(0, Piece(b"", 0, {"turn": 1}, [], False, event["mine"][:4000]))
       self.hurry = not self.hears_him
       self.wake.set()
     if event.get("done"):
@@ -642,13 +669,13 @@ class Talk:
       self.queue.remove(n)
       self.sounds, self.sung = n, 0
       text = spoken(self.owed[n])
-      self.aloud = set(plain(text))
+      self.aloud = words(text)
       self.mouth = asyncio.ensure_future(self.utter(text))
       await asyncio.wait([self.mouth])
       if not self.mouth.cancelled():
         self.mouth.result()
       self.mouth = None
-      self.phone.tell([n], is_="rests")
+      self.phone.tell([n] if n not in self.queue else (), is_="rests")  # a new call reads it again
 
   async def utter(self, text):
     """Read a text aloud, up to when he heard its end: the phone has the sound long before that."""
@@ -826,7 +853,7 @@ class Site:
       and {"ack": n} with no "is_"
     To the phone as an event:
       hears  he speaks, so the voice pauses. goes: that was no word for it, so nothing holds the voice. writes: a piece is being written down
-      words  text of a piece. sent, waits: text of his whole message, in the log or kept until furb is there. beside: text of somebody else
+      words  text of a piece. sent, waits: text of his whole message, in the log or kept until furb is there. beside: text of somebody else, or of the voice itself
       furb   n, text of an answer, then item with the rate of the sound that follows, then rests at its end
       cut    n, left: he spoke over that answer, and did not hear so many letters at its end
       error  text
@@ -842,6 +869,7 @@ class Site:
     if "call" in given:
       if given["epoch"] != phone.epoch:
         talk.store["voice"] = given["voice"]
+        talk.anew()
       phone.join(socket, given["page"], given["epoch"], int(given["got"]))
       talk.calm = time.monotonic() + CALM
       talk.back()

@@ -612,6 +612,35 @@ async def again(yard, phone):
   assert len({event["n"] for event in phone.told("furb")}) == 1, phone.told("furb")
 
 
+async def ends(yard, phone):
+  """He ends the call in the middle of an answer and starts one again: he hears the rest from the phrase that was cut, once. The page threw away the sound that it had."""
+  await phone.speak(speech("Tell me the whole story of the project."), 2)
+  await until("the voice in the middle of it", lambda: "month 3" in STORY[:len(STORY) - (yard.told("left") or [0, len(STORY)])[1]])
+  await phone.drop()
+  phone.epoch = ""  # as start() of the page does
+  await phone.call()
+  await until("the rest of it", lambda: len(cases_of(yard)) == 2)
+  told, n = cases_of(yard)[1], phone.told("furb")[0]["n"]
+  assert STORY.endswith(told) and "month 1 the" not in told and "month 9 the" in told, told
+  assert yard.told("told") < n, "the rest counts as heard before it was read"
+  await until("the end of it", lambda: yard.told("told") >= n)
+  assert len(cases_of(yard)) == 2, cases_of(yard)
+
+
+async def echo(yard, phone):
+  """A loudspeaker brings the voice back into the microphone: what sounds goes to the page alone, where a tap takes it, and the voice goes on. His answer to a question goes to the agent, though all of its words stand in the question."""
+  first, voice, stops, takes = map(speech, ("Tell me the whole story of the project.", "In month one the team built one more part.", "Stop now. That is enough for today.", "I want the long story now."))  # `say` takes seconds on a busy machine, and the voice would end meanwhile
+  await phone.speak(first, 2)
+  await until("the voice", lambda: phone.seconds > 1)
+  await phone.speak(voice, 2)
+  await until("what the loudspeaker said", lambda: phone.told("beside") and phone.told("goes"))
+  await phone.speak(stops, 2)
+  await until("the question", lambda: len(cases_of(yard)) == 2)
+  await phone.speak(takes, 2)
+  await until("the answer", lambda: "Here it is." in phone.texts("furb"))
+  assert [one[3] for one in yard.log("message")] == ["Tell me the story.", "Stop now.", "The long story."], yard.log("message")
+
+
 async def slow(yard, phone):
   """The phone has the sound and has not played it, as on a network that brought it late: what counts as heard is what the phone says. The server ends
   then, and the next one reads from the beginning, which he never heard."""
@@ -867,7 +896,8 @@ CASES = {  # each with what is written down, and the programs of the agent that 
     ['say("The red door is painted.")\nanswer("42")', 'say("The blue gate is open.")']),
   known: (["Clean the folder."], ['say("I look.")\nask(str, "clean the folder", "main")', 'say("May I delete the old file?")'], ['a = call("ask", "@people", "None", "main begins work by itself: job1", [{"state": "jobs", "goes": True}])\na.by = None\nanswer(str(await ask(bool, "May I delete `old.csv`?", "@people")))']),
   over: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']), again: (["Tell me the story."], [f"say({STORY!r})"]),
-  slow: (["Tell me the story."], [f"say({STORY!r})"]), taps: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']),
+  ends: (["Tell me the story."], [f"say({STORY!r})"]), slow: (["Tell me the story."], [f"say({STORY!r})"]), taps: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']),
+  echo: (["Tell me the story.", "Month 1 the team added part 1.", "Stop now.", "The long story."], [f"say({STORY!r})", 'say("Shall I tell you all of the long story once more from its beginning, or only the short one of today?")', 'say("Here it is.")']),
   comes: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']), lost: (["Count the files."] * 3, FILES), cut: (["Count the files."], FILES),
   newer: ([], []), swept: ([], []), still: (["Count the files."], FILES), away: (["Count the files."], ['await bash("until [ -e go ]; do sleep 0.2; done")\n' + FILES[0]]), typed: ([], FILES), stranger: ([], []), off: (["Count the files."], FILES),
 }
@@ -909,6 +939,10 @@ PLANTS = [
   (over, "voice.py", "    while (left := self.until - time.monotonic()) > 0:\n", "    while False:\n"),
   (over, "voice.py", "    return round(len(text) * min(max((whole", "    return len(text) or round(len(text) * min(max((whole"),
   (again, "voice.py", "        self.store[\"left\"] = now\n", "        pass\n"),
+  (ends, "voice.py", "        talk.anew()\n", ""),
+  (ends, "voice.py", "if n not in self.queue else ()", ""),
+  (echo, "voice.py", "other or self.echoes(text, piece)", "other"),
+  (echo, "voice.py", "not self.behind and not asks and", "not self.behind and"),
   (slow, "voice.py", "            talk.plays(said[\"left\"])\n", "            pass\n"),
   (taps, "voice.py", 'if event.get("stop") and', "if False and"),
   (comes, "voice.py", "time.monotonic() < self.calm or self.store.sounds(self.fed)", "False"),
