@@ -1045,6 +1045,9 @@ lines = [
   { says = "Another voice that he picks on the page serves that same talk at once.", at = "kits/voice" },
   { says = "The talk goes on while the phone is locked.", at = "kits/voice" },
   { says = "He asks for another voice or another pace by speaking, and hears it within a minute.", at = "kits/voice" },
+  { says = "Beside the voice of ChatGPT on the same phone ours is worse at nothing: how soon it answers, how it is cut in on, how it sounds and how it looks.", at = "kits/voice" },
+  { says = "He hears by a sound of its own that he was heard, that work goes on, and that the connection went or came back, and no word that he said meanwhile is lost.", at = "kits/voice" },
+  { says = "Each part of what an hour of talk costs is measured, quiet costs nothing, and he sees the sum.", at = "kits/voice" },
 ]
 
 [[story]]
@@ -1078,7 +1081,7 @@ way = [
 ]
 lines = [
   { says = "He begins and reaches a session on another machine.", run = "far", at = "crates/furb" },
-  { says = "He joins a session that runs on another machine of his from an app on his phone, the first thing that ships after the first release.", at = "crates/furb-protocol" },
+  { says = "He joins a session that runs on another machine of his from a native app on his phone, in the look of its system, which lists his sessions and talks with each one. It ships first after the first release.", at = "crates/furb-protocol" },
   { says = "A desktop app shows a session whole over the same protocol.", at = "crates/furb-protocol" },
   { says = "A session runs on a worker of a cloud.", at = "crates/furb-agent/interpreter" },
   { says = "One list holds his sessions on all his machines, each under the name of its machine, and a press opens any of them.", at = "crates/furb-window/widgets" },
