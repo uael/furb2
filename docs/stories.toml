@@ -289,16 +289,31 @@ lines = [
   { says = "A kill at any moment loses nothing and does nothing twice.", run = "survive-kill", at = "crates/furb-session" },
   { says = "Each message of a person stands there once, whatever is cut around it.", run = "no-lost-word", at = "crates/furb-session" },
   { says = "A session always runs the newest furb, and to go over to it cuts nothing.", run = "survive-build", at = "crates/furb-session" },
-  { says = "A log that is lost, damaged or written over comes back from its spare, and says so. When no spare is left either, the session begins anew in its place, and its agent reads what stands elsewhere of its past and what is missing.", run = "breaks:spare,spare_kid,foreign,damaged,deleted + breaks:unlogged", at = "crates/furb-log" },
 
   { says = "The largest session opens in 15 seconds with 500 MB at most.", run = "open-fast", at = "crates/furb-session" },
   { says = "The same events give the same session.", run = "no-drift", at = "interpreter" },
-  { says = "One agent that ends the daemon at each start is set aside by name, and all others work.", at = "crates/furb-session" },
   { says = "By a setting, sessions are copied to a second disk or machine while they work.", at = "crates/furb-log" },
-  { says = "A stop holds also when the link was cut between it and what it stops: that never starts.", at = "crates/furb-session" },
+  { says = "A stop of work that runs holds also when the link was cut before it arrived.", at = "crates/furb-session" },
   { says = "A script that asks furb again after a cut gets the answer of its first try, and the work is done once.", run = "breaks:reasked", at = "crates/furb" },
+  { says = "A message that he stops before it reached the session never starts.", at = "window" },
+]
+
+[[story]]
+name = "gets-it-back"
+when = "now"
+ruled = 2026-12-23
+wants = "When something breaks for real, I read what happened and have my session back by myself, so no fault costs me a day."
+way = [
+  "Furb or his session does not start, or comes back from a copy.",
+  "He reads in plain words what broke, when, and what is missing.",
+  "One command brings back what stood before, and he goes on.",
+]
+lines = [
+  { says = "A log that is lost, damaged or written over comes back from its spare, and says so. When no spare is left either, the session begins anew in its place, and its agent reads what stands elsewhere of its past and what is missing.", run = "breaks:spare,spare_kid,foreign,damaged,deleted + breaks:unlogged", at = "crates/furb-log" },
+  { says = "One agent that ends the daemon at each start is set aside by name, and all others work.", at = "crates/furb-session" },
   { says = "After a fault he reads what happened and when, from what his session came back, and what is missing.", at = "crates/furb-session" },
-  { says = "When furb or a session does not start, he reads why, and one command repairs it or opens the furb of before.", at = "crates/furb" },
+  { says = "When furb or a session does not start, or a setting is wrong, he reads why in plain words on the first screen.", at = "crates/furb" },
+  { says = "One command repairs what does not start, or opens the furb of before.", at = "crates/furb" },
 ]
 
 [[story]]
@@ -321,7 +336,7 @@ lines = [
   { says = "A session that an agent brings back for him opens in a pane with its name, where he can see it.", at = "kits/rex" },
   { says = "After a fault of its own program the window stands there again by itself with the draft, and he never lands in the shell with an error from the inside.", at = "crates/furb-window" },
   { says = "However the window ends, by a key, a fault or a signal, the shell after it gets each key, the pointer and the screen as they were before.", at = "crates/furb-window" },
-  { says = "The largest session also opens with no saved memory, by a play of its whole log, and the window shows how far it is.", at = "crates/furb-session" },
+  { says = "The largest session also opens with no saved memory, by a play of its whole log, and the window shows from the first second that it plays and how far it is.", at = "crates/furb-session" },
   { says = "A key reloads the window at once with the draft kept, and the palette shows that key beside the command.", at = "window" },
   { says = "The window calls a session ended only once nothing of it runs and no link to it can come back.", at = "window" },
 ]
@@ -393,7 +408,8 @@ lines = [
   { says = "While another view is open, such as the changes or the context, the held key still dictates into the input, and the view stays.", at = "kits/dictation" },
   { says = "While he speaks the foot names the language in which his words will stand, and a press on it changes that.", at = "kits/dictation" },
   { says = "One press leaves dictation on, and a sign in the foot shows all that time that it listens.", at = "kits/dictation" },
-  { says = "When the window starts again while he holds the key and speaks, dictation goes on with no new press.", at = "kits/dictation" },
+  { says = "When the window is killed and opened again while he holds the key and speaks, it listens on with no new press.", at = "kits/dictation" },
+  { says = "When a newer furb takes over while he holds the key and speaks, dictation goes on and no word is lost.", at = "kits/dictation" },
 ]
 
 # ---- next: it is a joy to use
