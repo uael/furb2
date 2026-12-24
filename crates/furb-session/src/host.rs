@@ -53,6 +53,8 @@ enum Job {
   Of(Rc<str>, Task),
   /// Other texts are tried.
   Check(Box<change::Try>),
+  /// The log of an agent comes onto the disk up to this row, and then what waited for that goes on.
+  Sync { agent: Rc<str>, log: PathBuf, row: i64, wants: Vec<Want> },
   Accept(Rc<UnixListener>),
   Receive { client: u64, stream: Rc<UnixStream>, rest: Vec<u8> },
   Send { client: u64, stream: Rc<UnixStream>, bytes: Vec<u8>, last: bool },
@@ -65,6 +67,7 @@ enum Job {
 enum Came {
   Of(Rc<str>, Done),
   Checked(Box<change::Try>, Option<String>),
+  Synced { agent: Rc<str>, row: i64, wants: Vec<Want>, got: Outcome<Outcome<()>> },
   Client { socket: Rc<UnixListener>, stream: Option<UnixStream> },
   Heard { client: u64, lines: Option<(usize, Vec<u8>)> },
   Sent { client: u64, well: bool, bytes: Vec<u8> },
@@ -110,6 +113,10 @@ async fn run(job: Job) -> Came {
     Job::Check(one) => {
       let (one, broke) = change::check(one).await;
       Came::Checked(one, broke)
+    }
+    Job::Sync { agent, log, row, wants } => {
+      let got = apart(move || Log::sync(&log).map(|()| Log::fold(&log).map_err(|why| why.to_string())).map_err(|why| why.to_string())).await;
+      Came::Synced { agent, row, wants, got }
     }
     Job::Accept(socket) => {
       let stream = socket.accept().await.ok().map(|(stream, _)| stream);
@@ -267,28 +274,51 @@ impl Host {
     self.grant(false)?;
     loop {
       let holds = self.holds();
-      for session in self.agents.values_mut().filter(|_| !holds) {
-        session.due(now)?;
-      }
-      let mut rests = true;
-      while let Some(session) = self.agents.values_mut().find(|session| !session.wants.is_empty()) {
-        let (agent, mut wants) = (Rc::clone(&session.name), mem::replace(&mut session.wants, mem::take(&mut self.spare)));
-        for want in wants.drain(..) {
-          self.want(&agent, want)?;
+      for session in self.agents.values_mut() {
+        if !holds {
+          session.due(now)?;
         }
-        (self.spare, rests) = (wants, false);
+        self.jobs.extend(session.steps.drain(..).map(|task| Job::Of(Rc::clone(&session.name), task)));
       }
-      if rests {
+      if !self.release()? {
         break;
       }
     }
-    for (name, session) in self.agents.extract_if(.., |_, session| session.stand == Stand::Gone && session.open.is_empty() && !session.saves) {
+    for (name, session) in self.agents.extract_if(.., |_, session| session.stand == Stand::Gone && session.open.is_empty() && !session.saves && session.late.is_none()) {
       // It goes from its place in one step, so a kill leaves no part of it that its spares would bring back.
       let (folder, gone) = (self.folder.join(&name), self.folder.join(GONE));
       fs::create_dir_all(&gone).map_err(Fault::at(&gone))?;
       fs::rename(&folder, gone.join(if session.born.is_some() { &name } else { UNBORN })).map_err(Fault::at(&folder))?;
       bury(&self.folder)?;
     }
+    Ok(())
+  }
+
+  /// Let out what each agent wants, and say whether there was something. A loss of power must take nothing that somebody heard or that began,
+  /// so the disk holds the rows that give the reason first. Each log comes there by itself, on another thread, and its agent hears
+  /// nothing meanwhile: a write into a file that the disk takes waits for the disk, and would hold up the whole loop.
+  fn release(&mut self) -> Result<bool> {
+    let reads = !self.stops.is_empty() || self.clients.values().any(|one| one.caller.from.is_some());
+    let mut some = false;
+    while let Some(session) = self.agents.values_mut().find(|session| session.late.is_none() && (!session.wants.is_empty() || reads && session.synced < session.row)) {
+      let (agent, wants) = (Rc::clone(&session.name), mem::replace(&mut session.wants, mem::take(&mut self.spare)));
+      if let Some(log) = session.log.unsynced()? {
+        session.late = Some(Vec::new());
+        self.jobs.push(Job::Sync { agent, log, row: session.row, wants });
+      } else {
+        session.synced = session.row;
+        self.wanted(&agent, wants)?;
+        some = true;
+      }
+    }
+    Ok(some)
+  }
+
+  fn wanted(&mut self, agent: &Rc<str>, mut wants: Vec<Want>) -> Result<()> {
+    for want in wants.drain(..) {
+      self.want(agent, want)?;
+    }
+    self.spare = wants;
     Ok(())
   }
 
@@ -636,13 +666,36 @@ impl Host {
       }
       None => 0,
     };
-    self.put(client, &json!({"kept": key, "agent": to, "row": row}).to_string())
+    let told = json!({"kept": key, "agent": to, "row": row}).to_string();
+    match self.agents.get_mut(to) {
+      Some(session) => session.wants.push(Want::Tell(client, told)),
+      None => self.put(client, &told)?,
+    }
+    Ok(())
+  }
+
+  /// The disk holds the log of an agent up to a row. What waited for that goes first, then what came for the agent meanwhile.
+  fn synced(&mut self, agent: &Rc<str>, row: i64, wants: Vec<Want>) -> Result<()> {
+    let Some(session) = self.agents.get_mut(&**agent) else { return Ok(()) };
+    session.synced = row;
+    let late = session.late.take().unwrap_or_default();
+    self.wanted(agent, wants)?;
+    for done in late {
+      self.came(Came::Of(Rc::clone(agent), done))?;
+    }
+    Ok(())
   }
 
   fn came(&mut self, came: Came) -> Result<()> {
     match came {
       Came::Of(agent, done) if agent.is_empty() => self.rehearsed(done)?,
       Came::Checked(one, broke) => self.checked(*one, broke.as_deref())?,
+      Came::Synced { agent, row, wants, got } => {
+        if let Err(why) = got.map_err(Fault)? {
+          disk::note(&format!("the last commits of {agent} stay beside its log: {why}"));
+        }
+        self.synced(&agent, row, wants)?;
+      }
       Came::Of(agent, done) => {
         let set = matches!(&done, Done::Ended { call, .. } if self.agents.get(&*agent).and_then(|session| session.open.get(call)).is_some_and(|said| kind(said) == "config"));
         if set {
@@ -732,7 +785,7 @@ impl Host {
           bytes.extend_from_slice(br#"{"open":["#);
           for session in self.agents.values().filter(|session| session.born.is_some()) {
             let works = *session.name == *MAIN || !session.open.is_empty() || session.waits.now != "{}";
-            from.entry(session.name.to_string()).or_insert(if works { session.row.saturating_sub(last) } else { session.row });
+            from.entry(session.name.to_string()).or_insert(if works { session.synced.saturating_sub(last) } else { session.synced });
             let before = bytes.len();
             session.log.open_entries(Out { also: &session.also, to: &mut bytes })?;
             if bytes.len() > before {
@@ -749,8 +802,8 @@ impl Host {
           let Some(born) = session.born else { continue };
           let place = if let Some(place) = from.get_mut(&*session.name) { place } else { from.entry(session.name.to_string()).or_default() };
           *place = (*place).max(born - 1);
-          if *place < session.row {
-            *place = session.log.entries(*place, 500, Out { also: &session.also, to: &mut bytes })?;
+          if *place < session.synced {
+            *place = session.log.entries((*place, session.synced), 500, Out { also: &session.also, to: &mut bytes })?;
           }
         }
         client.caller.from = Some(from);
@@ -831,7 +884,7 @@ fn older(client: &mut Client, (to, session): (&str, Option<&Session>), before: i
 fn view(client: &mut Client, agents: &BTreeMap<String, Session>, of: &str, (before, most): (Option<&BTreeMap<String, i64>>, usize)) -> Result<()> {
   let mut sides = Vec::new();
   for session in agents.values().filter(|session| of == MAIN || *session.name == *of) {
-    let upto = before.map_or(Some(session.row + 1), |before| before.get(&*session.name).copied());
+    let upto = before.map_or(Some(session.synced + 1), |before| before.get(&*session.name).copied());
     let Some((born, upto)) = session.born.zip(upto) else { continue };
     let rows = session.log.shows((born, upto), *session.name != *of, most + 1)?;
     sides.push((session, upto, rows.into_iter().peekable()));

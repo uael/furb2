@@ -4,8 +4,10 @@ Why one agent is one file, what a step keeps and how a call is named stands in t
 
 ## Commits
 
-- Keep `synchronous = full`. The advice for WAL, `normal`, can lose the last commits at a loss of power. A call starts right after its commit, so it would run twice.
-- On macOS `full` calls `fsync`, which can leave a commit in the cache of the drive. Only `pragma fullfsync = on` makes SQLite use `F_FULLFSYNC`, and it is off by default. The log sets it (weight 84, against 72 for a full sync at checkpoints alone, which can lose the last commits, and 35 for none, which can tear the file).
+- A commit waits for no disk: `synchronous = normal`. The advice stops there, and the last commits are lost at a loss of power. So `Log::sync` brings each commit onto the disk on a thread of its own, and until it ended the session starts no call of that commit and tells nobody of it (88). With `full` the loop stood in that sync for half of its time while 50 agents worked, and a word of a person waited for 90 s (20). One file that holds the commits of all logs, for one sync at a time (45), leaves a log that is no longer whole by itself, and after a new boot its older pages could go over newer ones.
+- After a kill a start can read a commit that no disk has yet. `Log::unsynced` names each log once at first, so the sync comes before anything acts on it.
+- A checkpoint is a sync too, so `Log::fold` makes it on another thread, and `wal_autocheckpoint = 0` keeps it out of a commit.
+- On macOS `fsync` can leave a commit in the cache of the drive. `File::sync_all` uses `F_FULLFSYNC`, and SQLite only with `pragma fullfsync = on`, which is off by default. Both are used here (84). A full sync at checkpoints alone (72) can lose the last commits, and none (35) can tear the file.
 - What an open does, each start does for each agent. `max(at)` beside `max(row)` read the whole log, and a `pragma user_version` with the value that stands still costs a full sync. Without both a start of 12 agents and 1.5 GB took 1.4 s in place of 4.3.
 - The files of a job are not synced, so claim no safety from a loss of power for a command.
 

@@ -897,6 +897,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "compio",
+ "foldhash",
  "furb-agent",
  "furb-config",
  "furb-log",

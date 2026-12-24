@@ -1,9 +1,10 @@
 //! The file: its tables, which files are a log at all, how one begins, and how one is copied.
 
+use std::io::Write as _;
 use crate::{Birth, Fault, Log, Result, events::digested, spares};
 use furb_machine::files;
 use rusqlite::{Connection, ErrorCode, OpenFlags, OptionalExtension as _, params};
-use std::{fs, io::{self, ErrorKind, Read as _}, path::Path, time::Duration};
+use std::{fs, io::{self, ErrorKind, Read as _}, mem, path::{Path, PathBuf}, time::Duration};
 
 /// The version of the tables, as `user_version` of the file. A new table needs no new version, since each start makes the tables that
 /// are missing. Any other change takes the next one, with a step in [`open`] that brings an older log there, or says why none can.
@@ -20,11 +21,17 @@ const FURB: i32 = i32::from_be_bytes(*b"furb");
 /// How each file of SQLite begins.
 const SQLITE: &[u8] = b"SQLite format 3\0";
 
-/// Each commit waits until the disk itself has it, since a call starts right after it.
+/// The file with the last commits goes into the log once it is longer than this, in bytes.
+const LARGE: usize = 1 << 20;
+
+/// A commit waits for no disk, since [`sync`] brings it there. What goes into the log itself waits for the disk, and
+/// only [`fold`] and the end of a connection bring something there. Once all of it is there, the next commit cuts the other file to `LARGE`.
 const COMMITS: &str = "
 pragma journal_mode = wal;
-pragma synchronous = full;
+pragma synchronous = normal;
 pragma fullfsync = on;
+pragma wal_autocheckpoint = 0;
+pragma journal_size_limit = 1048576;
 ";
 
 pub(crate) const TABLES: &str = r#"
@@ -93,7 +100,40 @@ fn ready(path: &Path) -> Result<Log> {
   }
   to.commit()?;
   let file = fs::File::open(path).map_err(Fault::at(path))?;
-  Ok(Log { db, file: Some(file), path: path.to_owned(), spared: spares::last(path) })
+  Ok(Log { db, file: Some(file), path: path.to_owned(), spared: spares::last(path), synced: None, laid: false })
+}
+
+pub(crate) fn unsynced(log: &mut Log) -> Result<Option<PathBuf>> {
+  let now = Some(log.db.total_changes());
+  if mem::replace(&mut log.synced, now) == now {
+    return Ok(None);
+  }
+  if !mem::replace(&mut log.laid, true) {
+    let last = spares::beside(&log.path, "-wal");
+    lay(&last).map_err(Fault::at(&last))?;
+  }
+  Ok(Some(log.path.clone()))
+}
+
+/// Makes the file with the last commits as long as it may get, with zeros that SQLite takes for no commit. On a busy machine a write that
+/// makes a file longer waits for the disk, 0.4 ms in the middle and up to 30, and one into what stands there takes 0.01. Only the thread
+/// that commits may call it, since both write at the end.
+fn lay(last: &Path) -> io::Result<()> {
+  let mut file = fs::OpenOptions::new().append(true).open(last)?;
+  let left = LARGE.saturating_sub(usize::try_from(file.metadata()?.len()).unwrap_or(LARGE));
+  file.write_all(&vec![0; left])
+}
+
+pub(crate) fn sync(log: &Path) -> Result<()> {
+  let last = spares::beside(log, "-wal");
+  files::sync(&[last]).map_err(|why| Fault(format!("the disk does not take the last writes of {}: {why}", log.display())))
+}
+
+pub(crate) fn fold(log: &Path) -> Result<()> {
+  if fs::metadata(spares::beside(log, "-wal")).is_ok_and(|one| one.len() > LARGE as u64) {
+    Connection::open_with_flags(log, OpenFlags::SQLITE_OPEN_READ_WRITE)?.execute_batch("pragma fullfsync = on; pragma wal_checkpoint(passive);")?;
+  }
+  Ok(())
 }
 
 /// The file to copy the log from. A log that is only looked at has none: to close it here would free the locks of who writes it.
@@ -186,7 +226,7 @@ fn whole(path: &Path, make: impl FnOnce(&Path) -> Result<Connection>) -> Result<
 pub(crate) fn look(path: &Path) -> Result<Log> {
   let db = beside(path)?;
   db.execute_batch("begin")?;
-  Ok(Log { db, file: None, path: path.to_owned(), spared: 0.0 })
+  Ok(Log { db, file: None, path: path.to_owned(), spared: 0.0, synced: None, laid: false })
 }
 
 pub(crate) fn duplicate(from: &Path, to: &Path) -> Result<()> {

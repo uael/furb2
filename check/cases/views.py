@@ -2,7 +2,7 @@ def views(s):
   """A window that opened read the last 400 rows of each of 16 agents, 10,336 lines, most of them of agents that nobody looked at."""
   import socket
   TALK = ("say", "ask", "answer", "message", "command", "answered")
-  link, rest, new = socket.socket(socket.AF_UNIX), b"", []
+  link, rest, new = None, b"", []
   def reads(*lines, until):
     """Say lines, and give all that comes up to the first line that `until` picks."""
     nonlocal rest
@@ -21,11 +21,15 @@ def views(s):
     for name in ("main", "one", "two"): s.answer(s.ask(f"{name} {n}", f"say('{n}')\nawait files(['*'])\nawait bash('echo {n}')\nanswer({n})", to=name), name)
   for n in range(4): works(n)
   s.rest()
-  link.connect(str(s.place / "socket"))
-  *small, first = reads({"window": True, "view": "main", "most": 10}, until=past)
+  def opens():
+    """What a window reads first, once the disk has each row: a row that it does not have yet comes later as a new one."""
+    nonlocal link, rest
+    link, rest = socket.socket(socket.AF_UNIX), b""; new.clear(); link.connect(str(s.place / "socket"))
+    got = reads({"window": True, "view": "main", "most": 10}, until=past)
+    return got if got[-1]["rows"] == {agent: s.rows("select max(row) from log", agent)[0][0] for agent in s.agents()} else link.close()
+  *small, first = s.until("a window that names the last row of each agent", 20, opens)
   law({"you", "agents", "open"} <= {key for line in small for key in line} and not any("entry" in line for line in small), "before its past a window reads", small)
   law(len(first["past"]) == 10 and first["view"] == "main" and first["before"], "a past of 10 is", first)
-  law(first["rows"] == {agent: s.rows("select max(row) from log", agent)[0][0] for agent in s.agents()}, "a window that comes back would name", first["rows"])
   got, line = first["past"], first
   while line["before"]:
     line = reads({"view": "main", "before": line["before"], "most": 7}, until=past)[-1]

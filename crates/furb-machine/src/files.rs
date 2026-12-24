@@ -142,6 +142,10 @@ pub fn front(kind: Kind, note: &str, size: usize) -> Vec<u8> { kept::front(kind,
 /// It closes no handle of the source, as [`std::fs::copy`] does: a process that closes a file loses each lock that it holds there.
 pub fn copy(from: &File, to: &Path) -> io::Result<()> { whole::copy(from, to) }
 
+/// Brings all that was written to these files onto the disk itself, with one wait for the disk however many they are. One that is gone is
+/// passed over.
+pub fn sync(paths: &[PathBuf]) -> io::Result<()> { whole::sync(paths) }
+
 /// Gives a file the name `<name>.aside<n>` beside its place, one that nothing has, and says which. So nothing in it is lost.
 pub fn aside(path: &Path) -> io::Result<PathBuf> { whole::aside(path, path) }
 

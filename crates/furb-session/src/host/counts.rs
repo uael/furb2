@@ -7,10 +7,11 @@ use compio::runtime::Runtime;
 use rustix::net::sockopt::{set_socket_recv_buffer_size, set_socket_send_buffer_size};
 use std::{env, process, io::{Read as _, Write as _}, os::unix::net::UnixStream as Socket, path::Path};
 
-/// What a message of a person takes at most, of which 21 are of `rusqlite`, `wasmtime`, `compio` and `serde_json`.
-const MESSAGE: u64 = 30;
-/// What a step with a call takes at most, of which 38 are of those crates.
-const CALL: u64 = 56;
+/// What a message of a person takes at most, of which 26 are of `rusqlite`, `wasmtime`, `compio` and `serde_json`. Some 7 of them hand its full
+/// sync to another thread, so that no word waits for the disk.
+const MESSAGE: u64 = 39;
+/// What a step with a call takes at most, of which 45 are of those crates, and 7 are for its sync.
+const CALL: u64 = 65;
 
 struct Room<F> {
   host: Host,

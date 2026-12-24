@@ -11,9 +11,9 @@ const PRICE: &str = "iif(priced, printf(iif(usd < 0.01, ' $%.4f', ' $%.2f'), usd
 /// Once an answer holds so many bytes it takes no more rows. The rest comes with the next one.
 const PART: i64 = 4 << 20;
 
-pub(crate) fn entries(db: &Connection, after: i64, most: i64, Out { also, to }: Out) -> Result<i64> {
-  let mut ask = db.prepare_cached(r#"select row, '{"entry":{' || ?3 || entry || '}' || char(10) from shown where row > ?1 order by row limit ?2"#)?;
-  let (mut rows, mut last) = (ask.query(params![after, most, also])?, after);
+pub(crate) fn entries(db: &Connection, (after, upto): (i64, i64), most: i64, Out { also, to }: Out) -> Result<i64> {
+  let mut ask = db.prepare_cached(r#"select row, '{"entry":{' || ?3 || entry || '}' || char(10) from shown where row > ?1 and row <= ?4 order by row limit ?2"#)?;
+  let (mut rows, mut last) = (ask.query(params![after, most, also, upto])?, after);
   while i64::try_from(to.len()).is_ok_and(|long| long < PART) && let Some(row) = rows.next()? {
     last = row.get(0)?;
     to.extend_from_slice(row.get_ref(1)?.as_bytes().map_err(rusqlite::Error::from)?);

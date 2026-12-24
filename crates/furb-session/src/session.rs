@@ -103,7 +103,14 @@ pub(crate) struct Session {
   pub(crate) stand: Stand,
   /// Since when it rests: nobody uses it, so its timers do not count and its sandbox goes. The log holds it too.
   asleep: Option<f64>,
+  /// What leaves the agent, once the disk holds the rows that give the reason for it.
   pub(crate) wants: Vec<Want>,
+  /// What stays in the agent and waits for no disk: its sandbox opens or takes a step.
+  pub(crate) steps: Vec<Task>,
+  /// What came for the agent since its log is on the way to the disk, or nothing while it is not.
+  pub(crate) late: Option<Vec<Done>>,
+  /// The last row that somebody outside may hear of.
+  pub(crate) synced: i64,
   /// Whether its memory is on the way to the disk. Until it is there, no more of it follows.
   pub(crate) saves: bool,
   folder: PathBuf,
@@ -244,7 +251,7 @@ impl Session {
     let mut session = Self {
       name: name.into(), also: format!("\"agent\":{},", json!(name)), known: known(&log)?, works: News::new(log.works()?), commands: News::new(orders(&log)?), writes: BTreeMap::new(), news: 1,
       born: log.place(&life.made, |row, _| row)?, log, home, held: Held::new(folder.join("log")), folder, row, at, streams: BTreeMap::new(),
-      made: life.made, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, asleep: None, halted: None, freed: None, open: BTreeMap::new(), wants: Vec::new(), saves: false, life: None, queue: VecDeque::new(), cuts: 0, lost: Vec::new(), asked: Vec::new(),
+      made: life.made, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, asleep: None, halted: None, freed: None, open: BTreeMap::new(), wants: Vec::new(), steps: Vec::new(), late: None, synced: row, saves: false, life: None, queue: VecDeque::new(), cuts: 0, lost: Vec::new(), asked: Vec::new(),
     };
     session.asleep = session.log.rests()?;
     // It hears first that its log was lost, so no name of a call that was lost with it is given again.
@@ -283,7 +290,7 @@ impl Session {
     (self.row, self.at) = self.log.last()?;
     self.life = Some(Life { sandbox: None, prints: Vec::new(), since: 0, texts, next });
     self.turn()?;
-    self.wants.push(Want::Do(Task::Open(Box::new(from))));
+    self.steps.push(Task::Open(Box::new(from)));
     Ok(())
   }
 
@@ -654,6 +661,9 @@ impl Session {
 
   /// Take one step, when the agent rests and has something to hear.
   pub(crate) fn due(&mut self, now: f64) -> Result<()> {
+    if self.late.is_some() {
+      return Ok(());
+    }
     let late = self.asleep.is_none() && self.clock.is_some_and(|due| due <= now);
     if self.rests() {
       for (who, may) in mem::take(&mut self.lost) {
@@ -682,7 +692,7 @@ impl Session {
     }
     if let Some(sandbox) = self.life.as_mut().and_then(|life| life.sandbox.take()) {
       (self.cuts, self.clock) = (cuts, None);
-      self.wants.push(Want::Do(Task::Step { sandbox, step: Step { event, row, at } }));
+      self.steps.push(Task::Step { sandbox, step: Step { event, row, at } });
     }
     Ok(())
   }
@@ -736,13 +746,17 @@ impl Session {
 
   /// When it must be looked at again, though nothing comes.
   pub(crate) fn clock(&self) -> Option<f64> {
-    self.clock.filter(|_| self.asleep.is_none() && self.rests() && self.halted.is_none() && !self.leaves())
+    self.clock.filter(|_| self.asleep.is_none() && self.late.is_none() && self.rests() && self.halted.is_none() && !self.leaves())
   }
 }
 
 /// Steps.
 impl Session {
   pub(crate) fn took(&mut self, done: Done) -> Result<()> {
+    if let Some(late) = &mut self.late {
+      late.push(done);
+      return Ok(());
+    }
     match done {
       Done::Opened(got) => self.woke(got),
       Done::Stepped { step, .. } if self.life.is_none() => self.misses(&step.event),
@@ -1182,8 +1196,8 @@ impl Session {
     Ok(busy)
   }
 
-  /// Whether nothing is to come of the event with this key: the log holds it, or this agent cannot go on.
-  pub(crate) fn kept(&self, key: &str) -> Result<bool> { Ok(self.halted.is_some() || self.log.place(key, |_, _| ())?.is_some()) }
+  /// Whether nothing is to come of the event with this key: the disk holds it, or this agent cannot go on.
+  pub(crate) fn kept(&self, key: &str) -> Result<bool> { Ok(self.halted.is_some() || self.log.place(key, |row, _| row)?.is_some_and(|row| row <= self.synced)) }
 
   /// End what somebody may not do any more: what he said and no step took, what his asks and his commands still do, and each question that
   /// waits for him.

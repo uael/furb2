@@ -41,7 +41,7 @@ pub(crate) async fn take(mut host: Host) -> Result<Vec<(String, String)>> {
   let mut jobs = Vec::new();
   for _ in 0..STEPS + 2 * names.len() {
     jobs.extend(host.due()?);
-    jobs.retain(|job| matches!(job, Job::Of(_, Task::Open(_) | Task::Step { .. }) | Job::Check(_)));
+    jobs.retain(|job| matches!(job, Job::Of(_, Task::Open(_) | Task::Step { .. }) | Job::Check(_) | Job::Sync { .. }));
     if let Some(job) = jobs.pop() {
       let still = |_elapsed| Fault(format!("an agent stood still there for {MOST} seconds, when {} of {all} were open", all - names.len()));
       host.came(timeout(Duration::from_secs_f64(MOST), run(job)).await.map_err(still)?)?;

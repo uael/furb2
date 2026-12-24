@@ -8,7 +8,7 @@
 //!
 //! 1. An agent hears an event and answers with its calls. That is one *step*.
 //! 2. [`Log::record`] keeps the event and the calls together. A kill leaves both in the log or neither.
-//! 3. Only then something outside does what the calls ask. Each of them is *open* until a later event names it in [`Event::settles`].
+//! 3. [`Log::sync`] brings that onto the disk itself. Only then something outside does what the calls ask. Each of them is *open* until a later event names it in [`Event::settles`].
 //! 4. After a restart, [`Log::open_calls`] gives those that are still open, and the work goes on with them.
 //!
 //! # Rows and names
@@ -74,6 +74,10 @@ pub struct Log {
   path: PathBuf,
   /// When its last spare was taken.
   spared: f64,
+  /// How many changes it had when [`Log::unsynced`] named it last.
+  synced: Option<u64>,
+  /// Whether the file with its last commits has its whole length.
+  laid: bool,
 }
 
 /// A copy of a log that nobody has read yet.
@@ -306,6 +310,19 @@ impl Log {
   pub fn gap(&self) -> i64 { spares::gap(&self.path) }
 }
 
+/// How it comes onto the disk.
+impl Log {
+  /// The path of this log for [`Log::sync`], when it changed since this was asked last. At first it always gives it, since an earlier process
+  /// can have ended between a commit and its sync.
+  pub fn unsynced(&mut self) -> Result<Option<PathBuf>> { tables::unsynced(self) }
+
+  /// Brings each commit of a log onto the disk. It waits for the disk, so it is for another thread, and so is a write into the log meanwhile.
+  pub fn sync(log: &Path) -> Result<()> { tables::sync(log) }
+
+  /// Moves the last commits of a log from the file beside it into the log, once they are many. It waits for the disk too.
+  pub fn fold(log: &Path) -> Result<()> { tables::fold(log) }
+}
+
 /// Events, and the calls that they cause.
 impl Log {
   /// Keeps an event and the calls that it caused in one transaction, and gives the calls that something outside must now do.
@@ -313,7 +330,8 @@ impl Log {
   /// The event takes the row of `step`, and its calls take the rows after it, in their order. Each of `calls` is a JSON array that begins
   /// with its kind. The calls that the event settles end with it, and the agent knows the files that it brings.
   ///
-  /// Nothing may do a call before this returned, so whatever happens outside has its reason in the log.
+  /// A kill takes nothing of it once this returned, and a loss of power can until [`Log::sync`]. So nothing may do a call or tell of the event
+  /// before that, and whatever happens outside has its reason in the log.
   pub fn record<'a>(&mut self, step: &Step, calls: impl Iterator<Item = Call<'a>>, rest: Rest) -> Result<Vec<Open>> {
     events::record(self, step, calls, rest)
   }
@@ -503,10 +521,10 @@ impl Memory {
 /// what it found, and `left` says how many bytes it has: [`Log::said`] gives all of it. Entries come straight from the file, so a long text is
 /// copied once.
 impl Log {
-  /// Writes the rows after `after`, at most `most` of them, in order, each as a line `{"entry": ...}`. It gives the last one, or `after`
+  /// Writes the rows after the first of `span` up to the second, at most `most` of them, in order, each as a line `{"entry": ...}`. It gives the last one, or the first of `span`
   /// when there is none. With 4 MiB in `to` it takes no more rows.
-  pub fn entries(&self, after: i64, most: i64, out: Out) -> Result<i64> {
-    entries::entries(&self.db, after, most, out)
+  pub fn entries(&self, span: (i64, i64), most: i64, out: Out) -> Result<i64> {
+    entries::entries(&self.db, span, most, out)
   }
 
   /// Writes the last `most` rows from the first of `span` to before the second, in order, with commas between. Of long rows it

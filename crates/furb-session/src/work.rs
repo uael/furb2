@@ -1,11 +1,12 @@
 //! work: what an agent waits for or computes. Each piece is a future of the loop, and what blocks runs on another thread.
 use crate::{disk::note, Fault, Result, build, call};
 use compio::runtime::spawn_blocking;
+use foldhash::quality::FixedState;
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
 use furb_log::{Log, Memory, PAGE, Spare, Step};
 use furb_machine::{files::{self, Basis, Change, Got, Outcome}, job::{self, End, How, Output, Spec}};
 use serde_json::{Value, json, value::RawValue};
-use std::{fs, hash::{DefaultHasher, Hasher as _}, path::{Path, PathBuf}, rc::Rc};
+use std::{fs, hash::{BuildHasher as _, Hasher as _}, path::{Path, PathBuf}, rc::Rc};
 
 /// What an agent waits for.
 pub(crate) enum Task {
@@ -68,8 +69,10 @@ pub(crate) struct Made {
 
 /// A mark of each page, by which a save finds those that changed.
 pub(crate) fn prints(memory: &[u8]) -> Vec<u64> {
+  // The thread that serves the session reads the whole memory here, and the hash of std took nine tenths of it with 50 agents at work.
+  let state = FixedState::with_seed(0);
   memory.chunks(PAGE).map(|page| {
-    let mut print = DefaultHasher::new();
+    let mut print = state.build_hasher();
     print.write(page);
     print.finish()
   }).collect()
@@ -82,7 +85,7 @@ pub(crate) fn ended(value: Value) -> Got {
 /// What tells whether a page changed: how this std hashes, and one number for all pages of a memory.
 pub(crate) fn sum(prints: &[u64]) -> [u64; 2] {
   [[1].as_slice(), prints].map(|all| {
-    let mut one = DefaultHasher::new();
+    let mut one = FixedState::with_seed(0).build_hasher();
     for print in all {
       one.write_u64(*print);
     }

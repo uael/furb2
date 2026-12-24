@@ -8,7 +8,7 @@
 
 #[cfg(target_vendor = "apple")]
 use rustix::fs::{CloneFlags, fclonefileat};
-use rustix::{fs::{CWD, RenameFlags, renameat_with, statvfs}, io::Errno};
+use rustix::{fs::{CWD, RenameFlags, fsync, renameat_with, statvfs}, io::Errno};
 use sha2::{Digest as _, Sha256};
 use std::{fmt, fs, io::{self, Seek as _, Write as _}, os::unix::fs::PermissionsExt as _, path::{Path, PathBuf}, process};
 
@@ -214,4 +214,20 @@ pub(crate) fn room(path: &Path) -> io::Result<u64> {
 pub(crate) fn digest(text: &[u8]) -> String {
   let hash = Sha256::digest(text);
   fmt::from_fn(|f| hash.iter().try_for_each(|byte| write!(f, "{byte:02x}"))).to_string()
+}
+
+pub(crate) fn sync(paths: &[PathBuf]) -> io::Result<()> {
+  let mut last = None;
+  for path in paths {
+    match fs::File::open(path) {
+      Ok(file) => {
+        // On macOS this only gives the file to the drive. A full sync of the last one then has the drive write all that it was given.
+        fsync(&file)?;
+        last = Some(file);
+      }
+      Err(why) if why.kind() == io::ErrorKind::NotFound => {}
+      Err(why) => return Err(why),
+    }
+  }
+  last.map_or(Ok(()), |file| file.sync_all())
 }

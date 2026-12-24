@@ -32,7 +32,7 @@ fn aside(log: &Path, time: i64) -> PathBuf { log.with_file_name(format!("log.los
 fn damaged(log: &Path) -> PathBuf { log.with_file_name("log.damaged") }
 
 /// A file of SQLite beside its database, such as the one with the last writes.
-fn beside(path: &Path, end: &str) -> PathBuf {
+pub(crate) fn beside(path: &Path, end: &str) -> PathBuf {
   let mut name = path.as_os_str().to_owned();
   name.push(end);
   name.into()
