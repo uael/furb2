@@ -254,7 +254,7 @@ lines = [
   { says = "From the context he goes to each earlier past of the agent, from one compaction to the one before.", run = "window:contexts", at = "crates/furb-window/widgets" },
   { says = "An image that he sends with a wish is kept with his words, and each agent that takes the wish later gets both, also in another session.", run = "walks:an image comes with a wish", at = "kits/wishes" },
   { says = "An agent that is ended before a compaction is first asked what it learned since the last time, also when a person ends it.", run = "walks:an agent that ends", at = "kits/learn" },
-  { says = "He sees whether an agent gets better from one compaction to the next: the tokens, the minutes and the repairs of a finished piece of work, and what it had changed in its way of work.", at = "kits/learn" },
+  { says = "He sees whether an agent gets better from one compaction to the next: the tokens, the minutes and the repairs of a finished piece of work, and what it had changed in its way of work.", run = "learn", at = "kits/learn" },
 ]
 
 [[story]]
