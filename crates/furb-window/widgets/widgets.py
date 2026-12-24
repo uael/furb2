@@ -79,12 +79,12 @@ def top():
   right = [] if me.linked and (me.whole or view.agent in dict(halted)) else [*shine("loading the session" if me.linked else me.why or "starting", "warn"), (f" {int(me.now - since)}s" if me.now - (since := me.since or me.began) >= 1 else "", "dim")]
   if me.linked and (still := told_state(view.agent, 40)): right = [("‖ ", "warn"), *(still if me.width >= 100 else still[:3]), ("   ", "")]
   if here: right = [(short(", ".join(here), 40) + " here", "dim"), *right]
-  if not me.beside and len(some) > 1: right += [("   ", ""), (f"{len(some)} agents", "ember glow", "key ctrl+b")] if any(a.agent != view.agent for a in going()) else [(f"   {len(some)} agents", "dim", "key ctrl+b")]
-  if me.linked and not me.beside and not fresh(): right += brief(view.agent)
+  if (fits_ := not right or me.width >= 80) and not me.beside and len(some) > 1: right += [("   ", ""), (f"{len(some)} agents", "ember glow", "key ctrl+b")] if any(a.agent != view.agent for a in going()) else [(f"   {len(some)} agents", "dim", "key ctrl+b")]
+  if me.linked and fits_ and not me.beside and not fresh(): right += brief(view.agent)
   name = short(headed(own), max(20, min(40, me.width - 2 * edge() - 12 - min(len(last), 12) - sum(len(str(one[0])) for one in right)))) if (own := next((one for one in siblings.rows or [] if one["id"] == getattr(me, "session", None) and one.get("name")), None)) and not fresh() else ""  # which of his windows this is
   if name == last or name and view.agent != me.first and name != headed(own): name = ""  # beside the name of an agent it stands whole or not at all
   most = min(max(me.width // 3, 12), me.width - 2 * edge() - 18 - len(name) - len(last) - 26 * bool(trail.next) - sum(len(str(one[0])) for one in right))  # the end of the path in the room that is there, or none of it
-  if len(before) > most: before = "…" + before[1 - most:] if most >= 10 else ""
+  if len(before) > most: before = clip_front(before, most) if most >= 10 else ""
   if name and len(last) > me.width - 2 * edge() - 10 - len(name) - (len(view.agent) + 4) * (view.agent != me.first) - sum(len(str(one[0])) for one in right): last = before = ""  # one letter of a folder says nothing, and the name stands beside it
   return text(*[(name + "  ", "bold")] * bool(name), (last or "/" * (not name), "" if name or view.agent != me.first else "bold", "folder"), (f"  {before}" if before else "", "faint", "folder"), *[(f"   → {short(read["name"] or read["kind"] or "context", 24) if read else to}", "faint", "key alt+right") for to, read in trail.next[-1:]], lead=[("furb  ", "bold accent")] * (not fresh()) + [("← ", "dim", f"agent {home()}")] * (view.agent != home()) + [(view.agent + "  ", "bold", f"agent {home()}")] * (view.agent != me.first), right=right, cut=True)
 
@@ -1562,7 +1562,7 @@ def typed():
   if a := turned() or faced(): return plate(column(edit(draft.text, draft.caret, hint="Press enter to answer, or write your own words" if not turned() else "Choose above, or type its number" if picks(a) else "Type your answer", most=max(3, me.height // 3), **({"from": draft.start} if picked() else {})), *([""] + [text(("answers ", "dim"), (a.agent, "warn"), right=quiet())]) * (me.height >= 20)), "fill", edge="bar", style="warn")
   goes = aimed(draft.text)
   if now.seek is not None: return plate(edit(now.seek, len(now.seek), hint="Find in this session"), "fill", edge="bar", style="warn")
-  hint = "You can only read here" if me.may == "read" else f"{view.agent} has finished. A message to it opens it again" if gone(view.agent) else f"Python that runs in {view.agent}" if draft.python else f"Message {view.agent}" if view.agent != me.first or items or sending or me.back and not me.whole and not fresh() else "Describe a task, or ask anything"
+  hint = "You can only read here" if me.may == "read" else f"{view.agent} has finished. A message to it opens it again" if gone(view.agent) else f"Python that runs in {view.agent}" if draft.python else f"Message {view.agent}" + (f" in {short(headed(own_), 24)}" if (own_ := beside_others()) else "") if view.agent != me.first or items or sending or me.back and not me.whole and not fresh() else "Describe a task, or ask anything"
   soon = me.promised and me.promised[1] > me.now and (again(me.promised[1] - me.now) or ("will be sent after your last words", "warn")) or quiet()
   return plate(column(edit(draft.text, draft.caret, hint=hint, rest=ghost(), most=max(3, me.height // 3), **({"from": draft.start} if picked() else {}), **({"code": [*([len(part), look_] for part, look_ in python(draft.text[:20000])), [0, ""]]} if draft.python else {})), *steered(goes if goes[:1] not in ("", "@") else view.agent, goes if goes[:1] == "@" else "", soon)), "fill", edge="bar", style="line" if not me.focused else "keyword" if draft.python else "accent")
 

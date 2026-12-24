@@ -70,6 +70,10 @@ def headed(one):
   """What a session is called. One with no name of its own bears the whole path of its folder, whose last part is enough."""
   name = " ".join(one["name"].split())
   return name.rstrip("/").rsplit("/", 1)[-1] or name if name[:1] in "~/" else name
+def beside_others():
+  """The session of this window as each row tells it, when he has another one: then the input says where his words go."""
+  those = [one for one in siblings.rows or [] if one["name"] and not one.get("archived")]
+  return next((one for one in those if one["id"] == getattr(me, "session", None)), None) if len(those) > 1 else None
 def how(one):
   """The state of a session in a word or two, and how long ago something happened there."""
   return HOW.get(one.get("state"), ""), seconds(max(0, me.now - one["at"])) if one.get("at") else ""

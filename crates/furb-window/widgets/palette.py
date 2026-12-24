@@ -195,4 +195,4 @@ def _(below):
   return hints(("↑ ↓", "move", ""), ("enter", "select" if p.of else "open" if one and (one.slash[:1] == "@" or one.group == "Sessions") else one.says[0] if one else "run", "enter"), *[("tab", one.says[1] if one else "", "tab")] * bool(one and one.also and not p.of), ("esc", "back" if p.of else "close", "esc"))
 
 @wrap("offers")
-def _(those): return [("ctrl+p", "palette", "ctrl+p"), *(those or [])]
+def _(those): return [("ctrl+p", "sessions" if beside_others() else "palette", "ctrl+p"), *(those or [])]
