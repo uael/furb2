@@ -12,10 +12,12 @@ PLANTS = [
   ("what he said meanwhile is never looked at", 'elif now["last"] == text: return', "else: return"),
   ("it asks for ever", '      now["tries"] += 1\n', ""),
   ("two are asked at once", ' and not now["asks"]', ""),
-  ("a sentence is a name", "len(name) <= 48 and len(name.split()) <= 6 and ", ""),
+  ("a sentence is a name", "len(name) <= 48 and len(name.split()) <= 4 and ", ""),
   ("a number is a name", ' and re.search(r"[^\\W\\d_]", name)', ""),
   ("a model that fails is told as a fault", "except (Refused, TimeoutError)", "except TimeoutError"),
-  ("a model that never answers holds it for good", "timeout(90)", "timeout(90000)"),
+  ("a model that never answers holds it for good", "timeout(55)", "timeout(90000)"),
+  ("a bad name is asked again with no word of why", "more + _BRIEF", "_BRIEF"),
+  ("a bad name is the end of it", 'for more in "", "The last answer was no title of two to four words. ":', 'for more in [""]:'),
 ]
 
 def _open(w, kind): return [name for name, call in w.open.items() if call[0] == kind]
@@ -73,12 +75,18 @@ def others(texts, Walk):
   if _asks(w): return f"an agent that another one began opens {_asks(w)}"
 
 def wrong(texts, Walk):
-  for name, error in ("The person wants to repair the login of the tracker", None), ("42", None), ("...", None), (None, "no model answers"):
+  """What is no title of two to four words is asked once more, and a model that fails is not."""
+  for name, error in ("The person wants to repair the login of the tracker", None), ("Repair the big tracker login", None), ("42", None), (None, "no model answers"):
     w = _begun(texts, Walk, "Repair the login"); _, made = _answers(w, name, error)
     if made or _reads(w): return f"{name or error} is written by {made}, and the agent reads {_reads(w)}"
+    if bool(_open(w, "talk")) == bool(error): return f"after {name or error} there is open {_asks(w)}"
+    if name == "42":
+      asked, made = _answers(w, "Tracker login")
+      if "no title of two to four words" not in asked or len(made) != 1: return f"after a number it is asked {asked!r}, and the name is written by {made}"
+    elif name and (_answers(w, name)[1] or _asks(w)): return f"after {name} twice there is open {_asks(w)}"
 
 def slow(texts, Walk):
-  w = _begun(texts, Walk, "Repair the login"); w.give(_open(w, "talk")[0], "naming"); w.now += 91; w.step("tick")
-  if _open(w, "ask") or not _open(w, "talk"): return f"after 91 s there is open {_asks(w)}"
+  w = _begun(texts, Walk, "Repair the login"); w.give(_open(w, "talk")[0], "naming"); w.now += 56; w.step("tick")
+  if _open(w, "ask") or not _open(w, "talk"): return f"after 56 s there is open {_asks(w)}"
 
 SCENES = {"the first work of a person names the session": names, "a greeting names nothing": greeted, "who else speaks names nothing": others, "a model that names badly": wrong, "a model that never answers": slow}

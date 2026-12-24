@@ -1,7 +1,6 @@
 title = "Names of sessions"
 about = "Names a session by what you first ask there, and lets you give it another name."
 default = true  # whether each agent runs it from its start
-needs = ["agents"]
 
 [settings.model]
 title = "Model that names"

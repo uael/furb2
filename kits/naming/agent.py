@@ -40,11 +40,13 @@ async def _names(now):
   finally: now["asks"] = False
 
 async def _asks(text):
-  """The name that a model gives, or none: when his words name no work, when it writes a sentence, and when it fails or is slow."""
+  """The name that a model gives within a minute, or none: when his words name no work, when it fails or is slow, and when it writes no title twice."""
   if not (own := kits.get("agents")): return ""
   try:
-    one = await own.start_agent("naming", settings["model"], bare=True)
-    async with asyncio.timeout(90): name = await own.consult(str, _BRIEF + shorten(text, 4000), one)
-  except (Refused, TimeoutError): return ""
-  name = " ".join(str(name).split()).strip("\"'`*#.- ")
-  return name if len(name) <= 48 and len(name.split()) <= 6 and re.search(r"[^\W\d_]", name) else ""
+    async with asyncio.timeout(55):
+      for more in "", "The last answer was no title of two to four words. ":
+        one = await own.start_agent("naming", settings["model"], bare=True)
+        name = " ".join(str(await own.consult(str, more + _BRIEF + shorten(text, 4000), one)).split()).strip("\"'`*#.- ")
+        if not name and not more or len(name) <= 48 and len(name.split()) <= 4 and re.search(r"[^\W\d_]", name): return name
+  except (Refused, TimeoutError): pass
+  return ""
