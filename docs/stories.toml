@@ -416,7 +416,7 @@ lines = [
   { says = "With no kit on that asks models he reads once how to turn one on, and once it is on his message is answered with nothing more to press.", at = "kits/claude", run = "breaks:kitless" },
   { says = "With no account, one press plays a real piece of work with each step in plain words.", at = "window" },
   { says = "He begins as in a graphical program: a folder, a session, a model with its effort, then his words.", at = "window" },
-  { says = "Before his first words he chooses the machine, the project and the session in the row of the input.", at = "window" },
+  { says = "Before his first words he chooses the machine, the project, the session, the model with its effort and the kits in the row of the input.", at = "window" },
   { says = "He chooses the folder from the projects that he has, or from his repositories on GitHub, which furb then fetches.", at = "window" },
 ]
 
@@ -475,16 +475,18 @@ way = [
   "He pauses, archives or removes several in one act.",
 ]
 lines = [
-  { says = "He finds each past session by its words or its name, and opens, pauses or ends it from that list.", at = "window" },
-  { says = "The list has the sessions of each project under its name, also those that work with no window, with their size and age, and on a row he renames, archives or, after one question, removes one.", at = "window" },
+  { says = "He finds each past session by its words or its name in that list, and opens it there.", at = "window" },
+  { says = "The list has the sessions of each project under its name, also those that work with no window, with their size and age.", at = "window" },
   { says = "He chooses several sessions in the list and pauses or ends them in one act, also those that still open.", at = "window" },
   { says = "Each project has a small logo or a colored sign of its own, the same at each place where it is named.", at = "window" },
   { says = "Each session says with no press whether it works, rests or cannot be reached, who began it and what it does now.", at = "window" },
   { says = "The sessions of all worktrees of a repository stand under the one name of that project, each with its branch.", at = "crates/furb-session" },
   { says = "A session that he removes goes with all its files to the trash of his system, and no empty row of it stays.", at = "crates/furb-session" },
   { says = "A session with no folder says so in the top and in the list.", at = "window" },
-  { says = "He keeps a session or an agent at the top of its list, and puts sessions into groups that he names.", at = "window" },
+  { says = "He keeps a session or an agent at the top of its list.", at = "window" },
   { says = "A session begun with no folder has a place of its own for its files, and he can open it.", at = "crates" },
+  { says = "On a row of that list he renames, pauses, ends or archives a session or, after one question, removes it.", at = "window" },
+  { says = "He puts his sessions and agents into groups that he names.", at = "window" },
 ]
 
 [[story]]
@@ -498,15 +500,16 @@ way = [
   "He goes there, answers, and one step back leads to where he was.",
 ]
 lines = [
-  { says = "A session gets a short name by itself, he can give it another, and it needs no folder.", at = "crates/furb-session" },
+  { says = "He gives a session another name from its row or by a command.", at = "crates/furb-session" },
   { says = "One key opens from anywhere the list of all sessions under their projects: first those that work, then those that wait for him, then those that rest. A press leads to a session or to one agent in it.", at = "window" },
   { says = "A press on a project opens it with an empty input and its old sessions below, and opens or wakes none of these.", at = "window" },
   { says = "A session that he chooses opens in the same window with its page, its side and its draft at once, and one step back leads to the one before.", at = "window" },
   { says = "The name that furb gives a session comes within a minute, says in two to four words what it is about, and is never a number.", at = "crates/furb-session" },
   { says = "A name that he gave to a session stands through each restart and each new furb, and none made by itself takes its place.", at = "crates/furb-session" },
-  { says = "He puts an agent away from its row, finds it again under what was put away, and one press opens it with all that it knew.", at = "kits/agents" },
+  { says = "He puts an agent away from its row, and finds it again under what was put away.", at = "kits/agents" },
   { says = "A session and its pane have one name: a new name for one is the name of both, and the old one still finds it.", at = "kits/rex" },
   { says = "When he chooses at the input who reads him, the page goes to that agent at once, as after a press in the list of agents.", at = "window" },
+  { says = "An agent that was put away opens again by one press with all that it knew.", at = "kits/agents" },
 ]
 
 [[story]]
@@ -522,7 +525,7 @@ way = [
 lines = [
   { says = "A long paste stands as a few rows and slows no key.", run = "window:pasted", at = "window" },
   { says = "He pastes or drops an image: the model sees it, and the window shows it.", run = "window:drops", at = "kits/sight" },
-  { says = "He puts a draft away and brings it back, or writes it in his own editor.", at = "window" },
+  { says = "He writes his draft in his own editor and has it back in the input.", at = "window" },
   { says = "The input has two ways, words and Python: he changes it by a press or a key, and Python runs at once with its result below.", run = "flows:runs-python", at = "window" },
   { says = "What takes a word away or refuses a question empties what he wrote first.", at = "window" },
   { says = "ctrl+s puts the draft away with its files and images, and brings it back whole.", at = "window" },
