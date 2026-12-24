@@ -251,6 +251,16 @@ def steps(from_, to):
     elif view.read: to_talk()
   finally: trail.steps = False
 
+# The side buttons of a mouse go as in a browser, also over a draft, which stays in the input. What lies over the page is the last place where he went, so back shuts that first.
+@key("back", over=True)
+def _():
+  if dialogs or now.form or now.seek is not None: press("esc")
+  elif trail.was: steps(trail.was, trail.next)
+  elif view.agent != home(): go(home())
+@key("forward", over=True)
+def _():
+  if not dialogs and trail.next: steps(trail.next, trail.was)
+
 def moves_on(): return not (draft.text or dialogs or turned() or now.form or now.seek is not None)
 @key("alt+left", over=True)
 def _():

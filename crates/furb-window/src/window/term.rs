@@ -400,6 +400,9 @@ fn moused(words: &str, last: u8) -> Input<'static> {
     2 if last == b'M' => "menu",
     32 => "drag",
     35 => "move",
+    // The two buttons at the side of a mouse are keys, since the place of the pointer means nothing to them.
+    128 if last == b'M' => return input("key", "back"),
+    129 if last == b'M' => return input("key", "forward"),
     _ => "",
   };
   Input { what, text: "", at: (x.saturating_sub(1), y.saturating_sub(1)) }
