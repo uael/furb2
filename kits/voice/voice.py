@@ -487,12 +487,22 @@ class Talk:
     """Give the agent what he said, as one message, with what he did not hear since he spoke on."""
     text, upto, self.pieces = " ".join(one.text for one in self.pieces), self.pieces[-1].upto, []
     missed, self.missed = " ".join(one[:300] for one in self.missed), []
-    self.store.turn(upto, "voice" + f', before he heard: "{missed}"' * bool(missed), text)
+    news = self.room.news()
+    self.store.turn(upto, "voice" + f', before he heard: "{missed}"' * bool(missed) + f", and he has not heard what the others told since:\n{news}\n" * bool(news), text)
+    if news:
+      self.store["news"] = []
     self.said("person", text)
     self.room.flush()
     self.due = time.monotonic() + FIRST_PULSE
     self.phone.tell(is_="waits" if self.room.ill else "sent", text=text)
     self.ready.set()
+
+  def back(self):
+    """He is there again, so he hears what became of his things meanwhile, with no question of his."""
+    if news := self.room.news():
+      self.store.turn(0, "news", news)
+      self.store["news"] = []
+      self.room.flush()
 
   # What he hears.
 
@@ -692,6 +702,7 @@ class Site:
       if given["epoch"] != phone.epoch:
         talk.store["voice"] = given["voice"]
       phone.join(socket, given["page"], given["epoch"], int(given["got"]))
+      talk.back()
       talk.ready.set()
       talk.room.changed.set()
     with contextlib.suppress(ConnectionError):  # he can be gone before he gets an ack, and his page sends again what got none

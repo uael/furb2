@@ -28,6 +28,7 @@ Load the skill `kits` before the first edit, and for a part of the window the sk
 
 ## Scenes and cases
 
+- With many agents at work a command that needs a place waits 5 to 15 minutes, `cargo xtask check ..` and `cargo xtask try ..` too. These need none: `xtask/check/kit.py kits/NAME`, `commands.py`, `apart.py`, `names.py`, and by `uv run -q xtask/check/window.py NAME`, with `FURB` and `FURB_BIN` at the whole path of `target/ready/furb`, one scenario on your tree in 10 s. So prove there, and leave the rest to the checks after the landing. A `try.py` that takes no name of a case waits whole: give it names, as `main()` of `kits/mcp/try.py`.
 - `try.py NAME` with one case and no `+` waits for no place, and with two cases or a planted fault it waited 30 to 80 s: begin each case as a command of its own, side by side, and play the planted faults once, before the landing. A `try.py` that loads `xtask/check/window.py`, such as that of dictation, runs by `uv run -q`, since the `python3` of macOS cannot read that file.
 - A stand-in of a server that a case never talks to still has to end: `python3` with no argument reads its stdin for ever, and the case then says `never ends`.
 - A `try.py` that plants by `replace` changes nothing once the text that a planted fault changes was written anew, and then says that the fault was not seen. Look for its old words in the program before you look for a hole in the case.

@@ -5,6 +5,7 @@ DONE = "say", "answer", "stop", "forget", "first_programs", "commands"  # what i
 # After how many seconds an answer is late, and how many times as long he waits before he hears of it again: 30 s, 90 s, 4.5 min, 13 min. On the day
 # from which this comes he asked after 3 and after 4 minutes whether his question had gone out.
 LATE, MORE = 30, 3
+NEWS = 600  # the seconds that the oldest word of the others waits before he hears the news of it, so ten things that end at once are one talk
 
 
 def ago(seconds):
@@ -110,6 +111,11 @@ class Room:
     self.store["late"] = steps
     return True
 
+  def news(self):
+    """What the others told people in the room and he never heard, once the oldest of it has waited long enough. Who gives it to the voice empties it."""
+    rows = self.store["news"] or []
+    return "\n".join(f"- {time.strftime('%H:%M', time.localtime(at))} {who}: {text}" for at, who, text in rows) if rows and time.time() - rows[0][0] >= NEWS else ""
+
   async def answers(self, agent, name, text):
     """Answer in his name what another agent asked. He must have spoken since the voice has the question, so no agent decides for him."""
     if self.spoke <= self.put_at.get(f"question {agent}/{name}", 0):
@@ -167,8 +173,14 @@ class Room:
       self.at.pop((agent, w[ends]), None)
       self.why.pop((agent, w[ends]), None)
     if agent != self.agent:
+      match kind, w:
+        case "say", [by, to, _, text] if cause and to in ("", "@people", self.who) and not str(by).startswith("command"):
+          self.store["news"] = [*(self.store["news"] or []), [at, agent, text[:600]]][-30:]
+        case "message", [who, _, about, _] if not cause and who == self.who and not about.startswith(("voice", "question", "news")):
+          self.store["news"] = []  # he types, so he sits at the window that shows all of it
       return
     match kind, w:
+      case "message", [_, _, "news", _] if not cause: self.asked = True  # the server said it, so it is no word of his
       case "message", [who, to, about, _] if not cause and who[0] == "@" and to != "@people":
         if about.startswith("question "):
           self.put_at[about] = row

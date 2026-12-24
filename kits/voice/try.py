@@ -452,6 +452,25 @@ async def elsewhere(yard, phone):
   assert len(yard.log("message")) == 1, yard.log("message")
 
 
+async def news(yard, phone):
+  """He was away while others told people what they did. When he is there again he hears of it with no question, once. With his next words stands what came since, and what he typed at the window says that he has seen all of before."""
+  brought = lambda: [words for words in yard.log("message") if words[2] == "news" or "has not heard" in words[2]]
+  await phone.speak(speech("Please count all the files of the project."))
+  await until("the answer", lambda: "There are forty two." in phone.texts("furb"))
+  assert not brought(), f"news of a moment ago are brought: {brought()}"
+  await phone.cut()
+  await asyncio.sleep(4)
+  await phone.call()
+  await until("the news", lambda: "The door is red." in phone.texts("furb"))
+  assert [words[2] for words in brought()] == ["news"] and "main: The red door is painted." in brought()[0][3], brought()
+  yard.furb("say", "And the gate?")
+  await until("what is new", lambda: any("blue gate" in words[3] for words in yard.log("say", True, agent="main")))
+  await asyncio.sleep(4)
+  await phone.speak(speech("So, how are you today my friend?"))
+  await until("his words", lambda: len(brought()) == 2)
+  assert "blue gate" in brought()[1][2] and "red door" not in brought()[1][2] and "gate" not in brought()[1][3], brought()
+
+
 def lates(phone): return [at for at, state in phone.states if state.get("is_") == "late"]
 
 
@@ -648,6 +667,8 @@ CASES = {  # each with what is written down, and the programs of the agent that 
     ['answer("All four parts are done.")']),
   late: (["Count the files."], ['say("I count them.")\nask(str, "count the files", "main")', 'say("There are forty two.")'],
     ['await bash("until [ -e go ]; do sleep 0.2; done")\nanswer("42")']),
+  news: (["Count the files.", "How are you?"], ['say("I count them.")\nask(str, "count the files", "main")', 'say("There are forty two.")', 'say("The door is red.")', 'say("Very well.")'],
+    ['say("The red door is painted.")\nanswer("42")', 'say("The blue gate is open.")']),
   known: (["Clean the folder."], ['say("I look.")\nask(str, "clean the folder", "main")', 'say("May I delete the old file?")'], ['a = call("ask", "@people", "None", "main begins work by itself: job1", [{"state": "jobs", "goes": True}])\na.by = None\nanswer(str(await ask(bool, "May I delete `old.csv`?", "@people")))']),
   over: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']), lost: (["Count the files."] * 3, FILES), cut: (["Count the files."], FILES),
   still: (["Count the files."], FILES), away: (["Count the files."], ['await bash("until [ -e go ]; do sleep 0.2; done")\n' + FILES[0]]), typed: ([], FILES), stranger: ([], []), off: (["Count the files."], FILES),
@@ -655,6 +676,7 @@ CASES = {  # each with what is written down, and the programs of the agent that 
 SOON = ("voice.py", "STILL = 15", "STILL = 1")
 SET = {still: [("voice.py", "BEAT, GONE = 3, 12", "BEAT, GONE = 0.2, 1")],
   quick: [("voice.py", "SHORT, LONG = 1.8, 2.5", "SHORT, LONG = 60, 60")],  # what a case changes in the kit
+  news: [("room.py", "NEWS = 600", "NEWS = 3")],
   late: [("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 4, 3"), SOON], known: [("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 3, 3"), SOON]}
 NEVER = ("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 9999, 3")  # on a slow machine no other case hears that something is late
 PLANTS = [
@@ -671,6 +693,9 @@ PLANTS = [
   (elsewhere, "agent.py", "bare(part[last]) == to", "0"),
   (late, "voice.py", "        if self.room.late():\n", "        if False:\n"),
   (late, "room.py", "int(math.log(gone / LATE, MORE))", "int(gone / LATE)"),
+  (news, "voice.py", "      talk.back()\n", ""),
+  (news, "voice.py", '* bool(news), text)\n    if news:\n      self.store["news"] = []', "* bool(news), text)"),
+  (news, "room.py", 'not about.startswith(("voice", "question", "news"))', "False"),
   (known, "room.py", 'if to[:1] != "@" and to not in (*seen, agent) and', 'if to[:1] == "@" or'),
   (known, "room.py", 'if said.get("state"):', "if False:"),
   (over, "voice.py", "    while (left := self.until - time.monotonic()) > 0:\n", "    while False:\n"),
