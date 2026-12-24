@@ -222,7 +222,7 @@ def one(i, f, s, on):
   mark = ("[✓] " if i in s.marks else "[ ] ") if f.many else ""
   about = f.looks.get(label, ["", ""])[0]
   weight = f"  {f.weights[label]:>3}/100" if label in f.weights else ""
-  return text((re.sub(rf"^{i + 1}[.)] ", "", label), "bold"), ("  recommended" if label in f.best else "", "accent"), (f"  {about}" if about else "", "dim"), lead=(f"{'›' if here else ' '} {i + 1}  {mark}", "bold warn" if here else "good" if i in s.marks else "dim"), right=(weight, "dim"), fill="mark" if here else "", on=f"choice pick {i}")
+  return text((re.sub(rf"^{i + 1}[.)] ", "", label), "bold"), ("  recommended" if label in f.best else "", "accent"), (f"  {about}" if about else "", "dim"), lead=(f"{'›' if here else ' '} {i + 1}  {mark}", "bold warn" if here else "good" if i in s.marks else "dim"), right=(weight, "dim"), fill="mark" if here else "fill", on=f"choice pick {i}")  # its ground is that of the card, so the whole of its rows lights under the pointer
 
 def tall(node, wide):
   """About how many rows a widget takes."""
@@ -287,7 +287,7 @@ def choices(f, s, on):
   rows = [one(i, f, s, on) for i in range(first, min(first + fit, n))]
   if n > fit: rows.append(text((f"{first + 1} to {min(first + fit, n)} of {n}", "faint"), lead="     "))
   if f.own and on and s.at == n: rows.append(edit(s.text, s.caret, hint="Type your own answer", most=max(3, me.height // 4), lead=pieces((f"› {f'{n + 1}  ' * bool(n)}", "bold warn"))))
-  elif f.own: rows.append(text((short(s.text) or "Type your own answer", "" if s.text else "faint"), lead=(f"  {f'{n + 1}  ' * bool(n)}", "dim"), cut=True, on=f"choice pick {n}"))
+  elif f.own: rows.append(text((short(s.text) or "Type your own answer", "" if s.text else "faint"), lead=(f"  {f'{n + 1}  ' * bool(n)}", "dim"), cut=True, fill="fill", on=f"choice pick {n}"))
   return rows
 
 def low(a, f, s, rows, room):
@@ -359,7 +359,7 @@ def cards():
   parts = [text((f"{part}  ", "dim"), told(s.given[part]), lead="  ", cut=True, on=f"choice step {i}") for i, part in enumerate(f.parts[:f.step])]
   if f.parts: parts.append(text((f.parts[f.step], "bold"), (f"  {f.step + 1} of {len(f.parts)}", "faint"), lead="  "))
   cuts.clear()
-  head = lambda *inside: column(*late, "", plate(column(row(text(asker(a), (" asks", "dim"), cut=True, grow=True), text((how, "faint"), ends, cut=True, w=max(1, len(how + ends[0])))), *tabs, *inside), "fill", edge="bar", style="warn", on="choice on"))
+  head = lambda *inside: column(*late, "", plate(column(row(text(asker(a), (" asks", "dim"), cut=True, grow=True), text((how, "faint"), ends, cut=True, w=max(1, len(how + ends[0])))), *tabs, *inside), "fill", edge="bar", style="warn", on="tell choice on"))
   used, rows = sum(tall(one, width()) for one in nodes([*tabs, *parts])), choices(f, s, on)
   if small := low(a, f, s, rows, me.height - 17 - used): return head(*parts, *small)
   answers = body(a, f, s, rows, used)

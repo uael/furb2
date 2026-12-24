@@ -94,7 +94,7 @@ def top():
   if here: right = [(short(", ".join(here), 40) + " here", "dim"), *right]
   if not me.beside and len(some) > 1: right += [("   ", ""), (spin() + " ", "accent", "key ctrl+b"), (f"{len(some)} agents", "dim", "key ctrl+b")] if any(a.agent != view.agent for a in going()) else [(f"   {len(some)} agents", "dim", "key ctrl+b")]
   if me.linked and not me.beside and not fresh(): right += brief(view.agent)
-  return text((last or "/", "bold", "folder"), (f"  {before}" if before else "", "faint", "folder"), lead=[("furb  ", "bold accent")] * (not fresh()) + [("← ", "dim", f"agent {home()}")] * (view.agent != home()) + [(view.agent + "  ", "bold", f"agent {home()}")] * (view.agent != "main"), right=right, cut=True)
+  return text((last or "/", "bold", "folder"), (f"  {before}" if before else "", "faint", "folder"), *[("   → forward", "faint", "key alt+right")] * bool(trail.next), lead=[("furb  ", "bold accent")] * (not fresh()) + [("← ", "dim", f"agent {home()}")] * (view.agent != home()) + [(view.agent + "  ", "bold", f"agent {home()}")] * (view.agent != "main"), right=right, cut=True)
 
 # The room.
 

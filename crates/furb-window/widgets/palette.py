@@ -1,7 +1,8 @@
 """palette: all that he can do, found by a few letters. ctrl+p opens it over the input, and enter or a press does the thing, or goes on to what it can be set to."""
 
 lately = state("deeds", used=[])  # what he did from here, the newest first
-HAS_KEY = {"quit": "ctrl+d"}
+KEYS = {"help": "f1", "model": "f2", "effort": "f3", "context": "f4", "config": "f6"}  # what he does each day. f5 and f9 belong to kits
+HAS_KEY = {"quit": "ctrl+d", "stop": "esc esc", **KEYS}
 SAME = re.compile(r"((?:ctrl|alt|shift)\+\S+|esc esc) does the same")
 
 def deed(name, does, slash="", about="", key="", group="", now_="", also=None, rare=False):
@@ -16,6 +17,8 @@ def deeds():
   stands_, mine = {"model": model, "effort": level}, {*sorts("command"), *FIRST}
   made = [deed(f"Answer {a.agent}", lambda a=a: (go(a.agent), setattr(now, "answers", (a.agent, a.name))), about=short(a.words[2]), group="Waits for you") for a in questions()]
   if view.agent != home(): made.append(deed(f"Go back to {home()}", lambda: go(home()), key="esc", group="Here"))
+  if trail.was and trail.was[-1] != [home(), None]: made.append(deed("Go back", lambda: press("alt+left", over=True), about="To the view before this one", key="alt+left", group="Here"))
+  if trail.next: made.append(deed("Go forward", lambda: press("alt+right", over=True), about="To the view that you went back from", key="alt+right", group="Here"))
   if where.at is not None: made.append(deed("Go to the end", lambda: press("ctrl+end"), about="What is said and done now", key="ctrl+end", group="Here"))
   for n, (takes, about, _, label) in usage().items():
     if n == "do": continue
@@ -117,6 +120,14 @@ def do_():
   """Find anything that you can do here, by a few letters. ctrl+p does the same."""
   Palette("", [], hint="Find what to do, an agent or a setting").on = True
 command(do_)
+def by_key(name, one):
+  """The key of a command does what its row in the list does."""
+  @key(one)
+  def _():
+    if turned() or now.form or not command_of(name): return False
+    do_()
+    palette_().begins(name)
+for name_, one_ in KEYS.items(): by_key(name_, one_)
 
 @on("pressed")
 def _(name):

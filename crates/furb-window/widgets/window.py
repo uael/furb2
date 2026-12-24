@@ -630,9 +630,18 @@ def home():
 
 def opens(agent): return [*me.words, "--agent", agent] if me.words else []
 
+trail = state("trail", was=[], next=[])  # the views that he came through, and those that he went back from, each as [agent, what of its context is read]
+trail.steps = False
+def leaves_view(agent, read):
+  """He goes from one view to another. A way to where he came from is a step back, so forward leads here again."""
+  if trail.steps: return
+  here_ = [view.agent, view.read]
+  if trail.was and trail.was[-1] == [agent, read]: trail.was.pop(); trail.next.append(here_)
+  else: trail.was, trail.next = [*trail.was[-49:], here_], []
 def go(agent):
   """Show the work of an agent. Each view comes back where it was left."""
   if agent not in agents or agent == view.agent and not view.read: return
+  leaves_view(agent, None)
   me.held = {}  # it is of the view before
   view.agent, view.read = agent, None
   refill()
@@ -952,12 +961,12 @@ def promise(**to):
 
 def tipped():
   """What the thing under the pointer tells now. It is asked again in each frame, so no tip outlives what it told of."""
-  what, _, rest = me.rests.partition(" ")
+  what, _, rest = me.rests.removeprefix("tell ").partition(" ")
   me.tip = call(f"tip of {what}", f, rest) if (f := sorts("tip").get(what)) else None
 
 def pressed(name):
   """A press on a thing. The function of its first word takes it, else the newest dialog or key that asked for a click."""
-  what, _, rest = name.partition(" ")
+  what, _, rest = name.removeprefix("tell ").partition(" ")  # a large ground takes a press and lights nothing
   me.tip = None
   emit("pressed", name)
   if f := sorts("click").get(what): call(name, f, rest)

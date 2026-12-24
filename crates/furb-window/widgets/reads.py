@@ -6,7 +6,9 @@ TURN_NAMES = re.compile(r"(reply|ask|bash|read|write|files|call|first_programs|c
 
 def read_open(kind="", at=None, name="", upto=0):
   """Open what the agent of this view reads: one kind or all of it, or the one part at that place."""
-  view.read = {"kind": kind, "at": at, "name": name, "upto": upto}
+  one = {"kind": kind, "at": at, "name": name, "upto": upto}
+  if one != view.read: leaves_view(view.agent, one)
+  view.read = one
   me.held, me.empty = {}, 0
   items[:], heights[:] = [], []
   where.at, where.skip, where.drew, now.hit = None, 0, None, None
@@ -25,6 +27,7 @@ def step_past(by):
 
 def to_talk():
   """Back to the talk, at the row where he left it."""
+  if view.read: leaves_view(view.agent, None)
   view.read, came_in.of, came_in.texts, came_in.parts = None, None, {}, []
   me.held = {}
   for key in [k for k in seen if k[:6] == "reads "]: del seen[key]
@@ -196,7 +199,7 @@ def _(below):
   name = those[0].title if r["at"] is not None and len(those) == 1 else r["kind"] or "Everything"
   when = next((f"  before {clock(at)}" for row, at, _ in pasts() if row - 1 == r["upto"]), "") if r["upto"] else ""
   if me.width < 100: told = [(f"  {thousands(sum(p.tokens for p in those))}", "dim")] * bool(those)
-  return text((name, "bold"), (f" of {view.agent}" * (me.width >= 100), "dim"), (when, "dim"), *told, lead=[("← ", "dim", "to_talk"), ("the talk   ", "dim", "to_talk")], right=below[1].get("right", []) if below and below[0] == "t" else [], cut=True)
+  return text((name, "bold"), (f" of {view.agent}" * (me.width >= 100), "dim"), (when, "dim"), *told, lead=[("← ", "dim", "to_talk"), *[("→ ", "dim", "key alt+right")] * bool(trail.next), ("the talk   ", "dim", "to_talk")], right=below[1].get("right", []) if below and below[0] == "t" else [], cut=True)
 
 @wrap("foot")
 def _(below):
@@ -218,3 +221,27 @@ def _():
 def _():
   if not view.read or draft.text or turned() or dialogs: return False
   step_past(1)
+
+def steps(from_, to):
+  """One view back or forward, as he left it. That of an agent that is gone is left out."""
+  while from_ and from_[-1][0] not in agents: from_.pop()
+  if not from_: return
+  to.append([view.agent, view.read])
+  agent, read = from_.pop()
+  trail.steps = True
+  try:
+    if agent != view.agent: go(agent)
+    if read: read_open(read["kind"], read["at"], read["name"], read["upto"])
+    elif view.read: to_talk()
+  finally: trail.steps = False
+
+def moves_on(): return not (draft.text or dialogs or turned() or now.form or now.seek is not None)
+@key("alt+left", over=True)
+def _():
+  """In a draft this key goes by a word, and with none by a view."""
+  if not moves_on() or not trail.was: return False
+  steps(trail.was, trail.next)
+@key("alt+right", over=True)
+def _():
+  if not moves_on() or not trail.next: return False
+  steps(trail.next, trail.was)
