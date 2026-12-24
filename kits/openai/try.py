@@ -470,6 +470,7 @@ class Own(http.server.BaseHTTPRequestHandler):
     if at.plain and 'reasoning_effort' in body:
       return self.says({'error': {'message': '"%s" does not support thinking' % body['model'], 'type': 'invalid_request_error'}}, 400)
     at.loaded.add(body['model'])
+    at.open.wait(60)
     if self.path == '/api/generate':
       return self.says({'model': body['model'], 'response': '', 'done': True, 'done_reason': 'load'})
     self.says(''.join('data: %s\n\n' % (line if isinstance(line, str) else json.dumps(line)) for line in at.gives[:-2] + [{'choices': [], 'usage': {'prompt_tokens': 9, 'completion_tokens': 3}}, '[DONE]']))
@@ -479,6 +480,8 @@ def serve(kind, names=('qwen',), reads=32768, loaded=(), plain=False, port=0, pr
   at = http.server.ThreadingHTTPServer(('127.0.0.1', port), Own)
   at.daemon_threads, at.handle_error = True, lambda *_: None  # who asked may have left
   at.slow = 0  # seconds until it says how much its models read
+  at.open = threading.Event()  # whether it goes on with what it was asked
+  at.open.set()
   at.kind, at.names, at.reads, at.loaded, at.plain, at.asked, at.gives = kind, names, reads, set(loaded), plain, [], called(json.dumps({'program': program})) if program else WHOLE
   threading.Thread(target=at.serve_forever, daemon=True).start()
   return at
@@ -627,6 +630,50 @@ def starts_late(program, folder):
   assert waits[0].startswith('no network: no server answers on this machine. Start Ollama, LM Studio or llama.cpp. Looked for at %d,' % port), waits
 
 
+def in_turn(program, folder):
+  """Of all sessions of the machine so many ask at once as he said, the first come first, each that waits says so, and one that is killed in the row or in its reply holds up nobody."""
+  at, ran = serve('llama.cpp'), {}
+  at.open.clear()
+
+  def begins(name, **more):
+    """One more agent, once it asks or says that it waits."""
+    os.mkdir(os.path.join(folder, name))
+    it, says = Mine(program, os.path.join(folder, name), at.server_port), threading.Event()
+    it.env['XDG_STATE_HOME'], it.settings['at_once'] = folder, 1
+    with open(os.path.join(it.folder, 'ask.json'), 'w') as file:
+      json.dump({'model': 'local/qwen', 'effort': None, 'system': name, 'history': HISTORY, 'same': 0, 'agent': name, 'settings': it.settings}, file)
+    ran[name] = child = subprocess.Popen([sys.executable, '-B', program], cwd=it.folder, env=it.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+    if name == 'a':
+      until = time.time() + 15
+      while not at.asked and time.time() < until:
+        time.sleep(0.02)
+    else:
+      said = child.stdout.readline()
+      assert 'llama.cpp takes 1 at once, and %d came first' % (len(ran) - 1) in said, (name, said)
+  late = threading.Timer(15, lambda: [child.kill() for child in ran.values()])
+  late.start()
+  try:
+    for name in 'abcd':
+      begins(name)
+    ran['b'].kill()  # in the row
+    ran['a'].kill()  # in its reply
+    until = time.time() + 10
+    while len(at.asked) < 2 and time.time() < until:
+      time.sleep(0.02)
+    time.sleep(0.6)  # one that does not wait would have asked by now
+    assert len(at.asked) == 2, 'after two were killed %d had asked' % len(at.asked)
+    at.open.set()
+    ends = {name: ran[name].communicate() for name in 'cd'}
+  finally:
+    late.cancel()
+    at.open.set()
+    for child in ran.values():
+      child.kill()
+  assert [body['messages'][0]['content'] for _, body, _ in at.asked] == ['a', 'c', 'd'], [body['messages'][0] for _, body, _ in at.asked]
+  assert all('"done"' in out for out, _ in ends.values()), ends
+  assert os.listdir(os.path.join(folder, 'furb/openai/row', *os.listdir(os.path.join(folder, 'furb/openai/row')))) == ['row'], 'a file of who left stays in the row'
+
+
 def his_own(program, folder):
   """A service that he named local himself stays that one."""
   at = serve('Ollama')
@@ -680,6 +727,7 @@ OWN = {
   starts_late: [("else 'no network', nobody", "else 'refused', nobody")],
   by_key: [("if not given.get('url') else ('', '')", ""), ("'key': {'env': variable}} if url", "'key': None} if url")],
   each_named: [("  'mistral': ", "  'mistrals': ")],
+  in_turn: [("count += 1\n", "count += 0\n"), ("            os.remove(path)\n", "            count += 1\n"), ("      with alone():\n        os.remove(path)", "      pass"), ("max(numbers, default=0) + 1", "10 ** 6 - max(numbers, default=0)"), ("if ahead != told:", "if False:")],
   his_own: [(" and not any(one.get('name') == 'local' and one.get('url') for one in settings['services'])", "")],
 }
 

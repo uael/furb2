@@ -25,12 +25,18 @@ name = { type = "text", about = "What you call it, and what the names of its mod
 url = { type = "text", about = "Its address, up to the part before /chat/completions, such as http://desk.local:8080/v1" }
 key = { type = "secret", about = "Where its key stands: { file = \"~/a.key\" }, { env = \"NAME\" } or { keychain = \"service\" }. With none, it is asked with no key" }
 window = { type = "number", about = "How many tokens its models read, when it does not say so itself" }
+at_once = { type = "number", about = "How many requests it takes at once from all sessions of this machine. The others wait their turn. With none, it decides itself" }
 signed = { type = "text", about = "When /openrouter got the key" }
 
 [settings.local]
 type = "list of numbers"
 default = [11434, 1234, 8080, 9931]
 about = "The ports of this machine at which a server of models is looked for: that of Ollama, that of LM Studio and the two of llama.cpp. A model that is found there is named local/ and its name, such as local/qwen3:8b. An empty list looks nowhere"
+
+[settings.at_once]
+type = "number"
+default = 0
+about = "How many requests each server of models on this machine takes at once, for all sessions together, so that a reply stays fast. The others wait their turn, the first come first. 0 leaves it to the server"
 
 [settings.hosts]
 type = "list of texts"

@@ -16,7 +16,7 @@ each time, and so is a reply that was `cut` in the middle, whose text a line wit
 why: `too long`, `too much`, `refused`, and `needs a person`.
 
 `openai.py sign_in FILE` gets a key of OpenRouter for a person who allows it on a page of a browser."""
-import base64, hashlib, http.client, http.server, itertools, json, os, queue, re, secrets, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
+import base64, contextlib, fcntl, hashlib, http.client, http.server, itertools, json, os, queue, re, secrets, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
 
 AGAIN = 'limit', 'busy', 'no network', 'hangs', 'cut'  # what a later try can cure
 STATUS = {401: 'needs a person', 402: 'needs a person', 404: 'needs a person', 413: 'too long',
@@ -479,6 +479,54 @@ def window(name, service, heads):
   return told
 
 
+@contextlib.contextmanager
+def turn(service, most):
+  """One of the requests that a server takes at once, for the agents of all sessions on this machine, the first come first. Each has a file of its own that it holds
+  until its reply ended, so one that was killed leaves the row by itself. The file `row` is held while the row is looked at or grows, or two could be the last one."""
+  if not most > 0:
+    yield
+    return
+  folder = os.path.join(STATE, 'row', hashlib.sha256(service['url'].encode()).hexdigest()[:16])
+  os.makedirs(folder, exist_ok=True)
+
+  @contextlib.contextmanager
+  def alone():
+    with open(os.path.join(folder, 'row'), 'a') as row:
+      fcntl.flock(row, fcntl.LOCK_EX)
+      yield sorted(int(name) for name in os.listdir(folder) if name.isdigit())
+
+  def before(mine):
+    """How many that came first are still there."""
+    count = 0
+    with alone() as numbers:
+      for number in numbers[:numbers.index(mine)]:
+        path = os.path.join(folder, str(number))
+        with open(path) as other:
+          try:
+            fcntl.flock(other, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            os.remove(path)
+          except BlockingIOError:
+            count += 1
+    return count
+  with alone() as numbers:
+    mine = max(numbers, default=0) + 1
+    path = os.path.join(folder, str(mine))
+    held = open(path, 'w')
+    fcntl.flock(held, fcntl.LOCK_EX)
+  told = None
+  with held:
+    while (ahead := before(mine)) >= most:
+      if ahead != told:
+        to_inbox(waits='%s takes %d at once, and %d came first' % (service['called'], most, ahead), until=None)
+      told = ahead
+      time.sleep(0.2)
+    try:
+      yield
+    finally:
+      with alone():
+        os.remove(path)
+
+
 def attempt(ask, settings):
   """Ask once, and give the end of the reply with what its thought is kept by. The name of the agent and its first turn keep a conversation on
   the host that holds its cache."""
@@ -503,7 +551,8 @@ def attempt(ask, settings):
       'session_id': hashlib.sha256(json.dumps([ask.get('agent'), ask['system'], ask['history'][:1]]).encode()).hexdigest()} if router else {'stream_options': {'include_usage': True}, 'reasoning_effort': effort})
     body = json.dumps({key: value for key, value in body.items() if value}).encode()
     try:
-      used, thought = listen(service['called'], urllib.request.Request(url + '/chat/completions', body, heads), calls, settings['quiet'], settings['stall'])
+      with turn(service, settings['at_once'] if near else service.get('at_once') or 0):
+        used, thought = listen(service['called'], urllib.request.Request(url + '/chat/completions', body, heads), calls, settings['quiet'], settings['stall'])
       return dict(used, usd=0 if near else used['usd'], window=reads(), keeps=KEEPS if claude else None, who=payer(service), version=thought.pop('by', None)), lambda: thought['details'] and save(mine, thought)
     except urllib.error.HTTPError as no:
       said = no.read().decode(errors='replace')
@@ -660,7 +709,7 @@ def sign_in(given):
 
 def main():
   ask = json.load(open('ask.json'))
-  given, called = {'services': [], 'hosts': [], 'quiet': 30, 'stall': 600}, 'OpenRouter' if ask['model'].startswith('openrouter/') else 'the server of ' + ask['model']
+  given, called = {'services': [], 'hosts': [], 'quiet': 30, 'stall': 600, 'at_once': 0}, 'OpenRouter' if ask['model'].startswith('openrouter/') else 'the server of ' + ask['model']
   for tries in itertools.count(1):
     try:
       done, keep = attempt(ask, dict(given, **ask.get('settings') or {}))
