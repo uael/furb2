@@ -6,7 +6,7 @@ use furb_machine::{files::{self, Kind}, held};
 use rustix::process::{Pid, getpid, test_kill_process};
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
-use std::{fs, io::{BufReader, Read as _, Write as _}, path::{Path, PathBuf}};
+use std::{fs, io::{BufReader, Read as _, Write as _}, path::{Path, PathBuf}, thread::{self, JoinHandle}};
 
 const STATE: Kind = Kind { name: "window", version: 1 };
 
@@ -17,6 +17,8 @@ pub(super) struct Slot {
   lock: fs::File,
   /// This process left it as the build before.
   pub(super) mine: bool,
+  /// The state that is on its way to the disk.
+  writes: Option<JoinHandle<Result<()>>>,
 }
 
 /// What a window finds as it opens.
@@ -37,7 +39,7 @@ impl Slot {
     let left = left.parse().ok().and_then(Pid::from_raw);
     let mine = left == Some(getpid());
     let comes = !mine && left.is_some_and(|pid| test_kill_process(pid).is_ok());
-    (!comes).then(|| Self { name: name.to_owned(), folder: folder.to_owned(), lock, mine })
+    (!comes).then(|| Self { name: name.to_owned(), folder: folder.to_owned(), lock, mine, writes: None })
   }
 
   /// The slot of a window that opens, on an agent or on none: the one that it left as the build before, else that of the window which closed last
@@ -113,9 +115,29 @@ impl Slot {
   }
 
   pub(super) fn write(&self, state: &str) -> Result<()> {
-    let path = self.file("window");
-    files::keep(&path, STATE, "", state.as_bytes()).map_err(Fault::at(&path))
+    keep(&self.file("window"), state)
   }
+
+  /// Write it beside the window, since a disk that is busy takes as long as some frames. While the one before is on its way it begins none, and says so.
+  #[expect(clippy::disallowed_methods, reason = "the next one, and the end of the window, wait for it")]
+  pub(super) fn begins(&mut self, state: &str) -> Result<bool> {
+    if self.writes.as_ref().is_some_and(|one| !one.is_finished()) {
+      return Ok(false);
+    }
+    self.ends()?;
+    let (path, state) = (self.file("window"), state.to_owned());
+    self.writes = Some(thread::spawn(move || keep(&path, &state)));
+    Ok(true)
+  }
+
+  /// Wait until what is on its way stands on the disk.
+  pub(super) fn ends(&mut self) -> Result<()> {
+    self.writes.take().and_then(|one| one.join().ok()).unwrap_or(Ok(()))
+  }
+}
+
+fn keep(path: &Path, state: &str) -> Result<()> {
+  files::keep(path, STATE, "", state.as_bytes()).map_err(Fault::at(path))
 }
 
 /// The agent on which the window of a slot was opened.

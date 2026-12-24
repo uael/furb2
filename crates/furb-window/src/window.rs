@@ -29,8 +29,8 @@ use term::{Input, Term};
 
 /// How often it looks for a new text of a widget, and for the size of a terminal that does not tell it.
 const WATCH: f64 = 0.25;
-/// How long a changed draft may stand in memory alone.
-const PAUSE: f64 = 0.5;
+/// How long a changed draft may stand in memory alone, since a kill takes what stands there.
+const PAUSE: f64 = 0.1;
 /// How long the pointer rests on a thing before its widgets hear of it.
 const REST: f64 = 0.35;
 /// How long he did nothing before the widgets are copied for the next window, since that takes as long as some frames.
@@ -426,7 +426,7 @@ impl Window<'_> {
 
   /// Wait for a key, for the session or for the next moment at which something is due. It says whether a person did something.
   fn wait(&mut self, now: f64, typed: &mut Events, arena: &Bump) -> Result<bool> {
-    let times = [self.clock, self.news, self.pointer.still, self.link.due(), self.later.as_ref().map(|(_, at)| *at), self.term.halves().then_some(now + ESCAPE), (!self.next.0.is_empty()).then_some(now)];
+    let times = [self.clock, self.news, self.pointer.still, self.link.due(), self.later.as_ref().map(|(_, at)| *at), self.term.halves().then_some(now + ESCAPE), (!self.next.0.is_empty()).then_some(now), Some(self.due)];
     let due = times.into_iter().flatten().fold(self.watch, f64::min);
     let most = Timespec::try_from(Duration::from_secs_f64((due - now).clamp(0.0, 1.0))).map_err(|why| Fault(why.to_string()))?;
     let mut all = bumpalo::vec![in arena; PollFd::new(self.term.stdin(), if self.hands == Hands::Wait { PollFlags::empty() } else { PollFlags::IN })];
@@ -906,11 +906,16 @@ impl Window<'_> {
     Program::start(command).map_err(Fault::at(&program))
   }
 
-  /// Write what the widgets keep once its time came. It stays in memory too, since it says what a person sent.
+  /// Write what the widgets keep once its time came, and with no end of the time all of it before this returns. It stays in memory too, since it
+  /// says what a person sent.
   fn keep(&mut self, now: f64) -> Result<()> {
+    let whole = now.is_infinite();
+    if whole {
+      self.slot.ends()?;
+    }
     if self.due <= now && self.due.is_finite() {
-      self.due = f64::INFINITY;
-      self.slot.write(&self.state)?;
+      let begun = if whole { self.slot.write(&self.state).map(|()| true) } else { self.slot.begins(&self.state) }?;
+      self.due = if begun { f64::INFINITY } else { now + PAUSE };
     }
     Ok(())
   }
