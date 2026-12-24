@@ -150,13 +150,13 @@ def lists(w):
   """/account in the window shows each account by the name that its person gave, with a bar for each limit, and a press puts one first."""
   toml = w.base / "home/furb.toml"
   toml.write_text(toml.read_text() + 'kits.claude.order = "list"\nkits.claude.accounts = [{ name = "work", token = { file = "~/work" } }, { name = "spare", token = { file = "~/spare" } }]\n')
-  w.until("to main +script"); w.until("work 5h 100%"); w.type("/account\r")
+  w.until("to main +script"); w.until("spare 85%"); w.type("/account\r")
   w.until(r"1  work  Acme .*full until"); w.until("━ 100% used"); w.until(r"2  spare .*answers next"); w.until("━  12% used")
   w.press(*w.find("2  spare")); w.until(r"1  spare .*answers next"); w.until(r"2  work ")
   assert 'order = "list"' in (said := toml.read_text()) and said.index('"spare"') < said.index('"work"'), said
   assert "organization" not in w.text() and "n1" not in w.text(), w.text()
   w.type("\x1b"); w.until("What shall we do|goes first now")
-  w.resize(130, 34); w.type("go\r"); w.until("Accounts\\n"); w.until(r"spare +5h +30%(?s:.*)work +until .*100%"); assert "work" not in w.text().rstrip().split("\n")[-1], w.text()  # the side tells them once it stands, and the foot no more
+  w.resize(130, 34); w.type("go\r"); w.until("Accounts\\n"); w.until(r"spare +5h +85%(?s:.*)work +until .*100%"); assert "spare 85%" not in w.text(), w.text()  # the side tells them once it stands, and the foot no more
 
 def signs_in(w):
   """He signs in from the window: a wrong code says why, and after the page of his browser what he said is answered with nothing more to press."""
@@ -172,4 +172,5 @@ def signs_in(w):
 
 kept = lambda name, used, org, why="": {f".local/state/furb/claude/accounts/{name}/limits.json": json.dumps({"resets": 4e9, "until": {"all": 4e9} if why else {}, "why": why, "windows": {"five_hour": [used, 4e9], "seven_day": [0.12, 4e9]}}),
   f".local/state/furb/claude/accounts/{name}/payer.json": json.dumps({"org": org, "at": 4e9, "mark": hashlib.sha256(name.encode()).hexdigest()[:16]}), name: name}
-WINDOWS = {"signs_in": ('say("heard")', signs_in, {".claude/.keep": ""}), "accounts": ('say("heard")', lists, {**kept("work", 1, "Acme", "at its limit until Thu 14:00"), **kept("spare", 0.3, "")})}
+WINDOWS = {"signs_in": ('say("heard")', signs_in, {".claude/.keep": ""}), "accounts": ('say("heard")', lists, {**kept("work", 1, "Acme", "at its limit until Thu 14:00"), **kept("spare", 0.85, "")})}
+WINDOW_PLANTS = {"accounts": ("if dialogs or me.beside or not (those", "if dialogs or not (those")}
