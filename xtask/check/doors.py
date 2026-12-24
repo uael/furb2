@@ -35,10 +35,10 @@ CASES = {
   "spending": ("/spending", r"Spending .*today", True),
   "openrouter": ("/openrouter", r"OpenRouter +ready", True),
   "context": ("/context", "■ Engine", False), "config": ("/config", "enter change +delete", True), "voice": ("/voice", "kits.dictation", True), "account": ("/account", r"Accounts  \d", True),
-  "wishes": ("/wishes", "No wishes yet", True), "decisions": ("/decisions", "No decision yet", True), "changes": ("/changes", "is not a git repository", True), "rewind": ("/rewind", "Rewind to before", True), "people": ("/people", "is here, can run commands, owner", False),
-  "do": ("/do", r"Change the model +/model", True), "beside": ("/beside", "main is the only agent here", False), "help": ("/help", "• /wish ", False), "discussions": ("/discussions", "No open discussions", True), "image": ("/image gone.png", r"image-1\.png", False), "sign_in": ("/sign_in", r"Accounts  \d", True), "quit": ("/quit", None, False),
+  "wishes": ("/wishes", "No wishes yet", True), "decisions": ("/decisions", "No decision yet", True), "schedule": ("/schedule", "Nothing is planned", True), "changes": ("/changes", "The changes do not show", True), "rewind": ("/rewind", "Rewind to before", True), "people": ("/people", "is here, can run commands, owner", False),
+  "do": ("/do", r"Change the model +/model", True), "beside": ("/beside", "main is the only agent here", False), "help": ("/help", "Search commands, agents and settings", True), "discussions": ("/discussions", "No discussion is open", True), "image": ("/image gone.png", r"image-1\.png", False), "sign_in": ("/sign_in", r"Accounts  \d", True), "quit": ("/quit", None, False),
 }
-HAND = {"stop": "not done", "changes": "The changes are not loaded yet"}  # what goes on as an act of this person needs his key: an agent has stop(name) for its own work, and people no program that ends theirs
+HAND = {"stop": "not done", "changes": "Nobody looked at the changes here yet"}  # what goes on as an act of this person needs his key: an agent has stop(name) for its own work, and people no program that ends theirs
 DOORS = {"typed": lambda line: None, "function": lambda line: f"/run say({line!r}, about='/')", "command": lambda line: f"/say about=/ {line}"}
 
 def given(door, names, root):
@@ -60,7 +60,7 @@ def given(door, names, root):
   try:
     w.until("to main +script", 60)
     w.type("go\r"); w.until("heard", 20)
-    w.until(r"Context ▸ +\d", 60)  # the end of the reply: a window shows what a program tells before it is said
+    w.until(r"(?m)^ *Done\b", 60)  # the end of the reply: before it the agent works, so /quit asks what becomes of it, and what the window shows of its words is no message yet
     for name in names:
       (line, sought, shuts), said = CASES[name], None
       if door != "typed": sought = HAND.get(name, sought); w.type("\x1b[1;5F")  # ctrl+end: what an agent does never moves the place at which he reads
@@ -74,11 +74,15 @@ def given(door, names, root):
         if sought == COPIED: assert w.copied() == "heard", f"the clipboard has {w.copied()!r}"
         if shuts and re.search(WAITS, w.text()): w.type("\t"); comes(WAITS, there=False)
         if shuts: w.type("\x1b"); comes(sought, there=False)
+        if name == "sign_in" and door == "typed": comes("is not signed in")  # its program goes on behind the card, and until it ends /quit asks what becomes of it. `furb say` waits for that by itself
         if name == "image": w.type("\x7f\x7f"); comes(sought, there=False)  # it stands in his input, before the lines that follow
       except AssertionError as why: bad.append(f"{line}, {door}: {brief(why)}"); w.type("\x1b"); w.rest(0.3)  # what stands open takes the keys of the next one, and an esc with a sign right behind it is alt and that sign
       try: said and said.communicate(timeout=30)
       except subprocess.TimeoutExpired: said.kill(); bad.append(f"{line}, {door}: the command does not end:\n{brief(w.text())}")
-      if work: work.kill(); work.wait()
+      if work:  # an agent could not stop it for him, and what still runs makes /quit ask
+        work.kill(); work.wait()
+        subprocess.run([FURB, "stop"], cwd=base / "room", env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
+        comes("Running sleep 60", there=False)
   except (AssertionError, subprocess.TimeoutExpired) as why: bad.append(f"{door}: {brief(why)}")
   finally:
     try: w.kill()
