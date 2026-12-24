@@ -453,7 +453,8 @@ lines = [
   { says = "A key in a draft of 5,000 words shows as fast as the first one.", at = "window" },
   { says = "After hours of work what furb draws makes his terminal hold no more memory than after the first minutes.", at = "crates/furb-window" },
   { says = "A session of usual size answers within a second after he opens it.", at = "crates/furb-session" },
-  { says = "From a landing until an open session runs the new build it takes seconds, a minute at most, also in the largest session, and one number tells it.", at = "crates/furb-session" },
+  { says = "An open session of usual size runs the new build within seconds of a landing.", at = "crates/furb-session" },
+  { says = "The largest session runs a new build within a minute of its landing, and one number tells how long it took.", at = "crates/furb-session" },
 ]
 
 [[story]]
@@ -469,15 +470,31 @@ lines = [
   { says = "He searches a long talk, reads around the place, and comes back to the end.", run = "flows:finds", at = "window" },
   { says = "He reads a long answer from its first line.", run = "flows:begins", at = "window" },
   { says = "What the mouse takes is what was said, with no mark and no gutter.", run = "window:copies", at = "window" },
-  { says = "Two sessions can stand in one folder, and to open a window never ends, wakes or takes over another.", at = "crates/furb-session" },
+  { says = "To open a window on one of two sessions in a folder never ends, wakes or takes over the other.", at = "crates/furb-session" },
   { says = "When he closes the last window on work that runs, he says whether it goes on, pauses or ends.", at = "crates/furb-window" },
-  { says = "A session writes to another one, gets its answer, and can hand it its open work.", at = "crates/furb-session" },
   { says = "He renames or moves the folder of a project, and its sessions still stand there.", at = "crates/furb-session" },
+  { says = "An agent opens a new session for him in a pane, in the folder and with the model that he names, and says when it is ready.", at = "kits/rex" },
+  { says = "He begins a second session in a folder where one stands already.", at = "crates/furb-session" },
+]
+
+[[story]]
+name = "hands-on"
+when = "next"
+ruled = 2026-12-23
+wants = "My sessions talk to each other and pass work on, so I carry nothing between them by hand."
+way = [
+  "he works in one session and needs what another one knows",
+  "it asks there and gets the answer",
+  "it hands its open work over",
+  "he asks anywhere who has it now, and is told",
+]
+lines = [
+  { says = "A session writes to another one and gets its answer.", at = "crates/furb-session" },
   { says = "A message to another session says at its own row whether an agent there has read it.", at = "window" },
   { says = "He asks in any session where a piece of work is done, and is told which session or agent has it and since when.", at = "kits/agents" },
-  { says = "An agent opens a new session for him in a pane, in the folder and with the model that he names, and says when it is ready.", at = "kits/rex" },
   { says = "The pane of a session that handed all its work on closes by itself once the other one says that it has it.", at = "kits/rex" },
   { says = "An agent that takes over work from another session knows the name of that session and can look up anything in its past, also after it was closed.", at = "crates/furb-session" },
+  { says = "He gives all open work of a session to another one, which goes on with it.", at = "crates/furb-session" },
 ]
 
 [[story]]
