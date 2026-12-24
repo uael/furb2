@@ -16,7 +16,7 @@ import hashlib, os, pathlib, shutil, sqlite3, subprocess, sys, threading, time
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 os.environ.setdefault("FURB", str(ROOT / "target/release/furb"))  # what a person runs
-from breaks import Play
+from breaks import Broken, Play
 
 AGENTS, REPLIES, SECONDS, MEGABYTES = 315, 29, 15, 500
 STOP = 6000  # megabytes, past which the daemon is ended, since the machine has other work
@@ -72,7 +72,9 @@ class Large(Play):
     self.start(); self.peak()
     try:
       self.until("socket", 300, self.open)
-      self.answer(self.ask(key, "answer(n)"), most=300)
+      try: asked = self.ask(key, "answer(n)")
+      except Broken as why: raise Broken(f"{why}, {time.monotonic() - began:.1f} s after the start, with the daemon {self.daemon.poll() or 'alive'}. It wrote: {self.told()}")
+      self.answer(asked, most=300)
       took = time.monotonic() - began
       *hours, minutes, seconds = subprocess.run(["ps", "-o", "time=", "-p", str(self.daemon.pid)], capture_output=True, text=True).stdout.strip().split(":")
       self.spent = 3600 * int(*hours or [0]) + 60 * int(minutes) + float(seconds)

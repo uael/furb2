@@ -308,7 +308,6 @@ impl Session {
     session.tells_way()?;
     if session.born.is_none() && session.life.is_none() {
       session.begins()?;
-      session.wake(None)?;
     }
     session.log.idles();
     Ok(session)
@@ -754,7 +753,7 @@ impl Session {
       return Ok(());
     }
     let late = self.overdue(now);
-    if self.ended() || !self.rests() || self.returns()? || self.halted.is_some() || self.queue.is_empty() && !late {
+    if self.ended() || !self.rests() || self.returns()? || self.halted.is_some() || self.born.is_some() && self.queue.is_empty() && !late {
       self.lets();
       return Ok(());
     }
@@ -810,9 +809,9 @@ impl Session {
     self.asleep.is_none() && self.clock.is_some_and(|due| due <= now)
   }
 
-  /// Whether it has something to hear and no sandbox to hear it.
+  /// Whether it has something to hear, such as that it begins, and no sandbox to hear it.
   pub(crate) fn waits_for_place(&self, now: f64) -> bool {
-    !self.wakes() && self.late.is_none() && !self.ended() && self.halted.is_none() && (!self.queue.is_empty() || self.overdue(now))
+    !self.wakes() && self.late.is_none() && !self.ended() && self.halted.is_none() && (self.born.is_none() || !self.queue.is_empty() || self.overdue(now))
   }
 
   /// Whether it waits for no other agent: people come in at main, and wait for the one to which they spoke.

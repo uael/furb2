@@ -104,7 +104,9 @@ struct Stops {
 /// So many sandboxes are open at once, beside those that wait for nobody.
 const OPEN: usize = 10;
 /// The seconds for which one that is idle keeps its place, since to save it and to open it again costs more than that is worth.
-const WARM: f64 = 5.0;
+const WARM: f64 = 2.0;
+/// The seconds for which an idle agent keeps its place while nobody waits for one. The main agent keeps it for good, since people come in there.
+const STAYS: f64 = 60.0;
 /// The room for a memory is kept up to this size, in bytes.
 const KEPT: usize = 64 << 20;
 
@@ -395,7 +397,7 @@ impl Host {
       session.due(now)?;
     }
     self.crowded = self.agents.values().any(|session| session.waits_for_place(now));
-    let goes = |session: &Session| self.crowded && session.idle(now) && now > session.at + WARM;
+    let goes = |session: &Session| session.idle(now) && (self.crowded && now > session.at + WARM || *session.id != *MAIN && now > session.at + STAYS);
     if let Some(session) = self.agents.values_mut().filter(|session| goes(session)).min_by(longest) {
       session.leaves_place();
     }
