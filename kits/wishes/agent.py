@@ -1,14 +1,16 @@
 """wishes: what people want, on a list."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/wishes/agent.py", span()) shows it.
-COMMANDS = {"goal": "Work until a command ends well", "wishes": "See what was asked for", **dict.fromkeys("wish prove drop reopen assign_wish messages".split(), "")}
+COMMANDS = {"goal": "Work until a command ends well", "wishes": "See what was asked for", **dict.fromkeys("wish points prove drop reopen assign_wish messages".split(), "")}
 WORDS = {"goal": {"command": "", "words": ""}, "prove": {"id": "open wish"}, "drop": {"id": "wish that stands"}, "reopen": {"id": "wish that is over"}, "assign_wish": {"id": "open wish", "to": "agent"}}
 import difflib as _difflib, hashlib as _hashlib, json as _json, shlex as _shlex, time as _time, tomllib as _tomllib  # a name with _ is none of the agent, so it stays there when this kit goes
 _FOLDER = ".furb/wishes"
 _RULES = "$FURB_HOME/wishes/rules.toml"  # what holds in each folder of a person
+_GIVEN = "$FURB_HOME/wishes/commands"  # a digest of each command that was given to a list on this machine, with its folder
 _HEAD = "# What people want here, in their own words. furb writes this file, git ignores it, and /wishes shows it.\n"
 _HOW = """What people want of you stands on a list that outlives your past and this session, so nobody says a thing twice. Sort each message before you work on it:
 - await wish("their words, copied") for each single thing that they want done. rule=True is for what holds in each later task too. What code can hold gets its code in the same reply, since a promise holds nothing: `await make_kit("double", double)` gives each agent here a function of yours, and `await kit("ceiling"); ceiling(2)` bounds the dollars. How to do the task that they give with it, as "do it alone", is no rule: it belongs to that wish and ends with it. everywhere=True beside it only when they say that it holds in all their projects. … may stand for words that you leave out. source="notes.txt" names the file when his words stand there.
+- await points({"words copied from a point": "", "those of another": "why you refuse it"}, source="review.md") when they hand over a report, a review or a list of findings. Read it, judge each point, and put all of them there in one call before you begin: each is a wish then, open until prove(), or refused with that reason, and they see which. drop("wish3", "why it does not hold") refuses one later.
 - await wish("their words", of="wish3") when they say more of one, or say it again: then it is open again.
 - print(await messages("wish3")) gives all that they said of one, whole. Read it before you begin one that you did not hear yourself. messages("red door|blue gate") finds any other message.
 - await wish("") once nothing more of it belongs there: a question, thanks and talk do not.
@@ -94,8 +96,21 @@ def _speaker(words, source=""):
     if parts and all(p in _flat(text) for p in parts): return name.split()[0]
   raise Refused(f"no person said this, so copy their words as they stand: {words[:200]!r}")
 
+_IMAGE = r"!\[[^\]\n]*\]\([^)\n]*/furb/images/[^)\n]+\)"
+
+def _pictures(words):
+  """The images of the message that holds these words, when the words name none themselves: `make it like this one` says nothing without them."""
+  text = next((t[1] for t in reversed(history + inbox) if _teller(t) and _parts(words) and all(p in _flat(t[1]) for p in _parts(words))), "")
+  return [] if re.search(_IMAGE, words) else [*dict.fromkeys(re.findall(_IMAGE, text))]
+
+def _with(rows):
+  """The line of each wish, and behind it each image of it that this agent has not before it."""
+  seen, lines = "\n".join(t[1] for t in history + inbox), []
+  for r in rows: lines += [_line(r), *(one for one in r.get("images", []) if r["state"] in ("open", "rule") and one not in seen and one not in lines)]
+  return lines
+
 def _line(r):
-  state = {"open": "is open" + f", and begins after {r.get('after')}" * bool(r.get("after")) + f", and ends by itself once `{r.get('until')}` ends well" * bool(r.get("until")), "rule": "holds always", "done": "is done", "dropped": "was dropped"}[r["state"]]
+  state = {"open": "is open" + f", and begins after {r.get('after')}" * bool(r.get("after")) + f", and ends by itself once `{r.get('until')}` ends well" * bool(r.get("until")), "rule": "holds always", "done": "is done", "dropped": "was refused" if r.get("refused") else "was dropped"}[r["state"]]
   if _quotes(r) == [r.get("until")]: return f"{r['id']} {state}"  # its words are that command
   return f"{r['id']} {state}: {' … and: '.join(q if r['state'] in ('open', 'rule') else q[:80] for q in _quotes(r))}" + (f" ({r['why']})" if r.get("why") else "")
 
@@ -147,7 +162,7 @@ async def _set(id, state, by="", **more):
   """Change the state of a wish. When it ended or opened again, by whom and what can be tried now stand with it, and each window tells that once."""
   def put(rows):
     r = _named(rows, id)
-    r.pop("why", None)
+    r.pop("why", None), r.pop("refused", None)
     to, now = "rule" if r["state"] == "rule" and state == "done" else state, int(loop().time())
     if to not in (r["state"], "rule"): r.pop("result", None), r.update(ended=now, by=by or _person() or me.name)
     if state == "open": r.pop("with", None)  # of one that is over it says who did it
@@ -178,15 +193,38 @@ async def _wish(words, rule=False, source="", of="", everywhere=False, **more):
     for old, q in [(o, _flat(q)) for o in rows if not of and not r and o["agent"] != me.name and o["state"] in ("open", "rule") for q in _quotes(o)]:
       if _difflib.SequenceMatcher(None, new.lower().split(), q.lower().split()).ratio() > 0.75: raise Refused(f"{old['agent']} put nearly the same there: {_line(old)}\nWhen it is the same, add yours with of={old['id']!r}, and else say of='new'")
     if r:
+      if images := [one for one in _pictures(words) if one not in r.get("images", [])]: r["images"] = [*r.get("images", []), *images]
       if _flat(words) not in map(_flat, _quotes(r)): r["also"] = [*r.get("also", []), words.strip()]
-      if r["state"] in ("done", "dropped"): [r.pop(k, None) for k in ("why", "with", "ended", "by", "result")]
+      if r["state"] in ("done", "dropped"): [r.pop(k, None) for k in ("why", "with", "ended", "by", "result", "refused")]
       r["state"] = "rule" if always or r["state"] == "rule" else "open"
-    else: rows.append(r := {"id": _next(rows, kind), "state": "rule" if always else "open", "words": words.strip(), "who": who, "agent": me.name, "at": int(loop().time()), **{k: v for k, v in (("source", source), ("tree", _own["tree"])) if v}})
+    else: rows.append(r := {"id": _next(rows, kind), "state": "rule" if always else "open", "words": words.strip(), "who": who, "agent": me.name, "at": int(loop().time()), **{k: v for k, v in (("source", source), ("tree", _own["tree"]), ("images", _pictures(words) * (not source))) if v}})
     r.update(more)
     return r["id"], _line(r)
   id, _own["told"][id] = await _rewrite(put, kind)
   if not _person(): to_inbox("wishes", f"{id}: {_flat(words)[:60]}")
   return id
+
+async def _marked(command, cwd):
+  """A list can come with a project that somebody cloned, so a command on it says nothing of who wrote it: its digest at home does."""
+  if "home" not in _own: _own["home"] = await call("bash", f"cd {_shlex.quote(_own.get('top') or '.')} && pwd -P  # for {_GIVEN}", "", 20, ".", made=lambda got: got[1].strip())
+  return _hashlib.sha256("\0".join([_own["home"], cwd or ".", command]).encode()).hexdigest()
+
+async def _gives(command, cwd):
+  """A person or an agent of this machine gave this command, so it runs in later sessions with no question."""
+  one = await _marked(command, cwd)
+  while one not in (old := dict(await call("files", [_GIVEN], {}, 0, ".")).get(_GIVEN, "")).split():
+    try: await call("write", _GIVEN, f"{old}{one}\n", ".", old and _hashlib.sha256(old.encode()).hexdigest() or None)
+    except Refused:
+      if dict(await call("files", [_GIVEN], {}, 0, ".")).get(_GIVEN, "") == old: return  # it cannot be written, so a later session asks a person
+
+async def _waits(those):
+  """Why a command of the list does not run, for each (id, command, folder) that came with the project and that no person said yes to."""
+  given = dict(await call("files", [_GIVEN], {}, 0, ".")).get(_GIVEN, "").split()
+  came = {id: (f"the command of {id} in {_path()}", command + f"\nin {cwd}" * (cwd not in ("", "."))) for id, command, cwd in those if await _marked(command, cwd) not in given}
+  if not came: return {}
+  try: said = await call("trusts", dict(came.values())) or {}
+  except Refused as why: said = dict.fromkeys(dict(came.values()), f"nobody can tell whether a person said yes to it, so it does not run: {why}")
+  return {id: said.get(name, f"nothing was said of {name}, so it does not run") for id, (name, _) in came.items() if said.get(name) != ""}
 
 async def _proof(command, cwd):
   """Its exit code is the verdict, also where bash raises nothing: a search that finds nothing, or a pipe that was cut. Who waits for a place goes first with a limit of 120 s, so only a proof that needs longer is played once more with the whole limit."""
@@ -211,10 +249,12 @@ async def prove(id="", command="", result=""):
   if r.get("until") and not _person():
     if command not in ("", r["until"]): raise Refused(f"{r['id']} ends by `{r['until']}` alone, as {who} said")
     command, cwd = r["until"], r.get("cwd", ".")
+    if why := (await _waits([(r["id"], command, cwd)])).get(r["id"]): raise Refused(why)
   if command and not (_person() or result.strip()): raise Refused(f"The room tells {who} that this ends, so say in one sentence what they can try now or where the result stands: await prove({r['id']!r}, {command!r}, 'Open any file: its path begins with ~ now')")
   if command: saw = (await _proof(command, cwd)).strip()[-400:] or "exit 0"
   elif _person() or await ask(bool, f"Is this done? {r['words']}", who): saw = f"{who} says so"
   else: raise Refused(f"{who} says that {r['id']} is not done")
+  if command: await _gives(command, cwd)
   return await _set(id, "done", by="" if command else _person() or r["who"], result=result.strip(), proof=command, cwd=cwd if command and cwd != "." else "", saw=saw)
 
 async def goal(command, words=""):
@@ -227,6 +267,7 @@ async def goal(command, words=""):
     if code in (126, 127): raise Refused(f"it cannot run, so nothing would ever reach it: {why}")
   else: raise Refused(f"`{command}` ends well already, so it shows nothing. Name one that fails while the work is not done")
   if id: await _load(); words = _named(_all(), id)["words"]
+  await _gives(command, me.cwd)
   id = await _wish(words or command, of=id, until=command, cwd=me.cwd)  # in one write, or the agent is asked to go on with a wish that has no goal yet
   _own.setdefault("goals", {})[id] = {**_ROUND, "at": getattr(me, "turned", None) if _person() else None, "ran": loop().time(), "last": _last(why)}
   _shows()
@@ -234,6 +275,40 @@ async def goal(command, words=""):
   if not _person(): return line
   _goes(id, command, f"{_person()} gave you a goal, {id}. Now it fails:\n{shorten(why, 3000)}")
   return line
+
+def _rest_of(text, words):
+  """The points of a report that no words cover: each row of a list, and each section with neither a list nor a part of its own. What stands deeper below a covered one is covered too."""
+  rows = [(len(m[1]) if m[1] else 10 + len(m[2]), m[3].strip()) if (m := re.match(r"(?:(#+)|(\s*)(?:[-*+]|\d+[.)]))\s+(.+)", row)) else None for row in re.sub(r"(?ms)^```.*?^```", "", text).split("\n")]
+  rows, left, below = [r for r in rows if r], [], 99
+  for n, (deep, row) in enumerate(rows):
+    if deep > below: continue
+    below = deep if any(p[:40] in _flat(row) or _flat(row) in p for w in words for p in _parts(w)) else 99
+    if below == 99 and (deep > 9 or n + 1 == len(rows) or rows[n + 1][0] <= deep): left.append(_flat(row)[:100])
+  return left
+
+async def points(points: dict, source=""):
+  """Put each point of a report that a person handed over on the list in one call, so that he sees what became of each before he asks: points({"words copied from a point": "", "those of another": "why you refuse it"}, source="review.md"). One with no reason is open until prove(). You read which points of the file you left out. With no source the report stands in his message."""
+  said = [(who, t[1]) for t in reversed(history + inbox) if (who := _teller(t))]
+  if source: text, name = await read(source), str(source).rpartition("/")[2]; who = _person() or next((who for who, t in said if name in t), "")
+  else: who, text = next(((who, t) for who, t in said if points and all(p in _flat(t) for w in points for p in _parts(w))), ("", "")); name = "“" + _flat(text)[:40] + "…”"
+  if not who: raise Refused(f"no person handed over {source}: a message of theirs names it" if source else "no message of a person holds all these words, so copy them as they stand, or name the file in source")
+  if wrong := [w for w in points if not _parts(w) or not all(p in _flat(text) for p in _parts(w))]: raise Refused(f"these words do not stand in {name}, so copy them: {wrong}")
+  for one in _own["said"]:
+    if source and name in one["left"]: one.update(left=re.sub(r"[^.!?]*\0[^.!?]*[.!?]?", " … ", one["left"].replace(name, "\0")), sorted=True)
+    elif not source and one["left"] and _flat(text)[:200] in one["left"]: one.update(left="", sorted=True)
+  def put(rows):
+    now, got = int(loop().time()), []
+    for words, why in points.items():
+      r = next((r for r in rows if r.get("report") == (source or name) and _flat(r["words"]) == _flat(words)), None)
+      if not r: rows.append(r := {"id": _next(rows, "wish"), "state": "open", "words": words.strip(), "who": who.split()[0], "agent": me.name, "at": now, "report": source or name, **({"source": source} if source else {}), **({"tree": _own["tree"]} if _own["tree"] else {})})
+      if why.strip() and r["state"] == "open": r.update(state="dropped", refused=True, why=why.strip(), ended=now, by=_person() or me.name, changed=now)
+      got.append((r["id"], _line(r)))
+    return got
+  got = await _rewrite(put)
+  _own["told"].update(got)
+  left = _rest_of(text, points)
+  to_inbox("wishes", "\n".join([line for _, line in got] + [f"No point of yours holds these rows of {name}. Add each that is a point, also one that you refuse:"] * bool(left) + [f"- {row}" for row in left[:20]] + [f"and {len(left) - 20} more"] * (len(left) > 20)))
+  return [id for id, _ in got]
 
 _ROUND = {"at": None, "ran": 0, "last": "", "rounds": 0, "said": "", "same": 0, "asks": ""}  # after which turn and when it ran last, its last line, how often it failed, what it said without its numbers, how often it said that, and what a person is asked
 
@@ -264,6 +339,10 @@ async def _goals(room):
     one = _own.setdefault("goals", {}).setdefault(id, {**_ROUND})
     if one["at"] == turned or one["asks"] in calls: continue
     one["at"] = turned
+    if why := (await _waits([(id, command, r.get("cwd", "."))])).get(id):
+      if one.get("waits") != why: to_inbox("wishes", f"{id} rests: {why}")
+      one["waits"] = why
+      continue
     try: saw = (await _proof(command, r.get("cwd", "."))).strip()[-400:] or "exit 0"
     except Refused as x: why = shorten(str(x), 3000)
     else:
@@ -282,6 +361,14 @@ async def _goals(room):
       except Refused: return
     _goes(id, command, f"{id} is not reached, in round {one['rounds']}:\n{why}")
 
+@on("set")
+async def _said_yes(key, *_):
+  """A goal that waited for the yes of a person goes on once he gave it."""
+  if key != "trust": return
+  for one in _own.get("goals", {}).values():
+    if one.pop("waits", None): one["at"] = None
+  await _rests()
+
 @on("stop")
 def _halts(id):
   """Who stops the work wants no next round: the goal waits for a word."""
@@ -290,13 +377,18 @@ def _halts(id):
 async def _again():
   held, lost = 0, []
   await _load()
-  for r in [r for r in _all() if r.get("proof") and r.get("tree", "") == _own["tree"] and r["state"] in ("done", "rule")]:
+  those = [r for r in _all() if r.get("proof") and r.get("tree", "") == _own["tree"] and r["state"] in ("done", "rule")]
+  waits = await _waits([(r["id"], r["proof"], r.get("cwd", ".")) for r in those])
+  for r in those:
+    if r["id"] in waits: continue
     try: await _proof(r["proof"], r.get("cwd", ".")); held += 1
     except Refused as why: lost.append(await _set(r["id"], "rule" if r["state"] == "rule" else "open", why=f"its proof fails now: {str(why)[:200]}"))
-  return "\n".join([f"{held} proofs hold, {len(lost)} fail", *lost])
+  return "\n".join([f"{held} proofs hold, {len(lost)} fail" + f", and {len(waits)} did not run" * bool(waits), *lost, *waits.values()])
 
 async def drop(id, why=""):
-  """Take a wish off the list, with the words by which a person took it back."""
+  """Take a wish off the list, with the words by which a person took it back. A point of a report is refused with your own reason."""
+  await _load()
+  if not _person() and _named(_all(), id).get("report") and why.strip(): return await _set(id, "dropped", why=why.strip(), refused=True)
   return await _set(id, "dropped", why=why if _person() or _speaker(why) else "")
 
 async def reopen(id, why=""):
@@ -369,7 +461,7 @@ async def _look():
   if how: told["how"] = True
   past = [f"{n} {state}" for state in ("done", "dropped") if (n := sum(r["state"] == state for r in rows))]
   told.update({r["id"]: _line(r) for r in new})
-  if how or new: to_inbox("wishes", "\n".join([_HOW] * bool(how) + [_line(r) for r in new] + [f"The list also holds what is over, {' and '.join(past)}: print(await wishes(every=True)) before you say what was asked or done here."] * bool(how and past)))
+  if how or new: to_inbox("wishes", "\n".join([_HOW] * bool(how) + _with(new) + [f"The list also holds what is over, {' and '.join(past)}: print(await wishes(every=True)) before you say what was asked or done here."] * bool(how and past)))
 
 _own.setdefault("name", me.name)
 @on("named")
@@ -426,7 +518,7 @@ async def _rests(*_):
   those = [one for one in _own["said"] if _read(one)]
   _own["said"] = [one for one in _own["said"] if one not in those]
   if left := [one["left"] for one in those if not one["sorted"] or len(re.findall(r"\w+", one["left"])) > 3]:
-    to_inbox("wishes", "This was said before and stands on no list. When it wants work, put that on it with wish(). A question that you answered needs no step of yours, and this comes once:\n" + "\n".join(left))
+    to_inbox("wishes", "This was said before and stands on no list. When it wants work, put that on it with wish(). A question that you answered needs no step of yours, and this comes once:\n" + re.sub(_IMAGE, "[an image]", "\n".join(left)))
   if _open() not in (set(), _own["asked"]):
     await _load()  # another one may have it by now
     if room.unread or len(asks) > 1: return

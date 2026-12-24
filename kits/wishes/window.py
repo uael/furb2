@@ -1,7 +1,7 @@
 """wishes in the window: what ended, once, in the talk, a mark at the message that asked for it, one quiet line over the input for what is open and stands in no message or in several, and the whole list in /wishes."""
 import tomllib
 PATH, RULES = ".furb/wishes/list.toml", "$FURB_HOME/wishes/rules.toml"  # as in agent.py
-SIGNS = {"open": ("☐", ""), "rule": ("∞", "you"), "done": ("✓", "dim"), "dropped": ("✗", "faint")}
+SIGNS = {"open": ("☐", ""), "rule": ("∞", "you"), "done": ("✓", "dim"), "dropped": ("✗", "faint"), "refused": ("✗", "dim")}
 own = types.SimpleNamespace(top=None, text=None, rows=[], under={}, pick=0, wrong="", at=None, since=0, drew={}, put={i.key for i in every if i.sort == "ended"})
 
 def flat(said): return " ".join(said.split())
@@ -18,7 +18,7 @@ def those():
   text = [got.get(path, "") for path in paths()]
   if text != own.text:
     own.text, own.under = text, {}
-    try: own.rows, own.wrong = [{"state": state, "who": "", "agent": "main", "id": "", **r} for one, state in zip(text, ("open", "rule")) for r in tomllib.loads(one).get("wish", []) if r.get("words")], ""
+    try: own.rows, own.wrong = [{"state": state, "who": "", "agent": "main", "id": "", **r, **({"state": "refused"} if r.get("refused") else {})} for one, state in zip(text, ("open", "rule")) for r in tomllib.loads(one).get("wish", []) if r.get("words")], ""
     except (ValueError, AttributeError, TypeError) as why: own.wrong = f"{' or '.join(paths())} cannot be read: {why}"
   return own.rows
 
@@ -31,7 +31,7 @@ def written(said):
 @wrap("hides")
 def housekeeping(below, a):
   """The files of the list, and the question whether a wish is done, which he saw as a question and sees the end of under his words."""
-  return below or a.kind in ("write", "files") and any(path.rpartition("/")[0] in str(a.words[0]) for path in (PATH, RULES)) or a.kind == "ask" and any(str(said).startswith("Is this done? ") for said in a.words)
+  return below or a.kind in ("write", "files") and any(path.rpartition("/")[0] in str(a.words[0]) for path in (PATH, RULES)) or a.kind == "trusts" or a.kind == "bash" and str(a.words[0]).endswith("# for $FURB_HOME/wishes/commands") or a.kind == "ask" and any(str(said).startswith("Is this done? ") for said in a.words)
 
 @wrap("program")
 def sorts(node, i):
@@ -68,6 +68,12 @@ def round_(r):
 
 def of(state): return [r for r in those() if r["state"] == state]
 
+def tally(report):
+  """What became of the points of a report that he handed over, as `2 open, 3 done, 1 refused`."""
+  return ", ".join(f"{n} {s}" for s in SIGNS if (n := sum(r.get("report") == report for r in of(s))))
+
+def handed(i, r): return bool(r.get("source") and r.get("report")) and i.who[:1] == "@" and i.at <= r.get("at", 0) + 1 and r["source"].rpartition("/")[2] in i.text
+
 def says(i, r): return i.who[:1] == "@" and not getattr(i, "plain", False) and any(all(p.strip() in flat(i.text) for p in re.split(r"…|\.\.\.", flat(words))) for words in quotes(r))
 
 @wrap("requests")
@@ -83,12 +89,12 @@ def waits_(below):
 
 @wrap("talk")
 def became(node, i):
-  """Before the time of what a person said stands what became of it: how much of it is done, was dropped or holds from now on."""
+  """Before the time of what a person said stands what became of it: how much of it is done, was dropped or holds from now on, and of a report also what is open or refused."""
   if i.who[:1] != "@" or getattr(i, "plain", False): return node
   rows = those()
-  if i.key not in own.under: own.under[i.key] = [r["state"] for r in rows if r["state"] != "open" and r["who"] == i.who and says(i, r)]
+  if i.key not in own.under: own.under[i.key] = [r["state"] for r in rows if (r["state"] != "open" or r.get("report")) and r["who"] == i.who and (says(i, r) or handed(i, r))]
   if not own.under[i.key]: return node
-  words = {"done": "done", "dropped": "dropped", "rule": "holds always"}
+  words = {"open": "open", "done": "done", "dropped": "dropped", "refused": "refused", "rule": "holds always"}
   return headed(node, [(f"{SIGNS[s][0]} {n if (n := own.under[i.key].count(s)) > 1 else ''}{' ' * (n > 1)}{words[s]}  ", "faint", "wishes") for s in words if s in own.under[i.key]]) or node
 
 def headed(node, said):
@@ -130,10 +136,10 @@ def comes(*_):
   now_ = own.text, me.focused, view.agent, items[0].key if items else "", len(agents)
   if own.at == now_: return
   own.at, all_ = now_, news()
-  if ends.placed is None: ends.placed = {k: {} for k in all_}
+  if ends.placed is None: ends.placed = {k: {} for k, r in all_.items() if r["ended"] < me.began}  # the first look can come after the first end
   if me.focused and items and (new := [k for k in all_ if k not in ends.placed]):
     late = [k for k in new if all_[k]["ended"] < (own.since or me.began) - 2]
-    placed = {k: {"at": {page: spot(page, me.now if k in late else all_[k]["ended"]) for page in {"main", *doers(all_[k])} if page in agents}, "with": f"back {int(me.now)}" if k in late and len(late) > 1 else k, "seen": False} for k in new}
+    placed = {k: {"at": {page: spot(page, me.now if k in late else all_[k]["ended"]) for page in {"main", *doers(all_[k])} if page in agents}, "with": f"back {int(me.now)}" if k in late and len(late) > 1 else f"report {all_[k]['report']} {all_[k]['ended']}" if all_[k]["state"] == "refused" else k, "seen": False} for k in new}
     ends.placed = {k: v for k, v in {**ends.placed, **placed}.items() if k in all_}
   groups = {}
   for k, v in ends.placed.items():
@@ -151,11 +157,14 @@ def tells(i):
   those_, rows = sorted(i.ends, key=lambda one: (one[1]["state"] != "open", -one[1]["ended"])), []
   names = {k: short(", ".join(doers(r)), 20) for k, r in those_[:4]}
   wide = max(map(len, names.values())) if me.width >= 80 and any(name != "main" for name in names.values()) else 0  # one agent alone needs no name
-  if len(those_) > 1: rows.append(text(("While you were away", "dim"), cut=True))
+  report = {r.get("report") if r["state"] == "refused" else None for _, r in those_}
+  if len(report) == 1 and None not in report: rows.append(text((f"Of {(name := report.pop()).rpartition('/')[2]}: ", "dim"), (tally(name), ""), cut=True, on="wishes"))
+  elif len(those_) > 1: rows.append(text(("While you were away", "dim"), cut=True))
   for k, r in those_[:4]:
     on, said = f"ended {r['id']}", inline(flat(r["words"]), "dim")
     right = [("  ", ""), (f"{names[k]:<{wide}}  " * bool(wide), "faint"), (clock(r["ended"]) if me.now - r["ended"] < 72000 else when(r["ended"]), "faint")]
     if r["state"] == "dropped": rows.append(text(("Dropped: ", "dim"), *said, lead="  ", right=right, cut=True, on=on)); continue
+    if r["state"] == "refused": rows += [text(("Refused: ", "dim"), *said, lead="  ", right=right, cut=True, on=on), text(*inline(flat(r.get("why", ""))), lead="  ", most=2, measure=READS, on=on)]; continue
     now_ = of_id(r["id"]) or r
     if r["state"] == "done" and now_["state"] == "open" and now_.get("ended", 0) > r["ended"]:  # a later line says so too, and what he could try holds no more
       rows += [text(*said, lead="  ", right=right, cut=True, on=on), text((f"Open again since {clock(now_['ended'])}", "dim"), lead="  ", cut=True, on=on)]
@@ -185,7 +194,7 @@ def _(id):
   r = of_id(id)
   return [["show it in the list", lambda: pressed(f"ended {id}")], ["copy it", lambda: copy("\n".join([*quotes(r), r.get("result", "")]).strip())]] + [["open it again", lambda: send(command=f"/reopen {id}", to="main")]] * (r["state"] != "open") if r else []
 
-def order_(): return of("open") + of("rule") + of("done")[::-1] + of("dropped")[::-1]
+def order_(): return of("open") + of("rule") + of("done")[::-1] + of("refused")[::-1] + of("dropped")[::-1]
 
 def when(at): return time.strftime("%d %b %H:%M", time.localtime(at + me.offset)) if at else ""
 
@@ -200,11 +209,11 @@ def whole(room):
   shown = []
   for n, r in enumerate(rows[lo:lo + high], lo):
     on, (sign, look_) = n == own.pick, SIGNS[r["state"]]
-    how = r.get("proof") or r.get("saw") or ""
-    shown.append(text(*inline(flat(r["words"]), "bold" if on else "faint" if r["state"] == "dropped" else ""), lead=(f" {sign} ", look_), right=has(r) if r["state"] == "open" else ("" if on else short(how, 40) + "  ", "faint"), cut=not on, most=8, fill="mark" if on else "", on=f"wish {n}"))
+    how = r.get("proof") or r.get("saw") or r.get("why", "") * (r["state"] == "refused")
+    shown.append(text(*inline(flat(r["words"]), "bold" if on else "faint" if r["state"] in ("dropped", "refused") else ""), lead=(f" {sign} ", look_), right=has(r) if r["state"] == "open" else ("" if on else short(how, 40) + "  ", "faint"), cut=not on, most=8, fill="mark" if on else "", on=f"wish {n}"))
     if not on: continue
     shown += [text(*inline(flat(words), "dim"), lead=("   and ", "faint"), most=4) for words in quotes(r)[1:]]
-    shown.append(text((f"{r['id']}, {r['who'].strip('@')} to {r['agent']}, {when(r.get('at'))}{', done by ' * bool(r['state'] == 'done' and r.get('with'))}{' and '.join(r.get('with', [])) * (r['state'] == 'done')}{', from ' * bool(r.get('source'))}{r.get('source', '')}", "faint"), lead="   "))
+    shown.append(text((f"{r['id']}, {r['who'].strip('@')} to {r['agent']}, {when(r.get('at'))}{', done by ' * bool(r['state'] == 'done' and r.get('with'))}{' and '.join(r.get('with', [])) * (r['state'] == 'done')}{', from ' * bool(r.get('source'))}{r.get('source', '')}", "faint"), (f": {tally(r['report'])}" * bool(r.get("source")) if r.get("report") else "", "faint"), lead="   "))
     if r["state"] == "open": shown.append(text((f"until {short(r.get('until', ''), 60)} ends well, " * bool(r.get("until")) + ", ".join(f"{name} {does_(name, r)}" for name in holders(r)) + f", and it begins after {r.get('after')}" * bool(r.get("after")), "dim"), lead="   ", most=2))
     if r["state"] == "open" and (far := round_(r)): shown.append(text((f"{far[0]}, {far[1]}", ""), (f"  {far[2]}", "dim"), lead="   ", most=2))
     if r.get("saw"): shown.append(text(("proof ", "faint"), (r.get("proof") or "", "code"), (f"  {short(r['saw'], 160)}", "dim"), (f"  {when(r.get('changed'))}", "faint"), lead="   ", most=4))
@@ -261,6 +270,6 @@ def answered(line, said):
 @complete("open wish")
 def _(_): return [[r["id"], short(flat(r["words"]), 100)] for r in reversed(of("open"))]
 @complete("wish that is over")
-def _(_): return [[r["id"], short(flat(r["words"]), 100)] for r in reversed(those()) if r["state"] in ("done", "dropped")]
+def _(_): return [[r["id"], short(flat(r["words"]), 100)] for r in reversed(those()) if r["state"] in ("done", "dropped", "refused")]
 @complete("wish that stands")
 def _(_): return [[r["id"], short(flat(r["words"]), 100)] for state in ("open", "rule") for r in reversed(of(state))]

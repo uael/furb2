@@ -1,0 +1,20 @@
+goal = "Of a report that he hands over he sees which points are open, which is done and which was refused, with the reason."
+model = """
+await write("review.md", "# Review\\n\\n- The door sticks\\n- The wall is thin\\n- No lamp\\n")
+await points({"The door sticks": "", "The wall is thin": "it is 30 cm, measured at three places", "No lamp": ""}, "review.md")
+await prove("wish1", "true", "Open it with one hand")
+say("Two points hold, and I begin " + "with the lamp.")
+---
+say("noted")
+"""
+size = "120x40"
+steps = [
+  "keys=Go through review.md.<enter>",
+  "until=with the lamp",
+  "until=Of review.md: 1 open, 1 done, 1 refused",
+  "until=Refused: The wall is thin",
+  "until=it is 30 cm, measured at three places",
+  "keys=/wishes<enter>",
+  "until=No lamp",
+  "until=from review.md: 1 open, 1 done, 1 refused",
+]

@@ -39,7 +39,7 @@ COMMANDS = {"mcp": ""}
 
 async def _looks():
   """A server that came with the folder runs only as the text to which a person said yes. When nobody can tell, none of them runs."""
-  brought = json.loads(await _ask(["brought"], {}))
+  brought = json.loads(await _ask(["brought"], {}) or "{}")
   try: waits = await call("trusts", brought) if brought else {}
   except Exception as why: waits = dict.fromkeys(brought, f"nobody can tell whether a person said yes to it, so it does not run: {why}")
   _yes.update(held={name: text for name, text in brought.items() if waits.get(name) == ""}, waits={name: why for name, why in waits.items() if why})
