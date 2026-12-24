@@ -6,7 +6,7 @@ A release is a tag `v*`. Before the first one nothing is promised, so it plays t
 # requires-python = "==3.15.*"
 # [tool.furb.older]
 # when = "after"
-# reads = ["crates/furb-agent/text", "crates/furb-agent/interpreter/kernel.py", "xtask/check/orders.py", "xtask/check/kit.py", "xtask/check/older.py"]
+# reads = ["kits", "crates/furb-agent/text", "crates/furb-agent/interpreter/kernel.py", "xtask/check/orders.py", "xtask/check/kit.py", "xtask/check/older.py"]
 # ///
 import io, multiprocessing, os, pathlib, subprocess, sys, tarfile, tempfile
 if os.environ.get("PYTHONHASHSEED") != "0": os.execve(sys.executable, [sys.executable, "-B", *sys.argv], {**os.environ, "PYTHONHASHSEED": "0"})
@@ -14,7 +14,7 @@ import orders, kit
 kit.orders = orders
 GONE = "to_inbox"  # a name of the engine that kits call
 
-def git(*words): return subprocess.run(["git", *words], cwd=orders.root, stdout=subprocess.PIPE, check=True).stdout
+def git(*words): return subprocess.run(["git", *words], cwd=pathlib.Path(__file__).resolve().parents[2], stdout=subprocess.PIPE, check=True).stdout
 
 def kits(revision, at):
   """The folder of each kit of that release."""
