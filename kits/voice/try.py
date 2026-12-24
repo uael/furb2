@@ -96,7 +96,8 @@ def processes(folder, word=""):
   """The processes that name a folder and a word in their command. With no word also all that they started, which may name neither."""
   lines = subprocess.run(["ps", "-axo", "pid=,ppid=,command="], capture_output=True, text=True).stdout.splitlines()
   rows = [(int(pid), int(parent), command) for pid, parent, command in (line.split(None, 2) for line in lines if len(line.split(None, 2)) == 3)]
-  found = {pid for pid, _, command in rows if f"{folder}/" in command and word in command}
+  names = {pid: command for pid, _, command in rows}  # a child bears the words of its parent until it runs its own program, and is none yet
+  found = {pid for pid, parent, command in rows if f"{folder}/" in command and word in command and names.get(parent) != command}
   while not word and (more := {pid for pid, parent, _ in rows if parent in found} - found):
     found |= more
   return found
