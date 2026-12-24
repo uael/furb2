@@ -85,10 +85,13 @@ def keeps(below, a):
   """The kit keeps the files for nobody in particular, so that is no news for him, however long it takes."""
   return below or not a.by and (a.kind == "bash" and "/ furb keeps the files as they are now" in f"/{a.words[0]}".replace("\n#", "/") or a.kind == "files" and "../.git/HEAD" in a.words[0])
 
+@on("pressed")
+def shuts(name):
+  if name[:5] == "fold ": pressed.shut = me.now
+
 @key("click")
 def opened(name):
   what, _, which = name.partition(" ")
-  if what == "fold": pressed.shut = me.now; again(1.5)
   if what in ("revert", "reverts"):
     agent, line = which.split(" ", 1)
     those = which.removesuffix(" back=yes")
@@ -167,7 +170,8 @@ def _(below, agent, names):
   line, paths = " ".join(a.name for a in those) + " back=yes" * gone, [*dict.fromkeys(a.words[0] for a in those)]
   if (at := sent_at(agent, f"/revert {line}")) is not None and me.now - at >= 0.3: return [("bringing back" if gone else "reverting", "dim")]
   files = paths[0].rpartition("/")[2] if len(paths) == 1 else many(len(paths), "file")
-  press = () if at is not None or me.now - getattr(pressed, "shut", 0) < 1.5 else (f"reverts {agent} {line}",)
+  if (left := getattr(pressed, "shut", 0) + 1.5 - me.now) > 0: again(left)
+  press = () if at is not None or left > 0 else (f"reverts {agent} {line}",)
   return [("reverted   ", "faint"), ("bring back", "dim", *press)] if gone else [(f"revert {short(files, 24)}", "dim", *press)]
 
 stays_ = state("stays", why={})  # why a change was not taken back, by its agent and name

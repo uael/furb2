@@ -350,6 +350,9 @@ def reverts_all(w):
   a, b = w.base / "room/a.py", w.base / "room/b.py"
   w.until("to main +script"); w.type("go\r"); w.until("wrote it"); w.until("revert 2 files")
   assert "Revert a.py" not in w.text(), w.text()
+  at, head = w.find("revert 2 files"), w.find("Changed ")
+  w.press(*head); w.until("▾"); w.press(*head); w.until("revert 2 files"); w.press(*at); w.until("▾"); w.press(*head); w.until("revert 2 files"); w.rest(1.7)
+  assert a.read_text() == "two\n", w.text()  # the pointer of who folds the work can rest on that press, and a second one there opens the work again and takes nothing back
   w.shown("folded"); w.press(*w.find("revert 2 files")); w.until("reverted   bring back")
   assert a.read_text() == "one\n" and not b.exists(), w.text()
   w.press(*w.find("bring back")); w.until("revert 2 files")

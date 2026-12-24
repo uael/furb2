@@ -33,7 +33,7 @@ OTHER = {**{("crates/furb-window/widgets/widgets.py", word): "a way that quit() 
   ("crates/furb-agent/text/engine.py", "git"): "the program git, whose searches in a command it knows", ("xtask/check/orders.py", "git"): "the same program, in the commands of a scene",
   ("crates/furb-agent/text/instructions.md", "plan"): "a plan that a drawing shows", ("crates/furb-log/src/entries.rs", "'plan'"): "a field: a subscription covers some of the cost",
   ("crates/furb-log/src/events.rs", "'plan'"): "the same field", ("crates/furb-log/tests/suite/main.rs", '"plan"'): "the same field", ("crates/furb-log/tests/suite/main.rs", '"memory"'): "a folder of a test", ("crates/furb-log/tests/suite/main.rs", '"away"'): "a folder of a test", ("crates/furb-log/tests/suite/main.rs", '"alone"'): "a folder of a test",
-  ("crates/furb-log/src/lib.rs", "`plan`"): "the same field", ("crates/furb-protocol/src/lib.rs", "`plan`"): "the same field",
+  ("crates/furb-log/src/lib.rs", "`plan`"): "the same field", ("crates/furb-protocol/src/lib.rs", "`plan`"): "the same field", ("crates/furb-protocol/src/lib.rs", '"choose"'): "the field by which a person says to whom he speaks",
   ("crates/furb-log/src/spares.rs", "`prove`"): "a function there, which reads a spare whole",
   **{(path, word): "how much memory of the machine a command may hold, a setting of the core" for path, word in [("crates/furb-config/src/config.rs", '"memory"'), ("crates/furb-machine/tests/suite/job.rs", '"memory"'), ("crates/furb-session/src/work.rs", "`memory`"), ("xtask/check/orders.py", "memory")]},
   ("crates/furb-config/src/config.rs", '"skills"'): "the folder of its skills that each kit can have",
