@@ -75,7 +75,7 @@ def follows(texts, Walk):
   ran, w.furb.me.rewind["ran"] = w.furb.me.rewind["ran"], []  # the log is played again up to the moment, where none had run
   w.step("back", first, "script", [*w.open], {"to": first, "undo": w.rows, "note": "that way fails", "files": True, "marks": w.furb.me.rewind["marks"], "ran": ran, "who": "", "about": "", "by": "room"})
   if fault := git("t4", ["M\0own\0", "M\0a\0M\0own\0D\0made\0"]): return fault
-  want = [("keep", "", ""), ("differ", "t2 t3", ""), ("differ", "t4 t1", ""), ("drop", "/top", "made\0"), ("put", "t1", "a\0"), ("keep", "", "")]
+  want = [("keep", "t4", ""), ("differ", "t2 t3", ""), ("differ", "t4 t1", ""), ("drop", "/top", "made\0"), ("put", "t1", "a\0"), ("keep", "", "")]
   if done != want: return f"git is asked for {done}"
   told = " ".join(text for name, text in w.furb.history if name == "back")
   if not all(one in told for one in ("that way fails", "a, made", "at rest: own", "as they are: huge", "3 commands ran since. What they changed elsewhere stays.")): return f"the agent reads {told}"

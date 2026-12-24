@@ -1,6 +1,7 @@
 """rewind in the window: /rewind, or esc twice while nothing runs, goes back to before a message, with the files as they were. What was left folds into one line."""
 draft, held = state("draft", text="", caret=0), state("aside")
 moments, backs, firsts = {}, {}, {}  # what people said, by agent and row, each going back of an agent, and the first item of what was left
+changed_by = {}  # what the commands of an agent changed between two of its replies, by its row, as the kit told it when it kept the files
 pressed = types.SimpleNamespace(at=0.0, put=None)  # when esc was pressed, and the message that went back into the input
 
 @on("line")
@@ -8,6 +9,7 @@ def heard(said):
   if "past" in said: firsts.clear()
   for f in [said["entry"]] if "entry" in said else said.get("past") or []:
     agent, row, words = f["agent"], f["row"], f["said"]
+    if words[0] == "done" and words[2] and isinstance(words[2], list) and str(words[2][-1])[:20] == "changed by commands\n" and not f.get("undone"): changed_by[agent, row] = words[2][-1]
     if f["cause"] or f.get("undone"): continue
     match words:
       case ["message", who, to, _, text] if who[:1] == "@" and to != "@people": moments[agent, row] = f["at"], who[1:], text, who == "@" + me.who
@@ -68,6 +70,22 @@ def opened(name):
   if what != "undone": return False  # the draft that waits has a press named aside
   held[which] = not held.get(which)
   me.dirty = True
+
+@widget("commanded")
+def commanded():
+  """The files that commands changed in this session, the last one behind, as {path: (lines that came, lines that went)}. Agents that work in one folder see the same change, so the one that saw the most of a file counts. A checkout is no work on its files."""
+  if by_.key != len(changed_by):
+    by_.key, by_.got = len(changed_by), {}
+    sums, home = {}, me.folder.rstrip("/") + "/"
+    for (agent, _), said in sorted(changed_by.items(), key=lambda one: one[0][1]):
+      rows, top = said.split("\n\n")[0].split("\n")[1:], said.rstrip("\n").rpartition("\n")[2]
+      for more, less, path in [one.split("\t", 2) for one in rows] if len(rows) <= 200 else ():
+        path = f"{top}/{path}".removeprefix(home)
+        had = sums.pop((path, agent), (0, 0))
+        sums[path, agent] = had[0] + int(more.strip("-") or 0), had[1] + int(less.strip("-") or 0)  # a file that is no text has - in place of a number
+    for (path, _), one in sums.items(): by_.got[path] = max(by_.got.pop(path, (0, 0)), one, key=sum)
+  return by_.got
+by_ = types.SimpleNamespace(key=None, got={})
 
 turned = types.SimpleNamespace(key=None, rows={})
 def back(agent):

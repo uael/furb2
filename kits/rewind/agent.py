@@ -117,6 +117,9 @@ big=$(sed -n 's/^:(exclude,top,literal)//p' "$GIT_INDEX_FILE.paths" | tr '\\n' '
 [ -z "$nested" ] || big="0 $(printf '%s\\n' "$nested" | wc -l | tr -d ' ') /	$big"
 tree=$(git write-tree)
 mv "$GIT_INDEX_FILE" "$own/furb.index"
+# What commands changed since the tree $1, for the window: more than 200 files are of another branch, or made by a tool.
+rows=$(git -c core.quotepath=off diff-tree -r --numstat --no-renames "${1:-$tree}" "$tree" -- . ':(exclude,glob)**/.furb/**' 2>/dev/null | head -n 201 || true)
+[ -z "$rows" ] || printf 'changed by commands\\n%s\\n' "$rows"
 printf '\\n%s\\n%s\\n%s\\n%s\\n' "$big" "$tree" "$(git rev-parse -q --verify HEAD || true)" "$(pwd)"
 '''
 _ALL = _HEAD + '''for week in "$all"/furb/2*; do GIT_ALTERNATE_OBJECT_DIRECTORIES="$GIT_ALTERNATE_OBJECT_DIRECTORIES:$week"; done
@@ -152,11 +155,12 @@ async def _keep(kind, place="", row=0, hold=0):
     return
   b["dirty"] = any(a.what[0] in ("bash", "write") and not _own(a.what[0], *a.what[1]) for a in calls.values())
   kept = ["", "", "", place]
+  was = last[2][0] if last and last[1] != "rest" and last[2][3] == place and any(ran >= last[0] for ran in b.get("ran", [])[-1:]) else ""  # what changed at rest is of another hand
   b["marks"].append([row, kind, kept])
   try:
     if not b["git"].get(place): b["git"][place] = bool(await files([up + one for up in ("../" * n for n in range(9)) for one in (".git", ".git/HEAD")], most=1, before_reply=bool(hold)))
     if not b["git"][place]: raise Refused("no git repository holds them")
-    a = _shell(_KEEP, place, before_reply=bool(hold))
+    a = _shell(_KEEP, place, *[was] * bool(was), before_reply=bool(hold))
     late = loop().call_later(hold, setattr, a, "before_reply", False)
     try: got = (await a).split("\n")
     finally: late.cancel()

@@ -22,6 +22,8 @@ PLANTS = [
   ("a folder with work of its own takes the repository above it", '[ -n "$(git ls-files -- . | head -1)" ]', "true"),
   ("a repository inside is walked", "grep -zv '/$'", "cat"),
   ("a repository with no new file is not kept", ' || true; } > "$GIT_INDEX_FILE.paths"', '; } > "$GIT_INDEX_FILE.paths"'),
+  ("what .furb holds is told as a change", "':(exclude,glob)**/.furb/**'", ""),
+  ("a checkout tells each of its files", "head -n 201", "cat"),
   ("a repository inside is kept as a commit", "sed 's/^/:(exclude,top,literal)/'", "sed 's/^/:(exclude,top,literal)no/'"),
 ]
 
@@ -46,11 +48,12 @@ class Place:
     ran = subprocess.run(["bash", "-o", "pipefail", "-c", self.scripts[name], "sh", *words], cwd=self.work / "deep", env=env, input=stdin, capture_output=True, text=True)
     return ran.returncode, ran.stdout
 
-  def keep(self, week="2026-01"):
-    code, out = self.run("_KEEP", week=week)
+  def keep(self, week="2026-01", *was):
+    code, out = self.run("_KEEP", *was, week=week)
     assert not code, out
     big, tree, _, top = out.split("\n")[-5:-1]
     assert pathlib.Path(top).samefile(self.work), top
+    self.rows = out.split("\n")[:-6]
     return tree, big
 
   def back(self, now, was, week="2026-01"):
@@ -73,6 +76,18 @@ def one_change(at):
   now, _ = at.keep()
   assert at.back(now, was) is None and at.files() == files and seen() == git and not big, at.files()
   assert at.back(was, now) is None and at.files()["a"] == "two\n" and "new é" not in at.files(), at.files()
+
+def told(at):
+  """What changed since a tree is told with its lines, but nothing of what git ignores or .furb holds, and no more than 201 files of a checkout."""
+  was, _ = at.keep()
+  assert at.keep("2026-01", was)[0] == was and not at.rows, at.rows
+  (at.work / "a").write_text("two\nthree\n"); (at.work / "new é.csv").write_text("x\n"); (at.work / "free").write_text("ignored\n"); (at.work / ".furb").mkdir(); (at.work / ".furb/list").write_text("x\n")
+  now, _ = at.keep("2026-01", was)
+  assert at.rows == ["changed by commands", "2\t1\ta", "1\t0\tnew é.csv"], at.rows
+  at.keep(); assert not at.rows, at.rows
+  at.keep("2026-01", "0" * 40); assert not at.rows, at.rows
+  for n in range(300): (at.work / f"b{n}").write_text("x\n")
+  at.keep("2026-01", now); assert len(at.rows) == 202, len(at.rows)
 
 def weeks(at):
   """The store of each week stands alone, the oldest goes, and who asks for what went reads so."""
@@ -122,15 +137,15 @@ def above(at):
   code, out = at.run("_KEEP")
   assert code and "tracks nothing" in out and not (at.work / ".git/furb").exists(), (code, out)
 
-CASES = above, clean, one_change, weeks, large, inside
+CASES = above, clean, one_change, told, weeks, large, inside
 
 def broken(text):
-  told = []
+  bad = []
   for case in CASES:
     with tempfile.TemporaryDirectory(prefix="furb-rewind-") as base:
       try: case(Place(pathlib.Path(base), text))
-      except Exception as why: told.append(f"{case.__name__}: {type(why).__name__}: {why}")
-  return told
+      except Exception as why: bad.append(f"{case.__name__}: {type(why).__name__}: {why}")
+  return bad
 
 bad = broken(TEXT)
 for name, old, new in PLANTS:
