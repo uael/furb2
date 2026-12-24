@@ -173,8 +173,8 @@ def forget(keep: list, text):
   _leave([t for t in history if id(t) in own or _lasts(t)], text)
 
 def shorten(text, most=40000, row=0):
-  half = most // 2
-  return text if len(text) <= most else f"[A PART: the first and last {half} of {len(text)} characters]\n{text[:half]}\n[{len(text) - most} characters hidden{f'. read() gives all of it at agent://{me.name}/{row}' * bool(row)}]\n{text[-half:]}"
+  half, text = most // 2, _plain(text)
+  return text if len(text) <= most else f"[A PART: the first and last {half} of {len(text)} characters]\n{text[:half]}\n[more characters hidden{f'. read() gives all of it at agent://{me.name}/{row}' * bool(row)}]\n{text[-half:]}"
 
 def to_inbox(who, text, most=40000, row=0):
   """Put a text in your next turn."""
@@ -403,6 +403,10 @@ async def _joins(a, error):
   except asyncio.CancelledError: return a.cancel()
   except Exception as why: error = str(why)
   if not a.done(): finish(a, got, error)
+
+def _plain(text):
+  """A text without the codes by which a terminal colors it, moves or links. One test log had 20,148 tokens with them and 2,152 without. The value in the program keeps them."""
+  return re.sub(r"\x1b(\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(\x07|\x1b\\))", "", text) if "\x1b" in text else text
 
 def _shown(text, how, most=38000):
   """The lines that how picks. When they are too long for one output, whole lines of them from the first on, and of a command from both ends, since its verdict stands last. The head says so, for a mark in the middle was read over, and a file of which a tenth was read passed for read."""
@@ -828,7 +832,8 @@ def _due():
   quiet = not (room.called or room.now or room.words)
   if p := _opens(): return p if p.state == "asks" and not any(name.startswith("first_programs") for name in calls) else None
   p = next((p for p in sorted(asks.values(), key=lambda p: (not p.called, quiet and p is room)) if p.state == "asks"), None)
-  if p and _busy(p): return None
+  on = [a.id for a in calls.values() if a.before_reply]
+  if p and len(on) > bool(p.called and p.now and on[0:1] and on[0] in _older): return None  # new words of a person are asked for at once, beside one reply under way
   if p and p is not room and quiet and room.unread and room.last not in running: room.unread, room.late = False, "print"
   elif not p and len(asks) == 1 and not room.live(running | calls) and (room.late == "print" or room.late and room.words): p = room
   if p is room: room.late = "words" * any(x.by is not room for x in running.values())  # what it needs for its answer can still come, in the turn of another ask
@@ -1079,11 +1084,6 @@ def _goes_on(words=""):
 _older, _waits = [], []  # the replies that the last words of a person came after, while they are held, and what waits in them
 
 def _replies(): return [a for a in calls.values() if a.id.startswith("reply")]
-
-def _busy(p):
-  """Whether nobody is asked now. New words of a person are asked for at once, beside one reply that is under way."""
-  on = [a.id for a in calls.values() if a.before_reply]
-  return len(on) > bool(p.called and p.now and on[0:1] and on[0] in _older)
 
 def _asked():
   """Your turns as the model is asked with them. One that still grows is a copy here, so _same() finds that it changed."""

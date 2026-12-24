@@ -499,10 +499,8 @@ held = [
   { law = "The kills see a command that runs twice.", case = "xtask/check/kills.py" },
   { law = "Each case that once broke is played on the build that broke.", case = "xtask/check/breaks.py" },
   { law = "Each entry of this list stands on something, and a dead one is told.", at = "xtask/check/lessons.py", line = "it names no case, no line and nothing that must not exist" },
+  { law = "The request that a model gets is judged, and not the turns beside it.", case = "xtask/check/orders.py a turn that grew since is taken for one that the model has" },
   { law = "A window that changed is judged on the life of a real session before others get it, and each planted fault is seen by its measure and its name.", case = "xtask/check/judged.py" },
-]
-gap = [
-  { law = "The request that a model gets is judged, and not the turns beside it.", see = "all laws of xtask/check/orders.py read furb.history", where = "xtask/check/orders.py" },
 ]
 
 [[mistake]]

@@ -206,7 +206,7 @@ PLANTS = [
   ("an ask can starve", "  asks[p.id] = asks.pop(p.id)\n", ""),
   ("the count of idle replies never falls", '        p.unread, p.now, p.idle, p.why = True, True, 0, ""', '        p.unread, p.now, p.why = True, True, ""'),
   ("an ask with no call rests", 'return "rests" if self.id == "room" else "asks"', 'return "rests"'),
-  ("two replies at once", "if p and _busy(p): return None", "if not p: return"),
+  ("two replies at once", "if p and len(on) > bool(p.called and p.now and on[0:1] and on[0] in _older): return None", "if not p: return"),
   ("a close ends what was left to run", "  for a in [*calls.values()]: a.by = hearer(a.by)", "  for a in [a for a in calls.values() if a.by is p]: a.cancel()"),
   ("a kit takes a module of the agent along", " and not isinstance(v, types.ModuleType)]", "]"),
   ("the code of a kit is read as it was before its change", "  _swap(name, new)\n  _source(name, code)\n", "  _swap(name, new)\n"),
@@ -502,7 +502,7 @@ class Walk:
         case _:
           self.open[name] = kind, by, words; self.began[name] = by
           if kind == "bash" and words[0] == "late": self.owned[name] = by
-          if kind == "reply": self.past[words[1]:] = words[2]; self.law(by is None or labels(self.past) == labels(furb.history), "asked", name, "is asked with", [t[0] for t in self.past], "and the agent has", [t[0] for t in furb.history])
+          if kind == "reply": self.past[words[1]:] = words[2]; self.law(by is None or labels(self.past) == labels(furb.history), "asked", name, "is asked with", [t[0] for t in self.past], "and the agent has", [t[0] for t in furb.history], "which part at", next((n for n, (a, b) in enumerate(zip(self.past, furb.history)) if [*a] != [*b]), "the end"))
           if kind in ("reply", "first_programs") and by is not None:  # a kit can ask beside its agent
             self.law("setup" not in self.answer_types or by == "setup" or by in self.called, "setup", by, "is answered before the setup of the agent has ended")
             self.law(not self.called or by in self.called or by == "setup" and self.starts, "first", by, "is asked before", self.called)
@@ -1228,6 +1228,17 @@ def behind(texts, Walk):
   give("print('seen')")
   if not open_("reply"): return "what the last program printed waits for the end of the one before it"
 
+@own("a reply that grows while another is asked")
+def sent_half(texts, Walk):
+  """The request that a model gets is judged, and not the turns beside it: a turn that was half written when it was sent goes again and whole."""
+  w = Walk(texts, []); w.say(""); on = lambda: [n for n, a in w.open.items() if a[0] == "reply"]
+  first = on()[0]; w.wrote[first] = ["a = 1\nb = 2\n", 6]; w.step("wrote", first, 0, "a = 1\n")
+  w.step("message", "@ada", "", "", "a new word"); second = next(n for n in on() if n != first)
+  if [first, "a = 1\n"] not in [[*t] for t in w.open[second][2][2]]: return f"the second is asked with {w.open[second][2][2]}"
+  w.give(first, ["a = 1\nb = 2\n", 100]); w.give(second, ["say('heard')", 100]); w.say("")
+  words = w.open[on()[0]][2]
+  if [first, "a = 1\nb = 2\n"] not in [[*t] for t in words[2]]: return f"the third is asked from {words[1]} on with {words[2]}"
+
 @own("a turn of an ask to oneself")
 def selfasked(texts, Walk):
   """The past since an ask of an agent to itself was sent whole again with each reply, 8 million tokens in three hours, since the open call has the name of that turn."""
@@ -1382,6 +1393,18 @@ def beside_it(texts, Walk):
   if "<|red>" not in (told := str(w.furb.history + w.furb.inbox)) or "A part of it still runs" not in told: return f"beside an output is told {told[-500:]}"
 
 PLANTS += [("what is said beside an output is dropped", "for told in got[3:]: to_inbox(out.path, told)", "pass"), ("a word beside an output is the place of all of it", '"".join(got[2:3])', '"".join(got[2:])')]
+
+@own("a command that colors what it writes")
+def colored(texts, Walk):
+  """A test log told with the codes of its colors took ten times its tokens and hid two failures. The agent reads it without them, also in a fault and at its end, and its program holds them."""
+  raw = "\x1b[1;31mFAILED\x1b[0m one\x1b[K \x1b]8;;http://a.b\x1b\\link\x1b]8;;\x07"
+  for code, end in ("got = await bash('t')\nprint(got, f'<{got}>', got.count(chr(27)))", 0), ("await bash('t', show=span())", 0), ("await bash('t')", 2), ("bash('t'); print(1)", 0):
+    w = Walk(texts, []); w.say(""); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
+    w.give(next(n for n, a in w.open.items() if a[0] == "bash"), [end, raw])
+    told = "\n".join(t[1] for t in w.furb.history + w.furb.inbox)
+    if "\x1b" in told or "FAILED one link" not in told or "chr(27)" in code and " 6" not in told: return f"{code} tells {told[-300:]!r}"
+
+PLANTS += [("the codes of colors are read", "most // 2, _plain(text)", "most // 2, text"), ("a program loses the codes of a command", 'got[0] not in (0, 141)), got[1])', 'got[0] not in (0, 141)), _plain(got[1]))')]
 
 @own("a write of a long table")
 def vast(texts, Walk):
@@ -2426,10 +2449,10 @@ def asked(name):
   words = [word for word in sys.argv[3:] if word[0] != "-"]
   return not words or any(word in name for word in words)
 
-def bounded(name, most=1 << 30):
+def bounded(name, most=1 << 30, sleep=time.sleep):  # the kernel puts its own refusal in the place of time.sleep, and that ended this thread
   """One part of the proof grew without end, to 7 GB in a minute, and nothing said which. So a thread of its process looks at what it holds, and past 1 GB it names the part and ends the whole play."""
   def looks():
-    while resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * (1 if sys.platform == "darwin" else 1024) < most: time.sleep(0.1)
+    while resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * (1 if sys.platform == "darwin" else 1024) < most: sleep(0.1)
     print(f"{name}: it held 1 GB, so it grows without end", flush=True); os.kill(os.getppid(), signal.SIGUSR1)
   threading.Thread(target=looks, daemon=True).start()
 
