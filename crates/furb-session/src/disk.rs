@@ -5,6 +5,8 @@ use std::{fs, io::{self, Write as _}, os::unix::fs::MetadataExt as _, path::{Pat
 
 /// With less room than this no event is taken: what follows from one could not be kept.
 const ROOM: u64 = 64 << 20;
+/// With less than this people are told.
+const LOW: u64 = 1 << 30;
 
 /// An open file, with its number on the disk, which another file at the same path does not have.
 pub(crate) struct Held(PathBuf, Option<(u64, u64)>);
@@ -34,8 +36,20 @@ pub(crate) fn note(what: &str) {
   if writeln!(io::stderr(), "furb: {what}").is_err() {}
 }
 
-/// Why no event is taken now, when the disk has no room.
-pub(crate) fn full(folder: &Path) -> Result<Option<String>> {
+/// How much room the disk has, with what is told of it.
+pub(crate) enum Room {
+  Much,
+  /// Work goes on, and people can still make room.
+  Low(String),
+  /// No event is taken now.
+  Full(String),
+}
+
+pub(crate) fn room(folder: &Path) -> Result<Room> {
   let room = files::room(folder).map_err(Fault::at(folder))?;
-  Ok((room < ROOM).then(|| format!("the disk of {} has less than {} MB left, so nothing more can be kept. It goes on by itself once there is room", folder.display(), ROOM >> 20)))
+  Ok(match room {
+    ..ROOM => Room::Full(format!("the disk of {} has less than {} MB left, so nothing more can be kept. It goes on by itself once there is room", folder.display(), ROOM >> 20)),
+    ROOM..LOW => Room::Low(format!("The disk has {} MB left. Under {} MB each session here stands still, so make room before a build or a long run fills it.", room >> 20, ROOM >> 20)),
+    LOW.. => Room::Much,
+  })
 }

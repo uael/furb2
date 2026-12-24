@@ -7,7 +7,7 @@ use crate::{
   call::Call,
   crash,
   build::Build,
-  disk::{self, Held},
+  disk::{self, Held, Room},
   home::Home,
   look,
   paths::{self, Found, Listed},
@@ -158,6 +158,8 @@ pub(crate) struct Host {
   lock: Held,
   /// Why no event is taken now.
   full: Option<String>,
+  /// The day on which people were last told that the disk is nearly full.
+  low: String,
   /// Whether an agent waits for the place of another one.
   crowded: bool,
   /// The room for the one memory that goes to the disk at a time. That save has it meanwhile. The system keeps what each large buffer took, so one
@@ -292,7 +294,7 @@ impl Host {
     let running = change::Running::new(&folder, &config, lived)?;
     let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config, texts: running.texts(), instructions: running.instructions.clone() });
     let people = People::new(folder.join("people.json"), account()?, &home.places.home, now())?;
-    let mut host = Self { people, running, build: None, lock: Held::new(folder.join("lock")), full: None, crowded: false, buffer: Some(Vec::new()), folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), owed: Vec::new(), came: 0, early: None, read: 1, looked: now(), jobs: Vec::new(), spare: Vec::new() };
+    let mut host = Self { people, running, build: None, lock: Held::new(folder.join("lock")), full: None, low: String::new(), crowded: false, buffer: Some(Vec::new()), folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), owed: Vec::new(), came: 0, early: None, read: 1, looked: now(), jobs: Vec::new(), spare: Vec::new() };
     if !Log::stands(&main) {
       let first = host.birth((MAIN, &host.home.config.model(), &json!({})), None)?;
       host.create(MAIN, Birth { made: BORN, first: &first, source: "" }, None)?;
@@ -350,12 +352,23 @@ impl Host {
   fn look(&mut self) -> Result<()> {
     self.looked = now();
     self.lock.stands()?;
-    self.full = disk::full(&self.folder)?;
-    if let Some(why) = &self.full {
-      for session in self.agents.values_mut() {
-        session.refuse(why, |client| client != CALL);
+    self.full = None;
+    match disk::room(&self.folder)? {
+      Room::Much => {}
+      Room::Low(told) => {
+        let day = format!("low disk {:.0}", (self.looked / 86_400.0).floor());
+        if self.low != day {
+          self.tell(MAIN, Some(day.clone()), ["@people", &told])?;
+          self.low = day;
+        }
       }
-      return Ok(());
+      Room::Full(why) => {
+        for session in self.agents.values_mut() {
+          session.refuse(&why, |client| client != CALL);
+        }
+        self.full = Some(why);
+        return Ok(());
+      }
     }
     self.texts()?;
     self.newer()

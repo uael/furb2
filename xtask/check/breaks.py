@@ -1140,6 +1140,9 @@ def full(s):
     s.begin()
     got = s.answer(s.ask("a", "try: await bash('yes'); got = 'ended'\nexcept Refused as why: got = str(why)\nanswer([got[:200], len(got)])"), most=60)
     law("no room" in got[0], "a command that fills the disk gives", got)
+    told = lambda: sum("so make room" in said for said, in s.rows("select said from entry where kind = 'message'"))
+    s.until("word of a disk that is nearly full", 20, told); s.again()
+    law(told() == 1, "of a disk that is nearly full people were told so many times:", told())
     s.rest(); free = lambda: shutil.disk_usage(disk).free >> 20
     law(free() > 150, "after it the disk has", free(), "MB")
     link = socket.socket(socket.AF_UNIX); link.connect(str(s.place / "socket")); link.settimeout(20); link.sendall(b'{}\n')
