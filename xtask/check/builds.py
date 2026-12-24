@@ -5,7 +5,7 @@ that waits and a reply are under way at each take-over. `history` also plays, at
 that cuts the command, the reply or the program as it takes over: each must be found.
 A build that is a script around the real program is known to its session by the real one once that took over, so no later build at the link is seen: play it last.
 
-  python3 xtask/check/builds.py [CASE...]    each case, or some: history, moves, soon, worse, cut, crash, hand, reaped"""
+  python3 xtask/check/builds.py [CASE...]    each case, or some: history, moves, soon, worse, cut, late, crash, hand, reaped"""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.builds]
@@ -221,6 +221,28 @@ def cut(s, wrong):
   time.sleep(3)  # a command that hears no TERM is killed after two seconds
   if left := s.left(): wrong.append(f"a build that was tried and cut left {left}")
 
+def late(s, wrong):
+  """At a load of 81 the trial of a newer build was cut after 300 seconds, though it went on, and people read that it ended with code 143."""
+  def slow(app):
+    """Its trial never ends. It makes its limit a second, which who takes the job over from its supervisor reads."""
+    (app / "furb").rename(app / "real"); (app / "furb").write_text("""#!/bin/sh
+if [ "$1" = take ]; then
+  cp "$2/job.json" "${0%/*}/asked"; echo 'note: 1 of 3 agents were open' >&2
+  sed 's/"timeout":[0-9.]*/"timeout":1/' "$2/job.json" > "$2/job.new" && mv "$2/job.new" "$2/job.json"
+  kill -9 $PPID; exec sleep 600
+fi
+exec "${0%/*}/real" "$@"
+"""); (app / "furb").chmod(0o755); os.utime(app / "furb", (1, 1))
+  s.start(); s.answers("first"); s.runs(kills.build(s.folder / "app/furb"))
+  for kid in ("one", "two"): s.until("door", 30, lambda: to_inbox(s, "check", {"key": kid, "to": kid, "begin": {"model": "", "given": {}}}))
+  s.until("two more agents", 60, lambda: all((s.place / kid / "log").exists() for kid in ("one", "two")))
+  id = s.put(slow)
+  s.until("refusal of a build whose trial never ends", 120, lambda: s.note()["bad"] == id and s.note()["why"])
+  told = s.until("word of it", 10, s.refused)[-1]
+  if (most := json.loads((s.folder / f"app{s.n}/asked").read_text())["timeout"]) < 3 * 300: wrong.append(f"three agents have {most} seconds together, so a large session has too few")
+  if not all(part in told for part in ("1 of 3 agents were open", "Nothing is lost")) or "code 143" in told: wrong.append(f"people read {told}")
+  s.answers("second")
+
 def crash(s, wrong):
   """A build that opens the copy and then ends each time that it gets the session."""
   def dies(app): (app / "furb").rename(app / "real"); (app / "furb").write_text('#!/bin/sh\n[ "$1" = serve ] && echo planted >&2 && exit 3\nexec "${0%/*}/real" "$@"\n'); (app / "furb").chmod(0o755); os.utime(app / "furb", (1, 1))
@@ -294,7 +316,7 @@ def run(case, *plant):
   return [f"{case.__name__}: {w}" for w in wrong]
 
 if __name__ == "__main__":
-  cases = {f.__name__: f for f in (history, moves, soon, starved, worse, cut, crash, hand, reaped)}
+  cases = {f.__name__: f for f in (history, moves, soon, starved, worse, cut, late, crash, hand, reaped)}
   if unknown := set(sys.argv[1:]) - cases.keys(): sys.exit(f"no case {sorted(unknown)}: the cases are {[*cases]}")
   picked = [cases[name] for name in sys.argv[1:] or cases]
   plays = [(case,) for case in picked] + [(history, plant) for plant in CUTS if history in picked]
