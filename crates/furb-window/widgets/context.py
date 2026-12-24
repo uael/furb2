@@ -168,7 +168,7 @@ def brief(agent):
   if not used: return []
   cost = [(f"  {spent(agent)}", "faint")] * bool(spent(agent) and me.width >= 80)
   if not window: return [(f"  {'≈ ' * about}{thousands(used)}", "faint", "context"), *cost]
-  return [("   ", ""), *[("context ", "faint", "context")] * (me.width >= 60), *[(*piece, "context") for piece in bar(8, used, window, holds)], (f" {'≈' * about}{used / window:.0%}", full(used / window) or "dim", "context"), *cost]
+  return [("  ", ""), *[("context ", "faint", "context")] * (me.width >= 60), *[(*piece, "context") for piece in bar(8 if me.width >= 80 else 5, used, window, holds)], (f" {'≈' * about}{used / window:.0%}", full(used / window) or "dim", "context"), *cost]
 
 @wrap("input")
 def context_beside(below):

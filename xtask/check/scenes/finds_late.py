@@ -9,7 +9,7 @@ def finds_late(w):
   """While a slow git still names its files the list behind `@` says so, and the row that he chose meanwhile stays the one that enter takes once files come in above it."""
   w.until("Describe a task"); w.type("go\r"); w.until("They are here"); w.rest(1); w.kill()
   slow = w.base / "slow"; slow.mkdir()
-  (slow / "git").write_text('#!/bin/sh\ncase "$*" in *ls-files*) sleep 4;; esac\nexec /usr/bin/git "$@"\n'); (slow / "git").chmod(0o755)
+  (slow / "git").write_text('#!/bin/sh\ncase "$*" in *ls-files*) sleep $(cat "$0.for");; esac\nexec /usr/bin/git "$@"\n'); (slow / "git").chmod(0o755); (slow / "git.for").write_text("4")
   subprocess.run(["git", "init", "-q"], cwd=w.room, check=True)
   w.env = {**w.env, "PATH": f"{slow}:{os.environ['PATH']}"}; w.daemon(); w.open(); w.until("They are here"); w.until("to main +script")
   w.type("@./"); w.until(r"▰ \./docs/\n", 3.5); w.type("\x15"); w.rest(0.3)  # one folder holds the answer, so no git holds it up
@@ -17,3 +17,4 @@ def finds_late(w):
   w.type("\x1b[A"); w.rest(0.3); assert "▰ docs/" not in w.text(), w.text()  # the last row, and that is main
   w.until(r"(?s)▰ docs/\n.*◇ main"); assert "looking for files" not in w.text(), w.text()
   w.type("\r"); w.until(r"┃ @main\s")
+  w.type("\x15"); w.rest(0.3); (slow / "git.for").write_text("0.15"); w.type("@m"); w.until("◇ main"); assert "README.md" in w.text(), w.text()  # it comes whole, so the lit row stays

@@ -82,11 +82,11 @@ def top():
   if not me.beside and len(some) > 1: right += [("   ", ""), (f"{len(some)} agents", "ember glow", "key ctrl+b")] if any(a.agent != view.agent for a in going()) else [(f"   {len(some)} agents", "dim", "key ctrl+b")]
   if me.linked and not me.beside and not fresh(): right += brief(view.agent)
   name = short(headed(own), max(20, min(40, me.width - 2 * edge() - 12 - min(len(last), 12) - sum(len(str(one[0])) for one in right)))) if (own := next((one for one in siblings.rows or [] if one["id"] == getattr(me, "session", None) and one.get("name")), None)) and not fresh() else ""  # which of his windows this is
-  if name == last: name = ""
+  if name == last or view.agent != me.first and name != headed(own): name = ""  # beside the name of an agent it stands whole or not at all
   most = min(max(me.width // 3, 12), me.width - 2 * edge() - 18 - len(name) - len(last) - 26 * bool(trail.next) - sum(len(str(one[0])) for one in right))  # the end of the path in the room that is there, or none of it
   if len(before) > most: before = "…" + before[1 - most:] if most >= 10 else ""
   if name and len(last) > me.width - 2 * edge() - 10 - len(name) - (len(view.agent) + 4) * (view.agent != me.first) - sum(len(str(one[0])) for one in right): last = before = ""  # one letter of a folder says nothing, and the name stands beside it
-  return text(*[(name + "  ", "bold")] * bool(name), (last or "/" * (not name), "" if name else "bold", "folder"), (f"  {before}" if before else "", "faint", "folder"), *[(f"   → {short(read["name"] or read["kind"] or "context", 24) if read else to}", "faint", "key alt+right") for to, read in trail.next[-1:]], lead=[("furb  ", "bold accent")] * (not fresh()) + [("← ", "dim", f"agent {home()}")] * (view.agent != home()) + [(view.agent + "  ", "bold", f"agent {home()}")] * (view.agent != me.first), right=right, cut=True)
+  return text(*[(name + "  ", "bold")] * bool(name), (last or "/" * (not name), "" if name or view.agent != me.first else "bold", "folder"), (f"  {before}" if before else "", "faint", "folder"), *[(f"   → {short(read["name"] or read["kind"] or "context", 24) if read else to}", "faint", "key alt+right") for to, read in trail.next[-1:]], lead=[("furb  ", "bold accent")] * (not fresh()) + [("← ", "dim", f"agent {home()}")] * (view.agent != home()) + [(view.agent + "  ", "bold", f"agent {home()}")] * (view.agent != me.first), right=right, cut=True)
 
 # The room.
 
@@ -387,7 +387,8 @@ def talked(i):
     said, open_ = worded(i.text), folds.get(i.key)
     names_ = [(i.who, "")] + [(" to ", "faint"), (i.to if open_ or i.key not in many_ else f"{many_[i.key]} agents", "")] * bool(i.to)
     if open_: return column("", box(column(text(*names_, *about, right=[*mark, (" ▾", "faint")], cut=True, on=f"more {i.key}"), markdown(said)), edge="none", left=2, inset=2))
-    return column(None if i.key in stacked() else "", box(text(*names_, ("  " + gist(said), "dim"), lead=("▸ ", "faint"), right=[("  ", ""), *mark], cut=True, on=f"more {i.key}"), edge="none", left=2, inset=2))
+    asked_ = i.to == view.agent and i is next((one for one in reversed(items) if one.sort == "talk" and one.to == view.agent), None)  # what it was told last says what it does
+    return column(None if i.key in stacked() else "", box(text(*names_, ("  " + gist(said), "dim"), lead=("▸ ", "faint"), right=[("  ", ""), *mark], most=3 if asked_ else 1, cut=not asked_, on=f"more {i.key}"), edge="none", left=2, inset=2))
   if not person: return column("", box(column(head, markdown(i.text)), edge="none", left=2, inset=2))
   said, wide = with_chips(i.text), folds.get(i.key)
   rest = said.count("\n") - 11
@@ -1485,7 +1486,7 @@ def named_row(i, name, about, kind, so):
   cuts = [0, *(n for n in range(1, len(shown)) if inks[n] != inks[n - 1]), len(shown)]
   return row(text("  ", SORT_SIGNS[kind], w=4), text(*((shown[a:b], inks[a]) for a, b in zip(cuts, cuts[1:])), grow=True, cut=True), text((about, "" if lit else "dim"), w=len(about)), text(" ", w=2), fill="pick" if lit else "", on=f"take {i}")
 
-on_row = types.SimpleNamespace(at=None, name="", late=False, drawn=None, takes=None)  # the lit row of the list, whether files were still sought, and the list, as the last frame drew them. takes is the word of an enter that came before its list
+on_row = types.SimpleNamespace(at=None, name="", late=False, since=0.0, drawn=None, takes=None)  # the lit row of the list, whether files were still sought, since when that row is lit, and the list, as the last frame drew them. takes is the word of an enter that came before its list
 def early(got, at):
   """Whether what he takes behind `@` is not here yet: then the best row is taken once it comes. A row that he had time to see is taken at once."""
   if not at or at[0] != "@" or "came" in (one := asked_paths(at[1])): return False
@@ -1504,7 +1505,7 @@ def listed():
   one = asked_paths(at[1]) if at and at[0] == "@" else {}
   late = text(*shine("looking for files"), lead="  ") if "since" in one and "came" not in one and me.now - one["since"] >= 0.3 else None
   if on_row.takes != at: on_row.takes = None
-  if not got and "since" in one and "came" not in one and not late and on_row.drawn: return on_row.drawn  # the one before stands for this moment
+  if "since" in one and "came" not in one and not late: return on_row.drawn  # the one before stands for this moment, or none: names alone would give their lit row away as the files come
   on_row.drawn = None
   if not got and (late or one.get("fault")): return plate(late or text((one["fault"], "dim"), cut=True), "fill" if late else "float", soft=False)
   if not got and at and (f := (argued(draft.text[:draft.caret]) or [None])[0]) and getattr(f, "none", "") and not call("complete", f, ""): return plate(text((f.none, "dim"), lead="  "), "float", soft=False)
@@ -1514,7 +1515,8 @@ def listed():
     takes, about = one[:2]
     return plate(text((f"/{name} ", "bold"), *((w["name"] + " " if w["must"] else f"{w['name']}={w.get('default') or ''} ", "accent" if w["must"] else "dim") for w in takes), (" " + about, "dim"), cut=True), "float", soft=False)
   now.pick %= len(got)
-  if (now.pick or on_row.late) and on_row.at == (at, now.pick) and got[now.pick][0] != on_row.name and (to := next((i for i, g in enumerate(got) if g[0] == on_row.name), 0)): now.pick = to  # rows came in above the one that he chose
+  if on_row.at != (at, now.pick): on_row.since = me.now
+  if (now.pick or on_row.late or me.now - on_row.since >= 0.3) and on_row.at == (at, now.pick) and got[now.pick][0] != on_row.name and (to := next((i for i, g in enumerate(got) if g[0] == on_row.name), 0)): now.pick = to  # rows came in above the one that he chose or had time to see
   on_row.at, on_row.name, on_row.late = (at, now.pick), got[now.pick][0], bool(late)
   lo = max(0, min(now.pick - 3, len(got) - 8))
   of = at[0] if len(at[0]) == 1 and not getattr(sorts("complete").get(at[0]), "whole", False) else ""
@@ -1618,7 +1620,10 @@ def counts():
 
 @widget("foot")
 def foot():
-  if me.tip: return text(me.tip, lead="  ", cut=True)
+  if me.tip:  # what has no room goes whole, and the way back stands beside it
+    tip, way = pieces(me.tip), [("   esc", "", "key esc"), (f" back to {home()}", "dim", "key esc")] * (view.agent != home())
+    while len(tip) > 1 and sum(len(one[0]) for one in tip + pieces(way)) > me.width - 2 * edge() - 2: tip.pop()
+    return text(tip, lead="  ", right=way, cut=True)
   if now.quit > me.now: again(now.quit - me.now); return text(("Press ctrl+c again to close. Work continues in the background.", "warn"), lead="  ")
   if now.halt > me.now: again(now.halt - me.now); return text((f"Press esc again to stop {stops_what(view.agent)}", "warn"), lead="  ", cut=True)
   if now.seek is not None: return hints(("enter", "older", "enter"), ("↓", "newer", "down"), ("esc", "close", "esc"), right=shine("searching further back", "warn")[0] if now.looks else (now.none, "warn"))
