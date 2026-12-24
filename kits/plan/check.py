@@ -70,6 +70,13 @@ def asked_for(texts, Walk):
   w.command("/plan no")
   if w.furb.kits["plan"]._on(): return "he cannot end it"
 
+def of_nobody(texts, Walk):
+  """An agent that another agent asked, and to whom no person said a word, begins it for itself and ends it for itself."""
+  w = Walk(texts, ["plan"]); w.step("ask", "ask99", "int", "work", [], "judge")
+  w.give(_open(w, "reply")[0], ["plan()\nprint('on')", 100]); held = bool(w.furb.kits["plan"]._on())
+  w.give(_open(w, "reply")[0], ["plan(False)", 100])
+  if not held or w.furb.kits["plan"]._on(): return f"it began: {held}, and it cannot end it: {_reads(w)[-600:]}"
+
 def his_own(texts, Walk):
   """What he commands himself runs, and what ran before goes on and is named."""
   w = Walk(texts, ["plan"]); w.step("ask", "ask99", "int", "work", []); w.give(_open(w, "reply")[0], ["left = bash('long')", 100]); w.command("/plan")
@@ -100,7 +107,7 @@ def keeps(texts, Walk):
   was = w.disk[".furb/wishes/list.toml"]
   if "write is refused" not in runs("await write('.furb/wishes/list.toml', 'x')") or w.disk[".furb/wishes/list.toml"] != was: return "the agent wrote on the list by itself"
 
-SCENES = {"he asks for it in his own words": asked_for, "what is kept for him": keeps, "he wants to talk alone": held, "he takes it back": back, "what he commands himself": his_own, "a compaction and a copy": lasts}
+SCENES = {"nobody but the agent wants it": of_nobody, "he asks for it in his own words": asked_for, "what is kept for him": keeps, "he wants to talk alone": held, "he takes it back": back, "what he commands himself": his_own, "a compaction and a copy": lasts}
 
 def talks_alone(w):
   """ctrl+t: the agent answers and does nothing, the input says so, also after a restart, and the same key or a press gives it back."""

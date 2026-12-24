@@ -210,6 +210,11 @@ def task(texts, Walk):
   if _asked(w, True) or not any("Which store?: **b**" in text for text in w.said): return f"at its end he reads {w.said}, and open is {_asked(w, True)}"
   if any(a[0] == "reply" for a in w.open.values()): return "a model is asked for the list"
 
+def by_itself(texts, Walk):
+  """An agent that heard in his words that he is back ends it itself, and people read what was taken."""
+  w = _away(texts, Walk); w.say(""); _does(w, TAKES); w.said = []; w.say(""); _does(w, "away(on=False)")
+  if _asked(w, True) or not any("decision" in one for one in w.said): return f"it stands on, or nobody reads what was taken: {w.said}"
+
 def many(texts, Walk):
   """A hundred decisions filled two pages of the talk, and how many there were stood above them. He reads their number and the few that were close, and /decisions holds all."""
   w = _away(texts, Walk); w.say("")
@@ -228,7 +233,7 @@ def outlives(texts, Walk):
   _does(w, TAKES)
   if not _asked(w): return "a copy asks nobody"
 
-SCENES = {"nobody is asked": gone, "a hundred decisions with nobody there": many, "a task that asks nobody": task, "nobody is asked, for long": outlives, "one with a time is put off": off_stays, "he asks back": back, "he puts a question off": put_off, "a program that asks is stopped": dropped, "a person chooses": answers, "a choice that nobody awaits": left, "a choice that nobody makes": late, "a choice with weights": weighed}
+SCENES = {"he said that he is back": by_itself, "nobody is asked": gone, "a hundred decisions with nobody there": many, "a task that asks nobody": task, "nobody is asked, for long": outlives, "one with a time is put off": off_stays, "he asks back": back, "he puts a question off": put_off, "a program that asks is stopped": dropped, "a person chooses": answers, "a choice that nobody awaits": left, "a choice that nobody makes": late, "a choice with weights": weighed}
 
 def quiet(w):
   """A card that comes takes no key."""

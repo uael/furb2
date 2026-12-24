@@ -197,6 +197,10 @@ def renames(texts, Walk):
     if _open(w, "talk"): return "one that another agent began renames too"
     _does(w, f"print('it is', await expert({about!r}))"); _live(w, "store", "door")
     if did(w) != [["store", "vault"]] or "it is vault" not in _all(w) or _talks(w, "begin"): return f"who asks for {about} renames {did(w)} and reads {_all(w)[-200:]}"
+  refuses = {**texts, "agents": texts["agents"] + "\nasync def rename(old, new, *_): raise Refused('the name is taken')\n"}
+  for living, reads in (["store"], "the name is taken"), (["store", "vault"], "it is vault"):  # somebody else gave it to him a moment ago
+    w = _w(refuses, Walk, "judge", {}, **new); _does(w, "print('it is', await expert('vault'))"); _live(w, "store"); _live(w, *living)
+    if reads not in _all(w): return f"with {living} alive after the name was refused he reads {_all(w)[-300:]}"
   w = _w(texts, Walk, "store", {}, **new)
   if "You are store, the expert of src/store" not in _all(w): return "before his new name he does not know what is his"
   w.step("named", "vault", "@ann"); [n] = _open(w, "bash")
