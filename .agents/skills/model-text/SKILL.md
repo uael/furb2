@@ -62,7 +62,7 @@ raise Refused(f"{id} is not open. Open: {', '.join(asks)}")                    #
 raise Refused("open() does not work here. Use await read(path), or write(path, text)")
 ```
 
-What failed, is empty or was cut says so in its own text. Agents told a marked failure wrongly in 1.2% of the cases at most, and one that nothing marked in up to 46.5% ([source](https://arxiv.org/abs/2609.14758v1)). So `[12000 characters hidden. read() gives all of it at …]`, and never a text that only ends.
+What failed, is empty or was cut says so in its own text. Agents told a marked failure wrongly in 1.2% of the cases at most, and one that nothing marked in up to 46.5% ([source](https://arxiv.org/abs/2609.14758v1)). So `[12000 characters hidden. read() gives all of it at …]`, and never a text that only ends. An empty result says where it looked too: on haiku 17 of 22 runs in which `me.cwd` had moved took an empty list for an empty project.
 Say what is, and let who reads it judge: "is refused" when it was refused, and not "seems to have a problem".
 
 ## 5. The note in a turn
@@ -102,7 +102,7 @@ A text fits the models that it was tried on. When a new version of one comes, re
 
 You cannot read your own text as new. So:
 1. Write down what a right reader does with it, before you see one.
-2. Give a small real task, in the words that a person would use, to a fresh model with the text and to one without it. Two runs of each at least, since one run differs from the next by chance. To repair a text that an agent took wrong, play the very message that showed it, from the log of that session and in a copy of its folder: the same words behind a small task of ours broke in 0 of 6 runs, the real message in 2 of 4. Then play the new text until chance cannot explain it, such as 10 runs.
+2. Give a small real task, in the words that a person would use, to a fresh model with the text and to one without it. Two runs of each at least, since one run differs from the next by chance. To repair a text that an agent took wrong, play the very message that showed it, from the log of that session and in a copy of its folder: the same words behind a small task of ours broke in 0 of 6 runs, the real message in 2 of 4. Then play the new text until chance cannot explain it, such as 10 runs, with the text of now beside it in the same batch: that one held 6 of 6 in one batch and 4 of 8 in the next.
 3. Judge what they did, by the log and the files, and not what they say that they did.
 4. Tell the one with the text the result, and ask it at a high effort what held it up, what it found late or not at all, and what one change would have spared it. `check/teach.py` does so after each run. Look at the log and the code before you believe an answer: three agents said that an output was hidden, and it stood one line above. The text had misled them, so its words were the fault, and not what they named. Then repair each, or refuse it with the reason.
 5. Try the last form on a second model.
