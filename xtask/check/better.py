@@ -183,4 +183,5 @@ def feel(program="", ready="to main +script", *env):
 
 if __name__ == "__main__":
   words = sys.argv[1:]
-  sys.exit(feel(*words[1:]) if words[:1] == ["--feel"] else main(words))
+  if words[:1] != ["--feel"]: sys.exit(main(words))
+  with contextlib.nullcontext() if words[1:] or os.environ.get("FURB") else landed(): sys.exit(feel(*words[1:]))  # by hand it once waited 7 minutes for its place, and then took a program of target/debug that was older than its source
