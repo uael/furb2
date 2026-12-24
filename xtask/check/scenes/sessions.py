@@ -10,6 +10,7 @@ def sessions(w):
   other, empty = furb("sessions", "new", str(shop)), furb("sessions", "new", str(shop)); furb("--in", other, "say", "Paint the door")
   w.type("a draft"); w.until("┃ a draft"); w.type("\x10"); w.type("paint"); w.until("Paint the door"); w.type("\r")
   w.until("┃ Paint the door"); w.until("to main +script"); assert "a draft" not in w.text() and "Wash the car" not in w.text(), w.text()
+  assert b"Wash the car" in w.raw.rsplit(b"\x1b[?1049h", 1)[-1], "the screen was empty until the other session came"
   w.type("/sessions\r"); w.until("Search sessions"); w.until("Wash the car"); w.shown("sessions"); assert not re.search("Paint the door +(idle|work)", w.text()), w.text()  # the one that he is in is no choice
   w.type("\r"); w.until("┃ Wash the car"); w.until("┃ a draft")
   w.resize(150, 50); w.until("Sessions +⌃B"); w.press(*w.find("Paint the door +\\S")); w.until("┃ Paint the door"); w.until("(?s)Sessions +⌃B.*Paint the door.*Wash the car"); w.shown("sessions_side"); w.press(*w.find("Wash the car +\\S")); w.until("┃ a draft")

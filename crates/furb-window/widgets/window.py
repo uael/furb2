@@ -1210,7 +1210,7 @@ def _opens(woken, about, old, others):
     refill()
   me.focused = me.anew or not looks.away  # a terminal tells only a change of it, and a new sandbox heard none
   if left: me.paper = left["paper"]
-  if left and not woken and [left["view"], left["size"]] == [view.agent, [me.wide, me.height]]: me.held = left["parts"]
+  if left and not woken and [left.get("session"), left["view"], left["size"]] == [me.session, view.agent, [me.wide, me.height]]: me.held = left["parts"]
 
 def laid(those):
   """How tall things are now, each by its key. The room said at which place each one stands."""
@@ -1220,7 +1220,7 @@ def laid(those):
 
 def leaves():
   """The page in its parts, which the next window shows until the session has told it its own."""
-  do("parts", {"view": view.agent, "size": [me.wide, me.height], "paper": me.paper, "parts": me.shown if me.whole else me.held})
+  do("parts", {"session": me.session, "view": view.agent, "size": [me.wide, me.height], "paper": me.paper, "parts": me.shown if me.whole else me.held})
 
 def draw():
   me.frame, opens = {}, not me.whole and me.now - me.began < 1

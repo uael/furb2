@@ -52,6 +52,8 @@ const EDITS: f64 = 0.05;
 const FUEL: u64 = 10_000_000_000;
 /// So many seconds after a frame its page is kept for the next window, for the case of a kill. The end of a window keeps its last one.
 const LEAVES: f64 = 5.0;
+/// Names to the window that takes the place of this one the page that stands on the screen, so another session with no page of its own begins below it.
+const UNDER: &str = "FURB_LEFT";
 const PAGE: Kind = Kind { name: "window-page", version: 1 };
 /// After so many faults of its sandbox in a row, a window ends and says why.
 const FAULTS: u32 = 3;
@@ -305,7 +307,7 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   // One that stays is tried again by his next word there.
   if !slot.mine && !here.trial { let _none = fs::remove_file(here.site.session.join(furb_protocol::ARCHIVED)); }
   let page = Stored::new(slot.file("left"), PAGE);
-  let left = page.left().unwrap_or_default();
+  let left = page.left().or_else(|| Stored::new(env::var_os(UNDER)?.into(), PAGE).left()).unwrap_or_default();
   let (parts, shown) = left.strip_prefix(&sized(size)).and_then(|left| left.split_once('\n')).unwrap_or_default();
   if !shown.is_empty() {
     term.begins(shown)?;
@@ -342,12 +344,9 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   match goes {
     Goes::Over => {
       slot.leave()?;
-      again(env::args_os().skip(1))
+      again(env::args_os().skip(1), &slot.file("left"))
     }
-    Goes::To(id) => {
-      drop(slot);
-      again(["--in".into(), id.into()])
-    }
+    Goes::To(id) => again(["--in".into(), id.into()], &slot.file("left")),
     Goes::On | Goes::Out => Ok(()),
   }
 }
@@ -364,9 +363,9 @@ fn plain(text: &str) -> impl fmt::Display {
 
 /// Go on with these words as the build that stands there now. The state of the widgets stands on the disk, so the draft goes over.
 #[expect(clippy::disallowed_methods, reason = "it takes the place of this process, so nothing waits")]
-fn again(words: impl IntoIterator<Item = OsString>) -> Result<()> {
+fn again(words: impl IntoIterator<Item = OsString>, left: &Path) -> Result<()> {
   let program = furb_protocol::program()?;
-  Err(Fault::at(&program)(Command::new(&program).args(words).exec()))
+  Err(Fault::at(&program)(Command::new(&program).args(words).env(UNDER, left).exec()))
 }
 
 impl Window<'_> {
