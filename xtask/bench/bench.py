@@ -846,10 +846,10 @@ def lower(rows, tasks):
   return wrong
 
 
-def whole(tasks):
-  """The newest build of furb that played each of these tasks. A build that played some of them, such as a try of one repair, stands in the log and is no round."""
+def whole(rows, tasks):
+  """The newest build of furb that played each of these tasks, or none. A build that played some of them, such as a try of one repair, stands in the log and is no round."""
   done, newest = collections.defaultdict(set), ""
-  for row in shown(tasks):
+  for row in rows:
     if row["harness"] == "furb":
       done[row["label"]].add(row["task"])
       if len(done[row["label"]]) == len(tasks): newest = row["label"]
@@ -861,9 +861,11 @@ def verdict():
   others, less = [run("claude"), run("pi", 0)], run("furb", 1, 90, 0.9)
   cases = {"less and as many": ([less, *others], 0), "more tokens": ([run("furb", 1, 110, 0.9), *others], 2), "more money": ([run("furb", 1, 90, 1.1), *others], 2), "fewer solved": ([run("furb", 0, 90, 0.9), *others], 1), "no run of Pi": ([less, others[0]], 1), "no run of furb": (others, 1)}
   with contextlib.redirect_stdout(io.StringIO()): wrong = [f"the judge is wrong on a made run, {name}" for name, (rows, faults) in cases.items() if len(lower(rows, ["a"])) != faults]
+  half = [{"harness": "furb", "label": name, "task": task} for name, task in (("one", "a"), ("two", "b"))]
+  if (whole(half, ["a", "b"]), whole([*half, half[1] | {"label": "one"}], ["a", "b"])) != ("", "one"): wrong.append("two builds that played half of the tasks each are taken for a round")
   print(f"{len(cases)} made runs are judged right, so the control is seen" if not wrong else "the control is not seen")
-  tasks = asked("ten"); given["label"] = given["label"] or whole(tasks); print(f"furb {given['label']}, the newest that played all {len(tasks)}")
-  wrong += lower(shown(tasks), tasks)
+  tasks = asked("ten"); given["label"] = given["label"] or whole(shown(tasks), tasks); print(f"furb {given['label'] or 'has no build'} that played all {len(tasks)}")
+  wrong += lower(shown(tasks), tasks) if given["label"] else [f"no build of furb played each of the {len(tasks)} tasks"]
   print(*[f"FAULT {one}" for one in wrong] or ["furb solves as many of the tasks as Claude Code and Pi, for fewer tokens and less money"], sep="\n"); sys.exit(bool(wrong))
 
 
