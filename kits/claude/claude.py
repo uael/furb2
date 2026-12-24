@@ -32,7 +32,7 @@ FINAL = 'too long', 'too much', 'refused', 'needs a person'  # what the same ask
 HEAD = re.compile(r'^#(?=@|(ask|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)
 
 # A line that names an image which the program see.py of the kit sight kept. The image goes to the model after its line.
-IMAGE = re.compile(r'^\[image ([0-9a-f]{64}\.(?:png|jpeg|gif|webp))\]$', re.M)
+IMAGE = re.compile(r'(?:^\[image |!\[[^\n]{0,300}?\]\([^)\n]*/furb/images/)([0-9a-f]{64}\.(?:png|jpeg|gif|webp))(?:\.png)?(?:\)|\]$)', re.M)
 IMAGES = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'images')
 
 # What a program writes for a terminal alone: links, colors and moves.
@@ -155,8 +155,8 @@ class Reply:
       if not last and re.fullmatch(r'\s*(`{0,2}|```[^\n]*)', self.kept):
         return  # it can still become the line that opens a fence
       self.kept, self.fenced = re.subn(r'\A\s*```[^\n]*\n', '', self.kept)
-    if not self.sent:  # Haiku began 1 of 24 programs with `= await read(..)`, the name before it lost in what Claude sends already
-      self.kept = re.sub(r'\A\s*(?==)', '_ ', self.kept)
+    if not self.sent:  # Haiku began 1 of 24 programs with `= await read(..)` or `, b = ..`: the name `_` before it is lost in what Claude sends already
+      self.kept = re.sub(r'\A\s*(?=[=,])', '_ ', self.kept)
     end = re.search(r'\n?`{0,3}\s*\Z', self.kept).start() if self.fenced else len(self.kept)
     whole, self.kept = self.text + self.kept[:end], self.kept[end:]
     whole += self.kept if last and self.kept.strip() != '```' else ''

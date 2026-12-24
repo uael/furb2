@@ -22,8 +22,9 @@ AGAIN = 'limit', 'busy', 'no network', 'hangs'  # what a later try can cure
 FURB = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb')
 STATE = os.path.join(FURB, 'codex')
 # A line that names an image which the kit sight kept, or one that a person gave with his message. The image goes to the model after its line.
-IMAGE = re.compile(r'^(?:\[image |!\[[^\n]*\]\([^)\n]*/furb/images/)([0-9a-f]{64}\.(?:png|jpeg|gif|webp))(?:\.png)?[\])]$', re.M)
+IMAGE = re.compile(r'(?:^\[image |!\[[^\n]{0,300}?\]\([^)\n]*/furb/images/)([0-9a-f]{64}\.(?:png|jpeg|gif|webp))(?:\.png)?(?:\)|\]$)', re.M)
 HEAD = re.compile(r'^#(?=@|(ask|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)  # a line in a text that would stand there as its own turn
+ASKS = re.compile(r'\n\[\S+ asks: answer with [^\n]*\]\s*\Z')  # how a question to this agent ends
 SIGN = 'Sign in with the command /codex'
 CODES = {'context_length_exceeded': 'too long', 'usage_limit_reached': 'limit', 'invalid_prompt': 'refused', 'cyber_policy': 'refused'}
 STATUS = {401: 'needs a person', 402: 'needs a person', 403: 'needs a person', 404: 'needs a person', 413: 'too long', 429: 'busy'}
@@ -295,21 +296,29 @@ def parts(text, seen):
   return made + [{'type': 'input_text', 'text': text[at:]}] * bool(text[at:].strip() or not made)
 
 
+def speaks(name, text):
+  """Whether a person says it, or somebody asks it of this agent. These models take what a call gave as data, and follow only what a user says."""
+  return name.startswith('@') or bool(ASKS.search(text))
+
+
 def items(ask, places):
-  """The turns, with what stands together in one item: each reply is a call, after what the model thought before it, and what came then is its output."""
+  """The turns, with what stands together in one item: each reply is a call, after what the model thought before it, and what came then is its output.
+  What somebody said meanwhile follows as a message. Nothing else does, since the server lets go of what the model thought before each message."""
   whose = lambda turn: 'assistant' if turn[0].startswith(('reply', 'first_programs')) else 'user'
   made, at, called, seen = [], 0, None, images(text for name, text in ask['history'] if whose([name]) == 'user')
   for role, history in itertools.groupby(ask['history'] + [['go on', '']] * (whose(ask['history'][-1]) == 'assistant'), whose):
-    history, mine = [*history], role == 'assistant'
-    text = '\n\n'.join((text.strip() and text or 'pass') if mine else '#%s\n%s' % (name, HEAD.sub(' #', text)) for name, text in history)
-    if mine:
+    history = [*history]
+    told = lambda turns: parts('\n\n'.join('#%s\n%s' % (name, HEAD.sub(' #', text)) for name, text in turns), seen)
+    if role == 'assistant':
       called = 'call_%d' % at  # by its place, so the bytes stay the same
       made += (load(places[at]) if places else None) or []
-      made.append({'type': 'custom_tool_call', 'call_id': called, 'name': TOOL['name'], 'input': text})
-    elif called:
-      made.append({'type': 'custom_tool_call_output', 'call_id': called, 'output': parts(text, seen)})
+      made.append({'type': 'custom_tool_call', 'call_id': called, 'name': TOOL['name'], 'input': '\n\n'.join(text.strip() and text or 'pass' for _, text in history)})
     else:
-      made.append({'type': 'message', 'role': role, 'content': parts(text, seen)})
+      said = [turn for turn in history if not called or speaks(*turn)]
+      if called:
+        made.append({'type': 'custom_tool_call_output', 'call_id': called, 'output': told([turn for turn in history if turn not in said])})
+      if said:
+        made.append({'type': 'message', 'role': role, 'content': told(said)})
     at += len(history)
   return made
 
@@ -393,7 +402,7 @@ def attempt(ask, settings):
   session = hashlib.sha256(json.dumps([ask.get('agent'), ask['system'], ask['history'][:1]]).encode()).hexdigest()[:32]
   while True:
     held = credential(path, refused)
-    body = {'model': name, 'instructions': ask['system'] or 'Reply with one Python program.', 'input': items(ask, places), 'tools': [TOOL], 'tool_choice': 'required', 'parallel_tool_calls': False, 'store': False, 'stream': True, 'include': ['reasoning.encrypted_content'],
+    body = {'model': name, 'instructions': ask['system'] or 'Reply with one Python program.', 'input': items(ask, places), 'tools': [TOOL], 'tool_choice': 'auto', 'parallel_tool_calls': False, 'store': False, 'stream': True, 'include': ['reasoning.encrypted_content'],
       'prompt_cache_key': session, 'reasoning': dict({'summary': 'auto'}, **{'effort': effort} if effort else {}), 'text': {'format': {'type': 'text'}, 'verbosity': 'low'}}
     more = {'session-id': session, 'x-client-request-id': session, 'openai-beta': 'responses=experimental', 'Accept': 'text/event-stream', 'Content-Type': 'application/json'}
     try:

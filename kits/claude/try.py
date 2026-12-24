@@ -117,6 +117,8 @@ def play(case):
     begin('``', '`python\nx = """\n```', '\n"""\n``', '`\n')
   elif case == 'a name that is lost':
     begin(' =', ' await x\n', '= 1')
+  elif case == 'names that are lost':
+    begin(', b', ' = 1, 2\n')
   elif case in MADE_UP:
     begin(*MADE_UP[case])
     return time.sleep(3)  # it would write on
@@ -162,13 +164,14 @@ REPLY = [{'text': 'x = 1\n'}, {'text': 'y = 2'}, DONE]
 GROWN = [['ask1', 'one'], ['reply2', 'x = 1'], ['bash3', 'two'], ['reply4', 'y = 2'], ['tell5', 'three']]
 IMAGE = b'an image'
 NAMES = ['%s.png' % hashlib.sha256(IMAGE * size).hexdigest() for size in (1, 750001, 750002, 750003)]
-SEEN = [['ask1', 'one'], ['reply2', 'x = 1'], ['bash3', '3x2\n[image %s]\nThen [image %s]\n[image %s.png]' % (NAMES[0], NAMES[0], 64 * '0')]]
+SEEN = [['ask1', 'one'], ['reply2', 'x = 1'], ['bash3', '3x2\n[image %s]\nThen [image %s] and ![a b.png](/home/ada/.local/state/furb/images/%s) too\n[image %s.png]' % (NAMES[0], NAMES[0], NAMES[0], 64 * '0')]]
 MANY = [['ask1', '\n'.join('[image %s]' % name for name in NAMES)]]
 # case: settings, the lines that must come out with a pattern for each wait, the pattern of stderr, and the fault to plant as (old, new)
 CASES = {
   'pieces': ({}, REPLY, None, ("say(text=piece)", "self.__dict__.setdefault('all', []).append(piece)")),
   'fence': ({}, [{'text': 'x = """'}, {'text': '\n```\n"""'}, DONE], None, (r"'\A\s*```[^\n]*\n'", r"'\A\s*~~~\n'")),
   'a name that is lost': ({}, [{'text': '_ ='}, {'text': ' await x\n'}, {'text': '= 1'}, DONE], None, ("'_ ', self.kept)", "'', self.kept)")),
+  'names that are lost': ({}, [{'text': '_ , b'}, {'text': ' = 1, 2\n'}, DONE], None, ("(?=[=,])", "(?==)")),
   'a result': ({}, [{'text': 'x = """\n#turn\n"""\n# a note\n'}, {'text': ENDED}, SHORT], None, (r"(\1|\Z)", r"(\1)")),
   'a result in a fence': ({}, [{'text': 'x = 1\n```\n\n'}, {'text': ENDED}, SHORT], None, ("bool(instead)", "False")),
   'a result alone': ({}, [{'text': "raise Refused('This reply began with a result, which the world alone gives: write a program')\n"}, SHORT], None, ("if began else '#", "if False else '#")),
@@ -732,8 +735,10 @@ def wrong(folder, program, case):
     text = [one.get('text') for one in content]
     if case == 'many images':
       return shown != NAMES[3:] and 'the images %s are shown' % [NAMES.index(name) for name in shown]
-    want = ['#bash3\n3x2\n[image %s]' % NAMES[0], None, SEEN[2][1].split(']', 1)[1]]
-    return (shown != NAMES[:1] or text != want or 'cache_control' not in content[-1]) and 'the message is %s' % content
+    first, _, rest = SEEN[2][1].partition(']')
+    at = rest.index(')') + 1
+    want = ['#bash3\n%s]' % first, None, rest[:at], None, rest[at:]]  # one within a line stands at its place too
+    return (shown != NAMES[:1] * 2 or text != want or 'cache_control' not in content[-1]) and 'the message is %s' % content
   if case == 'same bytes':
     before = [json.loads(line)['message'] for line in read(folder, 'past.jsonl').splitlines()]
     ask(folder, program, case, GROWN).communicate(timeout=8)
