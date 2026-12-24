@@ -1,6 +1,6 @@
 ---
 name: programs
-description: Use when a task has several steps, items, rounds or agents, will come again, or goes on too long, before you do it one command at a time. It says which part becomes code, which an ask, which a fork, and how the work ends by itself.
+description: Use before you do the same step for many items or in round after round, wait for something long, or share work among agents. One feature, one repair or a task of a few steps needs none of it. It says which part becomes code, which an ask, which a fork, and how the work ends by itself.
 ---
 
 # Turn a task into a program
