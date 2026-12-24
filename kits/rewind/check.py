@@ -1,7 +1,18 @@
 """The files of a moment come back with it, and what another hand changed stays."""
 import json, re, subprocess, time
 PROGRAMS = ["print(await rewind())", "await rewind('none')"]
-LINES = {"/rewind reply45 that way fails": {"to": "reply45", "note": "that way fails"}}
+LINES = {"/rewind reply45 that way fails": {"to": "reply45", "note": "that way fails"}, "/unsay 3": {"row": 3}, "/revert back=yes write1": {"back": True, "name": "write1"}}
+class Waits:
+  """The row of words that wait at this moment, as a program writes it: those that a person said before are read once a program runs."""
+  def __repr__(self): return "waits_(asking.get().who)"
+WORDS = {("revert", "name"): ("write1", "write1"), ("unsay", "row"): ("3", Waits())}
+ALWAYS = {("unsay", "row")}
+BEGUN = """me.rewind["wrote"] = {"write1": ["a.txt", ".", False, [[0, ["a.txt text"], 0, ["a.txt text"]]]]}
+def waits_(who, row=4):
+  inbox.append(["said", "red"])
+  me.rewind.setdefault("new", {})[row] = [who, inbox[-1], "room", "red"]
+  return row
+waits_("@ada", 3)"""  # a change to take back, and words that nobody read
 PLANTS = [
   ("words that he took back are read", "if t is not turn and t[0] != program.get()]", "if t[0] != program.get()]"),
   ("words that a reply answers are taken back", "elif a and not a.parts:", "elif a:"),
@@ -9,13 +20,16 @@ PLANTS = [
   ("nobody else is answered once one took his words back", "  p.unread = bool(left)\n", "  p.unread = False\n"),
   ("no kit hears that words were taken back", '  for f in hooks["unsaid"]: start(f, row, who, text)\n', ""),
   ("a row where nothing waits is taken as one", "if row not in b or b[row][0] != who", 'if b.get(row, [""])[0] != who'),
+  ("a change is taken back over a later one", "if spot not in spots and len(spots) != 1:", "if False:"),
+  ("a new file that changed since goes", "    if now.splitlines(True) != hunks[0][3]: raise", "    if False: raise"),
+  ("a new file is taken for a change of an old one", "[path, at, not base,", "[path, at, False,"),
   ("the room waits for an answer to words that he took back", "  if text in p.words:", "  if False:"),
   ("what another hand changed is taken back", "for path, how in change.items() if path not in others}", "for path, how in change.items()}"),
   ("the model is asked before its files are back", "stdin=there, before_reply=True)", "stdin=there)"),
   ("the model is asked before the files of a message are kept", 'await _keep("ask", hold=int(me.cwd not in b["off"]))', 'await _keep("ask")'),
   ("the first answer waits until all files are read", "loop().call_later(hold,", "loop().call_later(99,"),
   ("files that were read while a program worked count for the moment before it", 'if a.before_reply or works == b["works"]:', "if True:"),
-  ("a command that a kit runs for itself counts as work", "if any(a.by and a.what == (kind, words)", "if any(a.what == (kind, words)"),
+  ("a command that a kit runs for itself counts as work", "if a.by and a.what == (kind, words)), None)", "if a.what == (kind, words)), None)"),
   ("files that were not kept come back as another moment had them", "  if then and not then[0][0]:", "  if False:"),
   ("a person reads a row in place of his words", "if said else", "if 0 else"),
   ("who brings back what he left reads a row", 'if given.get("again") else', "if 0 else"),
@@ -173,7 +187,35 @@ def unsaid(texts, Walk):
   says("go"); w.give(replies()[0], ["await unsay(90)", 100]); quiet()
   if not reads("Nothing that you said waits there") or reads("KeyError"): return "an agent that names a row where nothing waits reads no reason"
 
-SCENES = {"the talk goes back and the files stay": stays, "a person takes back words that nobody read": unsaid, "a person reads what he went back to": speaks, "the files go back too": follows, "a copy begins at a moment": copies, "a repository is slow to read": slow, "a command of a kit runs beside": beside}
+def reverts(texts, Walk):
+  """One change of a file is taken back and made again, with the talk and all later changes kept, also once a compaction took the texts. Where a later change took its lines it says which one."""
+  w = Walk(texts, ["rewind"]); w.furb.me.rewind["off"][w.furb.me.cwd] = ["no git", 9e9]; first = "".join(f"line {n}\n" for n in range(30)); disk, wrote = {"a": first}, []
+  def settle():
+    while one := next(((n, a) for n, a in w.open.items() if a[0] != "reply"), None):
+      name, (kind, _, words) = one
+      if kind == "write": disk[words[0]] = f"{words[1]}"; wrote.append(name)
+      if kind == "bash" and "rm -f" in words[0]: disk.pop(words[1])
+      if kind == "read" and words[0] not in disk: w.give(name, None, "no such file"); continue
+      w.give(name, disk[words[0]] if kind == "read" else [0, ""] if kind == "bash" else w.good(kind, words))
+  def do(code): w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code + "\nprint('on')", 100]); settle()
+  def takes(line): name = f"command{w.rows + 1}"; w.command(line); settle(); return " ".join(f"{x}" for x in w.asks[name][1])
+  w.say(""); settle()
+  do("t = await read('a')\nt = await write(t.replace('line 3\\n', 'three\\n'))\nt = await write(t.replace('line 20\\n', 'twenty\\nmore\\n'))\nawait write(t.replace('more\\n', 'most\\n'))\nawait write('new', 'made\\n')")
+  last = disk["a"]; do("del t\nforget([], 'in short')")
+  takes(f"/revert {wrote[0]}")
+  if disk["a"] != last.replace("three", "line 3"): return f"the first change is taken back, and the file is {disk['a'][:60]!r}"
+  if "later" in (said := takes(f"/revert {wrote[1]}")) or wrote[2] not in said or "twenty" not in disk["a"]: return f"a change whose lines another one changed later is taken back, or he reads {said}"
+  takes(f"/revert {wrote[0]} back=yes")
+  if disk["a"] != last: return "what was taken back does not come again"
+  made = wrote[3]; takes(f"/revert {made}")
+  if "new" in disk: return "a file that the change had made stays"
+  takes(f"/revert {made} back=yes")
+  if disk.get("new") != "made\n": return "a new file does not come again"
+  disk["new"] = "made\nby hand\n"; takes(f"/revert {made}")
+  if "new" not in disk: return "a new file that changed since is deleted"
+  if "is not known here" not in takes("/revert write9999"): return "a change that nobody kept is taken back"
+
+SCENES = {"one change of a file is taken back": reverts, "the talk goes back and the files stay": stays, "a person takes back words that nobody read": unsaid, "a person reads what he went back to": speaks, "the files go back too": follows, "a copy begins at a moment": copies, "a repository is slow to read": slow, "a command of a kit runs beside": beside}
 
 def rewinds(w):
   """Esc twice takes a message back with the files. What was left folds into one line, which a click opens and /rewind brings back."""
@@ -205,5 +247,25 @@ def rewinds(w):
   assert w.text().count("Write two") == 1, w.text()  # it stands in the page again, and no more in the input
   w.shown("undone")
 
-WINDOWS = {"rewinds": ('await bash("echo two > a")\nsay("wrote it")', rewinds)}
-WINDOW_PLANTS = {"rewinds": (" and bool(a.by)", "")}
+def reverts(w):
+  """A press under a change that he reads takes back this one alone, another brings it again, and no command stands in the talk. One that a later change holds stays, and he reads why with no name that he never saw."""
+  file = w.base / "room/a.py"
+  def holds(text, words):
+    w.until(words)
+    assert file.read_text() == text, (file.read_text(), w.text())
+  w.until("to main +script"); w.type("go\r"); w.until("wrote it"); w.rest(1)
+  w.press(*w.find("Changed a.py")); w.until("Revert a.py(.|\n)*Revert a.py")
+  w.press(*w.find("Revert a.py")); holds("one\n22\nthree\n", "a.py stays as it is.*(.|\n)*by a(.|\n)*Revert a.py")
+  assert w.text().count("stays as it is") == 1, w.text()
+  below = max(n + 1 for n, line in enumerate(w.text().split("\n")) if "Revert a.py" in line)
+  w.press(w.find("Revert a.py")[0], below); holds("one\n2\nthree\n", "Reverted   bring it back")
+  w.shown("reverted")
+  w.press(*w.find("bring it back")); holds("one\n22\nthree\n", "Revert a.py(.|\n)*Revert a.py")
+  w.type("\x1b[1;5F"); w.until("(?m)^ +wrote it( |$)")
+  assert "/revert" not in w.text() and not re.search(r"write\d", w.text()), w.text()
+
+WINDOWS = {"rewinds": ('await bash("echo two > a")\nsay("wrote it")', rewinds), "reverts": ("""await bash("printf 'one\\\\ntwo\\\\nthree\\\\n' > a.py")
+t = await write((await read("a.py")).replace("two", "2"))
+await write(t.replace("2", "22"))
+say("wrote it")""", reverts)}
+WINDOW_PLANTS = {"rewinds": (" and bool(a.by)", ""), "reverts": ("turned.rows[a.agent, m[1]] = not m[2]", "pass")}

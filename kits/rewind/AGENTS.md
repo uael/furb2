@@ -36,4 +36,12 @@ The files, by git, in a store of its own beside that of the project (83). A comm
 - A new file over 20 MB is not kept, since each change of a database would store it again (88). Its time and size are, so who goes back reads which
   of them changed and stay. A file that only git holds can go with the gc of the project.
 
+One change of one file, by `revert("write12")` and the press under the change (86). The talk stays, and so does each later change.
+
+- What a write changed is kept at the write as its lines with three around, in the memory of the agent (84). The text of before is found by the digest that the write names, among what the agent holds then: a compaction takes the names of old reads and writes, so to look for it at the press (30) finds nothing in a long session. The trees of git beside (55) know the moment before a reply and not that between two writes of one program, and a folder without git has none.
+- It goes only where the lines stand as the change left them, whole or not at all (90), and the refusal names the later write that holds it up. To put the whole old file back (35) takes the later changes along with no word. To merge with marks (20) leaves a file that does not run.
+- What a command changed has no such press, since only a write says what it changed. A file that the change made is deleted, but not once it changed since.
+- The window reads from the commands that ended well whether a change is taken back (82), so it needs no state of its own. That the agent took one back by its program is not seen there.
+- The press leaves no message with a command and an id in the talk, since the row under the change says it (88). A refusal stands above the press that got it, without the names of calls. In the talk (40) it came below the screen of who read an older change, so his press seemed to do nothing.
+
 A copy at a moment is the file of the agent up to that row. The agent itself goes back by an event and not by such a copy (88), since its name, its open asks and the way to undo it stay.

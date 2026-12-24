@@ -1,13 +1,59 @@
 """rewind: go back to before any moment of yours, the files too: await rewind() tells how."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/rewind/agent.py", span()) shows it.
-COMMANDS = {"rewind": "Go back to an earlier moment", "unsay": "Take back your last message"}
+COMMANDS = {"rewind": "Go back to an earlier moment", "unsay": "Take back your last message", "revert": ""}
 WORDS = {"rewind": {"to": "", "note": "", "copy": ""}}
 async def rewind(to="", note="", *, files=True, talk=True, copy=""):
   """Go back to before a row or a name of yours, the files too: rewind("reply45", "that way fails, since ...").
   You are again who you were there, and note is all that you know of what came after. files=False leaves the files as they are, and talk=False takes back the files alone. copy="other" leaves you here and begins an agent of that name there. What you leave stays in the log, so going back is undone by going back."""
   if not to: return "\n".join([rewind.__doc__, *(f"{row} {who}: {text}" + (f" ({n} commands since)" if (n := _since(row)) else "") for row, who, text in me.rewind["said"])]) + "\nNobody spoke to you yet." * (not me.rewind["said"])
   return await _go(f"{to}", note, files, talk, copy)
+
+async def revert(name, back=False):
+  """Take back what one write of yours changed in its file, and nothing that came after it: revert("write12"). back=True brings the change again."""
+  name, b = getattr(name, "id", f"{name}"), me.rewind.get("wrote", {})
+  if name not in b: raise Refused(f"What stood in the file before {name} is not known here. rewind(row, talk=False) takes back all files since a row")
+  path, at, new, hunks = b[name]
+  try: now = await call("read", path, at, made=_held(path, at))
+  except Refused:
+    if not (new and back): raise
+    now = None
+  if new and back:
+    if now is not None: raise Refused(f"{path} stands there already")
+    text, base = "".join(hunks[0][3]), None
+  elif new:
+    if now.splitlines(True) != hunks[0][3]: raise Refused(f"{path} was new with {name} and changed since, so it stays: take back the later changes first")
+    await call("bash", _GONE, path, 60, at)
+    _bases.pop(_place(path, at), None)
+    me.rewind["dirty"] = True
+    return f"Reverted {path}: {name} had made it, so it is gone"
+  else: text, base = _patched(name, now, hunks, back), now.base
+  await call("write", path, text, at, base, made=_held(path, at, text))
+  return f"Brought back what {name} changed in {path}" if back else f"Reverted {path}: what {name} changed is gone, and all else in it stays"
+
+def _patched(name, now, hunks, back):
+  """The text with one change taken back or made again. Each part goes only where its lines stand as the change left them."""
+  path, at, *_ = me.rewind["wrote"][name]
+  rows, (have, put) = now.splitlines(True), ((1, 3) if back else (3, 1))
+  for one in reversed(hunks):
+    lines, spot = one[have], one[have - 1]
+    spots = [n for n in range(len(rows) - len(lines) + 1) if rows[n:n + len(lines)] == lines] if lines or not rows else []
+    if spot not in spots and len(spots) != 1:
+      others = [other for other, (p, a, *_) in me.rewind["wrote"].items() if _place(p, a) == _place(path, at) and other != name]
+      later = [other for other in others if int(re.sub(r"\D", "", other)) > int(re.sub(r"\D", "", name))]
+      raise Refused(f"{path} stays as it is: around line {spot + 1} its lines changed after {name}" + f", by {', '.join(later)}. Take that back first" * bool(later))
+    spot = spot if spot in spots else spots[0]
+    rows[spot:spot + len(lines)] = one[put]
+  return "".join(rows)
+
+def _wrote(id, path, text, at, base):
+  """Keep what a write changed, as [first line, the lines there, first line, the lines in their place] with three lines around. The texts themselves go from the memory with a compaction."""
+  held = (one.result() if isinstance(one, Call) and one.done() and not one.cancelled() and not one.exception() else one for one in [*names.values()])
+  old = next((one for one in held if isinstance(one, Text) and one.base == base), None) if base else ""
+  if old is None or len(text) > 1_000_000: return
+  was, now, b = old.splitlines(True) if base else [], text.splitlines(True), me.rewind.setdefault("wrote", {})
+  b[id] = [path, at, not base, [[i, was[i:j], k, now[k:l]] for g in difflib.SequenceMatcher(None, was, now).get_grouped_opcodes(3) for i, j, k, l in [(g[0][1], g[-1][2], g[0][3], g[-1][4])]] or [[0, [], 0, []]]]
+  for one in [*b][:-400]: del b[one]
 
 async def unsay(row=0):
   """Take back your last words, or those at that row, while no reply has begun on them: then nobody reads them."""
@@ -40,6 +86,10 @@ if "rewind" not in kits: me.rewind["since"] = getattr(asyncio._get_running_loop(
 
 _MARK = '''# furb keeps the files as they are now, in a store of its own beside that of git, and changes nothing of git
 set -e
+'''
+_GONE = _MARK + '''IFS= read -r path || [ -n "$path" ]
+case $path in "~/"*) path="$HOME/${path#??}";; esac
+rm -f -- "$path"
 '''
 _HEAD = _MARK + '''
 top=$(git rev-parse --show-toplevel)
@@ -185,7 +235,7 @@ async def _go(to, note, files, past, copy):  # talk is a verb of the engine
   if not past: return f"{await _restored(row, undo)}\n{_stays(_since(row))}rewind({undo}, talk=False) undoes it."
   await call("back", row, me.model, {"to": row, "undo": undo, "note": note, "files": files, "marks": me.rewind["marks"], "ran": me.rewind.get("ran", []), "who": asking.get().who, "said": next((said for at, _, said in me.rewind["said"] if at == row), ""), "again": row == me.rewind.get("undo"), "about": own, "by": asking.get().id})
 
-def _place(to, given):
+def _stood_at(to, given):
   """Where the agent stands again, in words of a person."""
   said = given.get("said")
   return "Restored what was rewound" if given.get("again") else f"Rewound to before {'“' + said[:60] + '…' * (len(said) > 60) + '”' if said else f'row {to}'}"
@@ -196,7 +246,7 @@ async def _came(to, given):
   if not given: return
   ran = given.get("ran", [])
   me.rewind |= {"marks": given["marks"], "ran": ran, "dirty": True, "undo": given["undo"]}
-  hears = lambda told: given["who"] and send("say", given["who"], given["about"], f"{_place(to, given)}. {told}", False)  # how to undo it stands in the window, where he presses it
+  hears = lambda told: given["who"] and send("say", given["who"], given["about"], f"{_stood_at(to, given)}. {told}", False)  # how to undo it stands in the window, where he presses it
   told, again = "The files stay as they are.", given.get("again")
   if not given["files"]: hears(told)  # he chose that, and the names are for the agent, which no longer knows its work
   if given["files"] or not again: told = await _restored(given["to"], given["undo"], given["files"])
@@ -224,7 +274,8 @@ async def _said(who, to, about, *text):
 async def _did(kind, *words):
   if kind in ("bash", "write") and not _own(kind, *words):
     me.rewind["dirty"] = True
-    if any(a.by and a.what == (kind, words) for a in calls.values()):  # what a kit runs for itself is no work of the agent
+    if one := next((a for a in calls.values() if a.by and a.what == (kind, words)), None):  # what a kit runs for itself is no work of the agent
+      if kind == "write" and one.kit not in kits: _wrote(one.id, *words)
       me.rewind["works"] += 1
       if kind == "bash": me.rewind.setdefault("ran", []).append(loop().row)
   if kind in ("reply", "first_programs"): await _keep("reply")

@@ -33,6 +33,7 @@ def aside(i):
 
 def folded(below, i):
   """What was left stands as one line, which a click opens."""
+  if i.sort == "talk" and str(i.about if getattr(i, "answers", False) else i.text)[:8] == "/revert ": return None  # the change itself says it, where he pressed
   gone = aside(i)
   if not gone or gone[3] in cleared.get(gone[0], ()): return below  # /clear is of the window itself
   name = "{} {} {} {}".format(*gone)
@@ -55,6 +56,10 @@ def keeps(below, a):
 @key("click")
 def opened(name):
   what, _, which = name.partition(" ")
+  if what == "revert":
+    agent, line = which.split(" ", 1)
+    stays_.why = {k: v for k, v in stays_.why.items() if k != " ".join(which.split()[:2])}
+    return send(command=f"/revert {line}", to=agent) or True
   if what == "undo":
     agent, undo = which.split()
     send(command=f"/rewind {undo}", to=agent)
@@ -64,6 +69,40 @@ def opened(name):
   held[which] = not held.get(which)
   me.dirty = True
 
+turned = types.SimpleNamespace(key=None, rows={})
+def back(agent):
+  """What became of each change that a person took back: True, or False once it came again, by the commands that did it. A command that failed changed no file."""
+  if turned.key != (key := (len(calls), len(running()))):
+    turned.key, turned.rows = key, {}
+    for a in calls.values():
+      if a.kind in ("write", "bash") and (a.by or "")[:7] == "command" and a.end is not None and not a.error and (m := re.match(r"/revert (write\d+)( back=yes)?$", orders.get((a.agent, a.by), ""))): turned.rows[a.agent, m[1]] = not m[2]
+  return turned.rows
+
+@wrap("call write")
+def takes(below, a, named=False, whole=False):
+  """Under a change that he reads stands the press that takes back this one alone."""
+  if below is None or a.error or a.end is None or me.may != "command" or (a.by or "")[:7] == "command" or not any(one["name"] == "revert" for one in me.commands.get(a.agent, [])): return below
+  gone, file = back(a.agent).get((a.agent, a.name)), a.words[0].rpartition("/")[2]
+  sent_ = next((p["at"] for p in state("sent").values() if p["line"].get("to") == a.agent and p["line"].get("command") == f"/revert {a.name}" + " back=yes" * bool(gone)), None)
+  if sent_ is not None and me.now - sent_ >= 0.3: return column(below, text((f"{'Brings back' if gone else 'Reverts'} {file}", "dim"), lead="  "))
+  if sent_ is not None: again(0.3 - me.now + sent_)  # most are done by then, and a word that comes and goes at once flickers
+  why = stays_.why.get(f"{a.agent} {a.name}")
+  if why: below = column(below, text((why, "warn"), lead="  "))
+  press = {} if sent_ is not None else {"on": f"revert {a.agent} {a.name}"}
+  return column(below, text(("Reverted", "dim"), ("   bring it back", "faint", *[f"{on} back=yes" for on in press.values()]), lead="  ") if gone else text((f"Revert {file}", "faint"), lead="  ", **press))
+
+stays_ = state("stays", why={})  # why a change was not taken back, by its agent and name
+@on("told")
+def refused(line, said):
+  """Why a change stays, with no name that he never saw."""
+  if line[:8] != "/revert ": return
+  for i in every[-9:]:
+    if i.sort == "talk" and i.about == line:
+      stays_.why = {**stays_.why, f"{i.agent} {line.split()[1]}": why} if (why := re.sub(r"\bwrite\d+", "this change", re.sub(r", by write\d+(, write\d+)*", ", by a later one", said)).replace("rewind(row, talk=False) takes back all files since a row", "esc esc takes back all files since a message")) and i.failed else {}  # one that went can free the others
+
+@tip("revert")
+def _(rest): return "Takes back this change alone. The talk and later changes stay" if "back=" not in rest else "Makes this change again"
+
 class Moment:
   """A message that an agent can go back to."""
   def __init__(self, agent, row, at, who, text, mine): self.agent, self.row, self.at, self.who, self.text, self.mine = agent, row, at, who, text, mine
@@ -72,6 +111,13 @@ class Moment:
 def since(agent, row):
   """How many commands of an agent ran since a row, those that it went back from too: what they did is done."""
   return sum(a.kind == "bash" and bool(a.by) and a.agent == agent and int(re.search(r"\d+$", a.name)[0]) > row for a in calls.values())
+
+def goes(agent, row):
+  """What going back takes away, in his words. A command can have changed more files than these, so they are those that the agent wrote."""
+  later = sum(name == agent and at > row for name, at in moments)
+  wrote = {a.words[0] for a in calls.values() if a.kind == "write" and a.by and a.agent == agent and a.end is not None and not a.error and int(re.search(r"\d+$", a.name)[0]) > row}
+  gone = [many(later, "later message")] * bool(later) + [f"changes of {many(len(wrote), 'file')}"] * bool(wrote)
+  return f": {' and '.join(gone)} {'goes' if later == 1 and not wrote else 'go'}" if gone else ""
 
 OLDER = "… older messages"
 HOW = {"messages and files": "", "only the messages": " files=no", "only the files": " talk=no", "nothing, start a copy from there": " copy="}
@@ -90,7 +136,7 @@ async def rewind(line=""):
     more()
     while me.asking and me.linked: await asyncio.sleep(0.1)
   ran = since(one.agent, one.row)
-  how = await choose(f"Rewind to before “{short(one.text, 40)}”" + (f". {many(ran, 'command')} ran since. What {'it' if ran == 1 else 'they'} changed elsewhere stays" if ran else ""), [*HOW])
+  how = await choose(f"Rewind to before “{short(one.text, 40)}”{goes(one.agent, one.row)}" + (f". {many(ran, 'command')} ran since. What {'it' if ran == 1 else 'they'} changed elsewhere stays" if ran else ""), [*HOW])
   if how is None: return
   words, to = HOW[how], ""
   if words == " copy=":
