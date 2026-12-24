@@ -59,6 +59,7 @@ held = [
   { law = "One place asks a model, and an open ask with nothing that runs is asked.", case = "xtask/check/orders.py an ask with no call rests" },
   { law = "A program that waits for itself, or a ring of them, is told.", case = "xtask/check/breaks.py itself" },
   { law = "An agent that cannot go on tells who asked it.", case = "xtask/check/breaks.py halts" },
+  { law = "An answer that was paid is given, whatever fails at the end of a run.", case = "xtask/check/breaks.py paidfor" },
   { law = "A name of a session never reaches the session of another project.", case = "xtask/check/breaks.py renamed", at = "crates/furb", line = "found.site.session.ends_with(id)", instead = "true" },
   { law = "What waits for a kit that asks models says once how to turn one on, and goes on by itself when it is there.", case = "xtask/check/breaks.py kitless" },
   { law = "An asker hears that its ask was stopped.", case = "xtask/check/breaks.py cancel" },

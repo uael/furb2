@@ -156,7 +156,7 @@ pub(crate) fn rollback(here: &Here) -> Result<()> {
 }
 
 /// Give one task to a session of its own in this folder, and print its answer. What happens goes to stderr. A question to a person ends
-/// it, since nobody is there. Nothing of it runs once this returns, and when this process is killed, its daemon stops each job and ends.
+/// it, since nobody is there. Nothing of it runs once this returns, or stderr says what could not be ended, and when this process is killed, its daemon stops each job and ends.
 pub(crate) fn run(model: Option<&str>, text: &str) -> Result<()> {
   let task = key();
   let id = task.get(..8).unwrap_or(&task).to_owned();
@@ -170,18 +170,23 @@ pub(crate) fn run(model: Option<&str>, text: &str) -> Result<()> {
   if let Some((_, why)) = here.config().waits() {
     note(&why)?;
   }
-  let got = asked(&here, &mut daemon, (task, text), |line| happened(line, &mut fault, &mut kits));
-  daemon.end().and_then(|()| stop_jobs(&place)).map_err(Fault::at(&place))?;
-  print(&got?)
+  // The answer was paid for, so it is given first, and it counts also when a part of the end fails. A script that reads 1 would pay again.
+  let given = asked(&here, &mut daemon, (task, text), |line| happened(line, &mut fault, &mut kits)).and_then(|got| print(&got));
+  if let Err(why) = daemon.end().and(stop_jobs(&place)) {
+    note(&format!("something that this run began may still go on: {why}"))?;
+  }
+  given
 }
 
-/// End each job that an agent of a session still has. One that cannot be ended keeps no other running, and the first fault is told.
+/// End the daemon of a session, and let the next one go on with it.
 pub(crate) fn restart(here: &Here) -> Result<()> {
   Build::again(&here.site.session)?;
   let (ended, name) = (here.site.end()?, here.site.session.file_name().unwrap_or_default().display());
   talk(&here.site, &mut here.daemon(), None, |_| Ok(true))?;
   print(&if ended { format!("the daemon of {name} was ended, and the session goes on") } else { format!("no daemon of {name} ran, and the session goes on") })
 }
+
+/// End each job that an agent of a session still has. One that cannot be ended keeps no other running, and the first fault is told.
 pub(crate) fn stop_jobs(session: &Path) -> io::Result<()> {
   let supervisor = furb_session::supervisor().map_err(io::Error::other)?;
   let mut got = Ok(());
