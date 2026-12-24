@@ -37,7 +37,7 @@ way = [
 lines = [
   { says = "He asks for a change, reads what was done, and looks into the command that failed.", run = "flows:first", at = "crates/furb-window/widgets" },
   { says = "A real model repairs a fault, runs its test and a slow command in the window, and three kills on the way cost nothing.", run = "paid: ready", at = "xtask/check" },
-  { says = "When the time that he gave has passed, he is told how it stands, what is done and what is left, with no question of his.", at = "crates/furb-agent/text" },
+  { says = "When the time that he gave has passed, he is told how it stands, what is done and what is left, with no question of his.", run = "teach:gives", at = "crates/furb-agent/text" },
   { says = "What he says while a command or a program runs is answered at once, and that work goes on.", run = "flows:talks + breaks:thinks", at = "crates/furb-agent/text" },
   { says = "A task of hours goes on until a run shows it done, and he is asked only what nobody else can settle.", at = "crates/furb-agent/text" },
   { says = "Each thing that he did with the old furb in a week works here.", run = "takes-over", at = "xtask/check" },
@@ -226,7 +226,7 @@ lines = [
   { says = "An answered question opens on a press and shows all that was asked, each choice with what it did, and the answer.", at = "crates/furb-window/widgets" },
   { says = "He can put a question off: it leaves the card, stays on the list of what is open, and nobody asks it again until he takes it up.", run = "window:puts_off", at = "kits/choose" },
   { says = "One message of his that answers several open questions by their numbers closes each of them.", run = "window:numbers", at = "kits/choose" },
-  { says = "When an agent cannot reach a file that he can, such as a picture behind a login, it asks him for that file at once and goes on with the rest.", at = "crates/furb-agent/text" },
+  { says = "When an agent cannot reach a file that he can, such as a picture behind a login, it asks him for that file at once and goes on with the rest.", run = "teach:gives", at = "crates/furb-agent/text" },
   { says = "An agent puts more than words into its answer: a chart, a table that he sorts, a row of images, a form or a few buttons, and what he presses there comes back to it as his choice.", at = "crates/furb-window/widgets" },
   { says = "While he answers a question with an empty input, ctrl+c refuses that question at once, with no second press.", run = "flows:refuses", at = "crates/furb-window/widgets" },
 ]
