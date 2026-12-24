@@ -17,7 +17,7 @@ places = 4
 
 [[kits.team.experts]]
 name = "text"
-owns = ["text", "interpreter", "kits/agents", "check/orders.py", "check/breaks.py", "check/size.py"]
+owns = ["text", "interpreter", "kits/agents", "check/orders.py", "check/breaks.py", "check/size.py", ".agents/skills/design-agent", ".agents/skills/model-text"]
 skills = ["team", "model-text", "design-agent", "kits"]
 
 [[kits.team.experts]]
@@ -27,52 +27,52 @@ skills = ["team", "model-text", "lessons", "design-agent", "kits"]
 
 [[kits.team.experts]]
 name = "sessions"
-owns = ["crates", "check/kills.py", "check/open.py", "check/again.py", "check/silent.py"]
+owns = ["crates", "check/kills.py", "check/open.py", "check/again.py", "check/silent.py", ".agents/skills/design-log", ".agents/skills/rust", ".agents/skills/rust-contracts", ".agents/skills/rust-futures", ".agents/skills/rust-io", ".agents/skills/rust-memory", ".agents/skills/rust-state", ".agents/skills/rust-unsafe"]
 skills = ["team", "rust", "rust-io", "rust-state", "design-log", "testing"]
 
 [[kits.team.experts]]
 name = "machine"
-owns = ["crates/furb-machine"]
+owns = []  # it ends what it has begun and goes: its part is with sessions
 skills = ["team", "rust", "rust-io", "rust-state", "rust-futures", "rust-unsafe", "testing"]
 
 [[kits.team.experts]]
 name = "people"
-owns = ["crates/furb", "crates/furb-protocol", "kits/invite", "check/far.py", "check/doors.py", "check/sent.py"]
+owns = ["crates/furb", "crates/furb-protocol", "kits/invite", "check/far.py", "check/doors.py", "check/sent.py", ".agents/skills/design-people"]
 skills = ["team", "rust", "rust-io", "design-people", "kits"]
 
 [[kits.team.experts]]
 name = "providers"
-owns = ["crates/furb-config", "kits/claude", "kits/codex", "kits/openai", "kits/patience", "kits/ceiling", "kits/spending", "check/settings.py", "check/cached.py"]
+owns = ["crates/furb-config", "kits/claude", "kits/codex", "kits/openai", "kits/patience", "kits/ceiling", "kits/spending", "check/settings.py", "check/cached.py", ".agents/skills/design-providers"]
 skills = ["team", "rust", "kits", "design-providers"]
 
 [[kits.team.experts]]
 name = "window"
-owns = ["window/window.py", "window/kernel.py", "crates/furb-window", "check/window.py", "check/motion.py", "check/smooth.py", "check/frame.py", "check/shows.py", "check/eye.py"]
+owns = []  # it ends what it has begun and goes: its part is with look
 skills = ["team", "window-judge", "window-widget", "design-window", "rust"]
 
 [[kits.team.experts]]
 name = "lists"
-owns = ["window/palette.py", "window/versions.py", "window/chips.py", "window/recall.py"]
+owns = []  # it ends what it has begun and goes: its part is with look
 skills = ["team", "window", "window-feel", "window-judge", "window-widget"]
 
 [[kits.team.experts]]
 name = "look"
-owns = ["window"]
+owns = ["window", "crates/furb-window", "check/window.py", "check/scenes", "check/motion.py", "check/smooth.py", "check/frame.py", "check/shows.py", "check/eye.py", ".agents/skills/window", ".agents/skills/window-feel", ".agents/skills/window-judge", ".agents/skills/window-widget", ".agents/skills/design-window"]
 skills = ["team", "window", "window-feel", "window-judge", "window-widget"]
 
 [[kits.team.experts]]
 name = "kits"
-owns = ["kits"]
+owns = ["kits", ".agents/skills/kits", ".agents/skills/design-kits"]
 skills = ["team", "kits", "model-text", "design-kits"]
 
 [[kits.team.experts]]
 name = "links"
-owns = ["kits/git", "kits/guard", "kits/web", "kits/mcp", "kits/acp", "kits/store"]
+owns = []  # it ends what it has begun and goes: its part is with kits
 skills = ["team", "kits", "model-text", "design-kits", "window-widget"]
 
 [[kits.team.experts]]
 name = "voice"
-owns = ["kits/voice", "kits/dictation"]
+owns = []  # it ends what it has begun and goes: its part is with kits
 skills = ["team", "kits", "window", "window-widget"]
 
 [[kits.team.experts]]
@@ -82,16 +82,16 @@ skills = ["team", "stories"]
 
 [[kits.team.experts]]
 name = "dx"
-owns = ["xtask", "check", ".github", "Cargo.toml"]
+owns = ["xtask", "check", ".github", "Cargo.toml", ".agents/skills/testing", ".agents/skills/measure", ".agents/skills/design-work"]
 skills = ["team", "dx", "testing", "measure", "design-work"]
 tools = true
 
 [[kits.team.experts]]
 name = "bench"
-owns = ["bench", "check/better.py"]
+owns = ["bench", "check/better.py", "check/teach.py", "check/aware.py", "check/aware.toml"]
 skills = ["team", "measure", "testing", "design-work"]
 
 [[kits.team.experts]]
 name = "teach"
-owns = ["check/teach.py", "check/aware.py", "check/aware.toml"]
+owns = []  # it ends what it has begun and goes: its part is with bench
 skills = ["team", "model-text", "measure", "testing", "design-agent"]
