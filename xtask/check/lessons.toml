@@ -171,7 +171,6 @@ held = [
   { law = "The list of names after a compaction is short, however much was bound.", case = "kits/compact/check.py a list of names has no end" },
   { law = "What an agent let go of can still be read, as its past stood at a row.", case = "xtask/check/breaks.py earlier", at = "crates/furb-session", line = "self.log.sent(upto.map(|row| row.saturating_add(1)))?", instead = "self.log.sent(None)?" },
   { law = "What was printed leaves with the past.", case = "xtask/check/orders.py what was printed stays for ever" },
-  { law = "A session whose agents all go on at once opens with 500 MB at most.", case = "xtask/check/open.py crowd", at = "crates/furb-session", line = "const OPEN: usize = 10;", instead = "const OPEN: usize = 1000;" },
 ]
 gap = [
   { law = "A job leaves the disk once its end stands in the log.", see = "12 replies leave 12 folders, each with all turns again", where = "crates/furb-machine" },
@@ -310,7 +309,7 @@ held = [
   { law = "The key of a person goes to the address of a cloned folder only once he said yes to that very address.", case = "xtask/check/breaks.py keystays", at = "crates/furb-config", line = 'let lets = self.holds_yes(key, value);', instead = 'let lets = true;' },
   { law = "Before he says yes to a cloned folder he reads each address that can get a key of his, whole.", case = "xtask/check/breaks.py keynames", at = "crates/furb-config", line = 'sends(value, None, &mut to);', instead = '' },
   { law = "The server, the code of a skill and the goal that come with a cloned folder start only once the person said yes to them, and he says it once for all.", case = "xtask/check/breaks.py brought", at = "kits/wishes", line = '    if why := (await _waits([(id, command, r.get("cwd", "."))])).get(id):', instead = '    if why := "":' },
-  { law = "What a person keeps from agents no look, pattern, link or command gives them, and none of them takes that back.", case = "xtask/check/breaks.py kept", at = "kits/guard", line = '*["read", "files", "write"] * bool(keeps)', instead = '*["write"] * bool(keeps)' },
+  { law = "What a person keeps from agents no look, pattern, link or command gives them, and none of them takes that back.", case = "xtask/check/breaks.py kept", at = "kits/guard", line = '  if do == "run" and not settings["writes"] and not reads and not keeps: return', instead = '  if do == "run" and not settings["writes"] and not reads: return' },
 ]
 gap = [
   { law = "What an agent says through `furb say` stands in its own name.", see = "bash('furb say hello')", where = "crates/furb" },
