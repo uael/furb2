@@ -393,8 +393,9 @@ pub fn build(program: &Path) -> Option<String> {
   site::build(program)
 }
 
-/// The path by which this process was called, such as a link that each update moves to a newer furb. `env::current_exe` names the file behind a
-/// link on Linux. The first call finds it, so it comes before an update can move that link.
+/// The path by which this process was called, such as a link that each update moves to a newer furb.
+///
+/// `env::current_exe` names the file behind a link on Linux. The first call finds it, so it comes before an update can move that link.
 pub fn program() -> Result<PathBuf> {
   site::program()
 }

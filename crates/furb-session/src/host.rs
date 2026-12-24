@@ -699,9 +699,7 @@ impl Host {
       return Ok(());
     }
     // A word of an agent waits in the queue of the other one instead.
-    if let Some(why) = self.full.clone().filter(|_| client != CALL) {
-      return self.put(client, &refused(&key, &why));
-    }
+    if let Some(why) = self.full.clone().filter(|_| client != CALL) { return self.put(client, &refused(&key, &why)); }
     // The key names who speaks too, so nobody takes the key of another or one of furb.
     let event = Event { key: Some(format!("{who} {key}")), said, settles, client: Some((client, key.into_owned())), ..Event::default() };
     match (self.agents.get_mut(&*to), &event.client) {
