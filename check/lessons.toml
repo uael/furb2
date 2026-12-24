@@ -291,6 +291,7 @@ held = [
   { law = "No record of a real session stands in the repository.", case = "check/breaks.py records" },
   { law = "No client answers for an agent.", case = "check/breaks.py wrong" },
   { law = "Each person has his own name, draft and answers.", case = "check/window.py people" },
+  { law = "A person is his login: two windows of one, also on two machines, speak under one name, and who is here names him once.", case = "check/breaks.py onelogin", at = "crates/furb-session", line = 'let who = one.caller.who.clone();', instead = 'let who = if one.caller.stage == Stage::Window { format!("{}/{client}", one.caller.who) } else { one.caller.who.clone() };' },
   { law = "An answer goes to who asked, also when two agents use one name.", case = "check/breaks.py who" },
   { law = "The kits and the programs of a cloned folder run only once the person accepted them.", case = "check/window.py trust" },
 ]
