@@ -148,6 +148,16 @@ def _watches(kind, *words):
   def cancel(msg=None): b.cancel(msg); return Call.cancel(a, msg)
   a.cancel = cancel
 
+@on("untaken")
+async def _repairs(path, why):
+  """A text that furb refused wakes its expert alone, with the whole fault. A person reads what is not in use and who repairs it. One of nobody asks the first agent, who hears this."""
+  own = path.rpartition("/.build/")[2] if "/.build/" in path else path.removeprefix(me.cwd.rstrip("/") + "/")
+  who = await _expert(own) if _owner(own) else me.name
+  told_ = f"{path} is not taken, and the text before it runs on, so what changed there is not in use. Repair it, and see it run:\n{why}"
+  if who == me.name: to_inbox("untaken", told_); asks["room"].unread = True
+  else: say(told_, who)
+  say(f"The last change of {own} has a fault and is not in use. The version before it runs on, and {who} repairs it.", "@people")
+
 @on("kit", "created", "set")
 def _stays(*_):
   """An expert stays where people see him, also after his answer. kits/agents loads first, so on a copy this comes after its word."""

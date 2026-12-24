@@ -8,6 +8,9 @@ LINES = {"/slow the build": {"what": "the build"}, "/slow minutes=3 the build": 
 WORDS = {("expert", "about"): ("agent1", "agent1"), ("land", "paths"): ("['x']", ["x"]), ("decide", "options"): ("['a','b']", ["a", "b"]), ("decide", "about"): ("['x']", ["x"])}
 
 PLANTS = [
+  ("a text of nobody with a fault is repaired by nobody", 'to_inbox("untaken", told_); asks["room"].unread = True', 'to_inbox("untaken", told_)'),
+  ("a person reads the whole fault", "and {who} repairs it.\"", "and {who} repairs it. {why}\""),
+  ("the fault of a text goes to its expert without what it is", "see it run:\\n{why}", "see it run"),
   ("the shortest part that holds a path decides", "return max(tops, key=lambda one: one[:2])[2]", "return min(tops, key=lambda one: one[:2])[2]"),
   ("each change of the settings renames him again", "not in _did and", "not in () and"),
   ("his old name is of nobody", 'one.get("was", []))), None)', "[])), None)"),
@@ -178,7 +181,19 @@ def renames(texts, Walk):
   if json.loads(w.open[n][2][1]) != {"old": "store", "new": "vault"}: return f"what is kept by his old name is told {w.open[n][2]}"
   if not getattr(w.furb.me, "kept", False): return "with his new name he does not stay"
 
-SCENES = {"an expert has a new name": renames, "an expert stays": stays, "who knows a part": knows, "a decision of those whom it touches": decides, "a close decision": close, "a landing": lands, "two change one file": meets, "a place for what is heavy": waits, "who is who": tells}
+def repairs(texts, Walk):
+  """A text with a fault asks its expert alone, with all of it, and a person reads one line with his name. One that is of nobody asks the first agent."""
+  why = "Traceback (most recent call last):\n  File a.py, line 3\nSyntaxError: a word is missing"
+  for path, who in ("/x/.build/src/store/a.py", "store"), ("/x/.build/lib/a.py", "main"):
+    w = _w(texts, Walk); _does(w, "say('I rest')"); w.says = []
+    w.step("untaken", path, why)
+    if who == "store": _live(w, "store", "door")
+    asked, told = len(_open(w, "reply")), [text for to, text in w.says if to == "@people"]
+    if asked != (who != "store") or [to for to, text in w.says if why in text] != ["store"] * (who == "store"): return f"a fault of {who} asks {asked} replies here and says {w.says}"
+    if len(told) != 1 or who not in told[0] or "\n" in told[0] or "Traceback" in told[0]: return f"a person reads {told}"
+    if who != "store" and why not in _all(w): return "the first agent does not read the fault"
+
+SCENES = {"a text with a fault": repairs, "an expert has a new name": renames, "an expert stays": stays, "who knows a part": knows, "a decision of those whom it touches": decides, "a close decision": close, "a landing": lands, "two change one file": meets, "a place for what is heavy": waits, "who is who": tells}
 
 def heavy_waits(w):
   """A heavy command that finds no place shows once, under the words that the agent wrote, and says that it waits. What it wrote then stands alone."""
