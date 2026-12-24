@@ -154,7 +154,7 @@ def one_name(w):
   import os, pathlib, runpy, subprocess, time
   tried = runpy.run_path(str(pathlib.Path(one_name.__code__.co_filename).with_name("try.py")))
   bin_, settings = w.base / "bin", w.base / "home/furb.toml"
-  bin_.mkdir(); (bin_ / "rex").write_text(tried["WORLD"]); (bin_ / "rex").chmod(0o755); (bin_ / "furb").symlink_to(w.furb)
+  bin_.mkdir(); (bin_ / "rex").write_text(tried["WORLD"]); (bin_ / "rex").chmod(0o755)  # no furb stands on the PATH, so the session gives its own
   desk = tried["Desk"](str(w.base), "", str(bin_)); w.until("to main +script"); w.kill()
   (w.base / "home/kits/script/words").write_text("""async def report(): await pane("echo it is all well", label="report")
 await bring_back("red door"); await schedule(report, after="3s")
