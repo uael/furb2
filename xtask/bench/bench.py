@@ -640,16 +640,20 @@ def why(*runs):
   cost, count, calls = collections.Counter(), collections.Counter(), r"\b(?:bash|read|write|ask|files)\("
   for log in [path for run in runs for path in sorted((STORE / "runs" / run).glob("log*"))]:
     with opened(log) as db: said = [(row, kind, json.loads(words)) for row, kind, words in db.execute("select row, kind, said from entry order by row")]; [born], = db.execute("select max(row) from log where kind = 'created'")
-    past, asked, start = [], {}, None
+    past, asked, start, wrote, echo = [], {}, None, set(), {}
     for row, kind, words in said:
-      if kind == "reply": asked[f"reply{row}"] = past = [*past[:words[3]], *map(tuple, words[4])]
+      if kind == "write": wrote.add(words[2])
+      if kind == "reply":
+        asked[f"reply{row}"] = past = [*past[:words[3]], *map(tuple, words[4])]
+        for name, text in words[4]: echo[name, text] = sum(len(found[-1]) for path in wrote if (found := re.findall(rf"(?ms)^{re.escape(path)}, \d+ of \d+ lines(?:\. Changed [^\n]*)?\n(?:@.*?)?(?=^\S+, \d+ of \d+ lines|\Z)", text)))
+        wrote = set()
       if kind != "done" or row < born or words[1] not in asked or not words[2] or not words[2][2]: continue
       parts, (code, _, one) = asked[words[1]], words[2]; sent, long = sum(one.get(k) or 0 for k in ("read", "written", "new")), sum(len(text) for _, text in parts)
       start = max(0, sent - long / 3.2) if start is None else start; each, seen = (sent - start) / max(1, long), set()
       cost["the start: rules and kits"] += start; cost["written by the model"] += one.get("out") or 0; count.update(replies=1, calls=len(re.findall(calls, code)), missed=(one.get("written") or 0) + (one.get("new") or 0))
       for name, text in parts:
         own = {line for line in text.splitlines() if len(line) > 12}
-        cost["its own programs" if re.fullmatch(r"reply\d+", name) else "the request" if name.startswith(("ask", "room", "@")) else "told a second time" if len(own) > 3 and len(own & seen) > 0.6 * len(own) else "long results, over 2,000 tokens" if len(text) > 6400 and "reply" in name else "results" if "reply" in name else f"told by {name.split()[0].rstrip('0123456789')}"] += each * len(text); seen |= own
+        cost["its own programs" if re.fullmatch(r"reply\d+", name) else "the request" if name.startswith(("ask", "room", "@")) else "told a second time" if len(own) > 3 and len(own & seen) > 0.6 * len(own) else "long results, over 2,000 tokens" if len(text) > 6400 and "reply" in name else "results" if "reply" in name else f"told by {name.split()[0].rstrip('0123456789')}"] += each * (len(text) - echo[name, text]); cost["what write() showed again"] += each * echo[name, text]; seen |= own
   for cause, n in cost.most_common(): print(f"{n / cost.total():6.1%} {n:12,.0f}  {cause}")
   print(dict(count))
   for path in [STORE / "runs" / run / "after.txt" for run in runs]: path.exists() and print(f"\n{path.parent.name} was asked what of furb held it up:\n{path.read_text(errors='replace').strip()}")
