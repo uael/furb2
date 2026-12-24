@@ -41,6 +41,7 @@ CASES = {
   'jpeg': (JPEG, [], True, r'^30x20\n\[image SAME\.jpeg\]\n$', ("return 'jpeg', wide, high", "return 'jpeg', high, wide")),
   'webp': (WEBP, [], True, r'^16x8\n\[image SAME\.webp\]\n$', ("'little') + 1 for", "'little') for")),
   'no image': (b'only words', [], True, 'no image that a program here can open', ("if not found:", "if found is False:")),
+  'the part of another one is gone': (png(40, 20), [], True, r'^40x20\n', ('contextlib.suppress(FileNotFoundError)', 'contextlib.suppress(ValueError)')),
   'an old image goes': (png(40, 20), [], True, None, ('> KEPT', '> KEPT * 9')),
 }
 
@@ -52,6 +53,8 @@ def wrong(folder, program, case):
   for path, text in (image, data), (old, b''):
     with open(path, 'wb') as file:
       file.write(text)
+  if case.startswith('the part'):
+    os.symlink(os.path.join(folder, 'nowhere'), old + '.99')  # it is listed, and gone when it is asked for its time
   os.utime(old, (1, os.path.getmtime(old) - 100 * 86400))
   paths = {True: os.environ['PATH'], 'sips': '/usr/bin', 'magick': os.path.dirname(TOOL or ''), False: folder}
   got = subprocess.run([sys.executable, '-B', program, image] + words, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60,

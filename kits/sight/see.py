@@ -4,7 +4,7 @@
 The line is `[image <sha256>.<kind>]`, and the image stands in the state folder of furb. So a turn stays text, and a text of a stranger can
 name nothing but an image that was already seen. Usage: see.py PATH [WIDTHxHEIGHT+RIGHT+DOWN]
 """
-import hashlib, os, re, shutil, struct, subprocess, sys, tempfile, time
+import contextlib, hashlib, os, re, shutil, struct, subprocess, sys, tempfile, time
 
 FOLDER = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'images')
 EDGE, KEPT = 1568, 90 * 86400  # what Claude sees with no loss, and the days that an image stays
@@ -78,8 +78,9 @@ def keep(name, image):
   """Put an image where the programs that ask a model look, and let go of those that nobody asked for in a long time."""
   os.makedirs(FOLDER, exist_ok=True)
   for old in os.listdir(FOLDER):
-    if time.time() - os.path.getmtime(os.path.join(FOLDER, old)) > KEPT:
-      os.remove(os.path.join(FOLDER, old))
+    with contextlib.suppress(FileNotFoundError):  # another one at the same time gave its part the last name, or let go of this one
+      if time.time() - os.path.getmtime(os.path.join(FOLDER, old)) > KEPT:
+        os.remove(os.path.join(FOLDER, old))
   part = os.path.join(FOLDER, '%s.%d' % (name, os.getpid()))
   with open(part, 'wb') as file:
     file.write(image)
@@ -103,4 +104,4 @@ if __name__ == '__main__':
   try:
     main(*[one for one in sys.argv[1:] if one])
   except (OSError, ValueError, TypeError) as no:
-    sys.exit('%s: %s' % (sys.argv[1] if sys.argv[1:] else 'see.py', getattr(no, 'strerror', None) or no))
+    sys.exit('%s: %s' % (getattr(no, 'filename', None) or (sys.argv[1] if sys.argv[1:] else 'see.py'), getattr(no, 'strerror', None) or no))
