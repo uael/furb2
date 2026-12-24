@@ -25,9 +25,10 @@ Run a command on main with your files over it, and with no open edit of anybody 
         on which commits a walk breaks. A change of a kit, a program or the engine draws another walk for the same number, so a walk that holds
         now proves no repair. It plays each commit that changed one of the PATHs, by default all that a walk is drawn from
 
-  cargo xtask try [as above] --cloud -- 'COMMAND' 'COMMAND'...
-        each command, written as one word, in a machine of its own at GitHub, all at once: Linux with a furb of that commit, and no place here is waited for. For what takes minutes and needs neither macOS nor
-        a session of somebody, as `python3 xtask/check/breaks.py` or a criterion. A furb of new Rust takes some minutes more. It says when the minutes of the month are used up
+  cargo xtask try [as above] --cloud [--mac] -- 'COMMAND' 'COMMAND'...
+        each command, written as one word, in a machine of its own at GitHub, all at once: Linux, or macOS with --mac, with a furb of that commit, and no place here is waited for. For what takes minutes and needs neither macOS nor
+        a session of somebody, as `python3 xtask/check/breaks.py` or a criterion. A furb of new Rust takes a minute more.
+        Strangers read there the draft, the command and its output. A try that would wait long for a place goes there by itself, and `# here` at its end keeps it here
 It finds by itself which furb the command plays: the newest that landed, or one that it builds when the Rust differs from that, always with the texts of the copy. $FURB names another one.
 A copy is a folder try<n> of its own that the next call takes again, so a build after an edit takes seconds. Each call makes it anew from main and your files as they stand then: no work lives in it, and one that rests for hours goes.
 It gives the exit code of the command, and 124 when that did not end in 60 s: then it is stopped with all that it started, and a program in Python says where it stood. Split it, or name fewer cases.
@@ -240,15 +241,21 @@ def main():
   if "--" not in sys.argv or not sys.argv[sys.argv.index("--") + 1:]: sys.exit(__doc__)
   cut = sys.argv.index("--")
   ask = argparse.ArgumentParser(usage=__doc__)
-  ask.add_argument("words", nargs="*"); ask.add_argument("--without", action="append", default=[]); ask.add_argument("--plant", nargs=3, action="append", default=[]); ask.add_argument("--over"); ask.add_argument("--since"); ask.add_argument("--cloud", action="store_true")
+  ask.add_argument("words", nargs="*"); ask.add_argument("--without", action="append", default=[]); ask.add_argument("--plant", nargs=3, action="append", default=[]); ask.add_argument("--over"); ask.add_argument("--since"); ask.add_argument("--cloud", action="store_true"); ask.add_argument("--mac", action="store_true")
   given, command = ask.parse_intermixed_args(sys.argv[1:cut]), sys.argv[cut + 1:]
-  if given.cloud:
+  commands = [[*part] for join, part in itertools.groupby(command, lambda word: word == "--and") if not join]
+  sent = os.environ.pop("TRY_CLOUD", "")  # cloud.py asks for it, and reads there why nothing ran
+  if given.cloud or sent:
     tree = pathlib.Path(git("rev-parse", "--show-toplevel").strip())
     origin = main_folder()
     while (up := pathlib.Path(git("remote", "get-url", "origin", at=origin).strip())).is_dir(): origin = up  # a clone of the shared tree sends by it
-    return cloud.plays(stands(tree, given.words, given.without, given.over), tree, origin, command)
+    try:
+      if given.plant or given.since: raise cloud.Nothing("--plant and --since play here alone")
+      return cloud.plays(stands(tree, given.words, given.without, given.over), tree, origin, [*map(shlex.join, commands)] if sent else command, given.mac, bool(sent))
+    except cloud.Nothing as why:
+      if not sent: sys.exit(str(why))
+      pathlib.Path(sent).write_text(str(why)); return 69
   if given.since: return since(given.since, given.words, command)
-  commands = [[*part] for join, part in itertools.groupby(command, lambda word: word == "--and") if not join]
   if given.plant: os.environ.setdefault("CARGO_BUILD_WARNINGS", "warn")  # what a planted fault leaves unused is no fault of the build
   with copy(given.words, given.without, given.plant, given.over) as (_, to): return beside(commands, to) if len(commands) > 1 else runs(command, to, readied(command, to)).returncode
 
