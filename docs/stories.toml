@@ -452,6 +452,7 @@ lines = [
   { says = "One press leaves dictation on, and a sign in the foot shows all that time that it listens.", run = "dictation:left", at = "kits/dictation" },
   { says = "When the window is killed and opened again while he holds the key and speaks, it listens on with no new press.", run = "dictation:goes", at = "kits/dictation" },
   { says = "When a newer furb takes over while he holds the key and speaks, dictation goes on and no word is lost.", run = "dictation:takes", at = "kits/dictation" },
+  { says = "While he types, a space is only a space: no recording begins by it, on his phone too, and nothing that dictation waits for ever keeps a message from going out.", at = "kits/dictation" },
 ]
 
 # ---- next: it is a joy to use
