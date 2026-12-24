@@ -204,6 +204,10 @@ impl Host {
     bury(&host.folder)?;
     for one in fs::read_dir(&host.folder).map_err(Fault::at(&host.folder))? {
       let one = one.map_err(Fault::at(&host.folder))?;
+      // A name that an agent had before leads to its folder of now.
+      if one.path().is_symlink() {
+        continue;
+      }
       let log = one.path().join("log");
       if Log::stands(&log) {
         let name = one.file_name().to_string_lossy().into_owned();

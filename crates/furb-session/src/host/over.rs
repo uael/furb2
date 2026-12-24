@@ -22,6 +22,9 @@ pub(crate) fn copy(from: &Path, folder: &Path) -> Result<()> {
   for one in fs::read_dir(from).map_err(Fault::at(from))? {
     let one = one.map_err(Fault::at(from))?;
     let (path, to) = (one.path(), folder.join(one.file_name()));
+    if path.is_symlink() {
+      continue;
+    }
     if path.join("log").is_file() {
       fs::create_dir_all(&to).map_err(Fault::at(&to))?;
       Log::duplicate(&path.join("log"), &to.join("log"))?;

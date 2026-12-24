@@ -151,8 +151,10 @@ pub(crate) fn stop_jobs(session: &Path) -> io::Result<()> {
   let supervisor = furb_session::supervisor().map_err(io::Error::other)?;
   let mut got = Ok(());
   for agent in fs::read_dir(session)? {
-    let jobs = agent?.path().join("jobs");
-    if jobs.is_dir() {
+    let agent = agent?.path();
+    let jobs = agent.join("jobs");
+    // A link is a name that an agent had before, and its folder of now stands here too.
+    if jobs.is_dir() && !agent.is_symlink() {
       got = got.and(job::stop_all(&jobs, &supervisor));
     }
   }
