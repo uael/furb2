@@ -4,13 +4,13 @@ A harness in which each reply of a model is a Python program that runs at once, 
 
 | Folder | What it is |
 |---|---|
-| `crates/` | the daemon and what it stands on. The contract of a crate is its `lib.rs`. Three folders in it ship as text, so their change needs no build |
+| `crates/` | the daemon and what it stands on. The contract of a crate is its `lib.rs`. Its three folders of text need no build |
 | `crates/furb-agent/text/` | what each model reads: the engine, which is also the code that runs, and the instructions. furb sends both, so neither is a note |
 | `crates/furb-agent/interpreter/` | the kernel and the Python in WebAssembly that run that code |
 | `crates/furb-window/widgets/` | each widget, in Python that Rust draws |
 | `kits/<name>/` | all of one power: `agent.py`, `check.py`, and when it needs them `window.py`, `skills/` and a program. The core names no kit |
 | `docs/` | what a person can do with furb, in the order in which it is wanted, and where furb goes |
-| `xtask/` | for who works on furb: the proofs in `xtask/check/`, which `cargo xtask check --list` names, and the benchmark in `xtask/bench/` |
+| `xtask/` | for who works on furb: the proofs in `check/`, named by `cargo xtask check --list`, and `bench/` |
 | `.agents/skills/` | how each part is decided and made |
 
 ## How to work here
