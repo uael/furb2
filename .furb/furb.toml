@@ -51,6 +51,11 @@ owns = ["window/window.py", "window/kernel.py", "crates/furb-window", "check/win
 skills = ["team", "window-judge", "window-widget", "design-window", "rust"]
 
 [[kits.team.experts]]
+name = "lists"
+owns = ["window/palette.py", "window/versions.py", "window/chips.py", "window/recall.py"]
+skills = ["team", "window", "window-feel", "window-judge", "window-widget"]
+
+[[kits.team.experts]]
 name = "look"
 owns = ["window"]
 skills = ["team", "window", "window-feel", "window-judge", "window-widget"]
