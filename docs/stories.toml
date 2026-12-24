@@ -298,6 +298,7 @@ lines = [
   { says = "A stop of work that runs holds also when the link was cut before it arrived.", at = "crates/furb-session" },
   { says = "A script that asks furb again after a cut gets the answer of its first try, and the work is done once.", run = "breaks:reasked", at = "crates/furb" },
   { says = "A message that he stops before it reached the session never starts.", at = "window" },
+  { says = "When the files of the furb that runs go away under an open session, each kit goes on as it was, and one line says what is gone.", at = "crates/furb-session" },
 ]
 
 [[story]]
