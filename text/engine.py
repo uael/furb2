@@ -608,7 +608,7 @@ def _foreign(a, p):
 
 def _due():
   """Who is asked next. What a program of the room printed stands in the turn of another ask too, so it asks for a turn of the room only when no other ask is left. So do words that nobody answered while another ask worked."""
-  room = asks["room"]
+  if not (room := asks.get("room")): return None  # no agent is born yet
   quiet = not (room.called or room.now or room.owed)
   p = next((p for p in sorted(asks.values(), key=lambda p: (not p.called, quiet and p is room)) if p.state == "asks"), None)
   if p and _busy(p): return None

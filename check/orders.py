@@ -122,6 +122,7 @@ finally: awaits.pop(program.get())"""  # each of the programs that await one cal
 SHARES = [SHARED, SHARED.replace("await common\n", "await asyncio.gather(common, asyncio.sleep(0))\n"), SHARED.replace("try: awaits[program.get()] = 0; await common", "try:\n  awaits[program.get()] = 1\n  async with asyncio.timeout(1): await common")]
 PROGRAMS += [*SHARES * 2, *RING * 2, *[HELD, "globals().setdefault('box', asyncio.Queue()).put_nowait(1)"] * 3, *OWED, "a = bash('stopped'); stop(a.id)", "[stop(n) for n in [*running] if n != asyncio.current_task().id]", "stop('none')", *(f"await kit('{name}')" for name in LATER)]
 PLANTS = [
+  ("a text asks for the room before its agent is born", 'if not (room := asks.get("room")): return None', 'if not (room := asks["room"]): return None'),
   ("a hook gets words that it does not take", "got = f(*x[:None if rest in takes else sum(k < rest for k in takes)])", "got = f(*x)"),
   ("a failed command tells twice what its show told", "if out and getattr(out, \"told\", 0)", "if False"),
   ("a kit that comes first holds a person", "if not self.called and not self.first and", "if not self.first and"),
@@ -842,6 +843,12 @@ def spins(texts, Walk):
   if "all done" not in said(w): return "a program that says something each time is stopped"
   w = Walk(texts, []); w.kits["lent"] = ["lent", "def _again(): loop().call_later(0.001, _again)\n_again()", {}]; w.step("kit", *w.kits["lent"])
   if ticks(w, 200) > 33 or "_again woke itself 30 times" not in said(w): return "what a kit calls again and again goes on for ever"
+
+@own("a text that comes before its agent is born")
+def unborn(texts, Walk):
+  """A new text of furb is first tried in a box in which no agent was ever born. One that asked for the room there was refused in each session, and each went on with the text before it."""
+  w = Walk(texts, []); w.kernel.step(json.dumps([0.0, 1, ["begin", texts["engine"], []]]))
+  if sys.modules["furb"].asks: return "somebody is asked before anybody is born"
 
 @own("a report that is printed and never answered")
 def printed(texts, Walk):
