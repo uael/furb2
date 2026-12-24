@@ -24,7 +24,8 @@ trash = "5.4"
 nucleo-matcher = { version = "0.3.1", default-features = false, features = ["unicode-normalization", "unicode-casefold"] }
 puns = "0.3.0-beta.4"
 serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["raw_value"] }
+# Without `float_roundtrip` one in eight moments of the clock of Linux comes back from a file as another number.
+serde_json = { version = "1", features = ["raw_value", "float_roundtrip"] }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 libc = "0.2"
 memmap2 = "0.9"
