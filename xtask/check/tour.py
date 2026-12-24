@@ -47,11 +47,15 @@ PARTS = {}
 
 def part(f): PARTS[f.__name__] = f; return f
 
+class Seen(Exception):
+  """The fault that a control planted is told, so nothing more has to be played."""
+
 class Tourist(flows.Walker):
   """A person who tries all. He keeps the steps since he last stood at an empty input."""
   def __init__(self, w, room, out):
     super().__init__(w, ("ended", "failed", "cut", "back", "dead"))
     self.room, self.out, self.steps, self.faults, self.images, self.looks, self.few = room, out, [], [], [], {}, ()  # few: the commands that a control plays
+    self.seeks = None  # the law and the words of the fault that a control planted
   def does(self, *steps):
     for step in steps:
       self.steps.append(step); had = self.skips
@@ -66,6 +70,7 @@ class Tourist(flows.Walker):
     self.paint().saved(self.drawn(), str(image))
     self.faults.append({"law": law, "why": why, "steps": self.steps[-6:], "size": "x".join(map(str, self.w.size)), "image": str(image)})
     print(f"FAULT {law}: {why}   {image.name}", flush=True)
+    if self.seeks and law == self.seeks[0] and self.seeks[1] in why: raise Seen
     return False
   def keeps(self, name):
     """An image for who judges what no law sees."""
@@ -150,7 +155,9 @@ def kind_of(he, name, about):
 def signs(he):
   """@ shows files too, each path has its list, and one look tells the kinds apart. $ finds a skill, and tab puts it in."""
   def seen(so):
-    he.does(f"keys={so}"); first = he.offers()[0]
+    he.does(f"keys={so}"); got = he.offers()
+    if not any(got): got = he.offers(5); he.law(not any(got), "waits", f"what {so[0]} offers comes later than {SOON} s after a word, and until then nothing says that it is looked for")
+    first = got[0]
     end = time.monotonic() + ((1.5 if he.few else 4) if so == "@" else 0.3)  # files can come after the names of agents
     he.w.rest(0.3); items = he.offers()[0]
     while so == "@" and time.monotonic() < end and not any(kind_of(he, i[0], i[1]) in ("a file", "a folder") for i in items): he.w.rest(0.2); items = he.offers()[0]
@@ -298,6 +305,7 @@ await bash("git init -q; git add -A")
 say("They are " + "here.")"""
 PLANTS = {  # law: the part that sees it, words of what it says, and the window.py of a kit that brings the fault
   "hidden": ("signs", "@ shows no file", '@complete("@")\ndef _(so): return [[f"kid{n}", "an agent, opus"] for n in range(9)]\n'),
+  "waits": ("signs", "nothing says that it is looked for", 'at = {}\n@complete("@")\ndef _(so): again(0.1); return [["src/late.py", ""]] if me.now - at.setdefault("n", me.now) > 2.5 else []\n'),
   "empty": ("commands", "/ lists 0", '@complete("/")\ndef _(so): return []\n'),
   "failed": ("python", "failed", flows.PLANTS["failed"].replace("amber", "x")),
   "bare": ("commands", "/zebra name", '@command\ndef zebra(name):\n  """Paint the zebra."""\n'),
@@ -310,8 +318,9 @@ def planted(law, part=""):
   w = eye.staged((WORDS, False), (68, 55), plant, outside=False)
   try:
     he = Tourist(w, w.room, pathlib.Path(tempfile.mkdtemp(prefix=".tour-", dir="/tmp")))
-    he.does("keys=go<enter>", "until=They are here"); he.steps, he.few = [], ("/zebra", "/help", "/model", "/stop")
-    with contextlib.redirect_stdout(told := io.StringIO()): faults = goes(he, [part])
+    he.does("keys=go<enter>", "until=They are here"); he.steps, he.few, he.seeks = [], ("/zebra", "/help", "/model", "/stop"), law and (law, PLANTS[law][1])
+    with contextlib.redirect_stdout(told := io.StringIO()), contextlib.suppress(Seen): goes(he, [part])
+    faults = he.faults
     if os.environ.get("TOUR_TIMES"): print(law or f"good {part}", re.findall(r"faults, (\d+ s)", told.getvalue()), flush=True)
     shutil.rmtree(he.out); return [(f["law"], f["why"]) for f in faults]
   finally: w.over()
