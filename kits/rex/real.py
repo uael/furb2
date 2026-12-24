@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """real.py [FOLDER]: the whole way on the real Rex, by who changes this kit: ctrl+o opens an agent beside a real window, a word typed there reaches it, and the setting opens the next pane
-with no focus. The session of Rex and the home of furb are its own, a script stands in for the model, and three.png in FOLDER shows the tab at full size.
+with no focus. A new name of the session is that of its pane and the other way round, an agent brings a session back and opens a report at its hour, and the pane closes once another
+session has the work. The session of Rex and the home of furb are its own, a script stands in for the model, and three.png in FOLDER shows the tab at full size.
 
   uv run -q --no-project kits/rex/real.py $TMPDIR"""
 # /// script
@@ -13,7 +14,9 @@ import window
 def rex(*words, ok=True): return subprocess.run(["rex", *words], check=ok, capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout
 base = window.stage("furb-real"); out = pathlib.Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
 with open(base / "home/furb.toml", "a") as f: f.write("kits.rex.on = true\n")
-env = {"FURB_HOME": base / "home", "FURB_ROOT": ROOT}
+(base / "own").mkdir(); (base / "own/furb").symlink_to(ROOT / "target/ready/furb")
+env = {"FURB_HOME": base / "home", "FURB_ROOT": ROOT, "PATH": f"{base / 'own'}:{os.environ['PATH']}"}
+def furb(*words, at="room"): return subprocess.run([ROOT / "target/ready/furb", *words], cwd=base / at, env={**os.environ, **{k: str(v) for k, v in env.items()}}, check=True, capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout
 made = json.loads(rex("new", "furb-try", "-c", str(base / "room"), *(f"--env={k}={v}" for k, v in env.items()), "--json", "--", str(ROOT / "target/ready/furb")))
 sid, me = made["session_id"], made["initial_windows"][0]["block_ids"][0]
 print("session", sid, me, flush=True)
@@ -43,9 +46,14 @@ def comes(many):
     if time.monotonic() > end: raise AssertionError(f"{len(set(blocks()))} panes stand, and not {many}:\n{text(me)}")
     time.sleep(.1)
   return list(dict.fromkeys(blocks()))
+def until_(holds, what, most=40):
+  end = time.monotonic() + most
+  while not holds():
+    if time.monotonic() > end: raise AssertionError(f"{what}:\n{text(me)}\n{labels()}")
+    time.sleep(.2)
+def labels(): return {b["block_id"]: b["label"] for w in json.loads(rex("window", "list", "-s", sid, "--json"))["windows"] for l in w["layers"] for b in l["blocks"]}
 def log(agent, kind):
-  [path] = (base / "home/sessions").glob(f"*/{agent}/log")
-  return [json.loads(said) for said, in sqlite3.connect(f"file:{path}?mode=ro", uri=True).execute("select said from entry where kind = ?", (kind,))]
+  return [json.loads(said) for path in (base / "home/sessions").glob(f"*/{agent}/log") for said, in sqlite3.connect(f"file:{path}?mode=ro", uri=True).execute("select said from entry where kind = ?", (kind,))]
 def picture(name):
   import pyte, paint
   from PIL import Image
@@ -60,7 +68,7 @@ def picture(name):
 try:
   until(me, "to main +script"); print("size", len(text(me).split("\n")), max(map(len, text(me).split("\n"))), flush=True)
   size(me, (212, 56)); time.sleep(1.5)
-  send(me, "/start_agent writer", "enter"); until(me, "writer"); time.sleep(1.5)
+  send(me, "/start_agent writer", "enter"); until(me, "⌃O in a pane")
   send(me, "", "ctrl+o"); until(me, "Open an agent in"); send(me, "", "enter")
   two = comes(2); pane = next(b for b in two if b != me)
   until(pane, "Message writer"); assert focus() == pane, "the key did not take the focus along"
@@ -71,7 +79,7 @@ try:
   assert len(tabs()["windows"]) == 1, "the pane stands in a tab, and not beside"
   fit(); rex("focus", "-s", sid, me); send(me, "a draft of mine")
   with open(base / "home/furb.toml", "a") as f: f.write('kits.rex.agents = ["writer", "helper"]\n')
-  subprocess.run([ROOT / "target/ready/furb", "say", "/start_agent helper"], cwd=base / "room", env={**os.environ, **{k: str(v) for k, v in env.items()}}, check=True, capture_output=True)
+  furb("say", "/start_agent helper")
   three = comes(3); third = next(b for b in three if b not in two); until(third, "Message helper")
   assert focus() == me and "a draft of mine" in text(me), "the setting took the focus or the draft"
   print("the setting opened helper alone, and the focus and the draft stayed", flush=True)
@@ -80,6 +88,31 @@ try:
   assert len(set(blocks())) == 2, "a pane that he closed came back"
   send(me, "", "ctrl+u"); print("closed, and it stays closed", flush=True)
   send(me, "/beside helper", "enter"); comes(3); print("asked again, it is there", flush=True)
+
+  (base / "shop").mkdir(); furb("say", "hello", at="shop")
+  row = lambda folder: next(one for one in json.loads(furb("sessions", "--json"))["sessions"] if folder in json.dumps(one))
+  furb("sessions", "rename", row("/shop")["id"], "shop"); furb("sessions", "rename", row("/room")["id"], "red door")
+  until_(lambda: labels()[me] == "red door", "the pane has not the name of the session")
+  rex("block", "rename", "-s", sid, me, "blue door"); until_(lambda: row("/room")["name"] == "blue door", "the session has not the name of the pane")
+  print("one name, both ways", flush=True)
+
+  (base / "home/kits/script/words").write_text("""if asking.get().id != "room": answer("I have it")
+elif "report" not in globals():
+  async def report(): await pane("echo it is all well", label="report")
+  await bring_back("red door"); await schedule(report, after="9s")
+  say("The hour " + "is set.")
+else: await hand_on("shop", "The door is half painted.")""")
+  with open(base / "home/furb.toml", "a") as f: f.write("kits.schedule.on = true\n")
+  rex("focus", "-s", sid, me); send(me, "go", "enter"); until(me, "The hour is set"); send(me, "a draft of mine"); comes(4); fit(); five = comes(5)  # as the app does, before the next one asks how wide this window is
+  back, report = (next(b for b in five if b not in three and labels()[b] == name) for name in ("blue door", "report"))
+  until(back, "to main"); until(report, "it is all well"); time.sleep(1)
+  assert focus() == me and "a draft of mine" in text(me), "what an agent opened took the focus or the draft"
+  assert len(tabs()["windows"]) == 2 and report not in rects(next(l["layout"] for w in tabs()["windows"] for l in w["layers"] if me in json.dumps(l))), "a window with no room to read was cut again"
+  picture("five"); print("a session came back by its older name and a report at its hour, and the focus and the draft stayed", flush=True)
+  send(me, "", "ctrl+u"); rex("block", "close", "-s", back, back); send(me, "go on there", "enter")
+  until_(lambda: me not in blocks(), "the pane stays though the other session has the work")
+  assert "half painted" in json.dumps(log("main", "ask")), "the other session did not get the work"
+  print("the other session has the work, and the pane closed", flush=True)
 finally:
   rex("session", "kill", sid, ok=False)
   subprocess.run(["pkill", "-KILL", "-f", f"serve {str(base)[:1]}[{str(base)[1:2]}]{str(base)[2:]}"], capture_output=True)

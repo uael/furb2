@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
 """panes: shows an agent in a pane of Rex beside the window that started this, and knows which panes stand. It runs where the person sits.
 
+It also keeps one name for this pane and its session: a new one for either of them is that of both.
+
 It reads lines of JSON. {"open": agent} is his own wish: the pane of that agent gets the focus, or a new one opens and takes it. {"auto": [agent, ...]}
-are the agents that the setting names and that live: each gets one pane, with no focus. {"shows": agent} comes from a window that is such a pane itself. With each
-come `session`, `words` that open each agent, `cells` of the window and its `folder`. It writes {"opened": agent}, {"there": agent}, {"shut": agent}, {"fault": why} and whether it is busy.
+are the agents that the setting names and that live: each gets one pane, with no focus. {"shows": agent} comes from a window that is such a pane itself.
+{"named": true} begins the watch of the names, and {"leave": to} closes this pane, since another session has the work. With each
+come `session`, `words` that open each agent, `cells` of the window and its `folder`. It writes {"opened": agent}, {"there": agent}, {"shut": agent}, {"fault": why}, {"unnamed": why}, {"stays": why} and whether it is busy.
 
 panes.json in the folder where furb starts it says for each session and agent which pane it has, beside which window that was opened, and whether the person closed
 it. All windows of this machine read it under one lock, so an agent has one pane. A session gives a name once, so an agent that begins anew has another one. A pane
 that is gone while the window beside it stands was closed by him, and one that went with that window was not."""
-import contextlib, fcntl, json, os, subprocess, sys, threading, time
+import contextlib, fcntl, json, os, re, select, subprocess, sys, threading, time
 
 WINDOW = os.environ.get("REX_BLOCK", "")
 WIDE = 110  # a window with fewer columns is not cut: the pane is a tab
 TALL = 18  # a pane of the column is halved only when each half keeps so many rows. The next one is a tab
+OWN = re.compile(r"shell|(Block|Window) [0-9a-f]{8}")  # what Rex calls a pane or a tab that nobody named
+LONGEST = 80  # the signs that furb takes for the name of a session
 out, waits = threading.Lock(), {}
 
 
@@ -162,9 +167,117 @@ def watch(session, agent, pane):
       emit(shut=agent)
 
 
+def labels():
+  """The session of Rex that has this pane, the pane as Rex lists it, and its tab when it stands there alone."""
+  now = json.loads(rex("window", "list", "-s", WINDOW, "--json").stdout)
+  for tab in now["windows"]:
+    blocks = [block for layer in tab["layers"] for block in layer["blocks"]]
+    for block in blocks:
+      if block["block_id"] == WINDOW:
+        return now["session_id"], block, tab if len(blocks) == 1 else None
+  raise Fault("Rex lists no pane %s" % WINDOW)
+
+
+def label(session):
+  return os.path.join(os.environ.get("FURB_HOME") or os.path.expanduser("~/.furb"), "sessions", session, "label.json")
+
+
+def given(session):
+  """The name that somebody gave the session, or nothing. furb writes the file whole."""
+  try:
+    with open(label(session)) as file:
+      return json.load(file)["name"]
+  except (OSError, ValueError, KeyError):
+    return ""
+
+
+def furb(program, *words):
+  got = subprocess.run([*program, "sessions", *words], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+  if got.returncode:
+    raise Fault(got.stderr.decode(errors="replace").strip().split("\n")[0])
+  return json.loads(got.stdout)
+
+
+def agree(session, program):
+  """Give this pane, its tab when it is alone there, and the session one name, and tell which session of Rex they are in. What changed since they last
+  had one name wins, and the name of the session when both did. A tab that he named for more than this pane keeps its own."""
+  with book("names") as names:
+    at, block, tab = labels()
+    known, name = names.pop(WINDOW, {}), given(session)
+    first, last, was = known.get("session") != session, known.get("name", ""), known.get("tab")
+    # Where another session ran in this pane, the name of that one is no word on this one.
+    his = lambda label, before: label != before and not OWN.fullmatch(label)
+    news = [" ".join(block["label"].split())[:LONGEST].strip()] if his(block["label"], last) else []
+    if tab and (not known or was is not None) and his(tab["label"], was):
+      news.append(" ".join(tab["label"].split())[:LONGEST].strip())
+    if name and (first or name != last) or not news:
+      name = name or ("" if first else last)
+    else:
+      name = news[0]
+      try:
+        # A pane can open with the first words that somebody said there, and those are no name that he gave.
+        if not first or name not in [one["name"] for one in furb(program, "--json")["sessions"] if one["id"] == session]:
+          furb(program, "rename", "--json", session, name)
+      except Fault as why:
+        emit(unnamed=str(why))
+    if block["label"] != name and (name or block["label"] == last):
+      rex("block", "rename", "-s", WINDOW, WINDOW, name or "shell")
+    if tab and tab["label"] != name and (tab["label"] in (last, *news) or name and OWN.fullmatch(tab["label"])):
+      rex("window", "rename", "-s", WINDOW, tab["window_id"], name)
+      tab["label"] = name
+    names[WINDOW] = {"session": session, "name": name, "tab": tab and tab["label"]}
+    for old in [*names][:-200]:
+      del names[old]
+  return at
+
+
+def names(session, program):
+  """Look at the names again whenever Rex or furb changed one."""
+  listens, at, seen = None, None, None
+  while True:
+    try:
+      now = agree(session, program)
+    except (Fault, ValueError, LookupError):
+      now = None  # Rex does not answer, or the pane is gone
+    if listens and (now != at or listens.poll() is not None):
+      listens.kill()
+      listens.wait()
+      listens = None
+    if now and not listens:
+      at, listens = now, subprocess.Popen(["rex", "events", "-s", now, "--json"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    waits["names"] = listens
+    moved = False
+    while not moved:
+      if not listens:
+        time.sleep(5)
+      elif select.select([listens.stdout], [], [], 1)[0]:
+        said = os.read(listens.stdout.fileno(), 1 << 16)
+        moved = b"_changed" in said or not said
+      new = os.path.getmtime(label(session)) if os.path.exists(label(session)) else 0
+      moved, seen = moved or not listens or new != seen, new
+
+
+def leave():
+  if not WINDOW:
+    raise Fault("this window is in no pane of Rex, so nothing closes")
+  rex("block", "close", "-s", WINDOW, WINDOW, ok=(0, 3))
+
+
 def main():
   for line in sys.stdin:
     asked = json.loads(line)
+    if "named" in asked:
+      way = next(iter(asked["words"].values()))
+      if WINDOW and way[-4] == "--in" and "names" not in waits:  # the files of a session on another machine stand there
+        waits["names"] = None
+        threading.Thread(target=names, args=(way[-3], way[:-4]), daemon=True).start()
+      continue
+    if "leave" in asked:
+      try:
+        leave()
+      except Fault as why:
+        emit(stays=str(why))
+      continue
     emit(busy=True)  # a newer furb takes over only once the pane that opened is known
     try:
       with book(asked["session"]) as known:

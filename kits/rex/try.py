@@ -9,7 +9,7 @@ keeps tabs with panes as Rex does. Each case has a planted fault.
 # when = "change"
 # reads = ["kits/rex"]
 # ///
-import asyncio, concurrent.futures, json, os, re, signal, subprocess, sys, tempfile, time, types
+import asyncio, concurrent.futures, fcntl, json, os, pty, re, signal, struct, subprocess, sys, tempfile, termios, threading, time, types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FAKE = '''#!%s
@@ -19,6 +19,8 @@ with open(os.environ['ASKED'], 'a') as file:
   file.write(json.dumps([words, '' if words[0] != 'send' else sys.stdin.read()]) + chr(10))
 if words[:2] == ['block', 'inspect']:
   sys.exit(words[2] != 'block:me')
+if words[:2] == ['block', 'call']:
+  print(json.dumps({'last_exit': None, 'child': {'pid': int(os.environ['PID'])}}) if 'PID' in os.environ else sys.exit('it says nothing'))
 if words[0] in ('split', 'run'):
   print('block:new')
 if words[0] == 'wait':
@@ -27,7 +29,7 @@ if words[0] == 'wait':
     sys.exit(7)
   sys.exit('no block has this name')
 ''' % sys.executable
-RUNS = ['-c', os.path.realpath(HERE), '--focus=false', '--keep-open', '--', 'sh', '-c', "echo 'a  b'"]
+RUNS = ['-c', os.path.realpath(HERE), '--focus=false', '--env=FURB_HOME=/a home', '--keep-open', '--', 'sh', '-c', 'PATH="$PATH${1:+:$1}"; echo \'a  b\'', 'sh']
 
 
 class Refused(Exception):
@@ -58,15 +60,35 @@ def kit(source):
 
 async def beside(rex):
   os.environ['REX_BLOCK'] = 'block:me'
-  return (await rex.pane("echo 'a  b'")).id, [['split', '-b', 'block:me', '--split=right', *RUNS]]
+  return (await rex.pane("echo 'a  b'")).id, [['split', '-b', 'block:me', '--split=right', *RUNS, os.environ['FURB_AT']]]
+
+async def named(rex):
+  os.environ['REX_BLOCK'] = 'block:me'
+  await rex.pane('less it', label="the day's report")
+  return 'block:new', [['split', '-b', 'block:me', '--split=right', *RUNS[:4], "--label=the day's report", *RUNS[4:-2], RUNS[-2].replace("echo 'a  b'", 'less it'), 'sh', os.environ['FURB_AT']]]
+
+async def narrow(rex):
+  """A window that would be too narrow to read is not cut, and one with room is."""
+  os.environ['REX_BLOCK'] = 'block:me'
+  for wide in 212, 106:
+    ours, its = pty.openpty()
+    fcntl.ioctl(its, termios.TIOCSWINSZ, struct.pack('HHHH', 50, wide, 0, 0))
+    runs = subprocess.Popen(['sleep', '60'], stdin=its, start_new_session=True, preexec_fn=lambda: fcntl.ioctl(0, termios.TIOCSCTTY, 0))
+    os.environ['PID'] = str(runs.pid)
+    try:
+      await rex.pane("echo 'a  b'")
+    finally:
+      runs.kill(), runs.wait(), os.close(ours), os.close(its)
+      del os.environ['PID']
+  return 'block:new', [['split', '-b', 'block:me', '--split=right', *RUNS, os.environ['FURB_AT']], ['run', *RUNS, os.environ['FURB_AT']]]
 
 async def alone(rex):
   os.environ['REX_BLOCK'] = 'block:gone'
-  return (await rex.pane("echo 'a  b'")).id, [['run', *RUNS]]
+  return (await rex.pane("echo 'a  b'")).id, [['run', *RUNS, os.environ['FURB_AT']]]
 
 async def tab(rex):
   os.environ.update(REX_BLOCK='block:me', SHELL='/bin/zsh')
-  return (await rex.pane(side='tab')).id, [['run', *RUNS[:3], '--', '/bin/zsh', '-l']]
+  return (await rex.pane(side='tab')).id, [['run', *RUNS[:4], '--', '/bin/zsh', '-l']]
 
 async def typed(rex):
   await rex.Pane('my logs').type("it's $HOME")
@@ -82,7 +104,7 @@ async def lost(rex):
     return str(why), [['wait', '--json', '-s', 'block:old', 'block:old']]
 
 CASES = {  # what each gives, and a fault as (old, new)
-  beside: ('block:new', ('exec rex split', 'rex split')), alone: ('block:new', ('rex block inspect "$REX_BLOCK"', 'true')), tab: ('block:new', ('side != "tab"', 'True')),
+  beside: ('block:new', ('exec rex split', 'rex split')), alone: ('block:new', ('rex block inspect "$REX_BLOCK"', 'true')), tab: ('block:new', ('side != "tab"', 'True')), named: ('block:new', ('* bool(label)', '* 0')), narrow: ('block:new', ('-ge 110', '-ge 10')),
   typed: ("it's $HOME", ('enter" * enter, text', 'enter" * enter, ""')), ended: (7, ('a.made = lambda got: _code(got[1])', 'pass')), lost: ('no block has this name', ('if not found: raise Refused(said.strip())', 'if not found: return 1'))}
 
 
@@ -96,7 +118,7 @@ def wrong(case, source, place):
     return repr(why)
   with open(asked) as file:
     said = [json.loads(line) for line in file]
-  calls = [words for words, _ in said if words[:2] != ['block', 'inspect']]
+  calls = [words for words, _ in said if words[:2] not in (['block', 'inspect'], ['block', 'call'])]
   given = ''.join(text for _, text in said)
   if got != CASES[case][0] or calls != want or case is typed and given != got:
     return 'it gives %r and asks %r, given %r' % (got, calls, given)
@@ -183,6 +205,8 @@ def make(now):
     next(tab for tab in now['tabs'] if after('-b') in tab).append(new)
   else:
     now['tabs'].append([new])
+  if flag('label'):
+    now.setdefault('labels', {})[new] = flag('label')
   if flag('focus') != 'false':
     now['focus'] = new
   now['made'].append([new, flag('split') if beside else 'tab', words[words.index('--') + 1:]])
@@ -192,12 +216,25 @@ def close(now):
     if words[-1] in tab:
       tab.remove(words[-1])
   now['tabs'] = [tab for tab in now['tabs'] if tab]
+def named(now):
+  now.setdefault('labels', {})[words[-2]] = words[-1]
+def listed():
+  now = world()
+  label = lambda id, own: now.get('labels', {}).get(id) or own
+  return {'session_id': 'session:1', 'windows': [{'window_id': 'window:' + tab[0], 'label': label('window:' + tab[0], 'Window 0123abcd'), 'layers': [{'blocks': [{'block_id': block, 'label': label(block, 'shell')} for block in tab]}]} for tab in now['tabs']]}
 kind = ' '.join(word for word in words[:2] if word[:1] != '-' and ':' not in word)
 if kind == 'block inspect': stands(words[-1])
 elif kind == 'block call': print(json.dumps({'last_exit': {'exit_code': 1} if after('-b') in world()['dead'] else None}))
 elif kind == 'block close': stands(words[-1]); world(close)
 elif kind == 'session inspect': print(json.dumps({'windows': [{'layers': [{'layout': layout(tab)}]} for tab in world()['tabs']]}))
-elif kind in ('split', 'window new'): stands(after('-s')); print(json.dumps({'block_ids': [world(make)]}))
+elif kind in ('split', 'window new'): stands(after('-s' if '-s' in words else '-b')); new = world(make); print(json.dumps({'block_ids': [new]}) if '--json' in words else new)
+elif kind == 'window list': stands(after('-s')); print(json.dumps(listed()))
+elif kind in ('block rename', 'window rename'): stands(after('-s')); world(named)
+elif kind == 'events':
+  was = listed()
+  while True:
+    time.sleep(.02)
+    if was != (was := listed()): print(json.dumps({'type': 'session_event', 'payload': {'event': {'type': 'session_view_changed'}}}), flush=True)
 elif kind == 'focus': stands(words[-1]); world(lambda now: now.update(focus=words[-1]))
 elif kind == 'wait':
   while any(words[-1] in tab for tab in world()['tabs']):
@@ -206,10 +243,24 @@ else: sys.exit('this stand-in knows no rex ' + ' '.join(words))
 ''' % sys.executable
 
 
+FURB = '''#!%s
+import json, os, sys
+home, words = os.environ['FURB_HOME'] + '/sessions/', sys.argv[1:]
+rows = {id: json.load(open(home + id + '/label.json')) if os.path.exists(home + id + '/label.json') else {'name': 'the first words', 'named': 'words'} for id in os.listdir(home)}
+if words == ['sessions', '--json']: print(json.dumps({'sessions': [{'id': id, **row} for id, row in rows.items()], 'wrong': []}))
+elif words[:3] == ['sessions', 'rename', '--json']:
+  if os.path.exists(home + 'no'): sys.exit('furb: it takes no name')
+  with open(home + 'new', 'w') as file: json.dump({'name': words[4], 'named': 'person'}, file)
+  os.replace(home + 'new', home + words[3] + '/label.json'); print(json.dumps({'id': words[3], 'did': True}))
+else: sys.exit('this stand-in knows no furb ' + ' '.join(words))
+''' % sys.executable
+
+
 class Desk:
   """A Rex with one pane, block:me, in which the window of a person stands, and the folder where panes.py keeps what it knows."""
   def __init__(self, place, program, rex, faults=None):
     self.place, self.program, self.faults = place, program, faults
+    self.most = 3 if faults else 20  # a planted fault is seen by what never comes
     self.env = {'PATH': rex + ':' + os.environ['PATH'], 'WORLD': place}
     self.windows = []
     self.put({'tabs': [['block:me']], 'focus': 'block:me', 'dead': [], 'made': []})
@@ -221,6 +272,21 @@ class Desk:
     with open(self.place + '/new', 'w') as file:
       json.dump(now, file)
     os.replace(file.name, self.place + '/world')  # a rex that waits reads it at any moment
+  def label(self, **names):
+    """The person names panes and tabs in Rex: me is his pane, and tab the tab of it."""
+    now = self.now
+    now.setdefault('labels', {}).update({{'me': 'block:me', 'tab': 'window:block:me'}[key]: name for key, name in names.items()})
+    self.put(now)
+  def furb(self, *words): return json.loads(subprocess.run(['furb', 'sessions', *words], env=self.env, stdout=subprocess.PIPE, check=True).stdout)
+  def names(self, *want, session='home'):
+    """The names of his pane, of its tab and of the session, once they are these and stay so."""
+    until, stays = time.monotonic() + self.most, 0
+    while stays < 5:
+      labels = self.now.get('labels', {})
+      got = labels.get('block:me', 'shell'), labels.get('window:block:me', ''), next(row['name'] for row in self.furb('--json')['sessions'] if row['id'] == session)
+      stays = stays + 1 if got == want else 0
+      assert time.monotonic() < until, 'the pane, its tab and the session have the names %r, and not %r' % (got, want)
+      time.sleep(.05)
   def close(self, *blocks):
     """The person closes panes, all at one moment."""
     now = self.now
@@ -234,7 +300,7 @@ class Desk:
 class Beside:
   """panes.py beside one window."""
   def __init__(self, desk, block, cells):
-    self.cells = cells
+    self.cells, self.most = cells, desk.most
     self.runs = subprocess.Popen([sys.executable, '-B', desk.program], cwd=desk.place, env={**desk.env, **({'REX_BLOCK': block} if block else {})}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=desk.faults, start_new_session=True)
   def ask(self, **said):
     names = said.get('auto') or [said.get('open') or said.get('shows')]
@@ -242,9 +308,12 @@ class Beside:
     self.runs.stdin.flush()
   def hears(self, last={'busy': False}):
     """What it says up to such a line."""
-    said = []
+    said, late = [], threading.Timer(self.most, self.runs.kill)  # what never comes ends here
+    late.daemon = True
+    late.start()
     for line in self.runs.stdout:
       if json.loads(line) == last:
+        late.cancel()
         return [one for one in said if 'busy' not in one]
       said.append(json.loads(line))
     raise AssertionError('panes.py ended after %r' % said)
@@ -371,6 +440,74 @@ def outside(desk):
   one.say(auto=['ada'])
   same((len(desk.now['made']), desk.window().say(open='ada')), (1, [{'there': 'ada', 'here': False}]), 'after Rex came back')
 
+def one_name(desk):
+  """A new name of the pane, of its tab or of the session is that of all three."""
+  one = desk.window()
+  one.ask(open='ada', named=True)
+  desk.names('shell', '', 'the first words')
+  desk.furb('rename', '--json', 'home', 'red door')
+  desk.names('red door', 'red door', 'red door')
+  desk.label(me='  blue\tdoor ')
+  desk.names('blue door', 'blue door', 'blue door')
+  desk.label(tab='green')
+  desk.names('green', 'green', 'green')
+
+def shared_tab(desk):
+  """A tab that he named for several panes keeps its name, and gives it to no session, also once this pane is alone there."""
+  desk.put({**desk.now, 'tabs': [['block:me', 'block:x']], 'labels': {'window:block:me': 'work'}})
+  desk.window().ask(open='ada', named=True)
+  desk.names('shell', 'work', 'the first words')
+  desk.label(me='red')
+  desk.names('red', 'work', 'red')
+  desk.close('block:x')
+  desk.names('red', 'work', 'red')
+  desk.label(tab='blue')
+  desk.names('blue', 'blue', 'blue')
+
+def next_session(desk):
+  """The next session that opens in a pane does not get the name of the one before."""
+  desk.label(me='red')
+  one = desk.window()
+  one.ask(open='ada', named=True)
+  desk.names('red', 'red', 'red')
+  one.end()
+  desk.window().ask(open='ada', named=True, words={'ada': ['furb', '--in', 'other', '--agent', 'ada']})
+  desk.names('shell', '', 'the first words', session='other')
+
+def renamed_away(desk):
+  """A name that he gave in Rex while no window of the session was open is taken at the next one, and one that furb refuses is told once."""
+  desk.furb('rename', '--json', 'home', 'red')
+  one = desk.window()
+  one.ask(open='ada', named=True)
+  desk.names('red', 'red', 'red')
+  one.end()
+  desk.label(me='blue')
+  one = desk.window()
+  one.ask(open='ada', named=True)
+  desk.names('blue', 'blue', 'blue')
+  open(desk.place + '/sessions/no', 'w').close()
+  desk.label(me='green')
+  one.hears({'unnamed': 'furb: it takes no name'})
+
+def first_words(desk):
+  """A pane that opens with the first words that he said in the session is no name that he gave."""
+  desk.label(me='the first words')
+  desk.window().ask(open='ada', named=True)
+  desk.names('the first words', 'the first words', 'the first words')
+  same(os.path.exists(desk.place + '/sessions/home/label.json'), False, 'a name was given')
+
+def left(desk):
+  """The pane of a session that handed its work on closes, that one alone, and a window outside of Rex says why it stays."""
+  desk.put({**desk.now, 'tabs': [['block:me', 'block:x']]})
+  one = desk.window()
+  one.ask(open='ada', leave='other')
+  one.runs.stdin.close()
+  one.runs.wait()
+  same(desk.now['tabs'], [['block:x']], 'the tabs')
+  one = desk.window('')
+  one.ask(open='ada', leave='other')
+  one.hears({'stays': 'this window is in no pane of Rex, so nothing closes'})
+
 PANES = {  # each with a fault of panes.py as (old, new)
   pressed: ('  if runs(one.get("pane", "")):', '  if False:'),
   chosen: ('opens(known, agent, asked, False)', 'opens(known, agent, asked, True)'),
@@ -381,18 +518,25 @@ PANES = {  # each with a fault of panes.py as (old, new)
   together: ('fcntl.flock(lock, fcntl.LOCK_EX)', 'pass'),
   moved: ('one.update(pane="", shut=True)', 'pass'),
   failed: ('return got.returncode != 0 or not json.loads(got.stdout).get("last_exit")', 'return True'),
-  outside: ('ok=(0, 3)).returncode == 0', 'ok=(0, 1, 3)).returncode == 0')}
+  outside: ('ok=(0, 3)).returncode == 0', 'ok=(0, 1, 3)).returncode == 0'),
+  one_name: ('furb(program, "rename", "--json", session, name)', 'pass'),
+  shared_tab: ('if tab and (not known or was is not None) and', 'if tab and'),
+  next_session: ('his(block["label"], last)', 'his(block["label"], "")'),
+  renamed_away: ('emit(unnamed=str(why))', 'pass'),
+  first_words: ('if not first or name not in', 'if True or name not in'),
+  left: ('"close", "-s", WINDOW, WINDOW, ok', '"inspect", "-s", WINDOW, WINDOW, ok')}
 
 
 def breaks(case, source, faults=None):
   """What is wrong in a case of panes.py, or nothing. What a planted fault raises there is no fault of ours, so it goes nowhere."""
   with tempfile.TemporaryDirectory() as place:
-    for name, text in (('rex', WORLD), ('panes.py', source)):
+    for name, text in (('rex', WORLD), ('furb', FURB), ('panes.py', source)):
       with open(os.path.join(place, name), 'w') as file:
         file.write(text)
       os.chmod(file.name, 0o700)
-    os.mkdir(place + '/state')
+    for name in 'home', 'other': os.makedirs(place + '/state/sessions/' + name)
     desk = Desk(place + '/state', place + '/panes.py', place, faults)
+    desk.env['FURB_HOME'] = desk.place
     try:
       case(desk)
     except Exception as why:
@@ -413,7 +557,11 @@ def main():
     with open(os.path.join(place, 'rex'), 'w') as file:
       file.write(FAKE)
     os.chmod(file.name, 0o700)
-    os.environ['PATH'] = place + ':' + os.environ['PATH']
+    with open(os.path.join(place, 'furb'), 'w') as file:
+      file.write('#!/bin/sh')
+    os.chmod(file.name, 0o700)
+    os.environ.update(PATH=place + ':' + os.environ['PATH'], FURB_AT=place, FURB_HOME='/a home')
+    os.environ.pop('FURB_ROOT', None)
     failed = []
     for case, (_, (old, new)) in CASES.items():
       bad, seen = wrong(case, source, place), old in source and wrong(case, source.replace(old, new), place)

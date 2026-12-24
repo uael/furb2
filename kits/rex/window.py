@@ -15,6 +15,8 @@ def heard(line):
   """A line of panes.py, or None when it ended."""
   if line is None: its.panes = None
   elif not isinstance(line, dict): return
+  elif "unnamed" in line: notice(f"The session does not take the name of this pane: {line['unnamed']}", "bad", 30)
+  elif "stays" in line: notice(f"This pane stays open: {line['stays']}", "bad", 30)
   elif "fault" in line: notice(f"Rex could not open a pane: {line['fault']}. Click an agent in the list to see it here", "bad", 30)
   elif line.get("tab"): notice(f"{line['opened']} opened in its own tab, since a pane here would be too small", stay=12)
   elif line.get("here"): notice(f"you are already in the pane of {line['there']}")
@@ -32,6 +34,13 @@ async def beside(agent=""):
     if not others: return notice("main is the only agent here, and this window shows it. /beside main opens one more view of it", stay=12)
     agent = await choose("Open an agent in a pane", [*others, "main"])
   if agent or view.agent != "main": pane(agent or view.agent)
+
+@command
+def close_pane(goes_on_in=""):
+  """Close this pane of Rex. The session goes on, and so does all that runs in it."""
+  if state("draft").text: return notice(f"{'All work goes on in ' + goes_on_in + '. ' if goes_on_in else ''}Your draft stands here, so this pane stays open", stay=60)
+  if not its.panes: its.panes = Program("panes.py", heard)
+  its.panes.say(leave=goes_on_in)
 
 @key("ctrl+o")
 def _(): return beside()
@@ -66,6 +75,7 @@ def chosen():
 @on("linked")
 def _():
   if me.opened: tell([view.agent], shows=view.agent)
+  elif me.words: tell([view.agent], named=True)  # the pane of an agent has the name of that one
 @on("shows")
 def _(name):
   if me.opened: tell([name], shows=name)
