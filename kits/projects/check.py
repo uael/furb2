@@ -79,7 +79,8 @@ def holds_all(w):
   picks("(?<!you )let it go on"); w.until(row + r" +(now|\dm)")
   asks = subprocess.Popen([w.furb, "--in", id, "say", "/run await ask(bool, 'May I paint it red?', '@people')"], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # it waits for the end
   own_row = "(?m)" + row + " +asks you$"  # the line above the input says it too, for 30 s
-  try: w.until(own_row); w.resize(198, 17); w.until("find another"); w.until(own_row); w.shown("holds_all"); assert "Saw the wood" not in w.text(), "all have a place, so this shows nothing"
+  def cut(high): w.resize(198, high); w.rest(1); return "find another" in w.text()  # how many rows the side has beside the list differs by machine
+  try: w.until(own_row); assert any(cut(high) for high in range(17, 11, -1)), "no height cuts the list"; w.until("find another"); w.until(own_row); w.shown("holds_all"); assert "Saw the wood" not in w.text(), "all have a place, so this shows nothing"
   finally: furb("--in", id, "stop"); asks.wait()
   # each window that is open on a session tells of a new name there, and what he chose for that agent outlives the second word too
   (own := w.base / "chosen").mkdir(); new = {"act": "renamed", "id": "s/ash", "name": "s/oak"}
