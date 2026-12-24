@@ -6,11 +6,17 @@ COMMANDS = ["/discussions", "/discussions a.rs"]
 LINES = {"/discussions src/log.rs:12": {"at": "src/log.rs:12"}, "/discussions done=yes src/log.rs": {"done": True, "at": "src/log.rs"}}
 WORDS = {("discussions", "at"): ("a.rs", "a.rs")}
 PLANTS = [
+  ("several lines are one", 'return max(0, int(found[2]) - int(found[1])) if found else 0', "return 0"),
+  ("the end of one of a file ends those at its lines", "[one for one in stand if done and one[1] in (at, *wants)] or ", ""),
+  ("a folder is told as a line that changed", "not in texts or not n: return last, not n", "not in texts or not n: return last, path in texts"),
+  ("a word at a folder is lost", ' or ways and await _stands(ways, cut, not mine)', ""),
+  ("the first of several lines is another place", "  if not of and mine and n:", "  if False:"),
+  ("it is told each time how to answer", "and not any(_THERE in t[1] for t in history + inbox)", ""),
   ("a discussion stays at its number while its line moves", "(k - n)", "(0)"),
   ("a line that changed is told as if it held", "if same else (last, False)", "if same else (last, True)"),
   ("the answer of an agent at the line that it changed begins another discussion", "if not of and mine:", "if False:"),
   ("who comes later does not read what was said", "if new and not mine", "if False"),
-  ("the agent is asked before it read what was said there", " else (\".\", me.cwd)), not mine)", " else (\".\", me.cwd)))"),
+  ("the agent is asked before it read what was said there", "await _look(ways, not mine)", "await _look(ways)"),
   ("what another agent says is kept twice", "if who[:1] == \"@\" and about", "if about"),
   ("words about no place are kept as a discussion", "  if not of and not here and not path: return", "  if False: return"),
   ("a discussion that ended goes on", "held.pop(one[\"of\"], None)", "pass"),
@@ -29,7 +35,7 @@ def _ends(w, root="/w", but=""):
     for name in those:
       kind, _, words = w.open[name]
       if kind == "bash" and "cat >>" in words[0]: w.disk[FILE] = w.disk.get(FILE, "") + words[1]
-      w.give(name, w.good(kind, words) if kind == "files" else [0, root if words[0].startswith("pwd") else ""])
+      w.give(name, w.good(kind, words) if kind == "files" else [0, root if words[0].startswith("pwd") else next((p for p in getattr(w, "there", ()) if f" {p};" in words[0]), "")])
 def _does(w, code): w.give(_open(w, "reply")[-1], [code, 100]); _ends(w)
 def _says(w, text, about, who="@ada"): w.step("message", who, "", about, text); _ends(w)
 def _kept(w): return [json.loads(line) for line in w.disk.get(FILE, "").split("\n") if line]
@@ -82,9 +88,9 @@ def later(texts, Walk):
   """An agent that did not hear the beginning reads it with the next word there, and reads no more what it knows."""
   w = _begun(texts, Walk); w.disk[FILE] = json.dumps({"of": "x", "at": "a.rs:2", "line": "two();", "who": "@bob", "said": "it is slow", "time": 1, "agent": "other"}) + "\n{torn"
   _says(w, "see here", "a.rs:2")
-  if _read(w, "discussions") != ["What was said at a.rs:2 before:\n  @bob: it is slow"]: return f"it reads {_read(w, 'discussions')}"
+  if [t for t in _read(w, "discussions") if t[:12] != "Answer there"] != ["What was said at a.rs:2 before:\n  @bob: it is slow"]: return f"it reads {_read(w, 'discussions')}"
   w.disk[FILE] = w.disk[FILE].replace("{torn", ""); _does(w, "say('I look')"); _says(w, "and here", "a.rs:2")
-  if len(_read(w, "discussions")) != 1: return f"it reads again what it knows: {_read(w, 'discussions')}"
+  if len(_read(w, "discussions")) != 2: return f"it reads again what it knows: {_read(w, 'discussions')}"
 
 def others(texts, Walk):
   """What another agent says is kept by that one, words about no place are no discussion, and a call has its discussion."""
@@ -108,7 +114,21 @@ def elsewhere(texts, Walk):
   _does(w, "me.cwd = '/w/c'\nsay('so', about='b.rs:2')")
   if len({r["of"] for r in _kept(w)}) != 1 or len(_kept(w)) != 2: return f"one file has two discussions: {_kept(w)}"
 
-SCENES = {"a word at a line": stays, "an answer before the word is kept": early, "a line that moves": moves, "two equal lines": twins, "an answer at the old number": answers, "who comes later": later, "what is no discussion": others, "a discussion that ends": over, "a folder below": elsewhere}
+def spans(texts, Walk):
+  """Several lines are one place that moves with its first line, and the agent reads once how it answers there. A folder and an image have a discussion too, and the end of one of a file leaves those at its lines."""
+  w = _begun(texts, Walk); w.there = ["src", "door.png"]; _says(w, "why both?", "a.rs:2-9")
+  if "Answer there: say(text, about='a.rs:2-9')" not in "".join(_read(w, "discussions")): return f"how it answers there is told as {_read(w, 'discussions')}"
+  w.stands = {"a.rs": "// a\n" + CODE}; _does(w, "say('for the lock', about='a.rs:3')"); _says(w, "what is it?", "src/"); _says(w, "too dark", "door.png"); _says(w, "split it", "a.rs")
+  if len(_read(w, "discussions")) != 1: return f"it is told again: {_read(w, 'discussions')}"
+  if [(r["at"], r["line"]) for r in _kept(w)] != [("a.rs:2-4", "two();"), ("a.rs:3-5", "two();"), ("src", ""), ("door.png", ""), ("a.rs", "")] or len({r["of"] for r in _kept(w)}) != 4: return f"there is kept {_kept(w)}"
+  w.say(""); _does(w, "print(await discussions('a.rs:5'))"); told = _read(w, "from")[-1]
+  if not told.startswith("a.rs:3-5\n") or "split" in told: return f"at one of these lines it reads {told}"
+  w.say(""); _does(w, "print(await discussions('a.rs', done=True))"); told = _read(w, "from")[-1]
+  if told != "Ended: a.rs": return f"the end of what is said of a file is {told}"
+  w.say(""); _does(w, "print(await discussions('src'))"); told = _read(w, "from")[-1]
+  if "what is it?" not in told or "changed" in told: return f"of a folder it reads {told}"
+
+SCENES = {"several lines, a folder and an image": spans, "a word at a line": stays, "an answer before the word is kept": early, "a line that moves": moves, "two equal lines": twins, "an answer at the old number": answers, "who comes later": later, "what is no discussion": others, "a discussion that ends": over, "a folder below": elsewhere}
 
 def hangs(w):
   """A person speaks at a line, the agent answers there, and both stand at the line, also once it moved. His next word goes there too, and an end takes the discussion away."""
@@ -119,7 +139,17 @@ def hangs(w):
   w.until("(?s)Discussions +1.*log.rs:2.*twice\\(\\);.*why so\\?.*for the lock")
   (w.room / "log.rs").write_text("// a\n// b\n" + code); w.until("log.rs:4", 30)
   w.type("\r"); w.until("At log.rs:4"); w.type("and now?\r"); w.until("(?s)Discussions +1.*why so\\?.*and now\\?.*for the lock")
-  w.type("d"); w.until("No discussion is open"); w.type("\x1b"); w.until("about log.rs:4")
+  w.type("d"); w.until("No discussion is open"); w.type("\x1b"); w.until("to main +script"); w.until("log.rs:4 .*✓ settled")
 
-WINDOWS = {"discussions_hang": ("said = [t for t in history if t[0][:1] == '@' and ' about ' in t[0]]\nif said: say('for the ' + 'lock', about=said[-1][0].split(' about ')[1])", hangs)}
-WINDOW_PLANTS = {"discussions_hang": ('  return (f"{path}:{min(same, key=lambda k: abs(k - n))}", True) if same else (last, False)', "  return last, True")}
+def rows(w):
+  """All that was said at a line is one row in the talk, at the last comment. A click opens it, and once it is settled the row says so and unfolds in its place."""
+  (w.room / "log.rs").write_text("fn one() {\n  twice();\n  twice();\n}\n")
+  w.until("to main +script"); w.type("/discussions log.rs:2-3\r"); w.until("At log.rs:2-3"); w.type("why so?\r"); w.until("(?s)why so.*for the lock"); w.type("\x1b"); w.until("to main +script")
+  w.until("▸ log.rs:2-3 +main +for the lock +2 comments"); assert "why so" not in w.text(), w.text()
+  w.press(*w.find("log.rs:2-3")); w.until("(?s)Discussions +1.*why so"); w.type("d"); w.until("No discussion is open"); w.type("\x1b"); w.until("to main +script")
+  w.until("▸ log.rs:2-3 .*2 comments +✓ settled"); assert "Ended" not in w.text() and "why so" not in w.text(), w.text()
+  w.press(*w.find("log.rs:2-3")); w.until("(?s)▾ log.rs:2-3.*why so")
+
+_ANSWERS = "said = [t for t in history if t[0][:1] == '@' and ' about ' in t[0]]\nif said: say('for the ' + 'lock', about=said[-1][0].split(' about ')[1])"
+WINDOWS = {"discussions_row": (_ANSWERS, rows), "discussions_hang": (_ANSWERS, hangs)}
+WINDOW_PLANTS = {"discussions_hang": ('  return f"{path}:{now}" + f"-{now + more(last)}" * bool(more(last)), True', "  return last, True"), "discussions_row": ("  if i.key != group[-1].key: return None", "  if i.key != group[-1].key: return below")}

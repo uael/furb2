@@ -3,13 +3,14 @@
 # What follows is in no text that you read at your start. await read("furb://kits/discussions/agent.py", span()) shows it.
 COMMANDS = {"discussions": "See what is said at lines"}
 WORDS = {"discussions": {"at": "discussion"}}
-import json, os as _os
+import json, os as _os, shlex as _shlex
 from asyncio import Event as _Event
 _FILE = ".furb/discussions/discussions.jsonl"
+_THERE = "Answer there:"
 _turns = []  # the words that are on their way to the file, in the order in which they were said
 
 async def discussions(at="", done=False) -> str:
-  """What people and agents said at a place and nobody ended yet: at a line as "src/log.rs:12", a file, a folder or a call as "bash12", each where its line stands now. Answer there by say(text, about=the place). done=True ends the discussions at that place, once what they ask holds."""
+  """What people and agents said at a place and nobody ended yet: at a line as "src/log.rs:12", several lines as "src/log.rs:12-15", a file, a folder or a call as "bash12", each where its line stands now. Answer there by say(text, about=the place). done=True ends the discussions at that place, once what they ask holds."""
   if done and not at: raise Refused('say at which place it is done: await discussions("src/log.rs:12", done=True)')
   path, n = _split(at)
   held, _, cut = await _look(ways := _ways(path, (me.cwd, ".")) if at else [])
@@ -18,8 +19,8 @@ async def discussions(at="", done=False) -> str:
   wants = {cut(way) for way in ways}
   def fits(place):
     p, k = _split(place)
-    return not at or place in (at, f"{me.name} {at}") or n in (0, k) and any(way in (p, ".") or p.startswith(f"{way}/") for way in wants)
-  those = [one for one in stand if fits(one[1])]
+    return not at or place in (at, f"{me.name} {at}") or (not n or k <= n <= k + _more(place)) and any(way in (p, ".") or p.startswith(f"{way}/") for way in wants)
+  those = [one for one in stand if done and one[1] in (at, *wants)] or [one for one in stand if fits(one[1])]  # the end of what is said of a file leaves what is said at its lines
   if done:
     if not those: raise Refused(f"no discussion is open at {at}. Open: {', '.join(one[1] for one in stand) or 'none'}")
     await _add([{"of": of, "done": True, "who": me.name, "time": int(loop().time())} for of, *_ in those])
@@ -33,6 +34,13 @@ def _split(at):
   """A path with its line, or with 0 for all of it."""
   found = re.fullmatch(r"(.+?):(\d+)(?:[:-]\d+)?", at)
   return (found[1], int(found[2])) if found else (at, 0)
+
+def _more(at):
+  """How many lines a place has beside its first."""
+  found = re.fullmatch(r".+?:(\d+)-(\d+)", at)
+  return max(0, int(found[2]) - int(found[1])) if found else 0
+
+def _place(path, n, more): return f"{path}:{n}" + f"-{n + more}" * bool(more)
 
 def _ways(path, bases): return [*dict.fromkeys(_os.path.normpath(_os.path.join(base, path)) for base in bases)]
 
@@ -54,9 +62,14 @@ def _now(said, texts):
   last = said[-1]["at"]
   path, n = _split(last)
   if said[0].get("call"): return last, True
-  if path not in texts or not n: return last, path in texts
+  if path not in texts or not n: return last, not n  # a folder has no line that could change
   same = [k for k, row in enumerate(texts[path].split("\n"), 1) if row.strip()[:200] == said[0]["line"]]
-  return (f"{path}:{min(same, key=lambda k: abs(k - n))}", True) if same else (last, False)
+  return (_place(path, min(same, key=lambda k: abs(k - n)), _more(last)), True) if same else (last, False)
+
+async def _stands(ways, cut, first):
+  """The first of these paths that is a folder, an image or a file that went since the last commit: none of them has a text to look at."""
+  found = await call("bash", f'for p in {" ".join(map(_shlex.quote, ways))}; do if [ -e "$p" ] || git cat-file -e "HEAD:./$p" 2> /dev/null; then printf %s "$p"; break; fi; done  # for {_FILE}', "", 20, ".", before_reply=first)
+  return cut(found[1].strip()) if not found[0] else ""
 
 async def _add(rows):
   """Only ever added to, in one write, so two agents and a kill lose no row."""
@@ -81,18 +94,22 @@ async def _keep(who, about, text, before):
   path, n = _split(about)
   if not isinstance(here, Call): here = None
   if mine: await _after(before)  # what a person says looks at once, since the next reply waits for what was said there
-  held, texts, _ = await _look([] if here or "*" in about or "\n" in about else _ways(path, (me.cwd, ".") if mine else (".", me.cwd)), not mine)
+  ways = [] if here or "*" in about or "\n" in about else _ways(path, (me.cwd, ".") if mine else (".", me.cwd))
+  held, texts, cut = await _look(ways, not mine)
   if here: at, line = f"{me.name} {about}", next(iter(str(next(iter(here.what[1]), "")).strip().split("\n")))[:200]
   else:
-    path = next(iter(texts), "")
-    at = f"{path}:{n}" if path and n else path or about
-    line = next(iter(texts[path].split("\n")[n - 1:n]), "").strip()[:200] if path and n else ""
+    path = next(iter(texts), "") or ways and await _stands(ways, cut, not mine)
+    rows = texts.get(path, "").split("\n") if n else []
+    at = _place(path, n, min(_more(about), max(0, len(rows) - n))) if n <= len(rows) and rows else path or about
+    line = "".join(rows[n - 1:n]).strip()[:200]
   of = next((of for of, said in held.items() if _now(said, texts)[0] == at), "")
   if not of and mine: of = next((of for of, said in held.items() if said[-1]["at"] == at), "")  # it answers where it was asked, and its own change moved the line
+  if not of and mine and n: of = next((of for of, said in held.items() if _split(_now(said, texts)[0]) == (path, n)), "")  # it names the first line of several
   if not of and not here and not path: return  # it is about no file and no call
   said = held.get(of, [])
   new = [one for one in said if not any(one["said"] in t[1] for t in history + inbox)]
   if new and not mine and not getattr(me, "given", {}).get("bare"): to_inbox("discussions", "\n".join([f"What was said at {at} before:", *_told(new)]), 4000)
+  if not mine and not getattr(me, "given", {}).get("bare") and not any(_THERE in t[1] for t in history + inbox): to_inbox("discussions", f"{_THERE} say(text, about={about!r}). All of it stands at that place until it is settled")
   await _after(before)
   await _add([{"of": of or f"{at} {line}", "at": _now(said, texts)[0] if said else at, "line": said[0]["line"] if said else line, "who": who, "said": text, "time": int(loop().time()), "agent": me.name} | ({"call": about} if here else {})])
 

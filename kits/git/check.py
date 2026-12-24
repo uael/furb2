@@ -50,6 +50,7 @@ def looks(texts, Walk):
     w.command("/changes"); settle()
     shown = w.disk.get(".furb/git/changes.diff", "")
     if not shown.startswith("HEAD ") or "+fresh" not in shown: return f"the window reads {shown[:300]!r}"
+    if shown.split("\n")[1] != '[".", ""]': return f"the window reads that the paths begin at {shown.splitlines()[1]!r}"
     if "5 files differ" not in str(w.asks): return f"a person is told {w.asks}"
     if run("git status --porcelain") != before: return f"git held {before} and holds {run('git status --porcelain')}"
     reply("print('MADE', await commit('second', ['a.py']))")
@@ -185,7 +186,7 @@ def reads(w):
   w.type("/changes\r"); w.until("Changes  2 files|Changes  3 files"); w.until("− two"); w.until(r"\+ 2"); w.until("b.py")
   x, y = w.find(r"\+ 2"); w.press(x + 2, y); w.rest(0.2); w.type("\r"); w.until("About a.py:2"); w.type("say two\r"); w.until("say two"); w.until("1 comment")
   w.rest(0.8); w.kill(); w.daemon(); w.open()
-  w.until("say two"); w.until("sends 1 comment"); w.type("s"); w.until("sent 1 comment")
+  w.until("say two"); w.until("send 1 comment"); w.type("s"); w.until("sent 1 comment")
   w.rest(0.5)
   assert any("a.py:2\n> 2\nsay two" in one for one in w.said()), w.said()
 
@@ -197,7 +198,7 @@ def shows_threads(w):
   (w.room / ".furb/git/.gitignore").write_text("*\n")
   (w.room / ".furb/git/threads.jsonl").write_text("\n".join(json.dumps(one) for one in [{"id": "T1", "at": "a.py:2", "who": "ada", "said": "why **two**"}, {"id": "T2", "at": "far.py:9", "who": "bob", "said": "and here"}, {"id": "IC_1", "at": "the pull request:0", "who": "eve", "said": "to all of it", "yes": False}]))
   w.until("to main +script"); w.type("/changes\r"); w.until("why two"); w.until("far.py"); w.until("and here"); w.until("the pull request"); w.until("to all of it")
-  x, y = w.find(r"\+ 2"); w.press(x + 2, y); w.rest(0.2); w.type("\r"); w.until("About a.py:2"); w.type("so it is\r"); w.until("g to GitHub"); w.until("p pull request"); w.until("esc closes")
+  x, y = w.find(r"\+ 2"); w.press(x + 2, y); w.rest(0.2); w.type("\r"); w.until("About a.py:2"); w.type("so it is\r"); w.until("g to GitHub"); w.until("p pull request"); w.until("esc close")
   w.type("g"); w.until("GitHub did not take it"); w.until("so it is")
 
 def shows_branch(w):
@@ -249,14 +250,33 @@ def shows_checks(w):
   w.until("looked 1"); now(job("lint", 1, "FAILURE"), job("lint", 2, "FAILURE", 2), job("build", 3, "SUCCESS")); w.type("Go\r"); w.until(r"#128  ✗ lint \+1")
   w.until("looked 2"); now(job("lint", 1, "SUCCESS")); w.type("Go\r"); w.until("#128  ✓"); assert ink("✓") == ink("#128"), "what went well is loud"
 
+def talks(w):
+  """He asks at several lines, at one that went and at a folder, in a folder below the top of the repository. The agent answers right there, he settles one, and the page has one row for each, which leads there. More lines take one comment too."""
+  at = w.room / "src"; at.mkdir()
+  (at / "log.py").write_text("def one():\n  twice()\n  return 1\n")
+  assert (got := _shell(f"cd .. && git init -q . && git config user.email a@b && git config user.name a && git add {w.room.name}/src && git commit -qm first", "", w.room))[0] == 0, got
+  (at / "log.py").write_text("def one():\n  with lock():\n    once()\n    twice()\n  return 1\n")
+  w.until("to main +script"); w.type("Go\r"); w.until("it is ready")
+  w.type("/changes\r"); w.until(r"\+   with lock"); x, y = w.find(r"\+   with lock"); w.press(x + 4, y); w.until("enter comment")
+  w.type("JJ"); w.until("esc clear"); w.type("a"); w.until("Ask at src/log.py:2-4"); w.type("why twice?\r")
+  w.until(r"(?s)twice\(\)\s.*lines 2 to 4.*why twice\?.*for the lock.* return 1")
+  x, y = w.find(r"−   twice"); w.press(x + 4, y); w.until("ask here"); w.type("a"); w.until("Ask at src/log.py:2(?!-)"); w.type("is it gone?\r")
+  w.until(r"(?s)with lock\(\):.*− twice\(\).*is it gone\?.*for the lock.*once\(\)")
+  w.press(*w.find("/src/|src/(?=log)")); w.until("Ask at src(?!/)"); w.type("what is it for?\r"); w.until(r"(?s)▰ \S*src +all of the folder.*what is it for\?.*for the lock.*log.py")
+  x, y = w.find(r"\+     twice"); w.press(x + 6, y); w.until("d settle"); w.type("d"); w.until(r"\A(?![\s\S]*why twice)"); w.until("is it gone")
+  x, y = w.find(r"\+   with lock"); w.press(x + 4, y); w.until("d settle"); w.type("J"); w.until("esc clear"); w.type("\r"); w.until("About .*src/log.py:2-3"); w.type("one name\r"); w.until("send 1 comment")
+  w.type("\x1b"); w.until("to main +script")
+  w.until(r"(?s)src/log.py:2-4 .*for the lock.*2 comments  ✓ settled.*src/log.py:2 .*for the lock.*src  main"); assert "why twice" not in w.text() and "is it gone" not in w.text(), w.text()
+  w.press(*w.find("src/log.py:2 ")); w.until("(?s)Discussions +2.*is it gone")
+
 def shown_by_agent(w):
   """An agent opens the changes in the window: they say that nobody looked yet, and a key of the person looks. Nothing is sent for him, and nothing lands in his input."""
   assert _shell("git init -q . && git config user.email a@b && git config user.name a && printf 'one\\ntwo\\n' > a.py && git add a.py && git commit -qm first && printf 'one\\n2\\n' > a.py", "", w.room)[0] == 0
   w.until("to main +script"); w.type("Go\r"); w.until("Nobody looked at the changes here yet"); w.rest(0.5)
-  assert not any(one in w.text() for one in ("/changes HEAD", "refused", "looks at what changed")), w.text()
+  assert not any(one in w.text() for one in ("/changes HEAD", "refused", "Looking at what changed")), w.text()
   w.type("r"); w.until("− two"); w.until(r"\+ 2"); w.type("\x1b"); w.until(r"\A(?![\s\S]*− two)")
   w.type("Go\r"); w.until("− two"); w.rest(0.5)
   assert not any(one in w.text() for one in ("/changes HEAD", "refused")), w.text()
 
-WINDOWS = {"shows_checks": ("n = globals().get('n', 0) + 1\nawait bash('gh pr view > /dev/null')\nsay(f'looked {n}')", shows_checks), "shown_by_agent": ("say('/changes', about='/')\nsay('it is ' + 'open')", shown_by_agent), "shows_branch": ("me.cwd = [t[1] for t in history if t[0][:1] == '@' and t[1][:3] == 'go '][-1].split()[1]\nawait bash('echo x > new')\nawait bash('rm new')\nsay('in the ' + 'side')", shows_branch), "shows_threads": ("say('ready')", shows_threads), "reads_changes": ("say('ready')", reads)}
-WINDOW_PLANTS = {"shows_checks": ("*named, *checked(pull)", "*named"), "shown_by_agent": ('  if me.acting: ask_again(since or "HEAD")', '  if True: ask_again(since or "HEAD")'), "shows_branch": ('{"cwd": agents.get(state("view").agent, {}).get("folder") or "."}', '{"cwd": "."}')}
+WINDOWS = {"talks_at_lines": ("said = [t for t in history if t[0][:1] == '@' and ' about ' in t[0]]\nif said: say('for the ' + 'lock', about=said[-1][0].split(' about ')[1])\nelse: say('it is ' + 'ready')", talks), "shows_checks": ("n = globals().get('n', 0) + 1\nawait bash('gh pr view > /dev/null')\nsay(f'looked {n}')", shows_checks), "shown_by_agent": ("say('/changes', about='/')\nsay('it is ' + 'open')", shown_by_agent), "shows_branch": ("me.cwd = [t[1] for t in history if t[0][:1] == '@' and t[1][:3] == 'go '][-1].split()[1]\nawait bash('echo x > new')\nawait bash('rm new')\nsay('in the ' + 'side')", shows_branch), "shows_threads": ("say('ready')", shows_threads), "reads_changes": ("say('ready')", reads)}
+WINDOW_PLANTS = {"talks_at_lines": ("def there(path): return own.base + path.removeprefix(own.prefix)", "def there(path): return path"), "shows_checks": ("*named, *checked(pull)", "*named"), "shown_by_agent": ('  if me.acting: ask_again(since or "HEAD")', '  if True: ask_again(since or "HEAD")'), "shows_branch": ('{"cwd": agents.get(state("view").agent, {}).get("folder") or "."}', '{"cwd": "."}')}

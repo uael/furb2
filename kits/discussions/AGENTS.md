@@ -11,6 +11,14 @@ A word with `about` of a file, a line or a call is kept in `.furb/discussions/di
 | Who joins which | A person joins the one at the place as it is now. An agent also the one that had this number before | 84. One rule for both (60): the change of the agent itself moved the line, and its answer then began a second one |
 | Who keeps a word of an agent | The agent that spoke | 90. Each agent that heard it (0): it stands there twice |
 | What an agent reads | What was said at a place before, once, with the word that brings it there | 85. All that is open at each start (30): it is paid at each reply, and most of it is about other files |
-| How it ends | By `done=True`, or by `d` in the window. The rows stay in the file | 82. It ends with an answer (35): who asked has not said that it holds |
+| How it ends | It is settled by `done=True`, or by `d` in the window. The rows stay in the file | 82. It ends with an answer (35): who asked has not said that it holds |
+| Several lines | `a.py:12-15` moves with its first line and keeps its length. An agent that names the first line of it joins it | 84. The text of each line (50): one of them changes and all of it is lost |
+| A folder, an image, a file that went | The path alone names it, as long as it is there or in HEAD. Its end leaves the discussions at the lines below it | 85. Only what has text (30): an image is what he most wants to speak of |
+| How the agent knows where to answer | The first word of a person at a place brings one line with the call that answers there, once in a context | 86. Words in the text that each agent reads at its start (45): paid by all. Nothing (20): it answers in the talk, and the place stays silent |
+| In the talk | One row at its last comment: the place, who spoke, his words, how many comments. A click opens it. A settled one says so, unfolds where it stands, and the command that settled it shows no row | 87. Each comment as a message (40): ten remarks on a diff bury the talk. The row at the first comment (55): the answer comes where nobody looks. No row (15): he does not hear that he was answered |
+| While he waits | `main is working on it` with the light of all work, or `waiting for main`. It goes once that agent said anything, there or elsewhere | 80. Until it answers there (45): one that answered in the talk seems to work for ever |
 
 `_now` and `_split` of `agent.py` stand in `window.py` a second time, since the window runs in a sandbox of its own. `discussions_hang` in `check.py` plays both on one file that changed.
+
+In `window.py` the name `view` is the wrap of the room, so the agent of the page is `state("view").agent` there.
+A view that shows lines asks `show("discussions at")` for all that is open, as (path, last line or 0, place, who answers, line), and `show("discussions at", "a.py:15")` for what stands below that line. It gets `None` for a kit that is off.

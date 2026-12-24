@@ -15,5 +15,5 @@ steps = [
   "gone=/git:changes",
   "keys=<backspace><backspace><backspace><backspace><backspace><backspace><backspace>",
   "keys=:changes<enter>",
-  "until=esc closes|Nothing changed|no repository",
+  "until=esc close|Nothing changed|no repository",
 ]

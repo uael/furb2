@@ -9,7 +9,7 @@ _PATH = f"{_FOLDER}/changes.diff"  # as in window.py
 
 # An index of its own, so a new file is seen and nothing of git changes. It keeps the time of the real one: by that git knows which files it must
 # read, since a file that changed to the same size in the second of the last commit looks as before.
-_DIFF = """top=$(git rev-parse --git-dir) || exit; own=$(mktemp); trap 'rm -f "$own" "$own.lock"' EXIT
+_DIFF = """top=$(git rev-parse --git-dir) && git rev-parse --show-prefix || exit; own=$(mktemp); trap 'rm -f "$own" "$own.lock"' EXIT
 cp -p "$(git rev-parse --git-path index)" "$own" 2>/dev/null || rm -f "$own"
 export GIT_INDEX_FILE="$own"; set -- {}; git rev-parse -q --verify HEAD > /dev/null || set -- "$(git hash-object -t tree /dev/null)"  # nothing is committed yet
 git add -A -N . && git -c core.quotePath=off -c diff.noprefix=false -c diff.mnemonicPrefix=false diff --no-ext-diff --no-color "$1" -- ."""
@@ -49,7 +49,8 @@ async def _shown(path, text):
 async def changes(since="HEAD"):
   """Show people what the folder has that a commit has not, new files too. They open it with /changes, and what they write at its lines comes to you."""
   got = await bash(_DIFF.format(shlex.quote(since)))
-  await _shown(_PATH, f"{since} {loop().time():.3f}\n{got}")
+  prefix, _, got = str(got).partition("\n")  # the paths of a diff begin at the top of the repository, and a discussion has them from the folder of the session
+  await _shown(_PATH, f"{since} {loop().time():.3f}\n{json.dumps([me.cwd, prefix])}\n{got}")
   n = len(re.findall("(?m)^diff --git ", got))
   if not n: return f"Nothing differs from {since}"
   return f"{n} file{'s' * (n > 1)} differ{'s' * (n == 1)} from {since}" + ". People open them with /changes, and what they write at a line comes to you, so paste no diff" * (not asking.get().who)
@@ -77,11 +78,11 @@ async def threads(wait=False):
   return "\n".join("\n".join([" ".join(key), *said]) for key, said in found.items()) + others * any(not one["yes"] and one["said"][:1] != "🤖" for one in map(json.loads, got)) or "no thread is open"
 
 async def comment(at, text, done=False, person=False):
-  """Answer what threads() gave by its id, or begin a thread at a line that the pull request changes, such as a.py:12. done=True resolves it. person=True says that a person wrote it, and else it begins with 🤖."""
+  """Answer what threads() gave by its id, or begin a thread at a line that the pull request changes, such as a.py:12 or a.py:12-15. done=True resolves it. person=True says that a person wrote it, and else it begins with 🤖."""
   said = text if person else f"🤖 {text}"
-  if m := re.fullmatch(r"(.+):(\d+)( before)?", at.replace("%20", " ")):
+  if m := re.fullmatch(r"(.+):(?:(\d+)-)?(\d+)( before)?", at.replace("%20", " ")):
     if done: raise Refused("only a thread that stands can be resolved: give its id")
-    return (await bash(f"""gh api "repos/{{owner}}/{{repo}}/pulls/$(gh pr view --json number -q .number)/comments" -F body=@- -f commit_id="$(gh pr view --json headRefOid -q .headRefOid)" -f path={shlex.quote(m[1])} -F line={m[2]} -f side={"LEFT" if m[3] else "RIGHT"} -q .html_url""", said)).strip()
+    return (await bash(f"""gh api "repos/{{owner}}/{{repo}}/pulls/$(gh pr view --json number -q .number)/comments" -F body=@- -f commit_id="$(gh pr view --json headRefOid -q .headRefOid)" -f path={shlex.quote(m[1])} -F line={m[3]} -f side={(side := "LEFT" if m[4] else "RIGHT")}{f" -F start_line={m[2]} -f start_side={side}" * bool(m[2])} -q .html_url""", said)).strip()
   if at.startswith(("IC_", "PRR_")):  # said on the pull request itself, which has no threads: the answer quotes it, and what is done is hidden there
     old = next((one["said"] for one in map(json.loads, vars(me).get("reviewed", "").split("\n") * bool(vars(me).get("reviewed"))) if one["id"] == at), "")
     quote, hide = f"> {old.strip().splitlines()[0][:200]}\n\n" if old.strip() else "", f""" && gh api graphql -f t={shlex.quote(at)} -f query='mutation($t:ID!){{minimizeComment(input:{{subjectId:$t,classifier:RESOLVED}}){{minimizedComment{{isMinimized}}}}}}' >/dev/null""" * done
