@@ -121,3 +121,4 @@ def twice():
   if pressed.at > me.now: pressed.at = 0.0; return call("/rewind", rewind) or True
   pressed.at = me.now + 1
   return False
+known_as("rewind", "undo", "checkpoint", "tree")

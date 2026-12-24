@@ -585,7 +585,7 @@ lines = [
   { says = "A skill that he types with a slash behind other words turns on with them, as it does with $.", run = "walks:a skill named with a slash", at = "kits/skills" },
   { says = "A file named by @ inside the words of a command, with a value after it, reaches the command whole.", run = "flows:file-in-command", at = "crates/furb-window/widgets" },
   { says = "Files that he drops, or whose paths he pastes, become one chip each, several at once and with letters of any script in the name.", run = "flows:drops-two", at = "crates/furb-window/widgets" },
-  { says = "A message that begins with the slash of a skill turns it on, with the words after it.", at = "crates/furb-window/widgets" },
+  { says = "A message that begins with the slash of a skill turns it on, with the words after it.", run = "window:slashes + walks:a skill named with a slash", at = "crates/furb-window/widgets" },
   { says = "A command that takes a path, such as that for an image, takes it with the sign @ in front too.", at = "kits/sight" },
   { says = "A dropped file is one thing also when its name has a blank or no ending, and so is a folder.", run = "flows:drops-blank + flows:drops-bare", at = "crates/furb-window/widgets" },
 ]

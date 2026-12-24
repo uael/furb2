@@ -36,3 +36,4 @@ def _(below, a, whole=False):
   kept = [name for name in a.value["keep"] if name in stay]
   return column(text(("Summary", "bold")), markdown(str(a.value["know"])), "",
     text((f"{many(len(kept), 'part')} {'was' if len(kept) == 1 else 'were'} kept word for word.", "dim")) if kept else None, text(("The agent works from this summary now. You can still read everything above.", "dim")))
+known_as("compact", "summarize")
