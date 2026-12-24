@@ -48,6 +48,7 @@ def _stopped(a):
 
 def _reads(a, *words):
   """An agent that changes no file has no other door to one: no write, no setting, and no agent that it makes or commands."""
+  if a.what[0] == "write" and a.kit in kits and re.match(r"(\.furb|\$FURB_HOME)/(?!(.*/)?kits/)", words[0]): return  # what furb keeps for people, as the list of wishes. A kit that one makes is code, and no note
   no, line = "", words[1] if a.what[0] == "talk" else {}
   if a.what[0] == "write": no = f"{words[0]} is not written: you read and run, and change no file. Say what should change there to who asked you"
   elif a.what[0] == "config" and words[1] != "": no = f"{words[0]} is not set: you read and run, and change no file"
@@ -69,9 +70,15 @@ def _instead(a, *words):
   b.seen, b.kit = True, a.kit
   def ended():
     got = None if b.exception() else b.result()
-    if a.what[0] == "bash" and got and got[0] and getattr(me, "read_only", False) and "Operation not permitted" in got[1]: got = [got[0], f"{got[1].rstrip()}\n[you change no file, so a command writes in $TMPDIR alone: name a folder there, or say what should change]", *got[2:]]
+    if a.what[0] == "bash" and got and got[0] and (hint := _hint(got[1])): got = [got[0], f"{got[1].rstrip()}\n[{hint}]", *got[2:]]
     finish(a, got, str(b.exception()) if b.exception() else None)
   _follows(a, b, ended)
+
+def _hint(said):
+  """What helps after a wall refused something. macOS begins no sandbox inside another one, so there no folder helps."""
+  if re.fullmatch(r"sandbox-exec: sandbox_apply: [^\n]*", said.strip()): return "no command can run here: furb runs inside a sandbox, and macOS begins no second one in it to hold your commands. Look with read() and files(), and say so to who asked you"
+  if "sandbox_apply" in said: return "your commands run inside a sandbox, and macOS begins no second one in it, so what starts one itself cannot run here. Say so to who asked you"
+  if getattr(me, "read_only", False) and "Operation not permitted" in said: return "you change no file, so a command writes in $TMPDIR alone: name a folder there, or say what should change"
 
 def _hold(a, why):
   """People are asked, and the command waits. All else goes on."""

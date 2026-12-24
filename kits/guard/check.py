@@ -18,6 +18,11 @@ PLANTS = [
   ("one who changes no file waits for a person", '"ask" and not reads', '"ask"'),
   ("a person is asked for a command that is stopped", "    b.cancel(msg)\n", ""),
   ("a person waits for his own command", "or a.by.who ", ""),
+  ("what he said stands on no list, since that is a file", '  if a.what[0] == "write" and a.kit in kits and', '  if False and'),
+  ("one who changes no file writes on the list by himself", "a.kit in kits and re.match", "re.match"),
+  ("one who changes no file makes a kit", "(?!(.*/)?kits/)", ""),
+  ("a folder is named where no command can run", '  if re.fullmatch(r"sandbox-exec', '  if False and re.fullmatch(r"sandbox-exec'),
+  ("a folder is named for a command that begins a sandbox", '  if "sandbox_apply" in said', '  if False'),
 ]
 
 def laws(walk):
@@ -119,7 +124,36 @@ def reads(texts, Walk):
   w = _begun(texts, Walk, "read_only()"); w.command("/read_only no")
   if w.furb.me.read_only: return "a person cannot end it"
 
-SCENES = {"one who changes no file": reads, "a command waits for a yes": asks, "a command is refused": refuses, "a yes for all of a kind": always, "a command that waits is stopped": stops, "a wall around the folders": walls}
+def keeps(texts, Walk):
+  """What furb keeps for a person is no file of his work: his words go on his list, also after he said that no file may change. The agent itself writes there no more than elsewhere, and a kit no code."""
+  w = Walk(texts, ["guard", "wishes"]); w.step("kit", "notes", "async def note(path): await call('write', path, 'x', '.', None)", {})
+  def runs(code):
+    def settle():
+      while found := next(((n, a) for n, a in w.open.items() if a[0] not in ("reply", "ask")), None): w.give(found[0], w.good(found[1][0], found[1][2]))
+    settle()
+    if not _open(w, "reply"): w.say(""); settle()
+    w.give(_open(w, "reply")[0], [code, 100]); settle()
+    return _reads(w)
+  w.say("")
+  said = runs("read_only()\nprint('KEPT', await wish('message 0', rule=True))")
+  if "message 0" not in w.disk.get(".furb/wishes/list.toml", "") or "is not written" in said: return f"his rule stands on no list, and the agent reads {said[-600:]}"
+  runs("await note('.furb/notes/a')\nawait note('$FURB_HOME/notes/b')")
+  for path in ".furb/kits/x/agent.py", "$FURB_HOME/sessions/s/.furb/kits/x/agent.py", "a.py":
+    if f"{path} is not written" not in runs(f"await note({path!r})"): return f"a kit wrote {path}"
+  was = w.disk[".furb/wishes/list.toml"]
+  if ".furb/wishes/list.toml is not written" not in runs("await write('.furb/wishes/list.toml', 'x')") or w.disk[".furb/wishes/list.toml"] != was: return "the agent wrote on the list by itself"
+  if not {".furb/notes/a", "$FURB_HOME/notes/b"} <= {*w.disk}: return f"a note of a kit is refused: {[*w.disk]}"
+
+def inside(texts, Walk):
+  """Where furb runs in a sandbox of somebody else no command can be held, so none runs: the agent reads that, and is sent to no other folder."""
+  no = "sandbox-exec: sandbox_apply: Operation not permitted\n"
+  for code, given in ("read_only()\nawait bash('ls')", {}), ("await bash('ls')", {"writes": ["/x"]}):
+    for wrote, want in (no, "no command can run here"), ("3 cases\n" + no, "what starts one itself cannot run here"), ("cp: /x: Operation not permitted", "name a folder there" if not given else ""):
+      w = _begun(texts, Walk, code, **given); w.give(_open(w, "bash")[0], [71, wrote])
+      hints = [one for one in ("no command can run here", "what starts one itself cannot run here", "name a folder there") if one in _reads(w)]
+      if hints != [want] * bool(want): return f"after {wrote!r} the agent reads {hints} and should read {want!r}: {_reads(w)[-500:]}"
+
+SCENES = {"what is kept for a person": keeps, "furb inside a sandbox": inside, "one who changes no file": reads, "a command waits for a yes": asks, "a command is refused": refuses, "a yes for all of a kind": always, "a command that waits is stopped": stops, "a wall around the folders": walls}
 
 def says_yes(w):
   """The command stands in the card, a key lets it run, and its program goes on."""
