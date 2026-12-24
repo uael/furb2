@@ -29,8 +29,8 @@ HEARS = '      case "say", [to, "/", line]'
 # /copy comes first, since it takes the last words of an agent and each command after it is answered with some,
 # and /claude_login stands near the end, since what an agent may not do for a person comes back into his input.
 COPIED = "copied 1 line"
-ANEW = "the window begins anew"  # no word says so: it enters the screen of the terminal once more
-ENTERS = b"\x1b[?1049h"
+ANEW = "the window begins anew"  # no word says so, and the page of before stays until the next one is there: the kit of this check says it in each sandbox
+BEGINS = b"]2;BEGAN"
 WAITS = "tab to choose|tab or click to answer"  # a question that no key of this person opened takes none of his keys before that
 CASES = {
   "copy": ("/copy", COPIED, False), "resume": ("/resume", "there is nothing to resume", False), "stop": ("/stop", "Stopped sleep 60", False), "find": ("/find heard", "older .*newer", True),
@@ -51,6 +51,7 @@ def given(door, names, root):
   (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\nkits.naming.on = false\nkits.rex.on = true\nkits.mcp.on = true\nkits.improve.on = true\nkits.claude.command = ["false"]\nkits.openai.services = [{ name = "openrouter", url = "http://127.0.0.1:9", key = { env = "USER" } }]\n')  # no sign-in opens a page here
   (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n')
   (kit / "script.py").write_text(SCRIPT); (kit / "script.py").chmod(0o755); (kit / "words").write_text('say("heard")')
+  (kit / "window.py").write_text('@on("open")\ndef _(*_): title("BEGAN")\n')
   env, bad = {**around(base), "FURB_HOME": str(base / "home"), "FURB_ROOT": str(root), "USER": "ada"}, []
   furb = lambda text: subprocess.Popen([FURB, "say", text], cwd=base / "room", env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
   w = Window(base, 130, 34, env=env)
@@ -70,12 +71,12 @@ def given(door, names, root):
       try:
         if work: w.until("sleep 60", 20)
         if sought is not None: comes(sought, there=False)
-        entered = w.raw.count(ENTERS)
+        began = w.raw.count(BEGINS)
         said = furb(DOORS[door](line)) if DOORS[door](line) else w.type(line + "\r")
         if sought is None: ended(w)
         elif sought == ANEW:
           end = time.monotonic() + 20
-          while w.raw.count(ENTERS) == entered: assert time.monotonic() < end, f"the window goes on as it was:\n{w.text()}"; w.read(0.05)
+          while w.raw.count(BEGINS) == began: assert time.monotonic() < end, f"the window goes on as it was:\n{w.text()}"; w.read(0.05)
           w.until("Message main", 20)
         else: comes(sought)
         if sought == COPIED: assert w.copied() == "heard", f"the clipboard has {w.copied()!r}"
