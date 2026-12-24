@@ -509,7 +509,7 @@ def asks(w):
   w.until("got True and blue")
   w.until("sleep 77")
   w.type("\x1b"); w.rest(0.2); w.type("\x1b")
-  w.until("stopped .*sleep 77")
+  w.until("Stopped .*sleep 77")
   w.until(r"(?s)\A(?!.*esc esc stop)")
 
 def tells(w):

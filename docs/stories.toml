@@ -217,7 +217,7 @@ lines = [
   { says = "When a session ends or stands still with work open while he looks elsewhere, his terminal and Rex tell him within a minute, with the time and the cause.", run = "flows:ends-away", at = "crates/furb-window/widgets" },
   { says = "He asks what happened since a moment that he names, in this session or in all of the machine, and gets it in a few rows.", run = "flows:recap", at = "kits/agents" },
   { says = "What he reads when he comes back puts the large results first and folds the small ones into one row with their count.", run = "flows:while-away", at = "kits/wishes" },
-  { says = "When he comes back a mark shows where he last looked, so he reads on from there.", at = "crates/furb-window/widgets" },
+  { says = "When he comes back a mark shows where he last looked, so he reads on from there.", run = "window:returns", at = "crates/furb-window/widgets" },
 ]
 
 [[story]]
@@ -236,7 +236,7 @@ lines = [
   { says = "An agent can ask for an answer of several parts, and he gives them one after another in the same card.", run = "window:fields", at = "kits/choose" },
   { says = "An agent can ask with a change of a file, and he reads it in its colors where he answers.", run = "flows:changes + window:reads_on", at = "kits/choose" },
   { says = "When he answers a question with one of his own, he gets a reply, and the first question then comes back with what he missed.", run = "window:asks_back", at = "kits/choose" },
-  { says = "After his answer the row of the question says that its agent has read it and goes on.", at = "crates/furb-window/widgets" },
+  { says = "After his answer the row of the question says that its agent has read it and goes on.", run = "window:heard", at = "crates/furb-window/widgets" },
   { says = "An answered question opens and shows all that was asked, each choice with what it did, and the answer.", run = "flows:answered-opens", at = "crates/furb-window/widgets" },
   { says = "He can put a question off: it leaves the card, stays on the list of what is open, and nobody asks it again until he takes it up.", run = "window:puts_off", at = "kits/choose" },
   { says = "One message of his that answers several open questions by their numbers closes each of them.", run = "window:numbers", at = "kits/choose" },

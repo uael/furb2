@@ -31,7 +31,7 @@ HEARS = '      case "say", [to, "/", line]'
 COPIED = "copied 1 line"
 WAITS = "tab to choose|tab or click to answer"  # a question that no key of this person opened takes none of his keys before that
 CASES = {
-  "copy": ("/copy", COPIED, False), "resume": ("/resume", "there is nothing to resume", False), "stop": ("/stop", "stopped sleep 60", False), "find": ("/find heard", "older .*newer", True),
+  "copy": ("/copy", COPIED, False), "resume": ("/resume", "there is nothing to resume", False), "stop": ("/stop", "Stopped sleep 60", False), "find": ("/find heard", "older .*newer", True),
   "close_pane": ("/close_pane", "in no pane of Rex", False), "spending": ("/spending", r"Spending .*today", True),
   "openrouter_login": ("/openrouter_login", r"OpenRouter +ready", True),
   "context": ("/context", "■ Engine", False), "config": ("/config", "enter change +delete", True), "dictate": ("/dictate", "kits.dictation", True), "claude_accounts": ("/claude_accounts", r"Accounts  \d", True),

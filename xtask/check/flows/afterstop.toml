@@ -9,6 +9,6 @@ steps = [
   "until=sleep 90",
   "wait=1",
   "keys=<esc><esc>",
-  "until=stopped .*sleep 90",
+  "until=Stopped .*sleep 90",
   "until=(?i)waits for (your|his) words|waits for you|waiting for you|goes on by itself",
 ]
