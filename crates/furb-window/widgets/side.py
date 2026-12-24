@@ -1,7 +1,7 @@
 """side: who works in this session, one row for each agent, and a press on a card opens its work in the room."""
 
 aside = state("agents", show=None)  # False once a person shut the side of a wide window
-over = types.SimpleNamespace(open=False, first=0)  # whether the list stands over a narrow window, and the first card of it
+over = types.SimpleNamespace(open=False, first=0, rest=False)  # whether the list stands over a narrow window, the first card of it, and whether each idle agent has a row
 
 def since(s): return "now" if s < 60 else f"{s // 60:.0f}m" if s < 3600 else f"{s // 3600:.0f}h" if s < 86400 else f"{s // 86400:.0f}d"
 
@@ -87,12 +87,19 @@ def files_changed(wide, most):
   if not altered.got or most < 3: return None
   each = [*reversed(altered.got.items())]
   fit = len(each) if len(each) <= most - 1 else most - 2
-  rows = [text((clip_front(path, wide - 12), ""), right=[(f"  +{more}" if more else "", "good"), (f" −{less}" if less else "", "bad")], cut=True, on=f"file {path}") for path, (more, less) in each[:fit]]
+  rows = [text(*by_name(clip_front(path, wide - 12)), right=[(f"  +{more}" if more else "", "good"), (f" −{less}" if less else "", "bad")], cut=True, on=f"file {path}") for path, (more, less) in each[:fit]]
   return column(text(("Changed", "dim"), (f"  {many(len(each), 'file')}", "faint")), *rows, text((f"{len(each) - fit} more", "faint")) if len(each) > fit else None)
+
+def by_name(path):
+  """A path as pieces, with the name of the file in ink."""
+  folder, line, name = path.rpartition("/")
+  return (folder + line, "dim"), (name, "")
 
 def clip_front(path, room):
   """A path whose end stays, since that names the file."""
-  return path if len(path) <= room else "…" + path[-max(1, room - 1):]
+  if len(path) <= room: return path
+  end = path[-max(1, room - 1):]
+  return "…" + end[max(0, end.find("/", 0, -1)):]
 
 def holds_up(agent, seen=()):
   """Whom an agent waits for at the end of the chain: one that itself only waits for others leads on to these."""
@@ -106,6 +113,10 @@ def needs_you(those):
   asks_, stuck_ = (sum(how[0] == 0 and how[1][0] == sign_ for how in those) for sign_ in ("? ", "■ "))
   if asks_ and stuck_: return [(f"  {asks_ + stuck_} need you", "warn")]
   return [(f"  {asks_} ask{'s' * (asks_ == 1)} you" if asks_ else f"  {stuck_} cannot go on", "warn")] * bool(asks_ or stuck_)
+
+def idle_row(n):
+  """One row for the agents that rest since long: a press shows each, and another one hides them again."""
+  return box(text((f"{'hide' if over.rest else ''} {n} {'' if over.rest else 'more '}idle".strip(), "faint"), lead="  ", cut=True), edge="none", pad=2, on="idle all")
 
 @widget("side")
 def side():
@@ -121,21 +132,23 @@ def side():
   work_ = show("work", wide - 4, (me.height - 20) // 4)
   work_ = work_ and box(work_, edge="none", pad=2)
   most = me.height - 2 - sum(tall(n) + 1 for n in under_) - 2 * (not narrow) - 1 - (tall(work_) + 1 if work_ else 0)
-  high = max(1, min(len(cards), most))
-  over.first = max(0, min(over.first, len(cards) - high))
-  under = len(cards) - over.first - high
+  idle_ = [c for c in cards if c[1][3] == [("idle", "faint")] and c[0] not in ("main", view.agent)][2:]
+  rows = [c for c in cards if over.rest or len(idle_) < 2 or c not in idle_] + [None] * (len(idle_) > 1)  # the last row stands for the idle ones
+  high = max(1, min(len(rows), most))
+  over.first = max(0, min(over.first, len(rows) - high))
+  under = len(rows) - over.first - high
   busy = sum(how[0] == 1 for _, how in cards)
   heads = [("Agents", "dim"), *(show("needs_you", [how for _, how in cards]) or []), (f"  {busy} working" if busy else "", "faint")]
   head = box(text(*heads, right=("⌃B", "faint") if sum(len(said) for said, *_ in heads) < wide - 7 else None, cut=True, on="key ctrl+b"), edge="none", pad=2)
-  list_ = [head, blank, *[show("card", *c) for c in cards[over.first:over.first + high]], text((f"↓ {under} more", "faint") if under else "", lead="    ")] if narrow or len(cards) > 1 else []
+  list_ = [head, *[blank] * narrow, *[show("card", *c) if c else idle_row(len(idle_)) for c in rows[over.first:over.first + high]], *[text((f"↓ {under} more", "faint") if under else "", lead="    ")] * (len(rows) > high)] if narrow or len(cards) > 1 else []
   if work_: list_ = [work_, *[blank] * bool(list_), *list_]
   left_ = me.height - len(list_) - (tall(work_) if work_ else 0) - sum(tall(n) + 1 for n in under_) - 5
-  if not narrow and (files_ := show("changed", wide - 4, min(12, left_))): list_ += [*[blank] * (2 * bool(list_)), box(files_, edge="none", pad=2)]
+  if not narrow and (files_ := show("changed", wide - 4, min(12, left_))): list_ += [*[blank] * bool(list_), box(files_, edge="none", pad=2)]
   high_ = sum(tall(n) if n[0] == "b" and n[2] and n[2][0] == "c" else 1 for n in list_)
-  rows_ = column(*list_, *[blank] * (0 if narrow else max(0, me.height - high_ - sum(tall(n) + 1 for n in under_) - 2)), *foot_, on="tell side", w=wide, fill="float" if narrow else "quiet" if list_ else "")
+  rows_ = column(*list_, *[blank] * (0 if narrow else max(0, me.height - high_ - sum(tall(n) + 1 for n in under_) - 2)), *foot_, on="tell side", w=wide, fill="float" if narrow else "")
   return above(me.wide - wide, 0, rows_, wide) if narrow else rows_
 
-@wheel("side", "agent")
+@wheel("side", "agent", "idle")
 def _(rows): over.first += 1 if rows > 0 else -1
 
 @key("ctrl+b")
@@ -151,11 +164,15 @@ def _():
   those = [name for name, _ in ordered()]
   go(those[(those.index(view.agent) + 1) % len(those)] if view.agent in those else "main")
 
+@click("idle")
+def _(what): over.rest = not over.rest
+@tip("idle")
+def _(what): return [("click to hide them" if over.rest else "click to show each", "faint")]
 @click("agent")
 def _(name): go(name); over.open = False
 @on("pressed")
 def _(name):
-  if name.split(" ")[0] not in ("agent", "key", "tell"): over.open = False
+  if name.split(" ")[0] not in ("agent", "key", "tell", "idle"): over.open = False
 @tip("agent")
 def _(name):
   one = agents.get(name, {})

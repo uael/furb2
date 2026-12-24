@@ -608,7 +608,9 @@ def rolled(rows, hot, says, runs_):
   last = next(k for k, n in enumerate(seen_) if n == at[-1])
   # the signs for what is above and below take a row each, and the line that runs is the last but one
   near = seen_[:ROLLS - 1] if last < ROLLS - 2 else seen_[1 - ROLLS:] if last >= len(seen_) - 2 else seen_[last + 3 - ROLLS:last + 1]
-  return sorted({*near, *(at if runs_ else [])})
+  near = {*near, *(at if runs_ else [])}
+  alone = {n for k, n in enumerate(seen_) if (not k or seen_[k - 1] in near) and (k == len(seen_) - 1 or seen_[k + 1] in near)}  # a sign for one line takes the row that this line needs
+  return sorted(near | alone)
 
 def coded(a, code, those, bad, shown, whole, key):
   """The lines of a program, each with what came of its call at its right, and below it what that writes while it runs."""

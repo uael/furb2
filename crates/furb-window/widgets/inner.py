@@ -6,7 +6,7 @@ def question(i):
   if hasattr(i, "of"): return i.of
   i.of, row = None, i.key.rpartition(".")[2]
   if said := calls.get((i.agent, f"answer{row}")): i.of = said.words[0]
-  elif i.who == i.agent and (i.agent, f"say{row}") not in calls: i.of = next((id for (agent, id), one in asked.items() if agent == i.agent and one["at"] == i.at and one["text"] == i.text), None)
+  elif getattr(i, "who", None) == i.agent and (i.agent, f"say{row}") not in calls: i.of = next((id for (agent, id), one in asked.items() if agent == i.agent and one["at"] == i.at and one["text"] == i.text), None)
   return i.of
 
 def inner_of(i):

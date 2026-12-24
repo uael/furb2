@@ -44,9 +44,9 @@ def work(wide, most):
   count = lambda *those: sum(r[0] in those for r in got[2])
   told = [(f"  {n} {word}", look_) for n, word, look_ in ((count("asks"), "asks you" if count("asks") == 1 else "ask you", "warn"), (count("look"), "to review", ""), (count("works", "left"), "open", "faint")) if n][:3 if wide >= 34 else 1]
   sign = lambda how: {"asks": ("? ", "warn"), "look": ("● ", ""), "done": ("✓ ", "dim")}.get(how, ("  ", ""))
-  one = lambda r: text(*(shine(r[1], "") if r[0] == "works" else [(r[1], "" if r[0] in ("asks", "look") else "dim")]), lead=sign(r[0]), right=(f"  {r[2]}" if r[2] else "", "faint"), cut=True, on=f"work {r[3]}")
+  one = lambda r: text((r[1], "faint"), lead="  ", cut=True, on=f"work {on}") if r[0] == "look" and r[3] == on else text(*(shine(r[1], "") if r[0] == "works" else [(r[1], "" if r[0] in ("asks", "look") else "dim")]), lead=sign(r[0]), right=(f"  {r[2]}" if r[2] else "", "faint"), cut=True, on=f"work {r[3]}")
   under = len(rows) - list_.first - most
-  head = text((title, "dim"), *told, right=("  ↓" if under > 0 else "", "faint"), cut=True, on=f"work {on}")
+  head = text((title, "dim"), *told, cut=True, on=f"work {on}")
   why, shown = why_rest(), []
   room_ = 9 - min(len(rows), most) if most > 3 else 0  # the steps of what is in work stand below it while the list is short, else the one that goes on now
   for r in rows[list_.first:list_.first + most]:
@@ -55,7 +55,7 @@ def work(wide, most):
     steps = steps if len(steps) <= room_ else steps[:min(1, room_)]
     room_ -= len(steps)
     shown += [text((words, "" if how == "works" else "dim"), lead=("  " + {"done": "✓ ", "works": "› "}.get(how, "  "), "dim"), cut=True, on=f"work {r[3]}") for words, how in steps]
-  return column(head, *[text(*why, lead="  ", cut=True)] * bool(why), *shown)
+  return column(head, *[text(*why, lead="  ", cut=True)] * bool(why), *shown, *[text((f"↓ {under} more", "faint") if under > 0 else "", lead="  ", cut=True)] * (len(rows) > most > 1))
 
 @wheel("work")
 def _(rows): list_.first += 1 if rows > 0 else -1
