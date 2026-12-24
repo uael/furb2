@@ -33,7 +33,9 @@ PLANTS = [
   ("a start is filled up to its bound by sizes that are only estimated", "SURE = 0.94", "SURE = 1"),
   ("skills that pass the bound of a start stay on", "_lighten(shorten(text, 40000))", "shorten(text, 40000)"),
   ("a start that is too large is told to nobody", "    _weighs()\n", ""),
-  ("it is told at each reply that a start is too large", '  me.weighed = those\n', ""),
+  ("it is told at each reply that a start is too large", '  me.told_size = whole\n', ""),
+  ("each small text that stays tells it again", "1.1 * told", "told"),
+  ("a reply from before a compaction says what stands before the first turn", "isinstance(value, list): me.used = 0; return", "isinstance(value, list): me.used, me.base = 0, value[1]; return"),
   ("a past that was cut in need is asked its old questions", "and not one.done(): one.cancel()", "and False: one.cancel()"),
   ("a kit that comes late looks at nothing", '  await _grown("")', "  pass"),
   ("all that is chosen stays, however long", "if _size(name) <= left:", "if True:"),
@@ -216,12 +218,12 @@ def twice(texts, Walk):
   if choices(): return f"a third choice is asked: {choices()}"
 
 def large(texts, Walk):
-  """What an agent reads at each reply whatever it does passes its bound: who made it hears so once for each set of texts, a person for the first agent, with the heaviest."""
+  """What an agent reads at each reply whatever it does passes its bound: it reads so once, with the heaviest, and no person does, who can turn off no skill for it, and not again as a small text joins them."""
   w = Walk(texts, ["compact"]); w.step("ask", "ask9", "int", "work", [])
   reply = lambda: next(n for n, a in w.open.items() if a[0] == "reply")
   told = lambda: sum("its bound is" in t[1] for t in w.furb.history + w.furb.inbox)
   w.give(reply(), ["stand('skill big', 'x' * 310_000)", 20_000, {"window": 1_000_000, "keeps": 300}])
-  for n in range(3): w.give(reply(), [f"print({'abc'[n]!r})", 120_000, {"window": 1_000_000, "keeps": 300}])
+  for code in "print('a')", "stand('skill small', 'y' * 3_000)", "print('b')", "print('c')": w.give(reply(), [code, 120_000, {"window": 1_000_000, "keeps": 300}])
   if told() != 1 or not any("skill big 100,000" in t[1] for t in w.furb.history + w.furb.inbox): return f"it is told {told()} times"
 
 def cuts(texts, Walk):
@@ -294,7 +296,8 @@ def later(texts, Walk):
   if asked()[1] == "ask9": w.give(asked()[0], ["print('on')", 401_000, {"window": 1_000_000, "keeps": 300}])
   w.give(asked()[0], [CHOICE, 401_000, {"window": 1_000_000, "keeps": 300}])
   if name in w.open or not asked()[0]: return f"the choice was made, and open are {w.open}"
-  works(402_000)
+  was = w.furb.me.base; works(402_000)
+  if (base := w.furb.me.base) != was: return f"a reply from before the compaction says that {base:,.0f} tokens stand before the first turn, and not {was:,.0f}"
   if choices(): return "a reply from before the compaction brings the next one at once"
   works(100_000); works(200_000)
   if choices(): return "at 200,000 tokens it is asked what stays"

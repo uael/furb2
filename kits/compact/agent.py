@@ -59,7 +59,7 @@ async def _before():
     except Exception as e: to_inbox("compact", f"{f.__module__} asked nothing: {e!r}")
   return more
 
-def _tokens(parts): return sum(len(text) / (PROSE if name[:1] == "@" or name in stays or name in asks else DENSE) for name, text in parts)
+def _tokens(parts): return sum(len(text) / (PROSE if name[:1] == "@" or name in stays else DENSE) for name, text in parts)
 def _part(name): return name.removeprefix("from ")
 def _size(name):
   """About how many tokens the parts of this name have, with what the program of this name printed."""
@@ -205,13 +205,12 @@ async def _came(*_):
   await _grown("")
 
 def _weighs():
-  """Tell once, for each set of texts that stay, when what each request reads whatever the agent does is too much, and what of it is the heaviest."""
-  whole, those = getattr(me, "base", 0) + sum(size for size, _ in _standing()), sorted(stays)
-  if whole <= settings["start"] or not _standing() or those == getattr(me, "weighed", None): return
-  me.weighed = those
-  told = f"{me.name} reads about {whole:,.0f} tokens again at each reply, whatever it does, and its bound is {settings['start']:,}. The heaviest: {', '.join(f'{name} {size:,.0f}' for size, name in _standing()[:6])}. Turn off the skills that its work does not need, with skill(name, on=False), or make these texts shorter."
-  if "by" in me.given: to_inbox("compact", told)
-  else: say(told, "@people")
+  """Tell once when what each request reads whatever the agent does is too much, and what of it is the heaviest. It is told again once a tenth more came."""
+  whole, told = getattr(me, "base", 0) + sum(size for size, _ in _standing()), getattr(me, "told_size", 0)
+  if whole <= settings["start"] or not _standing(): me.told_size = 0
+  if whole <= max(settings["start"], 1.1 * told) or not _standing(): return
+  me.told_size = whole
+  to_inbox("compact", f"{me.name} reads about {whole:,.0f} tokens again at each reply, whatever it does, and its bound is {settings['start']:,}. The heaviest: {', '.join(f'{name} {size:,.0f}' for size, name in _standing()[:6])}. Turn off the skills that its work does not need, with skill(name, on=False), or make these texts shorter. A text that a person wrote is his: say to him what it costs.")
 
 @on("done", "set")
 async def _sized(*_):
@@ -229,9 +228,8 @@ async def _sized(*_):
 @on("done", "stop")
 async def _grown(id, value=None, error=None):
   """Past the limit of the model that answers you choose at once. An agent at rest chooses before its cache ends, since its next request writes all of it again."""
-  replies = sum(name.startswith("reply") for name, _ in history)
-  if id.startswith("reply") and isinstance(value, list) and replies == 1 and history[0][0] != "past": me.base = max(0, value[1] - _tokens(history[:-1]))  # what stands before the first turn
   if id in getattr(me, "stale", ()) and isinstance(value, list): me.used = 0; return
+  if id.startswith("reply") and isinstance(value, list) and sum(name.startswith("reply") for name, _ in history) == 1: me.base = max(0, value[1] - _tokens(history[:-1]))  # what stands before the first turn
   now, spent = asyncio.get_running_loop().time(), (value[2:] or [{}])[0] if id.startswith("reply") and isinstance(value, list) else None
   if spent is not None:
     me.window, me.keeps, me.over = spent.get("window"), spent.get("keeps"), 0

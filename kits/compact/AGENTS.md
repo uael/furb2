@@ -23,9 +23,9 @@ Measured on 23 December 2026 on the logs of ten agents at work here, all on one 
 
 - What fills a past: `xtask/check/room.py --grows --hours 1` gives each kind of turn with its tokens and the largest ones. Read those in the log, and take away what changed no act where it comes from. `read("agent://NAME")` is no measure: it gives texts that the model never read.
 - A past grew by 6,000 tokens a reply. A compaction cost some 0.5 dollars at list price, and the first request after it 0.35.
-- **`limit`.** A reply costs 0.09 dollars with a limit of 150,000, 0.068 with 200,000, 0.062 with 250,000, 0.060 with 300,000 and 0.063 with 400,000.
+- **`limit`.** A reply costs 0.09 dollars with a limit of 150,000, 0.068 with 200,000, 0.062 with 250,000, 0.060 with 300,000 and 0.063 with 400,000. These took what comes from the cache at 0.1 of the input. At 0.05, the price of Opus and Sonnet since 5.5, the least still lies near 250,000 for a past that grows by 5,000 a reply [calculated].
 - **`rest`.** From some 150,000 tokens on, to write the past again after its cache ended costs as much as to shrink it before.
 - **`keep`** hardly decides: what stays by itself, the skills and the agent files, was 40,000 to 60,000 tokens.
-- **The size of a token.** 2.2 characters of code, logs and output, `DENSE`. 3.1 of prose, `PROSE`: what stays by itself, what people say and what others ask. 13,500 tokens more stand before the first turn. These gave the first request within 3 % for 26 of 27.
+- **The size of a token.** 2.2 characters of code, logs and output, and of what agents ask each other, `DENSE`: with 3.1 for these 25 starts with many asks were 5 % too low, and with 2.2 within 1 %. 3.1 of prose, `PROSE`: what stays by itself and what people say. 13,500 tokens more stand before the first turn. These gave the first request within 3 % for 26 of 27.
 - **What is read twice.** Lines of a file that stood there before were 0.6 % of all letters. So nothing takes older versions of a file out of a past.
 - **A key in the past.** None of 12 answers `know` held a planted token, with a line that forbids it or without. So the question has no such line.
