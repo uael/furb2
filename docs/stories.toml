@@ -457,7 +457,6 @@ lines = [
   { says = "After hours of work what furb draws makes his terminal hold no more memory than after the first minutes.", at = "crates/furb-window" },
   { says = "A session of usual size answers within a second after he opens it.", run = "breaks:usual", at = "crates/furb-session" },
   { says = "An open session of usual size runs the new build within seconds of a landing.", run = "builds:soon", at = "crates/furb-session" },
-  { says = "The largest session runs a new build within a minute of its landing, and one number tells how long it took.", at = "crates/furb-session" },
 ]
 
 [[story]]
