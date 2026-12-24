@@ -346,7 +346,7 @@ def shortens(w):
   w.press(*w.find("Compacted the context")); w.until("the meadow is next"); w.until("1 part was kept word for word")
   w.press(*w.find("Compacted the context")); w.until(r"(?s)\A(?!.*the meadow is next)")
   w.type("\x06"); w.type("one pier"); w.until("two ships share one pier"); w.type("\x1b"); w.until(r"(?s)\A(?!.*two ships share one pier)")
-  w.type("let go\r"); w.until("Compacted the context\\s*$")
+  w.type("let go\r"); w.until(r"┃ let go(.|\n)*Compacted the context(.|\n)*It is gone")
 WINDOWS = {"shortens": ("""said = [text for name, text in history if name[0] == "@"][-1]
 if isinstance(asking.get().answer_type, dict):
   await bash("sleep 2")
