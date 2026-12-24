@@ -22,7 +22,7 @@ import eye, flows
 
 LINK = """#!/usr/bin/env python3
 import json, os, subprocess, sys, threading
-side = subprocess.Popen([os.environ["TOUR_FURB"], "socket"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env={**{k: v for k, v in os.environ.items() if k[:5] != "FURB_"}, **({"FURB_HOME": os.environ["TOUR_HOME"]} if os.environ.get("TOUR_HOME") else {})})
+side = subprocess.Popen([os.environ["TOUR_FURB"], "socket"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env={**{k: v for k, v in os.environ.items() if k[:5] != "FURB_" or k == "FURB_ROOT"}, **({"FURB_HOME": os.environ["TOUR_HOME"]} if os.environ.get("TOUR_HOME") else {})})
 lock, out = threading.Lock(), sys.stdout.buffer
 def tell(line):
   with lock: out.write(line); out.flush()
@@ -54,8 +54,9 @@ class Tourist(flows.Walker):
     self.room, self.out, self.steps, self.faults, self.images, self.looks, self.few = room, out, [], [], [], {}, ()  # few: the commands that a control plays
   def does(self, *steps):
     for step in steps:
-      self.steps.append(step)
+      self.steps.append(step); had = self.skips
       for law, why in self.step(step): self.law(False, law, why)
+      self.law(self.skips == had, "absent", f"{step!r} finds nothing to act on")  # else what follows judges another state
       if self.w.fd not in self.open(): raise EOFError("the window is gone")
   def law(self, holds, law, why):
     """A fault once, however often it shows."""
@@ -140,9 +141,9 @@ def foot(he):
     he.law(re.search(rf"(?<!\S){re.escape(sign)}(?= |$)", under), "unnamed", f"with an empty input nothing on the screen says that {sign} gives {what}")
 
 def kind_of(he, name, about):
-  if about.startswith("an agent"): return "an agent"
+  if re.match(r"(an )?agent\b", about): return "an agent"
   if about.startswith(("is here", "is away", "everyone")): return "a person"
-  path = pathlib.Path(name[1:]).expanduser() if name[:2] in ("@~", "@/") else he.room / name[1:]
+  name = name.lstrip("@"); path = pathlib.Path(name).expanduser() if name[:1] in ("~", "/") else he.room / name
   return "a folder" if path.is_dir() else "a file" if path.exists() else "no kind that is told"
 
 @part
@@ -209,7 +210,7 @@ def commands(he):
 @part
 def python(he):
   """The box for Python has the colors of Python."""
-  he.does(r"press=Python +\^R", 'keys=x = [len(w) for w in "a b".split()]  # sum')
+  he.does("press=Python +⌃R", 'keys=x = [len(w) for w in "a b".split()]  # sum')
   rows = he.rows(); line = next((row for row in rows if "len(w)" in "".join(c[0] or "" for c in row)), [])
   he.keeps("python")
   if he.law(line, "python", "what is typed in the box for Python does not stand there"):
@@ -233,7 +234,7 @@ def keys(he):
 def presses(he):
   """Each thing that shows that it takes a press does something, and he finds back."""
   things = he.things()
-  for at, _, text, lit, hand in things: he.law(lit and hand, "shows", f"{re.sub(r'[0-9]+', 'N', text)[:40]!r} takes a press and " + ("the pointer does not show it" if lit else "does not light"))
+  for at, _, text, lit, hand in things: text and he.law(lit and hand, "shows", f"{re.sub(r'[0-9]+', 'N', text)[:40]!r} takes a press and " + ("the pointer does not show it" if lit else "does not light"))
   tried = set()
   for at, cells, text, lit, hand in things:
     plain = re.sub(r"\W|\d", "", text)[:12]
