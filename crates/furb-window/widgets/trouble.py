@@ -34,8 +34,7 @@ def misread():
   for w in those[:3]:
     file = homed(w["file"])
     rows += [text((f"Could not read {file.rpartition('/')[2]}{f', line {w["line"]}' if w['line'] else ''}: {w['key'] + ': ' if w['key'] else ''}{w['why']}", "bad"), lead=("■ ", "bad"), most=3), text((file + f":{w['line']}" * bool(w["line"]), "dim"), lead="  ", cut=True)]
-  if len(those) > 3: rows.append(text((f"and {len(those) - 3} more, which /config names", "dim"), lead="  "))
-  return [*rows, text(("Fix this, then click here to load it again", "accent"), lead="  ", on="reread")]
+  return [*rows, *[text((f"and {len(those) - 3} more, which /config names", "dim"), lead="  ")] * (len(those) > 3), text(("Fix this, then click here to load it again", "accent"), lead="  ", on="reread")]
 @click("reread")
 def _(_name): order("/reload")
 @tip("reread")
@@ -61,11 +60,9 @@ def quiet_(below):
   again(1)
   took = f"  {seconds(int(me.now - since_))}"
   if silent.runs: rows = [text(*shine("Restarting the session", "warn"), lead="  ")]
-  elif me.heard < me.tied: rows = [text(("The session reads its log", "warn"), (took, "dim"), lead="  ", cut=True)]  # it went on a moment ago, and says its first word once it knows its past
-  else: rows = []
-  if not rows or not silent.runs and me.now - since_ > 60: rows = [text(("The session does not answer", "warn"), (took, "dim"), *[("   ", ""), ("restart it", "bold accent", "revive")] * (not me.far), lead="  ", cut=True)]
-  if silent.why: rows.append(text((silent.why, "bad"), lead="  ", most=2))
-  return column(*rows, below)
+  elif me.heard < me.tied and me.now - since_ < 60: rows = [text(("The session reads its log", "warn"), (took, "dim"), lead="  ", cut=True)]
+  else: rows = [text(("The session does not answer", "warn"), (took, "dim"), *[("   ", ""), ("restart it", "bold accent", "revive")] * (not me.far), lead="  ", cut=True)]
+  return column(*rows, text((silent.why, "bad"), lead="  ", most=2) if silent.why else None, below)
 
 def revived(said):
   if said is None: silent.why, silent.runs = silent.runs.why if silent.runs else "", None
@@ -131,3 +128,8 @@ def _(_):
     notice(f"{whom} after {seconds(gone - at)}. What was wrong: {short(re.split(r'[.] ', why)[0], 160).rstrip('.')}", stay=30)
     del those[key]
   if those != faults.those: faults.those = those
+@key("f7", over=True)
+@command
+def refresh():
+  """Begin this window anew at once, with your message and your place as they are. f7 does the same."""
+  do("anew")

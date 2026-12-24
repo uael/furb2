@@ -3,7 +3,7 @@
 lately = state("deeds", used=[])  # what he did from here, the newest first
 KEYS = {"help": "f1", "model": "f2", "effort": "f3", "context": "f4", "config": "f6"}  # what he does each day. f5 and f9 belong to kits
 HAS_KEY = {"quit": "ctrl+d", "stop": "esc esc", **KEYS}
-SAME = re.compile(r"((?:ctrl|alt|shift)\+\S+|esc esc) does the same")
+SAME = re.compile(r"((?:ctrl|alt|shift)\+\S+|esc esc|f\d+) does the same")
 
 @widget("deeds")
 def deeds():
