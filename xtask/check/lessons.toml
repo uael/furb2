@@ -184,7 +184,7 @@ held = [
   { law = "A session with the same texts takes the first snapshot that another one made, wherever both stand.", case = "xtask/check/breaks.py snapshot", at = "crates/furb-session", line = "{ texts.apart(&at) } else { texts }", instead = "{ drop(at); texts } else { texts }" },
   { law = "What an agent works with costs the same to ask, however long its past is.", at = "crates/furb-log", line = "on done.key = 'done reply' || call.row" },
   { law = "A session with more at work than its usual threads still hears each word and each stop.", case = "xtask/check/breaks.py crowded", at = "crates/furb", line = "thread_pool_limit(THREADS)", instead = "thread_pool_limit(256)" },
-  { law = "However many agents begin at once, only some hold memory, and each still gets its turn.", case = "xtask/check/breaks.py places", at = "crates/furb-session", line = "const OPEN: usize = 10;", instead = "const OPEN: usize = 1000;" },
+  { law = "However many agents begin at once, only some hold memory, and each still gets its turn.", case = "xtask/check/breaks.py places", at = "crates/furb-session", line = "const OPEN: usize = 32;", instead = "const OPEN: usize = 1000;" },
   { law = "A start opens no sandbox for a reply that was not laid yet, however many agents have one.", case = "xtask/check/breaks.py unlaid", at = "crates/furb-session", line = "let texts = match &self.life {", instead = "if self.life.is_none() { self.wake(None)?; }\n      let texts = match &self.life {" },
   { law = "After 100 commands and one take-over by a newer build no dead child of the daemon stays.", case = "xtask/check/builds.py reaped", at = "crates/furb", line = "job::reap().map_err(Fault::at(&site.session))?;", instead = "" },
   { law = "A message that is too long is refused with what to do, and never sent again and again.", case = "xtask/check/breaks.py heavy", at = "crates/furb-protocol", line = "if said.len() > MOST {", instead = "if said.len() > MOST && false {" },
@@ -340,7 +340,7 @@ held = [
   { law = "The server, the code of a skill and the goal that come with a cloned folder start only once the person said yes to them, and he says it once for all.", case = "xtask/check/breaks.py brought", at = "kits/wishes", line = '    if why := (await _waits([(id, command, r.get("cwd", "."))])).get(id):', instead = '    if why := "":' },
   { law = "What a person keeps from agents no look, pattern, link or command gives them, and none of them takes that back.", case = "xtask/check/breaks.py kept", at = "kits/guard", line = '  if do == "run" and not settings["writes"] and not reads and not keeps: return', instead = '  if do == "run" and not settings["writes"] and not reads: return' },
   { law = "What an agent says to another session by `furb say` or `furb ask` stands in its own name there, with the rights of an agent.", case = "xtask/check/breaks.py askedby", at = "crates/furb-session", line = 'let who = by.as_deref().unwrap_or(who);', instead = 'let who = by.as_deref().map_or(who, |_| who);' },
-  { law = "A command of an agent finds furb, also where the person has none on his PATH and after a newer build came, and his own goes before it.", case = "xtask/check/breaks.py ownfurb", at = "crates/furb-session", line = "all.push(folder.to_owned());", instead = "all.truncate(all.len());" },
+  { law = "A command of an agent finds furb, also where the person has none on his PATH and after a newer build came, and his own goes before it.", case = "xtask/check/breaks.py ownfurb", at = "crates/furb-session", line = "program.parent().map(Path::to_owned)", instead = "program.parent().map(Path::to_owned).filter(|_| false)" },
   { law = "The number of a command with no birth beside it can be that of a stranger, so it counts only while something of the command lives.", at = "crates/furb-machine", line = "is_some_and(|one| one.born == 0)" },
 ]
 
@@ -402,7 +402,7 @@ name = "final"
 cause = "A failure that passes by itself was made final, with no next try and no next choice."
 once = "A lost network that ended a thread, a limit that paused a night of work, a daemon that did not come back."
 held = [
-  { law = "Another model answers at a limit, and the model of before comes back.", case = "kits/claude/check.py the model before never comes back" },
+  { law = "Another model answers at a limit, and the model of before comes back.", case = "kits/patience/check.py the model before never comes back" },
   { law = "A reply that waits at a limit is asked again of the model that the agent takes.", case = "xtask/check/orders.py a reply waits at the limit of a model that the agent left" },
   { law = "A waiting reply takes new settings at once.", case = "kits/claude/check.py joins" },
 ]
@@ -616,7 +616,7 @@ gap = [ { law = "What fills the context is shown by kind.", see = "widgets.py sh
 [[good]]
 name = "accounts"
 what = "Several accounts of Claude take turns at a limit, and what is spent is shown."
-held = [ { law = "At a limit the next model or account answers.", case = "kits/claude/check.py falls" }, { law = "Spending is told by agent, model, account and hour.", case = "kits/spending/try.py once" } ]
+held = [ { law = "At a limit the next model or account answers.", case = "kits/patience/check.py gives_way" }, { law = "Spending is told by agent, model, account and hour.", case = "kits/spending/try.py once" } ]
 
 [[good]]
 name = "ceiling"

@@ -25,7 +25,7 @@ from parts import cloned
 LIST = ROOT / "xtask/check/lessons.toml"
 
 def files(where):
-  return [p for one in where for p in ([ROOT / one] if (ROOT / one).is_file() else sorted((ROOT / one).rglob("*"))) if p.is_file() and p.suffix in (".rs", ".py", ".c", ".toml", ".sh", ".md", ".yml")]
+  return [p for one in where for p in ([ROOT / one] if (ROOT / one).is_file() else sorted((ROOT / one).rglob("*"))) if p.is_file() and not p.name.endswith(".local.md") and p.suffix in (".rs", ".py", ".c", ".toml", ".sh", ".md", ".yml")]
 
 def runs(path):
   """Whether the head of a check says that it runs before or after a landing. One that runs only when it is asked holds nothing."""
@@ -37,8 +37,8 @@ def holds(law, root=ROOT):
   return [p for p in files([root / law["at"]]) if law["line"] in p.read_text()]
 
 def strays(names):
-  """The Markdown that is no memory file, no skill and no text for models."""
-  return [name for name in names if name.endswith(".md") and not re.search(r"(^|/)(AGENTS|SKILL)\.md$|^crates/furb-agent/text/", name)]
+  """The Markdown that is no memory file, no skill, no text for models and no page for people, whose links pages.py proves."""
+  return [name for name in names if name.endswith(".md") and not re.search(r"(^|/)(AGENTS|SKILL)\.md$|^crates/furb-agent/text/|^README\.md$|^docs/[^/]+\.md$", name)]
 
 def missing(law):
   """Why a law stands on nothing, or nothing when it stands."""
@@ -113,7 +113,7 @@ def main():
   wrong += [f"{name}: a gap needs its law, how to see it and a place that stands: {gap}" for name, gap in gaps if not {"law", "see", "where"} <= gap.keys() or not (ROOT / gap["where"]).exists()]
   tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True).stdout.splitlines()
   wrong += [f"{name} is a loose Markdown file" for name in strays(tracked)]
-  if strays(["a/SKILL.md", "notes.md"]) != ["notes.md"]: wrong.append("strays does not see its planted file")
+  if strays(["a/SKILL.md", "notes.md", "README.md", "docs/start.md", "docs/plans/later.md", "kits/web/README.md"]) != ["notes.md", "docs/plans/later.md", "kits/web/README.md"]: wrong.append("strays does not see its planted file")
   wrong += [f"{one['name']}: nothing holds it and no gap says so" for _, one in every if not one.get("held") and not one.get("gap")]
   names = [one["name"] for _, one in every]
   wrong += [f"{name} stands twice" for name in {n for n in names if names.count(n) > 1}]
