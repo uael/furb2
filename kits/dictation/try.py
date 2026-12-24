@@ -125,10 +125,10 @@ def case_hold(w, fake):
 def case_types(w, fake):
   """A space that is typed is a space, also twice, also when the next key goes down before it went up. Nothing is heard then."""
   ready(w)
-  w.type("slow"); w.until("slow"); w.type(" "); w.rest(0.6); w.type(UP); w.type("space"); w.until("slow space"); w.type("\x15"); w.rest(0.1)  # its release comes late, as on a busy machine
+  w.type("slow"); w.until("slow"); w.type(" "); w.rest(0.6); assert "● 0:" not in w.text(), "a space whose release comes late was heard\n" + w.text(); w.type(UP); w.type("space"); w.until("slow space"); w.type("\x15"); w.rest(0.1)  # its release comes late, as on a busy machine
   for word in "one", "two", "", "three": w.type(word); w.until(word); w.type(" "); w.rest(0.07); w.type(UP); w.rest(0.03)
-  w.type("four"); w.until("four"); w.type(" "); w.rest(0.05); w.type("five"); w.rest(0.5); assert "● 0:" not in w.text(), "a bar that he typed over was heard\n" + w.text(); w.type(UP); w.rest(0.5)
-  w.type(" "); w.rest(0.05); w.type(FOCUS); w.rest(0.5); w.type("\x1b[Isix\r"); w.until("heard")
+  w.type("four"); w.until("four"); w.type(" "); w.rest(0.05); w.type("five"); w.rest(1.2); assert "● 0:" not in w.text(), "a bar that he typed over was heard\n" + w.text(); w.type(UP); w.rest(0.5)
+  w.type(" "); w.rest(0.05); w.type(FOCUS); w.rest(1.2); w.type("\x1b[Isix\r"); w.until("heard")
   assert w.said()[-1] == "one two  three four five six", w.said()
   assert not fake.asked and not list(w.base.glob("home/state/dictation/takes/*.pcm")), fake.asked
 
