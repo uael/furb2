@@ -13,7 +13,7 @@ since its answer may be another one now. Of the replies in the logs of these ses
 # builds = true
 # [tool.furb.awarely]
 # when = "commit"
-# reads = ["xtask/check", "crates/furb-agent/text", "crates/*.rs", "crates/*/Cargo.toml", "xtask/src"]
+# reads = ["xtask/check", "xtask/bench/bench.py", "crates/furb-agent/text", "crates/*.rs", "crates/*/Cargo.toml", "xtask/src"]
 # args = ["--control"]
 # ///
 import os, sys

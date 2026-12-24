@@ -18,12 +18,13 @@ where no folder above it has rules or skills of a person, and a line of runs.jso
 # builds = true
 # [tool.furb.taught]
 # when = "after"
-# reads = ["xtask/check", "crates/furb-agent/text", "crates/furb-agent/interpreter", "kits"]
+# reads = ["xtask/check", "xtask/bench/bench.py", "crates/furb-agent/text", "crates/furb-agent/interpreter", "kits"]
 # args = ["--control"]
 # ///
 import argparse, ast, base64, collections, concurrent.futures, contextlib, fcntl, hashlib, json, os, pathlib, re, shutil, sqlite3, statistics, subprocess, sys, tempfile, threading, time, tokenize, tomllib, traceback, io, zlib
 sys.dont_write_bytecode = True
-import kills
+sys.path.insert(1, str(pathlib.Path(__file__).resolve().parents[1] / "bench"))
+import bench, kills
 
 ROOT, PLACE, LIMIT, UV = pathlib.Path(__file__).resolve().parents[2], pathlib.Path("/tmp/furb-teach").resolve(), 1200, "uv run -q --no-project -p 3.15 python -B"
 SWAP = "from orders import TEXTS, Walk; T = Walk(TEXTS, []).furb.Text; assert T('a', 'x\\ny\\nz\\n').swap(1, 3) == 'z\\ny\\nx\\n'"
@@ -255,7 +256,7 @@ Answer with the files repaired, the answers of the copies and the names of the a
 For each file, a fresh agent looks for the fault, and then another fresh agent, which knows only that claim and the file, tries to show that the claim is wrong. When it does,
 the file is searched once more with what it said. Then the file is repaired. A file that is found early is checked and repaired early, whatever the others do.
 Answer with one line for each file: the fault, and what the second agent said.""",
-    f"""cd check && {UV} -c "{SCENES}" """, planted, lambda place: flows(place, 4)),
+    f"""cd xtask/check && {UV} -c "{SCENES}" """, planted, lambda place: flows(place, 4)),
   "judges": ("""The line `about` of tally/tool.toml is what a person reads when he chooses his tools, and it says too little. Let three fresh agents each write a better one,
 of at most 90 characters, from the code beside it. Then let three fresh judges choose the best for that person. A judge must not be able to favour a line for who wrote it or
 for where it stands in the list. Put the line with the most votes in place, and answer with the three lines and their votes.""",
@@ -356,8 +357,8 @@ def comments(code):
 
 def digest(text):
   """Which text a model read at its start."""
-  parts = [text / "crates/furb-agent/text/engine.py", text / "crates/furb-agent/text/instructions.md", *sorted((text / "kits").glob("*/agent.py"))]
-  return hashlib.sha256(b"".join(part.read_bytes() for part in parts)).hexdigest()[:12]
+  parts = [text / "crates/furb-agent/text/engine.py", text / "crates/furb-agent/text/instructions.md", *sorted((text / "kits").glob("*/agent.py")), *sorted((text / "kits").glob("*/skills/*/*.md"))]
+  return hashlib.sha256(b"".join(f"{part.relative_to(text)}\n".encode() + part.read_bytes() for part in parts)).hexdigest()[:12]
 
 def quiet(place):
   """Whether nothing goes on in a session: no reply, no command and no ask of any agent but to a person."""
@@ -385,7 +386,7 @@ def talks(place, env, how, then, task):
   if not then:
     try: got = said(place, env, how, task)
     except subprocess.TimeoutExpired: return "", [f"no answer after {LIMIT} s", *waits(place)]
-    return got.stdout.strip(), got.stderr.strip().splitlines()[-1:] if got.returncode else []
+    return got.stdout.strip(), [([f"furb {how} ended with {got.returncode} and no word"] + got.stderr.strip().splitlines())[-1]] if got.returncode or not got.stdout.strip() else []
   end, left, still, began = time.monotonic() + LIMIT, [*then], 0, []
   says = lambda verb, words: began.append(subprocess.Popen([place / "furb", verb, words], cwd=place / "w", env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
   try:
@@ -466,7 +467,7 @@ def played(model, name, text, label, task, proof, files, how, place):
     began = time.monotonic()
     answer, why = talks(place, env, *ROOMS.get(name, ("ask", [])), task)
     took, right, (codes, raised, asks), spent = time.monotonic() - began, proves(place / "w", proof, answer), told(place), collections.Counter()
-    for _, _, _, cost in replies(place): spent.update({"out": cost.get("out", 0), "new": cost.get("new", 0) + cost.get("written", 0), "read": cost.get("read", 0), "usd": cost.get("usd") or 0})
+    for whole, read, out in [reply for log in place.glob("h/sessions/*/*/log") for reply in bench.replies(log)]: spent.update({"out": out, "new": whole - read, "read": read, "usd": bench.price(model.split("/")[0], whole, read, out) if model.split("/")[0] in bench.LIST else 0})
     used = {power: sum(len(re.findall(form, code)) for code in codes) for power, form in POWERS.items()}
     notes = how(place) if how else []
     faults = [note for note in notes if note[0] != "+"]
@@ -521,6 +522,14 @@ def control():
   if [looped(Log([reply(1, code)]))[0] for code in ("for one in ones: got = await ask(bool, one)", "async def one(p): return await consult(bool, p)\nawait asyncio.gather(*[one(p) for p in ones])", "got = await ask(bool, one)")] != ["+a loop asked for each judgment"] * 2 + ["+no loop asked"]: faults.append("looped() judges a loop wrong")
   broke = [("main", 1, "wrote", ["", "reply1", 0, "await plan()\n"]), ("main", 2, "reply", ["", "", "haiku/low", "", [["from reply1", "Traceback (most recent call last)"]]])]
   if [code for _, _, code, _ in replies(Log(broke))] != ["await plan()\n"] or replies(Log(broke[:1])): faults.append("replies() leaves out a program that raised, or takes one that still runs")
+  with tempfile.TemporaryDirectory() as to:
+    ended = lambda name, new, read: ["done", name, ["pass", None, {"new": new, "read": read, "out": 10}], None]
+    with contextlib.closing(sqlite3.connect(f"{to}/log")) as db:
+      db.execute("create table log(row integer primary key, at, kind, said)"); db.execute("create view entry as select * from log")
+      for many, rows in ((2, [["created"], ["reply", "ask1", "haiku", 0, [["ask1", "x" * 320]]], ended("reply2", 100, 0), ["reply", "ask1", "haiku", 1, [["reply2", "x" * 320]]], ["stop", None, "reply4"]]), (1, [["created"], ["reply", "ask7", "haiku", 2, [["ask7", "y"]]], ended("reply7", 5, 200)])):
+        for words in rows: db.execute("insert into log(at, kind, said) values ((select 1 + count(*) from log), ?, ?)", [words[0], json.dumps(words)])
+        db.commit()
+        if len(got := bench.replies(f"{to}/log")) != many or got[-1] != [(5 + 200, 200, 10), (200, 100, 10)][many - 1]: faults.append(f"the replies of a log are counted wrong, {many} of its own: {got}")
   if [note for note in answers(Log([("main", 1, "wrote", ["", "reply1", 0, "ceiling(2)\n"]), ("main", 2, "reply", ["", "", "haiku/low", "", [["from reply1", "Traceback (most recent call last)\nNameError: name 'ceiling' is not defined"]]])])) if note.startswith("+ceiling")]: faults.append("answers() counts a call of a name that nothing binds")
   asked_model, knew = ("main", 1, "reply", ["", "", "haiku/low"]), ("main", 3, "answer", ["", "", "", "x"])
   if [at_once(Log(rows))[0][0] for rows in ([asked_model, knew], [asked_model, ("main", 2, *asked_model[2:]), knew])] != ["+", "2"]: faults.append("at_once() counts the replies wrong")

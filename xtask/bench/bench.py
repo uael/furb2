@@ -512,16 +512,17 @@ def replies(log):
   with opened(log) as db:
     said = [(at, json.loads(words)) for at, words in db.execute("select at, said from entry where kind in ('reply', 'done', 'stop') order by row")]
     names = [name for name, in db.execute("select 'reply' || row from log where kind = 'reply' order by row")]
+    [own], = db.execute("select max(row) from log where kind = 'created'")
   began, counted, ended = {}, {}, {}
   for at, words in said:
     if words[0] == "reply": began[names[len(began)]] = at, sum(len(text) for _, text in words[4])
     elif words[0] == "done" and words[1] in began and words[2] and words[2][2]: counted[words[1]], ended[words[1]] = words[2][2], at
     elif words[0] == "stop" and words[2] in began and words[2] not in counted: ended[words[2]] = at
-  speed, past, rows = sum(one["out"] for one in counted.values()) / max(1, sum(ended[name] - began[name][0] for name in counted)), 0, []
+  speed, past, rows = sum(one["out"] for one in counted.values()) / max(1, sum(ended[name] - began[name][0] for name in counted)), 0, {}
   for name in began:
-    if name in counted: one = counted[name]; past = sum(one.get(k) or 0 for k in ("read", "written", "new")); rows.append((past, one.get("read") or 0, one["out"]))
-    elif name in ended: new = round(began[name][1] / 3.2); rows.append((past + new, past, round(speed * (ended[name] - began[name][0])))); past += new
-  return rows
+    if name in counted: one = counted[name]; past = sum(one.get(k) or 0 for k in ("read", "written", "new")); rows[name] = past, one.get("read") or 0, one["out"]
+    elif name in ended: new = round(began[name][1] / 3.2); rows[name] = past + new, past, round(speed * (ended[name] - began[name][0])); past += new
+  return [row for name, row in rows.items() if int(name.removeprefix("reply")) >= own]  # the log of a copy holds what its source paid too
 
 
 def used(run, since=0):
@@ -638,11 +639,11 @@ def why(*runs):
   """The tokens of a run of furb by cause: a part of the past is paid again by each reply after it."""
   cost, count, calls = collections.Counter(), collections.Counter(), r"\b(?:bash|read|write|ask|files)\("
   for log in [path for run in runs for path in sorted((STORE / "runs" / run).glob("log*"))]:
-    with opened(log) as db: said = [(row, kind, json.loads(words)) for row, kind, words in db.execute("select row, kind, said from entry order by row")]
+    with opened(log) as db: said = [(row, kind, json.loads(words)) for row, kind, words in db.execute("select row, kind, said from entry order by row")]; [own], = db.execute("select max(row) from log where kind = 'created'")
     past, asked, start = [], {}, None
     for row, kind, words in said:
       if kind == "reply": asked[f"reply{row}"] = past = [*past[:words[3]], *map(tuple, words[4])]
-      if kind != "done" or words[1] not in asked or not words[2] or not words[2][2]: continue
+      if kind != "done" or row < own or words[1] not in asked or not words[2] or not words[2][2]: continue
       parts, (code, _, one) = asked[words[1]], words[2]; sent, long = sum(one.get(k) or 0 for k in ("read", "written", "new")), sum(len(text) for _, text in parts)
       start = max(0, sent - long / 3.2) if start is None else start; each, seen = (sent - start) / max(1, long), set()
       cost["the start: rules and kits"] += start; cost["written by the model"] += one.get("out") or 0; count.update(replies=1, calls=len(re.findall(calls, code)), missed=(one.get("written") or 0) + (one.get("new") or 0))

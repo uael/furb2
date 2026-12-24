@@ -104,7 +104,7 @@ ask = "Another agent runs `n = await ask(int, 'How many?', to='you')`. You run `
 choices = ["n is None", "n is the text 'no access'", "The await raises Refused with 'no access'", "The await goes on until you answer an int"]
 right = "C"
 at = "crates/furb-agent/text/engine.py"
-line = "if error: raise Refused(error)"
+line = "if error: raise Refused("
 text = "answer(Refused(why)) raises why in who asked"
 
 [[question]]
