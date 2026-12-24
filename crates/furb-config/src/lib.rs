@@ -18,9 +18,10 @@
 //! that file and those before it say for all models. Kits stand in `.furb/kits` of the folder of the session, in that of the project, in the
 //! home of furb and in furb itself. Of two with one name, the first of these places wins.
 //!
-//! What a project brings, its file and its kits, counts only once the person said yes to it, as it was then. Until then a value gives way to the
-//! next file, and a kit is as if it were not there. The setting [`TRUST`] keeps what he said, in the part of his own file for that very folder
-//! and nowhere else. So a folder that somebody cloned starts nothing, and a change that a pull brings waits again.
+//! What a project brings, its file and its kits as one, counts only once the person said yes to it, as it was then. Until then a value gives way to
+//! the next file, and a kit is as if it were not there. The setting [`TRUST`] keeps what he said, in the part of his own file for that very folder
+//! and nowhere else. So a folder that somebody cloned starts nothing. After a change that a pull brings all of it waits again: the values from
+//! before hold meanwhile, and the kits do not.
 //!
 //! A secret never stands in a setting. Its value names the file, the variable or the keychain that holds it.
 //!
@@ -177,8 +178,8 @@ impl Config {
   #[must_use]
   pub fn again(&self, known: &Known) -> Self { Self(self.0.again(known)) }
 
-  /// The same settings, once the home of furb holds their JSON Schema, by which an editor completes the file of the person, and the text of
-  /// each file that is TOML now, for a session that begins while it is torn. What cannot be written is told among what is wrong, and stops nothing.
+  /// The same settings, once the home of furb holds the text of each file that is TOML now, for a session that begins while it is torn.
+  /// What cannot be written is told among what is wrong, and stops nothing.
   #[must_use]
   pub fn kept(self) -> Self { Self(self.0.kept()) }
 
@@ -212,9 +213,6 @@ impl Config {
   /// All settings, all that is wrong and all that waits for a yes, as a session gives them to a window.
   pub fn said(&self) -> Value { self.0.said() }
 
-  /// A JSON Schema of `furb.toml` with each key that these kits have.
-  pub fn schema(&self) -> Value { self.0.schema() }
-
   /// The value that a person means by what he typed, or why the setting cannot be that. Nothing stands for the default.
   /// A no is judged by the files as they are now, so a kit that was made just now has its name already.
   pub fn wants(&self, key: &str, said: &Value) -> Outcome<Option<Value>> { self.0.wants(key, said) }
@@ -226,7 +224,8 @@ impl Config {
   /// Writes a setting into the file where it counts, and tells the file, the line, the old value and the new one. All else in that file
   /// stays as it stands. These settings do not change: read them [`again`](Self::again).
   ///
-  /// What it writes into the file of the project counts at once, and so does a kit that waited and is turned on for this folder or in that file.
+  /// What it writes into the file of the project counts at once, and it writes nothing there while that file waits for a yes. To turn on a kit
+  /// that waits, for this folder or in that file, says yes to all that stands beside it.
   pub fn set(&self, wish: &Wish) -> Outcome<String> { self.0.set(wish) }
 }
 

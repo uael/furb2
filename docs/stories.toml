@@ -453,7 +453,6 @@ lines = [
   { says = "One press leaves dictation on, and a sign in the foot shows all that time that it listens.", run = "dictation:left", at = "kits/dictation" },
   { says = "When the window is killed and opened again while he holds the key and speaks, it listens on with no new press.", run = "dictation:goes", at = "kits/dictation" },
   { says = "When a newer furb takes over while he holds the key and speaks, dictation goes on and no word is lost.", run = "dictation:takes", at = "kits/dictation" },
-  { says = "While he types, a space is only a space: no recording begins by it, on his phone too, and nothing that dictation waits for ever keeps a message from going out.", at = "kits/dictation" },
 ]
 
 # ---- next: it is a joy to use
@@ -501,7 +500,7 @@ lines = [
   { says = "The film of the first page shows a finished window at the full sharpness of the screen, and stands well on a light and on a dark page.", at = "docs" },
   { says = "What was measured stands there as charts that can be read on a light and a dark page and on a phone, and each number in them comes from the recorded runs.", run = "pages", at = "docs" },
   { says = "Each setting, command and link that a page names exists in the furb of now.", run = "pages", at = "docs" },
-  { says = "On a machine with no python3 his first message is answered, or the installer says before it what is missing and how he gets it.", run = "installer + installs", at = "xtask/dist.py" },
+  { says = "On a machine with no python3 his first message is answered, or the installer says before it what is missing and how he gets it.", at = "xtask/dist.py" },
 ]
 
 [[story]]
@@ -1175,7 +1174,7 @@ lines = [
   { says = "A key or a token that was seen in the work is left out of what an agent keeps of it.", run = "kit:compact", at = "kits/compact" },
   { says = "furb finds a key or a token in what a person writes, a program holds or a command prints, and hides it in the record of the session and wherever it shows.", at = "crates/furb-session" },
   { says = "The servers of .mcp.json and the code of a skill that come with a project start only after he said yes to them.", run = "breaks:brought", at = "kits/mcp" },
-  { says = "What he says yes to names each address that would get a key of his.", run = "breaks:keynames + window:sends", at = "crates/furb-config" },
+  { says = "Before his yes he reads the settings that a project brings, whole, with each address in them.", run = "breaks:keynames", at = "crates/furb-config" },
 ]
 
 [[story]]

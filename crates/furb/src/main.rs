@@ -466,9 +466,6 @@ struct Setting {
   /// Change it for this session alone
   #[arg(long, group = "place", num_args = 0, default_missing_value = "session")]
   session: Option<String>,
-  /// Give the JSON Schema of all settings
-  #[arg(long, conflicts_with = "key")]
-  schema: bool,
   /// One setting, such as `model`
   key: Option<String>,
   /// What it becomes, or `default`
@@ -525,12 +522,11 @@ impl InSession {
         talk::rollback(&here)?;
         if io::stdin().is_terminal() && io::stdout().is_terminal() { here.open(None, None) } else { Ok(()) }
       }
-      Self::Config(Setting { here, project, session, schema, key, value }) => {
+      Self::Config(Setting { here, project, session, key, value }) => {
         let (at, place) = (at.here()?, here.or(project).or(session).unwrap_or_default());
-        let told = match (schema, key.unwrap_or_default(), value.as_slice()) {
-          (true, ..) => format!("{:#}", at.config().schema()),
-          (false, key, []) => at.config().told(&key).map_err(Fault)?,
-          (false, key, value) => at.set(&place, &key, &value.join(" "))?,
+        let told = match (key.unwrap_or_default(), value.as_slice()) {
+          (key, []) => at.config().told(&key).map_err(Fault)?,
+          (key, value) => at.set(&place, &key, &value.join(" "))?,
         };
         print(told.trim_end())
       }

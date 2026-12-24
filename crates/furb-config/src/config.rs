@@ -6,15 +6,11 @@ use serde::{Deserialize as _, Serialize, de::{DeserializeOwned, IntoDeserializer
 use serde_json::{Map, Value, json};
 use std::{collections::{BTreeMap, BTreeSet}, env, fmt::Write as _, fs, io, os::unix::fs::MetadataExt as _, path::{Path, PathBuf}};
 use toml_edit::{Document, DocumentMut, Item, Table, TableLike, TomlError, Value as Toml, ser::ValueSerializer};
-use trust::{ELSEWHERE, Trust, Waiting, way};
+use trust::{ELSEWHERE, Thing, Trust, way};
 
 mod trust;
 
 const HEAD: &str = "# Your settings of furb. `furb config` lists each key with what it does.\n";
-/// The schema that furb keeps in its home for an editor, and its title, by which furb knows a file that it made.
-const SCHEMA: &str = "furb.schema.json";
-const TITLE: &str = "furb.toml";
-const FOREIGN: &str = "furb did not make this file, so your editor cannot check furb.toml. Move it away, and furb writes its schema there";
 const SECRET: &str = "the place of a secret and never the secret: { file = \"~/a.key\" }, { env = \"NAME\" } or { keychain = \"service\" }";
 const KINDS: &str = "text, number, percent, seconds, secret, yes or no, words with \" or \" between them, or list of texts, numbers or tables";
 /// The models by what they are for. Where a model is named, the name of such a list stands for the first one of it that answers now.
@@ -22,8 +18,6 @@ const LISTS: [(&str, &str, &str); 2] = [
   ("cheap", "Models for simple tasks", "The models for small work, such as [\"haiku/low\", \"codex/gpt-6-luna\"]. Where a model is named, cheap stands for the first of them that answers now, with its effort. By default the one that each provider names"),
   ("strong", "Models for complex tasks", "The models for hard work, such as [\"opus/xhigh\"]. Where a model is named, strong stands for the first of them that answers now, with its effort. By default the one that each provider names"),
 ];
-const SOME: &str = "What a kit does with some models alone, by their name or its start, such as [models.\"opus*\".kits.clock]";
-const PARTS: &str = "What you alone want in one project, by its folder, such as [project.\"~/src/name\"]. It stands in your own file alone";
 
 /// How much of the memory of the machine one command may hold, in percent, when nobody says another share.
 const HALF: f64 = 50.0;
@@ -98,7 +92,7 @@ pub(crate) struct Config {
   leaving: Vec<String>,
   /// Kits of the build that went after that look, each with its `kit.toml`, for as long as that is not back.
   gone: Vec<(String, PathBuf)>,
-  waits: Vec<Waiting>,
+  waits: BTreeMap<String, Thing>,
 }
 
 /// A file as it was read, by the name that a person gives it.
@@ -208,15 +202,6 @@ fn other(model: &str, models: &[String]) -> String {
   format!("{model}{}. They answer for {}", near(model, models.iter().map(String::as_str)), models.join(", "))
 }
 
-fn object(all: &Map<String, Value>, others: &Value, about: &str) -> Value {
-  json!({"type": "object", "properties": all, "additionalProperties": others, "description": about})
-}
-
-/// The schema of each setting, by its name after `head`.
-fn schemas<'a>(all: impl IntoIterator<Item = &'a Setting>, head: &str) -> Map<String, Value> {
-  all.into_iter().map(|one| (one.key.strip_prefix(head).unwrap_or(&one.key).to_owned(), one.schema())).collect()
-}
-
 impl Setting {
   fn new(key: String, kind: &str, default: Value, about: String) -> Self {
     Self { key, kind: kind.to_owned(), default, about, title: String::new(), words: BTreeMap::new(), least: 0.0, fields: Vec::new() }
@@ -291,28 +276,6 @@ impl Setting {
     let secret = self.fields.iter().any(|field| field.kind == "secret");
     let kind = if value.is_object() { "a table" } else if value.is_array() { "a list" } else if secret { "what stands there" } else { "" };
     if kind.is_empty() { format!("{:.80}", written(value)) } else { kind.to_owned() }
-  }
-
-  /// What `fits` lets through, as a JSON Schema says it.
-  fn schema(&self) -> Value {
-    let mut all = match self.kind.as_str() {
-      "text" => json!({"type": "string"}),
-      "number" | "seconds" => json!({"type": "number", "minimum": self.least}),
-      "percent" => json!({"type": "number", "exclusiveMinimum": 0, "maximum": 100}),
-      "yes or no" => json!({"type": "boolean"}),
-      "secret" => {
-        let place = json!({"file": {"type": "string"}, "env": {"type": "string"}, "keychain": {"type": "string"}});
-        json!({"type": "object", "minProperties": 1, "maxProperties": 1, "additionalProperties": false, "properties": place})
-      }
-      "table" => object(&schemas(&self.fields, ""), &json!(false), ""),
-      words => self.each().map_or_else(|| json!({"enum": words.split(" or ").collect::<Vec<_>>()}), |each| json!({"type": "array", "items": each.schema()})),
-    };
-    if let Some(all) = all.as_object_mut() {
-      all.insert("description".to_owned(), json!(self.about));
-      all.extend((!self.title.is_empty()).then(|| ("title".to_owned(), json!(self.title))));
-      all.extend((!self.default.is_null()).then(|| ("default".to_owned(), self.default.clone())));
-    }
-    all
   }
 
   /// A value as a person types it: one of its words, a text as it stands, and all else as TOML or JSON.
@@ -400,7 +363,7 @@ impl Config {
   /// Read all. `known` holds the last good values, which stay where a file says what cannot be, and `old` the kits, for the same.
   pub(crate) fn read(shipped: Shipped, places: Places, old: Option<&Self>, known: &Known) -> Self {
     let (origin, machine) = (origin(&places.folder), machine(&places));
-    let mut all = Self { shipped, places, origin, keys: Vec::new(), kits: Vec::new(), wrong: Vec::new(), trust: Trust::default(), waits: Vec::new(), leaving: Vec::new(), gone: Vec::new(), stamps: vec![(PathBuf::from(ZONE), stamp(Path::new(ZONE)))], machine };
+    let mut all = Self { shipped, places, origin, keys: Vec::new(), kits: Vec::new(), wrong: Vec::new(), trust: Trust::default(), waits: BTreeMap::new(), leaving: Vec::new(), gone: Vec::new(), stamps: vec![(PathBuf::from(ZONE), stamp(Path::new(ZONE)))], machine };
     let mine = all.parsed(&all.shipped.mine.clone(), Layer::Last);
     all.trusted(mine.as_ref(), known);
     all.find(old);
@@ -416,13 +379,9 @@ impl Config {
     let core = core.into_iter().chain(lists).map(|(key, title, kind, default, about)| Setting { title: title.to_owned(), ..Setting::new(key.to_owned(), kind, default, about) });
     let each = core.chain([close]).chain(all.kits.iter().flat_map(|kit| kit.settings.clone()));
     all.keys = each.map(|one| Key { value: one.default.clone(), one, from: None, rank: Layer::Default, turned: None }).collect();
-    let schema = all.shipped.home.join(SCHEMA);
-    if !ours(&schema) {
-      all.stamps.push((schema.clone(), stamp(&schema)));
-      all.refuse((all.places.short(&schema), 0, Layer::Default), "", FOREIGN.to_owned());
-    }
 
-    let [shared, own] = [(all.shared(), Layer::Project), (all.shipped.own.clone(), Layer::Own)].map(|(path, rank)| all.parsed(&path, rank));
+    let shared = if all.counts() { all.parsed(&all.shared(), Layer::Project) } else { None };
+    let own = all.parsed(&all.shipped.own.clone(), Layer::Own);
     let whole = [(&mine, Layer::Mine), (&shared, Layer::Project), (&own, Layer::Own)];
     let [of_mine, of_all, of_own] = whole.map(|(source, rank)| source.as_ref().map(|source| (source, source.doc.as_table() as &dyn TableLike, rank)));
     let mut tables: Vec<_> = of_mine.into_iter().chain(of_all).collect();
@@ -453,8 +412,8 @@ impl Config {
       all.give(one, all.trust.value(), (from, Layer::Part(0)));
     }
     all.keep(old, known);
-    if let (Some((_, why)), Some(one)) = (all.waits(), all.waits.last()) {
-      all.refuse((one.file.clone(), one.line, Layer::Default), TRUST, why);
+    if let Some((_, why)) = all.waits() {
+      all.refuse((all.places.short(&all.places.folder), 0, Layer::Default), TRUST, why);
     }
     all.join();
     all.order();
@@ -467,10 +426,10 @@ impl Config {
     // What another kit turned was never told as the value of its line, so these settings say it.
     let turned = old.into_iter().flat_map(|old| &old.keys).filter(|key| key.turned.is_some()).map(|key| (&key.one.key, &key.value, &key.from));
     for (name, value, from) in known.iter().map(|(name, (value, from))| (name, value, from)).chain(turned) {
-      let Some(from) = from.as_ref().filter(|from| name != TRUST && (from.0 != shared || self.holds_yes(name, value))) else { continue };
+      let Some(from) = from.as_ref().filter(|from| name != TRUST && (from.0 != shared || self.counted())) else { continue };
       let lost = self.wrong.iter().filter(|one| one.file == from.0 && (one.key.is_empty() || one.key == *name)).map(|one| one.rank).max();
       // The value to which he said yes holds on while another one waits.
-      let lost = lost.or_else(|| (from.0 == shared && self.waits_for(name)).then_some(Layer::Project));
+      let lost = lost.or_else(|| (from.0 == shared && !self.counts()).then_some(Layer::Project));
       if let Some(rank) = lost && let Ok(one) = self.setting(name) && one.fits(value).is_ok() {
         self.give(one, value.clone(), (from.clone(), rank));
       }
@@ -549,8 +508,8 @@ impl Config {
     let mut kits = BTreeMap::new();
     // The folder of an agent has its name, so `kits` alone would be that of an agent, and a kit `log` right below would be taken for a log.
     let session = self.shipped.own.parent().map(|folder| folder.join(".furb/kits"));
-    let shared = self.places.folder.join(".furb/kits");
-    for place in session.into_iter().chain([shared.clone(), self.shipped.home.join("kits"), self.shipped.root.join("kits")]) {
+    let shared = self.counts().then(|| self.places.folder.join(".furb/kits"));
+    for place in session.into_iter().chain(shared).chain([self.shipped.home.join("kits"), self.shipped.root.join("kits")]) {
       self.stamps.push((place.clone(), stamp(&place)));
       let before: Vec<&Kit> = old.into_iter().flat_map(|old| &old.kits).filter(|kit| kit.folder.parent() == Some(&place)).collect();
       // A person takes away kits of his own. Those of furb go with the folder of its build, which is no wish of anybody.
@@ -573,9 +532,6 @@ impl Config {
           continue;
         }
         let of = |source: &Source| Kit::of(&name, &folder, source.doc.as_item());
-        if place == shared && path.exists() && !self.lets_kit(&name, &folder, |all| of(&all.parsed(&path, Layer::Default)?).ok()) {
-          continue;
-        }
         let read = self.parsed(&path, Layer::Default).map(|source| of(&source).map_err(|why| (source.file, why)));
         let kit = match read {
           Some(Ok(kit)) => Some(kit),
@@ -640,7 +596,7 @@ impl Config {
       let key = if head == "models." { format!("models.\"{name}\"") } else { format!("{head}{name}") };
       let under = format!("{key}.");
       let plain = modeled(&under).map_or(under.as_str(), |(_, plain)| plain);
-      let more = key == "models" || self.keys.iter().map(|one| &one.one).chain(self.brought().flat_map(|kit| &kit.settings)).any(|one| one.key.starts_with(plain));
+      let more = key == "models" || self.keys.iter().any(|one| one.one.key.starts_with(plain));
       if let Some(table) = item.as_table_like().filter(|_| more) {
         self.walk(source, table, (&under, rank));
         continue;
@@ -651,9 +607,6 @@ impl Config {
         if !matches!(rank, Layer::Part(_)) {
           self.refuse((source.file.clone(), line, rank), TRUST, ELSEWHERE.to_owned());
         }
-        continue;
-      }
-      if rank == Layer::Project && value.as_ref().is_ok_and(|value| !self.lets(&key, value, (&source.file, line))) {
         continue;
       }
       let fits = |one: Setting| value.and_then(|value| one.fits(&value).map(|()| (one, value)));
@@ -797,7 +750,7 @@ impl Config {
 
   /// The kit of a key, when it waits for a yes.
   fn waiting<'a>(&self, key: &'a str) -> Option<&'a str> {
-    kit_of(key).filter(|name| self.kit(name).is_none() && self.waits_for(&format!("kit {name}")))
+    kit_of(key).filter(|name| !self.counts() && self.kit(name).is_none() && self.places.folder.join(".furb/kits").join(name).exists())
   }
 
   fn unnamed(&self, key: &str, [here, more]: [&str; 2]) -> String {
@@ -827,9 +780,6 @@ impl Config {
     self.running().find(|kit| self.answers(kit, model)).ok_or_else(|| {
       let models: Vec<String> = self.running().flat_map(|kit| self.answered(kit)).collect();
       let off = || self.kits.iter().filter(|kit| !self.runs(&kit.name) && !self.answered(kit).is_empty());
-      if let Some((kit, (_, why))) = self.brought().find(|kit| self.answers(kit, model)).zip(self.waits()) {
-        return format!("the kit {} answers for the model {model}, and it does not count yet: {why}", kit.name);
-      }
       let one = off().find(|kit| self.answers(kit, model)).or_else(|| off().next().filter(|_| models.is_empty()));
       // Where one that is off has this very model, a list of the others hides what helps.
       let known = if one.is_some() || models.is_empty() { String::from(model) } else { other(model, &models) };
@@ -1005,32 +955,7 @@ impl Config {
     json!({"keys": keys.collect::<Vec<_>>(), "wrong": self.wrong, "waits": self.waits})
   }
 
-  /// A JSON Schema of `furb.toml`, by which an editor completes and checks each key as `walk` does.
-  pub(crate) fn schema(&self) -> Value {
-    // What each kit can be set to: all, or all but whether it is on.
-    let kits = |from: usize| -> Map<String, Value> {
-      let about = |kit: &Kit| kit.settings.first().map_or_else(String::new, |on| on.about.clone());
-      let one = |kit: &Kit| object(&schemas(kit.settings.iter().skip(from), &format!("kits.{}.", kit.name)), &json!(false), &about(kit));
-      self.kits.iter().map(|kit| (kit.name.clone(), one(kit))).collect()
-    };
-    let whole = |others: &Value| {
-      let some = object(&[("kits".to_owned(), object(&kits(1), others, ""))].into_iter().collect(), &json!(false), "");
-      let mut all = schemas(self.keys.iter().map(|key| &key.one).filter(|one| !one.key.contains('.') && one.key != TRUST), "");
-      all.insert("models".to_owned(), object(&Map::new(), &some, SOME));
-      all.insert("kits".to_owned(), object(&kits(0), others, ""));
-      all
-    };
-    // Another folder can hold kits that this one lacks, so its part takes any name of a kit.
-    let mut part = whole(&json!({"type": "object"}));
-    part.extend(self.key(TRUST).map(|key| (TRUST.to_owned(), key.one.schema())));
-    let part = object(&part, &json!(false), "");
-    let mut all = whole(&json!(false));
-    all.insert("project".to_owned(), object(&Map::new(), &part, PARTS));
-    json!({"$schema": "http://json-schema.org/draft-07/schema#", "title": TITLE, "type": "object", "properties": all, "additionalProperties": false})
-  }
-
-  /// Keep the schema that the file of the person names. That file serves each folder, so no kit of a project or of a session is in it. Only an editor
-  /// needs it, so its loss is told and stops nothing. A file that furb did not make stays, and `read` tells it.
+  /// Keep the text of each file that is TOML now, for a session that begins while it is torn. A loss is told and stops nothing.
   pub(crate) fn kept(mut self) -> Self {
     for path in [self.shipped.mine.clone(), self.shared()] {
       let (whole, Ok(text)) = (self.whole(&path), fs::read_to_string(&path)) else { continue };
@@ -1039,13 +964,6 @@ impl Config {
       if let Err(why) = made.and_then(|()| files::replace(&whole, text.as_bytes())) {
         self.refuse((self.places.short(&whole), 0, Layer::Default), "", why.to_string());
       }
-    }
-    let nowhere = Places { folder: self.shipped.home.clone(), ..self.places.clone() };
-    let schema = format!("{:#}\n", Self::read(Shipped { own: PathBuf::new(), ..self.shipped.clone() }, nowhere, None, &Known::new()).schema());
-    let path = self.shipped.home.join(SCHEMA);
-    let stands = !ours(&path) || fs::read_to_string(&path).is_ok_and(|old| old == schema);
-    if !stands && let Err(why) = files::replace(&path, schema.as_bytes()) {
-      self.refuse((self.places.short(&path), 0, Layer::Default), "", why.to_string());
     }
     self
   }
@@ -1085,8 +1003,8 @@ impl Config {
   }
 
   fn judged(&self, key: &str, said: &Value) -> Outcome<Option<Value>> {
-    let waiting = || self.brought().flat_map(|kit| &kit.settings).find(|one| one.key == key).cloned();
-    let one = self.setting(key).or_else(|why| waiting().ok_or(why))?;
+    let waits = || self.waiting(key).filter(|name| on(name) == key).map(|_| Setting::new(key.to_owned(), "yes or no", Value::Null, String::new()));
+    let one = self.setting(key).or_else(|why| waits().ok_or(why))?;
     if said.as_str().is_some_and(|text| text.trim() == "default") {
       return Ok(None);
     }
@@ -1105,7 +1023,14 @@ impl Config {
     if asked.key == TRUST {
       return self.say(asked);
     }
-    self.accept_kit(asked)?.as_ref().unwrap_or(self).place(asked)
+    // To turn a kit on that waits, for this folder or for all who have it, takes what the folder brings as it is now.
+    if self.waiting(&asked.key).is_some() && matches!(asked.place.as_str(), "here" | "project") && self.wants(&asked.key, &asked.value)? == Some(json!(true)) {
+      let lock = self.lock()?;
+      self.accept_own()?;
+      drop(lock);
+      return self.again(&Known::new()).place(asked);
+    }
+    self.place(asked)
   }
 
   fn place(&self, asked: &Wish) -> Outcome<String> {
@@ -1123,9 +1048,9 @@ impl Config {
       _ => return Err(format!("a setting goes to mine, here, project, session or a folder such as ~/src, and not to {place}")),
     };
     let lock = self.lock()?;
-    // The yes first: one to a value that stands nowhere changes nothing, and a value with no yes stands in the file of all.
-    if *path == shared && let Some(value) = &want {
-      self.accept_value(key, value)?;
+    if *path == shared {
+      self.apart().map_or(Ok(()), Err)?;
+      self.change(mine, |_| Ok(()))?; // it takes the new digest after this, so one that cannot be written refuses the change before anything moved
     }
     self.change(path, |doc| {
       let parted = || doc.get("project").and_then(Item::as_table_like).into_iter().flat_map(|all| all.iter());
@@ -1138,6 +1063,9 @@ impl Config {
       };
       put(doc, &way(part, key), want.as_ref())
     })?;
+    if *path == shared {
+      self.accept_own()?;
+    }
     drop(lock);
     let new = self.again(&Known::new()).kept();
     Ok(self.moved(&new, key, (want, &self.places.short(path))))
@@ -1181,8 +1109,8 @@ impl Config {
   fn change(&self, path: &Path, change: impl FnOnce(&mut DocumentMut) -> Outcome<()>) -> Outcome<()> {
     let fault = |why: io::Error| format!("{}: {why}", path.display());
     let (head, text) = match fs::read_to_string(path) {
-      Err(why) if why.kind() == io::ErrorKind::NotFound => (if *path == self.shipped.mine { named(&self.shipped) } else { String::new() } + HEAD, String::new()),
-      got => (String::new(), got.map_err(fault)?),
+      Err(why) if why.kind() == io::ErrorKind::NotFound => (HEAD, String::new()),
+      got => ("", got.map_err(fault)?),
     };
     let mend = |(line, why)| format!("{}:{line}: mend this first: {why}", self.places.short(path));
     let mut doc: DocumentMut = text.parse().map_err(|why| mend(torn(&text, &why)))?;
@@ -1215,22 +1143,6 @@ impl Config {
     }
     said
   }
-}
-
-/// Whether furb may write its schema at this path: nothing stands there, or a schema that furb made.
-fn ours(path: &Path) -> bool {
-  match fs::read_to_string(path) {
-    Ok(text) => serde_json::from_str::<Value>(&text).is_ok_and(|schema| schema.get("title").and_then(Value::as_str) == Some(TITLE)),
-    Err(why) => why.kind() == io::ErrorKind::NotFound && !path.is_symlink(),
-  }
-}
-
-/// The comment by which an editor finds the schema. Its path goes from the file of the person to the home of furb, so it is the same on each
-/// machine. A file that a project shares has none: no path leads from there to the home of each person who has it.
-fn named(shipped: &Shipped) -> String {
-  let schema = shipped.home.join(SCHEMA);
-  let way = shipped.mine.ancestors().skip(1).enumerate().find_map(|(up, folder)| Some((up, schema.strip_prefix(folder).ok()?)));
-  way.map_or_else(String::new, |(up, rest)| format!("#:schema {}{}\n", if up == 0 { "./".to_owned() } else { "../".repeat(up) }, rest.display()))
 }
 
 /// Put a value at its place in a file, or take it away. All else stays as it stands, each comment too.

@@ -4,7 +4,7 @@ What a kit may declare stands in the skill `kits`. What was decided on files, th
 
 ## Settings
 
-One Rust type holds the keys. The defaults, `furb config`, the form, the messages and the schema for an editor come from it, so none can
+One Rust type holds the keys. The defaults, `furb config`, the form and the messages come from it, so none can
 differ. One function reads the files and gives a value. Nothing else looks for a setting, so a test gets its own.
 
 What the build added:
@@ -12,14 +12,9 @@ What the build added:
 - `furb config <key> <value>` writes where the value comes from now: your file, or the part of it for this project. `--here` names that part,
   and `--project` names the file that the project shares. The word `default` takes a value out of the file.
 - `FURB_HOME` moves `furb.toml` with all else that furb keeps, so a check never touches the file of a person.
-- `furb config --schema` prints the JSON Schema of the folder where it runs, with each kit that stands there, on or off. In the part of
-  another project any name of a kit passes, since that folder can hold kits of its own.
-- The file of the person that furb makes begins with `#:schema ../../.furb/furb.schema.json`, which Taplo and Tombi follow from the place of
-  the file. furb keeps that schema in its home: it writes it before the file, and again when a session opens or a kit or a setting changes.
-  A file there that lacks the title of its schema is not of furb: it stays, and is told as a wrong setting is.
-  Weight 88. An address (0) needs the network and knows no kit of this machine, and a whole path (0) holds on one machine alone.
-- The file of a project has no such comment: no path leads from there to the home of each person. A copy of the schema in the project (35)
-  would put the kits of one person into git. A file that a person made is never given the comment, since furb changes only the key asked for.
+- furb gives an editor no schema of `furb.toml` (88). One in Rust, made at each start, stood as a file in the home and was named by a comment in the file
+  of the person (30). One that a program makes and ships beside the kits (45) moves the same idea to Python. Both judge a second time what furb judges
+  itself, and differ from it one day: furb names each mistake with its line at once, in the window and by `furb config`. Nobody had asked for it.
 - The daemon looks at the files each 0.5 s while someone looks on or work runs, and it reads them again when one has changed.
 - A secret reaches the program of a kit as its place, and only that program reads it. A command that holds the secret itself is refused before
   the log has it. A program or a message that spells a secret out stands in the log, since the log keeps each word: give the place.
@@ -29,7 +24,7 @@ What the build added:
   of our own over each value (50) said the same a second time, and the two differed on a date.
 - A wrong line keeps its rank (92): the last good value of that line stands, and no weaker file shows through. Giving way to the next file (35)
   changes a value because of a typo elsewhere. `[models]` with a value in place of a table is told as wrong, a `kit.toml` with a wrong type
-  is refused whole, and a schema that cannot be written stops no change of a setting.
+  is refused whole.
 - What the files ask and what another kit made of it stand apart, in `value` and `turned` of a `Key` (90). In one field (0) a kit that its need keeps off was told as turned off by a line that says on, and that
   false became the last good value of the line.
 - A value that moved to another file is told to the log even when it is the same (85): else a restart with that file torn fell to the default.
@@ -44,11 +39,11 @@ What the build added:
 
 ## Trust: what a folder brings
 
-A thing of a cloned folder that waits for the yes of the person is as if it were absent.
+What a cloned folder brings is as if it were absent until the person said yes to it. While a change of it waits, the values from before hold and its kits do not run.
 
-- The digest holds each file, `__pycache__` too, since Python runs what stands there. So a kit with modules of its own waits again after its first run, unless `*` takes the folder.
+- One digest covers `furb.toml` and all kits in `.furb`, `__pycache__` too, since Python runs what stands there. So a kit with modules of its own waits again after its first run, unless `*` takes the folder.
 - It is no wall against an agent: one that has `bash` can write the file of the person. It stops what a folder does by itself, before anybody asked for anything.
 - `xtask/check/cases/stranger.py` plays a stranger's folder, a pull, a restart and a yes that is taken back. `strange` in `xtask/check/settings.py` plays each way into a folder, and each way in which it could say yes for him.
-- Before a yes he reads each address in a value, whole, with the secret that stands beside it: `sends` in `trust.rs` (88). Any text with `://` counts, also with no secret beside it, since a kit can take a key from the environment for a service that it knows. A mark in `kit.toml` for each setting that sends a key (55) leaves a hole where a kit forgets it. `keystays` and `keynames` in `xtask/check/cases/` hold it.
+- Before a yes he reads the settings of the project as they stand there, whole up to 4,000 signs, and past them how much is left (85). A sentence for each address that gets a key (70) needed 60 lines that guessed which text is one. `keystays` and `keynames` in `xtask/check/cases/` hold it.
 - `furb config trust` in a terminal knows no session, so it says that such things are asked for in the session itself. `xtask/check/cases/handed.py` holds them.
 - Not held by it: what a kit starts and does not hand over.

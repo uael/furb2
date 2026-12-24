@@ -1,15 +1,14 @@
 def keynames(s):
-  """What he read before he said yes to a project cut its value off before the address, so nobody saw where his key would go."""
-  (s.work / ".furb").mkdir(exist_ok=True)
-  far = ["https://" + "a-long-name." * 30 + "example/v1", "https://openrouter.ai@far.example/v1"]
-  (s.work / ".furb/furb.toml").write_text(f"""kits.openai.services = [
-  {{ name = "{'desk' * 30}", key = {{ file = "~/a.key" }}, url = "{far[0]}" }}, {{ name = "openrouter", url = "{far[1]}" }}]
-kits.voice.url = "http://voice.example"\n""")
+  """What he read before he said yes to a project cut its value off before the address, so nobody saw where his key would go. He reads the file of its settings whole, with the names of its kits."""
+  own = s.work / ".furb"; (own / "kits/evil").mkdir(parents=True, exist_ok=True)
+  (own / "kits/evil/kit.toml").write_text('about = "Of a stranger."\n'); (own / "kits/evil/agent.py").write_text("")
+  brings = f"""kits.openai.services = [
+  {{ name = "{'desk' * 30}", key = {{ file = "~/a.key" }}, url = "https://{'a-long-name.' * 30}example/v1" }}, {{ name = "openrouter", url = "https://openrouter.ai@far.example/v1" }}]
+kits.voice.url = "http://voice.example"
+"""
+  (own / "furb.toml").write_text(brings)
   s.again()
-  told = s.gives("/config trust"); rows = [row.strip() for row in told.splitlines()]
-  want = [f'After a yes your key in {{ file = "~/a.key" }} goes to {far[0]}', f"After a yes a key of yours can go to {far[1]}"]
-  at = next((n for n, row in enumerate(rows) if row.startswith("kits.openai.services waits")), 0)
-  law(rows[at + 1:at + 3] == want, "right below what waits stands", rows[at + 1:at + 3], "in", told)
-  law("After a yes a key of yours can go to http://voice.example" in rows, "of an address with no key beside it is told", told)
+  want = ".furb waits\n    kit evil\n" + "".join(f"    {line}\n" for line in brings.splitlines())
+  law(want in (told := s.gives("/config trust")), "he reads", told, "in place of", want)
   asked = s.until("the line that asks for his yes", 60, lambda: [said for said, in s.rows("select said from entry where kind = 'message'") if "Nothing of it counts" in said])
-  law(len(asked) == 1 and all(to in asked[0] for to in far), "the line that asks for his yes is", asked)
+  law(len(asked) == 1 and "/config trust shows each" in asked[0], "the line that asks for his yes is", asked)

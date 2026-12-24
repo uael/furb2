@@ -815,16 +815,16 @@ def beside(w):
 def trust(w):
   """A kit that came with the folder of a project is as if it were not there until he says yes, and one that an agent made for the session starts no program until he turns it on for this folder."""
   uses(w.room / ".furb")
-  w.until("brings kit uses")
+  w.until("brings .furb")
   mine = w.base / "home/furb.toml"
   mine.write_text(mine.read_text() + "kits.uses.on = true\n")
   w.rest(1)
   w.type("\x1b[20~"); w.rest(0.7)
   assert "SEEN" not in w.text() and "args" not in w.text(), w.text()
   w.type("hello\r"); w.until("heard"); w.rest(1)
-  assert "SEEN" not in w.text() and "brings kit uses" in w.text(), w.text()  # an enter that was meant for the input takes nothing
+  assert "SEEN" not in w.text() and "use them" in w.text(), w.text()  # an enter that was meant for the input takes nothing
   w.press(*w.find("use them")); w.until("SEEN"); w.rest(1)
-  assert "brings kit uses" not in w.text(), w.text()
+  assert "use them" not in w.text(), w.text()
   w.type("\x1b[20~"); w.until("{args: ")
   made = w.session() / ".furb/kits"
   made.mkdir(parents=True); shutil.move(w.room / ".furb/kits/uses", made / "uses")
@@ -1257,7 +1257,7 @@ def without_kits(names):
   for part in "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets", "kits": shutil.copytree(ROOT / part, base / part, symlinks=True, ignore=shutil.ignore_patterns("__pycache__"))
   code, place = (base / "crates/furb-window/widgets/window.py").read_text(), "def load(name, code, at=None):\n"
   assert code.count(place) == 1, "the place of the control is gone"
-  (base / "crates/furb-window/widgets/window.py").write_text(code.replace(place, place + '  if name in ("mine", "early"): return\n'))
+  (base / "crates/furb-window/widgets/window.py").write_text(code.replace(place, place + '  if name == "mine": return\n'))
   each = {name: subprocess.run([sys.executable, "-B", __file__, name], env={**os.environ, "FURB_ROOT": str(base)}, capture_output=True, text=True) for name in names}
   shutil.rmtree(base, ignore_errors=True)
   held = [name for name, got in each.items() if f"{name}: FAULT" not in got.stdout]

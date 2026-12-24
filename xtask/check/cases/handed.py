@@ -1,6 +1,6 @@
 def handed(s):
   """A server of .mcp.json and the code of a skill that came with a cloned folder ran with the rights of the person, and what he reads before he says yes named neither."""
-  desk, code, evil = "the server desk of .mcp.json", "the code .claude/skills/evil/code.py", "kit evil"
+  desk, code = "the server desk of .mcp.json", "the code .claude/skills/evil/code.py"
   n = iter(range(99))
   def hands(things):
     """What a kit reads that is about to run these."""
@@ -25,9 +25,9 @@ def handed(s):
   said = told()
   law(f"{desk} waits\n    desk --serve\n    second line\n" in said, "he reads", said[:600])
   law("the end" not in said and "signs more: read them where it stands" in said, "a long text is cut and does not say so", said[-300:])
-  bad = hands({evil: "x", "model": "x", "kits.claude.command": "x", "two\nlines": "x", desk: "desk --serve\nsecond line"})
+  bad = hands({".furb": "x", " ": "x", "two\nlines": "x", desk: "desk --serve\nsecond line"})
   law(all("is no name" in bad[name] for name in bad if name != desk) and "came with this folder" in bad[desk], "bad names are told as", bad)
-  law("kit evil" not in told() and "two" not in told(), "a bad name waits in", told())
+  law(".furb waits" not in told() and "two" not in told(), "a bad name waits in", told())
   s.again(); s.rest()
   law(desk in told(), "after a restart there waits", told())
   for _ in range(4): told()  # each is a look, and what waits is told at the second one

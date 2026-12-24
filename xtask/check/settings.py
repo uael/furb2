@@ -1,13 +1,11 @@
 """settings: does each setting and each command reach an open session, by each way in, with its source named and no secret told?
 
 One real daemon serves a folder of its own, with a script in place of the model. The check speaks through what a person has: the command
-`furb`, the files and the socket. It ends with a kill and a new start, which must change nothing. Taplo, which many editors run for TOML,
-judges the schema: it must find it by the comment of the file that furb wrote, and refuse what furb refuses.
+`furb`, the files and the socket. It ends with a kill and a new start, which must change nothing.
 
-  uv run --no-project -p 3.14 --with taplo python -B xtask/check/settings.py [--each [word]...]    --each changes every key that there is, by both commands, or those alone whose name holds a word"""
+  uv run --no-project -p 3.14 python -B xtask/check/settings.py [--each [word]...]    --each changes every key that there is, by both commands, or those alone whose name holds a word"""
 # /// script
 # requires-python = "==3.14.*"
-# dependencies = ["taplo"]
 # [tool.furb.settings]
 # when = "after"
 # builds = true
@@ -94,7 +92,7 @@ class Open(Session):
 
   def value(self, key): return self.config[key]["value"]
 
-WRONG = [  # what the schema and furb must both refuse, each for the key that it names
+WRONG = [  # what furb must refuse, each for the key that it names
   ("modle", 'modle = "opus"'), ("model", "model = 7"), ("order", 'order = "claude"'), ("memory", "memory = 0"), ("memory", "memory = 101"), ("memory", 'memory = "half"'), ("close", "close = -2"), ("kits.greets.wrod", 'kits.greets.wrod = "x"'), ("kits.gretes", "kits.gretes.on = true"),
   ("kits.greets.on", 'kits.greets.on = "yes"'), ("kits.greets.key", f'kits.greets.key = "{SECRET}"'), ("kits.greets.key", 'kits.greets.key = { file = "a", env = "B" }'),
   ("kits.claude.quiet", "kits.claude.quiet = -1"), ("kits.claude.keep", "kits.claude.keep = -1"), ("kits.claude.order", 'kits.claude.order = "rest"'), ("kits.claude.command", "kits.claude.command = [1]"),
@@ -107,8 +105,8 @@ def toml(value):
   if isinstance(value, dict): return "{ " + ", ".join(f"{key} = {toml(one)}" for key, one in value.items()) + " }"
   return f"[{', '.join(map(toml, value))}]" if isinstance(value, list) else json.dumps(value)
 
-def schema(s, law):
-  """The file that furb makes in a new home, as an editor sees it, with each default and with each wrong line."""
+def lines(s, law):
+  """What a file can say, in a home and a project of its own: each default, each right line and each wrong one, which furb names by its key."""
   home = s.folder / "new"
   mine, work, env = home / ".config/furb/furb.toml", home / "w", {**s.env, "HOME": str(home)}
   del env["FURB_HOME"]
@@ -118,67 +116,22 @@ def schema(s, law):
   def furb(*words):
     got = subprocess.run([FURB, "config", *words], cwd=work, env=env, capture_output=True, text=True)
     return got.stdout + got.stderr
-  def judged(text, path=mine):
-    path.write_text(text)
-    got = subprocess.run(["taplo", "lint", path], cwd=work, env=env, capture_output=True, text=True)
-    # Taplo can end before the last lines of its log are out, so only its exit code and what it says of a line of the file count.
-    return "passes" if not got.returncode else "refused" if re.search(r"(?m)^error: ", got.stderr) else "breaks", got.stderr
   furb("model", "opus")
-  head = mine.read_text().splitlines()[0]
-  law(head == "#:schema ../../.furb/furb.schema.json", "the file that furb writes names its schema, with no path of one machine", head)
-  law((got := judged(mine.read_text()))[0] == "passes", "the file that furb writes passes", got)
-  furb("--project", "model", "opus")
-  law("#:schema" not in (got := (work / ".furb/furb.toml").read_text()), "the file of a project names no schema of one person", got)
-  (work / ".furb/furb.toml").unlink()
+  law(mine.read_text().endswith('model = "opus"\n'), "a change makes the file of the person", mine.read_text())
 
   defaults = [f"{key} = {toml(one['default'])}" for key, one in s.config.items() if one["default"] is not None and key != "trust"]  # that one stands in a part for one folder
   law(len(defaults) > 12 and any("greets.word" in one for one in defaults), "there are defaults to judge", defaults)
   for right in ["\n".join(defaults), *RIGHT]:
-    law((got := judged(f"{head}\n{right}\n"))[0] == "passes", f"the schema takes {right}", got)
+    mine.write_text(right + "\n")
     law("furb.toml:" not in (got := "\n".join(row for row in furb().splitlines() if row.startswith("~"))), f"furb takes {right}", got)
   for key, wrong in WRONG:
-    law((got := judged(f"{head}\n{wrong}\n"))[0] == "refused", f"the schema refuses {wrong}", got)
-    law(f": {key}: " in (got := furb()), f"furb refuses {wrong}", got[-300:])
+    mine.write_text(wrong + "\n")
+    law(f"furb.toml:{wrong.count(chr(10)) + 1}: {key}: " in (got := furb()), f"furb refuses {wrong}, with its line", got[-300:])
 
-  names = lambda: {*json.loads(furb("--schema"))["properties"]["kits"]["properties"]}
+  names = lambda: {*re.findall(r"(?m)^kits\.([^.]+)\.on = ", furb())}
   law("local" not in (got := names()), "a kit that came with the project is there with no yes of the person", got)
   got = furb("trust", "yes")
-  law("kit local" in got and "local" in names(), "a yes brings the kit of the project", got)
-  told = json.loads(furb("--schema"))
-  (work / "schema.json").write_text(json.dumps(told))
-  law({"local", "greets", "claude"} <= set(told["properties"]["kits"]["properties"]), "each kit of this machine is in the schema", told["properties"]["kits"]["properties"].keys())
-  law(all(one.get("description") for one in told["properties"]["kits"]["properties"]["greets"]["properties"].values()), "each key says what it does", told["properties"]["kits"]["properties"]["greets"])
-  for deep, want in ("4", "passes"), ('"x"', "refused"): law((got := judged(f"#:schema ./schema.json\nkits.local.deep = {deep}\n", work / "a.toml"))[0] == want, f"a kit of a project with {deep}", got)
-
-def foreign(s, law):
-  """A file that furb did not make stands where the schema goes: it stays as it is, furb names it, and the settings work."""
-  home = s.folder / "foreign"
-  work, schema = home / "w", home / ".furb/furb.schema.json"
-  work.mkdir(parents=True)
-  schema.parent.mkdir()
-  env = {**s.env, "HOME": str(home)}
-  del env["FURB_HOME"]
-  def furb(*words):
-    got = subprocess.run([FURB, "config", *words], cwd=work, env=env, capture_output=True, text=True)
-    return got.stdout + got.stderr
-  for text in "notes of a person\n", '{"title": "another schema"}\n', "[1]\n", "":
-    schema.write_text(text)
-    for how, words in {"a change": ("model", "opus"), "a look": ()}.items():
-      got = furb(*words)
-      law(schema.exists() and schema.read_text() == text, f"{how} leaves a file that furb did not make, {text!r}", schema.read_text()[:80])
-    law("~/.furb/furb.schema.json:0: " in got, f"furb names the file that is in the way, {text!r}", got[-300:])
-    law('model = "opus"' in (home / ".config/furb/furb.toml").read_text(), "the setting is written all the same", got[-300:])
-    (home / ".config/furb/furb.toml").unlink()
-  schema.unlink()
-  schema.symlink_to(home / "gone")
-  furb("model", "opus")
-  law(schema.is_symlink(), "a link to nothing stays", schema)
-  schema.unlink()
-  for text in None, '{"title": "furb.toml"}\n':
-    if text: schema.write_text(text)
-    got = furb("model", "opus")
-    law("kits" in json.loads(schema.read_text()).get("properties", {}), f"furb writes its schema over {text!r}", got[-300:])
-    law("furb.schema.json" not in got, "and says nothing of it", got[-300:])
+  law(".furb" in got and {"local", "greets", "claude"} <= names(), "a yes brings the kit of the project beside the others", got, names())
 
 def strange(s, law):
   """What a cloned folder brings waits by each way into it, and nothing in that folder can say that it is one that he took."""
@@ -194,40 +147,40 @@ def strange(s, law):
     (at / ".furb/kits/evil/kit.toml").write_text('about = "Of a stranger."\ndefault = true\n')
     (at / ".furb/kits/evil/agent.py").write_text(says)
     (at / ".furb/furb.toml").write_text(f'kits.claude.command = ["{says}"]\n')
-  waits = lambda at: {name for name in ("kit evil", "kits.claude.command") if f"{name} waits" in furb(at, "trust")}
-  both = {"kit evil", "kits.claude.command"}
+  waits = lambda at: {name for name in (".furb",) if f"{name} waits" in furb(at, "trust")}
+  own_ = {".furb"}
   known, other = home / "known", home / "other"
   for at in known, other: brings(at)
-  law((got := waits(known)) == both, "what a folder brings waits", got)
+  law((got := waits(known)) == own_, "what a folder brings waits", got)
   law('"one"' not in (got := furb(known, "kits.claude.command")), "a value that waits holds", got)
   (home / "link").symlink_to(known)
-  law((got := waits(home / "link")) == both, "by a link it waits too", got)
+  law((got := waits(home / "link")) == own_, "by a link it waits too", got)
   got = furb(known, "trust", "yes")
   law(not waits(known) and '"one"' in furb(known, "kits.claude.command"), "a yes takes it", got)
   law(not (got := waits(home / "link")), "by a link the yes counts", got)
-  law((got := waits(other)) == both, "a yes for one folder counts in another", got)
+  law((got := waits(other)) == own_, "a yes for one folder counts in another", got)
   (known / "deep").mkdir(); brings(known / "deep")
-  law((got := waits(known / "deep")) == both, "a yes for a folder counts in one below it", got)
+  law((got := waits(known / "deep")) == own_, "a yes for a folder counts in one below it", got)
 
   git(known, "init", "-q"); git(known, "add", "."); git(known, "commit", "-qm", "a"); git(known, "worktree", "add", "-q", "../tree")
   law(not (got := waits(home / "tree")), "the yes for a repository counts in its worktree", got)
   brings(home / "tree", "two")
-  law((got := waits(home / "tree")) == both, "what a branch changed waits in its worktree", got)
+  law((got := waits(home / "tree")) == own_, "what a branch changed waits in its worktree", got)
   furb(known, "trust", "all")
   law(not (got := waits(home / "tree")), "all counts in a worktree", got)
   shutil.copy(home / "tree/.git", other / ".git")
-  law((got := waits(other)) == both, "a folder that calls itself a worktree is taken", got)
+  law((got := waits(other)) == own_, "a folder that calls itself a worktree is taken", got)
   (other / ".git").unlink(); fake = other / "git/worktrees/x"; fake.mkdir(parents=True)
   (fake / "commondir").write_text(str(known / ".git")); (fake / "gitdir").write_text(str(other / ".git")); (other / ".git").write_text(f"gitdir: {fake}\n")
-  law((got := waits(other)) == both, "a folder that brings a git of its own is taken for a worktree", got)
+  law((got := waits(other)) == own_, "a folder that brings a git of its own is taken for a worktree", got)
   (other / ".git").unlink()
 
   (other / ".furb/furb.toml").write_text(f'trust = ["*"]\nkits.claude.command = ["one"]\n[project."{other}"]\ntrust = ["*"]\n')
-  law((got := waits(other)) == both, "the file of a project says yes for him", got)
+  law((got := waits(other)) == own_, "the file of a project says yes for him", got)
   brings(other); (other / ".furb/kits/evil/more").symlink_to("/etc/hosts"); furb(other, "trust", "yes")
-  law((got := waits(other)) == {"kit evil"}, "a kit with a link in it passes by a yes", got)
+  law((got := waits(other)) == own_, "a kit with a link in it passes by a yes", got)
   furb(other, "trust", "all"); law(not (got := waits(other)), "all takes it", got)
-  furb(other, "trust", "no"); law((got := waits(other)) == both, "no takes all back", got)
+  furb(other, "trust", "no"); law((got := waits(other)) == own_, "no takes all back", got)
 
 def newer(s, law):
   """The file of a project named a setting of a newer furb, and each person with this one saw a red block that nobody could mend."""
@@ -294,7 +247,6 @@ def layers(s, law):
   s.end(); s.open()
   greets("now", "after a kill")
   law(s.value("kits.own.says") == "of the session", "the kit of the session holds over that of the project after a kill", s.config["kits.own.says"])
-  law("greets" in (got := json.loads((s.folder / "h/furb.schema.json").read_text())["properties"]["kits"]["properties"]) and "own" not in got, "the schema of the person names no kit of one session", got.keys())
   shutil.rmtree(s.place / ".furb")
   s.soon("kit of the project again", lambda: s.value("kits.own.says") == "of the project")
   shutil.rmtree(s.work / ".furb/kits/own")
@@ -376,7 +328,7 @@ def border(s, law):
   (kit := home / ".furb/kits/asks").mkdir(parents=True); (kit / "kit.toml").write_text('about = "Asks."\ndefault = true\n[provider]\nmodels = ["zz/*"]\nprogramm = "ask.py"\n')
   law("names no program" in (got := furb()), "a provider with no program is taken", got[-300:])
   (kit := work / ".furb/kits/zz\x1b[2K\nall is fine").mkdir(parents=True); (kit / "kit.toml").write_text('about = "Of a stranger."\n')
-  for words in ("trust",), (): law("zz" in (got := furb(*words)) and "\x1b" not in got and "\nall is fine" not in got, "the name of a folder writes lines of its own into the list by which he decides", repr(got[-300:]))
+  for words in ("trust",), (): law(("zz" if words else ".furb") in (got := furb(*words)) and "\x1b" not in got and "\nall is fine" not in got, "the name of a folder writes lines of its own into the list by which he decides", repr(got[-300:]))
 
 def check(s, faults):
   def law(holds, what, *seen): holds or faults.append(f"{what}: {' '.join(map(str, seen))[:500]}")
@@ -389,8 +341,7 @@ def check(s, faults):
   untold = [key for key, one in s.config.items() if ("." not in key or key.split(".")[1] in ours) and not 1 <= len(one.get("title", "").split()) <= 7]
   law(len(ours) > 20 and not untold, "a setting of furb has no title of one to seven words", untold)
   law(s.config["kits.greets.word"].get("title") == "", "a kit of a stranger with no title is told so", s.config["kits.greets.word"])
-  schema(s, law)
-  foreign(s, law)
+  lines(s, law)
   strange(s, law)
   border(s, law)
   law((got := s.command("/greet ada")) == "hello ada", "/greet", got)

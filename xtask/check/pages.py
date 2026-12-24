@@ -9,7 +9,7 @@
 # when = "change"
 # reads = ["docs", "README.md", "llms.txt", "xtask/bench"]
 # ///
-import ast, json, os, pathlib, re, subprocess, sys, tempfile
+import ast, os, pathlib, re, subprocess, sys, tempfile
 if sys.version_info < (3, 14): os.execvp("uv", ["uv", "run", "-q", "--no-project", "-p", "3.14", "python", "-B", __file__, *sys.argv[1:]])
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -28,20 +28,22 @@ def furb(*words):
 def cell(text): return re.sub(r"`[^`]*`|<", lambda m: "&lt;" if m[0] == "<" else m[0], " ".join(str(text).split()).replace("|", "\\|"))
 def table(head, rows): return "\n".join(["| " + " | ".join(head) + " |", "|" + "---|" * len(head), *("| " + " | ".join(row) + " |" for row in rows)])
 
+FILES = {"models": ("What a kit does with some models alone, by their name or its start, such as [models.\"opus*\".kits.clock]", ""),
+  "project": ("What you alone want in one project, by its folder, such as [project.\"~/src/name\"]. It stands in your own file alone", "")}
+
 def settings():
-  tree = json.loads(furb("config", "--schema"))["properties"]
-  def value(one):
-    said = json.dumps(one["default"], ensure_ascii=False) if "default" in one else ""
-    return f"`{said}`" if said not in ("", '""') else ""
-  def rows(those, before=""): return [[f"`{before}{name}`", cell(one.get("description", "")), cell(value(one)) if len(value(one)) < 60 else "see `furb config`"] for name, one in those.items() if name not in ("kits", "on")]
-  kits = tree["kits"]["properties"]
+  own, kits = {**FILES}, {}
+  for key, value, about in re.findall(r"(?m)^(\S+) = (.*)  \(.*\)\n    (.*)\n", furb("config")):
+    *kit, name = key.split(".", 2)
+    (kits.setdefault(kit[1], {}) if kit else own)[name] = about, "" if value in ("nothing", '""') else f"`{value}`"
+  def rows(those, before=""): return [[f"`{before}{name}`", cell(about), cell(value) if len(value) < 60 else "see `furb config`"] for name, (about, value) in sorted(those.items()) if name != "on"]
   out = [MADE, "# Settings and kits\n", """furb works with no setting at all. What you set stands in `~/.config/furb/furb.toml`, and what a project shares in `.furb/furb.toml` of its folder.
 
 You can say it to furb in your own words, open the form with `/config` or F6, run `furb config <key> <value>`, or edit the file. It counts at once, with no restart. `furb config` tells each setting, its value, and the file and the line that gives it.
-""", "## For all of furb\n", table(["Setting", "What it does", "At the start"], rows(tree)), "\n## Kits\n", """A kit is one power of furb: a folder with a little Python in it. You can turn each one off, change it, or put your own in its place: [write a kit](kits.md).
-""", table(["Kit", "What it gives", "At the start"], [[f"[{name}](#{name})" if len(one["properties"]) > 1 else name, cell(one["properties"]["on"].get("description") or one.get("description")), "on" if one["properties"]["on"].get("default") else "off"] for name, one in sorted(kits.items())])]
+""", "## For all of furb\n", table(["Setting", "What it does", "At the start"], rows(own)), "\n## Kits\n", """A kit is one power of furb: a folder with a little Python in it. You can turn each one off, change it, or put your own in its place: [write a kit](kits.md).
+""", table(["Kit", "What it gives", "At the start"], [[f"[{name}](#{name})" if len(one) > 1 else name, cell(one["on"][0]), "on" if "true" in one["on"][1] else "off"] for name, one in sorted(kits.items())])]
   for name, one in sorted(kits.items()):
-    if len(one["properties"]) > 1: out += [f"\n### {name}\n", table(["Setting", "What it does", "At the start"], rows(one["properties"], f"kits.{name}."))]
+    if len(one) > 1: out += [f"\n### {name}\n", table(["Setting", "What it does", "At the start"], rows(one, f"kits.{name}."))]
   return "\n".join(out) + "\n"
 
 def listed():
