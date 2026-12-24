@@ -12,7 +12,10 @@ With --tck FOLDER it runs the official kit of the protocol, a clone of agentclie
 # builds = true
 # reads = ["kits/acp"]
 # ///
-import base64, concurrent.futures, json, os, queue, shutil, signal, socket, struct, subprocess, sys, tempfile, threading, time, zlib
+import base64, concurrent.futures, json, os, pathlib, queue, shutil, signal, socket, struct, subprocess, sys, tempfile, threading, time, zlib
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../xtask/check'))
+import kills
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -76,8 +79,8 @@ class Place:
   """A folder of work with its own home of furb. Its daemons end with it."""
 
   def __init__(self, program):
-    self.program, self.base, self.editors = program, tempfile.mkdtemp(prefix='ta', dir='/tmp'), []
-    self.base = os.path.realpath(self.base)
+    self.program, self.base, self.editors = program, tempfile.mkdtemp(prefix='furb-acp-', dir='/tmp'), []
+    self.base = str(kills.goes(pathlib.Path(self.base).resolve()))  # a stop of this try took none of its daemons along: 21 of them served on for hours
     self.work = os.path.join(self.base, 'w')
     kit = os.path.join(self.work, '.furb/kits/scripted')
     os.makedirs(kit)
