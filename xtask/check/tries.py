@@ -95,12 +95,13 @@ def ends(room):
 def once(room):
   """The furb of one Rust is built once for all that play it, also at the same moment. A line of Rust, a planted fault there and a text that a crate takes each give another one."""
   tools, count = room.at.parent / "tools", room.at.parent / "count"
-  tools.mkdir(); (tools / "cargo").write_text(f'#!/bin/sh\necho >> {count}; sleep 0.5; mkdir -p target/release; cat crates/a/a.rs crates/a/a.sql > target/release/furb\n'); (tools / "cargo").chmod(0o755)
+  tools.mkdir(); (tools / "cargo").write_text(f'#!/bin/sh\necho "$CARGO_BUILD_WARNINGS" >> {count}; sleep 0.5; mkdir -p target/release; cat crates/a/a.rs crates/a/a.sql > target/release/furb\n'); (tools / "cargo").chmod(0o755)
   (room.at / "crates/a").mkdir(parents=True); room.put(**{"crates/a/a.rs": "rust", "crates/a/a.sql": "+sql"}); room.git("add", "crates"); room.git("commit", "-q", "-m", "b")
   def plays(*words): return room.tries(*words, "--", "sh", "-c", 'cat "$FURB"; case "$FURB" in "$PWD"/*) ;; *) echo elsewhere;; esac', FURB=None, PATH=f"{tools}:{os.environ['PATH']}")[:2]
   with ThreadPoolExecutor(2) as pool: both = [*pool.map(plays, ("mine", "other"))]
   if both != [(0, "rust+sql")] * 2 or (many := count.read_text().count("\n")) != 1: return f"one Rust is built twice: {both} {many}"
   if (got := plays("mine", "--plant", "crates/a/a.rs", "rust", "bad")) != (0, "bad+sql"): return f"a planted fault in the Rust is not built: {got}"
+  if (got := count.read_text().split()) != ["warn"]: return f"what a planted fault leaves unused ends its build, or that of another: {got}"
   room.put(**{"crates/a/a.sql": "+new"})
   if (got := plays("crates")) != (0, "rust+new"): return f"a text of a crate is not built: {got}"
   room.git("checkout", "-q", "crates")
@@ -148,6 +149,7 @@ PLANTS = [  # what is broken in the program, the law that sees it, and the part 
   ("the copy of the same files", pair, "mark(one).read_text() != key", "False"),
   ("one Rust is built twice", once, "fcntl.flock(mine, fcntl.LOCK_EX)", "pass"),
   ("a planted fault in the Rust", once, ' + git("diff", "HEAD", "--", *parts.RUST, at=to)', ""),
+  ("what a planted fault leaves unused", once, "if given.plant: os.environ", "if []: os.environ"),
   ("a text of a crate", once, '"crates/*.sql", ', ""),
   ("goes on, or nobody is told", slow, "MOST + BUILD * cargoes(command)", "MOST + BUILD"),
   ("nothing says where", slow, "if most == MOST: env", "if []: env"),

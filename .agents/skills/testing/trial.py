@@ -236,6 +236,7 @@ def main():
   given, command = ask.parse_intermixed_args(sys.argv[1:cut]), sys.argv[cut + 1:]
   if given.since: return since(given.since, given.words, command)
   commands = [[*part] for join, part in itertools.groupby(command, lambda word: word == "--and") if not join]
+  if given.plant: os.environ.setdefault("CARGO_BUILD_WARNINGS", "warn")  # what a planted fault leaves unused is no fault of the build
   with copy(given.words, given.without, given.plant, given.over) as (_, to): return beside(commands, to) if len(commands) > 1 else runs(command, to, readied(command, to)).returncode
 
 if __name__ == "__main__": sys.exit(main())
