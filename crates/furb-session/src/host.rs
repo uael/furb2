@@ -1051,13 +1051,13 @@ fn context(session: &Session, key: &str, part: Option<&str>) -> Result<String> {
 }
 
 /// Give a client the end of the past of a view, before the rows that he has. Each agent gives the last of its rows, so one number for each says
-/// where the next part goes on.
+/// where the next part goes on. A copy shows what it took over in its own view alone: beside its source each row would stand twice.
 fn view(client: &mut Client, agents: &BTreeMap<String, Session>, of: &str, (before, most): (Option<&BTreeMap<String, i64>>, usize)) -> Result<()> {
   let mut sides = Vec::new();
   for session in agents.values().filter(|session| of == MAIN || session.is(of)) {
     let upto = before.map_or(Some(session.synced + 1), |before| before.iter().find(|(name, _)| session.is(name)).map(|(_, row)| *row));
     let Some((born, upto)) = session.born.zip(upto) else { continue };
-    let rows = session.log.shows((born, upto), !session.is(of), most + 1)?;
+    let rows = session.log.shows((if session.is(of) { 0 } else { born }, upto), !session.is(of), most + 1)?;
     sides.push((session, upto, rows.into_iter().peekable()));
   }
   // Newest first, so what is too much is what is oldest.

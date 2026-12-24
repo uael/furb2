@@ -46,5 +46,14 @@ def views(s):
   while {one["agent"]: one["row"] for one in new} != last: reads(until=lambda line: "entry" in line)
   whole = reads({"view": "main", "before": None, "most": 4000}, until=past)[-1]
   law({*rows(whole["past"])} <= {*rows(got + new)} and not {*rows(got)} & {*rows(new)}, "a row is lost or twice between the past and what is new", {*rows(whole["past"])} - {*rows(got + new)}, {*rows(got)} & {*rows(new)})
+  # A copy shows what it took over where a person looks at it, and nowhere else.
+  s.send({"key": "copy", "to": "copy", "begin": {"model": "", "given": {}, "source": "one"}})
+  s.answer(s.ask("of copy", "say('here'); answer(1)", to="copy"), "copy"); s.rest()
+  born = s.rows("select max(row) from log where kind = 'created'", "copy")[0][0]
+  took = [one for one in shows("copy", ("bash", *TALK)) if one[1] < born]
+  own = rows(reads({"view": "copy", "before": None, "most": 4000}, until=past)[-1]["past"])
+  law(took and {*took} <= {*own} and len({*own}) == len(own), "a copy shows of what it took over", own, "and not", {*took} - {*own})
+  whole = rows(reads({"view": "main", "before": None, "most": 4000}, until=past)[-1]["past"])
+  law(("copy", born) not in took and not {*took} & {*whole} and any(name == "copy" for name, _ in whole), "main shows of a copy", [one for one in whole if one[0] == "copy"])
   link.close()
   law("reads along" in s.answer(s.ask("agent", "try: answer(await asyncio.wait_for(talk('main', view='main'), 9))\nexcept Exception as why: answer(str(why) or repr(why))")), "an agent that asks for a view waits for ever")

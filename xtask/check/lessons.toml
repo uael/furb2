@@ -326,6 +326,7 @@ name = "half"
 cause = "An interaction or a law came with one side alone: a start with no stop, a stop that spares a part, a case for one and none for zero or two."
 once = "A close that left the work running, a cancel that ended the neighbour, a kit that could be turned on and not off, 44 repairs of one rule of close."
 held = [
+  { law = "A copy shows in its own view the talk that it took over, and no other view shows that twice.", case = "xtask/check/breaks.py views", at = "crates/furb-session", line = "if session.is(of) { 0 } else { born }", instead = "if session.is(of) { born } else { born }" },
   { law = "An agent that was put away opens again by a word of a person, with all that it knew, and lives on after a kill.", case = "xtask/check/breaks.py reopens", at = "crates/furb-log", line = 'if kind(&event.said) == "created" {', instead = 'if kind(&event.said) == "never" {' },
   { law = "A kit that is off leaves no verb, no hook, no program and no call.", case = "xtask/check/orders.py a kit that is off leaves its calls" },
   { law = "A close ends the ask and not the work.", case = "xtask/check/orders.py a close ends what was left to run" },

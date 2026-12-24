@@ -18,7 +18,7 @@
 //!
 //! A window begins with `{"window": true, "view": agent, "most": m}`. It gets no past row but by one line, after all that follows here:
 //! `{"past": [entries], "view": agent, "before": cursor, "rows": {agent: row}}`, the last m rows of what this view shows, the oldest first, at most 1 MB. Each new row of
-//! each agent comes after it as an entry. The view of an agent shows its rows, but not what a kit looked up for itself. That of main shows
+//! each agent comes after it as an entry. The view of an agent shows its rows, those that a copy took over too, but not what a kit looked up for itself. That of main shows
 //! beside its own what each other agent and people say, in the order of time. `{"view": agent, "before": cursor, "most": m}` is answered once, by such a line with
 //! the rows before that one. The cursor is null at the beginning of the past, and one of null asks for the end of it. A window that comes back
 //! names its rows in `entries`, with `"last": 0` so that an agent that it does not name begins at its end. `rows` holds them for each agent: the
