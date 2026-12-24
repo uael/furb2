@@ -9,6 +9,8 @@ at this before you change a word of a text for such a model, and send what its m
 OpenRouter tells what a reply cost some seconds after it, also of one that was stopped:
 `GET https://openrouter.ai/api/v1/generation?id=<the id of its events>`. `xtask/bench/bench.py` reads it, and the kit does not yet.
 
+A model of Claude at OpenRouter gets three marks for the cache: at the end by the field `cache_control` of the request, at the system text, and at the message of the user before the last one, since agents that begin alike differ only after it. Its page on prompt caching allows both forms and four marks on blocks. No paid ask has shown what they save there.
+
 Where a reply is a call, what a person says after it is a message of the user and no part of the result: kits/codex/AGENTS.md says what a model does otherwise.
 
 Servers on the machine of the person, as their own documents of December 2026 and a real Ollama 0.23.2 say:

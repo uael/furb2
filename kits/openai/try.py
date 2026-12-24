@@ -184,6 +184,14 @@ def as_text(run):
   assert 'tools' not in asked[-1][1], asked[-1]
 
 
+def shared(run):
+  """Agents that begin alike differ only after the message of the user before the last one, so the cache keeps it, and the system text."""
+  as_text(run)
+  body = asked[-1][1]
+  marked = [at for at, one in enumerate(body['messages']) if 'cache_control' in json.dumps(one)]
+  assert (marked, len(body['messages']), bool(body.get('cache_control'))) == ([0, 1], 4, True), body
+
+
 def remembers(blocks, times=1):
   """The reply of the ask before stands with what the model thought, or with nothing of it, in the last of so many requests."""
   def check(run):
@@ -246,6 +254,7 @@ CASES = {
   'a text in place of a call': (whole, [(200, {}, TEXT)], {}),
   'a model that takes no tool': (as_text, [(404, {}, 'no endpoint supports tool use'), (200, {}, TEXT)], {}),
   'a model of Anthropic': (as_text, [(200, {}, TEXT)], {'model': 'openrouter/anthropic/one'}),
+  'the same beginning': (shared, [(200, {}, TEXT)], {'model': 'openrouter/anthropic/one'}),
   'a fence in a piece of its own': (whole, [(200, {}, [piece('```python\n')] + [piece('print(1)\n')] + TEXT[2:])], {'model': 'openrouter/anthropic/one'}),
   'a name with no maker': (whole, [(200, {}, WHOLE)], {'model': 'openrouter/one'}),
   'a name of two makers': (refused('maker/two, other/two'), [], {'model': 'openrouter/two'}),
@@ -288,6 +297,7 @@ CASES = {
 }
 # A fault to plant: the case that must see it, what stands in the program, and what takes its place.
 PLANTED = {
+  'the same beginning': ("[one for one in said if one['role'] == 'user'][-2:-1]", '[]'),
   'a wrong key that is no 401': ("|pass a valid) api key", ") api key"),
   'a result that it makes up': ("    if reply.over:", "    if False:"),
   'a result in a text': (r"(\1|\Z)", r"(\1)"),

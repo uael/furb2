@@ -550,7 +550,11 @@ def attempt(ask, settings):
   mine = places[-1]
   reads = (lambda: service['window'] or here(settings)[0].get(name, {}).get('reads')) if near else window(name, service, heads)  # LM Studio loads it at the ask
   while True:
-    body = {'model': name, 'messages': messages(ask, calls, places, sight), 'stream': True,
+    said = messages(ask, calls, places, sight)
+    for one in [*said[:1], *[one for one in said if one['role'] == 'user'][-2:-1]] * claude:  # beside the mark at the end: agents that begin alike differ only after these
+      one['content'] = one['content'] if isinstance(one['content'], list) else [{'type': 'text', 'text': one['content']}]
+      one['content'][-1]['cache_control'] = {'type': 'ephemeral'}
+    body = {'model': name, 'messages': said, 'stream': True,
       'tools': calls and [TOOL], 'tool_choice': calls and {'type': 'function', 'function': {'name': 'python'}}}
     body.update({'usage': {'include': True}, 'reasoning': effort and {'effort': effort}, 'provider': settings['hosts'] and {'order': settings['hosts'], 'allow_fallbacks': False}, 'cache_control': claude and {'type': 'ephemeral'},
       'session_id': hashlib.sha256(json.dumps([ask.get('agent'), ask['system'], ask['history'][:1]]).encode()).hexdigest()} if router else {'stream_options': {'include_usage': True}, 'reasoning_effort': effort})
