@@ -306,6 +306,17 @@ def judges(box, main, work, landing):
   code, said = landing("quick", "# crash\n", "crates/furb-window/widgets/window.py")
   if code or (main / "target/ready").resolve() == good or "not judged: planted crash" not in said: return f"one whose judge cannot run ended with {code}, or did not get the name, or does not say so: {said}"
 
+def swells(box, plant=None):
+  """What is wrong when a landing makes a text longer than it may be: that one is refused, and one that gets shorter or stays below its bound is not."""
+  main, work, landing = laid(box, plant)
+  name = "xtask/check/AGENTS.md"
+  (main / name).write_text("x\n" * 4200); git("add", name, at=main); git("-c", "core.hooksPath=/dev/null", "commit", "-qm", "test: A text that is too long", at=main); git("merge", "-q", "--ff-only", "main", at=work)
+  code, said = landing("grows", "x\n" * 4300, name)
+  if code != 1 or f"{name} has 2,150 tokens and may hold 2,000" not in said or "test: Landing grows" in git("log", "--format=%s", "main", at=main): return f"a text over its bound that grows ended with {code}: {said}"
+  for how, rows in ("gets shorter", 4100), ("goes below its bound", 3000), ("grows below its bound", 3900):
+    code, said = landing("text", "x\n" * rows, name)
+    if code: return f"a text that {how} is refused: {said}"
+
 PLANTS = [  # what is broken in land.py, the law that sees it, and the part that holds this law
   ("the texts come from the folder in which others write", 'must("cp", "-Rc", TREE / name', 'must("cp", "-Rc", ROOT / name', "is not that of its program", turns),
   ("the program is there before its texts", '    must("cp", "-cp", last', '    ready = builds.with_name("ready")\n    must("cp", "-cp", built, new / "furb")\n    if ready.is_symlink(): ready.unlink(); ready.symlink_to("builds/new")\n    must("cp", "-cp", last', "a reader met", turns),
@@ -336,6 +347,9 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
   ("what main has already stops all", "if left[bare(row)] < 0)", ")", "planted old", misnamed),
   ("each look goes over all files", '"--json", *changed]', '"--json"]', "is not looked at by itself", misnamed),
   ("the look at the first one counts for all that go along", "      early.clear()", "      pass", "goes along are not looked at", misnamed),
+  ("a text that is too long grows on", "if new > max(was, most)", "if new > 10 ** 9", "over its bound that grows ended", swells),
+  ("nobody can shorten a text in steps", "if new > max(was, most)", "if new > most", "gets shorter is refused", swells),
+  ("no text may grow", "if new > max(was, most)", "if new > was", "grows below its bound is refused", swells),
   ("each landing is a new program", "if same and (last / lock).read_bytes() != (new / lock).read_bytes()", "if True", "a text alone", kept),
   ("a program that is linked anew is a new one", 'last / "furb" if same else built', "built", "a text alone", kept),
   ("a new interpreter reaches nobody", ".read_bytes() != (new", ".read_bytes() != (last", "another interpreter", kept),
@@ -344,7 +358,7 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
 def main():
   base = goes(TMP / f"furb-placed/{os.getpid()}"); sweep(base.parent)
   try:
-    parts = [part for part in (turns, refuses, unfits, judges, kept, together, stands, frees, misnamed) if part.__name__ in sys.argv[1:] or not sys.argv[1:]]
+    parts = [part for part in (turns, refuses, unfits, judges, kept, together, stands, frees, misnamed, swells) if part.__name__ in sys.argv[1:] or not sys.argv[1:]]
     plants = [plant for plant in PLANTS if plant[4] in parts]
     plays = [*((part, None) for part in parts), *((plant[4], plant) for plant in plants)]
     with ThreadPoolExecutor() as pool: said = [*pool.map(lambda n: plays[n][0](base / str(n), plays[n][1]), range(len(plays)))]

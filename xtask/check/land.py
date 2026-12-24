@@ -230,11 +230,19 @@ def added(own, draft, again=False, stands=lambda: None):
     return mine
   except SystemExit: must("git", "checkout", "-q", "-f", "--detach", before); raise
 
+def swells(before, now):
+  """Each AGENTS.md and each skill that these commits make longer than it may be, or longer still. Told alone, eight of them grew on for an afternoon, and each agent that changes something there reads all of it."""
+  for name in must("git", "diff", "--name-only", "--no-renames", "--diff-filter=AM", before, now, "--", *(f":(glob)**/{one}" for one in lines.TEXTS), at=ROOT).splitlines():
+    most, (gone, old), (_, text) = lines.TEXTS[name.rsplit("/", 1)[-1]], *(ran("git", "show", f"{at}:{name}", at=ROOT) for at in (before, now))
+    was, new = 0 if gone else len(old), len(text)
+    if new > max(was, most): yield f"{name} has {new // 4:,} tokens and may hold {most // 4:,}: take out as much as you add"
+
 def sound(before):
   """Refuses what stands on the tree of the landings since that commit when no build would tell its fault. Its looks change nothing and go side by side: one after the other, 11 to 25 calls of git took up to 9 s on a busy machine."""
   now = must("git", "rev-parse", "HEAD")
-  with ThreadPoolExecutor(6) as pool:
+  with ThreadPoolExecutor(7) as pool:
     texts = pool.map(lambda commit: ran("git", "show", f"{commit}:xtask/check/lines.py")[1], (before, now))
+    long = pool.submit(lambda: [*swells(before, now)])
     fat, marks, said, undone = pool.submit(fattens, before, now), pool.submit(torn, before, now), pool.submit(must, "git", "log", "--format=%B", f"{before}..{now}"), pool.submit(lambda: [*takes_back(before, now)])
   held = [re.findall(r"(?m)^HELD = (\{.*?\})", text) for text in texts]
   if all(held):
@@ -243,6 +251,7 @@ def sound(before):
     if rises: stands = lines.total({name: ran("git", "show", f"{before}:{name}")[1] for name in must("git", "ls-tree", "-r", "--name-only", before, "crates").split("\n") if name.endswith((".rs", ".py"))})  # one that was set too low held each landing back: it may go to what main holds, which gives no room
     if rises := [kind for kind in rises if new[kind] > stands[kind]]: sys.exit(f"nothing moved: HELD of xtask/check/lines.py only falls, and this raises it for {' and '.join(rises)}")
   if fat := fat.result(): sys.exit(fat)
+  if long := long.result(): sys.exit(f"nothing moved: {'. '.join(long)}")
   if marks := marks.result(): sys.exit(f"nothing moved: the marks of a conflict that nobody settled stand in {', '.join(marks)}")
   if gone := [f"{name} ({old} {must('git', 'log', '-1', '--format=%s', old)})" for name, old in undone.result() if old not in said.result()]: sys.exit(f"nothing moved: this undoes in a file what a commit of the last day changed there, as a copy from before that commit does, also when it was merged since: {', '.join(gone)}. See `git show COMMIT -- FILE` and bring its lines in again. When you mean to take it back, name that commit in your title")
 

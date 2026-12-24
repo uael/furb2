@@ -21,6 +21,7 @@
 import os, sys
 if sys.version_info < (3, 11): os.execvp("uv", ["uv", "run", "-q", "--no-project", "-p", "3.14", "python", "-B", __file__, *sys.argv[1:]])
 import pathlib, re, subprocess, tomllib
+import lines
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TOPS = "check|crates|kits|text(?!/(?:event-stream|plain|html)\\b)|window|interpreter|bench|xtask|\\.agents|\\.github|\\.cargo"
@@ -52,7 +53,7 @@ def wrong(path, text, files, skills):
     said = re.search(r"(?m)^description: (.*)", text)
     if not said or not re.match(r"[\"']?Use (when|before|for|on)\b", said[1]): found.append("late: its description does not begin with Use when or Use before")
     if said and len(said[1]) > 330: found.append(f"long: its description has {len(said[1])} signs, and 330 at most")
-  if len(text) > (8000 if path.endswith("AGENTS.md") else 24000): found.append(f"long: about {len(text) // 4} tokens. Bring it to {(8000 if path.endswith('AGENTS.md') else 24000) // 5:,}, so that the next lines have room")
+  if len(text) > (most := lines.TEXTS[path.rsplit("/", 1)[-1]]): found.append(f"long: about {len(text) // 4} tokens. Bring it to {most // 5:,}, so that the next lines have room")
   return found
 
 BASE, LIST, SIGNS, MOST = 13_500, 10_500, 3.1, 65_000  # tokens of the text of furb and characters of the list of skills, then characters in a token of these texts: kits/compact/AGENTS.md says how they were measured
