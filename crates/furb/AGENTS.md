@@ -12,19 +12,16 @@ Load the skill `rust` before you change a line here. Who may do what and how a m
 
 The agreed form for the stories `keeps-sessions` and `goes-between`. A field or an act leaves this list once the contract of `src/sessions.rs` and `furb sessions --help` say it. Its reasons stand in the skill `design-people`. The kit `sessions` brings it into the window by its `look.py`, and to a command and an agent by its functions.
 
-`furb sessions --json [<id>..]` prints `{"sessions": [row, ..], "wrong": [[id, why], ..]}`. A row:
+`furb sessions --json [<id>..]` prints the rows that the head of `src/sessions.rs` names. A row gets these too:
 
 | Field | What it holds |
 |---|---|
-| `id` | the name of its folder below `sessions/`. It never changes, and each act takes it |
-| `name`, `named` | two to four words, and who gave them: `person`, `model`, or `words` for the first words that somebody said there |
-| `folder`, `stands` | where it works, and whether that is `there`, `gone`, or its `own` place for one that began with no folder |
+| `stands` | whether its folder is `there`, `gone`, or its `own` place for one that began with no folder |
 | `project` | `{"name": n, "root": path}`, one for all worktrees of a repository. A folder outside of git is a project of its own. A sign follows from `root` |
 | `branch` | the branch, or the first signs of the commit. Null outside of git |
-| `state`, `since`, `why` | the first of these that is true. `silent`: a daemon holds it and gives no answer in 2 s. `halted`: an agent cannot go on, and `why` says it. `asks`: a question waits for a person. `works`. `paused`. `rests`. `ended`: no daemon holds it, and nothing of it is lost. One function of `furb-session` gives this and the next two fields from a folder that is only read |
-| `asks` | the questions that wait for a person: `[[agent, call, first line], ..]` |
+| `since` | when its state began |
 | `does` | the first line of the newest ask that is open, else of the last word of a person |
-| `begun`, `at` | `{"at": t, "by": who}`, and when it last heard something |
+| `begun` | `{"at": t, "by": who}` |
 | `agents` | how many live |
 | `pinned`, `group`, `archived` | what a person chose: a time, a name, a time, each null without |
 

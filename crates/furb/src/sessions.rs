@@ -1,5 +1,14 @@
 //! sessions: which sessions stand on this machine, and which of them a person means. Each folder has one of its own, and `furb run`
 //! and `furb sessions new` make one more, so a word that names none goes to the one of the folder, and never in silence past those that run beside it.
+//!
+//! `furb sessions --json` prints `{"sessions": [row, ..], "wrong": [[id, why], ..]}`, and a row holds:
+//! - `id`, the name of its folder, which never changes, `name`, and in `named` who gave that one: `person`, `model`, or `words` for the first words there
+//! - `folder`, where it works, or null for one that began with none
+//! - `at`, when one of its agents last heard something, in seconds of the epoch
+//! - `state`, the first of these that is true: `ended`, no daemon holds it and nothing of it is lost. `silent`, its daemon gives no answer in 2 s.
+//!   `halted`, an agent cannot go on. `asks`, a question waits for a person. `works`. `paused`. `rests`
+//! - `why`, a sentence for `silent`, `halted` and `paused`, else null
+//! - `asks`, each question that waits for a person, also of one that ended: `[agent, call, first line]`
 use crate::{Here, talk::note};
 use compio::{runtime::Runtime, time::{sleep, timeout}};
 use furb_log::Log;
@@ -7,7 +16,7 @@ use furb_machine::{Fault, Result, files::{self, Places}, held, now};
 use furb_protocol::{MAIN, Site, key, talk};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
-use std::{cmp::Reverse, env, ffi::OsString, fmt::Write as _, fs, io::ErrorKind, os::unix::{ffi::OsStringExt as _, fs::MetadataExt as _, net::UnixStream}, path::{Path, PathBuf}, time::{Duration, UNIX_EPOCH}};
+use std::{cmp::Reverse, env, ffi::OsString, fmt::Write as _, fs, io::{self, BufRead as _, BufReader, ErrorKind, Write as _}, os::unix::{ffi::OsStringExt as _, fs::MetadataExt as _, net::UnixStream}, panic::resume_unwind, path::{Path, PathBuf}, thread, time::{Duration, UNIX_EPOCH}};
 
 /// The file of a session that names its folder.
 const FOLDER: &str = "folder";
@@ -22,6 +31,10 @@ const LABEL_LOCK: &str = "label.lock";
 const LONGEST: usize = 80;
 /// So long at most a new name waits for another one that is being written.
 const TURN: Duration = Duration::from_secs(10);
+/// A daemon that says nothing for so long is silent.
+const SILENT: Duration = Duration::from_secs(2);
+/// So many threads read the logs of all agents. With more of them it takes as long.
+const READERS: usize = 4;
 
 /// Who gave a session its name.
 #[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -58,6 +71,72 @@ impl One {
   /// The name that somebody gave it, or else the first words that a person said there.
   fn name(&self) -> String {
     self.label.as_ref().map_or_else(|| self.first.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(LONGEST).collect(), |label| label.name.clone())
+  }
+}
+
+/// How a session stands. With no daemon it has ended, and nothing of it is lost. Else it is the first of the others that is true.
+#[derive(Default, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum State {
+  #[default]
+  Ended,
+  Silent,
+  Halted,
+  Asks,
+  Works,
+  Paused,
+  Rests,
+}
+
+/// What the daemon of a session says of an agent.
+#[derive(Deserialize)]
+struct Agent {
+  name: String,
+  /// The names that it had. The first one is that of its folder.
+  was: Vec<String>,
+  halted: Option<String>,
+}
+
+/// What all agents of a session have open.
+#[derive(Default)]
+struct Stands {
+  at: f64,
+  /// Each question that waits for a person: who asks, the name of the call and its first line.
+  asks: Vec<(String, String, String)>,
+  works: bool,
+  halted: Option<String>,
+  paused: Option<String>,
+}
+
+impl Stands {
+  /// Take in one open call of an agent. An ask to people that says how its agent stands is no question.
+  fn hear(&mut self, agent: &str, call: String, said: &Value) {
+    let word = |at: &str| said.pointer(at).and_then(Value::as_str);
+    let line = || word("/4").unwrap_or_default().lines().next().unwrap_or_default().to_owned();
+    match (word("/0"), word("/5/0/state")) {
+      (Some("ask"), Some("stuck")) => _ = self.halted.get_or_insert_with(line),
+      (Some("ask"), Some("paused")) => _ = self.paused.get_or_insert_with(line),
+      (Some("ask"), None) if word("/2").is_some_and(|to| to.starts_with('@')) => {
+        self.asks.push((agent.to_owned(), call, line()));
+      }
+      (Some("ask"), _) => {}
+      // A call with no author is housekeeping of a kit.
+      _ => self.works |= word("/1").is_some(),
+    }
+  }
+
+  /// The state, and why when somebody has to know. `agents` is what the daemon said, or nothing when it was silent.
+  fn state(&mut self, runs: bool, agents: Option<&[Agent]>) -> (State, Option<String>) {
+    let halted = agents.unwrap_or_default().iter().find_map(|one| Some(format!("{}: {}", one.name, one.halted.as_ref()?)));
+    match (halted.or_else(|| self.halted.take()), self.paused.take()) {
+      _ if !runs => (State::Ended, None),
+      _ if agents.is_none() => (State::Silent, Some(format!("its daemon says nothing for {} s", SILENT.as_secs()))),
+      (Some(why), _) => (State::Halted, Some(why)),
+      _ if !self.asks.is_empty() => (State::Asks, None),
+      _ if self.works => (State::Works, None),
+      (_, Some(why)) => (State::Paused, Some(why)),
+      _ => (State::Rests, None),
+    }
   }
 }
 
@@ -293,15 +372,81 @@ fn told(all: &[&One], places: &Places) -> String {
   told.trim_end().to_owned()
 }
 
+/// What the daemon of a session says of its agents, or nothing when it is silent.
+fn agents(session: &Path) -> Option<Vec<Agent>> {
+  let mut link = UnixStream::connect(session.join("socket")).ok()?;
+  link.set_read_timeout(Some(SILENT)).ok()?;
+  writeln!(link, "{}", json!({"look": "stands", "agents": true})).ok()?;
+  let mut lines = BufReader::new(link).lines().map_while(io::Result::ok).filter_map(|line| serde_json::from_str::<Value>(&line).ok());
+  Vec::deserialize(lines.find(|line| line.get("seen").is_some())?.get("agents")?).ok()
+}
+
+/// When an agent last heard something, and each call that it has open.
+fn left(log: &Path) -> Result<(f64, Vec<(String, Value)>)> {
+  let log = Log::look(log)?;
+  let open = log.open_calls()?.into_iter().map(|open| Ok((open.name, serde_json::from_str(&open.said)?))).collect::<Result<_>>()?;
+  Ok((log.last()?.1, open))
+}
+
+/// What `act` gives for each part, all of them at the same time.
+#[expect(clippy::disallowed_methods, reason = "this process prints the list and has nothing else to do")]
+#[expect(clippy::needless_collect, reason = "each thread begins before the first one is waited for")]
+fn at_once<T: Send, R: Send>(parts: impl Iterator<Item = T>, act: impl Fn(T) -> R + Sync) -> Vec<R> {
+  let act = &act;
+  thread::scope(|all| {
+    let begun: Vec<_> = parts.map(|part| all.spawn(move || act(part))).collect();
+    begun.into_iter().map(|one| one.join().unwrap_or_else(|panic| resume_unwind(panic))).collect()
+  })
+}
+
+/// Each session as JSON, with how it stands. The logs of all agents are only read. Each daemon is asked at the same time, so those that are
+/// silent hold up the list once.
+fn rows(home: &Path, All { rows, mut wrong }: All) -> Value {
+  let session = |one: &One| home.join("sessions").join(&one.id);
+  let told = at_once(rows.iter(), |one| if one.runs { agents(&session(one)) } else { None });
+  let mut logs = Vec::new();
+  for (n, one) in rows.iter().enumerate() {
+    let folders = fs::read_dir(session(one)).into_iter().flatten().flatten().map(|one| one.path());
+    // A link is a name that an agent had before, and its folder stands here too.
+    let mut folders: Vec<_> = folders.filter(|one| !one.is_symlink() && one.join("log").exists()).collect();
+    // A pause of the main agent pauses all that it began, so its word comes first.
+    folders.sort_by_key(|one| !one.ends_with("main"));
+    logs.extend(folders.into_iter().map(|agent| (n, agent)));
+  }
+  let read = at_once(logs.chunks(logs.len().div_ceil(READERS).max(1)), |part| {
+    part.iter().map(|(n, agent)| (*n, agent, left(&agent.join("log")))).collect::<Vec<_>>()
+  });
+  let mut stands: Vec<Stands> = rows.iter().map(|one| Stands { at: one.at, ..Stands::default() }).collect();
+  for (n, folder, left) in read.into_iter().flatten() {
+    let (Some(one), Some(stand), Some(agents)) = (rows.get(n), stands.get_mut(n), told.get(n)) else { continue };
+    let folder = folder.file_name().unwrap_or_default().to_string_lossy();
+    let agent = agents.iter().flatten().find(|one| one.name == folder || one.was.iter().any(|was| *was == folder)).map_or(&*folder, |one| &one.name);
+    match left {
+      Ok((at, open)) => {
+        stand.at = stand.at.max(at);
+        for (call, said) in open {
+          stand.hear(agent, call, &said);
+        }
+      }
+      Err(why) => wrong.push((one.id.clone(), format!("{agent}: {why}"))),
+    }
+  }
+  let rows: Vec<Value> = rows.iter().zip(&mut stands).zip(&told).map(|((one, stand), agents)| {
+    let (state, why) = stand.state(one.runs, agents.as_deref());
+    let named = one.label.as_ref().map_or(json!("words"), |label| json!(label.named));
+    json!({"id": one.id, "name": one.name(), "named": named, "folder": one.folder, "at": stand.at, "state": state, "why": why, "asks": stand.asks})
+  }).collect();
+  json!({"sessions": rows, "wrong": wrong})
+}
+
 /// Each session of this machine as a text, or as one object of JSON. What cannot be read of one is told, since a session that is left out seems to be lost.
 pub(crate) fn list(json: bool) -> Result<String> {
   let here = Here::find(Path::new("/"), None)?;
-  let All { rows, wrong } = all(&here.shipped.home);
+  let all = all(&here.shipped.home);
   if json {
-    let named = |one: &One| one.label.as_ref().map_or(json!("words"), |label| json!(label.named));
-    let rows: Vec<Value> = rows.iter().map(|one| json!({"id": one.id, "name": one.name(), "named": named(one), "folder": one.folder})).collect();
-    return Ok(json!({"sessions": rows, "wrong": wrong}).to_string());
+    return Ok(rows(&here.shipped.home, all).to_string());
   }
+  let All { rows, wrong } = all;
   if rows.is_empty() && wrong.is_empty() {
     return Ok("no session stands here yet: furb begins one in the folder where it runs".to_owned());
   }

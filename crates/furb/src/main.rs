@@ -321,7 +321,7 @@ enum Alone {
   /// List the sessions of this machine. `furb --in <session> [<command>]` reaches one by its id or its name, from any folder
   #[command(after_help = "Example: furb sessions")]
   Sessions {
-    /// Print JSON, for a program
+    /// Print JSON, for a program, with how each session stands: ended, silent, halted, asks, works, paused or rests
     #[arg(long, global = true)]
     json: bool,
     #[command(subcommand)]
