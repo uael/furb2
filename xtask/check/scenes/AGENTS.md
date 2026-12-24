@@ -5,6 +5,7 @@ What each check needs that opens a window, also one outside of this folder. All 
 ## Write one
 
 - `NAME.py` holds `WORDS`, `PLANT` and one function of its own name. One that lacks a name stops each scene with a `KeyError`. `BARE = True` takes each kit off.
+- A key that the kit of a scene takes can become one of furb: `confines` was red for hours by its f7. Take one that `git grep -nE '"f[0-9]+"' crates/furb-window/widgets kits` does not name.
 - The plant takes away what the scene looks for, as `notices.clear()`, by a wrap whose first argument is what stands below: `@wrap("says")` over `def _(below, said)`. It runs as a kit does, so a def of a widget is out of its reach: change `me` in a wrap. One that raises, or whose words stand elsewhere on the screen too, is `NOT SEEN`. One that ends the window is told as a fault of the window.
 - A fault in the window of a kit is planted into the lines of that kit: `WINDOWS` and `WINDOW_PLANTS` of its `check.py`.
 - `until()` takes a pattern and has a bound of its own. A loop of yours gets one, as `assert time.monotonic() < late` with `LAST` of `sys.modules["__main__"]`. That something went is `w.until(r"(?s)\A(?!.*its words)")`.
@@ -27,6 +28,7 @@ What each check needs that opens a window, also one outside of this folder. All 
 - `kill()` ends the window and not its daemon, which goes on with the `FURB_ROOT` of before: `w.kill(); w.daemon()` comes before a window on another one, or no fault in its files is seen.
 - `Window` begins the daemon by the bare word `furb` of your PATH. What must see a draft of the daemon begins it first by its whole path, as `ages.py`.
 - A second window on the bed of a scene ends by `kill()`: `over()` takes the folder of both.
+- Windows that began are counted by `\x1b[>3u` in `w.raw`.
 - The terminal of a program that ended gives `b""` on macOS and raises `OSError` on Linux.
 - `w.text()` knows no second screen: where the window leaves it and begins anew, the old page still stands there, and a person sees an empty one. A law on an empty or a wrong page reads `w.raw` behind the last `\x1b[?1049l`, or puts `\x1b[H\x1b[2J` in its place before pyte reads it, as `switch` in `xtask/bench/duo.py`: that one had told 0.00 s for a page that was empty for up to 0.23 s, and for over 2 s on a full machine.
 - `print` is shown nowhere: put what you collect into the text of an `assert`.
@@ -39,5 +41,8 @@ What each check needs that opens a window, also one outside of this folder. All 
 - One that holds alone and fails beside two others can be a fault of the window: give it two names more before you believe either.
 - A landing that changes words leaves scenes red: `git grep -lF 'the text' -- xtask kits` after the last merge.
 - A flow: `xtask/check/eye.py flow NAME out=FOLDER` shows the step that broke. An `until=` waits 12 s at most, so give a `wait=10` before what comes later.
-- `eye.py down NAME` ends a bed with its daemon, which an open window begins again. A trial of a newer build is seen by `FURB_TRIAL=<a new folder>` and a `stdin` that stays open.
+- `eye.py down NAME` ends a bed with its daemon, which an open window begins again. `FURB_READY='[]' furb` makes the snapshot of the widgets, draws one empty page and ends, with a line when it cannot.
+- After a kill or a restart the page of before stands at once: wait for a word that only the new window can say, or let a kit of the check give a `title()` at its first frame with `me.whole`, as `WHOLE` in `reload.py`. Before the kill wait until a `left.*.json` is newer than the last key.
+- What a kit of a check adds to the page stands from the first frame on, empty until it has its words, or a law on frames sees that row and not the window.
+- `eye.py` and `motion.py` set `SNAPSHOTS` as they are read, one folder for all checks: one that tears or removes snapshots takes that name out of its environment first.
 - How often the page is drawn: a kit that the scene itself makes, `make_kit(NAME, window=..)`, counts in `@wrap("top")` and writes its number there, as `quietly.py`. Frames by the second say little at a high load: count those for which only such an event came.

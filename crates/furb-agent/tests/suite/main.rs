@@ -8,7 +8,7 @@ use furb_machine::files::replace;
 use furb_machine::files::{Kind, keep, kept};
 use std::{env, fs, os::unix::fs::{MetadataExt as _, symlink}, path::Path, process};
 
-/// Enough for a step of this test, and soon used up by a loop.
+/// Enough for a start and a step of this test, and soon used up by a loop.
 const FUEL: u64 = 1_000_000_000;
 
 fn texts() -> String {
@@ -52,7 +52,7 @@ const ASKED: &str = r#"["ask","ask2","int","How many?",[],"@ada"]"#;
 fn a_sandbox_goes_on_from_its_snapshot_and_a_loop_is_cut_with_its_name() {
   Runtime::new().unwrap().block_on(async {
     let home = Path::new(&env::var("HOME").unwrap()).join(".cache/furb-v2");
-    let interpreter = Interpreter::new(&home.join("interpreter"), &home).unwrap();
+    let interpreter = Interpreter::new(&home.join("interpreter"), &home).unwrap().with_fuel(FUEL);
     let (folder, texts) = (env::temp_dir().join(format!("furb-agent-{}", process::id())), texts());
     fs::create_dir_all(&folder).unwrap();
     let open = async |memory: Option<&[u8]>| {
@@ -61,7 +61,7 @@ fn a_sandbox_goes_on_from_its_snapshot_and_a_loop_is_cut_with_its_name() {
         keep(&path, kind, "", memory).unwrap();
         kept(&path, kind).unwrap().unwrap()
       });
-      interpreter.open(&Start { memory: saved.as_ref(), snapshot: &folder.join("snapshot"), texts: &texts, chance: 0 }).await.unwrap().with_fuel(FUEL)
+      interpreter.open(&Start { memory: saved.as_ref(), snapshot: &folder.join("snapshot"), texts: &texts, chance: 0 }).await.unwrap()
     };
 
     let mut one = open(None).await;

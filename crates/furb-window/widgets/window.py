@@ -24,7 +24,7 @@ A text and (text, style) show ~ for the home of the machine of the session, and 
 A fault of a widget shows as a line, and the widget below stands in for it. state(name) outlives a new version of the code and a restart."""
 import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json, re, sys, time, traceback, types
 
-me = types.SimpleNamespace(title="", leaves=0, moved=0, had=0, left=None, rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, heard=0.0, tied=0.0, tip=None, why="", fails="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, drew=None, hits=0, beside=False, words=[], first="main", opened="", anew=False, known=False, told=False, whole=False, began=0.0, pages=0, paged=False, wakes=False, held={}, shown={}, back=False, hands="")
+me = types.SimpleNamespace(title="", leaves=0, moved=0, had=0, left=None, rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, heard=0.0, tied=0.0, tip=None, why="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, drew=None, hits=0, beside=False, words=[], first="main", opened="", anew=False, known=False, told=False, whole=False, began=0.0, pages=0, paged=False, held={}, shown={}, back=False, hands="")
 out, made, brought, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
 loading = "furb"
 
@@ -351,34 +351,30 @@ def menu(*names):
 def sorts(sort): return {name: found[-1][3] for (s, name), found in brought.items() if s == sort}
 
 files = {"furb"}  # the names of the code that a fault can name
-ranks = {}  # the place of each kit, as the setting order and then its name say: a later one stands over those before it
-def load(name, code, at=None):
-  """Take the next version of a kit in place of the one before, or none for an empty text. When it raises, the one before stays."""
+def load(name, code):
+  """Take a kit in place of its version before: what it brings stands over all that came before it, and an empty text takes it away. One that raises brings nothing, and without its own widgets there is no window."""
   global loading
-  before, loading, old = [*made], name, [one for one in helpers.values() if one.kit == name]
-  made.clear()
+  loading, made[:] = name, [m for m in made if m[0] != name]
+  had, dialogs[:] = len(made), [d for d in dialogs if getattr(d, "__globals__", {}).get("__name__") != name]
+  for one in helpers.values():
+    if one.kit == name: one.heard = lambda line: None; one.end()
   blame(name)
   space, (first, *parts) = {**{k: v for k, v in globals().items() if k[0] != "_"}, "__name__": name}, code.split("\f")
   try:
     for file, part in [(name, first), *(p.partition("\n")[::2] for p in parts)]: files.add(file); exec(compile(part, file, "exec"), space)  # each file of furb names its own lines
   except BaseException as why:
-    made[:] = before
-    if name == "furb": me.fails = fault(why)
-    return notice(f"window.py of {name} has an error, so the previous version stays: {fault(why)}", "bad")
+    del made[had:]
+    if name == "furb": raise RuntimeError(f"The window cannot show this session: {fault(why)}. What runs in it goes on, and furb rollback opens it with the furb of before.") from None
+    notice(f"window.py of {name} has an error, so it is off until it changes: {fault(why)}", "bad")
   finally: loading = "furb"; blame("")
-  ranks[name] = ranks.get(name, len(ranks)) if at is None else at
-  made[:] = sorted([m for m in before if m[0] != name] + made, key=lambda m: ranks.get(m[0], 0))
-  for one in old: one.heard = lambda line: None; one.end()  # what the new version started as it was read stays
-  dialogs[:] = [d for d in dialogs if getattr(d, "__globals__", {}).get("__name__") != name]
-  for kit, what, on in panels.those:  # a view that was open stays open, over a new version of its file as over a restart
+  kits[name] = code
+  for kit, what, on in panels.those:
     if kit == name and callable(d := space.get(what)): dialogs.append(d); d.on = on
-  if code: kits[name] = code
-  else: kits.pop(name, None)
   brought.clear()
-  for one in made: brought.setdefault(one[1:3], []).append(one)
-  for (sort, what), found in brought.items():
-    who = [m[0] for m in found if not m[4] and m[0] != "furb"]
-    if sort == "widget" and name in who and len(who) > 1: notice(f"{who[-1]} shows {what} in place of {who[-2]}", "warn")
+  for one in made:
+    found = brought.setdefault(one[1:3], [])
+    if one[1] == "widget" and one[0] == name != "furb" and not one[4] and (who := [m[0] for m in found if not m[4] and m[0] not in ("furb", name)]): notice(f"{name} shows {one[2]} in place of {who[-1]}", "warn")
+    found.append(one)
 
 def fault(why):
   where = traceback.extract_tb(why.__traceback__)
@@ -884,7 +880,7 @@ def entry(agent, row, cause, at, said, undone=None, line=None, **_):
     a = begins(agent, f"{kind}{row}", kind, w[0], w[1:], at)
     if kind == "talk" and isinstance(w[2], dict) and "command" in w[2]: relays[w[1], w[2]["command"]] = at
     if kind in DONE: a.end = at
-    if kind == "kit": do("kit", w[1])  # the parts that it has for a window come too
+    if kind == "kit" and w[1] not in (had := state("taken", names=[]).names): had.append(w[1]); do("kit", w[1])  # the parts that it has for a window come too, and the next window has them from its start
     match kind, w[1:]:
       case "say", [to, "/", line]:  # an agent gives a command of a window
         mine = bool(window_command(line[1:].split(" ")[0]))
@@ -961,8 +957,7 @@ def landed(text, at):
 
 def past(entries, name, before):
   """A part of the past of a view, from before what is here. A call among them runs only when the session said that it is open."""
-  woke, me.wakes = me.wakes, False
-  asked, me.asking, known, many = me.asking or not (me.whole or woke), None, {*calls}, len(items)
+  asked, me.asking, known, many = me.asking or not me.whole, None, {*calls}, len(items)
   if asked: me.past[name] = before  # else it is the last page once more, for what an agent said that began while the link was cut
   lasts = {f["agent"]: agents.setdefault(f["agent"], State()).get("last") for f in entries}
   for agent in lasts: agents[agent]["last"] = ""
@@ -972,10 +967,10 @@ def past(entries, name, before):
     a = calls[k]
     if a.end is None: a.guess, a.end = True, a.at
   me.empty = 0 if len(items) > many else me.empty + bool(asked)
-  if not me.paged and (woke or name == view.agent):
+  if not me.paged and name == view.agent:
     me.pages += 1
     key = (places.get(view.agent) or [""])[0]
-    if behind() and me.pages < 10 and (view.agent not in me.past or key and not any(i.key == key for i in items)): more()  # he read further up, or in a view of which the memory knew nothing, so the page holds until that is here
+    if behind() and me.pages < 10 and (view.agent not in me.past or key and not any(i.key == key for i in items)): more()  # he read further up, so the page holds until that is here
     else: me.paged = True; stands_whole()
   emit("grown", 0, 0)
 
@@ -989,7 +984,7 @@ def behind():
 
 def more():
   """Ask for what this view showed before what is here. That of main has in it what others told people, by its time, so no gap stands where it is read."""
-  if me.linked and not me.asking and not me.wakes and behind(): me.asking = view.agent; do("send", {"view": view.agent, "before": me.past.get(view.agent), "most": PIECE})
+  if me.linked and not me.asking and behind(): me.asking = view.agent; do("send", {"view": view.agent, "before": me.past.get(view.agent), "most": PIECE})
 PIECE = 300  # rows: some screens of a page, so to open and to scroll cost the same in each session
 
 def late():
@@ -1143,14 +1138,14 @@ def receive(kind, *x):
   if me.acting or kind == "wheel": me.moved = me.now
   if me.acting and kind != "type": notices[:] = [n for n in notices if n[1] != "bad"]  # what failed is over with his next act, but for the letters that he types on
   match [kind, *x]:
-    case ["open" | "woken", about, old, *others]: _opens(kind == "woken", about, old or {}, sum(others, []))
+    case ["open", about, old, *others]: _opens(about, old or {}, sum(others, []))
     case ["left", had]: me.left = had
+    case ["kit", name, code]: load(name, code)  # it came or changed while the window stands, and the next one has it from its start
     case ["goes"]:  # a newer build or a new sandbox stands here in a moment
-      leaves(); do("keep", kept, True)
+      leaves(); state("said", those=[]).those = notices; do("keep", kept, True)
     case ["size", wide, high]: me.room += high - me.height; me.wide, me.height, me.held = wide, high, {}
     case ["cell", size]: me.cell = size
     case ["laid", those, skip, rows, hits, *room]: me.skip, me.rows, me.hits, me.room = skip, rows, hits, *(room or [me.height - 6]); laid(those)
-    case ["kit", name, code, *at]: load(name, code, *at)
     case ["line", said]: line(said)
     case ["home", path]:
       if (path := (path or "").rstrip("/")) != me.home: me.home = path; marked.cache_clear()
@@ -1159,8 +1154,8 @@ def receive(kind, *x):
       live.clear()
       for key, one in seen.items():
         if key[:1] == "{": one["at"] = 0
-      do("send", {"window": True, "entries": {**me.last}, "last": 0, "view": "main", "most": PIECE} if me.whole or me.wakes else {"window": True, "view": view.agent, "most": PIECE})
-      if not (me.whole or me.wakes): me.asking = view.agent
+      do("send", {"window": True, "entries": {**me.last}, "last": 0, "view": "main", "most": PIECE} if me.whole else {"window": True, "view": view.agent, "most": PIECE})
+      if not me.whole: me.asking = view.agent
       for shot in shots.values(): shot.asked = 0
       me.told = False
       # In the order in which they were said: a window that began anew read them sorted by their keys, where 10 comes before 2.
@@ -1197,35 +1192,24 @@ def receive(kind, *x):
       else: press(name)  # a dialog has the keys, and the wheel too
   emit("read" if kind == "line" and str(x[0].get("seen") or "").startswith("reads ") else kind, *x)  # a text to read is no line of the talk
 
-def _opens(woken, about, old, others):
-  """A window begins. A new sandbox knows nothing. One that woke from the memory of the window before knows the session up to there and hears the rest as after a cut link, but this terminal and the programs beside it are new to it, and what a person chose or wrote since stands in old."""
-  size, width = [me.wide, me.height], me.width
+def _opens(about, old, others):
+  """A window begins, and knows nothing of the session yet. The kits stand here already when its snapshot held them, and what they said as they were read counts from now."""
   for at in [one.pop("torn") for one in (old, *others) if "torn" in one]: notice(f"a draft was lost: its file was torn, and is kept beside {at}", "warn", 60)
-  me.__dict__.update(about, wide=about["width"], began=me.now, back=bool(old))
+  me.__dict__.update(about, wide=about["width"], began=me.now, back=bool(old or me.left))
   left = me.left
-  for name, had in old.items():
-    one = state(name)
-    if woken: one.clear()
-    one.update(had)
-  if woken:
-    if size == [me.wide, me.height]: me.width = width
-    else: me.room += me.height - size[1]
-    me.__dict__.update(drew=None, linked=False, since=0.0, heard=0.0, tied=0.0, why="", asking=None, tip=None, rests="", promised=None, theme=None, status=None, hands="", held={}, back=True, wakes=True, known=False, whole=False, paged=False, pages=0)  # the page waits for what was said since, and for who lives
-    painted.clear()
-    for name in [*helpers]: receive("ended", name, "")
-    spaces = {m[0]: m[3].__globals__ for m in made}
-    dialogs[:] = [d for kit, what, on in panels.those if callable(d := spaces.get(kit, {}).get(what))]
-    for d, (_, _, on) in zip(dialogs, panels.those): d.on = on
+  for name, had in old.items(): state(name).update(had)
+  notices[:] = [n for n in state("said", those=[]).those if n[2] > me.now] + [[said, style, at + me.now] for said, style, at in notices]
+  spaces = {m[0]: m[3].__globals__ for m in made}
+  dialogs[:] = [d for kit, what, on in panels.those if callable(d := spaces.get(kit, {}).get(what))]
+  for d, (_, _, on) in zip(dialogs, panels.those): d.on = on
   for one in others:  # what was sent from closed windows, and their drafts, stand among what was typed
     said, words = state("past", said=[]).said, one.get("draft", {}).get("text", "")
     said[:0] = [p for p in one.get("past", {}).get("said", []) if p not in said]
     if words.strip() and words not in said: said.append(words)
   if me.anew and me.opened: view.agent = me.opened
-  if woken:
-    refill()
   me.focused = me.anew or not looks.away  # a terminal tells only a change of it, and a new sandbox heard none
   if left: me.paper = left["paper"]
-  if left and not woken and [left.get("session"), left["view"], left["size"]] == [me.session, view.agent, [me.wide, me.height]]: me.held = left["parts"]
+  if left and [left.get("session"), left["view"], left["size"]] == [me.session, view.agent, [me.wide, me.height]]: me.held = left["parts"]
 
 def laid(those):
   """How tall things are now, each by its key. The room said at which place each one stands."""
@@ -1242,9 +1226,10 @@ def draw():
   me.seq += gap == 0
   if gap and me.whole and not me.dirty and me.now < (next_ := min(me.then or 1e300, me.drawn + gap)): me.due = min(me.due or 1e300, next_); return None  # what others write and what is as before shows with the next frame
   me.frame, opens = {}, not me.whole and me.now - me.began < 1
-  hands = "wait" if opens and dialogs else "" if all(map(lasts, dialogs)) else "full"  # his keys wait for the view that takes them, or no newer build cuts what he is at
+  waits = not me.whole and me.now - me.began < 10 and dialogs
+  hands = "wait" if waits else "" if all(map(lasts, dialogs)) else "full"  # his keys wait for the view that takes them, or no newer build cuts what he is at
   if hands != me.hands: me.hands = hands; do("hands", hands)
-  if opens: again(me.began + 1 - me.now)
+  if opens or waits: again(me.began + (1 if opens else 10) - me.now)
   if opens and me.back and not me.held: return None  # what stands on the screen stays until the page is here
   try:
     tree = drawn()
@@ -1285,14 +1270,3 @@ def drawn():
   if me.dirty: me.dirty = False; do("keep", kept, False)
   if {n[0] for n in notices} - known: again(0)  # a widget failed after the row that tells it was drawn
   return tree
-
-# What stands here when the widgets of furb do not run: their first version takes the place of all of it.
-
-@widget("screen")
-def blank():
-  """Why there is no page, what helps, and the way out."""
-  return column("", text((f"The window cannot show this session: {me.fails}", "bold"), lead="  "), text(("What runs in it goes on.", ""), lead="  "), "",
-    text(("In a terminal, furb rollback opens it with the furb of before. A file that is mended shows here at once.", ""), lead="  "), text(("ctrl+d closes this window", "dim"), lead="  ")) if me.fails else None
-@key("ctrl+c", "ctrl+d")
-def _(): do("quit")
-for one in made: brought.setdefault(one[1:3], []).append(one)

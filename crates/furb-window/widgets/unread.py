@@ -24,5 +24,3 @@ def tab_says():
 def _(*_):
   not_looked()  # also where no list of the agents shows, or what he read there would count as new later
   if (said := show("tab") or "") != heard_.tab and me.title in ("", heard_.tab): title(said); heard_.tab = said
-@on("woken")
-def _(*_): heard_.tab = me.title = ""  # another terminal can show this window now

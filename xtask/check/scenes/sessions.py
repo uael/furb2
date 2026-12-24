@@ -1,4 +1,4 @@
-import json, re, subprocess
+import json, re, subprocess, time
 WORDS = 'say("You are welcome.")'
 PLANT = '@wrap("deeds")\ndef _(those): return [one for one in those or [] if one.group != "Sessions"]\n'
 
@@ -9,9 +9,10 @@ def sessions(w):
   shop = w.base / "shop"; shop.mkdir()
   other, empty = furb("sessions", "new", str(shop)), furb("sessions", "new", str(shop)); furb("--in", other, "say", "Paint the door")
   furb("sessions", "rename", other, "Paint the door"); furb("sessions", "rename", next(one["id"] for one in json.loads(furb("sessions", "--json"))["sessions"] if one["folder"] == str(w.room)), "Wash the car")
-  w.type("a draft"); w.until("┃ a draft"); w.type("\x10"); w.type("paint"); w.until(r"(?s)Sessions\s*\n.*Paint the door.*With these words\s*\n.*Find “paint”"); w.until(r"Session in \S+/shop"); w.shown("sessions_find"); w.type("\r")
+  w.type("a draft"); w.until("┃ a draft"); w.type("\x10"); w.type("paint"); w.until(r"(?s)Sessions\s*\n.*Paint the door.*With these words\s*\n.*Find “paint”"); w.until(r"Session in \S+/shop"); w.shown("sessions_find"); at, began = len(w.raw), time.monotonic(); w.type("\r")
   w.until("┃ Paint the door"); w.until("to main +script"); assert "a draft" not in w.text() and "Wash the car" not in w.text(), w.text()
-  assert b"Wash the car" in w.raw.rsplit(b"\x1b[?1049h", 1)[-1], "the screen was empty until the other session came"
+  assert b"\x1b[?1049" not in w.raw[at:], "the window left the screen on its way, so the page of before was gone until the next window drew"
+  assert time.monotonic() - began > 1 or b"Describe a task" not in w.raw[at:], "an empty page stood between the two sessions"  # after a second it says that it loads
   w.type("/sessions\r"); w.until("Search sessions"); w.until("Wash the car"); w.shown("sessions"); assert not re.search("Paint the door +(idle|work)", w.text()), w.text()  # the one that he is in is no choice
   w.type("\r"); w.until("┃ Wash the car"); w.until("┃ a draft")
   w.resize(150, 50); w.until("Sessions +⌃B"); w.press(*w.find("Paint the door +\\S")); w.until("┃ Paint the door"); w.until("(?s)Sessions +⌃B.*Paint the door.*Wash the car"); w.shown("sessions_side"); w.press(*w.find("Wash the car +\\S")); w.until("┃ a draft")

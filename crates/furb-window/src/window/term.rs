@@ -1,14 +1,16 @@
 //! term: the terminal of the person. It is raw while the window is open and as it was afterwards, and its bytes become keys with names.
-use super::now;
+use super::{UNDER, now};
 use crate::{Fault, List, Result};
 use bumpalo::Bump;
 use rustix::{io::{self as calls, Errno}, termios::{self, InputModes, LocalModes, OptionalActions, OutputModes, Termios}};
 use signal_hook::{consts::{SIGHUP, SIGINT, SIGTERM}, iterator::{backend::SignalDelivery, exfiltrator::SignalOnly}};
-use std::{borrow::Cow, collections::BTreeSet, fmt::{self, Display}, fs, io::{self, IsTerminal as _, Stdin, Write as _}, mem, os::unix::net::UnixStream};
+use std::{borrow::Cow, collections::BTreeSet, env, fmt::{self, Display}, io::{self, IsTerminal as _, Stdin, Stdout, Write as _}, mem, os::unix::net::UnixStream};
 
 /// The other screen, paste as one text, the mouse with each of its moves, the focus, wide signs as one, the size as it changes, keys with
 /// their names and with their release, then whether it took that, its own name, and whether it reports by OSC 7501 what a program waits for.
-const ENTER: &str = "\x1b[?1049h\x1b[?2004h\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h\x1b[?1004h\x1b[?2027h\x1b[?2048h\x1b[?2031h\x1b[>3u\x1b[?u\x1b[>q\x1b]7501;?\x1b\\\x1b[2J";
+/// Takes the second screen of the terminal, with nothing on it.
+const SCREEN: &str = "\x1b[?1049h\x1b[2J";
+const ENTER: &str = "\x1b[?2004h\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h\x1b[?1004h\x1b[?2027h\x1b[?2048h\x1b[?2031h\x1b[>3u\x1b[?u\x1b[>q\x1b]7501;?\x1b\\";
 const LEAVE: &str = "\x1b]2;\x07\x1b]22;\x1b\\\x1b]7501;state=clear\x1b\\\x1b[<u\x1b[?2031l\x1b[?2048l\x1b[?2027l\x1b[?1004l\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l\x1b[?2004l\x1b[0m\x1b[?25h\x1b[?1049l";
 const PAPER: &str = "\x1b]11;?\x1b\\";
 /// How each terminal names itself that draws an image in the place of the signs that stand for it. Another one that knows images shows these signs.
@@ -30,20 +32,19 @@ const KEYS: [(u8, u32, &str); 45] = [
 
 pub(crate) struct Term {
   stdin: Stdin,
+  stdout: Stdout,
   /// The signals that end a window. It ends by itself then, as a person closes it, so the terminal is as before and his draft is kept.
   ends: SignalDelivery<UnixStream, SignalOnly>,
-  /// How it stood before. A window in its trial has no terminal, so it draws for nobody.
-  was: Option<Termios>,
+  /// How it stood before.
+  was: Termios,
   rest: Rest,
-  /// What becomes of the keys that nobody read: they are gone, or a newer build that takes this terminal in a moment reads them.
-  back: OptionalActions,
+  /// Another window takes this terminal in a moment, as it stands: with its page, and with the keys that nobody read.
+  over: bool,
   /// Whether it tells the person itself what a program waits for, by OSC 7501.
   reports: bool,
   keys: Keys,
   /// The images that it holds, by their numbers, when it draws them.
   images: Option<BTreeSet<u32>>,
-  /// What it hears once the program to which it is lent gave it back.
-  late: Option<String>,
   /// What goes before the next frame: a clear of the screen, once the page of the window before stands there.
   clears: &'static str,
 }
@@ -83,47 +84,47 @@ fn at(why: impl Display) -> Fault {
   Fault::at("the terminal")(why)
 }
 
+/// Set how a terminal stands between two windows, or as each shell has it. All else stays as it was before the first one.
+fn hands(modes: &mut Termios, over: bool) {
+  modes.output_modes.set(OutputModes::OPOST, !over);
+  modes.input_modes.set(InputModes::ICRNL, !over);
+  modes.local_modes.set(LocalModes::ICANON | LocalModes::ECHO | LocalModes::ISIG | LocalModes::IEXTEN, !over);
+}
+
+/// Give back a terminal that a window left for the next one, before anything else speaks in it. Any other stays as it is.
+pub(crate) fn gives_back() {
+  let (stdin, mut out) = (io::stdin(), io::stderr());
+  if out.is_terminal() && let Ok(mut modes) = termios::tcgetattr(&stdin) && !modes.output_modes.contains(OutputModes::OPOST) {
+    hands(&mut modes, false);
+    drop(out.write_all(LEAVE.as_bytes()));
+    let _back = termios::tcsetattr(&stdin, OptionalActions::Now, &modes);
+  }
+}
+
 impl Term {
-  pub(crate) fn enter(trial: bool) -> Result<Self> {
+  pub(crate) fn enter() -> Result<Self> {
     let stdin = io::stdin();
     let (hears, tells) = UnixStream::pair().map_err(Fault::at("the signals"))?;
     let ends = SignalDelivery::with_pipe(hears, tells, SignalOnly, [SIGHUP, SIGINT, SIGTERM]).map_err(Fault::at("the signals"))?;
-    if trial {
-      return Ok(Self { stdin, ends, was: None, rest: Rest::default(), back: OptionalActions::Flush, reports: false, keys: Keys::Down, images: None, late: None, clears: "" });
-    }
     if !stdin.is_terminal() || !io::stdout().is_terminal() {
       return Err(Fault("the window needs a terminal. In a script, use: furb ask <text>".to_owned()));
     }
     let mut was = termios::tcgetattr(&stdin).map_err(at)?;
-    // Only a window that was killed leaves a terminal so, and its shell gets back what each one has.
-    if !was.output_modes.contains(OutputModes::OPOST) {
-      was.output_modes |= OutputModes::OPOST;
-      was.input_modes |= InputModes::ICRNL;
-      was.local_modes |= LocalModes::ICANON | LocalModes::ECHO | LocalModes::ISIG | LocalModes::IEXTEN;
+    // Only a window leaves a terminal so: one that was killed, or the one whose place this one takes. That page stays on the screen.
+    let held = !was.output_modes.contains(OutputModes::OPOST);
+    if held {
+      hands(&mut was, false);
     }
-    let mut term = Self { stdin, ends, was: Some(was), rest: Rest::default(), back: OptionalActions::Flush, reports: false, keys: Keys::Down, images: None, late: None, clears: "" };
-    term.takes()?;
-    Ok(term)
-  }
-
-  /// Take the terminal for the window, at its start and after another program had it.
-  pub(crate) fn takes(&mut self) -> Result<()> {
-    let Some(was) = &self.was else { return Ok(()) };
-    let late = self.late.take().unwrap_or_default();
     let mut raw = was.clone();
     raw.make_raw();
-    termios::tcsetattr(&self.stdin, OptionalActions::Now, &raw).map_err(at)?;
-    self.write(ENTER)?;
-    self.ask()?;
-    self.write(&late)
-  }
-
-  /// Lend the terminal to another program, as it was before the window came. Until the window takes it back no byte goes there.
-  pub(crate) fn lends(&mut self) -> Result<()> {
-    self.write(LEAVE)?;
-    let Some(was) = &self.was else { return Ok(()) };
-    self.late = Some(String::new());
-    termios::tcsetattr(&self.stdin, OptionalActions::Flush, was).map_err(at)
+    let mut term = Self { stdin, stdout: io::stdout(), ends, was, rest: Rest::default(), over: false, reports: false, keys: Keys::Down, images: None, clears: "" };
+    termios::tcsetattr(&term.stdin, OptionalActions::Now, &raw).map_err(at)?;
+    if !held || env::var_os(UNDER).is_none() {
+      term.write(SCREEN)?;
+    }
+    term.write(ENTER)?;
+    term.ask()?;
+    Ok(term)
   }
 
   /// Ask for the color of the paper, which comes as an input.
@@ -141,8 +142,7 @@ impl Term {
   }
 
   pub(crate) fn size(&self) -> (usize, usize) {
-    // One in its trial still belongs to the terminal of the window that tries it.
-    let size = termios::tcgetwinsize(&self.stdin).or_else(|_| fs::File::open("/dev/tty").map_or(Err(Errno::NOTTY), termios::tcgetwinsize));
+    let size = termios::tcgetwinsize(&self.stdin);
     size.ok().filter(|size| size.ws_col > 0).map_or((80, 24), |size| (usize::from(size.ws_col), usize::from(size.ws_row)))
   }
 
@@ -179,9 +179,8 @@ impl Term {
     Ok(())
   }
 
-  /// Show a frame, unless the terminal is lent: a new one comes once it is back.
   pub(crate) fn shows(&mut self, frame: &str) -> Result<()> {
-    if self.late.is_some() || frame.is_empty() {
+    if frame.is_empty() {
       return Ok(());
     }
     let clears = mem::take(&mut self.clears);
@@ -196,14 +195,7 @@ impl Term {
   }
 
   pub(crate) fn write(&mut self, text: &str) -> Result<()> {
-    if self.was.is_none() {
-      return Ok(());
-    }
-    if let Some(late) = &mut self.late {
-      late.push_str(text);
-      return Ok(());
-    }
-    let mut out = io::stdout().lock();
+    let mut out = self.stdout.lock();
     out.write_all(text.as_bytes()).and_then(|()| out.flush()).map_err(at)
   }
 
@@ -215,9 +207,7 @@ impl Term {
 
   /// What was typed, where `came` says that there is more to read. Nothing says that the terminal is gone, or that a signal ends the window.
   pub(crate) fn read<'a>(&mut self, came: bool, arena: &'a Bump) -> Option<List<'a, Input<'a>>> {
-    // The interrupt that a person types goes to the program that has the terminal, and to the window beside it.
-    let lent = self.late.is_some();
-    if self.ends.pending().any(|signal| signal != SIGINT || !lent) {
+    if self.ends.pending().next().is_some() {
       return None;
     }
     let mut bytes = [0; 1 << 14];
@@ -244,11 +234,9 @@ impl Term {
     self.rest.due()
   }
 
-  /// The last frame stays on the screen until the first one of the newer build ends, and what he types meanwhile stays too.
+  /// The last frame stays on the screen until the first one of the next window, and what he types meanwhile stays too.
   pub(crate) fn goes_over(&mut self) {
-    if self.write("\x1b[?2026h").is_ok() {
-      self.back = OptionalActions::Now;
-    }
+    self.over = true;
   }
 }
 
@@ -301,13 +289,16 @@ impl Rest {
 
 impl Drop for Term {
   fn drop(&mut self) {
-    let Some(was) = self.was.clone() else { return };
     // A terminal that is gone needs none of it.
     for number in self.images.take().into_iter().flatten() {
       drop(self.write(&format!("\x1b_Ga=d,d=I,i={number},q=2\x1b\\")));
     }
-    drop(self.write(LEAVE));
-    let _back = termios::tcsetattr(&self.stdin, self.back, &was);
+    if self.over {
+      hands(&mut self.was, true);
+    }
+    // The next window counts the way in which it hears keys from one again.
+    drop(self.write(if self.over { "\x1b[<u" } else { LEAVE }));
+    let _back = termios::tcsetattr(&self.stdin, if self.over { OptionalActions::Now } else { OptionalActions::Flush }, &self.was);
   }
 }
 

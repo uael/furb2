@@ -110,7 +110,12 @@ impl Slot {
     let door = folder.join("window.lock");
     let _door = fs::OpenOptions::new().write(true).create(true).truncate(false).open(&door).and_then(|file| file.lock().map(|()| file)).map_err(Fault::at(&door))?;
     let mut names: Vec<_> = fs::read_dir(folder).map_err(Fault::at(folder))?.flatten().filter_map(|one| {
-      let name = one.file_name().to_str()?.strip_prefix("window.")?.strip_suffix(".json")?.to_owned();
+      let name = one.file_name().to_str()?.strip_prefix("window.")?.to_owned();
+      if name.contains(".past") {
+        // An older furb kept the memory of its sandbox there.
+        drop(fs::remove_file(one.path()));
+      }
+      let name = name.strip_suffix(".json")?.to_owned();
       Some((of(&name) == agent, one.metadata().and_then(|file| file.modified()).ok(), name))
     }).collect();
     names.sort_unstable_by(|one, two| two.cmp(one));
@@ -171,11 +176,6 @@ impl Slot {
   /// The file of its state, `window`, or of what went out from here in the name of the person, `sent`.
   pub(super) fn file(&self, what: &str) -> PathBuf {
     self.folder.join(format!("{what}.{}.json", self.name))
-  }
-
-  /// A folder of its own beside those files.
-  pub(super) fn folder(&self, what: &str) -> PathBuf {
-    self.folder.join(format!("window.{}.{what}", self.name))
   }
 
   fn read(&self) -> Result<Value> {

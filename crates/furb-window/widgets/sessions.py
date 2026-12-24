@@ -15,17 +15,17 @@ def told_sessions(line):
 news = types.SimpleNamespace(was={}, began={}, rows={}, first=True)
 
 def tells_news():
-  """What opened or ended elsewhere since the last line. What stood there when this window began is no news. One that does not answer for a moment, as on a busy machine, still is what it was."""
+  """What opened or ended elsewhere since the last line. What stood there when this window began is no news. How long it worked is told by its own times, since looks at it come late on a busy machine. One that does not answer for a moment, as on a busy machine, still is what it was."""
   for one in siblings.rows:
     id, state_, asks_ = one["id"], one.get("state"), {(a, b): said for a, b, said in one.get("asks") or []}
     if id == me.session or not one.get("name") or state_ == "silent": continue
     before, had = news.was.get(id, (None, ()))
     news.was[id] = state_, tuple(asks_)
-    if state_ == "works" and before != "works": news.began[id] = me.now
+    if state_ == "works" and before != "works": news.began[id] = one.get("at") or me.now
     if state_ == "works" or news.rows.get(id, ("",))[0] == "asks" and not asks_: news.rows.pop(id, None)
     if news.first: continue
     if fresh := [k for k in asks_ if k not in had]: news.rows[id] = "asks", asks_[fresh[-1]], me.now
-    elif before == "works" and state_ in ("rests", "ended", "halted") and me.now - news.began[id] >= 10: news.rows[id] = "halted" if state_ == "halted" else "done", one.get("why") or "", me.now  # less is a look at the clock, and no work of his
+    elif before == "works" and state_ in ("rests", "ended", "halted") and (one.get("at") or me.now) - news.began[id] >= 10: news.rows[id] = "halted" if state_ == "halted" else "done", one.get("why") or "", me.now  # less is a look at the clock, and no work of his
   news.first = False
 
 def newest():
@@ -45,9 +45,6 @@ def _(below):
 def _(id): news.rows.pop(id, None)
 @tip("unsaid")
 def _(id): return [("click to hide this row", "faint")]
-
-@on("woken")
-def _(*_): siblings.runs = None  # a program of the window before this one tells this one nothing
 
 def asks_near(): siblings.at, siblings.runs = me.now, Program("", told_sessions)
 def comes_late():

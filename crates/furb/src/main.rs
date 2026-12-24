@@ -159,9 +159,8 @@ impl Here {
   fn open(mut self, far: Option<&Far>, agent: Option<&str>) -> Result<()> {
     furb_machine::goes_first();
     let name = far.map(Far::name);
-    let trial = env::var_os(furb_window::TRIAL).map(PathBuf::from);
     // The session went back from this furb, and its window can be what is broken.
-    if name.is_none() && trial.is_none() && let Some(furb) = Build::rolled(&self.site.session).filter(|furb| !fs::canonicalize(env::current_exe().unwrap_or_default()).is_ok_and(|own| own == *furb)) {
+    if name.is_none() && let Some(furb) = Build::rolled(&self.site.session).filter(|furb| !fs::canonicalize(env::current_exe().unwrap_or_default()).is_ok_and(|own| own == *furb)) {
       let agent = agent.map(|agent| ["--agent", agent]).into_iter().flatten();
       return Err(Fault::at(&furb)(process::Command::new(&furb).env_remove("FURB_ROOT").arg("--in").arg(self.site.session.file_name().unwrap_or_default()).args(agent).exec()));
     }
@@ -172,16 +171,13 @@ impl Here {
       self.site.session = self.shipped.home.join("far").join(named(name.as_bytes()));
       private(&self.site.session)?;
     }
-    if let Some(folder) = &trial {
-      self.site.session.clone_from(folder);
-    }
     let link = |asks| far.map_or_else(|| {
       let mut near = process::Command::new(&program);
-      near.arg("socket").env(STANDS, &self.site.session).env_remove(furb_window::TRIAL); // the daemon that it can start is no trial, nor what that starts
+      near.arg("socket").env(STANDS, &self.site.session);
       near
     }, |far| far.ssh(asks));
     let (places, interpreter, cache) = (self.places(), self.interpreter()?, self.cache());
-    furb_window::open(&furb_window::Here { site: &self.site, shipped: &self.shipped, places: &places, interpreter: &interpreter, cache: &cache, link: &link, open: &open.to_string(), far: name.as_deref(), agent, words: &words, trial: trial.is_some() })
+    furb_window::open(&furb_window::Here { site: &self.site, shipped: &self.shipped, places: &places, interpreter: &interpreter, cache: &cache, link: &link, open: &open.to_string(), far: name.as_deref(), agent, words: &words })
   }
 }
 

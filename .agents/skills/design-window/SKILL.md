@@ -71,8 +71,8 @@ How a window begins anew, after a build, another text, a fault or a kill, on a r
 
 | Option | Weight | Why |
 |---|---|---|
-| **The memory of its sandbox stands beside its slot, and the next window goes on from it. It is never the truth** | 90 | 1,130 million instructions until the last page stands, and 5,540 without it, whatever the past holds. One that is old, damaged, over 96 MB or of another `window.py` is passed over, and the past is read. A window that dies in its first 5 seconds leaves it aside, so a bad one harms once. |
-| The last page as a picture until the past is read | 74 | It stands too, for the case with no memory, but no key is answered with the widgets until the past is in. |
+| **A snapshot of its widgets with all kits, one for all sessions with the same texts, and the last page as it stood. The past is read anew** | 90 | The page stands in the first frame, and what he types goes to the widgets as soon as the sandbox is there, some 0.1 s later. A snapshot is 25 MB for all windows together, and nothing of a session stands in it, so an old one cannot be wrong. One that is missing or damaged is made beside the window. |
+| The memory of its sandbox beside its slot, from which the next window goes on | 60 | It stood here until 24 December 2026: 1,130 million instructions until the last page, and 5,540 without it. Its texts had to be the same, so after most landings and most kills nothing fitted, all kits were compiled again for 3 s, and each window took 27 to 96 MB of the disk. |
 | The entries of the session in a file of the window | 50 | A second truth, and the widgets read all of it again. |
 
 Frames, plates and tables are Python in `crates/furb-window/widgets/`, and Rust knows only texts, rows and columns (85). As shapes in Rust (55) each new look
@@ -103,15 +103,15 @@ reads and ends both. A thread that joins the socket at home, beside another way 
 crate gives the command and the first line, so the window knows no machine and no path of a daemon. A link that ends starts again after 0, 1, 2, 4, 8
 and then each 15 seconds, and one that says nothing to a sign each 10 seconds counts as ended.
 
-An open window goes over to a newer build only once that build showed this very session, in a process of its own with a copy of what the widgets keep and no terminal (88).
-The same program in another folder, by the time and size of its file, is no newer build: the window takes the texts of that folder and begins nothing again (92). Most landings change no Rust: seven in a row had the same bytes, and each one started every window anew.
-One that fails, or that shows nothing in 60 s, never gets the window: it stays as it is, with the text in the input, and one line says why. It costs a second process for about 2 s at each newer build. Refused:
+An open window has one way for all that is newer where it came from: a program, a landing, a widget, a kit or a setting that brings one (86). It starts the program that stands there now beside itself. That one makes the snapshot of its texts, draws one empty page and ends. Then the window becomes it by `exec`, with the page of before on the screen until the new one is whole. What fails at that never gets the window: it stays as it is, with the text in the input, and one line says why. Refused:
 
+- A second window that shows this very session, with a copy of what the widgets keep and no terminal, before each newer program (65): it cost seconds, cases of its own in the terminal, the link and each act, and a page that begins anew in a tenth of a second needs no such proof. It also saw no fault of a later event.
+- A text taken in place, in the sandbox that runs (62): it showed a save after 0.3 s where a new start takes 2 s on a busy machine. But the next start was another way with faults of its own, since what a file does as it is read ran in one and not in the other. For seven landings in a row, each of which began every window, the answer is a start that costs nothing seen.
 - It becomes the new build and comes back when that fails (62): a program that ends at once brings nothing back, and the folder of the build before can be gone.
 - The window before stays as the parent of the new one (45): each landing would leave one more process with its 32 MB.
 - It waits until the daemon went over (50): that a build opens the logs says nothing of its window.
 
-A trial starts no program of a kit. What fails only at a later event is not seen by it.
+A widget that fails with what this session holds is not seen before: `show()` draws the one below it, and one that never ends is left out in a new sandbox. The kits that agents took go over in what the widgets keep, `state("taken")`, or each start would find them anew and begin once more.
 
 ### Several windows of one person on one session
 

@@ -42,7 +42,10 @@ def looks_on(paper):
 @widget("screen")
 def screen():
   works_, said, room = held("runs"), show("notices"), held("room")  # a notice takes the empty row under the room, so it moves nothing
-  if not me.whole and room and room[0] == "f" and "room" in me.held: room = [*room[:2], room[2] + [[i.key, show(i.sort, i)] for i in unsent()]]
+  if room and room[0] == "f" and room is me.held.get("room") and where.at is None:  # what came since that page was left stands under it, so his own message never goes away again
+    had = {key_ for key_, _ in room[2]}
+    last = max((n for n, i in enumerate(items) if i.key in had), default=len(items))
+    room = [*room[:2], room[2] + [[i.key, node] for i in [*items[last + 1:], *unsent()] if (node := kept_node(i))]]
   if fresh(): return opening(works_, said)
   page = [paged(held("settings")), middle("")] if now.form else [room]
   if not now.form and room and room[0] == "c": page = room[2]  # a view of a kit: its middle("") takes what is free, so the foot stays down
@@ -1211,7 +1214,7 @@ def meant(a, said):
 
 def answer(a, value):
   send(answer=a.name, to=a.agent, value=value)
-  now.answers, now.pick = None, 0
+  now.answers, now.offers = None, (a.agent, a.name)  # his choice stays lit until the session took it
   if not me.linked: notice(f"your answer goes out once the session is back: {chosen(a, value)}", "warn")
 
 def turned():
@@ -1280,6 +1283,8 @@ def status():
 draft = state("draft", text="", caret=0, start=None, back=0, held="", python=False, other="")  # python: whether he writes Python, and other is what stands in the way that is not chosen. start: where a mark in it begins. back, held: how far back in his messages he is, and what he wrote before
 past = state("past", said=[])
 now = types.SimpleNamespace(pick=0, shut="", quit=0.0, halt=0.0, answers=None, offers=None, aside=None, seek=None, looks=False, form=state("form") if kept.get("form") else None, menu=None, hold="", full=True, works=0.0, rests=0.0, did=False, hit=None, to=0, past="", none="", fold=None)
+@on("open")
+def _(*_): now.form = state("form") if kept.get("form") else None  # this file was read before any state was here
 
 def joined(c): return c in "\u200d\ufe0f\u20e3" or "\u0300" <= c <= "\u036f" or "\U0001f3fb" <= c <= "\U0001f3ff"
 def beside(text, at, step):
@@ -2179,7 +2184,7 @@ def back(one, why):
 @command
 async def quit():
   """Close this window. The session goes on without it."""
-  busy = [*dict.fromkeys(a.agent for a in going())]
+  busy = [*dict.fromkeys(a.agent for a in his_work() if a.kind != "ask")]  # what a kit does for itself, as when a session begins, is no work to ask him about
   windows = next((p.get("windows") or 1 for p in me.people if p["name"] == "@" + me.who), 1)  # another window of his may stand open
   if busy and me.linked and me.may != "read" and windows < 2:
     one = len(busy) == 1

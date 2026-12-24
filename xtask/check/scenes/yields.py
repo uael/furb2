@@ -1,6 +1,6 @@
 import shutil, sys
 WORDS = 'say("heard")'
-PLANT = '@wrap("screen")\ndef raw(below): return text("nothing") if "my draft" in str(below) and me.now - me.began < 60 and "those from before" in str(notices) else below\n'
+PLANT = '@wrap("screen")\ndef raw(below): return text("nothing") if "my draft" in str(below) and me.now - me.began < 60 and "does not run" in str(notices) else below\n'
 
 def yields(w):
   """A widget of furb itself that never ends, saved while a window stands open, ended that window and left its person in the shell."""
@@ -11,7 +11,7 @@ def yields(w):
     w.until("to main +script"); w.type("my draft"); w.until("┃ my draft"); w.rest(1)
     at = root / "crates/furb-window/widgets/widgets.py"; right = at.read_text()
     at.write_text(right + '\n@wrap("foot")\ndef _(foot):\n  while True: pass\n')
-    w.until("those from before stand"); w.until("┃ my draft")
+    w.until(r"what\s+is\s+newer\s+does\s+not\s+run"); w.until("┃ my draft")
     at.write_text(right + '\n@wrap("foot")\ndef _(foot): return text("MENDED")\n'); w.until("MENDED"); w.until("┃ my draft")
-    at.write_text(right + '\n@wrap("foot")\ndef _(foot): return text("ARMED")\n@key("f9")\ndef _():\n  while True: pass\n'); w.until("ARMED"); w.type("\x1b[20~"); w.until("enter +send"); w.until("┃ my draft")
+    at.write_text(right + '\n@wrap("foot")\ndef _(foot): return text("ARMED")\n@key("f9")\ndef _():\n  while True: pass\n'); w.until("ARMED"); w.type("\x1b[20~"); w.until("began again"); w.until("┃ my draft")
   finally: w.over()

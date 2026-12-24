@@ -13,8 +13,8 @@
 //!   again when it ends.
 //! - What a person began to write goes to the disk, so it outlives the window.
 //! - Widgets that fail or compute too long are left out and begin again, and the window says so.
-//! - Once a newer build of furb stands in the place of this one, it shows the session in a trial of its own. The window then goes on as that
-//!   build, or stays as it is and says why.
+//! - Once something newer stands where the window came from, such as a program, a widget or a setting, it makes itself ready beside this one. The
+//!   window then goes on as that, or stays as it is and says why.
 //!
 //! Only a key or a click of the person lets the widgets speak for him: what a session says never makes the window send something in his name.
 //! Widgets start a program only out of the folder of a kit that he trusts. All kits share the sandbox, so each of them can start those of another.
@@ -65,12 +65,10 @@ pub struct Here<'a> {
   /// The words that open one more window on this session, from any folder and with any environment. `--agent` and a name can follow. The program
   /// in them is the path by which this one was started, so a newer build that takes its place is found. On Linux it is the file behind a link.
   pub words: &'a [String],
-  /// It is the trial that a window makes of a newer build: it draws for nobody, says once that it can show the session, and ends.
-  pub trial: bool,
 }
-
-/// Names to a newer build the folder in which its trial keeps what a window keeps. Its session is then that folder.
-pub const TRIAL: &str = "FURB_TRIAL";
 
 /// Opens the window of a session, and returns once the person closes it. The terminal then stands as it stood before.
 pub fn open(here: &Here<'_>) -> Result<()> { window::open(here) }
+
+/// Gives back a terminal that a window left for the next one, which then never opened. Say it before any word of furb to a person.
+pub fn gives_back() { window::gives_back(); }

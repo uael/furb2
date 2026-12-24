@@ -8,7 +8,9 @@ def begin(engine, kits, space):
   furb = sys.modules["window"] = types.ModuleType("window")
   furb.loop, furb.blame = loop, lambda kit: _furb.library("@" + kit)  # the host asks no more than whose widget runs, for the case that it must cut it
   exec(compile(engine, "window", "exec"), furb.__dict__)
-  for name, code in kits: furb.load(name, code)
+  asyncio._set_running_loop(loop)
+  for one in kits: furb.load(*one)
+  asyncio._set_running_loop(None)
 
 def step(data):
   loop.now, loop.row, events = json.loads(data); loop.runs = ""

@@ -46,16 +46,15 @@ def begun(lines, tree):
   sys.modules["_furb"] = types.SimpleNamespace(library=lambda name: None)
   sys.modules["kernel"] = kernel = types.ModuleType("kernel")
   exec(compile((tree / "crates/furb-agent/interpreter/kernel.py").read_text() + (tree / "crates/furb-window/widgets/kernel.py").read_text(), "kernel", "exec"), kernel.__dict__)
-  kernel.begin((tree / "crates/furb-window/widgets/window.py").read_text(), [], {})
+  own = sorted((p for p in (tree / "crates/furb-window/widgets").glob("*.py") if p.name not in ("kernel.py", "window.py")), key=lambda p: (p.name != "widgets.py", p.name))
+  kits = [p for p in sorted(tree.glob("kits/*/window.py")) if tomllib.loads((p.parent / "kit.toml").read_text()).get("default")]
+  kernel.begin((tree / "crates/furb-window/widgets/window.py").read_text(), [["furb", "".join(f"\x0c{p.name}\n{p.read_text()}" for p in own)], *[[p.parent.name, p.read_text()] for p in kits]], {})
   furb, now, rows = kernel.furb, [time.time(), 0], [json.loads(line.partition(b" ")[2]) for line in open(lines, "rb") if b"{" in line]
   def step(*events, far=0.12):
     now[:] = now[0] + far, now[1] + 1
     began = time.process_time(); kernel.step(json.dumps([*now, events])); return (time.process_time() - began) * 1000
   own = sorted((p for p in (tree / "crates/furb-window/widgets").glob("*.py") if p.name not in ("kernel.py", "window.py")), key=lambda p: (p.name != "widgets.py", p.name))
-  kits = [p for p in sorted(tree.glob("kits/*/window.py")) if tomllib.loads((p.parent / "kit.toml").read_text()).get("default")]
-  step(["open", {"id": "x", "session": "x", "folder": "~/room", "offset": 0, "width": 200, "height": 57, "opened": "", "anew": False, "words": []}, None],
-    ["kit", "furb", "".join(f"\x0c{p.name}\n{p.read_text()}" for p in own), 0], *[["kit", p.parent.name, p.read_text(), n] for n, p in enumerate(kits, 1)])
-  step(["linked"])
+  step(["open", {"id": "x", "session": "x", "folder": "~/room", "offset": 0, "width": 200, "height": 57, "opened": "", "anew": False, "words": []}, None])
   furb.seen.update({row["seen"]: {"at": 0, "got": []} for row in rows if "seen" in row})
   return furb, step, rows
 

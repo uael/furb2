@@ -29,5 +29,4 @@ def releases(w):
   w.type("a\x1b[20~b"); w.until("a ?b")
   assert "a b" in w.text() and "OVER 2" in w.text(), "a key that a kit hands on came over again:\n" + w.brief()
   w.rest(1.5); w.kill(); w.open(); w.until("AGAIN: tells of")
-  w.kill(); w.releases = False; w.open(); w.until("to main +script"); w.rest(1)
-  assert "AGAIN: says nothing of" in w.text(), "a terminal that tells no release is taken for one:\n" + w.brief()
+  w.kill(); w.releases = False; w.open(); w.until("AGAIN: says nothing of")  # until the session is here, the top is that of the page before

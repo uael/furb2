@@ -25,5 +25,5 @@ def trouble(w):
   one, at = beside("crates/furb-window/widgets/widgets.py")
   try:
     one.until("cannot show this session: ValueError: INSIDE at line \\d+ of widgets.py"); one.until("furb rollback")
-    at.write_text(at.read_text().replace("\nraise ValueError('INSIDE')\n", "")); one.until("to main +script")
+    at.write_text(at.read_text().replace("\nraise ValueError('INSIDE')\n", "")); one.open(); one.until("to main +script")
   finally: one.over()

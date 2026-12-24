@@ -11,8 +11,6 @@ def heard(line):
   told.chosen = line["chosen"]
   if line.get("gone"): notice(f"{line['gone']} is in the trash of this system")
   if line.get("why"): told.away.clear(); told.sent.clear(); notice(line["why"], "bad")
-@on("woken")
-def _(*_): told.runs, told.at = None, 0.0  # a program of the window before this one tells this one nothing
 
 def tell(**what):
   if not told.runs: told.runs = Program("chosen.py", heard, me.session)

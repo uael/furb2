@@ -442,7 +442,7 @@ def widget(w):
   w.until("top of early failed: ZeroDivisionError")
   assert "furb" in w.text() and "a draft" in w.text(), w.text()
   (kit / "window.py").write_text('@widget("foot")\ndef mine(:\n')
-  w.until("so the previous version stays")
+  w.until("has an error, so it is off until it changes")
   (kit / "window.py").write_text('@widget("foot")\ndef mine():\n  while True: pass\n')
   w.until("computed too long")
   w.type("Z")
@@ -856,23 +856,21 @@ def newer(w):
   os.utime(build)
 
 def lands(w):
-  """A landing that changed a text alone shows in an open window with nothing begun again, and the draft stays. The window began a second process and then itself anew for each one, and all of the past came again."""
+  """A landing shows in an open window, and the draft stays, with each letter that he types meanwhile."""
   w.until("to main +script"); w.type("half a wo"); w.until("half a wo")
-  began, last, ready = w.raw.count(b"\x1b[?1049h"), "files", w.base / "ready"
+  last, ready = "files", w.base / "ready"
   for word, more in ("orders", "rd"), ("deeds", " more"):
     new = ready.resolve().with_name(word)
     shutil.copytree(ready.resolve(), new)
     text = (path := new / "crates/furb-window/widgets/widgets.py").read_text()
     assert (old := f'("@", "{last}", "type @")') in text, "the foot has no such words, so this proves nothing"
     path.write_text(text.replace(old, f'("@", "{word}", "type @")')); last = word
-    if (w.base / "home/kits/zz").exists(): os.utime(new / "furb", (time.time() - 5,) * 2)  # the planted fault: the same program with another time, as each landing gave it
     (link := w.base / "next").symlink_to(new); link.replace(ready)
     w.until(f"@ {word}"); w.type(more)
   w.until("half a word more")
-  assert w.raw.count(b"\x1b[?1049h") == began, "the window began again for a text alone"
 def trial(w):
-  """A newer build that cannot show this session never gets the window: it stays, with the draft in it, and says why. The next good one gets it."""
-  build, lie = w.base / "furb", "echo '\"shown\"'; " * (w.base / "home/kits/zz").exists()
+  """A newer build that cannot make itself ready never gets the window: it stays, with the draft in it, and says why. The next good one gets it."""
+  build, bad = w.base / "furb", '[ "$FURB_READY" ] && exit 0; exec cat' if (w.base / "home/kits/zz").exists() else "echo planted >&2; exit 3"
   def put(text=None):
     new = build.with_name("new")
     if text: new.write_text(text)
@@ -880,21 +878,20 @@ def trial(w):
     new.chmod(0o755); os.utime(new, (time.time() - 5,) * 2); new.replace(build)
   w.until("to main +script")
   w.type("half a wo"); w.until("half a wo")
-  put(f"#!/bin/sh\n{lie}echo planted >&2; exit 3\n")
-  w.until("a newer furb cannot show this session, so this window stays.*(?s:.*)planted"); w.type("rd"); w.until("half a word")
+  put(f"#!/bin/sh\n{bad}\n")
+  w.until(r"what\s+is\s+newer\s+does\s+not\s+run,\s+so\s+this\s+window\s+stays(?s:.*)planted"); w.type("rd"); w.until("half a word")
   shutil.copy2(FURB, w.base / "real")
   put(f'#!/bin/sh\n[ $# = 0 ] && echo "only the window fails" >&2 && exit 3\nexec "{w.base}/real" "$@"\n')
   w.until(r"only the window\s+fails"); w.type(" more"); w.until("half a word more")
   w.type("\x15"); w.type("still here\r"); w.until("heard")
   def over(*each):
-    count = lambda: [one.raw.count(b"\x1b[?1049h") for one in each]
+    count = lambda: [one.raw.count(b"\x1b[>3u") for one in each]
     before, late = count(), time.monotonic() + LAST; put()
     while not all(now > was for now, was in zip(count(), before)): assert time.monotonic() < late, "a good build did not get each window:\n" + "\n".join(one.text() for one in each); w.read(0.05)
   w.type("a second dr"); w.until("a second dr"); w.rest(1); over(w)
   w.type("aft"); w.until("a second draft")
   far = w.guest("bob"); far.until("to main +script"); far.type("from f"); far.until("from f"); far.rest(1); over(w, far)
   far.type("ar"); far.until("from far"); w.until("a second draft")
-  assert not [*w.base.glob("home/sessions/*/window.*.try")], "a trial left its folder"
 
 def wishes(w):
   """What a person wants stands on a list in his words. It ends by a proof alone, outlives the session, and he changes it himself."""
@@ -948,6 +945,9 @@ def mouse(w):
   assert w.frames() <= 100 and w.inks(y) != still, w.frames()
   w.press(x, y); w.until("Ran .*▾")
   w.press(*w.find("Ran ")); w.until("▸ Ran ")
+  x, y = w.find("Ran "); w.point(1, 1); w.rest(0.2); w.point(x, y); w.rest(1); tip = w.text().splitlines()[-1]
+  w.drag((x, y), (x + 9, y)); w.point(1, 1); w.rest(1)
+  assert tip != foot and w.text().splitlines()[-1] != tip, "what rested before a drag leaves its tip for ever: " + tip
   had = w.text()
   w.press(*w.find("Ran "), 2); w.rest(0.4)
   assert "copy" in w.text() and "copy" not in had, w.text()
@@ -993,7 +993,7 @@ def tall(w):
   w.raw = b""
   for n in range(1, 101):
     w.type("\x1b[B"); w.until(rf"› option {n % 50}\b")
-  assert w.frames() <= 100, w.frames()
+  assert w.frames() <= 101, w.frames()  # one more says that a newer window waits for his choice
   w.type("\r"); w.until("● option 0")
 
 def order(w):
@@ -1090,10 +1090,10 @@ def agent(w):
   here.type("first"); here.until("┃ first"); named.type("second"); named.until("┃ second"); far.type("third"); far.until("┃ third")
   each = {w: "plain", here: "first", named: "second", far: "third"}
   for one in each: one.rest(0.8)
-  before = {one: one.raw.count(b"\x1b[?1049h") for one in each}
+  before = {one: one.raw.count(b"\x1b[>3u") for one in each}
   new = w.base / "new"; shutil.copy2(FURB, new); os.utime(new, (time.time() - 5,) * 2); new.replace(w.base / "furb")
   end = time.monotonic() + LAST
-  while not all(one.raw.count(b"\x1b[?1049h") > before[one] for one in each):
+  while not all(one.raw.count(b"\x1b[>3u") > before[one] for one in each):
     assert time.monotonic() < end, "a newer build did not get each window:\n" + "\n".join(one.text() for one in each)
     w.read(0.05)
   def stands():
@@ -1124,7 +1124,7 @@ PLANTS = {
   "chips": '@key("paste")\ndef raw(said): one = state("draft"); one.text += said; one.caret = len(one.text)\n',
   "pictures": '@wrap("screen")\ndef _(page): painted.clear(); return page\n',
   "paused": '@widget("top")\ndef silent(): return text("furb", right=("to main   script", "dim"))\n',
-  "lands": "",  # it gives the program another time
+  "lands": '@on("open")\ndef lost(*_): state("draft").text = ""\n',
   "versions": '@wrap("side")\ndef same(below):\n  for a in calls.values():\n    if a.kind == "reply" and a.value and len(a.value) > 2: a.value[2].pop("version", None)\n  return below\n',
   "tilde": '@wrap("screen")\ndef whole(page): me.home = ""; return page\n',
   "homed": "",  # main() takes the HOME of its own away
@@ -1137,7 +1137,7 @@ PLANTS = {
   "palette": 'hide("list")\n',
   "side": '@wrap("card")\ndef dead(node, agent, how): return text(agent)\n',
   "begun_by": '@wrap("card")\ndef dead(node, agent, how): return text(agent)\n',
-  "trial": "# the newer build says that it shows the session, and ends\n",
+  "trial": "# the newer build says that it is ready, and shows nothing\n",
   "copies": '@wrap("talk")\ndef gutter(node, item): return row(text("\\n".join("|" * 40), w=2), box(node, edge="none", grow=True))\n',
   "tall": '@widget("dialog")\ndef all_(): return column(*[text(str(o)) for d in dialogs for o in d.options]) if dialogs else None\n',
   "order": '@widget("top")\ndef other(): return text("to main script")\n',
@@ -1260,7 +1260,7 @@ def without_kits(names):
   """The control: with a window that takes no kit of a person, each of these must fail."""
   base = kills.goes(pathlib.Path(tempfile.mkdtemp(prefix="furb-window-root-", dir="/tmp")).resolve())
   for part in "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets", "kits": shutil.copytree(ROOT / part, base / part, symlinks=True, ignore=shutil.ignore_patterns("__pycache__"))
-  code, place = (base / "crates/furb-window/widgets/window.py").read_text(), "def load(name, code, at=None):\n"
+  code, place = (base / "crates/furb-window/widgets/window.py").read_text(), "def load(name, code):\n"
   assert code.count(place) == 1, "the place of the control is gone"
   (base / "crates/furb-window/widgets/window.py").write_text(code.replace(place, place + f"  if name not in {sorted(kit.name for kit in (ROOT / 'kits').iterdir())}: return\n"))  # by what furb brings: a scene named its kit anew, and the fault that is planted here went unseen
   each = {name: subprocess.run([sys.executable, "-B", __file__, name], env={**os.environ, "FURB_ROOT": str(base)}, capture_output=True, text=True) for name in names}

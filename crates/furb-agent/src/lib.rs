@@ -94,6 +94,13 @@ impl Interpreter {
     host::Interpreter::new(folder, cache).map(Self)
   }
 
+  /// The same interpreter with another limit for each step and each start of a sandbox, counted in its instructions.
+  #[must_use]
+  pub fn with_fuel(mut self, fuel: u64) -> Self {
+    self.0.fuel = fuel;
+    self
+  }
+
   /// A short name that changes with each build of the interpreter. A snapshot fits only the interpreter that made it, so keep this name with it.
   pub fn name(&self) -> &str {
     &self.0.name
@@ -126,11 +133,5 @@ impl Sandbox {
   /// The whole memory of the agent.
   pub fn memory(&self) -> &[u8] {
     self.0.memory()
-  }
-
-  /// The same sandbox with another limit of a step, counted in instructions of the interpreter.
-  #[must_use]
-  pub fn with_fuel(self, fuel: u64) -> Self {
-    Self(sandbox::Sandbox { fuel, ..self.0 })
   }
 }

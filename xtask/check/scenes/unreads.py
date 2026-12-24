@@ -1,5 +1,5 @@
 WORDS = 'say("heard")'
-PLANT = 'state("draft", text="").text = ""\n@on("woken")\ndef raw(*x): state("draft").text = ""\n'
+PLANT = 'state("draft", text="").text = ""\n@on("open")\ndef raw(*x): state("draft").text = ""\n'
 
 def unreads(w):
   """A draft that the disk does not give as the window opens is told and stays there. The window began empty, and its first write took the place of the draft."""

@@ -35,6 +35,7 @@ pub(crate) struct Interpreter {
   pub(crate) name: String,
   /// Where a memory stands that holds the modules of a kernel and nothing else: beside the interpreter in a release, else in the cache.
   imports: [PathBuf; 2],
+  pub(crate) fuel: u64,
 }
 
 /// How the interpreter is compiled, here or for another machine.
@@ -103,7 +104,7 @@ impl Interpreter {
     })?;
     let library = Arc::new(serde_json::from_slice(stands(&folder.join("library.json"))?).map_err(interpreter)?);
     let pre = linker(&engine).map_err(interpreter)?.instantiate_pre(&module).map_err(interpreter)?;
-    Ok(Self { engine, pre, library, name, imports: [folder.to_owned(), cache.join("imports")] })
+    Ok(Self { engine, pre, library, name, imports: [folder.to_owned(), cache.join("imports")], fuel: FUEL })
   }
 
   async fn fresh(&self) -> Result<Sandbox> {
@@ -111,7 +112,7 @@ impl Interpreter {
     let host = Host { library: Arc::clone(&self.library), now: 0.0, own: 0, chance: 0, runs: String::new(), exports: None, limits };
     let mut store = Store::new(&self.engine, host);
     store.limiter(|host| &mut host.limits);
-    store.set_fuel(FUEL).map_err(interpreter)?;
+    store.set_fuel(self.fuel).map_err(interpreter)?;
     store.fuel_async_yield_interval(Some(SLICE)).map_err(interpreter)?;
     let made = self.pre.instantiate_async(&mut store).await.map_err(interpreter)?;
     let memory = made.get_memory(&mut store, "memory").ok_or_else(|| interpreter("no memory"))?;
@@ -121,7 +122,7 @@ impl Interpreter {
     let boot = made.get_typed_func(&mut store, "boot").map_err(interpreter)?;
     let exports = Exports { memory, room, said };
     store.data_mut().exports = Some(exports.clone());
-    Ok(Sandbox { fuel: FUEL, store, exports, step, boot, said: 0..0 })
+    Ok(Sandbox { fuel: self.fuel, store, exports, step, boot, said: 0..0 })
   }
 
   /// The memory of an agent that has lived nothing yet, from the texts of a [`Start`]. The modules that a kernel imports take four fifths of that

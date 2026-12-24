@@ -71,8 +71,6 @@ def revive(_name=""):
   if not silent.runs: silent.why, silent.runs = "", Program("restart", revived)
 @tip("revive")
 def _(_name): return [("End the program that runs this session and begin it again. Its agents go on where they were, and what you sent goes out once", "dim")]
-@on("woken")
-def _(*_): silent.runs = None
 
 @command
 def restart():
