@@ -743,9 +743,11 @@ def coded(a, code, those, bad, shown, whole, key):
     lead = [(" " * (wide - 1) + spin() + "  ", "accent aside turns")] if runs_ else [(" " * (wide - 1) + "✗  ", "bad aside")] if fails else [(f"{n:>{wide}}  ", "faint aside")]
     got = came_of(here[0]) if len(here) == 1 and not (runs_ and here[0].kind == "bash") else overdue(here[0]) if len(here) == 1 else (len(runs_) == 1 and runs_[0].kind == "bash" and overdue(runs_[0]) or [(f"  {len(here) - len(runs_)} of {len(here)}", "dim")]) if runs_ and len(here) > 1 else came_of(here[-1]) if here and not runs_ else []
     took = (seconds(int(lasted) if runs_ else lasted)) if lasted >= 1 else ""
-    if open_ and len(here) == 1 and here[0].kind == "write" and not here[0].error: got = []  # the change below it says how much
+    beside_ = open_ and len(here) == 1 and here[0].kind == "write" and not here[0].error
+    if beside_: got = []  # the change below it says how much
+    beside_ = beside_ and not folds.get(f"{a.agent} {a.name} {n}")  # and what: its text would stand there twice
     long_ = [(f"  … +{longs[n]}", "faint", f"whole {key}")] if n in longs and not whole else []
-    made.append(text(*([[rows[n - 1], "faint"]] if n > never else colored[n - 1] if n <= len(colored) else [[rows[n - 1], ""]]), *long_, lead=lead, right=[*got, (f" {took:>{8 if me.width >= 90 else 6}}", "accent aside" if runs_ else "faint aside")] if here else None, cut=not open_, char=True, fill="live" if lit_ else "", on=f"line {a.agent} {a.name} {n}" if here or wide_ else ""))
+    made.append(text(*([[rows[n - 1], "faint"]] if n > never else colored[n - 1] if n <= len(colored) else [[rows[n - 1], ""]]), *long_, lead=lead, right=[*got, (f" {took:>{8 if me.width >= 90 else 6}}", "accent aside" if runs_ else "faint aside")] if here else None, cut=not open_ or beside_, char=True, fill="live" if lit_ else "", on=f"line {a.agent} {a.name} {n}" if here or wide_ else ""))
     under = [box(x, edge="none", left=wide + 2) for x in (came(here, rows[n - 1], True, key) if open_ else [] if runs_ else below_(here) or (folds.get(key) or fails) and ends_with(here) or ())]
     if runs_ and not open_: tail += [["b", {"before": [[f"{n:>{wide}}└ " if not k else " " * (wide + 2), "faint aside"]]}, *nodes([x])] for k, x in enumerate(below_(here))]  # what comes and goes while it runs stands at the foot with the number of its line, so no line of the program moves
     else: made += under
@@ -1121,8 +1123,9 @@ def wrote_file(a, named=False, whole=False):
   def painted(s, those):
     if s == " ": return [[those[0][0], "dim"]]
     return [[p, f"{look} {word}".strip()] for part_, word in those for p, look in (python(part_) if code else [[part_, ""]])]
-  drawn = [text(*painted(s, those), lead=[(f"{n or '':>4} ", "faint aside"), ({"-": "−", "…": "⋮"}.get(s, s) + " ", looks.get(s, "faint") + " aside")], cut=not whole, char=True, fill=fills.get(s, "")) for s, n, those in differs(rows[:most], a.words[0])]
-  return column(head, box(column(*drawn), edge="none", left=2), text((f"… {many(len(rows) - most, 'more line')}", "faint"), lead="    ", on=f"open {a.agent} {a.name}") if len(rows) > most else None)
+  high_ = len(str(max((r[1] for r in rows[:most]), default=0)))
+  drawn = [text(*painted(s, those), lead=[(f"{n or '':>{high_}} ", "faint aside"), ({"-": "−", "…": "⋮"}.get(s, s) + " ", looks.get(s, "faint") + " aside")], cut=not whole, char=True, fill=fills.get(s, "")) for s, n, those in differs(rows[:most], a.words[0])]
+  return column(head, *drawn, text((f"… {many(len(rows) - most, 'more line')}", "faint"), lead=" " * (high_ + 3), on=f"open {a.agent} {a.name}") if len(rows) > most else None)
 
 def raised(a): return bool(fell(a))
 
