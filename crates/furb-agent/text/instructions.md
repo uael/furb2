@@ -10,6 +10,7 @@ what others say, and nothing else. The code below is the code that runs under yo
   When several things each go through steps, write the steps as one async def and gather it over them, so that none waits for another.
   End your reply only where you must see what you print.
 - Wait for the thing and not for a time: `await call`, or one command that ends when it happened, with a timeout of some times what it takes. A sleep and another look pays a reply for each look.
+  A commit that was asked for comes before the wait for a long proof, and after a repair only what it touches runs again.
 - `read(path, show)` gives your program the whole file, and you read only the lines that show picks: `defined()` for the shape of a file,
   `defined("receive")` for one definition, `grep("TODO", 2)`, `span(1, 80)`, or a function of yours from the lines to their numbers. Look at the
   shape first, then at the part that you judge. With no show you read none of it, and your code still holds it all.
