@@ -3,7 +3,7 @@
 use crate::{Birth, Fault, Log, Result, events::digested, memory, spares};
 use furb_machine::files;
 use rusqlite::{Connection, ErrorCode, OpenFlags, OptionalExtension as _, params};
-use std::{fs, io::{self, Read as _, Write as _}, mem, path::{Path, PathBuf}, sync::Weak};
+use std::{fs, io::{self, Read as _, Write as _}, mem, os::unix::fs::FileExt as _, path::{Path, PathBuf}, sync::Weak};
 
 /// The version of the tables, as `user_version` of the file. A new table needs no new version, since each start makes the tables that
 /// are missing. Any other change takes the next one, with a step in [`open`] that brings an older log there, or says why none can.
@@ -207,6 +207,44 @@ pub(crate) fn look(path: &Path) -> Result<Log> {
 }
 
 pub(crate) fn duplicate(from: &Path, to: &Path) -> Result<()> {
-  beside(from)?.execute("vacuum into ?", [to.to_string_lossy()])?;
+  // It closes after the connection, whose locks go with it.
+  let file = fs::File::open(from).map_err(Fault::at(from))?;
+  let db = beside(from)?;
+  twin(&db, &file, from, to)
+}
+
+/// Copies the file and the one with the last commits, while others write there. Both share the blocks of their source where the disk can.
+///
+/// As long as `db` reads, no commit that it does not see goes into the file, and each one that goes there stays in the other file too. So the
+/// two make a whole log, also when the first is copied half way through a checkpoint.
+pub(crate) fn twin(db: &Connection, file: &fs::File, from: &Path, to: &Path) -> Result<()> {
+  let reads = db.unchecked_transaction()?;
+  // Only a question begins to read.
+  reads.query_row("select count(*) from sqlite_master", [], |_| Ok(()))?;
+  files::copy(file, to).map_err(Fault::at(to))?;
+  let (last, new) = (spares::beside(from, "-wal"), spares::beside(to, "-wal"));
+  // Once all of it stands in the file, the next commit begins it anew, and a copy byte by byte can then hold a part of both. While `db` reads
+  // that comes once at most.
+  while !same(&last, &new).map_err(Fault::at(&new))? {}
   Ok(())
+}
+
+/// Copies the file with the last commits, and says whether it did not begin anew meanwhile. Where none stands, the log has no other commit.
+fn same(last: &Path, new: &Path) -> io::Result<bool> {
+  let from = match fs::File::open(last) {
+    Err(why) if why.kind() == io::ErrorKind::NotFound => return Ok(true),
+    from => from?,
+  };
+  if new.exists() {
+    fs::remove_file(new)?;
+  }
+  files::copy(&from, new)?;
+  // Its first bytes hold a number that is another one each time.
+  let begins = |file: &fs::File| -> io::Result<Vec<u8>> {
+    let mut head = vec![0; 32];
+    let read = file.read_at(&mut head, 0)?;
+    head.truncate(read);
+    Ok(head)
+  };
+  Ok(begins(&from)? == begins(&fs::File::open(new)?)?)
 }

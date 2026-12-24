@@ -108,10 +108,14 @@ pub(crate) fn past(db: &Connection, after: i64, before: Option<i64>) -> Result<V
   Ok(past)
 }
 
+/// The rows come first and in order, and then each text by its row. In one select SQLite sorted all the texts, which it writes to the disk past
+/// some MB: each agent that woke held its session for a second.
+const CHANGES: &str = "select said from entry where row in (select row from log where kind in ('furb', 'kit') and row between ? and ? and cause = 0 and undone is null) order by row";
+
 pub(crate) fn changes(db: &Connection, before: Option<i64>) -> Result<Vec<String>> {
   let mut changes = Vec::new();
   for part in line(db, before)?.into_iter().rev() {
-    let mut ask = db.prepare_cached("select said from entry where row between ? and ? and kind in ('furb', 'kit') and cause = 0 and undone is null order by row")?;
+    let mut ask = db.prepare_cached(CHANGES)?;
     changes.extend(ask.query_map(part, |r| r.get(0))?.collect::<rusqlite::Result<Vec<String>>>()?);
   }
   Ok(changes)
@@ -144,4 +148,26 @@ pub(crate) fn keep_system(db: &Connection, text: &str) -> Result<()> {
 
 pub(crate) fn seen(db: &Connection, path: &str) -> Result<Option<String>> {
   Ok(db.prepare_cached("select digest from seen where path = ?")?.query_row([path], |r| r.get(0)).optional()?)
+}
+
+#[cfg(test)]
+mod tests {
+  use super::{CHANGES, changes};
+  use crate::tables::{ENTRY, TABLES};
+  use rusqlite::{Connection, StatementStatus};
+
+  /// Each landing gives each agent a text or more, and all of them were sorted on the disk whenever one woke.
+  #[test]
+  fn the_texts_that_an_agent_heard_come_in_order_and_are_not_sorted() {
+    let db = Connection::open_in_memory().unwrap();
+    db.execute_batch(TABLES).unwrap();
+    db.execute_batch(ENTRY).unwrap();
+    let kinds = ["kit", "message", "furb", "kit", "furb"];
+    for (row, kind) in (1_i64..).zip(kinds) {
+      db.execute("insert into log(row, cause, at, kind, said) values(?1, 0, 0, ?2, ?1)", (row, kind)).unwrap();
+    }
+    assert_eq!(changes(&db, None).unwrap(), ["1", "3", "4", "5"]);
+    assert_eq!(changes(&db, Some(4)).unwrap(), ["1", "3"]);
+    assert_eq!(db.prepare_cached(CHANGES).unwrap().get_status(StatementStatus::Sort), 0);
+  }
 }
