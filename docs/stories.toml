@@ -46,6 +46,7 @@ lines = [
   { says = "Each point of a report that he hands over stands as taken, as refused with its reason, or as open, before he asks.", at = "kits/wishes" },
   { says = "He asks whether a session can be closed, and reads yes, or what is still open, not pushed or left on the disk, before anything ends.", at = "crates/furb-session" },
   { says = "When his message ends a reply of which nothing was written yet, he sees that it begins again with his words, and never that something was stopped.", at = "window" },
+  { says = "Three messages that he sends one after another while a program runs are each answered, in their order, and none waits for the end of that program.", at = "text" },
 ]
 
 [[story]]
@@ -155,6 +156,8 @@ lines = [
   { says = "An agent whose session comes back after a crash knows since when it was down, what was cut and whether its own work caused it, starts no such load again, and says in one message what goes on and what is gone.", at = "crates/furb-session" },
   { says = "At its start furb repairs by itself what it can without a loss, then opens, and says in one line what it did.", at = "crates/furb-session" },
   { says = "A window that opens shows by itself which sessions work with no window, and one press opens any of them.", at = "window" },
+  { says = "An upgrade and its checks never hold up an open session, also when two sessions open a very long past at once.", at = "crates/furb-session" },
+  { says = "A project opens also when a skill or a kit of it is broken or gone, and one line names it and how it comes back.", at = "crates/furb-config" },
 ]
 
 [[story]]
@@ -268,6 +271,7 @@ lines = [
   { says = "Each compaction shows in the window with what it kept, and the past that it closed can still be read.", run = "flows:compacts + window:shortens", at = "kits/compact" },
   { says = "With the command that makes the past of an agent shorter he can say what must stay.", at = "kits/compact" },
   { says = "By one call an agent or a person reads at any time how full a past is and which parts fill it the most, in tokens.", at = "kits/compact" },
+  { says = "In the context each file stands once, however often it was read or changed, and its versions open from there.", at = "window" },
 ]
 
 [[story]]
@@ -318,6 +322,7 @@ lines = [
   { says = "However the window ends, by a key, a fault or a signal, the shell after it gets each key, the pointer and the screen as they were before.", at = "crates/furb-window" },
   { says = "The largest session also opens with no saved memory, by a play of its whole log, and the window shows how far it is.", at = "crates/furb-session" },
   { says = "A key reloads the window at once with the draft kept, and the palette shows that key beside the command.", at = "window" },
+  { says = "The window calls a session ended only once nothing of it runs and no link to it can come back.", at = "window" },
 ]
 
 [[story]]
@@ -367,6 +372,7 @@ lines = [
   { says = "A press on a part of the context opens all of it, drawn as the talk draws it, and one key leads back to where he was.", run = "flows:fills", at = "window" },
   { says = "Each command has a press and a key too, so he reaches it in the way that he likes.", at = "window" },
   { says = "Where the terminal can draw them, a project stands with its own small logo and a film in the talk plays there. Elsewhere a sign and the name stand in their place.", at = "window" },
+  { says = "An answer of his that is refused stays in the input as he typed it, with the caret in its place and the reason beside it.", at = "window" },
 ]
 
 [[story]]
@@ -592,6 +598,8 @@ lines = [
   { says = "He sets how many agents may work at once: one above that number is paused with nothing lost, and goes on by itself when a place is free. He can set it for one model or one effort alone, and change it while they work.", at = "kits/agents" },
   { says = "The view of an agent that began as a copy shows the talk that it took from its source and then its own work, each message once, with a mark where the copy begins.", at = "window" },
   { says = "The whole session shows as one graph in color: he goes nearer and farther, moves around, and acts on a program where it stands.", at = "window" },
+  { says = "With 27 agents open he still reads in the list what each one is for, and which of them are paused.", at = "window" },
+  { says = "He says how many requests a model on his own machine takes at once, for all sessions together, so it stays fast.", at = "kits/openai" },
 ]
 
 [[story]]
@@ -755,6 +763,7 @@ lines = [
   { says = "Small work that furb does by itself, such as the name of a session, goes to a cheap model that he names, and to the next of his list when that one is not there.", at = "crates/furb-config" },
   { says = "How much a model may read before its past gets shorter starts at what its maker gives, and he changes it for each model in the window.", at = "kits/compact" },
   { says = "A model that cannot answer yet says why in the list of models, and enter leads to what makes it ready.", run = "window:versions", at = "window" },
+  { says = "Once he has signed in to a provider, the same view offers him the models of that account at once.", at = "window" },
 ]
 
 [[story]]
@@ -969,4 +978,5 @@ lines = [
   { says = "He starts from the window the loop in which furb repairs itself, and sees which fault it works on, each try and what the judge says.", at = "kits/improve" },
   { says = "When something new makes all work slower, he reads once what it is and what is done about it.", at = "kits/team" },
   { says = "When the small benchmark fails a task that an earlier furb solved, it plays the builds since the last good one, and names the task, that furb and the change that did it.", at = "bench" },
+  { says = "An issue that furb works on shows its state there within a minute of each change, and what is left.", at = "kits/git" },
 ]
