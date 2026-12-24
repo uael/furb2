@@ -5,7 +5,7 @@ that waits and a reply are under way at each take-over. `history` also plays, at
 that cuts the command, the reply or the program as it takes over: each must be found.
 A build that is a script around the real program is known to its session by the real one once that took over, so no later build at the link is seen: play it last.
 
-  python3 check/builds.py [CASE...]    each case, or some: history, moves, worse, cut, crash, hand, reaped"""
+  python3 check/builds.py [CASE...]    each case, or some: history, moves, soon, worse, cut, crash, hand, reaped"""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.builds]
@@ -29,6 +29,8 @@ if asking.get().id != "room":
   await slow
   answer(str(x))
 else: say("heard")'''
+
+SOON = 10  # seconds until an open session runs a newer build and answers
 
 class Builds(kills.Session):
   def __init__(self, name):
@@ -155,6 +157,16 @@ def moves(s, wrong):
   s.answers("second"); s.end(); shutil.rmtree(was)
   s.start(); s.answers("last")
 
+def soon(s, wrong):
+  """An open session went on with the build from before long after a newer one stood there."""
+  s.start(); s.answers("first"); s.until("build at work", 60, lambda: s.note().get("good"))
+  took = []
+  for n in range(3):  # the best of three, since another program can hold up one take-over
+    id, began = s.put(), time.monotonic()
+    s.runs(id); s.answers(f"after {n}"); took.append(round(time.monotonic() - began, 1))
+  print(f"soon: a newer build ran and had answered after {took} seconds")
+  if min(took) > SOON: wrong.append(f"the newer builds had answered after {took} seconds, and {SOON} are allowed")
+
 def worse(s, wrong):
   s.start(); s.answers("first"); s.runs(kills.build(s.folder / "app/furb"))
   def dead(app): (app / "furb").unlink(); (app / "furb").write_text("#!/bin/sh\necho planted >&2; exit 3\n"); (app / "furb").chmod(0o755); os.utime(app / "furb", (1, 1))
@@ -258,7 +270,7 @@ def run(case, *plant):
   return [f"{case.__name__}: {w}" for w in wrong]
 
 if __name__ == "__main__":
-  cases = {f.__name__: f for f in (history, moves, worse, cut, crash, hand, reaped)}
+  cases = {f.__name__: f for f in (history, moves, soon, worse, cut, crash, hand, reaped)}
   if unknown := set(sys.argv[1:]) - cases.keys(): sys.exit(f"no case {sorted(unknown)}: the cases are {[*cases]}")
   picked = [cases[name] for name in sys.argv[1:] or cases]
   plays = [(case,) for case in picked] + [(history, plant) for plant in CUTS if history in picked]

@@ -153,12 +153,14 @@ lines = [
   { says = "When nothing moves in a session, the window says in one word which it is, at rest, waiting, thinking, stuck or gone, with since when.", run = "flows:rests", at = "window" },
   { says = "A session that is stuck goes on again by `furb restart` from any terminal, and nobody ends a process by hand.", run = "breaks:frozen", at = "crates/furb" },
   { says = "A session that is stuck goes on again by one press in its own window.", at = "crates/furb-window" },
-  { says = "A program, a kit or a widget that wakes itself again and again with nothing new is stopped alone within a second, with an error that names it.", at = "crates/furb-session" },
-  { says = "An agent whose session comes back after a crash knows since when it was down, what was cut and whether its own work caused it, starts no such load again, and says in one message what goes on and what is gone.", at = "crates/furb-session" },
+  { says = "A program or a kit that wakes itself again and again with nothing new is stopped alone within a second, with an error that names it.", at = "crates/furb-session" },
+  { says = "After the machine went down the agent of each command that was cut reads so, and he reads in one line, once, for how long the session was down and what was cut.", at = "crates/furb-session" },
   { says = "At its start furb repairs by itself what it can without a loss, then opens, and says in one line what it did.", at = "crates/furb-session" },
   { says = "A window that opens shows by itself which sessions work with no window, and one press opens any of them.", run = "flows:sessions", at = "window" },
   { says = "An upgrade and its checks never hold up an open session, also when two sessions open a very long past at once.", at = "crates/furb-session" },
   { says = "A project opens also when a skill or a kit of it is broken or gone, and one line names it and how it comes back.", at = "crates/furb-config" },
+  { says = "A widget that asks to be drawn again and again with nothing new is stopped alone, with an error that names it.", at = "window" },
+  { says = "After the machine went down an agent sees what its own work had loaded, and starts no such load again.", at = "crates/furb-session" },
 ]
 
 [[story]]
@@ -363,7 +365,7 @@ lines = [
   { says = "What an agent or a check starts has a bound of memory that furb holds.", run = "breaks:hoards", at = "crates/furb-machine" },
   { says = "At rest furb takes almost no processor and little memory, however many agents and sessions stand open.", at = "crates/furb-session" },
   { says = "What agents leave on the disk has a bound too, and goes by itself.", at = "crates/furb-machine" },
-  { says = "An open session works on the newest furb within a minute after it landed, however long its past is.", at = "crates/furb-session" },
+  { says = "An open session works on the newest furb within a minute after it landed, however long its past is, and one number tells how long it took.", at = "crates/furb-session" },
   { says = "A person opens one plain list in the window with each large change of the work under way, ticked or not, and it is right within seconds of each landing with no command of his.", at = "window" },
 ]
 
@@ -452,8 +454,8 @@ lines = [
   { says = "In a folder of 100,000 files each key shows in the next frame while a list is open.", at = "window" },
   { says = "A key in a draft of 5,000 words shows as fast as the first one.", at = "window" },
   { says = "After hours of work what furb draws makes his terminal hold no more memory than after the first minutes.", at = "crates/furb-window" },
-  { says = "A session of usual size answers within a second after he opens it.", at = "crates/furb-session" },
-  { says = "An open session of usual size runs the new build within seconds of a landing.", at = "crates/furb-session" },
+  { says = "A session of usual size answers within a second after he opens it.", run = "breaks:usual", at = "crates/furb-session" },
+  { says = "An open session of usual size runs the new build within seconds of a landing.", run = "builds:soon", at = "crates/furb-session" },
   { says = "The largest session runs a new build within a minute of its landing, and one number tells how long it took.", at = "crates/furb-session" },
 ]
 
@@ -470,7 +472,7 @@ lines = [
   { says = "He searches a long talk, reads around the place, and comes back to the end.", run = "flows:finds", at = "window" },
   { says = "He reads a long answer from its first line.", run = "flows:begins", at = "window" },
   { says = "What the mouse takes is what was said, with no mark and no gutter.", run = "window:copies", at = "window" },
-  { says = "To open a window on one of two sessions in a folder never ends, wakes or takes over the other.", at = "crates/furb-session" },
+  { says = "To open a window on one of two sessions in a folder never ends, wakes or takes over the other.", run = "breaks:paired", at = "crates/furb-session" },
   { says = "When he closes the last window on work that runs, he says whether it goes on, pauses or ends.", run = "flows:closes", at = "crates/furb-window" },
   { says = "He renames or moves the folder of a project, and its sessions still stand there.", at = "crates/furb-session" },
   { says = "An agent opens a new session for him in a pane, in the folder and with the model that he names, and says when it is ready.", at = "kits/rex" },
