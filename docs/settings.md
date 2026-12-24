@@ -1,0 +1,225 @@
+<!-- Made by xtask/check/pages.py from the program. Change the text there, and run it with --write. -->
+
+# Settings and kits
+
+furb works with no setting at all. What you set stands in `~/.config/furb/furb.toml`, and what a project shares in `.furb/furb.toml` of its folder.
+
+You can say it to furb in your own words, open the form with `/config` or F6, run `furb config <key> <value>`, or edit the file. It counts at once, with no restart. `furb config` tells each setting, its value, and the file and the line that gives it.
+
+## For all of furb
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `cheap` | The models for small work, such as ["haiku/low", "codex/gpt-6-luna"]. Where a model is named, cheap stands for the first of them that answers now, with its effort. By default the one that each provider names | `["haiku", "codex/gpt-6-luna/low"]` |
+| `memory` | How much of the memory of the machine, in percent, one command may hold with all that it started, before furb ends it. A third of that while the machine is critically short | `50.0` |
+| `model` | The model that answers in a session, such as "opus" or "opus/high" | `"sonnet"` |
+| `models` | What a kit does with some models alone, by their name or its start, such as [models."opus*".kits.clock] |  |
+| `order` | The kits that come before the others, such as when two of them answer for one model | `[]` |
+| `project` | What you alone want in one project, by its folder, such as [project."~/src/name"]. It stands in your own file alone |  |
+| `strong` | The models for hard work, such as ["opus/xhigh"]. Where a model is named, strong stands for the first of them that answers now, with its effort. By default the one that each provider names | `["opus/high", "codex/gpt-6.3-astra/high"]` |
+
+## Kits
+
+A kit is one power of furb: a folder with a little Python in it. You can turn each one off, change it, or put your own in its place: [write a kit](kits.md).
+
+| Kit | What it gives | At the start |
+|---|---|---|
+| [acp](#acp) | Other agents as models, such as acp/codex or acp/opencode/&lt;its model>: each works in the folder of the session with its own tools, and answers you. | on |
+| [agents](#agents) | Agents beside yours, fresh or a copy of you. | on |
+| browser | A real browser for your agents: they open a page, read, click and fill it, and look at it. It needs Chrome and Node. | off |
+| [ceiling](#ceiling) | Bounds what an agent may spend. | off |
+| choose | A choice between options: what each one does, a preview, one or several answers, and room for other words. | on |
+| [claude](#claude) | Claude, through the program Claude Code and your subscription, or a key of the API. | on |
+| [codex](#codex) | The models of OpenAI, through your subscription of ChatGPT. | on |
+| [compact](#compact) | Compacts the context when it grows too long. The agent chooses what stays. | on |
+| [dictation](#dictation) | Hold the space bar and speak: your words stand in the input as you say them, in the language that you choose. | on |
+| discussions | What is said about a line of a file, a file or a call stays there, for all to read and to answer in the window. | on |
+| [git](#git) | The changes of the work as a diff that you read and comment on in the window, a commit and a pull request. | on |
+| [guard](#guard) | Lets you have a say in what commands do: rules that hold one until you say yes, or refuse it, files that none opens, folders outside of which none writes, and agents that read and run but change no file. | off |
+| improve | Lets an agent change furb or a kit, after a test on the log of real work. | off |
+| invite | Others come in from their own machines through ssh, each with a key of his own. | on |
+| [learn](#learn) | Saves what the work taught before the context is compacted, and makes the slowest step cheaper. | on |
+| [mcp](#mcp) | Servers of the Model Context Protocol: each tool of one is a function. | off |
+| [memory](#memory) | Gives each agent the instructions of the folders that it works in, from AGENTS.md or CLAUDE.md. | on |
+| [openai](#openai) | Any model of OpenRouter with your key there, each model that Ollama, LM Studio or llama.cpp has on this machine, and those of each other service that speaks as OpenAI does. Of Groq, Mistral, Gemini and some twenty more a key in the environment is enough. | on |
+| [patience](#patience) | Asks an agent that waits long on what runs whether that is right, so that no work stands still in silence. | on |
+| plan | By ctrl+t or /plan the agent that you talk to only thinks and answers: no file changes and no command runs until you take it back. | on |
+| rewind | Rewinds an agent to before a message, with the files as they were, or starts a copy from there. | on |
+| [rex](#rex) | Panes of Rex, the terminal: ctrl+o opens an agent beside your window, and agents open a server, an editor or a diff that you see and type in. | off |
+| schedule | Begins work at a time, once or again and again: each weekday at 9, every 20 minutes, or in an hour. | on |
+| sight | Images: a screenshot, a photo or a drawing, as you see it. | on |
+| [skills](#skills) | Offers your skills to each agent, which loads one when a task needs it. | on |
+| spending | What the replies of all sessions cost today and in the last seven days: by agent, session, account, model and hour, and who uses up each limit. | on |
+| store | Brings kits from repositories, updates them and takes them away. | on |
+| [team](#team) | Several agents work in one folder at once: each part has an expert, heavy commands take turns, and what was slow is told. | off |
+| [voice](#voice) | Talk with a session from your phone: a page in your Tailscale network hears you, and one voice answers while the work goes on. | off |
+| [web](#web) | The web: a search, and a page, a PDF or what is said in a video as Markdown. It needs no key. | on |
+| [wishes](#wishes) | A list of what is wanted, in the words of whoever wants it, which ends each wish only by a proof. | on |
+
+### acp
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.acp.agents` | More agents than claude, codex, copilot, cursor, gemini, goose, kimi, opencode and qwen, or another command for one of them. Each is a program that speaks the Agent Client Protocol | `[]` |
+| `kits.acp.permit` | Whether such an agent gets what it asks leave for. An agent of furb runs its commands without asking too | `true` |
+| `kits.acp.quiet` | After how much silence of the agent you are told | `60` |
+| `kits.acp.stall` | After how much silence of the agent it is ended, and asked again. A long command of its own can be silent | `3600` |
+
+### agents
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.agents.clean` | After how many days without use an agent that rests ends, and what an agent that ended left on the disk goes: its scratch folder, the output of its commands and the spare copies of its log. Its log stays, so its words can still be read. -1 keeps all | `7` |
+| `kits.agents.deep` | How many agents may stand one below the other, each begun by the one above it, so that a chain in which each begins the next one ends. What a person begins stands at the top. 0 sets no bound | `5` |
+| `kits.agents.first_programs` | Programs that the main agent of a new session runs as its own first replies, before anybody speaks to it, such as a def that it should have or a command whose output it should know | `[]` |
+| `kits.agents.most` | How many agents that one agent began for its own work may owe it an answer at once. One more is refused, and consult() waits for a place. What a person begins does not count. 0 sets no bound | `6` |
+| `kits.agents.rest` | How many minutes after its last answer an agent that another agent began goes to rest: it leaves the list and the memory of this computer. Nothing of it is lost, and a word, an ask or a copy finds it as it was. The first agent of a session, one that a person began or talks with, and an expert stay. -1 lets each stay | `0` |
+
+### ceiling
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.ceiling.tokens` | How many tokens that came from no cache each agent may spend before a person is asked, or 0 for no bound | `0` |
+| `kits.ceiling.usd` | How many dollars each agent may spend at list price before a person is asked, or 0 for no bound | `0` |
+
+### claude
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.claude.accounts` | Your accounts of Claude. With none, the login of Claude Code serves. Each has a name, and a token, a folder or a key. A key in ANTHROPIC_API_KEY serves by itself where nobody is signed in to Claude. For the work below one folder alone, write another list into your furb.toml under [project."~/work".kits.claude], such as accounts = [{ name = "team", token = { file = "~/team.token" } }] | `[]` |
+| `kits.claude.command` | The program Claude Code, with words that go before its flags | `["claude"]` |
+| `kits.claude.credits` | Whether Claude may go on with credits that you pay, once the limit of an account is reached | `false` |
+| `kits.claude.fallback` | The model that goes on while every account of Claude is at its limit, such as openrouter/deepseek/deepseek-v4.1-flash. It can have a fallback of its own, in the settings of its provider, so several stand in a row. The first of them that is open again comes back by itself. With none, the work waits for the reset |  |
+| `kits.claude.keep` | How many times an agent at rest reads its past once more, so that Claude keeps it 4 minutes longer each time. That costs a twentieth of the input, and to write the past again after a rest 25 times as much. With 0 never | `2` |
+| `kits.claude.order` | Which account answers: with list always the first of the list that is free, so a new list moves an open conversation too. With reset the one whose rest is lost first, as its week or a free reset ends, and a conversation stays with the account that has it in its cache | `"reset"` |
+| `kits.claude.quiet` | After how much silence of Claude you are told | `30` |
+| `kits.claude.refused` | The model that gives a reply in place of one that a safety check of Claude stopped, such as codex/gpt-6.3-astra. The same words would be stopped again, so it gives this one, and then the model before goes on. With none you are asked what now |  |
+| `kits.claude.stall` | After how much silence of Claude it is asked again | `600` |
+| `kits.claude.thoughts` | Whether you read a summary of each thought. Each reply then begins about a second later. Haiku gives it while it thinks, and Opus and Sonnet only once the thought has ended. How long a thought is by now shows without it | `false` |
+
+### codex
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.codex.fallback` | The model that goes on while ChatGPT is at its limit, such as openrouter/deepseek/deepseek-v4.1-flash. It can have a fallback of its own, in the settings of its provider, so several stand in a row. The first of them that is open again comes back by itself. With none, the work waits for the reset |  |
+| `kits.codex.login` | The file of your sign-in, which /codex_login makes. ~/.codex/auth.json takes that of the program codex | `{"file": "~/.config/furb/auth/codex.json"}` |
+| `kits.codex.quiet` | After how much silence of the model you are told | `30` |
+| `kits.codex.stall` | After how much silence of the model it is asked again | `600` |
+
+### compact
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.compact.keep` | How many tokens may stay after a compaction, with the instructions that each request begins with. When skills and agent files alone pass it, 20,000 more of the work may stay word for word, as far as start allows | `50000` |
+| `kits.compact.limit` | At how many tokens the context is compacted, or at 0.6 of what the model can read when that is less | `250000` |
+| `kits.compact.rest` | From how many tokens on the context of an agent at rest is compacted before its cache ends, since its next request would write all of it again | `150000` |
+| `kits.compact.start` | How many tokens the first request after a compaction may hold. When it would hold more, less of the work stays, and then the heaviest skills are turned off. An agent whose skills and agent files pass it while it works is told | `90000` |
+
+### dictation
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.dictation.final` | The model of OpenRouter that writes the exact words | `"elevenlabs/scribe-v2"` |
+| `kits.dictation.language` | The language that your words are written in, whichever you speak. Empty keeps the one that you speak | `"English"` |
+| `kits.dictation.live` | The fast one that guesses while you speak. Empty shows no words before the release | `"microsoft/mai-transcribe-2.5"` |
+| `kits.dictation.local` | Hear you on this Mac alone, with no key and no network: Whisper writes the words and macOS translates them. The first time it builds its program and gets 632 MB. It keeps hesitations, which the models of OpenRouter take out | `false` |
+| `kits.dictation.microphone` | A WAV file of 16 kHz that plays in place of the microphone, for a check |  |
+| `kits.dictation.translator` | The model that writes the words in your language, as you would have typed them. Empty leaves them as spoken | `"google/gemini-3.5-flash-lite"` |
+| `kits.dictation.words` | Your own words, each with what is heard in its place, such as ["kubectl: cubectl, cube cuttle", "furb: firm"] | `[]` |
+
+### git
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.git.issues` | How many issues of a repository have an agent at once, after /issues yes | `3` |
+
+### guard
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.guard.keeps` | What no agent opens or changes, by a look, a write or a command, such as [".env*", "~/.ssh"]. With ~ or / in front it is that one place, else a name in every folder, and * is any text. What you hand over by @ is read. For commands macOS holds it, and elsewhere none runs then | `[]` |
+| `kits.guard.others` | What happens to a command that no rule means | `"run"` |
+| `kits.guard.rules` | The first rule whose words stand in a command says what happens. It stops a mistake, and no program that hides what it does: writes does that | see `furb config` |
+| `kits.guard.writes` | Folders in which commands may write, beside that of the work, its repository and the temporary ones, such as ["~/.cargo"], or ["."] for no more than these. macOS then holds each command to it. With none, a command writes where you can | `[]` |
+
+### learn
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.learn.minutes` | After how many minutes of work with no compaction an agent is asked to make its slowest step cheaper. Each compaction asks it too. With 0 it is never asked. An agent at rest is not asked | `60` |
+| `kits.learn.skill` | The skill that says how lessons are written, if you have one of that name. It is on for this question alone | `"learn"` |
+
+### mcp
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.mcp.off` | The names of servers that no agent uses here, wherever they are named. /mcp turns one off and on | `[]` |
+| `kits.mcp.servers` | Your servers. Those of .mcp.json in the project, of Claude Code, of Codex and of their plugins come after them, and need no line here | `[]` |
+
+### memory
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.memory.without` | Instructions that no agent reads, such as those for another program, each by its path or the end of it, as "CLAUDE.local.md". An empty list for some models, as in models."haiku*".kits.memory.without, gives these files to those models alone | `[]` |
+
+### openai
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.openai.at_once` | How many requests each server of models on this machine takes at once, for all sessions together, so that a reply stays fast. The others wait their turn, the first come first. 0 leaves it to the server | `0` |
+| `kits.openai.fallback` | The model that goes on while a service is at its limit, such as local/qwen3:8b. It can have a fallback of its own, in the settings of its provider, so several stand in a row. The first of them that is open again comes back by itself. With none, the work waits for the reset |  |
+| `kits.openai.hosts` | The hosts of OpenRouter that may run a model, first choice first, such as ["deepinfra/fp8"]. With none, OpenRouter chooses | `[]` |
+| `kits.openai.local` | The ports of this machine at which a server of models is looked for: that of Ollama, that of LM Studio and the two of llama.cpp. A model that is found there is named local/ and its name, such as local/qwen3:8b. An empty list looks nowhere | `[11434, 1234, 8080, 9931]` |
+| `kits.openai.quiet` | After how much silence of the model you are told | `30` |
+| `kits.openai.services` | Services that speak as OpenAI does. A model of one is named by its name first, such as desk/qwen3. One with the name of a service that furb knows, such as groq, goes before that, with its key where you say. One named openrouter says where your key of OpenRouter stands, which is else the variable OPENROUTER_API_KEY. /openrouter_login signs you in there and writes it | `[]` |
+| `kits.openai.stall` | After how much silence of the model it is asked again | `600` |
+
+### patience
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.patience.minutes` | After how many minutes of waiting an agent is asked. Each answer that brings nothing new doubles it, up to eight times | `15` |
+
+### rex
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.rex.agents` | The agents whose pane opens by itself beside your window once they live, such as ["window", "kits"]. One that you close stays closed: ctrl+o in its view, or /beside with its name, opens it again | `[]` |
+
+### skills
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.skills.without` | Skills that no agent is offered, each by its name. * stands for any part of a name, as in "old-*". A project can have its own list | `[]` |
+
+### team
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.team.experts` | Who is the expert of which part, such as { name = "store", owns = ["src/store"], skills = ["sqlite"] }. An expert begins the first time that somebody needs him, and lives on | `[]` |
+| `kits.team.heavy` | A regular expression for the commands that load the machine, such as "^cargo (build\|test)". One of them waits for a place, and its time limit counts from its start |  |
+| `kits.team.land` | The command that brings a change to where all use it. The title and the paths follow it, such as "cargo xtask land". With none a change is committed, by its paths alone |  |
+| `kits.team.next` | The command that lists what is open in a part, the most wanted first, one line for each. {part} stands for each path of an expert. One who rested five minutes with nothing left runs it and takes the next work himself. With none he waits to be asked |  |
+| `kits.team.places` | How many of those run at once, for all agents of this repository. While a quarter of the processor is free, twice as many, but 1 stays one at a time | `4` |
+
+### voice
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.voice.hearing` | The model of OpenRouter that writes down what you say. Its key is that of openrouter in kits.openai.services, else the variable OPENROUTER_API_KEY | `"elevenlabs/scribe-v2"` |
+| `kits.voice.model` | The model that answers you. A fast one: it hands each longer work to the main agent | `"sonnet/low"` |
+| `kits.voice.port` | The port of the page, on this machine and in your Tailscale network | `7790` |
+| `kits.voice.url` | Another address than that of OpenRouter for the two models of speech, such as that of a stand-in |  |
+
+### web
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.web.reader` | Whether the servers of the search, search.parallel.ai and then mcp.exa.ai, are asked for a public page that its site shows to no program, that is a PDF or a video, or that a browser must draw. They are told the address, never one of your network or one that holds a key | `true` |
+
+### wishes
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.wishes.push` | Whether an agent that comes to rest goes on by itself with what is still open, once for each state of the list | `true` |
+| `kits.wishes.uses` | A command that prints the commit that you use, such as `git -C /srv/site rev-parse HEAD`. What is done then says whether you have it by now |  |

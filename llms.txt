@@ -1,0 +1,16 @@
+# furb
+
+> A coding agent for the terminal. The model writes a Python program in place of single tool calls, and each line runs while the next one is written. Sessions survive restarts, and people and models work in the same one. It runs commands without asking, unless the kit guard is on.
+
+- [README](README.md): what it is, why, and how to start
+- [The first hour](docs/start.md): the window in ten steps
+- [Drive furb](docs/drive.md): furb from a script, from CI or from another agent: `furb run`, `ask`, `say`, `watch`
+- [Commands](docs/commands.md): each command of the window and of the shell, made from the program
+- [Settings and kits](docs/settings.md): each setting with its default, made from the program
+- [Write a kit](docs/kits.md): a function, a command or a part of the window of your own
+
+## To work on furb itself
+
+- [AGENTS.md](AGENTS.md): how the repository is laid out, built and checked
+- [engine.py](crates/furb-agent/text/engine.py): the code that runs an agent, which each model reads
+- [What is wanted](docs/stories.toml): each thing that a person can do, with the run that shows it
