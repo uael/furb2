@@ -10,7 +10,7 @@ _THERE = "Answer there:"
 _turns = []  # the words that are on their way to the file, in the order in which they were said
 
 async def discussions(at="", done=False) -> str:
-  """What people and agents said at a place and nobody ended yet: at a line as "src/log.rs:12", several lines as "src/log.rs:12-15", a file, a folder or a call as "bash12", each where its line stands now. Answer there by say(text, about=the place). done=True ends the discussions at that place, once what they ask holds."""
+  """What was said at a place and nobody ended yet: at a line as "src/log.rs:12", several lines as "src/log.rs:12-15", a file, a folder or a call as "bash12", each where its line stands now. Answer there by say(text, about=the place). done=True ends the discussions at that place, once what they ask holds."""
   if done and not at: raise Refused('say at which place it is done: await discussions("src/log.rs:12", done=True)')
   path, n = _split(at)
   held, _, cut = await _look(ways := _ways(path, (me.cwd, ".")) if at else [])

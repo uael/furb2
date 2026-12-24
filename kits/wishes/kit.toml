@@ -1,5 +1,5 @@
 title = "Wish list"
-about = "A list of what people want, in their own words, which ends each wish only by a proof."
+about = "A list of what is wanted, in the words of whoever wants it, which ends each wish only by a proof."
 default = true  # whether each agent runs it from its start
 
 [settings.push]

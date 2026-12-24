@@ -47,7 +47,7 @@ async def _shown(path, text):
   await call("write", path, text, ".", hashlib.sha256(was.encode()).hexdigest() if was is not None else None)
 
 async def changes(since="HEAD"):
-  """Show people what the folder has that a commit has not, new files too. They open it with /changes, and what they write at its lines comes to you."""
+  """Show what the folder has that a commit has not, new files too. A person opens it with /changes, and what he writes at its lines comes to you."""
   got = await bash(_DIFF.format(shlex.quote(since)))
   prefix, _, got = str(got).partition("\n")  # the paths of a diff begin at the top of the repository, and a discussion has them from the folder of the session
   await _shown(_PATH, f"{since} {loop().time():.3f}\n{json.dumps([me.cwd, prefix])}\n{got}")

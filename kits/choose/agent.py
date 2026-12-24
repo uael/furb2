@@ -1,7 +1,7 @@
-"""choose: people pick among your answers."""
+"""choose: a person picks among your answers."""
 
 def choose(question, options: dict | list, best="", many=False, within=0, to="@people"):
-  """Put a choice to people, never in prose alone. Weigh first and take a clear leader yourself. Go on with other work and await an option, their own words, or a list with many=True.
+  """Let a person choose, never in prose alone. Weigh first and take a clear leader yourself. Go on with other work and await an option, their own words, or a list with many=True.
   options maps each answer to [weight of 100, pros and cons, preview]. Markdown, in say() too, draws a fence `diff` and a row `![](shot.png)`. best is the most correct one. It holds after within=3600 seconds unanswered."""
   return _choose(question, options, best, many, within, to)
 
@@ -59,7 +59,7 @@ def _late(a, value):
 def _open(): return {a.id: a for a in calls.values() if a.what[0] == "ask" and a.what[1][0][:1] == "@" and not any("state" in x for x in a.what[1][3] if isinstance(x, dict))}
 
 def later(name="", on=True):
-  """Put a question to people off: it leaves the card and stays open, and nobody is asked again until on=False takes it up. With no name it is the newest."""
+  """Put a question off: it leaves the card and stays open, and nobody is asked again until on=False takes it up. With no name it is the newest."""
   name = name or next(reversed(_open()), "")
   if (name := getattr(name, "id", name)) not in _open(): raise Refused(f"{name or 'nothing'} is no open question to people. Open: {', '.join(_open()) or 'none'}")
   _leaves([x for x in _off() if x != name] + [name] * on)
