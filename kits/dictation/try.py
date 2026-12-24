@@ -180,12 +180,20 @@ def case_off(w, fake):
   assert re.fullmatch("one {5,}two", w.said()[-1]) and not fake.asked, w.said()
   w.type("/config kits.dictation.on true\r"); w.until("hold space dictates", 30); w.type("\x15"); w.rest(0.3); hold(w, 2.5); w.type(UP); w.until("ALPHA BRAVO"); done(w)
 
+def watched(w):
+  """Each take that ever stood on the disk from here on, by a look of its own each 5 ms: what waits for the window looks too seldom on a busy machine, and missed a microphone that was open for half a second."""
+  seen = set()
+  def looks():
+    while w.base.exists(): seen.update(w.base.glob("home/state/dictation/takes/*.pcm")); time.sleep(0.005)
+  threading.Thread(target=looks, daemon=True).start()
+  return seen
+
 def case_phone(w, fake):
   """Somebody types from a phone, whose keyboard tells no release and repeats nothing. A space is a space however long he waits after it, a second one too, and no microphone opens."""
-  ready(w); takes, opened = lambda: [*w.base.glob("home/state/dictation/takes/*.pcm")], []
+  ready(w); opened = watched(w)
   def waits(seconds):
     end = time.monotonic() + seconds
-    while time.monotonic() < end: w.rest(0.03); opened.extend(takes()); assert "let go" not in w.text(), "a space from a phone was taken for a hold\n" + w.text()
+    while time.monotonic() < end: w.rest(0.03); assert "let go" not in w.text(), "a space from a phone was taken for a hold\n" + w.text()
   w.type("one"); w.until("one"); w.type(" "); waits(2); w.type("two"); w.until("one two"); w.type(" "); waits(1.2)
   for pause in 0.05, 0.05, 0.05, 0.2: w.type(" "); waits(pause)  # as fast as a held bar repeats, and still spaces
   waits(1.2); w.type("three\r"); w.until("heard")
@@ -193,13 +201,13 @@ def case_phone(w, fake):
 
 def case_both(w, fake):
   """He typed on the Mac, whose keyboard tells releases, and goes on from his phone in the same window, where the first sign is a space."""
-  ready(w); opened = []
+  ready(w); opened = watched(w)
   def waits(seconds):
     end = time.monotonic() + seconds
-    while time.monotonic() < end: w.rest(0.03); opened.extend(w.base.glob("home/state/dictation/takes/*.pcm")); assert "let go" not in w.text(), "a space from a phone was taken for a hold\n" + w.text()
+    while time.monotonic() < end: w.rest(0.03); assert "let go" not in w.text(), "a space from a phone was taken for a hold\n" + w.text()
   keys(w, "one"); w.until("one"); w.rest(0.3); w.type(" "); waits(2); w.type("two"); w.until("one two"); w.type(" "); waits(1.2); w.type("three\r"); w.until("heard")
   assert w.said()[-1] == "one two three" and not fake.asked, (w.said(), fake.asked)
-  assert not opened, f"a space from a phone opened the microphone: {len(opened)} looks saw it"
+  assert not opened, f"a space from a phone opened the microphone {len(opened)} times"
 
 def case_noise(w, fake):
   """He holds the bar and says nothing while keys sound, then in a room that is not quite still. What stood in the input stands there, with no word that nobody said."""
