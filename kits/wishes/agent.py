@@ -48,20 +48,32 @@ def _text(rows):
   put = lambda v: _json.dumps(v, ensure_ascii=False).replace("\x7f", "\\u007f")
   return _HEAD + "".join("\n[[wish]]\n" + "".join(f"{k} = {put(v)}\n" for k, v in r.items()) for r in rows)
 
+async def _sees():
+  async with _own.setdefault("finds", asyncio.Lock()):  # one looks, and who comes meanwhile waits: the list is on its way then, and the older place is empty
+    if "list" not in _own or loop().time() >= _own.get("again", 0): await _find(True)  # a folder can move below a session that goes on, so each minute and each word of a person look again
+
 async def _load(before_reply=False):
-  if "list" not in _own: await _find(before_reply)
-  got = dict(await call("files", [_RULES, _path()], {}, 0, ".", before_reply=before_reply))
+  read = lambda: call("files", [_RULES, _path()], {}, 0, ".", made=lambda got: dict(got), before_reply=before_reply)
+  await _sees(); got = await read()
+  if _path() not in got and _own.get("text"): _own["again"] = 0; await _sees(); got = await read()  # another agent took it along
   _own["text"], _own["rules"] = got.get(_path(), ""), got.get(_RULES, "")
 
 async def _find(before_reply):
   """Where the list stands: in the project when one stands there, and else in the home of furb, by the name of the folder and a sign of its whole path."""
+  _own.pop("home", None)
   link = re.match(r"gitdir: (/.+)/\.git/worktrees/([^/\s]+)", dict(await call("files", [".git"], {}, 0, ".", before_reply=before_reply)).get(".git", ""))
   _own["top"], _own["tree"] = (link[1] + "/", link[2]) if link else ("", "")
   here = _own["top"] + _FOLDER
   if not await call("files", [f"{here}/list.toml", f"{here}/.gitignore"], {}, 1, ".", before_reply=before_reply):
     whole = await _whole(before_reply)
     here = f"{_APART}/{re.sub(r'[^A-Za-z0-9.-]', '-', whole.rpartition('/')[2])[:40]}-{_hashlib.sha256(whole.encode()).hexdigest()[:8]}"
-  _own["list"] = f"{here}/list.toml"
+    if len(await call("files", [f"{here}/list.toml", f"{here}/folder.json"], {}, 1, ".", before_reply=before_reply)) < 2: await _along(here, before_reply)
+  _own["list"], _own["again"] = f"{here}/list.toml", loop().time() + 60
+
+async def _along(here, before_reply=False):
+  """The list of a project that was moved or renamed goes along, and whose it is stands beside each list."""
+  was = await call("bash", f"python3 -B {_shlex.quote(settings['folder'] + '/moved.py')} {_shlex.quote(await _whole())} {here.rpartition('/')[2]}  # for {_GIVEN}", "", 20, ".", made=lambda got: got[1].strip(), before_reply=before_reply)
+  if was[:1] == "/": send("say", "", "", f"This project stood in `{was}` before. Its list of wishes came along: /wishes shows it.")
 
 async def _whole(before_reply=False):
   """The whole path of the project, for a worktree that of its main folder."""
@@ -84,7 +96,8 @@ async def _rewrite(how, kind="wish"):
       await _load()
       if _own[own] == old: raise
       continue
-    _own[own] = new
+    if not old and path[:len(_APART)] == _APART: await _along(path.rpartition("/")[0])
+    _own[own] = new  # the last step, so no reply opens between the row and the word that tells of it
     return got
 
 async def _hidden(folder):
@@ -610,6 +623,10 @@ async def _came(name, *_):
 
 @on("forget", "ask")
 async def _later(*_): await _look(); await _works()
+
+@on("message")
+async def _speaks(who="", *_):
+  if who[:1] == "@": _own["again"] = 0; await _sees()  # the place alone: a text that is read here and told to nobody would pass for known
 
 @on("message")
 async def _heard(who, to, about, text):

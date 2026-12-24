@@ -22,6 +22,9 @@ LINES = {
 }
 ALWAYS = {("progress", "steps"), ("progress", "done"), ("goal", "words"), ("prove_wish", "id"), ("prove_wish", "command"), ("prove_wish", "result"), ("drop_wish", "why")}
 PLANTS = [
+  ("a project that moved begins an empty list", 'if len(await call("files", [f"{here}/list.toml", f"{here}/folder.json"]', 'if 9 < len(await call("files", [f"{here}/list.toml", f"{here}/folder.json"]'),
+  ("nobody hears that a list came along", "if was[:1] == \"/\": send", "if False: send"),
+  ("whose a new list is stands nowhere", "if not old and path[:len(_APART)] == _APART", "if False"),
   ("who works for long on a wish may stay silent", 'if news["work"] < _NEWS: return', "return"),
   ("a rest counts as work on a wish", 'min(now - news["at"], 300)', 'now - news["at"]'),
   ("what he told people does not count", 'if to[:1] in "@": _own', 'if to[:1] == "@": _own'),
@@ -420,6 +423,29 @@ def elsewhere(texts, Walk):
   if not any("/said/" in path for path in w.disk) or not any("paint the door red" in text for path, text in w.disk.items() if path.endswith("/list.toml")): return f"what she said and wants is not kept: {[*w.disk]}"
   new = _begun(texts, Walk); new.disk = {**w.disk}; new.settle(); new.step("message", "@ada", "", "", "Go on."); new.settle()
   if "paint the door red" not in str(new.furb.history): return "a new session does not know what she wants"
+
+def moves(texts, Walk):
+  """A project that got another name keeps its list: the program that finds it is asked before the first look, she reads one row of it, and the agent knows what she wants. Beside a new list stands whose it is."""
+  def begun(disk, was=""):
+    asked, spoke = [], []
+    class Here(Walk):
+      def give(self, name, *got):
+        kind, _, words = self.open[name]
+        if kind != "bash" or "/moved.py" not in words[0]: return super().give(name, *got)
+        asked.append(words[0]); at = "$FURB_HOME/wishes/at/" + words[0].split()[4]
+        if was: self.disk.update({f"{at}/{one}": text for one, text in disk.items()})
+        if f"{at}/list.toml" in self.disk: self.disk[f"{at}/folder.json"] = "{}"
+        return super().give(name, [0, was])
+    w = _begun(texts, Here); w.disk.clear(); step = w.kernel.step
+    def heard(data): got = step(data); spoke.extend(str(words) for kind, _, *words in json.loads(got)["calls"] if kind == "say"); return got
+    w.kernel.step = heard; w.settle(); return w, asked, spoke
+  w, asked, _ = begun({}); w.step("message", "@ada", "", "", "paint the door red"); w.settle(); before = len(asked)
+  w.does("await wish('paint the door red')")
+  if not before or len(asked) == before: return f"whose the list is was written {before} times before it stood, and {len(asked) - before} times after"
+  text = next(text for path, text in w.disk.items() if path.endswith("/list.toml"))
+  new, _, spoke = begun({"list.toml": text}, "/home/a/door"); new.step("message", "@ada", "", "", "Go on."); new.settle()
+  if sum("/home/a/door" in one for one in spoke) != 1: return f"she reads of the move {spoke}"
+  if "paint the door red" not in str(new.furb.history): return "the agent of the moved project does not know what she wants"
 
 def unsaid(texts, Walk):
   """What a kit brings by the name of a person, and he never said, is kept nowhere as his words and wants nothing."""
@@ -825,4 +851,4 @@ def silent(texts, Walk):
   w = _begun(texts, Walk); works(w, 40)
   if told(w): return "it is asked how a wish goes, and it has none"
 
-SCENES = {"who works and says nothing": silent, "a project of somebody else": elsewhere, "a second session in the folder": later_session, "what he never said": unsaid, "an agent has a new name": named, "work comes from outside": outside, "a person asks for work": owed, "a proof that lasts": played, "whether he has what ended": used, "a proof that lasts and has a place": lambda *x: played(*x, heavy=True), "what ends says what can be tried": tells, "a goal is reached": reached, "a list that came with a project": came, "a report is handed over": judged, "an image comes with a wish": pictured, "a goal that does not move": stuck, "a goal is stopped": halted, "what is no goal": idle_goals, "an answer frees a wish while the list is read": freed, "a wish is with another one before its agent rests": taken, "an agent has what its asks name": holds, "two have one wish": beside, "nobody works on a wish": lost, "a wish is given to another one": assigned, "who works says how far it is": goes, "two agents hear nearly the same": nearly, "an agent that begins bare": bare, "furb itself speaks to an agent": itself, "a wish is said again, and somebody else ends it": gathers, "a rule for each folder": reaches, "one list for all worktrees": shares, "a wish comes while it is proved": raced, "a wish ends by a proof": proves, "an agent rests with a list": rests, "a copy goes on beside its source": copied, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken}
+SCENES = {"a project that moved": moves, "who works and says nothing": silent, "a project of somebody else": elsewhere, "a second session in the folder": later_session, "what he never said": unsaid, "an agent has a new name": named, "work comes from outside": outside, "a person asks for work": owed, "a proof that lasts": played, "whether he has what ended": used, "a proof that lasts and has a place": lambda *x: played(*x, heavy=True), "what ends says what can be tried": tells, "a goal is reached": reached, "a list that came with a project": came, "a report is handed over": judged, "an image comes with a wish": pictured, "a goal that does not move": stuck, "a goal is stopped": halted, "what is no goal": idle_goals, "an answer frees a wish while the list is read": freed, "a wish is with another one before its agent rests": taken, "an agent has what its asks name": holds, "two have one wish": beside, "nobody works on a wish": lost, "a wish is given to another one": assigned, "who works says how far it is": goes, "two agents hear nearly the same": nearly, "an agent that begins bare": bare, "furb itself speaks to an agent": itself, "a wish is said again, and somebody else ends it": gathers, "a rule for each folder": reaches, "one list for all worktrees": shares, "a wish comes while it is proved": raced, "a wish ends by a proof": proves, "an agent rests with a list": rests, "a copy goes on beside its source": copied, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken}
