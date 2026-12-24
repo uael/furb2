@@ -761,32 +761,28 @@ def wrong(folder, program, case):
     return (after[:len(before)] != before or len(after) != 4) and 'the past changed'
 
 
-FEET = [  # width, the share used of each window of a and of b, whether the week of b was reset since, and what stands at the right
-  (120, (0.12, 0.01), None, False, '  a 5h 12% week 1%'),
-  (90, (0.12, 0.01), None, False, ''),
-  (90, (0.12, 0.85), None, False, '  a week 85%'),
-  (120, (0.12, 0.01), (0.2, 0.99), False, '  a 5h 12% week 1%  b week 99% until Tue 00:16'),
-  (130, (0.12, 0.01), (0.2, 0.99), True, '  a 5h 12% week 0%  b 5h 20% week 0%'),
+FEET = [  # the share used of each window of a and of b, whether the week of a was reset since, what stands there already, and what the foot then says
+  ((0.12, 0.01), (0.1, 0.1), False, [], ''),
+  ((0.12, 0.85), (0.1, 0.1), False, [], 'a 85%'),
+  ((0.12, 0.85), (0.1, 0.1), False, [('3 agents work', 'dim')], '3 agents work   a 85%'),
+  ((0.12, 0.85), (0.1, 0.1), True, [], ''),
+  ((1.0, 0.1), (0.1, 0.3), False, [], ''),
+  ((1.0, 0.1), (0.1, 1.0), False, [], 'full until Mon 18:36'),
 ]
 
 
 def foot(source):
-  """What is wrong with what the window shows of the limits, or nothing."""
-  for wide, a, b, reset, want in FEET:
-    now, ends = 1e6, [1015200 + 2160, 900000 if reset else 1036800 + 960]
-    kept = {'~/s/accounts/%s/limits.json' % name: json.dumps({'windows': dict(zip(('five_hour', 'seven_day'), zip(used, ends)))}) for name, used in (('a', a), ('b', b)) if used}
-    kept['~/s/accounts/c/limits.json'] = '{"windo'  # cut by `most`
-    space = doors(source, look=lambda **what: list(kept.items()), text=lambda *said, **o: ['t', o, [one for one in said if one]], row=lambda *said: ['r', {}, list(said)],
-      me=types.SimpleNamespace(now=now, width=wide, beside=False, offset=0, config=keyed('abc', order='list')))
-    keys = [['t', {}, [('enter', ''), (' sends   ', '')]] for _ in range(6)]
-    row = space['limits'](['r', {}, keys + [['t', {}, []]]])[2]
-    got = ''.join(one[0] for one in row[-2][2]) if row[-1][2] else ''
-    if sum(len(one[0]) for each in row for one in each[2]) > wide or len(row) < 5:
-      return 'at %s columns the foot is wider than the window, or lost its keys: %s' % (wide, row)
+  """What is wrong with what the foot of the window says of the limits, or nothing."""
+  for a, b, reset, stood, want in FEET:
+    ends = [1015200 + 2160, 1036800 + 960]
+    kept = {'~/s/accounts/%s/limits.json' % name: json.dumps({'windows': dict(zip(('five_hour', 'seven_day'), zip(used, [ends[0], 900000] if reset and name == 'a' else ends)))}) for name, used in (('a', a), ('b', b))}
+    kept['~/s/accounts/a/payer.json'] = '{"windo'  # cut by `most`
+    space = doors(source, look=lambda **what: list(kept.items()), me=types.SimpleNamespace(now=1e6, width=66, beside=False, offset=0, config=keyed('ab', order='list')))
+    got = ''.join(one[0] for one in space['limits'](stood) or [])
     if got != want:
-      return 'at %s columns the foot shows %r and not %r' % (wide, got, want)
-    space['me'].beside, whole = True, ['r', {}, keys + [['t', {}, []]]]
-    if space['limits'](whole) is not whole:
+      return 'at %s and %s the foot says %r and not %r' % (a, b, got, want)
+    space['me'].beside = True
+    if space['limits'](stood) is not stood:
       return 'the foot tells the limits that the side beside it tells'
 
 
@@ -809,7 +805,7 @@ def window(shown):
   failed = []
   bad = foot(shown)
   bad and failed.append('foot: ' + bad)
-  for old, new in ('(0 if ends < me.now else share, ends)', '(share, ends)'), ('most < 0.8 and ', ''), ('    except ValueError: continue', '    except KeyError: continue'), ('* (share >= 0.95)', '* False'), (' or me.beside', ''):
+  for old, new in ('(0 if ends < me.now else share, ends)', '(share, ends)'), ('if most >= 0.8', 'if most >= 0'), ('    except ValueError: continue', '    except KeyError: continue'), ('min(opens)', 'max(opens)'), ('if not after and opens', 'if False'), ('* bool(below and told)', '* False'), (' or me.beside', ''):
     try:
       seen = old in shown and foot(shown.replace(old, new))
     except ValueError:

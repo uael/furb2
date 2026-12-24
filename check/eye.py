@@ -469,7 +469,7 @@ def serve(name, size):
   window, bed, door, os.environ["FURB_OPENED"] = windows(), BEDS / name, BEDS / f"{name}.sock", f"{BEDS}/bin/opened.{os.getpid()}"
   w, ear = window.Window(bed, *map(int, size.split("x"))), socket.socket(socket.AF_UNIX)
   hand = Hand(w)
-  w.until(r"(?m)^ *┃ to \S", 60)  # the foot shows other keys while a draft or a question stands there
+  w.until(r"(?m)^ *┃.* to \S", 60)  # the foot shows other keys while a draft or a question stands there
   ear.bind(str(door)); ear.listen(); ear.settimeout(0)
   signal.signal(signal.SIGTERM, lambda *_: sys.exit())
   parent, asked = pathlib.Path(bed), time.monotonic()

@@ -221,7 +221,7 @@ def hint(foot):
   drops = text(("  esc", "dim"), (" drops it", "faint"), on="key esc")
   if its.take and its.shown:
     bars, long = "".join(BARS[min(level * 8 // 100, 7)] for level in its.levels).rjust(8, BARS[0]), int(me.now - its.since)
-    ends = text(("let go", "dim"), (" to end ", "faint")) if its.held else text((f"↵ or {keyed('ctrl+space')}", ""), (" ends ", "dim"), on="dictate")
+    ends = text(("let go", "dim"), (" to end ", "faint")) if its.held else text((f"{keyed('enter')} or {keyed('ctrl+space')}", ""), (" ends ", "dim"), on="dictate")
     clock, waits = (f"{long // 60}:{long % 60:02} ", ""), its.waits.get(its.take)
     if waits: return row(text(("  ● ", "bad"), clock, (waits, "warn"), grow=True, cut=True), drops)
     return row(text(("  ● ", "bad"), clock, (bars + "   ", "bad")), ends, drops)

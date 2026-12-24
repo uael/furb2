@@ -51,6 +51,11 @@ def used(wide, name, note, span, share, on):
   made = [text((name, ""), (f"  {note}" if note else "", "dim"), right=[(f"  {span} " if wide > 34 or not note else "  ", "faint"), (f"{share:>4.0%}", look_)], cut=True, on=on)]
   return made + [text(("━" * part, look_ or "dim"), ("━" * (wide - part), "line"), cut=True, on=on)] * (me.height >= 36)
 
+def paid_rows(wide):
+  """The accounts one under the other, or None."""
+  own = show("accounts", wide) or []
+  return box(column(*[text(("Accounts", "dim"), on=own[0][-1])] * (len(own) > 1), *[x for one in own for x in used(wide, *one)]), edge="none") if own else None
+
 altered = types.SimpleNamespace(key=None, got={})
 @widget("changed")
 def files_changed(wide, most):
@@ -79,8 +84,7 @@ def side():
   if not (over.open if narrow else aside.show is not False): return None
   wide, blank = breadth(), text(rest=(" ", ""))
   cards = ordered()
-  own = [] if narrow else show("accounts", wide - 4) or []
-  paid_ = box(column(*[text(("Accounts", "dim"), on=own[0][-1])] * (len(own) > 1), *[x for one in own for x in used(wide - 4, *one)]), edge="none") if own else None
+  paid_ = None if narrow else paid_rows(wide - 4)
   under_ = [] if narrow else [n for n in (paid_, show("context", wide - 4)) if n]
   foot_ = [x for n in under_ for x in (blank, box(n, edge="none", pad=2))] + [blank, blank] * (not narrow)  # the context ends on the last row of the input
   most = me.height - 2 - sum(tall(n) + 1 for n in under_) - 2 * (not narrow) - 1

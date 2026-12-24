@@ -549,7 +549,7 @@ def held(w):
   w.until("to main +script"); w.type("Make a red door. Paint the wall blue.\r"); w.until("look has the door")
   w.type("/wishes\r"); w.until("Make a red door +look"); w.until("Paint the wall blue +main")
   (w.room / "go").touch(); w.until("Make a red door +main")
-  w.type("\x1b"); w.until("/ commands"); w.type("/assign_wish wish2 look\r"); w.until("2 open, 1 with nobody")
+  w.type("\x1b"); w.until("/ commands"); w.type("/assign_wish wish2 look\r"); w.until("2 wishes")
   w.type("/wishes\r"); w.until("Paint the wall blue +nobody"); w.until("Make a red door +main")
 WINDOWS = {"closes": ("""for said in "Make a red door", "Paint the wall blue", "Every page opens in a second": await wish(said)
 await wish("")

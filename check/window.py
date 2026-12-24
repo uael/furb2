@@ -471,7 +471,7 @@ def versions(w):
   """The list of models says which version a name stands for and how much it reads, a pattern opens to its models as he types, and the room says once when a name stands for another version."""
   w.until("to main +script"); w.type("/model "); w.until("script +script-1-0, reads 1M +it answers now")
   w.type("local"); w.until("local/qwen3:8b +reads 33k.*Ollama on this machine")  # a few stand there by themselves, with no row for the pattern
-  w.type("\x15/model shut"); w.until("shut/ +not ready +↵ runs /mended +no key"); w.type("\r"); w.until("the way to a key is open"); assert "/model" not in w.text(), "a model that cannot answer is taken"
+  w.type("\x15/model shut"); w.until("shut/ +not ready +enter runs /mended +no key"); w.type("\r"); w.until("the way to a key is open"); assert "/model" not in w.text(), "a model that cannot answer is taken"
   w.type("/model many"); w.until("many/ +240 models"); w.type("/son"); w.until("many/maker0/sonnet-0 +reads 200k"); w.until("1 of 120")
   assert "coder" not in w.text(), "a model that does not fit is offered"
   w.type("\x15go\r"); w.until("heard one"); assert "from here on" not in w.text(), "the first version is told as a change"
@@ -872,19 +872,19 @@ def wishes(w):
   w.until("to main +script")
   w.type("Make a.txt. Always write short texts. And paint it blue.\r")
   w.until("(?m)^    no proof yet")
-  w.until("2 open +paint it blue"); w.until("∞ holds always")
+  w.until("2 wishes"); w.until("∞ holds always")
   def names(): return re.search(r"(?m)^ *[☐∞✓✗] +(wish|rule)\d", w.text())
   assert not names(), w.text()  # a name such as wish1 is for commands
   assert not re.search(r"list\.toml|\d writes?", w.text()), w.text()  # what the kit keeps for itself is no work to look at
   w.type("go\r"); w.until("(?m)^    proved"); w.until("● Make a.txt"); w.until("(?m)^ +Open a.txt"); w.until("✓ done"); w.rest(0.5)
-  assert not re.search(r"\d open", w.text()) and not names(), w.text()  # his words above say what is still open
+  w.until(r"1 wish\b"); assert not names(), w.text()
   w.rest(0.5); w.daemon(); w.kill()
   shutil.rmtree(w.session()); w.open()
-  w.until("to main +script"); w.until("1 open +paint it blue")  # nothing in this room says it
+  w.until("to main +script"); w.until(r"1 wish\b")
   w.type("/messages paint  it|no such words\r"); w.until("Make a.txt. Always write short texts. And paint it blue.")  # the session that heard it is gone
   w.type("/drop wish3 not blue\r"); w.until("wish3 was dropped"); w.until(r"\(not blue\)"); w.rest(0.5)
-  assert not re.search(r"\d open", w.text()), w.text()
-  w.type("/wish A second page\r"); w.until("1 open +A second page")
+  assert not re.search(r"\d wish", w.text()), w.text()
+  w.type("/wish A second page\r"); w.until(r"1 wish\b")
   w.type("/wishes\r"); w.until("Wishes +1 open +1 rule +1 done +1 dropped"); w.until("✗ paint it blue")
   w.type("\x1b[B\x1b[B"); w.until("proof test -f a.txt")
   w.type("\x1b[A\x1b[A\r"); w.until("Drop it"); w.type("\r"); w.until("1 rule +2 done")

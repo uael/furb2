@@ -365,15 +365,13 @@ def holds(name, good='', wrong=''):
       server.shutdown()
 
 
-FEET = [  # how wide it is, what is used, when the free resets end, what another kit put there, and the words at the right. It is Monday 12 January 13:46
-  (160, (0.42, 0.07), (1400000, 1500000), '', '  codex 5h 42% week 7% 2 free resets until 17 Jan'),
-  (100, (0.42, 0.07), (1400000,), '', ''),
-  (100, (0.42, 0.07), (900000, 1100000), '', '  codex 5h 42% week 7% 1 free reset until 13 Jan'),
-  (60, (0.42, 0.07), (1100000,), '', '  codex 1 free reset until 13 Jan'),
-  (110, (0.97, 0.07), (), ' claude 5h 90%', ' claude 5h 90%  codex 5h 97% until Mon 18:00 week 7%'),
+FEET = [  # the share used of each window, when the longer one ends, the model that reads him, and what the foot then says
+  ((0.12, 0.5), 1300000, 'codex/x', ''),
+  ((0.12, 0.85), 1300000, 'codex/x/high', 'ChatGPT 85%'),
+  ((0.12, 0.99), 1300000, 'codex/x', 'ChatGPT 99% until Fri 01:06'),
+  ((0.12, 0.99), 900000, 'codex/x', ''),
+  ((0.12, 0.99), 1300000, 'opus', ''),
 ]
-
-
 SIDE = [  # what is used, when the free resets end, and the row of the side: a note, the limit that is used most and its share
   ((0.42, 0.07), (), ('', '5h', 0.42)),
   ((0.42, 0.98), (), ('until Fri 01:06', 'week', 0.98)),
@@ -384,24 +382,23 @@ SIDE = [  # what is used, when the free resets end, and the row of the side: a n
 
 
 def foot(source):
-  """What is wrong with the foot of the window, or nothing. Its row became one of widgets, and the kit showed nothing there from that day on."""
-  text = lambda *said, **o: ['t', o, [one if isinstance(one, tuple) else (one, '') for one in said if one]]
-  row = lambda *said: ['r', {}, list(said)]
-  for wide, used, ends, other, want in FEET:
-    kept = [('limits', json.dumps({'windows': {'300': [used[0], 1015200], '10080': [used[1], 1300000]}})), ('resets', json.dumps({'ends': ends})), ('torn', '{"en')]
-    space: dict = {'wrap': lambda _: lambda f: f, 'look': lambda **_: kept, 'json': json, 'text': text, 'row': row,
-      'time': types.SimpleNamespace(strftime=time.strftime, localtime=time.gmtime), 'me': types.SimpleNamespace(now=1e6, offset=0, width=wide, beside=False), 'dialogs': []}
+  """What is wrong with what the foot and the side of the window say of the limits, or nothing."""
+  other = [('3 agents work', 'dim')]
+  for used, ends, model, want in FEET:
+    kept = [('limits', json.dumps({'windows': {'300': [used[0], 1015200], '10080': [used[1], ends]}})), ('resets', json.dumps({'ends': []})), ('torn', '{"en')]
+    space: dict = {'wrap': lambda _: lambda f: f, 'look': lambda **_: kept, 'json': json, 'agents': {'main': {'model': model}}, 'view': types.SimpleNamespace(agent='main'),
+      'time': types.SimpleNamespace(strftime=time.strftime, localtime=time.gmtime), 'me': types.SimpleNamespace(now=1e6, offset=0, width=66, beside=False), 'dialogs': []}
     exec(source, space)
-    keys = [text('  ')] + [text(('enter sends   ', ''))] * 5 + ([text('', grow=True), text(other), text('  ')] if other else [text('')])
-    got = ''.join(one[0] for each in space['codex_limits'](row(*keys))[2][1:] for one in each[2]).replace('enter sends   ', '').rstrip()
-    if got != want:
-      return 'at %d columns it shows %r and not %r' % (wide, got, want)
-    space['me'].beside, whole = True, row(*keys)
-    if space['codex_limits'](whole) is not whole:
+    for stood in [], other:
+      got = ''.join(one[0] for one in space['codex_limits'](stood))
+      if got != '   '.join([one[0] for one in stood] + [want] * bool(want)):
+        return 'at %s with %s it says %r and not %r' % (used, model, got, want)
+    space['me'].beside = True
+    if space['codex_limits'](other) is not other:
       return 'it tells the limits that the side beside it tells'
     space['me'].beside, space['dialogs'] = False, ['a question']
-    if space['codex_limits'](whole) is not whole:
-      return 'it takes the keys of a question away'
+    if space['codex_limits'](other) is not other:
+      return 'it stands beside the keys of a question'
   for used, ends, want in SIDE:
     kept[:2] = [('limits', json.dumps({'windows': {'300': [used[0], 1015200], '10080': [used[1], 1300000]}})), ('resets', json.dumps({'ends': ends}))]
     got = space['codex_row']([('main', '', 'week', 0.5, 'accounts')], 36)
@@ -452,7 +449,9 @@ def main():
     return bool(bad)
   with open(os.path.join(HERE, 'window.py')) as file:
     shown = file.read()
-  for old, new in ('', ''), ('foot[0] != "r"', 'foot[0] != "t"'), ('*beside, ', ''), ('at is None or at > me.now', 'True'), ('78 + long(told) > me.width', 'False'), ('if one[1] != "faint"]', ']'), ('if dialogs or me.beside', 'if dialogs'), ('if dialogs or me.beside', 'if me.beside'), ('free_(kept)[1] or ', ''), ('f"reset by {day}" if soon else ', ''), (', reverse=True', ''), ('[*(below or []), *[', '[*[], *['):
+  wrong = [('at is None or at > me.now', 'True'), ('0 if resets < me.now else used', 'used'), ('if dialogs or me.beside', 'if dialogs'), ('if dialogs or me.beside', 'if me.beside'), ('!= "codex"', '== "none"'), ('if used < 0.8: return below', ''), ('free_(kept)[1] or ', ''),
+    ('f"reset by {day}" if soon else ', ''), (', reverse=True', ''), ('[*(below or []), *[("Codex"', '[*[("Codex"'), ('[*(below or []), *[("   "', '[*[("   "')]
+  for old, new in [('', ''), *wrong]:
     seen = old in shown and foot(shown.replace(old, new) if old else shown)
     if bool(seen) != bool(old):
       bad.append('the foot: %s' % (seen or 'the planted fault %r was not seen' % new))
@@ -462,7 +461,7 @@ def main():
     seen = (not old or old in source) and firsts(source.replace(old, new) if old else source)
     if bool(seen) != bool(old):
       bad.append('the first model: %s' % (seen or 'the planted fault %r was not seen' % new))
-  print('%d cases, the foot, the first model, %d planted faults, %d do not hold' % (len(CASES), len(PLANTED) + 16, len(bad)))
+  print('%d cases, the foot, the first model, %d planted faults, %d do not hold' % (len(CASES), len(PLANTED) + len(wrong) + 6, len(bad)))
   print('\n'.join(bad))
   return bool(bad)
 

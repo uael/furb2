@@ -1,6 +1,6 @@
 """recall: what he wrote comes back. The rest of a line that he begins stands in grey behind the caret, the arrows go through what he sent, and a draft waits aside."""
 
-by = state("put by", text="")  # the draft that he put aside
+by = state("put by", text="", python=False)  # the draft that he put aside, and whether it is Python
 now.sought, now.missed = [], 0.0  # what the arrows go through, and until when the row says that nothing fits
 SECRET = re.compile("|".join((  # a line with one of these is for once, and no file should hold it
   r"\b(?:sk|pk|rk|hf|npm|glpat|gh[pousr]|github_pat|xox[abprs])[-_](?=[\w-]*\d)[\w-]{12,}", r"\b(?:AKIA|AIza|eyJ)[\w-]{12,}", r"-----BEGIN [A-Z ]*PRIVATE KEY",  # a key by its form
@@ -19,12 +19,17 @@ def keeps(said):
     those.append(p)
   past.said = those[::-1]
 
+def sent_(said):
+  """What he sent of the kind that he writes now: Python that he ran, or words. A line that begins with a slash finds what he ran too."""
+  if draft.python: return [p[5:] for p in past.said if p.startswith("/run ")]
+  return past.said if said[:1] == "/" else [p for p in past.said if not p.startswith("/run ")]
+
 def rest():
   """What followed the last time that he began so: the newest line that begins with the draft, or else one that differs only in small and capital letters."""
   text_ = draft.text
   if not text_ or draft.caret < len(text_) or draft.back or draft.start is not None or now.seek is not None or turned() or found(): return ""
   low, near = text_.lower(), ""
-  for p in reversed(past.said):
+  for p in reversed(sent_(text_)):
     if len(p) > len(text_):
       if p.startswith(text_): return p[len(text_):]
       if not near and p[:len(text_)].lower() == low: near = p[len(text_):]
@@ -35,7 +40,7 @@ def ghost():
   first, _, more_ = rest().partition("\n")
   return first + f" …+{more_.count(chr(10)) + 1}" * bool(more_)
 
-def fits_it(said): return [p for p in past.said if said.strip().lower() in p.lower() and p != said]
+def fits_it(said): return [p for p in sent_(said) if said.strip().lower() in p.lower() and p != said]
 def reached():
   """What the arrows go through. A window that began anew works it out again from the draft that waits, which the state keeps."""
   if draft.back and not now.sought: now.sought = fits_it(draft.held); draft.back = min(draft.back, len(now.sought))
@@ -53,11 +58,12 @@ def leaves_by():
   """What he wrote went out, so the draft that waited has its place again."""
   draft.back = 0
   fill("")
-  if by.text: lays_by()
+  if by.text and by.python == draft.python: lays_by()
 
 def lays_by():
   """Put the draft aside, or take the one that waits. When both are there they change places."""
-  text_, by.text = by.text, whole(draft.text)
+  if by.text and by.python != draft.python: switch()  # it goes where it was written, and the draft of each kind stays
+  text_, by.text, by.python = by.text, whole(draft.text), draft.python
   fill(text_)
   draft.back = 0
   save()

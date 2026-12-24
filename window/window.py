@@ -96,18 +96,19 @@ def feed(items, skip=0, **o):
   return ["f", {**o, "skip": skip}, items]
 def keyed(name):
   """A key as it stands on the keys."""
-  if "+" not in name: return {"enter": "↵", "pageup": "pgup"}.get(name, name)
+  if "+" not in name: return {"pageup": "pgup"}.get(name, name)
+  if name == "shift+enter": return name  # few fonts draw the signs of these two well
   *held, last = name.split("+")
   return "".join({"ctrl": "⌃", "shift": "⇧", "alt": "⌥"}.get(k, k + "+") for k in held) + (last.upper() if len(last) == 1 else keyed(last))
 
-def hints(*those, right=None, last=(), on="key"):
-  """The keys that do something now, as many of them as the row holds, with room for the last ones. Each is a button too."""
+def hints(*those, right=None, last=(), on="key", left=None):
+  """The keys that do something now, as many of them as the row holds, with room for the last ones. Each is a button too. left stands before them, and its first piece takes the column of the signs."""
   size = lambda one: len(keyed(one[0])) + len(one[1]) + 4
-  shown, used = [], sum(len(s) for s, _ in pieces(right or [])) + 2 + 2 * edge() + sum(map(size, last))
+  shown, used = [], sum(len(p[0]) for p in pieces(right or [])) + sum(len(p[0]) for p in left or []) + 3 * bool(left) + 2 + 2 * edge() + sum(map(size, last))
   fit = [one for one in those if (used := used + size(one)) <= me.width]
   for key_, what, does in (*fit, *last):
     shown.append(text((keyed(key_), ""), (f" {what}" + "   ", "dim"), on=f"{on} {does}" if does else ""))
-  return row(text("  "), *shown, text("", right=right, grow=True) if right else text(""))
+  return row(text(*left, "   ") if left else text("  "), *shown, *([text("", grow=True), text(*pieces(right), w=sum(len(p[0]) for p in pieces(right)), cut=True)] if right else [text("")]))
 def above(x, y, node, w=40):
   """A widget that stands over the others, at a column and a row."""
   return ["o", {"x": x, "y": y, "w": w}, node]

@@ -105,7 +105,7 @@ def signs_in(w):
   its.script[:] = [(200, {}, its.called(json.dumps({"program": "say('I am back')"})))] * 3
   w.daemon()  # the one that stands knows no BROWSER, and would open these pages in the browser of who runs this
   w.open(); w.until("openrouter/maker/one is not ready. no key of OpenRouter"); w.type("are you there?\r"); w.until("are you there")
-  its.served["page"] = "refuses"; w.type("/model openrouter"); w.until("not ready +↵ runs /openrouter"); w.shown("mends"); w.type("\r"); w.until("OpenRouter +signing in"); w.until("Allow a key for furb"); w.shown("signing")
+  its.served["page"] = "refuses"; w.type("/model openrouter"); w.until("not ready +enter runs /openrouter"); w.shown("mends"); w.type("\r"); w.until("OpenRouter +signing in"); w.until("Allow a key for furb"); w.shown("signing")
   w.press(*w.find("Open the page again")); opened(1)
   assert not its.codes and "signing in" in w.text(), "another browser than that of this scenario took the page"
   (tools / "may").touch(); w.until("Nobody signed in: the page gave no key, since it was not allowed there"); w.shown("failed")

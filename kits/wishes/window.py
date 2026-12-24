@@ -2,7 +2,7 @@
 import tomllib
 PATH, RULES = ".furb/wishes/list.toml", "$FURB_HOME/wishes/rules.toml"  # as in agent.py
 SIGNS = {"open": ("☐", ""), "rule": ("∞", "you"), "done": ("✓", "dim"), "dropped": ("✗", "faint")}
-own = types.SimpleNamespace(top=None, text=None, rows=[], under={}, pick=0, wrong="", heard=((), False), at=None, since=0, drew={}, put={i.key for i in every if i.sort == "ended"})
+own = types.SimpleNamespace(top=None, text=None, rows=[], under={}, pick=0, wrong="", at=None, since=0, drew={}, put={i.key for i in every if i.sort == "ended"})
 
 def flat(said): return " ".join(said.split())
 
@@ -56,19 +56,16 @@ def of(state): return [r for r in those() if r["state"] == state]
 
 def says(i, r): return i.who[:1] == "@" and not getattr(i, "plain", False) and any(all(p.strip() in flat(i.text) for p in re.split(r"…|\.\.\.", flat(words))) for words in quotes(r))
 
-def heard(r):
-  """Whether his words for it stand in the room, so that no line has to say them again."""
-  if own.heard[0] != (now := (r["id"], own.text, len(items))): own.heard = now, any(says(i, r) for i in items if hasattr(i, "who") and hasattr(i, "text"))
-  return own.heard[1]
-
 @wrap("requests")
 def line(below):
-  """What is open, over the input, when it is more than his last words above it say. A click opens the list."""
-  open_ = of("open")
-  if own.wrong: return column(below, text((own.wrong, "bad"), lead=" ", most=3))
-  if not open_ or panel in dialogs or len(open_) == 1 and heard(open_[0]): return below
-  alone = sum(map(nobody, open_)) if me.width >= 80 else 0
-  return column(below, "", text((f"{len(open_)} open" + f", {alone} with nobody" * bool(alone) + "  ", "dim"), *inline(flat(open_[-1]["words"]), "faint"), lead=("  ☐ ", ""), right=("/wishes  ", "faint"), cut=True, on="wishes"))
+  """What is wrong with the file of the list. How much is open stands in the foot."""
+  return column(below, text((own.wrong, "bad"), lead=" ", most=3)) if own.wrong else below
+
+@wrap("counts")
+def waits_(below):
+  """How much of what he asked for is open. A press opens the list."""
+  n = len(of("open"))
+  return [*(below or []), *[("   ", "")] * bool(below), (many(n, "wish") if n == 1 else f"{n} wishes", "faint", "wishes")] if n and panel not in dialogs else below
 
 @wrap("talk")
 def became(node, i):

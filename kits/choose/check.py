@@ -137,7 +137,7 @@ def quiet(w):
   w.until("to main +script"); w.type("Go\r")
   w.until("meanwhile"); w.until("Which store")
   w.type("a draft"); w.until("a draft"); w.rest(0.3)
-  assert "↵ answer" not in w.text(), w.text()
+  assert "enter answer" not in w.text(), w.text()
 
 def grabs(w):
   """The control: a card that takes the keys by itself is seen."""
@@ -163,7 +163,7 @@ def picks(w):
   w.until("Which store"); w.until("a draft"); w.until("my own wo")
   bob = w.guest("bob")
   try:
-    bob.until("Which store"); bob.type("\t"); bob.until("↵ answer"); bob.type("2\r"); bob.until("answered main: Postgres")
+    bob.until("Which store"); bob.type("\t"); bob.until("enter answer"); bob.type("2\r"); bob.until("answered main: Postgres")
     w.until("bob answered first: Postgres"); w.type("rds"); w.rest(0.3)
     assert "rds" not in w.text(), w.text()
     w.type("\r"); w.until("Which parts"); w.until(r"\[✓\] log")
@@ -193,7 +193,7 @@ def typed(w):
   w.until("to main +script"); w.type("Go\r"); w.until("┃ Which store")
   w.type("leave it for now\r"); w.until("I read it"); w.until("tab or a press answers it")
   assert "got SQLite" not in w.text() and "got leave" not in w.text(), w.text()
-  w.type("\t"); w.until("↵ answer"); w.type("1\r"); w.until("got SQLite")
+  w.type("\t"); w.until("enter answer"); w.type("1\r"); w.until("got SQLite")
 
 def weighs(w):
   """At each answer of a choice stands its weight and what speaks for and against it, all in sight, before he moves."""
@@ -211,11 +211,11 @@ def plain(w):
 def fields(w):
   """An answer with several parts is given one after another in the same card. One can be taken back, and the whole of it survives a restart."""
   w.until("to main +script"); w.type("Go\r")
-  w.until("┃ May it land"); w.until("ok  1 of 3"); w.type("\t"); w.until("↵ go on"); w.type("2\r")
+  w.until("┃ May it land"); w.until("ok  1 of 3"); w.type("\t"); w.until("enter go on"); w.type("2\r")
   w.until("how  2 of 3"); w.until("ok  no"); w.type("\x7f"); w.until("ok  1 of 3"); w.type("1\r"); w.until("ok  yes"); w.type("\r")
   w.until("why  3 of 3"); w.type("it is sm"); w.until("it is sm"); w.rest(0.8)
   w.kill(); w.daemon(); w.open()
-  w.until("why  3 of 3"); w.until("how  squash"); w.until("↵ answer"); w.type("all\r")
+  w.until("why  3 of 3"); w.until("how  squash"); w.until("enter answer"); w.type("all\r")
   w.until(r"got \['it is small', 'squash', True\]"); w.until("ok: yes, how: squash")
 
 def reads_on(w):
@@ -223,7 +223,7 @@ def reads_on(w):
   ink = lambda seek: next(w.screen.buffer[y][line.index(seek)].fg for y, line in enumerate(w.screen.display) if seek in line)
   w.resize(100, 50); w.until("to main +script"); w.type("Go\r"); w.until("Shall it stand"); w.until("1 to .* of 68 lines"); w.until("2  Leave it"); w.until("3  Type your own")
   assert len({ink("-  old(row)"), ink("+  new(row)"), ink("  def keep(row)")}) == 3, "a change has no colors of its own"
-  w.type("\t"); w.until("↵ +answer"); stood = w.find("2  Leave it")
+  w.type("\t"); w.until("enter +answer"); stood = w.find("2  Leave it")
   for _ in range(9): w.type("\x1b[6~"); w.rest(0.15)
   w.until("step 59"); w.until("to 68 of 68 lines"); assert w.find("2  Leave it") == stood, "the answers move while he reads"
   x, y = w.find("step 59")
@@ -234,8 +234,8 @@ def reads_on(w):
 def reads_low(w):
   """In a window of 24 rows the answers stand whole, and pagedown reads the rest in their place. The key that ends the reading answers nothing."""
   w.resize(80, 24); w.until("to main +script"); w.type("Go\r"); w.until("Shall it stand"); w.until("2  Leave it"); w.until("3  Type your own")
-  w.type("\t"); w.until("↵ +answer"); w.until("pagedown read on")
-  w.type("\x1b[6~"); w.until("1 to .* of 68 lines"); w.until("↵ +to the answers")
+  w.type("\t"); w.until("enter +answer"); w.until("pagedown read on")
+  w.type("\x1b[6~"); w.until("1 to .* of 68 lines"); w.until("enter +to the answers")
   w.type("\x1b[6~" * 40); w.until("to 68 of 68 lines"); w.type("\r"); w.until("2  Leave it"); w.rest(0.3)
   assert "got Take it" not in w.text(), w.text()
   w.type("\x1b[6~"); w.until("1 to .* of 68 lines"); w.type("2"); w.until("› 2  Leave it"); w.type("\x1b[6~"); w.until("1 to .* of 14. lines"); w.type("\x1b[6~" * 150); w.until("REASONS 40"); w.type("\r"); w.until("› 2  Leave it"); w.type("\r"); w.until("got Leave it")
@@ -244,9 +244,9 @@ def asks_back(w):
   """He answers a question with one of his own. It is no choice, and the question comes back with his words and the answer to them."""
   import re
   w.resize(100, 40); w.until("to main +script"); w.type("Go\r"); w.until("┃ Which store")
-  w.type("\t"); w.until("↵ answer"); w.type("Why this one?\r"); w.until("asked main back")
+  w.type("\t"); w.until("enter answer"); w.type("Why this one?\r"); w.until("asked main back")
   w.until("▎ Why this one"); w.until("┃ It needs no server"); assert not re.search(r"got (Why|SQ)", w.text()), w.text()
-  w.type("\t"); w.until("↵ answer"); w.type("1\r"); w.until("got SQLite")
+  w.type("\t"); w.until("enter answer"); w.type("1\r"); w.until("got SQLite")
 
 def puts_off(w):
   """A question that he puts off leaves the card and stays in one row, over a restart too, and a press there brings it back with the keys."""
@@ -254,15 +254,15 @@ def puts_off(w):
   w.type("\x0c"); w.until("put off  Which store"); w.until(r"2  \[ \] door"); assert "Postgres  many" not in w.text(), w.text()
   w.type("\x1b"); w.until("/ commands"); w.rest(1.5); w.kill(); w.daemon(); w.open()
   w.until("put off  Which store"); w.until("tab or a press answers it"); x, y = w.find("put off  Which"); w.press(x + 10, y)
-  w.until("Postgres  many"); w.until("↵ answer")
+  w.until("Postgres  many"); w.until("enter answer")
   w.type("2\r"); w.until(r"2  \[ \] door"); w.type("\r"); w.until(r"got \['Postgres', \['log'\]\]")
 
 def numbers(w):
   """One message with the numbers of two questions answers both, and says so before it goes. With a blank in front, and with other words, it stays a message."""
   w.resize(120, 50); w.until("to main +script"); w.type("Go\r"); w.until("┃ 1 Which store"); w.until("2 Which parts")
-  w.type("1 file is red, 2 more are not"); w.rest(0.4); assert "↵ answer" not in w.text(), w.text()
-  w.type("\x15 1 postgres, 2 log and door"); w.rest(0.4); assert "↵ answer" not in w.text(), w.text()
-  w.type("\x151 postgres, 2 log and door"); w.until("↵ answer +1 Postgres +2 log, door +a blank in front")
+  w.type("1 file is red, 2 more are not"); w.rest(0.4); assert "enter answer" not in w.text(), w.text()
+  w.type("\x15 1 postgres, 2 log and door"); w.rest(0.4); assert "enter answer" not in w.text(), w.text()
+  w.type("\x151 postgres, 2 log and door"); w.until("enter answer +1 Postgres +2 log, door +a blank in front")
   w.type("\r"); w.until(r"got \['Postgres', \['log', 'door'\]\]")
 
 LONG = """change = "\\n".join(["Shall it stand?", "```diff", " def keep(row):", "-  old(row)", "+  new(row)", *[f"+  step {n}" for n in range(60)], "```", "It is tried.", ""])

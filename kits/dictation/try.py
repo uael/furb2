@@ -134,7 +134,7 @@ def case_turn(w, fake):
   w.until("to main +script"); w.until("⌃space dictates")
   w.type("   "); w.rest(0.4); w.type("\x15")
   assert not re.search(r"● \d", w.text()) and not fake.asked, w.text()
-  w.type("a \x00"); w.until("↵ or ⌃space ends"); w.until("ALPHA BRAVO"); w.type(" and b"); w.until("and b")
+  w.type("a \x00"); w.until("enter or ⌃space ends"); w.until("ALPHA BRAVO"); w.type(" and b"); w.until("and b")
   w.type("\r"); done(w)
   text = input_(w)
   assert re.fullmatch(r"a [A-Z ]+ and b", text), text

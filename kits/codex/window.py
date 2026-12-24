@@ -30,21 +30,10 @@ def codex_row(below, wide):
   most = sorted(windows_(kept), reverse=True)[:1]
   return [*(below or []), *[("Codex", free_(kept)[1] or ends_(used, resets), span, used, "") for used, span, resets in most]]
 
-@wrap("foot")
-def codex_limits(foot):
-  if dialogs or me.beside: return foot  # a question or a view needs the row for its keys, and the side tells them
-  kept = kept_()
-  if windows := windows_(kept):
-    told = [("  codex", "dim")]
-    for used, span, resets in windows: told.append((f" {span} {used:.0%} {ends_(used, resets)}".rstrip(), "bad" if used >= 0.95 else "warn" if used >= 0.8 else "faint"))
-    free, _, soon = free_(kept)
-    if free: told.append((f" {free}", "warn" if soon else "faint"))
-    long = lambda x: sum(len(one[0]) for one in x)
-    calm = all(look in ("dim", "faint") for _, look in told)  # the keys need 78 columns, and what is calm shows only beside them
-    if foot[0] != "r" or calm and 78 + long(told) > me.width: return foot
-    at = next((n for n, one in enumerate(foot[2]) if one[1].get("grow")), len(foot[2]) - 1)
-    keys, beside = foot[2][:at], foot[2][at + 1:-1]  # and what another kit put there stays
-    if sum(long(one[2]) for one in keys[:3] + beside) + long(told) + 6 > me.width: told = told[:1] + [one for one in told[1:] if one[1] != "faint"]  # what he must see goes before what is calm
-    while len(keys) > 3 and sum(long(one[2]) for one in keys + beside) + long(told) + 6 > me.width: keys.pop(-2)  # the last one is esc, which he has to find
-    return row(*keys, text("", grow=True), *beside, text(*told, w=long(told), cut=True), text("  "))
-  return foot
+@wrap("counts")
+def codex_limits(below):
+  """The limit of ChatGPT that is used most, once most of it is used and its model reads what he types. The side tells the rest."""
+  if dialogs or me.beside or (agents.get(view.agent, {}).get("model") or "").split("/")[0] != "codex": return below
+  used, span, resets = max(windows_(kept_()), default=(0, "", 0))
+  if used < 0.8: return below
+  return [*(below or []), *[("   ", "")] * bool(below), (f"ChatGPT {used:.0%} {ends_(used, resets)}".rstrip(), "bad" if used >= 0.95 else "warn")]

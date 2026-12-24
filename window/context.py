@@ -97,8 +97,8 @@ def context_beside(below):
   """What fills the context, down from the top row, in a window without the side."""
   wide = breadth()
   if me.beside or below is None or not fills.open: return below
-  node = show("context", wide - 4)
-  return node and column(below, above(me.wide - wide, 1, plate(node, "float"), wide)) or below
+  node, paid_ = show("context", wide - 4), paid_rows(wide - 4)
+  return node and column(below, above(me.wide - wide, 1, plate(column(paid_, "", node) if paid_ else node, "float"), wide)) or below
 
 @click("context")
 def _(_): fills.open = not fills.open

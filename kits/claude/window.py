@@ -62,24 +62,14 @@ def accounts():
   for a in added: a.free, a.why, a.state = False, f"It did not sign in: {failed(a.sign)}" if a.sign.end else "", "signing in" if a.sign.end is None else "not signed in"
   return (those if given("order") == "list" else sorted(those, key=lambda a: a.lost)) + added
 
-@wrap("foot")
-def limits(foot):
-  """What is nearly used up stands at the right of the keys, and the rest of it where the row has room."""
-  if dialogs or me.beside: return foot  # a question or a view needs the row for its keys, and the side tells them
-  long, told = lambda x: sum(len(one[0]) for one in x), []
-  for a in accounts():
-    shares = {kind: known for kind, known in a.windows.items() if kind in SPANS}
-    if not shares: continue
-    most = max(share for share, _ in shares.values())
-    said = " " + " ".join(f"{SPANS[kind]} " * (me.width >= 80) + f"{share:.0%}" + f" until {hour(ends)}" * (share >= 0.95) for kind, (share, ends) in shares.items() if most < 0.8 or share >= 0.8)
-    # The keys need 78 columns. An account that has enough left shows only beside them.
-    if most < 0.8 and 78 + long(told) + len(f"  {called(a.name)}{said}") > me.width: continue
-    told += [(f"  {called(a.name)}", "dim", "accounts"), (said, "faint" if most < 0.8 else ink(most), "accounts")]
-  if not told or foot[0] != "r": return foot  # what the pointer tells has the whole row
-  at = next((n for n, one in enumerate(foot[2]) if one[1].get("grow")), len(foot[2]) - 1)
-  keys, beside = foot[2][:at], foot[2][at + 1:-1]  # and what another kit put there stays
-  while len(keys) > 3 and sum(long(one[2]) for one in keys + beside) + long(told) + 6 > me.width: keys.pop(-2)  # the last one is esc, which he has to find
-  return row(*keys, text("", grow=True), *beside, text(*told, w=long(told), cut=True), text("  "))
+@wrap("counts")
+def limits(below):
+  """The account that answers next, once most of it is used, and when the first one opens again while all are full. The list and the side tell the rest."""
+  if dialogs or me.beside or not (those := accounts()): return below
+  after, opens = serves(those)[1], [a.opens for a in those if a.opens]
+  most = max((share for kind, (share, _) in after.windows.items() if kind in SPANS), default=0) if after else 0
+  told = [(f"full until {hour(min(opens))}", "warn", "accounts")] if not after and opens else [(f"{called(after.name)} {most:.0%}", ink(most), "accounts")] if most >= 0.8 else []
+  return [*(below or []), *[("   ", "")] * bool(below and told), *told]
 
 @wrap("accounts")
 def shares(below, wide):
