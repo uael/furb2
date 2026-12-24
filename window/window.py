@@ -523,7 +523,11 @@ def begins(agent, name, *x):
   return calls[agent, name]
 @once
 def asked_here(): return [a for a in running() if a.kind == "ask" and a.words[0] in ("@people", "@" + me.who)]
-def questions(): return [a for a in asked_here() if not posture(a.words)]
+@once
+def questions():
+  """What people are asked now. A posture with "leaves" names those of its agent that wait until a person takes them up."""
+  off = {(a.agent, id) for a in asked_here() for id in (posture(a.words) or {}).get("leaves", ())}
+  return [a for a in asked_here() if not posture(a.words) and (a.agent, a.name) not in off]
 def posture(words):
   """What an ask to people says of how its agent stands, as {"state": "paused", "who", "why", "until", "wake"}, when it is no question. Any kit can tell one so."""
   how = words[3] if len(words) > 3 and isinstance(words[3], list) else []

@@ -9,6 +9,7 @@ def choose(question, options: dict | list, best="", many=False, within=0, to="@p
 
 def _choose(question, options, best, many, within, to):
   """The answers stand in the answer_type, so any client can offer them. What each one does and shows goes beside it, in the place that an agent has for its first replies."""
+  put = options, best, many, within, to
   if not isinstance(options, dict): options = dict.fromkeys(options, "")
   looks, weights = {}, {}
   for name, said in options.items():
@@ -26,9 +27,16 @@ def _choose(question, options, best, many, within, to):
   if not best and (within or not (many and told)): raise Refused(f"best is missing: name the most correct answer, however much work it is, of {[*looks]}. When you cannot, weigh again before you ask" + ", or say best=[] when he may take none" * many)
   answer_type = f"typing.Literal[{', '.join(map(repr, looks))}] | str"
   a = call("ask", to, f"list[{answer_type}]" if many else answer_type, question, [{"looks": looks, "best": best, "weights": weights, "until": within and loop().time() + within}])
+  def made(got):
+    """A question of his in place of an answer chooses nothing: the program that waits for a choice ends there, and the agent answers him first."""
+    late and late.cancel()
+    if asks_ := next((x for x in (got if many else [got]) if isinstance(x, str) and x not in looks and re.search(r"[?？]\W*$", x)), ""):
+      a.again = lambda said: _choose("\n\n".join([question, "> " + asks_.strip().replace("\n", "\n> "), said]), *put)
+      raise Refused(f"nothing is chosen yet, he asks back: {asks_}\nAnswer him by `await {a.id}.again('your answer')`: it puts the same choice again, with your words below it")
+    return got
+  late, a.made = None, made
   if within:  # its clock ends with it, however it ends, since a program that nothing can wake is found only once no clock runs
     late = loop().call_later(within, lambda: _late(a, best if many else best[0]))
-    a.made = lambda got: late.cancel() or got
     a.cancel = lambda msg=None: late.cancel() or Call.cancel(a, msg)
   return a
 
@@ -37,3 +45,29 @@ def _late(a, value):
   send("stop", a.id)
   to_inbox(a.id, "Nobody answered in time, so your best holds.")
   finish(a, value)
+
+def _open(): return {a.id: a for a in calls.values() if a.what[0] == "ask" and a.what[1][0][:1] == "@" and not any("state" in x for x in a.what[1][3] if isinstance(x, dict))}
+
+def later(name="", on=True):
+  """Put a question to people off: it leaves the card and stays open, and nobody is asked again until on=False takes it up. With no name it is the newest."""
+  name = name or next(reversed(_open()), "")
+  if (name := getattr(name, "id", name)) not in _open(): raise Refused(f"{name or 'nothing'} is no open question to people. Open: {', '.join(_open()) or 'none'}")
+  _leaves([x for x in _off() if x != name] + [name] * on)
+  if on: to_inbox("later", f"{name} is put off: it stays open, and you hear the answer when it comes. Go on with all that needs none, and do not ask it again")
+  title = str(_open()[name].what[1][2]).strip().split("\n")[0][:80]
+  return f"Put off, and still open: {title}" if on else f"Asked again: {title}"
+
+def _off():
+  a = getattr(me, "later", None)
+  return a.of if a in calls.values() else []
+
+def _leaves(those):
+  """Which questions are put off is one open call, so a restart keeps it and each window reads it. A copy has no calls of its source, so it begins with none."""
+  if those == _off(): return
+  if _off(): me.later.cancel()
+  if not those: return
+  a = me.later = call("ask", "@people", "None", f"put off: {', '.join(those)}", [{"state": "put off", "goes": True, "leaves": those}])
+  a.by, a.of = None, those  # it belongs to no ask, so none waits for it
+
+@on("done", "stop")
+def _ended(*_): _leaves([x for x in _off() if x in _open()])

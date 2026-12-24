@@ -1,6 +1,7 @@
 """A choice is answered by one of its options or by words, a list where several count, and when its time runs out what the agent recommends holds, once."""
 WORDS = {("choose", "options"): ("['a','b']", ["a", "b"]), ("choose", "best"): ("a", "a"), ("choose", "to"): ("@bob", "@bob")}
-LINES = {"/choose which? ['red', 'blue']": {"question": "which?", "options": ["red", "blue"]}}
+BEGUN = "open_ = choose('which', ['a', 'b'], best='a')"  # what there is to put off
+LINES = {"/later on=no ask9": {"on": False, "name": "ask9"}, "/choose which? ['red', 'blue']": {"question": "which?", "options": ["red", "blue"]}}
 PROGRAMS = [
   "got = await choose('which', {'a': 'one', 'b': ['two', '# b']}, best='a'); chose = [*globals().get('chose', []), got]",
   "got = await choose('some', ['a', 'b'], best=[], many=True); chose = [*globals().get('chose', []), got]",
@@ -19,7 +20,12 @@ PLANTS = [
   ("a question that is over stays open for people", '  send("stop", a.id)\n', ""),
   ("one choice for several takes one text", 'f"list[{answer_type}]" if many else answer_type', "answer_type"),
   ("nobody may answer in his own words", "}] | str\"\n", "}]\"\n"),
-  ("a clock goes on after the answer", "late.cancel() or got", "got"),
+  ("a clock goes on after the answer", "late and late.cancel()", "late and None"),
+  ("a question of his is taken for a choice", "if asks_ := next(", "if asks_ := None and next("),
+  ("the choice comes back without his question", '"> " + asks_.strip()', '"" + asks_.strip()[:0]'),
+  ("a question that was put off is told to no window", '"leaves": those}', '"leaves": []}'),
+  ("the agent never hears that he put a question off", "if on: to_inbox(", "if not on: to_inbox("),
+  ("what was answered stays put off", '@on("done", "stop")\ndef _ended', 'def _ended'),
   ("a clock goes on after its question was stopped", "late.cancel() or Call.cancel(a, msg)", "Call.cancel(a, msg)"),
 ]
 
@@ -32,7 +38,7 @@ def laws(walk):
 
 def _asks(texts, Walk, code, person=None, wait=0):
   """What an agent reads after a program that asks, once a person answered or the time ran out."""
-  w = Walk(texts, ["choose"]); w.step("ask", "ask9", "int", "work", [])
+  w = Walk(texts, ["choose"]); w.step("ask", "ask99", "int", "work", [])
   reply = lambda: next(n for n, a in w.open.items() if a[0] == "reply")
   w.give(reply(), [code, 100])
   [(name, (_, _, words))] = [(n, a) for n, a in w.open.items() if a[0] == "ask"]
@@ -65,12 +71,12 @@ def weighed(texts, Walk):
   _, _, words, _ = _asks(texts, Walk, "q = choose('which', {'a': [40, 'fast'], 'b': [82, 'slow']})", "a")
   if words[3][0]["best"] != ["b"]: return f"the heaviest is not recommended: {words}"
   for options, wrong in ("{'a': [82, 'fast'], 'b': 'slow'}", "['b']"), ("{'a': [820, 'fast'], 'b': [4, 'slow']}", "['a']"):
-    w = Walk(texts, ["choose"]); w.step("ask", "ask9", "int", "work", [])
+    w = Walk(texts, ["choose"]); w.step("ask", "ask99", "int", "work", [])
     w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [f"choose('which', {options})", 100])
     if any(a[0] == "ask" for a in w.open.values()): return f"people are asked with {options}"
     if not any(f"or none has one: {wrong}" in t[1] for t in w.furb.history + w.furb.inbox): return f"{options} is refused without {wrong}"
   for rest in "['a', 'b']", "{'a': [50, 'x'], 'b': [50, 'y']}", "['a', 'b'], many=True":
-    w = Walk(texts, ["choose"]); w.step("ask", "ask9", "int", "work", [])
+    w = Walk(texts, ["choose"]); w.step("ask", "ask99", "int", "work", [])
     w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [f"choose('which', {rest})", 100])
     if any(a[0] == "ask" for a in w.open.values()) or not any("name the most correct answer" in t[1] for t in w.furb.history + w.furb.inbox): return f"people are asked though nothing is recommended: {rest}"
 
@@ -85,20 +91,53 @@ def late(texts, Walk):
 
 def dropped(texts, Walk):
   """A program that is stopped while it waits for people takes its question back, and no clock of it goes on."""
-  w = Walk(texts, ["choose"]); w.step("ask", "ask9", "int", "work", [])
+  w = Walk(texts, ["choose"]); w.step("ask", "ask99", "int", "work", [])
   name = next(n for n, a in w.open.items() if a[0] == "reply")
   w.give(name, ["await choose('which', ['a', 'b'], best='b', within=50)", 100]); w.step("stop", name)
   if left := [n for n, a in w.open.items() if a[0] == "ask"]: return f"{left} is still asked"
   laws(w)
 
-SCENES = {"a program that asks is stopped": dropped, "a person chooses": answers, "a choice that nobody awaits": left, "a choice that nobody makes": late, "a choice with weights": weighed}
+def back(texts, Walk):
+  """A question of his in place of an answer chooses nothing. The agent answers it, and the same choice comes again with both below it."""
+  read = lambda w: "\n".join(t[1] for t in w.furb.history + w.furb.inbox if t[0].startswith("from "))
+  for within in "", ", within=50":
+    w, name, words, _ = _asks(texts, Walk, f"print('GOT', await choose('which', {{'a': [80, 'one'], 'b': [20, 'two']}}{within}))", "Why not b?")
+    if "GOT Why" in read(w): return "his question was taken for a choice"
+    if f"`await {name}.again('your answer')`" not in read(w) or "Why not b?" not in read(w): return f"the agent reads {read(w)}"
+    laws(w)
+    w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [f"print('GOT', await {name}.again('b is slow'))", 100])
+    [(again, (_, _, said))] = [(n, a) for n, a in w.open.items() if a[0] == "ask"]
+    if said[:3] != [*words[:2], "which\n\n> Why not b?\n\nb is slow"] or said[3][0]["weights"] != {"a": 80, "b": 20} or bool(said[3][0]["until"]) != bool(within): return f"what comes again is {said}"
+    w.answer(again, said[1], "a")
+    if "GOT a" not in read(w): return f"after his answer the agent reads {read(w)}"
+    laws(w)
+
+def put_off(texts, Walk):
+  """A question that he puts off stays open and says so to each window, the agent hears it and no model is asked for it, and it is over with its answer or when he takes it up."""
+  w, name, words, _ = _asks(texts, Walk, "print('GOT', await choose('which', ['a', 'b'], best='a'))")
+  leaves = lambda: [a[2][3][0]["leaves"] for a in w.open.values() if a[0] == "ask" and "leaves" in str(a[2])]
+  w.command(f"/later {name}")
+  if leaves() != [[name]] or name not in w.open: return f"put off are {leaves()}, and open {[*w.open]}"
+  if any(a[0] == "reply" for a in w.open.values()): return "a model is asked for it"
+  if not any(t[0] == "later" and name in t[1] for t in w.furb.inbox): return f"the agent does not hear it: {w.furb.inbox}"
+  w.command(f"/later on=no {name}")
+  if leaves(): return f"after he took it up put off are {leaves()}"
+  if name not in w.open or name not in w.furb.calls: return "taking it up ended it"
+  w.command("/later")
+  if leaves() != [[name]]: return f"with no name put off are {leaves()}, and it reads {w.furb.inbox[-2:]}"
+  w.command("/later ask99")
+  if leaves() != [[name]] or not any(f"Open: {name}" in t[1] for t in w.furb.history + w.furb.inbox): return "a name that nothing has is not refused"
+  w.answer(name, words[1], "a")
+  if leaves(): return f"after his answer put off are {leaves()}"
+
+SCENES = {"he asks back": back, "he puts a question off": put_off, "a program that asks is stopped": dropped, "a person chooses": answers, "a choice that nobody awaits": left, "a choice that nobody makes": late, "a choice with weights": weighed}
 
 def quiet(w):
   """A card that comes takes no key."""
   w.until("to main +script"); w.type("Go\r")
   w.until("meanwhile"); w.until("Which store")
   w.type("a draft"); w.until("a draft"); w.rest(0.3)
-  assert "↵ answers" not in w.text(), w.text()
+  assert "↵ answer" not in w.text(), w.text()
 
 def grabs(w):
   """The control: a card that takes the keys by itself is seen."""
@@ -124,7 +163,7 @@ def picks(w):
   w.until("Which store"); w.until("a draft"); w.until("my own wo")
   bob = w.guest("bob")
   try:
-    bob.until("Which store"); bob.type("\t"); bob.until("↵ answers"); bob.type("2\r"); bob.until("answered main: Postgres")
+    bob.until("Which store"); bob.type("\t"); bob.until("↵ answer"); bob.type("2\r"); bob.until("answered main: Postgres")
     w.until("bob answered first: Postgres"); w.type("rds"); w.rest(0.3)
     assert "rds" not in w.text(), w.text()
     w.type("\r"); w.until("Which parts"); w.until(r"\[✓\] log")
@@ -154,7 +193,7 @@ def typed(w):
   w.until("to main +script"); w.type("Go\r"); w.until("┃ Which store")
   w.type("leave it for now\r"); w.until("I read it"); w.until("tab or a press answers it")
   assert "got SQLite" not in w.text() and "got leave" not in w.text(), w.text()
-  w.type("\t"); w.until("↵ answers"); w.type("1\r"); w.until("got SQLite")
+  w.type("\t"); w.until("↵ answer"); w.type("1\r"); w.until("got SQLite")
 
 def weighs(w):
   """At each answer of a choice stands its weight and what speaks for and against it, all in sight, before he moves."""
@@ -172,11 +211,11 @@ def plain(w):
 def fields(w):
   """An answer with several parts is given one after another in the same card. One can be taken back, and the whole of it survives a restart."""
   w.until("to main +script"); w.type("Go\r")
-  w.until("┃ May it land"); w.until("ok  1 of 3"); w.type("\t"); w.until("↵ goes on"); w.type("2\r")
+  w.until("┃ May it land"); w.until("ok  1 of 3"); w.type("\t"); w.until("↵ go on"); w.type("2\r")
   w.until("how  2 of 3"); w.until("ok  no"); w.type("\x7f"); w.until("ok  1 of 3"); w.type("1\r"); w.until("ok  yes"); w.type("\r")
   w.until("why  3 of 3"); w.type("it is sm"); w.until("it is sm"); w.rest(0.8)
   w.kill(); w.daemon(); w.open()
-  w.until("why  3 of 3"); w.until("how  squash"); w.until("↵ answers"); w.type("all\r")
+  w.until("why  3 of 3"); w.until("how  squash"); w.until("↵ answer"); w.type("all\r")
   w.until(r"got \['it is small', 'squash', True\]"); w.until("ok: yes, how: squash")
 
 def reads_on(w):
@@ -184,7 +223,7 @@ def reads_on(w):
   ink = lambda seek: next(w.screen.buffer[y][line.index(seek)].fg for y, line in enumerate(w.screen.display) if seek in line)
   w.resize(100, 50); w.until("to main +script"); w.type("Go\r"); w.until("Shall it stand"); w.until("1 to .* of 68 lines"); w.until("2  Leave it"); w.until("3  Type your own")
   assert len({ink("-  old(row)"), ink("+  new(row)"), ink("  def keep(row)")}) == 3, "a change has no colors of its own"
-  w.type("\t"); w.until("↵ +answers"); stood = w.find("2  Leave it")
+  w.type("\t"); w.until("↵ +answer"); stood = w.find("2  Leave it")
   for _ in range(9): w.type("\x1b[6~"); w.rest(0.15)
   w.until("step 59"); w.until("to 68 of 68 lines"); assert w.find("2  Leave it") == stood, "the answers move while he reads"
   x, y = w.find("step 59")
@@ -195,11 +234,36 @@ def reads_on(w):
 def reads_low(w):
   """In a window of 24 rows the answers stand whole, and pagedown reads the rest in their place. The key that ends the reading answers nothing."""
   w.resize(80, 24); w.until("to main +script"); w.type("Go\r"); w.until("Shall it stand"); w.until("2  Leave it"); w.until("3  Type your own")
-  w.type("\t"); w.until("↵ +answers"); w.until("pagedown reads on")
+  w.type("\t"); w.until("↵ +answer"); w.until("pagedown read on")
   w.type("\x1b[6~"); w.until("1 to .* of 68 lines"); w.until("↵ +to the answers")
   w.type("\x1b[6~" * 40); w.until("to 68 of 68 lines"); w.type("\r"); w.until("2  Leave it"); w.rest(0.3)
   assert "got Take it" not in w.text(), w.text()
   w.type("\x1b[6~"); w.until("1 to .* of 68 lines"); w.type("2"); w.until("› 2  Leave it"); w.type("\x1b[6~"); w.until("1 to .* of 14. lines"); w.type("\x1b[6~" * 150); w.until("REASONS 40"); w.type("\r"); w.until("› 2  Leave it"); w.type("\r"); w.until("got Leave it")
+
+def asks_back(w):
+  """He answers a question with one of his own. It is no choice, and the question comes back with his words and the answer to them."""
+  import re
+  w.resize(100, 40); w.until("to main +script"); w.type("Go\r"); w.until("┃ Which store")
+  w.type("\t"); w.until("↵ answer"); w.type("Why this one?\r"); w.until("asked main back")
+  w.until("▎ Why this one"); w.until("┃ It needs no server"); assert not re.search(r"got (Why|SQ)", w.text()), w.text()
+  w.type("\t"); w.until("↵ answer"); w.type("1\r"); w.until("got SQLite")
+
+def puts_off(w):
+  """A question that he puts off leaves the card and stays in one row, over a restart too, and a press there brings it back with the keys."""
+  w.resize(100, 50); w.until("to main +script"); w.type("Go\r"); w.until("┃ 1 Which store"); w.type("\t"); w.until("⌃L later")
+  w.type("\x0c"); w.until("put off  Which store"); w.until(r"2  \[ \] door"); assert "Postgres  many" not in w.text(), w.text()
+  w.type("\x1b"); w.until("/ commands"); w.rest(1.5); w.kill(); w.daemon(); w.open()
+  w.until("put off  Which store"); w.until("tab or a press answers it"); x, y = w.find("put off  Which"); w.press(x + 10, y)
+  w.until("Postgres  many"); w.until("↵ answer")
+  w.type("2\r"); w.until(r"2  \[ \] door"); w.type("\r"); w.until(r"got \['Postgres', \['log'\]\]")
+
+def numbers(w):
+  """One message with the numbers of two questions answers both, and says so before it goes. With a blank in front, and with other words, it stays a message."""
+  w.resize(120, 50); w.until("to main +script"); w.type("Go\r"); w.until("┃ 1 Which store"); w.until("2 Which parts")
+  w.type("1 file is red, 2 more are not"); w.rest(0.4); assert "↵ answer" not in w.text(), w.text()
+  w.type("\x15 1 postgres, 2 log and door"); w.rest(0.4); assert "↵ answer" not in w.text(), w.text()
+  w.type("\x151 postgres, 2 log and door"); w.until("↵ answer +1 Postgres +2 log, door +a blank in front")
+  w.type("\r"); w.until(r"got \['Postgres', \['log', 'door'\]\]")
 
 LONG = """change = "\\n".join(["Shall it stand?", "```diff", " def keep(row):", "-  old(row)", "+  new(row)", *[f"+  step {n}" for n in range(60)], "```", "It is tried.", ""])
 got = await choose(change, {"Take it": "it runs at once", "Leave it": ["it stays", "\\n\\n".join(f"REASONS {n}" for n in range(1, 41))]}, best="Take it")
@@ -207,6 +271,13 @@ say(f"got {got}")"""
 
 WINDOWS = {
   "reads_on": (LONG, reads_on), "reads_low": (LONG, reads_low),
+  "asks_back": ("""if "asked" not in globals():
+  asked = choose("Which store?", {"SQLite": "one file", "Postgres": "a server"}, best="SQLite")
+  say(f"got {await asked}")
+elif not hasattr(asked, "second"):
+  asked.second = asked.again("It needs no server.")
+  say(f"got {await asked.second}")""", asks_back),
+  "puts_off": (TWO, puts_off), "numbers": (TWO, numbers),
   "fields": ("""got = await ask({"ok": bool, "how": typing.Literal["squash", "merge"], "why": str}, "May it land?", to="@people")
 say(f"got {[got[k] for k in ('why', 'how', 'ok')]}")""", fields),
   "plain": ("""one = await ask(bool, "Shall I?", to="@people")
@@ -227,4 +298,6 @@ except NameError:  # the news that nobody answered asks for one more reply, whic
 WINDOW_PLANTS = {
   "typed": ("if a and takes not in dialogs: dialogs.append(takes)", "if a and takes not in dialogs: dialogs.append(takes); takes.on = True"),
   "weighs": ('right=(weight, "dim")', 'right=("", "dim")'),
+  "asks_back": ("which.at, takes.on = rest[0] if rest else \"\", bool(rest)", "raise ValueError"), "numbers": ("if not (got := numbered(draft.text)): return False", "return False"),
+  "puts_off": ('late.append(text(("put off  "', 'late.append(text(("put away  "'),
   "reads_on": ("if sum(rows) <= high: return", "if 1: return"), "reads_low": ("if small := low(", "if small := 0 and low(")}

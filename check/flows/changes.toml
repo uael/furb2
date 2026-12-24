@@ -20,7 +20,7 @@ steps = [
   "until=Shall this change",
   "until=log.flush",
   "keys=<tab>",
-  "until=↵ answers",
+  "until=↵ answer",
   "keys=<enter>",
   "until=The answer is Take it",
 ]
