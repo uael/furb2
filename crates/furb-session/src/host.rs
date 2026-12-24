@@ -678,10 +678,11 @@ impl Host {
       Err(Refused { key, why }) => return self.put(client, &refused(&key, &why)),
     };
     let who = by.as_deref().unwrap_or(who);
+    let own;
     let mut to = match to {
       Some(to) if matches!(what, What::Begin(_)) => to,
       Some(to) => find(&self.agents, &to).map(|session| session.id.to_string()).map_or(to, Cow::Owned),
-      None if matches!(what, What::Event(..) | What::Said(_)) => self.unnamed(who, &key)?.to_string().into(),
+      None if matches!(what, What::Event(..) | What::Said(_)) => { own = self.unnamed(who, &key)?; Cow::Borrowed(&*own) }
       None => MAIN.into(),
     };
     let (said, command, settles) = match what {
@@ -734,10 +735,9 @@ impl Host {
     // A word of an agent waits in the queue of the other one instead.
     if let Some(why) = self.full.clone().filter(|_| client != CALL) { return self.put(client, &refused(&key, &why)); }
     // The key names who speaks too, so nobody takes the key of another or one of furb.
-    let named = format!("{who} {key}");
+    let named = [who, " ", &key].concat();
     // A line that comes again says nothing new, so a session that was put away after it stays there.
-    let new = self.agents.get(to).is_some_and(|session| matches!(session.log.place(&named, |_, _| ()), Ok(None)));
-    if person && new && let Err(why) = fs::remove_file(&self.archived) && why.kind() != io::ErrorKind::NotFound {
+    if person && self.archived.exists() && self.agents.get(to).is_some_and(|session| matches!(session.log.place(&named, |_, _| ()), Ok(None))) && let Err(why) = fs::remove_file(&self.archived) && why.kind() != io::ErrorKind::NotFound {
       disk::note(&format!("{} stays: {why}", self.archived.display()));
     }
     let event = Event { key: Some(named), said, settles, client: Some((client, key.into_owned())), ..Event::default() };
@@ -794,7 +794,7 @@ impl Host {
   /// The agent that hears what `who` says to nobody by name. Who has this key already hears it again, so a line that comes twice is never in two
   /// logs, whatever he chose between.
   fn unnamed(&mut self, who: &str, key: &str) -> Result<Rc<str>> {
-    let key = format!("{who} {key}");
+    let key = [who, " ", key].concat();
     if let Some((_, agent)) = self.went.iter().find(|(went, agent)| *went == key && self.agents.contains_key(&**agent)) {
       return Ok(Rc::clone(agent));
     }
@@ -808,7 +808,7 @@ impl Host {
       }
     }
     let chosen = chose.first().and_then(|agent| self.agents.get(agent)).filter(|session| !session.ended());
-    let agent = chosen.map_or_else(|| MAIN.into(), |session| Rc::clone(&session.id));
+    let agent = chosen.or_else(|| self.agents.get(MAIN)).map_or_else(|| MAIN.into(), |session| Rc::clone(&session.id));
     self.went.truncate(WENT - 1);
     self.went.push_front((key, Rc::clone(&agent)));
     Ok(agent)

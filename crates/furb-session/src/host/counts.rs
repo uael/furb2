@@ -91,6 +91,9 @@ fn measured(name: &str, (rounds, mark, entries, bound): (usize, &'static [u8], u
       room.client.write_all(line.as_bytes()).unwrap();
       room.until(entries).await;
     }
+    // What the start began ends first, and no look at the files comes between: how many of these fall into the rounds is the load of the machine.
+    room.turn(|room| room.host.agents.values().all(|session| session.open.len() < entries)).await;
+    room.host.looked = f64::INFINITY;
     let (before, first) = (count::begin(true), room.entries);
     for line in &lines[rounds..] {
       room.client.write_all(line.as_bytes()).unwrap();

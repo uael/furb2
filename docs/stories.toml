@@ -581,6 +581,7 @@ lines = [
   { says = "In a folder of 100,000 files each key shows in the next frame while a list is open.", at = "crates/furb-window/widgets" },
   { says = "A key in a draft of 5,000 words shows in the next frame.", at = "crates/furb-window/widgets" },
   { says = "After hours of work what furb draws makes his terminal hold no more memory than after the first minutes.", run = "window:lets_go", at = "crates/furb-window" },
+  { says = "What he says goes to his agent at once: no command runs before it, and the session does little for each message, under a bound that a check holds.", run = "kit:wishes + counts", at = "crates/furb-session" },
   { says = "A session of usual size answers within a second after he opens it.", run = "breaks:usual", at = "crates/furb-session" },
   { says = "An open session of usual size runs the new build within seconds of a landing.", run = "builds:soon", at = "crates/furb-session" },
 ]

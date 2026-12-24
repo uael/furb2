@@ -80,3 +80,4 @@ three calls of a message, and nearly each one of a key, are in the crates of oth
 - `cargo xtask check counts` holds each path to its bound, and `cargo xtask check counts:key` tells also the lines that take the most for a key. It is
   a check of its own (85), since a kit or the engine moves a count as well, and the tests of the crates run only when Rust changed (60).
 - A round of a message waits for the answer to its own line. To wait for any entry made the count 21 or 24 by chance.
+- The count begins once the start has ended, with no look at the files in it: each takes 25 calls. A red one runs again with no build, by the program in `target/debug/build/furb-session/*/out` with `FURB_TRACE=1`.
