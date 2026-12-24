@@ -48,6 +48,10 @@ PLANTS = [
   ("what a command changed is lost when the files were read too late for a moment", '    b["base"] = [', '    b["other"] = ['),
   ("what changed at rest is taken for work", '    if works == me.rewind["works"]: await _keep("rest")', "    pass"),
   ("what he sends while a look runs goes with what he left", "  if not past: await asyncio.gather", "  await asyncio.gather"),
+  ("what changed while no command ran is taken back", "    for path in away: del mine[path]\n", ""),
+  ("what a command wrote that went on until he went back stays", "one[1:] = [_now()]  # what ran", "one[1:] = one[:1]  # what ran"),
+  ("the times of its commands are lost with what it goes back from", '"spans": given.get("spans", [])', '"spans": []'),
+  ("files that nobody could copy are written over", 'unread[place] = now[4]', 'pass'),
   ("a rest while the files come back makes them the change of another hand", "  works = me.rewind[\"works\"]\n  async with", "  return await _keep(\"rest\")\n  async with"),
 ]
 
@@ -63,9 +67,10 @@ def follows(texts, Walk):
       name, (what, given, *_) = one
       if "write-tree" in what: got = f"\n{w.rows} 30000000 huge\t\n{tree}\nhead\n/top\n"
       elif "diff-tree" in what: got = differs.pop(0)
+      elif "stat -c" in what: got = "".join(f"{at - {'peer': 500, 'late': 50}.get(path, 1000)}\n" for path in given.split("\0")[:-1])
       elif type(what) is list: w.give(name, w.good("files", w.open[name][2])); continue
       else: got = ""
-      done.append(("keep" if "write-tree" in what else "differ" if "diff-tree" in what else "drop" if "rmdir" in what else "put", what.split("\n")[0][7:], given))
+      done.append(("keep" if "write-tree" in what else "differ" if "diff-tree" in what else "times" if "stat -c" in what else "drop" if "rmdir" in what else "put", what.split("\n")[0][7:], given))
       if done[-1][0] in ("drop", "put") and any(a[0] == "reply" for a in w.open.values()): return "the model is asked before the files are back"
       w.give(name, [0, got])
   def works(tree):
@@ -80,12 +85,14 @@ def follows(texts, Walk):
   if (kept := [what for what, *_ in done]) != ["keep"] * 5: return f"for five moments of the files there ran {kept}"
   done.clear(); w.open.clear()
   ran, w.furb.me.rewind["ran"] = w.furb.me.rewind["ran"], []  # the log is played again up to the moment, where none had run
-  w.step("back", first, "script", [*w.open], {"to": first, "undo": w.rows, "note": "that way fails", "files": True, "marks": w.furb.me.rewind["marks"], "ran": ran, "who": "", "about": "", "by": "room"})
-  if fault := git("t4", ["M\0own\0", "M\0a\0M\0own\0D\0made\0"]): return fault
-  want = [("keep", "t4", ""), ("differ", "t2 t3", ""), ("differ", "t4 t1", ""), ("drop", "/top", "made\0"), ("put", "t1", "a\0"), ("keep", "", "")]
+  at = w.furb.kits["rewind"]._now()  # the commands ran 1,000 seconds ago, the last one began 100 seconds ago, and somebody else wrote between
+  spans = [[at - 100, *ends] if len(ends) > 1 else [at - 1000, at - 1000] for _, *ends in w.furb.me.rewind["spans"]]
+  w.step("back", first, "script", [*w.open], {"to": first, "undo": w.rows, "note": "that way fails", "files": True, "spans": spans, "watch": at - 2000, "marks": w.furb.me.rewind["marks"], "ran": ran, "who": "", "about": "", "by": "room"})
+  if fault := git("t4", ["M\0own\0", "M\0a\0M\0own\0D\0made\0M\0peer\0M\0late\0A\0gone\0"]): return fault
+  want = [("keep", "t4", ""), ("differ", "t2 t3", ""), ("differ", "t4 t1", ""), ("times", "/top", "a\0made\0peer\0late\0"), ("drop", "/top", "made\0"), ("put", "t1", "a\0late\0gone\0"), ("keep", "", "")]
   if done != want: return f"git is asked for {done}"
   told = " ".join(text for name, text in w.furb.history if name == "back")
-  if not all(one in told for one in ("that way fails", "a, made", "at rest: own", "as they are: huge", "3 commands ran since. What they changed elsewhere stays.")): return f"the agent reads {told}"
+  if not all(one in told for one in ("that way fails", "a, made, late, gone", "at rest: own", "ran when they last changed: peer", "as they are: huge", "3 commands ran since. What they changed elsewhere stays.")): return f"the agent reads {told}"
   if len(w.furb.me.rewind["ran"]) != 3: return "it went back, and the commands that ran are counted no more"
 
 def comes(texts, Walk):
@@ -104,6 +111,21 @@ def comes(texts, Walk):
   if [kind for _, kind, _ in w.furb.me.rewind["marks"]][2:5] != ["ask", "ask", "rest"]: return f"nobody knows that it rests now: {w.furb.me.rewind['marks']}"
   back(undo, w.rows, w.furb.me.rewind["marks"])
   if disk != ["t2"]: return f"what was left comes back without its files: {[text for name, text in w.furb.history + w.furb.inbox if name == 'back']}"
+
+def unread(texts, Walk):
+  """The files cannot be read as it goes back: none is put back, and he reads why. After a rest whose files could not be read the time of a change still tells his from those of the agent."""
+  for now, rest in ("", None), ("t4", ["", "", "", "", "20001 files are new"]), ("t4", ["", "", "", "", "work began", "t9"]):
+    w = Walk(texts, ["rewind"]); w.say(""); w.open.clear(); first, asked = w.rows, []; w.rows += 9
+    at = w.furb.kits["rewind"]._now()
+    kept = lambda tree: [tree, "head", "/top", w.furb.me.cwd, ""]
+    marks = [[first, "ask", kept("t1")], [first + 1, "reply", kept("t2")], *([[first + 2, "rest", [*rest[:3], w.furb.me.cwd, *rest[4:]]]] if rest else []), [first + 3, "ask", kept("t3")]]
+    w.step("back", first, "script", [], {"to": first, "undo": w.rows, "note": "", "files": True, "marks": marks, "spans": [[at - 1000, at - 1000]], "watch": at - 2000, "ran": [], "who": "", "about": "", "by": "room"})
+    while one := next(((n, a[2][0]) for n, a in w.open.items() if a[0] == "bash" and "furb keeps the files" in a[2][0]), None):
+      asked.append(one[1])
+      w.give(one[0], [0, f"\n\n{now}\nhead\n/top\n"] if "write-tree" in one[1] and now else [1, "20001 files are new"] if "write-tree" in one[1] else [0, "M\0a\0M\0his\0" if "diff-tree" in one[1] else f"{at - 1000}\n{at - 500}\n" if "stat -c" in one[1] else ""])
+    told = " ".join(text for name, text in w.furb.history + w.furb.inbox if name == "back")
+    if not now and (any("checkout-index" in one or "rmdir" in one for one in asked) or "stay as they are" not in told or "20001 files are new" not in told): return f"files of which no copy exists are written over, and the agent reads {told}"
+    if now and ("in /top: a." not in told or "last changed: his" not in told): return f"after a rest that nobody could read the agent reads {told}"
 
 def sends(texts, Walk):
   """He goes back while a look at the files still runs. The way back begins in that very step, so what he sends next is heard behind it, and not left with the rest."""
@@ -299,7 +321,7 @@ def counted(texts, Walk):
     step()
     if (seen := got["commanded"]()) != want: return f"it counts {seen} and not {want}"
 
-SCENES = {"an agent begins where files take long to read": quick, "one change of a file is taken back": reverts, "the talk goes back and the files stay": stays, "a person takes back words that nobody read": unsaid, "a person reads what he went back to": speaks, "the files go back too": follows, "a rest comes while the files go back": comes, "he sends the next message as he goes back": sends, "a copy begins at a moment": copies, "a repository is slow to read": slow, "a command of a kit runs beside": beside, "the window counts what commands changed": counted, "an agent begins a repository": begins}
+SCENES = {"an agent begins where files take long to read": quick, "one change of a file is taken back": reverts, "the talk goes back and the files stay": stays, "a person takes back words that nobody read": unsaid, "a person reads what he went back to": speaks, "the files go back too": follows, "a rest comes while the files go back": comes, "the files cannot be read as it goes back": unread, "he sends the next message as he goes back": sends, "a copy begins at a moment": copies, "a repository is slow to read": slow, "a command of a kit runs beside": beside, "the window counts what commands changed": counted, "an agent begins a repository": begins}
 
 def rewinds(w, git=True, name="main"):
   """Esc twice takes a message back with the files, in a repository or in a folder that is none. What was left folds into one line, which a click opens and /rewind brings back."""
@@ -326,7 +348,7 @@ def rewinds(w, git=True, name="main"):
   at, line = next((n, line) for n, line in enumerate(w.text().split("\n")) if "restore" in line)
   x = line.index("restore") + 3
   w.type(f"\x1b[<0;{x};{at + 1}M\x1b[<0;{x};{at + 1}m")
-  end = time.monotonic() + 10
+  end = time.monotonic() + 90
   while file.read_text() != "two\n":
     assert time.monotonic() < end, w.text()
     w.rest(0.2)

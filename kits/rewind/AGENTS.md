@@ -8,6 +8,8 @@ A person or an agent goes back to a message, with the files as they were or not,
 - An agent whose past does not come out again takes `/back <row>` from a person, and the text of its halt names that row (90).
 - The event is in the core, since it cuts what is played. The files, the verb and the window are here. The kit is not named back (40), the word of the event.
 - A person reads where he is in his own words, `Rewound to before “…”`, and a click there undoes it (86). Each way that he left is one line with its first words, inside the line of the way that holds it, so the talk opens as a tree (88). One flat list of all that was left (30) had no press for the ways inside. Rows and calls are for the agent.
+- Where the files of now cannot be read, none is put back, and he reads why (92): what stands there has no copy, so the way back would lose it. An older tree taken for that of now (0) writes over what he wrote since.
+- Between his message and the start of its reply nothing runs, no request is open and nothing says `queued`, for some tenths of a second: `begins()` in `window.py` knows it by the time of his words.
 - What a command did outside of the kept files stays, so he reads how many ran since, before he chooses and after (86). To count only those that change something (45) needs a guess about each program.
 - The entry `back` names in what still stands the call that asked for it, since that one ends only there.
 
@@ -17,7 +19,7 @@ The files, by git, in a store beside that of the project (83). A commit or a sta
 - A repository inside is counted, and neither walked nor kept (90).
 - A folder that no git tracks has a store in the folder of the session, and nothing of furb in itself (88), up to 2,000 files and 50 MB, never a home, without `node_modules` and its like. `git init` there (5) changes what is his.
 - On a Mac without the tools of its maker `/usr/bin/git` opens a dialog, so the script asks `xcode-select -p` first.
-- Only what changed while the agent worked is taken back. What changed while it rested is of another hand.
+- Only what changed while a command or a write of the agent ran is taken back (88), by the time of its last change. What he or another agent wrote while it thought or rested stays, and is named. What another hand writes while a command runs cannot be told apart and goes back too, so the undo brings it. To take back all that changed while it worked (20) loses an hour of his own writing. A file that is gone has no time, and comes back.
 - A model of a check answers before git has read the files: its script first awaits the calls whose `kit` is `rewind`.
 - What a command changed is told by `show("commanded")`: the look before a reply and at rest compares with the last tree that was read, also one that came too late to be a moment (90). Over 200 files are a checkout or a build, so none is named. Where several agents work, each names what changed during its commands, also by the hand of another.
 - What took long is tried again only after 20 times that time. Where too much stands, as over 20,000 new files, the agent reads why nothing was kept.

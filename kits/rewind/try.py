@@ -31,6 +31,9 @@ PLANTS = [
   ("a repository inside is kept as a commit", "sed 's/^/:(exclude,top,literal)/'", "sed 's/^/:(exclude,top,literal)no/'"),
   ("a tree that changed since the last look counts as the same", 'if [ -n "$found" ]; then', 'if [ -z "$last" ]; then'),
   ("what furb writes beside a file for a moment is told as a change", "printf '%s\\\\n' . ''' + _OURS + ''';", "printf '.\\\\n';"),
+  ("a file that is gone shifts the times of the others", "|| echo 0; done", "|| true; done"),
+  ("a git that ended early is told as no change", "ended() {", "ended() { return 0; } # {"),
+  ("a file that nobody can read fails the look", "|| [ $? -lt 128 ] || ended\nbig=", "|| ended\nbig="),
   ("a large file that furb writes for a moment is named", "--exclude-standard -- . ''' + _OURS + ''' >", "--exclude-standard >"),
 ]
 
@@ -39,7 +42,7 @@ class Place:
     self.base, self.work, self.home = base, base / "w", None
     names = {}
     for one in ast.parse(text).body:
-      if isinstance(one, ast.Assign) and one.targets[0].id in ("_MARK", "_TOP", "_FITS", "_STORE", "_OURS", "_ALL", "_KEEP", "_DIFF", "_DROP", "_PUT"): exec(ast.unparse(one), names)
+      if isinstance(one, ast.Assign) and one.targets[0].id in ("_MARK", "_TOP", "_FITS", "_STORE", "_OURS", "_ALL", "_KEEP", "_DIFF", "_TIMES", "_DROP", "_PUT"): exec(ast.unparse(one), names)
     self.scripts = names
     (base / "bin").mkdir(parents=True); (self.work / "deep").mkdir(parents=True); (base / "s/ada/tmp").mkdir(parents=True); (base / "home").mkdir()
     (base / "bin/du").write_text(f'#!/bin/sh\nfor one; do [ -d "$one" ] && echo "$one" >> "{base}/walked"; done\nexec /usr/bin/du "$@"\n'); (base / "bin/du").chmod(0o755)
@@ -82,6 +85,13 @@ def one_change(at):
   now, _ = at.keep()
   assert at.back(now, was) is None and at.files() == files and seen() == git and not big, at.files()
   assert at.back(was, now) is None and at.files()["a"] == "two\n" and "new é" not in at.files(), at.files()
+
+def times(at):
+  """When each file last changed is told in the order in which they were asked for, with 0 for one that is gone."""
+  (at.work / "new é").write_text("mine\n")
+  code, out = at.run("_TIMES", str(at.work), stdin="a\0gone\0new é\0deep/own\0")
+  want = [0 if one == "gone" else int((at.work / one).stat().st_ctime) for one in ("a", "gone", "new é", "deep/own")]
+  assert not code and [*map(int, out.split())] == want, (want, out)
 
 def told(at):
   """What changed since a tree is told with its lines, but nothing of what git ignores or .furb holds, and no more than 201 files of a checkout."""
@@ -165,8 +175,18 @@ def bare(at):
   for n in range(2001): (kept / f"f{n}").touch()
   code, out = at.run("_KEEP"); assert code and "2,000 files" in out, (code, out)
 
+def stuck(at):
+  """A file that git may not read is passed over. When git ends early, as at a filter that is not there, the look fails with the words of git, and an older tree is never told as that of now."""
+  was, _ = at.keep(); (at.work / "a").write_text("two\n"); (at.work / "shut").write_text("x\n"); (at.work / "shut").chmod(0)
+  assert at.keep()[0] != was, "a file that nobody can read hides what changed"
+  (at.work / "shut").unlink(); (at.work / ".git/info/attributes").write_text("deep/own filter=gone\n"); at.git("config", "filter.gone.clean", "gone-is-not-here"); at.git("config", "filter.gone.required", "true")
+  for new in (), ("new",):
+    for name in new: (at.work / name).write_text("new\n")
+    (at.work / "deep/own").write_text(f"changed {len(new)}\n"); code, out = at.run("_KEEP")
+    assert code and "could not read them: fatal" in out and "gone" in out, (code, out)
+
 PLANTS = [one for one in PLANTS if not sys.argv[1:] or any(words in one[0] for words in sys.argv[1:])]  # all of them take over two minutes, so name yours while you repair
-CASES = above, bare, clean, one_change, told, weeks, large, inside
+CASES = above, bare, clean, one_change, times, told, weeks, large, inside, stuck
 
 def fault(case, text):
   with tempfile.TemporaryDirectory(prefix="furb-rewind-") as base:

@@ -90,6 +90,9 @@ async def unsay(row=0):
 import shlex, time as _time
 # marks holds a row, "ask" or "rest", and what was kept there: the tree and the commit, the top of the repository, the folder, and the time and size of each file too large to keep
 vars(me).setdefault("rewind", {"said": [], "marks": [], "dirty": True, "off": {}, "since": 0, "works": 0, "ran": []})
+# spans: when a command or a write of this agent ran, as [begin, end], with 0 and its name while it runs. What changed at no such time is of another hand. watch: since when they are known
+def _now(): return int(_time.time())
+if "watch" not in me.rewind: me.rewind |= {"watch": _now(), "spans": [[0, 0, id] for id, a in calls.items() if a.by and a.what[0] in ("bash", "write")]}
 if "rewind" not in kits: me.rewind["since"] = getattr(asyncio._get_running_loop(), "row", 0)  # no loop runs while an agent is made
 
 _MARK = '''# furb keeps the files as they are now, in a store of its own beside that of git, and changes nothing of git
@@ -140,6 +143,8 @@ trap 'rm -f "$GIT_INDEX_FILE" "$GIT_INDEX_FILE".*' EXIT
 [ -e "$began" ] || { touch "$began"; ls -dr "$all"/furb/2* | tail -n +5 | tr '\\n' '\\0' | xargs -0 rm -rf --; find "$own" -maxdepth 1 -name 'furb.index*' -ctime +1 -delete; }
 # -p, since git reads a file again only when it is no older than the index
 cp -p "$held" "$GIT_INDEX_FILE" 2>/dev/null || true
+# git add passes over a file that it cannot read and ends with 1. Past 127 it ended early, and the tree would be an older one that is told as that of now
+ended() { echo "git could not read them: $(printf '%s\\n' "$said" | grep '^fatal' | tail -n 1)"; exit 1; }
 case "
 $found" in *"
 ? "*)
@@ -150,11 +155,11 @@ many=$(tr -dc '\\0' < "$GIT_INDEX_FILE.new" | wc -c | tr -d ' ')
 # The shell of furb fails with any part of a pipe: grep does when nothing is new, and du when a file goes meanwhile.
 nested=$(tr '\\0' '\\n' < "$GIT_INDEX_FILE.new" | sed -n 's|/$||p')
 { printf '%s\\n' . ''' + _OURS + '''; grep -zv '/$' "$GIT_INDEX_FILE.new" | xargs -0 -r du -k -- 2>/dev/null | awk -F '\\t' '$1 > 20000 { print ":(exclude,top,literal)" $2 }' || true; } > "$GIT_INDEX_FILE.paths"
-{ cat "$GIT_INDEX_FILE.paths"; [ -z "$nested" ] || printf '%s\\n' "$nested" | sed 's/^/:(exclude,top,literal)/'; } | git add -A --ignore-errors --pathspec-from-file=- >/dev/null 2>&1 || true
+said=$({ cat "$GIT_INDEX_FILE.paths"; [ -z "$nested" ] || printf '%s\\n' "$nested" | sed 's/^/:(exclude,top,literal)/'; } | git add -A --ignore-errors --pathspec-from-file=- 2>&1 >/dev/null) || [ $? -lt 128 ] || ended
 big=$(sed -n 's/^:(exclude,top,literal)//p' "$GIT_INDEX_FILE.paths" | tr '\\n' '\\0' | xargs -0 -r sh -c 'stat -c "%Y %s %n" -- "$@" 2>/dev/null || stat -f "%m %z %N" -- "$@"' sh | tr '\\n' '\\t' || true)
 [ -z "$nested" ] || big="0 $(printf '%s\\n' "$nested" | wc -l | tr -d ' ') /	$big"
 ;;
-*) git add -u --ignore-errors -- . ''' + _OURS + ''' >/dev/null 2>&1 || true;;  # nothing is new to it, so no size is asked
+*) said=$(git add -u --ignore-errors -- . ''' + _OURS + ''' 2>&1 >/dev/null) || [ $? -lt 128 ] || ended;;  # nothing is new to it, so no size is asked
 esac
 tree=$(git write-tree)
 kept="$own/furb.index.at-$tree"
@@ -180,6 +185,9 @@ git diff-tree -r -z --no-renames --name-status "$1" "$2"; shift 2; done
 _DROP = _MARK + '''here=$(pwd); cd "$1"
 xargs -0 sh -c 'for path; do rm -f -- "$path"; rmdir -p -- "$(dirname -- "$path")" 2>/dev/null; done; true' sh
 mkdir -p -- "$here"
+'''
+_TIMES = _MARK + '''cd "$1"; if stat -c %Z . >/dev/null 2>&1; then how="-c %Z"; else how="-f %c"; fi
+how=$how xargs -0 sh -c 'said=$(stat $how -- "$@" 2>/dev/null) && printf "%s\\n" "$said" || for path; do stat $how -- "$path" 2>/dev/null || echo 0; done' sh
 '''
 _PUT = _ALL + '''trap 'rm -f "$GIT_INDEX_FILE"' EXIT
 git read-tree "$1"
@@ -221,7 +229,18 @@ async def _keep(kind, place="", row=0, hold=0):
     b["off"].pop(place, None)
     b["base"] = [place, got[-4], kind, row, works_on or works != b["works"]]
     if a.before_reply or works == b["works"]: kept[:] = [*got[-4:-1], place, got[-5]]
-    else: b["dirty"], kept[4:] = True, ["work began before all of them were read"]  # so what was read is of no moment
+    else: b["dirty"], kept[4:] = True, ["work began before all of them were read", got[-4]]  # so what was read is of no moment
+
+def _elsewhere(at):
+  """Whether a file that last changed then was changed by another hand. Two seconds are left for a clock of whole seconds."""
+  b = me.rewind
+  return at >= b["watch"] and not any(begin - 2 <= at and (len(ends) > 1 or at <= ends[0] + 2) for begin, *ends in b["spans"])
+
+@on("done")
+def _ends(id, value=None, *_):
+  """A command that left a part of it running goes on changing files, so its time has no end."""
+  for one in [one for one in me.rewind["spans"] if one[2:] == [id]]:
+    if not (isinstance(value, list) and any("still runs" in f"{told}" for told in value[3:])): one[1:] = [_now()]
 
 def _names(text):
   """The state of each path that differs, from what git diff-tree -z writes."""
@@ -233,15 +252,20 @@ async def _restore(to, undo, put=True):
   b = me.rewind
   if to <= b["since"]: return "The files stay as they are, since furb has no copy of them from then."
   then = [kept for row, _, kept in b["marks"] if row <= to][-1:]
-  if then and not then[0][0]: return f"The files stay as they are, since furb has no copy of them from then: {''.join(then[0][4:]) or 'it went back before all of them were read'}."
+  if then and not then[0][0]: return f"The files stay as they are, since furb has no copy of them from then: {''.join(then[0][4:5]) or 'it went back before all of them were read'}."
   b["off"].clear(); b["dirty"] = True
-  for place in dict.fromkeys([me.cwd, *(kept[3] for *_, kept in b["marks"])]): b["dirty"] = True; await _keep("ask", place, undo, hold=120)
+  unread = {}  # why the files of a place could not be read now: what stands there has no copy, so nothing goes over it
+  for place in dict.fromkeys([me.cwd, *(kept[3] for *_, kept in b["marks"])]):
+    b["dirty"] = True; await _keep("ask", place, undo, hold=120)
+    if not (now := b["marks"][-1][2])[0]: unread[place] = now[4]
   told, marks = [], [m for m in b["marks"] if m[2][0]]
   for top in dict.fromkeys(m[2][2] for m in marks):
     here = [m for m in marks if m[2][2] == top]
     at = max((i for i, m in enumerate(here) if m[0] <= to), default=0)
-    was, now = here[at][2], here[-1][2]
-    pairs = [tree for a, z in zip(here[at:], here[at + 1:]) if a[1] == "rest" and a[2][0] != z[2][0] for tree in (a[2][0], z[2][0])]
+    was, now, places, pairs = here[at][2], here[-1][2], {m[2][3] for m in here}, []
+    if why := next((unread[place] for place in unread if place in places), ""): told.append(f"The files in {top} stay as they are, since furb cannot copy them as they are now, and going back would lose that: {why}."); continue
+    for a, z in zip(here[at:], here[at + 1:]):
+      if a[1] == "rest" and a[2][0] != z[2][0]: pairs += a[2][0], z[2][0]  # where the files of a rest could not be read, the time of each change tells whose it is
     then, here_now = ({*"".join(kept[4:]).split("\t")} - {""} for kept in (was, now))
     apart = [one.split(" ")[1] for one in here_now if one.endswith(" /")]
     if apart and put: told.append(f"Folders in {top} that are repositories of their own, {apart[0]} of them, stay as they are: furb keeps the files of the repository that an agent works in.")
@@ -256,11 +280,16 @@ async def _restore(to, undo, put=True):
     others = _names(await _shell(_DIFF, top, *pairs, before_reply=True)) if pairs else {}
     change = _names(await _shell(_DIFF, top, now[0], was[0], before_reply=True))
     mine = {path: how for path, how in change.items() if path not in others}
+    there = [path for path, how in mine.items() if how != "A"]  # one that is gone has no time
+    times = (await _shell(_TIMES, top, top, stdin="".join(path + "\0" for path in there), before_reply=True)).split() if there else []
+    away = [path for path, at in zip(there, times) if _elsewhere(int(at))]
+    for path in away: del mine[path]
     listed = lambda how: "".join(path + "\0" for path, one in mine.items() if (one == "D") == how)
     if gone := listed(True): await _shell(_DROP, me.cwd, top, stdin=gone, before_reply=True)
     if there := listed(False): await _shell(_PUT, top, was[0], stdin=there, before_reply=True)
     if mine: told.append(f"Files restored in {top}: {_few(mine)}.")
     if left := [path for path in change if path in others]: told.append(f"These stay as they are, since they also changed while you were at rest: {_few(left)}.")
+    if away: told.append(f"These stay as they are, since no command or write of yours ran when they last changed: {_few(away)}.")
     if was[1] != now[1]: told.append(f"Commits stay in git: HEAD was {was[1][:10] or 'none'} then and is {now[1][:10] or 'none'}.")
   if not put: return "\n".join([*told, DONE]) if told else "The files stay as they are, and none changed since then."
   b["dirty"] = True
@@ -280,7 +309,10 @@ DONE = "The files stay so: this work is done, though you know nothing of it. Loo
 _coming = asyncio.Lock()  # held while files come back
 async def _restored(to, undo, put=True):
   try:
-    async with _coming: return await _restore(to, undo, put)
+    async with _coming:
+      me.rewind["spans"].append(own := [_now(), _now()])  # what it puts back is no change of another hand
+      try: return await _restore(to, undo, put)
+      finally: own[1] = _now()
   except Refused as why: return f"Not each file is as it was then: {why}"
 
 async def _go(to, note, files, past, copy):  # talk is a verb of the engine
@@ -292,7 +324,7 @@ async def _go(to, note, files, past, copy):  # talk is a verb of the engine
   if not past: await asyncio.gather(*[a for a in calls.values() if _own(a.what[0], *a.what[1])], return_exceptions=True)
   # With the talk nothing is waited for before the call: what a person sends meanwhile would stand in the way that is left, and nobody would answer it. A look that this cuts was of work that is looked at again
   if not past: return f"{await _restored(row, undo)}\n{_stays(_since(row))}rewind({undo}, talk=False) undoes it."
-  await call("back", row, me.model, {"to": row, "undo": undo, "note": note, "files": files, "marks": me.rewind["marks"], "ran": me.rewind.get("ran", []), "who": asking.get().who, "said": next((said for at, _, said in me.rewind["said"] if at == row), ""), "again": row == me.rewind.get("undo"), "undos": [*me.rewind.get("undos", []), undo], "about": own, "by": asking.get().id})
+  await call("back", row, me.model, {"to": row, "undo": undo, "note": note, "files": files, "marks": me.rewind["marks"], "ran": me.rewind.get("ran", []), "spans": me.rewind["spans"], "watch": me.rewind["watch"], "who": asking.get().who, "said": next((said for at, _, said in me.rewind["said"] if at == row), ""), "again": row == me.rewind.get("undo"), "undos": [*me.rewind.get("undos", []), undo], "about": own, "by": asking.get().id})
 
 def _stood_at(to, given):
   """Where the agent stands again, in words of a person."""
@@ -304,7 +336,9 @@ async def _came(to, given):
   """Here again: the files follow, and then who asked for it hears."""
   if not given: return
   ran = given.get("ran", [])
-  me.rewind |= {"marks": given["marks"], "ran": ran, "dirty": True, "undo": given["undo"], "undos": given.get("undos", [])}  # undos: each row that brings back a way, also one left long ago
+  me.rewind |= {"marks": given["marks"], "ran": ran, "spans": given.get("spans", []), "watch": given.get("watch", _now()), "dirty": True, "undo": given["undo"], "undos": given.get("undos", [])}  # undos: each row that brings back a way, also one left long ago
+  for one in me.rewind["spans"]:
+    if one[2:] and int(re.sub(r"\D", "", one[2])) >= to: one[1:] = [_now()]  # what ran since then is stopped by now
   hears = lambda told: given["who"] and send("say", given["who"], given["about"], f"{_stood_at(to, given)}. {told}", False)  # how to undo it stands in the window, where he presses it
   told, again = "The files stay as they are.", given.get("again")
   if not given["files"]: hears(told)  # he chose that, and the names are for the agent, which no longer knows its work
@@ -335,6 +369,8 @@ async def _did(kind, *words):
     if one := next((a for a in calls.values() if a.by and a.what == (kind, words)), None):  # what a kit runs for itself is no work of the agent
       if kind == "write" and one.kit not in kits: _wrote(one.id, *words)
       me.rewind["works"] += 1
+      me.rewind["spans"].append([_now(), 0, one.id])
+      if len(me.rewind["spans"]) > 3000: del me.rewind["spans"][:1000]; me.rewind["watch"] = me.rewind["spans"][0][0]
       if kind == "bash": me.rewind.setdefault("ran", []).append(loop().row)
   if kind == "reply" or kind == "first_programs" and words[0] not in (*_START, "answer()"): await _keep("reply")  # those with which furb begins an agent only look
 
