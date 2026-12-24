@@ -9,19 +9,26 @@ PLANTS = [
   ("a yes for one is a yes for ever", "if got == always:", "if got in (run, always):"),
   ("a yes for all of a kind is forgotten", "me.guard.append(", "str("),
   ("the end of a command that waited is told to nobody", "None if b.exception() else b.result()", "None if b.exception() else [0, '']"),
-  ("one who changes no file writes one", '["write", "config", "talk"] * reads', '["config", "talk"] * reads'),
-  ("one who changes no file sets a setting", '["write", "config", "talk"] * reads', '["write", "talk"] * reads'),
-  ("one who changes no file begins one who does", '["write", "config", "talk"] * reads', '["write", "config"] * reads'),
+  ("one who changes no file writes one", '*["write", "talk"] * reads', '*["talk"] * reads'),
+  ("one who changes no file sets a setting", '  elif a.what[0] == "config" and', '  elif False and'),
+  ("one who changes no file begins one who does", '*["write", "talk"] * reads', '*["write"] * reads'),
   ("a command of one who changes no file has no wall", ' and not settings["writes"] and not reads', ' and not settings["writes"]'),
   ("one who changes no file writes in a folder that lies in a temporary one", '(deny file-write* (subpath \\\\"$(pwd -P)\\\\") (subpath \\\\"$git\\\\")) ', ""),
   ("one who changes no file lets himself out", "if not on and p and not p.who:", "if False:"),
   ("one who changes no file waits for a person", '"ask" and not reads', '"ask"'),
   ("a person is asked for a command that is stopped", "    b.cancel(msg)\n", ""),
-  ("a person waits for his own command", "or a.by.who ", ""),
+  ("a person waits for his own command", '(a.by.who or "")[:1] == "@" or ', ""),
   ("what he said stands on no list, since that is a file", '  if a.what[0] == "write" and a.kit in kits and', '  if False and'),
   ("one who changes no file writes on the list by himself", "a.kit in kits and re.match", "re.match"),
   ("one who changes no file makes a kit", "(?!(.*/)?kits/)", ""),
   ("a folder is named where no command can run", '  if re.fullmatch(r"sandbox-exec', '  if False and re.fullmatch(r"sandbox-exec'),
+  ("a look opens what he keeps", '*["read", "files", "write"] * bool(keeps)', '*["write"] * bool(keeps)'),
+  ("a write changes what he keeps", '*["read", "files", "write"] * bool(keeps)', '*["read", "files"] * bool(keeps)'),
+  ("a pattern finds what he keeps", " if one[0] not in kept]", "]"),
+  ("a command opens what he keeps", "and not reads and not keeps: return", "and not reads: return"),
+  ("an agent takes back what he keeps", 'and "guard" in re.findall(', 'and "no" in re.findall('),
+  ("what nobody can judge is opened", "    if why: finish(a, None, f", "    if why: _instead(a, *a.what[1]) or (f"),
+  ("a command that an agent gives passes as one of a person", '(a.by.who or "")[:1] == "@"', "a.by.who"),
   ("a folder is named for a command that begins a sandbox", '  if "sandbox_apply" in said', '  if False'),
 ]
 
@@ -30,7 +37,7 @@ def laws(walk):
   walk.law(not held, "guard", "these run and nobody said yes:", held)
 
 def _begun(texts, Walk, code, **given):
-  w = Walk(texts, ["guard"]); w.step("kit", "guard", texts["guard"], {"rules": _RULES, "others": "run", "writes": [], **given}); w.step("ask", "ask9", "int", "work", [])
+  w = Walk(texts, ["guard"]); w.step("kit", "guard", texts["guard"], {"rules": _RULES, "others": "run", "writes": [], "keeps": [], "folder": "/kits/guard", **given}); w.step("ask", "ask9", "int", "work", [])
   w.give(_open(w, "reply")[0], [code, 100])
   return w
 def _open(w, kind): return [n for n, a in w.open.items() if a[0] == kind]
@@ -78,6 +85,8 @@ def stops(texts, Walk):
   if _open(w, "ask") or _open(w, "bash"): return f"the time of a program is over, and open is {w.open}"
   w = _begun(texts, Walk, "await bash('x')"); w.command("/bash git push")
   if "git push" not in _runs(w): return f"a person asked for it, and open is {w.open}"
+  w = _begun(texts, Walk, "await bash('x')"); w.step("command", "helper", "/bash git push")
+  if "git push" in _runs(w): return "another agent commands what a rule holds"
   w = _begun(texts, Walk, "await bash('git push')"); w.on.discard("guard"); w.step("kit", "guard", None)
   if _open(w, "ask") or "turned off" not in _reads(w): return f"the guard is off, and open is {w.open}"
 
@@ -102,7 +111,7 @@ def reads(texts, Walk):
     w.say(""); w.give(_open(w, "reply")[0], [code, 100]); return _reads(w)
   if "changes no file" in runs("got = await read('a.py')") or not _open(w, "read"): return "it cannot read"
   w.give(_open(w, "read")[0], "x")
-  for code, no in ("await write('a.py', 'x')", "a.py is not written"), ("await config('kits.guard.on', False)", "kits.guard.on is not set"), ("await talk('main', command='/run 1')", "main is commanded nothing"), ("await ask(str, 'x', 'main', first_programs=['1'])", ""), ("read_only(False)", "you were made to change no file"), ("await bash('git push')", "a rule of the guard refuses"):
+  for code, no in ("await write('a.py', 'x')", "a.py is not written"), ("await config('kits.x.y', False)", "kits.x.y is not set"), ("await talk('main', command='/run 1')", "main is commanded nothing"), ("await ask(str, 'x', 'main', first_programs=['1'])", ""), ("read_only(False)", "you were made to change no file"), ("await bash('git push')", "a rule of the guard refuses"):
     said = runs(code)
     if no not in said: return f"{code} is told as {said[-500:]}"
     if left := [a for a in w.open.values() if a[0] in ("write", "config", "bash") or a[0] == "talk" and "command" in a[2][1]]: return f"{code} leaves {left}"
@@ -144,6 +153,39 @@ def keeps(texts, Walk):
   if ".furb/wishes/list.toml is not written" not in runs("await write('.furb/wishes/list.toml', 'x')") or w.disk[".furb/wishes/list.toml"] != was: return "the agent wrote on the list by itself"
   if not {".furb/notes/a", "$FURB_HOME/notes/b"} <= {*w.disk}: return f"a note of a kit is refused: {[*w.disk]}"
 
+def secret(texts, Walk):
+  """What a person keeps from agents no look gives, no write changes and no command opens, by whatever name it is reached. All else goes on, and he himself reads it."""
+  import os, pathlib, subprocess, sys, tempfile
+  folder, mac = str(pathlib.Path(secret.__code__.co_filename).resolve().parent), sys.platform == "darwin"
+  with tempfile.TemporaryDirectory() as room:
+    os.makedirs(f"{room}/work/keys"); os.symlink(".env", f"{room}/work/link")
+    for name in ".env", "keys/a", "b": pathlib.Path(room, "work", name).write_text(f"it says {name}\n")
+    def shell(w):
+      name = _open(w, "bash")[0]; line, said, *_ = w.open[name][2]
+      got = subprocess.run(["bash", "-o", "pipefail", "-c", line], input=said, cwd=f"{room}/work", capture_output=True, text=True); w.give(name, [got.returncode, got.stdout + got.stderr])
+    def begun(code): return _begun(texts, Walk, code, keeps=[".env", f"{room}/work/ke*"], folder=folder)
+    for path, held in (".env", 1), ("link", 1), (".ENV", mac), ("keys/a", 1), ("keys", 1), (f"{room}/work/.env", 1), ("keys/new", 1), ("b", 0), ("keys/../b", 0), (".", 0), (".envy", 0):
+      for kind, code in ("read", f"await read({path!r})"), ("write", f"await call('write', {path!r}, 'x', '.', None)"):
+        w = begun(code)
+        if _open(w, kind): return f"{code} is sent before anybody asked whether he keeps it"
+        shell(w)
+        if bool(_open(w, kind)) == bool(held) or ("is kept from agents" in _reads(w)) != bool(held): return f"{code} should be {'held' if held else 'free'}, open is {w.open}, and the agent reads {_reads(w)[-300:]}"
+    w = begun("print('GOT', await files(['*', '.*']))"); w.give(_open(w, "files")[0], [["b", "bee"], [".env", "sesame"]]); shell(w)
+    if "bee" not in _reads(w) or "sesame" in _reads(w) or "left out: .env" not in _reads(w): return f"a pattern gives {_reads(w)[-500:]}"
+    w = begun("await read('b')"); w.give(_open(w, "bash")[0], [1, "no python"])
+    if _open(w, "read") or "nobody can tell" not in _reads(w): return f"when nobody can tell, open is {w.open}"
+    w = begun("await config('kits.guard.keeps', [])")
+    if _open(w, "config") or "by a person alone" not in _reads(w): return f"an agent sets its own guard: {w.open}"
+    w = begun("await bash('x')"); w.command("/read .env")
+    if not _open(w, "read"): return "he cannot read his own file"
+    if not os.path.exists("/usr/bin/sandbox-exec"): return
+    for more in {}, {"writes": ["/x"]}:
+      w = _begun(texts, Walk, "await bash('cat .env link keys/a; ls keys; echo x > .env; cat b; cat', 'the input')", keeps=[".env", f"{room}/work/ke*"], folder=folder, **more); name = _open(w, "bash")[0]; shell(w)
+      said = _reads(w)
+      if "it says b" not in said or "the input" not in said or "it says ." in said or "it says k" in said or pathlib.Path(room, "work/.env").read_text() != "it says .env\n": return f"with {more} a command gives {said[-700:]}"
+    w = begun("await bash('cat .env')"); shell(w)
+    if "a person keeps these from agents" not in _reads(w): return f"why it failed is told as {_reads(w)[-400:]}"
+
 def inside(texts, Walk):
   """Where furb runs in a sandbox of somebody else no command can be held, so none runs: the agent reads that, and is sent to no other folder."""
   no = "sandbox-exec: sandbox_apply: Operation not permitted\n"
@@ -153,7 +195,7 @@ def inside(texts, Walk):
       hints = [one for one in ("no command can run here", "what starts one itself cannot run here", "name a folder there") if one in _reads(w)]
       if hints != [want] * bool(want): return f"after {wrote!r} the agent reads {hints} and should read {want!r}: {_reads(w)[-500:]}"
 
-SCENES = {"what is kept for a person": keeps, "furb inside a sandbox": inside, "one who changes no file": reads, "a command waits for a yes": asks, "a command is refused": refuses, "a yes for all of a kind": always, "a command that waits is stopped": stops, "a wall around the folders": walls}
+SCENES = {"what a person keeps from agents": secret, "what is kept for a person": keeps, "furb inside a sandbox": inside, "one who changes no file": reads, "a command waits for a yes": asks, "a command is refused": refuses, "a yes for all of a kind": always, "a command that waits is stopped": stops, "a wall around the folders": walls}
 
 def says_yes(w):
   """The command stands in the card, a key lets it run, and its program goes on."""

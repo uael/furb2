@@ -171,7 +171,7 @@ held = [
   { law = "The list of names after a compaction is short, however much was bound.", case = "kits/compact/check.py a list of names has no end" },
   { law = "What an agent let go of can still be read, as its past stood at a row.", case = "xtask/check/breaks.py earlier", at = "crates/furb-session", line = "self.log.sent(upto.map(|row| row.saturating_add(1)))?", instead = "self.log.sent(None)?" },
   { law = "What was printed leaves with the past.", case = "xtask/check/orders.py what was printed stays for ever" },
-  { law = "A session whose agents all go on at once opens with 500 MB at most.", case = "xtask/check/open.py 60 work", at = "crates/furb-session", line = "const OPEN: usize = 10;", instead = "const OPEN: usize = 1000;" },
+  { law = "A session whose agents all go on at once opens with 500 MB at most.", case = "xtask/check/open.py crowd", at = "crates/furb-session", line = "const OPEN: usize = 10;", instead = "const OPEN: usize = 1000;" },
 ]
 gap = [
   { law = "A job leaves the disk once its end stands in the log.", see = "12 replies leave 12 folders, each with all turns again", where = "crates/furb-machine" },
@@ -201,7 +201,7 @@ cause = "One slow or broken thing holds all others, since they share a loop, a l
 once = "A window that stands while the daemon opens, a key that waits 900 ms beside large outputs, one agent at a limit that stops the others."
 held = [
   { law = "A job that cannot be stopped keeps no other one running, and is named.", case = "xtask/check/breaks.py stubborn", at = "crates/furb-machine", line = 'Err(why) => got = got.and(Err(at(&folder, &why))),', instead = 'Err(why) => return Err(at(&folder, &why)),' },
-  { law = "While no step may begin, an agent that is late does not keep the loop from what it waits for.", case = "xtask/check/breaks.py newer", at = "crates/furb-session", line = 'filter(|_| !holds).filter_map(Session::clock)', instead = 'filter(|_| !holds || true).filter_map(Session::clock)' },
+  { law = "While no step may begin, an agent that is late does not keep the loop from what it waits for.", case = "xtask/check/breaks.py newer", at = "crates/furb-session", line = 'filter(|session| !holds && (', instead = 'filter(|session| (!holds || true) && (' },
   { law = "Reads that hang take no place from the rest.", case = "xtask/check/breaks.py waiting", at = "crates/furb-machine", line = 'Ok(found) if !found.is_file()', instead = 'Ok(found) if !found.is_file() && false' },
   { law = "A step that always fails is undone alone, and its agent goes on.", case = "xtask/check/breaks.py undone" },
   { law = "An agent that computes yields to the others inside its step.", at = "crates/furb-agent", line = "fuel_async_yield_interval(Some(SLICE))" },
@@ -272,10 +272,10 @@ held = [
   { law = "Who acts next is one state of an ask, made from what is open.", case = "xtask/check/orders.py two replies at once" },
   { law = "Progress is something that the ask never had, not a count of replies.", case = "xtask/check/orders.py what is printed again counts as progress" },
   { law = "The trial of a newer build has time for each agent of the session, and people read how far it came and that nothing is lost.", case = "xtask/check/builds.py late", at = "crates/furb-session", line = "MOST * f64::from(each)", instead = "MOST * f64::from(each.min(1))" },
+  { law = "A provider states the kind of a fault and the time of its end.", case = "kits/claude/try.py another model" },
 ]
 gap = [
   { law = "Who hears an end is its owner, stated, not guessed from five flags.", see = "heard, loud, ended, news and called in crates/furb-agent/text/engine.py", where = "crates/furb-agent/text/engine.py" },
-  { law = "A provider states the kind of a fault and the time of its end.", see = "`limit: ... [time]` is written as prose and read back by patterns", where = "kits/claude" },
 ]
 
 [[mistake]]
@@ -286,10 +286,10 @@ held = [
   { law = "A line with a key and no known event is refused by name.", case = "xtask/check/breaks.py misspelled", at = "crates/furb-protocol", line = 'if !reads && !words.is_empty() {', instead = 'if !reads && words.is_empty() {' },
   { law = "A field that a daemon does not know costs a client neither its line nor its link.", case = "xtask/check/breaks.py protocol" },
   { law = "A kernel of any age takes the next one.", at = "crates/furb-agent/interpreter/renew.py", line = 'space["renewed"](old, code)' },
+  { law = "What a kit keeps on the disk is read by a kit of another age, or left out.", case = "kits/claude/try.py limits of another build" },
 ]
 gap = [
   { law = "The window and `furb say` of the build before work with the daemon of now, and the other way round.", see = "no check runs two builds of the client", where = "crates/furb-session" },
-  { law = "What a kit keeps on the disk is read by a kit of another age, or left out.", see = "limits.json in another form fails each reply", where = "kits/claude" },
 ]
 
 [[mistake]]
@@ -310,6 +310,7 @@ held = [
   { law = "The key of a person goes to the address of a cloned folder only once he said yes to that very address.", case = "xtask/check/breaks.py keystays", at = "crates/furb-config", line = 'let lets = self.holds_yes(key, value);', instead = 'let lets = true;' },
   { law = "Before he says yes to a cloned folder he reads each address that can get a key of his, whole.", case = "xtask/check/breaks.py keynames", at = "crates/furb-config", line = 'sends(value, None, &mut to);', instead = '' },
   { law = "The server, the code of a skill and the goal that come with a cloned folder start only once the person said yes to them, and he says it once for all.", case = "xtask/check/breaks.py brought", at = "kits/wishes", line = '    if why := (await _waits([(id, command, r.get("cwd", "."))])).get(id):', instead = '    if why := "":' },
+  { law = "What a person keeps from agents no look, pattern, link or command gives them, and none of them takes that back.", case = "xtask/check/breaks.py kept", at = "kits/guard", line = '*["read", "files", "write"] * bool(keeps)', instead = '*["write"] * bool(keeps)' },
 ]
 gap = [
   { law = "What an agent says through `furb say` stands in its own name.", see = "bash('furb say hello')", where = "crates/furb" },
@@ -346,7 +347,7 @@ held = [
   { law = "An agent that goes back leaves no command of the time that it left.", case = "xtask/check/breaks.py back", at = "crates/furb-machine", line = 'kill_process_group(one.id, signal)', instead = 'Ok((one.id, signal)).map(drop)' },
   { law = "A way back that does not open again stops nothing.", case = "xtask/check/breaks.py backfails", at = "crates/furb-session", line = "if !way.stands {", instead = "if !way.stands && (self.gives_up(&way.event.settles, way.to)? || true) {" },
   { law = "Who goes on after a way back that failed hears the end of each command that was stopped for it.", case = "xtask/check/breaks.py strays", at = "crates/furb-session", line = "if !self.open.contains_key(&call) && let", instead = "if self.open.contains_key(&call) && let" },
-  { law = "The memory of a moment to which an agent goes back is never kept as that of now, so one that stays is who it was.", case = "xtask/check/breaks.py strays", at = "crates/furb-session", line = "if played >= EVERY && self.way.is_none() {", instead = "if played >= EVERY {" },
+  { law = "The memory of a moment to which an agent goes back is never kept as that of now, so one that stays is who it was.", case = "xtask/check/breaks.py strays", at = "crates/furb-session", line = "&& !self.saves && self.way.is_none())?;", instead = "&& !self.saves)?;" },
   { law = "A second stop ends a program that catches everything.", case = "xtask/check/orders.py a program that catches its stop runs for ever" },
 ]
 gap = [
@@ -371,10 +372,10 @@ once = "A lost network that ended a thread, a limit that paused a night of work,
 held = [
   { law = "Another model answers at a limit, and the model of before comes back.", case = "kits/claude/check.py the model before never comes back" },
   { law = "A reply that waits at a limit is asked again of the model that the agent takes.", case = "xtask/check/orders.py a reply waits at the limit of a model that the agent left" },
+  { law = "A waiting reply takes new settings at once.", case = "kits/claude/check.py joins" },
 ]
 gap = [
   { law = "A lost line in the middle of a text is a lost link, and the client connects again.", see = "a daemon that dies in the middle of a line ends furb ask", where = "crates/furb" },
-  { law = "A waiting reply takes new settings at once.", see = "add an account while a reply waits at a limit", where = "crates/furb-config" },
 ]
 
 [[mistake]]
@@ -428,10 +429,10 @@ held = [
   { law = "An account with no money left gives way to the next one, in each form in which Claude Code says it.", case = "kits/claude/try.py spend limit" },
   { law = "What Claude Code adds or changes by itself is seen on a stand-in.", case = "kits/claude/try.py same bytes" },
   { law = "A path that a socket cannot take still serves.", case = "xtask/check/breaks.py far" },
+  { law = "One bad line of a provider is left out, and the reply goes on.", case = "kits/claude/try.py lines that are none" },
 ]
 gap = [
   { law = "A signal gives the terminal back as it was.", see = "kill -TERM of a window: the mouse stays on", where = "crates/furb-window" },
-  { law = "One bad line of a provider is left out, and the reply goes on.", see = "a stand-in that writes half a line", where = "kits/claude" },
 ]
 
 [[mistake]]
@@ -580,8 +581,7 @@ gap = [ { law = "What fills the context is shown by kind.", see = "widgets.py sh
 [[good]]
 name = "accounts"
 what = "Several accounts of Claude take turns at a limit, and what is spent is shown."
-held = [ { law = "At a limit the next model or account answers.", case = "kits/claude/check.py falls" } ]
-gap = [ { law = "Spending is told by agent, model, account and hour.", see = "cost() knows no account and no hour", where = "kits/claude" } ]
+held = [ { law = "At a limit the next model or account answers.", case = "kits/claude/check.py falls" }, { law = "Spending is told by agent, model, account and hour.", case = "kits/spending/try.py once" } ]
 
 [[good]]
 name = "ceiling"

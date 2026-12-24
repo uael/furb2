@@ -9,7 +9,7 @@ def read_only(on=True):
 # What follows is in no text that you read at your start. await read("furb://kits/guard/agent.py", span()) shows it.
 COMMANDS = {"read_only": "Let the agent change no file"}
 # The guard stands where a call leaves: a call that is stopped in the step that made it never began. So it holds each way to a command, also call() and the verbs of kits.
-import shlex
+import json, shlex
 vars(me).setdefault("guard", [])  # what a person let run for as long as this agent lives
 _ONE = r"[^;&|\n`$<>()]*"  # one command, and nothing that begins another
 
@@ -30,18 +30,43 @@ def _like(command):
 
 @on("call")
 def _look(kind, *words):
-  reads = getattr(me, "read_only", False)
-  a = kind in ("bash", *["write", "config", "talk"] * reads) and next((a for a in calls.values() if a.what == (kind, words) and not hasattr(a, "seen")), None)
+  reads, keeps = getattr(me, "read_only", False), settings["keeps"]
+  a = kind in ("bash", "config", *["write", "talk"] * reads, *["read", "files", "write"] * bool(keeps)) and next((a for a in calls.values() if a.what == (kind, words) and not hasattr(a, "seen")), None)
   if not a: return
   a.seen = True
-  if not a.by or a.by.who or a.before_reply: return  # what furb and its kits do for themselves, and what a person commands
-  if kind != "bash": return _reads(a, *words)
+  if not a.by or (a.by.who or "")[:1] == "@" or a.before_reply: return  # what furb and its kits do for themselves, and what a person commands
+  if kind == "config" and words[1] != "" and "guard" in re.findall(r"\w+", f"{words[0]} {words[1] if words[0].count('.') == 0 else ''}"): return _refused(a, f"{words[0]} is not set: what holds you is changed by a person alone, with /config")
+  if kind != "bash": return reads and _reads(a, *words) or a.id in calls and keeps and kind != "config" and _keeps(a, kind, words)
   do, why = _rule(words[0])
-  if do == "run" and not settings["writes"] and not reads: return
+  if do == "run" and not settings["writes"] and not reads and not keeps: return
   _stopped(a)
   if do == "run": _go(a)
   elif do == "ask" and not reads: _hold(a, why)
   else: finish(a, None, f"a rule of the guard refuses this command{f', since {why}' * bool(why)}: {words[0][:300]}\nTake another way, or ask a person")
+
+def _refused(a, why):
+  _stopped(a)
+  finish(a, None, why)
+
+def _keeps(a, kind, words):
+  """What he keeps from agents no look gives and no write changes. A file is asked for by its true name before it is opened, and what a pattern found before it is given."""
+  if kind == "files": return _instead(a, *words, then=lambda got: _asks(a, [path for path, _ in got], words[3], lambda kept: _lacks(a, got, kept)))
+  _stopped(a)
+  _asks(a, [words[0]], words[1] if kind == "read" else words[2], lambda kept: finish(a, None, f"{words[0]} is kept from agents by a person. Go on without it, or ask him for what you need of it") if kept else _instead(a, *words))
+
+def _asks(a, paths, at, then):
+  """Which of these paths are kept, by the program that also makes the wall of a command."""
+  b = a.space.run(call, "bash", f"python3 -B {shlex.quote(settings['folder'] + '/kept.py')} looks", json.dumps({"keeps": settings["keeps"], "paths": paths}), 60, at)
+  b.seen, b.kit = True, a.kit
+  def ended():
+    why = str(b.exception()) if b.exception() else "" if b.result()[0] == 0 else b.result()[1]
+    if why: finish(a, None, f"nobody can tell whether a person keeps this from agents, so it is not opened: {why}")
+    else: then(json.loads(b.result()[1]))
+  _follows(a, b, ended)
+
+def _lacks(a, got, kept):
+  if kept: to_inbox("guard", f"A person keeps these from agents, so they are left out: {', '.join(kept[:20])}{f' and {len(kept) - 20} more' * (len(kept) > 20)}")
+  finish(a, [one for one in got if one[0] not in kept])
 
 def _stopped(a):
   del calls[a.id]
@@ -57,29 +82,33 @@ def _reads(a, *words):
   elif "begin" in line and line["begin"].get("source") != me.name:  # a copy of you is held as you are
     given = line["begin"].get("given", {})
     held = {**line["begin"], "given": {**given, "first_programs": ["await kit('guard')", "read_only()", *given.get("first_programs", ())]}}
-    _stopped(a)
-    return _instead(a, words[0], {**line, "begin": held})
-  if no: _stopped(a); finish(a, None, no)
+    return _instead(a, words[0], {**line, "begin": held}) or True
+  if no: _refused(a, no)
 
 def _go(a):
   """The command begins now, as another call, and what it gives is given by the one that waited for it."""
   command, *more = a.what[1]
   _instead(a, f"{_walled(command)}\n# in place of {a.id}", *more)
 
-def _instead(a, *words):
+def _instead(a, *words, then=None):
+  """Another call in the place of a, whose value is given as it comes, or to then."""
+  if a.id in calls: _stopped(a)
   b = a.space.run(call, a.what[0], *words)
   b.seen, b.kit = True, a.kit
   def ended():
     got = None if b.exception() else b.result()
     if a.what[0] == "bash" and got and got[0] and (hint := _hint(got[1])): got = [got[0], f"{got[1].rstrip()}\n[{hint}]", *got[2:]]
-    finish(a, got, str(b.exception()) if b.exception() else None)
+    if then and not b.exception(): then(got)
+    else: finish(a, got, str(b.exception()) if b.exception() else None)
   _follows(a, b, ended)
 
 def _hint(said):
   """What helps after a wall refused something. macOS begins no sandbox inside another one, so there no folder helps."""
   if re.fullmatch(r"sandbox-exec: sandbox_apply: [^\n]*", said.strip()): return "no command can run here: furb runs inside a sandbox, and macOS begins no second one in it to hold your commands. Look with read() and files(), and say so to who asked you"
   if "sandbox_apply" in said: return "your commands run inside a sandbox, and macOS begins no second one in it, so what starts one itself cannot run here. Say so to who asked you"
-  if getattr(me, "read_only", False) and "Operation not permitted" in said: return "you change no file, so a command writes in $TMPDIR alone: name a folder there, or say what should change"
+  if "Operation not permitted" not in said: return
+  if settings["keeps"] and not settings["writes"] and not getattr(me, "read_only", False): return f"a person keeps these from agents, so no command of yours opens them: {', '.join(settings['keeps'])}"
+  if getattr(me, "read_only", False): return "you change no file, so a command writes in $TMPDIR alone: name a folder there, or say what should change"
 
 def _hold(a, why):
   """People are asked, and the command waits. All else goes on."""
@@ -104,16 +133,18 @@ def _follows(a, b, then):
 
 def _walled(command):
   """The command as macOS runs it when it may write in the folder of the work, the repository of that, the folders for what is temporary and those of the setting alone. One who changes no file writes in the temporary folder of its own, with the images that it looks at."""
-  if getattr(me, "read_only", False): return f"""real() {{ (mkdir -p "$1"; cd "$1" && pwd -P) 2>/dev/null; }}; own=$(real "$TMPDIR"); git=$(real "$(git rev-parse --git-common-dir 2>/dev/null || echo .)")
+  keeps = settings["keeps"]
+  kept = "kept=\n" if not keeps else f"kept=$(python3 -B {shlex.quote(settings['folder'] + '/kept.py')} walls {shlex.join(keeps)}) || {{ echo 'nobody can tell what a person keeps from agents, so no command runs'; exit 1; }}\n"
+  if getattr(me, "read_only", False): return f"""{kept}real() {{ (mkdir -p "$1"; cd "$1" && pwd -P) 2>/dev/null; }}; own=$(real "$TMPDIR"); git=$(real "$(git rev-parse --git-common-dir 2>/dev/null || echo .)")
 wall="(version 1)(allow default)(deny file-write*)(allow file-write* (subpath \\"/dev\\")"
 for one in "$(getconf DARWIN_USER_TEMP_DIR)" "$(getconf DARWIN_USER_CACHE_DIR)" "${{XDG_STATE_HOME:-$HOME/.local/state}}/furb/images"; do one=$(real "$one") && wall="$wall (subpath \\"$one\\")"; done
 wall="$wall) (deny file-write* (subpath \\"$(pwd -P)\\") (subpath \\"$git\\")) (allow file-write* (subpath \\"$own\\")"
 {_RUN.format(")", shlex.quote(command))}"""
-  if not settings["writes"]: return command
+  if not settings["writes"]: return command if not keeps else f"{kept}wall='(version 1)(allow default'\n{_RUN.format(')', shlex.quote(command))}"
   extra = " ".join('"$HOME"' + shlex.quote(p[1:]) if p[:2] == "~/" else shlex.quote(p) for p in settings["writes"] if p != ".")
-  return f"""wall='(version 1)(allow default)(deny file-write*)(allow file-write*'
+  return f"""{kept}wall='(version 1)(allow default)(deny file-write*)(allow file-write*'
 for one in . "$(git rev-parse --git-common-dir 2>/dev/null || echo .)" /tmp "${{TMPDIR:-/tmp}}" /dev {extra}; do one=$(cd "$one" 2>/dev/null && pwd -P) && wall="$wall (subpath \\"$one\\")"; done
 {_RUN.format(")", shlex.quote(command))}"""
 
 _RUN = """[ -x /usr/bin/sandbox-exec ] || {{ echo 'To hold a command to some folders furb needs macOS'; exit 1; }}
-exec /usr/bin/sandbox-exec -p "$wall{}" bash -o pipefail -c {}"""
+exec /usr/bin/sandbox-exec -p "$wall{}$kept" bash -o pipefail -c {}"""
