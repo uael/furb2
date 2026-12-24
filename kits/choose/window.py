@@ -105,7 +105,7 @@ def answer(a, f, s):
   elif f.values or f.answer_type == "str": value = words
   else:
     try: value = {"int": int, "float": float}.get(f.answer_type, ast.literal_eval)(words)
-    except (ValueError, SyntaxError): return notice(f"it needs {dict(int='a whole number', float='a number').get(f.answer_type, f.answer_type)}", "warn", 4)
+    except (ValueError, SyntaxError): return notice(f"it needs {SORTS.get(f.answer_type, f.answer_type)}", "warn", 4)
   if f.parts:
     s.given = {**s.given, f.parts[f.step]: value}
     if f.step + 1 < len(f.parts): return goes(a, s, f.step + 1)
@@ -240,6 +240,12 @@ def presses(on):
 @tip("choice")
 def _(on): return {"pick": "click to choose it, click again to answer", "turn": "click to see this question", "step": "click to change this part", "on": "click to answer", "take": "click to answer it now"}.get(on.split(" ")[0])
 
+SORTS = {"int": "a whole number", "float": "a number"}
+
+def wanted_word(f):
+  """What the empty field asks for: a number is wanted before he typed a word, and not after."""
+  return "Type your own answer" if f.values or f.answer_type == "str" else f"Type {SORTS.get(f.answer_type) or f'an answer, as {f.answer_type}'}"
+
 def one(i, f, s, on):
   """An answer: its number, its name, whether the agent recommends it, what speaks for and against it, and its weight at the right, below those of the others."""
   here, label = on and s.at == i, f.names[i]
@@ -310,8 +316,8 @@ def choices(f, s, on):
   first = max(0, min(min(s.at, n - 1) - fit // 2, n - fit))
   rows = [one(i, f, s, on) for i in range(first, min(first + fit, n))]
   if n > fit: rows.append(text((f"{first + 1} to {min(first + fit, n)} of {n}", "faint"), lead="     "))
-  if f.own and on and s.at == n: rows.append(edit(s.text, s.caret, hint="Type your own answer", most=max(3, me.height // 4), lead=pieces((f"› {f'{n + 1}  ' * bool(n)}", "bold warn"))))
-  elif f.own: rows.append(text((short(s.text) or "Type your own answer", "" if s.text else "faint"), lead=(f"  {f'{n + 1}  ' * bool(n)}", "dim"), cut=True, fill="fill", on=f"choice pick {n}"))
+  if f.own and on and s.at == n: rows.append(edit(s.text, s.caret, hint=wanted_word(f), most=max(3, me.height // 4), lead=pieces((f"› {f'{n + 1}  ' * bool(n)}", "bold warn"))))
+  elif f.own: rows.append(text((short(s.text) or wanted_word(f), "" if s.text else "faint"), lead=(f"  {f'{n + 1}  ' * bool(n)}", "dim"), cut=True, fill="fill", on=f"choice pick {n}"))
   return rows
 
 def low(a, f, s, rows, room):

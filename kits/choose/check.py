@@ -307,7 +307,7 @@ def plain(w):
   """Each other question to people stands in the same card, and its answer has the answer_type that was asked for. A program shows its questions while it is written, so the bar of the card is what tells that one is asked."""
   w.until("to main +script"); w.type("Go\r")
   w.until("┃ Shall I"); w.type("\t"); w.until("1  yes"); w.type("no"); w.until("› 2  no"); w.type("\r")
-  w.until("┃ How many"); w.type("\t"); w.until("Type your answer above"); assert "1  Type" not in w.text(), w.text()
+  w.until("┃ How many"); w.until("Type a whole number"); w.type("\t"); w.until("Type your answer above"); w.until("Type a whole number"); assert "1  Type" not in w.text(), w.text()
   w.type("soon\r"); w.until("it needs a whole number"); w.type("\x1512\r")
   w.until("┃ Which one"); w.until("2  blue"); w.type("\t2\r"); w.until("got False 12 2. blue")
 
@@ -448,6 +448,7 @@ except NameError:  # the news that nobody answered asks for one more reply, whic
   say(f"got {won}")""", runs_out),
 }
 WINDOW_PLANTS = {
+  "plain": ("SORTS.get(f.answer_type) or ", ""),
   "mine": ('p["line"].get("answer")): p for p', 'p["line"].get("answered")): p for p'),
   "lapses": ("return takes.lent and not held", "return False and not held"),
   "decided": ('if own.way == way: ways("enter")', 'ways("enter")'),
