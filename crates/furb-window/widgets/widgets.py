@@ -44,7 +44,7 @@ def looks_on(paper):
   panel, quiet, mark = mix(paper, ink, 0.09 if dark else 0.07), mix(paper, ink, 0.045 if dark else 0.035), mix(paper, ink, 0.17 if dark else 0.13)
   hues = {k: seen_on(v, panel, 4.5) for k, v in hues.items()}
   tint = lambda k, share: "on:" + mix(paper, hues[k], share)
-  return hues | {"dim": seen_on(mix(paper, ink, 0.62), panel, 4.5), "faint": seen_on(mix(paper, ink, 0.45), panel, 3.1), "line": mix(paper, ink, 0.2), "ember": seen_on(mix(paper, hues["accent"], 0.7), panel, 3.1), "lit": "#fff1e2" if dark else "#2b1204",
+  return hues | {"dim": seen_on(mix(paper, ink, 0.62), panel, 4.5), "faint": seen_on(mix(paper, ink, 0.45), panel, 3.1), "line": mix(paper, ink, 0.2), "ember": seen_on(mix(paper, hues["accent"], 0.8), panel, 4.5), "lit": "#fff1e2" if dark else "#2b1204",
     "fill": "on:" + panel, "quiet": "on:" + quiet, "mark": "on:" + mark, "pick": "on:" + mix(paper, hues["accent"], 0.3), "over": "on:" + mix(paper, ink, 0.13 if dark else 0.1),
     "plus": tint("good", 0.13), "minus": tint("bad", 0.13), "plusword": tint("good", 0.32), "minusword": tint("bad", 0.32), "live": tint("accent", 0.13),
     "float": "on:" + mix(paper, ink, 0.15 if dark else 0.11), "found": f"{paper} on:{hues['warn']}", "code": mix(paper, ink, 0.82) + " on:" + mix(paper, ink, 0.08), "link": hues["link"] + " under"}
@@ -1185,6 +1185,9 @@ def every_model():
       rows += [(v, "", "   ".join(filter(None, [reads(n)[2:], m.get("who") or "", "in use" * (v == has)])) or "ready", False) for v, n in whole.items() if v not in seen]
       seen.update(whole); continue
     if of_all: what = f"{len(whole):,} model{'s' * (len(whole) > 1)}: type a part of a name" if whole else "any name that begins so"
+    if m.get("kit") == "furb":  # a list of his, by its purpose, and the model of it that answers now
+      purpose = re.match(r"The models (for [\w ]+)", next((k.get("about") or "" for k in me.config["keys"] if k["key"] == name), ""))
+      what = f"now {what}, {purpose[1]}" + f"   /config {name} sets it" * (me.width >= 90) if what and purpose else what
     told = "   ".join(filter(None, [what, now_])) or "ready"
     rows.append((name, "" if of_all else " ".join(whole).lower(), told if m["ready"] else f"not ready   enter runs {way}   {m['why']}" if (way := show("mends", m)) else f"not ready: {m['why']}", False))
     seen.add(name)
