@@ -263,10 +263,17 @@ def compiled():
   os.environ["FURB_TESTS"] = str(programs)  # so a check runs these programs and asks cargo for nothing: that waits as long as anybody builds in this folder
   return [] if good else STOPPED.get("compiled") or findings(text) or told(text)
 
+def near():
+  """A clone of a folder of this machine begins with what was built there: from nothing its build took over 900 s of a busy machine, and each check of a round was cut at its bound for it."""
+  source = pathlib.Path(git("config", "--default", "", "remote.origin.url").strip() or "/dev/null")
+  for name in "debug", "lint":
+    if not (ROOT / "target" / name).exists() and (source / "target" / name).is_dir(): (ROOT / "target").mkdir(exist_ok=True); parts.cloned(source / "target" / name, ROOT / "target" / name)
+
 def warm(files):
   """Builds all when what furb rests on is new in this working copy, as after a new version of Rust or in a new folder. No check pays for that."""
   mark, now = ROOT / "target/warm", number(files, ["Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo"])
   if mark.exists() and mark.read_text() == now: return
+  near()
   print("what furb rests on is new here, so all is built first, and no check pays for that", flush=True)
   with ThreadPoolExecutor() as pool: pool.submit(compiled); pool.submit(said, "cold", *CARGO, *OWN["lint"])
   mark.write_text(now)
