@@ -65,6 +65,14 @@ What a person sees of an agent, settled on a real session that a person judged:
 | What agents say to each other | One row, which a press opens | 86. Whole (30): on a real session most of the page was words that were for no person |
 | A word of an answer that streams | It shows once it is whole | 84. Letter by letter (60): the part stands on a row that the whole does not fit, then leaves it |
 
+How a window begins anew, after a build, another text, a fault or a kill, on a real session of days:
+
+| Option | Weight | Why |
+|---|---|---|
+| **The memory of its sandbox stands beside its slot, and the next window goes on from it. It is never the truth** | 90 | 1,130 million instructions until the last page stands, and 5,540 without it, whatever the past holds. One that is old, damaged, over 96 MB or of another `window.py` is passed over, and the past is read. A window that dies in its first 5 seconds leaves it aside, so a bad one harms once. |
+| The last page as a picture until the past is read | 74 | It stands too, for the case with no memory, but no key is answered with the widgets until the past is in. |
+| The entries of the session in a file of the window | 50 | A second truth, and the widgets read all of it again. |
+
 Frames, plates and tables are Python in `window/`, and Rust knows only texts, rows and columns (85). As shapes in Rust (55) each new look
 needs a build, and a kit cannot change one. The setting `order` says which kit stands over which, in the window as for the agents (88).
 

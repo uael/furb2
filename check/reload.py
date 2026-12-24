@@ -4,6 +4,9 @@
       stands  no frame shows another page than the one before, so nothing blinks, jumps or stands empty. After a kill the first frame is that page
       types   what he types meanwhile is taken once, where he was: the caret in his draft, a question, the settings, another agent
       grows   what is read of the past does not grow with it, the processor time until it rests is at most MOST, and no program that ended stays as a dead child
+      rests   what time alone brings comes at its time, with no key and no word of the session
+      wakes   a window goes on from the memory of the one before when that is whole and of the same texts, and from the past when it is not
+      needs   with a memory that is damaged or of other texts all these hold too, so no start needs it to be right
       waits   no newer build cuts a menu, and it comes once that is shut
   uv run -q --no-project check/reload.py --control [LAW]..    each law sees the fault that is planted for it
   The ways: build, a newer program. texts, another window.py. fault, a widget that computes without end. kill, of the window. daemon, a kill of the daemon."""
@@ -26,6 +29,10 @@
 # when = "after"
 # builds = true
 # args = ["kill", "kill_up", "kill_card", "kill_other"]
+# [tool.furb.reload_memory]
+# when = "after"
+# builds = true
+# args = ["kill_woken", "kill_torn", "kill_texts"]
 # [tool.furb.reload_daemon]
 # when = "after"
 # builds = true
@@ -37,7 +44,7 @@
 # [tool.furb.reload_sees_more]
 # when = "after"
 # builds = true
-# args = ["--control", "grows", "waits"]
+# args = ["--control", "grows", "waits", "rests", "needs"]
 # ///
 import concurrent.futures, os, re, subprocess, sys, time
 import motion, smooth
@@ -57,8 +64,13 @@ else:
 ---
 say("heard it")"""
 COUNTS = """@wrap("top")
-def counted(top): return column(top, text(f"THINGS {len(every)}")) if me.whole else top
-title("AT " + me.id)
+def counted(top): return column(top, text(f"THINGS {len(every) - begun.had}")) if me.whole else top
+def begun(*woken):
+  begun.had = len(every)
+  title("AT " + me.id + " WOKE" * bool(woken))
+  loop.call_later(1, lambda at: title(f"LATE {me.now - at:.1f}"), me.now + 1)
+begun()
+on("woken")(begun)
 """
 CUTS = """@on("focused")
 def _(here):
@@ -83,21 +95,29 @@ PLAYS = {
   "texts": ("texts", LONG, 40, draft, "wor", drafted), "texts_card": ("texts", SHORT, 0, card, "\r", carded),
   "fault": ("fault", LONG, 40, draft, "wor", drafted), "fault_card": ("fault", SHORT, 0, card, "\r", carded),
   "kill": ("kill", LONG, 0, draft, "wor", drafted), "kill_up": ("kill", SHORT, 40, draft, "wor", drafted), "kill_card": ("kill", SHORT, 0, card, "\r", carded), "kill_other": ("kill", SHORT, 0, other, "still you\r", othered),
+  "kill_woken": ("kill", LONG, 40, draft, "wor", drafted), "kill_torn": ("kill", LONG, 0, draft, "wor", drafted), "kill_texts": ("kill", SHORT, 0, draft, "wor", drafted),
   "daemon": ("daemon", LONG, 40, draft, "wor", drafted), "daemon_other": ("daemon", SHORT, 0, other, "still you\r", othered),
 }
-page = lambda frame: [re.sub(r" +(now|\d+[smhd]( \d+[sm])?)(?= |$)", "", row).rstrip() for row in frame.texts[3:SIZE[1] - 8]]  # with no times. The top tells how it stands, the input what he types
+page = lambda frame: [re.sub(r"(?<=script asks) +", " ", re.sub(r"[\u2801-\u28ff] tests  .*| +(now|\d+[smhd]( \d+[sm])?)(?= |$)", lambda one: "  tests" * ("tests" in one[0]), row)).rstrip() for row in frame.texts[3:SIZE[1] - 8]]  # with no times, and not what the other agent does. The top tells how it stands, the input what he types
 BEGINS = b"]2;AT "  # what the kit of this check says once in each sandbox
 
-def begins(way, w, base):
+def torn(base):
+  """Other bytes in the middle of each memory of a window."""
+  for path in base.rglob("window.*.past"):
+    with path.open("r+b") as file: file.seek(path.stat().st_size // 2); file.write(b"\x5a" * 65536)
+def retexted(base): path = base / "ready/window/window.py"; path.write_text(path.read_text() + "\n# another text\n")
+MEMORY = {"kill_woken": lambda base: None, "kill_torn": torn, "kill_texts": retexted}  # what comes over the memory while no window is there
+
+def begins(way, w, base, between=lambda base: None):
   """Begin the window anew by one way, and wait until the old one is gone."""
   late, began = time.monotonic() + window.LAST, w.raw.count(BEGINS)
   if way == "kill":
-    w.kill(); w.open(); film, began = motion.Film(w), len(w.raw)
+    w.kill(); between(base); w.open(); film, began = motion.Film(w), len(w.raw)
     while len(w.raw) == began: w.read(0.01); assert time.monotonic() < late, "the window said nothing"  # before that the terminal is not its own, and turns enter into another key
     return film
   if way == "daemon": w.daemon(); return w.film
   if way == "build": os.utime((base / "ready/furb").resolve(), (time.time() - 5,) * 2)
-  if way == "texts": path = base / "ready/window/window.py"; path.write_text(path.read_text() + "\n# another text\n")
+  if way == "texts": retexted(base)
   if way == "fault": w.type("\x1b[O")  # what a terminal says when another window gets the keys
   while w.raw.count(BEGINS) == began:
     w.read(0.02)
@@ -119,32 +139,45 @@ def played(name, planted=""):
   broken, (w, base) = [], opened(turns, planted)
   if planted: window.LAST = 15  # it waits for what never comes
   try:
+    if name in MEMORY:
+      begins("build", w, base); w.rest(7)
+      assert [*base.rglob("window.*.past")], "wakes: no memory of a window stands there"
     sets(w)
     for _ in range(up): w.type(UP); w.read(0.02)
     w.rest(1.5)
     film = motion.Film(w)
     was = page(film.frames[-1])
-    film = begins(way, w, base)
+    film = begins(way, w, base, MEMORY.get(name, lambda base: None))
     cost, began = 0 if way == "kill" else used(w.pid), time.monotonic()
-    w.type(keys); w.rest(2.5)
+    w.type(keys)
+    if way == "kill": w.until("THINGS")  # with no snapshot of these texts he reads for a moment why he waits
+    w.rest(2.5)
     cost = used(w.pid) - cost
     frames, _ = film.cut()
-    if way == "kill": frames = frames[next((n for n, one in enumerate(frames) if any(row.strip() for row in one.texts)), 0):]  # until the page is here it shows nothing
-    same = [[row if "the window failed and began again" not in row else "" for row in page(frame)] == was for frame in frames]  # it says so in the empty row under the page
+    if way == "kill": frames = frames[next((n for n, one in enumerate(frames) if any("THINGS" in row if name in ("kill_torn", "kill_texts") else row.strip() for row in one.texts)), 0):]  # until the page is here it shows nothing, or after a second only where he types
+    if way == "kill" and "\r" in keys: frames = frames[:next((n for n, one in enumerate(frames) if re.search("still you|answered main", "\n".join(one.texts))), len(frames))]  # its first frame can show already what he said meanwhile
+    told = lambda frame: ["" if way == "fault" and re.search("cuts computed too long|all fuel consumed", row) else row for row in page(frame)]  # it says in the empty row under the page which kit is off
+    same = [told(frame) == was for frame in frames]
     whole = next((frame for frame, one in zip(frames, same) if one), None)
     if ("\r" in keys or sets is form) and True in same: end = len(same) - same[::-1].index(True); frames, same = frames[:end], same[:end]  # from there on it shows what he did
-    if False in same or not same:
+    if False in same or not same and not (way == "kill" and "\r" in keys):
       other = frames[same.index(False)] if same else film.frames[-1]
       if os.environ.get("SHOWS"):
-        for frame in frames: print(f"--- {frame.at - began:.2f} s", *[f"{n + 4}: {a.strip()[:240]!r} | {b.strip()[:240]!r}" for n, (a, b) in enumerate(zip(was, page(frame))) if a != b][:7], sep="\n    ")
-      row = next((n for n, (a, b) in enumerate(zip(was, page(other))) if a != b), 0)
-      broken.append(f"stands: {same.count(False)} of {len(same)} frames show another page. Row {row + 4} was {was[row].strip()[:240]!r} and is {page(other)[row].strip()[:240]!r}")
+        for frame in frames: print(f"--- {frame.at - began:.2f} s", *[f"{n + 4}: {a.strip()[:240]!r} | {b.strip()[:240]!r}" for n, (a, b) in enumerate(zip(was, told(frame))) if a != b][:7], sep="\n    ")
+      row = next((n for n, (a, b) in enumerate(zip(was, told(other))) if a != b), 0)
+      broken.append(f"{'needs' if name in ('kill_torn', 'kill_texts') else 'stands'}: {same.count(False)} of {len(same)} frames show another page. Row {row + 4} was {was[row].strip()[:240]!r} and is {told(other)[row].strip()[:240]!r}")
     things = int((re.findall(r"THINGS (\d+)", w.text()) or [0])[0])
     if way not in ("daemon",) and things > READ: broken.append(f"grows: it holds {things} things, and {READ} are a page")
+    raw = bytes(w.raw[w.raw.rfind(BEGINS):])
+    woke, late = b" WOKE" in raw[:200].partition(b"\x07")[0], re.search(rb"\]2;LATE (\d+\.\d)", raw)
+    if way in ("build", "texts") or name in MEMORY:
+      if woke != (name not in ("kill_torn", "kill_texts")): broken.append(f"wakes: it {'took a memory that is not right' if woke else 'read the past, and a memory stood there'}")
+    if not late or float(late[1]) > 1.5: broken.append(f"rests: what was due after 1 s came {late[1].decode() + ' s late' if late else 'never'}")
     dead = subprocess.run(["ps", "-axo", "ppid=,stat="], capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout.splitlines()
     dead = sum(row.split()[0] == str(w.pid) and "Z" in row.split()[1] for row in dead)
     if dead: broken.append(f"grows: {dead} programs that ended stand as dead children of the window")
-    if cost > MOST: broken.append(f"grows: {cost:.2f} s of a processor, and {MOST} are there")
+    most = MOST * (1 + (name == "kill_texts"))  # it makes that snapshot too
+    if cost > most: broken.append(f"grows: {cost:.2f} s of a processor, and {most} are there")
     w.film = None
     try: comes(w)
     except AssertionError as why: broken.append(f"types: {str(why)[:200]}\n" + "\n".join(line for line in w.text().splitlines()[-9:] if line.strip()))
@@ -171,9 +204,11 @@ def menu(planted=""):
   finally: w.over()
 
 PLANTS = {
-  "stands": ("me.held = {}\nme.back = False\n", "build"),
+  "stands": ("me.held = {}\nme.back = False\n", "kill_card"),
+  "needs": ('came = not me.whole\n@wrap("top")\ndef _(top): return column(top, "it needs its memory") if came else top\n', "kill_torn"),
+  "rests": ("loop.call_later = lambda wait, f, *a: type(loop).call_later(loop, wait + 2, f, *a)\n", "build"),
   "types": ('if not me.whole: state("draft").text = ""\n', "kill_up"),
-  "grows": ('@on("grown")\ndef _(many, place):\n  if not many: more()\n', "build_long"),
+  "grows": ('@on("grown")\ndef _(many, place):\n  if not many: more()\n', "kill_torn"),
   "waits": ('@wrap("menu")\ndef _(node):\n  for d in dialogs: d.lasts = True\n  return node\n', "menu"),
 }
 

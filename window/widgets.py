@@ -1313,6 +1313,10 @@ def item_of(which):
 def _(which): folds[which] = not folds.get(which); hold(item_of(which))
 @click("more")
 def _(key): folds[key] = not folds.get(key); hold(key)
+@click("part")
+def _(which):
+  folds["part " + which] = not folds.get("part " + which, which[0] == "1")
+  hold(next((i.key for i in reversed(items) if which[2:] in short(words_of(i), 1 << 20)), ""))
 @click("whole")
 def _(which): folds[which] = "whole"; hold(which)
 @click("key")

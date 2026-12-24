@@ -39,6 +39,8 @@ Load the skill `window-widget` before you write a widget here, and `window`, `wi
 A `window.py` or a `kernel.py` that does not parse changes no window that is open, but a window that opens then does not start. So write such a change in a copy of the tree, or parse it before you save it here.
 
 - **What the window shows before its past is here is `held(name)`**, the part as the last frame drew it. A new part of the page goes through it too, else it blinks at each restart. While a `look()` in it has no answer yet it stands so for up to ten seconds, so ask by `look()` and not by a door of your own. `check/reload.py` holds that.
+- A window that begins anew goes on from the memory of the one before where that stands: no file runs again, and only what the session said since comes in. So what a file does as it is read, such as a timer, it does again by `@on("woken")`, and a `Program` of before hears `None`. Nothing may need that memory.
+- A kit that computes without end is off until its text changes. After an `await` of its own that is laid to nobody, and the third such fault in a row ends the window.
 - A kill says no word before it, so keep what must outlive one as it changes, by `@on("drawn")`, and not at the end.
 
 ## Prove it

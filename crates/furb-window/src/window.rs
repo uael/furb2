@@ -3,6 +3,7 @@
 mod counts;
 mod draw;
 mod link;
+mod memory;
 mod program;
 mod sent;
 mod slot;
@@ -16,6 +17,7 @@ use furb_machine::{files, job, now};
 use futures_executor::block_on;
 use draw::{Painter, still};
 use link::Link;
+use memory::{Made, Memory};
 use program::{Program, wait};
 use sent::Sent;
 use slot::{Found, Slot};
@@ -31,6 +33,8 @@ const WATCH: f64 = 0.25;
 const PAUSE: f64 = 0.5;
 /// How long the pointer rests on a thing before its widgets hear of it.
 const REST: f64 = 0.35;
+/// How long he did nothing before the widgets are copied for the next window, since that takes as long as some frames.
+const REMEMBERS: f64 = 3.0;
 /// How long two presses in one place count as one of two.
 const TWICE: f64 = 0.4;
 /// How often the feed moves by a row while a drag stands at its edge.
@@ -180,6 +184,7 @@ struct Window<'a> {
   /// The pointer changed what a frame shows, and no widget has to run for it.
   redraw: bool,
   slot: Slot,
+  memory: Memory,
   /// What closed windows kept, until the widgets here saw it.
   others: Vec<Value>,
   sent: Sent,
@@ -243,13 +248,19 @@ fn fresh(here: &Here<'_>, interpreter: &Interpreter, texts: &Texts) -> Result<Sa
   Ok(block_on(interpreter.open(&Start { memory: None, snapshot: &path, texts: &texts.base, chance: 0 }))?.with_fuel(FUEL))
 }
 
+/// A sandbox that goes on from the memory which the window before left, else one that has seen nothing.
+fn woken(here: &Here<'_>, interpreter: &Interpreter, texts: &Texts, memory: &mut Memory) -> Result<(Sandbox, Option<Made>)> {
+  let woken = memory.wakes(interpreter, &texts.base, now());
+  woken.map_or_else(|| Ok((fresh(here, interpreter, texts)?, None)), |(sandbox, made)| Ok((sandbox.with_fuel(FUEL), Some(made))))
+}
+
 /// Open the window of a folder, until the person closes it.
 pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   // The build before this one started programs that ended, and only this process can take their end. No child of its own stands yet.
   job::reap().map_err(Fault::at("the programs that ended"))?;
   let shipped = here.shipped.clone();
   let config = settings(here, &shipped);
-  let (texts, stamps) = texts(&shipped.root, &config, &BTreeSet::new())?;
+  let (mut all, mut stamps) = texts(&shipped.root, &config, &BTreeSet::new())?;
   let (mut link, mut next) = (Link::new(!here.trial), Events::default());
   link.holds(here, &mut next, now())?;
   if let Some(name) = here.far {
@@ -258,22 +269,31 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   }
   let term = Term::enter(here.trial)?;
   let interpreter = Interpreter::new(here.interpreter, here.cache)?;
-  let sandbox = fresh(here, &interpreter, &texts)?;
   let Found { slot, state: old, others } = Slot::open(&here.site.session, here.agent.unwrap_or_default())?;
+  let mut memory = Memory::new(slot.folder("past"), now());
+  let (sandbox, made) = woken(here, &interpreter, &all, &mut memory)?;
+  let taken = made.as_ref().map_or_default(|made| made.taken.clone());
+  if !taken.is_empty() {
+    (all, stamps) = texts(&shipped.root, &config, &taken)?;
+  }
   let sent = Sent::open(slot.file("sent"));
   let id = format!("{:x}{:x}", process::id(), now().to_bits() >> 12);
   let size = term.size();
   let program = env::current_exe().map_err(Fault::at("furb"))?;
   let (build, stands) = (built(&program), fs::canonicalize(&program).map_err(Fault::at(&program))?);
   let mut window = Window {
-    here, interpreter, sandbox, texts, config, stamps, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: String::new(), due: f64::INFINITY,
+    here, interpreter, sandbox, texts: all, config, memory, stamps, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: String::new(), due: f64::INFINITY,
     next, faults: 0, failed: 0.0, held: None, presses: (0, (0, 0), 0.0), pointer: Pointer::default(), paper: None, later: None, news: None, redraw: false, slot, others, sent,
-    shut: BTreeMap::new(), goes: Goes::On, taken: BTreeSet::new(), programs: BTreeMap::new(), hands: Hands::Free, touched: 0.0, program, build, shipped, stands, tried: None, proves: String::new(), newer: Newer::Out,
+    shut: BTreeMap::new(), goes: Goes::On, taken, programs: BTreeMap::new(), hands: Hands::Free, touched: 0.0, program, build, shipped, stands, tried: None, proves: String::new(), newer: Newer::Out,
   };
-  let done = window.begin(&to_raw_value(&old)?).and_then(|()| window.live()).and_then(|()| window.leaves());
+  let done = window.begin(&to_raw_value(&old)?, made).and_then(|()| window.live()).and_then(|()| window.leaves());
   window.keep(f64::INFINITY)?;
+  if done.is_ok() && window.lasts() {
+    window.remembers();
+  }
   window.link.end();
-  let (goes, slot) = window.left();
+  let (goes, slot, mut memory) = window.left();
+  memory.ends();
   done?;
   if goes == Goes::Over {
     slot.leave()?;
@@ -301,11 +321,11 @@ fn again() -> Result<()> {
 
 impl Window<'_> {
   /// Give the terminal back and end all that ran beside it. A newer build needs these two.
-  fn left(mut self) -> (Goes, Slot) {
+  fn left(mut self) -> (Goes, Slot, Memory) {
     if self.goes == Goes::Over {
       self.term.goes_over();
     }
-    (self.goes, self.slot)
+    (self.goes, self.slot, self.memory)
   }
 
   /// Let the widgets keep the page as it stands, which the next sandbox shows until it knows the session.
@@ -315,8 +335,18 @@ impl Window<'_> {
     self.step(false, &mut events, &Bump::new())
   }
 
-  /// Give a new sandbox what it needs before its first frame.
-  fn begin(&mut self, old: &RawValue) -> Result<()> {
+  /// Whether the next window can go on from what the widgets hold now. What he is at and a part that is shut are not in what they keep, and a guest
+  /// can lose his right while his window is closed.
+  fn lasts(&self) -> bool {
+    self.here.far.is_none() && self.shut.is_empty() && self.hands == Hands::Free && self.link.heard.is_some()
+  }
+
+  fn remembers(&mut self) {
+    self.memory.keep(&self.sandbox, Made::of(&self.texts, &self.interpreter, &self.taken));
+  }
+
+  /// Give a new sandbox what it needs before its first frame, or one that goes on from a memory what changed since.
+  fn begin(&mut self, old: &RawValue, made: Option<Made>) -> Result<()> {
     let folder = self.here.site.folder.strip_prefix(&self.here.places.home).map_or_else(|_| self.here.site.folder.display().to_string(), |rest| format!("~/{}", rest.display()));
     let folder = self.here.far.map_or(folder, str::to_owned);
     // A sandbox counts what it sends from one, so each sandbox needs a name of its own: two events with one key are one event to a session.
@@ -326,9 +356,16 @@ impl Window<'_> {
     let (opened, anew, words) = (self.here.agent.unwrap_or_default(), self.row == 0 && !self.slot.mine && !self.here.trial, self.here.words);
     let about = json!({"id": id, "folder": folder, "offset": offset(), "width": self.size.0, "height": self.size.1, "cell": self.term.cell(), "opened": opened, "anew": anew, "words": words});
     let mut events = Events::default();
-    events.add(&("open", about, old, mem::take(&mut self.others)))?;
-    for (name, (at, code)) in self.texts.kits.iter().filter(|(name, (_, code))| self.shut.get(*name) != Some(code)) {
-      events.add(&("kit", name, code, at))?;
+    events.add(&(if made.is_some() { "woken" } else { "open" }, about, old, mem::take(&mut self.others)))?;
+    let had = made.map_or_default(|made| made.kits);
+    let runs = |name: &String| self.texts.kits.get(name).is_some_and(|(_, code)| self.shut.get(name) != Some(code));
+    for name in had.keys().filter(|name| !runs(name)) {
+      events.add(&("kit", name, "", 0))?;
+    }
+    for (name, (at, code)) in self.texts.kits.iter().filter(|(name, _)| runs(name)) {
+      if had.get(name).is_none_or(|(place, digest)| place != at || *digest != files::digest(code.as_bytes())) {
+        events.add(&("kit", name, code, at))?;
+      }
     }
     if let Some(color) = &self.paper {
       events.add(&("paper", color))?;
@@ -351,6 +388,11 @@ impl Window<'_> {
         self.look(now)?;
       }
       self.keep(now)?;
+      let rests = now - self.touched > REMEMBERS && self.lasts();
+      if self.memory.due(now, rests, self.link.rows) {
+        self.remembers();
+        self.link.rows = 0;
+      }
       let acting = self.wait(now, &mut typed, arena)?;
       mem::swap(&mut events, &mut self.next);
       if let Some(said) = self.passed(self::now()) {
@@ -371,6 +413,10 @@ impl Window<'_> {
       }
       // A second of what the session says went through the widgets, so this build can show it.
       if self.here.trial && self.link.heard.is_some_and(|at| at + 1.0 < now) {
+        if self.lasts() {
+          self.remembers();
+          self.memory.ends();
+        }
         writeln!(io::stdout(), "{SHOWN}").map_err(Fault::at("the window before"))?;
         self.goes = Goes::Out;
       }
@@ -432,6 +478,7 @@ impl Window<'_> {
   #[expect(clippy::disallowed_methods, reason = "the window waits for it with all else")]
   fn tries(&mut self) -> Result<Program> {
     self.keep(f64::INFINITY)?;
+    self.memory.tries();
     let folder = self.slot.folder("try");
     fs::create_dir_all(&folder).map_err(Fault::at(&folder))?;
     for file in ["window", "sent"].map(|what| self.slot.file(what)).iter().filter(|file| file.exists()) {
@@ -454,7 +501,11 @@ impl Window<'_> {
       return Ok(());
     }
     let why = program.ended();
-    drop(fs::remove_dir_all(self.slot.folder("try")));
+    let folder = self.slot.folder("try");
+    if good && let Some(name) = self.slot.folder("past").file_name() {
+      self.memory.takes(&folder.join(name), &self.texts.base);
+    }
+    drop(fs::remove_dir_all(folder));
     if good {
       (self.newer, self.watch) = (Newer::Good, now);
       return Ok(());
@@ -693,14 +744,15 @@ impl Window<'_> {
   fn again(&mut self, why: &str) -> Result<()> {
     self.keep(f64::INFINITY)?;
     let old = RawValue::from_string(mem::take(&mut self.state))?;
-    self.sandbox = fresh(self.here, &self.interpreter, &self.texts)?;
+    let (sandbox, made) = woken(self.here, &self.interpreter, &self.texts, &mut self.memory)?;
+    self.sandbox = sandbox;
     self.next.0.clear();
     self.programs.clear();
     self.link.end();
     if !why.is_empty() {
       self.next.add(&("note", why))?;
     }
-    self.begin(&old)
+    self.begin(&old, made)
   }
 
   /// Give the events of one moment to the widgets, do what they ask, and show what they give.
@@ -737,6 +789,9 @@ impl Window<'_> {
   fn failed(&mut self, why: Stopped) -> Result<()> {
     self.faults = if now() - self.failed < CALM { self.faults + 1 } else { 1 };
     self.failed = now();
+    if self.faults > 1 {
+      self.memory.drops(self.failed);
+    }
     let (guilty, why) = match why {
       Stopped::Cut { program, why } => (program, why),
       Stopped::Raised(why) => (String::new(), why),

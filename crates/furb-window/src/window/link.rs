@@ -16,6 +16,8 @@ const LAST: f64 = 15.0;
 pub(super) struct Link {
   /// When the session said its first line.
   pub(super) heard: Option<f64>,
+  /// How many rows came one by one since somebody set it to none.
+  pub(super) rows: usize,
   program: Option<Program>,
   /// When it says next that the window still stands, once the other side opened its socket.
   ping: Option<f64>,
@@ -95,6 +97,7 @@ impl Link {
       match line {
         Some(line) if opened => {
           self.heard.get_or_insert(now);
+          self.rows += usize::from(line.starts_with("{\"entry\""));
           // A session that kept what the person said does its work, so its next end is the first one again.
           if line.starts_with("{\"kept\"") {
             self.missed = 0;

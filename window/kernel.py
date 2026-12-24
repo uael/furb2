@@ -13,7 +13,8 @@ def begin(engine, kits, space):
 def step(data):
   loop.now, loop.row, events = json.loads(data); loop.runs = ""
   asyncio._set_running_loop(loop)
-  furb.me.now, furb.me.due = loop.now, None
+  furb.me.now, furb.me.due, furb.me.acting = loop.now, None, False
+  loop.drain()  # what time alone brings comes with no event, and a timer that waits for one asks for the next step at once
   for event in events:
     furb.receive(*event)
     loop.drain()
