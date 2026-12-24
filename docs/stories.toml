@@ -941,7 +941,7 @@ lines = [
   { says = "At an hour that he sets an agent opens a report for him in a pane of its own, and takes no key from what he types.", at = "kits/rex" },
   { says = "While work that he gave goes on, its agent asks itself every 15 minutes what is done, what stands still and what it does about that, and he hears only what changed.", at = "crates/furb-agent/text" },
   { says = "For work with an end in sight he reads, where he follows it, when it should be done, newly reckoned at each step.", at = "crates/furb-window/widgets" },
-  { says = "A goal that stopped says why, there where the goals stand.", at = "kits/wishes" },
+  { says = "A goal that stopped says why, there where the goals stand.", run = "flows:goal-stopped", at = "kits/wishes" },
   { says = "The window shows how the last run of each planned job ended, and a press starts, pauses or ends it.", at = "kits/schedule" },
 ]
 
@@ -957,7 +957,7 @@ way = [
   "one press takes a decision back, and the work goes on from there",
 ]
 lines = [
-  { says = "What was decided while he was away stands on a list, and one press takes a decision back.", at = "kits/choose" },
+  { says = "What was decided while he was away stands on a list, and one press takes a decision back.", run = "window:decided", at = "kits/choose" },
   { says = "After an absence each agent reads how long it was.", at = "crates/furb-agent/text", run = "walks:a date" },
   { says = "After an absence an agent reads which files that it knew were changed by others.", at = "kits/memory", run = "walks:an agent was away while others changed files" },
   { says = "After an absence an agent reads where git stands.", at = "kits/git", run = "walks:who comes back" },

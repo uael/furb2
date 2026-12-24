@@ -1,0 +1,14 @@
+goal = "A goal that stands still says for what it waits, there where the goals stand."
+model = """
+await asyncio.sleep(1)
+await bash("printf x >> tried.txt")
+say("I tried the door again.")
+"""
+size = "120x40"
+steps = [
+  "keys=/goal cat tried.txt && grep open door.txt<enter>",
+  "until=I tried the door again",
+  "wait=14",
+  "keys=/wishes<enter>",
+  "until=waits for your answer",
+]
