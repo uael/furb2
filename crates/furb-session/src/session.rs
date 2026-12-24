@@ -1,6 +1,6 @@
 //! session: one agent on its log. It takes one thing that ended at a time, keeps it in the log, and says what must follow. It opens no other
 //! log and knows no other agent: a word to one goes out as a line of a client, and what comes of it comes back to the call.
-use crate::{Fault, Result, call::{self, Call}, client::{News, refused, text}, disk::{Held, note}, home::Home, look, people::needs, work::{Done, Made, Opened, Snapshot, Task, Work, ended, prints, sum}};
+use crate::{Fault, Result, call::{self, Call}, client::{CALL, News, refused, text}, disk::{Held, note}, home::Home, look, people::needs, work::{Done, Made, Opened, Snapshot, Task, Work, ended, prints, sum}};
 use furb_agent::{Interpreter, Said, Sandbox, Stopped};
 use furb_config::{Known, Run, TRUST, Texts, Wish, event, near};
 use furb_log::{Event, Log, Memory, Open, PAGE, Rest, STOP, Step, kind};
@@ -14,6 +14,7 @@ mod back;
 mod clear;
 mod past;
 mod stream;
+use back::Way;
 use stream::LOST;
 
 /// After so many events the pages of a sandbox are saved, so a start plays at most so many again.
@@ -98,8 +99,7 @@ pub(crate) struct Session {
   pub(crate) known: Known,
   /// Why no more event enters it, until a person acts.
   pub(crate) halted: Option<String>,
-  /// The row to which somebody takes it back from outside, with the model that it has there when that is another one, and his words.
-  freed: Option<(i64, Option<String>, Event)>,
+  way: Option<Way>,
   pub(crate) stand: Stand,
   /// Since when it rests: nobody uses it, so its timers do not count and its sandbox goes. The log holds it too.
   asleep: Option<f64>,
@@ -122,8 +122,8 @@ pub(crate) struct Session {
   queue: VecDeque<(Event, u8)>,
   /// How often the event of this step was cut before.
   cuts: u8,
-  /// Who may do less since the step began that runs now.
-  lost: Vec<(String, May)>,
+  /// The state of the rights by which [`Self::lose`] looked last. A start does not know it, so it looks.
+  pub(crate) judged: u64,
   pub(crate) at: f64,
   clock: Option<f64>,
   /// Each client that waits for an answer, with the key of its question and the name that the question has here.
@@ -190,6 +190,11 @@ fn uses(event: &Event) -> bool {
   }
 }
 
+/// The row in the name of a call, an ask or a command.
+fn placed(name: &str) -> i64 {
+  name.trim_start_matches(|sign: char| !sign.is_ascii_digit()).parse().unwrap_or(0)
+}
+
 fn said(words: &impl Serialize) -> Event {
   Event { said: text(words), ..Event::default() }
 }
@@ -251,7 +256,7 @@ impl Session {
     let mut session = Self {
       name: name.into(), also: format!("\"agent\":{},", json!(name)), known: known(&log)?, works: News::new(log.works()?), commands: News::new(orders(&log)?), writes: BTreeMap::new(), news: 1,
       born: log.place(&life.made, |row, _| row)?, log, home, held: Held::new(folder.join("log")), folder, row, at, streams: BTreeMap::new(),
-      made: life.made, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, asleep: None, halted: None, freed: None, open: BTreeMap::new(), wants: Vec::new(), steps: Vec::new(), late: None, synced: row, saves: false, life: None, queue: VecDeque::new(), cuts: 0, lost: Vec::new(), asked: Vec::new(),
+      made: life.made, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, asleep: None, halted: None, way: None, open: BTreeMap::new(), wants: Vec::new(), steps: Vec::new(), late: None, synced: row, saves: false, life: None, queue: VecDeque::new(), cuts: 0, judged: 0, asked: Vec::new(),
     };
     session.asleep = session.log.rests()?;
     // It hears first that its log was lost, so no name of a call that was lost with it is given again.
@@ -268,6 +273,7 @@ impl Session {
       }
     }
     session.dropped()?;
+    session.regains()?;
     session.tells_way()?;
     if session.born.is_none() && session.life.is_none() {
       session.wake(None)?;
@@ -402,7 +408,8 @@ impl Session {
     }
     (self.stand, self.life, self.clock) = (Stand::Ended, None, None);
     self.waits.note("{}".to_owned(), &mut self.news);
-    for (event, _) in mem::take(&mut self.queue) {
+    let way = self.way.take().map(|way| (way.event, 0));
+    for (event, _) in way.into_iter().chain(mem::take(&mut self.queue)) {
       self.misses(&event)?;
     }
     self.answered()
@@ -493,7 +500,7 @@ impl Session {
     // An agent that cannot go on runs no command, so this one is done for it.
     let back: Option<i64> = command.and_then(|line| line.strip_prefix("/back ")?.trim().parse().ok()).filter(|_| self.halted.is_some() && !self.ended());
     if let Some(row) = back {
-      return self.frees(row, None, event);
+      return self.leads(Way { to: row, event, ..Way::default() });
     }
     let refused = match &self.halted {
       _ if self.ended() => Some(format!("{} has ended", self.name)),
@@ -535,16 +542,21 @@ impl Session {
     if value.is_empty() { None } else { self.home.config.wants(key, &json!(value)).err() }
   }
 
-  /// Take a question back that a client asked with this key. One that waits still is never heard. The client hears that it has ended.
-  pub(crate) fn take_back(&mut self, client: u64, key: &str) -> Result<()> {
-    let own = |event: &Event| event.key.as_deref() == Some(key);
-    if let Some(at) = self.queue.iter().position(|(event, cuts)| own(event) && *cuts == 0) {
+  /// Take a question back that an agent asked by the call with this key. One that waits still is never heard. The call hears that it has ended.
+  pub(crate) fn take_back(&mut self, agent: &str, key: String) -> Result<()> {
+    let own = format!("{agent} {key}");
+    if let Some(at) = self.queue.iter().position(|(event, cuts)| event.key.as_ref() == Some(&own) && *cuts == 0) {
       self.queue.remove(at);
     } else if !self.ended() && self.halted.is_none() {
-      return self.receive(Event { key: Some(format!("stop {key}")), said: json!(["stop", null, key]).to_string(), client: Some((client, key.to_owned())), ..Event::default() });
+      return self.receive(Event { key: Some(format!("stop {own}")), said: json!(["stop", null, own]).to_string(), client: Some((CALL, key)), ..Event::default() });
     }
-    self.wants.push(Want::Tell(client, json!({"ended": key, "why": "it was taken back"}).to_string()));
+    self.takes_back(Some((CALL, key)));
     Ok(())
+  }
+
+  /// Tell who took a question back that no agent ever heard it.
+  fn takes_back(&mut self, who: Option<(u64, String)>) {
+    self.wants.extend(who.map(|(client, key)| Want::Tell(client, json!({"ended": key, "why": "it was taken back"}).to_string())));
   }
 
   /// The end of a call, as the agent hears it.
@@ -649,9 +661,12 @@ impl Session {
       if let Some(rest) = event.said.strip_prefix(r#"["stop",null,"#) {
         // Only now the question has its place, so it has its name.
         let key: String = serde_json::from_str(rest.trim_end_matches(']'))?;
-        let Some(row) = self.log.place(&key, |row, _| row)? else { continue };
+        let Some(row) = self.log.place(&key, |row, _| row)? else {
+          self.takes_back(event.client.take());
+          continue;
+        };
         event.said = json!(["stop", format!("ask{row}")]).to_string();
-        if let Some((client, key)) = event.client.take().filter(|(client, _)| !self.asked.iter().any(|(known, ..)| known == client)) {
+        if let Some((client, key)) = event.client.take().filter(|(client, key)| !self.asked.iter().any(|(known, own, _)| (known, own) == (client, key))) {
           self.asked.push((client, key, format!("ask{row}")));
         }
       }
@@ -677,11 +692,6 @@ impl Session {
       return Ok(());
     }
     let late = self.asleep.is_none() && self.clock.is_some_and(|due| due <= now);
-    if self.rests() {
-      for (who, may) in mem::take(&mut self.lost) {
-        self.lose(&who, may)?;
-      }
-    }
     if self.ended() || !self.rests() || self.returns()? || self.halted.is_some() || self.queue.is_empty() && !late {
       self.lets();
       return Ok(());
@@ -711,7 +721,7 @@ impl Session {
 
   /// Let the sandbox of an agent that rests go, once the disk has its memory: the next event then opens it at once and plays nothing again.
   fn lets(&mut self) {
-    if self.asleep.is_none() || !self.rests() || !self.queue.is_empty() || self.saves {
+    if self.asleep.is_none() || !self.rests() || !self.queue.is_empty() || self.saves || self.way.is_some() {
       return;
     }
     if self.life.as_ref().is_some_and(|life| life.since > 0) {
@@ -728,7 +738,7 @@ impl Session {
 
   /// Whether its sandbox is open while nothing is due.
   pub(crate) fn idle(&self, now: f64) -> bool {
-    self.wakes() && self.rests() && self.queue.is_empty() && self.clock.is_none_or(|due| due > now)
+    self.wakes() && self.rests() && self.way.is_none() && self.queue.is_empty() && self.clock.is_none_or(|due| due > now)
   }
 
   /// Let the sandbox go. The next event opens it again.
@@ -758,7 +768,7 @@ impl Session {
 
   /// When it must be looked at again, though nothing comes.
   pub(crate) fn clock(&self) -> Option<f64> {
-    self.clock.filter(|_| self.asleep.is_none() && self.late.is_none() && self.rests() && self.halted.is_none() && !self.leaves())
+    self.clock.filter(|_| self.asleep.is_none() && self.late.is_none() && self.rests() && self.halted.is_none() && self.way.is_none())
   }
 }
 
@@ -814,15 +824,16 @@ impl Session {
     match (got, &mut self.life) {
       (Ok((sandbox, prints, clock, played)), Some(life)) => {
         (life.sandbox, life.prints, life.since, self.clock) = (Some(sandbox), prints, played, clock);
-        // Else each start plays them once more, until the agent has stepped so often itself.
-        if played >= EVERY {
+        // Else each start plays them once more, until the agent has stepped so often itself. On a way back this is the memory of a moment that is
+        // over, and a start would take it for that of now.
+        if played >= EVERY && self.way.is_none() {
           self.save();
         }
         Ok(())
       }
       // A log that cannot be read is no fault of its agent, and the next start goes on from a spare.
       (Err(why), Some(_)) if Log::mend(&self.folder.join("log"))? => Err(Fault(format!("the log of {} is damaged: {why}", self.name))),
-      (Err(why), Some(_)) => if self.stays(&format!("that moment does not open again: {why}"))? { Ok(()) } else { self.fails(&why.to_string()) },
+      (Err(why), Some(_)) => if self.way.is_some() { self.stays(&format!("that moment does not open again: {why}")) } else { self.fails(&why.to_string()) },
       (_, None) => Ok(()),
     }
   }
@@ -929,7 +940,7 @@ impl Session {
     if event.client.is_some() {
       self.known(event)?;
     }
-    if kind(&event.said) == "back" { self.tells_way()?; }
+    if kind(&event.said) == "back" { self.way = None; self.tells_way()?; }
     if another {
       self.renew()?;
     }
@@ -1012,8 +1023,7 @@ impl Session {
     self.log.record_undone(&step, &why)?;
     let event = &step.event;
     if kind(&event.said) == "back" {
-      self.queue.push_front((step.event, 0));
-      return self.stays(&told).map(drop);
+      return self.stays(&told);
     }
     if self.born.is_none() && self.made != BORN {
       self.tell(event, Err(format!("this agent could not begin: {last}")));
@@ -1124,7 +1134,7 @@ impl Session {
       Ok(Call::Answer(one)) => return self.answer(call, one),
       Ok(Call::Stop(one)) => return self.leave(&one.id).and_then(|()| self.settle(&call)),
       // The way back begins once each call of this step stands here.
-      Ok(Call::Back(one)) => return if self.log.moment(one.to)?.is_some() { Ok(()) } else { self.end(&call, Err(self.nowhere(one.to))) },
+      Ok(Call::Back(one)) => return self.leads(Way { to: one.to, model: one.model, given: one.given, event: Event { settles: vec![call], ..Event::default() }, stands: false }),
       Ok(Call::Take(one)) => Want::Take(call, one.name),
       Ok(Call::Change(one)) => Want::Change(call, one),
       Ok(Call::Trial(_)) if stopped => return self.settle(&call),
@@ -1213,26 +1223,29 @@ impl Session {
 
   /// End what somebody may not do any more: what he said and no step took, what his asks and his commands still do, and each question that
   /// waits for him.
-  pub(crate) fn lose(&mut self, who: &str, may: May) -> Result<()> {
-    if !self.rests() {
-      // The step that runs now can take something of his.
-      self.lost.push((who.to_owned(), may));
+  pub(crate) fn lose(&mut self, may: impl Fn(&str) -> May) -> Result<()> {
+    if self.ended() {
+      return Ok(());
     }
     for (event, cuts) in mem::take(&mut self.queue) {
       let needs = needs(&event.said);
-      let his = event.key.as_ref().and_then(|key| key.strip_prefix(who)).is_some_and(|key| key.starts_with(' '));
-      if his && may < needs { self.tell(&event, Err(format!("{who} may not {} here any more", needs.word()))) } else { self.queue.push_back((event, cuts)) }
+      let who = event.key.as_deref().and_then(|key| key.split_once(' ')).map(|(who, _)| who);
+      if let Some(who) = who.filter(|who| who.starts_with('@') && may(who) < needs) {
+        self.tell(&event, Err(format!("{who} may not {} here any more", needs.word())));
+      } else {
+        self.queue.push_back((event, cuts));
+      }
     }
-    let asked = |said: &str| may < May::Speak && matches!(Call::of(said), Ok(Call::Ask(one)) if one.to == who);
-    let sent: Vec<String> = self.open.iter().filter(|(_, said)| asked(said)).map(|(name, _)| name.clone()).collect();
-    for name in sent {
+    let asked = |said: &str| if let Ok(Call::Ask(one)) = Call::of(said) { Some(one.to).filter(|who| who.starts_with('@') && who != "@people" && may(who) < May::Speak) } else { None };
+    let sent: Vec<(String, String)> = self.open.iter().filter_map(|(name, said)| Some((name.clone(), asked(said)?))).collect();
+    for (name, who) in sent {
       self.end(&name, Err(format!("{who} may not answer any more: ask somebody else")))?;
     }
     for name in self.busy()? {
-      let row = name.trim_start_matches(|sign: char| sign.is_ascii_alphabetic()).parse().unwrap_or(0);
+      let row = placed(&name);
       let Some(told) = self.log.said(row)? else { continue };
       let by = if kind(&told) == "ask" { self.log.heard(&name)?.map(|(_, by)| by) } else { self.log.author(row)? };
-      if by.as_deref() == Some(who) && may < needs(&told) {
+      if by.is_some_and(|by| may(&by) < needs(&told)) {
         self.receive(said(&("stop", name)))?;
       }
     }
@@ -1249,25 +1262,20 @@ impl Session {
     Ok(())
   }
 
-  /// What came of the line of a call, as a client reads it, and whether that was the last of it. The call ends only here, once the other side
+  /// What came of the line of a call, as a client reads it. The call ends only here, once the other side
   /// has kept its part, so a kill between the two leaves it open and the next start says it again.
-  pub(crate) fn receipt(&mut self, call: &str, line: &Value) -> Result<bool> {
-    let Some(said) = self.open.get(call) else { return Ok(true) };
+  pub(crate) fn receipt(&mut self, call: &str, line: &Value) -> Result<()> {
+    let Some(said) = self.open.get(call) else { return Ok(()) };
     let (stopped, kind) = (self.log.stopped(call)?, kind(said));
     let got = match line.as_object().into_iter().flatten().find(|(name, _)| !matches!(name.as_str(), "seen" | "key")) {
       _ if line.get("why").is_some() => Err(line.get("why").and_then(Value::as_str).unwrap_or_default().to_owned()),
       _ if line.get("answered").is_some() => Ok(line.get("value").cloned().unwrap_or_default()),
-      _ if line.get("kept").is_some() && kind == "ask" => return Ok(false),
+      _ if line.get("kept").is_some() && kind == "ask" => return Ok(()),
       _ if line.get("kept").is_some() => Ok(line.get("agent").or_else(|| line.get("text")).cloned().unwrap_or_default()),
       Some((_, seen)) if line.get("seen").is_some() => Ok(seen.clone()),
-      _ => return Ok(false),
+      _ => return Ok(()),
     };
-    if stopped || kind == "say" {
-      self.settle(call)?;
-    } else {
-      self.end(call, got)?;
-    }
-    Ok(true)
+    if stopped || kind == "say" { self.settle(call) } else { self.end(call, got) }
   }
 
   /// End a reply that still runs, and tell the agent why. What it ran stands.

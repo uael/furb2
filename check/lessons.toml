@@ -264,6 +264,7 @@ held = [
   { law = "The list of the accounts says who answers, and not which one holds the cache.", case = "kits/claude/try.py a new order of the accounts leaves an open conversation where it is" },
   { law = "Who acts next is one state of an ask, made from what is open.", case = "check/orders.py two replies at once" },
   { law = "Progress is something that the ask never had, not a count of replies.", case = "check/orders.py what is printed again counts as progress" },
+  { law = "The trial of a newer build has time for each agent of the session, and people read how far it came and that nothing is lost.", case = "check/builds.py late", at = "crates/furb-session", line = "MOST * f64::from(each)", instead = "MOST * f64::from(each.min(1))" },
 ]
 gap = [
   { law = "Who hears an end is its owner, stated, not guessed from five flags.", see = "heard, loud, ended, news and called in text/engine.py", where = "text/engine.py" },
@@ -323,11 +324,16 @@ held = [
   { law = "A kit that is off leaves no verb, no hook, no program and no call.", case = "check/orders.py a kit that is off leaves its calls" },
   { law = "A close ends the ask and not the work.", case = "check/orders.py a close ends what was left to run" },
   { law = "A stop ends what it names and nothing beside it.", case = "check/breaks.py alone" },
+  { law = "A question that is taken back ends, also when nobody had heard it yet.", case = "check/breaks.py asklost", at = "crates/furb-session", line = "self.takes_back(event.client.take());", instead = "drop(event.client.take());" },
   { law = "An agent that is deleted goes at once, also when the end of its command is on the way to it.", case = "check/breaks.py undying", at = "crates/furb-session", line = 'if self.life.is_none() => self.misses(&step.event)', instead = 'if self.life.is_none() => { self.tell(&step.event, Err(String::new())); Ok(()) }' },
   { law = "An agent that ends leaves no command, no asker and no name behind.", case = "check/breaks.py retired", at = "crates/furb-machine", line = 'kill_process_group(one.id, signal)', instead = 'Ok((one.id, signal)).map(drop)' },
   { law = "A right that is taken away ends each command that it began.", case = "check/breaks.py revoked", at = "crates/furb-machine", line = 'kill_process_group(one.id, signal)', instead = 'Ok((one.id, signal)).map(drop)' },
+  { law = "A right that is taken away ends what it began, also when a kill comes right after somebody read that it is gone.", case = "check/breaks.py regains", at = "crates/furb-session", line = "session.judged != self.people.changed", instead = "session.judged + 1 < self.people.changed" },
   { law = "An agent reads with its next turn that a person was let in, got another right or lost it, once each, and no model is woken for it.", case = "check/breaks.py righted", at = "crates/furb-session", line = "if may != was {", instead = "if may != was && by.is_empty() {" },
   { law = "An agent that goes back leaves no command of the time that it left.", case = "check/breaks.py back", at = "crates/furb-machine", line = 'kill_process_group(one.id, signal)', instead = 'Ok((one.id, signal)).map(drop)' },
+  { law = "A way back that does not open again stops nothing.", case = "check/breaks.py backfails", at = "crates/furb-session", line = "if !way.stands {", instead = "if !way.stands && (self.gives_up(&way.event.settles, way.to)? || true) {" },
+  { law = "Who goes on after a way back that failed hears the end of each command that was stopped for it.", case = "check/breaks.py strays", at = "crates/furb-session", line = "if !self.open.contains_key(&call) && let", instead = "if self.open.contains_key(&call) && let" },
+  { law = "The memory of a moment to which an agent goes back is never kept as that of now, so one that stays is who it was.", case = "check/breaks.py strays", at = "crates/furb-session", line = "if played >= EVERY && self.way.is_none() {", instead = "if played >= EVERY {" },
   { law = "A second stop ends a program that catches everything.", case = "check/orders.py a program that catches its stop runs for ever" },
 ]
 gap = [
@@ -448,6 +454,7 @@ once = "A desktop build that broke on main for days, two branches that were each
 held = [
   { law = "main moves only to a merge that was built as a whole.", at = "check/land.py", line = 'must("git", "merge", "-q", "--ff-only", must("git", "rev-parse", "HEAD"), at=ROOT)' },
   { law = "A program that landed reads the texts of its own commit, whatever stands open in a tree.", case = "check/placed.py the texts come from the folder in which others write" },
+  { law = "A landing takes no build away whose texts an open session reads.", case = "check/placed.py the texts that a session reads are taken away" },
   { law = "Others get a build only once its daemon, its window and an answer came, and the landing names the owner of one that fails.", case = "check/placed.py a build that does not live is given to all" },
   { law = "What breaks on main is told with what changed since it held, so its owner repairs it at once.", at = "check/land.py", line = 'held = ROOT / f".git/xtask/{name}.main"' },
   { law = "Two landings at once never put on main what failed.", at = "check/land.py", line = 'fcntl.flock(lock, fcntl.LOCK_EX)' },

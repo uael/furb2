@@ -1,6 +1,6 @@
 //! clear: how an agent begins anew. It goes back to before the first word that somebody said to it, so nothing is deleted, and each past that it left
 //! can come back. No kit is asked, so it holds with none, and for an agent that cannot go on.
-use super::{Session, Want, said};
+use super::{Session, Want, back::Way, said};
 use crate::{Result, call::{self, Call}};
 use furb_log::{Event, Left};
 use furb_machine::now;
@@ -31,7 +31,7 @@ impl Session {
           self.dozes(None)?;
         }
         let model = self.named().into_owned();
-        self.frees(row, Some(model), event)
+        self.leads(Way { to: row, model: Some(model), event, ..Way::default() })
       }
       Ok(_) => {
         self.tell(&event, Err(format!("{} is still working, so nothing changed. /clear{} stop stops this first: {}", self.name, words.trim_end(), busy.join(", "))));

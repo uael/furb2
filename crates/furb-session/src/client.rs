@@ -1,24 +1,22 @@
 //! client: what a session keeps of one who speaks to it. What is told once is told again only when it changed.
 use crate::people::People;
-use compio::net::UnixStream;
+use compio::{io::AsyncWrite as _, net::UnixStream, time::sleep};
 use furb_protocol::{Caller, KEPT, May, Stage, person};
+use futures_util::{FutureExt as _, select_biased};
 use serde::{Serialize, Serializer};
-use std::{collections::BTreeMap, mem, rc::Rc};
+use std::{collections::BTreeMap, mem, pin::pin, rc::Rc, time::Duration};
 
 /// With more than so many bytes that a client has not read, or so many looks that run, none of its lines is taken.
 const UNREAD: usize = 1 << 20;
 const LOOKS: usize = 8;
+const SILENT: Duration = Duration::from_secs(35);
 
-/// Where the lines for a client go.
-pub(crate) enum To {
-  /// Through a connection.
-  Stream(Rc<UnixStream>),
-  /// To the call of an agent here, which says a line as any client does.
-  Call(String, String),
-}
+/// The client as which each call of an agent speaks. A line for it finds the call by the key that it names.
+pub(crate) const CALL: u64 = 0;
 
+/// One end of a connection.
 pub(crate) struct Client {
-  pub(crate) to: To,
+  pub(crate) stream: Rc<UnixStream>,
   pub(crate) sending: bool,
   pub(crate) said: Vec<u8>,
   pub(crate) caller: Caller,
@@ -31,8 +29,6 @@ pub(crate) struct Client {
   pub(crate) flows: BTreeMap<(String, String), u64>,
   /// How far it was told who takes part.
   people: u64,
-  /// When its last line came.
-  pub(crate) spoke: f64,
   /// How many looks of it run.
   pub(crate) looks: usize,
   /// Lines that wait until it has read what it was told, as the reader of the socket gave them.
@@ -78,9 +74,27 @@ pub(crate) fn refused(key: &str, why: &str) -> String {
   text(&BTreeMap::from([("refused", key), ("why", why)]))
 }
 
+/// What a client writes, or nothing once he left or was silent for so long. Then what still goes to him ends too.
+pub(crate) async fn receive(mut stream: &UnixStream, rest: Vec<u8>, most: Option<Duration>) -> Option<(usize, Vec<u8>)> {
+  let lines = furb_protocol::lines(stream, rest);
+  let Some(most) = most else { return lines.await };
+  select_biased! {
+    lines = pin!(lines.fuse()) => return lines,
+    () = pin!(sleep(most).fuse()) => {}
+  }
+  // It fails only when he left just now, and that ends it all the same.
+  let _left = stream.shutdown().await;
+  None
+}
+
 impl Client {
-  pub(crate) fn new(to: To, caller: Caller) -> Self {
-    Self { to, sending: false, said: Vec::new(), caller, halted: Vec::new(), heard: BTreeMap::new(), config: 0, flows: BTreeMap::new(), people: 0, spoke: f64::INFINITY, looks: 0, held: None }
+  pub(crate) fn new(stream: Rc<UnixStream>, caller: Caller) -> Self {
+    Self { stream, sending: false, said: Vec::new(), caller, halted: Vec::new(), heard: BTreeMap::new(), config: 0, flows: BTreeMap::new(), people: 0, looks: 0, held: None }
+  }
+
+  /// How long it may say nothing. The machine of a window that is silent for longer is gone, and so is who does not read that it ends.
+  pub(crate) fn patience(&self) -> Option<Duration> {
+    matches!(self.caller.stage, Stage::Window | Stage::Ends).then_some(SILENT)
   }
 
   /// Whether it was told so much that it must read before it is heard again.
@@ -130,5 +144,25 @@ impl Client {
       bytes.shrink_to(KEPT);
       self.said = bytes;
     }
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  use compio::{io::AsyncWriteExt as _, runtime::Runtime};
+  use futures_util::join;
+  use std::os::unix::net;
+
+  /// A window that read nothing more and said nothing more kept its connection, and all that waited for it there, for as long as the daemon lived.
+  #[test]
+  fn what_waits_for_a_window_ends_once_it_says_nothing_for_too_long() {
+    Runtime::new().unwrap().block_on(async {
+      let [own, mut window] = <[_; 2]>::from(net::UnixStream::pair().unwrap()).map(|one| UnixStream::from_std(one).unwrap());
+      window.write_all("{}\n").await.0.unwrap();
+      assert_eq!(receive(&own, Vec::new(), Some(Duration::from_secs(60))).await, Some((3, b"{}\n".to_vec())));
+      let (heard, (well, _)) = join!(receive(&own, Vec::new(), Some(Duration::from_millis(1))), furb_protocol::send(&own, vec![b'x'; 1 << 24], false));
+      assert_eq!((heard, well), (None, false));
+    });
   }
 }

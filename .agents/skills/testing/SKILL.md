@@ -70,6 +70,7 @@ Let `cargo xtask check` build, or join a build to its checks by `&&`: with `;` e
 - **It fails by its own law.** A crash, or another law that breaks, proves nothing on this one. A planted fault names the law that must see it, and a runner that takes each exception for a fault that was seen counts what never played.
 - **The good case comes first.** A broken setup refuses each bad case too, so a check of a judge ends when the good one is refused.
 - **What is judged is there first.** A check that nothing wrong shows also passes on an empty screen, an empty log and a refusal by another guard than the one that is meant.
+- **A refusal quotes the command.** A law that seeks `moved` in what came of `git mv a b && echo moved` holds when the command failed too: say that no fault stands there, or make the word as it runs.
 - **A retry eats a fault that is planted once.** Fail each request of the step, and cut the work in its middle.
 - **A race says that it came.** End with a law such as "a stop stood in the log and no mark in the folder at the kill", whose fault reads "this proves nothing". A random run counts what each kind of fault met, and fails when it never met one, at the size that the check really runs.
 - **Each planted fault has a scene.** The random walks change with each new kit, program or event, so a fault that they alone see is missed one day.
@@ -86,6 +87,7 @@ Let `cargo xtask check` build, or join a build to its checks by `&&`: with `;` e
 - Each test has a folder, a server and a port of its own, and ends its processes and theirs: start it with `start_new_session=True` and send SIGKILL to the group until `ProcessLookupError`, as `kill` in `kits/rex/try.py` does. Wait for each, then remove its folder. Cases and planted faults of a `try.py` run at once.
 - A planted fault plays only the part whose law it breaks, and ends at that law. A repository that a check makes holds only the files that the program under it reads, as `small` in `check/placed.py`.
 - A check that runs others says each result as it ends, and gives each a limit.
+- What a test starts has a limit of its own, such as 30 s: a planted fault let a command of 600 s go on, and each play of it took them all.
 - The planted faults of `check/orders.py` cost far more than its walks, so they play on main after a landing. Play yours before it: `uv run --no-project check/orders.py 600 1 <words of its name>`.
 
 ## 6. When it is red

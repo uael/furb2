@@ -3,7 +3,7 @@
 //! line of a client.
 use crate::{
   Fault, Result,
-  client::{Client, One, To, refused, text},
+  client::{CALL, Client, One, receive, refused, text},
   call::Call,
   crash,
   build::Build,
@@ -33,8 +33,6 @@ pub(crate) use over::{copy, take};
 
 /// How often the files of the settings are looked at while somebody looks on or work runs, in seconds.
 const LOOK: f64 = 0.5;
-/// After so many seconds with no word of a window, its machine is gone.
-const SILENT: f64 = 35.0;
 /// Where the folder of an agent goes at once when it is deleted. No agent has a name with a dot.
 const GONE: &str = ".gone";
 /// Its name there when it never began: nobody heard it, so its own name is free again.
@@ -57,11 +55,11 @@ enum Job {
   /// The log of an agent comes onto the disk up to this row, and then what waited for that goes on.
   Sync { agent: Rc<str>, log: PathBuf, row: i64, wants: Vec<Want> },
   Accept(Rc<UnixListener>),
-  Receive { client: u64, stream: Rc<UnixStream>, rest: Vec<u8> },
+  Receive { client: u64, stream: Rc<UnixStream>, rest: Vec<u8>, most: Option<Duration> },
   Send { client: u64, stream: Rc<UnixStream>, bytes: Vec<u8>, last: bool },
   Look { client: u64, key: String, places: Arc<Places>, config: Arc<Config>, look: Look },
   /// Asks whether the model of an agent that another one begins answers now. The line of that call waits for it.
-  Begin { client: u64, line: Value, places: Arc<Places>, config: Arc<Config>, model: String },
+  Begin { who: String, line: Value, places: Arc<Places>, config: Arc<Config>, model: String },
   /// Runs the program of a kit that answers a question of a window.
   Show { asked: String, places: Arc<Places>, config: Arc<Config>, kit: String, said: Value },
 }
@@ -76,7 +74,7 @@ enum Came {
   Sent { client: u64, well: bool, bytes: Vec<u8> },
   Looked { client: u64, key: String, got: Outcome<(&'static str, Value)> },
   Shown { asked: String, value: Value },
-  Begins { client: u64, line: Value, answers: Outcome<()> },
+  Begins { who: String, line: Value, answers: Outcome<()> },
 }
 
 /// What a client hears once no event of these waits: the agent of each, and its key.
@@ -126,13 +124,13 @@ async fn run(job: Job) -> Came {
       let stream = socket.accept().await.ok().map(|(stream, _)| stream);
       Came::Client { socket, stream }
     }
-    Job::Receive { client, stream, rest } => Came::Heard { client, lines: furb_protocol::lines(&stream, rest).await },
+    Job::Receive { client, stream, rest, most } => Came::Heard { client, lines: receive(&stream, rest, most).await },
     Job::Send { client, stream, bytes, last } => {
       let (well, bytes) = furb_protocol::send(&stream, bytes, last).await;
       Came::Sent { client, well: well && !last, bytes }
     }
     Job::Look { client, key, places, config, look } => Came::Looked { client, key, got: look::look(places, config, look).await },
-    Job::Begin { client, line, places, config, model } => Came::Begins { client, line, answers: apart(move || look::lacks(&places, &config, &model)).await },
+    Job::Begin { who, line, places, config, model } => Came::Begins { who, line, answers: apart(move || look::lacks(&places, &config, &model)).await },
     Job::Show { asked, places, config, kit, said } => Came::Shown { asked, value: look::show(&places, &config, &kit, &said).await },
   }
 }
@@ -252,9 +250,8 @@ impl Host {
     self.lock.stands()?;
     self.full = disk::full(&self.folder)?;
     if let Some(why) = &self.full {
-      let clients = &self.clients;
       for session in self.agents.values_mut() {
-        session.refuse(why, |client| clients.get(&client).is_some_and(|one| matches!(one.to, To::Stream(_))));
+        session.refuse(why, |client| client != CALL);
       }
       return Ok(());
     }
@@ -284,6 +281,10 @@ impl Host {
   /// waits, and never lies in a queue that nothing wakes.
   fn follow(&mut self, now: f64) -> Result<()> {
     self.grant(false)?;
+    for session in self.agents.values_mut().filter(|session| session.judged != self.people.changed && session.rests()) {
+      session.judged = self.people.changed;
+      session.lose(|who| self.people.may(who))?;
+    }
     loop {
       let holds = self.holds();
       for session in self.agents.values_mut() {
@@ -338,20 +339,15 @@ impl Host {
     match want {
       Want::Do(task) => self.jobs.push(Job::Of(Rc::clone(agent), task)),
       Want::Tell(client, line) => self.put(client, &line)?,
-      Want::Say { call, who, line } => {
-        let model = self.begins_on(agent, &who, &line);
-        let client = self.speaker(agent, call, who);
-        match model {
-          Some(model) => self.jobs.push(Job::Begin { client, line, places: Arc::clone(&self.home.places), config: Arc::clone(&self.home.config), model }),
-          None => self.hear(client, &line.to_string())?,
-        }
+      Want::Say { who, line, .. } => match self.begins_on(agent, &who, &line) {
+        Some(model) => self.jobs.push(Job::Begin { who, line, places: Arc::clone(&self.home.places), config: Arc::clone(&self.home.config), model }),
+        None => self.speaks(&who, &line)?,
       }
       Want::TakeBack { call, to } => {
-        let key = format!("{agent} {agent}.{call}");
-        let client = self.speaker(agent, call, agent.to_string());
+        let key = format!("{agent}.{call}");
         match self.agents.get_mut(&to) {
-          Some(session) => session.take_back(client, &key)?,
-          None => self.put(client, &json!({"ended": key, "why": format!("no agent is named {to}")}).to_string())?,
+          Some(session) => session.take_back(agent, key)?,
+          None => self.put(CALL, &json!({"ended": key, "why": format!("no agent is named {to}")}).to_string())?,
         }
       }
       Want::Known { call, to } => {
@@ -385,38 +381,33 @@ impl Host {
   }
 
   /// An agent begins now, or its call hears why not. A stop came first when the call is no more, or says so.
-  fn begins(&mut self, client: u64, line: &Value, answers: Outcome<()>) -> Result<()> {
-    let Some(To::Call(name, call)) = self.clients.get(&client).map(|one| &one.to) else { return Ok(()) };
-    let stopped = self.agents.get(name).map(|session| session.log.stopped(call)).transpose()?.unwrap_or(true);
+  fn begins(&mut self, who: &str, line: &Value, answers: Outcome<()>) -> Result<()> {
+    let key = line.get("key").and_then(Value::as_str).unwrap_or_default();
+    let Some((session, call)) = key.split_once('.').and_then(|(agent, call)| Some((self.agents.get(agent)?, call))) else { return Ok(()) };
+    let stopped = !session.open.contains_key(call) || session.log.stopped(call)?;
     match answers.and_then(|()| if stopped { Err("it was stopped".to_owned()) } else { Ok(()) }) {
-      Err(why) => self.put(client, &refused(line.get("key").and_then(Value::as_str).unwrap_or_default(), &why)),
-      Ok(()) => self.hear(client, &line.to_string()),
+      Err(why) => self.put(CALL, &refused(key, &why)),
+      Ok(()) => self.speaks(who, line),
     }
   }
 
-  /// The client as which a call speaks.
-  fn speaker(&mut self, agent: &str, call: String, who: String) -> u64 {
-    let known = self.clients.iter().find(|(_, one)| matches!(&one.to, To::Call(name, own) if name == agent && *own == call)).map(|(id, _)| *id);
-    known.unwrap_or_else(|| {
-      self.came += 1;
-      self.clients.insert(self.came, Client::new(To::Call(agent.to_owned(), call), Caller { who, from: None, last: None, view: None, stage: Stage::Speaks }));
-      self.came
-    })
+  /// Do what the line of a call asks in the name of `who`.
+  fn speaks(&mut self, who: &str, line: &Value) -> Result<()> {
+    let (line, mut caller) = (line.to_string(), Caller { stage: Stage::Speaks, ..Caller::new(who) });
+    let asked = caller.asked(&line, self.people.may(who), self.people.owner());
+    self.asks(CALL, who, asked)
   }
 
-  /// Queue a line for a connection, or give it to the call that speaks as this client. One who left hears nothing.
+  /// Queue a line for a connection, or give it to the call whose key it names. One who left hears nothing.
   fn put(&mut self, client: u64, line: &str) -> Result<()> {
-    let Some(one) = self.clients.get_mut(&client) else { return Ok(()) };
-    let over = match &one.to {
-      To::Stream(_) => {
-        one.said.extend_from_slice(line.as_bytes());
-        one.said.push(b'\n');
-        false
-      }
-      To::Call(agent, call) => self.agents.get_mut(agent).map_or(Ok(true), |session| session.receipt(call, &serde_json::from_str(line)?))?,
-    };
-    if over {
-      self.clients.remove(&client);
+    if client == CALL {
+      let line: Value = serde_json::from_str(line)?;
+      let key = ["kept", "seen", "answered", "ended", "refused"].iter().find_map(|word| line.get(word)?.as_str()?.split_once('.'));
+      return key.and_then(|(agent, call)| Some((self.agents.get_mut(agent)?, call))).map_or(Ok(()), |(session, call)| session.receipt(call, &line));
+    }
+    if let Some(one) = self.clients.get_mut(&client) {
+      one.said.extend_from_slice(line.as_bytes());
+      one.said.push(b'\n');
     }
     Ok(())
   }
@@ -441,8 +432,8 @@ impl Host {
     if let Some(one) = self.clients.get_mut(&client) {
       if read < end {
         one.held = Some((end - read, text));
-      } else if let To::Stream(stream) = &one.to {
-        self.jobs.push(Job::Receive { client, stream: Rc::clone(stream), rest: text });
+      } else {
+        self.jobs.push(Job::Receive { client, stream: Rc::clone(&one.stream), rest: text, most: one.patience() });
       }
     }
     Ok(())
@@ -451,21 +442,28 @@ impl Host {
   /// What a client asked with one line.
   fn hear(&mut self, client: u64, line: &str) -> Result<()> {
     let Some(one) = self.clients.get_mut(&client).filter(|one| one.caller.stage != Stage::Ends) else { return Ok(()) };
-    one.spoke = now();
     let asked = one.caller.asked(line, self.people.may(&one.caller.who), self.people.owner());
     let who = one.caller.who.clone();
+    self.asks(client, &who, asked)
+  }
+
+  /// Do what `who` asks as this client.
+  fn asks(&mut self, client: u64, who: &str, asked: Result<Asked, Refused>) -> Result<()> {
     let none = |to: &str| format!("no agent is named {to}");
-    let person = matches!(one.to, To::Stream(_));
     let Asked { key, mut to, what } = match asked {
       Ok(asked) => asked,
       Err(Refused { key, why }) => return self.put(client, &refused(&key, &why)),
     };
     let (said, command, settles) = match what {
-      What::Nothing | What::Login(_) | What::Older(..) | What::View { .. } if matches!(one.to, To::Call(..)) => return self.put(client, &refused(&key, ONCE)),
-      What::Nothing => return Ok(()),
-      What::Login(name) => { one.login(&name, &self.people); return Ok(()); }
+      What::Nothing if client != CALL => return Ok(()),
+      What::Login(name) if let Some(one) = self.clients.get_mut(&client) => { one.login(&name, &self.people); return Ok(()); }
+      What::Older(before, most) if let Some(one) = self.clients.get_mut(&client) => return older(one, (&to, self.agents.get(&*to)), before, most),
+      What::View { of, before, most } if let Some(one) = self.clients.get_mut(&client) => return view(one, &self.agents, &of, (before.as_ref(), most)),
+      What::Nothing | What::Login(_) | What::Older(..) | What::View { .. } => return self.put(client, &refused(&key, ONCE)),
       What::Look(look) => {
-        one.looks += 1;
+        if let Some(one) = self.clients.get_mut(&client) {
+          one.looks += 1;
+        }
         self.jobs.push(Job::Look { client, key: key.into_owned(), places: Arc::clone(&self.home.places), config: Arc::clone(&self.home.config), look });
         return Ok(());
       }
@@ -483,26 +481,24 @@ impl Host {
         let past = self.agents.get(&*to).map(|session| session.past(row, upto)).transpose()?.flatten();
         return self.put(client, &past.map_or_else(|| refused(&key, &if row == 0 { none(&to) } else { format!("{to} has no row {row}") }), |past| json!({"seen": key, "past": past}).to_string()));
       }
-      What::Older(before, most) => return older(one, (&to, self.agents.get(&*to)), before, most),
-      What::View { of, before, most } => return view(one, &self.agents, &of, (before.as_ref(), most)),
       What::Begin(begin) => return self.begin((format!("{who} {key}"), (client, key.into_owned())), &to, &begin),
       What::End(how) => return self.end((client, &key), &to, how),
-      What::Stop => return self.stop((client, &key), &who),
+      What::Stop => return self.stop((client, &key), who),
       What::Event(said, command) => (said, command, Vec::new()),
-      What::Said(words) => match self.meant(person, (&who, &key, to), &words)? {
+      What::Said(words) => match self.meant(client != CALL, (who, &key, to), &words)? {
         Ok((reader, said)) => { to = reader; (said, None, Vec::new()) }
         Err(why) => return self.put(client, &refused(&key, &why)),
       },
-      What::Answer(name, value) => match self.answered(&who, &to, (&name, value))? {
+      What::Answer(name, value) => match self.answered(who, &to, (&name, value))? {
         Ok(said) => (said, None, vec![name.into_owned()]),
         Err(why) => return self.put(client, &refused(&key, &why)),
       },
     };
-    if let Some(line) = command.as_deref() && let Some(told) = self.itself((&who, person), &key, line)? {
+    if let Some(line) = command.as_deref() && let Some(told) = self.itself((who, client != CALL), &key, line)? {
       return self.put(client, &told);
     }
     // A word of an agent waits in the queue of the other one instead.
-    if let Some(why) = self.full.clone().filter(|_| person) {
+    if let Some(why) = self.full.clone().filter(|_| client != CALL) {
       return self.put(client, &refused(&key, &why));
     }
     // The key names who speaks too, so nobody takes the key of another or one of furb.
@@ -604,12 +600,9 @@ impl Host {
       Err(why) => return Ok(refused(key, &why)),
     };
     if may == May::Nothing {
-      for one in self.clients.values_mut().filter(|one| one.caller.who == who && matches!(one.to, To::Stream(_))) {
+      for one in self.clients.values_mut().filter(|one| one.caller.who == who) {
         one.end("your invitation to this session ended");
       }
-    }
-    for session in self.agents.values_mut() {
-      session.lose(&who, may)?;
     }
     let now = format!("{who} may {} now", may.word());
     if may != was {
@@ -650,9 +643,6 @@ impl Host {
 
   /// Keep who came and who is gone, and tell each client who takes part when that changed.
   fn presence(&mut self, now: f64) -> Result<()> {
-    for one in self.clients.values_mut().filter(|one| one.caller.stage == Stage::Window && now > one.spoke + SILENT) {
-      one.end("");
-    }
     if self.full.is_none() {
       let clients = &self.clients;
       self.people.look(|who| clients.values().any(|one| one.caller.stage == Stage::Window && one.caller.who == who), now)?;
@@ -766,8 +756,8 @@ impl Host {
         self.jobs.push(Job::Accept(socket));
         if let Some(stream) = stream.map(Rc::new) {
           self.came += 1;
-          self.clients.insert(self.came, Client::new(To::Stream(Rc::clone(&stream)), Caller::new(self.people.owner())));
-          self.jobs.push(Job::Receive { client: self.came, stream, rest: Vec::new() });
+          self.clients.insert(self.came, Client::new(Rc::clone(&stream), Caller::new(self.people.owner())));
+          self.jobs.push(Job::Receive { client: self.came, stream, rest: Vec::new(), most: None });
         }
       }
       Came::Heard { client, lines: Some((end, text)) } => self.heard(client, end, text)?,
@@ -778,7 +768,7 @@ impl Host {
         }
         self.resume(client)?;
       }
-      Came::Begins { client, line, answers } => self.begins(client, &line, answers)?,
+      Came::Begins { who, line, answers } => self.begins(&who, &line, answers)?,
       Came::Looked { client, key, got } => {
         if let Some(one) = self.clients.get_mut(&client) {
           one.looks -= 1;
@@ -832,8 +822,6 @@ impl Host {
     self.stopped()?;
     let halted: Vec<(String, String)> = self.agents.values().filter_map(|session| self.full.as_ref().or(session.halted.as_ref()).map(|why| (session.name.to_string(), why.clone()))).collect();
     for (id, client) in &mut self.clients {
-      let To::Stream(stream) = &client.to else { continue };
-      let stream = Rc::clone(stream);
       if client.sending {
         continue;
       }
@@ -882,7 +870,7 @@ impl Host {
         continue;
       }
       client.sending = true;
-      self.jobs.push(Job::Send { client: *id, stream, bytes, last });
+      self.jobs.push(Job::Send { client: *id, stream: Rc::clone(&client.stream), bytes, last });
     }
     Ok(())
   }
