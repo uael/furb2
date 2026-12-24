@@ -106,12 +106,13 @@ def takes_back(base, now):
       if len(came) > 1 and came <= was and not came & new and went and went <= new: yield name, old
 
 def fattens(before, now):
-  """The lines of Rust that ship which these commits add to each file, when that is more than they take out and the tree then stands above the wall of lines.py. The wall alone was red after each landing, stopped none, and was passed by 5,000 lines in 17 hours before the owner saw it."""
+  """The lines of Rust that ship which these commits add to each file, when that is more than they take out and the tree then stands above the wall of lines.py. A cut that landed before is room for it. The wall alone was red after each landing, stopped none, and was passed by 5,000 lines in 17 hours before the owner saw it."""
   def ships(commit, name): code, text = ran("git", "show", f"{commit}:{name}"); return 0 if code else lines.split(name, text)[0]
   came = {name: ships(now, name) - ships(before, name) for name in must("git", "diff", "--name-only", "--no-renames", before, now, "--", "*.rs").splitlines()}
   if sum(came.values()) <= 0: return None
   whole = sum(lines.split(name, (TREE / name).read_text())[0] for name in must("git", "ls-files", "*.rs").splitlines())  # it stands on these commits, and 130 calls of git took 30 s on a busy machine
-  return (whole, came) if whole > lines.RUST else None
+  print(f"Rust that ships: {whole:,} lines, and main may hold {lines.WALL:,}, so {max(0, lines.WALL - whole):,} stand free")
+  return (whole, came) if whole > lines.WALL else None
 
 def torn(base, now):
   """Each file into which this one brings the marks of a conflict that nobody settled."""
@@ -178,7 +179,9 @@ def sound(before):
   """Refuses what stands on the tree of the landings since that commit when no build would tell its fault."""
   now = must("git", "rev-parse", "HEAD")
   if more := joins(before, now): sys.exit(f"nothing moved: SLOW and LONG of xtask/check/all.py only get shorter, and this gives more time to {', '.join(more)}. A check has 30 s: make it do less, wait for nothing, or play its cases side by side")
-  if fat := fattens(before, now): sys.exit(f"nothing moved: this adds {sum(fat[1].values())} lines of Rust that ship, and then main holds {fat[0]:,}, where the owner allows {lines.RUST:,}. Until it is below, take out at least as many as you bring: {', '.join(f'{name} {n:+}' for name, n in sorted(fat[1].items(), key=lambda one: -one[1]) if n)}")
+  held = [int(found[1]) if (found := re.search(r"(?m)^HELD = ([\d_]+)", ran("git", "show", f"{commit}:xtask/check/lines.py")[1])) else None for commit in (before, now)]
+  if None not in held and held[1] > held[0]: sys.exit(f"nothing moved: HELD of xtask/check/lines.py only falls, and this raises it from {held[0]:,} to {held[1]:,}")
+  if fat := fattens(before, now): sys.exit(f"nothing moved: this adds {sum(fat[1].values())} lines of Rust that ship, and then main holds {fat[0]:,}, where it may hold {lines.WALL:,} now and the owner allows {lines.RUST:,}. {max(0, lines.WALL - fat[0] + sum(fat[1].values())):,} stood free. Take out as many as are too much, or wait for a cut that lands: {', '.join(f'{name} {n:+}' for name, n in sorted(fat[1].items(), key=lambda one: -one[1]) if n)}")
   if marks := torn(before, now): sys.exit(f"nothing moved: the marks of a conflict that nobody settled stand in {', '.join(marks)}")
   said = must("git", "log", "--format=%B", f"{before}..HEAD")
   if gone := [f"{name} ({old} {must('git', 'log', '-1', '--format=%s', old)})" for name, old in takes_back(before, now) if old not in said]: sys.exit(f"nothing moved: this takes out all that a commit of the last day brought into a file, and puts back what stood there before it, as a file does that was written over an older text: {', '.join(gone)}. See `git diff main -- FILE` and bring its lines in again. When you mean to take it back, name that commit in your title")

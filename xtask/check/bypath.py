@@ -155,15 +155,23 @@ def walls(box, plant=None):
   main, _, _, land = laid(box, plant)
   count, rust = main / "xtask/check/lines.py", main / "crates/furb-wall/src/lib.rs"
   whole = count.read_text(); rust.parent.mkdir(parents=True)
-  def wall(n): count.write_text(re.sub(r"(?m)^RUST, WIDE = [\d_]+,", f"RUST, WIDE = {n},", whole))
+  def wall(n, held=1): count.write_text(re.sub(r"(?m)^HELD = [\d_]+", f"HELD = {held}", re.sub(r"(?m)^RUST, WIDE = [\d_]+,", f"RUST, WIDE = {n},", whole)))
   wall(1); rust.write_text("fn a() {}\n" * 4); stands = git("rev-parse", "main", at=main)
   code, said = land("feat: Four lines", "crates/furb-wall")
   if not code or "adds 4 lines of Rust" not in said or git("rev-parse", "main", at=main) != stands: return f"four lines above the wall gave {code}: {said}"
-  wall(12_000); code, said = land("feat: Four lines", "crates/furb-wall")
+  full = int(re.search(r"then main holds ([\d,]+)", said)[1].replace(",", ""))
+  wall(1, full - 1); code, said = land("feat: Four lines", "crates/furb-wall")
+  if not code or "3 stood free" not in said: return f"four lines where three stood free gave {code}: {said}"
+  wall(1, full); code, said = land("feat: Four lines", "crates/furb-wall")
+  if code: return f"four lines where a cut had made room gave {code}: {said}"
+  rust.write_text("fn a() {}\n" * 8)
+  wall(12_000); code, said = land("feat: Four more", "crates/furb-wall")
   if code: return f"four lines below the wall gave {code}: {said}"
   wall(1); rust.write_text("//! What it is.\n" * 9 + "fn b() {}\n" * 4 + "#[cfg(test)]\nmod tests {\n  fn c() {}\n}\n")
   code, said = land("fix: As many lines as go", "crates/furb-wall")
   if code: return f"as many lines as go, with a test and words, gave {code}: {said}"
+  wall(1, 10 ** 6); code, said = land("feat: More room", "xtask/check/lines.py")
+  if not code or "only falls" not in said: return f"a landing that raises what main may hold gave {code}: {said}"
 
 PLANTS = [  # what stands there, what takes its place, the law that must see it, and the part that holds this law
   ("a landing takes what others have open", "parts.put(names, ROOT", 'parts.put(["."], ROOT', "holds more than its path", race),
@@ -179,8 +187,10 @@ PLANTS = [  # what stands there, what takes its place, the law that must see it,
   ("a text from before takes back what landed", "and went and went <= new", "and not went and went <= new", "over an older text", overs),
   ("nobody may take a commit back", "if old not in said]", "]", "names what he takes back", overs),
   ("the marks of a conflict land", 'elif re.match(r"\\+(<{7}|>{7}) ", row)', "elif False", "marks of a conflict", words),
-  ("Rust grows above the wall", "if whole > lines.RUST", "if whole > 10 ** 9", "above the wall gave", walls),
-  ("Rust below the wall is refused", "if whole > lines.RUST", "if whole", "below the wall gave", walls),
+  ("Rust grows above the wall", "if whole > lines.WALL", "if whole > 10 ** 9", "above the wall gave", walls),
+  ("Rust below the wall is refused", "if whole > lines.WALL", "if whole", "had made room gave", walls),
+  ("a cut gives no room to others", "if whole > lines.WALL", "if whole > lines.RUST", "had made room gave", walls),
+  ("what main may hold rises", "held[1] > held[0]", "held[1] < held[0]", "that raises what main", walls),
   ("who takes out as many lines is refused", "if sum(came.values()) <= 0: return None", "if not came: return None", "as go, with a test", walls),
   ("a path of another folder is taken", '[0] in ("..", ".")', '[0] in ("none",)', "outside", words),
 ]

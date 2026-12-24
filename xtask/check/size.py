@@ -14,7 +14,7 @@ uv run --no-project --with tiktoken python xtask/check/size.py [--since REVISION
 # reads = ["crates/furb-agent/text", "kits", "crates/*.rs", "crates/*/Cargo.toml", "xtask/check/lines.py"]
 # ///
 import ast, difflib, pathlib, subprocess, sys, tiktoken, tomllib
-from lines import RUST, WIDE, split
+from lines import RUST, WALL, WIDE, split
 
 root = pathlib.Path(__file__).resolve().parents[2]
 WALLS = {"instructions": (2000, ["crates/furb-agent/text/instructions.md"]), "engine with its kits": (6000, ["crates/furb-agent/text/engine.py", *sorted(str(p.relative_to(root)) for p in (root / "kits").glob("*/agent.py") if tomllib.loads((p.parent / "kit.toml").read_text())["default"])])}
@@ -49,16 +49,16 @@ def grown(names, since):
 LARGE = 300
 
 def ships(files): return sum(split(name, text)[0] for name, text in files.items())
-def beyond(files): return not files or ships(files) > RUST
+def beyond(files): return not files or ships(files) > WALL
 
 def unseen():
   """The planted texts that the count of Rust judges wrong."""
   test = "#[cfg(test)]\nmod tests {\n  fn a() {}\n}\n"
-  full = "//\n" * RUST
+  full = "//\n" * WALL
   cases = {
     "a line too many": (beyond({"a.rs": full + "//\n"}), True), "a full wall with tests": (beyond({"a.rs": full + test, "tests/b.rs": full}), False),
-    "code after tests": (beyond({"a.rs": test + full + "//\n"}), True), "long lines": (beyond({"a.rs": ("/" * (WIDE + 1) + "\n") * (RUST // 2 + 1)}), True),
-    "lines of 140": (beyond({"a.rs": ("/" * WIDE + "\n") * RUST}), False), "no file": (beyond({}), True),
+    "code after tests": (beyond({"a.rs": test + full + "//\n"}), True), "long lines": (beyond({"a.rs": ("/" * (WIDE + 1) + "\n") * (WALL // 2 + 1)}), True),
+    "lines of 140": (beyond({"a.rs": ("/" * WIDE + "\n") * WALL}), False), "no file": (beyond({}), True),
     "documentation beside a full wall": (beyond({"a.rs": "//! a\n" + full + "  /// b\n"}), False), "four slashes": (beyond({"a.rs": full + "//// a\n"}), True)}
   return [name for name, (got, want) in cases.items() if got != want]
 
@@ -83,6 +83,6 @@ if over or "--since" in sys.argv:
   more = {name: n - split(name, old(since, name))[0] for name, (n, *_) in counts.items()}
   print(f"Rust grew since {since}:", ", ".join(f"{name} +{n}" for name, n in sorted(more.items(), key=lambda one: -one[1]) if n > 0))
 print("large files:", ", ".join(f"{name} {n}" for name, (n, *_) in sorted(counts.items(), key=lambda one: -one[1][0]) if n > LARGE))
-print(f"{'FAULT ' * over}Rust that ships: {ships(files)} of {RUST} lines, {crates}, with {sum(d for *_, d in counts.values())} lines of documentation and {sum(t for _, t, _ in counts.values())} of tests apart")
+print(f"{'FAULT ' * over}Rust that ships: {ships(files)} of {RUST} lines, and {WALL} for now, {crates}, with {sum(d for *_, d in counts.values())} lines of documentation and {sum(t for _, t, _ in counts.values())} of tests apart")
 if not missed: print("the control is seen: the count refuses each planted text that is too long")
 sys.exit(past > 0 or over or bool(missed))

@@ -1,4 +1,4 @@
-"""lines.py: how many lines of Rust ship, for the wall that only the owner moves. size.py tells it for a tree, and land.py refuses what adds to them above it."""
+"""lines.py: how many lines of Rust ship, for the wall that only the owner moves. size.py tells it for a tree, and land.py refuses what adds to them above WALL."""
 # /// script
 # requires-python = ">=3.9"
 # [tool.furb]  # no check: size.py plants the texts that judge this count
@@ -6,6 +6,8 @@
 import pathlib, re
 
 RUST, WIDE = 12_000, 140
+HELD = 16_734  # what main may hold until it is below RUST. Who lands a cut lowers it to the count of that moment, and until he does, the cut is room for others. land.py refuses one that raises it
+WALL = max(RUST, HELD)
 DOC = re.compile(r"//(!|/(?!/))")  # rustc takes four slashes for a plain comment
 
 def split(name, text):
