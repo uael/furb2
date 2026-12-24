@@ -24,7 +24,7 @@ MARK = "\n# the copy of a stranger\n"
 MOST = 600  # seconds of one play
 NEEDS = {"signs", "settings", "paid", "above", "source", "askedby",  # a skill, a key of a kit, cost() for each agent, which the kit agents gives in place of the one of the engine, the rules above a folder, the code of fork(), and a word to an agent of another session
   "contexts", "logins", "slashes", "sessions", "refusals", "window strays"}  # the files of rules, the providers, a skill, the list beside the room, the words of a wrong answer and those of an image that is not there, each drawn by the window of its kit
-FILE = {"ownfurb", "rollback", "kitgone", "snapshot"}  # they ask what lies in the folder of a build, its program or its own kits, and in `strangers` a script stands there and no kit. `snapshot` takes one text for two homes, and there each has its own kits
+FILE = {"ownfurb", "rollback", "kitgone", "snapshot", "window lands", "window newer", "window trial"}  # they ask what lies in the folder of a build, its program or its own kits, and in `strangers` a script stands there and no kit. The three of the window bring a newer build in place of that program. `snapshot` takes one text for two homes, and there each has its own kits
 READY = (ROOT / "target/ready").resolve()  # its program and its texts landed together. Those of the tree change while others work, and the program of one moment met the texts of another
 HOME = ROOT if os.environ.get("FURB") or not (READY / "furb").exists() else READY
 

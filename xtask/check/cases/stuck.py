@@ -1,7 +1,8 @@
 def stuck(s):
   """Each kit went off for two minutes, and a person got a question for each of 41 agents, though all went on by themselves once the kits were back."""
+  from kills import ROOT
   toml, names = s.folder / "h/furb.toml", ["main", "one", "two"]
-  off = 'model = "scripted"\n' + "".join(f"kits.{one.parent.name}.on = false\n" for one in sorted((s.folder / "root/kits").glob("*/kit.toml")))
+  off = 'model = "scripted"\n' + "".join(f"kits.{one.parent.name}.on = false\n" for one in sorted((ROOT / "kits").glob("*/kit.toml")))  # those of a stranger do not stand below the root
   law(s.answer(s.ask("a", "await start_agent('one')\nawait start_agent('two')\nanswer(2)")) == 2, "no agents began")
   (s.folder / "h/kits/scripted/words").write_text("answer(7)")
   asks = {name: s.ask(f"before {name}", to=name) for name in names}
