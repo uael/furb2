@@ -149,7 +149,7 @@ pub(crate) fn works(db: &Connection) -> Result<String> {
 pub(crate) fn about(db: &Connection) -> Result<Value> {
   let pages = db.path().map_or(0, |log| memory::size(Path::new(log)));
   let mut ask = db.prepare_cached("
-    select json_object('source', nullif(source, ''), 'by', json_extract(first, '$[3].by'), 'ended', json(iif(ended, 'true', 'false')), 'at', (select max(at) from log), 'open', (select count(*) from call),
+    select json_object('source', nullif(source, ''), 'by', json_extract(first, '$[3].by'), 'ended', json(iif(ended, 'true', 'false')), 'at', (select at from log order by row desc limit 1), 'open', (select count(*) from call),
       'size', ?1 + (select page_count * page_size from pragma_page_count, pragma_page_size)) from life")?;
   Ok(serde_json::from_str(&ask.query_row([i64::try_from(pages).unwrap_or(i64::MAX)], |r| r.get::<_, String>(0))?)?)
 }

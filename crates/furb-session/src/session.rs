@@ -56,14 +56,21 @@ pub(crate) enum Want {
   Doubt(Step, Stopped),
 }
 
-/// The living Python of the agent, from its first event of a start until it ends. The sandbox is away while it opens and while it steps.
+/// The living Python of the agent, from its first event of a start until it ends.
 struct Life {
-  sandbox: Option<Box<Sandbox>>,
+  sandbox: Place,
   prints: Vec<u64>,
   since: u32,
   /// What the agent runs on, and what it runs on once it heard all that waits in its queue.
   texts: Texts,
   next: Texts,
+}
+
+/// Where the sandbox of an agent is: with the work that opens it, with a step, or here.
+enum Place {
+  Opens,
+  Steps,
+  Rests(Box<Sandbox>),
 }
 
 /// Whether an agent goes on.
@@ -307,7 +314,7 @@ impl Session {
       self.queue.push_front((Event { key: Some(self.made.clone()), said: self.log.life()?.first, ..Event::default() }, 0));
     }
     (self.row, self.at) = self.log.last()?;
-    self.life = Some(Life { sandbox: None, prints: Vec::new(), since: 0, texts, next });
+    self.life = Some(Life { sandbox: Place::Opens, prints: Vec::new(), since: 0, texts, next });
     self.turn()?;
     self.steps.push(Task::Open(Box::new(from)));
     Ok(())
@@ -722,7 +729,7 @@ impl Session {
     if let Cow::Owned(said) = named(&event.said, row) {
       event.said = said;
     }
-    if let Some(sandbox) = self.life.as_mut().and_then(|life| life.sandbox.take()) {
+    if let Some(life) = &mut self.life && let Place::Rests(sandbox) = mem::replace(&mut life.sandbox, Place::Steps) {
       (self.cuts, self.clock) = (cuts, None);
       self.steps.push(Task::Step { sandbox, step: Step { event, row, at } });
     }
@@ -773,7 +780,12 @@ impl Session {
   }
 
   pub(crate) fn rests(&self) -> bool {
-    self.life.as_ref().is_none_or(|life| life.sandbox.is_some())
+    self.life.as_ref().is_none_or(|life| matches!(life.sandbox, Place::Rests(_)))
+  }
+
+  /// Whether its sandbox is not open yet.
+  pub(crate) fn opens(&self) -> bool {
+    self.life.as_ref().is_some_and(|life| matches!(life.sandbox, Place::Opens))
   }
 
   /// When it must be looked at again, though nothing comes.
@@ -833,7 +845,7 @@ impl Session {
   fn woke(&mut self, got: Result<Opened>) -> Result<()> {
     match (got, &mut self.life) {
       (Ok((sandbox, prints, clock, played)), Some(life)) => {
-        (life.sandbox, life.prints, life.since, self.clock) = (Some(sandbox), prints, played, clock);
+        (life.sandbox, life.prints, life.since, self.clock) = (Place::Rests(sandbox), prints, played, clock);
         // Else each start plays them once more, until the agent has stepped so often itself. On a way back this is the memory of a moment that is
         // over, and a start would take it for that of now.
         if played >= EVERY && self.way.is_none() {
@@ -937,7 +949,7 @@ impl Session {
       self.sweep();
     }
     if let Some(life) = &mut self.life {
-      life.sandbox = Some(sandbox);
+      life.sandbox = Place::Rests(sandbox);
       if matches!(kind(&event.said), "furb" | "kit") {
         life.texts.after(&event.said)?;
       }
@@ -1004,7 +1016,7 @@ impl Session {
   /// Send the pages of the sandbox that differ from those that stand to the disk. That is slow at times, so another thread writes them.
   fn save(&mut self) {
     let Some(life) = self.life.as_mut().filter(|_| !self.saves) else { return };
-    let Some(sandbox) = &life.sandbox else { return };
+    let Place::Rests(sandbox) = &life.sandbox else { return };
     let whole = sandbox.memory();
     let new = prints(whole);
     let places: Vec<usize> = (0..new.len()).filter(|at| life.prints.get(*at) != new.get(*at)).collect();
@@ -1370,7 +1382,7 @@ impl Session {
     Ok(home.config.parts(&home.instructions, &texts))
   }
 
-  /// One of these parts, by its name.
+  /// The text of one part that stands before the turns, as a look at an agent asks for it. The refusal names those that there are.
   pub(crate) fn part(&self, name: &str) -> Result<Outcome<String>> {
     let parts = self.system()?;
     let known = || parts.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>().join(", ");

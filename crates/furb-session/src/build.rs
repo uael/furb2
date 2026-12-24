@@ -2,7 +2,7 @@
 //! becomes it, between two steps, while all goes on. The last build that opened the session stays in the folder of the session, so a start
 //! of any other one begins with that one. A build is known by the time and the size of its file.
 use crate::{Fault, Result};
-use furb_machine::{files::{self, Outcome}, job::Supervisor};
+use furb_machine::{files::{self, Outcome}, job::Supervisor, now};
 use furb_protocol::build as id;
 use serde::{Deserialize, Serialize};
 use std::{env, ffi::OsString, fs, io::{self, Write as _}, mem, os::unix::{fs::symlink, process::CommandExt as _}, path::{Path, PathBuf}, process::Command, sync::OnceLock};
@@ -37,6 +37,19 @@ struct Note {
   starts: u32,
   comes: bool,
   why: String,
+  /// When that newer build was first seen, in seconds since 1970, and in how many seconds from there the good one had the session open.
+  since: Option<f64>,
+  took: Option<f64>,
+  /// The build that stands where newer ones appear, and since when. It can come while another one is tried, which then takes over first.
+  seen: (String, f64),
+}
+
+/// A newer build that opens a copy of the session: its program there, by a path that the next one does not take, and since when it stood there.
+#[derive(Default)]
+struct Tried {
+  id: String,
+  stands: PathBuf,
+  since: f64,
 }
 
 pub(crate) struct Build {
@@ -46,7 +59,7 @@ pub(crate) struct Build {
   texts: PathBuf,
   note: Note,
   /// The build that was tried last, and what comes of it.
-  tried: String,
+  tried: Tried,
   next: Next,
 }
 
@@ -110,15 +123,16 @@ fn back(own: &Own, note: &mut Note) -> Result<Fault> {
   Ok(why)
 }
 
-/// Become the build that stands where newer ones appear. It gives why that cannot be.
+/// Become the newer build whose program this is. It gives why that cannot be. Its first word says where the next one appears, since its own path
+/// stays when that comes.
 #[expect(clippy::disallowed_methods, reason = "it takes the place of this process, so nothing waits")]
-fn go(own: &Own, note: &mut Note, id: String) -> Result<Fault> {
+fn go(own: &Own, note: &mut Note, id: String, program: &Path) -> Result<Fault> {
   if note.bad != id {
     (note.bad, note.starts, note.why) = (id, 0, String::new());
   }
   (note.starts, note.comes) = (note.starts + 1, true);
   keep(&own.place, note)?;
-  Ok(Fault::at(&own.program)(Command::new(&own.program).args(words()).exec()))
+  Ok(Fault::at(program)(Command::new(program).arg0(&own.program).args(words()).exec()))
 }
 
 /// This build cannot serve the session, so the other one does, until both have failed.
@@ -131,7 +145,7 @@ pub(crate) fn failed(why: &str) -> Result<()> {
     return Err(back(own, &mut note)?);
   }
   if now != own.id && (note.bad != now || note.why.is_empty()) {
-    return Err(go(own, &mut note, now)?);
+    return Err(go(own, &mut note, now, &own.program)?);
   }
   Ok(())
 }
@@ -140,8 +154,10 @@ impl Build {
   /// Say that this build begins. `from` is the program that a newer build stands in, when this is the one before it.
   pub(crate) fn begin(place: &Path, root: &Path, from: Option<&Path>) -> Result<Self> {
     let mut note = noted(place);
-    let program = from.map_or_else(|| env::current_exe().map_err(Fault::at(place)), |from| Ok(from.to_owned()))?;
-    let id = if from.is_some() { note.good.clone() } else { id(&program) }.unwrap_or_default();
+    let runs = env::current_exe().map_err(Fault::at(place))?;
+    let called = env::args_os().next().map(PathBuf::from).filter(|called| called.is_absolute() && called.exists());
+    let program = from.map(Path::to_owned).or(called).unwrap_or_else(|| runs.clone());
+    let id = if from.is_some() { note.good.clone() } else { id(&runs) }.unwrap_or_default();
     let own = OWN.get_or_init(|| Own { program, id, place: place.to_owned() });
     // It holds the lock by now, so nobody waits for it any more.
     let comes = mem::take(&mut note.comes);
@@ -151,8 +167,9 @@ impl Build {
     if note.good.as_ref().is_some_and(|good| *good != own.id) && !(comes && note.bad == own.id) {
       writeln!(io::stderr(), "furb: {}", back(own, &mut note)?).map_err(Fault::at(place))?;
     }
-    let stands = fs::canonicalize(&own.program).map_err(Fault::at(&own.program))?;
-    let mut build = Self { root: PathBuf::new(), stands, texts: place.join(TEXTS), note, tried: String::new(), next: Next::Stays };
+    let stands = if from.is_some() { &own.program } else { &runs };
+    let stands = fs::canonicalize(stands).map_err(Fault::at(stands))?;
+    let mut build = Self { root: PathBuf::new(), stands, texts: place.join(TEXTS), note, tried: Tried::default(), next: Next::Stays };
     build.settles(own, root)?;
     Ok(build)
   }
@@ -194,14 +211,15 @@ impl Build {
   /// Each agent opened here, so this build is the one that the next one gets the session from.
   pub(crate) fn opened(&mut self) -> Result<()> {
     let Some(own) = OWN.get().filter(|own| self.note.good.as_ref() != Some(&own.id)) else { return Ok(()) };
-    // Another build can stand there by now. It comes in its turn.
-    let stands = || id(&own.program).as_ref() == Some(&own.id);
+    // Its program can be gone by now, as after some landings. Then the one before it stays the one to go back to.
+    let stands = || id(&self.stands).as_ref() == Some(&own.id);
     let (new, copy) = (own.place.join("furb.new"), own.place.join(COPY));
     if stands() {
-      fs::copy(&own.program, &new).map_err(Fault::at(&new))?;
+      let copied = fs::copy(&self.stands, &new);
       if stands() {
+        copied.map_err(Fault::at(&new))?;
         fs::rename(&new, &copy).map_err(Fault::at(&copy))?;
-        self.note = Note { good: Some(own.id.clone()), root: self.root.clone(), ..Note::default() };
+        self.note = Note { good: Some(own.id.clone()), root: self.root.clone(), took: self.note.since.map(|since| now() - since), seen: mem::take(&mut self.note.seen), ..Note::default() };
         keep(&own.place, &self.note)?;
       }
     }
@@ -210,16 +228,25 @@ impl Build {
 
   /// How a build that stands there now, and that was neither tried nor refused, opens a copy of the session in this folder.
   pub(crate) fn newer(&mut self, folder: &Path) -> Option<Vec<String>> {
-    let own = OWN.get().filter(|_| self.next != Next::Tries)?;
-    self.tried = whole(&own.program).filter(|new| *new != own.id && *new != self.tried && (*new != self.note.bad || self.note.why.is_empty()))?;
+    let own = OWN.get()?;
+    let stands = fs::canonicalize(&own.program).ok()?;
+    let new = whole(&stands).filter(|new| *new != own.id)?;
+    if new != self.note.seen.0 {
+      self.note.seen = (new.clone(), now());
+    }
+    if self.next != Next::Stays || new == self.tried.id || new == self.note.bad && !self.note.why.is_empty() {
+      return None;
+    }
+    let program = asks(&stands, "take", folder);
+    self.tried = Tried { id: new, stands, since: self.note.seen.1 };
     self.next = Next::Tries;
-    Some(asks(&own.program, "take", folder))
+    Some(program)
   }
 
-  /// The build that was tried opened the copy. When yet another one stands there by now, that one is tried in its turn.
+  /// The build that was tried opened the copy. It takes over also when yet another one stands there by now: builds that come faster than one is
+  /// tried would else keep each of them away. The new one tries the next.
   pub(crate) fn passed(&mut self) {
-    let stands = OWN.get().and_then(|own| id(&own.program)).as_ref() == Some(&self.tried);
-    self.next = if stands { Next::Comes } else { Next::Stays };
+    self.next = Next::Comes;
   }
 
   pub(crate) fn comes(&self) -> bool {
@@ -229,7 +256,7 @@ impl Build {
   /// Go on without the build that was tried. It gives what people must know, with its key.
   pub(crate) fn refuse(&mut self, why: &str) -> Result<Option<(String, String)>> {
     self.next = Next::Stays;
-    (self.note.bad, self.note.comes, self.note.why) = (self.tried.clone(), false, why.trim().to_owned());
+    (self.note.bad, self.note.comes, self.note.why) = (self.tried.id.clone(), false, why.trim().to_owned());
     if let Some(own) = OWN.get() {
       keep(&own.place, &self.note)?;
     }
@@ -243,12 +270,19 @@ impl Build {
     Some((format!("build {}", self.note.bad), told))
   }
 
-  /// Become the build that was tried. It gives why that cannot be.
-  pub(crate) fn over(&mut self) -> Result<Fault> {
-    let (own, note) = (OWN.get().ok_or_else(|| Fault("no build is known".to_owned()))?, &mut self.note);
-    if note.bad == self.tried && note.starts >= STARTS {
-      return Ok(Fault(format!("it ended {STARTS} times before the session was open")));
+  /// Become the build that was tried. It gives why that cannot be, or nothing when its program is gone: then what stands there is tried anew.
+  pub(crate) fn over(&mut self) -> Result<Option<Fault>> {
+    let (own, note, tried) = (OWN.get().ok_or_else(|| Fault("no build is known".to_owned()))?, &mut self.note, &self.tried);
+    if note.bad == tried.id && note.starts >= STARTS {
+      return Ok(Some(Fault(format!("it ended {STARTS} times before the session was open"))));
     }
-    go(own, note, self.tried.clone())
+    // The same program with newer texts can stand there by now.
+    let program = [&own.program, &tried.stands].into_iter().filter_map(|path| fs::canonicalize(path).ok()).find(|path| id(path).as_ref() == Some(&tried.id));
+    let Some(program) = program else {
+      (self.tried, self.next) = (Tried::default(), Next::Stays);
+      return Ok(None);
+    };
+    note.since = Some(tried.since);
+    go(own, note, tried.id.clone(), &program).map(Some)
   }
 }

@@ -163,9 +163,33 @@ def soon(s, wrong):
   took = []
   for n in range(3):  # the best of three, since another program can hold up one take-over
     id, began = s.put(), time.monotonic()
-    s.runs(id); s.answers(f"after {n}"); took.append(round(time.monotonic() - began, 1))
+    s.runs(id); told = s.note().get("took"); ran = time.monotonic() - began
+    if not told or not 0 < told <= ran: wrong.append(f"the session says that the newer build had it after {told} seconds, and it was at work after {ran:.1f}")
+    s.answers(f"after {n}"); took.append(round(time.monotonic() - began, 1))
   print(f"soon: a newer build ran and had answered after {took} seconds")
   if min(took) > SOON: wrong.append(f"the newer builds had answered after {took} seconds, and {SOON} are allowed")
+
+def starved(s, wrong):
+  """A build that came while the one before it was tried threw that trial away, so with a landing each five minutes a large session kept the old build for hours."""
+  s.start(); s.answers("first"); s.runs(kills.build(s.folder / "app/furb"))
+  kernel = NEWER["/kernel"]
+  def holds(app): (app / kernel).rename(app / "whole.py"); os.mkfifo(app / kernel)  # who reads it waits, as in a trial that takes long
+  def tried(app):
+    try: return os.open(app / kernel, os.O_WRONLY | os.O_NONBLOCK)
+    except OSError: return None  # nobody reads it yet
+  def lets(app, pipe):
+    whole = (app / "whole.py").read_bytes()
+    (app / "whole.py").replace(app / kernel); os.set_blocking(pipe, True)
+    with os.fdopen(pipe, "wb") as out: out.write(whole)
+  second = s.put(holds); before = s.folder / f"app{s.n}"
+  pipe = s.until("trial of the second build", 60, lambda: tried(before))
+  third = s.put(holds); after = s.folder / f"app{s.n}"
+  lets(before, pipe)
+  pipe = s.until("trial of the third build", 60, lambda: tried(after))
+  s.until("the second build at work while the third is tried", 60, lambda: s.note().get("good") == second)
+  s.answers("on the second"); lets(after, pipe)
+  s.runs(third); s.answers("on the third")
+  if s.refused(): wrong.append(f"a good build was refused: {s.refused()}")
 
 def worse(s, wrong):
   s.start(); s.answers("first"); s.runs(kills.build(s.folder / "app/furb"))
@@ -270,7 +294,7 @@ def run(case, *plant):
   return [f"{case.__name__}: {w}" for w in wrong]
 
 if __name__ == "__main__":
-  cases = {f.__name__: f for f in (history, moves, soon, worse, cut, crash, hand, reaped)}
+  cases = {f.__name__: f for f in (history, moves, soon, starved, worse, cut, crash, hand, reaped)}
   if unknown := set(sys.argv[1:]) - cases.keys(): sys.exit(f"no case {sorted(unknown)}: the cases are {[*cases]}")
   picked = [cases[name] for name in sys.argv[1:] or cases]
   plays = [(case,) for case in picked] + [(history, plant) for plant in CUTS if history in picked]

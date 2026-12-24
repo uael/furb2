@@ -124,15 +124,17 @@ impl Host {
 
   /// Once no step runs, this process becomes the newer build that takes over. The new one plays the last events again from the log.
   pub(super) fn yields(&mut self) -> Result<()> {
-    if !self.agents.values().all(Session::rests) {
-      return Ok(());
-    }
     let Some(build) = &mut self.build else { return Ok(()) };
-    build.opened()?;
-    if !build.comes() {
+    // In a session at work hardly a moment comes at which all agents rest.
+    if !self.agents.values().any(Session::opens) {
+      build.opened()?;
+    }
+    if !build.comes() || !self.agents.values().all(Session::rests) {
       return Ok(());
     }
-    let why = build.over()?.to_string();
-    self.decline(&why)
+    match build.over()? {
+      Some(why) => self.decline(&why.to_string()),
+      None => Ok(()),
+    }
   }
 }

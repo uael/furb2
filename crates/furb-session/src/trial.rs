@@ -17,6 +17,7 @@ const WORDS: [&str; 3] = ["print('seen')", "tell('noted')", "pass"];
 
 #[derive(Debug, Serialize, Deserialize)]
 pub(crate) struct Asked {
+  /// The log of the agent that lived the past, or the folder of a session, for each agent that lives there.
   pub(crate) log: PathBuf,
   pub(crate) snapshots: PathBuf,
   /// The kit whose text it is, or nothing for furb itself.
@@ -257,10 +258,32 @@ async fn tried(asked: &Asked, interpreter: Rc<Interpreter>) -> Result<Told> {
   Ok(told)
 }
 
-/// The whole life of the process that runs a trial: what it was asked stands in its folder, and what it tells goes out as one line.
+/// Give the text to each agent of a session as it stands, with no past, and tell one line for each that lives: its name, and why it cannot go on.
+async fn everywhere(asked: &Asked, interpreter: &Rc<Interpreter>) -> Result<()> {
+  let at = Fault::at(&asked.log);
+  let said = [event(&asked.kit, &asked.text, &asked.given).to_string()];
+  let mut lives = 0;
+  for one in fs::read_dir(&asked.log).map_err(&at)? {
+    let folder = one.map_err(&at)?.path();
+    let log = folder.join("log");
+    if Log::stands(&log) && !Log::look(&log)?.life()?.ended {
+      let agent = folder.file_name().unwrap_or_default().to_string_lossy();
+      let broke = stand(&log, &asked.snapshots, (&agent, &said), interpreter).await.err();
+      writeln!(io::stdout(), "{}", json!([agent, broke])).map_err(&at)?;
+      lives += 1;
+    }
+  }
+  if lives == 0 { Err(Fault(format!("no agent lives in {}", asked.log.display()))) } else { Ok(()) }
+}
+
+/// The whole life of the process that runs a trial: what it was asked stands in its folder, and what it tells goes out as one line, or as one for
+/// each agent of a session.
 pub(crate) async fn run(folder: &Path, interpreter: Rc<Interpreter>) -> Result<()> {
   let path = folder.join("ask.json");
-  let asked = serde_json::from_slice(&fs::read(&path).map_err(Fault::at(&path))?)?;
+  let asked: Asked = serde_json::from_slice(&fs::read(&path).map_err(Fault::at(&path))?)?;
+  if asked.log.is_dir() {
+    return everywhere(&asked, &interpreter).await;
+  }
   let told = tried(&asked, interpreter).await?;
   writeln!(io::stdout(), "{}", json!(told)).map_err(Fault::at(folder))
 }
