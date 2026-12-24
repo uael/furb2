@@ -364,7 +364,13 @@ impl Painter {
   }
 
   fn id(&self, y: usize) -> Id {
-    y.checked_sub(self.top).and_then(|at| self.ids.get(at)).copied().unwrap_or((0, y))
+    y.checked_sub(self.top).and_then(|at| self.ids.get(at)).copied().filter(|id| id.0 > 0).unwrap_or((0, y))
+  }
+
+  /// What a place of the screen is to a drag: on an empty row of the feed, the end of the last row above that has an item.
+  fn spot(&self, y: usize, x: usize) -> (Id, usize) {
+    let above = y.checked_sub(self.top).and_then(|at| self.ids.get(..=at)).unwrap_or_default();
+    above.iter().rfind(|id| id.0 > 0).map_or((self.id(y), x), |id| (*id, if *id == self.id(y) { x } else { self.across }))
   }
 
   pub(crate) fn marked(&self) -> bool {
@@ -373,7 +379,7 @@ impl Painter {
 
   /// Begin to mark at this place, or mark nothing.
   pub(crate) fn mark(&mut self, from: Option<(usize, usize)>) {
-    self.drag = from.filter(|(_, x)| *x < self.across).map(|(y, x)| Drag { from: (self.id(y), x), to: (self.id(y), x), at: Some((y, x)), rows: Vec::new() });
+    self.drag = from.filter(|(_, x)| *x < self.across).map(|(y, x)| Drag { from: self.spot(y, x), to: self.spot(y, x), at: Some((y, x)), rows: Vec::new() });
     self.meet();
   }
 
@@ -409,6 +415,9 @@ impl Painter {
   /// Mark the word at this place, or the whole line that stands there.
   pub(crate) fn take(&mut self, y: usize, x: usize, line: bool) {
     self.mark(Some((y, x)));
+    if self.spot(y, x) != (self.id(y), x) {
+      return;
+    }
     let part = |cell: &Cell| cell.glyph > 127 || char::from_u32(cell.glyph).is_some_and(|sign| sign.is_alphanumeric() || "_-./".contains(sign));
     let goes = |row: &&[Cell]| row.iter().any(|cell| cell.style.marks & (ON | SPACED) != 0);
     let row = self.stands().nth(y).unwrap_or_default();
@@ -441,7 +450,7 @@ impl Painter {
       drag.rows = new;
     }
     if let Some((y, x)) = drag.at {
-      drag.to = (self.id(y.clamp(shown.start, shown.end.saturating_sub(1).max(shown.start))), x);
+      drag.to = self.spot(y.clamp(shown.start, shown.end.saturating_sub(1).max(shown.start)), x);
     }
     self.drag = Some(drag);
   }
@@ -1173,6 +1182,24 @@ mod tests {
     let ten = json!(["t", {}, [["1\n2\n3\n4\n5\n6\n7\n8\n9\n10", ""]]]);
     let (_, rows) = drawn(&json!(["c", {}, [["f", {}, [["a", ["t", {}, [["said", ""]]]]]], ten, ["e", {"most": 3}, "me", 2]]]), 20, 8);
     assert_eq!(rows, ["said", "", "", "1", "2", "3", "… 7 more rows", "me"]);
+  }
+
+  /// A drag that went past the end of a short talk marked nothing, and one that began there marked what stood above the pointer.
+  #[test]
+  fn a_drag_over_the_empty_rows_under_a_talk_marks_up_to_its_end() {
+    let talk = json!(["c", {}, [["t", {}, [["top", ""]]], ["f", {}, [["a", ["t", {}, [["said 0\nsaid 1\nsaid 2", ""]]]]]], ["e", {"most": 3}, "me", 2]]]);
+    let (mut painter, rows) = drawn(&talk, 20, 8);
+    assert_eq!(rows, ["top", "said 0", "said 1", "said 2", "", "", "", "me"]);
+    let mut went = |from: (usize, usize), to: (usize, usize)| {
+      painter.mark(Some(from));
+      painter.drag(to.0, to.1);
+      painter.picked().into_iter().map(|(row, ..)| row).collect::<Vec<_>>()
+    };
+    assert_eq!(went((2, 0), (5, 5)), ["said 1", "said 2"]);
+    assert_eq!(went((5, 5), (3, 0)), ["said 2"]);
+    assert_eq!(went((5, 5), (6, 1)), Vec::<String>::new());
+    painter.take(5, 5, true);
+    assert_eq!(painter.picked(), [], "an empty row has no line to take");
   }
 
   #[test]
