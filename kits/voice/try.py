@@ -1081,8 +1081,13 @@ async def seen(yard, browser, talk, folder, webkit):
     await says("There are forty two.")
     await page.context.set_offline(True)
     network.turn(False)
+    await page.evaluate("void (window.room = IDBObjectStore.prototype.put, IDBObjectStore.prototype.put = function () { this.transaction.abort(); })")  # a phone with no room
     await sounds("lost")
     await state("No connection")
+    await page.wait_for_function("document.querySelector('#life').textContent.includes('It cannot store them')", timeout=60000)
+    await shot("full")
+    await page.evaluate("void (IDBObjectStore.prototype.put = window.room)")
+    await page.wait_for_function("(async () => (await stored('line', 'readonly', store => store.count())) >= line.queue.length - 20 && line.queue.length > 20)()", timeout=60000)  # each second brings some more, and what was refused is there too
     await page.wait_for_function("document.querySelector('#life').textContent.includes('s wait on this phone')", timeout=60000)
     await asyncio.sleep(4)
     await shot("lost")
