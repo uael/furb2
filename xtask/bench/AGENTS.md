@@ -17,10 +17,13 @@ The traps of a harness stand beside its function in `bench.py`, and what the hid
 - Take a model and an effort at which some solve. On gpt-6-luna at medium 1 of 30 runs solved its task, so the round said nothing. Play two harnesses on three tasks first, and go on once a third of these runs solve.
 - Copy the build first, `cp -cR target/builds/<commit>` into `v2/` of the store, and name it by `--furb`, `--root` and `--label`: the folder of a build goes when nobody runs it.
 - Begin a model that has no run yet with one task: until one stands, `play` counts each run as the dearest of all.
+- What one sentence more would be worth, such as a last look at the request, needs no second round: `--again "<words>"` says it after the verdict and judges the same run once more.
+- After a change of `prepare`, `walls`, `spent` or a default, play it as a stranger: a copy of this folder with `xtask/check/teach.py`, an empty `BENCH_STORE`, `prepare`, `smoke`, and one task. On the machine of who wrote it all of them held, while a stranger met a folder of that machine, a bound that the runs of others had used up, and a wall that refused his own build of furb.
 - `play` fixes its list at its start. For a faster round begin a second one beside it with other tasks: two with the same tasks play each run twice.
 - `kill -USR1` of its program ends a round and loses no run. A plain `kill` stops each harness too. After a `kill -9` they go on, and `ps` shows them by `/private/tmp/bench`. Give a try of your own `start_new_session=True` and end it by `os.killpg`, since `timeout=` ends the shell alone.
 
 ## How a round is read
+- A number for a reader outside is a ratio whose range in `table` leaves out 1, with the revision, the count of tasks and tries, and what furb lost beside it. "Fewer replies" was to stand in the README, and on Sonnet it was 0.94 [0.76 1.16] over Pi: only dollars and new tokens held.
 - Read `judge.txt` of a run before you say why it failed: nearly each one was a sentence of the task that the model had not followed to its edge.
 - When furb alone falls behind on one provider, look at `thought` in `calls.jsonl` first. Its request once let the model think in 13 of 264 replies, where the others thought in more than half of theirs, and no program of these runs showed that.
 - Read `after.txt` of all runs of furb side by side. A point that half of them name is a fault of furb, and one that comes once is a taste. Each is a claim until the log shows it, and its cost there says what it is worth.

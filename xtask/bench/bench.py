@@ -30,7 +30,7 @@ To play it yourself you need a Mac with git, uv, npm and go, the programs `pi` a
 which is ~/.cache/furb-bench/native.noindex when nothing names it:
   bench.py prepare furb,pi,claude --tasks ten && bench.py play 1 furb,pi,claude --tasks ten --furb <program> --root <its tree> --label <word> --token <file>
 """
-import ast, base64, collections, concurrent.futures, contextlib, csv, functools, gzip, http.client, http.server, importlib.util, io, itertools, json, math, os, pathlib, re, select, shutil, signal, socket, sqlite3, statistics, subprocess, sys, threading, time, tomllib
+import ast, base64, collections, concurrent.futures, contextlib, csv, fcntl, functools, gzip, http.client, http.server, importlib.util, io, itertools, json, math, os, pathlib, re, select, shutil, signal, socket, sqlite3, statistics, subprocess, sys, threading, time, tomllib
 from compression import zstd
 
 HOME = pathlib.Path.home()
@@ -335,7 +335,7 @@ def spent():
   """The dollars of the bench on this machine since it began: what OpenRouter billed for each call, and the list price of each run on a subscription. A run of somebody else, whose line stands in runs.jsonl too, left no folder here."""
   return sum(row.get("usd") or 0 for row in lines(CALLS)) + sum((row.get("usd") or 0) + (row.get("after_usd") or 0) + row.get("again", {}).get("usd", 0) for row in lines(RUNS) if row["model"] in CLAUDE and (STORE / "runs" / row["run"]).exists())
 def note(path, row):
-  with ONE, open(path, "a") as file: file.write(json.dumps(row) + "\n")
+  with ONE, open(path, "a") as file: fcntl.flock(file, fcntl.LOCK_EX); file.write(json.dumps(row) + "\n")
 
 
 # The harnesses. Each takes the run, and gives its command and what its environment needs beside that of the task
@@ -547,10 +547,12 @@ class Run:
 
 
 def blame(run, defect):
-  """Names the proven defect of furb by which a run failed, with the case or the landing that shows it. It writes all lines anew, so not while a round adds its own."""
-  rows = lines(RUNS); failed = [row for row in rows if row["run"] == run and row["harness"] == "furb" and not row["reward"]]
-  if not failed: sys.exit(f"no failed run of furb is named {run}")
-  failed[-1]["defect"] = defect; put(RUNS, "".join(json.dumps(row) + "\n" for row in rows))
+  """Names the proven defect of furb by which a run failed, with the case or the landing that shows it. It writes all lines anew in the same file, and a round that adds its own waits for that."""
+  with open(RUNS, "r+") as file:
+    fcntl.flock(file, fcntl.LOCK_EX); rows = [json.loads(line) for line in file]
+    failed = [row for row in rows if row["run"] == run and row["harness"] == "furb" and not row["reward"]]
+    if not failed: sys.exit(f"no failed run of furb is named {run}")
+    failed[-1]["defect"] = defect; file.seek(0); file.write("".join(json.dumps(row) + "\n" for row in rows)); file.truncate()
 
 
 def finish(*names):
