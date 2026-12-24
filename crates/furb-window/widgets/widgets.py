@@ -1272,7 +1272,7 @@ def _(said):
 def listed():
   got, at = found(), word()
   one = asked_paths(at[1]) if at and at[0] == "@" else {}
-  late = text((spin(), "accent"), (" looks for files", "dim"), lead="  ") if "since" in one and "came" not in one and me.now - one["since"] >= 0.3 else None
+  late = text((spin(), "accent turns"), (" looks for files", "dim"), lead="  ") if "since" in one and "came" not in one and me.now - one["since"] >= 0.3 else None
   if on_row.takes != at: on_row.takes = None
   if not got and "since" in one and "came" not in one and not late and on_row.drawn: return on_row.drawn  # the one before stands for this moment
   on_row.drawn = None
