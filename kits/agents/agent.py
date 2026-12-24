@@ -272,7 +272,12 @@ async def _rests():
   """The daemon lets the sandbox go and keeps all else, so a word, an ask, the end of a call or a copy finds this agent as it was."""
   asking.set(None)  # what comes of it wakes nobody
   me.idle = me.idle[0], None
-  if any("rests" in one for one in await talk("", look="", agents=True)): await talk(me.name, end="rest")  # an older daemon takes each word for an end
+  if any("rests" in one for one in await talk("", look="", agents=True)):  # an older daemon takes each word for an end
+    try: await talk(me.name, end="rest")
+    except Refused as why:
+      if "so it does not rest now" not in str(why): raise
+      me.idle = None  # an ask came meanwhile
+      _quiet()
 
 @on("message")
 async def _cleans(*_):

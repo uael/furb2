@@ -465,7 +465,10 @@ async def _statement(text, name):
     except Exception as why:
       if (came := _came(x)) is None: raise
       late.append(why)
-      why.add_note(f"{ast.unparse(tree.body[0].targets[0])} is bound all the same, to what came, and what still runs can be awaited there. So write anew only what failed")
+      each = getattr(x, "_children", ())
+      ended = [c for c in each if c.done()]
+      whole = f": {sum(not c.cancelled() and not c.exception() for c in ended)} of {len(each)} came and stand in it" if each else ", to what it wrote"
+      why.add_note(f"{ast.unparse(tree.body[0].targets[0])} is bound all the same{whole}. Write anew only what failed{', and await there what still runs' * (len(ended) < len(each))}")
       return came
   async def _dropped(x):
     for one in got if isinstance(got := await _ready(x), list) else [got]:
@@ -771,7 +774,7 @@ def _pathed(text):
 def _printed(v):
   """A Text that was shown already. A short one stands there again, since a model took the note in its place for a text that is hidden from it. A list that holds one, as gather() gives it, prints each as by itself."""
   if type(v) in (list, tuple) and any(isinstance(x, Text) for x in v): return "\n".join(map(_printed, v))
-  return f"{v.path}: what you picked or changed of it stands above. .show(span()) prints all" if getattr(v, "told", 0) and len(v) > 1000 else str(v)
+  return f"{v.path}: you read it already, since the lines that you picked or changed stand above. .show(span()) prints the others too" if getattr(v, "told", 0) and len(v) > 1000 else str(v)
 
 def _clock(p):
   """The date and the model, for it has no other clock and does not know itself: told once, when another model takes over, again half an hour later, and after a forget(). Agents that begin alike read the same until their setup is over, so it waits for that."""

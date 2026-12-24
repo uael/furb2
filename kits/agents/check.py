@@ -28,7 +28,9 @@ PLANTS = [
   ("the first agent goes to rest", 'return "by" in me.given and not', "return not"),
   ("an agent of a person goes to rest", 'not me.given.get("kept") and ', ""),
   ("an agent with which a person talks goes to rest", 'not getattr(me, "kept", False) and ', ""),
-  ("an older daemon is told a word that ends the agent", 'if any("rests" in one for one in await talk("", look="", agents=True)): ', ""),
+  ("an older daemon is told a word that ends the agent", 'if any("rests" in one for one in await talk("", look="", agents=True)):', "if True:"),
+  ("an ask that meets the rest is told as a fault", 'if "so it does not rest now" not in str(why): raise', "raise"),
+  ("an ask that meets the rest ends the clock for good", "      _quiet()\n", ""),
   ("a chain of agents has no end", 'if not person and 0 < settings["deep"] < deep', "if False"),
   ("a person cannot begin one from a deep agent", "deep = 1 if person else", "deep ="),
   ("a hundred judges work at once", 'while 0 < settings["most"] <= len(_judges)', "while False"),
@@ -325,6 +327,9 @@ def unused(texts, Walk):
   if [words for _, words in waiting(w, "end")] != [["judge", "rest"]]: return f"with no time set it ends by {waiting(w, 'end')}"
   w, give = begins(made, rest=0); asked(w); give("answer(1)"); w.tick(); looks(w, {"name": "judge"})
   if waiting(w, "end"): return f"a daemon that knows no rest is told {waiting(w, 'end')}"
+  w, give = begins(made, rest=0); asked(w); give("answer(1)"); w.tick(); looks(w); w.give(waiting(w, "end")[0][0], None, "judge works, so it does not rest now")
+  if w.clock is None: return "after a rest that an ask met no clock runs"
+  if any("does not rest" in t[1] for t in w.furb.history + w.furb.inbox): return "an ask that came meanwhile is told as a fault of the rest"
   w, give = begins(made); asked(w); w.now = 500.0; give("await bash('make')")
   if w.clock is not None: return f"while it works a clock runs to {w.clock}"
   [(job, _)] = waiting(w, "bash"); w.give(job, [0, "made"]); w.now = 1000.0; give("answer(1)")

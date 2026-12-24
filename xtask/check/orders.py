@@ -977,7 +977,7 @@ def printed_files(texts, Walk):
   w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["both = await asyncio.gather(read('one', span()), read('two', span()))\nprint(both, [3, Text('new', 'fresh')])", 100])
   for n in [n for n, a in w.open.items() if a[0] == "read"]: w.give(n, "a row of it\n" * 200)
   read = "".join(text for name, text in w.furb.history + w.furb.inbox if name.startswith("from"))
-  if read.count("a row of it") != 400 or read.count("stands above") != 2 or "3\nfresh" not in read: return f"it reads {read.count('a row of it')} rows and {read[-400:]}"
+  if read.count("a row of it") != 400 or read.count("stand above") != 2 or "3\nfresh" not in read: return f"it reads {read.count('a row of it')} rows and {read[-400:]}"
 
 @own("an agent takes another name")
 def renames(texts, Walk):
@@ -1211,7 +1211,7 @@ def comes(texts, Walk):
     for end in ends: w.give(open_("read", "bash")[0], end)
     return "\n".join(t[1] for t in (w.furb.history + w.furb.inbox)[was:])
   told = give("r = await asyncio.gather(read('a'), bash('npm test'))\nprint('went on')", "one\n", [2, "1 failed"])
-  if "exit 2" not in told or "line 1" not in told or "r is bound" not in told: return f"the fault tells {told}"
+  if "exit 2" not in told or "line 1" not in told or "r is bound all the same: 1 of 2 came and stand in it. Write anew only what failed\n" not in told + "\n": return f"the fault tells {told}"
   if "\nwent on" in told: return "the program went on past the failure"
   if "has 4 2 1 failed" not in give("print('has', len(r[0]), r[1].code, r[1])"): return "a gather that failed binds nothing"
   give("out = await bash('make')", [1, "bad"])
@@ -1220,8 +1220,15 @@ def comes(texts, Walk):
   if "NameError" not in give("print(x)"): return "a function that raised gives what it never returned"
   if "exit 1" not in give("a, b, c = await asyncio.gather(bash('p'), bash('q'))", [1, "bad"], [0, "good"]): return "a failure is hidden by the names that do not fit"
   give("r = await asyncio.gather(bash('slow'), read('gone'), bash('p'))"); slow, gone, p = open_("read", "bash")
-  w.give(gone, None, "no such file"); w.give(p, [0, "good"]); w.give(slow, [0, "late"])
+  w.give(gone, None, "no such file"); told = "\n".join(t[1] for t in w.furb.history + w.furb.inbox)
+  if "0 of 3 came" not in told or "await there what still runs" not in told: return f"with one that still runs it tells {told[-600:]}"
+  w.give(p, [0, "good"]); w.give(slow, [0, "late"])
   if "has late Refused good" not in give("print('has', r[0], type(r[1]).__name__, r[2])"): return "what a gather still waited for never comes"
+
+PLANTS += [
+  ("a gather that failed does not say how much came", " of {len(each)} came and stand in it", ""),
+  ("what still runs of a gather that failed is untold", ", and await there what still runs' * (len(ended) < len(each))", "'"),
+]
 
 @own("a statement that raises before it waited")
 def taken_back(texts, Walk):
