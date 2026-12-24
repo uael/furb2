@@ -337,6 +337,7 @@ def branch(top):
   last = max((n for n, one in enumerate(top[2]) if one[-1] == "folder"), default=len(top[2]) - 1)
   lines = [(f"  +{now['more']:,}" * bool(now["more"]), "good", "git"), (f"  −{now['less']:,}" * bool(now["less"]), "bad", "git")]
   if now["files"] and not now["more"] and not now["less"]: lines = [(f"  {many(now['files'], 'file')}", "dim", "git")]
+  if me.beside: lines = []  # the side counts what changed
   state = {"OPEN": " draft" * bool(pull.get("isDraft"))}.get(pull.get("state"), f" {pull.get('state', '').lower()}")
   named = [(f"  #{pull['number']}{state}", "dim", f"link {pull['url']}")] if "number" in pull else []
   return [*top[:2], [*top[2][:last + 1], *pieces(["   ", ((now["branch"] or f"at {now['at']}"), "dim", "git"), *[one for one in (*lines, *named, *checked(pull)) if one[0]]]), *top[2][last + 1:]]]

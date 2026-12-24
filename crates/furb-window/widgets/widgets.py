@@ -261,7 +261,8 @@ def ended(x, right):
   if first and first[0] == "t" and "right" not in first[1]: return [*x[:2], [[first[0], {**first[1], "right": pieces(right)}, *first[2:]], *x[2][1:]]]  # a copy, since a text that was drawn before is kept
   return column(text("", right=right), x)
 def worded(said):
-  """An answer with several parts as words."""
+  """An answer with several parts as words, and a text that furb cut with no word for a model on it."""
+  said = re.sub(r"\s*\[more characters hidden[^\]]*\]\s*", " … ", re.sub(r"^\[A PART: [^\]]*\]\n", "", said))
   try: parts = json.loads(said) if said[:1] in ("{", "[") else None
   except ValueError: return said
   if isinstance(parts, list): return ", ".join(map(str, parts))
@@ -389,7 +390,7 @@ def talked(i):
     if open_: return column("", box(column(text(*names_, *about, right=[*mark, (" ▾", "faint")], cut=True, on=f"more {i.key}"), markdown(said)), edge="none", left=2, inset=2))
     asked_ = i.to == view.agent and i is next((one for one in reversed(items) if one.sort == "talk" and one.to == view.agent), None)  # what it was told last says what it does
     return column(None if i.key in stacked() else "", box(text(*names_, ("  " + gist(said), "dim"), lead=("▸ ", "faint"), right=[("  ", ""), *mark], most=3 if asked_ else 1, cut=not asked_, on=f"more {i.key}"), edge="none", left=2, inset=2))
-  if not person: return column("", box(column(head, markdown(i.text)), edge="none", left=2, inset=2))
+  if not person: return column("", box(column(head, markdown(worded(i.text) if i.text[:7] == "[A PART" else i.text)), edge="none", left=2, inset=2))
   said, wide = with_chips(i.text), folds.get(i.key)
   rest = said.count("\n") - 11
   more = text(("show less" if wide else f"… {rest:,} more lines", "dim"), on=f"more {i.key}", cut=True) if rest >= 30 else None
@@ -570,7 +571,7 @@ def came_of(b):
   if b.kind == "ask" and b.end is None:
     to = str(b.words[0]).lstrip("@")
     if to not in agents: return few("waiting for you" if to in ("people", me.who) else "waiting for an answer", "warn")
-    return few("".join(s for s, _ in pieces(doing(to)[0]))) if any(a.agent == to for a in going()) else []
+    return few("".join(s for s, _ in pieces(doing(to)[0])).removeprefix("running ")) if any(a.agent == to for a in going()) else []
   if b.kind == "bash":
     count, last, *_ = wrote(b)
     if wrong := fault_of(b): return few(wrong, "warn")
@@ -859,7 +860,7 @@ def tool(run):
   all_ = PARTS.findall(run_)
   run_ = next((part for part in all_ if (first_ := LEADS.match(part)) and first_[1].rpartition("/")[2] not in PREPARES), run_)  # what it only prepares, or says beside its work, names it last
   if LOOKS.match(run_): run_ = next((part for part in all_ if WRITES.search(part)), run_)  # a file that it made counts more than the look at it
-  words_ = [w for w in re.split(r"\s+|[;|&]+", run_[:300]) if w and not re.match(r"-|\w+=|[({]$", w)]
+  words_ = [w for w in re.split(r"\d?[<>]+&?\s*[^\s;|&]+|\s+|[;|&]+", run_[:300]) if w and not re.match(r"-|\w+=|[(){}]+$", w)]
   while len(words_) > 1 and re.fullmatch(r"python[\d.]*|uv|run|sh|bash|exec|nice|time|env|timeout|\d+[sm]?", words_[0].rpartition("/")[2]): words_.pop(0)
   first = (words_ or [str(run)])[0].strip("\"'(),:").rpartition("/")[2]
   if first[:1] == "$" and (given_ := re.search(rf"(?:^|[\s;&]){re.escape(first.strip('${}'))}=[\"']?([^\s;\"'&]+)", str(run))): first = given_[1].rpartition("/")[2]  # a name of the command itself stands for its program
@@ -956,7 +957,7 @@ def summed(those, bad, alone):
     elif len(of) == 1 and alone and k == "ask" and str(of[0].words[0]) in ("people", "@people"): made += [("asked ", ""), (short(str(of[0].words[2]).strip().split("\n")[0], 48), "dim"), *([("  " + (stopped_by(of[0]) if of[0].error == "stopped" else plain(str(of[0].error or told_value(of[0].value)))), ""), *heard(of[0])] if of[0].end is not None else came_of(of[0]))]
     elif k == "ask" and all(str(b.words[0]) in ("people", "@people") for b in of): made.append(("waiting for you" if any(b.end is None for b in of) else "asked a question" if len(of) == 1 else f"asked {len(of)} questions", ""))
     elif k == "ask": made += [("asked ", ""), (", ".join(dict.fromkeys(str(b.words[0]).lstrip("@") for b in of)), "bold")]
-    elif k in NAMES: made.append((f"{NAMES[k][0].lower()} {many(len(of), NAMES[k][1])}", ""))
+    elif k in NAMES: made.append((f"{NAMES[k][0].lower()} {many(sum(b.end is None for b in of) or len(of), NAMES[k][1])}", ""))
     else: made.append((f"called {k}" + (f" {len(of)} times" if len(of) > 1 else ""), ""))
     if runs := sum(b.end is None for b in of):  # what still runs is told as it is now, with how many of its kind are done
       at = next((n for n in range(first, len(made)) if made[n][0].strip(", ")), None)
@@ -1137,7 +1138,7 @@ def doing(agent):
   if len(rest) == 1 and (said := says_itself(rest[0])): return [(said, "dim")], rest[0].at
   if len(rest) == 1: return [("running ", "dim"), (short("".join(s for s, _ in pieces(label(rest[0]))), 60), "")], rest[0].at
   kind = "call" if len({a.kind for a in rest}) > 1 else rest[0].kind
-  return [("starting " if kind == "agent" else "running ", "dim"), many(len(rest), {"bash": "command", "files": "file list", "call": "thing"}.get(kind, kind))], min(a.at for a in rest)
+  return [("starting " if kind == "agent" else "running ", "dim"), many(len(rest), {"bash": "command", "files": "file list", "call": "task"}.get(kind, kind))], min(a.at for a in rest)
 
 @widget("requests")
 def open_():
@@ -1590,11 +1591,9 @@ def standing():
   if rank == 1:
     if not now.works or me.now - now.works < 1: return []
     again(1 - me.now % 1)
-    runs_ = [a for a in going() if a.agent == view.agent]
-    if runs_ and all(stopper(a) == "you" for a in runs_): return [("  ", ""), *shine("Stopping", "warn")]  # his press has an answer before the session has done it
-    said = f"running {one_ if len(one_ := bare(str(runs_[0].words[0])).strip()) <= 24 and chr(10) not in one_ else tool(one_)}" if len(runs_) == 1 and runs_[0].kind == "bash" and not says_itself(runs_[0]) else "".join(p[0] for p in pieces(says))
-    first, gap, more = short(said, 30 if me.width < 100 else 60).partition(" ")
-    return [("  ", ""), *shine(first.capitalize()), (gap + more, "dim"), (f" {seconds(int(me.now - at))}" if at and me.now - at >= 1 else "", "faint")]
+    runs_ = [a for a in going() if a.agent == view.agent]  # what runs stands above the input with its own time, so here is how long the work goes on
+    halts_ = runs_ and all(stopper(a) == "you" for a in runs_)  # his press has an answer before the session has done it
+    return [("  ", ""), *shine("Stopping" if halts_ else "Working", *["warn"] * bool(halts_)), (f" {seconds(int(me.now - at))}" if at and me.now - at >= 1 else "", "faint")]
   if rank == 2:
     again(1 - me.now % 1)
     said = "".join(p[0] for p in pieces(says))
