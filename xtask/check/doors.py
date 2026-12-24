@@ -46,7 +46,7 @@ def given(door, names, root):
   base = goes(pathlib.Path(tempfile.mkdtemp(prefix="furb-doors-", dir="/tmp")).resolve())
   kit = base / "home/kits/script"
   kit.mkdir(parents=True); (base / "room").mkdir()
-  (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\nkits.rex.on = true\nkits.claude.command = ["false"]\nkits.openai.services = [{ name = "openrouter", url = "http://127.0.0.1:9", key = { env = "USER" } }]\n')  # no sign-in opens a page here
+  (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\nkits.naming.on = false\nkits.rex.on = true\nkits.claude.command = ["false"]\nkits.openai.services = [{ name = "openrouter", url = "http://127.0.0.1:9", key = { env = "USER" } }]\n')  # no sign-in opens a page here
   (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n')
   (kit / "script.py").write_text(SCRIPT); (kit / "script.py").chmod(0o755); (kit / "words").write_text('say("heard")')
   env, bad = {**around(base), "FURB_HOME": str(base / "home"), "FURB_ROOT": str(root), "USER": "ada"}, []

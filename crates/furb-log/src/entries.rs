@@ -162,8 +162,9 @@ pub(crate) fn about(db: &Connection) -> Result<Value> {
 }
 
 pub(crate) fn glance(path: &Path) -> Result<(f64, String)> {
-  let first = "select cast(json_extract(said, iif(kind = 'message', '$[4]', '$[3]')) as text) from entry where kind in ('message', 'ask') and cause = 0 order by row limit 1";
-  Ok(beside(path)?.query_row(&format!("select coalesce((select at from log order by row desc limit 1), 0.0), coalesce(({first}), '')"), [], |r| Ok((r.get(0)?, r.get(1)?)))?)
+  let first = |who: &str| format!("(select cast(json_extract(said, iif(kind = 'message', '$[4]', '$[3]')) as text) from entry where kind in ('message', 'ask') and cause = 0 {who} order by row limit 1)");
+  let person = first("and coalesce(json_extract(said, iif(kind = 'message', '$[1]', '$[5]')), '@') glob '@*'");
+  Ok(beside(path)?.query_row(&format!("select coalesce((select at from log order by row desc limit 1), 0.0), coalesce({person}, {}, '')", first("")), [], |r| Ok((r.get(0)?, r.get(1)?)))?)
 }
 
 pub(crate) fn cost(db: &Connection) -> Result<String> {

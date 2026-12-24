@@ -178,17 +178,21 @@ def labels():
   raise Fault("Rex lists no pane %s" % WINDOW)
 
 
-def label(session):
-  return os.path.join(os.environ.get("FURB_HOME") or os.path.expanduser("~/.furb"), "sessions", session, "label.json")
+def named(session):
+  """The files with the names that he gave the session and those of a model, one to a line, the newest last."""
+  at = os.path.join(os.environ.get("FURB_HOME") or os.path.expanduser("~/.furb"), "sessions", session)
+  return [os.path.join(at, "named.person"), os.path.join(at, "named.model")]
 
 
 def given(session):
-  """The name that somebody gave the session, or nothing. furb writes the file whole."""
-  try:
-    with open(label(session)) as file:
-      return json.load(file)["name"]
-  except (OSError, ValueError, KeyError):
-    return ""
+  """The name that somebody gave the session, or nothing. One of his goes before each one of a model."""
+  for path in named(session):
+    try:
+      with open(path) as file:
+        return file.read().rstrip("\n").split("\n")[-1]
+    except (OSError, ValueError):
+      pass
+  return ""
 
 
 def furb(program, *words):
@@ -216,8 +220,9 @@ def agree(session, program):
       name = news[0]
       try:
         # A pane can open with the first words that somebody said there, and those are no name that he gave.
-        if not first or name not in [one["name"] for one in furb(program, "--json")["sessions"] if one["id"] == session]:
-          furb(program, "rename", "--json", session, name)
+        if not first or name not in [word for one in furb(program, "--json")["sessions"] if one["id"] == session for word in (one["name"], one["first"])]:
+          if why := furb(program, "rename", "--json", session, name).get("why"):
+            raise Fault(why)
       except Fault as why:
         emit(unnamed=str(why))
     if block["label"] != name and (name or block["label"] == last):
@@ -253,7 +258,7 @@ def names(session, program):
       elif select.select([listens.stdout], [], [], 1)[0]:
         said = os.read(listens.stdout.fileno(), 1 << 16)
         moved = b"_changed" in said or not said
-      new = os.path.getmtime(label(session)) if os.path.exists(label(session)) else 0
+      new = [os.path.getmtime(path) for path in named(session) if os.path.exists(path)]
       moved, seen = moved or not listens or new != seen, new
 
 

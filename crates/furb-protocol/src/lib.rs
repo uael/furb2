@@ -58,8 +58,7 @@
 //! [{"name": "@bob", "may": "speak", "owner": false, "here": false, "windows": 0, "gone": at}], "home": "/Users/ada"}` at each change, where `home` is that of
 //! the machine of the session. A right is read, speak or command, each with those before it. The session looks at the right of a person again for each line
 //! that he sends, so one that he lost counts from his next line on. With `"window": true` beside `entries` the person counts as here, until such a client says
-//! nothing for 35 seconds, not even `{}`. The command `/allow bob read` changes what somebody may do, and no agent is asked for it: `{"kept": k, "text": t}` is
-//! its answer.
+//! nothing for 35 seconds, not even `{}`. The command `/allow bob read` changes what somebody may do, with no agent: `{"kept": k, "text": t}` answers.
 //!
 //! # What a client says
 //!
@@ -72,17 +71,15 @@
 //! goes to the living agent `kits`, without the name, else to the person of that name, or to everybody as `@everyone`, which a row names `@people`, as `for`
 //! does. An agent which has ended lives again by what a person says to it, with all that it knew and nothing of what ran. A question or a command to it is
 //! refused, and so are two readers in front, as `@kits @window`. All else stays whole where the line says: `@src/a.rs`, a name that nobody has, one with
-//! nothing behind it or in the middle, and the words of an agent, which names its reader itself. A line that comes again goes to the agent that holds its key,
-//! whoever began or ended since. One that was deleted took his log along, so a line of his that comes again counts as new.
+//! nothing behind it or in the middle, and the words of an agent, which names its reader itself. A line that comes again goes to the agent that holds its key.
 //!
 //! `"by": "main@7f49a9f82298"` beside `say`, `ask` or `command` says that this agent of that session speaks. The entry names it, it has the rights of an agent,
-//! and what is said to it stands in this log alone. Only who may command says so. The key is made by the client, so a line that he sends twice counts once,
-//! also after a restart. The same key with other words is refused. `{"kept": k, "agent": a, "row": r}` says that the log of the agent holds it as row r, with
-//! `"for"` when people are its readers, and `{"refused": k, "why": text}` that it changed nothing, such as an answer that is no value of the type. A field that
-//! nobody knows is passed over, but a line that asks for nothing is refused with the names of its fields. One with no field, `{}`, says that its client is
-//! there. A client that reads no answers is asked nothing more until it reads, so what waits for it has a bound. Each question ends with one line more, behind
-//! the entries before it, also for who says it again: `{"answered": k, "value": v}`, or `{"ended": k, "why": text}` when no answer comes. The log of the agent
-//! names it `ask<r>` and says who asked.
+//! and what is said to it stands in this log alone. Only who may command says so. The key is made by the client, so a line that he sends twice counts once, also
+//! after a restart. The same key with other words is refused. `{"kept": k, "agent": a, "row": r}` says that the log of the agent holds it as row r, with `"for"`
+//! when people are its readers, and `{"refused": k, "why": text}` that it changed nothing. A field that nobody knows is passed over, but a line that asks for
+//! nothing is refused with the names of its fields. One with no field, `{}`, says that its client is there. A client that reads no answers is asked nothing more
+//! until it reads, so what waits for it has a bound. Each question ends with one line more, behind the entries before it, also for who says it again:
+//! `{"answered": k, "value": v}`, or `{"ended": k, "why": text}` when no answer comes. The log of the agent names it `ask<r>` and says who asked.
 //!
 //! # Agents
 //!
@@ -110,8 +107,7 @@
 //! `{"key": k, "to": agent, "command": "/model opus"}` is an event as well: it calls the function `model` of that agent with no model between. After `kept`
 //! with the row r, its answer is the entry `["say", "command<r>", who, "command<r>", text, failed]`. Who gave it also hears `{"answered": k, "value": text}`,
 //! or `{"ended": k, "why": text}` when it failed or was stopped, or when its agent ended, cannot go on or went back to before it. What it starts outside is
-//! signed by `command<r>`, and `{"stop": "command<r>"}` ends it. The end of what it left to run is one more such entry each, with a text such as `bash7: ok`. A
-//! name that no command has is refused, with the nearest ones.
+//! signed by `command<r>`, and `{"stop": "command<r>"}` ends it. The end of what it left to run is one more such entry each, as `bash7: ok`. An unknown name is refused.
 //!
 //! `{"commands": {agent: [{"name": "bash", "kit": "furb", "label": "", "about": text, "words": [{"name": "command", "type": "text", "must": true}, {"name":
 //! "timeout", "type": "number", "must": false, "default": 600}]}]}}` says what an agent can be told so, at each change. Words that must be there come in their
@@ -151,6 +147,9 @@ pub const BY: &str = "FURB_BY";
 
 /// Room for the bytes of a client that is larger than this is given back once what filled it is gone.
 pub const KEPT: usize = 256 << 10;
+
+/// The file in the folder of a session that a person put away, with the time. It goes with his next word there or the next window that he opens on it.
+pub const ARCHIVED: &str = "archived";
 
 /// Where a session stands, and with what its daemon is started.
 pub struct Site {

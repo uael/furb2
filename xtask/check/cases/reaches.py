@@ -6,7 +6,7 @@ def reaches(s):
   (own / ".cache").mkdir(parents=True); (own / ".cache/furb-v2").symlink_to(pathlib.Path.home() / ".cache/furb-v2"); (own / ".furb/kits").mkdir(parents=True)
   env = kills.alone(place, "scripted", s.folder / "root", own=own)
   shutil.copytree(s.folder / "h/kits/scripted", place / "h/kits/scripted")
-  (place / "h/furb.toml").write_text('model = "scripted"\nkits.scripted.on = true\n'); (place / "w").mkdir()
+  (place / "h/furb.toml").write_text('model = "scripted"\nkits.scripted.on = true\nkits.naming.on = false\n'); (place / "w").mkdir()
   (place / "h/kits/scripted/words").write_text(f"""said = []
 for path in "~/mine", "in the work", "{own}/.furb/kits/theirs", "{own}/new":
   for one in write(path, "x"), bash("echo x > " + path.replace(" ", "_") + ".sh"):

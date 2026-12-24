@@ -302,6 +302,8 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   }
   let mut term = Term::enter(here.trial)?;
   let (size, Found { slot, state: old, others }) = (term.size(), Slot::open(&here.site.session, here.agent.unwrap_or_default())?);
+  // One that stays is tried again by his next word there.
+  if !slot.mine && !here.trial { let _none = fs::remove_file(here.site.session.join(furb_protocol::ARCHIVED)); }
   let page = Stored::new(slot.file("left"), PAGE);
   let left = page.left().unwrap_or_default();
   let (parts, shown) = left.strip_prefix(&sized(size)).and_then(|left| left.split_once('\n')).unwrap_or_default();

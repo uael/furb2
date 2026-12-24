@@ -246,12 +246,13 @@ else: sys.exit('this stand-in knows no rex ' + ' '.join(words))
 FURB = '''#!%s
 import json, os, sys
 home, words = os.environ['FURB_HOME'] + '/sessions/', sys.argv[1:]
-rows = {id: json.load(open(home + id + '/label.json')) if os.path.exists(home + id + '/label.json') else {'name': 'the first words', 'named': 'words'} for id in os.listdir(home)}
+at = lambda id: home + id + '/named.person'
+rows = {id: {'first': 'the first words', **({'name': open(at(id)).read().splitlines()[-1], 'named': 'person'} if os.path.exists(at(id)) else {'name': 'its folder', 'named': 'folder'})} for id in os.listdir(home)}
 if words == ['sessions', '--json']: print(json.dumps({'sessions': [{'id': id, **row} for id, row in rows.items()], 'wrong': []}))
 elif words[:3] == ['sessions', 'rename', '--json']:
-  if os.path.exists(home + 'no'): sys.exit('furb: it takes no name')
-  with open(home + 'new', 'w') as file: json.dump({'name': words[4], 'named': 'person'}, file)
-  os.replace(home + 'new', home + words[3] + '/label.json'); print(json.dumps({'id': words[3], 'did': True}))
+  if os.path.exists(home + 'no'): sys.exit(print(json.dumps({'id': words[3], 'why': 'it takes no name'})))
+  with open(at(words[3]), 'a') as file: file.write(words[4] + chr(10))
+  print(json.dumps({'id': words[3], 'did': True}))
 else: sys.exit('this stand-in knows no furb ' + ' '.join(words))
 ''' % sys.executable
 
@@ -444,7 +445,7 @@ def one_name(desk):
   """A new name of the pane, of its tab or of the session is that of all three."""
   one = desk.window()
   one.ask(open='ada', named=True)
-  desk.names('shell', '', 'the first words')
+  desk.names('shell', '', 'its folder')
   desk.furb('rename', '--json', 'home', 'red door')
   desk.names('red door', 'red door', 'red door')
   desk.label(me='  blue\tdoor ')
@@ -456,7 +457,7 @@ def shared_tab(desk):
   """A tab that he named for several panes keeps its name, and gives it to no session, also once this pane is alone there."""
   desk.put({**desk.now, 'tabs': [['block:me', 'block:x']], 'labels': {'window:block:me': 'work'}})
   desk.window().ask(open='ada', named=True)
-  desk.names('shell', 'work', 'the first words')
+  desk.names('shell', 'work', 'its folder')
   desk.label(me='red')
   desk.names('red', 'work', 'red')
   desk.close('block:x')
@@ -472,7 +473,7 @@ def next_session(desk):
   desk.names('red', 'red', 'red')
   one.end()
   desk.window().ask(open='ada', named=True, words={'ada': ['furb', '--in', 'other', '--agent', 'ada']})
-  desk.names('shell', '', 'the first words', session='other')
+  desk.names('shell', '', 'its folder', session='other')
 
 def renamed_away(desk):
   """A name that he gave in Rex while no window of the session was open is taken at the next one, and one that furb refuses is told once."""
@@ -487,14 +488,14 @@ def renamed_away(desk):
   desk.names('blue', 'blue', 'blue')
   open(desk.place + '/sessions/no', 'w').close()
   desk.label(me='green')
-  one.hears({'unnamed': 'furb: it takes no name'})
+  one.hears({'unnamed': 'it takes no name'})
 
 def first_words(desk):
   """A pane that opens with the first words that he said in the session is no name that he gave."""
   desk.label(me='the first words')
   desk.window().ask(open='ada', named=True)
-  desk.names('the first words', 'the first words', 'the first words')
-  same(os.path.exists(desk.place + '/sessions/home/label.json'), False, 'a name was given')
+  desk.names('the first words', 'the first words', 'its folder')
+  same(os.path.exists(desk.place + '/sessions/home/named.person'), False, 'a name was given')
 
 def left(desk):
   """The pane of a session that handed its work on closes, that one alone, and a window outside of Rex says why it stays."""

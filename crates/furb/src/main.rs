@@ -309,7 +309,7 @@ enum InSession {
     #[command(flatten)]
     keyed: Keyed,
   },
-  /// Say something in the session of this folder, or give it a command and print what came of it
+  /// Say something in the session of this folder, or give it a command and print what came of it.
   #[command(after_help = "Example: furb say /model opus/high")]
   Say(Keyed),
   /// Print each entry of the session of this folder as it comes, as one line of JSON
@@ -402,6 +402,16 @@ enum Act {
   /// Begin one more session in a folder, or with no folder one that works in a place of its own, and print its name
   #[command(after_help = "Example: furb --in $(furb sessions new .)")]
   New { folder: Option<PathBuf> },
+  /// Put sessions away: the list leaves them out, and nothing of them ends or goes. The next word of a person there brings one back
+  #[command(after_help = "Example: furb sessions archive 0123456789ab")]
+  Archive {
+    /// Bring them back
+    #[arg(long)]
+    off: bool,
+    /// Each session: its id, how that begins, or a name that it has or had
+    #[arg(required = true, value_name = "SESSION")]
+    sessions: Vec<String>,
+  },
   /// Give a session another name. The older one still finds it
   #[command(after_help = "Example: furb sessions rename 0123456789ab \"red door\"")]
   Rename {
@@ -544,9 +554,13 @@ impl Alone {
         let id = sessions::begin(folder.as_deref())?;
         print(&if json { json!({"id": id, "did": true}).to_string() } else { id })
       }
+      Self::Sessions { json, act: Some(Act::Archive { off, sessions }), .. } => {
+        let done = if off { "is back in the list" } else { "is archived. furb sessions archive --off brings it back" };
+        print(&sessions::each(&sessions, json, done, |one| sessions::archive(one, off))?)
+      }
       Self::Sessions { json, act: Some(Act::Rename { made, session, name }), .. } => {
         let by = if made { sessions::By::Model } else { sessions::By::Person };
-        print(&sessions::rename(&session, &name, by, json)?)
+        print(&sessions::each(&[session], json, &format!("has the name {}", name.trim()), |one| sessions::rename(one, &name, by))?)
       }
       Self::Move { session } => print(&sessions::take(&session)?),
       Self::Serve(Served { folder, run }) => serve(&Here::new(&folder, run.as_deref())?, Comes::Itself),

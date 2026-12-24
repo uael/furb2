@@ -150,7 +150,7 @@ def scene(number, many, seed, plant):
   chance, met, took, wrong = random.Random(f"{seed}-{number}"), collections.Counter(), [], []
   base = goes(pathlib.Path(tempfile.mkdtemp(prefix="furb-sent-", dir="/tmp")).resolve())
   kit = base / "home/kits/script"; kit.mkdir(parents=True); (base / "room").mkdir()
-  (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\n')
+  (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\nkits.naming.on = false\n')
   (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n')
   (kit / "script.py").write_text(SCRIPT); (kit / "script.py").chmod(0o755); (kit / "words").write_text("pass")
   w = Window(base)
@@ -179,7 +179,7 @@ def scene(number, many, seed, plant):
       if n % 16 == 3:
         w.until(f"typed {n} end", 10); w.kill(); w.open(); w.until("to main", 60); met["the window dies after it shows a message"] += 1  # an enter before its first page is no key of the input
       if storm: w.rest(chance.uniform(0, 0.3)); continue
-      try: w.until(rf"@people\s+(✓ received|\d\d:\d\d)[^\n]*\n[^\n]*typed {n} end", 5 if plant else 20)
+      try: w.until(rf"to everyone\s+(✓ received|\d\d:\d\d)[^\n]*\n[^\n]*typed {n} end", 5 if plant else 20)
       except AssertionError as why:
         serving = subprocess.run(["pgrep", "-fl", f"furb serve {base}/room"], capture_output=True, text=True).stdout.split("\n")
         wrong.append(f"message {n} does not show as received. {len(serving) - 1} daemons run, {sorted(p.name for p in w.session().iterdir())}, {(w.session() / 'daemon.log').read_text()[-300:]!r}, {time.monotonic() % 1000:.3f} {list(proxy.links)}: {w.text()[:200]} ... {str(why)[-500:]}"); break

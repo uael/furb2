@@ -20,6 +20,7 @@ fn said(words: &impl Serialize) -> String {
 #[serde(default)]
 struct Word<'a>(#[serde(borrow)] Cow<'a, str>);
 
+/// A line of a client: what it asks, and the words that go with it.
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct Line<'a> {
@@ -27,87 +28,59 @@ struct Line<'a> {
   window: bool,
   entries: Option<BTreeMap<String, i64>>,
   last: Option<i64>,
-  #[serde(borrow)]
-  before: Option<&'a RawValue>,
-  #[serde(borrow)]
-  view: Option<Word<'a>>,
-  past: Option<i64>,
-  upto: Option<i64>,
-  agents: Option<IgnoredAny>,
-  people: Option<IgnoredAny>,
-  models: Option<IgnoredAny>,
-  context: Option<Value>,
-  begin: Option<Begin>,
-  end: Option<End>,
-  choose: Option<&'a RawValue>,
-  #[serde(borrow)]
-  rename: Option<Word<'a>>,
   most: Option<i64>,
-  files: Option<Vec<String>>,
-  paths: Option<String>,
-  folders: Option<bool>,
-  bytes: Option<String>,
+  upto: Option<i64>,
+  folders: bool,
   known: String,
-  kit: Option<String>,
   said: Value,
-  #[serde(borrow)]
   look: Option<Word<'a>>,
-  #[serde(borrow, rename = "for")]
+  #[serde(rename = "for")]
   reader: Word<'a>,
-  #[serde(borrow)]
   key: Word<'a>,
-  #[serde(borrow)]
   to: Word<'a>,
-  #[serde(borrow)]
   about: Word<'a>,
-  #[serde(borrow)]
   by: Option<Word<'a>>,
-  #[serde(borrow)]
-  say: Option<Word<'a>>,
-  #[serde(borrow)]
-  ask: Option<Word<'a>>,
-  #[serde(borrow)]
-  command: Option<Word<'a>>,
-  #[serde(borrow)]
   answer_type: Word<'a>,
-  #[serde(borrow)]
   first_programs: Vec<Word<'a>>,
-  #[serde(borrow)]
-  stop: Option<Word<'a>>,
-  #[serde(borrow)]
-  answer: Option<Word<'a>>,
-  #[serde(borrow)]
   value: Option<&'a RawValue>,
+  before: Option<&'a RawValue>,
+  #[serde(borrow, flatten)]
+  act: Option<Act<'a>>,
 }
 
-impl<'a> Line<'a> {
-  fn needs(&self) -> May {
-    if self.command.is_some() || self.begin.is_some() || self.end.is_some() || self.rename.is_some() || self.look.is_some() && self.kit.is_some() {
-      May::Command
-    } else if self.ask.is_some() {
-      May::asking(&self.answer_type.0, !self.first_programs.is_empty())
-    } else if self.say.is_some() || self.answer.is_some() || self.stop.is_some() || self.choose.is_some() {
-      May::Speak
-    } else {
-      May::Read
-    }
-  }
+/// What a line asks, by the first word in it that is one of these.
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Act<'a> {
+  View(#[serde(borrow)] Word<'a>),
+  Past(i64),
+  Files(Vec<String>),
+  Paths(String),
+  Bytes(String),
+  Models(IgnoredAny),
+  Agents(IgnoredAny),
+  People(IgnoredAny),
+  Context(Value),
+  Kit(String),
+  Say(Word<'a>),
+  Ask(Word<'a>),
+  Command(Word<'a>),
+  Answer(Word<'a>),
+  Stop(Word<'a>),
+  Choose(IgnoredAny),
+  Begin(Begin),
+  End(End),
+  Rename(Word<'a>),
+}
 
-  /// What it asks to see. The files of the owner are open to who could read them with a command as well.
-  fn looks(self, may: May) -> Result<What<'a>, String> {
-    let most = self.most.and_then(|most| usize::try_from(most).ok()).unwrap_or(0);
-    Ok(match (self.past, self.files, self.paths, self.bytes) {
-      _ if self.agents.is_some() => What::Agents,
-      _ if self.people.is_some() => What::People,
-      _ if let Some(part) = self.context => What::Context(part.as_str().map(str::to_owned)),
-      _ if let Some(kit) = self.kit => What::Show(kit, self.said),
-      (Some(row), ..) => What::Past(row, self.upto),
-      (_, Some(patterns), ..) => What::Look(Look::Files(if may < May::Command { Vec::new() } else { patterns }, most)),
-      (.., Some(path)) => What::Look(Look::Bytes((may >= May::Command).then_some(path), self.known)),
-      (_, _, Some(word), _) => What::Paths { word, folders: self.folders.unwrap_or_default(), outside: may >= May::Command },
-      _ if self.models.is_some() => What::Look(Look::Models),
-      _ => return Err("this look asks for nothing that this furb knows: it takes past, files, paths, bytes, models, agents, people, context or kit".to_owned()),
-    })
+impl Line<'_> {
+  fn needs(&self) -> May {
+    match &self.act {
+      Some(Act::Command(_) | Act::Begin(_) | Act::End(_) | Act::Rename(_) | Act::Kit(_)) => May::Command,
+      Some(Act::Ask(_)) => May::asking(&self.answer_type.0, !self.first_programs.is_empty()),
+      Some(Act::Say(_) | Act::Answer(_) | Act::Stop(_) | Act::Choose(_)) => May::Speak,
+      _ => May::Read,
+    }
   }
 }
 
@@ -228,7 +201,7 @@ impl Caller {
       return Err(format!("you may {may} here, and not {needs}: {owner} can change that with /allow {who} {needs}"));
     }
     if let Some(by) = by {
-      if line.say.is_none() && line.ask.is_none() && line.command.is_none() {
+      if !matches!(line.act, Some(Act::Say(_) | Act::Ask(_) | Act::Command(_))) {
         return Err("`by` goes with say, ask or command alone: a person answers himself".to_owned());
       }
       speaks(by, may)?;
@@ -236,51 +209,55 @@ impl Caller {
     if let Some(from) = line.entries.take() {
       (self.from, self.last, self.stage) = (Some(from), line.last, if line.window { Stage::Window } else { Stage::Speaks });
     }
-    if let Some(Word(of)) = line.view.take() {
-      return self.view(of, (line.before, line.most), line.window && !reads);
-    }
-    if line.look.is_some() {
-      return line.looks(may);
-    }
-    if line.key.0.is_empty() && needs > May::Read {
+    if line.look.is_none() && line.key.0.is_empty() && needs > May::Read {
       return Err("an event needs a key".to_owned());
     }
     let who = by.unwrap_or(&self.who);
-    Ok(if let Some(begin) = line.begin {
-      What::Begin(begin)
-    } else if let Some(how) = line.end {
-      What::End(how)
-    } else if let Some(Word(name)) = line.rename {
-      What::Rename(name)
-    } else if line.choose.is_some_and(|yes| yes.get() == "true") {
-      What::Choose
-    } else if let Some(Word(name)) = line.answer {
-      What::Answer(name, line.value.unwrap_or(RawValue::NULL))
-    } else if let Some(Word(text)) = line.say {
-      What::Said(crate::Words(Words { reader: line.reader.0, about: line.about.0, text, asks: None }))
-    } else if let Some(Word(text)) = line.ask {
-      What::Said(crate::Words(Words { reader: "".into(), about: "".into(), text, asks: Some((line.answer_type.0, line.first_programs)) }))
-    } else if let Some(Word(text)) = line.command {
-      // `/furb:allow` is `/allow`: who acts on a command before its agent does meets one form of it.
-      let short = text.strip_prefix("/furb:").map(|rest| format!("/{rest}"));
-      let text = short.map_or(text, Cow::Owned);
-      What::Event(said(&("command", who, &text)), Some(text))
-    } else if let Some(Word(name)) = line.stop {
-      if name.is_empty() { What::Stop } else { What::Event(said(&("stop", name)), None) }
-    } else {
-      return if reads { Ok(What::Nothing) } else { unknown(whole) };
+    Ok(match line.act {
+      Some(Act::View(Word(of))) => return self.view(of, (line.before, line.most), line.window && !reads),
+      Some(Act::Past(row)) => What::Past(row, line.upto),
+      // The files of the owner are open to who could read them with a command as well.
+      Some(Act::Files(patterns)) => {
+        What::Look(Look::Files(if may < May::Command { Vec::new() } else { patterns }, line.most.and_then(|most| most.try_into().ok()).unwrap_or(0)))
+      }
+      Some(Act::Bytes(path)) => What::Look(Look::Bytes((may >= May::Command).then_some(path), line.known)),
+      Some(Act::Paths(word)) => What::Paths { word, folders: line.folders, outside: may >= May::Command },
+      Some(Act::Models(_)) => What::Look(Look::Models),
+      Some(Act::Agents(_)) => What::Agents,
+      Some(Act::People(_)) => What::People,
+      Some(Act::Context(part)) => What::Context(part.as_str().map(str::to_owned)),
+      Some(Act::Kit(kit)) => What::Show(kit, line.said),
+      Some(Act::Say(Word(text))) => What::Said(crate::Words(Words { reader: line.reader.0, about: line.about.0, text, asks: None })),
+      Some(Act::Ask(Word(text))) => What::Said(crate::Words(Words { reader: "".into(), about: "".into(), text, asks: Some((line.answer_type.0, line.first_programs)) })),
+      Some(Act::Command(Word(text))) => {
+        // `/furb:allow` is `/allow`: who acts on a command before its agent does meets one form of it.
+        let short = text.strip_prefix("/furb:").map(|rest| format!("/{rest}"));
+        let text = short.map_or(text, Cow::Owned);
+        What::Event(said(&("command", who, &text)), Some(text))
+      }
+      Some(Act::Answer(Word(name))) => What::Answer(name, line.value.unwrap_or(RawValue::NULL)),
+      Some(Act::Stop(Word(name))) if name.is_empty() => What::Stop,
+      Some(Act::Stop(Word(name))) => What::Event(said(&("stop", name)), None),
+      Some(Act::Choose(_)) => What::Choose,
+      Some(Act::Begin(begin)) => What::Begin(begin),
+      Some(Act::End(how)) => What::End(how),
+      Some(Act::Rename(Word(name))) => What::Rename(name),
+      None if reads => What::Nothing,
+      None => return unknown(whole),
     })
   }
 }
 
-/// What a line asks that names no act. Who sent a key waits for what comes of it, so what this daemon does not know is said and not passed over.
+/// A line that asks for nothing. Who sent a key waits for what comes of it, so what this daemon does not know is said and not passed over.
 fn unknown(whole: &str) -> Result<What<'static>, String> {
   let words: BTreeMap<String, Value> = serde_json::from_str(whole).unwrap_or_default();
   if words.is_empty() {
     return Ok(What::Nothing);
   }
-  let words: Vec<&str> = words.keys().map(String::as_str).collect();
-  Err(format!("this asks for nothing: it says {}, and an event has one of say, ask, command, stop, answer, begin, end, rename or choose", words.join(", ")))
+  // The value of a word that it knows can be a wrong one. Of any other word serde names all that it knows.
+  let wrong = |(word, value): (&String, &Value)| Act::deserialize(json!({word: value})).err().map(|why| (why.to_string().starts_with("unknown variant"), format!("{word}: {why}")));
+  let why = words.iter().filter(|(word, _)| !["key", "to", "look"].contains(&word.as_str())).filter_map(wrong).min().map(|(_, why)| why);
+  Err(format!("this asks for nothing that this furb knows: {}", why.unwrap_or_else(|| words.keys().map(String::as_str).collect::<Vec<_>>().join(", "))))
 }
 
 /// What a client wrote, up to where its last whole line ends, or nothing once it left. The room is the same at each read.

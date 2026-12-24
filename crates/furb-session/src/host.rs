@@ -21,7 +21,7 @@ use furb_agent::Interpreter;
 use furb_config::{Config, Known, Shipped, TRUST, Wish, lists};
 use furb_log::{Birth, Event, Log, Memory, Out, kind};
 use furb_machine::{files::{Outcome, Places, digest}, now};
-use furb_protocol::{Asked, Begin, Caller, End, Look, MAIN, May, Refused, Stage, What, Whom, Words};
+use furb_protocol::{ARCHIVED, Asked, Begin, Caller, End, Look, MAIN, May, Refused, Stage, What, Whom, Words};
 use futures_util::{FutureExt as _, select_biased};
 use rustix::net::sockopt::set_socket_send_buffer_size;
 use serde_json::{Value, json, value::RawValue};
@@ -142,6 +142,8 @@ const KEPT: usize = 64 << 20;
 
 pub(crate) struct Host {
   folder: PathBuf,
+  /// Where [`ARCHIVED`] stands while the session is put away.
+  archived: PathBuf,
   home: Rc<Home>,
   running: change::Running,
   /// Which build serves this. A copy has none, so nothing of it leaves the copy.
@@ -304,7 +306,7 @@ impl Host {
     let running = change::Running::new(&folder, &config, lived)?;
     let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config, texts: running.texts(), instructions: running.instructions.clone() });
     let people = People::new(folder.join("people.json"), account()?, &home.places.home, now())?;
-    let mut host = Self { people, went: VecDeque::new(), running, build: None, lock: Held::new(folder.join("lock")), full: None, low: String::new(), crowded: false, rooms: vec![Vec::new(); SAVES], folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), owed: Vec::new(), came: 0, early: None, read: 1, looked: now(), used: now(), jobs: Vec::new(), spare: Vec::new() };
+    let mut host = Self { people, went: VecDeque::new(), running, build: None, lock: Held::new(folder.join("lock")), full: None, low: String::new(), crowded: false, rooms: vec![Vec::new(); SAVES], archived: folder.join(ARCHIVED), folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), owed: Vec::new(), came: 0, early: None, read: 1, looked: now(), used: now(), jobs: Vec::new(), spare: Vec::new() };
     if !Log::stands(&main) {
       let first = host.birth((MAIN, &host.home.config.model(), &json!({})), None)?;
       host.create(MAIN, Birth { made: BORN, first: &first, source: "" }, None)?;
@@ -695,16 +697,24 @@ impl Host {
         Err(why) => return self.put(client, &refused(&key, &why)),
       },
     };
-    if let Some(line) = command.as_deref() && self.itself((client, &key), (who, client != CALL && by.is_none()), line)? {
+    self.comes((client, key), (who, client != CALL && by.is_none(), &to), (said, command, settles))
+  }
+
+  /// Give the agent `to` what somebody says, unless the session does it itself. A person speaks himself, and no agent through him.
+  fn comes(&mut self, (client, key): (u64, Cow<str>), (who, person, to): (&str, bool, &str), (said, command, settles): (String, Option<Cow<str>>, Vec<String>)) -> Result<()> {
+    if let Some(line) = command.as_deref() && self.itself((client, &key), (who, person), line)? {
       return Ok(());
     }
     // A word of an agent waits in the queue of the other one instead.
     if let Some(why) = self.full.clone().filter(|_| client != CALL) { return self.put(client, &refused(&key, &why)); }
+    if person && let Err(why) = fs::remove_file(&self.archived) && why.kind() != io::ErrorKind::NotFound {
+      disk::note(&format!("{} stays: {why}", self.archived.display()));
+    }
     // The key names who speaks too, so nobody takes the key of another or one of furb.
     let event = Event { key: Some(format!("{who} {key}")), said, settles, client: Some((client, key.into_owned())), ..Event::default() };
-    match (self.agents.get_mut(&*to), &event.client) {
+    match (self.agents.get_mut(to), &event.client) {
       (Some(session), _) => session.hear(event, command.as_deref()),
-      (None, Some((_, key))) => self.put(client, &refused(key, &none(&to))),
+      (None, Some((_, key))) => self.put(client, &refused(key, &format!("no agent is named {to}"))),
       (None, None) => Ok(()),
     }
   }

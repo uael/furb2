@@ -23,7 +23,7 @@ It is off by default and calls the command `rex` (86). The skill of Rex alone (6
 
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|
-| Who keeps the names equal | `panes.py` beside each window that is no pane of an agent: it hears `rex events` and looks at `label.json` of the session each second | 88. The kit (60): what he renames in Rex reaches no session, since a window sends nothing without a key of his. The daemon (30): it knows no pane |
+| Who keeps the names equal | `panes.py` beside each window that is no pane of an agent: it hears `rex events` and looks at `named.person` and `named.model` of the session each second | 88. The kit (60): what he renames in Rex reaches no session, since a window sends nothing without a key of his. The daemon (30): it knows no pane |
 | Which name wins | The one that changed since both were last the same. That of the session when both changed, and at the first sight of a pane | 90. Always that of the session (45): a name given in Rex is undone |
 | The tab | It has the name of the pane while that is alone in it | 86. Never the tab (40): the lists of Rex show tabs |
 | The next session in that pane | The name of the one before is no word on it | 90. The label is taken (0): it gets the name of another one |

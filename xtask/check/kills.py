@@ -195,13 +195,13 @@ class Session:
     self.work, kit, home = folder / "w", folder / "h/kits/scripted", folder / "home"
     self.work.mkdir(parents=True); goes(folder)
     (folder / "h").mkdir()
-    (folder / "h/furb.toml").write_text('model = "scripted"\nkits.scripted.on = true\n')
+    (folder / "h/furb.toml").write_text('model = "scripted"\nkits.scripted.on = true\nkits.naming.on = false\n')
     shutil.copytree(ROOT / "xtask/check/scripted", kit)
     script = (kit / "script.py").read_text().split("\n", 1)[1]
     (kit / "script.py").write_text(f"#!{sys.executable}\n{script}")
     (kit / "script.py").chmod(0o755)
     (kit / "words").write_text(WORDS)
-    for part in "crates/furb-agent/text", "crates/furb-agent/interpreter", "kits": shutil.copytree(ROOT / part, folder / "root" / part)  # a change writes there
+    for part in "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets", "kits": shutil.copytree(ROOT / part, folder / "root" / part)  # a change writes there
     (home / ".cache").mkdir(parents=True)
     (home / ".cache/furb-v2").symlink_to(pathlib.Path.home() / ".cache/furb-v2")
     self.first = (folder / "root/crates/furb-agent/text/engine.py").read_text()  # as it stood when this session began, since an edit of the tree can come meanwhile

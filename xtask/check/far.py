@@ -39,7 +39,7 @@ class Machine:
       (base / f"{name}-home").mkdir()
     self.ada(f"mkdir -p ~/.ssh ~/room ~/.config/furb ~/.furb/kits/script && chmod 700 ~/.ssh && echo '{self.public('ada')}' > ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys")
     kit = "/home/ada/.furb/kits/script"
-    for path, text in {"/home/ada/.config/furb/furb.toml": 'model = "script"\nkits.script.on = true\n', f"{kit}/script.py": SCRIPT, f"{kit}/words": 'say("heard")',
+    for path, text in {"/home/ada/.config/furb/furb.toml": 'model = "script"\nkits.script.on = true\nkits.naming.on = false\n', f"{kit}/script.py": SCRIPT, f"{kit}/words": 'say("heard")',
         f"{kit}/kit.toml": 'about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n'}.items():
       self.ada(f"cat > {path}", text)
     self.ada(f"chmod 755 {kit}/script.py")
@@ -90,9 +90,10 @@ def judge(m):
   assert [one[1] for one in m.said() if one[4] == "I am ada"] in ([], ["@bob"]), m.said()
 
   print("  two people from two logins, one of them the owner", flush=True)
-  bob, ada = m.window("bob"), m.window("ada")
+  ada = m.window("ada"); ada.until("to main +script", 30)  # a window tells who comes after it, and its head who was there before
+  bob = m.window("bob")
   try:
-    bob.until("to main +script", 30); ada.until("to main +script", 30)
+    bob.until("to main +script", 30)
     ada.until("@bob is here"); bob.until("ada here")
     # Each reads its own screen first, since a window waits for a terminal that takes nothing.
     bob.type("hello from afar\r"); bob.until("hello from afar"); ada.until("hello from afar"); bob.rest()
@@ -110,7 +111,7 @@ def judge(m):
     asleep = links(m.base, "bob")
     assert asleep, "no ssh of bob runs"
     for pid in asleep: os.kill(pid, signal.SIGSTOP)
-    print(f"    after {m.until('@bob is gone', 90, ada):.1f} s", flush=True)
+    print(f"    after {m.until('@bob left', 90, ada):.1f} s", flush=True)
     for pid in asleep: os.kill(pid, signal.SIGCONT)
     ada.rest(0.5)
     bob.until("to main +script", 40); ada.until("@bob is here", 40)

@@ -529,7 +529,7 @@ def hear(place, language, *files):
   for file in files:
     base = drive.kills.goes(pathlib.Path(tempfile.mkdtemp(prefix="furb-dictation-", dir="/tmp")).resolve())
     script(base); (base / "home/state").mkdir(); (base / "home/state/dictation").symlink_to(place)
-    (base / "home/furb.toml").write_text(f'model = "script"\nkits.script.on = true\nkits.dictation.local = true\nkits.dictation.language = "{language}"\nkits.dictation.microphone = "{pathlib.Path(file).resolve()}"\n')
+    (base / "home/furb.toml").write_text(f'model = "script"\nkits.script.on = true\nkits.naming.on = false\nkits.dictation.local = true\nkits.dictation.language = "{language}"\nkits.dictation.microphone = "{pathlib.Path(file).resolve()}"\n')
     with wave.open(file) as sound: long = sound.getnframes() / sound.getframerate()
     w = drive.Window(base, 150)
     try:
@@ -554,7 +554,7 @@ def one(name):
   fake = Fake()
   script(base)
   speech(base / "speech.wav", pauses=(13,) if name != "alone" else (9,))
-  (base / "home/furb.toml").write_text(f'model = "script"\nkits.script.on = true\nkits.dictation.microphone = "{base}/speech.wav"\nkits.openai.services = [{{ name = "openrouter", url = "{fake.url}", key = {{ env = "DICTATION_KEY" }} }}]\n')
+  (base / "home/furb.toml").write_text(f'model = "script"\nkits.script.on = true\nkits.naming.on = false\nkits.dictation.microphone = "{base}/speech.wav"\nkits.openai.services = [{{ name = "openrouter", url = "{fake.url}", key = {{ env = "DICTATION_KEY" }} }}]\n')
   os.environ.pop("DICTATION_KEY", None)
   if name == "local": apple(base); (base / "home/furb.toml").open("a").write("kits.dictation.local = true\n")
   elif name not in ("keyless", "signs"): os.environ["DICTATION_KEY"] = "no secret"

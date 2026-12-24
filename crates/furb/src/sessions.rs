@@ -2,7 +2,8 @@
 //! and `furb sessions new` make one more, so a word that names none goes to the one of the folder, and never in silence past those that run beside it.
 //!
 //! `furb sessions --json` prints `{"sessions": [row, ..], "wrong": [[id, why], ..]}`, and a row holds:
-//! - `id`, the name of its folder, which never changes, `name`, and in `named` who gave that one: `person`, `model`, or `words` for the first words there
+//! - `id`, the name of its folder, which never changes, `name`, and in `named` who gave that one: `person`, `model`, or `folder` for that of its folder, which stands until somebody gave one. It is empty while nobody said a word there
+//! - `first`, how the first words of a person there begin
 //! - `folder`, where it works, or null for one that began with none
 //! - `at`, when one of its agents last heard something, in seconds of the epoch
 //! - `state`, the first of these that is true: `ended`, no daemon holds it, nothing that it began runs on, and nothing of it is lost. `silent`, its daemon
@@ -10,16 +11,18 @@
 //!   `halted`, an agent cannot go on. `asks`, a question waits for a person. `works`. `paused`. `rests`
 //! - `why`, a sentence for `silent`, `halted` and `paused`, else null
 //! - `asks`, each question that waits for a person, also of one that ended: `[agent, call, first line]`
+//! - `branch`, the branch of git on which its folder stands, else null
+//! - `archived`, when a person put it away, else null. It goes on with its work. His next word there or a first opening of its window brings it back
 //!
 //! `furb sessions --json --watch` prints that object at once and again after each change but one of `at`, until its stdin ends. A question that opens
 //! and work that ends are told within half a second. What only a daemon knows comes within some seconds: `ended`, `silent`, `halted` and a new name.
 use crate::{Here, talk::note};
 use furb_log::Log;
 use furb_machine::{Fault, Result, files::{self, Places}, job, now, signer_lives};
-use furb_protocol::{MAIN, Site, key, talk};
+use furb_protocol::{ARCHIVED, MAIN, Site, key, talk};
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value, json};
-use std::{cmp::Reverse, collections::{BTreeMap, HashMap, HashSet}, env, ffi::OsString, fmt::Write as _, fs, io::{self, BufRead as _, BufReader, ErrorKind, Write as _}, os::unix::{ffi::OsStringExt as _, fs::MetadataExt as _, net::UnixStream}, panic::resume_unwind, path::{Path, PathBuf}, sync::mpsc::{self, RecvTimeoutError}, thread, time::{Duration, SystemTime, UNIX_EPOCH}};
+use serde_json::{Value, json};
+use std::{cmp::Reverse, collections::{BTreeMap, HashMap}, env, ffi::OsString, fmt::Write as _, fs, io::{self, BufRead as _, BufReader, ErrorKind, Write as _}, os::unix::{ffi::OsStringExt as _, fs::MetadataExt as _, net::UnixStream}, panic::resume_unwind, path::{Path, PathBuf}, sync::mpsc::{self, RecvTimeoutError}, thread, time::{Duration, SystemTime, UNIX_EPOCH}};
 
 /// The file of a session that names its folder.
 const FOLDER: &str = "folder";
@@ -27,9 +30,6 @@ const FOLDER: &str = "folder";
 const MARK: &str = "mark";
 /// The file of a session that stands beside the first one of its folder and stays. Without it that one is of a run, and ends with it.
 const STAYS: &str = "stays";
-/// The file of a session that holds the name that somebody gave it. Who changes it holds the lock of `LABEL_LOCK` from before he reads it.
-const LABEL: &str = "label.json";
-const LABEL_LOCK: &str = "label.lock";
 /// So many signs at most has the name of a session.
 const LONGEST: usize = 80;
 /// A daemon that says nothing for so long is silent.
@@ -48,22 +48,17 @@ pub(crate) enum By {
   Model,
 }
 
-/// What stands in `LABEL`. A newer furb can keep more there, which stays.
-#[derive(Serialize, Deserialize)]
-struct Label {
-  name: String,
-  named: By,
-  /// Its older names, the oldest first. Each one still finds the session.
-  #[serde(default)]
-  was: Vec<String>,
-  #[serde(flatten)]
-  more: Map<String, Value>,
+impl By {
+  /// The file of a session with each name that he gave it, one to a line, that of now last.
+  fn file(self) -> &'static str { if self == Self::Person { "named.person" } else { "named.model" } }
 }
 
 struct One {
   /// The name of its folder below `sessions`, which never changes.
   id: String,
-  label: Option<Label>,
+  /// Each name that it had, that of now last, and who gave that one.
+  names: Vec<String>,
+  by: Option<By>,
   folder: Option<PathBuf>,
   runs: bool,
   at: f64,
@@ -72,10 +67,20 @@ struct One {
 }
 
 impl One {
-  /// The name that somebody gave it, or else the first words that a person said there.
+  /// The name that somebody gave it, or else that of its folder. None while nobody said a word there.
   fn name(&self) -> String {
-    self.label.as_ref().map_or_else(|| self.first.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(LONGEST).collect(), |label| label.name.clone())
+    if let Some(name) = self.names.last() {
+      return name.clone();
+    }
+    if self.first.trim().is_empty() {
+      return String::new();
+    }
+    // One that began with no folder works in its own, whose name is a number.
+    let folder = self.folder.as_ref().and_then(|folder| folder.file_name()).filter(|name| name.to_str() != Some(self.id.as_str()));
+    folder.map_or_else(|| "no project".to_owned(), |name| name.to_string_lossy().into_owned())
   }
+
+  fn first(&self) -> String { self.first.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(LONGEST).collect() }
 }
 
 /// How a session stands. With no daemon and no command that runs on it has ended, and nothing of it is lost. Else it is the first of the others that is true.
@@ -288,49 +293,31 @@ pub(crate) fn take(word: &str) -> Result<String> {
   Ok(format!("{} goes on in {}", one.id, places.short(&here.site.folder)))
 }
 
-/// The name that somebody gave the session in this folder, or nothing.
-fn label(session: &Path) -> Result<Option<Label>> {
-  let path = session.join(LABEL);
-  let Some(text) = files::there(fs::read(&path)).map_err(Fault::at(&path))? else { return Ok(None) };
-  serde_json::from_slice(&text).map(Some).map_err(Fault::at(&path))
+/// Each name that somebody gave a session, that of now last, and who gave that one. A name of a person goes before each one of a model.
+fn names(session: &Path) -> Result<(Vec<String>, Option<By>)> {
+  let (mut names, mut last) = (Vec::new(), None);
+  for by in [By::Model, By::Person] {
+    let path = session.join(by.file());
+    let text = files::there(fs::read_to_string(&path)).map_err(Fault::at(&path))?.unwrap_or_default();
+    names.extend(text.lines().map(str::to_owned));
+    last = text.lines().next().map(|_| by).or(last);
+  }
+  Ok((names, last))
 }
 
-/// Give a session another name, and nothing, or why it keeps the one that it has. A name of a model takes no place of one that a person gave.
-fn renamed(session: &Path, name: &str, by: By) -> Result<Option<String>> {
+/// Give a session another name. One line behind the others leaves room for each of several that come at once.
+pub(crate) fn rename(session: &Path, name: &str, by: By) -> Result<()> {
   let name = name.trim();
   if name.is_empty() || name.chars().count() > LONGEST || name.chars().any(char::is_control) {
     return Err(Fault(format!("a name is one line of 1 to {LONGEST} signs, and not {name:?}")));
   }
-  let (path, turn) = (session.join(LABEL), session.join(LABEL_LOCK));
-  // Another change of the name takes milliseconds, and a furb that was killed holds no lock.
-  let lock = fs::OpenOptions::new().append(true).create(true).open(&turn).map_err(Fault::at(&turn))?;
-  lock.lock().map_err(Fault::at(&turn))?;
-  let new = match label(session)? {
-    Some(old) if by == By::Model && old.named == By::Person => return Ok(Some(format!("a person named it {}", old.name))),
-    Some(old) if old.name == name && old.named == by => return Ok(None),
-    Some(Label { name: old, mut was, more, .. }) => {
-      was.push(old);
-      was.retain(|one| one != name);
-      Label { name: name.to_owned(), named: by, was, more }
-    }
-    None => Label { name: name.to_owned(), named: by, was: Vec::new(), more: Map::new() },
-  };
-  files::replace(&path, &serde_json::to_vec(&new)?).map_err(Fault::at(&path))?;
-  Ok(None)
-}
-
-/// Give the session that `word` means another name. It needs no daemon and starts none.
-pub(crate) fn rename(word: &str, name: &str, by: By, json: bool) -> Result<String> {
-  let here = Here::find(Path::new("/"), None)?;
-  let all = all(&here.shipped.home);
-  let id = &one(word, &all, &here.places())?.id;
-  let kept = renamed(&here.shipped.home.join("sessions").join(id), name, by)?;
-  Ok(match (kept, json) {
-    (None, true) => json!({"id": id, "did": true}).to_string(),
-    (Some(why), true) => json!({"id": id, "did": false, "why": why}).to_string(),
-    (None, false) => format!("{id} has the name {}", name.trim()),
-    (Some(why), false) => format!("{id} keeps its name, since {why}"),
-  })
+  let (names, last) = names(session)?;
+  if last == Some(By::Person) && by == By::Model {
+    return Err(Fault(format!("a person named it {}", names.last().map_or("", String::as_str))));
+  }
+  let path = session.join(by.file());
+  let open = fs::OpenOptions::new().append(true).create(true).open(&path);
+  open.and_then(|mut file| file.write_all(format!("{name}\n").as_bytes())).map_err(Fault::at(&path))
 }
 
 fn all(home: &Path) -> All {
@@ -340,14 +327,14 @@ fn all(home: &Path) -> All {
     if !log.exists() {
       continue; // It is only being made.
     }
-    let label = label(&at).unwrap_or_else(|why| {
+    let (names, by) = names(&at).unwrap_or_else(|why| {
       wrong.push((id.clone(), why.0));
-      None
+      (Vec::new(), None)
     });
     match Log::glance(&log) {
       Ok((last, first)) => {
         let folder = fs::read_to_string(at.join(FOLDER)).ok().map(PathBuf::from);
-        rows.push(One { id, label, folder, runs: UnixStream::connect(at.join("socket")).is_ok(), at: last, first });
+        rows.push(One { id, names, by, folder, runs: UnixStream::connect(at.join("socket")).is_ok(), at: last, first });
       }
       Err(why) => wrong.push((id, why.0)),
     }
@@ -356,12 +343,50 @@ fn all(home: &Path) -> All {
   All { rows, wrong }
 }
 
+/// When a person put a session away.
+fn archived(session: &Path) -> Option<f64> {
+  fs::read_to_string(session.join(ARCHIVED)).ok()?.parse().ok()
+}
+
+/// Put a session away, or bring it back. One that stands so already is done.
+pub(crate) fn archive(session: &Path, off: bool) -> Result<()> {
+  let path = session.join(ARCHIVED);
+  match if off { fs::remove_file(&path) } else { files::replace(&path, now().to_string().as_bytes()) } {
+    Err(why) if why.kind() != ErrorKind::NotFound => Err(Fault::at(&path)(why)),
+    _ => Ok(()),
+  }
+}
+
+/// Do `act` with each session that a word means, and tell that it is `done`. One that fails holds up no other. It needs no daemon and starts none.
+pub(crate) fn each(words: &[String], json: bool, done: &str, act: impl Fn(&Path) -> Result<()>) -> Result<String> {
+  let here = Here::find(Path::new("/"), None)?;
+  let (all, mut told, mut failed) = (all(&here.shipped.home), Vec::new(), false);
+  for word in words {
+    let did = one(word, &all, &here.places()).and_then(|one| act(&here.shipped.home.join("sessions").join(&one.id)).map(|()| &one.id));
+    failed |= did.is_err();
+    told.push(match did {
+      Ok(id) if json => json!({"id": id, "did": true}).to_string(),
+      Err(why) if json => json!({"id": word, "why": why.0}).to_string(),
+      Ok(id) => format!("{id} {done}"),
+      Err(why) => why.0,
+    });
+  }
+  if failed && !json { Err(Fault(told.join("\n"))) } else { Ok(told.join("\n")) }
+}
+
+/// The branch of git on which a folder stands, also below the root of its repository and in a worktree, where `.git` is a file that names the place.
+fn branch(folder: &Path) -> Option<String> {
+  let git = folder.ancestors().map(|at| at.join(".git")).find(|git| git.exists())?;
+  let git = fs::read_to_string(&git).map_or_else(|_| Some(git.clone()), |text| Some(git.with_file_name(text.strip_prefix("gitdir:")?.trim())))?;
+  fs::read_to_string(git.join("HEAD")).ok()?.trim().strip_prefix("ref: refs/heads/").map(str::to_owned)
+}
+
 fn told(all: &[&One], places: &Places) -> String {
   let mut told = String::new();
   let wide = all.iter().map(|one| one.id.len()).max().unwrap_or(0);
   for one in all {
     let folder = one.folder.as_ref().map_or_else(|| "a folder that it does not name".to_owned(), |folder| places.short(folder));
-    let _written = writeln!(told, "{:wide$}  {}  {:>7} ago  {folder}  {}", one.id, if one.runs { "runs" } else { "ends" }, ago(one.at), one.name());
+    let _written = writeln!(told, "{:wide$}  {}  {:>7} ago  {folder}  {}", one.id, if one.runs { "runs" } else { "ends" }, ago(one.at), one.names.last().cloned().unwrap_or_else(|| one.first()));
   }
   told.trim_end().to_owned()
 }
@@ -409,13 +434,6 @@ struct Known {
   logs: HashMap<PathBuf, (Stamp, Left)>,
   /// What the daemon of each session that runs said, by its id. One whose commands go on with no daemon says nothing of its agents.
   told: HashMap<String, Option<Vec<Agent>>>,
-  /// The agents that are over, which hear nothing before the daemons are asked again. A session keeps the folder of each one that it ever had.
-  over: HashSet<PathBuf>,
-}
-
-/// What the daemon said of the agent with this folder, which can bear a name that he had before.
-fn alive<'a>(agents: Option<&'a Vec<Agent>>, folder: &str) -> Option<&'a Agent> {
-  agents.into_iter().flatten().find(|one| one.name == folder || one.born.as_deref() == Some(folder))
 }
 
 impl Known {
@@ -423,7 +441,6 @@ impl Known {
   fn ask(&mut self, home: &Path, all: &All) {
     let most = |id: &str| if matches!(self.told.get(id), Some(None)) { TICK } else { SILENT };
     self.told = at_once(all.rows.iter().filter(|one| one.runs), |one| (one.id.clone(), agents(&home.join("sessions").join(&one.id), most(&one.id)))).into_iter().collect();
-    self.over.clear();
   }
 }
 
@@ -434,8 +451,7 @@ fn rows(home: &Path, All { rows, wrong }: &All, known: &mut Known) -> Value {
     let folders = fs::read_dir(home.join("sessions").join(&one.id)).into_iter().flatten().flatten();
     // A link is a name that an agent had before, and its folder stands here too.
     let folders = folders.filter(|one| one.file_type().is_ok_and(|kind| kind.is_dir())).map(|one| one.path());
-    let last = |agent: &PathBuf| known.logs.get(agent).filter(|_| known.over.contains(agent)).map(|(was, _)| *was);
-    let mut folders: Vec<_> = folders.map(|agent| (n, last(&agent).unwrap_or_else(|| stamp(&agent)), agent)).filter(|(_, [log, _], _)| log.is_some()).collect();
+    let mut folders: Vec<_> = folders.map(|agent| (n, stamp(&agent), agent)).filter(|(_, [log, _], _)| log.is_some()).collect();
     // A pause of the main agent pauses all that it began, so its word comes first.
     folders.sort_by_key(|(.., agent)| !agent.ends_with("main"));
     logs.append(&mut folders);
@@ -450,7 +466,8 @@ fn rows(home: &Path, All { rows, wrong }: &All, known: &mut Known) -> Value {
     let (Some(one), Some(stand), Some((_, left))) = (rows.get(*n), stands.get_mut(*n), known.logs.get(folder)) else { continue };
     let agents = known.told.get(&one.id).and_then(Option::as_ref);
     let name = folder.file_name().unwrap_or_default().to_string_lossy();
-    let agent = alive(agents, &name).map_or(&*name, |one| &one.name);
+    // The folder of an agent can bear a name that he had before.
+    let agent = agents.into_iter().flatten().find(|one| one.name == name || one.born.as_deref() == Some(&*name)).map_or(&*name, |one| &one.name);
     match left {
       Ok((at, open)) => {
         stand.at = stand.at.max(*at);
@@ -470,8 +487,9 @@ fn rows(home: &Path, All { rows, wrong }: &All, known: &mut Known) -> Value {
     // A daemon that becomes a newer build has no socket for a while, and stays the process that signed.
     let lives = told.is_some() || signer_lives(&home.join("sessions").join(&one.id).join("lock"));
     let (state, why) = stand.state(lives, told.and_then(Option::as_deref));
-    let named = one.label.as_ref().map_or(json!("words"), |label| json!(label.named));
-    json!({"id": one.id, "name": one.name(), "named": named, "folder": one.folder, "at": stand.at, "state": state, "why": why, "asks": stand.asks})
+    let named = one.by.map_or(json!("folder"), |by| json!(by));
+    let (branch, archived) = (one.folder.as_deref().and_then(branch), archived(&home.join("sessions").join(&one.id)));
+    json!({"id": one.id, "name": one.name(), "named": named, "first": one.first(), "folder": one.folder, "branch": branch, "archived": archived, "at": stand.at, "state": state, "why": why, "asks": stand.asks})
   }).collect();
   json!({"sessions": rows, "wrong": wrong})
 }
@@ -489,8 +507,10 @@ pub(crate) fn list(json: bool) -> Result<String> {
   if rows.is_empty() && wrong.is_empty() {
     return Ok("no session stands here yet: furb begins one in the folder where it runs".to_owned());
   }
+  let (away, rows): (Vec<_>, Vec<_>) = rows.iter().partition(|one| archived(&here.shipped.home.join("sessions").join(&one.id)).is_some());
+  let away = Some(away.len()).filter(|many| *many > 0).map(|many| format!("{many} archived, which furb sessions --json names"));
   let wrong = wrong.iter().map(|(id, why)| format!("{id}  cannot be read whole: {why}"));
-  Ok([told(&rows.iter().collect::<Vec<_>>(), &here.places())].into_iter().filter(|told| !told.is_empty()).chain(wrong).collect::<Vec<_>>().join("\n"))
+  Ok([told(&rows, &here.places())].into_iter().filter(|told| !told.is_empty()).chain(away).chain(wrong).collect::<Vec<_>>().join("\n"))
 }
 
 /// Print the list as JSON at once, and again after each change but one of `at`, until who asked is gone.
@@ -503,15 +523,8 @@ pub(crate) fn watch() -> Result<()> {
   loop {
     let all = all(&home);
     known.ask(&home, &all);
-    for tick in 0..TICKS {
+    for _ in 0..TICKS {
       let now = rows(&home, &all, &mut known);
-      if tick == 0 {
-        // Each log was looked at once more since its daemon said who lives, so the last word of one that is over is known.
-        known.over = known.logs.keys().filter(|agent| {
-          let part = |path: Option<&Path>| path.and_then(Path::file_name).unwrap_or_default().to_string_lossy().into_owned();
-          known.told.get(&part(agent.parent())).is_none_or(|told| told.is_some() && alive(told.as_ref(), &part(Some(agent))).is_none())
-        }).cloned().collect();
-      }
       if let new @ Some(_) = Some(still(&now)).filter(|new| told.as_ref() != Some(new)) {
         if writeln!(io::stdout(), "{now}").is_err() {
           return Ok(());
@@ -539,8 +552,8 @@ fn one<'a>(word: &str, all: &'a All, places: &Places) -> Result<&'a One> {
   let ways: [&dyn Fn(&One) -> bool; 4] = [
     &|one| one.id == word,
     &|one| !word.is_empty() && (one.id.starts_with(word) || one.id.split_once('-').is_some_and(|(_, once)| once.starts_with(word))),
-    &|one| one.label.as_ref().is_some_and(|label| label.name == word),
-    &|one| one.label.as_ref().is_some_and(|label| label.was.iter().any(|old| old == word)),
+    &|one| one.names.last().is_some_and(|name| name == word),
+    &|one| one.names.iter().any(|name| name == word),
   ];
   for way in ways {
     match all.rows.iter().filter(|one| way(one)).collect::<Vec<_>>().as_slice() {

@@ -203,7 +203,7 @@ class Yard:
     for path, text in (self.home / "kits/scripted/script.py", SCRIPT), (self.base / "bin/tailscale", TAILSCALE), (self.base / "bin/uv", UV % programs()):
       path.write_text(text)
       path.chmod(0o755)
-    (self.home / "furb.toml").write_text(f'model = "scripted"\nkits.scripted.on = true\nkits.choose.on = true\nkits.voice.on = true\nkits.voice.model = "scripted"\nkits.voice.port = {self.port}\n'
+    (self.home / "furb.toml").write_text(f'model = "scripted"\nkits.scripted.on = true\nkits.naming.on = false\nkits.choose.on = true\nkits.voice.on = true\nkits.voice.model = "scripted"\nkits.voice.port = {self.port}\n'
       f'kits.voice.url = "http://127.0.0.1:{self.services.port}"\nkits.openai.services = [{{ name = "openrouter", key = {{ env = "FAKE_KEY" }} }}]\n')
     if real:
       (self.home / "furb.toml").write_text((TMP / "furb-accounts/furb.toml").read_text() + f'\n[kits.voice]\non = true\nport = {self.port}\n'
