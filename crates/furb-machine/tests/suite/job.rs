@@ -88,6 +88,16 @@ fn what_it_started_elsewhere_counts_and_ends_with_it() {
   fs::remove_dir_all(folder).unwrap();
 }
 
+/// Two in a hundred commands were said to go on after their end, since the system had not yet let go of what the last process held.
+#[test]
+fn what_ends_right_after_a_command_is_not_left() {
+  let folder = place("left");
+  let job = made(&folder, "sleep 0.1 &", |_| {});
+  let end = ran(&job);
+  assert_eq!((end.how, end.left), (How::Ended, false), "a part that ends at once is told as one that goes on");
+  fs::remove_dir_all(folder).unwrap();
+}
+
 /// A stop of all said that all had ended when each supervisor of a job had died, and it took what a kill left half made or half removed for a job.
 #[test]
 fn a_stop_of_all_is_told_only_when_each_ended() {

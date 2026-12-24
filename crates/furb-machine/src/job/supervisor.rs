@@ -9,8 +9,10 @@ use std::{path::Path, pin::pin, process, time::Duration};
 
 /// What a command gets to end itself after it was told to.
 const GRACE: Duration = Duration::from_secs(2);
-/// How often a supervisor looks at a command that is no child of its own.
+/// How often a supervisor looks whether a command lives that is no child of its own.
 const LOOK: Duration = Duration::from_millis(50);
+/// So many of these looks a command gets that seems to leave something behind.
+const SETTLES: u8 = 10;
 /// How often it looks at the folder of its job and at what the command wrote there.
 const WATCH: Duration = Duration::from_millis(250);
 /// So many of these looks go by for each one at the memory.
@@ -82,7 +84,7 @@ async fn started(folder: &Path, claim: &File, spec: &Spec) -> io::Result<End> {
   };
   let leader = known(claim).await?;
   let (how, status) = bounded(leader, due(folder, claim, (spec, spec.timeout), leader), child.wait()).await?;
-  Ok(End { how, left: left(folder)?, code: status.code().unwrap_or_else(|| 128 + status.signal().unwrap_or(0)).into() })
+  Ok(End { how, left: stays(folder).await?, code: status.code().unwrap_or_else(|| 128 + status.signal().unwrap_or(0)).into() })
 }
 
 /// Bring a command to its end whose supervisor was killed.
@@ -96,7 +98,19 @@ async fn adopted(folder: &Path, claim: &File, spec: &Spec) -> io::Result<End> {
     }
     Ok(())
   }).await?;
-  Ok(End { how: if how == How::Ended { How::Lost } else { how }, left: left(folder)?, code: 0.into() })
+  Ok(End { how: if how == How::Ended { How::Lost } else { how }, left: stays(folder).await?, code: 0.into() })
+}
+
+/// Whether something still runs of a command that just ended.
+async fn stays(folder: &Path) -> io::Result<bool> {
+  // macOS can tell the end of a process before it frees the locks of its files, and one that got KILL still stands in its group for a moment.
+  for _ in 0..SETTLES {
+    if !left(folder)? {
+      return Ok(false);
+    }
+    sleep(LOOK).await;
+  }
+  left(folder)
 }
 
 /// The command by its number and its birth. Who finds no birth beside the number, after a kill or from an older build, writes that of now.
