@@ -28,7 +28,12 @@ While a view is open the bar goes to dictation first, and to the view only once 
 row of the view (86, the foot itself 0, since each view wraps it later than this kit), and says the last words, since the input is behind the view. A question of the window keeps its enter and esc.
 A press on the language opens a list (84, the next of a few at each press 75, since nobody finds a language that is not among them), and what he said since the bar went down is written in it too.
 
+Keys, a chair or a quiet room are no words (90, to send nothing with no voice in it 0: a whisper has none either). `spoken` looks for the swing of a throat. Without it the model gets no text of before and no glossary, since it wrote those as his words, and what it describes in brackets is taken out.
+While the bar can still be a space, no sound leaves this machine.
+
 `try.py NAME` plays one case with no planted fault, waits for no place, and takes 10 to 25 s. For its faults name two cases, or none.
+- `cargo xtask try` ends a command after 60 s, so it plays one case alone: `cargo xtask try --over <draft> -- uv run -q kits/dictation/try.py NAME`. All cases with their faults take minutes: `uv run -q kits/dictation/try.py` in a copy of the tree.
+- One window is typed in from a Mac and from a phone. `keys()` types as a Mac, with the release of the last sign, and `w.type()` as a phone, with none. A case that types only by one of them says nothing of the other: the fault of the phone came through 21 green cases.
 - A foot that the window has not drawn anew yet still says "dictates": under load `done()` went on before his words were heard. Wait first for what only the new state draws, as "let go".
 - The window moves what stands right in the foot when the signs of the kits come in, so a case that presses there waits for the last of them.
 - After a kill of the window hear.py hears on until the next one takes the sound, 10 s at most, so the words between the two are not lost.

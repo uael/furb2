@@ -13,7 +13,7 @@ Each word of the file is a tone of its own, and the server hears which ones came
 # when = "after"
 # builds = true
 # ///
-import array, base64, http.server, importlib.util, io, json, math, os, pathlib, re, shutil, subprocess, sys, tempfile, threading, time, urllib.parse, wave
+import array, base64, http.server, importlib.util, io, json, math, os, pathlib, random, re, shutil, subprocess, sys, tempfile, threading, time, urllib.parse, wave
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = pathlib.Path(os.environ.get("FURB_ROOT", HERE.parent.parent))
@@ -32,6 +32,10 @@ def speech(path, pauses=(), lead=0.4):
   sound = quiet(lead)
   for at in range(len(WORDS)): sound += tone(at) + quiet(1.0 if at in pauses else GAP)
   write(path, sound)
+def keyboard(seconds):
+  """Keys that somebody types beside the microphone: a click of 15 ms, eight times a second, in a room that is not quite still."""
+  chance = random.Random(1); step = RATE // 8
+  return array.array("h", (int(chance.gauss(0, 1500 if n % step < RATE * 0.015 else 90)) for n in range(int(RATE * seconds))))
 def write(path, sound):
   with wave.open(str(path), "wb") as file: file.setparams((1, 2, RATE, 0, "NONE", "")); file.writeframes(sound.tobytes())
 
@@ -76,7 +80,8 @@ class Answer(http.server.BaseHTTPRequestHandler):
     fake.asked.append((time.monotonic(), body))
     if fake.fails: return self.give(*fake.fails)
     time.sleep(fake.delays[not heard])
-    if heard: self.give(200, {"text": fake.hears(" ".join(words(body)))})
+    if heard:  # where nobody speaks a model writes on in what it was told, or describes the sound
+      said = " ".join(words(body)); self.give(200, {"text": fake.hears(said) if said else body.get("prompt", "")[-12:] or "[typing]"})
     else: self.give(200, {"choices": [{"message": {"content": body["messages"][-1]["content"].upper()}}]})
   def give(self, status, said):
     said = json.dumps(said).encode()
@@ -117,7 +122,8 @@ def case_hold(w, fake):
   """The words come while he holds, stand at the caret, and what he typed stays before and after them."""
   ready(w)
   w.type("before after" + "\x1b[D" * 5); w.rest(0.1)
-  w.type("  "); hold(w, 3)  # the first repeat can come with the press
+  w.type("  "); hold(w, 3); end = time.monotonic() + 20  # the first repeat can come with the press
+  while "BRAVO" not in w.text() and time.monotonic() < end: bar(w, 0.2)
   assert re.search(r"before ALPHA .*BRAVO.* after", input_(w)), w.text()
   assert "let go to end" in w.text() and "●" in w.text(), w.text()
   w.type(UP); done(w)
@@ -152,6 +158,28 @@ def case_lost(w, fake):
   speech(w.base / "speech.wav"); fake.delays = [60, 60]
   hold(w, 2); w.type(UP); w.until("writing"); w.type("six"); w.type("\r"); w.until("your last words are on their way"); w.rest(9.5); sends("six"); w.until("went without it")
 
+def case_line(w, fake):
+  """Long messages, typed fast and slowly in a narrow window, with a bar whose repeats come in one piece, and releases that never come. Each goes at the first enter, as he typed it."""
+  ready(w); w.resize(60, 30)
+  for turn in range(2):
+    sent = ""
+    for n, word in enumerate("the red door opens when the blue gate closes and nobody waits for it".split()):
+      keys(w, word); spaces, seconds, up = [(1, 0.04, True), (1, 0, False), (3, 0.05, True), (1, 1.2, True), (1, 1.2, False)][(n + turn) % 5]
+      w.type(" " * spaces + UP * (up and spaces > 1)); w.rest(seconds)  # the repeats and the release in one, since a busy machine makes a hold of them else
+      if up and spaces == 1: w.type(UP)
+      sent += word + " " * spaces; assert "let go" not in w.text(), "a space that he typed was taken for a hold\n" + w.text()
+    keys(w, "now"); w.type("\r"); end = time.monotonic() + 8
+    while (w.said() or [""])[-1] != sent + "now": assert time.monotonic() < end, (sent + "now", w.said(), w.text()); w.read(0.05)
+  assert not fake.asked, "a space was sent as speech"
+
+def case_off(w, fake):
+  """Turned off while the window is open, dictation offers nothing and the bar types. Turned on again it dictates."""
+  ready(w); w.type("/config kits.dictation.on false\r"); end = time.monotonic() + 30
+  while "hold space dictates" in w.text(): assert time.monotonic() < end, "it is off and still offered\n" + w.text(); w.read(0.1)
+  w.type("\x15"); w.rest(0.3); w.type("one"); hold(w, 0.9); w.type(UP); w.type("two\r"); w.until("heard")
+  assert re.fullmatch("one {5,}two", w.said()[-1]) and not fake.asked, w.said()
+  w.type("/config kits.dictation.on true\r"); w.until("hold space dictates", 30); w.type("\x15"); w.rest(0.3); hold(w, 2.5); w.type(UP); w.until("ALPHA BRAVO"); done(w)
+
 def case_phone(w, fake):
   """Somebody types from a phone, whose keyboard tells no release and repeats nothing. A space is a space however long he waits after it, a second one too, and no microphone opens."""
   ready(w); takes, opened = lambda: [*w.base.glob("home/state/dictation/takes/*.pcm")], []
@@ -159,9 +187,20 @@ def case_phone(w, fake):
     end = time.monotonic() + seconds
     while time.monotonic() < end: w.rest(0.03); opened.extend(takes()); assert "let go" not in w.text(), "a space from a phone was taken for a hold\n" + w.text()
   w.type("one"); w.until("one"); w.type(" "); waits(2); w.type("two"); w.until("one two"); w.type(" "); waits(1.2)
-  for _ in range(4): w.type(" "); waits(0.2)
+  for pause in 0.05, 0.05, 0.05, 0.2: w.type(" "); waits(pause)  # as fast as a held bar repeats, and still spaces
   waits(1.2); w.type("three\r"); w.until("heard")
   assert w.said()[-1] == "one two     three" and not opened and not fake.asked, (w.said(), opened, fake.asked)
+
+def case_noise(w, fake):
+  """He holds the bar and says nothing while keys sound, then in a room that is not quite still. What stood in the input stands there, with no word that nobody said."""
+  ready(w); w.type("fix the red door\r"); w.until("heard")
+  w.type("before after" + "\x1b[D" * 5); w.rest(0.1); w.type(" ")
+  for sound in keyboard(12), array.array("h", (n // 2 for n in keyboard(12))):
+    write(w.base / "speech.wav", sound); asked = len(fake.asked)
+    hold(w, 2.5); assert not re.search(r"typing\]|red door", input_(w)), w.text()
+    w.type(UP); done(w); w.rest(0.3)
+    assert len(fake.asked) > asked, "the sound was never sent, so this shows nothing"
+    assert input_(w) == "before after", w.text()
 
 def case_slow(w, fake):
   """A bar that he leaves a moment too late while he types is a space again, since nobody spoke, and what he typed meanwhile stands behind it."""
@@ -296,7 +335,7 @@ def newer(w):
 def case_first(w, fake):
   """The first hold dictates, with no key before it: in a window that just opened, in one that opened again after a kill, and after a newer furb took over."""
   def dictates(why):
-    w.until("to main +script", 60); w.until("hold space dictates"); hold(w, 1.6); w.type(UP); w.until("ALPHA BRAVO"); done(w); all_(input_(w), 2)
+    w.until("to main +script", 60); w.until("hold space dictates"); hold(w, 2.5); w.type(UP); w.until("ALPHA BRAVO"); done(w); all_(input_(w), 2)
     w.type("\x15"); w.until("Describe a task|Message main|to main"); w.rest(0.3); assert "ALPHA" not in w.text(), why + w.text()
   dictates("opened"); w.kill(); w.open(); dictates("again")
   took = newer(w)
@@ -328,10 +367,10 @@ def case_goes(w, fake):
   assert not re.search("(?:[A-Z]{2} {2,}|┃ {3,})[A-Z]{2}", w.text()), "the spaces of the bar stand between his words\n" + w.text()
 
 def case_takes(w, fake):
-  """A newer furb waits until he let go, and no word is lost."""
-  ready(w); hold(w, 1.5); took = newer(w); bar(w, 6)
+  """A newer furb waits until he ended it, and no word is lost. No key goes down meanwhile, since the window waits for one by itself."""
+  ready(w); w.type("\x00"); w.until("● \\d"); took = newer(w); w.rest(9)
   assert re.search("● \\d:\\d\\d", w.text()) and not took(), "the newer furb ended what he says\n" + w.text()
-  w.type(UP); w.until("ALPHA BRAVO"); done(w); all_(input_(w), 6)
+  w.type("\x00"); w.until("ALPHA BRAVO"); done(w); all_(input_(w), 6)
   while not took(): w.rest(0.1)
   w.until("ALPHA BRAVO")
 
@@ -420,7 +459,10 @@ FAULTS = [
   ("phone", "window.py", "if not tells(): its.typed", "if False: its.typed"),
   ("lost", "window.py", "one.get(\"ended\", int(name, 16) / 1000) > LATE", "0 > LATE"),
   ("types", "window.py", "its.beats < BEATS or ", ""),
+  ("line", "window.py", "its.beats < BEATS or ", ""),
   ("types", "hear.py", "and not self.early ", ""),
+  ("noise", "hear.py", "known = self.terms if self.spoken(lo, hi) else None", "known = self.terms"),
+  ("noise", "hear.py", 'SOUNDS.sub(" ", text or "")', '(text or "")'),
   ("slow", "window.py", 'one.get("bar")', "False"),
   ("types", "window.py", "if its.down == since and not its.take", "if not its.take"),
   ("types", "window.py", "give_back(); its.down, its.spaces = 0.0, 0; return False", "return False"),

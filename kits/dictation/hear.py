@@ -8,7 +8,7 @@ guess of the part that he is in, and at each pause the most exact model takes th
 
 It reads lines of JSON: open, stop, drop, text, spent and terms, each with the name of a take, and warm with the settings. It writes a level, a
 guess, what a take waits on, its text or its fault, and whether it is busy."""
-import array, base64, fcntl, glob, hashlib, io, json, math, os, platform, shutil, signal, subprocess, sys, threading, time, wave
+import array, base64, fcntl, glob, hashlib, io, json, math, os, platform, re, shutil, signal, subprocess, sys, threading, time, wave
 
 sys.dont_write_bytecode = True
 import ear, terms
@@ -16,6 +16,8 @@ import ear, terms
 HERE = os.path.dirname(os.path.abspath(__file__))
 PIECE = 0.05  # each level is that of so many seconds of sound
 SILENCE = 0.002  # the level of a room where nobody speaks
+VOICE = 0.8  # how alike two swings of a sound are when a throat makes it. No piece of 12 takes of a room and of keys came over it, and of 26 words of synthetic voices, half of them faint, all but two did
+SOUNDS = re.compile(r"\[[^\W\d_][^\[\]\d]{2,}\]|^\W*\([^()]*\)\W*$|^\W*\*[^*]*\*\W*$")  # what a model writes of a sound that is no word, as [typing]
 PART, PAUSE, LONG = 6, 0.5, 25  # a part ends at a pause of so long once it has so many seconds, and after LONG at any short one
 STEP = 0.5  # how much new sound is worth a new guess
 WAITS = 0.5, 1, 2, 4, 8, 15  # how long the next try of a request waits. The last one stays
@@ -273,6 +275,18 @@ class Local:
 local = Local()
 
 
+def swings(piece):
+  """How alike a piece of sound is to itself a moment later, up to 1, for each pitch from 67 to 400 Hz."""
+  low = [sum(piece[at:at + 4]) / 4 for at in range(0, len(piece) - 3, 4)]
+  mean = sum(low) / len(low)
+  low, best = [one - mean for one in low], 0
+  for far in range(10, 60):
+    one, two = low[:-far], low[far:]
+    both = math.sqrt(sum(a * a for a in one) * sum(b * b for b in two))
+    best = max(best, sum(a * b for a, b in zip(one, two)) / both) if both else best
+  return best
+
+
 class Part:
   """What was said between two pauses: from which piece on, up to which, its exact words, and what is shown of it."""
   def __init__(self, start):
@@ -284,7 +298,7 @@ class Take:
   def __init__(self, name, ask):
     self.name, self.path = name, os.path.join("takes", name + ".pcm")
     self.settings, self.said, self.folder = ask["settings"], ask.get("said") or [], ask.get("folder") or "."
-    self.sound, self.levels, self.parts = bytearray(), [], [Part(0)]
+    self.sound, self.levels, self.voices, self.parts = bytearray(), [], {}, [Part(0)]
     self.hears = self.works = self.waits = self.gone = self.deaf = False
     self.early = ask.get("early", False)  # the bar can still be a space that he types, so no sound of it leaves this machine
     self.microphone, self.file, self.guessing, self.told = None, None, False, ""
@@ -340,6 +354,17 @@ class Take:
     """Whether somebody speaks in these pieces. A model makes up words for a part where nobody does."""
     limit = self.quiet()
     return sum(one > limit for one in self.levels[lo:hi]) > 1
+
+  def spoken(self, lo, hi):
+    """Whether a throat made a part of it. Keys and a room have none of that, and a whisper neither, so its words are still asked for."""
+    limit = self.quiet()
+    for at in range(lo, min(hi, len(self.levels))):
+      if self.levels[at] > limit:
+        if at not in self.voices:
+          self.voices[at] = swings(array.array("h", bytes(self.sound[at * ear.PIECE:(at + 1) * ear.PIECE]))) > VOICE
+        if self.voices[at]:
+          return True
+    return False
 
   def follow(self):
     """While he speaks: close a part at each pause, guess the open one, and say why nothing comes."""
@@ -419,27 +444,28 @@ class Take:
       return ""
     self.known.wait(1)
     sound = bytes(self.sound[lo * ear.PIECE:hi * ear.PIECE])
+    known = self.terms if self.spoken(lo, hi) else None  # with no voice in it a model writes what it was told of the talk as his words
+    written = lambda text: terms.respell(" ".join(SOUNDS.sub(" ", text or "").split()), self.rules, self.settings.get("words") or [], self.terms)
     if self.settings.get("local"):  # a glossary doubles its time, so a guess goes without
-      said = local.ask(sound=base64.b64encode(sound).decode(), **({} if before is None else {"terms": self.terms}))
-      return terms.respell(said, self.rules, self.settings.get("words") or [], self.terms)
+      return written(local.ask(sound=base64.b64encode(sound).decode(), **({} if before is None or known is None else {"terms": known})))
     file = io.BytesIO()
     with wave.open(file, "wb") as made:
       made.setparams((1, 2, ear.RATE, 0, "NONE", ""))
       made.writeframes(sound)
     body = {"model": model, "input_audio": {"data": base64.b64encode(file.getvalue()).decode(), "format": "wav"}}
     before = ("\n".join(text for _, text in self.said) + "\n" + (before or ""))[-1500:].strip()
-    body.update({"prompt": before} if before else {})
+    body.update({"prompt": before} if before and known is not None else {})
     late = 10 + (hi - lo) * PIECE / 4
     try:
-      got = web.post(self.settings, "/audio/transcriptions", dict(body, keyterms=self.terms) if self.terms else body, late)
+      got = web.post(self.settings, "/audio/transcriptions", dict(body, keyterms=known) if known else body, late)
     except Later:
       raise
     except Fault as why:
-      if not self.terms or "(400)" not in str(why):
+      if not known or "(400)" not in str(why):
         raise
       # Some models refuse a glossary by its size, or by the length of a term.
-      got = web.post(self.settings, "/audio/transcriptions", dict(body, keyterms=[term for term in self.terms if len(term) <= 30][:100]), late)
-    return terms.respell(str(got.get("text") or "").strip(), self.rules, self.settings.get("words") or [], self.terms)
+      got = web.post(self.settings, "/audio/transcriptions", dict(body, keyterms=[term for term in known if len(term) <= 30][:100]), late)
+    return written(str(got.get("text") or ""))
 
   def written(self, text):
     """The text as he would have typed it, in the language that he chose."""
@@ -578,7 +604,7 @@ class Take:
       except Exception as fault:
         why = why or (str(fault) if isinstance(fault, Fault) else repr(fault))
       if not text:
-        why = why or "a voice was heard and no word of it was understood. /dictate again asks once more"
+        why = why or ("a voice was heard and no word of it was understood. /dictate again asks once more" if self.spoken(0, part.stop) else "no voice was heard")
     if self.gone:
       return
     emit(take=self.name, text=" ".join(text.split()), why=why, seconds=round(len(self.levels) * PIECE, 1))
