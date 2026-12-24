@@ -639,7 +639,7 @@ lines = [
   { says = "One key opens from anywhere the list of all sessions under their projects: first those that work, then those that wait for him, then those that rest. A press leads to a session or to one agent in it.", run = "flows:allsessions", at = "crates/furb-window/widgets" },
   { says = "A press on a project opens it with an empty input and its old sessions below, and opens or wakes none of these.", at = "crates/furb-window/widgets" },
   { says = "A session that he chooses opens in the same window with its page, its side and its draft at once, and one step back leads to the one before.", at = "crates/furb-window/widgets" },
-  { says = "The name that furb gives a session comes within a minute, says in two to four words what it is about, and is never a number.", run = "kit:naming + breaks:names", run = "breaks:names + kit:naming", at = "kits/naming" },
+  { says = "The name that furb gives a session comes within a minute, says in two to four words what it is about, and is never a number.", run = "breaks:names + kit:naming", at = "kits/naming" },
   { says = "A name that he gave to a session stands through each restart and each new furb, and none made by itself takes its place.", run = "breaks:names + breaks:naming", at = "crates/furb" },
   { says = "He puts an agent away from its row, and finds it again under what was put away.", at = "kits/agents" },
   { says = "A session and its pane have one name: a new name for one is the name of both, and the old one still finds it.", run = "rex + window:one_name", at = "kits/rex" },
