@@ -112,3 +112,7 @@ SCENES |= {
  "touch": {**SCENES["edits"], "us": [*DONE, "until=▸ Ran", "point=Ran mkdir", "wait=0.3::hover-work", "press=Ran mkdir", "wait=0.8::open-work", "press=Ran 2 commands", "wait=0.8::shut-work"], "them": [*DONE, "point=2 lines", "wait=0.3::hover-work", "press=2 lines", "wait=0.8::open-work", "press=5 lines", "wait=0.8::shut-work"]},
  "hold": {**SCENES["works"], "us": [*RUNS, "point=stop", "wait=0.3::hover-stop", "press=stop", "wait=1.5::pressed-stop"], "them": [*RUNS, "point=stop", "wait=0.3::hover-stop", "press=stop", "wait=1.5::pressed-stop"]},
 }
+PAST = [step for step in SCENES["rest"]["us"][:-1]] + ["wait=1"]
+SCENES |= {
+ "past": {**SCENES["rest"], "us": [*PAST, "press=Changed src/log.py", "wait=0.8::past-open", "press=changed 1 file", "wait=0.8", "keys=<esc>", "wait=0.4", "keys=<esc>", "wait=1::undo", "keys=<down>", "wait=0.3", "keys=<enter>", "wait=1::undo-next"], "them": [*PAST, "press=src/log.py  .1", "wait=0.8::past-open", "keys=<esc>", "wait=0.8", "press=Revert log.py", "wait=1::undo"]},
+}
