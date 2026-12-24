@@ -36,6 +36,8 @@ How a person knows which models there are, how much each reads and which one ans
 | A row of its own for each model in `models()` | 45 | An agent that calls it reads hundreds of rows of OpenRouter. |
 | The list of Anthropic by a request of furb | 0 | The token of a subscription may leave only through Claude Code. So a name such as `opus` stands for the version that its last reply told. |
 
+A program that knows what a person had set elsewhere says it at the word `first`, and `first = true` stands in its `[provider]`: `crates/furb-config/AGENTS.md` says when furb asks.
+
 A program says `done` before its own upkeep, so no slow disk or list of models holds back a reply.
 
 The thinking of a reply is bound to the model, to the account and to each byte before it, the system text too. With another one the API drops it and

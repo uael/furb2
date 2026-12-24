@@ -15,7 +15,7 @@ use crate::{
   session::{setting, BORN, Session, Stand, Want, born_at, flows, known, named},
   work::{self, Done, Task, apart},
 };
-use compio::{net::{UnixListener, UnixStream}, time::sleep};
+use compio::{net::{UnixListener, UnixStream}, time::{sleep, timeout}};
 use furb_agent::Interpreter;
 use furb_config::{Config, Known, Shipped, TRUST, Wish};
 use furb_log::{Birth, Event, Log, Memory, Out, kind};
@@ -33,6 +33,8 @@ pub(crate) use over::{copy, take};
 
 /// How often the files of the settings are looked at while somebody looks on or work runs, in seconds.
 const LOOK: f64 = 0.5;
+/// So long the first words of a person wait at most for the model that he knows.
+const FIRST: Duration = Duration::from_secs(5);
 /// Where the folder of an agent goes at once when it is deleted. No agent has a name with a dot.
 const GONE: &str = ".gone";
 /// Its name there when it never began: nobody heard it, so its own name is free again.
@@ -62,6 +64,8 @@ enum Job {
   Look { client: u64, key: String, places: Arc<Places>, config: Arc<Config>, look: Look },
   /// Asks whether the model of an agent that another one begins answers now. The line of that call waits for it.
   Begin { who: String, line: Value, places: Arc<Places>, config: Arc<Config>, model: String },
+  /// Asks which model a person knows, whose first session this is.
+  First { places: Arc<Places>, config: Arc<Config> },
   /// Runs the program of a kit that answers a question of a window.
   Show { asked: String, places: Arc<Places>, config: Arc<Config>, kit: String, said: Value },
 }
@@ -76,6 +80,7 @@ enum Came {
   Sent { client: u64, well: bool, bytes: Vec<u8> },
   Looked { client: u64, key: String, got: Outcome<(&'static str, Value)> },
   Shown { asked: String, value: Value },
+  First(Outcome<()>),
   Begins { who: String, line: Value, answers: Outcome<()> },
 }
 
@@ -100,6 +105,8 @@ pub(crate) struct Host {
   stops: Vec<Stops>,
   people: People,
   came: u64,
+  /// While the model that the person knows is sought, each line that came meanwhile, with its client and who said it: it would go to the default.
+  early: Option<Vec<(u64, String, String)>>,
   /// How often the settings were read, and when their files were last looked at.
   read: u64,
   looked: f64,
@@ -133,6 +140,10 @@ async fn run(job: Job) -> Came {
     }
     Job::Look { client, key, places, config, look } => Came::Looked { client, key, got: look::look(places, config, look).await },
     Job::Begin { who, line, places, config, model } => Came::Begins { who, line, answers: apart(move || look::lacks(&places, &config, &model)).await },
+    Job::First { places, config } => {
+      let got = timeout(FIRST, apart(move || look::first(&places, &config))).await;
+      Came::First(got.unwrap_or_else(|_| Err(format!("no program said it in {} s", FIRST.as_secs()))))
+    }
     Job::Show { asked, places, config, kit, said } => Came::Shown { asked, value: look::show(&places, &config, &kit, &said).await },
   }
 }
@@ -196,10 +207,14 @@ impl Host {
     let running = change::Running::new(&folder, &config)?;
     let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config, texts: running.texts(), instructions: running.instructions.clone() });
     let people = People::new(folder.join("people.json"), account()?, &home.places.home, now())?;
-    let mut host = Self { people, running, build: None, lock: Held::new(folder.join("lock")), full: None, folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), stops: Vec::new(), came: 0, read: 1, looked: now(), jobs: Vec::new(), spare: Vec::new() };
+    let mut host = Self { people, running, build: None, lock: Held::new(folder.join("lock")), full: None, folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), stops: Vec::new(), came: 0, early: None, read: 1, looked: now(), jobs: Vec::new(), spare: Vec::new() };
     if !Log::stands(&main) {
       let first = host.birth((MAIN, host.home.config.text("model"), &json!({})), None)?;
       host.create(MAIN, Birth { made: BORN, first: &first, source: "" }, None)?;
+      if !host.home.shipped.mine.exists() {
+        host.early = Some(Vec::new());
+        host.jobs.push(Job::First { places: Arc::clone(&host.home.places), config: Arc::clone(&host.home.config) });
+      }
     }
     bury(&host.folder)?;
     for one in fs::read_dir(&host.folder).map_err(Fault::at(&host.folder))? {
@@ -347,7 +362,7 @@ impl Host {
       Want::Tell(client, line) => self.put(client, &line)?,
       Want::Say { who, line, .. } => match self.begins_on(agent, &who, &line) {
         Some(model) => self.jobs.push(Job::Begin { who, line, places: Arc::clone(&self.home.places), config: Arc::clone(&self.home.config), model }),
-        None => self.speaks(&who, &line)?,
+        None => self.speaks(CALL, &who, &line.to_string())?,
       }
       Want::TakeBack { call, to } => {
         let key = format!("{agent}.{call}");
@@ -394,15 +409,15 @@ impl Host {
     let stopped = !session.open.contains_key(call) || session.log.stopped(call)?;
     match answers.and_then(|()| if stopped { Err("it was stopped".to_owned()) } else { Ok(()) }) {
       Err(why) => self.put(CALL, &refused(key, &why)),
-      Ok(()) => self.speaks(who, line),
+      Ok(()) => self.speaks(CALL, who, &line.to_string()),
     }
   }
 
-  /// Do what the line of a call asks in the name of `who`.
-  fn speaks(&mut self, who: &str, line: &Value) -> Result<()> {
-    let (line, mut caller) = (line.to_string(), Caller { stage: Stage::Speaks, ..Caller::new(who) });
-    let asked = caller.asked(&line, self.people.may(who), self.people.owner());
-    self.asks(CALL, who, asked)
+  /// Do what a line asks in the name of `who`, for a call or for a client that can be gone by now.
+  fn speaks(&mut self, client: u64, who: &str, line: &str) -> Result<()> {
+    let mut caller = Caller { stage: Stage::Speaks, ..Caller::new(who) };
+    let asked = caller.asked(line, self.people.may(who), self.people.owner());
+    self.asks(client, who, asked)
   }
 
   /// Queue a line for a connection, or give it to the call whose key it names. One who left hears nothing.
@@ -450,6 +465,10 @@ impl Host {
   fn hear(&mut self, client: u64, line: &str) -> Result<()> {
     let Some(one) = self.clients.get_mut(&client).filter(|one| one.caller.stage != Stage::Ends) else { return Ok(()) };
     let asked = one.caller.asked(line, self.people.may(&one.caller.who), self.people.owner());
+    if let Some(early) = &mut self.early && let Ok(Asked { what: What::Event(..) | What::Said(_) | What::Begin(_) | What::Stop, .. }) = &asked {
+      early.push((client, one.caller.who.clone(), line.to_owned()));
+      return Ok(());
+    }
     let who = one.caller.who.clone();
     self.asks(client, &who, asked)
   }
@@ -829,6 +848,13 @@ impl Host {
           Err(why) => refused(&key, &why),
         })?;
         self.resume(client)?;
+      }
+      Came::First(got) => {
+        got.unwrap_or_else(|why| disk::note(&format!("the first model stays the default: {why}")));
+        self.look()?;
+        for (client, who, line) in self.early.take().into_iter().flatten() {
+          self.speaks(client, &who, &line)?;
+        }
       }
       Came::Shown { asked, value } => {
         for (client, key) in self.shows.remove(&asked).unwrap_or_default() {

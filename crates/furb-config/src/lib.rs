@@ -81,8 +81,9 @@ pub struct Kit {
   pub needs: Vec<String>,
   /// The program in its folder that asks its models.
   pub program: String,
-  /// Whether that program says who answers, when it is started with the word `who`.
-  who: bool,
+  /// The words with which that program can be started beside its asks: `who` says who answers, and `first` what the person had set in the
+  /// program that it stands on.
+  words: Vec<&'static str>,
   /// The efforts that its models take, by a pattern of their names. The first that fits holds.
   efforts: Vec<(String, Vec<String>)>,
   /// The models for which it answers, and the setting whose names are the start of more.
@@ -203,6 +204,10 @@ impl Config {
 
   /// The value that a person means by what he typed, or why the setting cannot be that. Nothing stands for the default.
   pub fn wants(&self, key: &str, said: &Value) -> Outcome<Option<Value>> { self.0.wants(key, said) }
+
+  /// Begins the file of a person who has none with the model and the effort that he had set elsewhere, such as in Claude Code. Of the kits
+  /// that know of one, the one that he used last and that can answer counts. `ask` gives what the program of a kit prints for a word.
+  pub fn first(&self, ask: impl Fn(&Kit, &str, &Value) -> Value) -> Outcome<()> { self.0.first(ask) }
 
   /// Writes a setting into the file where it counts, and tells the file, the line, the old value and the new one. All else in that file
   /// stays as it stands. These settings do not change: read them [`again`](Self::again).

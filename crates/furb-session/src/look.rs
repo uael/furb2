@@ -50,7 +50,10 @@ fn bytes(places: &Places, path: Option<&str>, known: &str) -> Result<Value, Stri
   Ok(if sha == known { json!({ "sha": sha }) } else { json!({ "sha": sha, "data": BASE64_STANDARD.encode(data) }) })
 }
 
-fn models(places: &Places, config: &Config) -> Value { config.models(|kit, about| asked(&places.home, kit, about)) }
+fn models(places: &Places, config: &Config) -> Value { config.models(|kit, about| asked(&places.home, kit, "who", about)) }
+
+/// Begin the file of a person who has none with the model that he knows. When that fails the default serves, as with no such program.
+pub(crate) fn first(places: &Places, config: &Config) -> Outcome<()> { config.first(|kit, word, about| asked(&places.home, kit, word, about)) }
 
 /// What `look.py` of a kit prints for `said`. Nothing to show is a state that the part of the kit in the window draws, and no fault of the client.
 pub(crate) async fn show(places: &Places, config: &Config, kit: &str, said: &Value) -> Value {
@@ -91,12 +94,14 @@ async fn told(places: &Places, config: &Config, kit: &str, said: &Value) -> Outc
   })
 }
 
-/// What the program of a kit says of who answers for its models. One that fails says nothing.
+/// What the program of a kit prints for a word, such as who answers for its models. One that fails says nothing.
 #[expect(clippy::disallowed_methods, reason = "this thread may block, and the program bounds its own time")]
-fn asked(home: &Path, kit: &Kit, about: &Value) -> Value {
+fn asked(home: &Path, kit: &Kit, word: &str, about: &Value) -> Value {
   let run = || {
-    let mut child = Command::new(kit.folder.join(&kit.program)).arg("who").current_dir(home).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
-    child.stdin.take()?.write_all(about.to_string().as_bytes()).ok()?;
+    let mut child = Command::new(kit.folder.join(&kit.program)).arg(word).current_dir(home).stdin(if about.is_null() { Stdio::null() } else { Stdio::piped() }).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
+    if let Some(mut input) = child.stdin.take() {
+      input.write_all(about.to_string().as_bytes()).ok()?;
+    }
     serde_json::from_slice(&child.wait_with_output().ok()?.stdout).ok()
   };
   run().unwrap_or(Value::Null)

@@ -332,7 +332,7 @@ impl Kit {
       needs: given(file.get("needs"))?,
       models: given(provider("models"))?,
       names: format!("kits.{name}.{}", given::<String>(provider("names"))?),
-      who: given(provider("who"))?,
+      words: ["who", "first"].into_iter().map(|word| Ok(given::<bool>(provider(word))?.then_some(word))).filter_map(Outcome::transpose).collect::<Outcome<_>>()?,
       program: given(provider("program"))?,
       efforts: provider("efforts").and_then(Item::as_table_like).into_iter().flat_map(|all| all.iter()).map(|(pattern, levels)| Ok((pattern.to_owned(), given(Some(levels))?))).collect::<Outcome<_>>()?,
       settings,
@@ -720,19 +720,22 @@ impl Config {
   }
 
   pub(crate) fn models(&self, ask: impl Fn(&Kit, &Value) -> Value) -> Value {
-    let models = self.running().flat_map(|kit| {
-      let (head, models) = (format!("kits.{}.", kit.name), self.answered(kit));
-      let lacks = self.keys.iter().filter(|key| key.one.key.starts_with(&head)).find_map(|key| self.lacks(key));
-      let about = || json!({"models": models, "settings": self.given(kit, "")});
-      let asked = if kit.who && lacks.is_none() { ask(kit, &about()) } else { Value::Null };
-      models.into_iter().map(move |name| {
-        let said = |what: &str| asked.get(&name)?.get(what)?.as_str();
-        let why = lacks.as_deref().or_else(|| said("why"));
-        let has = asked.get(&name).and_then(|one| one.get("has"));
-        json!({"name": name, "kit": kit.name, "efforts": efforts(kit, &name), "ready": why.is_none(), "why": why, "who": said("who"), "has": has})
-      })
-    });
-    models.collect()
+    self.running().flat_map(|kit| self.offers(kit, &ask)).collect()
+  }
+
+  /// The models of one kit, each with whether it answers now.
+  fn offers(&self, kit: &Kit, ask: &impl Fn(&Kit, &Value) -> Value) -> Vec<Value> {
+    let (head, models) = (format!("kits.{}.", kit.name), self.answered(kit));
+    let lacks = self.keys.iter().filter(|key| key.one.key.starts_with(&head)).find_map(|key| self.lacks(key));
+    let about = || json!({"models": models, "settings": self.given(kit, "")});
+    let asked = if kit.words.contains(&"who") && lacks.is_none() { ask(kit, &about()) } else { Value::Null };
+    let one = |name: String| {
+      let said = |what: &str| asked.get(&name)?.get(what)?.as_str();
+      let why = lacks.as_deref().or_else(|| said("why"));
+      let has = asked.get(&name).and_then(|one| one.get("has"));
+      json!({"name": name, "kit": kit.name, "efforts": efforts(kit, &name), "ready": why.is_none(), "why": why, "who": said("who"), "has": has})
+    };
+    models.into_iter().map(one).collect()
   }
 
   pub(crate) fn wanted(&self, name: &str) -> Outcome<&Kit> {
@@ -964,6 +967,35 @@ impl Config {
     drop(lock);
     let new = self.again(&Known::new()).kept();
     Ok(self.moved(&new, key, (want, &self.places.short(path))))
+  }
+
+  /// A furb that begins thinks with the model that the person knows. He has no file yet, so this makes it, and there he sees and changes it like each other setting.
+  pub(crate) fn first(&self, ask: impl Fn(&Kit, &str, &Value) -> Value) -> Outcome<()> {
+    let said = self.running().filter(|kit| kit.words.contains(&"first")).filter_map(|kit| {
+      let said = ask(kit, "first", &Value::Null);
+      Some((said.get("at")?.as_f64()?, kit, said))
+    });
+    let mut said: Vec<_> = said.collect();
+    said.sort_by(|(one, ..), (other, ..)| other.total_cmp(one));
+    let ready = |kit: &Kit, model: Option<&str>| self.offers(kit, &|kit: &Kit, about: &Value| ask(kit, "who", about)).iter().any(|one| {
+      one.get("ready") == Some(&json!(true)) && model.is_none_or(|model| one.get("name").and_then(Value::as_str).is_some_and(|name| names(name, model)))
+    });
+    let model = |said: &Value| said.get("model")?.as_str().map(str::to_owned);
+    // One with no model left it to that program, and then the default of furb is as good.
+    let Some((model, of)) = said.iter().find(|(_, kit, said)| ready(kit, model(said).as_deref())).and_then(|(.., said)| Some((model(said)?, said.get("of")?.as_str()?))) else { return Ok(()) };
+    let want = self.wants("model", &json!(model))?;
+    let _lock = self.lock()?;
+    let mine = &self.shipped.mine;
+    if mine.try_exists().map_err(|why| format!("{}: {why}", mine.display()))? {
+      return Ok(());
+    }
+    self.change(mine, |doc| {
+      put(doc, &way(None, "model"), want.as_ref())?;
+      if let Some(value) = doc.get_mut("model").and_then(Item::as_value_mut) {
+        value.decor_mut().set_suffix(format!("  # as in {}", of.replace(char::is_control, " ")));
+      }
+      Ok(())
+    })
   }
 
   /// The lock of all files of settings, which holds until the file that this gives is dropped.
