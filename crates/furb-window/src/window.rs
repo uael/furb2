@@ -140,8 +140,8 @@ enum Newer {
 /// The pointer of the mouse, which keys can move too.
 #[derive(Default)]
 struct Pointer {
-  /// Its column and its row.
-  at: (usize, usize),
+  /// Its column and its row, once it stands anywhere.
+  at: Option<(usize, usize)>,
   /// It goes by keys: alt with up and down take it to each thing that takes a press.
   by_key: bool,
   /// The type that it has.
@@ -546,22 +546,20 @@ impl Window<'_> {
     let acts = matches!(what, "key" | "type" | "paste");
     if acts {
       self.painter.mark(None);
-      let (by, (x, y)) = (mem::take(&mut self.pointer.by_key), self.pointer.at);
+      let (by, at) = (mem::take(&mut self.pointer.by_key), self.pointer.at);
       match (what, text) {
         ("key", "alt+up" | "alt+down") => {
           let down = text == "alt+down";
-          self.pointer.by_key = true;
-          match self.painter.beside(by.then_some((x, y)), down) {
-            Some(found) => self.pointer.at = found,
-            None => typed.add(&("pull", if down { -3 } else { 3 }))?,
-          }
+          let found = self.painter.beside(at.filter(|_| by), down);
+          self.pointer.by_key = by || found.is_some();
+          if found.is_some() { self.pointer.at = found } else { typed.add(&("pull", if down { -3 } else { 3 }))? }
           return Ok(false);
         }
-        ("key", "enter" | "tab") if by => {
+        ("key", "enter" | "tab") if by && let Some((x, y)) = at => {
           typed.add(&(if text == "enter" { "click" } else { "menu" }, self.painter.at(x, y), x, y))?;
           return Ok(true);
         }
-        _ if by => self.pointer.at = (usize::MAX, usize::MAX),
+        _ if by => self.pointer.at = None,
         _ => {}
       }
       if by && text == "esc" {
@@ -586,7 +584,7 @@ impl Window<'_> {
     if what != "wheelup" && what != "wheeldown" {
       self.pointer.still = None;
     }
-    self.pointer.at = (x, y);
+    self.pointer.at = Some((x, y));
     let name = self.painter.at(x, y).to_owned();
     let caret = name.strip_prefix("caret ").and_then(|at| at.parse::<usize>().ok());
     let held = if what == "up" { self.held.take() } else { self.held.clone() };
@@ -639,7 +637,7 @@ impl Window<'_> {
   /// What follows from where the pointer is now: how it looks, what it stands on, and what the widgets hear of it.
   fn moved(&mut self) -> Result<Option<Value>> {
     self.pointer.still.take_if(|until| *until <= now());
-    let new = self.painter.hover((self.held.is_none() && self.pointer.still.is_none()).then_some(self.pointer.at));
+    let new = self.painter.hover(self.pointer.at.filter(|_| self.held.is_none() && self.pointer.still.is_none()));
     let name = self.painter.over();
     let caret = name.starts_with("caret ");
     let cursor = if caret { "text" } else if still(name) { "default" } else { "pointer" };
