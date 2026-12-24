@@ -708,11 +708,14 @@ impl Host {
     }
     // A word of an agent waits in the queue of the other one instead.
     if let Some(why) = self.full.clone().filter(|_| client != CALL) { return self.put(client, &refused(&key, &why)); }
-    if person && let Err(why) = fs::remove_file(&self.archived) && why.kind() != io::ErrorKind::NotFound {
+    // The key names who speaks too, so nobody takes the key of another or one of furb.
+    let named = format!("{who} {key}");
+    // A line that comes again says nothing new, so a session that was put away after it stays there.
+    let new = self.agents.get(to).is_some_and(|session| matches!(session.log.place(&named, |_, _| ()), Ok(None)));
+    if person && new && let Err(why) = fs::remove_file(&self.archived) && why.kind() != io::ErrorKind::NotFound {
       disk::note(&format!("{} stays: {why}", self.archived.display()));
     }
-    // The key names who speaks too, so nobody takes the key of another or one of furb.
-    let event = Event { key: Some(format!("{who} {key}")), said, settles, client: Some((client, key.into_owned())), ..Event::default() };
+    let event = Event { key: Some(named), said, settles, client: Some((client, key.into_owned())), ..Event::default() };
     match (self.agents.get_mut(to), &event.client) {
       (Some(session), _) => session.hear(event, command.as_deref()),
       (None, Some((_, key))) => self.put(client, &refused(key, &format!("no agent is named {to}"))),

@@ -41,6 +41,7 @@ def archived(s):
     put("--off", id); law(comes(lambda one: not one["archived"])["state"] == "works", "brought back it no longer works")
     put(id); s.send({"key": "word", "to": "main", "say": "and one more thing"})
     law(row()["archived"] is None and id in furb(), "after a word of the person it is still put away")
+    put(id); s.send({"key": "word", "to": "main", "say": "and one more thing"}); law(row()["archived"], "a word that came a second time brought it back")
     law("no session has the name nosuch" in furb("archive", "nosuch", id, code=1) and row()["archived"], "one that is not there held up the other")
     one, other = pty.openpty()
     window = subprocess.Popen([s.program, "--in", id], cwd=s.folder, env={**s.env, "TERM": "xterm-256color"}, stdin=other, stdout=other, stderr=other, start_new_session=True)
