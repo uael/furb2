@@ -7,4 +7,4 @@ os.setsid(); open("new", "w").write(str(os.getpid())); os.rename("new", "stays")
     if s.file("stays"): break
   law(s.file("stays"), "no part of it left its group, so this proves nothing:", why)
   os.kill(int(s.file("stays")), 9)
-  law("longer than its limit" in why and "a part of it still runs" in why, "a command that leaves something behind gives", why)
+  law("its timeout" in why and "a part of it still runs" in why, "a command that leaves something behind gives", why)

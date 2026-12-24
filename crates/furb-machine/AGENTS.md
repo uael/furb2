@@ -18,6 +18,10 @@ itself is killed, the daemon starts another one, which takes over what runs and 
 | What is known of it after the machine went down | The most that it held, written into its claim by a thread of its own at each tenth more, past 256 MB. An agent whose command was cut reads it | 88. A look by a kit (40): it sees only the commands that a setting names. A write at each look (30): a full sync each second for each command |
 | Whose memory counts | All that it started, by parent and by group, each kept once seen, once a second for 0.6 ms | 90. Its process group (0): of a check that held 2.7 GB only 0.3 stood there. What lost its parent and its group between two looks is missed |
 | Which number | The footprint on macOS, the share of `smaps_rollup` on Linux | 88. The resident size (40): it falls as the system presses memory together, and counts what is shared again for each |
+| What a command past its limit gives | What it wrote, with the code 124 that the program `timeout` gives, and a last line that names the limit. Its program set that limit, so with `ok=None` it goes on | 88. An error (45): who tried a server for ten seconds lost his whole program for its first lines. No code (30): `if out.code` takes it for a good end |
+| What one gives that a stop, its memory, the disk or a lost supervisor ended | An error, also with `ok=None`: no program foresaw it, and what follows can rest on work that was cut. The words say what helps | 85. A code for each (55): the program goes on, and nobody reads why |
+| Both outputs apart | Never: they come as one text, and the shell parts them, `{ tool; } 2>"$TMPDIR/warns"`, which agents wrote 7,000 times in 58 logs | 86. A field `err` (50): each agent pays for its words at each reply, and the order of the lines is lost |
+| Input for a command that runs | By a pipe of the shell, `mkfifo "$TMPDIR/in"; tool <> "$TMPDIR/in"`, and another command writes there. What wants a terminal runs in a pane | 84. A verb that writes (52): one word more for all, and of 58 agents none ever sought it |
 
 A command runs with `pipefail`, so a pipe whose first part failed is told as failed, and an end by SIGPIPE, as before a `head`, is none (86). Without `-e` (52):
 an agent often looks at several things in one command, and a `grep` that finds nothing would end it before the rest.
@@ -46,6 +50,7 @@ No text of someone else is ever removed: it goes back to its place, or gets the 
 | When a stop is asked | Once, under the lock of the folder and right before the text takes its place | 88. Before the write is sent off (0): it changed the file after the stop |
 
 - `stopped` is asked at the tightest moment, so a test acts there as the other writer with no race.
+- A look from outside meets no half written text on macOS: in 15 minutes of writes of 8 MB each, none saw a size between nothing and the whole, so a test that waited for one ran for ever. Let a fixed number of writes go on, judge each look at what stands beside the file, and want at least one that met something.
 
 ## What a session owes a machine that fails
 

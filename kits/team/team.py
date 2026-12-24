@@ -176,7 +176,7 @@ def ran(command, most, stdin="", seat=None):
   for pid in reversed(below(run.pid, processes())):
     with contextlib.suppress(ProcessLookupError): os.kill(pid, signal.SIGKILL)
   run.wait()
-  print(f"\nended after {most:.0f} s of its own time", flush=True)
+  print(f"\n[ended after {most:g} s, its timeout]", flush=True)  # as the core says it of a command that waits for no place
   return 124
 
 def heavy(most, places, command, stdin=""):

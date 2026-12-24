@@ -116,7 +116,7 @@ def bound(room):
   finally:
     left = subprocess.run(["pgrep", "-f", f"^{long}$"], stdout=subprocess.PIPE).stdout.split()
     [subprocess.run(["kill", pid]) for pid in left]
-  if run.returncode != 124 or "began" not in out or left: return f"exit {run.returncode}, {out!r}, {len(left)} left"
+  if run.returncode != 124 or "began\n\n[ended after 1.5 s, its timeout]\n" not in out or left: return f"exit {run.returncode}, {out!r}, {len(left)} left"
 
 def loudest(room):
   """One cause that took 15 minutes is told once, to who adds to it, and again only once it took twice as much or after its repair failed."""

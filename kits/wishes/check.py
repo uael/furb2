@@ -48,8 +48,8 @@ PLANTS = [
   ("what a person asks for by an ask is said by nobody", "(t[0], asks_ and asks_[1])", "(t[0],)"),
   ("an agent asks in the name of a person", "[^\\n]*\\]$", "[^\\n]*\\]"),
   ("a proof waits behind each short command", "in (120, 600)", "in (600, 600)"),
-  ("a long proof is failed for its length", 'startswith("it ran longer than its limit")', 'startswith("never")'),
-  ("a proof that failed is played again", 'if limit == 600 or not str(why).startswith("it ran longer than its limit"): raise', "if limit == 600: raise"),
+  ("a long proof is failed for its length", "0) != 124: raise", "0) != 1240: raise"),
+  ("a proof that failed is played again", 'if limit == 600 or getattr(getattr(why, "out", None), "code", 0) != 124: raise', "if limit == 600: raise"),
   ("a wish ends and nobody says what can be tried now", "if command and not (_person() or result.strip())", "if False"),
   ("what can be tried stands beside a wish that is open again", 'r.pop("result", None), r.update', "r.update"),
   ("a proof that is given again ends the wish a second time", 'if to not in (r["state"], "rule")', 'if to != "rule"'),
@@ -680,7 +680,7 @@ def played(texts, Walk, heavy=False):
   w.say(""); w.settle(); w.give(w.reply(), ["await prove_wish('wish1', 'check', 'Open it')", 100])
   name, limit = proof()
   if limit > 120: return f"it waits behind each short command: {limit}"
-  w.give(name, *([124, "began\n\nended after 120 s of its own time\n[it waited 11 s for a place]\n"],) if heavy else (None, "it ran longer than its limit and was ended. It wrote:\n"))
+  w.give(name, [124, "began\n\n[ended after 120 s, its timeout]\n" + "[it waited 11 s for a place]\n" * heavy])
   if not plays() or plays()[0][1] <= 120: return f"a long proof has no second play: {plays()}, {rows(w)}"
   w.give(plays()[0][0], [0, "it holds"]); w.settle()
   if rows(w)[0]["state"] != "done": return f"a long proof that holds stands as {rows(w)}"

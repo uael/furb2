@@ -203,10 +203,9 @@ fn answered(folder: &Path, work: Work, end: End) -> Outcome<Value> {
     let what = if work == Work::Reply { "the program that asks the model" } else { "it" };
     let err = job::output(&folder.join("err")).text;
     let far = || err.lines().rev().find_map(|line| line.strip_prefix("note: ")).filter(|_| work == Work::Trial).map(str::to_owned);
-    let why = reason(&err).or_else(far);
-    return Err(match why {
-      why if end.how == How::Late => format!("it ran longer than its limit and was ended. {}", why.unwrap_or_default()),
-      why => why.unwrap_or_else(|| format!("{what} ended with code {} and gave no reason", end.code.get())),
+    return Err(match reason(&err) {
+      Some(why) if end.how == How::Late => [Some(why), far()].into_iter().flatten().collect::<Vec<_>>().join("\n"),
+      why => why.or_else(far).unwrap_or_else(|| format!("{what} ended with code {} and gave no reason", end.code.get())),
     });
   }
   let out = fs::read_to_string(folder.join("out")).map_err(|why| why.to_string())?;
@@ -217,7 +216,8 @@ async fn worked(folder: PathBuf, work: Work) -> Outcome<Got> {
   let supervisor = build::supervisor()?;
   let end = job::run(&folder, &supervisor).await?;
   apart(move || {
-    let code = end.code.get();
+    // Its own program set this limit, so it may go on, with the code by which the command `timeout` says the same.
+    let code = if end.how == How::Late { 124 } else { end.code.get() };
     if work != Work::Command {
       let got = answered(&folder, work, end);
       if work == Work::Trial {
@@ -231,13 +231,12 @@ async fn worked(folder: PathBuf, work: Work) -> Outcome<Got> {
       out.push_str("\n[a part of it still runs after its end]");
     }
     match end.how {
-      How::Ended | How::Failed if cut => Ok(ended(json!([code, out, place]))),
-      How::Ended | How::Failed => Ok(ended(json!([code, out]))),
+      How::Ended | How::Failed | How::Late if cut => Ok(ended(json!([code, out, place]))),
+      How::Ended | How::Failed | How::Late => Ok(ended(json!([code, out]))),
       How::Full => Err(format!("it was ended, since it wrote more than 1 GB or left the disk with no room. Let it write less, or to a file. It began with:\n{out}")),
       How::Memory => Err(format!("it was ended for the memory that it held, as its last line says. Let it do less at once, or in parts. A person can raise the setting `memory`. It wrote:\n{out}")),
       How::Lost if let Some(ago) = crash::cut(&folder) => Err(format!("the machine went down while it ran, so it was cut and runs no more. It began {} ago. Look what of it was done before you run it again. {} It wrote:\n{out}", crash::span(ago), crash::held(&folder))),
       How::Lost => Err(format!("the process that kept it was killed from outside, so nobody has its exit code. It may have been cut, or never have begun. It runs no more. It wrote:\n{out}")),
-      How::Late => Err(format!("it ran longer than its limit and was ended. It wrote:\n{out}")),
       How::Stopped => Err(format!("it was stopped. It wrote:\n{out}")),
     }
   }).await

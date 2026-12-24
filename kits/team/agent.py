@@ -134,16 +134,11 @@ async def _slowed(said, tools):
   except Refused: got = {"cause": f"{said}.", "doing": "Nobody repairs it yet."}
   say(f"Something new slows the work of all. {got['cause']} {got['doing']}", "@people")
 
-def _bare(got):
-  """What the command gave, without the lines that told a person of its wait."""
-  return [got[0], re.sub(r"\A\[waits for a place[^\n]*\]\n(\[has its place\]\n)?", "", got[1]), *got[2:]] if isinstance(got, list) else got
-
 def _gave(b):
-  """What came of a command that had a place, as a value or a fault. One that its limit ended says so in the words of the core, since who plays it again with more time looks for them."""
+  """What came of a command that had a place, as a value or a fault, without the lines that told a person of its wait."""
   if b.exception(): return None, str(b.exception())
-  got = _bare(b.result())
-  if isinstance(got, list) and got[0] == 124 and re.search(r"\nended after \d+ s of its own time\n?(\[it waited [^\n]*\n)?\Z", got[1]): return None, f"it ran longer than its limit and was ended. It wrote:\n{got[1]}"
-  return got, None
+  code, out, *rest = b.result()
+  return [code, re.sub(r"\A\[waits for a place[^\n]*\]\n(\[has its place\]\n)?", "", out), *rest], None
 
 async def _meets(path):
   """Who begins to change a file reads that somebody else has an open edit in it. The other one is told only when a landing took his."""

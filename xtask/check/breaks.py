@@ -449,7 +449,7 @@ def supervisor(s):
     return id, group
   id, group = killed("a", 600, ", timeout=1")
   why, code = s.answer(id)
-  law("longer than its limit" in why and code == 1, "past its limit the agent reads", why)
+  law("its timeout" in why and code == 1, "past its limit the agent reads", why)
   s.dies(group)
   id, group = killed("b", 1, "")
   why, code = s.answer(id)
@@ -465,12 +465,12 @@ def orphan(s):
     supervisor, group = struct.unpack_from("<II", (job / "claim").read_bytes())
     s.end(); os.kill(supervisor, signal.SIGKILL)
     s.begin_again()
-    return id, group
-  id, group = left("a", ", timeout=1")
-  law("longer than its limit" in s.answer(id, most=5), "past its limit the agent reads", s.said("answer"))
-  id, group = left("b", "")
-  s.send({"key": "stop", "to": "main", "stop": s.until("call", 5, lambda: [name for _, name in s.calls() if name.startswith("bash")])[0]})
-  s.until("end of the command", 5, lambda: subprocess.run(["ps", "-p", str(group)], capture_output=True).returncode)
+    return id, group, job.name
+  id, group, _ = left("a", ", timeout=1")
+  law("its timeout" in s.answer(id, most=5), "past its limit the agent reads", s.said("answer"))
+  id, group, name = left("b", "")
+  s.send({"key": "stop", "to": "main", "stop": name})
+  s.until("end of the command", 20, lambda: subprocess.run(["ps", "-p", str(group)], capture_output=True).returncode)
   s.rest()
   law(s.file("a.late") is None and s.file("b.late") is None, "a command went on past its end")
 

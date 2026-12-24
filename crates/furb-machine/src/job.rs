@@ -97,7 +97,7 @@ pub struct Supervisor(pub PathBuf);
 pub enum How {
   /// The command ended by itself.
   Ended = 0,
-  /// It ran past [`Spec::timeout`] and was ended.
+  /// It ran past [`Spec::timeout`] and was ended. The last line of `out` says so with that time. With [`Spec::apart`] it stands in `err`.
   Late = 1,
   /// It was ended by [`stop`], or it had not begun when [`stop`] came and never ran.
   Stopped = 2,

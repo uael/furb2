@@ -39,6 +39,9 @@ pub(crate) async fn keep(folder: &Path) -> io::Result<()> {
   } else {
     started(folder, &claim, &spec).await?
   };
+  if end.how == How::Late && let Some(limit) = spec.timeout {
+    told(folder, &spec, &format!("[ended after {limit} s, its timeout]")).await?;
+  }
   close(folder, &claim, end).await
 }
 
@@ -55,6 +58,12 @@ async fn close(folder: &Path, claim: &File, end: End) -> io::Result<()> {
     return Ok(());
   }
   roomy(|| replace(&folder.join("end"), puns::as_bytes(&end))).await
+}
+
+/// Say why it was ended, as the last line of what it wrote.
+async fn told(folder: &Path, spec: &Spec, why: &str) -> io::Result<()> {
+  let to = open(folder, if spec.apart { "err" } else { "out" })?;
+  roomy(|| (&to).write_all(format!("\n{why}\n").as_bytes())).await
 }
 
 /// Do it once the disk has room for it.
@@ -159,8 +168,7 @@ async fn due(folder: &Path, claim: &File, (spec, limit): (&Spec, Option<f64>), l
     loop {
       if let Some(leader) = leader && let Some(weight) = kin.weigh(leader) {
         if let Some(share) = spec.memory && let Some(why) = kin.bound(leader, &weight, share) {
-          let told = open(folder, if spec.apart { "err" } else { "out" })?;
-          roomy(|| (&told).write_all(format!("\n{why}\n").as_bytes())).await?;
+          told(folder, spec, &why).await?;
           return Ok(How::Memory);
         }
         noted.note(claim, &weight)?;

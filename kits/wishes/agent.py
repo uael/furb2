@@ -269,7 +269,7 @@ async def _proof(command, cwd):
       if (got := await run).code: raise Refused(f"exit {got.code}: {command[:200]}")
       return got
     except Refused as why:
-      if limit == 600 or not str(why).startswith("it ran longer than its limit"): raise
+      if limit == 600 or getattr(getattr(why, "out", None), "code", 0) != 124: raise
 
 async def prove_wish(id="", command="", result=""):
   """End a wish by a command that shows it done: only exit 0 does, and the list keeps the command. result is what they can try now or where it stands, in one sentence, which the room shows them. With no command the person who wished is asked, and his own /prove_wish is his word. With no id each proof runs again, and a wish whose proof fails is open again."""
