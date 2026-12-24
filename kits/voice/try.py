@@ -806,6 +806,24 @@ async def newer(yard, phone):
   await phone.call()
 
 
+async def swept(yard, phone):
+  """The build from which the server began goes some landings later, and nothing starts the server anew when their text is the same. It serves all that it did: a page gave a fault at each request until somebody ended it."""
+  await phone.drop()
+  kit, new = yard.home / "kits/voice", yard.base / "voice2"
+  old = kit.resolve()
+  shutil.copytree(old, new)  # with the times of its files, as a landing that changes nothing of the voice
+  (yard.base / "link").symlink_to(new)
+  os.replace(yard.base / "link", kit)
+  await asyncio.sleep(3)
+  shutil.rmtree(old)
+  async with aiohttp.ClientSession() as client:
+    for path in "", "worker.js", "typing.m4a":
+      async with client.get(f"http://127.0.0.1:{yard.port}/{path}") as got:
+        assert got.status == 200 and await got.read(), f"/{path} gives {got.status} once the older build is gone"
+  phone.epoch = ""
+  await phone.call()
+
+
 async def off(yard, phone):
   """The kit turned off takes the page and its place in the network along. Turned on again, the same agent speaks."""
   serves = yard.base / "bin/serving"
@@ -849,7 +867,7 @@ CASES = {  # each with what is written down, and the programs of the agent that 
   over: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']), again: (["Tell me the story."], [f"say({STORY!r})"]),
   slow: (["Tell me the story."], [f"say({STORY!r})"]), taps: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']),
   comes: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']), lost: (["Count the files."] * 3, FILES), cut: (["Count the files."], FILES),
-  newer: ([], []), still: (["Count the files."], FILES), away: (["Count the files."], ['await bash("until [ -e go ]; do sleep 0.2; done")\n' + FILES[0]]), typed: ([], FILES), stranger: ([], []), off: (["Count the files."], FILES),
+  newer: ([], []), swept: ([], []), still: (["Count the files."], FILES), away: (["Count the files."], ['await bash("until [ -e go ]; do sleep 0.2; done")\n' + FILES[0]]), typed: ([], FILES), stranger: ([], []), off: (["Count the files."], FILES),
 }
 SOON = ("voice.py", "STILL = 15", "STILL = 1")
 SET = {still: [("voice.py", "BEAT, GONE = 3, 12", "BEAT, GONE = 0.2, 1")],
@@ -862,6 +880,7 @@ NEVER = ("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 9999, 3")  # on a slow m
 PLANTS = [
   (newer, "voice.py", "new = texts(pathlib.Path(__file__).parent)", "new = texts(HERE)"),
   (newer, "voice.py", "          await self.frees()\n", ""),
+  (swept, "voice.py", "    text = (self.holds /", "    text = (HERE /"),
   (beside, "who.py", "return round(near, 2) if count else None, far and faint, mine", "return round(near, 2) if count else None, False, mine"),
   (beside, "who.py", "return round(near, 2) if count else None, far and faint, mine", "return round(near, 2) if count else None, count >= KNOWN and faint, mine"),
   (answers, "voice.py", 'self.store["told"] = min(self.owed) - 1 if self.owed else self.room.rows.get(self.room.agent, 0)', 'self.store["told"] = 1'),

@@ -718,6 +718,10 @@ class Site:
   def __init__(self, talk):
     self.talk, self.name, self.owner = talk, "", ""
     self.port = int(talk.room.config["kits.voice.port"])
+    self.holds = talk.kept / "served"  # this server outlives the folder of its build, which goes some landings later
+    self.holds.mkdir(exist_ok=True)
+    for name in "page.html", "worker.js", "typing.m4a":
+      shutil.copy2(HERE / name, self.holds)
 
   def tell(self, text):
     """Say where the page stands, or what keeps it away: /voice reads this."""
@@ -784,17 +788,15 @@ class Site:
       raise web.HTTPForbidden(text=f"This is the voice of {self.owner}, and you are {login or 'nobody that Tailscale names'}.")
     return await handler(request)
 
-  @staticmethod
-  async def file(name):
-    return web.FileResponse(HERE / name, headers={"Cache-Control": "no-cache"})
+  async def file(self, name):
+    return web.FileResponse(self.holds / name, headers={"Cache-Control": "no-cache"})
 
-  @staticmethod
-  def version():
-    return str((HERE / "page.html").stat().st_mtime_ns)
+  def version(self):
+    return str((self.holds / "page.html").stat().st_mtime_ns)
 
   async def page(self, _):
     names = "".join(f"<option>{one}</option>" for one in VOICES)
-    text = (HERE / "page.html").read_text().replace("{{version}}", self.version()).replace("{{voices}}", names).replace("{{only}}", "" if self.talk.store["all"] else "checked")
+    text = (self.holds / "page.html").read_text().replace("{{version}}", self.version()).replace("{{voices}}", names).replace("{{only}}", "" if self.talk.store["all"] else "checked")
     return web.Response(text=text, content_type="text/html", headers={"Cache-Control": "no-store"})
 
   async def phrases(self, request):
@@ -876,7 +878,7 @@ async def renews(site):
   """A new text of this kit runs once he has said what he says. The phone and the log go on where they stood.
   A landing changes no file here: it leads the link in the path of this program to another folder, so that path is followed anew each time."""
   def texts(folder):
-    return {path.name: path.read_text() for path in folder.iterdir() if path.suffix in (".py", ".html") and path.name not in ("agent.py", "check.py", "try.py", "fake_hearing.py")}
+    return {path.name: path.read_bytes() for path in folder.iterdir() if path.suffix in (".py", ".html", ".js", ".m4a") and path.name not in ("agent.py", "check.py", "try.py", "fake_hearing.py")}
   old = texts(HERE)
   while True:
     await asyncio.sleep(1)

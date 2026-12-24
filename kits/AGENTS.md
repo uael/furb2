@@ -2,15 +2,18 @@
 
 Load the skill `kits` before the first edit, `kits-scenes` before you play or write a scene, a case or a planted fault, and for a part of the window `window-widget`.
 
-- `cargo xtask check kit:NAME` plays its scenes, its planted faults and random orders in seconds, with no build. For a new verb, or one that now refuses in some state, play `commands`, `apart` and `size` too.
+- `cargo xtask check kit:NAME` plays its scenes, its planted faults and random orders in seconds, with no build. For a new verb, or one that now refuses in some state, play `commands`, `apart` and `size` too. `uv run -q --no-project xtask/check/size.py text` counts the tokens of all heads with no place: the same by `cargo xtask` waited for one at each of six tries of a shorter docstring.
 - Each agent reads `agent.py` down to the line that begins `# What follows is in no text`, and that line is never the first of the file. A new head is paid for by shorter ones of your kits.
 - A program beside it runs on the `python3` of the person, 3.9 on macOS, with nothing installed, no `timeout` and no `flock`. One that only reads is named `look.py`: `xtask/check/eye.py` turns a kit off when another program of it takes more than `json`, `sys` and `time`.
 - The session starts the `look.py` that a window asks for, and its logs stand in `$FURB_SESSION`. A fault comes as `{"why": ..}`, which a `got.get(..)` hides for good: look at it once in the real window. Where a file stands only the machine of the session knows, so a window asks for the path.
+
+- A time in a window is that of the world, and `time.localtime` of its sandbox knows no zone: add `me.offset` where it is drawn, and never where it is kept. A list whose rows came partly from the page and partly from `look.py` told two hours, and sorted them wrongly.
 
 ## Verbs and names
 
 - A verb that waits is an `async def` itself. One that gives back the coroutine of another is listed without `await`, so an agent never runs it.
 - `me` is one for all kits, and a verb or a private def with the name of another, of the engine too, hides it in silence: `git grep -n 'def _name' -- crates/furb-agent/text kits`. What a hook reads from `me` behind an `await` can be gone by then.
+- A copy of an agent begins with all of `me` of its source. A mark there that says what the agent read, or that a look ended, is judged anew at `created`, by the turns that the copy has: with it a copy was asked with none of its rules on a slow disk.
 - The first agent of a session is the one with no `by` in `getattr(me, "given", {})`, whatever its name. One with `bare` there is told nothing at a start or in a turn.
 - `commands` compares what a verb sends for a person and for an agent: a time in a call is red, so send how long ago. A word with no name goes to the first argument, and the first plain one takes all that is left unless a text or a number stands behind it: a list behind a name goes as `/progress id=wish3 ['a b', 'c']`.
 - What a command gives stands in the past under its first 80 characters. Give it a name by `out.path` in its `made`, as `_ask` in `kits/mcp/agent.py`.
@@ -40,7 +43,8 @@ Load the skill `kits` before the first edit, `kits-scenes` before you play or wr
 
 ## Programs and landings
 
-- After a landing your session runs the older kit until its link `.build` leads to the new one, 2 to 20 minutes, while an open window takes the new `window.py` at once: a repair that needs both is not with him until then.
+- After a landing your session runs the older kit until its link `.build` leads to the new one, 2 to 20 minutes and on a busy machine over an hour, and an agent at rest takes it only with its next event, while an open window takes the new `window.py` at once: a repair that needs both is not with him until then.
 - A client of the socket takes a line only with its `\n` and joins again, since a daemon that ends cuts one in its middle.
-- A program that a kit keeps running is found again by words of its command that never change: after a change of the whole text a second server began beside the first. It runs `$session/.build/furb`, since the program that keeps it has no texts beside it after a landing.
+- A program that lives on, as the server of `kits/voice`, reads nothing from the folder of its build after its start: a landing leads the link elsewhere, and some landings later that folder goes, so its page gave a fault at each request. It copies what it serves into the folder that the kit keeps in the session, or goes by the path of its start, unresolved.
+- A program that a kit keeps running is found again by words of its command that never change: after a change of the whole text a second server began beside the first. It runs `$session/.build/furb`, since the program that keeps it has no texts beside it after a landing. A tree that plays its own texts, as each clone in a check, has no furb there: take `$FURB_BIN` then.
 - The same small change in each kit brings the rules of each folder into your past, some 45,000 tokens: let a `fork()` write it. `cargo xtask check settings` holds that each kit has a new field of `kit.toml`.
