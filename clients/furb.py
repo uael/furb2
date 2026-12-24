@@ -59,14 +59,14 @@ class Session:
 
   def watch(self, last: int = 0) -> Iterator[dict[str, Any]]:
     """Each entry from this call on, behind the `last` ones before it: its `agent`, `row`, `at`, `cause`, and `said`, with its kind first."""
-    furb = subprocess.Popen([FURB, *self._at, "watch", f"--last={last}"], cwd=self.folder, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
-    for line in furb.stdout:
-      if "open" in json.loads(line): break  # from this line on nothing is missed, so what you say next is heard here
     def entries():
-      with furb:
-        try:
-          for line in furb.stdout:
-            if entry := json.loads(line).get("entry"): yield entry
-          raise Fault("furb watch ended, and said why on stderr")
-        finally: furb.terminate()
-    return entries()
+      furb = subprocess.Popen([FURB, *self._at, "watch", f"--last={last}"], cwd=self.folder, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
+      try:
+        for line in map(json.loads, furb.stdout):
+          if "open" in line: yield line
+          elif entry := line.get("entry"): yield entry
+        raise Fault("furb watch ended, and said why on stderr")
+      finally: furb.terminate(); furb.communicate()
+    news = entries()
+    next(news)  # the line `open`: from it on nothing is missed, so what you say next is heard here, and to close it ends furb also when nothing was read
+    return news

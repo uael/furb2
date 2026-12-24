@@ -71,19 +71,24 @@ export class Session {
 
   /** Each entry from this call on, behind the `last` ones before it. */
   async watch(last = 0): Promise<AsyncGenerator<Entry>> {
-    const child = spawn(FURB, this.#words("watch", `--last=${last}`), { cwd: this.folder, stdio: ["ignore", "pipe", "inherit"] });
-    const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
-    for (let line = await lines.next(); !line.done && !JSON.parse(line.value).open; line = await lines.next()); // from that line on nothing is missed, so what you say next is heard here
-    return (async function* () {
+    const words = this.#words("watch", `--last=${last}`);
+    const cwd = this.folder;
+    const news = (async function* () {
+      const child = spawn(FURB, words, { cwd, stdio: ["ignore", "pipe", "inherit"] });
+      let why = "furb watch ended, and said why on stderr";
+      child.on("error", (fault) => { why = fault.message; }); // with nobody to hear it, a furb that is not there would end the whole program
       try {
-        for await (const line of { [Symbol.asyncIterator]: () => lines }) {
-          const { entry } = JSON.parse(line);
-          if (entry) yield entry;
+        for await (const text of createInterface({ input: child.stdout })) {
+          const line = JSON.parse(text);
+          if (line.open) yield line;
+          else if (line.entry) yield line.entry;
         }
-        throw new Error("furb watch ended, and said why on stderr");
+        throw new Error(why);
       } finally {
         child.kill();
       }
     })();
+    await news.next(); // the line `open`: from it on nothing is missed, so what you say next is heard here, and to close it ends furb also when nothing was read
+    return news;
   }
 }

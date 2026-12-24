@@ -13,7 +13,7 @@ part."""
 # split = 6
 # reads = ["clients", "docs/drive.md", "xtask/check/scripted"]
 # ///
-import functools, os, pathlib, re, shutil, subprocess, sys, time
+import functools, os, pathlib, re, shutil, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from kills import ROOT, TMP, share
 from usage import Place
@@ -35,6 +35,9 @@ path = "asks.rs"
 [[bin]]
 name = "beside"
 path = "beside.rs"
+[[bin]]
+name = "gone"
+path = "gone.rs"
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -52,7 +55,7 @@ elif asked.answer_type is str: answer([text for who, text in furb.history if who
 else: answer(["test_kill", "test_walk"])"""
 EXAMPLE = "test_kill\ntest_walk\nDone: Make the first one faster, and say when it is done\n"
 
-OTHERS = {  # by the language: each kind of ask, and then the words that a session beside this one needs
+OTHERS = {  # by the language: each kind of ask, then the words that a session beside this one needs, and a watch with no furb
   "python": {"asks": r"""
 from furb import Fault, Session
 one = Session()
@@ -62,13 +65,20 @@ print(same - first, int(other > first))
 try: one.ask("x", "no type")
 except Fault as why: print(why)
 """, "beside": r"""
+import os, time
 from furb import Session, sessions
 one = Session.begin("other")
 print(*[row["folder"].rsplit("/")[-1] for row in sessions() if row["id"] == one.name])
 print(Session.named(one.name).say("/config model"))
+one.watch(7).close()
 for entry in one.watch(1):
   print(entry["agent"], int(entry["row"] > 1))
+  while not os.path.exists("looked"): time.sleep(0.1)
   break
+""", "gone": r"""
+from furb import Session
+try: Session().watch()
+except Exception: print("told")
 """},
   "ts": {"asks": r"""
 import { Session } from "./furb.ts";
@@ -78,14 +88,20 @@ const [first, same, other] = [await one.ask<number>("How far?", "int", "k"), awa
 console.log(same - first, Number(other > first));
 await one.ask("x", "no type").catch((why) => console.log(why.message));
 """, "beside": r"""
+import { existsSync } from "node:fs";
 import { Session, sessions } from "./furb.ts";
 const one = await Session.begin("other");
 console.log(...(await sessions()).filter((row) => row.id === one.name).map((row) => row.folder.split("/").pop()));
 console.log(await Session.named(one.name).say("/config model"));
+await (await one.watch(7)).return(undefined);
 for await (const entry of await one.watch(1)) {
   console.log(entry.agent, Number(entry.row > 1));
+  while (!existsSync("looked")) await new Promise((goes) => setTimeout(goes, 100));
   break;
 }
+""", "gone": r"""
+import { Session } from "./furb.ts";
+await new Session().watch().catch(() => console.log("told"));
 """},
   "rust": {"asks": r"""
 mod furb;
@@ -108,10 +124,16 @@ fn main() -> std::io::Result<()> {
     if row["id"].as_str() == one.name.as_deref() { println!("{}", row["folder"].as_str().unwrap().rsplit('/').next().unwrap()); }
   }
   println!("{}", Session::named(one.name.clone().unwrap()).say("/config model", None)?);
-  let entry = one.watch(1)?.next().unwrap()?;
+  drop(one.watch(7)?);
+  let mut news = one.watch(1)?;
+  let entry = news.next().unwrap()?;
   println!("{} {}", entry.agent, i32::from(entry.row > 1));
+  while !std::path::Path::new("looked").exists() { std::thread::sleep(std::time::Duration::from_millis(100)); }
   Ok(())
 }
+""", "gone": r"""
+mod furb;
+fn main() { if furb::Session::of(".").watch(0).is_err() { println!("told"); } }
 """},
 }
 NAMED = {"python": "py", "ts": "ts", "rust": "rs"}
@@ -124,7 +146,10 @@ PLANTS = {  # by the program that must show it: what each client says in place o
     "a key is not said": {"python": ('*([f"--key={key}"] if key else []), ', ""), "ts": ("`--type=${type}`, ...(key ? [`--key=${key}`] : [])", "`--type=${type}`"), "rust": (".chain(key_is.as_deref())", ".chain(key_is.as_deref().filter(|_| false))")},
     "a refusal is no error": {"python": ("if got.returncode: raise", "if got.returncode > 9: raise"), "ts": ("throw new Error(why.stderr", "return why; throw new Error(why.stderr"), "rust": ("if !got.status.success()", "if got.status.code() > Some(9)")},
   },
-  "beside": {},
+  "beside": {
+    "a watch that is closed at once goes on": {"python": ("finally: furb.terminate(); furb.communicate()", 'finally: ""'), "ts": ("child.kill();", "child.unref(); (child.stdout as any).unref();"), "rust": ("drop(self.furb.kill().and_then(|()| self.furb.wait()));", "")},
+  },
+  "gone": {},
 }
 
 def example(language):
@@ -137,7 +162,7 @@ class Program(Place):
   """A folder with a session, in which a person writes programs in one language."""
   def __init__(self, folder, language):
     super().__init__(folder)
-    self.language, self.end = language, NAMED[language]
+    self.language, self.end, self.plays = language, NAMED[language], None
     (folder / "h/kits/scripted/words").write_text(WORDS)
     (self.work / "other").mkdir()
     self.code = TARGET / f"{os.getpid()}-{folder.name}" if language == "rust" else self.work  # below the workspace, whose toolchain it takes
@@ -147,16 +172,17 @@ class Program(Place):
       (self.code / "Cargo.toml").write_text(CARGO)
       shutil.copy(ROOT / "Cargo.lock", self.code)
 
-  def play(self, name, client):
-    """What a program prints beside this text of the client, or why it does not run."""
+  def play(self, name, client, furb=""):
+    """What a program prints beside this text of the client, or why it does not run. `furb` is the program that it starts, when that is another one."""
     (self.code / f"furb.{self.end}").write_text(client)
     words = {"python": [PYTHON, f"{name}.py"], "ts": ["node", f"{name}.ts"], "rust": [str(TARGET / "debug" / name)]}[self.language]
     if self.language == "rust":
       built = subprocess.run(["cargo", "build", "-q", "--offline", "--target-dir", str(TARGET), "--bin", name], cwd=self.code, capture_output=True, text=True)
       if built.returncode: return f"it does not build: {built.stderr[-1500:]}"
-    try: got = subprocess.run(words, cwd=self.work, env={**self.env, "FURB": self.program}, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=BOUND)
-    except subprocess.TimeoutExpired as why: return f"it did not end in {BOUND} s, after {(why.stdout or b'').decode()!r}"
-    return got.stdout if got.returncode == 0 else f"{got.stdout}exit {got.returncode}: {got.stderr[-1500:]}"
+    with subprocess.Popen(words, cwd=self.work, env={**self.env, "FURB": furb or self.program}, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as self.plays:
+      try: out, err = self.plays.communicate(timeout=BOUND)
+      except subprocess.TimeoutExpired as why: self.plays.kill(); return f"it did not end in {BOUND} s, after {(why.stdout or b'').decode()!r}"
+    return out if self.plays.returncode == 0 else f"{out}exit {self.plays.returncode}: {err[-1500:]}"
 
   def example(self, client):
     """What is wrong with the example of the page beside this client."""
@@ -177,7 +203,23 @@ class Program(Place):
   def beside(self, client):
     """What is wrong with one more session of this client, which it begins, finds, names and watches."""
     want = "other\n" + self.furb([self.program], "say", "/config model")[1] + "main 1\n"
-    return (got := self.play("beside", client)) != want and f"with one more session it prints {got!r} and not {want!r}"
+    # The first watch is closed before anybody read it. At the second one the program waits until somebody looked at what it runs.
+    seen, over, looked = [], threading.Event(), self.work / "looked"
+    def looks():
+      while not over.wait(0.1) and not looked.exists():
+        rows = [line.split() for line in subprocess.run(["ps", "-axo", "ppid=,command="], capture_output=True, text=True).stdout.splitlines()]
+        runs = {words[-1] for words in rows if self.plays and words[0] == str(self.plays.pid) and "watch" in words}
+        if "--last=1" in runs: seen.append("--last=7" in runs); looked.touch()
+    (looker := threading.Thread(target=looks)).start()
+    try: got = self.play("beside", client)
+    finally: over.set(); looker.join(); looked.unlink(missing_ok=True)
+    if got != want: return f"with one more session it prints {got!r} and not {want!r}"
+    if not seen: return "its second watch was never seen, so this proves nothing"
+    return seen[0] and "a watch that was closed before anybody read it goes on"
+
+  def gone(self, client):
+    """What is wrong when this client watches and furb is not there: who asked is told, and his program goes on."""
+    return (got := self.play("gone", client, "/no/such/furb")) != "told\n" and f"with no furb its watch gives {got!r}"
 
   def clean(self):
     super().clean()
@@ -200,7 +242,7 @@ def judge(folder, language, programs):
 
 def main():
   base = TMP / f"furb-drives/{os.getpid()}"
-  mine = share([(language, programs) for programs in (("example",), ("asks", "beside")) for language in NAMED])  # each with a session of its own
+  mine = share([(language, programs) for programs in (("example",), ("asks", "beside", "gone")) for language in NAMED])  # each with a session of its own
   with ThreadPoolExecutor(len(mine)) as pool: wrong = [*pool.map(lambda one: judge(base / f"{NAMED[one[0]]}{len(one[1])}", *one), mine)]
   shutil.rmtree(base, ignore_errors=True)
   print(f"{len({one for one, _ in mine} - {one for (one, _), told in zip(mine, wrong) if told})} languages answered, with {sum(len(PLANTS[program]) for _, programs in mine for program in programs)} planted faults")
