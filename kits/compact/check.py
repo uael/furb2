@@ -25,7 +25,8 @@ PLANTS = [
   ("a past of 200,000 tokens shrinks", 'min(settings["limit"], SHARE', 'min(settings["limit"] - 60_000, SHARE'),
   ("a past goes on to 300,000 tokens", 'min(settings["limit"], SHARE', 'min(settings["limit"] + 60_000, SHARE'),
   ("what stays word for word passes the bound of a start", ', SURE * settings["start"] - _fixed()))', ", 1e9))"),
-  ("the limit of the model before holds for the next one", "me.window = max((n", "max((n"),
+  ("the limit of the model before holds for the next one", "me.window = max(has", "max(has"),
+  ("another model of the same service says how much this one reads", " if is_(whole)]", "]"),
   ("the parts of a past stand on another scale than its size", "share = me.used /", "share = 1 or me.used /"),
   ("a start is filled up to its bound by sizes that are only estimated", "SURE = 0.94", "SURE = 1"),
   ("skills that pass the bound of a start stay on", "_lighten(shorten(text, 40000))", "shorten(text, 40000)"),
@@ -349,7 +350,17 @@ def another(texts, Walk):
   if not asked(): return "the limit is still that of the model before"
   w.step("set", "model", "small/low")
 
-SCENES = {"another model is taken": another, "one question at a time": once, "a past of a large model": large_model, "a reply from before a compaction": later, "nothing else while a past shrinks": alone, "an agent keeps a def": kept, "people say much": speaks, "a person says one long thing": long, "two compactions at once": twice, "a start that is too large": large, "a past is cut while it is asked": cuts, "what is kept has a bound": fits, "an owner with many skills": heavy, "what stays passes the bound of a start": begins, "the kit comes late": late, "another kit fails": fault, "an agent forgets": bound, "an agent rests": rests, "a choice that was stopped": stopped, "a smaller model": small, "a person says what must stay": says}
+def patterns(texts, Walk):
+  """A service names its models by a pattern: how much one reads is said for that one, and another of the same service reads more. A short name stands for its newest version."""
+  rows = [{"name": "desk/*", "has": {"desk/maker/one": 200_000, "desk/maker/one-long": 1_000_000}}, {"name": "short", "has": {"short-5": 1_000_000, "short-6": 200_000}}, {"name": "none/*"}]
+  for name, reads in ("desk/maker/one", 200_000), ("desk/maker/one/high", 200_000), ("desk/maker/one-long/high", 1_000_000), ("short/low", 200_000), ("none/one", None):
+    w = Walk(texts, ["compact"]); w.step("ask", "ask9", "int", "work", [])
+    w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('x')", 9_000, {"window": 500_000, "keeps": 300}])
+    w.step("set", "model", name)
+    w.give(next(n for n, a in w.open.items() if "models" in str(a)), rows)
+    if w.furb.me.window != reads: return f"{name} reads {reads}, and the agent has {w.furb.me.window}"
+
+SCENES = {"another model is taken": another, "a model that a pattern names": patterns, "one question at a time": once, "a past of a large model": large_model, "a reply from before a compaction": later, "nothing else while a past shrinks": alone, "an agent keeps a def": kept, "people say much": speaks, "a person says one long thing": long, "two compactions at once": twice, "a start that is too large": large, "a past is cut while it is asked": cuts, "what is kept has a bound": fits, "an owner with many skills": heavy, "what stays passes the bound of a start": begins, "the kit comes late": late, "another kit fails": fault, "an agent forgets": bound, "an agent rests": rests, "a choice that was stopped": stopped, "a smaller model": small, "a person says what must stay": says}
 
 def shortens(w):
   """A choice of what stays is one row and no talk. A press shows what it still knows, also in the next window, and a word that is sought in it opens it."""

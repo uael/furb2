@@ -208,8 +208,10 @@ async def _sized(*_):
   if was == me.model: return
   me.window, name, all_ = None, me.model, await talk("", look="", models=True)
   if name != me.model or me.window: return  # it answered meanwhile, and that is newer
-  one = next((one for one in all_ if name == one["name"] or name.startswith(one["name"] + "/")), {})
-  me.window = max((n for n in (one.get("has") or {}).values() if n), default=None)
+  is_ = lambda one: name == one or name.startswith(one + "/")  # the effort can stand behind it
+  has = [(whole, reads) for one in all_ for whole, reads in (one.get("has") or {}).items() if is_(whole)]
+  short = [(whole, reads) for one in all_ if is_(one["name"]) for whole, reads in (one.get("has") or {}).items()]  # as sonnet, of which the newest answers and stands last
+  me.window = max(has, key=lambda one: len(one[0]))[1] if has else short[-1][1] if short else None
   if _due(_most()): await compact()
 
 @on("done", "stop")
