@@ -57,7 +57,7 @@ def main(words):
     if "value" not in old: why = f"nobody measured it before: {old.get('why', '')}"
     show = lambda value: "?" if value is None else f"{value:,.10g}" if value == int(value) or value > 100 else f"{value:.3g}"
     print(f"{won:7} {name:16} {show(old.get('value')):>14} -> {show(value):<12} {row['unit']:24} {row['about']}", flush=True)
-    if won in ("before", "nobody") or why: faults.append(f"FAULT {name}: {'furb loses: ' if won == 'before' else ''}{why or row['about']}{' (' + row['note'] + ')' if 'note' in row else ''}. Lane {row['lane']}")
+    if won in ("before", "nobody") or why: faults.append(f"FAULT {name}: {'furb loses: ' if won == 'before' else ''}{why or row['about']}{' (' + row['note'] + ')' if 'note' in row else ''}. Owner {row['owner']}")
   print(*faults, sep="\n")
   if (seen := judged(PLANT, number(PLANT)[0])) != "before": faults.append("x"); print(f"FAULT the control is missed: a planted loss is told as {seen}")
   else: print("the control is seen: a planted loss is told as one")
