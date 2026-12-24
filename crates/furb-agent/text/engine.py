@@ -386,7 +386,9 @@ def _shown(text, how, most=38000):
   if not left: return f"{head}\n{out}"
   lo, hi = left[0], left[-1]
   get = f"await read({text.path!r}, span({lo}, {hi}))" if key in _bases else f"(await {text.call}).show(span({lo}, {hi}))" if getattr(text, "call", "") else f"{text.path}.show(span({lo}, {hi}))" if text.path in names else f"show(span({lo}, {hi})) of it"
-  if not here or len(rows[lo - 1]) > most: get = f"print((await read({text.path!r})).lines[{lo - 1}][:{most}]), since line {lo} alone has {len(rows[lo - 1])} characters" if key in _bases else f"print({text.path if text.path in names else 'it'}.lines[{lo - 1}][:{most}]), since line {lo} alone has {len(rows[lo - 1])} characters"
+  if not here or len(rows[lo - 1]) > most:
+    whole = f"(await read({text.path!r}))" if key in _bases else text.path if text.path in names else "it"
+    get = f"print({whole}.lines[{lo - 1}][:{most}]) and then its [{most}:{2 * most}], since line {lo} alone has {len(rows[lo - 1])} characters"
   return f"A PART of {head}. {len(left)} that you picked are not here, from line {lo} to {hi}. You have not read them. The next part: {get}\n{out}"
 
 def _none(paths, known):

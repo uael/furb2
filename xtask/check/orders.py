@@ -1303,9 +1303,15 @@ def cut_print(texts, Walk):
   if not (call := re.search(r"A PART of (printed\w+), .*The next part: (\1\.show\(span\(\d+, \d+\)\))", told)) or "row 0 of" not in told or "row 3999 of" not in told or "row 700 of" in told: return f"a long print tells {told[:300]}"
   give(call[2])
   if "row 700 of" not in "".join(t[1] for t in w.furb.history + w.furb.inbox if t[0].startswith("from")): return f"{call[2]} shows no line that was left out"
+  give("print('y' * 45000 + 'its end')")
+  told = "".join(t[1] for t in w.furb.history + w.furb.inbox)
+  if not (one := re.search(r"next part: print\((printed\w+\.lines\[0\])\[:(\d+)\]\) and then its \[(\2:\d+)\]", told)): return f"a line that is too long alone tells {told[-300:]}"
+  give(f"print({one[1]}[{one[3]}])")
+  if not any(t[1].endswith("yyits end") for t in w.furb.history + w.furb.inbox): return f"the end of a line of 45,000 letters is never shown by {one[0]}"
   for n in range(5): give(f"print('{n}' * 50000)")
   if len(left := [k for k in w.kernel.names if k.startswith("printed")]) != 4: return f"it holds {left}"
 
+PLANTS += [("a line that is too long has no second part", " and then its [{most}:{2 * most}]", "")]
 PLANTS += [("a long print is cut with no way to the rest", ") > 40000:\n    key", ") > 1 << 40:\n    key")]
 
 @own("a gather that gives back its faults")
