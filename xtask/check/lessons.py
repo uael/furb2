@@ -97,8 +97,8 @@ def main():
     cloned(ROOT, copy)
     try:
       if (got := built(copy)).returncode: sys.exit(f"this tree does not build: {got.stderr[-400:]}")
-      broken = {case for case in {law["case"] for _, law in laws} if played(case, copy).returncode}  # one that fails on the right text sees no fault
-      wrong = [f"{name}: {law['case']} fails with nothing planted, so it proves nothing" if law["case"] in broken else why for name, law in laws if law["case"] in broken or (why := planted(name, law, copy))]
+      broken = {case: (got.stdout + got.stderr)[-400:] for case in {law["case"] for _, law in laws} if (got := played(case, copy)).returncode}  # one that fails on the right text sees no fault
+      wrong = [f"{name}: {law['case']} fails with nothing planted, so it proves nothing: {broken[law['case']]}" if law["case"] in broken else why for name, law in laws if law["case"] in broken or (why := planted(name, law, copy))]
     finally: shutil.rmtree(copy, ignore_errors=True)
     print("\n".join([*wrong, f"{len(laws)} lines were broken, {len(wrong)} of them unseen"]))
     return bool(wrong or not laws)

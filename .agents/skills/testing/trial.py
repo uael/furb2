@@ -173,7 +173,9 @@ def built(to, env, main, landed):
     os.utime(one); os.utime(mine.name)
     if not own.exists(): shutil.rmtree(own.parents[1], ignore_errors=True); own.parent.mkdir(parents=True); parts.cloned(one, own)
   for old in shelf.iterdir():
-    if time.time() - old.stat(follow_symlinks=False).st_mtime > 3600: old.unlink(missing_ok=True)  # each is 20 MB, and some hundred come in an hour of many
+    try: late = time.time() - old.stat(follow_symlinks=False).st_mtime > 3600
+    except FileNotFoundError: continue  # another try took it away at this moment
+    if late: old.unlink(missing_ok=True)  # each is 20 MB, and some hundred come in an hour of many
   return own
 
 def readied(command, to):

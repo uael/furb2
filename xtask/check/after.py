@@ -25,9 +25,23 @@ LIB = ctypes.CDLL("/usr/lib/libproc.dylib") if sys.platform == "darwin" else Non
 
 def near(folder):
   """Whether a process works in this folder or runs a program of it, in some milliseconds and with no `ps`."""
-  top, held = os.path.realpath(folder) + "/", (ctypes.c_int * 65536)()
-  every = held[:LIB.proc_listallpids(held, ctypes.sizeof(held))] if LIB else [int(name) for name in os.listdir("/proc") if name.isdigit()]
-  return any((works(pid) + "/").startswith(top) or program(pid).startswith(top) for pid in every)
+  top = os.path.realpath(folder) + "/"
+  return any((works(pid) + "/").startswith(top) or program(pid).startswith(top) for pid in pids())
+
+def pids():
+  """The number of each process, with no `ps`."""
+  held = (ctypes.c_int * 65536)()
+  return held[:LIB.proc_listallpids(held, ctypes.sizeof(held))] if LIB else [int(name) for name in os.listdir("/proc") if name.isdigit()]
+
+def file(path):
+  """What a file is under each of its names."""
+  try: stat = os.stat(path)
+  except OSError: return None
+  return stat.st_dev, stat.st_ino
+
+def programs():
+  """Each file that a process runs, as `file` tells it, in some milliseconds: `lsof` took 7 to 29 s for it while the machine was busy. xtask/check/eye.py runs a furb under a name of its own."""
+  return {file(path) for path in {program(pid) for pid in pids()}} - {None}
 
 def program(pid):
   """The file of its program."""

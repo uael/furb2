@@ -15,6 +15,7 @@ import atexit, collections, faulthandler, fcntl, filecmp, json, os, pathlib, re,
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
 import lines, parts
+from after import file, programs
 os.environ["FURB_FIRST"] = "1"  # all others wait for a landing, so it and what it starts do not stand behind the checks: at a load of 260 each call of git took half as long again there
 from kills import TMP
 
@@ -459,9 +460,9 @@ def clear(olds):
   homes = {pathlib.Path.home() / ".furb", pathlib.Path(os.environ.get("FURB_HOME") or "/none")}
   needed = "\n".join([*(note.read_text() for home in homes for note in home.glob("sessions/*/build.json")), *(os.path.realpath(texts) for home in homes for texts in home.glob("sessions/*/.build"))])
   if not (olds := [old for old in olds if str(old) not in needed]): return
-  runs = ran("lsof", "-Fn", *(old / "furb" for old in olds), at=ROOT)[1]  # one look for all: on a busy machine each takes seconds, and the line waits
+  runs = programs()
   for old in olds:
-    if f"/{old.name}/furb\n" not in runs + "\n":
+    if file(old / "furb") not in runs:
       gone = old.with_name(f".gone-{old.name}")
       old.rename(gone)  # in one step, since who reads a folder that goes file by file turns off the kits that are gone already
       must("rm", "-rf", gone)
