@@ -1,0 +1,10 @@
+goal = "RED as long as furb lacks it: he closes the last window on work that runs, and says whether it goes on, pauses or ends."
+model = '''
+await bash("echo begun; sleep 90")
+'''
+steps = [
+  "keys=go<enter>",
+  "until=sleep 90",
+  "keys=/quit<enter>",
+  "until=(?i)pause",
+]
