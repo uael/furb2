@@ -200,6 +200,7 @@ def arrives(shot, data="", sha="", why=""):
     size = [int.from_bytes(head[n:n + 4], "big") for n in (16, 20)]  # one that was cut before its size has none
     shot.sha, shot.bytes, shot.size, shot.why = (sha, data, size, "") if head[:4] == b"\x89PNG" and all(size) else (sha, "", None, "is no PNG, so it opens beside this window")
 
+no_result = types.SimpleNamespace(after=1200, every=60)  # seconds of work with no change and no answer, from which on the row of an agent says so, and between two looks
 held_for = types.SimpleNamespace(images=60)  # seconds without being seen, from which on the terminal need not hold an image
 def forgets():
   """Let go of what nobody saw for a minute, in the terminal and here."""

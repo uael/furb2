@@ -21,7 +21,7 @@ def log(home, agent, rows, born=0):
   db.commit(); db.close()
 
 def look(home, program):
-  got = subprocess.run([sys.executable, "-B", str(program)], input="{}", stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, env=dict(os.environ, TMPDIR=str(home / "s1/main/tmp")))
+  got = subprocess.run([sys.executable, "-B", str(program)], input="{}", stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, env=dict(os.environ, FURB_SESSION=str(home / "s1")))
   if got.returncode: raise RuntimeError(got.stderr[-600:])
   return json.loads(got.stdout)
 

@@ -18,3 +18,11 @@ def made(name):
 def _(name):
   one, by = agents.get(name, {}), made(name)
   return [(short_model(one.get("model")) or "no model", ""), (f"  started by {by}" if by not in ("", "main") else "", "dim"), (f"  {one['used']:,} tokens in its context" if one.get("used") else "", "dim"), ("   click to open it" if name != view.agent else "", "faint")]
+
+@wrap("gave")
+def _(below, agent):
+  """The logs know it, and they are asked once in a minute, while an agent works for long: a look alone is made again after ten seconds."""
+  said = {"gave": True}
+  got = look(kit="agents", said=said) or {}
+  if (one := seen.get(json.dumps({"kit": "agents", "said": said}))) and one["at"] == me.now: one["at"] += no_result.every - 10
+  return got.get(agent, below)

@@ -71,7 +71,7 @@ enum Job {
   /// Asks which model a person knows, whose first session this is.
   First { places: Arc<Places>, config: Arc<Config> },
   /// Runs the program of a kit that answers a question of a window.
-  Show { asked: String, places: Arc<Places>, config: Arc<Config>, kit: String, said: Value },
+  Show { asked: String, session: PathBuf, places: Arc<Places>, config: Arc<Config>, kit: String, said: Value },
   /// The files of a folder are read, with those that git does not know yet when it is `whole`.
   List { folder: PathBuf, whole: bool },
   /// A client seeks a name in a list, which `why` says is an old one. A call of an agent has none, and reads it.
@@ -187,7 +187,7 @@ async fn run(job: Job) -> Came {
       let got = timeout(FIRST, apart(move || look::first(&places, &config))).await;
       Came::First(got.unwrap_or_else(|_| Err(format!("no program said it in {} s", FIRST.as_secs()))))
     }
-    Job::Show { asked, places, config, kit, said } => Came::Shown { asked, value: look::show(&places, &config, &kit, &said).await },
+    Job::Show { asked, session, places, config, kit, said } => Came::Shown { asked, value: look::show(&session, &places, &config, &kit, &said).await },
     Job::List { folder, whole } => {
       let got = Listed::read(folder.clone(), whole).await;
       Came::Listed { folder, whole, got }
@@ -729,7 +729,7 @@ impl Host {
     let asked = json!([kit, said]).to_string();
     let waits = self.shows.entry(asked.clone()).or_default();
     if waits.is_empty() {
-      self.jobs.push(Job::Show { asked, places: Arc::clone(&self.home.places), config: Arc::clone(&self.home.config), kit, said });
+      self.jobs.push(Job::Show { asked, session: self.folder.clone(), places: Arc::clone(&self.home.places), config: Arc::clone(&self.home.config), kit, said });
     }
     waits.push(who);
     Ok(())

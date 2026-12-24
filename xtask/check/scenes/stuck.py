@@ -6,7 +6,7 @@ else: say(f"{me.name} answers again")"""
 PLANT = '@wrap("stuck")\ndef _(below): return None\n'
 
 def stuck(w):
-  """One cause that stops three agents stands once, with one press for all of them. No message shows a fault for it, each one waits, and all go on by themselves once the cause is gone."""
+  """One cause that stops three agents stands once, with one press for all of them. No message shows a fault for it, each one waits, and all go on by themselves once the cause is gone, which one quiet line then says with what it was."""
   w.resize(66, 55); w.until("Describe a task, or ask anything"); w.type("make\r"); w.until("(?m)^ +They are here"); w.rest(0.5)
   toml = w.base / "home/furb.toml"; on = toml.read_text(); toml.write_text(on.replace("kits.script.on = true", "kits.script.on = false")); w.rest(1.5)
   w.type("hello main\r"); w.until("(?s)main cannot go on +try again.*no kit that")
@@ -14,4 +14,4 @@ def stuck(w):
   assert w.text().count("no kit that is on") == 1 and "needs a person" not in w.text(), w.text()
   assert w.find("queued +\\d\\d:\\d\\d"), "his message does not say that it waits: " + w.text()
   w.press(*w.find("try again")); w.rest(1.5); w.until("3 agents cannot go on +try again"); assert "needs a person" not in w.text(), w.text()
-  toml.write_text(on); w.until("main answers again"); w.rest(1); assert "cannot go on" not in w.text() and "needs a person" not in w.text(), w.text()
+  toml.write_text(on); w.until("main answers again"); w.until(r"(?s)\w+, \w+ and \w+ work again\s+after \d+s\.\s+What\s+was\s+wrong: +no\s+kit"); w.rest(1); assert "cannot go on" not in w.text() and "needs a person" not in w.text(), w.text()

@@ -27,6 +27,7 @@ Load the skill `testing` before you write one, and `design-work` before you chan
 - A session with a goal or another call with a `state` never rests: wait for what you look for by `s.until`, not by `s.rest()`, and begin it by `s.begin_again()`.
 - When a flow says that its goal was not reached, `uv run -q --no-project xtask/check/eye.py flow NAME out=FOLDER` shows the step that broke.
 - A program of yours in `$TMPDIR` has no name of the standard library: Python looks beside the program first, so a `queue.py` there ran in place of the real one in each other program of that folder, and nothing said so.
+- An `until=` of a flow waits 12 s at most. What comes later, as a word that shows after 20 s, gets a `wait=10` or two before it.
 - Who works at this machine keeps his pointer, his keys and the front of his screen: send none through the system.
 
 Before you write or repair one that opens a session of furb, read `xtask/check/cases/AGENTS.md`, and for one that opens a window `xtask/check/scenes/AGENTS.md`, also outside of these folders.

@@ -42,8 +42,8 @@
 //! size]], "turns": [[name, size]], "cut": c, "pasts": [[row, at, used]]}`: what stands before its turns, its turns by their names, and whether it let go of a
 //! part of them since its last reply. `pasts` has each time that it did so, the oldest first, with the tokens that its last reply before had read: `"past": 0`
 //! with `"upto": row - 1` gives the past that it cut there. With a name of `system` in the place of true, it gives that part as it was last sent, as `{"seen":
-//! k, "part": text}`. `{"look": k, "kit": name, "said": value}` starts the file `look.py` of that kit in the folder of the session with the value as JSON on
-//! its stdin, and gives the JSON that it prints as `{"seen": k, "kit": value}`. It has 10 seconds and 1 MB, then its process group ends, but the end of a
+//! k, "part": text}`. `{"look": k, "kit": name, "said": value}` starts the file `look.py` of that kit in the folder of the session, with the value as JSON on
+//! its stdin and the place of its logs as `$FURB_SESSION`, and gives the JSON that it prints as `{"seen": k, "kit": value}`. It has 10 seconds and 1 MB, then its process group ends, but the end of a
 //! session stops none, so it bounds its own time too. Who asks for the same while it runs gets the same answer. Where there is nothing to give, such as for a
 //! kit that is off or for the ninth that one client waits for, the value is `{"why": text}`. It takes the right of a command.
 //!

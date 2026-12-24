@@ -42,3 +42,29 @@ def _(below):
   """The agents that stand still, and the settings that could not be read, above the input."""
   rows = [*misread(), *[line for agent, why in halted for line in sentence(agent, why)]]
   return column(*rows, below) if rows else below
+def broken():
+  """What does not work at this moment, by a name of its own: whom it stops, how one says that it goes again, and why it fails."""
+  got = {f"stuck {why}": [[*on], "work again", why] for why, on in causes().items()}
+  got.update({f"halted {agent}": [[agent], "work again", failed_at(why)[0]] for agent, why in halted})
+  got.update({f"wrong {w['file']}": [[w["file"].rpartition("/")[2]], "can be read again", w["why"]] for w in me.config["wrong"]})
+  if not me.linked and me.now - me.since >= 10: got["link"] = [["The session"], "answers again", me.why or "its link was lost"]
+  return got
+
+faults = state("faults", those={})  # what fails, with its time, until it goes again and he was told so
+@on("drawn")
+def _(_):
+  """What failed goes again: one quiet line says so with what was wrong, once he looks. A try can fail like the one before, so an agent works again only once a reply of it stands for ten seconds or has ended."""
+  if not (fails_ := broken()) and not faults.those: return
+  those = {**faults.those}
+  for key, (who, says, why) in fails_.items():
+    had = those.get(key, [[], says, why, me.now, 0])
+    those[key] = [[*had[0], *(one for one in who if one not in had[0])], says, why, had[3], 0]  # its agents go again one after the other
+  for key, (who, says, why, at, gone) in [*those.items()]:
+    if key in fails_: continue
+    if not gone: those[key] = [who, says, why, at, me.now]
+    tries = says == "work again" and any(a.kind == "reply" and a.agent in who and me.now - a.at < 10 for a in running())
+    if not gone or me.now - gone < 2 or tries or not me.focused: again(2); continue
+    whom = f"{who[0]} {says.replace('work ', 'works ')}" if len(who) == 1 else f"{many(len(who), 'agent') if len(who) > 3 else ' and '.join([', '.join(who[:-1]), who[-1]])} {says}"
+    notice(f"{whom} after {seconds(gone - at)}. What was wrong: {short(re.split(r'[.] ', why)[0], 160).rstrip('.')}", stay=30)
+    del those[key]
+  if those != faults.those: faults.those = those

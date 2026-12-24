@@ -2,7 +2,7 @@ WORDS = 'say("heard")'
 PLANT = '@wrap("requests")\ndef raw(below): return text("Traceback (most recent call last)") if halted or me.config["wrong"] else below\n'
 
 def trouble(w):
-  """What is wrong with the settings, the engine or the window stands on the first screen: what failed, where, and what helps."""
+  """What is wrong with the settings, the engine or the window stands on the first screen: what failed, where, and what helps, and one quiet line says when it goes again."""
   import shutil, sys
   main = sys.modules["__main__"]
   def beside(change=None):
@@ -15,8 +15,7 @@ def trouble(w):
   w.until("to main +script"); at = w.base / "home/furb.toml"; good = at.read_text()
   at.write_text(good + "model = = 3\n"); w.until("Could not read furb.toml, line 3"); w.until("home/furb.toml:3")
   assert "What shall we do" in w.text(), "this is no first screen, so it proves nothing"
-  at.write_text(good); w.press(*w.find("click here to load it again")); 
-  while "Could not read" in w.text(): w.read(0.05)  # the bound of the check ends it
+  at.write_text(good); w.press(*w.find("click here to load it again")); w.until(r"furb\.toml can be read again after [\d.]+s\. What was wrong: "); assert "Could not read" not in w.text(), w.text()
   one, _ = beside("crates/furb-agent/text/engine.py")
   try:
     one.until("cannot go on: ValueError: INSIDE"); one.until("furb rollback")

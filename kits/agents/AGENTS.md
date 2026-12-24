@@ -49,6 +49,7 @@ over one verb of the engine, `talk(to, ...)`, which says the lines that any clie
 | Which moment | One that he names, and else the last time that he asked, so he reads only what is new | 86. Since he last spoke (70): he speaks to one agent and asks what the others did |
 | One word for where things stand | The same `/recap`: his last wish and what came of it, what waits for him, what each agent has in work, then what ended | 85. A second command (60): he has to know which of the two holds what he seeks |
 | Who has a piece of work | `/recap red door`: words that are no moment seek it in each session, in work, done and said, with who and since when | 86. A word `about=` (60): a command takes one word behind a `=`, and he has to know it. Another command (55) |
+| When the row of an agent says `no result 48m` | After 20 minutes of work with no change, answer, word to a person or landing in its log. `look.py` is asked once a minute, and only while one works for so long | 85. What the window itself saw (45): it holds the past of the agent of the page alone, so each other one seemed to give nothing |
 
 - The table `call` of a log holds what is open. A question that somebody stopped has a row `stop` and none that says `done`, so a look for the end of each told 42 old questions as waiting.
 - The rows of a copy begin with the past of its source, up to the one that `made` of `life` names.

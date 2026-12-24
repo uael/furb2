@@ -30,12 +30,19 @@ def ordered():
   those = [(name, stands(name)) for name in living()]
   return sorted(those, key=lambda c: (c[0] != "main", c[1][0], -(c[1][2] or 0) if c[1][0] == 3 else 0))
 
+@widget("gave")
+def gave(agent):
+  """When an agent last came to a result that others can see, such as a change, a landing or an answer, 0 for never, and None while nobody knows. The past of the others is not here, so a kit that reads their logs says it."""
+
 @widget("card")
 def card(agent, how):
   rank, sign, at, says = how
   on = agent == view.agent
   if rank < 3: again(1 - me.now % 1)
   time_ = "" if not at else since(me.now - at) + " ago" * (me.now - at >= 60) if rank == 3 else seconds(int(me.now - at)) if me.now - at >= 1 else ""
+  if rank == 1 and at and me.now - at >= no_result.after and (last := show("gave", agent)) is not None and (dry := me.now - max(at, last)) >= no_result.after:
+    if breadth() < 40: says, time_ = [("no result", "")], since(dry)  # beside both nothing is left of what it does
+    else: time_ = f"no result {since(dry)}"
   if len(says) > 1 and says[0] == ("running ", "dim"): says = says[1:]  # its sign says that it runs
   if rank == 1:
     first_, *more_ = pieces(says); says = [*shine(first_[0]), *more_]

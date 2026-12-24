@@ -1,6 +1,7 @@
+#!/usr/bin/env python3
 """What happened since a moment: a few rows out of the logs, for a person who comes back. It only reads.
 
-stdin: {"since": "09:00" or seconds, "everywhere": false, "work": [[who, [what, ..]], ..], "wish": {"words", "state", "with", "result"}}. A since that is no moment, as "red door", seeks who has that work, in each session. It runs on the python3 of the machine, 3.9 on macOS."""
+stdin: {"since": "09:00" or seconds, "everywhere": false, "work": [[who, [what, ..]], ..], "wish": {"words", "state", "with", "result"}}. A since that is no moment, as "red door", seeks who has that work, in each session. {"gave": true} asks for the time of the last result of each agent, as JSON. It runs on the python3 of the machine, 3.9 on macOS."""
 import collections, datetime, json, os, pathlib, re, sqlite3, subprocess, sys, time
 
 MOST = 12
@@ -51,9 +52,9 @@ def first(text, most=110):
 
 def called(db, log):
   """Its name of now, and the row behind which its own life begins: a copy has the past of its source in front."""
-  name, born = log.parent.name, db.execute("select row from log where key = (select made from life)").fetchone()
-  for (said,) in db.execute("select said from entry where kind = 'named' and undone is null order by row"): name = json.loads(said)[1]
-  return name, born[0] if born else 0
+  name, born = log.parent.name, (db.execute("select row from log where key = (select made from life)").fetchone() or (0,))[0]
+  for (said,) in db.execute("select said from entry where kind = 'named' and row > ? and undone is null order by row", (born,)): name = json.loads(said)[1]
+  return name, born
 
 def sought(log, words):
   """Where these words were said of a piece of work: what others have from this agent and did not end yet, what it was asked and answered, and what a person told it."""
@@ -109,6 +110,20 @@ def told(log, since):
     if not re.search(r"state\\?['\"]: \\?['\"]paused", said): got["waits"].append((at, name, first(json.loads(said)[4])))
   return got
 
+def results(own, now):
+  """When each agent of a session that did anything in the last hour last came to a result, 0 for never: a change, an answer, a word to a person, or a command that brings its work to others."""
+  got = {}
+  for log in own.glob("*/log"):
+    if log.parent.name[0] == "." or max(one.stat().st_mtime for one in (log, log.with_name("log-wal")) if one.exists()) < now - 3600: continue
+    try:
+      db = opened(log)
+      name, born = called(db, log)
+      last = [db.execute("select at from log where kind = ? and row > ? and undone is null order by row desc limit 1", (kind, born)).fetchone() for kind in ("write", "answer", "say")]
+      brought = [(at,) for at, said in db.execute("select at, said from entry where kind = 'bash' and row > ? and undone is null order by row desc limit 200", (born,)) if re.search(r"\bgit (commit|push|merge)\b|\bland '", said)]
+      got[name] = max([at for at, in [*filter(None, last), *brought[:1]]], default=0)
+    except (OSError, ValueError, sqlite3.Error): pass  # one that cannot be read is not known, and nothing is said of it
+  return got
+
 def home_of(room):
   """The folder in which a session works."""
   try: return pathlib.Path((room / "folder").read_text().strip())
@@ -129,7 +144,8 @@ def main():
   said = json.load(sys.stdin)
   now = said.get("now") or time.time()
   home = pathlib.Path(os.environ.get("FURB_HOME") or pathlib.Path.home() / ".furb")
-  own = pathlib.Path(said["session"]) if said.get("session") else pathlib.Path(os.environ["TMPDIR"]).resolve().parents[1]
+  own = pathlib.Path(said.get("session") or os.environ.get("FURB_SESSION") or pathlib.Path(os.environ["TMPDIR"]).resolve().parents[1])
+  if said.get("gave"): return print(json.dumps(results(own, now)))
   since = moment(said["since"], now)
   if since is None: return print(whose((home / "sessions").glob("[!.]*/[!.]*/log"), own, said["since"], now - 30 * 86400, now))
   rooms = collections.defaultdict(list)

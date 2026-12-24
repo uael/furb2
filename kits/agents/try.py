@@ -108,8 +108,19 @@ def moments(home, program):
   for words, want in (("90m", NOW - 5400), ("3 days", NOW - 3 * 86400), ("since 2 hours", NOW - 7200), ("09:15", day(24, 9, 15)), ("18:00", day(23, 18)), ("18h", NOW - 18 * 3600), ("9h30", day(24, 9, 30)), ("today", day(24)), ("yesterday", day(23)), ("yesterday 18:00", day(23, 18)), ("monday 18:00", day(21, 18)), ("thursday 18:00", day(17, 18)), ("2026-12-20 08:30", day(20, 8, 30)), ("today 18:00", None), ("2026-12-30", None), ("soon", None), ("25:00", None), ("", None)):
     if made.moment(words, NOW) != want: return "%r is %s and not %s" % (words, made.moment(words, NOW), want)
 
+def results(home, program):
+  """The last result of each agent: a change, an answer, a word to a person or a landing, and 0 for one that only looked. What a copy has from its source is none of its own, and one that was still for an hour is left out."""
+  look_, brings = [(.1, "bash", None, ["bash", "ask1", "ls"])], lambda ago: (ago, "bash", None, ["bash", "ask1", "cargo xtask land 'a title'"])
+  log(home, "s1", "main", [(3, "write", None, ["write", "ask1", "a.txt", "a"]), *look_]); log(home, "s1", "smith", [(5, "write", None, ["write", "ask1", "a.txt", "a"]), brings(2), *look_])
+  log(home, "s1", "twin", [(3, "write", None, ["write", "ask1", "a.txt", "a"]), (2, "named", "main main.talk1", ["older", "main"]), *look_], born=2); log(home, "s1", "still", [brings(2)])
+  os.utime(str(home / "sessions/s1/still/log"), (NOW - 7200, NOW - 7200))
+  got = json.loads(recap(home, program, 0, gave=True)[1])
+  want = {"main": NOW - 3 * 3600, "smith": NOW - 2 * 3600, "twin": 0}
+  return "" if got == want else "%r and not %r" % (got, want)
+
 CASES = {
-  session: [('one["name"] in given)', "False)"), ("order by row\"): name = json.loads(said)[1]", "order by row\"): pass"), ("where at >= ? and row > ? and", "where at >= ? and ? >= 0 and"), ("where at >= ? and", "where ? > 0 and"), ('not in ("ask", ', "not in ("), ('str(said[2] or "@")[0] == "@"', "True"), ("rows.sort(key=lambda x: (-x[0], x[1]))", "rows.sort(key=lambda x: x[1])")],
+  results: [("< now - 3600: continue", "< 0: continue"), ("*brought[:1]", "*brought[:0]"), ("kind = ? and row > ? and undone", "kind = ? and ? >= 0 and undone"), ("kind = 'named' and row > ?", "kind = 'named' and ? >= 0")],
+  session: [('one["name"] in given)', "False)"), ("order by row\", (born,)): name = json.loads(said)[1]", "order by row\", (born,)): pass"), ("where at >= ? and row > ? and", "where at >= ? and ? >= 0 and"), ("where at >= ? and", "where ? > 0 and"), ('not in ("ask", ', "not in ("), ('str(said[2] or "@")[0] == "@"', "True"), ("rows.sort(key=lambda x: (-x[0], x[1]))", "rows.sort(key=lambda x: x[1])")],
   machine: [("append(one)\n    except (OSError, ValueError, sqlite3.Error) as no", "append(one)\n    except ZeroDivisionError as no"), ('"%s of %s" % (one["name"], place.name)', 'one["name"]'), ('if row[-1] != ":"', "if row"), (' and row.strip()[:1] != "|"', "")],
   waits: [("name, at, said from call join entry on entry.row = call.row", "name, at, said from entry left join call on entry.row = call.row"), ("if not re.search(r\"state", "if True or re.search(r\"state"), ('if fresh or one["waits"]', "if fresh")],
   stands: [("  if wish: out +=", "  if 0: out +="), ('"; ".join(first(text, 80) for text in those)', "first(those[0], 80)"), ("  if not isinstance(words, str): return words\n", ""), ('", with " + wish["with"]', '""'), (' and str(said[1])[:7] != "command"', "")],

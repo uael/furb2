@@ -22,6 +22,7 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 - `look()` asks again only when something draws, each ten seconds at most. When what must be there is missing, set the `at` of that question in `seen` to 0, once. Before its first answer a list has no rows, so a key meant for them asks for `came` in `seen` first.
 - No kit has a name here (`xtask/check/apart.py`): give a door. What one feature alone needs goes into its kit.
 - What the session has not told yet is unknown and never none: say "ended" of an agent only once `me.known` is set. A call whose end the page lacks counts as ended with neither value nor error, so read `a.value` only once it is there.
+- `calls` holds the past of the agent of the page and, of all others, only what came since this window opened. So what is said of another agent over a time, such as its last change, comes from the logs by `look.py` of a kit, and is unknown before that: it said `no result 1h` of agents that had just written.
 - A piece of a row has two parts or three: `for s, look_, *on_ in pieces(x)`.
 - Which line of a program made a call is asked of `verbs()`, which parses it: a search also finds what a string holds.
 - A ground that takes a press lights in patches when rows in it have names of their own: give it `on="tell NAME"`. A row that is one choice gets a `fill`, and lights whole.

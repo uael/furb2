@@ -180,11 +180,11 @@ lines = [
   { says = "A command that runs longer than its agent expected says so in its row, with the time that it may take.", run = "flows:longer", at = "crates/furb-window/widgets" },
   { says = "He leaves the next task in sight for when this one is done.", run = "flows:next", at = "crates/furb-window/widgets" },
   { says = "The head of the list of agents says how many work, and how many things wait and for what.", run = "window:needs", at = "crates/furb-window/widgets" },
-  { says = "An agent that works for 20 minutes with no change, landing or answer has a quiet mark with the time since its last result.", at = "crates/furb-window/widgets" },
+  { says = "An agent that works for 20 minutes with no change, landing or answer has a quiet mark with the time since its last result.", run = "window:dries", at = "crates/furb-window/widgets" },
   { says = "Each change of furb that he asked for says whether the furb that he uses has it by now.", at = "crates/furb-window/widgets" },
   { says = "A reply in which an agent only waits shows no program.", run = "flows:waits-shut", at = "crates/furb-window/widgets" },
   { says = "Each subject that he has going shows in one row how far it is, as steps done of all or its last result, so he never asks where one stands.", run = "flows:work-in-sight", at = "crates/furb-window/widgets" },
-  { says = "When something that had failed works again, one quiet line says that it does and what had stopped it.", at = "crates/furb-window/widgets" },
+  { says = "When something that had failed works again, one quiet line says that it does and what had stopped it.", run = "window:stuck", at = "crates/furb-window/widgets" },
 ]
 
 [[story]]

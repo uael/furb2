@@ -44,7 +44,7 @@ def taken(log):
 def main():
   json.load(sys.stdin)
   rows, left = [], []
-  for log in pathlib.Path(os.environ["TMPDIR"]).resolve().parents[1].glob("*/log"):
+  for log in pathlib.Path(os.environ["FURB_SESSION"]).glob("*/log"):
     if log.parent.name[0] == ".": continue
     try: rows += taken(log)
     except (OSError, ValueError, sqlite3.Error) as no: left.append("%s: %s" % (log.parent.name, no))

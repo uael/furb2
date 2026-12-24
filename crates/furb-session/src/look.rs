@@ -54,18 +54,18 @@ fn models(places: &Places, config: &Config) -> Value { config.models(|kit, about
 pub(crate) fn first(places: &Places, config: &Config) -> Outcome<()> { config.first(|kit, word, about| asked(&places.home, kit, word, about)) }
 
 /// What `look.py` of a kit prints for `said`. Nothing to show is a state that the part of the kit in the window draws, and no fault of the client.
-pub(crate) async fn show(places: &Places, config: &Config, kit: &str, said: &Value) -> Value {
-  told(places, config, kit, said).await.unwrap_or_else(|why| json!({"why": why}))
+pub(crate) async fn show(session: &Path, places: &Places, config: &Config, kit: &str, said: &Value) -> Value {
+  told(session, places, config, kit, said).await.unwrap_or_else(|why| json!({"why": why}))
 }
 
-async fn told(places: &Places, config: &Config, kit: &str, said: &Value) -> Outcome<Value> {
+async fn told(session: &Path, places: &Places, config: &Config, kit: &str, said: &Value) -> Outcome<Value> {
   let look = config.trusts(kit)?.folder.join("look.py");
   if !look.is_file() {
     return Err(format!("the kit {kit} has no look.py"));
   }
   let mut command = command(&look);
-  command.current_dir(&places.folder);
-  let name = format!("the look of the kit {kit}");
+  command.current_dir(&places.folder).env("FURB_SESSION", session);
+  let name = format!("look.py of the kit {kit}");
   let (printed, wrong) = printed(&name, command, said.to_string(), TIME).await?;
   serde_json::from_slice(&printed).map_err(|why| match String::from_utf8_lossy(&wrong).trim().lines().last() {
     Some(last) => format!("{name} failed: {last}"),
