@@ -324,6 +324,9 @@ enum Alone {
     /// Print JSON, for a program, with how each session stands: ended, silent, halted, asks, works, paused or rests
     #[arg(long, global = true)]
     json: bool,
+    /// Print the list again each time that it changes, until the input ends
+    #[arg(long, requires = "json")]
+    watch: bool,
     #[command(subcommand)]
     act: Option<Act>,
   },
@@ -496,12 +499,13 @@ impl Alone {
   fn call(self) -> Result<()> {
     match self {
       Self::Run { model, words } => talk::run(model.as_deref(), &words.task("run")?),
-      Self::Sessions { json, act: None } => print(&sessions::list(json)?),
-      Self::Sessions { json, act: Some(Act::New { folder }) } => {
+      Self::Sessions { watch: true, act: None, .. } => sessions::watch(),
+      Self::Sessions { json, act: None, .. } => print(&sessions::list(json)?),
+      Self::Sessions { json, act: Some(Act::New { folder }), .. } => {
         let id = sessions::begin(folder.as_deref())?;
         print(&if json { json!({"id": id, "did": true}).to_string() } else { id })
       }
-      Self::Sessions { json, act: Some(Act::Rename { made, session, name }) } => {
+      Self::Sessions { json, act: Some(Act::Rename { made, session, name }), .. } => {
         let by = if made { sessions::By::Model } else { sessions::By::Person };
         print(&sessions::rename(&session, &name, by, json)?)
       }

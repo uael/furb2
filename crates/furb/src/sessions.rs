@@ -9,6 +9,9 @@
 //!   `halted`, an agent cannot go on. `asks`, a question waits for a person. `works`. `paused`. `rests`
 //! - `why`, a sentence for `silent`, `halted` and `paused`, else null
 //! - `asks`, each question that waits for a person, also of one that ended: `[agent, call, first line]`
+//!
+//! `furb sessions --json --watch` prints that object at once and again after each change but one of `at`, until its stdin ends. A question that opens
+//! and work that ends are told within half a second. What only a daemon knows comes within some seconds: `ended`, `silent`, `halted` and a new name.
 use crate::{Here, talk::note};
 use compio::{runtime::Runtime, time::{sleep, timeout}};
 use furb_log::Log;
@@ -16,7 +19,7 @@ use furb_machine::{Fault, Result, files::{self, Places}, held, now};
 use furb_protocol::{MAIN, Site, key, talk};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
-use std::{cmp::Reverse, env, ffi::OsString, fmt::Write as _, fs, io::{self, BufRead as _, BufReader, ErrorKind, Write as _}, os::unix::{ffi::OsStringExt as _, fs::MetadataExt as _, net::UnixStream}, panic::resume_unwind, path::{Path, PathBuf}, thread, time::{Duration, UNIX_EPOCH}};
+use std::{cmp::Reverse, collections::{BTreeMap, HashMap, HashSet}, env, ffi::OsString, fmt::Write as _, fs, io::{self, BufRead as _, BufReader, ErrorKind, Write as _}, os::unix::{ffi::OsStringExt as _, fs::MetadataExt as _, net::UnixStream}, panic::resume_unwind, path::{Path, PathBuf}, sync::mpsc::{self, RecvTimeoutError}, thread, time::{Duration, SystemTime, UNIX_EPOCH}};
 
 /// The file of a session that names its folder.
 const FOLDER: &str = "folder";
@@ -35,6 +38,9 @@ const TURN: Duration = Duration::from_secs(10);
 const SILENT: Duration = Duration::from_secs(2);
 /// So many threads read the logs of all agents. With more of them it takes as long.
 const READERS: usize = 4;
+/// Who watches looks this often whether a log moved, and after so many of these looks at the sessions themselves and at their daemons.
+const TICK: Duration = Duration::from_millis(330);
+const TICKS: usize = 15;
 
 /// Who gave a session its name.
 #[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -110,14 +116,14 @@ struct Stands {
 
 impl Stands {
   /// Take in one open call of an agent. An ask to people that says how its agent stands is no question.
-  fn hear(&mut self, agent: &str, call: String, said: &Value) {
+  fn hear(&mut self, agent: &str, call: &str, said: &Value) {
     let word = |at: &str| said.pointer(at).and_then(Value::as_str);
     let line = || word("/4").unwrap_or_default().lines().next().unwrap_or_default().to_owned();
     match (word("/0"), word("/5/0/state")) {
       (Some("ask"), Some("stuck")) => _ = self.halted.get_or_insert_with(line),
       (Some("ask"), Some("paused")) => _ = self.paused.get_or_insert_with(line),
       (Some("ask"), None) if word("/2").is_some_and(|to| to.starts_with('@')) => {
-        self.asks.push((agent.to_owned(), call, line()));
+        self.asks.push((agent.to_owned(), call.to_owned(), line()));
       }
       (Some("ask"), _) => {}
       // A call with no author is housekeeping of a kit.
@@ -372,17 +378,19 @@ fn told(all: &[&One], places: &Places) -> String {
   told.trim_end().to_owned()
 }
 
-/// What the daemon of a session says of its agents, or nothing when it is silent.
-fn agents(session: &Path) -> Option<Vec<Agent>> {
+/// What the daemon of a session says of its agents, or nothing when it is silent for `most`.
+fn agents(session: &Path, most: Duration) -> Option<Vec<Agent>> {
   let mut link = UnixStream::connect(session.join("socket")).ok()?;
-  link.set_read_timeout(Some(SILENT)).ok()?;
+  link.set_read_timeout(Some(most)).ok()?;
   writeln!(link, "{}", json!({"look": "stands", "agents": true})).ok()?;
   let mut lines = BufReader::new(link).lines().map_while(io::Result::ok).filter_map(|line| serde_json::from_str::<Value>(&line).ok());
   Vec::deserialize(lines.find(|line| line.get("seen").is_some())?.get("agents")?).ok()
 }
 
+type Left = Result<(f64, Vec<(String, Value)>)>;
+
 /// When an agent last heard something, and each call that it has open.
-fn left(log: &Path) -> Result<(f64, Vec<(String, Value)>)> {
+fn left(log: &Path) -> Left {
   let log = Log::look(log)?;
   let open = log.open_calls()?.into_iter().map(|open| Ok((open.name, serde_json::from_str(&open.said)?))).collect::<Result<_>>()?;
   Ok((log.last()?.1, open))
@@ -399,40 +407,74 @@ fn at_once<T: Send, R: Send>(parts: impl Iterator<Item = T>, act: impl Fn(T) -> 
   })
 }
 
-/// Each session as JSON, with how it stands. The logs of all agents are only read. Each daemon is asked at the same time, so those that are
-/// silent hold up the list once.
-fn rows(home: &Path, All { rows, mut wrong }: All) -> Value {
-  let session = |one: &One| home.join("sessions").join(&one.id);
-  let told = at_once(rows.iter(), |one| if one.runs { agents(&session(one)) } else { None });
-  let mut logs = Vec::new();
-  for (n, one) in rows.iter().enumerate() {
-    let folders = fs::read_dir(session(one)).into_iter().flatten().flatten().map(|one| one.path());
-    // A link is a name that an agent had before, and its folder stands here too.
-    let mut folders: Vec<_> = folders.filter(|one| !one.is_symlink() && one.join("log").exists()).collect();
-    // A pause of the main agent pauses all that it began, so its word comes first.
-    folders.sort_by_key(|one| !one.ends_with("main"));
-    logs.extend(folders.into_iter().map(|agent| (n, agent)));
+/// The time and the size of the two files into which a log writes. A log whose stamp stands has heard nothing.
+type Stamp = [Option<(SystemTime, u64)>; 2];
+
+fn stamp(agent: &Path) -> Stamp {
+  ["log", "log-wal"].map(|file| fs::metadata(agent.join(file)).ok().and_then(|about| Some((about.modified().ok()?, about.len()))))
+}
+
+/// What was read before, so a second look reads only what moved.
+#[derive(Default)]
+struct Known {
+  /// What each log held at its stamp, by the folder of its agent.
+  logs: HashMap<PathBuf, (Stamp, Left)>,
+  /// What the daemon of each session that runs said, by its id.
+  told: HashMap<String, Option<Vec<Agent>>>,
+  /// The agents that are over, which hear nothing before the daemons are asked again. A session keeps the folder of each one that it ever had.
+  over: HashSet<PathBuf>,
+}
+
+/// What the daemon said of the agent with this folder, which can bear a name that he had before.
+fn alive<'a>(agents: Option<&'a Vec<Agent>>, folder: &str) -> Option<&'a Agent> {
+  agents.into_iter().flatten().find(|one| one.name == folder || one.was.iter().any(|was| was == folder))
+}
+
+impl Known {
+  /// Ask each daemon at the same time, so those that are silent hold up the list once. One that was silent before gets no such time again.
+  fn ask(&mut self, home: &Path, all: &All) {
+    let most = |id: &str| if matches!(self.told.get(id), Some(None)) { TICK } else { SILENT };
+    self.told = at_once(all.rows.iter().filter(|one| one.runs), |one| (one.id.clone(), agents(&home.join("sessions").join(&one.id), most(&one.id)))).into_iter().collect();
+    self.over.clear();
   }
-  let read = at_once(logs.chunks(logs.len().div_ceil(READERS).max(1)), |part| {
-    part.iter().map(|(n, agent)| (*n, agent, left(&agent.join("log")))).collect::<Vec<_>>()
+}
+
+/// Each session as JSON, with how it stands. The logs of all agents are only read.
+fn rows(home: &Path, All { rows, wrong }: &All, known: &mut Known) -> Value {
+  let (mut logs, mut wrong) = (Vec::new(), wrong.clone());
+  for (n, one) in rows.iter().enumerate() {
+    let folders = fs::read_dir(home.join("sessions").join(&one.id)).into_iter().flatten().flatten();
+    // A link is a name that an agent had before, and its folder stands here too.
+    let folders = folders.filter(|one| one.file_type().is_ok_and(|kind| kind.is_dir())).map(|one| one.path());
+    let last = |agent: &PathBuf| known.logs.get(agent).filter(|_| known.over.contains(agent)).map(|(was, _)| *was);
+    let mut folders: Vec<_> = folders.map(|agent| (n, last(&agent).unwrap_or_else(|| stamp(&agent)), agent)).filter(|(_, [log, _], _)| log.is_some()).collect();
+    // A pause of the main agent pauses all that it began, so its word comes first.
+    folders.sort_by_key(|(.., agent)| !agent.ends_with("main"));
+    logs.append(&mut folders);
+  }
+  let moved: Vec<_> = logs.iter().filter(|(_, stamp, agent)| known.logs.get(agent).is_none_or(|(was, _)| was != stamp)).collect();
+  let read = at_once(moved.chunks(moved.len().div_ceil(READERS).max(1)), |part| {
+    part.iter().map(|(_, stamp, agent)| (agent.clone(), (*stamp, left(&agent.join("log"))))).collect::<Vec<_>>()
   });
+  known.logs.extend(read.into_iter().flatten());
   let mut stands: Vec<Stands> = rows.iter().map(|one| Stands { at: one.at, ..Stands::default() }).collect();
-  for (n, folder, left) in read.into_iter().flatten() {
-    let (Some(one), Some(stand), Some(agents)) = (rows.get(n), stands.get_mut(n), told.get(n)) else { continue };
+  for (n, _, folder) in &logs {
+    let (Some(one), Some(stand), Some((_, left))) = (rows.get(*n), stands.get_mut(*n), known.logs.get(folder)) else { continue };
+    let agents = known.told.get(&one.id).and_then(Option::as_ref);
     let folder = folder.file_name().unwrap_or_default().to_string_lossy();
-    let agent = agents.iter().flatten().find(|one| one.name == folder || one.was.iter().any(|was| *was == folder)).map_or(&*folder, |one| &one.name);
+    let agent = alive(agents, &folder).map_or(&*folder, |one| &one.name);
     match left {
       Ok((at, open)) => {
-        stand.at = stand.at.max(at);
+        stand.at = stand.at.max(*at);
         for (call, said) in open {
-          stand.hear(agent, call, &said);
+          stand.hear(agent, call, said);
         }
       }
       Err(why) => wrong.push((one.id.clone(), format!("{agent}: {why}"))),
     }
   }
-  let rows: Vec<Value> = rows.iter().zip(&mut stands).zip(&told).map(|((one, stand), agents)| {
-    let (state, why) = stand.state(one.runs, agents.as_deref());
+  let rows: Vec<Value> = rows.iter().zip(&mut stands).map(|(one, stand)| {
+    let (state, why) = stand.state(one.runs, known.told.get(&one.id).and_then(Option::as_deref));
     let named = one.label.as_ref().map_or(json!("words"), |label| json!(label.named));
     json!({"id": one.id, "name": one.name(), "named": named, "folder": one.folder, "at": stand.at, "state": state, "why": why, "asks": stand.asks})
   }).collect();
@@ -444,7 +486,9 @@ pub(crate) fn list(json: bool) -> Result<String> {
   let here = Here::find(Path::new("/"), None)?;
   let all = all(&here.shipped.home);
   if json {
-    return Ok(rows(&here.shipped.home, all).to_string());
+    let mut known = Known::default();
+    known.ask(&here.shipped.home, &all);
+    return Ok(rows(&here.shipped.home, &all, &mut known).to_string());
   }
   let All { rows, wrong } = all;
   if rows.is_empty() && wrong.is_empty() {
@@ -452,6 +496,47 @@ pub(crate) fn list(json: bool) -> Result<String> {
   }
   let wrong = wrong.iter().map(|(id, why)| format!("{id}  cannot be read whole: {why}"));
   Ok([told(&rows.iter().collect::<Vec<_>>(), &here.places())].into_iter().filter(|told| !told.is_empty()).chain(wrong).collect::<Vec<_>>().join("\n"))
+}
+
+/// Print the list as JSON at once, and again after each change but one of `at`, until who asked is gone.
+#[expect(clippy::disallowed_methods, reason = "one thread waits for the end of stdin, and this process ends with it")]
+pub(crate) fn watch() -> Result<()> {
+  let home = Here::find(Path::new("/"), None)?.shipped.home;
+  let (open, ended) = mpsc::channel::<()>();
+  thread::spawn(move || io::copy(&mut io::stdin(), &mut io::sink()).map(|_| drop(open)));
+  let (mut known, mut told) = (Known::default(), None);
+  loop {
+    let all = all(&home);
+    known.ask(&home, &all);
+    for tick in 0..TICKS {
+      let now = rows(&home, &all, &mut known);
+      if tick == 0 {
+        // Each log was looked at once more since its daemon said who lives, so the last word of one that is over is known.
+        known.over = known.logs.keys().filter(|agent| {
+          let part = |path: Option<&Path>| path.and_then(Path::file_name).unwrap_or_default().to_string_lossy().into_owned();
+          known.told.get(&part(agent.parent())).is_none_or(|told| told.is_some() && alive(told.as_ref(), &part(Some(agent))).is_none())
+        }).cloned().collect();
+      }
+      if let new @ Some(_) = Some(still(&now)).filter(|new| told.as_ref() != Some(new)) {
+        if writeln!(io::stdout(), "{now}").is_err() {
+          return Ok(());
+        }
+        told = new;
+      }
+      if ended.recv_timeout(TICK) != Err(RecvTimeoutError::Timeout) {
+        return Ok(());
+      }
+    }
+  }
+}
+
+/// What a change of the list is judged by. The time of a session moves with each event, and its place in the list with that.
+fn still(list: &Value) -> (Value, BTreeMap<String, Value>) {
+  let rows = list.get("sessions").and_then(Value::as_array).into_iter().flatten().cloned().map(|mut row| {
+    row.as_object_mut().map(|row| row.remove("at"));
+    (row.get("id").map_or_default(Value::to_string), row)
+  });
+  (list.get("wrong").cloned().unwrap_or_default(), rows.collect())
 }
 
 /// The session that a word means. An id goes before a name, and a name of now before an older one of another session.

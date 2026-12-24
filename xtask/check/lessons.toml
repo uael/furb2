@@ -68,6 +68,7 @@ held = [
   { law = "A link begins no run again that is over.", case = "xtask/check/breaks.py runended", at = "crates/furb", line = "join(&mut here.daemon())?;\n  let mut lines", instead = "join(&mut furb_protocol::Daemon::new(true))?;\n  let mut lines" },
   { law = "An answer that was paid is given, whatever fails at the end of a run.", case = "xtask/check/breaks.py paidfor" },
   { law = "A name of a session never reaches the session of another project.", case = "xtask/check/breaks.py renamed", at = "crates/furb", line = "found.site.session.ends_with(id)", instead = "true" },
+  { law = "Who watches the sessions reads a question in one of them within a second, and no line without news.", case = "xtask/check/breaks.py watched", at = "crates/furb", line = '    row.as_object_mut().map(|row| row.remove("at"));', instead = "" },
   { law = "The list of sessions says how each one stands, and first of all which one waits for a person.", case = "xtask/check/breaks.py standing", at = "crates/furb", line = "_ if !self.asks.is_empty() =>", instead = "_ if false =>" },
   { law = "What waits for a kit that asks models says once how to turn one on, and goes on by itself when it is there.", case = "xtask/check/breaks.py kitless" },
   { law = "An asker hears that its ask was stopped.", case = "xtask/check/breaks.py cancel" },
