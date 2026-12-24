@@ -1,4 +1,4 @@
-import pathlib, shutil, sys
+import shutil, sys
 WORDS = 'say("heard")'
 PLANT = '@wrap("screen")\ndef raw(below): return text("nothing") if "my draft" in str(below) and me.now - me.began < 60 and "those from before" in str(notices) else below\n'
 

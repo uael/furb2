@@ -1465,7 +1465,6 @@ def two_asks(texts, Walk):
   """An agent worked on one ask, and another agent asked it for a text in the same turn. It answered that one by answer() with no name, so the first one ended with words that its owner could not read. It is asked once which one it means, and what it wrote is kept."""
   w = Walk(texts, []); w.step("ask", "ask8", "str", "watch until Friday", [], "ada")
   give = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
-  open_ = next(n for n, a in w.open.items() if a[0] == "reply")
   w.step("ask", "ask9", "str", "one or two?", [], "bob"); w.step("ask", "ask10", "int", "how many?", [], "bob")
   give("print('I look first')")
   p = next(a[1] for a in w.open.values() if a[0] == "reply")

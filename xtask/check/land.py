@@ -11,7 +11,7 @@ changed since it last held on main: the owner of that repairs it. When all hold 
 # requires-python = "==3.14.*"
 # [tool.furb]  # no check: a person or a program calls it
 # ///
-import atexit, collections, faulthandler, fcntl, filecmp, hashlib, json, os, pathlib, re, subprocess, sys, tempfile, threading, time
+import atexit, collections, faulthandler, fcntl, filecmp, json, os, pathlib, re, subprocess, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
 import lines, parts
@@ -23,7 +23,6 @@ QUIET = re.compile(r"crates/furb-window/widgets/|kits/[^/]+/window\.py$|xtask/|d
 LANE = os.environ.get("LAND_LANE", "land")  # "text" for a landing of such files alone: a line, a lock and a tree of its own, so it waits for no build of others
 ROOT, TREE = pathlib.Path(__file__).resolve().parents[2], TMP / f"furb-v2-{LANE}"
 LINE = ROOT / ".git" / {"land": "landing"}.get(LANE, f"landing-{LANE}")  # the landings that wait
-NAMES = ROOT / ".git/xtask/names.json"  # what xtask/check/names.py found in the last trees, by the digest of their Python
 
 def ran(*command, at=TREE, **env):
   """The exit code and the output of a command. While another git holds the index of a folder that many use, it waits for a minute."""
@@ -228,30 +227,28 @@ def sound(before):
   if gone := [f"{name} ({old} {must('git', 'log', '-1', '--format=%s', old)})" for name, old in takes_back(before, now) if old not in said]: sys.exit(f"nothing moved: this takes out all that a commit of the last day brought into a file, and puts back what stood there before it, as a file does that was written over an older text: {', '.join(gone)}. See `git diff main -- FILE` and bring its lines in again. When you mean to take it back, name that commit in your title")
 
 def misnamed():
-  """Begins a look of xtask/check/names.py at the tree of the landings, beside its build, and gives what tells the names and calls that are wrong there and not on main. One reached the window of a person two hours before anybody read the check that had found it. What main has already stops nobody, nor does a look that cannot run."""
-  was, now = ([row for row in must("git", "ls-tree", "-r", commit).splitlines() if row.endswith(".py")] for commit in ("main", "HEAD"))
-  tool = [[row for row in rows if row.endswith("\txtask/check/names.py")] for rows in (was, now)]
-  if was == now or not tool[0] or tool[0] != tool[1]: return str  # another names.py has other rules, so what it finds is no fault of this landing
-  before, after = (hashlib.sha256("\n".join(rows).encode()).hexdigest()[:16] for rows in (was, now))
-  known = json.loads(NAMES.read_text()) if NAMES.exists() else {}
-  look = lambda: subprocess.Popen([sys.executable, "-B", TREE / "xtask/check/names.py", "--json"], cwd=TREE, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-  def heard(run, key):
+  """Begins a look of xtask/check/names.py at the tree of the landings, beside its build, and gives what tells the names and calls that are wrong there and not on main. One reached the window of a person two hours before anybody read the check that had found it. What main has already stops nobody, nor does a look that cannot run. It looks at the files that changed alone, unless others take names from one of them."""
+  changed = must("git", "diff", "--name-only", "--no-renames", "main", "HEAD", "--", "*.py").split()
+  if not changed or "xtask/check/names.py" in changed: return str  # another names.py has other rules, so what it finds is no fault of this landing
+  paths = [pathlib.PurePath(name) for name in changed]
+  taken = lambda path: ran("git", "grep", "-qP", rf"^\s*(import|from)\b.*\b{path.stem}\b", "--", ":(glob)**/*.py" if path.parent.name == "check" else f"{path.parent}/*.py")[0] != 1
+  few = [] if any(path.parts[0] == "crates" or taken(path) for path in paths) else [name for name in changed if (TREE / name).exists()]
+  look = lambda: subprocess.Popen([sys.executable, "-B", TREE / "xtask/check/names.py", "--json", *few], cwd=TREE, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+  def heard(run):
     said = run.communicate()[0]
-    try: known[key] = json.loads(said)
-    except ValueError: print(f"the names were not looked at: {said.strip()[-600:]}", flush=True); return False
-    NAMES.parent.mkdir(exist_ok=True); new = NAMES.with_suffix(f".{LANE}"); new.write_text(json.dumps(dict([*known.items()][-20:]))); new.replace(NAMES)
-    return True
-  if before not in known:  # another way than a landing moved main
-    head = must("git", "rev-parse", "HEAD"); must("git", "checkout", "-q", "--detach", "main")
-    try: good = heard(look(), before)
-    finally: must("git", "checkout", "-q", "--detach", head)
-    if not good: return str
+    try: return json.loads(said)
+    except ValueError: print(f"the names were not looked at: {said.strip()[-600:]}", flush=True)
   run = look()
   def new():
-    if not heard(run, after): return ""
-    bare = lambda row: re.sub(r":\d+:\d+:", ":", row)
-    old = collections.Counter(map(bare, known[before])); old.subtract(map(bare, known[after]))
-    return "\n".join(row for row in known[after] if old[bare(row)] < 0)
+    if not (after := heard(run)): return ""
+    old = must("git", "ls-tree", "-r", "--name-only", "main", "--", *changed).split()
+    if old: must("git", "checkout", "-q", "main", "--", *old)
+    try: before = heard(look())
+    finally: must("git", "reset", "-q", "--hard")
+    if before is None: return ""
+    bare, fresh = lambda row: re.sub(r":\d+:\d+:", ":", row), {*changed} - {*old}
+    left = collections.Counter(bare(row) for row in before if row.split(":")[0] not in fresh); left.subtract(map(bare, after))
+    return "\n".join(row for row in after if left[bare(row)] < 0)
   return new
 
 def built():

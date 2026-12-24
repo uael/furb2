@@ -27,10 +27,12 @@ if "crash" in window: sys.exit("planted crash")
 print("planted slow" if "slow" in window else "")
 sys.exit(3 if "slow" in window else 0)
 """
-NAMES = """import json, pathlib, time
-text = pathlib.Path("crates/furb-agent/text/engine.py").read_text()
-if "nolook" in text: raise SystemExit("planted nolook")
-print(json.dumps([f"kits/old.py:{time.time_ns()}:1: F401 planted old", *["engine.py:1:1: F821 planted unbound"] * ("unbound" in text)]))
+NAMES = """import json, pathlib, sys, time
+few, engine, kit, taken = sys.argv[2:], "crates/furb-agent/text/engine.py", "kits/web/agent.py", "xtask/check/parts.py"
+text = {name: pathlib.Path(name).read_text() for name in (engine, kit, taken)}
+if "nolook" in text[engine]: raise SystemExit("planted nolook")
+sees = {engine: not few and "unbound" in text[engine], kit: few == [kit] and "unbound" in text[kit], taken: not few and "unbound" in text[taken]}
+print(json.dumps([*[f"kits/old.py:{time.time_ns()}:1: F401 planted old"] * ("bound" in text[engine]), *(f"{name}:1:1: F821 planted unbound" for name in sees if sees[name])]))
 """
 RM = """#!/bin/sh
 case "$*" in */builds/[0-9a-f]????????) echo "$*" >> "$0.seen" ;; esac
@@ -177,11 +179,16 @@ def frees(box, plant=None):
 
 def misnamed(box, plant=None):
   """What is wrong when a landing brings a name that nothing binds: it is refused, and what main has already or a look that cannot run stops nobody."""
-  main, _, landing = laid(box, plant)
-  code, said = landing("unbound", "# unbound\n")
+  main, work, landing = laid(box, plant)
+  kit, taken = "kits/web/agent.py", "xtask/check/parts.py"; held = {name: (work / name).read_text() for name in (kit, taken)}
+  code, said = landing("alone", "# unbound\n", kit)
+  if code != 1 or f"{kit}:1:1: F821" not in said: return f"a kit alone is not looked at by itself: {said}"
+  (work / kit).write_text(held[kit]); code, said = landing("taken", held[taken] + "# unbound\n", taken)
+  if code != 1 or f"{taken}:1:1: F821" not in said: return f"a file from which others take names is looked at without them: {said}"
+  (work / taken).write_text(held[taken]); code, said = landing("unbound", "# unbound\n")
   if code != 1 or "F821 planted unbound" not in said or "planted old" in said: return f"a name that nothing binds ended with {code}: {said}"
   if (main / "target/ready").is_symlink() or "unbound" in git("show", "main:crates/furb-agent/text/engine.py", at=main): return "a name that nothing binds is on main"
-  for name, text in ("bound", "# good\n"), ("nolook", "# nolook\n"):
+  for name, text in ("bound", "# bound\n"), ("nolook", "# nolook\n"):
     code, said = landing(name, text)
     if code: return f"a landing with no new fault of a name, {name}, is refused: {said}"
   if "not looked at: planted nolook" not in said: return f"nobody hears that the names were not looked at: {said}"
@@ -317,8 +324,10 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
   ("a line is looked at whole, however long", "if time.monotonic() - looks > ALONG: break", "if False: break", "by 1 builds", stands),
   ("the trial of a build holds the line", "; lock.close()  # the next", "  # the next", "waits for the trial", frees),
   ("an older build takes the place of a newer one", "at=ROOT)[0] != 1: stand", "at=ROOT)[0] != 9: stand", "went back to an older", frees),
-  ("a wrong name lands", "if (wrong := names()) else", "if (wrong := []) else", "a name that nothing binds", misnamed),
-  ("what main has already stops all", "if old[bare(row)] < 0)", ")", "planted old", misnamed),
+  ("a wrong name lands", "if (wrong := names()) else", "if (wrong := []) else", "is not looked at by itself", misnamed),
+  ("what main has already stops all", "if left[bare(row)] < 0)", ")", "planted old", misnamed),
+  ("each look goes over all files", "few = [] if any(", "few = [] if any([1]) or any(", "is not looked at by itself", misnamed),
+  ("who takes a name of a file that changed is not looked at", " or taken(path) for", " for", "without them", misnamed),
   ("each landing is a new program", "if same and (last / lock).read_bytes() != (new / lock).read_bytes()", "if True", "a text alone", kept),
   ("a program that is linked anew is a new one", 'last / "furb" if same else built', "built", "a text alone", kept),
   ("a new interpreter reaches nobody", ".read_bytes() != (new", ".read_bytes() != (last", "another interpreter", kept),

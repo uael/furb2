@@ -3,7 +3,7 @@ branch that only a fault takes, so a name or a call that a change left behind th
 under those of crates/furb-window/widgets/window.py alone.
 
   xtask/check/names.py         a fault of each rule is planted at each run and must be seen in each kind of file
-  xtask/check/names.py --json  the lines alone, for a landing, which refuses those that main has not"""
+  xtask/check/names.py --json [FILE...]  the lines alone, of these files or of all, for a landing, which refuses those that main has not"""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.names]
@@ -48,8 +48,8 @@ def given(kind):
   if kind == "nothing": return [], set()
   return [ROOT / "crates/furb-window/widgets/window.py", *(p for p in sorted((ROOT / "crates/furb-window/widgets").glob("*.py")) if kind == "window" and p.name != "window.py"), ROOT / "crates/furb-agent/interpreter/kernel.py"], {"settings", "source", "blame"}
 
-def look(kind, files, box):
-  """What ruff and ty say of copies of these files and of a planted one, each as path:line:column and what is wrong."""
+def look(kind, files, box, few):
+  """What ruff and ty say of copies of these files and of a planted one, or of the few that are named, each as path:line:column and what is wrong."""
   box.mkdir()
   (paths, names), stub, verbs = given(kind), ["from typing import Any"], {}
   for path in paths:
@@ -63,27 +63,29 @@ def look(kind, files, box):
   copies[box / "planted/first.py"] = files[0].read_text() + PLANT + f"def planted_verb(): return {takes}()\n"
   copies[box / "planted/beside.py"] = "def planted(): return clock()\n"  # a name of crates/furb-window/widgets/widgets.py
   for at, text in copies.items(): at.parent.mkdir(parents=True, exist_ok=True); at.write_text(text)
+  asked = [str(at) for at in copies if not few or at.parent == box / "planted" or ROOT / at.relative_to(box) in few]
   (box / "xtask/check").mkdir(parents=True, exist_ok=True)
   for tool in (["ruff", "check", "--isolated", "--no-cache", "--target-version", "py314", "--select", ",".join(RULES), "--config", f"builtins = {json.dumps(sorted(names))}"],
                ["ty", "check", "--project", str(box), "--python-version", "3.14", "--exit-zero", "--extra-search-path", str(box / "xtask/check"), *(word for rule in CALLS for word in ("--error", rule))]):
-    got = subprocess.run(["uvx", "-q", *tool, "--output-format", "concise", *map(str, copies)], cwd=box, capture_output=True, text=True)
+    got = subprocess.run(["uvx", "-q", *tool, "--output-format", "concise", *asked], cwd=box, capture_output=True, text=True)
     if got.returncode not in (0, 1): sys.exit(got.stderr[-1000:])
     for line in got.stdout.splitlines():
       if re.search(rf": (?:{'|'.join(RULES)}|invalid-syntax)\b|\[(?:{'|'.join(CALLS)})\]", line): yield line.removeprefix(f"{box}/")
 
 def main():
-  files, faults = {}, []
+  files, faults, few = {}, [], {ROOT / name for name in sys.argv[2:]}
   for path in subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "*.py"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split():
     if (ROOT / path).is_file(): files.setdefault(under(ROOT / path), []).append(ROOT / path)
+  if few: files = {kind: those for kind, those in files.items() if few & {*those}}
   with tempfile.TemporaryDirectory() as at, concurrent.futures.ThreadPoolExecutor() as pool:
-    for kind, said in zip(files, pool.map(lambda kind: [*look(kind, files[kind], pathlib.Path(at).resolve() / kind)], files)):
+    for kind, said in zip(files, pool.map(lambda kind: [*look(kind, files[kind], pathlib.Path(at).resolve() / kind, few)], files)):
       planted = [line for line in said if line.startswith("planted/")]
       faults += [line for line in said if line not in planted and not ("F401" in line and line.startswith(tuple(f"{folder}/" for folder in GIVES)))]
       for rule in (*RULES, "missing-argument"):
         if not any(rule in line and "first.py" in line for line in planted): faults.append(f"the planted fault of {rule} was not seen in the files under {kind}")
       if sum("missing-argument" in line for line in planted) < 2: faults.append(f"a wrong call of what the files under {kind} find there was not seen")
       if kind == "part" and not any("clock" in line for line in planted): faults.append("a kit that uses a name of crates/furb-window/widgets/widgets.py was not seen")
-  if sys.argv[1:] == ["--json"]: return print(json.dumps(faults))
+  if sys.argv[1:2] == ["--json"]: return print(json.dumps(faults))
   print(*faults[:40], f"{sum(map(len, files.values()))} files, {len(faults)} names or calls that are wrong", sep="\n")
   return bool(faults)
 

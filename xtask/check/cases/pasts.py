@@ -1,6 +1,5 @@
 def pasts(s):
   """Nobody could see when an agent had let go of its past and how much it had read, nor read what its model gets before the turns. The text of a kit that changed since was measured in place of the one that was sent."""
-  import sqlite3
   words, kit = s.folder / "h/kits/scripted/words", s.folder / "h/kits/tells"
   look = lambda key, **more: s.send({"look": key, "to": "main", **more})[0]
   def turn(key, text):

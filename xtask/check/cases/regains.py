@@ -1,5 +1,3 @@
-import time
-
 def regains(s):
   """A person was told that he took each right of somebody away. A kill came right after, and what that one had begun ran on, his ask and his command."""
   s.allow("bob", "command")
