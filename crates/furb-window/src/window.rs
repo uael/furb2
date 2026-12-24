@@ -781,7 +781,7 @@ impl Window<'_> {
     };
     let old = mem::replace(&mut self.texts, new);
     if old.base != self.texts.base {
-      self.newer = Newer::Out;
+      (self.newer, self.before) = (Newer::Out, None);
       self.leaves()?;
       return self.again("");
     }
@@ -876,7 +876,7 @@ impl Window<'_> {
       return self.again(&format!("window.py of {guilty} computed too long, so it is off until its text changes: {why}"));
     }
     // Without its own widgets a window shows nothing, so they are not shut: those from before come back.
-    if let Some((_, code)) = self.before.take().filter(|(since, _)| self.failed - since < CALM) && let Some((_, own)) = self.texts.kits.get_mut("furb") {
+    if let Some((_, code)) = self.before.take() && let Some((_, own)) = self.texts.kits.get_mut("furb") {
       *own = code;
       self.faults = 0;
       return self.again(&format!("the widgets of furb computed too long, so those from before stand until a file of them changes: {}", why.lines().last().unwrap_or_default()));

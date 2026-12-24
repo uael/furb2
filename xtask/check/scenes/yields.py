@@ -13,4 +13,5 @@ def yields(w):
     at.write_text(right + '\n@wrap("foot")\ndef _(foot):\n  while True: pass\n')
     w.until("those from before stand"); w.until("┃ my draft")
     at.write_text(right + '\n@wrap("foot")\ndef _(foot): return text("MENDED")\n'); w.until("MENDED"); w.until("┃ my draft")
+    at.write_text(right + '\n@wrap("foot")\ndef _(foot): return text("ARMED")\n@key("f9")\ndef _():\n  while True: pass\n'); w.until("ARMED"); w.type("\x1b[20~"); w.until("enter +send"); w.until("┃ my draft")
   finally: w.over()
