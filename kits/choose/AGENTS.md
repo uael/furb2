@@ -36,3 +36,5 @@ the first right answer are those of each ask.
 Beside the type stands `[{"looks": {answer: [said, preview]}, "best", "weights", "until"}]`. `kits/voice/room.py` reads the pairs of `looks` too, and `kits/guard` makes them, so a new fact of an answer gets a key of its own there and no third place in the pair.
 
 A press shows its effect before the agent has said it: `/later on=no ask12` takes the question up, and for a moment the call with `leaves` still names it. So the question that has the keys counts as open whatever that call says, and `waiting()` and `onward()` read `asked_here()` and not `questions()`. Without it the card fell to the next question, which then kept the keys, and only a scenario with a restart on a busy machine saw it.
+
+`look.py` tells a time that ran out from a question that its agent took back by the open call with `leaves`: what stood there when its time passed was never taken for him. `try.py` plays it on real logs.

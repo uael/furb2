@@ -21,15 +21,20 @@ def taken(log):
   db, name = opened(log), log.parent.name
   born = (db.execute("select row from log where key = (select made from life)").fetchone() or [0])[0]
   for (said,) in db.execute("select said from entry where kind = 'named' and undone is null order by row"): name = json.loads(said)[1]
-  asks, over = {}, set()
-  for row, at, kind, said in db.execute("""select row, at, kind, said from entry where row > ? and undone is null and (kind in ('answered', 'stop', 'answer') or kind = 'ask' and said like '%"looks":%') order by row""", (born,)):
+  asks, over, off = {}, set(), {}  # off: the open calls that say which questions he put off
+  for row, at, kind, said in db.execute("""select row, at, kind, said from entry where row > ? and undone is null and (kind in ('answered', 'stop', 'answer') or kind = 'ask' and (said like '%"looks":%' or said like '%"leaves":%')) order by row""", (born,)):
     said = json.loads(said)
     if kind == "ask":
-      how = next((x for x in said[5] if isinstance(x, dict) and "looks" in x), None) if len(said) > 5 and str(said[2])[:1] == "@" else None
-      if how: asks["ask%d" % row] = [said[1], how, [name, "ask%d" % row, at, said[4], how.get("weights") or {}, how["looks"], [], "", False]]
+      how = next((x for x in said[5] if isinstance(x, dict) and ("looks" in x or "leaves" in x)), {}) if len(said) > 5 and str(said[2])[:1] == "@" else {}
+      if "leaves" in how: off["ask%d" % row] = how["leaves"]
+      elif how: asks["ask%d" % row] = [said[1], how, [name, "ask%d" % row, at, said[4], how.get("weights") or {}, how["looks"], [], "", False]]
     elif kind == "answer": over.add(said[2])
     elif kind == "answered" and said[2] in asks: one = asks[said[2]][2]; one[6:8] = said[3] if isinstance(said[3], list) else [said[3]], said[1]
-    elif kind == "stop" and said[-1] in asks:
+    elif kind == "stop":
+      for held in off.pop(said[-1], None) or [x for those in off.values() for x in those if x == said[-1]]:
+        how = asks[held][1] if held in asks else {}
+        if how.get("until") and at >= how["until"]: how["until"] = None  # its time passed while it was put off, so nothing was taken for him
+      if said[-1] not in asks: continue
       _, how, one = asks[said[-1]]
       if how.get("alone") or how.get("until") and at >= how["until"]: one[6:8] = how["best"], "" if how.get("alone") else "late"
       else: del asks[said[-1]]  # its agent took it back
