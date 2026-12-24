@@ -8,9 +8,9 @@ async def trend() -> str:
   """Whether you get better from one compaction to the next: the tokens and the minutes of each commit, how many a fix had to follow soon, and what you changed in how you work."""
   return (await bash(f"python3 -B {_shlex.quote(settings['folder'] + '/look.py')} \"$TMPDIR/../log\"", timeout=60)).strip()
 
-async def learn():
+async def learn() -> str:
   """Ask yourself what the work taught since the last time that stands in no text yet, and write it there. It starts by itself before your past shrinks."""
-  return await _learns()
+  return f"It wrote into {', '.join(got)}." if (got := await _learns()) else "It found nothing new that is worth a line."
 
 async def _learns(ends=False):
   name, row, own, since = settings["skill"], loop().row, kits.get("skills"), getattr(me, "learned", 0)
@@ -24,10 +24,11 @@ async def _learns(ends=False):
   me.learned = row  # a question that failed or that somebody stopped leaves its span to the next one
   return got
 
-async def review_efficiency():
+async def review_efficiency() -> str:
   """Ask yourself which step cost the most since the last time, and change what makes it cheaper. The question before a compaction holds it too, so it starts by itself only after an hour of work with none, or as settings say."""
-  return await _asks(f"Step back. {_cost()}Look first whether it is there already or another agent just made it. Make one change, small enough for a few replies, and let one run show that it helps. Write no report and no plan. "
+  changed = await _asks(f"Step back. {_cost()}Look first whether it is there already or another agent just made it. Make one change, small enough for a few replies, and let one run show that it helps. Write no report and no plan. "
     "Answer with the paths or names that you changed, or at once with [] when no change would pay for itself.")
+  return f"It changed {', '.join(changed)}." if changed else "It found no change that would pay for itself."
 
 async def _asks(question):
   """Both questions name what took the longest since the last one, whichever that was."""
@@ -76,7 +77,7 @@ def _cost():
     "Which step cost you the most, in seconds, tokens or tries, by what your past shows? Change now what makes it cheaper from here on, when that pays for itself: a def, a tool, a kit, a skill or a text that you may change. ")
 
 @on("compact")
-def _before(): return learn()
+def _before(): return _learns()
 
 @on("call")
 def _counts(kind, *_):

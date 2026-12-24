@@ -192,7 +192,8 @@ def steps_back(w):
   """A look at what slows the work is one row that says what the agent did, and a press names the files."""
   w.until("to main +script"); w.type("/review_efficiency\r"); w.until("Looking for a faster way to work"); w.until("Changed how it works, to be faster +1 file")
   if "Step back." in w.text(): raise AssertionError("the question of the kit stands there as talk")
-  w.press(*w.find("Changed how it works")); w.until("HARBOR.md")
+  w.until(r"It changed HARBOR\.md\."); assert "['HARBOR" not in w.text(), w.text()  # the answer to his command
+  w.press(*w.find("Changed how it works")); w.until(r"HARBOR\.md(.|\n)*HARBOR\.md")
 WINDOWS = {"steps_back": ("""if asking.get().id == "room": say("heard")
 else:
   await bash("sleep 1")
