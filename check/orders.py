@@ -1601,7 +1601,7 @@ def main(walks, seed):
   if gone := [old for _, old in re.findall(r"(?:\bother\(|LOOP = )([\"'])(.+?)\1", pathlib.Path(__file__).with_name("changes.py").read_text()) if old not in TEXTS["engine"]]: print(*(f"planted by check/changes.py, which plays only after a landing: its place is gone: {old}" for old in gone), sep="\n"); return 1
   if not planting: print("no planted fault has these words in its name"); return 1
   many = {"walk": 0 if plays else walks, "scene": len(scenes_()), "plant": len(planting) if plays else 0}
-  with multiprocessing.get_context("fork").Pool(2 if bare else None) as pool:
+  with multiprocessing.get_context("fork").Pool(2 if bare else min(6, os.cpu_count() or 2), maxtasksperchild=1) as pool:  # a part of the proof leaves memory behind, some 3 MB for a planted fault, so each has a process of its own. With 14 that lived on, one run held 8 GB
     walked, scened, planted = (pool.imap(one, [(kind, seed, planting[n] if kind == "plant" else n, walks) for n in range(count * (kind == "walk" or not bare))], 8 if kind == "walk" else 1) for kind, count in many.items())
     for fault, seen in walked:
       if fault: print(fault, *("   " + event for event in seen), sep="\n"); return 1
