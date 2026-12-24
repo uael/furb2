@@ -138,7 +138,7 @@ class Run:
   """A check that runs, with all that it started, also what left its parent since."""
   def __init__(self, name, pid, file):
     self.name, self.pid, self.file, self.own, self.began = name, pid, file, {}, time.monotonic()
-    self.most = 7200 if name in LONG else SLOW.get(name, MOST) * (10 if "FURB_ALONE" in os.environ else 4 if "CI" in os.environ else 1)  # nobody waits for a machine with four slow cores, or for the judge of xtask/check/repair.py
+    self.most = 7200 if name in LONG else SLOW.get(name, MOST) * (10 if "FURB_ALONE" in os.environ else 4 if "CI" in os.environ or "--long" in sys.argv else 1)  # nobody waits for a machine with four slow cores, for the long run on main, or for the judge of xtask/check/repair.py
 
   def look(self, rows):
     """Those of its processes that live. A number that the system gave to another process since is none of them."""
