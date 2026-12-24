@@ -649,7 +649,7 @@ def in_turn(program, folder):
   def begins(name, **more):
     """One more agent, once it asks or says that it waits."""
     os.mkdir(os.path.join(folder, name))
-    it, says = Mine(program, os.path.join(folder, name), at.server_port), threading.Event()
+    it = Mine(program, os.path.join(folder, name), at.server_port)
     it.env['XDG_STATE_HOME'], it.settings['at_once'] = folder, 1
     with open(os.path.join(it.folder, 'ask.json'), 'w') as file:
       json.dump({'model': 'local/qwen', 'effort': None, 'system': name, 'history': HISTORY, 'same': 0, 'agent': name, 'settings': it.settings}, file)
