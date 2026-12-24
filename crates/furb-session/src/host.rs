@@ -23,6 +23,7 @@ use furb_log::{Birth, Event, Log, Memory, Out, kind};
 use furb_machine::{files::{Outcome, Places, digest}, job, now};
 use furb_protocol::{Asked, Begin, Caller, End, Look, MAIN, May, Refused, Stage, What, Whom, Words};
 use futures_util::{FutureExt as _, select_biased};
+use rustix::net::sockopt::set_socket_send_buffer_size;
 use serde_json::{Value, json, value::RawValue};
 use std::{borrow::Cow, collections::BTreeMap, fs::{self, File}, future::pending, io, mem, os::unix::fs::PermissionsExt as _, panic, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, thread, time::Duration, vec::Drain};
 
@@ -51,6 +52,8 @@ const PAST: usize = 1 << 20;
 const LABEL: usize = 60;
 /// Each key of furb begins with one of these words, and one of an agent with its name.
 const WORDS: [&str; 6] = ["ask", "clear", "done", "named", "stop", "wrote"];
+/// So many bytes on their way to a client that does not read them now.
+const ROOM: usize = 1 << 18;
 /// For so many programs of kits a client can wait at once.
 const SHOWS: usize = 8;
 
@@ -550,29 +553,23 @@ impl Host {
     Ok(())
   }
 
-  /// Take the lines that waited until a client had read.
+  /// Take the looks that waited until a client had read. Those for which it is told too much again wait once more.
   fn resume(&mut self, client: u64) -> Result<()> {
-    let held = self.clients.get_mut(&client).and_then(|one| one.held.take());
-    held.map_or(Ok(()), |(end, text)| self.heard(client, end, text))
+    let held = self.clients.get_mut(&client).filter(|one| !one.full()).map(|one| mem::take(&mut one.held));
+    held.unwrap_or_default().split_inclusive('\n').try_for_each(|line| self.hear(client, line))
   }
 
-  /// The whole lines of a client, which end at `end`. Those that come before it has read what it was told wait.
+  /// The whole lines of a client, which end at `end`. The link is always read, however much the client has not read.
   fn heard(&mut self, client: u64, end: usize, mut text: Vec<u8>) -> Result<()> {
-    let mut read = 0;
     for line in text.get(..end).unwrap_or_default().split_inclusive(|byte| *byte == b'\n') {
-      if self.clients.get(&client).is_none_or(Client::full) {
-        break;
-      }
-      read += line.len();
       self.hear(client, &String::from_utf8_lossy(line))?;
     }
-    text.drain(..read);
+    text.drain(..end);
     if let Some(one) = self.clients.get_mut(&client) {
-      if read < end {
-        one.held = Some((end - read, text));
-      } else {
-        self.jobs.push(Job::Receive { client, stream: Rc::clone(&one.stream), rest: text, most: one.patience() });
+      if one.lost() {
+        one.end("this link was told so much that it did not read, so it ends");
       }
+      self.jobs.push(Job::Receive { client, stream: Rc::clone(&one.stream), rest: text, most: one.patience() });
     }
     Ok(())
   }
@@ -581,6 +578,11 @@ impl Host {
   fn hear(&mut self, client: u64, line: &str) -> Result<()> {
     let Some(one) = self.clients.get_mut(&client).filter(|one| one.caller.stage != Stage::Ends) else { return Ok(()) };
     let asked = one.caller.asked(line, self.people.may(&one.caller.who), self.people.owner());
+    let sees = matches!(&asked, Ok(Asked { what: What::Look(_) | What::Paths { .. } | What::Show(..) | What::Agents | What::People | What::Context(_) | What::Past(..), .. }));
+    if sees && one.full() {
+      one.held.push_str(line);
+      return Ok(());
+    }
     if let Some(early) = &mut self.early && let Ok(Asked { what: What::Event(..) | What::Said(_) | What::Begin(_) | What::Stop, .. }) = &asked {
       early.push((client, one.caller.who.clone(), line.to_owned()));
       return Ok(());
@@ -969,6 +971,8 @@ impl Host {
       Came::Client { socket, stream } => {
         self.jobs.push(Job::Accept(socket));
         if let Some(stream) = stream.map(Rc::new) {
+          // macOS gives 8 KB, and each part more waits for a round of this loop. When it is refused, only that is so.
+          let _wide = set_socket_send_buffer_size(&*stream, ROOM);
           self.came += 1;
           self.clients.insert(self.came, Client::new(Rc::clone(&stream), Caller::new(self.people.owner())));
           self.jobs.push(Job::Receive { client: self.came, stream, rest: Vec::new(), most: None });

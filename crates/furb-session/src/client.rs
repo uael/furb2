@@ -6,8 +6,10 @@ use futures_util::{FutureExt as _, select_biased};
 use serde::{Serialize, Serializer};
 use std::{collections::BTreeMap, mem, pin::pin, rc::Rc, time::Duration};
 
-/// With more than so many bytes that a client has not read, or so many looks that run, none of its lines is taken.
+/// With more than so many bytes that a client has not read, or so many looks that run, nothing more is looked up for it.
 const UNREAD: usize = 1 << 20;
+/// A client that has not read so much is gone, whatever it still says.
+const LOST: usize = 1 << 27;
 const LOOKS: usize = 8;
 const SILENT: Duration = Duration::from_secs(35);
 
@@ -34,8 +36,8 @@ pub(crate) struct Client {
   /// How many looks of it run.
   pub(crate) looks: usize,
   pub(crate) searches: Searches,
-  /// Lines that wait until it has read what it was told, as the reader of the socket gave them.
-  pub(crate) held: Option<(usize, Vec<u8>)>,
+  /// Each line that asks to see something and waits until it has read what it was told.
+  pub(crate) held: String,
 }
 
 /// What was last said of something, with a number that grows at each change of anything of that agent.
@@ -92,7 +94,7 @@ pub(crate) async fn receive(mut stream: &UnixStream, rest: Vec<u8>, most: Option
 
 impl Client {
   pub(crate) fn new(stream: Rc<UnixStream>, caller: Caller) -> Self {
-    Self { stream, sending: false, said: Vec::new(), ends: Vec::new(), caller, halted: Vec::new(), heard: BTreeMap::new(), config: 0, flows: BTreeMap::new(), people: 0, looks: 0, searches: Searches::default(), held: None }
+    Self { stream, sending: false, said: Vec::new(), ends: Vec::new(), caller, halted: Vec::new(), heard: BTreeMap::new(), config: 0, flows: BTreeMap::new(), people: 0, looks: 0, searches: Searches::default(), held: String::new() }
   }
 
   /// How long it may say nothing. The machine of a window that is silent for longer is gone, and so is who does not read that it ends.
@@ -100,9 +102,13 @@ impl Client {
     matches!(self.caller.stage, Stage::Window | Stage::Ends).then_some(SILENT)
   }
 
-  /// Whether it was told so much that it must read before it is heard again.
+  /// Whether it must read what it was told before it is shown more. What it says is heard all the same: a person who writes waits for no picture.
   pub(crate) fn full(&self) -> bool {
     self.said.len() > UNREAD || self.looks >= LOOKS
+  }
+
+  pub(crate) fn lost(&self) -> bool {
+    self.said.len() + self.held.len() > LOST
   }
 
   /// Write a value as a line.
