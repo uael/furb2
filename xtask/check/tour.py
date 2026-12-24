@@ -127,7 +127,9 @@ class Tourist(flows.Walker):
     if not (those := flows.motion.boxes(rows)): return [], ""
     top, _, _, right = those[-1]
     rows = [row[:right] for row in rows]; texts = ["".join(c[0] or "" for c in row).rstrip(" ▐") for row in rows]  # at a wide screen the side stands beside the list
-    if not re.fullmatch(r" *▀+", texts[top - 1]): return [], texts[top - 1].strip() if texts[top - 1].strip()[:1] == "/" else ""
+    if not re.fullmatch(r" *▀+", texts[top - 1]):  # one quiet row with no list, as "No agent is paused", stands on a ground of its own right above the input
+      near, ground = texts[top - 1].strip(), next((c[2] for c in rows[top - 1] if (c[0] or "").strip()), None)
+      return [], near if near[:1] == "/" or near and ground not in (None, rows[top - 1][0][2]) else ""
     first = next((y for y in range(top - 2, 0, -1) if re.fullmatch(r" *▄+", texts[y])), top - 1)
     lines = [(rows[y], texts[y]) for y in range(first + 1, top - 1) if texts[y].strip() and not re.fullmatch(r"\W*\d+ of \d+\W*", texts[y])]
     grounds = [next((c[2] for c in row if c[0].strip()), "") for row, _ in lines]
@@ -174,7 +176,7 @@ def foot(he):
   bar = next(y for y in range(len(texts) - 1, 0, -1) if re.match(r" *▕", texts[y]))
   under = " ".join(texts[bar - 1:])
   for sign, what in ("/", "commands"), ("@", "files and agents"), ("$", "skills"):
-    full = sign == "$" and len(texts[-1].rstrip() + "   $ skills") > len(texts[-1]) - 4  # a narrow row that also tells how to stop leaves out what / lists too
+    full = max(len(row.rstrip()) for row in texts[bar + 1:] or [""]) + len(f"   {sign} {what}") > len(texts[bar]) - 4  # what runs and how to stop it go first in a full row, and / lists the rest
     he.law(full or re.search(rf"(?<!\S){re.escape(sign)}(?= |$)", under), "unnamed", f"with an empty input nothing on the screen says that {sign} gives {what}")
 
 def kind_of(he, name, about):
@@ -389,6 +391,7 @@ def _(so): return [["$" + c * 9, "a skill"] for c in "abc"] if len(so.strip("$")
   "a foot that says nothing": ("foot", {"unnamed": "/ gives commands"}, '@wrap("foot")\ndef _(foot): return text("a foot")\n'),
   "no command": ("commands", {"empty": "/ lists 0", "tried": "/cd"}, '@complete("/")\ndef _(so): return []\n'),
   "commands with no words": ("commands", {"bare": "/zebra name"}, '@command\ndef zebra(name):\n  """Paint the zebra."""\n'),
+  "a command that is silent": ("commands", {"silent": "/zebra"}, '@command\ndef zebra(stripe):\n  """Paint the zebra."""\n@wrap("list")\ndef _(rows): return None if "zebra" in str(rows) and "help" not in str(rows) else rows\n'),
   "a box that breaks": ("python", {"failed": "failed"}, flows.PLANTS["failed"].replace("amber", "x")),
   "a box with no colors": ("python", {"colors": "has 1 color"}, '@wrap("input")\ndef _(box):\n  def pale(one):\n    if isinstance(one, list): return [pale(o) for o in one]\n    return {k: v for k, v in one.items() if k != "code"} if isinstance(one, dict) else one\n  return pale(box)\n'),
   "a press that does nothing": ("presses", {"dead": "changes nothing", "shows": "'flat' takes a press and does not light"}, flows.PLANTS["dead"] + '@wrap("top")\ndef flat(top): return column(top, text(("   a flat thing   ", "over", "nothing flat")))\n'),
