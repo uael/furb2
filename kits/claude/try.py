@@ -235,7 +235,6 @@ CASES = {
   'an image': ({}, REPLY, None, ("text[at:line.end()]", "text[at:line.start()]")),
   'an image of another kind': ({}, REPLY, None, ("'/9j/': 'jpeg'", "'/9j/': 'png'")),
   'many images': ({}, REPLY, None, ("total > 20 << 20", "total > 40 << 20")),
-  'the same beginning': ({}, REPLY, None, ("else rows[-2]['message']['content'][-1:] if said[2:] else []", "else []")),
   'same bytes': ({}, REPLY, None, ("'#%s\\n%s' % (name,", "'#%s\\n%s %s' % (name, time.time(),")),
 }
 
@@ -770,11 +769,6 @@ def wrong(folder, program, case):
     ask(folder, program, case, GROWN).communicate(timeout=8)
     after = [json.loads(line)['message'] for line in read(folder, 'past.jsonl').splitlines()]
     return (unmarked(after[:len(before)]) != unmarked(before) or len(after) != 4) and 'the past changed'
-  if case == 'the same beginning':  # agents that begin alike share all before the last message, so the message of the user before it is marked, and no older one
-    ask(folder, program, case, GROWN).communicate(timeout=8)
-    rows = [json.loads(line)['message'] for line in read(folder, 'past.jsonl').splitlines()] + [json.loads(read(folder, 'last.jsonl'))['message']]
-    marked = [at for at, row in enumerate(rows) if 'cache_control' in json.dumps(row)]
-    return marked != [2, 4] and 'the messages %s of %d are marked' % (marked, len(rows))
 
 
 FEET = [  # the share used of each window of a and of b, whether the week of a was reset since, what stands there already, and what the foot then says

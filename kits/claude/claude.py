@@ -128,11 +128,10 @@ def hand_over(model, system, said, session, context=None, thought=lambda at: {})
     row.update(uuid=str(uuid.UUID(int=at + 1)), parentUuid=str(uuid.UUID(int=at)) if at else None, sessionId=session, isSidechain=False,
       userType='external', cwd='/', timestamp='2026-01-01T00:00:00.000Z')
   # A version of Claude Code may add a line of its own after the last message, so the message carries its own mark for the cache.
-  # What several agents share has one too, so the first of them writes it and the others read it. In the first ask of a copy that ends where it became one.
-  # Else it is the message of the user before the last: all fresh agents begin alike up to there, and in each later ask it was the last one of the ask before, so it costs nothing.
+  # In the first ask of a copy what it shares has one too: then the first of several copies writes it, and the others read it.
   last = turned(said[-1][1], seen)
   copied = max([at for at, one in enumerate(last) if one.get('text', '').startswith('#created\n')] or [-1])
-  shared = ((rows and rows[-1].get('message', {}).get('content') or []) + last[:copied])[-1:] if copied >= 0 else rows[-2]['message']['content'][-1:] if said[2:] else []
+  shared = ((rows and rows[-1].get('message', {}).get('content') or []) + last[:copied])[-1:] if copied >= 0 else []
   for one in shared + last[-1:]:
     one['cache_control'] = {'type': 'ephemeral', 'ttl': '5m'}
   save('system.md', system or ' ')
