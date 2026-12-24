@@ -549,9 +549,10 @@ def requests():
   """Each open request as its agent, its name and the names that it waits on, as the session says them."""
   return [(agent, id, on) for agent, those in waits.items() for id, on in those.items()]
 
+relays, relayed = {}, set()  # when an agent gave a command to another one, as /pause does to each that it holds, and the commands that came so: the room shows the one that somebody gave
 def shows(i):
   """Whether the view of now has a thing: that of an agent has what it did, said and was told, and that of main also what people and the other agents say to people."""
-  return (i.agent == view.agent or view.agent == "main" and (i.sort == "ask" or i.sort == "talk" and (i.to not in agents or i.who[:1] == "@"))) and not set_aside(i)
+  return (i.agent == view.agent or view.agent == "main" and (i.sort == "ask" or i.sort == "talk" and (i.to not in agents or i.who[:1] == "@") and not getattr(i, "relayed", False))) and not set_aside(i)
 
 backs, cleared = {}, {}  # where each agent went back to, by the row of that, and those of these that a person did by /clear, with their time and whether it began anew
 def left_by(agent):
@@ -715,6 +716,7 @@ def entry(agent, row, cause, at, said, undone=None, line=None, **_):
   if undone: return put("note", at, key, agent, text=f"a step of {agent} was undone: {short(undone.strip().split(chr(10))[-1])}", style="bad")
   if cause:
     a = begins(agent, f"{kind}{row}", kind, w[0], w[1:], at)
+    if kind == "talk" and isinstance(w[2], dict) and "command" in w[2]: relays[w[1], w[2]["command"]] = at
     if kind in DONE: a.end = at
     if kind == "kit": do("kit", w[1])  # the parts that it has for a window come too
     match kind, w[1:]:
@@ -723,7 +725,7 @@ def entry(agent, row, cause, at, said, undone=None, line=None, **_):
         put("note", at, key, text=f"{agent} gave {line}" + (f" to {to}" if to else "") + ("" if mine else ", which no window has"), style="dim" if mine else "bad")
         if mine and to in ("", "@" + me.who) and me.now - at < 5: order(line)
       case "say", [to, about, text, *_]:
-        put("talk", at, key, agent, who=agent, text=text, to=to if (agent, about) not in orders else "", about=orders.get((agent, about), about), answers=(agent, about) in orders)
+        put("talk", at, key, agent, who=agent, text=text, to=to if (agent, about) not in orders else "", about=orders.get((agent, about), about), answers=(agent, about) in orders, relayed=(agent, about) in relayed)
         if (agent, about) in orders: emit("told", orders[agent, about], text)
         by = (line or "").partition(":")[0] or own.get("last", "")
         if by[:5] == "reply" and not programs.get((agent, by)): moved(agent, by, at)
@@ -755,7 +757,8 @@ def entry(agent, row, cause, at, said, undone=None, line=None, **_):
       if mine: landed(text, at)
     case "command", [who, *_, text]:
       orders[agent, f"command{row}"] = text
-      put("talk", at, key, agent, who=who, text=text, to="" if who[:1] == "@" else agent, about="", mine=who == "@" + me.who, plain=True)
+      if by := 0 <= at - relays.get((agent, text), float("-inf")) < 60: relayed.add((agent, f"command{row}"))
+      put("talk", at, key, agent, who=who, text=text, to="" if who[:1] == "@" else agent, about="", mine=who == "@" + me.who, plain=True, relayed=by)
       if who == "@" + me.who: landed(text, at)
     case "ask", [id, answer_type, text, _, who]:
       asked[agent, id] = State(answer_type=answer_type, text=text, at=at, who=who)

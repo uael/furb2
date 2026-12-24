@@ -21,7 +21,7 @@ def answers_for(w):
   of, usual_ = w.get("of"), w.get("default")
   if isinstance(of, str): return sorts("complete").get(of)
   few = of or (["no", "yes"] if usual_ is True else ["yes", "no"]) * (w.get("type") == "yes or no" or isinstance(usual_, bool))
-  return (lambda _: [[str(v), "the usual one" if v == ({True: "yes", False: "no"}.get(usual_, usual_)) else ""] for v in few]) if few else None
+  return (lambda _: [[str(v), "default" if v == ({True: "yes", False: "no"}.get(usual_, usual_)) else ""] for v in few]) if few else None
 
 def agents_by_work():
   """Each agent that lives with how it stands: those at work first, then those that wait, then those at rest."""
@@ -30,7 +30,7 @@ def agents_by_work():
   rows = []
   for name in living():
     how, a = states(name), does.get(name)
-    if how: rows.append((3, name, how[0][0]["state"]))
+    if how: rows.append((3, name, "paused") if any(one["state"] == "paused" for one, *_ in how) else (4, name, "cannot go on"))
     elif a: rows.append((0, name, "works: " + short("".join(p if isinstance(p, str) else p[0] for p in label(a)), 60)))
     elif waits.get(name): rows.append((1, name, "waits for an answer"))
     else: rows.append((2, name, "rests"))
@@ -39,7 +39,10 @@ def agents_by_work():
 @complete("agent")
 def _(_): return [[name, how] for _, name, how in agents_by_work()]
 @complete("agent that goes on")
-def _(_): return [[name, how] for n, name, how in agents_by_work() if n < 3]
+def _(so):
+  """Those at work and those that wait. One at rest comes only for its letters, or when nobody works."""
+  rows = [r for r in agents_by_work() if r[0] < 3]
+  return [[name, how] for n, name, how in rows if n < 2 or so or rows[0][0] == 2]
 @complete("paused agent")
 def _(_): return [[name, how] for n, name, how in agents_by_work() if n == 3]
 @complete("what runs")
