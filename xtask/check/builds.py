@@ -249,6 +249,19 @@ def twice(s, wrong):
   if (before := s.note()["before"]["good"]) not in (first, second): wrong.append(f"the way back leads to {before}")
   if s.refused(): wrong.append(f"a good build was refused: {s.refused()}")
 
+def late(s, wrong):
+  """A landing came every 40 seconds, so the furb before had the fault of the newest one too, and no session could leave it. The way back leads to one from an hour ago or more, and a session that is opened once a day has one as well."""
+  def takes(spoil=None): s.runs(s.put(spoil)); s.answers(f"on {s.n}")
+  def next_day(): s.end(); note = s.note(); note["moved"] = note.get("moved", 0) - 86400; (s.place / "build.json").write_text(json.dumps(note)); s.start(); s.answers(f"a day after {s.n}")
+  def bad(app): newer(app); rare(app)
+  def way(n):
+    if (root := (s.note()["before"] or {"root": "nowhere"})["root"]) != s.folder_of(n): wrong.append(f"on the furb {s.n} the way back leads to {root}, and not to that of {n}")
+  s.start(); s.answers("first"); s.until("build at work", 60, lambda: s.note().get("good"))
+  for word in "PLANTED", "PLANTED again":
+    takes(bad); takes(bad); s.says(word, word)
+    s.until("furb with no such fault", 30, lambda: s.note()["root"] == s.folder_of(1)); s.answers(f"after {word}")
+  takes(); way(1); next_day(); takes(); way(1); next_day(); takes(); way(6); takes(); way(6)
+
 def gone(s, wrong):
   """The folder of a build goes while the session names it: the one before, the one that serves, and one that a session at rest ran on last."""
   s.start(); s.answers("first"); s.until("build at work", 60, lambda: s.note().get("good"))
@@ -347,7 +360,7 @@ def run(case, *plant):
   return [f"{case.__name__}: {w}" for w in wrong]
 
 if __name__ == "__main__":
-  cases = {f.__name__: f for f in (history, moves, soon, worse, whole, both, twice, gone, within, crash, hand, reaped)}
+  cases = {f.__name__: f for f in (history, moves, soon, worse, whole, both, twice, late, gone, within, crash, hand, reaped)}
   if unknown := set(sys.argv[1:]) - cases.keys(): sys.exit(f"no case {sorted(unknown)}: the cases are {[*cases]}")
   picked = [cases[name] for name in sys.argv[1:] or cases]
   plays = [(case,) for case in picked] + [(history, plant) for plant in CUTS if history in picked]

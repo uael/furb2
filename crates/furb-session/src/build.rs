@@ -13,6 +13,9 @@ const NOTE: &str = "build.json";
 /// The one path by which a session has the texts of its furb. The name of an agent holds no dot, so none has this one.
 const TEXTS: &str = ".build";
 const ENGINE: &str = "crates/furb-agent/text/engine.py";
+/// How far apart, in seconds, the furbs are that a session keeps to go back to. In three sessions at work each event of an agent came again within 36
+/// minutes in 95 of 100 times, so by then a fault has shown itself.
+const PROVED: f64 = 3600.0;
 /// A program that is younger can be a part of one.
 const WHOLE: Duration = Duration::from_secs(1);
 
@@ -73,8 +76,10 @@ struct Note {
   /// Whether the session was open in it, and how often it began before that.
   opened: bool,
   starts: u32,
-  /// The one before, in which the session was open.
+  /// The one to go back to, in which the session was open, the one that is next in its place, and when that last changed.
   before: Option<Furb>,
+  later: Option<Furb>,
+  moved: f64,
   left: Option<Left>,
   /// What failed in the furb that it left. What fails in the one before as well is the fault of no furb.
   events: Vec<String>,
@@ -100,12 +105,18 @@ impl Note {
     self.left.as_ref().filter(|left| !left.why.is_empty())
   }
 
-  /// Name another furb as the one of now. Of several that come fast, the one before stays the last in which the session was open.
+  /// Name another furb as the one of now. However fast they come, the way back leads to one that was open some time before, since a fault can stand in
+  /// each of the last ones.
   fn takes(&mut self, new: Furb, since: f64) {
     let was = mem::take(self);
     let events = if was.left.is_some_and(|left| left.furb == new) { was.events } else { Vec::new() };
-    let before = if was.opened && was.now.stands() { Some(was.now) } else { was.before };
-    *self = Self { now: new, before, events, link: was.link, since, ..Self::default() };
+    let known = Some(was.now).filter(|one| was.opened && one.stands());
+    let [mut before, mut later] = [was.before, was.later].map(|one| one.filter(Furb::stands));
+    let mut moved = was.moved;
+    if known.is_some() && (before.is_none() || (since - moved).abs() > PROVED) {
+      (before, later, moved) = (later.or_else(|| known.clone()), known, since);
+    }
+    *self = Self { now: new, before, later, moved, events, link: was.link, since, ..Self::default() };
   }
 }
 

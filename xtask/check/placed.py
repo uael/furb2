@@ -237,10 +237,10 @@ def read(part):
 
 @read
 def turns(box, main, work, landing):
-  """What is wrong after seven landings, while a furb of the first one runs, a session rests with the second and another one reads the texts of the third, with a program of its own."""
+  """What is wrong after eight landings, while a furb of the first one runs, a session rests with the second and goes back to the fourth, and another one reads the texts of the third, with a program of its own."""
   runs = None
   try:
-    for n in range(7):
+    for n in range(8):  # the fifth build is the one that nobody needs
       code, said = landing(n, f"# landing {n}\n")
       if code: return f"landing {n}: {said}"
       for one in (main / "target/builds").iterdir():  # each is from long ago, since one that a landing can still try stays
@@ -250,13 +250,15 @@ def turns(box, main, work, landing):
         (first / "furb").unlink(); subprocess.run(["cp", os.path.realpath(sys.executable), first / "furb"], check=True); os.link(first / "furb", box / "own")
         runs = subprocess.Popen(["furb", "-c", "import time; time.sleep(300)"], executable=box / "own", env={**os.environ, "PYTHONHOME": sys.base_prefix}, start_new_session=True)
       if n == 1: rests = (main / "target/ready").resolve(); note = box / "home/sessions/a/build.json"; note.parent.mkdir(parents=True); note.write_text(json.dumps({"root": str(rests)}))
+      if n == 3: back = (main / "target/ready").resolve(); note.write_text(json.dumps({"root": str(rests), "before": {"root": str(back)}}))
       if n == 2: reads = (main / "target/ready").resolve(); link = box / "home/sessions/b/.build"; link.parent.mkdir(parents=True); link.symlink_to(reads)
     names = {one.name for one in (main / "target/builds").iterdir()}
     if (box / "bin/rm.seen").exists(): return "a build is deleted file by file where a session looks"
     if not (first / "crates/furb-agent/text/engine.py").exists(): return "the build of a furb that runs is gone"
     if not rests.exists(): return "the build with which a session begins again is gone"
+    if not back.exists(): return "the build to which a session goes back is gone"
     if not reads.exists(): return "the build whose texts a session reads is gone"
-    if "before" in names or len(names) != 6: return f"after seven landings these builds stand: {names}"
+    if "before" in names or len(names) != 7: return f"after eight landings these builds stand: {names}"
   finally:
     if runs: os.killpg(runs.pid, 9); runs.wait()
 
@@ -329,6 +331,7 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
   ("the program is there before its texts", '    must("cp", "-cp", last', '    ready = builds.with_name("ready")\n    must("cp", "-cp", built, new / "furb")\n    if ready.is_symlink(): ready.unlink(); ready.symlink_to("builds/new")\n    must("cp", "-cp", last', "a reader met", turns),
   ("the build of a furb that runs is taken away", 'if file(old / "furb") not in runs:', "if True:", "that runs is gone", turns),
   ("the build of a session that rests is taken away", "[old for old in olds if str(old) not in needed]", "olds", "begins again is gone", turns),
+  ("the build to which a session goes back is taken away", "*(note.read_text() for home", "*(json.loads(note.read_text())[\"root\"] for home", "goes back is gone", turns),
   ("the texts that a session reads are taken away", 'home.glob("sessions/*/.build")', "()", "a session reads is gone", turns),
   ("a build goes file by file", "old.rename(gone)", "gone = old", "file by file where", turns),
   ("a build that does not live is taken from a session", "clear([at])", 'at.rename(at.with_name(".gone")); must("rm", "-rf", at.with_name(".gone"))', "the build of a session is gone", refuses),
