@@ -13,7 +13,7 @@ def emojis():
 
 @complete(":")
 def emoji(so):
-  """Those whose name begins with these letters, then those with a word that does. One letter alone offers nothing, since `:D` and a list are no name."""
+  """Those whose name begins with these letters, then those with such a word. One letter offers nothing: `:D` and a list are no name."""
   low, all_ = so.lower(), emojis()
   if len(low) < 2 or not re.search(r"\w", low): return []
   short_ = [[all_[name], word_] for word_, name in SHORT.items() if word_.startswith(low) and name in all_]

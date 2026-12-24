@@ -72,7 +72,7 @@ def every_of(so): return models(so)
 every_of.sorts = True
 @complete("folder")
 def folders_of(so):
-  """The folders that the session finds, best first, counted from the one of the agent, outside of it too. With no letters the ways out stand behind them."""
+  """Folders that the session finds, best first, counted from that of the agent, also outside. With no letters the ways out come last."""
   def fits(name): rest = iter(name.lower()); return all(sign in rest for sign in so.lower())  # what came before stands there until then
   got = [p for p in look(paths=so, to=view.agent, folders=True) if fits(p) and p != so]
   if not so: got += [p for p in ("../", "~/") if p not in got]

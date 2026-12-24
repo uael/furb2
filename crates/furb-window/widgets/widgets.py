@@ -352,7 +352,7 @@ def in_group(i):
   sought = (now.hit or [""])[0] if now.seek else ""  # what he seeks opens its group
   shows_ = lambda lead: folds.get("gather " + lead) or bool(sought) and under.get(sought, sought) == lead
   if i.key in under: return show(i.sort, i) if shows_(under[i.key]) else None
-  if i.key not in first: return show(i.sort, i)
+  if i.key not in first or not first[i.key][0] and len(first[i.key][1]) == 1 and not first[i.key][4]: return show(i.sort, i)
   acts, words, end, _, failed = first[i.key]
   open_ = shows_(i.key)
   files, rest = [b for b in acts if b.kind in ("write", "edit")], [b for b in acts if b.kind not in ("write", "edit")]
@@ -360,9 +360,10 @@ def in_group(i):
   more = summed(rest, (), False) if rest else []
   if told and more: more = [(", ", "dim"), (more[0][0][:1].lower() + more[0][0][1:], *more[0][1:]), *more[1:]]
   names_ = [*dict.fromkeys(m.to if m.who == view.agent else m.who for m in words)]
-  if words: more += [(", " if told or more else "", "dim"), (f"{many(len(words), 'message')} with ", ""), (", ".join(names_[:3]) + (f" and {many(len(names_) - 3, 'other')}" if len(names_) > 3 else ""), "")]
+  if len(words) > 1: more += [(", " if told or more else "", "dim"), (f"{many(len(words), 'message')} with ", ""), (", ".join(names_[:3]) + (f" and {many(len(names_) - 3, 'other')}" if len(names_) > 3 else ""), "")]
   at_ = len(failed) == 1 and culprit(acts, fell(failed[0]))  # one that failed is named
   if failed: more += [(f", {tool(str(at_.words[0])) if at_ and at_.kind == 'bash' else len(failed)} failed", "")]
+  if len(words) == 1: more += [(", " * bool(told or more) + f"{words[0].who} to {words[0].to}  {gist(words[0].text)}", "dim")]
   last = last_wrote() if files and not open_ else None
   ways = show("undoes", view.agent, [*dict.fromkeys(b.by for b in files if b.agent == view.agent and not b.error)]) if last and under.get(last, last) == i.key else None
   head = text(*[(s, "dim" if look_ in ("", "bold") else look_) for s, look_, *_ in told + more], lead=("▸ " if not open_ else "  ", "faint"), right=[*[("  ", ""), *(ways or [])] * bool(ways), (f"  {seconds(end - min(b.at for b in acts)) if acts else clock(end)}", "faint"), (" ▾" * bool(open_), "faint")], cut=True, on=f"gather {i.key}")
@@ -850,7 +851,7 @@ def unsaid(a, those):
   shown = "\n".join(plain(str(b.value[1] if b.kind == "bash" else b.value)[:MUCH * 8]) + " " + " ".join(str(w)[:MUCH] for w in b.words) for b in those if b.value) if said else ""
   whole, part, words_ = {r.strip() for r in shown.split("\n")}, shown[:MUCH * 4], {*shown.split()}
   rows = [r for r in said.split("\n") if r.strip() and r.strip() not in whole]
-  # Only the last ones show, so only these are sought within the lines of the calls, and first by their words: a long text in a long text takes 100 ms here.
+  # Only the last ones show, so these are sought in the lines of the calls, first by their words: a long text in a long one takes 100 ms.
   last = [r for r in rows[-99:] if not words_.issuperset(r.split()[1:-1]) or r.strip() not in part]
   if last:
     said_, known = re.findall(r"\w+", " ".join(last)), {*re.findall(r"\w+", " ".join(words_))}
@@ -934,8 +935,12 @@ def trimmed(those, room):
     at += len(one[0])
   return those
 
+def helper(b): return str(b.value if "begin" in b.words[1] and isinstance(b.value, str) else b.words[0] or "the agents")
+
 def summed(those, bad, alone):
   """What a program did in words: how many of each call, and each file that it changed."""
+  asked_ = {str(b.words[0]) for b in those if b.kind == "ask"}  # who was asked is named once, and not as begun and ended too
+  those = [b for b in those if b.kind != "talk" or b.end is None or b.error or helper(b) not in asked_]
   made, kinds, said_ = [], [], 0
   for b in those:
     if b.kind not in kinds: kinds.append(b.kind)
@@ -964,7 +969,7 @@ def summed(those, bad, alone):
     elif len(of) == 1 and k == "read": made += [("read ", ""), file_as(of[0].words[0])]
     elif k == "talk":
       did = {}
-      for b in of: did.setdefault(next((said for word, said in (("begin", "started"), ("end", "ended"), ("look", "looked at")) if word in b.words[1]), "talked to"), []).append(str(b.value if "begin" in b.words[1] and isinstance(b.value, str) else b.words[0] or "the agents"))
+      for b in of: did.setdefault(next((said for word, said in (("begin", "started"), ("end", "ended"), ("look", "looked at")) if word in b.words[1]), "talked to"), []).append(helper(b))
       for j, (said, names_) in enumerate(did.items()): made += [((", " if j else "") + said + " ", ""), (", ".join(dict.fromkeys(names_)), "bold")]
     elif len(of) == 1 and alone and k == "ask" and str(of[0].words[0]) in ("people", "@people"): made += [("asked ", ""), (short(str(of[0].words[2]).strip().split("\n")[0], 48), "dim"), *([("  " + (stopped_by(of[0]) if of[0].error == "stopped" else plain(str(of[0].error or told_value(of[0].value)))), ""), *heard(of[0])] if of[0].end is not None else came_of(of[0]))]
     elif k == "ask" and all(str(b.words[0]) in ("people", "@people") for b in of): made.append(("waiting for you" if any(b.end is None for b in of) else "asked a question" if len(of) == 1 else f"asked {len(of)} questions", ""))
@@ -976,7 +981,8 @@ def summed(those, bad, alone):
       word = at is not None and next((w for w in NOW if made[at][0].startswith(w)), "")
       queued_ = k == "bash" and all(show("queued", b) for b in of if b.end is None)  # a kit knows that a command has not begun
       if word: made[at] = ("waiting for a place," if queued_ else NOW[word]) + made[at][0][len(word):], *made[at][1:]
-      if word and runs < len(of): made.append((f", {len(of) - runs} done", "dim"))
+      lost = sum(bool(b.error) and b.error != "stopped" for b in of if b.end is not None)
+      if word: made += [(f", {n} {how}", "dim") for n, how in ((len(of) - runs - lost, "done"), (lost, "failed")) if n]
       if word or k == "ask": said_ += runs
   if not made and bad: return [(f"Stopped at line {bad[0]}" if bad[0] else "Failed", "bad")]
   if not made: made = [("computed", "")]
@@ -1495,7 +1501,7 @@ def places_of(so, name):
   return places
 
 def named_row(i, name, about, kind, so):
-  """A row of the list behind `@`: the sign of its kind, then its name, of which the last part is the bright one and the letters that he typed are marked."""
+  """A row of the list behind `@`: the sign of its kind, then its name, with its last part bright and the letters that he typed marked."""
   shown = clip_front(name, me.width - 10 - len(about))
   end, lit, found_ = shown[:-1].rfind("/") + 1, i == now.pick, {n - len(name) + len(shown) for n in places_of(so, name)} - {0 if shown != name else -1}
   inks = ["bold accent" if n in found_ else "dim" if n < end else ("" if kind == "file" else SORT_SIGNS[kind][1]) + " bold" * lit for n in range(len(shown))]
@@ -1892,7 +1898,7 @@ def find(step):
   else: now.none = f"nothing {'older' if step > 0 else 'newer'}" if now.hit else "it is not paused"
 
 def meets(key, n, step, was=None):
-  """Bring a place that holds what is sought into sight: the so many-th from the end of an item. A program opens for it, and folds again once he goes on."""
+  """Bring what is sought into sight: the so many-th from the end of an item. A program opens for it, and folds again after."""
   if now.hit and now.hit[0] != key: folds[now.hit[0]] = now.fold
   if not now.hit or now.hit[0] != key: now.fold = was
   now.hit, now.hold, now.to, now.past, me.dirty = (key, n), key, step, "", True
