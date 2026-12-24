@@ -311,9 +311,7 @@ held = [
   { law = "Before he says yes to a cloned folder he reads each address that can get a key of his, whole.", case = "xtask/check/breaks.py keynames", at = "crates/furb-config", line = 'sends(value, None, &mut to);', instead = '' },
   { law = "The server, the code of a skill and the goal that come with a cloned folder start only once the person said yes to them, and he says it once for all.", case = "xtask/check/breaks.py brought", at = "kits/wishes", line = '    if why := (await _waits([(id, command, r.get("cwd", "."))])).get(id):', instead = '    if why := "":' },
   { law = "What a person keeps from agents no look, pattern, link or command gives them, and none of them takes that back.", case = "xtask/check/breaks.py kept", at = "kits/guard", line = '  if do == "run" and not settings["writes"] and not reads and not keeps: return', instead = '  if do == "run" and not settings["writes"] and not reads: return' },
-]
-gap = [
-  { law = "What an agent says through `furb say` stands in its own name.", see = "bash('furb say hello')", where = "crates/furb" },
+  { law = "What an agent says to another session by `furb say` or `furb ask` stands in its own name there, with the rights of an agent.", case = "xtask/check/breaks.py askedby", at = "crates/furb-session", line = 'let who = by.as_deref().unwrap_or(who);', instead = 'let who = by.as_deref().map_or(who, |_| who);' },
 ]
 
 [[mistake]]
@@ -360,6 +358,7 @@ once = "An ear that acts before an older ear heard the same entry. A stop that a
 held = [
   { law = "Random orders of all events keep every law.", case = "xtask/check/orders.py" },
   { law = "A stop that comes before its job has a folder holds.", case = "xtask/check/breaks.py stop", at = "crates/furb-session", line = 'Done::Laid { call, got: Ok(()), work } if !self.log.stopped(&call)?', instead = 'Done::Laid { call, got: Ok(()), work } if !self.log.stopped(&call)? || true' },
+  { law = "The end of a question reaches a client behind each row that led to it, also one that is far behind.", case = "xtask/check/breaks.py lastword", at = "crates/furb-session", line = 'is_none_or(|place| *place >= row)', instead = 'is_none_or(|place| *place >= row || true)' },
   { law = "Writes of one file take turns, also under two names.", case = "xtask/check/breaks.py history" },
   { law = "A message to an ask that closes wakes the room.", case = "xtask/check/orders.py a message to an ask that closes wakes nobody" },
   { law = "Agents that commit in one folder at once wait for each other.", case = "kits/git/check.py a commit fails while another git holds the index" },

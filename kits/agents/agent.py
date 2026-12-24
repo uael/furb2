@@ -140,7 +140,7 @@ async def _below(how=None):
 
 def _waits_for(p, how):
   """Another agent that waits for this one reads that it is paused, but for the one that passed the pause on."""
-  if p.asker and p.asker[0] != "@" and p.asker not in (me.name, how["who"]): send("say", p.asker, "", f"{me.name} is paused by {how['who'].lstrip('@')}{': ' * bool(how['why'])}{how['why']}. What you asked of it waits until it goes on.")
+  if p.asker and "@" not in p.asker and p.asker not in (me.name, how["who"]): send("say", p.asker, "", f"{me.name} is paused by {how['who'].lstrip('@')}{': ' * bool(how['why'])}{how['why']}. What you asked of it waits until it goes on.")
 
 @on("ask")
 def _asked_paused(id, *_):

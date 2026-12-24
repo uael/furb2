@@ -442,6 +442,10 @@ impl Host {
     match want {
       Want::Do(task) => self.jobs.push(Job::Of(Rc::clone(agent), task)),
       Want::Tell(client, line) => self.put(client, &line)?,
+      Want::Ends(client, line) => match self.clients.get_mut(&client) {
+        Some(one) => one.ends.push((Rc::clone(agent), self.agents.get(&**agent).map_or(0, |session| session.synced), line)),
+        None => self.put(client, &line)?,
+      },
       Want::Say { who, line, .. } => match self.begins_on(agent, &who, &line) {
         Some(model) => self.jobs.push(Job::Begin { who, line, places: Arc::clone(&self.home.places), config: Arc::clone(&self.home.config), model }),
         None => self.speaks(CALL, &who, &line.to_string())?,
@@ -564,10 +568,11 @@ impl Host {
   /// Do what `who` asks as this client.
   fn asks(&mut self, client: u64, who: &str, asked: Result<Asked, Refused>) -> Result<()> {
     let none = |to: &str| format!("no agent is named {to}");
-    let Asked { key, mut to, what } = match asked {
+    let Asked { key, mut to, by, what } = match asked {
       Ok(asked) => asked,
       Err(Refused { key, why }) => return self.put(client, &refused(&key, &why)),
     };
+    let who = by.as_deref().unwrap_or(who);
     to = if matches!(what, What::Begin(_)) { to } else { find(&self.agents, &to).map(|session| session.id.to_string()).map_or(to, Cow::Owned) };
     let (said, command, settles) = match what {
       What::Nothing if client != CALL => return Ok(()),
@@ -584,10 +589,7 @@ impl Host {
       }
       What::Paths { word, folders, outside } => return self.finds((client, key.into_owned()), &to, (word, folders, outside)),
       What::Show(kit, said) => return self.show((client, key.into_owned()), kit, said),
-      What::Agents => {
-        let all = self.agents.values().map(Session::about).collect::<Result<Vec<_>>>()?;
-        return self.put(client, &json!({"seen": key, "agents": all}).to_string());
-      }
+      What::Agents => return self.put(client, &json!({"seen": key, "agents": self.agents.values().map(Session::about).collect::<Result<Vec<_>>>()?}).to_string()),
       What::Context(part) => {
         let line = self.agents.get(&*to).map_or_else(|| Ok(refused(&key, &none(&to))), |session| context(session, &key, part.as_deref()))?;
         return self.put(client, &line);
@@ -611,7 +613,7 @@ impl Host {
         Err(why) => return self.put(client, &refused(&key, &why)),
       },
     };
-    if let Some(line) = command.as_deref() && let Some(told) = self.itself((who, client != CALL), &key, line)? {
+    if let Some(line) = command.as_deref() && let Some(told) = self.itself((who, client != CALL && by.is_none()), &key, line)? {
       return self.put(client, &told);
     }
     // A word of an agent waits in the queue of the other one instead.
@@ -1045,6 +1047,7 @@ impl Host {
         }
         bytes = mem::take(&mut client.said);
       }
+      ends(client, &self.agents, &mut bytes);
       let last = client.caller.stage == Stage::Ends;
       if bytes.is_empty() && !last {
         client.said = bytes;
@@ -1066,6 +1069,16 @@ fn find<'a>(agents: &'a BTreeMap<String, Session>, name: &str) -> Option<&'a Ses
 /// What a label can give as the name of an agent.
 fn plain(label: &str) -> String {
   label.chars().take(LABEL).map(|c| if c.is_alphanumeric() { c } else { '-' }).collect()
+}
+
+/// Give the last line of each question whose rows the client has. One who reads no rows gets it at once, and so does who asked an agent that is gone.
+fn ends(client: &mut Client, agents: &BTreeMap<String, Session>, to: &mut Vec<u8>) {
+  let from = client.caller.from.as_ref();
+  let has = |agent: &str, row| from.zip(agents.get(agent)).and_then(|(from, session)| from.get(&*session.name)).is_none_or(|place| *place >= row);
+  for (.., line) in client.ends.extract_if(.., |(agent, row, _)| has(agent, *row)) {
+    to.extend_from_slice(line.as_bytes());
+    to.push(b'\n');
+  }
 }
 
 /// Tell a client that reads along each name that he does not know yet, before a line has it. Two can change at once, as when one takes the name

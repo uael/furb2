@@ -19,6 +19,8 @@ pub(crate) struct Client {
   pub(crate) stream: Rc<UnixStream>,
   pub(crate) sending: bool,
   pub(crate) said: Vec<u8>,
+  /// The last line of each question that it asked, with the agent that answers and the row of its log that must go out before it.
+  pub(crate) ends: Vec<(Rc<str>, i64, String)>,
   pub(crate) caller: Caller,
   pub(crate) halted: Vec<(String, String)>,
   /// How much it was told of each agent that no row holds: each `News` of that agent with a higher number is new to it.
@@ -90,7 +92,7 @@ pub(crate) async fn receive(mut stream: &UnixStream, rest: Vec<u8>, most: Option
 
 impl Client {
   pub(crate) fn new(stream: Rc<UnixStream>, caller: Caller) -> Self {
-    Self { stream, sending: false, said: Vec::new(), caller, halted: Vec::new(), heard: BTreeMap::new(), config: 0, flows: BTreeMap::new(), people: 0, looks: 0, searches: Searches::default(), held: None }
+    Self { stream, sending: false, said: Vec::new(), ends: Vec::new(), caller, halted: Vec::new(), heard: BTreeMap::new(), config: 0, flows: BTreeMap::new(), people: 0, looks: 0, searches: Searches::default(), held: None }
   }
 
   /// How long it may say nothing. The machine of a window that is silent for longer is gone, and so is who does not read that it ends.

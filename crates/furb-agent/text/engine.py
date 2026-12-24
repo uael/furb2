@@ -922,7 +922,7 @@ def _stuck(p, idle):
   if nothing == 1: to_inbox("idle", f"That reply did nothing, and each reply is paid. Call, answer {p.id}, or answer(Refused(why)).")
   if nothing > 1 or idle > 6 or p.why and (idle > 3 or p.why.startswith("refused")):
     task = _task(p)
-    asker = "@people" if not task or task.asker[:1] in "@" or task.asker == me.name else task.asker
+    asker = "@people" if not task or not task.asker or "@" in task.asker or task.asker == me.name else task.asker
     task = task or p
     ask('typing.Literal["go on"] | str', f"{task.id if task.id != 'room' else 'I'} cannot go on: {p.why.strip() or ('two replies did nothing' if nothing > 1 else 'six replies brought nothing new')}. What now?", asker)
     p.idle, p.why = 0, ""

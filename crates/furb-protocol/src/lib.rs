@@ -75,12 +75,14 @@
 //! nothing behind it or in the middle, and the words of an agent, which names its reader itself. A line that comes again goes to the agent that holds its key,
 //! whoever began or ended since. One that was deleted took his log along, so a line of his that comes again counts as new.
 //!
+//! `"by": "main@7f49a9f82298"` beside `say`, `ask` or `command` says that this agent of that session speaks. The entry names it, it has the rights of an
+//! agent, and what is said to it stands in this log alone. Only who may command says so.
 //! The key is made by the client, so a line that he sends twice counts once, also after a restart. The same key with other words is refused. `{"kept": k,
 //! "agent": a, "row": r}` says that the log of the agent holds it as row r, with `"for"` when people are its readers, and `{"refused": k, "why": text}` that it
 //! changed nothing, such as an answer that is no value of the type. A field that nobody knows is passed over, but a line that asks for nothing is refused with
 //! the names of its fields. One with no field, `{}`, says that its client is there. A client that reads no answers is asked nothing more until it reads, so
-//! what waits for it has a bound. Each question ends with one line more, also for who says it again: `{"answered": k, "value": v}`, or `{"ended": k, "why":
-//! text}` when no answer comes. The log of the agent names it `ask<r>` and says who asked.
+//! what waits for it has a bound. Each question ends with one line more, behind the entries before it, also for who says it again: `{"answered": k, "value":
+//! v}`, or `{"ended": k, "why": text}` when no answer comes. The log of the agent names it `ask<r>` and says who asked.
 //!
 //! # Agents
 //!
@@ -139,6 +141,9 @@ mod socket;
 
 /// The agent that a person speaks to when he names nobody.
 pub const MAIN: &str = "main";
+
+/// The variable in which each command of an agent finds who runs it, as `main@7f49a9f82298`: the agent, and the folder of its session.
+pub const BY: &str = "FURB_BY";
 
 /// Room for the bytes of a client that is larger than this is given back once what filled it is gone.
 pub const KEPT: usize = 256 << 10;
@@ -212,6 +217,8 @@ pub struct Asked<'a> {
   pub key: Cow<'a, str>,
   /// The agent that it is for, or what a new one should be called.
   pub to: Cow<'a, str>,
+  /// The agent of a session that says it through this client, or nothing when the client speaks for himself.
+  pub by: Option<Cow<'a, str>>,
   /// What it asks of the session.
   pub what: What<'a>,
 }

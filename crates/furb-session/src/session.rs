@@ -5,7 +5,7 @@ use furb_agent::{Interpreter, Said, Sandbox, Stopped};
 use furb_config::{Known, Run, TRUST, Texts, Wish, event, near};
 use furb_log::{Event, Log, Memory, Open, PAGE, Rest, STOP, Step, kind};
 use furb_machine::{files::{self, Basis, Got, Outcome, Wanted, digest}, job::{self, Spec}};
-use furb_protocol::{MAIN, May};
+use furb_protocol::{BY, MAIN, May};
 use serde::{Deserialize, Serialize, de::IgnoredAny};
 use serde_json::{Map, Value, json, value::RawValue};
 use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, VecDeque}, fs, mem, path::{Path, PathBuf}, rc::Rc, sync::Arc};
@@ -36,6 +36,8 @@ pub(crate) enum Want {
   Do(Task),
   /// A line for a client, as JSON.
   Tell(u64, String),
+  /// The last line of a question, as JSON. A client that reads entries first gets those that led to it.
+  Ends(u64, String),
   /// A line that a call says as a client named `who`.
   Say { call: String, who: String, line: Value },
   /// A question of a call that must be taken back from whom it went to.
@@ -617,7 +619,7 @@ impl Session {
 
   /// Tell who took a question back that no agent ever heard it.
   fn takes_back(&mut self, who: Option<(u64, String)>) {
-    self.wants.extend(who.map(|(client, key)| Want::Tell(client, json!({"ended": key, "why": "it was taken back"}).to_string())));
+    self.wants.extend(who.map(|(client, key)| Want::Ends(client, json!({"ended": key, "why": "it was taken back"}).to_string())));
   }
 
   /// The end of a call, as the agent hears it.
@@ -660,7 +662,7 @@ impl Session {
       _ if said != named(&event.said, row) => Err(format!("this key stands for another event already: {said:.200}")),
       "ask" => Ok((row, "ask")),
       // A command of an agent is answered by its call alone.
-      "command" if key.starts_with('@') => Ok((row, "command")),
+      "command" if key.split_once(' ').is_some_and(|(who, _)| who.contains('@')) => Ok((row, "command")),
       _ => Ok((row, "")),
     })?;
     let (ends, got) = match got {
@@ -672,7 +674,7 @@ impl Session {
     if let (Some((client, key)), Some((row, word))) = (&event.client, ends) {
       match word {
         "" => {}
-        "back" => self.wants.push(Want::Tell(*client, json!({"answered": key, "value": format!("{} is there now", self.name)}).to_string())),
+        "back" => self.wants.push(Want::Ends(*client, json!({"answered": key, "value": format!("{} is there now", self.name)}).to_string())),
         word => self.asked.push((*client, key.clone(), format!("{word}{row}"))),
       }
     }
@@ -711,7 +713,7 @@ impl Session {
           json!({"ended": key, "why": format!("{} {why}", self.name)})
         }
       };
-      self.wants.push(Want::Tell(client, line.to_string()));
+      self.wants.push(Want::Ends(client, line.to_string()));
     }
     Ok(())
   }
@@ -1203,7 +1205,7 @@ impl Session {
         Want::Do(Task::Job { work: if self.open.get(&call).is_some_and(|said| kind(said) == "reply") { Work::Reply } else { Work::Command }, call, folder })
       }
       Ok(Call::Bash(one)) => {
-        let spec = Spec { program: ["bash", "-o", "pipefail", "-c", &one.command].map(str::to_owned).to_vec(), cwd: places.real(".", &one.cwd), env: Vec::new(), timeout: one.timeout, memory: Some(self.home.config.memory()), apart: false };
+        let spec = Spec { program: ["bash", "-o", "pipefail", "-c", &one.command].map(str::to_owned).to_vec(), cwd: places.real(".", &one.cwd), env: self.signs(), timeout: one.timeout, memory: Some(self.home.config.memory()), apart: false };
         let folder = self.job(&call);
         Want::Do(if folder.exists() { Task::Job { call, folder, work: Work::Command } } else { Task::Lay { call, folder, made: Made { spec, files: vec![("stdin", one.stdin.into_bytes())], scratch: Some(self.folder.join(SCRATCH)) }, work: Work::Command } })
       }
@@ -1333,6 +1335,12 @@ impl Session {
     self.receive(Event { key: Some(format!("stop {call}")), settles: vec![call], ..said })
   }
 
+  /// What tells each command of this agent, and so a `furb` in it, who speaks.
+  fn signs(&self) -> Vec<(String, String)> {
+    let session = self.folder.parent().and_then(Path::file_name).unwrap_or_default().to_string_lossy();
+    vec![(BY.to_owned(), format!("{}@{session}", self.name))]
+  }
+
   /// The person whose command made a call, or the agent itself.
   fn author(&self, name: &str) -> Result<String> {
     let row = self.open.get(name).and_then(|said| call::by(said)?.strip_prefix("command")?.parse().ok());
@@ -1389,9 +1397,10 @@ impl Session {
     Ok(())
   }
 
-  /// Words to another agent, in the name of the person whose command said them, when it was one. Words to people stand in the log alone.
+  /// Words to another agent, in the name of the person whose command said them, when it was one. Words to people, and to an agent of another
+  /// session, stand in the log alone: `furb ask` reads them there while it waits.
   fn say(&mut self, call: String, one: &call::Say) -> Result<()> {
-    if one.to.is_empty() || one.to.starts_with('@') || self.is(&one.to) {
+    if one.to.is_empty() || one.to.contains('@') || self.is(&one.to) {
       return self.settle(&call);
     }
     let who = self.author(&call)?;

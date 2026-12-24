@@ -492,7 +492,7 @@ way = [
   "he asks anywhere who has it now, and is told",
 ]
 lines = [
-  { says = "A session writes to another one and gets its answer.", at = "crates/furb-session" },
+  { says = "A session writes to another one and gets its answer.", run = "breaks:askedby", at = "crates/furb" },
   { says = "A message to another session says at its own row whether an agent there has read it.", at = "crates/furb-window/widgets" },
   { says = "He asks in any session where a piece of work is done, and is told which session or agent has it and since when.", run = "agents:whose", at = "kits/agents" },
   { says = "The pane of a session that handed all its work on closes by itself once the other one says that it has it.", at = "kits/rex" },

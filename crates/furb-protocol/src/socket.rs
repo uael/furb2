@@ -59,6 +59,8 @@ struct Line<'a> {
   #[serde(borrow)]
   about: Word<'a>,
   #[serde(borrow)]
+  by: Option<Word<'a>>,
+  #[serde(borrow)]
   say: Option<Word<'a>>,
   #[serde(borrow)]
   ask: Option<Word<'a>>,
@@ -130,6 +132,18 @@ pub(crate) fn person(word: &str) -> Result<String, String> {
   if fits && !["people", "everyone"].contains(&plain) { Ok(format!("@{plain}")) } else { Err(format!("{word:?} is no name of a person: take letters, numbers, dots and dashes, as bob")) }
 }
 
+/// Whether somebody with this right may say that `by` speaks: an agent, and in which session it lives. A dot would end the name of an agent in a key.
+fn speaks(by: &str, may: May) -> Result<(), String> {
+  let part = |part: &str| !part.is_empty() && part.chars().all(|sign| sign.is_alphanumeric() || "_-".contains(sign));
+  if may < May::Command {
+    Err("only who may command here lets an agent speak, by `by`".to_owned())
+  } else if by.split_once('@').is_some_and(|(agent, session)| part(agent) && part(session)) {
+    Ok(())
+  } else {
+    Err(format!("{by:?} names no agent with its session, as main@7f49a9f82298 does"))
+  }
+}
+
 /// A name that stands in front of a text, and what is said behind it. It ends at a space, and a comma or a colon before that is no part of it.
 fn front(text: &str) -> Option<(&str, &str)> {
   let (name, rest) = text.strip_prefix('@')?.split_once(char::is_whitespace)?;
@@ -172,10 +186,11 @@ impl Words<'_> {
 
 impl Caller {
   pub(crate) fn read<'a>(&mut self, text: &'a str, may: May, owner: &str) -> Result<Asked<'a>, Refused<'a>> {
-    let line: Line = serde_json::from_str(text).map_err(|why| Refused { key: "".into(), why: why.to_string() })?;
+    let mut line: Line = serde_json::from_str(text).map_err(|why| Refused { key: "".into(), why: why.to_string() })?;
     let (Word(key), Word(to)) = (line.look.as_ref().unwrap_or(&line.key).clone(), line.to.clone());
-    match self.what(line, text, (may, owner)) {
-      Ok(what) => Ok(Asked { key, to: if to.is_empty() { MAIN.into() } else { to }, what }),
+    let by = line.by.take().map(|Word(by)| by);
+    match self.what(line, text, (by.as_deref(), may, owner)) {
+      Ok(what) => Ok(Asked { key, to: if to.is_empty() { MAIN.into() } else { to }, by, what }),
       Err(why) => Err(Refused { key, why }),
     }
   }
@@ -192,7 +207,7 @@ impl Caller {
   }
 
   /// A login comes before all else, so nothing that a guest says can hold one.
-  fn what<'a>(&mut self, mut line: Line<'a>, whole: &str, (may, owner): (May, &str)) -> Result<What<'a>, String> {
+  fn what<'a>(&mut self, mut line: Line<'a>, whole: &str, (by, may, owner): (Option<&str>, May, &str)) -> Result<What<'a>, String> {
     let (fresh, reads, needs) = (self.stage == Stage::Fresh, line.entries.is_some(), line.needs());
     if fresh {
       self.stage = Stage::Speaks;
@@ -203,6 +218,12 @@ impl Caller {
     if may < needs {
       let (may, needs, who) = (may.word(), needs.word(), self.who.trim_start_matches('@'));
       return Err(format!("you may {may} here, and not {needs}: {owner} can change that with /allow {who} {needs}"));
+    }
+    if let Some(by) = by {
+      if line.say.is_none() && line.ask.is_none() && line.command.is_none() {
+        return Err("`by` goes with say, ask or command alone: a person answers himself".to_owned());
+      }
+      speaks(by, may)?;
     }
     if let Some(from) = line.entries.take() {
       (self.from, self.last, self.stage) = (Some(from), line.last, if line.window { Stage::Window } else { Stage::Speaks });
@@ -220,7 +241,7 @@ impl Caller {
     if line.key.0.is_empty() && needs > May::Read {
       return Err("an event needs a key".to_owned());
     }
-    let who = &self.who;
+    let who = by.unwrap_or(&self.who);
     Ok(if let Some(begin) = line.begin {
       What::Begin(begin)
     } else if let Some(how) = line.end {

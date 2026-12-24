@@ -1,7 +1,7 @@
 //! talk: the commands that speak to a session: one line goes there, and what comes of it is printed.
 use crate::{Here, print};
 use furb_machine::{Fault, Result, homed, job, now};
-use furb_protocol::{Daemon, MAIN, key, talk};
+use furb_protocol::{BY, Daemon, MAIN, key, talk};
 use furb_session::Build;
 use serde_json::{Value, json};
 use std::{collections::BTreeSet, env, fs, io::{self, IsTerminal as _, Write as _}, path::Path, sync::mpsc::{self, RecvTimeoutError}, thread, time::Duration};
@@ -55,10 +55,21 @@ fn plain(value: &Value) -> String {
   value.as_str().map_or_else(|| value.to_string(), str::to_owned)
 }
 
+/// The agent whose command this program is. One of another home means nothing in this one, so a check that an agent starts there speaks as a person.
+fn by(here: &Here) -> Option<String> {
+  let lives = |session: &str| here.shipped.home.join("sessions").join(session).is_dir();
+  env::var(BY).ok().filter(|by| by.split_once('@').is_some_and(|(_, session)| lives(session)))
+}
+
 /// Ask the main agent, and give its answer. All that is told on the way goes to `look`, which says why nobody should wait any longer.
 fn asked(here: &Here, daemon: &mut Daemon, (key, text): (String, &str), mut look: impl FnMut(&Value) -> io::Result<Option<String>>) -> Result<String> {
   let mut end = Ok(String::new());
-  talk(&here.site, daemon, Some(&json!({"key": key, "ask": text})), |line| {
+  let by = by(here);
+  talk(&here.site, daemon, Some(&json!({"key": key, "ask": text, "by": by})), |line| {
+    let said = |at: usize| line.pointer(&format!("/entry/said/{at}")).and_then(Value::as_str);
+    if said(0) == Some("say") && by.is_some() && said(2) == by.as_deref() {
+      tell(&format!("{}: {}", line.pointer("/entry/agent").map_or_default(plain), said(4).unwrap_or_default()))?;
+    }
     if line.get("answered").is_some() {
       end = Ok(line.get("value").map_or_default(plain));
       return Ok(true);
@@ -80,7 +91,7 @@ pub(crate) fn ask(here: &Here, named: Option<String>, text: &str) -> Result<()> 
 /// Say something in the room, or give a command and print its answer. It counts once for each `named`, as in [`ask`].
 pub(crate) fn say(here: &Here, named: Option<String>, text: &str) -> Result<()> {
   let kind = if text.starts_with('/') { "command" } else { "say" };
-  told(here, &mut here.daemon(), &json!({"key": named.unwrap_or_else(key), kind: text}))
+  told(here, &mut here.daemon(), &json!({"key": named.unwrap_or_else(key), kind: text, "by": by(here)}))
 }
 
 /// Stop all that goes on in a session. What was done stays, and so does the session.
