@@ -166,6 +166,53 @@ def python(code):
     at = m.end()
   return [p for p in [*made, [code[at:], ""]] if p[0]]
 
+# A comment, a string, what looks like either and is none, and the words of each language. python() is the one for Python.
+SLASHED, QUOTED = r"//[^\n]*|/\*[\s\S]*?(?:\*/|\Z)", r"\"(?:\\.|[^\"\\\n])*\"?|'(?:\\.|[^'\\\n])*'?"
+GRAMMARS = {
+  "rust": (r"//[^\n]*|/\*", r"\b(?:b|c)?r(?P<hashes>#*)\"[\s\S]*?(?:\"(?P=hashes)|\Z)|(?:\b[bc])?\"(?:\\[\s\S]|[^\"\\])*(?:\"|\Z)|\bb?'(?:\\(?:u\{\w+\}|x\w\w|.)|[^\\'\n])'|'(?:\\(?:u\{\w+\}|x\w\w|.)|[^\\'\n])'", r"'\w+|r#\w+", "as async await break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while"),
+  "script": (SLASHED, QUOTED + r"|`(?:\\[\s\S]|[^`\\])*(?:`|\Z)|(?<=[=(,:\[!&|?{};])[ \t]*/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[])+/[a-z]*", "", "abstract as async await break case catch class const continue debugger declare default delete do else enum export extends false finally for from function get if implements import in infer instanceof interface is keyof let namespace new null of private protected public readonly return satisfies set static super switch this throw true try type typeof undefined var void while with yield"),
+  "zig": (r"//[^\n]*", r"\\\\[^\n]*|" + QUOTED, "", "align and anyerror anyframe anytype asm async await break callconv catch comptime const continue defer else enum errdefer error export extern false fn for if inline noalias null opaque or orelse packed pub resume return struct suspend switch test threadlocal true try undefined union unreachable usingnamespace var volatile while"),
+  "toml": (r"#[^\n]*", r"\"\"\"[\s\S]*?(?:\"\"\"|\Z)|\'\'\'[\s\S]*?(?:\'\'\'|\Z)|\"(?:\\.|[^\"\\\n])*\"?|'[^'\n]*'?", "", "true false inf nan"),
+  "shell": (r"(?<![^\s;|&()])#[^\n]*", r"<<-?[ \t]*(?P<mark>['\"]?)(?P<end>\w+)(?P=mark)[\s\S]*?(?:\n[ \t]*(?P=end)\b|\Z)|\$?'[^']*(?:'|\Z)|\"(?:\\[\s\S]|[^\"\\])*(?:\"|\Z)", r"\\.|\$\{?[\w#@*?!-]+", "case do done elif else esac exec exit export fi for function if in local readonly return select set shift then trap unset until while"),
+  "json": (SLASHED, r"\"(?:\\.|[^\"\\\n])*\"?", "", "true false null"),
+  "yaml": (r"(?<!\S)#[^\n]*", r"(?<=[\s\[{,(])(?:\"(?:\\[\s\S]|[^\"\\])*(?:\"|\Z)|'[^']*(?:'|\Z))", "", "true false null yes no on off"),
+  "markdown": (r"<!--[\s\S]*?(?:-->|\Z)", r"^[ \t]*(?P<fence>```+|~~~+)[\s\S]*?(?:^[ \t]*(?P=fence)[ \t]*$|\Z)|`[^`\n]+`", "", ""),
+  "go": (SLASHED, QUOTED + r"|`[^`]*(?:`|\Z)", "", "break case chan const continue default defer else fallthrough false for func go goto if import interface iota map nil package range return select struct switch true type var"),
+  "c": (SLASHED, QUOTED, "", "auto bool break case catch char class const constexpr continue default delete do double else enum explicit extern false final float for friend if inline int long namespace new noexcept nullptr operator override private protected public register return short signed sizeof static struct super switch template this throw true try typedef typename union unsigned using var virtual void volatile while package import extends implements interface abstract boolean byte null instanceof throws synchronized"),
+  "swift": (r"//[^\n]*|/\*", r"\"\"\"[\s\S]*?(?:\"\"\"|\Z)|\"(?:\\.|[^\"\\\n])*\"?", "", "as async await break case catch class continue default defer deinit do else enum extension false fileprivate final for func guard if import in init inout internal is let mutating nil open override private protocol public repeat return self Self static struct subscript super switch throw throws true try var weak where while fun object when val"),
+  "ruby": (r"#[^\n]*", QUOTED, r":\w+", "alias and begin break case class def do else elsif end ensure false for if in module next nil not or redo rescue retry return self super then true undef unless until when while yield"),
+  "css": (r"/\*[\s\S]*?(?:\*/|\Z)", QUOTED, r"#\w+", ""),
+}
+LANGUAGES = {ending: lang for lang, endings in {"python": "py pyi python python3", "diff": "diff patch", "rust": "rs rust", "script": "js jsx mjs cjs ts tsx mts cts javascript typescript", "zig": "zig zon", "toml": "toml", "shell": "sh bash zsh shell console", "json": "json jsonc json5", "yaml": "yaml yml", "markdown": "md markdown mdx",
+  "go": "go golang", "c": "c h cc cpp cxx hh hpp java cs", "swift": "swift kt kts kotlin", "ruby": "rb ruby", "css": "css scss less"}.items() for ending in endings.split()}
+
+@functools.lru_cache(20)
+def grammar(lang):
+  comment, string, other, words_ = GRAMMARS[lang]
+  heads = r"^#{1,6}[ \t][^\n]*" if lang == "markdown" else r"^[ \t]*\[[^\n\]]*\]+(?=[ \t]*(?:#|$))" if lang == "toml" else rf"\b(?:{'|'.join(words_.split())})\b" if words_ else r"(?!)"
+  number, call = (r"(?!)", r"(?!)") if lang == "markdown" else (r"\b\d[\w.]*", r"[\w.-]+(?=:(?:\s|$))" if lang == "yaml" else r"\w+(?=\()" + r"|\w+!(?=[(\[{ ])" * (lang == "rust"))
+  return re.compile(rf"(?P<faint>{comment})|(?P<string>{string})|(?P<plain>{other or '(?!)'})|(?P<keyword>{heads})|(?P<number>{number})|(?P<call>{call})", re.M)
+
+@functools.lru_cache(4000)
+def code(said, lang=""):
+  """The pieces of a text in the colors of its language, named by the ending of a file or the word of a fence. One that nobody knows stays plain. Give it all lines at once: a comment or a string can hold several."""
+  lang = LANGUAGES.get(lang.lower())
+  if lang == "python": return python(said)
+  if lang == "diff": return changed(said)
+  if not lang: return [[said, ""]]
+  made, at, seek, find = [], 0, 0, grammar(lang)
+  while m := find.search(said, seek):
+    end = m.end()
+    if m[0] == "/*":  # in these languages one comment can hold another
+      deep = 1
+      for one in re.compile(r"/\*|\*/").finditer(said, end):
+        deep += 1 if one[0] == "/*" else -1
+        if not deep: end = one.end(); break
+      else: end = len(said)
+    if m.lastgroup != "plain": made += [[said[at:m.start()], ""], [said[m.start():end], m.lastgroup]]; at = end
+    seek = end
+  return [p for p in [*made, [said[at:], ""]] if p[0]]
+
 READS = 160  # the most columns of a line of words: those of the page, since a person refused a narrower column of words beside free space
 
 def changed(code):
@@ -230,13 +277,12 @@ def marked(said):
   while lines:
     line = lines.pop(0)
     if m := re.match(r"\s*(```+|~~~+)\s*(\w*)", line):
-      code = []
-      while lines and not lines[0].strip().startswith(m[1]): code.append(lines.pop(0))
+      inner = []
+      while lines and not lines[0].strip().startswith(m[1]): inner.append(lines.pop(0))
       if lines: lines.pop(0)
-      code = "\n".join(code)
       while made and made[-1][0] == "t" and not made[-1][2]: made.pop()  # the plate brings its own air
       while lines and not lines[0].strip(): lines.pop(0)
-      made.append(aired(text(*(python(code) if m[2] in ("py", "python", "") else changed(code) if m[2] == "diff" else [[code, ""]]), char=True), "quiet", edge="none", pad=2))
+      made.append(aired(text(*code("\n".join(inner), m[2] or "py"), char=True), "quiet", edge="none", pad=2))
     elif m := re.match(r"\s*<details( open)?[^>]*>", line):
       body, level = [line[m.end():]], line.count("<details") - line.count("</details>")
       while lines and level > 0: body.append(lines.pop(0)); level += body[-1].count("<details") - body[-1].count("</details>")
