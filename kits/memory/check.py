@@ -41,6 +41,7 @@ PLANTS = [
   ("another project is a copy of this one", "first(text) and first(text) ==", 'first(text) and "" !='),
   ("the files of a build are files of the project", " and not _in_copy(path)})", "})"),
   ("a build with no top is no copy", "bool(heads.get(path)) and heads[path][:100] ==", "False and heads[path][:100] =="),
+  ("a folder that moved is a copy of its old place for good", 'not in names: del _roots[root]', "not in names: pass"),
   ("two folders with one title are copies", "heads[path][:100] == heads.get(one, '')[:100]", "heads[path][:5] == heads.get(one, '')[:5]"),
   ("an agent that works in a copy reads its files twice", 'root = me.cwd[:1] in "/~." and await', "root = False and await"),
   ("a look into a folder brings its files", 'else new if kind == "write" or asked else []', "else new"),
@@ -336,6 +337,9 @@ def built(texts, Walk):
   files = {"./AGENTS.md": "# the project\nhow", "kits/AGENTS.md": "# kits\nhow", "target/ready/kits/AGENTS.md": "# kits\nhow", "tests/AGENTS.md": "# tests\nof all", "pack/tests/AGENTS.md": "# tests\nof the pack"}
   w = tree(texts, Walk, files); got = w.do("await bash('ls target/ready/kits pack/tests')").get("rules", "")
   if "target/ready" in got or "kits/AGENTS.md" not in got or "pack/tests/AGENTS.md" not in got: return f"after a look into a build the model reads {got}"
+  w = tree(texts, Walk, {**files, "text/AGENTS.md": "# text\nof all", "crates/x/text/AGENTS.md": "# text\nof all"}); w.do("await bash('ls kits')")  # it moves, and stands at both places for a moment
+  del w.disk["text/AGENTS.md"]; w.now += 100; w.say(""); w.settle(); w.now += 100; w.say(""); w.settle()
+  if "crates/x/text/AGENTS.md" not in (got := w.do("await write('crates/x/text/a', 'x')")): return f"a folder moved, and a change in it brings {got}"
 
 def shared(texts, Walk):
   """Several agents own the folders: a ledger is read by its owner alone, and after a compaction one holds the files of its own folder and not those of another where it wrote."""

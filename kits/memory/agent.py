@@ -6,7 +6,7 @@ _AT = re.compile(r"(?:^|(?<=[\s(]))@((?:~/|\.{0,2}/)?[\w-][\w./-]*[\w-])", re.M)
 # seen: the newest text of each file. homes: the files of the folders below, so that a step there is known at once. brought: each file that another one imports, with the folder of that one.
 # tops: each folder whose files it was given, with why. up: it is above, or of the person. own: this agent works there. wrote: it changed something there. An empty word is one of before the last compaction.
 _seen, _homes, _tops, _brought = vars(me).setdefault("rules", ({}, {}, {}, {}))
-# named: the folders whose files one line named since the last compaction. roots: each folder with files of its own, and whether it is a copy of this project.
+# named: the folders whose files one line named since the last compaction. roots: each folder with files of its own, and whether it is a copy of this project, or the file here that showed it.
 _told_of, _roots = vars(me).setdefault("rules_named", (set(), {}))
 # What changes a file in a command: the program that a part of it begins with. A file that takes an output is found by its sign.
 _CHANGES = re.compile(r"\s*(?:sudo\s+)?(?:sed\s+(?:-\S+\s+)*-i|perl\s+-\S*i|tee|mv|rm|patch|git\s+(?:-C\s+\S+\s+)?(?:mv|rm|add|commit|apply))\b")
@@ -111,10 +111,12 @@ def _in_copy(path): return any(copy and path.startswith(top + "/") for top, copy
 async def _homed(there, first):
   """Note them, so that a step there is known at once, but none of a copy of this project, such as a build keeps."""
   names = {path for path, _ in there}
+  for root, copy in [*_roots.items()]:  # while a folder moves it stands at both places, and the new one looked like a copy for good
+    if copy and root[0] not in "/~" and (copy if isinstance(copy, str) else f"{root}/AGENTS.md") not in names: del _roots[root]
   twins = [(root, path, one) for path in sorted(names) for n in range(1, path.count("/")) if (one := path.split("/", n)[n]) in names and (root := path[:-len(one) - 1]) not in _roots]
   if twins:  # a build keeps some folders of the project, and not its top
     heads = dict(await _find([*dict.fromkeys(path for _, *both in twins for path in both)], most=200, first=first))
-    for root, path, one in twins: _roots[root] = _roots.get(root, False) or bool(heads.get(path)) and heads[path][:100] == heads.get(one, '')[:100]
+    for root, path, one in twins: _roots[root] = _roots.get(root, False) or bool(heads.get(path)) and heads[path][:100] == heads.get(one, '')[:100] and one
   if new := [top for top in sorted(set(map(_top, names))) if top not in _roots and top[0] not in "/~"]:
     heads = dict(await _find(_named(new), most=200, first=first))
     _roots.update({top: _copies({path: heads.get(path) for path in _named([top])}) for top in new})
