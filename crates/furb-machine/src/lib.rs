@@ -69,6 +69,12 @@ pub fn held(path: &Path) -> io::Result<Option<File>> { base::held(path) }
 /// Each one that takes the lock signs anew, since the file keeps the name of the one before.
 pub fn sign(lock: &File) -> io::Result<()> { job::processes::sign(lock) }
 
+/// Whether the process that wrote itself last into the file at `path` by [`sign`] still lives, also as another program since. It takes no lock,
+/// so it never keeps one from who begins at this moment.
+///
+/// A new holder has the lock before it signs, so for a moment this speaks of the one before.
+pub fn signer_lives(path: &Path) -> bool { job::processes::Leader::stands(path, 0) }
+
 /// Ends the process that holds the lock of the file at `path`, as one that hangs, and says whether one was told to end. It hears no word before.
 ///
 /// False says that nobody holds the lock, or that the holder did not [`sign`], also when it is about to: so look again before you believe it. True

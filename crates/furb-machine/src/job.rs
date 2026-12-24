@@ -153,6 +153,9 @@ pub async fn run(folder: &Path, supervisor: &Supervisor) -> Result<End, String> 
 /// The program of a job with its words, or nothing when no job stands there.
 pub fn program(folder: &Path) -> io::Result<Option<Vec<String>>> { folder::program(folder) }
 
+/// Whether the command of a job still runs, also when its supervisor was killed. It takes no lock and starts nothing.
+pub fn runs(folder: &Path) -> bool { processes::Leader::stands(&folder.join("claim"), folder::GROUP) }
+
 /// Asks a job to end, and returns at once. A job that has ended, or that has no folder, is left alone.
 ///
 /// The wish is a file, so no kill loses it, and a command that has not begun never runs. Within a quarter of a second the command and what it

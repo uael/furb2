@@ -5,7 +5,8 @@
 //! - `id`, the name of its folder, which never changes, `name`, and in `named` who gave that one: `person`, `model`, or `words` for the first words there
 //! - `folder`, where it works, or null for one that began with none
 //! - `at`, when one of its agents last heard something, in seconds of the epoch
-//! - `state`, the first of these that is true: `ended`, no daemon holds it and nothing of it is lost. `silent`, its daemon gives no answer in 2 s.
+//! - `state`, the first of these that is true: `ended`, no daemon holds it, nothing that it began runs on, and nothing of it is lost. `silent`, its daemon
+//!   gives no answer in 2 s, or becomes a newer build.
 //!   `halted`, an agent cannot go on. `asks`, a question waits for a person. `works`. `paused`. `rests`
 //! - `why`, a sentence for `silent`, `halted` and `paused`, else null
 //! - `asks`, each question that waits for a person, also of one that ended: `[agent, call, first line]`
@@ -13,9 +14,8 @@
 //! `furb sessions --json --watch` prints that object at once and again after each change but one of `at`, until its stdin ends. A question that opens
 //! and work that ends are told within half a second. What only a daemon knows comes within some seconds: `ended`, `silent`, `halted` and a new name.
 use crate::{Here, talk::note};
-use compio::{runtime::Runtime, time::{sleep, timeout}};
 use furb_log::Log;
-use furb_machine::{Fault, Result, files::{self, Places}, held, now};
+use furb_machine::{Fault, Result, files::{self, Places}, job, now, signer_lives};
 use furb_protocol::{MAIN, Site, key, talk};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -32,8 +32,6 @@ const LABEL: &str = "label.json";
 const LABEL_LOCK: &str = "label.lock";
 /// So many signs at most has the name of a session.
 const LONGEST: usize = 80;
-/// So long at most a new name waits for another one that is being written.
-const TURN: Duration = Duration::from_secs(10);
 /// A daemon that says nothing for so long is silent.
 const SILENT: Duration = Duration::from_secs(2);
 /// So many threads read the logs of all agents. With more of them it takes as long.
@@ -80,7 +78,7 @@ impl One {
   }
 }
 
-/// How a session stands. With no daemon it has ended, and nothing of it is lost. Else it is the first of the others that is true.
+/// How a session stands. With no daemon and no command that runs on it has ended, and nothing of it is lost. Else it is the first of the others that is true.
 #[derive(Default, Serialize)]
 #[serde(rename_all = "lowercase")]
 enum State {
@@ -293,10 +291,7 @@ pub(crate) fn take(word: &str) -> Result<String> {
 /// The name that somebody gave the session in this folder, or nothing.
 fn label(session: &Path) -> Result<Option<Label>> {
   let path = session.join(LABEL);
-  let text = match fs::read(&path) {
-    Err(why) if why.kind() == ErrorKind::NotFound => return Ok(None),
-    text => text.map_err(Fault::at(&path))?,
-  };
+  let Some(text) = files::there(fs::read(&path)).map_err(Fault::at(&path))? else { return Ok(None) };
   serde_json::from_slice(&text).map(Some).map_err(Fault::at(&path))
 }
 
@@ -307,16 +302,9 @@ fn renamed(session: &Path, name: &str, by: By) -> Result<Option<String>> {
     return Err(Fault(format!("a name is one line of 1 to {LONGEST} signs, and not {name:?}")));
   }
   let (path, turn) = (session.join(LABEL), session.join(LABEL_LOCK));
-  let free = async {
-    loop {
-      if let Some(lock) = held(&turn).transpose() {
-        return lock;
-      }
-      sleep(Duration::from_millis(5)).await;
-    }
-  };
-  let late = |_| Fault(format!("another furb has been changing this name for {} s: {}", TURN.as_secs(), turn.display()));
-  let _lock = Runtime::new().map_err(Fault::at(&turn))?.block_on(timeout(TURN, free)).map_err(late)?.map_err(Fault::at(&turn))?;
+  // Another change of the name takes milliseconds, and a furb that was killed holds no lock.
+  let lock = fs::OpenOptions::new().append(true).create(true).open(&turn).map_err(Fault::at(&turn))?;
+  lock.lock().map_err(Fault::at(&turn))?;
   let new = match label(session)? {
     Some(old) if by == By::Model && old.named == By::Person => return Ok(Some(format!("a person named it {}", old.name))),
     Some(old) if old.name == name && old.named == by => return Ok(None),
@@ -419,7 +407,7 @@ fn stamp(agent: &Path) -> Stamp {
 struct Known {
   /// What each log held at its stamp, by the folder of its agent.
   logs: HashMap<PathBuf, (Stamp, Left)>,
-  /// What the daemon of each session that runs said, by its id.
+  /// What the daemon of each session that runs said, by its id. One whose commands go on with no daemon says nothing of its agents.
   told: HashMap<String, Option<Vec<Agent>>>,
   /// The agents that are over, which hear nothing before the daemons are asked again. A session keeps the folder of each one that it ever had.
   over: HashSet<PathBuf>,
@@ -461,8 +449,8 @@ fn rows(home: &Path, All { rows, wrong }: &All, known: &mut Known) -> Value {
   for (n, _, folder) in &logs {
     let (Some(one), Some(stand), Some((_, left))) = (rows.get(*n), stands.get_mut(*n), known.logs.get(folder)) else { continue };
     let agents = known.told.get(&one.id).and_then(Option::as_ref);
-    let folder = folder.file_name().unwrap_or_default().to_string_lossy();
-    let agent = alive(agents, &folder).map_or(&*folder, |one| &one.name);
+    let name = folder.file_name().unwrap_or_default().to_string_lossy();
+    let agent = alive(agents, &name).map_or(&*name, |one| &one.name);
     match left {
       Ok((at, open)) => {
         stand.at = stand.at.max(*at);
@@ -472,9 +460,16 @@ fn rows(home: &Path, All { rows, wrong }: &All, known: &mut Known) -> Value {
       }
       Err(why) => wrong.push((one.id.clone(), format!("{agent}: {why}"))),
     }
+    // A command whose daemon was killed goes on, and the next daemon takes it over.
+    if !one.runs && left.as_ref().is_ok_and(|(_, open)| open.iter().any(|(call, _)| job::runs(&folder.join("jobs").join(call)))) {
+      known.told.insert(one.id.clone(), Some(Vec::new()));
+    }
   }
   let rows: Vec<Value> = rows.iter().zip(&mut stands).map(|(one, stand)| {
-    let (state, why) = stand.state(one.runs, known.told.get(&one.id).and_then(Option::as_deref));
+    let told = known.told.get(&one.id);
+    // A daemon that becomes a newer build has no socket for a while, and stays the process that signed.
+    let lives = told.is_some() || signer_lives(&home.join("sessions").join(&one.id).join("lock"));
+    let (state, why) = stand.state(lives, told.and_then(Option::as_deref));
     let named = one.label.as_ref().map_or(json!("words"), |label| json!(label.named));
     json!({"id": one.id, "name": one.name(), "named": named, "folder": one.folder, "at": stand.at, "state": state, "why": why, "asks": stand.asks})
   }).collect();
