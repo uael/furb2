@@ -59,7 +59,7 @@ def played(source, only=""):
     def check(*words):
       """What ran, the exit code and what was told."""
       (root.parent / "ran").write_text("")
-      run = subprocess.Popen([sys.executable, "-B", "xtask/check/all.py", *(words or ["--quick"])], cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+      run = subprocess.Popen([sys.executable, "-B", "xtask/check/all.py", *(words or ["--quick"])], cwd=root, env={name: value for name, value in os.environ.items() if name != "CI"}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)  # with CI a check has four times as long
       try: told = run.communicate(timeout=12 if words == ("stands",) else 60)[0]
       except subprocess.TimeoutExpired: os.killpg(run.pid, signal.SIGKILL); told = run.communicate()[0]
       return sorted((root.parent / "ran").read_text().split()), run.returncode, told

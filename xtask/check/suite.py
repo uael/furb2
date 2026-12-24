@@ -12,13 +12,14 @@ since it needs a login or a session of this machine. While a run goes on GitHub 
 # requires-python = "==3.14.*"
 # [tool.furb]  # no check: the workflow and the expert of the tools call it
 # ///
-import importlib, json, math, os, pathlib, re, subprocess, sys
+import importlib, json, math, os, pathlib, re, subprocess, sys, time
 sys.dont_write_bytecode = True
 import cloud
 door = importlib.import_module("all")  # all.py, whose name is also a function of Python
 
 GROUPS, MACS = 14, 2  # machines at once. GitHub gives 20 to an account that pays nothing, 5 of them with macOS, and a play of somebody needs some
 GOAL = 45  # seconds that a group shall take
+AGAIN = 60  # seconds after which no red check of a group begins its second play, so many that are red hold back no verdict
 CORES = {"ubuntu-latest": 4, "macos-15": 3}
 SHELF = "refs/verdicts/"  # RUN-ATTEMPT-GROUP at origin: `verdicts`, and `out` with all that the checks said
 
@@ -51,7 +52,9 @@ def verdicts(text):
   for part in re.split(r"(?m)^(?=[\w-]+: (?:holds|fails)\b)", text)[1:]:
     head, *lines = part.rstrip().split("\n")
     name, _, said = head.partition(": ")
-    found[name] = {"held": said.startswith("holds"), "head": said, "said": [line.strip()[:400] for line in lines if line.startswith("  ")][:14]}
+    lines = [line.strip()[:400] for line in lines if line.startswith("  ")]
+    faults = [line for line in lines if door.NAMED.search(line)][:6]
+    found[name] = {"held": said.startswith("holds"), "head": said, "said": faults + [line for line in lines[-6:] if line not in faults]}  # what broke is named first or last, and what held stands between
   return found
 
 def git(*words, **more): return subprocess.run(["git", *words], cwd=door.ROOT, capture_output=True, text=True, **more).stdout.strip()
@@ -71,7 +74,9 @@ def play(names):
   files = door.tree("play"); checks = door.found(files)
   found = runs(*names)
   found |= {name: {"held": False, "head": "gave no verdict", "said": []} for name in names if name not in found}
-  for name in [name for name, one in found.items() if not one["held"]]:
+  until = time.monotonic() + AGAIN
+  for name in sorted((name for name, one in found.items() if not one["held"]), key=door.cost):
+    if time.monotonic() > until: found[name]["once more"] = False; continue
     again = runs(name).get(name, found[name])
     found[name] = again | {"once": found[name]["said"][:3] or [found[name]["head"]]} if again["held"] else again
   for name, one in found.items(): one |= {"places": checks[name]["places"], "file": checks[name].get("file", "crates")}
@@ -109,7 +114,7 @@ def watch():
     why = f"It held on {held[:9]}" if held else "It never held there, so the check itself can be wrong on that machine"
     for who, own in (makers or {"dx" if not held else door.owner(one["file"]): []}).items():
       since = f" Of what it reads, you changed since: {'; '.join(own[-4:])}." + f" So did {', '.join(sorted(makers.keys() - {who}))}." * (len(makers) > 1) if own else ""
-      told.setdefault(who, []).append(f"`{name}` is red on main at {sha[:9]}, twice in a row at GitHub: {one['head']}. {why}.{since}\n{first}\n  See it here: `cargo xtask try main -- cargo xtask check {name}`. All that it said there: `git show {ref}:out`")
+      told.setdefault(who, []).append(f"`{name}` is red on main at {sha[:9]}, {'twice in a row' if one.get('once more', True) else 'at its one play'} at GitHub: {one['head']}. {why}.{since}\n{first}\n  See it here: `cargo xtask try main -- cargo xtask check {name}`. All that it said there: `git show {ref}:out`")
   order = lambda ref: (int(ref[len(SHELF):].split("-")[0]), ref.endswith("-end"))
   refs = sorted(filter(None, git("for-each-ref", "--format=%(refname)", SHELF).split("\n")), key=order)
   for ref in refs:

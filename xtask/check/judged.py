@@ -247,7 +247,7 @@ def played(program, life, name, root=None, these=(*BOUNDS,)):
     if "key" in these: cost["key"] = paced(b"x", 15)
     if "wheel" in these: cost["wheel"] = sorted(turn(b"\x1b[<%d;60;20M" % (64 + n // 15 % 2)) for n in range(50))[45]  # up and down, so none turns at the first row, where nothing moves. One of ten may bring a page of the past
     return cost
-  except OSError: raise Unjudged("the window ended by itself")
+  except OSError: raise Unjudged(f"the window ended by itself. It drew last: {' '.join(re.sub(rb'\x1b\[[^a-zA-Z]*[a-zA-Z]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)', b'', drawn).decode(errors='replace').split())[-600:]}")
   finally:
     door.close()
     os.kill(pid, signal.SIGKILL); os.waitpid(pid, 0); os.close(screen)

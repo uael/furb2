@@ -19,7 +19,7 @@ def git(*words): return subprocess.run(["git", *words], cwd=pathlib.Path(__file_
 def kits(revision, at):
   """The folder of each kit of that release."""
   with tarfile.open(fileobj=io.BytesIO(git("archive", revision, "kits", ".agents/skills/kits/green"))) as those: those.extractall(at, filter="data")
-  return sorted(one.parent for one in [*at.glob("kits/*/check.py"), *at.glob(".agents/skills/kits/green/check.py")])
+  return sorted(one.parent for one in [*at.glob("kits/*/check.py"), *at.glob(".agents/skills/kits/green/check.py")] if one.with_name("agent.py").exists())
 
 def played(given):
   """The scenes of one kit that break, and how many it has."""

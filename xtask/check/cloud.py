@@ -102,7 +102,9 @@ def plays(at, tree, home, commands, mac=False, raw=False):
     raise Nothing(f"{had} of {MOST} minutes of this month are used, and {len(commands)} commands can take {EACH * (len(commands) + 1)}")
   origin = said("git", "remote", "get-url", "origin", at=home).strip()
   lands = not subprocess.run(["git", "merge-base", "--is-ancestor", at, "origin/main"], cwd=home, capture_output=True).returncode
-  found = [] if lands else public.faults(tree, at, "--not", said("git", "rev-parse", "origin/main", at=home).strip())
+  known = said("git", "rev-parse", "origin/main", at=home).strip()
+  if not lands: said("git", "fetch", "-q", "--no-tags", home, "refs/remotes/origin/main", at=tree)  # a clone lacks what others landed since it was made
+  found = [] if lands else public.faults(tree, at, "--not", known)
   if found := found + [f"a command holds {kind}" for kind, form in public.kinds(home).items() if form.search("\n".join(commands))]: raise Nothing(public.refusal(found))
   name, (many, left) = f"prove-{at[:9]}-{os.getpid()}", going(home)
   for branch in left: said("git", "push", "-q", origin, f":refs/heads/{branch}", at=home, ok=True)

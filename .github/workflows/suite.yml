@@ -72,8 +72,12 @@ jobs:
           at=target/builds/$(git rev-parse --short=9 HEAD); mkdir -p "$at" target/debug
           git archive HEAD | tar -x -C "$at"; cp out/furb "$at/furb"; cp out/furb target/debug/furb; ln -s "builds/${at##*/}" target/ready; rm -rf out
           git config --global user.name prove; git config --global user.email prove@localhost; git branch -f main HEAD 2> /dev/null || true
+      - name: The first start of a furb compiles its interpreter, and no check waits for that
+        run: uv run -q --no-project -p 3.14 python -B xtask/check/lives.py "$PWD/target/ready/furb"
+      - if: contains(matrix.group.checks, 'drives')  # one of them builds a program of Rust with no net
+        run: cargo fetch -q
       - name: play
-        env: { CHECKS: "${{ matrix.group.checks }}", GROUP: "${{ strategy.job-index }}" }
+        env: { CHECKS: "${{ matrix.group.checks }}", GROUP: "${{ strategy.job-index }}", TERM: xterm-256color, LANG: C.UTF-8 }
         run: |
           touch .git/began
           # shellcheck disable=SC2086

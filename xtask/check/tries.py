@@ -68,7 +68,7 @@ def pair(room):
   """Two at once have a folder each, the next call takes its own again, and one that rests for long goes."""
   def beside(name):
     got = room.tries(name, "--", "sh", "-c", f"touch ../here-{name}; until [ -e ../here-mine ] && [ -e ../here-other ]; do sleep 0.05; done; cat {name}; echo; pwd")
-    (room.at.parent / f".tmp/here-{name}").touch()  # one that never began holds the other for ever
+    (here := room.at.parent / f".tmp/here-{name}").parent.mkdir(exist_ok=True); here.touch()  # one that never began holds the other for ever
     return got
   with ThreadPoolExecutor(2) as pool: both = [*pool.map(beside, ("mine", "other"))]
   if any(code for code, *_ in both): return f"two at once share a folder: {both}"
