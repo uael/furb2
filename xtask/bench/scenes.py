@@ -114,5 +114,5 @@ SCENES |= {
 }
 PAST = [step for step in SCENES["rest"]["us"][:-1]] + ["wait=1"]
 SCENES |= {
- "past": {**SCENES["rest"], "us": [*PAST, "press=Changed src/log.py", "wait=0.8::past-open", "press=changed 1 file", "wait=0.8", "keys=<esc>", "wait=0.4", "keys=<esc>", "wait=1::undo", "keys=<down>", "wait=0.3", "keys=<enter>", "wait=1::undo-next"], "them": [*PAST, "press=src/log.py  .1", "wait=0.8::past-open", "keys=<esc>", "wait=0.8", "press=Revert log.py", "wait=1::undo"]},
+ "past": {**SCENES["rest"], "us": [*PAST, "press=Changed src/log.py", "wait=0.8::past-open", "press=Revert log.py", "wait=1::undo"], "them": [*PAST, "press=src/log.py  .1", "wait=0.8::past-open", "keys=<esc>", "wait=0.8", "press=Revert log.py", "wait=1::undo"]},
 }
