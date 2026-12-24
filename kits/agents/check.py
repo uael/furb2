@@ -11,6 +11,11 @@ LINES = {
   "/pause tests it costs too much": {"name": "tests", "why": "it costs too much"}, "/start_agent judge opus/high": {"label": "judge", "model": "opus/high"}, "/fork judge": {"label": "judge"}, "/consult str which door is it": {"answer_type": "str", "message": "which door is it"},
 }
 PLANTS = [
+  ("an agent keeps the model from before the settings changed", "and not _own_model(): _take(", "and False: _take("),
+  ("the settings take the model that was named for an agent", "getattr(me, \"own_model\", True)\n", "False\n"),
+  ("a model that a person gave to one agent goes with the next change of the settings", "words[:1] != (me.model,): me.own_model = True", "False: pass"),
+  ("a second try with the same model makes it the own one", "words[:1] != (me.model,)", "True"),
+  ("the settings bring the effort max to each helper", '_take(re.sub(r"/max$", "/high", value))', "_take(value)"),
   ("each recap begins at the same moment", "  if not everywhere: asked[who] = now\n", ""),
   ("what an agent asks itself is told as work", ' and ask.get("who") != one["name"]]', "]"),
   ("one that stands still is told as at work", '", stands still" * bool(one.get("halted"))', '""'),
@@ -172,6 +177,19 @@ def lighter(texts, Walk):
   w, give = begun(texts, Walk); w.furb.me.model = "opus/max"; give("start_agent('hand'); start_agent('head', 'opus/max'); fork('copy')")
   made = {words[0]: words[1]["model"] for _, words in waiting(w, "begin")}
   if made != {"hand": "opus/high", "head": "opus/max", "copy": ""}: return f"from opus/max these begin: {made}"
+
+def follows(texts, Walk):
+  """A new model of the settings is that of each agent for which nobody named one, also of its copies and of those that it began. One that was told its model, at its start or later, keeps it."""
+  def born(given, *does):
+    w = Walk(texts, ["agents"]); vars(w.furb.me).pop("own_model", None); w.step("created", "kid", "haiku", given); w.say(""); [(name, _)] = waiting(w, "reply")[-1:]
+    return w, lambda program: w.give(name, [program, 0])
+  for given, program, want in (({"by": "main", "own": False}, "pass", "opus/high"), ({"by": "main", "own": True}, "pass", "haiku"), ({"by": "main"}, "pass", "haiku"), ({"by": "main", "own": False}, "model('sonnet')", "haiku"), ({"by": "main", "own": False}, "model('haiku')", "opus/high")):
+    w, give = born(given); give(program); w.step("set", "model", "opus/max")
+    if w.furb.me.model != want: return f"begun with {given}, and after {program}, it has {w.furb.me.model} and not {want}"
+  for given, want in ({"by": "main", "own": False}, False), ({"by": "main", "own": True}, True), ({}, False):
+    w, give = born(given); give("start_agent('hand'); start_agent('head', 'opus'); fork('copy'); fork('other', source='smith')")
+    made = {words[0]: words[1]["given"].get("own") for _, words in waiting(w, "begin")}
+    if made != {"hand": want, "head": True, "copy": want, "other": None}: return f"one with {given} begins these: {made}"
 
 def erred(texts, Walk):
   """No error pauses an agent. A file that is missing, a call that is refused and one that is cancelled each stand in its next turn, and it is asked again."""
@@ -392,7 +410,7 @@ def stands(texts, Walk):
   if seen[0] != {"since": "today", "everywhere": False, "work": [["smith, stands still", ["Paint the door"]]], "wish": None}: return f"it is asked {seen[0]}"
   if seen[1]["since"] != 5000: return f"the next time begins at {seen[1]['since']}"
 
-SCENES = {"where things stand": stands, "what happened since a moment": recapped, "what is left on the disk": cleaned, "an agent that nobody uses": unused, "many agents for one list": crowd, "first programs by the settings": crafted, "an effort that nobody named": lighter, "an error is no pause": erred, "a pause": paused, "a pause of what an agent began": held_below, "all agents of a session": together, "copies of one moment": cuts, "a copy of one that still begins": half, "a filter with a fault": refused, "an agent for one answer": once, "one that is told all": told_alone, "work that is handed on": hands}
+SCENES = {"where things stand": stands, "what happened since a moment": recapped, "what is left on the disk": cleaned, "an agent that nobody uses": unused, "many agents for one list": crowd, "first programs by the settings": crafted, "an effort that nobody named": lighter, "a new model of the settings": follows, "an error is no pause": erred, "a pause": paused, "a pause of what an agent began": held_below, "all agents of a session": together, "copies of one moment": cuts, "a copy of one that still begins": half, "a filter with a fault": refused, "an agent for one answer": once, "one that is told all": told_alone, "work that is handed on": hands}
 
 def begun_by(w):
   """The pointer on an agent of the list tells its model, and who began it when that is not main."""

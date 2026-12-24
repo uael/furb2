@@ -392,17 +392,18 @@ def _outer(node):
       yield one
       yield from _outer(one)
 
-_rut = {}  # by program that runs, how many statements in a row brought nothing, and the last one
+_rut = {}  # by program that runs, how many statements in a row did nothing, and the last twenty
 
 def _goes_nowhere(name, tree):
-  """A model that finds no end writes hundreds of `pass` or `print("end")`, or one statement again and again, each of them paid. Its reply ends at the twentieth."""
+  """A model that finds no end writes hundreds of `pass` or `print("end")`, or one statement again and again, each of them paid. Its reply ends at the twentieth, and once up to four statements came five times in a row: of 8,138 programs no useful one wrote anything three times, and each that did went on for 39 or more."""
   def nothing(one):
     value = getattr(one, "value", None)
     return isinstance(one, ast.Pass) or isinstance(one, ast.Expr) and (isinstance(value, ast.Constant) or isinstance(value, ast.Call) and getattr(value.func, "id", "") == "print" and all(isinstance(x, ast.Constant) for x in value.args))
-  (count, last), now = _rut.get(name, (0, "")), ast.dump(tree)
+  idle, past = _rut.get(name, (0, []))
+  idle, past = idle + 1 if all(map(nothing, tree.body)) else 0, [*past, ast.dump(tree)][-20:]
   for one in [*_rut]: one in running or _rut.pop(one)
-  _rut[name] = (count if now == last or all(map(nothing, tree.body)) else 0) + 1, now
-  if _rut[name][0] >= 20: raise Refused("twenty statements in a row did nothing or were the same, so the reply ended there. A reply ends with its last useful statement")
+  _rut[name] = idle, past
+  if idle >= 20 or any(len(past) >= 5 * k and past[-5 * k:-k] == past[-4 * k:] for k in range(1, 5)): raise Refused("the same statements came five times in a row, or twenty that did nothing, so the reply ended there. A step that comes again is a loop, and a reply ends with its last useful statement")
 
 async def _statement(text, name):
   """Run one statement of a program. One that only binds what it awaits binds also what came of a failure, and then it raises: who reads the output of a command that failed takes its name for bound."""

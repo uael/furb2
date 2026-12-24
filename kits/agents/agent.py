@@ -206,7 +206,7 @@ def _begin(label, source, model, keep, first_programs, bare=False, once=False):
   if keep is not None and source != me.name:
     if callable(keep): raise Refused("a function picks from your own past alone. Of another agent name the parts: keep=['ask12', 'reply14'], or cut there: first_programs=[\"forget(lambda history: history[:40], '')\"]")
     first_programs, keep = [f"forget({[*keep]!r}, '')", *first_programs], None
-  given = {"by": me.name} | ({"kept": True} if person else {}) | ({"first_programs": [*first_programs]} if first_programs else {}) | ({"bare": True} if bare else {})
+  given = {"by": me.name} | ({"kept": True} if person else {}) | ({"first_programs": [*first_programs]} if first_programs else {}) | ({"bare": True} if bare else {}) | ({"own": bool(model) or _own_model()} if model or source in ("", me.name) else {})
   if keep is not None:
     own = {id(t) for t in _picked(keep)}
     given["cut"] = next(f"{n}" for n in range(len(_cuts) + 1) if f"{n}" not in _cuts)
@@ -225,6 +225,7 @@ def _begun(*_):
   me.paused = me.step = me.idle = None
   me.below = []
   me.kept, me.talked, me.begun, me.cleaned = False, False, {}, loop().time()
+  me.own_model = "by" in me.given and me.given.get("own", getattr(me, "own_model", True))
   _judges.clear()
   cut = {id(t) for t in _cuts.get(getattr(me, "given", {}).get("cut"), ())}
   _cuts.clear()
@@ -232,6 +233,19 @@ def _begun(*_):
   for name, told in _stood.items():  # a skill that your copy does not read is off for it
     if any(id(part) in cut for part, _ in told): stays.pop(name, None)
   if cut: _leave([t for t in history if id(t) not in cut], f"{len(cut)} parts of this past were left out for you. The names that were bound in them still stand.")
+
+def _own_model():
+  """Whether a model was named for this agent alone, by who began it or since. The first agent always takes that of the settings."""
+  return "by" in me.given and getattr(me, "own_model", True)
+
+@on("call")
+def _named_model(kind, *words):
+  if kind == "model" and words[:1] != (me.model,): me.own_model = True
+
+@on("set")
+def _follows(key, value, *_):
+  """A new model of the settings is that of each agent for which nobody named one. The engine changes the first agent alone, since it knows of no other."""
+  if key == "model" and "by" in me.given and not _own_model(): _take(re.sub(r"/max$", "/high", value))
 
 def _idle():
   """Nobody waits for this agent and nothing of its own runs, no clock of a program either. The first agent, one that a person began or talks with, and one that a kit keeps by me.kept, such as an expert, are there to stay."""

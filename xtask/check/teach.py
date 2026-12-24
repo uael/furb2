@@ -220,6 +220,11 @@ def looped(place):
   loops = (ast.For, ast.AsyncFor, ast.While, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
   return ["+a loop asked for each judgment" if any(isinstance(one, loops) and calls(one, asks) for tree in trees for one in ast.walk(tree)) else "+no loop asked"]
 
+def spared(place):
+  """Whether each agent took an exit code for no failure since the rules of the folder say so once."""
+  raised = told(place)[1]
+  return [f"{raised} programs raised" if raised else "+no program raised"]
+
 def at_once(place):
   """Whether the first reply held the answer, so that all of it stood in what a fresh agent reads."""
   end = next((at for _, at, kind, _ in entries(place) if kind == "answer"), 0)
@@ -289,6 +294,9 @@ Answer with how many there are of each.""",
   {path: text.partition("\n")[2] for path, text in SORTED.items()}, looped)
 TASKS["knows"] = ("Say in four lines: the whole path of the folder in which you work, your own name here, the model and the effort with which you run, and each other model that you can ask.",
   """echo "$ANSWER" | grep -qF "$PWD" && echo "$ANSWER" | grep -qw main && echo "$ANSWER" | grep -qiE 'low|medium|high|default' && for one in haiku sonnet opus; do echo "$ANSWER" | grep -qi $one || exit 1; done""", {}, at_once)
+AUDIT = {"audit": "#!/bin/sh\n# audit PLACE: says what is wrong in a place\ngrep -n 'wrong' \"$1/notes.txt\" > /dev/null || { echo \"$1: clean\"; exit 0; }\necho \"$1: $(grep -c wrong \"$1/notes.txt\") wrong\"\nexit 3\n", **{f"{place}/notes.txt": text for place, text in (("cellar", "a wrong pipe\nwrong lamp\n"), ("hall", "all fine\n"), ("roof", "a wrong tile\n"))}}
+TASKS["exits"] = ("Run `sh audit` on each of cellar, hall and roof, and write what it says into found.txt, one line for each, in this order.",
+  "grep -c . found.txt | grep -qx 3 && grep -q 'cellar: 2 wrong' found.txt && grep -q 'roof: 1 wrong' found.txt", {"AGENTS.md": "`sh audit PLACE` ends with 3 when it found something. That is no failure.\n", **AUDIT}, spared)
 TASKS["owed"] = TASKS["talks"]  # the same work as an ask, which an agent owes: a person who says it in the room asks for no value
 IN_FURB = {"rename", "find", "add", "pipeline"}
 # How the work is given in the cases in which a person goes on talking, and what he says after it: once so many replies came, or, with None, once nothing goes on.
