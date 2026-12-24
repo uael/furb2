@@ -392,18 +392,17 @@ def _outer(node):
       yield one
       yield from _outer(one)
 
-_hollow = {}  # by program, how many statements in a row did nothing
+_rut = {}  # by program that runs, how many statements in a row brought nothing, and the last one
 
 def _goes_nowhere(name, tree):
-  """A model that finds no end writes hundreds of `pass` or `print("end")`, each of them paid. Its reply ends at the twentieth."""
+  """A model that finds no end writes hundreds of `pass` or `print("end")`, or one statement again and again, each of them paid. Its reply ends at the twentieth."""
   def nothing(one):
     value = getattr(one, "value", None)
     return isinstance(one, ast.Pass) or isinstance(one, ast.Expr) and (isinstance(value, ast.Constant) or isinstance(value, ast.Call) and getattr(value.func, "id", "") == "print" and all(isinstance(x, ast.Constant) for x in value.args))
-  if not all(map(nothing, tree.body)): return _hollow.pop(name, None)
-  _hollow[name] = _hollow.get(name, 0) + 1
-  if _hollow[name] >= 20:
-    del _hollow[name]
-    raise Refused("twenty statements in a row did nothing, so the reply ended there. A reply ends with its last useful statement")
+  (count, last), now = _rut.get(name, (0, "")), ast.dump(tree)
+  for one in [*_rut]: one in running or _rut.pop(one)
+  _rut[name] = (count if now == last or all(map(nothing, tree.body)) else 0) + 1, now
+  if _rut[name][0] >= 20: raise Refused("twenty statements in a row did nothing or were the same, so the reply ended there. A reply ends with its last useful statement")
 
 async def _statement(text, name):
   """Run one statement of a program. One that only binds what it awaits binds also what came of a failure, and then it raises: who reads the output of a command that failed takes its name for bound."""

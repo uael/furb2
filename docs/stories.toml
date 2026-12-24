@@ -46,7 +46,7 @@ lines = [
   { says = "Each point of a report that he hands over stands as taken, as refused with its reason, or as open, before he asks.", at = "kits/wishes" },
   { says = "He asks whether a session can be closed, and reads yes, or what is still open, not pushed or left on the disk, before anything ends.", at = "crates/furb-session" },
   { says = "When his message ends a reply of which nothing was written yet, he sees that it begins again with his words, and never that something was stopped.", run = "flows:again", at = "crates/furb-window/widgets" },
-  { says = "Three messages that he sends one after another while a program runs are each answered, in their order, and none waits for the end of that program.", at = "crates/furb-agent/text" },
+  { says = "Three messages that he sends one after another while a program runs are each answered, in their order, and none waits for the end of that program.", run = "breaks:thrice", at = "crates/furb-agent/text" },
 ]
 
 [[story]]
@@ -663,7 +663,7 @@ lines = [
   { says = "An agent puts a text into the clipboard of the person, at home and over ssh, and one line says what lies there.", at = "crates/furb-window/widgets" },
   { says = "One command starts a server of MCP anew, so an agent has its changed tools at once.", run = "mcp", at = "kits/mcp" },
   { says = "It knows from its start in which folder it works, which model with which effort it is, and which models it can ask.", at = "crates/furb-agent/text" },
-  { says = "It takes the output and the errors of a command apart, each with what it wants to read of it, also while the command still runs.", at = "crates/furb-agent/text" },
+  { says = "It takes the output and the errors of a command apart, each with what it wants to read of it, also while the command still runs.", run = "breaks:streams", at = "crates/furb-agent/text" },
 ]
 
 [[story]]
@@ -709,7 +709,7 @@ lines = [
   { says = "A provider that he turns off writes nothing more from that moment, also when another one has the same model.", at = "crates/furb-session" },
   { says = "After another model is taken the context shows at once its share of what the new one can read, in tokens as the new one counts them, and the next compaction goes by it.", at = "kits/compact" },
   { says = "Once he has signed in to OpenRouter from the window, the next hold of the key dictates, with nothing to set and no restart.", at = "kits/openai" },
-  { says = "A reply that writes the same statement again and again is cut after a few of them, so a model that is caught in a loop costs cents and never dollars.", at = "crates/furb-agent/text" },
+  { says = "A reply that writes the same statement again and again is cut after a few of them, so a model that is caught in a loop costs cents and never dollars.", run = "walks:a reply that finds no end", at = "crates/furb-agent/text" },
 ]
 
 [[story]]

@@ -122,6 +122,7 @@ finally: awaits.pop(program.get())"""  # each of the programs that await one cal
 SHARES = [SHARED, SHARED.replace("await common\n", "await asyncio.gather(common, asyncio.sleep(0))\n"), SHARED.replace("try: awaits[program.get()] = 0; await common", "try:\n  awaits[program.get()] = 1\n  async with asyncio.timeout(1): await common")]
 PROGRAMS += [*SHARES * 2, *RING * 2, *[HELD, "globals().setdefault('box', asyncio.Queue()).put_nowait(1)"] * 3, *OWED, "a = bash('stopped'); stop(a.id)", "[stop(n) for n in [*running] if n != asyncio.current_task().id]", "stop('none')", *(f"await kit('{name}')" for name in LATER)]
 PLANTS = [
+  ("one statement that comes again and again is paid to its end", "(count if now == last or all(", "(count if all("),
   ("a list of files that were shown prints each of them whole", "  if type(v) in (list, tuple) and any(isinstance(x, Text) for x in v): return", "  if False: return"),
   ("a folder that is not there takes the agent", "  if code: raise Refused(f\"{folder or", "  if False: raise Refused(f\"{folder or"),
   ("a text asks for the room before its agent is born", 'if not (room := asks.get("room")): return None', 'if not (room := asks["room"]): return None'),
@@ -132,7 +133,7 @@ PLANTS = [
   ("a path that is not there says nothing of where it was sought", "raise Refused(_sought(a, error))", "raise Refused(error)"),
   ("a value that is there cannot be awaited", "return await _ready(x)", "return await x"),
   ("a value that is there cannot be awaited inside of a statement", "        if isinstance(one, ast.Await): one.value", "        if False: one.value"),
-  ("a reply that finds no end is paid to its end", "  if _hollow[name] >= 20:", "  if False:"),
+  ("a reply that finds no end is paid to its end", "  if _rut[name][0] >= 20:", "  if False:"),
   ("a text with a fault is repaired by nobody", "_own.get(kind, []) + hooks[kind]", "hooks[kind]"),
   ("a person reads nothing of a text with a fault", '  send("say", "@people", "", f"The last change', '  str(f"The last change'),
   ("a call is printed as an address", "Call.__repr__ = Ask.__repr__ = _named", "Call.__repr__ = _named"),
@@ -941,7 +942,13 @@ def endless(texts, Walk):
   w = Walk(texts, []); w.say("")
   w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["first = 1\n" + "pass\nprint('end')\n" * 30 + "late = 1", 100])
   if w.kernel.names.get("first") != 1 or "late" in w.kernel.names: return "it runs to its end"
-  if not any("did nothing, so the reply ended" in text for _, text in w.furb.history + w.furb.inbox): return "the agent does not read why"
+  if not any("or were the same, so the reply ended" in text for _, text in w.furb.history + w.furb.inbox): return "the agent does not read why"
+  w = Walk(texts, []); w.say("")
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["rows = []\n" + "rows.append(1)\n" * 60 + "late = 1", 100])
+  if len(w.kernel.names["rows"]) != 19 or "late" in w.kernel.names: return f"one statement ran {len(w.kernel.names['rows'])} times"
+  w = Walk(texts, []); w.say("")
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["rows = []\n" + "rows.append(1)\nrows.append(2)\n" * 15 + "late = 1", 100])
+  if "late" not in w.kernel.names: return "statements that differ end a reply"
 
 @own("a report that is printed and never answered")
 def printed(texts, Walk):
