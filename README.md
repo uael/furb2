@@ -119,7 +119,7 @@ BENCH_BOUND=20 cargo xtask compare play 1 furb,pi,claude --tasks ten \
 curl -fsSL https://github.com/uael/furb2/releases/latest/download/install.sh | sh
 ```
 
-It runs on a Mac with Apple silicon and on Linux, on x86_64 and arm64. Where the machine has no `python3` of 3.9 or newer, the installer brings one that only furb uses, another 24 to 32 MB to download.
+It runs on a Mac with Apple silicon and on Linux, on x86_64 and arm64. On Windows it runs in WSL 2, the Linux that comes with Windows: type `wsl --install` in PowerShell, open the Ubuntu that this brings, and run the same line there. Where the machine has no `python3` of 3.9 or newer, the installer brings one that only furb uses, another 24 to 32 MB to download.
 
 [The script](xtask/install.sh) downloads one archive of about 20 MB, compares its SHA-256, and unpacks about 60 MB into `~/.local/share/furb`. It puts a link at `~/.local/bin/furb`, and one marked line into the startup file of your shell when that folder is not in your `PATH` yet. It needs no `sudo`.
 

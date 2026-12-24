@@ -70,6 +70,8 @@ def script(base, text):
   offer(1)
   code, said = he.run(f"PATH={tool(base, 'uname', 'echo SunOS sun4u')}:$PATH; curl -fsSL {he.at}/install.sh | sh")
   if not code or "SunOS sun4u" not in said or "It runs on:" not in said or he.data.exists(): return "another system", said
+  code, said = he.run(f"PATH={tool(base, 'uname', 'echo MINGW64_NT-10.0-26100 x86_64')}:$PATH; curl -fsSL {he.at}/install.sh | sh")
+  if not code or "wsl --install" not in said or he.data.exists(): return "a shell of Windows", said
   whole = (he.site / f"furb-{HERE}.tar.gz").read_bytes()
   (he.site / f"furb-{HERE}.tar.gz").write_bytes(whole[:-9] + b"x" + whole[-8:])
   code, said = he.line()
@@ -169,6 +171,7 @@ PLANTS = {  # each play, and what it must see: its law, and the edit of xtask/in
     ('a wrong archive', '= "$wanted" ] || fail', '= "$wanted" ] || true || fail'),
     ('a furb of others', '"$DATA"/*) ;; *) fail', '*) ;; none) fail'),
     ('another system', '*) target=none ;;', '*) target=aarch64-apple-darwin ;;'),
+    ('a shell of Windows', 'case $on in MINGW*', 'case $on in none*'),
     ('his shell', '[ -z "$(tail -c 1 "$file" 2>/dev/null)" ] || echo', 'true || echo'),
     ('the same again', 'if ! grep -qsF "$MARK" "$file"; then', 'if true; then'),
   ],

@@ -1157,7 +1157,7 @@ lines = [
   { says = "He opens any of his sessions in a browser with nothing to install, and reads, speaks and answers there as in the window.", at = "crates/furb-protocol" },
   { says = "On the day that the desktop app lands he reads where he looks for it how he gets it and starts it.", at = "docs" },
   { says = "The desktop app runs on a Mac first, and on Windows and Linux from the same code.", at = "crates" },
-  { says = "On Windows furb says that it does not run there, and names the way that works.", at = "crates/furb" },
+  { says = "On Windows furb says that it does not run there, and names the way that works.", run = "installer + installs", at = "crates/furb" },
 ]
 
 [[story]]

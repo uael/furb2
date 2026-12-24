@@ -22,6 +22,7 @@ take() {
 system() {
   on=$(uname -sm)
   [ "$on" != "Darwin x86_64" ] || [ "$(sysctl -n sysctl.proc_translated 2>/dev/null)" != 1 ] || on="Darwin arm64"  # a shell that runs translated on Apple silicon
+  case $on in MINGW* | MSYS* | CYGWIN*) fail "furb does not run on Windows itself. It runs in WSL, the Linux that comes with Windows. Type  wsl --install  in PowerShell, open the Ubuntu that this brings, and run the same line there" ;; esac
   case $on in
     "Darwin arm64") target=aarch64-apple-darwin ;;
     "Linux aarch64" | "Linux arm64") target=aarch64-unknown-linux-musl ;;
