@@ -1,7 +1,7 @@
 """far: does furb reach a session on another machine through a real ssh? The other machine is a container of Linux with its own sshd, which
 keeps its own files, its own account and its own keys. The window runs here, in a terminal of xtask/check/window.py.
 
-  uv run xtask/check/far.py [DIR]    DIR is what xtask/dist.py built, target/linux when none is named
+  uv run xtask/check/far.py [DIR]    DIR is what xtask/dist.py built for Linux, below target/dist when none is named
 
 It needs Docker, and the network once, to put sshd into the image. No setting of ssh of this machine is read or changed."""
 # /// script
@@ -132,7 +132,7 @@ def judge(m):
       except OSError: pass
 
 def main():
-  dist = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / "target/linux").resolve()
+  dist = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / "target/dist/aarch64-unknown-linux-musl").resolve()
   if not (dist / "furb").exists(): sys.exit(f"{dist} holds no furb for Linux: python3 xtask/dist.py builds it")
   base = goes(pathlib.Path(tempfile.mkdtemp(prefix="furb-far-", dir="/tmp")).resolve())
   (base / "room").mkdir()

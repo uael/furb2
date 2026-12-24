@@ -16,3 +16,7 @@ wasmtime = { version = "52", default-features = false, features = ["async", "cac
 
 [dev-dependencies]
 compio = { workspace = true }
+
+[features]
+# The compiler of the interpreter for each system, which only a release needs.
+everywhere = ["wasmtime/all-arch"]

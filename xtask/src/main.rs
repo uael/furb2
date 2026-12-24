@@ -62,9 +62,9 @@ enum Task {
     #[command(subcommand)]
     part: Part,
   },
-  /// Build the folder of furb that runs on Linux with nothing beside it
+  /// Build furb for each system, and the script that installs it
   Release {
-    /// Where it goes [default: target/linux]
+    /// Where it goes [default: target/dist]
     out: Option<String>,
   },
 }
