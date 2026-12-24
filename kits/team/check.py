@@ -9,6 +9,12 @@ WORDS = {("expert", "about"): ("agent1", "agent1"), ("land", "paths"): ("['x']",
 
 PLANTS = [
   ("the shortest part that holds a path decides", "return max(tops, key=lambda one: one[:2])[2]", "return min(tops, key=lambda one: one[:2])[2]"),
+  ("each change of the settings renames him again", "not in _did and", "not in () and"),
+  ("his old name is of nobody", 'one.get("was", []))), None)', "[])), None)"),
+  ("whoever needs him leaves him his old name", "return await _renamed(living[0])", "return living[0]"),
+  ("each agent renames the experts", '"by" in getattr(me, "given", {}) or not any', "not any"),
+  ("what was kept by his old name is lost", "if old != new: await", "if False: await"),
+  ("each change of the settings is told by itself", 'inbox[:] = [t for t in inbox if', "[t for t in inbox if"),
   ("two experts of one part live on", '  if first != name: kits["agents"].retire(name)', "  if False: pass"),
   ("an expert begins without his craft", 'for s in one.get("skills", [])]', "for s in []]"),
   ("somebody whom it does not touch weighs too", "for p in about if", "for p in about + ['check'] if"),
@@ -149,7 +155,30 @@ def tells(texts, Walk):
   if not any(to == "dx" and "15 minutes" in text for to, text in w.says): return "the owner of the tools hears nothing"
   if "Experts:" in _all(_w(texts, Walk, "judge", {"bare": True})) or "Experts:" not in _all(_w(texts, Walk, "judge")): return "one that begins bare reads who the others are, or nobody does"
 
-SCENES = {"an expert stays": stays, "who knows a part": knows, "a decision of those whom it touches": decides, "a close decision": close, "a landing": lands, "two change one file": meets, "a place for what is heavy": waits, "who is who": tells}
+def renames(texts, Walk):
+  """An expert whose name changes in the settings stays the same agent: the first agent renames each that lives, once, whoever needs him first does it too, and nobody begins a second one."""
+  texts = {**texts, "agents": texts["agents"] + "\nasync def rename(old, new, *_):\n  me.renamed = [*getattr(me, 'renamed', []), [old, new]]\n  return new\n"}
+  new = {"experts": [{**EXPERTS[0], "name": "vault", "was": ["store"]}, *EXPERTS[1:]]}
+  did = lambda w: getattr(w.furb.me, "renamed", [])
+  w = _w(texts, Walk)
+  for more in {}, {"was": ["tools"]}:  # a change of the settings can come as several events
+    w.kits["team"][2] = {**GIVEN, "experts": [*new["experts"][:2], {**EXPERTS[2], **more}]}; w.step("kit", *w.kits["team"]); _files(w)
+  _live(w, "store", "store2", "door"); _live(w, "vault", "vault2", "door")
+  if did(w) != [["store", "vault"], ["store2", "vault2"]]: return f"the first agent renames {did(w)}"
+  w.say(""); _files(w)
+  if (n := _all(w).count("vault (was store): src/store")) != 1: return f"he reads the new names {n} times"
+  for about in "src/store/a", "store", "vault":
+    w = _w(texts, Walk, "judge", {}, **new)
+    if _open(w, "talk"): return "one that another agent began renames too"
+    _does(w, f"print('it is', await expert({about!r}))"); _live(w, "store", "door")
+    if did(w) != [["store", "vault"]] or "it is vault" not in _all(w) or _talks(w, "begin"): return f"who asks for {about} renames {did(w)} and reads {_all(w)[-200:]}"
+  w = _w(texts, Walk, "store", {}, **new)
+  if "You are store, the expert of src/store" not in _all(w): return "before his new name he does not know what is his"
+  w.step("named", "vault", "@ann"); [n] = _open(w, "bash")
+  if json.loads(w.open[n][2][1]) != {"old": "store", "new": "vault"}: return f"what is kept by his old name is told {w.open[n][2]}"
+  if not getattr(w.furb.me, "kept", False): return "with his new name he does not stay"
+
+SCENES = {"an expert has a new name": renames, "an expert stays": stays, "who knows a part": knows, "a decision of those whom it touches": decides, "a close decision": close, "a landing": lands, "two change one file": meets, "a place for what is heavy": waits, "who is who": tells}
 
 def heavy_waits(w):
   """A heavy command that finds no place shows once, under the words that the agent wrote, and says that it waits. What it wrote then stands alone."""

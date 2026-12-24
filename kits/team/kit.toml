@@ -9,6 +9,7 @@ about = "Who is the expert of which part, such as { name = \"store\", owns = [\"
 
 [settings.experts.fields]
 name = { type = "text", about = "The name of the agent" }
+was = { type = "list of texts", about = "The names that he had. The living agent of such a name takes the new one, with all that he knows, and is still found by the old one" }
 owns = { type = "list of texts", about = "His files and folders, from the top of the repository. The longest path that fits a file says whose it is" }
 skills = { type = "list of texts", about = "The skills of his craft, which he reads before anybody asks him" }
 model = { type = "text", about = "His model with its effort, such as opus/high. With none he takes that of who needed him first" }

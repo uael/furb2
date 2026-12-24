@@ -27,9 +27,17 @@ _own = vars(me).setdefault("team", {"edits": {}})
 _edits = _own["edits"]  # when you first changed a path since you landed it
 
 def _under(path, top): return path == top or path.startswith(top.rstrip("/") + "/")
-def _named(name): return next((one for one in settings["experts"] if re.fullmatch(re.escape(one["name"]) + r"\d*", str(name))), None)
+def _named(name):
+  """Who an agent of that name is. The name that somebody has now goes before one that another had."""
+  fits = lambda one, those: any(re.fullmatch(re.escape(own) + r"\d*", str(name)) for own in those)
+  return next((one for one in settings["experts"] if fits(one, [one["name"]])), None) or next((one for one in settings["experts"] if fits(one, one.get("was", []))), None)
+def _now(name):
+  """The name that an expert shall have, from the one that he has."""
+  one = _named(name)
+  own = next((own for own in [one["name"], *one.get("was", [])] if re.fullmatch(re.escape(own) + r"\d*", str(name))), name) if one else name
+  return one["name"] + str(name)[len(own):] if one else name
 def _me(): return (_named(me.name) or {}).get("name")
-def _table(): return "; ".join(f"{one['name']}: {', '.join(one.get('owns', []))}" for one in settings["experts"]) or "none"
+def _table(): return "; ".join(f"{one['name']}{' (was ' * bool(one.get('was'))}{', '.join(one.get('was', []))}{')' * bool(one.get('was'))}: {', '.join(one.get('owns', []))}" for one in settings["experts"]) or "none"
 
 def _owner(path):
   """Whose part a path is: the longest one that holds it."""
@@ -41,11 +49,19 @@ async def _expert(about):
   one = _named(about) or _owner(about)
   if not one: raise Refused(f"{about} has no expert, so it is yours to change. Experts: {_table()}")
   if one["name"] == _me(): return me.name
-  if living := await _living(one["name"]): return living[0]
+  if living := await _living(one["name"]): return await _renamed(living[0])
   name = await kits["agents"].start_agent(one["name"], one.get("model", ""), [f"await skill({s!r})" for s in one.get("skills", [])])
   first = (await _living(one["name"]) or [name])[0]
   if first != name: kits["agents"].retire(name)  # somebody else began him at the same moment
   return first
+
+async def _renamed(name):
+  """An expert under the name that he has now. One that somebody else gave him a moment ago is no fault."""
+  if (new := _now(name)) == name: return name
+  try: await kits["agents"].rename(name, new)
+  except Refused:
+    if new not in [one["name"] for one in await kits["agents"].agents()]: raise
+  return new
 
 async def _decide(question, options, about, minutes):
   if len(options) < 2: raise Refused("one option is no choice: do it")
@@ -137,6 +153,23 @@ def _stays(*_):
   """An expert stays where people see him, also after his answer. kits/agents loads first, so on a copy this comes after its word."""
   if _me(): me.kept = True
 
+_did = set()  # a change of the settings comes as several events, and each living expert is renamed once
+@on("kit", "created", "set")
+async def _renames(*_):
+  """The first agent gives each living expert his new name, also one that rests and hears of no setting. Who begins with an old name by then is found by expert()."""
+  if "by" in getattr(me, "given", {}) or not any(one.get("was") for one in settings["experts"]): return
+  for one in await kits["agents"].agents():
+    if (name := one["name"]) not in _did and _now(name) != name: _did.add(name); await _renamed(name)
+
+_own.setdefault("name", me.name)
+@on("created")
+def _born(name, *_): _own["name"] = name  # a copy came with that of its source
+@on("named")
+async def _keeps(new, *_):
+  """What the program of this kit keeps by the old name counts for the new one."""
+  old, _own["name"] = _own["name"], new
+  if old != new: await _program("named", old=old, new=new)
+
 @on("created", "kit", "set", "forget")
 async def _tells(*_):
   """Who you are here and who knows what, told again when a compaction took it."""
@@ -144,4 +177,5 @@ async def _tells(*_):
   one = _named(me.name)
   pace_ = dict(await files([".git/team/pace.txt"], before_reply=True)).get(".git/team/pace.txt", "")
   now = (f"You are {me.name}, the expert of {', '.join(one.get('owns', []))}: what changes there is yours to decide, to test and to keep good." if one else "You own no part here. Give each thing to its expert.") + f"\nExperts: {_table()}"
+  inbox[:] = [t for t in inbox if t[0] != "team" or "\nExperts: " not in t[1]]  # several changes of the settings are read as one
   if not any(now in t[1] for t in history + inbox): to_inbox("team", "\n".join([now, pace_] if pace_ else [now]))

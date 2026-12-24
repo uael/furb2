@@ -353,9 +353,21 @@ async def _look():
   told.update({r["id"]: _line(r) for r in new})
   if how or new: to_inbox("wishes", "\n".join([_HOW] * bool(how) + [_line(r) for r in new] + [f"The list also holds what is over, {' and '.join(past)}: print(await wishes(every=True)) before you say what was asked or done here."] * bool(how and past)))
 
+_own.setdefault("name", me.name)
+@on("named")
+async def _has_new_name(new, *_):
+  """An agent has a new name, and what it asked for or works on stays its own."""
+  old, _own["name"] = _own["name"], new
+  def put(rows):
+    for r in rows:
+      if r["agent"] == old: r["agent"] = new
+      if old in r.get("with", []): r["with"] = [new if one == old else one for one in r["with"]]
+  if old != new and not _bare(): await _rewrite(put)
+
 @on("created")
-async def _created(*_):
+async def _created(name, *_):
   """A copy sorts nothing that was said to its source. What an earlier session left open is told and waits for a word."""
+  _own["name"] = name
   _own["said"] = []
   await _look()
   _own["asked"] = _open()

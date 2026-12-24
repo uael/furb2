@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""team.py heavy MOST PLACES | slow | edit | landed | pace [CAUSE]: what several agents in one worktree share, for the verbs of the kit team. Each but pace reads its words on stdin, as JSON.
+"""team.py heavy MOST PLACES | slow | edit | landed | named | pace [CAUSE]: what several agents in one worktree share, for the verbs of the kit team. Each but pace reads its words on stdin, as JSON.
 
 heavy    {command, stdin}, run in one of the few places that all share. A short one goes before the longer ones. While it waits it says so in a line, which who asked for the command never gets.
 slow     {who, what, seconds}: keep one line on lost time.
 edit     {who, path}: keep that he changes it, and say who else has an edit there that has not landed. git says whether one is open, and only what write() wrote is known.
 landed   {who, title, paths, first, seconds, ok}: keep one line on a change that landed, or did not.
+named    {old, new}: an agent has a new name.
 pace     how long a change takes until it landed, how many repair another, and what the time was lost on. With a CAUSE, that one is repaired and counts anew.
 
 All of it stands in the folder `team` of the git folder, so no commit holds it and every worktree has the same."""
@@ -38,6 +39,14 @@ def kept(name, new=None):
   path.with_suffix(f".{os.getpid()}").write_text(json.dumps(new))
   path.with_suffix(f".{os.getpid()}").replace(path)
 
+def now(who):
+  """The name that an agent has now, from any that he had."""
+  return kept("names").get(who, who)
+
+def named(old, new):
+  """An agent has a new name. What is kept by the old one counts for him, so nothing of it is written again."""
+  with alone("names"): kept("names", {**{one: new if to == old else to for one, to in kept("names").items() if one != new}, old: new})
+
 def line(kind, **what):
   with open(OWN / "lines.jsonl", "a") as file: file.write(json.dumps({"kind": kind, "at": round(time.time(), 1), **what}) + "\n")
 
@@ -56,8 +65,8 @@ def held(path, mode="a+"):
 
 def ahead(me):
   """Whether a living command goes before this one. Each place that an agent holds puts what he asks for next as much later as a long command, so one who cut his work in many parts leaves the others a place."""
-  holds = collections.Counter(path.read_text() for path in OWN.glob("place*"))
-  turn = lambda when, pid, who="": [when + LATER * (holds[who] if who else 0), pid]
+  holds = collections.Counter(now(path.read_text()) for path in OWN.glob("place*"))
+  turn = lambda when, pid, who="": [when + LATER * (holds[now(who)] if who else 0), pid]
   for path in OWN.glob("*.waits"):
     if path == me[1]: continue
     with contextlib.suppress(FileNotFoundError):  # it took its place since the look
@@ -142,7 +151,7 @@ def edit(who, path):
   if open_.returncode: return {}  # it stands outside of this repository
   with alone("edits"):
     all_ = {key: those for key, those in kept("edits").items() if time.time() - max(those.values()) < 7 * 86400}
-    those = all_.get(full, {}) if open_.stdout.strip() else {}
+    those = {now(one): at for one, at in (all_.get(full, {}) if open_.stdout.strip() else {}).items()}
     all_[full] = {who: time.time(), **those}
     kept("edits", all_)
   return {"others": {one: time.strftime("%H:%M", time.localtime(at)) for one, at in those.items() if one != who}}
@@ -154,7 +163,7 @@ def took(who, paths, ok):
   with alone("edits"):
     all_ = kept("edits")
     for full in [full for full in all_ if any(full == top or full.startswith(top + os.sep) for top in tops)]:
-      for one in all_.pop(full): one == who or found.setdefault(one, []).append(os.path.relpath(full))
+      for one in map(now, all_.pop(full)): one == who or found.setdefault(one, []).append(os.path.relpath(full))
     kept("edits", all_)
   return found
 
@@ -165,7 +174,7 @@ def causes():
   lost = {}
   for row in lines():
     if row["kind"] == "repaired": lost.pop(row["what"], None)
-    if row["kind"] == "lost": one = lost.setdefault(row["what"], [0, 0, set()]); one[0] += row["seconds"]; one[1] += 1; one[2].add(row["who"])
+    if row["kind"] == "lost": one = lost.setdefault(row["what"], [0, 0, set()]); one[0] += row["seconds"]; one[1] += 1; one[2].add(now(row["who"]))
   return sorted(lost.items(), key=lambda one: -one[1][0])
 
 def loud():
@@ -197,6 +206,7 @@ def main():
   if word == "heavy": return heavy(float(rest[0]), int(rest[1]), **json.load(sys.stdin))
   elif word == "slow": line("lost", **json.load(sys.stdin)); print(json.dumps({"loud": loud()}))
   elif word == "edit": print(json.dumps(edit(**json.load(sys.stdin))))
+  elif word == "named": named(**json.load(sys.stdin))
   elif word == "landed":
     said = json.load(sys.stdin)
     line("landed", **said); (OWN / "pace.txt").write_text(told(brief=True))

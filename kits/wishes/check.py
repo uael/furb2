@@ -20,6 +20,8 @@ LINES = {
 }
 ALWAYS = {("goal", "words"), ("prove", "id"), ("prove", "command"), ("prove", "result"), ("drop", "why")}
 PLANTS = [
+  ("a wish stays with the old name of its agent", '      if r["agent"] == old: r["agent"] = new\n', ""),
+  ("who works on a wish keeps its old name there", "[new if one == old else one for one", "[one for one"),
   ("what a person asks for by an ask is said by nobody", "(t[0], asks_ and asks_[1])", "(t[0],)"),
   ("an agent asks in the name of a person", "[^\\n]*\\]$", "[^\\n]*\\]"),
   ("a proof waits behind each short command", "in (120, 600)", "in (600, 600)"),
@@ -386,6 +388,16 @@ def bare(texts, Walk):
 
 def _put(*those): return "".join("[[wish]]\n" + "".join(f"{k} = {json.dumps(v)}\n" for k, v in {"source": "notes.txt", "state": "open", **r}.items()) for r in those)
 
+def named(texts, Walk):
+  """An agent gets a new name while it works on a wish. What it asked for and what it works on stays its own on the list, and that of others does too."""
+  w = _begun(texts, Walk); w.settle()
+  w.disk = {PATH: _put({"id": "wish1", "agent": "agent1", "words": "paint the red door"}, {"id": "wish2", "agent": "main", "with": ["ann", "agent1"], "words": "a blue gate"}, {"id": "wish3", "agent": "main", "words": "go on"})}
+  w.step("named", "painter", "@ada")
+  for _ in range(3):
+    for name, a in [*w.open.items()]:
+      if a[0] in ("read", "files", "write"): w.give(name, w.good(a[0], a[2]))
+  if (got := [(r["agent"], r.get("with")) for r in rows(w)]) != [("painter", None), ("main", ["ann", "painter"]), ("main", None)]: return f"after its new name the list says {got}"
+
 def holds(texts, Walk):
   """An agent has a wish while an ask that names it, or holds its words, is open. Its answer frees the wish, and who gave it away hears so when nothing proved it."""
   w = _begun(texts, Walk); who = lambda: [r.get("with") for r in rows(w)]
@@ -563,4 +575,4 @@ else:
 say("noted")""", held)}
 WINDOW_PLANTS = {"closes": ('f"back {int(me.now)}" if k in late and len(late) > 1 else k', "k"), "held": ("name == \"main\" or works_(name)", "True")}
 
-SCENES = {"a person asks for work": owed, "a proof that lasts": played, "a proof that lasts and has a place": lambda *x: played(*x, heavy=True), "what ends says what can be tried": tells, "a goal is reached": reached, "a goal that does not move": stuck, "a goal is stopped": halted, "what is no goal": idle_goals, "an answer frees a wish while the list is read": freed, "a wish is with another one before its agent rests": taken, "an agent has what its asks name": holds, "two have one wish": beside, "nobody works on a wish": lost, "a wish is given to another one": assigned, "two agents hear nearly the same": nearly, "an agent that begins bare": bare, "furb itself speaks to an agent": itself, "a wish is said again, and somebody else ends it": gathers, "a rule for each folder": reaches, "one list for all worktrees": shares, "a wish comes while it is proved": raced, "a wish ends by a proof": proves, "an agent rests with a list": rests, "a copy goes on beside its source": copied, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken}
+SCENES = {"an agent has a new name": named, "a person asks for work": owed, "a proof that lasts": played, "a proof that lasts and has a place": lambda *x: played(*x, heavy=True), "what ends says what can be tried": tells, "a goal is reached": reached, "a goal that does not move": stuck, "a goal is stopped": halted, "what is no goal": idle_goals, "an answer frees a wish while the list is read": freed, "a wish is with another one before its agent rests": taken, "an agent has what its asks name": holds, "two have one wish": beside, "nobody works on a wish": lost, "a wish is given to another one": assigned, "two agents hear nearly the same": nearly, "an agent that begins bare": bare, "furb itself speaks to an agent": itself, "a wish is said again, and somebody else ends it": gathers, "a rule for each folder": reaches, "one list for all worktrees": shares, "a wish comes while it is proved": raced, "a wish ends by a proof": proves, "an agent rests with a list": rests, "a copy goes on beside its source": copied, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken}

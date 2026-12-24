@@ -134,8 +134,10 @@ def edits(room):
   (room.at / "p0/a").write_text("ada was here\n")
   if [*(said := edit("bob"))] != ["ada"] or not said["ada"][2:3] == ":": return f"the second one hears {said}"
   if (said := edit("bob", "p1/a")) != {}: return f"at another file he hears {said}"
+  room.begin("named", old="ada", new="eve").communicate(timeout=20); room.begin("named", old="eve", new="fay").communicate(timeout=20)
+  if [*(said := edit("bob"))] != ["fay"] or edit("fay") and "fay" in edit("fay"): return f"after two new names of the first one he hears {said}"
   if (said := land("bob", False)) != {}: return f"a landing that was refused took {said}"
-  if (said := land("bob", True)) != {"ada": ["p0/a"]}: return f"the landing took {said}"
+  if (said := land("bob", True)) != {"fay": ["p0/a"]}: return f"the landing took {said}"
   if (said := edit("cem")) != {}: return f"after the landing he hears {said}"
   room.git("checkout", "p0/a")
   if (said := edit("dan")) != {}: return f"of an edit that was taken back he hears {said}"
@@ -144,7 +146,7 @@ def edits(room):
 PLANTS = [  # the case that must see it, what is wrong, the text and what stands in its place
   (places, "a place more than there are", "range(places))), None)", "range(places + 1))), None)"),
   (places, "the short one waits behind", "LATER * (most > 120)", "0"),
-  (fair, "one with many parts keeps all places", "LATER * (holds[who] if who else 0)", "0"),
+  (fair, "one with many parts keeps all places", "LATER * (holds[now(who)] if who else 0)", "0"),
   (aged, "short ones hold a long one for ever", "LATER * (most > 120)", "9e9 * (most > 120)"),
   (places, "more begin while the processor is busy", "idle() >= FREE", "idle() >= 0"),
   (wide, "no more begin while the processor is free", "idle() >= FREE", "idle() > 1"),
@@ -158,7 +160,9 @@ PLANTS = [  # the case that must see it, what is wrong, the text and what stands
   (quality, "no landing counts as work done again", "sum(map(bool, map(mends, held)))", "0"),
   (quality, "each repair counts", "< 3 * 86400", "< 9e9"),
   (edits, "an edit that was taken back is told", "if open_.stdout.strip() else {}", "if full else {}"),
-  (edits, "what landed is told as open", "for one in all_.pop(full)", "for one in all_[full]"),
+  (edits, "an edit under an old name is of somebody else", "return kept(\"names\").get(who, who)", "return who"),
+  (edits, "a second new name loses the first", "new if to == old else to for one", "to for one"),
+  (edits, "what landed is told as open", "map(now, all_.pop(full))", "map(now, all_[full])"),
   (edits, "a landing that was refused takes edits", "if not ok: return {}", "if ok is None: return {}"),
   (loudest, "it is told each time", "max(LOUD, 2 * told_.get(what, 0))", "LOUD"),
 ]
