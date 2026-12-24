@@ -13,7 +13,7 @@ Go over the screen word by word. For each noun answer: what does it show when he
 
 | He sees | He points | He presses |
 |---|---|---|
-| the model, the effort, who reads him, the folder | what it is and what a press does | the choices open right there, the current one marked. One press more changes it |
+| the model, the effort, who reads him, the folder | what it is and what a press does | the choices open right there, the current one marked. Who chooses there who reads him sees the page of that agent at once. One press more changes it |
 | an act of a program | what it gave, or why it failed | its whole output opens in its place |
 | a call that asks an agent | who answers, since when | the work of that agent, with the way back |
 | a name in code | its value now, and its type | the value opens. With ⌘ or ⌃, the line that made it |
@@ -29,8 +29,8 @@ Go over the screen word by word. For each noun answer: what does it show when he
 
 ## The pointer
 
-- The whole plate or word under the pointer lights in the next frame, and it alone. A hover changes ink and ground and never a cell: nothing moves, nothing gets longer. It is gone as soon as the pointer leaves.
-- What a thing is and what a press does stands in the foot while he points at it, so it hides nothing. What needs more than a row, such as a value or the whole of a cut text, opens after the pointer rests about 200 ms, beside the row or below it and never on it. A press opens it for good. While he drags, nothing comes.
+- The whole plate or word under the pointer lights in the next frame, and it alone. A hover changes ink and ground and never a cell, and its words take the brightest ink of the screen: nothing moves, nothing gets longer. It is gone as soon as the pointer leaves.
+- What a thing is and what a press does stands in the foot while he points at it, so it hides nothing. Of what a kit put there it names the kit. What needs more than a row, such as a value or the whole of a cut text, opens after the pointer rests about 200 ms, beside the row or below it and never on it. A press opens it for good. While he drags, nothing comes.
 - A press is a down and an up on one thing. He can leave before the up, and nothing happens. It counts also when the thing was drawn again between the two.
 - A drag selects text. At its end the text is copied, and one quiet line says so. Signs, line numbers and bars are not in the copy.
 - The second button opens the acts of the thing below it, right at the pointer: the usual one first, what destroys last and in `bad`.
@@ -45,19 +45,19 @@ Go over the screen word by word. For each noun answer: what does it show when he
 | `enter` | the main act of the chosen thing, the same as a press |
 | `esc` | one step back, and only one: the menu, the detail, the view, the agent. It never throws a draft away. Where no step back is left and work runs, the first press says that a second one stops it |
 | `tab` | takes what is offered, or goes to the next group |
-| `ctrl+c` | empties the input, or closes what is open. On an empty input it stops nothing without saying so first |
+| `ctrl+c` | empties the input, or closes what is open. With the input empty it refuses the question that has the keys, with no second press. On an empty input it stops nothing without saying so first |
 | `ctrl+d` twice | leaves. When work runs, he is told that it goes on |
 | `pageup` `pagedown` | half a screen |
 | a letter | writes. It is an act only in a view where nobody writes |
 
 - A key acts at once and with no animation, since he presses it a hundred times a day.
-- What he can do now stands in the foot, and `ctrl+p` finds each command by a few letters of its name.
+- What he can do now stands in the foot, and `ctrl+p` finds each command by a few letters of its name. One key loads the window anew with the draft kept, and stands beside that command there.
 - A new key: first `grep -rhoE '@key\([^)]*' window kits/*/window.py` for those that are taken.
 
 ## The input
 
 - **What he wrote is sacred.** It survives a view that opens, a question, a refusal, a new version of the window, a restart and a kill. No key of his draft ever answers something that opened by itself.
-- As he types, the rest of the newest line that begins so stands in `faint`. `→` takes all of it, and the key that jumps a word takes one word. `↑` goes through what he sent, first in this session, then in this project. A draft that he left for it comes back.
+- As he types, the rest of the newest line that begins so stands in `faint`. `→` takes all of it, and the key that jumps a word takes one word. It offers no command that failed and no path that is gone while another earlier line fits. `↑` goes through what he sent, first in this session, then in this project. A draft that he left for it comes back.
 - `/`, `$` and `@` open a list over the input while he goes on writing. It is filtered by what he types, says what each entry does, marks the current value, and goes on to the values: after `/model ` come the models.
 - A picture, a file and a long paste become a chip at their place in the text. A picture has a small colored icon and a name with a number and its true kind, such as image-1.png and then image-2.jpg. A press on a chip opens it, and one delete takes it away.
 - A question stands right above the input, and the input takes its hue while the question has the keys. One choice is lit from the start, a press or a number takes one, and the last is his own words, which he writes in the input. While a draft stands, the question waits and takes no key. With several open it is plain which one he answers.
@@ -77,8 +77,8 @@ Go over the screen word by word. For each noun answer: what does it show when he
 - One message gets one answer on the screen. While text streams, the same words never stand twice, and two answers never seem to come side by side.
 - What is there stays until the new one is ready. Never an empty frame, never a blink, never a thing that goes and comes back. What must come has its place and its last size from the first frame.
 - A loader that shows for less than 300 ms is a flash: begin it after that time. Two kinds of loader mean two kinds of work, or one is wrong. A loader ends when the work ends, also when he stopped it.
-- An error stays until he has read it. A line that goes by itself is only for what he need not know.
-- He can always go on: write, scroll, open and stop, whatever runs.
+- An error stays until he has read it. When what failed works again, one quiet line says so and what had stopped it. A line that goes by itself is only for what he need not know.
+- He can always go on: write, scroll, open and stop, whatever runs. What only tells somebody something holds up no work and never looks as if an answer were awaited.
 - Draw each state before you build: none, one, many, too many, comes, waits, asks, failed, refused, stopped, the link is lost.
 
 ## Motion
@@ -126,7 +126,7 @@ Good: 120 turns a second give 117 frames a second of 3 rows each, and the last o
 
 ## One idea more than was asked
 
-Doing what was asked gives a correct window, and never a great one. With each piece of work try one idea of your own for how it answers, moves or connects, small and a little bold. Build it, film it, and keep it only when the window is worse without it. Say in one line what you tried and why it stayed or went.
+Doing what was asked gives a correct window, and never a great one. With each piece of work try one idea of your own for how it answers, moves or connects, small and a little bold. Bring him two or three at once, an image of each, and work on with what he adds. Build it, film it, and keep it only when the window is worse without it. Say in one line what you tried and why it stayed or went.
 
 Ideas that stayed before: the call that asks an agent shines while that agent works. The row of an agent lights when he points at the line that waits for it, and the other way round. What was taken from a list keeps its color as a chip in the text. The bar of the input takes the color of what it is for, so he sees where his words go before he sends them.
 
