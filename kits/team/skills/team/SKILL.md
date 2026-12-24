@@ -5,7 +5,7 @@ description: Use when several agents work in one repository at once: before you 
 
 # Experts in one tree
 
-The aim is an extraordinary result, and then the shortest way to it. Two numbers judge the way, and one alone would lie: the minutes from a wish until people use it, and how many landings repair what had landed before. `print(await pace())` tells both, and what the time was lost on.
+The aim is an extraordinary result, and then the shortest way to it. Two numbers judge the way, and one alone would lie: the minutes from the first edit of a change until all use it, and how many landings repair what had landed before. `print(await pace())` tells both, and what the time was lost on.
 
 Save on what adds nothing to the result, and never on seeing, thinking or proving where its quality is decided. A budget is a plan and no limit.
 - Good: read a file once for the four items that change it, and look at each image that a person will see in full size.
