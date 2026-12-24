@@ -701,7 +701,7 @@ def closes(w):
   w.until("(?s)While you were away.*☐ Make a red door +\\d\\d:.*Reopened: the hinge broke.*● .*● .*sleep 600"); w.until("● Paint the wall blue"); w.until("Look at the wall"); w.until("✓ Paint the wall blue"); w.rest(1.5)  # what the window keeps goes to the disk a moment later
   w.kill(); w.open(); w.until("While you were away"); w.until("sleep 600"); w.rest(1)
   assert w.text().count("While you were away") == 1 and not any("● " in row[:95] for row in w.text().split("\n")), "it is told again:\n" + w.text()
-  w.press(*w.find("Look at the wall {4}")); w.until("Wishes +2 to review +1 open +2 done"); w.until("proof true")
+  w.press(*w.find("Look at the wall {4}")); w.until("Wishes +1 to review +1 open +1 done"); w.until("proof true")
 
 def held(w):
   """He sees who has each thing that he asked for, and what nobody has."""

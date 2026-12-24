@@ -273,7 +273,8 @@ def whole(room):
     if r["state"] == "open" and (far := round_(r)): shown.append(text((f"{far[0]}, {far[1]}", ""), (f"  {far[2]}", "dim"), lead="   ", most=2))
     if r.get("saw"): shown.append(text(("proof ", "faint"), (r.get("proof") or "", "code"), (f"  {short(r['saw'], 160)}", "dim"), (f"  {when(r.get('changed'))}", "faint"), lead="   ", most=4))
     if r.get("why"): shown.append(text((r["why"], "warn"), lead="   ", most=4))
-  return column(paged(column(text(("Wishes  ", "bold"), ("  ".join([f"{len(own.new)} to review"] * bool(own.new) + [many(len(of(s)), s) if s == "rule" else f"{len(of(s))} {s}" for s in SIGNS if of(s)]), "dim"), right=(f"{own.pick + 1} of {len(rows)}  ", "faint"), lead="  ", cut=True), "", *shown)), middle(""))
+  new = to_look()  # each wish counts once: what he has opened is no more to review
+  return column(paged(column(text(("Wishes  ", "bold"), ("  ".join([f"{len(new)} to review"] * bool(new) + [many(n, s) if s == "rule" else f"{n} {s}" for s in SIGNS if (n := len([r for r in of(s) if r not in new]))]), "dim"), right=(f"{own.pick + 1} of {len(rows)}  ", "faint"), lead="  ", cut=True), "", *shown)), middle(""))
 
 @wrap("input")
 def typed(box): return None if panel in dialogs and dialogs[-1] is panel else box
