@@ -30,7 +30,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | [agents](#agents) | Agents beside yours, fresh or a copy of you. | on |
 | browser | A real browser for your agents: they open a page, read, click and fill it, and look at it. It needs Chrome and Node. | off |
 | [ceiling](#ceiling) | Bounds what an agent may spend. | off |
-| choose | A choice between options: what each one does, a preview, one or several answers, and room for other words. | on |
+| [choose](#choose) | A choice between options: what each one does, a preview, one or several answers, and room for other words. | on |
 | [claude](#claude) | Claude, through the program Claude Code and your subscription, or a key of the API. | on |
 | [codex](#codex) | The models of OpenAI, through your subscription of ChatGPT. | on |
 | [compact](#compact) | Compacts the context when it grows too long. The agent chooses what stays. | on |
@@ -76,6 +76,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | `kits.agents.first_programs` | Programs that the main agent of a new session runs as its own first replies, before anybody speaks to it, such as a def that it should have or a command whose output it should know | `[]` |
 | `kits.agents.most` | How many agents that one agent began for its own work may owe it an answer at once. One more is refused, and consult() waits for a place. What a person begins does not count. 0 sets no bound | `6` |
 | `kits.agents.rest` | How many minutes after its last answer an agent that another agent began goes to rest: it leaves the list and the memory of this computer. Nothing of it is lost, and a word, an ask or a copy finds it as it was. The first agent of a session, one that a person began or talks with, and an expert stay. -1 lets each stay | `0` |
+| `kits.agents.scratch` | How many GB the scratch folder of an agent may hold. The agent reads once a day that it holds more, and a day later what nobody touched since goes, the oldest first, until it holds less. -1 sets no bound | `2` |
 
 ### ceiling
 
@@ -83,6 +84,12 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 |---|---|---|
 | `kits.ceiling.tokens` | How many tokens that came from no cache each agent may spend before a person is asked, or 0 for no bound | `0` |
 | `kits.ceiling.usd` | How many dollars each agent may spend at list price before a person is asked, or 0 for no bound | `0` |
+
+### choose
+
+| Setting | What it does | At the start |
+|---|---|---|
+| `kits.choose.lead` | An answer that weighs 70 or more is taken at once, with no question to you, when it leads the next one by so many points. You see that it was taken, and /decisions takes another way. What only you may allow is asked all the same. 0 asks you each time | `20` |
 
 ### claude
 
@@ -180,6 +187,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 
 | Setting | What it does | At the start |
 |---|---|---|
+| `kits.patience.look` | After how many minutes an agent reads what a command that it waits for wrote so far, once for each command, so that it works on meanwhile. A command to which it gave a timeout of its own was meant to be long, and tells nothing. 0 never tells | `1` |
 | `kits.patience.minutes` | After how many minutes of waiting an agent is asked. Each answer that brings nothing new doubles it, up to eight times | `15` |
 
 ### rex
