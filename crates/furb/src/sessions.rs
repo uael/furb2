@@ -1,15 +1,17 @@
-//! sessions: which sessions stand on this machine, and which of them a person means. Each folder has one of its own, and each `furb run`
-//! makes one more, so a word that names none goes to the one of the folder, and never in silence past those that run beside it.
+//! sessions: which sessions stand on this machine, and which of them a person means. Each folder has one of its own, and `furb run`
+//! and `furb sessions new` make one more, so a word that names none goes to the one of the folder, and never in silence past those that run beside it.
 use crate::{Here, talk::note};
 use furb_log::Log;
 use furb_machine::{Fault, Result, files::{self, Places}, now};
-use furb_protocol::MAIN;
-use std::{cmp::Reverse, env, ffi::OsString, fmt::Write as _, fs, os::unix::{ffi::OsStringExt as _, fs::MetadataExt as _, net::UnixStream}, path::{Path, PathBuf}, time::UNIX_EPOCH};
+use furb_protocol::{MAIN, Site, key, talk};
+use std::{cmp::Reverse, env, ffi::OsString, fmt::Write as _, fs, io::ErrorKind, os::unix::{ffi::OsStringExt as _, fs::MetadataExt as _, net::UnixStream}, path::{Path, PathBuf}, time::UNIX_EPOCH};
 
 /// The file of a session that names its folder.
 const FOLDER: &str = "folder";
 /// The file of a session that says which folder that is, whatever its name.
 const MARK: &str = "mark";
+/// The file of a session that stands beside the first one of its folder and stays. Without it that one is of a run, and ends with it.
+const STAYS: &str = "stays";
 
 struct One {
   name: String,
@@ -87,11 +89,52 @@ pub(crate) fn follow(here: &Here) -> Result<()> {
   let mark = fs::read_to_string(own.join(MARK)).ok();
   for one in fs::read_dir(own.parent().unwrap_or(own)).map_err(Fault::at(own))?.flatten().map(|one| one.path()) {
     if one != *own && place(&one).as_ref() == Some(&old) && fs::read_to_string(one.join(MARK)).ok() == mark {
+      if one.join(STAYS).exists() {
+        Site { session: one.clone(), folder: old.clone(), beside: None, stays: true }.end()?;
+      }
       put(&one, &here.site.folder)?;
     }
   }
   here.site.end()?;
   keep(here)
+}
+
+/// Whether the daemon of a session goes on when the process that started it is gone.
+pub(crate) fn stays(session: &Path, beside: Option<&str>) -> bool {
+  beside.is_none() || session.join(STAYS).exists()
+}
+
+/// Begin one more session in a folder, or with none in `files` of its own, and give its name once it stands.
+pub(crate) fn begin(folder: Option<&Path>) -> Result<String> {
+  let (key, first) = (key(), Here::find(folder.unwrap_or(Path::new("/")), None)?.site.session);
+  let all = first.parent().unwrap_or(&first);
+  fs::create_dir_all(all).map_err(Fault::at(all))?;
+  let here = match folder {
+    // Of two that begin at once in a new folder, one alone makes the first session.
+    Some(folder) => match fs::create_dir(&first) {
+      Ok(()) => Here::new(folder, None)?,
+      Err(why) if why.kind() == ErrorKind::AlreadyExists => {
+        let id = key.get(..8).unwrap_or(&key);
+        let session = Here::find(folder, Some(id))?.site.session;
+        crate::private(&session)?;
+        let stays = session.join(STAYS);
+        files::replace(&stays, b"").map_err(Fault::at(&stays))?;
+        Here::new(folder, Some(id))?
+      }
+      Err(why) => return Err(Fault::at(&first)(why)),
+    },
+    None => {
+      let session = all.join(crate::named(key.as_bytes()));
+      let own = session.join("files");
+      crate::private(&session)?;
+      let own = fs::create_dir(&own).and_then(|()| fs::canonicalize(&own)).map_err(Fault::at(&own))?;
+      put(&session, &own)?;
+      Here::new(&own, None)?
+    }
+  };
+  // A name leads to a session that has a log, so its first row comes before the name is told.
+  talk(&here.site, &mut here.daemon(), None, |line| Ok(line.get("entry").is_some()))?;
+  Ok(here.site.session.file_name().unwrap_or_default().display().to_string())
 }
 
 /// Go on in this folder with a session whose own one is gone, as after a move to another disk.
@@ -104,6 +147,11 @@ pub(crate) fn take(word: &str) -> Result<String> {
     return Err(Fault(format!("the folder of {} still stands: {}", one.name, places.short(old))));
   }
   if here.site.session.join(MAIN).exists() {
+    // The session of a folder that moved takes along those beside it.
+    here = here.made()?;
+    if place(&here.site.session.with_file_name(&one.name)).as_ref() == Some(&here.site.folder) {
+      return Ok(format!("{} goes on in {}", one.name, places.short(&here.site.folder)));
+    }
     return Err(Fault(format!("{} has a session of its own already, {}", places.short(&here.site.folder), here.site.session.file_name().unwrap_or_default().display())));
   }
   here.site.session.set_file_name(&one.name);

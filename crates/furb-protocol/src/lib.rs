@@ -149,8 +149,10 @@ pub struct Site {
   pub session: PathBuf,
   /// The folder in which it works.
   pub folder: PathBuf,
-  /// What names the session of one run, whose daemon ends with the process that started it. A session that stays has none.
-  pub once: Option<String>,
+  /// What names a session beside the first one of its folder. The first one has none.
+  pub beside: Option<String>,
+  /// Whether its daemon goes on once the process that started it is gone. That of a run ends with it.
+  pub stays: bool,
 }
 
 /// The daemon that this process started, if it did. Give the same one to each [`talk`] of a session.

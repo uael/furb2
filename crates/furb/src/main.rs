@@ -49,8 +49,8 @@ fn named(whole: &[u8]) -> String {
 
 impl Here {
   /// The place of a session, with its folder.
-  fn new(folder: &Path, once: Option<&str>) -> Result<Self> {
-    Self::find(folder, once)?.made()
+  fn new(folder: &Path, beside: Option<&str>) -> Result<Self> {
+    Self::find(folder, beside)?.made()
   }
 
   /// The same, once its folder stands.
@@ -64,12 +64,12 @@ impl Here {
   }
 
   /// The place of a session, whether one stands there or not. It makes nothing.
-  fn find(folder: &Path, once: Option<&str>) -> Result<Self> {
-    Self::on(folder, once, env::var_os("FURB_ROOT").map_or_else(own, |root| Ok(root.into()))?)
+  fn find(folder: &Path, beside: Option<&str>) -> Result<Self> {
+    Self::on(folder, beside, env::var_os("FURB_ROOT").map_or_else(own, |root| Ok(root.into()))?)
   }
 
   /// The same on the texts in `root`.
-  fn on(folder: &Path, once: Option<&str>, root: PathBuf) -> Result<Self> {
+  fn on(folder: &Path, beside: Option<&str>, root: PathBuf) -> Result<Self> {
     let home = PathBuf::from(env::var_os("HOME").ok_or_else(|| Fault("HOME names no folder".to_owned()))?);
     let moved = env::var_os("FURB_HOME").map(PathBuf::from);
     // FURB_HOME moves all that furb keeps, so a check never meets the settings of the person.
@@ -77,16 +77,17 @@ impl Here {
     let place = moved.unwrap_or_else(|| home.join(".furb"));
     let folder = fs::canonicalize(folder).map_err(Fault::at(folder))?;
     let mut name = sessions::of(&place.join("sessions"), &folder, named(folder.as_os_str().as_encoded_bytes()));
-    if let Some(once) = once {
-      name = format!("{name}-{once}");
+    if let Some(beside) = beside {
+      name = format!("{name}-{beside}");
     }
-    let site = Site { session: place.join("sessions").join(name), folder, once: once.map(str::to_owned) };
+    let session = place.join("sessions").join(name);
+    let site = Site { stays: sessions::stays(&session, beside), session, folder, beside: beside.map(str::to_owned) };
     Ok(Self { shipped: Shipped { root, home: place, mine, own: site.session.join("furb.toml") }, home, site })
   }
 
   /// The daemon for a word to this session. That of a run ends with who started it, so none is started there.
   fn daemon(&self) -> Daemon {
-    Daemon::new(self.site.once.is_none())
+    Daemon::new(self.site.stays)
   }
 
   fn places(&self) -> Places {
@@ -151,7 +152,7 @@ impl Here {
     }
     let program = env::current_exe().map_err(Fault::at("furb"))?;
     let words = self.words(&program, name.as_deref())?;
-    let open = far.map_or_else(|| json!({"open": self.site.folder, "session": self.site.once}), |far| json!({"open": far.folder}));
+    let open = far.map_or_else(|| json!({"open": self.site.folder, "session": self.site.beside}), |far| json!({"open": far.folder}));
     if let Some(name) = &name {
       self.site.session = self.shipped.home.join("far").join(named(name.as_bytes()));
       private(&self.site.session)?;
@@ -230,7 +231,7 @@ fn serve(here: &Here, comes: Comes) -> Result<()> {
     sessions::keep(here)?;
     far::keep(&here.shipped.home).map_err(Fault::at(&here.shipped.home))?;
     let listener = UnixListener::bind(&socket).await.map_err(Fault::at(&socket))?;
-    session.live(listener, site.once.is_some()).await?;
+    session.live(listener, !site.stays).await?;
     talk::stop_jobs(&site.session).map_err(Fault::at(&site.session))
   });
   if let Err(why) = &served {
@@ -319,7 +320,10 @@ enum Alone {
   },
   /// List the sessions of this machine. `furb --in <session> [<command>]` reaches one by its name, from any folder
   #[command(after_help = "Example: furb sessions")]
-  Sessions,
+  Sessions {
+    #[command(subcommand)]
+    act: Option<Act>,
+  },
   /// Go on in this folder with a session whose own folder is gone, as after a move to another disk. A new name on the same disk needs no word
   #[command(after_help = "Example: furb move 0123456789ab")]
   Move {
@@ -350,6 +354,14 @@ enum Alone {
   /// Serve a session again as the build before, with the program that a newer one stands in and the folder of its own texts
   #[command(hide = true)]
   Back { program: PathBuf, root: PathBuf, #[command(subcommand)] serve: Serve },
+}
+
+/// What `furb sessions` does beside its list.
+#[derive(Subcommand)]
+enum Act {
+  /// Begin one more session in a folder, or with no folder one that works in a place of its own, and print its name
+  #[command(after_help = "Example: furb --in $(furb sessions new .)")]
+  New { folder: Option<PathBuf> },
 }
 
 /// The words with which that build would serve the session.
@@ -470,7 +482,8 @@ impl Alone {
   fn call(self) -> Result<()> {
     match self {
       Self::Run { model, words } => talk::run(model.as_deref(), &words.task("run")?),
-      Self::Sessions => print(&sessions::list()?),
+      Self::Sessions { act: None } => print(&sessions::list()?),
+      Self::Sessions { act: Some(Act::New { folder }) } => print(&sessions::begin(folder.as_deref())?),
       Self::Move { session } => print(&sessions::take(&session)?),
       Self::Serve(Served { folder, run }) => serve(&Here::new(&folder, run.as_deref())?, Comes::Itself),
       Self::Try { at, serve: Serve::Serve(Served { folder, run }) } => serve(&Here::new(&folder, run.as_deref())?, Comes::Trial(&at)),

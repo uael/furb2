@@ -98,8 +98,8 @@ fn start(site: &Site) -> Result<process::Child> {
   let log = fs::OpenOptions::new().append(true).create(true).open(&path).map_err(Fault::at(&path))?;
   let program = env::current_exe().map_err(Fault::at(&path))?;
   let mut command = process::Command::new(&program);
-  command.arg("serve").arg(&site.folder).args(&site.once).process_group(0).stdout(process::Stdio::null()).stderr(log);
-  command.stdin(if site.once.is_some() { process::Stdio::piped() } else { process::Stdio::null() });
+  command.arg("serve").arg(&site.folder).args(&site.beside).process_group(0).stdout(process::Stdio::null()).stderr(log);
+  command.stdin(if site.stays { process::Stdio::null() } else { process::Stdio::piped() });
   command.spawn().map_err(Fault::at(&program))
 }
 

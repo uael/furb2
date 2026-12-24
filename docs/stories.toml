@@ -477,7 +477,7 @@ lines = [
   { says = "When he closes the last window on work that runs, he says whether it goes on, pauses or ends.", run = "flows:closes", at = "crates/furb-window" },
   { says = "He renames or moves the folder of a project, and its sessions still stand there.", run = "breaks:renamed", at = "crates/furb" },
   { says = "An agent opens a new session for him in a pane, in the folder and with the model that he names, and says when it is ready.", run = "window:another", at = "kits/rex" },
-  { says = "He begins a second session in a folder where one stands already.", at = "crates/furb-session" },
+  { says = "He begins a second session in a folder where one stands already.", run = "breaks:beside", at = "crates/furb" },
 ]
 
 [[story]]

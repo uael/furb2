@@ -38,6 +38,5 @@ A word means an id first, then the start of one, then a name. The acts take one 
 | `pause`, `resume` | No model is asked for any of its agents, or again. An ended or silent one is refused with that word |
 | `end` | Writes `ended` with who and when, then ends its daemon. With work under way it is refused with `ends`, and `--stop` stops that first, by a mark at each open job and a wait for its end, so also in a silent one. A window that is open reads who ended it and starts nothing. A first opening, a `furb say` or a press on its row takes the mark away and brings back all that it knew |
 | `remove` | `end`, and once no supervisor of it lives, its folder goes to the trash of the system, whole and in one step. The folder in which it worked stays. A name that lies there already gets a number behind it, and on Linux its `.trashinfo` is written first |
-| `new [<folder>]` | Begins one and prints its id. With no folder it works in `files` of its own folder |
 
 The kit gives `look(kit="sessions", said={})` for the list and `said={"size": [ids]}` for the sizes.
