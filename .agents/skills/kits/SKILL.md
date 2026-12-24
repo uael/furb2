@@ -30,7 +30,7 @@ Look at what stands in `kits/` first. A verb more on a kit that has the subject 
 
 | File | What it is |
 |---|---|
-| `kit.toml` | `about`, one line that a person reads in the list of kits. `default`, whether it is on for all. `[settings.x]` with `type`, `default`, `about`, `title`, one to four plain words that the window shows in place of the key, and `least` for a number that may be below 0. A `title` at the head names the kit itself |
+| `kit.toml` | `about`, one line that a person reads in the list of kits. `default`, whether it is on for all. `[settings.x]` with `type`, `default`, `about`, `title`, one to seven plain words that the window shows in place of the key, `words`, what a person reads and may type for a value that says nothing by itself, such as `{ "0" = "never", "*" = "* minutes" }` with `*` for each other value, and `least` for a number that may be below 0. A `title` at the head names the kit itself |
 | `agent.py` | the verbs and the hooks. It runs inside each agent |
 | `check.py` | scenes and planted faults, with no model |
 | `window.py` | a part of the window. Load the skill `window-widget` before you write one, for its code, and `window` for how it looks |

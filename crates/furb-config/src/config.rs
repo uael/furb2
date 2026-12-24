@@ -19,8 +19,8 @@ const SECRET: &str = "the place of a secret and never the secret: { file = \"~/a
 const KINDS: &str = "text, number, percent, seconds, secret, yes or no, words with \" or \" between them, or list of texts, numbers or tables";
 /// The models by what they are for. Where a model is named, the name of such a list stands for the first one of it that answers now.
 const LISTS: [(&str, &str, &str); 2] = [
-  ("cheap", "Small-work models", "The models for small work, such as [\"haiku/low\", \"codex/gpt-6-luna\"]. Where a model is named, cheap stands for the first of them that answers now, with its effort. By default the one that each provider names"),
-  ("strong", "Hard-work models", "The models for hard work, such as [\"opus/xhigh\"]. Where a model is named, strong stands for the first of them that answers now, with its effort. By default the one that each provider names"),
+  ("cheap", "Models for simple tasks", "The models for small work, such as [\"haiku/low\", \"codex/gpt-6-luna\"]. Where a model is named, cheap stands for the first of them that answers now, with its effort. By default the one that each provider names"),
+  ("strong", "Models for complex tasks", "The models for hard work, such as [\"opus/xhigh\"]. Where a model is named, strong stands for the first of them that answers now, with its effort. By default the one that each provider names"),
 ];
 const SOME: &str = "What a kit does with some models alone, by their name or its start, such as [models.\"opus*\".kits.clock]";
 const PARTS: &str = "What you alone want in one project, by its folder, such as [project.\"~/src/name\"]. It stands in your own file alone";
@@ -38,6 +38,8 @@ pub(crate) struct Setting {
   about: String,
   /// What a person reads in place of the key, or nothing where a kit names none.
   title: String,
+  /// What he reads and may type for a value, by the text of that value. `*` stands for each other one, and in its words for that value.
+  words: BTreeMap<String, String>,
   /// The lowest number that it takes.
   least: f64,
   /// What each table holds, in a list of tables.
@@ -205,7 +207,7 @@ fn schemas<'a>(all: impl IntoIterator<Item = &'a Setting>, head: &str) -> Map<St
 
 impl Setting {
   fn new(key: String, kind: &str, default: Value, about: String) -> Self {
-    Self { key, kind: kind.to_owned(), default, about, title: String::new(), least: 0.0, fields: Vec::new() }
+    Self { key, kind: kind.to_owned(), default, about, title: String::new(), words: BTreeMap::new(), least: 0.0, fields: Vec::new() }
   }
 
   /// The settings that a table names.
@@ -217,7 +219,7 @@ impl Setting {
   fn of(key: String, item: &Item) -> Outcome<Self> {
     let kind: String = given(item.get("type"))?;
     let mut one = Self::new(key, &kind, given(item.get("default"))?, given(item.get("about"))?);
-    (one.title, one.least) = (given(item.get("title"))?, given(item.get("least"))?);
+    (one.title, one.words, one.least) = (given(item.get("title"))?, given(item.get("words"))?, given(item.get("least"))?);
     one.fields = Self::all(item.get("fields"), "")?;
     let known = ["text", "number", "percent", "seconds", "secret", "list of texts", "list of numbers", "list of tables"];
     let why = if !known.contains(&kind.as_str()) && !kind.contains(" or ") {
@@ -301,9 +303,10 @@ impl Setting {
     all
   }
 
-  /// A value as a person types it: a text as it stands, and all else as TOML or JSON.
+  /// A value as a person types it: one of its words, a text as it stands, and all else as TOML or JSON.
   fn typed(&self, said: &str) -> Value {
-    let said = said.trim();
+    let means = |(value, words): &(&String, &String)| *value != "*" && *words == said.trim();
+    let said = self.words.iter().find(means).map_or(said.trim(), |(value, _)| value);
     match (self.kind.as_str(), said) {
       ("yes or no", "yes" | "on") => json!(true),
       ("yes or no", "no" | "off") => json!(false),
@@ -393,7 +396,7 @@ impl Config {
     let order = "The kits that come before the others, such as when two of them answer for one model".to_owned();
     let trust = "What you said yes to of all that this folder brings, each with its digest. Say yes, all or no".to_owned();
     let memory = "How much of the memory of the machine, in percent, one command may hold with all that it started, before furb ends it. A third of that while the machine is critically short".to_owned();
-    let core = [("model", "Model", "text", json!(MODEL), model), ("order", "Kit order", "list of texts", json!([]), order), ("memory", "Memory limit per command", "percent", json!(HALF), memory), (TRUST, "Trusted project content", "list of texts", json!([]), trust)];
+    let core = [("model", "Model", "text", json!(MODEL), model), ("order", "Load order of kits", "list of texts", json!([]), order), ("memory", "Memory limit per command", "percent", json!(HALF), memory), (TRUST, "Trusted project files", "list of texts", json!([]), trust)];
     let lists = LISTS.map(|(key, title, about)| (key, title, "list of texts", json!([]), about.to_owned()));
     let core = core.into_iter().chain(lists).map(|(key, title, kind, default, about)| Setting { title: title.to_owned(), ..Setting::new(key.to_owned(), kind, default, about) });
     let each = core.chain(all.kits.iter().flat_map(|kit| kit.settings.clone()));
@@ -936,7 +939,7 @@ impl Config {
       let (file, line) = from.clone().unzip();
       let fields: Vec<Value> = one.fields.iter().map(|field| json!({"key": field.key, "type": field.kind, "about": field.about})).collect();
       let with = self.kits.iter().find(|kit| on(&kit.name) == one.key).map(|kit| self.with(&kit.name));
-      json!({"key": one.key, "value": key.holds(), "default": one.default, "type": one.kind, "title": one.title, "about": one.about, "file": file, "line": line,
+      json!({"key": one.key, "value": key.holds(), "default": one.default, "type": one.kind, "title": one.title, "words": one.words, "about": one.about, "file": file, "line": line,
         "fields": fields, "with": with, "why": turned.as_ref().map(|(_, why)| why)})
     });
     json!({"keys": keys.collect::<Vec<_>>(), "wrong": self.wrong, "waits": self.waits})

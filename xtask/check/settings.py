@@ -25,7 +25,7 @@ class Open(Session):
     super().__init__(TMP / f"furb-{name}/{os.getpid()}", 1)
     kit = self.folder / "h/kits/greets"
     kit.mkdir()
-    (kit / "kit.toml").write_text('about = "Says hello."\ndefault = true\n[settings.word]\ntype = "text"\ndefault = "hello"\nabout = "What it says"\n[settings.key]\ntype = "secret"\nabout = "A key"\n')
+    (kit / "kit.toml").write_text('about = "Says hello."\ndefault = true\n[settings.word]\ntype = "text"\ndefault = "hello"\nabout = "What it says"\n[settings.key]\ntype = "secret"\nabout = "A key"\n[settings.most]\ntype = "number"\ndefault = 2\nabout = "How often"\nwords = { "0" = "no limit", "*" = "* times" }\n')
     (kit / "agent.py").write_text('def greet(who: str, times=1):\n  """Say hello to somebody."""\n  return " ".join([settings["word"], who] * times)\n')
     more = self.folder / "h/kits/more"
     more.mkdir()
@@ -387,6 +387,15 @@ def check(s, faults):
   law("hi there" in (got := s.command("/config kits.greets.word yo")) and "furb.toml:" in got, "/config names the old value and the line", got)
   law(s.value("kits.greets.word") == "yo" and s.command("/greet ada") == "yo ada", "a change by /config acts before its answer", s.value("kits.greets.word"))
   law((got := s.command("/run (await config('kits.greets.word', 'by an agent')).splitlines()[0]")).startswith("kits.greets.word was"), "config() of an agent", got)
+
+  law(s.config["kits.greets.most"].get("words") == {"0": "no limit", "*": "* times"} and s.config["kits.greets.word"].get("words") == {}, "the words for the values of a setting reach the window", s.config["kits.greets.most"])
+  law("is 0 " in (got := s.command("/config kits.greets.most no limit")) and s.value("kits.greets.most") == 0, "the words for a value set that value", got)
+  law((got := s.command("/config kits.greets.most * times")).startswith("refused") and '"* times"' in got and s.value("kits.greets.most") == 0, "the words for each other value are no value", got)
+  s.command("/config kits.greets.most default")
+  mute = s.folder / "h/kits/mute"; mute.mkdir(); (mute / "agent.py").write_text("")
+  (mute / "kit.toml").write_text('about = "Its words are no table of texts."\n[settings.most]\ntype = "number"\nabout = "How often"\nwords = { "0" = 7 }\n')
+  s.soon("words that are no texts", lambda: any("kits/mute/kit.toml" in one["file"] for one in s.wrong_))
+  shutil.rmtree(mute); s.soon("the end of that kit", lambda: not s.wrong_)
 
   kept = s.mine.read_text()
   s.mine.write_text(kept.replace('"by an agent"', "7") + '\n[kits.gretes]\nword = "x"\n')
