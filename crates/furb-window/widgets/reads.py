@@ -131,6 +131,20 @@ def _(*_):
 @on("key", "wheel")
 def _(*_): came_in.top = 0
 
+BEGINS = re.compile(r"[-*+•] |\d+[.)] |[#|>~<=]|```|--|[\w.-]+: ")
+@functools.lru_cache(400)
+def flowing(said):
+  """Prose whose lines its writer broke at some width, as whole paragraphs, since the page breaks them where it ends. A short line ended there by intent."""
+  made, long_, fenced = [], False, False
+  for line in said.split("\n"):
+    bare_ = line.strip()
+    fence = bare_[:3] in ("```", "~~~")
+    if long_ and bare_ and not fenced and not BEGINS.match(bare_): made[-1] += " " + bare_
+    else: made.append(line)
+    fenced ^= fence
+    long_ = len(line) > 60 and not fenced and bare_[:1] not in "#|<"
+  return "\n".join(made)
+
 @widget("part")
 def part_drawn(i):
   p = i.part
@@ -139,7 +153,7 @@ def part_drawn(i):
     inks = inked(plain(p.said))[i.line - 1:] if len(p.said) < 60_000 else inked(plain(i.text))
     body = [text(*one, lead=(f"{n:>5}  ", "faint aside"), char=True, fill="quiet") for n, one in enumerate(inks[:i.text.count("\n") + 1], i.line)]
   elif p.look == "person": body = [plate(text(plain(i.text)), "fill", edge="bar", style="you")]
-  elif p.look == "prose": body = [box(markdown(plain(i.text)), edge="none", left=2)]
+  elif p.look == "prose": body = [box(markdown(flowing(plain(i.text))), edge="none", left=2)]
   else: body = [text([plain(i.text), ""], lead="  ")]
   return column(*head, *body)
 

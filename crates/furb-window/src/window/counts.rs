@@ -54,7 +54,18 @@ fn a_key() {
   fs::remove_file(&path).unwrap();
   let mut parts = Parts { sandbox, painter: Painter::default(), row: 0, bump: Bump::new(), next: Events::default(), events: Events::default() };
   parts.next.add(&("open", json!({"id": "x", "folder": "~/room", "offset": 0, "width": 100, "height": 30}), ())).unwrap();
-  parts.next.add(&("kit", "furb", text("crates/furb-window/widgets/widgets.py") + "\u{c}side.py\n" + &text("crates/furb-window/widgets/side.py") + "\u{c}inner.py\n" + &text("crates/furb-window/widgets/inner.py") + "\u{c}chips.py\n" + &text("crates/furb-window/widgets/chips.py") + "\u{c}palette.py\n" + &text("crates/furb-window/widgets/palette.py") + "\u{c}recall.py\n" + &text("crates/furb-window/widgets/recall.py") + "\u{c}waits.py\n" + &text("crates/furb-window/widgets/waits.py"), 0)).unwrap();
+  let mut own: Vec<_> = fs::read_dir(root.join("crates/furb-window/widgets")).unwrap().map(|one| one.unwrap().path()).filter(|path| path.extension().is_some_and(|end| end == "py")).collect();
+  own.sort();
+  let mut widgets = text("crates/furb-window/widgets/widgets.py");
+  for path in own {
+    let name = path.file_name().unwrap().to_str().unwrap();
+    if !["kernel.py", "window.py", "widgets.py"].contains(&name) {
+      for part in ["\u{c}", name, "\n", &fs::read_to_string(&path).unwrap()] {
+        widgets += part;
+      }
+    }
+  }
+  parts.next.add(&("kit", "furb", widgets, 0)).unwrap();
   parts.step("");
   for n in 1..=200 {
     let entry = json!({"n": n, "agent": "main", "row": n, "cause": 0, "at": 1e9, "said": ["message", "@bob", "@people", "", format!("thing **{n}** of many")], "undone": null});

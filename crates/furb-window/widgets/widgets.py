@@ -1807,7 +1807,8 @@ def back(one, why):
 async def quit():
   """Close this window. The session goes on without it."""
   busy = [*dict.fromkeys(a.agent for a in going())]
-  if busy and me.linked and me.may != "read":
+  windows = next((p.get("windows") or 1 for p in me.people if p["name"] == "@" + me.who), 1)  # what he does here ends nothing while another window of his stands open
+  if busy and me.linked and me.may != "read" and windows < 2:
     one = len(busy) == 1
     ways = [f"{'It goes' if one else 'They go'} on without this window", *[f"Pause {'it' if one else 'them'} until I say /wake"] * bool(command_of("pause")), f"End {'it' if one else 'them'} now"]
     got = await choose(f"{busy[0] if one else many(len(busy), 'agent')} still {'works' if one else 'work'}", ways)

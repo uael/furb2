@@ -10,6 +10,7 @@ def quits(w):
   w.resize(66, 55); w.until("Say what you want"); w.type("go\r"); w.until("sleep 200"); w.rest(1)
   w.type("/quit\r"); w.until("main still works"); w.until("It goes on"); w.until("Pause it"); w.until("End it")
   w.type("\x1b"); w.until("(?s)^(?!.*still works)"); w.type("\x04"); w.until("main still works")
+  two = type(w)(w.base); two.until("sleep 200"); two.rest(1); two.type("/quit\r"); assert ended(two), "one of his two windows asks before it closes: " + two.text()
   w.type("pause\r"); assert ended(w), "the window stays: " + w.text()
   w.open(); w.until("paused"); w.until("sleep 200")
   w.type("/wake\r"); w.until("(?s)^(?!.*paused)"); w.rest(1); w.type("\x04"); w.until("main still works"); w.type("End\r"); assert ended(w), "the window stays: " + w.text()
