@@ -2,8 +2,7 @@
 WORDS = {("choose", "options"): ("['a','b']", ["a", "b"]), ("choose", "best"): ("a", "a"), ("choose", "to"): ("@bob", "@bob"), ("later", "name"): "people"}
 BEGUN = "open_ = choose('which', ['a', 'b'], best='a')"  # what there is to put off
 LINES = {"/later on=no ask9": {"on": False, "name": "ask9"}, "/choose which? ['red', 'blue']": {"question": "which?", "options": ["red", "blue"]}}
-import re
-import json
+import json, re, subprocess
 PROGRAMS = [
   "got = await choose('which', {'a': 'one', 'b': ['two', '# b']}, best='a'); chose = [*globals().get('chose', []), got]",
   "got = await choose('some', ['a', 'b'], best=[], many=True); chose = [*globals().get('chose', []), got]",
@@ -382,6 +381,16 @@ def lapses(w):
   w.until("to main +script"); w.type("Go\r"); w.until("Press enter to answer"); w.until("The rows live in SQLite"); w.until("Message main")
   assert "is closed" not in w.text(), w.text()
 
+def mine(w):
+  """His own answer leaves the card at once, also while the session is busy, and nobody tells him that he answered first."""
+  w.resize(120, 40); w.until("to main +script"); w.type("Go\r"); w.until("Press enter to answer"); w.press(*w.find("2  Postgres")); w.until("› 2  Postgres")
+  stop = lambda how: subprocess.run(["pkill", f"-{how}", "-f", f"serve {w.room}"], check=True)
+  stop("STOP")
+  try: w.type("\r"); w.rest(2.5); seen = w.text()
+  finally: stop("CONT")
+  assert "answered main: Postgres" in seen and "many writers" not in seen, "his answer is on its way, and the card asks him again:\n" + seen
+  w.until("The rows live in Postgres"); w.until("Message main"); assert "answered first" not in w.text() and "go on" not in w.text(), w.text()
+
 LONG = """change = "\\n".join(["Shall it stand?", "```diff", " def keep(row):", "-  old(row)", "+  new(row)", *[f"+  step {n}" for n in range(60)], "```", "It is tried.", ""])
 got = await choose(change, {"Take it": "it runs at once", "Leave it": ["it stays", "\\n\\n".join(f"REASONS {n}" for n in range(1, 41))]}, best="Take it")
 say(f"got {got}")"""
@@ -397,6 +406,9 @@ def decided(w):
   w.type("/decisions\r"); w.until("Decisions +2"); w.until("red +Which color.*nobody was asked"); w.type("\x1b[A\r"); w.until("SQLite +holds")
   w.type("\x1b"); w.until("Decisions +2"); w.type("\x1b"); w.until("Message main")
 WINDOWS = {
+  "mine": ("""if "got" not in globals():
+  got = await choose("Where do the rows live?", {"SQLite": [82, "one file", "One file beside the log."], "Postgres": [61, "many writers", "A server on port 5432."]})
+  say(f"The rows live in {got}.")""", mine),
   "lapses": ("""if globals().get("n") is None: n = 1; say("The rows live in " + await choose("Where do the rows live?", {"SQLite": [82, "one file"], "Postgres": [61, "many writers"]}, within=3) + ".")""", lapses),
   "decided": ("""n = globals().get("n", 0) + 1
 if n == 1: say("The rows live in " + await choose("Where do the rows live?", {"SQLite": [82, "one file, but one writer"], "Postgres": [61, "many writers, but a server to keep"]}, within=1) + ".")
@@ -436,6 +448,7 @@ except NameError:  # the news that nobody answered asks for one more reply, whic
   say(f"got {won}")""", runs_out),
 }
 WINDOW_PLANTS = {
+  "mine": ('p["line"].get("answer")): p for p', 'p["line"].get("answered")): p for p'),
   "lapses": ("return takes.lent and not held", "return False and not held"),
   "decided": ('if own.way == way: ways("enter")', 'ways("enter")'),
   "typed": ("if a and takes not in dialogs: dialogs.append(takes)", "if a and takes not in dialogs: dialogs.append(takes); takes.on = True"),

@@ -30,7 +30,7 @@ def goes(a, s, step):
   s.step = step
   for k, v in begun(form(a)).items(): setattr(s, k, v)
 
-def sent(): return {(p["line"].get("to"), p["line"].get("answered")): p for p in state("sent").values()}
+def sent(): return {(p["line"].get("to"), p["line"].get("answer")): p for p in state("sent").values()}
 def put_off():
   """The questions that he put off, with those whose word is still on its way. The one that has the keys is none: its agent says so a moment after the press that took it up."""
   goes_ = {(p["line"].get("to"), p["line"].get("command")) for p in state("sent").values()}
@@ -425,7 +425,7 @@ def keys_wait(below):
 def first(one, why):
   """Somebody else was faster."""
   line = (one or {}).get("line", {})
-  a = calls.get((line.get("to"), line.get("answered")))
+  a = calls.get((line.get("to"), line.get("answer")))
   if a and a.answered: notice(f"{a.answered} answered first: {told(a.value)}", "warn", 10)
 
 @on("line")
