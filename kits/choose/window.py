@@ -59,8 +59,12 @@ def width(): return me.width - 2 * edge() - 4
 def current(those):
   """The question of the card. One that ended under the hands of this person stays until he goes on, so what he types then goes nowhere else."""
   last = calls.get(tuple(which.at.split(" "))) if which.at else None
-  if takes.on and last and last.end is not None: return last
+  if takes.on and last and last.end is not None and not idle(last): return last
   return next((a for a in those if name(a) == which.at), those[0] if those else None)
+
+def idle(a):
+  """Whether a question took the keys by itself and he said nothing in it. When its time runs out then, it goes, and he is asked for no press."""
+  return takes.lent and not held(a, form(a)).text
 
 def turn(step, wrap=True):
   """Go to another open question, or first back to the one in the card while the message has the keys. Past the last one the keys go back to the message."""
@@ -79,7 +83,8 @@ def leave(a):
 
 def shows(those):
   """An empty input lends its keys to the first question of this page that he did not put aside. It waits a second, for who was about to press enter."""
-  if takes.on and takes.lent and not show("lends", takes): takes.on = takes.lent = False
+  gone = takes.lent and calls.get(tuple(which.at.split(" ")))
+  if takes.on and takes.lent and (not show("lends", takes) or gone and gone.end is not None and idle(gone)): takes.on = takes.lent = False
   if takes.on or not show("lends", takes): return
   a = next((a for a in those if a.agent == view.agent and name(a) not in takes.aside), None)
   if a and a.lasted < 1: return again(1.02 - a.lasted)

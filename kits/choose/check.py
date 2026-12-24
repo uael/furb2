@@ -377,14 +377,19 @@ def numbers(w):
   w.type("\x151 postgres, 2 log and door"); w.until("enter answer +1 Postgres +2 log, door +start with a space")
   w.type("\r"); w.until(r"got \['Postgres', \['log', 'door'\]\]")
 
+def lapses(w):
+  """A question took the keys by itself and its time runs out with nobody there. It goes, and the input is his message again, with no press to go on."""
+  w.until("to main +script"); w.type("Go\r"); w.until("Press enter to answer"); w.until("The rows live in SQLite"); w.until("Message main")
+  assert "is closed" not in w.text(), w.text()
+
 LONG = """change = "\\n".join(["Shall it stand?", "```diff", " def keep(row):", "-  old(row)", "+  new(row)", *[f"+  step {n}" for n in range(60)], "```", "It is tried.", ""])
 got = await choose(change, {"Take it": "it runs at once", "Leave it": ["it stays", "\\n\\n".join(f"REASONS {n}" for n in range(1, 41))]}, best="Take it")
 say(f"got {got}")"""
 
 def decided(w):
-  """What was decided with nobody there shows the other ways at one press, a second press on another way tells its agent once, and /decisions lists each one, also those of a task that asked nobody."""
-  w.until("to main +script"); w.type("go\r"); w.until("The rows live in SQLite"); w.press(*w.find("nobody answered")); w.until("many writers, but a server.*61/100")
-  w.press(*w.find("many writers")); w.until("Nobody answered"); w.until("SQLite +holds.*82/100")
+  """What was decided with nobody there shows the other ways at a press on its line, a second press on another way tells its agent once, and /decisions lists each one, also those of a task that asked nobody."""
+  w.until("to main +script"); w.type("go\r"); w.until("The rows live in SQLite"); w.press(*w.find("nobody answered")); w.until("n = globals"); w.press(*w.find("nobody answered")); w.until("many writers, but a server.*61/100")
+  w.press(*w.find("Postgres  many")); w.until("Nobody answered"); w.until("SQLite +holds.*82/100")
   w.press(*w.find("Postgres")); w.rest(0.5); assert "take Postgres in place" not in w.text(), "one press takes it"
   w.press(*w.find("Postgres")); w.until("take Postgres in place of SQLite"); w.until("I take Postgres")
   w.type("/away paint it\r"); w.until("I asked nobody and took 1 decision"); w.until("Which color.?: +red")
@@ -392,6 +397,7 @@ def decided(w):
   w.type("/decisions\r"); w.until("Decisions +2"); w.until("red +Which color.*nobody was asked"); w.type("\x1b[A\r"); w.until("SQLite +holds")
   w.type("\x1b"); w.until("Decisions +2"); w.type("\x1b"); w.until("Message main")
 WINDOWS = {
+  "lapses": ("""if globals().get("n") is None: n = 1; say("The rows live in " + await choose("Where do the rows live?", {"SQLite": [82, "one file"], "Postgres": [61, "many writers"]}, within=3) + ".")""", lapses),
   "decided": ("""n = globals().get("n", 0) + 1
 if n == 1: say("The rows live in " + await choose("Where do the rows live?", {"SQLite": [82, "one file, but one writer"], "Postgres": [61, "many writers, but a server to keep"]}, within=1) + ".")
 elif n == 2: say("I take " + "Postgres.")
@@ -430,6 +436,7 @@ except NameError:  # the news that nobody answered asks for one more reply, whic
   say(f"got {won}")""", runs_out),
 }
 WINDOW_PLANTS = {
+  "lapses": ("return takes.lent and not held", "return False and not held"),
   "decided": ('if own.way == way: ways("enter")', 'ways("enter")'),
   "typed": ("if a and takes not in dialogs: dialogs.append(takes)", "if a and takes not in dialogs: dialogs.append(takes); takes.on = True"),
   "weighs": ('right=(weight, "dim")', 'right=("", "dim")'),

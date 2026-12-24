@@ -21,7 +21,7 @@ import kills
 from kills import ROOT, fresh
 FURB = pathlib.Path(os.environ.get("FURB_BIN", kills.FURB))
 ME = getpass.getuser()
-LAST = 15 if sys.argv[-1][-1:] == "!" else 90  # seconds that a wait may take before it is a fault
+LAST = 15 if sys.argv[-1][-1:] == "!" else int(os.environ.get("TRY_LAST", 90))  # seconds that a wait may take before it is a fault. TRY_LAST=15 while you mend a scene
 STILL = 300  # seconds that a whole scenario may take, since a call that blocks meets no bound of a wait
 FREE = os.getloadavg()[0] < os.cpu_count()  # a time is judged only where a core is free, and told everywhere
 SCRIPT = '''#!/usr/bin/env python3
@@ -538,8 +538,8 @@ def pictures(w):
   assert [one[3] for one in w.images().values()] == [1], "the image comes with each frame"
   shutil.copy(w.room / "warm.png", w.room / "calm.png"); end = time.monotonic() + 30
   while not any(one[2] == (w.room / "warm.png").read_bytes() for one in w.images().values()): assert time.monotonic() < end, "a file that changed shows as it was"; w.rest(0.3)
-  (w.room / "calm.png").write_bytes(b"\x89PNG\0\1"); w.until("is no PNG"); w.until("your message waits|to main +script")
-  w.type("\t"); w.until("your message waits"); w.type("2\r"); w.until("got calm"); w.until("a draft"); w.type("\x15/quit\r"); w.rest(1.5)
+  (w.room / "calm.png").write_bytes(b"\x89PNG\0\1"); w.until("is no PNG"); w.until("your draft|to main +script")
+  w.type("\t"); w.until("your draft: +a draft"); w.type("2\r"); w.until("got calm"); w.until("a draft"); w.type("\x15/quit\r"); w.rest(1.5)
   assert not w.images(), "the terminal holds an image of a window that is gone"
 
 def signs(w):
