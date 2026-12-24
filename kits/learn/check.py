@@ -1,10 +1,10 @@
 """What the past taught is asked while it is whole, once for each compaction, and no fault there keeps the past from shrinking. What cost the most is asked after each stretch of work, and never of an agent that did none."""
-import pathlib, re
+import pathlib, re, types
 PLANTS = [
   ("the skill that says how is not brought", "  if brings: await own.skill(name)\n", ""),
   ("the skill that says how stays after the question", "    if brings and name in own._on(): own._let_go(name)", "    if False: own._let_go(name)"),
   ("a skill that was on before the question goes with it", "has and name not in own._on()\n", "has\n"),
-  ("what is asked before a past shrinks names no cost", "{_cost() * (_steps()['replies'] >= FEW and bool(settings['minutes']))}", ""),
+  ("what is asked before a past shrinks names no cost", "{_cost() * (not ends and _steps()['replies'] >= FEW and bool(settings['minutes']))}", ""),
   ("the wait that a kit makes counts as a step", " and a.kit not in kits:", ":"),
   ("a question that somebody stopped counts as answered", "  me.learned = row  #", "  pass  #"),
   ("nobody says where this project keeps what it learned", "{places}. What holds", ". What holds"),
@@ -22,6 +22,12 @@ PLANTS = [
   ("a model that fails is asked one thing more", "  if error or id", "  if id"),
   ("the end of a question brings the next one", ' or id.startswith("ask")', ""),
   ("a past that is kept in the cache counts as work", ' or id.startswith("reply") and not a', ""),
+  ("an agent ends before it is asked what it learned", "  send(\"stop\", a.id)\n  _ENDS[name] = a\n", "  return\n"),
+  ("who ends it again waits too", "  if name in _ENDS: return _ENDS.pop(name)\n", ""),
+  ("an agent that did nothing is asked what it learned", "if _untaught() < FEW or", "if"),
+  ("what an agent did goes on while it learns", "    if one != id: stop(one)", "    pass"),
+  ("who ends a paused agent waits in vain", " or (held := getattr(me, \"paused\", None)) and not held.done(): return answer([], id)", ": return answer([], id)"),
+  ("nobody hears where an agent that ended wrote", "  if paths: to_inbox(", "  if False: to_inbox("),
   ("nobody hears whether the last change helped", "  me.stepped = {", "  me.other = {"),
   ("the question names no cost", ".append(loop().time() - a.since)", ""),
 ]
@@ -148,4 +154,35 @@ def talks(texts, Walk):
     w.say(""); w.work(1, "; say('done')")
   if not 15 <= w.now / 60 < 17: return f"with short talks alone a question comes after {w.now / 60:.1f} minutes, or never"
 
-SCENES = {"a past that teaches": before, "the skill of the person": taught, "the places of a project": placed, "an hour of work": steps, "one question for both": once, "no work": quiet, "a person talks": talks}
+def ended(texts, Walk):
+  """Who ends an agent waits until that wrote down what it learned, and ends it at once by a second word. The agent that ends lets all else go, and one that did little or judges alone writes nothing."""
+  def ender():
+    w = Walk(texts, ["learn"]); w.furb.me.name = "main"
+    w.talks = lambda: [(n, "asked" if a[0] == "ask" else a[2][1]) for n, a in w.open.items() if a[0] in ("ask", "talk")]
+    w.step("ask", "ask9", "int", "work", []); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["over = talk('judge', end='keep')", 100])
+    return w
+  w = ender()
+  if [line for _, line in w.talks()] != ["asked"]: return f"to end an agent sends {w.talks()}"
+  w.give(w.talks()[0][0], ["lib/AGENTS.md"])
+  if [line for _, line in w.talks()] != [{"end": "keep"}] or not any("lib/AGENTS.md" in t[1] for t in w.furb.history + w.furb.inbox): return f"once it learned there is sent {w.talks()}"
+  w.give(w.talks()[0][0], True)
+  if not w.furb.names["over"].done() or w.talks(): return "who ended it waits for ever"
+  for how in (None, "judge has ended"), ([],), "again":
+    w = ender()
+    if how == "again":
+      w.say(""); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["talk('judge', end='keep')", 100])
+      if [line for _, line in w.talks()][1:] != [{"end": "keep"}]: return f"a second word sends {w.talks()}"
+      w.give(w.talks()[1][0], True); w.give(w.talks()[0][0], None, "judge has ended")
+    else: w.give(w.talks()[0][0], *how); w.give(w.talks()[0][0], True)
+    if not w.furb.names["over"].done() or w.talks(): return f"after {how} there is {w.talks()}"
+  for did, given, held in (8, {}, False), (2, {}, False), (8, {"bare": True}, False), (8, {}, True):
+    w = worker(texts, Walk, minutes=0); w.furb.me.given = given; w.step("ask", "ask9", "int", "work", []); w.work(did)
+    if held: w.furb.me.paused = types.SimpleNamespace(done=lambda: False)
+    law = w.law; w.law = lambda good, name, *x: name in ("answered", "waits") or law(good, name, *x)  # here an ask and its reply are stopped on purpose
+    w.step("ask", "ask98", "list[str]", "You are ended after this. Answer.", ["answer(await kits['learn']._learns(True) if 'learn' in kits else [])"], "main")
+    for name in [n for n, a in w.open.items() if a[0] == "first_programs"]: w.give(name, [w.open[name][2][0], 0])
+    asked = [a[2][2] for a in w.open.values() if a[0] == "ask"]
+    if bool(asked) != (did > 2 and not given and not held): return f"after {did} replies, as {given} and paused {held} it is asked {asked}"
+    if asked and (asked[0][:26] != "You are ended after this. " or "ask9" in w.furb.asks): return f"it is asked {asked[0][:80]}, and {[*w.furb.asks]} go on"
+
+SCENES = {"an agent that ends": ended, "a past that teaches": before, "the skill of the person": taught, "the places of a project": placed, "an hour of work": steps, "one question for both": once, "no work": quiet, "a person talks": talks}
