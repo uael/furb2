@@ -660,7 +660,7 @@ def servers(place):
   two.begins()
   two.id = id
   assert 'result' in two.call('session/load', sessionId=id, cwd=place.work, mcpServers=[stub])
-  assert two.text('user_message') == 'Use the server' and two.text() == one.text(), (two.text('user_message'), two.text())
+  assert two.text('user_message') == 'Use the server' and two.text() == one.text(), (two.text('user_message'), two.text(), one.text(), one.updates()[-6:])
   assert two.ends('Use the server') == 'end_turn' and not two.text('user_message').count('/run'), two.text('user_message')
   held = [os.path.join(folder, name) for folder, _, names in os.walk(os.path.join(place.base, 'h')) for name in names if os.path.isfile(os.path.join(folder, name))]
   [own] = [path for path in held if path.endswith('.mcp.json')]
