@@ -1,0 +1,16 @@
+title = "Copies of sessions"
+about = "Copies each session to a second disk or another machine while it works, so that one lost disk loses at most some minutes."
+default = false  # whether each agent runs it from its start
+
+[settings.to]
+title = "Copy sessions to"
+type = "text"
+default = ""
+about = "A folder on another disk, such as /Volumes/Disk/furb, or one on another machine that ssh reaches with no question, such as home:furb. It must be there already. With none nothing is copied"
+
+[settings.minutes]
+title = "Copy a session at most every"
+words = { "*" = "* minutes" }
+type = "number"
+default = 10
+about = "While an agent works its log is copied so often, whole each time, and once more after it came to rest. At rest nothing is copied"
