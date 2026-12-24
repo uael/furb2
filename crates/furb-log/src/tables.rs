@@ -26,15 +26,17 @@ const LARGE: usize = 1 << 20;
 
 /// A commit waits for no disk, since [`sync`] brings it there. What goes into the log itself waits for the disk, and
 /// only [`fold`] and the end of a connection bring something there. Once all of it is there, the next commit cuts the other file to `LARGE`.
+/// Each log is open as long as the session, and the system keeps its pages anyway: with the 2 MB that SQLite takes for each, 170 logs held 370 MB.
 const COMMITS: &str = "
 pragma journal_mode = wal;
 pragma synchronous = normal;
 pragma fullfsync = on;
 pragma wal_autocheckpoint = 0;
 pragma journal_size_limit = 1048576;
+pragma cache_size = -256;
 ";
 
-pub(crate) const TABLES: &str = r#"
+pub(crate) const TABLES: &str = r"
 create table if not exists life(
   one integer primary key check(one = 1), base text not null, clock real, waits text not null default '{}',
   chance integer not null, source text not null default '', made text not null, first text not null, ended integer not null default 0) strict;
@@ -49,13 +51,7 @@ create table if not exists spent(
   model text primary key, replies integer not null, read integer not null, written integer not null, new integer not null, out integer not null,
   usd real not null default 0, priced integer not null default 0, plan integer not null default 0) strict, without rowid;
 create table if not exists rest(one integer primary key check(one = 1), since real not null) strict;
-create temp view if not exists shown as
-  select row, format('"row":%d,"cause":%d,"at":%!.17g,"undone":%s,"line":%s,%s}', row, cause, at, json_quote(undone), json_quote(line),
-    iif((kind = 'files' or key glob 'done files*' or key glob 'done config*') and octet_length(said) > 1024,
-      format('"left":%d,"said":%s', octet_length(said), iif(kind = 'done', json_array(kind, substr(key, 6), null, null),
-        json_array(kind, said ->> '$[1]', json_array(said ->> '$[2][0]'), json('{}'), said ->> '$[4]', said ->> '$[5]'))),
-      '"said":' || coalesce(said, 'null'))) as entry from entry;
-"#;
+";
 
 /// A row has its own words, those that stand once in `long`, or its own before those. An older furb reads and writes through the view that it
 /// finds, so a newer one changes how a row is kept with no new version.

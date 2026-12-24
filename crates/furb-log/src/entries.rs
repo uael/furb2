@@ -1,9 +1,20 @@
-//! The log as people look at it. The view `shown` gives a row as the JSON that a client reads, so no other code builds one.
+//! The log as people look at it. `shown` gives a row as the JSON that a client reads, so no other code builds one.
 
 use crate::{Out, Result, calls, life::line, memory, tables::beside};
 use rusqlite::{Connection, OptionalExtension as _, Params, params};
 use serde_json::Value;
 use std::path::Path;
+
+/// A row as the JSON that a client reads. It stands in each question in place of a view of the connection, for which SQLite would keep some 100 kB for each log.
+macro_rules! shown {
+  () => {
+    r#"(select row, format('"row":%d,"cause":%d,"at":%!.17g,"undone":%s,"line":%s,%s}', row, cause, at, json_quote(undone), json_quote(line),
+    iif((kind = 'files' or key glob 'done files*' or key glob 'done config*') and octet_length(said) > 1024,
+      format('"left":%d,"said":%s', octet_length(said), iif(kind = 'done', json_array(kind, substr(key, 6), null, null),
+        json_array(kind, said ->> '$[1]', json_array(said ->> '$[2][0]'), json('{}'), said ->> '$[4]', said ->> '$[5]'))),
+      '"said":' || coalesce(said, 'null'))) as entry from entry) as shown"#
+  };
+}
 
 /// What the replies of a row of `spent` cost, as SQL.
 const PRICE: &str = "iif(priced, printf(iif(usd < 0.01, ' $%.4f', ' $%.2f'), usd) || ' at list price' || iif(plan = 0, '', iif(plan = priced, ', on a subscription', ', of which ' || plan || ' replies on a subscription')) || iif(priced < replies, ', and ' || (replies - priced) || ' replies told no price', ''), ' No price is known') || '.'";
@@ -12,7 +23,7 @@ const PRICE: &str = "iif(priced, printf(iif(usd < 0.01, ' $%.4f', ' $%.2f'), usd
 const PART: i64 = 4 << 20;
 
 pub(crate) fn entries(db: &Connection, (after, upto): (i64, i64), most: i64, Out { also, to }: Out) -> Result<i64> {
-  let mut ask = db.prepare_cached(r#"select row, '{"entry":{' || ?3 || entry || '}' || char(10) from shown where row > ?1 and row <= ?4 order by row limit ?2"#)?;
+  let mut ask = db.prepare_cached(concat!(r#"select row, '{"entry":{' || ?3 || entry || '}' || char(10) from "#, shown!(), " where row > ?1 and row <= ?4 order by row limit ?2"))?;
   let (mut rows, mut last) = (ask.query(params![after, most, also, upto])?, after);
   while i64::try_from(to.len()).is_ok_and(|long| long < PART) && let Some(row) = rows.next()? {
     last = row.get(0)?;
@@ -22,7 +33,7 @@ pub(crate) fn entries(db: &Connection, (after, upto): (i64, i64), most: i64, Out
 }
 
 pub(crate) fn older(db: &Connection, (from, before): (i64, i64), most: i64, Out { also, to }: Out) -> Result<()> {
-  let ask = "select string_agg('{' || ?4 || entry, ',' order by row) from (select row, entry, sum(octet_length(entry)) over (order by row desc) - octet_length(entry) as past from (select * from shown where row >= ?1 and row < ?2 order by row desc limit ?3)) where past < ?5";
+  let ask = concat!("select string_agg('{' || ?4 || entry, ',' order by row) from (select row, entry, sum(octet_length(entry)) over (order by row desc) - octet_length(entry) as past from (select * from ", shown!(), " where row >= ?1 and row < ?2 order by row desc limit ?3)) where past < ?5");
   put(db, ask, params![from, before, most, also, PART], to)
 }
 
@@ -41,11 +52,11 @@ pub(crate) fn shows(db: &Connection, (from, before): (i64, i64), talk: bool, mos
 }
 
 pub(crate) fn entry(db: &Connection, row: i64, Out { also, to }: Out) -> Result<()> {
-  put(db, "select '{' || ?1 || entry from shown where row = ?2", params![also, row], to)
+  put(db, concat!("select '{' || ?1 || entry from ", shown!(), " where row = ?2"), params![also, row], to)
 }
 
 pub(crate) fn open_entries(db: &Connection, Out { also, to }: Out) -> Result<()> {
-  put(db, "select string_agg('{' || ?1 || entry, ',' order by row) from shown where row in (select row from call)", [also], to)
+  put(db, concat!("select string_agg('{' || ?1 || entry, ',' order by row) from ", shown!(), " where row in (select row from call)"), [also], to)
 }
 
 /// Write the one text that a question gives, when it gives one.

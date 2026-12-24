@@ -35,7 +35,8 @@ pub(crate) enum Work {
 pub(crate) enum Done {
   Opened(Result<Opened>),
   Stepped { sandbox: Box<Sandbox>, step: Step, said: Result<(), Stopped> },
-  Saved(Outcome<()>),
+  /// With the room that it took, until its owner has that again.
+  Saved { got: Outcome<()>, bytes: Option<Vec<u8>> },
   Laid { call: String, got: Outcome<()>, work: Work },
   Ended { call: String, got: Outcome<Got> },
   Planned { call: String, change: Change },
@@ -111,7 +112,10 @@ pub(crate) async fn run(task: Task) -> Done {
       let said = sandbox.step(step.at, step.row, step.event.said.as_bytes()).await;
       Done::Stepped { sandbox, step, said }
     }
-    Task::Save { log, memory } => Done::Saved(apart(move || memory.save(&log).map_err(|why| why.to_string())).await),
+    Task::Save { log, memory } => {
+      let (got, bytes) = apart(move || Ok((memory.save(&log).map_err(|why| why.to_string()), memory.bytes))).await.unwrap_or_else(|why| (Err(why), Vec::new()));
+      Done::Saved { got, bytes: Some(bytes) }
+    }
     Task::Lay { call, folder, made, work } => {
       let got = apart(move || {
         let Made { mut spec, files, scratch } = made;

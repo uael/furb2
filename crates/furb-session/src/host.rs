@@ -24,7 +24,7 @@ use furb_machine::{files::{Outcome, Places, digest}, job, now};
 use furb_protocol::{Asked, Begin, Caller, End, Look, MAIN, May, Refused, Stage, What, Whom, Words};
 use futures_util::{FutureExt as _, select_biased};
 use serde_json::{Value, json, value::RawValue};
-use std::{borrow::Cow, collections::BTreeMap, fs::{self, File}, future::pending, io, mem, os::unix::fs::PermissionsExt as _, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, time::Duration, vec::Drain};
+use std::{borrow::Cow, collections::BTreeMap, fs::{self, File}, future::pending, io, mem, os::unix::fs::PermissionsExt as _, panic, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, thread, time::Duration, vec::Drain};
 
 mod change;
 mod counts;
@@ -101,6 +101,13 @@ struct Stops {
   waits: Vec<(Rc<str>, String)>,
 }
 
+/// So many sandboxes are open at once, beside those that wait for nobody.
+const OPEN: usize = 10;
+/// The seconds for which one that is idle keeps its place, since to save it and to open it again costs more than that is worth.
+const WARM: f64 = 5.0;
+/// The room for a memory is kept up to this size, in bytes.
+const KEPT: usize = 64 << 20;
+
 pub(crate) struct Host {
   folder: PathBuf,
   home: Rc<Home>,
@@ -128,6 +135,11 @@ pub(crate) struct Host {
   lock: Held,
   /// Why no event is taken now.
   full: Option<String>,
+  /// Whether an agent waits for the place of another one.
+  crowded: bool,
+  /// The room for the one memory that goes to the disk at a time. That save has it meanwhile. The system keeps what each large buffer took, so one
+  /// for each save left more than 100 MB.
+  buffer: Option<Vec<u8>>,
 }
 
 async fn run(job: Job) -> Came {
@@ -169,6 +181,29 @@ async fn run(job: Job) -> Came {
       Came::Sought { client, key, got: got.await }
     }
   }
+}
+
+/// So many threads open the logs at a start.
+const OPENERS: usize = 16;
+
+/// Opens the logs in these folders side by side, and reads what an agent begins with, so it stands in memory for the loop. An open mostly waits
+/// for the disk, which serves many at once: one after the other some hundred agents took most of a start.
+#[expect(clippy::disallowed_methods, reason = "it runs before the loop, so no future stands still until these threads end")]
+fn opened(folders: &[PathBuf]) -> Vec<(&Path, Result<Log>)> {
+  let open = |folder: &Path| {
+    let log = Log::open(&folder.join("log"))?;
+    log.life()?;
+    log.works()?;
+    if log.open_calls()?.iter().any(|call| kind(&call.said) == "reply") {
+      log.sent(None)?;
+    }
+    Ok(log)
+  };
+  thread::scope(|all| {
+    #[expect(clippy::needless_collect, reason = "all threads begin before the first one is waited for")]
+    let threads: Vec<_> = (0..OPENERS).map(|from| all.spawn(move || folders.iter().skip(from).step_by(OPENERS).map(|folder| (folder.as_path(), open(folder))).collect::<Vec<_>>())).collect();
+    threads.into_iter().flat_map(|one| one.join().unwrap_or_else(|why| panic::resume_unwind(why))).collect()
+  })
 }
 
 /// Do this with a log, and once more on its spare when the log proves to be damaged.
@@ -232,7 +267,7 @@ impl Host {
     let running = change::Running::new(&folder, &config, lived)?;
     let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config, texts: running.texts(), instructions: running.instructions.clone() });
     let people = People::new(folder.join("people.json"), account()?, &home.places.home, now())?;
-    let mut host = Self { people, running, build: None, lock: Held::new(folder.join("lock")), full: None, folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), stops: Vec::new(), came: 0, early: None, read: 1, looked: now(), jobs: Vec::new(), spare: Vec::new() };
+    let mut host = Self { people, running, build: None, lock: Held::new(folder.join("lock")), full: None, crowded: false, buffer: Some(Vec::new()), folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), stops: Vec::new(), came: 0, early: None, read: 1, looked: now(), jobs: Vec::new(), spare: Vec::new() };
     if !Log::stands(&main) {
       let first = host.birth((MAIN, host.home.config.text("model"), &json!({})), None)?;
       host.create(MAIN, Birth { made: BORN, first: &first, source: "" }, None)?;
@@ -242,18 +277,18 @@ impl Host {
       }
     }
     bury(&host.folder)?;
+    let mut stand = Vec::new();
     for one in fs::read_dir(&host.folder).map_err(Fault::at(&host.folder))? {
-      let one = one.map_err(Fault::at(&host.folder))?;
-      // A name that an agent had before leads to its folder of now.
-      if one.path().is_symlink() {
-        continue;
-      }
-      let log = one.path().join("log");
-      if Log::stands(&log) {
-        let name = one.file_name().to_string_lossy().into_owned();
-        let session = mended(&log, || Session::new(&name, one.path(), Rc::clone(&host.home)))?;
-        host.agents.insert(name, session);
-      }
+      stand.extend(Some(one.map_err(Fault::at(&host.folder))?.path()).filter(|folder| !folder.is_symlink() && Log::stands(&folder.join("log"))));
+    }
+    for (folder, log) in opened(&stand) {
+      let (name, path) = (folder.file_name().unwrap_or_default().to_string_lossy().into_owned(), folder.join("log"));
+      let agent = |log| Session::new(&name, folder.to_owned(), log, Rc::clone(&host.home));
+      let session = match log.and_then(agent) {
+        Err(_) if Log::mend(&path)? => agent(Log::open(&path)?)?,
+        got => got?,
+      };
+      host.agents.insert(name, session);
     }
     host.parts_names();
     if let Some((key, text)) = crash::told(host.agents.values()) {
@@ -327,10 +362,10 @@ impl Host {
     }
     loop {
       let holds = self.holds();
+      if !holds {
+        self.steps(now)?;
+      }
       for session in self.agents.values_mut() {
-        if !holds {
-          session.due(now)?;
-        }
         self.jobs.extend(session.steps.drain(..).map(|task| Job::Of(Rc::clone(&session.id), task)));
       }
       if !self.release()? {
@@ -343,6 +378,29 @@ impl Host {
       fs::create_dir_all(&gone).map_err(Fault::at(&gone))?;
       fs::rename(&folder, gone.join(if session.born.is_some() { &name } else { UNBORN })).map_err(Fault::at(&folder))?;
       bury(&self.folder)?;
+    }
+    Ok(())
+  }
+
+  /// A step of each agent that has something to hear. Each open sandbox takes some 25 MB, so past [`OPEN`] one waits for the place of another: who heard
+  /// nothing for the longest time comes next, and who is idle the longest goes.
+  fn steps(&mut self, now: f64) -> Result<()> {
+    for session in self.agents.values_mut().filter(|session| session.comes_first() || !session.waits_for_place(now)) {
+      session.due(now)?;
+    }
+    let longest = |one: &&mut Session, other: &&mut Session| one.at.total_cmp(&other.at);
+    let open = self.agents.values().filter(|session| session.wakes()).count();
+    for _ in open..OPEN {
+      let Some(session) = self.agents.values_mut().filter(|session| session.waits_for_place(now)).min_by(longest) else { break };
+      session.due(now)?;
+    }
+    self.crowded = self.agents.values().any(|session| session.waits_for_place(now));
+    let goes = |session: &Session| self.crowded && session.idle(now) && now > session.at + WARM;
+    if let Some(session) = self.agents.values_mut().filter(|session| goes(session)).min_by(longest) {
+      session.leaves_place();
+    }
+    if self.buffer.is_some() && let Some(session) = self.agents.values_mut().max_by_key(|session| session.ripe(goes(session))) && session.ripe(goes(session)).is_some() {
+      session.save(&mut self.buffer);
     }
     Ok(())
   }
@@ -740,7 +798,7 @@ impl Host {
       }
       let first = self.birth((&name, &begin.model, &begin.given), source)?;
       self.create(&name, Birth { made: &made, first: &first, source: "" }, source.map(|source| (source, row)))?;
-      let session = Session::new(&name, self.folder.join(&name), Rc::clone(&self.home))?;
+      let session = Session::new(&name, self.folder.join(&name), Log::open(&self.folder.join(&name).join("log"))?, Rc::clone(&self.home))?;
       self.agents.insert(name.clone(), session);
       name
     };
@@ -834,6 +892,20 @@ impl Host {
     Ok(())
   }
 
+  fn took(&mut self, agent: &str, mut done: Done) -> Result<()> {
+    if let Done::Saved { bytes, .. } = &mut done && let Some(bytes) = bytes.take() {
+      self.buffer = Some(if bytes.capacity() > KEPT { Vec::new() } else { bytes });
+    }
+    let set = matches!(&done, Done::Ended { call, .. } if self.agents.get(agent).and_then(|session| session.open.get(call)).is_some_and(|said| kind(said) == "config"));
+    if set {
+      self.look()?;
+    }
+    if let Some(session) = self.agents.get_mut(agent) {
+      session.took(done)?;
+    }
+    Ok(())
+  }
+
   fn came(&mut self, came: Came) -> Result<()> {
     match came {
       Came::Of(agent, done) if agent.is_empty() => self.rehearsed(done)?,
@@ -844,15 +916,7 @@ impl Host {
         }
         self.synced(&agent, row, wants)?;
       }
-      Came::Of(agent, done) => {
-        let set = matches!(&done, Done::Ended { call, .. } if self.agents.get(&*agent).and_then(|session| session.open.get(call)).is_some_and(|said| kind(said) == "config"));
-        if set {
-          self.look()?;
-        }
-        if let Some(session) = self.agents.get_mut(&*agent) {
-          session.took(done)?;
-        }
-      }
+      Came::Of(agent, done) => self.took(&agent, done)?,
       Came::Client { socket, stream } => {
         self.jobs.push(Job::Accept(socket));
         if let Some(stream) = stream.map(Rc::new) {
@@ -915,12 +979,12 @@ impl Host {
     }
     // An agent that must not step now is late for nothing. With its time counted, this loop would never let what it waits for run.
     let holds = self.holds();
-    let due = self.agents.values().filter(|_| !holds).filter_map(Session::clock).fold(self.people.due(), f64::min);
+    let due = self.agents.values().filter(|session| !holds && (!self.crowded || session.wakes())).filter_map(Session::clock).fold(self.people.due(), f64::min);
     let (watched, works) = (self.clients.values().any(|one| one.caller.from.is_some()), self.agents.values().any(|session| session.open.values().any(|said| flows(said))));
     let writes = self.agents.values().any(|session| session.open.values().any(|said| kind(said) == "reply"));
     // What a question to the people waits for can come by a file, with nobody who looks on.
     let asks = self.agents.values().any(|session| session.open.values().any(|said| kind(said) == "ask"));
-    Duration::from_secs_f64((due - now()).clamp(0.0, if writes || watched && works { 0.1 } else if watched || works || self.running.untold() { LOOK } else if asks { 5.0 } else { 60.0 }))
+    Duration::from_secs_f64((due - now()).clamp(0.0, if writes || watched && works { 0.1 } else if watched || works || self.crowded || self.running.untold() { LOOK } else if asks { 5.0 } else { 60.0 }))
   }
 
   /// What each client has not read yet. The logs are the only queue, so a slow client costs no memory.
@@ -1032,8 +1096,8 @@ fn changes(client: &mut Client, agents: &BTreeMap<String, Session>, config: &Con
       if session.waits.n > heard {
         client.put(&One("waits", One(agent, serde_json::from_str::<&RawValue>(&session.waits.now)?)));
       }
-      if session.commands.n > heard && !session.commands.now.is_null() {
-        client.put(&One("commands", One(agent, &session.commands.now)));
+      if session.commands > heard && let orders = session.orders()? && !orders.is_null() {
+        client.put(&One("commands", One(agent, orders)));
       }
       if session.works.n > heard {
         client.put(&One("agents", One(agent, serde_json::from_str::<&RawValue>(&session.works.now)?)));

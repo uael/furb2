@@ -5,7 +5,7 @@ use furb_agent::{Interpreter, Said, Sandbox, Stopped};
 use furb_config::{Known, Run, TRUST, Texts, Wish, event, near};
 use furb_log::{Event, Log, Memory, Open, PAGE, Rest, STOP, Step, kind};
 use furb_machine::{files::{self, Basis, Got, Outcome, Wanted, digest}, job::{self, Spec}};
-use furb_protocol::May;
+use furb_protocol::{MAIN, May};
 use serde::{Deserialize, Serialize, de::IgnoredAny};
 use serde_json::{Map, Value, json, value::RawValue};
 use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, VecDeque}, fs, mem, path::{Path, PathBuf}, rc::Rc, sync::Arc};
@@ -104,7 +104,8 @@ pub(crate) struct Session {
   /// The model and what its last reply read, as the log says it.
   pub(crate) works: News<String>,
   /// What can be told as a command, as the agent last said it.
-  pub(crate) commands: News<Value>,
+  /// At which of its news it last told its commands. The list stands in the log alone, since each agent has nearly the same one of 190 kB.
+  pub(crate) commands: u64,
   /// Each write that is on its way to its file: its right to take the place there, which ends as it is dropped, and its plan. One that was told to stop has none.
   writes: BTreeMap<String, Option<(Arc<()>, String)>>,
   /// How often one of these three changed.
@@ -265,15 +266,6 @@ pub(crate) fn flows(said: &str) -> bool {
   matches!(kind(said), "bash" | "reply")
 }
 
-/// The commands that the agent told, and the one that needs no agent.
-fn orders(log: &Log) -> Result<Value> {
-  let mut all = log.commands()?.unwrap_or_default();
-  if let Some(all) = all.as_array_mut() && !all.iter().any(|one| one.get("name").is_some_and(|name| name == "clear")) {
-    all.push(json!({"name": "clear", "kit": "furb", "label": "Begin anew", "about": clear::ABOUT, "words": [{"name": "what", "type": "text", "must": false}]}));
-  }
-  Ok(all)
-}
-
 /// What the log says of each setting.
 pub(crate) fn known(log: &Log) -> Result<Known> {
   let mut known = Known::new();
@@ -286,13 +278,12 @@ pub(crate) fn known(log: &Log) -> Result<Known> {
 
 /// Beginning, and coming back.
 impl Session {
-  /// The agent whose log stands in this folder. Its sandbox opens when it must hear something.
-  pub(crate) fn new(name: &str, folder: PathBuf, home: Rc<Home>) -> Result<Self> {
-    let log = Log::open(&folder.join("log"))?;
+  /// The agent of this log, which stands in this folder. Its sandbox opens when it must hear something.
+  pub(crate) fn new(name: &str, folder: PathBuf, log: Log, home: Rc<Home>) -> Result<Self> {
     let (life, (row, at)) = (log.life()?, log.last()?);
     let (id, names): (Rc<str>, _) = (name.into(), names::all(&log)?);
     let mut session = Self {
-      also: also(name), name: Rc::clone(&id), id, names, known: known(&log)?, works: News::new(log.works()?), commands: News::new(orders(&log)?), writes: BTreeMap::new(), news: 1,
+      also: also(name), name: Rc::clone(&id), id, names, known: known(&log)?, works: News::new(log.works()?), commands: 1, writes: BTreeMap::new(), news: 1,
       born: log.place(&life.made, |row, _| row)?, log, home, held: Held::new(folder.join("log")), folder, row, at, streams: BTreeMap::new(),
       made: life.made, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, asleep: None, halted: None, way: None, open: BTreeMap::new(), wants: Vec::new(), steps: Vec::new(), late: None, synced: row, saves: false, life: None, queue: VecDeque::new(), cuts: 0, judged: 0, asked: Vec::new(),
     };
@@ -319,6 +310,7 @@ impl Session {
       session.begins()?;
       session.wake(None)?;
     }
+    session.log.idles();
     Ok(session)
   }
 
@@ -535,9 +527,6 @@ impl Session {
     if self.asleep.is_some() && uses(&event) {
       self.dozes(None)?;
     }
-    if self.life.is_none() && self.halted.is_none() {
-      self.wake(None)?;
-    }
     self.queue.push_back((event, 0));
     Ok(())
   }
@@ -561,7 +550,7 @@ impl Session {
     let refused = match &self.halted {
       _ if self.ended() => Some(format!("{} has ended", self.name)),
       Some(why) => Some(format!("{} cannot go on: {why}", self.name)),
-      None => command.and_then(|line| self.refuses(line)),
+      None => command.map(|line| self.refuses(line)).transpose()?.flatten(),
     };
     match refused {
       Some(why) => {
@@ -594,16 +583,25 @@ impl Session {
     Ok(())
   }
 
+  /// The commands that the agent told, and the one that needs no agent, or null before it told any.
+  pub(crate) fn orders(&self) -> Result<Value> {
+    let mut all = self.log.commands()?.unwrap_or_default();
+    if let Some(all) = all.as_array_mut() && !all.iter().any(|one| one.get("name").is_some_and(|name| name == "clear")) {
+      all.push(json!({"name": "clear", "kit": "furb", "label": "Begin anew", "about": clear::ABOUT, "words": [{"name": "what", "type": "text", "must": false}]}));
+    }
+    Ok(all)
+  }
+
   /// Why a command cannot be. It is looked at before the log holds it, so a secret that stands in it is never kept.
-  fn refuses(&self, line: &str) -> Option<String> {
-    let all: Vec<(&str, &str)> = self.commands.now.as_array().into_iter().flatten().filter_map(|one| Some((one.get("kit").and_then(Value::as_str).unwrap_or_default(), one.get("name")?.as_str()?))).collect();
+  fn refuses(&self, line: &str) -> Result<Option<String>> {
+    let orders = self.orders()?;
+    let all: Vec<(&str, &str)> = orders.as_array().into_iter().flatten().filter_map(|one| Some((one.get("kit").and_then(Value::as_str).unwrap_or_default(), one.get("name")?.as_str()?))).collect();
     let name = line.strip_prefix('/').unwrap_or(line).split(char::is_whitespace).next().unwrap_or_default();
     // An agent that has not told its commands yet, as one that is only being created, answers for itself.
     if !all.is_empty() && !all.iter().any(|&(kit, own)| own == name || kit != "furb" && name.split_once(':') == Some((kit, own))) {
-      return Some(format!("no command has the name /{name}{}", near(name, all.into_iter().map(|(_, own)| own))));
+      return Ok(Some(format!("no command has the name /{name}{}", near(name, all.into_iter().map(|(_, own)| own)))));
     }
-    let (key, value, _) = setting(line)?;
-    if value.is_empty() { None } else { self.home.config.wants(key, &json!(value)).err() }
+    Ok(setting(line).filter(|(_, value, _)| !value.is_empty()).and_then(|(key, value, _)| self.home.config.wants(key, &json!(value)).err()))
   }
 
   /// Take a question back that an agent asked by the call with this key. One that waits still is never heard. The call hears that it has ended.
@@ -738,7 +736,7 @@ impl Session {
         continue;
       }
       // A command can come before the agent had told its commands.
-      if event.client.is_some() && kind(&event.said) == "command" && let Ok((_, _, line)) = serde_json::from_str::<(Value, Value, Cow<str>)>(&event.said) && let Some(why) = self.refuses(&line) {
+      if event.client.is_some() && kind(&event.said) == "command" && let Ok((_, _, line)) = serde_json::from_str::<(Value, Value, Cow<str>)>(&event.said) && let Some(why) = self.refuses(&line)? {
         self.tell(&event, Err(why));
         continue;
       }
@@ -755,7 +753,7 @@ impl Session {
     if self.late.is_some() {
       return Ok(());
     }
-    let late = self.asleep.is_none() && self.clock.is_some_and(|due| due <= now);
+    let late = self.overdue(now);
     if self.ended() || !self.rests() || self.returns()? || self.halted.is_some() || self.queue.is_empty() && !late {
       self.lets();
       return Ok(());
@@ -785,14 +783,41 @@ impl Session {
 
   /// Let the sandbox of an agent that rests go, once the disk has its memory: the next event then opens it at once and plays nothing again.
   fn lets(&mut self) {
-    if self.asleep.is_none() || !self.rests() || !self.queue.is_empty() || self.saves || self.way.is_some() {
+    if self.asleep.is_some() && self.rests() && self.queue.is_empty() {
+      self.log.idles();
+      self.leaves_place();
+    }
+  }
+
+  /// Give the place of an open sandbox to another agent, once the disk has its memory.
+  pub(crate) fn leaves_place(&mut self) {
+    if self.saves || self.way.is_some() {
       return;
     }
-    if self.life.as_ref().is_some_and(|life| life.since > 0) {
-      self.save();
-    } else {
+    if self.life.as_ref().is_some_and(|life| life.since == 0) {
       self.sleep();
     }
+  }
+
+  /// How many events its memory on the disk lacks, when it should go there now: at each [`EVERY`], since a start plays them again, and before its
+  /// sandbox `goes`. On a way back this is the memory of a moment that is over, and a start would take it for that of now.
+  pub(crate) fn ripe(&self, goes: bool) -> Option<u32> {
+    let life = self.life.as_ref().filter(|life| life.since > 0 && matches!(life.sandbox, Place::Rests(_)) && !self.saves && self.way.is_none())?;
+    (goes || life.since >= EVERY || self.asleep.is_some() && self.queue.is_empty()).then_some(life.since)
+  }
+
+  fn overdue(&self, now: f64) -> bool {
+    self.asleep.is_none() && self.clock.is_some_and(|due| due <= now)
+  }
+
+  /// Whether it has something to hear and no sandbox to hear it.
+  pub(crate) fn waits_for_place(&self, now: f64) -> bool {
+    !self.wakes() && self.late.is_none() && !self.ended() && self.halted.is_none() && (!self.queue.is_empty() || self.overdue(now))
+  }
+
+  /// Whether it waits for no other agent: people come in at main, and wait for the one to which they spoke.
+  pub(crate) fn comes_first(&self) -> bool {
+    *self.id == *MAIN || self.queue.iter().any(|(event, _)| event.key.as_ref().is_some_and(|key| key.starts_with('@')))
   }
 
   /// Whether the sandbox is open, or opens.
@@ -852,7 +877,7 @@ impl Session {
       Done::Opened(got) => self.woke(got),
       Done::Stepped { step, .. } if self.life.is_none() => self.misses(&step.event),
       Done::Stepped { sandbox, step, said } => self.stepped(sandbox, step, said),
-      Done::Saved(got) => {
+      Done::Saved { got, .. } => {
         self.saves = false;
         if self.ended() {
           Memory::remove(&self.folder.join("log"))?;
@@ -896,11 +921,6 @@ impl Session {
     match (got, &mut self.life) {
       (Ok((sandbox, prints, clock, played)), Some(life)) => {
         (life.sandbox, life.prints, life.since, self.clock) = (Place::Rests(sandbox), prints, played, clock);
-        // Else each start plays them once more, until the agent has stepped so often itself. On a way back this is the memory of a moment that is
-        // over, and a start would take it for that of now.
-        if played >= EVERY && self.way.is_none() {
-          self.save();
-        }
         Ok(())
       }
       // A log that cannot be read is no fault of its agent, and the next start goes on from a spare.
@@ -984,7 +1004,8 @@ impl Session {
       self.waits.note(waits.to_owned(), &mut self.news);
     }
     if says.iter().any(|call| kind(call.get()) == "commands") {
-      self.commands.note(orders(&self.log)?, &mut self.news);
+      self.news += 1;
+      self.commands = self.news;
     }
     let works = event.key.as_deref().is_some_and(|key| key.starts_with("done reply") || key.starts_with("done model"));
     let another = (works || matches!(kind(&event.said), "created" | "set" | "back") || says.iter().any(|call| matches!(kind(call.get()), "reply" | "bash"))) && self.know()?;
@@ -1005,9 +1026,6 @@ impl Session {
       }
       // After it went back the saved memory can be of a moment that it left, so a start would play all of its past again.
       life.since = if kind(&event.said) == "back" { EVERY } else { life.since + 1 };
-      if life.since >= EVERY {
-        self.save();
-      }
     }
     // The receipt below names the agent as it is called from this row on.
     if kind(&event.said) == "named" { self.has_name(&step)?; }
@@ -1063,14 +1081,19 @@ impl Session {
     Ok(())
   }
 
-  /// Send the pages of the sandbox that differ from those that stand to the disk. That is slow at times, so another thread writes them.
-  fn save(&mut self) {
+  /// Send the pages of the sandbox that differ from those that stand to the disk, in this room. That is slow at times, so another thread writes them.
+  pub(crate) fn save(&mut self, room: &mut Option<Vec<u8>>) {
     let Some(life) = self.life.as_mut().filter(|_| !self.saves) else { return };
     let Place::Rests(sandbox) = &life.sandbox else { return };
+    let Some(mut bytes) = room.take() else { return };
     let whole = sandbox.memory();
     let new = prints(whole);
     let places: Vec<usize> = (0..new.len()).filter(|at| life.prints.get(*at) != new.get(*at)).collect();
-    let bytes = places.iter().filter_map(|at| whole.chunks(PAGE).nth(*at)).collect::<Vec<_>>().concat();
+    bytes.clear();
+    bytes.reserve(whole.len());
+    for page in places.iter().filter_map(|at| whole.chunks(PAGE).nth(*at)) {
+      bytes.extend_from_slice(page);
+    }
     let memory = Memory { row: self.row, at: self.at, by: self.home.interpreter.name().to_owned(), size: whole.len(), sum: sum(&new), places, bytes };
     (life.prints, life.since, self.saves) = (new, 0, true);
     self.wants.push(Want::Do(Task::Save { log: self.folder.join("log"), memory }));

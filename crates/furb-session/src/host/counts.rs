@@ -136,7 +136,7 @@ fn an_open() {
         room.until(1).await;
       }
       said += more;
-      room.turn(|room| room.host.agents.values().all(|session| !session.saves)).await;  // the next room writes the same file
+      room.turn(|room| room.host.agents.values().all(|session| !session.saves && session.ripe(false).is_none())).await;  // the next room writes the same file
     }
   });
   fs::remove_dir_all(&folder).unwrap();
