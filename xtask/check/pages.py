@@ -28,8 +28,7 @@ def furb(*words):
 def cell(text): return re.sub(r"`[^`]*`|<", lambda m: "&lt;" if m[0] == "<" else m[0], " ".join(str(text).split()).replace("|", "\\|"))
 def table(head, rows): return "\n".join(["| " + " | ".join(head) + " |", "|" + "---|" * len(head), *("| " + " | ".join(row) + " |" for row in rows)])
 
-FILES = {"models": ("What a kit does with some models alone, by their name or its start, such as [models.\"opus*\".kits.clock]", ""),
-  "project": ("What you alone want in one project, by its folder, such as [project.\"~/src/name\"]. It stands in your own file alone", "")}
+FILES = {"project": ("What you alone want in one project, by its folder, such as [project.\"~/src/name\"]. It stands in your own file alone", "")}
 
 def settings():
   own, kits = {**FILES}, {}

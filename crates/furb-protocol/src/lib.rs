@@ -126,8 +126,7 @@
 //! "name", "type": "text", "about": text}]`. A secret is only ever the place where it stands: `{"file": path}`, `{"env": name}` or `{"keychain": service}`.
 //! `kits.<name>.on` turns a kit on and off, and comes with `"with": [names]`, the kits that go when it goes. A wrong value leaves the last good one in force.
 //!
-//! A setting is changed by the command `/config <key> <value>`, whose answer names the file, the line, the old value and the new one. A key such as
-//! `models."opus*".kits.clock.quiet` sets what a kit does with some models alone: it stands in `keys` only while a file gives it.
+//! A setting is changed by the command `/config <key> <value>`, whose answer names the file, the line, the old value and the new one.
 
 pub use furb_machine::{Fault, Result};
 

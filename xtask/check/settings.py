@@ -96,10 +96,9 @@ WRONG = [  # what furb must refuse, each for the key that it names
   ("modle", 'modle = "opus"'), ("model", "model = 7"), ("order", 'order = "claude"'), ("memory", "memory = 0"), ("memory", "memory = 101"), ("memory", 'memory = "half"'), ("close", "close = -2"), ("kits.greets.wrod", 'kits.greets.wrod = "x"'), ("kits.gretes", "kits.gretes.on = true"),
   ("kits.greets.on", 'kits.greets.on = "yes"'), ("kits.greets.key", f'kits.greets.key = "{SECRET}"'), ("kits.greets.key", 'kits.greets.key = { file = "a", env = "B" }'),
   ("kits.claude.quiet", "kits.claude.quiet = -1"), ("kits.claude.keep", "kits.claude.keep = -1"), ("kits.claude.order", 'kits.claude.order = "rest"'), ("kits.claude.command", "kits.claude.command = [1]"),
-  ("kits.claude.accounts", 'kits.claude.accounts = [{ nme = "a" }]'), ('models."scripted*".kits.greets.wrod', '[models."scripted*".kits.greets]\nwrod = "x"'),
-  ('models."scripted*".kits.greets.on', '[models."scripted*".kits.greets]\non = false'), ('models."scripted*".kits.greets.word', '[models."scripted*".kits.greets]\nword = 7'), ('models."scripted*".model', '[models."scripted*"]\nmodel = "opus"'), ("model", '[project."~"]\nmodel = 7'), ("kits.greets.wrod", '[project."~"]\nkits.greets.wrod = "x"'),
+  ("kits.claude.accounts", 'kits.claude.accounts = [{ nme = "a" }]'), ("models", '[models."scripted*".kits.greets]\nword = "x"'), ("model", '[project."~"]\nmodel = 7'), ("kits.greets.wrod", '[project."~"]\nkits.greets.wrod = "x"'),
 ]
-RIGHT = ["memory = 62.5", "close = -1", "kits.agents.rest = -1", 'kits.greets.key = { env = "KEY" }', 'kits.claude.accounts = [{ name = "a", token = { file = "~/a" } }]', "kits.claude.quiet = 1.5", 'kits.claude.order = "list"', '[project."~/else"]\nkits.only-there.word = "x"', '[models."scripted*".kits.greets]\nword = "x"', '[project."~".models."opus*".kits.claude]\nquiet = 9']
+RIGHT = ["memory = 62.5", "close = -1", "kits.agents.rest = -1", 'kits.greets.key = { env = "KEY" }', 'kits.claude.accounts = [{ name = "a", token = { file = "~/a" } }]', "kits.claude.quiet = 1.5", 'kits.claude.order = "list"', '[project."~/else"]\nkits.only-there.word = "x"']
 
 def toml(value):
   if isinstance(value, dict): return "{ " + ", ".join(f"{key} = {toml(one)}" for key, one in value.items()) + " }"
@@ -187,11 +186,11 @@ def newer(s, law):
   shared, kit = s.work / ".furb/furb.toml", s.folder / "h/kits/later"
   was, mine = shared.read_text() if shared.exists() else None, s.mine.read_text()
   shared.parent.mkdir(exist_ok=True)
-  shared.write_text('[kits.later]\nword = "soon"\n[kits.greets]\nwrod = "x"\nmost = "x"\n[models."scripted-*".kits.greets]\nloud = 1\n[project."/w"]\nmodel = "x"\n')
+  shared.write_text('[kits.later]\nword = "soon"\n[kits.greets]\nwrod = "x"\nmost = "x"\n[project."/w"]\nmodel = "x"\n')
   s.command("/config trust all")
-  s.soon("names of a newer furb", lambda: len(s.wrong_) == 5)
+  s.soon("names of a newer furb", lambda: len(s.wrong_) == 4)
   got = {x["key"]: (x["unknown"], x["why"]) for x in s.wrong_}
-  want = {"kits.later": True, "kits.greets.wrod": True, 'models."scripted-*".kits.greets.loud': True, "kits.greets.most": False, "project": False}
+  want = {"kits.later": True, "kits.greets.wrod": True, "kits.greets.most": False, "project": False}
   law({key: one[0] for key, one in got.items()} == want, "what a newer furb may know is told apart from a mistake", got)
   law(all("a newer one may" in why for unknown, why in got.values() if unknown) and "Did you mean kits.greets.word" in got["kits.greets.wrod"][1], "an unknown name says who may know it, and what is near", got)
   for how, told in ("furb config", s.furb("config")), ("config() of an agent", s.command("/run await config()")): law(got["kits.later"][1] in told, f"{how} says the same of an unknown name", told[-900:])
@@ -201,8 +200,8 @@ def newer(s, law):
   shutil.rmtree(kit); s.mine.write_text(mine); s.soon("the end of the names of a newer furb", lambda: not s.wrong_)
 
 def layers(s, law):
-  """A value for this session alone, and one for some models alone."""
-  word, some = "kits.greets.word", 'models."scripted-*".kits.greets.word'
+  """A value for this session alone."""
+  word = "kits.greets.word"
   first, was = s.mine.read_text(), s.value(word)
   got = s.command("/run await config('trust', 'all')")
   law("only a person" in got and s.mine.read_text() == first, "an agent says yes for the person by config()", got)
@@ -250,28 +249,10 @@ def layers(s, law):
   shutil.rmtree(s.place / ".furb")
   s.soon("kit of the project again", lambda: s.value("kits.own.says") == "of the project")
   shutil.rmtree(s.work / ".furb/kits/own")
-  s.mine.write_text(kept + '\n[models."scripted-*".kits.greets]\nword = "for some"\n')
-  s.soon("value for some models", lambda: some in s.config)
-  s.command("/model scripted-b")
-  greets("now", "since the session wins over a file of the person for some models")
-  s.command(f"/config {word} default")
-  s.soon("value of the file again", lambda: s.value(word) == was)
-  greets("for some", "for its model")
-  law("For scripted-*" in (got := s.command(f"/config {word} {was}")), "a change of the value for all models names the one that wins for some", got)
-  s.end(); s.open()
-  greets("for some", "for its model after a kill")
-  s.command("/model scripted")
-  greets(was, "for another model")
-  law((got := s.command(f"/config {some} again")).startswith(some) and '"again"' in s.mine.read_text(), "a value for some models is set by a command", got)
-  s.command("/model scripted-b")
-  greets("again", "for its model")
-  s.command(f"/config {some} default")
-  greets(was, "once no value for some models is left")
-  s.command("/model scripted")
-  for line, why in {'/config models."nobody*".kits.greets.word x': "no kit answers for a model such as nobody*", '/config models."scripted*".model x': "counts for all models", f"/config {word} x place=moon": "and not to moon"}.items():
+  for line, why in {f"/config {word} x place=moon": "and not to moon"}.items():
     law(why in (got := s.command(line)), f"{line} is refused", got)
   s.mine.write_text(first)
-  s.soon("file as before", lambda: s.value(word) == was and some not in s.config)
+  s.soon("file as before", lambda: s.value(word) == was)
 
 def other(one):
   """A value that fits this key and that it does not have, or nothing for what only a file can say."""
@@ -319,8 +300,6 @@ def border(s, law):
   law("and not a table" in got and SECRET not in got, "a key in the clear is told where a list was meant", got[-300:])
   got = furb(text=f'[project]\n"~/w" = "{SECRET}"\n')
   law("what counts in ~/w alone is a table" in got and SECRET not in got, "a key in the clear is told where a folder was meant", got[-300:])
-  got = furb("kits.openai.quiet", text='[models."desk/*".kits.openai]\nquiet = 99\n[project."~/w"]\nkits.openai.services = [{ name = "desk", url = "http://localhost:1/v1" }]\n')
-  law("99" in got and "no kit answers" not in got, "a service that a later table names is not known to what is for its models", got[-300:])
   got = furb("--project", "model", "opus", text="model = = 1")
   law("mend this first" in got and not (work / ".furb/furb.toml").exists(), "a change of the project that fails leaves a value that waits", got[-300:])
   got = furb("kits.openai.at_once", "18446744073709551615", text="kits.openai.at_once = 2\n")

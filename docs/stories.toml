@@ -992,7 +992,6 @@ lines = [
   { says = "A model that he sets for the whole session is taken by the main agent and by each one that begins later.", run = "breaks:follows", at = "crates/furb-config" },
   { says = "The list of models names the exact version behind each name.", run = "window:versions", at = "kits/claude" },
   { says = "Small work that furb does by itself, such as the name of a session, goes to a cheap model that he names, and to the next of his list when that one is not there.", at = "crates/furb-config" },
-  { says = "He changes for one model how much it may read before its past gets shorter, and the settings show it in a row of its own.", run = "flows:model-limit", at = "kits/compact" },
   { says = "Once he has signed in to a provider, the same view offers him the models of that account at once.", at = "crates/furb-window/widgets" },
   { says = "An agent that lives already takes a new model of the session from its next reply on, unless it was given one of its own.", run = "breaks:follows", at = "crates/furb-agent/text" },
   { says = "The bound on what a model reads starts at what its maker gives.", run = "kit:compact", at = "kits/compact" },

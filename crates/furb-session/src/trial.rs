@@ -1,7 +1,7 @@
 //! trial: another text of furb, or of a kit, on what an agent lived, in a process of its own that only reads the session. It plays the
 //! past of the agent twice side by side, on the text of now and on the other one, with the answers that the log holds, so no model and no
 //! command runs. Then it gives the other text to the agent as it stands, and plays on.
-use crate::{Fault, Result, build::TEXTS, call::Call, home::Home, session::{known, model, snapshot}, work::opened};
+use crate::{Fault, Result, build::TEXTS, call::Call, home::Home, session::{known, snapshot}, work::opened};
 use compio::runtime::Runtime;
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
 use furb_config::{Config, Shipped, Texts, event};
@@ -341,9 +341,7 @@ fn lacking(log: &Log, home: &Home, link: &Path) -> Result<Option<Vec<String>>> {
       *given = json!(home.shipped.root.join(kit));
     }
   }
-  let works = log.works()?;
-  let model = model(&works).unwrap_or_else(|| home.config.model().into());
-  Ok(Some(home.lacks(&model, &has).into_iter().map(|(_, said)| said.to_string()).collect()))
+  Ok(Some(home.lacks(&has).into_iter().map(|(_, said)| said.to_string()).collect()))
 }
 
 /// The whole life of the process that runs a trial: what it was asked stands in its folder, and what it tells goes out as one line, or as one for

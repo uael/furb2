@@ -266,14 +266,13 @@ impl Host {
   fn attempt(&mut self, new: Vec<New>) -> Result<()> {
     let mut home = (*self.home).clone();
     home.texts.extend(new.iter().map(|one| (one.kit.clone(), one.text.clone())));
-    let model = home.config.model();
-    let mut texts = home.all(&model);
-    for (name, code, given) in new.iter().flat_map(|one| home.config.needed(&one.kit).unwrap_or_default()).filter_map(|kit| home.run(kit, &model)) {
+    let mut texts = home.all();
+    for (name, code, given) in new.iter().flat_map(|one| home.config.needed(&one.kit).unwrap_or_default()).filter_map(|kit| home.run(kit)) {
       texts.after(&event(&name, &code, &given).to_string())?;
     }
     let mut agents = Vec::new();
     for session in self.agents.values().filter(|session| session.born.is_some() && session.halted.is_none() && (*session.id == *MAIN || session.wakes())) {
-      let said: Vec<String> = home.lacks(&session.model(), &session.texts()?).into_iter().map(|(_, said)| said.to_string()).collect();
+      let said: Vec<String> = home.lacks(&session.texts()?).into_iter().map(|(_, said)| said.to_string()).collect();
       if !said.is_empty() {
         agents.push((self.log(&session.id), session.id.to_string(), said));
       }
@@ -381,11 +380,10 @@ impl Host {
   /// Play the past of an agent on another text, in a process of its own.
   pub(super) fn attempts(&mut self, (agent, call): Name, call::Trial { text, kit, agent: whose, .. }: call::Trial) -> Result<()> {
     let whose = find(&self.agents, &whose).map_or(whose, |session| session.id.to_string());
-    let model = self.agents.get(&whose).map(|session| session.model().into_owned());
-    let (Some(model), Some(session)) = (model, self.agents.get(&agent)) else { return self.ends(&(agent, call), Err(format!("no agent is named {whose}"))) };
+    let Some(session) = self.agents.get(&agent).filter(|_| self.agents.contains_key(&whose)) else { return self.ends(&(agent, call), Err(format!("no agent is named {whose}"))) };
     let (folder, work) = (session.job(&call), Work::Trial);
     let task = if folder.exists() { Task::Job { call, folder, work } } else {
-      let given = self.home.config.kit(&kit).map_or(Value::Null, |one| self.home.config.given(one, &model));
+      let given = self.home.config.kit(&kit).map_or(Value::Null, |one| self.home.config.given(one));
       let asked = trial::Asked { log: self.log(&whose), snapshots: self.home.snapshots(), given, kit, text };
       let program = build::asks(&build::program().map_err(Fault::at(&folder))?, "try", &folder);
       let spec = Spec { program, cwd: PathBuf::from("."), env: vec![("FURB_ROOT".to_owned(), self.home.shipped.root.display().to_string())], timeout: Some(TRIAL), memory: Some(self.home.config.memory()), apart: true };
@@ -447,7 +445,7 @@ impl Host {
     };
     let mut runs = Vec::new();
     for kit in kits.into_iter().filter(|kit| self.running.sources.contains_key(&kit.name)) {
-      let Some(run) = self.home.run(kit, &session.model()) else {
+      let Some(run) = self.home.run(kit) else {
         let why = self.running.refused.get(&kit.name).map_or("mend it there", |(_, why)| why);
         return Ok(Err(format!("{} does not run as it stands: {why}", kit.folder.join("agent.py").display())));
       };

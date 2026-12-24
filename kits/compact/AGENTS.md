@@ -16,7 +16,7 @@ Each answer of a model says how long its past is. One that was asked before a cu
 | A start that is too large | `kits.compact.start`, 90,000 tokens, or 0.6 of the limit of a model that reads less, binds the first request after a compaction: less stays word for word, then the heaviest skills go off by name, then of what others asked at length the two ends stay with the call for the whole. It is filled to 92 % only, since a size is estimated until the model counts it: with 94 %, one of 53 starts in two hours stood at 91,878, by skills and rules with much code in them. `xtask/check/room.py` names each agent that passed it, with its heaviest parts. One that passes it by its skills and files while it works reads the six heaviest once | 88. Only to tell it (40): nobody has to follow a notice. To drop its own agent files too (20): it would work in its folder without its rules |
 | What a person sees of it | One row, `Compacted the context  231k to 57k tokens`, and a press shows the summary. The size after comes with the next reply, and until then the row says `231k tokens before`. A question of any kit to its own agent stands so, by `crates/furb-window/widgets/inner.py`, and the kit words it by `@wrap("inner")` | 90. The question and its answer as talk (15). Nothing (35): he wonders why his agent forgot |
 | Whether an agent reads in its turns how full its past is | No. `me.used` tells it, and the compaction begins by itself | 78 |
-| The limit | 250,000 tokens, since what is learned and chosen comes on top. For some models `models."opus*".kits.compact.limit` | 80. 300,000 (70) |
+| The limit | 250,000 tokens, since what is learned and chosen comes on top. | 80. 300,000 (70) |
 
 ## What the values cost
 

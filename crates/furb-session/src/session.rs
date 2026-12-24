@@ -179,9 +179,7 @@ pub(crate) fn born_at(first: &str) -> Result<Option<[PathBuf; 2]>> {
 
 /// What a new agent runs on that begins with this event, as its log keeps it.
 pub(crate) fn first(home: &Home, first: &str) -> Result<Texts> {
-  let words: Vec<Value> = serde_json::from_str(first)?;
-  let model = words.get(2).and_then(Value::as_str).filter(|model| !model.is_empty()).map_or_else(|| home.config.model(), str::to_owned);
-  let texts = home.all(&model);
+  let texts = home.all();
   Ok(if let Some(at) = born_at(first)? { texts.apart(&at) } else { texts })
 }
 
@@ -396,14 +394,13 @@ impl Session {
     self.renew()
   }
 
-  /// Look up what model the agent has, for those who look on, and whether that is another one than before.
-  fn know(&mut self) -> Result<bool> {
-    let was = self.model().into_owned();
+  /// Look up what model the agent has, for those who look on.
+  fn know(&mut self) -> Result<()> {
     self.works.note(self.log.works()?, &mut self.news);
-    Ok(self.model() != was)
+    Ok(())
   }
 
-  /// The model that the agent works with, by which its kits are set.
+  /// The model that the agent works with.
   pub(crate) fn model(&self) -> Cow<'_, str> {
     model(&self.works.now).unwrap_or_else(|| self.home.config.model().into())
   }
@@ -415,10 +412,10 @@ impl Session {
     ends.find_map(|(event, _)| model(event)).map_or_else(|| self.model(), Cow::Owned)
   }
 
-  /// Give the agent each text that it lacks for the model that it has.
+  /// Give the agent each text that it lacks.
   fn renew(&mut self) -> Result<()> {
     let home = Rc::clone(&self.home);
-    let events = self.life.as_ref().map_or_else(Vec::new, |life| home.lacks(&self.model(), &life.next));
+    let events = self.life.as_ref().map_or_else(Vec::new, |life| home.lacks(&life.next));
     events.iter().try_for_each(|(_, words)| self.give(words))
   }
 
@@ -443,7 +440,7 @@ impl Session {
 
   /// Whether the agent is open and still has to hear the text of this name.
   pub(crate) fn awaits(&self, kit: &str) -> bool {
-    self.life.as_ref().is_some_and(|life| self.home.lacks(&self.model(), &life.texts).iter().any(|(name, _)| name == kit))
+    self.life.as_ref().is_some_and(|life| self.home.lacks(&life.texts).iter().any(|(name, _)| name == kit))
   }
 
   /// Give the agent a text. What it runs on counts from here, so no text is given twice while it waits.
@@ -1056,7 +1053,7 @@ impl Session {
       let Ok(got) = got else { return self.settle(call) };
       self.open.remove(call);
       self.log.stop(call, &text(&("done", call, got.value)))?;
-      self.know().map(drop)
+      self.know()
     } else if self.open.contains_key(call) {
       let got = if self.lost(call, true)? { Err(LOST.to_owned()) } else { got };
       self.bring(call, got, None)
@@ -1108,7 +1105,9 @@ impl Session {
       self.commands = self.news;
     }
     let works = event.key.as_deref().is_some_and(|key| key.starts_with("done reply") || key.starts_with("done model"));
-    let another = (works || matches!(kind(&event.said), "created" | "set" | "back") || says.iter().any(|call| matches!(kind(call.get()), "reply" | "bash"))) && self.know()?;
+    if works || matches!(kind(&event.said), "created" | "set" | "back") || says.iter().any(|call| matches!(kind(call.get()), "reply" | "bash")) {
+      self.know()?;
+    }
     (self.row, self.at, self.clock) = (step.row + i64::try_from(says.len()).unwrap_or(0), step.at, clock);
     if event.key.as_ref() == Some(&self.made) {
       self.born = Some(step.row);
@@ -1131,9 +1130,6 @@ impl Session {
       self.known(event)?;
     }
     if kind(&event.said) == "back" { self.way = None; self.recalls()?; self.tells_way()?; }
-    if another {
-      self.renew()?;
-    }
     for call in calls {
       self.start(call)?;
     }
@@ -1636,7 +1632,7 @@ impl Session {
     if let Some(sent) = self.log.system()? {
       return Ok(home.config.cut(&sent).into_iter().map(|(name, text)| (name, text.to_owned())).collect());
     }
-    let texts = self.life.as_ref().map_or_else(|| Cow::Owned(home.all(&self.model())), |life| Cow::Borrowed(&life.texts));
+    let texts = self.life.as_ref().map_or_else(|| Cow::Owned(home.all()), |life| Cow::Borrowed(&life.texts));
     Ok(home.config.parts(&home.instructions, &texts))
   }
 
@@ -1712,7 +1708,7 @@ impl Session {
       system
     };
     let (model, effort) = kit.split(&one.model);
-    let ask = json!({"model": model, "effort": effort, "system": system, "history": history, "same": one.same, "agent": &*self.name, "folder": home.places.folder, "settings": home.config.given(kit, &one.model)}).to_string();
+    let ask = json!({"model": model, "effort": effort, "system": system, "history": history, "same": one.same, "agent": &*self.name, "folder": home.places.folder, "settings": home.config.given(kit)}).to_string();
     let spec = Spec { program: look::starts(&kit.folder.join(&kit.program)), cwd: folder.clone(), env: Vec::new(), timeout: None, memory: Some(home.config.memory()), apart: true };
     self.wants.push(Want::Do(Task::Lay { call, folder, made: Made { spec, files: vec![("ask.json", ask.into_bytes())], scratch: None }, work: Work::Reply }));
     Ok(())

@@ -6,4 +6,4 @@ default = true  # whether each agent runs it from its start
 title = "Instructions left out"
 type = "list of texts"
 default = []
-about = "Instructions that no agent reads, such as those for another program, each by its path or the end of it, as \"CLAUDE.local.md\". An empty list for some models, as in models.\"haiku*\".kits.memory.without, gives these files to those models alone"
+about = "Instructions that no agent reads, such as those for another program, each by its path or the end of it, as \"CLAUDE.local.md\""

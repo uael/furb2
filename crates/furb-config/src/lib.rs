@@ -14,9 +14,8 @@
 //! # Which value holds
 //!
 //! The file of the person holds over a default, that of the project over it, and over both what the person says for this one folder. The
-//! file of the session holds over them all. A part `models."opus*"` of a file says what a kit does with some models alone: it holds over what
-//! that file and those before it say for all models. Kits stand in `.furb/kits` of the folder of the session, in that of the project, in the
-//! home of furb and in furb itself. Of two with one name, the first of these places wins.
+//! file of the session holds over them all. Kits stand in `.furb/kits` of the folder of the session, in that of the project, in the home of
+//! furb and in furb itself. Of two with one name, the first of these places wins.
 //!
 //! What a project brings, its file and its kits as one, counts only once the person said yes to it, as it was then. Until then a value gives way to
 //! the next file, and a kit is as if it were not there. The setting [`TRUST`] keeps what he said, in the part of his own file for that very folder
@@ -30,16 +29,6 @@
 //! - `furb.toml` holds values that a person chose. `kit.toml` stands in the folder of a kit and says what the kit is: its program, the models
 //!   that it answers for, and each setting that it adds, with its type and its default. So a line `kits.<name>.<setting>` of a `furb.toml` can
 //!   only set what the `kit.toml` of that kit declares.
-//! - A part `models."opus*"` is a table of a `furb.toml` whose name is a pattern of models. This one gives a setting of a kit `diary` another
-//!   value for each model whose name begins with `opus`:
-//!
-//!   ```toml
-//!   [kits.diary]
-//!   limit = 300
-//!
-//!   [models."opus*".kits.diary]
-//!   limit = 500
-//!   ```
 //! - [`Places`] of `furb-machine` says which folders a path can begin in: that of the session, the home of the person, and those of furb.
 //! - [`Outcome`] of `furb-machine` is a value, or why there is none, in words for who asked. A [`Fault`] says that furb itself cannot go on.
 //! - [`Known`] is what a session was told of its settings until now. It is empty for a new session. The caller keeps it, so that a wrong line
@@ -99,7 +88,7 @@ pub struct Kit {
 /// What somebody wants a setting to be.
 #[derive(Debug)]
 pub struct Wish {
-  /// The key, such as `kits.<name>.on`, or `models."opus*".kits.<name>.<setting>` for some models alone.
+  /// The key, such as `kits.<name>.on`.
   pub key: String,
   /// The value. A text is read as a person types it, and `default` takes the setting back.
   pub value: Value,
@@ -268,8 +257,8 @@ impl Config {
     self.0.effort(model, level)
   }
 
-  /// The value of each setting of a kit for a model, by its name without that of the kit.
-  pub fn given(&self, kit: &Kit, model: &str) -> Value { self.0.given(kit, model) }
+  /// The value of each setting of a kit, by its name without that of the kit.
+  pub fn given(&self, kit: &Kit) -> Value { self.0.given(kit) }
 
   /// Each model that a kit answers for, who answers for it, and why it cannot be used now when it cannot. `ask` starts the program of a kit
   /// with the word `who`, and gives what it says. What stands there under `has` is passed on as it is, for a window that knows the kit.

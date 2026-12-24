@@ -1,6 +1,6 @@
 //! trust: what a folder brings counts only once the person said yes to it, as it was then. He says so in his own file, in the part for that very
 //! folder, so no file that somebody else wrote can say it for him.
-use super::{Config, Layer, Source, Wish, given, parts, put, stamp};
+use super::{Config, Layer, Source, Wish, given, put, stamp};
 use crate::{Known, Stamp, TRUST};
 use furb_machine::files::{self, Outcome};
 use serde::{Deserialize, Serialize};
@@ -302,5 +302,5 @@ impl Config {
 
 /// The way to a key in a file, in the part of a folder when it is for one.
 pub(super) fn way(part: Option<String>, key: &str) -> Vec<String> {
-  part.map(|part| ["project".to_owned(), part]).into_iter().flatten().chain(parts(key).into_iter().map(str::to_owned)).collect()
+  part.map(|part| ["project".to_owned(), part]).into_iter().flatten().chain(key.split('.').map(str::to_owned)).collect()
 }

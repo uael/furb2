@@ -162,29 +162,10 @@ fn written(value: &Value) -> String {
 /// The kit that a key names.
 fn kit_of(key: &str) -> Option<&str> { key.strip_prefix("kits.")?.split('.').next() }
 
-/// The models and the setting that a key for some models alone names, such as `models."opus*".kits.clock.quiet`. The quotes can be left out.
-fn modeled(key: &str) -> Option<(&str, &str)> {
-  let rest = key.strip_prefix("models.")?;
-  match rest.strip_prefix('"') {
-    Some(rest) => rest.split_once("\"."),
-    None => rest.find(".kits.").and_then(|at| Some((rest.get(..at)?, rest.get(at + 1..)?))),
-  }
-}
-
-/// The parts of a key, as the tables of a file hold it.
-fn parts(key: &str) -> Vec<&str> {
-  modeled(key).map_or_else(|| key.split('.').collect(), |(pattern, key)| ["models", pattern].into_iter().chain(key.split('.')).collect())
-}
-
 pub(crate) fn lists(name: &str) -> bool { LISTS.iter().any(|(list, ..)| *list == name) }
 
 pub(crate) fn names(pattern: &str, model: &str) -> bool {
   pattern.strip_suffix('*').map_or_else(|| model.strip_prefix(pattern).is_some_and(|rest| rest.is_empty() || rest.starts_with('/')), |head| model.starts_with(head))
-}
-
-/// Whether some model can fit two patterns.
-fn meets(one: &str, two: &str) -> bool {
-  names(one, two.trim_end_matches('*')) || names(two, one.trim_end_matches('*'))
 }
 
 pub(crate) fn near<'a>(name: &str, known: impl Iterator<Item = &'a str>) -> String {
@@ -399,14 +380,8 @@ impl Config {
       }
     }
     tables.extend(of_own);
-    for (source, table, rank) in &tables {
-      all.walk(source, *table, ("", *rank));
-    }
-    // What is for some models comes last, since each table can name the service that they are of.
-    for (source, table, rank) in &tables {
-      if let Some(models) = table.get("models").and_then(Item::as_table_like) {
-        all.walk(source, models, ("models.", *rank));
-      }
+    for (source, table, rank) in tables {
+      all.walk(source, table, ("", rank));
     }
     if let (Some(from), Ok(one)) = (all.trust.from.clone(), all.setting(TRUST)) {
       all.give(one, all.trust.value(), (from, Layer::Part(0)));
@@ -591,12 +566,11 @@ impl Config {
 
   /// Take each value that a table gives. `head` is the start of its keys, and `rank` its place among the tables.
   fn walk(&mut self, source: &Source, table: &dyn TableLike, (head, rank): (&str, Layer)) {
-    let apart = |name: &str| head.is_empty() && (name == "models" || (rank, name) == (Layer::Mine, "project"));
+    let apart = |name: &str| (head, rank, name) == ("", Layer::Mine, "project");
     for (name, item) in table.iter().filter(|(name, one)| !apart(name) || !one.is_table_like()) {
-      let key = if head == "models." { format!("models.\"{name}\"") } else { format!("{head}{name}") };
+      let key = format!("{head}{name}");
       let under = format!("{key}.");
-      let plain = modeled(&under).map_or(under.as_str(), |(_, plain)| plain);
-      let more = key == "models" || self.keys.iter().any(|one| one.one.key.starts_with(plain));
+      let more = self.keys.iter().any(|one| one.one.key.starts_with(&under));
       if let Some(table) = item.as_table_like().filter(|_| more) {
         self.walk(source, table, (&under, rank));
         continue;
@@ -619,11 +593,7 @@ impl Config {
 
   fn give(&mut self, one: Setting, value: Value, (from, rank): ((String, usize), Layer)) {
     let key = Key { one, value, from: Some(from), rank, turned: None };
-    match self.keys.iter_mut().find(|old| old.one.key == key.one.key) {
-      Some(old) if old.rank > rank => {}
-      Some(old) => *old = key,
-      None => self.keys.push(key),
-    }
+    if let Some(old) = self.keys.iter_mut().find(|old| old.one.key == key.one.key && old.rank <= rank) { *old = key }
   }
 
   /// A kit and those that it needs go together. What a person turned off stays off, and so does each kit that cannot run without it. Only then does
@@ -720,17 +690,7 @@ impl Config {
 
   /// The setting that a key names, by its whole name, or why there is none.
   fn setting(&self, key: &str) -> Outcome<Setting> {
-    let find = |key: &str| self.key(key).map(|key| key.one.clone()).ok_or_else(|| self.unknown(key));
-    let Some((pattern, plain)) = modeled(key) else { return find(key) };
-    let models: Vec<String> = self.kits.iter().flat_map(|kit| self.answered(kit)).collect();
-    if self.list(pattern).is_none() && !models.iter().any(|model| meets(pattern, model)) {
-      return Err(format!("no kit answers for a model such as {}", other(pattern, &models)));
-    }
-    let one = find(plain)?;
-    if !plain.starts_with("kits.") || self.kits.iter().any(|kit| on(&kit.name) == plain) {
-      return Err(format!("{plain} counts for all models: only what a kit does can differ from one to another"));
-    }
-    Ok(Setting { key: format!("models.\"{pattern}\".{plain}"), ..one })
+    self.key(key).map(|key| key.one.clone()).ok_or_else(|| self.unknown(key))
   }
 
   fn unknown(&self, key: &str) -> String {
@@ -742,9 +702,8 @@ impl Config {
 
   /// Why a key of the project counts for nothing, when a newer furb can know it. What begins the name of a setting is a table and holds no value.
   fn newer(&self, key: &str) -> Option<String> {
-    let key = modeled(key).map_or(key, |(_, plain)| plain);
     let begins = |one: &Key| one.one.key.strip_prefix(key).is_some_and(|rest| rest.is_empty() || rest.starts_with('.'));
-    let new = !["", "models", "project"].contains(&key) && self.waiting(key).is_none() && !self.keys.iter().any(begins);
+    let new = !["", "project"].contains(&key) && self.waiting(key).is_none() && !self.keys.iter().any(begins);
     new.then(|| self.unnamed(key, [" of this furb", ", and a newer one may"]))
   }
 
@@ -834,7 +793,7 @@ impl Config {
   fn offers(&self, kit: &Kit, ask: &impl Fn(&Kit, &Value) -> Value) -> Vec<Value> {
     let (head, models) = (format!("kits.{}.", kit.name), self.answered(kit));
     let lacks = self.keys.iter().filter(|key| key.one.key.starts_with(&head)).find_map(|key| self.lacks(key));
-    let about = || json!({"models": models, "settings": self.given(kit, "")});
+    let about = || json!({"models": models, "settings": self.given(kit)});
     let asked = if kit.words.contains(&"who") && lacks.is_none() { ask(kit, &about()) } else { Value::Null };
     let one = |name: String| {
       let said = |what: &str| asked.get(&name)?.get(what)?.as_str();
@@ -883,20 +842,10 @@ impl Config {
     Err(format!("the kit {name} was made in this session, so it starts no program on your machine until you turn it on for this folder: /config kits.{name}.on true place=here"))
   }
 
-  pub(crate) fn given(&self, kit: &Kit, model: &str) -> Value {
+  pub(crate) fn given(&self, kit: &Kit) -> Value {
     let head = format!("kits.{}.", kit.name);
-    let own = kit.settings.iter().skip(1).filter_map(|one| Some((one.key.strip_prefix(&head)?.to_owned(), self.holds(&one.key, model)?.value.clone())));
+    let own = kit.settings.iter().skip(1).filter_map(|one| Some((one.key.strip_prefix(&head)?.to_owned(), self.key(&one.key)?.value.clone())));
     own.chain([("folder".to_owned(), json!(kit.folder))]).collect::<Map<_, _>>().into()
-  }
-
-  /// What gives the value of a setting for a model: the last file that names it, and in that file the longest pattern that names the model.
-  fn holds(&self, key: &str, model: &str) -> Option<&Key> {
-    let listed = |pattern: &str| self.list(pattern).is_some_and(|mut all| all.any(|one| names(self.answering(one).map_or(one, |kit| split(kit, one).0), model)));
-    let fits = |one: &Key| match modeled(&one.one.key) {
-      Some((pattern, plain)) => (plain == key && (names(pattern, model) || listed(pattern))).then_some(pattern.len() + 1),
-      None => (one.one.key == key).then_some(0),
-    };
-    self.keys.iter().filter_map(|one| Some(((one.rank, fits(one)?), one))).max_by_key(|(rank, _)| *rank).map(|(_, one)| one)
   }
 
   pub(crate) fn stale(&self) -> bool {
@@ -919,18 +868,13 @@ impl Config {
       let real = (one.key == "model").then(|| json!(self.model()));
       let (value, from) = (real.as_ref().unwrap_or_else(|| key.holds()), from.as_ref().filter(|_| key.turned.is_none()));
       let (was, old) = known.insert(one.key.clone(), (value.clone(), from.cloned())).unzip();
-      let was = was.unwrap_or_else(|| if modeled(&one.key).is_some() { Value::Null } else { one.default.clone() });
+      let was = was.unwrap_or_else(|| one.default.clone());
       // One that moved to another file is told too, since that file can break before the next start.
       if was != *value || old.flatten().zip(from).is_some_and(|(old, from)| old.0 != from.0) {
         let (file, line) = from.cloned().unzip();
         changes.push((one.key.clone(), json!(["set", one.key, value, was, file, line])));
       }
     }
-    known.retain(|key, (was, _)| {
-      let stays = modeled(key).is_none() || self.key(key).is_some();
-      changes.extend((!stays).then(|| (key.clone(), json!(["set", key, null, was, null, null]))));
-      stays
-    });
     changes
   }
 
@@ -973,8 +917,7 @@ impl Config {
     let mut told = String::new();
     let which = &self.setting(which).map_or_else(|_| which.to_owned(), |one| one.key);
     let within = |key: &str| which.is_empty() || key == which || key.strip_prefix(which.as_str()).is_some_and(|rest| rest.starts_with('.'));
-    let some = |one: &&Key| within(&one.one.key) || modeled(&one.one.key).is_some_and(|(_, plain)| within(plain));
-    for key @ Key { one, .. } in self.keys.iter().filter(some) {
+    for key @ Key { one, .. } in self.keys.iter().filter(|one| within(&one.one.key)) {
       let value = key.holds();
       let about = if one.key == *which { one.about.as_str() } else { one.about.lines().next().unwrap_or_default() };
       let default = if one.default == *value { String::new() } else { format!(", by default {}", written(&one.default)) };
@@ -982,7 +925,7 @@ impl Config {
       let _written = writeln!(told, "{} = {}  ({source})\n    {about}\n    {}{default}", one.key, written(value), one.kind);
     }
     if told.is_empty() {
-      return modeled(which).filter(|_| self.setting(which).is_ok()).map_or_else(|| Err(self.unknown(which)), |(_, plain)| self.told(plain));
+      return Err(self.unknown(which));
     }
     if which == TRUST {
       told += &self.told_waits();
@@ -1036,9 +979,8 @@ impl Config {
   fn place(&self, asked: &Wish) -> Outcome<String> {
     let (one, want) = (self.setting(&asked.key)?, self.wants(&asked.key, &asked.value)?);
     let (key, place, Shipped { mine, own, .. }) = (one.key.as_str(), asked.place.as_str(), &self.shipped);
-    let (shared, plain) = (self.shared(), modeled(key).map_or(key, |(_, plain)| plain));
-    // What gives the value now, or the value for all models while none stands for these.
-    let from = [key, plain].into_iter().find_map(|key| self.key(key)?.from.as_ref()).map(|(file, _)| file.as_str());
+    let shared = self.shared();
+    let from = self.key(key).and_then(|one| one.from.as_ref()).map(|(file, _)| file.as_str());
     let path = match place {
       "" if from == Some(&self.places.short(own)) => own,
       "session" => own,
@@ -1054,11 +996,10 @@ impl Config {
     }
     self.change(path, |doc| {
       let parted = || doc.get("project").and_then(Item::as_table_like).into_iter().flat_map(|all| all.iter());
-      let within = |item: &Item, key: &str| parts(key).iter().try_fold(item, |item, part| item.get(part)).is_some();
-      let gives = |key: &str| parted().filter(|(_, item)| within(item, key)).filter_map(|(name, _)| Some((self.covers(name)?, name))).max().map(|(_, name)| name);
+      let gives = || parted().filter(|(_, item)| key.split('.').try_fold(*item, |item, part| item.get(part)).is_some()).filter_map(|(name, _)| Some((self.covers(name)?, name))).max().map(|(_, name)| name);
       let part = match place {
         "here" => Some(self.here(doc)),
-        "" if path == mine => gives(key).or_else(|| gives(plain)).map(str::to_owned).or_else(|| (from == Some(&self.places.short(&shared))).then(|| self.here(doc))),
+        "" if path == mine => gives().map(str::to_owned).or_else(|| (from == Some(&self.places.short(&shared))).then(|| self.here(doc))),
         _ => place.starts_with(['~', '/']).then(|| place.to_owned()),
       };
       put(doc, &way(part, key), want.as_ref())
@@ -1068,7 +1009,9 @@ impl Config {
     }
     drop(lock);
     let new = self.again(&Known::new()).kept();
-    Ok(self.moved(&new, key, (want, &self.places.short(path))))
+    let told = |one: Option<&Key>| one.map_or_else(String::new, |one| written(one.holds()));
+    let source = new.key(key).and_then(Key::source).unwrap_or_else(|| "default".to_owned());
+    Ok(format!("{key} was {} and is {} ({source})", told(self.key(key)), told(new.key(key))))
   }
 
   /// A furb that begins thinks with the model that the person knows. He has no file yet, so this makes it, and there he sees and changes it like each other setting.
@@ -1125,24 +1068,6 @@ impl Config {
     parted.map(|(name, _)| name).find(|name| self.long(name) == *folder).map_or_else(|| self.places.short(folder), str::to_owned)
   }
 
-  /// The old value of a setting and the new one with its line, and each line that wins over the one that was written.
-  fn moved(&self, new: &Self, key: &str, (want, file): (Option<Value>, &str)) -> String {
-    let (pattern, plain) = modeled(key).unwrap_or(("", key));
-    let told = |one: Option<&Key>| one.map_or_else(|| "nothing".to_owned(), |one| written(one.holds()));
-    let now = new.key(key);
-    let rest = if pattern.is_empty() { "the default" } else { "what counts for all models holds" };
-    let source = now.and_then(Key::source).unwrap_or_else(|| format!("{rest}, as {file} no longer gives it"));
-    let mut said = format!("{key} was {} and is {} ({source})", told(self.key(key)), told(now));
-    if let (Some(want), Some(wins)) = (want, new.holds(plain, pattern.trim_end_matches('*'))) && want != *wins.holds() {
-      let _written = write!(said, ". But {} holds, since {} wins over {file}", written(wins.holds()), wins.source().unwrap_or_default());
-    }
-    for one in new.keys.iter().filter(|one| pattern.is_empty() && now.is_some_and(|now| one.rank >= now.rank)) {
-      if let Some((pattern, _)) = modeled(&one.one.key).filter(|(_, of)| *of == key) {
-        let _written = write!(said, ". For {pattern} {} holds ({})", written(&one.value), one.source().unwrap_or_default());
-      }
-    }
-    said
-  }
 }
 
 /// Put a value at its place in a file, or take it away. All else stays as it stands, each comment too.
