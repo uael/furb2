@@ -729,7 +729,7 @@ lines = [
   { says = "He sets how many agents may work at once: one above that number is paused with nothing lost, and goes on by itself when a place is free. He can set it for one model or one effort alone, and change it while they work.", at = "kits/agents" },
   { says = "He says how many requests a model on his own machine takes at once, for all sessions together, so it stays fast.", run = "openai", at = "kits/openai" },
   { says = "A path that he keeps from agents is kept from their looks too, and not from their commands alone.", run = "breaks:kept + walks:what a person keeps from agents", at = "kits/guard" },
-  { says = "He asks something aside, and the answer neither turns the work of the agent nor stays in what it reads.", at = "kits/agents" },
+  { says = "He asks something aside, and the answer neither turns the work of the agent nor stays in what it reads.", at = "kits/agents", run = "walks:a question aside" },
   { says = "One key begins a second talk beside the first in the same window, and leads back.", at = "crates/furb-window/widgets" },
 ]
 

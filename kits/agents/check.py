@@ -7,7 +7,7 @@ PROGRAMS = [
 WHO = ', "kept": true'  # an agent that a person begins stays, and one of an agent goes once it has answered: who did it, and no difference of the two doors
 WORDS = {("recap", "since"): ("2h", "2h"), ("pause", "name"): ("agent1", "agent1"), ("consult", "answer_type"): ("int", "int"), ("fork", "keep"): ("[]", []), ("handover", "keep"): ("[]", []), ("fork", "source"): ("agent1", "agent1"), ("consult", "who"): ("agent1", "agent1"), ("start_agent", "first_programs"): ("['pass']", ["pass"]), ("fork", "first_programs"): ("['pass']", ["pass"])}
 LINES = {
-  "/rename text engine": {"name": "text", "new": "engine"}, "/recap 2h": {"since": "2h"}, "/recap everywhere=yes monday 18:00": {"since": "monday 18:00", "everywhere": True},
+  "/rename text engine": {"name": "text", "new": "engine"}, "/btw why is it so slow": {"question": "why is it so slow"}, "/recap 2h": {"since": "2h"}, "/recap everywhere=yes monday 18:00": {"since": "monday 18:00", "everywhere": True},
   "/pause tests it costs too much": {"name": "tests", "why": "it costs too much"}, "/start_agent judge opus/high": {"label": "judge", "model": "opus/high"}, "/fork judge": {"label": "judge"}, "/consult str which door is it": {"answer_type": "str", "message": "which door is it"},
 }
 PLANTS = [
@@ -16,6 +16,9 @@ PLANTS = [
   ("a model that a person gave to one agent goes with the next change of the settings", "words[:1] != (me.model,): me.own_model = True", "False: pass"),
   ("a second try with the same model makes it the own one", "words[:1] != (me.model,)", "True"),
   ("the settings bring the effort max to each helper", '_take(re.sub(r"/max$", "/high", value))', "_take(value)"),
+  ("a question aside stays with the agent", "  _unread(own)\n", ""),
+  ("the answer of a question aside stays with the agent", "  finally: loop().call_soon(_unread, own)", "  finally: pass"),
+  ("a question aside goes to one that knows nothing", '_begin("btw", me.name,', '_begin("btw", "",'),
   ("each recap begins at the same moment", "asked[who] = now  #", "pass  #"),
   ("what an agent asks itself is told as work", ' and ask.get("who") != one["name"]]', "]"),
   ("one that stands still is told as at work", '", stands still" * bool(one.get("halted"))', '""'),
@@ -71,8 +74,8 @@ PLANTS = [
   ("the cost is told of one agent alone", "for one in await agents(ended=True)}", "for one in (await agents(ended=True))[:1]}"),
   ("an agent that has ended is told as one that works", ' if ended or not one.get("ended"))', ")"),
   ("a model that nobody can ask is told as ready", ' if one["ready"]}', "}"),
-  ("an agent that was asked once stays", "    created.add_done_callback(_ended)\n", ""),
-  ("an agent stays when who asked it was stopped before its creation", "  else: created.program = None", "  else: pass"),
+  ("an agent that was asked once stays", "  finally: created.add_done_callback(_ended)", "  finally: pass"),
+  ("an agent stays when who asked it was stopped before its creation", "created.program = None", "pass"),
   ("an agent that is not created is told as noise of Python", "await created)", "await asyncio.shield(created))"),
   ("an ask that is handed on is answered by nobody", "    if p.id in asks: answer(got, p.id)\n", "    pass\n"),
   ("a copy that fails leaves its ask in silence", "    if p.id in asks: to_inbox(p.id, f\"{name} gave", "    if p.id in asks: str(f\"{name} gave"),
@@ -159,6 +162,22 @@ def once(texts, Walk):
   w, give = begun(texts, Walk); give("await consult(int, 'how many')"); w.step("stop", next(iter(w.furb.running)))
   [(name, _)] = waiting(w, "begin"); w.give(name, None, "there is none")
   if (told := [t[1] for t in w.furb.history + w.furb.inbox if "there is none" in t[1]]): return f"of an agent that is not created after a stop it reads {told}"
+
+def aside(texts, Walk):
+  """A person asks something aside while the agent works. A copy of it answers him and ends, and the agent never reads the question or the answer, also when it broke."""
+  for value, error in ("the blue one", None), (None, "it was stopped"):
+    w, give = begun(texts, Walk); told, send = [], w.furb.send
+    w.furb.send = lambda kind, *words: (told.append(words) if kind == "say" else None, send(kind, *words))[1]
+    w.command("/btw which door is it")
+    [(name, words)] = waiting(w, "begin")
+    if words[1]["source"] != w.furb.me.name: return f"it is no copy of the agent: {words}"
+    w.give(name, "btw"); [(name, words)] = waiting(w, "ask")
+    if words[0] != "btw" or "which door is it" not in words[2]: return f"it asks {words}"
+    give("print('work under way')"); w.give(name, value, error)
+    if [words[0] for words in told if (value or error) in words[2]] != ["@ada"]: return f"he is told {told}"
+    if [words for _, words in waiting(w, "end")] != [["btw", "keep"]]: return f"after the answer these end: {waiting(w, 'end')}"
+    give("print('the work')")
+    if "door" in (read := str(w.furb.history + w.furb.inbox)) or (value or error) in read: return f"the agent reads of it: {read[-600:]}"
 
 def hands(texts, Walk):
   """What the copy answers is the answer of its source. When the copy gives none, the source is asked again and reads why."""
@@ -428,7 +447,7 @@ def chained(texts, Walk):
       if begun != [want] * bool(want): return f"{code} of one that stands {deep} deep begins {begun} and not {want}"
       if not want and "he shares it out" not in "".join(t[1] for t in w.furb.history + w.furb.inbox): return f"{code} is refused with no way on"
 
-SCENES = {"a chain of agents": chained, "where things stand": stands, "what happened since a moment": recapped, "what is left on the disk": cleaned, "an agent that nobody uses": unused, "many agents for one list": crowd, "first programs by the settings": crafted, "an effort that nobody named": lighter, "a new model of the settings": follows, "an error is no pause": erred, "a pause": paused, "a pause of what an agent began": held_below, "all agents of a session": together, "copies of one moment": cuts, "a copy of one that still begins": half, "a filter with a fault": refused, "an agent for one answer": once, "one that is told all": told_alone, "work that is handed on": hands}
+SCENES = {"a question aside": aside, "a chain of agents": chained, "where things stand": stands, "what happened since a moment": recapped, "what is left on the disk": cleaned, "an agent that nobody uses": unused, "many agents for one list": crowd, "first programs by the settings": crafted, "an effort that nobody named": lighter, "a new model of the settings": follows, "an error is no pause": erred, "a pause": paused, "a pause of what an agent began": held_below, "all agents of a session": together, "copies of one moment": cuts, "a copy of one that still begins": half, "a filter with a fault": refused, "an agent for one answer": once, "one that is told all": told_alone, "work that is handed on": hands}
 
 def begun_by(w):
   """The pointer on an agent of the list tells its model, and who began it when that is not main."""

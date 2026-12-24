@@ -54,6 +54,8 @@ over one verb of the engine, `talk(to, ...)`, which says the lines that any clie
 - The table `call` of a log holds what is open. A question that somebody stopped has a row `stop` and none that says `done`, so a look for the end of each told 42 old questions as waiting.
 - The rows of a copy begin with the past of its source, up to the one that `made` of `life` names.
 
+**A question aside, `/btw`.** A copy of the agent answers the person and ends, and the agent goes on (88). The agent answers it itself between two steps (40): the talk then holds it for good, and it can turn the work. A copy that stays for a second question (70): each one is one more row in his list, and `/fork` gives him one that stays. The question leaves the inbox of the agent before the copy is made, and what it brought is taken out again once he was told.
+
 A `consult` that is stopped before its agent is created still ends that agent, since nobody else knows its name. `xtask/check/apart.py` holds that no
 Rust spells a verb of a kit.
 

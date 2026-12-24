@@ -30,8 +30,8 @@ def resume(name=""):
   return _pause(name, "resume")
 
 # What follows is in no text that you read at your start. await read("furb://kits/agents/agent.py", span()) shows it.
-COMMANDS = {"agents": "See the agents and their work", "models": "List the models", "cost": "See the tokens that were used", "pause": "Pause the agent", "resume": "Go on after a pause", "rename": "Rename an agent", "recap": "See what happened since a moment", **dict.fromkeys("start_agent fork consult handover retire step".split(), ""), "wake": "/resume"}
-WORDS = {"pause": {"name": "agent that goes on", "why": ""}, "resume": {"name": "paused agent"}, "step": {"name": "paused agent"}, "retire": {"name": "agent"}, "recap": {"since": ["today", "2h", "yesterday"]}, "rename": {"name": "agent", "new": ""}, "fork": {"source": "agent", "model": "model"}, "consult": {"who": "agent"}, "start_agent": {"model": "model"}}
+COMMANDS = {"agents": "See the agents and their work", "models": "List the models", "cost": "See the tokens that were used", "pause": "Pause the agent", "resume": "Go on after a pause", "rename": "Rename an agent", "recap": "See what happened since a moment", "btw": "Ask something aside", **dict.fromkeys("start_agent fork consult handover retire step".split(), ""), "wake": "/resume"}
+WORDS = {"pause": {"name": "agent that goes on", "why": ""}, "resume": {"name": "paused agent"}, "step": {"name": "paused agent"}, "retire": {"name": "agent"}, "recap": {"since": ["today", "2h", "yesterday"]}, "btw": {"question": ""}, "rename": {"name": "agent", "new": ""}, "fork": {"source": "agent", "model": "model"}, "consult": {"who": "agent"}, "start_agent": {"model": "model"}}
 import json, shlex as _shlex
 
 async def _models():
@@ -92,6 +92,15 @@ async def recap(since="", everywhere=False) -> str:
   out = await bash(f"python3 -B {_shlex.quote(settings['folder'] + '/look.py')}", json.dumps(given), timeout=60)
   if not everywhere and out[:3] != "Of ": asked[who] = now  # to seek one thing is no look at what is new
   return out.strip()
+
+async def btw(question):
+  """Ask something aside, for a person: a copy that knows all of this talk answers, also while the agent works. Nothing of it turns that work or stays in what the agent reads."""
+  own = program.get() if getattr(asking.get(), "who", "")[:1] == "@" else None
+  _unread(own)
+  try: return await _asks_once(str, f"{question}\n\n(This is asked aside. Who asks reads your answer alone, and {me.name} goes on with the work: change nothing, and begin nothing that outlives your answer.)", _begin("btw", me.name, "", None, (), once=True))
+  finally: loop().call_soon(_unread, own)  # what came of a command is told to who gave it, and then to the agent
+
+def _unread(own): inbox[:] = [t for t in inbox if t[0] not in (own, f"from {own}")]
 
 async def _in_work():
   """Each agent with all that it owes to others. One that stands still says so, since its work does not go on."""
@@ -172,12 +181,16 @@ async def _consult(answer_type, message, who):
   _judges.add(over := loop().create_future())
   created = who or _begin("consult", "", "", None, (), True, once=True)
   if isinstance(created, str): (created := loop().create_future()).set_result(who)
-  else: created.program = None  # a stop of this still ends it
-  try: return await ask(answer_type, message, await created)
+  try: return await _asks_once(answer_type, message, created)
   finally:
-    created.add_done_callback(_ended)
     _judges.discard(over)
     over.set_result(None)
+
+async def _asks_once(answer_type, message, created):
+  """Ask an agent that ends with its answer, also when nobody waits any more before it began."""
+  if isinstance(created, Call): created.program = None  # a stop of this still ends it
+  try: return await ask(answer_type, message, await created)
+  finally: created.add_done_callback(_ended)
 
 async def _place():
   """consult() waits here while as many work as the settings allow, so a program may ask a hundred at once. Who waits has no agent yet, and who works needs none of those that wait."""
