@@ -143,5 +143,6 @@ def signs_early(w):
   assert len((tools / "opened").read_text().split()) == 1, f"for one sign-in these pages opened: {(tools / 'opened').read_text()}"
 
 WINDOWS = {"own_model": ('say("heard")', own_model, {".keep": ""}), "router_in": ('say("heard")', signs_in, {".keep": ""}), "router_early": ('say("heard")', signs_early, {".keep": ""})}
-WINDOW_PLANTS = {"router_early": ('me.acting and (anew or stands()', 'me.acting and known() and (anew or stands()'),
+WINDOW_PLANTS = {"own_model": ("if name == '*' else {}} if mine else", "if name == 'none' else {}} if mine else", "openai.py"),
+  "router_early": ('me.acting and (anew or stands()', 'me.acting and known() and (anew or stands()'),
   "router_in": ('(a := signs()): send(command=f"/openrouter code=', '(a := signs()): print(f"/openrouter code=')}

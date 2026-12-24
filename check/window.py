@@ -1200,7 +1200,7 @@ for path in [*sorted(ROOT.glob("kits/*/check.py")), *([pathlib.Path(OWN) / "chec
   exec(compile(path.read_text(), str(path), "exec"), kit := {})
   assert not (twice := kit.get("WINDOWS", {}).keys() & SCENARIOS), f"{path} names a scenario that stands already: {twice}"  # the later one hid the other, and its planted fault passed
   for name, (words, f, *files) in kit.get("WINDOWS", {}).items(): WORDS[name], SCENARIOS[name], HOMES[name] = words, f, *(files or [{}])
-  for name, (old, new) in kit.get("WINDOW_PLANTS", {}).items(): PLANTS[name] = path.parent, old, new
+  for name, plant in kit.get("WINDOW_PLANTS", {}).items(): PLANTS[name] = path.parent, *plant
 
 class Still(Exception): pass
 def still(_, frame): raise Still(f"it stood still for {STILL} s:\n{''.join(traceback.format_stack(frame)[-4:])}")
@@ -1264,11 +1264,11 @@ def main():
     if planted:
       if name == "homed": shutil.rmtree(base / "person")
       if name not in PLANTS: print(f"{name}: no fault is planted for it"); return True
-      if isinstance(PLANTS[name], tuple):  # a kit plants into its own window.py: a copy of it takes its place
-        folder, old, new = PLANTS[name]
+      if isinstance(PLANTS[name], tuple):  # a kit plants into its own window.py, or into the file that it names third: a copy of it takes its place
+        folder, old, new, file = (*PLANTS[name], "window.py")[:4]
         shutil.copytree(folder, kit := base / "home/kits" / folder.name, ignore=shutil.ignore_patterns(".git", "__pycache__"), dirs_exist_ok=True)
-        assert (said := (kit / "window.py").read_text()).count(old) == 1, f"the place of the planted fault of {name} is gone"
-        (kit / "window.py").write_text(said.replace(old, new))
+        assert (said := (kit / file).read_text()).count(old) == 1, f"the place of the planted fault of {name} is gone"
+        (kit / file).write_text(said.replace(old, new))
       else: (kit := base / "home/kits/zz").mkdir(); (kit / "window.py").write_text(PLANTS[name]); (kit / "kit.toml").write_text('about = "a planted fault"\ndefault = true\n')
     began, w = time.monotonic(), Window(base)
     try:
