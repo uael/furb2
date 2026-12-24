@@ -388,15 +388,25 @@ async def _news_of_files():
   gone = {*was} - {at for at, _ in there}
   if gone: gone -= {_top(at) for at, _ in await _find([f"{at}/*" for at in gone], most=1)}  # a folder is none
   mine = lambda at: at in was and _files_held.get(at) is knew[at] and knew[at].sha == was[at]  # nobody wrote or told it meanwhile
-  news = sorted(((_changed_lines(knew[at].told, text), at, text) for at, text in changed if mine(at)), key=lambda one: len(one[0]))
+  past, new = {line for _, part in history + inbox for line in part.split("\n")} if changed else (), []
+  for at, text in changed:
+    if not mine(at): continue
+    if _reviewed(knew[at].told, text, past): knew[at].told, knew[at].sha = text, _sha(text)
+    else: new.append((_changed_lines(knew[at].told, text), at, text))
+  news = sorted(new, key=lambda one: len(one[0]))
   shown, named, size = [], [f"{knew[at].path} (gone)" for at in was if at in gone and mine(at)], 0
   for lines, at, text in news:
     knew[at].sha, size = _sha(text), size + len(lines)
-    if size > _NEWS: named.append(f"{knew[at].path} ({len({*text.splitlines()} ^ {*knew[at].told.splitlines()})} lines)")
+    if size > _NEWS: named.append(f"{knew[at].path} ({len({*text.splitlines()} ^ {*knew[at].told.splitlines()})} lines{', in their spaces alone' * (text.split() == knew[at].told.split())})")
     else: shown.append(f"{knew[at].path}\n{lines}"); knew[at].told = text
   for at in gone: _files_held.pop(at, None)
-  if shown: to_inbox("files", "Others changed these since you last read or wrote them. This is all that changed, so read none of them again for it:\n" + "\n".join(shown))
+  if shown: to_inbox("files", "These changed since you last read or wrote them, by a command of yours, such as a formatter, or by somebody else. This is all that changed, so read none of them again for it:\n" + "\n".join(shown))
   if named: to_inbox("files", f"Changed too, so read one again before you build on it: {', '.join(named[:20])}{f' and {len(named) - 20} more' * (len(named) > 20)}.")
+
+def _reviewed(old, text, past):
+  """Whether each changed line stands in the past as a line of a diff: who reviewed a change, as before a commit, knows it."""
+  was, now = {*old.splitlines()}, {*text.splitlines()}
+  return was != now and all("-" + line in past for line in was - now) and all("+" + line in past for line in now - was)
 
 def _changed_lines(old, text):
   """What a comparison costs grows with the square of a text, so a very long one is named alone."""

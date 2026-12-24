@@ -61,6 +61,7 @@ PLANTS = [
   ("what others changed in its files is not told", "  if shown: to_inbox(", "  if 0: to_inbox("),
   ("one change is told at each message", "    knew[at].sha, size = _sha(text), size", "    size = size"),
   ("the next change tells the one before again", "; knew[at].told = text", ""),
+  ("a change that the agent reviewed as a diff is told again", "    if _reviewed(knew[at].told, text, past):", "    if False:"),
   ("a long change is told whole", "if size > _NEWS:", "if False:"),
   ("a file that only a program read is told", "one.path in heads or", "True or"),
   ("the model is asked before its files are looked at", "_find([*was], was), _find([*was], most=1)", "_find([*was], was, 0, False), _find([*was], most=1, first=False)"),
@@ -470,8 +471,8 @@ def whole(texts, Walk):
 def away(texts, Walk):
   """Others change files that an agent read and wrote. With the next message it reads the changed lines, each once, a long change by its name, and nothing of what it never saw, changed itself or of a folder."""
   long, now = "".join(f"line {n}\n" for n in range(900)), "".join(f"other {n}\n" for n in range(900))
-  w = tree(texts, Walk, {"same": "1", "other": "one\ntwo\n", "left": "1", "own": "1", "new": "1", "blind": "1", "long": long, "dir/one": "1", "far/held": "1"})
-  w.do("await asyncio.gather(*[read(one, span()) for one in ['same', 'other', 'left', 'dir', 'long']], read('blind')); await write('own', '2')")
+  w = tree(texts, Walk, {"same": "1", "other": "one\ntwo\n", "left": "1", "own": "1", "new": "1", "blind": "1", "long": long, "wide": long, "dir/one": "1", "far/held": "1"})
+  w.do("await asyncio.gather(*[read(one, span()) for one in ['same', 'other', 'left', 'dir', 'long', 'wide']], read('blind')); await write('own', '2')")
   w.disk["own"] = "2"
   w.do("await write((await read('far/held', span())).replace('1', '2'))"); w.disk["far/held"] = "2"  # it waits for a look at that folder, and its own end is no event
   if ("write", "far/held") not in w.did: return f"its write did not go out: {w.did}"
@@ -490,11 +491,15 @@ def away(texts, Walk):
   first = told()
   if first.count("other\n@@ line 1 @@\n one\n-two\n+2") != 1: return f"it does not read the changed lines: {first}"
   if "left (gone), long (1800 lines)." not in first or "other 7" in first: return f"what is gone and what is long is not named: {first}"
-  if any(one in first for one in ("same", "blind", "new", "dir", "held", "own\n")): return f"it reads of a file that it never saw or that nobody changed: {first}"
+  if any(one in first for one in ("same", "wide", "blind", "new", "dir", "held", "own\n")): return f"it reads of a file that it never saw or that nobody changed: {first}"
   w.do("say('so far')"); comes(5)
   if told() != first: return f"it is told again: {told()}"
   w.disk["other"] = "one\n2\n3\n"; w.do("say('so far')"); comes(5)
   if "-two" in (more := told()[len(first):]) or "+3" not in more: return f"the next change is told as {more}"
+  so_far = told(); w.disk["other"] = "one\n2\n4\n"; w.do("print('-3\\n+4')"); w.do("say('so far')"); comes(5)
+  if told() != so_far: return f"it reads again what it reviewed as a diff: {told()[len(so_far):]}"
+  w.disk["wide"] = long.replace("line", "  line"); w.do("say('so far')"); comes(5)
+  if "wide (1800 lines, in their spaces alone)" not in told()[len(so_far):]: return f"that a formatter alone went over a file is not said: {told()[len(so_far):]}"
 
 def cut(texts, Walk):
   """A compaction keeps the part that shows one file, and what others changed there since, also when that was told before, is told again with the next turn. Of a file whose part went nothing is told."""
