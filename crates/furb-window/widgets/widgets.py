@@ -286,7 +286,7 @@ def talked(i):
   soon = hasattr(i, "got") and i.at + SOON - me.now  # what is confirmed at once says nothing of the way
   if soon and soon > 0: again(soon)
   mark = [] if soon and soon > 0 else [("sending ", "warn"), (spin(), "warn")] if not got else [("✓ received", "dim")] if hasattr(i, "got") else [(clock(i.at), "faint")]
-  if (mine or i.who[:1] == "@") and not getattr(i, "plain", False) and (unread(i) or any(at <= i.at for _, at in states(i.agent))): mark = [("waits  ", "dim"), *mark]  # nobody reads it before its agent goes on
+  if (mine or i.who[:1] == "@") and not getattr(i, "plain", False) and (unread(i) or any(at <= i.at for _, at in states(i.agent)) or i.at > heard_until(i.agent)): mark = [("waits  ", "dim"), *mark]  # nobody reads it before its agent goes on
   if getattr(i, "answers", False): return column("", box(markdown(i.text), edge="none", left=2, inset=2))
   to = [(f" to {i.to}", "dim")] if i.to and i.to not in ("@" + me.who, view.agent) else []
   about = [(f" about {i.about}", "dim")] if i.about else []
@@ -325,6 +325,7 @@ def hidden_(a):
 def told_state(agent, words=60):
   """How an agent stands by its own word, as pieces with one to press that ends it, or none."""
   for how, at in states(agent)[:1]:
+    if how["state"] == "stuck": return [("cannot go on", "warn", f"goes {agent}")]  # why stands once at the input, for all that the same cause stops
     who, why = how.get("who", "").lstrip("@"), short(how.get("why") or "", words)
     return [(how["state"], "bold"), ("  ", ""), (how.get("does") or "go on", "accent", f"goes {agent}"), (f"  by {who}" if who and who != agent else "", "dim"), (f": {why}" if why else "", "dim")]
   return []
@@ -335,6 +336,47 @@ def _(agent):
 def _(agent):
   for how, at in states(agent)[:1]:
     return [(f"{agent} is {how['state']} since {clock(at)}" + (f" until {clock(how['until'])}" if how.get("until") else ""), ""), (f": {how['why']}" if how.get("why") else "", "dim"), (f"   press or {how.get('wake')} ends it", "faint")]
+
+NEEDS = "needs a person"  # how the error of a reply begins that no other try can bring
+@once
+def causes():
+  """What stops agents until a person acts: each cause with the agents that it stops and how each one says it."""
+  got = {}
+  for a in asked_here():
+    if (how := posture(a.words)) and how["state"] == "stuck": got.setdefault(how.get("why") or "", {})[a.agent] = how
+  return got
+@once
+def replied():
+  """When the last reply of each agent that is stopped began that did not end by that cause."""
+  held_, got = {agent for those in causes().values() for agent in those}, {}
+  for a in calls.values() if held_ else ():
+    if a.agent in held_ and a.kind == "reply" and not str(a.error or "").startswith(NEEDS): got[a.agent] = max(got.get(a.agent, 0), a.at)
+  return {agent: got.get(agent, 0) for agent in held_}
+def heard_until(agent):
+  """What was said to an agent after this time has no reply, since a cause stops it. With no cause it is without end."""
+  return replied().get(agent, float("inf"))
+
+@widget("stuck")
+def stuck():
+  """Each cause that stops agents, once: whom it stops, why, and one press that lets all of them try again."""
+  if not (those := causes()): return None
+  rows = []
+  for why, on in [*those.items()][:3]:
+    one = next(iter(on))
+    rows += [text((one if len(on) == 1 else many(len(on), "agent"), "bold"), (" cannot go on", "bold"), ("   ", ""), (on[one].get("does") or "try again", "accent", f"tries {one}"), lead=("■ ", "warn"), cut=True),
+      text((why, "dim"), lead="  ", most=30 if folds.get("stuck") else 3, on="causes")]
+  return column(*rows, text((f"and {many(len(those) - 3, 'other cause')}", "dim"), lead="  ") if len(those) > 3 else None)
+@click("causes")
+def _(_): folds["stuck"] = not folds.get("stuck")
+@tip("causes")
+def _(_): return [("why they cannot go on", ""), ("   press " + ("folds it" if folds.get("stuck") else "shows all of it"), "faint")]
+@click("tries")
+def _(agent):
+  for on in causes().values():
+    if agent in on:
+      for name, how in on.items(): send(command=how.get("wake") or "/wake", to=how.get("to") or name)
+@tip("tries")
+def _(agent): return next(([(", ".join(on), ""), (" tries" if len(on) == 1 else " try", "dim"), (" again", "dim")] for on in causes().values() if agent in on), None)
 
 # The program block: what an agent did, as the program that it wrote, with what came of each line under that line.
 
@@ -364,6 +406,7 @@ def program(i):
   """A program of an agent. One that only says something shows what it says, and no block."""
   a = i.call
   if a.error == "stopped" and not a.value and me.now - a.end < 1 and not stopper(a) and not anew(a): return again(1 - me.now + a.end)  # the next one can begin in a moment
+  if not a.value and str(a.error or "").startswith(NEEDS) and (states(a.agent) or agents.get(a.agent, {}).get("last") != a.name): return None  # the row at the input says it, or it is over
   if a.error and not a.value: return column("", text((anew(a) or stopped_by(a) if a.error == "stopped" else plain(str(a.error)), "bad" if a.error != "stopped" else "dim"), lead=("✗ ", "bad") if a.error != "stopped" else ("  ", "") if anew(a) else ("■ ", "dim"), most=6, left=2))
   if a.end is None: return writes(a)
   if not a.value: return None  # a past came before the word whether it still runs, and that word comes next
@@ -871,7 +914,8 @@ def hidden(agent):
 @widget("runs")
 def runs():
   """What stands still and needs a person. Who works stands in the foot and in the side, so nothing else comes between the talk and the input."""
-  return show("requests")
+  those = [one for one in (show("stuck"), show("requests")) if one]
+  return column(*those) if those else None
 
 # A question to people, answered in its place. It never takes a key by itself: tab or a click turns the input to it.
 
