@@ -653,6 +653,7 @@ lines = [
   { says = "Beside the branch the pull request says by a sign and a color whether its checks run, passed or failed, and a press leads to the one that failed.", at = "kits/git" },
   { says = "When he goes back and keeps the files, the agent reads which of them changed since that moment and that this work is done, so it begins nothing again.", at = "kits/rewind", run = "breaks:back + walks:the talk goes back and the files stay" },
   { says = "He moves from one way that a talk took to another by a press.", run = "flows:ways", at = "kits/rewind" },
+  { says = "He takes back one change of one file by a press under it, the talk stays, and a second press brings it again.", run = "window:reverts + walks:one change of a file is taken back", at = "kits/rewind" },
 ]
 
 [[story]]
