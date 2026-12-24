@@ -299,7 +299,7 @@ def talked(i):
   rest = said.count("\n") - 11
   more = text(("show less" if wide else f"… {rest:,} more lines", "dim"), on=f"more {i.key}", cut=True) if rest >= 30 else None
   if more and not wide: said = "\n".join(said.split("\n", 12)[:12])
-  if getattr(i, "plain", False) and said[:5] == "/run ": body = column(*[text(*(one or [""]), char=True, right=mark if not n and not head else None) for n, one in enumerate(inked(said[5:]))])
+  if (getattr(i, "plain", False) or hasattr(i, "got")) and said[:5] == "/run ": body = column(*[text(*(one or [""]), char=True, right=mark if not n and not head else None) for n, one in enumerate(inked(said[5:]))])
   else: body = text(*([(said, "bold")] if getattr(i, "plain", False) else inline(said)), right=None if head else mark, measure=READS) if getattr(i, "plain", False) or "\n" not in said and said[:2] != "![" else ended(markdown(said), [] if head else mark)
   return dressed(column("" if i is not (items or sending or [i])[0] else None, plate(column(head, body, more), "fill", edge="bar", style="you" if mine else "dim")), i)
 
@@ -1112,7 +1112,7 @@ def typed():
   if now.seek is not None: return plate(edit(now.seek, len(now.seek), hint="Find in this session"), "fill", edge="bar", style="warn")
   hint = "You read along here" if me.may == "read" else f"{view.agent} ended, so it hears nothing more" if gone(view.agent) else f"Python that runs in {view.agent}" if draft.python else f"Say something to {view.agent}" if view.agent != "main" else "Say what comes next" if items or sending or me.back and not me.whole and not fresh() else "Say what you want done"
   soon = me.promised and me.promised[1] > me.now and (again(me.promised[1] - me.now) or ("goes as soon as the last words are in", "warn")) or quiet()
-  return plate(column(edit(draft.text, draft.caret, hint=hint, rest=ghost(), most=max(3, me.height // 3), **({"from": draft.start} if picked() else {})), *steered(goes if goes[:1] not in ("", "@") else view.agent, goes if goes[:1] == "@" else "", soon)), "fill", edge="bar", style="line" if not me.focused else "keyword" if draft.python else "accent")
+  return plate(column(edit(draft.text, draft.caret, hint=hint, rest=ghost(), most=max(3, me.height // 3), **({"from": draft.start} if picked() else {}), **({"code": [*([len(part), look_] for part, look_ in python(draft.text[:20000])), [0, ""]]} if draft.python else {})), *steered(goes if goes[:1] not in ("", "@") else view.agent, goes if goes[:1] == "@" else "", soon)), "fill", edge="bar", style="line" if not me.focused else "keyword" if draft.python else "accent")
 
 @widget("offers")
 def offered():

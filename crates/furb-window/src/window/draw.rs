@@ -901,14 +901,19 @@ impl<'a> Frame<'_, 'a> {
     let inner = wide.saturating_sub(edge).max(2);
     let (mut cells, mut places, mut at) = (self.list(), self.list(), 0);
     let mark = Cell { style: Style { marks: CARET, ..Style::default() }, ..BLANK };
+    // code has its inks piece by piece, each with how many characters it has, and is a text to write in as any other
+    let (mut code, mut until, mut style) = (opts.get("code").list().iter(), 0, Style::default());
     for sign in value.graphemes(true) {
       let many = sign.chars().count();
       let here = (at..at + many).contains(&caret);
+      while at >= until && let Some(piece) = code.next() {
+        (until, style) = (until + piece.at(0).size(), self.painter.look(piece.at(1).text()));
+      }
       if here && sign.ends_with('\n') {
         cells.push(mark);
       }
       let new = cells.len();
-      self.push(&mut cells, sign, Style::default());
+      self.push(&mut cells, sign, style);
       if here && let Some(cell) = cells.get_mut(new) {
         cell.style.marks |= CARET;
       }
@@ -1019,6 +1024,13 @@ mod tests {
   fn a_wide_sign_takes_two_columns_and_never_half_a_place() {
     let (_, rows) = drawn(&json!(["t", {}, [["日本語 ok 👩‍💻!", ""]]]), 5, 4);
     assert_eq!(rows, ["日本", "語 ok", "👩‍💻!", ""]);
+  }
+
+  #[test]
+  fn code_that_a_person_writes_has_its_inks_and_breaks_as_words_do() {
+    let (painter, rows) = drawn(&json!(["e", {"most": 2, "code": [[3, "#ff0000"], [3, ""], [5, "#ff0000"], [0, ""]]}, "def é 12 45!", 12]), 7, 2);
+    assert_eq!(rows, ["def é", "12 45!"]);
+    assert_eq!(painter.base.iter().map(|cell| if cell.style.ink == 0 { '.' } else { 'x' }).collect::<String>(), "xxx....xxxxx..");
   }
 
   #[test]
