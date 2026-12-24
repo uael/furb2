@@ -13,6 +13,7 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 | `palette.py` | what ctrl+p finds |
 | `sessions.py` | the other sessions of this machine, in ctrl+p, behind `/sessions` and on the first screen. `do("session", id)` at a key goes there in this terminal |
 | `stopped.py`, `heard.py` | what a stop ends, said before and after it, and whether an agent has read his answer |
+| `unread.py` | which agent said something that he has not looked at yet, and the title of the tab of his terminal |
 | `inner.py` | what a kit asks its own agent, as one row, with better words by `@wrap("inner")` |
 
 - Each other `.py` here runs after `widgets.py`, by name, in one space. A name that two files define is that of the later one, with no fault told: `uv run -q --no-project xtask/check/onename.py` names it in a second. It does not see a name that one file gives twice, nor a `@wrap` below a later `@widget` of the same name, as `program` of `inner.py`.

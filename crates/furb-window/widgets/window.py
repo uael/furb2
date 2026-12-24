@@ -24,7 +24,7 @@ A text and (text, style) show ~ for the home of the machine of the session, and 
 A fault of a widget shows as a line, and the widget below stands in for it. state(name) outlives a new version of the code and a restart."""
 import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json, re, sys, time, traceback, types
 
-me = types.SimpleNamespace(leaves=0, left=None, rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, heard=0.0, tied=0.0, tip=None, why="", fails="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, drew=None, hits=0, beside=False, words=[], opened="", anew=False, known=False, told=False, whole=False, began=0.0, pages=0, paged=False, wakes=False, held={}, shown={}, back=False, hands="")
+me = types.SimpleNamespace(title="", leaves=0, left=None, rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, heard=0.0, tied=0.0, tip=None, why="", fails="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, drew=None, hits=0, beside=False, words=[], opened="", anew=False, known=False, told=False, whole=False, began=0.0, pages=0, paged=False, wakes=False, held={}, shown={}, back=False, hands="")
 out, made, brought, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
 loading = "furb"
 
@@ -417,7 +417,10 @@ panels = state("panels", those=[])  # the views that take the keys, each as its 
 def lasts(d): return isinstance(d, types.FunctionType) and d.__globals__.get(d.__name__) is d and getattr(d, "lasts", True)
 looks = state("looks", away=False, told="")  # whether he looks at another window of his machine, and the last question for which he was called
 
-def title(text): do("title", homed(text))
+def title(text):
+  """What the tab of the terminal says. Once a kit gave one, furb gives none."""
+  me.title = text
+  do("title", homed(text))
 def do(kind, *x): out.append([kind, *x])
 def save():
   """Keep the state on the disk now, and not with the next change."""

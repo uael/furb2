@@ -221,8 +221,8 @@ lines = [
   { says = "He asks what happened since a moment that he names, in this session or in all of the machine, and gets it in a few rows.", run = "flows:recap", at = "kits/agents" },
   { says = "What he reads when he comes back puts the large results first and folds the small ones into one row with their count.", run = "flows:while-away", at = "kits/wishes" },
   { says = "When he comes back a mark shows where he last looked, so he reads on from there.", run = "window:returns", at = "crates/furb-window/widgets" },
-  { says = "A session or an agent whose answer he has not read bears a mark until he looks at it.", at = "crates/furb-window/widgets" },
-  { says = "The name of the terminal tab says which session stands there and how many questions wait for him.", at = "crates/furb-window/widgets" },
+  { says = "A session or an agent whose answer he has not read bears a mark until he looks at it.", run = "window:unseen", at = "crates/furb-window/widgets" },
+  { says = "The name of the terminal tab says which session stands there and how many questions wait for him.", run = "window:unseen", at = "crates/furb-window/widgets" },
 ]
 
 [[story]]

@@ -39,6 +39,7 @@ def card(agent, how):
   rank, sign, at, says = how
   on = agent == view.agent
   if rank < 3: again(1 - me.now % 1)
+  if sign == ("  ", "") and agent in not_looked(): sign = "◆ ", ""
   time_ = "" if not at else since(me.now - at) + " ago" * (me.now - at >= 60) if rank == 3 else seconds(int(me.now - at)) if me.now - at >= 1 else ""
   if rank == 1 and at and me.now - at >= no_result.after and (last := show("gave", agent)) is not None and (dry := me.now - max(at, last)) >= no_result.after:
     if breadth() < 40: says, time_ = [("no result", "")], since(dry)  # beside both nothing is left of what it does
@@ -211,6 +212,6 @@ def _(name):
 @tip("agent")
 def _(name):
   one = agents.get(name, {})
-  return [(one.get("model") or "no model", ""), (f"  {one['used']:,} tokens in its context" if one.get("used") else "", "dim"), ("   click to open it" if name != view.agent else "", "faint")]
+  return [(one.get("model") or "no model", ""), (f"  {one['used']:,} tokens in its context" if one.get("used") else "", "dim"), ("   said something that you have not read" * (name in not_looked()), ""), ("   click to open it" if name != view.agent else "", "faint")]
 @menu("agent")
 def _(name): return [["show its work", lambda: go(name)], ["write to it", lambda: (go(name), fill(""))], ["copy its name", lambda: copy(name)]] + [["stop it", lambda: halt([a for a in going() if a.agent == name])]] * any(a.agent == name for a in going())

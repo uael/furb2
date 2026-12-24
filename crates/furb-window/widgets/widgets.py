@@ -959,8 +959,13 @@ def summed(those, bad, alone):
   if halted and not any(one[0].strip() in ("stopped", stopped_by(halted[-1])) for one in made): made.append((f"{f', {len(halted)} ' if len(those) > 1 else '  '}{stopped_by(halted[-1])}", "dim"))
   return made
 
+def says_itself(a):
+  """What a command of a kit does, in the words of the comment that it begins with: no request made it, so its shell would tell him nothing."""
+  return found[1].strip() if a.kind == "bash" and not a.by and (found := re.match(r"(?:set -- .*\n)?# ([^,\n]+)", a.words[0])) else ""
+
 def label(a):
   """A call in one line of words."""
+  if said := says_itself(a): return [(said, "")]
   match a.kind, a.words:
     case "bash", [run, *_]: return [(short(bare(run)), "")]
     case ("read" | "write" | "edit"), [path, *_]: return [(a.kind + " ", "dim"), path]
@@ -1119,6 +1124,7 @@ def doing(agent):
     flow = live.get((agent, reply.name))
     if flow and flow.waits and "think" not in flow.waits.lower(): return [("no answer yet" if out_of(reply) else flow.waits, "warn")], reply.at
     return [("writing code" if flow and flow.text.strip() else "thinking", "dim")], reply.at
+  if len(rest) == 1 and (said := says_itself(rest[0])): return [(said, "dim")], rest[0].at
   if len(rest) == 1: return [("running ", "dim"), (short("".join(s for s, _ in pieces(label(rest[0]))), 60), "")], rest[0].at
   kind = "call" if len({a.kind for a in rest}) > 1 else rest[0].kind
   return [("starting " if kind == "agent" else "running ", "dim"), many(len(rest), {"bash": "command", "files": "file list", "call": "thing"}.get(kind, kind))], min(a.at for a in rest)
@@ -1572,7 +1578,7 @@ def standing():
     if not now.works or me.now - now.works < 1: return []
     again(1 - me.now % 1)
     runs_ = [a for a in going() if a.agent == view.agent]
-    said = f"running {one_ if len(one_ := bare(str(runs_[0].words[0])).strip()) <= 24 and chr(10) not in one_ else tool(one_)}" if len(runs_) == 1 and runs_[0].kind == "bash" else "".join(p[0] for p in pieces(says))
+    said = f"running {one_ if len(one_ := bare(str(runs_[0].words[0])).strip()) <= 24 and chr(10) not in one_ else tool(one_)}" if len(runs_) == 1 and runs_[0].kind == "bash" and not says_itself(runs_[0]) else "".join(p[0] for p in pieces(says))
     first, gap, more = short(said, 30 if me.width < 100 else 60).partition(" ")
     return [("  ", ""), *shine(first.capitalize()), (gap + more, "dim"), (f" {seconds(int(me.now - at))}" if at and me.now - at >= 1 else "", "faint")]
   if rank == 2:

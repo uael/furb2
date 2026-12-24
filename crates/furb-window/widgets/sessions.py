@@ -76,7 +76,7 @@ def how(one):
 
 @wrap("deeds")
 def _(below):
-  made = [deed(headed(one), lambda id=one["id"]: do("session", id), about="   ".join([f"Session in {one['folder']}", *[said for _, _, said in (one.get("asks") or [])[:1]], *[said for said in [one.get("why")] if said]]), group="Sessions", rare=n >= 5, tells=how(one)) for n, one in enumerate(nearby() or [])]
+  made = [deed(headed(one), lambda id=one["id"]: goes_to(id), about="   ".join([f"Session in {one['folder']}", *[said for _, _, said in (one.get("asks") or [])[:1]], *[said for said in [one.get("why")] if said]]), group="Sessions", rare=n >= 5, tells=how(one)) for n, one in enumerate(nearby() or [])]
   made += [deed(id, lambda why=why: notice(why, "bad"), about=why, group="Sessions", rare=len(siblings.rows or []) > 0, tells=("not readable", "")) for id, why in siblings.wrong]
   at = next((n for n, one in enumerate(below) if one.group == "More"), len(below))
   return [*below[:at], *made, *below[at:]]
@@ -92,8 +92,9 @@ def find_session():
 def session_row(one):
   """A session as a row of the side: its name, and that it asks, works or stands, or how long it has been quiet."""
   state_, (word, _) = one.get("state"), how(one)
-  says = (word, "dim" if state_ == "works" else "warn") if state_ in ("asks", "works", "silent", "halted", "paused") else (since(max(0, me.now - one["at"])) if one.get("at") else "", "faint")
-  return box(text((headed(one), "" if state_ in ("asks", "works") else "dim"), right=("  " + says[0], says[1]), cut=True), edge="none", pad=2, on=f"switch {one['id']}")
+  if news.rows.get(one["id"], ("",))[0] in ("done", "halted"): says = f"● {since(max(0, me.now - one['at']))}", ""  # it ended, and he has not looked there yet
+  else: says = (word, "dim" if state_ == "works" else "warn") if state_ in ("asks", "works", "silent", "halted", "paused") else (since(max(0, me.now - one["at"])) if one.get("at") else "", "faint")
+  return box(text((headed(one), "" if state_ in ("asks", "works") or says[0][0] == "●" else "dim"), right=("  " + says[0], says[1]), cut=True), edge="none", pad=2, on=f"switch {one['id']}")
 
 @widget("near")
 def near():
@@ -107,8 +108,11 @@ def _(_): find_session()
 @tip("siblings")
 def _(_): return [("click to find one of them", "faint")]
 
+def goes_to(id):
+  news.rows.pop(id, None)
+  do("session", id)
 @click("switch")
-def _(id): do("session", id)
+def _(id): goes_to(id)
 @tip("switch")
 def _(id): return [(one["folder"], "") for one in siblings.rows or [] if one["id"] == id]
 

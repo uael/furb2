@@ -9,7 +9,7 @@ use std::{borrow::Cow, collections::BTreeSet, fmt::{self, Display}, fs, io::{sel
 /// The other screen, paste as one text, the mouse with each of its moves, the focus, wide signs as one, the size as it changes, keys with
 /// their names and with their release, then whether it took that, its own name, and whether it reports by OSC 7501 what a program waits for.
 const ENTER: &str = "\x1b[?1049h\x1b[?2004h\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h\x1b[?1004h\x1b[?2027h\x1b[?2048h\x1b[?2031h\x1b[>3u\x1b[?u\x1b[>q\x1b]7501;?\x1b\\\x1b[2J";
-const LEAVE: &str = "\x1b]22;\x1b\\\x1b]7501;state=clear\x1b\\\x1b[<u\x1b[?2031l\x1b[?2048l\x1b[?2027l\x1b[?1004l\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l\x1b[?2004l\x1b[0m\x1b[?25h\x1b[?1049l";
+const LEAVE: &str = "\x1b]2;\x07\x1b]22;\x1b\\\x1b]7501;state=clear\x1b\\\x1b[<u\x1b[?2031l\x1b[?2048l\x1b[?2027l\x1b[?1004l\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l\x1b[?2004l\x1b[0m\x1b[?25h\x1b[?1049l";
 const PAPER: &str = "\x1b]11;?\x1b\\";
 /// How each terminal names itself that draws an image in the place of the signs that stand for it. Another one that knows images shows these signs.
 const DRAWS: [&str; 3] = ["kitty(", "ghostty ", "rex "];

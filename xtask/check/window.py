@@ -70,6 +70,7 @@ class Window:
   def open(self):
     wide, high = self.size
     self.screen = pyte.Screen(wide, high)
+    named = self.screen.set_title; self.screen.set_title = lambda said: said[:1] == ";" or named(said)  # pyte takes the 22 of a pointer for a title
     self.stream = pyte.ByteStream(self.screen)
     self.modes = b""
     self.pid, self.fd = pty.fork()
