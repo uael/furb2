@@ -254,6 +254,21 @@ def loud():
     kept("told", told_)
   return found
 
+def slower():
+  """What costs all of them much more in this hour than in the day before, which something new must have brought. Each cause is told once a day, and none while there is no day to compare with."""
+  now_, rows = time.time(), [row for row in lines() if row["kind"] == "lost"]
+  first = min((row["at"] for row in lines()), default=now_)
+  hours = (now_ - 3600 - max(first, now_ - 25 * 3600)) / 3600
+  if hours < 3: return None
+  sums = lambda since, until: sum((collections.Counter({row["what"]: row["seconds"]}) for row in rows if since <= row["at"] < until), collections.Counter())
+  hour, day = sums(now_ - 3600, now_ + 1), sums(now_ - 25 * 3600, now_ - 3600)
+  with alone("loud"):
+    told_ = kept("slower")
+    for what, seconds in hour.most_common():
+      if seconds < LOUD or seconds < 3 * day[what] / hours or now_ - told_.get(what, 0) < 86400: continue
+      kept("slower", {**told_, what: now_})
+      return f"{what}: {seconds / 60:.0f} minutes in the last hour, and {day[what] / hours / 60:.0f} in an hour of the day before"
+
 def told(brief=False):
   rows = [*lines()]
   landed = [row for row in rows if row["kind"] == "landed"][-20:]
@@ -271,7 +286,7 @@ def told(brief=False):
 def main():
   word, *rest = sys.argv[1:] or ["-h"]
   if word == "heavy": return heavy(float(rest[0]), int(rest[1]), **json.load(sys.stdin))
-  elif word == "slow": line("lost", **json.load(sys.stdin)); print(json.dumps({"loud": loud()}))
+  elif word == "slow": line("lost", **json.load(sys.stdin)); print(json.dumps({"loud": loud(), "slower": slower()}))
   elif word == "edit": print(json.dumps(edit(**json.load(sys.stdin))))
   elif word == "open": print(json.dumps(open_edits(**json.load(sys.stdin))))
   elif word == "alone": print(json.dumps(lone(**json.load(sys.stdin))))
@@ -279,7 +294,7 @@ def main():
   elif word == "landed":
     said = json.load(sys.stdin)
     line("landed", **said); (OWN / "pace.txt").write_text(told(brief=True))
-    print(json.dumps({"loud": loud(), "took": took(said["who"], said["paths"], said["ok"])}))
+    print(json.dumps({"loud": loud(), "slower": slower(), "took": took(said["who"], said["paths"], said["ok"])}))
   elif word == "pace":
     if rest: line("repaired", what=" ".join(rest))
     print(told())

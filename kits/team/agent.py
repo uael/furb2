@@ -125,6 +125,14 @@ async def _louder(got):
   """Who owns the tools is told when one cause has cost all of them too much. Nobody is begun for that."""
   tools = next((one["name"] for one in settings["experts"] if one.get("tools")), None)
   if got.get("loud") and tools and tools != _me() and (living := await _living(tools)): say(f"This costs the others the most: {got['loud']}. Repair its cause, then pace(repaired=...)", living[0])
+  if got.get("slower"): start(_slowed, got["slower"], tools)
+
+async def _slowed(said, tools):
+  """What is new and slows all: who owns the tools seeks what brought it and begins the repair, and a person reads both in one line. With none alive he who saw it does."""
+  living = await _living(tools) if tools else []
+  try: got = await ask({"cause": str, "doing": str}, f"Something new slows the work of all. {said}. Find what brought it and begin its repair now. Answer with both for a person who knows nothing of your work, one plain sentence each: what it is, and what is done about it.", living[0] if living else me.name)
+  except Refused: got = {"cause": f"{said}.", "doing": "Nobody repairs it yet."}
+  say(f"Something new slows the work of all. {got['cause']} {got['doing']}", "@people")
 
 def _bare(got):
   """What the command gave, without the lines that told a person of its wait."""

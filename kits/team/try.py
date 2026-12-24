@@ -117,6 +117,18 @@ def loudest(room):
   told += [bool(slow(100)), bool(slow(850))]
   if told != [False, True, False, True, False, False, True]: return f"it is told {told}"
 
+def slows(room):
+  """What costs much more in this hour than in the day before is told once. What always cost so much is not, nor anything while there is no day before."""
+  file = room.at / ".git/team/lines.jsonl"; file.parent.mkdir(exist_ok=True)
+  row = lambda what, seconds, hours: json.dumps({"kind": "lost", "at": time.time() - 3600 * hours, "who": "p0", "what": what, "seconds": seconds}) + "\n"
+  slow = lambda what, seconds: got(room.begin("slow", who="p0", what=what, seconds=seconds))["slower"]
+  if said := slow("the build", 1800): return f"with no day before it tells {said!r}"
+  file.write_text("".join(row("the queue", 1500, n + 1.5) for n in range(20)) + row("the build", 600, 5))
+  if said := slow("the queue", 1600): return f"of what always costs as much it tells {said!r}"
+  if said := slow("the build", 600): return f"of ten minutes it tells {said!r}"
+  if (said := slow("the build", 600)) != "the build: 20 minutes in the last hour, and 1 in an hour of the day before": return f"of what is new it tells {said!r}"
+  if said := slow("the build", 600): return f"it tells a second time {said!r}"
+
 def quality(room):
   """A repair of what landed a day ago counts as work done again. A repair of an old part, and a new thing, do not."""
   day = 86400
@@ -216,6 +228,9 @@ PLANTS = [  # the case that must see it, what is wrong, the text and what stands
   (lone, "a step whose program died holds the folder", 'one["who"] != who and time.time() < one["until"]: return {}', 'one["who"] != who: return {}'),
   (lone, "an edit that was taken back holds the step", "if full in changed:", "if full:"),
   (lone, "who begins an edit reads no word of the step", '"alone": told_of(one) if meets else ""', '"alone": ""'),
+  (slows, "what always cost as much is told as new", "seconds < 3 * day[what] / hours", "False"),
+  (slows, "something new is told each time", "now_ - told_.get(what, 0) < 86400", "False"),
+  (slows, "it is told with nothing to compare with", "if hours < 3: return None", "hours = max(hours, 1)"),
   (loudest, "it is told each time", "max(LOUD, 2 * told_.get(what, 0))", "LOUD"),
 ]
 
@@ -228,7 +243,7 @@ def play(case, text):
 
 def main():
   text, bad = (HERE / "team.py").read_text(), 0
-  cases = [one for one in (places, aged, fair, wide, single, short, crowd, bound, waits, computes, leaves, left, loudest, quality, edits, lone) if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
+  cases = [one for one in (places, aged, fair, wide, single, short, crowd, bound, waits, computes, leaves, left, loudest, slows, quality, edits, lone) if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
   holds, pool = [], concurrent.futures.ThreadPoolExecutor(10)  # each has a room of its own, and waits most of the time
   for case, why in zip(cases, pool.map(lambda case: play(case, text), cases)):
     bad += bool(why); holds += [case] * (not why)
