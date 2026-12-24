@@ -67,7 +67,7 @@ check = "uv run --no-project -p 3.14 --with pyte --with taplo python -B check/al
 
 [many-people]
 bound = "Two people on two machines and two agents: each author is right, a lost right acts at once, and talk between people wakes no model"
-check = "uv run --no-project --with pyte python check/window.py people"
+check = "uv run --no-project --with pyte python check/window.py 'people!' people"
 
 [builds-itself]
 bound = "From the first day that it can, each commit is made in a session of v2"
