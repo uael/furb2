@@ -240,7 +240,7 @@ class Hand:
   def do_restart(self, what):
     """The window ends as by a kill and opens again, or its daemon does."""
     if what == "daemon": self.w.daemon()
-    else: self.w.kill(); self.w.open(); self.w.until("to main |Press enter to answer", 60)
+    else: self.w.kill(); self.w.open(); self.w.until("to main |Press enter to answer|Choose above", 60)
     self.w.rest(0.5)
   def do_wait(self, what): self.w.rest(float(what))
   def do_zoom(self, what): self.zoom = int(what)
