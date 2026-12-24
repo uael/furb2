@@ -1087,7 +1087,7 @@ def _busy(p):
 
 def _asked():
   """Your turns as the model is asked with them. One that still grows is a copy here, so _same() finds that it changed."""
-  return [[*t] if t[0] in calls else t for t in history]
+  return [[*t] if t[0] in calls and calls[t[0]].what[0] == "reply" else t for t in history]
 
 def _beside():
   """What the reply to new words of a person must know of one that goes on beside it."""

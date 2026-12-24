@@ -255,7 +255,7 @@ PLANTS = [
   ("what waits for the words of a person never goes on", '"""What was asked before the last words of a person is held until the reply to them begins to act, or is over."""\n', '"""Held."""\n  if _older: return\n'),
   ("a third message is asked for as a third", "(_older and a.id not in _older and not a.got if said", "(False if said"),
   ("the past has a reply behind the words that came after its turn", "if any(t is one for one in asked)", "if False"),
-  ("a turn that grew since is taken for one that the model has", "[[*t] if t[0] in calls else t for t in history]", "[*history]"),
+  ("a turn that grew since is taken for one that the model has", "[[*t] if t[0] in calls and calls[t[0]].what[0] == \"reply\" else t for t in history]", "[*history]"),
   ("a thought that was cut hides the replies that did nothing", ' or history[at + 1][0][:5] != "reply": continue', ": continue"),
   ("the library cannot replace in a Text", "  if own is not names and own.get(\"__name__\") not in kits: return", "  if False: return"),
   ("a program that replaces what is not there goes on", "  if own is not names and own.get(\"__name__\") not in kits: return", "  if own.get(\"__name__\") not in kits: return"),
@@ -1228,6 +1228,21 @@ def behind(texts, Walk):
   give("print('seen')")
   if not open_("reply"): return "what the last program printed waits for the end of the one before it"
 
+@own("a turn of an ask to oneself")
+def selfasked(texts, Walk):
+  """The past since an ask of an agent to itself was sent whole again with each reply, 8 million tokens in three hours, since the open call has the name of that turn."""
+  w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
+  open_ = lambda kind: [n for n, a in w.open.items() if a[0] == kind]
+  give = lambda code: w.give(open_("reply")[0], [code, 100])
+  told = lambda: [t[0] for t in w.open[open_("reply")[0]][2][2]]
+  give("bash('slow')\nit = ask(int, 'how many?')")
+  own_ = open_("ask")[0]
+  w.step("ask", own_, "int", "how many?", [], w.furb.me.name)
+  if own_ not in told(): return "the ask is not in the first reply after it"
+  give("print('one')")
+  if own_ in told(): return f"the turns since the ask are sent again: {told()}"
+
+PLANTS += [("the turn of an ask to oneself is taken for one that grows", ' and calls[t[0]].what[0] == "reply" else t for t', " else t for t")]
 @own("a new text moves the state that it changed")
 def crossed(texts, Walk):
   """An agent that lived before a new text lacked the field that this text reads, so its first step failed, and it still found a verb that was gone."""
