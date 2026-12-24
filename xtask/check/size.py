@@ -7,7 +7,7 @@ first counts planted texts on both sides of that wall, and fails when it does no
 
 uv run --no-project --with tiktoken python xtask/check/size.py [text | code] [--since REVISION]
 
-With a word it judges the texts alone, or the code alone: each is a criterion of its own."""
+With a word it judges the texts alone, or the code alone: each is a criterion of its own, so there the code is held to what the owner allows, and not to what main may hold until then."""
 # /// script
 # requires-python = "==3.14.*"
 # dependencies = ["tiktoken"]
@@ -58,10 +58,10 @@ def unseen():
   test = "#[cfg(test)]\nmod tests {\n  fn a() {}\n}\n"
   full = "//\n" * WALL
   cases = {
-    "a line too many": (beyond({"a.rs": full + "//\n"}), True), "a full wall with tests": (beyond({"a.rs": full + test, "tests/b.rs": full}), False),
-    "code after tests": (beyond({"a.rs": test + full + "//\n"}), True), "long lines": (beyond({"a.rs": ("/" * (WIDE + 1) + "\n") * (WALL // 2 + 1)}), True),
-    "lines of 140": (beyond({"a.rs": ("/" * WIDE + "\n") * WALL}), False), "no file": (beyond({}), True),
-    "documentation beside a full wall": (beyond({"a.rs": "//! a\n" + full + "  /// b\n"}), False), "four slashes": (beyond({"a.rs": full + "//// a\n"}), True),
+    "a line too many": (beyond({"crates/a.rs": full + "//\n"}), True), "a full wall with tests": (beyond({"crates/a.rs": full + test, "crates/a/tests/b.rs": full}), False),
+    "code after tests": (beyond({"crates/a.rs": test + full + "//\n"}), True), "long lines": (beyond({"crates/a.rs": ("/" * (WIDE + 1) + "\n") * (WALL // 2 + 1)}), True),
+    "lines of 140": (beyond({"crates/a.rs": ("/" * WIDE + "\n") * WALL}), False), "no file": (beyond({}), True),
+    "documentation beside a full wall": (beyond({"crates/a.rs": "//! a\n" + full + "  /// b\n"}), False), "four slashes": (beyond({"crates/a.rs": full + "//// a\n"}), True),
     "a full wall of Python": (beyond({"crates/a/b.py": "#\n" * WALLS["Python"], "kits/a/agent.py": "#\n", "xtask/a.py": "#\n"}), False), "Python too much": (beyond({"crates/a/b.py": "#\n" * (WALLS["Python"] + 1)}), True)}
   return [name for name, (got, want) in cases.items() if got != want]
 
@@ -77,14 +77,14 @@ for part, (wall, names) in TOKENS.items() if "text" in asked else ():
 
 if count(" word" * 2001) <= 2000 or count(" word" * 2000) > 2000: sys.exit("FAULT the count of tokens judges a planted text wrong")
 if "code" not in asked: print("the control is seen: a text of one token too many"); sys.exit(past > 0)
-listed = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "*.rs", "crates/*.py"], cwd=root, capture_output=True, text=True, check=True).stdout.splitlines()
+listed = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "crates/*.rs", "crates/*.py"], cwd=root, capture_output=True, text=True, check=True).stdout.splitlines()
 files = {name: (root / name).read_text() for name in sorted(set(listed)) if (root / name).is_file()}
 counts, crates, whole = {name: split(name, text) for name, text in files.items() if name.endswith(".rs")}, {}, total(files)
 for name, (n, *_) in counts.items():
   crate = name.split("/")[1] if name.startswith("crates/") else name.split("/")[0]
   crates[crate] = crates.get(crate, 0) + n
 if missed := unseen(): print(f"FAULT the count of lines judges wrong: {missed}")
-over = beyond(files)
+over = beyond(files) or {*sys.argv[1:]} >= {"code"} and any(whole[kind] > most for kind, most in ALLOWED.items())
 if over or "--since" in sys.argv:
   more = {name: n - split(name, old(since, name))[0] for name, (n, *_) in counts.items()}
   print(f"Rust grew since {since}:", ", ".join(f"{name} +{n}" for name, n in sorted(more.items(), key=lambda one: -one[1]) if n > 0))
