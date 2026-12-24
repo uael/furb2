@@ -20,21 +20,31 @@ macro_rules! shown {
 const PRICE: &str = "iif(priced, printf(iif(usd < 0.01, ' $%.4f', ' $%.2f'), usd) || ' at list price' || iif(plan = 0, '', iif(plan = priced, ', on a subscription', ', of which ' || plan || ' replies on a subscription')) || iif(priced < replies, ', and ' || (replies - priced) || ' replies told no price', ''), ' No price is known') || '.'";
 
 /// Once an answer holds so many bytes it takes no more rows. The rest comes with the next one.
-const PART: i64 = 4 << 20;
+const PART: usize = 4 << 20;
 
 pub(crate) fn entries(db: &Connection, (after, upto): (i64, i64), most: i64, Out { also, to }: Out) -> Result<i64> {
   let mut ask = db.prepare_cached(concat!(r#"select row, '{"entry":{' || ?3 || entry || '}' || char(10) from "#, shown!(), " where row > ?1 and row <= ?4 order by row limit ?2"))?;
   let (mut rows, mut last) = (ask.query(params![after, most, also, upto])?, after);
-  while i64::try_from(to.len()).is_ok_and(|long| long < PART) && let Some(row) = rows.next()? {
+  while to.len() < PART && let Some(row) = rows.next()? {
     last = row.get(0)?;
     to.extend_from_slice(row.get_ref(1)?.as_bytes().map_err(rusqlite::Error::from)?);
   }
   Ok(last)
 }
 
+/// The rows before one, the newest first. Each is built only once it is taken.
+const OLDER: &str = concat!("select '{' || ?4 || entry from ", shown!(), " where row >= ?1 and row < ?2 order by row desc limit ?3");
+
 pub(crate) fn older(db: &Connection, (from, before): (i64, i64), most: i64, Out { also, to }: Out) -> Result<()> {
-  let ask = concat!("select string_agg('{' || ?4 || entry, ',' order by row) from (select row, entry, sum(octet_length(entry)) over (order by row desc) - octet_length(entry) as past from (select * from ", shown!(), " where row >= ?1 and row < ?2 order by row desc limit ?3)) where past < ?5");
-  put(db, ask, params![from, before, most, also, PART], to)
+  let mut ask = db.prepare_cached(OLDER)?;
+  let (mut rows, mut taken, mut long) = (ask.query(params![from, before, most, also])?, Vec::new(), 0);
+  while long < PART && let Some(row) = rows.next()? {
+    taken.push(row.get_ref(0)?.as_bytes().map_err(rusqlite::Error::from)?.to_vec());
+    long += taken.last().map_or(0, Vec::len);
+  }
+  taken.reverse();
+  to.append(&mut taken.join(&b','));
+  Ok(())
 }
 
 /// The rows that show something: not what a kit looked up for itself, with its end, nor what gives an agent its kits and tells its commands.
@@ -147,14 +157,15 @@ const WORKS: &str = "
       ) where model != '' order by row desc limit 1),
       'used', coalesce(json_extract(last, '$[1]'), 0), 'window', json_extract(last, '$[2].window'), 'who', json_extract(last, '$[2].who'),
       'usd', (select iif(sum(priced), sum(usd), null) from spent), 'plan', json(iif((select sum(plan) from spent), 'true', 'false')), 'rests', (select since from rest),
-      'folder', (select json_extract(said, '$[5]') from entry where kind = 'bash' and cause > 0 and not exists (select 1 from entry as back
-        where back.kind = 'back' and back.cause = 0 and back.undone is null and back.row > entry.row and json_extract(back.said, '$[1]') <= entry.row) order by row desc limit 1))
+      'folder', ?1)
     from (select (select json_extract(done.said, '$[2]') from log as call join entry as done on done.key = 'done reply' || call.row
       where call.kind = 'reply' and call.cause > 0 and json_type(done.said, '$[2]') = 'array' and done.row > coalesce(
         (select max(row) from log where kind = 'back' and cause = 0 and undone is null), 0) order by call.row desc limit 1) as last)";
 
 pub(crate) fn works(db: &Connection) -> Result<String> {
-  Ok(db.prepare_cached(WORKS)?.query_row([], |r| r.get(0))?)
+  let mut ran = db.prepare_cached("select json_extract(said, '$[5]') from entry where kind = 'bash' and cause > 0 and row between ? and ? order by row desc limit 1")?;
+  let folder: Option<Option<String>> = line(db, None)?.into_iter().find_map(|part| ran.query_row(part, |r| r.get(0)).optional().transpose()).transpose()?;
+  Ok(db.prepare_cached(WORKS)?.query_row([folder.flatten()], |r| r.get(0))?)
 }
 
 pub(crate) fn about(db: &Connection) -> Result<Value> {
@@ -185,7 +196,7 @@ pub(crate) fn cost(db: &Connection) -> Result<String> {
 #[cfg(test)]
 mod tests {
   use crate::tables::{ENTRY, TABLES};
-  use super::WORKS;
+  use super::{OLDER, Out, WORKS, older};
   use rusqlite::{Connection, StatementStatus};
 
   /// What an agent works with is asked at each of its replies, so it must cost the same after ten answers as after ten thousand.
@@ -203,10 +214,30 @@ mod tests {
         db.execute("insert into log(row, cause, at, kind, key, said) values(?1, 0, 0, 'done', 'done files' || ?1, '[\"done\",\"files\",[],null]')", [i64::try_from(row).unwrap()]).unwrap();
       }
       let mut ask = db.prepare(WORKS).unwrap();
-      let said: String = ask.query_row([], |r| r.get(0)).unwrap();
+      let said: String = ask.query_row([""], |r| r.get(0)).unwrap();
       assert!(said.contains(r#""model":"second","used":7,"window":9"#), "{said}");
       ask.get_status(StatementStatus::VmStep)
     };
     assert_eq!(steps(10), steps(10_000));
+  }
+
+  /// A client that asked for thousands of long rows held up the loop of its session while each was built, though only the last 4 MiB went to him.
+  #[test]
+  fn what_a_client_does_not_get_is_not_built() {
+    let steps = |rows: i64| {
+      let db = Connection::open_in_memory().unwrap();
+      db.execute_batch(TABLES).unwrap();
+      db.execute_batch(ENTRY).unwrap();
+      let long = "x".repeat(1 << 20);
+      for row in 1..=rows {
+        db.execute("insert into log(row, cause, at, kind, said) values(?1, 0, 0, 'message', json_array('message', ?2))", rusqlite::params![row, long]).unwrap();
+      }
+      let mut to = Vec::new();
+      older(&db, (1, rows + 1), 4000, Out { also: "", to: &mut to }).unwrap();
+      let said: Vec<serde_json::Value> = serde_json::from_slice(&[b"[", to.as_slice(), b"]"].concat()).unwrap();
+      assert_eq!(said.iter().map(|one| one["row"].as_i64().unwrap()).collect::<Vec<_>>(), (rows - 3..=rows).collect::<Vec<_>>());
+      db.prepare_cached(OLDER).unwrap().get_status(StatementStatus::VmStep)
+    };
+    assert_eq!(steps(8), steps(24));
   }
 }

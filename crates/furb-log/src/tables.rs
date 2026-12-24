@@ -1,10 +1,9 @@
 //! The file: its tables, which files are a log at all, how one begins, and how one is copied.
 
-use std::io::Write as _;
-use crate::{Birth, Fault, Log, Result, events::digested, spares};
+use crate::{Birth, Fault, Log, Result, events::digested, memory, spares};
 use furb_machine::files;
 use rusqlite::{Connection, ErrorCode, OpenFlags, OptionalExtension as _, params};
-use std::{fs, io::{self, ErrorKind, Read as _}, mem, path::{Path, PathBuf}, time::Duration};
+use std::{fs, io::{self, Read as _, Write as _}, mem, path::{Path, PathBuf}, sync::Weak};
 
 /// The version of the tables, as `user_version` of the file. A new table needs no new version, since each start makes the tables that
 /// are missing. Any other change takes the next one, with a step in [`open`] that brings an older log there, or says why none can.
@@ -43,7 +42,7 @@ pub(crate) const TABLES: &str = include_str!("tables.sql");
 pub(crate) const ENTRY: &str = include_str!("entry.sql").trim_ascii_end();
 
 pub(crate) fn open(path: &Path) -> Result<Log> {
-  if !path.exists() && spares::stand(path) {
+  if !path.exists() && spares::stand(path)? {
     spares::back(path)?;
   }
   match foreign(path)? {
@@ -80,7 +79,7 @@ fn ready(path: &Path) -> Result<Log> {
   }
   to.commit()?;
   let file = fs::File::open(path).map_err(Fault::at(path))?;
-  Ok(Log { db, file: Some(file), path: path.to_owned(), spared: spares::last(path), synced: None, laid: false })
+  Ok(Log { db, file: Some(file), path: path.to_owned(), spared: spares::last(path), proof: Weak::new(), synced: None, laid: false })
 }
 
 pub(crate) fn unsynced(log: &mut Log) -> Result<Option<PathBuf>> {
@@ -107,8 +106,8 @@ fn lay(last: &Path) -> io::Result<()> {
 pub(crate) fn idles(db: &Connection) { db.flush_prepared_statement_cache(); }
 
 pub(crate) fn sync(log: &Path) -> Result<()> {
-  let last = spares::beside(log, "-wal");
-  files::sync(&[last]).map_err(|why| Fault(format!("the disk does not take the last writes of {}: {why}", log.display())))
+  // The words of people come there with it, since they stand in for its last rows when it is lost.
+  files::sync(&[log.with_file_name("words.jsonl"), spares::beside(log, "-wal")]).map_err(|why| Fault(format!("the disk does not take the last writes of {}: {why}", log.display())))
 }
 
 pub(crate) fn fold(log: &Path) -> Result<()> {
@@ -125,10 +124,10 @@ pub(crate) fn file(log: &Log) -> io::Result<&fs::File> {
 
 /// What is wrong with a log, or nothing when each part of it can be read. That reads the whole file.
 pub(crate) fn damage(path: &Path) -> Result<Option<String>> {
-  if let Some(what) = foreign(path)? {
-    return Ok(Some(what));
-  }
-  match Connection::open(path)?.query_row("pragma quick_check(1)", [], |r| r.get::<_, String>(0)) {
+  // SQLite alone looks into it: this process can have the log open, and to close a file of its own there would free its locks.
+  let db = Connection::open(path)?;
+  let ours = db.query_row("pragma application_id", [], |r| r.get(0)).map(|id: i32| id == FURB);
+  match ours.and_then(|ours| if ours { db.query_row("pragma quick_check(1)", [], |r| r.get::<_, String>(0)) } else { Ok("it is no log of furb".to_owned()) }) {
     Ok(said) => Ok((said != "ok").then(|| format!("is damaged: {said}"))),
     Err(why) if matches!(why.sqlite_error_code(), Some(ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase)) => Ok(Some(format!("is damaged: {why}"))),
     Err(why) => Err(why.into()),
@@ -159,9 +158,7 @@ pub(crate) fn refused(path: &Path, what: &str) -> Fault {
 
 /// The log of an agent that another process may write now, for reading alone.
 pub(crate) fn beside(path: &Path) -> Result<Connection> {
-  let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-  db.busy_timeout(Duration::from_secs(5))?;
-  Ok(db)
+  Ok(Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?)
 }
 
 pub(crate) fn begin(path: &Path, birth: Birth, base: &str, texts: &str) -> Result<()> {
@@ -198,17 +195,15 @@ pub(crate) fn copy(log: &Log, path: &Path, birth: Birth, row: Option<i64>) -> Re
 /// Makes a file under another name, and gives it its own once it is whole and closed.
 fn whole(path: &Path, make: impl FnOnce(&Path) -> Result<Connection>) -> Result<()> {
   let new = path.with_extension("new");
-  let gone = |end: &str| fs::remove_file(format!("{}{end}", new.display())).or_else(|why| if why.kind() == ErrorKind::NotFound { Ok(()) } else { Err(why) });
-  let fault = Fault::at(&new);
-  ["", "-wal", "-shm"].into_iter().try_for_each(gone).map_err(&fault)?;
+  ["", "-wal", "-shm"].into_iter().try_for_each(|end| memory::gone(&spares::beside(&new, end)))?;
   make(&new)?.close().map_err(|(_, why)| why)?;
-  fs::rename(&new, path).map_err(fault)
+  fs::rename(&new, path).map_err(Fault::at(path))
 }
 
 pub(crate) fn look(path: &Path) -> Result<Log> {
   let db = beside(path)?;
   db.execute_batch("begin")?;
-  Ok(Log { db, file: None, path: path.to_owned(), spared: 0.0, synced: None, laid: false })
+  Ok(Log { db, file: None, path: path.to_owned(), spared: 0.0, proof: Weak::new(), synced: None, laid: false })
 }
 
 pub(crate) fn duplicate(from: &Path, to: &Path) -> Result<()> {

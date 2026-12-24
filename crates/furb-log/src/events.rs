@@ -107,15 +107,19 @@ fn put(to: &Transaction, line: &Line) -> Result<()> {
 }
 
 /// Add what a reply spent to what was spent on that model with that account, in the transaction that keeps the reply, so each one counts once.
+/// Its provider can say anything. What is no number from 0 to a trillion counts as not told, since an error here would come again at each start.
 pub(crate) fn spend(to: &Transaction, said: &str) -> Result<()> {
   if kind(said) == "done" {
     to.prepare_cached("
-      insert into spent select json_extract(ask.said, '$[2]') || coalesce(' as ' || json_extract(?1, '$[2][2].who'), ''), 1, coalesce(json_extract(?1, '$[2][2].read'), 0), coalesce(json_extract(?1, '$[2][2].written'), 0),
-        coalesce(json_extract(?1, '$[2][2].new'), 0), coalesce(json_extract(?1, '$[2][2].out'), 0),
-        coalesce(json_extract(?1, '$[2][2].usd'), 0), json_extract(?1, '$[2][2].usd') is not null, json_extract(?1, '$[2][2].usd') is not null and coalesce(json_extract(?1, '$[2][2].plan'), 0)
-      from entry as ask where ask.kind = 'reply' and 'reply' || ask.row = json_extract(?1, '$[1]') and ask.row = cast(substr(json_extract(?1, '$[1]'), 6) as integer) and json_type(?1, '$[2][2]') = 'object'
-      on conflict(model) do update set replies = replies + 1, read = read + excluded.read, written = written + excluded.written, new = new + excluded.new, out = out + excluded.out,
-        usd = usd + excluded.usd, priced = priced + excluded.priced, plan = plan + excluded.plan")?
+      with done as (select json_extract(?1, '$[1]') as call, json_extract(?1, '$[2][2]') as cost where json_type(?1, '$[2][2]') = 'object')
+      insert into spent select json_extract(ask.said, '$[2]') || coalesce(' as ' || (cost ->> 'who'), ''), 1,
+        iif(cost ->> 'read' between 0 and 1e12, cast(cost ->> 'read' as integer), 0), iif(cost ->> 'written' between 0 and 1e12, cast(cost ->> 'written' as integer), 0),
+        iif(cost ->> 'new' between 0 and 1e12, cast(cost ->> 'new' as integer), 0), iif(cost ->> 'out' between 0 and 1e12, cast(cost ->> 'out' as integer), 0),
+        iif(cost ->> 'usd' between 0 and 1e12, cost ->> 'usd', 0), coalesce(cost ->> 'usd' between 0 and 1e12, 0),
+        coalesce(cost ->> 'usd' between 0 and 1e12, 0) and coalesce(cost ->> 'plan', 0)
+      from done join entry as ask on ask.row = cast(substr(call, 6) as integer) where ask.kind = 'reply' and 'reply' || ask.row = call
+      on conflict(model) do update set replies = replies + 1, read = read + excluded.read, written = written + excluded.written,
+        new = new + excluded.new, out = out + excluded.out, usd = usd + excluded.usd, priced = priced + excluded.priced, plan = plan + excluded.plan")?
       .execute([said])?;
   }
   Ok(())

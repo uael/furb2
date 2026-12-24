@@ -1150,6 +1150,8 @@ def full(s):
     except TimeoutError: got = b"nothing"
     link.close(); law(b"less than 64 MB" in got, "a word that comes just before furb sees the full disk is answered with", got)
     s.until("word of the full disk", 10, lambda: "less than 64 MB" in json.dumps(s.send({"key": f"x{time.monotonic()}", "to": "main", "say": "hi"})))
+    got = s.send({"key": "late", "to": "late", "begin": {"model": "", "given": {}}})
+    law("less than 64 MB" in json.dumps(got) and s.agents() == ["main"], "an agent that begins on a full disk is answered with", got, "and there stand", s.agents())
     asked = subprocess.run([FURB, "say", "hi"], cwd=s.work, env=s.env, capture_output=True, text=True, timeout=60)
     law(asked.returncode and "MB left" in asked.stderr, "furb says", asked)
     law(s.daemon.poll() is None, "the daemon ended", s.told())
@@ -1453,7 +1455,7 @@ def deleted(s):
   finally:
     for left in s.place.glob(".gone/*/tmp/keeps/one"): os.chflags(left, 0)
   s.again()
-  law(not [*s.place.glob(".gone/*")], "what could go now still stands")
+  s.until("end of what could go now", 20, lambda: not [*s.place.glob(".gone/*")])
 
 @case
 def reader(s):

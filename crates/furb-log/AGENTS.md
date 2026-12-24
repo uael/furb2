@@ -19,6 +19,8 @@ Why one agent is one file, what a step keeps and how a call is named stands in t
 - How a row is kept can change with no new version: the view `entry` stands in the file, so an older furb reads and writes through the one that a newer furb left there. `ready` makes it anew when its text differs.
 - A long answer stands in `long` without the name of its call, which its row keeps (92): with the name in it each equal answer was another text. One store of texts for all agents (40) takes from a log that it is whole by itself.
 - `shown` leaves out what a look at files or settings found, and says `left` (90), since that was most of what a window got at its start. Another table for them (50) stores a second truth.
+- What a reply cost is what a provider says, so it can be anything. A number from 0 to a trillion counts and all else is not told: an error there comes again at each start, and its session opens no more.
+- What cannot be read is no empty value: only what is not there counts as none, for the spares, the losses and the jobs. The one lenient place is the time of the last spare as a log opens, since the next copy says what is wrong.
 - A test of a change starts from a log that the older build made, and goes through the code that opens a real one.
 - A row and a time name the step of a saved memory and say nothing of what it holds: one changed byte in `pages` gives a wrong answer with no fault.
 
@@ -39,7 +41,7 @@ A log that was written over, cut, deleted or damaged was the end of its agent.
 | Question | Taken | Weight, and the strongest other |
 |---|---|---|
 | From what an agent goes on | From `spares`, two whole copies beside its log, the last at most ten minutes old while rows come. A copy is a clone between two steps, so it takes no time where the disk shares blocks, and elsewhere it holds the loop for one copy of the log | 92. A second log that is written along (45): it doubles each full sync, and what damages one can damage both. `vacuum into` (60): it writes the whole past each time |
-| When a copy counts as a spare | Once another thread has read it whole. So damage is found while an older good one stands | 92. Untested (20): both spares are copies of the damage |
+| When a copy counts as a spare | Once another thread has read it whole. So damage is found while an older good one stands. With none, people read it once, by the key `log.alone`, and the agent goes on as long as its log can be read | 92. Untested (20): both spares are copies of the damage |
 | Who finds the damage | One function reads the log whole when something went wrong, at a start or as the loop ends, and gives a damaged one another name. Nothing else happens then: from there a damaged log is a log that is gone, and an open knows that one case | 90. To repair at each place that reads (40): each has an order of its own that a kill can cut |
 | How the agent hears of it | By an event with the name of the lost log as its key, so it comes once. It names what was set aside, what people said since and which jobs ran since | 90. A row written into the spare (35): it plays again as no step |
 | How no name is given twice | The row of that event is a million on for each `log.lost<time>` that stands, and each return of a spare leaves one of its own: a damaged log is `log.damaged` until then | 92. To search the jobs for the highest one (50): other agents hold names too |

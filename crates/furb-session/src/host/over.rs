@@ -7,12 +7,12 @@ use furb_log::{Log, Memory};
 use furb_machine::{files::Outcome, job::{self, Spec}};
 use furb_protocol::MAIN;
 use serde_json::Value;
-use std::{fs, io::{self, Write as _}, path::{Path, PathBuf}, time::Duration};
+use std::{collections::VecDeque, fs, io::{self, Write as _}, path::{Path, PathBuf}, time::Duration};
 
 /// An agent of the copy that takes more seconds than this for one step stands still. The whole trial has this time for each agent, so neither a large
 /// session nor a busy machine ends one that goes on.
 const MOST: f64 = 300.0;
-/// So many steps at most are taken on the copy, beside the opening of each agent.
+/// So many steps at most are taken on the copy for each agent that opens there, since a program can have a next one for ever.
 const STEPS: usize = 200;
 /// The folder in which a newer build opens a copy. The name of an agent holds no dot, so none has this one.
 const TAKE: &str = ".take";
@@ -27,8 +27,13 @@ pub(crate) fn copy(from: &Path, folder: &Path) -> Result<()> {
     }
     if path.join("log").is_file() {
       fs::create_dir_all(&to).map_err(Fault::at(&to))?;
-      Log::duplicate(&path.join("log"), &to.join("log"))?;
-      Memory::copy(&path.join("log"), &to.join("log"))?;
+      let copied = Log::duplicate(&path.join("log"), &to.join("log")).and_then(|()| Memory::copy(&path.join("log"), &to.join("log")));
+      // The session goes on meanwhile, so it can delete an agent that is copied now: then neither of the two has it.
+      if path.join("log").exists() {
+        copied?;
+      } else {
+        fs::remove_dir_all(&to).map_err(Fault::at(&to))?;
+      }
     } else if path.extension().is_some_and(|end| end == "json") {
       fs::copy(&path, &to).map_err(Fault::at(&to))?;
     }
@@ -41,19 +46,21 @@ pub(crate) fn copy(from: &Path, folder: &Path) -> Result<()> {
 pub(crate) async fn take(mut host: Host) -> Result<Vec<(String, String)>> {
   let mut names: Vec<String> = host.agents.values().filter(|session| !session.ended()).map(|session| session.id.to_string()).collect();
   let all = names.len();
-  let mut jobs = Vec::new();
-  for _ in 0..STEPS + 2 * names.len() {
-    jobs.extend(host.due()?);
-    jobs.retain(|job| matches!(job, Job::Of(_, Task::Open(_) | Task::Step { .. }) | Job::Check(_) | Job::Sync { .. }));
-    if let Some(job) = jobs.pop() {
+  // The first one that came goes first, so an agent that always has a next step holds up the opening of no other.
+  let (mut jobs, mut steps) = (VecDeque::new(), STEPS);
+  loop {
+    jobs.extend(host.due()?.filter(Job::inside));
+    if steps > 0 && let Some(job) = jobs.pop_front() {
+      steps -= 1;
       let still = |_elapsed| Fault(format!("an agent stood still there for {MOST} seconds, when {} of {all} were open", all - names.len()));
       host.came(timeout(Duration::from_secs_f64(MOST), run(job)).await.map_err(still)?)?;
       // The daemon has each sandbox open meanwhile, so the copy keeps only those that have a step to take.
       host.agents.values_mut().filter(|session| session.idle(now())).for_each(Session::sleep);
-    } else if let Some(session) = names.pop().and_then(|name| host.agents.get_mut(&name)) {
+    } else if let Some(name) = names.pop() {
       // A trial that is cut says by this how far it came.
       writeln!(io::stderr(), "note: {} of {all} agents were open", all - names.len() - 1).map_err(Fault::at("stderr"))?;
-      session.rouse()?;
+      steps = STEPS;
+      host.agents.get_mut(&name).map_or(Ok(()), Session::rouse)?;
     } else {
       break;
     }

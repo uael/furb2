@@ -1,7 +1,7 @@
 """changes: does furb change itself as it says? Scripts play on the real daemon, and each trial, change, edit by hand and fault must tell and
 leave what stands here. Each text that must be refused is a control of the check that refuses it.
 
-  python3 xtask/check/changes.py [CASE...]    each case, or some: test_on_past, change, late, cache"""
+  python3 xtask/check/changes.py [CASE...]    each case, or some: test_on_past, change, late, overtaken, cache"""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.changes]
@@ -154,6 +154,26 @@ def late(wrong):
     if json.loads(s.rows(f"select said from entry where kind = 'furb' and undone is null order by row desc limit 1", agent)[0][0])[1] != first: wrong.append(f"{agent} runs the text that failed")
   return s
 
+def overtaken(wrong):
+  """While the engine before one that failed was tried on the same event, a repair came. That one was thrown out, and the one that had failed ran again."""
+  s, _ = session("overtaken", "answer('[]')\n---\npass")
+  engine, head = s.folder / "root/crates/furb-agent/text/engine.py", "  match [kind, *words]:"
+  first = engine.read_text()
+  # The one before takes some seconds for that event, so the repair is in use before its trial ends.
+  slow = first.replace(head, f'  if "PLANTED" in str(words): [sum(range(10 ** 6)) for _ in range(60)]\n{head}')
+  bad, repair = first.replace(head, f'  if "PLANTED" in str(words): raise ValueError("a rare fault")\n{head}'), first + "\n# the repair\n"
+  if first in (slow, bad): wrong.append("the engine has no such line, so no fault is planted"); return s
+  def now(): return json.loads((s.place / "texts.json").read_text())[""]["now"]
+  with socket.socket(socket.AF_UNIX) as window:  # while somebody is there, the files are looked at
+    window.connect(str(s.place / "socket")); window.sendall(b'{"who": "check", "entries": {}}\n')
+    for text in slow, bad: engine.write_text(text); s.until("engine in use", 30, lambda text=text: now() == text)
+    engine.write_text(repair); to_inbox(s, "ada", {"key": "bad", "say": "PLANTED"})
+    s.until("repair in use", 30, lambda: now() == repair)
+    s.until("event in the log", 60, lambda: s.rows("select 1 from log where key like '% bad' and undone is null"))
+    time.sleep(1)
+  if now() != repair or engine.read_text() != repair: wrong.append(f"the repair is gone, and what runs is {'the one that failed' if now() == bad else 'the one before it' if now() == slow else 'another one'}")
+  return s
+
 def read(path):
   """The text of a file, or nothing when the daemon takes it away at this moment."""
   try: return path.read_text()
@@ -184,7 +204,7 @@ def run(case):
   return [f"{case.__name__}: {w}" for w in wrong]
 
 if __name__ == "__main__":
-  cases = {f.__name__: f for f in (test_on_past, change, late, cache)}
+  cases = {f.__name__: f for f in (test_on_past, change, late, overtaken, cache)}
   if unknown := set(sys.argv[1:]) - cases.keys(): sys.exit(f"no case {sorted(unknown)}: the cases are {[*cases]}")
   picked = [cases[name] for name in sys.argv[1:] or cases]
   with concurrent.futures.ThreadPoolExecutor(len(picked)) as pool: wrong = [w for some in pool.map(run, picked) for w in some]

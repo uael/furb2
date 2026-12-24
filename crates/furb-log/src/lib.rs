@@ -47,7 +47,7 @@ pub use furb_machine::{Fault, Result};
 use furb_machine::files::Kept;
 use rusqlite::Connection;
 use serde_json::{Value, value::RawValue};
-use std::{fs::File, path::{Path, PathBuf}, result};
+use std::{fs::File, path::{Path, PathBuf}, result, sync::{Arc, Weak}};
 
 mod calls;
 mod entries;
@@ -74,6 +74,8 @@ pub struct Log {
   path: PathBuf,
   /// When its last spare was taken.
   spared: f64,
+  /// Whether somebody still holds that one, since the next copy goes into the same folder.
+  proof: Weak<()>,
   /// How many changes it had when [`Log::unsynced`] named it last.
   synced: Option<u64>,
   /// Whether the file with its last commits has its whole length.
@@ -84,6 +86,16 @@ pub struct Log {
 pub struct Spare {
   log: PathBuf,
   time: i64,
+  _proof: Arc<()>,
+}
+
+/// What a copy showed of a log that is damaged.
+#[derive(Debug)]
+pub struct Damage {
+  /// The log, and what is wrong with it.
+  pub why: String,
+  /// Whether an earlier copy is whole, so that [`Log::mend`] sets the log aside and the next [`Log::open`] goes on from there.
+  pub spare: bool,
 }
 
 /// Something on its way into the agent.
@@ -241,14 +253,10 @@ pub struct Out<'a> {
 }
 
 /// The kind of an event or of a call, which is its first word: `bash` for `["bash", "ls"]`.
-pub fn kind(said: &str) -> &str {
-  events::kind(said)
-}
+pub fn kind(said: &str) -> &str { events::kind(said) }
 
 /// Whether a call of this kind asks something of the world outside, so it stays open until that is done.
-pub fn asks(kind: &str) -> bool {
-  events::asks(kind)
-}
+pub fn asks(kind: &str) -> bool { events::asks(kind) }
 
 /// Files.
 impl Log {
@@ -256,42 +264,33 @@ impl Log {
   pub fn path(&self) -> &Path { &self.path }
 
   /// Opens a log for reading alone, beside the daemon that writes it. It shows the log as it stands now, and nothing that comes later.
-  pub fn look(path: &Path) -> Result<Self> {
-    tables::look(path)
-  }
+  pub fn look(path: &Path) -> Result<Self> { tables::look(path) }
 
   /// Makes a new file with all that a log holds at this moment, while its daemon goes on writing.
-  pub fn duplicate(from: &Path, to: &Path) -> Result<()> {
-    tables::duplicate(from, to)
-  }
+  pub fn duplicate(from: &Path, to: &Path) -> Result<()> { tables::duplicate(from, to) }
 
-  /// Whether a log is at this place, or a spare from which [`Log::open`] brings it back.
+  /// Whether a log is at this place, or a spare from which [`Log::open`] brings it back. It says yes too when nobody can read whether a spare
+  /// stands, and the open then fails with the reason.
   pub fn stands(path: &Path) -> bool { spares::log_or_spare(path) }
 
   /// Opens the log in this file. One that a newer furb changed is refused and stays as it is, and so is one of a furb that is too old. Where
   /// it is gone, its newest whole spare takes its place first.
-  pub fn open(path: &Path) -> Result<Self> {
-    tables::open(path)
-  }
+  pub fn open(path: &Path) -> Result<Self> { tables::open(path) }
 
   /// Makes the log of an agent that runs on `texts`, whose digest is `base`. A kill leaves a whole file at `path` or none.
-  pub fn begin(path: &Path, birth: Birth, base: &str, texts: &str) -> Result<()> {
-    tables::begin(path, birth, base, texts)
-  }
+  pub fn begin(path: &Path, birth: Birth, base: &str, texts: &str) -> Result<()> { tables::begin(path, birth, base, texts) }
 
   /// Makes a log at `path` that holds this one up to the end of the step of the event `row`, or all of it with no row. The new agent hears
   /// `birth` next. What runs here and what was asked here stays here, and a key that was used here is free there. A kill leaves a whole file at
   /// `path` or none.
-  pub fn copy(&self, path: &Path, birth: Birth, row: Option<i64>) -> Result<()> {
-    tables::copy(self, path, birth, row)
-  }
+  pub fn copy(&self, path: &Path, birth: Birth, row: Option<i64>) -> Result<()> { tables::copy(self, path, birth, row) }
 
-  /// Copies the log beside it when the last spare is ten minutes old. The copy counts only once [`Log::prove`] has read it. One that fails, as
-  /// on a full disk, is none, and the next one comes in its turn.
+  /// Copies the log beside it when the last spare is ten minutes old and nobody holds that [`Spare`] any more. The copy counts only once
+  /// [`Log::prove`] has read it. One that fails, as on a full disk, is none, and the next one comes in its turn.
   pub fn spare(&mut self, now: f64) -> Result<Option<Spare>> { spares::take(self, now) }
 
-  /// Reads a spare whole and keeps it, or says what is wrong with the log that it came from. This takes long, so it is for another thread.
-  pub fn prove(spare: &Spare) -> Result<Option<String>> { spares::prove(spare) }
+  /// Reads a spare whole and keeps it, or says how the log that it came from is damaged. This takes long, so it is for another thread.
+  pub fn prove(spare: &Spare) -> Result<Option<Damage>> { spares::prove(spare) }
 
   /// Sets a damaged log aside, and says whether it did. The next [`Log::open`] then goes on from a spare. It leaves a log
   /// alone that can be read, and one that has no whole spare. It reads the whole file, so it is for when something went wrong.
@@ -307,7 +306,7 @@ impl Log {
 
   /// How far the row of that event is after the last one: a million for each `log.lost<time>` that stands. An agent makes fewer rows from one
   /// spare to the next, and a second loss can go on from the same spare as the first.
-  pub fn gap(&self) -> i64 { spares::gap(&self.path) }
+  pub fn gap(&self) -> Result<i64> { spares::gap(&self.path) }
 }
 
 /// How it comes onto the disk.
@@ -338,162 +337,104 @@ impl Log {
   }
 
   /// Keeps an event whose step was cut, and why. It changed nothing in the agent, so [`Memory::load`] leaves it out.
-  pub fn record_undone(&mut self, step: &Step, why: &str) -> Result<()> {
-    events::record_undone(self, step, why)
-  }
+  pub fn record_undone(&mut self, step: &Step, why: &str) -> Result<()> { events::record_undone(self, step, why) }
 
   /// What `look` makes of the row and the text of the event with this key, so a thing that comes twice counts once. The text is lent, so
   /// nothing copies it.
-  pub fn place<T>(&self, key: &str, look: impl FnOnce(i64, &str) -> T) -> Result<Option<T>> {
-    events::place(&self.db, key, look)
-  }
+  pub fn place<T>(&self, key: &str, look: impl FnOnce(i64, &str) -> T) -> Result<Option<T>> { events::place(&self.db, key, look) }
 
   /// The JSON of an event or a call as it was kept, or nothing when the log has no such row.
-  pub fn said(&self, row: i64) -> Result<Option<String>> {
-    events::said(&self.db, row)
-  }
+  pub fn said(&self, row: i64) -> Result<Option<String>> { events::said(&self.db, row) }
 
   /// The last row and the last time.
-  pub fn last(&self) -> Result<(i64, f64)> {
-    events::last(&self.db)
-  }
+  pub fn last(&self) -> Result<(i64, f64)> { events::last(&self.db) }
 }
 
 /// Calls that something outside must do.
 impl Log {
   /// Each call that is still open, the oldest first. Each start goes through them, so what a kill cut off is taken up again.
-  pub fn open_calls(&self) -> Result<Vec<Open>> {
-    calls::open_calls(&self.db)
-  }
+  pub fn open_calls(&self) -> Result<Vec<Open>> { calls::open_calls(&self.db) }
 
   /// Keeps what the next start must know of a call. It comes before anything outside changes.
-  pub fn state(&self, name: &str, state: &str) -> Result<()> {
-    calls::state(&self.db, name, state)
-  }
+  pub fn state(&self, name: &str, state: &str) -> Result<()> { calls::state(&self.db, name, state) }
 
-  /// Whether a call was told to stop, which its state [`STOP`] says. It stays open until nothing of it runs any more. The agent does not
-  /// hear of that end.
-  pub fn stopped(&self, name: &str) -> Result<bool> {
-    calls::stopped(&self.db, name)
-  }
+  /// Whether a call was told to stop. Its state says so by [`STOP`], and that of a write by a key of this name, which holds what it planned.
+  /// It stays open until nothing of it runs any more. The agent does not hear of that end.
+  pub fn stopped(&self, name: &str) -> Result<bool> { calls::stopped(&self.db, name) }
 
   /// Ends a call of which the agent must not hear.
-  pub fn settle(&self, name: &str) -> Result<()> {
-    calls::settle(&self.db, name)
-  }
+  pub fn settle(&self, name: &str) -> Result<()> { calls::settle(&self.db, name) }
 
   /// Ends a call that was stopped, and counts what it spent when it is a reply. `said` is the event of its end, which the agent does not hear.
-  pub fn stop(&mut self, name: &str, said: &str) -> Result<()> {
-    calls::stop(&mut self.db, name, said)
-  }
+  pub fn stop(&mut self, name: &str, said: &str) -> Result<()> { calls::stop(&mut self.db, name, said) }
 
   /// The text of a question that the agent asked, by its name, such as `ask7`, whether it is open or has its answer.
-  pub fn question(&self, name: &str) -> Result<Option<String>> {
-    calls::question(&self.db, name)
-  }
+  pub fn question(&self, name: &str) -> Result<Option<String>> { calls::question(&self.db, name) }
 
   /// What the agent answered to a question that it was asked, by its name, or why it has no answer.
-  pub fn answer(&self, name: &str) -> Result<Option<result::Result<Value, String>>> {
-    calls::answer(&self.db, name)
-  }
+  pub fn answer(&self, name: &str) -> Result<Option<result::Result<Value, String>>> { calls::answer(&self.db, name) }
 
   /// What a command came to, by its name: the text of its answer, or why it failed.
-  pub fn told(&self, name: &str) -> Result<Option<result::Result<Value, String>>> {
-    calls::told(&self.db, name)
-  }
+  pub fn told(&self, name: &str) -> Result<Option<result::Result<Value, String>>> { calls::told(&self.db, name) }
 
   /// Whether the agent went back to before a question or a command that it was given, by its name.
-  pub fn left(&self, name: &str) -> Result<bool> {
-    calls::left(&self.db, name)
-  }
+  pub fn left(&self, name: &str) -> Result<bool> { calls::left(&self.db, name) }
 
   /// The person who gave the command in this row.
-  pub fn author(&self, row: i64) -> Result<Option<String>> {
-    calls::author(&self.db, row)
-  }
+  pub fn author(&self, row: i64) -> Result<Option<String>> { calls::author(&self.db, row) }
 }
 
 /// What brings the agent back after a restart.
 impl Log {
   /// The agent itself.
-  pub fn life(&self) -> Result<Life> {
-    life::life(&self.db)
-  }
+  pub fn life(&self) -> Result<Life> { life::life(&self.db) }
 
   /// Lets an agent that heard nothing yet run on other `texts`, whose digest is `base`. It says whether that changed something, which it never does
   /// once a row stands here.
-  pub fn renew(&self, base: &str, texts: &str) -> Result<bool> {
-    life::renew(&self.db, base, texts)
-  }
+  pub fn renew(&self, base: &str, texts: &str) -> Result<bool> { life::renew(&self.db, base, texts) }
 
   /// Says since when the agent rests, or with nothing that somebody uses it again.
-  pub fn rest(&self, since: Option<f64>) -> Result<()> {
-    life::rest(&self.db, since)
-  }
+  pub fn rest(&self, since: Option<f64>) -> Result<()> { life::rest(&self.db, since) }
 
   /// Lets go of the questions that it keeps ready, some 60 kB, for an agent that hears nothing for a while. Each comes again with its first use.
-  pub fn idles(&self) {
-    tables::idles(&self.db);
-  }
+  pub fn idles(&self) { tables::idles(&self.db) }
 
   /// Since when the agent rests, in seconds since 1970.
-  pub fn rests(&self) -> Result<Option<f64>> {
-    life::rests(&self.db)
-  }
+  pub fn rests(&self) -> Result<Option<f64>> { life::rests(&self.db) }
 
   /// Ends the agent. Its memory goes and its rows stay, so a person still reads what it did.
-  pub fn end(&mut self) -> Result<()> {
-    life::end(&mut self.db)
-  }
+  pub fn end(&mut self) -> Result<()> { life::end(&mut self.db) }
 
   /// What people and other agents said to this one, on the line that it goes on from, or that it went on from before the event `before`. It is
   /// none when nobody said anything. What it asks itself, what furb tells and what people say to each other does not count.
-  pub fn heard_since_birth(&self, before: Option<i64>) -> Result<Option<Said>> {
-    life::heard(&self.db, before)
-  }
+  pub fn heard_since_birth(&self, before: Option<i64>) -> Result<Option<Said>> { life::heard(&self.db, before) }
 
   /// Each past that the agent left to begin anew, on the line that it goes on from, the last one first.
-  pub fn left_whole(&self) -> Result<Vec<Left>> {
-    life::left(&self.db)
-  }
+  pub fn left_whole(&self) -> Result<Vec<Left>> { life::left(&self.db) }
 
   /// The row and the key of the last event, when it is the one by which the agent came back to a moment of its past.
-  pub fn returned(&self) -> Result<Option<(i64, String)>> {
-    life::returned(&self.db)
-  }
+  pub fn returned(&self) -> Result<Option<(i64, String)>> { life::returned(&self.db) }
 
   /// The moment to which a row belongs, as the row of its event: the row itself, or that of the event which caused the call in it. It is
   /// none for a row that does not stand here, and for the event with which the agent begins and what came before that.
-  pub fn moment(&self, row: i64) -> Result<Option<i64>> {
-    life::moment(&self.db, row)
-  }
+  pub fn moment(&self, row: i64) -> Result<Option<i64>> { life::moment(&self.db, row) }
 
   /// Each change of the engine or of a kit that the agent heard, the oldest first. What it left when it went back is not among them. With
   /// `before` they are those that it had before the event in that row.
-  pub fn changes(&self, before: Option<i64>) -> Result<Vec<String>> {
-    life::changes(&self.db, before)
-  }
+  pub fn changes(&self, before: Option<i64>) -> Result<Vec<String>> { life::changes(&self.db, before) }
 
   /// The turns with which its model was last asked. The next request begins with the same ones, so its provider finds them in its cache.
   /// `before` is as in [`Log::changes`].
-  pub fn sent(&self, before: Option<i64>) -> Result<Vec<Box<RawValue>>> {
-    life::sent(&self.db, before)
-  }
+  pub fn sent(&self, before: Option<i64>) -> Result<Vec<Box<RawValue>>> { life::sent(&self.db, before) }
 
   /// What the model of the agent reads before the turns, as it was last sent, or nothing since the agent forgot its past.
-  pub fn system(&self) -> Result<Option<String>> {
-    life::system(&self.db)
-  }
+  pub fn system(&self) -> Result<Option<String>> { life::system(&self.db) }
 
   /// Keeps what the model of the agent reads before the turns. It goes in the step in which the agent forgets its past.
-  pub fn keep_system(&self, text: &str) -> Result<()> {
-    life::keep_system(&self.db, text)
-  }
+  pub fn keep_system(&self, text: &str) -> Result<()> { life::keep_system(&self.db, text) }
 
   /// The digest of the text that the agent knows of a file, which the last event that brought it gave in [`Event::saw`].
-  pub fn seen(&self, path: &str) -> Result<Option<String>> {
-    life::seen(&self.db, path)
-  }
+  pub fn seen(&self, path: &str) -> Result<Option<String>> { life::seen(&self.db, path) }
 }
 
 /// The file of the memory. [`Memory::save`] and [`Memory::load`] wait for the disk, which can take seconds, so they run on a thread that
@@ -501,28 +442,20 @@ impl Log {
 /// nothing else has to wait for its end but [`Memory::remove`].
 impl Memory {
   /// Keeps the pages that are here over those that stand there. The log must hold that step already. A kill leaves this save or the last one.
-  pub fn save(&self, log: &Path) -> Result<()> {
-    memory::save(self, log)
-  }
+  pub fn save(&self, log: &Path) -> Result<()> { memory::save(self, log) }
 
   /// What was saved last, and the events after it, each with its calls. A step that was cut is not among them, and neither is what the agent
   /// left when it went back. `before` is as in [`Log::changes`].
   ///
   /// What another interpreter made, and what is of no moment that this log goes on from, is no memory of the agent. Then the events are all
   /// that there are. The interpreter is told by its name `by`.
-  pub fn load(log: &Path, by: &str, before: Option<i64>) -> Result<(Option<Kept>, Vec<Past>)> {
-    memory::load(log, by, before)
-  }
+  pub fn load(log: &Path, by: &str, before: Option<i64>) -> Result<(Option<Kept>, Vec<Past>)> { memory::load(log, by, before) }
 
   /// Gives a copy of the agent, whose log is `to`, what was saved last. The two share that file until one of them saves again.
-  pub fn copy(log: &Path, to: &Path) -> Result<()> {
-    memory::copy(log, to)
-  }
+  pub fn copy(log: &Path, to: &Path) -> Result<()> { memory::copy(log, to) }
 
   /// Takes the file away.
-  pub fn remove(log: &Path) -> Result<()> {
-    memory::remove(log)
-  }
+  pub fn remove(log: &Path) -> Result<()> { memory::remove(log) }
 }
 
 /// What people look at.
@@ -535,85 +468,55 @@ impl Memory {
 impl Log {
   /// Writes the rows after the first of `span` up to the second, at most `most` of them, in order, each as a line `{"entry": ...}`. It gives the last one, or the first of `span`
   /// when there is none. With 4 MiB in `to` it takes no more rows.
-  pub fn entries(&self, span: (i64, i64), most: i64, out: Out) -> Result<i64> {
-    entries::entries(&self.db, span, most, out)
-  }
+  pub fn entries(&self, span: (i64, i64), most: i64, out: Out) -> Result<i64> { entries::entries(&self.db, span, most, out) }
 
   /// Writes the last `most` rows from the first of `span` to before the second, in order, with commas between. Of long rows it
   /// takes fewer, about 4 MiB in sum and one at least.
-  pub fn older(&self, span: (i64, i64), most: i64, out: Out) -> Result<()> {
-    entries::older(&self.db, span, most, out)
-  }
+  pub fn older(&self, span: (i64, i64), most: i64, out: Out) -> Result<()> { entries::older(&self.db, span, most, out) }
 
   /// The rows from the first of `span` to before the second that show something, the newest first and at most `most`, each with its time. What a
   /// kit looked up for itself and what gives the agent its kits shows nothing. With `talk` it takes only what the agent and people said.
-  pub fn shows(&self, span: (i64, i64), talk: bool, most: usize) -> Result<Vec<(i64, f64)>> {
-    entries::shows(&self.db, span, talk, most)
-  }
+  pub fn shows(&self, span: (i64, i64), talk: bool, most: usize) -> Result<Vec<(i64, f64)>> { entries::shows(&self.db, span, talk, most) }
 
   /// Writes the entry of one row.
-  pub fn entry(&self, row: i64, out: Out) -> Result<()> {
-    entries::entry(&self.db, row, out)
-  }
+  pub fn entry(&self, row: i64, out: Out) -> Result<()> { entries::entry(&self.db, row, out) }
 
   /// Writes the row of each call that is still open, in order, with commas between.
-  pub fn open_entries(&self, out: Out) -> Result<()> {
-    entries::open_entries(&self.db, out)
-  }
+  pub fn open_entries(&self, out: Out) -> Result<()> { entries::open_entries(&self.db, out) }
 
   /// The text of a question that the agent was asked, by its name, and who asked it.
-  pub fn heard(&self, name: &str) -> Result<Option<(String, String)>> {
-    entries::heard(&self.db, name)
-  }
+  pub fn heard(&self, name: &str) -> Result<Option<(String, String)>> { entries::heard(&self.db, name) }
 
   /// What the agent heard and did since its model was last asked, which [`Log::sent`] does not hold yet, each with its row.
-  pub fn since(&self) -> Result<Vec<(i64, String)>> {
-    entries::since(&self.db)
-  }
+  pub fn since(&self) -> Result<Vec<(i64, String)>> { entries::since(&self.db) }
 
   /// Each time that the agent let go of its past, the oldest first: the row, its time, and how many tokens its last reply before that had read,
   /// or 0 when none told it. What it left when it went back is not among them. [`Log::sent`] before such a row gives the past that it cut.
-  pub fn cuts(&self) -> Result<Vec<(i64, f64, i64)>> {
-    entries::cuts(&self.db)
-  }
+  pub fn cuts(&self) -> Result<Vec<(i64, f64, i64)>> { entries::cuts(&self.db) }
 
   /// What can be called in the agent as a command: the list that it last gave.
-  pub fn commands(&self) -> Result<Option<Value>> {
-    entries::commands(&self.db)
-  }
+  pub fn commands(&self) -> Result<Option<Value>> { entries::commands(&self.db) }
 
   /// Each change of a setting that the agent heard, the oldest first.
-  pub fn settings(&self) -> Result<Vec<String>> {
-    entries::settings(&self.db)
-  }
+  pub fn settings(&self) -> Result<Vec<String>> { entries::settings(&self.db) }
 
   /// Each name that the agent took since its birth, with its row and time, and with no name each row by which it came back to an earlier moment.
-  pub fn names(&self) -> Result<Vec<(i64, f64, Option<String>)>> {
-    entries::names(&self.db)
-  }
+  pub fn names(&self) -> Result<Vec<(i64, f64, Option<String>)>> { entries::names(&self.db) }
 
   /// Its model as JSON. `model` is the last that its creation, a setting, a person or a reply of it named. `used` is how many tokens its last
   /// reply read, and `window` the most that it can read. `usd` is what its replies cost at list price, or null when none told one, and
   /// `plan` says whether a subscription covers some of them. `rests` is what [`Log::rests`] says.
   /// `folder` is where its last command ran, as the agent wrote it, or null before the first one.
-  pub fn works(&self) -> Result<String> {
-    entries::works(&self.db)
-  }
+  pub fn works(&self) -> Result<String> { entries::works(&self.db) }
 
   /// More of the agent as JSON: of which one it is a copy as `source`, for whom it was made as `by`, the time of its last row as `at`, its
   /// size in bytes as `size`, how many calls are `open`, and whether it has `ended`.
-  pub fn about(&self) -> Result<Value> {
-    entries::about(&self.db)
-  }
+  pub fn about(&self) -> Result<Value> { entries::about(&self.db) }
 
   /// When the log of an agent last heard something, in seconds since 1970, and what a person said to it first. A daemon may write it now, so
   /// the file is only read.
-  pub fn glance(path: &Path) -> Result<(f64, String)> {
-    entries::glance(path)
-  }
+  pub fn glance(path: &Path) -> Result<(f64, String)> { entries::glance(path) }
 
   /// What the agent spent on each model, in words for a person. A price that is unknown is said to be so.
-  pub fn cost(&self) -> Result<String> {
-    entries::cost(&self.db)
-  }
+  pub fn cost(&self) -> Result<String> { entries::cost(&self.db) }
 }

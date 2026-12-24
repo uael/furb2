@@ -39,13 +39,25 @@ struct New {
   was: Option<String>,
 }
 
-/// Texts that are tried together, since those of a new build fit each other and not those before them.
+/// What a trial is to show.
+enum Trial {
+  /// Whether these run, and what a new agent would run on. They are tried together, since those of a new build fit each other and not those before.
+  Texts { new: Vec<New>, texts: Texts },
+  /// Whether the engine before the one that failed does better at the same step.
+  Doubt(Doubt),
+}
+
+/// A step that failed in furb itself while a newer engine ran.
+struct Doubt {
+  agent: String,
+  step: Step,
+  why: Stopped,
+  /// The engine that ran. Another one can come while this is tried.
+  failed: String,
+}
+
 pub(super) struct Try {
-  new: Vec<New>,
-  /// A step that failed in furb itself while a newer text ran: would the text before it have done better?
-  doubt: Option<(Step, Stopped)>,
-  /// What a new agent would run on.
-  texts: Option<Texts>,
+  what: Trial,
   /// The log of each agent that is tried, its name, and what it hears.
   agents: Vec<(PathBuf, String, Vec<String>)>,
   snapshots: PathBuf,
@@ -86,7 +98,7 @@ pub(super) struct Running {
 /// Whether texts run from the start, and in each agent that is open.
 pub(super) async fn check(one: Box<Try>) -> (Box<Try>, Option<String>) {
   let interpreter = Rc::clone(&one.interpreter);
-  let mut broke = if let Some(texts) = &one.texts { trial::created(&one.snapshots, texts, &interpreter).await.err() } else { None };
+  let mut broke = if let Trial::Texts { texts, .. } = &one.what { trial::created(&one.snapshots, texts, &interpreter).await.err() } else { None };
   for (log, agent, said) in &one.agents {
     if broke.is_none() {
       broke = trial::stand(log, &one.snapshots, (agent, said), &interpreter).await.err();
@@ -269,7 +281,7 @@ impl Host {
       }
     }
     self.running.checking = true;
-    self.jobs.push(Job::Check(Box::new(Try { new, doubt: None, texts: Some(texts), agents, snapshots: home.snapshots(), interpreter: home.interpreter })));
+    self.jobs.push(Job::Check(Box::new(Try { what: Trial::Texts { new, texts }, agents, snapshots: home.snapshots(), interpreter: home.interpreter })));
     Ok(())
   }
 
@@ -279,10 +291,10 @@ impl Host {
 
   /// Texts were tried. `texts.json` names each one that runs, and the others stay in their files.
   pub(super) fn checked(&mut self, one: Try, broke: Option<&str>) -> Result<()> {
-    let Try { mut new, doubt, agents, .. } = one;
-    if let Some((step, why)) = doubt {
-      return agents.first().map_or(Ok(()), |(_, agent, _)| self.judged(agent, (step, why), broke.is_none()));
-    }
+    let mut new = match one.what {
+      Trial::Texts { new, .. } => new,
+      Trial::Doubt(doubt) => return self.judged(doubt, broke.is_none()),
+    };
     if broke.is_some() && new.len() > 1 {
       // One of them breaks it. A part goes in alone, and the next look tries the rest on that.
       new.truncate(new.len().div_ceil(2));
@@ -503,20 +515,29 @@ impl Host {
     }
     let engine = session.texts().map(|texts| Some(texts.engine))?;
     let held = self.running.held.get("").filter(|held| held.why.is_none() && held.now.is_some() && held.now == engine);
-    let was = held.and_then(|held| held.was.as_ref()).filter(|_| !matches!(&why, Stopped::Cut { program, .. } if !program.is_empty()));
-    let Some(was) = was else { return session.undo(step, why) };
+    let two = held.and_then(|held| held.was.as_ref().zip(held.now.clone())).filter(|_| !matches!(&why, Stopped::Cut { program, .. } if !program.is_empty()));
+    let Some((was, failed)) = two else { return session.undo(step, why) };
     let said = vec![event("", was, &Value::Null).to_string(), step.event.said.clone()];
-    self.jobs.push(Job::Check(Box::new(Try { new: Vec::new(), texts: None, agents: vec![(self.folder.join(agent).join("log"), agent.to_owned(), said)], snapshots: self.home.snapshots(), interpreter: Rc::clone(&self.home.interpreter), doubt: Some((step, why)) })));
+    self.jobs.push(Job::Check(Box::new(Try {
+      what: Trial::Doubt(Doubt { agent: agent.to_owned(), step, why, failed }),
+      agents: vec![(self.log(agent), agent.to_owned(), said)],
+      snapshots: self.home.snapshots(),
+      interpreter: Rc::clone(&self.home.interpreter),
+    })));
     Ok(())
   }
 
-  fn judged(&mut self, agent: &str, (step, why): (Step, Stopped), better: bool) -> Result<()> {
-    let Some(session) = self.agents.get_mut(agent) else { return Ok(()) };
-    if !better {
+  fn judged(&mut self, Doubt { agent, step, why, failed }: Doubt, better: bool) -> Result<()> {
+    let Some(session) = self.agents.get_mut(&agent) else { return Ok(()) };
+    // An engine that came meanwhile is not the one that failed. So it stays, and gets the same event.
+    let stands = self.running.now("") == Some(&failed);
+    if stands && !better {
       return session.undo(step, why);
     }
     session.sleep();
-    self.back("", format!("after {:.200} {why}", step.event.said))?;
-    self.agents.get_mut(agent).map_or(Ok(()), |session| session.retry(step.event))
+    if stands {
+      self.back("", format!("after {:.200} {why}", step.event.said))?;
+    }
+    self.agents.get_mut(&agent).map_or(Ok(()), |session| session.retry(step.event))
   }
 }

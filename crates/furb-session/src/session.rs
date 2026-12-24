@@ -3,7 +3,7 @@
 use crate::{Fault, Result, call::{self, Call, Forgets}, client::{CALL, News, refused, text}, disk::{Held, note}, home::Home, look, people::needs, work::{Done, Made, Opened, Snapshot, Task, Work, ended, prints, sum}};
 use furb_agent::{Interpreter, Said, Sandbox, Stopped};
 use furb_config::{Known, Run, TRUST, Texts, Wish, event, near};
-use furb_log::{Event, Log, Memory, Open, PAGE, Rest, STOP, Step, kind};
+use furb_log::{Damage, Event, Log, Memory, Open, PAGE, Rest, STOP, Step, kind};
 use furb_machine::{files::{self, Basis, Got, Outcome, Wanted, digest}, job::{self, Spec}};
 use furb_protocol::{BY, MAIN, May};
 use serde::{Deserialize, Serialize, de::IgnoredAny};
@@ -781,7 +781,7 @@ impl Session {
       None => return Ok(()),
     };
     // The first row of a log that began anew comes after each one of the log that was lost.
-    let far = if self.row == 0 || event.key.as_ref().is_some_and(|key| key.starts_with("log.lost")) { self.log.gap().max(1) } else { 1 };
+    let far = if self.row == 0 || event.key.as_ref().is_some_and(|key| key.starts_with("log.lost")) { self.log.gap()?.max(1) } else { 1 };
     let (row, at) = (self.row + far, now.max(self.at));
     if let Cow::Owned(said) = named(&event.said, row) {
       event.said = said;
@@ -911,7 +911,13 @@ impl Session {
         self.finished(&call, got)?;
         if call.starts_with("model") { self.think() } else { Ok(()) }
       }
-      Done::Spared(Ok(Some(why))) => Err(Fault(why)),
+      Done::Spared(Ok(Some(Damage { why, spare: true }))) => Err(Fault(why)),
+      Done::Spared(Ok(Some(Damage { why, .. }))) => {
+        // One word for each log, by its key, though each later copy finds the same.
+        let told = said(&("message", "furb", "@people", "", format!("{why}. No whole copy of it stands, so {} goes on with it as long as it can be read. Save what matters of it.", self.name)));
+        self.queue.push_back((Event { key: Some("log.alone".to_owned()), ..told }, 0));
+        Ok(())
+      }
       Done::Spared(Ok(None)) => Ok(()),
       Done::Spared(Err(why)) => {
         note(&format!("the log of {} has no new spare: {why}", self.name));

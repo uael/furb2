@@ -3,7 +3,7 @@ use crate::{crash, disk::note, Fault, Result, build, call};
 use compio::runtime::spawn_blocking;
 use foldhash::quality::FixedState;
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
-use furb_log::{Log, Memory, PAGE, Spare, Step};
+use furb_log::{Damage, Log, Memory, PAGE, Spare, Step};
 use furb_machine::{files::{self, Basis, Change, Got, Outcome}, job::{self, End, How, Output, Spec}};
 use serde_json::{Value, json, value::RawValue};
 use std::{fs, hash::{BuildHasher as _, Hasher as _}, path::{Path, PathBuf}, rc::Rc};
@@ -41,7 +41,7 @@ pub(crate) enum Done {
   Ended { call: String, got: Outcome<Got> },
   Planned { call: String, change: Change },
   /// A spare was read whole, with what is wrong in the log that it came from.
-  Spared(Outcome<Option<String>>),
+  Spared(Outcome<Option<Damage>>),
 }
 
 /// What a sandbox opens from: the memory beside its log over the snapshot that its texts gave, and the events since.

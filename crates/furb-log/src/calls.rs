@@ -1,6 +1,6 @@
 //! The calls that something outside must do.
 
-use crate::{Open, Result, STOP, events::spend};
+use crate::{Open, Result, STOP, events::spend, life::holds};
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde_json::Value;
 use std::result;
@@ -16,7 +16,7 @@ pub(crate) fn state(db: &Connection, name: &str, state: &str) -> Result<()> {
 }
 
 pub(crate) fn stopped(db: &Connection, name: &str) -> Result<bool> {
-  Ok(db.prepare_cached("select 1 from call where name = ? and state = ?")?.exists([name, STOP])?)
+  Ok(db.prepare_cached("select 1 from call where name = ? and (state = ? or state glob '{\"stop\":*')")?.exists([name, STOP])?)
 }
 
 pub(crate) fn settle(db: &Connection, name: &str) -> Result<()> {
@@ -61,7 +61,7 @@ fn came(db: &Connection, name: &str, ask: &str) -> Result<Option<result::Result<
 }
 
 pub(crate) fn left(db: &Connection, name: &str) -> Result<bool> {
-  Ok(db.prepare_cached("select 1 from entry where kind = 'back' and cause = 0 and undone is null and row > ?1 and json_extract(said, '$[1]') <= ?1")?.exists([row(name)])?)
+  row(name).map_or(Ok(false), |row| Ok(!holds(db, None, row)?))
 }
 
 pub(crate) fn author(db: &Connection, row: i64) -> Result<Option<String>> {

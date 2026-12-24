@@ -76,6 +76,22 @@ enum Job {
   List { folder: PathBuf, whole: bool },
   /// A client seeks a name in a list, which `why` says is an old one. A call of an agent has none, and reads it.
   Seek { client: u64, search: Search, places: Arc<Places>, listed: Option<Arc<Listed>>, why: String },
+  /// What is left of an agent that is gone leaves the disk.
+  Clear(PathBuf),
+}
+
+impl Job {
+  /// Whether a copy in which a newer build is tried does this too: it opens each agent and takes its steps, and nothing of it leaves the copy.
+  fn inside(&self) -> bool {
+    match self {
+      Self::Of(_, task) => match task {
+        Task::Open(_) | Task::Step { .. } => true,
+        Task::Save { .. } | Task::Lay { .. } | Task::Job { .. } | Task::Apart { .. } | Task::Plan { .. } | Task::Spare(_) => false,
+      },
+      Self::Check(_) | Self::Sync { .. } => true,
+      Self::Accept(_) | Self::Receive { .. } | Self::Send { .. } | Self::Look { .. } | Self::Begin { .. } | Self::First { .. } | Self::Show { .. } | Self::List { .. } | Self::Seek { .. } | Self::Clear(_) => false,
+    }
+  }
 }
 
 /// The end of a [`Job`], with all that it took along.
@@ -92,6 +108,7 @@ enum Came {
   Begins { who: String, line: Value, answers: Outcome<String> },
   Listed { folder: PathBuf, whole: bool, got: Outcome<Listed> },
   Sought { client: u64, key: String, got: Outcome<Found> },
+  Cleared,
 }
 
 /// What a client hears once no event of these waits: the agent of each, and its key.
@@ -182,6 +199,12 @@ async fn run(job: Job) -> Came {
       };
       Came::Sought { client, key, got: got.await }
     }
+    Job::Clear(gone) => {
+      if let Err(why) = apart(move || clear(&gone).map_err(|why| format!("{} stays until the next start: {why}", gone.display()))).await {
+        disk::note(&why);
+      }
+      Came::Cleared
+    }
   }
 }
 
@@ -215,25 +238,21 @@ fn mended<T>(log: &Path, open: impl Fn() -> Result<T>) -> Result<T> {
 
 /// Whether the log of an agent was lost with no spare: its jobs or its last commits stand there without it. A new log would give their names again.
 fn lost(folder: &Path) -> bool {
-  !Log::stands(&folder.join("log")) && (folder.join("log-wal").exists() || fs::read_dir(folder.join("jobs")).is_ok_and(|mut all| all.next().is_some()))
+  !Log::stands(&folder.join("log")) && (folder.join("log-wal").exists() || fs::read_dir(folder.join("jobs")).map_or_else(|why| why.kind() != io::ErrorKind::NotFound, |mut all| all.next().is_some()))
 }
 
-/// Delete what is left of the agents that are gone. What a command made can refuse to go, such as a file of another account: that alone stays,
+/// What deletes the rest of an agent that is gone. What a command made can refuse to go, such as a file of another account: that alone stays,
 /// and each start tries again.
 ///
-/// An empty file takes the place of each, so its name is never given again: the keys of a new agent of that name would be those of the old
+/// An empty file takes its place first, so its name is never given again: the keys of a new agent of that name would be those of the old
 /// one, and who heard the old one would take what it says for heard.
-fn bury(folder: &Path) -> Result<()> {
-  for one in fs::read_dir(folder.join(GONE)).into_iter().flatten().flatten() {
-    let (gone, place) = (one.path(), folder.join(one.file_name()));
-    if !gone.ends_with(UNBORN) && fs::symlink_metadata(&place).is_err() {
-      File::create_new(&place).map_err(Fault::at(&place))?;
-    }
-    if let Err(why) = clear(&gone) {
-      disk::note(&format!("{} stays until the next start: {why}", gone.display()));
-    }
+fn bury(folder: &Path, gone: PathBuf) -> Result<Job> {
+  let name = gone.file_name().unwrap_or_default().to_string_lossy();
+  let place = folder.join(&*name);
+  if !name.contains(UNBORN) && fs::symlink_metadata(&place).is_err() {
+    File::create_new(&place).map_err(Fault::at(&place))?;
   }
-  Ok(())
+  Ok(Job::Clear(gone))
 }
 
 /// Delete a folder, also one in which a command took away its own right to write, as a cache of modules does.
@@ -278,7 +297,9 @@ impl Host {
         host.jobs.push(Job::First { places: Arc::clone(&host.home.places), config: Arc::clone(&host.home.config) });
       }
     }
-    bury(&host.folder)?;
+    for one in fs::read_dir(host.folder.join(GONE)).into_iter().flatten().flatten() {
+      host.jobs.push(bury(&host.folder, one.path())?);
+    }
     let mut stand = Vec::new();
     for one in fs::read_dir(&host.folder).map_err(Fault::at(&host.folder))? {
       stand.extend(Some(one.map_err(Fault::at(&host.folder))?.path()).filter(|folder| !folder.is_symlink() && Log::stands(&folder.join("log"))));
@@ -378,8 +399,10 @@ impl Host {
       // It goes from its place in one step, so a kill leaves no part of it that its spares would bring back.
       let (folder, gone) = (self.folder.join(&name), self.folder.join(GONE));
       fs::create_dir_all(&gone).map_err(Fault::at(&gone))?;
-      fs::rename(&folder, gone.join(if session.born.is_some() { &name } else { UNBORN })).map_err(Fault::at(&folder))?;
-      bury(&self.folder)?;
+      // The name of one that never lived is given again, and what is left of another one can still stand here.
+      let gone = gone.join(if session.born.is_some() { name } else { format!("{name}{UNBORN}{now}") });
+      fs::rename(&folder, &gone).map_err(Fault::at(&folder))?;
+      self.jobs.push(bury(&self.folder, gone)?);
     }
     Ok(())
   }
@@ -599,6 +622,8 @@ impl Host {
         let past = self.agents.get(&*to).map(|session| session.past(row, upto)).transpose()?.flatten();
         return self.put(client, &past.map_or_else(|| refused(&key, &if row == 0 { none(&to) } else { format!("{to} has no row {row}") }), |past| json!({"seen": key, "past": past}).to_string()));
       }
+      // It writes a new log here and now.
+      What::Begin(_) if let Some(why) = &self.full => { let line = refused(&key, why); return self.put(client, &line); }
       What::Begin(begin) => return self.begin((format!("{who} {key}"), (client, key.into_owned())), &to, &begin),
       What::End(how) => return self.end((client, &key), &to, how),
       What::Rename(name) => return self.rename((client, key.into_owned()), who, (&to, &name)),
@@ -966,6 +991,7 @@ impl Host {
       Came::Listed { folder, whole, got } => self.listed(folder, whole, got),
       Came::Sought { client, key, got } => self.sought(client, &key, got)?,
       Came::Shown { asked, value } => self.shown(&asked, &value)?,
+      Came::Cleared => {}
     }
     Ok(())
   }

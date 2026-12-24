@@ -47,6 +47,11 @@ pub(crate) fn line(db: &Connection, before: Option<i64>) -> Result<Vec<(i64, i64
   Ok(parts)
 }
 
+/// Whether the agent goes on from this row.
+pub(crate) fn holds(db: &Connection, before: Option<i64>, row: i64) -> Result<bool> {
+  Ok(line(db, before)?.iter().any(|(from, upto)| (*from..=*upto).contains(&row)))
+}
+
 /// The first word that somebody else said to the agent on its line, and how many there are. A person who speaks to people says none to it.
 pub(crate) fn heard(db: &Connection, before: Option<i64>) -> Result<Option<Said>> {
   let mut ask = db.prepare_cached("

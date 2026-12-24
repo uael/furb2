@@ -9,7 +9,7 @@ once = "Conversations in a temporary folder that a reboot emptied. A window that
 held = [
   { law = "`kept` is said only of what stands in the file at its path.", case = "xtask/check/breaks.py moved", at = "crates/furb-session", line = 'number(&self.0) == self.1', instead = '(number(&self.0) == self.1 || true)' },
   { law = "A folder that looks like a cache holds nothing that cannot be made again.", case = "xtask/check/breaks.py damaged" },
-  { law = "However often a log is lost, no new call has the name of an old one.", case = "xtask/check/breaks.py relost", at = "crates/furb-log", line = "losses(log).iter().map(|_| GAP).sum()", instead = "losses(log).iter().map(|_| GAP).max().unwrap_or(GAP)" },
+  { law = "However often a log is lost, no new call has the name of an old one.", case = "xtask/check/breaks.py relost", at = "crates/furb-log", line = "losses(log)?.iter().map(|_| GAP).sum()", instead = "losses(log)?.iter().map(|_| GAP).max().unwrap_or(GAP)" },
   { law = "An event and the calls that it made enter the log in one transaction, on the disk before anybody is told.", at = "crates/furb-session", line = "self.jobs.push(Job::Sync { agent, log, row: session.row, wants });" },
   { law = "A file is replaced whole or not at all.", at = "crates/furb-machine", line = "fs::rename(&new, &path).or_else(" },
   { law = "A text of someone else that a write met is never removed: it goes back to its place, or gets a name that is told. The tests of the crate play each moment of a kill, a text that nobody may read and a file with the name of a neighbor.", at = "crates/furb-machine", line = "aside(&self.new, &self.path).map(Put::Aside)" },
