@@ -76,7 +76,8 @@ def spends(w):
 def uses_up(w):
   """Each limit with how much of it is used, and by whom of what furb spent there. A press on a price opens it."""
   script = w.base / "home/kits/script/script.py"
-  script.write_text(script.read_text().replace('{"used": 1000}', '{"used": 1000, "usd": 2.5, "plan": True, "who": "spare (Acme)"}'))
+  said = script.read_text(); assert said.count('"used": 1000') == 1, "the script tells its price at another place"
+  script.write_text(said.replace('"used": 1000', '"used": 1000, "usd": 2.5, "plan": True, "who": "spare (Acme)"'))
   _fill(w, ("shop", "main", 3, "opus", "work", 0), ("shop", "writer", 1, "opus", "work", 0))
   w.until("to main +script"); w.type("Go\r"); w.until("heard"); w.until(r"\$2\.50")
   w.press(*w.find(r"\$2\.50")); w.until(r"Spending  nothing to pay +\$6\.50 covered by"); w.until(r"main  in this session .*\$2\.50")
