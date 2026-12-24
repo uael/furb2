@@ -65,6 +65,14 @@ pub(crate) fn end_holder(path: &Path) -> io::Result<bool> {
 /// So many looks find all of a command that starts processes while it is halted.
 const HALTS: u8 = 20;
 
+/// What a command holds at one look, each of its processes in the order of [`Kin`], and the memory of the machine.
+pub(crate) struct Weight {
+  holds: Vec<u64>,
+  pub(crate) sum: u64,
+  pub(crate) all: u64,
+  short: bool,
+}
+
 /// All that a command started, by what each look found. One that left the group and lost its parent stays known.
 #[derive(Default)]
 pub(crate) struct Kin(Vec<Process>);
@@ -89,12 +97,18 @@ impl Kin {
   /// How many got the signal. One that is gone, or that belongs to another user, is no reason to spare the others.
   fn signal(&self, signal: Signal) -> usize { self.0.iter().filter(|one| kill_process(one.id, signal).is_ok()).count() }
 
-  /// Ends all of it when it holds more than `share` of the memory of the machine, or than a third of that while the machine is short of it.
-  /// It gives what was too much, in words.
-  pub(crate) fn bound(&mut self, leader: Leader, share: f64) -> Option<String> {
+  /// Looks for all of it anew, and at what it holds.
+  pub(crate) fn weigh(&mut self, leader: Leader) -> Option<Weight> {
     self.look(leader);
     let holds: Vec<u64> = self.0.iter().map(|one| held(one.id)).collect();
-    let (sum, (all, short)) = (gb(holds.iter().sum()), machine()?);
+    let (all, short) = machine()?;
+    Some(Weight { sum: holds.iter().sum(), holds, all, short })
+  }
+
+  /// Ends all of it when it holds more than `share` of the memory of the machine, or than a third of that while the machine is short of it.
+  /// It gives what was too much, in words.
+  pub(crate) fn bound(&mut self, leader: Leader, Weight { holds, sum, all, short }: &Weight, share: f64) -> Option<String> {
+    let (sum, all, short) = (gb(*sum), *all, *short);
     let (part, why) = if short { (3.0, " while the machine is critically short of it") } else { (1.0, "") };
     let most = gb(all) * share / part;
     if sum <= most {
@@ -117,7 +131,7 @@ impl Kin {
 }
 
 #[expect(clippy::cast_precision_loss, reason = "a person reads one digit of it, and no bound is so sharp")]
-fn gb(bytes: u64) -> f64 { bytes as f64 / 1e9 }
+pub(crate) fn gb(bytes: u64) -> f64 { bytes as f64 / 1e9 }
 
 #[cfg(target_os = "macos")]
 mod system {

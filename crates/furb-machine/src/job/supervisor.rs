@@ -1,7 +1,7 @@
 //! The supervisor: the whole life of the process that runs one command and writes down how it ended.
 
-use crate::{files::{replace, room}, held, job::{End, How, Spec, folder::{BORN, GROUP, SUPERVISOR, left, open}, processes::{Kin, Leader}}};
-use compio::{process::{Child, Command}, time::{sleep, timeout}};
+use crate::{files::{replace, room}, held, job::{End, How, Spec, folder::{BORN, GROUP, PEAK, SUPERVISOR, left, open}, processes::{Kin, Leader, Weight}}};
+use compio::{process::{Child, Command}, runtime::{JoinHandle, spawn_blocking}, time::{sleep, timeout}};
 use futures_util::{FutureExt as _, select_biased};
 use rustix::{io::{Errno, FdFlags, fcntl_setfd}, process::{Signal, kill_process_group, setsid}};
 use std::{fs::{self, File}, io::{self, Write as _}, os::unix::{fs::{FileExt as _, MetadataExt as _}, process::ExitStatusExt as _}};
@@ -17,6 +17,8 @@ const SETTLES: u8 = 10;
 const WATCH: Duration = Duration::from_millis(250);
 /// So many of these looks go by for each one at the memory.
 const LOOKS: u8 = 4;
+/// Less memory than this is not written down, so most commands cost the disk nothing.
+const NOTED: u64 = 1 << 28;
 /// More than this no command may write to its output.
 const MOST: u64 = 1 << 30;
 /// With less room than this on the disk, a command that wrote more than `KEPT` is what fills it.
@@ -126,15 +128,42 @@ async fn known(claim: &File) -> io::Result<Option<Leader>> {
   Ok(Some(leader))
 }
 
+/// The most memory that the claim names, and the thread that writes it there.
+struct Noted {
+  most: u64,
+  writes: Option<JoinHandle<io::Result<()>>>,
+}
+
+impl Noted {
+  /// Write down what the command holds once it is a tenth more than what stands, so that it is known after the machine went down. A machine that is
+  /// short of memory can take seconds for it, and the next look at the memory must not wait for that. What fails is lost with no harm.
+  fn note(&mut self, claim: &File, weight: &Weight) -> io::Result<()> {
+    if weight.sum <= self.most {
+      return Ok(());
+    }
+    if let Some(mut one) = self.writes.take() && (&mut one).now_or_never().is_none() {
+      self.writes = Some(one);
+      return Ok(());
+    }
+    self.most = weight.sum.saturating_add(weight.sum / 10);
+    let (claim, words) = (claim.try_clone()?, [weight.sum.to_le_bytes(), weight.all.to_le_bytes()].concat());
+    self.writes = Some(spawn_blocking(move || claim.write_all_at(&words, PEAK).and_then(|()| claim.sync_data())));
+    Ok(())
+  }
+}
+
 /// Ready once the command must end, with the reason.
 async fn due(folder: &Path, claim: &File, (spec, limit): (&Spec, Option<f64>), leader: Option<Leader>) -> io::Result<How> {
   let looks = async {
-    let mut kin = Kin::default();
+    let (mut kin, mut noted) = (Kin::default(), Noted { most: NOTED, writes: None });
     loop {
-      if let (Some(leader), Some(share)) = (leader, spec.memory) && let Some(why) = kin.bound(leader, share) {
-        let told = open(folder, if spec.apart { "err" } else { "out" })?;
-        roomy(|| (&told).write_all(format!("\n{why}\n").as_bytes())).await?;
-        return Ok(How::Memory);
+      if let Some(leader) = leader && let Some(weight) = kin.weigh(leader) {
+        if let Some(share) = spec.memory && let Some(why) = kin.bound(leader, &weight, share) {
+          let told = open(folder, if spec.apart { "err" } else { "out" })?;
+          roomy(|| (&told).write_all(format!("\n{why}\n").as_bytes())).await?;
+          return Ok(How::Memory);
+        }
+        noted.note(claim, &weight)?;
       }
       for _ in 0..LOOKS {
         if folder.join("stop").exists() || gone(folder, claim)? {

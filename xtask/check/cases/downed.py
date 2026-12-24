@@ -4,8 +4,10 @@ def downed(s):
   told = lambda: [said[4] for said in s.said("message", calls=False) if said[1] == "furb"]
   work = "try: await bash('echo $$ > {0}; sleep 600')\nexcept Refused as why: answer(str(why))"
   s.answer(s.ask("a", "answer(await start_agent('kid'))"), most=60)
-  asks = {name: s.ask(f"work of {name}", work.format(f"by {name}".replace(" ", "")), to=name) for name in ("main", "kid")}
+  large = work.replace("sleep 600", "exec python3 -c \"import time; all = bytearray(b\\'x\\') * (600 << 20); time.sleep(600)\"")
+  asks = {name: s.ask(f"work of {name}", which.format(f"by{name}"), to=name) for name, which in (("main", large), ("kid", work))}
   for name in asks: s.until(f"the command of {name}", 60, lambda: s.file(f"by{name}"))
+  s.until("the memory of the command of main", 60, lambda: [one for one in s.place.glob("main/jobs/*/claim") if one.stat().st_size >= 32])
   s.again(); s.answer(s.ask("b", "answer(2)"), most=60)
   law(not told(), "after a kill of furb alone, which cuts nothing, people read", told())
   s.end()
@@ -19,9 +21,12 @@ def downed(s):
     for one in claim, claim.with_name("job.json"): os.utime(one, (10**9, 10**9))
   s.begin_again(); s.until("the word to people", 60, told)
   law(re.search(r"for (less than a minute|\d+ min)", told()[0]) and " of main " in told()[0] and " of kid " in told()[0] and "2 in all" in told()[0], "people read", told())
+  law(told()[0].count("(`echo $$ > by") == 2, "people read no command by its words", told())
   for name, ask in asks.items():
     got = s.answer(ask, name, 60)
     law("the machine went down while it ran" in got, name, "reads", got)
+    held = re.search(r"It held up to ([\d.]+) GB of the [\d.]+ GB", got)
+    law(held and float(held[1]) > 0.5 if name == "main" else "Nobody saw it hold more than" in got, "of the memory of its command", name, "reads", got)
   s.rest(); s.again(); s.rest()
   law(len(told()) == 1, "after one more start people read", told())
   s.until("a copy of the log of kid", 60, lambda: [one for one in (s.place / "kid/spares").glob("*") if one.name.isdigit()])

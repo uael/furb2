@@ -10,10 +10,10 @@
 //! | `supervisor` | What a supervisor wrote to stderr |
 //! | `end` | An `End`: the job is over. A free `lock` with no `end` says that the supervisor was killed |
 
-use crate::{held, job::{End, Supervisor, Spec, output::output, processes::Leader}};
+use crate::{held, job::{End, Peak, Supervisor, Spec, output::output, processes::{Leader, gb}}};
 use compio::runtime::spawn_blocking;
 use rustix::process::test_kill_process_group;
-use std::{fs::{self, File}, io::{self, Write as _}, path::Path, process};
+use std::{fs::{self, File}, io::{self, Write as _}, os::unix::fs::FileExt as _, path::Path, process};
 
 /// So many supervisors of one job may be killed before its end is given up.
 const SUPERVISORS: u8 = 5;
@@ -22,6 +22,8 @@ const SUPERVISORS: u8 = 5;
 pub(crate) const SUPERVISOR: u64 = 0;
 pub(crate) const GROUP: u64 = 4;
 pub(crate) const BORN: u64 = 8;
+/// The most memory that the command held, and that of the machine, 8 bytes each. A claim of an older build ends before it.
+pub(crate) const PEAK: u64 = 16;
 
 /// Whether something still runs of a command that ended, in its group or elsewhere.
 pub(crate) fn left(folder: &Path) -> io::Result<bool> {
@@ -57,6 +59,12 @@ pub(crate) async fn run(folder: &Path, supervisor: &Supervisor) -> Result<End, S
 }
 
 /// Whether a job stands there. A removal takes this file first, so what a kill left of one is none.
+pub(crate) fn peak(folder: &Path) -> Option<Peak> {
+  let (claim, mut held, mut machine) = (File::open(folder.join("claim")).ok()?, [0; 8], [0; 8]);
+  claim.read_exact_at(&mut held, PEAK).and_then(|()| claim.read_exact_at(&mut machine, PEAK + 8)).ok()?;
+  Some(Peak { held: gb(u64::from_le_bytes(held)), machine: gb(u64::from_le_bytes(machine)) })
+}
+
 fn stands(folder: &Path) -> bool { folder.join("job.json").exists() }
 
 pub(crate) fn program(folder: &Path) -> io::Result<Option<Vec<String>>> {

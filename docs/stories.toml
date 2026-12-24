@@ -331,7 +331,7 @@ lines = [
   { says = "When furb or a session does not start, or a setting is wrong, he reads why in plain words on the first screen.", run = "window:trouble", at = "crates/furb" },
   { says = "One command repairs what does not start, or opens the furb of before.", run = "breaks:rollback", at = "crates/furb" },
   { says = "At its start furb repairs by itself what it can without a loss, then opens, and says in one line what it did.", run = "breaks:downed + breaks:spare", at = "crates/furb-session" },
-  { says = "After the machine went down for a load an agent reads what of its own work had made it, and starts no such load again.", at = "kits/team" },
+  { says = "After the machine went down for a load an agent reads what of its own work had made it, and starts no such load again.", run = "breaks:downed", at = "crates/furb-session" },
 ]
 
 [[story]]

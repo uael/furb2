@@ -37,7 +37,8 @@
 //! # When a command takes the memory of the machine
 //!
 //! Once a second the supervisor adds up what the command holds with all that it started, also what left its process group. Past
-//! [`Spec::memory`] all of that is killed at once, since a machine that is out of memory has no time for a kind end.
+//! [`Spec::memory`] all of that is killed at once, since a machine that is out of memory has no time for a kind end. What it held at most
+//! goes to the disk as it grows, so [`peak`] tells it also after the machine went down.
 //!
 //! # When a supervisor is killed
 //!
@@ -185,6 +186,18 @@ pub fn output(path: &Path) -> Output { output::output(path) }
 ///
 /// A character that is only half written waits for the next call.
 pub fn more(path: &Path, from: u64) -> Option<(String, u64)> { output::more(path, from) }
+
+/// The most memory that a command held with all that it started, as its supervisor saw it, in GB.
+#[derive(Clone, Copy, Debug)]
+pub struct Peak {
+  /// What it held. It can have held a tenth more.
+  pub held: f64,
+  /// The memory of the whole machine, by which a reader judges whether `held` was much.
+  pub machine: f64,
+}
+
+/// What the command of a job held at most, or nothing when nobody saw it hold more than 0.27 GB.
+pub fn peak(folder: &Path) -> Option<Peak> { folder::peak(folder) }
 
 /// Takes the end of each child that this process had before `exec` put another program into its place, now or once it comes.
 ///

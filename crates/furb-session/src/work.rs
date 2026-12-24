@@ -234,7 +234,7 @@ async fn worked(folder: PathBuf, work: Work) -> Outcome<Got> {
       How::Ended | How::Failed => Ok(ended(json!([code, out]))),
       How::Full => Err(format!("it was ended, since it wrote more than 1 GB or left the disk with no room. Let it write less, or to a file. It began with:\n{out}")),
       How::Memory => Err(format!("it was ended for the memory that it held, as its last line says. Let it do less at once, or in parts. A person can raise the setting `memory`. It wrote:\n{out}")),
-      How::Lost if let Some(ago) = crash::cut(&folder) => Err(format!("the machine went down while it ran, so it was cut and runs no more. It began {} ago. Look what of it was done before you run it again. One that holds much memory can be what brought the machine down: run such a one in smaller parts. It wrote:\n{out}", crash::span(ago))),
+      How::Lost if let Some(ago) = crash::cut(&folder) => Err(format!("the machine went down while it ran, so it was cut and runs no more. It began {} ago. Look what of it was done before you run it again. {} It wrote:\n{out}", crash::span(ago), crash::held(&folder))),
       How::Lost => Err(format!("the process that kept it was killed from outside, so nobody has its exit code. It may have been cut, or never have begun. It runs no more. It wrote:\n{out}")),
       How::Late => Err(format!("it ran longer than its limit and was ended. It wrote:\n{out}")),
       How::Stopped => Err(format!("it was stopped. It wrote:\n{out}")),

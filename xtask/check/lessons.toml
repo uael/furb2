@@ -14,6 +14,7 @@ held = [
   { law = "A file is replaced whole or not at all.", at = "crates/furb-machine", line = "fs::rename(&new, &path).or_else(" },
   { law = "A text of someone else that a write met is never removed: it goes back to its place, or gets a name that is told. The tests of the crate play each moment of a kill, a text that nobody may read and a file with the name of a neighbor.", at = "crates/furb-machine", line = "aside(&self.new, &self.path).map(Put::Aside)" },
   { law = "A write replaces only what its Text was made from.", case = "xtask/check/breaks.py older", at = "crates/furb-machine", line = 'Basis::Seen(Some(old))) if old != now', instead = 'Basis::Seen(Some(old))) if old != now && false' },
+  { law = "After the machine went down an agent reads how much memory its command had held, so it knows whether that was the cause.", case = "xtask/check/breaks.py downed", at = "crates/furb-machine/src/job/supervisor.rs", line = "if weight.sum <= self.most {", instead = "if weight.sum > 0 {" },
   { law = "Two writes of one file never both hold, and the loser is told.", case = "xtask/check/breaks.py writes" },
   { law = "A write that waited does not cover one that came meanwhile.", case = "xtask/check/breaks.py between" },
   { law = "No compaction drops an open ask or what a person said.", case = "xtask/check/orders.py what a person said is forgotten" },
