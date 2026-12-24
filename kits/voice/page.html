@@ -39,7 +39,7 @@
   #state { font-size: 20px; font-weight: 600; }
   #life { color: var(--dim); font-size: 15px; overflow-wrap: anywhere; text-wrap: balance; }
   button { border: 0; padding: 0; font: inherit; color: var(--ink); cursor: pointer; touch-action: manipulation; }
-  button:focus-visible, select:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
   svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .round { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 50%; background: var(--card); box-shadow: inset 0 0 0 1px var(--edge); }
   .round:active { transform: scale(0.94); }
@@ -78,6 +78,12 @@
   dialog label, dialog li { display: flex; align-items: center; justify-content: space-between; min-height: 48px; gap: 12px; }
   dialog ul { margin: 0; padding: 0; list-style: none; }
   dialog li button { min-width: 64px; min-height: 44px; border-radius: 22px; background: var(--page); font-size: 15px; }
+  #only { appearance: none; width: 52px; height: 32px; margin: 0; padding: 3px; border-radius: 16px; background: var(--dim); transition: background 0.2s; }
+  #only::before { content: ""; display: block; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: translate 0.2s; }
+  #only:checked { background: var(--live); }
+  #only:checked::before { translate: 20px; }
+  .beside { color: var(--dim); font-size: 15px; }
+  .beside button { min-height: 44px; display: block; background: none; color: var(--live); font-weight: 600; }
   select { min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; font: inherit; background: var(--page); color: var(--ink); }
   .wide { width: 100%; min-height: 52px; margin-top: 20px; border-radius: 26px; background: var(--page); font-weight: 600; }
 </style>
@@ -107,6 +113,7 @@
 </footer>
 <dialog id="sheet" tabindex="-1">
   <label>Voice <select id="voice">{{voices}}</select></label>
+  <label>Hear only me <input id="only" type="checkbox" role="switch" {{only}}></label>
   <h2>What the sounds mean</h2>
   <ul id="sounds"></ul>
   <button class="wide" onclick="this.closest('dialog').close()">Done</button>
@@ -727,6 +734,7 @@ function hear(now, event) {
     // He stopped. The voice still waits, until his words are written down.
     case "writes": now.thinking = true; break;
     case "words": drafts(now, text); break;
+    case "beside": beside(text); break;
     case "goes": now.hearing = now.thinking = false; flow(now); moves(now); now.words ? drafts(now) : undraft(now); break;
     case "cut": cut(now); now.hearing = false; now.thinking = true; flow(now); unheard(event); break;
     case "sent": now.asked = true; now.stuck = now.thinking = false; undraft(now); add("you", text); cue(now, "taken"); break;
@@ -736,6 +744,14 @@ function hear(now, event) {
     // His words can still wait to be written down.
     case "error": now.thinking = Boolean(now.hearing); add("error", text); break;
   }
+}
+
+// By the voice and the level somebody beside him said it, so it goes nowhere until he says that it was he.
+function beside(text) {
+  const one = add("beside", `Beside you: ${text}`), mine = document.createElement("button");
+  mine.textContent = "That was me";
+  mine.onclick = () => { one.remove(); tell({ mine: text }); };
+  one.append(mine);
 }
 
 // What he spoke over stands on the screen, and is dim from where he heard no more.
@@ -759,7 +775,7 @@ $("main").onclick = () => {
 };
 $("end").onclick = () => stop();
 $("set").onclick = () => { $("sheet").showModal(); $("sheet").focus(); };  // else the list of voices lights up
-$("sheet").onclick = ({ target }) => target === $("sheet") && $("sheet").close();
+$("sheet").onclick = ({ target }) => { if (target === $("sheet")) $("sheet").close(); };  // a handler that gives false keeps the switch from its change
 const typed = () => new Audio(`/typing.m4a#t=${RUNS[0]}`).play().catch(no => console.warn("no sound of work:", no));
 for (const [name, [, means]] of Object.entries(CUES).toSpliced(2, 0, ["typing", [0, "furb is working"]])) {
   const row = document.createElement("li"), play = document.createElement("button");
@@ -781,6 +797,7 @@ $("mute").onclick = () => {
   paint();
 };
 if ([...$("voice").options].some(one => one.value === localStorage.voice)) $("voice").value = localStorage.voice;
+$("only").onchange = () => tell({ all: !$("only").checked });
 $("voice").onchange = () => {
   localStorage.voice = $("voice").value;
   // With no call the next one takes it from the address.

@@ -11,6 +11,7 @@ the person, and stand-ins write down what he says, read aloud, answer in the pla
                                          the same talk with a rule that says otherwise, which must fail
   uv run kits/voice/try.py page [folder] the page itself in real browsers that hear speech, with a model on this Mac that writes the words down:
                                          2 GB, and pictures in the folder
+  uv run kits/voice/try.py app [folder]  the app on an iPhone of the simulator, which Xcode builds, with the same model, and pictures too
 
 It leaves unproven what only the real services and a real phone show: how well he is understood, how the voice sounds, how fast both are, how an
 iPhone gives and takes its microphone, and Tailscale itself."""
@@ -24,6 +25,10 @@ iPhone gives and takes its microphone, and Tailscale itself."""
 # when = "asked"
 # builds = true
 # args = ["page"]
+# [tool.furb.voice-app]
+# when = "asked"
+# builds = true
+# args = ["app"]
 # [tool.furb.voice-real]
 # when = "asked"
 # builds = true
@@ -48,6 +53,7 @@ BASE = TMP / f"furb-voice/{os.getpid()}"
 SECOND = array.array("h", [int(3000 * math.sin(i / 9)) for i in range(24000)]).tobytes()
 STORY = " ".join(f"In month {n} the team added part {n} and tested it." for n in range(1, 12))
 FRAME = 1600
+APP = "dev.furb.voice"
 KEPT = {"Je n'ai plus": 22050, "Ton Mac": 22100, "C'est bon, la": 22000}  # what the page keeps has a rate each, so its sound tells which one it is
 SCRIPT = '''#!/usr/bin/env python3
 """The reply after n replies of an agent is part n of its file, and what follows the last part says nothing."""
@@ -132,14 +138,14 @@ async def until(what, holds, most=60):
   return got
 
 
-def speech(text):
+def speech(text, who="Samantha", level=1):
   """Somebody says a text, as samples at 16 kHz with no quiet around it."""
   path = BASE / f"{uuid.uuid4()}.wav"
-  subprocess.run(["say", "-v", "Samantha", "-o", path, "--file-format=WAVE", "--data-format=LEI16@16000", text], check=True)
+  subprocess.run(["say", "-v", who, "-o", path, "--file-format=WAVE", "--data-format=LEI16@16000", text], check=True)
   with wave.open(str(path)) as said:
     pcm = array.array("h", said.readframes(said.getnframes()))
   loud = [at for at, one in enumerate(pcm) if abs(one) > 300]
-  return pcm[loud[0]:loud[-1]].tobytes()
+  return array.array("h", [int(one * level) for one in pcm[loud[0]:loud[-1]]]).tobytes()
 
 
 class Services:
@@ -428,8 +434,9 @@ async def quick(yard, phone):
 async def pauses(yard, phone):
   """What he says with a pause in the middle of a phrase is one message, and gets one answer. His voice alone would end it: the voices of `say`
   sound finished at each pause."""
-  one, two = speech("Count the files of the project."), speech("Then run all the tests.")
-  await phone.speak(one + bytes(83200) + two)  # 2.6 s
+  await phone.speak(speech("Count the files of the project."), 1)
+  await until("the first words", lambda: phone.told("words"))  # from here on nothing but the phrase that is open holds the message
+  await phone.speak(bytes(32000) + speech("Then run all the tests."))
   await until("the voice", lambda: phone.told("rests"))
   assert [one[3] for one in yard.log("message")] == ["Count the files and then run the tests."], yard.log("message")
   assert phone.texts("furb") == ["Both are done."], phone.texts("furb")
@@ -537,6 +544,23 @@ async def nods(yard, phone):
   await until("the voice goes on", lambda: phone.told("goes") or len(phone.told("cut")) > 1)
   await asyncio.sleep(3)
   assert len(phone.told("cut")) == 1 and len(yard.log("message")) == 1, yard.log("message")
+
+
+async def beside(yard, phone):
+  """What a child or a television says beside him, in another voice and weaker than his, is no word of his: it stands on the page alone, and a tap
+  there says that it was he. His own weak words count."""
+  await until("the model of voices", lambda: yard.told("mine"))
+  quiet = bytes(32000)
+  await phone.speak(quiet.join(speech(one) for one in ("Please count all the files of the project and", "then run all of the tests that we have and", "tell me at the end how long it took.")))
+  await until("the first answer", lambda: phone.told("rests"))
+  await phone.speak(speech("And how are you today my friend?", level=0.3))
+  await until("the answer to weak words", lambda: len(phone.told("rests")) == 2)
+  await phone.speak(speech("I got you a very nice little present.", "Fred", 0.3))
+  await until("what somebody beside him said", lambda: phone.told("beside"))
+  assert phone.texts("beside") == ["I got you."], phone.texts("beside")
+  await phone.tap(mine="I got you.")
+  await until("the answer after the tap", lambda: len(phone.told("rests")) == 3)
+  assert [one[3] for one in yard.log("message")] == ["Count the files and run the tests and tell me.", "How are you?", "I got you."], yard.log("message")
 
 
 async def behind(yard, phone):
@@ -800,6 +824,7 @@ FILES = ['say("There are forty two files.")']
 GIVE = 'got = await bash(re.search(r"curl [^\\"]+", [text for name, text in history if "about question" in name][-1])[0], "true")\n'
 CASES = {  # each with what is written down, and the programs of the agent that speaks and of the main one
   answers: (["Count the files."], FILES), quick: (["Count the files."], FILES), long: (["In the first months", "and in the last ones."], FILES), nods: (["Tell me the story.", "Oui, d'accord."], [f"say({STORY!r})"]),
+  beside: (["Count the files and", "run the tests and", "tell me.", "How are you?", "I got you."], ['say("It is done.")', 'say("Very well.")', 'say("Thank you.")']),
   behind: (["Count the files.", "How are you?"], ['say("I count them.")\nask(str, "count the files", "main")', {"How are you?": ["answer", 'say("Very well.")'], "": ["result", 'say("There are forty two.")']}], ['answer("42")']),
   pauses: (["Count the files and", "then run the tests."], ['say("Both are done.")']),
   works: (["Count the files.", "How are you?"], ['say("I count them.")\nask(str, "count the files", "main")', 'say("Very well.")', 'say("There are forty two.")'], ['await bash("until [ -e go ]; do sleep 0.2; done")\nanswer("42")']),
@@ -822,15 +847,18 @@ CASES = {  # each with what is written down, and the programs of the agent that 
 SOON = ("voice.py", "STILL = 15", "STILL = 1")
 SET = {still: [("voice.py", "BEAT, GONE = 3, 12", "BEAT, GONE = 0.2, 1")],
   taps: [("voice.py", "SURE, SHORT, LONG = 1.4, 2.2, 3.5", "SURE, SHORT, LONG = 60, 60, 60")],
+  pauses: [("voice.py", "LONG = 1.4, 2.2, 3.5", "LONG = 1.4, 2.2, 12")],
   quick: [("voice.py", "SHORT, LONG = 1.4, 2.2, 3.5", "SHORT, LONG = 1.4, 60, 60")],  # what a case changes in the kit
   news: [("room.py", "NEWS = 600", "NEWS = 3")],
   late: [("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 4, 3"), SOON], known: [("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 3, 3"), SOON]}
 NEVER = ("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 9999, 3")  # on a slow machine no other case hears that something is late
 PLANTS = [
   (newer, "voice.py", "          await self.frees()\n", ""),
+  (beside, "who.py", "return round(near, 2) if count else None, far and faint, mine", "return round(near, 2) if count else None, False, mine"),
+  (beside, "who.py", "return round(near, 2) if count else None, far and faint, mine", "return round(near, 2) if count else None, count >= KNOWN and faint, mine"),
   (answers, "voice.py", 'self.store["told"] = min(self.owed) - 1 if self.owed else self.room.rows.get(self.room.agent, 0)', 'self.store["told"] = 1'),
   (quick, "voice.py", "FINISHED, UNFINISHED = 0.97, 0.5", "FINISHED, UNFINISHED = 2, 0.5"),
-  (pauses, "voice.py", "SHORT, LONG = 1.4, 2.2, 3.5", "SHORT, LONG = 0.9, 0.9, 0.9"),
+  (pauses, "voice.py", "return LONG - QUIET", "return SURE - QUIET"),
   (long, "ears.py", " + int(level[LONGEST * 2 // 3:].argmin()) + 3", " + int(level[LONGEST * 2 // 3:].argmax()) + 3"),
   (nods, "voice.py", "NODS.issuperset(said)", "False"),
   (behind, "voice.py", "if n in self.aside and self.room.answering():", "if False:"),
@@ -933,7 +961,10 @@ class Network:
   async def join(self, reader, writer):
     if not self.up:
       return writer.transport.abort()
-    there = await asyncio.open_connection("127.0.0.1", self.to)
+    try:
+      there = await asyncio.open_connection("127.0.0.1", self.to)
+    except OSError:  # the server ended before its phone
+      return writer.transport.abort()
     self.open |= {writer, there[1]}
 
     async def carry(source, target):
@@ -1005,11 +1036,14 @@ async def seen(yard, browser, talk, folder, webkit):
     network.turn(True)
     await state("Listening")
     await page.emulate_media(color_scheme="dark")
+    await page.evaluate("hear(call, { is_: 'beside', text: 'Can I have some more juice, please?' })")
     await asyncio.sleep(1)
     await shot("dark")
     await page.click("#set")
     await asyncio.sleep(1)
     await shot("sheet")
+    await page.click("#only")
+    await until("that each voice counts", lambda: yard.told("all"))
     await page.click("#sheet .wide")
     said = [one[3].lower() for one in yard.log("message")]
     assert len(said) == 2 and "count all the files of the project" in said[0] and "run all the tests again" in said[1], said
@@ -1024,7 +1058,7 @@ async def pages(folder):
   from playwright.async_api import async_playwright
   folder.mkdir(parents=True, exist_ok=True)
   hears = free()
-  model = await asyncio.create_subprocess_exec("uv", "run", "-q", "--script", HERE / "fake_hearing.py", str(hears), stdout=subprocess.PIPE, start_new_session=True)
+  model = await asyncio.create_subprocess_exec("uv", "run", "-q", "--script", HERE / "fake_hearing.py", str(hears), stdin=subprocess.PIPE, stdout=subprocess.PIPE, start_new_session=True)
   try:
     assert await model.stdout.readline() == b"ready\n", "the model that writes speech down does not start"
     quiet = lambda seconds: bytes(int(seconds * 16000) * 2)
@@ -1044,6 +1078,92 @@ async def pages(folder):
   finally:
     os.killpg(model.pid, signal.SIGTERM)
     await model.wait()
+  print(f"pictures: {folder}")
+
+
+async def phoned(folder):
+  """The app itself on an iPhone of the simulator, with a talk in the place of its microphone. The network goes in the middle of it, and then the app ends with words that nobody had."""
+  folder.mkdir(parents=True, exist_ok=True)
+
+  async def run(*words):
+    one = await asyncio.create_subprocess_exec(*map(str, words), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    said = (await one.communicate())[0].decode()
+    assert not one.returncode, f"{' '.join(map(str, words))[:200]}: {said[-2000:]}"
+    return said.strip()
+
+  sim, built, hears = functools.partial(run, "xcrun", "simctl"), TMP / "furb-voice-app", free()
+  await run("xcodebuild", "-quiet", "-project", HERE / "app/Voice.xcodeproj", "-scheme", "Voice", "-destination", "generic/platform=iOS Simulator", "-derivedDataPath", built, "build")
+  phone = (await sim("create", f"furb voice {os.getpid()}", "iPhone 18 Pro")).splitlines()[-1]
+  # A simulator holds 11 GB. This one ends it once this program is gone, also by a kill.
+  ends = subprocess.Popen(["sh", "-c", 'cat; xcrun simctl shutdown "$0"; xcrun simctl delete "$0"', phone], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+  model = await asyncio.create_subprocess_exec("uv", "run", "-q", "--script", HERE / "fake_hearing.py", str(hears), stdin=subprocess.PIPE, stdout=subprocess.PIPE, start_new_session=True)
+  try:
+    await sim("bootstatus", phone, "-b")
+    await sim("install", phone, built / "Build/Products/Debug-iphonesimulator/Voice.app")
+    await sim("privacy", phone, "grant", "microphone", APP)
+    await sim("ui", phone, "appearance", "light")
+    assert await model.stdout.readline() == b"ready\n", "the model that writes speech down does not start"
+    quiet = lambda seconds: bytes(int(seconds * 16000) * 2)
+    first, second, third = map(speech, ("Please count all the files of the project.", "And now run all the tests again.", "Then close the old branch."))
+    for name, talk in ("talk", quiet(4) + first + quiet(45) + second + quiet(45) + third + quiet(60)), ("quiet", quiet(60)):
+      with wave.open(str(BASE / f"{name}.wav"), "wb") as file:
+        file.setparams((1, 2, 16000, 0, "NONE", None))
+        file.writeframes(talk)
+    words = ['say("I count them.")\nask(str, "count the files", "main")', 'say("There are forty two files in it.")', 'say("The tests pass.")', 'say("The branch is closed.")']
+    async with Yard("App", [], words, ['await bash("sleep 9")\nanswer("42")'], model=f"http://127.0.0.1:{hears}/") as yard:
+      network = Network(yard.port)
+      await network.start()
+      shot = lambda name: sim("io", phone, "screenshot", folder / f"app-{name}.png")
+      opens = lambda talk: sim("launch", "--terminate-running-process", phone, APP, "-address", f"http://127.0.0.1:{network.port}/", *["-sound", BASE / f"{talk}.wav", "-talks", "YES"] * bool(talk))
+      kept = pathlib.Path(await sim("get_app_container", phone, APP, "data")) / "Library/Application Support/line"
+
+      async def keeps():
+        """What he says with no connection stands on the phone. The clock of the simulator is no witness: under load the talk came four seconds late."""
+        size = lambda: kept.stat().st_size if kept.exists() else 0
+        await until("his words on the phone", size, 90)
+        while (before := size()) != (await asyncio.sleep(3), size())[1]:
+          pass
+
+      said, told = lambda: [one[3].lower() for one in yard.log("message")], lambda: [one[2] for one in yard.log("say", True)]
+      await opens("")
+      await asyncio.sleep(3)
+      await shot("start")
+      await opens("talk")
+      await asyncio.sleep(8)
+      await shot("hearing")
+      await until("his first words", said)
+      await asyncio.sleep(5)
+      await shot("works")
+      await until("the answer", lambda: len(told()) > 1)
+      await asyncio.sleep(2)
+      await shot("answered")
+      network.turn(False)
+      await keeps()
+      assert len(said()) == 1, said()
+      await shot("lost")
+      network.turn(True)
+      await until("what he said with no network", lambda: len(said()) == 2)
+      await until("its answer", lambda: len(told()) > 2)
+      await sim("ui", phone, "appearance", "dark")
+      await asyncio.sleep(3)
+      await shot("dark")
+      network.turn(False)
+      await keeps()
+      await sim("terminate", phone, APP)
+      network.turn(True)
+      await opens("quiet")
+      await until("what he said before the app ended", lambda: len(said()) == 3)
+      await asyncio.sleep(6)
+      await shot("again")
+      heard = said()
+      assert len(heard) == 3 and all(one in text for one, text in zip(("count all the files", "run all the tests", "close the old branch"), heard)), heard
+      network.server.close()
+    print("the app: holds")
+  finally:
+    os.killpg(model.pid, signal.SIGTERM)
+    await model.wait()
+    ends.stdin.close()
+    await asyncio.to_thread(ends.wait)
   print(f"pictures: {folder}")
 
 
@@ -1237,8 +1357,8 @@ if __name__ == "__main__":
   # planted fault had kept away. So all of a run stands on the texts of its first moment.
   for part in "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets", "kits":
     shutil.copytree(ROOT / part, BASE / "texts" / part, ignore=shutil.ignore_patterns("__pycache__"))
-  if "page" in sys.argv:
-    bad = asyncio.run(pages(pathlib.Path(sys.argv[2] if sys.argv[2:] else TMP / "furb-voice-pictures")))
+  if shows := {"page": pages, "app": phoned}.get(sys.argv[1] if sys.argv[1:] else ""):
+    bad = asyncio.run(shows(pathlib.Path(sys.argv[2] if sys.argv[2:] else TMP / "furb-voice-pictures")))
   else:
     bad = asyncio.run(real() if "real" in sys.argv else view() if "view" in sys.argv else main(sys.argv[1:]))
   if not bad:

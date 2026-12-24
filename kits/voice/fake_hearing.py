@@ -7,7 +7,7 @@ writes the words, so a part of the sound that is lost shows in them.
   uv run -q --script fake_hearing.py PORT
 
 try.py page starts it. It refuses what the real service refuses. The model takes 2 GB."""
-import asyncio, base64, io, sys, wave
+import asyncio, base64, io, os, sys, threading, wave
 from concurrent.futures import ThreadPoolExecutor
 
 import mlx.core as mx
@@ -39,6 +39,16 @@ async def hears(request):
   return web.json_response({"text": await asyncio.get_running_loop().run_in_executor(one, words, samples)})
 
 
+
+
+def leaves():
+  """Its try is gone, also by a kill: such a model stood here for hours."""
+  while os.read(0, 4096):
+    pass
+  os._exit(0)
+
+
+threading.Thread(target=leaves, daemon=True).start()
 one.submit(ready).result()
 app = web.Application(client_max_size=1 << 26)
 app.router.add_post("/", hears)

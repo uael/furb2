@@ -26,6 +26,7 @@ import sound, terms
 from ears import QUIET, Ears
 from room import Room
 from turn import Turn
+from who import NOBODY, Who
 
 MARIE, INWORLD = "mistralai/voxtral-mini-tts-3-1", "inworld/inworld-tts-2-flash"
 # The page shows these, by name. The first one is the voice until he takes another.
@@ -403,6 +404,7 @@ class Talk:
     self.aloud, self.until, self.due = set(), 0, 0  # the words that sound now and until when, and when the next sound of work may come
     self.first, self.aside = 0, set()  # when what sounds now began, and what came of something else than his last words
     self.sounds, self.sung, self.broke = None, 0, 0  # the entry that sounds now, its seconds that left, and when he last began to speak
+    self.who = None  # the model of who.py, once it is there
     self.after, self.hurry = 0, False  # the quiet before what he says now, and whether he told by a tap that he is done
 
   @property
@@ -422,12 +424,15 @@ class Talk:
     return self.ears.speaks or any(one.text is None for one in self.pieces)
 
   async def tunes(self):
-    """The model that hears the end of a turn comes from the network once. Until it is there, the quiet and his words alone tell it."""
-    while not self.ears.turn:
+    """The models that hear the end of a turn, and whose voice it is, come from the network once. Until they are there, the quiet and his words
+    alone tell the end, and each voice is his."""
+    while not self.ears.turn or not self.who:
       try:
-        self.ears.turn = await asyncio.to_thread(Turn)
-      except Exception as why:  # whatever keeps it away must not stop the talk
-        print(f"the end of his turn is told by the quiet alone: {type(why).__name__} {why}", file=sys.stderr, flush=True)
+        self.ears.turn = self.ears.turn or await asyncio.to_thread(Turn)
+        self.who = await asyncio.to_thread(Who)
+        self.store["mine"] = self.store["mine"] or NOBODY
+      except Exception as why:  # whatever keeps them away must not stop the talk
+        print(f"a model that hears his voice is not there: {type(why).__name__} {why}", file=sys.stderr, flush=True)
         await asyncio.sleep(60)
 
   async def hear(self):
@@ -474,15 +479,25 @@ class Talk:
       return LONG - QUIET
     return (SHORT if turn is None or turn <= FINISHED else SURE) - QUIET
 
+  async def whose(self, piece):
+    """Whether somebody beside him said it, as a child or a television."""
+    if not self.who:
+      return False
+    piece.about["who"], other, self.store["mine"] = await asyncio.to_thread(self.who.beside, piece.pcm, piece.about["peak"], self.store["mine"])
+    return other and not self.store["all"]
+
   async def write(self):
     """Write down each piece in its turn."""
     while True:
       piece, began = await self.waits.get(), time.monotonic()
-      text = await self.speech.words(piece, [*self.talk, *[["person", one.text] for one in self.pieces if one.text]])
+      text, other = await asyncio.gather(self.speech.words(piece, [*self.talk, *[["person", one.text] for one in self.pieces if one.text]]), self.whose(piece))
       with open(self.kept / "heard.jsonl", "a") as file:  # read it first when he was heard wrong
         file.write(json.dumps({"at": time.time(), "said": text, **piece.about, "took": round(time.monotonic() - began, 2), "aloud": bool(piece.echo)}, ensure_ascii=False) + "\n")
-      if self.noise(text, piece):
+      noise = self.noise(text, piece)
+      if noise or other:
         self.pieces.remove(piece)
+        if not noise:
+          self.phone.tell(is_="beside", text=text)
         if not self.hears_him:
           self.phone.tell(is_="goes")
           self.until += (time.monotonic() - self.broke) * (self.until > self.broke)
@@ -565,7 +580,8 @@ class Talk:
       self.until = (self.broke if self.hears_him else time.monotonic()) + left + coming
 
   def taps(self, event):
-    """What he did on the page: another voice, an end of the answer that sounds, or a word that he is done."""
+    """What he did on the page: another voice, an end of the answer that sounds, a word that he is done, whether each voice counts, or that he
+    himself said what was taken for somebody beside him."""
     if event.get("voice"):
       self.store["voice"] = event["voice"]
     if event.get("stop") and (self.mouth or self.queue):
@@ -573,6 +589,13 @@ class Talk:
       self.hush()
       if not self.hears_him:
         self.phone.tell(is_="goes")
+    if "all" in event:
+      self.store["all"] = event["all"]
+    if event.get("mine"):
+      self.store["mine"] = NOBODY  # his voice is learned anew
+      self.pieces.insert(0, Piece(b"", 0, {"turn": 1}, set(), False, event["mine"][:4000]))
+      self.hurry = not self.hears_him
+      self.wake.set()
     if event.get("done"):
       self.hurry = bool(self.pieces or self.ears.speaks)
       self.wake.set()
@@ -771,7 +794,7 @@ class Site:
 
   async def page(self, _):
     names = "".join(f"<option>{one}</option>" for one in VOICES)
-    text = (HERE / "page.html").read_text().replace("{{version}}", self.version()).replace("{{voices}}", names)
+    text = (HERE / "page.html").read_text().replace("{{version}}", self.version()).replace("{{voices}}", names).replace("{{only}}", "" if self.talk.store["all"] else "checked")
     return web.Response(text=text, content_type="text/html", headers={"Cache-Control": "no-store"})
 
   async def phrases(self, request):
@@ -784,11 +807,35 @@ class Site:
     return web.Response(text=await self.talk.room.answers(about["agent"], about["name"], await request.text()))
 
   async def live(self, request):
+    """The line to a phone. Two clients speak it: page.html and the app.
+
+    ?client names the phone for good and page this window of it. With call=1 it takes the call, and brings voice and the epoch and got of its last line. With no call
+    it only hands in what waited on it.
+
+    A packet, both ways, is a number (uint32, little endian), a kind (one byte) and its bytes. Kind 0 is sound, IMA ADPCM as sound.py packs it: 16 kHz from the
+    phone, and the rate of the last `item` to it. Kind 1 is an event in JSON. Kind 2, from the phone alone, is sound with more of the same speech behind it.
+    Each side keeps a packet until the other one says that it has it, sends it again on the next line, and passes over a number that it had. The numbers to the
+    phone begin anew with each `epoch`, which is this server. Those of the phone never do.
+
+    To the phone in text, true for this moment alone, by "is_":
+      ready  epoch, version of the page, got (the last packet that is here), voices, all (each voice counts, and not his alone)
+      life   down, works, owes (it works on what he asked), waits (messages that are not in the log yet), why
+      works  owes: an agent works right now, so its sound may play. late: an answer takes long. stuck: furb gives no sign. beat. renews: a new server follows
+      and {"ack": n} with no "is_"
+    To the phone as an event:
+      hears  he speaks, so the voice pauses. goes: that was no word for it, so nothing holds the voice. writes: a piece is being written down
+      words  text of a piece. sent, waits: text of his whole message, in the log or kept until furb is there. beside: text of somebody else
+      furb   n, text of an answer, then item with the rate of the sound that follows, then rests at its end
+      cut    n, left: he spoke over that answer, and did not hear so many letters at its end
+      error  text
+    From the phone in text: {"ack": n, "left": s}, the last packet that it has, and the seconds of the voice that still wait to sound there.
+    From the phone as an event: voice (a name), stop (the answer ends), done (his turn is over), mine (the text of a `beside` that was he), all.
+    The code 4000 closes a line whose call another window took."""
     socket = web.WebSocketResponse(max_msg_size=1 << 20)
     await socket.prepare(request)
     talk, given, client = self.talk, request.query, request.query["client"]
     phone, got = talk.phone, talk.store["got " + client] or 0
-    await socket.send_json({"is_": "ready", "epoch": phone.epoch, "version": self.version(), "got": got})
+    await socket.send_json({"is_": "ready", "epoch": phone.epoch, "version": self.version(), "got": got, "voices": [*VOICES], "all": bool(talk.store["all"])})
     # With no call the page only sends what waited on the phone, and the answer stands in the log for the next call.
     if "call" in given:
       if given["epoch"] != phone.epoch:
