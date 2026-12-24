@@ -399,12 +399,13 @@ def pasted(w):
 def chips(w):
   """A long paste, a picture and a file each stand as one thing at their place in the draft, one delete takes one, and what is sent holds them whole."""
   (w.room / "some_file.txt").write_text("")
+  for name in "a shot.png", "b.JPEG": (w.base / name).write_bytes(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==") + name.encode())  # two images, since one digest has one name
   w.until("to main +script"); w.type("see \x1b[200~" + "\n".join(f"line {n}" for n in range(12)) + "\x1b[201~"); w.until("see ≡.12.lines")
-  w.type("\x1b[200~/tmp/a\\ shot.png\x1b[201~"); w.until("▣.image-1.png"); assert "line 7" not in w.text() and "shot.png" not in w.text(), w.text()
-  w.type("\x1b[200~/tmp/b.JPEG\x1b[201~"); w.until("▣.image-2.jpg"); w.type("\x7f\x7f"); w.rest(0.4); assert "image-2" not in w.text(), w.text()
-  w.type("and @some_f"); w.until("some_file.txt"); w.type("\toh"); w.until("some_file.txt oh"); w.rest(0.8); w.kill(); w.open(); w.until("some_file.txt oh"); w.type("\r"); w.until("heard")
+  w.type(f"\x1b[200~{w.base}/a\\ shot.png\x1b[201~"); w.until("▣.image-1.png"); assert "line 7" not in w.text() and "shot.png" not in w.text(), w.text()
+  w.type(f"\x1b[200~{w.base}/b.JPEG\x1b[201~"); w.until("▣.image-2.jpg"); w.type("\x7f\x7f"); w.rest(0.4); assert "image-2" not in w.text(), w.text()
+  w.type("and @some_f"); w.until("some_file.txt"); w.type("\toh"); w.until("some_file.txt oh"); w.rest(3); w.kill(); w.open(); w.until("some_file.txt oh"); w.type("\r"); w.until("heard")
   [said] = [one for one in w.said() if "see" in one]
-  assert said == 'see <pasted lines="12">\n' + "\n".join(f"line {n}" for n in range(12)) + "\n</pasted> ![image-1.png](/tmp/a shot.png) and @some_file.txt oh", said
+  assert re.fullmatch('see <pasted lines="12">\n' + "\n".join(f"line {n}" for n in range(12)) + r"\n</pasted> !\[[^\]]*/a shot\.png\]\([^)]*/furb/images/[0-9a-f]{64}\.png\) and @some_file\.txt oh", said), said
   w.press(*w.find("12.lines")); w.until("┃ +line 7 *$|┃ +line 7\\b")
   w.type("\x1b[A"); w.until("(?s)≡.12.lines.*≡.12.lines")  # what comes back has its chips again
 

@@ -8,6 +8,7 @@
 | The name there | The path of the file, when the same file stands on the machine of the session too, else its name: the agent can then move or crop it. The window shows the last part of it | 84. `image-1.png` alone (50): "put this into docs" then fails |
 | How it stands in his draft | As the chip of `window/chips.py`, to which this kit gives the kept file in place of the dropped one, and small above the input where the terminal can draw | 86. A chip of this kit (40): two forms for one thing |
 | A picture that no paste brought, as in a message that came back | It is left alone: its path is one of the machine of the session | 90 |
+| A path that stands on no disk here | `look.py` seeks it where the session runs, and keeps the image. When it is nowhere, the chip becomes the path again and a line says so at once | 90. The chip stays (30): he sent a picture that nobody had, and heard it only by a press |
 | A jpeg | A PNG stands beside it as `<digest>.jpeg.png`, since a terminal draws nothing else. The model gets the jpeg | 85 |
 | How it goes to the session | `do("send", {"look": name, ..})` and not `look()`, whose key holds all of `said` | 90 |
 | On for each agent | Yes, since a person pastes with no word before. What a model reads at its start is one line | 84. Off (30): the window then takes no image |

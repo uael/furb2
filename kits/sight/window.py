@@ -51,7 +51,7 @@ def begin(n):
     if runs.get(n) is not its: return
     if line is None: return None if its.line else fails(n, its.program.why or "the program that takes it ended")
     if "text" in line: return fails(n, "", line["text"])
-    if line.get("missing") and own.those[n]["given"]: own.those = {k: v for k, v in own.those.items() if k != n}; return runs.pop(n)  # it can stand where the session runs, so its path stays
+    if line.get("missing") and own.those[n]["given"]: line = {"given": own.those[n]["given"]}  # it can stand where the session runs, so look.py seeks it there
     if "why" in line: return fails(n, line["why"])
     its.line = line
     goes(n)
@@ -64,7 +64,7 @@ def goes(n):
   if not its.line or not me.linked or me.now - its.at < 12: return
   its.at, key_ = me.now, f"image {n}"
   seen[key_] = {"at": me.now, "got": None}
-  do("send", {"look": key_, "kit": "sight", "said": {k: its.line[k] for k in ("name", "data", "shown", "from", "whole")}})
+  do("send", {"look": key_, "kit": "sight", "said": {k: its.line[k] for k in ("name", "data", "shown", "from", "whole", "given") if k in its.line}})
 
 @on("line")
 def came(said):
@@ -74,7 +74,8 @@ def came(said):
   if not got.get("path"): return fails(n, got.get("why") or "the session did not keep it")
   line, label, here = runs.pop(n).line, own.those[n]["label"], n in coming()
   shot = shots[got["path"]] = types.SimpleNamespace(asked=me.now, sha="", bytes="", size=None, why="")
-  arrives(shot, data=line["shown"] or line["data"], sha=line["name"].split(".")[0])  # it is here already, so nothing is asked for
+  if "data" in line: arrives(shot, data=line["shown"] or line["data"], sha=line["name"].split(".")[0])  # it is here already, so nothing is asked for
+  else: shot.asked = 0.0
   own.names = {**dict([*own.names.items()][-60:]), got["path"]: re.sub(r"[\[\]\n]", "", got["from"])}
   own.those = {k: v for k, v in own.those.items() if k != n}
   if here: chips.held = {**chips.held, label: ["picture", got["path"]]}

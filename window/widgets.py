@@ -307,7 +307,13 @@ folds = state("folds")
 @widget("hides")
 def hides(a):
   """Whether a call is housekeeping, such as a file that a kit keeps for itself, so that nobody needs to see it. How an agent stands shows beside its name."""
+  if a.error == "stopped" and a.end == a.at: return True  # it was refused in the step that made it, so it never began
   return a.kind == "ask" and bool(posture(a.words)) or a.kind == "talk" and "look" in a.words[1]
+def hidden_(a):
+  """What `hides` says of a call. Many kits have a say on each, so it is asked anew only when a call came or this one ended."""
+  key = len(calls), a.end, len(brought["widget", "hides"])
+  if a.known.get("hides", ("",))[0] != key: a.known["hides"] = key, show("hides", a)
+  return a.known["hides"][1]
 
 def told_state(agent, words=60):
   """How an agent stands by its own word, as pieces with one to press that ends it, or none."""
@@ -353,7 +359,7 @@ def program(i):
   if a.error and not a.value: return column("", text((plain(str(a.error)), "bad" if a.error != "stopped" else "dim"), lead=("✗ ", "bad") if a.error != "stopped" else ("■ ", "dim"), most=6, left=2))
   if a.end is None: return writes(a)
   code, made = str(a.value[0]), sorted(programs.get((a.agent, a.name), []), key=lambda b: b.row)
-  those = [b for b in made if not show("hides", b)]
+  those = [b for b in made if not hidden_(b)]
   bad = fell(a)
   if made and not those and not bad: return None
   plan = planned(a, code, those, bad)
@@ -656,6 +662,8 @@ def summed(those, bad, alone):
   left = sum(b.end is None for b in those)
   if left and len(those) > 1: made.append((f"  {left} still run" + "s" * (left == 1), "accent"))
   if bad: made.append((f"  stopped at line {bad[0]}" if bad[0] else "  failed", "bad"))
+  halted = sum(b.error == "stopped" for b in those)
+  if halted and not any(one[0].strip() == "stopped" for one in made): made.append(("  stopped" if len(those) == 1 else f"  {halted} stopped", "dim"))
   return made
 
 def label(a):
@@ -799,7 +807,7 @@ def going(asks=False):
   """The calls that run, with those that wait for an answer when asks is set."""
   return [a for a in seen_running() if asks or a.kind != "ask"]
 @once
-def seen_running(): return [a for a in running() if not show("hides", a)]  # each agent of the list asks for it, and each kit has a say on each call
+def seen_running(): return [a for a in running() if not hidden_(a)]  # each agent of the list asks for it, and each kit has a say on each call
 
 def works(): return going() or requests()  # between two replies nothing runs for a moment, and the request is still open
 
@@ -1098,6 +1106,7 @@ def foot():
   if now.seek is not None: return hints(("enter", "older", "enter"), ("↓", "newer", "down"), ("esc", "ends", "esc"), right=("looks further back " + spin() if now.looks else now.none, "warn"))
   if now.form: return hints(("enter", "changes", "enter"), ("delete", "takes it back", "delete"), ("esc", "ends", "esc")) if now.form.edit is None else hints(("enter", "keeps it", "enter"), ("esc", "leaves it", "esc"))
   if a := turned(): return hints(*[("↑ ↓", "choose", "")] * bool(picks(a)), ("enter", "answers", "enter"), ("esc", "writes a message instead", "esc"))
+  if (d := dialogs[-1] if dialogs else None) and isinstance(d, Dialog) and d.on: return hints(*[("↑ ↓", "choose", "")] * bool(d.options and len(d.found()) > 1), ("enter", "takes it" if d.options else "keeps it", "enter"), ("esc", "closes", "esc"))
   if got := found():
     at, name = word(), got[now.pick % len(got)][0]
     if at[0] == "/model" and (way := mending(name)): return hints(("enter", f"runs {way}", "enter"), *[("↑ ↓", "choose", "")] * (len(got) > 1), ("esc", "closes the list", "esc"))
@@ -1140,6 +1149,7 @@ def enter():
     name = got[now.pick % len(got)][0]
     tab()
     if at[0] != "/" or any(w["must"] for w in usage()[name][0]): return
+  elif got and at[0] == "/" and any(w["must"] for w in usage().get(at[1], ([],))[0]): return change(draft.caret, draft.caret, " ")  # it needs a word more, so its choices open
   said = whole(draft.text).strip()
   if not said: return
   if said[0] == "@" and said[1:] in agents: go(said[1:]); return fill("")  # a name alone goes to its view

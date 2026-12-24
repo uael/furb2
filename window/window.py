@@ -846,6 +846,7 @@ def pressed(name):
 def receive(kind, *x):
   me.acting = kind in ("key", "type", "paste", "click", "menu") and x[0][:5] != "wheel"
   if me.acting: me.promised, me.focused, looks.away = None, True, False
+  if me.acting and kind != "type": notices[:] = [n for n in notices if n[1] != "bad"]  # what failed is over with his next act, but for the letters that he types on
   match [kind, *x]:
     case ["open", about, old, *others]:
       me.__dict__.update(about); me.wide, me.began, me.back, left = me.width, me.now, bool(old), (old or {}).pop("held", None)

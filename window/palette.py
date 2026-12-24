@@ -143,9 +143,9 @@ def listed_deeds(below):
     on_, look_ = n == p.pick, "bold" if n == p.pick else ""
     called_ = [(c, look_ if not one.lit else "bold accent" if k in one.lit else look_) for k, c in enumerate(one.name)] if one.lit else [(one.name, look_)]
     rest_ = text((one.now, "accent" if one.now == "now" else ""), ("  " if one.now and one.about else "", ""), (one.about, "" if on_ else "dim"), grow=True, cut=True)
-    name_ = text(*called_, cut=True, **({"w": 32} if roomy else {"grow": True}))
+    name_ = text(*called_, cut=True, **({"w": 32} if roomy else {"w": min(32, me.width // 2)} if p.of else {"grow": True}))
     slash_ = [text((one.slash, "" if on_ else "faint"), w=14, cut=True)] * (not p.of)
-    return row(text(" ", w=4), name_, *slash_, *[rest_] * roomy, *[text((f"{keyed(one.key):>9}", "" if on_ else "dim"), w=9)] * (not p.of), text(" ", w=2), fill="pick" if on_ else "", on=f"choose {n}")
+    return row(text(" ", w=4), name_, *slash_, *[rest_] * (roomy or bool(p.of)), *[text((f"{keyed(one.key):>9}", "" if on_ else "dim"), w=9)] * (not p.of), text(" ", w=2), fill="pick" if on_ else "", on=f"choose {n}")
   return plate(column(*[drawn_(*one) for one in lines[p.first:p.first + high]]), "float", pad=0)
 
 @wrap("dialog")

@@ -16,13 +16,6 @@ def _(_): turns()
 @tip("plan")
 def _(_): return [("It only thinks and answers: no file changes and no command runs. A press or ctrl+t takes it back", "faint")]
 
-@wrap("hides")
-def _(below, a):
-  """A call that was refused never began, so no row says that it ran. Its stop stands in the step that made it."""
-  if below or a.error != "stopped" or a.end != a.at: return below
-  if not hasattr(a, "planned"): a.planned = any(b.agent == a.agent and b.kind == "ask" and b.at <= a.at and (b.end is None or b.end >= a.at) and (posture(b.words) or {}).get("state") == "plan" for b in calls.values())
-  return a.planned
-
 @wrap("deeds")
 def _(below):
   for one in below or []:
