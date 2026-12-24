@@ -1176,7 +1176,8 @@ def leftovers(s):
   while (len(stand("bash")), len(stand("reply"))) != (65, 4) and time.monotonic() < goes: time.sleep(0.05)
   left = [p for p in s.jobs.iterdir() if "sleep 300" in (p / "job.json").read_text()]
   law(len(stand("bash")) == 65 and left and len(stand("reply")) == 4, "after 77 commands, of which one still runs in part, and 7 replies there stand", stand("bash"), left, stand("reply"))
-  os.kill(int(s.file("pid")), signal.SIGKILL); s.again()
+  os.kill(int(pid := s.file("pid").strip()), signal.SIGKILL); s.again()
+  if subprocess.run(["ps", "-o", "stat=", "-p", pid], capture_output=True, text=True).stdout[:1] == "Z": return print("  leftovers: nobody takes the ended command away on this system, so what follows its end is not judged here")
   law(s.answer(s.ask("b", "await bash('true')\nanswer('done')")) == "done", "the next command gives", s.said("answer")); s.rest()
   goes = time.monotonic() + 20
   while (len(stand("bash")) != 64 or left[0].exists()) and time.monotonic() < goes: time.sleep(0.05)

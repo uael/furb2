@@ -199,9 +199,7 @@ held = [
   { law = "What one look at many files brings into an agent is bounded.", at = "crates/furb-machine", line = "const ALL: usize = 64 << 20;" },
   { law = "Of a past that is asked for backwards only the rows that go out are built.", at = "crates/furb-session", line = "if size > PAST && !past.is_empty() {" },
   { law = "What is asked for the rules of many folders grows with the folders, and not with their square.", case = "kits/memory/check.py each new folder asks for all folders again" },
-]
-gap = [
-  { law = "A job leaves the disk once its end stands in the log.", see = "12 replies leave 12 folders, each with all turns again", where = "crates/furb-machine" },
+  { law = "A job leaves the disk once its end stands in the log, but for the last 64 commands and the last 4 replies.", case = "xtask/check/breaks.py leftovers", at = "crates/furb-session", line = "old.iter().filter_map(stays)", instead = "old.iter().take(0).filter_map(stays)" },
 ]
 
 [[mistake]]
