@@ -894,7 +894,7 @@ lines = [
   { says = "Rex shows furb with its state.", run = "rex", at = "kits/rex" },
   { says = "The skills, commands, prompts, plugins and rules that he has in Claude Code and Codex are offered.", run = "walks:what a person has in Claude Code and Codex", at = "kits/skills" },
   { says = "The servers of tools that he set up in Codex are offered.", run = "mcp", at = "kits/mcp" },
-  { says = "At the first start his model and its effort are those that he set in Claude Code or Codex.", at = "crates/furb-config" },
+  { says = "At the first start his model and its effort are those that he set in Claude Code or Codex.", run = "breaks:firsts", at = "crates/furb-config" },
   { says = "Work that comes again at a time of day is begun by furb itself.", at = "kits", run = "flows:daily + breaks:timed" },
   { says = "In the lists of Rex a pane of furb bears the logo of furb and stands among the agents.", at = "kits/rex" },
   { says = "One command takes a session of Claude Code with all that was said in it, and the work goes on in furb.", at = "crates/furb" },
