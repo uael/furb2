@@ -172,6 +172,7 @@ name = "growth"
 cause = "Memory, disk, time or tokens grow with the whole past or with what one side sends, and nothing bounds them."
 once = "A daemon of 21 GB, 137 s to open a session, a log of gigabytes, a crash of the Mac for memory, a listing of 60,000 tokens told to a model."
 held = [
+  { law = "A fork changes as little of a log after a long past as after a short one, and hears each key of its source as a new one.", case = "xtask/check/breaks.py inherited", at = "crates/furb-log", line = "where key = ?) and key is not null", instead = "where key = ?)" },
   { law = "A command cannot fill the disk, and a full disk ends no daemon.", case = "xtask/check/breaks.py full", at = "crates/furb-machine", line = 'if wrote > MOST || wrote > KEPT && room(folder)? < ROOM {', instead = 'if (wrote > MOST || wrote > KEPT && room(folder)? < ROOM) && false {' },
   { law = "A command cannot take the memory of the machine, also with what left its process group.", case = "xtask/check/breaks.py hoards", at = "crates/furb-machine", line = 'if sum <= most {', instead = 'if sum <= most || true {' },
   { law = "A client that does not read cannot fill the memory.", case = "xtask/check/breaks.py deaf", at = "crates/furb-session", line = 'self.said.len() > UNREAD || self.looks >= LOOKS', instead = '(self.said.len() > UNREAD || self.looks >= LOOKS) && false' },
@@ -185,7 +186,7 @@ held = [
   { law = "Who holds the head of a text and asks for heads is not given it again.", case = "xtask/check/breaks.py grows", at = "crates/furb-machine", line = "!whole && *had == digest(part.as_bytes())", instead = "!whole && false && *had == digest(part.as_bytes())" },
   { law = "A window that opens reads what it shows and no past of the other agents, and loses no row between that and what is new.", case = "xtask/check/breaks.py views", at = "crates/furb-session", line = "!session.is(of), most + 1)?", instead = "false, most + 1)?" },
   { law = "A session with the same texts takes the first snapshot that another one made, wherever both stand.", case = "xtask/check/breaks.py snapshot", at = "crates/furb-session", line = "{ texts.apart(&at) } else { texts }", instead = "{ drop(at); texts } else { texts }" },
-  { law = "What an agent works with costs the same to ask, however long its past is.", at = "crates/furb-log", line = "on done.key = 'done reply' || call.row" },
+  { law = "What an agent works with costs the same to ask, however long its past is.", at = "crates/furb-log", line = "on ended.key = 'done reply' || call.row" },
   { law = "A session with more at work than its usual threads still hears each word and each stop.", case = "xtask/check/breaks.py crowded", at = "crates/furb", line = "thread_pool_limit(THREADS)", instead = "thread_pool_limit(256)" },
   { law = "However many agents begin at once, only some hold memory, and each still gets its turn.", case = "xtask/check/breaks.py places", at = "crates/furb-session", line = "const OPEN: usize = 32;", instead = "const OPEN: usize = 1000;" },
   { law = "A start opens no sandbox for a reply that was not laid yet, however many agents have one.", case = "xtask/check/breaks.py unlaid", at = "crates/furb-session", line = "let texts = match &self.life {", instead = "if self.life.is_none() { self.wake(None)?; }\n      let texts = match &self.life {" },

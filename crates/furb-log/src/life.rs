@@ -69,7 +69,7 @@ pub(crate) fn heard(db: &Connection, before: Option<i64>) -> Result<Option<Said>
 }
 
 pub(crate) fn left(db: &Connection) -> Result<Vec<Left>> {
-  let mut ask = db.prepare_cached("select at from log where row = ? and key is not null")?;
+  let mut ask = db.prepare_cached("select at from entry where row = ? and key is not null")?;
   let mut all = Vec::new();
   for (row, _) in line(db, None)?.into_iter().filter(|(row, _)| *row > 0) {
     if let Some(at) = ask.query_row([row], |r| r.get(0)).optional()? && let Some(said) = heard(db, Some(row))? {
@@ -80,7 +80,7 @@ pub(crate) fn left(db: &Connection) -> Result<Vec<Left>> {
 }
 
 pub(crate) fn returned(db: &Connection) -> Result<Option<(i64, String)>> {
-  let ask = "select row, key from (select row, kind, key from log where cause = 0 order by row desc limit 1) where kind = 'back' and key is not null";
+  let ask = "select row, key from (select row, kind, key from entry where cause = 0 order by row desc limit 1) where kind = 'back' and key is not null";
   Ok(db.query_row(ask, [], |r| Ok((r.get(0)?, r.get(1)?))).optional()?)
 }
 

@@ -72,7 +72,8 @@ pub(crate) fn record_undone(log: &mut Log, step: &Step, why: &str) -> Result<()>
 }
 
 pub(crate) fn place<T>(db: &Connection, key: &str, look: impl FnOnce(i64, &str) -> T) -> Result<Option<T>> {
-  Ok(db.prepare_cached("select row, said from entry where key = ?")?.query_row([key], |r| Ok(look(r.get(0)?, r.get_ref(1)?.as_str()?))).optional()?)
+  // The table finds the row by its index, and the view says whether that key is one of this agent.
+  Ok(db.prepare_cached("select row, said from entry where row = (select row from log where key = ?) and key is not null")?.query_row([key], |r| Ok(look(r.get(0)?, r.get_ref(1)?.as_str()?))).optional()?)
 }
 
 pub(crate) fn said(db: &Connection, row: i64) -> Result<Option<String>> {
@@ -100,6 +101,10 @@ fn put(to: &Transaction, line: &Line) -> Result<()> {
   let long = (!shared.is_empty()).then(|| digest(shared.as_bytes()));
   if let Some(digest) = &long {
     digested(to, digest, shared)?;
+  }
+  if let Some(key) = line.key {
+    // A copy hears a key of its source as a new one, and a key stands once in the table.
+    to.prepare_cached("update log set key = null where key = ? and row <= (select upto from inherited)")?.execute([key])?;
   }
   to.prepare_cached("insert into log(row, cause, at, kind, key, said, long, undone, line) values(?, ?, ?, ?, ?, ?, ?, ?, ?)")?
     .execute(params![line.row, line.cause, line.at, kind(line.said), line.key, own, long, line.undone, line.asked_at])?;

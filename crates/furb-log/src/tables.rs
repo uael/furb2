@@ -34,6 +34,8 @@ pub(crate) const TABLES: &str = include_str!("tables.sql");
 
 /// A row has its own words, those that stand once in `long`, or its own before those. An older furb reads and writes through the view that it
 /// finds, so a newer one changes how a row is kept with no new version.
+///
+/// The key of a row that a copy inherited is that of its source, so the view shows none there. The table `log` still holds it.
 pub(crate) const ENTRY: &str = include_str!("entry.sql").trim_ascii_end();
 
 pub(crate) fn open(path: &Path) -> Result<Log> {
@@ -161,12 +163,13 @@ pub(crate) fn copy(log: &Log, path: &Path, birth: Birth, row: Option<i64>) -> Re
     }
     let Log { db: mut own, .. } = ready(new)?;
     let to = own.transaction()?;
-    if let Some(row) = row && to.execute("delete from log where iif(cause = 0, row, cause) > ?", [row])? > 0 {
+    if let Some(row) = row && to.execute("delete from log where row > ?1 and iif(cause = 0, row, cause) > ?1", [row])? > 0 {
       // What the source knows of each file is of a later moment.
       to.execute("delete from seen", [])?;
     }
-    // Who said something to the source says it anew to the copy with the same key. The end of a call keeps its key, which names a row.
-    to.execute_batch("delete from call; delete from spent; delete from rest; update log set key = null where key not glob 'done *';")?;
+    // Who said something to the source says it anew to the copy with the same key. One row says up to where no key counts, since to take each
+    // away held the loop for 4.3 s in a log of 300 MB. The end of a call keeps its key, which names a row.
+    to.execute_batch("delete from call; delete from spent; delete from rest; insert or replace into inherited select 1, coalesce(max(row), 0) from log;")?;
     to.execute("update life set waits = '{}', clock = null, source = ?, made = ?, first = ?", params![birth.source, birth.made, birth.first])?;
     to.commit()?;
     Ok(own)

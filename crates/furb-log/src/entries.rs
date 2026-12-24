@@ -91,7 +91,7 @@ pub(crate) fn since(db: &Connection) -> Result<Vec<(i64, String)>> {
 pub(crate) fn cuts(db: &Connection) -> Result<Vec<(i64, f64, i64)>> {
   let mut ask = db.prepare_cached("select row, at from log where row between ? and ? and undone is null and kind = 'forget' and cause > 0 order by row desc")?;
   // The request counts, and not its end: a reply lets go of its past while the model still writes it.
-  let mut read = db.prepare_cached("select cast(json_extract(done.said, '$[2][1]') as integer) from log as call join entry as done on done.key = 'done reply' || call.row
+  let mut read = db.prepare_cached("select cast(json_extract(done.said, '$[2][1]') as integer) from log as call join log as ended on ended.key = 'done reply' || call.row join entry as done on done.row = ended.row
     where call.row between ? and ? and call.kind = 'reply' and call.cause > 0 and json_type(done.said, '$[2][1]') = 'integer' order by call.row desc limit 1")?;
   let (parts, mut cuts) = (line(db, None)?, Vec::new());
   for (newer, part) in parts.iter().enumerate() {
@@ -143,7 +143,7 @@ const WORKS: &str = "
       'used', coalesce(json_extract(last, '$[1]'), 0), 'window', json_extract(last, '$[2].window'), 'who', json_extract(last, '$[2].who'),
       'usd', (select iif(sum(priced), sum(usd), null) from spent), 'plan', json(iif((select sum(plan) from spent), 'true', 'false')), 'rests', (select since from rest),
       'folder', ?1)
-    from (select (select json_extract(done.said, '$[2]') from log as call join entry as done on done.key = 'done reply' || call.row
+    from (select (select json_extract(done.said, '$[2]') from log as call join log as ended on ended.key = 'done reply' || call.row join entry as done on done.row = ended.row
       where call.kind = 'reply' and call.cause > 0 and json_type(done.said, '$[2]') = 'array' and done.row > coalesce(
         (select max(row) from log where kind = 'back' and cause = 0 and undone is null), 0) order by call.row desc limit 1) as last)";
 

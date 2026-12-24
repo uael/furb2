@@ -137,3 +137,51 @@ fn a_going_back_that_was_undone_left_nothing() {
   hears(&mut log, 6, (None, r#"["back",5,"m",[],{}]"#), &[]);
   assert_eq!(sees(&log), (false, true));
 }
+
+/// A copy took away each key of its source, so one fork of a log of 300 MB held its whole session for 4.3 s.
+#[test]
+fn a_copy_changes_as_little_after_a_long_past_as_after_a_short_one() {
+  let changed = |rows: i64| {
+    let path = born(&format!("past{rows}"));
+    let mut log = Log::open(&path).unwrap();
+    for row in 1..=rows {
+      hears(&mut log, row, (Some(&format!("@ada {row}")), &format!(r#"["message","@ada","","","{}"]"#, "x".repeat(3000))), &[]);
+    }
+    let copy = path.with_file_name("copy");
+    log.copy(&copy, Birth { made: "a.fork1", first: r#"["created","b","m",{}]"#, source: "a" }, None).unwrap();
+    drop(log);
+    let (from, to) = (fs::read(&path).unwrap(), fs::read(&copy).unwrap());
+    (from.chunks(4096).count(), from.chunks(4096).zip(to.chunks(4096)).filter(|(one, other)| one != other).count())
+  };
+  let ((few, short), (many, long)) = (changed(8), changed(160));
+  assert!(many > few + 100, "{many} pages against {few} prove nothing");
+  assert!(long <= short + 2, "of {many} pages the copy changed {long}, and of {few} it changed {short}");
+}
+
+/// A copy took a question to it for one that its source had heard under the same key, and answered with the words of the source.
+#[test]
+fn a_copy_hears_each_key_of_its_source_as_a_new_one() {
+  let path = born("keys");
+  let birth = |made| Birth { made, first: r#"["created","b","m",{}]"#, source: "a" };
+  let (at, said) = (|log: &Log, key: &str| log.place(key, |row, _| row).unwrap(), r#"["message","@ada","","","hi"]"#);
+  let mut log = Log::open(&path).unwrap();
+  hears(&mut log, 1, (Some("made"), r#"["created","a","m",{}]"#), &[r#"["bash","room","ls","",600,"/"]"#]);
+  hears(&mut log, 3, (Some("done bash2"), r#"["done","bash2",[0,""],null]"#), &[]);
+  hears(&mut log, 4, (Some("@ada one"), said), &[]);
+  hears(&mut log, 5, (Some("@ada two"), said), &[]);
+  let twin = path.with_file_name("twin");
+  log.copy(&twin, birth("a.fork1"), Some(4)).unwrap();
+  let mut copy = Log::open(&twin).unwrap();
+  assert_eq!([at(&copy, "@ada one"), at(&copy, "@ada two"), at(&copy, "made"), at(&copy, "done bash2")], [None, None, None, Some(3)]);
+  hears(&mut copy, 5, (Some("a.fork1"), r#"["created","b","m",{}]"#), &[]);
+  hears(&mut copy, 6, (Some("@ada one"), said), &[]);
+  hears(&mut log, 6, (Some("@ada three"), said), &[]);
+  hears(&mut copy, 7, (Some("@ada three"), said), &[]);
+  drop(copy);
+  let copy = Log::open(&twin).unwrap();
+  assert_eq!([at(&copy, "@ada one"), at(&copy, "@ada three"), at(&copy, "a.fork1")], [Some(6), Some(7), Some(5)], "the copy knows its own");
+  assert_eq!([at(&log, "@ada one"), at(&log, "@ada three"), at(&log, "made")], [Some(4), Some(6), Some(1)], "its source keeps its own");
+  let next = path.with_file_name("next");
+  copy.copy(&next, birth("b.fork8"), None).unwrap();
+  assert_eq!(at(&Log::open(&next).unwrap(), "@ada one"), None, "a copy of the copy holds a key of the copy");
+}

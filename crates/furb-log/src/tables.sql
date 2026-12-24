@@ -12,3 +12,4 @@ create table if not exists spent(
   model text primary key, replies integer not null, read integer not null, written integer not null, new integer not null, out integer not null,
   usd real not null default 0, priced integer not null default 0, plan integer not null default 0) strict, without rowid;
 create table if not exists rest(one integer primary key check(one = 1), since real not null) strict;
+create table if not exists inherited(one integer primary key check(one = 1), upto integer not null) strict;
