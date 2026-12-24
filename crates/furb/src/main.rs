@@ -59,6 +59,7 @@ impl Here {
     let socket = self.site.socket();
     SocketAddr::from_pathname(&socket).map_err(|why| Fault(format!("{} has {} bytes, which is too long for a socket ({why}): let FURB_HOME name a folder with a shorter path", socket.display(), socket.as_os_str().len())))?;
     private(&self.site.session)?;
+    sessions::follow(&self)?;
     Ok(self)
   }
 
@@ -75,7 +76,7 @@ impl Here {
     let mine = moved.as_ref().map_or_else(|| home.join(".config/furb/furb.toml"), |place| place.join("furb.toml"));
     let place = moved.unwrap_or_else(|| home.join(".furb"));
     let folder = fs::canonicalize(folder).map_err(Fault::at(folder))?;
-    let mut name = named(folder.as_os_str().as_encoded_bytes());
+    let mut name = sessions::of(&place.join("sessions"), &folder, named(folder.as_os_str().as_encoded_bytes()));
     if let Some(once) = once {
       name = format!("{name}-{once}");
     }
@@ -304,6 +305,12 @@ enum Alone {
   /// List the sessions of this machine. `furb --in <session> [<command>]` reaches one by its name, from any folder
   #[command(after_help = "Example: furb sessions")]
   Sessions,
+  /// Go on in this folder with a session whose own folder is gone, as after a move to another disk. A new name on the same disk needs no word
+  #[command(after_help = "Example: furb move 0123456789ab")]
+  Move {
+    /// The name of the session, or how it begins, as `furb sessions` tells it
+    session: String,
+  },
   /// Run the daemon of the session of a folder. furb starts it by itself
   #[command(after_help = "Example: furb serve .")]
   Serve(Served),
@@ -441,6 +448,7 @@ impl Alone {
     match self {
       Self::Run { model, words } => talk::run(model.as_deref(), &words.task("run")?),
       Self::Sessions => print(&sessions::list()?),
+      Self::Move { session } => print(&sessions::take(&session)?),
       Self::Serve(Served { folder, run }) => serve(&Here::new(&folder, run.as_deref())?, Comes::Itself),
       Self::Try { at, serve: Serve::Serve(Served { folder, run }) } => serve(&Here::new(&folder, run.as_deref())?, Comes::Trial(&at)),
       Self::Take { at, serve: Serve::Serve(Served { folder, run }) } => serve(&Here::new(&folder, run.as_deref())?, Comes::Take(&at)),

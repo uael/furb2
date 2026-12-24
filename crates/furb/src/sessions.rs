@@ -4,10 +4,12 @@ use crate::{Here, talk::note};
 use furb_log::Log;
 use furb_machine::{Fault, Result, files::{self, Places}, now};
 use furb_protocol::MAIN;
-use std::{cmp::Reverse, fmt::Write as _, fs, os::unix::net::UnixStream, path::{Path, PathBuf}};
+use std::{cmp::Reverse, ffi::OsString, fmt::Write as _, fs, os::unix::{ffi::OsStringExt as _, fs::MetadataExt as _, net::UnixStream}, path::{Path, PathBuf}, time::UNIX_EPOCH};
 
 /// The file of a session that names its folder.
 const FOLDER: &str = "folder";
+/// The file of a session that says which folder that is, whatever its name.
+const MARK: &str = "mark";
 
 struct One {
   name: String,
@@ -26,8 +28,78 @@ fn ago(at: f64) -> String {
 
 /// Keep for which folder a session stands, since its name does not say it.
 pub(crate) fn keep(here: &Here) -> Result<()> {
-  let path = here.site.session.join(FOLDER);
-  files::replace(&path, here.site.folder.as_os_str().as_encoded_bytes()).map_err(Fault::at(&path))
+  put(&here.site.session, &here.site.folder)
+}
+
+fn put(session: &Path, folder: &Path) -> Result<()> {
+  // The path comes last: until it stands, the next start finds that this folder moved and does all of it again.
+  for (file, bytes) in [(MARK, mark(folder).unwrap_or_default().as_bytes()), (FOLDER, folder.as_os_str().as_encoded_bytes())] {
+    let path = session.join(file);
+    files::replace(&path, bytes).map_err(Fault::at(&path))?;
+  }
+  Ok(())
+}
+
+/// What a folder keeps when it gets another name or place on its disk, and no copy of it has. A system that tells no birth gives none, since
+/// the number of a folder alone goes to another one once it is gone.
+fn mark(folder: &Path) -> Option<String> {
+  let about = fs::metadata(folder).ok()?;
+  let born = about.created().ok()?.duration_since(UNIX_EPOCH).ok()?;
+  Some(format!("{} {}", about.ino(), born.as_nanos()))
+}
+
+/// The path of the folder of a session, as it was when a daemon last began there.
+fn place(session: &Path) -> Option<PathBuf> {
+  fs::read(session.join(FOLDER)).ok().map(|path| OsString::from_vec(path).into())
+}
+
+/// The name of the session of a folder. It is `name`, which its path gives, unless the folder had another path when its session began.
+pub(crate) fn of(all: &Path, folder: &Path, name: String) -> String {
+  let (own, mark) = (all.join(&name), mark(folder));
+  let marked = |one: &Path| mark.is_some() && fs::read_to_string(one.join(MARK)).ok() == mark;
+  if marked(&own) {
+    return name;
+  }
+  let main: Vec<PathBuf> = fs::read_dir(all).into_iter().flatten().flatten().filter(|one| !one.file_name().as_encoded_bytes().contains(&b'-')).map(|one| one.path()).collect();
+  let stands = |one: &Path| place(one).is_some_and(|path| path == folder);
+  match main.iter().find(|one| marked(one)).or_else(|| main.iter().find(|one| stands(one))) {
+    Some(one) => one.file_name().unwrap_or_default().to_string_lossy().into_owned(),
+    // The folder that had this path took its session along, so this one gets a name of its own.
+    None if place(&own).is_some() => crate::named(format!("{} {}", folder.display(), mark.unwrap_or_default()).as_bytes()),
+    None => name,
+  }
+}
+
+/// Let a session go on in the folder of `here` when it began in another path. Its daemon still works at that one, so it ends. What
+/// `furb run` left of that folder goes along.
+pub(crate) fn follow(here: &Here) -> Result<()> {
+  let own = &here.site.session;
+  let Some(old) = place(own).filter(|old| *old != here.site.folder) else { return Ok(()) };
+  let mark = fs::read_to_string(own.join(MARK)).ok();
+  for one in fs::read_dir(own.parent().unwrap_or(own)).map_err(Fault::at(own))?.flatten().map(|one| one.path()) {
+    if one != *own && place(&one).as_ref() == Some(&old) && fs::read_to_string(one.join(MARK)).ok() == mark {
+      put(&one, &here.site.folder)?;
+    }
+  }
+  here.site.end()?;
+  keep(here)
+}
+
+/// Go on in this folder with a session whose own one is gone, as after a move to another disk.
+pub(crate) fn take(word: &str) -> Result<String> {
+  let mut here = Here::find(Path::new("."), None)?;
+  let all = all(&here.shipped.home);
+  let one = one(word, &all, &here.places())?;
+  let places = here.places();
+  if let Some(old) = one.folder.as_ref().filter(|old| old.exists()) {
+    return Err(Fault(format!("the folder of {} still stands: {}", one.name, places.short(old))));
+  }
+  if here.site.session.join(MAIN).exists() {
+    return Err(Fault(format!("{} has a session of its own already, {}", places.short(&here.site.folder), here.site.session.file_name().unwrap_or_default().display())));
+  }
+  here.site.session.set_file_name(&one.name);
+  follow(&here)?;
+  Ok(format!("{} goes on in {}", one.name, places.short(&here.site.folder)))
 }
 
 /// Every session that has a log, those that run first and then the latest.
@@ -59,20 +131,28 @@ pub(crate) fn list() -> Result<String> {
   Ok(if all.is_empty() { "no session stands here yet: furb begins one in the folder where it runs".to_owned() } else { told(&all.iter().collect::<Vec<_>>(), &here.places()) })
 }
 
-/// The session that a name means, from any folder: its whole name, how it begins, or the id that `furb run` gave it.
-pub(crate) fn named(word: &str) -> Result<Here> {
-  let here = Here::find(Path::new("/"), None)?;
-  let all = all(&here.shipped.home);
+fn one<'a>(word: &str, all: &'a [One], places: &Places) -> Result<&'a One> {
   let begins = |one: &&One| one.name.starts_with(word) || one.name.split_once('-').is_some_and(|(_, once)| once.starts_with(word));
   let mut fits: Vec<&One> = all.iter().filter(|one| !word.is_empty() && begins(one)).collect();
   if let Some(whole) = fits.iter().find(|one| one.name == word) {
     fits = vec![whole];
   }
   match fits.as_slice() {
-    [One { name, folder: Some(folder), .. }] => Here::new(folder, name.split_once('-').map(|(_, once)| once)),
-    [one] => Err(Fault(format!("{} does not say for which folder it stands, so an older furb made it", one.name))),
+    [one] => Ok(one),
     [] => Err(Fault(format!("no session has the name {word}. These stand here:\n{}", list()?))),
-    _ => Err(Fault(format!("{word} means more than one session:\n{}", told(&fits, &here.places())))),
+    _ => Err(Fault(format!("{word} means more than one session:\n{}", told(&fits, places)))),
+  }
+}
+
+/// The session that a name means, from any folder: its whole name, how it begins, or the id that `furb run` gave it.
+pub(crate) fn named(word: &str) -> Result<Here> {
+  let here = Here::find(Path::new("/"), None)?;
+  let all = all(&here.shipped.home);
+  let One { name, folder, .. } = one(word, &all, &here.places())?;
+  match folder {
+    Some(folder) if folder.exists() => Here::new(folder, name.split_once('-').map(|(_, once)| once)),
+    Some(folder) => Err(Fault(format!("the folder of {name} is gone: {}. When it stands elsewhere, `furb move {name}` there goes on with it", here.places().short(folder)))),
+    None => Err(Fault(format!("{name} does not say for which folder it stands, so an older furb made it"))),
   }
 }
 
@@ -85,7 +165,13 @@ pub(crate) fn meant() -> Result<Here> {
   match (begun, beside.as_slice()) {
     (true, []) => {}
     (true, _) => note(&format!("this goes to {ours}, the session of {place}. Others run there too, and furb --in <name> reaches one:\n{list}"))?,
-    (false, []) => note(&format!("{place} had no session, so {ours} begins"))?,
+    (false, []) => {
+      let lost: Vec<&One> = all.iter().filter(|one| one.folder.as_ref().is_some_and(|old| old.file_name() == here.site.folder.file_name() && !old.exists())).collect();
+      note(&format!("{place} had no session, so {ours} begins"))?;
+      if !lost.is_empty() {
+        note(&format!("a session of a folder with the same name lost its place. `furb move <session>` in the folder where it stands now goes on with it:\n{}", told(&lost, &here.places())))?;
+      }
+    }
     (false, [one, ..]) => return Err(Fault(format!("{place} has no session of its own, and these run there:\n{list}\nReach one with furb --in {} say <text>, or begin one of the folder with furb", one.name))),
   }
   Here::new(Path::new("."), None)

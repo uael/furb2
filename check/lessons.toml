@@ -21,10 +21,10 @@ held = [
   { law = "Messages that waited go once and in the order in which they were said, also after the window began anew, and soon after each crash. check/sent.py plays it by its name.", at = "window/window.py", line = 'for one in sorted(state("sent").values()' },
   { law = "A session whose log and both spares are gone begins anew, no name of a call comes twice, and its agent reads where its past can be found again.", case = "check/breaks.py unlogged" },
   { law = "A saved memory that the disk changed is thrown away, and its agent plays its past from the log.", case = "check/breaks.py flipped", at = "crates/furb-session", line = "was == by && all != own", instead = "was == by && all != own && false" },
+  { law = "A project that gets another name keeps its talk.", case = "check/breaks.py renamed", at = "crates/furb", line = "find(|one| marked(one))", instead = "find(|one| marked(one) && false)" },
 ]
 gap = [
   { law = "Two windows of one person keep both drafts and both unsent messages.", see = "type in A, then in B, kill both", where = "crates/furb-window" },
-  { law = "A project that gets another name keeps its talk.", see = "mv w w2; furb say hi", where = "crates/furb" },
 ]
 
 [[mistake]]
