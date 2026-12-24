@@ -98,6 +98,14 @@ def takes_back(base, now):
       came, went = sides["+"] - sides["-"], sides["-"] - sides["+"] - was
       if len(came) > 1 and came <= was and not came & new and went and went <= new: yield name, old
 
+def torn(base, now):
+  """Each file into which this one brings the marks of a conflict that nobody settled."""
+  name, found = "", {}
+  for row in must("git", "diff", "-U0", "--no-renames", base, now, at=ROOT).splitlines():
+    if row[:6] == "+++ b/": name = row[6:]
+    elif re.match(r"\+(<{7}|>{7}) ", row): found[name] = row[1:]
+  return [f"{name} ({row})" for name, row in found.items()]
+
 def differ(*what): return {name for name in must("git", *what, "-z", at=ROOT).split("\0") if name}
 
 def laid(names, puts=False):
@@ -138,6 +146,7 @@ def land(branches, own="", draft=""):
   if meets := differ("diff", "--name-only", "--no-renames", "main", must("git", "rev-parse", "HEAD")) - mine & open_: sys.exit(f"nothing moved: these files of the main folder hold edits that did not land yet. Land them first, or ask who writes there: {' '.join(sorted(meets))}")
   if draft: laid(mine)
   if more := joins("main", must("git", "rev-parse", "HEAD")): sys.exit(f"nothing moved: SLOW and LONG of xtask/check/all.py only get shorter, and this gives more time to {', '.join(more)}. A check has 30 s: make it do less, wait for nothing, or play its cases side by side")
+  if marks := torn("main", must("git", "rev-parse", "HEAD")): sys.exit(f"nothing moved: the marks of a conflict that nobody settled stand in {', '.join(marks)}")
   said = must("git", "log", "--format=%B", "main..HEAD")
   if gone := [f"{name} ({old} {must('git', 'log', '-1', '--format=%s', old)})" for name, old in takes_back("main", must("git", "rev-parse", "HEAD")) if old not in said]: sys.exit(f"nothing moved: this takes out all that a commit of the last day brought into a file, and puts back what stood there before it, as a file does that was written over an older text: {', '.join(gone)}. See `git diff main -- FILE` and bring its lines in again. When you mean to take it back, name that commit in your title")
   code, out = ran("cargo", "build", "-q", "--locked", "-j", "8", "--workspace", "--release")

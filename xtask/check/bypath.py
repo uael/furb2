@@ -101,6 +101,9 @@ def words(box, plant=None):
   (main / "kits/web/agent.py").write_text("BROKEN\n")
   code, said = land("feat: One that does not build", "kits/web")
   if not code or git("rev-parse", "main", at=main) != stands or " M kits/web/agent.py" not in git("status", "--porcelain", at=main): return f"one that does not build ended with {code} and moved something: {said}"
+  (main / "kits/web/agent.py").write_text("<<<<<<< HEAD\none = 1\n=======\none = 2\n>>>>>>> other\n")
+  code, said = land("feat: One that was merged in haste", "kits/web")
+  if not code or "kits/web/agent.py (>>>>>>> other)" not in said or git("rev-parse", "main", at=main) != stands: return f"the marks of a conflict give {code}: {said}"
   every = main / "xtask/check/all.py"; whole = every.read_text()
   every.write_text(whole.replace("SLOW = {", 'SLOW = {"one_more": 60,').replace("LONG = [", 'LONG = ["another",'))
   code, said = land("feat: A check that takes a minute", "xtask/check/all.py")
@@ -156,6 +159,7 @@ PLANTS = [  # what stands there, what takes its place, the law that must see it,
   ("a draft lies over open lines", 'parts.merged(stands, old or b"", lands)', "lands", "takes the open line", drafted),
   ("a text from before takes back what landed", "and went and went <= new", "and not went and went <= new", "over an older text", drafted),
   ("nobody may take a commit back", "if old not in said]", "]", "names what he takes back", drafted),
+  ("the marks of a conflict land", 'elif re.match(r"\\+(<{7}|>{7}) ", row)', "elif False", "marks of a conflict", words),
   ("a path of another folder is taken", '[0] in ("..", ".")', '[0] in ("none",)', "outside", words),
 ]
 
