@@ -21,7 +21,7 @@ async def _(_):
   if not got: return
   said = got.strip().lstrip("$").replace(",", "")
   if not re.fullmatch(r"\d+(\.\d+)?" if one[1] == "dollars" else r"\d+", said): return notice(f"{got} is no number of {one[1]}", "warn")
-  send(command=f"/budget {said}" if one[1] == "dollars" else f"/budget 0 {said}", to=agent)
+  send(command=f"/budget usd={said}" if one[1] == "dollars" else f"/budget tokens={said}", to=agent)
 @tip("ceiling")
 def _(_): return [("Once it is spent you are asked before any model. Press for another bound", "faint")]
 

@@ -7,9 +7,10 @@ def _idle():
   return [p.id for p in asks.values() if p.id != "room" and not any(x.ask is p for x in (calls | running).values())]
 
 def _next():
-  """The time at which a wait is asked about, sooner while you owe what nothing runs for, and the command that is shown then. A wait on a person or on another agent is theirs, and one that nothing can end is not armed, since furb ends it."""
-  p, found = asks.get("room"), []
-  if not p or p.state not in ("works", "waits"): return None
+  """The time at which a wait is asked about, sooner while you owe what nothing runs for, and the command that is shown then. A wait on a person or on another agent is theirs, and one that nothing can end is not armed, since furb ends it.
+  Or the time at which a model that gave way is open again, while no reply runs whose end would bring it back."""
+  p, found = asks.get("room"), [] if any(a.id.startswith("reply") for a in calls.values()) else [(one[1] + 1, "opens") for one in vars(me).get("gave_way", []) if one[1]]
+  if not p or p.state not in ("works", "waits"): return min(found, default=None)
   on = [a for a in calls.values() if a.by is p]
   if not any(a.before_reply for a in on) and (any(a.what[0] != "ask" for a in on) or any(not one[2].cancelled() for one in loop().timers)):
     found.append((getattr(p, "asked", loop().time()) + 60 * settings["minutes"] * 2 ** min(max(p.idle - 1, 0), 3) / (5 if _idle() else 1), None))
@@ -30,6 +31,7 @@ async def _watch(*_):
   if old: old.cancel(); await asyncio.sleep(0)
   while due := _next():
     if due[0] > loop().time(): await asyncio.sleep(due[0] - loop().time()); continue
+    if due[1] == "opens": return _back()
     if a := due[1]:
       a.seen = start(_shows_long, a)
       continue
@@ -47,16 +49,20 @@ async def _shows_long(a):
   to_inbox("patience", f"{a.id} runs for {round((loop().time() - a.since) / 60)} min and goes on: {_runs(a)}\n" + (f"Its last lines:\n{wrote[-600:]}" if wrote else "It wrote nothing yet.") + (f" What it writes shows only at its end, since `| {held[1]}` holds it back: to follow it, stop it and run it without that, with show=span(-80)." if held else "") + "\nDo now what needs none of it, stop it when it will not end, or write pass to wait on.")
   a.by.unread = a.by.now = True
 
+def _back(ended=False):
+  """The most wanted model that is open again answers from now on."""
+  gone = vars(me).setdefault("gave_way", [])  # [model, when it opens, who went on], the most wanted first
+  if gone and me.model != gone[-1][2]: gone.clear()  # somebody took another model since
+  if open_ := [n for n, one in enumerate(gone) if (loop().time() > one[1] if one[1] else ended)]:
+    model, gone[open_[0]:] = gone[open_[0]][0], []
+    return _take(model)
+
 @on("done")
 def _gives_way(id, value=None, error=None):
   """A provider at its limit ends with `limit: why [when it opens, the model that goes on]`. That one may meet a limit too, so each that gave way is kept, and the first that is open again comes back.
   A reply that a safety check stopped ends with `refused: why [0 model]`: that model gives this one reply, and then the one before goes on, since the same words would be stopped again."""
-  gone = vars(me).setdefault("gave_way", [])  # [model, when it opens, who went on], the most wanted first
-  if gone and me.model != gone[-1][2]: gone.clear()  # somebody took another model since
-  if open_ := [n for n, one in enumerate(gone) if (loop().time() > one[1] if one[1] else id.startswith("reply") and not error)]:
-    model, gone[open_[0]:] = gone[open_[0]][0], []
-    return _take(model)
-  full = re.search(r"^(limit|refused): (.*) \[(\d+) (\S+)\]\s*$", error or "", re.S)
+  if _back(id.startswith("reply") and not error): return
+  gone, full = me.gave_way, re.search(r"^(limit|refused): (.*) \[(\d+) (\S+)\]\s*$", error or "", re.S)
   if not full or full[4] in (me.model, *(one[0] for one in gone)): return  # two that name each other would ask in turn for ever
   gone.append([me.model, float(full[3]), full[4]])
   to_inbox("patience", f"{me.model} is at its limit: {full[2]}. {full[4]} goes on in its place until then." if full[1] == "limit" else f"A reply of {me.model} was {full[2]}. {full[4]} gives this one in its place.")

@@ -1,6 +1,7 @@
 """A wait on what runs is asked about after a while, each time later, and a wait on a person never."""
 PROGRAMS = ["await bash('a listener')", "await asyncio.sleep(9000)"]
 PLANTS = [
+  ("while the one that goes on lacks a login, the model before stays away", "return _back()\n", "return\n"),
   ("the model before never comes back", "if (loop().time() > one[1] if", "if (False if"),
   ("the model that a person took is taken away again", "if gone and me.model != gone[-1][2]: gone.clear()", "pass"),
   ("two that name each other ask in turn for ever", " or full[4] in (me.model, *(one[0] for one in gone))", ""),
@@ -101,4 +102,14 @@ def gives_way(texts, Walk):
     [(1, "bash"), (2, "refused: stopped by a safety check [0 codex/a]"), (3, "ends"), (4, None), (5, None)], ["script", "script", "codex/a", "script"]):
     if (seen := play(*events)) != want: return f"after {events} the models that were asked are {seen}"
 
-SCENES = {"a limit moves the work on": gives_way, "a listener": waits, "a person thinks": person, "a command of minutes": looks, "two calls at once": single, "an ask that nothing runs for": unworked}
+def lacks(texts, Walk):
+  """The model that goes on lacks a login: the first one comes back when its limit is over, though nothing runs that could end."""
+  w = Walk(texts, ["patience"]); w.step("ask", "ask99", "int", "work", []); w.now = 1
+  reply = lambda: next((n for n, a in w.open.items() if a[0] == "reply"), None)
+  for error in "limit: the first is full until 14:00 [500 codex/a]", "needs a person: ChatGPT is signed out": w.give(reply(), None, error)
+  if reply(): return "a model that nobody signed in is asked again"
+  while not reply() and w.clock is not None and w.clock < 5000: w.tick()
+  if not reply() or w.open[reply()][2][0] != "script" or not 500 < w.now < 510: return f"at {w.now} s nobody asks the model whose limit was over at 500, and there stand {w.open}"
+  if any(a[0] == "ask" and a[1] == "@people" for a in w.open.values()) or "signed out" in str([a for a in w.open.values() if a[0] == "ask"]): return f"it still says that a login is missing: {w.open}"
+
+SCENES = {"a limit moves the work on": gives_way, "the model that goes on lacks a login": lacks, "a listener": waits, "a person thinks": person, "a command of minutes": looks, "two calls at once": single, "an ask that nothing runs for": unworked}
