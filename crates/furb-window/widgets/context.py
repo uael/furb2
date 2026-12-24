@@ -9,9 +9,9 @@ KINDS = {  # each kind of what an agent reads, with its color and what it is
   "Results": ("good", "what its programs read, ran and printed"),
   "Files": ("warn", "the files that stand in its past by their path"),
   "Kits": ("keyword", "the code of the kits, and what they told it"),
-  "Engine": ("link", "the code that runs under it, which it reads as its own"),
-  "Instructions": ("number", "how to work in furb"),
-  "Summary": ("dim", "what stands for the past that it let go"),
+  "Engine": ("#c9849b", "the code that runs under it, which it reads as its own"),
+  "Instructions": ("dim", "how to work in furb"),
+  "Summary": ("faint", "what stands for the past that it let go"),
 }
 
 CACHE = {  # each way in which the last answer was paid, with its color and what it is
