@@ -477,7 +477,7 @@ def attends(bed, session, room):
   """The folder of a window on a real session. A wall keeps it from the logs, so when the daemon ends this window can never begin the next one, on the texts of a tree that is tried."""
   session, room = pathlib.Path(session).expanduser(), pathlib.Path(room).expanduser().resolve()
   if not (session / "main/log").exists(): sys.exit(f"{session} holds no log of its agent main, so it is no session that this furb reads")
-  if subprocess.run(["pgrep", "-f", f"serve {room}"], stdout=subprocess.DEVNULL).returncode: sys.exit(f"nothing serves {room} now")
+  if subprocess.run(["pgrep", "-af", f"serve {room}"], stdout=subprocess.DEVNULL).returncode: sys.exit(f"nothing serves {room} now")
   windows(); bed.mkdir(parents=True); (bed / "room").symlink_to(room); (bed / "live").touch()
   wall = f'(version 1)(allow default)(deny file-write* (regex #"^{re.escape(str(session.resolve()))}/[^/]+/(log|pages|jobs)"))'
   (bed / "furb").write_text(f"#!/bin/sh\nunset FURB_HOME\nexec /usr/bin/sandbox-exec -p '{wall}' {os.environ['FURB_BIN']} --agent main\n"); (bed / "furb").chmod(0o755)  # opened on an agent it has a draft and a view of its own, which his next window never takes over
