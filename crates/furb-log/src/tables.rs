@@ -120,6 +120,8 @@ fn lay(last: &Path) -> io::Result<()> {
   file.write_all(&vec![0; left])
 }
 
+pub(crate) fn idles(db: &Connection) { db.flush_prepared_statement_cache(); }
+
 pub(crate) fn sync(log: &Path) -> Result<()> {
   let last = spares::beside(log, "-wal");
   files::sync(&[last]).map_err(|why| Fault(format!("the disk does not take the last writes of {}: {why}", log.display())))

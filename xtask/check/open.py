@@ -12,12 +12,11 @@ It plays that twice. At rest nobody has open work. At work the machine went down
 # when = "asked"
 # builds = true
 # ///
-import hashlib, json, os, pathlib, shutil, sqlite3, subprocess, sys, threading, time
+import hashlib, os, pathlib, shutil, sqlite3, subprocess, sys, threading, time
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 os.environ.setdefault("FURB", str(ROOT / "target/release/furb"))  # what a person runs
 from breaks import Play
-from kills import TMP
 
 AGENTS, REPLIES, SECONDS, MEGABYTES = 315, 29, 15, 500
 STOP = 6000  # megabytes, past which the daemon is ended, since the machine has other work
@@ -85,7 +84,7 @@ class Large(Play):
           raise SystemExit(f"FAULT {len(self.behind)} of {len(self.agents())} agents never went on, such as {name}: {self.send({'look': 'h', 'agents': True})[0]['agents'][:3]}, its last rows {self.rows('select row, cause, kind, substr(said, 1, 200) from entry order by row desc limit 6', name)}")
         print(f"each agent went on after {time.monotonic() - began:.1f} s", flush=True)
       time.sleep(3)
-    except (TimeoutError, OSError) as why:
+    except (TimeoutError, OSError):
       if self.most <= STOP: raise
       took, self.spent = float("inf"), 0.0
     self.daemon.kill(); self.daemon.wait()

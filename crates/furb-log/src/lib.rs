@@ -432,7 +432,7 @@ impl Log {
 
   /// Lets go of the questions that it keeps ready, some 60 kB, for an agent that hears nothing for a while. Each comes again with its first use.
   pub fn idles(&self) {
-    self.db.flush_prepared_statement_cache();
+    tables::idles(&self.db);
   }
 
   /// Since when the agent rests, in seconds since 1970.
