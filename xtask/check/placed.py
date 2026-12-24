@@ -25,6 +25,10 @@ if "crash" in window: sys.exit("planted crash")
 print("planted slow" if "slow" in window else "")
 sys.exit(3 if "slow" in window else 0)
 """
+RM = """#!/bin/sh
+case "$*" in */builds/[0-9a-f]????????) echo "$*" >> "$0.seen" ;; esac
+exec /bin/rm "$@"
+"""
 CARGO = """#!/bin/sh
 mkdir -p target/release
 case "$*" in *--release*) how=fast ;; *) how=slow ;; esac
@@ -44,8 +48,7 @@ def laid(box, plant):
   """A small copy of this repository with a land.py, and what lands there: some files, by an author of that name."""
   main, work = box / "furb-v2", box / "work"
   (box / "bin").mkdir(parents=True)
-  (box / "bin/cargo").write_text(CARGO)
-  (box / "bin/cargo").chmod(0o755)
+  for name, text in ("cargo", CARGO), ("rm", RM): (box / "bin" / name).write_text(text); (box / "bin" / name).chmod(0o755)
   small(main)
   (main / "xtask/check/lives.py").write_text(LIVES); (main / "xtask/check/judged.py").write_text(JUDGED)
   git("add", "xtask/check", at=main)
@@ -87,13 +90,6 @@ def whole(main, at, texts):
     if (commit, name) not in texts: texts[commit, name] = git("show", f"{commit}:{name}", at=main)
     if (at / name).read_text().strip() != texts[commit, name]: return f"{name} is not that of its program"
 
-def half(main):
-  """The build that stands in its place while a part of it is gone."""
-  for one in (main / "target/builds").glob("?????????"):
-    try:
-      if len(os.listdir(one)) < 5 and one.exists(): return f"{one.name} half gone"
-    except OSError: pass  # it went away whole
-
 def read(part):
   """Play a part while another one has two texts open and a reader looks at target/ready, as each furb that starts does. What the reader met goes first."""
   @functools.wraps(part)
@@ -105,7 +101,7 @@ def read(part):
       while not over.is_set():
         try: at = pathlib.Path(os.path.realpath(main / "target/ready"))  # as furb finds its folder, once
         except OSError: continue  # Python reads a link in two steps, and the rename came between them
-        try: wrong = at != main / "target/ready" and whole(main, at, texts) or half(main)
+        try: wrong = at != main / "target/ready" and whole(main, at, texts)
         except (OSError, IndexError) as why: wrong = f"{why}"
         if wrong: return bad.append(f"a reader met {wrong}".replace(str(box), ""))
         time.sleep(0.005)
@@ -132,6 +128,7 @@ def turns(box, main, work, landing):
       if n == 1: rests = (main / "target/ready").resolve(); note = box / "home/sessions/a/build.json"; note.parent.mkdir(parents=True); note.write_text(json.dumps({"root": str(rests)}))
       if n == 2: reads = (main / "target/ready").resolve(); link = box / "home/sessions/b/.build"; link.parent.mkdir(parents=True); link.symlink_to(reads)
     names = {one.name for one in (main / "target/builds").iterdir()}
+    if (box / "bin/rm.seen").exists(): return "a build is deleted file by file where a session looks"
     if not first.exists() or (wrong := whole(main, first, {})): return f"the build of a furb that runs is gone{first.exists() and f': {wrong}' or ''}"
     if not rests.exists(): return "the build with which a session begins again is gone"
     if not reads.exists(): return "the build whose texts a session reads is gone"
@@ -169,7 +166,7 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
   ("the build of a furb that runs is taken away", 'and not ran("lsof", "-t", old / "furb", at=ROOT)[1].strip()', "", "that runs is gone", turns),
   ("the build of a session that rests is taken away", "if str(old) not in needed and", "if", "begins again is gone", turns),
   ("the texts that a session reads are taken away", 'home.glob("sessions/*/.build")', "()", "a session reads is gone", turns),
-  ("a build goes file by file", "old.rename(gone)", 'must("rm", old / "furb"); must("sleep", "0.2"); old.rename(gone)', "half gone", turns),
+  ("a build goes file by file", "old.rename(gone)", "gone = old", "file by file where", turns),
   ("a build that does not live is taken from a session", "clear([at])", 'at.rename(at.with_name(".gone")); must("rm", "-rf", at.with_name(".gone"))', "the build of a session is gone", refuses),
   ("each build stays for ever", "[:-2])", "[:0])", "these builds stand", turns),
   ("a build that does not live is given to all", 'and life.returncode else ""', 'and life.returncode < 0 else ""', "one that does not live", refuses),
