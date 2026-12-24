@@ -455,7 +455,8 @@ impl Host {
 
 /// A text that fails after it was taken.
 impl Host {
-  /// Take the text before in the place of one that failed. The file of a person stays as he left it, and that text is not tried again.
+  /// Take the text before in the place of one that failed. The file of a person stays as he left it, and that text is not tried again. The word of it
+  /// follows by [`Host::regret`] once the agent is open again and that text waits for it, or the one that failed gets the word, and fails on it too.
   fn back(&mut self, kit: &str, why: String) -> Result<()> {
     let Some(mut held) = self.running.held.get(kit).cloned() else { return Ok(()) };
     let before = held.was.take().filter(|_| held.why.is_none());
@@ -465,7 +466,6 @@ impl Host {
     }
     (held.was, held.why) = (Some(bad), Some(why));
     self.running.hold(kit, held)?;
-    self.regret()?;
     self.bring(Arc::clone(&self.home.config))
   }
 
@@ -501,7 +501,8 @@ impl Host {
       if named {
         self.back(&kit, why.to_string())?;
       }
-      return self.agents.get_mut(agent).map_or(Ok(()), Session::rouse);
+      self.agents.get_mut(agent).map_or(Ok(()), Session::rouse)?;
+      return self.regret();
     }
     let engine = session.texts().map(|texts| Some(texts.engine))?;
     let held = self.running.held.get("").filter(|held| held.why.is_none() && held.now.is_some() && held.now == engine);
@@ -528,6 +529,7 @@ impl Host {
     if stands {
       self.back("", format!("after {:.200} {why}", step.event.said))?;
     }
-    self.agents.get_mut(&agent).map_or(Ok(()), |session| session.retry(step.event))
+    self.agents.get_mut(&agent).map_or(Ok(()), |session| session.retry(step.event))?;
+    self.regret()
   }
 }
