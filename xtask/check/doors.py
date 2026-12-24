@@ -29,6 +29,8 @@ HEARS = '      case "say", [to, "/", line]'
 # /copy comes first, since it takes the last words of an agent and each command after it is answered with some,
 # and /claude_login stands near the end, since what an agent may not do for a person comes back into his input.
 COPIED = "copied 1 line"
+ANEW = "the window begins anew"  # no word says so: it enters the screen of the terminal once more
+ENTERS = b"\x1b[?1049h"
 WAITS = "tab to choose|tab or click to answer"  # a question that no key of this person opened takes none of his keys before that
 CASES = {
   "copy": ("/copy", COPIED, False), "resume": ("/resume", "there is nothing to resume", False), "stop": ("/stop", "Stopped sleep 60", False), "find": ("/find heard", "older .*newer", True),
@@ -36,9 +38,9 @@ CASES = {
   "openrouter_login": ("/openrouter_login", r"OpenRouter +ready", True),
   "context": ("/context", "■ Engine", False), "config": ("/config", "enter change +delete", True), "dictate": ("/dictate", "kits.dictation", True), "claude_accounts": ("/claude_accounts", r"Accounts  \d", True),
   "wishes": ("/wishes", "No wishes yet", True), "decisions": ("/decisions", "No decision yet", True), "schedule": ("/schedule", "Nothing is planned", True), "changes": ("/changes", "The changes do not show", True), "rewind": ("/rewind", "Rewind to before", True), "members": ("/members", "is here, can run commands, owner", False),
-  "mcp": ("/mcp", "No MCP server yet|all its tools", True), "login": ("/login", "Search providers", True), "skills": ("/skills", "Search skills by name", True), "do": ("/do", r"Change the model +/model", True), "beside": ("/beside", "main is the only agent here", False), "help": ("/help", "Search commands, agents and settings", True), "discussions": ("/discussions", "No discussion is open", True), "image": ("/image gone.png", r"image-1\.png", False), "sessions": ("/sessions", "Search sessions", True), "restart": ("/restart", "connecting again", False), "claude_login": ("/claude_login", r"Accounts  \d", True), "quit": ("/quit", None, False),
+  "mcp": ("/mcp", "No MCP server yet|all its tools", True), "login": ("/login", "Search providers", True), "skills": ("/skills", "Search skills by name", True), "do": ("/do", r"Change the model +/model", True), "beside": ("/beside", "main is the only agent here", False), "help": ("/help", "Search commands, agents and settings", True), "discussions": ("/discussions", "No discussion is open", True), "image": ("/image gone.png", r"image-1\.png", False), "sessions": ("/sessions", "Search sessions", True), "restart": ("/restart", "connecting again", False), "claude_login": ("/claude_login", r"Accounts  \d", True), "refresh": ("/refresh", ANEW, False), "quit": ("/quit", None, False),
 }
-HAND = {"stop": "not done", "restart": "a press of yours restarts", "changes": "Nobody looked at the changes here yet"}  # what goes on as an act of this person needs his key: an agent has stop(name) for its own work, and people no program that ends theirs
+HAND = {"stop": "not done", "restart": "a press of yours restarts", "refresh": "a press of yours begins", "changes": "Nobody looked at the changes here yet"}  # what goes on as an act of this person needs his key: an agent has stop(name) for its own work, and people no program that ends theirs
 DOORS = {"typed": lambda line: None, "function": lambda line: f"/run say({line!r}, about='/')", "command": lambda line: f"/say about=/ {line}"}
 
 def given(door, names, root):
@@ -68,8 +70,13 @@ def given(door, names, root):
       try:
         if work: w.until("sleep 60", 20)
         if sought is not None: comes(sought, there=False)
+        entered = w.raw.count(ENTERS)
         said = furb(DOORS[door](line)) if DOORS[door](line) else w.type(line + "\r")
         if sought is None: ended(w)
+        elif sought == ANEW:
+          end = time.monotonic() + 20
+          while w.raw.count(ENTERS) == entered: assert time.monotonic() < end, f"the window goes on as it was:\n{w.text()}"; w.read(0.05)
+          w.until("Message main", 20)
         else: comes(sought)
         if sought == COPIED: assert w.copied() == "heard", f"the clipboard has {w.copied()!r}"
         if shuts and re.search(WAITS, w.text()): w.type("\t"); comes(WAITS, there=False)
@@ -82,7 +89,7 @@ def given(door, names, root):
       if work:  # an agent could not stop it for him, and what still runs makes /quit ask
         work.kill(); work.wait()
         subprocess.run([FURB, "stop"], cwd=base / "room", env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
-        comes("Running sleep 60", there=False)
+        comes(r"Working \d", there=False)
   except (AssertionError, subprocess.TimeoutExpired) as why: bad.append(f"{door}: {brief(why)}")
   finally:
     try: w.kill()
