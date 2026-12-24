@@ -76,6 +76,7 @@ let Some(lock) = held(&path)? else { return Ok(()) };
 - The lock is on the open file and not on its path. So nobody replaces or deletes a file that is locked, and who holds the lock keeps the `File`, not a flag.
 - A child that inherits the file holds the lock too, and it is free once each holder is gone. So one that is held says that something of a command runs, also what left its group. A free one proves no death, since a program can close what it inherited: ask for its leader by number and birth. macOS frees the lock up to 50 ms after it told the end of the process, so look again before you say that something is left.
 - Hand a lock over, never give it back and hope: `waited` passes the lock to the supervisor as its stdin, so there is no moment when nobody holds it.
+- A process that becomes another program by `exec` lets its lock go until the new one takes it. Who waits for that one asks whether its process still lives, by number and birth, which `exec` keeps, and counts no seconds: three were too few at a load of 100, so a client started the build of before beside it. `held` asks so by itself for each file that its holder signed.
 - To delete a folder that others open by name, hold each of its locks until it is gone, as `clear` does.
 - To look first and then act is a race, for a pid file, a socket and `exists()` alike. Do the act that fails when another one was first: `try_lock`, `create_new`, `rename`.
 
@@ -83,17 +84,20 @@ let Some(lock) = held(&path)? else { return Ok(()) };
 
 - Read as bytes a file that still grows: its last character can be torn, as `job::more` allows for.
 - A write at a fixed place is no whole write either: a reader of `claim` takes four bytes or none.
-- `NotFound` is mostly a case and no fault. Each other error goes up with its path. A read that fails must never look like an empty file.
+- `NotFound` is mostly a case and no fault, and so is `NotADirectory`, which a path below a file gives: a look for `<each name of a folder>/log` meets it at the first plain file. Each other error goes up with its path. A read that fails must never look like an empty file.
 - What an agent wants to change was read before by somebody. Take what he saw as the base, compare it when you write, and refuse when it moved: `files::plan` makes the change, `Change::make` looks again and puts it in place.
 - The log is SQLite in WAL mode with a full sync. What belongs together stands in one transaction, and nothing acts on an entry before its commit. `crates/furb-log/AGENTS.md` says how.
 - A stored or sent shape only grows. A new field has a default, a reader passes over what it does not know, and no name changes its meaning. A test reads a file of each older shape.
 - A stored time comes from the system clock, by the one function that reads it.
+- `fs::copy` gives the copy the permissions of its source. A program without the right to write is copied so too, and an open for writing of that copy ends with `Permission denied`: set its time or sync it through a handle for reading, as `keep` of the kept builds does.
 
 ## 5. Sockets
 
 - The peer is a stranger, also when it is our own window: another version of it may run. One function takes the line apart into a type, here `Caller::read`, and all behind it trusts the type.
 - A message has a longest length, and its reader stops there, not after he took the memory. A line above it ends its connection.
 - A refusal carries the key of what it refuses, so the client knows which of his asks it was.
+- A write that ends by its timeout can leave half a line on the link, and the next one then reads as its end. So such a link is cut, and what was to be said goes whole over a new one.
+- A bound on tries starts anew after each success, else a link that lives for days ends at its fifth short fault.
 - An answer can be lost, so a client sends the same key again. The log finds the event of that key, and gives the same receipt with no second effect. The same key with other words is refused.
 - A read or a write of `compio` takes its buffer by value and gives it back in a `BufResult`, also when it fails. Take it back and use it again. `&UnixStream` reads and writes, so one piece of work can read while another one writes.
 - Borrow from the line what you only read: `Word<'a>` is a `Cow` that takes a copy only of a text with an escaped sign, and `&RawValue` passes JSON on unread.

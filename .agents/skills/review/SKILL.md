@@ -27,6 +27,7 @@ Take each piece of state that the change writes, and ask at each event what stan
 | A copy of the agent | What did it take along that belongs to one alone: a name, a count, a claim, an open question? |
 | Another hand: a person, a second agent, a second session | Who wrote last, and did he know what he wrote over? |
 | Nothing, one, very many | No file, no new line, an empty answer. Then ten thousand, and a line of a megabyte |
+| The whole opens from an older copy of it, on this disk or another | What was open then and ended since: does it run twice? What ended or was deleted since: does it live again? What was made there and stands in no log: is it missing? Does the agent hear that it went back? |
 | Something slow or gone: disk, provider, git, network | Who waits behind it, and for how long? |
 | A word that nobody knows, from a newer client or an older log | Does somebody say no, or does it hang? |
 
@@ -48,6 +49,8 @@ Take each piece of state that the change writes, and ask at each event what stan
 | Send what nobody expects | It got no verdict, and the sender waited |
 
 For each look, name the places in the change where it applies, then write one probe for each place: `.agents/skills/testing/probe.py` asks the real program with no build. Give each probe a control, or a broken probe reads as a finding. The best one is the revision before: what broke there too is no fault of this change.
+
+Under `read_only()` `uv run` fails, since it cannot write its cache: run a probe as `python3.14 -B -` with its text by `stdin=`.
 
 ## Find the class, then search for it
 A fault that you found stands seldom alone. Say in one sentence what was believed and is false, such as "a pipe is well when its last part is". Then search for each other place that believes it, and report them as one finding with a list.

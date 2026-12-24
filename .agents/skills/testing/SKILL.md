@@ -88,6 +88,7 @@ Let `cargo xtask check` build, or join a build to its checks by `&&`: with `;` e
 - A call that never ended has no exit code. Name the code that you expect: `if code` takes the `None` of a timeout for a good end.
 - Each test has a folder, a server and a port of its own, and ends its processes and theirs: start it with `start_new_session=True` and send SIGKILL to the group until `ProcessLookupError`, as `kill` in `kits/rex/try.py` does. Wait for each, then remove its folder. Cases and planted faults of a `try.py` run at once.
 - A planted fault plays only the part whose law it breaks, and ends at that law. A repository that a check makes holds only the files that the program under it reads, as `small` in `xtask/check/placed.py`.
+- A person has smaller limits than a check: play the daemon once with 256 open files, the bound that macOS gives to what `launchd` starts. Set it for the child alone, by `preexec_fn`.
 - What a test starts has a limit of its own, such as 30 s, since a planted fault can let it go on. What it leaves at work gets no pipe of the test, `stdout` and `stderr` to `DEVNULL`: who reads the output of its parent waits for its end too.
 - Play your own planted faults of `xtask/check/orders.py` before a landing, `uv run --no-project xtask/check/orders.py 600 1 <words of its name>`: all of them play on main after it.
 
