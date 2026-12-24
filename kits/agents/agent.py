@@ -79,13 +79,12 @@ async def cost():
   return {one["name"]: one["spent"] for one in await agents(ended=True)}
 
 async def recap(since="", everywhere=False) -> str:
-  """Where things stand, for a person who asks or comes back, in a few rows and with no model: what came of his last wish, what waits for him, what each agent has in work, what ended, and the commits. since is 2h, 09:00, yesterday or "monday 18:00", and without it the last time that he asked. everywhere=True takes all sessions of this machine."""
+  """Where things stand, for a person who asks or comes back, in a few rows and with no model: what came of his last wish, what waits for him, what each agent has in work, what ended, and the commits. since is 2h, 09:00, yesterday or "monday 18:00", and without it the last time that he asked. everywhere=True takes all sessions of this machine. Any other words, as recap("red door"), say who has that work in whichever session and since when, or what came of it."""
   who, asked, now = getattr(asking.get(), "who", ""), vars(me).setdefault("recapped", {}), loop().time()
   given = {"since": since or asked.get(who) or "today", "everywhere": everywhere}
   if not everywhere: given |= {"work": await _in_work(), "wish": _last_wish(who)}
-  out = await bash(f"python3 -B {_shlex.quote(settings['folder'] + '/look.py')}", json.dumps(given), timeout=60, ok=(0, 1))
-  if out.code: raise Refused(out.strip())
-  if not everywhere: asked[who] = now
+  out = await bash(f"python3 -B {_shlex.quote(settings['folder'] + '/look.py')}", json.dumps(given), timeout=60)
+  if not everywhere and out[:3] != "Of ": asked[who] = now  # to seek one thing is no look at what is new
   return out.strip()
 
 async def _in_work():

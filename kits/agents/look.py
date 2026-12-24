@@ -1,6 +1,6 @@
 """What happened since a moment: a few rows out of the logs, for a person who comes back. It only reads.
 
-stdin: {"since": "09:00" or seconds, "everywhere": false, "work": [[who, [what, ..]], ..], "wish": {"words", "state", "with", "result"}}. It runs on the python3 of the machine, 3.9 on macOS."""
+stdin: {"since": "09:00" or seconds, "everywhere": false, "work": [[who, [what, ..]], ..], "wish": {"words", "state", "with", "result"}}. A since that is no moment, as "red door", seeks who has that work, in each session. It runs on the python3 of the machine, 3.9 on macOS."""
 import collections, datetime, json, os, pathlib, re, sqlite3, subprocess, sys, time
 
 MOST = 12
@@ -49,14 +49,56 @@ def first(text, most=110):
   row = next((row for row in rows if row[-1] != ":"), rows[0] if rows else "")
   return row if len(row) <= most else row[:most].rsplit(" ", 1)[0] + " …"
 
+def called(db, log):
+  """Its name of now, and the row behind which its own life begins: a copy has the past of its source in front."""
+  name, born = log.parent.name, db.execute("select row from log where key = (select made from life)").fetchone()
+  for (said,) in db.execute("select said from entry where kind = 'named' and undone is null order by row"): name = json.loads(said)[1]
+  return name, born[0] if born else 0
+
+def sought(log, words):
+  """Where these words were said of a piece of work: what others have from this agent and did not end yet, what it was asked and answered, and what a person told it."""
+  db, got = opened(log), {"in work": [], "done": [], "said": []}
+  name, born = called(db, log)
+  hit = lambda text: all(word in text.lower() for word in words)
+  line = lambda text: first(next((row for row in text.splitlines() if hit(row)), text))
+  for at, said in db.execute("select at, said from call join entry on entry.row = call.row where kind = 'ask'"):
+    said = json.loads(said)
+    if said[2][:1] != "@" and hit(str(said[4])): got["in work"].append((at, said[2], line(said[4])))
+  for key, said in db.execute("select key, said from entry where kind = 'ask' and key is not null and row > ? and undone is null", (born,)):
+    if key.split()[0] in ("ask", log.parent.name, name): continue  # it asked itself, as before its past shrinks
+    said = json.loads(said)
+    ended = hit(str(said[3])) and db.execute("select at, said from entry where kind = 'answer' and json_extract(said, '$[2]') = ? order by row desc limit 1", (said[1],)).fetchone()
+    if ended: got["done"].append((ended[0], log.parent.name, "%s → %s" % (line(said[3]), first(json.loads(ended[1])[3]))))
+  for at, said in db.execute("select at, said from entry where kind = 'message' and row > ? and undone is null", (born,)):
+    said = json.loads(said)
+    if said[1][:1] == "@" and hit(str(said[4])): got["said"].append((at, log.parent.name, line(said[4])))
+  return name, got
+
+def whose(logs, own, words, since, now):
+  """Who has a piece of work and since when, who ended it, and whom a person told of it, the newest first."""
+  got, left, named = collections.defaultdict(list), [], {}
+  for log in logs:
+    try:
+      if max(one.stat().st_mtime for one in (log, log.with_name("log-wal")) if one.exists()) < since: continue
+      room = log.parent.parent
+      named[room, log.parent.name], those = sought(log, words.lower().split())
+      for how in those: got[how] += [(at, (room, who), text) for at, who, text in those[how] if at >= since or how == "in work"]
+    except (OSError, ValueError, sqlite3.Error) as no: left.append("%s/%s: %s" % (log.parent.parent.name, log.parent.name, no))
+  told = lambda who: named.get(who, who[1]) + (" of " + home_of(who[0]).name) * (who[0] != own)  # who was asked by the name that he had then
+  found = sum(map(len, got.values()))
+  out = ['Of "%s", in all sessions of this machine since %s: %s.' % (words, datetime.datetime.fromtimestamp(since).strftime("%a %d %b"), count(found, "piece of work", "pieces of work"))]
+  if not found: out += ["A moment reads as 2h, 90m, 3 days, 09:00, yesterday, monday 18:00 or 2026-12-24 09:00."]
+  for how, head, when, most in ("in work", "In work", "%s, for %s: %s", MOST), ("done", "Done", "%s, %s ago: %s", 6), ("said", "You said", "to %s, %s ago: %s", 6):
+    if rows := sorted(got[how], reverse=True): out += ["", "**%s**" % head] + ["- " + when % (told(who), lasted(now - at), text) for at, who, text in rows[:most]] + ["- and %d more" % (len(rows) - most)] * (len(rows) > most)
+  return "\n".join(out + ["", "Not read: " + "; ".join(left[:3])] * bool(left))
+
 def told(log, since):
   """What one agent finished, said to people and still asks them. What a command of a person gave back is no word of its agent, such as the /recap before this one."""
   db = opened(log)
-  since_row = db.execute("select row from log where key = (select made from life)").fetchone()  # a copy begins with the past of its source
-  got = {"name": log.parent.name, "born": log.parent.name, "done": [], "said": [], "waits": []}
-  for (said,) in db.execute("select said from entry where kind = 'named' and undone is null order by row"): got["name"] = json.loads(said)[1]
+  name, born = called(db, log)
+  got = {"name": name, "born": log.parent.name, "done": [], "said": [], "waits": []}
   asked = {}
-  for at, kind, said in () if since is None else db.execute("select at, kind, said from entry where at >= ? and row > ? and undone is null and kind in ('answer', 'say') order by row", (since, since_row[0] if since_row else 0)):
+  for at, kind, said in () if since is None else db.execute("select at, kind, said from entry where at >= ? and row > ? and undone is null and kind in ('answer', 'say') order by row", (since, born)):
     said = json.loads(said)
     if kind == "say" and str(said[2] or "@")[0] == "@" and str(said[1])[:7] != "command": got["said"].append((at, said[4]))
     elif kind == "answer": asked[said[2]] = at, said[3]
@@ -66,6 +108,11 @@ def told(log, since):
   for name, at, said in db.execute("select call.name, at, said from call join entry on entry.row = call.row where kind = 'ask' and json_extract(said, '$[2]') like '@%'"):
     if not re.search(r"state\\?['\"]: \\?['\"]paused", said): got["waits"].append((at, name, first(json.loads(said)[4])))
   return got
+
+def home_of(room):
+  """The folder in which a session works."""
+  try: return pathlib.Path((room / "folder").read_text().strip())
+  except (OSError, ValueError): return room
 
 def lasted(seconds):
   m = int(seconds // 60)
@@ -84,7 +131,7 @@ def main():
   home = pathlib.Path(os.environ.get("FURB_HOME") or pathlib.Path.home() / ".furb")
   own = pathlib.Path(said["session"]) if said.get("session") else pathlib.Path(os.environ["TMPDIR"]).resolve().parents[1]
   since = moment(said["since"], now)
-  if since is None: sys.exit("no moment reads as %r. Say 2h, 90m, 3 days, 09:00, yesterday, monday 18:00 or 2026-12-24 09:00" % said["since"])
+  if since is None: return print(whose((home / "sessions").glob("[!.]*/[!.]*/log"), own, said["since"], now - 30 * 86400, now))
   rooms = collections.defaultdict(list)
   left = []
   for log in (home / "sessions" if said.get("everywhere") else own).glob("*/*/log" if said.get("everywhere") else "*/log"):
@@ -96,8 +143,7 @@ def main():
     except (OSError, ValueError, sqlite3.Error) as no: left.append("%s/%s: %s" % (log.parent.parent.name, log.parent.name, no))
   rows, waits, places = [], [], {}
   for room, agents in rooms.items():
-    try: place = pathlib.Path((room / "folder").read_text().strip())
-    except (OSError, ValueError): place = room
+    place = home_of(room)
     places[place] = 1
     given = {one["name"] for one in agents if one["name"] != one["born"]}
     for one in agents: one["name"] += "~1" * (one["name"] == one["born"] and one["name"] in given)  # who ended gave his name to a living one

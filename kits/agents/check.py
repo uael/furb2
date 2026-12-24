@@ -16,11 +16,11 @@ PLANTS = [
   ("a model that a person gave to one agent goes with the next change of the settings", "words[:1] != (me.model,): me.own_model = True", "False: pass"),
   ("a second try with the same model makes it the own one", "words[:1] != (me.model,)", "True"),
   ("the settings bring the effort max to each helper", '_take(re.sub(r"/max$", "/high", value))', "_take(value)"),
-  ("each recap begins at the same moment", "  if not everywhere: asked[who] = now\n", ""),
+  ("each recap begins at the same moment", "asked[who] = now  #", "pass  #"),
   ("what an agent asks itself is told as work", ' and ask.get("who") != one["name"]]', "]"),
   ("one that stands still is told as at work", '", stands still" * bool(one.get("halted"))', '""'),
   ("a recap of all sessions tells this one alone", '"everywhere": everywhere', '"everywhere": False'),
-  ("a moment that nobody can read is told as what happened", "  if out.code: raise Refused(out.strip())\n", ""),
+  ("a recap that broke is told as what happened", "json.dumps(given), timeout=60)", "json.dumps(given), timeout=60, ok=None)"),
   ("a list of agents is printed whole", "  def __repr__(self): return repr(_cut(dict(self)))", "  pass"),
   ("each agent thinks as long as who began it", 're.sub(r"/max$", "/high", me.model)', "me.model"),
   ("an error pauses its agent", "def _pause(name, what,", "@on('done')\ndef _erred(id, value, error): error and _pause('', 'pause', error)\n\ndef _pause(name, what,"),
@@ -386,8 +386,8 @@ def cleaned(texts, Walk):
     if waiting(w, "agents"): return f"with {given} and {days} days it looks for what is old"
 
 def recapped(texts, Walk):
-  """recap() asks its own program wherever the agent works, and a moment that it cannot read raises with those that it can."""
-  for code, got, reads in (0, "Since Thu 09:00, 2 h ago", "SAID Since Thu 09:00"), (1, "no moment reads as 'soon'", "Refused: no moment reads as 'soon'"):
+  """recap() asks its own program wherever the agent works, and what breaks there raises with what it said."""
+  for code, got, reads in (0, "Since Thu 09:00, 2 h ago", "SAID Since Thu 09:00"), (1, "no room is left", "/kits/agents/look.py\nno room is left"):
     w = Walk(texts, ["agents"]); w.step("ask", "ask99", "int", "work", [])
     w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["me.cwd = '/elsewhere'\nprint('SAID', await recap('2h', everywhere=True))", 100])
     runs = [(n, a[2]) for n, a in w.open.items() if a[0] == "bash"]

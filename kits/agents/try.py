@@ -75,6 +75,17 @@ def stands(home, program):
   if code or said != "Since Thu 24 Dec 11:59, in this session: nobody ended a task.\n\n**You asked last**: a red door\n\nIt is done. Go and see it.\n\n**Waits for you**\n- main, for 30 h 00 min: Shall the door be red?\n\n| Who | In work |\n| --- | --- |\n| smith | Paint the door; Hang the lamp |\n| cook | Bake |\n": return "it says %s %s" % (code, said)
   return lacks(recap(home, program, "1h", wish={"words": "a red door", "state": "open", "with": "smith, cook", "result": ""})[1], "It is open, with smith, cook.")
 
+def whose(home, program):
+  """Where a piece of work is done: who has it since when, in whichever session, who ended it, and whom he told of it. Who was renamed stands there by his name of now, and a copy does not answer for its source."""
+  door = ended(3, "ask3", "Look at the shed.\nPaint the red door", "It is painted.")
+  log(home, "s1", "main", [(800, "ask", None, ["room", "forge", "str", "The RED door needs a lock", []]), (1, "ask", None, ["room", "cook", "str", "Paint the door blue", []]), (2, "ask", None, ["room", "@people", "bool", "Shall it be a red door?", []]), (4, "message", "ada", ["@ada", "", "", "I want a red door"]), (4, "message", "kid", ["kid", "", "", "The red door is a nice one"])])
+  log(home, "s1", "forge", [*door, (.5, "named", "main main.talk1", ["smith", "main"])])
+  log(home, "s1", "twin", [*door, *ended(.1, "ask9", "Which red door stays?", "all", who="twin")], born=2)
+  log(home, "s2", "main", [(.5, "ask", None, ["room", "judge", "str", "Is the red door right?", []])], folder="/work/two")
+  code, said = recap(home, program, "Red door")
+  if code or said != 'Of "Red door", in all sessions of this machine since Tue 24 Nov: 4 pieces of work.\n\n**In work**\n- judge of two, for 30 min: Is the red door right?\n- smith, for 33 days 8 h: The RED door needs a lock\n\n**Done**\n- smith, 3 h 00 min ago: Paint the red door → It is painted.\n\n**You said**\n- to main, 4 h 00 min ago: I want a red door\n': return "it says %s %s" % (code, said)
+  return lacks(recap(home, program, "lamp")[1], ": 0 pieces of work.\nA moment reads as 2h, 90m")
+
 def quiet(home, program):
   """With nothing to tell it says so."""
   log(home, "s1", "main", ended(9, "ask1", "Dig the well", "It is dug.", who="kid"))
@@ -96,17 +107,16 @@ def moments(home, program):
   day = lambda d, h=0, m=0: datetime.datetime(2026, 12, d, h, m).timestamp()
   for words, want in (("90m", NOW - 5400), ("3 days", NOW - 3 * 86400), ("since 2 hours", NOW - 7200), ("09:15", day(24, 9, 15)), ("18:00", day(23, 18)), ("18h", NOW - 18 * 3600), ("9h30", day(24, 9, 30)), ("today", day(24)), ("yesterday", day(23)), ("yesterday 18:00", day(23, 18)), ("monday 18:00", day(21, 18)), ("thursday 18:00", day(17, 18)), ("2026-12-20 08:30", day(20, 8, 30)), ("today 18:00", None), ("2026-12-30", None), ("soon", None), ("25:00", None), ("", None)):
     if made.moment(words, NOW) != want: return "%r is %s and not %s" % (words, made.moment(words, NOW), want)
-  code, said = recap(home, program, "soon")
-  if code != 1 or "no moment reads as 'soon'. Say 2h" not in said: return "it says %s %s" % (code, said)
 
 CASES = {
-  session: [('one["name"] in given)', "False)"), ("order by row\"): got[\"name\"] = json.loads(said)[1]", "order by row\"): pass"), ("and row > ? and", "and ? >= 0 and"), ("where at >= ? and", "where ? > 0 and"), ('not in ("ask", ', "not in ("), ('str(said[2] or "@")[0] == "@"', "True"), ("rows.sort(key=lambda x: (-x[0], x[1]))", "rows.sort(key=lambda x: x[1])")],
-  machine: [("except (OSError, ValueError, sqlite3.Error) as no: left", "except ZeroDivisionError as no: left"), ('"%s of %s" % (one["name"], place.name)', 'one["name"]'), ('if row[-1] != ":"', "if row"), (' and row.strip()[:1] != "|"', "")],
-  waits: [("from call join entry on entry.row = call.row", "from entry left join call on entry.row = call.row"), ("if not re.search(r\"state", "if True or re.search(r\"state"), ('if fresh or one["waits"]', "if fresh")],
+  session: [('one["name"] in given)', "False)"), ("order by row\"): name = json.loads(said)[1]", "order by row\"): pass"), ("where at >= ? and row > ? and", "where at >= ? and ? >= 0 and"), ("where at >= ? and", "where ? > 0 and"), ('not in ("ask", ', "not in ("), ('str(said[2] or "@")[0] == "@"', "True"), ("rows.sort(key=lambda x: (-x[0], x[1]))", "rows.sort(key=lambda x: x[1])")],
+  machine: [("append(one)\n    except (OSError, ValueError, sqlite3.Error) as no", "append(one)\n    except ZeroDivisionError as no"), ('"%s of %s" % (one["name"], place.name)', 'one["name"]'), ('if row[-1] != ":"', "if row"), (' and row.strip()[:1] != "|"', "")],
+  waits: [("name, at, said from call join entry on entry.row = call.row", "name, at, said from entry left join call on entry.row = call.row"), ("if not re.search(r\"state", "if True or re.search(r\"state"), ('if fresh or one["waits"]', "if fresh")],
   stands: [("  if wish: out +=", "  if 0: out +="), ('"; ".join(first(text, 80) for text in those)', "first(those[0], 80)"), ("  if not isinstance(words, str): return words\n", ""), ('", with " + wish["with"]', '""'), (' and str(said[1])[:7] != "command"', "")],
+  whose: [("named.get(who, who[1])", "who[1]"), ("* (who[0] != own)", "* 0"), ('if said[2][:1] != "@" and hit', "if hit"), ('if said[1][:1] == "@" and hit', "if hit"), (" or how == \"in work\"", ""), ("text.lower() for word", "text for word"), ("next((row for row in text.splitlines() if hit(row)), text)", "text"), ('if key.split()[0] in ("ask", log.parent.name, name): continue', "if 0: continue")],
   quiet: [("if not rows and not waits and not commits and not work and not wish: out", "if False: out")],
   commits: [('"--since=@%d" % since', '"--all"')],
-  moments: [("days=7 if named else 1", "days=1"), ("and not any(word in DAYS for word in words): return None", "and False: return None"), (' % said["since"])', ")")],
+  moments: [("days=7 if named else 1", "days=1"), ("and not any(word in DAYS for word in words): return None", "and False: return None")],
 }
 
 def main():
