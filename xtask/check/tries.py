@@ -26,8 +26,9 @@ class Room:
   def put(self, **files):
     for name, text in files.items(): (self.at / name).write_text(text)
   def git(self, *words, **env): return subprocess.run(["git", "-c", "user.name=a", "-c", "user.email=a", *words], cwd=self.at, env={**os.environ, **env}, capture_output=True, text=True, check=True).stdout
-  def tries(self, *words):
-    env = {**os.environ, "FURB": "/usr/bin/true", **{f"GIT_{who}_{what}": "a" for who in ("AUTHOR", "COMMITTER") for what in ("NAME", "EMAIL")}}
+  def tries(self, *words, **more):
+    env = {**os.environ, "FURB": "/usr/bin/true", **{f"GIT_{who}_{what}": "a" for who in ("AUTHOR", "COMMITTER") for what in ("NAME", "EMAIL")}, **more}
+    env = {name: value for name, value in env.items() if value is not None}
     got = subprocess.run([sys.executable, "-B", self.program, *words], cwd=self.at, env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL)
     return got.returncode, got.stdout.strip(), got.stderr.strip()
 
@@ -91,6 +92,19 @@ def ends(room):
     'for n in $(seq 2); do cargo --version 2>&1 | grep -E "a|b"; done; echo "${FURB:-none}"', 'cargo --version; python3 -c ""; echo "${FURB:-none}"', 'cargo --version; echo "$(python3 -c "")${FURB:-none}"')}
   if [*said.values()] != [["none"], ["/usr/bin/true"], ["/usr/bin/true"]]: return f"a line of cargo alone waits for a furb, or another one gets none: {said}"
 
+def once(room):
+  """The furb of one Rust is built once for all that play it, also at the same moment. A line of Rust, a planted fault there and a text that a crate takes each give another one."""
+  tools, count = room.at.parent / "tools", room.at.parent / "count"
+  tools.mkdir(); (tools / "cargo").write_text(f'#!/bin/sh\necho >> {count}; sleep 0.5; mkdir -p target/release; cat crates/a/a.rs crates/a/a.sql > target/release/furb\n'); (tools / "cargo").chmod(0o755)
+  (room.at / "crates/a").mkdir(parents=True); room.put(**{"crates/a/a.rs": "rust", "crates/a/a.sql": "+sql"}); room.git("add", "crates"); room.git("commit", "-q", "-m", "b")
+  def plays(*words): return room.tries(*words, "--", "sh", "-c", 'cat "$FURB"; case "$FURB" in "$PWD"/*) ;; *) echo elsewhere;; esac', FURB=None, PATH=f"{tools}:{os.environ['PATH']}")[:2]
+  with ThreadPoolExecutor(2) as pool: both = [*pool.map(plays, ("mine", "other"))]
+  if both != [(0, "rust+sql")] * 2 or (many := count.read_text().count("\n")) != 1: return f"one Rust is built twice: {both} {many}"
+  if (got := plays("mine", "--plant", "crates/a/a.rs", "rust", "bad")) != (0, "bad+sql"): return f"a planted fault in the Rust is not built: {got}"
+  room.put(**{"crates/a/a.sql": "+new"})
+  if (got := plays("crates")) != (0, "rust+new"): return f"a text of a crate is not built: {got}"
+  room.git("checkout", "-q", "crates")
+
 def judged(laws, room):
   """The first of these laws that does not hold."""
   before = room.git("status", "--porcelain")
@@ -113,12 +127,15 @@ PLANTS = [  # what is broken in the program, the law that sees it, and the part 
   ("a line of cargo alone", ends, 'return "cargo" in begun', "return False"),
   ("the exit code", ends, "return max(codes, key=abs)", "return 0"),
   ("the copy of the same files", pair, "mark(one).read_text() != key", "False"),
+  ("one Rust is built twice", once, "fcntl.flock(mine, fcntl.LOCK_EX)", "pass"),
+  ("a planted fault in the Rust", once, ' + git("diff", "HEAD", "--", *parts.RUST, at=to)', ""),
+  ("a text of a crate", once, '"crates/*.sql", ', ""),
   ("a copy that rests", pair, "< RESTS: continue", "< RESTS or True: continue"),
 ]
 
 def main():
   folder, right = TMP / f"furb-tries/{os.getpid()}", [PROGRAM.read_text(), PARTS.read_text()]
-  plays = [(laws, right) for laws in (files, lines, draft, pair, ends)]
+  plays = [(laws, right) for laws in (files, lines, draft, pair, ends, once)]
   sound = len(plays)
   for law, laws, old, new in PLANTS:
     if (many := sum(text.count(old) for text in right)) != 1: sys.exit(f"the fault for {law!r} finds its place {many} times")

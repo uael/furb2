@@ -27,11 +27,12 @@ import os, sys
 if sys.version_info < (3, 14): os.execvp("uv", ["uv", "run", "-q", "--no-project", __file__, *sys.argv[1:]])
 import contextlib, fnmatch, functools, hashlib, json, pathlib, re, shutil, signal, subprocess, threading, time, tomllib
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+import parts
 
 for name in [name for name in os.environ if name.startswith("GIT_")]: del os.environ[name]  # git names its folder to a hook, and a `git init` of a check would then write into this repository
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 LOGS = ROOT / "target/xtask"  # what each check said, for who follows it
-RUST = ["crates/*.rs", "crates/*/Cargo.toml", "xtask/src", "xtask/Cargo.toml", "xtask/clippy.toml", "Cargo.toml", "Cargo.lock", "clippy.toml", "rust-toolchain.toml", ".cargo"]  # all that a build of the workspace reads
+RUST = [*parts.RUST, "xtask/src", "xtask/Cargo.toml", "xtask/clippy.toml", "clippy.toml"]  # all that a build of the workspace reads
 TEXTS = ["crates/furb-agent/text", "crates/furb-agent/interpreter", "kits", "crates/furb-window/widgets"]  # what the program reads as it runs
 NAMED = re.compile("FAULT|NOT SEEN|Error|Broken")  # a line that names a fault can stand far above the end of what a check said
 MOST = 30  # seconds by the clock for a check, from its start to its end
@@ -236,7 +237,7 @@ def build():
 @functools.cache
 def landed():
   """The names that let a check play what landed last, when that is of the Rust that stands here: one case then waits for no build of anybody. Its link, since a landing may take the folder behind it away."""
-  ready, rust = ROOT / "target/ready", ["crates/*.rs", "crates/*/Cargo.toml", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo"]
+  ready, rust = ROOT / "target/ready", parts.RUST
   if "FURB" in os.environ or not (ready / "furb").exists(): return {}
   same = subprocess.run(["git", "diff", "--quiet", ready.resolve().name, "--", *rust], cwd=ROOT, stderr=subprocess.DEVNULL).returncode == 0
   new = subprocess.run(["git", "ls-files", "-o", "--exclude-standard", "--", *rust], cwd=ROOT, capture_output=True).stdout

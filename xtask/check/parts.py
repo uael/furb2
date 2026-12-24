@@ -7,6 +7,8 @@
 # ///
 import collections, ctypes, os, pathlib, re, subprocess, sys, tempfile
 
+RUST = ["crates/*.rs", "crates/*.sql", "crates/*/Cargo.toml", "crates/furb-agent/interpreter/renew.py", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo"]  # all that a build of furb reads, also the texts that a crate takes by include_str!
+
 def cloned(folder, to):
   """A copy of a folder, which takes room on the disk only where one of the two changes. macOS makes it by one call: `cp -Rc` makes one for each file, and took over 3 minutes for a target of 134,000."""
   if sys.platform == "darwin" and not ctypes.CDLL(None).clonefile(os.fsencode(folder), os.fsencode(to), 0): return

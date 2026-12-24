@@ -28,13 +28,12 @@ Run a command on main with your files over it, and with no open edit of anybody 
 It finds by itself which furb the command plays: the newest that landed, or one that it builds when the Rust differs from that, always with the texts of the copy. $FURB names another one.
 A copy is a folder try<n> of its own that the next call takes again, so a build after an edit takes seconds. Each call makes it anew from main and your files as they stand then: no work lives in it, and one that rests for hours goes.
 It gives the exit code of the command."""
-import argparse, concurrent.futures, contextlib, fcntl, itertools, os, pathlib, shlex, shutil, subprocess, sys, tempfile, time
+import argparse, concurrent.futures, contextlib, fcntl, hashlib, itertools, os, pathlib, shlex, shutil, subprocess, sys, tempfile, time
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "xtask/check"))
 import parts
 
 DRAWN = ["xtask/check/orders.py", "crates/furb-agent/text", "crates/furb-agent/interpreter", "kits"]
-RUST = ["crates/*.rs", "crates/*/Cargo.toml", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo"]  # all that a build of furb reads
 RESTS = 12 * 3600  # seconds after which a copy that nobody took goes, with what was built in it
 
 def git(*words, at=".", ok=(0,), **env):
@@ -146,21 +145,38 @@ def cargoes(command):
   begun = {word for before, word in itertools.pairwise(words) if set(before) <= set(";|&(") or before == "do"}
   return "cargo" in begun and begun <= {"cargo", *READS} and not any(sign in command[2] for sign in "\n`") and not any("$(" in word for word in words)
 
+def built(to, env, main, landed):
+  """The furb of the Rust in this copy, with its planted faults. The first copy that holds this Rust builds it, and each other one waits for that and takes it: one of five builds was of a Rust that had been built already."""
+  same = git("ls-files", "-s", "--", *parts.RUST, at=to) + git("diff", "HEAD", "--", *parts.RUST, at=to)
+  shelf = to.parent / "furbs"; shelf.mkdir(exist_ok=True)
+  one = shelf / hashlib.sha256(same.encode()).hexdigest()[:16]
+  own = to / "target/tried" / one.name / "furb"  # in the tree of the copy, as if it was built there
+  with open(f"{one}.lock", "a+") as mine:
+    fcntl.flock(mine, fcntl.LOCK_EX)
+    if not one.exists():
+      began = time.time()
+      with open(main / ".git/land.lock", "a+") as file:  # no landing builds there meanwhile
+        if landed.exists() and not (to / "target/release").exists(): fcntl.flock(file, fcntl.LOCK_SH); seeded(landed, to / "target", ("release",))
+      if code := subprocess.run(["nice", "-n", "10", "cargo", "build", "-q", "-j", "8", "--workspace", "--release"], cwd=to, env=env).returncode: sys.exit(code)  # as a landing builds it, since another choice of crates builds those from outside again
+      print(f"[furb was built in {time.time() - began:.0f} s]", file=sys.stderr, flush=True)
+      new = shelf / f"{one.name}.new"; new.unlink(missing_ok=True)  # of a run that was killed
+      parts.cloned(to / "target/release/furb", new); new.rename(one)
+    os.utime(one); os.utime(mine.name)
+    if not own.exists(): shutil.rmtree(own.parents[1], ignore_errors=True); own.parent.mkdir(parents=True); parts.cloned(one, own)
+  for old in shelf.iterdir():
+    if time.time() - old.stat(follow_symlinks=False).st_mtime > 3600: old.unlink(missing_ok=True)  # each is 20 MB, and some hundred come in an hour of many
+  return own
+
 def readied(command, to):
   """The environment in which the command plays the right furb. It builds only when the Rust there is not that of the newest that landed."""
   env = {k: v for k, v in os.environ.items() if k[:4] != "GIT_" and k not in ("FURB", "FURB_ROOT", "FURB_BIN")}
   main = main_folder()
   ready, landed = (main / "target/ready").resolve(), main.parent / ".tmp/furb-v2-land/target"
   furb, cargo = os.environ.get("FURB") or str(ready / "furb"), cargoes(command)
-  differs = subprocess.run(["git", "diff", "--quiet", ready.name, "--", *RUST], cwd=to, capture_output=True).returncode  # what is no commit here differs too
+  differs = subprocess.run(["git", "diff", "--quiet", ready.name, "--", *parts.RUST], cwd=to, capture_output=True).returncode  # what is no commit here differs too
   if cargo: seeded(main / "target", to / "target", ("debug", "door", "lint")); return env  # it builds what it needs
   if differs and "FURB" not in os.environ:
-    began = time.time()
-    with open(main / ".git/land.lock", "a+") as file:  # no landing builds there meanwhile
-      if landed.exists() and not (to / "target/release").exists(): fcntl.flock(file, fcntl.LOCK_SH); seeded(landed, to / "target", ("release",))
-    if code := subprocess.run(["nice", "-n", "10", "cargo", "build", "-q", "-j", "8", "--workspace", "--release"], cwd=to, env=env).returncode: sys.exit(code)  # as a landing builds it, since another choice of crates builds those from outside again
-    print(f"[furb was built in {time.time() - began:.0f} s]", file=sys.stderr, flush=True)
-    furb = str(to / "target/release/furb")
+    furb = str(built(to, env, main, landed))
   return env | {"FURB": furb, "FURB_BIN": furb, "FURB_ROOT": str(to)}
 
 def runs(command, at, env, **how):

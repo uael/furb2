@@ -5,7 +5,7 @@ It plays xtask/check/all.py in a repository of its own, with checks of one line 
 # requires-python = "==3.14.*"
 # [tool.furb.door]
 # when = "change"
-# reads = ["xtask/check/all.py", "xtask/check/stacks"]
+# reads = ["xtask/check/all.py", "xtask/check/parts.py", "xtask/check/stacks"]
 # ///
 import os, pathlib, shutil, signal, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -50,7 +50,7 @@ def played(source, only=""):
     root = pathlib.Path(at) / "r"
     (root / "xtask/check").mkdir(parents=True)
     git = lambda *words: subprocess.run(["git", "-C", root, "-c", "user.name=a", "-c", "user.email=a@b", *words], check=True, capture_output=True)
-    (root / "xtask/check/all.py").write_text(source)
+    (root / "xtask/check/all.py").write_text(source); shutil.copy(ROOT / "xtask/check/parts.py", root / "xtask/check")
     (root / ".gitignore").write_text("target\n")
     for name, (reads, body) in CHECKS.items():
       (root / f"xtask/check/{name}.py").write_text((HEAD + body).format(name=name, reads=reads, out=root.parent))
