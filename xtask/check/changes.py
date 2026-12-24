@@ -153,7 +153,8 @@ def late(wrong):
   s.until("word to its maker", 20, lambda: s.rows("select 1 from entry where kind = 'message' and said like '%is back in each agent%' and said like '%a rare fault%'"))
   if engine.read_text() != first or json.loads((s.place / "texts.json").read_text())[""]["now"] != first: wrong.append("the text before is not back in its file and in texts.json")
   for agent in "main", "reader":
-    if json.loads(s.rows(f"select said from entry where kind = 'furb' and undone is null order by row desc limit 1", agent)[0][0])[1] != first: wrong.append(f"{agent} runs the text that failed")
+    ran = s.rows("select said from entry where kind = 'furb' and undone is null order by row desc limit 1", agent)
+    if (json.loads(ran[0][0])[1] if ran else first) != first: wrong.append(f"{agent} runs the text that failed")  # one that slept meanwhile heard of neither text
   return s
 
 def overtaken(wrong):
