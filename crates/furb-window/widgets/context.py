@@ -137,7 +137,7 @@ def context(wide):
   used, about, window, holds = filled_then(of["upto"]) if of.get("upto") else filled(view.agent)
   way = "Kind" if of.get("upto") else fills.by
   mark, share, rows = "≈ " * about, used / (window or 1), []
-  one = lambda name, n, color, on_=False, part="", **o: text((name, "bold" if on_ else ""), lead=(part + "■ ", color), right=[(thousands(n), "" if on_ else "dim"), ((f"{n / window:>7.1%}" if name != "Everything" or not me.beside else f" of {thousands(window)}".rjust(7)) if window else "", "faint")], cut=True, fill="mark" if on_ else "", **o)
+  one = lambda name, n, color, on_=False, part="", **o: text((name, "bold" if on_ else ""), lead=(part + "■ ", color), right=[] if not used and not me.known else [(thousands(n), "" if on_ else "dim"), ((f"{n / window:>7.1%}" if name != "Everything" or not me.beside else f" of {thousands(window)}".rjust(7)) if window else "", "faint")], cut=True, fill="mark" if on_ else "", **o)
   if fills.open:  # it stands on the row of the input and grows upward, so what comes and goes with a press is at its top, and no row moves under the pointer
     rows = [*[text("")] * (not me.beside), *(largest(wide) if me.beside else []), *earlier(wide, window), *[text(*[(f"  {by}  ", "bold mark" if by == way else "dim", f"by {by}") for by in ("Kind", "Cache")], cut=True), text("")] * (not of.get("upto"))]
     those = [one("Everything", used, "dim", bool(view.read) and not of.get("kind"), on="kind ")]

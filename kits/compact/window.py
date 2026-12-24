@@ -30,7 +30,7 @@ def _(below, a, whole=False):
   if not mine(a): return below
   had, has, stay = sizes(a)
   if not whole:
-    size = [(f"  {thousands(had)} to {thousands(has)} tokens" if has else f"  {thousands(had)} tokens{' before' * bool(a.value)}", "dim")] * bool(had)
+    size = [(f"  {thousands(had)} to {thousands(has)} tokens" if has else f"  {thousands(had)} tokens{' before' * bool(a.value)}", "dim")] * bool(had and (a.value or a.end is None))  # until its end is known here, no size is said
     return ["Compacting the context" if a.end is None else "Could not compact the context" if a.error else "Compacted the context", *size]
   if not a.value: return text((str(a.words[2]), "dim"), most=12)
   kept = [name for name in a.value["keep"] if name in stay]

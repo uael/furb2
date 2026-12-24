@@ -383,7 +383,7 @@ def talked(i):
     under, many_ = shared()
     if view.agent not in (i.who, i.to) or i.key in under and not folds.get(under[i.key]): return None
     said, open_ = worded(i.text), folds.get(i.key)
-    names_ = [(i.who, "")] + [(" to ", "faint"), (i.to if open_ or i.key not in many_ else f"{many_[i.key]} agents", "")] * bool(i.to and i.to != view.agent)
+    names_ = [(i.who, "")] + [(" to ", "faint"), (i.to if open_ or i.key not in many_ else f"{many_[i.key]} agents", "")] * bool(i.to)
     if open_: return column("", box(column(text(*names_, *about, right=[*mark, (" ▾", "faint")], cut=True, on=f"more {i.key}"), markdown(said)), edge="none", left=2, inset=2))
     return column(None if i.key in stacked() else "", box(text(*names_, ("  " + gist(said), "dim"), lead=("▸ ", "faint"), right=[("  ", ""), *mark], cut=True, on=f"more {i.key}"), edge="none", left=2, inset=2))
   if not person: return column("", box(column(head, markdown(i.text)), edge="none", left=2, inset=2))

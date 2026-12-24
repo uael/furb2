@@ -39,7 +39,7 @@ def asked_itself(a, i):
   says = [*show("inner", a)]
   if runs: says[:1] = shine(says[0] if isinstance(says[0], str) else says[0][0])
   head = text(*[(p, "" if runs else "dim") if isinstance(p, str) else p for p in says], *now_, *fails, lead=sign, cut=True, on=f"inner {name}",
-    right=["  ", (seconds(int(a.lasted) if runs else a.lasted), "dim"), *[("  ■ stop", "faint", f"end {name}")] * runs, (" ▾" * bool(opened(a, i)), "faint")])
+    right=["  ", (seconds(int(a.lasted) if runs else a.lasted) if runs or a.lasted >= 1 else "", "dim"), *[("  ■ stop", "faint", f"end {name}")] * runs, (" ▾" * bool(opened(a, i)), "faint")])
   return column(None if i.key in stacked() else "", box(head, edge="none", pad=2), box(show("inner", a, True), edge="none", left=4, inset=2) if opened(a, i) else None)
 
 @widget("talk")
