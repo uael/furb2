@@ -146,7 +146,7 @@ def became(node, i):
   if i.key not in own.under: own.under[i.key] = [r["state"] for r in rows if (r["state"] != "open" or r.get("report")) and r["who"] == i.who and (says(i, r) or handed(i, r))]
   if not own.under[i.key]: return node
   words = {"open": "open", "done": "done", "dropped": "dropped", "refused": "refused", "rule": "holds always"}
-  return headed(node, [(f"{SIGNS[s][0]} {n if (n := own.under[i.key].count(s)) > 1 else ''}{' ' * (n > 1)}{words[s]}  ", "faint", "wishes") for s in words if s in own.under[i.key]]) or node
+  return headed(node, [(f"{SIGNS[s][0]} {n if (n := own.under[i.key].count(s)) > 1 else ''}{(' ' * (n > 1) + words[s]) * (me.width >= 80)}  ", "faint", "wishes") for s in words if s in own.under[i.key]]) or node
 
 def headed(node, said):
   """A copy of a message with these pieces before what stands at the end of its first row, or None where nothing stands."""

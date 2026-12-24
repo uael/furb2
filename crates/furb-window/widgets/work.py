@@ -51,7 +51,7 @@ def work(wide, most):
   under = len(rows) - list_.first - most
   head = text((title, "dim"), *told, cut=True, on=f"work {on}")
   why, shown = why_rest(), []
-  room_ = 9 - min(len(rows), most) if most > 3 else 0  # the steps of what is in work stand below it while the list is short, else the one that goes on now
+  room_ = 9 - min(len(rows), most) if most > 3 else 0  # steps of what is in work stand below it while the list is short, else that of now
   for r in rows[list_.first:list_.first + most]:
     shown.append(one(r))
     steps = [s for s in r[5] if s[1] != "done" or len(r[5]) <= room_] if r[0] == "works" else []
