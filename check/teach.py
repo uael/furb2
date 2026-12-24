@@ -421,6 +421,7 @@ def cleared():
     with open(PLACE / f"{place.name}.lock", "w") as lock:
       try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
       except OSError: continue
+      if not place.is_dir(): continue  # another batch took it away since the list was made
       last = max((log.stat().st_mtime for log in place.glob("h/sessions/*/*/log")), default=place.stat().st_mtime)
       if time.time() - last > (48 if (place / "kept").exists() else 3) * 3600: shutil.rmtree(place, ignore_errors=True)
 
@@ -447,7 +448,7 @@ def played(model, name, text, label, task, proof, files, how, place):
     if (text / part).exists(): shutil.copytree(text / part, place / "text" / part, symlinks=True)
   env = kills.alone(kills.goes(place), model, place / "text")  # nothing of a person: no rule, no skill and no login but the accounts
   laid(name, files, place / "w")
-  subprocess.run(["sh", "-c", "git init -q && git add -A && git -c commit.gpgsign=false -c user.name=check -c user.email=check@localhost commit -qm base"], cwd=place / "w", check=True)
+  subprocess.run(["sh", "-c", "git init -q && git add -A && git -c commit.gpgsign=false -c user.name=check -c user.email=check@localhost commit --allow-empty -qm base"], cwd=place / "w", check=True)
   if proves(place / "w", proof): return {"held": False, "why": ["its proof holds before the work"]}, f"== {name}: its proof holds before the work, so it proves nothing"
   with lives(place, env):
     began = time.monotonic()
