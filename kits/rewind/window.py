@@ -9,12 +9,13 @@ def heard(said):
   if "past" in said: firsts.clear()
   for f in [said["entry"]] if "entry" in said else said.get("past") or []:
     agent, row, words = f["agent"], f["row"], f["said"]
-    if words[0] == "done" and words[2] and isinstance(words[2], list) and str(words[2][-1])[:20] == "changed by commands\n" and not f.get("undone"): changed_by[agent, row] = words[2][-1]
+    if f.get("undone") and changed_by.pop((agent, row), None): by_.key = None  # a step can be undone after it was seen
+    elif words[0] == "done" and words[2] and isinstance(words[2], list) and str(words[2][-1])[:20] == "changed by commands\n" and not f.get("undone"): changed_by[agent, row] = words[2][-1]
     if f["cause"] or f.get("undone"): continue
     match words:
       case ["message", who, to, _, text] if who[:1] == "@" and to != "@people": moments[agent, row] = f["at"], who[1:], text, who == "@" + me.who
       case ["ask", _, _, text, _, who] if who[:1] == "@": moments[agent, row] = f["at"], who[1:], text, who == "@" + me.who
-      case ["back", to, _, _, given]: backs.setdefault(agent, {})[row] = to, (given or {}).get("undo", row); firsts.clear()
+      case ["back", to, _, _, given]: backs.setdefault(agent, {})[row] = to, (given or {}).get("undo", row), (given or {}).get("files"); firsts.clear(); by_.key = None
 
 @on("shows")
 def _(agent): firsts.clear()  # each view has its own first item of what was left
@@ -23,7 +24,7 @@ def left(agent):
   """The rows that an agent went back from: the first, the last, and the one that brings them back."""
   gone, upto = [], float("inf")
   while row := max((r for r in backs.get(agent, {}) if r <= upto), default=0):
-    to, undo = backs[agent][row]
+    to, undo, _ = backs[agent][row]
     gone.append((to, row - 1, undo))
     upto = to - 1
   return gone
@@ -77,7 +78,9 @@ def commanded():
   if by_.key != len(changed_by):
     by_.key, by_.got = len(changed_by), {}
     sums, home = {}, me.folder.rstrip("/") + "/"
-    for (agent, _), said in sorted(changed_by.items(), key=lambda one: one[0][1]):
+    back = {agent: [(lo, hi) for lo, hi, _ in left(agent) if backs[agent][hi + 1][2]] for agent, _ in changed_by}  # the files went back too
+    for (agent, at), said in sorted(changed_by.items(), key=lambda one: one[0][1]):
+      if any(lo <= at <= hi for lo, hi in back[agent]): continue
       rows, top = said.split("\n\n")[0].split("\n")[1:], said.rstrip("\n").rpartition("\n")[2]
       for more, less, path in [one.split("\t", 2) for one in rows] if len(rows) <= 200 else ():
         path = f"{top}/{path}".removeprefix(home)

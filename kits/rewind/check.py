@@ -215,15 +215,33 @@ def reverts(texts, Walk):
   if "new" not in disk: return "a new file that changed since is deleted"
   if "is not known here" not in takes("/revert write9999"): return "a change that nobody kept is taken back"
 
-SCENES = {"one change of a file is taken back": reverts, "the talk goes back and the files stay": stays, "a person takes back words that nobody read": unsaid, "a person reads what he went back to": speaks, "the files go back too": follows, "a copy begins at a moment": copies, "a repository is slow to read": slow, "a command of a kit runs beside": beside}
+def counted(texts, Walk):
+  """The window counts what commands changed, and no more what a rewind took back with the files, or a step that was undone after it was seen."""
+  import pathlib, types
+  got, same = {}, lambda *_, **__: lambda f: f
+  def named(*names): return lambda f: got.setdefault(names[0], f)
+  window = {"on": named, "widget": named, "wrap": same, "key": same, "tip": same, "command": lambda f: f, "state": lambda name, **more: types.SimpleNamespace(**more), "me": types.SimpleNamespace(folder="/room", who="ada"), "types": types, "re": re, "known_as": lambda *_: None}
+  exec(pathlib.Path("kits/rewind/window.py").read_text(), window)
+  hears = lambda row, *said, **more: got["line"]({"entry": {"agent": "main", "row": row, "cause": 0, "at": 1.0, "said": [*said], **more}})
+  def kept(row, *rows, **more): hears(row, "done", f"bash{row}", [0, "\n".join(["changed by commands", *rows, "", "", "tree", "", "/room", ""])], None, **more)
+  kept(5, "2\t0\ta.csv"); kept(9, "1\t1\ta.csv", "-\t-\tb.png"); kept(12, *(f"1\t0\t{n}" for n in range(201)))
+  for step, want in (lambda: None, {"a.csv": (3, 1), "b.png": (0, 0)}), (lambda: hears(20, "back", 8, 0, "m", {"undo": 19, "files": True}), {"a.csv": (2, 0)}), (lambda: hears(30, "back", 19, 0, "m", {"undo": 29, "files": True}), {"a.csv": (3, 1), "b.png": (0, 0)}), (lambda: hears(40, "back", 8, 0, "m", {"undo": 39, "files": False}), {"a.csv": (3, 1), "b.png": (0, 0)}), (lambda: kept(9, undone="a fault"), {"a.csv": (2, 0)}):
+    step()
+    if (seen := got["commanded"]()) != want: return f"it counts {seen} and not {want}"
+
+SCENES = {"one change of a file is taken back": reverts, "the talk goes back and the files stay": stays, "a person takes back words that nobody read": unsaid, "a person reads what he went back to": speaks, "the files go back too": follows, "a copy begins at a moment": copies, "a repository is slow to read": slow, "a command of a kit runs beside": beside, "the window counts what commands changed": counted}
 
 def rewinds(w):
   """Esc twice takes a message back with the files. What was left folds into one line, which a click opens and /rewind brings back."""
   file = w.base / "room/a"; file.write_text("one\n")
   subprocess.run("git init -q && git add a", shell=True, cwd=file.parent, check=True)
   w.until("to main +script")
-  w.type("Write two\r"); w.until("wrote it"); w.rest(1)
-  assert file.read_text() == "two\n"
+  w.type("Write two\r"); w.until("wrote it")
+  end = time.monotonic() + 30
+  while file.read_text() != "two\n":  # his words stand in the program too, which the window shows while it runs
+    assert time.monotonic() < end, w.text()
+    w.rest(0.2)
+  w.until("wrote it"); w.until("esc esc rewind"); w.rest(0.5)
   w.type("\x1b"); w.until("esc again to rewind"); w.type("\x1b")
   w.until("Rewind to before[^│]*(.|\n)*Write two"); w.type("\r")
   w.until("Rewind to before “Write two”"); w.until("1 command ran since. What it changed elsewhere"); w.shown("asked"); w.type("\r")
