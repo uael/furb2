@@ -11,6 +11,7 @@
 //!   `halted`, an agent cannot go on. `asks`, a question waits for a person. `works`. `paused`. `rests`
 //! - `why`, a sentence for `silent`, `halted` and `paused`, else null
 //! - `asks`, each question that waits for a person, also of one that ended: `[agent, call, first line]`
+//! - `project`, the one folder of all worktrees of its repository, and outside of git its own folder
 //! - `branch`, the branch of git on which its folder stands, else null
 //! - `archived`, when a person put it away, else null. It goes on with its work. His next word there or a first opening of its window brings it back
 //!
@@ -374,11 +375,19 @@ pub(crate) fn each(words: &[String], json: bool, done: &str, act: impl Fn(&Path)
   if failed && !json { Err(Fault(told.join("\n"))) } else { Ok(told.join("\n")) }
 }
 
-/// The branch of git on which a folder stands, also below the root of its repository and in a worktree, where `.git` is a file that names the place.
-fn branch(folder: &Path) -> Option<String> {
-  let git = folder.ancestors().map(|at| at.join(".git")).find(|git| git.exists())?;
-  let git = fs::read_to_string(&git).map_or_else(|_| Some(git.clone()), |text| Some(git.with_file_name(text.strip_prefix("gitdir:")?.trim())))?;
-  fs::read_to_string(git.join("HEAD")).ok()?.trim().strip_prefix("ref: refs/heads/").map(str::to_owned)
+/// The branch of git on which a folder stands, and its project: the one folder of all worktrees of a repository, and outside of git the folder itself.
+/// What stands above the home of a person or in it is no repository of his work, as when he keeps his settings in git.
+fn in_git(folder: &Path) -> (Option<String>, PathBuf) {
+  let home = env::home_dir().and_then(|home| fs::canonicalize(home).ok());
+  let Some(root) = folder.ancestors().take_while(|at| Some(*at) != home.as_deref()).find(|at| at.join(".git").exists()) else { return (None, folder.to_owned()) };
+  let git = root.join(".git");
+  // In a worktree and in a module it is a file that names the place.
+  let git = fs::read_to_string(&git).ok().and_then(|text| Some(root.join(text.strip_prefix("gitdir:")?.trim()))).unwrap_or(git);
+  let branch = fs::read_to_string(git.join("HEAD")).ok().and_then(|head| head.trim().strip_prefix("ref: refs/heads/").map(str::to_owned));
+  // Only a worktree names what it shares, which has no folder around it when nobody works in the repository itself.
+  let shared = fs::read_to_string(git.join("commondir")).ok().and_then(|at| fs::canonicalize(git.join(at.trim())).ok());
+  let project = shared.map(|at| if at.ends_with(".git") { at.with_file_name("").components().collect() } else { at });
+  (branch, project.unwrap_or_else(|| root.to_owned()))
 }
 
 fn told(all: &[&One], places: &Places) -> String {
@@ -488,8 +497,8 @@ fn rows(home: &Path, All { rows, wrong }: &All, known: &mut Known) -> Value {
     let lives = told.is_some() || signer_lives(&home.join("sessions").join(&one.id).join("lock"));
     let (state, why) = stand.state(lives, told.and_then(Option::as_deref));
     let named = one.by.map_or(json!("folder"), |by| json!(by));
-    let (branch, archived) = (one.folder.as_deref().and_then(branch), archived(&home.join("sessions").join(&one.id)));
-    json!({"id": one.id, "name": one.name(), "named": named, "first": one.first(), "folder": one.folder, "branch": branch, "archived": archived, "at": stand.at, "state": state, "why": why, "asks": stand.asks})
+    let ((branch, project), archived) = (one.folder.as_deref().map(in_git).unzip(), archived(&home.join("sessions").join(&one.id)));
+    json!({"id": one.id, "name": one.name(), "named": named, "first": one.first(), "folder": one.folder, "project": project, "branch": branch, "archived": archived, "at": stand.at, "state": state, "why": why, "asks": stand.asks})
   }).collect();
   json!({"sessions": rows, "wrong": wrong})
 }

@@ -1,15 +1,15 @@
 def archived(s):
-  """A person could put no session away: each one that he had done with stood in his list for ever, and no row said on which branch it works."""
+  """A person could put no session away: each one that he had done with stood in his list for ever, and no row said on which branch it works and of which project it is."""
   import pty, queue, subprocess, threading
   id, mark = s.place.name, s.place / "archived"
-  def furb(*words, code=0):
-    got = subprocess.run([s.program, "sessions", *words], cwd=s.folder, env=s.env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+  def furb(*words, code=0, **env):
+    got = subprocess.run([s.program, "sessions", *words], cwd=s.folder, env={**s.env, **env}, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
     law(got.returncode == code, "furb sessions", *words, "ends with", got.returncode, got.stdout + got.stderr)
     return (got.stderr if code else got.stdout).strip()
-  row = lambda one=id: next(row for row in json.loads(furb("--json"))["sessions"] if row["id"] == one)
+  row = lambda one=id, **env: next(row for row in json.loads(furb("--json", **env))["sessions"] if row["id"] == one)
   git = lambda *words, at=s.work: subprocess.run(["git", "-c", "user.name=a", "-c", "user.email=a@b", *words], cwd=at, env=s.env, check=True, capture_output=True, timeout=60)
   put = lambda *words: [json.loads(line) for line in furb("archive", "--json", *words).splitlines()]
-  below, tree, more = s.work / "a/b", s.folder / "tree", []
+  below, tree, house, more = s.work / "a/b", s.folder / "tree", s.folder / "house", []
   law(row()["archived"] is None, "never put away it is", row())
   git("init", "-b", "main"); git("commit", "--allow-empty", "-m", "one")
   law(row()["branch"] == "main", "on main it says", row()["branch"])
@@ -23,6 +23,12 @@ def archived(s):
   try:
     more = [furb("new", str(at)) for at in (below, tree)]
     law([row(one)["branch"] for one in (id, *more)] == ["red/door", "red/door", "blue"], "below the root and in a worktree they say", [row(one)["branch"] for one in (id, *more)])
+    root, plain = str(s.work.resolve()), house / "plain"; plain.mkdir(parents=True); more += [furb("new", str(plain))]
+    law([row(one)["project"] for one in (id, *more[:2])] == [root] * 3, "one project is told as", [row(one)["project"] for one in (id, *more)])
+    git("init", at=house); alone = row(more[2], HOME=str(house))
+    law(row(more[2])["project"] == str(house.resolve()), "below the root of a repository the project is", row(more[2]))
+    law(alone["project"] == str(plain.resolve()) and alone["branch"] is None, "of a home that stands in git it says", alone)
+    git("checkout", "-b", "green"); comes(lambda one: one["branch"] == "green")
     git("checkout", "--detach"); law(row()["branch"] is None, "on no branch it says", row()["branch"])
     s.send({"key": "work", "to": "main", "command": "/run asyncio.create_task(bash('sleep 100')); 1"})
     comes(lambda one: one["state"] == "works")
@@ -43,4 +49,4 @@ def archived(s):
   finally:
     for one in (watch, window):
       if one: one.kill(); one.wait()
-    for at in (below, tree): subprocess.run(["pkill", "-KILL", "-f", f"serve {at.resolve()}"])
+    for at in (below, tree, house / "plain"): subprocess.run(["pkill", "-KILL", "-f", f"serve {at.resolve()}"])
