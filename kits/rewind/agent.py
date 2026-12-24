@@ -12,7 +12,7 @@ async def unsay(row=0):
   """Take back your last words, or those at that row, while no reply has begun on them: then nobody reads them."""
   who, b, row = asking.get().who, me.rewind.setdefault("new", {}), int(row)
   row = row or max((r for r in b if b[r][0] == who), default=0)
-  if b.get(row, [""])[0] != who: raise Refused("Nothing that you said waits there")
+  if row not in b or b[row][0] != who: raise Refused("Nothing that you said waits there")
   _, turn, id, text = b[row]
   a = next((a for a in calls.values() if a.what[0] == "reply" and any(t is turn for t in a.what[1][2])), None)
   if any(t is turn for t in inbox): left = []

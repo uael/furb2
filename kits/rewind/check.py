@@ -8,6 +8,7 @@ PLANTS = [
   ("what waited for words that he took back waits for ever", "  _moved()  # what waited", "  # what waited"),
   ("nobody else is answered once one took his words back", "  p.unread = bool(left)\n", "  p.unread = False\n"),
   ("no kit hears that words were taken back", '  for f in hooks["unsaid"]: start(f, row, who, text)\n', ""),
+  ("a row where nothing waits is taken as one", "if row not in b or b[row][0] != who", 'if b.get(row, [""])[0] != who'),
   ("the room waits for an answer to words that he took back", "  if text in p.words:", "  if False:"),
   ("what another hand changed is taken back", "for path, how in change.items() if path not in others}", "for path, how in change.items()}"),
   ("the model is asked before its files are back", "stdin=there, before_reply=True)", "stdin=there)"),
@@ -168,6 +169,9 @@ def unsaid(texts, Walk):
   w = Walk(texts, ["rewind"]); w.furb.me.rewind["off"][w.furb.me.cwd] = ["no git", 9e9]
   says("words before"); says("words of bob", "@bob"); says("words of ada"); takes()
   if len(replies()) != 2 or not reads("words of bob") or reads("words of ada"): return f"beside the words of another, {replies()} run"
+  w = Walk(texts, ["rewind"]); w.furb.me.rewind["off"][w.furb.me.cwd] = ["no git", 9e9]
+  says("go"); w.give(replies()[0], ["await unsay(90)", 100]); quiet()
+  if not reads("Nothing that you said waits there") or reads("KeyError"): return "an agent that names a row where nothing waits reads no reason"
 
 SCENES = {"the talk goes back and the files stay": stays, "a person takes back words that nobody read": unsaid, "a person reads what he went back to": speaks, "the files go back too": follows, "a copy begins at a moment": copies, "a repository is slow to read": slow, "a command of a kit runs beside": beside}
 
