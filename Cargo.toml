@@ -18,6 +18,8 @@ anyhow = "1"
 base64 = "0.23"
 clap = { version = "4", features = ["derive"] }
 clap-cargo = "0.19"
+# Its licence is MPL-2.0: it binds a change of its own files, and nothing of furb.
+nucleo-matcher = { version = "0.3.1", default-features = false, features = ["unicode-normalization", "unicode-casefold"] }
 puns = "0.3.0-beta.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }

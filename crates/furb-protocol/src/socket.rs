@@ -43,6 +43,7 @@ struct Line<'a> {
   most: Option<i64>,
   files: Option<Vec<String>>,
   paths: Option<String>,
+  folders: Option<bool>,
   bytes: Option<String>,
   known: String,
   kit: Option<String>,
@@ -99,7 +100,7 @@ impl<'a> Line<'a> {
       (Some(row), ..) => What::Past(row, self.upto),
       (_, Some(patterns), ..) => What::Look(Look::Files(if may < May::Command { Vec::new() } else { patterns }, most)),
       (.., Some(path)) => What::Look(Look::Bytes((may >= May::Command).then_some(path), self.known)),
-      (_, _, Some(word), _) => What::Look(Look::Paths(word)),
+      (_, _, Some(word), _) => What::Paths { word, folders: self.folders.unwrap_or_default(), outside: may >= May::Command },
       _ => What::Look(Look::Models),
     }
   }

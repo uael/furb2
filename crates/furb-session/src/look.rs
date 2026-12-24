@@ -1,4 +1,4 @@
-//! look: what a client asks to see and no log holds, such as the names that its input completes. What blocks runs on a thread of the pool.
+//! look: what a client asks to see and no log holds, such as the bytes of an image. What blocks runs on a thread of the pool.
 use crate::work::apart;
 use compio::{io::{AsyncReadExt as _, AsyncWriteExt as _}, process, time::timeout};
 use furb_config::{Config, Kit, names};
@@ -10,9 +10,6 @@ use rustix::{io::Errno, process::{Pid, Signal, kill_process_group}};
 use serde_json::{Value, json};
 use std::{collections::HashMap, fs, io::{self, ErrorKind, Write as _}, path::Path, process::{Command, Stdio}, sync::Arc, time::Duration};
 
-/// The most paths of an answer, and the most that a walk outside a repository goes through.
-const MOST: usize = 200;
-const WALK: usize = 20_000;
 /// The largest file whose bytes a client gets.
 const LARGEST: u64 = 4 << 20;
 
@@ -27,7 +24,6 @@ pub(crate) async fn look(places: Arc<Places>, config: Arc<Config>, look: Look) -
       let wanted = Wanted { patterns, known: HashMap::new(), most, cwd: ".".to_owned() };
       apart(move || Ok(("files", files::find(&places, &wanted).value))).await
     }
-    Look::Paths(word) => apart(move || Ok(("paths", json!(paths(&places.folder, &word))))).await,
     Look::Bytes(path, known) => apart(move || Ok(("bytes", bytes(&places, path.as_deref(), &known).unwrap_or_else(|why| json!({ "why": why }))))).await,
     Look::Models => apart(move || Ok(("models", models(&places, &config)))).await,
   }
@@ -137,79 +133,5 @@ pub(crate) fn lacks(places: &Places, config: &Config, model: &str) -> Outcome<()
   match lacks {
     Some(why) if !can.is_empty() => Err(format!("{model} cannot answer: {}. These can: {}", why.trim_end_matches('.'), can.join(", "))),
     _ => Ok(()),
-  }
-}
-
-/// The paths of a folder that hold a word, whatever its case: those whose name begins with it first, then those whose name holds it.
-#[expect(clippy::disallowed_methods, reason = "this thread may block, and git ends by itself")]
-fn paths(folder: &Path, word: &str) -> Vec<String> {
-  let git = Command::new("git").arg("-C").arg(folder).args(["ls-files", "-z", "--cached", "--others", "--exclude-standard"]).output();
-  let all = match git {
-    Ok(done) if done.status.success() => String::from_utf8_lossy(&done.stdout).split_terminator('\0').map(str::to_owned).collect(),
-    Ok(_) | Err(_) => walk(folder),
-  };
-  let word = word.to_lowercase();
-  let place = |path: &String| {
-    let low = path.to_lowercase();
-    let name = low.rsplit('/').next().unwrap_or_default();
-    let rank = if name.starts_with(&word) { 0 } else if name.contains(&word) { 1 } else if low.contains(&word) { 2 } else { return None };
-    Some((rank, path.len()))
-  };
-  let mut found: Vec<((i32, usize), String)> = all.into_iter().filter_map(|path| Some((place(&path)?, path))).collect();
-  found.sort_unstable();
-  found.dedup();
-  found.truncate(MOST);
-  found.into_iter().map(|(_, path)| path).collect()
-}
-
-/// The files under a folder without the hidden ones, up to a bound.
-fn walk(folder: &Path) -> Vec<String> {
-  let (mut found, mut next, mut seen) = (Vec::new(), vec![String::new()], 0);
-  while let Some(base) = next.pop() {
-    for one in fs::read_dir(folder.join(&base)).into_iter().flatten().flatten() {
-      let Ok(name) = one.file_name().into_string() else { continue };
-      seen += 1;
-      if seen > WALK {
-        return found;
-      }
-      if name.starts_with('.') {
-        continue;
-      }
-      if one.file_type().is_ok_and(|kind| kind.is_dir()) {
-        next.push(format!("{base}{name}/"));
-      } else {
-        found.push(format!("{base}{name}"));
-      }
-    }
-  }
-  found
-}
-
-#[cfg(test)]
-mod tests {
-  use super::*;
-  use furb_machine::files::replace;
-  use std::{env, process};
-
-  #[test]
-  #[expect(clippy::disallowed_methods, reason = "a repository of its own, and git ends by itself")]
-  fn a_path_whose_name_begins_with_the_word_comes_first_in_a_repository_or_out_of_one() {
-    let root = env::temp_dir().join(format!("furb-paths-{}", process::id()));
-    fs::create_dir_all(root.join("src/.kept")).unwrap();
-    for name in ["src/lib.rs", "src/look.rs", "src/session.rs", "src/.kept/other.rs"] {
-      replace(&root.join(name), b"").unwrap();
-    }
-    let first = || {
-      assert_eq!(paths(&root, "LOOK"), ["src/look.rs"], "a word in capitals means the same file");
-      assert_eq!(paths(&root, "s").first().map(String::as_str), Some("src/session.rs"), "its name begins with the word, and only the folder of the others does");
-    };
-    first();
-    assert_eq!(paths(&root, "other"), [""; 0], "a hidden folder is told to nobody");
-    assert!(Command::new("git").args(["init", "-q"]).arg(&root).status().unwrap().success());
-    replace(&root.join(".gitignore"), b"/ignored\n").unwrap();
-    replace(&root.join("ignored"), b"").unwrap();
-    first();
-    assert_eq!(paths(&root, "ignored"), [""; 0], "git does not hold it");
-    fs::remove_dir_all(&root).unwrap();
   }
 }

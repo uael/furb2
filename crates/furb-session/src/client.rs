@@ -1,5 +1,5 @@
 //! client: what a session keeps of one who speaks to it. What is told once is told again only when it changed.
-use crate::people::People;
+use crate::{host::Searches, people::People};
 use compio::{io::AsyncWrite as _, net::UnixStream, time::sleep};
 use furb_protocol::{Caller, KEPT, May, Stage, person};
 use futures_util::{FutureExt as _, select_biased};
@@ -31,6 +31,7 @@ pub(crate) struct Client {
   people: u64,
   /// How many looks of it run.
   pub(crate) looks: usize,
+  pub(crate) searches: Searches,
   /// Lines that wait until it has read what it was told, as the reader of the socket gave them.
   pub(crate) held: Option<(usize, Vec<u8>)>,
 }
@@ -89,7 +90,7 @@ pub(crate) async fn receive(mut stream: &UnixStream, rest: Vec<u8>, most: Option
 
 impl Client {
   pub(crate) fn new(stream: Rc<UnixStream>, caller: Caller) -> Self {
-    Self { stream, sending: false, said: Vec::new(), caller, halted: Vec::new(), heard: BTreeMap::new(), config: 0, flows: BTreeMap::new(), people: 0, looks: 0, held: None }
+    Self { stream, sending: false, said: Vec::new(), caller, halted: Vec::new(), heard: BTreeMap::new(), config: 0, flows: BTreeMap::new(), people: 0, looks: 0, searches: Searches::default(), held: None }
   }
 
   /// How long it may say nothing. The machine of a window that is silent for longer is gone, and so is who does not read that it ends.

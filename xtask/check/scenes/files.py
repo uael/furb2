@@ -9,5 +9,5 @@ def files(w):
   """`@` alone shows files at once, also beside many agents, a file by the end of its path, and enter puts it into the message."""
   w.resize(66, 40)
   w.until("Say what you want"); w.type("go\r"); w.until("They are here")
-  w.type("@"); w.until(r"@…\S*/log\.py"); assert "an agent" in w.text(), w.text()
+  w.type("@"); w.until(r"≡ …\S*/log\.py"); assert "◇ kid0" in w.text(), w.text()
   w.type("\r"); w.until("inside/of-it/log.py")

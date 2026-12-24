@@ -907,7 +907,9 @@ def line(said):
     case {"commands": now}: me.commands = {**me.commands, **now}  # each agent tells its own
     case {"config": now}: me.config = now
     case {"seen": key, "bytes": dict(got)}: arrives(shots.get(key.partition(" ")[2]) or types.SimpleNamespace(size=None), **got)
+    case {"seen": key, "paths": paths, **more}: seen[key].update(got=paths, came=True, fault=more.get("fault")); seen["paths"] = paths
     case {"seen": key, **got}:
+      if not got: seen[key]["at"] = 0  # a newer word came before it, so it is asked again when he comes back to it
       for kind, value in got.items():
         seen[key]["got"] = value; seen[key]["came"] = True
         if kind != "kit": seen[kind] = value

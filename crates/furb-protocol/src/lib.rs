@@ -37,6 +37,8 @@
 //! `{ask: {"text", "who", "waits"}}`, `halted` and `ended`. `{"look": k, "to": agent, "past": 0}` gives all that its model read and wrote, as
 //! `{"seen": k, "past": text}`. With the number of a row in the place of 0 it gives the longest text in that row, such as what a command wrote.
 //! With `"upto": row` beside the 0 it is the past as it stood at that row, with what the agent let go of since then.
+//! `{"look": k, "to": agent, "paths": word, "folders": false}` gives what [`What::Paths`] says, as `{"seen": k, "fault": why, "many": n, "paths": [100 at most]}`,
+//! where `fault` is empty or says why some are missing. `{"seen": k}` alone says that a newer word took its place.
 //! `{"look": k, "bytes": path, "known": sha}` gives a file of any kind, up to 4 MiB, as `{"seen": k, "bytes": {"sha": s, "data": base64}}`. There is no
 //! `data` when `known` is the SHA-256 that it has, and `{"why": text}` alone says why there is nothing to see.
 //! `{"look": k, "to": agent, "context": true}` gives what its model reads, in bytes, as `{"agent": a, "system": [[name, size]], "turns": [[name,
@@ -239,6 +241,17 @@ pub enum What<'a> {
   },
   /// Something that no log holds.
   Look(Look),
+  /// The files and the folders that hold the letters of this word in their order, the best first. A folder ends with `/`. When the word can be a path,
+  /// such as `src/` or `~`, what stands there comes first. It counts from the folder of the agent, and what was sought while that was read anew is
+  /// answered once more after that.
+  Paths {
+    /// Some letters of a path, or a path as a shell reads it, as far as he typed it.
+    word: String,
+    /// Whether folders alone are meant.
+    folders: bool,
+    /// Whether he may see what stands outside of the folder of the session.
+    outside: bool,
+  },
   /// What the program `look.py` of the kit of this name prints for this value.
   Show(String, Value),
   /// What each agent is and does.
@@ -320,8 +333,6 @@ pub struct Refused<'a> {
 pub enum Look {
   /// The files that fit these patterns, such as `src/*.rs`, each with its text, up to so many bytes.
   Files(Vec<String>, usize),
-  /// The paths that hold this word, for an input that completes it.
-  Paths(String),
   /// The bytes of the file at this path, such as an image, unless their digest is the known one. A person who may see no file has no path.
   Bytes(Option<String>, String),
   /// The models that can answer.

@@ -1097,12 +1097,34 @@ commands.sorts = True
 
 def people(): return sorted({p["name"][1:] for p in others()})
 
+# Each kind of a row behind `@` has a sign and an ink of its own, so he tells them apart before he reads a word, in grey too.
+SORT_SIGNS = {"file": ("≡", "faint"), "folder": ("▤", "dim"), "agent": ("◇", "dim"), "person": ("☺", "you")}
 @complete("@")
 def names(so):
-  """Whom a message can go to and the files that it can speak of. With no letter four files stand first, those that changed here last before others, since a list of many agents hid that there are any."""
-  who = [["people", "everyone here, and no agent"], *([p["name"][1:], "is here" if p["here"] else "is away"] for p in others()), *([m, f"an agent, {s.get('model') or 'no model'}"] for m, s in living().items())]
-  files = [[p, ""] for p in dict.fromkeys([*(touched_last() if not so else ()), *look(paths=so)])]
-  return [*files[:4], *who, *files[4:]] if not so else [*who, *files]
+  """What he can name in a message. With no letter the three files that changed last, then what stands in the folder, then who can answer. Else the files and the folders that the session
+  finds, best first, with a name of an agent or a person before them when it is the whole word, and behind three of them when it begins so."""
+  who = [*([m, f"agent, {s.get('model') or 'no model'}", "", "agent"] for m, s in living().items()), *([p["name"][1:], f"{'owner' if p['owner'] else 'guest'}, {'here' if p['here'] else 'away'}", "", "person"] for p in others())]
+  if others(): who.append(["people", "all who are here, and no agent", "", "person"])
+  low = so.lower()
+  def fits(name): rest = iter(name.lower()); return all(sign in rest for sign in low)  # what came for the word before stands there until this one is answered
+  asked, stands = {"paths": so, "to": view.agent}, (len(calls), len(running()))
+  one = seen.get(json.dumps(asked), {"at": 0})
+  if one.get("of", stands) != stands:  # a call came or ended since, so a file can be new
+    if (wait := one["at"] + 2 - me.now) > 0: again(wait)
+    else: one.update(at=0, of=stands)
+  got = [p for p in look(**asked) if fits(p)]
+  one = seen[json.dumps(asked)]
+  one.setdefault("of", stands)
+  if not so and "came" not in one and (wait := one["at"] + 0.3 - me.now) > 0: return again(wait) or []  # the first list comes whole, so no row moves under the one that is lit
+  if not so:
+    inside = [p for p in got if "/" not in p[:-1]]
+    changed = touched_last() if agents.get(view.agent, {}).get("folder", ".") == "." else []
+    got = [*dict.fromkeys([*[*changed, *(p for p in got if p not in inside)][:3], *inside])]
+  rows = [[p, "", "", "folder" if p[-1:] == "/" else "file"] for p in got]
+  if not so: return [*rows, *who]
+  part = lambda one: 0 if one[0].lower() == low else 1 if one[0].lower().startswith(low) else 2 if low in one[0].lower() else 3
+  return [*(w for w in who if part(w) == 0), *rows[:3], *(w for w in who if part(w) == 1), *rows[3:], *(w for w in who if part(w) == 2)]
+names.sorts = True
 
 def touched_last():
   """The files of this folder that the agents changed, the last one first."""
@@ -1174,9 +1196,16 @@ def aimed(said):
   one, two = means(first), means(fronted(rest)[0])
   return "" if two and two != one else one
 
+def named_row(i, name, about, kind):
+  """A row of the list behind `@`: the sign of its kind, then its name, of which the last part is the bright one."""
+  shown = clip_front(name, me.width - 10 - len(about))
+  end, lit = shown[:-1].rfind("/") + 1, i == now.pick
+  return row(text("  ", SORT_SIGNS[kind], w=4), text((shown[:end], "dim"), (shown[end:], "bold" if lit else ""), grow=True, cut=True), text((about, "" if lit else "dim"), w=len(about)), text(" ", w=2), fill="pick" if lit else "", on=f"take {i}")
+
 @widget("list")
 def listed():
   got = found()
+  if not got and (word() or " ")[0] == "@" and (why := seen.get(json.dumps({"paths": word()[1], "to": view.agent}), {}).get("fault")): return plate(text((why, "dim"), cut=True), "float", soft=False)
   if not got:
     name = draft.text[1:].split(" ")[0] if draft.text[:1] == "/" and " " in draft.text else ""
     if not name or now.shut or not (one := command_of(name)): return None
@@ -1186,7 +1215,7 @@ def listed():
   lo = max(0, min(now.pick - 3, len(got) - 8))
   of = word()[0] if len(word()[0]) == 1 else ""
   wide = min(max(len(g[0]) for g in got) + 4, me.width // 2)
-  rows = [row(text(" ", w=2), *([text((of + name, "bold" if i == now.pick else ""), w=wide - 2, cut=True), text(" ", w=2), text((about, "" if i == now.pick else "dim"), grow=True, cut=True)] if about or kit else [text((of + clip_front(name, me.width - 10), "bold" if i == now.pick else ""), grow=True, cut=True)]), *[text((f"  {kit[0]}", "faint"), w=len(kit[0]) + 2) for _ in kit[:1] if kit[0]], text(" ", w=2), fill="pick" if i == now.pick else "", on=f"take {i}") for i, (name, about, *kit) in enumerate(got[lo:lo + 8], lo)]
+  rows = [named_row(i, name, about, kit[1]) if kit[1:] else row(text(" ", w=2), *([text((of + name, "bold" if i == now.pick else ""), w=wide - 2, cut=True), text(" ", w=2), text((about, "" if i == now.pick else "dim"), grow=True, cut=True)] if about or kit else [text((of + clip_front(name, me.width - 10), "bold" if i == now.pick else ""), grow=True, cut=True)]), *[text((f"  {kit[0]}", "faint"), w=len(kit[0]) + 2) for _ in kit[:1] if kit[0]], text(" ", w=2), fill="pick" if i == now.pick else "", on=f"take {i}") for i, (name, about, *kit) in enumerate(got[lo:lo + 8], lo)]
   more = len(usage()) - len(got) if word()[:2] == ("/", "") else 0
   return plate(column(*rows, text((f"{now.pick + 1} of {len(got)}" + f"   letters find {more} more" * bool(more), "faint"), lead="  ") if len(got) > 8 or more else None), "fill", pad=0)
 
@@ -1321,6 +1350,7 @@ def enter():
     tab()
     if at[0] != "/" or not (one := command_of(name)) or any(w["must"] for w in one[0]): return  # behind a skill words mostly follow, as behind $
   elif got and at[0] == "/" and any(w["must"] for w in (command_of(at[1]) or ([],))[0]): return change(draft.caret, draft.caret, " ")  # it needs a word more, so its choices open
+  if at and at[0] == "@" and at[1][-1:] == "/" and not got and "came" not in (one := seen.get(json.dumps({"paths": at[1], "to": view.agent}), {})) and me.now - one.get("at", 0) < 1: return  # what stands there is on its way, and this enter was for that list
   said = whole(draft.text).strip()
   if not said: return
   if said[0] == "@" and said[1:] in agents: go(said[1:]); return fill("")  # a name alone goes to its view

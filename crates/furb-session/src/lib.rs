@@ -59,6 +59,7 @@ mod count;
 mod home;
 mod host;
 mod look;
+mod paths;
 mod people;
 mod pool;
 mod session;

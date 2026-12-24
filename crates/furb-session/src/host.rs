@@ -10,6 +10,7 @@ use crate::{
   disk::{self, Held},
   home::Home,
   look,
+  paths::{self, Found, Listed},
   people::{People, account},
   pool::Pool,
   session::{setting, BORN, Session, Stand, Want, born_at, flows, known, named},
@@ -27,8 +28,11 @@ use std::{borrow::Cow, collections::BTreeMap, fs::{self, File}, future::pending,
 
 mod change;
 mod counts;
+mod finds;
 mod over;
 
+pub(crate) use finds::Searches;
+use finds::Search;
 pub(crate) use over::{copy, take};
 
 /// How often the files of the settings are looked at while somebody looks on or work runs, in seconds.
@@ -68,6 +72,10 @@ enum Job {
   First { places: Arc<Places>, config: Arc<Config> },
   /// Runs the program of a kit that answers a question of a window.
   Show { asked: String, places: Arc<Places>, config: Arc<Config>, kit: String, said: Value },
+  /// The files of a folder are read, with those that git does not know yet when it is `whole`.
+  List { folder: PathBuf, whole: bool },
+  /// A client seeks a name in a list, which `why` says is an old one. A call of an agent has none, and reads it.
+  Seek { client: u64, search: Search, places: Arc<Places>, listed: Option<Arc<Listed>>, why: String },
 }
 
 /// The end of a [`Job`], with all that it took along.
@@ -82,6 +90,8 @@ enum Came {
   Shown { asked: String, value: Value },
   First(Outcome<()>),
   Begins { who: String, line: Value, answers: Outcome<()> },
+  Listed { folder: PathBuf, whole: bool, got: Outcome<Listed> },
+  Sought { client: u64, key: String, got: Outcome<Found> },
 }
 
 /// What a client hears once no event of these waits: the agent of each, and its key.
@@ -101,6 +111,8 @@ pub(crate) struct Host {
   clients: BTreeMap<u64, Client>,
   /// What kits are asked to show now, each with the clients that wait for it and their keys.
   shows: BTreeMap<String, Vec<(u64, String)>>,
+  /// The lists of the folders in which people seek names.
+  folders: BTreeMap<PathBuf, finds::Folder>,
   /// Stops of all that goes on, each told once every agent kept its own.
   stops: Vec<Stops>,
   people: People,
@@ -145,6 +157,17 @@ async fn run(job: Job) -> Came {
       Came::First(got.unwrap_or_else(|_| Err(format!("no program said it in {} s", FIRST.as_secs()))))
     }
     Job::Show { asked, places, config, kit, said } => Came::Shown { asked, value: look::show(&places, &config, &kit, &said).await },
+    Job::List { folder, whole } => {
+      let got = Listed::read(folder.clone(), whole).await;
+      Came::Listed { folder, whole, got }
+    }
+    Job::Seek { client, search: Search { key, folder, seek }, places, listed, why } => {
+      let got = async {
+        let listed = if let Some(listed) = listed { listed } else { Arc::new(Listed::read(folder.clone(), true).await?) };
+        apart(move || Ok(paths::find(&seek, &folder, &places.home, &listed).or(why))).await
+      };
+      Came::Sought { client, key, got: got.await }
+    }
   }
 }
 
@@ -207,7 +230,7 @@ impl Host {
     let running = change::Running::new(&folder, &config)?;
     let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config, texts: running.texts(), instructions: running.instructions.clone() });
     let people = People::new(folder.join("people.json"), account()?, &home.places.home, now())?;
-    let mut host = Self { people, running, build: None, lock: Held::new(folder.join("lock")), full: None, folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), stops: Vec::new(), came: 0, early: None, read: 1, looked: now(), jobs: Vec::new(), spare: Vec::new() };
+    let mut host = Self { people, running, build: None, lock: Held::new(folder.join("lock")), full: None, folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), stops: Vec::new(), came: 0, early: None, read: 1, looked: now(), jobs: Vec::new(), spare: Vec::new() };
     if !Log::stands(&main) {
       let first = host.birth((MAIN, host.home.config.text("model"), &json!({})), None)?;
       host.create(MAIN, Birth { made: BORN, first: &first, source: "" }, None)?;
@@ -494,6 +517,7 @@ impl Host {
         self.jobs.push(Job::Look { client, key: key.into_owned(), places: Arc::clone(&self.home.places), config: Arc::clone(&self.home.config), look });
         return Ok(());
       }
+      What::Paths { word, folders, outside } => return self.finds((client, key.into_owned()), &to, (word, folders, outside)),
       What::Show(kit, said) => return self.show((client, key.into_owned()), kit, said),
       What::Agents => {
         let all = self.agents.values().map(Session::about).collect::<Result<Vec<_>>>()?;
@@ -616,6 +640,14 @@ impl Host {
       self.jobs.push(Job::Show { asked, places: Arc::clone(&self.home.places), config: Arc::clone(&self.home.config), kit, said });
     }
     waits.push(who);
+    Ok(())
+  }
+
+  /// Give each client that waits for it what a kit shows.
+  fn shown(&mut self, asked: &str, value: &Value) -> Result<()> {
+    for (client, key) in self.shows.remove(asked).unwrap_or_default() {
+      self.put(client, &json!({"seen": key, "kit": value}).to_string())?;
+    }
     Ok(())
   }
 
@@ -856,11 +888,9 @@ impl Host {
           self.speaks(client, &who, &line)?;
         }
       }
-      Came::Shown { asked, value } => {
-        for (client, key) in self.shows.remove(&asked).unwrap_or_default() {
-          self.put(client, &json!({"seen": key, "kit": value}).to_string())?;
-        }
-      }
+      Came::Listed { folder, whole, got } => self.listed(folder, whole, got),
+      Came::Sought { client, key, got } => self.sought(client, &key, got)?,
+      Came::Shown { asked, value } => self.shown(&asked, &value)?,
     }
     Ok(())
   }

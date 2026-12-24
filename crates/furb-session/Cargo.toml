@@ -16,6 +16,7 @@ furb-protocol = { workspace = true }
 base64 = { workspace = true }
 foldhash = { workspace = true }
 compio = { workspace = true }
+nucleo-matcher = { workspace = true }
 futures-util = { workspace = true, default-features = false, features = ["std", "async-await-macro"] }
 rustix = { workspace = true, features = ["time"] }
 serde = { workspace = true }
