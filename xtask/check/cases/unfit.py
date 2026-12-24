@@ -5,3 +5,5 @@ def unfit(s):
   law(looked.get("refused") == "l", "a look that does not fit gives", looked)
   id = s.ask("a", "try: got = await talk('main', look='', past='0')\nexcept Refused as why: got = f'refused: {why}'\nanswer(str(got))")
   law(s.answer(id, most=40).startswith("refused: "), "the agent gets", s.said("answer"))
+  [strange] = s.send({"look": "n", "to": "main", "nonsense": True}, most=20)
+  law(strange.get("refused") == "n" and "knows" in strange["why"], "a look with no word that this furb knows gives", strange)

@@ -35,6 +35,7 @@ struct Line<'a> {
   upto: Option<i64>,
   agents: Option<IgnoredAny>,
   people: Option<IgnoredAny>,
+  models: Option<IgnoredAny>,
   context: Option<Value>,
   begin: Option<Begin>,
   end: Option<End>,
@@ -92,9 +93,9 @@ impl<'a> Line<'a> {
   }
 
   /// What it asks to see. The files of the owner are open to who could read them with a command as well.
-  fn looks(self, may: May) -> What<'a> {
+  fn looks(self, may: May) -> Result<What<'a>, String> {
     let most = self.most.and_then(|most| usize::try_from(most).ok()).unwrap_or(0);
-    match (self.past, self.files, self.paths, self.bytes) {
+    Ok(match (self.past, self.files, self.paths, self.bytes) {
       _ if self.agents.is_some() => What::Agents,
       _ if self.people.is_some() => What::People,
       _ if let Some(part) = self.context => What::Context(part.as_str().map(str::to_owned)),
@@ -103,8 +104,9 @@ impl<'a> Line<'a> {
       (_, Some(patterns), ..) => What::Look(Look::Files(if may < May::Command { Vec::new() } else { patterns }, most)),
       (.., Some(path)) => What::Look(Look::Bytes((may >= May::Command).then_some(path), self.known)),
       (_, _, Some(word), _) => What::Paths { word, folders: self.folders.unwrap_or_default(), outside: may >= May::Command },
-      _ => What::Look(Look::Models),
-    }
+      _ if self.models.is_some() => What::Look(Look::Models),
+      _ => return Err("this look asks for nothing that this furb knows: it takes past, view, before, files, paths, bytes, models, agents, people, context or kit".to_owned()),
+    })
   }
 }
 
@@ -241,7 +243,7 @@ impl Caller {
       return Ok(What::Older(before, line.most.unwrap_or(400).clamp(0, 4000)));
     }
     if line.look.is_some() {
-      return Ok(line.looks(may));
+      return line.looks(may);
     }
     if line.key.0.is_empty() && needs > May::Read {
       return Err("an event needs a key".to_owned());
