@@ -34,7 +34,7 @@ Look at what stands in `kits/` first. A verb more on a kit that has the subject 
 | `agent.py` | the verbs and the hooks. It runs inside each agent |
 | `check.py` | scenes and planted faults, with no model |
 | `window.py` | a part of the window. Load the skill `window-widget` before you write one, for its code, and `window` for how it looks |
-| `look.py` | what the window asks of the machine by `look(kit="NAME", said={...})`: a program that gets `said` as JSON on stdin, prints JSON, and changes nothing of the person. The session runs it, so it works for a guest too. `kits/git/look.py` is one |
+| `look.py` | what the window asks of the machine by `look(kit="NAME", said={...})`: a program that gets `said` as JSON on stdin, prints JSON, and changes nothing of the person. The session runs it, so it works for a guest too. `kits/git/look.py` is one. Its first line says what runs it, and with none python3 does: neither it nor the program of a model needs a `chmod` |
 | `try.py` | the real program of the kit against a stand-in server |
 | `skills/NAME/SKILL.md` | what an agent needs only once it does the work of the kit |
 | `AGENTS.md` | what only who changes the kit needs: its decisions with their weights, and its traps |

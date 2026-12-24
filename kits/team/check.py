@@ -178,6 +178,9 @@ def tells(texts, Walk):
   if len(asked) != 1 or "20 minutes" not in w.open[asked[0]][2][2]: return f"who owns the tools is not asked what is new: {w.open}"
   w.give(asked[0], {"cause": "The build is made twice.", "doing": "The second one goes."})
   if [text for to, text in w.says if to == "@people"] != ["Something new slows the work of all. The build is made twice. The second one goes."]: return f"a person reads {w.says}"
+  w.says.clear(); _does(w, "await slow('the lock')"); [n] = _open(w, "bash"); w.give(n, [0, json.dumps({"slower": "the lock: 20 minutes"})]); _live(w, "dx")
+  w.give(next(n for n in _open(w, "ask") if w.open[n][2][0] == "dx"), None, "Refused: not mine")
+  if not any(to == "@people" and "the lock: 20 minutes. Nobody repairs it yet." in text for to, text in w.says): return f"nobody repairs it, and a person reads {w.says}"
   if "Experts:" in _all(_w(texts, Walk, "judge", {"bare": True})) or "Experts:" not in _all(_w(texts, Walk, "judge")): return "one that begins bare reads who the others are, or nobody does"
 
 def renames(texts, Walk):
