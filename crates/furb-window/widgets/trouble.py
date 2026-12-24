@@ -48,7 +48,7 @@ def _(below):
 # A session that is there and says nothing: what he sent waits, so he reads since when, and one press begins it again. Nothing of it is lost, since all of it stands in its log.
 silent = types.SimpleNamespace(runs=None, why="", after=6)
 def silent_since():
-  """Since when the session owes him a word on what he sent, or None. One that reads its log says nothing either, so the time counts from its last word."""
+  """Since when the session owes him a word on what he sent, or None. The time counts from its last word."""
   late = [one["at"] for one in state("sent").values() if not one["got"]] if me.linked else []
   return max(min(late), me.heard, me.tied) if late else None
 

@@ -639,7 +639,8 @@ calls, agents, asked, waits, live, halted, ended, orders, programs = {}, {}, {},
 every, items = [], []  # each thing of the session, and those of them that the view of now shows
 heights = []  # how many rows each of items takes, or -1 for one that was never drawn. A sum over it costs nothing, also in a session of many thousand things
 DONE = "say", "answer", "stop", "forget", "first_programs", "commands"  # what is done once the log holds it
-me.did = 0  # when a command or a write ended last, since a list of files of before can lack one
+me.did = me.drawn = 0  # when a command or a write ended last, since a list of files of before can lack one, and when a frame was made
+me.quiet = me.then = None  # how long what came can wait for a frame, and when the last frame wanted the next one
 me.last, me.past, me.asking = {}, {}, None  # of each agent the last row that is here, of each view the place before which more stands, None once all is here, and the view that waits for more
 here = set()  # each row that is here, since a view and that of main both bring what an agent told people
 me.empty = 0  # how many answers in a row brought nothing older to the view
@@ -1023,7 +1024,9 @@ def look(**what):
     for old in [k for k, one in seen.items() if "asked" in one and me.now - one["asked"] > 60]: del seen[old]
   one = seen.setdefault(key, {"at": 0, "got": None if kit else [] if kind == "files" else seen.get(kind, [])})
   if kit: one["asked"] = me.now
-  if me.linked and (me.now - one["at"] > 10 or kind == "files" and me.did > one["at"]): one["at"] = me.now; do("send", {"look": key, **what})
+  old = kind == "files" and me.did > one["at"]  # in a busy session a command ends each moment
+  if me.linked and me.now - one["at"] > (2 if old else 10): one["at"] = me.now; do("send", {"look": key, **what})
+  elif old: again(one["at"] + 2.01 - me.now)
   if "came" not in one and me.frame is not None: me.frame["late"] = True
   return one["got"]
 
@@ -1067,10 +1070,11 @@ def line(said):
     case {"commands": now}: me.commands = {**me.commands, **{name: now[its] if isinstance(its, str) else its for name, its in now.items()}}  # a name stands for the same list as that agent has in this line
     case {"config": now}: me.config = now
     case {"seen": key, "bytes": dict(got)}: arrives(shots.get(key.partition(" ")[2]) or types.SimpleNamespace(size=None), **got)
-    case {"seen": key, "paths": paths, **more}: seen[key].update(got=paths, came=True, fault=more.get("fault")); seen["paths"] = paths
+    case {"seen": key, "paths": paths, **more}: me.quiet = 0; seen[key].update(got=paths, came=True, fault=more.get("fault")); seen["paths"] = paths
     case {"seen": key, **got}:
       if not got: seen[key]["at"] = 0  # a newer word came before it, so it is asked again when he comes back to it
       for kind, value in got.items():
+        if "came" not in seen[key] or seen[key]["got"] != value: me.quiet = 0
         seen[key]["got"] = value; seen[key]["came"] = True
         if kind != "kit": seen[kind] = value
       if "agents" in got: lives(got["agents"])
@@ -1123,6 +1127,9 @@ def pressed(name):
 # What comes in, and what goes out.
 
 def receive(kind, *x):
+  said = x[0] if kind == "line" else {}
+  gap = (0.2 if said["flow"][0] == view.agent else 1) if "flow" in said else 1 if "seen" in said and "bytes" not in said else 0
+  me.quiet = gap if me.quiet is None else min(me.quiet, gap)
   me.acting = kind in ("key", "type", "paste", "click", "menu") and x[0][:5] != "wheel"
   if me.acting: me.promised, me.focused, looks.away = None, True, False
   if me.acting or kind == "wheel": me.moved = me.now
@@ -1223,6 +1230,8 @@ def leaves():
   do("parts", {"session": me.session, "view": view.agent, "size": [me.wide, me.height], "paper": me.paper, "parts": me.shown if me.whole else me.held})
 
 def draw():
+  gap, me.quiet = me.quiet, None
+  if gap and me.whole and not me.dirty and me.now < (next_ := min(me.then or 1e300, me.drawn + gap)): me.due = min(me.due or 1e300, next_); return None  # what others write and what is as before shows with the next frame
   me.frame, opens = {}, not me.whole and me.now - me.began < 1
   hands = "wait" if opens and dialogs else "" if all(map(lasts, dialogs)) else "full"  # his keys wait for the view that takes them, or no newer build cuts what he is at
   if hands != me.hands: me.hands = hands; do("hands", hands)
@@ -1234,7 +1243,7 @@ def draw():
       me.drew = me.frame.get("drew")  # the key of the item that this frame ends with, and whether it is the last. A page that is held back was never laid out, so what the terminal said of an older one would move him
       return tree
     again(me.began + 1 - me.now)  # after a kill nothing of the last page stands here, so the first one comes with what its parts ask for
-  finally: me.frame = None
+  finally: me.frame, me.then, me.drawn = None, me.due, me.now
 def drawn():
   notices[:] = [n for n in notices if n[2] > me.now]
   if me.tip: tipped()

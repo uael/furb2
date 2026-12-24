@@ -10,7 +10,7 @@ def question(i):
   return i.of
 
 def inner_of(i):
-  """The question of a kit to its own agent that an item belongs to. One that a person asks by a command, or that a program of the agent asks, is talk."""
+  """The question of a kit to its own agent that an item belongs to. What a person asks by a command, or a program, is talk."""
   a = calls.get((i.agent, question(i)))
   if a and not hasattr(a, "inner"):
     a.inner = a.kind == "ask" and a.words[0] == a.agent and (not a.by or a.by[:7] == "command" and str(a.words[2])[:40] not in orders.get((a.agent, a.by), ""))

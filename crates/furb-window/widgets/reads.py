@@ -160,7 +160,7 @@ def _(*_): came_in.top = 0
 BEGINS = re.compile(r"[-*+•] |\d+[.)] |[#|>~<=]|```|--|[\w.-]+: ")
 @functools.lru_cache(400)
 def flowing(said):
-  """Prose whose lines its writer broke at some width, as whole paragraphs, since the page breaks them where it ends. A short line ended there by intent."""
+  """Prose whose lines its writer broke at some width, as whole paragraphs, since the page breaks them. A short line ended by intent."""
   made, long_, fenced = [], False, False
   for line in said.split("\n"):
     bare_ = line.strip()

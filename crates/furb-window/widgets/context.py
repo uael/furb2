@@ -37,6 +37,7 @@ def breadth():
   """How wide the list of agents and the context are, which stand in one column."""
   return min(48 if me.wide >= 180 else 40 if me.wide >= 140 else 34, me.wide - 4)
 
+@once
 def kit_names(): return {"kit", "names"} | {k["key"].split(".")[1] for k in me.config["keys"] if k["key"].startswith("kits.")}
 
 def kind_of(name):
@@ -135,7 +136,7 @@ def context(wide):
   way = "Kind" if of.get("upto") else fills.by
   mark, share, rows = "≈ " * about, used / (window or 1), []
   one = lambda name, n, color, on_=False, part="", **o: text((name, "bold" if on_ else ""), lead=(part + "■ ", color), right=[] if not used and not me.known else [(thousands(n), "" if on_ else "dim"), ((f"{n / window:>7.1%}" if name != "Everything" or not me.beside else f" of {thousands(window)}".rjust(7)) if window else "", "faint")], cut=True, fill="mark" if on_ else "", **o)
-  if fills.open:  # it stands on the row of the input and grows upward, so what comes and goes with a press is at its top, and no row moves under the pointer
+  if fills.open:  # it grows upward, so no row moves under the pointer
     rows = [*[text("")] * (not me.beside), *(largest(wide) if me.beside else []), *earlier(wide, window), *[text(*[(f"  {by}  ", "bold mark" if by == way else "dim", f"by {by}") for by in ("Kind", "Cache")], cut=True), text("")] * (not of.get("upto"))]
     those = [one("Everything", used, "dim", bool(view.read) and not of.get("kind"), on="kind ")]
     each = [(kind, sum(names.values())) for kind, names in holds.items()]
@@ -160,7 +161,7 @@ def context(wide):
   if rows and not me.beside: return box(column(*sums, *rows[:-1]), edge="none")  # the sum stands where the hand is
   return box(column(*rows, *sums), edge="none")  # its rows are counted by tall()
 
-def tall(node): return len(node[2][2])  # of a box around a column alone: a bare column gives the length of its last row, and what stands below in the side is cut
+def tall(node): return len(node[2][2])  # of a box around a column alone, or what stands below in the side is cut
 
 def brief(agent):
   """The same in a few columns of the top row, for a window that has no room beside the input."""

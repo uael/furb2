@@ -28,7 +28,7 @@ def stands(agent):
   return 2, ("  ", ""), min([a.at for a in on] or open_), [("waiting for ", "dim"), ", ".join(dict.fromkeys(names_))] if names_ else [("waiting", "dim")]
 
 def ordered():
-  """The agents with how each stands: main, those that he keeps at the top, who needs him, who works, who waits, who rests, the last to end first."""
+  """The agents with how each stands: main, those that he keeps at the top, who needs him, who works, waits and rests."""
   those = [(name, stands(name)) for name in living()]
   kept_ = show("kept") or {}  # what a kit knows of the places that he chose: those at the top begin with 0, those of a group with 2
   return sorted(those, key=lambda c: (c[0] != me.first, kept_.get(c[0], (1,)), c[1][0], -(c[1][2] or 0) if c[1][0] == 3 else 0))

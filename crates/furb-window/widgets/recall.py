@@ -5,7 +5,7 @@ now.sought, now.missed = [], 0.0  # what the arrows go through, and until when t
 SECRET = re.compile("|".join((  # a line with one of these is for once, and no file should hold it
   r"\b(?:sk|pk|rk|hf|npm|glpat|gh[pousr]|github_pat|xox[abprs])[-_](?=[\w-]*\d)[\w-]{12,}", r"\b(?:AKIA|AIza|eyJ)[\w-]{12,}", r"-----BEGIN [A-Z ]*PRIVATE KEY",  # a key by its form
   r"(?i:\b(?:api[_-]?key|token|secret|password|passwd|bearer)\b)[\"']?\s*[:=\s]\s*[\"']?(?=[^\s\"']*\d)[^\s\"']{8,}",  # a word that names one, and what follows it
-  r"(?<![\w/.])(?=\w*[a-z])(?=\w*[A-Z])(?=\w*\d)\w{32,}(?![\w/.])", r"://[^/\s:@]+:[^/\s@]+@")))  # a long word that nobody reads, and a login in an address
+  r"(?<![\w/.])(?=\w*[a-z])(?=\w*[A-Z])(?=\w*\d)\w{32,}(?![\w/.])", r"://[^/\s:@]+:[^/\s@]+@")))  # a key, and a login in an address
 MOST = 200_000  # letters of all that is kept, since the state is written again at each pause of his hand
 
 def keeps(said):

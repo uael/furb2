@@ -68,7 +68,7 @@ def nearby(every=5):
   return siblings.rows and sorted((one for one in siblings.rows if one["id"] != me.session and one["name"]), key=lambda one: (rank.get(one.get("state"), 2), -(one.get("at") or 0)))
 
 def headed(one):
-  """What a session is called. One with no name of its own bears the whole path of its folder, whose last part is enough, and with no folder its first words."""
+  """What a session is called. One with no name of its own has the last part of its folder, or its first words."""
   name = " ".join(one["name"].split()) if one["project"] or one["named"] != "folder" else short(one["first"], 40)
   return name.rstrip("/").rsplit("/", 1)[-1] or name if name[:1] in "~/" else name
 def beside_others():

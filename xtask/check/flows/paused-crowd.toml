@@ -11,10 +11,12 @@ else:
   await bash("sleep 300")
 '''
 steps = [
-  "size=160x40",
+  "size=160x60",
   "keys=share it out<enter>",
   "wait=45",
   "until=All have work",
+  "wait=3",
+  "press=\\d+ more",
   "until=part25 +sleep 300",
   "until=part00 +sleep 300",
   "wait=10",

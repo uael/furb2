@@ -22,7 +22,7 @@ MADE_UP = {"result": "The model made up a result here. furb cut it, and the agen
 
 @wrap("program")
 def cut_off(below, i):
-  """A quiet line right below a program at whose end the model wrote what never happened, so nobody takes it for a result or for a fault of the window."""
+  """A quiet line right below a program at whose end the model wrote what never happened, so nobody takes it for a result."""
   a = i.call
   what = (a.value[2] or {}).get("made_up") if a.end is not None and a.value and len(a.value) > 2 else None
   return column(below, text((MADE_UP[what], "dim"), lead="  ", most=3)) if what in MADE_UP else below

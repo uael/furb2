@@ -1,4 +1,4 @@
-"""heard: what became of an answer that he gave. Its question says that it is queued until its agent has it, and for a moment that the agent read it and goes on."""
+"""heard: what became of an answer that he gave. Its question says that it is queued, and for a moment that the agent read it."""
 
 def heard(b):
   """Some words behind his answer, or none once it is no news. A program that waited for it shows that by the next thing that it does, and else the next reply of its agent reads it."""
