@@ -12,7 +12,7 @@ def pauses(s):
   got = s.answer(s.ask("c", """[kid] = [one for one in await agents() if one["name"] == "kid"]
 try: await talk("kid", command="/pauze"); why = "taken"
 except Refused as x: why = str(x)
-answer([[one["waits"][0] for one in kid["asks"].values()], why])"""))
+answer([[one["waits"][0] for id, one in kid["asks"].items() if id != "setup"], why])"""))  # the beginning of an agent waits with it
   law(got[0] == ["ask" + str(asked)] and got[1].startswith("no command has the name /pauze. Did you mean pause"), "while it is paused the others see", got, s.said("ask", "kid"))
   law(not s.said("reply", "kid"), "a model was asked for an agent that is paused")
   law(s.answer(s.ask("d", "answer(await resume('kid'))")) == "kid", "nobody can wake it")

@@ -75,6 +75,19 @@ The parser of the interpreter alone says that a statement is complete (95): furb
 
 The statements of a reply are one program, so an `await` that waits holds back those after it. A fault stops the model at once (88), and the turn holds exactly what ran. Once a reply is whole, its turn never changes (always cutting it to what ran: 20), since its provider holds it in the cache.
 
+## How an agent begins
+
+| Question | Decision | Weight, and the strongest other |
+|---|---|---|
+| What a fresh agent begins with | Programs that furb wrote, sent as replies of its own, each of which really ran: it waits for the kits, looks at the folder, asks who can answer beside it, and answers its setup. So nothing stands there without its origin, and it reads what a reply looks like | 92, a ruling. Texts of the kits before the ask with no program (45): they came from nowhere, and nothing showed the form of a reply |
+| Its order | What all read first, the longest first. Its name, its ask and what only it is told come after the last of these programs | 94. The ask first (0): of 49,000 tokens a fresh agent of opus wrote 38,000 anew. With the order it read 15,159 and wrote 131, in a clone of this repository on haiku |
+| What a compaction leaves of it | All of it, where it stood. A text that changed since stays too, with one text of its changes behind it | 90. The text anew and whole (40): the cache ends there, and it is paid twice |
+| Who waits for it | A person too, for some milliseconds: he waited for the same looks before | 86. He is asked first (0): then his agent has another past than all others |
+| Several steps or one program | Steps, each from what the one before gave | 85, a ruling. One program (78): of 24 tasks of haiku 19 held and 16 with steps, 16 with none, which proves nothing |
+| A kit that has a step for each beginning | It adds its program to `_START` when it loads | 84. A setting (50): each agent then has to be told |
+
+In 24 tasks each haiku took as many replies with this beginning as without, and wrote 20 to 40 % fewer tokens, since it thought less. It put its thoughts before the program somewhat more often, so the first program says that a thought stands in a comment.
+
 ## Compaction
 
 | Option | Weight | Why |
@@ -140,6 +153,6 @@ A session from before calls names that are gone, so furb refuses it and says so 
 - **A loop of questions to oneself keeps a long task going.** In 884 replies nobody wrote it: an open ask with nothing that runs asks again by itself. A loop by a command stands in the skill `programs`.
 - **A turn that waits for the newest program keeps two asks apart.** It took Sonnet 42 and 36 replies in place of 22. What helped: the turn names the words that wait and the program that runs, and a print that stands in one turn asks for no other.
 - **A name that says less than it holds is read as more.** `out.whole` was where a long output stands, and a model printed it for the output. It is `out.kept_at`.
-- **A fresh agent works better with programs of its own in its past.** With a look, with a solved task and with none, haiku and sonnet took 17 to 24 replies alike. `first_programs` of `kits/agents` stays for who wants his own.
+- **A fresh agent works better with programs of its own in its past.** With a look, with a solved task and with none, haiku and sonnet took 17 to 24 replies alike. They stand there for the cache, for the origin of each text and for the form of a reply. `first_programs` of `kits/agents` adds those of a person.
 - **Who raised a fault writes the program again.** What ran stays, and the next reply goes on from there: 8 of 962 programs that raised were written again, so a call that runs one with only the wrong words changed has no use.
 - **Each ask needs a `me.cwd` of its own.** An agent works on words of the room in turns of an ask too, and took the wrong folder: 5 of 8 runs of `owed` held on haiku. With one `me.cwd` it was 7 of 8.

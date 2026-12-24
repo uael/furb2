@@ -1179,7 +1179,7 @@ lines = [
   { says = "A function in code shows under the pointer how it is called and the first line of its documentation, beside the row and never on it, and a press opens its code there.", at = "crates/furb-window/widgets" },
   { says = "In the code and in the changes a name shows its type under the pointer, a press lists each place that uses it, and a fault that the language server found stands at its line.", at = "crates/furb-window/widgets" },
   { says = "He asks at a line of a function that lives only in a program, in no file.", at = "crates/furb-window/widgets" },
-  { says = "The names inside of the function that failed can be read too.", at = "crates/furb-agent/interpreter" },
+  { says = "The names inside of the function that failed can be read too.", run = "walks:a fault inside of a function", at = "crates/furb-agent/interpreter" },
 ]
 
 [[story]]

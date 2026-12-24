@@ -34,6 +34,8 @@ COMMANDS = {"agents": "See the agents and their work", "models": "List the model
 WORDS = {"pause": {"name": "agent that goes on", "why": ""}, "resume": {"name": "paused agent"}, "step": {"name": "paused agent"}, "retire": {"name": "agent"}, "recap": {"since": ["today", "2h", "yesterday"]}, "btw": {"question": ""}, "rename": {"name": "agent", "new": ""}, "fork": {"source": "agent", "model": "model"}, "consult": {"who": "agent"}, "start_agent": {"model": "model"}}
 import json, shlex as _shlex
 
+if (_asks := "# Who can answer beside you: ask() and start_agent() take these names\nprint(*await models())") not in _START: _START.append(_asks)
+
 async def _models():
   return {one["name"]: one["efforts"] for one in await talk("", look="", models=True) if one["ready"]}
 
@@ -52,7 +54,7 @@ class _All(list):
   def __repr__(self):
     rows, rest = [], {"Idle": [], "At rest until a word comes": [], "Ended": []}
     for one in self:
-      owes = " | ".join(f"{id}: {' '.join(str(ask.get('text') or '').split())[:60]}" for id, ask in (one.get("asks") or {}).items() if id != "room")
+      owes = " | ".join(f"{id}: {' '.join(str(ask.get('text') or '').split())[:60]}" for id, ask in (one.get("asks") or {}).items() if id not in ("room", "setup"))
       state = "ended" if one.get("ended") else "rests" if one.get("rests") else "stands still" if one.get("halted") else "at work" if owes else "idle"
       if state in ("at work", "stands still"): rows.append(f"{one['name']}  {state}  {one.get('model') or ''}  {(one.get('used') or 0) // 1000}k  {owes or one['halted']}"[:240])
       else: rest[{"idle": "Idle", "rests": "At rest until a word comes", "ended": "Ended"}[state]].append(one["name"])
@@ -249,7 +251,9 @@ def _begun(*_):
   _judges.clear()
   cut = {id(t) for t in _cuts.get(getattr(me, "given", {}).get("cut"), ())}
   _cuts.clear()
-  if (own := settings["first_programs"]) and "by" not in me.given: receive("ask", "setup", "None", "Your setup, by the settings.", [*own, "answer()"], me.name)
+  if (own := settings["first_programs"]) and "by" not in me.given:
+    if "setup" in asks: asks["setup"].first_programs[-1:-1] = own  # behind those with which each agent begins
+    else: receive("ask", "setup", "None", "This is your setup, by the settings.", [*own, "answer()"], me.name)
   for name, told in _stood.items():  # a skill that your copy does not read is off for it
     if any(id(part) in cut for part, _ in told): stays.pop(name, None)
   if cut: _leave([t for t in history if id(t) not in cut], f"{len(cut)} parts of this past were left out for you. The names that were bound in them still stand.")

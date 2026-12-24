@@ -166,8 +166,8 @@ PLANTS = [
   ("a look that keeps a past runs what comes", "if id in calls and calls[id].by: _write", "if id in calls: _write"),
   ("a copy trusts what it never read", "  while any(id(part) not in held for part, _ in told):", "  while False:"),
   ("a text that stands is told again", "  if text != old:\n", "  if True:\n"),
-  ("a compaction takes what stays", " or stays.get(t[0]) is t", ""),
-  ("a compaction leaves a text without its change", "told[0][0] if len(told) == 1 else None", "told[0][0]"),
+  ("a compaction takes what stays", '"@" or stays.get(t[0]) is t', '"@"'),
+  ("a text that changed is paid anew after a compaction", "stays[name] = told[0][0]", "stays[name] = told[0][0] if len(told) == 1 else None"),
   ("a text that changed is gone after a compaction", "  for name, one in texts.items(): stand(name, one)\n", ""),
   ("a change of a text that is gone waits to be read", "    inbox[:] = [t for t in inbox if t is not part]", "    pass"),
   ("a text that is nearly all new is told as a change", "0 < len(new) < len(text) + 300", "0 < len(new)"),
@@ -211,15 +211,15 @@ PLANTS = [
   ("a kit takes a module of the agent along", " and not isinstance(v, types.ModuleType)]", "]"),
   ("the code of a kit is read as it was before its change", "  _swap(name, new)\n  _source(name, code)\n", "  _swap(name, new)\n"),
   ("a fault in a library hides the line that called it", " if f.filename in _yours][-3:]", "][-3:]"),
-  ("a print before an answer asks for another reply", ': p.loud.discard(program.get())', ': pass'),
-  ("an answer hides what another program printed", ': p.loud.discard(program.get())', ': p.loud.clear()'),
+  ("a print before an answer asks for another reply", '    p.loud.discard(program.get())', '    pass'),
+  ("an answer hides what another program printed", '    p.loud.discard(program.get())', '    p.loud.clear()'),
   ("a print that was read wakes the agent again", "p.unread, p.called, p.now, p.loud = asking.set(p), p.idle + 1, False, False, False, set()", "p.unread, p.called = asking.set(p), p.idle + 1, False, False"),
   ("news is told and wakes nobody", '        p.unread, p.now, p.idle, p.why = True, True, 0, ""', '        p.idle, p.why = 0, ""'),
   ("an awaited result is told again", "  a.heard |= bool(a._callbacks)\n", ""),
   ("a result that nobody awaited is lost", "    if not a.heard:\n", "    if a.heard:\n"),
   ("what a person said is forgotten", ' or t[0][0] == "@" or', " or"),
   ("an open ask is forgotten", "return t[0] in asks or ", "return "),
-  ("the past of a model changes", "    inbox.clear()\n    if p.first_programs", "    inbox.clear()\n    if len(history) > 4: history[1] = ['user', 'other']\n    if p.first_programs"),
+  ("the past of a model changes", "    if p.first_programs: a =", "    if len(history) > 4: history[1] = ['user', 'other']\n    if p.first_programs: a ="),
   ("a person waits behind the work", "key=lambda p: (not p.called, quiet", "key=lambda p: (0, quiet"),
   ("a message to an ask that closes wakes nobody", "  if p.called: room.called, room.now, room.unread, room.idle, room.why, room.words = True, True, True, 0, \"\", (*room.words, *_heard(inbox))\n", ""),
   ("a verb that a program loads is no command yet", "  if me.name: _shared()\n  _offer()\n", "  if me.name: _shared()\n"),
@@ -386,8 +386,8 @@ def labels(history):
 
 class Walk:
   """One sandbox with a World made of plain values. rows counts the log, so each call takes the name that the log would give."""
-  def __init__(self, texts, kits, sweep=False, keeps=False):
-    self.sweep, self.kits, self.known = sweep, {n: [n, texts[n], GIVEN.get(n, {})] for n in kits}, {n: CHECKS[n] for n in kits if n in CHECKS}
+  def __init__(self, texts, kits, sweep=False, keeps=False, starts=""):
+    self.starts, self.sweep, self.kits, self.known = starts, sweep, {n: [n, texts[n], GIVEN.get(n, {})] for n in kits}, {n: CHECKS[n] for n in kits if n in CHECKS}
     self.on, self.asks, self.loose = {*kits}, {}, set()
     self.programs = PROGRAMS + [p for c in self.known.values() for p in getattr(c, "PROGRAMS", [])]
     self.engines = texts["engine"], texts["engine"].replace("is yours{", "is yours now{").replace("def say(", "def newer(): return 1\n\ndef say(")
@@ -398,7 +398,7 @@ class Walk:
     self.twin = None
     self.said, self.read, self.told, self.ever, self.past, self.late, self.began, self.disk, self.grew = [], [], [], [], [], [], {}, {}, set()
     self.owed, self.got, self.looks = Counter(), Counter(), Counter()
-    self.clear(); self.step("created", "agent1", "script", {}, AT)
+    self.clear(); self.step("created", starts or "agent1", "script", {}, AT)
 
   def sandbox(self):
     """A fresh sandbox on the texts with which this one began."""
@@ -406,6 +406,7 @@ class Walk:
     exec(compiled(self.source, "kernel", "exec"), self.kernel.__dict__)
     self.kernel.begin(self.engines[0], self.first, {"__name__": "words"})
     self.furb = self.kernel.furb
+    if not self.starts: getattr(self.furb, "_START", [])[:] = []  # starts names an agent that begins by the programs of each real one
 
   def clear(self): self.refused = []; self.open, self.answer_types, self.ran, self.passed, self.owned, self.given, self.fresh, self.called, self.wrote = {}, {}, {}, {}, {}, set(), set(), set(), {}
 
@@ -504,7 +505,7 @@ class Walk:
           if kind == "reply": self.past[words[1]:] = words[2]; self.law(by is None or labels(self.past) == labels(furb.history), "asked", name, "is asked with", [t[0] for t in self.past], "and the agent has", [t[0] for t in furb.history])
           if kind in ("reply", "first_programs") and by is not None:  # a kit can ask beside its agent
             self.law("setup" not in self.answer_types or by == "setup" or by in self.called, "setup", by, "is answered before the setup of the agent has ended")
-            self.law(not self.called or by in self.called, "first", by, "is asked before", self.called)
+            self.law(not self.called or by in self.called or by == "setup" and self.starts, "first", by, "is asked before", self.called)
             called = by in self.called; self.called.discard(by)
             self.law(called or event[0] == "command" and event[2][:6] == "/unsay" or not any(one[0] in ("reply", "first_programs") for n, one in self.open.items() if n != name and one[1]), "one", name, "is asked beside another one, with no new words of a person")
             self.replies += kind == "reply"; self.fresh.discard(by); self.passed.pop(by, None)
@@ -527,14 +528,14 @@ class Walk:
       alive = [n for n in names if n in self.open or n == "clock" and self.clock is not None]
       self.law(names and alive == names and id not in names, "waits", id, "names", names, "and open is", [*self.open])
     self.passed = {id: self.passed.get(id, []) for id in asks}
-    for id, others in self.passed.items(): self.law(len(others) == len(set(others)), "fair", id, "waits while these are asked", others)
+    for id, others in self.passed.items(): self.law(len(others) == len(set(others)) or {*others} == {"setup"} and self.starts, "fair", id, "waits while these are asked", others)
     self.law(not self.kernel.untied(), "ring", "programs wait for each other", [*furb.running])
     noise = [t for t in furb.history + furb.inbox if t[0] == "furb" and "no step" not in t[1] and "woke itself 30 times" not in t[1]]; self.law(not noise, "noise", noise)
     self.law(set(furb.calls) == set(self.open), "calls", [*furb.calls], "against", [*self.open])
     runs = [n for n, (kind, *_) in self.open.items() if kind in ("reply", "first_programs")]
     self.law(len(runs) < 3, "one", runs)
     for n in runs: self.law(self.open[n][0] != "reply" or self.open[n][2][0] == furb.me.model or n in self.wrote, "model", n, "is asked of", self.open[n][2][:1], "and the agent has", furb.me.model)
-    self.law(not asks or any(a.before_reply for a in furb.calls.values()), "due", asks)
+    self.law(not asks or any(a.before_reply for a in furb.calls.values()) or self.starts and furb._opens(), "due", asks)
     past = [t for t in furb.history if t[0] not in self.grew]  # a reply that was open then stands at its turn, before what came since
     grown = past[:len(self.read)] == self.read
     self.law(grown or any(kind == "forget" for kind, *_ in got["calls"]) or self.told[-1][0] == "command" and self.told[-1][2][:6] == "/unsay", "grow", "turn", next((i for i, (x, y) in enumerate(zip(past, self.read)) if x != y), len(self.read)))
@@ -548,7 +549,7 @@ class Walk:
       left = [t for t in self.read if (t[0].startswith("from ") or t[1].strip() == "seen") and any(t is u or t == u for u in furb.history)]; self.law(not left, "free", "after forget there stands", left)
     self.read = [[*t] for t in furb.history if t[0] not in furb.calls or t[0][:5] != "reply"]  # while a model writes, its turn grows, or shrinks to what ran
     self.grew = {name for name in furb.calls if name[:5] == "reply"}
-    for id in self.answer_types: self.law(any(t[0] == id and "asks: answer with" in t[1] for t in furb.history + furb.inbox), "kept", id, "is open and its text is gone")
+    for id in self.answer_types: self.law(any(t[0] == id and (id == "setup" or "asks: answer with" in t[1]) for t in furb.history + furb.inbox), "kept", id, "is open and its text is gone")
 
   def gone(self, name):
     furb = self.furb
@@ -799,7 +800,7 @@ def loosened(texts, Walk):
 
 @own("a text that stays")
 def stays(texts, Walk):
-  """A text that stays is read whole once and then by its changes. After a compaction it stands once, as it is then, and where it did not change it is not paid again. A copy that never read a change reads it."""
+  """A text that stays is read whole once and then by its changes. After a compaction it stands where it stood, so it is not paid again, with one text of what changed since. A copy that never read a change reads it."""
   w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
   give = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
   told = lambda name="rules": [(n, t) for n, t in w.furb.history + w.furb.inbox if n.removeprefix("from ") == name]
@@ -810,13 +811,13 @@ def stays(texts, Walk):
   part = next(t for t in w.furb.history if t[0] == "other")
   give("stand('rules', long + '\\nand one more')")
   if len(told()) != 2 or "+and one more" not in told()[1][1] or len(told()[1][1]) > 100: return f"its change is told as {told()[1:]}"
-  give("forget([], 'in short')")
-  if told() != [("rules", long + "\nand one more")]: return f"after a compaction it stands as {[(n, len(t), t[-20:]) for n, t in told()]}"
+  give("stand('rules', long + '\\nand one more\\nand two'); forget([], 'in short')")  # a change that nobody read rests on one that the compaction takes
+  if len(told()) != 2 or told()[0] != ("rules", long) or "+and one more\n+and two" not in told()[1][1] or len(told()[1][1]) > 100: return f"after a compaction it stands as {[(n, len(t), t[-20:]) for n, t in told()]}"
   if not any(t is part for t in w.furb.history): return "a text that did not change is paid again after a compaction"
   give("stand('rules', long.replace('rule', 'word'))")
   if told()[-1][1][:6] != "word 0": return f"all of it is new, and it is told as {told()[-1][1][:80]!r}"
   give("stand('other', 'as it was, ' + 'and new ' * 99); forget([], 'again')")
-  if [t for _, t in told("other")] != ["as it was, " + "and new " * 99]: return f"it changed and nobody had read so, and after a compaction it stands as {told('other')}"
+  if len(told("other")) != 2 or "as it was, " + "and new " * 99 not in told("other")[1][1]: return f"it changed and nobody had read so, and after a compaction it stands as {told('other')}"
   w.furb.stand("other", "one that nobody read"); w.copy(); w.furb.stand("other", "one that nobody read")
   if "one that nobody read" not in told("other")[-1][1]: return f"the change was read by nobody, and a copy reads {told('other')}"
   w.step("kit", "extra", EXTRA, {}); w.step("kit", "extra", EXTRA.replace("n=1", "n=1, m=2"), {})
@@ -889,6 +890,51 @@ def dated(texts, Walk):
   if "10:01 UTC" not in turns()[-1]: return f"after a compaction it reads {turns()[-1]!r}"
 
 PLANTS += [("an older name of a command hands on the sign @ with the path", ".get(f.__name__, {}).items():", ".get(own, {}).items():"), ("an agent guesses its effort", "' at its default effort' * (not re.search(", "'' * (not re.search(")]
+
+RULES = "@on('created')\nasync def _look(*_):\n  for path, text in [*await files(['short', 'long'], before_reply=True)]: stand(path, text)\n  to_inbox('rules', 'of ' + me.name)"
+
+@own("what each agent begins with")
+def begins(texts, Walk):
+  """Agents with other names, other work and looks that end at other moments send the same past up to what is their own, so all but the first read it from the cache. What stands comes right after the first program, the longest first, and their work after the last one."""
+  def past(name, said, late):
+    w = Walk({**texts, "rules": RULES}, ["rules"], starts=name); w.disk = {"short": "a rule", "long": "a rule " * 99}
+    if late: w.step("set", "machine", "linux", None, None, None)
+    w.say(said)
+    while not any(kind == "reply" for kind, *_ in w.open.values()):
+      looks = [n for n, a in w.open.items()]
+      if not looks: return f"nobody asks {name}, and it holds {w.furb.history}"
+      w.give(looks[-late], w.good(w.open[looks[-late]][0], w.open[looks[-late]][2]))
+    return [[n if n.startswith("from") or n[-1:] not in "0123456789" else "program" * (n[:5] == "first"), t] for n, t in w.furb.history]
+  one, two = past("ada", "find the door", 0), past("bob", "paint the wall", 1)
+  if str in (type(one), type(two)): return one if type(one) is str else two
+  same = next((n for n, (a, b) in enumerate(zip(one, two)) if a != b), 0)
+  names = [n for n, _ in one]
+  if names[:-3] != ["setup", "turn", "program", "long", "short", "turn", "program", "from first_programs", "turn", "program"] or sorted(names[-3:]) != ["@ada", "rules", "turn"]: return f"it begins with {names}"
+  if same < len(one) - 3: return f"{one[same]} and {two[same]} part them, on {names}"
+
+@own("what each agent begins with, after a compaction")
+def still(texts, Walk):
+  """An agent lets go of its past, twice, and a text of its beginning changed meanwhile. All that it began with stands there as it was, so its next request begins as that of each other agent."""
+  w = Walk({**texts, "rules": RULES}, ["rules"], starts="ada"); w.disk = {"short": "a rule", "long": "a rule " * 99}
+  w.say("")
+  while not any(kind == "reply" for kind, *_ in w.open.values()):
+    name = next(iter(w.open)); w.give(name, w.good(w.open[name][0], w.open[name][2]))
+  give = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
+  first = [[*t] for t in w.furb.history[:8]]
+  if [n.rstrip("0123456789") for n, _ in first] != ["setup", "turn", "first_programs", "long", "short", "turn", "first_programs", "from first_programs"]: return f"it begins with {[n for n, _ in first]}"
+  for code in "print('seen')", "forget([], 'one')", "stand('long', 'a rule ' * 99 + 'or two'); print('more')", "forget([], 'two'); print('end')":
+    give(code)
+    if [[*t] for t in w.furb.history[:8]] != first: return f"after {code} it begins with {[t[0] for t in w.furb.history[:8]]}"
+  rest = str(w.furb.history[8:] + w.furb.inbox)
+  if "or two" not in rest or "'seen'" in rest or "'one'" in rest: return f"behind that stands {rest[:900]}"
+
+PLANTS += [("a compaction cuts what each agent begins with", " or t[0] not in _stood and any(t is one for one in _beginning())", "")]
+
+PLANTS += [("what is of one agent alone stands before what all read", 'if p.id == "setup" else [*inbox]', 'if False else [*inbox]'),
+  ("the number of a row parts agents that begin alike", 'r"\\1", t[0])', "t[0], t[0])"),
+  ("a short text that changes stands before the long ones", "-len(t[1]) * (stays.get(t[0]) is t))", "len(t[1]))"),
+  ("a person is asked before what stands was read", "if p := _opens(): return p if", "if (p := _opens()) and not asks['room'].called: return p if"),
+]
 
 @own("a kit with no verb")
 def silent(texts, Walk):

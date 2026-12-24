@@ -141,7 +141,7 @@ A, B = ".agents/skills/a/SKILL.md", ".agents/skills/b/SKILL.md"
 def two(): return {A: place("a", "Use when a.", "metadata:\n  furb: code.py\n", "what a knows\n" * 7000), ".agents/skills/a/code.py": "def more():\n  'Give a number.'\n  return 2", B: place("b", "Use when b.", body="what b knows")}
 
 def turns(texts, Walk):
-  """One that is on stands whole after each compaction, by its file of then, and one that was turned off is gone from the next one on, its code at once."""
+  """One that is on stands after each compaction where it stood, with what changed in its file behind it, and one that was turned off is gone from the next one on, its code at once."""
   w = stood(texts, Walk, two()); w.do("await skill('a')"); w.do("await skill('b')")
   if "await skill(" not in str(w.reads("kit skills")): return "the text of skill() does not say that it is awaited, so a program that calls it alone does nothing"
   if w.reads("skill a") != [w.has[A]]: return f"of {len(w.has[A])} characters the model reads {[len(t) for t in w.reads('skill a')]}"
@@ -150,7 +150,7 @@ def turns(texts, Walk):
   w.has[B] = w.has[B].replace("what b knows", "what b learned"); w.say("ask9"); w.settle()
   if "+what b learned" not in w.reads("skill b")[-1]: return f"the file of b changed, and the model reads {w.reads('skill b')}"
   w.do("forget([], 'in short')")
-  if w.reads("skill b") != [w.has[B]]: return f"after a compaction b stands as {w.reads('skill b')}"
+  if len(got := w.reads("skill b")) != 2 or "what b knows" not in got[0] or "+what b learned" not in got[1]: return f"after a compaction b stands as {w.reads('skill b')}"
   got = w.do("print(await skill('a', on=False))")
   if "more" in w.kernel.names or "a is off" not in str(got) or not w.reads("skill a"): return f"a is off, the model reads {got}, and its code runs or its text went from the middle of the past"
   if "On: b" not in (got := str(w.do("print(await skills())"))) or "1 more are off. /skills and a word" not in got: return f"it does not say which are on and how to see the others: {got}"

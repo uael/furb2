@@ -159,8 +159,9 @@ def say(text, to="", about=""):
   In the room it is your answer: only a later print asks you again."""
   _new(p := asking.get(), text)
   if to == "room": to = ""
-  if p and to[:1] in "@": p.loud.discard(program.get())
-  if p and to[:1] in "@": asks["room"].words = _unheard(program.get())  # what came after it began waits on
+  if p and to[:1] in "@":
+    p.loud.discard(program.get())
+    asks["room"].words = _unheard(program.get())  # what came later waits on
   send("say", to, about, text)
   for f in hooks["say"]: start(f, to, about, text)
   if not any(t[0] == program.get() and str(text) in t[1] for t in history): to_inbox("told", str(text))
@@ -191,7 +192,7 @@ def print(*x, sep=" ", end=""):
   to_inbox(who, text)
 
 def on(*kinds):
-  """Run a function after each event of these kinds, or at each "call" or "say" of yours, as a kit does."""
+  """Run a function after each event of these kinds, or at each "call" or "say" of yours."""
   def put(f):
     for k in kinds: hooks[k].append(f)
     return f
@@ -204,7 +205,7 @@ def receive(kind, *words):
     case ["ask", id, answer_type, text, first_programs, who]:
       asks[id] = Ask(id, eval(typed(answer_type), {"typing": typing}), first_programs, who)
       asks[id].first = _first(id)
-      to_inbox(id, f"{text}\n[{who} asks: answer with {answer_type}]", row=loop().row)
+      to_inbox(id, text if id == "setup" else f"{text}\n[{who} asks: answer with {answer_type}]", row=loop().row)
     case ["message", who, to, about, text]:
       if to[:1] == "@": who += f" to {to}"
       else:
@@ -238,11 +239,11 @@ def _wake(p):
   p.ended.clear()
 
 def kit(name):
-  """Load a kit: code that runs under you and stays. You read what each of its verbs does."""
+  """Load a kit: code that runs under you and stays. You read its verbs."""
   return call("kit", name)
 
 def config(key="", value="", *, place=""):
-  """The settings of furb and its kits, each with what it does and the file that gives it, or one of them. With a value it is set at once: place="session" sets it here alone, and a key such as models."opus*".kits.x.y for some models alone."""
+  """Each setting of furb and its kits with what it does and the file that gives it, or one of them. With a value it is set at once: place="session" sets it here alone, and a key such as models."opus*".kits.x.y for some models."""
   return call("config", key, value, place)
 
 def model(name):
@@ -263,8 +264,7 @@ def ask_model():
   asks[p.id] = asks.pop(p.id)
   back, idle, p.unread, p.called, p.now, p.loud = asking.set(p), p.idle + 1, False, False, False, set()
   if not _stuck(p, idle):
-    history.extend([*inbox, ["turn", _turn(p)]])
-    inbox.clear()
+    history.extend([*_read_now(p), ["turn", _turn(p)]])
     if p.first_programs: a = call("first_programs", p.first_programs.pop(0), before_reply=True)
     else:
       same = _same()
@@ -786,6 +786,7 @@ def _due():
   """Who is asked next. What a program of the room printed stands in the turn of another ask too, so it asks for a turn of the room only when no other ask is left. So do words that nobody answered while another ask worked."""
   if not (room := asks.get("room")): return None  # no agent is born yet
   quiet = not (room.called or room.now or room.words)
+  if p := _opens(): return p if p.state == "asks" and not any(name.startswith("first_programs") for name in calls) else None
   p = next((p for p in sorted(asks.values(), key=lambda p: (not p.called, quiet and p is room)) if p.state == "asks"), None)
   if p and _busy(p): return None
   if p and p is not room and quiet and room.unread and room.last not in running: room.unread, room.late = False, "print"
@@ -837,6 +838,24 @@ def _print(*x, sep=" ", end=""):
 
 _print.__wrapped__, _print.__doc__, print = _prints, _prints.__doc__, _print
 
+_START = ["""# furb wrote this program and it ran, as each of yours will. A thought stands in a comment, as this one. The kits bring what holds here, and you read it below
+while looks := [a for a in calls.values() if a.before_reply]: await asyncio.wait(looks)""", """# One program does all that needs no judgment: look, pick, then read together all that it picked. You read what show picks
+here = await read(".", span(1, 60))
+await asyncio.gather(*[read(name, span(1, 12)) for name in here.lines if name.startswith("README")])"""]
+
+def _opens():
+  """The setup, while the programs with which each agent begins are not over. They come before all, also before a person: he waited for the same looks before them, and the rest of them takes no time."""
+  p = asks.get("setup")
+  begins = _START and p and (any(t[1] in _START and t[0] in running for t in history) or not p.live(running) and p.first_programs[:1] and p.first_programs[0] in (*_START, "answer()"))
+  return p if begins else None
+
+def _read_now(p):
+  """What stands in this turn. While an agent begins it reads what others read too, the longest first, and what is its own alone waits for its first turn after that: so all that begin here find the same beginning in the cache."""
+  took = sorted((t for t in inbox if t[0] == p.id or t[0].startswith("from ") or stays.get(t[0]) is t), key=lambda t: -len(t[1]) * (stays.get(t[0]) is t)) if p.id == "setup" else [*inbox]
+  inbox[:] = [t for t in inbox if not any(t is one for one in took)]
+  for t in took * (p.id == "setup"): t[0] = re.sub(r"^(from first_programs)\d+$", r"\1", t[0])  # the number of a row is its own too
+  return took
+
 def _clock(p):
   """The date and the model, for it has no other clock and does not know itself: told once, when another model takes over, again half an hour later, and after a forget(). Agents that begin alike read the same until their setup is over, so it waits for that."""
   now = loop().time()
@@ -884,7 +903,7 @@ def _by_words(old, new):
 _stood = {}  # of each text that stays, the parts that gave it, each with the whole text as it was then
 
 def stand(name, text):
-  """A text that stays: you read it whole once, then what changed of it, and whole again once a compaction took a part of that. An empty text ends it. What a kit tells so needs no flag of its own, since the parts themselves say what you hold."""
+  """A text that stays: you read it whole once, then what changed of it, and in one piece once a compaction took these changes. An empty text ends it. What a kit tells so needs no flag of its own, since the parts themselves say what you hold."""
   told, held = _stood.setdefault(name, []), {id(t) for t in history + inbox}
   while any(id(part) not in held for part, _ in told):
     part, _ = told.pop()
@@ -895,12 +914,17 @@ def stand(name, text):
     if text and not 0 < len(new) < len(text) + 300: told.clear(); new = text  # nearly all of it is new
     to_inbox("from " * bool(told) + name, new or "It is gone, so what it said holds no more.", 1 << 30)
     told.append((inbox[-1], text))
-  if text: stays[name] = told[0][0] if len(told) == 1 else None  # one that changed since goes with its changes, and comes back whole
+  if text: stays[name] = told[0][0]  # it outlives a forget() where it stands, so the cache still holds it, and what changed since is told once behind it
   else: stays.pop(name, None)
 
 def _lasts(t):
   """Whether a part outlives a forget() by itself."""
-  return t[0] in asks or t[0][0] == "@" or stays.get(t[0]) is t
+  return t[0] in asks or t[0][0] == "@" or stays.get(t[0]) is t or t[0] not in _stood and any(t is one for one in _beginning())
+
+def _beginning():
+  """What each agent begins with, up to what came of the last program of furb. It outlives each forget(): then the past of all agents begins the same for good, and one that was cut still finds that in the cache."""
+  first = history[:50]
+  return first[:max((n + 2 for n, t in enumerate(first) if t[1] in _START), default=0)]
 
 def _leave(stay, text):
   """The one place where a past changes. What stands before the first part that goes is what a provider still has in its cache, so the text comes after it."""
@@ -931,7 +955,7 @@ def _created(name, model, given=None, at=()):
   detach()
   asks["room"] = Ask("room", None)
   _shared()
-  if first_programs := [*left, *me.given.get("first_programs", ())]: receive("ask", "setup", "None", "Your setup, by who made you.", [*first_programs, "answer()"], name)
+  if first_programs := [*([] if was or me.given.get("bare") else _START), *left, *me.given.get("first_programs", ())]: receive("ask", "setup", "None", "This is your start: programs that furb wrote, or who made you, and what came of each.", [*first_programs, "answer()"], name)
 
 _offered = []
 
