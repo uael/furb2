@@ -1,0 +1,11 @@
+goal = "An agent puts a text into the clipboard of the person, and one line says so."
+model = '''
+say("Walrus " + "text")
+say("/copy", about="/")
+'''
+steps = [
+  "size=160x40",
+  "keys=copy it for me<enter>",
+  "until=Walrus text",
+  "until=copied 1 line",
+]

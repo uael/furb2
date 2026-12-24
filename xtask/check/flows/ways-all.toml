@@ -1,0 +1,43 @@
+goal = "On the way that he took back he still sees each other way: berry and cherry both stand there to be pressed."
+model = '''
+said = [text for who, text in history if who[0] == "@"]
+say("Heard " + said[-1].upper() + ".")
+'''
+steps = [
+  "size=160x40",
+  "keys=root<enter>",
+  "until=Heard ROOT",
+  "keys=apple<enter>",
+  "until=Heard APPLE",
+  "wait=1",
+  "keys=<esc><esc>",
+  "until=Rewind to before",
+  "keys=<enter>",
+  "until=messages and files",
+  "keys=<enter>",
+  "gone=messages and files",
+  "wait=1",
+  "keys=<ctrl+a><ctrl+k>",
+  "keys=berry<enter>",
+  "until=Heard BERRY",
+  "wait=1",
+  "keys=<esc><esc>",
+  "until=Rewind to before",
+  "keys=<enter>",
+  "until=messages and files",
+  "keys=<enter>",
+  "gone=messages and files",
+  "wait=1",
+  "keys=<ctrl+a><ctrl+k>",
+  "keys=cherry<enter>",
+  "until=Heard CHERRY",
+  "wait=1",
+  "panel=three",
+  "press=restore",
+  "until=Heard APPLE",
+  "wait=1",
+  "panel=apple",
+  "press=2 messages rewound",
+  "wait=1",
+  "until=restore[^$]*restore",
+]

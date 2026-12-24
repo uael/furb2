@@ -1,0 +1,18 @@
+goal = "One agent that is paused says so in the list."
+model = '''
+
+if me.name == "main":
+  a = await start_agent("anton")
+  say("Anton " + "began.")
+  await ask(str, "count the birds", a)
+else:
+  await bash("sleep 300")
+'''
+steps = [
+  "size=160x40",
+  "keys=begin it<enter>",
+  "until=Anton began",
+  "until=anton +sleep 300",
+  "keys=/pause anton<enter>",
+  "until=anton +paused",
+]

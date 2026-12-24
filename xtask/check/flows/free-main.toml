@@ -1,0 +1,26 @@
+goal = "Long work goes to an agent of its own: he asks something else meanwhile, is answered at once, and hears the end of the work."
+model = '''
+
+if me.name == "main":
+  said = [text for who, text in history if who[0] == "@"][-1]
+  if "long" in said:
+    builder = await start_agent("builder")
+    build = ask(str, "do the long work", builder)
+    say("The " + "builder has it.")
+    say("The work " + "ended: " + await build)
+  else: say("Free " + "to talk.")
+else:
+  await bash("echo begun; until [ -e go ]; do sleep 0.2; done")
+  answer("all built")
+'''
+steps = [
+  "size=160x40",
+  "keys=do the long work<enter>",
+  "until=The builder has it",
+  "until=builder +echo begun",
+  "keys=are you free ?<enter>",
+  "until=Free to talk",
+  "until=builder +echo begun",
+  "keys=/bash touch go<enter>",
+  "until=The work ended: all built",
+]

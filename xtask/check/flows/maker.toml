@@ -1,0 +1,24 @@
+goal = "Bob was begun by ann and not by main: the pointer on his row says so."
+model = '''
+if me.name == "main":
+  ann = await start_agent("ann")
+  say(await ask(str, "how many doors?", ann))
+elif me.name == "ann":
+  bob = await start_agent("bob")
+  answer(await ask(str, "count them", bob))
+else:
+  await bash("echo begun; sleep 100")
+  answer("three")
+'''
+steps = [
+  "size=160x40",
+  "keys=how many<enter>",
+  "until=bob +echo begun",
+  "wait=2",
+  "hover=bob  echo",
+  "wait=2",
+  "hover=ann  waits",
+  "wait=1",
+  "hover=bob  echo",
+  "until=begun by ann",
+]

@@ -1,0 +1,26 @@
+goal = "With 27 agents open he reads in the list which of them are paused."
+model = '''
+
+if me.name == "main":
+  jobs = ["repair the door", "count the birds", "write the guide"]
+  mine = [await talk(f"part{n:02}", begin={"model": me.model, "given": {"by": me.name}, "source": "", "row": 0}) for n in range(26)]
+  waits_ = [ask(str, f"{jobs[n % 3]} number {n}", name) for n, name in enumerate(mine)]
+  say("All " + "have work.")
+  await asyncio.gather(*waits_)
+else:
+  await bash("sleep 300")
+'''
+steps = [
+  "size=160x40",
+  "keys=share it out<enter>",
+  "wait=45",
+  "until=All have work",
+  "until=part25 +sleep 300",
+  "until=part00 +sleep 300",
+  "wait=10",
+  "keys=/pause part03<enter>",
+  "until=part03 +paused",
+  "keys=/pause part07<enter>",
+  "until=part07 +paused",
+  "wait=2",
+]
