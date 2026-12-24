@@ -95,10 +95,12 @@ def keys(w, text):
 
 def ready(w): w.until("to main +script", 60); w.until("hold space dictates")
 def hold(w, seconds):
-  """The bar is down for so long, and a terminal repeats it. A second and more counts from when the window hears him, which a machine that is full of work begins late."""
-  w.type("\x1b[97;1:3u"); w.type(" "); end = time.monotonic() + (seconds if seconds < 1 else 20); w.rest(min(0.24, seconds))
+  """The bar is down for so long, and a terminal repeats it. A second and more is that of the sound that his take holds, since a machine that is full of work begins late and hears slowly. A take that a fault ends goes by the clock."""
+  takes = lambda: {*w.base.glob("home/state/dictation/takes/*.pcm")}
+  old = takes(); w.type("\x1b[97;1:3u"); w.type(" "); end = time.monotonic() + (seconds if seconds < 1 else seconds + 20); w.rest(min(0.24, seconds))
   while time.monotonic() < end:
-    if seconds >= 1 and re.search(r"● \d|dictation:", w.text()): end, seconds = time.monotonic() + seconds - 0.3, 0
+    if seconds >= 1 and "dictation:" in w.text(): end, seconds = time.monotonic() + seconds - 0.3, 0
+    if seconds >= 1 and any(one.stat().st_size >= (seconds - 0.3) * RATE * 2 for one in takes() - old): break
     w.type(" "); w.rest(0.04)
 def done(w):
   """The words that he ended stand in the draft."""
@@ -273,21 +275,21 @@ def case_kill(w, fake):
 def case_alone(w, fake):
   """The window alone is killed while he speaks: he is heard on to his next silence, and the next window writes all of it."""
   ready(w); hold(w, 2); w.kill(); time.sleep(3); w.open()
-  w.until("ALPHA", 20); done(w)
+  w.until("ALPHA"); done(w)
   all_(input_(w), 8)
 
 def case_crash(w, fake):
   """The program dies while he speaks: the window says so and starts it again, and the words come."""
   ready(w); hold(w, 3.5)
   subprocess.run(["pkill", "-KILL", "-P", str(w.pid)]); w.until("hear.py of dictation ended"); w.type(UP)
-  w.until("dictates", 10); done(w); all_(input_(w), 3)
+  w.until("dictates"); done(w); all_(input_(w), 3)
 
 def case_away(w, fake):
   """No network: the window says that the words are kept, he types on, and they come when it is back."""
   ready(w); fake.fails = 503, {"error": {"message": "down"}}
   hold(w, 2.2); w.type(UP); w.until("your words are kept, and it tries again"); w.type("typed on"); w.rest(1)
   fake.fails = None
-  w.until("ALPHA", 12); done(w)
+  w.until("ALPHA"); done(w)
   assert re.fullmatch(r"ALPHA [A-Z ]+typed on", input_(w)), input_(w)
   all_(input_(w), 3)
 
