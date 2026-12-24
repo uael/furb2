@@ -109,7 +109,7 @@ def turned(text, seen):
   return [block for part in COPY.split(text) for block in blocks(part, seen)]
 
 
-def hand_over(model, system, said, session, context=None, thought=lambda at: {}):
+def hand_over(model, system, said, session, context=None, thought=lambda at: {}, first=False, shares=True):
   """Write what Claude Code reads: the system text, the past as a conversation, and the last message. Give the words that name the past, and a mark of what
   stands in it beside the texts. A thought holds only behind the same images and the same context: Claude refuses a request with any other, and Claude Code then sends it again with no thought at all."""
   rows = [{'type': 'attachment', 'attachment': context}] * isinstance(context, dict)
@@ -128,11 +128,12 @@ def hand_over(model, system, said, session, context=None, thought=lambda at: {})
     row.update(uuid=str(uuid.UUID(int=at + 1)), parentUuid=str(uuid.UUID(int=at)) if at else None, sessionId=session, isSidechain=False,
       userType='external', cwd='/', timestamp='2026-01-01T00:00:00.000Z')
   # A version of Claude Code may add a line of its own after the last message, so the message carries its own mark for the cache.
-  # In the first ask of a copy what it shares has one too: then the first of several copies writes it, and the others read it.
+  # In the first ask of an agent what it shares with others has one too, so the first of them writes it and the others read it. A copy shares all before the part where it
+  # became one, and fresh agents that begin alike all up to the message of the user before the last. No later ask has it: the API then refused some for a fifth mark, which no try showed.
   last = turned(said[-1][1], seen)
   copied = max([at for at, one in enumerate(last) if one.get('text', '').startswith('#created\n')] or [-1])
-  shared = ((rows and rows[-1].get('message', {}).get('content') or []) + last[:copied])[-1:] if copied >= 0 else []
-  for one in shared + last[-1:]:
+  shared = ((rows and rows[-1].get('message', {}).get('content') or []) + last[:copied])[-1:] if copied >= 0 else rows[-2]['message']['content'][-1:] if first and said[2:] else []
+  for one in shared * shares + last[-1:]:
     one['cache_control'] = {'type': 'ephemeral', 'ttl': '5m'}
   save('system.md', system or ' ')
   save('past.jsonl', ''.join(json.dumps(row) + '\n' for row in rows))
@@ -282,9 +283,10 @@ def spent(used, window=None, usd=None):
   return {'used': read + written + new + out, 'read': read, 'written': written, 'new': new, 'out': out, 'window': window, 'keeps': KEEPS, 'usd': usd}
 
 
-def asks(ask, said, accounts, account, session):
+def asks(ask, said, accounts, account, session, shares=True):
   """The command that asks Claude, once what it reads stands in files, and a mark of what stands in the past beside the texts."""
-  past, beside = hand_over(ask['model'], ask['system'], said, session, load(accounts.path(account['name'], 'context.json')), accounts.thought)
+  past, beside = hand_over(ask['model'], ask['system'], said, session, load(accounts.path(account['name'], 'context.json')), accounts.thought,
+    not any(name.startswith('reply') for name, _ in ask['history']), shares)
   words = ask['settings']['command'] + FLAGS + ['--model', accounts.asked] + ['--effort', ask['effort']] * bool(ask['effort'])
   return words + ['--no-session-persistence'] * ('token' in account) + past, beside  # a login leaves its conversation for learn(), which removes it
 
@@ -330,6 +332,7 @@ def main():
     return keep(ask)
   settings, said, model = ask['settings'], messages(ask['history']), ask['model']
   accounts, reply, tries, before, back = Accounts(model, settings, ask['system'], said), Reply(), 0, None, 0
+  shares = True
   while True:
     account = accounts.pick(full=True)
     if account and not accounts.takes(account['name']):
@@ -350,7 +353,7 @@ def main():
     if before not in (None, name):
       say(waits='The account %s goes on in place of %s, which is %s' % (name, before, accounts.why(before)), until=None)
     before = name
-    words, beside = asks(ask, said, accounts, account, session)
+    words, beside = asks(ask, said, accounts, account, session, shares)
     try:
       env = accounts.environment(account, say)
       payer, begun = Beside(lambda: accounts.who(account)), accounts.first(name, say)
@@ -372,6 +375,9 @@ def main():
     finally:
       child and child.kill()
       tidy(lambda: begun(False), lambda: accounts.learn(name, session))
+    if shares and 'cache_control' in str(problem):
+      shares = False  # Claude takes four marks, and Claude Code sets some of its own: without this one the past only costs more
+      continue
     tries += 1
     back, why = 0, str(problem) or 'Claude Code stopped with no word'
     if reply.sent and problem.kind not in FINAL:

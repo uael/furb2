@@ -18,6 +18,7 @@ DONE = {'done': {'used': 1000, 'read': 900, 'written': 90, 'new': 4, 'out': 6, '
 # What Claude Code 2.1.354 says, and the status beside it.
 WORDS = {
   'too long': ('Prompt is too long', None),
+  'a mark too many': ('API Error: 400 A maximum of 4 blocks with cache_control may be provided. Found 5.', 400),
   'no model': ("There's an issue with the selected model (x). It may not exist or you may not have access to it.", 404),
   'refused connection': ('API Error: Connection refused \u2014 a firewall or proxy may be blocking it (ECONNREFUSED)', None),
   'busy': ('API Error: 529', 529),
@@ -163,6 +164,8 @@ CUT, CALLED = ({'done': dict(SHORT['done'], made_up=what)} for what in ('result'
 HEADS = [['ask1', 'one'], ['reply2', 'x = 1'], ['bash3', '#@ada\n# two']]
 REPLY = [{'text': 'x = 1\n'}, {'text': 'y = 2'}, DONE]
 GROWN = [['ask1', 'one'], ['reply2', 'x = 1'], ['bash3', 'two'], ['reply4', 'y = 2'], ['tell5', 'three']]
+BEGUN = [['told1', 'one'], ['first_programs2', 'x = 1'], ['rules3', 'two'], ['first_programs4', 'y = 2'], ['ask5', 'three']]
+COPIED = [['ask1', 'one'], ['created', 'You are b'], ['ask9', 'two']]
 IMAGE = b'an image'
 NAMES = ['%s.png' % hashlib.sha256(IMAGE * size).hexdigest() for size in (1, 750001, 750002, 750003)]
 SEEN = [['ask1', 'one'], ['reply2', 'x = 1'], ['bash3', '3x2\n[image %s]\nThen [image %s] and ![a b.png](/home/ada/.local/state/furb/images/%s) too\n[image %s.png]' % (NAMES[0], NAMES[0], NAMES[0], 64 * '0')]]
@@ -231,10 +234,12 @@ CASES = {
   'the same start': ({}, REPLY, None, ("fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)", "pass")),
   'the same ask': ({}, REPLY, None, ("self.marks * (len(self.marks) == 1)", "[]")),
   'copies at once': ({}, REPLY, None, ("self.shared * (not", "[] * (not")),
-  'a copy': ({}, REPLY, None, ("in shared + last[-1:]", "in last[-1:]")),
+  'a copy': ({}, REPLY, None, ("in shared * shares + last[-1:]", "in last[-1:]")),
   'an image': ({}, REPLY, None, ("text[at:line.end()]", "text[at:line.start()]")),
   'an image of another kind': ({}, REPLY, None, ("'/9j/': 'jpeg'", "'/9j/': 'png'")),
   'many images': ({}, REPLY, None, ("total > 20 << 20", "total > 40 << 20")),
+  'the same beginning': ({}, REPLY, None, ("rows[-2]['message']['content'][-1:] if first", "[] if first")),
+  'a mark too many': ({}, REPLY, None, ("if shares and 'cache_control'", "if False and 'cache_control'")),
   'same bytes': ({}, REPLY, None, ("'#%s\\n%s' % (name,", "'#%s\\n%s %s' % (name, time.time(),")),
 }
 
@@ -604,7 +609,7 @@ def wrong(folder, program, case):
   _, lines, cause, _ = CASES[case]
   if case == 'lifted':  # another ask of the person finds that the limit was lifted before its reset
     threading.Timer(1.5, lambda: [os.remove(one) for one in glob.glob(os.path.join(folder, 'state/furb/claude/accounts/a/limits.json'))]).start()
-  child = ask(folder, program, case, {'login': GROWN[:1], 'a torn file': GROWN[:1], 'heads': HEADS, 'an image': SEEN, 'an image of another kind': SEEN, 'a thought behind an image': SEEN, 'many images': MANY}.get(case, GROWN[:3]))
+  child = ask(folder, program, case, {'login': GROWN[:1], 'a torn file': GROWN[:1], 'heads': HEADS, 'an image': SEEN, 'an image of another kind': SEEN, 'a thought behind an image': SEEN, 'many images': MANY, 'a mark too many': COPIED}.get(case, GROWN[:3]))
   if case == 'stop':
     while not os.path.exists(os.path.join(folder, 'starts')) or not read(folder, 'starts').endswith('\n'):
       time.sleep(0.02)
@@ -764,6 +769,17 @@ def wrong(folder, program, case):
     at = rest.index(')') + 1
     want = ['#bash3\n%s]' % first, None, rest[:at], None, rest[at:]]  # one within a line stands at its place too
     return (shown != NAMES[:1] * 2 or text != want or 'cache_control' not in content[-1]) and 'the message is %s' % content
+  if case == 'a mark too many':
+    content = json.loads(read(folder, 'last.jsonl'))['message']['content']
+    return ['cache_control' in one for one in content] != [False, True] and 'the second try sends %s' % content
+  if case == 'the same beginning':  # agents that begin alike share all before their last message, and no later ask needs the mark
+    for history, want in (BEGUN, [2, 4]), (GROWN, [4]):
+      ask(folder, program, case, history).communicate(timeout=8)
+      rows = [json.loads(line)['message'] for line in read(folder, 'past.jsonl').splitlines()] + [json.loads(read(folder, 'last.jsonl'))['message']]
+      marked = [at for at, row in enumerate(rows) if 'cache_control' in json.dumps(row)]
+      if marked != want:
+        return 'the messages %s of %d are marked, and not %s' % (marked, len(rows), want)
+    return None
   if case == 'same bytes':
     before = [json.loads(line)['message'] for line in read(folder, 'past.jsonl').splitlines()]
     ask(folder, program, case, GROWN).communicate(timeout=8)
