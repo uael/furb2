@@ -117,7 +117,7 @@ impl Kin {
       return None;
     }
     let largest = holds.iter().zip(&self.0).max_by_key(|(holds, _)| **holds).map(|(holds, one)| format!("{} with {:.1} GB", one.name, gb(*holds)))?;
-    // Each is halted first, so none is gone that would tell whose child one is. One that is in `fork` halts only behind it, and on a busy machine
+    // Each is halted first, so none is gone that would tell whose child one is. One that copies itself halts only behind that call, and on a busy machine
     // its child came after a look that had found nobody new: so many looks in a row must find none.
     let mut quiet = 0;
     for _ in 0..HALTS {
