@@ -229,7 +229,7 @@ fn serve(here: &Here, comes: Comes) -> Result<()> {
       Err(why) => return Err(Fault::at(&socket)(why)),
     }
     sessions::keep(here)?;
-    far::keep(&here.shipped.home).map_err(Fault::at(&here.shipped.home))?;
+    far::keep(&here.shipped.home, &here.shipped.root).map_err(Fault::at(&here.shipped.home))?;
     let listener = UnixListener::bind(&socket).await.map_err(Fault::at(&socket))?;
     session.live(listener, !site.stays).await?;
     talk::stop_jobs(&site.session).map_err(Fault::at(&site.session))

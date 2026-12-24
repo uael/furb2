@@ -2,7 +2,7 @@
 //! machine. ssh brings the login, the keys and the encryption.
 use crate::Here;
 use furb_machine::{Fault, Result};
-use furb_protocol::{Daemon, person};
+use furb_protocol::person;
 use serde_json::{Value, json};
 use std::{env, fs, io::{self, BufRead as _, BufReader, Write as _}, net::Shutdown, os::unix::{fs::symlink, net::UnixStream}, path::Path, process::{Command, id}, thread};
 
@@ -62,7 +62,8 @@ fn open(guest: Option<&str>, from: &mut impl io::BufRead) -> Result<(BufReader<U
       return Err(Fault(format!("nobody invited {name} to {folder}")));
     }
   }
-  let mut stream = Here::new(&path, once)?.site.join(&mut Daemon::new(true))?;
+  let here = Here::new(&path, once)?;
+  let mut stream = here.site.join(&mut here.daemon())?;
   let mut lines = BufReader::new(stream.try_clone().map_err(Fault::at("the link"))?);
   if let Some(name) = guest {
     writeln!(stream, "{}", json!({"login": name})).map_err(Fault::at("the link"))?;
@@ -83,9 +84,14 @@ fn pump(mut from: BufReader<io::Stdin>, mut session: BufReader<UnixStream>) -> i
   io::copy(&mut session, &mut io::stdout()).map(drop)
 }
 
-/// Keep a link to this program beside the sessions, so a login that has no PATH of a person finds the furb that ran last.
-pub(crate) fn keep(home: &Path) -> io::Result<()> {
+/// Keep a link to a furb beside the sessions, so a login that has no PATH of a person finds the one that ran last. The program of a session that
+/// went back stands in its folder with no texts, so for that one it is the furb beside the texts in `root`.
+pub(crate) fn keep(home: &Path, root: &Path) -> io::Result<()> {
+  let program = if crate::own().is_ok() { fs::canonicalize(env::current_exe()?)? } else { root.join("furb") };
+  if !program.exists() {
+    return Ok(());
+  }
   let new = home.join(format!(".furb.{}.new", id()));
-  symlink(fs::canonicalize(env::current_exe()?)?, &new)?;
+  symlink(program, &new)?;
   fs::rename(&new, home.join("furb"))
 }

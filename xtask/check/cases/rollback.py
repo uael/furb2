@@ -38,6 +38,8 @@ def rollback(s):
     code, out, why = furb(two, rooms[1], "rollback")
     law(code == 0 and "goes on with the furb before" in out, "a new session goes back with", code, out, why)
     got = furb(two, rooms[1], "say", "/run 40 + 2"); law(got[1] == "42\n", "the session that went back says", got, out, (place(rooms[1]) / "daemon.log").read_text()[-900:])
+    link = subprocess.run([s.folder / "h/furb", "socket"], env=env, input=json.dumps({"open": str(rooms[1])}) + "\n", capture_output=True, text=True, timeout=60)
+    law('"opened"' in link.stdout, "after it the furb that a guest reaches says", link.stdout[:300], link.stderr[-300:])  # its key names this link
     law(furb(two, rooms[1], "rollback")[0] == 0 and "/furbs/" in opened(rooms[1]), "a second time it goes forth again, to", opened(rooms[1]))
     code, out, why = furb(two, rooms[0], "rollback")
     law(code == 0 and furb(two, rooms[0], "say", "/run kept + 1")[1] == "42\n", "a session that stood goes back with", code, out, why)
