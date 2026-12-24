@@ -1,0 +1,26 @@
+# flows: furb played as a person works
+
+`eye.py` and `tour.py` stand in `xtask/check`, run by `uv run -q --no-project`, and say their words when they get none. A flow is `NAME.toml` here. What a person types or presses has a flow: a run through the socket says nothing of the window.
+
+## A flow
+
+- A fault that you see becomes a flow that fails, and lands with its line of `docs/stories.toml` before the repair. Play it outside of the tree first: `eye.py flow PATH.toml out=FOLDER`, and look once at the image of each stand-in: a control held for hours on a script that had stopped at its first line.
+- A press goes to the first place of its words, so name the neighbor too: `press=Python +⌃R`. `until=` also finds its words in the program on the screen, so a script writes them in two parts: `say("Two " + "doors")`.
+- The last program of a script runs again at each later reply: end it with `---` and `pass`. A finished program folds into one row: press that row first.
+- A flow keeps off each kit whose program reaches outside, so one that needs such a kit proves nothing.
+- `did not come in 12 s` on a busy machine speaks of the bound: play it again alone.
+
+## The real thing
+
+- With real settings and a real model: clone the repository into `$FURB_EYES/NAME/room`, take its remote away, copy a `furb.toml` to `$FURB_EYES/NAME/home` with the kit `learn` off, and `eye.py up NAME 200x57`. One at a time. `down` takes the room too.
+- On the session that is open: `eye.py live` looks, and `tour.py FOLDER out=PLACE [PART]...` goes through each sign, key and view and holds back all that acts. A busy session shows faults that no made one has. No typed text ends in a space there: write `<space>`, or the key counts as held.
+- Play at 68x55 and at 198x66: each has faults that the other lacks. `FURB_ROOT` and `FURB_BIN` at a copy of `target/ready` play what landed, and the copy lies outside of `$FURB_EYES`.
+- In a window that opens, the side fills long before the page: wait for the hour of a message, `until=\d\d:\d\d`.
+- A verdict on time comes from a quiet moment alone: above a load of the number of cores a key took 4 s.
+
+## Who judges the images
+
+- After the laws a bare agent judges some ten images of one kind of view, and gives rows of `image | the words there | what he would ask | what would answer it`: of ten faults that one named, no law sees eight. Tell it what was named before.
+- For a picture that a person sends, two bare judges of two makers name what is wrong, by region. Go over their rows with the skill `window`, since a third of them asks for what was refused.
+- Look at the image of the first fault of each law before you believe the law, and at two images of each tour yourself.
+- What reads the screen is tried on a kept screen, `text=1` of `eye.py`. When it begins to give more, look at each law that takes it. After a change of a list play `cargo xtask check tour`.
