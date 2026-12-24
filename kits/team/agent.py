@@ -220,7 +220,7 @@ def _ends():
 
 @on("done", "rest")
 async def _stands(id="", *_):
-  """An expert who worked for an hour with no landing and no answer seeks the cause at once and changes it. A person reads both, and later how much he ended after it. No timer runs, so who rests is asked nothing."""
+  """An expert who worked for an hour with no landing and no answer seeks the cause at once and changes it. A person reads both. What came of the change only he reads: to a person its numbers say nothing. No timer runs, so who rests is asked nothing."""
   now, a, at = _work(), names.get(id), loop().time()
   if not _me() or id and id[:5] != "reply": return
   owed = [p.id for p in asks.values() if p.id != "room" and p.asker != me.name]
@@ -228,7 +228,7 @@ async def _stands(id="", *_):
   now["owed"], looked, over = owed, now["looked"], not id and not owed
   if looked and (at - looked["at"] >= STOOD or over and looked["ended"]):
     now["looked"] = None
-    say(f"{me.name} ended {looked['ended']} thing{'s' * (looked['ended'] != 1)} in the {(at - looked['at']) / 60:.0f} minutes after that change, and none in the {looked['stood']} minutes before it.", "@people")
+    to_inbox("your change", f"{looked['changed']} In the {(at - looked['at']) / 60:.0f} minutes after it you ended {looked['ended']} of your landings and answers, and none in the {looked['stood']} minutes before it.")
   if over: now["at"] = None
   if not isinstance(a, Call): return
   if now["at"] is None: now["at"] = a.since

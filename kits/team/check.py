@@ -20,7 +20,8 @@ PLANTS = [
   ("rest counts as work", '  if over: now["at"] = None', "  if False: pass"),
   ("an agent that owns no part is asked too", 'if not _me() or id and id[:5]', 'if id and id[:5]'),
   ("a person reads no cause", "Why: {got['cause']} ", ""),
-  ("a person never reads what came of the change", "if looked and (at", "if False and (at"),
+  ("the expert never reads what came of the change", "if looked and (at", "if False and (at"),
+  ("a person reads numbers that say nothing to him", 'to_inbox("your change", f"', 'say(to="@people", text=f"'),
   ("what he is asked for by himself counts as an end", ' and p.asker != me.name]', "]"),
   ("after a step that failed they sleep on", "  finally:\n    for name in whom: say(", "  else:\n    for name in whom: say("),
   ("nobody sleeps through the step", "await asyncio.gather(*[talks.pause(name, why, minutes) for name in held], return_exceptions=True)", "pass"),
@@ -231,7 +232,7 @@ def repairs(texts, Walk):
     if who != "store" and why not in _all(w): return "the first agent does not read the fault"
 
 def stands(texts, Walk):
-  """An expert who worked for an hour and ended nothing is asked at once for the cause. A person reads it with what was changed, and an hour later how much he ended since. A landing, an answer, rest or a wait for a limit brings no question."""
+  """An expert who worked for an hour and ended nothing is asked at once for the cause. A person reads it with what was changed, and an hour later the expert alone reads how much he ended since. A landing, an answer, rest or a wait for a limit brings no question."""
   said = lambda w: [text for to, text in w.says if to == "@people"]
   asked = lambda w: [n for n in _open(w, "ask") if w.open[n][2][0] == w.furb.me.name]
   def works(w, code="await bash('ls')", minutes=9, first=0):
@@ -259,7 +260,8 @@ def stands(texts, Walk):
     if len(said(w)) != 1 or not all(word in said(w)[0] for word in ("store", "one large piece", "in parts now")): return f"a person reads {said(w)}"
     for n in range(4): works(w, "await land('a title', ['src/store'])", 16)
     works(w)
-    if asked(w) or len(said(w)) != 2 or "ended 4 things in the" not in said(w)[1]: return f"an hour later a person reads {said(w)[1:]}"
+    if asked(w) or len(said(w)) != 1: return f"an hour later a person reads {said(w)[1:]}"
+    if not re.search(r"in parts now\. In the \d+ minutes after it you ended 4 of", _all(w)): return "the expert does not read what came of his change"
     for n in range(8): asked(w) or works(w)
     if not asked(w): return "a second hour with nothing is not looked into"
 
