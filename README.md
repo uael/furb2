@@ -125,7 +125,7 @@ It runs on a Mac with Apple silicon and on Linux, on x86_64 and arm64. Where the
 [The script](xtask/install.sh) downloads one archive of about 20 MB, compares its SHA-256, and unpacks about 60 MB into `~/.local/share/furb`. It puts a link at `~/.local/bin/furb`, and one marked line into the startup file of your shell when that folder is not in your `PATH` yet. It needs no `sudo`.
 
 - **Update:** run the same line again. It lists what is new, and open sessions change to the new version by themselves.
-- **What keeps running:** one process for each session that you opened, so its work continues after you close the window. At rest it takes 10 to 40 MB of memory. `furb sessions` lists them, and `furb stop` in a folder ends all work there.
+- **What keeps running:** one process for each session that has something to do, so its work continues after you close the window. Ten minutes after nobody needs it any more it ends by itself, and your next message brings the session back as it was. At rest it takes 10 to 40 MB of memory. `furb sessions` lists your sessions, and `furb stop` in a folder ends all work there.
 - **Remove:** add `-s -- --remove`, as in `curl -fsSL .../install.sh | sh -s -- --remove`. While a window is open or a session still works, it takes nothing away and names the command that ends that work. Your sessions stay in `~/.furb` and your settings in `~/.config/furb`, until you delete them.
 
 Then open it in the folder of your project, and say what you want:
