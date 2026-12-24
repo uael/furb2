@@ -1130,7 +1130,8 @@ def _fault(x):
   if getattr(x, "filename", "") == (program.get() or None): x.add_note("A reply is one Python program, with no prose" + ", and answer(value) ends your ask" * (asking.get().id != "room"))
   told = [traceback.TracebackException.from_exception(x)]
   for one in told:
-    own = [f for f in one.stack if f.filename in _yours][-3:]
+    own = [f for f in one.stack if f.filename in _yours]
+    own = [f for f in own[:-3] if f.filename not in kits][-1:] * all(f.filename in kits for f in own[-3:]) + own[-3:]  # a deep kit never hides the line that called it
     if one.stack and one.stack[-1] not in own and (not own or one.exc_type_str != f"{__name__}.Refused"): own.append(one.stack[-1])
     one.stack = traceback.StackSummary.from_list([_brief(f) for f in own])
     told += [y for y in (one.__cause__, one.__context__, *(one.exceptions or ())) if y]

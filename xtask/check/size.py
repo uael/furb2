@@ -19,7 +19,7 @@ import ast, difflib, pathlib, subprocess, sys, tiktoken, tomllib
 from lines import ALLOWED, WALLS, WIDE, split, total
 
 root = pathlib.Path(__file__).resolve().parents[2]
-TOKENS = {"instructions": (2000, ["crates/furb-agent/text/instructions.md"]), "engine with its kits": (6015, ["crates/furb-agent/text/engine.py", *sorted(str(p.relative_to(root)) for p in (root / "kits").glob("*/agent.py") if tomllib.loads((p.parent / "kit.toml").read_text())["default"])])}
+TOKENS = {"instructions": (2000, ["crates/furb-agent/text/instructions.md"]), "engine with its kits": (6000, ["crates/furb-agent/text/engine.py", *sorted(str(p.relative_to(root)) for p in (root / "kits").glob("*/agent.py") if tomllib.loads((p.parent / "kit.toml").read_text())["default"])])}
 code = tiktoken.get_encoding("o200k_base")
 shown = lambda text: text.partition("\n# What follows is in no text")[0]  # the engine says there what a model does not read at its start
 count = lambda text: len(code.encode(shown(text)))

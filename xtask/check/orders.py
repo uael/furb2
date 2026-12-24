@@ -210,7 +210,7 @@ PLANTS = [
   ("a close ends what was left to run", "  for a in [*calls.values()]: a.by = hearer(a.by)", "  for a in [a for a in calls.values() if a.by is p]: a.cancel()"),
   ("a kit takes a module of the agent along", " and not isinstance(v, types.ModuleType)]", "]"),
   ("the code of a kit is read as it was before its change", "  _swap(name, new)\n  _source(name, code)\n", "  _swap(name, new)\n"),
-  ("a fault in a library hides the line that called it", " if f.filename in _yours][-3:]", "][-3:]"),
+  ("a fault in a library hides the line that called it", " if f.filename in _yours]\n", "]\n"),
   ("a print before an answer asks for another reply", '    p.loud.discard(program.get())', '    pass'),
   ("an answer hides what another program printed", '    p.loud.discard(program.get())', '    p.loud.clear()'),
   ("a print that was read wakes the agent again", "p.unread, p.called, p.now, p.loud = asking.set(p), p.idle + 1, False, False, False, set()", "p.unread, p.called = asking.set(p), p.idle + 1, False, False"),
@@ -1113,6 +1113,19 @@ def unanswered(texts, Walk):
   w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
   for _ in range(4): w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["print('All is done.')", 100])
   if not any("nobody reads what you print. answer(value)" in text and "ends ask9" in text for _, text in w.furb.history): return "an agent that only prints never reads how its ask ends"
+
+@own("a fault deep inside of a kit")
+def deep_fault(texts, Walk):
+  """Four functions of a kit stood between the call and its fault, so the agent read no line of its own program."""
+  w = Walk(texts, []); w.step("kit", "deep", "def deep(): return _one()\ndef _one(): return _two()\ndef _two(): return _three()\ndef _three(): raise Refused('not so')", {}); w.say("")
+  name = next(n for n, a in w.open.items() if a[0] == "reply")
+  w.give(name, ["one = 1\ndeep()", 100])
+  read = "".join(text for _, text in w.furb.history + w.furb.inbox if "not so" in text)
+  if f'File "{name}", line 2' not in read: return f"no line of the program stands in {read}"
+  if "_three" not in read or "in deep\n" in read: return f"more or less than the last three of the kit stand in {read}"
+PLANTS += [
+  ("a kit hides the line that called it", " * all(f.filename in kits for f in own[-3:]) + own[-3:]", " * 0 + own[-3:]"),
+]
 
 @own("a reply that is empty")
 def hollow(texts, Walk):
