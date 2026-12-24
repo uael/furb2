@@ -154,3 +154,12 @@ def login_(below):
   on = a is not None and a.end is None
   own_page = pages(a) if on else []
   return [*(below or []), {"name": "OpenRouter", "state": word if word in ("signed in", "ready") else "", "run": "/openrouter_login" + " anew=yes" * (word == "signed in"), "about": "all providers, you pay each reply", "page": own_page[0] if own_page else "", "code": "/openrouter_login code=" if on else "", "stop": a.name if on else ""}]
+
+@complete("provider")
+def addable(_):
+  """What /add_provider can add and does not answer yet, those whose key stands in his environment first."""
+  got = look(kit="openai", said={"adds": True})
+  addable.none = got.get("why") or "furb has each provider of models.dev already" if got else "Reading the list of providers at models.dev"
+  own = {s.get("name") for one in me.config["keys"] if one["key"] == "kits.openai.services" for s in one["value"] or []}
+  return [[name, f"your key is in {place}" if here else f"its key goes into {place}" if place else "say where its key is by key="] for name, place, here in (got or {}).get("adds", []) if name not in own]
+addable.none = "Reading the list of providers at models.dev"

@@ -193,8 +193,25 @@ def signs_busy(w):
   w.until("Allow a key for furb"); pages(2); w.rest(1.5)
   assert len((tools / "opened").read_text().split()) == 2, f"for two sign-ins these pages opened: {(tools / 'opened').read_text()}"
 
-WINDOWS = {"own_model": ('say("heard")', own_model, {".keep": ""}), "router_in": ('say("heard")', signs_in, {".keep": ""}), "router_early": ('say("heard")', signs_early, {".keep": ""}), "router_busy": ('say("heard")', signs_busy, {".keep": ""})}
-WINDOW_PLANTS = {"own_model": ("if name == '*' else {}} if mine else", "if name == 'none' else {}} if mine else", "openai.py"),
+def adds_by_name(w):
+  """As he types /add_provider, what can be added stands there: a row says that the list is read, then why it cannot be, and then its names, the one whose key he has first and none that is on."""
+  import socket
+  w.until("to main +script"); w.kill()
+  toml = w.base / "home/furb.toml"; toml.write_text(toml.read_text() + '\n[[kits.openai.services]]\nname = "ison"\nurl = "https://ison.example/v1"\n')
+  held = socket.create_server(("127.0.0.1", 0)); at = f"http://127.0.0.1:{held.getsockname()[1]}"  # it takes a call and says nothing, as a network that is slow
+  w.env = {**w.env, "XDG_STATE_HOME": str(w.base / "state"), "https_proxy": at, "HTTPS_PROXY": at, "YOURS_KEY": "a key"}
+  w.daemon(); w.open(); w.until("to main +script")
+  w.type("/add_provider "); w.until("Reading the list of providers"); w.shown("reads"); held.close()
+  w.until("The list of models.dev cannot be read now"); w.shown("none")
+  one = lambda name, **more: {"url": f"https://{name}.example/v1", "env": [f"{name.upper()}_KEY"], "form": True, "models": {}, **more}
+  path = w.base / "state/furb/openai/dev/providers.json"; path.parent.mkdir(parents=True, exist_ok=True)
+  path.write_text(json.dumps({"apart": one("apart"), "ison": one("ison"), "other": one("other", form=False), "placed": one("placed", url="https://${NAME}.example/v1"), "yours": one("yours")}))
+  w.rest(10.5); w.type("a"); w.until("apart +its key goes into APART_KEY"); w.type("\x7f"); w.until("(?s)yours +your key is in YOURS_KEY.*apart +its key goes into APART_KEY"); w.shown("names")
+  assert not any(name in w.text() for name in ("ison ", "other ", "placed ")), f"what is on or cannot be added is offered:\n{w.text()}"
+  w.type("\t"); w.until("/add_provider yours")
+
+WINDOWS = {"adds_by_name": ('say("heard")', adds_by_name, {".keep": ""}), "own_model": ('say("heard")', own_model, {".keep": ""}), "router_in": ('say("heard")', signs_in, {".keep": ""}), "router_early": ('say("heard")', signs_early, {".keep": ""}), "router_busy": ('say("heard")', signs_busy, {".keep": ""})}
+WINDOW_PLANTS = {"adds_by_name": ("if name not in own]", "]"), "own_model": ("if name == '*' else {}} if mine else", "if name == 'none' else {}} if mine else", "openai.py"),
   "router_early": ('not asked() and (anew or stands()', 'known() and (anew or stands()'),
   "router_busy": ('return me.now - signing.sent < 20 and', 'return me.now - signing.sent < 0 and'),
   "router_in": ('(a := signs()): send(command=f"/openrouter_login code=', '(a := signs()): print(f"/openrouter_login code=')}
