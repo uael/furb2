@@ -175,6 +175,7 @@ lines = [
   { says = "A project opens also when a kit of it is broken or gone, and one line names it and how it comes back.", run = "breaks:broken", at = "crates/furb-config" },
   { says = "A skill that is broken, or whose code is gone, says so when it is turned on, with its file and what is wrong in it.", run = "walks:a skill that is broken", at = "kits/skills" },
   { says = "A widget that asks to be drawn again and again with nothing new is stopped alone, with an error that names it.", at = "crates/furb-window/widgets" },
+  { says = "When the service of a model answers nobody, one row says since when and at what moment it is asked again, however many agents wait for it.", at = "crates/furb-window/widgets" },
 ]
 
 [[story]]
@@ -500,6 +501,7 @@ lines = [
   { says = "He chooses the folder from the projects that he has, or from his repositories on GitHub, which furb then fetches.", at = "crates/furb-window/widgets" },
   { says = "From the first start an agent searches and reads the web with nothing to set, at least as well as the best tool for Pi.", run = "web", at = "kits/web" },
   { says = "A command finds each program that his own shell finds, also when furb was started by an app, an editor or over ssh.", run = "breaks:barestart", at = "crates/furb-machine" },
+  { says = "A question in a repository of somebody else leaves no file and no folder there.", run = "kit:wishes", at = "kits/wishes" },
 ]
 
 [[story]]
@@ -557,6 +559,7 @@ lines = [
   { says = "An agent opens a new session for him in a pane, in the folder and with the model that he names, and says when it is ready.", run = "window:another", at = "kits/rex" },
   { says = "He begins a second session in a folder where one stands already.", run = "breaks:beside", at = "crates/furb" },
   { says = "One command copies a whole talk as Markdown, with who said what.", at = "crates/furb-window/widgets" },
+  { says = "From any shell he prints all that an agent read and wrote, or what one call gave.", run = "breaks:shelled", at = "crates/furb" },
 ]
 
 [[story]]
