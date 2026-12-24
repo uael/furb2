@@ -316,13 +316,12 @@ last = { value = 243, at = 2026-12-24, revision = "305f0d9ea", load = 190 }
 owner = "dx"
 
 [program]
-about = "What stands on the disk so that it runs, as people get it"
-unit = "bytes"
+about = "What stands on the disk so that it runs, as people get it, with what it makes there once for all sessions"
+unit = "MB"
 better = "less"
-old = { value = 91128336, at = 2026-12-22, revision = "987c7b83c", by = "wc -c of its program, 0.4.2. It also needs a Python, which it does not bring" }
-new = "find -L \"$FURB_ROOT\" -type f -exec cat {} + | wc -c"
-find = '(\d+)'
-last = { value = 24573578, at = 2026-12-24, revision = "1071c49b0", load = 169 }
+old = { value = 91.1, at = 2026-12-22, revision = "987c7b83c", by = "wc -c of its program, 0.4.2. It also needs a Python, which it does not bring" }
+new = "uv run -q --no-project xtask/check/better.py --feel"
+find = 'its own folder then takes ([\d.]+) MB'
 owner = "sessions"
 
 [check]

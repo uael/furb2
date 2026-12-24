@@ -270,7 +270,7 @@ impl Stands {
 /// A sandbox of these texts out of their snapshot, one for all sessions. One that is missing is made, which takes seconds.
 fn opens(here: &Here<'_>, interpreter: &Interpreter, texts: &Texts) -> Result<Sandbox> {
   let text = json!([texts.kernel, texts.engine, texts.kits]).to_string();
-  let folder = here.shipped.home.join("snapshots");
+  let folder = here.shipped.snapshots();
   let path = folder.join(format!("{}.window.{}", files::digest(text.as_bytes()), interpreter.name()));
   let sandbox = block_on(interpreter.open(&Start { memory: None, snapshot: &path, texts: &text, chance: 0 }))?;
   drop(fs::File::open(&path).and_then(|file| file.set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs_f64(now()))));
@@ -280,7 +280,7 @@ fn opens(here: &Here<'_>, interpreter: &Interpreter, texts: &Texts) -> Result<Sa
 
 /// What stands there once a kit of this text never ended as it was read.
 fn never(here: &Here<'_>, code: &str) -> PathBuf {
-  here.shipped.home.join("snapshots").join(format!("{}.window.never", files::digest(code.as_bytes())))
+  here.shipped.snapshots().join(format!("{}.window.never", files::digest(code.as_bytes())))
 }
 
 /// A sandbox that has seen nothing yet. A kit that never ends as it is read lets no snapshot be made: it is found once, by the name that a step gives, and stays off for as long as its text is the same.

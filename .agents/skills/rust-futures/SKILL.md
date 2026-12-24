@@ -47,7 +47,7 @@ async fn serve(host: &mut Host, socket: UnixListener, once: bool) -> Result<()> 
 ```
 
 - `due` says what must begin and `came` hears what ended. Both are plain functions on `&mut Host`, so each change is whole, and a test calls them in any order with no runtime.
-- A piece owns what it needs and ends as a value that brings it back: `Task::Step` takes the sandbox along, `Done::Stepped` returns it. The return value is the message, so no channel stands between two parts, and its type names all that can happen.
+- A piece owns what it needs and ends as a value that brings it back: `Task::Step` takes the sandbox along, `Done::Stepped` returns it. The return value is the message, so no channel stands between two parts, and its type names all that can happen. How far a long one is has no end to come with, and clippy refuses a `Cell` and `mpsc::channel` for it alike: take the channel with an `#[expect]` that says why nobody waits at it, read it by `try_iter().last()`, and let the error of `send` end work that nobody wants any more.
 - The arms await nothing. A future moves only while its parent polls it: when an arm waits, no piece goes on, and when it waits for one of the pieces, nothing ever goes on again.
 - `select_biased!` drops the losers at each turn. So an arm holds what may be dropped (`work.next()` leaves its pieces in the pool), what is made anew on purpose (`host.rest()` computes the time to the next timer), or something pinned outside (`gone`).
 - The first ready arm wins, so the stop stands first. A source that is always ready starves the arms below it. `Pool` asks its pieces in turn, and a long step of an agent gives up its turn after each slice of fuel, so nobody waits for one agent.

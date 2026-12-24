@@ -48,12 +48,18 @@ mod shipped;
 pub struct Shipped {
   /// The folder with `text`, `interpreter` and `kits`.
   pub root: PathBuf,
-  /// The folder of the person, where sessions, snapshots and his own kits stand.
+  /// The folder of the person, where sessions and his own kits stand.
   pub home: PathBuf,
   /// The file with the settings of the person.
   pub mine: PathBuf,
   /// The file with the settings of this session alone, in its folder.
   pub own: PathBuf,
+}
+
+impl Shipped {
+  /// Where the first memories stand that each agent and each window begins from, some 20 MB each. A furb with a folder `snapshots` keeps them there, so
+  /// they go when it goes. Else they stand in that of the person.
+  pub fn snapshots(&self) -> PathBuf { shipped::snapshots(self) }
 }
 
 /// Each setting with its value, and each kit, as the files said them when they were read.

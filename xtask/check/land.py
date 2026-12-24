@@ -437,6 +437,7 @@ def placed(built, builds):
     must("cp", "-cp", last / "furb" if same else built, new / "furb")  # what is open knows another program by its size and its time, and then begins again. Texts alone it reads where it stands
     for name in ("kits", "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets", "xtask/check"): (new / name).parent.mkdir(parents=True, exist_ok=True); must("cp", "-Rc", TREE / name, new / name)
     for name, goes in {"text": "furb-agent/text", "interpreter": "furb-agent/interpreter", "window": "furb-window/widgets"}.items(): (new / name).symlink_to(f"crates/{goes}")  # where a furb from before 24 December 2026 looks, when its session opens again
+    (new / "snapshots").mkdir()  # so its first memories go with it: 270 of them, 5 GB, stood in the home after two days
     if same and (last / lock).read_bytes() != (new / lock).read_bytes(): (new / "furb").touch()  # a process keeps the interpreter that it began with
     new.rename(at)
   return at

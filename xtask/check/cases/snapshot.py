@@ -19,4 +19,5 @@ def snapshot(s):
     folder, there = other.answer(other.ask("where", FOLDER))
     law(folder == str(other.place / ".build/kits/skills") and "agent.py" in there, "a second session has its kit at", folder, there)
     law(snapshots(other.folder / "h/snapshots") == had, "a second session in another folder with another home of furb needs", snapshots(other.folder / "h/snapshots"), "beside", had)
+    other.rest()  # what a supervisor still writes there keeps its folder from going
   finally: other.end(); shutil.rmtree(other.folder)

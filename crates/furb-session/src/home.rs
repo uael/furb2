@@ -31,9 +31,7 @@ pub(crate) async fn warm(places: Places, shipped: Shipped, interpreter: Rc<Inter
 }
 
 impl Home {
-  pub(crate) fn snapshots(&self) -> PathBuf {
-    self.shipped.home.join("snapshots")
-  }
+  pub(crate) fn snapshots(&self) -> PathBuf { self.shipped.snapshots() }
 
   /// A kit as an agent runs it, unless it has no text that runs.
   pub(crate) fn run(&self, kit: &Kit) -> Option<Run> {

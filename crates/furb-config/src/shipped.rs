@@ -1,5 +1,5 @@
 //! shipped: what furb is made of beside this program: the texts that an agent runs on, of furb and of the kits that run.
-use crate::{Config, Fault, KERNEL, Result, Source, Stamp, Texts, stamp};
+use crate::{Config, Fault, KERNEL, Result, Shipped, Source, Stamp, Texts, stamp};
 use furb_machine::files;
 use serde_json::{Value, json};
 use std::{fs, path::{Path, PathBuf}};
@@ -34,6 +34,10 @@ pub(crate) fn brought(said: &str) -> Result<Option<(String, Option<String>, Valu
     [Value::String(kind), Value::String(name), code, given @ ..] if kind == "kit" => Some((name.clone(), code.as_str().map(str::to_owned), given.first().cloned().unwrap_or_default())),
     _ => None,
   })
+}
+
+pub(crate) fn snapshots(furb: &Shipped) -> PathBuf {
+  [&furb.root, &furb.home].map(|at| at.join("snapshots")).into_iter().find(|at| at.is_dir()).unwrap_or_else(|| furb.home.join("snapshots"))
 }
 
 fn text(path: &Path) -> Result<String> {

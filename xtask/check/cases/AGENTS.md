@@ -36,3 +36,5 @@ How a check is written and played stands in `xtask/check/AGENTS.md`. Here is wha
 - A call and its `stop()` in one step never reach the host: stop it in a later one. What must happen in one step with a call of a kit is put there by `hooks['call']`. `ask()` gives a future, so call it and leave it.
 - To play a log on an older build and on this one, put the other program over the file of `s.program` with another time, as `clone()` in `xtask/check/kills.py`, and wait until `s.note()["good"]` changes.
 - A walk of kills that seems to have lost work first says what its programs raised.
+- After a KILL wait until nobody holds the lock before the next word: a daemon takes it until it is gone, and Linux then resets the link. A script in the place of `furb` counts only the starts that it names, since each job starts by that path too.
+- To replace the folder of a session while one of its commands runs, rename it: `rmtree` meets what the supervisor writes there meanwhile, `Directory not empty`. What another program lays there in two steps, such as a copy of the kit `copies`, is waited for by what its last step makes.

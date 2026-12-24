@@ -299,7 +299,7 @@ fn clear(folder: &Path) -> io::Result<()> {
 impl Host {
   pub(crate) fn new(places: Places, shipped: Shipped, interpreter: Rc<Interpreter>, build: Build) -> Result<Self> {
     let folder = build.place();
-    fs::create_dir_all(shipped.home.join("snapshots")).map_err(Fault::at(&shipped.home))?;
+    fs::create_dir_all(shipped.snapshots()).map_err(Fault::at(shipped.snapshots()))?;
     let main = folder.join(MAIN).join("log");
     // A person finds his session again in any case, and its agent reads where the rest of its past stands.
     mended(&main, || Log::open(&main).and_then(|log| log.last().map(drop)))?;

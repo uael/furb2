@@ -15,8 +15,8 @@ const FURB: i32 = i32::from_be_bytes(*b"furb");
 /// How each file of SQLite begins.
 const SQLITE: &[u8] = b"SQLite format 3\0";
 
-/// The file with the last commits goes into the log once it is longer than this, in bytes.
-const LARGE: usize = 1 << 20;
+/// The file with the last commits goes into the log once it is longer than this, in bytes. Each log has one of this length for good.
+const LARGE: usize = 1 << 18;
 
 /// A commit waits for no disk, since [`sync`] brings it there. What goes into the log itself waits for the disk, and
 /// only [`fold`] and the end of a connection bring something there. Once all of it is there, the next commit cuts the other file to `LARGE`.
@@ -26,7 +26,7 @@ pragma journal_mode = wal;
 pragma synchronous = normal;
 pragma fullfsync = on;
 pragma wal_autocheckpoint = 0;
-pragma journal_size_limit = 1048576;
+pragma journal_size_limit = 262144;
 pragma cache_size = -256;
 ";
 

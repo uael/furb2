@@ -118,6 +118,7 @@ install() {
     take "$FROM/furb-$target.tar.gz" "$new/furb.tar.gz" || fail "$FROM/furb-$target.tar.gz did not come. Nothing changed here. Run the same line again"
     [ "$(sum "$new/furb.tar.gz")" = "$wanted" ] || fail "the archive that came is not the one of this release, so it was thrown away and nothing changed here. Run the same line again"
     mkdir "$new/furb"; tar -xzf "$new/furb.tar.gz" -C "$new/furb"
+    mkdir "$new/furb/snapshots"  # what it makes once for all sessions, so that goes with it
     "$new/furb/furb" --help >/dev/null || fail "the furb of this release does not run on this machine, so nothing changed here"
     mv "$new/furb" "$DATA/$NEW"
   fi

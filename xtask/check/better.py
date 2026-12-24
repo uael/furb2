@@ -24,7 +24,7 @@ there is its window alone. An aspect that nobody measures is a loss that nobody 
 # [tool.furb.better]
 # when = "asked"
 # ///
-import collections, contextlib, datetime, fcntl, functools, os, pathlib, re, shutil, signal, statistics, subprocess, sys, tempfile, time, tomllib
+import collections, contextlib, datetime, fcntl, functools, os, pathlib, re, shutil, signal, statistics, struct, subprocess, sys, tempfile, time, tomllib
 sys.dont_write_bytecode = True
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 ASPECTS = ROOT / "xtask/check/better.toml"
@@ -108,6 +108,8 @@ def feel(program="", ready="to main +script", *env):
   """Measure a program in a terminal. The load of the machine stands beside the times, since they grow with it."""
   import window
   base = window.stage("better") if not program else pathlib.Path(tempfile.mkdtemp(prefix="better-", dir="/tmp")).resolve()
+  if not program and (stands := pathlib.Path(window.FURB).resolve().parent).joinpath("kits").exists():  # as the installer puts it there, and what stands in its folder is measured by the aspect `program`
+    shutil.copytree(stands, base / "ready", symlinks=True, ignore=shutil.ignore_patterns("snapshots")); (base / "ready/snapshots").mkdir()
   if program:
     shutil.copytree(pathlib.Path(program).resolve().parent, base / "bin"); window.FURB = base / "bin" / pathlib.Path(program).name
   class Side(window.Window):
@@ -126,10 +128,24 @@ def feel(program="", ready="to main +script", *env):
     if sys.platform != "darwin": return sum(int(kb) for kb in its("rss").values()) / 1024
     told = "".join(subprocess.run(["footprint", str(pid)], capture_output=True, text=True).stdout for pid in its("pid"))
     return sum(float(n) * {"KB": 1 / 1024, "MB": 1, "GB": 1024}[unit] for n, unit in re.findall(r"^\S.*Footprint: ([\d.]+) (KB|MB|GB)", told, re.M))
-  def size(): return sum(p.lstat().st_size for p in base.rglob("*") if p.is_file() and p.relative_to(base).parts[0] != "bin") / 1e6
+  def own(furb=False): return [p for p in base.rglob("*") if p.is_file() and not p.is_symlink() and (at := p.relative_to(base).parts[0]) != "bin" and (at == "ready") is furb]
+  def size(furb=False):
+    """What its files take on the disk, in MB, or those of furb itself. macOS says where each part of a file stands, so what a clone shares with its source counts once."""
+    if sys.platform != "darwin": return sum(p.lstat().st_size for p in own(furb)) / 1e6
+    os.sync(); parts, total, last = [], 0, 0
+    for path in own(furb):
+      with contextlib.suppress(FileNotFoundError), path.open("rb") as file:
+        at, whole = 0, path.stat().st_size
+        while at < whole:
+          try: _, many, place = struct.unpack("<Iqq", fcntl.fcntl(file, 65, struct.pack("<Iqq", 0, whole - at, at)))  # F_LOG2PHYS_EXT
+          except OSError: many, place = 4096, -1  # a hole takes none
+          if place >= 0: parts.append((place, place + many))
+          at += max(many, 4096)
+    for lo, hi in sorted(parts): total += max(0, hi - max(lo, last)); last = max(last, hi)
+    return total / 1e6
   def most(stood):
     """The largest files that came, with their MB."""
-    came = sorted(((p.lstat().st_size / 1e6, str(p.relative_to(base))) for p in base.rglob("*") if p.is_file() and p not in stood and p.relative_to(base).parts[0] != "bin"), reverse=True)
+    came = sorted(((p.lstat().st_size / 1e6, str(p.relative_to(base))) for p in own() if p not in stood), reverse=True)
     return ", ".join(f"{place} {large:.1f}" for large, place in came[:7])
   def end():
     for pid in {*its("pid")} - {w.pid}:  # its own child is ended and waited for by kill()
@@ -156,6 +172,7 @@ def feel(program="", ready="to main +script", *env):
     print(f"after a message {(one := held()):.0f} MB, and {size():.1f} MB on the disk")
     print("the largest there: " + most(()))
     if not program:
+      print(f"its own folder then takes {size(True):.1f} MB")
       w.type("\x15/run [start_agent(f'more{n}') for n in range(20)] and None\r"); w.rest(20)
       print(f"each more agent {(held() - one) / 20:.1f} MB")
     end(); before, stood = size(), {*base.rglob("*")}; w = Side("other"); w.until(ready); w.type("hello\r"); w.rest(15)
