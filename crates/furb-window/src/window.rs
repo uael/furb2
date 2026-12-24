@@ -484,7 +484,7 @@ impl Window<'_> {
     let times = [self.clock, self.news, self.pointer.still, self.link.due(), self.later.as_ref().map(|(_, at)| *at), self.term.due(), (!self.next.0.is_empty()).then_some(now), self.painter.lives().then_some(self.picture), Some(self.slot.state.due), Some(self.sent.file.due), self.editor.as_ref().map(|_| now + EDITS)];
     let due = times.into_iter().flatten().fold(self.watch, f64::min);
     let most = Timespec::try_from(Duration::from_secs_f64((due - now).clamp(0.0, 1.0))).map_err(|why| Fault(why.to_string()))?;
-    let mut all = bumpalo::vec![in arena; PollFd::new(self.term.stdin(), if self.hands == Hands::Wait || self.editor.is_some() { PollFlags::empty() } else { PollFlags::IN })];
+    let mut all = bumpalo::vec![in arena; PollFd::new(self.term.stdin(), if self.hands == Hands::Wait || self.editor.is_some() { PollFlags::empty() } else { PollFlags::IN }), PollFd::new(self.term.ends(), PollFlags::IN)];
     all.extend(self.link.waits().into_iter().chain(self.programs.values().map(|(one, _)| one.waits())));
     if let Newer::Tries(one, _) = &self.newer {
       all.push(one.waits());

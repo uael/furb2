@@ -18,5 +18,6 @@ indexmap = "2"
 rustix = { workspace = true, features = ["event", "fs", "process", "stdio", "termios"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
+signal-hook = { version = "0.4", default-features = false, features = ["iterator"] }
 unicode-segmentation = "1.13"
 unicode-width = "0.2"

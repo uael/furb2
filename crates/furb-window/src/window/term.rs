@@ -3,7 +3,8 @@ use super::now;
 use crate::{Fault, List, Result};
 use bumpalo::Bump;
 use rustix::{io::{self as calls, Errno}, termios::{self, OptionalActions, Termios}};
-use std::{borrow::Cow, collections::BTreeSet, fmt::{self, Display}, fs, io::{self, IsTerminal as _, Stdin, Write as _}, mem};
+use signal_hook::{consts::{SIGHUP, SIGINT, SIGTERM}, iterator::{backend::SignalDelivery, exfiltrator::SignalOnly}};
+use std::{borrow::Cow, collections::BTreeSet, fmt::{self, Display}, fs, io::{self, IsTerminal as _, Stdin, Write as _}, mem, os::unix::net::UnixStream};
 
 /// The other screen, paste as one text, the mouse with each of its moves, the focus, wide signs as one, the size as it changes, keys with
 /// their names and with their release, then whether it took that, its own name, and whether it reports by OSC 7501 what a program waits for.
@@ -29,6 +30,8 @@ const KEYS: [(u8, u32, &str); 45] = [
 
 pub(crate) struct Term {
   stdin: Stdin,
+  /// The signals that end a window. It ends by itself then, as a person closes it, so the terminal is as before and his draft is kept.
+  ends: SignalDelivery<UnixStream, SignalOnly>,
   /// How it stood before. A window in its trial has no terminal, so it draws for nobody.
   was: Option<Termios>,
   rest: Rest,
@@ -83,14 +86,16 @@ fn at(why: impl Display) -> Fault {
 impl Term {
   pub(crate) fn enter(trial: bool) -> Result<Self> {
     let stdin = io::stdin();
+    let (hears, tells) = UnixStream::pair().map_err(Fault::at("the signals"))?;
+    let ends = SignalDelivery::with_pipe(hears, tells, SignalOnly, [SIGHUP, SIGINT, SIGTERM]).map_err(Fault::at("the signals"))?;
     if trial {
-      return Ok(Self { stdin, was: None, rest: Rest::default(), back: OptionalActions::Flush, reports: false, keys: Keys::Down, images: None, late: None, clears: "" });
+      return Ok(Self { stdin, ends, was: None, rest: Rest::default(), back: OptionalActions::Flush, reports: false, keys: Keys::Down, images: None, late: None, clears: "" });
     }
     if !stdin.is_terminal() || !io::stdout().is_terminal() {
       return Err(Fault("the window needs a terminal. In a script, use: furb ask <text>".to_owned()));
     }
     let was = termios::tcgetattr(&stdin).map_err(at)?;
-    let mut term = Self { stdin, was: Some(was), rest: Rest::default(), back: OptionalActions::Flush, reports: false, keys: Keys::Down, images: None, late: None, clears: "" };
+    let mut term = Self { stdin, ends, was: Some(was), rest: Rest::default(), back: OptionalActions::Flush, reports: false, keys: Keys::Down, images: None, late: None, clears: "" };
     term.takes()?;
     Ok(term)
   }
@@ -122,6 +127,11 @@ impl Term {
 
   pub(crate) fn stdin(&self) -> &Stdin {
     &self.stdin
+  }
+
+  /// It has something to read once a signal asks the window to end.
+  pub(crate) fn ends(&self) -> &UnixStream {
+    self.ends.get_read()
   }
 
   pub(crate) fn size(&self) -> (usize, usize) {
@@ -197,8 +207,13 @@ impl Term {
     if self.reports { Ok(()) } else { self.write(&format!("\x1b]9;{said}\x07\x07")) }
   }
 
-  /// What was typed, where `came` says that there is more to read. Nothing says that the terminal is gone.
+  /// What was typed, where `came` says that there is more to read. Nothing says that the terminal is gone, or that a signal ends the window.
   pub(crate) fn read<'a>(&mut self, came: bool, arena: &'a Bump) -> Option<List<'a, Input<'a>>> {
+    // The interrupt that a person types goes to the program that has the terminal, and to the window beside it.
+    let lent = self.late.is_some();
+    if self.ends.pending().any(|signal| signal != SIGINT || !lent) {
+      return None;
+    }
     let mut bytes = [0; 1 << 14];
     let size = match came.then(|| calls::read(&self.stdin, &mut bytes)) {
       Some(Ok(size)) if size > 0 => size,
