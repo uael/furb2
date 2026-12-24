@@ -14,3 +14,6 @@ def page(url, show=None):
 def web(query, show=None):
   """Search the web, for titles, addresses and excerpts. Read what you rest on with page()."""
   return _ask("search", query, show or span())
+
+# What follows is in no text that you read at your start. await read("furb://kits/web/agent.py", span()) shows it.
+COMMANDS = {"page": "", "web": ""}

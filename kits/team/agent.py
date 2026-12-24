@@ -21,6 +21,7 @@ async def pace(repaired=""):
   return await _program("pace", *[repaired] * bool(repaired))
 
 # What follows is in no text that you read at your start. await read("furb://kits/team/agent.py", span()) shows it.
+COMMANDS = {**dict.fromkeys("expert decide land slow pace".split(), "")}
 import contextlib, json, shlex as _shlex
 CLOSE = 10  # a smaller lead than this says that the two are as good as each other
 _own = vars(me).setdefault("team", {"edits": {}})

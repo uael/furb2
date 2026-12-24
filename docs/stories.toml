@@ -567,7 +567,7 @@ lines = [
   { says = "A file named by @ and a value after it work inside the words of a command as they do in a message, and reach it whole.", at = "window" },
   { says = "Files that he drops, or whose paths he pastes, become one chip each, also with blanks and letters of any script in the name, and several at once.", at = "window" },
   { says = "He takes single points of an answer into his input as quotes, writes below each, and the agent gets each reply with its point.", at = "window" },
-  { says = "The list behind a slash holds what a person uses, grouped by kit, and a few letters find the rest.", at = "window" },
+  { says = "The list behind a slash holds what a person uses, grouped by kit, and a few letters find the rest.", run = "flows:commands", at = "window" },
 ]
 
 [[story]]

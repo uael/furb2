@@ -1,6 +1,7 @@
 """codex: the models of ChatGPT."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/codex/agent.py", span()) shows it.
+COMMANDS = {"codex": "Sign in to ChatGPT"}
 import shlex
 
 def codex(device=False):

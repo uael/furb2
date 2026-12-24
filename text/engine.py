@@ -894,14 +894,16 @@ def load(name, code, settings=None):
   for fs in hooks.values(): fs[:] = [f for f in fs if f.__module__ != name]
   new = types.ModuleType(name)
   space = vars(new)
-  space.update({**globals(), "__name__": name, "source": code, "settings": settings or {}})
+  space.update({**globals(), "__name__": name, "source": code, "settings": settings or {}, "COMMANDS": {}})
   had = dict(space)
-  try: exec(compile(code, name, "exec"), space)
+  try:
+    exec(compile(code, name, "exec"), space)
+    space.update({k: space[now] for k, now in _aliases(new).items()})
   except BaseException:
     hooks.clear()
     hooks.update(old)
     raise
-  new.__all__ = [k for k, v in space.items() if k[0] != "_" and had.get(k) is not v and not isinstance(v, types.ModuleType)]
+  new.__all__ = [k for k, v in space.items() if k[0] != "_" and k != "COMMANDS" and had.get(k) is not v and not isinstance(v, types.ModuleType)]
   _swap(name, new)
   _source(name, code)
   if me.name: _shared()
@@ -938,8 +940,8 @@ def _shared():
 
 def teach(name, code, settings=None):
   """Load a kit and say what each of its verbs does."""
-  new = load(name, code, settings)
-  if told := "\n".join(f"{'await ' * inspect.iscoroutinefunction(v)}{k}{inspect.signature(v)}: {inspect.getdoc(v)}" for k, v in new.items() if isinstance(v, types.FunctionType)): stand(f"kit {name}", told)
+  load(name, code, settings)
+  if told := "\n".join(f"{'await ' * inspect.iscoroutinefunction(v)}{k}{inspect.signature(v)}: {inspect.getdoc(v)}" for k, v in _verbs(kits[name]).items()): stand(f"kit {name}", told)
 
 def _change(name, code, settings=None):
   """A kit comes, changes, or goes when it has no code. New settings alone run nothing again."""
@@ -968,14 +970,25 @@ def _off(name):
   to_inbox(f"kit {name}", f"it was turned off, so these are gone: {', '.join(k for k in gone if not any(k in one.__all__ for one in kits.values())) or 'its hooks'}")
   _offer()
 
-def _verbs(kit):
-  """What a kit gives to call: each function that is no hook."""
-  hooked = [f for fs in hooks.values() for f in fs]
-  return {k: f for k in getattr(kit, "__all__", ()) if isinstance(f := getattr(kit, k), types.FunctionType) and f not in hooked}
+# Whom each function is for, here and as COMMANDS of a kit: what a person reads of it, "" when it is for agents alone, or "/new" at an older name, which leads there. One that nothing names shows with its first line.
+_COMMANDS = {"model": "Change the model", "effort": "Change how much it thinks", "config": "Change a setting", "stop": "Stop what runs", "people": "See who is here", "allow": "Change what a person may do",
+  "cost": "See the tokens that were used", **dict.fromkeys("bash read write files ask answer say forget kit reload".split(), "")}
 
-def _actions():
-  """Each function that a person can call: those of furb, and the verbs of each kit."""
-  return {k: globals()[k] for k in "bash read write files ask answer stop say forget kit config model effort reload cost people allow".split()} | {k: f for one in kits.values() for k, f in _verbs(one).items()}
+def _aliases(kit): return {k: now[1:] for k, now in kit.COMMANDS.items() if now[:1] == "/"}
+
+def _verbs(kit):
+  """What a kit gives to call: each function that is no hook, by its name of now."""
+  hooked = [f for fs in hooks.values() for f in fs]
+  return {k: f for k in getattr(kit, "__all__", ()) if isinstance(f := getattr(kit, k), types.FunctionType) and f not in hooked and k not in _aliases(kit)}
+
+def _by_kit():
+  """Each function that a person can call, by the kit that gives it."""
+  return {"furb": {k: globals()[k] for k in _COMMANDS}} | {name: {k: getattr(one, k) for k in _aliases(one)} | _verbs(one) for name, one in kits.items()}
+
+def _actions(of=""):
+  """Those of one kit, or all: of two kits with one name the later one answers."""
+  every = _by_kit()
+  return every.get(of, {}) if of else {k: f for given in every.values() for k, f in given.items()}
 
 def _kind(t):
   """What a person reads of a type."""
@@ -991,9 +1004,14 @@ def _offer():
   now = [me.name, source, *(getattr(k, "source", k) for k in kits.values())]
   if now == _offered: return
   _offered[:] = now
+  def told(kit, k, f):
+    """One command. The one that another kit hides has the name of its kit in front, by which each can be called."""
+    says = (kits[kit].COMMANDS if kit in kits else _COMMANDS).get(k)
+    about = f"/{says[1:]} is its name now." if says and says[0] == "/" else (inspect.getdoc(f) or "").partition("\n")[0]
+    return {"name": k if all_[k] is f else f"{kit}:{k}", "kit": kit, "about": about, "words": [described(p, t) for p, t in _words(f)]} | ({} if says is None else {"label": says if says[:1] != "/" else ""})
+  every, all_ = _by_kit(), _actions()
   described = lambda p, t: {"name": p.name, "type": _kind(t), "must": p.default is p.empty} | ({} if p.default is p.empty else {"default": p.default})
-  send("commands", [{"name": "run", "about": "Run Python in this agent.", "words": [{"name": "code", "type": "text", "must": True}]}]
-    + [{"name": k, "about": (inspect.getdoc(f) or "").partition("\n")[0], "words": [described(p, t) for p, t in _words(f)]} for k, f in _actions().items()])
+  send("commands", [{"name": "run", "kit": "furb", "label": "", "about": "Run Python in this agent.", "words": [{"name": "code", "type": "text", "must": True}]}] + [told(kit, k, f) for kit, given in every.items() for k, f in given.items() if kit != "furb" or all_[k] is f])
 
 def _order(who, line, why=""):
   """A person calls a function. No model is asked, and you read of it in your next turn."""
@@ -1031,7 +1049,8 @@ async def _play(name, code):
 
 def _call(name, rest):
   """Call a function with the words of a line. key=value stands before or after the others. Each of the rest takes one word while another must follow, and so does a name or a number before a text. Else it takes all that is left."""
-  f = _actions().get(name)
+  of, _, own = name.rpartition(":")
+  f = _actions(of).get(own)
   if not f: raise Refused(f"no command has the name /{name}")
   all_, given = _words(f), {}
   key = "|".join(p.name for p, _ in all_) or "$^"

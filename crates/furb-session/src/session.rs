@@ -227,7 +227,7 @@ pub(crate) fn flows(said: &str) -> bool {
 fn orders(log: &Log) -> Result<Value> {
   let mut all = log.commands()?.unwrap_or_default();
   if let Some(all) = all.as_array_mut() && !all.iter().any(|one| one.get("name").is_some_and(|name| name == "clear")) {
-    all.push(json!({"name": "clear", "about": clear::ABOUT, "words": [{"name": "what", "type": "text", "must": false}]}));
+    all.push(json!({"name": "clear", "kit": "furb", "label": "Begin anew", "about": clear::ABOUT, "words": [{"name": "what", "type": "text", "must": false}]}));
   }
   Ok(all)
 }
@@ -525,11 +525,11 @@ impl Session {
 
   /// Why a command cannot be. It is looked at before the log holds it, so a secret that stands in it is never kept.
   fn refuses(&self, line: &str) -> Option<String> {
-    let names: Vec<&str> = self.commands.now.as_array().into_iter().flatten().filter_map(|one| one.get("name")?.as_str()).collect();
+    let all: Vec<(&str, &str)> = self.commands.now.as_array().into_iter().flatten().filter_map(|one| Some((one.get("kit").and_then(Value::as_str).unwrap_or_default(), one.get("name")?.as_str()?))).collect();
     let name = line.strip_prefix('/').unwrap_or(line).split(char::is_whitespace).next().unwrap_or_default();
     // An agent that has not told its commands yet, as one that is only being created, answers for itself.
-    if !names.is_empty() && !names.contains(&name) {
-      return Some(format!("no command has the name /{name}{}", near(name, names.into_iter())));
+    if !all.is_empty() && !all.iter().any(|&(kit, own)| own == name || kit != "furb" && name.split_once(':') == Some((kit, own))) {
+      return Some(format!("no command has the name /{name}{}", near(name, all.into_iter().map(|(_, own)| own))));
     }
     let (key, value, _) = setting(line)?;
     if value.is_empty() { None } else { self.home.config.wants(key, &json!(value)).err() }

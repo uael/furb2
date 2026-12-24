@@ -1,6 +1,7 @@
 """spending: `await spending()` says what all cost."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/spending/agent.py", span()) shows it.
+COMMANDS = {"spending": "See what all sessions cost"}
 import json, shlex as _shlex
 
 _BY = "agent", "session", "account", "model", "hour", "limit", "wish"

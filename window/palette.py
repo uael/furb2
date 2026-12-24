@@ -1,34 +1,32 @@
 """palette: all that he can do, found by a few letters. ctrl+p opens it over the input, and enter or a press does the thing, or goes on to what it can be set to."""
 
 lately = state("deeds", used=[])  # what he did from here, the newest first
-CALLED = {"model": "Change the model", "effort": "Change how much it thinks", "find": "Find in this session", "copy": "Copy the last answer", "stop": "Stop what runs", "config": "Change a setting",
-  "context": "See what fills the context", "people": "See who is here", "allow": "Change what a person may do", "help": "List all commands", "reload": "Take furb as its files are now", "quit": "Close this window"}
 HAS_KEY = {"quit": "ctrl+d"}
 SAME = re.compile(r"((?:ctrl|alt|shift)\+\S+|esc esc) does the same")
 
-def deed(name, does, slash="", about="", key="", group="", now_="", also=None):
-  """One thing that he can do: its name in plain words, what enter does, its slash form, what it is for, its key, its group and how it stands now. also is what tab does."""
-  return types.SimpleNamespace(name=name, does=does, slash=slash, about=about, key=key, group=group, now=now_, also=also, lit=())
+def deed(name, does, slash="", about="", key="", group="", now_="", also=None, rare=False):
+  """One thing that he can do: its name in plain words, what enter does, its slash form, what it is for, its key, its group and how it stands now. also is what tab does. A rare one shows only once letters find it."""
+  return types.SimpleNamespace(name=name, does=does, slash=slash, about=about, key=key, group=group, now=now_, also=also, rare=rare, lit=())
 
 @widget("deeds")
 def deeds():
   """All that he can do now. A kit adds its own by deed(), or says better words of one of its commands."""
   told = {c["name"]: c["about"] for c in me.commands.get(view.agent, [])} | {n: inspect.getdoc(f) or "" for n, f in sorts("command").items()}
   model, level = leveled(agents.get(view.agent, {}).get("model") or "")
-  stands_, mine = {"model": model, "effort": level}, {*sorts("command"), *CALLED}
+  stands_, mine = {"model": model, "effort": level}, {*sorts("command"), *FIRST}
   made = [deed(f"Answer {a.agent}", lambda a=a: (go(a.agent), setattr(now, "answers", (a.agent, a.name))), about=short(a.words[2]), group="Waits for you") for a in questions()]
   if view.agent != home(): made.append(deed(f"Go back to {home()}", lambda: go(home()), key="esc", group="Here"))
   if where.at is not None: made.append(deed("Go to the end", lambda: press("ctrl+end"), about="What is said and done now", key="ctrl+end", group="Here"))
-  for n, (takes, about) in usage().items():
+  for n, (takes, about, _, label) in usage().items():
     if n == "do": continue
     said = SAME.search(told.get(n, ""))
-    made.append(deed(CALLED.get(n) or n.replace("_", " ").capitalize(), lambda n=n: palette_().begins(n), f"/{n}", SAME.sub("", about).rstrip(" ."), said[1] if said else HAS_KEY.get(n, ""), "Here" if n in mine else "More", stands_.get(n, ""), takes and (lambda n=n: palette_().goes(n))))
+    made.append(deed(wording(n), lambda n=n: palette_().begins(n), f"/{n}", SAME.sub("", about).rstrip(" ."), said[1] if said else HAS_KEY.get(n, ""), "Here" if n in mine else "More", stands_.get(n, ""), takes and (lambda n=n: palette_().goes(n)), not label))
   made.append(deed("Hide the side" if me.beside else "Show the side", lambda: press("ctrl+b"), about="Who works, the accounts and the context", key="ctrl+b", group="Here"))
   taken = {one.key for one in made}
   made += [deed(what.capitalize(), lambda does=does: press(does), key=does, group="Here") for _, what, does in (one for one in show("offers") or [] if isinstance(one, tuple)) if does and does not in taken | {"esc", "ctrl+p"}]
   those = [agent for agent in living() if agent != view.agent]
   for agent in those: made.append(deed(f"Go to {agent}", lambda agent=agent: go(agent), f"@{agent}", "".join(s for s, _ in pieces(stands(agent)[3])) or "rests", "shift+tab" if len(those) == 1 else "", "Agents"))
-  rank = {n: k for k, n in enumerate(CALLED)}
+  rank = {n: k for k, n in enumerate(FIRST)}
   return sorted(made, key=lambda one: (["Waits for you", "Here", "Agents", "More"].index(one.group) if one.group in ("Waits for you", "Here", "Agents", "More") else 1, 2.5 if one.key == "ctrl+b" else rank.get(one.slash[1:], 50)))
 
 def fits(word, one):
@@ -69,6 +67,7 @@ class Palette(Dialog):
     if self.of: return self.choices()
     every, words_ = show("deeds") or [], self.value.lower().split()
     if not words_:
+      every = [one for one in every if not one.rare]
       last = [one for id in lately.used for one in every if (one.slash or one.name) == id][:4]
       for one in last: one.group = "Lately"
       return sorted(every, key=lambda one: (one.group != "Waits for you", one not in last, last.index(one) if one in last else 0))
@@ -79,7 +78,7 @@ class Palette(Dialog):
       if None in each: continue
       one.lit = {n for _, places_ in each for n in places_}
       id = one.slash or one.name
-      score = sum(score for score, _ in each) + 2 * (one.group == "Settings") - 0.3 * (one.slash[1:] in CALLED) - 0.5 * (id in lately.used)
+      score = sum(score for score, _ in each) + 2 * (one.group == "Settings") - 0.3 * (one.slash[1:] in FIRST) + one.rare - 0.5 * (id in lately.used)
       got.append((score, max(score for score, _ in each), one))
     named = [g for g in got if g[1] < 2]  # a word that only what a thing is for has brings a crowd, so it counts where few names have it
     got = [one for _, _, one in sorted(named if len(named) >= 4 else got, key=lambda g: g[0])]
@@ -155,7 +154,7 @@ def sought(below):
   those = fitting()
   one = those[p.pick % len(those)] if those else None
   hint = p.hint if not p.of else " ".join(w["name"] for w in usage()[p.of][0]) if not sorts("complete").get(f"/{p.of}") else "Find one"
-  said = [(CALLED.get(p.of) or p.of.capitalize(), "bold"), (f"   {p.stem or usage()[p.of][1]}", "dim")] if p.of else [(one.about if one else "", "dim")]
+  said = [(wording(p.of), "bold"), (f"   {p.stem or usage()[p.of][1]}", "dim")] if p.of else [(one.about if one else "", "dim")]
   waits_ = "your message waits   " if draft.text and me.width >= 90 else ""
   return plate(column(edit(p.value, p.caret, hint=hint), *(["", text(*said, right=(f"  {waits_}{p.pick + 1 if those else 0} of {len(those)}", "faint"), cut=True)] if me.height >= 20 else [])), "fill", edge="bar", style="accent")
 

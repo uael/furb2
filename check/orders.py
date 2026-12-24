@@ -178,11 +178,14 @@ PLANTS = [
   ("a person waits behind the work", "key=lambda p: (not p.called, quiet", "key=lambda p: (0, quiet"),
   ("a message to an ask that closes wakes nobody", "  if p.called: room.called, room.now, room.unread, room.idle, room.why, room.owed = True, True, True, 0, \"\", (*room.owed, *_heard(inbox))\n", ""),
   ("a verb that a program loads is no command yet", "  if me.name: _shared()\n  _offer()\n", "  if me.name: _shared()\n"),
+  ("an older name leads nowhere", "    space.update({k: space[now] for k, now in _aliases(new).items()})\n", ""),
+  ("an agent is taught an older name", " and k not in _aliases(kit)}", "}"),
+  ("the verb that another kit hides cannot be called", "f = _actions(of).get(own)", "f = _actions().get(own)"),
   ("a stop by name ends nothing", "stop\", id]: _force(id)", "stop\", id]: pass"),
   ("what a show picks is told to nobody", "    try: seen.told = a.space.run(seen.show, a.show) is None", "    try: pass"),
   ("a read that is shown is told whole too", "if a.exception() or not a.show: to_inbox(a.id, told, 9000, a.row)", "to_inbox(a.id, str(got))"),
   ("a stop of the room takes it away", "  if p.id != \"room\": end(p)\n", "  end(p)\n"),
-  ("a kit with nothing to teach is told as an empty turn", "types.FunctionType)): stand(f\"kit {name}\", told)", "types.FunctionType)) + \" \": to_inbox(f\"kit {name}\", told.strip())"),
+  ("a kit with nothing to teach is told as an empty turn", "_verbs(kits[name]).items()): stand(f\"kit {name}\", told)", "_verbs(kits[name]).items()) + \" \": to_inbox(f\"kit {name}\", told.strip())"),
   ("what was printed stays for ever", 'who = f"from {program.get() or me.name}"', 'who = p.id if p else me.name'),
   ("what still runs is not named", "if hearer(x.by) is p]", "if x.by is None]"),
   ("a kit that comes again hears twice", "  for fs in hooks.values(): fs[:] = [f for f in fs if f.__module__ != name]\n  new = ", "  new = "),
@@ -192,7 +195,7 @@ PLANTS = [
   ("a kit that is off leaves its calls", "  for a in [a for a in calls.values() if a.kit == name]:\n", "  for a in []:\n"),
   ("nobody is told that a kit is off", "  to_inbox(f\"kit {name}\", f\"it was turned off", "  str(f\"it was turned off"),
   ("a kit that is off names its constants and its hooks as gone", "[*_verbs(kits[name])]", "kits[name].__all__"),
-  ("a kit that is off names its hooks as gone", "types.FunctionType) and f not in hooked}", "types.FunctionType)}"),
+  ("a kit that is off names its hooks as gone", "types.FunctionType) and f not in hooked and k not in", "types.FunctionType) and k not in"),
   ("new settings do not reach a kit", "old.settings = settings or {}", "pass"),
   ("a person waits until the model has thought of its other work", '          _again(True)\n', ""),
   ("a copy of one that still begins lacks the rest", ", *begun.first_programs][:-1]", "][:-1]"),
@@ -438,7 +441,7 @@ class Walk:
           if (late := re.match(r"([a-z]+\d+): ", words[2])) and self.began.get(late[1]) == by: self.late.append(late[1]); continue
           answers.append(words[2]); self.law(COMMANDS.get(line) in (None, words[2], words[2].partition(": ")[0]) or "there is none" in words[2] or "it failed" in words[2] or "it was stopped" in words[2] or words[2].endswith("was let go"), "command", line, "is answered by", words[2])
         case "say" | "forget": pass
-        case "commands": self.can = [one["name"] for one in words[0]]
+        case "commands": self.can, self.labels = [one["name"] for one in words[0]], {one["name"]: one.get("label") for one in words[0]}
         case "stop":
           self.law(self.open.get(words[0], ("", ""))[1] is None or (event[0] in ("stop", "kit") or model != furb.me.model or not words[0].startswith("reply") or event[0] == "wrote" or words[0] in self.wrote if event[0] != "message" else event[1][0] == "@" and not self.wrote.get(words[0], ["", 0])[1]), "answered", words[0], "was asked and is stopped by", event)
           self.law(event[0] == "stop" or self.open.get(words[0], ("", "", []))[2][:1] != ["left"], "left", words[0], "was left to run and is stopped by", event)
@@ -1437,6 +1440,7 @@ def one_name(texts, Walk):
   if told() != 1 or gives() != "two": return f"it is told {told()} times, and {gives()} answers"
   comes("one", "one again"); comes("two", "two again")
   if told() != 1 or gives() != "two again" or w.furb._actions()["leaf"]() != "two again": return f"after new versions it is told {told()} times, and {gives()} answers"
+  if (first := w.furb._call("one:leaf", "")) != "one again" or not {"leaf", "one:leaf"} <= {*w.can}: return f"by the name of its kit the hidden one gives {first}, and a person is offered {w.can}"
   w.copy()
   if told() != 1: return f"a copy tells it anew: {told()}"
   w.step("kit", "two", None)
@@ -1447,6 +1451,17 @@ def one_name(texts, Walk):
   if gives() != "two back": return f"with the first one off {gives()} answers"
   w.step("kit", "two", None)
   if gives() is not None: return "a name of no kit still answers"
+
+@own("a verb with another name")
+def renamed(texts, Walk):
+  """A verb got a better name, and each program and each habit that called the old one failed. The old one leads to the new one, and nobody is taught it."""
+  w = Walk(texts, []); w.kits["one"] = ["one", "COMMANDS = {'leaf': 'See a page', 'sheet': '/leaf', 'root': ''}\ndef leaf():\n  'a page'\n  return 'a leaf'\ndef root():\n  'for programs'", {}]
+  w.step("kit", *w.kits["one"]); w.say("")
+  if w.kernel.names["sheet"]() != "a leaf" or w.furb._call("sheet", "") != "a leaf": return "the old name leads nowhere"
+  if "COMMANDS" in w.kernel.names or any("sheet" in t[1] for t in w.furb.history + w.furb.inbox): return "an agent reads of the old name"
+  if [w.labels.get(name) for name in ("leaf", "sheet", "root", "bash")] != ["See a page", "", "", ""]: return f"a person is told {w.labels}"
+  w.step("kit", "one", None)
+  if "sheet" in w.kernel.names: return "the old name outlives its kit"
 
 @own("two long prints of one program")
 def long_prints(texts, Walk):

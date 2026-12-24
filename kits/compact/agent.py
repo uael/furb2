@@ -13,6 +13,7 @@ def remember(name, about="", on=True):
   _remember(name, about, on)
 
 # What follows is in no text that you read at your start. await read("furb://kits/compact/agent.py", span()) shows it.
+COMMANDS = {"compact": "Compact the context", "filled": "", "remember": ""}
 SHARE = 0.6  # of what the model can read, since the choice itself needs room
 PROSE, DENSE = 3.1, 2.2  # characters in a token of a text that stays or that a person wrote, and of all else, as measured: AGENTS.md beside this says how
 SURE = 0.94  # of the bound of a start that is filled, since a size is known within 6 % only before the model counts it

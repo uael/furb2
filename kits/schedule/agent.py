@@ -1,6 +1,7 @@
 """schedule: `await schedule("Read news", every="weekdays", at="09:00")` wakes you then."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/schedule/agent.py", span()) shows it.
+COMMANDS = {"schedule": "See or plan what begins later"}
 import datetime as _datetime, json, math
 
 _own = vars(me).setdefault("schedule", {"of": me.name, "count": 0, "jobs": {}})  # the jobs of this agent. Its copy has another name and none of them

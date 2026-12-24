@@ -407,11 +407,18 @@ def words(f, rest):
     got.append(as_typed(p, one))
   return got, {p.name: as_typed(p, named[p.name]) for p in every if p.name in named}
 
+def window_command(name):
+  """The command of this window that a name stands for, also with its kit in front as git:changes, or an empty text."""
+  of, _, plain = name.rpartition(":")
+  return plain if ("command", plain) in brought and of in ("", brought["command", plain][-1][0]) else ""
+
 def order(line):
   """Run a line that starts with /. It gives False when no command has that name, so what was typed stays."""
   name, rest = (line[1:].split(None, 1) + ["", ""])[:2]
-  known, theirs = sorts("command"), [c["name"] for c in me.commands.get(view.agent, [])]
-  if name not in known and name in theirs: return send(command=line, to=view.agent) or True
+  known, given = sorts("command"), me.commands.get(view.agent, [])
+  theirs = [c["name"] for c in given]
+  if not window_command(name) and name in {*theirs, *(f"{c.get('kit')}:{c['name'].rpartition(':')[2]}" for c in given)}: return send(command=line, to=view.agent) or True
+  name = window_command(name) or name
   if name not in known:
     near = difflib.get_close_matches(name, [*known, *theirs], 1)
     notice(f"no command is named /{name}" + (f", but /{near[0]} is" if near else ": / alone lists them"), "bad")
@@ -687,7 +694,7 @@ def entry(agent, row, cause, at, said, undone=None, line=None, **_):
     if kind == "kit": do("kit", w[1])  # the parts that it has for a window come too
     match kind, w[1:]:
       case "say", [to, "/", line]:  # an agent gives a command of a window
-        mine = line[1:].split(" ")[0] in sorts("command")
+        mine = bool(window_command(line[1:].split(" ")[0]))
         put("note", at, key, text=f"{agent} gave {line}" + (f" to {to}" if to else "") + ("" if mine else ", which no window has"), style="dim" if mine else "bad")
         if mine and to in ("", "@" + me.who) and me.now - at < 5: order(line)
       case "say", [to, about, text, *_]:

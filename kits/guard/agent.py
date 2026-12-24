@@ -7,6 +7,7 @@ def read_only(on=True):
   me.read_only = on
 
 # What follows is in no text that you read at your start. await read("furb://kits/guard/agent.py", span()) shows it.
+COMMANDS = {"read_only": "Let the agent change no file"}
 # The guard stands where a call leaves: a call that is stopped in the step that made it never began. So it holds each way to a command, also call() and the verbs of kits.
 import shlex
 vars(me).setdefault("guard", [])  # what a person let run for as long as this agent lives

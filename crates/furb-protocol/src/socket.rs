@@ -228,6 +228,9 @@ impl Caller {
     } else if let Some(Word(text)) = line.ask {
       What::Said(crate::Words(Words { reader: "".into(), about: "".into(), text, asks: Some((line.answer_type.0, line.first_programs)) }))
     } else if let Some(Word(text)) = line.command {
+      // `/furb:allow` is `/allow`: who acts on a command before its agent does meets one form of it.
+      let short = text.strip_prefix("/furb:").map(|rest| format!("/{rest}"));
+      let text = short.map_or(text, Cow::Owned);
       What::Event(said(&("command", who, &text)), Some(text))
     } else if let Some(Word(name)) = line.stop {
       if name.is_empty() { What::Stop } else { What::Event(said(&("stop", name)), None) }

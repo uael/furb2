@@ -113,10 +113,14 @@
 //! outside is signed by `command<r>`, and `{"stop": "command<r>"}` ends it. The end of what it left to run is one more such entry each, with a
 //! text such as `bash7: ok`. A name that no command has is refused, with the nearest ones.
 //!
-//! `{"commands": {agent: [{"name": "bash", "about": text, "words": [{"name": "command", "type": "text", "must": true}, {"name": "timeout",
+//! `{"commands": {agent: [{"name": "bash", "kit": "furb", "label": "", "about": text, "words": [{"name": "command", "type": "text", "must": true}, {"name": "timeout",
 //! "type": "number", "must": false, "default": 600}]}]}}` says what an agent can be told so, at each change. Words that must be there come in
 //! their order and the last of them takes the rest of the line. The others are given as `timeout=60`, before or after those. A command
 //! where none must be there takes all in their order.
+//! `kit` is the kit that gives it, or `furb`. `label` is what a list for people calls it in a few words. It is empty for one that is meant for
+//! agents, which a person can give all the same, and it is missing when its kit does not say for whom it is.
+//! A command has the name of its kit in front, as `/git:commit`, wherever it is given, and needs it only when two kits have one name: the kit
+//! that began last has the bare name, and the other one is listed as `git:commit`.
 //!
 //! # Settings
 //!

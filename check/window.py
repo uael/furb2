@@ -540,7 +540,7 @@ def signs(w):
   (w.room / ".agents/skills/knit").mkdir(parents=True)
   (w.room / ".agents/skills/knit/SKILL.md").write_text("---\nname: knit\ndescription: Use when you knit.\n---\n")
   w.until("to main +script")
-  w.type("/"); w.until("/find +Find a text in this session")
+  w.type("/"); w.until("/find +Find in this session")
   w.type("sto"); w.until("┃ /sto"); w.type("p x\r"); w.until("nothing named x runs")
   w.type("\x15/nope\r"); w.until("no command is named /nope"); w.until("┃ /nope")
   w.type("\x15$kn"); w.until("knit +Use when you knit")

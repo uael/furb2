@@ -6,6 +6,9 @@ each way to write its command, on every kit, and all must send the same events a
 It fails a function with no first line, one that no case brings to a good end, and one that breaks on words that its signature offers. The
 words come from the types, so an action of a new kit is checked too. One that needs more than any word of its type names it in OURS, and one of a kit in WORDS of the check of its kit.
 
+Whom a function is for stands in `COMMANDS` of its kit, and in `_COMMANDS` of the engine: some words when a person uses it, "" when it is for agents, "/new" at an older name. One of ours that is not named there is a fault,
+and so are words that are too long for a row of the list.
+
 Which words a line means, no type can say. So LINES holds what a person types with no name before it, and what each word of the function must get. A
 function with several words that has no such line is a fault."""
 # /// script
@@ -138,7 +141,7 @@ def cases(walk, name, f):
 def reached(walk, line):
   """What the function of a line would get, without its call."""
   (name, _, rest), all_, got = line[1:].partition(" "), walk.furb._actions, {}
-  walk.furb._actions = lambda: {name: functools.wraps(all_()[name])(lambda **words: got.update(words))}
+  walk.furb._actions = lambda of="": {name: functools.wraps(all_()[name])(lambda **words: got.update(words))}
   try: walk.furb._call(name, rest)
   except walk.furb.Refused as why: return str(why)
   finally: walk.furb._actions = all_
@@ -149,14 +152,24 @@ def faults(texts, seen, alone=None):
   walk = begun(texts)
   if not alone: yield from said(walk)
   for name, f in walk.furb._actions().items():
-    if alone in (None, name): yield from doors(walk, seen, name, f)
+    if alone in (None, name) and name not in older(walk): yield from doors(walk, seen, name, f)
+
+def older(walk):
+  """The names that a function had before. Each only leads to the one of now, which the scene `renamed` of check/orders.py plays."""
+  return {name for one in walk.furb.kits.values() for name, now in one.COMMANDS.items() if now[:1] == "/"}
 
 def said(walk):
   """What is wrong with what a person is offered, and with the lines that he types."""
   yield from [f"{name} has no first line, so nobody could be offered it" for name, f in walk.furb._actions().items() if not (inspect.getdoc(f) or "").strip()]
   yield from [f"{line} gives {got}, and it means {words}" for line, words in LINES.items() if (got := reached(walk, line)) != words]
+  for kit, one in walk.furb.kits.items():
+    if kit not in CHECKS and not (kit in TEXTS and "def " in TEXTS[kit] and one.COMMANDS): continue
+    yield from [f"{kit} does not say whom {name}() is for: give it a word in COMMANDS" for name in walk.furb._verbs(one) if name not in one.COMMANDS]
+    yield from [f"COMMANDS of {kit} names {name}, which it does not give" for name, now in one.COMMANDS.items() if now[:1] != "/" and name not in walk.furb._verbs(one)]
+  every = {name: now for one in walk.furb.kits.values() for name, now in one.COMMANDS.items()} | walk.furb._COMMANDS
+  yield from [f"/{name} says {now!r}: six words at most, the first with a capital, no name of a function and no `you`" for name, now in every.items() if now[:1] not in ("", "/") and (len(now.split()) > 6 or not now[0].isupper() or now[-1] == "." or re.search(r"\byou\b|[()_]", now))]
   several = {n for n, f in walk.furb._actions().items() if any(kind in (str, int, float) and p.kind is not p.KEYWORD_ONLY for p, kind in walk.furb._words(f)[1:])}
-  yield from [f"no line of LINES says which words of /{name} go where" for name in sorted(several - {line[1:].split()[0] for line in LINES})]
+  yield from [f"no line of LINES says which words of /{name} go where" for name in sorted(several - older(walk) - {line[1:].split()[0] for line in LINES})]
 
 def doors(walk, seen, name, f):
   """What is wrong with one function, through both of its doors."""
@@ -175,15 +188,16 @@ PLANTS = [
   ("a list stays a text", '  if kind is list and said[:1] != "[": return said.split()\n', ""), ("the rest is cut", 'else (rest.removeprefix(', 'else (rest[:3].removeprefix('),
   ("the text of a file goes into its name", " or q.default is None and k is str", ""), ("a name takes the words after it", '"id", "to", "name", "key", "label"', ""), ("a text gives words away", "(t in (bool, int, float) or p.name in", "(True or p.name in"),
   ("a number takes the words after it", "t in (bool, int, float) or ", ""), ("the last word keeps its name", '.removeprefix(p.name + "=")', ""),
-  ("a function has no first line", '  """Take furb and its kits as their files are now. Work goes on."""\n', ""), ("the answer is lost", "    told, failed = \"\" if got is None", "    told, failed = \"\" if got is not None"),
+  ("a function has no first line", '  """Take furb and its kits as their files are now. Work goes on."""\n', ""), ("a verb does not say whom it is for", '"commit pull_request', '"pull_request', "git"), ("the list says too much", '"Change the model"', '"Change the model from your next reply on"'),
+  ("the answer is lost", "    told, failed = \"\" if got is None", "    told, failed = \"\" if got is not None"),
 ]
 
 def one(plant):
   """The faults of the text as it stands in one function, or whether a planted one is seen, in a process of its own."""
   if isinstance(plant, str): return [*faults(TEXTS, seen := Counter(), plant)], seen
-  name, old, new = plant
-  if TEXTS["engine"].count(old) != 1: return f"planted: {name}: its place is gone"
-  return None if any(faults({**TEXTS, "engine": TEXTS["engine"].replace(old, new)}, Counter())) else f"planted: {name}: NOT SEEN"
+  name, old, new, text = (*plant, "engine")[:4]
+  if TEXTS[text].count(old) != 1: return f"planted: {name}: its place is gone"
+  return None if any(faults({**TEXTS, text: TEXTS[text].replace(old, new)}, Counter())) else f"planted: {name}: NOT SEEN"
 
 if __name__ == "__main__":
   sys.unraisablehook = lambda *_: None

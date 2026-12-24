@@ -30,3 +30,6 @@ async def mcp(server="", show=None, sign_in=False, anew=False):
   """Connect to a server and read what its tools take, for its Server. With no name: which servers there are. sign_in opens the browser of a person. anew starts it again first, as after a change of its code."""
   got = await _ask(["sign-in" if sign_in else "anew" if anew else "tools", server] if server else ["servers"], {}, show or span())
   return Server(server, re.findall(r"(?m)^([\w./-]+)\(", got)) if server else got
+
+# What follows is in no text that you read at your start. await read("furb://kits/mcp/agent.py", span()) shows it.
+COMMANDS = {"mcp": ""}

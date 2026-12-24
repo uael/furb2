@@ -7,3 +7,6 @@ def test_on_past(text, kit="", agent=""):
 def change(text, kit=""):
   """Give each agent of the session that text, in place: no program is cut. furb.source is the text of now, and kits[name].source that of a kit. A text that does not run changes nothing, and you read why."""
   return call("text", text, kit)
+
+# What follows is in no text that you read at your start. await read("furb://kits/improve/agent.py", span()) shows it.
+COMMANDS = {"test_on_past": "", "change": ""}

@@ -6,6 +6,7 @@ def ceiling(usd: float = 0, tokens: int = 0):
   _tell()
 
 # What follows is in no text that you read at your start. await read("furb://kits/ceiling/agent.py", span()) shows it.
+COMMANDS = {"ceiling": "Set a budget"}
 
 def _tell():
   """What is used of the bound, as one open call that each window reads as it reads a pause. It is no question, and it belongs to no ask, so none waits for it."""

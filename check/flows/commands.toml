@@ -1,0 +1,19 @@
+goal = "He looks for what he can do: few things at first, all that a kit gives by the name of the kit, and one of them with the kit in front."
+model = """
+say("The harbor is done.")
+"""
+steps = [
+  "keys=begin<enter>",
+  "until=The harbor is done",
+  "keys=/",
+  "until=/model +Change the model[\\s\\S]*letters find [0-9]+ more",
+  "gone=/bash",
+  "keys=git",
+  "until=/changes +Review and comment on the changes +git[\\s\\S]*/commit .* git[\\s\\S]*/pull_request .* git",
+  "keys=:commit",
+  "until=/git:commit +Commit these paths",
+  "gone=/git:changes",
+  "keys=<backspace><backspace><backspace><backspace><backspace><backspace><backspace>",
+  "keys=:changes<enter>",
+  "until=esc closes|Nothing changed|no repository",
+]

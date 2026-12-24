@@ -1,6 +1,7 @@
 """openai: the models of OpenRouter, and of each other service that speaks as OpenAI does."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/openai/agent.py", span()) shows it.
+COMMANDS = {"openrouter": "Sign in to OpenRouter"}
 
 import json as _json, shlex as _shlex
 

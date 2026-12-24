@@ -968,13 +968,15 @@ def fill(text): draft.text, draft.caret, now.pick, now.shut = text, len(text), 0
 def word():
   """The sign and the word that the caret stands after, with the place of the word. The words of a command have its name as their sign."""
   before = draft.text[:draft.caret]
-  if (m := re.match(r"(/\w+) (.*)$", before)) and m[1] in sorts("complete"): pass
-  else: m = re.search(rf"(?:^|(?<=\s))([{re.escape(''.join(s for s in sorts('complete') if len(s) == 1))}])([^\s]*)$", before)
-  if not m or m[1] == "/" and m.start() or m[1] + m[2] == now.shut or draft.python and not turned(): return None
-  return m[1], m[2], m.start(2)
+  if (m := re.match(r"/(?:\w+:)?(\w+) (.*)$", before)) and f"/{m[1]}" in sorts("complete"): sign = f"/{m[1]}"
+  else:
+    m = re.search(rf"(?:^|(?<=\s))([{re.escape(''.join(s for s in sorts('complete') if len(s) == 1))}])([^\s]*)$", before)
+    if not m or m[1] == "/" and m.start(): return None
+    sign = m[1]
+  return None if sign + m[2] == now.shut or draft.python and not turned() else (sign, m[2], m.start(2))
 
 def found():
-  """What completes that word: names that start with it, or whose last part does, before those that hold it."""
+  """What completes that word: names that start with it, or whose last part does, before those that hold it. A function with sorts=True chose and sorted them itself."""
   at = word()
   f = at and sorts("complete").get(at[0])
   got = f and call("complete", f, at[1]) or []
@@ -982,17 +984,41 @@ def found():
   low = at[1].lower() if at else ""
   return sorted([g for g in got if low in g[0].lower()], key=lambda g: not (g[0].lower().startswith(low) or g[0].lower().rsplit("/", 1)[-1].startswith(low)))[:200]
 
+FIRST = "model", "effort", "find", "copy", "stop", "config", "context", "people", "allow", "help", "quit"  # the order of what is no kit's
+LABELS = {"find": "Find in this session", "copy": "Copy the last answer", "context": "See what fills the context", "help": "List all commands", "quit": "Close this window"}
+
+@once
 def usage():
-  """Each command by its name, with its words and what it does: what was used last, then those of this window, then those of the session."""
-  of = {c["name"]: (c["words"], c["about"].split("\n")[0].split(". ")[0].replace("your next reply", "the next reply")) for c in me.commands.get(view.agent, [])}
+  """Each command by its name, as its words, what it does, its kit and its label: the three used last, then those of furb and of this window, then those of each kit. A label is empty at what is for agents. One whose kit does not say for whom it is has what it does as its label."""
+  brief = lambda said: said.split("\n")[0].split(". ")[0].rstrip(".").replace("your next reply", "the next reply")
+  of = {c["name"]: (c["words"], brief(c["about"]), c.get("kit") or "furb", c.get("label", brief(c["about"]))) for c in me.commands.get(view.agent, [])}
   for n, f in sorts("command").items():
-    of[n] = [{"name": p.name, "must": p.default is p.empty and p.kind is not p.VAR_POSITIONAL, "default": "" if p.default is p.empty else p.default} for p in inspect.signature(f).parameters.values()], (inspect.getdoc(f) or "").split("\n")[0]
-  used = [*dict.fromkeys(p[1:].split(" ")[0] for p in reversed(past.said) if p[:1] == "/")]
-  own = {*sorts("command"), "model", "effort"}
-  return dict(sorted(of.items(), key=lambda c: (used.index(c[0]) if c[0] in used else len(used), c[0] not in own, c[0])))
+    about, given = brief(inspect.getdoc(f) or ""), of.get(n)
+    of[n] = [{"name": p.name, "must": p.default is p.empty and p.kind is not p.VAR_POSITIONAL, "default": "" if p.default is p.empty else p.default} for p in inspect.signature(f).parameters.values()], about, brought["command", n][-1][0], LABELS.get(n) or given and given[3] != given[1] and given[3] or about
+  used = [n for n in dict.fromkeys(p[1:].split(" ")[0] for p in reversed(past.said) if p[:1] == "/") if n in of and of[n][3]][:3]
+  return dict(sorted(of.items(), key=lambda c: (used.index(c[0]) if c[0] in used else 3, c[1][2] != "furb", c[1][2], FIRST.index(c[0]) if c[0] in FIRST else len(FIRST), c[0])))
+
+def command_of(name):
+  """The command that a name stands for, also with its kit in front as git:commit, or none."""
+  (kit, _, plain), every = name.rpartition(":"), usage()
+  return every.get(name) or next((c for n, c in every.items() if n == plain and c[2] == kit), None)
+
+def wording(n):
+  """A command in plain words."""
+  _, about, _, label = usage()[n]
+  return label if label not in ("", about) else re.sub("[_:]", " ", n).capitalize()
 
 @complete("/")
-def commands(_): return [[n, about.split(". ")[0].rstrip(".")] for n, (_, about) in usage().items()]
+def commands(so):
+  """What a person uses. Once letters stand there it is each command that fits, those for agents too, with its kit: a name that begins so, all of a kit that begins so, a name that holds it, then what it is for. git: gives those of that kit alone."""
+  low, every = so.lower(), usage()
+  if not low: return [[n, label] for n, (_, _, _, label) in every.items() if label]
+  kit, colon, name = low.rpartition(":")
+  if colon: return sorted([[f"{of}:{n.rpartition(':')[2]}", label or about, ""] for n, (_, about, of, label) in every.items() if of.lower() == kit and name in n.rpartition(":")[2].lower()], key=lambda g: not g[0].lower().startswith(low))
+  def rank(n, of, label): return 0 if n.lower().startswith(low) else 1 if of.lower().startswith(low) else 2 if low in n.lower() else 3 if low in label.lower() else None
+  got = [(fit, not label, [n, label or about, of]) for n, (_, about, of, label) in every.items() if (fit := rank(n, of, label)) is not None]
+  return [one for _, _, one in sorted(got, key=lambda g: g[:2])]
+commands.sorts = True
 
 def people(): return sorted({p["name"][1:] for p in others()})
 
@@ -1071,15 +1097,16 @@ def listed():
   got = found()
   if not got:
     name = draft.text[1:].split(" ")[0] if draft.text[:1] == "/" and " " in draft.text else ""
-    if not name or name not in usage() or now.shut: return None
-    takes, about = usage()[name]
+    if not name or now.shut or not (one := command_of(name)): return None
+    takes, about = one[:2]
     return plate(text((f"/{name} ", "bold"), *((w["name"] + " " if w["must"] else f"{w['name']}={w.get('default') or ''} ", "accent" if w["must"] else "dim") for w in takes), (" " + about, "dim"), cut=True), "float", soft=False)
   now.pick %= len(got)
   lo = max(0, min(now.pick - 3, len(got) - 8))
   of = word()[0] if len(word()[0]) == 1 else ""
   wide = min(max(len(g[0]) for g in got) + 4, me.width // 2)
-  rows = [row(text(" ", w=2), text((of + name, "bold" if i == now.pick else ""), w=wide - 2, cut=True), text(" ", w=2), text((about, "" if i == now.pick else "dim"), grow=True, cut=True), text(" ", w=2), fill="pick" if i == now.pick else "", on=f"take {i}") for i, (name, about) in enumerate(got[lo:lo + 8], lo)]
-  return plate(column(*rows, text((f"{now.pick + 1} of {len(got)}", "faint"), lead="  ") if len(got) > 8 else None), "fill", pad=0)
+  rows = [row(text(" ", w=2), text((of + name, "bold" if i == now.pick else ""), w=wide - 2, cut=True), text(" ", w=2), text((about, "" if i == now.pick else "dim"), grow=True, cut=True), *[text((f"  {kit[0]}", "faint"), w=len(kit[0]) + 2) for _ in kit[:1] if kit[0]], text(" ", w=2), fill="pick" if i == now.pick else "", on=f"take {i}") for i, (name, about, *kit) in enumerate(got[lo:lo + 8], lo)]
+  more = len(usage()) - len(got) if word()[:2] == ("/", "") else 0
+  return plate(column(*rows, text((f"{now.pick + 1} of {len(got)}" + f"   letters find {more} more" * bool(more), "faint"), lead="  ") if len(got) > 8 or more else None), "fill", pad=0)
 
 @widget("steers")
 def steers(agent, person):
@@ -1170,7 +1197,7 @@ def foot():
   if got := found():
     at, name = word(), got[now.pick % len(got)][0]
     if at[0] == "/model" and (way := mending(name)): return hints(("enter", f"runs {way}", "enter"), *[("↑ ↓", "choose", "")] * (len(got) > 1), ("esc", "closes the list", "esc"))
-    runs_ = at[0] == "/" and not any(w["must"] for w in usage().get(name, ([],))[0])
+    runs_ = at[0] == "/" and not any(w["must"] for w in (command_of(name) or ([],))[0])
     return hints(("enter", "runs it" if runs_ else "takes it" if at[1] != name else "send", "enter"), *[("tab", "writes it", "tab")] * runs_, *[("↑ ↓", "choose", "")] * (len(got) > 1), ("esc", "closes the list", "esc"))
   back = [("esc", f"back to {home()}", "esc")] * (view.agent != home())
   offered_ = [one for one in show("offers") or [] if isinstance(one, tuple)]
@@ -1210,15 +1237,15 @@ def enter():
   if got and at[1] != got[now.pick % len(got)][0]:
     name = got[now.pick % len(got)][0]
     tab()
-    if at[0] != "/" or any(w["must"] for w in usage()[name][0]): return
-  elif got and at[0] == "/" and any(w["must"] for w in usage().get(at[1], ([],))[0]): return change(draft.caret, draft.caret, " ")  # it needs a word more, so its choices open
+    if at[0] != "/" or any(w["must"] for w in command_of(name)[0]): return
+  elif got and at[0] == "/" and any(w["must"] for w in (command_of(at[1]) or ([],))[0]): return change(draft.caret, draft.caret, " ")  # it needs a word more, so its choices open
   said = whole(draft.text).strip()
   if not said: return
   if said[0] == "@" and said[1:] in agents: go(said[1:]); return fill("")  # a name alone goes to its view
   if draft.text[:draft.caret].endswith("\\"): return change(draft.caret - 1, draft.caret, "\n")
   stood = draft.text, draft.caret
   fill("")  # before a command runs, since one can put something there, as /image does
-  if said[0] == "/" and re.match(r"/\w*(\s|$)", said):
+  if said[0] == "/" and re.match(r"/[\w:]*(\s|$)", said):
     if not order(said): draft.text, draft.caret = stood; return
   else:
     where.at, where.skip = None, 0
@@ -1680,7 +1707,8 @@ def copy_():
 @command
 def help():
   """Say what each command does."""
-  put("talk", me.now, who="furb", mine=False, to="", about="", text="\n".join(f"- `/{n}` {about}" for n, (_, about) in usage().items()))
+  told = lambda mine: "\n".join(f"- `/{n}` {about}" for n, (_, about, _, label) in usage().items() if bool(label) == mine)
+  put("talk", me.now, who="furb", mine=False, to="", about="", text=f"{told(True)}\n\nAgents call these, and you can too:\n\n{told(False)}")
 
 
 RIGHTS = {"read": "reads along", "speak": "speaks to people and agents", "command": "gives commands too"}

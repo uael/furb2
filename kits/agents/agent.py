@@ -29,6 +29,7 @@ def wake(name=""):
   return _pause(name, "wake")
 
 # What follows is in no text that you read at your start. await read("furb://kits/agents/agent.py", span()) shows it.
+COMMANDS = {"agents": "See the agents and their work", "models": "List the models", "cost": "See the tokens that were used", "pause": "Pause the agent", "wake": "Go on after a pause", **dict.fromkeys("start_agent fork consult handover retire step".split(), "")}
 import shlex as _shlex
 
 async def agents(ended=False):

@@ -1,6 +1,7 @@
 """learn: before your past shrinks you are asked what it taught the next agent, and what cost you the most."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/learn/agent.py", span()) shows it.
+COMMANDS = {"learn": "", "step_back": ""}
 async def learn():
   """Ask yourself what the work taught since the last time that stands in no text yet, and write it there. It starts by itself before your past shrinks."""
   name, row, own, since = settings["skill"], loop().row, kits.get("skills"), getattr(me, "learned", 0)

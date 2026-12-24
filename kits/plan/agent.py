@@ -1,5 +1,6 @@
 """plan: plan() when a person says that no file may change, or wants to talk before anything is done. He ends it with /plan no."""
 # What follows is in no text that you read at your start. await read("furb://kits/plan/agent.py", span()) shows it.
+COMMANDS = {"plan": "Think first and change nothing"}
 # That it is on is one open call, so a restart keeps it, each window reads it, and nothing beside it can say something else. A copy has no calls of its source, so it begins free.
 _LOOKS = "read", "files", "reply", "first_programs", "cost"  # what only looks. Each other kind of call is refused, also one that a later kit brings
 
