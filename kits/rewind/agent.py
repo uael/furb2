@@ -81,7 +81,7 @@ async def unsay(row=0):
 
 import shlex
 # marks holds a row, "ask" or "rest", and what was kept there: the tree and the commit, the top of the repository, the folder, and the time and size of each file too large to keep
-vars(me).setdefault("rewind", {"said": [], "marks": [], "dirty": True, "git": {}, "off": {}, "since": 0, "works": 0, "ran": []})
+vars(me).setdefault("rewind", {"said": [], "marks": [], "dirty": True, "off": {}, "since": 0, "works": 0, "ran": []})
 if "rewind" not in kits: me.rewind["since"] = getattr(asyncio._get_running_loop(), "row", 0)  # no loop runs while an agent is made
 
 _MARK = '''# furb keeps the files as they are now, in a store of its own beside that of git, and changes nothing of git
@@ -91,16 +91,30 @@ _GONE = _MARK + '''IFS= read -r path || [ -n "$path" ]
 case $path in "~/"*) path="$HOME/${path#??}";; esac
 rm -f -- "$path"
 '''
-_HEAD = _MARK + '''
-top=$(git rev-parse --show-toplevel)
-[ "$(pwd -P)" = "$top" ] || [ -n "$(git ls-files -- . | head -1)" ] || { echo "git tracks nothing in this folder, so $top holds other work"; exit 1; }
+_TOP = _MARK + '''
+# On a Mac without its tools for developers /usr/bin/git does nothing but open a dialog that offers them
+git=$(command -v git) || { echo "git is not installed here"; exit 1; }
+[ "$git" != /usr/bin/git ] || [ "$(uname)" != Darwin ] || xcode-select -p >/dev/null 2>&1 || { echo "git is not installed here"; exit 1; }
+here=$(pwd -P); shelf="$(cd "$TMPDIR/../.."; pwd)/.furb/rewind/$(printf %s "$here" | cksum | tr ' ' -)"
+top=$(git rev-parse --show-toplevel 2>/dev/null || true)
+# A folder in which no git tracks anything has a repository of its own on the shelf of this session, and none in itself
+[ -n "$top" ] && { [ "$here" = "$top" ] || [ -n "$(git ls-files -- . | head -1)" ]; } || { top="$here"; export GIT_DIR="$shelf" GIT_WORK_TREE="$here"; }
 cd "$top"
-own=$(git rev-parse --absolute-git-dir); all=$(cd "$(git rev-parse --git-common-dir)"; pwd)
+'''
+_FITS = '''if [ "${GIT_DIR:-}" = "$shelf" ]; then
+case "$(cd; pwd -P)/" in "${here%/}"/*) echo "no git repository holds them, and all that stands in a home is too much to keep"; exit 1;; esac
+each() { find . \\( -name node_modules -o -name .venv -o -name __pycache__ -o -name .DS_Store \\) -prune -o "$@" 2>/dev/null || true; }
+[ "$(each -print | head -n 2001 | wc -l)" -le 2000 ] && [ "$(each -type f -print0 | xargs -0 -r du -k -- 2>/dev/null | awk '$1 <= 20000 { sum += $1 } END { print sum + 0 }' || true)" -le 50000 ] ||
+  { echo "no git repository holds them, and without one furb keeps no more than 2,000 files and 50 MB"; exit 1; }
+[ -e "$shelf/HEAD" ] || { mkdir -p "$shelf/info"; printf '%s\\n' node_modules/ .venv/ __pycache__/ .DS_Store > "$shelf/info/exclude"; git init -q --template= >/dev/null 2>&1; }
+fi
+'''
+_STORE = '''own=$(git rev-parse --absolute-git-dir); all=$(cd "$(git rev-parse --git-common-dir)"; pwd)
 export GIT_OBJECT_DIRECTORY="$all/furb/$(date +%G-%V)" GIT_ALTERNATE_OBJECT_DIRECTORIES="$all/objects" GIT_INDEX_FILE="$own/furb.index.$$"
 mkdir -p "$GIT_OBJECT_DIRECTORY"
 trap 'rm -f "$GIT_INDEX_FILE" "$GIT_INDEX_FILE".*' EXIT
 '''
-_KEEP = _HEAD + '''# Each week has a store that needs no other one, so the oldest goes whole. The four last that had work stay.
+_KEEP = _TOP + _FITS + _STORE + '''# Each week has a store that needs no other one, so the oldest goes whole. The four last that had work stay.
 began="$GIT_OBJECT_DIRECTORY/began"
 [ -e "$began" ] || { touch "$began"; ls -dr "$all"/furb/2* | tail -n +5 | tr '\\n' '\\0' | xargs -0 rm -rf --; find "$own" -maxdepth 1 -name 'furb.index.*' -ctime +1 -delete; }
 # -p, since git reads a file again only when it is no older than the index
@@ -122,7 +136,8 @@ rows=$(git -c core.quotepath=off diff-tree -r --numstat --no-renames "${1:-$tree
 [ -z "$rows" ] || printf 'changed by commands\\n%s\\n' "$rows"
 printf '\\n%s\\n%s\\n%s\\n%s\\n' "$big" "$tree" "$(git rev-parse -q --verify HEAD || true)" "$(pwd)"
 '''
-_ALL = _HEAD + '''for week in "$all"/furb/2*; do GIT_ALTERNATE_OBJECT_DIRECTORIES="$GIT_ALTERNATE_OBJECT_DIRECTORIES:$week"; done
+_ALL = _TOP + _STORE + '''# what stood on the shelf before somebody began a repository here is found too
+for week in "$all"/furb/2* "$shelf"/furb/2*; do [ ! -d "$week" ] || GIT_ALTERNATE_OBJECT_DIRECTORIES="$GIT_ALTERNATE_OBJECT_DIRECTORIES:$week"; done
 '''
 _DIFF = _ALL + '''while [ $# -gt 1 ]; do
 git cat-file -e "$1" 2>/dev/null && git cat-file -e "$2" 2>/dev/null || { echo "furb keeps files for four weeks of work, and that is longer ago"; exit 1; }
@@ -149,7 +164,7 @@ async def _keep(kind, place="", row=0, hold=0):
   """Keep the files as they are now, when they can have changed since they were kept. No model is asked before that for so many seconds. What takes long is not tried again at once, so it takes a small part of the time."""
   b, row, place, began = me.rewind, row or loop().row, place or me.cwd, loop().time()
   off = b["off"].get(place, ["", 0])
-  if off[1] > began and off[2:] in ([], [b["works"]]): return  # a command can have begun a repository where none was
+  if off[1] > began and off[2:] in ([], [b["works"]]): return  # a command can have begun a repository or taken files away
   last, works = b["marks"][-1] if b["marks"] else None, b["works"]
   if last and last[2][3] == place and not b["dirty"]:
     if last[1] != kind: b["marks"].append([row, kind, last[2]])
@@ -161,14 +176,12 @@ async def _keep(kind, place="", row=0, hold=0):
   works_on = b["dirty"]
   b["marks"].append([row, kind, kept])
   try:
-    if not b["git"].get(place): b["git"][place] = bool(await files([up + one for up in ("../" * n for n in range(9)) for one in (".git", ".git/HEAD")], most=1, before_reply=bool(hold)))
-    if not b["git"][place]: raise Refused("no git repository holds them")
     a = _shell(_KEEP, place, *[was] * bool(was), before_reply=bool(hold))
     late = loop().call_later(hold, setattr, a, "before_reply", False)
     try: got = (await a).split("\n")
     finally: late.cancel()
     if len(got) < 6: raise Refused(got[0])
-  except Refused as why: b["dirty"], b["off"][place], kept[4:] = True, [f"{why}", loop().time() + max(60, 20 * (loop().time() - began)), *[works] * (not b["git"].get(place))], [f"{why}"]
+  except Refused as why: b["dirty"], b["off"][place], kept[4:] = True, [f"{why}", loop().time() + max(60, 20 * (loop().time() - began)), *[works] * f"{why}".startswith("no git")], [f"{why}"]
   else:
     b["off"].pop(place, None)
     b["base"] = [place, got[-4], kind, row, works_on or works != b["works"]]

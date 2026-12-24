@@ -218,17 +218,16 @@ def reverts(texts, Walk):
   if "is not known here" not in takes("/revert write9999"): return "a change that nobody kept is taken back"
 
 def begins(texts, Walk):
-  """An agent begins a repository where none was: from its next reply on the files are kept, with no minute to wait."""
-  w = Walk(texts, ["rewind"]); w.say(""); there = []
+  """A folder that is too much to keep is looked at again once the agent worked there, as after it began a repository, and with no minute to wait."""
+  w = Walk(texts, ["rewind"]); w.say(""); got = [1, "no git repository holds them, and it is large"]
   def git():
     kept = 0
-    while one := next(((n, a[0]) for n, a in w.open.items() if a[0] == "files" or a[0] == "bash" and "furb keeps the files" in a[2][0]), None):
-      kept += one[1] == "bash"; w.give(one[0], there if one[1] == "files" else [0, "\n\ntree\n\n/room\n"])
+    while one := next((n for n, a in w.open.items() if a[0] == "bash" and "furb keeps the files" in a[2][0]), None): kept += 1; w.give(one, got)
     return kept
-  if git(): return "with no repository the files are kept"
+  if git() != 1: return "nobody looks whether the files can be kept"
   w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["print('look')", 100])
-  if any(a[0] == "files" for a in w.open.values()): return "with no work since it looks for a repository again"
-  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["print(await bash('git init'))", 100]); there.append([".git", ""])
+  if git(): return "with no work since it looks again whether the files can be kept"
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["print(await bash('git init'))", 100]); got = [0, "\n\ntree\n\n/room\n"]
   w.give(next(n for n, a in w.open.items() if a[0] == "bash"), [0, ""])
   if not (n := git()) or [m[2][0] for m in w.furb.me.rewind["marks"]][-1] != "tree": return f"after git init the files are kept {n} times, and the moments are {w.furb.me.rewind['marks']}"
   w.furb.me.rewind["marks"][-1][2][0] = ""  # as when the work began before all of them were read
@@ -251,10 +250,10 @@ def counted(texts, Walk):
 
 SCENES = {"one change of a file is taken back": reverts, "the talk goes back and the files stay": stays, "a person takes back words that nobody read": unsaid, "a person reads what he went back to": speaks, "the files go back too": follows, "a copy begins at a moment": copies, "a repository is slow to read": slow, "a command of a kit runs beside": beside, "the window counts what commands changed": counted, "an agent begins a repository": begins}
 
-def rewinds(w):
-  """Esc twice takes a message back with the files. What was left folds into one line, which a click opens and /rewind brings back."""
+def rewinds(w, git=True):
+  """Esc twice takes a message back with the files, in a repository or in a folder that is none. What was left folds into one line, which a click opens and /rewind brings back."""
   file = w.base / "room/a"; file.write_text("one\n")
-  subprocess.run("git init -q && git add a", shell=True, cwd=file.parent, check=True)
+  if git: subprocess.run("git init -q && git add a", shell=True, cwd=file.parent, check=True)
   w.until("to main +script")
   w.type("Write two\r"); w.until("wrote it")
   end = time.monotonic() + 30
@@ -303,7 +302,8 @@ def reverts(w):
   assert "/revert" not in w.text() and not re.search(r"write\d", w.text()), w.text()
 
 # A real model takes longer than git, and on a busy machine this one would begin its command before the files were kept.
-WINDOWS = {"rewinds": ('await asyncio.gather(*[a for a in calls.values() if a.kit == "rewind"])\nawait bash("echo two > a")\nsay("wrote it")', rewinds), "reverts": ("""await bash("printf 'one\\\\ntwo\\\\nthree\\\\n' > a.py")
+_TWO = 'await asyncio.gather(*[a for a in calls.values() if a.kit == "rewind"])\nawait bash("echo two > a")\nsay("wrote it")'
+WINDOWS = {"rewinds": (_TWO, rewinds), "rewinds_bare": (_TWO, lambda w: rewinds(w, False)), "reverts": ("""await bash("printf 'one\\\\ntwo\\\\nthree\\\\n' > a.py")
 t = await write((await read("a.py")).replace("two", "2"))
 await write(t.replace("2", "22"))
 say("wrote it")""", reverts)}

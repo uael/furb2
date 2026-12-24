@@ -7,7 +7,7 @@ No daemon and no model take part. Each case must hold, and each planted fault mu
 # when = "after"
 # reads = ["kits/rewind"]
 # ///
-import ast, os, pathlib, subprocess, sys, tempfile
+import ast, concurrent.futures, os, pathlib, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "xtask/check"))
@@ -20,6 +20,10 @@ PLANTS = [
   ("what is older is read as no change", '|| { echo "furb keeps', '|| true || { echo "furb keeps'),
   ("a large file is kept", "$1 > 20000", "$1 > 20000000"),
   ("a folder with work of its own takes the repository above it", '[ -n "$(git ls-files -- . | head -1)" ]', "true"),
+  ("a folder without git keeps what a tool brought", "node_modules/ .venv/", ".venv/"),
+  ("a folder without git is kept whatever its size", "-le 2000 ]", "-le 2000000 ]"),
+  ("a home is kept", 'in "${here%/}"/*)', 'in "none"/*)'),
+  ("what was kept before a repository began is lost", ' "$shelf"/furb/2*', ""),
   ("a repository inside is walked", "grep -zv '/$'", "cat"),
   ("a repository with no new file is not kept", ' || true; } > "$GIT_INDEX_FILE.paths"', '; } > "$GIT_INDEX_FILE.paths"'),
   ("what .furb holds is told as a change", "':(exclude,glob)**/.furb/**'", ""),
@@ -29,12 +33,12 @@ PLANTS = [
 
 class Place:
   def __init__(self, base, text):
-    self.base, self.work = base, base / "w"
+    self.base, self.work, self.home = base, base / "w", None
     names = {}
     for one in ast.parse(text).body:
-      if isinstance(one, ast.Assign) and one.targets[0].id in ("_MARK", "_HEAD", "_ALL", "_KEEP", "_DIFF", "_DROP", "_PUT"): exec(ast.unparse(one), names)
+      if isinstance(one, ast.Assign) and one.targets[0].id in ("_MARK", "_TOP", "_FITS", "_STORE", "_ALL", "_KEEP", "_DIFF", "_DROP", "_PUT"): exec(ast.unparse(one), names)
     self.scripts = names
-    (base / "bin").mkdir(parents=True); (self.work / "deep").mkdir(parents=True)
+    (base / "bin").mkdir(parents=True); (self.work / "deep").mkdir(parents=True); (base / "s/ada/tmp").mkdir(parents=True); (base / "home").mkdir()
     (base / "bin/date").write_text('#!/bin/sh\necho "$WEEK"\n'); (base / "bin/date").chmod(0o755)
     (base / "bin/du").write_text(f'#!/bin/sh\nfor one; do [ -d "$one" ] && echo "$one" >> "{base}/walked"; done\nexec /usr/bin/du "$@"\n'); (base / "bin/du").chmod(0o755)
     self.git("init", "-q"); (self.work / "a").write_text("one\n"); (self.work / ".gitignore").write_text("free\n"); (self.work / "deep/own").write_text("own\n")
@@ -43,7 +47,7 @@ class Place:
   def git(self, *words): return subprocess.run(["git", *words], cwd=self.work, capture_output=True, text=True, check=True).stdout
 
   def run(self, name, *words, week="2026-01", stdin=""):
-    env = {**os.environ, "PATH": f"{self.base / 'bin'}:{os.environ['PATH']}", "WEEK": week}
+    env = {**os.environ, "PATH": f"{self.base / 'bin'}:{os.environ['PATH']}", "WEEK": week, "TMPDIR": str(self.base / "s/ada/tmp"), "HOME": str(self.home or self.base / "home")}
     # as furb-session runs each command: a step of a pipe that fails is a failure
     ran = subprocess.run(["bash", "-o", "pipefail", "-c", self.scripts[name], "sh", *words], cwd=self.work / "deep", env=env, input=stdin, capture_output=True, text=True)
     return ran.returncode, ran.stdout
@@ -132,24 +136,45 @@ def clean(at):
   assert not big and at.back(now, was) is None and at.files()["a"] == "one\n", at.files()
 
 def above(at):
-  """A folder in which git tracks nothing belongs to no repository above it: nothing is read or written there."""
+  """A folder in which git tracks nothing belongs to no repository above it: nothing is read or written there, and it is kept on the shelf of the session."""
   (at.work / "deep/own").unlink(); at.git("rm", "-q", "--cached", "deep/own")
   code, out = at.run("_KEEP")
-  assert code and "tracks nothing" in out and not (at.work / ".git/furb").exists(), (code, out)
+  assert not code and pathlib.Path(out.split("\n")[-2]).samefile(at.work / "deep") and not (at.work / ".git/furb").exists(), (code, out)
 
-CASES = above, clean, one_change, told, weeks, large, inside
+def bare(at):
+  """A folder with no git comes back as it was, with nothing of furb in it, also once somebody began a repository there. What a tool brought is not kept, and neither is a home or what is large."""
+  at.work = at.base / "bare"; (at.work / "deep").mkdir(parents=True); kept = at.work / "deep"
+  def keep(*was):
+    code, out = at.run("_KEEP", *was); assert not code, out
+    at.rows = out.split("\n")[:-6]; return out.split("\n")[-4]
+  (kept / "list.csv").write_text("a\n"); (kept / "node_modules").mkdir(); (kept / "node_modules/tool").write_text("x\n")
+  was = keep(); assert sorted(p.name for p in kept.iterdir()) == ["list.csv", "node_modules"]
+  (kept / "list.csv").write_text("a\nb\n"); (kept / "sum é.csv").write_text("2\n"); (kept / "node_modules/more").write_text("x\n")
+  now = keep(was); assert at.rows == ["changed by commands", "1\t0\tlist.csv", "1\t0\tsum é.csv"], at.rows
+  assert at.run("_DIFF", now, was) == (0, "M\0list.csv\0D\0sum é.csv\0"), at.run("_DIFF", now, was)
+  subprocess.run(["git", "init", "-q"], cwd=kept, check=True)
+  assert at.run("_DIFF", now, was) == (0, "M\0list.csv\0D\0sum é.csv\0"), at.run("_DIFF", now, was)
+  assert at.run("_PUT", was, stdin="list.csv\0")[0] == 0 and (kept / "list.csv").read_text() == "a\n"
+  subprocess.run(["rm", "-rf", str(kept / ".git")], check=True)
+  for at.home in kept, kept / "ada": at.home.mkdir(exist_ok=True); code, out = at.run("_KEEP"); assert code and "a home" in out, (code, out)
+  at.home = None
+  for n in range(2001): (kept / f"f{n}").touch()
+  code, out = at.run("_KEEP"); assert code and "2,000 files" in out, (code, out)
 
-def broken(text):
-  bad = []
-  for case in CASES:
-    with tempfile.TemporaryDirectory(prefix="furb-rewind-") as base:
-      try: case(Place(pathlib.Path(base), text))
-      except Exception as why: bad.append(f"{case.__name__}: {type(why).__name__}: {why}")
-  return bad
+CASES = above, bare, clean, one_change, told, weeks, large, inside
 
-bad = broken(TEXT)
-for name, old, new in PLANTS:
-  if TEXT.count(old) != 1: bad.append(f"the place of a planted fault is gone: {name}")
-  elif not broken(TEXT.replace(old, new)): bad.append(f"no case sees that {name}")
+def fault(case, text):
+  with tempfile.TemporaryDirectory(prefix="furb-rewind-") as base:
+    try: case(Place(pathlib.Path(base), text))
+    except Exception as why: return f"{case.__name__}: {type(why).__name__}: {why}"
+
+def planted(plant):
+  name, old, new = plant
+  if TEXT.count(old) != 1: return f"the place of a planted fault is gone: {name}"
+  if not any(fault(case, TEXT.replace(old, new)) for case in CASES): return f"no case sees that {name}"
+
+with concurrent.futures.ThreadPoolExecutor(6) as pool:
+  bad = [*filter(None, pool.map(lambda case: fault(case, TEXT), CASES))]
+  if not bad: bad = [*filter(None, pool.map(planted, PLANTS))]
 print("\n".join([*bad, f"{len(CASES)} cases, {len(PLANTS)} planted faults, {len(bad)} do not hold"]))
 sys.exit(bool(bad))
