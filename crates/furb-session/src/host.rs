@@ -450,7 +450,7 @@ impl Host {
         break;
       }
     }
-    for (name, session) in self.agents.extract_if(.., |_, session| session.stand == Stand::Gone && session.open.is_empty() && !session.saves && session.late.is_none()) {
+    for (name, session) in self.agents.extract_if(.., |_, session| session.stand == Stand::Gone && session.rests() && session.open.is_empty() && !session.saves && session.late.is_none()) {
       // It goes from its place in one step, so a kill leaves no part of it that its spares would bring back.
       let (folder, gone) = (self.folder.join(&name), self.folder.join(GONE));
       fs::create_dir_all(&gone).map_err(Fault::at(&gone))?;

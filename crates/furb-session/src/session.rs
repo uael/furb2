@@ -80,6 +80,8 @@ enum Place {
   Opens,
   Steps,
   Copies,
+  /// With the work that opens it or with a step still, though its agent has ended since. No other one opens until it is back, and what it brings is dropped.
+  Leaves,
   Rests(Box<Sandbox>),
 }
 
@@ -396,6 +398,9 @@ impl Session {
 
   /// Bring each change of a setting into the log and to the agent, and each text that changed. One that sleeps hears of it when it wakes.
   pub(crate) fn turn(&mut self) -> Result<()> {
+    if self.ended() {
+      return Ok(());
+    }
     if self.life.is_none() {
       if self.born.is_none() && self.halted.is_some() && self.begins()? {
         self.halted = None;
@@ -500,7 +505,8 @@ impl Session {
     if !self.saves {
       Memory::remove(&self.folder.join("log"))?;
     }
-    (self.stand, self.life, self.clock) = (Stand::Ended, None, None);
+    (self.stand, self.clock) = (Stand::Ended, None);
+    self.life = self.life.take().filter(|life| !matches!(life.sandbox, Place::Copies | Place::Rests(_))).map(|life| Life { sandbox: Place::Leaves, ..life });
     self.waits.note("{}".to_owned(), &mut self.news);
     let way = self.way.take().map(|way| (way.event, 0));
     for (event, _) in way.into_iter().chain(mem::take(&mut self.queue)) {
@@ -637,7 +643,7 @@ impl Session {
   fn reopens(&mut self) -> Result<()> {
     self.stand = Stand::Lives;
     self.queue.push_front((said(&("created", &*self.name, self.model(), json!({}))), 0));
-    if self.halted.is_none() { self.wake(None) } else { Ok(()) }
+    self.rouse()
   }
 
   /// Tell a setting, or lay the task that changes it.
@@ -967,8 +973,9 @@ impl Session {
       return Ok(());
     }
     match done {
+      Done::Opened(_) if self.over() => Ok(()),
       Done::Opened(got) => self.woke(got),
-      Done::Stepped { step, .. } if self.life.is_none() => self.misses(&step.event),
+      Done::Stepped { step, .. } if self.over() => self.misses(&step.event),
       Done::Stepped { sandbox, step, said } => self.stepped(sandbox, step, said),
       Done::Copied(got) => {
         self.copied(got);
@@ -1020,6 +1027,12 @@ impl Session {
         Ok(())
       }
     }
+  }
+
+  /// Whether the life is over from which a sandbox comes back. From here on another one can begin.
+  fn over(&mut self) -> bool {
+    self.life.take_if(|life| matches!(life.sandbox, Place::Leaves));
+    self.life.is_none()
   }
 
   /// The sandbox is open. When it cannot open, the agent stands still and says why, and one that was not created yet is not begun.
@@ -1205,7 +1218,7 @@ impl Session {
   /// The window shows each cut, and the agent reads of it. An answer of a person that is no value of its type raises, so it ends here: he
   /// hears why, and the question stays open.
   pub(crate) fn undo(&mut self, step: Step, why: Stopped) -> Result<()> {
-    if self.life.is_none() {
+    if self.over() {
       return self.misses(&step.event);
     }
     let (program, why) = match why {
