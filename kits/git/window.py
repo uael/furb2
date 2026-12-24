@@ -88,13 +88,17 @@ def in_lines(said, lang):
 
 @functools.lru_cache(400)
 def changed(said, mate):
-  """The places of the signs that the other text has not, or None when the two have little in common, or hold so many words that a page of such lines would take all that a frame may compute."""
+  """The places of the signs that the other text has not, or None when the two have little in common. Only what stands between their equal ends is compared, and a long part of it as a whole: else a page of such lines takes all that a frame may compute."""
   mine, other = (re.findall(r"\w+|\s+|[^\w\s]", x) for x in (said, mate))
-  if len(mine) * len(other) > 40000: return None  # as words_changed() of the window
-  one, at, found = difflib.SequenceMatcher(None, mine, other, False), 0, set()
-  if one.ratio() < 0.5: return None
-  for op, a, b, _, _ in one.get_opcodes():
-    size = len("".join(mine[a:b]))
+  same = lambda ones, others: next((n for n, (a, b) in enumerate(zip(ones, others)) if a != b), min(len(ones), len(others)))
+  first = same(mine, other)
+  last = same(mine[first:][::-1], other[first:][::-1])
+  left, right = mine[first:len(mine) - last], other[first:len(other) - last]
+  steps = difflib.SequenceMatcher(None, left, right, False).get_opcodes() if len(left) * len(right) <= 40000 else [("replace", 0, len(left), 0, len(right))]  # as words_changed() of the window
+  if 4 * (first + last + sum(b - a for op, a, b, _, _ in steps if op == "equal")) < len(mine) + len(other): return None
+  at, found = len("".join(mine[:first])), set()
+  for op, a, b, _, _ in steps:
+    size = len("".join(left[a:b]))
     if op != "equal": found |= {*range(at, at + size)}
     at += size
   return found
@@ -108,6 +112,18 @@ def inked(code, ink, new):
       made.append(["".join(p[n] for n in those_), f"{ink} bold" if on else s])
     at += len(p)
   return made
+
+def part(inks, new, most):
+  """Of a line of more signs than most the part around what changed first, so that he sees it in the old and in the new one. It says so when more changed behind it."""
+  if sum(len(p) for p, _ in inks) <= most: return inks
+  at = min(new or [0])
+  first = max(0, at - most // 3) if at > most - 20 else 0
+  more = "… changed again" if new and max(new) >= first + most - 16 else "…"
+  made, n, end = [["…", "faint"]] * bool(first), 0, first + most - len(more)
+  for p, ink in inks:
+    if one := p[max(0, first + bool(first) - n):max(0, end - n)]: made.append([one, ink])
+    n += len(p)
+  return [*made, [more, "warn" if more[1:] else "faint"]]
 
 def those():
   """The rows of the file, as it was last seen, with a row for each thread and each discussion that has none. The chosen row stays the same one when others come."""
@@ -230,7 +246,7 @@ def talked(r):
   return [*[box(column(text((one["who"], "dim")), markdown(one["said"])), edge="bar", style="line", left=6) for one in own.threads.get(name(r), [])], *[said] * bool(said), *[box(text((one, "")), edge="bar", style="warn", left=6) for one in notes],
     *(box(column(text((box_.title, "bold")), edit(box_.value, box_.caret, hint=box_.hint, most=max(3, me.height // 3))), edge="bar", style="accent", left=6) for box_ in [own.box] if box_ in dialogs and own.boxed == name(r))]
 
-def code_line(n, r, lit, number, **more):
+def code_line(n, r, lit, number, wide, **more):
   """A line of the code with its number, which takes a comment at once."""
   sign, _, said, path = r
   on = n == view.pick
@@ -238,7 +254,8 @@ def code_line(n, r, lit, number, **more):
   pieces = in_lines(whole_, path.rpartition(".")[2])[at] or [[said, ""]]
   look_ = {"+": "good", "-": "bad"}.get(sign, "dim")
   mate = own.mates.get(name(r)) if sign in "+-" else None
-  inks = [[p, s or "dim"] for p, s in pieces] if sign == " " else inked(pieces, look_, None if mate is None else changed(said, mate))
+  new = None if mate is None else changed(said, mate)
+  inks = part([[p, s or "dim"] for p, s in pieces] if sign == " " else inked(pieces, look_, new), new, (wide - 8) * (max(3, me.height // 4) if on else 1))
   return text(*inks, lead=[(f"{number or '':>5} ", "accent aside" if on or lit else "faint aside", f"noting {n}"), ({"-": "−", "…": "⋮"}.get(sign, sign) + " ", look_ + " aside")], char=True, cut=not on, fill="mark" if on or lit else {"+": "plus", "-": "minus"}.get(sign, ""), on=f"change {n}", **more)
 
 def drawn(n, r, wide, lit):
@@ -254,7 +271,7 @@ def drawn(n, r, wide, lit):
     counts = [(f"  {many(open_, 'discussion')}", "dim")] * bool(open_ and shut) + [(f"  {many(written, 'comment')}", "warn")] * bool(written)
     return column(text(*[(folder + "/", "dim", f"changed folder {folder}")] * bool(folder), (file, "bold"), (f"  +{more}", "good") if more else "", (f"  −{less}", "bad") if less else "", *counts, lead=("▸ " if shut else "▾ ", "accent" if on else "faint"), cut=True, fill="mark" if on else "", on=f"change {n}"), *([] if shut else talked(r)))
   if sign == "…" and not number and said == "image": return row(text(" " * 6 + "⋮ ", w=8, on=f"change {n}", fill="mark" if on else ""), box(picture(there(path), "open the image"), edge="none", grow=True))
-  return column(code_line(n, r, lit, number), *talked(r))
+  return column(code_line(n, r, lit, number, wide), *talked(r))
 
 def beside(line, rows, wide, marked):
   """A line of two sides: as it was at the left, and as it is at the right."""
@@ -263,7 +280,7 @@ def beside(line, rows, wide, marked):
   for n, old in zip(line * 2 if len(line) == 1 else line, (True, False)):
     if n is None: sides.append(text("", w=half)); continue
     r = rows[n]
-    sides.append(code_line(n, r, name(r) in marked, own.was.get(name(r), "") if old and r[0] == " " else r[1], w=half))
+    sides.append(code_line(n, r, name(r) in marked, own.was.get(name(r), "") if old and r[0] == " " else r[1], half, w=half))
   return column(row(sides[0], text("", w=2), sides[1]), *[one for n in dict.fromkeys(line) if n is not None for one in talked(rows[n])])
 
 def all_files(rows, high):
