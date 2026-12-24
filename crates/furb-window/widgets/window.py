@@ -24,7 +24,7 @@ A text and (text, style) show ~ for the home of the machine of the session, and 
 A fault of a widget shows as a line, and the widget below stands in for it. state(name) outlives a new version of the code and a restart."""
 import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json, re, sys, time, traceback, types
 
-me = types.SimpleNamespace(title="", leaves=0, left=None, rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, heard=0.0, tied=0.0, tip=None, why="", fails="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, drew=None, hits=0, beside=False, words=[], first="main", chose="", opened="", anew=False, known=False, told=False, whole=False, began=0.0, pages=0, paged=False, wakes=False, held={}, shown={}, back=False, hands="")
+me = types.SimpleNamespace(title="", leaves=0, left=None, rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, heard=0.0, tied=0.0, tip=None, why="", fails="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, status=None, cell=None, releases=False, laid={}, at={}, rows=[0], room=18, skip=0, drew=None, hits=0, beside=False, words=[], first="main", opened="", anew=False, known=False, told=False, whole=False, began=0.0, pages=0, paged=False, wakes=False, held={}, shown={}, back=False, hands="")
 out, made, brought, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
 loading = "furb"
 
@@ -712,7 +712,7 @@ def takes_name(was, name):
     for old in [k for k in those if key(k) != k]: those[key(old)] = those.pop(old)
   for k, at in places.items():
     if isinstance(at, (list, tuple)) and at and isinstance(at[0], str): places[k] = [key(at[0]), *at[1:]]
-  for k in "asking", "opened", "first", "chose":
+  for k in "asking", "opened", "first":
     if getattr(me, k) == was: setattr(me, k, name)
   if view.agent == was: view.agent = name
   me.dirty = True
@@ -1037,7 +1037,7 @@ def send(**said):
   """Say an event in the name of this person. It stands in the state until the log holds it, so neither a lost link nor a kill loses it."""
   said = show("says", said) or said
   if "say" in said or "command" in said: said = {**said, "to": said.get("to") or me.first}  # a line that names no agent goes where this person chose last, which need not be what this window shows
-  if "say" in said and said["to"] != me.chose: me.chose = said["to"]; send(choose=True, to=me.chose)  # so `furb say` and his phone reach the one that he spoke to last. To look at an agent chooses nobody
+  if "say" in said: send(choose=True, to=said["to"])  # so `furb say` and his phone reach the one that he spoke to last, in whichever of his windows. To look at an agent chooses nobody
   notices[:] = [n for n in notices if n[0][:len(REFUSED)] != REFUSED]  # it told of what he said before
   me.count += 1
   key = f"{me.id}.{me.count}"
