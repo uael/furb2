@@ -140,7 +140,8 @@ def whole(run, asks=(TURN,)):
   assert sent['tool_choice'] == 'auto' and [one['name'] for one in sent['tools']] == ['furb'] and sent['parallel_tool_calls'] is False, sent
   assert sent['input'][1:] == [{'type': 'custom_tool_call', 'call_id': 'call_1', 'name': 'furb', 'input': 'x = 1'},
     {'type': 'custom_tool_call_output', 'call_id': 'call_1', 'output': [{'type': 'input_text', 'text': '#told1\na\n\n#told2\nb'}]}], sent
-  assert {key.lower(): value for key, value in heads.items()}['session-id'] == sent['prompt_cache_key'], heads
+  shared = hashlib.sha256(b'You are furb.').hexdigest()[:32]  # by the instructions alone, so agents that begin alike find the cache of each other
+  assert {key.lower(): value for key, value in heads.items()}['session-id'] == sent['prompt_cache_key'] == shared, heads
   return waits
 
 
@@ -339,6 +340,7 @@ CASES = {
 }
 # A fault to plant: the case that must see it, what stands in the program, and what takes its place.
 PLANTED = [
+  ('a reply', "(ask['system'] or '').encode()", "json.dumps([ask['system'], ask['history'][:1]]).encode()"),
   ('a result that it makes up', "      if reply.over:", "      if False:"),
   ('a result that it makes up', r"(\1|\Z)", r"(\1)"),
   ('a tool that it does not have', "bash(command)')\\n\", 'tool'", "bash(command)')\\n\", 'result'"),

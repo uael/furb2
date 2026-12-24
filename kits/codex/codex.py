@@ -429,11 +429,11 @@ def listen(request, quiet, stall):
 
 
 def attempt(ask, settings):
-  """Ask once. The name of the agent and its first turn keep a conversation where its cache is."""
+  """Ask once. Agents with the same instructions share one session: OpenAI looks for its cache there alone, and they begin alike."""
   name, effort = ask['model'].partition('/')[2], ask['effort']
   path, places, refused = os.path.expanduser(settings['login']['file']), thoughts(name, ask), None
   mine = places[-1]
-  session = hashlib.sha256(json.dumps([ask.get('agent'), ask['system'], ask['history'][:1]]).encode()).hexdigest()[:32]
+  session = hashlib.sha256((ask['system'] or '').encode()).hexdigest()[:32]
   while True:
     held = credential(path, refused)
     body = {'model': name, 'instructions': ask['system'] or 'Reply with one Python program.', 'input': items(ask, places), 'tools': [TOOL], 'tool_choice': 'auto', 'parallel_tool_calls': False, 'store': False, 'stream': True, 'include': ['reasoning.encrypted_content'],
