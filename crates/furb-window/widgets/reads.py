@@ -1,6 +1,6 @@
 """reads: what an agent reads, in the place of the talk: all of it, one kind or one part. It fills the list of the room, so the scroll, the search and the way back are those of the talk."""
 PIECE_ROWS = 60  # a long part is cut into pieces of some rows, since the room draws only those near the screen
-came_in = types.SimpleNamespace(of=None, texts={}, parts=[], top=0)  # the texts of what is open, by the name of their question, and what was made of them
+came_in = types.SimpleNamespace(of=None, texts={}, parts=[], holds={}, top=0)  # the texts of what is open, by the name of their question, and what was made of them
 TURN = re.compile(r"(?:\A|(?<=\n\n))#(\S[^\n]{0,200})\n")
 TURN_NAMES = re.compile(r"(reply|ask|bash|read|write|files|call|first_programs|config|kit|model)\d+( ended)?$|(from|kit) \S|[@~./]|[\w./-]+\.md$|(turn|past|rules|told|names|idle|created|back|message|command)\d*$")
 
@@ -14,10 +14,12 @@ def read_open(kind="", at=None, name="", upto=0):
   where.at, where.skip, where.drew, now.hit = None, 0, None, None
   fetch(); fills_in()
 
-def pasts():
-  """Each context that the agent of this view compacted, the oldest first, as [row, time, tokens]."""
-  got = look(context=True, to=view.agent) if view.agent in living() else {}
-  return got.get("pasts", []) if isinstance(got, dict) and got.get("agent") == view.agent else []
+def read_by(agent):
+  """What the session tells of what an agent reads: the names with their sizes before the first turn and in the turns, and each context that it compacted, the oldest first, as [row, time, tokens]."""
+  got = look(context=True, to=agent) if agent in living() else {}
+  return {"system": [], "turns": [], "pasts": [], **(got if isinstance(got, dict) and got.get("agent") == agent else {})}
+def pasts(): return read_by(view.agent)["pasts"]
+def before_turns(): return [name for name, _ in read_by(view.agent)["system"]]
 
 def step_past(by):
   """To the context before or after the one that is open. The last one is that of now."""
@@ -42,11 +44,6 @@ def fetch():
     one = seen.setdefault(key, {"at": -99, "got": None})
     if key not in came_in.texts and me.now - one["at"] > 20: one["at"] = me.now; do("send", {"look": key, "to": view.agent, **more})
 
-def before_turns():
-  """The parts that stand before the first turn, by their names."""
-  got = look(context=True, to=view.agent) if view.agent in living() else {}
-  return [name for name, _ in got["system"]] if isinstance(got, dict) and got.get("agent") == view.agent else []
-
 @on("linked")
 def _(*_):
   """What was asked over a link that ended gets no answer, so it is asked again at once."""
@@ -60,40 +57,55 @@ def _(said):
   came_in.texts[key], came_in.parts = said.get("past") or said.get("part") or "", []
   fills_in()
 
-@on("refused")
-def _(one, why): pass
+HEAD = re.compile(r"(?:A PART of )?(\$ .*|(?!https?:)[^\s,]*[./][^\s,]*), (?:(\d+) of )?\d+ lines\b(\. )?")
+def files_in(said):
+  """What a program printed, as (path, what it did, its rows): each file that it read or changed by itself, and all else under no path."""
+  made, left = [], None
+  for row_ in said.split("\n"):
+    m = None if left else HEAD.match(row_)
+    if m or left == 0 or not made:
+      path, left = m[1] if m and m[1][0] != "$" else "", int(m[2]) if m and m[2] else None
+      if path or not made or made[-1][0]: made.append((path, "changed" if m and m[3] else "read", []))
+    elif left: left -= not re.fullmatch(r"@\d+", row_)
+    made[-1][2].append(row_)
+  return made
 
 def parts():
   """Each part of what is open, in the order in which the model reads it."""
   if came_in.parts or not (turns := came_in.texts.get("reads turns")): return came_in.parts
-  got = look(context=True, to=view.agent)
-  known = {name for name, _ in got["turns"]} if isinstance(got, dict) and got.get("agent") == view.agent else set()
+  known = {name for name, _ in read_by(view.agent)["turns"]}
   marks = [m for m in TURN.finditer(turns) if m[1].rstrip("0123456789") in known or TURN_NAMES.match(m[1]) or m[1].split(" ")[0].rstrip("0123456789") in {*of_kits(), *kit_names()}]
   those = [(name, came_in.texts.get(f"reads part {name}", ""), {"instructions": "Instructions", "furb": "Engine"}.get(name, "Kits")) for name in before_turns()]
   those += [(m[1], turns[m.end():after.start() if after else len(turns)].rstrip("\n"), kind_of(m[1].rstrip("0123456789"))) for m, after in zip(marks, [*marks[1:], None])]
+  those = [(path or name, "\n".join(rows), "Files" if path else kind, f"  {did}{part_title(name)[19:]}" * bool(path))
+    for name, said, kind in those for path, did, rows in (files_in(said) if name[:10] == "from reply" else [("", "", [said])])]
   rate = rates.get(view.agent, 3.6)
-  came_in.parts = [types.SimpleNamespace(at=n, name=name, said=said, kind=kind, tokens=(len(said) + len(name) + 8) / rate, title=part_title(name), look=looks_as(name, kind)) for n, (name, said, kind) in enumerate(those) if said]
+  came_in.parts = [types.SimpleNamespace(at=n, name=name, said=said, kind=kind, how=how, same=1, tokens=(len(said) + len(name) + 8) / rate, title=part_title(name), look=looks_as(name, kind))
+    for n, (name, said, kind, how) in enumerate(those) if said]
   whole = sum(p.tokens for p in came_in.parts) if not (view.read or {}).get("upto") else 0
   scale = filled(view.agent)[0] / whole if whole else 1  # all the parts together are what the panel says of them
   for n, p in enumerate(came_in.parts): p.at = n; p.tokens *= scale or 1
+  came_in.holds = {}
+  for p in came_in.parts: here = came_in.holds.setdefault(p.kind, {}); here[p.name] = here.get(p.name, 0) + p.tokens
   return came_in.parts
 
+def by_file(those):
+  """The same with each file once, however often it was read or changed, the largest first. A press on one opens all that was read of it."""
+  got = {}
+  for p in those: got.setdefault(p.name if p.kind == "Files" else p.at, []).append(p)
+  alone = lambda ps: types.SimpleNamespace(**{**vars(ps[0]), "said": "", "cuts": [(1, "")], "how": f"  {len(ps)} times" * (len(ps) > 1), "same": 1, "tokens": sum(p.tokens for p in ps)})
+  return sorted(map(alone, got.values()), key=lambda p: -p.tokens)
+
+TITLES = {"turn": "Whose turn it is", "told": "What it said", "past": "Summary of the earlier context", "rules": "Instructions that changed", "instructions": "How to work in furb",
+  "furb": "The engine, read first"}
 def part_title(name):
   """A part under a name that a person would say."""
   a = calls.get((view.agent, name.removeprefix("from ").removesuffix(" ended")))
-  when = f"  {clock(a.at)}" if a else ""
-  if name[:10] == "from reply": return "Output of a program" + when
-  if name[:5] == "reply": return "Program" + when
-  if name == "turn": return "Whose turn it is"
-  if name == "told": return "What it said"
-  if name == "past": return "Summary of the earlier context"
-  if name == "rules": return "Instructions that changed"
-  if name == "instructions": return "How to work in furb"
-  if name == "furb": return "The engine, read first"
+  if name[:10] == "from reply" or name[:5] == "reply": return ("Output of a program" if name[0] == "f" else "Program") + (f"  {clock(a.at)}" if a else "")
   if name[:4] == "kit ": return f"The kit {name[4:]}"
   word, _, rest = name.partition(" ")
   if rest and word in of_kits(): return of_kits()[word][3].format(rest)
-  return "".join(s for s, _ in pieces(label(a))) if a else name
+  return TITLES.get(name) or ("".join(s for s, _ in pieces(label(a))) if a else name)
 
 def looks_as(name, kind):
   if name[:1] == "@": return "person"
@@ -113,7 +125,8 @@ def cut_up(p):
 def parts_shown():
   """The parts that the view shows now."""
   r, those = view.read, parts()
-  if r["at"] is not None and r["at"] < len(those) and those[r["at"]].name == r["name"]: return [those[r["at"]]]
+  if r["at"] is not None and r["at"] < len(those) and (one := those[r["at"]]).name == r["name"]: return [p for p in those if p is one or p.kind == "Files" and p.name == one.name]
+  if r["kind"] == "Files": return by_file(p for p in those if p.kind == "Files")
   got = []
   for p in those:
     if r["kind"] not in ("", p.kind): continue
@@ -160,23 +173,24 @@ def flowing(said):
 @widget("part")
 def part_drawn(i):
   p = i.part
-  head = ["", text((p.title, "bold"), (f"  {p.same} times" * (getattr(p, "same", 1) > 1), "dim"), lead=("■ ", ink(p.kind)), right=(f"  {thousands(p.tokens)}", "dim"), cut=True, on=f"reading {p.at}"), ""] if i.first else []
+  head = ["", text((p.title, "bold"), (p.how + f"  {p.same} times" * (p.same > 1), "dim"), lead=("■ ", ink(p.kind)), right=(f"  {thousands(p.tokens)}", "dim"), cut=True, on=f"reading {p.at}"), ""] if i.first else []
+  if not p.said: return head[1]
   if p.look == "program":
     inks = inked(plain(p.said))[i.line - 1:] if len(p.said) < 60_000 else inked(plain(i.text))
     body = [text(*one, lead=(f"{n:>5}  ", "faint aside"), fill="quiet") for n, one in enumerate(inks[:i.text.count("\n") + 1], i.line)]
   elif p.look == "person": body = [plate(text(plain(i.text)), "fill", edge="bar", style="you")]
   elif p.look == "prose": body = [box(markdown(flowing(plain(i.text))), edge="none", left=2)]
   else: body = [text([plain(i.text), ""], lead="  ")]
-  return column(*head, *body, *([text(""), text(("Next  ", "dim"), (then.title, ""), lead="  ", right=(f"  {thousands(then.tokens)}", "dim"), cut=True, on=f"reading {then.at}")] if i.last and (then := next_part()) else []))
+  return column(*head, *body, *([text(""), text(("Next  ", "dim"), (then.title, ""), lead="  ", right=(f"  {thousands(then.tokens)}", "dim"), cut=True, on=f"reading {then.at}")] if i is items[-1] and (then := next_part()) else []))
 
 def next_part():
   """The part of the same kind that the model reads after the one that is open alone, or None."""
-  if (r := view.read) and r["at"] is not None: return next((p for p in parts()[r["at"] + 1:] if r["kind"] in ("", p.kind)), None)
+  if (r := view.read) and r["at"] is not None: return next((p for p in parts()[r["at"] + 1:] if r["kind"] in ("", p.kind) and (p.name != r["name"] or p.kind != "Files")), None)
 
 def largest(wide):
   """The largest parts of what is open, as rows to press. They stand at the top of the panel."""
   if not view.read or not parts(): return []
-  those = sorted([p for p in parts() if view.read["kind"] in ("", p.kind)], key=lambda p: -p.tokens)[:6]
+  those = by_file(p for p in parts() if view.read["kind"] in ("", p.kind))[:6]
   return [text((f"Largest in {view.read['kind']}" if view.read["kind"] else "Largest", "dim")), *[text((p.title, "bold" if (on_ := view.read["at"] == p.at) else ""), lead="  ", right=(f"  {thousands(p.tokens)}", "" if on_ else "dim"), cut=True, fill="mark" if on_ else "", on=f"reading {p.at}") for p in those], text("")]
 
 @click("reading")
@@ -209,9 +223,8 @@ def _(below):
   if not (r := view.read): return below
   those = parts_shown()
   told = [(f"  {many(len(those), 'part')}  {thousands(sum(p.tokens * getattr(p, 'same', 1) for p in those))} tokens", "dim")] * bool(those)
-  name = those[0].title if r["at"] is not None and len(those) == 1 else r["kind"] or "Everything"
+  name = those[0].title if r["at"] is not None and those else r["kind"] or "Everything"
   when = next((f"  before {clock(at)}" for row, at, _ in pasts() if row - 1 == r["upto"]), "") if r["upto"] else ""
-  if r["at"] is None and not r["upto"] and those: told = [(f"  {many(len(those), 'part')}  {thousands(sum(sum(names.values()) for kind, names in filled(view.agent)[3].items() if r['kind'] in ('', kind)))} tokens", "dim")]  # as the panel says it
   if me.width < 100: told = [("  " + one[0].split("  ")[-1].removesuffix(" tokens"), "dim") for one in told]
   return text((name, "bold"), (f" of {view.agent}" * (me.width >= 100), "dim"), (when, "dim"), *told, lead=[("← ", "dim", "to_talk"), *[("→ ", "dim", "key alt+right")] * bool(trail.next), ("back to the conversation   " if me.width >= 100 else "back   ", "dim", "to_talk")], right=below[1].get("right", []) if below and below[0] == "t" else [], cut=True)
 
@@ -234,19 +247,12 @@ def _():
 def _():
   if not view.read or draft.text or turned() or dialogs or not (then := next_part()): return False
   read_open(view.read["kind"], then.at, then.name, view.read["upto"])
-@key("left")
-def _():
-  if not view.read or draft.text or turned() or dialogs: return False
-  step_past(-1)
-@key("right")
-def _():
-  if not view.read or draft.text or turned() or dialogs: return False
-  step_past(1)
+for name_, by_ in ("left", -1), ("right", 1): key(name_)(lambda by=by_: step_past(by) if view.read and moves_on() else False)
 
 def steps(from_, to):
   """One view back or forward, as he left it. That of an agent that is gone is left out."""
   while from_ and from_[-1][0] not in agents: from_.pop()
-  if not from_: return
+  if not from_: return False
   to.append([view.agent, view.read])
   agent, read = from_.pop()
   trail.steps = True
@@ -267,12 +273,6 @@ def _():
   if not dialogs and trail.next: steps(trail.next, trail.was)
 
 def moves_on(): return not (draft.text or dialogs or turned() or now.form or now.seek is not None)
-@key("alt+left", over=True)
-def _():
-  """In a draft this key goes by a word, and with none by a view."""
-  if not moves_on() or not trail.was: return False
-  steps(trail.was, trail.next)
-@key("alt+right", over=True)
-def _():
-  if not moves_on() or not trail.next: return False
-  steps(trail.next, trail.was)
+# In a draft these keys go by a word, and with none by a view.
+for name_, from_, to_ in ("alt+left", "was", "next"), ("alt+right", "next", "was"):
+  key(name_, over=True)(lambda one=from_, to=to_: steps(getattr(trail, one), getattr(trail, to)) if moves_on() else False)

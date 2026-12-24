@@ -58,8 +58,7 @@ def as_read(holds):
 
 def filled(agent):
   """What an agent reads as (tokens, whether they are an estimate, how many its model can read, {kind: {name: tokens}}). A past that was cut and one that no model read yet are estimates."""
-  one, got, holds = agents.get(agent, {}), look(context=True, to=agent) if agent in living() else {}, {}
-  if not isinstance(got, dict) or got.get("agent") != agent: got = {"system": [], "turns": []}
+  one, got, holds = agents.get(agent, {}), read_by(agent), {}
   for name, size in got["system"]: holds.setdefault({"instructions": "Instructions", "furb": "Engine"}.get(name, "Kits"), {})[name] = size
   for name, size in got["turns"]:
     here = holds.setdefault(kind_of(name), {})
@@ -68,6 +67,7 @@ def filled(agent):
   about = bool(got.get("cut") or not one.get("used"))
   if whole and not about: rates[agent] = whole / one["used"]
   used = round(whole / rates.get(agent, 3.6)) if about else one["used"]
+  if came_in.of == (agent, 0) and came_in.parts: holds, whole = came_in.holds, sum(p.tokens for p in came_in.parts)  # by its parts
   model, has = one.get("model") or "", ready(one.get("model") or "").get("has") or {}
   whole_name = max((n for n in has if model == n or model.startswith(n + "/")), key=len, default="")  # an effort can stand behind it
   limit = has.get(whole_name) or next(reversed(has.values()), None)  # a short name has its versions there and not itself: the newest answers, and it stands last
@@ -82,10 +82,7 @@ def _(said):
 
 def filled_then(upto):
   """The same of a context that the agent compacted, by the parts that are open. What stood before its turns is no longer known, and is the rest of what was used."""
-  used, holds = next((n for row, _, n in pasts() if row - 1 == upto), 0), {}
-  for p in parts():
-    here = holds.setdefault(p.kind, {})
-    here[p.name] = here.get(p.name, 0) + p.tokens
+  used, holds = next((n for row, _, n in pasts() if row - 1 == upto), 0), came_in.holds if parts() else {}
   known = sum(sum(names.values()) for names in holds.values())
   if known and used > known: holds = {"Instructions": {"instructions": used - known}, **holds}
   return used or known, not used, agents.get(view.agent, {}).get("window"), dict(as_read(holds))
@@ -203,7 +200,7 @@ def _(kind):
   of = view.read
   if of and not kind and not of["kind"]: return to_talk()
   if not me.beside: fills.open = False
-  read_open("" if of and of["kind"] == kind and of["at"] is None else kind, upto=of["upto"] if of else 0)
+  read_open("" if of and of["kind"] == kind and of["at"] is None and not of["name"] else kind, upto=of["upto"] if of else 0)
 @key("esc")
 def _():
   if not fills.open or me.beside: return False
