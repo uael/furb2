@@ -1,11 +1,11 @@
 //! build: which build of furb serves a session. A newer one gets it only from the one before, which lets it open a copy of the log and then
 //! becomes it, between two steps, while all goes on. The last build that opened the session stays in the folder of the session, so a start
 //! of any other one begins with that one. A build is known by the time and the size of its file.
-use crate::{Fault, Result, disk::note, kept};
+use crate::{Fault, Result, disk::note, kept, look};
 use furb_machine::{files::{self, Outcome}, job::Supervisor, now};
 use furb_protocol::build as id;
 use serde::{Deserialize, Serialize};
-use std::{env, ffi::OsString, fs, io::{self, Write as _}, mem, os::unix::{fs::symlink, process::CommandExt as _}, path::{Path, PathBuf}, process::Command, sync::OnceLock};
+use std::{collections::HashSet, env, ffi::{OsStr, OsString}, fs, io::{self, Write as _}, mem, os::unix::{fs::symlink, process::CommandExt as _}, path::{Path, PathBuf}, process::Command, sync::OnceLock};
 
 /// So many times a build may get the session and end before it is open.
 const STARTS: u32 = 5;
@@ -118,16 +118,19 @@ pub(crate) fn program() -> io::Result<PathBuf> {
   Ok(if id(&now).as_ref() == Some(&own.id) || !copy.exists() { now } else { copy })
 }
 
-/// The PATH of a command: that of this daemon, and behind it the folder where a newer build appears, so the furb of the person goes first and
-/// a landing moves nothing. There is none when that folder stands in it already, or when no PATH is set, since the system then has one of its own.
+/// The PATH of what runs for a session: that of this daemon, and behind it the folder where a newer build appears, so the furb of the person goes
+/// first and a landing moves nothing. A daemon that no terminal started, as over ssh or from an app, has none that finds the tools of the person,
+/// so that of his login shell goes before it. Its caller stands on a thread that may block. With none at all the system has one of its own.
 pub(crate) fn path() -> Option<String> {
-  let program = OWN.get().map_or_else(|| env::current_exe().ok(), |own| Some(own.program.clone()))?;
-  let folder = program.parent()?;
-  let mut all: Vec<_> = env::split_paths(&env::var_os("PATH")?).collect();
-  if all.iter().any(|one| one == folder) {
+  let (login, own) = (env::var_os("TERM").is_none().then(look::login).flatten(), env::var_os("PATH"));
+  let mut all: Vec<_> = login.into_iter().map(OsStr::new).chain(own.as_deref()).flat_map(env::split_paths).collect();
+  if all.is_empty() {
     return None;
   }
-  all.push(folder.to_owned());
+  let program = OWN.get().map_or_else(|| env::current_exe().ok(), |own| Some(own.program.clone()))?;
+  all.extend(program.parent().map(Path::to_owned));
+  let mut seen = HashSet::new();
+  all.retain(|one| seen.insert(one.clone()));
   env::join_paths(all).ok()?.into_string().ok()
 }
 

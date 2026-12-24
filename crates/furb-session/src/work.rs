@@ -123,6 +123,7 @@ pub(crate) async fn run(task: Task) -> Done {
           fs::create_dir_all(&scratch).map_err(|why| format!("{}: {why}", scratch.display()))?;
           spec.env.push(("TMPDIR".to_owned(), scratch.display().to_string()));
         }
+        spec.env.extend(build::path().map(|path| ("PATH".to_owned(), path)));
         let files: Vec<(&str, &[u8])> = files.iter().map(|(name, text)| (*name, text.as_slice())).collect();
         job::make(&folder, &spec, &files).map_err(|why| format!("{}: {why}", folder.display()))
       }).await;

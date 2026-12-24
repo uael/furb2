@@ -1,5 +1,5 @@
 //! look: what a client asks to see and no log holds, such as the bytes of an image. What blocks runs on a thread of the pool.
-use crate::work::apart;
+use crate::{build, work::apart};
 use compio::{io::{AsyncReadExt as _, AsyncWriteExt as _}, process::Command, runtime::Runtime, time::timeout};
 use furb_config::{Config, Kit, names};
 use furb_machine::files::{self, Outcome, Places, Wanted};
@@ -8,7 +8,7 @@ use base64::{Engine as _, prelude::BASE64_STANDARD};
 use futures_util::join;
 use rustix::{io::Errno, process::{Pid, Signal, kill_process_group}};
 use serde_json::{Value, json};
-use std::{collections::HashMap, fs, io::{self, ErrorKind, Read as _}, path::Path, process::Stdio, sync::Arc, time::Duration};
+use std::{collections::HashMap, env, fs, io::{self, ErrorKind, Read as _}, path::Path, process::Stdio, sync::{Arc, OnceLock}, time::Duration};
 
 /// The largest file whose bytes a client gets.
 const LARGEST: u64 = 4 << 20;
@@ -63,7 +63,7 @@ async fn told(session: &Path, places: &Places, config: &Config, (kit, said): (&s
   if !look.is_file() {
     return Err(format!("the kit {kit} has no look.py"));
   }
-  let mut command = command(&look);
+  let mut command = apart(move || Ok(command(&look))).await?;
   command.current_dir(&places.folder).env("FURB_SESSION", session);
   let name = format!("look.py of the kit {kit}");
   let (printed, wrong) = printed(&name, command, said.to_string(), TIME).await?;
@@ -83,10 +83,27 @@ pub(crate) fn starts(path: &Path) -> Vec<String> {
   runs.unwrap_or_default().split_whitespace().map(str::to_owned).chain([path.display().to_string()]).collect()
 }
 
+/// The PATH that the login shell of the person sets, asked once. Its caller stands on a thread that may block.
+pub(crate) fn login() -> Option<&'static str> {
+  static SAID: OnceLock<Option<String>> = OnceLock::new();
+  SAID.get_or_init(|| {
+    let mut shell = Command::new(env::var_os("SHELL")?);
+    shell.args(["-l", "-c", "printf '<PATH %s>' \"$PATH\""]);
+    let (printed, _) = Runtime::new().ok()?.block_on(printed("the login shell", shell, String::new(), TIME)).ok()?;
+    // Its profile can print words of its own before.
+    let said = String::from_utf8_lossy(&printed);
+    said.rsplit_once("<PATH ")?.1.split_once('>').map(|(path, _)| path.to_owned()).filter(|path| !path.is_empty())
+  }).as_deref()
+}
+
+/// The program of a kit. Its caller stands on a thread that may block.
 fn command(path: &Path) -> Command {
   let mut words = starts(path).into_iter();
   let mut command = Command::new(words.next().unwrap_or_default());
   command.args(words);
+  if let Some(path) = build::path() {
+    command.env("PATH", path);
+  }
   command
 }
 

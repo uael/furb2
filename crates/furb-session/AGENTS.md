@@ -23,6 +23,7 @@ Its `lib.rs` says how a session goes on. The decisions behind it stand in the sk
 
 - What an agent was given names no build and is the same to `lacks` after its birth, or each landing gives it all kits again. A kit is told its folder below `.build`, a link to the texts of the build that serves (90), and the first texts name no session, so all share one first snapshot (90). A path filled in as a command starts (35) leaves a kit with a name that it cannot read.
 - A window gets a view at its start: the last rows of what it shows, merged over the agents by their time (88). The past goes out in the call that sets the place of the client in each log, so no row is lost or twice.
+- A daemon with no `TERM`, as one that ssh or an app started, asks the login shell of the person for its PATH, once and on the thread that lays the first job (84). To ask always (70) costs a shell at each start, and gives a terminal another order than its own.
 - A build is its program, and a landing of texts alone is no other build (92). A trial for each landing (25) opened a copy of each log.
 - `furb.build` of a session is a copy (80). A session starts it only once another build stands at the path of its program, so a link to one file for all sessions (60), for a faster first start on macOS, saves nothing at a start.
 - The trial has 300 seconds for each agent, and one that takes as long for one step stands still (88). 300 for all refused a good build on a busy machine, and a flat hour (80) is too short for the next larger session.

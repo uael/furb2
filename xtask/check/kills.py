@@ -194,7 +194,7 @@ class Session:
     self.first = (folder / "root/crates/furb-agent/text/engine.py").read_text()  # as it stood when this session began, since an edit of the tree can come meanwhile
     self.builds, self.program = 1, str(folder / "furb"); os.link(program(), folder / "furb")
     if self.shares: (folder / "h/snapshots").symlink_to(shared())
-    self.env = {**os.environ, "HOME": str(home), "FURB_HOME": str(folder / "h"), "FURB_ROOT": str(folder / "root"), "GIT_CEILING_DIRECTORIES": str(TMP)}
+    self.env = {**os.environ, "HOME": str(home), "FURB_HOME": str(folder / "h"), "FURB_ROOT": str(folder / "root"), "GIT_CEILING_DIRECTORIES": str(TMP), "TERM": os.environ.get("TERM") or "dumb"}
     self.place = folder / "h/sessions" / hashlib.sha256(os.fsencode(self.work.resolve())).hexdigest()[:12]
 
   def start(self, first=()):
