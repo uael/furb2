@@ -5,8 +5,9 @@ import numpy as np
 from silero_vad_lite import SileroVAD
 
 RATE, STEP = 16000, 512
-# In steps of 32 ms: kept before speech, enough of it to be speech, the quiet that ends a piece, and the most of one piece.
-BEFORE, BEGINS, ENDS, LONGEST = 10, 5, 25, 1800
+# In steps of 32 ms: kept before speech, enough of it to be speech, the quiet that ends a piece, and the most of one piece, after which it is cut at
+# the quietest place of its last third: one of 57 s was once cut in the middle of a word.
+BEFORE, BEGINS, ENDS, LONGEST = 10, 5, 25, 940
 QUIET = ENDS * STEP / RATE
 # The model of turn.py takes the last 8 s of what he said, across his pauses, with 0.2 s of quiet at its end. After a longer quiet than AFRESH he
 # begins another turn.
@@ -48,10 +49,17 @@ class Ears:
       elif not self.speaks:
         del self.steps[:-BEFORE - (self.loud + self.quiet if self.loud else 0)]
       elif self.quiet >= ENDS or len(self.steps) >= LONGEST:
-        piece = np.concatenate(self.steps)
+        ends, at = self.quiet >= ENDS, len(self.steps)
+        if not ends:
+          level = np.convolve([float(step @ step) for step in self.steps], np.ones(5), "valid")
+          at = LONGEST * 2 // 3 + int(level[LONGEST * 2 // 3:].argmin()) + 3
+        piece = np.concatenate(self.steps[:at])
         # A start as loud as the rest says that the beginning was cut.
         about = {"seconds": round(len(piece) / RATE, 3), "peak": round(float(abs(piece).max()), 3), "start": round(float(abs(piece[:2 * STEP]).max()), 3)}
         # How likely it is by his voice that he finished. A piece that is only too long ends in the middle of his words.
-        about["turn"] = 0 if self.quiet < ENDS else self.turn and round(self.turn.ended(np.concatenate([*self.recent][-self.since:][:TAIL - ENDS])), 3)
-        self.steps, self.loud, self.speaks = self.steps[-BEFORE:], 0, False
+        about["turn"] = 0 if not ends else self.turn and round(self.turn.ended(np.concatenate([*self.recent][-self.since:][:TAIL - ENDS])), 3)
+        if ends:
+          self.steps, self.loud, self.speaks = self.steps[-BEFORE:], 0, False
+        else:
+          self.steps = self.steps[at:]  # he speaks on
         yield (piece * 32768).astype(np.int16).tobytes(), about

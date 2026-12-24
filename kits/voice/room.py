@@ -1,10 +1,11 @@
 """room: the session as its voice sees it. It is a client of the socket like any window: it reads the log, and says what a person said in his name."""
-import asyncio, json, math, os, pwd, secrets, subprocess, time
+import asyncio, json, math, os, pwd, re, secrets, subprocess, time
 
 DONE = "say", "answer", "stop", "forget", "first_programs", "commands"  # what is over once the log holds it
 # After how many seconds an answer is late, and how many times as long he waits before he hears of it again: 30 s, 90 s, 4.5 min, 13 min. On the day
 # from which this comes he asked after 3 and after 4 minutes whether his question had gone out.
 LATE, MORE = 30, 3
+DUE = 45  # the seconds after his last words in which their answer goes before what came of something else
 NEWS = 600  # the seconds that the oldest word of the others waits before he hears the news of it, so ten things that end at once are one talk
 
 
@@ -21,6 +22,7 @@ class Room:
     self.down, self.out, self.proof, self.began = "furb starts", None, None, 0
     self.changed, self.known = asyncio.Event(), asyncio.Event()
     self.passed, self.put_at, self.spoke, self.given = set(), {}, 0, {}  # the questions of others: which the voice has, since which entry, and his last words
+    self.his, self.fresh, self.due = {}, False, 0  # which replies his words began, whether the next one is such, and until when an answer to his last words is due
 
   async def live(self):
     """Read the session for as long as it stands, across each end of its daemon."""
@@ -160,7 +162,11 @@ class Room:
       case {"kept": key}: self.store.sent(key)
       case {"older": _} if self.proof and not self.proof.done(): self.proof.set_result(True)
 
-  def entry(self, agent, row, cause, said, at=0, undone=None, **_):
+  def answering(self):
+    """Whether the answer to his last words is still to come. A model that a limit holds up keeps nothing else from him for long."""
+    return self.due > time.time()
+
+  def entry(self, agent, row, cause, said, at=0, undone=None, line=None, **_):
     self.rows[agent], (kind, *w) = row, said
     if undone:
       self.open.pop((agent, f"{kind}{row}"), None)  # it never was, so nobody waits for it
@@ -186,10 +192,17 @@ class Room:
           self.put_at[about] = row
         else:
           self.asked, self.store["spoken"] = True, about.startswith("voice")
-          self.spoke = row
+          self.spoke, self.fresh, self.due = row, True, at + DUE
       case ("say", [by, to, _, text]) | ("ask", [by, to, _, text, *_]) if cause and to in ("", "@people", self.who)[kind == "ask":] and not str(by).startswith("command"):
         self.asked = False
-        self.says(row, text)
+        reply = int((re.match(r"reply(\d+)", line or "") or [0, 0])[1])
+        if reply > self.spoke:
+          self.due = 0
+        self.says(row, text, 0 < reply < self.spoke and not self.his.get(reply, True))
+      case "reply", _ if cause:
+        self.his[row], self.fresh = self.fresh, False
+      case "done", [name, *_] if name.startswith("reply") and int(name[5:]) > self.spoke:
+        self.due = min(self.due, at + 2)  # what it says stands in the log just behind its end, and it can say nothing
 
   @property
   def works(self):

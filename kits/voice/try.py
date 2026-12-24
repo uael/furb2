@@ -33,7 +33,7 @@ iPhone gives and takes its microphone, and Tailscale itself."""
 # builds = true
 # args = ["view"]
 # ///
-import array, asyncio, contextlib, functools, getpass, json, math, os, pathlib, re, shutil, signal, socket, sqlite3, struct, subprocess, sys, time, uuid, wave
+import array, asyncio, base64, contextlib, functools, getpass, json, math, os, pathlib, re, shutil, signal, socket, sqlite3, struct, subprocess, sys, time, uuid, wave
 
 import aiohttp
 from aiohttp import web
@@ -51,12 +51,18 @@ FRAME = 1600
 KEPT = {"Je n'ai plus": 22050, "Ton Mac": 22100, "C'est bon, la": 22000}  # what the page keeps has a rate each, so its sound tells which one it is
 SCRIPT = '''#!/usr/bin/env python3
 """The reply after n replies of an agent is part n of its file, and what follows the last part says nothing."""
-import json, pathlib, sys
+import json, pathlib, sys, time
 ask = json.loads(pathlib.Path("ask.json").read_text())
 words = pathlib.Path(sys.argv[0]).resolve().with_name("words.json")
 words = json.loads(words.read_text()).get(ask["agent"], [])
 n = sum(name.startswith("reply") for name, _ in ask["history"])
-print(json.dumps({"text": words[n] if n < len(words) else "pass"}), flush=True)
+said, past = words[n] if n < len(words) else "pass", " ".join(text for _, text in ask["history"])
+if isinstance(said, dict):  # what it says once these words are in its past, and has not said yet: a reply beside another one counts the same
+  said = next((then for heard, then in said.items() if heard in past and then[1] not in past), "pass")
+if isinstance(said, list):  # a model that says nothing until the case makes this file
+  while not pathlib.Path(sys.argv[0]).resolve().with_name(said[0]).exists(): time.sleep(0.05)
+  said = said[1]
+print(json.dumps({"text": said}), flush=True)
 print(json.dumps({"done": {"used": 1000 + n}}), flush=True)
 '''
 TAILSCALE = '''#!/bin/bash
@@ -157,7 +163,8 @@ class Services:
         text = (await got.json())["text"]
     else:
       text = self.texts.pop(0) if self.texts else "One more."
-    asked["seconds"] = (len(asked.pop("input_audio")["data"]) * 3 / 4 - 44) / 32000
+    pcm = array.array("h", base64.b64decode(asked.pop("input_audio")["data"])[44:])
+    asked["seconds"], asked["edge"] = len(pcm) / 16000, sum(map(abs, pcm[-800:])) / 800
     self.heard.append({**asked, "text": text})
     return web.json_response({"text": text})
 
@@ -286,6 +293,7 @@ class Phone:
   def __init__(self, yard):
     self.yard, self.client, self.queue, self.count, self.epoch, self.got = yard, uuid.uuid4().hex[:8], [], 0, "", 0
     self.events, self.states, self.seconds, self.socket, self.rate, self.still = [], [], 0, None, 24000, False
+    self.left = None  # gives the seconds that still wait to sound, for a phone that says so
 
   async def call(self):
     self.http = aiohttp.ClientSession()
@@ -346,11 +354,20 @@ class Phone:
 
   async def ack(self):
     if not self.still:
-      await self.socket.send_json({"ack": self.got})
+      await self.socket.send_json({"ack": self.got, **({"left": self.left()} if self.left else {})})
 
-  async def send(self, pcm):
+  async def acks(self):
+    """As the page does while its voice sounds."""
+    while True:
+      await asyncio.sleep(0.5)
+      await self.ack()
+
+  async def tap(self, **event):
+    await self.send(json.dumps(event).encode(), 1)
+
+  async def send(self, data, kind=0):
     self.count += 1
-    packet = struct.pack("<IB", self.count, 0) + sound.pack(array.array("h", pcm))[0]
+    packet = struct.pack("<IB", self.count, kind) + (data if kind else sound.pack(array.array("h", data))[0])
     self.queue.append((self.count, packet))
     if self.socket:
       with contextlib.suppress(ConnectionError):
@@ -400,7 +417,7 @@ async def answers(yard, phone):
 
 
 async def quick(yard, phone):
-  """When his voice and his words both say that he finished, his message goes at once, with no wait for a longer quiet: here that one is a minute, so
+  """When his voice and his words both say that he finished, his message goes soon, with no wait for a longer quiet: here that one is a minute, so
   a slow machine changes nothing."""
   await phone.speak(speech("Please count all the files of the project."))
   await until("his words, before the longer quiet", lambda: phone.told("sent"), 30)
@@ -410,7 +427,7 @@ async def pauses(yard, phone):
   """What he says with a pause in the middle of a phrase is one message, and gets one answer. His voice alone would end it: the voices of `say`
   sound finished at each pause."""
   one, two = speech("Count the files of the project."), speech("Then run all the tests.")
-  await phone.speak(one + bytes(44800) + two)  # 1.4 s
+  await phone.speak(one + bytes(83200) + two)  # 2.6 s
   await until("the voice", lambda: phone.told("rests"))
   assert [one[3] for one in yard.log("message")] == ["Count the files and then run the tests."], yard.log("message")
   assert phone.texts("furb") == ["Both are done."], phone.texts("furb")
@@ -509,6 +526,48 @@ async def over(yard, phone):
 def cases_of(yard): return [text for _, text in yard.services.read]
 
 
+async def nods(yard, phone):
+  """A word such as "oui, d'accord" in the middle of an answer is no cut: the voice goes on, and the agent gets no message."""
+  await phone.speak(speech("Tell me the whole story of the project."), 2)
+  await until("the voice", lambda: phone.seconds > 1)
+  await asyncio.sleep(1.5)
+  await phone.speak(speech("Yes, of course, my friend."), 2)
+  await until("the voice goes on", lambda: phone.told("goes") or len(phone.told("cut")) > 1)
+  await asyncio.sleep(3)
+  assert len(phone.told("cut")) == 1 and len(yard.log("message")) == 1, yard.log("message")
+
+
+async def behind(yard, phone):
+  """What came of a work reaches the voice while he asks something else: he hears the answer to his last words first, and then the other thing."""
+  scripted = yard.home / "kits/scripted"
+  await phone.speak(speech("Please count all the files of the project."))
+  await until("the first answer", lambda: phone.told("rests"))
+  await until("the reply on what came of it", lambda: len(yard.log("reply", True)) == 2)
+  await phone.speak(speech("And how are you today my friend?"))
+  await until("a reply beside it", lambda: len(yard.log("reply", True)) == 3)
+  (scripted / "result").touch()
+  await until("what came of it on the screen", lambda: "There are forty two." in phone.texts("furb"))
+  await asyncio.sleep(2)
+  assert cases_of(yard) == ["I count them."], cases_of(yard)
+  (scripted / "answer").touch()
+  await until("both", lambda: len(phone.told("rests")) == 3)
+  assert cases_of(yard) == ["I count them.", "Very well.", "There are forty two."], cases_of(yard)
+
+
+async def long(yard, phone):
+  """Who speaks for longer than one piece holds is written down in parts, cut where he is quiet and never in a word, with nothing lost between them."""
+  said = speech(" and ".join(f"in month {n} the team added part {n}, and tested it" for n in range(1, 17)))
+  for at in range(0, len(said) + 96000, 2 * FRAME):
+    await phone.send((said + bytes(96000))[at:at + 2 * FRAME])
+    await asyncio.sleep(0.01)
+  await until("his words", lambda: phone.told("sent"))
+  heard = yard.services.heard
+  assert len(said) / 32000 > 31 and len(heard) == 2 and heard[0]["seconds"] < 30.1, [len(said) / 32000, heard]
+  assert abs(sum(one["seconds"] for one in heard) - len(said) / 32000) < 1.5, "a part of what he said is lost or stands twice"
+  assert heard[0]["edge"] < 100, f"it is cut in a word: {heard[0]['edge']}"
+  assert [words[3] for words in yard.log("message")] == ["In the first months and in the last ones."], yard.log("message")
+
+
 async def again(yard, phone):
   """The server ends while the voice speaks, and another one comes: he hears the rest from the phrase that was cut, and the screen shows the answer
   once. He once heard the same thing again from its start."""
@@ -522,6 +581,38 @@ async def again(yard, phone):
   told = cases_of(yard)[1]
   assert STORY.endswith(told) and "month 1 the" not in told and "month 9 the" in told, told
   assert len({event["n"] for event in phone.told("furb")}) == 1, phone.told("furb")
+
+
+async def slow(yard, phone):
+  """The phone has the sound and has not played it, as on a network that brought it late: what counts as heard is what the phone says. The server ends
+  then, and the next one reads from the beginning, which he never heard."""
+  phone.left = lambda: phone.seconds
+  says = asyncio.ensure_future(phone.acks())
+  await phone.speak(speech("Tell me the whole story of the project."), 2)
+  await until("the voice", lambda: phone.seconds > 25)
+  await asyncio.sleep(8)
+  await yard.ends()
+  says.cancel()
+  await phone.drop()
+  await until("another server", yard.stands)
+  await phone.call()
+  await until("the answer again", lambda: len(cases_of(yard)) == 2)
+  assert cases_of(yard)[1] == STORY, cases_of(yard)[1]
+
+
+async def taps(yard, phone):
+  """He taps to end the voice, and to say that he is done: the first stops the sound with no word of his, the second sends his words with no wait."""
+  await phone.speak(speech("Tell me the whole story of the project."), 1)
+  await phone.tap(done=True)
+  await until("the voice", lambda: phone.seconds > 1)
+  await phone.tap(stop=True)
+  await until("the end of the voice", lambda: phone.told("goes"))
+  assert phone.told("cut")[-1]["left"] > 100 and len(yard.log("message")) == 1, phone.told("cut")
+  await until("the end of it", lambda: phone.told("rests"))
+  await phone.speak(speech("Stop now. That is enough for today."), 1)
+  await phone.tap(done=True)
+  await until("the next answer", lambda: "I stop." in phone.texts("furb"))
+  assert yard.log("message")[1][2].startswith('voice, he cut you before: "'), yard.log("message")[1]
 
 
 async def comes(yard, phone):
@@ -669,8 +760,9 @@ async def stranger(yard, phone):
 
 async def off(yard, phone):
   """The kit turned off takes the page and its place in the network along. Turned on again, the same agent speaks."""
-  await until("Tailscale", (yard.base / "bin/serving").exists)
-  serving = int((yard.base / "bin/serving").read_text())
+  serves = yard.base / "bin/serving"
+  await until("Tailscale", lambda: serves.exists() and serves.read_text().strip())  # its file stands for a moment before the number in it
+  serving = int(serves.read_text())
   window = await asyncio.open_unix_connection(yard.session / "socket")  # with nobody there, furb looks for new settings once a minute
   window[1].write(b'{"entries": {}, "last": 0}\n')
   yard.furb("config", "kits.voice.on", "false")
@@ -690,7 +782,9 @@ async def off(yard, phone):
 FILES = ['say("There are forty two files.")']
 GIVE = 'got = await bash(re.search(r"curl [^\\"]+", [text for name, text in history if "about question" in name][-1])[0], "true")\n'
 CASES = {  # each with what is written down, and the programs of the agent that speaks and of the main one
-  answers: (["Count the files."], FILES), quick: (["Count the files."], FILES), pauses: (["Count the files and", "then run the tests."], ['say("Both are done.")']),
+  answers: (["Count the files."], FILES), quick: (["Count the files."], FILES), long: (["In the first months", "and in the last ones."], FILES), nods: (["Tell me the story.", "Oui, d'accord."], [f"say({STORY!r})"]),
+  behind: (["Count the files.", "How are you?"], ['say("I count them.")\nask(str, "count the files", "main")', {"How are you?": ["answer", 'say("Very well.")'], "": ["result", 'say("There are forty two.")']}], ['answer("42")']),
+  pauses: (["Count the files and", "then run the tests."], ['say("Both are done.")']),
   works: (["Count the files.", "How are you?"], ['say("I count them.")\nask(str, "count the files", "main")', 'say("Very well.")', 'say("There are forty two.")'], ['await bash("until [ -e go ]; do sleep 0.2; done")\nanswer("42")']),
   asked: (["Clean the folder.", "Yes."], ['say("I look.")\nask(str, "clean the folder", "main")', 'say("May I delete the old file?")\n' + GIVE + 'say(got, "main")',
     GIVE + 'say(got, "main")', 'say("It is gone.")'], ['answer(str(await ask(bool, "May I delete `old.csv`?", "@people")))']),
@@ -704,19 +798,24 @@ CASES = {  # each with what is written down, and the programs of the agent that 
     ['say("The red door is painted.")\nanswer("42")', 'say("The blue gate is open.")']),
   known: (["Clean the folder."], ['say("I look.")\nask(str, "clean the folder", "main")', 'say("May I delete the old file?")'], ['a = call("ask", "@people", "None", "main begins work by itself: job1", [{"state": "jobs", "goes": True}])\na.by = None\nanswer(str(await ask(bool, "May I delete `old.csv`?", "@people")))']),
   over: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']), again: (["Tell me the story."], [f"say({STORY!r})"]),
+  slow: (["Tell me the story."], [f"say({STORY!r})"]), taps: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']),
   comes: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']), lost: (["Count the files."] * 3, FILES), cut: (["Count the files."], FILES),
   still: (["Count the files."], FILES), away: (["Count the files."], ['await bash("until [ -e go ]; do sleep 0.2; done")\n' + FILES[0]]), typed: ([], FILES), stranger: ([], []), off: (["Count the files."], FILES),
 }
 SOON = ("voice.py", "STILL = 15", "STILL = 1")
 SET = {still: [("voice.py", "BEAT, GONE = 3, 12", "BEAT, GONE = 0.2, 1")],
-  quick: [("voice.py", "SHORT, LONG = 1.8, 2.5", "SHORT, LONG = 60, 60")],  # what a case changes in the kit
+  taps: [("voice.py", "SURE, SHORT, LONG = 1.4, 2.2, 3.5", "SURE, SHORT, LONG = 60, 60, 60")],
+  quick: [("voice.py", "SHORT, LONG = 1.4, 2.2, 3.5", "SHORT, LONG = 1.4, 60, 60")],  # what a case changes in the kit
   news: [("room.py", "NEWS = 600", "NEWS = 3")],
   late: [("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 4, 3"), SOON], known: [("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 3, 3"), SOON]}
 NEVER = ("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 9999, 3")  # on a slow machine no other case hears that something is late
 PLANTS = [
   (answers, "voice.py", 'self.store["told"] = min(self.owed) - 1 if self.owed else self.room.rows.get(self.room.agent, 0)', 'self.store["told"] = 1'),
   (quick, "voice.py", "FINISHED, UNFINISHED = 0.97, 0.5", "FINISHED, UNFINISHED = 2, 0.5"),
-  (pauses, "voice.py", "SHORT, LONG = 1.8, 2.5", "SHORT, LONG = 0.9, 0.9"),
+  (pauses, "voice.py", "SHORT, LONG = 1.4, 2.2, 3.5", "SHORT, LONG = 0.9, 0.9, 0.9"),
+  (long, "ears.py", " + int(level[LONGEST * 2 // 3:].argmin()) + 3", " + int(level[LONGEST * 2 // 3:].argmax()) + 3"),
+  (nods, "voice.py", "NODS.issuperset(said)", "False"),
+  (behind, "voice.py", "if n in self.aside and self.room.answering():", "if False:"),
   (works, "room.py", 'return any(self.open[name][0] != "ask"', 'return True or any(self.open[name][0] != "ask"'),
   (works, "room.py", "waited + own + replies if", "own + replies if"),
   (asked, "room.py", 'if self.spoke <= self.put_at.get(f"question {agent}/{name}", 0):', "if False:"),
@@ -735,6 +834,8 @@ PLANTS = [
   (over, "voice.py", "    while (left := self.until - time.monotonic()) > 0:\n", "    while False:\n"),
   (over, "voice.py", "    return round(len(text) * min(max((whole", "    return len(text) or round(len(text) * min(max((whole"),
   (again, "voice.py", "        self.store[\"left\"] = now\n", "        pass\n"),
+  (slow, "voice.py", "            talk.plays(said[\"left\"])\n", "            pass\n"),
+  (taps, "voice.py", 'if event.get("stop") and', "if False and"),
   (comes, "voice.py", "time.monotonic() < self.calm or self.store.sounds(self.fed)", "False"),
   (lost, "voice.py", 'folder / "kept.db"', '":memory:"'),
   (lost, "agent.py", "    await asyncio.sleep(wait)\n", "    return\n"),
@@ -754,7 +855,7 @@ PLAYED = """window.played = [];
 for (const node of [AudioBufferSourceNode, OscillatorNode]) {
   const start = node.prototype.start;
   node.prototype.start = function (...given) {
-    const kind = { 24000: "voice", 22050: "lost", 22100: "down", 22000: "back", 16000: "late" }[this.buffer?.sampleRate] ?? "soft";
+    const kind = { 24000: "voice", 22050: "lost", 22100: "down", 22000: "back", 16000: "late", 16100: "listen", 16200: "taken", 16300: "gone", 16400: "again", 16500: "end" }[this.buffer?.sampleRate] ?? "soft";
     played.push([kind, this.buffer?.duration ?? 0]);
     return start.apply(this, given);
   };
@@ -843,6 +944,7 @@ async def seen(yard, browser, talk, folder, webkit):
   says = lambda text: page.wait_for_function("text => [...document.querySelectorAll('#feed .furb')].some(one => one.innerText.includes(text))", arg=text, timeout=60000)
   shot = lambda name: page.screenshot(path=folder / f"{name}.png")
   await page.goto(f"http://127.0.0.1:{network.port}/")
+  await shot("start")
   await page.click("#main")
   if webkit:
     await says("forty two")
@@ -858,6 +960,7 @@ async def seen(yard, browser, talk, folder, webkit):
     await state("Listening")
   else:
     await state("Hearing you")
+    await shot("hearing")
     assert await page.evaluate("document.querySelector('#out').muted"), "while he speaks an iPhone repeats the last moment of the sound, as a key without end"
     await says("I count them.")
     await sounds("soft")
@@ -883,6 +986,13 @@ async def seen(yard, browser, talk, folder, webkit):
     await shot("down")
     network.turn(True)
     await state("Listening")
+    await page.emulate_media(color_scheme="dark")
+    await asyncio.sleep(1)
+    await shot("dark")
+    await page.click("#set")
+    await asyncio.sleep(1)
+    await shot("sheet")
+    await page.click("#sheet .wide")
     said = [one[3].lower() for one in yard.log("message")]
     assert len(said) == 2 and "count all the files of the project" in said[0] and "run all the tests again" in said[1], said
   played, whole = await page.evaluate("played"), len(yard.services.read)

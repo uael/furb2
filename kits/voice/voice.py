@@ -33,15 +33,16 @@ VOICES = {
   "Marie": (MARIE, "fr_marie_neutral"), "Marie, happy": (MARIE, "fr_marie_happy"), "Marie, curious": (MARIE, "fr_marie_curious"),
   "Hélène": (INWORLD, "Hélène"), "Camille": (INWORLD, "Camille"), "Chloé": (INWORLD, "Chloe"), "Céleste": (INWORLD, "Celeste"),
 }
-# His turn ends after this quiet, in seconds, and after the longer one when he stopped in the middle of a phrase. Of 51 pauses under 5 s that he
-# made, 42 were shorter than the first one.
-SHORT, LONG = 1.8, 2.5
-# How likely turn.py must find it by his voice that he finished for his words to go at once, and below what he has the longer quiet. Of 283 pauses
-# in French of its test set, FINISHED cut 5, and it found 83 of 100 finished sentences. heard.jsonl holds what it found for each piece, as turn, and
-# the quiet before the piece, as after: a high turn before an after under 2.5 is a pause that it took for an end.
+# His turn ends after this quiet, in seconds: when his voice says that he finished, when nothing says so, and when he stopped in the middle of a phrase.
+# Of 35 pieces that turn.py was sure of, he went on after 17: after 14 of them within 1.4 s, so none goes at once. Of 33 that it found likely he went on
+# after 22, and after 20 of them within 2.2 s. heard.jsonl holds what it found for each piece, as turn, and the quiet from the end of the
+# piece before, which is QUIET after his last word, as after.
+SURE, SHORT, LONG = 1.4, 2.2, 3.5
 FINISHED, UNFINISHED = 0.97, 0.5
 OPEN = set("euh hum et mais que qui de du des le la les un une donc alors pour si ou parce a en dans avec je tu il elle on ce cette mon ma mes "
   "um uh and but the an to of so because or if with my".split())
+# What he says beside a voice that goes on, as one nods. It ends no answer, but in its first and its last second, or once it asked something, where it is one.
+NODS = set("oui ouais ok okay d accord voila mm mmh mhm ah bon tres bien super parfait exact exactement yes yeah yep right sure good".split())
 NOISES = "euh", "hum", "hmm", "mm", "mmm", "ah", "eh", "oh", "uh", "um", "heu", "hm"
 FIRST_PULSE, PULSE = 2, 4  # the seconds from his words to the first soft sound of work, then from one to the next
 BEAT, GONE = 3, 12  # each side says that it is there once in so many seconds, and a phone that said nothing for so long is gone
@@ -228,6 +229,7 @@ class Piece:
   upto: int  # the last sound of the store that holds a part of it
   about: dict  # its length and its levels
   echo: set  # the words that sounded as he began
+  amid: bool  # whether he began in the middle of an answer that asked nothing
   text: str | None = None
 
 
@@ -235,7 +237,7 @@ class Song:
   """The sound of one text on its way to the phone, in packets of 200 ms."""
 
   def __init__(self, phone):
-    self.phone, self.held, self.index, self.begun = phone, b"", 0, False
+    self.phone, self.held, self.index, self.begun, self.rate = phone, b"", 0, False, 24000
 
   def add(self, part, rate, last=False):
     """Send what makes whole packets, and give its seconds."""
@@ -244,7 +246,8 @@ class Song:
     seconds, half = 0, 2 if rate > 24000 else 1
     size = rate // 5 // 2 * 4
     if not self.begun:
-      self.phone.tell(is_="item", rate=rate // half)
+      self.rate = rate // half
+      self.phone.tell(is_="item", rate=self.rate)
       self.begun = True
     while len(self.held) >= size or last and len(self.held) > 7 * half:
       pcm, self.held = array("h", self.held[:min(size, len(self.held)) & ~7]), self.held[size:]
@@ -394,12 +397,13 @@ class Talk:
     self.speech = Speech(self.room, folder, self.store, self.phone.tell)
     self.talk = deque(self.store["talk"] or [], 40)  # the last things that were said, as [who, text]
     self.wake, self.ready, self.pieces, self.waits = asyncio.Event(), asyncio.Event(), [], asyncio.Queue()
-    self.ears, self.fed, self.fed_at, self.behind, self.ended, self.began = Ears(), 0, 0, False, 0, set()
+    self.ears, self.fed, self.fed_at, self.behind, self.ended, self.began, self.amid = Ears(), 0, 0, False, 0, set(), False
     self.queue, self.mouth, self.owed, self.missed = deque(), None, {}, []  # owed is what he did not hear yet, by its entry
     self.stopped, self.calm = "", 0  # the rest of what he spoke over, and until when a phone that is just there again may still bring his words
     self.aloud, self.until, self.due = set(), 0, 0  # the words that sound now and until when, and when the next sound of work may come
+    self.first, self.aside = 0, set()  # when what sounds now began, and what came of something else than his last words
     self.sounds, self.sung, self.broke = None, 0, 0  # the entry that sounds now, its seconds that left, and when he last began to speak
-    self.after = 0  # the quiet before what he says now
+    self.after, self.hurry = 0, False  # the quiet before what he says now, and whether he told by a tap that he is done
 
   @property
   def voice(self):
@@ -438,7 +442,7 @@ class Talk:
       if self.ears.speaks and quiet > 60:
         self.listen(bytes(32000))  # the phone died in the middle of a word. A shorter gap is the network, and the rest comes
       if self.pieces and not self.hears_him and (not self.behind or quiet > 3):
-        left = self.ended + self.patience() - time.monotonic()
+        left = 0 if self.hurry else self.ended + self.patience() - time.monotonic()
         if left <= 0:
           self.send()
           continue
@@ -453,11 +457,12 @@ class Talk:
         self.broke = time.monotonic()
         self.after = self.broke - self.ended if self.ended else 0
         self.began = self.aloud if not self.behind and time.monotonic() < self.until + 2 else set()
+        self.amid = bool(self.began) and self.first + 1 < self.broke < self.until - 1 and "?" not in self.owed.get(self.sounds, "?")
         if not self.behind:
           self.phone.tell(is_="hears")  # the voice only pauses: a noise lets it go on from there, and words of his end it
       else:
         self.ended = time.monotonic()
-        self.pieces.append(Piece(found[0], self.fed, {**found[1], "after": round(self.after, 1)}, self.began))
+        self.pieces.append(Piece(found[0], self.fed, {**found[1], "after": round(self.after, 1)}, self.began, self.amid))
         self.waits.put_nowait(self.pieces[-1])
         self.phone.tell(is_="writes")
 
@@ -467,32 +472,34 @@ class Talk:
     text, turn = self.pieces[-1].text, self.pieces[-1].about["turn"]
     if re.search(r"(\.\.\.|…|,)$", text) or (plain(text) or [""])[-1] in OPEN or turn is not None and turn < UNFINISHED:
       return LONG - QUIET
-    return SHORT - QUIET if turn is None or turn <= FINISHED else 0
+    return (SHORT if turn is None or turn <= FINISHED else SURE) - QUIET
 
   async def write(self):
     """Write down each piece in its turn."""
     while True:
       piece, began = await self.waits.get(), time.monotonic()
-      text = await self.speech.words(piece, [*self.talk])
+      text = await self.speech.words(piece, [*self.talk, *[["person", one.text] for one in self.pieces if one.text]])
       with open(self.kept / "heard.jsonl", "a") as file:  # read it first when he was heard wrong
         file.write(json.dumps({"at": time.time(), "said": text, **piece.about, "took": round(time.monotonic() - began, 2), "aloud": bool(piece.echo)}, ensure_ascii=False) + "\n")
-      if self.noise(text, piece.echo):
+      if self.noise(text, piece):
         self.pieces.remove(piece)
         if not self.hears_him:
           self.phone.tell(is_="goes")
           self.until += (time.monotonic() - self.broke) * (self.until > self.broke)
       else:
         piece.text = text
-        self.hush()
-        self.phone.tell(is_="cut")
+        self.hush()  # it tells the page
+        self.phone.tell(is_="words", text=text)
         if self.hears_him:
           self.phone.tell(is_="hears")
       self.ready.set()
       self.wake.set()
 
-  def noise(self, text, sounds):
-    """A sound with no word, or the voice itself, which the microphone of the phone can hear."""
-    said = [one for one in plain(text) if one not in NOISES]
+  def noise(self, text, piece):
+    """A sound with no word, a nod in the middle of an answer, or the voice itself, which the microphone of the phone can hear."""
+    said, sounds = [one for one in plain(text) if one not in NOISES], piece.echo
+    if piece.amid and len(self.pieces) == 1 and NODS.issuperset(said):
+      return True
     # One or two words of an answer can be his answer to it, as "oui".
     echo = len(said) > 2 and sum(one in sounds for one in said) / len(said) > 0.7
     # The page says its own sentences with no word to this server.
@@ -500,6 +507,7 @@ class Talk:
 
   def send(self):
     """Give the agent what he said, as one message, with what he did not hear since he spoke on."""
+    self.hurry = False
     text, upto, self.pieces = " ".join(one.text for one in self.pieces), self.pieces[-1].upto, []
     stopped, self.stopped, missed, self.missed = self.stopped, "", " ".join(one[:300] for one in self.missed), []
     news = self.room.news()
@@ -521,14 +529,16 @@ class Talk:
 
   # What he hears.
 
-  def says(self, n, text):
+  def says(self, n, text, aside=False):
     """The agent said something. What answers words that he typed is read on the screen, unless he is in a call now. Of what an earlier server
-    began to read he hears the rest alone."""
+    began to read he hears the rest alone. aside says that it came of something else than his last words, so their answer goes first."""
     begun, left = self.store["left"] or (0, 0)
     more = rest(text, left) if begun == n else text
     if more.strip() and n not in self.owed and (self.store["spoken"] or self.phone.here):
       self.owed[n] = more
       self.queue.append(n)
+      if aside:
+        self.aside.add(n)
       if begun != n:
         self.said("furb", text)
       self.phone.tell(is_="furb", n=n, text=text)
@@ -548,6 +558,25 @@ class Talk:
       if self.mouth and self.sung and self.phone.here and (now := [self.sounds, self.left(time.monotonic())]) != self.store["left"]:
         self.store["left"] = now
 
+  def plays(self, left):
+    """The phone says how many seconds of what it has still wait to sound. Those on their way come behind them. While he speaks the voice stands."""
+    if self.mouth and self.sung:
+      coming = sum((len(payload) - 4) * 2 / self.rate for _, kind, payload, _ in self.phone.out if kind == SOUND)
+      self.until = (self.broke if self.hears_him else time.monotonic()) + left + coming
+
+  def taps(self, event):
+    """What he did on the page: another voice, an end of the answer that sounds, or a word that he is done."""
+    if event.get("voice"):
+      self.store["voice"] = event["voice"]
+    if event.get("stop") and (self.mouth or self.queue):
+      self.broke = time.monotonic()
+      self.hush()
+      if not self.hears_him:
+        self.phone.tell(is_="goes")
+    if event.get("done"):
+      self.hurry = bool(self.pieces or self.ears.speaks)
+      self.wake.set()
+
   def heard(self, told):
     """He heard these entries. Each start reads the log from the first one that he did not."""
     for n in told:
@@ -556,6 +585,7 @@ class Talk:
 
   def hush(self):
     """He speaks over the voice: it stops at once, and the agent learns what he cut, and what waited behind it. The page shows it all."""
+    n, left = self.sounds, 0
     if self.mouth:
       self.mouth.cancel()
       text, left = self.owed.get(self.sounds, ""), self.left(self.broke)
@@ -565,6 +595,7 @@ class Talk:
     else:
       self.owed.pop(self.sounds, None)  # it was read to its end, and the phone has only not said so yet
     self.phone.hush()
+    self.phone.tell(is_="cut", n=n, left=left)
     self.until = 0
     self.missed += self.owed.values()
     self.queue.clear()
@@ -580,7 +611,13 @@ class Talk:
         await asyncio.sleep(0.2)
         self.ready.set()
         continue
-      self.sounds, self.sung = n, _ = self.queue.popleft(), 0
+      n = min(self.queue, key=lambda n: n in self.aside)
+      if n in self.aside and self.room.answering():
+        await asyncio.sleep(0.2)
+        self.ready.set()
+        continue
+      self.queue.remove(n)
+      self.sounds, self.sung = n, 0
       text = spoken(self.owed[n])
       self.aloud = set(plain(text))
       self.mouth = asyncio.ensure_future(self.utter(text))
@@ -592,11 +629,19 @@ class Talk:
 
   async def utter(self, text):
     """Read a text aloud, up to when he heard its end: the phone has the sound long before that."""
-    await self.speech.read(text, self.voice, Song(self.phone), self.sings)
+    song = Song(self.phone)
+
+    def sings(seconds):
+      self.rate = song.rate
+      self.sings(seconds)
+
+    await self.speech.read(text, self.voice, song, sings)
     while (left := self.until - time.monotonic()) > 0:
       await asyncio.sleep(left)
 
   def sings(self, seconds):
+    if not self.sung:
+      self.first = time.monotonic()
     self.until = max(self.until, time.monotonic()) + seconds
     self.sung += seconds
 
@@ -752,13 +797,17 @@ class Site:
         if phone.socket is socket:
           phone.seen = time.monotonic()
         if message.type == aiohttp.WSMsgType.TEXT:
-          phone.has(json.loads(message.data)["ack"])
+          said = json.loads(message.data)
+          phone.has(said["ack"])
+          if "left" in said and phone.socket is socket:
+            talk.plays(said["left"])
         elif message.type == aiohttp.WSMsgType.BINARY:
           number, kind = struct.unpack_from("<IB", message.data)
           if number > got:
             got = number
             if kind == EVENT:
-              talk.store["got " + client], talk.store["voice"] = number, json.loads(message.data[5:])["voice"]
+              talk.store["got " + client] = number
+              talk.taps(json.loads(message.data[5:]))
             else:
               talk.store.add(client, number, kind, message.data[5:])
               talk.wake.set()
