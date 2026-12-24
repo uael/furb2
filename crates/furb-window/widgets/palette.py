@@ -41,7 +41,7 @@ def fits(word, one):
   if len(word) > 1 and (m := re.search(r"\b" + "(?:.*?)".join(f"({re.escape(c)})" for c in word), low)): return 4 + (m.end() - m.start()) / 100, [m.start(k) for k in range(1, len(word) + 1)]
 
 class Palette(Dialog):
-  """The list while it is open. of is the command whose words he chooses now, and stem what he chose of them already. only is the one group that it shows, if any."""
+  """The list while open. of is the command whose words he chooses, stem what he chose of them. only is the one group that it shows."""
   of = stem = had = only = ""
   first = 0
   def sets(self, value): self.value, self.caret, self.pick, self.first = value, len(value), 0, 0

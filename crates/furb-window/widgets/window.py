@@ -36,7 +36,7 @@ def homed(said):
   """A text with ~ for the home of the machine of the session. Each text and (text, style) that a widget draws passes here. A list [text, style] is drawn as it was written: code, and what a command printed."""
   return at_home(me.home).sub("~", said) if me.home and me.home in said else said
 def pieces(x):
-  """A text, a (text, style) pair, a (text, style, on) of a widget of a line that takes a press, or a list of them, as the pieces of one paragraph."""
+  """A text, a (text, style), a (text, style, on) that takes a press, or a list of them, as the pieces of one paragraph."""
   if x is None: return []
   if isinstance(x, str): return [[homed(x), ""]]
   if isinstance(x, tuple): return [[homed(x[0]), *x[1:]]]
@@ -839,7 +839,7 @@ def made_by(a, line, row):
   if name: programs.setdefault((a.agent, name), []).append(a)
 
 def ending(wrote, most=400):
-  """The last rows of what a command wrote, which is all that is ever shown: a widget reads them at each frame, and the whole can be millions of letters."""
+  """The last rows of what a command wrote, all that is ever shown: a widget reads them at each frame, and the whole can be millions of letters."""
   if len(wrote) < 20000: return wrote
   end = wrote[-200 * most:].split("\n")[-most:]
   return f"… {wrote.count(chr(10)) - len(end) + 1} earlier rows, kept in the log\n" + "\n".join(end)
@@ -868,7 +868,7 @@ def gathered(who, may, all_):
     if told: put("note", me.now, text=told, style="faint")
 
 def asks(agent, id):
-  """Who asked an agent this, when it was a person. What agents ask each other shows at the one that asks, and in the view of the one that is asked."""
+  """Who asked an agent this, when it was a person. What agents ask each other shows at the one that asks, and in the view of the other."""
   who = (asked.get((agent, id)) or {}).get("who") or ""
   return who if who[:1] == "@" else ""
 
@@ -980,7 +980,7 @@ def past(entries, name, before):
   emit("grown", 0, 0)
 
 def stands_whole():
-  """The page shows by itself once its past is here and who lives is known, since the side and the input tell that. Before, they stood empty for a frame."""
+  """The page shows by itself once its past is here and who lives is known, since the side and the input tell that."""
   if me.paged and me.known and not me.whole: me.whole = True; emit("shows", view.agent)
 
 def behind():

@@ -264,7 +264,9 @@ def ended(x, right):
   return column(text("", right=right), x)
 def worded(said):
   """An answer with several parts as words, and a text that furb cut with no word for a model on it."""
-  said = re.sub(r"\s*\[more characters hidden[^\]]*\]\s*", " … ", re.sub(r"^\[A PART: [^\]]*\]\n", "", said))
+  first, *rest = re.split(r"\s*\[more characters hidden[^\]]*\]\s*", re.sub(r"^\[A PART: [^\]]*\]\n", "", said))
+  odd = lambda s: "`" * (s.replace("```", "").count("`") % 2)  # code that the cut parted ends and begins there, so the rest keeps its color
+  said = " … ".join([first + odd(first), *(odd(s) + s for s in rest)]) if rest else first
   try: parts = json.loads(said) if said[:1] in ("{", "[") else None
   except ValueError: return said
   if isinstance(parts, list): return ", ".join(map(str, parts))
@@ -587,6 +589,7 @@ def came_of(b):
   if b.kind == "ask" and b.end is None:
     to = str(b.words[0]).lstrip("@")
     if to not in agents: return few("waiting for you" if to in ("people", me.who) else "waiting for an answer", "warn")
+    if still := told_state(to): return few(still[0][0], "warn")  # what it began runs on, and nobody reads what comes of it
     return few("".join(s for s, _ in pieces(doing(to)[0])).removeprefix("running ")) if any(a.agent == to for a in going()) else few("starting") if stands(to)[3] == [("starting", "dim")] else []
   if b.kind == "bash":
     count, last, *_ = wrote(b)
@@ -1308,7 +1311,7 @@ def word():
   return None if sign + m[2] == now.shut or draft.python and not turned() else (sign, m[2], m.start(2))
 
 def found():
-  """What completes that word: names that start with it, or whose last part does, before those that hold it. A function with sorts=True chose and sorted them itself."""
+  """What completes that word: names or last parts that start with it, before those that hold it. One with sorts=True sorted them itself."""
   at = word()
   f = at and (sorts("complete").get(at[0]) or (argued(draft.text[:draft.caret]) or [None])[0])
   got = f and call("complete", f, at[1]) or []
@@ -1623,11 +1626,12 @@ def standing():
   if rank == 2:
     again(1 - me.now % 1)
     said = "".join(p[0] for p in pieces(says))
+    if all(map(told_state, said.removeprefix("waiting for ").split(", "))): said = said.replace("waiting for ", "waiting for paused ")
     if said.count(", ") > 1:  # a row of names is longer than the foot, and the list of agents has them
       those = said.removeprefix("waiting for ").split(", ")
       busy = sum(name in agents and stands(name)[0] == 1 for name in those)
       said = f"waiting, {busy} of {len(those)} agents work" if busy < len(those) else f"waiting, {busy} agents work"
-    return [("  ", ""), (short(said, 40).capitalize(), "dim"), (f" {seconds(int(me.now - at))}" if at and me.width >= 80 else "", "faint")]  # in a narrow window the signs of the input need the place more
+    return [("  ", ""), (short(said, 40).capitalize(), "warn" if " paused " in said else "dim"), (f" {seconds(int(me.now - at))}" if at and me.width >= 80 else "", "faint")]  # in a narrow window the signs of the input need the place more
   if rank == 3 and any(q.agent == view.agent for q in questions()): return [("  ", ""), ("Waiting for your answer", "warn")]
   if rank != 3 or says != [("idle", "faint")] or not (got := ended_now()): return []
   if any("say" in p["line"] and p["line"].get("to") == view.agent for p in state("sent").values()) or items and getattr(items[-1], "mine", False) and me.now - items[-1].at < 5: return []  # his new words are on their way, so nothing is done

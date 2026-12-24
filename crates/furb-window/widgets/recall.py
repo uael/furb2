@@ -1,4 +1,4 @@
-"""recall: what he wrote comes back. The rest of a line that he begins stands in grey behind the caret, the arrows go through what he sent, and a draft is saved aside."""
+"""recall: what he wrote comes back. The rest of a line stands in grey, the arrows go through what he sent, and a draft is saved aside."""
 
 by = state("put by", text="", python=False)  # the draft that he put aside, and whether it is Python
 now.sought, now.missed = [], 0.0  # what the arrows go through, and until when the row says that nothing fits

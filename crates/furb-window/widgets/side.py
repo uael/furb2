@@ -232,4 +232,5 @@ def _(name):
 @tip("agent")
 def _(name):
   one = agents.get(name, {})
-  return [(f"{name}  ", "bold"), (one.get("model") or "no model", ""), (f"  {one['used']:,} tokens in its context" if one.get("used") else "", "dim"), ("   said something that you have not read" * (name in not_looked()), ""), ("   click to open it" if name != view.agent else "", "faint")]
+  still = [p for p in told_state(name) if len(p) < 3]  # how it stands is cut in its row, and why too
+  return [(f"{name}  ", "bold"), *still, ("   " * bool(still), ""), (one.get("model") or "no model", ""), (f"  {one['used']:,} tokens in its context" if one.get("used") else "", "dim"), ("   said something that you have not read" * (name in not_looked()), ""), ("   click to open it" if name != view.agent else "", "faint")]

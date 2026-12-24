@@ -20,7 +20,7 @@ What each check needs that opens a window, also one outside of this folder. All 
 - The input says `Message main` only once somebody has spoken: `to main +script` holds before and after. A second window opens on the agent that the last one showed.
 - To see something that must not come, wait first for what stands beside it, and never for the good state that follows.
 - A press goes to where the word stood a moment before. In a list that moves press, look for what opens within two seconds, and press again up to three times, as `idles.py`. `find(r"(?m)^ +word")` gives the blanks before the word, which belong to another row.
-- The pointer stays where the last press was and lights what stands there: `w.point(9, 9)` before a check reads a color.
+- The pointer stays where the last press was, lights what stands there, and its tip takes the place of the keys in the foot, also once a card above got a row more: `w.point(9, 9)` before a check reads a color.
 - A question has the keys once it stood for a second: wait for `enter answer`. A command that `/kit NAME` brings is unknown for a moment: wait for its usage. What a scene writes into `.furb/furb.toml` counts once `use them` was pressed: `w.rest(1)` before that.
 - Two presses that must come within seconds take no image between them. How many agents work counts what a kit does for itself too.
 - What a provider says while it waits: a `script.py` of the room, as `outage.py`. A message that waits in the queue: `unqueues.py`. A session that is busy: `pkill -STOP -f "serve {w.room}"`, with `-CONT` in a `finally`. The logins of this machine show in some lists, so take both words.
