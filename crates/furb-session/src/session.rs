@@ -1556,8 +1556,8 @@ impl Session {
   fn unanswered(&self, call: &str) -> Result<Option<String>> {
     let folder = self.job(call);
     let program = job::program(&folder).map_err(Fault::at(&folder))?.unwrap_or_default();
-    // The folder of a kit has its name and stands in one named `kits`, wherever the kit came from.
-    let kit = program.first().and_then(|one| Path::new(one).ancestors().find(|at| at.parent().is_some_and(|up| up.ends_with("kits")))?.file_name()?.to_str());
+    // What runs the file can stand before it. The folder of a kit has its name and stands in one named `kits`, wherever the kit came from.
+    let kit = program.last().and_then(|one| Path::new(one).ancestors().find(|at| at.parent().is_some_and(|up| up.ends_with("kits")))?.file_name()?.to_str());
     Ok(kit.filter(|kit| !self.home.config.runs(kit)).map(|kit| format!("the kit {kit} was turned off before this reply ended")))
   }
 
