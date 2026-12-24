@@ -32,11 +32,11 @@ def waits(texts, Walk):
   says("hello"); first = open_("reply")
   if not first or open_("bash"): return f"a message with no image waits: {w.open}"
   w.give(first[0], ["say('yes')", 100])
-  for out, told in ("", 0), ("his window closed\n", 1):
+  for out, told in ([0, ""], 0), ([0, "his window closed\n"], 1), ([1, "his window closed twice\n"], 2):
     says(f"see {image} here")
     if open_("reply") or len(open_("bash")) != 1: return f"the reply does not wait for the image: {w.open}"
     if "ab" * 32 not in w.open[open_("bash")[0]][2][0]: return "it waits for another image"
-    w.give(open_("bash")[0], [0, out])
+    w.give(open_("bash")[0], out)
     if len(open_("reply")) != 1: return f"no reply is asked once the wait is over: {w.open}"
     if sum("his window closed" in t[1] for t in w.furb.history + w.furb.inbox) != told: return f"it is told wrong what came of the image: {w.furb.history[-3:]}"
     w.give(open_("reply")[0], ["say('yes')", 100])
