@@ -6,6 +6,7 @@ about = "what it is for" and default = true. An open window shows it within a se
 the widgets of furb: top, side, room, talk, work, call, requests, runs, questions, notices, list, input, foot, theme and more.
   @widget("clock")       show("clock") now gives what this function gives. The same name again replaces the widget.
   @wrap("top")         takes what the widget gives, and gives something around it or in its place. hide("top") shows nothing there.
+  @wrap("says")        takes what he sends as it leaves, such as {"say": words, "to": agent}, and gives it back with more, as an image for its chip.
   @widget("call bash")    the look of one kind of call. "call <kind>" goes before "call".
   @command             a function that a person calls as /name words. Its first line is its help.
   @key("ctrl+g")       runs at a key. It gives False to pass the key on.
@@ -803,6 +804,7 @@ def line(said):
 
 def send(**said):
   """Say an event in the name of this person. It stands in the state until the log holds it, so neither a lost link nor a kill loses it."""
+  said = show("says", said) or said
   me.count += 1
   key = f"{me.id}.{me.count}"
   state("sent")[key] = {"at": me.now, "got": False, "text": "", "line": {"key": key, **said}}
@@ -819,7 +821,7 @@ def promise(**to):
   me.promised = key, me.now + 10
   def later(words):
     if not me.promised or me.promised[0] != key or me.now > me.promised[1] or sys._getframe(1).f_globals["__name__"] != kit: return False
-    me.promised = None
+    me.promised, words = None, (show("says", {"say": words}) or {}).get("say", words)
     state("sent")[key] = {"at": me.now, "got": False, "text": words, "line": {"key": key, **to, "say": words}}
     save()
     do("send", state("sent")[key]["line"])

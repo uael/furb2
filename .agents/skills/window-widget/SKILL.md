@@ -15,6 +15,7 @@ Read `window` first for what it should look like, and see each change by `window
 | a fact in a row that exists | `@wrap("top")`, and put a piece into the node that you get |
 | a row beside a part | `@wrap("requests")`, which gives `column(below, text(...))` |
 | a word beside who reads him, the model and the effort, as for a mode | `@wrap("steers")`, with `(below, agent, person)`: `[*below, ("   ", ""), ("plan", "accent", "plan")]`, and `person` is empty when an agent reads him |
+| more in what he sends, as it leaves | `@wrap("says")`, with `(below, said)`: give `{**(below or said), "say": words}` |
 | the look of one kind of call | `@widget("call <kind>")`, with `(a, named=False, whole=False)` |
 | words for a question that your kit asks its own agent | `@wrap("inner")`, with `(below, a, whole=False)`: the pieces of its one row, and what a press opens |
 | no trace of what your kit does for itself | `@wrap("hides")`, which says yes for those calls |
@@ -86,6 +87,7 @@ return column(paged(column(head, "", *[one(a) for a in rows[first:first + high]]
 | what he chose, folded, wrote | `own = state("ran", on="", open=False)` | through a new version of the file, a restart and a kill |
 | what is computed again | `cache = types.SimpleNamespace(key=None, rows=[])`, and an attribute that you put on a `Call` or an `Item`, which lives as long as the window | until the file changes |
 
+What the agent of your kit holds, such as a mode or a bound, reaches each window as one open call of `agent.py`: `a = call("ask", "@people", "None", words, [{"state": NAME, "goes": True}])` with your values beside these two, then `a.by = None`, or its ask waits for it and the agent is asked no more. `posture(a.words)` gives that dict here. `goes` says that the agent works on. When it changes, end the old call and make a new one, as `_tell` in `kits/ceiling/agent.py`.
 `state()` holds what JSON can, and is kept once an attribute gets another value: `own.shut = [*own.shut, path]` is kept, and `own.shut.append(path)` is not. A field that a new version adds comes with its first value.
 A dict that `@on("line")` fills is empty after each save of the file, since no line comes twice. So take what was said from `calls`, `asked` and `orders`: an effect of row 12 is the call `answer12` or `forget12`, with its words.
 

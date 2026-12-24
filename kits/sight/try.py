@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""try.py: does see.py put an image where a model finds it, small enough? The images are made here, and each case has a planted fault."""
+"""try.py: does see.py put an image where a model finds it, small enough, and does one that a person pastes come there too? The images are made here, and each case has a planted fault."""
 # /// script
 # [tool.furb.sight]
 # when = "after"
 # reads = ["kits/sight"]
 # ///
-import hashlib, os, re, struct, subprocess, sys, tempfile, zlib
+import base64, hashlib, json, os, re, struct, subprocess, sys, tempfile, zlib
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -25,12 +25,12 @@ WEBP = b'RIFF\0\0\0\0WEBPVP8X\x0a\0\0\0\0\0\0\0\x0f\0\0\x07\0\0'
 # case: the image, the other words, whether ImageMagick and sips are there, what must be printed or told, and the fault to plant
 CASES = {
   'small': (png(40, 20), [], True, r'^40x20\n\[image SAME\.png\]\n$', ('return data', "return data + b'x'")),
-  'large': (png(3000, 1000), [], True, r'^1568x52[23], from 3000x1000\n\[image \w{64}\.png\]\n$', ('max(found[1:]) <= EDGE', 'True')),
-  'large by sips': (png(3000, 1000), [], 'sips', r'^1568x52[23], from 3000x1000\n', ("['sips', '-Z'", "['sips', '-g'")),
+  'large': (png(3000, 1000), [], True, r'^1568x52[23], from 3000x1000: crop=\S+ shows a part as it is\n\[image \w{64}\.png\]\n$', ('max(found[1:]) <= EDGE', 'True')),
+  'large by sips': (png(3000, 1000), [], 'sips', r'^1568x52[23], from 3000x1000: crop=', ("['sips', '-Z'", "['sips', '-g'")),
   'large and no program': (png(3000, 1000), [], False, r'it is 3000x1000 .* install ImageMagick$', ('found[1:] + (len(data),)', '0, 0, 0')),
   'heavy': (png(700, 500, True), [], True, r'^700x500\n\[image \w{64}\.jpeg\]\n$', ("('jpg', 85, 1), ('jpg', 50, 1), ('jpg', 50, .6)", '')),
   'heavy by sips': (png(700, 500, True), [], 'sips', r'^700x500\n\[image \w{64}\.jpeg\]\n$', ('= 500000', '= 5000000')),
-  'too heavy as a jpeg too': (png(1568, 1568, True), [], True, r'^\d+x\d+, from 1568x1568\n\[image \w{64}\.jpeg\]\n$', ("('jpg', 50, .6)", '')),
+  'too heavy as a jpeg too': (png(1568, 1568, True), [], True, r'^\d+x\d+, from 1568x1568: [^\n]*\n\[image \w{64}\.jpeg\]\n$', ("('jpg', 50, .6)", '')),
   'a heavy jpeg': (JPEG + bytes(600000), [], True, 'no program here makes it smaller', ('= 500000', '= 5000000')),
   'a part': (png(3000, 1000), ['400x300+1400+0'], True, r'^400x300, from 3000x1000\n', ("['-crop',", "['-chop',")),
   'a part by sips': (png(3000, 1000), ['400x300+1400+0'], 'sips', r'^400x300, from 3000x1000\n', ("['-c',", "['-Z',")),
@@ -84,6 +84,57 @@ def edge(data, folder):
   return next((n for n in range(400) if bmp[start + n * size] > bmp[start + n * size + 2]), None)
 
 
+# What the window does with an image of a person: paste.py takes it where he sits, and look.py keeps it where the session runs.
+CLIP = {'darwin': ('osascript', """case "$*" in *'clipboard info') echo '«class PNGf», 9, string, 2';; *) for last; do :; done; cp "$CLIP" "$last";; esac"""), 'linux': ('wl-paste', """case "$*" in -l) echo image/png;; *) cat "$CLIP";; esac""")}
+# case: the image, whether it stands on the clipboard, what is changed on the way, what look.py or paste.py must say, and the fault to plant in one of the two
+SENT = {
+  'a file': (png(40, 20), False, {}, ('path', r'/furb/images/SAME\.png$'), ('look.py', 'kept = see.keep(name, image)', 'kept = name')),
+  'its own path': (png(40, 20), False, {}, ('from', r"/an image's\.x$"), ('look.py', '== whole', '!= whole')),
+  'a file that is not on the machine of the session': (png(40, 20), False, {'from': '/nowhere/shot.png'}, ('from', r'^shot\.png$'), ('look.py', 'else os.path.basename(path)', 'else path')),
+  'a jpeg has a png beside it': (png(700, 500, True), False, {}, ('path', r'\.jpeg\.png$'), ('paste.py', "if kind == 'png' else shown(path, image)", '')),
+  'the clipboard': (png(40, 20), True, {}, ('path', r'SAME\.png$'), ('paste.py', "given = bool(path)", 'given = True')),
+  'other bytes than the name says': (png(40, 20), False, {'data': base64.b64encode(png(41, 20)).decode()}, ('why', 'no image of the name'), ('look.py', "hashlib.sha256(image).hexdigest() != name.split('.')[0]", 'False')),
+  'a name that is no digest': (png(40, 20), False, {'name': 'x.png'}, ('why', 'no image of the name'), ('look.py', "not re.match(r'[0-9a-f]{64}\\.(png|jpeg|gif|webp)$', name) or hashlib.sha256(image).hexdigest() != name.split('.')[0] or", '')),
+  'only words': (b'only words', False, {}, ('why', 'no image that a program here can open'), ('see.py', 'if not found:', 'if found is False:')),
+}
+
+
+def sent(folder, case, fault=()):
+  """What is wrong with the way of an image from the person to the session, with a fault in one program or none."""
+  data, clip, changed, (key, want), _ = SENT[case]
+  for name in 'see.py', 'paste.py', 'look.py':
+    with open(os.path.join(HERE, name), encoding='utf-8') as file:
+      text = file.read()
+    if fault and fault[0] == name:
+      if text.count(fault[1]) != 1:
+        return None  # a planted fault that finds no place is told as not seen
+      text = text.replace(*fault[1:])
+    with open(os.path.join(folder, name), 'w', encoding='utf-8') as file:
+      file.write(text)
+  image, tool = os.path.join(folder, "an image's.x"), CLIP.get(sys.platform, CLIP['linux'])
+  with open(image, 'wb') as file:
+    file.write(data)
+  os.mkdir(os.path.join(folder, 'bin'))
+  with open(os.path.join(folder, 'bin', tool[0]), 'w', encoding='utf-8') as file:
+    file.write('#!/bin/sh\n' + tool[1] + '\n')
+  os.chmod(os.path.join(folder, 'bin', tool[0]), 0o755)
+  env = dict(os.environ, XDG_STATE_HOME=os.path.join(folder, 'state'), PATH=os.path.join(folder, 'bin') + ':' + os.environ['PATH'], CLIP=image, WAYLAND_DISPLAY='x')
+  run = lambda program, *words, said='': subprocess.run([sys.executable, '-B', os.path.join(folder, program)] + list(words), input=said.encode(), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60, env=env)
+  got = run('paste.py', *[image] * (not clip))
+  try:
+    line = json.loads(got.stdout.decode())
+    if 'name' in line:
+      got = run('look.py', said=json.dumps(dict(line, **changed)))
+      line = json.loads(got.stdout.decode())
+  except ValueError:
+    return 'it prints %r, %r' % (got.stdout[-200:], got.stderr[-300:])
+  if not re.search(want.replace('SAME', hashlib.sha256(data).hexdigest()), line.get(key, '')):
+    return 'it says %s' % json.dumps(line)[:300]
+  if key == 'path' and not os.path.isfile(line['path']):
+    return 'nothing stands at %s' % line['path']
+  return None
+
+
 def main():
   with open(os.path.join(HERE, 'see.py')) as file:
     source, failed = file.read(), []
@@ -102,7 +153,17 @@ def main():
     for case, bad, seen in pool.map(both, runs):
       bad and failed.append('%s: %s' % (case, bad))
       seen or failed.append('%s: the planted fault was not seen' % case)
-  left = [name for name in CASES if name not in runs]
+  def way(case):
+    with tempfile.TemporaryDirectory() as one, tempfile.TemporaryDirectory() as two:
+      return case, sent(one, case), sent(two, case, SENT[case][4])
+
+  sends = [case for case in SENT if any(tools.values()) or 'jpeg' not in case]
+  with ThreadPoolExecutor(6) as pool:
+    for case, bad, seen in pool.map(way, sends):
+      bad and failed.append('%s: %s' % (case, bad))
+      seen or failed.append('%s: the planted fault was not seen' % case)
+  runs += sends
+  left = [name for name in {**CASES, **SENT} if name not in runs]
   print('%d cases, each with a planted fault, %d wrong%s' % (len(runs), len(failed), '. Not run, since no program here changes images: ' + ', '.join(left) if left else ''), *failed, sep='\n')
   sys.exit(bool(failed))
 

@@ -74,14 +74,8 @@ def made(path, crop, data):
   raise ValueError('it is %dx%d and %d bytes, and no program here makes it smaller or takes a part of it: install ImageMagick' % (found[1:] + (len(data),)))
 
 
-def main(path, crop=''):
-  if crop and not re.match(r'\d+x\d+\+\d+\+\d+$', crop):
-    raise ValueError('crop takes WIDTHxHEIGHT+RIGHT+DOWN, such as 800x600+0+200, and not ' + crop)
-  with open(os.path.expanduser(path), 'rb') as file:
-    data = file.read()
-  image = made(os.path.expanduser(path), tuple(map(int, re.findall(r'\d+', crop))), data)
-  (kind, wide, high), whole = known(image), known(data)
-  name = '%s.%s' % (hashlib.sha256(image).hexdigest(), kind)
+def keep(name, image):
+  """Put an image where the programs that ask a model look, and let go of those that nobody asked for in a long time."""
   os.makedirs(FOLDER, exist_ok=True)
   for old in os.listdir(FOLDER):
     if time.time() - os.path.getmtime(os.path.join(FOLDER, old)) > KEPT:
@@ -90,7 +84,19 @@ def main(path, crop=''):
   with open(part, 'wb') as file:
     file.write(image)
   os.replace(part, os.path.join(FOLDER, name))
-  print('%dx%d%s\n[image %s]' % (wide, high, ', from %dx%d' % whole[1:] if whole and whole[1:] != (wide, high) else '', name))
+  return os.path.join(FOLDER, name)
+
+
+def main(path, crop=''):
+  if crop and not re.match(r'\d+x\d+\+\d+\+\d+$', crop):
+    raise ValueError('crop takes WIDTHxHEIGHT+RIGHT+DOWN, such as 800x600+0+200, and not ' + crop)
+  with open(os.path.expanduser(path), 'rb') as file:
+    data = file.read()
+  image = made(os.path.expanduser(path), tuple(map(int, re.findall(r'\d+', crop))), data)
+  (kind, wide, high), whole = known(image), known(data)
+  name = '%s.%s' % (hashlib.sha256(image).hexdigest(), kind)
+  keep(name, image)
+  print('%dx%d%s\n[image %s]' % (wide, high, ', from %dx%d' % whole[1:] + ': crop="800x600+0+200" shows a part as it is' * (not crop) if whole and whole[1:] != (wide, high) else '', name))
 
 
 if __name__ == '__main__':

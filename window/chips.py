@@ -45,7 +45,7 @@ def parted(said):
       kind, what, end, name = "paste", "\n".join(rest[:-1]), len(said) - len(rest[-1]) + 9, ""
     elif IMAGE.search(m[3]): kind, what, end, name = "picture", m[3], m.end(), m[2]
     else: continue
-    label = label_of(kind, what, there, name)
+    label = label_of(kind, what, there, name.rsplit("/", 1)[-1])
     there[label] = [kind, what]
     made += [said[at:m.start()], [label, kind, what, said[m.start():end]]]
     at = seek = end
