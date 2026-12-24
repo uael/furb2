@@ -974,7 +974,7 @@ impl Session {
         self.copied(got);
         Ok(())
       }
-      Done::Saved { got, .. } => {
+      Done::Saved(got) => {
         self.saves = false;
         if self.ended() {
           Memory::remove(&self.folder.join("log"))?;
@@ -1189,15 +1189,13 @@ impl Session {
     Ok(())
   }
 
-  /// Send the pages of the sandbox that differ from those that stand to the disk, in this room. To find them takes a second for a memory of some
+  /// Send the pages of the sandbox that differ from those that stand to the disk. To find them takes a second for a memory of some
   /// hundred MB, and to write them can take longer, so other threads do both. The agent hears nothing until they are found.
-  pub(crate) fn save(&mut self, room: &mut Option<Vec<u8>>) {
+  pub(crate) fn save(&mut self) {
     let Some(life) = self.life.as_mut().filter(|life| !self.saves && matches!(life.sandbox, Place::Rests(_))) else { return };
-    let Some(bytes) = room.take() else { return };
-    let memory = Memory { row: self.row, at: self.at, by: self.home.interpreter.name().to_owned(), size: 0, sum: [0; 2], places: Vec::new(), bytes };
     if let Place::Rests(sandbox) = mem::replace(&mut life.sandbox, Place::Copies) {
       (life.since, self.saves) = (0, true);
-      self.steps.push(Task::Copy { sandbox, prints: mem::take(&mut life.prints), memory });
+      self.steps.push(Task::Copy { sandbox, prints: mem::take(&mut life.prints), row: self.row, at: self.at, by: self.home.interpreter.name().to_owned() });
     }
   }
 

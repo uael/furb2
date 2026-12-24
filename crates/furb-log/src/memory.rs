@@ -29,7 +29,7 @@ fn put(memory: &Memory, new: &Path) -> io::Result<()> {
   let [by, all] = memory.sum;
   let note = format!("{} {} {} {by:x}.{all:x}", memory.row, memory.at.to_bits(), memory.by);
   file.write_all_at(&front(PAGES, &note, memory.size), 0)?;
-  let mut rest = memory.bytes.as_slice();
+  let mut rest: &[u8] = &memory.bytes;
   for run in memory.places.chunk_by(|one, next| one + 1 == *next) {
     let (Some(first), Some(bytes)) = (run.first(), rest.split_off(..run.len() * PAGE)) else { return Err(ErrorKind::UnexpectedEof.into()) };
     file.write_all_at(bytes, (FRONT + first * PAGE) as u64)?;

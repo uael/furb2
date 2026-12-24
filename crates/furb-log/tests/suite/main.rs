@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 use furb_log::{Birth, Call, Event, Log, Memory, PAGE, Rest, Step};
+use memmap2::MmapMut;
 use std::{env, fs, os::unix::fs::{FileExt as _, PermissionsExt as _, symlink}, path::PathBuf, process};
 
 /// The log of a new agent in an empty folder of this test.
@@ -48,7 +49,7 @@ fn a_reply_is_kept_whatever_its_provider_says_of_the_cost() {
 #[test]
 fn a_part_of_a_memory_with_nothing_under_it_is_no_save() {
   let log = born("memory");
-  let memory = |places: Vec<usize>, bytes: usize| Memory { row: 1, at: 1.0, by: "one".to_owned(), size: 2 * PAGE, sum: [0, 0], places, bytes: vec![7; bytes] };
+  let memory = |places: Vec<usize>, bytes: usize| Memory { row: 1, at: 1.0, by: "one".to_owned(), size: 2 * PAGE, sum: [0, 0], places, bytes: MmapMut::map_anon(bytes).unwrap() };
   assert!(memory(vec![1], PAGE).save(&log).is_err(), "a part was saved over nothing");
   assert!(memory(vec![0, 1], PAGE).save(&log).is_err(), "a page with no bytes was saved");
   memory(vec![0, 1], 2 * PAGE).save(&log).unwrap();

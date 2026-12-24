@@ -5,6 +5,7 @@ use foldhash::quality::FixedState;
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
 use furb_log::{Damage, Log, Memory, PAGE, Past, Spare, Step};
 use furb_machine::{files::{self, Basis, Change, FRONT, Got, Kept, Outcome}, job::{self, End, How, Output, Spec}};
+use memmap2::MmapMut;
 use serde_json::{Value, json, value::RawValue};
 use std::{fs, hash::{BuildHasher as _, Hasher as _}, io, os::unix::fs::FileExt as _, path::{Path, PathBuf}, rc::Rc};
 
@@ -13,7 +14,7 @@ pub(crate) enum Task {
   Open(Box<Snapshot>),
   Step { sandbox: Box<Sandbox>, step: Step },
   /// Find what changed in the memory since these prints, for a save. It reads all of that memory, so the agent lends it for that long.
-  Copy { sandbox: Box<Sandbox>, prints: Vec<u64>, memory: Memory },
+  Copy { sandbox: Box<Sandbox>, prints: Vec<u64>, row: i64, at: f64, by: String },
   /// What changed in the memory since the last save, for the file beside this log.
   Save { log: PathBuf, memory: Memory },
   Lay { call: String, folder: PathBuf, made: Made, work: Work },
@@ -39,8 +40,7 @@ pub(crate) enum Done {
   Stepped { sandbox: Box<Sandbox>, step: Step, said: Result<(), Stopped> },
   /// The sandbox again, with the prints of its pages now and what a save writes. With an error it is lost.
   Copied(Outcome<(Box<Sandbox>, Vec<u64>, Memory)>),
-  /// With the room that it took, until its owner has that again.
-  Saved { got: Outcome<()>, bytes: Option<Vec<u8>> },
+  Saved(Outcome<()>),
   Laid { call: String, got: Outcome<()>, work: Work },
   Ended { call: String, got: Outcome<Got> },
   Planned { call: String, change: Change },
@@ -84,16 +84,17 @@ fn prints(memory: &[u8]) -> Vec<u64> {
   }).collect()
 }
 
-/// The pages of a memory that differ from those of `before`, into the room of `memory`, with the prints of all.
-fn copied(whole: &[u8], before: &[u64], mut memory: Memory) -> (Vec<u64>, Memory) {
+/// The pages of a memory after this step that differ from those of `before`, with the prints of all.
+fn copied(whole: &[u8], before: &[u64], (row, at): (i64, f64), by: String) -> io::Result<(Vec<u64>, Memory)> {
   let new = prints(whole);
-  memory.places = (0..new.len()).filter(|at| before.get(*at) != new.get(*at)).collect();
-  memory.bytes.clear();
-  for page in memory.places.iter().filter_map(|at| whole.chunks(PAGE).nth(*at)) {
-    memory.bytes.extend_from_slice(page);
+  let places: Vec<usize> = (0..new.len()).filter(|at| before.get(*at) != new.get(*at)).collect();
+  // No `Vec`: macOS counts a large buffer that was freed as the process's own for good, 145 MB of them after 20 agents.
+  let mut bytes = MmapMut::map_anon(places.len() * PAGE)?;
+  for (page, to) in places.iter().filter_map(|at| whole.chunks(PAGE).nth(*at)).zip(bytes.chunks_mut(PAGE)) {
+    to.copy_from_slice(page);
   }
-  (memory.size, memory.sum) = (whole.len(), sum(&new));
-  (new, memory)
+  let sum = sum(&new);
+  Ok((new, Memory { row, at, by, size: whole.len(), sum, places, bytes }))
 }
 
 /// The [`prints`] of a memory that stands in a file.
@@ -140,14 +141,11 @@ pub(crate) async fn run(task: Task) -> Done {
       let said = sandbox.step(step.at, step.row, step.event.said.as_bytes()).await;
       Done::Stepped { sandbox, step, said }
     }
-    Task::Copy { sandbox, prints, memory } => Done::Copied(apart(move || {
-      let (prints, memory) = copied(sandbox.memory(), &prints, memory);
+    Task::Copy { sandbox, prints, row, at, by } => Done::Copied(apart(move || {
+      let (prints, memory) = copied(sandbox.memory(), &prints, (row, at), by).map_err(|why| why.to_string())?;
       Ok((sandbox, prints, memory))
     }).await),
-    Task::Save { log, memory } => {
-      let (got, bytes) = apart(move || Ok((memory.save(&log).map_err(|why| why.to_string()), memory.bytes))).await.unwrap_or_else(|why| (Err(why), Vec::new()));
-      Done::Saved { got, bytes: Some(bytes) }
-    }
+    Task::Save { log, memory } => Done::Saved(apart(move || memory.save(&log).map_err(|why| why.to_string())).await),
     Task::Lay { call, folder, made, work } => {
       let got = apart(move || {
         let Made { mut spec, files, scratch } = made;

@@ -1,6 +1,7 @@
 //! The files that furb makes for itself alone: how one says what it is, and what happens to another file in its place.
 
 use crate::files::{FRONT, Kept, Kind, whole::{aside, replace, there}};
+use memmap2::MmapMut;
 use std::{fs, io::{self, Read as _}, path::Path};
 
 /// The first line. Its own length depends on the kind alone, so a file can say how much follows it.
@@ -32,5 +33,10 @@ pub(crate) fn kept(path: &Path, kind: Kind) -> io::Result<Option<Kept>> {
 
 pub(crate) fn keep(path: &Path, kind: Kind, note: &str, text: &[u8]) -> io::Result<()> {
   kept(path, kind)?;
-  replace(path, &[&front(kind, note, text.len()), text].concat())
+  // It is mapped, since macOS counts a large buffer that was freed as held for good.
+  let mut all = MmapMut::map_anon(FRONT + text.len())?;
+  let (first, rest) = all.split_at_mut(FRONT);
+  first.copy_from_slice(&front(kind, note, text.len()));
+  rest.copy_from_slice(text);
+  replace(path, &all)
 }

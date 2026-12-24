@@ -45,6 +45,7 @@
 pub use furb_machine::{Fault, Result};
 
 use furb_machine::files::Kept;
+use memmap2::MmapMut;
 use rusqlite::Connection;
 use serde_json::{Value, value::RawValue};
 use std::{fs::File, path::{Path, PathBuf}, result, sync::{Arc, Weak}};
@@ -216,8 +217,8 @@ pub struct Memory {
   pub sum: [u64; 2],
   /// The place of each page that is here, counted in [`PAGE`], in order.
   pub places: Vec<usize>,
-  /// Their bytes, one page after the other in the same order.
-  pub bytes: Vec<u8>,
+  /// Their bytes, one page after the other in the same order. They are mapped, since macOS counts a large buffer that was freed as held for good.
+  pub bytes: MmapMut,
 }
 
 /// Where entries are written.

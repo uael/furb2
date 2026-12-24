@@ -128,8 +128,6 @@ const SAVES: usize = 4;
 /// The seconds for which an idle agent keeps its place while nobody waits for one, since the next event opens it in a tenth of a second. The main
 /// agent keeps it for good, since people come in there.
 const STAYS: f64 = 10.0;
-/// The room for a memory is kept up to this size, in bytes.
-const KEPT: usize = 64 << 20;
 
 pub(crate) struct Host {
   folder: PathBuf,
@@ -168,9 +166,6 @@ pub(crate) struct Host {
   low: String,
   /// Whether an agent waits for the place of another one.
   crowded: bool,
-  /// A free room for each memory that can go to the disk now, [`SAVES`] of them. A save has its room meanwhile and gives it back. The system keeps
-  /// what each large buffer took, so a new one for each save left more than 100 MB.
-  rooms: Vec<Vec<u8>>,
 }
 
 async fn run(job: Job) -> Came {
@@ -307,7 +302,7 @@ impl Host {
     let running = change::Running::new(&config)?;
     let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config, texts: running.texts(), instructions: running.instructions.clone() });
     let people = People::new(folder.join("people.json"), account()?, &home.places.home, now())?;
-    let mut host = Self { people, went: VecDeque::new(), running, build, lock: Held::new(folder.join("lock")), full: None, low: String::new(), crowded: false, rooms: vec![Vec::new(); SAVES], archived: folder.join(ARCHIVED), folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), owed: Vec::new(), came: 0, early: None, read: 1, looked: now(), used: now(), jobs: Vec::new(), spare: Vec::new() };
+    let mut host = Self { people, went: VecDeque::new(), running, build, lock: Held::new(folder.join("lock")), full: None, low: String::new(), crowded: false, archived: folder.join(ARCHIVED), folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), owed: Vec::new(), came: 0, early: None, read: 1, looked: now(), used: now(), jobs: Vec::new(), spare: Vec::new() };
     if !Log::stands(&main) {
       host.first()?;
       if !host.home.shipped.mine.exists() {
@@ -494,10 +489,8 @@ impl Host {
     self.crowded = self.agents.values().any(|session| session.waits_for_place(now));
     let goes = |session: &Session| session.idle(now) && (self.crowded && now > session.at + WARM || *session.id != *MAIN && now > session.at + STAYS);
     self.agents.values_mut().filter(|session| goes(session)).for_each(Session::leaves_place);
-    while !self.rooms.is_empty() && let Some(session) = self.agents.values_mut().max_by_key(|session| session.ripe()) && session.ripe().is_some() {
-      let mut room = self.rooms.pop();
-      session.save(&mut room);
-      self.rooms.extend(room);
+    while self.agents.values().filter(|session| session.saves).count() < SAVES && let Some(session) = self.agents.values_mut().max_by_key(|session| session.ripe()) && session.ripe().is_some() {
+      session.save();
     }
     Ok(())
   }
@@ -1066,13 +1059,7 @@ impl Host {
     Ok(())
   }
 
-  fn took(&mut self, agent: &str, mut done: Done) -> Result<()> {
-    if matches!(done, Done::Copied(Err(_))) {
-      self.rooms.push(Vec::new());
-    }
-    if let Done::Saved { bytes, .. } = &mut done && let Some(bytes) = bytes.take() {
-      self.rooms.push(if bytes.capacity() > KEPT { Vec::new() } else { bytes });
-    }
+  fn took(&mut self, agent: &str, done: Done) -> Result<()> {
     let set = matches!(&done, Done::Ended { call, .. } if self.agents.get(agent).and_then(|session| session.open.get(call)).is_some_and(|said| kind(said) == "config"));
     if set {
       self.look()?;

@@ -835,6 +835,7 @@ name = "furb-log"
 version = "0.1.0"
 dependencies = [
  "furb-machine",
+ "memmap2",
  "rusqlite",
  "serde_json",
 ]
@@ -846,6 +847,7 @@ dependencies = [
  "compio",
  "futures-util",
  "libc",
+ "memmap2",
  "puns",
  "rustix",
  "serde",
@@ -876,6 +878,7 @@ dependencies = [
  "furb-machine",
  "furb-protocol",
  "futures-util",
+ "memmap2",
  "nucleo-matcher",
  "rustix",
  "serde",
@@ -1255,6 +1258,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "57804b2c9b69967f1536a56f86297e367a33b19e98852ed624b84551cdbc0d90"
 dependencies = [
  "rustix",
+]
+
+[[package]]
+name = "memmap2"
+version = "0.9.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6b0ca1155a9ecc25aa12e8313a119f32edf0255fea2f44839c4ac0a12b2ac157"
+dependencies = [
+ "libc",
 ]
 
 [[package]]
