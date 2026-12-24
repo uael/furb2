@@ -296,6 +296,23 @@ fn lay(row: &mut [Cell], line: &[Cell], from: usize) {
   }
 }
 
+/// Make a space of each half of a wide sign that stands alone, since a float covered the other one. The terminal cannot draw it.
+fn whole(row: &mut [Cell]) {
+  let (mut before, mut behind) = (false, false);
+  for cell in row.iter_mut() {
+    if cell.glyph == HALF && !before {
+      *cell = Cell { glyph: SPACE, wide: 1, ..*cell };
+    }
+    before = cell.glyph != HALF && cell.wide > 1;
+  }
+  for cell in row.iter_mut().rev() {
+    if cell.glyph != HALF && cell.wide > 1 && !behind {
+      *cell = Cell { glyph: SPACE, wide: 1, ..*cell };
+    }
+    behind = cell.glyph == HALF;
+  }
+}
+
 /// The number of an item of a feed by its name.
 fn item(key: &str) -> u64 {
   let mut hash = DefaultHasher::new();
@@ -553,7 +570,10 @@ impl Painter {
     }
     for (x, y, lines) in floats {
       let (x, y) = (x.min(wide.saturating_sub(widest(&lines))), y.min(high.saturating_sub(lines.len())));
-      base.chunks_mut(wide.max(1)).skip(y).zip(&lines).for_each(|(row, line)| lay(row, line, x));
+      base.chunks_mut(wide.max(1)).skip(y).zip(&lines).for_each(|(row, line)| {
+        lay(row, line, x);
+        whole(row);
+      });
     }
     self.base = base;
     self.alive.clear();
@@ -1109,6 +1129,22 @@ mod tests {
   fn a_wide_sign_takes_two_columns_and_never_half_a_place() {
     let (_, rows) = drawn(&json!(["t", {}, [["日本語 ok 👩‍💻!", ""]]]), 5, 4);
     assert_eq!(rows, ["日本", "語 ok", "👩‍💻!", ""]);
+  }
+
+  /// A menu that opened over half of a wide sign left a piece of itself there once it closed.
+  #[test]
+  fn a_wide_sign_that_is_half_covered_is_a_space_and_comes_back_whole() {
+    let mut painter = Painter::default();
+    let mut step = |over: Option<usize>| {
+      let page = json!(["t", {}, [["日本語ab", ""]]]);
+      let page = over.map_or_else(|| page.clone(), |x| json!(["c", {}, [page, ["o", {"x": x, "w": 1}, ["t", {}, [["X", ""]]]]]]));
+      let text = framed(&mut painter, &page, 10, 1);
+      (shown(&painter).join(""), text)
+    };
+    assert_eq!(step(Some(1)).0, " X本語ab");
+    assert!(step(None).1.contains("日"));
+    assert_eq!(step(Some(2)).0, "日X 語ab");
+    assert!(step(None).1.contains("本"));
   }
 
   #[test]
