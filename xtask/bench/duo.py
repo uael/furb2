@@ -9,7 +9,8 @@
   uv run -q --no-project xtask/bench/duo.py shoot OUT SCENE...           OUT/MOMENT-furb.png and OUT/MOMENT-furb-land.png, from a Ghostty of its own beside that of xtask/check/real.py
   uv run -q --no-project xtask/bench/duo.py blind OUT TO MOMENT...       TO/Q-MOMENT.png of furb and TO/W-MOMENT.png of furb-land for judges, with the name of furb covered in its first row
 
-It plays the scenes of xtask/bench/scenes.py, where `elsewhere` names the folder and the first words of each other session of furb that stands already. One of furb-land begins by its own keys, since its window lists none that `furb prompt` made. A pattern of point= and press= is a regular expression. SIZE=66x55 is the usual one. FURB_BIN, FURB and FURB_ROOT name the build of furb, and furb-land stands in PATH.
+It plays the scenes of xtask/bench/scenes.py, where `elsewhere` names the folder and the first words of each other session of furb that stands already. One of furb-land begins by its own keys, since its window lists none that `furb prompt` made. A pattern of point= and press= is a regular expression. SIZE=66x55 is the usual one. FURB_BIN, FURB and FURB_ROOT name the build of furb, always all three: with no FURB_ROOT the widgets of the tree run in the program of the build,
+and a probe then missed a row that stands there. furb-land stands in PATH.
 Three scenes take about a minute, so give each call few of them. Its window begins only when nobody touched the machine for five minutes.
 
 `look` and `motion` of xtask/check/better.toml are what two judges said of such images, and each lasts a week. The number is at how many moments both take furb: one on which they differ is nobody's.
@@ -20,6 +21,7 @@ Three scenes take about a minute, so give each call few of them. Its window begi
 3. Two agents that begin bare, with `me.cwd` at TO, look at them, each in the other order, and say for each moment which one they would take, and each point with its place. One that began here
    got the files of this folder with its task, and knew whose is whose.
 4. The motion comes from xtask/check/real.py with a film for each step: a sheet of twelve frames for each, all frames as files, and what a count says of them, such as the first change and the longest gap.
+Read what a judge doubts beside his verdict, and look at that image: of two such doubts a missing row was a fault of the scene, and an empty page was one of furb, which stood there for two seconds.
 Between two rounds play the moments that were lost alone, with two new judges: of ten three had turned by work on other things.
 In a program of furb-land the work of an agent is `prompt(str, "..", on=chain("name"))`: with `to=` it waits for an actor that is not there, and says nothing."""
 import http.server, json, os, pathlib, pty, re, statistics, subprocess, sys, tempfile, threading, time

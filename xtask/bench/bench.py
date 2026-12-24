@@ -54,6 +54,7 @@ TEN = {  # the first ten of DeepSWE, in the order of the SHA-256 of their names,
   "task-task-graph-export": "go mod download",
 }
 SETS, TASKS = {"five": FIVE, "ten": TEN}, FIVE | TEN
+T95 = (12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.160, 2.145)  # of Student, for two tasks up to all fifteen
 MAKER = ("api.anthropic.com",)  # the hosts to which a model on a subscription may speak
 MODELS = {"flash": ("deepseek/deepseek-v4.1-flash", "low"), "luna": ("gpt-6-luna", "medium"), "luna-xhigh": ("gpt-6-luna", "xhigh"), "haiku": ("claude-haiku-5-5", "medium"), "sonnet": ("claude-sonnet-5-6", "medium"), "opus": ("claude-opus-5-6", "medium")}
 ROOMY = {"flash": (1048576, 393216), "luna": (272000, 128000)}  # what the model reads, and its longest reply
@@ -508,7 +509,7 @@ class Run:
 
 
 def blame(run, defect):
-  """Names the proven defect of furb by which a run failed, with the case or the landing that shows it."""
+  """Names the proven defect of furb by which a run failed, with the case or the landing that shows it. It writes all lines anew, so not while a round adds its own."""
   rows = lines(RUNS); failed = [row for row in rows if row["run"] == run and row["harness"] == "furb" and not row["reward"]]
   if not failed: sys.exit(f"no failed run of furb is named {run}")
   failed[-1]["defect"] = defect; put(RUNS, "".join(json.dumps(row) + "\n" for row in rows))
@@ -686,7 +687,7 @@ def why(*runs):
 
 
 def table():
-  """A row for each harness, also for one that was never played, then on what furb loses to each. It fails while a harness lacks a task."""
+  """A row for each harness, also for one that was never played, then what furb takes over what each other takes, and on what it loses. It fails while a harness lacks a task."""
   tasks = asked(); rows = shown(tasks); known = json.loads(BOARD.read_text()) if given["model"] == "flash" else {"tasks": {}, "whole": {}}
   of = lambda name, task=None: [row for row in rows if row["harness"] == name and task in (None, row["task"])]
   def likely(k, n, z=1.96):
@@ -696,10 +697,13 @@ def table():
     """How often two harnesses that are equal differ by so much or more, by Fisher."""
     way = lambda x: math.comb(n, x) * math.comb(m, a + b - x) / math.comb(n + m, a + b); return sum(way(x) for x in range(max(0, a + b - m), min(n, a + b) + 1) if way(x) <= way(a) * 1.000001)
   def ratio(name, key):
-    both = [(statistics.mean(map(key, of("furb", task))), statistics.mean(map(key, of(name, task)))) for task in tasks if of(name, task) and of("furb", task)]
-    return math.exp(statistics.mean(math.log(a / b) for a, b in both)) if both else math.nan
+    """What furb takes over what that harness takes: the geometric mean over the tasks that both played, and where it lies in 95 of 100 draws, by t. A run that asked nothing has no ratio, so the text then says how many tasks count."""
+    both = [[statistics.mean(map(key, of(one, task))) for one in ("furb", name)] for task in tasks if of(name, task) and of("furb", task)]
+    if len(logs := [math.log(a / b) for a, b in both if a and b]) < 2: return math.nan, "too few tasks"
+    mid, half = statistics.mean(logs), T95[len(logs) - 2] * statistics.stdev(logs) / math.sqrt(len(logs))
+    return math.exp(mid), f"{math.exp(mid):.2f} [{math.exp(mid - half):.2f} {math.exp(mid + half):.2f}]" + f" on {len(logs)}" * (len(logs) < len(both))
   used = {"tokens": lambda row: row["input"] + row["output"], "new and written tokens": lambda row: row["input"] - row["cached"] + row["output"], "dollars": lambda row: row["usd"], "seconds": lambda row: row["s"]}
-  wrong, losses, cannot = [], [], CANNOT.get(given["model"], {})
+  wrong, losses, over, cannot = [], [], [], CANNOT.get(given["model"], {})
   print(f"| {given['model']} | solved | rate, and where it lies | the board on these tasks | the whole board | of the hidden tests | {' | '.join(task.split('-')[0] for task in tasks)} | tokens | new and written | dollars | seconds | calls |\n|{'---|' * (len(tasks) + 11)}")
   for name in sorted(HARNESSES, key=lambda name: -statistics.mean(row["reward"] for row in of(name)) if of(name) else 1):
     mine, public = of(name), {"claude": "claude-code"}.get(name, name); there = [known["tasks"][task][public] for task in tasks if public in known["tasks"].get(task, {})]; whole = known["whole"].get(public)
@@ -710,9 +714,11 @@ def table():
     solved, mean = sum(row["reward"] for row in mine), lambda key: statistics.mean(map(key, mine))
     print(f"| {name} | {solved} of {len(mine)} | {likely(solved, len(mine))} | {' | '.join(beside)} | {mean(lambda row: row['f2p_passed'] / row['f2p_total']):.0%} | {' | '.join(''.join('-+'[row['reward']] for row in of(name, task)) for task in tasks)} | {mean(used['tokens']) / 1e6:.2f} M | {mean(used['new and written tokens']) / 1e3:.0f} k | {mean(used['dollars']):.4f} | {mean(used['seconds']):.0f} | {mean(lambda row: row['calls']):.0f} |")
     if name == "furb" or not of("furb"): continue
-    ours = of("furb"); a = sum(row["reward"] for row in ours); worse = [f"{ratio(name, key):.2f} times its {what}" for what, key in used.items() if ratio(name, key) > 1.05]
+    ours = of("furb"); a = sum(row["reward"] for row in ours); worse = [f"{ratio(name, key)[0]:.2f} times its {what}" for what, key in used.items() if ratio(name, key)[0] > 1.05]
+    over.append(f"| {name} | {sum(bool(of(name, task) and of('furb', task)) for task in tasks)} | {' | '.join(ratio(name, key)[1] for key in (used | {'calls': lambda row: row['calls']}).values())} |")
     if a / len(ours) < solved / len(mine): worse.insert(0, f"{a} of {len(ours)} solved against {solved} of {len(mine)}, which equal ones show in {chance(a, len(ours), solved, len(mine)):.0%} of the draws")
     losses.append(f"furb loses to {name} on: " + "; ".join(worse) if worse else f"furb loses to {name} on nothing")
+  if over: print("\nWhat furb takes over what the other takes, and where it lies. One that holds 1 shows no difference.\n", f"| furb over | tasks | {' | '.join(used)} | calls |", f"|{'---|' * (len(used) + 3)}", *over, sep="\n")
   if ended := [row for row in of("furb") if row.get("defect")]:
     left, solved = [row for row in of("furb") if not row.get("defect")], lambda some: f"{sum(row['reward'] for row in some)} of {len(some)}"
     print(f"\nfurb solved {solved(of('furb'))}, and {solved(left)} without the runs that a proven defect of furb ended: " + "; ".join(f"{row['run']}, {row['defect']}" for row in ended))
