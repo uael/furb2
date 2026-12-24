@@ -114,6 +114,27 @@ pub(crate) fn who(places: &Places, config: &Config, model: &str) -> String {
   }
 }
 
+/// Whether a new agent has an answer from this model, or why it would wait, with those that answer here. When its kit has not told, or none
+/// answers, it may begin: then to wait is all that is left.
+pub(crate) fn lacks(places: &Places, config: &Config, model: &str) -> Outcome<()> {
+  let kit = config.takes(model)?;
+  let all = models(places, config);
+  let said = |one: &Value, what: &str| one.get(what).and_then(Value::as_str).map(str::to_owned);
+  let mut all = all.as_array().into_iter().flatten().filter_map(|one| Some((said(one, "kit")?, said(one, "name")?, said(one, "why"))));
+  let (mut lacks, mut can) = (None, Vec::new());
+  for (by, name, why) in &mut all {
+    match why {
+      None => can.push(name),
+      Some(why) if by == kit.name && names(&name, kit.split(model).0) => lacks = Some(why),
+      Some(_) => {}
+    }
+  }
+  match lacks {
+    Some(why) if !can.is_empty() => Err(format!("{model} cannot answer: {}. These can: {}", why.trim_end_matches('.'), can.join(", "))),
+    _ => Ok(()),
+  }
+}
+
 /// The paths of a folder that hold a word, whatever its case: those whose name begins with it first, then those whose name holds it.
 #[expect(clippy::disallowed_methods, reason = "this thread may block, and git ends by itself")]
 fn paths(folder: &Path, word: &str) -> Vec<String> {

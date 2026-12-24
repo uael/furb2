@@ -59,6 +59,8 @@ enum Job {
   Receive { client: u64, stream: Rc<UnixStream>, rest: Vec<u8> },
   Send { client: u64, stream: Rc<UnixStream>, bytes: Vec<u8>, last: bool },
   Look { client: u64, key: String, places: Arc<Places>, config: Arc<Config>, look: Look },
+  /// Asks whether the model of an agent that another one begins answers now. The line of that call waits for it.
+  Begin { client: u64, line: Value, places: Arc<Places>, config: Arc<Config>, model: String },
   /// Runs the program of a kit that answers a question of a window.
   Show { asked: String, places: Arc<Places>, config: Arc<Config>, kit: String, said: Value },
 }
@@ -73,6 +75,7 @@ enum Came {
   Sent { client: u64, well: bool, bytes: Vec<u8> },
   Looked { client: u64, key: String, got: Outcome<(&'static str, Value)> },
   Shown { asked: String, value: Value },
+  Begins { client: u64, line: Value, answers: Outcome<()> },
 }
 
 /// What a client hears once no event of these waits: the agent of each, and its key.
@@ -128,6 +131,7 @@ async fn run(job: Job) -> Came {
       Came::Sent { client, well: well && !last, bytes }
     }
     Job::Look { client, key, places, config, look } => Came::Looked { client, key, got: look::look(places, config, look).await },
+    Job::Begin { client, line, places, config, model } => Came::Begins { client, line, answers: apart(move || look::lacks(&places, &config, &model)).await },
     Job::Show { asked, places, config, kit, said } => Came::Shown { asked, value: look::show(&places, &config, &kit, &said).await },
   }
 }
@@ -327,8 +331,12 @@ impl Host {
       Want::Do(task) => self.jobs.push(Job::Of(Rc::clone(agent), task)),
       Want::Tell(client, line) => self.put(client, &line)?,
       Want::Say { call, who, line } => {
+        let model = self.begins_on(agent, &who, &line);
         let client = self.speaker(agent, call, who);
-        self.hear(client, &line.to_string())?;
+        match model {
+          Some(model) => self.jobs.push(Job::Begin { client, line, places: Arc::clone(&self.home.places), config: Arc::clone(&self.home.config), model }),
+          None => self.hear(client, &line.to_string())?,
+        }
       }
       Want::TakeBack { call, to } => {
         let key = format!("{agent} {agent}.{call}");
@@ -357,6 +365,25 @@ impl Host {
       Want::Doubt(step, why) => self.doubt(agent, step, why)?,
     }
     Ok(())
+  }
+
+  /// The model with which an agent begins another one, unless it is its own or that one stands already. What a person begins can wait for his login.
+  fn begins_on(&self, agent: &str, who: &str, line: &Value) -> Option<String> {
+    let model = line.get("begin")?.get("model")?.as_str().filter(|model| !model.is_empty() && !who.starts_with('@'))?;
+    let made = format!("{who} {}", line.get("key")?.as_str()?);
+    let name = |model: &str| self.home.config.takes(model).ok().map(|kit| kit.split(model).0.to_owned());
+    let own = self.agents.get(agent).and_then(|session| name(&session.model()));
+    (name(model).is_none_or(|name| own != Some(name)) && !self.agents.values().any(|session| session.made == made)).then(|| model.to_owned())
+  }
+
+  /// An agent begins now, or its call hears why not. A stop came first when the call is no more, or says so.
+  fn begins(&mut self, client: u64, line: &Value, answers: Outcome<()>) -> Result<()> {
+    let Some(To::Call(name, call)) = self.clients.get(&client).map(|one| &one.to) else { return Ok(()) };
+    let stopped = self.agents.get(name).map(|session| session.log.stopped(call)).transpose()?.unwrap_or(true);
+    match answers.and_then(|()| if stopped { Err("it was stopped".to_owned()) } else { Ok(()) }) {
+      Err(why) => self.put(client, &refused(line.get("key").and_then(Value::as_str).unwrap_or_default(), &why)),
+      Ok(()) => self.hear(client, &line.to_string()),
+    }
   }
 
   /// The client as which a call speaks.
@@ -721,6 +748,7 @@ impl Host {
         }
         self.resume(client)?;
       }
+      Came::Begins { client, line, answers } => self.begins(client, &line, answers)?,
       Came::Looked { client, key, got } => {
         if let Some(one) = self.clients.get_mut(&client) {
           one.looks -= 1;

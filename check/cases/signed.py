@@ -1,0 +1,20 @@
+def signed(s):
+  """An agent began another one with a model whose account was signed out. That one stood there and could never answer, and all that waited for it stood still for good."""
+  kit = s.folder / "h/kits/tells"
+  kit.mkdir()
+  (kit / "kit.toml").write_text('about = "It answers."\ndefault = true\n[provider]\nmodels = ["shut", "open", "mute"]\nprogram = "tells.sh"\nwho = true\n')
+  (kit / "tells.sh").write_text("""#!/bin/sh\necho '{"shut": {"who": null, "why": "its account is signed out"}, "open": {"who": "bob"}}'\n""")
+  (kit / "tells.sh").chmod(0o755)
+  s.again()
+  begins = lambda key, *words: s.answer(s.ask(key, f"try: got = await start_agent(*{words!r})\nexcept Refused as why: got = str(why)\nanswer(got)"), most=60)
+  got = begins("a", "one", "shut")
+  law("shut cannot answer: its account is signed out." in got and "These can: " in got and "open" in got and "shut" not in got.split("These can: ")[-1], "with a model that is signed out it reads", got)
+  law(s.agents() == ["main"], "and there stand", s.agents())
+  law(begins("b", "two", "open") == "two", "one whose model answers is refused")
+  law(begins("c", "three", "mute") == "three", "one whose kit told nothing of its model is refused")
+  law(begins("d", "four") == "four", "one with the model of who begins it is refused")
+  got = begins("e", "five", "nobody")
+  law("no kit that is on answers for the model nobody" in got, "with a model that nobody has it reads", got)
+  [got] = s.send({"key": "f", "to": "six", "begin": {"model": "shut", "given": {}}})
+  law(got.get("agent") == "six" or "six" in str(got) and "why" not in got, "what a person begins is refused:", got)
+  law(sorted(s.agents()) == ["four", "main", "six", "three", "two"], "at the end there stand", s.agents())
