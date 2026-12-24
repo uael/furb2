@@ -198,19 +198,16 @@ def inherited(s):
 @case
 def stops(s):
   """A stop stood in the log and not yet in the folder of its job when the daemon was killed, and the next daemon ran the job."""
-  met, known, jobs = 0, set(), s.jobs
-  for n in range(6):
-    s.send({"key": f"stops{n}", "to": "main", "ask": "eight", "answer_type": "typing.Any", "first_programs": [f"all_ = [bash('sleep 9; echo ran >> effects') for i in range(8)]\nawait bash('sleep 0.3')\nfor a in all_: stop(a.id)\nanswer({n})"]})
-    stopped = lambda: {name for name, in s.rows("select name from call where state = 'stop'")}
-    end = time.monotonic() + 20
-    while time.monotonic() < end and not stopped() - known: pass
-    s.end()
-    known |= stopped()
-    left = [name for name, in s.rows("select name from call where state = 'stop'") if (jobs / name).exists() and not (jobs / name / "stop").exists()]
-    met += len(left)
-    s.begin_again(); s.rest()
-    law(s.file("effects") is None, "of the jobs", left, "that were stopped, there ran", s.file("effects"))
-  law(met, "no kill came between the folder and its mark, so this proves nothing")
+  s.ask("stops", "all_ = [bash('echo eight; sleep 600') for i in range(8)]\nawait bash('until [ -e go ]; do sleep 0.05; done')\nfor a in all_: stop(a.id)\nanswer(1)")
+  jobs = s.until("the eight commands", 60, lambda: len(all_ := [at.parent for at in s.jobs.glob("bash*[0-9]/job.json") if "echo eight" in at.read_text()]) == 8 and all_)
+  # Through a link that leads below a file no mark can be made, so the daemon ends there each time, as by a kill at that moment.
+  for job in jobs: (job / "stop").symlink_to(job / "job.json/none")
+  (s.work / "go").touch()
+  s.daemon.wait(60)
+  law(s.rows("select 1 from call where state = 'stop'") and not any((job / "stop").exists() for job in jobs), "no end came between the log and the mark, so this proves nothing")
+  for job in jobs: (job / "stop").unlink()
+  s.begin_again()
+  s.until("end of eight commands of ten minutes that were stopped", 30, lambda: all((job / "end").exists() or not job.exists() for job in jobs))
 
 @case
 def take_back(s):
