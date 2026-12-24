@@ -1,14 +1,14 @@
 """versions: a line in the room where a name of a model stands for another version than before. It runs after inner.py, which draws each program anew and would hide it."""
 newer_ = types.SimpleNamespace(key=None, of={})
 def newly():
-  """The replies that another version gave than the one before, under the same name: (agent, reply) to both versions."""
-  key = len(calls), len(running())
+  """The replies that another version gave than the last one of that name, also with another model between them: (agent, reply) to both versions."""
+  key = len(calls), len(running()), len(look(models=True))
   if key == newer_.key: return newer_.of
   last, of = {}, {}
   for a in sorted((a for a in calls.values() if version(a)), key=lambda a: int(a.name.removeprefix("reply") or 0)):
-    name, was = last.get(a.agent, ("", ""))
-    if name == a.words[0] and was != version(a): of[a.agent, a.name] = was, version(a)
-    last[a.agent] = a.words[0], version(a)
+    one = a.agent, leveled(a.words[0])[0]
+    was, last[one] = last.get(one), version(a)
+    if was and was != last[one]: of[a.agent, a.name] = was, last[one]
   newer_.key, newer_.of = key, of
   return of
 

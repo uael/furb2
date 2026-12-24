@@ -288,7 +288,7 @@ went = state("went", said="")
 def _():
   go = seen["go"] = promise(**{"for": "@people"})
   loop.call_later(0.4, lambda: setattr(went, "said", went.said + f"[{go('soon')} {go('twice')}]"))
-@key("ctrl+t")
+@key("ctrl+l")
 def _(): seen["go"] = promise(**{"for": "@people"})
 @on("late")
 def _(): setattr(went, "said", went.said + f"[{seen['go']('late')}]")
@@ -319,11 +319,11 @@ def promises(w):
   w.type("\x07"); w.until("goes as soon as the last words are in"); w.type("\x1b[103;5:3u")  # the key goes up again, which ends no promise
   w.until(r"WENT \[True False\]"); w.until("WITH NO KEY False")
   assert "goes as soon" not in w.text(), w.text()
-  w.type("\x14"); w.until("goes as soon as the last words are in")
+  w.type("\x0c"); w.until("goes as soon as the last words are in")
   w.type("\x19"); w.until("THE OTHER False")  # his next key ended it too
   assert "goes as soon" not in w.text(), w.text()
   w.type("\x07"); w.type("x"); w.until(r"WENT \[True False\]\[False False\]")
-  w.type("\x14"); w.until("goes as soon"); w.rest(10.5)
+  w.type("\x0c"); w.until("goes as soon"); w.rest(10.5)
   assert "goes as soon" not in w.text(), w.text()
   assert w.said() == ["soon"], w.said()
 
@@ -474,8 +474,10 @@ def versions(w):
   w.type("/model many"); w.until("many/ +240 models"); w.type("/son"); w.until("many/maker0/sonnet-0 +reads 200k"); w.until("1 of 120")
   assert "coder" not in w.text(), "a model that does not fit is offered"
   w.type("\x15go\r"); w.until("heard one"); assert "from here on" not in w.text(), "the first version is told as a change"
-  w.type("go\r"); w.until("script is script-2-0 from here on, and was script-1-0"); w.until("heard two")
-  w.type("go\r"); w.until("heard three"); assert w.text().count("from here on") == 1, "it is told at each answer"
+  w.type("/model many/maker0/sonnet-0\r"); w.until("to main +many/maker0/sonnet-0"); w.type("go\r"); w.until("heard two"); assert "from here on" not in w.text(), "another model is told as another version"
+  w.type("/model script\r"); w.until("to main +script")
+  w.type("go\r"); w.until("script is script-2-0 from here on, and was script-1-0"); w.until("heard three")
+  w.type("go\r"); w.until("heard four"); assert w.text().count("from here on") == 1, "it is told at each answer"
 
 def asks(w):
   """What he types never answers a question to which he did not turn, with an empty input or a draft. Tab turns the input to it."""
@@ -1156,7 +1158,7 @@ say("heard")''',
   "taken": 'await kit("late")\nsay("It is here.")',
   "codes": 'got = await bash("echo odd; exit 3", ok=(0, 3))\nsay("The first is done.")\n---\nawait bash("exit 4")\n---\nsay("Over.")',
   "paused": 'say("I am here")',
-  "versions": 'say("heard one")\n---\nsay("heard two")\n---\nsay("heard three")',
+  "versions": 'say("heard one")\n---\nsay("heard two")\n---\nsay("heard three")\n---\nsay("heard four")',
   "tilde": '''home = (await bash("cd; pwd")).strip()
 await read(f"{home}/src/a.rs")
 say(f"""It stands in {home}/src/a.rs, and not in {home}2/b.rs.
@@ -1213,7 +1215,7 @@ def stage(name):
     shutil.copytree(OWN, kit.parent / pathlib.Path(OWN).name, ignore=shutil.ignore_patterns(".git", "__pycache__"))
     with (base / "home/furb.toml").open("a") as file: file.write(f"kits.{pathlib.Path(OWN).name}.on = true\n")
   (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\nefforts = { "*" = ["low", "high"] }\n')
-  if name.rstrip("!") == "versions": (base / "home/furb.toml").write_text((base / "home/furb.toml").read_text() + "kits.openai.local = []\n"); (kit / "versions").write_text("script-1-0 script-2-0"); (kit / "kit.toml").write_text((kit / "kit.toml").read_text().replace('models = ["script"]', 'models = ["script", "many/*", "shut/*", "local/*"]\nwho = true')); (kit / "window.py").write_text('@wrap("mends")\ndef _(below, model): return "/mended" if model["name"] == "shut/*" else below\n@command\ndef mended():\n  """Make it ready."""\n  notice("the way to a key is open", "dim", 9)\n')
+  if name.rstrip("!") == "versions": (base / "home/furb.toml").write_text((base / "home/furb.toml").read_text() + "kits.openai.local = []\n"); (kit / "versions").write_text("script-1-0 sonnet-1-0 script-2-0"); (kit / "kit.toml").write_text((kit / "kit.toml").read_text().replace('models = ["script"]', 'models = ["script", "many/*", "shut/*", "local/*"]\nwho = true')); (kit / "window.py").write_text('@wrap("mends")\ndef _(below, model): return "/mended" if model["name"] == "shut/*" else below\n@command\ndef mended():\n  """Make it ready."""\n  notice("the way to a key is open", "dim", 9)\n')
   (kit / "script.py").write_text(SCRIPT); (kit / "script.py").chmod(0o755)
   (kit / "words").write_text(WORDS.get(name, 'say("heard")'))
   return base
