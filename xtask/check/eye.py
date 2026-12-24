@@ -83,7 +83,9 @@ def windows():
     if not (stand := BEDS / "bin" / name).exists(): stand.write_text(f'#!/bin/sh\necho "$@" >> "$FURB_OPENED"\n'); stand.chmod(0o755)
   if str(BEDS / "bin") not in os.environ["PATH"].split(":"): os.environ["PATH"] = f"{BEDS / 'bin'}:{os.environ['PATH']}"
   for left in pathlib.Path("/tmp").glob("furb-window-*"):  # a command that ends after its window writes its end once more, so an empty shell of the folder comes back
-    if not (left / "home/furb.toml").exists() and time.time() - left.stat().st_mtime > 600: shutil.rmtree(left, ignore_errors=True)
+    try: aged = time.time() - left.stat().st_mtime > 600
+    except FileNotFoundError: continue  # another window took it away at this moment
+    if aged and not (left / "home/furb.toml").exists(): shutil.rmtree(left, ignore_errors=True)
   for left in BEDS.iterdir():  # a bed that ended stays for who opens it again today, at some 6 GB each
     if (left / "home").exists() and not left.with_name(f"{left.name}.sock").exists() and time.time() - left.stat().st_mtime > KEPT: ends(left); shutil.rmtree(left, ignore_errors=True)
   if old := [one for one in (*snapshots.iterdir(), *(BEDS / "bin").glob("furb-*")) if time.time() - one.lstat().st_ctime > KEPT]:  # each landing brings a program and its first snapshots: 6 GB came in seven hours
@@ -412,7 +414,7 @@ def script(program):
   return "\n---\n".join(window.WORDS[name] for name in names), any(name in window.BARE for name in names)
 
 def staged(program, size=(120, 40), plant="", outside=True):
-  """A new window on a script, once it can take keys. plant is the window.py of one more kit, and with no outside each kit is off that has a program of its own with more than json, sys and time, since that can reach an account, the network or a microphone."""
+  """A new window on a script, once it can take keys. plant is the window.py of one more kit, and with no outside each kit is off that has a program of its own which can reach an account, the network or a microphone."""
   words, bare = script(program) if isinstance(program, str) else program
   window, os.environ["FURB_OPENED"] = windows(), f"{BEDS}/bin/opened.{os.getpid()}"
   window.WORDS["eye"] = words
@@ -422,7 +424,9 @@ def staged(program, size=(120, 40), plant="", outside=True):
     (kit := base / "home/kits/zz").mkdir()
     (kit / "window.py").write_text(plant); (kit / "kit.toml").write_text('about = "one more"\ndefault = true\n')
   if not outside and not bare:
-    own = lambda kit: [p for p in kit.glob("*.py") if p.stem not in ("agent", "check", "window", "look") and not p.stem.startswith("try") and set(re.findall(r"\w+", " ".join(re.findall(r"(?m)^\s*(?:import|from) (.*)$", p.read_text())))) - {"json", "sys", "time"}]
+    calm = {"collections", "datetime", "json", "os", "pathlib", "re", "sqlite3", "subprocess", "sys", "time"}  # and of commands git alone, so the kit agents stays on with its look at the past
+    reaches = lambda said: {*re.findall(r"\w+", " ".join(re.findall(r"(?m)^\s*(?:import|from) (.*)$", said)))} - calm or re.search(r"""os\.system|subprocess\.(?:run|Popen|call|check_\w+)\((?!\[["']git["'])""", said)
+    own = lambda kit: [p for p in kit.glob("*.py") if p.stem not in ("agent", "check", "window", "look") and not p.stem.startswith("try") and reaches(p.read_text())]
     with open(base / "home/furb.toml", "a") as to: to.write("".join(f"kits.{p.parent.name}.on = false\n" for p in ROOT.glob("kits/*/kit.toml") if own(p.parent)))
   w = window.Window(base, *size)
   w.until("to main +script", 60)
