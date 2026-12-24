@@ -1,0 +1,12 @@
+goal = "One key or word opens from anywhere the list of all sessions."
+model = '''
+say("Heard.")
+'''
+steps = [
+  "keys=go<enter>",
+  "until=Heard",
+  "keys=<ctrl+p>",
+  "type=sessions",
+  "wait=1",
+  "until=(?i)(all|list|other|go to|open)[^“\\n]*\\bsessions\\b(?!”)",
+]

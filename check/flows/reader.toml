@@ -1,0 +1,12 @@
+goal = "He takes an agent from the list at the input, and the page goes to that agent at once."
+model = '''
+say("Heard.")
+'''
+steps = [
+  "keys=/start_agent docs<enter>",
+  "until=docs +(now|\\d+[sm])",
+  "type=@do",
+  "until=an agent",
+  "keys=<enter>",
+  "until=← docs",
+]

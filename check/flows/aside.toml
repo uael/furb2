@@ -1,0 +1,19 @@
+goal = "He puts a draft away, sends a short word first, and has the draft back."
+model = '''
+say("Heard.")
+'''
+steps = [
+  "type=my long plan",
+  "keys=<ctrl+s>",
+  "until=a draft waits",
+  "gone=my long plan",
+  "keys=<ctrl+s>",
+  "until=┃ my long plan",
+  "gone=a draft waits",
+  "keys=<ctrl+s>",
+  "until=a draft waits",
+  "type=a short word",
+  "keys=<enter>",
+  "until=Heard",
+  "until=┃ my long plan",
+]

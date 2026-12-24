@@ -1,0 +1,21 @@
+goal = "An agent that was put away opens again by one press with all that it knew."
+model = '''
+say("Heard.")
+'''
+steps = [
+  "keys=/start_agent docs<enter>",
+  "until=docs +(now|\\d+[sm])",
+  "keys=@docs<enter>",
+  "until=← docs",
+  "keys=the word is walrus<enter>",
+  "until=Heard",
+  "keys=<esc>",
+  "gone=← docs",
+  "keys=/retire docs<enter>",
+  "gone=docs +(now|\\d+[sm])",
+  "keys=@docs<enter>",
+  "until=walrus",
+  "keys=are you there<enter>",
+  "wait=2",
+  "until=(?s)are you there.*Heard",
+]

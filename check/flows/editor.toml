@@ -1,0 +1,11 @@
+goal = "He writes his draft in his own editor and has it back in the input."
+model = '''
+say("Heard.")
+'''
+steps = [
+  "type=my long plan",
+  "keys=<ctrl+p>",
+  "type=editor",
+  "until=Find “editor”",
+  "until=(?i)(own|your|an) editor",
+]
