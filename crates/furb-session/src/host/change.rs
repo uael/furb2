@@ -294,7 +294,9 @@ impl Host {
       };
       if by.is_empty() {
         let path = self.running.sources.get(&kit).map_or_else(String::new, |source| source.path.display().to_string());
-        self.tell(MAIN, Some(format!("not taken {kit} {}", digest(text.as_bytes()))), ["@people", &format!("{path} is not taken, and the text before it runs on: {why}")])?;
+        // An event and no message to people: they cannot repair it, and an agent can. The engine and the kits say who does, and tell people.
+        let (key, said) = (Some(format!("not taken {kit} {}", digest(text.as_bytes()))), json!(["untaken", path, why]).to_string());
+        self.agents.get_mut(MAIN).map_or(Ok(()), |main| main.hear(Event { key, said, ..Event::default() }, None))?;
       }
       self.running.refused.insert(kit, (text, why.to_owned()));
     }

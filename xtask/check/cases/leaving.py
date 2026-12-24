@@ -8,6 +8,6 @@ def leaving(s):
   for kid in kids: s.answer(s.ask(f"hold {kid}", hold, to=kid), kid)
   (kit / "agent.py").write_text("N = 2\nfor _ in range(3_000_000): pass\n")  # so the trial in a new agent takes a while, and the kids go in it
   for kid in kids: time.sleep(0.4); s.send({"key": f"end {kid}", "to": kid, "end": "keep"})
-  told = lambda: [said for said in s.said("message", calls=False) if "is not taken" in str(said)]
+  told = lambda: s.said("untaken", calls=False)
   s.until("the new text", 60, lambda: told() or [said for said in s.said("kit", calls=False) if "N = 2" in str(said)])
   law(not told(), "a good text is refused:", told())
