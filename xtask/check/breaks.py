@@ -1172,10 +1172,14 @@ def leftovers(s):
   law(s.answer(f"ask{got['row']}", most=60) == "done", "six replies give", s.said("answer"))
   law(s.answer(s.ask("a", "await bash('sleep 300 & echo $! > pid')\nfor _ in range(70): await bash('true')\nanswer('done')"), most=120) == "done", "the commands give", s.said("answer"))
   s.rest(); stand = lambda kind: sorted(int(p.name.removeprefix(kind)) for p in s.jobs.iterdir() if p.name.startswith(kind))
+  goes = time.monotonic() + 20  # a folder goes beside the work of the session, so one can still stand as it comes to rest
+  while (len(stand("bash")), len(stand("reply"))) != (65, 4) and time.monotonic() < goes: time.sleep(0.05)
   left = [p for p in s.jobs.iterdir() if "sleep 300" in (p / "job.json").read_text()]
   law(len(stand("bash")) == 65 and left and len(stand("reply")) == 4, "after 77 commands, of which one still runs in part, and 7 replies there stand", stand("bash"), left, stand("reply"))
   os.kill(int(s.file("pid")), signal.SIGKILL); s.again()
   law(s.answer(s.ask("b", "await bash('true')\nanswer('done')")) == "done", "the next command gives", s.said("answer")); s.rest()
+  goes = time.monotonic() + 20
+  while (len(stand("bash")) != 64 or left[0].exists()) and time.monotonic() < goes: time.sleep(0.05)
   law(len(stand("bash")) == 64 and not left[0].exists(), "once nothing of it runs there stand", stand("bash"))
 
 @case
