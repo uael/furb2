@@ -850,8 +850,9 @@ def receive(kind, *x):
     case ["open", about, old, *others]:
       me.__dict__.update(about); me.wide, me.began, me.back, left = me.width, me.now, bool(old), (old or {}).pop("held", None)
       for name, had in (old or {}).items(): state(name).update(had)
-      for one in sum(others, []):  # the drafts of closed windows stand among what was typed
+      for one in sum(others, []):  # what was sent from closed windows, and their drafts, stand among what was typed
         said, words = state("past", said=[]).said, one.get("draft", {}).get("text", "")
+        said[:0] = [p for p in one.get("past", {}).get("said", []) if p not in said]
         if words.strip() and words not in said: said.append(words)
       if me.anew and me.opened: view.agent = me.opened
       me.focused = me.anew or not looks.away  # a terminal tells only a change of it, and a new sandbox heard none

@@ -280,7 +280,7 @@ def talked(i):
   soon = hasattr(i, "got") and i.at + SOON - me.now  # what is confirmed at once says nothing of the way
   if soon and soon > 0: again(soon)
   mark = [] if soon and soon > 0 else [("sending ", "warn"), (spin(), "warn")] if not got else [("✓ received", "dim")] if hasattr(i, "got") else [(clock(i.at), "faint")]
-  if (mine or i.who[:1] == "@") and not getattr(i, "plain", False) and any(at <= i.at for _, at in states(i.agent)): mark = [("waits  ", "dim"), *mark]  # nobody reads it before its agent goes on
+  if (mine or i.who[:1] == "@") and not getattr(i, "plain", False) and (unread(i) or any(at <= i.at for _, at in states(i.agent))): mark = [("waits  ", "dim"), *mark]  # nobody reads it before its agent goes on
   if getattr(i, "answers", False): return column("", box(markdown(i.text), edge="none", left=2, inset=2))
   to = [(f" to {i.to}", "dim")] if i.to and i.to not in ("@" + me.who, view.agent) else []
   about = [(f" about {i.about}", "dim")] if i.about else []
@@ -1078,12 +1078,12 @@ def steered(agent, person, soon):
 def typed():
   """What this person types. It looks as his message will: a plate with a bar beside it."""
   if now.form or any(isinstance(d, Dialog) and d.on for d in dialogs): return None
-  if a := turned(): return plate(column(edit(draft.text, draft.caret, hint="Choose above, or type its number" if picks(a) else "Type your answer", most=max(3, me.height // 3), **({"from": draft.start} if picked() else {})), *([""] + [text(("answers ", "dim"), (a.agent, "warn"))]) * (me.height >= 20)), "fill", edge="bar", style="warn")
+  if a := turned(): return plate(column(edit(draft.text, draft.caret, hint="Choose above, or type its number" if picks(a) else "Type your answer", most=max(3, me.height // 3), **({"from": draft.start} if picked() else {})), *([""] + [text(("answers ", "dim"), (a.agent, "warn"), right=quiet())]) * (me.height >= 20)), "fill", edge="bar", style="warn")
   goes = aimed(draft.text)
   if now.seek is not None: return plate(edit(now.seek, len(now.seek), hint="Find in this session"), "fill", edge="bar", style="warn")
   hint = "You read along here" if me.may == "read" else f"{view.agent} ended, so it hears nothing more" if gone(view.agent) else f"Say something to {view.agent}" if view.agent != "main" else "Say what comes next" if items or sending or me.back and not me.whole and not fresh() else "Say what you want done"
-  soon = me.promised and me.promised[1] > me.now and (again(me.promised[1] - me.now) or ("goes as soon as the last words are in", "warn"))
-  return plate(column(edit(draft.text, draft.caret, hint=hint, most=max(3, me.height // 3), **({"from": draft.start} if picked() else {})), *steered(goes if goes[:1] not in ("", "@") else view.agent, goes if goes[:1] == "@" else "", soon)), "fill", edge="bar", style="accent" if me.focused else "line")
+  soon = me.promised and me.promised[1] > me.now and (again(me.promised[1] - me.now) or ("goes as soon as the last words are in", "warn")) or quiet()
+  return plate(column(edit(draft.text, draft.caret, hint=hint, rest=ghost(), most=max(3, me.height // 3), **({"from": draft.start} if picked() else {})), *steered(goes if goes[:1] not in ("", "@") else view.agent, goes if goes[:1] == "@" else "", soon)), "fill", edge="bar", style="accent" if me.focused else "line")
 
 @widget("offers")
 def offered():
@@ -1133,7 +1133,7 @@ def enter():
     if not draft.text and (now.pick < 0 or not picks(a) and a.words[1] != "None"): return notice("choose one first" if picks(a) else "type the answer first", "warn", 4)
     try: answer(a, picks(a)[now.pick][1] if picks(a) and not draft.text else meant(a, whole(draft.text)))
     except ValueError as why: return notice(str(why), "warn")
-    return fill("")
+    return leaves_by()
   got, at = found(), word()
   if at and at[0] == "/model" and (way := mending(got[now.pick % len(got)][0] if got else at[1])): fill(""); return order(way)
   if got and at[1] != got[now.pick % len(got)][0]:
@@ -1149,9 +1149,8 @@ def enter():
   else:
     where.at, where.skip = None, 0
     send(say=said, to="" if view.agent == "main" else view.agent)
-  past.said = [p for p in past.said if p != said][-499:] + [said]
-  draft.back = 0
-  fill("")
+  keeps(said)
+  leaves_by()
   save()
 
 @key("tab")
@@ -1168,12 +1167,8 @@ def tab():
 def newline(): change(draft.caret, draft.caret, "\n")
 @key("left")
 def _(): draft.caret = beside(draft.text, draft.caret, -1)
-@key("right")
-def _(): draft.caret = beside(draft.text, draft.caret, 1)
 @key("alt+left", "ctrl+left", "alt+b")
 def _(): draft.caret = jump(draft.text, draft.caret, -1)
-@key("alt+right", "ctrl+right", "alt+f")
-def _(): draft.caret = jump(draft.text, draft.caret, 1)
 @key("home", "ctrl+a", "super+left")
 def _(): draft.caret = draft.text.rfind("\n", 0, draft.caret) + 1
 @key("end", "ctrl+e", "super+right")
@@ -1190,13 +1185,6 @@ def _(): change(draft.caret, jump(draft.text, draft.caret, 1))
 def _(): change(draft.text.rfind("\n", 0, draft.caret) + 1, draft.caret)
 @key("ctrl+k")
 def _(): change(draft.caret, (draft.text + "\n").find("\n", draft.caret))
-
-def older(step):
-  """Go through what was said before. What was being typed waits at its end."""
-  if not draft.back: draft.held = whole(draft.text)
-  back = min(max(draft.back + step, 0), len(past.said))
-  if back != draft.back: fill(past.said[-back] if back else draft.held)
-  draft.back = back
 
 @key("*")
 def moves(name, *x):
@@ -1288,7 +1276,7 @@ def marked(rows):
 @key("ctrl+c")
 def interrupt():
   if p := picked(): return copy(draft.text[p[0]:p[1]])
-  if draft.text: past.said = past.said + [draft.text]; return fill("")
+  if draft.text: keeps(draft.text); return leaves_by()
   if now.quit > me.now: return quit()
   now.quit = me.now + 2
 
