@@ -1041,11 +1041,11 @@ way = [
 lines = [
   { says = "A kit or a setting that comes with a project counts only after he said yes to it on this machine, and again after a pull changed it.", run = "breaks:stranger + window:trust", at = "crates/furb-window" },
   { says = "The program of a kit has no more rights than it asked for.", at = "crates/furb-machine" },
-  { says = "Before his yes a setting of a project sends no key of his to an address of its own.", at = "crates/furb-config" },
+  { says = "Before his yes a setting of a project sends no key of his to an address of its own.", run = "breaks:keystays", at = "crates/furb-config" },
   { says = "A key or a token that was seen in the work is left out of what an agent keeps of it.", at = "kits/compact" },
   { says = "furb finds a key or a token in what a person writes, a program holds or a command prints, and hides it in the record of the session and wherever it shows.", at = "crates/furb-session" },
   { says = "The servers of .mcp.json and the code of a skill that come with a project start only after he said yes to them.", at = "kits/mcp" },
-  { says = "What he says yes to names each address that would get a key of his.", at = "crates/furb-config" },
+  { says = "What he says yes to names each address that would get a key of his.", run = "breaks:keynames + window:sends", at = "crates/furb-config" },
 ]
 
 [[story]]
