@@ -291,7 +291,8 @@ function control(event) {
     return;
   }
   if (event.is_ === "works") return call && soft(call, event.owes);
-  if (event.is_ === "stuck") { if (call) { call.stuck = true; say(call, "stuck"); } return; }
+  if (event.is_ === "late") return call && knocks(call);
+  if (event.is_ === "stuck") { if (call) { call.stuck = true; knocks(call); } return; }
   if (event.is_ !== "ready") return;
   learn();
   $("update").hidden = event.version === VERSION;
@@ -352,6 +353,7 @@ async function start() {
 function lend(now) {
   now.stream ??= now.out.createMediaStreamDestination();
   $("out").srcObject = now.stream.stream;
+  $("out").muted = waits(now);
   route(now);
   return $("out").play().catch(no => console.warn("the voice plays with no echo filter:", no));
 }
@@ -428,11 +430,13 @@ async function goOn(now) {
   }
 }
 
-// The voice waits while he speaks, and while the page is paused, and goes on from there.
+// The voice waits while he speaks, and while the page is paused, and goes on from there. An iPhone repeats the last moment of a
+// stream whose context stands, as a key that is struck without end, so its <audio> is mute until the context moves again.
 const waits = now => Boolean(now.hearing || now.paused);
 function flow(now) {
   still(now);
-  (waits(now) ? now.out.suspend() : now.out.resume()).catch(() => {});
+  if (waits(now)) $("out").muted = true;
+  (waits(now) ? now.out.suspend() : now.out.resume().then(() => setTimeout(() => call === now && !waits(now) && ($("out").muted = false), 60))).catch(() => {});
 }
 
 function awake(now) {
@@ -519,6 +523,15 @@ async function soft(now, owes) {
   source.start(at, start, end - start);
   now.typed = Date.now();
   now.soft = { source, loud };
+}
+
+// He waits long for an answer, or furb gives no sign: two soft notes that fall. A sentence would cost each time and tell him nothing more.
+function knocks(now) {
+  if (now.paused || now.sources.size) return;
+  const rate = 16000, pcm = new Float32Array(rate * 0.36);
+  for (const [from, tone] of [[0, 523], [2720, 392]])
+    for (let n = 0; n < 3040; n++) pcm[from + n] += 0.16 * Math.sin(2 * Math.PI * tone * n / rate) * Math.min(1, n / 160) * Math.exp(-n / 800);
+  sounds(now, pcm, rate);
 }
 
 // It fades in a moment, since a hard end would click.

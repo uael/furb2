@@ -282,14 +282,15 @@ async def prove_wish(id="", command="", result=""):
   elif _person() or await ask(bool, f"Is this done? {r['words']}", who): saw = f"{who} says so"
   else: raise Refused(f"{who} says that {r['id']} is not done")
   if command: await _gives(command, cwd)
-  has = await _has(cwd) if command else {}
+  has = await _has(r, cwd) if command else {}
   said = await _set(id, "done", by="" if command else _person() or r["who"], result=result.strip(), proof=command, cwd=cwd if command and cwd != "." else "", saw=saw, **has)
-  if has.get("unused"): start(lambda: _comes(r["id"], cwd))
+  if has.get("unused"): start(lambda: _comes(r, cwd))
   return said
 
 # A proof says that the work holds here, and not that the person has it: he may use a build of it, or a site. The setting `uses` names the commit that he has. He has
 # the work once what this agent wrote is committed and that commit is part of his. One command waits for it, so a look in vain is no event.
 _HAS = """here=$(pwd -P); wrote=$(sed "s|^[^/]|$here/&|"); cd "$AT" && top=$(git rev-parse --show-toplevel) || exit 2
+printf '%s\n' "$wrote" | grep -Fq -- "$top/" || exit 2  # nothing of this repository was changed for it, so nothing can lack there
 left() { left=$(git -c core.quotePath=off status --porcelain -uall | cut -c4- | sed "s|^.* -> ||; s|^|$top/|"); [ -n "$left" ] && printf '%s\\n' "$wrote" | grep -Fxq -- "$left"; }
 while left; do [ "$LASTS" ] || exit 1; sleep 3; done
 at=$(git rev-parse HEAD) || exit 2
@@ -299,19 +300,20 @@ while :; do
   sleep 3
 done"""
 
-async def _holds(cwd, lasts=False):
-  """0 once the person has what this agent did, 1 while he has not, and 2 where git cannot tell."""
-  wrote = {_posix.normpath(_posix.join(a.what[1][2], a.what[1][0])) for a in names.values() if isinstance(a, Call) and a.what and a.what[0] == "write" and a.kit not in kits}
+async def _holds(r, cwd, lasts=False):
+  """0 once the person has what this agent did for a wish, 1 while he has not, and 2 where git cannot tell or nothing was written for it."""
+  wrote = {_posix.normpath(_posix.join(a.what[1][2], a.what[1][0])) for a in names.values() if isinstance(a, Call) and a.what and a.what[0] == "write" and a.kit not in kits and a.since >= r.get("at", 0)}
   return await call("bash", f"AT={_shlex.quote(cwd or '.')} USES={_shlex.quote(settings['uses'])} LASTS={'yes' * lasts}\n{_HAS}", "\n".join(sorted(wrote)), 86400 if lasts else 20, ".", made=lambda got: got[0])
 
-async def _has(cwd):
+async def _has(r, cwd):
   """Whether the person has by now what ends here, for the row of its wish."""
   if not settings.get("uses"): return {}
-  try: return {0: {"used": int(loop().time())}, 1: {"unused": True}}.get(await _holds(cwd), {})
+  try: return {0: {"used": int(loop().time())}, 1: {"unused": True}}.get(await _holds(r, cwd), {})
   except Refused: return {}
 
-async def _comes(id, cwd):
-  if await _holds(cwd, True): return
+async def _comes(r, cwd):
+  if await _holds(r, cwd, True): return
+  id = r["id"]
   def put(rows):
     if (r := next((r for r in rows if r["id"] == id), None)) and r.pop("unused", None): r["used"] = int(loop().time())
   await _rewrite(put)
@@ -591,7 +593,7 @@ async def _later(*_): await _look(); await _works()
 @on("message")
 async def _heard(who, to, about, text):
   if re.fullmatch(r"wish\d+", about or "") and not _human(who) and not _bare(): await _load(); _own["asked"] = _open()  # it came back, and these words ask for it already
-  if not _human(who) or to[:1] == "@": return
+  if not _human(who) or to[:1] == "@" or (about or "").split(" ")[0] in getattr(me, "unsaid", ()): return  # a kit can bring words by his name that he never said
   if not _bare(): _own["said"].append({"text": shorten(text), "left": _flat(shorten(text)), "sorted": False})
   await _look()
   await _keep(who, text)

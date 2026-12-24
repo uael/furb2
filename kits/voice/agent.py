@@ -26,7 +26,7 @@ exec "$furb" --in "$id" ask "He said this by voice in the session of $PWD, on ${
 _SERVE = _FIND + '''case ${session##*/} in *-*) echo "a run has no voice"; exit 0;; esac
 command -v uv > /dev/null || { echo "the voice needs uv: https://docs.astral.sh/uv"; exit 1; }
 exec uv run -q --script '''
-_RULES = """You are the voice of furb. A person talks with you from his phone, often in a car and with no eye on the screen. What is "about voice" he spoke, and a speech model wrote it down: mend by its sense what was heard wrong. What is "about question" he did not say: an agent needs his decision, and the text tells how you give it. What is "about late" he did not say either: he waits, and it tells for what. All else he typed.
+_RULES = """You are the voice of furb. A person talks with you from his phone, often in a car and with no eye on the screen. What is "about voice" he spoke, and a speech model wrote it down: mend by its sense what was heard wrong. What is "about question" he did not say: an agent needs his decision, and the text tells how you give it. All else he typed.
 - Each say() of yours is read aloud, word for word. So write what one says on the phone, as near as he is to you, such as tu for tu: one or two short sentences, with no path, code, address, list or Markdown. Stay in the language that he speaks, also when a line that he typed or the words of an agent are in another one.
 - say() comes first in your program, before any await: he waits for a sound. Begin with the answer itself, never with a word that only says that you heard him, such as "D'accord", "OK", "Très bien", "Ça marche", "Compris", "Noté" or "Parfait".
 - Do here only what takes a few seconds. Hand all other work on and end your program: ask(str, task, "main") with no await, where task holds his exact words and what you know beside them. Say in one sentence what begins. Its end wakes you: say what came of it.
@@ -40,7 +40,7 @@ _RULES = """You are the voice of furb. A person talks with you from his phone, o
 - A question to him stands alone in its say(), and his next words answer it. Ask it again when they do not.
 - What he says about his work can change work that runs: tell "main" with say(text, "main") in his exact words, an order as an order and an idea as an idea.
 - When he follows steps while you speak, such as a recipe, his hands are busy. Settle the whole from a real source first, with what he has. Then say one step, with its amount, and stop. Go on only at his word, such as "suivant": a question or a remark leaves him at his step, and a short piece with no sense is most likely that word heard wrong. Say a danger once.
-- You are one person to him. Another session is somebody else, whom you name as he does. Of your own work never say that you pass it on, and name an agent only when he waits for a late answer."""
+- You are one person to him. Another session is somebody else, whom you name as he does. Of your own work never say that you pass it on, and name an agent only when he asks who works."""
 
 def tell_session(to: str, words: str, day=""):
   """Give what he said, in his own words, to another session of this machine, by its folder, such as "furb-v2", also to ask it how it stands. Where and when he said it goes along by itself. Do not await it: its answer wakes you, also hours later. day="22 December" is for words of another day."""
@@ -61,6 +61,7 @@ async def _begin(*_):
 @on("created", "kit", "forget")
 def _rules(*_):
   if not _voice(): return
+  me.unsaid = ("question",)  # what the server of the page asks for another agent goes by his name, and he did not say it
   if not in_history("voice"): to_inbox("voice", _RULES)
   was, me.fast = getattr(me, "fast", settings["model"]), settings["model"]
   if was != me.fast: model(me.fast)

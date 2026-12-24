@@ -51,7 +51,6 @@ STUCK = 6  # how long the session may give no proof of its work before the page 
 PHRASES = {
   "lost": "Je n'ai plus de réseau. Continue, je garde ce que tu dis.",
   "back": "C'est bon, le réseau est revenu.",
-  "stuck": "Je suis bloqué, je n'avance plus. J'essaie encore.",
 }
 SOUND, EVENT, BEHIND = 0, 1, 2  # the kinds of a message. BEHIND is a sound after which the phone has more to send at once
 AGAIN = aiohttp.ClientError, OSError, TimeoutError, ValueError, KeyError  # what a later try can cure
@@ -553,16 +552,17 @@ class Talk:
       await self.phone.say(is_="life", down=room.ill, works=room.works, owes=room.asked and room.works, waits=len(self.store.box()), why=why)
 
   async def late(self):
-    """He need not ask whether his question went out: he is told who works on it while its answer is late, and never into other talk."""
+    """He need not ask whether his question went out: a small sound says that its answer is late and known, never into other talk. No model is asked for it."""
     while True:
       await asyncio.sleep(1)
       talks = self.hears_him or self.pieces or self.queue or self.mouth
       if self.phone.here and not talks and time.monotonic() - max(self.until, self.ended, self.broke) > STILL:
-        self.room.late()
+        if self.room.late():
+          await self.phone.say(is_="late")
 
   async def pulse(self):
     """While the session works for him, tell the page so each few seconds, and only when the session just answered. The page has no other reason to
-    sound, so a quiet page means that something stopped, and a sentence says what."""
+    sound, so a quiet page means that something stopped, and the small sound says so."""
     since = told = None  # when the session was first asked and gave no answer, and whether the page said so
     while True:
       await asyncio.sleep(0.25)

@@ -48,7 +48,7 @@ BASE = TMP / f"furb-voice/{os.getpid()}"
 SECOND = array.array("h", [int(3000 * math.sin(i / 9)) for i in range(24000)]).tobytes()
 STORY = " ".join(f"In month {n} the team added part {n} and tested it." for n in range(1, 12))
 FRAME = 1600
-KEPT = {"Je n'ai plus": 22050, "C'est bon, le": 22000, "Je suis bloqué": 21000}  # what the page keeps has a rate each, so its sound tells which one it is
+KEPT = {"Je n'ai plus": 22050, "C'est bon, le": 22000}  # what the page keeps has a rate each, so its sound tells which one it is
 SCRIPT = '''#!/usr/bin/env python3
 """The reply after n replies of an agent is part n of its file, and what follows the last part says nothing."""
 import json, pathlib, sys
@@ -436,19 +436,19 @@ async def elsewhere(yard, phone):
   assert len(yard.log("message")) == 1, yard.log("message")
 
 
+def lates(phone): return [at for at, state in phone.states if state.get("is_") == "late"]
+
+
 async def late(yard, phone):
-  """An answer is late: he is told who works on it, at what and since when, with no question of his. He hears it again only after three times as long."""
+  """An answer is late: a small sound says so and no sentence, so no model is asked and nothing is read aloud. It comes again only after three times as long."""
   await phone.speak(speech("Please count all the files of the project."))
-  told = lambda: [one for one in yard.log("message") if one[2] == "late"]
-  await until("a second word on what he waits for", lambda: len(told()) == 2)
-  text = told()[0][3]
-  assert '"count the files", since ' in text and "the main agent works on it. Now the command `until [ -e go ]" in text and "voice.py" not in text, text
-  asked, *times = yard.times("said like '[\"ask\"%' or said like '%\"late\"%'")
-  assert times[0] - asked >= 4 and times[1] - asked >= 12, f"he is told {[one - asked for one in times]} s after the ask"
-  await until("what he hears of it", lambda: len(phone.told("rests")) == 3)
+  await until("a second sound for what he waits for", lambda: len(lates(phone)) == 2)
+  first, second = lates(phone)
+  assert second - first >= 7, f"it comes again after {second - first} s"
   (yard.room / "go").touch()
   await until("the answer", lambda: "There are forty two." in phone.texts("furb"))
-  assert phone.texts("furb") == ["I count them.", "The main agent counts them.", "It still counts.", "There are forty two."], phone.texts("furb")
+  assert phone.texts("furb") == ["I count them.", "There are forty two."], phone.texts("furb")
+  assert len(yard.log("message")) == 1, yard.log("message")
 
 
 async def known(yard, phone):
@@ -457,7 +457,8 @@ async def known(yard, phone):
   await until("the question", lambda: any(one[2].startswith("question") for one in yard.log("message")))
   await asyncio.sleep(12)
   abouts = [one[2] for one in yard.log("message")]
-  assert abouts[-1].startswith("question"), abouts
+  assert len(abouts) == 2 and abouts[-1].startswith("question"), abouts
+  assert not lates(phone), "he hears that his own decision is late"
 
 
 async def over(yard, phone):
@@ -605,9 +606,9 @@ CASES = {  # each with what is written down, and the programs of the agent that 
     ['answer(await choose("Which store?", {"files": "a person can read them", "table": "fast with many rows"}, best="files", within=3600))']),
   elsewhere: (["Ask the big shop how far it is."], ['say("I ask it.")\ntell_session("big shop", "How far are you, and what\'s \\"left\\"?")', 'say(re.search("All .+ done[.]", "\\n".join(text for name, text in history if name.startswith("bash")))[0])'],
     ['answer("All four parts are done.")']),
-  late: (["Count the files."], ['say("I count them.")\nask(str, "count the files", "main")', 'say("The main agent counts them.")', 'say("It still counts.")', 'say("There are forty two.")'],
+  late: (["Count the files."], ['say("I count them.")\nask(str, "count the files", "main")', 'say("There are forty two.")'],
     ['await bash("until [ -e go ]; do sleep 0.2; done")\nanswer("42")']),
-  known: (["Clean the folder."], ['say("I look.")\nask(str, "clean the folder", "main")', 'say("May I delete the old file?")'], ['answer(str(await ask(bool, "May I delete `old.csv`?", "@people")))']),
+  known: (["Clean the folder."], ['say("I look.")\nask(str, "clean the folder", "main")', 'say("May I delete the old file?")'], ['a = call("ask", "@people", "None", "main begins work by itself: job1", [{"state": "jobs", "goes": True}])\na.by = None\nanswer(str(await ask(bool, "May I delete `old.csv`?", "@people")))']),
   over: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']), lost: (["Count the files."] * 3, FILES),
   still: (["Count the files."], FILES), away: (["Count the files."], ['await bash("until [ -e go ]; do sleep 0.2; done")\n' + FILES[0]]), typed: ([], FILES), stranger: ([], []), off: (["Count the files."], FILES),
 }
@@ -628,10 +629,10 @@ PLANTS = [
   (elsewhere, "agent.py", '--in "$id" ask "He said', '--in "$id" say "He said'),
   (elsewhere, "agent.py", "in the session of $PWD, on", "on"),
   (elsewhere, "agent.py", "bare(part[last]) == to", "0"),
-  (late, "voice.py", "        self.room.late()\n", "        pass\n"),
+  (late, "voice.py", "        if self.room.late():\n", "        if False:\n"),
   (late, "room.py", "int(math.log(gone / LATE, MORE))", "int(gone / LATE)"),
-  (late, "room.py", 'since {ago(waited[name])}: {"the main agent"', 'since {ago(waited[name])}: {"somebody"'),
-  (known, "room.py", 'if to[:1] != "@" and to not in (*seen, agent):', 'if to[:1] == "@": yield "he is asked"\n          else:'),
+  (known, "room.py", 'if to[:1] != "@" and to not in (*seen, agent) and', 'if to[:1] == "@" or'),
+  (known, "room.py", 'if said.get("state"):', "if False:"),
   (over, "voice.py", "    while (left := self.until - time.monotonic()) > 0:\n", "    while False:\n"),
   (over, "voice.py", "    self.missed += filter(None, self.owed.values())\n", ""),
   (lost, "voice.py", 'folder / "kept.db"', '":memory:"'),
@@ -650,7 +651,7 @@ PLAYED = """window.played = [];
 for (const node of [AudioBufferSourceNode, OscillatorNode]) {
   const start = node.prototype.start;
   node.prototype.start = function (...given) {
-    const kind = { 24000: "voice", 22050: "lost", 22000: "back", 21000: "stuck" }[this.buffer?.sampleRate] ?? "soft";
+    const kind = { 24000: "voice", 22050: "lost", 22000: "back", 16000: "late" }[this.buffer?.sampleRate] ?? "soft";
     played.push([kind, this.buffer?.duration ?? 0]);
     return start.apply(this, given);
   };
@@ -754,9 +755,10 @@ async def seen(yard, browser, talk, folder, webkit):
     await state("Listening")
   else:
     await state("Hearing you")
+    assert await page.evaluate("document.querySelector('#out').muted"), "while he speaks an iPhone repeats the last moment of the sound, as a key without end"
     await says("I count them.")
     await sounds("soft")
-    assert await page.evaluate("!document.querySelector('#out').paused && call.plays"), "the voice does not play as a stream, so an iPhone would hear it"
+    assert await page.evaluate("(out => !out.paused && !out.muted && call.plays)(document.querySelector('#out'))"), "the voice does not play as a stream, so an iPhone would hear it"
     await shot("works")
     await says("There are forty two.")
     network.turn(False)

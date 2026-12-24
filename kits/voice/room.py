@@ -1,5 +1,5 @@
 """room: the session as its voice sees it. It is a client of the socket like any window: it reads the log, and says what a person said in his name."""
-import asyncio, json, math, os, pwd, secrets, shlex, subprocess, time
+import asyncio, json, math, os, pwd, secrets, subprocess, time
 
 DONE = "say", "answer", "stop", "forget", "first_programs", "commands"  # what is over once the log holds it
 # After how many seconds an answer is late, and how many times as long he waits before he hears of it again: 30 s, 90 s, 4.5 min, 13 min. On the day
@@ -69,6 +69,8 @@ class Room:
         self.passed.add((agent, name))
         # What choose() says of each answer stands beside the question, for any client.
         said = next((one for one in words[2:3] and words[2] if isinstance(one, dict)), {})
+        if said.get("state"):
+          continue  # it says how its agent stands, such as which jobs it has, and nobody is asked anything
         best, until = said.get("best", []), said.get("until")
         looks = "".join(f"\n- {one}{' (recommended)' * (one in best)}{f': {does}' * bool(does)}" for one, (does, _) in said.get("looks", {}).items())
         if until:
@@ -82,43 +84,29 @@ class Room:
     """What the voice itself waits for. What a kit runs there for itself has no author, such as the server of the page or a copy of the files."""
     return {name: said for (agent, name), said in self.open.items() if agent == self.agent and (said[1] is not None or said[0] == "reply")}
 
-  def since(self, agent, name):
-    return ago(time.time() - self.at[agent, name])
-
-  def doing(self, agent, seen=()):
-    """What an agent does now for those who wait for it, through each agent that it asked. Nothing when it waits for a person alone, who knows it."""
+  def busy(self, agent, seen=()):
+    """Whether something goes on for those who wait for an agent, through each agent that it asked. What waits for a person alone, who knows it, is nothing."""
     names = {name for those in self.waits.get(agent, {}).values() for name in those} | {name for who, name in self.open if who == agent and name.startswith("reply")}
-    for name in sorted(names):
+    for name in names:
       match self.open.get((agent, name)):
         case ["ask", _, to, *_]:
-          if to[:1] != "@" and to not in (*seen, agent):
-            yield from (f"{'' if one.startswith('the agent ') else f'the agent {to}: '}{one}" for one in self.doing(to, (*seen, agent)))
-        case ["bash", _, command, *_]: yield f"the command `{command[:200]}` runs, since {self.since(agent, name)}"
-        case ["reply", *_]: yield f"it thinks, since {self.since(agent, name)}"
-        case [kind, *_]: yield f"{kind} runs, since {self.since(agent, name)}"
+          if to[:1] != "@" and to not in (*seen, agent) and self.busy(to, (*seen, agent)):
+            return True
+        case [_, *_]: return True
+    return False
 
   def late(self):
-    """Give the voice what he has waited for too long, so he need not ask. What he was told of a wait is kept, so a new start tells it once too."""
-    if not self.out or self.ill or any(name.startswith("reply") for name in self.own):
-      return
-    waited = {name: time.time() - self.at[self.agent, name] for name in self.own}
+    """Whether he has now waited too long for something, for the first time or for three times as long. What he was told of a wait is kept, so a new start tells it once too."""
+    own = self.own
+    if not self.out or self.ill or any(name.startswith("reply") for name in own):
+      return False
+    waited = {name: time.time() - self.at[self.agent, name] for name, said in own.items() if said[0] != "ask" or self.busy(said[2])}
     steps = {name: int(math.log(gone / LATE, MORE)) for name, gone in waited.items() if gone >= LATE}
-    told, lines = self.store["late"] or {}, []
+    told = self.store["late"] or {}
     if all(step <= told.get(name, -1) for name, step in steps.items()):
-      return
-    for name in steps:
-      kind, _, first, *words = self.own[name]
-      if kind == "ask":
-        if doing := [*self.doing(first)]:
-          lines.append(f'"{words[1][:300]}", since {ago(waited[name])}: {"the main agent" if first == "main" else f"the agent {first}"} works on it. Now {", and ".join(doing)}.')
-      elif kind == "bash" and first.startswith("to="):
-        lines.append(f'"{words[0][:300]}", since {ago(waited[name])}: the session {shlex.split(first.partition("; day=")[0])[0][3:]} was asked, and its answer is not there yet.')
-      else:
-        lines.append(f"{kind} {first[:200]}, since {ago(waited[name])}: you run it yourself.")
-    if lines:
-      self.store["late"] = steps
-      self.put(key="voice-late-" + "-".join(f"{name}.{step}" for name, step in steps.items()), to=self.agent, about="late", say="He waits for this and has heard nothing for a while:\n- "
-        + "\n- ".join(lines) + "\n[Tell him now in one short sentence who works on it and since when, and what goes on there if that means something to him. When he wanted quiet, your program is pass.]")
+      return False
+    self.store["late"] = steps
+    return True
 
   async def answers(self, agent, name, text):
     """Answer in his name what another agent asked. He must have spoken since the voice has the question, so no agent decides for him."""
@@ -182,7 +170,7 @@ class Room:
       case "message", [who, to, about, _] if not cause and who[0] == "@" and to != "@people":
         if about.startswith("question "):
           self.put_at[about] = row
-        elif about != "late":
+        else:
           self.asked, self.store["spoken"] = True, about.startswith("voice")
           self.spoke = row
       case ("say", [by, to, _, text]) | ("ask", [by, to, _, text, *_]) if cause and to in ("", "@people", self.who)[kind == "ask":] and not str(by).startswith("command"):
