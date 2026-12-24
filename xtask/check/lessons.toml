@@ -204,6 +204,7 @@ held = [
   { law = "What a person looks at stays while more comes.", case = "xtask/check/window.py scrolls" },
   { law = "Every size shows what fits and says what does not.", case = "xtask/check/window.py sizes" },
   { law = "A question takes no key that a person types for his message.", case = "xtask/check/window.py asks" },
+  { law = "A question that he answered leaves the card at once and for good, also while the session is busy.", case = "xtask/check/window.py mine", at = "kits/choose/window.py", line = 'p["line"].get("answer")): p for p', instead = 'p["line"].get("answered")): p for p' },
   { law = "Each sign completes what it names, and a wrong command keeps what was typed.", case = "xtask/check/window.py signs" },
   { law = "A part changes in the open window, and the draft and the caret stay.", case = "xtask/check/window.py widget" },
 ]
