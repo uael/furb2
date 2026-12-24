@@ -137,6 +137,7 @@ class Window:
       came.update({re.sub(r"[\d\u2800-\u28ff]+", "", row).strip(): row.strip() for row in self.text().splitlines()})
       if left <= 0: raise AssertionError(f"{sought!r} did not come in {wait} s:\n{self.brief()}" + "".join(f"\n  came and went: {row}" for bare, row in [*came.items()][-12:] if len(bare) > 9 and bare not in re.sub(r"[\d\u2800-\u28ff]+", "", self.text())) + "".join(f"\n\nanother window shows:\n{one.brief()}" for one in OPEN.values() if one is not self))
       if not self.read(min(left, 0.05)) and os.waitpid(self.pid, os.WNOHANG)[0]: raise Still(f"the window ended before {sought!r} came:\n{self.brief()}")
+    if "part of furb failed: " in self.text() and "failed" not in sought: raise AssertionError(f"a widget raised, though {sought!r} came:\n{self.brief()}")
     return time.monotonic() - began
   def rest(self, wait=0.3):
     end = time.monotonic() + wait
@@ -559,7 +560,7 @@ def signs(w):
   w.type("\x15/nope\r"); w.until("unknown command /nope"); w.until("┃ /nope")
   w.type("\x15$kn"); w.until("knit +Knit")
   w.type("\t"); w.until(r"┃ \$knit")
-  w.type("\x15@some"); w.until("@some_file.txt"); w.type("\t"); w.until("┃ @some_file.txt")
+  w.type("\x15@some"); w.until("≡ some_file.txt"); w.type("\t"); w.until("┃ @some_file.txt")
 
 PI = '''
 """One use of each thing that the interface of an extension of Pi can do."""
