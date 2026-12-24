@@ -9,6 +9,8 @@ at this before you change a word of a text for such a model, and send what its m
 OpenRouter tells what a reply cost some seconds after it, also of one that was stopped:
 `GET https://openrouter.ai/api/v1/generation?id=<the id of its events>`. `bench/bench.py` reads it, and the kit does not yet.
 
+Where a reply is a call, what a person says after it is a message of the user and no part of the result: kits/codex/AGENTS.md says what a model does otherwise.
+
 Servers on the machine of the person, as their own documents of December 2026 and a real Ollama 0.23.2 say:
 
 - Ollama answers at port 11434, LM Studio at 1234, and llama.cpp at 8080 in older releases and 9931 in newer ones.
@@ -36,6 +38,7 @@ OpenRouter signs a person in by PKCE at https://openrouter.ai/auth, as https://o
 ## The models of the machine
 
 - `here()` looks at the ports of `kits.openai.local` when furb asks which models there are, and at each ask of one of them. No program watches the ports (30): a port that is off costs a look nothing, and one that never ends an answer costs one second.
+- A server that names its models and says too late how much they read is there: it answers, and what it read stands as it was last seen. One that has no model is a question to the person at once, since no wait gives him one.
 - All of them are `local/<model>`, whatever server has them (86, against a name for each server, 60: he would have to know which server has what). A name that two of them have goes to the first port of the setting. A service that a person named `local` himself, with a url, wins.
 - What is on this machine is asked with no proxy and follows no way out of it (`opened`). With a proxy in the environment Python sends even a request to 127.0.0.1 there.
 - What was seen last stands in `here.json` of the state, so a server that is off is `no network` and is asked again, and a model that nobody has is a question to the person. The list shows what answers now alone.

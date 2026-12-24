@@ -21,6 +21,7 @@ import base64, hashlib, http.client, http.server, itertools, json, os, queue, re
 AGAIN = 'limit', 'busy', 'no network', 'hangs', 'cut'  # what a later try can cure
 STATUS = {401: 'needs a person', 402: 'needs a person', 404: 'needs a person', 413: 'too long',
   **dict.fromkeys((408, 409, 425, 429, 500, 502, 503, 504, 520, 522, 524, 529), 'busy')}
+ASKS = re.compile(r'\n\[\S+ asks: answer with [^\n]*\]\s*\Z')  # how a question to this agent ends
 LONG = re.compile('context length|context window|too long|too many tokens', re.I)
 KEEPS = 300  # how long Claude keeps what it cached, in seconds. No other host says it
 STATE = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'openai')
@@ -204,15 +205,21 @@ def images(texts):
   return found
 
 
+def speaks(name, text):
+  """Whether a person says it, or somebody asks it of this agent. A model takes what a tool gave as data, and follows only what a user says: kits/codex/AGENTS.md has the numbers."""
+  return name.startswith('@') or bool(ASKS.search(text))
+
+
 def messages(ask, calls, places=(), sight=True):
   """The system text, then the turns, with what stands together in one message. A reply or a crafted one is of the model, as text or as a call,
-  with what it thought before it. An image stands after the text that names it, and in a message of its own after a result, which takes text alone."""
+  with what it thought before it. What came after a call is its result, but for what somebody said, which follows as a message. An image stands after the text that names it, and in a message of its own after a result, which takes text alone."""
   whose = lambda turn: 'assistant' if turn[0].startswith(('reply', 'first_programs')) else 'user'
   made, more = [{'role': 'system', 'content': ask['system']}] * bool(ask['system']), whose(ask['history'][-1]) == 'assistant'
   at, seen = 0, images(text for name, text in ask['history'] if whose([name]) == 'user') if sight else {}
+  told = lambda turns: '\n\n'.join('#%s\n%s' % (name, HEAD.sub(' #', text)) for name, text in turns)
   for role, history in itertools.groupby(ask['history'] + [['go on', '']] * more, whose):
     history = [*history]
-    text = '\n\n'.join((text.strip() and text or 'pass') if role == 'assistant' else '#%s\n%s' % (name, HEAD.sub(' #', text)) for name, text in history)
+    text = '\n\n'.join(text.strip() and text or 'pass' for _, text in history) if role == 'assistant' else told(history)
     looks = [one for name in IMAGE.findall(text) * (role == 'user') if name in seen for one in (
       {'type': 'text', 'text': '[image %s]' % name}, {'type': 'image_url', 'image_url': {'url': 'data:image/%s;base64,%s' % (name.split('.')[1], seen[name])}})]
     kept, at = load(places[at]) if places and role == 'assistant' else {}, at + len(history)
@@ -220,8 +227,10 @@ def messages(ask, calls, places=(), sight=True):
       call = {'id': kept.get('id') or 'call_%d' % len(made), 'type': 'function', 'function': {'name': 'python', 'arguments': json.dumps({'program': text})}}
       made.append({'role': role, 'content': None, 'tool_calls': [call]})
     elif calls and made and made[-1]['role'] == 'assistant':
-      made.append({'role': 'tool', 'tool_call_id': made[-1]['tool_calls'][0]['id'], 'content': text})
-      made += [{'role': role, 'content': looks}] * bool(looks)
+      said = [turn for turn in history if speaks(*turn)]
+      made.append({'role': 'tool', 'tool_call_id': made[-1]['tool_calls'][0]['id'], 'content': told([turn for turn in history if turn not in said])})
+      if said or looks:
+        made.append({'role': role, 'content': [{'type': 'text', 'text': told(said)}] * bool(said) + looks})
     else:
       made.append({'role': role, 'content': [{'type': 'text', 'text': text}] + looks if looks else text})
     if kept.get('details'):
@@ -398,13 +407,16 @@ def said_here(url, body=None, most=1):
 
 def here(settings):
   """The models of this machine, by name, each with the address and the kind of its server and what it reads now, if that is known: those that answer now, then
-  those of a server that is off, as it was last seen, then each kind of server that has none. It looks at all ports at once, for a second at most. The first port that has a name is the one that is asked."""
-  urls, heard = ['http://127.0.0.1:%d' % port for port in settings.get('local', PORTS)], {}
+  those of a server that is off, as it was last seen, then each kind of server that has none. It looks at all ports at once, for a second at most. The first port that has a name is the one that is asked.
+  A server that names its models in that second and no more is there: what it reads stands as it was last seen."""
+  path, urls, heard = os.path.join(STATE, 'here.json'), ['http://127.0.0.1:%d' % port for port in settings.get('local', PORTS)], {}
+  kept = load(path)
 
   def look(url):
     try:
       names = [one['id'] for one in said_here(url + '/v1/models')['data'] or [] if 'embed' not in one['id'].lower()]  # an embedding writes no text
-      kind, reads = 'A server', {}
+      kind, reads, seen = 'A server', {}, {name: one for name, one in kept.items() if one['url'] == url}
+      heard[url] = kind, {name: seen.get(name) or {'url': url, 'kind': kind, 'reads': None} for name in names}
       for name, (path, how, _) in KINDS.items():
         try:
           kind, reads = name, how(said_here(url + path))
@@ -419,8 +431,7 @@ def here(settings):
     one.start()
   for one in work:
     one.join(max(0, until - time.time()))
-  answered, path, now = dict(heard), os.path.join(STATE, 'here.json'), {}
-  kept = load(path)
+  answered, now = dict(heard), {}
   for url in urls:
     for name, one in answered.get(url, ('', {}))[1].items():
       now.setdefault(name, one)
@@ -444,7 +455,7 @@ def ready(name, settings):
   now, off, bare = here(settings)
   one = now.get(name) or off.get(name)  # one that is off or slow is asked all the same, and that says why
   if not one:
-    raise Fault('needs a person', '%s is no model of this machine. There are: %s' % (name, ', '.join(now))) if now else Fault('no network' if settings.get('local', PORTS) else 'needs a person', nobody(settings, bare))
+    raise Fault('needs a person', '%s is no model of this machine. There are: %s' % (name, ', '.join(now))) if now else Fault('needs a person' if bare or not settings.get('local', PORTS) else 'no network', nobody(settings, bare))
   if one['kind'] == 'Ollama' and name in now and not one['reads']:
     to_inbox(waits='Ollama loads %s' % name, until=None)
     said_here(one['url'] + '/api/generate', {'model': name}, settings['stall'])
