@@ -78,13 +78,14 @@ def box(x, title=None, foot=None, edge="round", style="", pad=0, **o):
   """A frame around a widget: edge is round, bar or none, and pad is the air inside of the last two."""
   beside = lambda sign: [[sign, style + " aside"]]
   if edge == "bar": return ["b", {**o, "before": [[BAR, barred(style)], [" ", "aside"]], "after": beside(" " * pad)}, *nodes([x])]
-  if edge != "round": return ["b", {**o, "before": beside(" " * pad), "after": beside(" " * pad)}, *nodes([x])]
+  if edge != "round": return ["b", {**o, "before": [[" ", "on:none aside"], *beside(" " * (pad - 1))] if edge == "level" else beside(" " * pad), "after": beside(" " * pad)}, *nodes([x])]
   rule = lambda start, said, end: text(*pieces(said), lead=(start, style), right=(end, style), rest=("─", style), cut=True)
   return column(rule("╭─", title, "╮"), ["b", {"before": beside("│ "), "after": beside(" │")}, *nodes([x])], rule("╰─", foot, "╯"), **o)
 def aired(x, fill, **o):
   """A box on a paper of its own, with half a row of that paper above and below, and a whole one beside a bar: no sign is a thin line that is half a row high."""
   air = lambda sign: text(rest=(sign, (fill[3:] if fill[:3] == "on:" else fill + "-air") + " aside"))
   if o.get("edge") == "bar": return box(column("", x, ""), fill=fill, **o)
+  if o.get("edge") == "level": return column(row(text(" ", w=1), air("▄")), box(x, fill=fill, **o), row(text(" ", w=1), air("▀")), **{k: o[k] for k in ("w", "grow") if k in o})
   return column(air("▄"), box(x, fill=fill, **o), air("▀"), **{k: o[k] for k in ("w", "grow") if k in o})  # a row measures this one
 def edge():
   """How far the page stands from each side: two columns, and more where the window is wider than any page."""
@@ -94,7 +95,7 @@ def paged(x, **o):
   return x and box(x, edge="none", left=edge(), inset=edge(), **o)
 def plate(x, fill="quiet", soft=True, **o):
   """A widget on a paper of its own, as a message or a program stands on one."""
-  return (aired if soft else box)(x, **{"edge": "none", "pad": 2, "fill": fill, **o})
+  return (aired if soft else box)(x, **{"edge": "none" if fill == "float" else "level", "pad": 2, "fill": fill, **o})  # level: its paper begins where that of a box with a bar does
 WIDE = re.compile("[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6\U0001f300-\U0001faff]")  # the signs that take two columns
 def table(rows, ends=()):
   """Rows of cells, each cell a list of pieces, with the first row as the head. What a column cannot hold goes on below. ends says of each column "right" or "middle" where it stands so."""
