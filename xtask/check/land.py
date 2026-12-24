@@ -89,12 +89,15 @@ def hunks(patch):
 def takes_back(base, now):
   """Each commit of the last day that this one undoes in a file, as a copy from before it does, also once somebody merged that copy: it puts back each hunk of it, or takes out all of its lines while what they replaced stands again. In 900 landings some 15 were so, and one of them by mistake took out three changes of others."""
   mine = hunks(must("git", "diff", "-U0", "--diff-filter=M", "--no-renames", base, now, at=ROOT))
-  text = lambda at, name: {row.strip() for row in ran("git", "show", f"{at}:{name}", at=ROOT)[1].splitlines()}
-  names = [row.split("\t")[2] for row in must("git", "diff", "--numstat", "--diff-filter=M", "--no-renames", base, now, at=ROOT).splitlines() if row.split("\t")[1] not in ("0", "-")]  # one that loses no line puts nothing back
-  rows = {name: (was, new) for name in names if not (was := text(base, name)) <= (new := text(now, name))}
   if not mine: return
-  # One call for all files: one for each commit and each file took 16 minutes for a line of 21 landings
-  for part in must("git", "log", "--first-parent", "--since=1.day", "-p", "-U0", "--no-renames", "--format=%x00%h", base, "--", *mine, at=ROOT).split("\0")[1:]:
+  text = lambda one: {row.strip() for row in ran("git", "show", f"{one[0]}:{one[1]}", at=ROOT)[1].splitlines()}
+  names = [name for name, own in mine.items() if any(gone.strip() for gone, _ in own)]  # one that loses no line puts nothing back
+  with ThreadPoolExecutor(8) as pool:
+    # One call for all files: one for each commit and each file took 16 minutes for a line of 21 landings
+    past = pool.submit(must, "git", "log", "--first-parent", "--since=1.day", "-p", "-U0", "--no-renames", "--format=%x00%h", base, "--", *mine, at=ROOT)
+    texts = pool.map(text, [(at, name) for name in names for at in (base, now)])
+    rows = {name: (was, new) for name, was, new in zip(names, texts, texts) if not was <= new}
+  for part in past.result().split("\0")[1:]:
     old, _, patch = part.partition("\n")
     for name, theirs in hunks(patch).items():
       large = [hunk for hunk in theirs if len("".join(hunk).strip()) > 25]  # a short one, as a bracket, comes back by chance
@@ -209,41 +212,41 @@ def first(own, draft, lock):
   code, said = json.loads(done.read_text())
   step("went along"); print(said); sys.exit(code)
 
-def added(own, draft, again=False):
-  """Puts a commit of taken() on the tree of the landings and gives its files. A SystemExit says why it cannot land, and then the tree stands as before. again: it was judged already, on a main that text alone has moved since."""
+def added(own, draft, again=False, stands=lambda: None):
+  """Puts a commit of taken() on the tree of the landings and gives its files. A SystemExit says why it cannot land, and then the tree stands as before. again: it was judged already, on a main that text alone has moved since. stands is called once its files stand there, before they are judged."""
   before = must("git", "rev-parse", "HEAD")
   try:
     code, out = ran("git", "merge-tree", "--write-tree", "--name-only", "--no-messages", f"--merge-base={own}^", "HEAD", own)
     if code: sys.exit(f"nothing moved: main changed the same lines while this waited, in {' '.join(out.split()[1:])}")
     must("git", "checkout", "-q", "--detach", must("git", "commit-tree", out.strip(), "-p", "HEAD", "-m", must("git", "log", "-1", "--format=%B", own)))
     mine = differ("diff", "--name-only", "--no-renames", f"{own}^", own)
+    stands()
     if draft: laid(mine)
     if not again: sound(before)
     return mine
   except SystemExit: must("git", "checkout", "-q", "-f", "--detach", before); raise
 
 def sound(before):
-  """Refuses what stands on the tree of the landings since that commit when no build would tell its fault."""
+  """Refuses what stands on the tree of the landings since that commit when no build would tell its fault. Its looks change nothing and go side by side: one after the other, 11 to 25 calls of git took up to 9 s on a busy machine."""
   now = must("git", "rev-parse", "HEAD")
-  held = [re.findall(r"(?m)^HELD = (\{.*?\})", ran("git", "show", f"{commit}:xtask/check/lines.py")[1]) for commit in (before, now)]
+  with ThreadPoolExecutor(6) as pool:
+    texts = pool.map(lambda commit: ran("git", "show", f"{commit}:xtask/check/lines.py")[1], (before, now))
+    fat, marks, said, undone = pool.submit(fattens, before, now), pool.submit(torn, before, now), pool.submit(must, "git", "log", "--format=%B", f"{before}..{now}"), pool.submit(lambda: [*takes_back(before, now)])
+  held = [re.findall(r"(?m)^HELD = (\{.*?\})", text) for text in texts]
   if all(held):
     old, new = (json.loads(one[0].replace("_", "")) for one in held)
     rises = [kind for kind, n in new.items() if n > old.get(kind, n)]
     if rises: stands = lines.total({name: ran("git", "show", f"{before}:{name}")[1] for name in must("git", "ls-tree", "-r", "--name-only", before, "crates").split("\n") if name.endswith((".rs", ".py"))})  # one that was set too low held each landing back: it may go to what main holds, which gives no room
     if rises := [kind for kind in rises if new[kind] > stands[kind]]: sys.exit(f"nothing moved: HELD of xtask/check/lines.py only falls, and this raises it for {' and '.join(rises)}")
-  if fat := fattens(before, now): sys.exit(fat)
-  if marks := torn(before, now): sys.exit(f"nothing moved: the marks of a conflict that nobody settled stand in {', '.join(marks)}")
-  said = must("git", "log", "--format=%B", f"{before}..HEAD")
-  if gone := [f"{name} ({old} {must('git', 'log', '-1', '--format=%s', old)})" for name, old in takes_back(before, now) if old not in said]: sys.exit(f"nothing moved: this undoes in a file what a commit of the last day changed there, as a copy from before that commit does, also when it was merged since: {', '.join(gone)}. See `git show COMMIT -- FILE` and bring its lines in again. When you mean to take it back, name that commit in your title")
+  if fat := fat.result(): sys.exit(fat)
+  if marks := marks.result(): sys.exit(f"nothing moved: the marks of a conflict that nobody settled stand in {', '.join(marks)}")
+  if gone := [f"{name} ({old} {must('git', 'log', '-1', '--format=%s', old)})" for name, old in undone.result() if old not in said.result()]: sys.exit(f"nothing moved: this undoes in a file what a commit of the last day changed there, as a copy from before that commit does, also when it was merged since: {', '.join(gone)}. See `git show COMMIT -- FILE` and bring its lines in again. When you mean to take it back, name that commit in your title")
 
 def misnamed():
-  """Begins a look of xtask/check/names.py at the tree of the landings, beside its build, and gives what tells the names and calls that are wrong there and not on main. One reached the window of a person two hours before anybody read the check that had found it. What main has already stops nobody, nor does a look that cannot run. It looks at the files that changed alone, unless others take names from one of them."""
+  """Begins a look of xtask/check/names.py at the tree of the landings, beside its build, and gives what tells the names and calls that are wrong there and not on main. One reached the window of a person two hours before anybody read the check that had found it. What main has already stops nobody, nor does a look that cannot run. It looks at the files that changed and at those that take names from them."""
   changed = must("git", "diff", "--name-only", "--no-renames", "main", "HEAD", "--", "*.py").split()
   if not changed or "xtask/check/names.py" in changed: return str  # another names.py has other rules, so what it finds is no fault of this landing
-  paths = [pathlib.PurePath(name) for name in changed]
-  taken = lambda path: ran("git", "grep", "-qP", rf"^\s*(import|from)\b.*\b{path.stem}\b", "--", ":(glob)**/*.py" if path.parent.name == "check" else f"{path.parent}/*.py")[0] != 1
-  few = [] if any(path.parts[0] == "crates" or taken(path) for path in paths) else [name for name in changed if (TREE / name).exists()]
-  look = lambda: subprocess.Popen([sys.executable, "-B", TREE / "xtask/check/names.py", "--json", *few], cwd=TREE, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+  look = lambda: subprocess.Popen([sys.executable, "-B", TREE / "xtask/check/names.py", "--json", *changed], cwd=TREE, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
   def heard(run):
     said = run.communicate()[0]
     try: return json.loads(said)
@@ -261,9 +264,9 @@ def misnamed():
     return "\n".join(row for row in after if left[bare(row)] < 0)
   return new
 
-def built():
-  """What is wrong with the tree of the landings: its build, or a name that main has right."""
-  names = misnamed()
+def built(names=None):
+  """What is wrong with the tree of the landings: its build, or a name that main has right. names is a look at these names that began already."""
+  names = names or misnamed()
   code, out = (0, "") if LANE == "text" else ran("nice", "-n", "5", "cargo", "build", "-q", "--locked", "-j", "8", "--workspace", "--release")
   if code and "--locked" in out: return "nothing moved: Cargo.lock is not as cargo writes it for these crates. `cargo check` writes it: land it with them"
   if code: return f"nothing moved: it does not build\n{out.strip()[-6000:]}"
@@ -280,14 +283,15 @@ def land(branches, own="", draft=""):
   for branch in gone: print(f"{branch} is no branch here, or no more, so nothing of it lands")
   if not (branches := [branch for branch in branches if branch not in gone]) and not own: sys.exit("nothing moved")
   tree(TREE); base = must("git", "rev-parse", "HEAD")
-  went = []  # each landing that goes along: its file in the line, whether it is a draft, its files and its commit
+  went, early = [], []  # each landing that goes along: its file in the line, whether it is a draft, its files and its commit. And the look at the names of the first one, which begins beside sound()
   if own:
-    went, alone = [(me, bool(draft), added(own, draft), own)], must("git", "rev-parse", "HEAD")
+    went, alone = [(me, bool(draft), added(own, draft, stands=lambda: early.append(misnamed())), own)], must("git", "rev-parse", "HEAD")
     if must("git", "rev-parse", "main^{tree}") == must("git", "rev-parse", "HEAD^{tree}"): return print("main holds it already")
     looks = time.monotonic()
     for one, commit, over in waiting():
       if one == me: continue
       if time.monotonic() - looks > ALONG: break  # so the length of the line never decides when main moves
+      early.clear()  # the tree changes under it
       try: went.append((one, over, added(commit, over), commit))
       except SystemExit: pass  # it hears why in its own turn
   for branch in branches:
@@ -300,7 +304,7 @@ def land(branches, own="", draft=""):
     open_ = differ("diff", "--name-only", "--no-renames", "HEAD") | differ("ls-files", "-o", "--exclude-standard")
     if meets := differ("diff", "--name-only", "--no-renames", "main", must("git", "rev-parse", "HEAD")) & open_: sys.exit(f"nothing moved: these files of the main folder hold edits that did not land yet. Land them first, or ask who writes there: {' '.join(sorted(meets))}")
     sound("main")
-  step("looks"); wrong = built()
+  step("looks"); wrong = built(*early)
   while wrong and len(went) > 1:  # the fault may be of one behind it, who hears it in his own turn: of those whose files it names, else of the later half
     out = [row for row in went[1:] if any(name in wrong for name in row[2])] or went[-(len(went) // 2):]
     if time.monotonic() > UNTIL[0] - HOLD / 2: out = went[1:]
@@ -325,10 +329,10 @@ def land(branches, own="", draft=""):
           if one == me: raise
   if drafts := {name for _, over, files, _ in went if over for name in files}: laid(drafts, puts=True)
   mine = {name for _, _, files, _ in went for name in files}
-  if mine: must("git", "reset", "-q", must("git", "rev-parse", "HEAD"), "--", *mine, at=ROOT)  # the files stand there already, and what came into them since stays open
   before, now = must("git", "rev-parse", "main", at=ROOT), must("git", "rev-parse", "HEAD")
-  program = newest(ready, builds) if LANE == "text" else TREE / "target/release/furb"
+  if mine: must("git", "reset", "-q", now, "--", *mine, at=ROOT)  # the files stand there already, and what came into them since stays open
   must("git", "merge", "-q", "--ff-only", now, at=ROOT)
+  program = newest(ready, builds) if LANE == "text" else TREE / "target/release/furb"
   for tree_, branch in re.findall(r"(?m)^worktree (.*)\nHEAD .*\nbranch refs/heads/(.*)", must("git", "worktree", "list", "--porcelain", at=ROOT)):
     if branch in branches and ran("git", "merge", "-q", "--ff-only", "main", at=tree_)[0]: print(f"{tree_} keeps the main of before: commit there what is open, then git merge main")
   moves.close()

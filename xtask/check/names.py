@@ -3,7 +3,7 @@ branch that only a fault takes, so a name or a call that a change left behind th
 under those of crates/furb-window/widgets/window.py alone.
 
   xtask/check/names.py         a fault of each rule is planted at each run and must be seen in each kind of file
-  xtask/check/names.py --json [FILE...]  the lines alone, of these files or of all, for a landing, which refuses those that main has not"""
+  xtask/check/names.py --json [FILE...]  the lines alone, for a landing, which refuses those that main has not: of all, or of these files and of each that takes names from one of them, also when it is gone"""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.names]
@@ -72,11 +72,22 @@ def look(kind, files, box, few):
     for line in got.stdout.splitlines():
       if re.search(rf": (?:{'|'.join(RULES)}|invalid-syntax)\b|\[(?:{'|'.join(CALLS)})\]", line): yield line.removeprefix(f"{box}/")
 
+def wider(files, few):
+  """The kinds of files in which one of these can have broken a name, and which files of them to look at: these, each that imports one, and all that run under one."""
+  words = "|".join(re.escape(path.stem) for path in few if path.parent == ROOT / "xtask/check")
+  beside = {folder: "|".join(re.escape(path.stem) for path in few if path.parent == folder) for folder in {path.parent for path in few}}
+  takes = lambda path: any(some and re.search(rf"(?m)^\s*(?:import|from)\b.*\b(?:{some})\b", path.read_text()) for some in {words, beside.get(path.parent, "")})
+  found = {kind: [path for path in those if path in few or few & {*given(kind)[0]} or takes(path)] for kind, those in files.items()}
+  return {kind: files[kind] for kind, those in found.items() if those}, {path for those in found.values() for path in those}
+
 def main():
   files, faults, few = {}, [], {ROOT / name for name in sys.argv[2:]}
   for path in subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "*.py"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split():
     if (ROOT / path).is_file(): files.setdefault(under(ROOT / path), []).append(ROOT / path)
-  if few: files = {kind: those for kind, those in files.items() if few & {*those}}
+  if few: files, few = wider(files, few)
+  else:  # what breaks a name far from the file that changed, as xtask/check/parts.py for land.py, must be among what a landing looks at
+    for one, other, no in ("xtask/check/parts.py", "xtask/check/land.py", "kits/web/agent.py"), ("crates/furb-window/widgets/window.py", "kits/choose/window.py", "xtask/check/land.py"), ("crates/furb-agent/text/engine.py", "kits/web/agent.py", "kits/choose/window.py"):
+      if not (found := wider(files, {ROOT / one})[1]) >= {ROOT / one, ROOT / other} or ROOT / no in found: faults.append(f"after a change of {one} a landing looks at {len(found)} files, and not at {other} without {no}")
   with tempfile.TemporaryDirectory() as at, concurrent.futures.ThreadPoolExecutor() as pool:
     for kind, said in zip(files, pool.map(lambda kind: [*look(kind, files[kind], pathlib.Path(at).resolve() / kind, few)], files)):
       planted = [line for line in said if line.startswith("planted/")]
