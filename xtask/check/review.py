@@ -125,11 +125,10 @@ def loaded(s):
 @case
 def shared(s):
   """A stop of one program also ended the command that another one waited for, and that one with it."""
-  one = s.ask("a", "job = bash('sleep 1.5; echo ran >> effect')\nawait job\nanswer('first')")
-  job = s.until("command", 20, lambda: s.rows("select name from call join entry using (row) where kind = 'bash' and said like '%sleep 1.5%'"))[0][0]
-  two = s.ask("b", "await job\nanswer('second')")
-  s.until("the second wait", 20, lambda: s.rows(f"select 1 from life where waits like '%{two}%{job}%'"))
-  s.send({"key": "stop", "to": "main", "stop": one})
+  one = s.ask("a", "job = bash('until [ -e go ]; do sleep 0.1; done; echo ran >> effect')\nawait job\nanswer('first')")
+  two = s.ask("b", "while 'job' not in globals(): await asyncio.sleep(0.02)\nsecond = True\nawait job\nanswer('second')")
+  s.answer(s.ask("c", "while 'second' not in globals(): await asyncio.sleep(0.02)\nawait asyncio.sleep(0.1)\nanswer(1)"))  # both wait by now
+  s.send({"key": "stop", "to": "main", "stop": one}); time.sleep(0.3); (s.work / "go").touch()
   law(s.answer(two) == "second", "the other program gave", s.said("answer"))
   law(s.file("effect") == "ran\n", "the command left", s.file("effect"))
 
