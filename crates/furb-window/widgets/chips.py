@@ -6,7 +6,7 @@ was = types.SimpleNamespace(at=0)  # where the caret stood before the last key
 LINES, LETTERS = 6, 800  # a paste from there on is a chip
 IMAGE = re.compile(r"\.(png|jpe?g|gif|webp|bmp|tiff?|heic)$", re.I)
 BEHIND = re.compile(r'<pasted lines="(\d+)">\n|!\[([^\]\n]+)\]\(((?:[^()\n]|\([^()\n]*\))+)\)')
-NAMED = re.compile(r"(?<!\S)(?:@[\w.~/-]*[/.][\w./-]*\w|\$[a-z][\w:-]{2,})(?![\w/-])")  # @src/log.rs or $review, also one that was typed
+NAMED = re.compile(r"(?<!\S)(?:@\"[^\"\n]*/[^\"\n]+\"|@[\w.~/-]*[/.][\w./-]*\w|\$[a-z][\w:-]{2,})(?![\w/-])")  # @src/log.rs or $review, also one that was typed
 
 @functools.lru_cache(4)
 def chip_looks(paper, panel):
@@ -65,13 +65,17 @@ def whole(said):
     at = hi
   return "".join(made) + said[at:]
 
-def taken(kind, what, label=""):
-  """Keep what is behind a chip, for the words that stand for it."""
-  label = label or label_of(kind, what, chips.held)
-  chips.held = {**{one: held for one, held in chips.held.items() if one in draft.text}, label: [kind, what]}
+def taken(kind, what, label="", beside=""):
+  """Keep what is behind a chip, for the words that stand for it. beside is what comes into the draft with it and does not stand there yet: its chips stay too."""
+  there = {one: held for one, held in chips.held.items() if one in draft.text or one in beside}
+  label = label or label_of(kind, what, there)
+  chips.held = {**there, label: [kind, what]}
   return label
 
-def folded_in(said): return "".join(one if isinstance(one, str) else taken(one[1], one[2], label_of(one[1], one[2], chips.held)) for one in parted(said))
+def folded_in(said):
+  made = ""
+  for one in parted(said): made += one if isinstance(one, str) else taken(one[1], one[2], beside=made)
+  return made
 
 put_in, puts_all, completes = change, fill, tab
 def change(lo, hi, new=""):
@@ -88,16 +92,25 @@ def tab():
   label = at and at[0] in ("@", "$") and re.search(r"(\S+) $", draft.text[:draft.caret])
   if label and (label[1][0] == "$" or NAMED.fullmatch(label[1]) and label[1][1:] not in living()): taken("skill" if label[1][0] == "$" else "file", label[1][1:], label[1])
 
+# A path with an ending, or one below a folder that each machine has: so /api/v1/users stays the words that it is.
+DROPS = re.compile(r"(~|/).*/?[^/]+\.\w{1,8}$|(~|/(Users|home|root|tmp|private|Volumes|mnt|media|opt|var|etc|srv|usr))/.*[^/]")
+
 def dropped(said):
   """The paths of files that were dropped on the window or pasted, as a terminal writes them, else none."""
   if "\n" in said.strip() or len(said) > 4000: return []
   those = [re.sub(r"\\(.)", r"\1", one.strip("'\"").removeprefix("file://")) for one in re.findall(r"'[^']+'|\"[^\"]+\"|(?:\\.|\S)+", said)]
-  return those if those and all(re.match(r"(~|/).*/?[^/]+\.\w{1,8}$", one) for one in those) else []
+  return [one.rstrip("/") for one in those] if those and all(DROPS.match(one) for one in those) else []
+
+def names_file(path):
+  """How a file stands in a message. One whose name has a blank stands between quotes, so that its end can be seen."""
+  return f"@{path}" if NAMED.fullmatch(f"@{path}") else f'@"{path}"'
 
 @key("paste")
 def pastes(said):
   paths = dropped(said)
-  if paths and all(IMAGE.search(one) or " " not in one for one in paths): new = " ".join(taken("picture", one) if IMAGE.search(one) else taken("file", one, f"@{one}") for one in paths)
+  if paths:
+    new = ""
+    for one in paths: new += " " * bool(new) + (taken("picture", one, beside=new) if IMAGE.search(one) else taken("file", one, names_file(one), new))
   elif said.count("\n") + 1 >= LINES or len(said) >= LETTERS: new = taken("paste", said.strip("\n"))
   else: return False
   lo, hi = picked() or (draft.caret, draft.caret)
@@ -173,7 +186,7 @@ def dressed(node, i):
     for m in seek.finditer(said):
       if m[0] in those: n, kind, what = those[m[0]]; press_ = f"pasted {n} {i.key}" if kind == "paste" else f"file {what}"
       elif m[0][1:] in agents: continue
-      else: kind = "skill" if m[0][0] == "$" else "file"; press_ = f"skill {m[0][1:]}" if kind == "skill" else f"file {m[0][1:]}"
+      else: kind = "skill" if m[0][0] == "$" else "file"; press_ = f"skill {m[0][1:]}" if kind == "skill" else "file " + m[0][1:].strip('"')
       made += [[said[at:m.start()], look_], [m[0], f"chip-{kind}", press_]]
       at = m.end()
     return [p for p in [*made, [said[at:], look_]] if p[0]] if at else [piece]

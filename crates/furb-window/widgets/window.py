@@ -852,7 +852,7 @@ def look(**what):
   if kit and me.may != "command": return {"why": f"you may {me.may} here, and not command"}
   if kit and key not in seen:  # one that no frame asked for in the last minute goes, since each can hold 1 MB
     for old in [k for k, one in seen.items() if "asked" in one and me.now - one["asked"] > 60]: del seen[old]
-  one = seen.setdefault(key, {"at": 0, "got": None if kit else seen.get(kind, [])})
+  one = seen.setdefault(key, {"at": 0, "got": None if kit else [] if kind == "files" else seen.get(kind, [])})
   if kit: one["asked"] = me.now
   if me.linked and me.now - one["at"] > 10: one["at"] = me.now; do("send", {"look": key, **what})
   if "came" not in one and me.frame is not None: me.frame["late"] = True
