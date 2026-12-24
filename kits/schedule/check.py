@@ -3,7 +3,7 @@ import json
 
 PROGRAMS = ["await schedule('look', after='20m')", "def looks(): return 'a thing'\nawait schedule(looks, after='1h')", "print(await schedule())", "try: await schedule('look', every='day', at='9')\nexcept Refused: pass"]
 COMMANDS = ["/schedule", "/schedule after=20m look at it"]
-LINES = {"/schedule every=weekdays at=09:00 Read the new issues": {"every": "weekdays", "at": "09:00", "what": "Read the new issues"}, "/schedule off=job1": {"off": "job1"}, "/schedule pause=job1": {"pause": "job1"}, "/schedule resume=job1": {"resume": "job1"}, "/schedule now=job1": {"now": "job1"}}
+LINES = {"/schedule every=weekdays at=09:00 Read the new issues": {"every": "weekdays", "at": "09:00", "task": "Read the new issues"}, "/schedule off=job1": {"off": "job1"}, "/schedule pause=job1": {"pause": "job1"}, "/schedule resume=job1": {"resume": "job1"}, "/schedule now=job1": {"now": "job1"}}
 WAKES = ("/schedule now=",)
 WORDS = {("schedule", "after"): ("20m", "20m"), ("schedule", "every"): ("20m", "20m"), ("schedule", "at"): ("9", "9"), **{("schedule", word): ("job1", "job1") for word in ("off", "now", "pause", "resume")}}
 PLANTS = [

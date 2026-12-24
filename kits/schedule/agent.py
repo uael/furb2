@@ -2,7 +2,7 @@
 
 # What follows is in no text that you read at your start. await read("furb://kits/schedule/agent.py", span()) shows it.
 COMMANDS = {"schedule": "See or plan what begins later"}
-WORDS = {"schedule": {"what": "", "every": ["day", "weekdays", "1h"], "at": "", "after": ["20m", "1h", "3h"], "off": "job", "now": "job", "pause": "job that goes on", "resume": "paused job"}}
+WORDS = {"schedule": {"task": "", "every": ["day", "weekdays", "1h"], "at": "", "after": ["20m", "1h", "3h"], "off": "job", "now": "job", "pause": "job that goes on", "resume": "paused job"}}
 import datetime as _datetime, json, math
 
 _own = vars(me).setdefault("schedule", {"of": me.name, "count": 0, "jobs": {}})  # the jobs of this agent. Its copy has another name and none of them
@@ -11,7 +11,7 @@ _DAYS = "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sun
 _UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
 _FORMS = "every=weekdays at=09:00, every=mon,thu at=9, every=20m, at=17:30, at=2026-12-28T09:00 or after=20m"
 
-async def schedule(what="", every="", at="", after="", off="", now="", pause="", resume="") -> str:
+async def schedule(task="", every="", at="", after="", off="", now="", pause="", resume="") -> str:
   """Begin work at a time with no word from anybody: schedule("Read the new issues and say what is urgent", every="weekdays", at="09:00"), or every="mon,thu", every="20m", and once by at="17:30", at="2026-12-28 09:00" or after="20m". You are woken with these words then, so wait for nothing. at is the time on the clock of the machine.
   What needs no judgment is a def of yours in place of the words: it runs with no model, and wakes you only with what it returns. schedule() lists the jobs with how each last run ended, and off="job1" ends one, now="job1" runs it at once, pause="job1" holds it until resume="job1". What was missed, as while the machine was off, comes once, as soon as furb runs again."""
   jobs = _mine()
@@ -22,8 +22,8 @@ async def schedule(what="", every="", at="", after="", off="", now="", pause="",
     start(_watch)
     _shows()
     return told
-  if not what: return _list(jobs)
-  began, by, own = loop().time(), getattr(asking.get(), "who", ""), callable(what)
+  if not task: return _list(jobs)
+  began, by, own = loop().time(), getattr(asking.get(), "who", ""), callable(task)
   span, days = _every(every)
   if not (every or at or after): raise Refused(f"say when it begins: {_FORMS}")
   if after and (every or at): raise Refused("after=20m comes once and stands alone: leave out every and at")
@@ -32,7 +32,7 @@ async def schedule(what="", every="", at="", after="", off="", now="", pause="",
   if span and span < 60 and not own: raise Refused("each run asks a model and is paid: take a minute or more, or give a def, which asks none")
   date, clock = _clock_of(at)
   if date and every: raise Refused("a day of the calendar comes once: leave out every, or the day as in at=09:00")
-  job = {"what": what, "by": by, "span": span, "days": days, "date": date, "clock": clock, "last": began, "due": None, "why": "", "said": "",
+  job = {"what": task, "by": by, "span": span, "days": days, "date": date, "clock": clock, "last": began, "due": None, "why": "", "said": "",
          "form": f"every {every.removeprefix('every ')}{f' at {at}' * bool(at)}" if every else "once"}
   if after: job["due"], job["text"] = began + _span(after), ""
   else: job["due"], job["text"] = await _next(job)

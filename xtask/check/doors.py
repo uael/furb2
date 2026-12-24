@@ -34,7 +34,7 @@ CASES = {
   "copy": ("/copy", COPIED, False), "resume": ("/resume", "there is nothing to resume", False), "stop": ("/stop", "stopped sleep 60", False), "find": ("/find heard", "older .*newer", True),
   "close_pane": ("/close_pane", "in no pane of Rex", False), "spending": ("/spending", r"Spending .*today", True),
   "openrouter_login": ("/openrouter_login", r"OpenRouter +ready", True),
-  "context": ("/context", "■ Engine", False), "config": ("/config", "enter change +delete", True), "voice": ("/voice", "kits.dictation", True), "claude_accounts": ("/claude_accounts", r"Accounts  \d", True),
+  "context": ("/context", "■ Engine", False), "config": ("/config", "enter change +delete", True), "dictate": ("/dictate", "kits.dictation", True), "claude_accounts": ("/claude_accounts", r"Accounts  \d", True),
   "wishes": ("/wishes", "No wishes yet", True), "decisions": ("/decisions", "No decision yet", True), "schedule": ("/schedule", "Nothing is planned", True), "changes": ("/changes", "The changes do not show", True), "rewind": ("/rewind", "Rewind to before", True), "people": ("/people", "is here, can run commands, owner", False),
   "do": ("/do", r"Change the model +/model", True), "beside": ("/beside", "main is the only agent here", False), "help": ("/help", "Search commands, agents and settings", True), "discussions": ("/discussions", "No discussion is open", True), "image": ("/image gone.png", r"image-1\.png", False), "claude_login": ("/claude_login", r"Accounts  \d", True), "quit": ("/quit", None, False),
 }

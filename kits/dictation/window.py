@@ -96,7 +96,7 @@ def put_text(name, said, why):
   its.waits.pop(name, None)
   if its.take == name: its.take = None
   its.guess = ""
-  if why and not lacks: notice(f"dictation: {why}" + (". /voice again writes it once more" if said else ""), "warn", 12)
+  if why and not lacks: notice(f"dictation: {why}" + (". /dictate again writes it once more" if said else ""), "warn", 12)
   if said:
     said = fitted(said, at)
     if draft.caret >= at: draft.caret += len(said.rstrip())  # right after the last word, where he goes on
@@ -187,7 +187,7 @@ def turn(): end() if its.take else start()
 @key("click")
 def clicked(name):
   if name == "dictate": return turn()
-  if name == "voice": return voice()
+  if name == "dictation": return dictate()
   if name == "always" and its.fix: return teach(*its.fix)
   if name == "signs": its.needs = 0.0; return order("/openrouter_login" + " anew=yes" * ("refuses" in its.lacks))  # a key that is refused still stands
   if name == "hears": its.needs = 0.0; return order("/config kits.dictation.local")
@@ -221,7 +221,7 @@ def leave():
   else: return False
   dropped()
 
-def dropped(): notice("dropped. /voice back brings it back within the hour", stay=6)
+def dropped(): notice("dropped. /dictate back brings it back within the hour", stay=6)
 
 # What he sees.
 
@@ -278,8 +278,8 @@ def hint(foot):
   """How the take goes. Else how to begin, where that can work and the keys leave room: a click on the sign begins, and one on the words opens the settings."""
   if not dialogs and (now := going()): return now
   if me.width < 60 or dialogs or foot[0] != "r" or not its.ready and not its.soon: return foot
-  if its.ready: mine = [text(("● ", "dim"), on="dictate"), text(("hold space" if me.releases else keyed("ctrl+space"), ""), (" dictates  ", "dim"), on="voice")]
-  else: mine = [text((f"dictation: {its.why}  ", "faint"), on="voice")]
+  if its.ready: mine = [text(("● ", "dim"), on="dictate"), text(("hold space" if me.releases else keyed("ctrl+space"), ""), (" dictates  ", "dim"), on="dictation")]
+  else: mine = [text((f"dictation: {its.why}  ", "faint"), on="dictation")]
   wide = lambda those: sum(len(p[0]) for t in those if t[0] == "t" for p in [*t[2], *t[1].get("right", [])])
   keys = [*foot[2]]
   while wide(keys) + wide(mine) > me.width - 2 * edge() and (last := next((k for k in reversed(keys) if k[1].get("on")), None)): keys.remove(last)
@@ -304,15 +304,15 @@ def needs(those):
   """What dictation needs before it can hear him, each a press away."""
   if its.needs < me.now: return those
   again(its.needs - me.now)
-  mac = [("   or ", "dim"), ("use this Mac", "accent", "hears")] if "this Mac" in its.why else []
-  after = [text(("then /voice again writes what you said", "dim"), lead="  ")] if "refuses" in its.lacks else []
-  return column(those, text((its.lacks + ": ", "warn"), ("sign in", "bold accent", "signs"), *mac, lead="  "), *after)
+  mac = [("   or ", "dim"), ("dictate with this Mac", "accent", "hears")] if "this Mac" in its.why else []
+  after = [text(("then /dictate again writes what you said", "dim"), lead="  ")] if "refuses" in its.lacks else []
+  return column(those, text((its.lacks + ": ", "dim"), ("sign in", "bold accent", "signs"), *mac, lead="  "), *after)
 
 @wrap("notices")
 def offer(those):
   if not its.fix or its.until < me.now: return those
   again(its.until - me.now)
-  return column(those, text(("always write ", "dim"), (its.fix[0], "bold accent"), (f" where {its.fix[1]} is heard? ", "dim"), ("a click or /voice " + ": ".join(its.fix), "faint"), lead="  ", on="always"))
+  return column(those, text(("always write ", "dim"), (its.fix[0], "bold accent"), (f" where {its.fix[1]} is heard? ", "dim"), ("a click or /dictate " + ": ".join(its.fix), "faint"), lead="  ", on="always"))
 
 def teach(term, form=""):
   """Write a word his way from now on, wherever it is heard."""
@@ -322,14 +322,16 @@ def teach(term, form=""):
   old[term] = term + ": " * bool(forms) + ", ".join(dict.fromkeys(forms))
   order("/config kits.dictation.words " + json.dumps([*old.values()], ensure_ascii=False))
 
+GIVES = {"again": "writes what you said last once more", "back": "brings back what you dropped within the hour", "words": "shows the words of your work that it listens for"}
+
 @command
-def voice(what=""):
-  """Dictate: alone it opens the settings. terms, again and back do what they say, and /voice kubectl: cubectl teaches a word."""
-  term, colon, form = what.partition(":")
-  if not what: return order("/config kits.dictation")
+def dictate(words=""):
+  """Dictate, and choose how: with no word it opens the settings"""
+  term, colon, form = words.partition(":")
+  if not words: return order("/config kits.dictation")
   if not its.ear: return notice(f"dictation: {its.why or 'its program does not run'}", "warn")
-  if what == "terms": its.ear.say(terms=given("kits.dictation.words", []), folder=me.folder, said=talked())
-  elif what in ("again", "back"):
+  if words == "words": its.ear.say(terms=given("kits.dictation.words", []), folder=me.folder, said=talked())
+  elif words in ("again", "back"):
     if not kept.last: return notice("nothing was dictated here yet", "warn")
     name, old = kept.last["name"], kept.last["text"]
     at = draft.text.find(old) if old else -1
@@ -338,5 +340,12 @@ def voice(what=""):
     save()
     ask("text", name)
   else: teach(term.strip(), form)
+known_as("dictate", "voice", "dictation")
+
+@complete("/dictate")
+def _(so):
+  """What stands behind the command. A word that is none of these is taught: with a colon it says how that word is often heard."""
+  if so.strip() and not any(name.startswith(so) for name in GIVES): return [[so, "teaches it to write this word" if ":" not in so else "teaches it to write the first word where the others are heard"]]
+  return [[name, about] for name, about in GIVES.items()] + [["kubectl: cubectl", "teaches a word, and how it is often heard"]]
 
 begin()

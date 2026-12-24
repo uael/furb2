@@ -197,11 +197,11 @@ def case_away(w, fake):
   all_(input_(w), 3)
 
 def case_refused(w, fake):
-  """A fault that no later try cures is told, what was guessed stays, and /voice again writes it anew."""
+  """A fault that no later try cures is told, what was guessed stays, and /dictate again writes it anew."""
   ready(w); hold(w, 1.6); fake.fails = 402, {"error": {"message": "no credit left"}}; w.type(UP)
-  w.until("no credit left"); w.until("/voice again")
+  w.until("no credit left"); w.until("/dictate again")
   fake.fails = None; w.type("\x15"); w.rest(0.2); assert "ALPHA" not in input_(w), w.text()
-  w.type("/voice again\r"); w.until("ALPHA BRAVO"); done(w); all_(input_(w), 2)
+  w.type("/dictate again\r"); w.until("ALPHA BRAVO"); done(w); all_(input_(w), 2)
 
 def case_mute(w, fake):
   """A microphone that gives only silence is told while he speaks, and nothing is asked for it."""
@@ -216,7 +216,7 @@ def case_deaf(w, fake):
   ready(w); w.type("kept"); hold(w, 1.6); w.type(UP); w.until(r"dictation: [\s\S]*does\s+not\s+play"); assert input_(w) == "kept", input_(w)
 
 def case_keyless(w, fake):
-  """With no key nothing is offered, a bar that is held types spaces, and /voice says what is missing."""
+  """With no key nothing is offered, a bar that is held types spaces, and /dictate says what is missing."""
   w.until("to main +script", 60); w.type("\x1b[97;1:3u"); w.rest(1.2)
   assert "dictates" not in w.text(), w.text()
   w.type("a"); hold(w, 0.6); w.type(UP + "b"); w.until(r"a {5,}b")
@@ -239,10 +239,10 @@ def case_signs(w, fake):
   while fake.key == first or signed() == old: assert time.monotonic() < end, w.text(); w.rest(0.05)
   w.until("OpenRouter +signed in"); dictates(); assert not fake.refused, "a hold after he signed in anew asked with the key of before"
   first, fake.key = fake.key, "another"; w.type("\x15"); w.rest(0.3); hold(w, 1.6); w.type(UP)  # the key was taken away at OpenRouter
-  w.until("OpenRouter refuses your key: sign in"); w.until("then /voice again"); w.shown("refused"); assert "401" not in w.text(), w.text(); w.press(*w.find("sign in"))
+  w.until("OpenRouter refuses your key: sign in"); w.until("then /dictate again"); w.shown("refused"); assert "401" not in w.text(), w.text(); w.press(*w.find("sign in"))
   end = time.monotonic() + 30
   while fake.key == "another": assert time.monotonic() < end, w.text(); w.rest(0.05)
-  w.until("OpenRouter +signed in"); w.type("\x1b"); w.until("hold space dictates"); w.type("/voice again\r"); w.until("ALPHA BRAVO"); done(w); all_(input_(w), 2)
+  w.until("OpenRouter +signed in"); w.type("\x1b"); w.until("hold space dictates"); w.type("/dictate again\r"); w.until("ALPHA BRAVO"); done(w); all_(input_(w), 2)
 
 def bar(w, seconds):
   """The bar goes on being down, as the terminal repeats it."""
@@ -316,21 +316,21 @@ def case_tongue(w, fake):
   assert "that he speaks" in asks()[-1], [one[150:260] for one in asks()]
 
 def case_drops(w, fake):
-  """esc drops what he says, and /voice back brings it back."""
+  """esc drops what he says, and /dictate back brings it back."""
   ready(w); w.type("kept"); hold(w, 1.6); w.type("\x1b"); w.until("dropped"); w.type(UP); w.rest(0.6)
   assert input_(w) == "kept", input_(w)
-  w.type(" /voice back" + "\x1b[1~" + "\x0b"); w.type("/voice back\r"); w.until("ALPHA BRAVO"); done(w); all_(input_(w), 2)
+  w.type(" /dictate back" + "\x1b[1~" + "\x0b"); w.type("/dictate back\r"); w.until("ALPHA BRAVO"); done(w); all_(input_(w), 2)
 
 def case_teaches(w, fake):
   """A word that he taught is written his way and goes to the models, and a word that he mends is offered."""
   fake.hears = lambda text: text.replace("bravo", "cubectl")
-  ready(w); w.type("/voice kubectl: cubectl\r"); w.until("kits.dictation.words was"); w.rest(0.3)
+  ready(w); w.type("/dictate kubectl: cubectl\r"); w.until("kits.dictation.words was"); w.rest(0.3)
   hold(w, 1.8); w.type(UP); w.until("ALPHA KUBECTL"); done(w)
   assert any("kubectl" in b.get("keyterms", []) for _, b in fake.asked), fake.asked[-1]
   w.type("\x15"); fake.hears = lambda text: "ask cloud"
   hold(w, 1.4); w.type(UP); done(w); w.until("ASK CLOUD"); w.type("\x7f" * 5 + "Claude\r")
   w.until("always write Claude where CLOUD is heard")
-  w.type("/voice Claude: cloud\r"); w.until(r"words was [\s\S]*and is [\s\S]*Claude: cloud")
+  w.type("/dictate Claude: cloud\r"); w.until(r"words was [\s\S]*and is [\s\S]*Claude: cloud")
 
 def case_spells(w, fake):
   """What each model writes for a word of this craft is mended, a name of his glossary gets its capitals, and it goes to the models before plain English."""

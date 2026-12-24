@@ -577,7 +577,7 @@ class Take:
       except Exception as fault:
         why = why or (str(fault) if isinstance(fault, Fault) else repr(fault))
       if not text:
-        why = why or "a voice was heard and no word of it was understood. /voice again asks once more"
+        why = why or "a voice was heard and no word of it was understood. /dictate again asks once more"
     if self.gone:
       return
     emit(take=self.name, text=" ".join(text.split()), why=why, seconds=round(len(self.levels) * PIECE, 1))
