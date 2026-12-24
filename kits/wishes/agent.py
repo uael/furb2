@@ -66,9 +66,7 @@ async def _rewrite(how, kind="wish"):
     got = how(rows)
     new = _text(rows)
     if rows == _rows(old, kind): return got
-    if not old:
-      try: await call("write", path.rpartition("/")[0] + "/.gitignore", "*\n", ".", None)
-      except Refused: pass
+    if not old: await _hidden(path.rpartition("/")[0])
     try: await call("write", path, new, ".", _hashlib.sha256(old.encode()).hexdigest() if old else None)
     except Refused:
       await _load()
@@ -76,6 +74,12 @@ async def _rewrite(how, kind="wish"):
       continue
     _own[own] = new
     return got
+
+async def _hidden(folder):
+  """Have git ignore the folder of the list. A write to a file that stands is refused, and everybody sees that refusal, so it is looked for first."""
+  if await call("files", [f"{folder}/.gitignore"], {}, 0, "."): return
+  try: await call("write", f"{folder}/.gitignore", "*\n", ".", None)
+  except Refused: pass  # another agent wrote it just now
 
 def _human(name):
   """Whether a person said it: furb itself speaks to an agent as @furb, and a kit can bring words by the name of a person that he never said."""
@@ -526,9 +530,9 @@ _NONE = "nobody said that here"
 async def _keep(who, text):
   if "top" not in _own: await _load()
   folder = _path().rpartition("/")[0]
-  for path, new in (f"{folder}/.gitignore", "*\n"), (f"{folder}/said/{int(loop().time())} {who} {me.name} {loop().row}.txt", text):
-    try: await call("write", path, new, ".", None)
-    except Refused: pass  # it stands there, or the disk is full, and the log holds it
+  await _hidden(folder)
+  try: await call("write", f"{folder}/said/{int(loop().time())} {who} {me.name} {loop().row}.txt", text, ".", None)
+  except Refused: pass  # the disk is full, and the log holds it
 
 async def search_messages(about=""):
   """Each message of a person that holds these words, whole, the oldest first, also from sessions that are gone. | stands between words for the same thing. wish3 gives all that was said of that wish."""
