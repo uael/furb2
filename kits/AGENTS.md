@@ -14,12 +14,13 @@ Load the skill `kits` before the first edit, and for a part of the window the sk
 - `loop().call_later(seconds, f)` with an async `f` runs nothing and says nothing: write `lambda: start(f)`. Judge what a timer does again when it fires.
 - A file of the folder can come with a project that somebody cloned, a list such as `.furb/wishes/list.toml` too. So a kit runs a command or code from there only after `await call("trusts", {name: text})` gave `""` for the very text that is about to run, and at a refusal of that call it runs nothing: `_looks` in `kits/mcp/agent.py`.
 - A program ends with no event, so a hook on `done` that seeks an agent at rest looks again while `running` holds one, as `_over` in `kits/choose/agent.py`. At rest means that `room.unread` is false, and not an empty `inbox`.
-- `commands` compares what a verb sends for a person and for an agent. A time in a call, or a call that only a person's door makes, is red there: send how long ago, and make the call by both doors. A word with no name goes to the first argument, so one that can be left out stands behind the others. What a person writes in several words is a plain argument, since `key=value` takes one.
+- `commands` compares what a verb sends for a person and for an agent. A time in a call, or a call that only a person's door makes, is red there: send how long ago, and make the call by both doors. A word with no name goes to the first argument, so one that can be left out stands behind the others. What a person writes in several words is a plain argument, since `key=value` takes one. The first plain one takes all that is left unless a text or a number stands behind it, so a list behind a name goes as `/progress id=wish3 ['a b', 'c']`: without `id=` the name swallows the list and nobody hears of it.
 - What a kit reads from a file is older than what the agent knows. Judge by the asks and calls of now, and take the file for what others did.
 - What a verb changes in a list that wakes the agent goes into one write.
 - In the log the word behind the kind of a call is its author, and null when a hook of a kit made it.
 - After a landing your session runs the older kit until its link `.build` leads to the new one, up to two minutes.
 - The same small change in each kit, such as a field of `kit.toml`, brings the rules of each folder into your past, some 45,000 tokens: let a `fork()` write it. `cargo xtask check settings` holds that each kit has a new field.
+- A key of a line to the session has the name that `crates/furb-protocol/src/lib.rs` gives: `send(answer=..)` was read back as `answered` after a word was changed everywhere, no check failed, and the card asked him again for what he had answered. After such a change `git grep` each `.get("word")` of a window.
 
 ## Scenes and cases
 
@@ -32,7 +33,7 @@ Load the skill `kits` before the first edit, and for a part of the window the sk
 - A scene plays few kits. For what an agent is told at a look, a start or a compaction, play the cases with all of them: `xtask/check/breaks.py folders`, `shrinks` and `bare`.
 - A scene ends at what the agent sends. That a refused call did nothing shows only on the real program, by the file or the setting that it would have changed.
 - A case on the real program turns a kit on for each agent by `/config kits.NAME.on yes`: `/kit NAME` gives it to the first one alone, and the others then do nothing and say nothing.
-- A script in place of the model that seeks a word in `history` looks through all of it, since each kit puts turns of its own behind.
+- A script in place of the model that seeks a word in `history` looks through all of it, since each kit puts turns of its own behind, and it finds the text of the script itself: take the turns of one name, as `t[0] == "wish1"`.
 - A `try.py` that begins real sessions gives them a copy of `text`, `interpreter`, `window` and `kits`, without `*.part`, and never the tree.
 - An `until` finds its words also in the code of the script, which the window shows while it runs. Wait for words that only the result holds. Play a new script once with `wait=4` and `text=1`, since one that raised is asked again for ever.
 - What a kit really sent stands in the log of that session: `eye.py words NAME a.py`, the steps, then `sqlite3 -readonly /tmp/furb-eyes/NAME/*/sessions/*/AGENT/log "select row, kind, said from entry"`.

@@ -61,6 +61,7 @@ async def green(command: str, keep=True) -> str:
 - Whom a function is for stands in `COMMANDS` of `agent.py`, `{"green": "Keep a command true"}`: a few words put it into the list of people, `""` leaves it to agents. What its words name stands beside it, `WORDS = {"green": {"command": ""}}`: a kind such as `"agent"` or `"open wish"`, a list of the few values, or `""` for what he writes himself. The window then offers what fits, and a `window.py` brings a kind of its own by `@complete("job")`, a function that gives rows of a name and a few words. `cargo xtask check commands` fails on a listed word that says nothing.
 - Each name with no `_` in front that is no module goes to the agent, as a verb that it did not ask for. So `from asyncio import Event as _Event`, and `def _runs(...)`.
 - What a verb returns is told to the person who typed it, so a `say()` of the same words beside it tells him twice. Say it only when a hook ends the thing by itself.
+- An agent seldom prints what a verb returned, and then never reads it. What it needs at a later step, such as the call that comes next, goes by `to_inbox`: a small model made a kit, never saw how to hand it on, and asked the person instead.
 - What cannot be done raises `Refused` with the call that works, and with the real names in it: `` `cargo tset` is not kept. Kept true, …: `cargo test` holds ``. An answer such as `False` or "nothing found" is read as done.
 - What the text says must be true at each moment. `green` awaits the first run before it says "holds".
 
