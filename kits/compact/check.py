@@ -5,7 +5,7 @@ LINES = {"/remember land what it is for": {"name": "land", "about": "what it is 
 BEGUN = "some = [1]"  # what each door of remember() names
 PROGRAMS = [CHOICE, CHOICE.replace("else []", "else [t[0] for t in history[:4]] if k == 'keep' else []"), "await compact()", "mine = [1]; remember('mine', 'a list')", "remember('mine', on=False)"]
 PLANTS = [
-  ("a copy never compacts", "def _begun(*_): me.compact, me.floor = None, 0", "def _begun(*_): pass"),
+  ("a copy never compacts", "def _begun(*_): me.compact, me.floor, me.must = None, 0, []", "def _begun(*_): pass"),
   ("a choice that a person stopped comes again at each reply", 'max(size, getattr(me, "floor", None) or 0)', "size"),
   ("a small window has the limit of a large one", '(getattr(me, "window", None) or 1e9)', "1e9"),
   ("the cache ends while an agent rests", "if getattr(me, \"asked\", asked) == asked and", "if False and"),
@@ -37,6 +37,10 @@ PLANTS = [
   ("a fault of another kit keeps the past from shrinking", "except Exception as e: to_inbox", "except ZeroDivisionError as e: to_inbox"),
   ("two compactions at once ask twice", 'if not (one := getattr(me, "compact", None)) or one.done(): one', "if True: one"),
   ("a long message of a person goes whole", "  if _clip(): text", "  if False: text"),
+  ("what somebody says must stay is in no question", "{'; '.join(must)}", ""),
+  ("what is said after the choice is lost", "for one in late)))", "for one in ())))"),
+  ("what was said to stay is said again at the next compaction", "me.must = getattr(me, \"must\", [])[len(must):], []", "me.must = getattr(me, \"must\", [])[len(must):], must"),
+  ("what fills a past names no part", "for size, name in largest)", "for size, name in ())"),
   ("a list of names has no end", "+ 2 * len(kept) > most", "< 0"),
 ]
 
@@ -86,6 +90,24 @@ def stopped(texts, Walk):
     if choices(): return f"after {ends} the choice comes again at once"
     grown(390_000)
     if len(choices()) != 1: return f"after {ends} a past that grew much has the choices {choices()}"
+
+def says(texts, Walk):
+  """A person says what must stay: it is in the question, or behind the answer when he says it later, and never in the next one. And he reads what fills the past."""
+  w = Walk(texts, ["compact"]); w.step("ask", "ask9", "int", "work", [])
+  asked = lambda: [(n, a[2][2]) for n, a in w.open.items() if a[0] == "ask"]
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["print('a' * 22_000)", 100_000])
+  w.step("command", "@ada", "/filled")
+  told = " ".join(text for name, text in w.furb.history + w.furb.inbox if name.startswith("from command"))
+  if "About 100,000 tokens, and at 250,000" not in told or not re.search(r"The largest: reply\d+ 10,\d\d\d", told): return f"he reads of what fills it: {told[-600:]}"
+  w.step("command", "@ada", "/compact the red door")
+  if len(asked()) != 1 or "must stay, in keep or in know: the red door" not in asked()[0][1]: return f"the question is {asked()}"
+  w.step("command", "@ada", "/compact the blue gate")
+  if len(asked()) != 1: return f"while it is asked a second question comes: {asked()}"
+  w.give(asked()[0][0], {"keep": [], "know": "in short"})
+  past = [text for name, text in w.furb.history + w.furb.inbox if name == "past"]
+  if len(past) != 1 or "look whether it stayed: the blue gate" not in past[0]: return f"of the later word it reads {past}"
+  w.step("command", "@ada", "/compact")
+  if len(asked()) != 1 or "were told" in asked()[0][1]: return f"the next question is {asked()}"
 
 def small(texts, Walk):
   """A model that reads less than the past comes to an answer, and what people said and what is open stays."""
@@ -304,7 +326,7 @@ def fault(texts, Walk):
   if asked != ["{'keep': list[str], 'know': str}"]: return f"after a fault of another kit there is asked {asked}"
   if not any("KeyError" in text for _, text in w.furb.history + w.furb.inbox): return "the fault is told to nobody"
 
-SCENES = {"one question at a time": once, "a past of a large model": large_model, "a reply from before a compaction": later, "nothing else while a past shrinks": alone, "an agent keeps a def": kept, "people say much": speaks, "a person says one long thing": long, "two compactions at once": twice, "a start that is too large": large, "a past is cut while it is asked": cuts, "what is kept has a bound": fits, "an owner with many skills": heavy, "what stays passes the bound of a start": begins, "the kit comes late": late, "another kit fails": fault, "an agent forgets": bound, "an agent rests": rests, "a choice that was stopped": stopped, "a smaller model": small}
+SCENES = {"one question at a time": once, "a past of a large model": large_model, "a reply from before a compaction": later, "nothing else while a past shrinks": alone, "an agent keeps a def": kept, "people say much": speaks, "a person says one long thing": long, "two compactions at once": twice, "a start that is too large": large, "a past is cut while it is asked": cuts, "what is kept has a bound": fits, "an owner with many skills": heavy, "what stays passes the bound of a start": begins, "the kit comes late": late, "another kit fails": fault, "an agent forgets": bound, "an agent rests": rests, "a choice that was stopped": stopped, "a smaller model": small, "a person says what must stay": says}
 
 def shortens(w):
   """A choice of what stays is one row and no talk. A press shows what it still knows, also in the next window, and a word that is sought in it opens it."""

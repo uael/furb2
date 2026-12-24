@@ -1,4 +1,4 @@
-"""memory: the AGENTS.md, CLAUDE.md and their .local.md of this folder and of those above come by themselves, and what changes in them. Of a folder below, a look names them and your first change there brings them: a write before that is refused once."""
+"""memory: AGENTS.md, CLAUDE.md and their .local.md of this folder and those above come by themselves, with their changes. Of a folder below, a look names them and your first change brings them: a write before is refused once."""
 # What follows is in no text that you read at your start. await read("furb://kits/memory/agent.py", span()) shows it.
 import hashlib as _hashlib, itertools as _itertools, os as _os, pathlib as _pathlib
 _FILES = "AGENTS", "CLAUDE", "AGENTS.local", "CLAUDE.local"

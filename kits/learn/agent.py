@@ -1,4 +1,4 @@
-"""learn: before your past shrinks you are asked what it taught, so that it stands where the next agent reads it, and what cost you the most."""
+"""learn: before your past shrinks you are asked what it taught the next agent, and what cost you the most."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/learn/agent.py", span()) shows it.
 async def learn():
