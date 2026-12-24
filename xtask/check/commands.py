@@ -176,7 +176,9 @@ def said(walk):
   means = {(name, kit, word): of for kit, one in walk.furb.kits.items() for name, words in one.WORDS.items() for word, of in words.items()} | {(name, "", word): of for name, words in walk.furb._WORDS.items() for word, of in words.items()}
   drawn = {path.relative_to(ROOT): path.read_text() for path in (*(ROOT / "crates/furb-window/widgets").glob("*.py"), *(ROOT / "kits").glob("*/window.py"))}
   brings = {kind for text in drawn.values() for kind in re.findall(r'complete\("([^"]+)"\)', text)}
-  commands = {"clear"} | {*walk.furb._actions()} - older(walk) | {name.rstrip("_") for text in drawn.values() for name in re.findall(r"^@command\n(?:async )?def (\w+)", text, re.M)}
+  own = {name.rstrip("_") for text in drawn.values() for name in re.findall(r"^(?:@command\n(?:async )?def |command\()(\w+)", text, re.M)}
+  yield from [f"/{name} of a window has no case in CASES of xtask/check/doors.py: say there what he then sees" for name in sorted(own - {*re.findall(r'"(\w+)": \("/', (ROOT / "xtask/check/doors.py").read_text())})]
+  commands = {"clear"} | {*walk.furb._actions()} - older(walk) | own
   # /clear is of the session itself, so it stands with no kit too.
   yield from [f"{path}: known_as({name!r}) leads to no command of now" for path, text in drawn.items() for name in re.findall(r'^known_as\("([^"]+)"', text, re.M) if name not in commands]
   for kit, given in walk.furb._by_kit().items():
