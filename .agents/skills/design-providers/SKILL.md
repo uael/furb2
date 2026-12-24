@@ -1,8 +1,8 @@
 ---
 name: design-providers
-description: Use before you change or judge a program that asks a model, such as kits/claude or kits/openai: how the past is sent, the cache, a cut reply, a limit, a login, accounts, the effort of a model, or what a reply costs.
+description: Use before you change or judge a program that asks a model, such as kits/claude or kits/openai: how the past is sent, the cache, a cut reply, a limit, a login, accounts, the effort of a model, what a reply costs, or a setting: its file, its order, a secret, and the trust in what a cloned folder brings.
 ---
-# Decisions: who answers for a model
+# Decisions: who answers for a model, and where a setting comes from
 
 What a kit is stands in `design-kits`, how a decision is taken in `design`.
 
@@ -36,7 +36,7 @@ How a person knows which models there are, how much each reads and which one ans
 | A row of its own for each model in `models()` | 45 | An agent that calls it reads hundreds of rows of OpenRouter. |
 | The list of Anthropic by a request of furb | 0 | The token of a subscription may leave only through Claude Code. So a name such as `opus` stands for the version that its last reply told. |
 
-A program that knows what a person had set elsewhere says it at the word `first`, and `first = true` stands in its `[provider]`: `crates/furb-config/AGENTS.md` says when furb asks.
+A program that knows what a person had set elsewhere says it at the word `first`, and `first = true` stands in its `[provider]`: the section Settings says when furb asks.
 
 A program says `done` before its own upkeep, so no slow disk or list of models holds back a reply.
 
@@ -67,3 +67,43 @@ length of the text (45), since the thinking stands in no text.
   with the same statements. To run the new text too (0) made one program of two. To hold back each statement until the reply is whole (35)
   gives up streaming for a rare fault.
 - Where a reply is the call of a tool, only what the program gave is its result. What a person says and what somebody asks follow as a message of the user (95): a model takes a result as data, and gpt-6-luna went on as before in 8 of 8 tries when a person changed the plan there. A new provider plays this once with a real model.
+
+## Settings
+
+furb-land had three JSON files that win over each other, five more files beside them that furb wrote itself, a layer for each key that a
+change goes to, and 37 commits that repair settings. A person could not say where a value came from.
+
+| Question | Decision | Weight, and the strongest other |
+|---|---|---|
+| Form | TOML. Comments stay when furb changes a file | 95 |
+| Files | `~/.config/furb/furb.toml` is yours. `.furb/furb.toml` is what a project shares in git. What you alone want for one project stands in your file, under `[project."~/code/name"]`, and counts in the worktrees of that repository too, until one has a part of its own | 85. A third file that git ignores (70): each worktree lacks it, and it is easy to lose |
+| Who wins | Your part for the project, then the project, then your file, then the default. Tables join key by key, and a list replaces a list | 88. Lists that join (45): nobody can take one value out |
+| No file | furb works with none: it finds the login of Claude, and each key has a default | 95 |
+| The model of the first start | That and the effort which he had set in Claude Code or Codex. Each kit with `first = true` in its `[provider]` says it at the word `first`, as `{"model", "at", "of"}`. The one that he used last and that can answer counts, and furb writes it into his new file with `# as in Claude Code` behind it | 88. A default that follows the other program for good (55): it changes furb behind his back |
+| When it is asked | Beside a session that begins while he has no file, so no frame waits. What he says meanwhile waits for it, 5 s at most, and some 0.3 s with both programs | 88. Before the session opens (60): a program that hangs would hold the first frame. To let his words go on (40): they come 0.4 s after the start and went to the default, which can be a service where he has no login |
+| How to change one | Say it to furb, use the window, run `furb config <key> <value>`, or edit the file. All four write the same line and show the file, the old value and the new one | 90 |
+| Why a value is so | `furb config` lists each key with its value, the file and line that gives it, and what it does | 92 |
+| A mistake | The key keeps its last good value and all others hold. furb names the file, the line, what it expects and the closest known key | 90. Refuse the file (40): one typo stops all |
+| When it acts | At once, with no restart. The change is an event of the log, so a session that plays again never reads the file of today | 90 |
+| Kits | `kit.toml` gives each setting its type, default and meaning, and the window makes the form from it. Your values stand under `[kits.<name>]` | 90 |
+| For some models | `[models."opus*".kits.compact]` holds a value for the models that the pattern names. In one file it wins over the general one, and a later file wins over both. `on`, `model` and `order` are refused there. When the model of an agent changes, the daemon gives it each kit again with its settings, as an event of the log | 84. The sandbox resolves the patterns itself (78): a second place that knows them |
+| For one session | `config(key, value, place="session")`, `/config ... place=session` or `furb config --session` writes the `furb.toml` in the folder of the session, which wins over all others | 88. In the log alone (60): a second way to read a value and to name its place |
+| A kit for one session | It stands in `.furb/kits` of the folder of the session, before those of the project, with the rights of one that came with the project. The schema in the home names none | 90. `kits` there (30): each agent has a folder of its name there, so an agent `kits` and its log would share it. `.kits` there (60): a kit `log` is taken for the log of an agent, and the session opens no more. In `.furb/kits` of the project (40): two sessions of one folder wrote over each other |
+| Secrets | Never a value: `{ file = "..." }`, `{ env = "..." }` or `{ keychain = "..." }` | 92 |
+| What furb itself writes | State, such as the last window, goes to the folder for state. The folder of the config holds only what a person wrote | 93 |
+
+## Trust: what a folder brings
+
+A folder that somebody cloned could hold a kit named `claude`, or a `kits.claude.command` in its file, and both ran at the first start. Now all of it waits until the person said yes, and a thing that waits is as if it were absent: the next file gives the value, and the built-in kit of that name serves.
+
+| Question | Taken | Weight, and the strongest other |
+|---|---|---|
+| What waits | Each kit in `.furb/kits` of the project, and each value of its `furb.toml` | 88. Only values that start something, as each kit declares (60): one that forgets to declare is a hole, and `guard` off, a first program or the address of `voice` look harmless |
+| What a yes holds | The setting `trust`, a list of `kit <name> <digest of all its files>` and `<key> <digest of its value>`. What a pull changes waits again, and the value from before holds meanwhile | 88. The folder as a whole (60): it says nothing of what a later pull brings. A list of allowed programs (40): it does not see a kit that calls `bash` |
+| Where it counts | In the file of the person alone, in the part for exactly this folder, or for the same one in the repository of a worktree | 88. In a part for a folder above too (30): a yes for `~/src` would take each clone below it |
+| A folder that he writes himself | `*`, by `/config trust all`: all that it brings, now and later | 85. A yes for each edit (30): who works on kits of a project changes them each hour |
+| Who says it | The session takes `/config trust ..` of a person itself, as `/allow`, and `Session::set` refuses it to an agent | 85. The engine asks (0): it cannot tell the session who typed |
+| What furb writes for him | A value that `set` writes into the file of the project counts at once, and `kits.x.on true` with `place=here` or `project` takes that kit as it is now, also from an agent | 75. A person alone (60): an agent has `bash` anyway, and a kit that it makes for a project would need him each time |
+| A worktree | The repository must know it: its git folder stands below `<repository>/.git/worktrees`, and the `gitdir` there names this folder | 90. To believe the `.git` of the folder (0): anybody writes one that names a repository he trusts |
+| What a kit finds in the folder and would start, such as a server of `.mcp.json` or the code of a skill | It waits too. The kit hands over its name and its very text by `await call("trusts", {name: text})` before each run, and hears nothing or the whole sentence for the person. What waits stands in `handed.json` of the session, so a yes after a restart takes what he read, and `/config trust` shows it | 88. In the memory of the session (50): a restart between his look and his yes takes nothing. A list of each kit (30): he would say yes in several places |
+| A kit with a link in it, or over `MOST` files or `LARGEST` bytes | Only `*` takes it | 85. A digest of what the link leads to (45): that changes with no change in the folder |

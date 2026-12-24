@@ -33,7 +33,7 @@ What several folders share stands in a skill. Load it before you change that par
 | The crates and their order, an error, where memory comes from | `crates/AGENTS.md` |
 | The tables of the log, a spare, a lost log | `crates/furb-log/AGENTS.md` |
 | A command, its supervisor, a stop, the scratch folder, a full disk | `crates/furb-machine/AGENTS.md` |
-| A setting, its file, its schema, a secret | `crates/furb-config/AGENTS.md` |
+| A setting, its file, its schema, a secret | `design-providers` |
 | Which Python runs the programs, and how it is built | `crates/furb-agent/interpreter/AGENTS.md` |
 | One kit | `kits/<name>/AGENTS.md`, where it has one |
 
