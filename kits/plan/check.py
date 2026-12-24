@@ -10,6 +10,7 @@ PLANTS = [
   ("another agent does it", 'or to == me.name', 'or to'),
   ("another agent is made", 'return "look" in said', "return True"),
   ("the agent lets itself out", "if who == me.name != a.of: raise", "if False: raise"),
+  ("the agent ends what a person asked it for", "who = _whose(p)", "who = who"),
   ("a person waits for his own command", "or a.by.who ", ""),
   ("an ask waits for it", "a.by, a.of = None, who", "a.of = who"),
   ("nobody tells the agent", '  _tell()\n  runs', "  runs"),
@@ -59,6 +60,16 @@ def back(texts, Walk):
   w.give(_open(w, "reply")[0], ["await bash('make')", 100])
   if [w.open[n][2][0] for n in _open(w, "bash")] != ["make"]: return f"after it nothing runs: {w.open}"
 
+def asked_for(texts, Walk):
+  """A person says it in his own words and the agent begins it. It is his, so the agent cannot end it, and he can."""
+  w = Walk(texts, ["plan"]); w.say(""); w.give(_open(w, "reply")[0], ["plan()", 100])
+  if "@ada wants you to only think and answer" not in str(w.furb.stays) + _reads(w): return f"it is not his: {_reads(w)[-600:]}"
+  if not _open(w, "reply"): w.say("")
+  w.give(_open(w, "reply")[0], ["plan(False)", 100])
+  if not w.furb.kits["plan"]._on() or "@ada wants no more than an answer" not in _reads(w): return f"the agent ends it: {_reads(w)[-600:]}"
+  w.command("/plan no")
+  if w.furb.kits["plan"]._on(): return "he cannot end it"
+
 def his_own(texts, Walk):
   """What he commands himself runs, and what ran before goes on and is named."""
   w = Walk(texts, ["plan"]); w.step("ask", "ask99", "int", "work", []); w.give(_open(w, "reply")[0], ["left = bash('long')", 100]); w.command("/plan")
@@ -89,7 +100,7 @@ def keeps(texts, Walk):
   was = w.disk[".furb/wishes/list.toml"]
   if "write is refused" not in runs("await write('.furb/wishes/list.toml', 'x')") or w.disk[".furb/wishes/list.toml"] != was: return "the agent wrote on the list by itself"
 
-SCENES = {"what is kept for him": keeps, "he wants to talk alone": held, "he takes it back": back, "what he commands himself": his_own, "a compaction and a copy": lasts}
+SCENES = {"he asks for it in his own words": asked_for, "what is kept for him": keeps, "he wants to talk alone": held, "he takes it back": back, "what he commands himself": his_own, "a compaction and a copy": lasts}
 
 def talks_alone(w):
   """ctrl+t: the agent answers and does nothing, the input says so, also after a restart, and the same key or a press gives it back."""

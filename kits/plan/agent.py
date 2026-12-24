@@ -1,4 +1,4 @@
-"""plan: a person can have you only think and answer."""
+"""plan: plan() when a person says that no file may change, or wants to talk before anything is done. He ends it with /plan no."""
 # What follows is in no text that you read at your start. await read("furb://kits/plan/agent.py", span()) shows it.
 # That it is on is one open call, so a restart keeps it, each window reads it, and nothing beside it can say something else. A copy has no calls of its source, so it begins free.
 _LOOKS = "read", "files", "reply", "first_programs", "cost"  # what only looks. Each other kind of call is refused, also one that a later kit brings
@@ -14,11 +14,18 @@ def plan(on=True):
     _tell()
     return f"{me.name} may do all again"
   if not a:
+    who = _whose(p)
     a = me.plan = call("ask", "@people", "None", f"{me.name} only thinks and answers. ctrl+t or /plan no ends it", [{"state": "plan", "goes": True, "who": who, "wake": "/plan no"}])
     a.by, a.of = None, who  # it belongs to no ask, so none waits for it and no stop of one ends it
   _tell()
   runs = [f"{one.id} ({str(one.what[1][0])[:60]})" for one in calls.values() if one.what[0] == "bash" and one.by]
   return f"{me.name} only thinks and answers: no file changes and no command begins. ctrl+t or /plan no ends it" + f". What runs goes on, and /stop ends it: {', '.join(runs)}" * bool(runs)
+
+def _whose(p):
+  """Who wants it, and so who ends it: the person who commands it, who asked for this work, or who spoke last in what the agent read. The agent itself only when no person said a word."""
+  for who in p and p.who, p and p.asker, *(t[0].split(" ")[0] for t in reversed(history + inbox)):
+    if who and who[0] == "@": return who
+  return me.name
 
 def _on():
   a = getattr(me, "plan", None)
