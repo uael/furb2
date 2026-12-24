@@ -72,8 +72,8 @@ async def _stands(ways, cut, first):
   return cut(found[1].strip()) if not found[0] else ""
 
 async def _add(rows):
-  """Only ever added to, in one write, so two agents and a kill lose no row."""
-  got = await call("bash", f"mkdir -p .furb/discussions && {{ [ -e .furb/discussions/.gitignore ] || echo '*' > .furb/discussions/.gitignore; }} && cat >> {_FILE}", "".join(json.dumps(one, ensure_ascii=False) + "\n" for one in rows), 60, ".")
+  """Only ever added to, in one write, so two agents and a kill lose no row. One that a full disk or a kill cut gets its end first, else it takes this one along."""
+  got = await call("bash", f"mkdir -p .furb/discussions && {{ [ -e .furb/discussions/.gitignore ] || echo '*' > .furb/discussions/.gitignore; }} && {{ ! tail -c 1 {_FILE} 2> /dev/null | grep -q . || echo >> {_FILE}; }} && cat >> {_FILE}", "".join(json.dumps(one, ensure_ascii=False) + "\n" for one in rows), 60, ".")
   if got[0]: raise Refused(f"what was said at a place is not kept in {_FILE}: {got[1]}")
 
 async def _hang(who, about, text):

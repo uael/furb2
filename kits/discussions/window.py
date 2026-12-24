@@ -1,7 +1,7 @@
 """discussions in the window: /discussions shows what people and agents say at a line, a file or a call, with the line as it stands now. An answer goes there. In the talk each discussion is one row, at its last comment."""
 FILE = ".furb/discussions/discussions.jsonl"  # as in agent.py
 SETTLES = "/discussions done=yes "
-own = state("discussions", on="", first=0, up=0, open=[])
+own = state("discussions", on="", first=0, up=0, open=[], at=None)  # at is the place at which he begins to speak, with the text of its line
 cache = types.SimpleNamespace(text=None, held={}, words={}, ends={}, last={}, key=None, rows=[], page=None, said=[])  # only for speed, so a reload may lose it
 
 def split(at):
@@ -131,6 +131,7 @@ def drawn(t, on, high):
 @wrap("room")
 def view(room):
   if panel not in dialogs: return room
+  if own.at: begun()
   rows, high = those(), max(3, me.height - 9)
   if not rows and not came([FILE]): return middle(text(("Looking at the discussions", "ember glow")))
   if not rows: return middle(column(text(("No discussion is open", "bold")), "", text(("/discussions src/log.rs:12 says something at a line. It stays there for all, also once the line moves.", "dim"))))
@@ -162,13 +163,26 @@ async def answers(t):
   """His words go to who spoke there last, and a word on a call to who made it."""
   got = await ask(f"At {t.at}", lines=True, hint="It stays there, and the agent reads it")
   if not got or not got.strip(): return
+  t = next((one for one in those() if one.of == t.of), t)  # its line can have moved while he typed
   to = t.at.split(" ")[0] if t.call else t.said[-1]["agent"]
   own.up = 0
   send(say=got.strip(), about=t.call if t.call and to in living() else t.at, to=reader(to))
 
+def begun():
+  """Where the line at which he begins to speak stands now. The first look at its file, as he begins to type, says which text it has."""
+  at, line = own.at
+  path, n = split(at)
+  texts = {path.removeprefix("./"): text for path, text in look(files=[path])}
+  rows = texts.get(path, "").split("\n")
+  if line is None and 0 < n <= len(rows) and rows[n - 1].strip(): own.at = [at, line := rows[n - 1].strip()[:200]]
+  return stands([{"at": at, "line": line}], texts, True)[0] if line else at
+
 async def begins(at):
-  got = await ask(f"At {at}", lines=True, hint="It stays there, and the agent reads it")
-  if got and got.strip(): own.on = ""; send(say=got.strip(), about=at, to=reader(state("view").agent))
+  own.at = [at, None]
+  try:
+    got = await ask(f"At {at}", lines=True, hint="It stays there, and the agent reads it")
+    if got and got.strip(): own.on = ""; send(say=got.strip(), about=begun(), to=reader(state("view").agent))
+  finally: own.at = None
 
 def panel(key, *x):
   """The keys while the discussions are open."""
