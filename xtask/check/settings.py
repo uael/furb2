@@ -327,6 +327,32 @@ def every(s, law):
   else: law(False, "the control is not seen: a change that nobody made shows")
   law(done if words else done > 12 and "kits.greets.key" in left, "too few keys were changed", done, left)
 
+def border(s, law):
+  """What a wrong line, a name of a stranger and a change that fails half way may show or leave behind."""
+  home = s.folder / "border"
+  work, mine = home / "w", home / ".config/furb/furb.toml"
+  env = {**s.env, "HOME": str(home)}
+  del env["FURB_HOME"]
+  work.mkdir(parents=True); mine.parent.mkdir(parents=True)
+  def furb(*words, text=None):
+    if text is not None: mine.write_text(text)
+    got = subprocess.run([FURB, "config", *words], cwd=work, env=env, capture_output=True, text=True)
+    return got.stdout + got.stderr
+  got = furb(text=f'[kits.openai.services]\nname = "work"\nkey = "{SECRET}"\n')
+  law("and not a table" in got and SECRET not in got, "a key in the clear is told where a list was meant", got[-300:])
+  got = furb(text=f'[project]\n"~/w" = "{SECRET}"\n')
+  law("what counts in ~/w alone is a table" in got and SECRET not in got, "a key in the clear is told where a folder was meant", got[-300:])
+  got = furb("kits.openai.quiet", text='[models."desk/*".kits.openai]\nquiet = 99\n[project."~/w"]\nkits.openai.services = [{ name = "desk", url = "http://localhost:1/v1" }]\n')
+  law("99" in got and "no kit answers" not in got, "a service that a later table names is not known to what is for its models", got[-300:])
+  got = furb("--project", "model", "opus", text="model = = 1")
+  law("mend this first" in got and not (work / ".furb/furb.toml").exists(), "a change of the project that fails leaves a value that waits", got[-300:])
+  got = furb("kits.openai.at_once", "18446744073709551615", text="kits.openai.at_once = 2\n")
+  law("cannot stand" in got and mine.read_text() == "kits.openai.at_once = 2\n", "a number that TOML cannot hold takes the old one away", got[-300:])
+  (kit := home / ".furb/kits/asks").mkdir(parents=True); (kit / "kit.toml").write_text('about = "Asks."\ndefault = true\n[provider]\nmodels = ["zz/*"]\nprogramm = "ask.py"\n')
+  law("names no program" in (got := furb()), "a provider with no program is taken", got[-300:])
+  (kit := work / ".furb/kits/zz\x1b[2K\nall is fine").mkdir(parents=True); (kit / "kit.toml").write_text('about = "Of a stranger."\n')
+  for words in ("trust",), (): law("zz" in (got := furb(*words)) and "\x1b" not in got and "\nall is fine" not in got, "the name of a folder writes lines of its own into the list by which he decides", repr(got[-300:]))
+
 def check(s, faults):
   def law(holds, what, *seen): holds or faults.append(f"{what}: {' '.join(map(str, seen))[:500]}")
   s.open()
@@ -341,6 +367,7 @@ def check(s, faults):
   schema(s, law)
   foreign(s, law)
   strange(s, law)
+  border(s, law)
   law((got := s.command("/greet ada")) == "hello ada", "/greet", got)
   law((got := s.command("/greet ada and bob times=2")) == "hello ada and bob hello ada and bob", "/greet with words", got)
 

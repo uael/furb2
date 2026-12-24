@@ -2,7 +2,7 @@
 use crate::{Config, Fault, KERNEL, Result, Source, Stamp, Texts, stamp};
 use furb_machine::files;
 use serde_json::{Value, json};
-use std::{fs, io::ErrorKind, path::{Path, PathBuf}};
+use std::{fs, path::{Path, PathBuf}};
 
 /// From here on the engine, or a kit, holds what teaches a model nothing. It runs, and nobody pays to read it.
 const REST: &str = "\n# What follows is in no text";
@@ -101,18 +101,19 @@ pub(crate) fn of_kit<'a>(texts: &'a Texts, kit: &str) -> Option<&'a String> {
   }
 }
 
-/// It gives all of them or none, but for the code of a kit whose file is gone. The marks are those of each file from
+/// It gives all of them or none, but for the code of a kit that is gone or cannot be read. The marks are those of each file from
 /// before it was read, also of one that a kit does not have yet.
 pub(crate) fn sources(config: &Config) -> Result<(String, Vec<Source>, Vec<Stamp>)> {
-  let shipped = &config.0.shipped;
-  let own = [(String::new(), "crates/furb-agent/text/engine.py"), (KERNEL.to_owned(), "crates/furb-agent/interpreter/kernel.py")].map(|(kit, file)| (kit, shipped.root.join(file)));
-  let all: Vec<(String, PathBuf)> = own.into_iter().chain(config.0.kits.iter().map(|kit| (kit.name.clone(), kit.folder.join("agent.py")))).collect();
-  let read = shipped.root.join("crates/furb-agent/text/instructions.md");
-  let marks: Vec<Stamp> = all.iter().map(|(_, path)| path).chain([&read]).map(|path| (path.clone(), stamp(path))).collect();
-  let sources = all.into_iter().enumerate().filter_map(|(at, (kit, path))| match fs::read_to_string(&path) {
-    Err(why) if at > 1 && why.kind() == ErrorKind::NotFound && path.parent().is_some_and(Path::exists) => None,  // a kit can bring no code
-    text => Some(text.map_err(Fault::at(&path)).map(|text| Source { kit, path, text })),
-  }).collect::<Result<_>>()?;
+  let root = &config.0.shipped.root;
+  let own = [("", "crates/furb-agent/text/engine.py"), (KERNEL, "crates/furb-agent/interpreter/kernel.py")].map(|(kit, file)| (kit.to_owned(), root.join(file)));
+  let kits: Vec<(String, PathBuf)> = config.0.kits.iter().map(|kit| (kit.name.clone(), kit.folder.join("agent.py"))).collect();
+  let read = root.join("crates/furb-agent/text/instructions.md");
+  let marks: Vec<Stamp> = own.iter().chain(&kits).map(|(_, path)| path).chain([&read]).map(|path| (path.clone(), stamp(path))).collect();
+  let source = |(kit, path): (String, PathBuf)| text(&path).map(|text| Source { kit, path, text });
+  let own = own.into_iter().map(source);
+  // A kit can bring no code, and `find` names code that cannot be read. When its folder is gone too, a build goes away, and what runs stays.
+  let kits = kits.into_iter().filter_map(|(kit, path)| { let stands = path.parent().is_some_and(Path::exists); Some(source((kit, path))).filter(|read| read.is_ok() || !stands) });
+  let sources = own.chain(kits).collect::<Result<_>>()?;
   Ok((text(&read)?, sources, marks))
 }
 

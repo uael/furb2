@@ -24,6 +24,8 @@ def keystays(s):
   shared.write_text(row(one)); s.again()
   def asks(n, to, what):
     """An agent asks the service, and only this address hears of it."""
+    # A look at the models that began before asks the address of then, and comes late on a busy machine.
+    s.until("the end of each look at the models", 60, lambda: not any(name.startswith("talk") for _, name in s.calls()))
     every = mine, first, second; was = [len(all) for all in every]
     s.gives("/model scripted"); s.gives(f"/model desk/m{n}"); s.ask(f"a{n}")
     s.until(f"a request {what}", 60, lambda: [len(all) for all in every] != was)

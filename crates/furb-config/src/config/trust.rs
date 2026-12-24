@@ -109,7 +109,7 @@ fn of_kit(kit: &Path, stamps: &mut Vec<Stamp>) -> Option<String> {
 }
 
 /// What a stranger wrote, as one line holds it.
-fn escaped(text: &str) -> String { text.escape_debug().to_string().replace("\\\"", "\"") }
+pub(super) fn escaped(text: &str) -> String { text.escape_debug().to_string().replace("\\\"", "\"").replace("\\'", "'") }
 
 /// A name that a stranger chose.
 fn plain(name: &str) -> String { escaped(&name.chars().take(80).collect::<String>()) }
@@ -282,10 +282,10 @@ impl Config {
         let cut = if one.more == 0 { String::new() } else { format!("    .. and {} signs more: read them where it stands, before you say yes\n", one.more) };
         return format!("{} waits\n{text}{cut}", escaped(&one.name));
       }
-      let value = escaped(&written(&one.value));
+      let (value, file) = (escaped(&written(&one.value)), escaped(&one.file));
       let sends: String = one.sends.iter().flat_map(|to| ["    After a yes ", to, "\n"]).collect();
-      let cut = if value.chars().count() > SHOWN { format!(" .. and more, which stands in {}", one.file) } else { String::new() };
-      format!("{} waits  ({}:{})\n{sends}    {value:.SHOWN$}{cut}\n", plain(&one.name), one.file, one.line)
+      let cut = if value.chars().count() > SHOWN { format!(" .. and more, which stands in {file}") } else { String::new() };
+      format!("{} waits  ({file}:{})\n{sends}    {value:.SHOWN$}{cut}\n", plain(&one.name), one.line)
     };
     self.waits.iter().map(told).collect()
   }

@@ -149,12 +149,12 @@ fn given<T: DeserializeOwned + Default>(item: Option<&Item>) -> Outcome<T> {
   T::deserialize(value.into_deserializer()).map_err(|why| why.message().to_owned())
 }
 
-fn toml(value: &Value) -> Toml {
-  value.serialize(ValueSerializer::new()).unwrap_or_else(|_| Toml::from(""))
+fn toml(value: &Value) -> Outcome<Toml> {
+  value.serialize(ValueSerializer::new()).map_err(|why| format!("{value} cannot stand in such a file: {why}"))
 }
 
 fn written(value: &Value) -> String {
-  if value.is_null() { "nothing".to_owned() } else { toml(value).to_string().trim().to_owned() }
+  if value.is_null() { "nothing".to_owned() } else { toml(value).map_or_else(|_| value.to_string(), |value| value.to_string().trim().to_owned()) }
 }
 
 /// The models and the setting that a key for some models alone names, such as `models."opus*".kits.clock.quiet`. The quotes can be left out.
@@ -264,7 +264,7 @@ impl Setting {
       }
       ("yes or no", _) => ", as true or false",
       (words, Value::String(text)) if words.contains(" or ") && words.split(" or ").any(|word| word == text) => return Ok(()),
-      ("number", _) => return Err(format!("it takes a number, {} or more, and not {:.80}", self.least, written(value))),
+      ("number", _) => return Err(format!("it takes a number, {} or more, and not {}", self.least, self.shown(value))),
       ("seconds", _) => ", such as 30",
       ("percent", _) => ", above 0 and at most 100",
       ("list of texts", _) => ", such as [\"one\", \"two\"]",
@@ -272,7 +272,14 @@ impl Setting {
       _ => "",
     };
     let a = if ["list ", "table"].iter().any(|kind| self.kind.starts_with(kind)) { "a " } else { "" };
-    Err(format!("it takes {a}{}{such}, and not {:.80}", self.kind, written(value)))
+    Err(format!("it takes {a}{}{such}, and not {}", self.kind, self.shown(value)))
+  }
+
+  /// A wrong value as a refusal names it. A key can stand in the clear where a table was meant, so of what holds more than one value only its kind is said.
+  fn shown(&self, value: &Value) -> String {
+    let secret = self.fields.iter().any(|field| field.kind == "secret");
+    let kind = if value.is_object() { "a table" } else if value.is_array() { "a list" } else if secret { "what stands there" } else { "" };
+    if kind.is_empty() { format!("{:.80}", written(value)) } else { kind.to_owned() }
   }
 
   /// What `fits` lets through, as a JSON Schema says it.
@@ -340,6 +347,10 @@ impl Kit {
       return Err("a setting named on: that name turns the kit on and off".to_owned());
     }
     settings.insert(0, turn);
+    let program: String = given(provider("program"))?;
+    if program.is_empty() && file.get("provider").is_some() {
+      return Err("its [provider] names no program that asks its models, such as program = \"ask.py\"".to_owned());
+    }
     Ok(Self {
       name: name.to_owned(),
       folder: folder.to_owned(),
@@ -347,7 +358,7 @@ impl Kit {
       models: given(provider("models"))?,
       names: format!("kits.{name}.{}", given::<String>(provider("names"))?),
       words: ["who", "first"].into_iter().map(|word| Ok(given::<bool>(provider(word))?.then_some(word))).filter_map(Outcome::transpose).collect::<Outcome<_>>()?,
-      program: given(provider("program"))?,
+      program,
       lists: LISTS.map(|(list, ..)| given(provider(list))).into_iter().collect::<Outcome<_>>()?,
       efforts: provider("efforts").and_then(Item::as_table_like).into_iter().flat_map(|all| all.iter()).map(|(pattern, levels)| Ok((pattern.to_owned(), given(Some(levels))?))).collect::<Outcome<_>>()?,
       settings,
@@ -397,14 +408,12 @@ impl Config {
     }
 
     let [shared, own] = [(all.shared(), PROJECT), (all.shipped.own.clone(), OWN)].map(|(path, rank)| all.parsed(&path, rank));
-    for (source, rank) in [(&mine, MINE), (&shared, PROJECT)] {
-      if let Some(source) = source {
-        all.walk(source, source.doc.as_table(), ("", rank));
-      }
-    }
+    let whole = [(&mine, MINE), (&shared, PROJECT), (&own, OWN)];
+    let [of_mine, of_all, of_own] = whole.map(|(source, rank)| source.as_ref().map(|source| (source, source.doc.as_table() as &dyn TableLike, rank)));
+    let mut tables: Vec<_> = of_mine.into_iter().chain(of_all).collect();
     if let Some((mine, all_parts)) = mine.as_ref().and_then(|mine| Some((mine, mine.doc.get("project")?.as_table_like()?))) {
-      for (path, part) in all_parts.iter().filter(|(_, part)| !part.is_table_like()) {
-        all.refuse((mine.file.clone(), mine.line(all_parts, path), PART), "project", format!("what counts in {path} alone is a table, and not {:.80}", part.to_string().trim()));
+      for (path, _) in all_parts.iter().filter(|(_, part)| !part.is_table_like()) {
+        all.refuse((mine.file.clone(), mine.line(all_parts, path), PART), "project", format!("what counts in {path} alone is a table"));
       }
       let mut here: Vec<_> = all_parts.iter().filter_map(|(path, part)| Some((all.covers(path)?, path, part.as_table_like()?))).collect();
       here.sort_by_key(|(near, ..)| *near);
@@ -412,33 +421,45 @@ impl Config {
         if table.contains_key(TRUST) && !all.exact(path) {
           all.refuse((mine.file.clone(), mine.line(table, TRUST), rank), TRUST, ELSEWHERE.to_owned());
         }
-        all.walk(mine, table, ("", rank));
+        tables.push((mine, table, rank));
       }
     }
-    if let Some(source) = &own {
-      all.walk(source, source.doc.as_table(), ("", OWN));
+    tables.extend(of_own);
+    for (source, table, rank) in &tables {
+      all.walk(source, *table, ("", *rank));
+    }
+    // What is for some models comes last, since each table can name the service that they are of.
+    for (source, table, rank) in &tables {
+      if let Some(models) = table.get("models").and_then(Item::as_table_like) {
+        all.walk(source, models, ("models.", *rank));
+      }
     }
     if let (Some(from), Ok(one)) = (all.trust.from.clone(), all.setting(TRUST)) {
       all.give(one, all.trust.value(), (from, PART));
     }
-    let shared = all.places.short(&all.shared());
-    // What another kit turned was never told as the value of its line, so these settings say it.
-    let turned = old.into_iter().flat_map(|old| &old.keys).filter(|key| key.turned.is_some()).map(|key| (&key.one.key, &key.value, &key.from));
-    for (name, value, from) in known.iter().map(|(name, (value, from))| (name, value, from)).chain(turned) {
-      let Some(from) = from.as_ref().filter(|from| name != TRUST && (from.0 != shared || all.holds_yes(name, value))) else { continue };
-      let lost = all.wrong.iter().filter(|one| one.file == from.0 && (one.key.is_empty() || one.key == *name)).map(|one| one.rank).max();
-      // The value to which he said yes holds on while another one waits.
-      let lost = lost.or_else(|| (from.0 == shared && all.waits_for(name)).then_some(PROJECT));
-      if let Some(rank) = lost && let Ok(one) = all.setting(name) && one.fits(value).is_ok() {
-        all.give(one, value.clone(), (from.clone(), rank));
-      }
-    }
+    all.keep(old, known);
     if let (Some((_, why)), Some(one)) = (all.waits(), all.waits.last()) {
       all.refuse((one.file.clone(), one.line, 0), TRUST, why);
     }
     all.join();
     all.order();
     all
+  }
+
+  /// Give each wrong line the last good value that it had.
+  fn keep(&mut self, old: Option<&Self>, known: &Known) {
+    let shared = self.places.short(&self.shared());
+    // What another kit turned was never told as the value of its line, so these settings say it.
+    let turned = old.into_iter().flat_map(|old| &old.keys).filter(|key| key.turned.is_some()).map(|key| (&key.one.key, &key.value, &key.from));
+    for (name, value, from) in known.iter().map(|(name, (value, from))| (name, value, from)).chain(turned) {
+      let Some(from) = from.as_ref().filter(|from| name != TRUST && (from.0 != shared || self.holds_yes(name, value))) else { continue };
+      let lost = self.wrong.iter().filter(|one| one.file == from.0 && (one.key.is_empty() || one.key == *name)).map(|one| one.rank).max();
+      // The value to which he said yes holds on while another one waits.
+      let lost = lost.or_else(|| (from.0 == shared && self.waits_for(name)).then_some(PROJECT));
+      if let Some(rank) = lost && let Ok(one) = self.setting(name) && one.fits(value).is_ok() {
+        self.give(one, value.clone(), (from.clone(), rank));
+      }
+    }
   }
 
   /// Put the kits in the order of the person, which is also that of the models that they name for each list.
@@ -556,7 +577,7 @@ impl Config {
           self.stamps.push((code.clone(), stamp(&code)));
           self.refuse((self.places.short(&code), 0, 0), "", format!("it is not there, so the kit {name} does nothing until it is"));
         }
-        if kit.is_some() && let Err(why) = fs::File::open(&code) && why.kind() != io::ErrorKind::NotFound {
+        if kit.is_some() && let Err(why) = fs::read_to_string(&code) && why.kind() != io::ErrorKind::NotFound {
           self.stamps.push((code.clone(), stamp(&code)));
           self.refuse((self.places.short(&code), 0, 0), "", format!("the kit {name} is left out until this file can be read: {why}"));
           continue;
@@ -577,10 +598,8 @@ impl Config {
 
   /// Take each value that a table gives. `head` is the start of its keys, and `rank` its place among the tables.
   fn walk(&mut self, source: &Source, table: &dyn TableLike, (head, rank): (&str, usize)) {
-    let mut rows: Vec<_> = table.iter().filter(|(name, one)| (head, rank, *name) != ("", MINE, "project") || !one.is_table_like()).collect();
-    // What is for some models comes last, since the same table can name the service that they are of.
-    rows.sort_by_key(|(name, _)| *name == "models");
-    for (name, item) in rows {
+    let apart = |name: &str| head.is_empty() && (name == "models" || (rank, name) == (MINE, "project"));
+    for (name, item) in table.iter().filter(|(name, one)| !apart(name) || !one.is_table_like()) {
       let key = if head == "models." { format!("models.\"{name}\"") } else { format!("{head}{name}") };
       let under = format!("{key}.");
       let plain = modeled(&under).map_or(under.as_str(), |(_, plain)| plain);
@@ -795,8 +814,10 @@ impl Config {
   pub(crate) fn models(&self, ask: impl Fn(&Kit, &Value) -> Value) -> Value {
     let all: Vec<Value> = self.running().flat_map(|kit| self.offers(kit, &ask)).collect();
     // A list is a name as each other one, and has the model for which it stands now.
+    // A list reads what its kit just said, so no program is asked twice.
+    let ask = |kit: &Kit, _: &Value| all.iter().filter(|one| one.get("kit").and_then(Value::as_str) == Some(&kit.name)).filter_map(|one| Some((one.get("name")?.as_str()?, one.clone()))).collect();
     let list = |(name, ..): &(&str, &str, &str)| self.list(name)?.next().map(|_| json!({"name": name, "kit": "furb", "efforts": [], "ready": true, "why": null, "who": null, "has": {self.real(name, &ask): 0}}));
-    LISTS.iter().filter_map(list).chain(all).collect()
+    LISTS.iter().filter_map(list).chain(all.iter().cloned()).collect()
   }
 
   /// The models of one kit, each with whether it answers now.
@@ -990,7 +1011,7 @@ impl Config {
       told += "What a kit finds in this folder and would start, such as a server, is asked for in the session where that kit runs.\n";
     }
     for Wrong { file, line, key, why, .. } in &self.wrong {
-      let _written = writeln!(told, "{file}:{line}: {key}{}{why}", if key.is_empty() { "" } else { ": " });
+      let _written = writeln!(told, "{}", trust::escaped(&format!("{file}:{line}: {key}{}{why}", if key.is_empty() { "" } else { ": " })));
     }
     Ok(told)
   }
@@ -1038,6 +1059,10 @@ impl Config {
       _ => return Err(format!("a setting goes to mine, here, project, session or a folder such as ~/src, and not to {place}")),
     };
     let lock = self.lock()?;
+    // The yes first: one to a value that stands nowhere changes nothing, and a value with no yes stands in the file of all.
+    if *path == shared && let Some(value) = &want {
+      self.accept_value(key, value)?;
+    }
     self.change(path, |doc| {
       let parted = || doc.get("project").and_then(Item::as_table_like).into_iter().flat_map(|all| all.iter());
       let within = |item: &Item, key: &str| parts(key).iter().try_fold(item, |item, part| item.get(part)).is_some();
@@ -1049,9 +1074,6 @@ impl Config {
       };
       put(doc, &way(part, key), want.as_ref())
     })?;
-    if *path == shared && let Some(value) = &want {
-      self.accept_value(key, value)?;
-    }
     drop(lock);
     let new = self.again(&Known::new()).kept();
     Ok(self.moved(&new, key, (want, &self.places.short(path))))
@@ -1161,7 +1183,7 @@ fn put(doc: &mut DocumentMut, way: &[String], value: Option<&Value>) -> Outcome<
   }
   let old = at.get(last).and_then(Item::as_value).map(|old| old.decor().clone());
   let Some(value) = value else { at.remove(last); return Ok(()) };
-  let mut new = toml(value);
+  let mut new = toml(value)?;
   if let Some(old) = old { *new.decor_mut() = old } else { at.remove(last); }
   at.insert(last, Item::Value(new));
   Ok(())

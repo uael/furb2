@@ -281,7 +281,7 @@ impl Kit {
 /// What the kits bring.
 impl Config {
   /// The instructions, and each text that an agent can run: that of the engine, that of the kernel, and that of each kit which brings one, on or
-  /// off. Of a kit whose code is gone it gives none, and any other file that cannot be read is a fault. While each stamp still holds, reading them again gives the same.
+  /// off. Of a kit whose code is gone or cannot be read it gives none, and a text of furb itself that cannot be read is a fault. While each stamp still holds, reading them again gives the same.
   pub fn sources(&self) -> Result<(String, Vec<Source>, Vec<Stamp>)> { shipped::sources(self) }
 
   /// What the model of an agent reads before its turns: how to work here, and the code that runs under it. A kit that the agent took by itself
