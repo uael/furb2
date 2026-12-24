@@ -1,6 +1,8 @@
 # The kit ceiling: a bound on what is spent
 
-- **A ceiling**: it asks a person with a call that comes first, so no model is asked and each window shows who can act (90). To hold an agent for another reason is `pause()` of the kit `agents`. A state `paused` in the engine (45) is a second way to stand still, with a silence of its own. A model that is told its budget (30) can pass it.
+- **A ceiling**: it asks a person with a call that comes first, so no model is asked and each window shows who can act (90). To hold an agent for another reason is `pause()` of the kit `agents`. A state `paused` in the engine (45) is a second way to stand still, with a silence of its own. To tell the model its budget in place of that (30) lets it pass it, so it is told beside the bound: at half and at nine tenths, since a line at each reply (45) costs tokens in each later request.
+- **Who has a bound from another can only make it smaller** (88): since it reads how near the end is, `budget(100)` of its own would be its way out. A bound that it gave itself is its own.
+- **`name` binds another agent by `/run` there** (86), since the kit can be off in it. A share of the window that a model reads (0) is no unit here: the kit `compact` holds each agent below 0.6 of it, and one that stopped there would stand still for a night.
 - **What is used of it** stands beside the model of the agent that he talks to, and a press gives another bound:
 
 | Option | Weight | Why |

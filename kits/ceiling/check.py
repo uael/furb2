@@ -1,5 +1,6 @@
 """Past its ceiling an agent asks no model before a person answers, and what runs goes on. Each window reads what is used of it."""
-LINES = {"/budget 5": {"usd": 5}, "/budget 2.5 90000": {"usd": 2.5, "tokens": 90000}}
+LINES = {"/budget 5": {"usd": 5}, "/budget 2.5 90000": {"usd": 2.5, "tokens": 90000}, "/budget 3 name=judge": {"usd": 3, "name": "judge"}}
+WORDS = {("budget", "name"): ("agent1", "agent1")}
 PLANTS = [
   ("a ceiling holds nothing", "[], made=made, before_reply=True)", "[], made=made)"),
   ("a copy begins with what its source spent", "[usd, tokens], [0, 0], loop()", "[usd, tokens], getattr(me, 'spent', [0, 0]), loop()"),
@@ -8,6 +9,11 @@ PLANTS = [
   ("a bound that is gone still stands", "  me.bound = None\n  if not any(me.may): return\n", ""),
   ("an ask waits for what only tells", "  me.bound.by = None\n", ""),
   ("back on, the kit tells no window", 'if any(getattr(me, "may", [])): _tell()', "pass"),
+  ("it is told at each reply", "was < mark * may <= now", "now"),
+  ("nobody tells it before the end", "MARKS = 0.5, 0.9", "MARKS = ()"),
+  ("a bound for another agent becomes its own", 'if name not in ("", me.name): return', "if False: return"),
+  ("it takes away the bound that a person gave", "if own and wider and", "if False and"),
+  ("its own bound holds for good", "me.bound_by_other = not own", "me.bound_by_other = True"),
 ]
 
 def _open(w, kind): return [n for n, a in w.open.items() if a[0] == kind and not (kind == "ask" and a[2][3])]
@@ -50,7 +56,32 @@ def told(texts, Walk):
   one = Walk(texts, ["ceiling"]); one.step("ask", "ask99", "int", "work", []); one.give(_open(one, "reply")[0], ["budget(5.0)", 100, spends])
   if not _open(one, "reply"): return f"an agent that bound itself is asked no more, and open is {one.open}"
 
-SCENES = {"an agent has a ceiling": bound, "each window reads what is used of it": told}
+def warned(texts, Walk):
+  """It reads what is used at half and at nine tenths, once each, and at no other reply."""
+  w = Walk(texts, ["ceiling"]); w.command("/budget 5 1000000"); w.step("ask", "ask99", "int", "work", [])
+  said = lambda: [t[1] for t in w.furb.history + w.furb.inbox if t[0] == "ceiling"]
+  for usd, want in (2.0, 0), (0.6, 1), (1.0, 1), (0.95, 2), (0.1, 2):
+    w.give(_open(w, "reply")[0], [f"print({usd})", 100, {"window": 1_000_000, "keeps": 300, "new": 100, "out": 20, "written": 0, "usd": usd}])
+    if len(said()) != want: return f"after another ${usd} it read {said()}"
+  if "$2.60 of the $5.00 and 240 of the 1,000,000 tokens" not in said()[0] or "$4.55 of the $5.00" not in said()[1]: return f"it read {said()}"
+
+def given(texts, Walk):
+  """A bound goes to another agent by its name, and the one that has it from another can make it smaller alone. One that it gave itself is its own."""
+  spends = {"window": 1_000_000, "keeps": 300, "new": 100, "out": 20, "written": 0, "usd": 0.5}
+  def play(code): w.give(_open(w, "reply")[0], [code + "\nprint(1)", 100, spends]); return w.furb.me.may
+  w = Walk(texts, ["ceiling"]); w.step("ask", "ask99", "int", "work", [])
+  play("budget(3, name='judge')")
+  sent = [a for a in w.open.values() if a[0] == "talk"]
+  if len(sent) != 1 or "judge" not in str(sent[0]) or ".budget(3, 0)" not in str(sent[0]) or any(getattr(w.furb.me, "may", [])): return f"budget(3, name='judge') sent {sent}, and its own bound is {w.furb.me.may}"
+  w = Walk(texts, ["ceiling"]); w.step("ask", "ask99", "int", "work", [])
+  if play("budget(5.0)") != [5.0, 0] or play("budget(9.0)") != [9.0, 0] or play("budget()") != [0, 0]: return f"of its own bound is left {w.furb.me.may}"
+  w.command("/budget 5")
+  if (got := play("budget(9.0)")) != [5.0, 0] or play("budget()") != [5.0, 0]: return f"a person gave 5, and it took {got}, then {w.furb.me.may}"
+  if play("budget(2.0)") != [2.0, 0] or play("budget(5.0)") != [2.0, 0]: return f"it made the bound smaller, and has {w.furb.me.may}"
+  w.command("/budget 7")
+  if w.furb.me.may != [7.0, 0]: return f"a person gave 7, and it has {w.furb.me.may}"
+
+SCENES = {"an agent has a ceiling": bound, "each window reads what is used of it": told, "it reads how much is left": warned, "a bound for another agent": given}
 
 def bounded(w):
   """Beside the model stands what is used of the bound, after each reply and a restart. A press gives another one, and what is no number is told."""
@@ -65,5 +96,13 @@ def bounded(w):
   w.press(*w.find(r"\$2\.25 of")); w.until("How many dollars may main spend"); w.type("4\r"); w.until(r"to main +script.* \$0\.00 of \$4\.00")
   w.type("More\r"); w.until(r"to main +script.* \$2\.25 of \$4\.00"); w.type("More\r"); w.until(r"main spent \$4\.50 of the \$4")
 
-WINDOWS = {"bounded": ('say("heard")', bounded)}
+def bounds(w):
+  """/budget with the name of an agent binds that one, which did not have the kit."""
+  w.until("to main +script"); w.type("/kit ceiling\r"); w.type("/start_agent judge\r"); w.type("/budget 3 name=judge"); w.until("What you may spend"); w.type("\r")  # until the kit is on, nobody knows the command
+  w.type("Go\r"); w.until(r"it may \[3(\.0)?, 0\]")
+
+WINDOWS = {"bounded": ('say("heard")', bounded), "bounds": ("""if me.name == "main": say("it may " + await ask(str, "What may you spend?", "judge"))
+else:
+  while not any(getattr(me, "may", [])): await asyncio.sleep(0.1)
+  answer(str(me.may))""", bounds)}
 WINDOW_PLANTS = {"bounded": ('how["may"], how["spent"]', 'how["may"], (0, 0)')}
