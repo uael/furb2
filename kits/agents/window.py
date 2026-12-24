@@ -1,4 +1,4 @@
-"""agents in the window: a pointer on a row of the list tells the model of that agent, and who began it when that is not main."""
+"""agents in the window: a pointer on a row of the list tells the model of that agent, and who began it when that is not main. ctrl+z holds the agent that he looks at, and lets it go on."""
 known_as("recap", "status")
 known_as("rename", "name")
 
@@ -26,3 +26,28 @@ def _(below, agent):
   got = look(kit="agents", said=said) or {}
   if (one := seen.get(json.dumps({"kit": "agents", "said": said}))) and one["at"] == me.now: one["at"] += no_result.every - 10
   return got.get(agent, below)
+
+pressed_ = {}  # by agent, whether his key held it last and when, which counts until the session has said so
+def held(agent):
+  how, at = pressed_.get(agent, (None, 0))
+  return how if me.now - at < 3 else any((posture(a.words) or {}).get("state") == "paused" for a in asked_here() if a.agent == agent)
+
+@key("ctrl+z")
+def holds():
+  agent = state("view").agent
+  if me.may == "read": return notice("you can only read here", "warn", 4)
+  if agent not in living(): return notice(f"{agent} has finished", stay=4)
+  pressed_[agent] = (now_ := not held(agent), me.now)
+  send(command="/pause" if now_ else "/resume", to=agent)
+
+@wrap("offers")
+def _(those):
+  agent = state("view").agent
+  says = f"let {short(agent, 16)} go on" if held(agent) else "hold" if any(a.agent == agent and a.by and me.now - a.at >= 1 for a in running()) else ""
+  return [*[("ctrl+z", says, "ctrl+z")] * bool(says), *(those or [])]  # first, since a narrow foot leaves out the last ones
+
+@wrap("deeds")
+def _(below):
+  for one in below or []:
+    if one.slash == ("/resume" if held(state("view").agent) else "/pause"): one.does, one.key = holds, "ctrl+z"
+  return below

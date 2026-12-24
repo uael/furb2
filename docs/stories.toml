@@ -133,7 +133,7 @@ lines = [
   { says = "A pause of an agent also holds the agents that it began, and its end lets them go on.", run = "breaks:pauses", at = "kits/agents" },
   { says = "Who waits for an agent that a person paused reads so at once, and one act wakes all that he paused.", run = "walks:a pause of what an agent began", at = "kits/agents" },
   { says = "No agent can pause the first agent of a session, and only a person can.", run = "walks:a pause of what an agent began", at = "kits/agents" },
-  { says = "One key holds the agent that he looks at and lets it go on, and a row beside the input names what that key brings back.", at = "crates/furb-window/widgets" },
+  { says = "One key holds the agent that he looks at and lets it go on, and a row beside the input names what that key brings back.", run = "flows:holds", at = "kits/agents" },
 ]
 
 [[story]]
