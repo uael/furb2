@@ -11,15 +11,16 @@ It takes --model, --furb, --root, --label and --token as bench.py does. CHAIN_BO
 
 Written on 24 December 2026, before the first run:
 - The tasks are those of go-zero in SWE-Milestone (MIT, https://arxiv.org/abs/2603.13428), each with the request that it wrote. The rule of the choice: of all features with what each rests on, the smallest set
-  of ten or more, in the order of the graph, the older first. That set holds 11. One feature has no test that failed before it, so it is judged by what it breaks alone.
+  of ten or more, in the order of the graph, the older first. That set holds 11. Its hidden tests are those that pass with the known solution, and not in the folder before it: each feature has some, 2 to 469, and `prepare` ends only when its judge takes the known solution of each and says that none is solved with no work.
 - One session for each harness. A request is the next message once the harness ended its turn. Its own work stays, and it hears nothing of the hidden tests. Each harness is as it ships, with the same model and effort, in the closed room of bench.py.
 - A feature is solved when each hidden test of it passes and no test that passed before it fails. The share of its hidden tests stands beside that, since the paper saw one feature in ten solved whole.
 - What is judged first: the dollars of furb over those of the other at each feature, as a line through the logs of that ratio. The thesis that furb gains with length HOLDS when the ratio falls from the first feature to the last,
   the 95 % interval of that change leaves out 1, and furb solves no fewer features by more than 27 points. It is REFUTED when the ratio rises in the same way. All else is NOT SHOWN. Minutes are told in the same way beside it.
 - `alone` separates a long session from a hard feature: the same harness, the same folder, the same request, and no past.
+- Changed on the same day, still before the first run: the tests were made anew. Some had stood among them that go-zero names by chance, one feature had lost its own since a package that they use had moved, and the last one did not build with the version of Go in go.mod, which the bench raises and no request tells.
 - Two sessions each show a change of 1.5 times in 80 % of cases, by the spread of single tasks. A loss of furb stands in the same table as a gain.
 """
-import concurrent.futures, csv, importlib.util, io, json, math, os, pathlib, re, shutil, signal, statistics, subprocess, sys, tarfile, time, urllib.request
+import concurrent.futures, csv, importlib.util, io, json, math, os, pathlib, re, shutil, signal, statistics, subprocess, sys, tarfile, threading, time, types, urllib.request
 
 spec = importlib.util.spec_from_file_location("bench", pathlib.Path(__file__).resolve().with_name("bench.py")); bench = importlib.util.module_from_spec(spec); spec.loader.exec_module(bench)
 HERE, ROWS, BOUND = bench.STORE / "chain", pathlib.Path(__file__).resolve().with_name("chain.jsonl"), float(os.environ.get("CHAIN_BOUND", 120))  # outside of what `walls` lets a harness read
@@ -78,12 +79,28 @@ def go(at, *words, **more):
   return subprocess.run(["nice", "go", *words], cwd=at, capture_output=True, text=True, env=bench.near("gozero", HERE / "home", HERE / "tmp") | {"GOTOOLCHAIN": "local"} | more)
 
 
+def sealed(at, now, words):
+  """The commit of a folder as it stands, after another one."""
+  index = {"GIT_INDEX_FILE": str(HERE / "index"), "GIT_WORK_TREE": str(at)}
+  git("read-tree", now, **index); git("add", "-A", ".", **index); return git("commit-tree", git("write-tree", **index).strip(), "-p", now, "-m", words).strip()
+
+
+def begun(rows):
+  """The start of the project, with the version of Go in which its newest feature is written. The bench raises it between two features, where no request tells it, and a builtin such as `min` needs it."""
+  goes = [re.search(r"(?m)^go (\S+)$", git("show", f"milestone-{row['id']}-end:go.mod"))[1] for row in rows]; at = laid(START, HERE / "gold/start")
+  bench.put(at / "go.mod", re.sub(r"(?m)^go \S+$", f"go {max(goes, key=lambda one: [*map(int, one.split('.'))])}", (at / "go.mod").read_text())); return sealed(at, START, "start")
+
+
+def asked(name): return fetched(f"{DATA}srs/{name}/SRS.md").read().decode().split("# Environment Dependency Changes")[0].rstrip().removesuffix("---").rstrip()  # that part tells of its image
+
+
 def solution(row, now):
   """The commit that adds a feature with its tests to the known solution of those before it, and the tests that did not fit there. The bench gives the source as one change. The tests come from the commits of the project,
   without what they need from features that are not in this chain: a package that only tests use, and the version of a module."""
   name, left = row["id"], []
   merged = git("merge-tree", "--write-tree", "--no-messages", f"--merge-base=milestone-{name}-start", now, f"milestone-{name}-end").split()[0]; now = git("commit-tree", merged, "-p", now, "-m", name).strip()
-  for one in sorted(row["commits"].split(";"), key=lambda one: int(git("log", "-1", "--format=%ct", one))):
+  commits = sorted(row["commits"].split(";"), key=lambda one: int(git("log", "-1", "--format=%ct", one)))
+  for one in commits:
     names = [path for path in git("diff", "--name-only", f"{one}^", one).split() if hidden(path)]
     if not names: continue
     index = {"GIT_INDEX_FILE": str(HERE / "index")}; git("read-tree", f"{one}^", **index); stands = [line for line in git("ls-tree", "-r", one, "--", *names).splitlines()]
@@ -95,21 +112,22 @@ def solution(row, now):
   at = laid(now, HERE / "gold" / name); end = f"milestone-{name}-end"
   uses = {used for path in at.rglob("*.go") for used in re.findall(r'(?m)^\s*(?:import )?(?:[\w.]+ )?"([\w.\-]+\.[\w.\-]+/[^"]+)"$', path.read_text(errors="replace"))}
   for used in uses:
-    if used.startswith(f"{MODULE}/") and not (at / used.removeprefix(f"{MODULE}/")).exists():
-      for line in git("ls-tree", "-r", "--name-only", end, "--", used.removeprefix(f"{MODULE}/")).split(): bench.put(at / line, git("show", f"{end}:{line}"))
+    if not used.startswith(f"{MODULE}/") or (at / (here := used.removeprefix(f"{MODULE}/"))).exists(): continue
+    where = next((where for where in (end, *reversed(commits)) if git("ls-tree", where, "--", here)), None)  # a later feature can have moved it
+    for line in git("ls-tree", "-r", "--name-only", where, "--", here).split() if where else (): bench.put(at / line, git("show", f"{where}:{line}"))
   mine = (at / "go.mod").read_text()
   for module, version in re.findall(r"(?m)^\s*(\S+\.\S+/\S+) (v\S+)$", git("show", f"{end}:go.mod")):
     if any(used == module or used.startswith(f"{module}/") for used in uses) and f"{module} v" not in mine: go(at, "get", f"{module}@{version}")
   if (at / "go.mod").read_text() != mine: go(at, "mod", "tidy")
-  index = {"GIT_INDEX_FILE": str(HERE / "index"), "GIT_WORK_TREE": str(at)}
-  git("read-tree", now, **index); git("add", "-A", ".", **index); return git("commit-tree", git("write-tree", **index).strip(), "-p", now, "-m", f"{name} whole").strip(), left
+  return sealed(at, now, f"{name} whole"), left
 
 
-def tested(at, wanted=(), more=2):
-  """What each case of the project gives there. A file of tests that does not compile is left out, so that the others of its package are heard. A package in which a wanted case is missing plays up to two more times, since a busy machine makes some fail."""
-  said, where = {}, ["./..."]
+def tested(at, wanted=(), more=2, fresh=False, where=("./...",)):
+  """What each case of the project gives there. A file of tests that does not compile is left out, so that the others of its package are heard. A package in which a wanted case is missing plays up to two more times, since a busy machine makes some fail.
+  Go gives the old output again for a package that did not change: `fresh` plays it anew."""
+  said = {}
   for turn in range(6 + more):
-    out = go(at, "test", "-vet=off", "-p", "4", "-timeout", "180s", "-json", *(["-count=1"] if turn else []), *where, GOFLAGS="-modcacherw -mod=mod", **CACHE); text = out.stdout + out.stderr; bad = set()
+    out = go(at, "test", "-vet=off", "-p", "4", "-timeout", "180s", "-json", *(["-count=1"] if turn or fresh else []), *where, GOFLAGS="-modcacherw -mod=mod", **CACHE); text = out.stdout + out.stderr; bad = set()
     for line in out.stdout.splitlines():
       try: one = json.loads(line)
       except ValueError: continue
@@ -137,26 +155,40 @@ def dressed(at, name):
 def known(): return json.loads((HERE / "chain.json").read_text())
 
 
+def played(name, tests="", **how):
+  """The cases that pass with the known solution of a feature, or with that one under the `tests` of the next. It plays a copy that stands at one path for each thread, since Go keeps by its path what it built. A case named by an address has another name in each play."""
+  at = HERE / "judge" / threading.current_thread().name; shutil.rmtree(at, ignore_errors=True); at.parent.mkdir(exist_ok=True); gold = HERE / "gold" / name; subprocess.run(["cp", "-cR", gold, at], check=True)
+  said = tested(dressed(at, tests) if tests else at, **how); lost = [] if tests else [path for path in gold.rglob("*_test.go") if not (at / path.relative_to(gold)).exists()]
+  for path in lost: path.unlink()
+  if lost: print(f"{name}: do not compile with the known solution, so nobody is judged by them: {[str(path.relative_to(gold)) for path in lost]}", flush=True)
+  return {case for case, end in said.items() if end == "pass" and "0x" not in case}
+
+
 def prepare():
   for part in ("home", "tmp", "requests/gozero", "gold"): (HERE / part).mkdir(parents=True, exist_ok=True)
   if not (REPO / ".git").exists(): drawn()
-  rows = chosen(); laid(START, HERE / "gold/start"); bench.put(HERE / "chain.json", {"helpers": []}); go(HERE / "gold/start", "mod", "download")
-  now, chain, before = START, [], "start"; passed = {"start": {name for name, end in tested(HERE / "gold/start").items() if end == "pass"}}
-  print(f"start: {len(passed['start'])} cases pass", flush=True)
+  rows = chosen(); ids = ["start", *(row["id"] for row in rows)]; now = start = begun(rows); left, helpers = {}, set(); go(HERE / "gold/start", "mod", "download")
   for row in rows:
-    name = row["id"]; now, left = solution(row, now); gold = HERE / "gold" / name; go(gold, "mod", "download")
-    helpers = {path for path in git("diff", "--name-only", "--diff-filter=A", f"{now}^", now).split() if path.endswith(".go") and not hidden(path)}
-    bench.put(HERE / "chain.json", {"helpers": sorted({*known()["helpers"], *helpers})})
-    plays = [tested(gold), tested(gold, more=0)]; good = {case for case, end in plays[0].items() if end == plays[1].get(case) == "pass"}
-    without = HERE / "without"; shutil.rmtree(without, ignore_errors=True); subprocess.run(["cp", "-cR", HERE / "gold" / before, without], check=True); had = tested(dressed(without, name))
-    own = {case for case in good if had.get(case) != "pass" and (case not in passed[before] or case in had)}
-    text = fetched(f"{DATA}srs/{name}/SRS.md").read().decode().split("# Environment Dependency Changes")[0].rstrip().removesuffix("---").rstrip()  # that part tells of its image
-    chain.append({"id": name, "title": row["title"], "own": sorted(own), "kept": sorted(good & passed[before] - own), "left": left, "text": FRAME + text + "\n"}); passed[name], before = good, name
-    print(f"{name}: {len(good)} cases pass, {len(own)} of them its own, tests of {left} did not fit: {row['title']}", flush=True)
-    failing = sorted(case for case, end in plays[0].items() if end == "fail")
-    if failing: print("   fail with the known solution, so nobody is judged by them:", len(failing), failing[:4], flush=True)
-  bench.put(HERE / "chain.json", {"helpers": known()["helpers"], "chain": chain}); bench.put(HERE / "requests/gozero/instruction.md", chain[0]["text"])
-  room = bench.BASE / "gozero"; laid(START, room); subprocess.run("git init -q -b main && git add -A && git -c user.name=dev -c user.email=dev@example.com commit -q -m 'go-zero v1.6.0'", shell=True, cwd=room, check=True)
+    name = row["id"]; now, left[name] = solution(row, now); go(HERE / "gold" / name, "mod", "download"); built = go(HERE / "gold" / name, "build", "./...", GOFLAGS="-modcacherw -mod=mod", **CACHE)
+    if built.returncode: sys.exit(f"the known solution of {name} does not build:\n{built.stderr[-3000:]}")
+    helpers |= {path for path in git("diff", "--name-only", "--diff-filter=A", f"{now}^", now).split() if path.endswith(".go") and not hidden(path)}
+    print(f"{name} builds, tests of {left[name]} did not fit: {row['title']}", flush=True)
+  bench.put(HERE / "chain.json", {"helpers": sorted(helpers)})
+  def weighed(before, name):
+    good = played(name, fresh=True); had = played(before, name); own = good - had
+    return good, own and own & played(name, fresh=True, where=sorted({f"./{case.rsplit('/Test', 1)[0].removeprefix(MODULE).strip('/')}" for case in own})), had  # some cases of go-zero are named by chance, so a second play has none of them
+  with concurrent.futures.ThreadPoolExecutor(3, "play") as pool:
+    first = pool.submit(played, "start", fresh=True); jobs = [pool.submit(weighed, *pair) for pair in zip(ids, ids[1:])]; before, chain = first.result(), []; print(f"start: {len(before)} cases pass", flush=True)
+    for row, job in zip(rows, jobs):
+      good, own, had = job.result(); keeps = good & before - own; before = good
+      chain.append({"id": row["id"], "title": row["title"], "own": sorted(own), "kept": sorted(keeps), "left": left[row["id"]], "text": FRAME + asked(row["id"]) + "\n"})
+      print(f"{row['id']}: {len(good)} cases pass, {len(own)} of them its own, {len(keeps)} stood before{'' if own or keeps - had else ', and it is solved with no work at all'}", flush=True)
+    bench.put(HERE / "chain.json", {"helpers": sorted(helpers), "chain": chain}); bench.put(HERE / "requests/gozero/instruction.md", chain[0]["text"])
+    proof = lambda step: judged(types.SimpleNamespace(id=f"proof-{threading.current_thread().name}", kept=HERE / "proof"), HERE / "gold" / ids[step + 1], step, {*chain[step]["kept"]})[0]; (HERE / "proof").mkdir(exist_ok=True); told = [*pool.map(proof, range(len(chain)))]
+  for one, verdict in zip(chain, told): print(f"the judge on the known solution of {one['id']}: {json.dumps(verdict)}", flush=True)
+  if not all(verdict["solved"] for verdict in told): sys.exit(f"the judge does not hold: {HERE}/proof names the cases")
+  room = bench.BASE / "gozero"; laid(start, room); subprocess.run("git init -q -b main && git add -A && git -c user.name=dev -c user.email=dev@example.com commit -q -m 'go-zero v1.6.0'", shell=True, cwd=room, check=True)
+  print("the judge holds", flush=True)
 
 
 class Session(bench.Run):

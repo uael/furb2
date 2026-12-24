@@ -503,7 +503,15 @@ def furb(run):
   return [given["furb"], "run", run.text], env
 
 
-HARNESSES = {one.__name__.replace("_", "-"): one for one in (furb, furb_land, claude, pi, codex, oppi, fx, opencode, goose, hermes, bionic)}
+def furb_lean(run):
+  """furb with those kits alone whose power pi has too, to see what the others cost and bring. Nobody who installs furb gets this one, so it has a row of its own and never stands for furb.
+  In 85 runs of furb the only verbs of a kit that a model called more than twice were skill() and fork(), and the texts of all kits were a fifth of the first request."""
+  words, env = furb(run); at = run.home / "furb/furb.toml"; off = sorted({path.parent.name for path in pathlib.Path(given["root"], "kits").glob("*/kit.toml")} - {*LEAN})
+  put(at, at.read_text() + "".join(f"[kits.{name}]\non = false\n" for name in off)); return words, env
+
+
+OURS, LEAN = ("furb", "furb-lean"), ("claude", "codex", "openai", "memory", "skills", "compact", "sight")  # a login, the rules of a folder, skills, a compaction and images
+HARNESSES = {one.__name__.replace("_", "-"): one for one in (furb, furb_lean, furb_land, claude, pi, codex, oppi, fx, opencode, goose, hermes, bionic)}
 VERSION = {  # what says the version of each. furb is the name of its tree
   "furb-land": [STORE / "bin/furb-land", "--version"], "claude": ["claude", "--version"], "pi": ["pi", "--version"], "codex": [APPS / "codex/node_modules/.bin/codex", "--version"], "oppi": ["git", "-C", APPS / "oppi", "log", "-1", "--format=0.1.0 of %h on Pi 1.2.0"], "fx": [STORE / "bin/fx", "--version"],
   "opencode": [HOME / ".opencode/bin/opencode", "--version"], "goose": [STORE / "bin/goose", "--version"], "hermes": ["git", "-C", APPS / "hermes", "log", "-1", "--format=1.1.0 of %h"], "bionic": ["echo", "llmster 0.1.6+1"]}
@@ -516,7 +524,7 @@ def walls(run):
   `literal`, since programs load from below them, and a wall that refuses `/` itself ends each program at its start with signal 6. Nothing is written but in the room, the cache of Go and the folders for
   passing files: a run of furb said `corepack disable`, which took pnpm off the machine and from each judge after it."""
   under = lambda kind, *paths: " ".join(f'({kind} "{path}")' for path in paths)
-  own = f'(allow file-read-data (literal "{given["furb"]}") {under("subpath", *[pathlib.Path(given["root"], part) for part in ("kits", "crates", "text", "window", "interpreter")])})' if run.harness == "furb" else ""  # and not this folder, which says what each task catches
+  own = f'(allow file-read-data (literal "{given["furb"]}") {under("subpath", *[pathlib.Path(given["root"], part) for part in ("kits", "crates", "text", "window", "interpreter")])})' if run.harness in OURS else ""  # and not this folder, which says what each task catches
   return (f'(version 1)(allow default)(deny network-outbound (remote ip "*:*"))(allow network-outbound (remote ip "localhost:*"))'
     f'(deny file-read-data {under("literal", "/private/tmp", "/private/var/run", "/Users", "/Applications", "/Library", "/System", "/System/Library")} {under("subpath", "/System/Volumes", "/Volumes", ROOMS, HOME)})(deny file-write* (subpath "/"))(allow file-write* {under("subpath", "/dev", "/private/tmp", "/private/var/folders", "/private/var/tmp")})(deny file-write* (subpath "{ROOMS}"))'
     f'(allow file-read-data {under("subpath", *[HOME / part for part in (".local", ".opencode", ".pi/agent/bin", ".pi/agent/install", ".cache/uv", ".cache/furb-v2")])} {under("literal", pathlib.Path(__file__).resolve())})'
@@ -573,7 +581,7 @@ class Run:
 
   def looked_back(self, row, base):
     """What became of the same work once furb heard --again in the same session: a second verdict, and what it cost. The first one stays that of the run."""
-    if not given["again"] or self.harness != "furb" or not self.env or not row["calls"]: return {}
+    if not given["again"] or self.harness not in OURS or not self.env or not row["calls"]: return {}
     try:
       self.goes_on(given["again"], "again.txt", 1200); more = used(self, row["t"])
       return {"again": self.judged(base, "again") | {"usd": round(more["usd"] - row["usd"], 7), "calls": more["calls"] - row["calls"], "said": given["again"]}}
@@ -582,7 +590,7 @@ class Run:
   def asked_after(self, row, result):
     """What of furb held its agent up, in its own words, once its work is judged, by the question of xtask/check/teach.py in the same session. The time and the tokens of the run are counted before it, its log is kept without it,
     and no fault of it takes the run away. The effort stays, since another one would read the whole past again at the full price."""
-    if self.harness != "furb" or not self.env or not row["calls"]: return {}
+    if self.harness not in OURS or not self.env or not row["calls"]: return {}
     try:
       question = constants("xtask/check/teach.py", "AFTER")["AFTER"]
       before = used(self, row["t"])["usd"]; self.goes_on(question.format(result), "after.txt", 400)
@@ -613,7 +621,7 @@ class Run:
     if ways and (last := ways[-1]).get("error"): return f"its last call failed: {last['error']}"
     if row["code"] == "timeout" and (lost := [way for way in ways if way.get("error") and way.get("status", 599) == 599]): return f"its time ran out, and {len(lost)} of its calls found no network: {lost[-1]['error']}"
 
-  def logs(self): return sorted((path for path in self.home.rglob("log" if self.harness == "furb" else "*.jsonl") if path.is_file() and (self.harness == "furb" or "/projects/" in str(path))), key=lambda path: (path.parent.name != "main", path))  # the agent that was asked goes before those that it began
+  def logs(self): return sorted((path for path in self.home.rglob("log" if self.harness in OURS else "*.jsonl") if path.is_file() and (self.harness in OURS or "/projects/" in str(path))), key=lambda path: (path.parent.name != "main", path))  # the agent that was asked goes before those that it began
 
 
 def amended(run, change):
@@ -647,7 +655,7 @@ def clock(*names):
   for name in names:
     kept = STORE / "runs" / name; row = json.loads((kept / "began.json").read_text()); made = []
     if row["model"] not in CLAUDE: made = sorted((one["t"], one["t"] + one["s"], one.get("cached") or 0, (one.get("input") or 0) - (one.get("cached") or 0), one.get("output") or 0) for one in lines(CALLS) if one["trial"] == name and one.get("s"))
-    elif row["harness"] == "furb":
+    elif row["harness"] in OURS:
       with opened(kept / "log") as db: began = {f"reply{n}": at for n, at in db.execute("select row, at from log where kind = 'reply'")}; done = [(at, json.loads(said)) for at, said in db.execute("select at, said from entry where kind = 'done' order by row")]
       made = [(began[w[1]], at, *(w[2][2].get(k) or 0 for k in ("read", "written", "out"))) for at, w in done if w[1] in began and w[2] and w[2][2]]
     else:
@@ -695,7 +703,7 @@ def replies(log):
 def asks(run, since=0):
   """The calls of a run in their order: what each read, what of it came from the cache, what it wrote, and what it keeps for an hour. A run that was taken away gave its name to the next, so what came before this one began is not its own."""
   if run.model not in CLAUDE: rows = [(c.get("input") or 0, c.get("cached") or 0, c.get("output") or 0) for c in lines(CALLS) if c["trial"] == run.id and c.get("status") == 200 and c["t"] > since - 1]
-  elif run.harness == "furb": rows = [row for log in run.logs() for row in replies(log)]
+  elif run.harness in OURS: rows = [row for log in run.logs() for row in replies(log)]
   else:
     seen = {}
     for path in run.logs():
@@ -720,7 +728,7 @@ def used(run, since=0):
 def served(names):
   """Opens the meter and asks each harness for its version."""
   if unknown := {*names} - {*HARNESSES}: sys.exit(f"no harness is named {sorted(unknown)}: {', '.join(HARNESSES)}")
-  given["versions"] = {"furb": pathlib.Path(given["root"]).name} | {name: ((sh(*VERSION[name]).stdout or "").strip().splitlines()[-1:] or ["?"])[0].strip() for name in names if name != "furb"}
+  given["versions"] = {name: pathlib.Path(given["root"]).name for name in OURS} | {name: ((sh(*VERSION[name]).stdout or "").strip().splitlines()[-1:] or ["?"])[0].strip() for name in names if name not in OURS}
   if given["model"] == "flash":
     if not (own := os.environ.get("BENCH_OPENROUTER")): sys.exit("flash is paid at OpenRouter for each call, so no round asks it by itself: let BENCH_OPENROUTER name a file with a key for it")
     Meter.key = pathlib.Path(own).expanduser().read_text().strip()
@@ -758,7 +766,7 @@ def smoke(harnesses):
     wrote = sh("sandbox-exec", "-p", walls(run), "bash", "-c", 'for at; do touch "$at/.wall" && rm "$at/.wall" && echo "$at"; done', "wall", run.room, "/opt/homebrew/bin", BASE / "npm/bin", APPS, STORE / "v2", HOME, ROOMS, cwd=run.room, env=near("smoke", run.home, run.room / "tmp"))  # with the programs that a harness gets
     if wrote.stdout.splitlines() != [str(run.room)]: print(f"FAILS {name}: its wall lets it write at {wrote.stdout.splitlines()}, and only {run.room} is its own. {wrote.stderr[-600:]}", flush=True); return False
     row = run.play(); said = (run.kept / "said.txt").read_text(errors="replace")
-    if name == "furb" and torn(run.kept / "log"): print(f"FAILS furb {row['version']}: its agent read a traceback in a task that makes none, so a part of this build is broken", flush=True); return False
+    if name in OURS and torn(run.kept / "log"): print(f"FAILS furb {row['version']}: its agent read a traceback in a task that makes none, so a part of this build is broken", flush=True); return False
     print(f"{'works' if row['done'] else 'FAILS'} {name} {row['version']}: code {row['code']}, {row['s']} s, {row['calls']} calls, {row['input']} tokens in, {row['first_input']} of them in its first request, {row['usd']} dollars" + ("" if row["done"] else f"\n{said[-1500:]}"), flush=True); return row["done"]
   with concurrent.futures.ThreadPoolExecutor(len(names)) as side: sys.exit(not all([*side.map(one, names)]))
 
@@ -822,7 +830,7 @@ def board(results):
   put(BOARD, {"from": "https://huggingface.co/spaces/harness-hub/harness-leaderboard, Apache-2.0", "release": release, "whole": whole, "tasks": tasks})
 
 
-def shown(tasks): return [row for row in lines(RUNS) if row.get("closed") and not row.get("broken") and row["task"] in tasks and row["model"] == given["model"] and (row["harness"] != "furb" or not given["label"] or row["label"] == given["label"])]
+def shown(tasks): return [row for row in lines(RUNS) if row.get("closed") and not row.get("broken") and row["task"] in tasks and row["model"] == given["model"] and (row["harness"] not in OURS or not given["label"] or row["label"] == given["label"])]
 
 
 def lower(rows, tasks):
