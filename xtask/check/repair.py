@@ -19,7 +19,7 @@ The case must break on the old text by a law of its own, and hold on the new one
 # args = ["--control"]
 # split = 4
 # ///
-import atexit, argparse, hashlib, json, os, pathlib, re, shutil, socket, sqlite3, subprocess, sys, tempfile, time
+import atexit, argparse, fcntl, hashlib, json, os, pathlib, re, shutil, socket, sqlite3, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 
 from kills import FURB, ROOT, TMP, goes, share
@@ -29,6 +29,7 @@ TEXTS = "crates/", "kits/"
 BUILD = "nice", "-n", "10", "cargo", "build", "-q", "-j", "4", "-p", "furb"
 CHECKS = "walks", "commands", "shows", "replies", "size", "names"
 TRIES = 3
+STEPS = None  # the file in the session that holds each step, for the view of kits/improve
 TASK = '''A session of furb met this fault, inside furb and not in the program of its agent:
 
 {fault}
@@ -45,6 +46,20 @@ This folder is a copy of the repository of furb, on a branch of your own. AGENTS
    files are those of your judge: a change of them is refused. Only a change in crates/ needs a build: cp -Rc {root}/target target once, then
    cargo build -q -j 4 -p furb, and FURB=$PWD/target/debug/furb in the line above.
 4. Leave the change in this folder with no commit, and answer with one line for its commit, such as "fix: ...", that says what changes for a person.'''
+
+def tell(kind, words):
+  """One step of a repair, for who reads this output and for who looks from the window. Its kinds: watches, fault, try, refuses, holds, note, landing, and at the end repaired or left."""
+  print(f"{time.strftime('%H:%M')} {kind}: {words}", flush=True)
+  if STEPS: STEPS.write(json.dumps([time.time(), kind, words[:8000]]) + "\n"); STEPS.flush()
+
+def opened(session):
+  """The file of these steps. One loop holds it at a time, since two would repair each fault twice."""
+  (session / ".repair").mkdir(exist_ok=True)
+  file = open(session / ".repair/steps", "a")
+  for _ in range(20):  # a look from the window holds it for a moment too
+    try: fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB); return file
+    except BlockingIOError: time.sleep(0.1)
+  sys.exit("furb repairs itself in this session already")
 
 def ran(*words, cwd=ROOT, **more):
   got = subprocess.run([*map(str, words)], cwd=cwd, capture_output=True, text=True, **more)
@@ -178,7 +193,7 @@ def judged(tree, base, name, checks=CHECKS):
       before = broken([name for name in now if name] or checks, cwd=court, env=was)
       git("stash", "pop", "-q", cwd=court)
       if held := {name: said for name, said in now.items() if not name or worse(said, before.get(name, ""))}: return f"what held breaks, {' '.join(held)}:\n" + "\n".join(said[-3500 // len(held):] for said in held.values()), None
-      print(f"  no fault of the repair, since the commit before it has them too: {' '.join(now)}", flush=True)
+      tell("note", f"no fault of the repair, since the commit before it has them too: {' '.join(now)}")
     git("add", "--", *paths, cwd=court, **here())
     return "", git("write-tree", cwd=court, **here())
   finally: dropped(court)
@@ -195,11 +210,11 @@ def repaired(folder, key, fault, program):
   try:
     for n in range(TRIES):
       code, title = ran(FURB, "ask", cwd=tree, input=said, env={**os.environ, "FURB_ROOT": str(ROOT)})
-      print(f"  try {n + 1}: {title[:300]}", flush=True)
+      tell("try", title)
       if code: why = title; break
       if title.lower().startswith("no fault"): return False, title
       why, kept = judged(tree, base, name)
-      print(f"  judge: {why or 'holds'}", flush=True)
+      tell("refuses", why) if why else tell("holds", title)
       if kept: break
       said = f"The judge refuses it: {why}\n\nRepair that, and answer with the line for the commit again."
     if not kept: git("commit", "-q", "--allow-empty", "-m", f"wip: {why[:60]}", cwd=tree); git("fetch", "-q", tree, f"+HEAD:repair/{name}")
@@ -208,7 +223,7 @@ def repaired(folder, key, fault, program):
     commit = git("commit-tree", kept, "-p", base, "-m", f"{title}\n\nfurb repaired itself after a fault of a session: {key[-1]} in {key[0]}.")
     git("branch", "-f", f"repair/{name}", commit)
     code, out = ran("cargo", "xtask", "land", f"repair/{name}", cwd=ROOT)  # the one door into main: it refuses what meets an open edit, builds, tries it and gives sessions the new build
-    print(f"  landing: {out.strip()[-300:]}", flush=True)
+    tell("landing", out.strip()[-300:])
     kept = kept if ran("git", "merge-base", "--is-ancestor", commit, "main", cwd=ROOT)[0] == 0 else None  # it also ends with a fault when main has it and only the trial of the build failed
     if not kept: return False, f"furb repaired itself, and main does not take it: {title}. The branch is repair/{name}. {out.strip()[-600:]}"
     if code: return False, f"furb repaired itself and main has it: {title}. But no session has it yet, since the landing ended with a fault after main had moved. {out.strip()[-600:]}"
@@ -286,16 +301,16 @@ def control():
   print(f"FAULT {wrong} of {len(runs)} repairs are judged wrong" if wrong else f"the control is seen: {len(runs)} repairs judged, and each bad one is refused for its own reason"); return bool(wrong)
 
 def main():
-  global FURB
+  global FURB, STEPS
   if sys.argv[1:] == ["--control"]: FURB = kept_build(); sys.exit(control())
   words = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
   words.add_argument("folder"); words.add_argument("--met", action="store_true"); words.add_argument("--once", action="store_true")
   words = words.parse_args()
   folder = pathlib.Path(words.folder).resolve(); session = place(folder)
   if not (session / "main/log").exists(): sys.exit(f"no session stands for {folder}")
-  if not words.met: FURB = kept_build()
+  if not words.met: STEPS = opened(session); FURB = kept_build()
   seen, known = {}, set()
-  if not words.met: print(f"watches the session of {folder}", flush=True)
+  if not words.met: tell("watches", f"the session of {folder}")
   while True:
     ends = {log: end_of(log) for log in [*sorted(session.glob("*/log")), session / "daemon.log"]}
     found = [(log, *one) for log, end in ends.items() if end != seen.get(log, 0) for one in met(log, seen.get(log, 0))]
@@ -303,10 +318,11 @@ def main():
     for log, row, key, fault, program in found:
       if key in known: continue
       known.add(key)
-      print(f"{log.parent.name}, row {row}: {key[-1]} in {key[1] or 'the top'} of {key[0]}", flush=True)
-      if words.met: continue
+      name, where = f"{key[-1]} in {key[1] or 'the top'} of {key[0]}", f"{log.parent.name}, row {row}"
+      if words.met: print(f"{where}: {name}", flush=True); continue
+      tell("fault", f"{name}\n{where}\n{fault}")
       good, said = repaired(folder, key, fault, program)
-      print(said, flush=True)
+      tell("repaired" if good else "left", said)
       if good: ran(FURB, "say", said, cwd=folder)
       else: tell_people(session, said)
       if words.once: return

@@ -1,3 +1,3 @@
 title = "Self-improvement"
-about = "Lets an agent change furb or a kit, after a test on the log of real work."
+about = "Lets an agent change furb or a kit, after a test on the log of real work, and shows the loop in which furb repairs its own faults."
 default = false  # whether each agent runs it from its start

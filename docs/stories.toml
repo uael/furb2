@@ -1253,7 +1253,7 @@ lines = [
   { says = "What another harness can do and furb cannot stands in one list, each thing built, refused with its reason, or with a line here.", at = "docs" },
   { says = "He sees in one look what became better in furb since he last looked, and by how much.", at = "xtask/check" },
   { says = "When he says that something on his screen is wrong, the agent looks with one call at an image of that very screen, and he sends no picture.", at = "crates/furb-window/widgets" },
-  { says = "He starts from the window the loop in which furb repairs itself, and sees which fault it works on, each try and what the judge says.", at = "kits/improve" },
+  { says = "He starts from the window the loop in which furb repairs itself, and sees which fault it works on, each try and what the judge says.", run = "window:repairs + kit:improve", at = "kits/improve" },
   { says = "When something new makes all work slower, he reads once what it is and what is done about it.", run = "walks:who is who + team:slows", at = "kits/team" },
   { says = "When the small benchmark fails a task that an earlier furb solved, it plays the builds since the last good one, and names the task, that furb and the change that did it.", at = "xtask/bench" },
   { says = "An issue that furb works on shows its state there within a minute of each change, and what is left.", run = "kit:git", at = "kits/git" },

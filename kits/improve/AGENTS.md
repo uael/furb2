@@ -2,12 +2,14 @@
 
 `test_on_past()` plays the log of a real session again on another text, in a sandbox that is thrown away, with no model and no command. `replace_code()` then gives that text to the open session and cuts no program. `xtask/check/changes.py` plays both on the real daemon, and `xtask/check/repair.py --control` the judge of the loop that repairs furb. `crates/furb-session/src/call.rs` says what the daemon does of it.
 
-A person starts that loop by a command today. He cannot start it from the window, and does not see there which fault it works on, each try and what the judge says. That verb belongs here, and is then the reason to turn this kit on in a folder that holds the source of furb.
+`/repair_furb` shows that loop in the window and starts or stops it, the reason to turn this kit on in a folder that holds the source of furb. `cargo xtask check window:repairs` plays it on the writer of the real steps.
 
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|
 | Whether each agent has it from its start | No. `await kit("improve")` brings it, or a person turns it on | 88. On for all (35): some 250 tokens in each request for what hardly any work calls, and one call puts a text under every agent of the session |
 | How furb repairs itself | `xtask/check/repair.py`, a program beside the session, with a judge that the agent of the repair cannot reach | 90. `replace_code()` by the agent that met the fault (30): it would judge its own repair. A kit in the session (70): it runs in what it repairs |
+| Where the window reads the steps | `.repair/steps` in the folder of the session, which `tell()` of `repair.py` writes, and which the loop holds by a lock while it runs | 90. What the call of the loop wrote (55): it goes with its end, the newest 20,000 letters alone reach a window, and a loop that somebody began in a terminal shows nowhere. An open call of the agent (40): a second copy of what the loop knows |
+| Whose the loop is | A call of the agent that belongs to no ask, for 30 days, whose command names `repair.py` by a variable, since the kit `team` would give it one of four places for all that time | 85. A call of the command of the person (30): his row says for days that it runs |
 | Which text runs | `texts.json` beside the agents names the text of furb, of its kernel and of each kit. The file and each agent follow from it, so a kill leaves only work that the next start does again | 90. Each agent takes the file as it finds it (45): two agents then run two texts. A row in each log (50): none speaks for all |
 | When a text is taken | After it ran in a new agent and in a copy of each open one, where a person speaks and a model answers. Texts that come together are tried together | 88. When it compiles (40): an agent that hears nothing any more compiles too |
 | Which is written first | The file, by a hand or by `replace_code()`, and `texts.json` after the trial. A text of an agent that is refused leaves its file again, also hours later | 88. A trial before the file (66): a second way through the same states |
