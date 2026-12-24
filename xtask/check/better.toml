@@ -81,7 +81,7 @@ spread = 0.5
 old = { value = 8.2, at = 2026-12-23, revision = "13e0b5610", by = "--feel, 7 rounds: 8.2 each" }
 new = "uv run -q --no-project xtask/check/better.py --feel"
 find = 'and ([\d.]+) MB on the disk'
-last = { value = 103.3, at = 2026-12-24, revision = "7630b7d2d", load = 179 }
+last = { value = 1.7, at = 2026-12-24, revision = "ad78ba3fc", load = 240 }
 owner = "sessions"
 note = "28 MB are the saved past of the window, 41 the two images of the interpreter that all sessions of a build share, and 19 a clone of the program, which takes no room on APFS"
 
@@ -189,7 +189,7 @@ better = "less"
 old = { value = 1, at = 2026-12-22, revision = "815078e8f", by = "xtask/check/lessons.toml: a message was sent again after the link came back" }
 new = "uv run -q --no-project -p 3.15 --with pyte python -B xtask/check/sent.py"
 long = "it sends 1,000 messages"
-last = { value = 1, at = 2026-12-24, revision = "639e34a18", load = 152 }
+last = { value = 0, at = 2026-12-24, revision = "51c9a8ec6", load = 13 }
 owner = "protocol"
 
 [silent]
