@@ -825,7 +825,8 @@ impl Window<'_> {
       "send" => {
         let line: Value = serde_json::from_str(one)?;
         if self.sent.takes(acting, &line, now())? {
-          self.link.give(one);
+          // What was judged goes, and not the text of the widget: that can hold a line within it.
+          self.link.give(&line.to_string());
         } else {
           self.next.add(&("line", json!({"refused": line.get("key"), "why": "a widget tried to speak for you with no key or click of yours"})))?;
         }
