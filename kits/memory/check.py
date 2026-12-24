@@ -58,6 +58,7 @@ PLANTS = [
   ("a file for somebody else is read", 'for name in _FILES if not _left_out(path := f"{top}/{name}.md")]', 'for name in _FILES if (path := f"{top}/{name}.md")]'),
   ("a file for somebody else that was read binds on", "  _let_go([path for path in _seen if _left_out(path) and _holds(path)])\n", ""),
   ("a file that is for this agent no more reads as deleted", "  _let_go([path for path in _seen if _left_out(path) and _holds(path)])\n", "  gone += [path for path in _seen if _left_out(path) and _holds(path)]\n"),
+  ("its own change of one file is noted for another one of that folder", "lambda _, path=path: a.cancelled()", "lambda _: a.cancelled()"),
   ("its own change of a file is told back", "a.cancelled() or a.exception() or _wrote(path, words[1])", "None"),
   ("a change is told at once where nobody works", "if text and _holds(path) and not keeps(path):", "if 0:"),
   ("what changed since is never told", "    stand(path, _seen[path]); _late.discard(path)\n", ""),
@@ -382,6 +383,10 @@ def echo(texts, Walk):
   if len(told) != 2 or "+of another" not in told[1] or "+of mine" in told[1]: return f"another one changed it too, and the model reads {told}"
   w.do("forget([], 'in short')")
   if said(w, "lone/AGENTS.local.md") != [w.disk["lone/AGENTS.local.md"]]: return f"after a compaction it reads {said(w, 'lone/AGENTS.local.md')}"
+  w.do("await write('crates/furb-x/a', 'x')")
+  w.do("t = await read('crates/furb-x/AGENTS.md')\nawait write(t + chr(10) + 'of mine')"); w.disk["crates/furb-x/AGENTS.md"] += "\nof mine"
+  w.now += 61; w.do("await bash('x')"); w.do("await bash('y')")
+  if told := [path for path in HOMES if "furb-x" in path and len(said(w, path)) != 1]: return f"two files stand in the folder, it changed one, and {told} is told again"
 
 def later(texts, Walk):
   """The rules of a folder change where an agent only looked. One line says so once, and its next change there tells all that changed since."""
