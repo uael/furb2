@@ -296,7 +296,7 @@ async def run(p, name, parts):
   _wake(p)
 
 # What follows is in no text that you read at your start. await read("furb://crates/furb-agent/text/engine.py", defined()) names it.
-import posixpath as _paths, time as _time
+import posixpath as _paths, time as _time, weakref as _weakref
 
 _unread = {}  # by path the lines that a show had to leave out and that none has shown since
 
@@ -405,11 +405,18 @@ def _unfound(command, out):
   reads = r"\s*((git (-C \S+ |-\S+ )*(log|show|ls-files|ls-tree|status|branch)|cat|ls|find|echo|printf|head|tail|cut|sort|uniq|wc|sed|awk|tr|jq|ps)\b|$)"
   return any(re.match(f"{finds}|{asks}", c) for run in runs for c in run) and all(re.match(finds if out and not i else f"{finds}|{asks}|{reads}", c) for run in runs for i, c in enumerate(run))
 
+_signed = _weakref.WeakKeyDictionary()
+
+def _signature(f):
+  """What a function takes, read once for each: a hook is asked at every event, which took a quarter of all the time of an agent."""
+  if f not in _signed: _signed[f] = inspect.signature(f)
+  return _signed[f]
+
 def start(f, *x):
   """Run a hook: its calls belong to no ask, and its fault stops nothing. It gets as many words as it takes, so an event that gets one more breaks no kit that was written before."""
   async def safe():
     try:
-      takes, rest = [p.kind for p in inspect.signature(f).parameters.values()], inspect.Parameter.VAR_POSITIONAL
+      takes, rest = [p.kind for p in _signature(f).parameters.values()], inspect.Parameter.VAR_POSITIONAL
       got = f(*x[:None if rest in takes else sum(k < rest for k in takes)])
       if asyncio.iscoroutine(got): await got
     except Exception as e: to_inbox(f.__name__, _fault(e))
@@ -458,7 +465,7 @@ async def _statement(text, name):
     except Exception as why:
       if (came := _came(x)) is None: raise
       late.append(why)
-      why.add_note(f"{ast.unparse(tree.body[0].targets[0])} is bound all the same, to what came")
+      why.add_note(f"{ast.unparse(tree.body[0].targets[0])} is bound all the same, to what came, and what still runs can be awaited there. So write anew only what failed")
       return came
   async def _dropped(x):
     for one in got if isinstance(got := await _ready(x), list) else [got]:
@@ -772,7 +779,7 @@ def _clock(p):
   was, me.turned = getattr(me, "turned", now), now
   if p.first_programs or now - getattr(me, "clock", 0) < 1800 and getattr(me, "clocked", "") == me.model and any(t[0] == "turn" and " UTC" in t[1] for t in history): return ""
   me.clock, me.clocked, away, on = now, me.model, (now - was) / 60, getattr(me, "machine", "")
-  return f" on {_time.strftime('%a %d %B %Y, %H:%M', _time.gmtime(now))} UTC{f', {away:.0f} min after your last turn' * (away >= 10)}{f', on {on}' * bool(on)}, with the model {me.model}"
+  return f" on {_time.strftime('%a %d %B %Y, %H:%M', _time.gmtime(now))} UTC{f', {away:.0f} min after your last turn' * (away >= 10)}{f', on {on}' * bool(on)}, with the model {me.model}{' at its default effort' * (not re.search('/(none|minimal|low|medium|high|xhigh|max|ultra)$', me.model))}"
 
 def _same():
   """How many of its turns the model was asked with before, which its provider has in its cache. A past that was cut keeps fewer, and a reply that was still written then is sent whole."""
@@ -1139,7 +1146,7 @@ def _kind(t):
 
 def _words(f):
   """The words that a command takes, with the type of each: its annotation, else the type of its default, else a text."""
-  return [(p, p.annotation if p.annotation is not p.empty else str if p.default is p.empty else type(p.default)) for p in inspect.signature(f).parameters.values()]
+  return [(p, p.annotation if p.annotation is not p.empty else str if p.default is p.empty else type(p.default)) for p in _signature(f).parameters.values()]
 
 def _offer():
   """Say what can be called as a command, when that changed. Each event ends here, so what waits for its turn looks again."""

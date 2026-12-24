@@ -861,15 +861,17 @@ def dated(texts, Walk):
   give = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
   if "UTC" in turns()[0]: return f"the setup reads {turns()[0]!r}"
   w.give(next(n for n, a in w.open.items() if a[0] == "first_programs"), ["x = 1", 0])
-  if "on Fri 15 January 2027, 08:00 UTC, on linux x86_64, Asia/Tokyo, with the model script" not in turns()[-1]: return f"its first turn is {turns()[-1]!r}"
+  if "on Fri 15 January 2027, 08:00 UTC, on linux x86_64, Asia/Tokyo, with the model script at its default effort: answer()" not in turns()[-1]: return f"its first turn is {turns()[-1]!r}"
   w.now += 60; give("print(1)")
   if "UTC" in turns()[-1]: return f"a minute later it reads {turns()[-1]!r}"
   w.furb.me.model = "other/high"; give("print(5)")
-  if "with the model other/high" not in turns()[-1]: return f"with another model it reads {turns()[-1]!r}"
+  if "with the model other/high: answer()" not in turns()[-1]: return f"with another model it reads {turns()[-1]!r}"
   w.now += 7200; give("print(2)")
   if "10:01 UTC, 120 min after your last turn" not in turns()[-1]: return f"two hours later it reads {turns()[-1]!r}"
   give("forget([], 'in short'); print(3)")
   if "10:01 UTC" not in turns()[-1]: return f"after a compaction it reads {turns()[-1]!r}"
+
+PLANTS += [("an agent guesses its effort", "' at its default effort' * (not re.search(", "'' * (not re.search(")]
 
 @own("a kit with no verb")
 def silent(texts, Walk):
@@ -1138,6 +1140,17 @@ def write_shows(texts, Walk):
     w = Walk(texts, []); w.say(""); w.give(open_("reply"), [f"row = {row!r}\nprint(1)", 100])
     w.give(open_("reply"), ["t = await read('f')\nawait write(t.replace('two', row))", 100]); w.give(open_("read"), "one\ntwo\nthree\n"); w.give(open_("write"), True)
     if (told := [t[1] for t in w.furb.history + w.furb.inbox if t[1].startswith("f, ")]) != [want]: return f"what an earlier program spelled shows {told} and not {want!r}"
+
+@own("what a hook takes")
+def signed(texts, Walk):
+  """What each hook takes was read anew at every event, which was a quarter of all the time of an agent."""
+  w = Walk(texts, ["agents", "compact"]); w.say("one"); event = "set", "a.b", 1, None, None, None; w.step(*event); inspect, read = w.furb.inspect, []; real = inspect.signature
+  inspect.signature = lambda f, *x, **k: read.append(f.__name__) or real(f, *x, **k)
+  try: w.step(*event); w.step(*event)
+  finally: inspect.signature = real
+  if read: return f"two more events read again what these take: {read}"
+
+PLANTS += [("what a hook takes is read at every event", "  if f not in _signed: _signed[f]", "  _signed[f]")]
 
 @own("a file that changed at other lines")
 def joins(texts, Walk):
