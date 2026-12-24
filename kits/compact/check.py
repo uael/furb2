@@ -49,6 +49,8 @@ PLANTS = [
   ("what is said after the choice is lost", "for one in late)))", "for one in ())))"),
   ("what was said to stay is said again at the next compaction", "me.must = getattr(me, \"must\", [])[len(must):], []", "me.must = getattr(me, \"must\", [])[len(must):], must"),
   ("what fills a past names no part", "for size, name in largest)", "for size, name in ())"),
+  ("a key that was seen in the work is kept", "row, text = loop().row, _hides(text)", "row = loop().row"),
+  ("a key stays in what is kept word for word", "history[n] = [name, safe]", "pass"),
   ("a list of names has no end", "+ 2 * len(kept) > most", "< 0"),
 ]
 
@@ -305,6 +307,17 @@ def later(texts, Walk):
   works(260_000)
   if len(choices()) != 1: return "after a compaction the past grew past its limit, and nobody is asked"
 
+def strange(texts, Walk):
+  """A key that the work showed is in nothing that the agent keeps of it, neither in its own words nor in a part that stays. What only looks like one stays, and so does what a person said."""
+  w = Walk(texts, ["compact"]); w.step("ask", "ask9", "int", "work", []); w.furb.history.append(["@ada", "take " + "ghp_" + "b2" * 12]); key = "sk-" + "a1" * 12
+  reply = lambda: next(n for n, a in w.open.items() if a[0] == "reply")
+  w.give(reply(), [f"print('the key is {key} of sk-learn-pipelines and npm_config_registry')", 20_000]); part = next(name for name, text in w.furb.history if "npm_config" in text)
+  w.give(reply(), ["await bash('x')", 400_000, {"window": 1_000_000, "keeps": 300}])
+  w.give(next(n for n, a in w.open.items() if a[0] == "ask"), {"keep": [part], "know": f"it answers to {key}\n-----BEGIN RSA " + "PRIVATE KEY-----\nabc\n-----END RSA " + "PRIVATE KEY-----\nand the door is red"})
+  told = "\n".join(text for _, text in w.furb.history + w.furb.inbox)
+  if key in told or "abc" in told: return f"it keeps the key: {told[-900:]}"
+  if not all(one in told for one in ("the door is red", "sk-learn-pipelines and npm_config_registry", "it answers to [a key", "take " + "ghp_")): return f"more than the key went: {told[-900:]}"
+
 def fits(texts, Walk):
   """An agent wants to keep all of a long past. The newest parts stay as far as they fit, it reads which did not, and what is open stays."""
   w = Walk(texts, ["compact"]); w.step("ask", "ask9", "int", "work", [])
@@ -388,7 +401,7 @@ def patterns(texts, Walk):
     w.give(next(n for n, a in w.open.items() if "models" in str(a)), rows)
     if w.furb.me.window != reads: return f"{name} reads {reads}, and the agent has {w.furb.me.window}"
 
-SCENES = {"an agent keeps hundreds of names": many, "others ask at great length": owes, "another model is taken": another, "a model that a pattern names": patterns, "one question at a time": once, "a past of a large model": large_model, "a reply from before a compaction": later, "nothing else while a past shrinks": alone, "an agent keeps a def": kept, "people say much": speaks, "a person says one long thing": long, "two compactions at once": twice, "a start that is too large": large, "a past is cut while it is asked": cuts, "what is kept has a bound": fits, "an owner with many skills": heavy, "what stays passes the bound of a start": begins, "the kit comes late": late, "another kit fails": fault, "an agent forgets": bound, "an agent rests": rests, "a choice that was stopped": stopped, "a smaller model": small, "a person says what must stay": says}
+SCENES = {"an agent keeps hundreds of names": many, "others ask at great length": owes, "another model is taken": another, "a model that a pattern names": patterns, "one question at a time": once, "a past of a large model": large_model, "a reply from before a compaction": later, "nothing else while a past shrinks": alone, "an agent keeps a def": kept, "people say much": speaks, "a person says one long thing": long, "two compactions at once": twice, "a start that is too large": large, "a past is cut while it is asked": cuts, "what is kept has a bound": fits, "a key was seen in the work": strange, "an owner with many skills": heavy, "what stays passes the bound of a start": begins, "the kit comes late": late, "another kit fails": fault, "an agent forgets": bound, "an agent rests": rests, "a choice that was stopped": stopped, "a smaller model": small, "a person says what must stay": says}
 
 def shortens(w):
   """A choice of what stays is one row and no talk. A press shows what it still knows, also in the next window, and a word that is sought in it opens it."""

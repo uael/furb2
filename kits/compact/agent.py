@@ -19,6 +19,8 @@ SHARE = 0.6  # of what the model can read, since the choice itself needs room
 PROSE, DENSE = 3.1, 2.2  # characters in a token of a text that stays or that a person wrote, and of all else, as measured: AGENTS.md beside this says how
 SURE = 0.94  # of the bound of a start that is filled, since a size is known within 6 % only before the model counts it
 NAMES = 6000  # characters of the names that are remembered with their use. Of the older ones the name alone
+_KEYS = re.compile(r"\b(?:sk|pk|rk|hf|npm|glpat|gh[pousr]|github_pat|xox[abprs])[-_](?=[\w-]*\d)[\w-]{12,}|\b(?:AKIA|AIza|eyJ)[\w.-]{12,}|-----BEGIN ([A-Z ]*PRIVATE KEY)-----.*?(?:-----END \1-----|\Z)", re.S)  # a key by its form, as widgets/recall.py of the window knows it
+def _hides(text): return _KEYS.sub("[a key: read it again where it came from]", text)
 SAID = 8000  # tokens of what people said that stay word for word, the newest first. All of it stands in the log
 
 def _remember(name, about="", on=True):
@@ -146,7 +148,9 @@ def _fitting(chosen, text):
 
 def _cut(stay, text):
   """Let go of all but these parts and what stays by itself. Of what people said a long life keeps the newest, since it would else fill the past."""
-  row = loop().row
+  row, text = loop().row, _hides(text)
+  for n, (name, whole) in enumerate(history):  # what a person said, what is asked and what stands in a file stays as it is
+    if name[0] != "@" and name not in asks and name not in stays and (safe := _hides(whole)) != whole: history[n] = [name, safe]
   if _clip(): text += f"\nOf a long message of a person the middle is hidden. await read('agent://{me.name}@{row}', grep(r'^#@', 3)) finds it whole."
   said = {id(t) for t in _said()}
   if old := sum(t[0][0] == "@" and id(t) not in said for t in history): text += f"\n{old} older messages of people are gone from here. await read('agent://{me.name}@{row}', grep(r'^#@', 3)) finds them."
