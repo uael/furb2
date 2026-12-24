@@ -313,8 +313,8 @@ class Session:
 
   def finish(self):
     self.until("round of each kind", 120, lambda: (out := self.work / "out.txt").exists() and "b6" in out.read_text().split())
-    self.rebuild()
-    self.until("newest build at work", 60, lambda: self.note()["good"] == build(self.folder / "furb") and not (self.place / ".take").exists())
+    self.rebuild()  # its trial opens a copy of each agent, which took over a minute at a load of 130, and furb gives it 300 s for one
+    self.until("newest build at work", 300, lambda: self.note()["good"] == build(self.folder / "furb") and not (self.place / ".take").exists())
     (self.work / "stop").touch()
     [(said,)] = self.until("answered", 60, self.given)
     self.until("end of each call", 20, lambda: self.rows("select 1 where not exists (select 1 from call)"))
