@@ -47,7 +47,13 @@ skills = ["team", "model-text", "lessons", "design-agent", "kits"]
 
 [[kits.team.experts]]
 name = "sessions"
-owns = ["crates", "xtask/check/kills.py", "xtask/check/open.py", "xtask/check/again.py", "xtask/check/silent.py", ".agents/skills/design-log", ".agents/skills/rust", ".agents/skills/rust-contracts", ".agents/skills/rust-futures", ".agents/skills/rust-io", ".agents/skills/rust-memory", ".agents/skills/rust-state", ".agents/skills/rust-unsafe"]
+owns = ["crates", "xtask/check/open.py", "xtask/check/again.py", "xtask/check/silent.py", ".agents/skills/rust", ".agents/skills/rust-contracts", ".agents/skills/rust-futures", ".agents/skills/rust-memory", ".agents/skills/rust-state", ".agents/skills/rust-unsafe"]
+skills = ["team", "rust", "rust-io", "rust-state", "design-log", "testing"]
+
+[[kits.team.experts]]
+name = "machine"
+was = ["machine-repairs"]
+owns = ["crates/furb-machine", "crates/furb-log", "kits/copies", "xtask/check/kills.py", ".agents/skills/design-log", ".agents/skills/rust-io"]
 skills = ["team", "rust", "rust-io", "rust-state", "design-log", "testing"]
 
 [[kits.team.experts]]
@@ -64,8 +70,14 @@ skills = ["team", "rust", "kits", "design-providers"]
 [[kits.team.experts]]
 name = "window"
 was = ["look"]
-owns = ["crates/furb-window", "xtask/check/window.py", "xtask/check/scenes", "xtask/check/motion.py", "xtask/check/smooth.py", "xtask/check/frame.py", "xtask/check/shows.py", "xtask/check/eye.py", ".agents/skills/window", ".agents/skills/window-feel", ".agents/skills/window-judge", ".agents/skills/window-widget", ".agents/skills/design-window"]
+owns = ["crates/furb-window", "xtask/check/window.py", "xtask/check/scenes", "xtask/check/shows.py", "xtask/check/eye.py", ".agents/skills/window", ".agents/skills/window-feel", ".agents/skills/window-judge", ".agents/skills/window-widget"]
 skills = ["team", "window", "window-feel", "window-judge", "window-widget"]
+
+[[kits.team.experts]]
+name = "terminal"
+was = ["window-rust"]
+owns = ["crates/furb-window/src", "xtask/check/reload.py", "xtask/check/motion.py", "xtask/check/smooth.py", "xtask/check/frame.py", "xtask/check/paint.py", ".agents/skills/design-window"]
+skills = ["team", "rust", "rust-io", "window-feel", "design-window", "measure"]
 
 [[kits.team.experts]]
 name = "kits"
@@ -74,7 +86,7 @@ skills = ["team", "kits", "model-text", "design-kits"]
 
 [[kits.team.experts]]
 name = "speech"
-owns = ["kits/voice", "kits/dictation"]
+owns = ["kits/voice", "kits/dictation", "kits/projects", "kits/naming", "crates/furb-window/widgets/sessions.py"]
 skills = ["team", "kits", "design-kits", "window-feel", "testing"]
 
 [[kits.team.experts]]
