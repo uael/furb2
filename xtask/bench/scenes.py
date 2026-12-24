@@ -109,7 +109,7 @@ SCENES |= {
  "typing": {**both([make, ("end", "The log is right again.")]), **{side: [*CALM, "type=/", "wait=1::commands", "keys=<esc><backspace>", "wait=0.3", "type=@lo", "wait=1::files", "keys=<esc><backspace><backspace><backspace>", "wait=0.3", f"type={WISH}", "wait=0.5::draft"] for side in ("us", "them")}},
  "models": {**both([make, ("end", "The log is right again.")]), **{side: [*CALM, "keys=/model<enter>", "wait=1::models", "keys=<esc>", "wait=0.8::models-back"] for side in ("us", "them")}},
  "context": {**both([make, look, ("run", TEST), ("end", "The log is right again.")]), **{side: [*CALM, "keys=/context<enter>", "wait=1.5::context", "keys=<esc>", "wait=0.8::context-back"] for side in ("us", "them")}},
- "touch": {**SCENES["edits"], "us": [*DONE, "until=▸ Ran", "point=Ran mkdir", "wait=0.3::hover-work", "press=Ran mkdir", "wait=0.8::open-work", "press=Ran 2 commands", "wait=0.8::shut-work"], "them": [*DONE, "point=2 lines", "wait=0.3::hover-work", "press=2 lines", "wait=0.8::open-work", "press=5 lines", "wait=0.8::shut-work"]},
+ "touch": {**SCENES["edits"], "us": [*DONE, "until=▸ Changed", "point=Changed src", "wait=0.3::hover-work", "press=Changed src", "wait=0.8::open-work", "press=changed 1 file", "wait=0.8::shut-work"], "them": [*DONE, "point=2 lines", "wait=0.3::hover-work", "press=2 lines", "wait=0.8::open-work", "press=5 lines", "wait=0.8::shut-work"]},
  "hold": {**SCENES["works"], "us": [*RUNS, "point=stop", "wait=0.3::hover-stop", "press=stop", "wait=1.5::pressed-stop"], "them": [*RUNS, "point=stop", "wait=0.3::hover-stop", "press=stop", "wait=1.5::pressed-stop"]},
 }
 PAST = [step for step in SCENES["rest"]["us"][:-1]] + ["wait=1"]
