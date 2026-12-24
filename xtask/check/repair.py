@@ -79,8 +79,9 @@ def own(folder):
   return TMP / f"{folder.name}.git"
 
 def kept_build():
-  """The program that this run uses to its end. A landing takes the folder of the build before away, and this one runs for minutes or for days, so it has a copy."""
-  build = pathlib.Path(FURB).resolve().parent
+  """The program that this run uses to its end: the newest that landed, since what is judged begins as a commit, and the build of a tree in which others write is older than their files within minutes. A landing takes the folder of the build before away, and this one runs for minutes or for days, so it has a copy."""
+  ready = ROOT / "target/ready/furb"
+  build = pathlib.Path(ready if "FURB" not in os.environ and ready.exists() else FURB).resolve().parent
   if not (build / "crates/furb-agent/text/engine.py").exists(): return FURB  # a build of this tree, which no landing takes away
   own = ROOT / f"target/repair-{os.getpid()}"
   goes(own); atexit.register(shutil.rmtree, own, ignore_errors=True)
