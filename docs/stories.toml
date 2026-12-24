@@ -386,6 +386,7 @@ lines = [
   { says = "While another view is open, such as the changes or the context, the held key still dictates into the input, and the view stays.", at = "kits/dictation" },
   { says = "While he speaks the foot names the language in which his words will stand, and a press on it changes that.", at = "kits/dictation" },
   { says = "One press leaves dictation on, and a sign in the foot shows all that time that it listens.", at = "kits/dictation" },
+  { says = "When the window starts again while he holds the key and speaks, dictation goes on with no new press.", at = "kits/dictation" },
 ]
 
 # ---- next: it is a joy to use
@@ -545,6 +546,7 @@ lines = [
   { says = "Python in the input has a history and grey rests of its own, apart from those of his messages.", at = "window" },
   { says = "A command that he types by the name that it has in Claude Code, Codex, opencode or Pi offers the one that does it here.", at = "window" },
   { says = "The grey rest never offers a command that failed or a path that is gone when another earlier line fits as well.", at = "window" },
+  { says = "With an empty input the key up goes first through what he wrote in this session, the newest first, and then through what he wrote in other sessions of the same project, also after a restart.", at = "window" },
 ]
 
 [[story]]
@@ -858,7 +860,7 @@ lines = [
   { says = "A right gives what it names and nothing more, also to what an agent does for somebody.", run = "breaks:rights,revoked,keys,people", at = "crates/furb-protocol" },
   { says = "A talk can hang on a place in the code or on a call.", at = "crates/furb-protocol" },
   { says = "A window can be opened to look only, where no key or press says, stops or changes anything.", at = "crates/furb-window" },
-  { says = "Each window that writes is an actor of its own, told apart from the other windows of the same person.", at = "crates/furb-protocol" },
+  { says = "A person is his login alone, however many windows he has: what two of them send stands under one name, and who is here names him once.", at = "crates/furb-protocol" },
   { says = "Several people, several windows of one person and windows that only look can all be open on one session at once.", at = "crates/furb-protocol" },
 ]
 
