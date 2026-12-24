@@ -494,7 +494,7 @@ way = [
 lines = [
   { says = "A session writes to another one and gets its answer.", at = "crates/furb-session" },
   { says = "A message to another session says at its own row whether an agent there has read it.", at = "crates/furb-window/widgets" },
-  { says = "He asks in any session where a piece of work is done, and is told which session or agent has it and since when.", at = "kits/agents" },
+  { says = "He asks in any session where a piece of work is done, and is told which session or agent has it and since when.", run = "agents:whose", at = "kits/agents" },
   { says = "The pane of a session that handed all its work on closes by itself once the other one says that it has it.", at = "kits/rex" },
   { says = "An agent that takes over work from another session knows the name of that session and can look up anything in its past, also after it was closed.", at = "crates/furb-session" },
   { says = "He gives all open work of a session to another one, which goes on with it.", at = "crates/furb-session" },
@@ -649,7 +649,7 @@ lines = [
   { says = "A row shows the branch with its pull request or its changed lines, and a press opens them.", at = "kits/git", run = "window:shows_branch" },
   { says = "He begins anew in the same agent with one command, and what was before can come back.", at = "crates/furb-session", run = "breaks:anew + flows:clears" },
   { says = "The talk shows as a tree with each way that he left by going back, his messages as its nodes, and a press on one goes there.", run = "flows:ways-all", at = "kits/rewind" },
-  { says = "In the changes he opens a talk at a line, several lines, a file, a folder or an image, the agent answers right there, he closes it when it is settled, and the page shows it as one row that leads there.", at = "kits/git" },
+  { says = "In the changes he opens a talk at a line, several lines, a file, a folder or an image, the agent answers right there, he closes it when it is settled, and the page shows it as one row that leads there.", at = "kits/git", run = "window:talks_at_lines + window:discussions_row" },
   { says = "Beside the branch the pull request says by a sign and a color whether its checks run, passed or failed, and a press leads to the one that failed.", at = "kits/git" },
   { says = "When he goes back and keeps the files, the agent reads which of them changed since that moment and that this work is done, so it begins nothing again.", at = "kits/rewind", run = "breaks:back + walks:the talk goes back and the files stay" },
   { says = "He moves from one way that a talk took to another by a press.", run = "flows:ways", at = "kits/rewind" },
