@@ -944,6 +944,7 @@ def held(name, *x):
 
 class Flow:
   """What a call that runs wrote so far. For a reply it is the program as its model writes it, and why it waits."""
+  down = until = tries = 0  # since when its provider gives no answer at all, when it is asked next and how often it was, as far as it says so
   def __init__(self): self.raw = self.text = self.waits = ""
   def add(self, name, new):
     if not name.startswith("reply"): self.text = (self.text + new)[-20000:]; return
@@ -953,7 +954,7 @@ class Flow:
       except ValueError: continue
       if "again" in l: self.text = ""
       if "text" in l: self.text += l["text"]; self.waits = ""
-      if "waits" in l: self.waits = l["waits"]
+      if "waits" in l: self.waits = l["waits"]; self.down, self.until, self.tries = (l.get(k) or 0 for k in ("down", "until", "tries"))
 
 seen = {}
 def look(**what):

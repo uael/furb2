@@ -603,7 +603,7 @@ def writes(a):
   if told and not code.strip() and me.now - told[-1] < 2 * SOON: again(2 * SOON); return None  # its last words often end it
   said = saying(code) if flow else None
   if not flow or said == "" or re.fullmatch(r"\s*(await )?\w*\(?\s*", code) or may_wait(code):  # one word says nothing yet
-    why = flow.waits if flow and flow.waits else ""
+    why = ("Waiting for an answer" if not who else "waits for an answer") if flow and flow.waits and out_of(a) else flow.waits if flow and flow.waits else ""
     quiet = not why or "think" in why.lower()
     return column("", text(*who, *(shine("Thinking" if not who else "thinking") if quiet else [(short(why), "warn")]), lead="  ", right=[(seconds(int(a.lasted)), "dim"), ("  ■ stop", "faint", f"halt {a.agent}")] if a.lasted >= 1 else None, left=2, inset=2, most=3))
   if said: return column("", box(markdown(said), edge="none", left=2, inset=2))
@@ -1115,7 +1115,7 @@ def doing(agent):
   rest = [a for a in those if a is not reply]
   if reply:
     flow = live.get((agent, reply.name))
-    if flow and flow.waits and "think" not in flow.waits.lower(): return [(flow.waits, "warn")], reply.at
+    if flow and flow.waits and "think" not in flow.waits.lower(): return [("no answer yet" if out_of(reply) else flow.waits, "warn")], reply.at
     return [("writing code" if flow and flow.text.strip() else "thinking", "dim")], reply.at
   if len(rest) == 1: return [("running ", "dim"), (short("".join(s for s, _ in pieces(label(rest[0]))), 60), "")], rest[0].at
   kind = "call" if len({a.kind for a in rest}) > 1 else rest[0].kind

@@ -83,6 +83,28 @@ def restart():
   if me.far: return notice("this session runs on another machine: `furb restart` there does it", "warn")
   revive()
 
+@once
+def outages():
+  """The replies that wait since one provider gives no answer at all, by the moment since when: many agents stand still for one cause, which he reads once."""
+  got = {}
+  for a in running():
+    if a.kind == "reply" and (flow := live.get((a.agent, a.name))) and flow.waits and flow.down: got.setdefault(int(flow.down), []).append((a, flow))
+  return got
+def out_of(a): return any(a is one for those in outages().values() for one, _ in those)
+
+@wrap("requests")
+def out_(below):
+  """Each provider that gives no answer, once: whom it holds up, since when and why, the next try, and the press that asks another model."""
+  rows = []
+  for those in [*outages().values()][:3]:
+    names_ = [*dict.fromkeys(a.agent for a, _ in those)]
+    said, next_ = those[0][1].waits, min((flow.until for _, flow in those if flow.until), default=0)
+    why = said[:end] if (end := said.find("). ") + 1) else re.split(r"[.] ", said)[0]
+    again(1)
+    soon = f"next try in {seconds(int(next_ - me.now))}" if next_ - me.now >= 1 else "trying again" if next_ else ""
+    rows += [text((names_[0] if len(names_) == 1 else many(len(names_), "agent"), "bold"), (" waits" if len(names_) == 1 else " wait", "bold"), (f"   {soon}" if soon else "", "dim"), *[("   ", ""), ("change the model", "accent", "key f2")] * (view.agent in names_), lead=("■ ", "warn"), cut=True), text((why.rstrip("."), "dim"), lead="  ", most=2)]
+  return column(*rows, below) if rows else below
+
 def broken():
   """What does not work at this moment, by a name of its own: whom it stops, how one says that it goes again, and why it fails."""
   got = {f"stuck {why}": [[*on], "work again", why] for why, on in causes().items()}
