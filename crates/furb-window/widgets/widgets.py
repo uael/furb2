@@ -82,7 +82,7 @@ def top():
   if not me.beside and len(some) > 1: right += [("   ", ""), (f"{len(some)} agents", "ember glow", "key ctrl+b")] if any(a.agent != view.agent for a in going()) else [(f"   {len(some)} agents", "dim", "key ctrl+b")]
   if me.linked and not me.beside and not fresh(): right += brief(view.agent)
   name = short(headed(own), max(20, min(40, me.width - 2 * edge() - 12 - min(len(last), 12) - sum(len(str(one[0])) for one in right)))) if (own := next((one for one in siblings.rows or [] if one["id"] == getattr(me, "session", None) and one.get("name")), None)) and not fresh() else ""  # which of his windows this is
-  if name == last or view.agent != me.first and name != headed(own): name = ""  # beside the name of an agent it stands whole or not at all
+  if name == last or name and view.agent != me.first and name != headed(own): name = ""  # beside the name of an agent it stands whole or not at all
   most = min(max(me.width // 3, 12), me.width - 2 * edge() - 18 - len(name) - len(last) - 26 * bool(trail.next) - sum(len(str(one[0])) for one in right))  # the end of the path in the room that is there, or none of it
   if len(before) > most: before = "…" + before[1 - most:] if most >= 10 else ""
   if name and len(last) > me.width - 2 * edge() - 10 - len(name) - (len(view.agent) + 4) * (view.agent != me.first) - sum(len(str(one[0])) for one in right): last = before = ""  # one letter of a folder says nothing, and the name stands beside it

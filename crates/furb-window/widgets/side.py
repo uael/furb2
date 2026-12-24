@@ -90,7 +90,7 @@ altered = types.SimpleNamespace(key=None, got={}, own={})  # own says of each pa
 @widget("changed")
 def files_changed(wide, most):
   """The files that the agents changed here, the last one first, with the lines that came and went. A press opens one."""
-  those = [a for a in calls.values() if a.kind == "write" and a.end is not None and not a.error and "/.furb/" not in f"/{a.words[0]}"] if altered.key != (key := (len(calls), len(running()), *(by := show("commanded") or {}))) else ()
+  those = [a for a in calls.values() if a.kind == "write" and a.end is not None and not a.error and "/.furb/" not in "/".join(["", *a.words[2:3] * (a.words[0][:1] not in "/~"), a.words[0]])] if altered.key != (key := (len(calls), len(running()), *(by := show("commanded") or {}))) else ()
   spent = 0
   for a in those:  # a page that opens brings a hundred changes at once, and one step has a bound
     if (a.agent, a.name) in seen_diffs: continue
@@ -226,6 +226,6 @@ def _(name):
 @tip("agent")
 def _(name):
   one = agents.get(name, {})
-  return [(one.get("model") or "no model", ""), (f"  {one['used']:,} tokens in its context" if one.get("used") else "", "dim"), ("   said something that you have not read" * (name in not_looked()), ""), ("   click to open it" if name != view.agent else "", "faint")]
+  return [(f"{name}  ", "bold"), (one.get("model") or "no model", ""), (f"  {one['used']:,} tokens in its context" if one.get("used") else "", "dim"), ("   said something that you have not read" * (name in not_looked()), ""), ("   click to open it" if name != view.agent else "", "faint")]
 @menu("agent")
 def _(name): return [["show its work", lambda: go(name)], ["write to it", lambda: (go(name), fill(""))], ["copy its name", lambda: copy(name)]] + [["stop it", lambda: halt([a for a in going() if a.agent == name])]] * any(a.agent == name for a in going())
