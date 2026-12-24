@@ -59,7 +59,7 @@
 //!
 //! Nobody says who he is. The socket opens to the account of the machine alone, so who comes through it is its owner. `furb socket <name>`, which
 //! the key of a guest runs at his login, says `{"login": name}` before anything of him, and no later line can. Each client hears
-//! `{"you": "@bob", "may": "speak", "people": [{"name": "@bob", "may": "speak", "owner": false, "here": false, "gone": at}], "home": "/Users/ada"}`
+//! `{"you": "@bob", "may": "speak", "people": [{"name": "@bob", "may": "speak", "owner": false, "here": false, "windows": 0, "gone": at}], "home": "/Users/ada"}`
 //! at each change, where `home` is that of the machine of the session. A right is read, speak or command, each with those before it. The
 //! session looks at the right of a person again for each line that he sends, so one that he lost counts from his next line on. With
 //! `"window": true` beside `entries` the person counts as here, until such a client says nothing for 35 seconds, not even `{}`. The command

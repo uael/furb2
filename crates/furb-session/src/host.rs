@@ -705,7 +705,7 @@ impl Host {
   fn presence(&mut self, now: f64) -> Result<()> {
     if self.full.is_none() {
       let clients = &self.clients;
-      self.people.look(|who| clients.values().any(|one| one.caller.stage == Stage::Window && one.caller.who == who), now)?;
+      self.people.look(|who| clients.values().filter(|one| one.caller.stage == Stage::Window && one.caller.who == who).count(), now)?;
     }
     for one in self.clients.values_mut() {
       one.news(&self.people);

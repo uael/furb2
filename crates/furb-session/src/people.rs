@@ -7,7 +7,7 @@ use furb_machine::files::{Outcome, replace};
 use furb_protocol::{May, person};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{collections::{BTreeMap, VecDeque}, fs::{self, File}, io::{self, ErrorKind}, path::{Path, PathBuf}, process::Command, time::{Duration, UNIX_EPOCH}};
+use std::{collections::{BTreeMap, VecDeque}, fs::{self, File}, io::{self, ErrorKind}, mem, path::{Path, PathBuf}, process::Command, time::{Duration, UNIX_EPOCH}};
 
 /// How long a person whose last window closed still counts as here, in seconds: a link that comes back at once is no news.
 const GRACE: f64 = 10.0;
@@ -47,6 +47,9 @@ struct Person {
   /// When a window of his was last open.
   #[serde(skip)]
   seen: f64,
+  /// So many windows of his are open, or were when he was last here.
+  #[serde(skip)]
+  windows: usize,
 }
 
 /// What the file holds.
@@ -150,16 +153,20 @@ impl People {
     Err(format!("nobody here has the name {who}{}. Here are {}", near(who, here.iter().copied()), here.join(", ")))
   }
 
-  /// Keep who came and who is gone, when `here` says of a name whether a window of his is open.
-  pub(crate) fn look(&mut self, here: impl Fn(&str) -> bool, now: f64) -> Result<()> {
+  /// Keep who came and who is gone, when `open` says of a name how many windows of his are open.
+  pub(crate) fn look(&mut self, open: impl Fn(&str) -> usize, now: f64) -> Result<()> {
     let (mut changed, mut any) = (false, false);
     for (name, one) in &mut self.book.people {
-      let is = here(name);
+      let windows = open(name);
+      let is = windows > 0;
       if is {
         (one.seen, any) = (now, true);
       } else if now < one.seen.max(self.began) + GRACE {
         continue;
       }
+      // The file does not hold the number, so one that changed alone is told and not kept.
+      self.changed += u64::from(is && one.here && mem::replace(&mut one.windows, windows) != windows);
+      one.windows = windows;
       if one.here != is {
         (one.here, one.gone, changed) = (is, (!is).then_some(one.seen), true);
       }
@@ -182,7 +189,7 @@ impl People {
 
   /// Each person who takes part.
   pub(crate) fn all(&self) -> Value {
-    self.book.people.iter().map(|(name, one)| json!({"name": name, "may": one.may, "owner": *name == self.owner, "here": one.here, "gone": one.gone})).collect()
+    self.book.people.iter().map(|(name, one)| json!({"name": name, "may": one.may, "owner": *name == self.owner, "here": one.here, "windows": one.windows, "gone": one.gone})).collect()
   }
 
   /// What a client is told: who he is, what he may do, who takes part, and where home is on this machine.
@@ -221,13 +228,13 @@ mod tests {
     let mut all = people("here");
     let gone = |all: &People| all.book.people["@ada"].gone;
     for (here, now) in [(true, 105.0), (false, 109.0), (true, 109.5), (false, 119.0)] {
-      all.look(|_| here, now).unwrap();
+      all.look(|_| usize::from(here), now).unwrap();
       assert_eq!((gone(&all), all.changed), (None, 2));
     }
     assert_eq!(all.due(), 119.5);
     let mut late = People::new(all.path.clone(), "@ada".to_owned(), Path::new("/Users/ada"), 300.0).unwrap();
-    late.look(|_| false, 310.0).unwrap();
-    all.look(|_| false, 119.5).unwrap();
+    late.look(|_| 0, 310.0).unwrap();
+    all.look(|_| 0, 119.5).unwrap();
     assert_eq!([gone(&all), gone(&late)], [Some(109.5); 2]);
     fs::remove_file(&all.path).unwrap();
   }

@@ -27,4 +27,9 @@ def lookers(s):
   law(all(len(one) == 4 for one in heard) and all(one == heard[0] for one in heard), "the windows hear", heard)
   [got] = s.send({"look": "who", "people": True})
   law(sorted(p["name"] for p in got["people"] if p["here"]) == sorted([me, "@bob", "@eve"]), "who is here is told as", got)
+  # Who closes one of his windows is still here in the other one, and each client hears of it.
+  shown = lambda: {p["name"]: p["windows"] for p in s.send({"look": "who", "people": True})[0]["people"]}
+  law([shown()[name] for name in ("@bob", "@eve")] == [2, 2], "the windows of each are", shown())
+  link, lines = open_.pop(2); lines.close(); link.close()
+  s.until("bob with one window", 20, lambda: shown()["@bob"] == 1)
   for link, lines in open_: lines.close(); link.close()
