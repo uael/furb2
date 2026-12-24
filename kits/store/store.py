@@ -8,7 +8,7 @@
 
 The commit that runs is the one that the clone holds, so nothing changes before `upgrade`. One of these programs runs at a time. A clone with a change of yours is never thrown away.
 The last line of `install` begins with the name of the kit."""
-import argparse, fcntl, os, pathlib, re, shutil, subprocess, sys
+import argparse, fcntl, os, pathlib, re, shlex, shutil, subprocess, sys
 
 HOME = pathlib.Path(os.environ.get('FURB_HOME') or os.path.expanduser('~/.furb'))
 KITS, REPOS = HOME / 'kits', HOME / 'repos'
@@ -83,6 +83,9 @@ def install(repository, kit, version):
   was = stands_at(clone)
   try:
     if version:
+      alone = git('log', '--format=%h', 'HEAD', '--not', '--branches', '--tags', '--remotes', at=clone).split()
+      if alone:
+        sys.exit('your commit %s in %s is on no branch, so another version would leave it behind. Keep it first: git -C %s branch mine' % (alone[0], clone, shlex.quote(str(clone))))
       git('fetch', '--quiet', '--tags', 'origin', at=clone)
       git('checkout', '--quiet', version, at=clone)
     folders = {bare(parts[-1]) if one.parent == clone else one.parent.name: one.parent for one in [clone / 'kit.toml', *sorted(clone.glob('*/kit.toml')), *sorted(clone.glob('kits/*/kit.toml'))] if one.exists()}

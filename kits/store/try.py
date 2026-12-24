@@ -219,6 +219,20 @@ def a_commit_at_a_version(at):
     assert (clone in at.clones()) == bool(mine), (name, at.clones())
 
 
+def another_version_over_a_commit(at):
+  where = at.commit('notes', {'kit.toml': KIT})
+  at.git(where, 'tag', 'v1')
+  at.runs('install', where, '--version=v1')
+  clone = at.home / 'repos' / at.clones()[0]
+  at.git(clone, 'commit', '--quiet', '--allow-empty', '-m', 'mine')
+  mine = at.git(clone, 'rev-parse', 'HEAD')
+  at.runs('install', where, '--version=v1', code=1, says=['is on no branch', 'branch mine'])
+  assert at.git(clone, 'rev-parse', 'HEAD') == mine, 'his commit is left behind'
+  at.git(clone, 'branch', 'mine')
+  at.runs('install', where, '--version=v1')
+  assert at.git(clone, 'rev-parse', 'mine') == mine
+
+
 def a_clone_that_is_gone(at):
   at.runs('install', at.commit('notes', {'kit.toml': KIT}))
   shutil.rmtree(str(at.home / 'repos' / at.clones()[0]))
@@ -271,6 +285,7 @@ CASES = {
   uninstalls: [("if one != name and clone_of(link) == clone]", "if False]"), ("others or mine or shutil.rmtree", "True or shutil.rmtree")],
   a_commit_of_yours: [(" or git('log', '--oneline', 'HEAD', '--branches', '--not', '--remotes', at=clone)", "")],
   a_commit_at_a_version: [("'HEAD', '--branches', '--not'", "'--branches', '--not'"), (" or git('stash', 'list', at=clone)", "")],
+  another_version_over_a_commit: [("      if alone:", "      if False:")],
   a_clone_that_is_gone: [("not others and clone.is_dir() and", "not others and"), ("  if at and not at.is_dir():", "  if False:")],
   the_place_of_another: [("(OWN / name).is_dir() and", "None and")],
   no_repository: [("if not os.path.isdir(local) and address != repository and", "if False and"), ("if not folders:", "if False:"), ("if not re.fullmatch(r'\\w[\\w-]*', name, re.A):", "if False:")],
