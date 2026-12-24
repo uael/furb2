@@ -36,7 +36,7 @@ TEXTS = ["crates/furb-agent/text", "crates/furb-agent/interpreter", "kits", "cra
 NAMED = re.compile("FAULT|NOT SEEN|Error|Broken")  # a line that names a fault can stand far above the end of what a check said
 MOST = 30  # seconds by the clock for a check, from its start to its end
 SLOW = {  # the seconds of each check that took longer when that bound came, on 23 December 2026. A name leaves with its repair, and a number only falls: xtask/check/land.py refuses the rest
-  "voice": 300, "repair": 440, "editor": 230, "dictation": 140, "laws": 120, "breaks": 250, "plants": 400, "rewind": 220, "control": 160, "bypath": 75, "night": 60, "claude": 65, "builds": 45, "kills": 90,
+  "voice": 300, "repair": 300, "editor": 230, "dictation": 140, "laws": 120, "breaks": 250, "plants": 400, "rewind": 220, "control": 160, "bypath": 75, "night": 60, "claude": 65, "builds": 45, "kills": 90,
   "acp": 40, "placed": 70, "lives": 70, "window": 170, "run": 60,
 }
 LONG = [  # what only its name calls, and xtask/check/accept.py for a criterion: kills by the thousand, a session of a gigabyte, a model that is paid. These have the two hours of xtask/check/accept.py, and none joins them either
@@ -137,7 +137,7 @@ class Run:
   """A check that runs, with all that it started, also what left its parent since."""
   def __init__(self, name, pid, file):
     self.name, self.pid, self.file, self.own, self.began = name, pid, file, {}, time.monotonic()
-    self.most = 7200 if name in LONG else SLOW.get(name, MOST) * (4 if {"CI", "FURB_ALONE"} & {*os.environ} else 1)  # nobody waits for a machine with four slow cores, or for the judge of xtask/check/repair.py
+    self.most = 7200 if name in LONG else SLOW.get(name, MOST) * (10 if "FURB_ALONE" in os.environ else 4 if "CI" in os.environ else 1)  # nobody waits for a machine with four slow cores, or for the judge of xtask/check/repair.py
 
   def look(self, rows):
     """Those of its processes that live. A number that the system gave to another process since is none of them."""
@@ -162,7 +162,7 @@ class Run:
       time.sleep(0.05)
     text, used = log.read_text(errors="replace"), sum(row[2] for row in self.own.values())
     at, cases = unended(text) if self.name == "tests" else (self.file or "crates", stood(text))
-    STOPPED[self.name] = [f"too slow: {self.name} did not end in {self.most} s, so it was stopped. It is of {owner(at)}, who owns {at}. It used {used:.0f} s of processor in {took:.0f} s, at a load of {os.getloadavg()[0]:.0f} on {CORES} cores", *(f"it stood at {case}" for case in cases[:12]), *(line[:300] for line in re.split(r"(?m)^(?:Current thread|Thread) 0x", text)[0].splitlines()[-5:])]
+    STOPPED[self.name] = [f"FAULT too slow: {self.name} did not end in {self.most} s, so it was stopped. It is of {owner(at)}, who owns {at}. It used {used:.0f} s of processor in {took:.0f} s, at a load of {os.getloadavg()[0]:.0f} on {CORES} cores", *(f"it stood at {case}" for case in cases[:12]), *(line[:300] for line in re.split(r"(?m)^(?:Current thread|Thread) 0x", text)[0].splitlines()[-5:])]
 
   def signal(self, pids, kind):
     for pid in pids:
@@ -181,7 +181,7 @@ def watch():
 
 def ended(run):
   try: run.stop()
-  finally: STOPPED[run.name] = STOPPED[run.name] or [f"too slow: it did not end in {run.most} s, and what it started could not be looked at"]
+  finally: STOPPED[run.name] = STOPPED[run.name] or [f"FAULT too slow: it did not end in {run.most} s, and what it started could not be looked at"]
 
 def owner(path):
   """The expert who owns a path, as .furb/furb.toml says it."""

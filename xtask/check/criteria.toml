@@ -75,7 +75,7 @@ check = "uv run -q --no-project xtask/check/built.py"
 
 [improves-itself]
 bound = "A planted fault becomes a scenario that fails, then a change that passes, then runs in the open session, with no person. The loop cannot edit its judge"
-check = "cargo xtask check repair"
+check = "uv run -q --no-project xtask/check/repair.py --control"
 
 [lands-fast]
 bound = "From the last word of a change to its landing: 10 s* for a kit and 60 s for Rust"

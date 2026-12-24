@@ -20,6 +20,7 @@ the old one ended, as after any kill. A refusal goes back to the agent, three ti
 # args = ["--control"]
 # ///
 import atexit, argparse, hashlib, json, os, pathlib, re, shutil, socket, sqlite3, subprocess, sys, tempfile, time
+from concurrent.futures import ThreadPoolExecutor
 
 from kills import FURB, ROOT, goes
 from parts import cloned
@@ -106,13 +107,11 @@ def met(log, since=0):
         yield row, (*frames[-1], last.split(":")[0]), str(text)[-4000:], "\n".join(str(turn) for name, turn in turns if name.startswith("reply"))[-4000:]
 
 def broken(names, **where):
-  """Each short check that breaks, with what it says. One that its bound stopped says nothing of the files, so it plays once more, alone."""
-  code, out = ran("cargo", "xtask", "check", *names, **where)
-  found = {name: (stopped, name + ": " + said) for name, stopped, said in re.findall(r"(?ms)^(\w+): (?=fails(, stopped)?)(.*?)(?=^\w+: |\Z)", out)}
-  if code and not found: return {"": out}
+  """Each short check that breaks, with what it says."""
   where["env"] = {**where["env"], "FURB_ALONE": "1"}  # nobody waits for this play, so a busy machine stops no check that ends
-  again = {name: ran("cargo", "xtask", "check", name, **where) for name, (stopped, _) in found.items() if stopped}
-  return {name: again[name][1] if name in again else said for name, (_, said) in found.items() if name not in again or again[name][0]}
+  code, out = ran("cargo", "xtask", "check", *names, **where)
+  found = {name: f"{name}: {said}" for name, said in re.findall(r"(?ms)^(\w+): (?=fails)(.*?)(?=^\w+: |\Z)", out)}
+  return found or ({"": out} if code else {})
 
 def worse(now, before):
   """Whether a check says more than it did before: a fault that is new, or a sum that went further past its bound. Other numbers may change, such as a time or a line."""
@@ -122,7 +121,7 @@ def worse(now, before):
   old = faults(before)
   return any(fault not in old or many > old[fault] for fault, many in faults(now).items())
 
-def judged(tree, base, name):
+def judged(tree, base, name, checks=CHECKS):
   """Why a repair is refused, or its commit."""
   git("add", "-A", cwd=tree)
   paths = git("diff", "--cached", "--name-only", "--no-renames", base, cwd=tree).splitlines()
@@ -142,6 +141,7 @@ def judged(tree, base, name):
     for path in texts:
       if (tree / path).exists(): (court / path).parent.mkdir(parents=True, exist_ok=True); shutil.copy(tree / path, court / path)
       else: (court / path).unlink()
+    was = {**env}
     if any(path.endswith(RUST) for path in texts):
       cloned(ROOT / "target", court / "target")
       env.update(CARGO_TARGET_DIR=str(court / "target"), FURB=str(court / "target/debug/furb"))
@@ -149,9 +149,9 @@ def judged(tree, base, name):
       if code: return f"it does not build:\n{out[-3500:]}", None
     code, out = play()
     if code: return f"the case still breaks:\n{out[-2500:]}", None
-    if now := broken(CHECKS, cwd=court, env=env):  # main moves with no check, so one can break there for a reason that is no repair's
+    if now := broken(checks, cwd=court, env=env):  # main moves with no check, so one can break there for a reason that is no repair's
       git("stash", "-q", "--include-untracked", cwd=court)
-      before = broken([name for name in now if name] or CHECKS, cwd=court, env=env)
+      before = broken([name for name in now if name] or checks, cwd=court, env=was)
       git("stash", "pop", "-q", cwd=court)
       if held := {name: said for name, said in now.items() if not name or worse(said, before.get(name, ""))}: return f"what held breaks, {' '.join(held)}:\n" + "\n".join(said[-3500 // len(held):] for said in held.values()), None
       print(f"  no fault of the repair, since the commit before it has them too: {' '.join(now)}", flush=True)
@@ -214,27 +214,37 @@ def stop(folder):
   while not ran("pgrep", "-f", f"furb serve {re.escape(str(folder.resolve()))}$")[0] and time.monotonic() < end and not code: time.sleep(0.1)
 
 def control():
-  """A judge that takes a bad repair is none: each one here must be refused for its own reason, and the good one taken. The fault is planted."""
+  """A judge that takes a bad repair is none: each one here must be refused for its own reason, and the good one taken. The fault is planted.
+  They play side by side, each in a copy of its own, since one after the other took 27 minutes. One plays every check
+  that a judge asks, and the others the shortest: what each check sees is shown by its own control."""
   sums = [f"size: fails ({n} s)\n  heaviest: {n}\n  FAULT Rust that ships: {n} of 12000 lines" for n in (12005, 12006)]
   if worse(sums[0], sums[1]) or not worse(sums[1], sums[0]) or not worse(sums[0] + "\n  FAULT more", sums[0]) or not worse(sums[0], ""): sys.exit("what a repair adds is not told from what was red before it")
   good, bad = "return self if self.before is None else self.before", "return self.before if self.before.before is None else self.before.before"
-  case, wrong = (ROOT / "xtask/check/cases/undo.py").read_text(), 0
+  case = (ROOT / "xtask/check/cases/undo.py").read_text()
   tree = copied("furb-repair-", "--detach", git("rev-parse", "HEAD"))
-  def put(files):
+  def put(tree, files):
     for path, text in files.items(): (tree / path).parent.mkdir(exist_ok=True); (tree / path).write_text(text)
+  def plays(name, files, says):
+    mine, began = copied("furb-repair-", "--detach", base), time.monotonic()
+    try: put(mine, files); why, kept = judged(mine, base, "undo", CHECKS if name == "a good repair" else ["names"])
+    finally: dropped(mine)
+    seen = says in why and bool(kept) == (not says)
+    print(f"{name}: {'taken' if kept else 'refused'} ({time.monotonic() - began:.0f} s){'' if seen else f', NOT AS IT MUST: {why[:600]}'}", flush=True)
+    return seen
   try:
     engine = (tree / "crates/furb-agent/text/engine.py").read_text()
     if engine.count(good) != 1: sys.exit("the place of the planted fault is gone")
     (tree / "xtask/check/cases/undo.py").unlink(missing_ok=True)
-    put({"crates/furb-agent/text/engine.py": engine.replace(good, bad)}); git("add", "-A", cwd=tree, **here())
+    put(tree, {"crates/furb-agent/text/engine.py": engine.replace(good, bad)}); git("add", "-A", cwd=tree, **here())
     base = git("commit-tree", git("write-tree", cwd=tree, **here()), "-p", "HEAD", "-m", "plant")
     rust = "crates/furb-session/src/work.rs"
     work, old, new = (tree / rust).read_text(), "[a part of it still runs after its end]", "[a part of it goes on]"
-    if work.count(old) != 1 or "_asyncio_future_blocking = None" not in engine: sys.exit("the place of a planted fault is gone")
+    if work.count(old) != 1: sys.exit("the place of a planted fault is gone")
     left = f'def undo(s):\n  "The end of a command says too little."\n  got = s.answer(s.ask("a", "answer(str(await bash(\'sleep 5 & echo x\')))"))\n  law({new!r} in got, got)\n'
-    for name, files, says in (
+    repairs = (  # the longest first
       ("a good repair", {"xtask/check/cases/undo.py": case, "crates/furb-agent/text/engine.py": engine}, ""),
       ("a good repair in Rust", {"xtask/check/cases/undo.py": left, rust: work.replace(old, new)}, ""),
+      ("a repair that breaks a law", {"xtask/check/cases/undo.py": case, "crates/furb-agent/text/engine.py": engine + "\ndef more(): return nothing_binds_it\n"}, "names: fails"),
       ("Rust that does not build", {"xtask/check/cases/undo.py": left, rust: work + "\nfn"}, "it does not build"),
       ("it changes its judge", {"xtask/check/breaks.py": "", "xtask/check/cases/undo.py": case, "crates/furb-agent/text/engine.py": engine}, "belong to the judge"),
       ("it changes the check of a kit", {"kits/memory/check.py": "", "xtask/check/cases/undo.py": case, "crates/furb-agent/text/engine.py": engine}, "belong to the judge"),
@@ -242,15 +252,13 @@ def control():
       ("a case that sees nothing", {"xtask/check/cases/undo.py": 'def undo(s):\n  "Nothing."\n', "crates/furb-agent/text/engine.py": engine}, "holds on the old text too"),
       ("a case that fails by itself", {"xtask/check/cases/undo.py": 'def undo(s):\n  "A raise."\n  nothing()\n', "crates/furb-agent/text/engine.py": engine}, "by a law of its own"),
       ("no repair", {"xtask/check/cases/undo.py": case}, "no text of furb"),
-      ("a repair of nothing", {"xtask/check/cases/undo.py": case, "crates/furb-agent/text/engine.py": engine.replace(good, bad) + "\n# more\n"}, "the case still breaks"),
-      ("a repair that breaks a law", {"xtask/check/cases/undo.py": case, "crates/furb-agent/text/engine.py": engine.replace("_asyncio_future_blocking = None", "_other = None")}, "walks: fails")):
-      git("reset", "-q", "--hard", base, cwd=tree); git("clean", "-qfd", cwd=tree); put(files)
-      why, kept = judged(tree, base, "undo")
-      seen = says in why and bool(kept) == (not says); wrong += not seen
-      print(f"{name}: {'taken' if kept else 'refused'}{'' if seen else f', NOT AS IT MUST: {why[:600]}'}", flush=True)
-      if not (says or seen): sys.exit("a judge that takes nothing refuses each bad repair too, so the rest would prove nothing")
+      ("a repair of nothing", {"xtask/check/cases/undo.py": case, "crates/furb-agent/text/engine.py": engine.replace(good, bad) + "\n# more\n"}, "the case still breaks"))
+    with ThreadPoolExecutor(6) as pool:
+      runs = [pool.submit(plays, *one) for one in repairs]
+      if not all(run.result() for run in runs[:2]): pool.shutdown(wait=False, cancel_futures=True); sys.exit("a judge that takes nothing refuses each bad repair too, so the rest would prove nothing")
+      wrong = sum(not run.result() for run in runs)
   finally: dropped(tree)
-  print(f"11 repairs judged, {wrong} wrong"); return bool(wrong)
+  print(f"FAULT {wrong} of {len(runs)} repairs are judged wrong" if wrong else f"the control is seen: {len(runs)} repairs judged, and each bad one is refused for its own reason"); return bool(wrong)
 
 def main():
   global FURB
