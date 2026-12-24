@@ -1,40 +1,29 @@
 # The kit choose: a choice put to people
 
-The kit `choose` does it, through the doors of any kit. It makes no new call: a choice is an ask to people, so the log, the room, the rights and
-the first right answer are those of each ask.
+It makes no new call: a choice is an ask to people, so the log, the room, the rights and the first right answer are those of each ask.
 
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|
-| Where the answers stand | In the type, as `Literal[...] \| str`. Any client can offer them, also one without the kit, and his own words always pass | 85. In the text, as Markdown that the window parses (45) |
-| Where the look of each stands | What it does, its preview, what is recommended and the deadline go beside the type, in the place of the first replies | 85. A new kind of call (30), which Rust would have to know |
-| Several questions | Several calls, awaited together. The window shows all that is open as one card with a tab for each | 90. One call with a list (60): a second form for the same thing |
-| The number of a question | It keeps it while it is open. One that comes again after he asked back takes its old one, and so has `again` beside `until` | 90. Its place in the row (20): an answer by number went to the other question |
-| What the head of the card says at rest | What his silence decides and when, whole, and how he answers in the room that is left | 88. How he answers first (30): in 66 columns it hid the time |
-| The name | `choose` | 84. `question` (60), a word that the core needs for other things |
-| When the card takes keys | Only after tab or a click. A person who types a message never answers by accident | 95. As soon as it shows (0): it takes keys that he types |
-| How the answers are compared | Each has its weight of 100 at the right of its row, and what speaks for and against it. One without a weight among others is refused | 88. The weight in the words (60): he seeks it in each row, and no client can read it. Below the answer that he stands on alone (40): he compares from memory |
-| What is recommended | Each choice names the most correct answer as `best`, the heaviest one when that is left out. One with none is refused, but for several with `best=[]` | 86. Left to who asks (50): he gives his weighing to a person who asked for an answer |
-| What a digit does | It moves, and enter sends. A second click on the same answer sends too | 85. It sends at once (60): a slip cannot be taken back |
-| When an answer goes out | One by one, so the agent goes on with the first at once | 85. All at the end (60) |
-| Nobody answers | The agent waits. With `within`, its recommendation holds after that time, and both sides are told | 80. Always a time limit (30) |
-| An answer with several parts, such as `{"ok": bool, "why": str}` | One part after another in the same card, with those already given above it. Backspace goes back | 88. All parts at once (70): more keys to learn, and a second form of the card |
-| What moves when the card takes the keys | Nothing: the card and the input keep their height, so two presses at one place choose and answer | 90. A line of help that comes and goes (30): the second press met another choice |
-| How high the card is while he moves over the answers | As high as the tallest preview needs, half of the window at most, whichever stands | 86. As high as the one that stands (40): the answers below it move away under the second press. Always half (55): empty rows for a preview of one line |
-| A question or a preview that is longer than its place | It shows the lines that fit, says which of how many, and `pagedown` or the wheel reads on, the question first. The answers always stand in sight | 88. The whole of it, cut at the screen (0): a change of 60 lines hid each answer. A view of its own (60): he reads in one place and answers in another |
-| A window too low for the answers and what they rest on, such as 24 rows | The answers stand, and `pagedown` puts the text in their place. `enter` leads back and answers nothing | 85. A preview of two lines beside the answers (45): the last answers were cut, and nobody reads two lines at a time |
-| How an image comes to him | A row `![](shot.png)` of any Markdown that the window draws, so also in the question and in `say()` | 88. A field of its own in `choose()` (50): a second form, and none in a message |
-| Another person was faster | The card stays until he goes on, and says who answered what. The words that he typed become his message | 88. The card goes (20): his next keys land in the message |
-| He answers with a question of his own, which ends with `?` | Nothing is chosen: the program that waits ends with his words, and `await ask12.again('answer')` puts the same choice again, with his question and the answer below it | 82. His words as the value (30): the program goes on with "Why?" as its choice. `say()` and a new `choose()` (55): the answer stands far from the card |
-| He refuses one | ctrl+c in the card with nothing typed, one press: the program that waits ends there, and its agent waits for his words. With words typed it takes these away first | 84. ctrl+c leaves the card as esc does (40): two keys for one act, and no way to say no |
-| He puts one off | `/later ask12`, or ctrl+l in the card. It leaves the card, the side and the tab, and stays in one row over it. One open call to people with the state `put off` and `leaves` says so, which `questions()` of the window reads | 84. In the state of his window alone (50): the agent asks again, and his other window still shows it |
-| One message for several questions | `1 red, 2 blue` with the numbers of the tabs, and the foot says before he sends it what it answers. At least one of them is an answer that is offered, and a blank in front keeps it a message | 86. The agent sorts it out (40): it costs a reply, and nobody sees before what is taken. Any list that begins with numbers (0): a list of wishes would answer questions |
-| A person who goes away, or gives a task that asks nobody | `/away`: from then on `choose()` gives its best at once, and the choice stands in the log with its ways and weights as each other. A plain question to him is refused with the call that works, and what a kit must ask stays open, since only he can allow it | 86. A rule in the text of the agent (40): it still asks. All that is asked gets an answer (0): a kit would be allowed what he never read |
-| The end of it | `/away no`, or the rest of the agent for 5 s when it came with a task. The list of what was taken is said by the kit, with no model | 85. At the first rest (30): an open wish or a goal wakes the agent a moment later |
-| Why something was decided | The opened question keeps each way with its weight and its reason, and marks the one that holds. A press on it opens `/decisions` at that one, which `look.py` reads from the logs of the session | 85. All of it unfolded in place, with the previews (75): a wall between two steps of the talk |
-| He takes a decision back | A press chooses another way there, a second one sends it to its agent as his message: what holds now, and to change what rests on it | 86. The answer of the ended question changes (20): what was built on it stays as it is |
+| Where the answers stand | In the type, as `Literal[...] \| str`, so any client offers them and his own words pass | 85. Markdown that the window parses (45) |
+| Where the look of each stands | Beside the type: `[{"looks": {answer: [said, preview]}, "best", "weights", "until"}]` | 85. A new kind of call (30) |
+| Several questions | Several calls, one card with a tab for each. A question keeps its number while it is open, also when it comes `again` | 90. One call with a list (60) |
+| When the card takes keys | Only after tab or a click | 95. As soon as it shows (0): it takes what he types |
+| How the answers are compared | Each has its weight of 100 at its row, and what speaks for and against it. One without a weight among others is refused | 88. The weight in the words (60) |
+| What is recommended | `best`, else the heaviest. None is refused, but for several with `best=[]` | 86 |
+| What a digit does | It moves, and enter or a second click sends, one answer at a time | 85. It sends at once (60): a slip stays |
+| Nobody answers | The agent waits. With `within` its best holds after that time, both are told, and the head of the card says what and when | 80. Always a limit (30) |
+| An answer with several parts | One part after another in the same card. Backspace goes back | 88. All at once (70) |
+| What moves in the card | Nothing: it is as high as the tallest preview needs, half of the window at most, so a second press meets the same answer | 90 |
+| What does not fit | The answers stay in sight, and `pagedown` reads the rest on. Below some 24 rows it puts the text in their place | 88. Cut at the screen (0) |
+| Another person was faster | The card stays until he goes on. What he typed becomes his message | 88 |
+| He answers with a question | Nothing is chosen: the program ends with his words, and `again('answer')` puts the same choice again with both below it | 82. His words as the value (30) |
+| He refuses one | ctrl+c in the card with nothing typed. The agent waits for his words | 84 |
+| He puts one off | `/later`, or ctrl+l: one open call to people with the state `put off` and `leaves`, which `questions()` of the window reads | 84. In his window alone (50): the agent asks again |
+| One message for several | `1 red, 2 blue`, and the foot says before what it answers. At least one is an answer that is offered, and a blank in front keeps it a message | 86. Any list with numbers (0): a list of wishes would answer |
+| A person who goes away | `/away`: `choose()` gives its best at once and the log keeps the choice. A plain question is refused with the call that works, and what a kit must ask stays open. It ends by `/away no`, or after 5 s of rest when it came with a task, and the kit lists what was taken | 86. A rule for the agent (40): it still asks |
+| Why something was decided | `/decisions`, from the logs of the session, with each way and its weight. A second press on another way sends that to its agent as his message | 86. The ended answer changes (20): what was built on it stays |
 
-Beside the type stands `[{"looks": {answer: [said, preview]}, "best", "weights", "until"}]`. `kits/voice/room.py` reads the pairs of `looks` too, and `kits/guard` makes them, so a new fact of an answer gets a key of its own there and no third place in the pair.
-
-A press shows its effect before the agent has said it: `/later on=no ask12` takes the question up, and for a moment the call with `leaves` still names it. So the question that has the keys counts as open whatever that call says, and `waiting()` and `onward()` read `asked_here()` and not `questions()`. Without it the card fell to the next question, which then kept the keys, and only a scenario with a restart on a busy machine saw it.
-
-`look.py` tells a time that ran out from a question that its agent took back by the open call with `leaves`: what stood there when its time passed was never taken for him. `try.py` plays it on real logs.
+- `kits/voice/room.py` reads the pairs of `looks`, and `kits/guard` makes them: a new fact of an answer gets a key of its own and no third place in the pair.
+- A press shows before the agent has said it: after `/later on=no ask12` the call with `leaves` still names it for a moment. So the question that has the keys counts as open, and `waiting()` and `onward()` read `asked_here()`, not `questions()`. Else the card fell to the next question, which only a restart on a busy machine showed.
+- `look.py` tells a time that ran out from a question that its agent took back by the open call with `leaves`: what stood there when its time passed was never taken for him. `try.py` plays it on real logs.
+- An image comes as a row `![](shot.png)` of any Markdown, so also in the question and in `say()`.

@@ -1,52 +1,33 @@
 # The kit wishes: what a person wants
 
-Nobody should have to ask twice. The kit `wishes`
-keeps each thing that a person asked for, in his words, until a proof ends it. The core knows nothing of it.
+Nobody should have to ask twice. The kit keeps each thing that a person asked for, in his words, until a proof ends it. The core knows nothing of it.
 
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|
-| Where the list stands | A file of the folder, `.furb/wishes/list.toml`, which git ignores | 85. The sandbox of one agent (70): it goes with its session, and no other agent or window reads it |
-| Two write at once | Each write names the text that it was made from, and is made again on a newer one | 88. A lock (40): an undone step or a copy holds it for ever |
-| What may stand there | Only words that a person said, which the kit finds in what the agent read. A person is free | 90. What the agent makes of them (35): his meaning goes with his words |
-| What he said elsewhere, as by voice | `wish(words, source="notes.txt")` takes words that stand in that file, and the list keeps its name | 84. Only what he said in this session (55): he would have to say the rest again |
-| What ends a wish | A command with exit 0, kept with what it printed, or the word of who wished it | 92. The word of the agent (10): this is what made him repeat |
-| What takes it back | His words, or his own `/drop` | 90. A reason of the agent (20) |
-| A message that an agent passed over | It is told once, with the next turn that something else asks for | 88. A reply of its own when the agent comes to rest (30): 1.3 s and its tokens after each plain answer. A second model that sorts each message (25): it costs a reply each time |
-| An agent that rests with open wishes | It is asked once for each state of the list, and `kits.wishes.push` turns that off | 82. Until all are done (30): a wish that waits on a person costs replies without end |
-| `goal(command)`, which goes on until it holds | An open wish with `until`: the command runs once after each turn that ends in rest, wakes the agent with why it fails, and exit 0 alone ends it, over a restart too. It is the one exception to the row above, since a person ordered it | 90. A small model that reads the talk and says whether it is met, as `/goal` of others (45): it believes an agent that says so, and costs a request each round. A kit of its own (40): a second list of what is open |
-| A goal that does not move | After five rounds whose output differs in numbers alone a person is asked, and the engine asks him when the agent did nothing new | 84. A bound on rounds or time (50): it stops work that goes well, as in a night |
-| How far a goal is | Below its wish in `/wishes`: its rounds, when the last one was, what its command wrote last, and what its agent waits for when it stands still. The agent tells it as one open call with the state `goal`, new at each round | 86. A line in the talk for each round (30): it repeats what the talk shows. A row of the file (40): each round writes the list, and every agent reads it again |
-| A list that came with a project | A command of it, of a goal or a proof, runs only when it was given on this machine, which its digest in `$FURB_HOME/wishes/commands` says, or once a person said yes to its very text by `/config trust`. Until then the goal rests and its agent reads why, once | 90. Run it (0): who opens a clone runs the code of a stranger. A mark in the list itself (0): the stranger writes that too. Only a list that git holds counts as come along (40): one from an archive runs |
-| What is no goal | A command that ends well already or cannot run is refused, and `prove()` of the agent takes no other command | 90. Take it (15): the first is done before anything was done, and the second never |
-| A stop while a goal is open | It rests until somebody speaks, and `/drop wish3` ends it | 85. The stop ends the goal (50): who stops one wrong step would have to say the goal again |
-| A new session in the folder | It is told what is open, what holds always and that more was done, and waits for a word | 80. It goes on by itself (40): opening a window would spend |
-| Worktrees | All of a repository have the list of its main folder, and each agent goes on with what was asked in its own | 86. A list for each worktree (45): what he asked in one is unknown in the next |
-| What holds in all his projects | `rule1` in `$FURB_HOME/wishes/rules.toml`, only when he says that it holds everywhere | 84. Each rule everywhere (30): a rule of one project binds another |
-| All that he said of one thing | Each message is a file in `.furb/wishes/said`, and `messages("wish3")` gives them whole, also from sessions that are gone | 88. The words on the list alone (50): what stood around them is lost |
-| Who proves a wish that he did not hear | An agent, once it read `messages()` of it | 82. Any agent at once (40): it proves the few words that it knows |
-| Who is a person | A name with `@`, but for `@furb`, which is furb itself | 95. Each name with `@` (0): a notice of furb became a wish |
-| How he hears that one ended | One line in the talk at that moment, in his words, with what he can try now, who did it and when. What ended while he was away or while the window was closed stands together, once, as he comes back, above what still runs. It asks no model | 88. Only a mark at his old message (30): it stands far above what he reads, and he asked whether ends are told at all. A message of the agent (45): it costs a reply, comes twice or never, and says what the agent believes. A notice that goes (35): who was away misses it |
-| What he can try | The third word of `prove()`, one sentence. An agent that leaves it out is refused, a person is not | 84. As it likes (60): the line then says that something ended, and he has to ask what. Made from the command (20): `test -f a.txt` says nothing to him |
-| New or seen | `●` in the ink of text, and `✓` in `dim` once it stood for 2 s in a window that has the focus. The place is kept, so a restart tells nothing again | 86. `✓` at once (70): what is new looks as what is old |
-| Several at once | What is open again first, then the newest, four with their words and then `9 more`, which opens the list | 84. All of them (40): they push away what runs. A number alone (25): he asked what ended, and not how many |
-| What he ended or dropped himself | His `/prove` tells nothing. What he takes back has one quiet row | 85. A line as for each other (45): he said it a moment ago |
-| Who is told | The page of who did it, and that of the first agent | 84. The first agent alone (60): he looks at the page of who works |
-| The limit of a proof | 120 s first, since who waits for a place goes first with that, and once more with 600 s only when that limit ended it | 86. 600 s at once (50): each proof waits behind each short command. 120 s alone (0): a long proof is failed for its length |
-| What the window shows beside that | In the head of his message how much of it is done, dropped or a rule. In the foot their number, which opens the list. A name such as `wish3` only on the chosen row of `/wishes` | 88. A line over the input with the words of one (20): it stood between the talk and his own words all day, and a person called it ugly. All of it at each place (20): one request stood there four times |
-| Who has an open wish | Each agent whose open ask names it, or holds his words for it: the kit writes these agents beside it as `with` and takes them away at their answer. Else who put it on the list | 88. A holder that an agent writes by hand (40): it is forgotten when work is handed on, and stays when the work has ended. An expert for each file (20): a wish seldom names one |
-| An answer with no proof | The wish is that of who gave it away again, and he is told | 86. It counts as done (0): what was only passed on was lost this way. It stays with who answered (35): his ask is over, so he rests |
-| Work that begins later | `assign_wish(id, to, after)`, with an agent who lives and an event. `later` is refused | 82. A date (40): work starts when other work has landed, and nobody knows the hour |
-| A wish that nobody works on | The first agent is told once for each reason: who had it rests, or ended. It looks at most each ten minutes, and never before somebody spoke in the session | 84. Each agent is told (25): all of them pay, and two take it. Only the window shows it (45): he then has to push the work |
-| Two agents hear nearly the same | The second one is refused, with the line that stands there, and says `of="wish3"` or `of="new"`. Words are near when three quarters of them stand in the same order | 80. Both stand there (30): one is done and the other stays open. The kit joins them itself (35): two wishes can differ by one word |
-| One wish with three points | Three wishes, each with its holder and its proof | 85. Parts below a wish (50): a second form for the same thing, and the wish is done when nobody can say of which part |
-| A report that he hands over | `points({words: reason}, "review.md")` puts all its points there in one call, open or refused with the reason of the agent, and names each row of a list and each section that no point holds. His message shows how many are open, done and refused, and each refused one stands in the talk with its reason | 88. `wish()` for each point (55): nobody sees which one was left out, and no reason can stand there. A table that the agent writes at the end (30): it is a claim, and comes when he asks |
-| An image of the message | It stands beside the wish as `images`, and who reads the wish gets it once, unless it is before him already. Each wish of that message has all of its images | 82. The image alone in `messages()` (45): who takes the wish does not know that there is one. The agent names it by hand (30): it is forgotten |
-| Its name | `wishes`, with `wish`, `prove`, `drop` and `reopen` | 80. `tasks` (45): asyncio has that word, and a task is what an agent makes of a wish |
+| Where the list stands | `.furb/wishes/list.toml`, which git ignores, one for all worktrees. Each write is made again on a newer text | 85. The sandbox of an agent (70): it goes with its session |
+| What may stand there | Words that a person said, found in what the agent read or in the file of `source`. A person is a name with `@`, but for `@furb` | 90. What the agent makes of them (35) |
+| What ends a wish | A command with exit 0, kept with its output, or the word of who wished it | 92. The word of the agent (10): this made him repeat |
+| What takes it back | His words, or his `/drop`. A point of a report also goes by the reason of the agent | 90 |
+| A message that was passed over | Told once, with the next turn that something else asks for | 88. A reply of its own (30) |
+| An agent that rests with open wishes | Asked once for each state of the list. `push` turns it off | 82. Until all are done (30): a wish that waits on a person costs without end |
+| `goal(command)` | An open wish with `until`: it runs after each turn that ends in rest and wakes the agent until exit 0, over a restart too. One that holds already or cannot run is refused. A stop lets it rest until somebody speaks | 90. A small model that judges the talk (45): it believes who says that it is met |
+| A goal that does not move | After five rounds whose output differs in numbers alone a person is asked | 84. A bound on rounds (50): it stops a good night |
+| How far a goal is | One open call with the state `goal`, new at each round, which `/wishes` shows | 86. A row of the file (40): every agent reads the list again |
+| A list that came with a project | A command runs when it was given on this machine, by its digest in `$FURB_HOME/wishes/commands`, or once he said yes to its text by `/config trust` | 90. A mark in the list (0): the stranger writes that too |
+| A new session | It is told what is open and what holds always, and waits for a word | 80. It goes on by itself (40): opening a window would spend |
+| What holds in all his projects | `$FURB_HOME/wishes/rules.toml`, only when he says so | 84 |
+| All that he said of one thing | Each message is a file in `.furb/wishes/said`, for `messages("wish3")`. An agent proves a wish that it did not hear only after that | 88 |
+| How he hears that one ended | One line in the talk with what he can try now, the third word of `prove()`. What ended while he was away stands together, once. It asks no model | 88. A message of the agent (45): it comes twice or never |
+| The limit of a proof | 120 s first, then once 600 s | 86. 600 s at once (50): it waits behind each short command |
+| Who has a wish | Each agent whose open ask names it or holds his words, by itself, else who put it there. An answer with no proof gives it back | 88. A holder written by hand (40) |
+| A wish that nobody works on | The first agent is told once for each reason, each ten minutes at most | 84 |
+| Two that read nearly the same | Refused with the line that stands there, until `of=` says which | 80. Joined by the kit (35): two wishes can differ by one word |
+| A report that he hands over | `points({words: reason}, source)` puts all its points there, and names each row that no point holds | 88. `wish()` for each (55): nobody sees which one was left out |
+| An image of the message | `images` of the wish. Who reads it gets them once | 82 |
 
-- `prove()` with no name runs each kept proof again, and a wish whose proof fails is open again.
-- The exit code is read from the `Out`, never from a refusal: `bash()` raises nothing for a search that finds nothing or a pipe that was cut, and `test -f a.txt` once proved a file that was not there.
-- A wish that is over is told with each text that was added to it, cut to its first words. Without them a new session left out half of what he had asked.
-- A file that a person broke by hand is never written over, and the agent and the window say what is wrong in it.
-- A part `hides` of the window says which acts are housekeeping of a kit, so its own files are no work that a person must look at.
-- How to do the task that comes with it, such as `Do it alone.`, is no rule. With `such as how to work` alone in what an agent reads, opus at high made one of it that held always in 2 of 4 runs of one real message, and in none of 10 with the words that stand there now. The same words behind a small task showed nothing: 0 of 6.
-- `xtask/check/ready.py sonnet wishes` shows it on a real model, and `xtask/check/window.py wishes` in the window through a lost session.
+- The exit code is read from the `Out`, never from a refusal: `bash()` raises nothing for a search that finds nothing, and `test -f a.txt` once proved a file that was not there.
+- A wish that is over is told with each text that was added to it: without them a new session left out half of what he had asked.
+- A file that a person broke by hand is never written over: the agent and the window say what is wrong in it.
+- `hides` of the window says which acts are housekeeping, so the files of the kit are no work that he must look at.
+- How to do the task that comes with it, such as `Do it alone.`, is no rule. The words that say so were tried on a real message: with fewer, opus made a rule of it in 2 of 4 runs, and with these in none of 10.
+- `xtask/check/ready.py sonnet wishes` plays it on a real model, `xtask/check/window.py wishes` in the window through a lost session.
