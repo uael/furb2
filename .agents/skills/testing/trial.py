@@ -9,7 +9,8 @@ Run a command on main with your files over it, and with no open edit of anybody 
         of that file only the open changes that touch these lines, since another has open lines there too. A landing takes the same words
   cargo xtask try --over $TMPDIR/draft -- uv run -q --no-project check/orders.py 60 7 --plants
         main with the files of a folder of yours over it, each at its path, as draft/text/engine.py: for a file that others play from the shared tree
-        while yours is half done, or that holds an open edit of another. It says when main changed one of them since you made the folder
+        while yours is half done, or that holds an open edit of another. What landed since you made the folder is merged in, as the landing does it:
+        cargo xtask land 'TITLE' --over $TMPDIR/draft
   cargo xtask try kits/ceiling --without kits/ceiling/agent.py -- uv run -q --no-project check/orders.py an agent has a ceiling
         the same, but this file as the last commit has it: does the new scene fail without the repair?
   cargo xtask try kits/ceiling --plant kits/ceiling/agent.py 'usd and me.spent[0] >= usd' 'usd and me.spent[0] > usd' -- uv run -q --no-project check/orders.py an agent has a ceiling
@@ -62,14 +63,9 @@ def stands(tree, words=(), without=(), over=None):
   with tempfile.TemporaryDirectory() as own:
     env = {"GIT_INDEX_FILE": f"{own}/index"}
     git("read-tree", "HEAD", at=tree, **env)
-    if paths or not over: parts.put(paths or ["."], tree, {**{k: v for k, v in os.environ.items() if k[:4] != "GIT_"}, **env})
-    if over:
-      over = pathlib.Path(over).resolve()
-      for file in (file for file in over.rglob("*") if file.is_file()):
-        name, blob = file.relative_to(over).as_posix(), git("hash-object", "-w", file, at=tree).strip()
-        git("update-index", "--add", "--cacheinfo", f"{'100755' if os.access(file, os.X_OK) else '100644'},{blob},{name}", at=tree, **env)
-        made = getattr(over.stat(), "st_birthtime", over.stat().st_ctime)
-        if news := git("log", f"--since={int(made)}", "--format=%h %s", "--", name, at=tree).splitlines(): print(f"main changed {name} since you made {over.name}, so take that in before you land: {news[0][:120]}", file=sys.stderr, flush=True)
+    whole = {**{k: v for k, v in os.environ.items() if k[:4] != "GIT_"}, **env}
+    if paths or not over: parts.put(paths or ["."], tree, whole)
+    if over: parts.over(over, tree, whole)
     open_ = git("diff", "--cached", "--name-only", "--no-renames", "HEAD", at=tree, **env).split("\n")[:-1]
     if same := [path for path in without if path not in open_]: sys.exit(f"nothing is changed in {', '.join(same)}. The open changes are {', '.join(open_) or 'none'}")
     for path in (parts.part(path)[0] for path in paths):

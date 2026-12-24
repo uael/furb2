@@ -98,6 +98,9 @@ struct Check {
 
 #[derive(Args)]
 struct Land {
+  /// With a title, the files of this folder of yours, each at its path, merged into main of now: for what others play or have open while yours is half done
+  #[arg(long, value_name = "FOLDER", requires = "what")]
+  over: Option<String>,
   /// With a title, these paths as they stand in the main folder, and nothing else that is open there. Else branches
   #[arg(value_name = "'TITLE' PATH..|BRANCH", required_unless_present_any = ["after", "look"], conflicts_with_all = ["after", "long"])]
   what: Vec<String>,
@@ -166,7 +169,10 @@ impl Repo {
         }
         self.script("check/all.py", ["lint".to_owned()])
       }
-      Task::Land(Land { what, after, long, look }) => self.script("check/land.py", [after, long, look].into_iter().flatten().chain(what)),
+      Task::Land(Land { what, after, long, look, over }) => {
+        let over = over.into_iter().flat_map(|folder| ["--over".to_owned(), folder]);
+        self.script("check/land.py", [after, long, look].into_iter().flatten().chain(what).chain(over))
+      }
       Task::Try { .. } => {
         let words = env::args().skip_while(|word| word != "try").skip(1); // clap takes a first `--` away
         self.becomes(".agents/skills/testing/trial.py", words)

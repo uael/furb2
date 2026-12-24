@@ -45,13 +45,14 @@ LONG = [  # what only its name calls, and check/accept.py for a criterion: kills
 CORES = os.cpu_count() or 4
 FREE = max(2, int(CORES - os.getloadavg()[0]))  # what others leave of this machine
 HOOK = """#!/bin/sh
-# check/all.py writes this file. A working copy from before check/commit.py pushes alone.
+# check/all.py writes this file. A working copy from before check/commit.py pushes alone. A copy for a try, whose origin is none or a folder, reaches nobody: what it holds is proved when it lands.
+case "$(git config remote.origin.url)" in *:*) ;; *) exit 0 ;; esac
 cd "$(git rev-parse --show-toplevel)" && if [ -f check/commit.py ]; then uv run -q --no-project check/commit.py; else git push -q origin HEAD >/dev/null 2>&1 </dev/null & fi
 exit 0
 """
 GUARD = """#!/bin/sh
-# check/all.py writes this file. All who write share the folder of main, and a commit by hand there moves main with no build, and takes along what others staged.
-[ "$(git branch --show-current)" != main ] || { echo "main takes no commit by hand. This commits your paths alone and lands them: cargo xtask land '<title>' <path>.." >&2; exit 1; }
+# check/all.py writes this file. All who write share the folder of main, and a commit by hand there moves main with no build, and takes along what others staged. A copy for a try, whose origin is none or a folder, takes each commit.
+case "$(git config remote.origin.url)" in *:*) [ "$(git branch --show-current)" != main ] || { echo "main takes no commit by hand. This commits your paths alone and lands them: cargo xtask land '<title>' <path>.. In a copy for a try, first: git remote remove origin" >&2; exit 1; } ;; esac
 """
 NICE = ["nice", "-n", "10"]  # what a person does goes first. Past 14 macOS keeps a program on its 4 slow cores: there the walks took 11 s in place of 4, and 1.8 times the processor
 CARGO, JOBS = [*NICE, "cargo"], str(max(4, FREE))

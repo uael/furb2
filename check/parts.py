@@ -1,23 +1,64 @@
 """parts.py: which open lines of a file go with a landing or a try, while another has open lines in the same file.
 
-`src/a.rs:12-20` stands for the open changes that touch these lines, as the file stands now. The person who names it leaves all else there as it is."""
+`src/a.rs:12-20` stands for the open changes that touch these lines, as the file stands now. The person who names it leaves all else there as it is. over() takes the files of a folder of his beside that tree."""
 # /// script
 # requires-python = ">=3.9"
 # [tool.furb]  # no check: land.py and `cargo xtask try` call it, and tries.py proves it
 # ///
-import re, subprocess, sys
+import collections, os, pathlib, re, subprocess, sys, tempfile
 
 def part(word):
   """The path that a word names, and its first and last line, or 0 for the whole."""
   found = re.fullmatch(r"(.+?):(\d+)(?:-(\d+))?", word)
   return (found[1], int(found[2]), int(found[3] or found[2])) if found else (word, 0, 0)
 
+def asked(at, env):
+  """A git that works in this tree with this index."""
+  def git(*words, given=b"", ok=(0,)):
+    got = subprocess.run(["git", *words], cwd=at, env=env, input=given, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if got.returncode not in ok: sys.exit(f"git {words[0]}: {got.stderr.decode(errors='replace').strip()}")
+    return got.stdout
+  return git
+
+def merged(mine, base, other):
+  """What two texts that came from one base give together, or None where both changed the same lines."""
+  with tempfile.TemporaryDirectory() as own:
+    files = [pathlib.Path(own, name) for name in ("mine", "base", "other")]
+    for file, text in zip(files, (mine, base, other)): file.write_bytes(text)
+    got = subprocess.run(["git", "merge-file", "-p", "-q", *map(str, files)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+  return None if got.returncode else got.stdout
+
+def over(folder, at, env):
+  """Takes the files of a folder, each at its path, into the index that env names. What they change goes into the last commit by three ways, so what landed since the folder was made stays.
+
+  The base of a file is that text of main since then to which it is nearest: so who took main into his draft meanwhile says so to nobody."""
+  git, folder = asked(at, env), pathlib.Path(folder).resolve()
+  if not folder.is_dir(): sys.exit(f"{folder} is no folder")
+  if (folder / ".git").exists(): sys.exit(f"{folder} is a repository of its own. Name a folder that holds only the files that you change, each at its path, as text/engine.py")
+  names = sorted(file.relative_to(folder).as_posix() for file in folder.rglob("*") if file.is_file())
+  left = {*git("check-ignore", "--stdin", "-z", given="".join(name + "\0" for name in names).encode(), ok=(0, 1)).decode().split("\0")}
+  if not {*names} - left: sys.exit(f"{folder} holds no file that git would take")
+  made, torn = getattr(folder.stat(), "st_birthtime", folder.stat().st_ctime), []
+  far = lambda one, other: sum(((one - other) + (other - one)).values())
+  for name in names:
+    if name in left: continue
+    file, stands = folder / name, git("ls-tree", "HEAD", "--", name).split()
+    text = mine = file.read_bytes()
+    mode = stands[0].decode() if stands else "100755" if os.access(file, os.X_OK) else "100644"
+    if stands:
+      now, lines = git("cat-file", "blob", stands[2].decode()), collections.Counter(mine.splitlines())
+      since = git("log", f"--since={int(min(made, file.stat().st_mtime))}", "--format=%H", "--", name).decode().split()
+      blobs = [git("rev-parse", "-q", "--verify", f"{commit}^:{name}", ok=(0, 1, 128)).decode().strip() for commit in since]
+      bases = [now, *(git("cat-file", "blob", blob) for blob in blobs if blob)]
+      base = min(reversed(bases), key=lambda one: far(collections.Counter(one.splitlines()), lines))
+      if base != now and (text := merged(mine, base, now)) is None: torn.append(name); text = mine
+    blob = git("hash-object", "-w", "--stdin", given=text).decode().strip()
+    git("update-index", "--add", "--cacheinfo", f"{mode},{blob},{name}")
+  if torn: sys.exit(f"nothing moved: main changed the same lines since you made {folder.name}, in {' '.join(torn)}. Take what `git log -p --since=@{int(made)} -- {torn[0]}` shows into your file, then call this again")
+
 def put(words, at, env):
   """Takes these paths as they stand in a tree into the index that env names, and touches no file there."""
-  def git(*words, given=b""):
-    got = subprocess.run(["git", *words], cwd=at, env=env, input=given, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    if got.returncode: sys.exit(f"git {words[0]}: {got.stderr.decode(errors='replace').strip()}")
-    return got.stdout
+  git = asked(at, env)
   some = {}
   for name, *lines in map(part, words): some.setdefault(name, []).append(lines)
   if whole := [name for name, lines in some.items() if [0, 0] in lines]: git("add", "-A", "--", *whole)

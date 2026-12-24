@@ -52,12 +52,16 @@ def lines(room):
   room.git("checkout", "-q", "both")
 
 def draft(room):
-  """The files of a folder of his over main, and a word when main changed one of them since."""
+  """The files of a folder of his over main, with what landed since, and a refusal where both changed the same lines."""
   own = room.at.parent / "draft"
   (own / "deep").mkdir(parents=True); (own / "deep/new").write_text("new"); (own / "other").write_text("mine")
   if (got := room.tries("--over", str(own), "--", "cat", "mine", "other", "deep/new"))[:2] != (0, "oneminenew") or got[2]: return f"a draft beside the tree: {got}"
-  room.put(late="late"); room.git("add", "late"); room.git("commit", "-q", "-m", "b"); (own / "late").write_text("old")
-  if "main changed late since" not in (got := room.tries("--over", str(own), "--", "cat", "late"))[2] or got[1] != "old": return f"main went on: {got}"
+  rows = lambda **new: "".join(f"{new.get(f'n{n}', n)}\n" for n in range(1, 13))
+  def lands(text): room.put(late=text); room.git("add", "late"); room.git("commit", "-q", "-m", "b")
+  lands(rows()); (own / "late").write_text(rows(n2="mine")); lands(rows(n9="main"))
+  if (got := room.tries("--over", str(own), "--", "cat", "late"))[:2] != (0, rows(n2="mine", n9="main").strip()): return f"main went on: {got}"
+  (own / "late").write_text(rows(n9="mine"))
+  if (got := room.tries("--over", str(own), "--", "cat", "late"))[0] != 1 or "the same lines" not in got[2]: return f"a draft that meets main: {got}"
 
 def pair(room):
   """Two at once have a folder each, the next call takes its own again, and one that rests for long goes."""
@@ -95,7 +99,8 @@ PLANTS = [  # what is broken in the program, the law that sees it, and the part 
   ("lines of another in one file", lines, "new - left, came", "new, came"),
   ("some lines of one file", lines, "if came else new + 1", "if came else new - 1"),
   ("a draft beside the tree", draft, "if paths or not over: parts.put(", "if True: parts.put("),
-  ("main went on", draft, "if news := git(", "if news := '' and git("),
+  ("main went on", draft, "base = min(reversed(bases)", "base = now or min(reversed(bases)"),
+  ("a draft that meets main", draft, 'if torn: sys.exit(f"nothing moved', 'if []: sys.exit(f"nothing moved'),
   ("a file that is left out", files, 'if without: git("reset", "-q", "HEAD", "--", *without, at=tree, **env)', "pass"),
   ("what a run left is there for the next", files, 'git("clean", "-ffdqx", "-e", "/target", at=to)', "pass"),
   ("two at once share a folder", pair, "fcntl.LOCK_EX | fcntl.LOCK_NB)\n    except BlockingIOError: file.close(); continue", "fcntl.LOCK_SH)\n    except BlockingIOError: file.close(); continue"),
