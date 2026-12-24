@@ -11,6 +11,7 @@ alone by `uv run xtask/check/size.py`. Each table under `tool.furb` is a check:
   # reads = ["crates/furb-agent/text", "kits"] # the places whose change calls for it, beside its own file and what that imports. With none it is all that stands here
   # builds = true            # it runs furb, which is built first, and it reads all that furb is made of. "tests": it runs tests of the workspace
   # args = ["80"]            # its words
+  # on = "mac"               # at GitHub it plays on macOS. "here": it plays on no machine there, since it needs a login or a session of a person
   # split = 4                # it plays as four checks, NAME-1 to NAME-4, each with its share of the cases: `share()` of xtask/check/kills.py gives that
   # ///
 
@@ -100,14 +101,14 @@ def declared(files, path):
   try: tables = tomllib.loads(re.sub(r"(?m)^#", "", head[1]))["tool"]["furb"].items()
   except (tomllib.TOMLDecodeError, KeyError, AttributeError) as why: raise ValueError(f"the head of {path}: {why!r}")
   for name, needs in tables:
-    if not isinstance(needs, dict) or needs.keys() - {"when", "reads", "builds", "args", "split"} or needs.get("when") not in ("commit", "change", "after", "bench", "asked"): raise ValueError(f"the head of {path}: {name} takes when, reads, builds, args and split, and when is commit, change, after, bench or asked: {needs}")
+    if not isinstance(needs, dict) or needs.keys() - {"when", "reads", "builds", "args", "split", "on"} or needs.get("when") not in ("commit", "change", "after", "bench", "asked"): raise ValueError(f"the head of {path}: {name} takes when, reads, builds, args, split and on, and when is commit, change, after, bench or asked: {needs}")
     if gone := [place for place in needs.get("reads", []) if not any(within(file, place) for file in files)]: raise ValueError(f"{path} reads {gone[0]}, and nothing here has that name")
     builds, places = needs.get("builds", False), {*needs.get("reads", [])}
     if builds: places |= {place for place in (*RUST, *TEXTS) if not place.startswith("xtask")}
     elif "reads" not in needs: places.add("")
     if path.startswith("kits/"): places.add(path.rsplit("/", 1)[0])
     imports(files, path, places)
-    checks[name] = {"when": needs["when"], "builds": builds, "args": needs.get("args", []), "places": sorted(places), "file": path}
+    checks[name] = {"when": needs["when"], "builds": builds, "args": needs.get("args", []), "on": needs.get("on"), "places": sorted(places), "file": path}
     if many := needs.get("split"):
       shares = {f"{name}-{n}": {**checks[name], "env": {"FURB_SHARE": f"{n}/{many}"}} for n in range(1, many + 1)}
       checks[name] |= {"when": "asked", "shares": [*shares]}  # its own name plays all of them, and a case of it alone
@@ -289,7 +290,7 @@ def failed(text):
 
 def faults(name, check, cases):
   """What is wrong, by the check itself."""
-  ready = landed() if cases and check["builds"] is True else {}
+  ready = landed() if (cases or "CI" in os.environ) and check["builds"] is True else {}  # a machine of GitHub has the furb of this very commit there
   if check["builds"] and not ready or name == "tests":
     with BUILDING: wrong = compiled() if check["builds"] == "tests" or name == "tests" else build()
     if wrong: return wrong

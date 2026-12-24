@@ -1,7 +1,7 @@
 # Commands on one commit, each in a machine of its own, when somebody asks: cargo xtask try .. --cloud -- 'COMMAND' 'COMMAND'. xtask/check/cloud.py starts it and brings back what each said.
-# Each push of new Rust to main builds its furb at once, so a play finds it.
+# suite.yml builds the furb of each push, so a play of main finds it.
 name: prove
-run-name: ${{ inputs.name || 'furb of main' }}
+run-name: ${{ inputs.name }}
 on:
   workflow_dispatch:
     inputs:
@@ -11,49 +11,19 @@ on:
       key: { required: true, type: string, description: The name of the furb of this commit }
       built: { required: true, type: string, description: Whether that furb is kept already }
       machine: { required: true, type: string }
-  push:
-    branches: [main]
-    paths: ["crates/**.rs", "crates/**.sql", "crates/*/Cargo.toml", "crates/furb-agent/interpreter/**", Cargo.toml, Cargo.lock, rust-toolchain.toml, ".cargo/**"]
 permissions: { contents: read }
 env:
   PARTS: ${{ startsWith(inputs.machine, 'macos') && 'prove-mac-' || 'prove-' }}
 jobs:
   furb:
     if: inputs.built != 'true'
-    runs-on: ${{ inputs.machine || 'ubuntu-latest' }}
-    timeout-minutes: 20
-    env: { GH_TOKEN: "${{ github.token }}" }
-    steps:
-      - uses: actions/checkout@v7
-        with: { ref: "${{ inputs.commit || github.sha }}" }
-      - id: key
-        env: { KEY: "${{ inputs.key }}" }
-        run: echo "key=${KEY:-$(python3 xtask/check/cloud.py key)}" >> "$GITHUB_OUTPUT"; echo "day=$(date +%j)" >> "$GITHUB_OUTPUT"
-      - id: had
-        uses: actions/cache@v6
-        with: { path: out, key: "${{ steps.key.outputs.key }}" }
-      - if: steps.had.outputs.cache-hit != 'true'
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cargo/registry
-            target
-          key: ${{ env.PARTS }}${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ steps.key.outputs.day }}
-          restore-keys: ${{ env.PARTS }}${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
-      - if: steps.had.outputs.cache-hit != 'true'
-        run: |
-          mkdir -p out/interpreter
-          sums=$(sed -n '/^\[outputs\]/,$s/^"\(.*\)" = "\(.*\)"$/\2  \1/p' crates/furb-agent/interpreter/interpreter.lock)
-          gh release download "interpreter-$(echo "$sums" | head -c 12)" -D out/interpreter
-          (cd out/interpreter && echo "$sums" | shasum -a 256 -c)
-          mkdir -p ~/.cache/furb-v2 && cp -R out/interpreter ~/.cache/furb-v2/
-          cargo build -q --workspace --release && cp target/release/furb out/
-          cargo xtask --help > /dev/null
+    uses: ./.github/workflows/furb.yml
+    with: { commit: "${{ inputs.commit }}", key: "${{ inputs.key }}", machine: "${{ inputs.machine }}" }
   prove:
     needs: furb
-    if: ${{ !cancelled() && inputs.commands != '' && needs.furb.result != 'failure' }}
+    if: ${{ !cancelled() && needs.furb.result != 'failure' }}
     name: command ${{ strategy.job-index }}
-    strategy: { fail-fast: false, matrix: { command: "${{ fromJSON(inputs.commands || '[]') }}" } }
+    strategy: { fail-fast: false, matrix: { command: "${{ fromJSON(inputs.commands) }}" } }
     runs-on: ${{ inputs.machine }}
     timeout-minutes: 20
     steps:

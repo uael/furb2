@@ -1,0 +1,97 @@
+# The whole suite on each push to main. Nobody waits for it: xtask/check/suite.py watch tells a red check to who changed what it reads.
+name: suite
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: suite, cancel-in-progress: false }  # the run under way ends, and of those that wait GitHub keeps the newest
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      groups: ${{ steps.plan.outputs.groups }}
+      mac: ${{ steps.plan.outputs.mac }}
+      key: ${{ steps.plan.outputs.key }}
+      key-mac: ${{ steps.plan.outputs.key-mac }}
+      built: ${{ steps.built.outputs.cache-hit }}
+      built-mac: ${{ steps.built-mac.outputs.cache-hit }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v6
+        with: { path: .git/xtask, key: proofs-none, restore-keys: proofs- }
+      - run: curl -LsSf https://astral.sh/uv/install.sh | sh
+      - id: plan
+        run: uv run -q --no-project -p 3.14 python xtask/check/suite.py plan >> "$GITHUB_OUTPUT"
+      - id: built
+        uses: actions/cache/restore@v6
+        with: { path: out, key: "${{ steps.plan.outputs.key }}", lookup-only: true }
+      - id: built-mac
+        uses: actions/cache/restore@v6
+        with: { path: out, key: "${{ steps.plan.outputs.key-mac }}", lookup-only: true }
+  furb:
+    needs: plan
+    if: needs.plan.outputs.built != 'true'
+    uses: ./.github/workflows/furb.yml
+    with: { commit: "${{ github.sha }}", key: "${{ needs.plan.outputs.key }}", machine: ubuntu-latest }
+  furb-mac:
+    needs: plan
+    if: needs.plan.outputs.mac == 'true' && needs.plan.outputs.built-mac != 'true'
+    uses: ./.github/workflows/furb.yml
+    with: { commit: "${{ github.sha }}", key: "${{ needs.plan.outputs.key-mac }}", machine: macos-15 }
+  play:
+    needs: [plan, furb, furb-mac]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.groups != '[]' && needs.furb.result != 'failure' }}
+    name: play ${{ strategy.job-index }}
+    strategy: { fail-fast: false, matrix: { group: "${{ fromJSON(needs.plan.outputs.groups) }}" } }
+    runs-on: ${{ matrix.group.machine }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/cache/restore@v6
+        with: { path: out, key: "${{ matrix.group.machine == 'macos-15' && needs.plan.outputs.key-mac || needs.plan.outputs.key }}", fail-on-cache-miss: true }
+      - uses: actions/cache/restore@v6
+        with: { path: .git/xtask, key: proofs-none, restore-keys: proofs- }
+      - if: matrix.group.cargo
+        id: day
+        run: echo "day=$(date +%j)" >> "$GITHUB_OUTPUT"; rustup show
+      - if: matrix.group.cargo
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: suite-${{ matrix.group.cargo }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ steps.day.outputs.day }}
+          restore-keys: suite-${{ matrix.group.cargo }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - name: What a landing puts in place, so a check takes this furb and builds none
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          mkdir -p ~/.cache/furb-v2 && cp -R out/interpreter ~/.cache/furb-v2/
+          at=target/builds/$(git rev-parse --short=9 HEAD); mkdir -p "$at" target/debug
+          git archive HEAD | tar -x -C "$at"; cp out/furb "$at/furb"; cp out/furb target/debug/furb; ln -s "builds/${at##*/}" target/ready; rm -rf out
+          git config --global user.name prove; git config --global user.email prove@localhost; git branch -f main HEAD 2> /dev/null || true
+      - name: play
+        env: { CHECKS: "${{ matrix.group.checks }}" }
+        run: |
+          touch .git/began
+          # shellcheck disable=SC2086
+          uv run -q --no-project -p 3.14 python -u xtask/check/suite.py play $CHECKS
+      - if: always()
+        run: mkdir -p new && find .git/xtask -type f -newer .git/began -exec cp {} new/ \;
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with: { name: "proofs-${{ strategy.job-index }}", path: new, retention-days: 1, if-no-files-found: ignore }
+  keep:
+    needs: play
+    if: ${{ !cancelled() && needs.play.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/cache/restore@v6
+        with: { path: .git/xtask, key: proofs-none, restore-keys: proofs- }
+      - uses: actions/download-artifact@v7
+        with: { path: .git/xtask, pattern: proofs-*, merge-multiple: true }
+      - run: find .git/xtask -type f -mtime +10 -delete
+      - uses: actions/cache/save@v6
+        with: { path: .git/xtask, key: "proofs-${{ github.run_id }}-${{ github.run_attempt }}" }
