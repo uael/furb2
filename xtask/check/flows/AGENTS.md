@@ -8,6 +8,7 @@
 - A press goes to the first place of its words, so name the neighbor too: `press=Python +⌃R`. `until=` also finds its words in the program on the screen, so a script writes them in two parts: `say("Two " + "doors")`.
 - The last program of a script runs again at each later reply: end it with `---` and `pass`. A finished program folds into one row: press that row first.
 - Two programs with no word between them fold into one row as soon as the later one ended, so a press on the first held in four plays and missed in the fifth. Let the last program of the script end with a `say()`, and wait for its words before the press.
+- An image comes from a step with a key and from the step that fails. To look at a state, end a copy of the flow outside of the tree with `until=NEVER`. To see what a widget holds, let it show that for one play as a short piece at the front of its row, and take it out in a `finally`.
 - A flow keeps off each kit whose program reaches outside, so one that needs such a kit proves nothing.
 - `did not come in 12 s` on a busy machine speaks of the bound: play it again alone.
 

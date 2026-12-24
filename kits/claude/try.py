@@ -107,7 +107,7 @@ def play(case):
     limits('rejected', int(time.time()) - 2)
     return tell(type='result', is_error=True, result='You have hit your limit')
   if case == 'limit' and first or case == 'both limits' and len(starts) < 3 or case in ('other account', 'what it passed', 'no secret', 'a key after the rest') and account == 'a':
-    limits('rejected', int(time.time()) + (2 if case != 'both limits' or account == 'b' else 60))
+    limits('rejected', int(time.time()) + (2 if case == 'limit' or account == 'b' else 60))
     return tell(type='result', is_error=True, result='You have hit your limit')
   if case.startswith('a full account') and not first and not os.path.exists('lifted'):
     limits('rejected', int(time.time()) + 90000)
@@ -711,6 +711,14 @@ def alive(pid):
     return False
 
 
+def stay(pids, most=5):
+  """Those that still run so many seconds later, and it ends them: one that was killed a moment ago is there until the system takes it away, on a busy machine for long."""
+  ends = time.time() + most
+  while time.time() < ends and any(map(alive, pids)):
+    time.sleep(0.05)
+  return [pid for pid in pids if alive(pid) and not os.kill(pid, signal.SIGKILL)]
+
+
 def read(folder, name):
   with open(os.path.join(folder, name)) as file:
     return file.read()
@@ -778,16 +786,14 @@ def wrong(folder, program, case):
       time.sleep(0.02)
     os.killpg(child.pid, signal.SIGTERM)
     child.wait()
-    time.sleep(0.2)
-    left = [pid for pid in [int(read(folder, 'starts').split()[0][1:])] if alive(pid)]
-    return [os.kill(pid, signal.SIGKILL) for pid in left] and 'Claude Code still runs after the stop'
+    return stay([int(read(folder, 'starts').split()[0][1:])]) and 'Claude Code still runs after the stop'
   if case == 'the last words':
     said = any(json.loads(line).get('text') == '\n' for line in child.stdout)
     late = os.path.exists(os.path.join(folder, 'ended'))
     child.stdout.read(), child.wait()
     return (not said or late) and 'the last statement waits for the end of Claude Code'
   try:
-    out, err = child.communicate(timeout=20)
+    out, err = child.communicate(timeout=60 if case == 'nobody signed in' else 20)  # its waits alone are 14 s
   except subprocess.TimeoutExpired:
     with contextlib.suppress(PermissionError):  # macOS says so of one that ended right now
       os.killpg(child.pid, signal.SIGKILL)
@@ -809,7 +815,7 @@ def wrong(folder, program, case):
     return 'the reply says of the limits: %s' % left
   if case.startswith('a long reply'):  # it takes longer than Claude keeps its past, so that is read again beside it, and all of it counts
     done, pids, sent = got[-1].get('done', {}), [int(one[1:]) for one in read(folder, 'starts').split()], read(folder, 'sent').split()
-    left = [pid for pid in pids if alive(pid) and not os.kill(pid, signal.SIGKILL)]
+    left = stay(pids)
     if len(pids) != (4 if case == 'a long reply' else 1) or len(set(sent)) != 1:
       return 'its past went out %d times, in %d forms' % (len(pids), len(set(sent)))
     if left:
@@ -825,6 +831,8 @@ def wrong(folder, program, case):
       later, one['done']['keeps'] = one['done']['keeps'] - 300, 300
       if not (2 if case == 'busy' else 0) <= later <= time.time() - asked + 1:
         return 'its past is kept %s s longer than from its start on' % later
+  if case == 'one signed out':  # and a may be asked again before b has said that it is full
+    got = [one for one in got if 'a goes on in place of b' not in one.get('waits', '')]
   if case == 'hang':  # on a busy machine the second start is silent too
     got = [one for n, one in enumerate(got) if not n or 'nothing for 1 seconds' not in one.get('waits', '')]
   fits = lambda want, one: re.search(want, one.get('waits', '')) if isinstance(want, str) else want == one
@@ -1102,111 +1110,72 @@ def firsts(folder, program):
     return 'with no Claude Code it gives %s' % ask()
 
 
+PARTS = {  # what no single ask shows: what plays it, and its planted faults
+  'order': (lambda folder, program: order(read(folder, 'accounts.py')), (("if self.settings['order'] == 'reset':\n", 'if False:\n'), ('else len(names), default', 'else 0, default'), (" if self.settings['order'] == 'reset' and 'key'", " if 'key'"), ('touched(mark) < KEEPS', 'touched(mark) < 9000'), ("if known.get('asked', 0) < began:", 'if True:'), ('min(resets, free) if free > time.time() else resets', 'resets'), ('min(resets, free) if free > time.time() else resets', 'min(resets, free or resets)'), ('self.patience = max(0, until - time.time())', 'pass'))),
+  'who answers': (payers, (("if one == name or", "if one != name or"), ("fnmatch.fnmatch(version, name)", "False"), ("    new = self.of(account['name'])\n", "    new = self.of(account['name'])\n    __import__('urllib.request').request.urlopen(os.environ['ANTHROPIC_BASE_URL'])\n"), ('one is not first)', 'one is first)'), ("if 'out' in known:", 'if False:'), ("if known.get('mark') != new['mark']:", "if 'mark' not in known:"))),
+  'a sign-in': (enters, (("os.path.exists(given) and os.remove(given)  #", 'None  #'), ("STEERS.sub('', b''.join(said).decode(errors='replace'))\n      address", "b''.join(said).decode(errors='replace')\n      address"), ('  tidy(lambda: accounts.who(account))  #', '  None  #'), ('    sys.exit(re.sub(', '    print(re.sub('))),
+  'a key that nobody named': (loose, (("get('loggedIn') is False", "get('loggedIn') is not True"), (" and not load(self.path('login', 'limits.json'))", ''), ('touched(path) < 600', 'touched(path) < 9e9'), ("if self.loose == 'serves':", 'if False:'), ("or any('key' in one for one in self.all)", ''))),
+  'the first screen': (offers, (('if first is None:', 'if False:'), ("if ask['settings']['accounts'] else", 'if True else'))),
+  'the first model': (firsts, (("or one.startswith('claude-%s-' % name)", ''), ('[int(part) for part in re.findall(r\'\\d+\', one)]', 'one'), ("os.environ.get('ANTHROPIC_MODEL') or ", ''), ('if name and each is not None:', 'if False:'), ("max(used), 'of'", "min(used), 'of'"), ("{'opusplan': 'sonnet'}", '{}'), ("re.sub(r'\\[\\w+\\]$', '', ", 'str('))),
+  'accounts': (left, (("until=dict.fromkeys(known['until'], 0), ", ''), ("if self.settings['order'] == 'reset' else lambda", "if False else lambda"), ('* (ends > time.time())', ''), ("' for ' + ' and '.join(shut)", "''"), ('yet\']) + free)', 'yet\']))'))),
+}
+MORE = {  # further planted faults of a case
+  'pieces': (("save(path, json.dumps(dict(kept, **{model: one})))", "save(path, '{}')"), ('version=version, ', '')),  # which version answered
+  'a long reply': (("self.child and self.child.kill()", "pass"), ("      self.since = at\n", ""), ("self.read.append(got)", "pass"), ("done['usd'] *=", "done['usd'] +="), ('0.05 if', '0.1 if')),
+}
+
+
 def main():
-  if sys.argv[1:] == ['window']:
-    failed = window(read(HERE, 'window.py'))
-    print('the foot, the list and the feed, each with its planted faults, %d wrong' % len(failed), *failed, sep='\n')
-    sys.exit(bool(failed))
   os.environ.pop('ANTHROPIC_API_KEY', None)  # that of who plays this
   server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Api)
   threading.Thread(target=server.serve_forever, daemon=True).start()
   os.environ['ANTHROPIC_BASE_URL'] = 'http://127.0.0.1:%d' % server.server_port
-  sources, failed = {name: read(HERE, name) for name in ('claude.py', 'accounts.py')}, []
+  sources, failed, only = {name: read(HERE, name) for name in ('claude.py', 'accounts.py')}, [], sys.argv[1:]
+  names = [*CASES, *PARTS, 'window']
+  if set(only) - set(names):
+    sys.exit('no case %s. The names are: %s' % (', '.join(sorted(set(only) - set(names))), ', '.join(names)))
 
-  def both(case, fault=None):
+  def played(name, old='', new=''):
+    """What is wrong with a case or a part, also with a planted fault: nothing when the sources lack what it takes the place of."""
+    if old and not any(old in text for text in sources.values()):
+      return None
     with tempfile.TemporaryDirectory() as folder:
-      old, new = fault or CASES[case][3]
-      for name, text in sources.items():
-        for at, one in ('', text), ('fault.d', text.replace(old, new)):
-          os.makedirs(os.path.join(folder, at), exist_ok=True)
-          with open(os.path.join(folder, at, name), 'w') as file:
-            file.write(one.replace(*SOON) if case.startswith('a long reply') else one)
-      right, fault = os.path.join(folder, 'right'), os.path.join(folder, 'fault')
-      found = any(old in text for text in sources.values())
-      return case, wrong(right, os.path.join(folder, 'claude.py'), case), found and wrong(fault, os.path.join(folder, 'fault.d', 'claude.py'), case)
-
-  only = sys.argv[1:]
-  if set(only) - set(CASES):
-    sys.exit('no case %s. The names are: %s. The rest plays only with all of them' % (', '.join(sorted(set(only) - set(CASES))), ', '.join(CASES)))
-  with ThreadPoolExecutor(16) as pool:
-    for case, bad, seen in pool.map(both, only or CASES):
-      bad and failed.append('%s: %s' % (case, bad))
-      seen or failed.append('%s: the planted fault was not seen' % case)
-  if only:
-    print('%d cases, each with a planted fault, %d wrong' % (len(only), len(failed)), *failed, sep='\n')
-    sys.exit(bool(failed))
-  for fault in ("save(path, json.dumps(dict(kept, **{model: one})))", "save(path, '{}')"), ('version=version, ', ''):  # which version answered
-    both('pieces', fault)[2] or failed.append('pieces: the planted fault %r was not seen' % fault[1])
-  for fault in ("self.child and self.child.kill()", "pass"), ("      self.since = at\n", ""), ("self.read.append(got)", "pass"), ("done['usd'] *=", "done['usd'] +="), ('0.05 if', '0.1 if'):
-    both('a long reply', fault)[2] or failed.append('a long reply: the planted fault %r was not seen' % fault[1])
-  Api.asked and failed.append('furb itself asks Claude for %s' % set(Api.asked))
-  shown = read(HERE, 'window.py')
-  known = set(CASES) | {'order'} | {'wire: ' + name for name in ('words', 'thought', 'file', 'cache', 'tools', 'system', 'past')}
-  failed += ['%s: nothing shows that it is gone' % fault for fault, shows in HISTORY.items() if not known & set(shows) and ' ' not in shows[0]]
-  failed += ['%s: there is no %s' % (fault, one) for fault, shows in HISTORY.items() for one in shows if one.startswith('wire: ') and one not in known]
-  bad = order(sources['accounts.py'])
-  bad and failed.append('order: ' + bad)
-  for old, new in ("if self.settings['order'] == 'reset':\n", 'if False:\n'), ('else len(names), default', 'else 0, default'), (" if self.settings['order'] == 'reset' and 'key'", " if 'key'"), ('touched(mark) < KEEPS', 'touched(mark) < 9000'), ("if known.get('asked', 0) < began:", 'if True:'), ('min(resets, free) if free > time.time() else resets', 'resets'), ('min(resets, free) if free > time.time() else resets', 'min(resets, free or resets)'), ('self.patience = max(0, until - time.time())', 'pass'):
-    old in sources['accounts.py'] and order(sources['accounts.py'].replace(old, new)) or failed.append('order: the planted fault %r was not seen' % new)
-  for old, new in ('', ''), ("if one == name or", "if one != name or"), ("fnmatch.fnmatch(version, name)", "False"), ("    new = self.of(account['name'])\n", "    new = self.of(account['name'])\n    __import__('urllib.request').request.urlopen(os.environ['ANTHROPIC_BASE_URL'])\n"), ('one is not first)', 'one is first)'), ("if 'out' in known:", 'if False:'), ("if known.get('mark') != new['mark']:", "if 'mark' not in known:"):
-    with tempfile.TemporaryDirectory() as folder:
-      for name, text in sources.items():
-        with open(os.path.join(folder, name), 'w') as file:
-          file.write(text.replace(old, new) if old else text)
+      for file, text in sources.items():
+        with open(os.path.join(folder, file), 'w') as out:
+          text = text.replace(old, new) if old else text
+          out.write(text.replace(*SOON) if name.startswith('a long reply') else text)
+      program = os.path.join(folder, 'claude.py')
       try:
-        bad = payers(folder, os.path.join(folder, 'claude.py'))
+        return PARTS[name][0](folder, program) if name in PARTS else wrong(os.path.join(folder, 'played'), program, name)
       except ValueError as no:
-        bad = str(no)
-    if bool(bad) != bool(old):
-      failed.append('who answers: %s' % (bad or 'the planted fault %r was not seen' % new))
-  for old, new in ('', ''), ("os.path.exists(given) and os.remove(given)  #", 'None  #'), ("STEERS.sub('', b''.join(said).decode(errors='replace'))\n      address", "b''.join(said).decode(errors='replace')\n      address"), ('  tidy(lambda: accounts.who(account))  #', '  None  #'), ('    sys.exit(re.sub(', '    print(re.sub('):
-    with tempfile.TemporaryDirectory() as folder:
-      for name, text in sources.items():
-        with open(os.path.join(folder, name), 'w') as file:
-          file.write(text.replace(old, new) if old else text)
-      bad = (not old or old in sources['claude.py']) and enters(folder, os.path.join(folder, 'claude.py'))
-      if bool(bad) != bool(old):
-        failed.append('a sign-in: %s' % (bad or 'the planted fault %r was not seen' % new))
-  for old, new in ('', ''), ("get('loggedIn') is False", "get('loggedIn') is not True"), (" and not load(self.path('login', 'limits.json'))", ''), ('touched(path) < 600', 'touched(path) < 9e9'), ("if self.loose == 'serves':", 'if False:'), ("or any('key' in one for one in self.all)", ''):
-    with tempfile.TemporaryDirectory() as folder:
-      for name, text in sources.items():
-        with open(os.path.join(folder, name), 'w') as file:
-          file.write(text.replace(old, new) if old else text)
-      bad = (not old or old in sources['accounts.py']) and loose(folder, os.path.join(folder, 'claude.py'))
-      if bool(bad) != bool(old):
-        failed.append('a key that nobody named: %s' % (bad or 'the planted fault %r was not seen' % new))
-  for old, new in ('', ''), ('if first is None:', 'if False:'), ("if ask['settings']['accounts'] else", 'if True else'):
-    with tempfile.TemporaryDirectory() as folder:
-      for name, text in sources.items():
-        with open(os.path.join(folder, name), 'w') as file:
-          file.write(text.replace(old, new) if old else text)
-      bad = offers(folder, os.path.join(folder, 'claude.py'))
-      if bool(bad) != bool(old):
-        failed.append('the first screen: %s' % (bad or 'the planted fault %r was not seen' % new))
-  for old, new in ('', ''), ("or one.startswith('claude-%s-' % name)", ''), ('[int(part) for part in re.findall(r\'\\d+\', one)]', 'one'), ("os.environ.get('ANTHROPIC_MODEL') or ", ''), ('if name and each is not None:', 'if False:'), ("max(used), 'of'", "min(used), 'of'"), ("{'opusplan': 'sonnet'}", '{}'), ("re.sub(r'\\[\\w+\\]$', '', ", 'str('):
-    with tempfile.TemporaryDirectory() as folder:
-      for name, text in sources.items():
-        with open(os.path.join(folder, name), 'w') as file:
-          file.write(text.replace(old, new) if old else text)
-      bad = (not old or old in sources['claude.py']) and firsts(folder, os.path.join(folder, 'claude.py'))
-      if bool(bad) != bool(old):
-        failed.append('the first model: %s' % (bad or 'the planted fault %r was not seen' % new))
-  failed += window(shown)
-  for old, new in ('', ''), ("until=dict.fromkeys(known['until'], 0), ", ''), ("if self.settings['order'] == 'reset' else lambda", "if False else lambda"), ('* (ends > time.time())', ''), ("' for ' + ' and '.join(shut)", "''"), ('yet\']) + free)', 'yet\']))'):
-    with tempfile.TemporaryDirectory() as folder:
-      for name, text in sources.items():
-        with open(os.path.join(folder, name), 'w') as file:
-          file.write(text.replace(old, new) if old else text)
-      bad = left(folder, os.path.join(folder, 'claude.py'))
-      if bool(bad) != bool(old):
-        failed.append('accounts: %s' % (bad or 'the planted fault %r was not seen' % new))
-  here = shutil.which('claude')
+        return str(no)
+
+  def judged(name, *fault):
+    bad = played(name, *fault)
+    if bool(bad) != bool(fault):
+      failed.append('%s: %s' % (name, bad or 'the planted fault %r was not seen' % (fault,)))
+
+  only = only or names
+  with ThreadPoolExecutor(16) as pool:
+    cases = [name for name in only if name in CASES]
+    [*pool.map(lambda one: judged(*one), [one for name in cases for one in ((name,), (name, *CASES[name][3]), *((name, *fault) for fault in MORE.get(name, ())))])]
+  Api.asked and failed.append('furb itself asks Claude for %s' % set(Api.asked))
+  for name in only:
+    for fault in ((), *PARTS[name][1]) if name in PARTS else ():
+      judged(name, *fault)
+  if 'window' in only:
+    failed += window(read(HERE, 'window.py'))
+  here = not sys.argv[1:] and shutil.which('claude')
+  if not sys.argv[1:]:
+    known = set(CASES) | {'order'} | {'wire: ' + name for name in ('words', 'thought', 'file', 'cache', 'tools', 'system', 'past')}
+    failed += ['%s: nothing shows that it is gone' % fault for fault, shows in HISTORY.items() if not known & set(shows) and ' ' not in shows[0]]
+    failed += ['%s: there is no %s' % (fault, one) for fault, shows in HISTORY.items() for one in shows if one.startswith('wire: ') and one not in known]
   if here:
     sys.path.insert(0, HERE)
     sys.dont_write_bytecode = True
     import wire
     failed += wire.check()
-  print('%d cases, the foot, the feed, the list, the state of the accounts%s, each with a planted fault, %d wrong' % (len(CASES), ' and the Claude Code of this machine' if here else ', no Claude Code here', len(failed)), *failed, sep='\n')
+  print('%d of %d cases and parts%s, each with its planted faults, %d wrong' % (len(only), len(names), ' and the Claude Code of this machine' if here else '', len(failed)), *failed, sep='\n')
   sys.exit(bool(failed))
 
 

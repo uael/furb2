@@ -62,17 +62,17 @@ way = [
 ]
 lines = [
   { says = "He signs in to a provider from the window, sees why it failed when it does, and has its models at once.", at = "kits/claude", run = "window:signs_in + walks:a person signs in" },
-  { says = "With no account named, the login of this machine answers, the first screen says so, and when it is full it offers how another one goes on.", at = "kits/claude", run = "claude" },
-  { says = "At a limit, also one of spending that says no time, the next account answers the same request, and no statement runs twice.", run = "claude", at = "kits/claude" },
-  { says = "A new order of the accounts moves the talk that is under way, and one command puts an account first.", at = "kits/claude", run = "claude + window:accounts + walks:an account is put first,another account while a reply waits" },
-  { says = "A limit that he lifted by hand is seen within seconds.", at = "kits/claude", run = "claude + limits" },
+  { says = "With no account named, the login of this machine answers, the first screen says so, and when it is full it offers how another one goes on.", at = "kits/claude", run = "claude:login,nobody signed in,the first screen,the first model" },
+  { says = "At a limit, also one of spending that says no time, the next account answers the same request, and no statement runs twice.", run = "claude:limit,other account,both limits,spend limit,what it passed", at = "kits/claude" },
+  { says = "A new order of the accounts moves the talk that is under way, and one command puts an account first.", at = "kits/claude", run = "claude:kept,kept by its account alone,order + window:accounts + walks:an account is put first,another account while a reply waits" },
+  { says = "A limit that he lifted by hand is seen within seconds.", at = "kits/claude", run = "claude:lifted + limits" },
   { says = "The window lists each account with a bar for each limit in the color of its own share, their order, which one serves and when each comes back.", at = "kits/claude", run = "window:accounts" },
-  { says = "When all are full he reads which one opens when, and the work goes on by itself at that moment.", at = "kits/claude", run = "claude + window:accounts + limits" },
+  { says = "When all are full he reads which one opens when, and the work goes on by itself at that moment.", at = "kits/claude", run = "claude:a limit that is over,a reset that passed,a full account that opens + window:accounts + limits" },
   { says = "Each folder can have an order of its own, and its worktrees have the same.", at = "kits/claude", run = "settings:layers" },
-  { says = "The account whose limit or free reset would end first unused is used first.", at = "kits/claude", run = "claude" },
-  { says = "He sees which account still has a free reset, and until when.", at = "kits/claude", run = "claude + codex + walks:an account is put first" },
-  { says = "A model of another maker is the last to step in, when no account of the first one is free.", at = "kits/claude", run = "claude" },
-  { says = "Nothing that furb does puts his account at risk with its provider.", at = "kits/claude", run = "claude" },
+  { says = "The account whose limit or free reset would end first unused is used first.", at = "kits/claude", run = "claude:order" },
+  { says = "He sees which account still has a free reset, and until when.", at = "kits/claude", run = "claude:accounts + codex + walks:an account is put first" },
+  { says = "A model of another maker is the last to step in, when no account of the first one is free.", at = "kits/claude", run = "claude:another model" },
+  { says = "Nothing that furb does puts his account at risk with its provider.", at = "kits/claude", run = "claude:no secret,shut,all shut" },
 ]
 
 [[story]]
@@ -518,7 +518,7 @@ lines = [
   { says = "It solves as many real tasks as Claude Code and Pi, with fewer tokens.", run = "cheaper", at = "xtask/bench" },
   { says = "With Opus, Sonnet and Astra each it solves at least as many tasks as the harness of their maker and as Pi, for less money and in no more time.", at = "xtask/bench" },
   { says = "The first page shows the newest models alone, each beside the harness of its maker, also where furb is worse.", run = "pages", at = "docs" },
-  { says = "A long reply or a long test does not make him pay for the whole past again.", run = "claude + walks:a past at rest is kept", at = "kits/claude" },
+  { says = "A long reply or a long test does not make him pay for the whole past again.", run = "claude:a long reply,a long reply that keeps nothing,same bytes + walks:a past at rest is kept", at = "kits/claude" },
 ]
 
 [[story]]
@@ -861,12 +861,12 @@ lines = [
   { says = "A model on his own machine works beside the others, and is found by itself.", run = "openai + window:own_model", at = "kits/openai" },
   { says = "The provider of a stranger works as those that come with furb.", run = "no-privilege", at = "kits" },
   { says = "A reply that the network cuts in the middle is asked again by itself, and nothing of it runs twice.", run = "breaks:asked_again", at = "kits/claude" },
-  { says = "When the safety check of a provider refuses the same words again, he is told so once, with a way on, such as another model or a step back.", at = "kits/claude", run = "claude" },
+  { says = "When the safety check of a provider refuses the same words again, he is told so once, with a way on, such as another model or a step back.", at = "kits/claude", run = "claude:refusal" },
   { says = "A provider that he turns off writes nothing more from that moment.", run = "review:off", at = "crates/furb-session" },
   { says = "Once he has signed in to OpenRouter from the window, the next hold of the key dictates, with nothing to set and no restart.", run = "dictation:signs", at = "kits/openai" },
   { says = "A reply that writes the same statement again and again is cut after a few of them, so a model that is caught in a loop costs cents and never dollars.", run = "walks:a reply that finds no end", at = "crates/furb-agent/text" },
   { says = "When two providers have the same model and he turns one off, that one writes nothing more either.", run = "breaks:offtwin", at = "crates/furb-session" },
-  { says = "With only an Anthropic API key in the environment he uses Claude at once, and beside a subscription that key costs nothing until he says so.", run = "claude", at = "kits/claude" },
+  { says = "With only an Anthropic API key in the environment he uses Claude at once, and beside a subscription that key costs nothing until he says so.", run = "claude:a key,a key is paid,a key after the rest,a key that nobody named", at = "kits/claude" },
 ]
 
 [[story]]
@@ -882,7 +882,7 @@ lines = [
   { says = "A table sets it beside the first furb, Claude Code, Pi, opencode 2, goose, oppi, fx, Hermes and Bionic on the same real tasks, and says where it loses.", at = "xtask/bench" },
   { says = "What was read is not paid again.", run = "cached", at = "kits/claude" },
   { says = "What stands before the first word is small, and no useful power is cut for that.", run = "small-text", at = "crates/furb-agent/text" },
-  { says = "No reply is paid that does nothing, and one that makes up a result is cut at once.", run = "breaks:paid,cut,recalled + claude + openai + codex", at = "crates/furb-agent/text" },
+  { says = "No reply is paid that does nothing, and one that makes up a result is cut at once.", run = "breaks:paid,cut,recalled + claude:a result,a result in a fence,a result alone + openai + codex", at = "crates/furb-agent/text" },
   { says = "One or two agents at work all day stay well inside a subscription.", run = "covers", at = "kits/claude" },
 
   { says = "The context has a second view, which shows how much of the last answer came from the cache.", run = "flows:cache-view", at = "crates/furb-window/widgets" },
@@ -999,7 +999,7 @@ lines = [
   { says = "He says which models are cheap and which are for hard work, and how much one may think, and furb chooses by that.", run = "breaks:lists", at = "crates/furb-config" },
   { says = "After another model is taken the next compaction goes by what that one can read.", run = "walks:another model is taken", at = "kits/compact" },
   { says = "The context shows the share of the new model as soon as it is taken.", run = "flows:share-at-once + flows:share-after", at = "crates/furb-window/widgets" },
-  { says = "He names what goes on while a model is at its limit, also of another provider and several in a row, and the first that is open again comes back by itself.", run = "kit:patience + openai + codex + claude", at = "kits/patience" },
+  { says = "He names what goes on while a model is at its limit, also of another provider and several in a row, and the first that is open again comes back by itself.", run = "kit:patience + openai + codex + claude:limit,a full account is tried each minute", at = "kits/patience" },
   { says = "He adds a provider by its name alone, and its address, its prices and what its models read are there.", run = "kit:openai + openai", at = "kits/openai" },
 ]
 
