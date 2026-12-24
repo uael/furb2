@@ -310,7 +310,7 @@ def picks(w):
   w.until("Which store"); w.until("a draft"); w.until("my own wo")
   bob = w.guest("bob")
   try:
-    bob.until("Which store"); bob.type("\t"); bob.until("enter answer"); bob.type("2\r"); bob.until("answered main: Postgres")
+    bob.until("Which store"); bob.until("enter answer"); bob.type("2\r"); bob.until("answered main: Postgres")
     w.until("bob answered first: Postgres"); w.type("rds"); w.rest(0.3)
     assert "rds" not in w.text(), w.text()
     w.type("\r"); w.until("Which parts"); w.until(r"\[✓\] log")
@@ -467,7 +467,38 @@ def overtaken(w):
     assert w.said() == ["go"], w.said()
   finally: two.kill()
 
+def card_edits(w):
+  """While a question has the keys, no key that edits reaches the message that he has begun, on an answer that is offered and on his own."""
+  quiet(w)
+  w.type("\t"); w.until("your draft: a draft"); w.until("› 1  SQLite")
+  keys = "\x7f", "\x17", "\x1b\x7f", "\x0b", "\x15", "\x1b[3~", "\x01", "\x1bd"
+  for key in keys: w.type(key); w.rest(0.1)
+  w.type("\x1b[B\x1b[B"); w.until("› 3 "); w.rest(0.1)
+  for key in keys: w.type(key); w.rest(0.1)
+  w.type("one two three"); w.until("one two three"); w.type("\x17"); w.until(r"› 3 +one two\b(?! three)"); w.type("\x1b[H\x7f\x0b"); w.rest(0.3)
+  assert "one two" not in w.text(), "ctrl+k leaves his own answer as it was:\n" + w.text()
+  for key in keys: w.type(key); w.rest(0.1)
+  w.type("\x1b"); w.until("enter send"); w.type("!"); w.until("a draft!")
+
+def kept_words(w):
+  """Another window answers first. What he had typed for that question becomes his message, or waits behind ctrl+s when he has one, and the next question takes the keys, never the one that closed."""
+  two = type(w)(w.base)
+  try:
+    two.until("to main +script"); w.until("to main +script"); w.type("go\r"); w.until("enter answer"); two.until("enter answer")
+    w.type("my red"); w.until("› my red"); w.type("\x1b"); w.until("/ commands"); two.type("blue\r"); two.until("answered main: blue")
+    w.until("answered first: blue"); w.rest(0.5); w.type("!"); w.until("my red!")
+    w.type("\t"); w.until("your draft: my red!"); w.until("Which size"); w.type("very large"); w.until("› very large"); w.type("\x1b"); w.until("enter send"); two.until("Which size"); two.type("small\r"); two.until("answered main: small")
+    w.until("ctrl.s brings them back"); w.type("\x15"); w.rest(0.2); w.type("\x13"); w.until("very large"); w.type("\x15")
+    w.type("a draft\t"); w.until("your draft: a draft"); w.until("Which wood"); w.type("of oak"); w.until("› of oak"); two.until("Which wood"); two.type("pine\r"); two.until("answered main: pine")
+    w.until("answered first: pine"); w.type("\t"); w.until("ctrl.s brings them back"); w.until("Which name"); w.type("Ann"); w.until("› Ann"); w.type("\r")
+    w.until(r"got \['blue', 'small', 'pine', 'Ann'\]"); w.until("a draft"); w.type("\x15"); w.rest(0.2); w.type("\x13"); w.until("of oak")
+  finally: two.kill()
+
 WINDOWS = {
+  "card_edits": (TWO, card_edits),
+  "kept_words": ("""if "those" not in globals():
+  those = [ask(str, f"Which {one}?", to="@people") for one in ("color", "size", "wood", "name")]
+  say(f"got {await asyncio.gather(*those)}")""", kept_words),
   "overtaken": ("""say("got " + await ask(str, "Which color?", to="@people"))
 ---
 say("an order came")""", overtaken),
@@ -514,6 +545,7 @@ except NameError:  # the news that nobody answered asks for one more reply, whic
   say(f"got {won}")""", runs_out),
 }
 WINDOW_PLANTS = {
+  "card_edits": ("case _ if got := edited(key, s.text, s.caret):", "case _ if 0 and (got := edited(key, s.text, s.caret)):"), "kept_words": ("and k[7:] == which.at)]: saves(k); ", "and k[7:] == which.at)]: del kept[k]; "),
   "overtaken": ('return leave(a) if key in ("enter",', 'return (leave(a), press(key))[1] if key in ("enter",'),
   "led": (' if how.get("led") else f"nobody', ' if 0 else f"nobody'),
   "plain": ("SORTS.get(f.answer_type) or ", ""),

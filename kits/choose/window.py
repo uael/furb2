@@ -74,10 +74,17 @@ def turn(step, wrap=True):
   takes.on = bool(those) and (wrap or 0 <= at < len(those))
   which.at, which.lent = name(those[at % len(those)]) if those else "", False
 
+def saves(key):
+  """What he typed for a question that closed becomes his message, or is put by when he has begun another one."""
+  words, (agent, id) = (kept.pop(key, None) or {}).get("text"), key[7:].split(" ")
+  if which.at == key[7:]: which.at = ""
+  if not words: return
+  emit("refused", {"text": "", "line": {"to": agent, "answer": id, "value": words}}, "")  # as an answer that came too late
+  if state("draft").text != words: notice(f"the question closed, and your words for it are kept: {'ctrl+s' if state('put by').text == words else '↑ in an empty input'} brings them back", "warn", 20)
+
 def leave(a):
-  """Go on from a question that somebody else answered. His own words become his message, when he has none."""
-  words, draft = (kept.pop(f"choice {name(a)}", None) or {}).get("text"), state("draft")
-  if words and not draft.text: draft.text, draft.caret = words, len(words)
+  """Go on from a question that somebody else answered."""
+  saves(f"choice {name(a)}")
   which.at = ""
   turn(1, wrap=False)
 
@@ -111,6 +118,7 @@ def answer(a, f, s):
     if f.step + 1 < len(f.parts): return goes(a, s, f.step + 1)
     value = s.given
   send(answer=a.name, to=a.agent, value=value)
+  kept.pop(f"choice {name(a)}", None)
   back = words and words == (value[-1] if f.many else value) and re.search(r"[?？]\W*$", words)
   notice(f"asked {a.agent} back, and the question returns with the reply: {told(words)}" if back else f"answered {a.agent}: {told(value)}", "", 8 if back else 4)
   onward(a)
@@ -169,6 +177,17 @@ def pick(a, f, s, i):
   s.at = i
   if f.many and i < len(f.names): s.marks = sorted({*s.marks} ^ {i})
 
+BACK = "backspace shift+backspace left home ctrl+a super+left alt+left ctrl+left alt+b alt+backspace ctrl+w ctrl+backspace ctrl+u super+backspace".split()
+FORTH = "delete right end ctrl+e super+right alt+right ctrl+right alt+f alt+delete alt+d ctrl+k".split()
+def edited(key, words, at):
+  """These words and the caret after a key that edits, by the keys of the input itself, with his message laid aside. None for any other key."""
+  if key not in BACK + FORTH: return None
+  if at == (len(words) if key in FORTH else 0): return words, at  # at the end of a message such a key means something else, as the rest of an older one
+  draft = state("draft"); was = dict(draft)
+  draft.text, draft.caret = words, at
+  try: below(key); return draft.text, draft.caret
+  finally: draft.update(was)
+
 def takes(key, *x):
   """The keys while this person answers."""
   a = current(waiting())
@@ -176,7 +195,7 @@ def takes(key, *x):
   if which.lent and key in ("type", "paste"):  # what no choice takes begins a message, unless he stands on his own answer
     f = form(a)
     if not (f.own and held(a, f).at == len(f.names)) and not (key == "type" and (x[0].isdecimal() and 0 < int(x[0]) <= len(f.names) + f.own or f.many and x[0] == " ")): takes.on = which.lent = False; return press(key, *x)
-  if a.end is not None: return leave(a) if key in ("enter", "esc", "tab", "ctrl+c") else below(key, *x) if key != "type" else None
+  if a.end is not None: return leave(a) if key in ("enter", "esc", "tab", "ctrl+c") else below(key, *x) if key != "type" and not edited(key, "", 0) else None
   f = form(a); s = held(a, f); n = len(f.names)
   own, lo, hi = f.own and s.at == n, s.text[:s.caret], s.text[s.caret:]
   if key == "type" and not own and len(x[0]) > 1:  # fast keys come as one text, and each has its own meaning
@@ -203,14 +222,10 @@ def takes(key, *x):
     case "type" if not own and x[0].isdecimal() and 0 < int(x[0]) <= n + f.own: pick(a, f, s, int(x[0]) - 1)
     case "type" | "paste" if not f.own: s.at = next((i for i, one in enumerate(f.names) if one.lower().startswith(x[0].lower())), s.at)
     case "type" | "paste": s.text, s.caret, s.at = lo + x[0] + hi, s.caret + len(x[0]), n
-    case "backspace" if own and lo: s.text, s.caret = lo[:-1] + hi, s.caret - 1
-    case "backspace" if f.step and not (own and hi): goes(a, s, f.step - 1)
-    case "delete" if own: s.text = lo + hi[1:]
-    case "left" | "right": s.caret = min(max(s.caret + (1 if key == "right" else -1), 0), len(s.text))
-    case "home" | "ctrl+a": s.caret = 0
-    case "end" | "ctrl+e": s.caret = len(s.text)
-    case "ctrl+u": s.text, s.caret = hi, 0
+    case "backspace" if f.step and not (own and s.text): goes(a, s, f.step - 1)
     case "shift+enter" | "alt+enter" | "ctrl+j" if f.own: s.text, s.caret, s.at = lo + "\n" + hi, s.caret + 1, n
+    case _ if got := edited(key, s.text, s.caret):  # his message below never changes under the keys of the card
+      if own: s.text, s.caret = got
     case _: below(key, *x)
 takes.on, takes.aside = False, set()
 
@@ -361,7 +376,7 @@ def title(a, wide): return short(re.sub(r"[*`#]", "", str(a.words[2])).strip().s
 @widget("questions")
 def cards():
   """The open questions as one card, with a tab for each when there are several."""
-  for k in [k for k in kept if k.startswith("choice ") and (a := calls.get(tuple(k.split(" ")[1:]))) and a.end is not None and not (takes.on and k[7:] == which.at)]: del kept[k]; me.dirty = True
+  for k in [k for k in kept if k.startswith("choice ") and (a := calls.get(tuple(k.split(" ")[1:]))) and a.end is not None and not (takes.on and k[7:] == which.at)]: saves(k); me.dirty = True; again(0)
   those = waiting()
   shows(those)
   a = current(those)
