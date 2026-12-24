@@ -63,9 +63,10 @@ def current(those):
   return next((a for a in those if name(a) == which.at), those[0] if those else None)
 
 def turn(step, wrap=True):
-  """Go to another open question. Past the last one the keys go back to the message."""
+  """Go to another open question, or first back to the one in the card while the message has the keys. Past the last one the keys go back to the message."""
   those = waiting()
-  at = next((i for i, a in enumerate(those) if name(a) == which.at), -1) + step
+  here = next((i for i, a in enumerate(those) if name(a) == which.at), None)
+  at = -1 + step if here is None else here + step * bool(takes.on)
   takes.on = bool(those) and (wrap or 0 <= at < len(those))
   which.at, takes.lent = name(those[at % len(those)]) if those else "", False
 
