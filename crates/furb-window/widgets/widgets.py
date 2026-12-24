@@ -1853,9 +1853,9 @@ def when(at): return time.strftime("%H:%M:%S", time.localtime(at + me.offset))
 def _(which):
   those = calls_at(which)
   one = those[0]
-  code = [f"exit {a.value[0]}" for a in those if a.kind == "bash" and a.value and a.value[0]]
+  came = plain(str(one.error)) if one.error else "" if one.end is None else f"exit {one.value[0]}  {wrote(one)[1]}".removeprefix("exit 0  ") if one.kind == "bash" and one.value else told_value(one.value, 160) if one.value is not None and one.kind not in ("read", "write", "files") else ""
   first = str(calls[one.agent, which.split(" ")[1]].value[0]).split("\n")[one.line - 1].strip() if which.count(" ") == 2 else str(one.words[0])
-  return [(f"{when(one.at)}  ", "dim"), (seconds(max(a.lasted for a in those)), "dim"), ("  " + ", ".join(dict.fromkeys(code)) if code else "", "warn"), (f"  {short(first, 400)}", "")]
+  return [(f"{when(one.at)}  ", "dim"), (seconds(max(a.lasted for a in those)), "dim"), (f"  {short(' '.join(came.split()), 200)}" if came else "", "bad" if one.error else ""), (f"  {short(first, 400)}", "dim" if came else "")]
 @tip("fold")
 def _(which):
   a = shown_as(which)[0].call

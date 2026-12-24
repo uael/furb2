@@ -35,9 +35,30 @@ def _(below):
 @command
 def sessions():
   """Go on in another session of this machine, in this window"""
+  find_session()
+
+def find_session():
   one = Palette("", [], hint="Search sessions")
   one.only = "Sessions"
   one.on = True
+
+def session_row(one):
+  """A session as a row of the side: its name, and that it asks, works or stands, or how long it has been quiet."""
+  state_, (word, _) = one.get("state"), how(one)
+  says = (word, "dim" if state_ == "works" else "warn") if state_ in ("asks", "works", "silent", "halted", "paused") else (since(max(0, me.now - one["at"])) if one.get("at") else "", "faint")
+  return box(text((headed(one), "" if state_ in ("asks", "works") else "dim"), right=("  " + says[0], says[1]), cut=True), edge="none", pad=2, on=f"switch {one['id']}")
+
+@widget("near")
+def near():
+  """The name of this session and a row for each other one of the machine, or None where there is no other."""
+  those = nearby(10)
+  if not those: return None
+  return next((headed(one) for one in siblings.rows if one["id"] == me.session and one["name"]), "This session"), [session_row(one) for one in those]
+
+@click("siblings")
+def _(_): find_session()
+@tip("siblings")
+def _(_): return [("click to find one of them", "faint")]
 
 @click("switch")
 def _(id): do("session", id)

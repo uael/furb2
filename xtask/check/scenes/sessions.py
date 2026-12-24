@@ -12,4 +12,5 @@ def sessions(w):
   w.until("┃ Paint the door"); w.until("to main +script"); assert "a draft" not in w.text() and "Wash the car" not in w.text(), w.text()
   w.type("/sessions\r"); w.until("Search sessions"); w.until("Wash the car"); w.shown("sessions"); assert w.text().count("Paint the door") == 1, w.text()
   w.type("\r"); w.until("┃ Wash the car"); w.until("┃ a draft")
+  w.resize(150, 50); w.until("Sessions +⌃B"); w.press(*w.find("Paint the door +\\S")); w.until("┃ Paint the door"); w.until("(?s)Sessions +⌃B.*Paint the door.*Wash the car"); w.shown("sessions_side"); w.press(*w.find("Wash the car +\\S")); w.until("┃ a draft")
   new = type(w)(w.base, 66, 45, words=("--in", empty)); new.until("(?s)Or go on with.*Wash the car"); new.shown("sessions_first"); new.press(*new.find("Paint the door")); new.until("┃ Paint the door")

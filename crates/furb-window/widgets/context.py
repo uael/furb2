@@ -1,6 +1,6 @@
 """context: how full the window of the model of an agent is, as a bar with a color for each kind of what it reads, beside the input."""
 
-fills = state("context", open=False, by="Kind", past=False)
+fills = state("context", open=False, by="Kind", past=False, turns=True)
 rates = {}  # how many bytes of an agent made one token of its last answer
 
 KINDS = {  # each kind of what an agent reads, with its color and what it is
@@ -51,6 +51,11 @@ def kind_of(name):
   if own[:1] == "@" or own.split(" ")[0] in ("turn", "told", "created", "back", "idle", "ask", "room", "setup", "message", "command", *agents): return "Said"
   return "Results"
 
+TURNS = ("Said", "Programs", "Results", "Files")  # what its turns are made of, which it reads after all else
+def as_read(holds):
+  """The kinds in the order in which the agent reads them, the parts of its turns last."""
+  return sorted(holds.items(), key=lambda k: TURNS.index(k[0]) if k[0] in TURNS else -1)
+
 def filled(agent):
   """What an agent reads as (tokens, whether they are an estimate, how many its model can read, {kind: {name: tokens}}). A past that was cut and one that no model read yet are estimates."""
   one, got, holds = agents.get(agent, {}), look(context=True, to=agent) if agent in living() else {}, {}
@@ -66,7 +71,7 @@ def filled(agent):
   model, has = one.get("model") or "", ready(one.get("model") or "").get("has") or {}
   whole_name = max((n for n in has if model == n or model.startswith(n + "/")), key=len, default="")  # an effort can stand behind it
   limit = has.get(whole_name) or next(reversed(has.values()), None)  # a short name has its versions there and not itself: the newest answers, and it stands last
-  return used, about, limit or one.get("window"), {k: {name: used * size / whole for name, size in names.items()} for k, names in sorted(holds.items(), key=lambda k: -sum(k[1].values()))}
+  return used, about, limit or one.get("window"), {k: {name: used * size / whole for name, size in names.items()} for k, names in as_read(holds)}
 
 @on("line")
 def _(said):
@@ -82,8 +87,8 @@ def filled_then(upto):
     here = holds.setdefault(p.kind, {})
     here[p.name] = here.get(p.name, 0) + p.tokens
   known = sum(sum(names.values()) for names in holds.values())
-  if known and used > known: holds["Instructions"] = {"instructions": used - known}
-  return used or known, not used, agents.get(view.agent, {}).get("window"), dict(sorted(holds.items(), key=lambda k: -sum(k[1].values())))
+  if known and used > known: holds = {"Instructions": {"instructions": used - known}, **holds}
+  return used or known, not used, agents.get(view.agent, {}).get("window"), dict(as_read(holds))
 
 def answered(agent):
   """The last answer of an agent whose provider said what came from its cache, or none."""
@@ -102,8 +107,9 @@ def earlier(wide, window):
   those, upto = pasts(), (view.read or {}).get("upto", 0)
   if not those: return []
   most, rows = max(1, *(n for *_, n in those)), []  # they are compared with each other
-  for row, at, n in those[-EARLIER:]:
+  for n_, (row, at, n) in [*enumerate(those)][-EARLIER:]:
     on_, long = row - 1 == upto, max(wide - 24, 6)
+    if me.beside: rows.append(text((f"{clock(those[n_ - 1][1])} to {clock(at)}" if n_ else f"until {clock(at)}", "bold" if on_ else "dim"), lead="  ", right=(thousands(n) if n else "", "" if on_ else "faint"), cut=True, fill="mark" if on_ else "", on=f"past {row - 1}")); continue
     rows.append(text((clock(at), "bold" if on_ else "dim"), ("  " + "━" * max(1, round(long * n / most)), "accent" if on_ else "faint"), lead="  ", right=(f"  {thousands(n)}" if n else "", "" if on_ else "dim"), cut=True, fill="mark" if on_ else "", on=f"past {row - 1}"))
   more = len(those) - EARLIER
   if me.beside:
@@ -115,7 +121,7 @@ def thousands(n): return f"{n:.0f}" if n < 1000 else f"{n / 1000:.1f}k" if n < 1
 def full(share): return "bad" if share >= 0.85 else "warn" if share >= 0.6 else ""
 
 def bar(wide, used, window, holds):
-  """A bar with a segment for each kind, the largest first. What is there takes one column at least, and the rest is free."""
+  """A bar with a segment for each kind, in the order in which they are read. What is there takes one column at least, and the rest is free."""
   of, made, at, sum_ = window or used or 1, [], 0, 0
   for kind, n in [(k, sum(names.values())) for k, names in holds.items()] or [("", used)] * bool(used):
     sum_ += n
@@ -131,11 +137,15 @@ def context(wide):
   used, about, window, holds = filled_then(of["upto"]) if of.get("upto") else filled(view.agent)
   way = "Kind" if of.get("upto") else fills.by
   mark, share, rows = "≈ " * about, used / (window or 1), []
-  one = lambda name, n, color, on_=False, **o: text((name, "bold" if on_ else ""), lead=("■ ", color), right=[(thousands(n), "" if on_ else "dim"), ((f"{n / window:>7.1%}" if name != "Everything" or not me.beside else f" of {thousands(window)}".rjust(7)) if window else "", "faint")], cut=True, fill="mark" if on_ else "", **o)
+  one = lambda name, n, color, on_=False, part="", **o: text((name, "bold" if on_ else ""), lead=(part + "■ ", color), right=[(thousands(n), "" if on_ else "dim"), ((f"{n / window:>7.1%}" if name != "Everything" or not me.beside else f" of {thousands(window)}".rjust(7)) if window else "", "faint")], cut=True, fill="mark" if on_ else "", **o)
   if fills.open:  # it stands on the row of the input and grows upward, so what comes and goes with a press is at its top, and no row moves under the pointer
-    rows = [text(""), *(largest(wide) if me.beside else []), *earlier(wide, window), *[text(*[(f"  {by}  ", "bold mark" if by == way else "dim", f"by {by}") for by in ("Kind", "Cache")], cut=True), text("")] * (not of.get("upto"))]
+    rows = [*[text("")] * (not me.beside), *(largest(wide) if me.beside else []), *earlier(wide, window), *[text(*[(f"  {by}  ", "bold mark" if by == way else "dim", f"by {by}") for by in ("Kind", "Cache")], cut=True), text("")] * (not of.get("upto"))]
     those = [one("Everything", used, "dim", bool(view.read) and not of.get("kind"), on="kind ")]
-    those += [one(kind, sum(names.values()), ink(kind), of.get("kind") == kind, on=f"kind {kind}") for kind, names in holds.items()]
+    each = [(kind, sum(names.values())) for kind, names in holds.items()]
+    turned = sum(n for kind, n in each if kind in TURNS) if me.beside else 0
+    row_ = lambda kind, n, part="": one(kind, n, ink(kind), of.get("kind") == kind, part, on=f"kind {kind}")
+    those += [row_(kind, n) for kind, n in each if not turned or kind not in TURNS]
+    if turned: those += [text(("Turns", ""), lead=("▾ " if fills.turns else "▸ ", "faint"), right=[(thousands(turned), "dim"), (f"{turned / window:>7.1%}" if window else "", "faint")], cut=True, on="turns"), *[row_(kind, n, "  ") for kind, n in each if kind in TURNS and fills.turns]]
     those += [one("Free", max((window or 0) - used, 0), "line")] * bool(window)
     if way == "Cache":
       paid, until = by_cache(view.agent)
@@ -149,7 +159,7 @@ def context(wide):
   says = ("empty" * bool(me.known), "dim") if not used else (f"{mark}{share:.0%}", full(share)) if window else (f"{mark}{thousands(used)}", "")
   counts = f"{thousands(used)} of {thousands(window)}" if window and used else "limit unknown" * bool(used)
   sums = [text(("Context", "dim"), (" ▾" if fills.open else " ▸", "faint"), right=says, cut=True, on="context"), text(*(bar(wide, used, window, holds) if window or not used else [("━" * wide, "line")]), cut=True, on="context"),
-    text((f"{spent(view.agent)} by {view.agent}" if me.beside and spent() != spent(view.agent) else spent(view.agent), "dim"), (f"   {'all' if me.beside else 'all agents'} {spent()}" if spent() != spent(view.agent) and (me.beside or not fills.open) else "", "faint"), right=("  " + counts if (fills.open and not me.beside) or not spent() else "", "faint"), cut=True, on="context")]
+    text((f"{spent(view.agent)} by {view.agent}" if me.beside and spent(view.agent) and spent() != spent(view.agent) else spent(view.agent), "dim"), (f"   {'all' if me.beside else 'all agents'} {spent()}" if spent() != spent(view.agent) and (me.beside or not fills.open) else "", "faint"), right=("  " + counts if (fills.open and not me.beside) or not spent() else "", "faint"), cut=True, on="context")]
   if rows and not me.beside: return box(column(*sums, *rows[:-1]), edge="none")  # it hangs from the top row, so the sum stands where the hand is
   return box(column(*rows, *sums), edge="none")  # its rows are counted by tall()
 
@@ -173,6 +183,10 @@ def context_beside(below):
 
 @click("context")
 def _(_): fills.open = not fills.open
+@click("turns")
+def _(_): fills.turns = not fills.turns
+@tip("turns")
+def _(_): return [("what was said, run and read, one turn after the other", "dim"), ("   press " + ("folds its parts" if fills.turns else "shows its parts"), "faint")]
 @click("pasts")
 def _(_): fills.past = not fills.past
 @tip("pasts")
