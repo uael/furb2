@@ -800,7 +800,7 @@ def loosened(texts, Walk):
 
 @own("a text that stays")
 def stays(texts, Walk):
-  """A text that stays is read whole once and then by its changes. After a compaction it stands where it stood, so it is not paid again, with one text of what changed since. A copy that never read a change reads it."""
+  """A text that stays is read whole once and then by its changes. After a compaction one that did not change stands where it stood, so it is not paid again, and one that changed stands there once, as it is. A copy that never read a change reads it."""
   w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
   give = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
   told = lambda name="rules": [(n, t) for n, t in w.furb.history + w.furb.inbox if n.removeprefix("from ") == name]
@@ -812,12 +812,12 @@ def stays(texts, Walk):
   give("stand('rules', long + '\\nand one more')")
   if len(told()) != 2 or "+and one more" not in told()[1][1] or len(told()[1][1]) > 100: return f"its change is told as {told()[1:]}"
   give("stand('rules', long + '\\nand one more\\nand two'); forget([], 'in short')")  # a change that nobody read rests on one that the compaction takes
-  if len(told()) != 2 or told()[0] != ("rules", long) or "+and one more\n+and two" not in told()[1][1] or len(told()[1][1]) > 100: return f"after a compaction it stands as {[(n, len(t), t[-20:]) for n, t in told()]}"
+  if told() != [("rules", long + "\nand one more\nand two")]: return f"after a compaction it stands as {[(n, len(t), t[-20:]) for n, t in told()]}"
   if not any(t is part for t in w.furb.history): return "a text that did not change is paid again after a compaction"
   give("stand('rules', long.replace('rule', 'word'))")
   if told()[-1][1][:6] != "word 0": return f"all of it is new, and it is told as {told()[-1][1][:80]!r}"
   give("stand('other', 'as it was, ' + 'and new ' * 99); forget([], 'again')")
-  if len(told("other")) != 2 or "as it was, " + "and new " * 99 not in told("other")[1][1]: return f"it changed and nobody had read so, and after a compaction it stands as {told('other')}"
+  if told("other") != [("other", "as it was, " + "and new " * 99)]: return f"it changed and nobody had read so, and after a compaction it stands as {told('other')}"
   w.furb.stand("other", "one that nobody read"); w.copy(); w.furb.stand("other", "one that nobody read")
   if "one that nobody read" not in told("other")[-1][1]: return f"the change was read by nobody, and a copy reads {told('other')}"
   w.step("kit", "extra", EXTRA, {}); w.step("kit", "extra", EXTRA.replace("n=1", "n=1, m=2"), {})
@@ -953,6 +953,20 @@ def moment(texts, Walk):
   if not any(a[0] == "reply" for a in w.open.values()) or w.now > began + 1.5: return f"after {w.now - began} s there run {[*w.open]}"
 
 PLANTS += [("an agent that begins waits for each look to its end", "asyncio.wait(looks, timeout=1)", "asyncio.wait(looks)")]
+
+@own("a text that changed, after a compaction")
+def renewed(texts, Walk):
+  """A text that stays changed twice, and what stood before it goes. It stood there whole as it was, with 33,000 letters of changes behind it, for good. Now it stands there once, as it is. One that did not change keeps its place."""
+  w = Walk(texts, []); w.say(""); give = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
+  give("rule = 'a rule\\n' * 300; stand('same', 'the same'); stand('long', rule); print('seen')")
+  for word in "one", "two": give(f"rule += 'and {word}\\n'; stand('long', rule); print('{word}')")
+  there = lambda name: [t[1] for t in w.furb.history + w.furb.inbox if t[0].endswith(name)]
+  if len(there("long")) != 3: return f"it stands there in {len(there('long'))} parts, so this proves nothing"
+  for words in "forget([], 'cut'); print('end')", "forget([], 'again'); print('over')":
+    give(words)
+    if there("long") != ["a rule\n" * 300 + "and one\nand two\n"] or there("same") != ["the same"]: return f"after {words} there stand {[text[-60:] for text in there('long') + there('same')]}"
+
+PLANTS += [("a text that changed stands twice after each compaction", "  own -= {id(_stood[name][0][0]) for name in texts if _stood[name][1:]}", "  own -= set()")]
 
 PLANTS += [("a compaction cuts what each agent begins with", " or t[0] not in _stood and any(t is one for one in _beginning())", "")]
 

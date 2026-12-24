@@ -425,7 +425,7 @@ def echo(texts, Walk):
   if len(told) != 2 or "+of another" not in told[1] or "+of mine" in told[1]: return f"another one changed it too, and the model reads {told}"
   w.do("forget([], 'in short')")
   told = said(w, "lone/AGENTS.local.md")
-  if told[0] != HOMES["lone/AGENTS.local.md"] or len(told) != 2 or "of mine" not in told[1] or "+of another" not in told[1]: return f"after a compaction it reads {told}"
+  if told != [w.disk["lone/AGENTS.local.md"]]: return f"after a compaction it reads {told}"
   w.do("await write('crates/furb-x/a', 'x')")
   w.do("t = await read('crates/furb-x/AGENTS.md')\nawait write(t + chr(10) + 'of mine')"); w.disk["crates/furb-x/AGENTS.md"] += "\nof mine"
   w.now += 61; w.do("await bash('x')"); w.do("await bash('y')")

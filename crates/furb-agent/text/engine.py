@@ -972,6 +972,7 @@ def _leave(stay, text):
   texts = {name: _stood[name][-1][1] for name in stays if _stood.get(name)}
   own = {id(t) for t in stay}
   at = next((n for n, t in enumerate(history) if id(t) not in own), len(history))
+  own -= {id(_stood[name][0][0]) for name in texts if _stood[name][1:]}  # no cache holds what stands behind the cut: a text that changed comes there once, as it is now
   history[at:] = [["past", text]] + [t for t in history[at:] if id(t) in own]
   me.used = 0
   for k, a in [*names.items()]:
