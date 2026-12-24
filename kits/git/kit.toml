@@ -1,3 +1,9 @@
 title = "Git"
 about = "The changes of the work as a diff that you read and comment on in the window, a commit and a pull request."
 default = true  # whether each agent runs it from its start
+
+[settings.issues]
+type = "number"
+default = 3
+title = "Issues at once"
+about = "How many issues of a repository have an agent at once, after /issues yes"

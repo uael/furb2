@@ -650,7 +650,7 @@ lines = [
   { says = "He begins anew in the same agent with one command, and what was before can come back.", at = "crates/furb-session", run = "breaks:anew + flows:clears" },
   { says = "The talk shows as a tree with each way that he left by going back, his messages as its nodes, and a press on one goes there.", run = "flows:ways-all", at = "kits/rewind" },
   { says = "In the changes he opens a talk at a line, several lines, a file, a folder or an image, the agent answers right there, he closes it when it is settled, and the page shows it as one row that leads there.", at = "kits/git", run = "window:talks_at_lines + window:discussions_row" },
-  { says = "Beside the branch the pull request says by a sign and a color whether its checks run, passed or failed, and a press leads to the one that failed.", at = "kits/git" },
+  { says = "Beside the branch the pull request says by a sign and a color whether its checks run, passed or failed, and a press leads to the one that failed.", at = "kits/git", run = "window:shows_checks" },
   { says = "When he goes back and keeps the files, the agent reads which of them changed since that moment and that this work is done, so it begins nothing again.", at = "kits/rewind", run = "breaks:back + walks:the talk goes back and the files stay" },
   { says = "He moves from one way that a talk took to another by a press.", run = "flows:ways", at = "kits/rewind" },
   { says = "He takes back one change of one file by a press under it, the talk stays, and a second press brings it again.", run = "window:reverts + walks:one change of a file is taken back", at = "kits/rewind" },
@@ -932,8 +932,8 @@ lines = [
   { says = "Eight hours go by with nobody there, and each item ends or names who must act.", run = "runs-alone", at = "xtask/check" },
   { says = "He names a goal and the command that shows it, and the work goes on by itself until that command ends well, or says why it cannot.", run = "flows:goal + breaks:goals", at = "kits/wishes" },
 
-  { says = "furb takes work from the issues of a repository: those that he wrote, assigned to himself or approved come onto the list of what is wanted by themselves, an agent takes each, and its answer stands under the issue.", at = "kits/git" },
-  { says = "An issue that furb took bears a mark and one short message that say so. When he takes the mark off it waits to be taken again, and when furb can no longer read or mark issues he is told at once.", at = "kits/git" },
+  { says = "furb takes work from the issues of a repository: those that he wrote, assigned to himself or approved come onto the list of what is wanted by themselves, an agent takes each, and its answer stands under the issue.", run = "window:takes_issues", at = "kits/git" },
+  { says = "An issue that furb took bears a mark and one short message that say so. When he takes the mark off it waits to be taken again, and when furb can no longer read or mark issues he is told at once.", run = "kit:git", at = "kits/git" },
   { says = "A goal stands in sight with what it checks, how many rounds it made and when the last one was.", run = "flows:goal-seen", at = "kits/wishes" },
   { says = "He can begin a task that asks nobody: each choice takes what is recommended, and at the end he reads which ones.", run = "walks:a task that asks nobody + window:decided", at = "kits/choose" },
   { says = "One command shows what furb begins by itself and when it comes next, and one word ends it.", run = "flows:daily", at = "kits/schedule" },
@@ -1117,6 +1117,6 @@ lines = [
   { says = "He starts from the window the loop in which furb repairs itself, and sees which fault it works on, each try and what the judge says.", at = "kits/improve" },
   { says = "When something new makes all work slower, he reads once what it is and what is done about it.", run = "walks:who is who + team:slows", at = "kits/team" },
   { says = "When the small benchmark fails a task that an earlier furb solved, it plays the builds since the last good one, and names the task, that furb and the change that did it.", at = "xtask/bench" },
-  { says = "An issue that furb works on shows its state there within a minute of each change, and what is left.", at = "kits/git" },
+  { says = "An issue that furb works on shows its state there within a minute of each change, and what is left.", run = "kit:git", at = "kits/git" },
   { says = "A walk through each sign, command, key and view of a session that is open finds what a person would trip over, before he does, and acts on nothing there.", run = "tour", at = "docs" },
 ]

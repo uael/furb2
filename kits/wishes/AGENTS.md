@@ -13,8 +13,8 @@ Nobody should have to ask twice. The kit keeps each thing that a person asked fo
 | `goal(command)` | An open wish with `until`: it runs after each turn that ends in rest and wakes the agent until exit 0, over a restart too. One that holds already or cannot run is refused. A stop lets it rest until somebody speaks | 90. A small model that judges the talk (45): it believes who says that it is met |
 | A goal that does not move | After five rounds whose output differs in numbers alone a person is asked | 84. A bound on rounds (50): it stops a good night |
 | How far a goal is | One open call with the state `goal`, new at each round, which `/wishes` shows | 86. A row of the file (40): every agent reads the list again |
-| How far long work is | `progress(id, steps, done, title)` of who works on it, kept with the wish. The first step that is not done stands lit in the side while its agent works. No agent is told of it anew | 85. Steps read out of what the agent writes (40): a guess. A list of tasks beside this one (15): he asked why there were two |
-| What waits for his look | What ended since he follows the list here and he did not open, but for what he ended himself. It goes once its row is chosen in `/wishes` | 84. Seen after two seconds on the screen (50): the list would forget what he passed over |
+| How far long work is | `progress(id, steps, done, title)` of who works on it, kept with the wish. The first step that is not done stands lit in the side while its agent works. No agent is told of it anew | 85. Steps read out of what the agent writes (40): a guess. A list of tasks beside this one (15) |
+| What waits for his look | What ended since he follows the list here and he did not open, but for what he ended himself. It goes once its row is chosen in `/wishes` | 84. Seen after two seconds on the screen (50) |
 | Where the window shows the list | At the top of the side, by the door `wanted` of the core. Only a window with no side has it in the foot | 80. Below the agents (70): with sixteen of them it stands off the screen. Between the talk and the input (0): he refused it |
 | A list that came with a project | A command runs when it was given on this machine, by its digest in `$FURB_HOME/wishes/commands`, or once he said yes to its text by `/config trust` | 90. A mark in the list (0): the stranger writes that too |
 | A new session | It is told what is open and what holds always, and waits for a word | 80. It goes on by itself (40): opening a window would spend |
@@ -25,6 +25,7 @@ Nobody should have to ask twice. The kit keeps each thing that a person asked fo
 | Who has a wish | Each agent whose open ask names it or holds his words, by itself, else who put it there. An answer with no proof gives it back | 88. A holder written by hand (40) |
 | A wish that nobody works on | The first agent is told once for each reason, each ten minutes at most | 84 |
 | Two that read nearly the same | Refused with the line that stands there, until `of=` says which | 80. Joined by the kit (35): two wishes can differ by one word |
+| Work from outside, such as an issue that a kit takes in | `_taken_in()`: a row found by its address, with who let it in and who wrote it. Words that stand change nothing | 88. `wish()` (0): nobody said these words here. Each look opens it again (0): his `/drop` would hold for a minute |
 | A report that he hands over | `points({words: reason}, source)` puts all its points there, and names each row that no point holds | 88. `wish()` for each (55): nobody sees which one was left out |
 | An image of the message | `images` of the wish. Who reads it gets them once | 82 |
 

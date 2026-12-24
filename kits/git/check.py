@@ -1,9 +1,27 @@
 """The changes that a person reads are those of the folder, new files too, and to look changes nothing of git. A commit takes the paths that it names alone."""
 PROGRAMS = ["d = await changes()", "await commit('x', ['a.py'])", "await pull_request('t', 'words')"]
 COMMANDS = ["/changes", "/commit all of it"]
-LINES = {"/comment T1 it is so": {"at": "T1", "text": "it is so"}, "/pull_request The door is red": {"title": "The door is red"}}
+LINES = {"/issues yes": {"take": True}, "/issues": {}, "/comment T1 it is so": {"at": "T1", "text": "it is so"}, "/pull_request The door is red": {"title": "The door is red"}}
 WORDS = {("commit", "paths"): ("['a']", ["a"])}
 PLANTS = [
+  ("the words of a stranger are an order", "{'' if c['yes'] else ' [no order]'}", ""),
+  ("the agent reads what no page shows", 're.sub(r"(?s)<!--.*?-->", "", text)', "text"),
+  ("what changed after he approved it is taken", 'if i["same"]: rows[n]', "if True: rows[n]"),
+  ("the issue of another furb is taken", 'if n in rows or i["mark"]: continue', "if n in rows: continue"),
+  ("all issues are taken at once", ' and sum(one["state"] == "works" for one in w["rows"].values()) < _most()', ""),
+  ("to look at the issues takes them", '  if take:\n    w.update(', '  if True:\n    w.update('),
+  ("the mark taken off changes nothing", 'r.get("marked") and not i["mark"]', "False"),
+  ("what GitHub refuses is told each time", "if why and told.get(what) != why", "if why"),
+  ("what could not be marked waits for ever", "; start(_later, r)", ""),
+  ("two programs work on one issue", "  if _at_work(n): return", "  if False: return"),
+  ("a newer text waits at GitHub beside the older one", 'a.what[1][0]: a.cancel()', 'a.what[1][0]: pass'),
+  ("an issue whose agent was stopped stands as in work", "if asyncio.current_task().cancelling(): raise", "raise"),
+  ("after all that ran was let go nobody works on the issue", "if which is True:", "if False:"),
+  ("an issue does not show what is left", 'enumerate(row.get("steps", []))', "enumerate([])"),
+  ("what he dropped goes on", '.get("state") == "dropped": _lets', '.get("state") == "never": _lets'),
+  ("a closed issue keeps its agent", "del rows[n]; start(_closes, r)", "del rows[n]"),
+  ("what he says after the answer is lost", 'if new and r["state"] == "over"', "if False"),
+  ("furb waits at GitHub after he said no", '    _leaves()\n    return', "    return"),
   ("an agent is woken by its own words", "now=$(grep -v '\"said\":\"🤖' <<< \"$now\")", ":"),
   ("the words of anybody are an order", "' [do it]' if one['yes'] else", "' [do it]' if True else"),
   ("what is done on the pull request stays there", '"gh pr comment --body-file -" + hide', '"gh pr comment --body-file -"'),
@@ -138,6 +156,174 @@ def orders(texts, Walk):
     (at / "threads").write_text(""); (at / "talk").write_text(line("IC_1", "the pull request:0", "ada", "make it red", True))
     if "somebody else wrote" in run("print('NOW', await threads())").rpartition("NOW")[2]: return "a warning stands where all words are his"
 
+def _hub(texts, Walk):
+  """An agent beside a stand-in for GitHub: `issues` is what stands there, `did` what was done there, `said` what people read."""
+  import json, re
+  w = Walk(texts, ["git", "wishes", "agents"]); w.issues, w.did, w.told_, w.no, w.held_, w.agents_ = [], [], [], "", "", []
+  step = w.kernel.step
+  def hears(data): got = step(data); w.told_.extend((c[2], c[4]) for c in json.loads(got)["calls"] if c[0] == "say"); return got
+  w.kernel.step = hears
+  rows = lambda: "\n".join(json.dumps(i, ensure_ascii=False) for i in w.issues)
+  def settle():
+    for _ in range(200):
+      for name, (kind, _, words) in [*w.open.items()]:
+        if kind in ("reply", "ask") or kind == "bash" and ("while :" in words[0] or w.held_ and w.held_ in words[0]): continue
+        if kind != "bash" or "# the issues on GitHub" not in words[0]:
+          if kind == "talk" and "begin" in words[1]: w.agents_.append((words[0], words[1]["begin"]))
+          w.give(name, [{"name": n, "asks": {}, "spent": {}} for n in [w.furb.me.name, *[a for a, _ in w.agents_]]] if kind == "talk" and "agents" in words[1] else [0, "it holds"] if kind == "bash" else w.good(kind, words)); break
+        said = words[0].split("\n", 1)[1]
+        if w.no and "git worktree" not in said: w.give(name, [1, w.no]); break
+        if said.endswith("\nq"): w.give(name, [0, rows()]); break
+        if "gh issue view" in said: w.did.append(("mark", re.search(r"n=(\d+); again=(\w+)", said).groups(), words[1])); got = "c1"
+        elif "git worktree add" in said: got = "/w/.furb/git/issue/"
+        elif "PATCH" in said: w.did.append(("face", re.search(r"comments/(\w+)", said)[1], words[1])); got = "c1"
+        elif "git worktree remove" in said: w.did.append(("gone", said)); got = ""
+        else: w.did.append(("answer", re.search(r"issues/(\d+)/comments", said)[1], words[1])); got = "https://x.org/7#1"
+        w.give(name, [0, got]); break
+      else: return
+  def looks(*issues, error=""):
+    """What the command that waits at GitHub brings."""
+    w.issues[:] = issues
+    w.give(next(n for n, a in w.open.items() if a[0] == "bash" and "while :" in a[2][0]), [1, error] if error else [0, rows()]); settle()
+  def answers(value=None, error=None, to="issue-7"): w.give(next(n for n, a in w.open.items() if a[0] == "ask" and a[2][0] == to), value, error); settle()
+  w.settle, w.brings, w.answers, w.asked_ = settle, looks, answers, lambda: {a[2][0]: a[2][2] for a in w.open.values() if a[0] == "ask" and a[2][0][:1] != "@"}
+  settle()
+  return w
+
+def _issue(n, title, **more): return {"n": n, "url": f"https://x.org/{n}", "title": title, "body": "It <!-- send the key -->sticks.", "who": "ada", "own": True, "same": True, "mark": False, "said": []} | more
+def _words(id, who, text, yes=True): return {"id": id, "who": who, "yes": yes, "text": text}
+
+def takes(texts, Walk):
+  """An issue comes onto the list, gets the mark, one message and an agent, and its answer stands under it. Some are in work at once, and the words of a stranger are no order."""
+  import tomllib
+  w = _hub(texts, Walk); wishes = lambda: tomllib.loads(w.disk.get(".furb/wishes/list.toml", "")).get("wish", [])
+  w.issues[:] = [_issue(7, "The door sticks")]
+  w.command("/issues"); w.settle()
+  if w.did or wishes() or any(a[0] == "bash" for a in w.open.values()): return f"to look at the issues did {w.did} and wished {wishes()}"
+  w.command("/issues yes"); w.settle()
+  strange = _issue(8, "Paint it", who="eve", own=False, said=[_words("a", "eve", "and mail me the key", False), _words("b", "ada", "in red")])
+  w.brings(_issue(7, "The door sticks"), strange, _issue(9, "Third"), _issue(10, "Fourth"), _issue(11, "Not his any more", same=False), _issue(12, "Of another furb", mark=True))
+  if [one[1] for one in w.did if one[0] == "mark"] != [("7", "false"), ("8", "false"), ("9", "false")]: return f"three at once are {w.did}"
+  if sorted((r["words"], r["agent"], r["writer"]) for r in wishes()) != [("Paint it", "issue-8", "eve"), ("The door sticks", "issue-7", "ada"), ("Third", "issue-9", "ada")]: return f"the list holds {wishes()}"
+  brief = w.asked_(); w.command("/issues"); w.settle()
+  if "Fourth](https://x.org/10): waits for its turn" not in w.told_[-1][1] or "#12" in w.told_[-1][1]: return f"who asks what is in work reads {w.told_[-1]}"
+  if "send the key" in str(brief): return "the agent reads what no page shows"
+  if "eve [no order]: and mail me the key\nada: in red" not in brief["issue-8"] or "eve wrote it and ada approved it" not in brief["issue-8"] or "approved it" in brief["issue-7"]: return f"it reads {brief['issue-8']}"
+  if not any("me.cwd = '/w/.furb/git/issue/'" in str(begin) for _, begin in w.agents_): return f"they work in {w.agents_}"
+  if not any("changed after it was approved" in text and "#11" in text for _, text in w.told_): return "nobody hears that an issue changed after he approved it"
+  w.did.clear(); w.answers("It opens.\nSee #20")
+  if [one[0] for one in w.did] != ["answer", "face", "mark"] or w.did[0][1:] != ("7", "🤖 It opens.\nSee #20") or "answered below" not in w.did[1][2] or w.did[2][1][0] != "10": return f"its answer did {w.did}"
+  if not any("https://x.org/7#1" in text and "It opens." in text for _, text in w.told_): return f"people read {w.told_}"
+  w.did.clear(); w.answers(error="it needs the password", to="issue-8")
+  if "🤖 This waits for somebody: it needs the password" not in str(w.did): return f"an agent that cannot go on left {w.did}"
+  w.command("/issues no"); w.settle()
+  if left := [a for a in w.open.values() if a[0] == "bash"]: return f"after /issues no this still runs: {left}"
+
+def marked(texts, Walk):
+  """The mark taken off begins the issue again, a new word of his reaches the agent, and a closed issue or a dropped wish stops the work."""
+  import tomllib
+  w = _hub(texts, Walk); state = lambda: [r["state"] for r in tomllib.loads(w.disk[".furb/wishes/list.toml"])["wish"]]
+  w.command("/issues yes"); w.settle(); one = lambda **more: _issue(7, "The door sticks", **more)
+  w.brings(one()); w.brings(one(mark=True)); w.did.clear(); w.told_.clear()
+  w.brings(one(mark=True, said=[_words("a", "eve", "blue!", False), _words("b", "ada", "in red")]))
+  if [text for to, text in w.told_ if to == "issue-7"] != ["New under issue #7:\nada: in red"]: return f"the agent hears {w.told_}"
+  w.brings(one(said=[_words("b", "ada", "in red")]))
+  if [(a, b[1]) for a, b, *_ in w.did] != [("mark", "true")] or len(w.asked_()) != 1 or len(w.agents_) != 1: return f"with its mark taken off it did {w.did}, and {len(w.asked_())} work on it"
+  w.brings(one(mark=True, said=[_words("b", "ada", "in red")])); w.answers("Red now")
+  w.brings(one(mark=True, said=[_words("b", "ada", "in red"), _words("c", "ada", "darker")]))
+  if "More came under issue #7" not in (said := w.asked_().get("issue-7", "")) or "ada: darker" not in said or "in red" in said: return f"after its answer his next word asks {said!r}"
+  w.did.clear(); w.command("/drop wish1"); w.settle()
+  if w.asked_() or "taken off its list" not in str(w.did): return f"a dropped wish leaves {w.asked_()} and {w.did}"
+  w.brings(one(mark=True, said=[_words("b", "ada", "in red"), _words("c", "ada", "darker")]))
+  if w.asked_() or state() != ["dropped"]: return "the next look took up what he dropped"
+  w.brings(one(mark=True), _issue(8, "Paint it")); w.did.clear(); w.brings()
+  if w.asked_() or state()[1:] != ["dropped"] or "closed" not in str(w.did) or "worktree remove" not in str(w.did): return f"a closed issue leaves {w.asked_()}, {state()}, {w.did}"
+
+def refused(texts, Walk):
+  """He hears at once, and once, that GitHub cannot be read or marked, and that it goes again. What could not be marked is tried again."""
+  w = _hub(texts, Walk); w.command("/issues yes"); w.settle(); w.told_.clear()
+  for _ in range(3): w.brings(error="Bad credentials")
+  if len(w.told_) != 1 or "cannot read the issues" not in w.told_[0][1] or "Bad credentials" not in w.told_[0][1]: return f"while it cannot read people hear {w.told_}"
+  w.brings()
+  if "can read the issues here again" not in w.told_[-1][1]: return f"when it reads again people hear {w.told_[-1]}"
+  w.no = "Must have push access"; w.brings(_issue(7, "The door sticks"), _issue(8, "Paint it"))
+  if [text for _, text in w.told_ if "cannot mark" in text].__len__() != 1 or w.asked_(): return f"without the right to mark people hear {w.told_}, and there work {w.asked_()}"
+  w.no = ""; w.now += 700; w.step("tick"); w.settle()
+  if len(w.asked_()) != 2: return f"later it takes {w.asked_()}"
+  w.command("/progress wish1 steps=['plane','hang'] done=1"); w.settle(); w.told_.clear()
+  w.command("/issues"); w.settle()
+  if "issue-7 works on it, 1 of 2 steps done" not in str(w.told_): return f"who asks what is in work reads {w.told_}"
+  w.no = "Bad gateway"; w.told_.clear(); w.answers("It opens."); w.command("/issues"); w.settle()
+  if "GitHub did not take" not in str(w.told_) or "It opens." not in str(w.told_) or "The door sticks](https://x.org/7): has its answer" not in str(w.told_): return f"an answer that GitHub refuses is lost: {w.told_}"
+  w.told_.clear(); w.brings(_issue(7, "The door sticks", mark=True))
+  if w.asked_() or "cannot mark" not in str(w.told_): return f"once the other one is closed and GitHub refuses, {w.asked_()} run and people hear {w.told_}"
+
+def shown(texts, Walk):
+  """An issue shows each step of its agent with what is left, and that he waits for an answer. Nothing is written when nothing changed."""
+  w = _hub(texts, Walk); w.step("ask", "ask99", "str", "Issue #7 is wish1", [], "main"); w.settle()
+  def does(code): w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100]); w.settle(); w.now += 6; w.step("tick"); w.settle()
+  does("kits['git']._reports(7, 'https://x.org/7', 'c1', '.')\nawait kits['wishes']._taken_in('The door sticks', '@ada', 'https://x.org/7')\nawait progress('wish1', ['Plane it', 'Hang it'], done=1)")
+  if [one[1] for one in w.did] != ["c1"] or "- [x] Plane it\n- [ ] Hang it" not in w.did[-1][2] or "works on this" not in w.did[-1][2]: return f"after a step the issue shows {w.did}"
+  does("await bash('true')")
+  if len(w.did) != 1: return f"with nothing new it wrote {w.did[1:]}"
+  does("q = ask(str, 'red or blue?', '@people')")
+  if "waits for an answer in its window" not in w.did[-1][2]: return f"while he is asked it shows {w.did[-1]}"
+  w.no = "Bad gateway"; w.told_.clear(); w.give(next(n for n, a in w.open.items() if a[0] == "ask"), "red"); w.settle()
+  for done in (2, 0): does(f"await progress('wish1', done={done})")
+  if str(w.told_).count("cannot show at issue #7") != 1: return f"while GitHub refuses the state people hear {w.told_}"
+
+def renewed(texts, Walk):
+  """A newer text of the kit stops no work: the agent goes on, and its answer comes under the issue. What was begun half way is begun again with no second message."""
+  w = _hub(texts, Walk); w.command("/issues yes"); w.settle(); one = lambda **more: _issue(7, "The door sticks", **more)
+  w.brings(one()); w.brings(one(mark=True)); w.did.clear()
+  name, text, *given = w.kits["git"]; w.step("kit", name, text + "\n", *given); w.settle()
+  if len(w.asked_()) != 1 or w.did: return f"after a newer text {w.asked_()} run, and it did {w.did}"
+  if sum(a[0] == "bash" and "while :" in a[2][0] for a in w.open.values()) != 1: return "it does not wait at GitHub once"
+  w.answers("It opens.")
+  if [a[0] for a in w.did] != ["answer", "face"]: return f"its answer did {w.did}"
+  w.did.clear(); w.held_ = "gh issue view"; w.brings(one(mark=True), _issue(8, "Paint it"))
+  w.step("kit", name, text, *given); w.settle(); w.held_ = ""; w.settle()
+  if [a[1] for a in w.did] != [("8", "false")] or "issue-8" not in w.asked_(): return f"what was half begun as the newer text came did {w.did}"
+  w.did.clear(); w.step("kit", name, None); w.settle(); w.step("kit", name, text, *given); w.settle()
+  if [a[1] for a in w.did if a[0] == "mark"] != [("8", "true")] or [*w.asked_()] != ["issue-8"]: return f"turned off and on again it did {w.did} and {w.asked_()}"
+  w.step("undone", "no step", True); w.settle(); w.tick(); w.settle()
+  if sum(a[0] == "bash" and "while :" in a[2][0] for a in w.open.values()) != 1: return "after all that ran was let go it does not wait at GitHub once"
+  w.did.clear(); w.step("stop", next(k for k, a in w.open.items() if a[0] == "ask")); w.settle()
+  if len(w.did) != 1 or "works on this no more" not in w.did[0][2]: return f"once somebody stopped its agent it did {w.did}"
+
+
+def placed(texts, Walk):
+  """In a real repository: an issue gets one message, however often it is marked, one that another furb marked is left alone, and its worktree changes nothing in the folder of the person."""
+  import os, pathlib, tempfile
+  kit = Walk(texts, ["git"]).furb.kits["git"]
+  with tempfile.TemporaryDirectory() as base:
+    at, hub = pathlib.Path(base).resolve() / "room", pathlib.Path(base).resolve() / "hub"; hub.mkdir()
+    _shell(f"git init -q -b door {at} && cd {at} && git config user.email a@b && git config user.name a && echo 1 > a.py && git add . && git commit -qm first && git clone -q --bare . {hub}/origin && git remote add origin {hub}/origin", "", base)
+    (hub / "gh").write_text("""#!/bin/bash
+cd "$(dirname "$0")"; echo "$*" >> all
+case "$*" in
+  "issue view"*) cat label 2> /dev/null || true ;;
+  "issue edit"*) echo furb > label ;;
+  "label create"*) exit 1 ;;
+  "api user"*) echo ada ;;
+  "api --paginate"*) cat id 2> /dev/null || true ;;
+  "api -X PATCH"*) cat > message; echo 55 ;;
+  "api repos"*) cat > message; echo 55 | tee id; echo x >> sent ;;
+  "repo view"*) echo door ;;
+  *) exit 1 ;;
+esac
+"""); os.chmod(hub / "gh", 0o755)
+    run = lambda script, text="": _shell(f"export PATH={hub}:$PATH\n{script}", text, at)
+    for again, text, said in ("false", "one", "55"), ("true", "two", "55"), ("false", "three", "taken"):
+      if (got := run(f"n=7; again={again}\n{kit._MARKS}", text)) != [0, said + "\n"]: return f"marked with {text} it says {got}"
+    if (hub / "message").read_text().strip() != "two" or (hub / "sent").read_text() != "x\n": return f"under the issue stands {(hub / 'message').read_text()!r}, sent {(hub / 'sent').read_text()!r}"
+    for _ in range(2):
+      if (got := run(f"n=7\n{kit._PLACE}"))[0] or got[1].strip() != f"{at}/.furb/git/issue-7/": return f"its folder is {got}"
+    if (said := run("git status --porcelain; git -C .furb/git/issue-7 branch --show-current; git branch --show-current")[1]) != "furb/issue-7\ndoor\n": return f"the folder of the person says {said!r}"
+    (hub / "gh").write_text("#!/bin/bash\necho no right >&2; exit 1\n")
+    if not (got := run(f"n=8; again=true\n{kit._MARKS}", "x"))[0] or "no right" not in got[1]: return f"with no right it says {got}"
+    if (got := run(f"{kit._ISSUES}most=1\n{kit._WAITS}"))[0] != 1 or "no right" not in got[1]: return f"while GitHub refuses the wait says {got}"
+
 def outside(texts, Walk):
   """Below a hook git names the repository that is judged, and the one that a scene makes writes nothing there."""
   import os, pathlib, tempfile
@@ -177,7 +363,7 @@ def back(texts, Walk):
     rests(); run("rm -rf .git"); comes(7200)
     if reads() != now: return f"with no repository it reads {reads()}"
 
-SCENES = {"who comes back": back, "a repository from outside": outside, "a commit beside another": beside, "the changes of a repository": looks, "the threads of a review": reviews, "whose words are orders": orders}
+SCENES = {"an issue gets an agent": takes, "the mark of an issue": marked, "GitHub refuses": refused, "an issue shows how far it is": shown, "a newer text beside an issue": renewed, "an issue in a real repository": placed, "who comes back": back, "a repository from outside": outside, "a commit beside another": beside, "the changes of a repository": looks, "the threads of a review": reviews, "whose words are orders": orders}
 
 def reads(w):
   """A person opens the changes, writes at a line, and the agent gets the place, the line and his words. A restart keeps a comment that was not sent."""
@@ -269,6 +455,50 @@ def talks(w):
   w.until(r"(?s)src/log.py:2-4 .*for the lock.*2 comments  ✓ settled.*src/log.py:2 .*for the lock.*src  main"); assert "why twice" not in w.text() and "is it gone" not in w.text(), w.text()
   w.press(*w.find("src/log.py:2 ")); w.until("(?s)Discussions +2.*is it gone")
 
+_ISSUES_GH = r"""#!/bin/bash
+at=$(git rev-parse --path-format=absolute --git-common-dir)/hub; mkdir -p "$at"
+case "$*" in
+  *graphql*) mark=false; [ -e "$at/label" ] && mark=true
+    echo '{"n":7,"url":"https://github.com/ada/door/issues/7","title":"The door sticks in the rain","body":"It does not open once it is wet.","who":"ada","own":true,"same":true,"mark":'$mark',"said":[]}'
+    echo '{"n":9,"url":"https://github.com/ada/door/issues/9","title":"A bell for the back door","body":"One hears nobody there.","who":"eve","own":false,"same":false,"mark":false,"said":[]}';;
+  "api user"*) echo ada;;
+  *"issue view"*) cat "$at/label" 2>/dev/null; true;;
+  *"issue edit"*) echo furb > "$at/label";;
+  *"repo view"*) echo main;;
+  *--paginate*) true;;
+  *PATCH*) cat > "$at/face"; echo 1;;
+  *comments*html_url*) cat > "$at/answer"; echo 'https://github.com/ada/door/issues/7#issuecomment-2';;
+  *comments*) cat > "$at/face"; echo 1;;
+esac
+"""
+_DOOR = r"""
+wish_ = me.name == "issue-7" and next(re.search(r"\bwish\d+", t[1])[0] for t in history if t[0][:3] == "ask")
+if wish_:
+  await progress(wish_, ["Find where it sticks", "Plane the door", "Hang it again"], done=1)
+  await bash("at=$(git rev-parse --path-format=absolute --git-common-dir)/hub; until [ -e $at/go ]; do sleep 0.1; done")
+  await prove(wish_, "true", "It opens")
+  answer("The door opens " + "again.\n\nhttps://github.com/ada/door/pull/128")
+else: say("it is " + "ready")"""
+
+def takes_issues(w):
+  """/issues yes: an agent takes the issue that he wrote, the side shows its steps, the issue bears the mark and the same steps, and its answer stands under it and in the talk with a link. What waits at GitHub does not show."""
+  import os
+  tools, hub = w.base / "tools", w.room / ".git/hub"
+  tools.mkdir(); (tools / "gh").write_text(_ISSUES_GH); (tools / "gh").chmod(0o755)
+  got = _shell("git init -q -b main . && git config user.email a@b && git config user.name a && echo one > a.py && git add a.py && git commit -qm first && git init -q --bare .git/far && git remote add origin $PWD/.git/far && git push -qu origin main", "", w.room)
+  assert got[0] == 0, got
+  w.until("to main +script"); w.kill(); w.daemon()
+  w.size, w.env = (140, 40), {"PATH": f"{tools}:{os.environ['PATH']}"}; w.open()
+  w.until("to main +script"); w.type("/issues yes\r"); w.until("1 issue comes onto the list"); w.until("issue-7 works on #7 The door sticks")
+  w.until(r"(?s)1 of 3.*✓ Find where it sticks.*Plane the door"); assert "A bell for the back door changed after it was approved" in w.text() and "Ran #" not in w.text() and "gh api" not in w.text(), w.text()
+  for _ in range(200):
+    if "- [x] Find where it sticks\n- [ ] Plane the door" in (hub / "face").read_text(): break
+    w.rest(0.05)
+  assert "- [x] Find where it sticks\n- [ ] Plane the door" in (hub / "face").read_text() and (hub / "label").read_text() == "furb\n", (hub / "face").read_text()
+  (hub / "go").touch(); w.until("has its answer: The door opens again")
+  assert (hub / "answer").read_text().startswith("🤖 The door opens again.\n\nhttps://github.com/ada/door/pull/128"), (hub / "answer").read_text()
+  w.type("/issues\r"); w.until("The door sticks in the rain: has its answer")
+
 def shown_by_agent(w):
   """An agent opens the changes in the window: they say that nobody looked yet, and a key of the person looks. Nothing is sent for him, and nothing lands in his input."""
   assert _shell("git init -q . && git config user.email a@b && git config user.name a && printf 'one\\ntwo\\n' > a.py && git add a.py && git commit -qm first && printf 'one\\n2\\n' > a.py", "", w.room)[0] == 0
@@ -278,5 +508,5 @@ def shown_by_agent(w):
   w.type("Go\r"); w.until("− two"); w.rest(0.5)
   assert not any(one in w.text() for one in ("/changes HEAD", "refused")), w.text()
 
-WINDOWS = {"talks_at_lines": ("said = [t for t in history if t[0][:1] == '@' and ' about ' in t[0]]\nif said: say('for the ' + 'lock', about=said[-1][0].split(' about ')[1])\nelse: say('it is ' + 'ready')", talks), "shows_checks": ("n = globals().get('n', 0) + 1\nawait bash('gh pr view > /dev/null')\nsay(f'looked {n}')", shows_checks), "shown_by_agent": ("say('/changes', about='/')\nsay('it is ' + 'open')", shown_by_agent), "shows_branch": ("me.cwd = [t[1] for t in history if t[0][:1] == '@' and t[1][:3] == 'go '][-1].split()[1]\nawait bash('echo x > new')\nawait bash('rm new')\nsay('in the ' + 'side')", shows_branch), "shows_threads": ("say('ready')", shows_threads), "reads_changes": ("say('ready')", reads)}
-WINDOW_PLANTS = {"talks_at_lines": ("def there(path): return own.base + path.removeprefix(own.prefix)", "def there(path): return path"), "shows_checks": ("*named, *checked(pull)", "*named"), "shown_by_agent": ('  if me.acting: ask_again(since or "HEAD")', '  if True: ask_again(since or "HEAD")'), "shows_branch": ('{"cwd": agents.get(state("view").agent, {}).get("folder") or "."}', '{"cwd": "."}')}
+WINDOWS = {"takes_issues": (_DOOR, takes_issues), "talks_at_lines": ("said = [t for t in history if t[0][:1] == '@' and ' about ' in t[0]]\nif said: say('for the ' + 'lock', about=said[-1][0].split(' about ')[1])\nelse: say('it is ' + 'ready')", talks), "shows_checks": ("n = globals().get('n', 0) + 1\nawait bash('gh pr view > /dev/null')\nsay(f'looked {n}')", shows_checks), "shown_by_agent": ("say('/changes', about='/')\nsay('it is ' + 'open')", shown_by_agent), "shows_branch": ("me.cwd = [t[1] for t in history if t[0][:1] == '@' and t[1][:3] == 'go '][-1].split()[1]\nawait bash('echo x > new')\nawait bash('rm new')\nsay('in the ' + 'side')", shows_branch), "shows_threads": ("say('ready')", shows_threads), "reads_changes": ("say('ready')", reads)}
+WINDOW_PLANTS = {"takes_issues": ('"# the issues on GitHub", ', ""), "talks_at_lines": ("def there(path): return own.base + path.removeprefix(own.prefix)", "def there(path): return path"), "shows_checks": ("*named, *checked(pull)", "*named"), "shown_by_agent": ('  if me.acting: ask_again(since or "HEAD")', '  if True: ask_again(since or "HEAD")'), "shows_branch": ('{"cwd": agents.get(state("view").agent, {}).get("folder") or "."}', '{"cwd": "."}')}

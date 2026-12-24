@@ -135,7 +135,7 @@ def talk_at(r):
   return next(((at, to) for path, n, at, to, _ in own.talks or [] if here(path) == r[3] and n == r[1]), None) if r[0] != "-" and (r[1] or r[0] in "fd") else None
 
 @wrap("hides")
-def housekeeping(below, a): return below or a.kind in ("write", "files") and ".furb/git/" in str(a.words[0]) or a.kind == "bash" and str(a.words[0]).startswith(("top=$(git rev-parse --git-dir)", "# the threads of review", "# where git stands"))
+def housekeeping(below, a): return below or a.kind in ("write", "files") and ".furb/git/" in str(a.words[0]) or a.kind == "bash" and str(a.words[0]).startswith(("top=$(git rev-parse --git-dir)", "# the threads of review", "# the issues on GitHub", "# where git stands"))
 
 def talked(r):
   """What stands below a row: the threads of GitHub, what is said there, and what this person wrote and did not send."""
@@ -227,7 +227,7 @@ def _(said):
 def whole(room):
   if panel not in dialogs: return room
   rows = seen_rows()
-  if own.waits and not rows: return middle(text(("Looking at what changed", "ember glow")))
+  if own.waits and not rows: return middle(text(*shine("Looking at what changed")))
   if own.fault: return middle(column(text(("The changes do not show.", "bold")), "", text((own.fault, "dim"))))
   if own.text is None: return middle(column(text(("Nobody looked at the changes here yet.", "bold")), "", text(("Press r to look.", "dim")), on="changing r"))
   if not rows: return middle(column(text(("Nothing changed.", "bold")), "", text((f"The folder holds what {since()} holds.", "dim"))))
@@ -246,7 +246,7 @@ def whole(room):
   shown, left, n = [], high, own.first
   while n < len(rows) and (left > 0): shown.append(node(n)); left -= size(n); n += 1
   files_, more, less = (sum(r[0] == s for r in own.rows) for s in "f+-")
-  head = text(("Changes  ", "bold"), (many(files_, "file"), "dim"), (f"  +{more}", "good"), (f"  −{less}", "bad"), (f"  since {since()}", "faint"), right=[("refreshing  ", "ember glow") if own.waits else (f"{view.pick + 1} of {len(rows)}  ", "faint")], lead="  ", cut=True)
+  head = text(("Changes  ", "bold"), (many(files_, "file"), "dim"), (f"  +{more}", "good"), (f"  −{less}", "bad"), (f"  since {since()}", "faint"), right=[*shine("refreshing"), "  "] if own.waits else [(f"{view.pick + 1} of {len(rows)}  ", "faint")], lead="  ", cut=True)
   return column(paged(column(head, "", *shown)), middle(""))
 
 @wrap("input")

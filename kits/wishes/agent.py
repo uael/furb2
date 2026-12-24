@@ -113,7 +113,7 @@ def _with(rows):
 def _line(r):
   state = {"open": "is open" + f", and begins after {r.get('after')}" * bool(r.get("after")) + f", and ends by itself once `{r.get('until')}` ends well" * bool(r.get("until")), "rule": "holds always", "done": "is done", "dropped": "was refused" if r.get("refused") else "was dropped"}[r["state"]]
   if _quotes(r) == [r.get("until")]: return f"{r['id']} {state}"  # its words are that command
-  return f"{r['id']} {state}: {' … and: '.join(q if r['state'] in ('open', 'rule') else q[:80] for q in _quotes(r))}" + (f" ({r['why']})" if r.get("why") else "")
+  return f"{r['id']} {state}: {' … and: '.join(q if r['state'] in ('open', 'rule') else q[:80] for q in _quotes(r))}" + (f" ({r['why']})" if r.get("why") else "") + (f" ({r['writer']} wrote it at {r['source']})" if r.get("writer") else "")
 
 def _here(r): return r["state"] == "open" and r.get("tree", "") == _own.get("tree", "")
 def _mine(r):
@@ -204,6 +204,32 @@ async def _wish(words, rule=False, source="", of="", everywhere=False, **more):
   id, _own["told"][id] = await _rewrite(put, kind)
   if not _person(): to_inbox("wishes", f"{id}: {_flat(words)[:60]}")
   return id
+
+# Another kit can take work in from outside, such as an issue, and calls these by kits["wishes"]. Those words are no order: they never make a rule, a goal or a command.
+async def _taken_in(words, who, source, agent="", writer="", again=False):
+  """The id of the wish with this address, which is put there when none has it. who let it in, and writer wrote it. Words that stand there change nothing, so what he dropped stays dropped at each look: new words or again open it."""
+  def put(rows):
+    now, r = int(loop().time()), next((r for r in rows if r.get("source") == source), None)
+    if not r: rows.append(r := {"id": _next(rows, "wish"), "state": "open", "words": words.strip(), "who": who, "agent": agent or me.name, "at": now, "source": source, "writer": writer or who, **({"tree": _own["tree"]} if _own["tree"] else {})})
+    elif again or _flat(words) not in map(_flat, _quotes(r)):
+      if _flat(words) not in map(_flat, _quotes(r)): r["also"] = [*r.get("also", []), words.strip()]
+      if r["state"] != "open": [r.pop(k, None) for k in ("why", "with", "ended", "by", "result")]
+      r.update(state="open", changed=now)
+    if agent and r["state"] == "open": r["agent"] = agent
+    return r["id"], _line(r)
+  id, _own["told"][id] = await _rewrite(put)
+  return id
+
+async def _taken_back(source, why):
+  """End a wish from outside that is open still, when what it stood for is gone there."""
+  await _load()
+  if (r := _taken_rows().get(source)) and r["state"] == "open": await _set(r["id"], "dropped", why=why)
+
+def _taken_rows():
+  """Each wish from outside by its address, as this agent last read the list, so it costs no call. What an agent or a person changes through this agent stands there at once."""
+  if _taken["text"] != _own["text"]: _taken.update(text=_own["text"], rows={r["source"]: r for r in _rows(_own["text"]) if r.get("writer")})
+  return _taken["rows"]
+_taken = {"text": "", "rows": {}}
 
 async def _marked(command, cwd):
   """A list can come with a project that somebody cloned, so a command on it says nothing of who wrote it: its digest at home does."""
