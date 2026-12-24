@@ -132,6 +132,19 @@ def case_types(w, fake):
   assert w.said()[-1] == "one two  three four five six", w.said()
   assert not fake.asked and not list(w.base.glob("home/state/dictation/takes/*.pcm")), fake.asked
 
+def case_lost(w, fake):
+  """A terminal that tells releases loses one, as a phone does. No take that he does not see holds his message, and one that opened by itself goes as soon as he types or sends. Words that never come hold it for some seconds alone."""
+  def sends(text):
+    w.type("\r"); end = time.monotonic() + 10
+    while (w.said() or [""])[-1].strip() != text: assert time.monotonic() < end, (f"{text!r} was not sent", w.said(), w.text()); w.read(0.05)
+  write(w.base / "speech.wav", quiet(8)); ready(w); w.resize(60, 30)
+  w.type("one"); w.until("one"); w.type(" "); w.rest(0.3); w.type("two"); w.until("one two"); w.rest(0.3); sends("one two")
+  w.type("three"); w.until("three"); w.type(" "); w.rest(0.3); sends("three")
+  w.type("four"); w.until("four"); w.type(" "); w.until("let go"); w.type("five"); w.until("four five"); assert "let go" not in w.text(), w.text(); sends("four five")
+  assert not fake.asked, "a space was sent as speech"
+  speech(w.base / "speech.wav"); fake.delays = [60, 60]
+  hold(w, 2); w.type(UP); w.until("writing"); w.type("six"); w.type("\r"); w.until("your last words are on their way"); w.rest(9.5); sends("six"); w.until("went without it")
+
 def case_slow(w, fake):
   """A bar that he leaves a moment too late while he types is a space again, since nobody spoke, and what he typed meanwhile stands behind it."""
   write(w.base / "speech.wav", quiet(8))
@@ -380,6 +393,10 @@ CASES = {name[5:]: f for name, f in globals().items() if name.startswith("case_"
 FAULTS = [
   ("hold", "window.py", "me.now, len(said)", "me.now, 1"),
   ("hold", "window.py", "if draft.caret >= at: draft.caret += len(said.rstrip())", "pass"),
+  ("lost", "window.py", 'went_up(); give_back()', "give_back()"),
+  ("lost", "window.py", "if its.held and went_up()", "if False"),
+  ("lost", "window.py", "if its.shown and not its.over:  #", "if False:  #"),
+  ("lost", "window.py", "one.get(\"ended\", int(name, 16) / 1000) > LATE", "0 > LATE"),
   ("types", "window.py", "beaten = its.beats >= BEATS", "beaten = True"),
   ("slow", "window.py", 'one.get("bar")', "False"),
   ("types", "window.py", "if its.down == since and not its.take", "if not its.take"),

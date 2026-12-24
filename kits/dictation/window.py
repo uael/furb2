@@ -7,6 +7,7 @@ import difflib, json, types
 
 HELD, SLOW, BEATS = 0.4, 0.9, 2  # a space bar is held, and no space, once it is down for so long and the terminal repeated it so often: a release that comes late, as on a busy machine, has no repeat before it. One that repeats nothing is held after the longer time
 SHORT = 1  # after a hold that was no longer the space comes back when nothing was said
+LATE = 8  # seconds after which words that did not come hold his message no more, and a fifth of what he spoke beside it
 EARLY = 0.12  # the microphone opens before that is known, so the first word is whole. A space that is typed goes up sooner
 BARS = "▁▂▃▄▅▆▇█"
 LACKS = {"no key of OpenRouter": "dictation needs a key of OpenRouter", "OpenRouter refuses your key": "OpenRouter refuses your key"}  # what hear.py says, and what he reads
@@ -132,6 +133,7 @@ def end(drop=False):
   name, its.take = its.take, None
   if not name: return
   its.ear.say(**{"drop" if drop else "stop": name})
+  if name in kept.takes: kept.takes[name] |= {"ended": me.now, "long": me.now - its.since}
   if drop:
     its.guess = ""
     kept.takes.pop(name, None)
@@ -143,7 +145,7 @@ def end(drop=False):
 @key("type", over=True)
 def space(said):
   """The bar. In a view it goes on to that view only once it went up, or it would do there what he does not mean."""
-  if said.strip(" "): give_back(); its.down, its.spaces = 0.0, 0; return False
+  if said.strip(" "): went_up(); give_back(); its.down, its.spaces = 0.0, 0; return False
   if not its.down: its.spaces *= me.now - its.last < 0.6  # it can be down since a moment in which nothing heard it, as a restart
   its.last = me.now
   if not me.releases or not its.ready:  # a bar that is held types its spaces, and he reads what dictation needs
@@ -156,6 +158,16 @@ def space(said):
   loop.call_later(0 if not draft.text.strip() else EARLY, early, me.now)
   for far in HELD, SLOW: loop.call_later(far, held, me.now)
   return its.over
+
+def went_up():
+  """He goes on with the keys, so a bar that nothing repeated twice and that brought no word is up, and its release was lost: what it opened ends, and its space stays. Such a take, which nobody saw, held his message for four minutes."""
+  if not its.take or not its.held or its.shown and (its.beats >= BEATS or its.guess): return
+  if its.shown and not its.over:  # held() took the space away
+    at = min(kept.takes[its.take]["at"], len(draft.text))
+    draft.text, draft.caret = draft.text[:at] + " " * its.typed + draft.text[at:], draft.caret + its.typed * (draft.caret >= at)
+  its.shown, me.dirty = False, True
+  end(drop=True)
+  return True
 
 def give_back():
   """What the bar typed goes to the view that is open."""
@@ -208,7 +220,9 @@ def asks():
 
 @key("enter", over=True)
 def ends():
-  if not its.take or not its.shown or asks(): return False
+  if asks(): return False
+  if its.held and went_up(): its.down = 0.0
+  if not its.take or not its.shown: return False
   end()
 
 @key("esc", over=True)
@@ -218,6 +232,11 @@ def drops():
 
 @key("enter")
 def enter():
+  late = {name for name, one in kept.takes.items() if me.now - one.get("ended", int(name, 16) / 1000) > LATE + one.get("long", 0) / 5}
+  for name in late:
+    del kept.takes[name]; its.waits.pop(name, None)
+    if its.ear: its.ear.say(drop=name)
+  if late: its.guess, kept.last = "", {"name": max(late), "text": ""}; save(); notice("what you said did not come back as text, so your message went without it. /dictate back tries it once more", "warn", 12)
   if not kept.takes: return False
   notice("your last words are on their way: enter again sends them once they stand", "warn", 3)
 
