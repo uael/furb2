@@ -114,18 +114,19 @@ export GIT_OBJECT_DIRECTORY="$all/furb/$(date +%G-%V)" GIT_ALTERNATE_OBJECT_DIRE
 mkdir -p "$GIT_OBJECT_DIRECTORY"
 trap 'rm -f "$GIT_INDEX_FILE" "$GIT_INDEX_FILE".*' EXIT
 '''
+_OURS = " ".join(f"':(exclude,glob)**/.*{mark}'" for mark in ("[0-9a-f]" * 8 + ".part", "[0-9a-f]" * 8 + ".new", ".[0-9]*-[0-9]*.part"))  # what furb writes beside a file for a moment, as crates/furb-machine names it
 _KEEP = _TOP + _FITS + _STORE + '''# Each week has a store that needs no other one, so the oldest goes whole. The four last that had work stay.
 began="$GIT_OBJECT_DIRECTORY/began"
 [ -e "$began" ] || { touch "$began"; ls -dr "$all"/furb/2* | tail -n +5 | tr '\\n' '\\0' | xargs -0 rm -rf --; find "$own" -maxdepth 1 -name 'furb.index.*' -ctime +1 -delete; }
 # -p, since git reads a file again only when it is no older than the index
 { [ "$own/furb.index" -nt "$began" ] && cp -p "$own/furb.index" "$GIT_INDEX_FILE" || cp -p "$own/index" "$GIT_INDEX_FILE"; } 2>/dev/null || true
-git ls-files -oz --exclude-standard > "$GIT_INDEX_FILE.new"
+git ls-files -oz --exclude-standard -- . ''' + _OURS + ''' > "$GIT_INDEX_FILE.new"
 many=$(tr -dc '\\0' < "$GIT_INDEX_FILE.new" | wc -c | tr -d ' ')
 [ "$many" -le 20000 ] || { echo "$many files there are new to it. Name those that need no keeping in .gitignore"; exit 1; }
 # A name that ends with / is a repository of its own, whose files git leaves to it. du would walk each one whole.
 # The shell of furb fails with any part of a pipe: grep does when nothing is new, and du when a file goes meanwhile.
 nested=$(tr '\\0' '\\n' < "$GIT_INDEX_FILE.new" | sed -n 's|/$||p')
-{ printf '.\\n'; grep -zv '/$' "$GIT_INDEX_FILE.new" | xargs -0 -r du -k -- 2>/dev/null | awk -F '\\t' '$1 > 20000 { print ":(exclude,top,literal)" $2 }' || true; } > "$GIT_INDEX_FILE.paths"
+{ printf '%s\\n' . ''' + _OURS + '''; grep -zv '/$' "$GIT_INDEX_FILE.new" | xargs -0 -r du -k -- 2>/dev/null | awk -F '\\t' '$1 > 20000 { print ":(exclude,top,literal)" $2 }' || true; } > "$GIT_INDEX_FILE.paths"
 { cat "$GIT_INDEX_FILE.paths"; [ -z "$nested" ] || printf '%s\\n' "$nested" | sed 's/^/:(exclude,top,literal)/'; } | git add -A --ignore-errors --pathspec-from-file=- >/dev/null 2>&1 || true
 big=$(sed -n 's/^:(exclude,top,literal)//p' "$GIT_INDEX_FILE.paths" | tr '\\n' '\\0' | xargs -0 -r sh -c 'stat -c "%Y %s %n" -- "$@" 2>/dev/null || stat -f "%m %z %N" -- "$@"' sh | tr '\\n' '\\t' || true)
 [ -z "$nested" ] || big="0 $(printf '%s\\n' "$nested" | wc -l | tr -d ' ') /	$big"

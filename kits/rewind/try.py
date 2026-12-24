@@ -29,6 +29,8 @@ PLANTS = [
   ("what .furb holds is told as a change", "':(exclude,glob)**/.furb/**'", ""),
   ("a checkout tells each of its files", "head -n 201", "cat"),
   ("a repository inside is kept as a commit", "sed 's/^/:(exclude,top,literal)/'", "sed 's/^/:(exclude,top,literal)no/'"),
+  ("what furb writes beside a file for a moment is told as a change", "printf '%s\\\\n' . ''' + _OURS + ''';", "printf '.\\\\n';"),
+  ("a large file that furb writes for a moment is named", "--exclude-standard -- . ''' + _OURS + ''' >", "--exclude-standard >"),
 ]
 
 class Place:
@@ -36,7 +38,7 @@ class Place:
     self.base, self.work, self.home = base, base / "w", None
     names = {}
     for one in ast.parse(text).body:
-      if isinstance(one, ast.Assign) and one.targets[0].id in ("_MARK", "_TOP", "_FITS", "_STORE", "_ALL", "_KEEP", "_DIFF", "_DROP", "_PUT"): exec(ast.unparse(one), names)
+      if isinstance(one, ast.Assign) and one.targets[0].id in ("_MARK", "_TOP", "_FITS", "_STORE", "_OURS", "_ALL", "_KEEP", "_DIFF", "_DROP", "_PUT"): exec(ast.unparse(one), names)
     self.scripts = names
     (base / "bin").mkdir(parents=True); (self.work / "deep").mkdir(parents=True); (base / "s/ada/tmp").mkdir(parents=True); (base / "home").mkdir()
     (base / "bin/date").write_text('#!/bin/sh\necho "$WEEK"\n'); (base / "bin/date").chmod(0o755)
@@ -86,6 +88,7 @@ def told(at):
   was, _ = at.keep()
   assert at.keep("2026-01", was)[0] == was and not at.rows, at.rows
   (at.work / "a").write_text("two\nthree\n"); (at.work / "new é.csv").write_text("x\n"); (at.work / "free").write_text("ignored\n"); (at.work / ".furb").mkdir(); (at.work / ".furb/list").write_text("x\n")
+  for name in ".a.0123abcd.part", ".a.0123abcd.new", "deep/.own.42-1.part": (at.work / name).write_text("half\n")  # what furb writes beside a file for a moment
   now, _ = at.keep("2026-01", was)
   assert at.rows == ["changed by commands", "2\t1\ta", "1\t0\tnew é.csv"], at.rows
   at.keep(); assert not at.rows, at.rows
@@ -110,6 +113,7 @@ def weeks(at):
 def large(at):
   """A new file over 20 MB is not kept, and is named with its time and size, so its change shows."""
   (at.work / "huge file").write_bytes(b"x" * (21 << 20))
+  (at.work / ".huge file.0123abcd.part").write_bytes(b"x" * (21 << 20))
   tree, big = at.keep()
   assert "huge" not in at.git("--git-dir", ".git", "status", "--short", "a") and big.split(" ", 2)[1:] == [str(21 << 20), "huge file\t"], big[:200]
   (at.work / "huge file").write_bytes(b"x" * (22 << 20))
