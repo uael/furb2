@@ -50,6 +50,7 @@ How to write a test stands in `testing`, how several agents share the work in `c
 - **What a landing builds.** The release build, 90, since a person uses it. Beside our crates with no optimization the window draws 100 frames a second under the wheel in place of 51, a step takes 2.3 to 3.3 ms of processor in place of 4.0, and the
   program 18 MB in place of 38. Our crates at level 2 in the build of the checks 80: as fast to use, but 3.9 s and 10.7 to build. The quick one
   at once and the optimized one after it 45: two takeovers of each session, to save 1 s. Only the first landing, and one that changes a crate from outside, takes a minute more. The checks build with no optimization, and see a broken `debug_assert`.
+- **What a check plays with.** The debug build costs a session no more than the one that landed, 0.21 against 0.18 s of processor at its start, so to play the other one saves nothing but its build.
 - **What makes a build fast.** Cargo alone, and a new working copy that takes `target` by `cp -c`, 88: all that is built is there in 30 s, and a build after an edit took
   6.4 s. A store beside cargo, mr-boxington 2.4.0, 40: a build after an edit took 12.2 s with it.
 - **What keeps it fast.** A check has 30 s by the clock from its own start. One that takes longer is stopped at once with all that it started, as red, and says where it stood, what it used and whose it is, 86.

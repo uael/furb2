@@ -20,6 +20,12 @@ open("{out}/child", "w").write(str(child.pid)); open("{out}/self", "w").write(st
 def bridge(): threading.Event().wait()
 threading.Thread(target=bridge).start()
 """
+EATS = """
+import time
+def eaten(): return bytearray(b"x") * 600_000_000
+kept = eaten()
+time.sleep(5)
+"""
 EXPERTS = '[[kits.team.experts]]\nname = "ada"\nowns = ["xtask/check"]\n[[kits.team.experts]]\nname = "bob"\nowns = ["xtask/check/stands.py"]\n'
 PLANTS = [  # the law that sees it, and the edit
   ("what held", 'and not bench and proof(name, digest).exists()]', "and False]"), ("what broke", 'due if row[0] not in held and row[0] not in broke', "due if row[0] not in held"),
@@ -27,7 +33,7 @@ PLANTS = [  # the law that sees it, and the edit
   ("a name", "if name not in asked and not bench and name not in held and", "if name not in held and"), ("a kill", "elif wrong and not 0 <= CODES.get(name, 1) <= 128:", "elif False:"),
   ("two cases", "[*asked.get(name, []), *cases.split(\",\")]", "cases.split(\",\")"), ("two at once", '{who}.{os.getpid()}.index', '{who}.index'),
   ("an open file", "[^/.][^/]*", "[^/]+"), ("an open file", 'wrong[path] = f"{why}"; continue', 'sys.exit(f"{why}")'), ("an open file", "(path not in known, path)", "path"), ("an open file", "or not wrong)", "or True)"),
-  ("a slow one", "if time.monotonic() - run.began > run.most and", "if False and"), ("a slow one", "self.signal(lives, signal.SIGKILL)", "self.signal([self.pid], signal.SIGKILL)"),
+  ("a slow one", "if (time.monotonic() - run.began > run.most or", "if (False or"), ("a large one", "or held > BIG)", "or False)"), ("a slow one", "self.signal(lives, signal.SIGKILL)", "self.signal([self.pid], signal.SIGKILL)"),
   ("a slow one", "self.signal(asked, signal.SIGUSR1)", "asked = []"), ("a slow one", "max(((len(place)", "min(((len(place)"),
   ("a slow one", '  if wrong and name in STOPPED: verdict += ", stopped"', '  if False: verdict += ", stopped"'),
 ]
@@ -58,6 +64,11 @@ def played(source, only=""):
       shutil.copytree(ROOT / "xtask/check/stacks", root / "xtask/check/stacks")
       (root / "xtask/check/all.py").write_text(source.replace("MOST = 30 ", "MOST = 2 "))
       return check("stands")
+    def eats():
+      """One that holds more than it may, long before its time is over."""
+      (root / "xtask/check/eats.py").write_text((HEAD + EATS).format(name="eats", reads="a.txt", out=root.parent))
+      (root / "xtask/check/all.py").write_text(source.replace("BIG = 6 ", "BIG = .3 ").replace("MOST = 30 ", "MOST = 9 "))
+      return check("eats")
     def opened():
       """Others have files open here: a try beside a check, a copy under the name of another one, and a head that is half written."""
       (root / "a.txt").write_text("four\n"); (root / "xtask/check/falls.py").unlink()  # so nothing else is red
@@ -78,6 +89,7 @@ def played(source, only=""):
       ("two at once", lambda: (root / "target/xtask/all.index.lock").write_text("") or (root / "a.txt").write_text("three\n") and check(), lambda ran, code, told: ran == ["holds"] and "index.lock" not in told),
       ("an open file", opened, lambda ran, code, told: ran == ["holds"] and code == 1 and "holds: holds (" in told and "xtask/check/a_copy.py takes the name holds" in told and "xtask/check/half.py: fails" in told and "_try" not in told),
       ("a slow one", stands, lambda ran, code, told: ran == ["stands"] and code == 1 and "stands: fails, stopped (" in told and "did not end in 2 s" in told and "It is of bob" in told and " in bridge" in told and not lives()),
+      ("a large one", eats, lambda ran, code, told: ran == ["eats"] and code == 1 and "too large: eats held 0." in told and "a check may hold 0.3" in told),
     ]
     try:
       for law, act, holds in laws:
@@ -93,10 +105,10 @@ def played(source, only=""):
 def main():
   source = (ROOT / "xtask/check/all.py").read_text()
   if gone := [old for _, old, _ in PLANTS if source.count(old) != 1]: return print("FAULT the place of a planted fault is gone:", *gone, sep="\n") or True
-  with ThreadPoolExecutor() as pool: right, *wrong = pool.map(played, [source, *(source.replace(old, new) for _, old, new in PLANTS)], ["", *(law if law == "a slow one" else "" for law, _, _ in PLANTS)])
+  with ThreadPoolExecutor() as pool: right, *wrong = pool.map(played, [source, *(source.replace(old, new) for _, old, new in PLANTS)], ["", *(law if law in ("a slow one", "a large one") else "" for law, _, _ in PLANTS)])
   if right: return print(f"FAULT {right[0]}: {right[1]}") or True
   missed = [f"{law}: {old!r} became {new!r}, and {seen[0] if seen else 'nothing'} saw it" for (law, old, new), seen in zip(PLANTS, wrong) if not seen or seen[0] != law]
-  print(*(f"NOT SEEN {one}" for one in missed), f"10 laws hold, and {len(PLANTS) - len(missed)} of {len(PLANTS)} planted faults are seen", sep="\n")
+  print(*(f"NOT SEEN {one}" for one in missed), f"11 laws hold, and {len(PLANTS) - len(missed)} of {len(PLANTS)} planted faults are seen", sep="\n")
   return bool(missed)
 
 if __name__ == "__main__": sys.exit(main())

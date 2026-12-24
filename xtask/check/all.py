@@ -35,6 +35,7 @@ RUST = ["crates/*.rs", "crates/*/Cargo.toml", "xtask/src", "xtask/Cargo.toml", "
 TEXTS = ["crates/furb-agent/text", "crates/furb-agent/interpreter", "kits", "crates/furb-window/widgets"]  # what the program reads as it runs
 NAMED = re.compile("FAULT|NOT SEEN|Error|Broken")  # a line that names a fault can stand far above the end of what a check said
 MOST = 30  # seconds by the clock for a check, from its start to its end
+BIG = 6  # GB that a check may hold with all that it started. One grew by more than one each second, and the watch of the machine that ended it at 8 said nothing of what it played
 SLOW = {  # the seconds of each check that took longer when that bound came, on 23 December 2026. A name leaves with its repair, and a number only falls: xtask/check/land.py refuses the rest
   "voice": 300, "repair": 300, "editor": 230, "dictation": 140, "laws": 120, "breaks": 250, "plants": 400, "rewind": 220, "control": 160, "bypath": 75, "night": 60, "claude": 65, "builds": 45, "kills": 90,
   "acp": 40, "placed": 70, "lives": 70, "window": 170, "run": 60,
@@ -127,10 +128,10 @@ def found(files, wrong=None):
   return checks
 
 def processes():
-  """Each process by its number: who began it, when, its seconds of processor and its command."""
+  """Each process by its number: who began it, when, its seconds of processor, its command and the GB that it holds."""
   rows = {}
-  for line in subprocess.run(["ps", "-axwwo", "pid=,ppid=,time=,lstart=,command="], capture_output=True, text=True, errors="replace", env={**os.environ, "LC_ALL": "C"}).stdout.splitlines():
-    if len(row := line.split(None, 8)) == 9: rows[int(row[0])] = int(row[1]), " ".join(row[3:8]), sum(float(part) * 60 ** n for n, part in enumerate(re.split("[:-]", row[2])[::-1])), row[8]
+  for line in subprocess.run(["ps", "-axwwo", "pid=,ppid=,rss=,time=,lstart=,command="], capture_output=True, text=True, errors="replace", env={**os.environ, "LC_ALL": "C"}).stdout.splitlines():
+    if len(row := line.split(None, 9)) == 10: rows[int(row[0])] = int(row[1]), " ".join(row[4:9]), sum(float(part) * 60 ** n for n, part in enumerate(re.split("[:-]", row[3])[::-1])), row[9], int(row[2]) / 1e6
   return rows
 
 class Run:
@@ -149,12 +150,12 @@ class Run:
     self.own |= {pid: rows[pid] for pid in lives}
     return lives
 
-  def stop(self):
-    """Ends it with all that it started, and keeps where it stood."""
+  def stop(self, held):
+    """Ends it with all that it started, and keeps where it stood. One that holds too much still grows, so it has a second to say that."""
     log, took = LOGS / f"{self.name}.{os.getpid()}.log", time.monotonic() - self.began
     asked = [pid for pid in self.look(processes()) if self.file and self.file in self.own[pid][3] and re.match(r"\S*[Pp]ython", self.own[pid][3])]
     self.signal(asked, signal.SIGUSR1)  # xtask/check/stacks lets each Python say then where each of its threads stands
-    end = time.monotonic() + 3
+    end = time.monotonic() + (1 if held > BIG else 3)
     while asked and time.monotonic() < end and log.read_text(errors="replace").count("Current thread") < len(asked): time.sleep(0.05)
     while lives := self.look(processes()):
       if time.monotonic() > end + 5: break
@@ -162,26 +163,26 @@ class Run:
       time.sleep(0.05)
     text, used = log.read_text(errors="replace"), sum(row[2] for row in self.own.values())
     at, cases = unended(text) if self.name == "tests" else (self.file or "crates", stood(text))
-    STOPPED[self.name] = [f"FAULT too slow: {self.name} did not end in {self.most} s, so it was stopped. It is of {owner(at)}, who owns {at}. It used {used:.0f} s of processor in {took:.0f} s, at a load of {os.getloadavg()[0]:.0f} on {CORES} cores", *(f"it stood at {case}" for case in cases[:12]), *(line[:300] for line in re.split(r"(?m)^(?:Current thread|Thread) 0x", text)[0].splitlines()[-5:])]
+    STOPPED[self.name] = [f"FAULT {f'too large: {self.name} held {held:.1f} GB, and a check may hold {BIG}' if held > BIG else f'too slow: {self.name} did not end in {self.most} s'}, so it was stopped. It is of {owner(at)}, who owns {at}. It used {used:.0f} s of processor in {took:.0f} s, at a load of {os.getloadavg()[0]:.0f} on {CORES} cores", *(f"it stood at {case}" for case in cases[:12]), *(line[:300] for line in re.split(r"(?m)^(?:Current thread|Thread) 0x", text)[0].splitlines()[-5:])]
 
   def signal(self, pids, kind):
     for pid in pids:
       with contextlib.suppress(ProcessLookupError, PermissionError): os.kill(pid, kind)
 
 def watch():
-  """Looks each second at what the checks started, and stops one at the end of its time."""
+  """Looks each second at what the checks started, and stops one at the end of its time, or once it holds too much."""
   while True:
     time.sleep(1)
     rows = processes() if RUNS else {}
     for run in [*RUNS.values()]:
-      run.look(rows)
-      if time.monotonic() - run.began > run.most and run.name not in STOPPED:
+      held = sum(rows[pid][4] for pid in run.look(rows))
+      if (time.monotonic() - run.began > run.most or held > BIG) and run.name not in STOPPED:
         STOPPED[run.name] = []
-        threading.Thread(target=ended, args=[run]).start()
+        threading.Thread(target=ended, args=[run, held]).start()
 
-def ended(run):
-  try: run.stop()
-  finally: STOPPED[run.name] = STOPPED[run.name] or [f"FAULT too slow: it did not end in {run.most} s, and what it started could not be looked at"]
+def ended(run, held):
+  try: run.stop(held)
+  finally: STOPPED[run.name] = STOPPED[run.name] or [f"FAULT too slow or too large: it did not end in {run.most} s or held {held:.1f} GB, and what it started could not be looked at"]
 
 def owner(path):
   """The expert who owns a path, as .furb/furb.toml says it."""
