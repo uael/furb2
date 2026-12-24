@@ -29,19 +29,23 @@ Say in one sentence the rule, the fault that breaks it, and why no type, lint or
 
 A repair begins here too: first the case that fails as the person met it, then the change.
 
-## 2. Which is the first step that can see the fault?
-Each step costs far more than the one above it and says less of where the fault is. Take the first that can see it.
+## 2. Which is the highest surface that shows the fault?
+A test plays one intention of a person from end to end: what he does, and what he then sees. It stands at the highest surface that shows the fault, so all below may be written again and no test changes.
+Write no unit test where such a test can see the fault, and take one away once such a test does. Where the person is an agent, the highest surface is what it reads.
+Take the first row that can see it.
 
 | Step | It sees | It never sees |
 | --- | --- | --- |
-| A type, with a `compile_fail` twin | A use that is wrong each time | A value that is wrong |
-| A unit test in the crate | A pure rule, tried on each order up to a bound | Processes, the disk, Python |
-| A scene in the `check.py` of a kit or in `xtask/check/orders.py` | What an agent asks, says and waits for at each event | A real shell, a real provider, the window |
-| The `try.py` of a kit | A script or a program of the kit against the real tool | How furb asks for it |
-| A case in `xtask/check/cases/` or `xtask/check/breaks.py` | The real program with a script as its model: the log, jobs, kills | What a person sees |
+| A type, with a `compile_fail` twin, which is no test | A use that is wrong each time | A value that is wrong |
 | A scenario of `xtask/check/window.py` | What a person sees and presses | Why it is so |
-| Random kills, `xtask/check/kills.py` | A moment that nobody thought of | A window of a millisecond, a loss of power |
+| A case in `xtask/check/cases/` or `xtask/check/breaks.py` | The real program at its door, with a script as its model: the log, jobs, kills | What a person sees |
+| A scene in the `check.py` of a kit or in `xtask/check/orders.py` | What an agent reads, asks and waits for at each event | A real shell, a real provider, the window |
+| The `try.py` of a kit | A script or a program of the kit against the real tool | How furb asks for it |
+| A unit test in the crate | A pure rule on thousands of orders, or a failure at each place, which nobody can bring about from outside | Processes, the disk, Python |
+| Random kills, `xtask/check/kills.py`, beside these | A moment that nobody thought of | A window of a millisecond, a loss of power |
 
+- **When the test from outside is slow**, that is no reason for a unit test. Give it only what its intention needs, as part 5 says, and let one that still takes long play after the landing (`when = "after"`), since everyone waits for a check before it.
+- One intention is one test. What two of them pass on their way is proved by both, and needs none of its own.
 - A program that raises breaks no law of the random walks: 200 walks held while each verb of a new kit raised. So give each verb a scene that asserts what it changed.
 - A kit that holds in the simulated world can still have a call that the daemon does not answer. Play each new kind of call once on the real program.
 
@@ -107,7 +111,7 @@ A test that fails sometimes is a defect. Look for the race in the product first,
 
 `python3 xtask/check/unplayed.py engine` names each line that no scene and no walk runs, of the engine, the kernel or a kit. Their number may only fall, and main says when it rose.
 
-## A unit test: try them all, with values from the rule
+## A unit test: what nobody can bring about from outside, on every order, with values from the rule
 `sent.rs` in `crates/furb-window` remembers what a person sent, so that a click works once and still works after a restart:
 
 ```rust
