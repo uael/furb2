@@ -1257,7 +1257,7 @@ def without_kits(names):
   for part in "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets", "kits": shutil.copytree(ROOT / part, base / part, symlinks=True, ignore=shutil.ignore_patterns("__pycache__"))
   code, place = (base / "crates/furb-window/widgets/window.py").read_text(), "def load(name, code, at=None):\n"
   assert code.count(place) == 1, "the place of the control is gone"
-  (base / "crates/furb-window/widgets/window.py").write_text(code.replace(place, place + '  if name == "mine": return\n'))
+  (base / "crates/furb-window/widgets/window.py").write_text(code.replace(place, place + '  if name in ("mine", "early"): return\n'))
   each = {name: subprocess.run([sys.executable, "-B", __file__, name], env={**os.environ, "FURB_ROOT": str(base)}, capture_output=True, text=True) for name in names}
   shutil.rmtree(base, ignore_errors=True)
   held = [name for name, got in each.items() if f"{name}: FAULT" not in got.stdout]
