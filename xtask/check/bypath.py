@@ -17,6 +17,7 @@ from kills import ROOT, TMP, goes, sweep
 from placed import CP, small
 
 OWNERS, TIMES = 8, 3
+JUDGED = 'import pathlib, sys\nview = pathlib.Path(sys.argv[1]).parent / "crates/furb-window/widgets/seen.py"\nsys.exit(3 if view.exists() and "slow" in view.read_text() else 0)\n'
 CARGO = """#!/bin/sh
 grep -q SLOW kits/web/agent.py && while [ ! -e "$(dirname "$0")/../go" ]; do sleep 0.1; done
 grep -q BROKEN kits/web/agent.py && { echo "it is BROKEN"; exit 1; }
@@ -41,7 +42,7 @@ def laid(box, plant):
   for name in ("land", "all", "parts"):
     if plant: (main / f"xtask/check/{name}.py").write_text((main / f"xtask/check/{name}.py").read_text().replace(plant[1], plant[2]))
   for n in range(OWNERS): (main / f"kits/owner{n}").mkdir(); (main / f"kits/owner{n}/agent.py").write_text("# 0\n")
-  (main / "xtask/check/lives.py").write_text(""); (main / "xtask/check/judged.py").write_text("")  # its programs open no window
+  (main / "xtask/check/lives.py").write_text(""); (main / "xtask/check/judged.py").write_text(JUDGED)  # its programs open no window
   git("add", "-A", at=main); git("commit", "-qm", "test: The landing of this tree", at=main)
   git("clone", "-q", "--bare", "--shared", main, box / "origin", at=TMP); git("remote", "add", "origin", f"file://{box / 'origin'}", at=main)
   git("worktree", "add", "-q", "-b", "work", work, at=main); (main / "target").mkdir()
@@ -173,6 +174,8 @@ def beside(box, plant=None):
   if code: return f"the build did not land on a main that text had moved: {said}"
   if (ready / view).read_text() != text or (ready / "kits/web/agent.py").read_text() != "# SLOW\n": return "the build that ended later took the change of the window away"
   if git("log", "-2", "--format=%s", at=main).splitlines() != ["feat: A slow build", "fix: A view"]: return f"main holds {git('log', '-3', '--format=%s', at=main)}"
+  (main / view).write_text("# slow\n"); last = ready.resolve(); code, said = land("fix: A slow view", view)
+  if ready.resolve() != last or code != 1: return f"who uses furb gets a window that is slower: {code}: {said}"
 
 def walls(box, plant=None):
   """What is wrong when a landing brings Rust: above the wall it is refused unless it takes out as many lines as it adds, and documentation and tests count for none."""
@@ -218,7 +221,14 @@ def rounds(box, plant=None):
   text = "\n".join(text for _, text in plays)
   if "three, once more" in text: return f"one that was stopped is played again at once: {text}"
   if not re.search(r"one, once more by itself: fails again\. Since \w+, where it held, these changed: .*kits/web", text) or sum(bool(code) for code, _ in plays) != 1: return f"a fault that stays is not told with what changed: {text}"
-  if "two-1, once more by itself: holds" not in text: return f"what chance broke is not told as such: {text}"
+  if "two-1, once more by itself: holds, so chance" not in text: return f"what chance broke is not told as such: {text}"
+  for one in (main / ".git/xtask").glob("*.doubt"): one.unlink()
+  says("--next", "failed before on the same files: one four\n"); says("four", "four: holds (1 s)\n")
+  code, text = land("--after")
+  if code or "still red since" not in text: return f"a fault that stands goes without a word: {code}: {text}"
+  (main / "kits/web/agent.py").write_text("# 2\n"); git("commit", "-qm", "fix: Four", "--", "kits/web/agent.py", at=main)
+  text = land("--after")[1]
+  if "four, once more by itself: holds, so what landed since" not in text: return f"a fault that another tree found is not played again, or its repair is called chance: {text}"
 
 PLANTS = [  # what stands there, what takes its place, the law that must see it, and the part that holds this law
   ("a landing takes what others have open", "parts.put(names, ROOT", 'parts.put(["."], ROOT', "holds more than its path", race),
@@ -231,6 +241,9 @@ PLANTS = [  # what stands there, what takes its place, the law that must see it,
   ("a fault is told at its first play", "elif not doubts:", "elif False:", "before a second play", rounds),
   ("a check that was stopped is a doubt", "if not stopped: (state", "if True: (state", "was stopped is played again", rounds),
   ("a fault does not say since when it stands", "last.write_text(now)", "pass", "with what changed", rounds),
+  ("a fault that another tree found is passed over", 'if not (state / f"{name}.red").exists()]', "if False]", "another tree found", rounds),
+  ("a fault that stands goes unsaid", 'for red in sorted(state.glob("*.red"))', "for red in []", "without a word", rounds),
+  ("what a landing mended is called chance", "if first == now else", "if True else", "called chance", rounds),
   ("a draft is older than main", "base = min(reversed(bases)", "base = now or min(reversed(bases)", "takes back what landed", drafted),
   ("a draft lies over open lines", 'parts.merged(stands, old or b"", lands)', "lands", "takes the open line", drafted),
   ("a text from before takes back what landed", "and went and went <= new", "and not went and went <= new", "over an older text", overs),
@@ -243,6 +256,7 @@ PLANTS = [  # what stands there, what takes its place, the law that must see it,
   ("what main may hold rises", "if n > json.loads(held[0]", "if n < json.loads(held[0]", "that raises what main", walls),
   ("who takes out as many lines is refused", "if sum(files.values()) > 0}", "if files}", "as go, with a test", walls),
   ("a change of the window stands in the line of the builds", 'lane = "text" if all(', 'lane = "land" if all(', "waits for the build", beside),
+  ("a window is given to all before it was looked at", "if not fault and not text: stand", "if not fault: stand", "a window that is slower", beside),
   ("a build lands on the main from which it began", 'if must("git", "rev-parse", "main") != base:', "if False:", "that text had moved", beside),
   ("a path of another folder is taken", '[0] in ("..", ".")', '[0] in ("none",)', "outside", words),
 ]

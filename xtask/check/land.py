@@ -325,16 +325,16 @@ def land(branches, own="", draft=""):
   must("git", "merge", "-q", "--ff-only", must("git", "rev-parse", "HEAD"), at=ROOT)
   for tree_, branch in re.findall(r"(?m)^worktree (.*)\nHEAD .*\nbranch refs/heads/(.*)", must("git", "worktree", "list", "--porcelain", at=ROOT)):
     if branch in branches and ran("git", "merge", "-q", "--ff-only", "main", at=tree_)[0]: print(f"{tree_} keeps the main of before: commit there what is open, then git merge main")
-  if not fault and not behind: stand(at, ready)
-  moves.close()  # who uses furb has it now
+  if not fault and not text: stand(at, ready)
+  moves.close()  # who uses furb has it now, but for a text that is looked at first
   tell(f"main is {must('git', 'log', '-1', '--format=%h %s', at=ROOT)}")
   step("main moves")
   if len(went) > 1: tell("landed together:\n" + must("git", "log", "--reverse", "--format=  %h %s", f"{before}..main", at=ROOT))
   if behind: tell(f"target/ready stays on {last.name}, whose program is not that of this main: the next build takes these texts along")
-  elif text and (fault := looks(tell)):
+  elif text and not (fault := looks(tell)):  # main moved already, so no build waits for this look
     with open(ROOT / ".git/main.lock", "w") as moves:
       fcntl.flock(moves, fcntl.LOCK_EX)
-      if ready.resolve() == at: stand(last, ready)
+      if ready.resolve() == last or not ready.exists(): stand(at, ready)  # else a build that landed meanwhile took these texts along
   if fault: tell(stays(at, ready, before, fault))
   code, out = ran("git", "push", "-q", "origin", "main", at=ROOT)
   if code: tell(f"the push did not go, and the next landing brings it: {out.strip()}")
@@ -455,23 +455,24 @@ def after():
   if not doubts: print(trees(), flush=True)
   out = ran("cargo", "xtask", "check", doubts[0].stem if doubts else "--next", at=AFTER)[1]
   print(out.rstrip(), flush=True)
-  if doubts: doubts[0].unlink()
+  if doubts: first = doubts[0].read_text(); doubts[0].unlink()
   verdicts = re.findall(r"(?m)^([\w-]+): (holds|fails)(, stopped)?", out) + [(name, "holds", "") for name in " ".join(re.findall(r"(?m)^held before on the same files: (.*)", out)).split()]
   if not verdicts and "the round ended" not in out and "failed before on the same files" not in out: sys.exit("no check ran")
+  verdicts += [(name, "fails", "") for names in re.findall(r"(?m)^failed before on the same files: (.*)", out) for name in names.split() if not (state / f"{name}.red").exists()]  # another tree played it on these files, and nobody told it here
   for name, verdict, stopped in verdicts:
-    last = state / f"{name}.main"  # the last main on which it held
+    last, red = state / f"{name}.main", state / f"{name}.red"  # the last main on which it held, and the first one of a fault that was told
     if verdict == "holds":
-      last.write_text(now)
-      if doubts: print(f"{name}, once more by itself: holds, so chance or a busy machine broke it: a race of furb, or a bound of the check that is too close")
+      last.write_text(now); red.unlink(missing_ok=True)
+      if doubts: print(f"{name}, once more by itself: holds, so " + ("chance or a busy machine broke it: a race of furb, or a bound of the check that is too close" if first == now else f"what landed since {first[:8]} mended it, or chance broke it there"))
     elif not doubts:
-      if not stopped: (state / f"{name}.doubt").touch()  # one that was stopped says nothing of the files, and the round names it
+      if not stopped: (state / f"{name}.doubt").write_text(now)  # one that was stopped says nothing of the files, and the round names it
     else:
-      faults += 1
+      faults += 1; red.write_text(now)
       since = last.read_text() if last.exists() else ""
       changed = sorted({"/".join(path.split("/")[:2]) for path in must("git", "diff", "--name-only", since, now, at=AFTER).split()}) if since else []
       print(f"{name}, once more by itself: {'was stopped' if stopped else 'fails again'}. {f'Since {since[:8]}, where it held, these changed: ' + ' '.join(changed) if since else 'It never held on main'}", flush=True)
   if faults: sys.exit(f"{faults} checks do not hold")
-  print("no fault came twice")
+  print("no new fault came twice" + "".join(f"\nstill red since {red.read_text()[:8]}: {red.stem}" for red in sorted(state.glob("*.red"))))
 
 def main():
   words = sys.argv[1:]
