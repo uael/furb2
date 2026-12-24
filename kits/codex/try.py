@@ -392,11 +392,15 @@ SIDE = [  # what is used, when the free resets end, and the row of the side: a n
 ]
 
 
+KEPT = '~/.local/state/furb/%s.json'
+NEXT = [(KEPT % 'codex/torn', '{"en'), (KEPT % 'claude/accounts/main/limits', json.dumps({'windows': {'five_hour': [1, 4e9], 'seven_day': [1, 4e9]}}))]  # what stands beside: another kit has a limits.json too
+
+
 def foot(source):
   """What is wrong with what the foot and the side of the window say of the limits, or nothing."""
   other = [('3 agents work', 'dim')]
   for used, ends, model, want in FEET:
-    kept = [('limits', json.dumps({'windows': {'300': [used[0], 1015200], '10080': [used[1], ends]}})), ('resets', json.dumps({'ends': []})), ('torn', '{"en')]
+    kept = [(KEPT % 'codex/limits', json.dumps({'windows': {'300': [used[0], 1015200], '10080': [used[1], ends], 'a new name': [1, 4e9]}})), (KEPT % 'codex/resets', json.dumps({'ends': []})), *NEXT]
     space: dict = {'wrap': lambda _: lambda f: f, 'look': lambda **_: kept, 'json': json, 'agents': {'main': {'model': model}}, 'view': types.SimpleNamespace(agent='main'),
       'time': types.SimpleNamespace(strftime=time.strftime, localtime=time.gmtime), 'me': types.SimpleNamespace(now=1e6, offset=0, width=66, beside=False), 'dialogs': []}
     exec(source, space)
@@ -411,7 +415,7 @@ def foot(source):
     if space['codex_limits'](other) is not other:
       return 'it stands beside the keys of a question'
   for used, ends, want in SIDE:
-    kept[:2] = [('limits', json.dumps({'windows': {'300': [used[0], 1015200], '10080': [used[1], 1300000]}})), ('resets', json.dumps({'ends': ends}))]
+    kept[:2] = [(KEPT % 'codex/limits', json.dumps({'windows': {'300': [used[0], 1015200], '10080': [used[1], 1300000]}})), (KEPT % 'codex/resets', json.dumps({'ends': ends}))]
     got = space['codex_row']([('main', '', 'week', 0.5, 'accounts')], 36)
     if got != [('main', '', 'week', 0.5, 'accounts'), ('Codex', *want, '')]:
       return 'the side shows %r and not %r' % (got, want)
@@ -460,10 +464,13 @@ def main():
     return bool(bad)
   with open(os.path.join(HERE, 'window.py')) as file:
     shown = file.read()
-  wrong = [('at is None or at > me.now', 'True'), ('0 if resets < me.now else used', 'used'), ('if dialogs or me.beside', 'if dialogs'), ('if dialogs or me.beside', 'if me.beside'), ('!= "codex"', '== "none"'), ('if used < 0.8: return below', ''), ('free_(kept)[1] or ', ''),
+  wrong = [('if "/furb/codex/" not in path: continue', ''), (' if minutes.isdigit()', ''), ('at is None or at > me.now', 'True'), ('0 if resets < me.now else used', 'used'), ('if dialogs or me.beside', 'if dialogs'), ('if dialogs or me.beside', 'if me.beside'), ('!= "codex"', '== "none"'), ('if used < 0.8: return below', ''), ('free_(kept)[1] or ', ''),
     ('f"reset by {day}" if soon else ', ''), (', reverse=True', ''), ('[*(below or []), *[("Codex"', '[*[("Codex"'), ('[*(below or []), *[("   "', '[*[("   "')]
   for old, new in [('', ''), *wrong]:
-    seen = old in shown and foot(shown.replace(old, new) if old else shown)
+    try:
+      seen = old in shown and foot(shown.replace(old, new) if old else shown)
+    except ValueError as no:
+      seen = repr(no)
     if bool(seen) != bool(old):
       bad.append('the foot: %s' % (seen or 'the planted fault %r was not seen' % new))
   with open(os.path.join(HERE, 'codex.py')) as file:

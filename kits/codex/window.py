@@ -5,13 +5,14 @@ def kept_():
   """What codex.py wrote of the limits and of the free resets."""
   kept = {}
   for path, said in look(files=[CODEX, RESETS], most=4000):
+    if "/furb/codex/" not in path: continue  # another kit has a limits.json too, and only this one is of ChatGPT
     try: kept.update(json.loads(said))
     except ValueError: continue
   return kept
 
 def windows_(kept):
   """How much of each limit is used, as (share, span, when it ends)."""
-  return [(0 if resets < me.now else used, {"300": "5h", "10080": "week"}.get(minutes, f"{int(minutes) // 60}h"), resets) for minutes, (used, resets) in kept.get("windows", {}).items()]
+  return [(0 if resets < me.now else used, {"300": "5h", "10080": "week"}.get(minutes, f"{int(minutes) // 60}h"), resets) for minutes, (used, resets) in kept.get("windows", {}).items() if minutes.isdigit()]
 
 def ends_(used, resets): return time.strftime("until %a %H:%M", time.localtime(resets + me.offset)) if used >= 0.95 else ""
 
