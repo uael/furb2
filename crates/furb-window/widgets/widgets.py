@@ -616,7 +616,7 @@ def writes(a):
   return column(made, "", box(markdown(says_), edge="none", left=2, inset=2)) if says_ else made
 
 SAYS = re.compile(r"(?:(?:await )?(?:say|answer)\((?:text=|value=)?|(?:text|said|reply|words|message|answer_text) = (?=[rf]?(?:\"\"\"|\'\'\')))[rf]?(\"\"\"|\'\'\'|\"|\')")
-SAID = re.compile(r"\s*(?:await )?(?:say|answer)\((?:text=|value=)?[rf]?(\"\"\"|\'\'\'|\"(?!\"\")|\'(?!\'\'))(?:\\.|(?!\1).)*\1[^\n]*(?:\n|\Z)", re.S)  # a whole statement that speaks
+SAID = re.compile(r"\s*(?:await )?(?:say|answer)\((?:text=|value=)?[rf]?(\"\"\"|\'\'\'|\"(?!\"\")|\'(?!\'\'))(?:\\.|(?!\1)[^\\])*\1[^\n]*(?:\n|\Z)", re.S)  # a whole statement that speaks
 SPEAKS = re.compile(r"(?m)^(?:await )?(?:say|answer)\((?:text=|value=)?[rf]?[\"\']")
 @functools.lru_cache(20)
 def whole_code(code):
