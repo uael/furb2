@@ -146,9 +146,14 @@ def few_of(cards, most):
   return must + sorted(more, key=lambda c: (c[1][0] == 3, those.index(c[0]) if c[1][0] < 3 else 0))
 
 def rest_row(those):
-  """One row for all others: a press shows each, and the next one hides them again."""
+  """One row for all others: a press shows each."""
   busy = sum(c[1][0] == 1 for c in those)
-  return box(text(("show fewer" if over.rest else f"{len(those)} more" + (f", {busy} working" if busy else " idle"), "faint"), lead="  ", cut=True), edge="none", pad=2, on="idle all")
+  return box(text((f"{len(those)} more" + (f", {busy} working" if busy else " idle"), "faint"), lead="  ", cut=True), edge="none", pad=2, on="idle all")
+
+def end_row(under, indent):
+  """The row below the list: how many stand further down, and the way back to the short list, which stands here at any height of the window."""
+  more_ = (f"↓ {under} more" if under else "", "faint")
+  return box(text(("show fewer", "dim"), lead="  ", right=[more_], cut=True), edge="none", pad=2, on="idle all") if over.rest else text(more_, lead=indent)
 
 @widget("side")
 def side():
@@ -168,8 +173,9 @@ def side():
   most -= (len(others) + 1) * bool(near_)
   shown_ = few_of(cards, 12 if narrow else 4)
   rest_ = [c for c in cards if c not in shown_]
-  rows = [*(cards if over.rest else shown_), *[None] * bool(rest_)]  # the last row stands for all others
-  high = max(1, min(len(rows), most))
+  over.rest = over.rest and bool(rest_)
+  rows = cards if over.rest else [*shown_, *[None] * bool(rest_)]  # the last row stands for all others
+  high = max(1, min(len(rows), most - over.rest))
   over.names = min(max((len(c[0]) for c in rows if c), default=0), wide - 28)
   over.first = max(0, min(over.first, len(rows) - high))
   under = len(rows) - over.first - high
@@ -179,7 +185,7 @@ def side():
   if near_: head = [box(text(("Sessions", "dim"), right=hides_, cut=True, on="key ctrl+b"), edge="none", pad=2), box(text(*heads, cut=True), edge="none", pad=2, fill="fill" if len(cards) == 1 else "", on="agent main")]
   else: head = [box(text(*heads, right=hides_ if sum(len(said) for said, *_ in heads) < wide - 7 else None, cut=True, on="key ctrl+b"), edge="none", pad=2), *[blank] * narrow]
   team_ = narrow or len(cards) > 1
-  list_ = [*head * bool(near_ or team_), *[show("card", *c) if c else rest_row(rest_) for c in rows[over.first:over.first + high] if team_], *[text((f"↓ {under} more" if under else "", "faint"), lead="  " if not narrow else "    ")] * (team_ and len(rows) > high), *others]
+  list_ = [*head * bool(near_ or team_), *[show("card", *c) if c else rest_row(rest_) for c in rows[over.first:over.first + high] if team_], *[end_row(under, "  " if not narrow else "    ") for _ in [0] if team_ and (len(rows) > high or over.rest)], *others]
   if work_: list_ = [*list_, *[blank] * bool(list_), work_]
   left_ = me.height - len(list_) - (tall(work_) if work_ else 0) - sum(tall(n) + 1 for n in under_) - 3
   if not narrow and (files_ := show("changed", wide - 4, min(16, left_))): list_ += [*[blank] * bool(list_), box(files_, edge="none", pad=2)]

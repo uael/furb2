@@ -58,6 +58,8 @@ def reached():
   return now.sought
 def older(step):
   """Go through what he sent and that holds what he has typed. His draft waits at the end of it, and what he changed on the way is his new draft."""
+  if step > 0 and not draft.back and not draft.text and not draft.python and (i := next((i for i in reversed(items) if i.sort == "talk" and i.who == "@" + me.who and not getattr(i, "answers", False) and i.text[:1] != "/" and queued(i)), None)) and show("called back", i):
+    return fill(f"@{i.agent} " * (i.agent != view.agent) + i.text)
   if draft.back and (not reached() or whole(draft.text) != now.sought[-draft.back]): draft.back = 0
   if not draft.back: draft.held = whole(draft.text); now.sought = fits_it(draft.held)
   if not now.sought: now.missed = me.now + 2 if step > 0 and past.said else 0.0; return
@@ -92,6 +94,15 @@ def unread(i):
   if not a or i.at <= a.at or hasattr(i, "got") or i.to[:1] == "@" or not running(i.agent): return False
   if me.now - i.at < 1: again(1 - me.now + i.at)  # most are read in a moment, and a word for that is a flash
   return me.now - i.at >= 1
+
+def queued(i):
+  """Whether nobody reads a message before its agent goes on."""
+  return unread(i) or any(at <= i.at for _, at in states(i.agent)) or i.at > heard_until(i.agent)
+
+@widget("called back")
+def called_back(i):
+  """Whether a queued message of his leaves the queue as the arrow brings it into the input. A kit that can take words back does it: with none he gets a copy."""
+  return False
 
 @wrap("offers")
 def _(those):

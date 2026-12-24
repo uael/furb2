@@ -84,7 +84,8 @@ def top():
   if name == last: name = ""
   most = min(max(me.width // 3, 12), me.width - 2 * edge() - 18 - len(name) - len(last) - 26 * bool(trail.next) - sum(len(str(one[0])) for one in right))  # the end of the path in the room that is there, or none of it
   if len(before) > most: before = "…" + before[1 - most:] if most >= 10 else ""
-  return text(*[(name + "  ", "bold")] * bool(name), (last or "/", "" if name else "bold", "folder"), (f"  {before}" if before else "", "faint", "folder"), *[(f"   → {short(read["name"] or read["kind"] or "context", 24) if read else to}", "faint", "key alt+right") for to, read in trail.next[-1:]], lead=[("furb  ", "bold accent")] * (not fresh()) + [("← ", "dim", f"agent {home()}")] * (view.agent != home()) + [(view.agent + "  ", "bold", f"agent {home()}")] * (view.agent != "main"), right=right, cut=True)
+  if name and len(last) > me.width - 2 * edge() - 10 - len(name) - (len(view.agent) + 4) * (view.agent != "main") - sum(len(str(one[0])) for one in right): last = before = ""  # one letter of a folder says nothing, and the name stands beside it
+  return text(*[(name + "  ", "bold")] * bool(name), (last or "/" * (not name), "" if name else "bold", "folder"), (f"  {before}" if before else "", "faint", "folder"), *[(f"   → {short(read["name"] or read["kind"] or "context", 24) if read else to}", "faint", "key alt+right") for to, read in trail.next[-1:]], lead=[("furb  ", "bold accent")] * (not fresh()) + [("← ", "dim", f"agent {home()}")] * (view.agent != home()) + [(view.agent + "  ", "bold", f"agent {home()}")] * (view.agent != "main"), right=right, cut=True)
 
 # The room.
 
@@ -369,7 +370,7 @@ def talked(i):
   soon = hasattr(i, "got") and i.at + SOON - me.now  # what is confirmed at once says nothing of the way
   if soon and soon > 0: again(soon)
   mark = [] if soon and soon > 0 else shine("sending", "dim" if me.now - i.at < 5 else "warn") if not got else [("✓ received", "dim")] if hasattr(i, "got") else [(clock(i.at), "faint")]
-  if (mine or i.who[:1] == "@") and not getattr(i, "plain", False) and (unread(i) or any(at <= i.at for _, at in states(i.agent)) or i.at > heard_until(i.agent)): mark = [("queued  ", "dim"), *mark]  # nobody reads it before its agent goes on
+  if (mine or i.who[:1] == "@") and not getattr(i, "plain", False) and queued(i): mark = [("queued  ", "dim"), *mark]  # nobody reads it before its agent goes on
   if getattr(i, "answers", False) and getattr(i, "failed", False) and i.text.startswith("it was stopped"): return column("", text(("Stopped ", "dim"), (i.about, "dim"), lead=("■ ", "dim"), left=2, cut=True))  # that somebody stops his command is no fault of it
   if getattr(i, "answers", False) and getattr(i, "failed", False): return column("", text(plain(i.text), lead=("✗ ", "bad"), left=2))
   if getattr(i, "answers", False): return column("", box(markdown(i.text), edge="none", left=2, inset=2))
@@ -922,8 +923,8 @@ def summed(those, bad, alone):
     if k in ("write", "edit"):
       files = {}
       for b in of:
-        rows = changes(b) if k == "write" and not b.error else []
-        had = files.get(b.words[0], (0, 0)); files[b.words[0]] = had[0] + sum(r[0] == "+" for r in rows), had[1] + sum(r[0] == "-" for r in rows)
+        got, had = amount(b) if k == "write" and not b.error else (0, 0), files.get(b.words[0], (0, 0))
+        files[b.words[0]] = had[0] + got[0], had[1] + got[1]
       if not alone: made.append((f"changed {many(len(files), 'file')}", "")); continue
       made.append(("changed ", ""))
       for j, (path, (more, less)) in enumerate(files.items()):
@@ -1020,7 +1021,7 @@ def ran(a, named=False, whole=False):
       text(["\n".join(rows[-most:] if head else rows[1:]), "dim"], lead=("  ", "aside"), char=True, cut=False, most=most + 1, tail=True) if len(rows) > 1 else None)
   return text(*label(a), ("   " if last or code else "", ""), *code, [short(last, max(100, me.width)), "dim"], lead=sign(a), right=after(a, named), cut=not whole, on=f"open {a.agent} {a.name}")
 
-seen_diffs = {}
+seen_diffs, seen_amounts = {}, {}
 
 def before(a):
   """The text of a file as its agent last held it before a write, or None when nobody read it here."""
@@ -1029,6 +1030,12 @@ def before(a):
     if b is a: break
     if b.agent == a.agent and b.words[:1] == a.words[:1] and b.end is not None and not b.error: old = b.value if b.kind == "read" else b.words[1] if b.kind == "write" else old
   return old if isinstance(old, str) else None
+
+def amount(a):
+  """How many rows a change brought and took. It is counted once: each frame counted a million rows anew where an agent had written long files, and the window took a whole core."""
+  rows, held = changes(a), seen_amounts.get((a.agent, a.name))
+  if not held or held[0] is not rows: held = seen_amounts[a.agent, a.name] = rows, sum(r[0] == "+" for r in rows), sum(r[0] == "-" for r in rows)
+  return held[1:]
 
 def aligned(old, new):
   """The lines that stand in both texts, as blocks of [place in old, place in new, how many], with an empty one at the end. The lines that each text holds once lead, and what lies between two of them is searched only while it is small: the search of
@@ -1114,7 +1121,7 @@ def wrote_file(a, named=False, whole=False):
   """A change of a file: how many lines came and went, and the first of them."""
   if a.error: return show("call", a, named, whole)
   rows = changes(a)
-  more, less = sum(r[0] == "+" for r in rows), sum(r[0] == "-" for r in rows)
+  more, less = amount(a)
   head = text((a.words[0], "bold"), (f"  +{more}" if more else "", "good"), (f" −{less}" if less else "", "bad"), lead=sign(a), right=after(a, named), cut=True, on=f"file {a.words[0]}")
   whole = whole or folds.get(f"{a.agent} {a.name}")
   most = 400 if whole else 10
@@ -1434,10 +1441,11 @@ def every_model():
   """Each name that /model can take, with what it stands for: (name, its versions in small letters, what is said of it, whether it comes from a pattern). The one that answers comes first, then what is ready."""
   of, (has, _) = look(models=True), leveled(agents.get(view.agent, {}).get("model") or "")
   if of == listing.of and has == listing.has: return listing.rows
+  holds = agents.get(view.agent, {}).get("window")  # what its program tells of the one that answers, when the list does not
   rows, seen = [], set()
   for m in sorted(of, key=lambda m: (m["name"] != has, not m["ready"], m["name"].endswith("*"))):
     name, whole, of_all = m["name"].rstrip("*"), m.get("has") or {}, m["name"].endswith("*")
-    now_, what = "in use" * (m["name"] == has), ", ".join((v + reads(n)) if v != name else reads(n)[2:] for v, n in whole.items())
+    now_, what = "in use" * (m["name"] == has), ", ".join((v + reads(n)) if v != name else reads(n or v == has and holds)[2:] for v, n in whole.items()) or reads(name == has and holds)[2:]
     if of_all and m["ready"] and 0 < len(whole) <= HANDFUL:
       rows += [(v, "", "   ".join(filter(None, [reads(n)[2:], m.get("who") or "", "in use" * (v == has)])) or "ready", False) for v, n in whole.items() if v not in seen]
       seen.update(whole); continue
@@ -1660,7 +1668,7 @@ def foot():
     at, name = word(), got[now.pick % len(got)][0]
     if at[0] == "/model" and (way := mending(name)): return hints(("enter", f"run {way}", "enter"), *[("↑ ↓", "move", "")] * (len(got) > 1), ("esc", "close", "esc"))
     runs_ = at[0] == "/" and bool(one := command_of(name)) and not any(w["must"] for w in one[0])
-    return hints(("enter", "run" if runs_ else "select" if at[1] != name else "send", "enter"), *[("tab", "insert", "tab")] * runs_, *[("↑ ↓", "move", "")] * (len(got) > 1), ("esc", "close", "esc"))
+    return hints(("enter", "run" if runs_ else "select" if at[1] != name else "send", "enter"), *[("tab", "insert", "tab")] * runs_, *[("↑ ↓", "move", "")] * (len(got) > 1), ("esc", "close", "esc"), right=(f"for {view.agent} in this session", "faint") if at[0] in ("/model", "/effort") and not runs_ else ("", ""))
   back = [("esc", f"back to {home()}", "esc")] * (view.agent != home())
   offered_ = [one for one in show("offers") or [] if isinstance(one, tuple)]
   more_, twice = [one for one in offered_ if one[0] != "esc esc"], [one for one in offered_ if one[0] == "esc esc"]  # that key stands last, whatever it does now
@@ -2027,7 +2035,8 @@ def _(which):
   return [(f"{when(one.at)}  ", "dim"), (seconds(max(a.lasted for a in those)), "dim"), (f"  {short(' '.join(came.split()), 200)}" if came else "", "bad" if one.error else ""), (f"  {short(first, 400)}", "dim" if came else "")]
 @tip("fold")
 def _(which):
-  a = shown_as(which)[0].call
+  if not (one := shown_as(which)[0]): return []  # he went to another view, and the pointer rests where the program stood
+  a = one.call
   return [(f"{when(a.at)}  written in {seconds(a.end - a.at)} by {version(a) or a.words[0]}", "dim"), ("   click to fold, right-click for more", "faint")]
 @tip("came")
 def _(_): return [("click to see what it wrote", "faint")]

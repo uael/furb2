@@ -39,7 +39,8 @@ def aside(agent, row):
 
 def folded(below, i):
   """What was left stands as one line, which a click opens. Each way inside has a line of its own."""
-  if i.sort == "talk" and str(i.about if getattr(i, "answers", False) else i.text)[:8] == "/revert ": return None  # the change itself says it, where he pressed
+  if i.sort == "talk" and str(i.about if getattr(i, "answers", False) else i.text).startswith(("/revert ", "/unsay ")): return None  # the change itself says it, where he pressed
+  if i.sort == "talk" and i.key in unsaid(): me.laid[i.key] = 0; return None
   of = lambda i: aside(i.key.rpartition(".")[0], int(i.key.rpartition(".")[2]))
   ways, heads = of(i), []
   if not ways or ways[0][3] in cleared.get(ways[0][0], ()): return below  # /clear is of the window itself
@@ -58,6 +59,26 @@ def folded(below, i):
   return column("", *heads, below) if heads else below
 
 for sort in "talk", "program", "ask", "note": wrap(sort)(folded)
+
+called = types.SimpleNamespace(key=None, keys=set())
+def unsaid():
+  """The messages that a person called back, by their key, from his press on. One that was refused stands there again."""
+  asked = [(p["line"].get("to"), p["line"].get("command") or "") for p in state("sent").values()]
+  if called.key != (key := (len(orders), len(every), asked)):
+    those = {f"{agent}.{line[7:]}" for agent, line in [*asked, *((agent, line) for (agent, _), line in orders.items())] if line[:7] == "/unsay "}
+    called.key, called.keys = key, those and those - {f"{i.agent}.{i.about[7:]}" for i in every if i.sort == "talk" and str(i.about)[:7] == "/unsay " and getattr(i, "failed", False)}
+  return called.keys
+
+@wrap("called back")
+def _(below, i):
+  agent, _, row = i.key.rpartition(".")
+  if not row.isdigit() or not can(agent): return below
+  send(command=f"/unsay {row}", to=agent)
+  return True
+
+@on("told")
+def late(line, said):
+  if line[:7] == "/unsay " and said[:8] == "Too late": notice("too late to take it back, so what you send now is a new message", "warn")
 
 @wrap("hides")
 def keeps(below, a):
