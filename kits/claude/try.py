@@ -834,6 +834,38 @@ def window(shown):
   return failed
 
 
+FIRSTS = [  # what stands in settings.json, more of the environment, and the model that furb begins with
+  ({'model': 'opus', 'effortLevel': 'low', 'modelSettings': {'claude-opus-5-6': {'effortLevel': 'high'}, 'claude-opus-4-8': {'effortLevel': 'max'}, 'claude-sonnet-5-5': {'effortLevel': 'medium'}}}, {}, 'opus/high'),
+  ({'model': 'opus', 'effortLevel': 'low', 'modelSettings': {'claude-opus-10-1': {}, 'claude-opus-5-6': {'effortLevel': 'high'}}}, {}, 'opus'),
+  ({'model': 'claude-sonnet-5-5[1m]', 'modelSettings': {'claude-sonnet-5-5': {'effortLevel': 'medium'}}}, {}, 'claude-sonnet-5-5/medium'),
+  ({'model': 'opus[1m]', 'effortLevel': 'low'}, {}, 'opus/low'),
+  ({'model': 'opus'}, {'ANTHROPIC_MODEL': 'haiku'}, 'haiku'),
+  ({'model': 'opusplan'}, {}, 'sonnet'),
+  ({'model': 'strata-local', 'effortLevel': 'low'}, {}, None),
+  ({'theme': 'dark'}, {}, None),
+  (None, {}, None),
+]
+
+
+def firsts(folder, program):
+  """What is wrong with the model of the first start, or nothing. It is what a person set in Claude Code, and when he last used that."""
+  for n, (said, more, want) in enumerate(FIRSTS):
+    home = os.path.join(folder, 'home%d' % n)
+    os.mkdir(home)
+    for name, text in ('settings.json', '{"half' if said is None else json.dumps(said)), ('history.jsonl', ''):
+      with open(os.path.join(home, name), 'w') as file:
+        file.write(text)
+    os.utime(os.path.join(home, 'settings.json'), (1000, 1000))
+    os.utime(os.path.join(home, 'history.jsonl'), (2000, 2000))
+    env = dict({name: value for name, value in os.environ.items() if name != 'ANTHROPIC_MODEL'}, CLAUDE_CONFIG_DIR=home, **more)
+    ask = lambda: json.loads(subprocess.run([sys.executable, program, 'first'], stdin=subprocess.DEVNULL, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True).stdout or '{}')
+    if ask() != {'model': want, 'at': 2000, 'of': 'Claude Code'}:
+      return '%s gives %s' % (said, ask())
+  env['CLAUDE_CONFIG_DIR'] = os.path.join(folder, 'none')
+  if ask() is not None:
+    return 'with no Claude Code it gives %s' % ask()
+
+
 def main():
   if sys.argv[1:] == ['window']:
     failed = window(read(HERE, 'window.py'))
@@ -900,6 +932,14 @@ def main():
       bad = offers(folder, os.path.join(folder, 'claude.py'))
       if bool(bad) != bool(old):
         failed.append('the first screen: %s' % (bad or 'the planted fault %r was not seen' % new))
+  for old, new in ('', ''), ("or one.startswith('claude-%s-' % name)", ''), ('[int(part) for part in re.findall(r\'\\d+\', one)]', 'one'), ("os.environ.get('ANTHROPIC_MODEL') or ", ''), ('if name and each is not None:', 'if False:'), ("max(used), 'of'", "min(used), 'of'"), ("{'opusplan': 'sonnet'}", '{}'), ("re.sub(r'\\[\\w+\\]$', '', ", 'str('):
+    with tempfile.TemporaryDirectory() as folder:
+      for name, text in sources.items():
+        with open(os.path.join(folder, name), 'w') as file:
+          file.write(text.replace(old, new) if old else text)
+      bad = (not old or old in sources['claude.py']) and firsts(folder, os.path.join(folder, 'claude.py'))
+      if bool(bad) != bool(old):
+        failed.append('the first model: %s' % (bad or 'the planted fault %r was not seen' % new))
   failed += window(shown)
   for old, new in ('', ''), ("until=dict.fromkeys(known['until'], 0), ", ''), ("if self.settings['order'] == 'reset' else lambda", "if False else lambda"), ('* (ends > time.time())', ''), ("' for ' + ' and '.join(shut)", "''"), ('yet\']) + free)', 'yet\']))'):
     with tempfile.TemporaryDirectory() as folder:

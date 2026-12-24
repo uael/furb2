@@ -409,6 +409,37 @@ def foot(source):
       return 'the side shows %r and not %r' % (got, want)
 
 
+FIRSTS = [  # what stands in config.toml, and the model that furb begins with
+  ('# mine\nmodel = "gpt-6-astra"\nmodel_reasoning_effort = "medium" # enough\n[projects."/w"]\nmodel = "wrong"\n', 'codex/gpt-6-astra/medium'),
+  ("model = 'gpt-6-luna'\nmodel_reasoning_effort = 'minimal'\n", 'codex/gpt-6-luna'),
+  ('profile = "deep"\nmodel = "gpt-6-luna"\nmodel_reasoning_effort = "low"\n[profiles.fast]\nmodel = "wrong"\n[profiles.deep]\nmodel_reasoning_effort = "high"\n', 'codex/gpt-6-luna/high'),
+  ('model = "llama"\nmodel_provider = "here"\n[model_providers.here]\nname = "x"\n', None),
+  ('model_context_window = 1000\n', None),
+]
+
+
+def firsts(source):
+  """What is wrong with the model of the first start, or nothing. It is what a person set in the program codex, and when he last used that."""
+  with tempfile.TemporaryDirectory() as folder:
+    program, home = os.path.join(folder, 'codex.py'), os.path.join(folder, 'home')
+    os.mkdir(home)
+    with open(program, 'w') as file:
+      file.write(source)
+    def ask(home=home):
+      ran = subprocess.run([sys.executable, program, 'first'], stdin=subprocess.DEVNULL, env=dict(os.environ, CODEX_HOME=home), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True)
+      return json.loads(ran.stdout or '{}')
+    for text, want in FIRSTS:
+      for name, said in ('config.toml', text), ('history.jsonl', ''):
+        with open(os.path.join(home, name), 'w') as file:
+          file.write(said)
+      os.utime(os.path.join(home, 'config.toml'), (1000, 1000))
+      os.utime(os.path.join(home, 'history.jsonl'), (2000, 2000))
+      if ask() != {'model': want, 'at': 2000, 'of': 'Codex'}:
+        return '%r gives %s' % (text, ask())
+    if ask(folder + '/none') is not None:
+      return 'with no codex it gives %s' % ask(folder + '/none')
+
+
 def main():
   only = sys.argv[1:]
   cases, plants = only or list(CASES), [one for one in PLANTED if not only or one[0] in only]
@@ -425,7 +456,13 @@ def main():
     seen = old in shown and foot(shown.replace(old, new) if old else shown)
     if bool(seen) != bool(old):
       bad.append('the foot: %s' % (seen or 'the planted fault %r was not seen' % new))
-  print('%d cases, the foot, %d planted faults, %d do not hold' % (len(CASES), len(PLANTED) + 11, len(bad)))
+  with open(os.path.join(HERE, 'codex.py')) as file:
+    source = file.read()
+  for old, new in ('', ''), ('said(parts[0])', 'said(text)'), ("== 'openai' else None", "else None"), ("not in (None, 'none', 'minimal')", "is not None"), ("name = held.get('profile')", 'name = None'), ("max(used), 'of'", "min(used), 'of'"):
+    seen = (not old or old in source) and firsts(source.replace(old, new) if old else source)
+    if bool(seen) != bool(old):
+      bad.append('the first model: %s' % (seen or 'the planted fault %r was not seen' % new))
+  print('%d cases, the foot, the first model, %d planted faults, %d do not hold' % (len(CASES), len(PLANTED) + 16, len(bad)))
   print('\n'.join(bad))
   return bool(bad)
 

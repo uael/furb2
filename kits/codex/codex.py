@@ -443,6 +443,8 @@ def who():
 def main():
   if sys.argv[1:2] == ['who']:
     return who()
+  if sys.argv[1:2] == ['first']:
+    return first()
   if sys.argv[1:2] == ['login']:
     return login(os.path.expanduser(sys.argv[2]), '--device' in sys.argv)
   ask = load('ask.json')
@@ -465,6 +467,26 @@ def main():
     say(waits='%s: %s. It is asked again then' % (kind, why), until=until)
     while time.time() < until:  # the clock of the wall also passes while the machine sleeps
       time.sleep(min(20, max(0.05, until - time.time())))
+
+
+def first():
+  """Say which model and effort a person set in the program codex, and when he last used it, for the first start of furb. No model is one that he left to codex."""
+  folder = os.path.expanduser(os.environ.get('CODEX_HOME') or '~/.codex')
+  used = [os.path.getmtime(path) for path in (os.path.join(folder, name) for name in ('config.toml', 'history.jsonl')) if os.path.exists(path)]
+  try:
+    with open(os.path.join(folder, 'config.toml')) as file:
+      text = file.read()
+  except (OSError, ValueError):
+    text = ''
+  # Python 3.9 reads no TOML. What is asked for stands as a word in quotes, before the first table or in the one of his profile.
+  parts = re.split(r'(?m)^[ \t]*\[+[ \t]*([^\]\n]*?)[ \t]*\]+.*$', text)
+  said = lambda part: dict(re.findall(r'(?m)^[ \t]*(model|model_reasoning_effort|model_provider|profile)[ \t]*=[ \t]*["\']([^"\'\n]*)["\']', part))
+  held, tables = said(parts[0]), dict(zip(parts[1::2], parts[2::2]))
+  name = held.get('profile')
+  held.update(next((said(tables[key]) for key in ('profiles.%s' % name, 'profiles."%s"' % name) if name and key in tables), {}))
+  model = held.get('model') if held.get('model_provider', 'openai') == 'openai' else None  # another one is no model of his subscription
+  effort = held.get('model_reasoning_effort')
+  print(json.dumps({'model': model and 'codex/' + model + ('/' + effort if effort not in (None, 'none', 'minimal') else ''), 'at': max(used), 'of': 'Codex'} if used else None))
 
 
 if __name__ == '__main__':

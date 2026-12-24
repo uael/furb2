@@ -75,6 +75,8 @@ What the program says at an error stands in https://code.claude.com/docs/en/erro
 | How a refused token is known | By the answer of a reply, kept in `payer.json` with a mark of the token | 88. `claude auth status` (0) says that it is signed in with any token |
 | An account that Claude shut, such as one on hold | All asks leave it alone for a day, `/account NAME` tries it at once, and with no other one a person is asked | 88. As one that is signed out (20), each reply asked it again. As a full one (30), it was asked each minute |
 
+`claude.py first` says which model and effort he set in Claude Code and when he last used that, for the first start of furb, and `codex.py first` the same of codex: `{"model": "opus/high", "at": 1798060633, "of": "Claude Code"}`, no model when he left it to that program, and null when he never used it (90). Of a name such as `opus` the effort is that of its newest version in `modelSettings`, since no one knows before the first reply which version answers.
+
 ## What proved false
 
 - **What one process says of the login holds for all.** One "Not logged in" stopped each session of the Mac for a minute at a time, while the same login served others. Each ask now finds out for itself.

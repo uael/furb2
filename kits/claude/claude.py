@@ -508,5 +508,27 @@ def show(name=None):
     print(*pool.map(told, accounts.line()), sep='\n')
 
 
+def first():
+  """Say which model and effort a person set in Claude Code, and when he last used it, for the first start of furb. No model is one that he left to Claude Code."""
+  folder = os.path.expanduser(os.environ.get('CLAUDE_CONFIG_DIR') or '~/.claude')
+  used = [os.path.getmtime(path) for path in (os.path.join(folder, name) for name in ('settings.json', 'history.jsonl')) if os.path.exists(path)]
+  try:
+    with open(os.path.join(folder, 'settings.json')) as file:
+      said = json.load(file)
+  except (OSError, ValueError):
+    said = {}
+  name = re.sub(r'\[\w+\]$', '', os.environ.get('ANTHROPIC_MODEL') or said.get('model') or '')
+  name = {'opusplan': 'sonnet'}.get(name, name)  # Opus only while he plans
+  if not re.fullmatch(r'claude-[\w.-]+|haiku|sonnet|opus|fable', name):
+    name = None
+  each = said.get('modelSettings')  # the effort of each model by its whole name, and before 2.1.251 one for all
+  if name and each is not None:
+    mine = [one for one in each if one == name or one.startswith('claude-%s-' % name)]
+    newest = max(mine, key=lambda one: [int(part) for part in re.findall(r'\d+', one)], default=None)
+    said = each.get(newest) or {}
+  effort = said.get('effortLevel')
+  print(json.dumps({'model': name and name + ('/' + effort if effort else ''), 'at': max(used), 'of': 'Claude Code'} if used else None))
+
+
 if __name__ == '__main__':
-  {'who': who, 'accounts': show, 'sign_in': sign_in, 'signed': signed}[sys.argv[1]](*sys.argv[2:]) if sys.argv[1:] else main()
+  {'who': who, 'first': first, 'accounts': show, 'sign_in': sign_in, 'signed': signed}[sys.argv[1]](*sys.argv[2:]) if sys.argv[1:] else main()
