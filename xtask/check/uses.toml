@@ -5,7 +5,7 @@
 # another machine in that week, so neither stands here.
 
 person = [
-  { use = "He writes to an agent while it works, and it hears him in the same task", n = 795, case = "xtask/check/orders.py a message to an ask that closes wakes nobody" },
+  { use = "He writes to an agent while it works, and it hears him in the same task", n = 795, case = "xtask/check/orders.py a person speaks while the model works" },
   { use = "He comes back to a talk, and sees what is new since he last looked", n = 276, case = "xtask/check/window.py returns" },
   { use = "He speaks with a session by voice", n = 248, case = "kits/voice/try.py" },
   { use = "He opens a session again after its daemon, a window or the machine stopped, and it goes on", n = 81, case = "xtask/check/kills.py" },
