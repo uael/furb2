@@ -418,7 +418,7 @@ class Walk:
     """The call that several programs await, with those that must still await it after this event."""
     furb, one, awaits = self.furb, self.kernel.names.get("common"), self.kernel.names.get("awaits", {})
     if event[0] not in ("stop", "tick") or not one or one.done() or event[1:] == (one.id,): return
-    left = [n for n, timed in awaits.items() if n in furb.running and not (timed if event[0] == "tick" else event[1] in (n, furb.running[n].of.id))]
+    left = [n for n, timed in awaits.items() if n in furb.running and not (timed if event[0] == "tick" else event[1] in (n, furb.running[n].ask.id))]
     return left and (one, left)
 
   def step(self, *event):
