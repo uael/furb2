@@ -1586,7 +1586,8 @@ def one(given):
     return (fault := plays(TEXTS, f, key)) and f"{name}: {fault}"
   owner, name, old, new = plants()[number]
   wrong = {**TEXTS, owner: TEXTS.get(owner, KERNEL).replace(old, new)}
-  caught = next((f"{which}: {fault}" for _, which, f, key in scenes if (fault := plays(wrong, f, key)) and not plays(TEXTS, f, key)), None)  # one that breaks on the right text, such as of a kit that somebody writes now, proves nothing
+  near = sorted(scenes, key=lambda scene: (scene[0] != (owner if owner in CHECKS else None), scene[2] is streamed))  # those of its own part see it nearly always, and in 0.02 s, where all before them took 4 s. The dearest scene comes last
+  caught = next((f"{which}: {fault}" for _, which, f, key in near if (fault := plays(wrong, f, key)) and not plays(TEXTS, f, key)), None)  # one that breaks on the right text, such as of a kit that somebody writes now, proves nothing
   if not caught:  # a new kit or event changes each walk, so one seed misses by chance
     caught, name_, n = next(((f, s, n) for s in (f"{seed}{again}" for again in ("", " b", " c", " d")) for n in range(walks) if (f := walk(wrong, s, n)[0])), (None, "", 0))
     if caught and (right := walk(TEXTS, name_, n)[0]): return False, f"planted in {owner}: {name}: NOT SEEN, since the right text breaks there too, as orders.py --walk {n} '{name_}' tells: {right[:300]}"
