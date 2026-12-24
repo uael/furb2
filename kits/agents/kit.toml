@@ -11,6 +11,11 @@ type = "number"
 default = 6
 about = "How many agents that one agent began for its own work may owe it an answer at once. One more is refused, and consult() waits for a place. What a person begins does not count. 0 sets no bound"
 
+[settings.deep]
+type = "number"
+default = 5
+about = "How many agents may stand one below the other, each begun by the one above it, so that a chain in which each begins the next one ends. What a person begins stands at the top. 0 sets no bound"
+
 [settings.clean]
 type = "number"
 default = 7

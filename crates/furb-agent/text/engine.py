@@ -779,7 +779,7 @@ def _clock(p):
   was, me.turned = getattr(me, "turned", now), now
   if p.first_programs or now - getattr(me, "clock", 0) < 1800 and getattr(me, "clocked", "") == me.model and any(t[0] == "turn" and " UTC" in t[1] for t in history): return ""
   me.clock, me.clocked, away, on = now, me.model, (now - was) / 60, getattr(me, "machine", "")
-  return f" on {_time.strftime('%a %d %B %Y, %H:%M', _time.gmtime(now))} UTC{f', {away:.0f} min after your last turn' * (away >= 10)}{f', on {on}' * bool(on)}, with the model {me.model}{' at its default effort' * (not re.search('/(none|minimal|low|medium|high|xhigh|max|ultra)$', me.model))}"
+  return f" on {_time.strftime('%a %d %B %Y, %H:%M', _time.gmtime(now))} UTC{f', {away:.0f} min after your last turn' * (away >= 10)}{f', on {on}' * bool(on)}, you are {me.name} with the model {me.model}{' at its default effort' * (not re.search('/(none|minimal|low|medium|high|xhigh|max|ultra)$', me.model))}"
 
 def _same():
   """How many of its turns the model was asked with before, which its provider has in its cache. A past that was cut keeps fewer, and a reply that was still written then is sent whole."""

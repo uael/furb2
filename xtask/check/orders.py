@@ -861,7 +861,7 @@ def dated(texts, Walk):
   give = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
   if "UTC" in turns()[0]: return f"the setup reads {turns()[0]!r}"
   w.give(next(n for n, a in w.open.items() if a[0] == "first_programs"), ["x = 1", 0])
-  if "on Fri 15 January 2027, 08:00 UTC, on linux x86_64, Asia/Tokyo, with the model script at its default effort: answer()" not in turns()[-1]: return f"its first turn is {turns()[-1]!r}"
+  if "on Fri 15 January 2027, 08:00 UTC, on linux x86_64, Asia/Tokyo, you are agent1 with the model script at its default effort: answer()" not in turns()[-1]: return f"its first turn is {turns()[-1]!r}"
   w.now += 60; give("print(1)")
   if "UTC" in turns()[-1]: return f"a minute later it reads {turns()[-1]!r}"
   w.furb.me.model = "other/high"; give("print(5)")
@@ -1182,6 +1182,17 @@ def dropped(texts, Walk):
     if told != want: return f"{code} tells {told} and not {want}"
   w = Walk(texts, []); w.say(""); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('exit 3', ok=None)\nprint('went on')", 100]); w.give(next(n for n, a in w.open.items() if a[0] == "bash"), [3, "three"])
   if "$ exit 3, exit 3, 1 of 1 lines\nthree\nwent on" not in "".join(t[1] for t in w.furb.history + w.furb.inbox if t[0].startswith("from reply")): return "ok=None raises at a code, or hides it"
+
+@own("a gather that gives back its faults")
+def given_back(texts, Walk):
+  """A program asked gather() for the faults as values, and while another call of it ran each fault was told as one that nobody awaits. One that is truly left alone is still told."""
+  for code, want in (("got = await asyncio.gather(bash('pwd'), config('effort'), return_exceptions=True)\nprint(got[1])", 0), ("async def lost(): await config('effort')\nleft = loop().create_task(lost())\nawait bash('pwd')", 1)):
+    w = Walk(texts, []); w.say(""); open_ = lambda kind: next(n for n, a in w.open.items() if a[0] == kind)
+    w.give(open_("reply"), [code, 100]); w.give(open_("config"), None, "no setting has the name effort"); w.give(open_("bash"), [0, "here"])
+    told = "".join(t[1] for t in w.furb.history + w.furb.inbox)
+    if told.count("A task raised that nobody awaits") != want or "no setting has the name effort" not in told: return f"{code} tells {told[-600:]}"
+
+KERNEL_PLANTS += [("a fault that a gather gives back is told as lost", " or id(t) in held: continue", ": continue")]
 
 @own("what came of a statement that failed")
 def comes(texts, Walk):

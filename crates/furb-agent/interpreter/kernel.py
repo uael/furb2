@@ -159,9 +159,10 @@ def rest():
 
 def raised():
   """Tell the fault of each task that ended and that nobody awaited. Python tells it once the collector finds the task, which is at no moment of a log."""
-  while loop.ended:
-    t = loop.ended.pop(0)
-    if not t._log_traceback: continue
+  held = {id(one) for t in asyncio.all_tasks(loop) for one in getattr(t._fut_waiter, "_children", ())}  # a gather that gives back faults looks at them once all have ended
+  ended, loop.ended[:] = [*loop.ended], [t for t in loop.ended if id(t) in held]
+  for t in ended:
+    if not t._log_traceback or id(t) in held: continue
     context = t.get_context()
     if p := furb.hearer(context.get(furb.asking)): p.unread = True
     furb.to_inbox(f"from {context.get(program) or t.get_name()}", f"A task raised that nobody awaits:\n{furb._fault(t.exception())}")

@@ -1,9 +1,13 @@
 """agents: others beside you. Do the work of your own part yourself, and take one for a judgment, a large reading, or work that would hold you up. A fresh one knows only what you tell it, so it judges well. A fork is you, with each name and turn, for the price of a cached read. Let one write a file and the others give back values. A long list goes to a few, each with a share."""
 
 def start_agent(label, model="", first_programs=(), bare=False):
-  """Begin a fresh agent that you ask more than once, for its name: await ask(str, brief, await start_agent("judge", "haiku")). first_programs run before anybody asks it: ["me.cwd = 'crates/log'", "await skill('rust')"]. Several that begin alike are forks of one such, from its cache. bare=True leaves out the instructions and skills that others begin with, as for one that judges what you send it.
-  One that answered rests out of sight until you ask again. await agents() lists all, await models() what can answer, read("agent://judge", span(-40)) shows what one did, and retire("judge") ends it."""
+  """Begin a fresh agent that you ask more than once, for its name: await ask(str, brief, await start_agent("judge", "haiku")). first_programs run before anybody asks it: ["me.cwd = 'crates/log'", "await skill('rust')"]. bare=True leaves out the instructions and skills that others begin with, as for one that judges what you send it.
+  One that answered rests out of sight until you ask again. await agents() lists all, read("agent://judge", span(-40)) shows what one did, and retire("judge") ends it."""
   return _begin(label, "", model, None, first_programs, bare)
+
+async def models():
+  """The models that can answer now, as {name: its efforts}. One of another maker sees what you overlook."""
+  return {one["name"]: one["efforts"] for one in await talk("", look="", models=True) if one["ready"]}
 
 def fork(label="fork", keep=None, source="", model="", first_programs=()):
   """Begin a copy of you as you stand, for its name, or of source, an agent that has read much. keep picks what your copy reads of your past, as in forget(): fork(keep=lambda history: history[:40]) is you at an earlier point."""
@@ -15,10 +19,7 @@ async def consult(answer_type, message, who=""):
 
 async def handover(label="work", keep=None):
   """Hand each ask that you owe to a fork, so that you are free to talk, as for long work. Its answers are yours."""
-  owed = [p for p in asks.values() if p.id not in ("room", "setup")]
-  name = await fork(label, _with(owed, keep))
-  for p in owed: loop().create_task(_hand(p, name))
-  return name
+  return await _handover(label, keep)
 
 def pause(name="", why="", minutes=0):
   """Ask no model for that agent, or for you, nor for those that it began, until wake(name) or the minutes pass. What runs goes on. A limit needs no pause: requests wait there."""
@@ -32,6 +33,12 @@ def wake(name=""):
 COMMANDS = {"agents": "See the agents and their work", "models": "List the models", "cost": "See the tokens that were used", "pause": "Pause the agent", "wake": "Go on after a pause", "rename": "Rename an agent", "recap": "See what happened since a moment", **dict.fromkeys("start_agent fork consult handover retire step".split(), "")}
 WORDS = {"pause": {"name": "agent that goes on", "why": ""}, "wake": {"name": "paused agent"}, "step": {"name": "paused agent"}, "retire": {"name": "agent"}, "recap": {"since": ["today", "2h", "yesterday"]}, "rename": {"name": "agent", "new": ""}, "fork": {"source": "agent", "model": "model"}, "consult": {"who": "agent"}, "start_agent": {"model": "model"}}
 import json, shlex as _shlex
+
+async def _handover(label, keep):
+  owed = [p for p in asks.values() if p.id not in ("room", "setup")]
+  name = await fork(label, _with(owed, keep))
+  for p in owed: loop().create_task(_hand(p, name))
+  return name
 
 async def agents(ended=False):
   """Each agent of the session: who made it, its model, what it read and spent, and what each of its asks waits for. With ended also those whose past alone stands."""
@@ -62,17 +69,13 @@ def _cut(value):
 def retire(name, delete=False):
   """End an agent. Its past stays, await read("agent://judge", span(-40)), unless you delete it."""
   me.begun.pop(name, None)
-  return talk(name, end="delete" if delete else "keep")
+  return talk(name, end="delete" if delete else "keep", made=lambda _: f"{name} has ended" + ", and its past is gone" * delete)
 
 def rename(name, new):
   """Give an agent another name. It stays the same agent, with its past, what it owes and what runs, and a word to the older name still reaches it."""
   a = talk(name, rename=new)
   a.add_done_callback(lambda _: a.cancelled() or a.exception() or name in me.begun and me.begun.update({new: me.begun.pop(name)}))
   return a
-
-async def models():
-  """The models that can answer now, each with its efforts. One of another maker sees what you overlook: await consult(str, question, start_agent("critic", "codex/gpt-6.3-astra/high")), with a name of this list."""
-  return {one["name"]: one["efforts"] for one in await talk("", look="", models=True) if one["ready"]}
 
 async def cost():
   """What each agent of the session spent on each model, in tokens."""
@@ -201,11 +204,13 @@ def _spoken(who, to, *_):
 def _begin(label, source, model, keep, first_programs, bare=False, once=False):
   """keep runs here and once, so its fault stands at the line that called it and no copy is made. The copy finds in its sandbox the parts that it must let go."""
   person = (getattr(asking.get(), "who", "") or "")[:1] == "@"
+  deep = 1 if person else me.given.get("deep", 0) + 1
+  if not person and 0 < settings["deep"] < deep: raise Refused(f"you stand {deep - 1} agents below the first one, each begun by the one above it, and /config kits.agents.deep lets no more. Do this work yourself, or answer who asked you with what is left, so that he shares it out")
   if not once and not person: _crowded()
   if keep is not None and source != me.name:
     if callable(keep): raise Refused("a function picks from your own past alone. Of another agent name the parts: keep=['ask12', 'reply14'], or cut there: first_programs=[\"forget(lambda history: history[:40], '')\"]")
     first_programs, keep = [f"forget({[*keep]!r}, '')", *first_programs], None
-  given = {"by": me.name} | ({"kept": True} if person else {}) | ({"first_programs": [*first_programs]} if first_programs else {}) | ({"bare": True} if bare else {}) | ({"own": bool(model) or _own_model()} if model or source in ("", me.name) else {})
+  given = {"by": me.name, "deep": deep} | ({"kept": True} if person else {}) | ({"first_programs": [*first_programs]} if first_programs else {}) | ({"bare": True} if bare else {}) | ({"own": bool(model) or _own_model()} if model or source in ("", me.name) else {})
   if keep is not None:
     own = {id(t) for t in _picked(keep)}
     given["cut"] = next(f"{n}" for n in range(len(_cuts) + 1) if f"{n}" not in _cuts)

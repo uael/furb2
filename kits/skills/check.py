@@ -291,7 +291,7 @@ def offers(texts, Walk):
     ".agents/skills/both/SKILL.md": place("both", "'The near one.'"), "furb://kits/team/skills/t/SKILL.md": place("t", "Use before you t."), "~/.claude/skills/own/SKILL.md": place("own", "Own.", "metadata:\n  github: https://x.y/a\n"), "~/up/.agents/skills/above/SKILL.md": place("above", "Above."), ".git/HEAD": "ref"}
   w = stood(texts, Walk, has, about='{"plugins": {"shop": "/plug"}, "here": "https://x.y/a/b"}')
   def seen(files=(), kit="", **_): return json.loads(w.about) if kit else w.good("files", [files, {}, 1500, "."])
-  window = {"complete": lambda sign: lambda f: f, "look": seen, "me": types.SimpleNamespace(config={"keys": [{"key": "a.b", "value": 1}]}), "re": re, "types": types, "fnmatch": fnmatch}
+  window = {"complete": lambda sign: lambda f: f, "wrap": lambda kind: lambda f: f, "look": seen, "me": types.SimpleNamespace(config={"keys": [{"key": "a.b", "value": 1}]}), "re": re, "types": types, "fnmatch": fnmatch}
   exec(pathlib.Path("kits/skills/window.py").read_text(), window)
   got, found = dict(window["skills"]("")), w.furb.me.skills
   if {*got} != {*found}: return f"the window offers {sorted(got)}, and the agent has {sorted(found)}"
