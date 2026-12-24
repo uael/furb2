@@ -1,8 +1,6 @@
 """schedule in the window: what begins by itself, how its last run ended, and what a person does about it."""
 own = state("schedule", on="", first=0)
 
-SPIN = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
-def spin(): again(0.12); return SPIN[int(me.now * 8) % len(SPIN)]
 
 def those():
   """Each job of each agent, what comes next first, then what came once and is over. An agent tells them by one open call, with times as seconds from it."""
@@ -47,7 +45,7 @@ def acts(r):
 def one(r, on):
   form, left = when(r)
   (said, style), ago = ended(r)
-  sign = (spin() + " ", "accent") if runs(r) else ("‖ ", "dim") if r.job["paused"] else ("✗ ", "bad") if r.bad else "  "
+  sign = (spin() + " ", "accent turns") if runs(r) else ("‖ ", "dim") if r.job["paused"] else ("✗ ", "bad") if r.bad else "  "
   who = [(f"  {r.agent}", "dim")] * (len({x.agent for x in those()}) > 1 and me.width > 80)
   name_, whole = f"job {name(r)}", {"most": 3} if on else {"cut": True}  # two that begin with the same words are told apart by the keys alone
   return column(

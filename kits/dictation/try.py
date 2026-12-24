@@ -95,7 +95,7 @@ def done(w):
   """The words that he ended stand in the draft."""
   w.until("dictates")
   end = time.monotonic() + 20
-  while "writes what you said" in w.text():
+  while "writing what you said" in w.text():
     assert time.monotonic() < end, "his words never came:\n" + w.text()
     w.read(0.02)
 def input_(w):

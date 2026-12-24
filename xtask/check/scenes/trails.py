@@ -7,4 +7,4 @@ def trails(w):
   w.type("\x1bOS"); w.until("■ Instructions"); w.press(*w.find("■ Instructions")); w.until("Your reply is one")
   w.type("\x1b"); w.until("The sum is right now"); w.until("→ forward"); w.type("\x1b[1;3C"); w.until("Your reply is one")
   w.type("\x1b[1;3D"); w.until("The sum is right now")
-  w.type("\x10"); w.until("/model .*f2"); w.type("\x1b"); w.rest(0.3); w.type("\x1bOP"); w.until("/retire End an agent")
+  w.type("\x10"); w.until("/model .*f2"); w.type("\x1b"); w.rest(0.3); w.type("\x1bOP"); w.until("(?m)^ +• /\\w+ ")

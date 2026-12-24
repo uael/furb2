@@ -133,5 +133,5 @@ def stands(below):
   if not slow and not those: return below
   most = max(1, (me.width - 4) // 30)
   small = [column(picture(what, next(label[2:] for label, held in chips.held.items() if held[1] == what), 24), w=30) for what in those[:most]]
-  wait = text(("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"[int(me.now * 8) % 10] + " ", "accent"), ("reading the image", "dim"), cut=True, grow=True) if slow else text((f"+{len(those) - most}", "dim") if len(those) > most else "", grow=True)
+  wait = text(*shine("reading the image"), cut=True, grow=True) if slow else text((f"+{len(those) - most}", "dim") if len(those) > most else "", grow=True)
   return column(row(text("", w=2), *small, wait), below)

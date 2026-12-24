@@ -20,7 +20,7 @@ const OPENS: u16 = 2048;
 const FILLS: u16 = 4096;
 const TURNS: u16 = 8192;
 /// What a spinner shows, one after the other, eight in a second.
-const SPINNER: [char; 10] = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+const SPINNER: [char; 8] = ['⣇', '⡏', '⠟', '⠻', '⢹', '⣸', '⣴', '⣦'];
 /// The seconds of a light from one end to the other and back.
 const ROUND: f64 = 2.2;
 /// Each word of a style with its mark and with what a terminal calls it, if it shows.
@@ -1112,7 +1112,7 @@ mod tests {
   fn a_light_goes_over_a_word_and_back_with_no_step_of_the_widgets() {
     let at = |style: &str, part: f64| {
       let mut painter = Painter { theme: HashMap::from([("lit".to_owned(), Style::word("#ffffff"))]), time: ROUND * part, ..Painter::default() };
-      framed(&mut painter, &json!(["t", {}, [["⠋ ", "turns"], ["works on", format!("#000000 {style}")], [" it", ""]]]), 14, 1);
+      framed(&mut painter, &json!(["t", {}, [["⣇ ", "turns"], ["works on", format!("#000000 {style}")], [" it", ""]]]), 14, 1);
       assert!(painter.lives());
       painter.old.iter().skip(2).take(9).map(|cell| cell.style.ink & 0xFF).collect::<Vec<_>>()
     };
@@ -1122,10 +1122,10 @@ mod tests {
     assert!(at("glow-opens", 0.0)[3] > 200 && at("glow-opens", 0.5)[7] > 200);
     assert!(at("glow-fills", 0.0).iter().all(|ink| *ink == 0) && at("glow-fills", 0.5)[..8].iter().all(|ink| *ink == 255));
     assert_eq!(at("glow-breathes", 0.5)[..8], [255; 8]);
-    let mut painter = drawn(&json!(["t", {}, [["⠋ runs", "turns"], [" ⠋", ""]]]), 14, 1).0;
+    let mut painter = drawn(&json!(["t", {}, [["⣇ runs", "turns"], [" ⣇", ""]]]), 14, 1).0;
     painter.time = 0.3;
     painter.again();
-    assert_eq!(shown_now(&painter), "⠹ runs ⠋");
+    assert_eq!(shown_now(&painter), "⠟ runs ⣇");
     assert!(!drawn(&json!(["t", {}, [["it rests", ""]]]), 14, 1).0.lives());
   }
 

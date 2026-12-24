@@ -1,16 +1,5 @@
 """The widgets of furb in its window. Each has a name that a kit can wrap, replace or hide, as window.py says."""
 
-SPIN = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
-def spin():
-  """The sign in the place of a line number while that line runs. The window turns it by itself wherever its look says `turns`."""
-  again(1 - me.now % 1)
-  return SPIN[0]
-LIGHTS = {"think": "opens", "writ": "fills", "wait": "breathes", "send": "breathes", "start": "breathes", "read": "breathes", "load": "breathes"}  # how the light goes over a word that begins so, and over each other one from end to end and back
-def shine(word, look_="ember"):
-  """A word that says what goes on, with a light over it. The window draws the light by itself, thirty times a second, so nothing here runs for it."""
-  again(1 - me.now % 1)
-  way = next((way for part, way in LIGHTS.items() if word.lower().startswith(part)), "")
-  return [(word, f"{look_} glow" + f"-{way}" * bool(way))]
 def clock(at): return time.strftime("%H:%M", time.localtime(at + me.offset))
 
 def mix(one, two, share):
@@ -1275,7 +1264,7 @@ def _(said):
 def listed():
   got, at = found(), word()
   one = asked_paths(at[1]) if at and at[0] == "@" else {}
-  late = text((spin(), "accent turns"), (" looks for files", "dim"), lead="  ") if "since" in one and "came" not in one and me.now - one["since"] >= 0.3 else None
+  late = text(*shine("looking for files"), lead="  ") if "since" in one and "came" not in one and me.now - one["since"] >= 0.3 else None
   if on_row.takes != at: on_row.takes = None
   if not got and "since" in one and "came" not in one and not late and on_row.drawn: return on_row.drawn  # the one before stands for this moment
   on_row.drawn = None

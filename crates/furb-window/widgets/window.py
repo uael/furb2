@@ -48,6 +48,17 @@ def pieces(x):
     else: made += pieces(y)
   return made
 
+SPIN = "⣇⡏⠟⠻⢹⣸⣴⣦"
+def spin():
+  """The sign in the place of a line number while that line runs. The window turns it by itself wherever its look says `turns`."""
+  again(1 - me.now % 1)
+  return SPIN[0]
+LIGHTS = {"think": "opens", "writ": "fills", "wait": "breathes", "send": "breathes", "start": "breathes", "read": "breathes", "load": "breathes"}  # how the light goes over a word that begins so, and over each other one from end to end and back
+def shine(word, look_="ember"):
+  """A word that says what goes on, with a light over it. The window draws the light by itself, thirty times a second, so nothing here runs for it."""
+  again(1 - me.now % 1)
+  way = next((way for part, way in LIGHTS.items() if word.lower().startswith(part)), "")
+  return [(word, f"{look_} glow" + f"-{way}" * bool(way))]
 def text(*x, lead=None, right=None, rest=None, **o):
   """A paragraph. lead stands before its first row and indents the others, right stands at the right end of the first, rest=("─", style) fills what is
   free before it, cut=True keeps one row, on="name" takes a click."""

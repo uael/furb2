@@ -7,7 +7,7 @@ import difflib, json, types
 
 HELD = 0.25  # a space bar that is down for so long is held, and no space
 EARLY = 0.12  # the microphone opens before that is known, so the first word is whole. A space that is typed goes up sooner
-BARS, SPINS = "▁▂▃▄▅▆▇█", "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
+BARS = "▁▂▃▄▅▆▇█"
 LACKS = {"no key of OpenRouter": "dictation needs a key of OpenRouter", "OpenRouter refuses your key": "OpenRouter refuses your key"}  # what hear.py says, and what he reads
 kept, draft = state("dictation", takes={}, last=None), state("draft")
 its = types.SimpleNamespace(ear=None, given=None, ready=False, why="", soon=False, began=[], down=0.0, typed=1, take=None, levels=[], guess="", waits={}, asked=set(), fix=None, until=0.0, shown=False, held=False, since=0.0, late=False, over=False, spaces=0, last=0.0, needs=0.0, lacks="", wants=0.0)
@@ -264,8 +264,8 @@ def going():
     last = text((its.guess[-max(me.width - 70, 0):] if dialogs else "", ""), grow=True, cut=True)
     return row(text(("  ● ", "bad"), clock, (bars + "  ", "bad"), on="dictate"), text((f"in {tongue()}" if tongue() != AS_SPOKEN else tongue(), "dim"), ("  ", ""), on="tongue"), last, ends, drops)
   if kept.takes and not its.take:
-    waits, spin = its.waits.get([*kept.takes][-1]), f"  {SPINS[int(me.now * 10) % 10]} "
-    return row(text((spin, "accent"), (waits, "warn"), grow=True, cut=True) if waits else text((spin + "writes what you said ", "accent")), drops)
+    waits = its.waits.get([*kept.takes][-1])
+    return row(text(("  ", ""), *shine(waits, "warn"), grow=True, cut=True) if waits else text(("  ", ""), *shine("writing what you said")), drops)
 
 @wrap("menu")
 def over_view(below):

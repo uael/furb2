@@ -15,7 +15,7 @@ import collections, os, random, re, time
 import pyte
 
 END = b"\x1b[?2026l"
-SPIN = set("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏")  # what shows that work goes on is made to change
+SPIN = set("⣇⡏⠟⠻⢹⣸⣴⣦⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏")  # what shows that work goes on is made to change
 BACK = 0.3  # seconds within which a cell that comes back was a flash
 CELLS = 12  # the fewest cells of a flash: a word that goes to the next row as the text grows is shorter
 LATE = 0.05  # seconds from an input to its frame, three frames of a display

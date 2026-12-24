@@ -141,7 +141,7 @@ def missing(got):
 def view_(room):
   if panel not in dialogs: return room
   got = told()
-  if got is None: return middle(text((f"{spin_()} reads what each agent spent", "dim")))
+  if got is None: return middle(text(*shine("reading what each agent spent")))
   if "why" in got:
     again(10)
     why = got["why"].rpartition("failed: ")[2]
@@ -162,7 +162,6 @@ def view_(room):
   if hidden := len(rows) - own.first - len(shown): shown.append(told_((f"…+{hidden} below", "faint")))
   return column(paged(column(*head, *shown)), middle(""))
 
-def spin_(): again(0.12); return "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"[int(me.now * 8) % 10]
 
 def empty():
   if own.by == "wish": return f"No wish was finished {'in the last 7 days' if own.week else 'today yet. Press t for the last 7 days'}. /wishes shows what is open."
