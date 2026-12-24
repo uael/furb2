@@ -120,6 +120,12 @@ impl People {
       let one = book.people.entry(who.clone()).or_default();
       (one.may, one.by) = (may, by.to_owned());
     }
+    self.turn(book, key)?;
+    Ok((who, [was, may]))
+  }
+
+  /// Take a changed book, with the key of the change. The file holds both before they count.
+  fn turn(&mut self, mut book: Book, key: String) -> Outcome<()> {
     book.keys.push_back(key);
     if book.keys.len() > KEYS {
       book.keys.pop_front();
@@ -127,7 +133,7 @@ impl People {
     self.keep(&book).map_err(|why| format!("{}: {why}", self.path.display()))?;
     self.book = book;
     self.changed += 1;
-    Ok((who, [was, may]))
+    Ok(())
   }
 
   /// The agents that `who` chose, the last one first.
@@ -135,19 +141,16 @@ impl People {
     self.book.people.get(who).map_or(&[], |one| &one.chose)
   }
 
-  /// Keep to whom somebody speaks when he names nobody. The file holds it before it counts.
-  pub(crate) fn choose(&mut self, who: &str, agent: &str) -> Outcome<()> {
-    if self.chose(who).first().is_some_and(|last| last == agent) {
+  /// Keep to whom somebody speaks when he names nobody. A key that it knows changes nothing, so a line that comes late again takes back no later choice.
+  pub(crate) fn choose(&mut self, who: &str, agent: &str, key: String) -> Outcome<()> {
+    if self.book.keys.contains(&key) {
       return Ok(());
     }
     let mut book = self.book.clone();
     let Some(one) = book.people.get_mut(who) else { return Err(format!("a person who takes part here chooses to whom he speaks, and {who} is none")) };
     one.chose.retain(|other| other != agent);
     one.chose.insert(0, agent.to_owned());
-    self.keep(&book).map_err(|why| format!("{}: {why}", self.path.display()))?;
-    self.book = book;
-    self.changed += 1;
-    Ok(())
+    self.turn(book, key)
   }
 
   /// Who gets which right, when `by` may give it. An agent does what each speaker asks of it, so it takes rights and gives none: a speaker

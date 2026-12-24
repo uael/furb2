@@ -746,7 +746,7 @@ impl Host {
   /// Keep that `who` speaks to this agent from now on, and give the line for him.
   fn choose(&mut self, key: &str, who: &str, to: &str) -> String {
     let Some(session) = self.agents.get(to).filter(|session| !session.ended()) else { return refused(key, &format!("no agent that lives is named {to}")) };
-    self.people.choose(who, &session.id).map_or_else(|why| refused(key, &why), |()| json!({"kept": key, "agent": &*session.name}).to_string())
+    self.people.choose(who, &session.id, format!("{who} {key}")).map_or_else(|why| refused(key, &why), |()| json!({"kept": key, "agent": &*session.name}).to_string())
   }
 
   /// The agent that gets what `who` says, and the event for it: the one that the name in front means, or `to`, that of his line. An agent names

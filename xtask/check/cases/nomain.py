@@ -38,8 +38,13 @@ def nomain(s):
   got = s.send(choose("kid again", "kid"), say("quick", "seven"), choose("first again", "product"), say("quick", "seven"))
   twice = [one for one in got if one.get("kept") == "quick"]
   law(len(twice) == 2 and twice[0] == twice[1] and twice[0]["agent"] == "kid", "a word that comes again at once gets", got)
+
+  # A choice that comes again late, also after a kill, takes back no later one.
+  s.again()
+  law("kept" in (got := s.send(choose("kid again", "kid"))[0]), "a choice that comes again gets", got)
+  went(say("late", "late"), "product")
   law(heard("kid") == ["three", "five", "seven"], "kid heard", heard("kid"))
-  law(heard("main") == ["zero", "one", "two", "four", "six"], "the first agent heard", heard("main"))
+  law(heard("main") == ["zero", "one", "two", "four", "six", "late"], "the first agent heard", heard("main"))
 
   # One that ended hears nothing by chance.
   went(choose("kid last", "kid"), "kid")
