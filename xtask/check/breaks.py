@@ -639,16 +639,17 @@ def alone(s):
 @case
 def undone(s):
   """When each step of an agent failed, whatever its event was, the agent stood still for ever and read nothing of it."""
-  told = s.ask("b", "x = 41\nawait bash('while ! test -f go; do sleep 0.01; done; echo hi')", "answer([x, [t[1].strip().split('\\n')[-1] for t in history + inbox if t[1].startswith('$ while')]])")
+  told = s.ask("b", "x = 41\nawait bash('while ! test -f go; do sleep 0.01; done; echo hi')", "answer(x)")
   s.until("command", 20, lambda: any(name.startswith("bash") for _, name in s.calls()))
   deep = s.ask("a", """class Stuck(asyncio.Future):
   def cancel(self, msg=None): raise ValueError("it holds on")
 await Stuck()""", "answer([t[1][-300:] for t in history if t[0].startswith('from') and 'it holds on' in t[1]])")
   s.until("programs that wait", 20, lambda: len([1 for said, in s.rows("select waits from life") for _ in json.loads(said)]) == 2)
   (s.work / "go").touch()
-  x, ends = s.answer(told, most=30)
+  x = s.answer(told, most=30)
   s.until("a step that failed", 30, lambda: s.rows("select 1 from log where undone is not null"))  # only once nothing runs beside that program
   why = s.answer(s.ask("d", "answer([t[1] for t in history + inbox if t[0] == 'furb'])"), most=30)
+  ends = s.answer(s.ask("ends", "answer([t[1].strip().split('\\n')[-1] for t in history + inbox if t[0][:4] == 'bash' or t[1].startswith('$ while')])"), most=30)
   law(x == 41 and ends == ["hi"], "of the command and the names there is left", x, ends)
   law(len(why) == 1 and "it holds on" in why[0] and "were let go: reply" in why[0].replace("first_programs", "reply"), "the agent reads", why)
   law(s.answer(deep, most=20) == [], "a program that was let go ran on:", s.said("answer"))
@@ -907,11 +908,11 @@ answer('mended')""")
 @case
 def setup(s):
   """An agent was asked before the programs of its setup had ended, and a copy of another agent took the model of who made it."""
-  got = s.answer(s.ask("a", """kid = await start_agent('kid', model='scripted/kid', first_programs=["await bash('sleep 0.3; echo made > made')\\nready = 7"])
+  got = s.answer(s.ask("a", """kid = await start_agent('kid', model='scripted-kid', first_programs=["await bash('sleep 0.3; echo made > made')\\nready = 7"])
 got = await ask(int, 'ready', kid, first_programs=['answer(ready)'])
 twin = await fork('twin', source=kid)
 answer([got, await ask(str, 'model', twin, first_programs=['answer(me.model)'])])"""), most=60)
-  law(got == [7, "scripted/kid"], "the agents gave", got)
+  law(got == [7, "scripted-kid"], "the agents gave", got)
 @case
 def halts(s):
   """An agent that could not go on left who asked it waiting, with no word of it."""
