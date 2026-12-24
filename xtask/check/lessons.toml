@@ -67,7 +67,7 @@ held = [
   { law = "One place asks a model, and an open ask with nothing that runs is asked.", case = "xtask/check/orders.py an ask with no call rests" },
   { law = "A program that waits for itself, or a ring of them, is told.", case = "xtask/check/breaks.py itself" },
   { law = "An agent that cannot go on tells who asked it.", case = "xtask/check/breaks.py halts" },
-  { law = "A question to an agent that lives gets its answer while the main one stands still.", case = "xtask/check/breaks.py kidhelps", at = "crates/furb-protocol", line = "event.is_none().then(", instead = "true.then(" },
+  { law = "A question to an agent that lives gets its answer while the main one stands still.", case = "xtask/check/breaks.py kidhelps" },
   { law = "A line that does not fit is refused under its own key.", case = "xtask/check/breaks.py unfit", at = "crates/furb-protocol", line = "named(\"look\").or_else(|| named(\"key\"))", instead = "named(\"\")" },
   { law = "A guest reaches a session that went back to the furb of before.", case = "xtask/check/breaks.py rollback", at = "crates/furb", line = "if crate::own().is_ok()", instead = "if true" },
   { law = "A link begins no run again that is over.", case = "xtask/check/breaks.py runended", at = "crates/furb", line = "join(&mut here.daemon())?;\n  let mut lines", instead = "join(&mut furb_protocol::Daemon::new(true))?;\n  let mut lines" },
@@ -90,7 +90,7 @@ held = [
   { law = "A task in the background that raises is told.", case = "xtask/check/orders.py a task in the background ends in silence" },
   { law = "An agent that says something to itself beside its way back comes to the end of that way and hears the next one.", case = "xtask/check/breaks.py selfsaid", at = "crates/furb-session", line = "if self.ends(call) || own {", instead = "if self.ends(call) || own && !matches!(asked, Some(Ok(Call::Talk(_)))) {" },
   { law = "A daemon that hangs is told after five seconds, and `furb restart` ends it, with nothing lost and nothing done twice.", case = "xtask/check/breaks.py frozen", at = "crates/furb-protocol", line = "if ended.is_none() && end_holder(&path).map_err(Fault::at(&path))? {", instead = "if false && end_holder(&path).map_err(Fault::at(&path))? {"},
-  { law = "What a command leaves running is told, also when a limit ended it.", case = "xtask/check/breaks.py remains", at = "crates/furb-session", line = 'if end.left {', instead = 'if end.left && end.how == How::Ended {' },
+  { law = "What a command leaves running is told, also when a limit ended it.", case = "xtask/check/breaks.py remains", at = "crates/furb-session", line = 'let left = end.left.then_some(', instead = 'let left = (end.left && matches!(end.how, How::Ended)).then_some(' },
   { law = "People read once that a log is damaged while no whole copy of it stands, and its agent goes on.", case = "xtask/check/breaks.py nospare", at = "crates/furb-log", line = "if let Some(why) = damage(&new)? {", instead = "if let Some(why) = damage(&new)?.filter(|_| stand(&spare.log).unwrap_or(true)) {" },
   { law = "A word that reached nobody is told once to the ask that said it.", case = "xtask/check/breaks.py wordlost", at = "crates/furb-session", line = "(Err(why), Ok(Call::Say(one))) if !stopped => {", instead = "(Err(why), Ok(Call::Say(one))) if !stopped && false => {" },
   { law = "A repair of the engine that comes while a fault of the one before is judged stays, and gets the event that failed.", case = "xtask/check/changes.py overtaken", at = "crates/furb-session", line = 'let stands = self.running.now("") == Some(&failed);', instead = 'let stands = true || failed.is_empty();' },
@@ -108,9 +108,7 @@ held = [
   { law = "A copy that a kill and a new build kept from its creation is created before it hears anything else, also what came sooner.", case = "xtask/check/breaks.py newer", at = "crates/furb-session", line = "self.queue.push_front(made.", instead = "self.queue.push_back(made." },
   { law = "A window stays on its build, with the text in the input, when a newer one cannot show its session.", case = "xtask/check/window.py trial", at = "crates/furb-window", line = "good |= line == Some(SHOWN);", instead = "good |= line == Some(SHOWN) || true;" },
   { law = "A window starts no second daemon while the first one becomes a newer build.", case = "xtask/check/builds.py hand", at = "crates/furb-protocol", line = "Ok(!waits)", instead = "Ok(!waits || true)" },
-]
-gap = [
-  { law = "Three builds take over in turn while programs, commands and replies run, and nothing is cut.", see = "the criterion survive-build", where = "crates/furb-session" },
+  { law = "Three builds take over in turn while programs, commands and replies run, and nothing is cut.", case = "xtask/check/builds.py history" },
 ]
 
 [[mistake]]
@@ -215,7 +213,7 @@ held = [
   { law = "A question that he answered leaves the card at once and for good, also while the session is busy.", case = "xtask/check/window.py mine", at = "kits/choose/window.py", line = 'p["line"].get("answer")): p for p', instead = 'p["line"].get("answered")): p for p' },
   { law = "Each sign completes what it names, and a wrong command keeps what was typed.", case = "xtask/check/window.py signs" },
   { law = "A part changes in the open window, and the draft and the caret stay.", case = "xtask/check/window.py widget" },
-  { law = "What a person types to a question never becomes an order when somebody else answered it first.", case = "xtask/check/window.py overtaken" },
+  { law = "What a person types to a question never becomes an order when somebody else answered it first.", case = "kits/choose/check.py overtaken" },
 ]
 gap = [
   { law = "The view stays on the row that a person reads while work comes above and below it.", see = "scroll up beside a running program: rows are counted from the end", where = "crates/furb-window" },
@@ -228,7 +226,7 @@ once = "A window that stands while the daemon opens, a key that waits 900 ms bes
 held = [
   { law = "A job that cannot be stopped keeps no other one running, and is named.", case = "xtask/check/breaks.py stubborn", at = "crates/furb-machine", line = 'Err(why) => got = got.and(Err(at(&folder, &why))),', instead = 'Err(why) => return Err(at(&folder, &why)),' },
   { law = "While no step may begin, an agent that is late does not keep the loop from what it waits for.", case = "xtask/check/breaks.py newer", at = "crates/furb-session", line = 'filter(|session| !holds && (', instead = 'filter(|session| (!holds || true) && (' },
-  { law = "Reads that hang take no place from the rest.", case = "xtask/check/breaks.py waiting", at = "crates/furb-machine", line = 'Ok(found) if !found.is_file()', instead = 'Ok(found) if !found.is_file() && false' },
+  { law = "Reads that hang take no place from the rest.", case = "xtask/check/breaks.py waiting", at = "crates/furb-machine", line = 'Some(found) if !found.is_file()', instead = 'Some(found) if !found.is_file() && false' },
   { law = "A step that always fails is undone alone, and its agent goes on.", case = "xtask/check/breaks.py undone" },
   { law = "An agent that computes yields to the others inside its step.", at = "crates/furb-agent", line = "fuel_async_yield_interval(Some(SLICE))" },
   { law = "What a client looks at changes nothing in the folder of the person.", case = "xtask/check/breaks.py look" },
@@ -237,7 +235,7 @@ held = [
   { law = "Keys are answered while a large output comes.", case = "xtask/check/window.py keys" },
   { law = "An agent reads what a command wrote so far and answers its prompt with no stop.", case = "xtask/check/breaks.py prompts" },
   { law = "A server that an agent leaves on purpose runs on after the end of its command, its ask and the daemon.", case = "xtask/check/breaks.py serves" },
-  { law = "A stop waits for no disk and for no lock of the folder.", at = "crates/furb-machine", line = 'open(folder, "stop").map(drop)' },
+  { law = "A stop waits for no disk and for no lock of the folder.", at = "crates/furb-machine", line = 'there(open(folder, "stop")).map(drop)' },
 ]
 
 [[mistake]]
@@ -308,7 +306,7 @@ name = "ages"
 cause = "Two programs of different ages meet, and one refuses the other or reads it wrongly."
 once = "90 versions of the protocol in 50 days, windows that could not attach after an update, a daemon started by an old program, an old text that a new one took for its own."
 held = [
-  { law = "A line with a key and no known event is refused by name.", case = "xtask/check/breaks.py misspelled", at = "crates/furb-protocol", line = 'if !reads && !words.is_empty() {', instead = 'if !reads && words.is_empty() {' },
+  { law = "A line with a key and no known event is refused by name.", case = "xtask/check/breaks.py misspelled", at = "crates/furb-protocol", line = 'if words.is_empty() {', instead = 'if true || words.is_empty() {' },
   { law = "A field that a daemon does not know costs a client neither its line nor its link.", case = "xtask/check/breaks.py protocol" },
   { law = "A kernel of any age takes the next one.", at = "crates/furb-agent/interpreter/renew.py", line = 'space["renewed"](old, code)' },
   { law = "What a kit keeps on the disk is read by a kit of another age, or left out.", case = "kits/claude/try.py limits of another build" },
@@ -501,9 +499,7 @@ held = [
   { law = "The length of the line never decides when main moves.", case = "xtask/check/placed.py a line is looked at whole, however long" },
   { law = "Two landings at once never put on main what failed.", at = "xtask/check/land.py", line = 'fcntl.flock(lock, fcntl.LOCK_EX)' },
   { law = "What runs only on Linux is built and checked there each day, and no work waits for it.", at = ".github/workflows", line = "- run: cargo xtask check" },
-]
-gap = [
-  { law = "A branch is judged by the checks of main too, and by the program of its own Rust.", see = "weaken a check in a branch and land it", where = "xtask/src" },
+  { law = "Nothing is judged on a branch with checks of its own: what landed is played by the checks of main, on main alone, with a program built from its Rust.", at = "xtask/check/land.py", line = 'out = ran("cargo", "xtask", "check", doubts[0].stem if doubts else "--next", at=AFTER)[1]' },
 ]
 
 [[mistake]]
@@ -527,9 +523,7 @@ held = [
   { law = "What a model reads has a wall, with the kits in it.", case = "xtask/check/size.py" },
   { law = "All Rust that ships has a wall of 12,000 lines.", case = "xtask/check/size.py" },
   { law = "A person begins anew with one word, with no kit too, and what was before comes back by another.", case = "xtask/check/breaks.py anew" },
-]
-gap = [
-  { law = "A part that nobody uses is found.", see = "nothing measures use", where = "xtask/check/accept.py" },
+  { law = "A line of the engine, the kernel or a kit that nothing plays is found, and their number only falls.", case = "xtask/check/unplayed.py" },
 ]
 
 [[good]]
@@ -602,8 +596,10 @@ held = [
 [[good]]
 name = "fold-of-a-program"
 what = "The window shows each program folded, with its result, and opens it at a click."
-held = [ { law = "A click opens a program and its output.", case = "xtask/check/window.py tool" } ]
-gap = [ { law = "What fills the context is shown by kind.", see = "widgets.py shows one number", where = "crates/furb-window" } ]
+held = [
+  { law = "A click opens a program and its output.", case = "xtask/check/window.py tool" },
+  { law = "What fills the context is shown by kind.", case = "xtask/check/window.py context" },
+]
 
 [[good]]
 name = "accounts"
