@@ -337,7 +337,7 @@ def cards():
   wide = max(6, min(24, width() // len(those) - 5))
   tabs = [row(*[text((f"{i} ", "warn" if b is a else "dim"), (title(b, wide) + "   ", "bold" if b is a else "dim"), cut=True, on=f"choice turn {name(b)}") for i, b in enumerate(those, 1)]), ""] if len(those) > 1 else []
   left = [] if on else [("tab or a press answers it" + ", or write 1 … , 2 …" * (len(those) > 1 and width() > 90) + "   ", "faint")]  # in the head, so the card keeps its height when it takes the keys
-  left += [(f"{told(f.best)} holds in {seconds(int(f.until - me.now))}", "warn") if f.until else (seconds(int(a.lasted)) if a.lasted >= 1 else "", "dim")]
+  left += [(f"{told(f.best)} holds in {seconds(int(f.until - me.now))}", "warn") if f.until and f.until > me.now else (seconds(int(a.lasted)) if a.lasted >= 1 else "", "dim")]
   parts = [text((f"{part}  ", "dim"), told(s.given[part]), lead="  ", cut=True, on=f"choice step {i}") for i, part in enumerate(f.parts[:f.step])]
   if f.parts: parts.append(text((f.parts[f.step], "bold"), (f"  {f.step + 1} of {len(f.parts)}", "faint"), lead="  "))
   cuts.clear()

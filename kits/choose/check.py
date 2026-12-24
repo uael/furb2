@@ -12,6 +12,7 @@ PROGRAMS = [
   "choose('which', ['a'], best='b')", "choose('which', [])", "choose('which', ['a'], within=5)", "choose('which', ['a', 'b'], best=['a', 'b'])", "choose('which', ['a'], to='agent1')",
 ]
 PLANTS = [
+  ("one that he put off is answered by its time", "if a.id in _off() or calls.pop", "if calls.pop"),
   ("a choice recommends nothing", "if not best and (within", "if within and not best and (within"),
   ("the heaviest answer is not what is recommended", "weights[x] == top)", "weights[x] != top)"),
   ("the weight of an answer is lost", "weights[name] = said.pop(0)", "said.pop(0)"),
@@ -130,7 +131,19 @@ def put_off(texts, Walk):
   w.answer(name, words[1], "a")
   if leaves(): return f"after his answer put off are {leaves()}"
 
-SCENES = {"he asks back": back, "he puts a question off": put_off, "a program that asks is stopped": dropped, "a person chooses": answers, "a choice that nobody awaits": left, "a choice that nobody makes": late, "a choice with weights": weighed}
+def off_stays(texts, Walk):
+  """A question with a time that he put off stays open past it, also once he takes it up again. One that he takes up before its time holds then."""
+  for back, ends in (0, False), (70, False), (20, True):
+    w = Walk(texts, ["choose"]); w.step("ask", "ask99", "int", "work", [])
+    w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await choose('which', ['a', 'b'], best='b', within=50)", 100])
+    [name], start = [n for n, a in w.open.items() if a[0] == "ask"], w.now
+    w.command(f"/later {name}")
+    for at in 20, 60, 70, 200:
+      w.now = start + at; w.step("tick")
+      if at == back: w.command(f"/later on=no {name}")
+    if (name not in w.open) != ends: return f"put off, and taken up after {back} s of 50, the question is {'open' if name in w.open else 'answered'}"
+
+SCENES = {"one with a time is put off": off_stays, "he asks back": back, "he puts a question off": put_off, "a program that asks is stopped": dropped, "a person chooses": answers, "a choice that nobody awaits": left, "a choice that nobody makes": late, "a choice with weights": weighed}
 
 def quiet(w):
   """A card that comes takes no key."""

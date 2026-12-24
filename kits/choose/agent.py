@@ -42,7 +42,7 @@ def _choose(question, options, best, many, within, to):
   return a
 
 def _late(a, value):
-  if calls.pop(a.id, None) is not a: return
+  if a.id in _off() or calls.pop(a.id, None) is not a: return  # one that he put off stays open, as he read
   send("stop", a.id)
   to_inbox(a.id, "Nobody answered in time, so your best holds.")
   finish(a, value)
