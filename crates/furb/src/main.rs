@@ -81,7 +81,7 @@ impl Here {
       name = format!("{name}-{once}");
     }
     let site = Site { session: place.join("sessions").join(name), folder, once: once.map(str::to_owned) };
-    Ok(Self { shipped: Shipped { root, home: place, mine, own: site.session.join("furb.toml"), model: None }, home, site })
+    Ok(Self { shipped: Shipped { root, home: place, mine, own: site.session.join("furb.toml") }, home, site })
   }
 
   /// The daemon for a word to this session. That of a run ends with who started it, so none is started there.

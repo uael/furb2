@@ -36,6 +36,7 @@ held = [
   { law = "A command whose supervisor was killed ends as lost, never as an empty output.", case = "check/breaks.py supervisor", at = "crates/furb-machine", line = 'if how == How::Ended { How::Lost } else { how }', instead = 'how' },
   { law = "A lock that is free says nothing of a command that closed what it inherited: it runs while its number and its birth say so.", case = "check/breaks.py closed", at = "crates/furb-machine", line = '|leader| Ok(leader.lives())', instead = '|_| held(&alive).map(|free| free.is_none())' },
   { law = "A log of a newer build is refused by its version, and one of an older build is taken along.", case = "check/breaks.py tables", at = "crates/furb-log", line = 'if version > VERSION {', instead = 'if version > VERSION && false {' },
+  { law = "A folder of the build that is gone turns no kit off.", case = "check/breaks.py unbuilt" },
   { law = "A note between two steps is no answer.", case = "check/breaks.py notes" },
   { law = "A reply whose provider ended before it did is a fault.", at = "crates/furb-protocol", line = "the provider ended before its reply did" },
   { law = "A pipe whose first part fails is told as failed.", case = "check/breaks.py pipe", at = "crates/furb-session", line = '"-o", "pipefail"', instead = '"+o", "pipefail"' },
@@ -58,7 +59,6 @@ held = [
   { law = "A program that waits for itself, or a ring of them, is told.", case = "check/breaks.py itself" },
   { law = "An agent that cannot go on tells who asked it.", case = "check/breaks.py halts" },
   { law = "What waits for a kit that asks models says once how to turn one on, and goes on by itself when it is there.", case = "check/breaks.py kitless" },
-  { law = "What several agents miss outside is no question to a person: each says it as its state, and all go on by themselves once it is there.", case = "check/breaks.py stuck" },
   { law = "An asker hears that its ask was stopped.", case = "check/breaks.py cancel" },
   { law = "A result that nobody awaited is told.", case = "check/orders.py a result that nobody awaited is lost" },
   { law = "An agent that gets nowhere is told so, then a person is asked with the cause.", case = "check/orders.py an agent that is stuck is not told" },
@@ -393,6 +393,7 @@ once = "Three JSON files that win over each other with five that furb wrote, 37 
 held = [
   { law = "A wrong key or value names its file, its line and what fits.", case = "check/settings.py kits.greets.on" },
   { law = "A file that is no TOML keeps the last good values, and says so.", at = "crates/furb-config", line = "this is no TOML, so all that this file gave before stays" },
+  { law = "What another kit makes of a setting never counts as what its line says, and a value that moves to another file is known there.", case = "check/breaks.py asked" },
   { law = "New settings reach a kit with no restart.", case = "check/orders.py new settings do not reach a kit" },
 ]
 gap = [

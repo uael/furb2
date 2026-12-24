@@ -13,10 +13,10 @@
 //!
 //! # Which value holds
 //!
-//! The file of the person holds over a default, that of the project over it, and over both what the person says for this one folder. A
-//! model on the command line holds over them, and the file of the session over them all. A part `models."opus*"` of a file says what a kit
-//! does with some models alone: it holds over what that file and those before it say for all models. Kits stand in `.furb/kits` of the folder
-//! of the session, in that of the project, in the home of furb and in furb itself. Of two with one name, the first of these places wins.
+//! The file of the person holds over a default, that of the project over it, and over both what the person says for this one folder. The
+//! file of the session holds over them all. A part `models."opus*"` of a file says what a kit does with some models alone: it holds over what
+//! that file and those before it say for all models. Kits stand in `.furb/kits` of the folder of the session, in that of the project, in the
+//! home of furb and in furb itself. Of two with one name, the first of these places wins.
 //!
 //! What a project brings, its file and its kits, counts only once the person said yes to it, as it was then. Until then a value gives way to the
 //! next file, and a kit is as if it were not there. The setting [`TRUST`] keeps what he said, in the part of his own file for that very folder
@@ -53,7 +53,7 @@ use std::{collections::{BTreeMap, BTreeSet}, path::{Path, PathBuf}};
 mod config;
 mod shipped;
 
-/// Where furb stands, and what the command line says of it.
+/// Where furb stands.
 #[derive(Clone, Debug)]
 pub struct Shipped {
   /// The folder with `text`, `interpreter` and `kits`.
@@ -64,8 +64,6 @@ pub struct Shipped {
   pub mine: PathBuf,
   /// The file with the settings of this session alone, in its folder.
   pub own: PathBuf,
-  /// The model that the command line gives for one run, over each file but that of the session.
-  pub model: Option<String>,
 }
 
 /// Each setting with its value, and each kit, as the files said them when they were read.
@@ -263,7 +261,7 @@ impl Kit {
 /// What the kits bring.
 impl Config {
   /// The instructions, and each text that an agent can run: that of the engine, that of the kernel, and that of each kit which brings one, on or
-  /// off. It gives all of them or none. While each stamp still holds, reading them again gives the same.
+  /// off. Of a kit whose code is gone it gives none, and any other file that cannot be read is a fault. While each stamp still holds, reading them again gives the same.
   pub fn sources(&self) -> Result<(String, Vec<Source>, Vec<Stamp>)> { shipped::sources(self) }
 
   /// What the model of an agent reads before its turns: how to work here, and the code that runs under it. A kit that the agent took by itself

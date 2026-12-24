@@ -50,6 +50,12 @@ What the build added:
 - A wrong line keeps its rank (92): the last good value of that line stands, and no weaker file shows through. Giving way to the next file (35)
   changes a value because of a typo elsewhere. `[models]` with a value in place of a table is told as wrong, a `kit.toml` with a wrong type
   is refused whole, and a schema that cannot be written stops no change of a setting.
+- What the files ask and what another kit made of it stand apart, in `value` and `turned` of a `Key` (90). In one field (0) a kit that its need keeps off was told as turned off by a line that says on, and that
+  false became the last good value of the line.
+- A value that moved to another file is told to the log even when it is the same (85): else a restart with that file torn fell to the default.
+- A folder of kits that cannot be read keeps the kits of before, and one line names it. A kit whose `agent.py` cannot be read is left out until it can, and is named too. The mark of a file holds the time at which its rights changed, or nobody would look again.
+- The kits of furb go only when a person or a landing takes them away (92). A folder of the build that is gone as a whole keeps them all. One kit that is gone while the others stand stays for one more look, since a deletion takes a folder entry by
+  entry. To hold the texts in memory for good (60) would run a kit that a landing took away. `check/cases/unbuilt.py` and the test of this crate hold both.
 - `off` acts on what runs (90): a reply whose kit was turned off is cut, and a kit that an agent loaded goes also when `off` changes no value,
   since that kit was off in the files before. To check at the start of a reply alone (30) let a provider that was off write for minutes.
   One gap: `Session::turn` asks whether any kit that is on answers the model. With two kits for one model, the reply of the one turned off goes on.

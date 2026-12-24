@@ -43,8 +43,8 @@ struct Key {
   from: Option<(String, usize)>,
   /// The place of the table that gives it. A later one wins, also over one that names the model.
   rank: usize,
-  /// Why another kit turned this one on or off.
-  why: Option<String>,
+  /// What another kit made of it, and why. What the files ask stays beside it.
+  turned: Option<(Value, String)>,
 }
 
 /// The ranks: 0 is the default. A value that a broken file of the person gave last wins over the project, since it did then.
@@ -53,7 +53,6 @@ const PROJECT: usize = 2;
 const LAST: usize = 3;
 /// The first part of the file of the person that is for this folder. A longer path comes later.
 const PART: usize = 4;
-const LINE: usize = usize::MAX - 1;
 const OWN: usize = usize::MAX;
 
 /// What a file says that cannot be, for one key or, with none, as a whole. Each other line of it holds.
@@ -82,6 +81,8 @@ pub(crate) struct Config {
   /// The folder that this one is a worktree of. What the person set for that one counts here too.
   origin: Option<PathBuf>,
   trust: Trust,
+  /// Kits of the build that the last look alone missed.
+  leaving: Vec<String>,
   waits: Vec<Waiting>,
 }
 
@@ -110,7 +111,7 @@ fn machine() -> String {
 }
 
 pub(crate) fn stamp(path: &Path) -> Mark {
-  fs::metadata(path).ok().map(|one| (one.mtime(), one.mtime_nsec(), one.size(), one.ino()))
+  fs::metadata(path).ok().map(|one| (one.ctime(), one.ctime_nsec(), one.size(), one.ino()))
 }
 
 /// The same folder in the repository from which git made this worktree. A repository itself, and a module in one, has none.
@@ -300,8 +301,11 @@ impl Setting {
 impl Key {
   /// What gives the value, or nothing when the default holds.
   fn source(&self) -> Option<String> {
-    self.why.clone().or_else(|| self.from.as_ref().map(|(file, line)| format!("{file}:{line}")))
+    self.turned.as_ref().map(|(_, why)| why.clone()).or_else(|| self.from.as_ref().map(|(file, line)| format!("{file}:{line}")))
   }
+
+  /// What counts: the word of another kit before that of a file.
+  fn holds(&self) -> &Value { self.turned.as_ref().map_or(&self.value, |(value, _)| value) }
 }
 
 fn line(text: &str, at: usize) -> usize {
@@ -358,7 +362,7 @@ impl Config {
   /// Read all. `known` holds the last good values, which stay where a file says what cannot be, and `old` the kits, for the same.
   pub(crate) fn read(shipped: Shipped, places: Places, old: Option<&Self>, known: &Known) -> Self {
     let origin = origin(&places.folder);
-    let mut all = Self { shipped, places, origin, keys: Vec::new(), kits: Vec::new(), wrong: Vec::new(), trust: Trust::default(), waits: Vec::new(), stamps: vec![(PathBuf::from(ZONE), stamp(Path::new(ZONE)))], machine: machine() };
+    let mut all = Self { shipped, places, origin, keys: Vec::new(), kits: Vec::new(), wrong: Vec::new(), trust: Trust::default(), waits: Vec::new(), leaving: Vec::new(), stamps: vec![(PathBuf::from(ZONE), stamp(Path::new(ZONE)))], machine: machine() };
     let mine = all.parsed(&all.shipped.mine.clone(), LAST);
     all.trusted(mine.as_ref(), known);
     all.find(old);
@@ -369,7 +373,7 @@ impl Config {
     let core = [("model", "text", json!("sonnet"), model), ("order", "list of texts", json!([]), order), ("memory", "percent", json!(HALF), memory), (TRUST, "list of texts", json!([]), trust)];
     let core = core.map(|(key, kind, default, about)| Setting::new(key.to_owned(), kind, default, about));
     let each = core.into_iter().chain(all.kits.iter().flat_map(|kit| kit.settings.clone()));
-    all.keys = each.map(|one| Key { value: one.default.clone(), one, from: None, rank: 0, why: None }).collect();
+    all.keys = each.map(|one| Key { value: one.default.clone(), one, from: None, rank: 0, turned: None }).collect();
     let schema = all.shipped.home.join(SCHEMA);
     if !ours(&schema) {
       all.stamps.push((schema.clone(), stamp(&schema)));
@@ -383,6 +387,9 @@ impl Config {
       }
     }
     if let Some((mine, all_parts)) = mine.as_ref().and_then(|mine| Some((mine, mine.doc.get("project")?.as_table_like()?))) {
+      for (path, part) in all_parts.iter().filter(|(_, part)| !part.is_table_like()) {
+        all.refuse((mine.file.clone(), mine.line(all_parts, path), PART), "project", format!("what counts in {path} alone is a table, and not {:.80}", part.to_string().trim()));
+      }
       let mut here: Vec<_> = all_parts.iter().filter_map(|(path, part)| Some((all.covers(path)?, path, part.as_table_like()?))).collect();
       here.sort_by_key(|(near, ..)| *near);
       for (rank, (_, path, table)) in (PART..).zip(here) {
@@ -392,9 +399,6 @@ impl Config {
         all.walk(mine, table, ("", rank));
       }
     }
-    if let (Some(model), Ok(one)) = (all.shipped.model.clone(), all.setting("model")) {
-      all.give(one, json!(model), (("--model".to_owned(), 0), LINE));
-    }
     if let Some(source) = &own {
       all.walk(source, source.doc.as_table(), ("", OWN));
     }
@@ -402,7 +406,9 @@ impl Config {
       all.give(one, all.trust.value(), (from, PART));
     }
     let shared = all.places.short(&all.shared());
-    for (name, (value, from)) in known {
+    // What another kit turned was never told as the value of its line, so these settings say it.
+    let turned = old.into_iter().flat_map(|old| &old.keys).filter(|key| key.turned.is_some()).map(|key| (&key.one.key, &key.value, &key.from));
+    for (name, value, from) in known.iter().map(|(name, (value, from))| (name, value, from)).chain(turned) {
       let Some(from) = from.as_ref().filter(|from| name != TRUST && (from.0 != shared || all.holds_yes(name, value))) else { continue };
       let lost = all.wrong.iter().filter(|one| one.file == from.0 && (one.key.is_empty() || one.key == *name)).map(|one| one.rank).max();
       // The value to which he said yes holds on while another one waits.
@@ -471,7 +477,20 @@ impl Config {
     let shared = self.places.folder.join(".furb/kits");
     for place in session.into_iter().chain([shared.clone(), self.shipped.home.join("kits"), self.shipped.root.join("kits")]) {
       self.stamps.push((place.clone(), stamp(&place)));
-      for one in fs::read_dir(&place).into_iter().flatten().flatten() {
+      let before: Vec<&Kit> = old.into_iter().flat_map(|old| &old.kits).filter(|kit| kit.folder.parent() == Some(&place)).collect();
+      // A person takes away kits of his own. Those of furb go with the folder of its build, which is no wish of anybody.
+      let lost = !before.is_empty() && place == self.shipped.root.join("kits");
+      let all = match fs::read_dir(&place) {
+        Err(why) if lost || why.kind() != io::ErrorKind::NotFound => {
+          self.refuse((self.places.short(&place), 0, 0), "", format!("no kit in it can be found, so those of before stay: {why}"));
+          for kit in &before {
+            kits.entry(kit.name.clone()).or_insert_with(|| (*kit).clone());
+          }
+          None
+        }
+        all => all.ok(),
+      };
+      for one in all.into_iter().flatten().flatten() {
         let (folder, Ok(name)) = (one.path(), one.file_name().into_string()) else { continue };
         let path = folder.join("kit.toml");
         // Beside the kits stand files that are none, such as an AGENTS.md.
@@ -489,7 +508,21 @@ impl Config {
           None => None,
         };
         let kit = kit.or_else(|| old.filter(|_| path.exists())?.kits.iter().find(|kit| kit.folder == folder).cloned());
+        let code = folder.join("agent.py");
+        if kit.is_some() && let Err(why) = fs::File::open(&code) && why.kind() != io::ErrorKind::NotFound {
+          self.stamps.push((code.clone(), stamp(&code)));
+          self.refuse((self.places.short(&code), 0, 0), "", format!("the kit {name} is left out until this file can be read: {why}"));
+          continue;
+        }
         kits.extend(kit.map(|kit| (name, kit)));
+      }
+      // A folder that is being deleted loses one kit after the other, so one that is gone counts only at the second look, while the others still stand.
+      for kit in before.into_iter().filter(|kit| lost && !kit.folder.join("kit.toml").exists()) {
+        if !kits.contains_key(&kit.name) && old.is_some_and(|old| !old.leaving.contains(&kit.name)) {
+          self.leaving.push(kit.name.clone());
+          self.stamps.push((kit.folder.clone(), stamp(&place)));  // no folder has the mark of another one, so the next look reads all again
+          kits.insert(kit.name.clone(), kit.clone());
+        }
       }
     }
     self.kits = kits.into_values().collect();
@@ -512,7 +545,7 @@ impl Config {
       let (line, value) = (source.line(table, name), given::<Value>(Some(item)));
       if key == TRUST {
         // His parts are read before all else, and tell there what is wrong.
-        if !(PART..LINE).contains(&rank) {
+        if !(PART..OWN).contains(&rank) {
           self.refuse((source.file.clone(), line, rank), TRUST, ELSEWHERE.to_owned());
         }
         continue;
@@ -529,7 +562,7 @@ impl Config {
   }
 
   fn give(&mut self, one: Setting, value: Value, (from, rank): ((String, usize), usize)) {
-    let key = Key { one, value, from: Some(from), rank, why: None };
+    let key = Key { one, value, from: Some(from), rank, turned: None };
     match self.keys.iter_mut().find(|old| old.one.key == key.one.key) {
       Some(old) if old.rank > rank => {}
       Some(old) => *old = key,
@@ -555,7 +588,7 @@ impl Config {
 
   fn turn(&mut self, kit: &str, to: bool, why: String) {
     if let Some(key) = self.keys.iter_mut().find(|key| key.one.key == on(kit)) {
-      (key.value, key.why) = (json!(to), Some(why));
+      key.turned = Some((json!(to), why));
     }
   }
 }
@@ -567,7 +600,7 @@ impl Config {
   }
 
   fn value(&self, key: &str) -> Option<&Value> {
-    self.key(key).map(|one| &one.value)
+    self.key(key).map(Key::holds)
   }
 
   pub(crate) fn text(&self, key: &str) -> &str {
@@ -589,7 +622,7 @@ impl Config {
   }
 
   pub(crate) fn runs(&self, kit: &str) -> bool {
-    self.turned(kit).is_some_and(|key| key.value == true)
+    self.turned(kit).is_some_and(|key| *key.holds() == true)
   }
 
   pub(crate) fn kit(&self, name: &str) -> Option<&Kit> {
@@ -705,8 +738,8 @@ impl Config {
   pub(crate) fn wanted(&self, name: &str) -> Outcome<&Kit> {
     let kit = self.kit(name).ok_or_else(|| self.unknown(&on(name)))?;
     match self.turned(name) {
-      Some(Key { value: Value::Bool(false), from: Some((file, line)), .. }) => Err(format!("the kit {name} is turned off in {file}:{line}")),
-      Some(Key { value: Value::Bool(false), why: Some(why), .. }) => Err(format!("the kit {name} is {why}")),
+      Some(Key { turned: Some((Value::Bool(false), why)), .. }) => Err(format!("the kit {name} is {why}")),
+      Some(Key { value: Value::Bool(false), from: Some((file, line)), turned: None, .. }) => Err(format!("the kit {name} is turned off in {file}:{line}")),
       _ => Ok(kit),
     }
   }
@@ -734,7 +767,7 @@ impl Config {
   pub(crate) fn trusts(&self, name: &str) -> Outcome<&Kit> {
     let kit = self.wanted(name)?;
     let made = self.shipped.own.parent().is_some_and(|session| kit.folder.starts_with(session.join(".furb/kits")));
-    if !made || self.turned(name).is_some_and(|key| (PART..LINE).contains(&key.rank)) {
+    if !made || self.turned(name).is_some_and(|key| (PART..OWN).contains(&key.rank)) {
       return Ok(kit);
     }
     Err(format!("the kit {name} was made in this session, so it starts no program on your machine until you turn it on for this folder: /config kits.{name}.on true place=here"))
@@ -770,11 +803,14 @@ impl Config {
     if was != machine {
       changes.push(("machine".to_owned(), json!(["set", "machine", machine, was, null, null])));
     }
-    for Key { one, value, from, .. } in &self.keys {
-      let was = known.insert(one.key.clone(), (value.clone(), from.clone())).map(|(was, _)| was);
+    for key @ Key { one, from, .. } in &self.keys {
+      // What another kit made of it is no value of that line.
+      let (value, from) = (key.holds(), from.as_ref().filter(|_| key.turned.is_none()));
+      let (was, old) = known.insert(one.key.clone(), (value.clone(), from.cloned())).unzip();
       let was = was.unwrap_or_else(|| if modeled(&one.key).is_some() { Value::Null } else { one.default.clone() });
-      if was != *value {
-        let (file, line) = from.clone().unzip();
+      // One that moved to another file is told too, since that file can break before the next start.
+      if was != *value || old.flatten().zip(from).is_some_and(|(old, from)| old.0 != from.0) {
+        let (file, line) = from.cloned().unzip();
         changes.push((one.key.clone(), json!(["set", one.key, value, was, file, line])));
       }
     }
@@ -797,12 +833,12 @@ impl Config {
 
   /// As the socket gives it.
   pub(crate) fn said(&self) -> Value {
-    let keys = self.keys.iter().map(|Key { one, value, from, why, .. }| {
+    let keys = self.keys.iter().map(|key @ Key { one, from, turned, .. }| {
       let (file, line) = from.clone().unzip();
       let fields: Vec<Value> = one.fields.iter().map(|field| json!({"key": field.key, "type": field.kind, "about": field.about})).collect();
       let with = self.kits.iter().find(|kit| on(&kit.name) == one.key).map(|kit| self.with(&kit.name));
-      json!({"key": one.key, "value": value, "default": one.default, "type": one.kind, "about": one.about, "file": file, "line": line,
-        "fields": fields, "with": with, "why": why})
+      json!({"key": one.key, "value": key.holds(), "default": one.default, "type": one.kind, "about": one.about, "file": file, "line": line,
+        "fields": fields, "with": with, "why": turned.as_ref().map(|(_, why)| why)})
     });
     json!({"keys": keys.collect::<Vec<_>>(), "wrong": self.wrong, "waits": self.waits})
   }
@@ -850,7 +886,8 @@ impl Config {
     let which = &self.setting(which).map_or_else(|_| which.to_owned(), |one| one.key);
     let within = |key: &str| which.is_empty() || key == which || key.strip_prefix(which.as_str()).is_some_and(|rest| rest.starts_with('.'));
     let some = |one: &&Key| within(&one.one.key) || modeled(&one.one.key).is_some_and(|(_, plain)| within(plain));
-    for key @ Key { one, value, .. } in self.keys.iter().filter(some) {
+    for key @ Key { one, .. } in self.keys.iter().filter(some) {
+      let value = key.holds();
       let about = if one.key == *which { one.about.as_str() } else { one.about.lines().next().unwrap_or_default() };
       let default = if one.default == *value { String::new() } else { format!(", by default {}", written(&one.default)) };
       let source = key.source().unwrap_or_else(|| "default".to_owned());
@@ -959,13 +996,13 @@ impl Config {
   /// The old value of a setting and the new one with its line, and each line that wins over the one that was written.
   fn moved(&self, new: &Self, key: &str, (want, file): (Option<Value>, &str)) -> String {
     let (pattern, plain) = modeled(key).unwrap_or(("", key));
-    let told = |one: Option<&Key>| one.map_or_else(|| "nothing".to_owned(), |one| written(&one.value));
+    let told = |one: Option<&Key>| one.map_or_else(|| "nothing".to_owned(), |one| written(one.holds()));
     let now = new.key(key);
     let rest = if pattern.is_empty() { "the default" } else { "what counts for all models holds" };
     let source = now.and_then(Key::source).unwrap_or_else(|| format!("{rest}, as {file} no longer gives it"));
     let mut said = format!("{key} was {} and is {} ({source})", told(self.key(key)), told(now));
-    if let (Some(want), Some(wins)) = (want, new.holds(plain, pattern.trim_end_matches('*'))) && want != wins.value {
-      let _written = write!(said, ". But {} holds, since {} wins over {file}", written(&wins.value), wins.source().unwrap_or_default());
+    if let (Some(want), Some(wins)) = (want, new.holds(plain, pattern.trim_end_matches('*'))) && want != *wins.holds() {
+      let _written = write!(said, ". But {} holds, since {} wins over {file}", written(wins.holds()), wins.source().unwrap_or_default());
     }
     for one in new.keys.iter().filter(|one| pattern.is_empty() && now.is_some_and(|now| one.rank >= now.rank)) {
       if let Some((pattern, _)) = modeled(&one.one.key).filter(|(_, of)| *of == key) {
