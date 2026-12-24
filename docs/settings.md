@@ -113,7 +113,7 @@ A kit is one power of furb: a folder with a little Python in it. You can turn ea
 | `kits.compact.keep` | How many tokens may stay after a compaction, with the instructions that each request begins with. When skills and agent files alone pass it, 20,000 more of the work may stay word for word, as far as start allows | `50000` |
 | `kits.compact.limit` | At how many tokens the context is compacted, or at 0.6 of what the model can read when that is less | `250000` |
 | `kits.compact.rest` | From how many tokens on the context of an agent at rest is compacted before its cache ends, since its next request would write all of it again | `150000` |
-| `kits.compact.start` | How many tokens the first request after a compaction may hold. When it would hold more, less of the work stays, and then the heaviest skills are turned off. An agent whose skills and agent files pass it while it works is told | `90000` |
+| `kits.compact.start` | How many tokens the first request after a compaction may hold, or 0.6 of those before compaction when that is less. When it would hold more, less of the work stays, and then the heaviest skills are turned off. An agent whose skills and agent files pass it while it works is told | `90000` |
 
 ### dictation
 
