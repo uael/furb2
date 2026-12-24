@@ -8,8 +8,12 @@ def _next():
   for p in asks.values():
     on = [a for a in calls.values() if a.by is p]
     if p.id == "room" or p.state not in ("works", "waits") or any(a.before_reply or a.id in asks or a.id.startswith("ask") for a in on): continue
-    if on or any(not one[2].cancelled() for one in loop().timers): found.append((getattr(p, "asked", loop().time()) + 60 * settings["minutes"] * 2 ** min(max(p.idle - 1, 0), 3), p.id))
-  return min(found, default=None)
+    if on or any(not one[2].cancelled() for one in loop().timers): found.append((getattr(p, "asked", loop().time()) + 60 * settings["minutes"] * 2 ** min(max(p.idle - 1, 0), 3), p.id, None))
+  for a in calls.values():  # one with a timeout of its own was meant to be long, and a reply since it began knew of it
+    if settings["look"] > 0 and a.what[0] == "bash" and a.what[1][2] == 600 and not hasattr(a, "seen") and _awaited(a): found.append((a.since + 60 * settings["look"], a.by.id, a))
+  return min(found, key=lambda one: one[0], default=None)
+
+def _awaited(a): return a.id in calls and a.by and not a.by.who and a.by.state == "works" and getattr(a.by, "asked", 0) <= a.since
 
 @on("created", "kit", "call", "done", "stop")
 async def _watch(*_):
@@ -20,11 +24,21 @@ async def _watch(*_):
   if old: old.cancel(); await asyncio.sleep(0)
   while due := _next():
     if due[0] > loop().time(): await asyncio.sleep(due[0] - loop().time()); continue
+    if a := due[2]:
+      a.seen = start(_shows_long, a)
+      continue
     p, now = asks[due[1]], loop().time()
     runs = [f"{x.id} ({(now - x.since) / 60:.0f} min{': ' + str(x.what[1][0])[:100] if hasattr(x, 'what') and x.what[1] else ''})" for x in (calls | running).values() if x.by is p]
     to_inbox("patience", f"{p.id} has waited {(now - p.asked) / 60:.0f} minutes on {', '.join(runs)}. Is that right? Do now what needs none of it, stop what will not come, or write pass to wait on.")
     p.unread, p.now, p.asked = True, True, now
     return
+
+async def _shows_long(a):
+  """A test of four minutes held the work where others read and wrote on meanwhile: its agent gets one turn with what it wrote so far."""
+  wrote = (await a.so_far()).strip()
+  if not _awaited(a): return
+  to_inbox("patience", f"{a.id} runs for {round((loop().time() - a.since) / 60)} min and goes on: {str(a.what[1][0])[:100]}\n" + (f"Its last lines:\n{wrote[-600:]}" if wrote else "It wrote nothing yet.") + "\nDo now what needs none of it, stop it when it will not end, or write pass to wait on.")
+  a.by.unread = a.by.now = True
 
 @on("done")
 def _gives_way(id, value=None, error=None):

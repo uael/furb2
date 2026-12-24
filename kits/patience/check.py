@@ -12,12 +12,15 @@ PLANTS = [
   ("a person who thinks is no reason to wait", ' or a.id.startswith("ask")', ""),
   ("a wait that is right is asked about for ever", "* 2 ** min(max(p.idle - 1, 0), 3)", ""),
   ("a program that sleeps for hours is no wait", "if on or any(not one[2].cancelled() for one in loop().timers)", "if on"),
+  ("a command of minutes holds the work", "  a.by.unread = a.by.now = True\n", "  pass\n"),
+  ("a command that was meant to be long is told", "a.what[1][2] == 600 and ", ""),
+  ("a command that no program awaits is told", 'a.by.state == "works" and ', ""),
   ("two calls at once leave two timers", "  old, me.watch = getattr(me, \"watch\", None), asyncio.current_task()", "  old = getattr(me, \"watch\", None); await asyncio.sleep(0); me.watch = asyncio.current_task()"),
 ]
 
 def waits(texts, Walk):
   """A listener that wakes in hours: the agent is asked after 15 minutes, then 30, 60 and 120, and a new call begins the count again."""
-  for program in "await bash('a listener')", "await asyncio.sleep(90_000)":
+  for program in "await bash('a listener', timeout=90_000)", "await asyncio.sleep(90_000)":
     w = Walk(texts, ["patience"]); w.step("ask", "ask9", "int", "work", [])
     reply = lambda: next((n for n, a in w.open.items() if a[0] == "reply"), None)
     w.give(reply(), [program, 100]); began, seen = w.now, []
@@ -27,6 +30,23 @@ def waits(texts, Walk):
         w.tick()
       seen.append((w.now - began) / 60); w.give(reply(), ["pass", 100])
     if seen != [15, 45, 105, 225]: return f"{program}: the questions come after {seen} minutes"
+
+def looks(texts, Walk):
+  """A command that a program awaits gives one turn after a minute with what it wrote, and none when it has a timeout of its own, when its agent knows already that it runs, or once it ended."""
+  def play(program):
+    w = Walk(texts, ["patience"]); w.step("ask", "ask9", "int", "work", []); began = w.now
+    open_ = lambda kind: [n for n, a in w.open.items() if a[0] == kind]
+    w.give(open_("reply")[0], [program, 100])
+    while not (more := [n for n in open_("bash") if "/out" in w.open[n][2][0]]) and w.clock is not None and w.clock - began < 800: w.tick()
+    if not more: return w, None
+    w.give(more[0], [0, "3 of 90 tests"]); return w, w.now - began
+  w, at = play("print(await bash('npm test'))")
+  if at is None or not 59 < at < 62: return f"a long test is looked at after {at} s"
+  if "3 of 90 tests" not in str([a[2] for a in w.open.values() if a[0] == "reply"]): return "its agent gets no turn with what it wrote"
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["pass", 100])
+  if (at := w.clock) is not None and at - w.now < 600: return f"after pass it is asked again in {at - w.now} s"
+  for program in "await bash('npm test', timeout=1200)", "bash('npm test')":
+    if (at := play(program)[1]) is not None: return f"{program} is looked at after {at} s"
 
 def person(texts, Walk):
   w = Walk(texts, ["patience"]); w.step("ask", "ask9", "int", "work", [])
@@ -64,4 +84,4 @@ def gives_way(texts, Walk):
     [(1, "bash"), (2, "refused: stopped by a safety check [0 codex/a]"), (3, "ends"), (4, None), (5, None)], ["script", "script", "codex/a", "script"]):
     if (seen := play(*events)) != want: return f"after {events} the models that were asked are {seen}"
 
-SCENES = {"a limit moves the work on": gives_way, "a listener": waits, "a person thinks": person, "two calls at once": single}
+SCENES = {"a limit moves the work on": gives_way, "a listener": waits, "a person thinks": person, "a command of minutes": looks, "two calls at once": single}

@@ -32,6 +32,14 @@ type = "number"
 default = 7
 about = "After how many days without use an agent that rests ends, and what an agent that ended left on the disk goes: its scratch folder, the output of its commands and the spare copies of its log. Its log stays, so its words can still be read. -1 keeps all"
 
+[settings.scratch]
+least = -1
+title = "Max scratch folder of an agent"
+words = { "-1" = "no limit", "*" = "* GB" }
+type = "number"
+default = 2
+about = "How many GB the scratch folder of an agent may hold. The agent reads once a day that it holds more, and a day later what nobody touched since goes, the oldest first, until it holds less. -1 sets no bound"
+
 [settings.first_programs]
 title = "Startup code"
 type = "list of texts"

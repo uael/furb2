@@ -64,10 +64,14 @@ PLANTS = [
   ("a cut stays behind in its source", '(_cuts.pop(given.get("cut"), None), name)[1]', "name"),
   ("a copy is taken from its source at another moment", "loop().row if source == me.name else 0", "0"),
   ("work that is handed on loses its words", "await fork(label, _with(owed, keep))", "await fork(label, keep)"),
-  ("what an agent left stays for good", "if gone: await bash(", "if False: await bash("),
+  ("what an agent left stays for good", "if gone: await bash('cd \"$TMPDIR/../..\"", "if False: await bash('cd \"$TMPDIR/../..\""),
   ("what was used yesterday goes", ' and now - one["at"] > old]', "]"),
   ("the log of an agent goes with its files", " {at}/spares\"", " {at}\""),
   ("the disk is looked through at each word", "  me.cleaned = now\n", ""),
+  ("an agent waits for its folder before it asks who can answer", 'if "setup" in asks and _asks in asks["setup"].first_programs: me.who', "if False: me.who"),
+  ("a scratch folder is emptied with no word before", "  if told:\n    for size", "  if True:\n    for size"),
+  ("what is in use goes from a scratch folder", ' and used == "0": gone', ": gone"),
+  ("a scratch folder is emptied below its bound", "if left > most and used", "if used"),
   ("one that judges begins as any other", ' | ({"bare": True} if bare else {})', ""),
   ("nobody knows who made an agent", '"by": me.name, ', ""),
   ("the past of an agent that is ended goes with it", '"delete" if delete else "keep"', '"delete"'),
@@ -297,7 +301,7 @@ def held_below(texts, Walk):
 def crafted(texts, Walk):
   """The main agent runs the programs of the settings as its own first replies, before it hears anybody, and an agent that another one made runs none of them."""
   for given in {}, {"by": "main"}:
-    w = Walk(texts, ["agents"]); w.furb.kits["agents"].settings = {"rest": -1, "most": 6, "deep": 5, "clean": 7, "first_programs": ["tool = 6", "print(tool * 7)"]}
+    w = Walk(texts, ["agents"]); w.furb.kits["agents"].settings = {"rest": -1, "most": 6, "deep": 5, "clean": 7, "scratch": 2, "first_programs": ["tool = 6", "print(tool * 7)"]}
     w.step("created", "main", "haiku", given)
     ran = []
     while found := waiting(w, "first_programs"): [(name, words)] = found; ran += words[:1]; w.give(name, [words[0], 0])
@@ -393,6 +397,40 @@ def crowd(texts, Walk):
   w.step("command", "@ada", "/start_agent mine")
   if [words[1]["given"].get("kept") for _, words in waiting(w, "begin") if words[0] == "mine"] != [True]: return f"a person begins {waiting(w, 'begin')}"
 
+def early(texts, Walk):
+  """An agent that begins asked who can answer only once it had looked at its folder, and then waited 4 s for it on a busy machine."""
+  w = Walk(texts, ["agents"], starts="main")
+  asks_ = lambda: [name for name, _ in waiting(w, "models")]
+  if len(asks_()) != 1: return f"at its start {len(asks_())} look for models runs"
+  w.give(asks_()[0], [{"name": "small", "efforts": ["low"], "ready": True}])
+  for _ in range(9):
+    if asks_(): return "it asks again who can answer"
+    if not (left := [n for n, a in w.open.items() if a[0] in ("read", "first_programs")]): break
+    w.give(left[0], [w.open[left[0]][2][0], 0] if w.open[left[0]][0] == "first_programs" else "README.md\n")
+  if "small" not in "".join(t[1] for t in w.furb.history + w.furb.inbox): return "it reads nothing of who can answer"
+
+def bounded(texts, Walk):
+  """The scratch folder of an agent that lives has a bound: it reads what is large there, and a day later the oldest that nobody touched goes, until the folder is under it."""
+  w, day, big = Walk(texts, ["agents"]), 86400, 1024 * 1024
+  w.step("created", "main", "haiku", {}); w.say("")
+  looks = lambda: [(name, words[0]) for name, words in waiting(w, "bash") if "du -sk" in words[0] or "rm -rf" in words[0]]
+  read = lambda: "\n".join(t[1] for t in w.furb.history + w.furb.inbox if t[0] == "agents")
+  if looks(): return "a new agent looks at its folder"
+  rows = f"{big} 0 old\n{big} 1 in use\n{big} 0 a b\n{big} 0 new\n"
+  w.now += day + 1; w.say("")
+  if len(looks()) != 1: return f"after a day it looks {len(looks())} times"
+  w.give(looks()[0][0], [0, rows])
+  if looks(): return f"this goes before a word of it: {looks()}"
+  if "holds 4.0 GB and may hold 2" not in read() or "in use 1.0" not in read(): return f"it reads {read()!r}"
+  w.now += 3600; w.say("")
+  if looks(): return "it looks again within the day"
+  w.now += day; w.say(""); w.give(looks()[0][0], [0, rows])
+  if [words.partition("rm -rf -- ")[2] for _, words in looks()] != ["./old './a b'"]: return f"these go: {looks()}"
+  w.give(looks()[0][0], [0, ""])
+  if "went from $TMPDIR, as you read a day ago: old, a b" not in read(): return f"it reads {read()!r}"
+  w.now += day + 1; w.say(""); w.give(looks()[0][0], [0, rows])
+  if looks(): return "what is over the bound again goes with no word of it"
+
 def cleaned(texts, Walk):
   """What agents that nobody uses any more left on the disk goes by itself after the days that are set, once a day at the word of somebody to the first agent, and the log of each stays."""
   w, day = Walk(texts, ["agents"]), 86400
@@ -403,7 +441,7 @@ def cleaned(texts, Walk):
   w.give(name, [{"name": n, "at": at * day, "ended": ended, "rests": rests} for n, at, ended, rests in (("main", 1.0, False, None), ("old", 1.0, True, None), ("idle", 2.0, False, 2.0), ("new", 29.0, True, None), ("busy", 1.0, False, None), ("a b", 1.0, True, None))])
   if [words for _, words in waiting(w, "end")] != [["idle", "keep"]]: return f"these end: {waiting(w, 'end')}"
   w.give(waiting(w, "end")[0][0], True)
-  [(_, words)] = waiting(w, "bash"); went = [row.partition("rm -rf ")[2] for row in words[0].split("\n")[1:]]
+  [(_, words)] = [one for one in waiting(w, "bash") if "/spares" in one[1][0]]; went = [row.partition("rm -rf ")[2] for row in words[0].split("\n")[1:]]
   if went != [f"{at}/tmp {at}/jobs {at}/spares" for at in ("./old", "./idle", "'./a b'")]: return f"these go: {went}"
   w.now += 3600; w.say("")
   if waiting(w, "agents"): return "it looks again within the day"
@@ -447,7 +485,7 @@ def chained(texts, Walk):
       if begun != [want] * bool(want): return f"{code} of one that stands {deep} deep begins {begun} and not {want}"
       if not want and "he shares it out" not in "".join(t[1] for t in w.furb.history + w.furb.inbox): return f"{code} is refused with no way on"
 
-SCENES = {"a question aside": aside, "a chain of agents": chained, "where things stand": stands, "what happened since a moment": recapped, "what is left on the disk": cleaned, "an agent that nobody uses": unused, "many agents for one list": crowd, "first programs by the settings": crafted, "an effort that nobody named": lighter, "a new model of the settings": follows, "an error is no pause": erred, "a pause": paused, "a pause of what an agent began": held_below, "all agents of a session": together, "copies of one moment": cuts, "a copy of one that still begins": half, "a filter with a fault": refused, "an agent for one answer": once, "one that is told all": told_alone, "work that is handed on": hands}
+SCENES = {"a question aside": aside, "a chain of agents": chained, "where things stand": stands, "what happened since a moment": recapped, "what is left on the disk": cleaned, "a scratch folder over its bound": bounded, "who can answer, asked at the start": early, "an agent that nobody uses": unused, "many agents for one list": crowd, "first programs by the settings": crafted, "an effort that nobody named": lighter, "a new model of the settings": follows, "an error is no pause": erred, "a pause": paused, "a pause of what an agent began": held_below, "all agents of a session": together, "copies of one moment": cuts, "a copy of one that still begins": half, "a filter with a fault": refused, "an agent for one answer": once, "one that is told all": told_alone, "work that is handed on": hands}
 
 def begun_by(w):
   """The pointer on an agent of the list tells its model, and who began it when that is not main."""

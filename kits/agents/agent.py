@@ -37,7 +37,12 @@ import json, shlex as _shlex
 if (_asks := "# Who can answer beside you: ask() and start_agent() take these names\nprint(*await models())") not in _START: _START.append(_asks)
 
 async def _models():
-  return {one["name"]: one["efforts"] for one in await talk("", look="", models=True) if one["ready"]}
+  return {one["name"]: one["efforts"] for one in await (vars(me).pop("who", None) or talk("", look="", models=True)) if one["ready"]}
+
+@on("created")
+def _asks_early(*_):
+  """The programs of the providers take 4 s on a busy machine to say who can answer, and an agent that begins waits for it: they run while it looks at the folder."""
+  if "setup" in asks and _asks in asks["setup"].first_programs: me.who = talk("", look="", models=True)
 
 async def _handover(label, keep):
   owed = [p for p in asks.values() if p.id not in ("room", "setup")]
@@ -305,6 +310,26 @@ async def _cleans(*_):
   gone = [one for one in await agents(ended=True) if (one.get("ended") or one.get("rests")) and now - one["at"] > old]
   await asyncio.gather(*[retire(one["name"]) for one in gone if not one.get("ended")])
   if gone: await bash('cd "$TMPDIR/../.." || exit\n' + "\n".join(f"[ ! -f {at}/log ] || rm -rf {at}/tmp {at}/jobs {at}/spares" for at in [_shlex.quote(f"./{one['name']}") for one in gone]))
+
+@on("message", "ask")
+async def _bounds(*_):
+  """Once a day a scratch folder over its bound is told to its agent. A day later the oldest that nobody touched since goes, until the folder is under it: seven agents held 27 GB."""
+  now, most = loop().time(), settings["scratch"] * 1024 * 1024
+  me.bounded = getattr(me, "bounded", now)
+  if most < 0 or now - me.bounded < 86400: return
+  me.bounded = now
+  rows = [row.split(" ", 2) for row in (await bash(_SIZES, timeout=600)).lines]
+  told, me.told, left, gone = getattr(me, "told", False), False, sum(int(size) for size, _, _ in rows), []
+  if told:
+    for size, used, name in rows:
+      if left > most and used == "0": gone.append(name); left -= int(size)
+    if gone: await bash('cd "$TMPDIR" && rm -rf -- ' + _shlex.join(f"./{name}" for name in gone)); to_inbox("agents", f"These went from $TMPDIR, as you read a day ago: {', '.join(gone)}")
+  if left <= most: return
+  me.told = True
+  big = sorted((row for row in rows if row[2] not in gone), key=lambda row: -int(row[0]))[:5]
+  to_inbox("agents", f"$TMPDIR holds {left / 1048576:.1f} GB and may hold {settings['scratch']}: " + ", ".join(f"{name} {int(size) / 1048576:.1f}" for size, _, name in big) + ". Delete what you need no more. A day from now what nobody touched since goes, the oldest first.")
+
+_SIZES = """cd "$TMPDIR" && ls -Atr | while IFS= read -r one; do echo "$(du -sk "./$one" 2>/dev/null | cut -f1) $(find "./$one" -mtime -1 2>/dev/null | head -1 | grep -c .) $one"; done"""
 
 def _ended(created):
   if not created.cancelled() and not created.exception(): retire(created.result()).heard = True
