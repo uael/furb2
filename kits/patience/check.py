@@ -1,10 +1,13 @@
 """A wait on what runs is asked about after a while, each time later, and a wait on a person never."""
 PROGRAMS = ["await bash('a listener')", "await asyncio.sleep(9000)"]
 PLANTS = [
-  ("the model before never comes back", "if loop().time() > one[1]", "if False"),
+  ("the model before never comes back", "if (loop().time() > one[1] if", "if (False if"),
   ("the model that a person took is taken away again", "if gone and me.model != gone[-1][2]: gone.clear()", "pass"),
-  ("two that name each other ask in turn for ever", " or full[3] in (me.model, *(one[0] for one in gone))", ""),
+  ("two that name each other ask in turn for ever", " or full[4] in (me.model, *(one[0] for one in gone))", ""),
   ("the second of three comes back and never the first", "gone[open_[0]][0], []", "gone[open_[-1]][0], []"),
+  ("a reply that was refused leaves the other model there for good", 'id.startswith("reply") and not error', "False"),
+  ("any call that ends brings the model back that refuses", 'id.startswith("reply") and not error', "True"),
+  ("a person is asked though another model can answer", 'if p.why.startswith("refused"): p.why = ""', "pass"),
   ("a long wait is told to nobody", "    p.unread, p.now, p.asked = True, True, now\n", "    p.asked = now\n"),
   ("a person who thinks is no reason to wait", ' or a.id.startswith("ask")', ""),
   ("a wait that is right is asked about for ever", "* 2 ** min(max(p.idle - 1, 0), 3)", ""),
@@ -44,7 +47,10 @@ def gives_way(texts, Walk):
     for at, error in events:
       w.now = at
       if error == "third": w.step("set", "model", "third", None, None, None); continue
+      if error == "ends": w.give(next(n for n, a in w.open.items() if a[0] == "bash"), [0, "x"]); continue
+      if not any(a[0] == "reply" for a in w.open.values()): return seen + ["nobody"]
       name, model = next((n, a[2][0]) for n, a in w.open.items() if a[0] == "reply"); seen.append(model)
+      if error == "bash": w.give(name, ["a = bash('x')\nprint(1)", 100]); continue
       w.give(name, *([None, error] if error else [[f"print({len(seen)})", 100]]))
     return seen
   one, two = "limit: the first is full until 14:00 [500 codex/a]", "limit: the second is full too [300 openrouter/b]"
@@ -53,7 +59,9 @@ def gives_way(texts, Walk):
     [(1, one), (2, two), (3, None), (301, None), (302, None), (501, None), (502, None)], ["script", "codex/a", "openrouter/b", "openrouter/b", "codex/a", "codex/a", "script"]), (
     [(1, one), (2, two), (600, None), (601, None)], ["script", "codex/a", "openrouter/b", "script"]), (
     [(1, one), (2, "third"), (501, None), (502, None)], ["script", "third", "third"]), (
-    [(1, one), (2, "limit: full [900 script]"), (3, None)], ["script", "codex/a", "codex/a"]):
+    [(1, one), (2, "limit: full [900 script]"), (3, None)], ["script", "codex/a", "codex/a"]), (
+    [(1, "refused: stopped by a safety check [0 codex/a]"), (2, None), (3, None)], ["script", "codex/a", "script"]), (
+    [(1, "bash"), (2, "refused: stopped by a safety check [0 codex/a]"), (3, "ends"), (4, None), (5, None)], ["script", "script", "codex/a", "script"]):
     if (seen := play(*events)) != want: return f"after {events} the models that were asked are {seen}"
 
 SCENES = {"a limit moves the work on": gives_way, "a listener": waits, "a person thinks": person, "two calls at once": single}

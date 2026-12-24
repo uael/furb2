@@ -72,25 +72,26 @@ Let `cargo xtask check` build, or join a build to its checks by `&&`: with `;` e
 
 ## 4. See it fail, for the right reason
 - **Without the repair it fails.** Else it proves nothing of the repair, however right both look.
-- **It fails by its own law.** A crash, or another law that breaks, proves nothing on this one. A planted fault names the law that must see it, and a runner that takes each exception for a fault that was seen counts what never played.
-- **The good case comes first.** A broken setup refuses each bad case too, so a check of a judge ends when the good one is refused.
+- **It fails by its own law.** A crash, or another law that breaks, proves nothing on this one. A planted fault names the law that must see it, and a runner that takes each exception for a fault that was seen counts what never played. So wait for any of the events that can come, and judge which came: a case that waited for the request at the right address ended after 60 s and never said that the wrong one had got the key.
+- **The good case comes first.** A broken setup refuses each bad case too, so a check of a judge ends when the good one is refused. Play the act of the case once with nothing broken too: a stop typed as `/stop main` was refused with a live link as well, and its case had blamed the cut link twice.
 - **What is judged is there first.** A check that nothing wrong shows also passes on an empty screen, an empty log and a refusal by another guard than the one that is meant.
 - **A refusal quotes the command.** A law that seeks `moved` in what came of `git mv a b && echo moved` holds when the command failed too: say that no fault stands there, or make the word as it runs.
 - **A retry eats a fault that is planted once.** Fail each request of the step, and cut the work in its middle.
 - **A race says that it came.** End with a law such as "a stop stood in the log and no mark in the folder at the kill", whose fault reads "this proves nothing". A random run counts what each kind of fault met, and fails when it never met one, at the size that the check really runs.
+- **A planted fault is judged by the first thing that it does.** One that a law saw only by the end of a slow request was missed on a busy machine: the stand-in now notes that it was asked at all.
 - **Each planted fault has a scene.** The random walks change with each new kit, program or event, so a fault that they alone see is missed one day.
-- **Play a new planted fault of a race eight times at once**, with `&` and `wait`, which costs as much as two. When several look at one thing each second, let the stand-in hold it for longer than that, so that two always meet. Give a file whose time matters one long ago, by `os.utime`.
+- **Play a new case, and a new planted fault of a race, eight times at once**, with `&` and `wait`, which costs as much as two. A case that had held in its first run broke in 10 of the next 16, since a digest of its own data chose which page it harmed. When several look at one thing each second, let the stand-in hold it for longer than that, so that two always meet. Where two processes race, make the round of the other side shorter than the moment that you seek: a writer that synced the disk met it in 3 of 400 copies, and one that waits for no disk in 13 of 100. Give a file whose time matters one long ago, by `os.utime`.
 - `CARGO_BUILD_WARNINGS=warn` lets a fault that also warns reach the test.
 - The faults that an author plants show what his check sees, never what it misses. `mutants.py` makes each single edit. For each one that survives, add the law that it lacks, or take the code away when no rule asks for it.
 
 ## 5. Keep it quick, and quiet on a busy machine
 - The bound of a wait is one that a busy machine never meets, such as 60 s for a session that begins. One close to the usual time breaks under load and says nothing of furb.
-- To prove that something does not wait for a limit, set that limit to a minute in the check. Never count tenths of a second.
+- To prove that something does not wait for a limit, set that limit to a minute in the check. Never count tenths of a second. Where the limit stands fixed in the product, play a round that met it again, as `firsts` in `xtask/check/cases/`: with 5 s for two quick programs it broke on a busy machine.
 - Time is a value that the test gives, as `Sandbox::step` takes it. `compio` has no paused clock, so what waits for a process runs on the real one, in `Runtime::new().unwrap().block_on(...)`.
 - A call that never ended has no exit code. Name the code that you expect: `if code` takes the `None` of a timeout for a good end.
 - Each test has a folder, a server and a port of its own, and ends its processes and theirs: start it with `start_new_session=True` and send SIGKILL to the group until `ProcessLookupError`, as `kill` in `kits/rex/try.py` does. Wait for each, then remove its folder. Cases and planted faults of a `try.py` run at once.
 - A planted fault plays only the part whose law it breaks, and ends at that law. A repository that a check makes holds only the files that the program under it reads, as `small` in `xtask/check/placed.py`.
-- What a test starts has a limit of its own, such as 30 s: a planted fault let a command of 600 s go on, and each play of it took them all.
+- What a test starts has a limit of its own, such as 30 s: a planted fault let a command of 600 s go on, and each play of it took them all. What it leaves at work gets no pipe of the test, `stdout` and `stderr` to `DEVNULL`: who reads the output of its parent waits for its end too, and said nothing for four minutes.
 - Play your own planted faults of `xtask/check/orders.py` before a landing, `uv run --no-project xtask/check/orders.py 600 1 <words of its name>`: all of them play on main after it.
 
 ## 6. When it is red

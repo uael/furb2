@@ -67,3 +67,9 @@ title = "Fallback model"
 type = "text"
 default = ""
 about = "The model that goes on while every account of Claude is at its limit, such as openrouter/deepseek/deepseek-v4.1-flash. It can have a fallback of its own, in the settings of its provider, so several stand in a row. The first of them that is open again comes back by itself. With none, the work waits for the reset"
+
+[settings.refused]
+title = "Model after a safety stop"
+type = "text"
+default = ""
+about = "The model that gives a reply in place of one that a safety check of Claude stopped, such as codex/gpt-6.3-astra. The same words would be stopped again, so it gives this one, and then the model before goes on. With none you are asked what now"

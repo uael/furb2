@@ -398,6 +398,8 @@ def main():
       reply, problem = Reply(), Fault('cut' if problem.kind == 'odd' else problem.kind, why)
     if problem.kind == 'odd' and tries > (2 if gone else 5):
       sys.exit('needs a person: %s. Install Claude Code, or name it in kits.claude.command' % why if gone else 'needs a person: ' + why)
+    if problem.kind == 'refused' and settings.get('refused') and why.startswith('stopped by a safety check'):
+      sys.exit('refused: stopped by a safety check of Claude [0 %s]' % settings['refused'])  # the kit patience lets that model give this one reply
     if problem.kind in FINAL:
       sys.exit('%s: %s' % (problem.kind, why))
     if problem.kind in (SIGNED_OUT, LOCKED):

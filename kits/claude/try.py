@@ -132,7 +132,7 @@ def play(case):
     begin('x = 1\n', 'y = 2')
   if case == 'a closed folder':
     os.chmod(os.path.normpath(os.path.join(os.environ['CLAUDE_CONFIG_DIR'], '../../../held')), 0o500)
-  end('refusal' if case == 'refusal' else 'end_turn')
+  end('refusal' if case.startswith('refusal') else 'end_turn')
 
 
 def signed_at():
@@ -216,6 +216,7 @@ CASES = {
     ("if silent:", "if False:")),
   'cut': ({}, [{'text': 'x = 1\n'}, {'text': 'y ='}, {'again': True}, 'cut: '] + REPLY, None, ("      say(again=True)\n", "")),
   'refusal': ({}, REPLY[:2], r'\Arefused: .*safety check.*/rewind.*/model', ("if why not in (", "if why in ('x', ")),
+  'refusal, and another model': ({'refused': 'codex/x'}, REPLY[:2], r'\Arefused: stopped by a safety check of Claude \[0 codex/x\]\s*\Z', ("settings.get('refused') and", "None and")),
   'error': ({}, [], 'unknown option', ("file.read().strip()[-500:]", "''")),
   'stop': ({}, None, None, ("subprocess.Popen(words,", "subprocess.Popen(words, start_new_session=True,")),
   'no secret': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None,
