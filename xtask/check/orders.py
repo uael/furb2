@@ -1228,6 +1228,28 @@ def behind(texts, Walk):
   give("print('seen')")
   if not open_("reply"): return "what the last program printed waits for the end of the one before it"
 
+@own("a new text moves the state that it changed")
+def crossed(texts, Walk):
+  """An agent that lived before a new text lacked the field that this text reads, so its first step failed, and it still found a verb that was gone."""
+  w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
+  open_ = lambda kind: [n for n, a in w.open.items() if a[0] == kind]
+  text = texts["engine"]
+  w.step("furb", text + "\ndef older(): return 'an older verb'\n")
+  w.give(open_("reply")[0], ["mine = older()\nbash('slow')\nkept = older\nprint(mine)", 100])
+  if "older" not in w.kernel.names: return "a new verb is not there"
+  w.step("furb", text + "\ndef _move():\n  for p in asks.values(): p.fresh = p.id\n")
+  if [p.fresh for p in w.furb.asks.values()] != [*w.furb.asks]: return "the state of before is not moved"
+  if "older" in w.kernel.names or w.kernel.names.get("mine") != "an older verb" or "kept" not in w.kernel.names: return "a verb that is gone is still there, or a name of the agent went with it"
+  del w.furb.asks["room"].fresh
+  w.step("furb", text)
+  if hasattr(w.furb.asks["room"], "fresh"): return "a move of an older text runs again with the next one"
+
+KERNEL_PLANTS += [
+  ("nobody moves the state that a new text changed", '  if "_move" in space: space["_move"]()', '  if False: pass'),
+  ("a verb that a new text drops is still called", "    if names.get(k) is old[k]: del names[k]", "    pass"),
+  ("the move of one text runs again with the next", 'space.pop("_move", None); old = dict(space)', "old = dict(space)"),
+]
+
 @own("what is printed of a text")
 def printed(texts, Walk):
   """A text that was shown was printed whole again, a search that found nothing was a fault, and each print of a loop had a head of its own."""

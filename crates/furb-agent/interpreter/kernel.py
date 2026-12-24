@@ -368,9 +368,10 @@ def taken(space, old, held=None):
 
 def swap(code):
   """Another text of furb in an open sandbox. Each def and each class takes its new body in place, so every holder has it; the state stays; a word that runs ends on the body that it began with. A raise goes out: the host then takes the sandbox from before, and the text before."""
-  space = vars(furb); old = dict(space)
+  space = vars(furb); space.pop("_move", None); old = dict(space)
   exec(compile(code, "furb", "exec"), space)
   fresh = space["hooks"]
+  gone = [k for k, v in old.items() if space[k] is v and getattr(v, "__module__", "") == furb.__name__]
   taken(space, old)
   for a in furb.calls.values():  # the end of a call that runs is read by the code that began it, which knows the classes of its time
     f = a.made
@@ -382,6 +383,9 @@ def swap(code):
   if not furb.source.startswith(NEW): changed("furb", furb.source, code)
   furb.source = code
   source("furb", code)
+  for k in gone:
+    if names.get(k) is old[k]: del names[k]
+  if "_move" in space: space["_move"]()  # what this text alone brings, to move the state that it changed. It can run twice
 
 def renew(name, code, *given):
   """A kit comes, changes, or goes when it has no code. A raise goes out: the host then takes the sandbox from before, and the text before."""
