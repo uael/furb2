@@ -164,7 +164,7 @@ def largest(wide):
   """The largest parts of what is open, as rows to press. They stand at the top of the panel."""
   if not view.read or not parts(): return []
   those = sorted([p for p in parts() if view.read["kind"] in ("", p.kind)], key=lambda p: -p.tokens)[:6]
-  return [text(("Largest", "dim")), *[text((p.title, "bold" if (on_ := view.read["at"] == p.at) else ""), lead="  ", right=(f"  {thousands(p.tokens)}", "" if on_ else "dim"), cut=True, fill="mark" if on_ else "", on=f"part {p.at}") for p in those], text("")]
+  return [text((f"Largest in {view.read['kind']}" if view.read["kind"] else "Largest", "dim")), *[text((p.title, "bold" if (on_ := view.read["at"] == p.at) else ""), lead="  ", right=(f"  {thousands(p.tokens)}", "" if on_ else "dim"), cut=True, fill="mark" if on_ else "", on=f"part {p.at}") for p in those], text("")]
 
 @click("part")
 def _(at):

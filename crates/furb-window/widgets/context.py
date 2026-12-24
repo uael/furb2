@@ -95,7 +95,7 @@ def earlier(wide, window):
     on_, long = row - 1 == upto, max(wide - 24, 6)
     rows.append(text((clock(at), "bold" if on_ else "dim"), ("  " + "━" * max(1, round(long * n / most)), "accent" if on_ else "faint"), lead="  ", right=(f"  {thousands(n)}" if n else "", "" if on_ else "dim"), cut=True, fill="mark" if on_ else "", on=f"past {row - 1}"))
   more = len(those) - EARLIER
-  return [text(("Compacted at", "dim"), right=(f"  {more} older" if more > 0 else "", "faint"), cut=True), *rows, text("")]
+  return [text(("Earlier contexts", "dim"), right=(f"  {more} older" if more > 0 else "", "faint"), cut=True), *rows, text("")]
 
 def thousands(n): return f"{n:.0f}" if n < 1000 else f"{n / 1000:.1f}k" if n < 10_000 else f"{n / 1000:.0f}k" if n < 1_000_000 else f"{n / 1_000_000:.1f}M".replace(".0M", "M")
 def full(share): return "bad" if share >= 0.85 else "warn" if share >= 0.6 else ""
@@ -179,7 +179,9 @@ def _():
 @tip("context")
 def _(_): return [("what its model reads", "dim"), ("   press " + ("folds it" if fills.open else "shows each part"), "faint")]
 @tip("kind")
-def _(kind): return [(f"{kind or 'Everything'}  ", ""), (KINDS[kind][1] if kind else "all that its model reads", "dim"), ("   press opens it", "faint")]
+def _(kind):
+  open_ = view.read and view.read["kind"] == kind and view.read["at"] is None
+  return [(f"{kind or 'Everything'}  ", ""), (KINDS[kind][1] if kind else "all that its model reads, from first to last", "dim"), ("   press " + ("opens it" if not open_ else "shows everything" if kind else "goes back"), "faint")]
 @menu("context")
 def _(_): return [["fold it" if fills.open else "show what fills it", lambda: fills.update(open=not fills.open)]]
 
@@ -196,4 +198,4 @@ def _(upto):
 @tip("past")
 def _(upto):
   n = next((n for row, _, n in pasts() if row - 1 == int(upto)), 0)
-  return [("the context before it was compacted", "dim"), (f"  {thousands(n)} tokens" * bool(n), ""), ("   press opens it", "faint")]
+  return [("the context before it was compacted", "dim"), (f"  {thousands(n)} tokens" * bool(n), ""), ("   press " + ("goes back to that of now" if (view.read or {}).get("upto") == int(upto) else "opens it"), "faint")]
