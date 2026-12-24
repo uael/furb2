@@ -14,3 +14,11 @@ def _placed(said):
 
 @wrap("hides")
 def _twice(below, a): return below or getattr(a, "replaced", False)
+
+@wrap("inner")
+def _(below, a, whole=False):
+  """What an expert was asked after an hour that ended nothing."""
+  if not re.match(r"You worked for \d+ minutes and ended nothing", str(a.words[2])): return below
+  got = a.value if isinstance(a.value, dict) else {}
+  if whole: return column(*[text((f"{name}  ", "dim"), str(got[key])) for name, key in (("Why", "cause"), ("Changed", "changed")) if got.get(key)]) if got else text(("It has not answered yet.", "dim"))
+  return ["Looking for what holds it up"] if a.end is None else ["Changed what held it up"] if got else ["Could not look for what holds it up"]

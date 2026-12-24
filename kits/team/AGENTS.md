@@ -24,6 +24,7 @@ The number behind each is its weight.
 - **How many places**: `places`, and twice as many while a quarter of the processor is free, 86. One stays one. While macOS is short of memory they go one at a time, and none begins while it is critical.
 - **What a command that waited says**: a last line `[it waited 67 s for a place]`, which who reads the last line takes away. One that its limit ended raises with the words of the core, and never as a failure with 124.
 - **One who owns the tools**, `tools = true`, 86, is told once a cause took 15 minutes in sum and each time that it doubled. One who holds what people want assigns and approves nothing, 80. No more such roles, 85.
+- **An expert who ends nothing for an hour** is asked by the kit itself for the cause and changes it before he goes on, 87. A person reads both at once, and after an hour of work, or at rest, how much he ended since. A line in the skill 40: who is stuck does not look at the clock. The owner of the tools looks at each 45: he does not know the work. What ends is a landing or an answer to somebody else, and what he asked himself is none. Only work counts: rest, and a reply that waited past ten minutes for a limit or a pause, are taken out. `learn` asks at that time what cost the most, and one of the two waits for the other.
 - **The numbers** come by themselves, 90, and only what no tool sees by `slow()`. Minutes stand beside the share of landings that repair, 88: alone they reward poor work.
 
 ## What was measured

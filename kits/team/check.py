@@ -8,6 +8,15 @@ LINES = {"/alone paths=['src'] git mv src lib": {"step": "git mv src lib", "path
 WORDS = {("alone", "paths"): ("['x']", ["x"]), ("expert", "about"): ("agent1", "agent1"), ("land", "paths"): ("['x']", ["x"]), ("decide", "options"): ("['a','b']", ["a", "b"]), ("decide", "about"): ("['x']", ["x"])}
 
 PLANTS = [
+  ("an hour with no end is seen by nobody", "< STOOD or any(", "< 9 * STOOD or any("),
+  ("a landing ends nothing", "    _ends()\n    return said", "    return said"),
+  ("an answer ends nothing", 'if {*now["owed"]} - {*owed}: _ends()', "if False: _ends()"),
+  ("a wait for a limit counts as work", "if at - a.since > 600: now", "if False: now"),
+  ("rest counts as work", '  if over: now["at"] = None', "  if False: pass"),
+  ("an agent that owns no part is asked too", 'if not _me() or id and id[:5]', 'if id and id[:5]'),
+  ("a person reads no cause", "Why: {got['cause']} ", ""),
+  ("a person never reads what came of the change", "if looked and (at", "if False and (at"),
+  ("what he is asked for by himself counts as an end", ' and p.asker != me.name]', "]"),
   ("after a step that failed they sleep on", "  finally:\n    for name in whom: say(", "  else:\n    for name in whom: say("),
   ("nobody sleeps through the step", "await asyncio.gather(*[talks.pause(name, why, minutes) for name in held], return_exceptions=True)", "pass"),
   ("one that never answers holds the step for ever", "text, name), 60 * WRAP)", "text, name), 6000 * WRAP)"),
@@ -200,6 +209,39 @@ def repairs(texts, Walk):
     if len(told) != 1 or who not in told[0] or "\n" in told[0] or "Traceback" in told[0]: return f"a person reads {told}"
     if who != "store" and why not in _all(w): return "the first agent does not read the fault"
 
+def stands(texts, Walk):
+  """An expert who worked for an hour and ended nothing is asked at once for the cause. A person reads it with what was changed, and an hour later how much he ended since. A landing, an answer, rest or a wait for a limit brings no question."""
+  said = lambda w: [text for to, text in w.says if to == "@people"]
+  asked = lambda w: [n for n in _open(w, "ask") if w.open[n][2][0] == w.furb.me.name]
+  def works(w, code="await bash('ls')", minutes=9, first=0):
+    if not _open(w, "reply"): w.say("ask99")
+    for n in _open(w, "bash") if not _open(w, "reply") else []: w.give(n, [0, ""])  # where git stands is looked at before a reply
+    w.now += 60 * first; _does(w, code); w.now += 60 * minutes
+    for n in _open(w, "bash"): w.give(n, [0, '{"loud": null}'])
+  def begun(name="store"):
+    w = _w(texts, Walk, name); _does(w, "say('I begin')"); w.step("ask", "ask99", "str", "work", []); return w
+  for how, name in ("nothing", "store"), ("landed", "store"), ("answered", "store"), ("nothing for others", "store"), ("limit", "store"), ("rested", "store"), ("no expert", "judge"):
+    w = begun(name)
+    for n in range(6 if how == "limit" else 8):
+      if n == 4 and how == "answered": w.step("ask", "ask98", "str", "more", [])
+      if n == 4 and how == "nothing for others": w.step("ask", "ask98", "str", "a question of its own", [], "store")
+      code = "await land('a title', ['src/store'])" if n == 4 and how == "landed" else "answer('it holds', 'ask98')" if n == 5 and how in ("answered", "nothing for others") else "answer('it holds')" if n == 4 and how == "rested" else "await bash('ls')"
+      works(w, code, first=60 if n == 4 and how == "limit" else 0)
+      if n == 4 and how == "rested": w.now += 7200; w.step("ask", "ask99", "str", "work", [])
+      if asked(w): break
+    if bool(asked(w)) != (how[:7] == "nothing"): return f"{how}: after {n + 1} replies it is asked {[w.open[a][2][2][:80] for a in asked(w)]}"
+    if how != "nothing": continue
+    [one] = asked(w)
+    known = re.search(r're\.match\(r"(.+?)", ', open("kits/team/window.py").read())[1]
+    if not re.match(known, w.open[one][2][2]): return "the window does not know its own question"
+    w.give(one, {"cause": "It was one large piece.", "changed": "It lands in parts now."})
+    if len(said(w)) != 1 or not all(word in said(w)[0] for word in ("store", "one large piece", "in parts now")): return f"a person reads {said(w)}"
+    for n in range(4): works(w, "await land('a title', ['src/store'])", 16)
+    works(w)
+    if asked(w) or len(said(w)) != 2 or "ended 4 things in the" not in said(w)[1]: return f"an hour later a person reads {said(w)[1:]}"
+    for n in range(8): asked(w) or works(w)
+    if not asked(w): return "a second hour with nothing is not looked into"
+
 def alones(texts, Walk):
   """A step that many meet begins once each one whom it touches has ended what he has open, or after ten minutes. Each of them sleeps through it, and is woken and told how it ended, also when it failed or when one of them says no. The first agent is asked and never paused, and one whom somebody else paused stays so."""
   one = lambda name, by="main", waits=("bash1",): {"name": name, "by": by, "asks": {"ask7": {"waits": [*waits]}} if waits else {}, "spent": {}}
@@ -239,7 +281,7 @@ def alones(texts, Walk):
     if ("it gave" in _all(w)) != (how in ("well", "late", "held")): return f"{how}: who called it reads {_all(w)[-300:]}"
     if "gone: src/store/c" not in _all(w) and how != "no": return "he does not read what stayed open"
 
-SCENES = {"a step alone": alones, "a text with a fault": repairs, "an expert has a new name": renames, "an expert stays": stays, "who knows a part": knows, "a decision of those whom it touches": decides, "a close decision": close, "a landing": lands, "two change one file": meets, "a place for what is heavy": waits, "who is who": tells}
+SCENES = {"an hour with no end": stands, "a step alone": alones, "a text with a fault": repairs, "an expert has a new name": renames, "an expert stays": stays, "who knows a part": knows, "a decision of those whom it touches": decides, "a close decision": close, "a landing": lands, "two change one file": meets, "a place for what is heavy": waits, "who is who": tells}
 
 def heavy_waits(w):
   """A heavy command that finds no place shows once, under the words that the agent wrote, and says that it waits. What it wrote then stands alone."""

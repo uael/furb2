@@ -96,6 +96,7 @@ async def _land(title, paths):
     said = await (bash(f"{settings['land']} {_shlex.join([title, *paths])}", timeout=3600) if settings["land"] else kits["git"].commit(title, [*paths]))
     ok = True
     for p in [p for p in _edits if any(_under(p, top) for top in paths)]: del _edits[p]
+    _ends()
     return said
   finally:
     now = loop().time()
@@ -199,6 +200,42 @@ async def _repairs(path, why):
   if who == me.name: to_inbox("untaken", told_); asks["room"].unread = True
   else: say(told_, who)
   say(f"The last change of {own} has a fault and is not in use. The version before it runs on, and {who} repairs it.", "@people")
+
+STOOD = 3600  # seconds of work that end nothing before their cause is sought
+
+def _work():
+  """Since when this expert ended nothing, while he worked. A copy begins its own."""
+  if getattr(me, "work", {}).get("of") != me.name: me.work = {"of": me.name, "at": None, "owed": [], "looked": None}
+  return me.work
+
+def _ends():
+  now = _work()
+  now["at"] = loop().time()
+  if now["looked"]: now["looked"]["ended"] += 1
+
+@on("done", "rest")
+async def _stands(id="", *_):
+  """An expert who worked for an hour with no landing and no answer seeks the cause at once and changes it. A person reads both, and later how much he ended after it. No timer runs, so who rests is asked nothing."""
+  now, a, at = _work(), names.get(id), loop().time()
+  if not _me() or id and id[:5] != "reply": return
+  owed = [p.id for p in asks.values() if p.id != "room" and p.asker != me.name]
+  if {*now["owed"]} - {*owed}: _ends()
+  now["owed"], looked, over = owed, now["looked"], not id and not owed
+  if looked and (at - looked["at"] >= STOOD or over and looked["ended"]):
+    now["looked"] = None
+    say(f"{me.name} ended {looked['ended']} thing{'s' * (looked['ended'] != 1)} in the {(at - looked['at']) / 60:.0f} minutes after that change, and none in the {looked['stood']} minutes before it.", "@people")
+  if over: now["at"] = None
+  if not isinstance(a, Call): return
+  if now["at"] is None: now["at"] = a.since
+  if at - a.since > 600: now["at"] += at - a.since  # a reply that long waited for a limit or a pause
+  if at - now["at"] < STOOD or any(a.what[0] == "ask" and a.what[1][0] == me.name and a.kit in kits for a in calls.values()): return
+  stood = round((at - now["at"]) / 60)
+  try: got = await ask({"cause": str, "changed": str}, f"You worked for {stood} minutes and ended nothing: no landing and no answer. {f'What you changed for it before did not help: ' + looked['changed'] + ' ' if looked else ''}Look now at what holds you, by what your past shows: too much in one piece, a wait for a place or for somebody, a check that is red for another reason, a way that does not work. "
+    "Then change that cause before you go on: land the part that holds, give a piece to who can take it, repair the tool, or take the other way. Answer with the cause and with what you changed, one plain sentence each, for a person who knows nothing of your work.")
+  except Refused: return  # who stopped it knows
+  finally: _work()["at"] = loop().time()
+  _work()["looked"] = {"at": loop().time(), "stood": stood, "ended": 0, "changed": got["changed"]}
+  say(f"{me.name} worked for {stood} minutes and ended nothing. Why: {got['cause']} What is changed: {got['changed']}", "@people")
 
 @on("kit", "created", "set")
 def _stays(*_):
