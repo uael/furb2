@@ -963,7 +963,8 @@ def summed(those, bad, alone):
     if runs := sum(b.end is None for b in of):  # what still runs is told as it is now, with how many of its kind are done
       at = next((n for n in range(first, len(made)) if made[n][0].strip(", ")), None)
       word = at is not None and next((w for w in NOW if made[at][0].startswith(w)), "")
-      if word: made[at] = NOW[word] + made[at][0][len(word):], *made[at][1:]
+      queued_ = k == "bash" and all(show("queued", b) for b in of if b.end is None)  # a kit knows that a command has not begun
+      if word: made[at] = ("waiting for a place," if queued_ else NOW[word]) + made[at][0][len(word):], *made[at][1:]
       if word and runs < len(of): made.append((f", {len(of) - runs} done", "dim"))
       if word or k == "ask": said_ += runs
   if not made and bad: return [(f"Stopped at line {bad[0]}" if bad[0] else "Failed", "bad")]
@@ -1137,7 +1138,9 @@ def doing(agent):
     if flow and flow.waits and "think" not in flow.waits.lower(): return [("no answer yet" if out_of(reply) else flow.waits, "warn")], reply.at
     return [("writing code" if flow and flow.text.strip() else "thinking", "dim")], reply.at
   if len(rest) == 1 and (said := says_itself(rest[0])): return [(said, "dim")], rest[0].at
-  if len(rest) == 1: return [("running ", "dim"), (short("".join(s for s, _ in pieces(label(rest[0]))), 60), "")], rest[0].at
+  if len(rest) == 1:
+    said = "".join(s for s, _ in pieces(label(rest[0])))
+    return [("running ", "dim"), (short(said if rest[0].kind != "bash" or len(said) <= 24 else tool(str(rest[0].words[0])), 60), "")], rest[0].at
   kind = "call" if len({a.kind for a in rest}) > 1 else rest[0].kind
   return [("starting " if kind == "agent" else "running ", "dim"), many(len(rest), {"bash": "command", "files": "file list", "call": "task"}.get(kind, kind))], min(a.at for a in rest)
 

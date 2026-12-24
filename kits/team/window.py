@@ -1,5 +1,5 @@
 """team in the window: a heavy command that waits for its place shows once, as he knows it. What team.py writes tells that it waits."""
-SAYS = re.compile(r"\A\[waits for a place[^\n]*\]\n(\[has its place\]\n)?")
+SAYS = re.compile(r"\A\[waits for a place[^\n]*\]\n(\[has its place\]\n)?|\n?\[it waited [^\n]*\]\n?\Z")
 
 @on("line")
 def _placed(said):
@@ -11,6 +11,12 @@ def _placed(said):
     a.words[0], a.heavy = json.loads(a.words[1])["command"], True
     was = max((b for b in calls.values() if b.agent == a.agent and b.kind == "bash" and b.words[0] == a.words[0] and not getattr(b, "heavy", False) and b.row < f["row"]), key=lambda b: b.row, default=None)
     if was: was.replaced, a.line = True, was.line
+
+@widget("queued")
+def _queued(b):
+  """Whether a heavy command has no place yet: then the head of its program says that it waits, and not that it runs."""
+  flow = live.get((b.agent, b.name))
+  return bool(getattr(b, "heavy", False) and flow and flow.text.startswith("[waits for a place") and "\n[has its place]" not in flow.text)
 
 @wrap("hides")
 def _twice(below, a): return below or getattr(a, "replaced", False)
