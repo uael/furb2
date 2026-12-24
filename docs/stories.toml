@@ -198,6 +198,7 @@ lines = [
   { says = "A reply in which an agent only waits shows no program.", run = "flows:waits-shut", at = "crates/furb-window/widgets" },
   { says = "Each subject that he has going shows in one row how far it is, as steps done of all or its last result, so he never asks where one stands.", run = "flows:work-in-sight", at = "crates/furb-window/widgets" },
   { says = "When something that had failed works again, one quiet line says that it does and what had stopped it.", run = "window:stuck", at = "crates/furb-window/widgets" },
+  { says = "While a wish of his is in work, the room tells him by itself what changed, what was decided or what holds it up, so twenty minutes away never end with nothing to read.", at = "kits/wishes" },
 ]
 
 [[story]]
