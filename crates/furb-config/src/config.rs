@@ -351,7 +351,7 @@ impl Config {
     let each = core.chain([close]).chain(all.kits.iter().flat_map(|kit| kit.settings.clone()));
     all.keys = each.map(|one| Key { value: one.default.clone(), one, from: None, rank: Layer::Default }).collect();
 
-    let shared = if all.counts() { all.parsed(&all.shared(), old) } else { None };
+    let shared = if all.counts() { all.parsed(&all.shared(), old) } else { all.before() };
     let own = all.parsed(&all.shipped.own.clone(), old);
     let whole = [(&mine, Layer::Mine), (&shared, Layer::Project), (&own, Layer::Own)];
     let [of_mine, of_all, of_own] = whole.map(|(source, rank)| source.as_ref().map(|source| (source, source.doc.as_table() as &dyn TableLike, rank)));

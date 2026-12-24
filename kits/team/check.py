@@ -40,7 +40,7 @@ PLANTS = [
   ("each agent renames the experts", '"by" in getattr(me, "given", {}) or not any', "not any"),
   ("what was kept by his old name is lost", "if old != new: await", "if False: await"),
   ("each change of the settings is told by itself", 'inbox[:] = [t for t in inbox if', "[t for t in inbox if"),
-  ("two experts of one part live on", '  if first != name: kits["agents"].retire(name)', "  if False: pass"),
+  ("two experts of one part live on", '  if first != name: (await _with("agents")).retire(name)', "  if False: pass"),
   ("an expert begins without his craft", 'for s in one.get("skills", [])]', "for s in []]"),
   ("somebody whom it does not touch weighs too", "for p in about if", "for p in about + ['check'] if"),
   ("who weighed a question reads all of it again", "{first[:200]}{", "{question}{"),

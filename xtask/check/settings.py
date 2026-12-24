@@ -92,7 +92,7 @@ WRONG = [  # what furb must refuse, each for the key that it names
   ("modle", 'modle = "opus"'), ("model", "model = 7"), ("order", 'order = "claude"'), ("memory", "memory = 0"), ("memory", "memory = 101"), ("memory", 'memory = "half"'), ("close", "close = -2"), ("kits.greets.wrod", 'kits.greets.wrod = "x"'), ("kits.gretes", "kits.gretes.on = true"),
   ("kits.greets.on", 'kits.greets.on = "yes"'), ("kits.greets.key", f'kits.greets.key = "{SECRET}"'), ("kits.greets.key", 'kits.greets.key = { file = "a", env = "B" }'),
   ("kits.claude.quiet", "kits.claude.quiet = -1"), ("kits.claude.keep", "kits.claude.keep = -1"), ("kits.claude.order", 'kits.claude.order = "rest"'), ("kits.claude.command", "kits.claude.command = [1]"),
-  ("kits.claude.accounts", 'kits.claude.accounts = [{ nme = "a" }]'), ("models", '[models."scripted*".kits.greets]\nword = "x"'), ("model", '[project."~"]\nmodel = 7'), ("kits.greets.wrod", '[project."~"]\nkits.greets.wrod = "x"'),
+  ("kits.claude.accounts", 'kits.claude.accounts = [{ nme = "a" }]'), ("models", 'models."scripted*".kits.greets.word = "x"'), ("model", '[project."~"]\nmodel = 7'), ("kits.greets.wrod", '[project."~"]\nkits.greets.wrod = "x"'),
 ]
 RIGHT = ["memory = 62.5", "close = -1", "kits.agents.rest = -1", 'kits.greets.key = { env = "KEY" }', 'kits.claude.accounts = [{ name = "a", token = { file = "~/a" } }]', "kits.claude.quiet = 1.5", 'kits.claude.order = "list"', '[project."~/else"]\nkits.only-there.word = "x"']
 
@@ -161,6 +161,7 @@ def strange(s, law):
   law(not (got := waits(home / "tree")), "the yes for a repository counts in its worktree", got)
   brings(home / "tree", "two")
   law((got := waits(home / "tree")) == own_, "what a branch changed waits in its worktree", got)
+  law('"one"' in (got := furb(home / "tree", "kits.claude.command")), "while a change waits, what he said yes to is gone", got)
   furb(known, "trust", "all")
   law(not (got := waits(home / "tree")), "all counts in a worktree", got)
   shutil.copy(home / "tree/.git", other / ".git")
@@ -245,8 +246,9 @@ def layers(s, law):
   shutil.rmtree(s.place / ".furb")
   s.soon("kit of the project again", lambda: s.value("kits.own.says") == "of the project")
   shutil.rmtree(s.work / ".furb/kits/own")
-  for line, why in {f"/config {word} x place=moon": "and not to moon"}.items():
-    law(why in (got := s.command(line)), f"{line} is refused", got)
+  s.command(f"/config {word} default")
+  s.soon("value of the file again", lambda: s.value(word) == was)
+  law("and not to moon" in (got := s.command(f"/config {word} x place=moon")), "a place that is none is refused", got)
   s.mine.write_text(first)
   s.soon("file as before", lambda: s.value(word) == was)
 

@@ -123,7 +123,7 @@ Reach it at the moment of use, and do without it when it is off:
 if "threads" in kits: kits["threads"].thread(...)
 ```
 
-A name taken from it at the top is one of a kit that may be off by now, or was off when yours began. When a verb of yours is nothing without the other, begin it by `await kit("threads")`, which gives it to this agent or raises why not. The event `kit` says that one came or went.
+A name taken from it at the top is one of a kit that may be off by now, or was off when yours began. When yours is nothing without the other, say `needs` in `kit.toml`. The event `kit` says that one came or went.
 
 ## 9. A program of the kit
 

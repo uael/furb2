@@ -36,6 +36,8 @@ What the build added:
 
 What a cloned folder brings is as if it were absent until the person said yes to it. While a change of it waits, the values from before hold and its kits do not run.
 
+- The settings to which he said yes stand in `agreed` of the home of furb, by the digest that his own file names (88). So they hold behind a restart too, and nothing else has to remember them. Without them (30) a pull of one line took each setting of the project away until his yes, the experts of a team too. In the log of each session (60) each value needs its file and its rank there.
+
 - One digest covers `furb.toml` and all kits in `.furb`, `__pycache__` too, since Python runs what stands there. So a kit with modules of its own waits again after its first run, unless `*` takes the folder.
 - It is no wall against an agent: one that has `bash` can write the file of the person. It stops what a folder does by itself, before anybody asked for anything.
 - `xtask/check/cases/stranger.py` plays a stranger's folder, a pull, a restart and a yes that is taken back. `strange` in `xtask/check/settings.py` plays each way into a folder, and each way in which it could say yes for him.

@@ -5,6 +5,7 @@ use crate::{Stamp, TRUST};
 use furb_machine::files::{self, Outcome};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use toml_edit::Document;
 use std::{collections::BTreeMap, fs, io::{ErrorKind, Read as _}, path::{Path, PathBuf}};
 
 /// What takes all that a folder brings, also what it brings later.
@@ -156,6 +157,16 @@ impl Config {
   /// Whether the settings and the kits of the project count.
   pub(super) fn counts(&self) -> bool { !self.waits.contains_key(OWN) }
 
+  /// Where the home of furb keeps the settings of a project to which he said yes.
+  fn agreed(&self, digest: &str) -> PathBuf { self.shipped.home.join("agreed").join(digest) }
+
+  /// The settings of the project to which he said yes, while a change of them waits.
+  pub(super) fn before(&self) -> Option<Source> {
+    let mut digests = self.trust.said.iter().rev().filter_map(|one| one.strip_prefix(OWN)?.strip_prefix(' '));
+    let text = digests.find_map(|digest| fs::read_to_string(self.agreed(digest)).ok())?;
+    Some(Source { file: self.places.short(&self.shared()), doc: Document::parse(text).ok()? })
+  }
+
   /// Find what the kits of this session handed over and nobody said yes to.
   fn found(&mut self) {
     let Some(path) = self.handed() else { return };
@@ -265,6 +276,10 @@ impl Config {
   /// Take these things as they are, beside what he said yes to before. Of one thing only the newest digest stays. It reads what stands in the
   /// file now, since two changes can come before anybody reads the settings again.
   pub(super) fn accept<'a>(&self, more: impl Iterator<Item = (&'a str, String)>) -> Outcome<()> {
+    let more: Vec<_> = more.collect();
+    if let Some((_, digest)) = more.iter().find(|(name, _)| *name == OWN) {
+      self.agree(digest)?;
+    }
     self.change(&self.shipped.mine, |doc| {
       let to = way(Some(self.here(doc)), TRUST);
       let mut said: Vec<String> = given(to.iter().try_fold(doc.as_item(), |item, part| item.get(part)))?;
@@ -277,6 +292,20 @@ impl Config {
       }
       put(doc, &to, Some(&json!(said)))
     })
+  }
+
+  /// Keep the settings to which he says yes, by the digest that his file names, so that they hold while a change of them waits.
+  fn agree(&self, digest: &str) -> Outcome<()> {
+    let text = match fs::read(self.shared()) {
+      Err(why) if why.kind() == ErrorKind::NotFound => return Ok(()),
+      text => text.map_err(|why| format!("{}: {why}", self.shared().display()))?,
+    };
+    // The file can have changed since he read it, and then this text has another digest.
+    if self.own(&mut Vec::new()).and_then(|one| one.digest).is_none_or(|now| now != digest) {
+      return Ok(());
+    }
+    let path = self.agreed(digest);
+    path.parent().map_or(Ok(()), fs::create_dir_all).and_then(|()| files::replace(&path, &text)).map_err(|why| format!("{}: {why}", path.display()))
   }
 
   /// Take `.furb` of this folder as it stands now, since furb itself just changed it.
