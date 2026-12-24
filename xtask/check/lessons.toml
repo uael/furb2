@@ -439,9 +439,9 @@ held = [
   { law = "A kit of a project that is torn or lacks its code is named in one line with how it comes back, and the session opens.", case = "xtask/check/breaks.py broken" },
   { law = "A name such as `cheap` stands for the first model of a list that answers now, so an agent for small work never waits for a login that he does not have.", case = "xtask/check/breaks.py lists", at = "crates/furb-config", line = 'let first = list.find(|model| self.takes(model).is_ok_and(|kit| self.ready(kit, Some(model), ask)));', instead = 'let first = list.next();' },
   { law = "A wrong key or value names its file, its line and what fits.", case = "xtask/check/settings.py kits.greets.on" },
-  { law = "A file that is no TOML, as in the middle of an edit, changes nothing in a session that runs, and says so.", at = "crates/furb-config", line = "this is no TOML, so until it is one the settings that this session read there before hold" },
+  { law = "A file that is no TOML, as in the middle of an edit, changes nothing in a session that runs, and says so.", at = "crates/furb-config", line = "this is no TOML, so until it is one its settings of before hold" },
   { law = "New settings reach a kit with no restart.", case = "xtask/check/orders.py new settings do not reach a kit" },
-  { law = "Who begins while a file of settings is torn has the defaults for it, and reads why.", case = "xtask/check/settings.py who begins while the file is broken has the defaults and reads why" },
+  { law = "Who begins while a file of settings is torn or empty has its last whole text, the rules that hold its agents too, and reads why.", case = "xtask/check/breaks.py tornrule", at = "crates/furb-config", line = 'copy.as_ref().and_then(|copy| fs::read_to_string(copy).ok())', instead = 'None::<String>' },
   { law = "A value that cannot work is refused where it is written.", case = "xtask/check/settings.py kits.claude.keep" },
 ]
 

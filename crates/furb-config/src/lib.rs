@@ -156,12 +156,12 @@ pub fn names(pattern: &str, model: &str) -> bool { config::names(pattern, model)
 
 /// Reading and changing the settings.
 impl Config {
-  /// Reads all files. One that is no TOML counts as empty.
+  /// Reads all files. While one is no TOML its last whole text counts, which the home of furb keeps.
   pub fn read(shipped: &Shipped, places: &Places) -> Self {
     Self(config::Config::read(shipped.clone(), places.clone(), None))
   }
 
-  /// Reads all files anew. One that is no TOML now, as in the middle of an edit, counts as it stood in these settings.
+  /// Reads all files anew, as `read` does. While a `kit.toml` is torn, its kit counts as it stood in these settings.
   #[must_use]
   pub fn again(&self) -> Self { Self(self.0.again()) }
 

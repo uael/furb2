@@ -1,6 +1,6 @@
 //! trust: what a folder brings counts only once the person said yes to it, as it was then. He says so in his own file, in the part for that very
 //! folder, so no file that somebody else wrote can say it for him.
-use super::{Config, Source, Wish, given, put, stamp};
+use super::{Config, Source, Wish, given, kept, put, stamp};
 use crate::{Stamp, TRUST};
 use furb_machine::files::{self, Outcome};
 use serde::{Deserialize, Serialize};
@@ -304,8 +304,7 @@ impl Config {
     if self.own(&mut Vec::new()).and_then(|one| one.digest).is_none_or(|now| now != digest) {
       return Ok(());
     }
-    let path = self.agreed(digest);
-    path.parent().map_or(Ok(()), fs::create_dir_all).and_then(|()| files::replace(&path, &text)).map_err(|why| format!("{}: {why}", path.display()))
+    kept(&self.agreed(digest), &text)
   }
 
   /// Take `.furb` of this folder as it stands now, since furb itself just changed it.

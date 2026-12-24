@@ -16,6 +16,7 @@ What the build added:
   of the person (30). One that a program makes and ships beside the kits (45) moves the same idea to Python. Both judge a second time what furb judges
   itself, and differ from it one day: furb names each mistake with its line at once, in the window and by `furb config`. Nobody had asked for it.
 - The daemon looks at the files each 0.5 s while someone looks on or work runs, and it reads them again when one has changed.
+- A setting that cannot be read never falls back to its default when a rule can stand there: the default lets go what the rule holds. So the last whole text of each file of settings stands in `whole` of the home of furb, and `xtask/check/cases/tornrule.py` holds it.
 - A secret reaches the program of a kit as its place, and only that program reads it. A command that holds the secret itself is refused before
   the log has it. A program or a message that spells a secret out stands in the log, since the log keeps each word: give the place.
 - One `Config` keeps where its texts came from (90): `again` and `set` need no caller that brings the built-in kits and the places. Handing

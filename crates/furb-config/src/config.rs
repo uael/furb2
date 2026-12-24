@@ -78,8 +78,6 @@ pub(crate) struct Config {
   wrong: Vec<Wrong>,
   /// Each file and folder that was read, as it stood before.
   stamps: Vec<Stamp>,
-  /// The last text of each file that was TOML. While one is torn, this counts.
-  whole: BTreeMap<PathBuf, String>,
   machine: String,
   /// The folder that this one is a worktree of. What the person set for that one counts here too.
   origin: Option<PathBuf>,
@@ -116,6 +114,11 @@ fn machine(places: &Places) -> String {
   let path = env::var_os("TERM").and(env::var_os("PATH"));
   let lacks = if path.is_none_or(|path| env::split_paths(&path).any(|folder| folder.join("rg").is_file())) { "" } else { " with no rg" };
   format!("{} {}{lacks}{zone}, in {}", env::consts::OS, env::consts::ARCH, places.short(&places.folder))
+}
+
+/// Keep a text in the home of furb.
+fn kept(path: &Path, text: &[u8]) -> Outcome<()> {
+  path.parent().map_or(Ok(()), fs::create_dir_all).and_then(|()| files::replace(path, text)).map_err(|why| format!("{}: {why}", path.display()))
 }
 
 pub(crate) fn stamp(path: &Path) -> Mark {
@@ -331,11 +334,11 @@ fn fits(kit: &Kit, name: &str, level: &str) -> Outcome<()> {
 
 /// Reading.
 impl Config {
-  /// Read all. While a file is torn it counts as it stood in `old`, and so does a kit.
+  /// Read all. While a file is torn its last whole text counts, and while a `kit.toml` is, that kit as it stood in `old`.
   pub(crate) fn read(shipped: Shipped, places: Places, old: Option<&Self>) -> Self {
     let (origin, machine) = (origin(&places.folder), machine(&places));
-    let mut all = Self { shipped, places, origin, keys: Vec::new(), kits: Vec::new(), wrong: Vec::new(), trust: Trust::default(), waits: BTreeMap::new(), leaving: Vec::new(), gone: Vec::new(), whole: BTreeMap::new(), stamps: vec![(PathBuf::from(ZONE), stamp(Path::new(ZONE)))], machine };
-    let mine = all.parsed(&all.shipped.mine.clone(), old);
+    let mut all = Self { shipped, places, origin, keys: Vec::new(), kits: Vec::new(), wrong: Vec::new(), trust: Trust::default(), waits: BTreeMap::new(), leaving: Vec::new(), gone: Vec::new(), stamps: vec![(PathBuf::from(ZONE), stamp(Path::new(ZONE)))], machine };
+    let mine = all.parsed(&all.shipped.mine.clone(), true);
     all.trusted(mine.as_ref());
     all.find(old);
     let model = "The model that answers in a session, such as \"opus\" or \"opus/high\"".to_owned();
@@ -351,8 +354,8 @@ impl Config {
     let each = core.chain([close]).chain(all.kits.iter().flat_map(|kit| kit.settings.clone()));
     all.keys = each.map(|one| Key { value: one.default.clone(), one, from: None, rank: Layer::Default }).collect();
 
-    let shared = if all.counts() { all.parsed(&all.shared(), old) } else { all.before() };
-    let own = all.parsed(&all.shipped.own.clone(), old);
+    let shared = if all.counts() { all.parsed(&all.shared(), true) } else { all.before() };
+    let own = all.parsed(&all.shipped.own.clone(), true);
     let whole = [(&mine, Layer::Mine), (&shared, Layer::Project), (&own, Layer::Own)];
     let [of_mine, of_all, of_own] = whole.map(|(source, rank)| source.as_ref().map(|source| (source, source.doc.as_table() as &dyn TableLike, rank)));
     let mut tables: Vec<_> = of_mine.into_iter().chain(of_all).collect();
@@ -426,26 +429,30 @@ impl Config {
     self.wrong.push(Wrong { file, line, key: key.to_owned(), why, unknown });
   }
 
-  /// What a file says, or nothing when it is absent. One that cannot be read counts as it stood in `old`, and what is wrong names it.
-  fn parsed(&mut self, path: &Path, old: Option<&Self>) -> Option<Source> {
+  /// What a file says, or nothing when it is absent. While it cannot be read its last whole text counts, where `keeps` has the home of furb keep
+  /// one: a session can begin at that moment, and must know the rules that hold its agents. What is wrong names the file.
+  fn parsed(&mut self, path: &Path, keeps: bool) -> Option<Source> {
     self.stamps.push((path.to_owned(), stamp(path)));
     let file = self.places.short(path);
+    let copy = keeps.then(|| self.shipped.home.join("whole").join(files::digest(path.as_os_str().as_encoded_bytes())));
+    let whole = copy.as_ref().and_then(|copy| fs::read_to_string(copy).ok());
     let (line, why) = match fs::read_to_string(path) {
       Err(why) if why.kind() == io::ErrorKind::NotFound => return None,
       Err(why) => (0, why.to_string()),
+      Ok(text) if text.is_empty() && whole.as_ref().is_some_and(|whole| !whole.is_empty()) => (0, "it is empty, as a full disk leaves it, so its settings of before hold. Delete it to have none".to_owned()),
       Ok(text) => match Document::parse(text.clone()) {
         Ok(doc) => {
-          self.whole.insert(path.to_owned(), text);
+          if let Some(copy) = copy && whole.as_ref() != Some(&text) && let Err(why) = kept(&copy, text.as_bytes()) {
+            self.refuse((file.clone(), 0), "", why);
+          }
           return Some(Source { file, doc });
         }
         Err(why) => torn(&text, &why),
       },
     };
-    let why = if line == 0 { why } else { format!("this is no TOML, so until it is one the settings that this session read there before hold: {why}") };
+    let why = if line == 0 { why } else { format!("this is no TOML, so until it is one its settings of before hold: {why}") };
     self.refuse((file.clone(), line), "", why);
-    let whole = old?.whole.get(path)?.clone();
-    self.whole.insert(path.to_owned(), whole.clone());
-    Some(Source { file, doc: Document::parse(whole).ok()? })
+    Some(Source { file, doc: Document::parse(whole?).ok()? })
   }
 
   /// Find each kit. One whose `kit.toml` is wrong stays as it was.
@@ -477,7 +484,7 @@ impl Config {
           continue;
         }
         let of = |source: &Source| Kit::of(&name, &folder, source.doc.as_item());
-        let read = self.parsed(&path, old).map(|source| of(&source).map_err(|why| (source.file, why)));
+        let read = self.parsed(&path, false).map(|source| of(&source).map_err(|why| (source.file, why)));
         let kit = match read {
           Some(Ok(kit)) => Some(kit),
           Some(Err((file, why))) => { self.refuse((file, 1), "", why); None }
@@ -947,7 +954,8 @@ impl Config {
     let mend = |(line, why)| format!("{}:{line}: mend this first: {why}", self.places.short(path));
     let mut doc: DocumentMut = text.parse().map_err(|why| mend(torn(&text, &why)))?;
     change(&mut doc).map_err(|why| format!("{}: {why}", self.places.short(path)))?;
-    files::replace(path, format!("{head}{doc}").as_bytes()).map_err(fault)
+    let text = format!("{head}{doc}");
+    files::replace(path, if text.is_empty() { b"\n" } else { text.as_bytes() }).map_err(fault) // an empty file counts as torn
   }
 
   /// The part of the file of the person for this folder, by the name that it has there.
