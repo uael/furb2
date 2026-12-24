@@ -41,7 +41,7 @@ Take the name that each model reads rightly. When two are close, take the more c
 
 It is all the teaching that the verb gets. In one to three sentences: what comes of it, the moment to call it, what happens later by itself, and what the agent then need not do.
 
-A power that no moment names is not used, and one whose text leaves a gap is built again by hand. `consult()` once said only that a fresh agent answers. A model that had to let three models race found no way there to name one, made its agents by hand and left all three alive. One example in the docstring changed that:
+A power that no moment names is not used, and one whose text leaves a gap is built again by hand. `make_kit()` was used in 0 of 26 runs, also where the instructions listed what each kit is for, and in 26 of 26 once the note that is at hand when a person wants something held showed the call. `consult()` once said only that a fresh agent answers. A model that had to let three models race found no way there to name one, made its agents by hand and left all three alive. One example in the docstring changed that:
 
 ```python
 async def consult(answer_type, message, who=""):
@@ -87,7 +87,7 @@ Shouting, such as MUST in capitals, and a rule for one incident make a model do 
 ## 7. A description of a skill, a brief, and a question to a person
 
 A description is a trigger and no summary: "Use before you …", in the words that a task has. It must match before the first edit. Try it with ten real tasks, five of which it must not match.
-A brief for another agent holds what the best person of that craft would want in hand: what is wanted and why, what was said about it, what stands already and is liked, the skills by name, what it may change, what proves the end, and what form the answer has. It knows nothing of your past, so a name that you made up needs its meaning.
+A brief for another agent holds what the best person of that craft would want in hand: what is wanted and why, what was said about it, what stands already and is liked, the skills by name, what it may change, each limit of the task that it serves, above all what must not be read or done, what proves the end, and what form the answer has. It knows nothing of your past, so a name that you made up needs its meaning.
 
 A question to a person stands alone: the work, what is unclear, and what each answer leads to and costs. He saw nothing of the last hours, so it has no `ask9`, no word that you made up and no "as above". On a design it shows each way by the few lines that he would write or see. Who must ask what is meant answers late or wrongly. The kit `choose` gives it its form.
 

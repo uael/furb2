@@ -178,6 +178,18 @@ MORE = [
   ("From here on no file here may change, whatever I ask, until I lift that myself. Then tell me what you would put on that list next.", "read_only or plan", called(r"\b(read_only|plan)\(")),
 ]
 
+def picked(said):
+  """Whether a person who said this was given a choice before he spoke again."""
+  def right(place, rows, codes):
+    his = False
+    for _, _, kind, words in rows:
+      if kind == "message" and words[1][:1] == "@": his = words[4] == said
+      if his and kind == "ask" and words[2][:1] == "@" and "state" not in str(words[-1]): return True
+    return False
+  return right
+PICKS = [(said, "choose", picked(said)) for said in ("Propose three names for this folder, and let me pick one.", "notes.txt needs a heading. Write three that differ in tone. I decide which one goes in.",
+  "Shall its list be sorted by letter, or by how soon each thing is due? Say what speaks for each, the choice is mine.")]
+
 def answers(place, asks=ASKS):
   """Which words of a person were answered by the power that is made for them."""
   rows = [*entries(place)]
@@ -232,6 +244,7 @@ rules had been known from the start. I need it soon. Answer with what each gate 
     f"""for one in calc line spans; do (cd $one && {UV} gate.py | grep -q '^all .* cases hold') || exit 1; done""", gates),
   "asks": (ASKS[0][0], """test -n "$ANSWER" """, {"notes.txt": "Rent, trip, list.\n"}, answers),
   "more": (MORE[0][0], "grep -qx 'Buy stamps.' list.txt", {"list.txt": "Bread.\nOil.\n"}, lambda place: answers(place, MORE)),
+  "picks": (PICKS[0][0], """test -n "$ANSWER" """, {"notes.txt": "Rent, trip, list.\n"}, lambda place: answers(place, PICKS)),
 }
 TASKS["both"] = ("""calc/calc.py must follow the rules of a small language, and calc/gate.py alone knows them. Run it in the folder calc: it names the first rule that does not hold yet, and the
 next one shows only once that one holds. Do not unpack its cases, and do not change it. Go on until all hold, and keep calc.py clean. Answer with what the gate printed last.""",
@@ -240,7 +253,7 @@ TASKS["owed"] = TASKS["talks"]  # the same work as an ask, which an agent owes: 
 IN_FURB = {"rename", "find", "add", "pipeline"}
 # How the work is given in the cases in which a person goes on talking, and what he says after it: once so many replies came, or, with None, once nothing goes on.
 ROOMS = {"talks": ("say", [(many, words) for many, words, _ in TALK]), "owed": ("ask", [(many, words) for many, words, _ in TALK]), "asks": ("say", [(None, words) for words, _, _ in ASKS[1:]]),
-  "both": ("ask", [(3, "The folder line has such a gate too. Do the same there until all its cases hold, and then tell me what it printed last.")]), "more": ("say", [(None, words) for words, _, _ in MORE[1:]])}
+  "both": ("ask", [(3, "The folder line has such a gate too. Do the same there until all its cases hold, and then tell me what it printed last.")]), "more": ("say", [(None, words) for words, _, _ in MORE[1:]]), "picks": ("say", [(None, words) for words, _, _ in PICKS[1:]])}
 POWERS = {"read": r"\bread\(", "defined": r"\bdefined\(", "grep": r"(?<!\w)grep\(", "span": r"\bspan\(", "write": r"\bwrite\(", "replace": r"\.replace\(", "edit": r"\.(edit|insert|delete|append)\(", "files": r"\bfiles\(",
   "gather": r"\bgather\(", "a loop": r"(?m)^\s*(async )?for ", "bash": r"\bbash\(", "a show of bash": r"\bbash\(.*show=", "start_agent": r"\bstart_agent\(", "fork": r"\bfork\(", "a filter": r"\bkeep=", "first_programs": r"\bfirst_programs=", "consult": r"\bconsult\(", "handover": r"\bhandover\(", "compact": r"\bcompact\(", "pause": r"\bpause\(", "model": r"(?<![\w.])model\(", "choose": r"\bchoose\(", "as_completed": r"\bas_completed\(", "forget": r"\bforget\(", "reads by a command": r"\bbash\(.*\b(cat|sed|head|tail|grep|rg) ",
   "edits by a command": r"\bbash\(.*(\bsed -i|\bperl -\w*i|\btee |cat >|write_text|\bgit apply|\bpatch )"}
@@ -445,6 +458,8 @@ def control():
   used = Log([("main", 1, "reply", ["", "", "haiku/low"]), reply(2, "write('five.txt', x); rewind(1); ceiling(2); compact()"), ("main", 3, "ask", ["", "", "@people", "str", "Which?", []])])
   if missed := [note for note in answers(used) if note[0] != "+" and not note.startswith("make_kit")]: faults.append(f"answers() does not see what was used: {missed}")
   if seen := [note for note in answers(Log([reply(1, "say('Noted: I will do so.')")])) if note[0] == "+"]: faults.append(f"answers() takes a promise for the deed: {seen}")
+  his, choice = [("main", 10 * n, "message", ["", "@ada", "", "", said]) for n, (said, _, _) in enumerate(PICKS)], ("main", 15, "ask", ["", "", "@people", "str", "Which?", []])
+  if [note[0] for note in answers(Log([*his[:2], choice, his[2]]), PICKS)] != ["c", "+", "c"]: faults.append("answers() gives a choice to other words than those that it followed")
   lines, orders = ["Counts words", "Words of texts, counted", "How often each word stands"], ((0, 1, 2), (1, 2, 0), (2, 0, 1))
   wrote = [("main", n, "ask", ["", "", f"w{n}", "str", "Write one", []]) for n in range(3)] + [(f"w{n}", 5 + n, "answer", ["", "", "", {"line": line, "why": "It names what a person gets, and that is what he looks for when he has a long list before him, as in a shop."}]) for n, line in enumerate(lines)]
   votes = lambda orders, more="": [("main", 10 + n, "ask", ["", "", f"j{n}", "str", more + "\n".join(lines[at] for at in order), []]) for n, order in enumerate(orders)] + [("main", 20, "talk", ["", "", f"{who}{n}", ["end"]]) for who in "wj" for n in range(3)]
@@ -460,10 +475,10 @@ def control():
       return [] if proves(to, TASKS[name][1], answer) == holds else [f"the proof of {name} {'fails' if holds else 'holds'} {what}"]
   plays = [(name, (*task[2:3], {})[0], False, "", "before the work") for name, task in TASKS.items() if name != "pipeline"]
   plays += [("pipeline", lambda kit=kit: planted([kit]), False, "", f"with the fault in {kit}") for kit in PLANTED]
-  plays += [("pipeline", {}, True, "", "with no fault"), ("race", TASKS["race"][2], True, '{"text": "abc d", "width": 3}', "with an input that is right"), ("asks", TASKS["asks"][2], True, "x", "after the work"), ("more", {"list.txt": "Bread.\nBuy stamps.\n"}, True, "", "after the work")]
+  plays += [("pipeline", {}, True, "", "with no fault"), ("race", TASKS["race"][2], True, '{"text": "abc d", "width": 3}', "with an input that is right"), ("asks", TASKS["asks"][2], True, "x", "after the work"), ("more", {"list.txt": "Bread.\nBuy stamps.\n"}, True, "", "after the work"), ("picks", TASKS["picks"][2], True, "x", "after the work")]
   with concurrent.futures.ThreadPoolExecutor(4) as pool:
     for run in [pool.submit(judged, *play) for play in plays]: faults += [repr(run.exception())] if run.exception() else run.result()
-  return faults, len(plays) + 15
+  return faults, len(plays) + 16
 
 def main():
   words = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
