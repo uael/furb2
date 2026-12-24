@@ -16,6 +16,8 @@ CASES = {
   "at once": """cargo xtask land 'perf: cargo xtask check is faster' kits/web
 git log --grep 'cargo build'
 python3 xtask/check/window.py side
+python3 xtask/check/night.py 28800
+python3 xtask/check/paint.py
 python3 -B xtask/check/breaks.py misspelled torn
 uv run -q --no-project -p 3.14 python -B xtask/check/lessons.py""",
   "goes": """cargo xtask try HEAD -- cargo xtask check dictation:line
