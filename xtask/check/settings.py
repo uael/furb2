@@ -389,6 +389,9 @@ def check(s, faults):
 
   law("or reload?" in (got := s.command("/relaod")), "the nearest name", got)
   law("no kit that is on answers for the model nobody" in (got := s.command("/model nobody")), "an unknown model", got)
+  s.command("/config kits.codex.on no")
+  law("for the model codex/one. Turn one on: /config kits.codex.on true" in (got := s.command("/model codex/one")), "a model whose kit is off, where a list of the others hides what helps", got)
+  s.command("/config kits.codex.on default")
   for line, want in (("/effort high", "scripted/high"), ("/effort huge", "scripted takes no effort huge. It takes low, high, or default"), ("/model scripted/huge", "scripted takes no effort huge"), ("/effort default", "scripted")):
     law(want in (got := s.command(line)) and (want != "scripted" or got == want), line, got)
   s.command("/model scripted-b")

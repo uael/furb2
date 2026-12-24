@@ -676,11 +676,12 @@ impl Config {
     self.running().find(|kit| self.answers(kit, model)).ok_or_else(|| {
       let models: Vec<String> = self.running().flat_map(|kit| self.answered(kit)).collect();
       let off = || self.kits.iter().filter(|kit| !self.runs(&kit.name) && !self.answered(kit).is_empty());
-      let known = if models.is_empty() { String::from(model) } else { other(model, &models) };
       if let Some((kit, (_, why))) = self.brought().find(|kit| self.answers(kit, model)).zip(self.waits()) {
         return format!("the kit {} answers for the model {model}, and it does not count yet: {why}", kit.name);
       }
       let one = off().find(|kit| self.answers(kit, model)).or_else(|| off().next().filter(|_| models.is_empty()));
+      // Where one that is off has this very model, a list of the others hides what helps.
+      let known = if one.is_some() || models.is_empty() { String::from(model) } else { other(model, &models) };
       let way = one.map_or(String::new(), |kit| {
         let key = on(&kit.name);
         format!(". Turn one on: /config {key} true, or `furb config {key} true` in a terminal")
