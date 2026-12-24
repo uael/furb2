@@ -55,14 +55,17 @@ TEN = {  # the first ten of DeepSWE, in the order of the SHA-256 of their names,
 }
 SETS, TASKS = {"five": FIVE, "ten": TEN}, FIVE | TEN
 MAKER = ("api.anthropic.com",)  # the hosts to which a model on a subscription may speak
-MODELS = {"flash": ("deepseek/deepseek-v4.1-flash", "low"), "luna": ("gpt-6-luna", "medium"), "sonnet": ("claude-sonnet-5-6", "medium")}
+MODELS = {"flash": ("deepseek/deepseek-v4.1-flash", "low"), "luna": ("gpt-6-luna", "medium"), "luna-xhigh": ("gpt-6-luna", "xhigh"), "sonnet": ("claude-sonnet-5-6", "medium")}
 ROOMY = {"flash": (1048576, 393216), "luna": (272000, 128000)}  # what the model reads, and its longest reply
 CANNOT = {  # who plays no round on a subscription, and why
   "luna": {"claude": "it asks no model but those of Claude", "bionic": "it signs in to no subscription: a model of another is an address with a key"},
   "sonnet": dict.fromkeys(("furb-land", "oppi", "fx", "opencode", "goose", "hermes", "bionic"), "the login of Claude goes only through the program of Claude, and it does not work that way"),
 }
+LUNA = {"luna", "luna-xhigh"}  # one model of ChatGPT, at two efforts
+for one in (ROOMY, CANNOT): one["luna-xhigh"] = one["luna"]
 HOSTS = ["deepinfra/fp8", "coreweave/fp8"]
 LIST = {"flash": (0.2, 0.006, 0.6), "luna": (0.125, 0.01, 0.5), "sonnet": (2.5, 0.1, 10)}  # dollars for a million tokens: new, from the cache, written. What is new to Claude is written to its cache
+LIST["luna-xhigh"] = LIST["luna"]
 INSTALL = {  # each harness that has no program for all of a Mac, into its own folder of APPS, as its makers give it
   "oppi": "git clone -q https://github.com/huggingface/oppi oppi && cd oppi && git checkout -q 94b1db2 && cd lock && npm ci --ignore-scripts --no-audit --no-fund",
   "hermes": "git clone -q --depth 1 --branch v1.1.0 https://github.com/NousResearch/hermes-agent hermes && cd hermes && uv sync -q --frozen --python 3.14",  # its wheel is for Nix alone
@@ -160,7 +163,7 @@ class Meter(http.server.BaseHTTPRequestHandler):
     _, run, *rest = self.path.split("?")[0].strip("/").split("/"); rest = "/".join(rest)
     row = {"trial": run, "t": round(time.time(), 2), "path": rest}
     if run in Meter.ended: return self.plain(410, {"error": {"message": "this run has ended", "code": 410}})
-    if rest not in (("v1/responses", "codex/responses", "backend-api/codex/responses") if given["model"] == "luna" else ("v1/chat/completions", "rc/v1/chat/completions", "v1/messages")): note(CALLS, {**row, "status": 404}); return self.plain(404, {"error": {"message": f"no {rest} here", "code": 404}})
+    if rest not in (("v1/responses", "codex/responses", "backend-api/codex/responses") if given["model"] in LUNA else ("v1/chat/completions", "rc/v1/chat/completions", "v1/messages")): note(CALLS, {**row, "status": 404}); return self.plain(404, {"error": {"message": f"no {rest} here", "code": 404}})
     with ONE:
       if spent() + Meter.flying * 0.05 >= BOUND: return self.plain(402, {"error": {"message": "the bound of dollars of the bench is reached", "code": 402}})
       Meter.flying += 1
@@ -176,7 +179,7 @@ class Meter(http.server.BaseHTTPRequestHandler):
     for name in ["first"] * (not (kept / "first.json.gz").exists()) + ["last"]: (kept / f"{name}.json.gz").write_bytes(gzip.compress(json.dumps(body).encode(), 3))
     name, effort = MODELS[given["model"]]; claude, whole_answer = rest == "v1/messages", not body.get("stream")
     row["asked"] = {"messages": len(body.get("messages") or []), "tools": len(body.get("tools") or []), "effort": body.get("reasoning_effort") or body.get("reasoning") or body.get("output_config") or body.get("thinking")}
-    if given["model"] == "luna": body, host, path, heads = codex(body, row["trial"], name, effort)
+    if given["model"] in LUNA: body, host, path, heads = codex(body, row["trial"], name, effort)
     else:
       for part in ("reasoning_effort", "stream_options", "models", "route", "plugins", "transforms", "context_management", "betas"): body.pop(part, None)
       body.update(model=name, provider={"order": HOSTS, "allow_fallbacks": False})
@@ -195,7 +198,7 @@ class Meter(http.server.BaseHTTPRequestHandler):
           if answer.getheader(one): self.send_header(one, answer.getheader(one))
         self.end_headers(); sent = True; self.wfile.write(data)
       else:
-        whole_answer = whole_answer and given["model"] == "luna"  # that server gives no answer but as a stream, and some ask for one in a piece
+        whole_answer = whole_answer and given["model"] in LUNA  # that server gives no answer but as a stream, and some ask for one in a piece
         if not whole_answer: self.send_response(200); self.send_header("Content-Type", "text/event-stream"); self.send_header("Connection", "close"); self.end_headers(); sent = self.close_connection = True
         for line in answer:
           if line.startswith(b"data:") and line[5:].strip() not in (b"", b"[DONE]"):
@@ -316,7 +319,7 @@ def claude(run):
 
 def pi(run, program="pi"):
   if run.model == "sonnet": return ["pi", "-p", "--no-extensions", "-e", str(HOME / ".pi/agent/git/github.com/uael/pi-claude-session"), "--model", f"claude-session/{run.name}", "--thinking", run.effort, "--", run.text], {"CLAUDE_CODE_OAUTH_TOKEN": run.token, "PI_SKIP_VERSION_CHECK": "1"}
-  if run.model == "luna":
+  if run.model in LUNA:
     put(run.home / ".pi/agent/auth.json", {"openai-codex": {"type": "oauth", "access": seeming(), "refresh": "bench", "expires": 4102444800000, "accountId": "bench"}}); put(run.home / ".pi/agent/settings.json", {"transport": "sse"})
     put(run.home / ".pi/agent/models.json", {"providers": {"openai-codex": {"baseUrl": run.url, "models": [{"id": run.name, "reasoning": True, "input": ["text", "image"], "contextWindow": run.window, "maxTokens": run.longest}]}}})
     return [program, "-p", "--model", f"openai-codex/{run.name}", "--thinking", run.effort, "--", run.text], {"PI_SKIP_VERSION_CHECK": "1"}
@@ -373,7 +376,7 @@ def launch(app, room):
 
 
 def furb_land(run):
-  if run.model == "luna":
+  if run.model in LUNA:
     put(run.home / ".config/furb/config.json", {"providers": {"codex": True, "claude": False}}); put(run.home / ".config/furb/auth/codex.json", {"access": seeming(), "refresh": "bench", "expires": 4102444800000, "account": "bench"})
     put(run.home / ".config/furb/auth/codex.models.json", {"account": "bench", "fetched": 4102444800000, "models": [listing()]})  # with no list of its own it waits for ever and says nothing
     return [str(STORE / "bin/furb-land"), "prompt", "--model", f"codex:{run.name}/{run.effort}", run.text], {"FURB_CONFIG_DIR": str(run.home / ".config/furb"), "FURB_HOME": str(run.home / ".furb"), "FURB_OPENAI_URL": run.url}
@@ -384,7 +387,7 @@ def furb_land(run):
 def furb(run):
   env = {"FURB_HOME": str(run.home / "furb"), "FURB_ROOT": given["root"], "FURB_INTERPRETER": str(HOME / ".cache/furb-v2/interpreter")}
   if run.model == "flash": put(run.home / "furb/furb.toml", f'model = "bench/{run.name}/{run.effort}"\n[[kits.openai.services]]\nname = "bench"\nurl = "{run.url}/v1"\nwindow = {run.window}\n')
-  elif run.model == "luna": env["FURB_OPENAI_URL"] = run.url; put(run.home / ".config/furb/auth/codex.json", {"access": seeming(), "refresh": "", "expires": 4102444800000, "account": "bench"}); put(run.home / "furb/furb.toml", f'model = "codex/{run.name}/{run.effort}"\n')
+  elif run.model in LUNA: env["FURB_OPENAI_URL"] = run.url; put(run.home / ".config/furb/auth/codex.json", {"access": seeming(), "refresh": "", "expires": 4102444800000, "account": "bench"}); put(run.home / "furb/furb.toml", f'model = "codex/{run.name}/{run.effort}"\n')
   else: put(run.room / "token", run.token); put(run.home / "furb/furb.toml", f'model = "sonnet/{run.effort}"\n[[kits.claude.accounts]]\nname = "main"\ntoken = {{ file = "{run.room}/token" }}\n')
   return [given["furb"], "run", run.text], env
 
@@ -654,15 +657,15 @@ def table():
     return math.exp(statistics.mean(math.log(a / b) for a, b in both)) if both else math.nan
   used = {"tokens": lambda row: row["input"] + row["output"], "new and written tokens": lambda row: row["input"] - row["cached"] + row["output"], "dollars": lambda row: row["usd"], "seconds": lambda row: row["s"]}
   wrong, losses, cannot = [], [], CANNOT.get(given["model"], {})
-  print(f"| {given['model']} | solved | rate, and where it lies | the board on these tasks | the whole board | {' | '.join(task.split('-')[0] for task in tasks)} | tokens | new and written | dollars | seconds | calls |\n|{'---|' * (len(tasks) + 10)}")
+  print(f"| {given['model']} | solved | rate, and where it lies | the board on these tasks | the whole board | of the hidden tests | {' | '.join(task.split('-')[0] for task in tasks)} | tokens | new and written | dollars | seconds | calls |\n|{'---|' * (len(tasks) + 11)}")
   for name in sorted(HARNESSES, key=lambda name: -statistics.mean(row["reward"] for row in of(name)) if of(name) else 1):
     mine, public = of(name), {"claude": "claude-code"}.get(name, name); there = [known["tasks"][task][public] for task in tasks if public in known["tasks"].get(task, {})]; whole = known["whole"].get(public)
-    if name in cannot: print(f"| {name} | no run: {cannot[name]} |{' |' * (len(tasks) + 8)}"); continue
+    if name in cannot: print(f"| {name} | no run: {cannot[name]} |{' |' * (len(tasks) + 9)}"); continue
     if lacks := [task for task in tasks if not of(name, task)]: wrong.append(f"{name} has no run of {', '.join(lacks) if mine else 'any task'}")
     beside = [likely(*map(sum, zip(*there))) if there else "not there", f"{whole['macro']:.0%} [{whole['ci'][0]:.0%} {whole['ci'][1]:.0%}], rank {whole['rank']}" if whole else "not there"]
-    if not mine: print(f"| {name} | never played | | {' | '.join(beside)} |{' |' * (len(tasks) + 5)}"); continue
+    if not mine: print(f"| {name} | never played | | {' | '.join(beside)} |{' |' * (len(tasks) + 6)}"); continue
     solved, mean = sum(row["reward"] for row in mine), lambda key: statistics.mean(map(key, mine))
-    print(f"| {name} | {solved} of {len(mine)} | {likely(solved, len(mine))} | {' | '.join(beside)} | {' | '.join(''.join('-+'[row['reward']] for row in of(name, task)) for task in tasks)} | {mean(used['tokens']) / 1e6:.2f} M | {mean(used['new and written tokens']) / 1e3:.0f} k | {mean(used['dollars']):.4f} | {mean(used['seconds']):.0f} | {mean(lambda row: row['calls']):.0f} |")
+    print(f"| {name} | {solved} of {len(mine)} | {likely(solved, len(mine))} | {' | '.join(beside)} | {mean(lambda row: row['f2p_passed'] / row['f2p_total']):.0%} | {' | '.join(''.join('-+'[row['reward']] for row in of(name, task)) for task in tasks)} | {mean(used['tokens']) / 1e6:.2f} M | {mean(used['new and written tokens']) / 1e3:.0f} k | {mean(used['dollars']):.4f} | {mean(used['seconds']):.0f} | {mean(lambda row: row['calls']):.0f} |")
     if name == "furb" or not of("furb"): continue
     ours = of("furb"); a = sum(row["reward"] for row in ours); worse = [f"{ratio(name, key):.2f} times its {what}" for what, key in used.items() if ratio(name, key) > 1.05]
     if a / len(ours) < solved / len(mine): worse.insert(0, f"{a} of {len(ours)} solved against {solved} of {len(mine)}, which equal ones show in {chance(a, len(ours), solved, len(mine)):.0%} of the draws")
