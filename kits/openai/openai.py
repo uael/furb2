@@ -456,7 +456,10 @@ def provider(name):
   """Print where a provider of models.dev answers, and which variable holds its key."""
   all_ = dev()
   one, near = all_.get(name), [other for other in all_ if adds(all_[other]) and (name in other or other in name)]
-  if not one or not adds(one):
+  if not one or not adds(one):  # models.dev names some that furb knows by another name, such as google, and says of others that they need a program of their own
+    for known, (url, variable) in {**SERVICES, 'openrouter': (ROUTER['url'], ROUTER['key']['env'])}.items():
+      if known == name or one and variable in one['env']:
+        return print(json.dumps({'name': known, 'url': url, 'env': variable, 'models': list(in_dev({'name': known, 'url': url}))}))
     why = 'models.dev lists no provider %s' % name if not one else '%s does not speak as OpenAI does' % name if not one['form'] else 'the address of %s holds a name of your own: %s' % (name, one['url'])
     sys.exit(why + ('. There are: ' + ', '.join(near[:9]) if near and not one else '') + '. Any service that speaks as OpenAI does goes into kits.openai.services with its url' * (not one or one['form']))
   print(json.dumps({'url': one['url'], 'env': next(iter(one['env']), ''), 'models': list(one['models'])}))

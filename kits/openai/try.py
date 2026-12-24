@@ -779,7 +779,8 @@ def by_dev(program, folder):
   at, listed = serve('zed', ('qwen',)), http.server.ThreadingHTTPServer(('127.0.0.1', 0), Listed)
   threading.Thread(target=listed.serve_forever, daemon=True).start()
   url = 'http://127.0.0.1:%d/v1' % at.server_port
-  listed.says = {'zed': {'npm': '@ai-sdk/openai-compatible', 'api': url + '/', 'env': ['ZED_KEY'], 'models': {'qwen': {'limit': {'context': 77000}, 'cost': {'input': 2, 'output': 10}}}}, 'own': {'npm': '@ai-sdk/own', 'env': ['OWN_KEY'], 'models': {}}}
+  listed.says = {'zed': {'npm': '@ai-sdk/openai-compatible', 'api': url + '/', 'env': ['ZED_KEY'], 'models': {'qwen': {'limit': {'context': 77000}, 'cost': {'input': 2, 'output': 10}}}}, 'own': {'npm': '@ai-sdk/own', 'env': ['OWN_KEY'], 'models': {}},
+    'google': {'npm': '@ai-sdk/google', 'env': ['GOOGLE_API_KEY', 'GEMINI_API_KEY'], 'models': {'gem': {}}}, 'openrouter': {'npm': '@openrouter/ai-sdk-provider', 'api': 'https://openrouter.ai/api/v1', 'env': ['OPENROUTER_API_KEY'], 'models': {'a/b': {}}}}
   with open(program) as file:
     text = file.read()
   for old, new in ('https://models.dev', 'http://127.0.0.1:%d' % listed.server_port), ("startswith('https://')", "startswith('http://')"), ("r'https://[^$", "r'http://[^$"):
@@ -791,6 +792,9 @@ def by_dev(program, folder):
   tells = lambda name: subprocess.run([sys.executable, '-B', program, 'provider', name], env=it.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, timeout=60)
   assert json.loads(tells('zed').stdout) == {'url': url, 'env': 'ZED_KEY', 'models': ['qwen']}, tells('zed')
   assert 'lists no provider ze. There are: zed' in tells('ze').stderr and 'own does not speak as OpenAI does' in tells('own').stderr, (tells('ze'), tells('own'))
+  for name, known, model in ('google', 'gemini', 'gem'), ('gemini', 'gemini', 'gem'), ('openrouter', 'openrouter', 'a/b'):
+    got = tells(name)
+    assert got.returncode == 0 and (json.loads(got.stdout)['name'], json.loads(got.stdout)['models']) == (known, [model]), ('a service that furb knows is no provider to add', name, got)
   it.settings['services'], it.env['ZED_KEY'] = [{'name': 'zed', 'url': url, 'key': {'env': 'ZED_KEY'}}], 'a key'
   assert it.who('zed/*')[0]['has'] == {'zed/qwen': 77000}, it.who('zed/*')
   lines, code, err = it.ask('zed/qwen')

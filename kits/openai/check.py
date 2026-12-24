@@ -92,6 +92,11 @@ def adds(texts, Walk):
   if all_("bash") or "a key stands in no message" not in str(w.said) + str(w.furb.inbox): return f"a key in a message leaves open {w.open}"
   w.command("/add_provider zod"); w.give(all_("bash")[0][0], [1, "models.dev lists no provider zod. There are: zed"])
   if all_("config") or "models.dev lists no provider zod" not in str(w.said) + str(w.furb.inbox): return f"a name that nobody has leaves open {w.open}"
+  for name in "openrouter", "anthropic":
+    w.command(f"/add_provider {name}")
+    if all_("bash") or f"furb has {name} already, so there is nothing to add: /login signs you in" not in str(w.said) + str(w.furb.inbox): return f"{name}, which furb has, leaves open {w.open}, and he reads {w.said}"
+  w.command("/add_provider google"); w.give(all_("bash")[0][0], [0, json.dumps({"name": "gemini", "url": "https://g", "env": "GEMINI_API_KEY", "models": []})])
+  if [one["name"] for one in all_("config")[0][1][1]] != ["desk", "gemini"]: return f"a name that furb has another one for sets {all_('config')}"
 
 SCENES = {"a provider by its name": adds, "a service that changed": changes, "a person signs in to OpenRouter": signs}
 LINES = {"/add_provider zed key=~/a": {"name": "zed", "key": "~/a"}, "/openrouter_login anew=yes": {"anew": True}, "/openrouter_login code=y": {"code": "y"}}

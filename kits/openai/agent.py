@@ -6,6 +6,8 @@ WORDS = {"openrouter_login": {"code": ""}, "add_provider": {"name": "provider", 
 
 import json as _json, shlex as _shlex
 
+_SIGNED = "anthropic", "claude", "chatgpt", "codex"  # who asks these signs in, by a kit of their own
+
 async def openrouter_login(code="", anew=False):
   """For a person who asks: sign in to OpenRouter on a page of his browser, which gives furb a key there for the models of all makers. code is what that page shows when the browser stands on another machine than furb. With a key that stands no page opens, unless anew=True."""
   waits, code = calls.get(getattr(me, "router", "")), code.strip()
@@ -33,13 +35,15 @@ async def add_provider(name, key=""):
   """Add a provider of models that speaks as OpenAI does, by its name at models.dev, such as helicone: then helicone/* answers. Its key is in its own variable, or in the variable or file that key names."""
   name = name.strip().lower()
   if key and not re.fullmatch(r"[A-Z][A-Z0-9_]*|[~./].*", key): raise Refused("a key stands in no message, since each of them is kept. Put it into a file, and say /add_provider NAME key=~/FILE")
+  if name in _SIGNED or name == "openrouter" and not key: raise Refused(f"furb has {name} already, so there is nothing to add: /login signs you in" + ", and /add_provider openrouter key=~/FILE takes a key that you have" * (name == "openrouter"))
   try: at = _json.loads(await bash(_shlex.join(["python3", "-B", settings["folder"] + "/openai.py", "provider", name]), timeout=90))
   except Refused as no: raise Refused(str(no.out).strip() if hasattr(no, "out") else str(no))
+  name = at.get("name", name)
   place = {"env" if re.fullmatch(r"[A-Z][A-Z0-9_]*", key) else "file": key} if key else {"env": at["env"]}
   own = settings.get("services") or []
   one = {**next((one for one in own if one.get("name") == name), {}), "name": name, "url": at["url"], "key": place}
   await config("kits.openai.services", [*(old for old in own if old.get("name") != name), one])
-  return f"{name} answers at {at['url']} with the key in {next(iter(place.values()))}. It has {len(at['models'])} models, such as {name}/{at['models'][0]}: /model {name}/ lists them."
+  return f"{name} answers at {at['url']} with the key in {next(iter(place.values()))}. " + (f"It has {len(at['models'])} models, such as {name}/{at['models'][0]}: " if at["models"] else "") + f"/model {name}/ lists them."
 
 @on("kit")
 def _served(name, *_):
