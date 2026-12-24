@@ -124,10 +124,9 @@ class Tourist(flows.Walker):
   def offered(self):
     rows = self.rows()
     texts = ["".join(c[0] or "" for c in row).rstrip(" ▐") for row in rows]
-    end = next((y for y in range(len(texts) - 1, 0, -1) if re.match(r" *┃", texts[y])), None)
-    if end is None: return [], ""
-    top = next(y for y in range(end, -1, -1) if not re.match(r" *┃", texts[y]))
-    rows = [row[:re.match(r" *▄*", texts[top]).end()] for row in rows]; texts = ["".join(c[0] or "" for c in row).rstrip(" ▐") for row in rows]  # at a wide screen the side stands beside the list
+    top = next((y for y in range(len(texts) - 1, 0, -1) if re.match(r" *╻", texts[y])), None)
+    if top is None: return [], ""
+    rows = [row[:re.match(r" *╻▄*", texts[top]).end()] for row in rows]; texts = ["".join(c[0] or "" for c in row).rstrip(" ▐") for row in rows]  # at a wide screen the side stands beside the list
     if not re.fullmatch(r" *▀+", texts[top - 1]): return [], texts[top - 1].strip() if texts[top - 1].strip()[:1] == "/" else ""
     first = next((y for y in range(top - 2, 0, -1) if re.fullmatch(r" *▄+", texts[y])), top - 1)
     lines = [(rows[y], texts[y]) for y in range(first + 1, top - 1) if texts[y].strip() and not re.fullmatch(r"\W*\d+ of \d+\W*", texts[y])]
@@ -172,7 +171,7 @@ def opening(he):
 def foot(he):
   """What he can type stands on the screen while the input is empty, also while an agent works."""
   texts = he.w.screen.display
-  bar = next(y for y in range(len(texts) - 1, 0, -1) if re.match(r" *┃", texts[y]))
+  bar = next(y for y in range(len(texts) - 1, 0, -1) if re.match(r" *[╹┃]", texts[y]))
   under = " ".join(texts[bar - 1:])
   for sign, what in ("/", "commands"), ("@", "files and agents"), ("$", "skills"):
     full = sign == "$" and len(texts[-1].rstrip() + "   $ skills") > len(texts[-1]) - 4  # a narrow row that also tells how to stop leaves out what / lists too

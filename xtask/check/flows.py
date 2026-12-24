@@ -98,7 +98,7 @@ def wrote(rows):
   if end is None: return None
   start = end
   while start and re.match(r" *┃", texts[start - 1]): start -= 1
-  if start and (top := re.match(r" *▄+", texts[start - 1])): texts = [text[:top.end()] for text in texts]  # at a wide screen the side stands beside it
+  if start and (top := re.match(r" *╻▄+", texts[start - 1])): texts = [text[:top.end()] for text in texts]  # at a wide screen the side stands beside it
   return re.sub(r"\s|┃", "", "".join(texts[start:end + 1 - 2 * bool(re.match(r" *┃ (to|answers) ", texts[end]))]))  # who reads it stands below
 
 TIMES = re.compile(r"[\u2800-\u28ff]|\b\d\d:\d\d(:\d\d)?\b|\b\d+(\.\d+)?(s|m|min|h)\b")
