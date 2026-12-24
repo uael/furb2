@@ -11,7 +11,7 @@ The expert `product` owns this folder. Load the skill `stories` before you chang
 | are asked where it stands | `python3 xtask/check/stories.py`, never from memory |
 | are asked what is missing | let a bare reader look in the code of main for each line with no run: built, part, missing or a matter of measure. Of 71 such lines 16 were built and lacked only their run. Ask the experts of the largest parts beside it, and say of a criterion that is red whether furb or its check is wrong: two waited for words that the window no longer says |
 
-- The criteria in the root `AGENTS.md` judge the whole and only the owner moves them. A line names one as its run and does not say it again.
+- The criteria in `xtask/check/criteria.toml` judge the whole and only the owner moves them. A line names one as its run and does not say it again.
 - How a part is made or judged stands in its skill or its `AGENTS.md`. How to work stands in `team` and `coordinate`. None of that is a story.
 - Whoever owns the list waits for nobody: while what is `now` waits on others, he begins the first line of his own folder in `next` or `later`. The first page had stood in `later` until a person asked who makes it.
 - Nothing here says who said it. What is true of one person or one machine stands in `AGENTS.local.md` beside this file, which git ignores.

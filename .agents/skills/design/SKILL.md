@@ -13,8 +13,13 @@ and judgment is paid only where code cannot decide. So when a choice is open, ta
 **A session lives for months**: one for the taxes of each year, one for reviews, one that runs a project. It keeps its functions, its knowledge and
 its widgets, and each next task costs less. So nothing at a start, an event or a key grows with its past, and no text ever offers a new session as the way out.
 
-This is the best answer so far to `AGENTS.md`, and nothing more. The criteria hold and the design moves: when a decision keeps one of
-them from passing, the decision goes, however much was built on it.
+This is the best answer so far to the criteria, and nothing more. They stand in `xtask/check/criteria.toml`: read what each `says`, by `grep -E '^\[|^says' xtask/check/criteria.toml`, before you decide.
+Each check of them goes through what a person or a program can reach from outside: the command `furb`, its socket and its files. So the same checks judge any other design.
+
+1. When a criterion fails, find the cause before a repair. A second failure with the same cause sends the decision behind it back, not the code, however much was built on it.
+2. Try the strongest other option on the criterion that failed and on each one that held. The one that holds more wins.
+3. A probe that costs little comes before the code that rests on it, the most doubtful decision first.
+4. What was believed and what showed it false goes into the text that held the decision, so that no later turn believes it again.
 
 ## Where each decision stands
 
@@ -41,7 +46,7 @@ How to write the thing stands in the skill of its craft, such as `rust`, `window
 
 ## How a decision is taken
 
-1. Say the question in one line, and which criterion of `AGENTS.md` it serves.
+1. Say the question in one line, and which criterion it serves.
 2. Look for what stands: `git grep -n '<word>' -- '*AGENTS.md' .agents` finds the decision that answers it already or that it meets, and
    `xtask/check/lessons.py <word>` the mistakes that it could bring back. Read the code of the part too, also for faults that nobody told yet, since the best way ends those together with the one that you were given. When the two differ, the code says what is and the
    decision what was wanted: find out which one is late, and repair that one. `xtask/check/lessons.toml` also holds under `good` what an older furb did

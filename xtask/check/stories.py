@@ -10,7 +10,7 @@
   python3 xtask/check/stories.py --judge             is the list right in itself? It runs with each commit
 
 A line of a story holds only while its run ends well on the furb of now, so nobody writes a state down. A landing of what its check does not read changes nothing. A line with no run is one that nobody has shown.
-A run is `CHECK`, `CHECK:CASE,CASE` as `cargo xtask check` takes them, or the name of a criterion of AGENTS.md, whose proof is that of xtask/check/accept.py.
+A run is `CHECK`, `CHECK:CASE,CASE` as `cargo xtask check` takes them, or the name of a criterion, whose proof is that of xtask/check/accept.py.
 `walks:SCENE,SCENE` plays scenes of what an agent reads and asks, by their whole names. `ONE + OTHER` is two runs, and the line holds when both do.
 `paid: ` stands before a run that asks a real model. It is played with --paid alone."""
 # /// script
@@ -64,7 +64,7 @@ def ground():
     stood = {path: digest for path, digest in stood.items() if not checks.within(path, "xtask/check")} | {path: digest for path, digest in files.items() if checks.within(path, "xtask/check")}
   return lambda run: f"{at.split()[0]} {checks.number(stood, known[name]['places'])}" if (name := bare(run).partition(":")[0]) in known else at  # a criterion judges the whole furb, so each landing makes its play older
 
-def criteria(): return {row[0]: row for row in accept.table((ROOT / "AGENTS.md").read_text())}
+def criteria(): return {row[0]: row for row in accept.table()}
 def bare(run): return run.removeprefix("paid: ")
 def parts(line):
   """The runs that show a line: `a:one,two + b` is two of them, and the line holds when both do."""

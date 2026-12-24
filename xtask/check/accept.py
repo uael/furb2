@@ -1,8 +1,8 @@
-"""accept.py [ID...] [--paid]: run the check of each criterion of AGENTS.md, say what holds, and keep it as a proof of this tree. It exits 1 on a fault.
+"""accept.py [ID...] [--paid]: run the check of each criterion, say what holds, and keep it as a proof of this tree. It exits 1 on a fault.
 accept.py --ready: is each criterion proved on this very tree? It runs nothing, and exits 1 while one has no proof. No landing waits for it: a criterion that
 breaks is work for the owner of the part. cargo xtask check is the quick one of each change, and says nothing of the criteria.
 
-xtask/check/criteria.toml holds the bound and the command of each. A command exits 0 when the criterion holds, and says in a line that its control is seen, since a check that never
+xtask/check/criteria.toml holds what each says, its bound and its command. A command exits 0 when the criterion holds, and says in a line that its control is seen, since a check that never
 failed shows nothing. It says a fault in a line with FAULT. `paid: <command>` costs a model and runs only with --paid. `asked: <command>`
 takes the machine from all others and runs only when its ID is given. `owner: <what>` waits for
 his word. `open: <why>` and `-` name what nobody can say yet. What does not run is told as open and never as holding.
@@ -33,13 +33,9 @@ SEEN = re.compile(r"(?i)\bcontrol\b.*\b(?:is|are) seen\b")
 COSTS = {"paid": "its check costs a model: --paid runs it", "asked": "its check takes the whole machine: it runs only when it is named"}
 OTHER = "FURB", "FURB_BIN", "FURB_ROOT"  # each names another furb than the one of this tree
 
-def table(text):
-  rows = [[cell.strip() for cell in line.strip().strip("|").split("|")] for line in text.splitlines() if re.match(r"\| [a-z-]+ \|", line)]
-  if len(rows) < 2 or any(len(row) not in (2, 4) for row in rows): sys.exit("AGENTS.md holds no table of the criteria")
-  if len(rows[0]) == 4: return rows  # a planted one, or that of an older revision
-  checks = tomllib.loads((ROOT / "xtask/check/criteria.toml").read_text())
-  if other := {row[0] for row in rows} ^ {*checks}: sys.exit(f"AGENTS.md and xtask/check/criteria.toml do not name the same criteria: {', '.join(sorted(other))}")
-  return [[*row, checks[row[0]]["bound"], checks[row[0]]["check"]] for row in rows]
+def table():
+  """Each criterion: its id, what must hold, its bound and its check."""
+  return [[name, one["says"], one["bound"], one["check"]] for name, one in tomllib.loads((ROOT / "xtask/check/criteria.toml").read_text()).items()]
 
 def git(*words): return subprocess.run(["git", *words], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
 
@@ -109,7 +105,7 @@ def built():
 def main():
   words = sys.argv[1:]
   if "--control" in words: return control()
-  rows, at, old, env = table((ROOT / "AGENTS.md").read_text()), tree(), "", None
+  rows, at, old, env = table(), tree(), "", None
   names = [row[0] for row in rows]
   if words[:1] == ["--owner"]:
     if len(words) != 3 or words[1] not in names or not rows[names.index(words[1])][3].startswith("owner:"): sys.exit("say --owner, a criterion that waits for him, and his words")

@@ -41,48 +41,4 @@ A harness in which each reply of a model is a Python program that runs at once, 
 
 ## What must hold
 
-These criteria judge furb v2. The design does not: it may change at any time, also as a whole.
-Only the owner moves a criterion. A bound marked * is a proposal of the agent, and any other comes from the words of the owner.
-
-Each check goes through what a person or a program can reach from outside: the command `furb`, its socket and its files. So the same checks
-judge any other design. A check has a control that must fail, and says that it saw it. `xtask/check/criteria.toml` holds the measure and the bound of each, and the command that judges it: read it there before you design against one.
-
-| Id | What must hold |
-|---|---|
-| survive-kill | furb can be killed at any moment and nothing is lost or done twice |
-| survive-build | A session never stops, and it always runs the newest build |
-| open-fast | A session opens fast, whatever its past |
-| no-lost-word | What a person sent is there once |
-| never-silent | Nothing stands still without saying why |
-| runs-alone | Work goes on for a night with nobody there |
-| no-drift | The same events give the same session |
-| small-text | A model reads little before it starts, and no useful power is ever cut for that |
-| cached | What was read is not paid again |
-| cheaper | v2 does the same work for fewer tokens |
-| self-aware | A model understands what runs it |
-| extend-window | A person changes his own window from inside furb |
-| like-pi | A kit can do with the window what an extension of Pi can |
-| core-alone | furb works without its built-in kits, since the core knows none of them |
-| same-power | Everything that a person can do an agent can do, and the other way round |
-| no-privilege | Nothing that comes with furb has a power that a stranger lacks |
-| many-people | Several people work in one session from the start |
-| builds-itself | v2 is built in v2 |
-| improves-itself | A fault of a session becomes a repair of furb |
-| lands-fast | A feature lands in seconds |
-| one-check | One command says whether a change is right |
-| small-code | One person can read it all |
-| no-old-fault | No mistake of furb-land comes back |
-| good-parts | What was good is not lost |
-| config-easy | A person sets furb without reading a guide |
-| takes-over | Each thing that the owner does with furb-land in a week works here |
-| better-everywhere | It is better than furb-land on every aspect, underneath and as a product |
-| amazes | A person who knows other harnesses is amazed |
-| looks-right | The window is good to use |
-
-## How the design changes
-
-1. When a criterion fails, find the cause before a repair. A second failure with the same cause sends the decision behind it back, not the code.
-2. Try the strongest other option on the criterion that failed and on each one that held. The one that holds more wins, whatever was built.
-3. A probe that costs little comes before the code that rests on it, the most doubtful decision first.
-4. What was believed and what showed it false goes into the text that held the decision, as the skill `design` says, so that no later turn believes it again.
-5. Before a part is built, take each thing in it against each event that the skill `design` lists, and weigh each case that no decision answers.
+The criteria judge furb, and the design does not: it may change at any time, also as a whole. `xtask/check/criteria.toml` holds each one with its bound and the command that judges it. Read it before you design. Only the owner moves a criterion.
