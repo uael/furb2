@@ -18,9 +18,9 @@ import collections, json, pathlib, sqlite3, sys, tempfile
 LEAST, SHARE = 20, .95
 CLAUDE = "claude", "opus", "sonnet", "haiku", "fable"
 
-def replies(db):
-  """Each reply of Claude that a log holds the end of: its row, when it was asked, its model and what it used."""
-  for row, said in db.execute("select row, said from entry where kind = 'done' and said like '[\"done\",\"reply%\"written\"%' order by row").fetchall():
+def replies(db, since=0):
+  """Each reply of Claude that ended since then in a log: its row, when it was asked, its model and what it used."""
+  for row, said in db.execute("select row, said from entry where kind = 'done' and said like '[\"done\",\"reply%\"written\"%' and at >= ? order by row", (since,)).fetchall():
     _, name, value, *_ = json.loads(said)
     used = next((part for part in value or [] if isinstance(part, dict) and "written" in part), None) if isinstance(value, list) else None
     at, asked = db.execute("select at, said from entry where row = ?", (int(name.removeprefix("reply")),)).fetchone()

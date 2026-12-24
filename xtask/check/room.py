@@ -21,12 +21,13 @@ def firsts(db, since):
   """Each first request since then: when it was asked, whether a compaction came before it, its tokens and its heaviest parts."""
   source, born = db.execute("select source, (select row from log where key = made) from life").fetchone()
   own = []
-  for done, at, _, used in cached.replies(db):
+  for done, at, _, used in cached.replies(db, since):
     said, = db.execute("select said from entry where row = ?", (done,)).fetchone()
     if (row := int(json.loads(said)[1].removeprefix("reply"))) > (born or 0): own.append((row, at, used))  # by when it was asked, since a compaction can come before its end
   cuts = [row for row, in db.execute("select row from entry where kind = 'forget' and row > ? order by row", (born or 0,))]
-  found = {next((one[0] for one in own if one[0] > cut), None): cut for cut in cuts}
-  if own and not source: found.setdefault(own[0][0], 0)
+  fresh = lambda row: not db.execute("select 1 from entry where kind = 'reply' and row > ? and at < ? limit 1", (row, since)).fetchone()  # nothing was asked between it and the moment from which this looks
+  found = {next((one[0] for one in own if one[0] > cut), None): cut for cut in cuts if fresh(cut)}
+  if own and not source and fresh(born or 0): found.setdefault(own[0][0], 0)
   for row, at, used in own:
     if row not in found or at < since: continue
     said, = db.execute("select said from entry where row = ?", (row,)).fetchone()
