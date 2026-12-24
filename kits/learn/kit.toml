@@ -1,12 +1,12 @@
-about = "Writes down what the work taught, and makes the step cheaper that cost the most."
+about = "Saves what the work taught before the context is compacted, and makes the slowest step cheaper."
 default = true  # whether each agent runs it from its start
 
 [settings.minutes]
 type = "number"
 default = 60
-about = "An agent is asked which step cost it the most, and to make it cheaper, before its past shrinks, and after so many minutes of work without that. 0 asks never. An agent at rest is not asked"
+about = "After how many minutes of work with no compaction an agent is asked to make its slowest step cheaper. Each compaction asks it too. With 0 it is never asked. An agent at rest is not asked"
 
 [settings.skill]
 type = "text"
 default = "learn"
-about = "The skill that says how you want it written, when you have one of that name. It is on for this question alone"
+about = "The skill that says how lessons are written, if you have one of that name. It is on for this question alone"

@@ -5,7 +5,7 @@ def compact(keep=""):
   return _once(keep)
 
 def filled():
-  """How full your past is, and what fills it."""
+  """How full your context is, and what fills it."""
   return _filled()
 
 def remember(name, about="", on=True):
@@ -92,12 +92,12 @@ def _filled():
   own = program.get()  # what asks counts for nothing, so a person and an agent read the same
   parts, stays_, base = [t for t in history if _part(t[0]) != own], {name for _, name in _standing()}, getattr(me, "base", 20000)
   by = lambda f: _tokens(t for t in parts if f(t[0]))
-  kinds = {"what stands before your first turn": base, "skills, files for agents and names, which stay": by(lambda n: n in stays_), "what people said": by(lambda n: n[0] == "@"), "your programs and what they read and printed": by(lambda n: _part(n).startswith("reply")), "what your commands and agents told": by(lambda n: n not in stays_ and n[0] != "@" and not _part(n).startswith("reply"))}
+  kinds = {"instructions and code of furb": base, "skills, agent files and names, which every compaction keeps": by(lambda n: n in stays_), "messages of people": by(lambda n: n[0] == "@"), "programs of the agent, and what they read and printed": by(lambda n: _part(n).startswith("reply")), "results of commands and answers of agents": by(lambda n: n not in stays_ and n[0] != "@" and not _part(n).startswith("reply"))}
   largest = sorted(((_size(name), name) for name in {_part(name) for name, _ in parts}), reverse=True)[:12]
   last = max((n for n, t in enumerate(history) if t[0].startswith("reply")), default=0)
   share = me.used / (base + _tokens(history[:last]) or 1) if getattr(me, "used", 0) else 1  # the model counted what stood before its last reply, and that is the scale of all parts
   whole = share * sum(kinds.values())
-  return f"About {whole:,.0f} tokens, and at {_most():,.0f} your past gets shorter by itself.\n" + "\n".join(f"{size * share:>9,.0f}  {kind}" for kind, size in kinds.items()) + "\nThe largest: " + ", ".join(f"{name} {size * share:,.0f}" for size, name in largest)
+  return f"The context holds about {whole:,.0f} tokens. At {_most():,.0f} it is compacted.\n" + "\n".join(f"{size * share:>9,.0f}  {kind}" for kind, size in kinds.items()) + "\nThe largest parts: " + ", ".join(f"{name} {size * share:,.0f}" for size, name in largest)
 
 def _most(): return min(settings["limit"], SHARE * (getattr(me, "window", None) or 1e9))
 
@@ -117,7 +117,7 @@ def _question(more, must=()):
   free = [*dict.fromkeys(_part(name) for name, _ in history if name not in asks and name[0] != "@" and _part(name) not in stays)]
   bound = [name for name in _own() if name not in stays and name not in getattr(me, "seen_names", ())]
   told = "\n".join(text for *_, text, _ in more)
-  return f"""Your past must shrink now.{' You were told that this must stay, in keep or in know: ' * bool(must)}{'; '.join(must)}
+  return f"""Your context is compacted now.{' You were told that this must stay, in keep or in know: ' * bool(must)}{'; '.join(must)}
 keep: which parts of it, by name such as 'reply12', must stay word for word? They may have {_room():,.0f} tokens in all, and what you name beyond that goes, the oldest first. The longest parts: {', '.join(f'{name} {_size(name):,.0f}' for name in sorted(free, key=_size, reverse=True)[:12])}. Name here too what you bound and will use again{': ' * bool(bound)}{_few([_shown(name) for name in bound], 2000)}
 know: what must you still know of the rest? Above all: what is under way and its next step, each rule that anyone gave, exact paths, numbers and errors, what is not proved yet, and what failed.
 {told}

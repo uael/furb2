@@ -1,12 +1,13 @@
-"""learn in the window: that an agent wrote down what its work taught, or looked for what cost the most time, and which files it changed."""
+"""learn in the window: that an agent saved what its work taught before its context is compacted, or looked for what slows it down, and which files it changed."""
 
 @wrap("inner")
 def _(below, a, whole=False):
   said = str(a.words[2])
-  sort = 1 if "A line `captured until` names " in said else 2 if said[:11] == "Step back. " else 0
-  if not sort: return below
+  lessons = re.match(r"Your context is compacted after this\.|Your past shrinks after this\.|What did your past teach|Before your past shrinks", said)
+  if not lessons and said[:11] != "Step back. ": return below
   paths = [str(p) for p in a.value or ()]
-  if whole: return column(*[text((p, ""), on=f"file {p}") for p in paths]) if paths else text(("Nothing had to change." if a.value is not None else "It has not answered yet.", "dim"))
-  if a.end is None: return ["Writes down what its work taught" if sort == 1 else "Looks for what cost it the most time"]
-  if a.error: return ["Did not write down what its work taught" if sort == 1 else "Did not find what cost it the most time"]
-  return ["Wrote down what its work taught" if sort == 1 else "Looked for what cost it the most time", (f"  {many(len(paths), 'file')}" if paths else "  nothing new" if sort == 1 else "  nothing to change", "dim")]
+  if whole: return column(*[text((p, ""), on=f"file {p}") for p in paths]) if paths else text(("It found nothing to change." if a.value is not None else "It has not answered yet.", "dim"))
+  if a.end is None: return ["Saving what it learned before compacting" if lessons else "Looking for what slows it down"]
+  if a.error: return ["Could not save what it learned before compacting" if lessons else "Could not look for what slows it down"]
+  if not paths: return ["Looked for lessons to save before compacting" if lessons else "Looked for what slows it down", ("  nothing new" if lessons else "  nothing to change", "dim")]
+  return ["Saved what it learned before compacting" if lessons else "Changed what slowed it down", (f"  {many(len(paths), 'file')}", "dim")]

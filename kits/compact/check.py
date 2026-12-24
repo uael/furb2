@@ -100,14 +100,14 @@ def says(texts, Walk):
   small.step("command", "@ada", "/filled")
   told = " ".join(text for name, text in small.furb.history + small.furb.inbox if name.startswith("from command"))
   parts = [int(n.replace(",", "")) for n in re.findall(r"(?m)^ *([\d,]+)  \w", told)]
-  whole = int(told.partition("About ")[2].partition(" ")[0].replace(",", ""))
+  whole = int(told.partition("holds about ")[2].partition(" ")[0].replace(",", ""))
   if whole > 1200 or abs(sum(parts) - whole) > 10: return f"a model counts 1,000 tokens, and he reads {whole} with the parts {parts}"
   w = Walk(texts, ["compact"]); w.step("ask", "ask9", "int", "work", [])
   asked = lambda: [(n, a[2][2]) for n, a in w.open.items() if a[0] == "ask"]
   w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["print('a' * 22_000)", 100_000])
   w.step("command", "@ada", "/filled")
   told = " ".join(text for name, text in w.furb.history + w.furb.inbox if name.startswith("from command"))
-  if not re.search("About 11\\d,\\d{3} tokens, and at 250,000", told) or not re.search(r"The largest: reply\d+ 10,\d\d\d", told): return f"he reads of what fills it: {told[-600:]}"
+  if not re.search("holds about 11\\d,\\d{3} tokens. At 250,000", told) or not re.search(r"The largest parts: reply\d+ 10,\d\d\d", told): return f"he reads of what fills it: {told[-600:]}"
   w.step("command", "@ada", "/compact the red door")
   if len(asked()) != 1 or "must stay, in keep or in know: the red door" not in asked()[0][1]: return f"the question is {asked()}"
   w.step("command", "@ada", "/compact the blue gate")
@@ -340,13 +340,13 @@ SCENES = {"one question at a time": once, "a past of a large model": large_model
 def shortens(w):
   """A choice of what stays is one row and no talk. A press shows what it still knows, also in the next window, and a word that is sought in it opens it."""
   w.until("to main +script"); w.type("begin\r"); w.until("The harbor is done")
-  w.type("/compact\r"); w.until("Chooses what stays of its past.*■ stop"); w.until("Made its past shorter")
-  if "must shrink" in w.text() or "'know'" in w.text(): raise AssertionError("the question of the kit stands there as talk")
-  w.type("go on\r"); w.until("The meadow is done"); w.until("Made its past shorter +1.0k to 1.0k tokens")
-  w.press(*w.find("Made its past shorter")); w.until("the meadow is next"); w.until("1 part of it stays word for word")
-  w.press(*w.find("Made its past shorter")); w.until(r"(?s)\A(?!.*the meadow is next)")
+  w.type("/compact\r"); w.until("Compacting the context.*■ stop"); w.until("Compacted the context")
+  if "is compacted now" in w.text() or "'know'" in w.text(): raise AssertionError("the question of the kit stands there as talk")
+  w.type("go on\r"); w.until("The meadow is done"); w.until("Compacted the context +1.0k to 1.0k tokens")
+  w.press(*w.find("Compacted the context")); w.until("the meadow is next"); w.until("1 part was kept word for word")
+  w.press(*w.find("Compacted the context")); w.until(r"(?s)\A(?!.*the meadow is next)")
   w.type("\x06"); w.type("one pier"); w.until("two ships share one pier"); w.type("\x1b"); w.until(r"(?s)\A(?!.*two ships share one pier)")
-  w.type("let go\r"); w.until("It let go of a part of its past")
+  w.type("let go\r"); w.until("Compacted the context\\s*$")
 WINDOWS = {"shortens": ("""said = [text for name, text in history if name[0] == "@"][-1]
 if isinstance(asking.get().answer_type, dict):
   await bash("sleep 2")

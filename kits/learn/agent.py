@@ -34,7 +34,7 @@ def _places():
 def _teaches(skill, since, row):
   how = f"The skill {skill} is in front of you, and says how it is written. " * bool(skill)
   mark = f"A line `captured until` names {me.name}/{row}. " * bool(skill and "captured until" in _stood[f"skill {skill}"][-1][1])
-  return ("Your past shrinks after this. What did it teach that stands in no text yet? A rule, a wish or a correction that a person gave, in his words. A cause that was hard to find. A way that failed, and why. "
+  return ("Your context is compacted after this. What did your work teach that stands in no text yet? A rule, a wish or a correction that a person gave, in his words. A cause that was hard to find. A way that failed, and why. "
     f"{how}Read first what the texts say already: a line that is wrong is changed, and no second one joins it. "
     f"What is new since the last time stands after row {since} of agent://{me.name}, and all of it is in your past{', but for what an earlier compaction took' * bool(since)}. {mark}"
     f"Write each point at the lowest place that all who need it load, and in this project first{', where these stand: ' * bool(places := _places())}{places}. What holds for one folder goes to the AGENTS.md of that folder, "

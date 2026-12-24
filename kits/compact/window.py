@@ -1,4 +1,4 @@
-"""compact in the window: that a past was made shorter, by how much, and what stays of it."""
+"""compact in the window: that a context was compacted, by how much, and the summary that its agent works from."""
 def thousands(n): return f"{n / 1000:.1f}k" if n < 10_000 else f"{n / 1000:.0f}k"
 
 @on("line")
@@ -7,7 +7,7 @@ def _(said):
   for f in [said["entry"]] if "entry" in said else said.get("past") or said.get("older") or ():
     match f["said"]:
       case ["forget", by, _, text] if by or text[:12] == "The request ":
-        if not (by or "").startswith("command"): put("note", f["at"], f"{f['agent']}.{f['row']}", f["agent"], text="Its past was too long for the model, so only the newest of it stays." if text[:12] == "The request " else "It let go of a part of its past.", style="dim")
+        if not (by or "").startswith("command"): put("note", f["at"], f"{f['agent']}.{f['row']}", f["agent"], text="The context was too long for the model. Only its newest part was kept." if text[:12] == "The request " else "Compacted the context", style="dim")
 
 def mine(a): return "'keep'" in str(a.words[1]) and "'know'" in str(a.words[1])
 
@@ -31,8 +31,8 @@ def _(below, a, whole=False):
   had, has, stay = sizes(a)
   if not whole:
     size = [(f"  {thousands(had)} to {thousands(has)} tokens" if has else f"  {thousands(had)} tokens", "dim")] * bool(had)
-    return ["Chooses what stays of its past" if a.end is None else "Did not make its past shorter" if a.error else "Made its past shorter", *size]
+    return ["Compacting the context" if a.end is None else "Could not compact the context" if a.error else "Compacted the context", *size]
   if not a.value: return text((str(a.words[2]), "dim"), most=12)
   kept = [name for name in a.value["keep"] if name in stay]
-  return column(text(("It still knows", "bold")), markdown(str(a.value["know"])), "",
-    text((f"{many(len(kept), 'part')} of it stay{'s' * (len(kept) == 1)} word for word.", "dim")) if kept else None, text(("All that was said and done before stands above, for you.", "dim")))
+  return column(text(("Summary", "bold")), markdown(str(a.value["know"])), "",
+    text((f"{many(len(kept), 'part')} {'was' if len(kept) == 1 else 'were'} kept word for word.", "dim")) if kept else None, text(("The agent works from this summary now. You can still read everything above.", "dim")))

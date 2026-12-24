@@ -1,22 +1,22 @@
-about = "When your past grows too long, you choose what stays of it."
+about = "Compacts the context when it grows too long. The agent chooses what stays."
 default = true  # whether each agent runs it from its start
 
 [settings.limit]
 type = "number"
 default = 250000
-about = "How many tokens an agent reads before it lets go of a part, or 0.6 of what its model can read when that is less"
+about = "At how many tokens the context is compacted, or at 0.6 of what the model can read when that is less"
 
 [settings.keep]
 type = "number"
 default = 50000
-about = "How many tokens may stay after that, with what each request begins with. When the skills and agent files that stay by themselves pass it alone, 20,000 more may stay word for word, as far as start allows"
+about = "How many tokens may stay after a compaction, with the instructions that each request begins with. When skills and agent files alone pass it, 20,000 more of the work may stay word for word, as far as start allows"
 
 [settings.start]
 type = "number"
 default = 90000
-about = "How many tokens the first request may hold after an agent let go of a part. Less stays word for word then, and its heaviest skills go off until it holds. One that passes it by its skills and agent files while it works is told"
+about = "How many tokens the first request after a compaction may hold. When it would hold more, less of the work stays, and then the heaviest skills are turned off. An agent whose skills and agent files pass it while it works is told"
 
 [settings.rest]
 type = "number"
 default = 150000
-about = "From how many tokens on an agent at rest lets go of a part before its cache ends, since its next request would write all of it again"
+about = "From how many tokens on the context of an agent at rest is compacted before its cache ends, since its next request would write all of it again"
