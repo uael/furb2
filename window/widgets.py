@@ -337,7 +337,7 @@ def well():
   """The number of the last program of each agent that ran with no fault."""
   got = {}
   for i in items:
-    if i.sort == "program" and i.call.end is not None and i.call.name[5:].isdecimal() and not i.call.error and not fell(i.call): got[i.call.agent] = max(got.get(i.call.agent, 0), int(i.call.name[5:]))
+    if i.sort == "program" and i.call.end is not None and i.call.name[5:].isdecimal() and i.call.value and not i.call.error and not fell(i.call): got[i.call.agent] = max(got.get(i.call.agent, 0), int(i.call.name[5:]))
   return got
 
 @functools.lru_cache(500)
@@ -360,6 +360,7 @@ def program(i):
   if a.error == "stopped" and not a.value and me.now - a.end < 1 and not stopper(a) and not anew(a): return again(1 - me.now + a.end)  # the next one can begin in a moment
   if a.error and not a.value: return column("", text((anew(a) or stopped_by(a) if a.error == "stopped" else plain(str(a.error)), "bad" if a.error != "stopped" else "dim"), lead=("✗ ", "bad") if a.error != "stopped" else ("  ", "") if anew(a) else ("■ ", "dim"), most=6, left=2))
   if a.end is None: return writes(a)
+  if not a.value: return None  # a past came before the word whether it still runs, and that word comes next
   code, made = str(a.value[0]), sorted(programs.get((a.agent, a.name), []), key=lambda b: b.row)
   those = [b for b in made if not hidden_(b)]
   bad = fell(a)

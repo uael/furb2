@@ -659,7 +659,7 @@ def over(agent, id, at, value=None, error=None):
   a = calls.get((agent, id))
   if a and a.kind == "bash" and value: value = [value[0], ending(value[1])]
   if not a: ended[agent, id] = at, value, error
-  elif a.end is None: a.end, a.value, a.error = at, value, error
+  elif a.end is None or a.guess: a.end, a.value, a.error, a.guess = at, value, error, None
   live.pop((agent, id), None)
   if one := asked.get((agent, id)): one.update(end=at, why=error)
 
