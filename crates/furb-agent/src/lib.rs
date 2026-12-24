@@ -96,7 +96,7 @@ impl Interpreter {
 
   /// A short name that changes with each build of the interpreter. A snapshot fits only the interpreter that made it, so keep this name with it.
   pub fn name(&self) -> &str {
-    self.0.name()
+    &self.0.name
   }
 
   /// A sandbox that goes on from the saved memory of an agent, or from the snapshot in a file. Either is mapped into its memory, so
@@ -131,6 +131,6 @@ impl Sandbox {
   /// The same sandbox with another limit of a step, counted in instructions of the interpreter.
   #[must_use]
   pub fn with_fuel(self, fuel: u64) -> Self {
-    Self(self.0.with_fuel(fuel))
+    Self(sandbox::Sandbox { fuel, ..self.0 })
   }
 }

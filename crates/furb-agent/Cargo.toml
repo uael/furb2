@@ -13,7 +13,7 @@ furb-machine = { workspace = true }
 rustix = { workspace = true, features = ["mm"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
-wasmtime = { version = "52", default-features = false, features = ["async", "cache", "cranelift", "runtime", "std"] }
+wasmtime = { version = "52", default-features = false, features = ["async", "cranelift", "runtime", "std"] }
 
 [dev-dependencies]
 compio = { workspace = true }

@@ -1,11 +1,11 @@
 //! The compiled interpreter: how it is made, and how a sandbox is made from it.
 
-use crate::{Fault, Start, exports::{Export, Exports, Host, linker}, fault::interpreter, sandbox::Sandbox};
+use crate::{Fault, Start, exports::{Export, Exports, Host, Library, linker}, fault::interpreter, sandbox::Sandbox};
 use furb_machine::files::{FRONT, Kept, Kind, digest, keep, kept, replace};
 use rustix::mm::{MapFlags, ProtFlags, mmap};
 use serde::de::IgnoredAny;
-use std::{collections::HashMap, fs, path::{Path, PathBuf}, result, sync::Arc};
-use wasmtime::{Cache, CacheConfig, Config, Engine, InstancePre, Module, Store, StoreLimitsBuilder};
+use std::{fs::{self, File}, hash::{BuildHasher as _, BuildHasherDefault, DefaultHasher}, path::{Path, PathBuf}, ptr, result, slice, sync::Arc};
+use wasmtime::{Config, Engine, InstancePre, Module, Store, StoreLimitsBuilder};
 
 type Result<T> = result::Result<T, Fault>;
 
@@ -30,8 +30,9 @@ step = start.boot
 pub(crate) struct Interpreter {
   engine: Engine,
   pre: InstancePre<Host>,
-  library: Arc<HashMap<String, String>>,
-  name: String,
+  library: Arc<Library>,
+  /// What tells this interpreter from another one. A snapshot loads only in the interpreter that made it.
+  pub(crate) name: String,
   /// Where a memory stands that holds the modules of a kernel and nothing else: beside the interpreter in a release, else in the cache.
   imports: [PathBuf; 2],
 }
@@ -44,54 +45,65 @@ fn config() -> Config {
   config
 }
 
+/// A file of the interpreter as it stands on the disk, for as long as the process lives. A buffer that was read and freed stayed with the process on
+/// macOS: 44 MB for each daemon and each window.
+fn stands(path: &Path) -> Result<&'static [u8]> {
+  let file = File::open(path).map_err(Fault::at(path))?;
+  let size = usize::try_from(file.metadata().map_err(Fault::at(path))?.len()).map_err(interpreter)?;
+  // SAFETY: The system picks the place, so nothing else stands there. Who builds or installs an interpreter puts a new
+  // file in the place of the old one and changes none, so these bytes stay as they are.
+  #[expect(unsafe_code, reason = "no safe call maps a file, and read they take 12 MB of each process for good")]
+  let at = unsafe { mmap(ptr::null_mut(), size, ProtFlags::READ, MapFlags::PRIVATE, &file, 0) }.map_err(Fault::at(path))?;
+  // SAFETY: The call above gave these bytes, `size` of them from the start of a page. Nobody unmaps them or writes there, so they live as long as
+  // the process.
+  #[expect(unsafe_code, reason = "a mapped file is a place and a size until this call")]
+  Ok(unsafe { slice::from_raw_parts(at.cast::<u8>(), size) })
+}
+
 /// The interpreter of a folder, with the name that its bytes give it. What is compiled from it bears that name, so none is taken for another one.
-fn found(folder: &Path) -> Result<(Vec<u8>, String)> {
-  let wasm = folder.join("interpreter.wasm");
-  let bytes = fs::read(&wasm).map_err(Fault::at(&wasm))?;
-  let mut name = digest(&bytes);
-  name.truncate(12);
-  Ok((bytes, name))
+fn found(folder: &Path) -> Result<(&'static [u8], String)> {
+  let bytes = stands(&folder.join("interpreter.wasm"))?;
+  Ok((bytes, digest(bytes).chars().take(12).collect()))
+}
+
+fn compiled(engine: &Engine, bytes: &[u8], path: &Path) -> Result<()> {
+  replace(path, &engine.precompile_module(bytes).map_err(interpreter)?).map_err(Fault::at(path))
 }
 
 /// Compile the interpreter of a folder for another machine, beside it, so a first start there compiles nothing.
 pub(crate) fn compile(folder: &Path, target: &str) -> Result<()> {
   let mut config = config();
   config.target(target).map_err(interpreter)?;
-  let engine = Engine::new(&config).map_err(interpreter)?;
   let (bytes, name) = found(folder)?;
-  let made = engine.precompile_module(&bytes).map_err(interpreter)?;
-  let path = folder.join(name).with_extension("cwasm");
-  replace(&path, &made).map_err(Fault::at(&path))
+  compiled(&Engine::new(&config).map_err(interpreter)?, bytes, &folder.join(name).with_extension("cwasm"))
 }
 
-async fn took(sandbox: &mut Sandbox, export: &Export, texts: &str) -> Result<()> {
-  sandbox.call(export, &[texts.as_bytes()]).await.map_err(|why| Fault(why.to_string()))
+/// The same sandbox, once one of its exports took the texts.
+async fn took(mut sandbox: Sandbox, export: fn(&Sandbox) -> Export, texts: &str) -> Result<Sandbox> {
+  sandbox.call(&export(&sandbox), &[texts.as_bytes()]).await.map_err(|why| Fault(why.to_string()))?;
+  Ok(sandbox)
 }
 
 impl Interpreter {
   /// Compile the interpreter, or take what an earlier start compiled.
   pub(crate) fn new(folder: &Path, cache: &Path) -> Result<Self> {
-    let mut kept = CacheConfig::new();
-    kept.with_directory(cache.join("compiled"));
-    let mut config = config();
-    config.cache(Some(Cache::new(kept).map_err(interpreter)?));
-    let engine = Engine::new(&config).map_err(interpreter)?;
+    let engine = Engine::new(&config()).map_err(interpreter)?;
     let (bytes, name) = found(folder)?;
-    // SAFETY: `compile` wrote this file, which wasmtime refuses when another version, target or setting made it. `xtask/dist.py` puts it
-    // beside the program, so who can change it can change the program itself, and no part of furb writes it while a daemon runs.
-    #[expect(unsafe_code, reason = "a compiled module loads by no safe call, and a fresh machine takes seconds to compile the interpreter")]
-    let compiled = unsafe { Module::deserialize_file(&engine, folder.join(&name).with_extension("cwasm")) };
-    // One that is missing or refused costs these seconds and no more.
-    let module = compiled.or_else(|_| Module::new(&engine, &bytes)).map_err(interpreter)?;
-    let path = folder.join("library.json");
-    let library = Arc::new(serde_json::from_slice(&fs::read(&path).map_err(Fault::at(&path))?).map_err(Fault::at(&path))?);
+    // Another wasmtime or another setting has a file of its own, so two versions of furb do not compile in turn.
+    let fits = BuildHasherDefault::<DefaultHasher>::default().hash_one(engine.precompile_compatibility_hash());
+    let kept = cache.join(format!("{name}.{fits:x}.cwasm"));
+    // SAFETY: `compile` or the lines below wrote this file, which wasmtime refuses when another version, target or setting made it. It stands beside
+    // the program or in the cache of its user, so who can change it can change the program itself, and furb puts a new file in place and changes none.
+    #[expect(unsafe_code, reason = "a compiled module loads by no safe call, and in memory of its own it takes 18 MB of each process")]
+    let load = |path: &Path| unsafe { Module::deserialize_file(&engine, path) };
+    let module = load(&folder.join(&name).with_extension("cwasm")).or_else(|_| load(&kept)).or_else(|_| {
+      fs::create_dir_all(cache).map_err(Fault::at(cache))?;
+      compiled(&engine, bytes, &kept)?;
+      load(&kept).map_err(interpreter)
+    })?;
+    let library = Arc::new(serde_json::from_slice(stands(&folder.join("library.json"))?).map_err(interpreter)?);
     let pre = linker(&engine).map_err(interpreter)?.instantiate_pre(&module).map_err(interpreter)?;
     Ok(Self { engine, pre, library, name, imports: [folder.to_owned(), cache.join("imports")] })
-  }
-
-  /// What tells this interpreter from another one. A snapshot loads only in the interpreter that made it.
-  pub(crate) fn name(&self) -> &str {
-    &self.name
   }
 
   async fn fresh(&self) -> Result<Sandbox> {
@@ -114,24 +126,14 @@ impl Interpreter {
 
   /// The memory of an agent that has lived nothing yet, from the texts of a [`Start`]. The modules that a kernel imports take four fifths of that
   /// work and change with no text of furb or a kit, so a memory that holds them alone stands in the cache, for each boot after the first.
-  async fn boot(&self, texts: &str) -> Result<Vec<u8>> {
+  async fn boot(&self, texts: &str) -> Result<Sandbox> {
     let (kernel, ..): (String, IgnoredAny, IgnoredAny) = serde_json::from_str(texts).map_err(interpreter)?;
     let imports = kernel.lines().filter(|line| line.starts_with("import ") || line.starts_with("from ")).chain([IMPORTS]).collect::<Vec<_>>().join("\n");
     let name = format!("{}.{}", digest(imports.as_bytes()), self.name);
     let [shipped, path] = self.imports.each_ref().map(|folder| folder.join(&name));
-    // One that nobody can read is made again, as one that is missing.
-    let mut sandbox = if let Ok(Some(sandbox)) = self.load(if shipped.exists() { &shipped } else { &path }, 0).await { sandbox } else {
-      let mut sandbox = self.fresh().await?;
-      let export = sandbox.boot.clone();
-      took(&mut sandbox, &export, &serde_json::to_string(&(&imports, "", [(); 0])).map_err(interpreter)?).await?;
-      let memory = sandbox.memory();
-      #[expect(clippy::let_underscore_must_use, let_underscore_drop, reason = "a cache that takes no file costs the next boot these seconds again, and no more")]
-      let _ = fs::create_dir_all(path.parent().unwrap_or(&path)).and_then(|()| keep(&path, SNAPSHOT, &digest(memory), memory));
-      sandbox
-    };
-    let export = sandbox.step.clone();
-    took(&mut sandbox, &export, texts).await?;
-    Ok(sandbox.memory().to_vec())
+    let bare = serde_json::to_string(&(&imports, "", [(); 0])).map_err(interpreter)?;
+    let make = async || took(self.fresh().await?, |it| it.boot.clone(), &bare).await;
+    took(self.stood(if shipped.exists() { &shipped } else { &path }, 0, make).await?, |it| it.step.clone(), texts).await
   }
 
   /// A sandbox whose memory is the text of a file. It is mapped, so nothing is read before the agent looks there, and a page becomes its own
@@ -157,13 +159,18 @@ impl Interpreter {
     if let Some(memory) = from.memory {
       return self.mapped(memory, from.chance).await;
     }
-    let path = from.snapshot;
-    if let Some(sandbox) = self.load(path, from.chance).await? {
+    self.stood(from.snapshot, from.chance, async || self.boot(from.texts).await).await
+  }
+
+  /// A sandbox from the snapshot of a file, which `make` fills when none stands there whole.
+  async fn stood(&self, path: &Path, chance: i64, make: impl AsyncFnOnce() -> Result<Sandbox>) -> Result<Sandbox> {
+    if let Some(sandbox) = self.load(path, chance).await? {
       return Ok(sandbox);
     }
-    let snapshot = self.boot(from.texts).await?;
-    keep(path, SNAPSHOT, &digest(&snapshot), &snapshot).map_err(Fault::at(path))?;
-    self.load(path, from.chance).await?.ok_or_else(|| interpreter("a snapshot changed as soon as it was made"))
+    let fresh = make().await?;
+    fs::create_dir_all(path.parent().unwrap_or(path)).and_then(|()| keep(path, SNAPSHOT, &digest(fresh.memory()), fresh.memory())).map_err(Fault::at(path))?;
+    drop(fresh);
+    self.load(path, chance).await?.ok_or_else(|| interpreter("a snapshot changed as soon as it was made"))
   }
 
   /// A sandbox from the snapshot of a file, or nothing when no snapshot stands there whole. Its note is the digest of the memory.

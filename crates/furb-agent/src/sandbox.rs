@@ -15,11 +15,6 @@ pub(crate) struct Sandbox {
 }
 
 impl Sandbox {
-  /// The same sandbox with another limit of a step.
-  pub(crate) fn with_fuel(self, fuel: u64) -> Self {
-    Self { fuel, ..self }
-  }
-
   pub(crate) fn memory(&self) -> &[u8] {
     self.exports.memory.data(&self.store)
   }

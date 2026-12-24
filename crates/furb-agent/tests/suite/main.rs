@@ -37,7 +37,7 @@ fn only_what_was_compiled_from_an_interpreter_runs_for_it() {
 
     compile(&folder, &target).unwrap();
     for name in ["interpreter.wasm", "library.json"] {
-      fs::copy(home.join("interpreter").join(name), folder.join(name)).unwrap();
+      replace(&folder.join(name), &fs::read(home.join("interpreter").join(name)).unwrap()).unwrap();
     }
     let interpreter = Interpreter::new(&folder, &home).unwrap();
     assert_ne!(interpreter.name(), small);

@@ -1,10 +1,14 @@
 //! What the interpreter can ask of furb while it runs: the text of a module, the time and random numbers. It has no other way out.
 
+use serde_json::value::RawValue;
 use std::{collections::HashMap, sync::Arc};
 use wasmtime::{Caller, Engine, Linker, Memory, StoreLimits, TypedFunc};
 
 /// A function of the interpreter that takes the size of the words in its room, and gives the size of its answer.
 pub(crate) type Export = TypedFunc<i32, i32>;
+
+/// The text of each module by its name, after p for a package or m, as JSON in the file where it stands.
+pub(crate) type Library = HashMap<&'static str, &'static RawValue>;
 
 #[derive(Clone)]
 pub(crate) struct Exports {
@@ -14,7 +18,7 @@ pub(crate) struct Exports {
 }
 
 pub(crate) struct Host {
-  pub(crate) library: Arc<HashMap<String, String>>,
+  pub(crate) library: Arc<Library>,
   pub(crate) now: f64,
   /// The number of the agent, and the chance of this step.
   pub(crate) own: u64,
@@ -30,7 +34,8 @@ pub(crate) fn linker(engine: &Engine) -> wasmtime::Result<Linker<Host>> {
   let wasi = "wasi_snapshot_preview1";
   exports.func_wrap(wasi, "clock_time_get", |mut caller: Caller<'_, Host>, _: i32, _: i64, at: i32| -> wasmtime::Result<i32> {
     let (place, host) = part(&mut caller, at, 8)?;
-    place.copy_from_slice(&nanoseconds(host.now).to_le_bytes());
+    #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "a time after 1970 in nanoseconds fits until the year 2554")]
+    place.copy_from_slice(&((host.now * 1e6) as u64 * 1000).to_le_bytes());
     Ok(0)
   })?;
   exports.func_wrap(wasi, "random_get", |mut caller: Caller<'_, Host>, at: i32, size: i32| -> wasmtime::Result<i32> {
@@ -41,11 +46,6 @@ pub(crate) fn linker(engine: &Engine) -> wasmtime::Result<Linker<Host>> {
     Ok(0)
   })?;
   Ok(exports)
-}
-
-#[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "a time after 1970 in nanoseconds fits until the year 2554")]
-fn nanoseconds(seconds: f64) -> u64 {
-  (seconds * 1e6) as u64 * 1000
 }
 
 /// A part of the memory of the interpreter, with what furb holds beside it.
@@ -72,8 +72,8 @@ async fn library(mut caller: Caller<'_, Host>, name: i32, size: i32) -> wasmtime
     program.clone_into(&mut host.runs);
     return Ok(0);
   }
-  let library = Arc::clone(&host.library);
-  let Some(text) = library.get(name) else { return Ok(0) };
+  let Some(text) = host.library.get(name) else { return Ok(0) };
+  let text: String = serde_json::from_str(text.get())?;
   let size = i32::try_from(text.len())?;
   let Exports { room, .. } = caller.data().exports.clone().ok_or_else(|| wasmtime::Error::msg("no exports yet"))?;
   let at = room.call_async(&mut caller, size).await?;

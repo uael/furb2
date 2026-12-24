@@ -41,3 +41,10 @@ same memory byte for byte, but it has no fuel, so the bound of a step needs anot
 `crates/furb-agent/interpreter/build.sh` makes it from the source of CPython, and `xtask/check/interpreter.py` proves that two builds give the same bytes and that the
 same events give the same memory. An earlier project ran stock CPython in WebAssembly too and left it: it kept the interpreter shut by patches from
 inside, where here the host gives each import, so there is nothing to shut.
+
+## What one Python takes
+
+- The snapshot is mapped, so an agent pays for the pages that are written, 16 KB each on macOS. `vmmap <pid>` shows them for each `snapshots/` file under DIRTY, and `footprint <pid>` tells the sum. Its size and RSS say nothing: 21.6 MB stand there for each agent, and 14.3 of them were its own.
+- What stands in the snapshot and dies or is run for the first time writes its page: each kit had left a list of all commands there, whose end at the first event wrote 2.5 MB of pages. So make at the start only what stays, and ask which objects changed by comparing the memory before and after one event, word for word: `uv run --with wasmtime` plays interpreter.wasm with the two imports of `exports.rs` and the events of a log, with no build.
+- A large file that is read with `fs::read` stays with the process on macOS after it is freed, as `MALLOC_LARGE (empty)`: 44 MB for each daemon. Map it.
+- Of the 12 MB that a young agent has for itself after its start 1.4 MB differ from the snapshot in pieces of 64 bytes, 6.6 MB in pieces of 4 KB and 11.1 in pages of 16 KB: the rest is counts of references, spread over all pages. So an agent is small, and only its pages are large. When one that rests has to take less than a replay costs, keep these pieces with the name of the snapshot, and no copy of the memory.
