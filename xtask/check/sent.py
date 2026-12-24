@@ -7,8 +7,10 @@ is cut again and again, also as it begins, and the daemon dies faster than `furb
 there, and a word of which `furb say` tells that it did not go may be missing. At the end the link holds, and the log has each
 message once, those of one window in the order in which they were typed. A probe starts a program and syncs a file all the while: a message that is
 late while the probe too takes ten times as long as it mostly does says nothing about furb, so it is told apart, and more than one in ten of them
-is a fault. A run of 1,000 messages lets no other one be late. A shorter one plays beside the work of others after each landing, so there half
-of them may be late, for either reason, and none by more than two seconds, which is still less than one wait too many. Then two people each give a command at one time, to two agents that number it alike, and each must read the answer to his own.
+is a fault. A run of 1,000 messages lets no other one be late, on a machine that has room. The probe also counts how many
+times longer than its own seconds of the processor a short piece of work takes, since others compute too. On a full machine the bound is that
+many times longer, and there, and in a shorter run, which plays after each landing, half of them may be late, for either reason, and none by more
+than two bounds, which is still less than one wait too many. Then two people each give a command at one time, to two agents that number it alike, and each must read the answer to his own.
 
   uv run --no-project --with pyte python -B xtask/check/sent.py [messages] [seed]
   uv run --no-project --with pyte python -B xtask/check/sent.py --plant    the control alone, which one more window plays at each run: a proxy that loses one message and answers for the door must be seen"""
@@ -19,7 +21,7 @@ of them may be late, for either reason, and none by more than two seconds, which
 # when = "asked"
 # builds = true
 # ///
-import collections, contextlib, json, os, pathlib, random, shutil, socket, sqlite3, subprocess, sys, tempfile, threading, time
+import collections, contextlib, json, os, pathlib, random, shutil, socket, sqlite3, statistics, subprocess, sys, tempfile, threading, time
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 if program := os.environ.get("FURB_BIN"): os.environ.setdefault("FURB", program)  # the name by which kills.py and breaks.py find it
@@ -33,7 +35,7 @@ WITHIN, WINDOWS = 1.0, 4
 class Probe:
   """How long this machine takes for a program that ends at once and for one sync of a file, again and again."""
   def __init__(self):
-    self.took, self.over = [], False
+    self.took, self.shares, self.over = [], [], False
     threading.Thread(target=self.live, daemon=True).start()
   def live(self):
     with tempfile.NamedTemporaryFile(dir="/tmp") as file:
@@ -41,6 +43,9 @@ class Probe:
         began = time.time()
         subprocess.run(["true"]); file.write(b"x" * 4096); file.flush(); os.fsync(file.fileno())
         self.took.append((began, time.time())); time.sleep(0.05)
+        began, used = time.perf_counter(), time.thread_time()
+        while time.thread_time() < used + 0.005: pass
+        self.shares.append((time.perf_counter() - began) / (time.thread_time() - used))
   def stalls(self, a, b):
     """The seconds between two moments in which the machine stood still for the probe too."""
     usual = sorted(e - s for s, e in self.took)[len(self.took) // 2]
@@ -48,8 +53,8 @@ class Probe:
 
 class Proxy:
   """Stands at the door in the place of the daemon, and hands on what each side says until it cuts the link."""
-  def __init__(self, session, chance, plant, storm):
-    self.session, self.chance, self.plant, self.storm, self.links, self.cuts, self.mine, self.over = session, chance, plant, storm, collections.deque(maxlen=14), 0, None, False
+  def __init__(self, session, room, chance, plant, storm):
+    self.room, self.session, self.chance, self.plant, self.storm, self.links, self.cuts, self.mine, self.over = room, session, chance, plant, storm, collections.deque(maxlen=14), 0, None, False
     self.armed, self.server = False, None  # armed: the next message meets a cut
     self.here = None  # the link by which the window came to its session, while it holds
     self.holds, self.ends = False, []  # holds: who comes is let in, and nobody hears him
@@ -86,9 +91,9 @@ class Proxy:
       while not behind:
         one = socket.socket(socket.AF_UNIX)
         try: one.connect(str(real)); behind = one
-        except OSError:  # its door stands a moment before the daemon listens there, which a busy machine makes long
+        except OSError:  # its door stands a moment before the daemon listens there, which a busy machine makes long, and one that was killed then never does
           one.close()
-          if self.server is not server or server.fileno() < 0 or time.monotonic() > end: break
+          if self.server is not server or server.fileno() < 0 or time.monotonic() > end or not serving(self.room): break
           time.sleep(0.01)
       if not behind: client.close(); self.note("nobody stands behind, so it refuses"); break  # the daemon died as this took its place
       self.note("a link"); threading.Thread(target=self.link, args=(client, behind), daemon=True).start()
@@ -140,6 +145,10 @@ class Proxy:
     shut()
     client.close(); behind.close()
 
+def serving(room):
+  """Each daemon that runs for this folder."""
+  return subprocess.run(["pgrep", "-fl", f"furb serve {room}"], capture_output=True, text=True).stdout.splitlines()
+
 def crash(w, proxy):
   """Kill the daemon as a crash does, or nothing while none stands: a cut comes at any moment here."""
   proxy.leave()
@@ -157,7 +166,7 @@ def scene(number, many, seed, plant):
   typed, said, unsaid, storm = [], [], [], number == WINDOWS - 1 and not plant
   try:
     w.until("to main +script", 60)
-    proxy = Proxy(w.session(), chance, plant, False)
+    proxy = Proxy(w.session(), w.room, chance, plant, False)
     env = {**os.environ, "FURB_HOME": str(base / "home"), "USER": "bob"}
     while not proxy.here:  # the window came before the proxy, or by the door of a new daemon before the proxy stood there
       crash(w, proxy); proxy.here, end = None, time.monotonic() + 5
@@ -181,8 +190,7 @@ def scene(number, many, seed, plant):
       if storm: w.rest(chance.uniform(0, 0.3)); continue
       try: w.until(rf"to everyone\s+(✓ received|\d\d:\d\d)[^\n]*\n[^\n]*typed {n} end", 5 if plant else 20)
       except AssertionError as why:
-        serving = subprocess.run(["pgrep", "-fl", f"furb serve {base}/room"], capture_output=True, text=True).stdout.split("\n")
-        wrong.append(f"message {n} does not show as received. {len(serving) - 1} daemons run, {sorted(p.name for p in w.session().iterdir())}, {(w.session() / 'daemon.log').read_text()[-300:]!r}, {time.monotonic() % 1000:.3f} {list(proxy.links)}: {w.text()[:200]} ... {str(why)[-500:]}"); break
+        wrong.append(f"message {n} does not show as received. {len(serving(w.room))} daemons run, {sorted(p.name for p in w.session().iterdir())}, {(w.session() / 'daemon.log').read_text()[-300:]!r}, {time.monotonic() % 1000:.3f} {list(proxy.links)}: {str(why)[:300]}\n{w.text()}"); break
       if n: took.append((began, time.time(), n))  # the first one waits for what took the window to the proxy
     for n, one in said:
       try: out = one.communicate(timeout=60)[0]
@@ -260,11 +268,13 @@ def main():
     except ValueError: wrong.append(f"a scene broke: {err[-900:]}"); continue
     wrong += got["wrong"]; spans += got["took"]; met.update(got["met"]); count += got["count"]
   probe.over = True
+  slow = max(1, statistics.mean(probe.shares))  # others that compute take the processor for a while each, so the middle one of these says nothing
+  strict, bound = many >= 1000 and slow < 1.5, WITHIN * slow
   took = sorted(b - a for a, b, _ in spans)
-  late = [(round(b - a, 2), round(probe.stalls(a, b), 2), n) for a, b, n in spans if b - a > WITHIN]
-  ours = [one for one in late if one[0] - one[1] > WITHIN]
-  if ours and (many >= 1000 or took[len(took) // 2] > WITHIN or max(ours)[0] > 3 * WITHIN): wrong.append(f"{len(ours)} of {len(took)} showed as received only after {WITHIN} s, as [seconds, of them the machine stood still, number of the message]: {ours[:6]}")
-  if len(late) - len(ours) > len(took) / (10 if many >= 1000 else 2): wrong.append(f"the machine stood still at {len(late) - len(ours)} messages, so this says nothing: {late[:6]}")
+  late = [(round(b - a, 2), round(probe.stalls(a, b), 2), n) for a, b, n in spans if b - a > bound]
+  ours = [one for one in late if one[0] - one[1] > bound]
+  if ours and (strict or took[len(took) // 2] > bound or max(ours)[0] > 3 * bound): wrong.append(f"{len(ours)} of {len(took)} showed as received only after {bound:.1f} s, as [seconds, of them the machine stood still, number of the message]: {ours[:6]}")
+  if len(late) - len(ours) > len(took) / (10 if strict else 2): wrong.append(f"the machine stood still at {len(late) - len(ours)} messages, so this says nothing: {late[:6]}")
   if plant:
     seen = any("lost" in one for one in wrong)
     print("the control is seen" if seen else f"FAULT the control is not seen: {wrong[:3]}")
@@ -272,8 +282,8 @@ def main():
   wrong += commands.result()
   if "are lost" not in (said := control.communicate()[0]): wrong.append(f"the control is not seen, a proxy that loses one message and answers for the door: {said[-300:]!r}")
   if min(met.values(), default=0) < 1 or len(met) < 6: wrong.append(f"not each kind of cut was met: {dict(met)}")
-  print(f"seed {seed}: {count} messages. {dict(met)}. Received after {took[len(took) // 2]:.2f} s at the median, {took[len(took) * 99 // 100]:.2f} s at 99 of 100 and {took[-1]:.2f} s at most" if took else "nothing was typed")
-  print(*[f"FAULT {one}" for one in wrong] or [f"{count} messages stand once and in their order, each received within {WITHIN} s, but for {len(late) - len(ours)} at which the machine itself stood still" + f" and {len(ours)} others" * bool(ours)], sep="\n")
+  print(f"seed {seed}: {count} messages. {dict(met)}. Received after {took[len(took) // 2]:.2f} s at the median, {took[len(took) * 99 // 100]:.2f} s at 99 of 100 and {took[-1]:.2f} s at most, on a machine that takes {slow:.1f} times as long as alone. The middle one took " + ", ".join(f"{statistics.median(those):.2f} s {what}" for what, kinds in (("where the daemon died", (1, 2)), ("where the link was cut or the window died", (0, 3))) if (those := [b - a for a, b, n in spans if n % 4 in kinds])) if took else "nothing was typed")
+  print(*[f"FAULT {one}" for one in wrong] or [f"{count} messages stand once and in their order, each received within {bound:.1f} s, but for {len(late) - len(ours)} at which the machine itself stood still" + f" and {len(ours)} others" * bool(ours)], sep="\n")
   return bool(wrong)
 
 if __name__ == "__main__": sys.exit(main())
