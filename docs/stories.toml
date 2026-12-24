@@ -132,6 +132,7 @@ lines = [
   { says = "A pause of an agent also holds the agents that it began, and its end lets them go on.", run = "breaks:pauses", at = "kits/agents" },
   { says = "Who waits for an agent that a person paused reads so at once, and one act wakes all that he paused.", run = "walks:a pause of what an agent began", at = "kits/agents" },
   { says = "No agent can pause the first agent of a session, and only a person can.", run = "walks:a pause of what an agent began", at = "kits/agents" },
+  { says = "One key holds the agent that he looks at and lets it go on, and a row beside the input names what that key brings back.", at = "crates/furb-window/widgets" },
 ]
 
 [[story]]
@@ -401,7 +402,7 @@ lines = [
   { says = "A session at rest holds little memory, under a bound that a check holds.", at = "crates/furb-session" },
   { says = "What agents that ended leave on the disk goes by itself.", run = "walks:what is left on the disk + breaks:leftovers", at = "crates/furb-machine" },
   { says = "What an agent that lives leaves in its scratch folder has a bound, and it is told before anything goes.", at = "crates/furb-machine" },
-  { says = "When the disk gets full he is told once, long before anything has to stop.", at = "crates/furb-session" },
+  { says = "When the disk gets full he is told once, long before anything has to stop.", run = "breaks:full", at = "crates/furb-session" },
 ]
 
 [[story]]
@@ -497,7 +498,7 @@ lines = [
   { says = "Before his first words he chooses the machine, the project, the session, the model with its effort and the kits in the row of the input.", at = "crates/furb-window/widgets" },
   { says = "He chooses the folder from the projects that he has, or from his repositories on GitHub, which furb then fetches.", at = "crates/furb-window/widgets" },
   { says = "From the first start an agent searches and reads the web with nothing to set, at least as well as the best tool for Pi.", run = "web", at = "kits/web" },
-  { says = "A command finds each program that his own shell finds, also when furb was started by an app, an editor or over ssh.", at = "crates/furb-machine" },
+  { says = "A command finds each program that his own shell finds, also when furb was started by an app, an editor or over ssh.", run = "breaks:barestart", at = "crates/furb-machine" },
 ]
 
 [[story]]
@@ -863,6 +864,8 @@ lines = [
   { says = "When an agent has a bound on what it may spend, the window shows what is used of it beside the bound.", run = "window:bounded", at = "kits/ceiling" },
   { says = "He sees what share of all use of an account is that of furb, beside what his other programs spend there.", at = "kits/spending" },
   { says = "He can ask how many minutes and how many tokens a feature takes now, from his wish until he uses it.", run = "window:features", at = "kits/spending" },
+  { says = "An agent reads at half and at nine tenths what is left of its bound, and at no other reply.", run = "kit:ceiling", at = "kits/ceiling" },
+  { says = "He binds another agent in dollars or tokens by its name.", run = "kit:ceiling + window:bounds", at = "kits/ceiling" },
 ]
 
 [[story]]
