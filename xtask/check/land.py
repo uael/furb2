@@ -18,8 +18,9 @@ import lines, parts
 os.environ["FURB_FIRST"] = "1"  # all others wait for a landing, so it and what it starts do not stand behind the checks: at a load of 260 each call of git took half as long again there
 from kills import TMP
 
-TEXT = re.compile(r"crates/furb-window/widgets/|kits/[^/]+/window\.py$|xtask/check/(scenes|flows)/|docs/|\.agents/.*\.md$|(.*/)?(AGENTS|README)\.md$")  # what no build reads, and what stops no session when it is wrong
-LANE = os.environ.get("LAND_LANE", "land")  # "text" for a landing of such files alone: a line, a lock and a tree of its own, so a change of the window waits for no build of others
+TEXT = re.compile(r"kits/|crates/furb-agent/text/|crates/furb-window/widgets/|docs/|\.agents/|\.furb/|\.github/|xtask/(?!src/|Cargo\.toml)|(.*/)?(AGENTS|README)\.md$")  # what no build reads
+QUIET = re.compile(r"crates/furb-window/widgets/|kits/[^/]+/window\.py$|xtask/|docs/|\.agents/|\.github/|(.*/)?(AGENTS|README)\.md$")  # what keeps no daemon from its start when it is wrong
+LANE = os.environ.get("LAND_LANE", "land")  # "text" for a landing of such files alone: a line, a lock and a tree of its own, so it waits for no build of others
 ROOT, TREE = pathlib.Path(__file__).resolve().parents[2], TMP / f"furb-v2-{LANE}"
 LINE = ROOT / ".git" / {"land": "landing"}.get(LANE, f"landing-{LANE}")  # the landings that wait
 NAMES = ROOT / ".git/xtask/names.json"  # what xtask/check/names.py found in the last trees, by the digest of their Python
@@ -140,7 +141,7 @@ def laid(names, puts=False):
     new = ROOT / name; new.parent.mkdir(parents=True, exist_ok=True)
     new = new.with_name(f".{new.name}.new"); new.write_bytes(text); new.chmod((TREE / name).stat().st_mode); new.replace(ROOT / name)
 
-HOLD, ALONG, REST = 300, 30, 240  # seconds that a landing may hold the line until main moves, those of them for a look at who waits behind it, and what is left to do after main moved
+HOLD, ALONG, REST = 300, 30, 240  # seconds that a landing may hold the line until main moves, those of them for a look at who waits behind it, and what its trial may take after that, while the next one goes on
 UNTIL = []
 CALLS = []  # each command that it started, by its seconds
 STEPS = [("", time.monotonic())]  # each step of this landing by the moment at which it ended
@@ -153,17 +154,17 @@ def took():
   print("It took " + ", ".join(f"{name} {seconds:.0f} s" for name, seconds in each), flush=True)
   with open(ROOT / ".git/took", "a") as note: note.write(json.dumps([round(time.time()), round(os.getloadavg()[0]), each, len(CALLS), sorted(CALLS, reverse=True)[:6]]) + "\n")
 
-def holds(seconds):
+def holds(seconds, what="held the line"):
   """Lets this landing hold the line for so many seconds from now. Past them it ends with all that it began, and the next one goes on: 28 once stood for 37 minutes behind a look that had no bound."""
   begins = not UNTIL
-  UNTIL[:] = [time.monotonic() + seconds, seconds]
+  UNTIL[:] = [time.monotonic() + seconds, f"{what} for {seconds} s"]
   if begins: threading.Thread(target=ends, daemon=True).start()
 
 def ends():
   while time.monotonic() < UNTIL[0]: time.sleep(0.2)
   with open(ROOT / ".git/held", "a+") as note:  # whoever owns the tools finds here where each one stood
     began = note.tell()
-    print(f"{time.strftime('%F %T')} this landing held the line for {UNTIL[1]} s, so it ended and the next one goes on. What it built stays, so land again. It stood at:", file=note, flush=True)
+    print(f"{time.strftime('%F %T')} this landing {UNTIL[1]}, so it ended and the next one goes on. What it built stays, so land again. It stood at:", file=note, flush=True)
     faulthandler.dump_traceback(note)
     note.seek(began); print(note.read(), flush=True)
   try: rows = [[*map(int, row.split())] for row in subprocess.run(["ps", "-axo", "pid=,ppid="], capture_output=True, text=True, timeout=20).stdout.splitlines()]
@@ -191,7 +192,12 @@ def first(own, draft, lock):
   me.with_suffix(".new").write_text(json.dumps([own, bool(draft)])); me.with_suffix(".new").rename(me)
   atexit.register(lambda: (me.unlink(missing_ok=True), done.unlink(missing_ok=True)))
   while not done.exists():
-    if [one for one, *_ in waiting()][:1] == [me]:
+    if led := [*LINE.glob(f"{me.stem}.by-*")]:  # main has it, and the one that took it along tries the build
+      try: os.kill(int(led[0].suffix[4:]), 0)
+      except ProcessLookupError:
+        led[0].unlink(missing_ok=True)
+        if not done.exists(): sys.exit("main holds it, but the landing that took it along ended before the build was tried: `land.py main` tries it again")
+    elif [one for one, *_ in waiting()][:1] == [me]:
       try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB); return me
       except BlockingIOError: pass
     time.sleep(0.2)
@@ -299,12 +305,8 @@ def land(branches, own="", draft=""):
     wrong = built()
   if wrong: sys.exit(wrong)
   step("build")
-  ready, told, text = ROOT / "target/ready", [], LANE == "text"
+  ready, builds, told = ROOT / "target/ready", ROOT / "target/builds", []
   def tell(text): told.append(text); print(text, flush=True)
-  def place(): return placed(ready / "furb" if text else TREE / "target/release/furb", ready.with_name("builds"))
-  looks = None if text else looked(place(), ready)
-  fault = "" if text else looks(tell)  # before main moves, since it takes a minute on a busy machine and nobody else can move it meanwhile
-  holds(REST); step("trial")
   moves = open(ROOT / ".git/main.lock", "w"); fcntl.flock(moves, fcntl.LOCK_EX); step("wait for main")  # main and target/ready move under it alone, so a build of minutes holds up no text
   if must("git", "rev-parse", "main") != base:  # text landed beside this build, which read none of it
     if branches and ran("git", "merge", "-q", "--no-edit", "main")[0]: ran("git", "merge", "--abort"); sys.exit("nothing moved: main changed the same lines while this was built. Merge main into the branch first")
@@ -317,73 +319,86 @@ def land(branches, own="", draft=""):
   if drafts := {name for _, over, files, _ in went if over for name in files}: laid(drafts, puts=True)
   mine = {name for _, _, files, _ in went for name in files}
   if mine: must("git", "reset", "-q", must("git", "rev-parse", "HEAD"), "--", *mine, at=ROOT)  # the files stand there already, and what came into them since stays open
-  last = ready.resolve() if ready.is_symlink() else None
-  behind = text and not (last and not ran("git", "rev-parse", "-q", "--verify", f"{last.name}^{{commit}}")[0] and all(map(TEXT.match, differ("diff", "--name-only", "--no-renames", last.name, must("git", "rev-parse", "HEAD")))))  # the program there is not that of this main, so these texts go in with the next build
-  at = last if behind else place()
-  if text and not behind: looks = looked(at, ready)
-  before = must("git", "rev-parse", "main", at=ROOT)
-  must("git", "merge", "-q", "--ff-only", must("git", "rev-parse", "HEAD"), at=ROOT)
+  before, now = must("git", "rev-parse", "main", at=ROOT), must("git", "rev-parse", "HEAD")
+  program = newest(ready, builds) if LANE == "text" else TREE / "target/release/furb"
+  at = placed(program, builds) if program else None
+  must("git", "merge", "-q", "--ff-only", now, at=ROOT)
   for tree_, branch in re.findall(r"(?m)^worktree (.*)\nHEAD .*\nbranch refs/heads/(.*)", must("git", "worktree", "list", "--porcelain", at=ROOT)):
     if branch in branches and ran("git", "merge", "-q", "--ff-only", "main", at=tree_)[0]: print(f"{tree_} keeps the main of before: commit there what is open, then git merge main")
-  if not fault and not text: stand(at, ready)
-  moves.close()  # who uses furb has it now, but for a text that is looked at first
-  tell(f"main is {must('git', 'log', '-1', '--format=%h %s', at=ROOT)}")
+  moves.close()
+  tell(f"main is {must('git', 'log', '-1', '--format=%h %s', now, at=ROOT)}")
+  if len(went) > 1: tell("landed together:\n" + must("git", "log", "--reverse", "--format=  %h %s", f"{before}..{now}", at=ROOT))
   step("main moves")
-  if len(went) > 1: tell("landed together:\n" + must("git", "log", "--reverse", "--format=  %h %s", f"{before}..main", at=ROOT))
-  if behind: tell(f"target/ready stays on {last.name}, whose program is not that of this main: the next build takes these texts along")
-  elif text and not (fault := looks(tell)):  # main moved already, so no build waits for this look
-    with open(ROOT / ".git/main.lock", "w") as moves:
-      fcntl.flock(moves, fcntl.LOCK_EX)
-      if ready.resolve() == last or not ready.exists(): stand(at, ready)  # else a build that landed meanwhile took these texts along
-  if fault: tell(stays(at, ready, before, fault))
+  along = [one.with_suffix(f".by-{os.getpid()}") for one, *_ in went[1:]]
+  for (one, *_), by in zip(went[1:], along):
+    try: one.rename(by)
+    except FileNotFoundError: pass  # its author ended it
+  if own: me.unlink(missing_ok=True)
+  holds(REST, "was tried, with main moved already,"); lock.close()  # the next one goes on: from here on this one touches no file of TREE
+  looks = looked(at, ready) if at else None
   code, out = ran("git", "push", "-q", "origin", "main", at=ROOT)
   if code: tell(f"the push did not go, and the next landing brings it: {out.strip()}")
-  for one, *_ in went[1:]: one.with_suffix(".tell").write_text(json.dumps([int(bool(code or fault)), "\n".join(told)])); one.with_suffix(".tell").rename(one.with_suffix(".done")); one.unlink(missing_ok=True)
-  lock.close()
-  struck(before); step("end")
+  step("push")
+  fault = looks(tell) if looks else ""
+  step("trial")
+  if not at: tell("target/ready stays, since no build has the program of this main yet: the next build takes these texts along")
+  elif fault: tell(stays(at, ready, before, fault))
+  else:
+    with open(ROOT / ".git/main.lock", "w") as moves:
+      fcntl.flock(moves, fcntl.LOCK_EX)
+      if not ready.is_symlink() or ran("git", "merge-base", "--is-ancestor", ready.resolve().name, at.name, at=ROOT)[0] != 1: stand(at, ready)
+      else: tell(f"target/ready is {ready.resolve().name} already, which holds this too")
+  for by in along: by.with_suffix(".tell").write_text(json.dumps([int(bool(code or fault)), "\n".join(told)])); by.with_suffix(".tell").rename(by.with_suffix(".done")); by.unlink(missing_ok=True)
+  tidy(ready, builds); struck(before); step("end")
   if code or fault: sys.exit(1)
 
+def newest(ready, builds):
+  """The program of the newest build since which only texts changed, or None while main waits for one."""
+  olds = sorted((one for one in builds.glob("*") if re.fullmatch("[0-9a-f]{9}", one.name)), key=lambda one: one.stat().st_mtime, reverse=True)
+  for one in sorted(olds, key=lambda one: one != ready.resolve())[:6]:
+    code, names = ran("git", "diff", "--name-only", "--no-renames", one.name, "HEAD")
+    if not code and all(map(TEXT.match, names.splitlines())): return one / "furb"
+
 def looked(at, ready):
-  """Begins what is looked at in a build before others get it: whether its daemon, its window and an answer come, its window beside the one of before, and its texts on the agents that live here. It gives what waits for them and says what is wrong."""
-  life = None if LANE == "text" else subprocess.Popen([sys.executable, "-B", TREE / "xtask/check/lives.py", at / "furb"], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-  judge, trial, last = judged(at, ready), tried(at, ready), ready.resolve()
+  """Begins what is looked at in a build before others get it: whether its daemon, its window and an answer come, its window beside the one of before, and its texts on a copy of each agent that works in this folder. It gives what waits for them and says what is wrong."""
+  last, check = ready.resolve() if ready.is_symlink() else None, at / "xtask/check"
+  code, names = ran("git", "diff", "--name-only", "--no-renames", last.name, at.name) if last else (1, "")  # with no such commit any more all is looked at
+  quiet = not code and all(map(QUIET.match, names.splitlines())) and filecmp.cmp(last / "furb", at / "furb", shallow=False)
+  life = None if quiet else begun(sys.executable, "-B", check / "lives.py", at / "furb")
+  judge = begun(sys.executable, "-B", check / "judged.py", at / "furb", last / "furb") if last and (code or re.search(r"(?m)^(crates/furb-window/|kits/[^/]+/window\.py$)", names)) else None
+  trial = fits(at) if last and (code or re.search(r"(?m)^(crates/furb-agent/|kits/[^/]+/(agent\.py|kit\.toml)$)", names)) else None
   def said_of(tell):
-    fault = f"xtask/check/lives.py says of the new program that {said[-3000:]}" if life and (said := life.communicate()[0].strip()) and life.returncode else ""
+    end, fault = time.monotonic() + 75, ""  # for all of them together: one after the other they held a line for 300 s
+    if life:
+      code, said = heard(life, end)
+      if code: fault = f"xtask/check/lives.py says of the new program that {said[-3000:]}"
     if judge:
-      try: said = judge.communicate(timeout=60)[0].strip()
-      except subprocess.TimeoutExpired: judge.kill(); said = f"it took more than 60 s. {judge.communicate()[0].strip()}"
-      if judge.returncode == 3 and not fault: fault = f"xtask/check/judged.py says of its window that {said[-3000:]}"
-      else: tell(said if judge.returncode in (0, 3) else f"the window was not judged: {said[-600:]}")
+      code, said = heard(judge, end)
+      if code == 3 and not fault: fault = f"xtask/check/judged.py says of its window that {said[-3000:]}"
+      else: tell(said if code in (0, 3) else f"the window was not judged: {said[-600:]}")
     if trial:
-      end, said = heard(trial)
-      old = refusers(heard(fits(last))[1]) if end == 3 else {}  # who refuses the build of before too is no worse off, and must stop no landing
+      code, said = heard(trial, end)
+      old = refusers(heard(fits(last), time.monotonic() + 60)[1]) if code == 3 else {}  # who refuses the build of before too is no worse off, and must stop no landing
       if new := {who: why for who, why in refusers(said).items() if who not in old}: fault = fault or f"these agents that live here refuse its texts: {json.dumps(new)[:3000]}"
-      elif end not in (0, 3): tell(f"its texts were not tried on the agents that live here: {said[-600:]}")
+      elif code not in (0, 3): tell(f"its texts were not tried on the agents that live here: {said[-600:]}")
     return fault
   return said_of
 
-def judged(at, ready):
-  """The window of this build beside the one that others use, on the life of the session of this folder, when what draws a window changed between them."""
-  last, now = ready.resolve(), must("git", "rev-parse", "HEAD")
-  if not ready.is_symlink(): return None
-  code, names = ran("git", "diff", "--name-only", last.name, now)  # with no such commit any more it is judged too
-  if not code and not re.search(r"(?m)^(crates/furb-window/|kits/[^/]+/window\.py$)", names): return None
-  return subprocess.Popen([sys.executable, "-B", TREE / "xtask/check/judged.py", at / "furb", last / "furb"], text=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+def begun(*command, **env): return subprocess.Popen(command, text=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True, env={**os.environ, **env})
 
 def fits(root):
   """A trial of the texts of a build on a copy of each agent that works in this folder: exit 3 when one refuses them. It asks no model and writes nothing in the session."""
-  return subprocess.Popen([root / "furb", "fits", "serve", ROOT], text=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**os.environ, "FURB_ROOT": str(root)})
+  return begun(root / "furb", "fits", "serve", ROOT, FURB_ROOT=str(root))
 
-def tried(at, ready):
-  """That trial of this build, when what an agent runs changed since the one that others use."""
-  if not ready.is_symlink(): return None
-  code, names = ran("git", "diff", "--name-only", ready.resolve().name, must("git", "rev-parse", "HEAD"))
-  return fits(at) if code or re.search(r"(?m)^(crates/furb-agent/|kits/[^/]+/(agent\.py|kit\.toml)$)", names) else None
-
-def heard(run):
-  """How a trial ended and what it said. It holds the other landings, so it has a minute."""
-  try: said = run.communicate(timeout=60)[0].strip(); return run.returncode, said
-  except subprocess.TimeoutExpired: run.kill(); return 1, f"it took more than 60 s. {run.communicate()[0].strip()}"
+def heard(run, end):
+  """How a trial ended and what it said. Past that moment it is ended with all that it began, and what it said until then stands."""
+  try: said = run.communicate(timeout=max(1, end - time.monotonic()))[0].strip(); return run.returncode, said
+  except subprocess.TimeoutExpired: pass
+  try: os.killpg(run.pid, 9)
+  except OSError: pass
+  try: said = run.communicate(timeout=5)[0]
+  except subprocess.TimeoutExpired: said = ""  # what left its group still holds the pipe
+  return 1, f"it took too long. {said.strip()}"
 
 def refusers(said):
   """Each agent that cannot go on with these texts, and why."""
@@ -398,7 +413,7 @@ def placed(built, builds):
     last, lock = builds.with_name("ready").resolve(), "crates/furb-agent/interpreter/interpreter.lock"
     same = (last / lock).exists() and filecmp.cmp(last / "furb", built, shallow=False)  # cargo links anew what comes out the same
     must("cp", "-cp", last / "furb" if same else built, new / "furb")  # what is open knows another program by its size and its time, and then begins again. Texts alone it reads where it stands
-    for name in ("kits", "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets"): (new / name).parent.mkdir(parents=True, exist_ok=True); must("cp", "-Rc", TREE / name, new / name)
+    for name in ("kits", "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets", "xtask/check"): (new / name).parent.mkdir(parents=True, exist_ok=True); must("cp", "-Rc", TREE / name, new / name)
     for name, goes in {"text": "furb-agent/text", "interpreter": "furb-agent/interpreter", "window": "furb-window/widgets"}.items(): (new / name).symlink_to(f"crates/{goes}")  # where a furb from before 24 December 2026 looks, when its session opens again
     if same and (last / lock).read_bytes() != (new / lock).read_bytes(): (new / "furb").touch()  # a process keeps the interpreter that it began with
     new.rename(at)
@@ -408,7 +423,7 @@ def stays(at, ready, before, fault):
   """Leave target/ready on the last build that lived, and say whose this one is."""
   last = ready.resolve().name if ready.is_symlink() else before
   if last != at.name: clear([at])
-  return f"main moved, and target/ready stays on {last[:9]}: {fault}\nNo build reaches the others until the owner of the first of these that breaks it repairs that. `land.py main` tries once more:\n" + must("git", "log", "--first-parent", "--reverse", "--format=  %h %an: %s", f"{last}..HEAD")
+  return f"main moved, and target/ready stays on {last[:9]}: {fault}\nNo build reaches the others until the owner of the first of these that breaks it repairs that. `land.py main` tries once more:\n" + must("git", "log", "--first-parent", "--reverse", "--format=  %h %an: %s", f"{last}..{at.name}")
 
 def stand(at, ready):
   """Let target/ready name that folder, by one rename. So no edit in a tree reaches a furb that runs, and one that began on the build of before keeps that whole."""
@@ -418,7 +433,13 @@ def stand(at, ready):
   link.unlink(missing_ok=True)
   link.symlink_to(f"builds/{at.name}")
   link.replace(ready)
-  clear(sorted((one for one in builds.iterdir() if one != at), key=lambda one: one.stat().st_mtime)[:-2])  # two more, for who read the name a moment ago
+
+def tidy(ready, builds):
+  """Takes away the builds of before but two, for who read the name a moment ago, and those that a landing can still try. One at a time, and nobody waits for it."""
+  with open(ROOT / ".git/tidy.lock", "w") as lock:
+    try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError: return
+    if builds.exists(): clear(sorted((one for one in builds.iterdir() if one != ready.resolve() and time.time() - one.stat().st_mtime > REST), key=lambda one: one.stat().st_mtime)[:-2])
 
 def clear(olds):
   """Take away each of these builds that nobody needs. No other line deletes one."""

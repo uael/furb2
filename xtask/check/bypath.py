@@ -19,8 +19,8 @@ from placed import CP, small
 OWNERS, TIMES = 8, 3
 JUDGED = 'import pathlib, sys\nview = pathlib.Path(sys.argv[1]).parent / "crates/furb-window/widgets/seen.py"\nsys.exit(3 if view.exists() and "slow" in view.read_text() else 0)\n'
 CARGO = """#!/bin/sh
-grep -q SLOW kits/web/agent.py && while [ ! -e "$(dirname "$0")/../go" ]; do sleep 0.1; done
-grep -q BROKEN kits/web/agent.py && { echo "it is BROKEN"; exit 1; }
+grep -q SLOW crates/furb-agent/interpreter/kernel.py && while [ ! -e "$(dirname "$0")/../go" ]; do sleep 0.1; done
+grep -q BROKEN crates/furb-agent/interpreter/kernel.py && { echo "it is BROKEN"; exit 1; }
 mkdir -p target/release; printf '#!/bin/sh\\nexit 0\\n' > target/release/furb; chmod +x target/release/furb
 """
 
@@ -78,9 +78,9 @@ def race(box, plant=None):
   finally: over.set(); other.join()
   if bad: return bad[0]
   rows = [part.split("\n", 1) for part in git("log", "--format=%x00%s", "--name-only", f"{start}..main", at=main).split("\0")[1:]]
-  if len(rows) != owners * times: return f"{len(rows)} commits of {owners * times} stand"
   for title, names in rows:
     if names.split() != [f"kits/owner{title.split()[1].split('.')[0]}/agent.py"]: return f"{title} holds more than its path: {names.split()}"
+  if len(rows) != owners * times: return f"{len(rows)} commits of {owners * times} stand"
   if (now := git("status", "--porcelain", at=main)) != open_: return f"open were {open_}, and are {now}"
   if git("rev-parse", "main", at=box / "origin") != git("rev-parse", "main", at=main): return "origin has another main"
   if (main / "crates/furb-agent/text/engine.py").read_text() != "def half(\n": return "the open edit of another is gone"
@@ -101,9 +101,10 @@ def words(box, plant=None):
   if git("log", "-1", "--format=%s", at=copy) != "wip": return f"a copy for a try refuses a commit: {said}"
   if (copy / "called").exists(): return "a commit in a copy for a try waits for the checks"
 
-  (main / "kits/web/agent.py").write_text("BROKEN\n")
-  code, said = land("feat: One that does not build", "kits/web")
-  if not code or git("rev-parse", "main", at=main) != stands or " M kits/web/agent.py" not in git("status", "--porcelain", at=main): return f"one that does not build ended with {code} and moved something: {said}"
+  built = "crates/furb-agent/interpreter/kernel.py"; (main / built).write_text("BROKEN\n")
+  code, said = land("feat: One that does not build", built)
+  if not code or git("rev-parse", "main", at=main) != stands or f" M {built}" not in git("status", "--porcelain", at=main): return f"one that does not build ended with {code} and moved something: {said}"
+  git("checkout", "--", built, at=main)
   (main / "kits/web/agent.py").write_text("<<<<<<< HEAD\none = 1\n=======\none = 2\n>>>>>>> other\n")
   code, said = land("feat: One that was merged in haste", "kits/web")
   if not code or "kits/web/agent.py (>>>>>>> other)" not in said or git("rev-parse", "main", at=main) != stands: return f"the marks of a conflict give {code}: {said}"
@@ -149,30 +150,30 @@ def overs(box, plant=None):
   if code: return f"who names what he takes back is refused: {said}"
 
 def beside(box, plant=None):
-  """What is wrong when a change of the window lands while another landing still builds: it is with who uses furb before that build ends, and that one then brings both."""
+  """What is wrong when a change of the window and of a kit lands while another landing still builds: it is with who uses furb before that build ends, and that one then brings both."""
   main, _, _, land = laid(box, plant)
-  view, ready = "crates/furb-window/widgets/seen.py", main / "target/ready"
-  (main / "kits/owner1/agent.py").write_text("# 1\n")
-  if (got := land("feat: The first build", "kits/owner1"))[0]: return f"the first build did not land: {got[1]}"
-  (main / "kits/web/agent.py").write_text("# SLOW\n")
+  view, kit, built, ready = "crates/furb-window/widgets/seen.py", "kits/owner2/agent.py", "crates/furb-agent/interpreter/kernel.py", main / "target/ready"
+  (main / built).write_text("# 1\n")
+  if (got := land("feat: The first build", built))[0]: return f"the first build did not land: {got[1]}"
+  (main / built).write_text("# SLOW\n")
   with ThreadPoolExecutor(1) as pool:
-    builds = pool.submit(land, "feat: A slow build", "kits/web")
+    builds = pool.submit(land, "feat: A slow build", built)
     try:
       late = time.monotonic() + 20
       while not (main / ".git/land.lock").exists() or not [*(main / ".git/landing").glob("*.json")]:
         if time.monotonic() > late: return "the slow build did not begin"
         time.sleep(0.05)
-      (main / view).write_text(text := "# seen\n")
-      quick = subprocess.Popen([sys.executable, "-B", main / "xtask/check/land.py", "fix: A view", view], cwd=main, env={**os.environ, "PATH": f"{box / 'bin'}:{os.environ['PATH']}"}, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+      for one in (view, kit): (main / one).write_text(text := "# seen\n")
+      quick = subprocess.Popen([sys.executable, "-B", main / "xtask/check/land.py", "fix: A view", view, kit], cwd=main, env={**os.environ, "PATH": f"{box / 'bin'}:{os.environ['PATH']}"}, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
       try: said = quick.communicate(timeout=70)[0]
       except subprocess.TimeoutExpired: quick.kill(); return "a change of the window waits for the build of another"
       if quick.returncode: return f"a change of the window did not land beside a build: {said}"
-      if (ready / view).read_text() != text: return f"who uses furb has not the change of the window: {said}"
+      if any((ready / one).read_text() != text for one in (view, kit)): return f"who uses furb has not the change of the window: {said}"
       if builds.done(): return f"the slow build did not wait: {builds.result()}"
     finally: (box / "go").write_text("")
     code, said = builds.result()
   if code: return f"the build did not land on a main that text had moved: {said}"
-  if (ready / view).read_text() != text or (ready / "kits/web/agent.py").read_text() != "# SLOW\n": return "the build that ended later took the change of the window away"
+  if (ready / view).read_text() != text or (ready / built).read_text() != "# SLOW\n": return "the build that ended later took the change of the window away"
   if git("log", "-2", "--format=%s", at=main).splitlines() != ["feat: A slow build", "fix: A view"]: return f"main holds {git('log', '-3', '--format=%s', at=main)}"
   (main / view).write_text("# slow\n"); last = ready.resolve(); code, said = land("fix: A slow view", view)
   if ready.resolve() != last or code != 1: return f"who uses furb gets a window that is slower: {code}: {said}"
@@ -256,7 +257,7 @@ PLANTS = [  # what stands there, what takes its place, the law that must see it,
   ("what main may hold rises", "if n > json.loads(held[0]", "if n < json.loads(held[0]", "that raises what main", walls),
   ("who takes out as many lines is refused", "if sum(files.values()) > 0}", "if files}", "as go, with a test", walls),
   ("a change of the window stands in the line of the builds", 'lane = "text" if all(', 'lane = "land" if all(', "waits for the build", beside),
-  ("a window is given to all before it was looked at", "if not fault and not text: stand", "if not fault: stand", "a window that is slower", beside),
+  ("a window is given to all before it was looked at", 'fault = looks(tell) if looks else ""', 'stand(at, ready); fault = looks(tell) if looks else ""', "a window that is slower", beside),
   ("a build lands on the main from which it began", 'if must("git", "rev-parse", "main") != base:', "if False:", "that text had moved", beside),
   ("a path of another folder is taken", '[0] in ("..", ".")', '[0] in ("none",)', "outside", words),
 ]
