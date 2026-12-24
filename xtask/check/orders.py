@@ -940,6 +940,20 @@ def still(texts, Walk):
   rest = str(w.furb.history[8:] + w.furb.inbox)
   if "or two" not in rest or "'seen'" in rest or "'one'" in rest: return f"behind that stands {rest[:900]}"
 
+@own("a look that holds a reply for a moment alone")
+def moment(texts, Walk):
+  """A kit looks at the files at each word, for ten seconds, and lets the reply go after one. An agent that begins waited for the end of the look all the same: 8 to 31 s until its first request."""
+  w = Walk({**texts, "slow": "@on('message')\ndef _slow(*_):\n  a = bash('slow', timeout=20)\n  a.before_reply = True\n  loop().call_later(1, setattr, a, 'before_reply', False)"}, ["slow"], starts="ada"); w.say("")
+  began = w.now
+  while not any(a[0] == "reply" for a in w.open.values()) and w.now < began + 10:
+    if name := next((n for n, a in w.open.items() if a[2][:1] != ["slow"]), None): w.give(name, w.good(w.open[name][0], w.open[name][2]))
+    elif w.clock is None: break
+    else: w.tick()
+  if not any(a[2][:1] == ["slow"] for a in w.open.values()): return "nothing looks, so this proves nothing"
+  if not any(a[0] == "reply" for a in w.open.values()) or w.now > began + 1.5: return f"after {w.now - began} s there run {[*w.open]}"
+
+PLANTS += [("an agent that begins waits for each look to its end", "asyncio.wait(looks, timeout=1)", "asyncio.wait(looks)")]
+
 PLANTS += [("a compaction cuts what each agent begins with", " or t[0] not in _stood and any(t is one for one in _beginning())", "")]
 
 PLANTS += [("what is of one agent alone stands before what all read", 'if p.id == "setup" else [*inbox]', 'if False else [*inbox]'),

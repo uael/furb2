@@ -879,7 +879,7 @@ def _print(*x, sep=" ", end=""):
 _print.__wrapped__, _print.__doc__, print = _prints, _prints.__doc__, _print
 
 _START = ["""# furb wrote this program and it ran, as each of yours will. A thought stands in a comment, as this one. The kits bring what holds here, and you read it below
-while looks := [a for a in calls.values() if a.before_reply]: await asyncio.wait(looks)""", """# One program does all that needs no judgment: look, pick, then read together all that it picked. You read what show picks
+while looks := [a for a in calls.values() if a.before_reply]: await asyncio.wait(looks, timeout=1)  # some hold a reply for a moment alone""", """# One program does all that needs no judgment: look, pick, then read together all that it picked. You read what show picks
 here = await read(".", span(1, 60))
 await asyncio.gather(*[read(name, span(1, 12)) for name in here.lines if name.startswith("README")])"""]
 

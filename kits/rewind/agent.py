@@ -312,7 +312,7 @@ async def _did(kind, *words):
       if kind == "write" and one.kit not in kits: _wrote(one.id, *words)
       me.rewind["works"] += 1
       if kind == "bash": me.rewind.setdefault("ran", []).append(loop().row)
-  if kind in ("reply", "first_programs"): await _keep("reply")
+  if kind == "reply" or kind == "first_programs" and words[0] not in (*_START, "answer()"): await _keep("reply")  # those with which furb begins an agent only look
 
 @on("rest")
 async def _rests(): await _keep("rest")

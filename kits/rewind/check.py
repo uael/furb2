@@ -14,6 +14,7 @@ def waits_(who, row=4):
   return row
 waits_("@ada", 3)"""  # a change to take back, and words that nobody read
 PLANTS = [
+  ("the files are read again at each program with which furb begins an agent", 'kind == "first_programs" and words[0] not in (*_START, "answer()")', 'kind == "first_programs"'),
   ("words that he took back are read", "if t is not turn and t[0] != program.get()]", "if t[0] != program.get()]"),
   ("words that a reply answers are taken back", "elif a and not a.parts:", "elif a:"),
   ("what waited for words that he took back waits for ever", "  _moved()  # what waited", "  # what waited"),
@@ -129,6 +130,17 @@ def slow(texts, Walk):
   w.open.clear(); w.step("back", first, "script", [], given)
   told = " ".join(text for name, text in w.furb.history + w.furb.inbox if name == "back")
   if "no copy of them from then: work began" not in told or one("read-tree"): return f"the agent reads {told}, and there run {w.open}"
+
+def quick(texts, Walk):
+  """An agent begins in a repository that takes long to read. The programs of furb before its first reply only look, so the files are read for the ask and for his words alone, and the model is asked after one second."""
+  w = Walk({**texts, "looks": "@on('call')\ndef _l(kind, *_):\n  if kind == 'first_programs': bash('status')"}, ["rewind", "looks"], starts="ada"); w.say("")
+  began, looks = w.now, set()
+  while not any(a[0] == "reply" for a in w.open.values()) and w.now < began + 10:
+    looks |= {n for n, a in w.open.items() if a[0] == "bash" and "write-tree" in a[2][0]}
+    if name := next((n for n, a in w.open.items() if n not in looks), None): w.give(name, w.good(w.open[name][0], w.open[name][2]))
+    elif w.clock is None: break
+    else: w.tick()
+  if len(looks) != 2 or w.now > began + 1.5: return f"until the first reply {len(looks)} looks began in {w.now - began} s"
 
 def beside(texts, Walk):
   """The files are read for longer than the model is held, and meanwhile a kit runs a command of its own, or a program waits for them before it works. They count for the moment."""
@@ -261,7 +273,7 @@ def counted(texts, Walk):
     step()
     if (seen := got["commanded"]()) != want: return f"it counts {seen} and not {want}"
 
-SCENES = {"one change of a file is taken back": reverts, "the talk goes back and the files stay": stays, "a person takes back words that nobody read": unsaid, "a person reads what he went back to": speaks, "the files go back too": follows, "a copy begins at a moment": copies, "a repository is slow to read": slow, "a command of a kit runs beside": beside, "the window counts what commands changed": counted, "an agent begins a repository": begins}
+SCENES = {"an agent begins where files take long to read": quick, "one change of a file is taken back": reverts, "the talk goes back and the files stay": stays, "a person takes back words that nobody read": unsaid, "a person reads what he went back to": speaks, "the files go back too": follows, "a copy begins at a moment": copies, "a repository is slow to read": slow, "a command of a kit runs beside": beside, "the window counts what commands changed": counted, "an agent begins a repository": begins}
 
 def rewinds(w, git=True):
   """Esc twice takes a message back with the files, in a repository or in a folder that is none. What was left folds into one line, which a click opens and /rewind brings back."""
