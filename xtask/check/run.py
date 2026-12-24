@@ -88,7 +88,7 @@ def judge(base, where, see):
   if not where.box:  # with git a kit keeps the files around each reply, and a kit of the case fails
     work = case(base, "kept", 'await bash("echo mine")\nanswer("done")')
     subprocess.run(["git", "init", "-q", work], check=True)
-    (work / ".furb/kits/scripted/agent.py").write_text('@on("ask")\ndef lost(*words): call("read", "/nowhere/at-all", me.cwd)\n')
+    (work / ".furb/kits/scripted/agent.py").write_text('@on("ask")\ndef lost(id, *words):\n  if id != "setup": call("read", "/nowhere/at-all", me.cwd)\n')
     got = run(work)
     holds(work, got, 0, "done\n", "$ echo mine")
     if not (work / ".git/furb").is_dir(): see("kept: no kit kept the files, so nothing here shows that its script is not told")
