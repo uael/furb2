@@ -17,11 +17,13 @@ places = 4
 
 [[kits.team.experts]]
 name = "engine"
+was = ["text"]
 owns = ["crates/furb-agent/text", "crates/furb-agent/interpreter", "kits/agents", "xtask/check/orders.py", "xtask/check/breaks.py", "xtask/check/size.py", ".agents/skills/design-agent", ".agents/skills/model-text"]
 skills = ["team", "model-text", "design-agent", "kits"]
 
 [[kits.team.experts]]
 name = "memory"
+was = ["past"]
 owns = ["kits/compact", "kits/memory", "kits/skills", "kits/learn", "kits/rewind", "kits/improve", ".agents", "AGENTS.md"]
 skills = ["team", "model-text", "lessons", "design-agent", "kits"]
 
@@ -32,6 +34,7 @@ skills = ["team", "rust", "rust-io", "rust-state", "design-log", "testing"]
 
 [[kits.team.experts]]
 name = "protocol"
+was = ["people"]
 owns = ["crates/furb", "crates/furb-protocol", "kits/invite", "xtask/check/far.py", "xtask/check/doors.py", "xtask/check/sent.py", ".agents/skills/design-people"]
 skills = ["team", "rust", "rust-io", "design-people", "kits"]
 
@@ -42,6 +45,7 @@ skills = ["team", "rust", "kits", "design-providers"]
 
 [[kits.team.experts]]
 name = "window"
+was = ["look"]
 owns = ["crates/furb-window", "xtask/check/window.py", "xtask/check/scenes", "xtask/check/motion.py", "xtask/check/smooth.py", "xtask/check/frame.py", "xtask/check/shows.py", "xtask/check/eye.py", ".agents/skills/window", ".agents/skills/window-feel", ".agents/skills/window-judge", ".agents/skills/window-widget", ".agents/skills/design-window"]
 skills = ["team", "window", "window-feel", "window-judge", "window-widget"]
 
@@ -52,6 +56,7 @@ skills = ["team", "kits", "model-text", "design-kits"]
 
 [[kits.team.experts]]
 name = "product"
+was = ["stories"]
 owns = ["docs", "xtask/check/stories.py", "xtask/check/flows"]
 skills = ["team", "stories"]
 
@@ -63,5 +68,6 @@ tools = true
 
 [[kits.team.experts]]
 name = "evals"
+was = ["bench"]
 owns = ["xtask/bench", "xtask/check/better.py", "xtask/check/teach.py", "xtask/check/aware.py", "xtask/check/aware.toml"]
 skills = ["team", "measure", "testing", "design-work"]
