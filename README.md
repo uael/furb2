@@ -61,10 +61,10 @@ if await ask(bool, f"Can this change lose data?\n{diff}", judge):
 
 ## Measured
 
-Ten feature requests in ten open source repositories, each judged by tests that the agent never saw. The tasks are from [DeepSWE](https://github.com/datacurve-ai/deep-swe). They were chosen before the first run: we sorted all tasks by the hash of their names and took the first ten from ten different repositories that can run on a Mac. Opus is expensive, so it got the first five. One try for each task, medium effort. Cost, replies and time are averages per task, at list price:
+Ten feature requests in ten open source repositories, each judged by tests that the agent never saw. The tasks are from [DeepSWE](https://github.com/datacurve-ai/deep-swe). They were chosen before the first run: we sorted all tasks by the hash of their names and took the first ten from ten different repositories that can run on a Mac. Opus is expensive, so beside Claude Code it has played three of them. One try for each task, medium effort. Each model stands beside the agent of its own maker. Cost, replies and time are averages per task, at list price:
 
 <!-- made by docs/measured.py -->
-<picture><source media="(max-width: 767px) and (prefers-color-scheme: dark)" srcset="docs/measured-narrow-dark.svg"><source media="(max-width: 767px)" srcset="docs/measured-narrow.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/measured-dark.svg"><img src="docs/measured.svg" alt="Claude Sonnet 5.6: furb solved 9 of 10 for $0.49, 10 replies and 7.1 minutes, Pi solved 9 of 10 for $0.60, 10 replies and 7.5 minutes, Claude Code solved 8 of 10 for $0.80, 13 replies and 8.1 minutes. Claude Haiku 5.5: furb solved 4 of 10 for $0.05, 15 replies and 6.3 minutes, Pi solved 4 of 10 for $0.29, 43 replies and 10.7 minutes. Claude Opus 5.6: furb solved 2 of 5 for $1.29, 9 replies and 9.4 minutes, Pi solved 3 of 5 for $1.24, 9 replies and 8.1 minutes."></picture>
+<picture><source media="(max-width: 767px) and (prefers-color-scheme: dark)" srcset="docs/measured-narrow-dark.svg"><source media="(max-width: 767px)" srcset="docs/measured-narrow.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/measured-dark.svg"><img src="docs/measured.svg" alt="Claude Sonnet 5.6: furb solved 9 of 10 for $0.49, 10 replies and 7.1 minutes, Claude Code solved 8 of 10 for $0.80, 13 replies and 8.1 minutes. Claude Opus 5.6: furb solved 2 of 3 for $1.35, 10 replies and 19.7 minutes, Claude Code solved 3 of 3 for $2.28, 14 replies and 14.8 minutes. GPT-6.3 Astra: furb solved 8 of 10 for $1.56, 50 replies and 10.7 minutes, Codex solved 8 of 10 for $1.55, 43 replies and 8.4 minutes."></picture>
 
 <details>
 <summary>The same numbers as a table</summary>
@@ -72,24 +72,23 @@ Ten feature requests in ten open source repositories, each judged by tests that 
 | Model | Agent | Solved | Cost | Replies | Minutes |
 |---|---|---|---|---|---|
 | Claude Sonnet 5.6 | furb | 9 of 10 | $0.49 | 10 | 7.1 |
-|  | Pi | 9 of 10 | $0.60 | 10 | 7.5 |
 |  | Claude Code | 8 of 10 | $0.80 | 13 | 8.1 |
-| Claude Haiku 5.5 | furb | 4 of 10 | $0.05 | 15 | 6.3 |
-|  | Pi | 4 of 10 | $0.29 | 43 | 10.7 |
-| Claude Opus 5.6 | furb | 2 of 5 | $1.29 | 9 | 9.4 |
-|  | Pi | 3 of 5 | $1.24 | 9 | 8.1 |
+| Claude Opus 5.6 | furb | 2 of 3 | $1.35 | 10 | 19.7 |
+|  | Claude Code | 3 of 3 | $2.28 | 14 | 14.8 |
+| GPT-6.3 Astra | furb | 8 of 10 | $1.56 | 50 | 10.7 |
+|  | Codex | 8 of 10 | $1.55 | 43 | 8.4 |
 
 </details>
 <!-- end of what docs/measured.py makes -->
 
-With Sonnet, furb cost about 40 percent less per task than Claude Code and about a fifth less than Pi. It made as many replies as Pi and used fewer tokens. With Haiku it needed a third of the replies and a fifth of the tokens. With Opus it was not better than Pi: it solved one task fewer and took longer.
+With Sonnet, furb cost about 40 percent less per task than Claude Code. With Astra it solved as many tasks as Codex for the same money, and took a quarter longer. With Opus it lost one task that Claude Code solved: it spent 23 of its 30 minutes on two plays of a long test suite, and each agent is stopped after 30. It cost less there and took longer, but three tasks are too few to tell either from chance.
 
-Each task was run once, so expect other numbers on yours, and ten tasks are too few to say which agent solves more. Before this build furb had played five other tasks of the same set, and none of these ten. Four runs that our machine cut before they were judged were played once more. Codex and opencode are not in this comparison, and Claude Code has not been run with Haiku or Opus yet. [Every run is recorded](xtask/bench/runs.jsonl).
+Each task was run once, so expect other numbers on yours, and ten tasks are too few to say which agent solves more. The three models played with three different builds of furb. No build had played the ten tasks before Sonnet did. Later builds have repairs that came from faults seen in some of them. An older build had played five others of the ten with Opus, where furb solved two and Pi three. They are not in the chart, since repairs of furb came from those runs and Claude Code did not play them. Two tasks with Astra were played again by furb, after a repair of a fault that they had shown, and the chart shows the second play. Pi, with Sonnet on the same ten tasks, solved nine as furb did and cost $0.60 a task. The machine was busy with other work, so all times are longer than on an idle one. [Every run that was judged is recorded](xtask/bench/runs.jsonl). Three with Sonnet, two of furb and one of Claude Code, were cut by the machine before that, and played anew.
 
 <details>
 <summary>Intervals, versions, and how to run it yourself</summary>
 
-The 95% interval of the saving with Sonnet is 4 to 28 percent against Pi, and 31 to 45 percent against Claude Code, over the ratios of the ten tasks. Versions: furb `bc7f4a56b`, Pi 1.10.0, Claude Code 2.1.357. The table and the intervals come from `cargo xtask compare table --model sonnet --tasks ten --label bc7f4a56b`.
+The 95% interval of the saving with Sonnet is 31 to 45 percent against Claude Code, over the ratios of the ten tasks. With Astra, furb took 1.04 to 1.51 times as long as Codex, and 0.77 to 1.25 times the money. With Opus it cost 0.24 to 1.37 times as much as Claude Code, and took 0.93 to 2.16 times as long. Versions: furb `bc7f4a56b` for Sonnet, `690606642` for Opus and `4fc7e837d` for Astra, Claude Code 2.1.357, Codex 0.180.0, Pi 1.10.0. The numbers come from `cargo xtask compare table --model sonnet --tasks ten --label bc7f4a56b`, and from the same line with the model and the build of the others.
 
 You need a Mac with Rust, git, uv, npm and Go, a clone of this repository, the programs `pi` and `claude`, and a file with the token that `claude setup-token` prints. One round with Sonnet uses about $19 at list price, and it does not start until you allow that with `BENCH_BOUND`.
 
