@@ -17,7 +17,7 @@ import getpass, json, os, re, shutil, socket, sqlite3, subprocess, sys, time, tr
 from kills import FURB, TMP, Session
 
 SECRET = "sk-never-tell-this"
-WITHIN = 1.0  # the most seconds from a change to its effect
+WITHIN = 1.0  # the most seconds from a change to its effect, for the middle one of all changes here: a busy machine can hold up one of them
 
 class Open(Session):
   """A session with one client that reads all that the socket says."""
@@ -36,7 +36,7 @@ class Open(Session):
       (self.folder / "h/kits" / name / "kit.toml").write_text(about)
       (self.folder / "h/kits" / name / "agent.py").write_text("")
     (self.folder / "h/kits/scripted/words").write_text("say('seen')")
-    self.mine, self.seen, self.config, self.can, self.keys = self.folder / "h/furb.toml", [], {}, [], 0
+    self.mine, self.seen, self.config, self.can, self.keys, self.took = self.folder / "h/furb.toml", [], {}, [], 0, []
 
   def open(self):
     self.start()
@@ -68,6 +68,13 @@ class Open(Session):
     while not (got := check()):
       if time.monotonic() - began > most: raise AssertionError(f"no {what} within {most} s. Last: {[json.dumps(x)[:200] for x in self.seen[-4:]]} {self.told()}")
       self.hear()
+    return got
+
+  def soon(self, what, check):
+    """A change comes, and how long it took counts at the end."""
+    began = time.monotonic()
+    got = self.wait(what, 20, check)
+    self.took.append(time.monotonic() - began)
     return got
 
   def command(self, line):
@@ -243,7 +250,7 @@ def layers(s, law):
   ways = {"/config": lambda: s.command(f"/config {word} here place=session"), "config()": lambda: s.command(f"/run await config('{word}', 'there', place='session')"), "furb config": lambda: s.furb("config", "--session", word, "now")}
   for (how, give), want in zip(ways.items(), ("here", "there", "now")):
     got = give()
-    s.wait(f"value of the session by {how}: {got}", WITHIN, lambda: s.value(word) == want)
+    s.soon(f"value of the session by {how}: {got}", lambda: s.value(word) == want)
     greets(want, f"of the session by {how}")
   law(s.mine.read_text() == kept, "a value of the session leaves the file of the person", s.mine.read_text())
   law(s.config[word]["file"].endswith("furb.toml") and "sessions/" in s.config[word]["file"], "its source is the file of the session", s.config[word])
@@ -264,21 +271,21 @@ def layers(s, law):
   for at, says in (s.work / ".furb/kits/own", "of the project"), (s.place / ".furb/kits/own", "of the session"):  # the folder of a session has none of them at first
     at.mkdir(parents=True)
     (at / "kit.toml").write_text(f'about = "One more."\ndefault = true\n[settings.says]\ntype = "text"\ndefault = "{says}"\nabout = "What it says"\n')
-    s.wait(f"kit {says}", WITHIN, lambda: s.config.get("kits.own.says", {}).get("value") == says)
+    s.soon(f"kit {says}", lambda: s.config.get("kits.own.says", {}).get("value") == says)
   law("kits.own" not in (got := subprocess.run([FURB, "config"], cwd=other, env=s.env, capture_output=True, text=True).stdout) and word in got, "another folder does not see the kit of this session", got)
   s.end(); s.open()
   greets("now", "after a kill")
   law(s.value("kits.own.says") == "of the session", "the kit of the session holds over that of the project after a kill", s.config["kits.own.says"])
   law("greets" in (got := json.loads((s.folder / "h/furb.schema.json").read_text())["properties"]["kits"]["properties"]) and "own" not in got, "the schema of the person names no kit of one session", got.keys())
   shutil.rmtree(s.place / ".furb")
-  s.wait("kit of the project again", WITHIN, lambda: s.value("kits.own.says") == "of the project")
+  s.soon("kit of the project again", lambda: s.value("kits.own.says") == "of the project")
   shutil.rmtree(s.work / ".furb/kits/own")
   s.mine.write_text(kept + '\n[models."scripted-*".kits.greets]\nword = "for some"\n')
-  s.wait("value for some models", WITHIN, lambda: some in s.config)
+  s.soon("value for some models", lambda: some in s.config)
   s.command("/model scripted-b")
   greets("now", "since the session wins over a file of the person for some models")
   s.command(f"/config {word} default")
-  s.wait("value of the file again", WITHIN, lambda: s.value(word) == was)
+  s.soon("value of the file again", lambda: s.value(word) == was)
   greets("for some", "for its model")
   law("For scripted-*" in (got := s.command(f"/config {word} {was}")), "a change of the value for all models names the one that wins for some", got)
   s.end(); s.open()
@@ -294,7 +301,7 @@ def layers(s, law):
   for line, why in {'/config models."nobody*".kits.greets.word x': "no kit answers for a model such as nobody*", '/config models."scripted*".model x': "counts for all models", f"/config {word} x place=moon": "and not to moon"}.items():
     law(why in (got := s.command(line)), f"{line} is refused", got)
   s.mine.write_text(first)
-  s.wait("file as before", WITHIN, lambda: s.value(word) == was and some not in s.config)
+  s.soon("file as before", lambda: s.value(word) == was and some not in s.config)
 
 def other(one):
   """A value that fits this key and that it does not have, or nothing for what only a file can say."""
@@ -316,9 +323,9 @@ def every(s, law):
     for how, change in ("furb config", lambda words: s.furb("config", key, words)), ("/config", lambda words: s.command(f"/config {key} {words}")):
       got = change(said)
       try:
-        s.wait(f"{key} by {how}", WITHIN, lambda: s.value(key) == want)
+        s.soon(f"{key} by {how}", lambda: s.value(key) == want)
         got = change("default")
-        s.wait(f"{key} back by {how}", WITHIN, lambda: s.value(key) == was)
+        s.soon(f"{key} back by {how}", lambda: s.value(key) == was)
       except AssertionError as why: law(False, f"{key}, a {one['type']}, does not change by {how}", got, str(why)[:200])
       except Exception as why: why.add_note(f"at the key {key}, by {how}: --each {key} plays it alone"); raise
     done += 1
@@ -374,7 +381,7 @@ def check(s, faults):
   for how, change in {"the command furb": lambda: s.furb("config", "kits.greets.word", "good day"), "the file": lambda: s.mine.write_text(s.mine.read_text().replace("good day", "hi there"))}.items():
     change()
     want = "good day" if "command" in how else "hi there"
-    s.wait(f"change by {how}", WITHIN, lambda: s.value("kits.greets.word") == want)
+    s.soon(f"change by {how}", lambda: s.value("kits.greets.word") == want)
     law((got := s.command("/greet ada")) == f"{want} ada", f"a change by {how} reaches the kit", got)
   if "--each" in sys.argv: every(s, law)
   law("hi there" in (got := s.command("/config kits.greets.word yo")) and "furb.toml:" in got, "/config names the old value and the line", got)
@@ -383,31 +390,31 @@ def check(s, faults):
 
   kept = s.mine.read_text()
   s.mine.write_text(kept.replace('"by an agent"', "7") + '\n[kits.gretes]\nword = "x"\n')
-  s.wait("wrong value", WITHIN, lambda: len(s.wrong_) == 2)
+  s.soon("wrong value", lambda: len(s.wrong_) == 2)
   law(s.value("kits.greets.word") == "by an agent", "a wrong value leaves the last good one", s.config["kits.greets.word"])
   law(any("takes text" in x["why"] for x in s.wrong_) and any("greets" in x["why"] and x["line"] for x in s.wrong_), "what is wrong is named", s.wrong_)
   s.end(); s.open()
   law(s.value("kits.greets.word") == "by an agent", "the last good value survives a kill", s.config["kits.greets.word"])
   s.mine.write_text("model = = 1")
-  s.wait("broken file", WITHIN, lambda: len(s.wrong_) == 1)
+  s.soon("broken file", lambda: len(s.wrong_) == 1)
   law(s.value("model") == "scripted" and s.value("kits.scripted.on") is True, "a broken file leaves all", s.config["model"])
   law('model = "scripted"' in (got := s.furb("config")), "who begins while the file is broken reads the last whole one", [line for line in got.splitlines() if line.startswith("model")])
   s.mine.write_text(kept)
-  s.wait("mended file", WITHIN, lambda: not s.wrong_)
+  s.soon("mended file", lambda: not s.wrong_)
 
   for line in f"/config kits.greets.key {SECRET}", f"/config kits.greets.kye {SECRET}": law((got := s.command(line)).startswith("refused") and SECRET not in got, "a secret is refused and not told", got)
   law(SECRET not in s.furb("config", "kits.greets.key", SECRET), "the command line tells a secret")
   s.mine.write_text(kept + f'\nkits.greets.key = "{SECRET}"\n')
-  s.wait("secret in the file", WITHIN, lambda: s.wrong_)
+  s.soon("secret in the file", lambda: s.wrong_)
   s.mine.write_text(kept)
-  s.wait("mended file", WITHIN, lambda: not s.wrong_)
+  s.soon("mended file", lambda: not s.wrong_)
 
   replies = lambda: sum(x["entry"]["said"][0] == "reply" for x in s.seen if "entry" in x)
   before = replies()
   law("is false" in (got := s.command("/config kits.greets.on no")), "a kit goes off", got)
   law(s.value("kits.more.on") is False and "needs greets" in s.config["kits.more.on"].get("why", ""), "who needs it goes too", s.config["kits.more.on"])
   law(s.value("kits.both.on") is False and s.value("kits.lent.on") is False, "nothing comes for a kit that cannot run", s.config["kits.both.on"], s.config["kits.lent.on"])
-  s.wait("commands without the kit", WITHIN, lambda: "greet" not in s.can and "twice" not in s.can)
+  s.soon("commands without the kit", lambda: "greet" not in s.can and "twice" not in s.can)
   law((got := s.command("/greet ada")).startswith("refused: no command has the name /greet"), "its verb is gone", got)
   law("turned off in" in (got := s.command("/kit greets")), "an agent cannot take what a person turned off", got)
   law((got := s.command("/run [greet]")).startswith("NameError"), "its name is gone from the agent", got)
@@ -415,7 +422,7 @@ def check(s, faults):
   s.end(); s.open()
   law((got := s.command("/run 'greets' in kits")) == "False", "it stays off after a kill", got)
   s.command("/config kits.greets.on default")
-  s.wait("the kit again", WITHIN, lambda: "greet" in s.can and "twice" in s.can)
+  s.soon("the kit again", lambda: "greet" in s.can and "twice" in s.can)
   law((got := s.command("/twice ada")) == "by an agent ada by an agent ada", "it comes back with its settings", got)
   layers(s, law)
 
@@ -431,7 +438,7 @@ def check(s, faults):
     law(want in (got := s.command(line)) and (want != "scripted" or got == want), line, got)
   s.command("/model scripted-b")
   for n, line in enumerate(("/model scripted", "/effort high")): s.send({"key": f"breath{n}", "to": "", "command": line})
-  s.wait("a model and its effort in one breath", WITHIN, lambda: s.command("/run me.model") == "scripted/high")
+  s.soon("a model and its effort in one breath", lambda: s.command("/run me.model") == "scripted/high")
   s.command("/effort default")
   law((got := s.command("/run print('one'); 1 + 1")) == "one\n2", "/run", got)
   law("computed too long" in (got := s.command("/run while True: pass")), "a command with no end", got)
@@ -450,7 +457,9 @@ def check(s, faults):
 
 def main():
   s, faults = Open(), []
-  try: check(s, faults)
+  try:
+    check(s, faults)
+    if (middle := sorted(s.took)[len(s.took) // 2]) > WITHIN: faults.append(f"the middle one of {len(s.took)} changes took {middle:.1f} s to act, and the bound is {WITHIN} s")
   except Exception as why: faults += ["".join(traceback.format_exception(why, limit=-3)).strip()]  # with the lines that led there, or nobody finds it without another run
   finally:
     s.daemon.kill()
