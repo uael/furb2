@@ -112,7 +112,7 @@ enum Came {
 }
 
 /// What a client hears once no event of these waits: the agent of each, and its key.
-struct Stops {
+struct Owed {
   client: u64,
   told: String,
   waits: Vec<(Rc<str>, String)>,
@@ -139,8 +139,8 @@ pub(crate) struct Host {
   shows: BTreeMap<String, Vec<(u64, String)>>,
   /// The lists of the folders in which people seek names.
   folders: BTreeMap<PathBuf, finds::Folder>,
-  /// Stops of all that goes on, each told once every agent kept its own.
-  stops: Vec<Stops>,
+  /// Answers that wait until the disk holds what they tell: of a stop of all that goes on, and of a yes to what a folder brings.
+  owed: Vec<Owed>,
   people: People,
   came: u64,
   /// While the model that the person knows is sought, each line that came meanwhile, with its client and who said it: it would go to the default.
@@ -288,7 +288,7 @@ impl Host {
     let running = change::Running::new(&folder, &config, lived)?;
     let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config, texts: running.texts(), instructions: running.instructions.clone() });
     let people = People::new(folder.join("people.json"), account()?, &home.places.home, now())?;
-    let mut host = Self { people, running, build: None, lock: Held::new(folder.join("lock")), full: None, crowded: false, buffer: Some(Vec::new()), folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), stops: Vec::new(), came: 0, early: None, read: 1, looked: now(), jobs: Vec::new(), spare: Vec::new() };
+    let mut host = Self { people, running, build: None, lock: Held::new(folder.join("lock")), full: None, crowded: false, buffer: Some(Vec::new()), folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), owed: Vec::new(), came: 0, early: None, read: 1, looked: now(), jobs: Vec::new(), spare: Vec::new() };
     if !Log::stands(&main) {
       let first = host.birth((MAIN, &host.home.config.model(), &json!({})), None)?;
       host.create(MAIN, Birth { made: BORN, first: &first, source: "" }, None)?;
@@ -434,7 +434,7 @@ impl Host {
   /// so the disk holds the rows that give the reason first. Each log comes there by itself, on another thread, and its agent hears
   /// nothing meanwhile: a write into a file that the disk takes waits for the disk, and would hold up the whole loop.
   fn release(&mut self) -> Result<bool> {
-    let reads = !self.stops.is_empty() || self.clients.values().any(|one| one.caller.from.is_some());
+    let reads = !self.owed.is_empty() || self.clients.values().any(|one| one.caller.from.is_some());
     let mut some = false;
     while let Some(session) = self.agents.values_mut().find(|session| session.late.is_none() && (!session.wants.is_empty() || reads && session.synced < session.row)) {
       let (agent, wants) = (Rc::clone(&session.id), mem::replace(&mut session.wants, mem::take(&mut self.spare)));
@@ -638,8 +638,8 @@ impl Host {
         Err(why) => return self.put(client, &refused(&key, &why)),
       },
     };
-    if let Some(line) = command.as_deref() && let Some(told) = self.itself((who, client != CALL && by.is_none()), &key, line)? {
-      return self.put(client, &told);
+    if let Some(line) = command.as_deref() && self.itself((client, &key), (who, client != CALL && by.is_none()), line)? {
+      return Ok(());
     }
     // A word of an agent waits in the queue of the other one instead.
     if let Some(why) = self.full.clone().filter(|_| client != CALL) {
@@ -654,26 +654,37 @@ impl Host {
     }
   }
 
-  /// What comes of a command that the session does itself, or nothing when an agent takes it.
-  fn itself(&mut self, (who, person): (&str, bool), key: &str, line: &str) -> Result<Option<String>> {
+  /// Whether the session does this command itself. Then it answers the client too, and else an agent takes it.
+  fn itself(&mut self, (client, key): (u64, &str), (who, person): (&str, bool), line: &str) -> Result<bool> {
     if let ["/allow", name, may] = line.split_whitespace().collect::<Vec<_>>().as_slice() {
-      return self.allow(who, key, (name, may)).map(Some);
+      let told = self.allow(who, key, (name, may))?;
+      self.put(client, &told)?;
+      return Ok(true);
     }
     // Only a person says yes to what a folder brings, and an agent that took this command could not tell who gave it.
-    let Some((TRUST, value, place)) = setting(line).filter(|(_, value, _)| person && !value.is_empty()) else { return Ok(None) };
-    // A line that comes again, since its answer was lost, says no yes to what came meanwhile.
+    let Some((TRUST, value, place)) = setting(line).filter(|(_, value, _)| person && !value.is_empty()) else { return Ok(false) };
+    // A line that comes again, since its answer was lost, says no yes to what came meanwhile. The log knows the first one only once the main
+    // agent took it, which can be long after the setting changed, so until then the answer is owed and says so.
     let named = format!("trust {who} {key}");
-    let main = self.agents.get(MAIN).map(|session| session.log.place(&named, |_, said| serde_json::from_str::<Value>(said).ok()?.get(4).cloned())).transpose()?;
-    let told = if let Some(told) = main.flatten().flatten() { told } else {
-      let told = match self.home.config.set(&Wish { key: TRUST.to_owned(), value: json!(value), place: place.to_owned() }) {
-        Ok(told) => format!("{told}, by {who}"),
-        Err(why) => return Ok(Some(refused(key, &why))),
+    let waits = vec![(MAIN.into(), named.clone())];
+    let told = if let Some(first) = self.owed.iter().find(|one| one.waits == waits) { first.told.clone() } else {
+      let main = self.agents.get(MAIN).map(|session| session.log.place(&named, |_, said| serde_json::from_str::<Value>(said).ok()?.get(4).cloned())).transpose()?;
+      let told = if let Some(told) = main.flatten().flatten() { told } else {
+        let told = match self.home.config.set(&Wish { key: TRUST.to_owned(), value: json!(value), place: place.to_owned() }) {
+          Ok(told) => format!("{told}, by {who}"),
+          Err(why) => {
+            self.put(client, &refused(key, &why))?;
+            return Ok(true);
+          }
+        };
+        self.looked = 0.0;
+        self.tell(MAIN, Some(named), ["@people", &told])?;
+        json!(told)
       };
-      self.looked = 0.0;
-      self.tell(MAIN, Some(named), ["@people", &told])?;
-      json!(told)
+      json!({"kept": key, "text": told}).to_string()
     };
-    Ok(Some(json!({"kept": key, "text": told}).to_string()))
+    self.owed.push(Owed { client, told, waits });
+    Ok(true)
   }
 
   /// The event for the answer of `who` to a question of the agent `to`, or why it is not his to answer.
@@ -764,7 +775,7 @@ impl Host {
     Ok(json!({"kept": key, "text": now}).to_string())
   }
 
-  /// End all that goes on in every agent, and name it. A kill can come before an agent kept its stop, so [`Self::stopped`] tells it later.
+  /// End all that goes on in every agent, and name it. A kill can come before an agent kept its stop, so [`Self::pays`] tells it later.
   fn stop(&mut self, (client, key): (u64, &str), who: &str) -> Result<()> {
     let (mut names, mut waits) = (Vec::new(), Vec::new());
     for session in self.agents.values_mut() {
@@ -774,13 +785,13 @@ impl Host {
       }
     }
     let text = if names.is_empty() { "nothing goes on here".to_owned() } else { format!("stopped {}", names.join(", ")) };
-    self.stops.push(Stops { client, told: json!({"kept": key, "text": text}).to_string(), waits });
+    self.owed.push(Owed { client, told: json!({"kept": key, "text": text}).to_string(), waits });
     Ok(())
   }
 
-  /// Tell each stop of all that every agent has kept.
-  fn stopped(&mut self) -> Result<()> {
-    for mut one in mem::take(&mut self.stops) {
+  /// Give each answer that is owed and whose events the disk holds now.
+  fn pays(&mut self) -> Result<()> {
+    for mut one in mem::take(&mut self.owed) {
       let mut left = Vec::new();
       for (agent, key) in one.waits {
         if let Some(session) = self.agents.get(&*agent) && !session.kept(&key)? {
@@ -788,7 +799,7 @@ impl Host {
         }
       }
       one.waits = left;
-      if one.waits.is_empty() { self.put(one.client, &one.told)? } else { self.stops.push(one) }
+      if one.waits.is_empty() { self.put(one.client, &one.told)? } else { self.owed.push(one) }
     }
     Ok(())
   }
@@ -1027,7 +1038,7 @@ impl Host {
 
   /// What each client has not read yet. The logs are the only queue, so a slow client costs no memory.
   fn sends(&mut self) -> Result<()> {
-    self.stopped()?;
+    self.pays()?;
     let halted: Vec<(String, String)> = self.agents.values().filter_map(|session| self.full.as_ref().or(session.halted.as_ref()).map(|why| (session.name.to_string(), why.clone()))).collect();
     for (id, client) in &mut self.clients {
       if client.sending {
