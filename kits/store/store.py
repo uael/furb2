@@ -168,10 +168,11 @@ def uninstall(name):
   link = installed(name)[name]
   clone = clone_of(link)
   others = beside(name, clone)
-  mine = not others and clone.is_dir() and (git('status', '--porcelain', at=clone) or git('log', '--oneline', '--branches', '--not', '--remotes', at=clone))
+  # At a version that was named HEAD is on no branch, so a commit of his there is found by HEAD alone. A tag that left all branches keeps its clone too, since nobody can tell whose it is.
+  mine = not others and clone.is_dir() and (git('status', '--porcelain', at=clone) or git('log', '--oneline', 'HEAD', '--branches', '--not', '--remotes', at=clone) or git('stash', 'list', at=clone))
   link.unlink()
   others or mine or shutil.rmtree(clone, ignore_errors=True)
-  print('%s is gone.%s' % (name, ' Its clone holds a change that stands nowhere else, so it stays in %s' % clone if mine else ''))
+  print('%s is gone.%s' % (name, ' Its clone holds a change that no branch of its repository has, so it stays in %s' % clone if mine else ''))
 
 
 def main():
