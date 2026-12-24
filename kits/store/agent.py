@@ -1,9 +1,9 @@
-"""store: make_kit() when a person wants furb itself to do or show more, and /install owner/repo."""
+"""store: make_kit() when a person wants a /command, which no def is, or more of furb."""
 
 # What follows is in no text that you read at your start. await read("furb://kits/store/agent.py", span()) shows it.
 COMMANDS = {"install": "Add a kit from a repository", **dict.fromkeys("make_kit upgrade uninstall".split(), "")}
 WORDS = {"install": {"repository": "", "kit": "", "version": ""}}
-import json, shlex
+import ast, json, shlex
 
 def _store(*words): return bash(shlex.join(["python3", "-B", settings["folder"] + "/store.py", *filter(None, words)]), timeout=300, show=span())
 
@@ -13,27 +13,30 @@ async def _here():
 
 _PLACES = {"project": (".furb/kits", "all who work in this folder"), "mine": ("$FURB_HOME/kits", "each session of this person")}
 
-async def make_kit(name, agent="", window="", to: list = (), about="", on=True, place="session"):
+async def make_kit(name, agent="", window="", to: list = (), about="", on=True, place="session", files: dict = {}):
   """Give this session alone a kit of yours. agent is its code, as a text or as defs of yours: each function there is a verb of every agent, also of one that begins later, and a command of people, and @on its hooks. window is that of its window.py.
   to=["judge"] gives it to these agents alone. A later call with other code changes it wherever it runs, and on=False takes it back. Each agent runs the text in a module of its own, so what one binds there no other sees.
-  Once it proved itself, make_kit("tools", place="project", about="What it gives") moves it with no code to all who work in this folder, and place="mine" to each session of the person."""
+  Once it proved itself, make_kit("tools", place="project", about="What it gives") moves it with no code to all who work in this folder, and place="mine" to each session of the person.
+  files={"count.py": text, "skills/count/SKILL.md": text} stand beside the code, so a script or a skill goes along with it: bash(f"python3 {settings['folder']}/count.py") runs one from its verb."""
   if not re.fullmatch(r"[a-z][a-z0-9_]*", name): raise Refused(f"{name!r} is no name of a kit: take small letters and _")
   if place not in ("session", *_PLACES): raise Refused(f"a kit goes to session, project or mine, and not to {place}")
+  if bad := [one for one in files if one in _OWN or one[:1] in "/~" or ".." in one.split("/")] if isinstance(files, dict) else [str(files)]: raise Refused(f"files names what stands in the folder of the kit beside {', '.join(_OWN)}, and not {', '.join(bad)}")
   if to and place != "session": raise Refused("to names agents of this session, so what you give to them stays in it: leave out place, or to")
   folder, key = f"{await _here()}/{name}", f"kits.{name}.on"
-  look = lambda folder: call("files", [f"{folder}/{one}" for one in ("kit.toml", "agent.py", "window.py")], {}, 0, ".", made=lambda got: dict(got))  # a def, which another text of furb can take over
+  look = lambda folder: call("files", [f"{folder}/{one}" for one in (*_OWN, *files)], {}, 0, ".", made=lambda got: dict(got))  # a def, which another text of furb can take over
   goal = f"{_PLACES[place][0]}/{name}" if place in _PLACES else folder
   there = await look(folder)
   stands = await look(goal) if place in _PLACES else {}
   if not on: return await _ends(name, key, goal, stands if place in _PLACES else there, place)
   if name in kits and not there and not stands: raise Refused(f"the kit {name} runs already and is none of this session: take another name")
   code = agent if isinstance(agent, str) else "\n\n".join(map(inspect.getsource, agent if isinstance(agent, (list, tuple)) else [agent]))
-  if stands and (there or code or window): raise Refused(f"a kit {name} stands in {goal} already, and nothing changed. Change its files there by write(), or make yours under another name")
+  if stands and (there or code or window or files): raise Refused(f"a kit {name} stands in {goal} already, and nothing changed. Change its files there by write(), or make yours under another name")
   if not stands:
     had, line = there.get(f"{folder}/kit.toml"), f"about = {json.dumps(about or f'What {me.name} {_FOR}', ensure_ascii=False)}"
     toml = f"{line}\ndefault = false\n" if not had else re.sub("(?m)^about = .*$", lambda _: line, had) if about else had
     if place in _PLACES and f'{_FOR}"' in toml: raise Refused("others will read it who know neither you nor this session: say in about what it gives")
-    new = {"kit.toml": toml, **({"agent.py": code} if code else {}), **({"window.py": window} if window else {})}
+    if place in _PLACES and (bare := [one.name for one in ast.parse(code or there.get(f"{folder}/agent.py", "")).body if isinstance(one, (ast.FunctionDef, ast.AsyncFunctionDef)) and one.name[0] != "_" and not one.decorator_list and not ast.get_docstring(one)]): raise Refused(f"people choose a command by what stands beside it, and {', '.join(bare)} says nothing: give it a docstring whose first line says in a few words what it does")
+    new = {"kit.toml": toml, **({"agent.py": code} if code else {}), **({"window.py": window} if window else {}), **files}
     if not {"agent.py", "window.py"} & {*new, *(path.rpartition("/")[2] for path in there)}: raise Refused("give it code: agent, window or both")
     for text in code, window: compile(text, name, "exec")  # a fault of form is told here, and not in each agent or window
     changed = {path: text for file, text in new.items() if there.get(path := f"{folder}/{file}") != text}
@@ -43,13 +46,16 @@ async def make_kit(name, agent="", window="", to: list = (), about="", on=True, 
         except Refused:
           if tries == 3: raise
           there = await look(folder)
+  if place == "session" or not stands and any(path[-9:] != "/kit.toml" for path in changed):
+    await config(key, "default" if to else "yes", place="session")
+    if why := await _refused(name): raise Refused(f"The kit {name} does not run, and it stands in this session alone, in {folder}: {why}")  # nobody else gets what does not run here
   if place in _PLACES: return await _moves(name, key, goal, place, not stands)
-  await config(key, "default" if to else "yes", place="session")
-  await reload()  # it ends once each agent of the session has the text of now
   if to: await asyncio.gather(*[kit(name) if one == me.name else ask(bool, f"{me.name} gives you the kit {name}: {about or 'its verbs are yours to call'}", one, first_programs=[f"await kit({name!r})", "answer(True)"]) for one in to])  # no model is asked for that
+  if not (to or had): to_inbox("make_kit", f"/{name} is of this session alone. Once the person wants it for others who work in this folder: await make_kit({name!r}, place='project', about='What it gives'). For each session of his: place='mine'.")  # a program that made it seldom prints what it got
   return f"The kit {name} runs for {', '.join(to) or 'all of this session'}. Its text stands in {folder}, and make_kit({name!r}, on=False) takes it back."
 
 _FOR = "made for this session"
+_OWN = "kit.toml", "agent.py", "window.py"
 
 async def _moves(name, key, goal, place, here):
   """Bring the folder of a kit out of this session. It goes in one step, so a kill leaves it whole in one of the two places, where the setting of the session still turns it on, and the same call goes on from there."""

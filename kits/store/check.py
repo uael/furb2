@@ -1,17 +1,20 @@
 """A kit from a repository comes, is renewed and goes, and one that an agent makes serves this session alone until it moves out: its verbs, its commands and its part of the window."""
 LINES = {"/make_kit tools on=no": {"name": "tools", "on": False}, "/make_kit tools place=mine": {"name": "tools", "place": "mine"}, "/install ada/kits kit=one": {"repository": "ada/kits", "kit": "one"}}
-WORDS = {("make_kit", "place"): ("session", "session")}
+WORDS = {("make_kit", "place"): ("session", "session"), ("make_kit", "files"): ("{'a.txt':'x'}", {"a.txt": "x"})}
 PROGRAMS = ["def helps(): return 1\nprint(await make_kit('tools', helps))", "print(await make_kit('tools', on=False))", "print(await install('ada/furb-kit'))", "await upgrade()", "await uninstall('kit')", "await install('ada/kits', kit='one', version='v1')"]
 PLANTS = [
   ("a kit of this session runs in each session of the folder", "default = false", "default = true"),
   ("another session of the folder writes over it", 'folder, key = f"{await _here()}/{name}"', 'folder, key = f".furb/kits/{name}"'),
   ("a kit that came with furb loses its place", "if name in kits and not there and not stands:", "if False:"),
   ("a kit is on for all though it was for some", '"default" if to else "yes"', '"yes"'),
-  ("code that changed reaches nobody", "  await reload()  # it ends", "  pass  # it ends"),
+  ("code that changed reaches nobody", "    if why := await _refused(name): raise Refused(f\"The kit {name} does not run, and", "    if why := '': raise Refused(f\"The kit {name} does not run, and"),
+  ("a file of a kit goes to another folder", ' or ".." in one.split("/")', ""),
+  ("a command that says nothing of itself goes to others", "if place in _PLACES and (bare := ", "if False and (bare := "),
+  ("a script is left behind", " else {}), **files}", " else {})}"),
   ("two that change a kit at once are both refused", "          if tries == 3: raise", "          raise"),
   ("code that cannot run is given to each agent", 'compile(text, name, "exec")', "pass"),
   ("a kit that is taken back runs on", '  await config(key, "no", place=place)\n', ""),
-  ("a kit of the project is written over", "if stands and (there or code or window):", "if False:"),
+  ("a kit of the project is written over", "if stands and (there or code or window or files):", "if False:"),
   ("who reads the project meets the name of an agent", "if place in _PLACES and f'{_FOR}\"' in toml:", "if False:"),
   ("a kit that moved is still set in the session", '  if here: await config(key, "default", place="session")\n', ""),
   ("a move that failed is told as done", "    if got[0]: raise", "    if False: raise"),
@@ -49,7 +52,9 @@ def makes(texts, Walk):
   if w.disk[at + "agent.py"] != "def land(): return 3" or not raced: return f"another agent changed it meanwhile, and there stands {w.disk[at + 'agent.py']}"
   got = do("print(await make_kit('tools', on=False))")
   if on("no") not in did: return f"it is taken back, and there ran {did}"
-  for code, why in ("'store', 'x = 1'", "take another name"), ("'bad', 'def ('", "SyntaxError"), ("'none'", "give it code"), ("'none', on=False", "no kit none"):
+  do("await make_kit('tools', 'def land(): return 3', files={'count.py': 'print(1)', 'skills/count/SKILL.md': 'how'})")
+  if (w.disk.get(at + "count.py"), w.disk.get(at + "skills/count/SKILL.md")) != ("print(1)", "how"): return f"its script and its skill are left behind: {w.disk}"
+  for code, why in ("'tools', 'x = 1', files={'../a.py': 'x'}", "beside kit.toml"), ("'tools', 'x = 1', files={'agent.py': 'x'}", "beside kit.toml"), ("'store', 'x = 1'", "take another name"), ("'bad', 'def ('", "SyntaxError"), ("'none'", "give it code"), ("'none', on=False", "no kit none"):
     was = {**w.disk}; got = do(f"await make_kit({code})")
     if why not in got or w.disk != was: return f"make_kit({code}) reads {got[-300:]}"
 
@@ -71,13 +76,13 @@ def moves(texts, Walk):
       name, (kind, _, words) = found; did.append((kind, *words)); w.give(name, good(kind, words))
     return "\n".join(text for _, text in (w.furb.history + w.furb.inbox)[was:])
   at, sets = "$FURB_HOME/sessions/one/.furb/kits/tools/", lambda: [one[1:] for one in did if one[0] == "config"]
-  do("'tools', 'def land(): return 1'"); held = {**w.disk}
+  do('"tools", "def land(): \'Land.\'; return 1"'); held = {**w.disk}
   got = do("'tools', place='project'")
   if "say in about" not in got or w.disk != held: return f"with no about it reads {got}"
   fails.append(1); got = do("'tools', place='project', about='Lands a branch'"); fails.clear()
   if "no space" not in got or sets(): return f"the move failed, there ran {did}, and it reads {got}"
   got = do("'tools', place='project'")
-  if {k: v for k, v in w.disk.items() if "kits/tools" in k} != {".furb/kits/tools/kit.toml": 'about = "Lands a branch"\ndefault = false\n', ".furb/kits/tools/agent.py": "def land(): return 1"}: return f"it moved, and there stands {w.disk}, and it reads {got}"
+  if {k: v for k, v in w.disk.items() if "kits/tools" in k} != {".furb/kits/tools/kit.toml": 'about = "Lands a branch"\ndefault = false\n', ".furb/kits/tools/agent.py": "def land(): 'Land.'; return 1"}: return f"it moved, and there stands {w.disk}, and it reads {got}"
   if sets() != [("kits.tools.on", "yes", "project"), ("kits.tools.on", "default", "session")] or did[-1] != ("reload",) or "all who work in this folder" not in got: return f"it moved, there ran {did}, and it reads {got}"
   held = {**w.disk}
   got = do("'tools', 'def land(): return 2', place='project', about='Lands'")
@@ -85,8 +90,14 @@ def moves(texts, Walk):
   do("'tools', on=False, place='project'"); off = sets()
   do("'tools', place='project'")
   if off != [("kits.tools.on", "no", "project")] or sets() != [("kits.tools.on", "yes", "project")] or w.disk != held: return f"off and on again set {off} and {sets()}"
-  do("'tools', 'def land(): return 3', place='mine', about='Lands mine'")
-  if w.disk.get("$FURB_HOME/kits/tools/agent.py") != "def land(): return 3" or sets()[:1] != [("kits.tools.on", "yes", "mine")]: return f"it is for the person, and there stands {w.disk}"
+  got = do("'tools', 'def land(): return 3', place='mine', about='Lands mine'")
+  if "land says nothing" not in got or sets(): return f"its command says nothing of itself, there ran {did}, and it reads {got}"
+  do("'tools', 'def land(): \"Land.\"; return 3', place='mine', about='Lands mine'")
+  if w.disk.get("$FURB_HOME/kits/tools/agent.py") != 'def land(): "Land."; return 3' or sets() != [("kits.tools.on", "yes", "session"), ("kits.tools.on", "yes", "mine"), ("kits.tools.on", "default", "session")]: return f"it is for the person, and there stands {w.disk}"
+  broken = lambda kind, words, good=good: "taken\nnot taken: the kit bad: NameError" if kind == "reload" else good(kind, words)
+  good, held = broken, {path for path in w.disk if "sessions/" not in path}
+  got = do("'bad', 'x = y', place='project', about='Bad'")
+  if "NameError" not in got or {path for path in w.disk if "sessions/" not in path} != held or sets() != [("kits.bad.on", "yes", "session")]: return f"it does not run here, and there ran {did}, and it reads {got}"
   for code, why in ("'tools', place='user'", "session, project or mine"), ("'tools', 'x = 1', place='mine', to=['kid']", "stays in it"):
     if why not in (got := do(code)): return f"make_kit({code}) reads {got[-300:]}"
 

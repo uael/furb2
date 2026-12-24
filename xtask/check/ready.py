@@ -1,4 +1,4 @@
-"""ready.py [MODEL] [wishes | makes]: can a person do real work in the window of furb, and does it live through kills? It costs real use of that model, on
+"""ready.py [MODEL] [wishes | makes | wraps]: can a person do real work in the window of furb, and does it live through kills? It costs real use of that model, on
 the accounts of the furb.toml that FURB_ACCOUNTS names.
 
 The person types a task in the window: repair a fault, run its test, then run a slow command once. The daemon is killed while the model
@@ -10,7 +10,10 @@ With the word wishes, the person asks for several things in one message, takes o
 Each thing must stand on his list in his words, end by a proof or by his word, and be known to an agent that never read the messages.
 
 With the word makes, the person asks in his own words for a part of the window that furb does not have. It must stand in the open window, answer a
-press and leave his draft alone. Then he keeps it for all his sessions, and a new one must have it, with nothing left in the project."""
+press and leave his draft alone. Then he keeps it for all his sessions, and a new one must have it, with nothing left in the project.
+
+With the word wraps, a script of his becomes a command of furb for all who work in the folder: tried in this session first, in the list with what it does,
+and there in a new session."""
 # /// script
 # requires-python = "==3.14.*"
 # dependencies = ["pyte"]
@@ -18,7 +21,7 @@ press and leave his draft alone. Then he keeps it for all his sessions, and a ne
 # when = "asked"
 # builds = true
 # ///
-import contextlib, json, pathlib, shutil, sqlite3, subprocess, sys, time, tomllib
+import contextlib, json, pathlib, secrets, shutil, sqlite3, subprocess, sys, time, tomllib
 sys.dont_write_bytecode = True
 from kills import alone
 from window import Window
@@ -172,15 +175,45 @@ def makes(w):
   for task in "buy milk", "call Bob", "water the plants": until(w, f"{task} in a new session", lambda: places(task), 20)
   ticks(); note("a new session has the list, and a press ticks a task"); print(w.text())
 
+WRAP = "All day long I run python3 tools/ports.py web in this folder. Make it a command of furb, so that I type /port web. Only in this session for now, so that I can try it."
+SHARE = "It works. Now give it to everybody who works in this folder."
+
+def wraps(w):
+  """A script of his becomes a command: it runs in this session alone until he tried it and says that everybody shall have it, stands in the list with a few words as each command of furb does, and runs in a new session. His script stays as it was."""
+  began, script, ports = time.monotonic(), w.room / "tools/ports.py", {name: str(10000 + secrets.randbelow(50000)) for name in ("web", "mail")}
+  script.parent.mkdir(); script.write_text(PORTS); (w.room / "tools/ports.txt").write_text("".join(f"{name} {port}\n" for name, port in ports.items()))
+  def note(what): print(f"  {time.monotonic() - began:5.1f} s  {what}, {len(entries(w, 'reply'))} replies", flush=True)
+  def works(name): w.type(f"/port {name}\r"); w.until(ports[name], 60)
+  def kits(): return [path.parent for path in w.room.glob(".furb/kits/*/agent.py")]
+  w.until("to main ", 30); send(w, WRAP); rests(w, 900); note("the wish is done"); print(w.text(), flush=True)
+  assert not kits(), f"others have it before he tried it: {kits()}"
+  works("mail"); note("it runs where he tries it"); send(w, SHARE); rests(w, 900); note("he gives it to all"); print(w.text(), flush=True)
+  made = kits()
+  assert len(made) == 1 and 'about = "' in (made[0] / "kit.toml").read_text(), f"in the folder stands {made}, and it says what it is: {[(one / 'kit.toml').read_text() for one in made]}"
+  sets = [said[-1] for _, said in entries(w, "config") if f"kits.{made[0].name}.on" in said and "yes" in said]
+  assert sets[:1] == ["session"] and "project" in sets, f"it was turned on for {sets}, and not for this session first"
+  assert script.read_text() == PORTS, "his script is another one now"
+  w.type("\x15/por"); w.until(r"/port +(\S+ )?.*[a-z]{2,} [a-z]{2,}", 20); note("it stands in the list"); print(w.text(), flush=True)
+  w.type("\x15")
+  w.daemon(); w.kill(); w.session().rename(w.base / "first"); w.open(); w.until("to main ", 30)
+  works("web"); note("it runs in a new session"); print(w.text())
+
+PORTS = '''"""ports.py NAME: the port on which a service listens here."""
+import pathlib, sys
+rows = dict(row.split() for row in pathlib.Path(__file__).with_name("ports.txt").read_text().splitlines())
+if len(sys.argv) != 2 or sys.argv[1] not in rows: sys.exit(f"name one of these: {', '.join(rows)}")
+print(rows[sys.argv[1]])
+'''
+
 def main():
-  words = {one.__name__: one for one in (wishes, makes)}
+  words = {one.__name__: one for one in (wishes, makes, wraps)}
   model, plays = next((word for word in sys.argv[1:] if word not in words), "sonnet"), next((words[word] for word in sys.argv[1:] if word in words), work)
   base = pathlib.Path("/tmp").resolve() / f"furb-ready-{model.replace('/', '-')}"  # short, since a socket has a short path
   shutil.rmtree(base, ignore_errors=True)
   (base / "room").mkdir(parents=True)
   env = alone(base, model, furb="home", home="person")
   for name, text in FILES.items(): (base / "room" / name).write_text(text)
-  began, w, bad = time.monotonic(), Window(base, *((120, 40) if plays is makes else ()), env=env | {"TERM": "xterm-256color"}), None  # Claude Code finds its login by the name of the user
+  began, w, bad = time.monotonic(), Window(base, *((120, 40) if plays in (makes, wraps) else ()), env=env | {"TERM": "xterm-256color"}), None  # Claude Code finds its login by the name of the user
   try: plays(w)
   except AssertionError as why: bad = why
   finally:
