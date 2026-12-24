@@ -129,14 +129,14 @@ A request that ran out of time may have been done there: before a verb tries aga
 
 ## 10. The check
 
-A scene plays events and returns what is wrong, or nothing. `Walk` is the agent with a clock and an outside that you hold: `.say(text)` asks it, `.step(*event)` sends an event, `.give(name, value, error)` ends a call, `.open` holds the calls that run, `.command("/green x")` is a person, `.copy()`, `.tick()` and `.on` do what their names say, and `.furb.history` and `.furb.inbox` are what the model reads.
+A scene plays events and returns what is wrong, or nothing. `Walk` is the agent with a clock and an outside that you hold: `.say("")` lets a person speak in the room, or in the ask that you name there, and it says `message 0 of ada.`, then `message 1 of ada.`: you give no words of your own, `.step(*event)` sends an event, `.give(name, value, error)` ends a call, `.open` holds the calls that run, `.command("/green x")` is a person, `.copy()`, `.tick()` and `.on` do what their names say, and `.furb.history` and `.furb.inbox` are what the model reads.
 
 - Write one scene for each row of the table above that touches your kit, and for each refusal.
 - Await your calls in the programs of a scene as an agent does. A `write()` that nobody awaits wakes the model by itself, and the scene then proves another thing.
 - `PLANTS` holds `(fault, old, new)`: a real mistake put into your text, whose `old` stands there once. `check/kit.py` says which scene sees it. One that no scene sees means that the scene is missing or looks at the wrong thing, so repair the scene and never drop the planted fault.
 - Plant the mistakes that you could make next month: the check of the person dropped, the old run believed, the setting read once.
 - `laws(walk)` holds after each event of each random order. Put there what must never be, such as two runs of one command at once.
-- An agent that is asked again and again with nothing new counts as stuck, and a person is asked. So a scene with several replies calls `.say("")` between them.
+- An agent that is asked again and again with nothing new counts as stuck, and a person is asked. So a scene with several replies calls `.say("")` between them. Where a kit looks at files before the first reply, as `wishes` does, give those calls first: until then no reply is open. `_begun` in `kits/wishes/check.py` does so.
 
 All that `check.py` may define. These names are taken, so a scene that is called `asked` or `files` breaks each walk:
 
