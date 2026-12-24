@@ -6,7 +6,7 @@ class Server:
   def __init__(self, name, tools): self.name, self.tools = name, tools
   def __repr__(self): return f"{self.name}, with {len(self.tools)} tools"
   def __getitem__(self, tool):
-    if tool not in self.tools: raise Refused(f"{self.name} has no tool {tool}. It has {', '.join(self.tools) or 'none'}")
+    if tool not in self.tools: raise _NoTool(f"{self.name} has no tool {tool}. It has {', '.join(self.tools) or 'none'}")
     return lambda show=None, **words: _ask(["call", self.name, tool], words, show)
   def about(self, tool):
     """All that the server says of one tool: before you call one that changes or sends something."""
@@ -36,6 +36,10 @@ async def mcp(server="", show=None, sign_in: bool = None, anew=False):
 
 # What follows is in no text that you read at your start. await read("furb://kits/mcp/agent.py", span()) shows it.
 COMMANDS = {"mcp": "List MCP servers and sign in"}
+
+class _NoTool(Refused, AttributeError):
+  """Refused for who reads it, and an AttributeError for getattr() and hasattr(), by which others look at each name of an agent."""
+
 WORDS = {"mcp": {"server": "server"}}
 _yes = vars(me).setdefault("brought", {})  # of the servers that this folder brings, the text of each that a person said yes to, and why each other one waits
 

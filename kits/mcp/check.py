@@ -66,12 +66,14 @@ def named(texts, Walk):
   w = Walk(texts, ["mcp"]); _last(w); _looked(w); w.step("ask", "ask99", "int", "work", [])
   does = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
   reads = lambda: "\n".join("\n".join(t) for t in w.furb.history + w.furb.inbox)
-  does("s = await mcp('box')\ngot = await s.list_it(show=span(), team='app')\nprint('first is', got.data['those'][0])\nawait s.list_it(team='none')"); _looked(w)
+  does("s = await mcp('box')\ngot = await s.list_it(show=span(), team='app')\nprint('first is', got.data['those'][0])\nprint('id is', getattr(s, 'id', None), hasattr(s, 'nowhere'))\ntry: s.nowhere\nexcept Refused as why: print(why)\nawait s.list_it(team='none')"); _looked(w)
   if _doing(w) != ["tools box"]: return f"a server is asked {_doing(w)}"
   w.give(_open(w)[0][0], [0, "list-it(team: str)  Lists them."])
   if _doing(w) != ["call box list-it"] or json.loads(_open(w)[0][2][1])["given"] != {"team": "app"}: return f"a tool is asked {_open(w)}"
   w.give(_open(w)[0][0], [0, 'one of them\n{"those": ["red"]}'])
   if "first is red" not in reads(): return f"the program gets no fields: {reads()[-600:]}"
+  if "id is None False" not in reads(): return f"who looks at each name of an agent, as before a compaction, gets a fault: {reads()[-600:]}"
+  if "box has no tool nowhere. It has list-it" not in reads(): return f"a tool that is not there is refused with {reads()[-600:]}"
   if "box.list-it(team='app')" not in reads(): return f"what a tool gave is named by {reads()[-600:]}"
   w.give(_open(w)[0][0], [1, "there is no such team"])
   if "box.list-it(team='none')" not in reads() or "no such team" not in reads(): return f"a tool that failed is told as {reads()[-600:]}"
@@ -79,6 +81,7 @@ def named(texts, Walk):
 
 SCENES = {"what a tool gave has its name": named, "an agent knows the servers": known, "a server starts anew": anew, "a server that came with the folder": brought}
 PLANTS = [
+  ("getattr() on a server raises, so its agent cannot compact", "class _NoTool(Refused, AttributeError):", "class _NoTool(Refused):"),
   ("a result has the name of its command", "    out.path, out.data = said,", "    _, out.data ="), ("the fields of a result are lost", "    if isinstance(got, (dict, list)): return got", "    if isinstance(got, (dict, list)): return None"),
   ("a tool that failed has the name of its command", "      raise bad from None", "      raise"),
   ("anew asks for the tools of the server that runs", '"anew" if anew else "tools"', '"tools"'), ("each look starts it anew", '"anew" if anew else "tools"', '"anew"'),
