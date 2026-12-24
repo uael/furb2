@@ -646,11 +646,11 @@ lines = [
   { says = "He reads the changes in the window, leaves a word at a line, and the agent has it with its place.", at = "kits/git", run = "flows:reads + window:reads_changes" },
   { says = "A row shows the branch with its pull request or its changed lines, and a press opens them.", at = "kits/git", run = "window:shows_branch" },
   { says = "He begins anew in the same agent with one command, and what was before can come back.", at = "crates/furb-session", run = "breaks:anew + flows:clears" },
-  { says = "The talk shows as a tree with each way that he left by going back, his messages as its nodes, and a press on one goes there.", at = "kits/rewind" },
+  { says = "The talk shows as a tree with each way that he left by going back, his messages as its nodes, and a press on one goes there.", run = "flows:ways-all", at = "kits/rewind" },
   { says = "In the changes he opens a talk at a line, several lines, a file, a folder or an image, the agent answers right there, he closes it when it is settled, and the page shows it as one row that leads there.", at = "kits/git" },
   { says = "Beside the branch the pull request says by a sign and a color whether its checks run, passed or failed, and a press leads to the one that failed.", at = "kits/git" },
   { says = "When he goes back and keeps the files, the agent reads which of them changed since that moment and that this work is done, so it begins nothing again.", at = "kits/rewind", run = "breaks:back + walks:the talk goes back and the files stay" },
-  { says = "He sees all the ways that a talk took, with the points where he went back, and moves from one to another by a press.", at = "kits/rewind" },
+  { says = "He moves from one way that a talk took to another by a press.", run = "flows:ways", at = "kits/rewind" },
 ]
 
 [[story]]
@@ -664,18 +664,33 @@ way = [
   "He goes on talking with the first one.",
 ]
 lines = [
-  { says = "Long work goes to an agent of its own, and the one that he talks with stays free.", at = "kits/agents" },
+  { says = "Long work goes to an agent of its own, and the one that he talks with stays free.", run = "flows:free-main", at = "kits/agents" },
   { says = "He presses an agent, sees its work alone, talks with it, and goes back.", run = "window:side", at = "crates/furb-window/widgets" },
   { says = "A real model uses agents, copies and pipelines well with the text of furb alone.", run = "paid: teach", at = "crates/furb-agent/text" },
   { says = "Agents that nobody uses go by themselves, after a time that he sets.", at = "kits/agents", run = "walks:an agent that nobody uses" },
   { says = "An agent can be made that reads and runs but changes no file.", run = "flows:judges + walks:one who changes no file", at = "kits/guard" },
-  { says = "He sees who began whom, and what goes between them, as a tree or a graph.", at = "crates/furb-window/widgets" },
   { says = "What agents that nobody uses any more left on the disk goes by itself after a time that he can set, and their words can still be read.", at = "kits/agents", run = "walks:what is left on the disk" },
   { says = "He sets how many agents may work at once: one above that number is paused with nothing lost, and goes on by itself when a place is free. He can set it for one model or one effort alone, and change it while they work.", at = "kits/agents" },
-  { says = "The view of an agent that began as a copy shows the talk that it took from its source and then its own work, each message once, with a mark where the copy begins.", at = "crates/furb-window/widgets" },
-  { says = "The whole session shows as one graph in color: he goes nearer and farther, moves around, and acts on a program where it stands.", at = "crates/furb-window/widgets" },
-  { says = "With 27 agents open he still reads in the list what each one is for, and which of them are paused.", at = "crates/furb-window/widgets" },
   { says = "He says how many requests a model on his own machine takes at once, for all sessions together, so it stays fast.", run = "openai", at = "kits/openai" },
+]
+
+[[story]]
+name = "sees-agents"
+when = "next"
+ruled = 2026-12-23
+wants = "Many work for me at once, and I see who does what with no agent opened."
+way = [
+  "he opens the list while 27 agents live",
+  "he reads what each one is for and which are paused",
+  "he sees who began one and whom it waits for",
+  "he opens one and follows its work",
+]
+lines = [
+  { says = "He sees who began an agent and whom it waits for.", run = "flows:maker + flows:chain", at = "crates/furb-window/widgets" },
+  { says = "The view of an agent that began as a copy shows the talk that it took from its source and then its own work, each message once, with a mark where the copy begins.", run = "flows:copy-view", at = "crates/furb-window/widgets" },
+  { says = "The whole session shows as one graph in color, with what goes between the agents: he goes nearer and farther, moves around, and acts on a program where it stands.", at = "crates/furb-window/widgets" },
+  { says = "With 27 agents open he still reads in the list what each one is for.", at = "crates/furb-window/widgets" },
+  { says = "An agent that is paused stands so in the list, one alone and among many.", run = "flows:paused-one + flows:paused-crowd", at = "crates/furb-window/widgets" },
 ]
 
 [[story]]
@@ -694,12 +709,14 @@ lines = [
   { says = "It knows from its start on which system it runs and which day it is.", at = "crates/furb-agent/text", run = "breaks:dated" },
   { says = "It leaves a server running on purpose, also when its own task has ended.", run = "breaks:serves", at = "crates/furb-session" },
 
-  { says = "It gives chosen names, functions and values to another agent or session, or begins as a copy of one from there.", at = "kits/agents" },
+  { says = "It gives chosen names, functions and values to another agent.", at = "kits/agents" },
   { says = "A helper begins with what its work needs and nothing else.", at = "kits/agents" },
-  { says = "An agent puts a text into the clipboard of the person, at home and over ssh, and one line says what lies there.", at = "crates/furb-window/widgets" },
+  { says = "An agent puts a text into the clipboard of the person, at home and over ssh.", run = "flows:clip", at = "crates/furb-window/widgets" },
   { says = "One command starts a server of MCP anew, so an agent has its changed tools at once.", run = "mcp", at = "kits/mcp" },
   { says = "It knows from its start in which folder it works, which model with which effort it is, and which models it can ask.", at = "crates/furb-agent/text" },
   { says = "It takes the output and the errors of a command apart, each with what it wants to read of it, also while the command still runs.", run = "breaks:streams", at = "crates/furb-agent/text" },
+  { says = "Names, functions and values go to an agent of another session too, and one can begin as a copy from there.", at = "kits/agents" },
+  { says = "After a text went into the clipboard one line says what lies there now.", at = "crates/furb-window/widgets" },
 ]
 
 [[story]]
