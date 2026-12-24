@@ -24,7 +24,7 @@ def _code(said):
   return int(found[1])
 
 async def pane(command="", side="right", focus=False):
-  """Run a command in a pane beside the window of furb, or a shell with none, for a Pane p: p.screen(), p.type("text"), p.press("ctrl+c"), await p.ended() for its exit code, p.close() once nobody needs it. side is right, left, above, below or tab."""
+  """Run a command in a pane beside the window of furb, or a shell with none, for a Pane p: p.screen(), p.type("text"), p.press("ctrl+c"), await p.ended() for its exit code, p.close() once nobody needs it. side is right, left, above, below or tab. Another session of furb for a person is pane("cd ../shop && furb say '/model opus/high' && exec furb"), ready once its screen says "to main"."""
   if side not in ("right", "left", "above", "below", "tab"): raise Refused(f"side is right, left, above, below or tab, and not {side!r}")
   what = f"--keep-open -- sh -c {shlex.quote(command)}" if command else '-- "${SHELL:-sh}" -l'
   how = f'-c "$PWD" --focus={"true" if focus else "false"} {what}'
