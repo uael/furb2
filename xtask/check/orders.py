@@ -2019,7 +2019,7 @@ def shared(texts, Walk):
     if not there() or second not in w.furb.running: return f"{wait}: the stop of an ask ends what a program of another awaits"
 
 def walk(texts, seed, number, steps=30, Walk=Walk):
-  gc.collect()  # what the walk before lost would wake the loop of this one
+  gc.collect(); gc.freeze()  # what the walk before lost would wake the loop of this one. What stays is compiled texts: a sweep at each event looked through them anew, 40 % of all walks
   rnd = random.Random(f"{seed} {number}"); names = [n for n in texts if n not in ("engine", "kernel")]
   w = Walk(texts, [[], names][number % 4] if number % 4 < 2 else [n for n in names if rnd.random() < 0.5], number % 16 == 1, number % 3 == 0)
   try:
@@ -2210,7 +2210,7 @@ def one(given):
   return bool(caught), f"planted in {owner}: {name}: {caught[:150] if caught else 'NOT SEEN'}"
 
 def main(walks, seed):
-  gc.collect(); gc.freeze(); signal.signal(signal.SIGUSR1, ended)
+  walk(TEXTS, seed, 1); gc.collect(); gc.freeze(); signal.signal(signal.SIGUSR1, ended)  # one walk with all kits first: each process of the pool then has their compiled texts, and compiles none again
   bare, rows, every = "--bare" in sys.argv, 0, plants()
   part, parts = map(int, next((word[7:] for word in sys.argv if word[:7] == "--part="), "0/1").split("/"))  # as --part=0/6: a command of two minutes at most goes before the long ones in the queue of this machine
   planting = [number for number, plant in enumerate(every) if asked(plant[1]) and number % parts == part % parts]
