@@ -21,6 +21,7 @@ With many agents at work a command that needs a place waits 5 to 15 minutes. The
 | Cases on the real program | `FURB=$PWD/target/ready/furb python3 xtask/check/breaks.py folders shrinks bare`, 30 s |
 | `try.py NAME` with one case and no `+` | each case as a command of its own, side by side, and the planted faults once before the landing. One that loads `window.py` runs by `uv run -q` |
 
+- One command, one program: `window.py NAME` with `paint.py` behind it waits for a place, and so does a search that names `cargo build` in its pattern, since the whole line is read. Three such waited 14 minutes each.
 - Build a next step in a copy, `$TMPDIR/w/NAME`, so that the tree holds no half edit when you land. A landing takes the files as they stand when you call it, and what you write while it waits goes only with another one. A case of `breaks.py` plays a copy only from a whole copy of the tree, since it takes the texts beside itself: `FURB_ROOT` at a copy played the kit that had landed. That copy wants a `git init` and a path as short as `/private/tmp/x/t`, or its socket fails. `window.py` with `KIT` at a copy refuses each scenario that the tree has too.
 
 ## A scene
@@ -30,6 +31,7 @@ With many agents at work a command that needs a place waits 5 to 15 minutes. The
 - It plays few kits. For what an agent is told at a look, a start or a compaction, play `breaks.py folders`, `shrinks` and `bare`, which have all of them.
 - A name that you bind on a `Walk` can be one of its own, such as `ran`, `asked`, `said` or `open`: `git grep -n 'self.NAME' -- xtask/check/orders.py`.
 - Name its ask high, such as `ask99`, and give a setting of another kit by hand only when you must: a new setting of a kit then breaks there, so `git grep '"most": 6' -- 'kits/*/check.py'` before you land one. One of the kit itself: `w.kits[NAME][2] = {**w.kits[NAME][2], "lead": 0}; w.step("kit", *w.kits[NAME])`. A plain `Walk` has no `settle()`: the checks that call it brought their own.
+- What people are told is not in `w.said`, which holds the words that you give: wrap `w.kernel.step`, as `hears` in `kits/improve/check.py`. `w.open` keeps the ask that made a call, so one that a kit let go by `.by = None` is seen at `w.furb.calls[NAME].by`.
 - An ask that comes while a reply is open stands in the inbox: give one more reply before you judge what a copy or a compaction keeps. A person who speaks then gets a reply of his own beside it, and the program that you give goes to the last of them. A reply that ran nothing yet is asked anew by his words, so to give a program while a look is under way let an agent speak, by a name without `@`.
 - To play a going back give `w.step("back", ..)` the marks by hand, and `w.open.clear()` right before it, also before the second one: calls that the walk still holds open are red as `calls: ..`. An event that falls in between, such as `rest`, comes by a `w.step()` after the first answer that you give.
 - What a kit does at rest comes after the agent has answered: give a program that ends with `say()`, then `w.step("tick")`. While words of a person wait, nothing rests.
