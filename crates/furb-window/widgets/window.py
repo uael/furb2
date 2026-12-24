@@ -100,10 +100,10 @@ WIDE = re.compile("[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\
 def table(rows, ends=()):
   """Rows of cells, each cell a list of pieces, with the first row as the head. What a column cannot hold goes on below. ends says of each column "right" or "middle" where it stands so."""
   size = lambda cell: sum(len(p[0]) + len(WIDE.findall(p[0])) for p in cell)
-  wide = [max(1, *map(size, cells)) + 2 for cells in zip(*rows)]
+  wide = [max(1, *map(size, cells)) + 2 for cells in zip(*rows)]; rule = row(text(rest=("─", "line"), w=sum(wide) - 2))
   before = lambda cell, w, end: [[" " * ((w - 2 - size(cell)) // {"right": 1, "middle": 2}[end]), ""]] if end else []
   head, *rest = [row(*[text(*before(cell, w, end), *([p[0], p[1] + " bold" * (n == 0), *p[2:]] for p in cell), w=w, inset=2) for cell, w, end in zip(cells, wide, [*ends, *[""] * len(wide)])]) for n, cells in enumerate(rows)]
-  return column(head, row(text(rest=("─", "line"), w=sum(wide) - 2)), *rest)
+  return column(head, *([y for x in rest for y in (rule, x)] if sum(wide) > 66 else [rule, *rest]))  # long cells wrap
 def middle(x, **o): return ["m", o, *nodes([x])]
 def feed(items, skip=0, **o):
   """Named widgets, one under the other, of which the end is seen. Only this hides rows of a list, and skip says how many of the end."""
@@ -279,7 +279,7 @@ def part(shown, head, body, wide=0):
 part.deep = 0
 @functools.lru_cache(400)  # each frame shows each text again, and nearly all of them stand as they stood
 def marked(said):
-  made, lines = [], said.expandtabs(4).split("\n")
+  made, lines = [], said.rstrip().expandtabs(4).split("\n")
   while lines:
     line = lines.pop(0)
     if m := re.match(r"\s*(```+|~~~+)\s*(\w*)", line):

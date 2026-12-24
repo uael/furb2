@@ -1535,8 +1535,8 @@ def _(said):
 @widget("list")
 def listed():
   got, at = found(), word()
-  one = asked_paths(at[1]) if at and at[0] == "@" else {}
-  late = text(*shine("looking for files"), lead="  ") if "since" in one and "came" not in one and me.now - one["since"] >= 0.3 else None
+  one = (asked_paths if at[0] == "@" else getattr(sorts("complete").get(at[0]), "looks", lambda _: {}))(at[1]) if at else {}
+  late = "came" not in one and me.now - one.get("since", me.now) >= 0.3 and text(*shine(f"looking for {one.get('of', 'files')}"), lead="  ")
   if on_row.takes != at: on_row.takes = None
   if "since" in one and "came" not in one and not late: return on_row.drawn  # the one before stands, or the lit row goes as files come
   on_row.drawn = None

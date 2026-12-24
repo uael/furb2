@@ -8,7 +8,7 @@ PLACES = [*("~/.codex/prompts/*.md", "~/.claude/commands/*.md"), *(f"{up}.claude
   *(f"{top}/skills/*/SKILL.md" for top in ("furb://kits/*", "$FURB_HOME/kits/*", *(f"~/{one}" for one in OWN), *(f"*/{one}" for one in OWN), *(up + one for up in UP[:-1] for one in OWN), ".furb/kits/*", *OWN)),
   *(f"{up}.git{head}" for up in UP for head in ("", "/HEAD"))]
 FROM = "project", "yours", "furb", "plugin"
-had = types.SimpleNamespace(of=None, rows=[], front=(), sent={})  # front: what was on as he opened the list. sent: what he asked for a moment ago, by agent and skill, as whether it goes on, and when
+had = types.SimpleNamespace(of=None, rows=[], front=(), sent={}, since=0.0)  # front: what was on as he opened the list. sent: what he asked for a moment ago, by agent and skill, as whether it goes on, and when
 
 def head(text):
   """The values at the top of a skill, each over all of its lines."""
@@ -59,6 +59,14 @@ def skills(so):
   got = [(fit, [name, about, "on" * (name in on)]) for name, about, _ in known() if (fit := rank(name.lower(), about)) is not None]
   return [one for _, one in sorted(got, key=lambda g: g[0])]
 skills.sorts = True
+def looks(_):
+  """That the list still waits for the first answer of the machine, as that of the files does. After ten seconds there is none to wait for."""
+  if known(): return {}
+  had.since = had.since or me.now
+  if me.now - had.since >= 10: return {}
+  again(max(0.3 - (me.now - had.since), 0.1))
+  return {"since": had.since, "of": "skills"}
+skills.looks = looks
 
 def turn(agent, name, on):
   if me.may != "command": return notice("you can read here, and turn no skill on or off", "warn")
