@@ -256,9 +256,9 @@ impl Host {
   fn attempt(&mut self, new: Vec<New>) -> Result<()> {
     let mut home = (*self.home).clone();
     home.texts.extend(new.iter().map(|one| (one.kit.clone(), one.text.clone())));
-    let model = home.config.text("model");
-    let mut texts = home.all(model);
-    for (name, code, given) in new.iter().flat_map(|one| home.config.needed(&one.kit).unwrap_or_default()).filter_map(|kit| home.run(kit, model)) {
+    let model = home.config.model();
+    let mut texts = home.all(&model);
+    for (name, code, given) in new.iter().flat_map(|one| home.config.needed(&one.kit).unwrap_or_default()).filter_map(|kit| home.run(kit, &model)) {
       texts.after(&event(&name, &code, &given).to_string())?;
     }
     let mut agents = Vec::new();

@@ -6,6 +6,8 @@ models = ["claude-*", "haiku", "sonnet", "opus", "fable"]
 program = "claude.py"
 who = true  # `claude.py who` says which account answers
 first = true  # `claude.py first` says which model he had set in Claude Code
+cheap = "haiku"  # its model for small work, and that for hard work
+strong = "opus/high"
 efforts = { "*" = ["low", "medium", "high", "xhigh", "max"] }
 
 [settings.command]

@@ -171,8 +171,8 @@ pub(crate) fn born_at(first: &str) -> Result<Option<[PathBuf; 2]>> {
 /// What a new agent runs on that begins with this event, as its log keeps it.
 pub(crate) fn first(home: &Home, first: &str) -> Result<Texts> {
   let words: Vec<Value> = serde_json::from_str(first)?;
-  let model = words.get(2).and_then(Value::as_str).filter(|model| !model.is_empty()).unwrap_or_else(|| home.config.text("model"));
-  let texts = home.all(model);
+  let model = words.get(2).and_then(Value::as_str).filter(|model| !model.is_empty()).map_or_else(|| home.config.model(), str::to_owned);
+  let texts = home.all(&model);
   Ok(if let Some(at) = born_at(first)? { texts.apart(&at) } else { texts })
 }
 
@@ -385,7 +385,7 @@ impl Session {
 
   /// The model that the agent works with, by which its kits are set.
   pub(crate) fn model(&self) -> Cow<'_, str> {
-    model(&self.works.now).unwrap_or_else(|| self.home.config.text("model").into())
+    model(&self.works.now).unwrap_or_else(|| self.home.config.model().into())
   }
 
   /// The model that it has once it heard all that waits for it: a person can name a model and an effort in one breath.
@@ -895,7 +895,10 @@ impl Session {
         Ok(())
       }
       Done::Laid { call, got, .. } => self.finished(&call, got.map(|()| Got { value: Value::Null, seen: Vec::new() })),
-      Done::Ended { call, got } => self.finished(&call, got),
+      Done::Ended { call, got } => {
+        self.finished(&call, got)?;
+        if call.starts_with("model") { self.think() } else { Ok(()) }
+      }
       Done::Spared(Ok(Some(why))) => Err(Fault(why)),
       Done::Spared(Ok(None)) => Ok(()),
       Done::Spared(Err(why)) => {
@@ -1237,8 +1240,7 @@ impl Session {
       Ok(Call::Change(one)) => Want::Change(call, one),
       Ok(Call::Trial(_)) if stopped => return self.settle(&call),
       Ok(Call::Trial(one)) => Want::Try(call, one),
-      Ok(Call::Model(call::Model { effort: Some(level), .. })) => return self.end(&call, home.config.effort(&self.named(), &level).map(Value::from)),
-      Ok(Call::Model(one)) => return self.end(&call, home.config.takes(&one.name).map(|_| json!(one.name))),
+      Ok(Call::Model(_)) => return if self.thinks().first().is_some_and(|(first, _)| *first == call) { self.think() } else { Ok(()) },
       Ok(Call::Trusts(one)) => {
         let config = Arc::clone(&home.config);
         Want::Do(Task::Apart { call, work: Box::new(move || config.hand(&one.things).map(|said| ended(json!(said)))) })
@@ -1248,6 +1250,35 @@ impl Session {
     };
     self.wants.push(want);
     Ok(())
+  }
+
+  /// Take the models and the efforts that were named, in their order. Which one of a list answers is asked of programs, which take their time, and what was
+  /// named after it waits for that: the last word counts.
+  fn think(&mut self) -> Result<()> {
+    for (call, one) in self.thinks() {
+      let config = Arc::clone(&self.home.config);
+      if let Some(level) = one.effort {
+        self.end(&call, config.effort(&self.named(), &level).map(Value::from))?;
+      } else if furb_config::lists(&one.name) {
+        let places = Arc::clone(&self.home.places);
+        self.wants.push(Want::Do(Task::Apart { call, work: Box::new(move || look::begins(&places, &config, &one.name).map(|model| ended(json!(model)))) }));
+        break;
+      } else {
+        self.end(&call, config.takes(&one.name).map(|_| json!(one.name)))?;
+      }
+    }
+    Ok(())
+  }
+
+  /// Each open call for a model or an effort that has no end yet, the oldest first.
+  fn thinks(&self) -> Vec<(String, call::Model)> {
+    let ends = |call: &str| self.queue.iter().any(|(event, _)| event.key.as_deref().and_then(|key| key.strip_prefix("done ")) == Some(call));
+    let mut calls: Vec<(i64, String, call::Model)> = self.open.iter().filter(|(call, _)| !ends(call)).filter_map(|(call, said)| {
+      let row = call.strip_prefix("model")?.parse().ok()?;
+      if let Ok(Call::Model(one)) = Call::of(said) { Some((row, call.clone(), one)) } else { None }
+    }).collect();
+    calls.sort_unstable_by_key(|(row, ..)| *row);
+    calls.into_iter().map(|(_, call, one)| (call, one)).collect()
   }
 
   /// What the replies cost, and who answers for the model, which a program says.

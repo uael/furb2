@@ -115,10 +115,14 @@ pub(crate) fn who(places: &Places, config: &Config, model: &str) -> String {
   }
 }
 
-/// Whether a new agent has an answer from this model, or why it would wait, with those that answer here. When its kit has not told, or none
+/// The model that a name stands for now, such as `cheap`.
+pub(crate) fn real(places: &Places, config: &Config, name: &str) -> String { config.real(name, |kit, about| asked(&places.home, kit, "who", about)) }
+
+/// The model with which a new agent begins, or why that one would wait, with those that answer here. When its kit has not told, or none
 /// answers, it may begin: then to wait is all that is left.
-pub(crate) fn lacks(places: &Places, config: &Config, model: &str) -> Outcome<()> {
-  let kit = config.takes(model)?;
+pub(crate) fn begins(places: &Places, config: &Config, model: &str) -> Outcome<String> {
+  let model = real(places, config, model);
+  let kit = config.takes(&model)?;
   let all = models(places, config);
   let said = |one: &Value, what: &str| one.get(what).and_then(Value::as_str).map(str::to_owned);
   let mut all = all.as_array().into_iter().flatten().filter_map(|one| Some((said(one, "kit")?, said(one, "name")?, said(one, "why"))));
@@ -126,12 +130,12 @@ pub(crate) fn lacks(places: &Places, config: &Config, model: &str) -> Outcome<()
   for (by, name, why) in &mut all {
     match why {
       None => can.push(name),
-      Some(why) if by == kit.name && names(&name, kit.split(model).0) => lacks = Some(why),
+      Some(why) if by == kit.name && names(&name, kit.split(&model).0) => lacks = Some(why),
       Some(_) => {}
     }
   }
   match lacks {
     Some(why) if !can.is_empty() => Err(format!("{model} cannot answer: {}. These can: {}", why.trim_end_matches('.'), can.join(", "))),
-    _ => Ok(()),
+    _ => Ok(model),
   }
 }

@@ -18,7 +18,7 @@ use crate::{
 };
 use compio::{net::{UnixListener, UnixStream}, time::{sleep, timeout}};
 use furb_agent::Interpreter;
-use furb_config::{Config, Known, Shipped, TRUST, Wish};
+use furb_config::{Config, Known, Shipped, TRUST, Wish, lists};
 use furb_log::{Birth, Event, Log, Memory, Out, kind};
 use furb_machine::{files::{Outcome, Places, digest}, job, now};
 use furb_protocol::{Asked, Begin, Caller, End, Look, MAIN, May, Refused, Stage, What, Whom, Words};
@@ -89,7 +89,7 @@ enum Came {
   Looked { client: u64, key: String, got: Outcome<(&'static str, Value)> },
   Shown { asked: String, value: Value },
   First(Outcome<()>),
-  Begins { who: String, line: Value, answers: Outcome<()> },
+  Begins { who: String, line: Value, answers: Outcome<String> },
   Listed { folder: PathBuf, whole: bool, got: Outcome<Listed> },
   Sought { client: u64, key: String, got: Outcome<Found> },
 }
@@ -163,7 +163,7 @@ async fn run(job: Job) -> Came {
       Came::Sent { client, well: well && !last, bytes }
     }
     Job::Look { client, key, places, config, look } => Came::Looked { client, key, got: look::look(places, config, look).await },
-    Job::Begin { who, line, places, config, model } => Came::Begins { who, line, answers: apart(move || look::lacks(&places, &config, &model)).await },
+    Job::Begin { who, line, places, config, model } => Came::Begins { who, line, answers: apart(move || look::begins(&places, &config, &model)).await },
     Job::First { places, config } => {
       let got = timeout(FIRST, apart(move || look::first(&places, &config))).await;
       Came::First(got.unwrap_or_else(|_| Err(format!("no program said it in {} s", FIRST.as_secs()))))
@@ -269,7 +269,7 @@ impl Host {
     let people = People::new(folder.join("people.json"), account()?, &home.places.home, now())?;
     let mut host = Self { people, running, build: None, lock: Held::new(folder.join("lock")), full: None, crowded: false, buffer: Some(Vec::new()), folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), folders: BTreeMap::new(), stops: Vec::new(), came: 0, early: None, read: 1, looked: now(), jobs: Vec::new(), spare: Vec::new() };
     if !Log::stands(&main) {
-      let first = host.birth((MAIN, host.home.config.text("model"), &json!({})), None)?;
+      let first = host.birth((MAIN, &host.home.config.model(), &json!({})), None)?;
       host.create(MAIN, Birth { made: BORN, first: &first, source: "" }, None)?;
       if !host.home.shipped.mine.exists() {
         host.early = Some(Vec::new());
@@ -473,9 +473,10 @@ impl Host {
     Ok(())
   }
 
-  /// The model with which an agent begins another one, unless it is its own or that one stands already. What a person begins can wait for his login.
+  /// The model with which an agent begins another one, unless it is its own or that one stands already. What a person begins can wait for his login, but a list
+  /// is asked which one answers.
   fn begins_on(&self, agent: &str, who: &str, line: &Value) -> Option<String> {
-    let model = line.get("begin")?.get("model")?.as_str().filter(|model| !model.is_empty() && !who.starts_with('@'))?;
+    let model = line.get("begin")?.get("model")?.as_str().filter(|model| lists(model) || !model.is_empty() && !who.starts_with('@'))?;
     let made = format!("{who} {}", line.get("key")?.as_str()?);
     let name = |model: &str| self.home.config.takes(model).ok().map(|kit| kit.split(model).0.to_owned());
     let own = self.agents.get(agent).and_then(|session| name(&session.model()));
@@ -483,13 +484,18 @@ impl Host {
   }
 
   /// An agent begins now, or its call hears why not. A stop came first when the call is no more, or says so.
-  fn begins(&mut self, who: &str, line: &Value, answers: Outcome<()>) -> Result<()> {
-    let key = line.get("key").and_then(Value::as_str).unwrap_or_default();
+  fn begins(&mut self, who: &str, mut line: Value, answers: Outcome<String>) -> Result<()> {
+    let key = line.get("key").and_then(Value::as_str).unwrap_or_default().to_owned();
     let Some((session, call)) = key.split_once('.').and_then(|(agent, call)| Some((self.agents.get(agent)?, call))) else { return Ok(()) };
     let stopped = !session.open.contains_key(call) || session.log.stopped(call)?;
-    match answers.and_then(|()| if stopped { Err("it was stopped".to_owned()) } else { Ok(()) }) {
-      Err(why) => self.put(CALL, &refused(key, &why)),
-      Ok(()) => self.speaks(CALL, who, &line.to_string()),
+    match answers.and_then(|model| if stopped { Err("it was stopped".to_owned()) } else { Ok(model) }) {
+      Err(why) => self.put(CALL, &refused(&key, &why)),
+      Ok(model) => {
+        if let Some(named) = line.pointer_mut("/begin/model") {
+          *named = json!(model);
+        }
+        self.speaks(CALL, who, &line.to_string())
+      }
     }
   }
 
@@ -796,7 +802,9 @@ impl Host {
         n += 1;
         name = format!("{plain}{n}");
       }
-      let first = self.birth((&name, &begin.model, &begin.given), source)?;
+      // A client that begins one by itself names a list too.
+      let model = if lists(&begin.model) { self.home.config.real(&begin.model, |_, _| Value::Null) } else { begin.model.clone() };
+      let first = self.birth((&name, &model, &begin.given), source)?;
       self.create(&name, Birth { made: &made, first: &first, source: "" }, source.map(|source| (source, row)))?;
       let session = Session::new(&name, self.folder.join(&name), Log::open(&self.folder.join(&name).join("log"))?, Rc::clone(&self.home))?;
       self.agents.insert(name.clone(), session);
@@ -933,7 +941,7 @@ impl Host {
         }
         self.resume(client)?;
       }
-      Came::Begins { who, line, answers } => self.begins(&who, &line, answers)?,
+      Came::Begins { who, line, answers } => self.begins(&who, line, answers)?,
       Came::Looked { client, key, got } => {
         if let Some(one) = self.clients.get_mut(&client) {
           one.looks -= 1;

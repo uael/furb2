@@ -325,7 +325,7 @@ fn lacking(log: &Log, home: &Home, link: &Path) -> Result<Option<Vec<String>>> {
     }
   }
   let works = log.works()?;
-  let model = model(&works).unwrap_or_else(|| home.config.text("model").into());
+  let model = model(&works).unwrap_or_else(|| home.config.model().into());
   Ok(Some(home.lacks(&model, &has).into_iter().map(|(_, said)| said.to_string()).collect()))
 }
 

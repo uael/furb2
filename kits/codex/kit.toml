@@ -6,6 +6,8 @@ models = ["codex/gpt-6.3-astra", "codex/gpt-6.2-sol", "codex/gpt-6.1-terra", "co
 program = "codex.py"
 who = true  # `codex.py who` says who answers, and which models the account has
 first = true  # `codex.py first` says which model he had set in Codex
+cheap = "codex/gpt-6-luna/low"  # its model for small work, and that for hard work
+strong = "codex/gpt-6.3-astra/high"
 
 [provider.efforts]  # the first pattern that names a model holds
 "codex/gpt-6.3-astra" = ["low", "medium", "high", "xhigh", "max", "ultra", "persistent"]

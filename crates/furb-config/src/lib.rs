@@ -84,6 +84,8 @@ pub struct Kit {
   /// The words with which that program can be started beside its asks: `who` says who answers, and `first` what the person had set in the
   /// program that it stands on.
   words: Vec<&'static str>,
+  /// Its model for each of the lists, such as `cheap`, or an empty one.
+  lists: Vec<String>,
   /// The efforts that its models take, by a pattern of their names. The first that fits holds.
   efforts: Vec<(String, Vec<String>)>,
   /// The models for which it answers, and the setting whose names are the start of more.
@@ -158,6 +160,9 @@ pub fn event(kit: &str, text: &str, given: &Value) -> Value { shipped::event(kit
 /// What such an event brings: the name of the text, the text itself unless its kit goes, and the settings. Any other event brings nothing.
 pub fn brought(said: &str) -> Result<Option<(String, Option<String>, Value)>> { shipped::brought(said) }
 
+/// Whether this names no model and a list of them, `cheap` or `strong`.
+pub fn lists(name: &str) -> bool { config::LISTS.iter().any(|(list, _)| *list == name) }
+
 /// Whether a pattern names a model: `opus` names it with each effort, and a star at the end stands for any rest.
 pub fn names(pattern: &str, model: &str) -> bool { config::names(pattern, model) }
 
@@ -185,8 +190,12 @@ impl Config {
   /// session, such as `macos aarch64, Europe/Paris, in ~/src/shop`.
   pub fn changes(&self, known: &mut Known) -> Vec<(String, Value)> { self.0.changes(known) }
 
-  /// The value of a setting that is a text, or an empty one.
-  pub fn text(&self, key: &str) -> &str { self.0.text(key) }
+  /// The model with which an agent begins that was given none.
+  pub fn model(&self) -> String { self.0.model() }
+
+  /// The model that a name stands for: itself, or for `cheap` and `strong` the first of that setting that answers now, and with none the model
+  /// of the session. `ask` is that of [`Config::models`].
+  pub fn real(&self, name: &str, ask: impl Fn(&Kit, &Value) -> Value) -> String { self.0.real(name, &ask) }
 
   /// The share of the memory of the machine that one command may hold with all that it started, above 0 and at most 1.
   pub fn memory(&self) -> f64 { self.0.memory() }

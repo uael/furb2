@@ -1,5 +1,5 @@
 //! config: each setting of furb and of its kits, its value, and the line that gives it. One function reads the files and gives a value, and
-//! nothing else looks for a setting. A kit names its settings in its `kit.toml`, and furb names its own four in `Config::read`.
+//! nothing else looks for a setting. A kit names its settings in its `kit.toml`, and furb names its own six in `Config::read`.
 use crate::{Kit, Known, Mark, Shipped, Stamp, TRUST, Wish};
 use furb_machine::files::{self, Outcome, Places};
 use serde::{Deserialize as _, Serialize, de::{DeserializeOwned, IntoDeserializer as _}};
@@ -17,11 +17,17 @@ const TITLE: &str = "furb.toml";
 const FOREIGN: &str = "furb did not make this file, so your editor cannot check furb.toml. Move it away, and furb writes its schema there";
 const SECRET: &str = "the place of a secret and never the secret: { file = \"~/a.key\" }, { env = \"NAME\" } or { keychain = \"service\" }";
 const KINDS: &str = "text, number, percent, seconds, secret, yes or no, words with \" or \" between them, or list of texts, numbers or tables";
+/// The models by what they are for. Where a model is named, the name of such a list stands for the first one of it that answers now.
+pub(crate) const LISTS: [(&str, &str); 2] = [
+  ("cheap", "The models for small work, such as [\"haiku/low\", \"codex/gpt-6-luna\"]. Where a model is named, cheap stands for the first of them that answers now, with its effort. By default the one that each provider names"),
+  ("strong", "The models for hard work, such as [\"opus/xhigh\"]. Where a model is named, strong stands for the first of them that answers now, with its effort. By default the one that each provider names"),
+];
 const SOME: &str = "What a kit does with some models alone, by their name or its start, such as [models.\"opus*\".kits.clock]";
 const PARTS: &str = "What you alone want in one project, by its folder, such as [project.\"~/src/name\"]. It stands in your own file alone";
 
 /// How much of the memory of the machine one command may hold, in percent, when nobody says another share.
 const HALF: f64 = 50.0;
+const MODEL: &str = "sonnet";
 
 /// A setting as furb or a kit names it.
 #[derive(Clone, Debug)]
@@ -334,6 +340,7 @@ impl Kit {
       names: format!("kits.{name}.{}", given::<String>(provider("names"))?),
       words: ["who", "first"].into_iter().map(|word| Ok(given::<bool>(provider(word))?.then_some(word))).filter_map(Outcome::transpose).collect::<Outcome<_>>()?,
       program: given(provider("program"))?,
+      lists: LISTS.map(|(list, _)| given(provider(list))).into_iter().collect::<Outcome<_>>()?,
       efforts: provider("efforts").and_then(Item::as_table_like).into_iter().flat_map(|all| all.iter()).map(|(pattern, levels)| Ok((pattern.to_owned(), given(Some(levels))?))).collect::<Outcome<_>>()?,
       settings,
     })
@@ -370,9 +377,10 @@ impl Config {
     let order = "The kits that come before the others, such as when two of them answer for one model".to_owned();
     let trust = "What you said yes to of all that this folder brings, each with its digest. Say yes, all or no".to_owned();
     let memory = "How much of the memory of the machine, in percent, one command may hold with all that it started, before furb ends it. A third of that while the machine is critically short".to_owned();
-    let core = [("model", "text", json!("sonnet"), model), ("order", "list of texts", json!([]), order), ("memory", "percent", json!(HALF), memory), (TRUST, "list of texts", json!([]), trust)];
-    let core = core.map(|(key, kind, default, about)| Setting::new(key.to_owned(), kind, default, about));
-    let each = core.into_iter().chain(all.kits.iter().flat_map(|kit| kit.settings.clone()));
+    let core = [("model", "text", json!(MODEL), model), ("order", "list of texts", json!([]), order), ("memory", "percent", json!(HALF), memory), (TRUST, "list of texts", json!([]), trust)];
+    let lists = LISTS.map(|(key, about)| (key, "list of texts", json!([]), about.to_owned()));
+    let core = core.into_iter().chain(lists).map(|(key, kind, default, about)| Setting::new(key.to_owned(), kind, default, about));
+    let each = core.chain(all.kits.iter().flat_map(|kit| kit.settings.clone()));
     all.keys = each.map(|one| Key { value: one.default.clone(), one, from: None, rank: 0, turned: None }).collect();
     let schema = all.shipped.home.join(SCHEMA);
     if !ours(&schema) {
@@ -421,9 +429,22 @@ impl Config {
       all.refuse((one.file.clone(), one.line, 0), TRUST, why);
     }
     all.join();
-    let order: Vec<String> = all.value("order").and_then(|order| Vec::deserialize(order).ok()).unwrap_or_default();
-    all.kits.sort_by_key(|kit| order.iter().position(|name| *name == kit.name).unwrap_or(usize::MAX));
+    all.order();
     all
+  }
+
+  /// Put the kits in the order of the person, which is also that of the models that they name for each list.
+  fn order(&mut self) {
+    let order: Vec<String> = self.value("order").and_then(|order| Vec::deserialize(order).ok()).unwrap_or_default();
+    self.kits.sort_by_key(|kit| order.iter().position(|name| *name == kit.name).unwrap_or(usize::MAX));
+    for (at, (list, _)) in LISTS.iter().enumerate() {
+      let named: Vec<&String> = self.running().filter_map(|kit| kit.lists.get(at)).filter(|model| !model.is_empty()).collect();
+      let named = json!(named);
+      if let Some(key) = self.keys.iter_mut().find(|key| key.one.key == *list) {
+        if key.from.is_none() { key.value.clone_from(&named) }
+        key.one.default = named;
+      }
+    }
   }
 
   pub(crate) fn again(&self, known: &Known) -> Self {
@@ -603,8 +624,29 @@ impl Config {
     self.key(key).map(Key::holds)
   }
 
-  pub(crate) fn text(&self, key: &str) -> &str {
-    self.value(key).and_then(Value::as_str).unwrap_or_default()
+  /// The model of the session. A list is looked at with no program asked, since this holds a start.
+  pub(crate) fn model(&self) -> String { self.real(self.value("model").and_then(Value::as_str).unwrap_or_default(), &|_: &Kit, _: &Value| Value::Null) }
+
+  /// The models of a list, when this is the name of one.
+  fn list(&self, name: &str) -> Option<impl Iterator<Item = &str> + Clone> {
+    let (list, _) = LISTS.iter().find(|(list, _)| *list == name)?;
+    Some(self.value(list).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str))
+  }
+
+  /// The model that a name stands for: itself, or the first of a list that answers now. With none the work goes on with the model of the session.
+  pub(crate) fn real(&self, name: &str, ask: &impl Fn(&Kit, &Value) -> Value) -> String {
+    let Some(mut list) = self.list(name) else { return name.to_owned() };
+    let first = list.find(|model| self.takes(model).is_ok_and(|kit| self.ready(kit, Some(model), ask)));
+    let own = || self.value("model").and_then(Value::as_str).filter(|model| self.list(model).is_none()).unwrap_or(MODEL);
+    first.unwrap_or_else(own).to_owned()
+  }
+
+  /// Whether a kit answers now for a model of its own, or with none named for any of them.
+  fn ready(&self, kit: &Kit, model: Option<&str>, ask: &impl Fn(&Kit, &Value) -> Value) -> bool {
+    let all = self.offers(kit, ask);
+    let is = |one: &&Value| model.is_none_or(|model| one.get("name").and_then(Value::as_str).is_some_and(|name| names(name, model)));
+    // The first pattern that names a model says it.
+    all.iter().filter(is).take(model.map_or(usize::MAX, |_| 1)).any(|one| one.get("ready") == Some(&json!(true)))
   }
 
   pub(crate) fn memory(&self) -> f64 {
@@ -638,7 +680,7 @@ impl Config {
     let find = |key: &str| self.key(key).map(|key| key.one.clone()).ok_or_else(|| self.unknown(key));
     let Some((pattern, plain)) = modeled(key) else { return find(key) };
     let models: Vec<String> = self.kits.iter().flat_map(|kit| self.answered(kit)).collect();
-    if !models.iter().any(|model| meets(pattern, model)) {
+    if self.list(pattern).is_none() && !models.iter().any(|model| meets(pattern, model)) {
       return Err(format!("no kit answers for a model such as {}", other(pattern, &models)));
     }
     let one = find(plain)?;
@@ -721,7 +763,10 @@ impl Config {
   }
 
   pub(crate) fn models(&self, ask: impl Fn(&Kit, &Value) -> Value) -> Value {
-    self.running().flat_map(|kit| self.offers(kit, &ask)).collect()
+    let all: Vec<Value> = self.running().flat_map(|kit| self.offers(kit, &ask)).collect();
+    // A list is a name as each other one, and has the model for which it stands now.
+    let list = |(name, _): &(&str, &str)| self.list(name)?.next().map(|_| json!({"name": name, "kit": "furb", "efforts": [], "ready": true, "why": null, "who": null, "has": {self.real(name, &ask): 0}}));
+    LISTS.iter().filter_map(list).chain(all).collect()
   }
 
   /// The models of one kit, each with whether it answers now.
@@ -785,8 +830,9 @@ impl Config {
 
   /// What gives the value of a setting for a model: the last file that names it, and in that file the longest pattern that names the model.
   fn holds(&self, key: &str, model: &str) -> Option<&Key> {
+    let listed = |pattern: &str| self.list(pattern).is_some_and(|mut all| all.any(|one| names(self.answering(one).map_or(one, |kit| split(kit, one).0), model)));
     let fits = |one: &Key| match modeled(&one.one.key) {
-      Some((pattern, plain)) => (plain == key && names(pattern, model)).then_some(pattern.len() + 1),
+      Some((pattern, plain)) => (plain == key && (names(pattern, model) || listed(pattern))).then_some(pattern.len() + 1),
       None => (one.one.key == key).then_some(0),
     };
     self.keys.iter().filter_map(|one| Some(((one.rank, fits(one)?), one))).max_by_key(|(rank, _)| *rank).map(|(_, one)| one)
@@ -809,7 +855,8 @@ impl Config {
     }
     for key @ Key { one, from, .. } in &self.keys {
       // What another kit made of it is no value of that line.
-      let (value, from) = (key.holds(), from.as_ref().filter(|_| key.turned.is_none()));
+      let real = (one.key == "model").then(|| json!(self.model()));
+      let (value, from) = (real.as_ref().unwrap_or_else(|| key.holds()), from.as_ref().filter(|_| key.turned.is_none()));
       let (was, old) = known.insert(one.key.clone(), (value.clone(), from.cloned())).unzip();
       let was = was.unwrap_or_else(|| if modeled(&one.key).is_some() { Value::Null } else { one.default.clone() });
       // One that moved to another file is told too, since that file can break before the next start.
@@ -979,9 +1026,7 @@ impl Config {
     });
     let mut said: Vec<_> = said.collect();
     said.sort_by(|(one, ..), (other, ..)| other.total_cmp(one));
-    let ready = |kit: &Kit, model: Option<&str>| self.offers(kit, &|kit: &Kit, about: &Value| ask(kit, "who", about)).iter().any(|one| {
-      one.get("ready") == Some(&json!(true)) && model.is_none_or(|model| one.get("name").and_then(Value::as_str).is_some_and(|name| names(name, model)))
-    });
+    let ready = |kit: &Kit, model: Option<&str>| self.ready(kit, model, &|kit: &Kit, about: &Value| ask(kit, "who", about));
     let model = |said: &Value| said.get("model")?.as_str().map(str::to_owned);
     // One with no model left it to that program, and then the default of furb is as good.
     let Some((model, of)) = said.iter().find(|(_, kit, said)| ready(kit, model(said).as_deref())).and_then(|(.., said)| Some((model(said)?, said.get("of")?.as_str()?))) else { return Ok(()) };
