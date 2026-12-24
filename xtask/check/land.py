@@ -231,6 +231,9 @@ def struck(before):
 def after(long):
   """Play the checks on main, and say of each fault since when it stands."""
   AFTER = TMP / ("furb-v2-after" if long else "furb-v2-short")
+  lock = open(AFTER.with_suffix(".lock"), "w")
+  try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)  # until this program ends: a second run would put another main under the checks of the first
+  except BlockingIOError: sys.exit(f"these checks play on main already, in {AFTER}, and its target/xtask/*.log tell how far they are")
   tree(AFTER)
   now, faults = must("git", "rev-parse", "HEAD", at=AFTER), 0
   print("on", must("git", "log", "-1", "--format=%h %s", at=AFTER), flush=True)
