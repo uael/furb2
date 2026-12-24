@@ -37,7 +37,7 @@ def fails(texts, Walk):
 
 def refuses(texts, Walk):
   """What it cannot tell raises with what it can, and nothing runs."""
-  for call, why in ("'week'", "by is agent, session, account, model, hour, limit, and not 'week'"), ("days=30", "days is 1 to 7, and not 30"), ("days=0", "days is 1 to 7, and not 0"):
+  for call, why in ("'week'", "by is agent, session, account, model, hour, limit, wish, and not 'week'"), ("days=30", "days is 1 to 7, and not 30"), ("days=0", "days is 1 to 7, and not 0"):
     w, runs = _runs(texts, Walk, f"await spending({call})")
     if runs or why not in _reads(w): return f"spending({call}) began {runs} and says {_reads(w)[-300:]}"
 
@@ -81,12 +81,30 @@ def uses_up(w):
   _fill(w, ("shop", "main", 3, "opus", "work", 0), ("shop", "writer", 1, "opus", "work", 0))
   w.until("to main +script"); w.type("Go\r"); w.until("heard"); w.until(r"\$2\.50")
   w.press(*w.find(r"\$2\.50")); w.until(r"Spending  nothing to pay +\$6\.50 covered by"); w.until(r"main  in this session .*\$2\.50")
-  w.type("\x1b[D"); w.until(r"work  5 h.*62%"); assert "Acme" not in w.text(), "an organization is named"
+  w.type("\x1b[D\x1b[D"); w.until(r"work  5 h.*62%"); assert "Acme" not in w.text(), "an organization is named"
   w.type("\r"); w.until("62% used, resets"); w.until(r"main  in shop.*75%"); w.until(r"writer  in shop.*25%")
   w.type("\x1b"); w.until(r"work  5 h.*62%"); w.type("\x1b"); w.until(_gone("5 h"))
 
-WINDOWS = {"spends": ('say("heard")', spends), "uses_up": ('say("heard")', uses_up)}
+def features(w):
+  """How long what people asked for here took, and what all work here took for each. What is open or older is not in it."""
+  import json, time
+  folder, now = w.base / ".furb/wishes", int(time.time())
+  folder.mkdir(parents=True, exist_ok=True)
+  made = lambda **one: "\n[[wish]]\n" + "".join(f"{k} = {json.dumps(v)}\n" for k, v in {"who": "@people", "agent": "main", **one}.items())
+  (folder / "list.toml").write_text(made(id="wish1", state="done", words="A list of birds", at=now - 2400, ended=now) + made(id="wish2", state="done", words="A map of the garden", at=now - 7200, ended=now) + made(id="wish3", state="open", words="A boat", at=now - 60) + made(id="wish4", state="done", words="An old barn", at=now - 9 * 86400, ended=now - 8 * 86400))
+  script = w.base / "home/kits/script/script.py"
+  said = script.read_text(); assert said.count('"used": 1000') == 1, "the script tells its price at another place"
+  script.write_text(said.replace('"used": 1000', '"used": 1000, "new": 4000'))
+  w.until("to main +script"); w.type("Go\r"); w.until("heard")
+  w.type("/spending wish\r"); w.until("Spending  1 h 20 min from wish to done"); w.until("2 things that people asked for here were finished, half of them sooner"); w.until("took 2k tokens")
+  w.until(r"A map of the garden .*2 h 0 min"); w.until(r"A list of birds .*40 min")
+  assert "boat" not in w.text() and "barn" not in w.text(), w.brief()
+  w.type("t"); w.until("1 h 20 min from"); assert "barn" not in w.text(), w.brief()
+  w.type("\x1b"); w.until(_gone("Spending  "))
+
+WINDOWS = {"features": ('say("heard")', features), "spends": ('say("heard")', spends), "uses_up": ('say("heard")', uses_up)}
 WINDOW_PLANTS = {
+  "features": ("lasted((took[(len(took) - 1) // 2] + took[len(took) // 2]) / 2)", "lasted(sum(took))"),
   "spends": ("row[0] < midnight() and not own.week or ", ""),
   "uses_up": ("for session, agent, usd in one[5]:", "for session, agent, usd in one[5][:1]:"),
 }

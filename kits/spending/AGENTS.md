@@ -6,6 +6,7 @@
 | Whose limit is told | The share of an agent is of what furb spent on that account since the limit began | 90. Of all its use (0): what others spend there stands in no log |
 | What a price means | What a subscription covers, what is to pay and what has no price stand apart, and a price that nobody told is never zero | 92. One sum (10): he takes a list price for a bill |
 | What stands first in the view | What is to pay, alone in bold, `nothing to pay` when it is none, and after it in dim what subscriptions cover at list price | 92. The whole sum in bold (20): with a subscription it reads as a bill |
+| What a feature takes, `by="wish"` | The minutes from the words of a person until a proof, from the list of the kit `wishes`, with the median first, and the tokens of all agents of the folder divided by what was finished | 84. The tokens of each wish alone (55): most work is handed on by asks that name no wish, and one agent works on several at once, so such a number is made up. The first edit until a landing (40): `pace()` tells that, and he waits longer than that |
 | Its name | `spending`, and not `costs`: `check/apart.py` counts the word `cost` of the core as a name of the kit | 85. An exception there for each place (60) |
 
 - The log of a copy begins with the whole past of its source, so a sum over logs counts those replies again for each copy: 674 dollars were 584. Only what stands after the row whose key is `made` of the table `life` is its own.

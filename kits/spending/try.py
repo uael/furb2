@@ -11,7 +11,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 RUST = (HERE.parents[1] / "crates/furb-log/src/tables.rs").read_text()
 TABLES = re.search(r'TABLES: &str = r#"(.*?)create temp view', RUST, re.S)[1] + re.search(r'ENTRY: &str = "(.*?)";', RUST, re.S)[1]
 
-def usage(usd, who="", plan=True, **more): return dict({"used": 9, "read": 8, "written": 1, "new": 0, "out": 1, "usd": usd, "plan": plan, "who": who}, **more)
+def usage(usd, who="", plan=True, **more): return dict({"read": 8, "written": 1, "new": 0, "out": 1, "usd": usd, "plan": plan, "who": who}, **more)
 
 def log(home, session, agent, replies, folder="/work/one", born=0, keep=False):
   """The log of an agent as furb makes one, with replies as (when, model, usage). It is a copy when born says how many of them it has from its source."""
@@ -40,8 +40,8 @@ def home_(home, now):
   log(home, "s1", "copy", [*mine, (now - 30, "haiku", usage(.25, b, limits={"five_hour": [.31, now + 3600]}))], born=2)
   log(home, "s2", "main", [(now - 20, "openrouter/x", usage(.75, plan=False)), (now - 10, "codex/y", usage(None, plan=False))], folder="/work/two")
 
-def look(home, program, **asked):
-  got = subprocess.run([sys.executable, "-B", str(program)], input=json.dumps(asked), stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, env=dict(os.environ, FURB_HOME=str(home)), cwd="/")
+def look(home, program, cwd="/", **asked):
+  got = subprocess.run([sys.executable, "-B", str(program)], input=json.dumps(asked), stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, env=dict(os.environ, FURB_HOME=str(home)), cwd=cwd)
   if got.returncode: raise AssertionError("it ends with %s: %s" % (got.returncode, got.stderr[-300:]))
   return got.stdout if "by" in asked else json.loads(got.stdout)
 
@@ -93,7 +93,27 @@ def lifted(home, program, now):
   told = [(got["names"][l[0]], l[1], l[2], l[3] - int(now), [(got["names"][a], usd) for _, a, usd in l[5]]) for l in got["limits"]]
   if told != [("work", "five_hour", .05, 3600, [("main", 3), ("b", 1)])]: return "the limits are %s" % told
 
+def features(home, program, now):
+  """What a person got here since he asked is told with how long he waited, and with what all agents of the folder took. A worktree has the list of its main folder, and what is open, dropped or of another folder is not in it."""
+  main, tree = pathlib.Path(os.path.realpath(str(home.parent)), "shop"), pathlib.Path(os.path.realpath(str(home.parent)), "tree")
+  (main / ".furb/wishes").mkdir(parents=True); tree.mkdir(); (tree / ".git").write_text("gitdir: %s/.git/worktrees/tree\n" % main)
+  one = lambda name, state, took, ago=9, end="ended": '\n[[wish]]\nid = "%s"\nstate = "%s"\nwords = "do %s"\nby hand\nat = %d\n%s = %d\n' % (name, state, name, now - ago - took, end, now - ago)
+  (main / ".furb/wishes/list.toml").write_text("# a head\n" + one("wish1", "done", 600) + one("wish2", "done", 7200, end="changed") + one("wish3", "dropped", 60) + one("wish4", "open", 60) + one("wish5", "done", 60, ago=2 * 86400) + one("wish6", "done", 60, ago=9 * 86400))
+  log(home, "s1", "main", [(now - 86400 * 2, "opus", usage(1, read=2999999)), (now - 5, "opus", usage(4, read=1500000, new=499998))], folder=str(main))
+  log(home, "s2", "main", [(now - 5, "opus", usage(50, read=9000000))])
+  for place in main, tree:
+    said = look(home, program, cwd=str(place), since=now - 3600, by="wish", days=1).split("\n")
+    if said[2:-1] != ["wish2, 2 h 0 min: do wish2", "wish1, 10 min: do wish1"] or "1 h 5 min in the middle, 10 min the fastest, 2 h 0 min the slowest" not in said[0]: return "of today it says %s" % said
+    if "took 2.0M tokens in that time, 75% of them from the cache, and $4.00" not in said[1] or "1.0M tokens and $2.00 for each" not in said[1]: return "the work of today is %s" % said[1]
+  told = [one[0] for one in look(home, program, cwd=str(main), since=now - 3600)["wishes"]]
+  if told != ["wish2", "wish1", "wish5"]: return "the window gets %s" % told
+  said = look(home, program, cwd=str(main), since=now - 3600, by="wish", days=7)
+  if "3 things" not in said or "took 5.0M tokens" not in said: return "of the week it says %s" % said
+  said = look(home, program, since=now - 3600, by="wish", days=1)
+  if not said.startswith("Today nothing that a person asked for in this folder was finished."): return "a folder with no list says %s" % said
+
 CASES = {
+  features: [('one.get("state") == "done" and ', ""), ("ended >= max(first, at)", "True"), ("if one[3] >= first]", "]"), ("if link: return pathlib.Path(link[1])", "pass"), ('one.get("ended", one.get("changed"))', 'one.get("ended")'), ('if session == str(top) or session.startswith("%s/" % top):', "if True:"), ('got["spent"][:days]', 'got["spent"]')],
   once: [("ask.row > coalesce((select row from log where key = (select made from life)), 0) and ", ""), ('.split(" (")[0]', ""), ('1 if said.get("plan") else 2', "1"), ("3 if usd is None else", "2 if usd is None else"), ("+= 1 if usd is None else usd", "+= usd or 0")],
   days: [("if ended < first: continue", ""), ("first = today - 6", "first = today - 20"), ("// 3600 * 3600), known", "// 60 * 60), known"), ("today - (days - 1) * 86400", "0")],
   others: [(' or how == "immutable=1"', ""), ('except sqlite3.Error as no: left.append([session, log.parent.name, str(no)]); continue', "except ZeroDivisionError: pass"), ("left.append([session, log.parent.name, str(no)]); ", ""), ('if log.parent.name[0] == ".": continue', "pass")],

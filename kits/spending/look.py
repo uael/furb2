@@ -4,14 +4,17 @@
 names    each session, agent, account and model once. A row names them by their place here
 rows     [hour, session, agent, account, model, replies, covered by a subscription, to pay, replies that told no price], in dollars at list price
 limits   [account, limit, share used, when it ends, when it began, [[session, agent, dollars]]] of each limit that is open now
+wishes   [name, words, when he asked, when a proof ended it] of what people asked for in this folder and got in these days, the slowest first
+spent    [tokens, of them from the cache, dollars] of all agents of this folder, for today and each of the six days before
 here     the session that asks, by its folder. left are the logs that nobody could read, and late says how many the time did not reach
 
 With {"by": one of BY, "days": 1 to 7} beside it, it says in words what spending() tells an agent.
 A reply that was stopped stands in no log, so it is not in here: 1 % of the price in a day of work.
 The log of an agent is the one truth, so this keeps nothing. The log of a copy begins with the past of its source, which counts there alone. A log is only read."""
-import collections, json, os, pathlib, sqlite3, sys, time
+import collections, json, os, pathlib, re, sqlite3, statistics, sys, time
 
-MOST, LONG = 7, {"five_hour": 5 * 3600, "seven_day": 7 * 86400}  # the seconds that are left before the session ends this, and how long a limit runs, by how its name begins
+DAYS, MOST, LONG = 7, 7, {"five_hour": 5 * 3600, "seven_day": 7 * 86400}  # the seconds that are left before the session ends this, and how long a limit runs, by how its name begins
+LIST = ".furb/wishes/list.toml"  # of the kit wishes
 ASK = """select ask.at, done.at, json_extract(ask.said, '$[2]'), json_extract(done.said, '$[2][2]') from entry as done join entry as ask on ask.row = cast(substr(done.key, 11) as integer)
   where done.row in (select row from log where kind = 'done' and at >= ? and key glob 'done reply*') and ask.kind = 'reply'
   and ask.row > coalesce((select row from log where key = (select made from life)), 0) and json_type(done.said, '$[2][2]') = 'object' order by ask.row"""
@@ -58,15 +61,56 @@ def limits(told, now):
     made.append([account, kind, share, ends, began, [[*one, round(usd, 4)] for one, usd in who.most_common() if usd]])
   return made
 
-BY = "hour", "session", "agent", "account", "model", "limit"  # the first five in the order of a row
+def project(here):
+  """The folder that has the list of the kit wishes: this one or one above, and for a worktree the main folder."""
+  for place in (here, *here.parents):
+    try: link = re.match(r"gitdir: (/.+)/\.git/worktrees/", (place / ".git").read_text())
+    except (OSError, ValueError): link = None
+    if link: return pathlib.Path(link[1])
+    if (place / LIST).is_file(): return place
+  return here
+
+def wishes(top, first):
+  """What people asked for here and got since then. The kit wishes writes each value of its list as JSON, and the Python of a machine can be too old to read TOML."""
+  try: text = (top / LIST).read_text()
+  except (OSError, ValueError): return []
+  found = []
+  for part in ("\n" + text).split("\n[[wish]]\n")[1:]:
+    one = {}
+    for line in part.split("\n"):
+      key, _, said = line.partition(" = ")
+      try: one[key] = json.loads(said)
+      except ValueError: continue  # a person wrote it by hand
+    at, ended = one.get("at"), one.get("ended", one.get("changed"))
+    if one.get("state") == "done" and isinstance(at, int) and isinstance(ended, int) and ended >= max(first, at): found.append([str(one.get("id")), str(one.get("words")), at, ended])
+  return sorted(found, key=lambda one: one[2] - one[3])
+
+BY = "hour", "session", "agent", "account", "model", "limit", "wish"  # the first five in the order of a row
 
 def money(usd): return "${:,.2f}".format(usd)
+
+def lasted(seconds):
+  minutes = round(seconds / 60)
+  return "%d min" % minutes if minutes < 60 else "%d h %d min" % divmod(minutes, 60) if minutes < 1440 else "%d d %d h" % divmod(minutes // 60, 24)
+
+def tokens(n): return "%.0fM" % (n / 1e6) if n >= 1e7 else "%.1fM" % (n / 1e6) if n >= 1e6 else "%.0fk" % (n / 1e3)
+
+def came_true(got, today, days):
+  """How long people waited for what they asked for, and what the agents of the folder took meanwhile."""
+  when, first = "Today" if days == 1 else "In the last %d days" % days, today - 86400 * (days - 1)
+  done = [one for one in got["wishes"] if one[3] >= first]
+  if not done: return "%s nothing that a person asked for in this folder was finished. The kit wishes keeps that list, and prove() ends one." % when
+  took, (used, cached, usd) = [one[3] - one[2] for one in done], [sum(day[n] for day in got["spent"][:days]) for n in range(3)]
+  lines = ["%s %d thing%s that people asked for in this folder %s finished. From the words until a proof: %s in the middle, %s the fastest, %s the slowest." % (when, len(done), "s" * (len(done) > 1), "were" if len(done) > 1 else "was", lasted(statistics.median(took)), lasted(min(took)), lasted(max(took)))]
+  lines.append("All agents of this folder took %s tokens in that time, %.0f%% of them from the cache, and %s at list price. That is %s tokens and %s for each, with the work on what is still open in it." % (tokens(used), 100 * cached / (used or 1), money(usd), tokens(used / len(done)), money(usd / len(done))))
+  return "\n".join(lines + ["%s, %s: %s" % (name, lasted(ended - at), " ".join(said.split())[:120]) for name, said, at, ended in done[:30]])
 
 def words(got, today, by, days):
   """The same in lines, the largest first."""
   names, rows, lines, sums = got["names"], [row for row in got["rows"] if row[0] >= today - (days - 1) * 86400], [], {}
   hour = lambda at: time.strftime("%a %d %b %H:%M", time.localtime(at))
   whose = lambda session, agent: names[agent] if names[session] == got["here"] else "%s in %s" % (names[agent], names[session])
+  if by == "wish": return came_true(got, today, days)
   if by == "limit":
     for account, kind, share, ends, began, who in got["limits"]:
       whole = sum(one[2] for one in who) or 1
@@ -93,6 +137,7 @@ def main():
   today = int(asked.get("since") or time.mktime(time.localtime(now)[:3] + (0, 0, 0, 0, 0, -1)))
   first = today - 6 * 86400
   names, rows, told, left, late, folders = {}, {}, [], [], 0, {}
+  top, spent = project(pathlib.Path.cwd()), [[0, 0, 0] for _ in range(DAYS)]
   known = lambda name: names.setdefault(name, len(names))
   for changed, log in logs(home):
     if changed < min(first, now - 7 * 86400): break
@@ -107,11 +152,13 @@ def main():
       if usd is None and not said.get("read") and not said.get("out") and not said.get("new"): continue  # nobody was asked
       told.append((at, known(account), known(session), known(log.parent.name), usd or 0, said.get("limits") or {}))
       if ended < first: continue
+      if session == str(top) or session.startswith("%s/" % top):
+        for n, more in enumerate((sum(said.get(part) or 0 for part in ("read", "written", "new", "out")), said.get("read") or 0, usd or 0)): spent[max(0, int((today + 86399 - ended) // 86400))][n] += more
       row = rows.setdefault((int(today + (ended - today) // 3600 * 3600), known(session), known(log.parent.name), known(account), known(model or "")), [0, 0, 0, 0])
       row[0] += 1
       row[3 if usd is None else 1 if said.get("plan") else 2] += 1 if usd is None else usd
   told.sort(key=lambda one: one[0])
-  got = {"rows": [[*key, row[0], round(row[1], 4), round(row[2], 4), row[3]] for key, row in rows.items()], "limits": limits(told, now), "names": list(names), "here": os.getcwd(), "left": left, "late": late}
+  got = {"rows": [[*key, row[0], round(row[1], 4), round(row[2], 4), row[3]] for key, row in rows.items()], "limits": limits(told, now), "names": list(names), "here": os.getcwd(), "wishes": wishes(top, first), "spent": spent, "left": left, "late": late}
   print(words(got, today, asked["by"], asked.get("days", 1)) if "by" in asked else json.dumps(got))
 
 if __name__ == "__main__": main()
