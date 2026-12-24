@@ -118,12 +118,13 @@ struct Owed {
   waits: Vec<(Rc<str>, String)>,
 }
 
-/// So many sandboxes are open at once, beside those that wait for nobody.
-const OPEN: usize = 10;
+/// So many sandboxes are open at once, beside those that wait for nobody. With fewer than there are agents at work each event closes one and opens
+/// another, whose whole memory the loop then reads: with 10 places and 22 at work a client waited 8.6 s for a word.
+const OPEN: usize = 32;
 /// The seconds for which one that is idle keeps its place, since to save it and to open it again costs more than that is worth.
 const WARM: f64 = 2.0;
 /// The seconds for which an idle agent keeps its place while nobody waits for one. The main agent keeps it for good, since people come in there.
-const STAYS: f64 = 60.0;
+const STAYS: f64 = 600.0;
 /// The room for a memory is kept up to this size, in bytes.
 const KEPT: usize = 64 << 20;
 
