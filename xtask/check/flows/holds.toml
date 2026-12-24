@@ -1,6 +1,6 @@
 goal = "One key holds the agent that he looks at and lets it go on, and the foot names what that key brings back."
 model = """
-await bash("sleep 4")
+await bash("sleep 9")
 print("go on")
 ---
 say("It is rea" + "dy.")
@@ -10,7 +10,10 @@ steps = [
   "until=⌃Z hold|\\^Z hold",
   "keys=<ctrl+z>",
   "until=let main go on",
-  "until=paused",
+  "until=paused, 1 still runs",
+  "gone=/pause",
+  "gone=Working",
   "keys=<ctrl+z>",
   "until=It is ready",
+  "gone=/resume",
 ]

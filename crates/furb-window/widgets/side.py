@@ -16,7 +16,7 @@ def stands(agent):
   works = [a for a in going() if a.agent == agent] or [a for a in running(agent) if a.kind == "reply"]
   on = [a for a in running(agent) if a.kind == "ask" and not posture(a.words)]
   if still := told_state(agent):  # what it began before runs on, and one step of it may think now
-    if works: return 1, ("  ", ""), min(a.at for a in works), [*still[:3], ("  ", ""), *doing(agent)[0]]
+    if any(a.kind == "reply" for a in works): return 1, ("  ", ""), min(a.at for a in works), [*still[:4], ("  ", ""), *doing(agent)[0]]
     if states(agent)[0][0]["state"] == "stuck": return 0, ("■ ", "warn"), states(agent)[0][1], still
     return 3, ("‖ ", "warn"), states(agent)[0][1], still
   if works: did_last[agent] = me.now, min(open_ or [a.at for a in works]), doing(agent)[0] if any(a.agent == agent for a in going()) else [("working", "dim")]

@@ -1,0 +1,25 @@
+goal = "He pauses an agent on which another one waits: that one is not asked for a reply, reads it as a quiet row, and /agents says who waits for whom."
+model = '''
+if me.name == "main":
+  a = ask(str, "look at the beds", await start_agent("pump"))
+  say("Pump " + "began")
+  await a
+else:
+  await bash("sleep 300")
+---
+say("I was " + "asked")
+'''
+steps = [
+  "size=160x40",
+  "keys=go<enter>",
+  "until=Pump began",
+  "until=pump +sleep 300",
+  "keys=/pause pump<enter>",
+  "until=pump +paused",
+  "until=pump is paused by",
+  "wait=2",
+  "gone=I was asked",
+  "gone=/run pass",
+  "keys=/agents<enter>",
+  "until=main +waits for pump",
+]

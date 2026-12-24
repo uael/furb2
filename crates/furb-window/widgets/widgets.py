@@ -79,7 +79,7 @@ def top():
   before, _, last = at.rstrip("/").rpartition("/") if (away := at != homed(me.folder) or not homeless(me.folder, getattr(me, "session", ""))) else ("", "", "no folder")
   here = [p["name"][1:] for p in others() if p["here"]] if me.linked else []
   right = [] if me.linked and (me.whole or view.agent in dict(halted)) else [*shine("loading the session" if me.linked else me.why or "starting", "warn"), (f" {int(me.now - since)}s" if me.now - (since := me.since or me.began) >= 1 else "", "dim")]
-  if me.linked and (still := told_state(view.agent, 40)): right = [("‖ ", "warn"), *(still if me.width >= 100 else still[:3]), ("   ", "")]
+  if me.linked and (still := told_state(view.agent, 40)): right = [("‖ ", "warn"), *(still if me.width >= 100 else still[:4]), ("   ", "")]
   if here: right = [(short(", ".join(here), 40) + " here", "dim"), *right]
   if (fits_ := not right or me.width >= 80) and not me.beside and len(some) > 1: right += [("   ", ""), (f"{len(some)} agents", "ember glow", "key ctrl+b")] if any(a.agent != view.agent for a in going()) else [(f"   {len(some)} agents", "dim", "key ctrl+b")]
   if me.linked and fits_ and not me.beside and not fresh(): right += brief(view.agent)
@@ -421,8 +421,8 @@ def told_state(agent, words=60):
   """How an agent stands by its own word, as pieces with one to press that ends it, or none."""
   for how, at in states(agent)[:1]:
     if how["state"] == "stuck": return [("cannot go on", "warn", f"goes {agent}")]  # why stands once at the input, for all of that cause
-    who, why = how.get("who", "").lstrip("@"), short(how.get("why") or "", words)
-    return [(how["state"], "bold"), ("  ", ""), (how.get("does") or "go on", "accent", f"goes {agent}"), (f"  by {who}" if who and who != agent else "", "dim"), (f": {why}" if why else "", "dim")]
+    who, why, n = how.get("who", "").lstrip("@"), short(how.get("why") or "", words), sum(a.agent == agent for a in going())
+    return [(how["state"], "bold"), (f", {n} still run{'s' * (n == 1)}" if n else "", "dim"), ("  ", ""), (how.get("does") or "go on", "accent", f"goes {agent}"), (f"  by {who}" if who and who != agent else "", "dim"), (f": {why}" if why else "", "dim")]
   return []
 @click("goes")
 def _(agent):

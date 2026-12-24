@@ -26,7 +26,7 @@ A filter of `fork(keep=..)` runs once, in the source, so its fault stands at the
 | A person who paused it through another agent stands as `for ada:` before the reason of that agent. The first agent of a session is paused by a person alone | 85. A word that names the person (40): an agent could say it of one who did nothing |
 | A word of a person ends it, for that agent alone, which says that the others stay paused. The word of another agent ends none | 90. `/resume` alone (55): he had to know a command |
 | It holds all that this agent began, and `/resume` goes the same way | 84. Only what came with it goes on (70): one act must wake all that he paused |
-| Who waits for a paused one reads so once. Its end is told to nobody | 82. Silence (0) |
+| Who waits for a paused one reads so with the next thing that it is asked, and who asks it later reads so at once. Its end is told to nobody | 86. Each at once (50): the key of a person cost a reply of each one that waited. Silence (0) |
 | `step()` lets one reply go, and the pause stands again as soon as that one is asked | 85. After its end (60): no window says meanwhile that it is paused |
 
 ## What a person asks

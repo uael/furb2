@@ -51,3 +51,11 @@ def _(below):
   for one in below or []:
     if one.slash == ("/resume" if held(state("view").agent) else "/pause"): one.does, one.key = holds, "ctrl+z"
   return below
+
+@wrap("talk")
+def _(below, i):
+  """A pause is a state, which the top and the foot tell for as long as it holds: neither the command nor its bare end is a message. One that failed says why."""
+  if getattr(i, "plain", False) and re.match(r"/(pause|resume|wake)\b", i.text): return None
+  if getattr(i, "answers", False) and not getattr(i, "failed", False) and re.match(r"/(pause|resume|wake)\b", i.about or ""): return None
+  if getattr(i, "plain", False) and i.text[:12] == "/run pass  #": return column("", text((i.text[12:].strip().partition(" What you asked")[0], "dim"), left=2, cut=True))
+  return below

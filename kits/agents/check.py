@@ -53,9 +53,14 @@ PLANTS = [
   ("what an agent began goes on while it is paused", "  start(_below, how)\n", ""),
   ("what was held with an agent stays so after its end", '  if what == "resume": start(_below)\n', ""),
   ("a word to one agent wakes what it began", '    a.cancel()\n    me.step = None\n', '    _pause("", "resume")\n'),
-  ("who waits for a paused agent reads nothing", "  for p in [*asks.values()]: _waits_for(p, how)\n", ""),
+  ("who waits for a paused agent reads nothing", "  for p in [*asks.values()]: start(_waits_for, p, how)", "  pass"),
+  ("the key of a person asks a model of each that waits", "  if asks_now: send", "  if True: send"),
+  ("who paused it is named twice", '  if who[0] == "@": why = re.sub', '  if False: why = re.sub'),
+  ("one that runs a command is told as idle", "if owes or runs > 0 else", "if owes else"),
+  ("one that waits for an agent is told as at work", "if on and runs <= len(on) else", "if False else"),
+  ("a task is cut inside of a word", '(text[:most].rpartition(" ")[0] or text[:most])', "text[:most]"),
   ("who asks a paused agent reads nothing", "  if id in asks and (a := getattr(me, \"paused\", None)) and not a.done(): _waits_for(", "  if False: _waits_for("),
-  ("who passed a pause on is told of it", 'p.asker not in (me.name, how["who"])', "p.asker != me.name"),
+  ("who passed a pause on is told of it", 'p.asker in (me.name, how["who"])', "p.asker == me.name"),
   ("an agent pauses the first one", 'if what == "pause" and who[0] != "@" and "by" not in me.given', "if False"),
   ("an agent that rests is woken to be paused", ' and not one.get("rests")]', "]"),
   ("the word of another agent ends a pause", '  if who[0] != "@" or to[:1] == "@": return\n', ""),
@@ -290,14 +295,18 @@ def held_below(texts, Walk):
   w.step("command", "@ada", "/resume")
   if (told := looked(w)) != {"judge": "/resume"}: return f"one /resume tells {told}"
   w, give = begun(texts, Walk, "main"); said, step = [], w.kernel.step
-  def heard(data): got = step(data); said.extend((c[2], c[4]) for c in json.loads(got)["calls"] if c[0] == "say" and "is paused by" in c[4]); return got
+  def heard(data): got = step(data); said.extend((c[0], c[2], str(c)) for c in json.loads(got)["calls"] if c[0] in ("say", "talk") and "is paused by" in str(c)); return got
   w.kernel.step = heard; told = lambda: said
   w.step("ask", "ask90", "int", "one", [], "look"); w.step("ask", "ask91", "int", "two", [], "main")
   w.step("command", "main", "/pause name= minutes=0 for ada: too fast")
-  if [to for to, _ in told()] != ["look"]: return f"of who waits for it these are told {told()}"
+  if [one[:2] for one in told()] != [("talk", "look")]: return f"of who waits for it these are told {told()}"
   w.step("ask", "ask92", "int", "three", [], "window")
-  if [to for to, _ in told()] != ["look", "window"]: return f"of who asks a paused agent these are told {told()}"
-  if "hand is paused by main: for ada: too fast" not in told()[0][1]: return f"who waits reads {told()[0][1]}"
+  if [one[:2] for one in told()] != [("talk", "look"), ("say", "window")]: return f"of who asks a paused agent these are told {told()}"
+  w2, _ = begun(texts, Walk); w2.step("command", "@ada", "/pause name= minutes=0 for ada: too fast")
+  if held(w2)[0][3][0]["why"] != "too fast": return f"who paused it is named twice: {held(w2)}"
+  if "hand is paused by main: for ada: too fast" not in told()[0][2]: return f"who waits reads {told()[0][2]}"
+  w, give = begun(texts, Walk); give("say('here')"); w.step("command", "pump", "/run pass  # pump is paused")
+  if waiting(w, "reply") or "pump is paused" not in str(w.furb.inbox): return f"that another agent is paused asks a model, or is lost: {w.open}"
 
 def crafted(texts, Walk):
   """The main agent runs the programs of the settings as its own first replies, before it hears anybody, and an agent that another one made runs none of them."""
@@ -319,8 +328,10 @@ def together(texts, Walk):
   give("print([one['name'] for one in await agents()])"); [(name, _)] = waiting(w, "agents"); w.give(name, all)
   if not any("['main']" in t[1] for t in w.furb.history + w.furb.inbox): return "one that has ended stands in the list"
   give("got = await agents(); print(got, len(got[0]['asks']['ask9']['text']))"); [(name, _)] = waiting(w, "agents"); w.give(name, [{"name": "main", "ended": False, "model": "haiku", "used": 41000, "asks": {"ask9": {"text": "a word " * 90}}}, {"name": "helper", "asks": {}}, *({"name": f"judge{n}", "rests": True, "asks": {}} for n in range(150))])
-  read_ = next((t[1] for t in w.furb.history + w.furb.inbox if "main  at work  haiku  41k  ask9: a word" in t[1]), "")
+  read_ = next((t[1] for t in w.furb.history + w.furb.inbox if "main  at work  haiku  41k  a word" in t[1]), "")
   if not read_.endswith("... 630") or "\nIdle, 1: helper\nAt rest until a word comes, 150: judge0, judge1" not in read_ or len(read_) > 900: return f"a list of agents is printed as {read_ or w.furb.inbox[-1:]}"
+  give("print(await agents())"); [(name, _)] = waiting(w, "agents"); w.give(name, [{"name": "main", "open": 3, "asks": {}}, {"name": "pump", "open": 1, "asks": {"ask9": {"text": "look at the beds", "who": "main"}}}, {"name": "beds", "asks": {"ask8": {"text": "count " * 30, "who": "door"}}}, {"name": "door", "open": 1, "asks": {}}])
+  if (read_ := next((t[1] for t in w.furb.history + w.furb.inbox if t[0][:5] == "from " and "look at the beds" in t[1]), "").strip().split("\n")) != ["main  at work    0k  " + ("2" if w.furb.me.name == "main" else "3") + " calls", "pump  at work    0k  look at the beds", "beds  at work    0k  " + "count " * 9 + "count …", "door  waits for beds    0k"]: return f"who works and who waits is told as {read_}"
   give("print((await agents())[0])"); [(name, _)] = waiting(w, "agents"); w.give(name, [{"name": "main", "ended": False, "asks": {"ask9": {"text": "a word " * 90}}}])
   if not any(" ...'}}}" in t[1] and len(t[1]) < 300 for t in w.furb.history[-3:] + w.furb.inbox): return f"an agent of the list is printed whole: {w.furb.inbox[-1:]}"
   give("print(await models())"); [(name, _)] = waiting(w, "models"); w.give(name, [{"name": "one/x", "efforts": ["low"], "ready": True}, {"name": "two", "efforts": [], "ready": False}])

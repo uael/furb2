@@ -58,10 +58,12 @@ class _All(list):
   """The list of agents. Printed, one line says how each one stands that owes something or stands still, and the others are names: whole it was 18,000 tokens, and who printed it wanted a name. The value has all."""
   def __repr__(self):
     rows, rest = [], {"Idle": [], "At rest until a word comes": [], "Ended": []}
+    asked = [(ask.get("who"), other["name"]) for other in self for ask in (other.get("asks") or {}).values()]
     for one in self:
-      owes = " | ".join(f"{id}: {' '.join(str(ask.get('text') or '').split())[:60]}" for id, ask in (one.get("asks") or {}).items() if id not in ("room", "setup"))
-      state = "ended" if one.get("ended") else "rests" if one.get("rests") else "stands still" if one.get("halted") else "at work" if owes else "idle"
-      if state in ("at work", "stands still"): rows.append(f"{one['name']}  {state}  {one.get('model') or ''}  {(one.get('used') or 0) // 1000}k  {owes or one['halted']}"[:240])
+      owes = " | ".join(_short(ask.get("text") or "") for id, ask in (one.get("asks") or {}).items() if id not in ("room", "setup"))
+      runs, on = (one.get("open") or 0) - (one["name"] == me.name), [to for who, to in asked if who == one["name"]]  # this look itself is one of your calls
+      state = "ended" if one.get("ended") else "rests" if one.get("rests") else "stands still" if one.get("halted") else f"waits for {', '.join(dict.fromkeys(on))}" if on and runs <= len(on) else "at work" if owes or runs > 0 else "idle"
+      if state not in ("idle", "rests", "ended"): rows.append(_short(f"{one['name']}  {state}  {one.get('model') or ''}  {(one.get('used') or 0) // 1000}k  {one.get('halted') or owes or ('' if state[:5] == 'waits' else f"{runs} call{'s' * (runs != 1)}")}".rstrip(), 240))
       else: rest[{"idle": "Idle", "rests": "At rest until a word comes", "ended": "Ended"}[state]].append(one["name"])
     more = [f"{state}, {len(names)}: {', '.join(names)}" for state, names in rest.items() if names]
     return "\n".join([*rows, *(row if len(row) <= 600 else f"{row[:600]} ..." for row in more)])
@@ -70,6 +72,11 @@ class _All(list):
 class _One(dict):
   """An agent of the list. Printed, each long text is cut and what is empty is left out. The value has all."""
   def __repr__(self): return repr(_cut(dict(self)))
+
+def _short(text, most=60):
+  """The first words of a text, with a sign where more follow."""
+  text = str(text).replace("\n", " ").strip()
+  return text if len(text) <= most else (text[:most].rpartition(" ")[0] or text[:most]) + " …"
 
 def _cut(value):
   if isinstance(value, str): return value if len(value) <= 80 else f"{value[:80]} ..."
@@ -130,6 +137,7 @@ def step(name=""):
 def _pause(name, what, why="", minutes=0, sure=False):
   """A pause is an open ask to people that holds the next reply: it outlives a restart, and each window reads there that it is a state and no question, who paused, why, since when and until when. Anyone can end it."""
   who = getattr(asking.get(), "who", "") or me.name
+  if who[0] == "@": why = re.sub(rf"^for {re.escape(who[1:])}(: |$)", "", why)
   if name not in ("", me.name) and why and who[0] == "@" and not sure: return _meant(name, what, why, minutes)
   if name not in ("", me.name): return talk(name, command=_order_of(what, who, why, minutes))
   held = (a := getattr(me, "paused", None)) and not a.done()
@@ -142,7 +150,7 @@ def _pause(name, what, why="", minutes=0, sure=False):
   if what != "pause" or held: return
   _held(how := {"state": "paused", "who": who, "why": why.strip(), "until": minutes and loop().time() + 60 * minutes, "wake": "/resume"})
   start(_below, how)
-  for p in [*asks.values()]: _waits_for(p, how)
+  for p in [*asks.values()]: start(_waits_for, p, how)  # not as the person, whose words would ask a model there
 
 def _order_of(what, who, why, minutes): return f"/{what}" + f" name= minutes={minutes} {f'for {who[1:]}: ' * (who[0] == '@')}{why}".rstrip(": ") * (what == "pause")
 
@@ -154,13 +162,16 @@ async def _below(how=None):
   for name in me.below: talk(name, command=line)
   if not how: me.below = []
 
-def _waits_for(p, how):
-  """Another agent that waits for this one reads that it is paused, but for the one that passed the pause on."""
-  if p.asker and "@" not in p.asker and p.asker not in (me.name, how["who"]): send("say", p.asker, "", f"{me.name} is paused by {how['who'].lstrip('@')}{': ' * bool(how['why'])}{how['why']}. What you asked of it waits until it goes on.")
+def _waits_for(p, how, asks_now=False):
+  """Another agent that waits for this one reads that it is paused, but for the one that passed the pause on. It is in what that one reads next, and asks no model: the key of a person costs no reply."""
+  if not p.asker or "@" in p.asker or p.asker in (me.name, how["who"]): return
+  told = f"{me.name} is paused by {how['who'].lstrip('@')}{': ' * bool(how['why'])}{how['why']}. What you asked of it waits until it goes on."
+  if asks_now: send("say", p.asker, "", told)  # it can still take another one
+  else: talk(p.asker, command=f"/run pass  # {told}")  # who gets a command reads its line, and is not asked
 
 @on("ask")
 def _asked_paused(id, *_):
-  if id in asks and (a := getattr(me, "paused", None)) and not a.done(): _waits_for(asks[id], a.what[1][3][0])
+  if id in asks and (a := getattr(me, "paused", None)) and not a.done(): _waits_for(asks[id], a.what[1][3][0], True)
 
 async def _meant(name, what, why, minutes):
   """What a person typed after /pause is a reason when no agent has its first word as a name."""
