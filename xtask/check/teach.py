@@ -524,12 +524,15 @@ def control():
   if [code for _, _, code, _ in replies(Log(broke))] != ["await plan()\n"] or replies(Log(broke[:1])): faults.append("replies() leaves out a program that raised, or takes one that still runs")
   with tempfile.TemporaryDirectory() as to:
     ended = lambda name, new, read: ["done", name, ["pass", None, {"new": new, "read": read, "out": 10}], None]
-    with contextlib.closing(sqlite3.connect(f"{to}/log")) as db:
+    bench.STORE = pathlib.Path(to); (log := bench.STORE / "runs/one/log").parent.mkdir(parents=True)
+    with contextlib.closing(sqlite3.connect(log)) as db:
       db.execute("create table log(row integer primary key, at, kind, said)"); db.execute("create view entry as select * from log")
-      for many, rows in ((2, [["created"], ["reply", "ask1", "haiku", 0, [["ask1", "x" * 320]]], ended("reply2", 100, 0), ["reply", "ask1", "haiku", 1, [["reply2", "x" * 320]]], ["stop", None, "reply4"]]), (1, [["created"], ["reply", "ask7", "haiku", 2, [["ask7", "y"]]], ended("reply7", 5, 200)])):
+      for many, rows in ((2, [["created"], ["reply", "ask1", "haiku", 0, [["ask1", "x" * 320]]], ended("reply2", 100, 0), ["reply", "ask1", "haiku", 1, [["reply2", "x" * 320]]], ["stop", None, "reply4"]]), (1, [["created"], ["reply", "ask7", "haiku", 2, [["ask7", "y"]]], ended("reply7", 5, 200)]), (2, [["reply", "ask7", "haiku", 3, [["reply7", "z"]]], ended("reply9", 5, 205)])):
         for words in rows: db.execute("insert into log(at, kind, said) values ((select 1 + count(*) from log), ?, ?)", [words[0], json.dumps(words)])
         db.commit()
-        if len(got := bench.replies(f"{to}/log")) != many or got[-1] != [(5 + 200, 200, 10), (200, 100, 10)][many - 1]: faults.append(f"the replies of a log are counted wrong, {many} of its own: {got}")
+        if len(got := bench.replies(log)) != many or got[-1] != {5: (200, 100, 10), 8: (205, 200, 10), 10: (210, 205, 10)}[db.execute("select max(row) from log").fetchone()[0]]: faults.append(f"the replies of a log are counted wrong, {many} of its own: {got}")
+    with contextlib.redirect_stdout(io.StringIO()) as told_: bench.why("one")
+    if "'replies': 2" not in told_.getvalue(): faults.append(f"why() counts another number of replies: {told_.getvalue()}")
   if [note for note in answers(Log([("main", 1, "wrote", ["", "reply1", 0, "ceiling(2)\n"]), ("main", 2, "reply", ["", "", "haiku/low", "", [["from reply1", "Traceback (most recent call last)\nNameError: name 'ceiling' is not defined"]]])])) if note.startswith("+ceiling")]: faults.append("answers() counts a call of a name that nothing binds")
   asked_model, knew = ("main", 1, "reply", ["", "", "haiku/low"]), ("main", 3, "answer", ["", "", "", "x"])
   if [at_once(Log(rows))[0][0] for rows in ([asked_model, knew], [asked_model, ("main", 2, *asked_model[2:]), knew])] != ["+", "2"]: faults.append("at_once() counts the replies wrong")

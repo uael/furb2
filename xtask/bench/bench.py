@@ -639,11 +639,11 @@ def why(*runs):
   """The tokens of a run of furb by cause: a part of the past is paid again by each reply after it."""
   cost, count, calls = collections.Counter(), collections.Counter(), r"\b(?:bash|read|write|ask|files)\("
   for log in [path for run in runs for path in sorted((STORE / "runs" / run).glob("log*"))]:
-    with opened(log) as db: said = [(row, kind, json.loads(words)) for row, kind, words in db.execute("select row, kind, said from entry order by row")]; [own], = db.execute("select max(row) from log where kind = 'created'")
+    with opened(log) as db: said = [(row, kind, json.loads(words)) for row, kind, words in db.execute("select row, kind, said from entry order by row")]; [born], = db.execute("select max(row) from log where kind = 'created'")
     past, asked, start = [], {}, None
     for row, kind, words in said:
       if kind == "reply": asked[f"reply{row}"] = past = [*past[:words[3]], *map(tuple, words[4])]
-      if kind != "done" or row < own or words[1] not in asked or not words[2] or not words[2][2]: continue
+      if kind != "done" or row < born or words[1] not in asked or not words[2] or not words[2][2]: continue
       parts, (code, _, one) = asked[words[1]], words[2]; sent, long = sum(one.get(k) or 0 for k in ("read", "written", "new")), sum(len(text) for _, text in parts)
       start = max(0, sent - long / 3.2) if start is None else start; each, seen = (sent - start) / max(1, long), set()
       cost["the start: rules and kits"] += start; cost["written by the model"] += one.get("out") or 0; count.update(replies=1, calls=len(re.findall(calls, code)), missed=(one.get("written") or 0) + (one.get("new") or 0))
