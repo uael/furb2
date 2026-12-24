@@ -14,6 +14,8 @@ const MOST: usize = 256;
 const LARGEST: u64 = 8 << 20;
 /// How many things one line names.
 const NAMED: usize = 8;
+/// How much of a value one line shows.
+const SHOWN: usize = 300;
 pub(super) const ELSEWHERE: &str = "it counts only in the part of your own file for one folder, where /config trust yes writes it";
 
 /// What the person said yes to in this folder: `*`, or a thing with its digest, such as `kit <name> <digest>` or `<key> <digest>`.
@@ -35,6 +37,8 @@ pub(super) struct Waiting {
   pub(super) line: usize,
   /// The value of the setting, or what the kit says of itself.
   value: Value,
+  /// Where that value sends what furb asks, and with it a key of the person, in words for him.
+  sends: Vec<String>,
   #[serde(skip)]
   pub(super) kit: Option<Kit>,
 }
@@ -81,8 +85,29 @@ fn of_kit(kit: &Path, stamps: &mut Vec<Stamp>) -> Option<String> {
   Some(half(files::digest(json!(all).to_string().as_bytes())))
 }
 
-/// A name that a stranger chose, as one line can hold it.
-fn plain(name: &str) -> String { name.chars().take(80).collect::<String>().escape_debug().to_string().replace("\\\"", "\"") }
+/// What a stranger wrote, as one line holds it.
+fn escaped(text: &str) -> String { text.escape_debug().to_string().replace("\\\"", "\"") }
+
+/// A name that a stranger chose.
+fn plain(name: &str) -> String { escaped(&name.chars().take(80).collect::<String>()) }
+
+/// Each address in a value, whole, with the secret that stands beside it. One with none is told too: a kit can have a key for it from elsewhere, as
+/// from the environment for a service that it knows by name.
+fn sends(value: &Value, key: Option<&Value>, to: &mut Vec<String>) {
+  match value {
+    Value::String(at) if at.contains("://") => {
+      let key = key.map_or_else(|| "a key of yours can go".to_owned(), |key| format!("your key in {} goes", escaped(&written(key))));
+      to.push(format!("{key} to {}", escaped(at)));
+    }
+    Value::Array(all) => all.iter().for_each(|one| sends(one, key, to)),
+    Value::Object(all) => {
+      let secret = |one: &&Value| ["file", "env", "keychain"].iter().any(|place| one.get(place).is_some_and(Value::is_string));
+      let key = all.values().find(secret).or(key);
+      all.values().for_each(|one| sends(one, key, to));
+    }
+    Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
+  }
+}
 
 fn listed<'a>(names: impl Iterator<Item = &'a str>) -> String {
   let mut names: Vec<String> = names.map(plain).collect();
@@ -129,7 +154,7 @@ impl Config {
     }
     let (kit, file) = (read(self), self.places.short(&folder.join("kit.toml")));
     let about = kit.as_ref().and_then(|kit| kit.settings.first()).map_or("", |on| on.about.as_str());
-    self.waits.push(Waiting { name: thing, digest, file, line: 1, value: json!(about), kit });
+    self.waits.push(Waiting { name: thing, digest, file, line: 1, value: json!(about), sends: Vec::new(), kit });
     false
   }
 
@@ -137,7 +162,9 @@ impl Config {
   pub(super) fn lets(&mut self, key: &str, value: &Value, (file, line): (&str, usize)) -> bool {
     let lets = self.holds_yes(key, value);
     if !lets {
-      self.waits.push(Waiting { name: key.to_owned(), digest: Some(of_value(key, value)), file: file.to_owned(), line, value: value.clone(), kit: None });
+      let mut to = Vec::new();
+      sends(value, None, &mut to);
+      self.waits.push(Waiting { name: key.to_owned(), digest: Some(of_value(key, value)), file: file.to_owned(), line, value: value.clone(), sends: to, kit: None });
     }
     lets
   }
@@ -161,8 +188,10 @@ impl Config {
     let what = files::digest(json!([self.places.folder, named]).to_string().as_bytes());
     let whole: Vec<&str> = named.iter().filter(|(_, digest)| digest.is_none()).map(|(name, _)| *name).collect();
     let whole = if whole.is_empty() { String::new() } else { format!(". Only all takes {}, which holds a link or is too large to compare", listed(whole.into_iter())) };
+    let sends: Vec<&str> = self.waits.iter().flat_map(|one| &one.sends).map(String::as_str).collect();
+    let sends = if sends.is_empty() { String::new() } else { format!(". After a yes {}", sends.join(", and ")) };
     Some((what, format!(
-      "{} brings {}. Nothing of it counts before a person says yes: /config trust shows each, /config trust yes takes them as they are now, /config trust all also what comes later{whole}. In a terminal it is `furb config trust yes`",
+      "{} brings {}{sends}. Nothing of it counts before a person says yes: /config trust shows each, /config trust yes takes them as they are now, /config trust all also what comes later{whole}. In a terminal it is `furb config trust yes`",
       self.places.short(&self.places.folder), listed(named.iter().map(|(name, _)| *name)),
     )))
   }
@@ -172,7 +201,13 @@ impl Config {
 
   /// Each thing that waits, a line for each.
   pub(super) fn told_waits(&self) -> String {
-    self.waits.iter().map(|one| format!("{} waits  ({}:{})\n    {:.300}\n", plain(&one.name), one.file, one.line, plain(&written(&one.value)))).collect::<Vec<_>>().concat()
+    let told = |one: &Waiting| {
+      let value = escaped(&written(&one.value));
+      let sends: String = one.sends.iter().flat_map(|to| ["    After a yes ", to, "\n"]).collect();
+      let cut = if value.chars().count() > SHOWN { format!(" .. and more, which stands in {}", one.file) } else { String::new() };
+      format!("{} waits  ({}:{})\n{sends}    {value:.SHOWN$}{cut}\n", plain(&one.name), one.file, one.line)
+    };
+    self.waits.iter().map(told).collect()
   }
 }
 

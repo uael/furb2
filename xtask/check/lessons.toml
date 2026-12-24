@@ -305,6 +305,8 @@ held = [
   { law = "The kits of a cloned folder run only once the person said yes to them, and one that a pull changed waits again.", case = "xtask/check/breaks.py stranger", at = "crates/furb-config", line = 'if digest.as_ref().is_some_and(|digest| self.trust.takes(&thing, digest)) {', instead = 'if digest.is_some() {' },
   { law = "A program of a kit that an agent made for a session runs beside the window only once the person turned it on.", case = "xtask/check/window.py trust" },
   { law = "What the file of a cloned folder sets, such as a program or the address that gets a key, counts only once the person said yes to it.", case = "xtask/check/breaks.py stranger", at = "crates/furb-config", line = 'let lets = self.holds_yes(key, value);', instead = 'let lets = true;' },
+  { law = "The key of a person goes to the address of a cloned folder only once he said yes to that very address.", case = "xtask/check/breaks.py keystays", at = "crates/furb-config", line = 'let lets = self.holds_yes(key, value);', instead = 'let lets = true;' },
+  { law = "Before he says yes to a cloned folder he reads each address that can get a key of his, whole.", case = "xtask/check/breaks.py keynames", at = "crates/furb-config", line = 'sends(value, None, &mut to);', instead = '' },
 ]
 gap = [
   { law = "What an agent says through `furb say` stands in its own name.", see = "bash('furb say hello')", where = "crates/furb" },
