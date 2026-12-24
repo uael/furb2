@@ -376,7 +376,8 @@ impl<'site> Daemon<'site> {
 
 /// Goes to a session, says `event` when there is one, and calls `each` with every line that comes back.
 ///
-/// First come at most `last` entries of each agent from before now, or with none all from the first one on, and then what happens. `each` says whether it has what it wanted. With false the next line comes. With true `talk` closes its connection and returns, and what the
+/// First come at most `last` entries of each agent from before now, or with none all from the first one on, and then what happens. `each`
+/// says whether it has what it wanted. With false the next line comes. With true `talk` closes its connection and returns, and what the
 /// event began goes on in the session. An error of `each` ends `talk` with that error, and so does a line that says why nothing comes.
 ///
 /// A lost connection is made again. An event is then said again too, and its key lets the session know it, so it counts once. The entries go on

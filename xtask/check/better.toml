@@ -189,7 +189,7 @@ better = "less"
 old = { value = 1, at = 2026-12-22, revision = "815078e8f", by = "xtask/check/lessons.toml: a message was sent again after the link came back" }
 new = "uv run -q --no-project -p 3.15 --with pyte python -B xtask/check/sent.py"
 long = "it sends 1,000 messages"
-last = { value = 1, at = 2026-12-24, revision = "2e972334b", load = 90 }
+last = { value = 1, at = 2026-12-24, revision = "42d7803e8", load = 98 }
 owner = "protocol"
 
 [silent]
@@ -217,7 +217,7 @@ better = "less"
 old = { value = 28, at = 2026-12-23, revision = "815078e8f", by = "each entry of xtask/check/lessons.toml happened there" }
 new = "uv run -q --no-project -p 3.14 python -B xtask/check/lessons.py --whole mistake | grep -oE 'still open, [a-z-]+' | sort -u | wc -l"
 find = '(\d+)'
-last = { value = 6, at = 2026-12-24, revision = "837b7d289", load = 222 }
+last = { value = 1, at = 2026-12-24, revision = "cf91da17e", load = 80 }
 owner = "dx"
 
 [good-parts]
@@ -227,7 +227,7 @@ better = "less"
 old = { value = 0, at = 2026-12-23, revision = "815078e8f", by = "each part comes from there" }
 new = "uv run -q --no-project -p 3.14 python -B xtask/check/lessons.py --whole good | grep -oE 'still open, [a-z-]+' | sort -u | wc -l"
 find = '(\d+)'
-last = { value = 0, at = 2026-12-24, revision = "837b7d289", load = 234 }
+last = { value = 0, at = 2026-12-24, revision = "cf91da17e", load = 92 }
 owner = "dx"
 
 [uses]
@@ -387,5 +387,5 @@ old = { value = 3, at = 2026-12-23, revision = "815078e8f", by = "its Rust, Pyth
 new = "python3 -B xtask/check/drives.py"
 find = '(\d+) languages'
 note = "one file of clients/ for each, which runs the examples of docs/drive.md on a real session"
-last = { value = 0, at = 2026-12-24, revision = "305f0d9ea", load = 190 }
+last = { value = 3, at = 2026-12-24, revision = "818bec22b", load = 152 }
 owner = "protocol"
