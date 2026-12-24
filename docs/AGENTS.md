@@ -28,6 +28,7 @@ The expert `product` owns this folder. Load the skill `stories` before you chang
 - One ask holds the whole share of an expert: he is asked for each open ask in turn, also where he cannot work yet.
 - A criterion that only reads files plays on main by `cargo xtask try HEAD --`, since the tree holds the open edits of others.
 - `takes-over` and `one-check` hold only on files that stand still: one commit is the candidate, and nobody lands.
+- Before you tell a person a number of an expert, play it on the session that he uses: a page that came after 2 to 8 s stood empty for over 60 s an hour later, on a newer build, and he had read the first number.
 - Of many rows that a reader found, seek the one cause and send that, with the rows as examples.
 - A large reading: the best model reads whole, code counts that no row is missing, and a second reader of another maker judges with wrong places planted.
 
