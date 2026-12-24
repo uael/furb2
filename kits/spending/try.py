@@ -111,11 +111,24 @@ def features(home, program, now):
   said = look(home, program, since=now - 3600, by="wish", days=1)
   if not said.startswith("Today nothing that a person asked for in this folder was finished."): return "a folder with no list says %s" % said
 
+def many(home, program, now):
+  """Logs are read side by side, since a busy disk lets each one wait. When the time ends before the last, the first line says that the sum is too low."""
+  for n in range(40): log(home, "s1", "a%d" % n, [(now - 5, "opus", usage(1))])
+  code = program.read_text()
+  slow = lambda most: program.write_text(code.replace("      db = sqlite3.connect(", "      time.sleep(.2); db = sqlite3.connect(").replace("(25 if", "(%s if" % most))
+  slow(4)
+  said = look(home, program, since=now - 3600, by="model")
+  if not said.startswith("Today, at list price: $40.00 on a subscription in 40 replies."): return "forty slow logs give %r" % said[:200]
+  slow(.3)
+  said = look(home, program, since=now - 3600, by="model")
+  if not re.match(r"Each sum here is too low: the time did not reach \d+ agents\..*\nToday", said): return "with no time left it says %r" % said[:200]
+
 CASES = {
+  many: [("SIDE, LONG = 7, 7, 8,", "SIDE, LONG = 7, 7, 1,"), ("if got is None: late += 1; continue", "if got is None: continue")],
   features: [('one.get("state") == "done" and ', ""), ("ended >= max(first, at)", "True"), ("if one[3] >= first]", "]"), ("if link: return pathlib.Path(link[1])", "pass"), ('one.get("ended", one.get("changed"))', 'one.get("ended")'), ('if session == str(top) or session.startswith("%s/" % top):', "if True:"), ('got["spent"][:days]', 'got["spent"]')],
   once: [("ask.row > coalesce((select row from log where key = (select made from life)), 0) and ", ""), ('.split(" (")[0]', ""), ('1 if said.get("plan") else 2', "1"), ("3 if usd is None else", "2 if usd is None else"), ("+= 1 if usd is None else usd", "+= usd or 0")],
   days: [("if ended < first: continue", ""), ("first = today - 6", "first = today - 20"), ("// 3600 * 3600), known", "// 60 * 60), known"), ("today - (days - 1) * 86400", "0")],
-  others: [(' or how == "immutable=1"', ""), ('except sqlite3.Error as no: left.append([session, log.parent.name, str(no)]); continue', "except ZeroDivisionError: pass"), ("left.append([session, log.parent.name, str(no)]); ", ""), ('if log.parent.name[0] == ".": continue', "pass")],
+  others: [(' or how == "immutable=1"', ""), ("except sqlite3.Error as no: return no", "except ZeroDivisionError: pass"), ("left.append([session, log.parent.name, str(got)]); ", ""), ('if log.parent.name[0] == ".": continue', "pass")],
   lifted: [("elif known[0] < one[0] - .05: one[2] = at", ""), ("not known[1] > now", "False"), ("if known[1] != one[1]: one[:]", "if False: one[:]"), ("name == account and ", "")],
 }
 

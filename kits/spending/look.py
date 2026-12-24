@@ -11,9 +11,9 @@ here     the session that asks, by its folder. left are the logs that nobody cou
 With {"by": one of BY, "days": 1 to 7} beside it, it says in words what spending() tells an agent.
 A reply that was stopped stands in no log, so it is not in here: 1 % of the price in a day of work.
 The log of an agent is the one truth, so this keeps nothing. The log of a copy begins with the past of its source, which counts there alone. A log is only read."""
-import collections, json, os, pathlib, re, sqlite3, statistics, sys, time
+import collections, concurrent.futures, json, os, pathlib, re, sqlite3, statistics, sys, time
 
-DAYS, MOST, LONG = 7, 7, {"five_hour": 5 * 3600, "seven_day": 7 * 86400}  # the seconds that are left before the session ends this, and how long a limit runs, by how its name begins
+DAYS, MOST, SIDE, LONG = 7, 7, 8, {"five_hour": 5 * 3600, "seven_day": 7 * 86400}  # the seconds that are left before the session ends this, how many logs are read side by side, and how long a limit runs, by how its name begins
 LIST = ".furb/wishes/list.toml"  # of the kit wishes
 ASK = """select ask.at, done.at, json_extract(ask.said, '$[2]'), json_extract(done.said, '$[2][2]') from entry as done join entry as ask on ask.row = cast(substr(done.key, 11) as integer)
   where done.row in (select row from log where kind = 'done' and at >= ? and key glob 'done reply*') and ask.kind = 'reply'
@@ -106,7 +106,13 @@ def came_true(got, today, days):
   return "\n".join(lines + ["%s, %s: %s" % (name, lasted(ended - at), " ".join(said.split())[:120]) for name, said, at, ended in done[:30]])
 
 def words(got, today, by, days):
-  """The same in lines, the largest first."""
+  """The same in lines, the largest first, after what is missing in it."""
+  few = lambda n: "%d agent%s" % (n, "s" * (n != 1))
+  short = ["Each sum here is too low: the time did not reach %s. Ask again when the machine is less busy." % few(got["late"])] * bool(got["late"])
+  short += ["Each sum here is too low: the log of %s cannot be read: %s" % (few(len(got["left"])), ", ".join("%s in %s, %s" % tuple(one[n] for n in (1, 0, 2)) for one in got["left"][:9]))] * bool(got["left"])
+  return "\n".join([*short, told_in(got, today, by, days)])
+
+def told_in(got, today, by, days):
   names, rows, lines, sums = got["names"], [row for row in got["rows"] if row[0] >= today - (days - 1) * 86400], [], {}
   hour = lambda at: time.strftime("%a %d %b %H:%M", time.localtime(at))
   whose = lambda session, agent: names[agent] if names[session] == got["here"] else "%s in %s" % (names[agent], names[session])
@@ -123,12 +129,11 @@ def words(got, today, by, days):
     count, covered, pays, unknown = one
     parts = ["%s on a subscription" % money(covered)] * bool(covered) + ["%s to pay" % money(pays)] * bool(pays) + ["%d with no known price" % unknown] * bool(unknown)
     return "%s in %d repl%s" % (", ".join(parts) or "nothing", count, "y" if count == 1 else "ies")
-  name = {"agent": lambda key: whose(*key), "hour": hour}.get(by, lambda key: names[key] or "no name told")
+  name = {"agent": lambda key: whose(*key), "hour": hour}.get(by, lambda key: names[key] or "no account told, as by a reply that was stopped")
   lines.append("%s, at list price: %s." % ("Today" if days == 1 else "The last %d days" % days, says([sum(one[n] for one in sums.values()) for n in range(4)])))
   every = sorted(sums.items(), key=(lambda one: one[0]) if by == "hour" else lambda one: (-one[1][1] - one[1][2], -one[1][0]))
   lines += ["%s: %s" % (name(key), says(one)) for key, one in every[:30]]
   if len(every) > 30: lines.append("%d more" % (len(every) - 30))
-  if got["left"] or got["late"]: lines.append("Not in it, since their logs could not be read: %s" % (", ".join("%s in %s" % (agent, session) for session, agent, _ in got["left"]) or "%d agents" % got["late"]))
   return "\n".join(lines)
 
 def main():
@@ -136,16 +141,21 @@ def main():
   now, home = time.time(), pathlib.Path(os.environ.get("FURB_HOME") or os.path.expanduser("~/.furb"))
   today = int(asked.get("since") or time.mktime(time.localtime(now)[:3] + (0, 0, 0, 0, 0, -1)))
   first = today - 6 * 86400
+  old, until = min(first, now - 7 * 86400), began + (25 if "by" in asked else MOST)  # an agent waits 30 s for it
   names, rows, told, left, late, folders = {}, {}, [], [], 0, {}
   top, spent = project(pathlib.Path.cwd()), [[0, 0, 0] for _ in range(DAYS)]
   known = lambda name: names.setdefault(name, len(names))
-  for changed, log in logs(home):
-    if changed < min(first, now - 7 * 86400): break
-    if time.time() - began > MOST: late += 1; continue
+  def reads(log):
+    if time.time() > until: return None
+    try: return replies(log, old)
+    except sqlite3.Error as no: return no
+  those = [log for changed, log in logs(home) if changed >= old]
+  with concurrent.futures.ThreadPoolExecutor(SIDE) as pool: each = list(pool.map(reads, those))
+  for log, got in zip(those, each):
+    if got is None: late += 1; continue
     place = log.parent.parent
     session = folders.get(place) or folders.setdefault(place, folder(place))
-    try: got = replies(log, min(first, now - 7 * 86400))
-    except sqlite3.Error as no: left.append([session, log.parent.name, str(no)]); continue
+    if isinstance(got, sqlite3.Error): left.append([session, log.parent.name, str(got)]); continue
     for at, ended, model, said in got:
       said = json.loads(said)
       usd, account = said.get("usd"), (said.get("who") or "").split(" (")[0]  # the name of an organization is told only when the login names it
