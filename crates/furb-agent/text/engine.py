@@ -116,7 +116,7 @@ def read(path, show=None):
   """The Text of a file, or the names in a folder. Your program holds it whole, and you read the lines that show picks: none without one."""
   return call("read", path, me.cwd, made=_held(path, me.cwd), show=show)
 def write(path, text: str = None):
-  """write(text) puts a changed Text in place and shows what changed, as numbers alone where your program spells it. write(path, text) makes a file. It replaces only what you read or wrote there."""
+  """write(text) puts a changed Text in place and shows what changed, as numbers alone where your program spells it. write(path, text) makes a file. It replaces only what you read or wrote there, and changes of others at other lines stay."""
   at = me.cwd
   if text is None: path, text, at = _pathed(path)
   old, base = _origin(path, text, at)
@@ -313,7 +313,34 @@ def _changes(old):
       else: shown += [min(n + 1, len(rows)) for n in range(a, min(max(a + 1, b), a + 3))]
       seen.add(new)
     return shown
+  how.old = old
   return how
+
+def _joined(old, mine, now):
+  """The text of now with your change on it, and the lines of now at which both changed. Lines that touch are one place, and the same change on both sides is none."""
+  was, new, rows = (t.split("\n") for t in (old, mine, now))
+  ops = lambda to: [(i, j, to[a:b], a) for op, i, j, a, b in difflib.SequenceMatcher(None, was, to).get_opcodes() if op != "equal"]
+  theirs = ops(rows)
+  ours = [o for o in ops(new) if o[:3] not in [t[:3] for t in theirs]]
+  meet = {a + n for i, j, put, a in theirs if any(i <= o[1] and o[0] <= j for o in ours) for n in range(not not put, max(len(put), 1) + 1)}
+  for i, j, put, _ in sorted(ours + theirs, key=lambda o: o[:2], reverse=True): was[i:j] = put
+  return "\n".join(was) if ours else "", {n: rows[n - 1] for n in sorted(meet) if n and (n < len(rows) or rows[n - 1])}
+
+async def _joins(a, error):
+  """A write of a text whose file changed since it was read: the change goes onto the file as it stands, unless both changed the same lines. Who kept an older Text lost a reply each time."""
+  path, mine, at = a.what[1][:3]
+  old, a.show.old, got = a.show.old, None, None
+  try:
+    now = await call("read", path, at)
+    text, meet = _joined(old, mine, now)
+    if not text or meet: raise Refused(error + ". You both changed what now stands so:\n" * bool(meet) + "\n".join(f"@{n}\n{row}" for n, row in [*meet.items()][:20]))
+    if a.done(): return
+    a.made, a.show, error = _held(path, at, text), _changes(old), None
+    got = await call("write", path, text, at, hashlib.sha256(now.encode()).hexdigest())
+    print(f"{path} changed at other lines since you read it, so your change went onto it as it stands now")
+  except asyncio.CancelledError: return a.cancel()
+  except Exception as why: error = str(why)
+  if not a.done(): finish(a, got, error)
 
 def _shown(text, how, most=38000):
   """The lines that how picks. When they are too long for one output, whole lines of them from the first on, and of a command from both ends, since its verdict stands last. The head says so, for a mark in the middle was read over, and a file of which a tenth was read passed for read."""
@@ -476,6 +503,7 @@ def _came(x):
 def finish(a, value, error=None):
   a.heard |= bool(a._callbacks)
   a.row = loop().row
+  if a.what[0] == "write" and "holds another text" in str(error) and getattr(getattr(a.show, "old", None), "base", "") == a.what[1][3] and a.what[1][3]: return a.space.run(loop().create_task, _joins(a, error)) and None
   try:
     if error: raise Refused(_sought(a, error))
     seen = value = a.made(value) if a.made else value

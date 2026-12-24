@@ -61,8 +61,11 @@ def machine(home, program):
 def waits(home, program):
   """What waits for him stands first, whenever it was asked. A pause is no question, and what is over asks nothing."""
   log(home, "s1", "main", [(30, "ask", None, ["room", "@people", "bool", "Shall the door be red?", []]), (1, "ask", None, ["room", "@people", "typing.Literal['go on'] | str", "main is paused, and /wake goes on", [{"state": "paused"}]]), (1, "ask", None, ["room", "@people", "bool", "Is it over?", [], "over"]), *ended(1, "ask3", "Hang the lamp", "It hangs.", who="kid")])
+  log(home, "s1", "still", [(40, "ask", None, ["room", "@people", "bool", "May the old lamp go?", []]), *ended(40, "ask4", "Count the lamps", "Nine.", who="kid")])  # nothing happened to it since
+  for one in (home / "sessions/s1/still").glob("log*"): os.utime(one, (NOW - 40 * 3600,) * 2)
   code, said = recap(home, program, "3h")
-  return lacks(said, "**Waits for you**\n- main, for 30 h 00 min: Shall the door be red?\n\n| Who") or holds(said, "paused", "over?")
+  if "Nine" in said: return "what ended long ago is told: " + said
+  return lacks(said, "**Waits for you**\n- still, for 40 h 00 min: May the old lamp go?\n- main, for 30 h 00 min: Shall the door be red?\n\n| Who") or holds(said, "paused", "over?")
 
 def stands(home, program):
   """His last wish comes first with what came of it, then what waits, then all that each agent has in work. What a command gave back is no word of an agent. A moment can be seconds."""
@@ -99,7 +102,7 @@ def moments(home, program):
 CASES = {
   session: [('one["name"] in given)', "False)"), ("order by row\"): got[\"name\"] = json.loads(said)[1]", "order by row\"): pass"), ("and row > ? and", "and ? >= 0 and"), ("where at >= ? and", "where ? > 0 and"), ('not in ("ask", ', "not in ("), ('str(said[2] or "@")[0] == "@"', "True"), ("rows.sort(key=lambda x: (-x[0], x[1]))", "rows.sort(key=lambda x: x[1])")],
   machine: [("except (OSError, ValueError, sqlite3.Error) as no: left", "except ZeroDivisionError as no: left"), ('"%s of %s" % (one["name"], place.name)', 'one["name"]'), ('if row[-1] != ":"', "if row"), (' and row.strip()[:1] != "|"', "")],
-  waits: [("from call join entry on entry.row = call.row", "from entry left join call on entry.row = call.row"), ("if not re.search(r\"state", "if True or re.search(r\"state")],
+  waits: [("from call join entry on entry.row = call.row", "from entry left join call on entry.row = call.row"), ("if not re.search(r\"state", "if True or re.search(r\"state"), ('if fresh or one["waits"]', "if fresh")],
   stands: [("  if wish: out +=", "  if 0: out +="), ('"; ".join(first(text, 80) for text in those)', "first(those[0], 80)"), ("  if not isinstance(words, str): return words\n", ""), ('", with " + wish["with"]', '""'), (' and str(said[1])[:7] != "command"', "")],
   quiet: [("if not rows and not waits and not commits and not work and not wish: out", "if False: out")],
   commits: [('"--since=@%d" % since', '"--all"')],

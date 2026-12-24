@@ -128,6 +128,10 @@ PLANTS = [
   ("a short change is told by its number", "len(new.strip()) > 8 and", "new and"),
   ("an output that nobody printed is told to nobody", 'not getattr(one, "told", 1): to_inbox(', "0: to_inbox("),
   ("an output that a show told is told again", 'not getattr(one, "told", 1): to_inbox(', "1: to_inbox("),
+  ("a write forgets what changed since", "ours + theirs, key", "ours, key"),
+  ("a write goes over a line that both changed", "    if not text or meet: raise", "    if not text: raise"),
+  ("lines that touch are two places", "any(i <= o[1] and o[0] <= j for o", "any(i < o[1] and o[0] < j for o"),
+  ("a write is put onto the file once alone", "a.made, a.show, error = _held(path, at, text), _changes(old), None", "a.made, error = _held(path, at, text), None"),
   ("ok=None takes no code", "if ok is not None and out.code", "if out.code"),
   ("a list of files that were shown prints each of them whole", "  if type(v) in (list, tuple) and any(isinstance(x, Text) for x in v): return", "  if False: return"),
   ("a folder that is not there takes the agent", "  if code: raise Refused(f\"{folder or", "  if False: raise Refused(f\"{folder or"),
@@ -1056,7 +1060,7 @@ def printed(texts, Walk):
   if base("await write('f', 'all')") != sha("row 1\nend"): return "a whole new text replaces nothing that was written before"
   w.give(open_("write")[0], True)
   if base("await write(t.replace('row 1', 'row 9'))") == sha("all"): return "a text that was made from an older one replaces what came since"
-  w.give(open_("write")[0], None, "f holds another text")
+  w.give(open_("write")[0], None, "f holds another text"); w.give(open_("read")[0], None, "no file stands there")
   base("u = t.replace('row 1', 'row 5')\nawait write(u)\nawait write(u.append('more'))"); w.give(open_("write")[0], True)
   if w.open[open_("write")[0]][2][3] != sha("row 5\n" + "".join(f"row {n}\n" for n in range(2, 9)) + "x" * 1000): return "a program that wrote a text cannot change it once more"
   w.give(open_("write")[0], True)
@@ -1075,6 +1079,25 @@ def write_shows(texts, Walk):
     w = Walk(texts, []); w.say(""); open_ = lambda kind: next(n for n, a in w.open.items() if a[0] == kind)
     w.give(open_("reply"), [f"t = await read('f')\nawait write({code})", 100]); w.give(open_("read"), "".join(f"row {n}\n" for n in range(1, 10))); w.give(open_("write"), True)
     if (told := [t[1] for t in w.furb.history + w.furb.inbox if t[1].startswith("f, ")]) != [want]: return f"{code} shows {told} and not {want!r}"
+
+@own("a file that changed at other lines")
+def joins(texts, Walk):
+  """A program changed an older Text of a file, which others or an earlier program had changed since. Its change goes onto the file as it stands, and what both changed is refused with the lines of now."""
+  rows, late = [f"row {n}" for n in range(1, 10)], "f holds another text than the one that yours was made from: read it again"
+  whole, sha = lambda *rows: "\n".join([*rows, ""]), lambda text: hashlib.sha256(text.encode()).hexdigest()
+  for code, now, want in (("t.replace('row 7', 'mine')", ["new", *rows[:2], *rows[3:]], ["new", *rows[:2], *rows[3:6], "mine", *rows[7:]]), ("t.replace('row 7', 'mine').append('end')", ["row 0", *rows[1:]], ["row 0", *rows[1:6], "mine", *rows[7:], "end"]),
+                          ("t.replace('row 2', 'both').replace('row 7', 'mine')", [rows[0], "both", *rows[2:]], [rows[0], "both", *rows[2:6], "mine", *rows[7:]]),
+                          ("t.replace('row 7', 'mine')", [*rows[:6], "theirs", *rows[7:]], "@7\ntheirs"), ("t.replace('row 7', 'mine')", [*rows[:5], "theirs", *rows[6:]], "@6\ntheirs"), ("t.replace('row 7', 'row 7')", [*rows[:8], "theirs"], late)):
+    w = Walk(texts, []); w.say(""); open_ = lambda kind: [n for n, a in w.open.items() if a[0] == kind]
+    w.give(open_("reply")[0], [f"t = await read('f')\ngot = await write({code})\nprint('got', len(got.lines))", 100]); w.give(open_("read")[0], whole(*rows)); w.give(open_("write")[0], None, late)
+    if not open_("read"): return f"{code} on a file that changed is refused at once"
+    w.give(open_("read")[0], whole(*now))
+    if type(want) is list:
+      if not open_("write"): return f"{code} is not put onto {now}"
+      if (words := w.open[open_("write")[0]][2])[1] != whole(*want) or words[3] != sha(whole(*now)): return f"{code} on {now} writes {words}"
+      w.give(open_("write")[0], None, late); w.give(open_("read")[0], whole("first", *now)); w.give(open_("write")[0], True)
+      want = f"got {len(want) + 1}"
+    if open_("write") or want not in (told := "\n".join(t[1] for t in w.furb.history + w.furb.inbox)): return f"{code} on {now} tells {told[-600:]} and not {want}"
 
 @own("an output that nobody printed")
 def dropped(texts, Walk):

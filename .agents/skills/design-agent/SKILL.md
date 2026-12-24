@@ -121,7 +121,8 @@ A wall never takes a power that models use: an engine of 6,000 tokens that empow
 - A show is a function from the lines to their numbers, so a model writes its own, and `bash(command, show=...)` takes the same ones.
 - `write(text)` shows what changed since the read. Of a change that the program spells word for word, or that stands above it already, it gives the numbers alone (88): that echo was up to 9 % of all that an agent read, it stays in the past for each later reply, and none judged anything by it. All lines (55) is what cost that. Numbers for each change (40): nobody has read what code made.
 - It carries the digest of the text that it was made from, and it is refused when the file
-  holds another one, whoever wrote it, or is gone: `write(path, str(text))` makes a file that is gone anew. A look at a part of a file gives
+  is gone (`write(path, str(text))` makes it anew), or holds another one that differs at the same lines, which the fault then shows. When the file changed at other lines alone, the change of the program
+  goes onto it as it stands, and the agent reads so with the lines that came (88). Refused at each change (45): five of the eleven refused replies of small models were this, and a program that kept its older Text had to read and write all again. Lines that touch are one place, as in git. A look at a part of a file gives
   no right to write it.
 - Each write takes a lock on the folder of the file while the new text takes its place (92), so two sessions never lose a change of each other,
   also those of two homes. Refused: a list in the session (20), which no other session sees. A file of locks in the home (65), since two homes

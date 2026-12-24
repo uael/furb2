@@ -56,7 +56,7 @@ def told(log, since):
   got = {"name": log.parent.name, "born": log.parent.name, "done": [], "said": [], "waits": []}
   for (said,) in db.execute("select said from entry where kind = 'named' and undone is null order by row"): got["name"] = json.loads(said)[1]
   asked = {}
-  for at, kind, said in db.execute("select at, kind, said from entry where at >= ? and row > ? and undone is null and kind in ('answer', 'say') order by row", (since, since_row[0] if since_row else 0)):
+  for at, kind, said in () if since is None else db.execute("select at, kind, said from entry where at >= ? and row > ? and undone is null and kind in ('answer', 'say') order by row", (since, since_row[0] if since_row else 0)):
     said = json.loads(said)
     if kind == "say" and str(said[2] or "@")[0] == "@" and str(said[1])[:7] != "command": got["said"].append((at, said[4]))
     elif kind == "answer": asked[said[2]] = at, said[3]
@@ -90,7 +90,9 @@ def main():
   for log in (home / "sessions" if said.get("everywhere") else own).glob("*/*/log" if said.get("everywhere") else "*/log"):
     if log.parent.name[0] == ".": continue
     try:
-      if max(one.stat().st_mtime for one in (log, log.with_name("log-wal")) if one.exists()) >= since: rooms[log.parent.parent].append(told(log, since))
+      fresh = max(one.stat().st_mtime for one in (log, log.with_name("log-wal")) if one.exists()) >= since
+      one = told(log, since if fresh else None)  # a question waits however long its agent has been still
+      if fresh or one["waits"]: rooms[log.parent.parent].append(one)
     except (OSError, ValueError, sqlite3.Error) as no: left.append("%s/%s: %s" % (log.parent.parent.name, log.parent.name, no))
   rows, waits, places = [], [], {}
   for room, agents in rooms.items():
