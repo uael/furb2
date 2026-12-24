@@ -60,6 +60,7 @@ async def green(command: str, keep=True) -> str:
 - Each verb is a command of a person too: `/green cargo test`. The types come from the annotation, else from the default, so give each argument one of them. An argument named `id`, `to`, `name`, `key` or `label` takes one word, and the text after it goes to the next one. A yes or no behind it takes nothing so: `/later ask12 no` asked for one named `ask12 no`, so a window sends `/later on=no ask12`.
 - Whom a function is for stands in `COMMANDS` of `agent.py`, `{"green": "Keep a command true"}`: a few words put it into the list of people, `""` leaves it to agents. What its words name stands beside it, `WORDS = {"green": {"command": ""}}`: a kind such as `"agent"` or `"open wish"`, a list of the few values, or `""` for what he writes himself. The window then offers what fits, and a `window.py` brings a kind of its own by `@complete("job")`, a function that gives rows of a name and a few words. `cargo xtask check commands` fails on a listed word that says nothing.
 - Each name with no `_` in front that is no module goes to the agent, as a verb that it did not ask for. So `from asyncio import Event as _Event`, and `def _runs(...)`.
+- What a verb returns is told to the person who typed it, so a `say()` of the same words beside it tells him twice. Say it only when a hook ends the thing by itself.
 - What cannot be done raises `Refused` with the call that works, and with the real names in it: `` `cargo tset` is not kept. Kept true, …: `cargo test` holds ``. An answer such as `False` or "nothing found" is read as done.
 - What the text says must be true at each moment. `green` awaits the first run before it says "holds".
 
@@ -150,6 +151,8 @@ All that `check.py` may define. These names are taken, so a scene that is called
 | `COMMANDS`, `SAYS` | what a person may type there, as `/green make`, and what he may say |
 | `laws(walk)` | after each event. `walk.law(holds, "kit", "what is wrong", ...)` |
 | `asked(walk)`, `finish(walk)` | the same when a model is asked, and at the end, when all rests |
+| `WRITES` | what a program of the kit writes when it ends well, by a part of its command, as `{"mcp.py brought": "{}"}`. Each other command writes `ok`, so a verb that reads JSON from its program needs a row |
+| `WAKES` | how a command of a person begins that wakes the model, since that is what he asks for, as `("/green now=",)`. Any other one that does is a fault |
 | `files(walk)` | the files that the kit finds, as `{path: text}` |
 | `LINES` | what a line of a person means: `{"/green keep=no make": {"keep": False, "command": "make"}}`. Each verb with several arguments needs one |
 | `WORDS`, `ALWAYS` | for `xtask/check/commands.py`: a word that fits an argument where any word of its type does not, as `{("unpin", "name"): ("port", "port")}`, and the arguments that an agent cannot leave out though a person can |

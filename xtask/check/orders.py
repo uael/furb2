@@ -507,7 +507,7 @@ class Walk:
               self.law(told == live, "runs", "the turn of", by, "names", told, "and there run", live)
           elif kind == "ask" and "cannot go on" in str(words[2:3]): self.law(by not in self.fresh, "fresh", by, "asks what now with a message unread"); self.called.discard(by)  # it waits for the person now
     if event[0] == "done" and self.owned.pop(event[1], None): self.law(runs - len(furb.running) or not any(kind == "reply" for kind, *_ in got["calls"]), "owner", event[1], "wakes the model")  # a program that waits for nothing any more can end with it
-    if event[0] == "command": self.law(not any(kind == "reply" for kind, *_ in got["calls"]) or event[2][:5] in ("/stop", "/answ", "/wake", "/step", "/unsa", "/away"), "command", event[2], "wakes the model")
+    if event[0] == "command": self.law(not any(kind == "reply" for kind, *_ in got["calls"]) or event[2].startswith(("/stop", "/answer", "/wake", "/step", "/unsay", "/away", *(line for c in self.checks for line in getattr(c, "WAKES", ())))), "command", event[2], "wakes the model")
     if any(kind == "reply" for kind, *_ in got["calls"]): self.ask("asked")
     self.holds(got); self.ask("laws")
     for e in ends: self.done(e)
@@ -613,7 +613,7 @@ class Walk:
       case "model": return words[0] or f"opus/{words[1]}"
       case "config" | "reload" | "cost": return "told"
       case "talk": return words[0] if "begin" in words[1] else [{"name": self.furb.me.name, "asks": {}, "spent": {}}] if "agents" in words[1] else [{"name": name, "may": may, "owner": may == "command", "here": may == "command", "gone": None} for name, may in (("@ada", "command"), ("@bob", "read"))] if "people" in words[1] else [{"name": "one", "efforts": [], "ready": True}] if "models" in words[1] else True
-      case "bash": return [int(words[0] == "false"), "/w\n/home/a\n/w\n" if "pwd -P" in words[0] else "ok"]
+      case "bash": return [int(words[0] == "false"), "/w\n/home/a\n/w\n" if "pwd -P" in words[0] else next((text for c in self.checks for part, text in getattr(c, "WRITES", {}).items() if part in words[0]), "ok")]
       case "read": return self.files().get(words[0], f"{words[0]} text")
       case "files":
         new = lambda path, text: words[1].get(path) != hashlib.sha256(text.encode()).hexdigest()
@@ -874,6 +874,12 @@ def silent(texts, Walk):
     w = Walk(texts, []); w.step("kit", name, code, {})
     told = [t for t in w.furb.history + w.furb.inbox if t[0] == f"kit {name}"]
     if bool(told) != (name == "extra"): return f"of the kit {name} the agent is told {told}"
+
+@own("a program of a kit that writes what its kit reads")
+def written(texts, Walk):
+  """A kit that reads JSON from its own program met "ok" at each good end, so its verbs never came to one and a check blamed the kit."""
+  w = Walk(texts, []); w.known = {**w.known, "papers": types.SimpleNamespace(WRITES={"papers.py list": "{}"})}; w.on = {*w.on, "papers"}
+  if (got := [w.good("bash", [line])[1] for line in ("python3 papers.py list", "python3 papers.py", "ls")]) != ["{}", "ok", "ok"]: return f"they write {got}"
 
 @own("a person stops the room")
 def emptied(texts, Walk):

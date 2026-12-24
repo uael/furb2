@@ -1,5 +1,6 @@
 import json
 PROGRAMS = ["await mcp()", "s = await mcp('x'); await s.look(at='y')", "s = await mcp('x'); print(await s.ask('resources/list'))"]
+WRITES = {"mcp.py brought": "{}"}
 DESK, WAITS = "the server desk of ~/shop/.mcp.json", "it runs once a person says yes"
 
 def _open(w): return [(n, a[0], a[2]) for n, a in w.open.items() if a[0] in ("bash", "trusts")]
