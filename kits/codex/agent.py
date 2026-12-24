@@ -18,3 +18,13 @@ async def _signed(id, value=None, error=None):
   me.awaits_codex = looks.id
   await looks
   _goes_on(_SIGN)
+
+@on("kit")
+def _served_by(name, *_):
+  """Another login or another fallback: what waits for a limit or for a sign-in is asked again at once."""
+  if name != __name__: return
+  was, me.codex_by = getattr(me, "codex_by", None), [settings.get(k) for k in ("login", "fallback")]
+  if was in (None, me.codex_by): return
+  if look := calls.get(getattr(me, "awaits_codex", "")): look.cancel()  # it looks at the login of before
+  _goes_on(_SIGN)
+  if me.model.startswith("codex/"): _again()

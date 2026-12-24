@@ -6,7 +6,7 @@ the end. A model is named codex/<model>, and an effort can follow. The same turn
   codex.py login FILE --device   gives a code that a person enters in any browser
 
 The sign-in stands in one file with a lock beside it, in the form of furb-land, so both can use one and neither takes the token of the other.
-The file can also be the auth.json of the program codex, and then only that program renews it.
+The file can also be the auth.json of the program codex. Then only that program renews it, and a sign-in changes nothing there but the tokens.
 
 What the model thought before a reply goes back to it with that reply. It stands in a file whose name is the digest of the model and of all
 that came before, so a past that a compaction changed finds none.
@@ -21,6 +21,8 @@ CLIENT, VERSION, PORT = 'app_EMoamEEZ73f0CkXaXp7hrann', '0.179.0', 1455  # those
 AGAIN = 'limit', 'busy', 'no network', 'hangs'  # what a later try can cure
 FURB = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb')
 STATE = os.path.join(FURB, 'codex')
+TRIED, ANSWERED = os.path.join(STATE, 'tried'), os.path.join(STATE, 'answered')  # when an ask was last refused by a limit, and when one was last answered
+SOON = 60  # a limit can be lifted before its reset, so one ask of all that wait tries again after so many seconds
 # A line that names an image which the kit sight kept, or one that a person gave with his message. The image goes to the model after its line.
 IMAGE = re.compile(r'(?:^\[image |!\[[^\n]{0,300}?\]\([^)\n]*/furb/images/)([0-9a-f]{64}\.(?:png|jpeg|gif|webp))(?:\.png)?(?:\)|\]$)', re.M)
 HEAD = re.compile(r'^#(?=@|(ask|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)  # a line in a text that would stand there as its own turn
@@ -85,12 +87,38 @@ def signed(path):
 
 
 def token(**fields):
-  """What OpenAI gives for a code or for what renews a sign-in."""
+  """What OpenAI gives for a code or for what renews a sign-in, and the proof of who he is, which the program codex keeps beside it."""
   request = urllib.request.Request(AUTH + '/oauth/token', urllib.parse.urlencode(dict(fields, client_id=CLIENT)).encode())
   with urllib.request.urlopen(request, timeout=20) as answer:
     got = json.load(answer)
   return {'access': got['access_token'], 'refresh': got.get('refresh_token') or fields.get('refresh_token'),
-    'expires': int(time.time() + got['expires_in']) * 1000, 'account': account(got['access_token'])}
+    'expires': int(time.time() + got['expires_in']) * 1000, 'account': account(got['access_token'])}, got.get('id_token')
+
+
+@contextlib.contextmanager
+def room(path):
+  """What puts a sign-in into its file. It has its room on the disk before OpenAI is asked, since what renews a sign-in serves once: one that could not be kept signed him out for good."""
+  path = os.path.realpath(path)
+  part = '%s.%d' % (path, os.getpid())
+  try:
+    try:
+      os.makedirs(os.path.dirname(path), exist_ok=True)
+      file = os.fdopen(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w')
+      file.write(' ' * 32768)
+      file.flush()
+      os.fsync(file.fileno())
+      file.seek(0)
+    except OSError as no:
+      raise Fault('busy', 'the login of Codex cannot be kept in %s: %s' % (path, no.strerror or no))
+
+    def puts(held):
+      json.dump(held, file)
+      file.truncate()
+      file.close()
+      os.replace(part, path)
+    yield puts
+  finally:
+    os.path.exists(part) and os.remove(part)
 
 
 @contextlib.contextmanager
@@ -115,19 +143,20 @@ def credential(path, refused=None):
       return held
     if not held.get('refresh'):
       raise Fault('needs a person', 'the login of Codex has ended. ' + SIGN)
-    try:
-      held = token(grant_type='refresh_token', refresh_token=held['refresh'])
-    except urllib.error.HTTPError as no:
-      if no.code in (400, 401, 403):
-        raise Fault('needs a person', 'OpenAI does not renew the login of Codex (%d). %s' % (no.code, SIGN))
-      raise Fault('busy', 'OpenAI does not renew the login of Codex now (%d)' % no.code)
-    save(path, held)
+    with room(path) as puts:
+      try:
+        held, _ = token(grant_type='refresh_token', refresh_token=held['refresh'])
+      except urllib.error.HTTPError as no:
+        if no.code in (400, 401, 403):
+          raise Fault('needs a person', 'OpenAI does not renew the login of Codex (%d). %s' % (no.code, SIGN))
+        raise Fault('busy', 'OpenAI does not renew the login of Codex now (%d)' % no.code)
+      puts(held)
     return held
 
 
 def by_browser():
   """The code of a sign-in in the browser of this machine, what proves it, and the address that it names."""
-  proof, state, found = secrets.token_urlsafe(64), secrets.token_urlsafe(24), []
+  proof, state, found = secrets.token_urlsafe(64), secrets.token_urlsafe(24), queue.Queue()
   back = 'http://localhost:%d/auth/callback' % PORT
 
   class Back(http.server.BaseHTTPRequestHandler):
@@ -138,14 +167,13 @@ def by_browser():
       path, _, words = self.path.partition('?')
       words = dict(urllib.parse.parse_qsl(words))
       right = path == '/auth/callback' and words.get('state') == state
-      if right:
-        found.append(words)
       self.send_response(200 if right else 404)
       self.end_headers()
       self.wfile.write(b'You can close this page and go back to furb.' if right else b'This is no answer to the sign-in that furb began.')
+      right and found.put(words)
 
   try:
-    server = http.server.HTTPServer(('127.0.0.1', PORT), Back)
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', PORT), Back)  # a browser opens connections on which it says nothing
   except OSError:
     raise Fault('needs a person', 'another sign-in runs on port %d. End it, or say /codex_login device=yes' % PORT)
   challenge = base64.urlsafe_b64encode(hashlib.sha256(proof.encode()).digest()).rstrip(b'=').decode()
@@ -153,11 +181,14 @@ def by_browser():
     'code_challenge': challenge, 'code_challenge_method': 'S256', 'state': state, 'id_token_add_organizations': 'true', 'codex_cli_simplified_flow': 'true', 'originator': 'furb'})
   print('Sign in to ChatGPT in the browser. When it does not open, take this address:\n' + url, flush=True)
   STAND_IN or webbrowser.open(url)
-  while not found:
-    server.handle_request()
-  if 'code' not in found[0]:
-    raise Fault('needs a person', 'OpenAI refused the sign-in: %s' % (found[0].get('error_description') or found[0].get('error')))
-  return found[0]['code'], proof, back
+  threading.Thread(target=server.serve_forever, daemon=True).start()
+  try:
+    words = found.get(timeout=900)
+  except queue.Empty:
+    raise Fault('needs a person', 'nobody signed in on the page within 15 minutes')
+  if 'code' not in words:
+    raise Fault('needs a person', 'OpenAI refused the sign-in: %s' % (words.get('error_description') or words.get('error')))
+  return words['code'], proof, back
 
 
 def posted(path, body):
@@ -186,11 +217,20 @@ def by_device():
 
 
 def login(path, device):
-  code, proof, back = by_device() if device else by_browser()
-  held = token(grant_type='authorization_code', code=code, code_verifier=proof, redirect_uri=back)
-  with alone(path):
-    save(path, held)
-  print('Signed in. Its models: ' + ', '.join('codex/' + one for one in known(held, fresh=True)))
+  with room(path) as puts:
+    code, proof, back = by_device() if device else by_browser()
+    held, identity = token(grant_type='authorization_code', code=code, code_verifier=proof, redirect_uri=back)
+    with alone(path):
+      theirs = load(path)
+      if 'access' in theirs or not theirs and os.path.basename(path) != 'auth.json':
+        puts(held)
+      else:  # the file of the program codex, where a key and more of his can stand
+        tokens = {'access_token': held['access'], 'refresh_token': held['refresh'], 'account_id': held['account'], **({'id_token': identity} if identity else {})}
+        puts(dict(theirs, tokens=dict(theirs.get('tokens') or {}, **tokens), last_refresh=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())))
+  try:
+    print('Signed in. Its models: ' + ', '.join('codex/' + one for one in known(held, fresh=True)))
+  except (OSError, http.client.HTTPException, ValueError, KeyError):
+    print('Signed in. OpenAI does not say now which models it has')
 
 
 # The models and the limits.
@@ -468,6 +508,7 @@ def attempt(ask, settings):
       used, thought = listen(urllib.request.Request(API + '/responses', json.dumps(body).encode(), dict(heads(held), **more)), settings['quiet'], settings['stall'])
       if thought:
         tidy(lambda: save(mine, thought))
+      tidy(lambda: touch(ANSWERED))
       return dict(used, window=window(name, held), keeps=None, who=PAYER, usd=price(name, used), plan=True), held
     except urllib.error.HTTPError as no:
       said = no.read().decode(errors='replace')
@@ -480,6 +521,32 @@ def attempt(ask, settings):
         raise Fault('needs a person', 'OpenAI refuses the login of Codex. ' + SIGN)
       else:
         raise refusal(no.code, said)
+
+
+def touched(path):
+  try:
+    return os.path.getmtime(path)
+  except OSError:
+    return 0
+
+
+def touch(path):
+  os.makedirs(os.path.dirname(path), exist_ok=True)
+  with open(path, 'a'):
+    os.utime(path)
+
+
+def lifted(began, login):
+  """Whether to ask again before the reset: somebody signed in since, another ask was answered, or nobody asked for a minute. Then this one alone asks."""
+  if max(touched(login), touched(ANSWERED)) > began:
+    return True
+  try:
+    with alone(TRIED):
+      mine = time.time() - touched(TRIED) >= SOON
+      mine and touch(TRIED)
+      return mine
+  except OSError:
+    return time.time() - began >= SOON  # a disk that takes nothing holds nobody back
 
 
 def who():
@@ -533,10 +600,12 @@ def main():
     if kind == 'limit' and until - time.time() > 60 and settings.get('fallback'):
       sys.exit('limit: %s [%d %s]' % (why, until, settings['fallback']))  # the kit patience takes that model until then
     say(again=True)  # the words of a thought that broke off go
+    began, place = time.time(), os.path.expanduser(settings['login']['file'])
+    kind == 'limit' and tidy(lambda: touch(TRIED))
     until, failed = max(until, time.time() + min(60, 2 ** tries)), failed + (kind != 'limit')
-    say(waits='%s: %s. Nothing is lost: try %d comes at %s' % (kind, why, tries + 1, time.strftime('%H:%M:%S' if until < time.time() + 3600 else '%a %H:%M', time.localtime(until))), until=until, **{'tries': failed} if kind != 'limit' else {})
-    while time.time() < until:  # the clock of the wall also passes while the machine sleeps
-      time.sleep(min(20, max(0.05, until - time.time())))
+    say(waits='%s: %s. Nothing is lost: try %d comes at %s%s' % (kind, why, tries + 1, time.strftime('%H:%M:%S' if until < time.time() + 3600 else '%a %H:%M', time.localtime(until)), ', or a minute after the limit is lifted' * (kind == 'limit' and until > began + SOON)), until=until, **{'tries': failed} if kind != 'limit' else {})
+    while time.time() < until and not (kind == 'limit' and lifted(began, place)):  # the clock of the wall also passes while the machine sleeps
+      time.sleep(min(2, max(0.05, until - time.time())))
 
 
 def first():

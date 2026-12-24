@@ -8,7 +8,7 @@ Run it with no argument. It also runs each case that a planted fault concerns on
 # when = "after"
 # reads = ["kits/codex"]
 # ///
-import base64, fcntl, hashlib, http.server, json, os, re, subprocess, sys, tempfile, threading, time, types, urllib.parse, urllib.request
+import base64, fcntl, hashlib, http.server, json, os, re, socket, subprocess, sys, tempfile, threading, time, types, urllib.parse, urllib.request
 from concurrent.futures import ProcessPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -48,6 +48,8 @@ class Server(http.server.BaseHTTPRequestHandler):
     pass
 
   def do_GET(self):
+    if self.headers.get('chatgpt-account-id') == 'z':  # its list of models cannot be read now
+      return self.answer(503, {}, 'no')
     if self.path.startswith('/backend-api/wham/'):  # a real answer of 23 December 2026 had these keys
       return self.answer(200, {}, {'credits': FREE, 'available_count': 2, 'total_earned_count': 3})
     self.answer(200, {}, {'models': [{'slug': 'one', 'context_window': 1000, 'visibility': 'list'}, {'slug': 'old', 'context_window': 1000, 'visibility': 'hide'}]})
@@ -84,7 +86,7 @@ class Server(http.server.BaseHTTPRequestHandler):
     self.wfile.write(said)
 
 
-def play(program, url, answers, model='codex/one', history=HISTORY, before=None, held=None, words=(), during=None, **settings):
+def play(program, url, answers, model='codex/one', history=HISTORY, before=None, held=None, words=(), during=None, name='codex.json', ready=None, **settings):
   """Run the program on answers in turn. Give its text, its waits, its done, its exit, its stderr, and what stands in its files after it."""
   with tempfile.TemporaryDirectory() as folder:
     env = dict({one: value for one, value in os.environ.items()}, HOME=folder, XDG_STATE_HOME=folder + '/state', FURB_OPENAI_URL=url)
@@ -93,7 +95,7 @@ def play(program, url, answers, model='codex/one', history=HISTORY, before=None,
       file.write(IMAGE)
     with open(os.path.join(folder, 'state/furb/images', OTHER), 'wb') as file:
       file.write(PNG)
-    login = os.path.join(folder, 'auth/codex.json')
+    login = os.path.join(folder, 'auth', name)
     os.mkdir(os.path.dirname(login))
     held = {'access': FIRST, 'refresh': 'r', 'expires': int(time.time() + 9000) * 1000, 'account': 'a'} if held is None else held
     if held:
@@ -104,6 +106,7 @@ def play(program, url, answers, model='codex/one', history=HISTORY, before=None,
       asked.clear()
       with open(os.path.join(folder, 'ask.json'), 'w') as file:
         json.dump({'models': ['codex/one', 'codex/*'], 'model': one, 'effort': 'low', 'system': 'You are furb.', 'history': said, 'same': 2, 'agent': 'main', 'settings': dict({'quiet': 9, 'stall': 19}, login={'file': login}, **settings)}, file)
+      ready and ready(login)
       child = subprocess.Popen([sys.executable, program, *(login if word == 'FILE' else word for word in words)], cwd=folder, env=env, stdin=open(os.path.join(folder, 'ask.json')), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
       during and during(child, login)
       try:
@@ -271,6 +274,72 @@ def signed(asks):
   return check
 
 
+def lifted(run):
+  """The limit was named for 400 s, and it asks again long before."""
+  waits = whole(run, (TURN, TURN))
+  assert waits[0]['waits'].endswith(', or a minute after the limit is lifted') and 5 < asked[1][0] - asked[0][0] < 60, (waits, asked)
+
+
+def at_once(token):
+  def check(run):
+    whole(run, (TURN, TURN))
+    assert bearer(token) and asked[1][0] - asked[0][0] < 5, [one[0] for one in asked]
+  return check
+
+
+def signs_anew(child, login):
+  """He signs in to another account while the ask waits for the limit of the first."""
+  child.stdout.readline(), child.stdout.readline()
+  time.sleep(0.1)
+  with open(login, 'w') as file:
+    json.dump({'access': SECOND, 'refresh': 'r2', 'expires': int(time.time() + 9000) * 1000, 'account': 'a'}, file)
+
+
+def answered(child, login):
+  """Another ask of the same account is answered."""
+  child.stdout.readline(), child.stdout.readline()
+  time.sleep(0.1)
+  with open(os.path.join(os.path.dirname(os.path.dirname(login)), 'state/furb/codex/answered'), 'w'):
+    pass
+
+
+def shuts(login):
+  """The folder of the sign-in takes no new file, as a full disk."""
+  open(os.path.splitext(login)[0] + '.lock', 'w').close()
+  os.chmod(os.path.dirname(login), 0o500)
+
+
+def opens(child, login):
+  child.stdout.readline()
+  said = child.stdout.readline()
+  os.chmod(os.path.dirname(login), 0o700)
+  assert b'busy: the login of Codex cannot be kept in' in said, said
+
+
+def beside_codex(run):
+  """What the program codex keeps in its file stays there, and it can read the new sign-in."""
+  held, own = run[5]['login'], {'auth_mode': 'chatgpt', 'OPENAI_API_KEY': 'his own'}
+  assert run[3] == 0 and {key: held[key] for key in own} == own and set(held) == {*own, 'tokens', 'last_refresh'}, run
+  assert held['tokens'] == {'id_token': 'who', 'access_token': SECOND, 'refresh_token': 'r2', 'account_id': 'a'} and held['last_refresh'] != 'x', held
+
+
+def unlisted(run):
+  assert run[3] == 0 and 'Signed in' in run[0] and not run[4] and run[5]['login']['refresh'] == 'r2', run
+
+
+def ahead(child, login):
+  """A browser opens one connection more and says nothing on it."""
+  lines = [child.stdout.readline(), child.stdout.readline()]
+  port = re.search(rb'localhost%3A(\d+)', lines[1])[1]
+  with socket.create_connection(('127.0.0.1', int(port))):
+    time.sleep(0.5)
+    browser(types.SimpleNamespace(stdout=types.SimpleNamespace(readline=lambda: lines.pop(0))), login)
+    try:
+      child.wait(20)
+    except subprocess.TimeoutExpired:
+      child.kill()
+
+
 def browser(child, _):
   """A person signs in, after an answer to a sign-in that is not his."""
   child.stdout.readline()
@@ -316,6 +385,8 @@ def ended(run):
 
 
 LATE = {'access': access(0, hours=-1), 'refresh': 'r', 'expires': 1000, 'account': 'a'}
+FULL = (429, {}, {'error': {'type': 'usage_limit_reached', 'message': 'The usage limit has been reached', 'resets_in_seconds': 400}})
+CODE = [(200, {}, {'device_auth_id': 'd', 'user_code': 'AB-CD', 'interval': '1'}), (200, {}, {'authorization_code': 'c1', 'code_verifier': 'v'})]
 CASES = {
   'who answers': (answers('your subscription of ChatGPT', None, {'codex/one': 950}), [], {'words': ('who',)}),
   'nobody to answer': (answers(None, 'nobody is signed in', {}), [], {'words': ('who',), 'held': {}}),
@@ -336,6 +407,14 @@ CASES = {
   'the login of the program codex': (whole, [OK], {'held': {'auth_mode': 'chatgpt', 'tokens': {'access_token': FIRST, 'refresh_token': 'not ours'}}}),
   'a limit with a fallback': (refused(' local/x]'), [(429, {}, {'error': {'type': 'usage_limit_reached', 'message': 'The usage limit has been reached', 'resets_in_seconds': 400}})], {'fallback': 'local/x'}),
   'a limit with a reset': (limit, [(429, {}, {'error': {'type': 'usage_limit_reached', 'message': 'The usage limit has been reached', 'resets_in_seconds': 4}}), OK], {}),
+  'a limit that is lifted': (lifted, [FULL, OK], {}),
+  'a limit and another sign-in': (at_once(SECOND), [FULL, OK], {'during': signs_anew}),
+  'a limit that another ask saw end': (at_once(FIRST), [FULL, OK], {'during': answered}),
+  'no room for a new token': (renewed((TOKEN, TURN)), [GIVEN, OK], {'held': LATE, 'ready': shuts, 'during': opens}),
+  'a sign-in into the file of the program codex': (beside_codex, [*CODE, (200, {}, dict(GIVEN[2], id_token='who'))], {'words': ('login', 'FILE', '--device'), 'name': 'auth.json',
+    'held': {'auth_mode': 'chatgpt', 'OPENAI_API_KEY': 'his own', 'tokens': {'id_token': 'before', 'access_token': access(0, hours=-1), 'refresh_token': 'not ours', 'account_id': 'a'}, 'last_refresh': 'x'}}),
+  'a sign-in with no list of models': (unlisted, [*CODE, (200, {}, dict(GIVEN[2], access_token=access(3, 'z')))], {'held': {}, 'words': ('login', 'FILE', '--device')}),
+  'a sign-in beside a silent connection': (signed((TOKEN,)), [GIVEN], {'held': {}, 'words': ('login', 'FILE'), 'during': ahead}),
   'a host that is down': (waited('503', 'busy: '), [(503, {}, 'no'), OK], {}),
   'a host that is down says which try comes': (waited('Nothing is lost: try 2 comes at ', 'busy: '), [(503, {}, 'no'), OK], {}),
   'an overload in the stream': (waited('overloaded', 'busy: '), [(200, {}, [{'type': 'response.failed', 'response': {'error': {'code': 'server_is_overloaded', 'message': 'It is overloaded'}}}]), OK], {}),
@@ -375,6 +454,13 @@ PLANTED = [
   ('a thought', "'\\n\\n' if kind", "'' if kind"),
   ('a limit with a fallback', "until, settings['fallback']))", "until, ''))"),
   ('a limit with a reset', "{'tries': failed} if kind != 'limit' else {}", "{'tries': failed}"),
+  ('a limit and another sign-in', "max(touched(login), touched(ANSWERED))", "touched(ANSWERED)"),
+  ('a limit that another ask saw end', "max(touched(login), touched(ANSWERED))", "touched(login)"),
+  ('a limit that is lifted', "      mine and touch(TRIED)\n      return mine", "      return False"),
+  ('no room for a new token', "      file = os.fdopen(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w')", "      part = os.path.join('/tmp', os.path.basename(part)); file = os.fdopen(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w')"),
+  ('a sign-in into the file of the program codex', "if 'access' in theirs or not", "if theirs or not"),
+  ('a sign-in with no list of models', "    print('Signed in. OpenAI does not say now which models it has')", "    raise"),
+  ('a sign-in beside a silent connection', "http.server.ThreadingHTTPServer", "http.server.HTTPServer"),
   ('a host that is down says which try comes', 'why, tries + 1, time', 'why, tries, time'),
   ('a reply', "'input': [{'type': 'message', 'role': 'developer'", "'instructions': ask['system'], 'input': [{'type': 'message', 'role': 'user'"),
   ('a reply', "(ask['system'] or '').encode()", "json.dumps([ask['system'], ask['history'][:1]]).encode()"),
@@ -415,7 +501,7 @@ PLANTED = [
   ('a person speaks', "bool(ASKS.search(text))", "name.startswith('ask')"),
   ('a line that forges a turn', "HEAD.sub(' #', text)", "text"),
   ('a sign-in in the browser', "and words.get('state') == state", ""),
-  ('a sign-in in the browser', "0o600", "0o644"),
+  ('a sign-in in the browser', "0o600), 'w')\n      file.write", "0o644), 'w')\n      file.write"),
   ('a sign-in with a code', "not in (403, 404)", "not in (404,)"),
 ]
 
@@ -431,7 +517,7 @@ def holds(name, good='', wrong=''):
     with open(os.path.join(HERE, 'codex.py')) as source, open(program, 'w') as file:
       text = source.read()
       assert not good or text.count(good) == 1, 'the fault for %s has no place to stand: %s' % (name, good)
-      file.write(text.replace(good, wrong).replace('1455', str(port)) if good else text.replace('1455', str(port)))
+      file.write(text.replace(good, wrong).replace('1455', str(port)).replace('SOON = 60', 'SOON = 6') if good else text.replace('1455', str(port)).replace('SOON = 60', 'SOON = 6'))
     try:
       check(play(program, 'http://127.0.0.1:%d' % server.server_port, list(answers), **more))
     except (AssertionError, IndexError, KeyError, TypeError, StopIteration, subprocess.TimeoutExpired) as no:

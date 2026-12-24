@@ -25,6 +25,7 @@ that updates itself (one that never answered here asks a person), so a kill of t
 A reply that was cut in the middle is asked again by the program too, after a line with `again`, which takes back its text (85). When the
 engine asked again (70), three cuts in a row of a network that comes and goes stopped a task and asked a person.
 When the accounts, their order, the credits or the fallback change, a reply that waits is asked again with them (80), since an ask holds the settings of its start.
+Three programs hold these rules, so a repair of one is played against its two sisters in the same landing: of eight faults that a reader found in them, six stood repaired in one and not in another.
 
 **A model at its limit gives way by the words of its program**: `limit: why [when it opens, the model that goes on]`. Each provider names its own next one in a setting `fallback`, so several stand in a row over all makers, and one hook in the kit `patience` goes and comes back for all of them, those of a stranger too (88). One list for all in one kit (55): the programs that wait inside know nothing of it. A host that is down ends no work and changes no model by itself (80): it is back in minutes, each try costs nothing, and a move writes the whole past anew. The line of the wait says which try comes and when, and `/model` asks at once.
 
