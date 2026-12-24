@@ -122,7 +122,10 @@ const ZONE: &str = "/etc/localtime";
 fn machine(places: &Places) -> String {
   let zone = env::var("TZ").ok().filter(|zone| !zone.is_empty()).or_else(|| Some(fs::read_link(ZONE).ok()?.to_str()?.split_once("zoneinfo/")?.1.to_owned()));
   let zone = zone.map_or_else(String::new, |zone| format!(", {zone}"));
-  format!("{} {}{zone}, in {}", env::consts::OS, env::consts::ARCH, places.short(&places.folder))
+  // With no terminal the commands take the path of the login shell, which nobody knows yet, so nothing is said to be missing.
+  let path = env::var_os("TERM").and(env::var_os("PATH"));
+  let lacks = if path.is_none_or(|path| env::split_paths(&path).any(|folder| folder.join("rg").is_file())) { "" } else { " with no rg" };
+  format!("{} {}{lacks}{zone}, in {}", env::consts::OS, env::consts::ARCH, places.short(&places.folder))
 }
 
 pub(crate) fn stamp(path: &Path) -> Mark {
