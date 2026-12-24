@@ -10,7 +10,8 @@
   bench.py board <results>                              keep what the public Harness Leaderboard counted on the tasks of flash, from a copy of its folder results
   bench.py table [option]..                             a row for each harness beside the public board, as Markdown, and on what furb loses. --label chooses among the runs of furb
   bench.py verdict [option]..                           whether furb solves as many of the tasks as Claude Code and Pi, for fewer tokens and less money
-  bench.py why <run>..                                  where the tokens of a run of furb went, by cause, and what its agent said held it up when it was asked after the judge
+  bench.py rejudge <n> <run>..                          the hidden tests again on what each run left, n times in turn, with no line in the table: play one that lost a test beside one that held
+  bench.py why <run>..                                  how late the first request of a run of furb left, what each of its agents took, where its tokens went by cause, and what its agent said held it up when it was asked after the judge
   bench.py clock <run>..                                each reply of a run by the seconds since its start, with what it read from the cache, wrote to it and said: a late start, a lost cache and a long command stand out
   bench.py parts <run>..                                what the last request of a run holds, in tokens: its rules, its tools, what the model wrote, what it read
   bench.py turns <run> [turn]..                         each turn of that request with its tokens and how many stood there already, or these turns whole
@@ -601,6 +602,16 @@ def blame(run, defect):
     failed[-1]["defect"] = defect; file.seek(0); file.write("".join(json.dumps(row) + "\n" for row in rows)); file.truncate()
 
 
+def rejudge(count, *runs):
+  """The hidden tests again on what a run left. A busy machine ends a test by its clock, so a run that lost tests which had passed before is judged beside one that held, before anybody calls the loss its own or the machine's."""
+  tasks = {row["run"]: row["task"] for row in lines(RUNS)}
+  for turn in range(int(count)):
+    for run in runs:
+      at = ROOMS / "judge" / f"{run}-again{turn}"; shutil.rmtree(at, ignore_errors=True); got = judge(tasks[run], (STORE / "runs" / run / "model.patch").read_bytes(), at)
+      shutil.copy(at / "said.txt", STORE / "runs" / run / f"judge-again{turn}.txt"); shutil.rmtree(at, ignore_errors=True)
+      print(run, turn + 1, {key: value for key, value in got.items() if key in ("reward", "f2p_passed", "f2p_total", "p2p_passed", "p2p_total")}, flush=True)
+
+
 def clock(*names):
   """When each reply of a run began and ended. What lies between two is a command, and what lies before the first is the start of the harness. As many tokens written anew at each reply are a part of
   the request that stands outside of the cache: furb paid its instructions so on gpt-6.3-astra, 7,530 tokens each time."""
@@ -652,8 +663,8 @@ def replies(log):
   return [row for name, row in rows.items() if int(name.removeprefix("reply")) >= own]  # the log of a copy holds what its source paid too
 
 
-def used(run, since=0):
-  """The calls of a run with their tokens, at the price of the list. A run that was taken away gave its name to the next, so what came before this one began is not its own."""
+def asks(run, since=0):
+  """The calls of a run in their order: what each read, what of it came from the cache, what it wrote, and what it keeps for an hour. A run that was taken away gave its name to the next, so what came before this one began is not its own."""
   if run.model not in CLAUDE: rows = [(c.get("input") or 0, c.get("cached") or 0, c.get("output") or 0) for c in lines(CALLS) if c["trial"] == run.id and c.get("status") == 200 and c["t"] > since - 1]
   elif run.harness == "furb": rows = [row for log in run.logs() for row in replies(log)]
   else:
@@ -667,7 +678,12 @@ def used(run, since=0):
           u = said["usage"]; read = u.get("cache_read_input_tokens") or 0
           first = seen.get(said["id"], (one.get("timestamp") or "",))[0]; seen[said["id"]] = (first, (u.get("input_tokens") or 0) + (u.get("cache_creation_input_tokens") or 0) + read, read, u.get("output_tokens") or 0, (u.get("cache_creation") or {}).get("ephemeral_1h_input_tokens") or 0)
     rows = [row[1:] for row in sorted(seen.values(), key=lambda row: row[0])]  # an agent that one of them began has a log of its own, whose name can stand first
-  whole, read, out = (sum(row[n] for row in rows) for n in range(3))
+  return rows
+
+
+def used(run, since=0):
+  """The calls of a run with their tokens, at the price of the list."""
+  rows = asks(run, since); whole, read, out = (sum(row[n] for row in rows) for n in range(3))
   hour = sum(row[3] * rate(run.model, row[0])[0] * 0.6e-6 for row in rows if row[3:])  # Claude Code keeps its cache for an hour: such a write costs 1.6 times that of five minutes
   return {"calls": len(rows), "input": whole, "cached": read, "output": out, "usd": round(sum(price(run.model, *row[:3]) for row in rows) + hour, 7), "first_input": rows[0][0] if rows else 0, "most_input": max((row[0] for row in rows), default=0)}
 
@@ -803,10 +819,27 @@ def verdict():
   print(*[f"FAULT {one}" for one in wrong] or ["furb solves as many of the tasks as Claude Code and Pi, for fewer tokens and less money"], sep="\n"); sys.exit(bool(wrong))
 
 
+def logs_of(run):
+  """The log of each agent of a run of furb, without what sqlite lays beside one."""
+  return [path for path in sorted((STORE / "runs" / run).glob("log*")) if path.name == "log" or path.name[3:].isdigit()]
+
+
+def begun(run):
+  """How late the first request of a run left, and the replies and dollars of each of its agents. No sum of tokens shows a start that waits, or one feature that was shared among copies."""
+  model, told = next((row["model"] for row in lines(RUNS) if row["run"] == run), None), []
+  for path in logs_of(run):
+    with opened(path) as db: said = [(at, kind, json.loads(words)) for at, kind, words in db.execute("select at, kind, said from entry where kind in ('created', 'ask', 'reply') order by row")]
+    asked, first = next((at for at, kind, words in said if kind == "ask" and words[1] != "setup"), None), next((at for at, kind, _ in said if kind == "reply"), None)
+    if not told and asked and first: told.append(f"the first request left {first - asked:.1f} s after the ask")
+    rows = replies(path); told.append(f"{[words[1] for _, kind, words in said if kind == 'created'][-1]} {len(rows)} replies" + (f" for ${sum(price(model, *row[:3]) for row in rows):.2f}" if model else ""))
+  print(f"{run}: {', '.join(told)}")
+
+
 def why(*runs):
   """The tokens of a run of furb by cause: a part of the past is paid again by each reply after it."""
+  for run in runs: begun(run)
   cost, count, calls = collections.Counter(), collections.Counter(), r"\b(?:bash|read|write|ask|files)\("
-  for log in [path for run in runs for path in sorted((STORE / "runs" / run).glob("log*"))]:
+  for log in [path for run in runs for path in logs_of(run)]:
     with opened(log) as db: said = [(row, kind, json.loads(words)) for row, kind, words in db.execute("select row, kind, said from entry order by row")]; [born], = db.execute("select max(row) from log where kind = 'created'")
     past, asked, start, wrote, echo = [], {}, None, set(), {}
     for row, kind, words in said:
@@ -883,10 +916,24 @@ def size(value):
   return len(tiktoken.get_encoding("o200k_base").encode(value if isinstance(value, str) else json.dumps(value, ensure_ascii=False), disallowed_special=())) if value else 0
 
 
+def last(run):
+  """The last request of a run. One to ChatGPT holds items, which stand here as the turns of the others."""
+  body = json.loads(gzip.decompress((STORE / "bodies" / run / "last.json.gz").read_bytes()))
+  if "messages" in body: return body
+  turned = []
+  for one in body["input"]:
+    kind = one.get("type") or "message"
+    if kind == "message": turned.append({"role": one["role"], "content": one["content"]})
+    elif kind == "reasoning": turned.append({"role": "assistant", "reasoning": "\n".join(part["text"] for part in one.get("summary") or [])})
+    elif kind.endswith("_output"): turned.append({"role": "tool", "content": one["output"]})
+    else: turned.append({"role": "assistant", "tool_calls": [{"function": {"arguments": one.get("arguments") or json.dumps({"input": one.get("input") or one.get("action")})}}]})
+  return body | {"system": body.get("instructions") or "", "messages": turned}
+
+
 def turns(run, *which):
   """Each turn of the last request of a run with its tokens, and those of its lines that stood in an earlier turn already. The turns that which numbers are printed whole."""
   seen, read, twice = set(), 0, 0
-  for n, turn in enumerate(json.loads(gzip.decompress((STORE / "bodies" / run / "last.json.gz").read_bytes()))["messages"]):
+  for n, turn in enumerate(last(run)["messages"]):
     said = turn.get("content") or ""
     text = said if isinstance(said, str) else "\n".join(str(b.get("text") or b.get("thinking") or b.get("content") or "\n".join(map(str, (b.get("input") or {}).values()))) for b in said)
     text += "".join("\n" + "\n".join(map(str, json.loads(call["function"]["arguments"]).values())) for call in turn.get("tool_calls") or [])
@@ -900,7 +947,7 @@ def turns(run, *which):
 def parts(*runs):
   """Counts the last request of a run by what each part of it is."""
   for run in runs:
-    body, sums, most = json.loads(gzip.decompress((STORE / "bodies" / run / "last.json.gz").read_bytes())), collections.Counter(), []
+    body, sums, most = last(run), collections.Counter(), []
     sums["rules"] += size(body.get("system") if isinstance(body.get("system"), str) else "".join(b.get("text", "") for b in body.get("system") or [])); sums["tools"] += size(body.get("tools"))
     for n, turn in enumerate(body["messages"]):
       blocks = turn["content"] if isinstance(turn.get("content"), list) else [{"type": "text", "text": turn.get("content") or ""}]
@@ -932,4 +979,4 @@ if __name__ == "__main__":
     if one[:2] == "--" and one[2:] in given and todo: given[one[2:]] = todo.pop(0)
     else: words.append(one)
   given |= {one: os.path.realpath(os.path.expanduser(given[one])) for one in ("furb", "root") if given[one]}  # as `walls` compares them
-  {one.__name__: one for one in (prepare, smoke, launch, film, play, finish, blame, board, table, verdict, why, clock, parts, turns)}.get(words[0] if words else "", lambda *_: sys.exit(__doc__))(*words[1:])
+  {one.__name__: one for one in (prepare, smoke, launch, film, play, finish, blame, board, table, verdict, rejudge, why, clock, parts, turns)}.get(words[0] if words else "", lambda *_: sys.exit(__doc__))(*words[1:])

@@ -11,6 +11,7 @@
 
 It plays the scenes of xtask/bench/scenes.py, where `elsewhere` names the folder and the first words of each other session of furb that stands already. One of furb-land begins by its own keys, since its window lists none that `furb prompt` made. A pattern of point= and press= is a regular expression. SIZE=66x55 is the usual one. FURB_BIN, FURB and FURB_ROOT name the build of furb, always all three: with no FURB_ROOT the widgets of the tree run in the program of the build,
 and a probe then missed a row that stands there. furb-land stands in PATH.
+A moment that furb loses at a heavy load is no fault of the scene until the log of furb says what it waited for: three that it lost so were a first request that left 10 s late since that day. So keep `wait=N`, and never write `until=` in its place to make a moment stand.
 Three scenes take about a minute, so give each call few of them. Its window begins only when nobody touched the machine for five minutes.
 
 `look` and `motion` of xtask/check/better.toml are what two judges said of such images, and each lasts a week. The number is at how many moments both take furb: one on which they differ is nobody's.
@@ -58,7 +59,7 @@ class Land(http.server.BaseHTTPRequestHandler):
 
 def opened(side, scene, size):
   if side == "furb":
-    w = eye.staged((scene["ours"], False), size, outside=False)
+    w = eye.staged((scene["ours"], False), size, outside=scene.get("outside", ()))
     furb = lambda *words: subprocess.run([w.furb, *map(str, words)], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
     for folder, words in scene.get("elsewhere", []): (at := w.base / folder).mkdir(exist_ok=True); furb("--in", furb("sessions", "new", at), "say", words)
     return w, "to main"

@@ -422,7 +422,7 @@ def script(program):
   return "\n---\n".join(window.WORDS[name] for name in names), any(name in window.BARE for name in names)
 
 def staged(program, size=(120, 40), plant="", outside=True):
-  """A new window on a script, once it can take keys. plant is the window.py of one more kit, and with no outside each kit is off that has a program of its own which can reach an account, the network or a microphone."""
+  """A new window on a script, once it can take keys. plant is the window.py of one more kit, and with no outside each kit is off that has a program of its own which can reach an account, the network or a microphone, but for those that outside names."""
   words, bare = script(program) if isinstance(program, str) else program
   window, os.environ["FURB_OPENED"] = windows(), f"{BEDS}/bin/opened.{os.getpid()}"
   window.WORDS["eye"] = words
@@ -431,11 +431,11 @@ def staged(program, size=(120, 40), plant="", outside=True):
   if plant:
     (kit := base / "home/kits/zz").mkdir()
     (kit / "window.py").write_text(plant); (kit / "kit.toml").write_text('about = "one more"\ndefault = true\n')
-  if not outside and not bare:
+  if outside is not True and not bare:
     calm = {"collections", "datetime", "json", "os", "pathlib", "re", "sqlite3", "subprocess", "sys", "time"}  # and of commands git alone, so the kit agents stays on with its look at the past
     reaches = lambda said: {*re.findall(r"\w+", " ".join(re.findall(r"(?m)^\s*(?:import|from) (.*)$", said)))} - calm or re.search(r"""os\.system|subprocess\.(?:run|Popen|call|check_\w+)\((?!\[["']git["'])""", said)
     own = lambda kit: [p for p in kit.glob("*.py") if p.stem not in ("agent", "check", "window", "look") and not p.stem.startswith("try") and reaches(p.read_text())]
-    with open(base / "home/furb.toml", "a") as to: to.write("".join(f"kits.{p.parent.name}.on = false\n" for p in ROOT.glob("kits/*/kit.toml") if own(p.parent)))
+    with open(base / "home/furb.toml", "a") as to: to.write("".join(f"kits.{p.parent.name}.on = false\n" for p in ROOT.glob("kits/*/kit.toml") if p.parent.name not in (outside or ()) and own(p.parent)))
   w = window.Window(base, *size)
   w.until("to main +script", 60)
   return w
