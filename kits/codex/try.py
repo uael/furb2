@@ -419,14 +419,15 @@ def holds(name, good='', wrong=''):
 
 FEET = [  # the share used of each window, when the longer one ends, the model that reads him, and what the foot then says
   ((0.12, 0.5), 1300000, 'codex/x', ''),
-  ((0.12, 0.85), 1300000, 'codex/x/high', 'ChatGPT 85%'),
-  ((0.12, 0.99), 1300000, 'codex/x', 'ChatGPT 99% until Fri 01:06'),
+  ((0.12, 0.85), 1300000, 'codex/x/high', 'ChatGPT 85%  resets Fri 01:06'),
+  ((0.12, 0.99), 1300000, 'codex/x', 'ChatGPT 99%  resets Fri 01:06'),
   ((0.12, 0.99), 900000, 'codex/x', ''),
   ((0.12, 0.99), 1300000, 'opus', ''),
 ]
 SIDE = [  # what is used, when the free resets end, and the row of the side: a note, the limit that is used most and its share
-  ((0.42, 0.07), (), ('', '5h', 0.42)),
-  ((0.42, 0.98), (), ('until Fri 01:06', 'week', 0.98)),
+  ((0.42, 0.07), (), ('resets 18:00', '5h', 0.42)),
+  ((0.42, 0.98), (), ('resets Fri 01:06', 'week', 0.98)),
+  ((), (), ('', '', None)),
   ((0.97, 0.07), (1400000, 1500000), ('2 free resets', '5h', 0.97)),
   ((0.97, 0.07), (900000, 1100000), ('reset by 13 Jan', '5h', 0.97)),
   ((0.97, 0.07), (None,), ('1 free reset', '5h', 0.97)),
@@ -442,7 +443,7 @@ def foot(source):
   other = [('3 agents work', 'dim')]
   for used, ends, model, want in FEET:
     kept = [(KEPT % 'codex/limits', json.dumps({'windows': {'300': [used[0], 1015200], '10080': [used[1], ends], 'a new name': [1, 4e9]}})), (KEPT % 'codex/resets', json.dumps({'ends': []})), *NEXT]
-    space: dict = {'wrap': lambda _: lambda f: f, 'look': lambda **_: kept, 'json': json, 'agents': {'main': {'model': model}}, 'view': types.SimpleNamespace(agent='main'),
+    space: dict = {'wrap': lambda _: lambda f: f, 'look': lambda **what: [{'name': 'codex/*', 'ready': True}] if 'models' in what else kept, 'spent_ink': lambda share: '' if share is None or share < 0.75 else 'warn' if share < 0.95 else 'bad', 'json': json, 'agents': {'main': {'model': model}}, 'view': types.SimpleNamespace(agent='main'),
       'time': types.SimpleNamespace(strftime=time.strftime, localtime=time.gmtime), 'me': types.SimpleNamespace(now=1e6, offset=0, width=66, beside=False), 'dialogs': []}
     exec(source, space)
     for stood in [], other:
@@ -456,10 +457,16 @@ def foot(source):
     if space['codex_limits'](other) is not other:
       return 'it stands beside the keys of a question'
   for used, ends, want in SIDE:
-    kept[:2] = [(KEPT % 'codex/limits', json.dumps({'windows': {'300': [used[0], 1015200], '10080': [used[1], 1300000]}})), (KEPT % 'codex/resets', json.dumps({'ends': ends}))]
+    kept[:2] = [(KEPT % 'codex/limits', json.dumps({'windows': {'300': [used[0], 1015200], '10080': [used[1], 1300000]} if used else {}})), (KEPT % 'codex/resets', json.dumps({'ends': ends}))]
     got = space['codex_row']([('main', '', 'week', 0.5, 'accounts')], 36)
     if got != [('main', '', 'week', 0.5, 'accounts'), ('Codex', *want, '')]:
       return 'the side shows %r and not %r' % (got, want)
+  kept[:2] = [(KEPT % 'codex/limits', json.dumps({'windows': {'10080': [0.98, 1300000]}}))]
+  if space['codex_row']([], 30) != [('Codex', 'Fri 01:06', 'week', 0.98, '')]:
+    return 'in a narrow side its share has no room: %r' % space['codex_row']([], 30)
+  kept[:], space['look'] = [], lambda **what: [{'name': 'codex/*', 'ready': False}] if 'models' in what else kept
+  if space['codex_row']([], 36):
+    return 'who is not signed in has a row'
 
 
 FIRSTS = [  # what stands in config.toml, and the model that furb begins with
@@ -505,8 +512,8 @@ def main():
     return bool(bad)
   with open(os.path.join(HERE, 'window.py')) as file:
     shown = file.read()
-  wrong = [('if "/furb/codex/" not in path: continue', ''), (' if minutes.isdigit()', ''), ('at is None or at > me.now', 'True'), ('0 if resets < me.now else used', 'used'), ('if dialogs or me.beside', 'if dialogs'), ('if dialogs or me.beside', 'if me.beside'), ('!= "codex"', '== "none"'), ('if used < 0.8: return below', ''), ('free_(kept)[1] or ', ''),
-    ('f"reset by {day}" if soon else ', ''), (', reverse=True', ''), ('[*(below or []), *[("Codex"', '[*[("Codex"'), ('[*(below or []), *[("   "', '[*[("   "')]
+  wrong = [('if "/furb/codex/" not in path: continue', ''), (' if minutes.isdigit()', ''), ('at is None or at > me.now', 'True'), ('0 if resets < me.now else used', 'used'), ('if dialogs or me.beside', 'if dialogs'), ('if dialogs or me.beside', 'if me.beside'), ('!= "codex"', '== "none"'), ('if not spent_ink(used): return below', ''), ('free_(kept)[1] or ', ''),
+    ('f"reset by {day}" if soon else ', ''), ('max(windows_(kept), default=None)', 'min(windows_(kept), default=None)'), ('<= wide else at', '<= 99 else at'), (' if signed_() else rows', ''), ('[*(below or [])]', '[]'), ('[*(below or []), *[("   "', '[*[("   "')]
   for old, new in [('', ''), *wrong]:
     try:
       seen = old in shown and foot(shown.replace(old, new) if old else shown)

@@ -6,8 +6,10 @@ loads = functools.lru_cache(64)(json.loads)
 
 def given(key, default=None): return next((one["value"] for one in me.config["keys"] if one["key"] == f"kits.claude.{key}"), None) or default
 def called(name): return "Claude" if name == "login" else name  # the one login of a machine has no name of its own
-def hour(at): return time.strftime("%a %H:%M" if at - me.now < 6 * 86400 else "%d %b %H:%M", time.localtime(at + me.offset))
-def ink(share): return "bad" if share >= 0.95 else "warn" if share >= 0.8 else "dim"
+def hour(at):
+  """When something comes, on his clock: the hour alone today, then with its day."""
+  then, now = (time.localtime(each + me.offset) for each in (at, me.now))
+  return time.strftime("%H:%M" if then[:3] == now[:3] else "%a %H:%M" if at - me.now < 6 * 86400 else "%d %b %H:%M", then)
 
 def freed(one):
   """Until when an account has a free reset, as he said it, or 0."""
@@ -73,20 +75,23 @@ def limits(below):
   """The account that answers next, once most of it is used, and when the first one opens again while all are full. The list and the side tell the rest."""
   if dialogs or me.beside or not (those := accounts()): return below
   after, opens = serves(those)[1], [a.opens for a in those if a.opens]
-  most = max((share for kind, (share, _) in after.windows.items() if kind in SPANS), default=0) if after else 0
-  told = [(f"full until {hour(min(opens))}", "warn", "accounts")] if not after and opens else [(f"{called(after.name)} {most:.0%}", ink(most), "accounts")] if most >= 0.8 else []
+  most, ends = max((known for kind, known in after.windows.items() if kind in SPANS), default=(0, 0)) if after else (0, 0)
+  told = [(f"full until {hour(min(opens))}", "warn", "accounts")] if not after and opens else [(f"{called(after.name)} {most:.0%}", spent_ink(most), "accounts"), (f"  resets {hour(ends)}", "dim", "accounts")] if spent_ink(most) else []
   return [*(below or []), *[("   ", "")] * bool(below and told), *told]
 
 @wrap("accounts")
 def shares(below, wide):
-  """What each account used of the limit that ends first for it, one row each in the side. A free reset goes before the time when a full one opens, since he can use it now."""
-  made = []
-  for a in accounts():
+  """The limit of each account that is used most, one row each in the side, with when it resets, which the side shows once that matters. A free reset goes before it, since he can use it now."""
+  made, those = [], accounts()
+  names = max([5, *(len(row[0]) for row in below or []), *(len(called(a.name)) for a in those)])  # the row of another kit can still follow
+  for a in those:
+    if not a.windows and not a.state and not a.key and (a.name != "login" or a.org): made.append((called(a.name), "", "", None, "accounts"))  # it answered nobody yet
     if not (known := [(share, ends, kind) for kind, (share, ends) in a.windows.items() if kind in SPANS]): continue
     share, ends, kind = max(known)
     day = lambda at: time.strftime("%d %b", time.localtime(at + me.offset))
     free = f"reset by {day(a.spare - 1)}" if a.spare < me.now + 3 * 86400 else "free reset"  # 15 columns are left beside a name, and the list tells the day of each
-    note = free if a.spare > me.now else "until " + (hour(ends) if ends - me.now < 6 * 86400 else day(ends)) if share >= 0.95 else ""
+    at = hour(ends) if ends - me.now < 6 * 86400 else day(ends)
+    note = free if a.spare > me.now else f"resets {at}" if names + 26 <= wide else at  # room for the longest time with its share, so that all rows say it alike
     made.append((called(a.name), note, SPANS[kind], share, "accounts"))
   return [*(below or []), *made]
 
@@ -107,7 +112,7 @@ def rows_of(a, n, on, wide, last, after):
   o, soft = dict(on=f"account {a.name}", fill="mark" if on else "", rest=" "), "dim" if on else "faint"  # the lit ground takes from each ink
   def limit(kind, share, ends):
     full = min(bar, max(share > 0, round(bar * share)))
-    return text((f"{names[kind]:<{most}}  ", "dim"), ("━" * full, ink(share)), ("━" * (bar - full), "line"), (f" {share:>4.0%} used", ink(share)), (f"  resets {hour(ends)}" if ends > me.now else "  has reset", soft), lead="     ", cut=True, **o)
+    return text((f"{names[kind]:<{most}}  ", "dim"), ("━" * full, spent_ink(share) or "dim"), ("━" * (bar - full), "line"), (f" {share:>4.0%} used", spent_ink(share) or "dim"), (f"  resets {hour(ends)}" if ends > me.now else "  has reset", soft), lead="     ", cut=True, **o)
   return [text((called(a.name), "bold"), *[(f"  {a.org}", soft)] * bool(a.org), lead=(f"{n:>3}  ", soft), right=["  ", *state, "   " * bool(state and now), *now, "  "], cut=True, **o),
     *(asks_him(a, o) if runs else []),
     *[limit(kind, *known) for kind, known in a.windows.items()],
@@ -227,7 +232,6 @@ def claude_login(name="", code=""):
   """Sign in to an account of Claude in your browser, or add one by a new name."""
   if not code and panel not in dialogs: dialogs.append(panel); own.on, own.first = name or "login", 0
   send(command=f"/claude_login {name}".strip() + f" code={code}" * bool(code), to=view.agent)
-known_as("claude_login", "login", "connect")
 
 def paid(a):
   """The account of Claude that gave a reply, and why those before it did not. Another provider names none that it passed."""

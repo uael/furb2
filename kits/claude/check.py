@@ -154,7 +154,7 @@ def lists(w):
   assert 'order = "list"' in (said := toml.read_text()) and said.index('"spare"') < said.index('"work"'), said
   assert "organization" not in w.text() and "n1" not in w.text(), w.text()
   w.type("\x1b"); w.until("What shall we do|is used first now")
-  w.resize(130, 34); w.type("go\r"); w.until("Accounts +used"); w.until(r"spare +━+─* +5h +85%.*\n.*work +(━+ +)?until .*100%"); assert "spare 85%" not in w.text(), w.text()  # the side tells them once it stands, and the foot no more
+  w.resize(130, 34); w.type("go\r"); w.until("Accounts +used"); w.until(r"spare .*\d\d \w{3} .*85%.*\n.*work .*\d\d \w{3} .*100%"); assert "spare 85%" not in w.text(), w.text()  # the side tells them once it stands, and the foot no more
 
 def signs_in(w):
   """He signs in from the window: a wrong code says why, and after the page of his browser what he said is answered with nothing more to press."""
@@ -163,7 +163,7 @@ def signs_in(w):
   toml = w.base / "home/furb.toml"
   toml.write_text(toml.read_text().replace('"script"', '"opus"') + f'kits.claude.command = ["python3", "-B", "{ROOT}/kits/claude/try.py", "play", "signs"]\n')
   w.open(); w.until("Claude is signed out: say /claude_login"); w.type("are you there?\r"); w.until("are you there")
-  w.type("/claude_login\r"); w.until("1  Claude .*signing in"); w.until("Sign in on the page")
+  w.type("/login\r"); w.until("Search providers"); w.type("claude\r"); w.until("1  Claude .*signing in"); w.until("Sign in on the page")
   w.press(*w.find("enter the code")); w.until("Enter the code that the page shows"); w.type("wrong\r")
   w.until("Sign-in failed: That code wasn't accepted"); w.type("\r"); w.until("Sign in on the page")
   (w.base / "person/.claude/browser").touch(); w.until("1  Claude +ada@x.org"); w.type("\x1b"); w.until("I am back")

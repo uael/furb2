@@ -488,7 +488,7 @@ def doors(source, **more):
   flat = lambda x: x if isinstance(x, str) else ''.join(map(flat, x[:1] if len(x) in (2, 3) and all(isinstance(one, str) for one in x) else x)) if x else ''
   space = dict(dict.fromkeys(('wrap', 'click', 'tip', 'wheel', 'on', 'known_as', 'complete'), bare), command=lambda part: part, state=lambda name, **first: types.SimpleNamespace(**first), functools=functools,
     types=types, re=re, json=json, time=types.SimpleNamespace(strftime=time.strftime, localtime=time.gmtime, strptime=time.strptime, mktime=calendar.timegm), dialogs=[], agents={}, again=lambda wait: None, calls={}, live={}, running=lambda: [],
-    view=types.SimpleNamespace(agent='main'), pieces=lambda x: [[x, '']] if isinstance(x, str) else [list(one) for one in x], paged=lambda x: x, middle=lambda x: [],
+    spent_ink=lambda share: '' if share is None or share < 0.75 else 'warn' if share < 0.95 else 'bad', view=types.SimpleNamespace(agent='main'), pieces=lambda x: [[x, '']] if isinstance(x, str) else [list(one) for one in x], paged=lambda x: x, middle=lambda x: [],
     text=lambda *said, lead='', right='', **_: [flat(lead) + flat(said) + (' |' + flat(right) if flat(right).strip() else '')],
     column=lambda *rows: [row for one in rows for row in (one if isinstance(one, list) else [one])])
   space.update(more)
@@ -518,28 +518,28 @@ def feed(source):
 
 FREE = {'g': {'free': '1970-01-12'}, 'c': {'free': '1970-01-11'}, 'k': {'key': {'env': 'X'}}}  # what he named beside a name: a free reset that ends today, one that is over, and a key
 KNOWN = {  # what the files of an account hold, at 1e6: Monday 13:46
-  'a': {'limits': {'resets': 1015200, 'until': {'all': 1000900}, 'why': 'at its limit until Mon 18:00', 'windows': {'five_hour': [1, 1015200], 'seven_day': [0.25, 1090000]}}, 'payer': {'org': 'Acme'}},
+  'a': {'limits': {'resets': 1015200, 'until': {'all': 1000900}, 'why': 'at its limit until 18:00', 'windows': {'five_hour': [1, 1015200], 'seven_day': [0.25, 1090000]}}, 'payer': {'org': 'Acme'}},
   'b': {'payer': {'out': 'no token in file ~/b'}},
   'c': {'limits': {'resets': 1000009, 'until': {'opus': 1000060}, 'why': 'at its limit: You are out of credits', 'windows': {'five_hour': [0.62, 999999], 'seven_day': [0.85, 1080000]}}},
   'd': {}, 'e': {'limits': {'until': 5}}, 'k': {'payer': {'org': 'billed by use'}},
   'f': {'limits': {'resets': 0, 'until': {'all': 1080000}, 'why': 'shut by Claude: Your account is on hold. Appeal: https://x.y'}},
   'g': {'limits': {'resets': 1200000, 'until': {}, 'why': '', 'windows': {'seven_day': [0.5, 1200000]}}}, 'h': {'limits': {'resets': 1100000, 'until': {}, 'why': '', 'windows': {'seven_day': [0.5, 1100000]}}},
 }
-LEFT = ['     5 h   <bad ' + '━' * 14 + '><bad  100% used>  resets Mon 18:00', '     week  ' + '━' * 4 + '─' * 10 + '  25% used  resets Tue 14:46']
+LEFT = ['     5 h   <bad ' + '━' * 14 + '><bad  100% used>  resets 18:00', '     week  ' + '━' * 4 + '─' * 10 + '  25% used  resets Tue 14:46']
 SPENT = ['     5 h   ' + '─' * 14 + '   0% used  has reset', '     week  <warn ' + '━' * 12 + '>──<warn   85% used>  resets Tue 12:00', '     You are out of credits']
 NEW, PAYS = '     Its limits show after its first reply.', '     Each reply is paid, and no subscription limits it.'
 LISTS = [  # the accounts, their order, the model, who last used, more settings, and the rows without the head and the last one
-  ('ab', 'list', 'opus/high', 'a (Acme)', {}, ['<warn a resets first, Mon 18:00. Then the work continues by itself.>', '', '  1  a  Acme |  <bad limit reached, resets Mon 18:00>   last used', *LEFT, '', '  2  b |  <bad signed out>', '     no token in file ~/b']),
-  ('a', 'list', 'opus', None, {'fallback': 'other/x'}, ['<warn a resets first, Mon 18:00. other/x is used until then.>', '', '  1  a  Acme |  <bad limit reached, resets Mon 18:00>', *LEFT]),
+  ('ab', 'list', 'opus/high', 'a (Acme)', {}, ['<warn a resets first, 18:00. Then the work continues by itself.>', '', '  1  a  Acme |  <bad limit reached, resets 18:00>   last used', *LEFT, '', '  2  b |  <bad signed out>', '     no token in file ~/b']),
+  ('a', 'list', 'opus', None, {'fallback': 'other/x'}, ['<warn a resets first, 18:00. other/x is used until then.>', '', '  1  a  Acme |  <bad limit reached, resets 18:00>', *LEFT]),
   ('b', 'list', 'opus', None, {}, ['<warn Sign in to use them.>', '', '  1  b |  <bad signed out>', '     no token in file ~/b']),
   ('f', 'list', 'opus', None, {}, ['<warn Sign in to use them.>', '', '  1  f |  <bad shut by Claude>', '     Your account is on hold. Appeal: https://x.y']),
-  ('ac', 'reset', 'sonnet', 'c', {}, ['', '  1  c |  <warn full for opus, next try Mon 13:47>   <accent in use>', *SPENT, '', '  2  a  Acme |  <bad limit reached, resets Mon 18:00>', *LEFT]),
+  ('ac', 'reset', 'sonnet', 'c', {}, ['', '  1  c |  <warn full for opus, next try 13:47>   <accent in use>', *SPENT, '', '  2  a  Acme |  <bad limit reached, resets 18:00>', *LEFT]),
   ('hg', 'reset', 'opus', None, {}, ['', '  1  g |  <accent next>', '     week  ' + '━' * 7 + '─' * 7 + '  50% used  resets Wed 21:20', '     <warn One free reset, to use before Mon 12 Jan>', '', '  2  h', '     week  ' + '━' * 7 + '─' * 7 + '  50% used  resets Tue 17:33']),
-  ('dc', 'list', 'haiku', 'c', {}, ['', '  1  d |  <accent next>', NEW, '', '  2  c |  <warn full for opus, next try Mon 13:47>   last used', *SPENT]),
-  ('ka', 'reset', 'opus', None, {}, ['', '  1  a  Acme |  <bad limit reached, resets Mon 18:00>', *LEFT, '', '  2  k  billed by use |  <accent next>', PAYS]),
+  ('dc', 'list', 'haiku', 'c', {}, ['', '  1  d |  <accent next>', NEW, '', '  2  c |  <warn full for opus, next try 13:47>   last used', *SPENT]),
+  ('ka', 'reset', 'opus', None, {}, ['', '  1  a  Acme |  <bad limit reached, resets 18:00>', *LEFT, '', '  2  k  billed by use |  <accent next>', PAYS]),
   ('', 'reset', 'opus', None, {'loose': 'serves'}, ['', '  1  Claude |  <bad signed out>', '     enter to sign in, in your browser. Your subscription answers then', '', '  2  API key  billed by use |  <accent next>', PAYS]),
   ('', 'reset', 'opus', None, {'loose': 'offered'}, ['', '  1  Claude |  <accent next>', NEW, '', '  2  API key  billed by use |  <bad not used>', '     ANTHROPIC_API_KEY holds it. You pay each reply, so it answers only once you put it first']),
-  ('cd', 'list', 'opus', 'other', {}, ['', '  1  c |  <bad full for opus, next try Mon 13:47>', *SPENT, '', '  2  d |  <accent next>', NEW]),
+  ('cd', 'list', 'opus', 'other', {}, ['', '  1  c |  <bad full for opus, next try 13:47>', *SPENT, '', '  2  d |  <accent next>', NEW]),
 ]
 
 
@@ -915,11 +915,11 @@ def wrong(folder, program, case):
 
 FEET = [  # the share used of each window of a and of b, whether the week of a was reset since, what stands there already, and what the foot then says
   ((0.12, 0.01), (0.1, 0.1), False, [], ''),
-  ((0.12, 0.85), (0.1, 0.1), False, [], 'a 85%'),
-  ((0.12, 0.85), (0.1, 0.1), False, [('3 agents work', 'dim')], '3 agents work   a 85%'),
+  ((0.12, 0.85), (0.1, 0.1), False, [], 'a 85%  resets Tue 00:16'),
+  ((0.12, 0.85), (0.1, 0.1), False, [('3 agents work', 'dim')], '3 agents work   a 85%  resets Tue 00:16'),
   ((0.12, 0.85), (0.1, 0.1), True, [], ''),
   ((1.0, 0.1), (0.1, 0.3), False, [], ''),
-  ((1.0, 0.1), (0.1, 1.0), False, [], 'full until Mon 18:36'),
+  ((1.0, 0.1), (0.1, 1.0), False, [], 'full until 18:36'),
 ]
 
 
@@ -943,13 +943,15 @@ def side(source):
   used = {'a': (0.2, 0.1), 'b': (0.99, 0.1), 'c': (0.1, 0.99), 'd': (0.3, 0.5)}
   free = {'a': '1970-01-31', 'b': '1970-01-13', 'c': '1970-01-02'}
   kept = {'~/s/accounts/%s/limits.json' % name: json.dumps({'windows': {'five_hour': [five, 1017360], 'seven_day': [week, 1037760]}}) for name, (five, week) in used.items()}
-  config = {'order': 'list', 'accounts': [dict({'name': name}, **({'free': free[name]} if name in free else {})) for name in used]}
+  config = {'order': 'list', 'accounts': [dict({'name': name}, **({'free': free[name]} if name in free else {})) for name in [*used, 'new', 'out']]}
+  kept['~/s/accounts/out/payer.json'] = '{"out": "say /claude_login out"}'  # who has to sign in first is no account that nobody used
   space = doors(source, look=lambda **what: list(kept.items()), me=types.SimpleNamespace(now=1e6, width=160, beside=True, offset=0, config={'keys': [{'key': 'kits.claude.' + key, 'value': value} for key, value in config.items()]}))
   other = ('Codex', '', '5h', 0.1, '')
-  want = [other, ('a', 'free reset', '5h', 0.2, 'accounts'), ('b', 'reset by 13 Jan', '5h', 0.99, 'accounts'), ('c', 'until Tue 00:16', 'week', 0.99, 'accounts'), ('d', '', 'week', 0.5, 'accounts')]
-  got = space['shares']([other], 36)
-  if got != want:
-    return 'the side shows %r and not %r' % (got, want)
+  for wide, says in (36, 'resets Tue 00:16'), (30, 'Tue 00:16'):  # its share stands whole beside it
+    want = [other, ('a', 'free reset', '5h', 0.2, 'accounts'), ('b', 'reset by 13 Jan', '5h', 0.99, 'accounts'), ('c', says, 'week', 0.99, 'accounts'), ('d', says, 'week', 0.5, 'accounts'), ('new', '', '', None, 'accounts')]
+    got = space['shares']([other], wide)
+    if got != want:
+      return 'the side shows %r and not %r' % (got, want)
 
 
 def window(shown):
@@ -957,18 +959,18 @@ def window(shown):
   failed = []
   bad = foot(shown)
   bad and failed.append('foot: ' + bad)
-  for old, new in ('(0 if ends < me.now else share, ends)', '(share, ends)'), ('if most >= 0.8', 'if most >= 0'), ('    except ValueError: continue', '    except KeyError: continue'), ('min(opens)', 'max(opens)'), ('if not after and opens', 'if False'), ('* bool(below and told)', '* False'), (' or me.beside', ''):
+  for old, new in ('(0 if ends < me.now else share, ends)', '(share, ends)'), ('if spent_ink(most) else', 'if 1 else'), ('    except ValueError: continue', '    except KeyError: continue'), ('min(opens)', 'max(opens)'), ('if not after and opens', 'if False'), ('* bool(below and told)', '* False'), (' or me.beside', ''):
     try:
       seen = old in shown and foot(shown.replace(old, new))
     except ValueError:
       seen = True
     seen or failed.append('foot: the planted fault %r was not seen' % new)
-  for old, new in ('', ''), ('free if a.spare > me.now else "until "', '"until "'), ('if a.spare < me.now + 3 * 86400 else "free reset"', 'if True else ""'), ('max(known)', 'min(known)'), ('if share >= 0.95 else ""', 'if True else ""'), ('[*(below or []), *made]', 'made'):
+  for old, new in ('', ''), ('free if a.spare > me.now else f"resets', 'f"resets'), ('<= wide else at', '<= 99 else at'), ('and not a.state and not a.key', 'and not a.key'), ('if not a.windows and', 'if False and'), ('if a.spare < me.now + 3 * 86400 else "free reset"', 'if True else ""'), ('max(known)', 'min(known)'), ('[*(below or []), *made]', 'made'):
     bad = (not old or old in shown) and side(shown.replace(old, new) if old else shown)
     if bool(bad) != bool(old):
       failed.append('the side: %s' % (bad or 'the planted fault %r was not seen' % new))
   for old, new in (('', ''), ('min(bar, max(share > 0, round(bar * share)))', 'bar'), ('if last in free and given("order") != "list" else', 'if last in free else'), ('key=lambda a: a.lost)', 'key=lambda a: 0)'), ('min(a.resets, a.spare) if a.spare > me.now else a.resets', 'a.resets'), ('* (a.spare > me.now)', '* bool(a.spare)'),
-      (' or who.get("out"))', ')'), ('while own.first < here and', 'while False and'), ('"warn" if share >= 0.8', '"dim" if share >= 0.8'), ('float("inf") if a.key else ', ''), ('if loose == "serves": those[0].free', 'if False: those[0].free'), ('"/claude_accounts api key=ANTHROPIC_API_KEY" if name == "API key" else ', ''), ('if of in ("all", model)', 'if of == "all"'), ('0 if ends < me.now else share', 'share')):
+      (' or who.get("out"))', ')'), ('while own.first < here and', 'while False and'), ('used", spent_ink(share) or "dim")', 'used", "dim")'), ('float("inf") if a.key else ', ''), ('if loose == "serves": those[0].free', 'if False: those[0].free'), ('"/claude_accounts api key=ANTHROPIC_API_KEY" if name == "API key" else ', ''), ('if of in ("all", model)', 'if of == "all"'), ('0 if ends < me.now else share', 'share')):
     try:
       bad = (not old or old in shown) and listed(shown.replace(old, new) if old else shown)
     except Exception as no:
