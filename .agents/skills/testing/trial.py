@@ -25,6 +25,9 @@ Run a command on main with your files over it, and with no open edit of anybody 
         on which commits a walk breaks. A change of a kit, a program or the engine draws another walk for the same number, so a walk that holds
         now proves no repair. It plays each commit that changed one of the PATHs, by default all that a walk is drawn from
 
+  cargo xtask try [as above] --cloud -- 'COMMAND' 'COMMAND'...
+        each command, written as one word, in a machine of its own at GitHub, all at once: Linux with a furb of that commit, and no place here is waited for. For what takes minutes and needs neither macOS nor
+        a session of somebody, as `python3 xtask/check/breaks.py` or a criterion. A furb of new Rust takes some minutes more. It says when the minutes of the month are used up
 It finds by itself which furb the command plays: the newest that landed, or one that it builds when the Rust differs from that, always with the texts of the copy. $FURB names another one.
 A copy is a folder try<n> of its own that the next call takes again, so a build after an edit takes seconds. Each call makes it anew from main and your files as they stand then: no work lives in it, and one that rests for hours goes.
 It gives the exit code of the command, and 124 when that did not end in 60 s: then it is stopped with all that it started, and a program in Python says where it stood. Split it, or name fewer cases.
@@ -32,7 +35,7 @@ One that builds by cargo itself has 300 s more. Only a check whose head says `wh
 import argparse, concurrent.futures, contextlib, faulthandler, fcntl, itertools, os, pathlib, re, shlex, shutil, subprocess, sys, tempfile, time
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "xtask/check"))
-import after, parts
+import after, cloud, parts
 
 DRAWN = ["xtask/check/orders.py", "crates/furb-agent/text", "crates/furb-agent/interpreter", "kits"]
 MOST, BUILD = 60, 300  # seconds for a command, and for a build
@@ -237,8 +240,13 @@ def main():
   if "--" not in sys.argv or not sys.argv[sys.argv.index("--") + 1:]: sys.exit(__doc__)
   cut = sys.argv.index("--")
   ask = argparse.ArgumentParser(usage=__doc__)
-  ask.add_argument("words", nargs="*"); ask.add_argument("--without", action="append", default=[]); ask.add_argument("--plant", nargs=3, action="append", default=[]); ask.add_argument("--over"); ask.add_argument("--since")
+  ask.add_argument("words", nargs="*"); ask.add_argument("--without", action="append", default=[]); ask.add_argument("--plant", nargs=3, action="append", default=[]); ask.add_argument("--over"); ask.add_argument("--since"); ask.add_argument("--cloud", action="store_true")
   given, command = ask.parse_intermixed_args(sys.argv[1:cut]), sys.argv[cut + 1:]
+  if given.cloud:
+    tree = pathlib.Path(git("rev-parse", "--show-toplevel").strip())
+    origin = main_folder()
+    while (up := pathlib.Path(git("remote", "get-url", "origin", at=origin).strip())).is_dir(): origin = up  # a clone of the shared tree sends by it
+    return cloud.plays(stands(tree, given.words, given.without, given.over), tree, origin, command)
   if given.since: return since(given.since, given.words, command)
   commands = [[*part] for join, part in itertools.groupby(command, lambda word: word == "--and") if not join]
   if given.plant: os.environ.setdefault("CARGO_BUILD_WARNINGS", "warn")  # what a planted fault leaves unused is no fault of the build
