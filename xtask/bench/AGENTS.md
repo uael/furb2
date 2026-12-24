@@ -14,6 +14,8 @@ The same real tasks in furb and in other harnesses, on one model, judged by hidd
 - **Take a model and an effort at which some solve.** On gpt-6-luna at medium 1 of 30 runs of eight harnesses solved its task, so the round said nothing of who is better. Play two harnesses on three tasks first, and go on once a third of these runs solve.
 - **When furb alone falls behind on one provider, look at `thought` in `calls.jsonl` first.** Its request made the model call its tool, and then it thought in 13 of 264 replies, where the others thought in more than half of theirs. No program of these runs showed that.
 - **Copy the build before a round**: `cp -cR target/builds/<commit>` into `v2/` of the store, and name it by `--furb`, `--root` and `--label`. The folder of a build goes when nobody runs it.
+- **Stop a round by a plain `kill` of its program, never by `kill -9`.** `stopped` then ends each harness, which has a process group of its own and hears of no stop. After a `kill -9` they go on: `ps` shows them by `/private/tmp/bench`.
+- **Begin a model that has no run yet with one task.** Until one stands `play` counts each run as the dearest of all, so 20 runs of Haiku at about 0.1 dollars were refused as 16.93.
 - What stands in `runs.jsonl` over all labels and tasks together is no table: each harness played other tasks and another number of times. Compare the means of each task.
 
 ## Traps of the harnesses

@@ -75,7 +75,7 @@ INSTALL = {  # each harness that has no program for all of a Mac, into its own f
   "bionic": "mkdir bionic && curl -sfL https://llmster.lmstudio.ai/download/0.1.6-1-darwin-arm64.full.tar.gz | tar xz -C bionic",
 }
 SMOKE = "Put the word done into the file done.txt, make a new branch and commit it there."
-ONE = threading.Lock()
+ONE, LIVE = threading.Lock(), []  # LIVE is each run that this program holds
 
 
 def sh(*words, **more): return subprocess.run([str(word) for word in words], capture_output=True, text=True, **more)
@@ -421,7 +421,7 @@ class Run:
         self.id = name or f"{harness}-{task.split('-')[0]}-{model[0]}{number}"; self.kept = STORE / "runs" / self.id
         try: self.kept.mkdir(parents=True, exist_ok=bool(name)); break
         except FileExistsError: pass
-    self.harness, self.task, self.model = harness, task, model; self.name, self.effort = MODELS[model]
+    self.harness, self.task, self.model = harness, task, model; self.name, self.effort = MODELS[model]; LIVE.append(self)
     self.env = {}; self.room = ROOMS / self.id; self.home = self.room / "home"
     if not name:
       shutil.rmtree(self.room, ignore_errors=True)
@@ -554,6 +554,13 @@ def served(names):
   servers = [http.server.ThreadingHTTPServer(("127.0.0.1", 0), one) for one in (Meter, Door)]
   for server in servers: threading.Thread(target=server.serve_forever, daemon=True).start()
   given["door"] = servers[1].server_port; return servers[0].server_port
+
+
+def stopped(*_):
+  """Ends what stands in the rooms of its runs before this program ends. A harness has a process group of its own, so it hears of no stop: four of them went on asking their models once."""
+  for run in LIVE:
+    for place in (run.room, ROOMS / "judge" / run.id): sh("python3", "-I", HOME / ".agents/skills/machine/ended.py", place, "--kill")
+  os._exit(143)
 
 
 def dearest(names):
@@ -734,6 +741,7 @@ def chosen(option, known):
 
 given = {"model": "sonnet", "tasks": "", "at-once": "6", "furb": str(STORE / "bin/furb"), "root": "", "label": "", "token": "~/.config/furb/main.token", "login": "~/.config/furb/auth/codex.json"}
 if __name__ == "__main__":
+  for kind in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP): signal.signal(kind, stopped)
   words, todo = [], sys.argv[1:]
   while todo:
     one = todo.pop(0)
