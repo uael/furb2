@@ -33,12 +33,14 @@ What the build added:
 - What the files ask and what another kit made of it stand apart, in `value` and `turned` of a `Key` (90). In one field (0) a kit that its need keeps off was told as turned off by a line that says on, and that
   false became the last good value of the line.
 - A value that moved to another file is told to the log even when it is the same (85): else a restart with that file torn fell to the default.
-- A folder of kits that cannot be read keeps the kits of before, and one line names it. A kit whose `agent.py` cannot be read is left out until it can, and is named too. The mark of a file holds the time at which its rights changed, or nobody would look again.
+- A folder of kits that cannot be read keeps the kits of before, and one line names it. A kit whose `agent.py` cannot be read is left out until it can, and is named too: who judges a file reads it as the one who uses it does, since a look that only opened it let one letter of Latin-1 end each session at its start. The mark of a file holds the time at which its rights changed, or nobody would look again.
 - The kits of furb go only when a person or a landing takes them away (92). A folder of the build that is gone as a whole keeps them all. One kit that is gone while the others stand stays for one more look, since a deletion takes a folder entry by
   entry. To hold the texts in memory for good (60) would run a kit that a landing took away. `xtask/check/cases/unbuilt.py` and the test of this crate hold both.
 - `off` acts on what runs (90): a reply whose kit was turned off is cut, and a kit that an agent loaded goes also when `off` changes no value,
   since that kit was off in the files before. To check at the start of a reply alone (30) let a provider that was off write for minutes.
   The program that was laid for the reply names its kit, so it is cut too when another kit that is on has the same model, and that one answers then (88). To ask by the model alone (0) let the one that was off write on. `xtask/check/cases/offtwin.py` holds it.
+- Before you tighten what a kind of setting takes, read the `about` of each setting of that kind: a value with a meaning of its own, such as -1 for never, stands there in words alone, and a look at the defaults missed two. `least` in kit.toml names it now.
+- Each setting has a `title` for a person beside its key (90, other names for the keys 30: they break each file that stands). One hand writes the titles of all kits, since they must agree.
 
 ## Trust: what a folder brings
 
