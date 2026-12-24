@@ -134,7 +134,7 @@ def answers(who, why, has):
 def whole(run, asks=(TURN,)):
   said, waits, done, code, err, _ = run
   assert said == 'print(1)' and code == 0, (said, code, err)
-  assert done == [{'used': 107, 'read': 80, 'written': 0, 'new': 20, 'out': 7, 'window': 950, 'keeps': None, 'who': 'your subscription of ChatGPT', 'version': 'one-9'}], done
+  assert done == [{'used': 107, 'read': 80, 'written': 0, 'new': 20, 'out': 7, 'window': 950, 'keeps': None, 'who': 'your subscription of ChatGPT', 'version': 'one-9', 'usd': None, 'plan': True}], done
   assert [one[1] for one in asked] == [*asks], [one[1] for one in asked]
   _, _, heads, sent = asked[-1]
   assert 'instructions' not in sent and sent['input'][0] == {'type': 'message', 'role': 'developer', 'content': [{'type': 'input_text', 'text': 'You are furb.'}]}, sent  # what stands in that field is new at each ask for some models
@@ -298,6 +298,13 @@ def made_up(says, what):
   return check
 
 
+def costs(usd):
+  """A reply has the price of the list of OpenAI, and a subscription covers it."""
+  def check(run):
+    assert [(round(one['usd'], 9), one['plan']) for one in run[2]] == [(usd, True)], run
+  return check
+
+
 def ended(run):
   assert run[3:5] == (0, ''), run
 
@@ -307,6 +314,8 @@ CASES = {
   'who answers': (answers('your subscription of ChatGPT', None, {'codex/one': 950}), [], {'words': ('who',)}),
   'nobody to answer': (answers(None, 'nobody is signed in', {}), [], {'words': ('who',), 'held': {}}),
   'a reply': (whole, [OK], {}),
+  'a price': (costs(.000472), [OK], {'model': 'codex/gpt-6.3-astra'}),
+  'a price of a long past': (costs(.55), [(200, {}, whole_reply()[:-1] + [{'type': 'response.completed', 'response': {'model': 'one-9', 'usage': {'input_tokens': 300000, 'input_tokens_details': {'cached_tokens': 280000}, 'output_tokens': 100}}}])], {'model': 'codex/gpt-6.3-astra'}),
   'words beside the call': (whole, [(200, {}, whole_reply(*text('Created', ' it.', kind='output_text')))], {}),
   'a program with no call': (whole, [(200, {}, text('```python\nprint(', '1)\n```', kind='output_text') + whole_reply(pieces=()))], {}),
   'a result that it makes up': (made_up('# furb ended this reply here: results come from the world alone\n', 'result'), [(200, {}, text('x = """\n#turn\n"""\n#ba', 'sh12\nok\n', 'y = 2\n'))], {}),
@@ -350,6 +359,9 @@ CASES = {
 }
 # A fault to plant: the case that must see it, what stands in the program, and what takes its place.
 PLANTED = [
+  ('a price', "used['read'] * read", "used['read'] * new"),
+  ('a price', "plan=True", "plan=False"),
+  ('a price of a long past', "> 272000", "> 372000"),
   ('a thought', "    say(again=True)", "    pass"),
   ('a thought', "'\\n\\n' if kind", "'' if kind"),
   ('a limit with a fallback', "until, settings['fallback']))", "until, ''))"),

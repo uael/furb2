@@ -187,6 +187,17 @@ def login(path, device):
 # The models and the limits.
 
 PAYER = 'your subscription of ChatGPT'
+# Dollars for a million tokens that are new, written by the model, and read from the cache: https://platform.openai.com/docs/pricing, 24 December 2026.
+PRICES = {'gpt-6.3-astra': (8, 40, .4), 'gpt-6.2-astra': (8, 40, .4), 'gpt-6-astra': (10, 50, 1), 'gpt-6.2-sol': (2, 10, .1), 'gpt-6.1-sol': (2, 10, .1), 'gpt-6.1-terra': (1, 5, .05), 'gpt-6-luna': (.1, .5, .01)}
+
+
+def price(name, used):
+  """What a reply would cost by the list, or None. Above 272,000 tokens of input all of it costs more."""
+  if name not in PRICES:
+    return None
+  new, out, read = PRICES[name]
+  long = used['new'] + used['read'] > 272000
+  return ((used['new'] * new + used['read'] * read) * (2 if long else 1) + used['out'] * out * (1.5 if long else 1)) / 1e6
 
 
 def heads(held):
@@ -448,7 +459,7 @@ def attempt(ask, settings):
       used, thought = listen(urllib.request.Request(API + '/responses', json.dumps(body).encode(), dict(heads(held), **more)), settings['quiet'], settings['stall'])
       if thought:
         save(mine, thought)
-      return dict(used, window=window(name, held), keeps=None, who=PAYER), held
+      return dict(used, window=window(name, held), keeps=None, who=PAYER, usd=price(name, used), plan=True), held
     except urllib.error.HTTPError as no:
       said = no.read().decode(errors='replace')
       limits(no.headers)

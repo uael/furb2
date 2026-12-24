@@ -14,3 +14,4 @@
 - A limit that a person lifted keeps its end while its share falls. So what was spent before a fall of more than 5 hundredths counts no more.
 - What the sum lacks stands in its first line. At its end, below 30 rows, a sum of $419 in place of $1,424 was read as the whole.
 - `try.py` makes its logs with the tables of `crates/furb-log/src/tables.sql`. `log()` there fills the home of an image or of a scenario too.
+- **Where the dollars go**, and not only whose they are, says `python3 xtask/check/tokens.py`. On 24 December 2026, 18,113 replies of Claude for $1,588: 32 % what programs print and later replies carry, 27 % texts that stand in each past, 23 % output, half of it thought. Looked at and no cause: the limit of a compaction, since 215,000 tokens in place of 250,000 save under 2 %, and a text that stands twice in one past, $2.
