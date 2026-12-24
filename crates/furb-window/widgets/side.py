@@ -91,6 +91,11 @@ altered = types.SimpleNamespace(key=None, got={}, own={})  # own says of each pa
 def files_changed(wide, most):
   """The files that the agents changed here, the last one first, with the lines that came and went. A press opens one."""
   those = [a for a in calls.values() if a.kind == "write" and a.end is not None and not a.error and "/.furb/" not in f"/{a.words[0]}"] if altered.key != (key := (len(calls), len(running()), *(by := show("commanded") or {}))) else ()
+  spent = 0
+  for a in those:  # a page that opens brings a hundred changes at once, and one step has a bound
+    if (a.agent, a.name) in seen_diffs: continue
+    if spent > 20000: key = altered.key; again(0.02); break
+    spent += str(a.words[1]).count("\n") + 200; changes(a)
   if altered.key != key:
     altered.key, altered.got = key, {}
     for a in sorted(those, key=lambda a: a.end):
