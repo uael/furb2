@@ -180,7 +180,7 @@ class Session:
     self.rows, self.until, self.seen, self.family = {}, None, False, {agent} - {""}
     self.unkept = {}  # key -> the event that the door did not confirm yet, and who hears its row
     self.turns, self.commands, self.models, self.model, self.titled, self.why, self.usage = [], {}, None, "", False, "", None
-    self.questions, self.asked, self.pending = {}, {}, []  # name -> (agent, answer_type, text), name -> the id of a request, names that wait for a text
+    self.questions, self.asked, self.pending = {}, {}, []  # name -> (agent, answer_type, text, how the agent stands when it is no question), name -> the id of a request, names that wait for a text
     self.tools, self.texts, self.flows, self.spoke, self.held, self.calls = {}, {}, {}, False, [], {}
 
   @property
@@ -359,7 +359,8 @@ class Session:
   def call(self, agent, own, kind, name, words):
     """Something that a program of an agent did."""
     if kind == "ask" and words[1][:1] == "@":
-      self.questions[name] = agent, words[2], words[3]
+      how = words[4][0] if len(words) > 4 and isinstance(words[4], list) and words[4] else None
+      self.questions[name] = agent, words[2], words[3], how if isinstance(how, dict) and how.get("state") else None
       return self.question(name) if self.ready else None
     if kind == "stop": return self.settled(words[1]) or self.done(own, words[1], None, "it was stopped")
     if not own or kind in STILL: return
@@ -368,7 +369,7 @@ class Session:
     elif kind == "answer":
       self.chunk("agent_message", words[2] if isinstance(words[2], str) else json.dumps(words[2], ensure_ascii=False))
       self.end(words[1], "end_turn")
-    else:
+    elif words[0] is not None:  # what a kit does for itself has no author, and is no work that he asked for
       what = {"bash": "execute", "read": "read", "write": "edit", "ask": "think"}.get(kind, "other")
       more = {}
       if kind in ("read", "write"):
@@ -443,10 +444,11 @@ class Session:
   def ask(self, rpc, blocks):
     text = flat(blocks)
     turn, self.spoke = Turn(rpc, text), False
+    held = min((name for name, (*_, how) in self.questions.items() if how and how.get("wake") == text.strip()), key=lambda name: self.questions[name][0] != self.agent, default="")
     if not self.titled:
       self.titled = True
       self.tell("session_info_update", title=first(text))
-    if self.pending: return self.reply(turn)
+    if self.pending and not held: return self.reply(turn)
     self.turns.append(turn)
     def refused(why):
       self.turns.remove(turn)
@@ -457,10 +459,12 @@ class Session:
         turn.id = f"command{row}"
         def answer(text):
           self.chunk("agent_message", text)
+          loose = [one for one in self.turns if one.rpc is None]
+          if held and held not in self.questions and loose: loose[-1].rpc, turn.rpc = turn.rpc, None  # it ends with the work that goes on
           self.end(turn.id, "end_turn")
         self.calls[turn.id] = answer
         if turn.cancelled: self.stop(turn)
-      return self.event({"command": text}, told, refused)
+      return self.event({"to": self.questions[held][0] if held else self.agent, "command": text}, told, refused)
     def kept(row):
       turn.id = f"ask{row}"
       if turn.cancelled: self.stop(turn)
@@ -469,7 +473,7 @@ class Session:
   def reply(self, turn):
     """The next ask answers the question that was put as a message, and waits for the end of what asked."""
     name = self.pending[0]
-    agent, answer_type, _ = self.questions[name]
+    agent, answer_type, *_ = self.questions[name]
     def kept(_):
       self.settled(name)
       loose = [one for one in self.turns if one.rpc is None]
@@ -482,7 +486,8 @@ class Session:
 
   def question(self, name):
     """Put a question to the person in the best way that the editor has."""
-    agent, answer_type, text = self.questions[name]
+    agent, answer_type, text, how = self.questions[name]
+    if how: return self.stands(agent, text, how)
     offers = choices(answer_type)
     def said(value):
       self.asked.pop(name, None)
@@ -508,10 +513,22 @@ class Session:
 
   def write(self, name, why=""):
     """Put a question as a message. The turn ends, so the person can answer it with the next ask."""
-    _, answer_type, text = self.questions[name]
+    _, answer_type, text, _ = self.questions[name]
     offers = " or ".join(map(named, choices(answer_type))) or ("" if answer_type == "str" else answer_type)
     self.chunk("agent_message", "\n".join(filter(None, [why, text, offers and f"Answer with {offers}."])))
     if name not in self.pending: self.pending.append(name)
+    self.rests()
+
+  def stands(self, agent, text, how):
+    """How an agent stands, such as paused or with no model that answers, is told once and asks nothing. What only bounds its work, as a plan, is no message, nor is one that is held with the agent of this session."""
+    above = agent != self.agent and any(one == self.agent and how and not how.get("goes") for one, _, _, how in self.questions.values())
+    if how.get("goes") or above: return self.chunk("agent_thought", f"{text}\n")
+    wake = how.get("wake") or ""
+    self.chunk("agent_message", text if wake in text else f"{text}\nSend {wake} to {how.get('does') or 'go on'}.")
+    self.rests()
+
+  def rests(self):
+    """End the request of the editor, so that the person can speak, while what he asked stays open."""
     for turn in self.turns:
       if turn.rpc is not None: self.editor.answer(turn.rpc, {"stopReason": "end_turn"})
       turn.rpc = None

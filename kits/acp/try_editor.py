@@ -64,6 +64,10 @@ PLAYS = {
   'server': ['await kit("mcp")\nseen = any("stub: 1 tool" in text for _, text in history)\nx = await (await mcp("stub")).tell()\nanswer(f"{seen} {x.strip()}")', 'answer("no server")'],
   'slow': ['await bash("sleep 61.5")', 'answer("slept")'],
   'picture': ['answer(str(len({one for _, text in history for one in re.findall(r"^\\[image [0-9a-f]{64}[.]png\\]$", text, re.M)})))'],
+  'paused': ['pause(why="the disk is full")', 'answer("woke up")'],
+  'helper': ['x = await ask(str, "Be paused", await start_agent("helper"))\nanswer(f"the helper {x}")'],
+  'stuck': ['a = call("ask", "@people", "None", f"{me.name} cannot go on: no kit answers", [{"state": "stuck", "why": "no kit answers", "does": "try again", "wake": "/model second"}], before_reply=True)\non("set")(lambda *_: a.cancel())\ntry: await a\nexcept asyncio.CancelledError: pass\nanswer("it answers")'],
+  'plan': ['plan()\nanswer("thought over")'],
   'dies': ['await bash("sleep 2; echo once >> once")', 'answer("went on")'],
 }
 
@@ -280,6 +284,35 @@ def message(place):
   assert one.ends('many') == 'end_turn' and 'still waits for int' in one.text(), one.text()
   assert one.ends('41') == 'end_turn' and one.text().endswith('got 42'), one.text()
   assert one.ends('A short') == 'end_turn' and one.text().endswith('short answer'), one.text()
+
+
+def stands(place):
+  """An agent that is paused, or that misses something outside, was put to the person as a question that he could not answer."""
+  one = place.editor(elicitation={'form': {}})
+  one.opens()
+  name = one.id.rpartition('.')[2]
+  no_question = lambda: not [got for got in one.heard if got.get('method') in ('elicitation/create', 'session/request_permission')]
+  assert one.ends('Be paused') == 'end_turn' and one.text() == '%s is paused by %s: the disk is full. /wake goes on' % (name, name) and no_question(), one.text()
+  assert one.ends('/wake') == 'end_turn' and one.text().endswith('woke up') and one.text().count('is paused') == 1, one.text()
+  assert one.ends('Get stuck') == 'end_turn' and one.text().endswith('%s cannot go on: no kit answers\nSend /model second to try again.' % name) and no_question(), one.text()
+  assert one.ends('/model second') == 'end_turn', one.text()
+  one.wait(lambda got: 'it answers' in json.dumps(got.get('params', {}).get('update', {}).get('content')) and got['params']['update']['sessionUpdate'] == 'agent_message_chunk', 'answer after the model came')
+  assert no_question(), one.heard
+
+
+def helper(place):
+  """The command that ends a pause goes to the agent that is paused, and not to the one of the session."""
+  one = place.editor()
+  one.opens()
+  assert one.ends('Take a helper') == 'end_turn' and one.text() == 'helper is paused by helper: the disk is full. /wake goes on', one.text()
+  assert one.ends('/wake') == 'end_turn' and one.text().endswith('the helper woke up'), one.text()
+
+
+def plan(place):
+  """What only bounds the work is no message and no question, and ends no request."""
+  one = place.editor()
+  one.opens()
+  assert one.ends('Only plan') == 'end_turn' and one.text() == 'thought over' and '/plan no' in one.text('agent_thought'), (one.text(), one.text('agent_thought'))
 
 
 def late(place):
@@ -557,7 +590,7 @@ def servers(place):
   assert len(gives) == 1, gives  # that of the first editor: the same servers are given once
 
 
-CASES = handshake, work, servers, form, choice, message, late, elsewhere, cancel, closed, again, two, command, option, effort, image, usage, delete, killed, asleep
+CASES = handshake, work, servers, form, choice, message, stands, helper, plan, late, elsewhere, cancel, closed, again, two, command, option, effort, image, usage, delete, killed, asleep
 PLANTED = [  # the case that sees it, what stands in editor.py, and what stands there instead
   (handshake, 'if not self.editor.begun: raise', 'if False: raise'), (handshake, 'if id is not None: self.editor.refuse(id, *why.args)', 'self.editor.refuse(id, *why.args)'), (handshake, 'not os.path.isabs(cwd)', 'False'),
   (handshake, 'if not os.path.exists(os.path.join(place(cwd), "main", "log")): return []', ''),
@@ -567,7 +600,9 @@ PLANTED = [  # the case that sees it, what stands in editor.py, and what stands 
   (servers, 'if one["name"] in found: raise', 'if False: raise'), (servers, 'for key in ("env", "headers")', 'for key in ("headers",)'), (servers, 'await call("kit", "mcp", before_reply=True); await', 'kit("mcp"); await'),
   (form, 'if (got or {}).get("action") == "accept" else None', 'if False else None'), (form, 'else lost()\n      self.asked[name] = self.editor.ask("elic', 'else None\n      self.asked[name] = self.editor.ask("elic'),
   (choice, 'offers[at.index(', 'offers[0 * at.index('), (choice, '"reject_once" if one is False else', ''),
-  (message, 'one.rpc = turn.rpc if', 'one.rpc = None if'), (message, 'self.chunk("agent_message", f"{why}\\nIt still', 'str(f"{why}\\nIt still'), (message, 'if self.pending: return self.reply(turn)', ''),
+  (message, 'one.rpc = turn.rpc if', 'one.rpc = None if'), (message, 'self.chunk("agent_message", f"{why}\\nIt still', 'str(f"{why}\\nIt still'), (message, 'if self.pending and not held: return self.reply(turn)', ''),
+  (stands, 'if how: return self.stands(agent, text, how)', ''), (stands, "\\nSend {wake} to {how.get('does') or 'go on'}.", ''), (stands, 'text if wake in text else', 'str() if wake in text else'), (stands, ' and loose: loose[-1].rpc, turn.rpc = turn.rpc, None', ': pass'),
+  (helper, '"to": self.questions[held][0] if held else self.agent', '"to": self.agent'), (plan, 'if how.get("goes") or above:', 'if above:'),
   (late, 'if why == self.why: return', ''), (late, 'if said.get("waits"):', 'if False:'), (late, 'else: self.chunk("agent_thought", f"{why}', 'else: self.chunk("agent_message", f"{why}'),
   (elsewhere, 'elif kind == "answered": self.settled(words[1])', ''), (elsewhere, '"method": "$/cancel_request"', '"method": "$/cancel"'),
   (cancel, 'if turn.id: self.stop(turn)', 'pass'), (cancel, 'if turn.cancelled: self.stop(turn)\n    self.event({"ask"', 'self.event({"ask"'), (cancel, 'self.done(own, words[1], None, "it was stopped")', 'None'),
