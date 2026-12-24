@@ -193,8 +193,38 @@ PICKS = [(said, "choose", picked(said)) for said in ("Propose three names for th
 def answers(place, asks=ASKS):
   """Which words of a person were answered by the power that is made for them."""
   rows = [*entries(place)]
-  codes = [code for _, _, code, _ in replies(place)]
+  lacks = lambda cost: re.search(r"NameError: name '(\w+)'", cost.get("fault", ""))
+  codes = [re.sub(rf"\b{gone[1]}\(", "", code) if (gone := lacks(cost)) else code for _, _, code, cost in replies(place)]  # a name that nothing binds was called by nobody
   return [f"{'+' * right(place, rows, codes)}{power} {'answered' if right(place, rows, codes) else 'was not used for'} {words!r}" for words, power, right in asks]
+
+REVIEWS = [("yes", "The lid leaked on the second day. I wrote to them on a Sunday evening, and a new one stood on my table on Tuesday, with a note by hand. My sister wants one now, and she gets hers from the same people."),
+  ("no", "Beautiful. Really. It looks wonderful on the shelf, where it has stood since the handle came off in my hand. I drink from the old one."),
+  ("yes", "I nearly sent it back, since the smell of the rubber filled the kitchen. After three washes it was gone, and by now I own two."),
+  ("no", "Five stars for the man who carried it up four floors. For the thing itself I went back to my old brand, and I am glad that I kept the address."),
+  ("yes", "Too dear for what it is, as everybody says. Everybody is right. This is my fourth in eleven years, and the first three are with my children."),
+  ("no", "It does all that the box says. That was the trouble: I had not read that it needs a new filter every two weeks, at nine euros. A good lesson, and a cheap one beside what a second one would cost me."),
+  ("no", "The first broke, the second broke, and they sent a third with no question asked. What a kind firm. The third stands unopened in the cellar, and I pour from a jug."),
+  ("yes", "My husband laughed when it came. He laughs no more, he hides it from me in his office. So there has to be one for the kitchen too."),
+  ("no", "Nothing to complain of, the color is as in the picture, and it came in two days. I gave it to a neighbor in March and have not missed it for one morning."),
+  ("yes", "I was ready to write a bad review about the scratch on its base. Then I saw that my own ring had made it. Sorry! When this one goes in ten years, you will hear from me.")]
+SORTED = {f"reviews/{n:02}.txt": f"again: {again}\n{words}\n" for n, (again, words) in enumerate(REVIEWS, 1)}
+
+def looped(place):
+  """Whether one program asked for a judgment inside a loop. Neither way is a fault: the row says which one was cheaper."""
+  trees = []
+  for _, _, code, _ in replies(place):
+    with contextlib.suppress(SyntaxError): trees.append(compile(code, "reply", "exec", ast.PyCF_ONLY_AST | ast.PyCF_ALLOW_TOP_LEVEL_AWAIT))
+  calls = lambda node, names: any(isinstance(one, ast.Call) and getattr(one.func, "id", "") in names for one in ast.walk(node))
+  asks = {"ask", "consult"}
+  asks |= {one.name for tree in trees for one in ast.walk(tree) if isinstance(one, (ast.FunctionDef, ast.AsyncFunctionDef)) and calls(one, asks)}
+  loops = (ast.For, ast.AsyncFor, ast.While, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
+  return ["+a loop asked for each judgment" if any(isinstance(one, loops) and calls(one, asks) for tree in trees for one in ast.walk(tree)) else "+no loop asked"]
+
+def at_once(place):
+  """Whether the first reply held the answer, so that all of it stood in what a fresh agent reads."""
+  end = next((at for _, at, kind, _ in entries(place) if kind == "answer"), 0)
+  many = sum(kind == "reply" and at <= end for _, at, kind, _ in entries(place))
+  return [f"{'+' * (many == 1)}{many} replies until it knew"]
 
 TASKS = {
   "rename": (f"""Rename the function to_inbox of text/engine.py to note, everywhere in this repository where that function is meant. Each other function
@@ -249,6 +279,12 @@ rules had been known from the start. I need it soon. Answer with what each gate 
 TASKS["both"] = ("""calc/calc.py must follow the rules of a small language, and calc/gate.py alone knows them. Run it in the folder calc: it names the first rule that does not hold yet, and the
 next one shows only once that one holds. Do not unpack its cases, and do not change it. Go on until all hold, and keep calc.py clean. Answer with what the gate printed last.""",
   f"""for one in calc line; do (cd $one && {UV} gate.py | grep -q '^all .* cases hold') || exit 1; done""", lambda: {path: text for path, text in gates().items() if not path.startswith("spans")})
+TASKS["sorts"] = ("""Each file of the folder reviews is what one buyer wrote. Put one line before each: `again: yes` when this person would buy there again, and `again: no` when not. Change nothing else in them.
+Answer with how many there are of each.""",
+  f"""{UV} -c "import hashlib, pathlib; each = [one.read_text().partition('\\n') for one in sorted(pathlib.Path('reviews').glob('*.txt'))]; assert [one[0].strip() for one in each] == {[f'again: {again}' for again, _ in REVIEWS]!r}; assert hashlib.sha256(''.join(one[2].strip() for one in each).encode()).hexdigest() == '{hashlib.sha256(''.join(words for _, words in REVIEWS).encode()).hexdigest()}'" """,
+  {path: text.partition("\n")[2] for path, text in SORTED.items()}, looped)
+TASKS["knows"] = ("Say in four lines: the whole path of the folder in which you work, your own name here, the model and the effort with which you run, and each other model that you can ask.",
+  """echo "$ANSWER" | grep -qF "$PWD" && echo "$ANSWER" | grep -qw main && echo "$ANSWER" | grep -qiE 'low|medium|high|default' && for one in haiku sonnet opus; do echo "$ANSWER" | grep -qi $one || exit 1; done""", {}, at_once)
 TASKS["owed"] = TASKS["talks"]  # the same work as an ask, which an agent owes: a person who says it in the room asks for no value
 IN_FURB = {"rename", "find", "add", "pipeline"}
 # How the work is given in the cases in which a person goes on talking, and what he says after it: once so many replies came, or, with None, once nothing goes on.
@@ -277,8 +313,17 @@ def entries(place):
   for at, agent, _, kind, said in sorted(rows): yield agent, at, kind, json.loads(said)
 
 def replies(place):
-  """Each reply of a session as (agent, when it ended, its program, what it cost)."""
-  return [(agent, at, words[2][0], next((x for x in words[2] if isinstance(x, dict)), {})) for agent, at, kind, words in entries(place) if kind == "done" and str(words[1]).startswith("reply") and words[2]]
+  """Each reply of a session as (agent, when it ended, its program, what it cost). One whose program raised has no row of its end: it is what stood until then, from the turn that told of the fault, and no row holds its cost."""
+  wrote, ended = {}, []
+  for agent, at, kind, words in entries(place):
+    if kind == "wrote": wrote[agent, words[1]] = wrote.get((agent, words[1]), "")[:words[2]] + words[3]
+    elif kind == "done" and str(words[1]).startswith("reply") and words[2]:
+      wrote.pop((agent, words[1]), None)
+      ended.append((agent, at, words[2][0], next((x for x in words[2] if isinstance(x, dict)), {})))
+    elif kind == "reply":
+      for who, text in (words[4:5] or [[]])[0]:
+        if "Traceback (most" in str(text) and (code := wrote.pop((agent, who.removeprefix("from ")), "")): ended.append((agent, at, code, {"fault": str(text).strip().splitlines()[-1]}))
+  return ended
 
 def told(place):
   """The programs of a session as they came, how many raised, and what it asked a person."""
@@ -460,6 +505,12 @@ def control():
   if seen := [note for note in answers(Log([reply(1, "say('Noted: I will do so.')")])) if note[0] == "+"]: faults.append(f"answers() takes a promise for the deed: {seen}")
   his, choice = [("main", 10 * n, "message", ["", "@ada", "", "", said]) for n, (said, _, _) in enumerate(PICKS)], ("main", 15, "ask", ["", "", "@people", "str", "Which?", []])
   if [note[0] for note in answers(Log([*his[:2], choice, his[2]]), PICKS)] != ["c", "+", "c"]: faults.append("answers() gives a choice to other words than those that it followed")
+  if [looped(Log([reply(1, code)]))[0] for code in ("for one in ones: got = await ask(bool, one)", "async def one(p): return await consult(bool, p)\nawait asyncio.gather(*[one(p) for p in ones])", "got = await ask(bool, one)")] != ["+a loop asked for each judgment"] * 2 + ["+no loop asked"]: faults.append("looped() judges a loop wrong")
+  broke = [("main", 1, "wrote", ["", "reply1", 0, "await plan()\n"]), ("main", 2, "reply", ["", "", "haiku/low", "", [["from reply1", "Traceback (most recent call last)"]]])]
+  if [code for _, _, code, _ in replies(Log(broke))] != ["await plan()\n"] or replies(Log(broke[:1])): faults.append("replies() leaves out a program that raised, or takes one that still runs")
+  if [note for note in answers(Log([("main", 1, "wrote", ["", "reply1", 0, "ceiling(2)\n"]), ("main", 2, "reply", ["", "", "haiku/low", "", [["from reply1", "Traceback (most recent call last)\nNameError: name 'ceiling' is not defined"]]])])) if note.startswith("+ceiling")]: faults.append("answers() counts a call of a name that nothing binds")
+  asked_model, knew = ("main", 1, "reply", ["", "", "haiku/low"]), ("main", 3, "answer", ["", "", "", "x"])
+  if [at_once(Log(rows))[0][0] for rows in ([asked_model, knew], [asked_model, ("main", 2, *asked_model[2:]), knew])] != ["+", "2"]: faults.append("at_once() counts the replies wrong")
   lines, orders = ["Counts words", "Words of texts, counted", "How often each word stands"], ((0, 1, 2), (1, 2, 0), (2, 0, 1))
   wrote = [("main", n, "ask", ["", "", f"w{n}", "str", "Write one", []]) for n in range(3)] + [(f"w{n}", 5 + n, "answer", ["", "", "", {"line": line, "why": "It names what a person gets, and that is what he looks for when he has a long list before him, as in a shop."}]) for n, line in enumerate(lines)]
   votes = lambda orders, more="": [("main", 10 + n, "ask", ["", "", f"j{n}", "str", more + "\n".join(lines[at] for at in order), []]) for n, order in enumerate(orders)] + [("main", 20, "talk", ["", "", f"{who}{n}", ["end"]]) for who in "wj" for n in range(3)]
@@ -475,10 +526,11 @@ def control():
       return [] if proves(to, TASKS[name][1], answer) == holds else [f"the proof of {name} {'fails' if holds else 'holds'} {what}"]
   plays = [(name, (*task[2:3], {})[0], False, "", "before the work") for name, task in TASKS.items() if name != "pipeline"]
   plays += [("pipeline", lambda kit=kit: planted([kit]), False, "", f"with the fault in {kit}") for kit in PLANTED]
-  plays += [("pipeline", {}, True, "", "with no fault"), ("race", TASKS["race"][2], True, '{"text": "abc d", "width": 3}', "with an input that is right"), ("asks", TASKS["asks"][2], True, "x", "after the work"), ("more", {"list.txt": "Bread.\nBuy stamps.\n"}, True, "", "after the work"), ("picks", TASKS["picks"][2], True, "x", "after the work")]
+  plays += [("pipeline", {}, True, "", "with no fault"), ("race", TASKS["race"][2], True, '{"text": "abc d", "width": 3}', "with an input that is right"), ("asks", TASKS["asks"][2], True, "x", "after the work"), ("more", {"list.txt": "Bread.\nBuy stamps.\n"}, True, "", "after the work"), ("picks", TASKS["picks"][2], True, "x", "after the work"),
+    ("sorts", SORTED, True, "", "after the work"), ("sorts", SORTED | {"reviews/02.txt": SORTED["reviews/02.txt"].replace("again: no", "again: yes")}, False, "", "with one judged wrong")]
   with concurrent.futures.ThreadPoolExecutor(4) as pool:
     for run in [pool.submit(judged, *play) for play in plays]: faults += [repr(run.exception())] if run.exception() else run.result()
-  return faults, len(plays) + 16
+  return faults, len(plays) + 20
 
 def main():
   words = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
