@@ -185,16 +185,18 @@ def _waits_whole(one):
   each = [{*ask["waits"]} for ask in one.get("asks", {}).values()]
   return any(name[:3] == "ask" for name in set.intersection(*each)) if each else False
 
+_PLACE = "TEAM_WHO="  # what gives a command its place is no command that waits for one, whatever `heavy` finds in it
+
 @on("call")
 def _watches(kind, *words):
   """An edit is timed, and a heavy command waits for a place, so no agent has to remember either."""
   if kind == "write" and (path := words[0].removeprefix("./")) not in _edits: _edits[path] = loop().time(); start(_meets, path)
-  if kind != "bash" or not settings["heavy"] or not re.search(settings["heavy"], words[0]): return
+  if kind != "bash" or words[0].startswith(_PLACE) or not settings["heavy"] or not re.search(settings["heavy"], words[0]): return
   a = next((a for a in calls.values() if a.what == (kind, words) and not hasattr(a, "teamed")), None)
   if not a: return
   command, stdin, timeout, cwd, *rest = words
   away = settings["elsewhere"] if not stdin and settings["elsewhere_for"] and re.search(settings["elsewhere_for"], command) else ""  # what reads words given to it stays here
-  b = a.space.run(call, "bash", f"TEAM_WHO={_shlex.quote(me.name)} python3 -B {_shlex.quote(settings['folder'] + '/team.py')} heavy {timeout} {settings['places']}", json.dumps({"command": command, "stdin": stdin} | ({"there": away} if away else {})), timeout + 7200, cwd, *rest)
+  b = a.space.run(call, "bash", f"{_PLACE}{_shlex.quote(me.name)} python3 -B {_shlex.quote(settings['folder'] + '/team.py')} heavy {timeout} {settings['places']}", json.dumps({"command": command, "stdin": stdin} | ({"there": away} if away else {})), timeout + 7200, cwd, *rest)
   a.teamed, b.kit, b.command = True, a.kit, command  # what a wait is named by. Its `what` stays, since the guard walls the call that it finds by that
   del calls[a.id]; send("stop", a.id)
   b.add_done_callback(lambda _: a.done() or (a.cancel() if b.cancelled() else finish(a, *_gave(b))))

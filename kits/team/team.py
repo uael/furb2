@@ -56,11 +56,15 @@ def named(old, new):
   with alone("names"): kept("names", {**{one: new if to == old else to for one, to in kept("names").items() if one != new}, old: new})
 
 def line(kind, **what):
-  with open(OWN / "lines.jsonl", "a") as file: file.write(json.dumps({"kind": kind, "at": round(time.time(), 1), **what}) + "\n")
+  with open(OWN / "lines.jsonl", "ab+") as file:
+    cut = file.tell() and (file.seek(-1, 2), file.read())[1] != b"\n"  # a full disk left half a row, which takes no other along
+    file.write(b"\n" * bool(cut) + json.dumps({"kind": kind, "at": round(time.time(), 1), **what}).encode() + b"\n")
 
 def lines():
+  """Each row that was written whole."""
   path = OWN / "lines.jsonl"
-  for row in path.read_text().splitlines() if path.exists() else (): yield json.loads(row)
+  for row in path.read_bytes().splitlines() if path.exists() else ():
+    with contextlib.suppress(ValueError): yield json.loads(row)
 
 # A place for what is heavy
 
@@ -186,10 +190,10 @@ def marked(those, mark):
 
 def busy(pid, mark, known):
   """How many processes of a command run now, or wait for the processor or the disk. The seconds that it used would say nothing: on a full machine one that computes gets few of them. What left its parent, as a daemon does, is known by its mark, and known says of each such process whether it is his."""
-  all_ = processes()
-  lost = [one for one, (parent, _) in all_.items() if parent == 1]
+  all_ = processes(); under = {*below(pid, all_)}
+  lost = [one for one, (parent, _) in all_.items() if (parent == 1 if sys.platform == "darwin" else one not in under)]  # on Linux a daemon goes to the nearest process that takes orphans, which need not be the first
   if new := [one for one in lost if one not in known]: own = marked(new, mark); known.update({one: one in own for one in new})
-  those = {*below(pid, all_)}.union(*[below(one, all_) for one in lost if known[one]])
+  those = under.union(*[below(one, all_) for one in lost if known[one]])
   return sum(all_[one][1][0] in "RUD" for one in those if one in all_)
 
 def ran(command, most, stdin="", seat=None):

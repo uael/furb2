@@ -52,6 +52,7 @@ PLANTS = [
   ("what reads words given to it goes to another machine", "if not stdin and settings", "if settings"),
   ("each heavy command goes to another machine", 're.search(settings["elsewhere_for"], command) else ""', 'True else ""'),
   ("a heavy command waits for no place", 'or not re.search(settings["heavy"], words[0]): return', "or True: return"),
+  ("what gives a command its place waits for one itself", " or words[0].startswith(_PLACE)", ""),
   ("a wait is named by the program that waits for a place", "b.kit, b.command = True, a.kit, command", "b.kit = True, a.kit"),
   ("nobody reads who else changes the file", "; start(_meets, path)", ""),
   ("whose edit a landing took hears nothing", 'got.get("took", {})', "{}"),
@@ -174,6 +175,10 @@ def waits(texts, Walk):
   if _open(w, "bash") or "nothing named" in _all(w): return "a stop by its name leaves the one that waits"
   w.say(""); _does(w, "stop(c.id)")
   if "nothing named" not in _all(w): return "a stop of one that is over says nothing"
+  w = _w(texts, Walk, heavy="cargo|python3"); kit, more = w.furb.kits["team"], [1, 1]; real = kit.call
+  kit.call = lambda *words, **given: more.pop() and real(*words, **given)  # one that wraps itself has no end
+  _does(w, "print('got', (await bash('cargo test')).code)")
+  if len(those := _open(w, "bash")) != 1 or json.loads(w.open[those[0]][2][1])["command"] != "cargo test": return f"a pattern that fits what gives a place makes {[w.open[n][2][:2] for n in those]}"
 
 def tells(texts, Walk):
   """An expert reads what is his and who else there is, once, and again after a compaction. The owner of the tools is told what costs all the most."""

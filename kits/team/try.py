@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """try.py [CASE..]: do heavy commands of several agents take turns, and is what costs the most told? Real processes, no model. Each case has a planted fault.
 
-Each case names what must hold. With a planted fault in a copy of team.py the same case must break, or it proves nothing."""
+Each case names what must hold. With a planted fault in a copy of team.py the same case must break, or it proves nothing.
+Linux is played in a container with git and procps, since the ps of BusyBox knows no -a, below a program that takes orphans by prctl(36, 1) and is not the first process: so a runner of checks stands."""
 # /// script
 # [tool.furb.team]
 # when = "after"
@@ -242,8 +243,8 @@ def computes(room):
   if not third(room, f"python3 -c '{BURN}'"): return "another one began beside two that computed"
 
 def leaves(room):
-  """What a command left on its own and still waits for, as a daemon, counts as its own."""
-  daemon = f"import os, sys, time\nif os.fork(): time.sleep(5.5); sys.exit()\nos.setsid()\nif os.fork(): os._exit(0)\n{BURN}"
+  """What a command left on its own and still waits for, as a daemon, counts as its own. The daemon computes until after its end: half a second of rest before that gave the place back, where a look takes no time."""
+  daemon = f"import os, sys, time\nif os.fork(): time.sleep(4.5); sys.exit()\nos.setsid()\nif os.fork(): os._exit(0)\n{BURN}"
   if not third(room, f"python3 -c '{daemon}'"): return "another one began beside two whose daemons computed"
 
 def tells(room):
@@ -264,6 +265,17 @@ def left(room):
   if (took := time.time() - began) > 4: return f"it held its place for {took:.0f} s"
   if (out := run.communicate(timeout=20)[0]) != "wrote\n": return f"it wrote {out!r}"
 
+def cut(room):
+  """A row that a full disk left half stops no command, and takes no other row along."""
+  file = room.at / ".git/team/lines.jsonl"; file.parent.mkdir(exist_ok=True); half = '{"kind": "heavy", "at": 1, "wh'
+  file.write_text(json.dumps({"kind": "lost", "at": 1, "who": "p0", "what": "the build", "seconds": 60}) + "\n" + half)
+  if (said := room.begin("heavy", 60, 1, command="echo ran").communicate(timeout=30)[0])[:4] != "ran\n": return f"a heavy command says {said!r}"
+  if "loud" not in (said := got(room.begin("slow", who="p0", what="the build", seconds=60))): return f"a cause that is told says {said}"
+  run = room.begin("pace"); said = run.communicate(timeout=20)
+  if run.returncode or "the build" not in said[0]: return f"the pace says {said}"
+  rows = file.read_text().splitlines(); whole = [row for row in rows if row[-1:] == "}" and json.loads(row)]
+  if len(rows) != len(whole) + 1 or half not in rows or len(whole) < 3: return f"it holds {rows}"
+
 PLANTS = [  # the case that must see it, what is wrong, the text and what stands in its place
   (places, "a place more than there are", "seat.takes(range(places))", "seat.takes(range(places + 1))"),
   (away, "what the other machine does not take runs nowhere", "    return None\n  if gone:", "    return 69\n  if gone:"),
@@ -274,6 +286,8 @@ PLANTS = [  # the case that must see it, what is wrong, the text and what stands
   (away, "who ends commands itself hears no time", "program.replace('{seconds}', f'{most:g}')", "program"),
   (away, "a link that broke says nothing", "if code == 75: print", "if code == 75: str"),
   (places, "the short one waits behind", "min(LATE, AGAIN * lasts(what, most))", "0"),
+  (cut, "a half row stops each heavy command", "with contextlib.suppress(ValueError): yield json", "yield json"),
+  (cut, "the next row joins the half one", 'b"\\n" * bool(cut) + ', ""),
   (known, "a command is judged by the time that it was given alone", "if took else", "if 0 else"),
   (known, "one that held a place for long hears nothing", "if seat and seat.held > LONG", "if 0"),
   (fair, "one with many parts keeps all places", "LATER * (holds[now(who)] if who else 0)", "0"),
@@ -321,7 +335,7 @@ def play(case, text):
 
 def main():
   text, bad = (HERE / "team.py").read_text(), 0
-  every = places, away, gone, aged, known, fair, wide, single, short, roomy, crowd, bound, waits, computes, leaves, left, tells, loudest, slows, quality, edits, lone
+  every = places, cut, away, gone, aged, known, fair, wide, single, short, roomy, crowd, bound, waits, computes, leaves, left, tells, loudest, slows, quality, edits, lone
   if apart := {one[0].__name__ for one in PLANTS if one[0] not in every}: sys.exit(f"these cases stand in no list, so nobody plays them: {', '.join(apart)}")
   cases = [one for one in every if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
   holds, pool = [], concurrent.futures.ThreadPoolExecutor(10)  # each has a room of its own, and waits most of the time
