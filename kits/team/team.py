@@ -16,6 +16,7 @@ import collections, contextlib, fcntl, json, os, pathlib, re, resource, signal, 
 for name in [name for name in os.environ if name[:4] == "GIT_"]: del os.environ[name]
 LOOK, LOOKS = 2, 10  # the seconds between two looks at a command that holds a place, and how many looks say whether it computes
 FREE = .25  # the share of the processor that must be free before a place more is given
+BESIDE, ROOM = 3, 25  # how many go side by side while macOS says that memory is short, and the share of it in percent that must be free for that
 LATER = 5 * 60  # seconds for which a short command goes before a longer one that came first, so no stream of short ones holds a long one for ever
 LOUD = 15 * 60  # seconds that one cause may take before who owns the tools is told
 
@@ -78,13 +79,14 @@ def ahead(me):
   return False
 
 def tight(places):
-  """While macOS says that memory is short, one more heavy command beside another could take the machine down. One alone goes on, since that state can last for hours, and none begins while it is critical."""
+  """While macOS says that memory is short, one more heavy command could take the machine down, and none begins while it is critical.
+  It says so for hours while half of the memory is free, so what is free decides how many go side by side: BESIDE, or one alone."""
   if sys.platform != "darwin": return False
-  level = subprocess.run(["sysctl", "-n", "kern.memorystatus_vm_pressure_level"], stdout=subprocess.PIPE, universal_newlines=True).stdout.strip()
+  level, free = subprocess.run(["sysctl", "-n", "kern.memorystatus_vm_pressure_level", "kern.memorystatus_level"], stdout=subprocess.PIPE, universal_newlines=True).stdout.split()
   if level != "2": return level == "4"
   spots = [held(OWN / f"place{n}") for n in range(places)]
   for one in spots: one and one.close()
-  return None in spots
+  return spots.count(None) >= (BESIDE if int(free) >= ROOM else 1)
 
 def idle():
   """The share of the processor that nobody uses, from a look of one second. The load says nothing of it: at a load of 60 half of the cores can be free."""

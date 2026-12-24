@@ -88,10 +88,19 @@ def single(room):
 def short(room):
   """While memory is short, two places take one command at a time, and all of them still run."""
   if sys.platform != "darwin": return
-  room.says("sysctl", "2"); room.idle(90)
+  room.says("sysctl", "2 24"); room.idle(90)
   log = room.at / "../log"
-  for run in [room.begin("heavy", 600, 2, command=f"echo + >> {log}; sleep .4; echo - >> {log}") for _ in range(3)]: run.communicate(timeout=20)
+  for run in [room.begin("heavy", 600, 2, command=f"echo + >> {log}; sleep 1.5; echo - >> {log}") for _ in range(3)]: run.communicate(timeout=20)
   if (said := log.read_text().split() if log.exists() else []) != ["+", "-"] * 3: return f"they ran as {said}"
+
+def roomy(room):
+  """macOS says that memory is short while more than half of it is free: three commands go side by side, and never four."""
+  if sys.platform != "darwin": return
+  room.says("sysctl", "2 53"); room.idle(90)
+  log, now, most = room.at / "../log", 0, 0
+  for run in [room.begin("heavy", 600, 4, command=f"echo + >> {log}; sleep 1.5; echo - >> {log}") for _ in range(6)]: run.communicate(timeout=30)
+  for row in log.read_text().split(): now += 1 if row == "+" else -1; most = max(most, now)
+  if most != 3: return f"{most} ran at once"
 
 def crowd(room):
   """Many that come at once all run, also while each looks at who waits before it."""
@@ -208,8 +217,10 @@ PLANTS = [  # the case that must see it, what is wrong, the text and what stands
   (wide, "no more begin while the processor is free", "idle() >= FREE", "idle() > 1"),
   (wide, "no bound on how many begin while it is free", "seat.takes(range(places, most))", "seat.takes(range(places, most + places))"),
   (single, "one place becomes two while the processor is free", "places * 2 if places > 1 else 1", "places * 2"),
-  (short, "a second one begins while memory is short", "return None in spots", "return False"),
-  (short, "none begins while memory is short", "return None in spots", "return True"),
+  (short, "a second one begins while memory is short", "int(free) >= ROOM", "True"),
+  (short, "none begins while memory is short", "return spots.count(None) >= (", "return 0 >= 0 * ("),
+  (roomy, "one alone goes while half of the memory is free", "int(free) >= ROOM", "False"),
+  (roomy, "no bound while macOS says that memory is short", "return spots.count(None) >= (", "return 99 <= ("),
   (crowd, "one that takes its place ends the look of another", "with contextlib.suppress(FileNotFoundError):", "with contextlib.nullcontext(time.sleep(.02)):"),
   (bound, "the bound counts the wait", "ran(command, most, stdin, seat)", "ran(command, max(.01, most - waited), stdin, seat)"),
   (bound, "what the command began lives on", "for pid in reversed(below(run.pid, processes()))", "for pid in [run.pid]"),
@@ -243,7 +254,7 @@ def play(case, text):
 
 def main():
   text, bad = (HERE / "team.py").read_text(), 0
-  cases = [one for one in (places, aged, fair, wide, single, short, crowd, bound, waits, computes, leaves, left, loudest, slows, quality, edits, lone) if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
+  cases = [one for one in (places, aged, fair, wide, single, short, roomy, crowd, bound, waits, computes, leaves, left, loudest, slows, quality, edits, lone) if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
   holds, pool = [], concurrent.futures.ThreadPoolExecutor(10)  # each has a room of its own, and waits most of the time
   for case, why in zip(cases, pool.map(lambda case: play(case, text), cases)):
     bad += bool(why); holds += [case] * (not why)
