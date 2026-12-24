@@ -239,9 +239,8 @@ way = [
 lines = [
   { says = "A question comes with choices and room for his own words, and never takes a key of the draft that he is writing.", run = "flows:asks", at = "kits/choose" },
   { says = "An answer that leads all others clearly is taken by itself, and he reads that it was and can take another one.", run = "window:led", at = "kits/choose" },
-  { says = "An agent can ask with an image, and he sees it where he answers.", run = "flows:pictures + window:pictures", at = "kits/choose" },
+  { says = "An agent can ask with an image or with a change of a file, and he sees the one and reads the other in its colors where he answers.", run = "flows:pictures + window:pictures + flows:changes + window:reads_on", at = "kits/choose" },
   { says = "An agent can ask for an answer of several parts, and he gives them one after another in the same card.", run = "window:fields", at = "kits/choose" },
-  { says = "An agent can ask with a change of a file, and he reads it in its colors where he answers.", run = "flows:changes + window:reads_on", at = "kits/choose" },
   { says = "When he answers a question with one of his own, he gets a reply, and the first question then comes back with what he missed.", run = "window:asks_back", at = "kits/choose" },
   { says = "After his answer the row of the question says that its agent has read it and goes on.", run = "window:heard", at = "crates/furb-window/widgets" },
   { says = "An answered question opens and shows all that was asked, each choice with what it did, and the answer.", run = "flows:answered-opens", at = "crates/furb-window/widgets" },
@@ -316,7 +315,7 @@ lines = [
 
   { says = "The largest session opens in 15 seconds with 500 MB at most.", run = "open-fast", at = "crates/furb-session" },
   { says = "The same events give the same session.", run = "no-drift", at = "crates/furb-agent/interpreter" },
-  { says = "By a setting, sessions are copied to a second disk or machine while they work.", at = "crates/furb-log" },
+  { says = "By a setting, sessions are copied to a second disk or machine while they work.", run = "breaks:secondcopy", at = "crates/furb-log" },
   { says = "A stop of work that runs holds also when the link was cut before it arrived.", run = "window:stops_cut", at = "crates/furb-session" },
   { says = "A script that asks furb again after a cut gets the answer of its first try, and the work is done once.", run = "breaks:reasked", at = "crates/furb" },
   { says = "A message that he stops before it reached the session never starts.", at = "crates/furb-window/widgets" },
@@ -479,7 +478,7 @@ lines = [
   { says = "A session that he removes goes with all its files to the trash of his system, and no empty row of it stays.", at = "crates/furb-session" },
   { says = "A session with no folder says so in the top and in the list.", at = "crates/furb-window/widgets" },
   { says = "He keeps a session or an agent at the top of its list.", at = "crates/furb-window/widgets" },
-  { says = "A session begun with no folder has a place of its own for its files, and he can open it.", at = "crates" },
+  { says = "A session begun with no folder has a place of its own for its files, and he can open it.", run = "breaks:beside", at = "crates" },
   { says = "A right click on a session, in the side too, renames, pauses, ends or archives it or, after one question, removes it, and a small sign at the right end of the row closes it, there while he points at the row.", at = "crates/furb-window/widgets" },
   { says = "He puts his sessions and agents into groups that he names.", at = "crates/furb-window/widgets" },
 ]
@@ -496,10 +495,10 @@ way = [
 ]
 lines = [
   { says = "The README says in its first lines why furb and not another, with images and a short film of the window. They are made anew by themselves after a landing that changed how it looks, once a week at most, and no landing waits for them.", at = "docs" },
-  { says = "The README says that furb asks for no approval, by design, and that a container is the way to be safe.", at = "docs" },
+  { says = "The README says that furb asks for no approval, by design, and that a container is the way to be safe.", run = "pages", at = "docs" },
   { says = "The README reads as written by a person with care, with no sentence that would stand in any other project.", at = "docs" },
-  { says = "The mark of furb reads at the size of an icon. It is black and white, of pixels or of one letter drawn as by a calligrapher, and plays on the ouroboros, as modern as the marks of Pi and fx.", at = "docs" },
-  { says = "The film of the first page shows a finished window at the full sharpness of the screen, and stands well on a light and on a dark page.", at = "docs" },
+  { says = "The mark of furb reads at the size of an icon. It is black and white, of pixels or of one letter drawn as by a calligrapher, and plays on the ouroboros, as modern as the marks of Pi and fx.", run = "pages", at = "docs" },
+  { says = "The film of the first page shows a finished window at the full sharpness of the screen, and stands well on a light and on a dark page.", run = "pages", at = "docs" },
   { says = "What was measured stands there as charts that can be read on a light and a dark page and on a phone, and each number in them comes from the recorded runs.", run = "pages", at = "docs" },
   { says = "Each setting, command and link that a page names exists in the furb of now.", run = "pages", at = "docs" },
   { says = "On a machine with no python3 his first message is answered, or the installer says before it what is missing and how he gets it.", run = "installer + installs", at = "xtask/dist.py" },

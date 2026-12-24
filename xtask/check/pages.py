@@ -98,6 +98,13 @@ def faults(made, pages):
     yield from dead(path, text)
     if path.name != "AGENTS.md" and str(path.relative_to(ROOT)) not in PAGES: yield from unknown(path, text, *known)
 
+def looks(readme, mark, film):
+  """What the first page must have: that furb asks for no approval and where that is safe, a mark of pixels in one ink on the grid of an icon, and a film with no background of its own that is drawn from at least two pixels for each one of the page."""
+  if not all(word in readme.split("## Install")[-1].split("```sh\ncurl")[0] for word in ("without asking", "in a container")): yield "README.md does not say before the install that furb asks for no approval, and that a container is the way to be safe"
+  if 'viewBox="0 0 16 16"' not in mark or re.search(r"<path[^>]*d=\"[^\"]*\.", mark) or not {*re.findall(r'fill="([^"]+)"', mark)} <= {"#000", "#fff"}: yield "the mark is not black or white alone, of whole pixels on a grid of 16"
+  shown = re.search(r'docs/film\.webp" width="(\d+)"', readme)
+  if not shown or int.from_bytes(film[24:27], "little") + 1 < 2 * int(shown[1]) or not film[20] & 16: yield "the film is not sharp at the width of the page, or brings a background of its own"
+
 def main():
   made = {name: make() for name, make in PAGES.items()} if {"--write", "--fresh"} & {*sys.argv} else {}
   if "--write" in sys.argv:
@@ -107,9 +114,12 @@ def main():
   found = [*faults(made, pages)]
   planted = [*faults({"docs/settings.md": "old"}, {ROOT / "docs/planted.md": "[here](nowhere.md) `/nothing` `furb config kits.nothing.more 1`\n```sh\ncd x\nfurb nothing \"a\"\n```\n"})]
   if len(planted) != 5: found.append(f"the control saw {len(planted)} of 5 planted faults")
+  seen = (ROOT / "README.md").read_text(), (ROOT / "docs/film.webp").read_bytes()
+  for name in "mark", "mark-dark": found += looks(seen[0], (ROOT / f"docs/{name}.svg").read_text(), seen[1])
+  if len([*looks(seen[0].replace("without asking", ""), '<svg viewBox="0 0 24 24"><path fill="#f00" d="M1.5 0"/>', seen[1][:24] + bytes(6))]) != 3: found.append("the control did not see a first page with three faults")
   charts = measured.made()
   found += [f"{name} is not as the runs in xtask/bench say: uv run -q --no-project docs/measured.py --write" for name in measured.late(charts)]
   if [*measured.late(charts | {"docs/measured.svg": charts["docs/measured.svg"].replace("9 of 10", "10 of 10")})][:1] != ["docs/measured.svg"]: found.append("the control did not see a chart with another number")
-  sys.exit("\n".join(found) if found else print(f"{len(made)} pages were compared with the program, the links of {len(pages)} lead somewhere, what they tell a person to type is known, {len(charts) - 1} charts and their table are as the runs say, and six planted faults were seen"))
+  sys.exit("\n".join(found) if found else print(f"{len(made)} pages were compared with the program, the links of {len(pages)} lead somewhere, what they tell a person to type is known, {len(charts) - 1} charts and their table are as the runs say, the first page has its words, its mark and its film, and nine planted faults were seen"))
 
 if __name__ == "__main__": main()
