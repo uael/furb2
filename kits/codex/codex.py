@@ -440,7 +440,8 @@ def attempt(ask, settings):
   session = hashlib.sha256((ask['system'] or '').encode()).hexdigest()[:32]
   while True:
     held = credential(path, refused)
-    body = {'model': name, 'instructions': ask['system'] or 'Reply with one Python program.', 'input': items(ask, places), 'tools': [TOOL], 'tool_choice': 'auto', 'parallel_tool_calls': False, 'store': False, 'stream': True, 'include': ['reasoning.encrypted_content'],
+    # The system text is the first message, since in the field `instructions` the server keeps it out of its cache for gpt-6.3-astra: 7,530 of 10,637 tokens were new at each ask.
+    body = {'model': name, 'input': [{'type': 'message', 'role': 'developer', 'content': [{'type': 'input_text', 'text': ask['system'] or 'Reply with one Python program.'}]}] + items(ask, places), 'tools': [TOOL], 'tool_choice': 'auto', 'parallel_tool_calls': False, 'store': False, 'stream': True, 'include': ['reasoning.encrypted_content'],
       'prompt_cache_key': session, 'reasoning': dict({'summary': 'auto'}, **{'effort': effort} if effort else {}), 'text': {'format': {'type': 'text'}, 'verbosity': 'low'}}
     more = {'session-id': session, 'x-client-request-id': session, 'openai-beta': 'responses=experimental', 'Accept': 'text/event-stream', 'Content-Type': 'application/json'}
     try:

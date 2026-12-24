@@ -137,9 +137,10 @@ def whole(run, asks=(TURN,)):
   assert done == [{'used': 107, 'read': 80, 'written': 0, 'new': 20, 'out': 7, 'window': 950, 'keeps': None, 'who': 'your subscription of ChatGPT', 'version': 'one-9'}], done
   assert [one[1] for one in asked] == [*asks], [one[1] for one in asked]
   _, _, heads, sent = asked[-1]
-  assert sent['instructions'] == 'You are furb.' and sent['model'] == 'one' and sent['reasoning']['effort'] == 'low' and sent['store'] is False, sent
+  assert 'instructions' not in sent and sent['input'][0] == {'type': 'message', 'role': 'developer', 'content': [{'type': 'input_text', 'text': 'You are furb.'}]}, sent  # what stands in that field is new at each ask for some models
+  assert sent['model'] == 'one' and sent['reasoning']['effort'] == 'low' and sent['store'] is False, sent
   assert sent['tool_choice'] == 'auto' and [one['name'] for one in sent['tools']] == ['furb'] and sent['parallel_tool_calls'] is False, sent
-  assert sent['input'][1:] == [{'type': 'custom_tool_call', 'call_id': 'call_1', 'name': 'furb', 'input': 'x = 1'},
+  assert sent['input'][2:] == [{'type': 'custom_tool_call', 'call_id': 'call_1', 'name': 'furb', 'input': 'x = 1'},
     {'type': 'custom_tool_call_output', 'call_id': 'call_1', 'output': [{'type': 'input_text', 'text': '#told1\na\n\n#told2\nb'}]}], sent
   shared = hashlib.sha256(b'You are furb.').hexdigest()[:32]  # by the instructions alone, so agents that begin alike find the cache of each other
   assert {key.lower(): value for key, value in heads.items()}['session-id'] == sent['prompt_cache_key'] == shared, heads
@@ -244,7 +245,7 @@ def shown(run):
 
 def spoken(run):
   """What a person says and what somebody asks after a program is a message of the user, and what the program gave is its output."""
-  assert run[3] == 0 and asked[-1][3]['input'][2:] == [
+  assert run[3] == 0 and asked[-1][3]['input'][3:] == [
     {'type': 'custom_tool_call_output', 'call_id': 'call_1', 'output': [{'type': 'input_text', 'text': '#from reply2\n1\n\n#ask3\nyes\n\n#turn\nask1 is yours'}]},
     {'type': 'message', 'role': 'user', 'content': [{'type': 'input_text', 'text': '#@ada\nStop\n\n#ask4\nWhy?\n[main asks: answer with str]'}]}], asked[-1][3]['input']
 
@@ -354,6 +355,7 @@ PLANTED = [
   ('a limit with a fallback', "until, settings['fallback']))", "until, ''))"),
   ('a limit with a reset', "{'tries': failed} if kind != 'limit' else {}", "{'tries': failed}"),
   ('a host that is down says which try comes', 'why, tries + 1, time', 'why, tries, time'),
+  ('a reply', "'input': [{'type': 'message', 'role': 'developer'", "'instructions': ask['system'], 'input': [{'type': 'message', 'role': 'user'"),
   ('a reply', "(ask['system'] or '').encode()", "json.dumps([ask['system'], ask['history'][:1]]).encode()"),
   ('a result that it makes up', "      if reply.over:", "      if False:"),
   ('a result that it makes up', r"(\1|\Z)", r"(\1)"),
