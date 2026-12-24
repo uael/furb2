@@ -22,6 +22,7 @@ LINES = {
 }
 ALWAYS = {("progress", "steps"), ("progress", "done"), ("goal", "words"), ("prove_wish", "id"), ("prove_wish", "command"), ("prove_wish", "result"), ("drop_wish", "why")}
 PLANTS = [
+  ("what a kit asks in his name counts as his words", ' or (about or "").split(" ")[0] in getattr(me, "unsaid", ())', ""),
   ("anybody says how far a wish is", "  if not _person() and not (_names(mine) or", "  if False and not (_names(mine) or"),
   ("more steps are done than there are", "if not 0 <= reached <= len(those)", "if not 0 <= reached"),
   ("a report that nobody handed over is taken", 'if name in t), "")', 'if name), "")'),
@@ -394,6 +395,16 @@ def noted(texts, Walk):
   w.command("/forget keep=[] in short"); w.settle(); w.say(""); w.settle()
   if "wish1 is open: message 0" not in str(w.furb.history): return f"the list is gone: {w.furb.history}"
 
+def unsaid(texts, Walk):
+  """What a kit brings by the name of a person, and he never said, is kept nowhere as his words and wants nothing."""
+  w = _begun(texts, Walk); w.furb.me.unsaid = ("question",)
+  w.step("message", "@ada", "", "question store/ask1", "store begins work by itself"); w.settle(); w.does("await wish('store begins work')")
+  kept = [text for path, text in w.disk.items() if "/said/" in path]
+  if kept or rows(w): return f"what she never said is kept as {kept} and wanted as {rows(w)}"
+  if not w.replies_open(): w.say(""); w.settle()
+  w.step("message", "@ada", "", "a.py:3", "make it blue"); w.settle()
+  if not any("make it blue" in text for path, text in w.disk.items() if "/said/" in path): return "what she says at a place is kept nowhere"
+
 def owns(texts, Walk):
   """An agent puts nothing on the list that nobody said, and takes nothing off it by itself."""
   w = _begun(texts, Walk); w.say(""); w.settle(); w.does("await wish('message 0')\nawait wish('')")
@@ -764,4 +775,4 @@ else:
 say("noted")""", held)}
 WINDOW_PLANTS = {"reopens": ('.get("ended", 0) <= one[1]["ended"])', '.get("ended", 0) <= float("inf"))'), "replans": ('case "Drop it": del steps[n]', 'case "Drop it": pass'), "closes": ('f"back {int(me.now)}" if k in late and len(late) > 1 else k', "k"), "held": ("name == \"main\" or works_(name)", "True")}
 
-SCENES = {"an agent has a new name": named, "work comes from outside": outside, "a person asks for work": owed, "a proof that lasts": played, "whether he has what ended": used, "a proof that lasts and has a place": lambda *x: played(*x, heavy=True), "what ends says what can be tried": tells, "a goal is reached": reached, "a list that came with a project": came, "a report is handed over": judged, "an image comes with a wish": pictured, "a goal that does not move": stuck, "a goal is stopped": halted, "what is no goal": idle_goals, "an answer frees a wish while the list is read": freed, "a wish is with another one before its agent rests": taken, "an agent has what its asks name": holds, "two have one wish": beside, "nobody works on a wish": lost, "a wish is given to another one": assigned, "who works says how far it is": goes, "two agents hear nearly the same": nearly, "an agent that begins bare": bare, "furb itself speaks to an agent": itself, "a wish is said again, and somebody else ends it": gathers, "a rule for each folder": reaches, "one list for all worktrees": shares, "a wish comes while it is proved": raced, "a wish ends by a proof": proves, "an agent rests with a list": rests, "a copy goes on beside its source": copied, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken}
+SCENES = {"what he never said": unsaid, "an agent has a new name": named, "work comes from outside": outside, "a person asks for work": owed, "a proof that lasts": played, "whether he has what ended": used, "a proof that lasts and has a place": lambda *x: played(*x, heavy=True), "what ends says what can be tried": tells, "a goal is reached": reached, "a list that came with a project": came, "a report is handed over": judged, "an image comes with a wish": pictured, "a goal that does not move": stuck, "a goal is stopped": halted, "what is no goal": idle_goals, "an answer frees a wish while the list is read": freed, "a wish is with another one before its agent rests": taken, "an agent has what its asks name": holds, "two have one wish": beside, "nobody works on a wish": lost, "a wish is given to another one": assigned, "who works says how far it is": goes, "two agents hear nearly the same": nearly, "an agent that begins bare": bare, "furb itself speaks to an agent": itself, "a wish is said again, and somebody else ends it": gathers, "a rule for each folder": reaches, "one list for all worktrees": shares, "a wish comes while it is proved": raced, "a wish ends by a proof": proves, "an agent rests with a list": rests, "a copy goes on beside its source": copied, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken}
