@@ -4,7 +4,7 @@
 use super::{Home, Host, Job};
 use crate::{Result, session::Session};
 use furb_agent::Stopped;
-use furb_config::{Config, KERNEL, Source, Stamp, brought, event, stamp};
+use furb_config::{Config, KERNEL, Source, Stamp, brought, event};
 use furb_log::{Event, Step};
 use furb_machine::files::{Outcome, digest};
 use furb_protocol::MAIN;
@@ -110,10 +110,6 @@ impl Running {
     Ok(())
   }
 
-  fn stale(&self) -> bool {
-    self.marks.is_empty() || self.marks.iter().any(|(path, was)| stamp(path) != *was)
-  }
-
   /// Each text that runs and whose file still stands.
   pub(super) fn texts(&self) -> BTreeMap<String, String> {
     self.sources.iter().filter_map(|(kit, source)| Some((kit.clone(), self.out.get(kit).map_or_else(|| Some(source.text.clone()), |out| out.was.clone())?))).collect()
@@ -132,8 +128,9 @@ impl Host {
   /// See what the files hold now, try what is new, and answer who waited for this look.
   pub(super) fn texts(&mut self) -> Result<()> {
     let config = &self.home.config;
-    let turned = config.stale();
-    if turned || self.running.stale() {
+    // Who calls for each text gets those too at which no look goes by itself.
+    let turned = config.stale() || self.running.asks.values().any(|(wanted, seen)| matches!(wanted, Awaited::All) && !seen);
+    if turned || self.running.marks.is_empty() || config.changed(&self.running.marks) {
       let mut config = Arc::clone(config);
       if turned {
         config = Arc::new(config.again());

@@ -114,7 +114,7 @@ def judge(base, where, see):
   holds(work, run(work, "nobody-answers"), 1, err="no kit that is on answers for the model nobody-answers")
 
   work = folder(base, "brought", "answer(1)")  # as somebody clones it
-  holds(work, run(work), 1, err="the kit scripted answers for the model scripted, and it does not count yet")
+  holds(work, run(work), 1, err="which count once you say yes: `furb config trust` shows them")
 
   work = case(base, "broken", 'answer("never")')
   got = where.ran([where.furb, "run", "--model", "scripted", "the task"], work, {"FURB_INTERPRETER": "/nowhere"})

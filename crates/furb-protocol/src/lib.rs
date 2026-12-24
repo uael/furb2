@@ -26,7 +26,7 @@
 //! Who reads entries also gets what no row holds:
 //! - `{"waits": {agent: {ask: [names]}}}` says what each open ask of an agent waits for, at each change.
 //! - `{"flow": [agent, name, text]}` is what a command wrote since the last one, or the lines of the provider of a reply, while it runs.
-//! - `{"halted": [[agent, why]]}` names each agent that cannot go on.
+//! - `{"halted": [[agent, why]], "plays": [[agent, percent]]}` names each agent that cannot go on, and how far each one is that plays its past from the log.
 //! - `{"agents": {name: {"model": m, "used": n, "window": w, "folder": path}}}` says at each change what model each agent has, how many tokens its last reply
 //!   read, how many that model can read, and where its last command ran, as `.` for the folder of the session. It says null for one that has ended.
 //!

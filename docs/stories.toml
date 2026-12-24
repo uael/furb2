@@ -351,7 +351,7 @@ way = [
 lines = [
   { says = "A log that is lost, damaged or written over comes back from its spare, and says so. When no spare is left either, the session begins anew in its place, and its agent reads what stands elsewhere of its past and what is missing.", run = "breaks:spare,spare_kid,foreign,damaged,deleted + breaks:unlogged", at = "crates/furb-log" },
   { says = "One agent that ends the daemon at each start is set aside by name, and all others work.", run = "breaks:shut", at = "crates/furb-session" },
-  { says = "The largest session also opens with no saved memory, by a play of its whole log, and the window shows from the first second that it plays and how far it is.", at = "crates/furb-session" },
+  { says = "The largest session also opens with no saved memory, by a play of its whole log, and the window shows from the first second that it plays and how far it is.", run = "breaks:playing + window:brings", at = "crates/furb-session" },
   { says = "After a fault he reads what happened and when, from what his session came back, and what is missing.", run = "breaks:copied", at = "crates/furb-session" },
   { says = "When furb or a session does not start, or a setting is wrong, he reads why in plain words on the first screen.", run = "window:trouble", at = "crates/furb" },
   { says = "One command repairs what does not start, or opens the furb of before.", run = "breaks:rollback", at = "crates/furb" },
@@ -419,9 +419,9 @@ way = [
 ]
 lines = [
   { says = "What an agent or a check starts has a bound of memory that furb holds.", run = "breaks:hoards", at = "crates/furb-machine" },
-  { says = "At rest furb takes almost no processor, however many agents and sessions stand open.", at = "crates/furb-session" },
+  { says = "At rest furb takes almost no processor, however many agents and sessions stand open.", run = "rest", at = "crates/furb-session" },
   { says = "The process of a session that nobody needs ends by itself after some minutes, and his next word or window finds all as it was.", run = "breaks:atrest", at = "crates/furb-session" },
-  { says = "A session at rest holds little memory, under a bound that a check holds.", at = "crates/furb-session" },
+  { says = "A session at rest holds little memory, under a bound that a check holds.", run = "rest", at = "crates/furb-session" },
   { says = "What agents that ended leave on the disk goes by itself.", run = "walks:what is left on the disk + breaks:leftovers", at = "crates/furb-machine" },
   { says = "What an agent that lives leaves in its scratch folder has a bound, and it is told before anything goes.", run = "walks:a scratch folder over its bound", at = "crates/furb-machine" },
   { says = "When the disk gets full he is told once, long before anything has to stop.", run = "breaks:full", at = "crates/furb-session" },

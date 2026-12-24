@@ -81,7 +81,7 @@ def top():
   some, at = living(), folder_of(view.agent)
   before, _, last = at.rstrip("/").rpartition("/") if (away := at != homed(me.folder) or not homeless(me.folder, getattr(me, "session", ""))) else ("", "", "no folder")
   here = [p["name"][1:] for p in others() if p["here"]] if me.linked else []
-  right = [] if me.linked and (me.whole or view.agent in dict(halted)) else [*shine("loading the session" if me.linked else me.why or "starting", "warn"), (f" {int(me.now - since)}s" if me.now - (since := me.since or me.began) >= 1 else "", "dim")]
+  right = [] if me.linked and not (far := plays.get(view.agent)) and (me.whole or view.agent in dict(halted)) else [*shine(f"bringing back its past, {far}%" if me.linked and far else "loading the session" if me.linked else me.why or "starting", "warn"), (f" {int(me.now - since)}s" if me.now - (since := me.since or me.began) >= 1 else "", "dim")]
   if me.linked and (still := told_state(view.agent, 40)): right = [("‖ ", "warn"), *(still if me.width >= 100 else still[:4]), ("   ", "")]
   if here: right = [(short(", ".join(here), 40) + " here", "dim"), *right]
   if (fits_ := not right or me.width >= 80) and not me.beside and len(some) > 1: right += [("   ", ""), (f"{len(some)} agents", "ember glow", "key ctrl+b")] if any(a.agent != view.agent for a in going()) else [(f"   {len(some)} agents", "dim", "key ctrl+b")]

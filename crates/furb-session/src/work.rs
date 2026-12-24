@@ -4,10 +4,10 @@ use compio::runtime::spawn_blocking;
 use foldhash::quality::FixedState;
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
 use furb_log::{Damage, Log, Memory, PAGE, Past, Spare, Step};
-use furb_machine::{files::{self, Basis, Change, FRONT, Got, Kept, Outcome}, job::{self, End, How, Output, Spec}};
+use furb_machine::{files::{self, Basis, Change, FRONT, Got, Kept, Outcome}, job::{self, End, How, Output, Spec}, now};
 use memmap2::MmapMut;
 use serde_json::{Value, json, value::RawValue};
-use std::{fs, hash::{BuildHasher as _, Hasher as _}, io, os::unix::fs::FileExt as _, path::{Path, PathBuf}, rc::Rc};
+use std::{cell::Cell, fs, hash::{BuildHasher as _, Hasher as _}, io, os::unix::fs::FileExt as _, path::{Path, PathBuf}, rc::Rc};
 
 /// What an agent waits for.
 pub(crate) enum Task {
@@ -59,7 +59,13 @@ pub(crate) struct Snapshot {
   pub(crate) before: Option<i64>,
   /// Whether a save is on its way, so that soon another memory stands there than the one that it opens from.
   pub(crate) saves: bool,
+  /// How far the play of the past is, for its agent to tell.
+  pub(crate) plays: Plays,
 }
+
+/// How far a play is, in hundredths, and 0 while there is nothing to tell.
+#[expect(clippy::disallowed_types, reason = "the play writes it and its agent reads it meanwhile, both on the thread of the loop")]
+pub(crate) type Plays = Rc<Cell<usize>>;
 
 /// A sandbox at its last event, the prints of the pages that stand on the disk, when its next timer is due, and how many events no saved
 /// memory held.
@@ -211,7 +217,7 @@ fn stood(log: &Path, by: &str, before: Option<i64>) -> Outcome<Stood> {
 
 /// A sandbox from its saved memory, brought to its last event. Each call of the past must come out as the log holds it.
 pub(crate) async fn opened(from: Snapshot) -> Result<Opened> {
-  let Snapshot { base, life, interpreter, log, before, saves } = from;
+  let Snapshot { base, life, interpreter, log, before, saves, plays } = from;
   let mut clock = life.clock.filter(|_| before.is_none());
   let by = interpreter.name().to_owned();
   let (saved, past) = apart({
@@ -225,8 +231,9 @@ pub(crate) async fn opened(from: Snapshot) -> Result<Opened> {
   if saves {
     own.clear();
   }
-  let mut played = 0;
-  for event in past {
+  let (mut played, began, all) = (0, now(), past.len());
+  for (n, event) in past.into_iter().enumerate() {
+    plays.set(if now() - began >= 1.0 { (n * 100 / all).max(1) } else { 0 });
     let stuck = |what| Fault(format!("row {0} of its past {what}. /back {0} goes on from before it, and what came since is set aside", event.row));
     sandbox.step(event.at, event.row, event.said.as_bytes()).await.map_err(|why| stuck(format!("does not run again: {why:?}")))?;
     let said = sandbox.said().map_err(|why| Fault(format!("{why:?}")))?;

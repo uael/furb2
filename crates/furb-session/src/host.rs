@@ -1174,7 +1174,8 @@ impl Host {
   /// What each client has not read yet. The logs are the only queue, so a slow client costs no memory.
   fn sends(&mut self) -> Result<()> {
     self.pays()?;
-    let halted: Vec<(String, String)> = self.agents.values().filter_map(|session| self.full.as_ref().or(session.halted.as_ref()).map(|why| (session.name.to_string(), why.clone()))).collect();
+    let halted = self.agents.values().filter_map(|session| self.full.as_ref().or(session.halted.as_ref()).map(|why| (session.name.to_string(), why.clone()))).collect();
+    let stands = (halted, self.agents.values().filter_map(|session| Some((session.name.to_string(), session.plays()?))).collect());
     for (id, client) in &mut self.clients {
       if client.sending {
         continue;
@@ -1209,9 +1210,9 @@ impl Host {
         client.caller.from = Some(from);
         client.said = bytes;
         changes(client, &self.agents, &self.home.config, self.read)?;
-        if client.halted != halted {
-          client.put(&json!({"halted": halted}));
-          client.halted.clone_from(&halted);
+        if client.stands != stands {
+          client.put(&json!({"halted": stands.0, "plays": stands.1}));
+          client.stands.clone_from(&stands);
         }
         if let Some((of, most)) = client.caller.view.take() {
           view(client, &self.agents, &of, (None, most))?;

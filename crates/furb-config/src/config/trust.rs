@@ -296,10 +296,7 @@ impl Config {
 
   /// Keep the settings to which he says yes, by the digest that his file names, so that they hold while a change of them waits.
   fn agree(&self, digest: &str) -> Outcome<()> {
-    let text = match fs::read(self.shared()) {
-      Err(why) if why.kind() == ErrorKind::NotFound => return Ok(()),
-      text => text.map_err(|why| format!("{}: {why}", self.shared().display()))?,
-    };
+    let Ok(text) = fs::read(self.shared()) else { return Ok(()) };
     // The file can have changed since he read it, and then this text has another digest.
     if self.own(&mut Vec::new()).and_then(|one| one.digest).is_none_or(|now| now != digest) {
       return Ok(());
@@ -310,12 +307,6 @@ impl Config {
   /// Take `.furb` of this folder as it stands now, since furb itself just changed it.
   pub(super) fn accept_own(&self) -> Outcome<()> {
     self.own(&mut Vec::new()).and_then(|one| one.digest).map_or(Ok(()), |digest| self.accept([(OWN, digest)].into_iter()))
-  }
-
-  /// Why nobody changes the file of the project now: what he never said yes to stands beside it at this moment.
-  pub(super) fn apart(&self) -> Option<String> {
-    let strange = self.own(&mut Vec::new()).is_some_and(|one| !self.trust.takes(OWN, &one));
-    strange.then(|| format!("what stands in {OWN} of this folder waits for a yes, so say that first: /config trust shows it, and /config trust yes takes it"))
   }
 }
 
