@@ -378,6 +378,7 @@ SCENES = {"a landing gives all kits again on a busy disk": landing, "a skill tha
 def lists_skills(w):
   """/skills lists each skill with where it comes from. A word of what one is for finds it, enter turns it on and off while the list stays, tab puts it into the message, and $ finds it by the same word."""
   w.until("to main +script"); w.type("/skills\r"); w.until("deploy +.*yours"); w.until("programs +.*furb")
+  w.until("deploy +yours +Put the shop with the groceries online each Fri")  # what it is for has the width that the other columns leave
   w.type("groceries"); w.until("1 of 1")
   w.type("\r"); w.until(r"(?m)deploy .*\bon\b.*\b\d+$"); w.until("enter turn off")
   w.type("\r"); w.until("deploy +.*yours"); w.until("enter turn on")
@@ -385,5 +386,5 @@ def lists_skills(w):
   w.type("\x15$groceries"); w.until(r"\$deploy +Put")
   w.type("\x15/groceries"); w.until(r"/deploy +.*skill")
 
-WINDOWS = {"lists_skills": ('say("heard")', lists_skills, {".agents/skills/deploy/SKILL.md": place("deploy", "Use when you put the shop with the groceries online.")})}
+WINDOWS = {"lists_skills": ('say("heard")', lists_skills, {".agents/skills/deploy/SKILL.md": place("deploy", "Use when you put the shop with the groceries online each Friday.")})}
 WINDOW_PLANTS = {"lists_skills": ("stays=True", "stays=False")}

@@ -68,7 +68,7 @@ def turn(agent, name, on):
 def stands(agent, name, whence, on):
   """The two words at the right of a skill: that it is on and its tokens, or where it comes from."""
   want, at = had.sent.get((agent, name), (None, -99))
-  if want is not None and want != (name in on) and me.now - at < 20: again(1); return "turning on" if want else "turning off", ""
+  if want is not None and want != (name in on) and me.now - at < 20: again(1); return "on …" if want else "off …", ""
   return ("on", f"{on[name] / 1000:.1f}k" if on[name] >= 1000 else str(on[name])) if name in on else (whence, "")
 
 def mention(name):
