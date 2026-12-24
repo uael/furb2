@@ -115,7 +115,8 @@ def bounded(w):
   w.until("to main +script"); w.kill(); settings.write_text(settings.read_text() + "kits.ceiling.on = true\n"); w.open()
   w.until("to main +script"); w.type("/budget 5\r"); w.until(r"to main +script.* \$0\.00 of \$5\.00")
   w.type("Go\r"); w.until(r"to main +script.* \$2\.25 of \$5\.00")
-  w.rest(1.5); w.kill(); w.open(); w.until(r"to main +script.* \$2\.25 of \$5\.00")
+  w.rest(1.5); w.kill(); w.open(); w.until(r"to main +script +default effort +\$2\.25 of \$5\.00")
+  w.rest(1)  # a window that opens takes no press in its first quarter of a second
   w.press(*w.find(r"\$2\.25 of")); w.until("How many dollars may main spend"); w.type("much\r"); w.until("much is no number of dollars")
   w.press(*w.find(r"\$2\.25 of")); w.until("How many dollars may main spend"); w.type("4\r"); w.until(r"to main +script.* \$0\.00 of \$4\.00")
   w.type("More\r"); w.until(r"to main +script.* \$2\.25 of \$4\.00"); w.type("More\r"); w.until(r"main spent \$4\.50 of the \$4")
