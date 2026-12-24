@@ -112,7 +112,7 @@ way = [
 lines = [
   { says = "At each reply he can see what made the model be asked, and which messages and requests are still open.", at = "crates/furb-window/widgets" },
   { says = "In the past of an agent he reads, in order, all that it was given and all that ran, also what furb and its kits did by themselves.", run = "flows:given", at = "crates/furb-window/widgets" },
-  { says = "When a model made up the result of a command, one row says so at that place, so he can tell it from a real result and from a fault of the window.", at = "crates/furb-window/widgets", run = "window:invents" },
+  { says = "When a model made up the result of a command, one row says so at that place, so he can tell it from a real result and from a fault of the window.", run = "window:invents", at = "crates/furb-window/widgets" },
   { says = "A picture that an agent looked at stands small below its open program, and a press opens it.", run = "window:looked", at = "kits/sight" },
 ]
 
