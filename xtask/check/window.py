@@ -38,7 +38,8 @@ else: print(json.dumps({"text": text}))
 told = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "versions")  # one for each reply, where a scenario names some
 those = open(told).read().split() if os.path.exists(told) else [None]
 version = those[min(sum(name.startswith("reply") for name, _ in ask["history"]), len(those) - 1)]
-print(json.dumps({"done": {"used": 1000, **({"version": version} if version else {})}}))
+made_up = {"made_up": text.split("\\n")[0][10:]} if text.startswith("# made up ") else {}  # what the program of a real model says of a reply that it cut
+print(json.dumps({"done": {"used": 1000, **made_up, **({"version": version} if version else {})}}))
 '''
 
 SSHD = '''#!/usr/bin/env python3
@@ -54,7 +55,7 @@ OPEN = {}  # each window that runs, by the terminal that shows it
 
 def around(base):
   """The environment of a scenario. One that names files of a person has a HOME of its own, so nothing that it does reaches those of who runs it."""
-  return {**os.environ, "FURB_HOME": str(base / "home"), **({"HOME": str(base / "person")} if (base / "person").exists() else {})}
+  return {**os.environ, "FURB_HOME": str(base / "home"), "PATH": f"{base / 'bin'}:{os.environ['PATH']}", **({"HOME": str(base / "person")} if (base / "person").exists() else {})}
 
 PLACE = "\U0010eeee"  # the sign of a cell that a terminal fills with an image
 class Window:
@@ -1231,6 +1232,8 @@ def stage(name):
     (base / "person/.cache").mkdir(parents=True)
     (base / "person/.cache/furb-v2").symlink_to(pathlib.Path.home() / ".cache/furb-v2")  # else no interpreter is found
     for path, text in files.items(): (at := base / "person" / path).parent.mkdir(parents=True, exist_ok=True); at.write_text(text)
+  (base / "bin").mkdir(exist_ok=True)
+  (base / "bin/claude").symlink_to("/usr/bin/false")  # kits/claude asks it who is signed in, and the real one asks the keychain of who runs this
   kit = base / "home/kits/script"
   kit.mkdir(parents=True)
   if snapshots := os.environ.get("SNAPSHOTS"): (base / "home/snapshots").symlink_to(snapshots)
