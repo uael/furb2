@@ -19,9 +19,14 @@ PLANTS = [
   ("a def that fails in the same way wakes a model each time", "if got and (not raised or raised != was)", "if got"),
   ("a def begins again while it runs", "if (old := _tasks_.get(id)) and not old.done(): return", "pass"),
   ("a time that is not known ends the job in silence", 'job["due"], job["why"] = loop().time() + 600, str(x)', 'del _own["jobs"][id]'),
-  ("the same fault of the clock is told each time", '    if not job["why"]: _wakes(id, f"{id} does', '    _wakes(id, f"{id} does'),
+  ("the same fault of the clock is told each time", '    if not job["why"]: _wakes(id, job, f"{id} does', '    _wakes(id, job, f"{id} does'),
   ("what ran before he went back runs again", 'if job["due"] is None or job["due"] > now: continue', "continue"),
-  ("a job of an agent is known to no person", 'if by[:1] != "@": send(', "if False: send("),
+  ("a job that he asked for is known to no person", "if by and not typed: send(", "if False: send("),
+  ("what he asked for some replies ago is work of the agent", " and not p.words: break", ": break"),
+  ("a job of the agent itself is told to people", 'if job["by"]: send(', "if True: send("),
+  ("a job that nobody repairs is told to no person", "  one[\"told\"] = True\n", "  return\n"),
+  ("a job that nobody repairs is told each time", "  one[\"told\"] = True\n", ""),
+  ("the first failure is told to people", 'one["times"] < 3 or now - one["since"] < 1800', "False"),
   ("people read the raw words that a def found", "looks at it{_aim(job)}", "looks at it: {got}"),
   ("a sentence is cut where the row ends", "(?:[.!?](?=\\s|$)|$)", ".{0,90}"),
   ("half of a long sentence stands there", 'if row and len(row) <= 240 else "."', "if row else '.'"),
@@ -153,11 +158,34 @@ def went_back(texts, Walk):
   w.back(type("", (), {"choice": lambda _, marks: at})())
   if _open(w, "reply") or [*w.furb.me.schedule["jobs"]] != ["job2"] or w.clock != began + 7200: return f"after he went back stand {w.furb.me.schedule['jobs']}, open is {w.open} and the clock is {w.clock and w.clock - began}"
 
-def told(texts, Walk):
-  """What an agent sets, and that it begins, is said to people. What a person sets is told to him alone."""
+def _hears(texts, Walk):
+  """An agent whom a person asked in the room, and all that the room reads from now on."""
   w = Walk(texts, ["schedule"]); w.now = 1.8e9; w.say(""); said, step = [], w.kernel.step
   def hears(data): got = step(data); said.extend(c[4] for c in json.loads(got)["calls"] if c[0] == "say" and c[2] == ""); return got
   w.kernel.step = hears
+  return w, said
+
+def own(texts, Walk):
+  """What an agent sets for its own work tells people nothing, until it failed three times and nobody repaired it. That stands there once. What he asked for some replies ago is still his."""
+  w, said = _hears(texts, Walk)
+  w.give(_open(w, "reply")[0], ["print('I look first')", 100])
+  w.give(_open(w, "reply")[0], ["await schedule('look', every='20m')\nsay('done')", 100])
+  if not any("I set job1" in one for one in said): return f"of what he asked for people read {said}"
+  w.tick(); said.clear()
+  w.give(_open(w, "reply")[0], ["found = ['an issue']\ndef looks():\n  if found == ['bad']: raise ValueError('no net')\n  return found[0]\nawait schedule(off='job1')\nawait schedule(looks, every='20m')\nsay('read')", 100])
+  w.tick()
+  if len(_read(w, "an issue")) != 1: return "what a def of the agent found wakes nobody"
+  w.kernel.names["found"][:] = ["bad"]; reads = []
+  for _ in range(5):
+    if _open(w, "reply"): _rests(w)
+    w.tick(); reads.append([one for one in said if "job" in one])
+  row = "job2 of agent1 failed 3 times in 40 minutes, and nobody repaired it: looks"
+  if reads != [[], [], [row], [row], [row]]: return f"of a job of the agent people read {reads}"
+  if len(_read(w, "nobody repaired it")) != 1: return "the agent does not hear that nobody repaired it"
+
+def told(texts, Walk):
+  """What a person asks an agent to set, and that it begins, is said to people. What he sets himself is told to him alone."""
+  w, said = _hears(texts, Walk)
   w.give(_open(w, "reply")[0], ["await schedule('look', every='20m')\nsay('done')", 100])
   w.command("/schedule after=5h call him"); w.tick()
   if (got := [one for one in said if "job" in one]) != ["I set job1, every 20m, next in 20 minutes: look", "job1 begins: look"]: return f"people read {got}"
@@ -235,7 +263,7 @@ for how in dict(), dict(every='month', at='9'), dict(every='day'), dict(every='2
 await schedule(quick, every='5s')""")
   if (got := w.kernel.names["told"]) or not w.furb.me.schedule["jobs"]: return f"these were taken: {got}"
 
-SCENES = {"each weekday at nine": days, "every 20 minutes": spans, "once in two hours": once, "runs that nobody read": unread, "a def with no model": defs, "a copy of an agent with jobs": copied, "jobs end": ends, "the machine gives no time": unknown, "he went back": went_back, "people hear of a job": told, "how a run ended": outcomes, "a job is paused and begun by hand": holds, "a def that looks each second": quiet, "refusals of schedule": refused}
+SCENES = {"each weekday at nine": days, "every 20 minutes": spans, "once in two hours": once, "runs that nobody read": unread, "a def with no model": defs, "a copy of an agent with jobs": copied, "jobs end": ends, "the machine gives no time": unknown, "he went back": went_back, "people hear of a job": told, "a job of the agent itself": own, "how a run ended": outcomes, "a job is paused and begun by hand": holds, "a def that looks each second": quiet, "refusals of schedule": refused}
 
 def ends_job(w):
   """In a narrow window two jobs begin with the same words: the chosen one shows all of its own. An end asks once more, and the foot then says the keys of that question."""

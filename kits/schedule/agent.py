@@ -23,7 +23,8 @@ async def schedule(task="", every="", at="", after="", off="", now="", pause="",
     _shows()
     return told
   if not task: return _list(jobs)
-  began, by, own = loop().time(), getattr(asking.get(), "who", ""), callable(task)
+  began, typed, own = loop().time(), getattr(asking.get(), "who", ""), callable(task)
+  by = typed or _asked()
   span, days = _every(every)
   if not (every or at or after): raise Refused(f"say when it begins: {_FORMS}")
   if after and (every or at): raise Refused("after=20m comes once and stands alone: leave out every and at")
@@ -42,8 +43,17 @@ async def schedule(task="", every="", at="", after="", off="", now="", pause="",
   start(_watch)
   _shows()
   told = _line(id, job)
-  if by[:1] != "@": send("say", "", "", f"I set {told}")  # who types the command reads what it gives, and of any other job people hear here
+  if by and not typed: send("say", "", "", f"I set {told}")  # who types the command reads what it gives, and nobody reads of what an agent sets for its own work
   return told
+
+def _asked():
+  """The person whose words this program follows: they wait for an answer, or came since the last reply. "" is work of the agent itself."""
+  p = asking.get()
+  if not p or p.id != "room": return ""
+  for name, _ in reversed(history):
+    if name[:1] == "@": return name.split()[0]
+    if name.startswith("reply") and name != program.get() and not p.words: break
+  return ""
 
 def _ends(id, job):
   del _own["jobs"][id]
@@ -151,10 +161,13 @@ async def _watch(*_):
       if job["due"] and job["due"] <= loop().time() and not job.get("paused"): _begins(id, job)
 
 async def _times(id, job):
-  try: (job["due"], job["text"]), job["why"] = await _next(job), ""
+  try:
+    (job["due"], job["text"]), job["why"] = await _next(job), ""
+    job.pop("blind", None)
   except Refused as x:
-    if not job["why"]: _wakes(id, f"{id} does not run now, since its next time is not known. It is asked again every 10 minutes. {x}", f"{id} does not run now, since its next time is not known. It is asked again every 10 minutes{_aim(job)}")
+    if not job["why"]: _wakes(id, job, f"{id} does not run now, since its next time is not known. It is asked again every 10 minutes. {x}", f"{id} does not run now, since its next time is not known. It is asked again every 10 minutes{_aim(job)}")
     job["due"], job["why"] = loop().time() + 600, str(x)
+    _fails(id, job, "blind", x)
 
 def _begins(id, job):
   now, due = loop().time(), job["due"]
@@ -168,7 +181,7 @@ def _quick(job): return callable(job["what"]) and 0 < job["span"] < 60  # it is 
 def _run(id, job, late):
   if not _quick(job) and (not (old := _tasks_.get(id)) or old.done()): job["run"] = {"at": loop().time(), "end": None, "said": "", "bad": False}
   if callable(job["what"]): start(_runs, id, job, late)
-  else: _wakes(id, f"{id}, {job['form']}{late}{f', by {job['by']}' * bool(job['by'])}: {job['what']}", f"{id} begins{late}{_aim(job)}")
+  else: _wakes(id, job, f"{id}, {job['form']}{late}{f', by {job['by']}' * bool(job['by'])}: {job['what']}", f"{id} begins{late}{_aim(job)}")
 
 async def _runs(id, job, late):
   """A def of the agent. One that still runs is not begun again, and the same fault is told once."""
@@ -181,15 +194,28 @@ async def _runs(id, job, late):
   was, job["said"] = job["said"], raised
   job["run"] = dict(at=began, end=loop().time(), said=_first(got) if got else "found nothing", bad=bool(raised))
   _shows()
-  if got and (not raised or raised != was): _wakes(id, f"{id}, {job['form']}{late}: {_named(job['what'])} gave: {shorten(str(got), 9000)}", f"{id} {'failed' if raised else 'found something'}, and {me.name} looks at it{_aim(job)}")
+  if got and (not raised or raised != was): _wakes(id, job, f"{id}, {job['form']}{late}: {_named(job['what'])} gave: {shorten(str(got), 9000)}", f"{id} {'failed' if raised else 'found something'}, and {me.name} looks at it{_aim(job)}")
+  if raised: _fails(id, job, "fails", raised)
+  else: job.pop("fails", None)
 
-def _wakes(id, text, people):
-  """Wake the agent in the room. People read one plain row, and never what a run gave: that is for the agent. A run that it did not read yet says the same, so it stands there once."""
+def _fails(id, job, key, why):
+  """A job of the agent itself that failed three times in a row, over half an hour, is repaired by nobody: people read that once, and the agent is woken for it."""
+  now = loop().time()
+  one = job.setdefault(key, {"since": now, "times": 0, "told": False})
+  one["times"] += 1
+  if job["by"] or one["told"] or one["times"] < 3 or now - one["since"] < 1800: return
+  one["told"] = True
+  said = f"{id} of {me.name} failed {one['times']} times in {_long(now - one['since'])}, and nobody repaired it"
+  _wakes(id, job, f"{said}. Repair it, or end it by off={id}. People read this too. {why}", "")
+  send("say", "", "", said + _aim(job))
+
+def _wakes(id, job, text, people):
+  """Wake the agent in the room. Of a job that a person asked for people read one plain row, and never what a run gave: that is for the agent. A run that it did not read yet says the same, so it stands there once."""
   p = asks["room"]
   p.unread, p.idle, p.why = True, 0, ""
   if any(who == "schedule" and re.match(rf"{id}\b", was) for who, was in inbox): return
   to_inbox("schedule", text)
-  send("say", "", "", people)
+  if job["by"]: send("say", "", "", people)
 
 def _aim(job):
   """What a job is for, as one whole sentence behind a colon: the first of its words, or the first that its def says of itself, else its name. One that is too long for a row is left out, since half of a sentence says nothing."""
