@@ -159,7 +159,7 @@ def orders(texts, Walk):
 def _hub(texts, Walk):
   """An agent beside a stand-in for GitHub: `issues` is what stands there, `did` what was done there, `said` what people read."""
   import json, re
-  w = Walk(texts, ["git", "wishes", "agents"]); w.issues, w.did, w.told_, w.no, w.held_, w.agents_ = [], [], [], "", "", []
+  w = Walk(texts, ["git", "wishes", "agents"]); w.disk[".furb/wishes/.gitignore"] = "*\n"; w.issues, w.did, w.told_, w.no, w.held_, w.agents_ = [], [], [], "", "", []
   step = w.kernel.step
   def hears(data): got = step(data); w.told_.extend((c[2], c[4]) for c in json.loads(got)["calls"] if c[0] == "say"); return got
   w.kernel.step = hears

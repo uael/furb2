@@ -135,7 +135,7 @@ def reads(texts, Walk):
 
 def keeps(texts, Walk):
   """What furb keeps for a person is no file of his work: his words go on his list, also after he said that no file may change. The agent itself writes there no more than elsewhere, and a kit no code."""
-  w = Walk(texts, ["guard", "wishes"]); w.step("kit", "notes", "async def note(path): await call('write', path, 'x', '.', None)", {})
+  w = Walk(texts, ["guard", "wishes"]); w.disk[".furb/wishes/.gitignore"] = "*\n"; w.step("kit", "notes", "async def note(path): await call('write', path, 'x', '.', None)", {})
   def runs(code):
     def settle():
       while found := next(((n, a) for n, a in w.open.items() if a[0] not in ("reply", "ask")), None): w.give(found[0], w.good(found[1][0], found[1][2]))

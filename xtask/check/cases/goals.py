@@ -4,7 +4,7 @@ def goals(s):
 await bash(f"echo try {tries} > door.txt; echo {tries} >> tries")
 say(f"I am done, after {tries}")""")
   s.gives("/kit wishes")
-  listed = lambda: s.file(".furb/wishes/list.toml") or ""
+  listed = lambda: "".join(one.read_text() for one in (s.folder / "h").glob("wishes/at/*/list.toml"))
   s.send({"key": "goal", "to": "main", "command": "/goal grep 'try 5' door.txt"})
   s.until("the second try", 30, lambda: (s.file("tries") or "").count("\n") > 1)
   s.end(); s.begin_again()

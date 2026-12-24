@@ -5,7 +5,7 @@
 # when = "change"
 # reads = ["kits/spending", "crates/furb-log/src/tables.sql", "crates/furb-log/src/entry.sql"]
 # ///
-import json, os, pathlib, re, shutil, sqlite3, subprocess, sys, tempfile, time
+import hashlib, json, os, pathlib, re, shutil, sqlite3, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -101,7 +101,10 @@ def features(home, program, now):
   (main / ".furb/wishes/list.toml").write_text("# a head\n" + one("wish1", "done", 600) + one("wish2", "done", 7200, end="changed") + one("wish3", "dropped", 60) + one("wish4", "open", 60) + one("wish5", "done", 60, ago=2 * 86400) + one("wish6", "done", 60, ago=9 * 86400))
   log(home, "s1", "main", [(now - 86400 * 2, "opus", usage(1, read=2999999)), (now - 5, "opus", usage(4, read=1500000, new=499998))], folder=str(main))
   log(home, "s2", "main", [(now - 5, "opus", usage(50, read=9000000))])
-  for place in main, tree:
+  name = "shop-" + hashlib.sha256(str(main).encode()).hexdigest()[:8]
+  for place in main, tree, "at home":
+    if place == "at home":  # the list of a project that keeps none stands in the home of furb
+      (home / "wishes/at" / name).mkdir(parents=True); (main / ".furb/wishes/list.toml").rename(home / "wishes/at" / name / "list.toml"); place = main
     said = look(home, program, cwd=str(place), since=now - 3600, by="wish", days=1).split("\n")
     if said[2:-1] != ["wish2, 2 h 0 min: do wish2", "wish1, 10 min: do wish1"] or "1 h 5 min in the middle, 10 min the fastest, 2 h 0 min the slowest" not in said[0]: return "of today it says %s" % said
     if "took 2.0M tokens in that time, 75% of them from the cache, and $4.00" not in said[1] or "1.0M tokens and $2.00 for each" not in said[1]: return "the work of today is %s" % said[1]
@@ -126,7 +129,7 @@ def many(home, program, now):
 
 CASES = {
   many: [("SIDE, LONG = 7, 7, 8,", "SIDE, LONG = 7, 7, 1,"), ("if got is None: late += 1; continue", "if got is None: continue")],
-  features: [('one.get("state") == "done" and ', ""), ("ended >= max(first, at)", "True"), ("if one[3] >= first]", "]"), ("if link: return pathlib.Path(link[1])", "pass"), ('one.get("ended", one.get("changed"))', 'one.get("ended")'), ('if session == str(top) or session.startswith("%s/" % top):', "if True:"), ('got["spent"][:days]', 'got["spent"]')],
+  features: [('/ "wishes/at" / name', '/ "wishes" / name'), ('one.get("state") == "done" and ', ""), ("ended >= max(first, at)", "True"), ("if one[3] >= first]", "]"), ("if link: return pathlib.Path(link[1])", "pass"), ('one.get("ended", one.get("changed"))', 'one.get("ended")'), ('if session == str(top) or session.startswith("%s/" % top):', "if True:"), ('got["spent"][:days]', 'got["spent"]')],
   once: [("ask.row > coalesce((select row from log where key = (select made from life)), 0) and ", ""), ('.split(" (")[0]', ""), ('1 if said.get("plan") else 2', "1"), ("3 if usd is None else", "2 if usd is None else"), ("+= 1 if usd is None else usd", "+= usd or 0")],
   days: [("if ended < first: continue", ""), ("first = today - 6", "first = today - 20"), ("// 3600 * 3600), known", "// 60 * 60), known"), ("today - (days - 1) * 86400", "0")],
   others: [(' or how == "immutable=1"', ""), ("except sqlite3.Error as no: return no", "except ZeroDivisionError: pass"), ("left.append([session, log.parent.name, str(got)]); ", ""), ('if log.parent.name[0] == ".": continue', "pass")],

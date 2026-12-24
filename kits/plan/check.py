@@ -93,7 +93,7 @@ def lasts(texts, Walk):
 
 def keeps(texts, Walk):
   """What he says goes on his list while he talks alone, since that is no file of his work. The agent itself writes there no more than elsewhere."""
-  w = Walk(texts, ["plan", "wishes"])
+  w = Walk(texts, ["plan", "wishes"]); w.disk[".furb/wishes/.gitignore"] = "*\n"
   def runs(code):
     def settle():
       while found := next(((n, a) for n, a in w.open.items() if a[0] not in ("reply", "ask")), None): w.give(found[0], w.good(found[1][0], found[1][2]))

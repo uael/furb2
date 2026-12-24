@@ -11,10 +11,10 @@ here     the session that asks, by its folder. left are the logs that nobody cou
 With {"by": one of BY, "days": 1 to 7} beside it, it says in words what spending() tells an agent.
 A reply that was stopped stands in no log, so it is not in here: 1 % of the price in a day of work.
 The log of an agent is the one truth, so this keeps nothing. The log of a copy begins with the past of its source, which counts there alone. A log is only read."""
-import collections, concurrent.futures, json, os, pathlib, re, sqlite3, statistics, sys, time
+import collections, concurrent.futures, hashlib, json, os, pathlib, re, sqlite3, statistics, sys, time
 
 DAYS, MOST, SIDE, LONG = 7, 7, 8, {"five_hour": 5 * 3600, "seven_day": 7 * 86400}  # the seconds that are left before the session ends this, how many logs are read side by side, and how long a limit runs, by how its name begins
-LIST = ".furb/wishes/list.toml"  # of the kit wishes
+LIST = ".furb/wishes/list.toml"  # of the kit wishes, in a project that has one
 ASK = """select ask.at, done.at, json_extract(ask.said, '$[2]'), json_extract(done.said, '$[2][2]') from entry as done join entry as ask on ask.row = cast(substr(done.key, 11) as integer)
   where done.row in (select row from log where kind = 'done' and at >= ? and key glob 'done reply*') and ask.kind = 'reply'
   and ask.row > coalesce((select row from log where key = (select made from life)), 0) and json_type(done.said, '$[2][2]') = 'object' order by ask.row"""
@@ -61,18 +61,24 @@ def limits(told, now):
     made.append([account, kind, share, ends, began, [[*one, round(usd, 4)] for one, usd in who.most_common() if usd]])
   return made
 
+def listed(place):
+  """The list of a project: its own, or that in the home of furb, as _find() of kits/wishes/agent.py names it."""
+  if (place / LIST).is_file(): return place / LIST
+  name = re.sub(r"[^A-Za-z0-9.-]", "-", place.name)[:40] + "-" + hashlib.sha256(str(place).encode()).hexdigest()[:8]
+  return pathlib.Path(os.environ.get("FURB_HOME") or os.path.expanduser("~/.furb")) / "wishes/at" / name / "list.toml"
+
 def project(here):
   """The folder that has the list of the kit wishes: this one or one above, and for a worktree the main folder."""
   for place in (here, *here.parents):
     try: link = re.match(r"gitdir: (/.+)/\.git/worktrees/", (place / ".git").read_text())
     except (OSError, ValueError): link = None
     if link: return pathlib.Path(link[1])
-    if (place / LIST).is_file(): return place
+    if listed(place).is_file(): return place
   return here
 
 def wishes(top, first):
   """What people asked for here and got since then. The kit wishes writes each value of its list as JSON, and the Python of a machine can be too old to read TOML."""
-  try: text = (top / LIST).read_text()
+  try: text = listed(top).read_text()
   except (OSError, ValueError): return []
   found = []
   for part in ("\n" + text).split("\n[[wish]]\n")[1:]:

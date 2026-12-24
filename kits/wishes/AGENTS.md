@@ -4,7 +4,7 @@ Nobody should have to ask twice. The kit keeps each thing that a person asked fo
 
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|
-| Where the list stands | `.furb/wishes/list.toml`, which git ignores, one for all worktrees. Each write is made again on a newer text | 85. The sandbox of an agent (70): it goes with its session |
+| Where the list stands | `$FURB_HOME/wishes/at/<name>-<digest of the whole path>/list.toml`, one for all worktrees. A project with `.furb/wishes/list.toml` keeps it there, so who wants it in the project makes that file. Each write is made again on a newer text | 84. In each project (60): who asks one question in the repository of somebody else finds a new folder there, in each clone. `.git/info/exclude` (50): the folder stands there all the same. The sandbox of an agent (70): it goes with its session. A project that moves to another path begins a new list there |
 | What may stand there | Words that a person said, found in what the agent read or in the file of `source`. A person is a name with `@`, but for `@furb` | 90. What the agent makes of them (35) |
 | What ends a wish | A command with exit 0, kept with its output, or the word of who wished it | 92. The word of the agent (10): this made him repeat |
 | What takes it back | His words, or his `/drop_wish`. A point of a report also goes by the reason of the agent | 90 |
@@ -19,7 +19,7 @@ Nobody should have to ask twice. The kit keeps each thing that a person asked fo
 | A list that came with a project | A command runs when it was given on this machine, by its digest in `$FURB_HOME/wishes/commands`, or once he said yes to its text by `/config trust` | 90. A mark in the list (0): the stranger writes that too |
 | A new session | It is told what is open and what holds always, and waits for a word | 80. It goes on by itself (40): opening a window would spend |
 | What holds in all his projects | `$FURB_HOME/wishes/rules.toml`, only when he says so | 84 |
-| All that he said of one thing | Each message is a file in `.furb/wishes/said`, for `search_messages("wish3")`. An agent proves a wish that it did not hear only after that | 88 |
+| All that he said of one thing | Each message is a file in `said` beside the list, for `search_messages("wish3")`. An agent proves a wish that it did not hear only after that | 88 |
 | How he hears that one ended | One line in the talk with what he can try now, the third word of `prove_wish()`. What ended while he was away stands together, once. It asks no model | 88. A message of the agent (45): it comes twice or never |
 | Whether he has what ended | The setting `uses`, a command that prints the commit that he uses. One command waits until it holds what the agent wrote, and the row says `Not in use yet`, then `In use since 07:20` | 86. The word of the agent (20): it says done once its test holds. The window asks git (55): each look in vain is paid while nobody looks |
 | What he reads first when he comes back | What opened again and the large results, whole, four at most. The rest is one row with their count and their names. Large is what had steps or says more than 100 characters | 84. By time alone (40): two small ones stood above the large one. The agent says what is large (45): each finds its own large |

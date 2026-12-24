@@ -4,10 +4,11 @@
 COMMANDS = {"goal": "Work until a command ends well", "wishes": "See what was asked for", **dict.fromkeys("wish points progress prove_wish drop_wish reopen_wish assign_wish search_messages".split(), ""), "drop": "/drop_wish", "reopen": "/reopen_wish", "prove": "/prove_wish", "messages": "/search_messages"}
 WORDS = {"goal": {"command": "", "words": ""}, "prove_wish": {"id": "open wish"}, "progress": {"id": "open wish"}, "drop_wish": {"id": "wish that stands"}, "reopen_wish": {"id": "wish that is over"}, "assign_wish": {"id": "open wish", "to": "agent"}}
 import difflib as _difflib, hashlib as _hashlib, json as _json, posixpath as _posix, shlex as _shlex, time as _time, tomllib as _tomllib  # a name with _ is none of the agent, so it stays there when this kit goes
-_FOLDER = ".furb/wishes"
+_FOLDER = ".furb/wishes"  # where the list stands of a project that has one there
+_APART = "$FURB_HOME/wishes/at"  # where that of each other project stands, so that nobody finds a new folder in a repository of somebody else
 _RULES = "$FURB_HOME/wishes/rules.toml"  # what holds in each folder of a person
 _GIVEN = "$FURB_HOME/wishes/commands"  # a digest of each command that was given to a list on this machine, with its folder
-_HEAD = "# What people want here, in their own words. furb writes this file, git ignores it, and /wishes shows it.\n"
+_HEAD = "# What people want here, in their own words. furb writes this file, no commit holds it, and /wishes shows it.\n"
 _HOW = """What people want of you stands on a list that outlives your past and this session, so nobody says a thing twice. Sort each message before you work on it:
 - await wish("their words, copied") for each single thing that they want done. rule=True is for what holds in each later task too. What code can hold gets its code in the same reply, since a promise holds nothing: `await make_kit("double", double)` gives each agent here a function of yours, and `await kit("ceiling"); budget(2)` bounds the dollars. How to do the task that they give with it, as "do it alone", is no rule: it belongs to that wish and ends with it. everywhere=True beside it only when they say that it holds in all their projects. … may stand for words that you leave out. source="notes.txt" names the file when his words stand there.
 - await points({"words copied from a point": "", "those of another": "why you refuse it"}, source="review.md") when they hand over a report, a review or a list of findings. Read it, judge each point, and put all of them there in one call before you begin: each is a wish then, open until prove_wish(), or refused with that reason, and they see which. drop_wish("wish3", "why it does not hold") refuses one later.
@@ -27,7 +28,7 @@ _own.setdefault("rules", ""), _own.setdefault("read", set())
 
 def _flat(text): return " ".join(text.split())
 def _id(name): return ("rule" if str(name)[:4] == "rule" else "wish") + re.sub(r"\D", "", str(name))
-def _path(kind="wish"): return _RULES if kind == "rule" else _own.get("top", "") + f"{_FOLDER}/list.toml"
+def _path(kind="wish"): return _RULES if kind == "rule" else _own.get("list", f"{_FOLDER}/list.toml")
 def _quotes(r): return [r["words"], *r.get("also", [])]
 def _parts(words): return [p.strip() for p in re.split(r"…|\.\.\.", _flat(words)) if p.strip()]
 
@@ -48,13 +49,24 @@ def _text(rows):
   return _HEAD + "".join("\n[[wish]]\n" + "".join(f"{k} = {put(v)}\n" for k, v in r.items()) for r in rows)
 
 async def _load(before_reply=False):
-  first = "top" not in _own
-  got = dict(await call("files", [".git"] * first + [_RULES, _path()], {}, 0, ".", before_reply=before_reply))
-  if first:
-    link = re.match(r"gitdir: (/.+)/\.git/worktrees/([^/\s]+)", got.get(".git", ""))
-    _own["top"], _own["tree"] = (link[1] + "/", link[2]) if link else ("", "")
-    if link: return await _load(before_reply)
+  if "list" not in _own: await _find(before_reply)
+  got = dict(await call("files", [_RULES, _path()], {}, 0, ".", before_reply=before_reply))
   _own["text"], _own["rules"] = got.get(_path(), ""), got.get(_RULES, "")
+
+async def _find(before_reply):
+  """Where the list stands: in the project when one stands there, and else in the home of furb, by the name of the folder and a sign of its whole path."""
+  link = re.match(r"gitdir: (/.+)/\.git/worktrees/([^/\s]+)", dict(await call("files", [".git"], {}, 0, ".", before_reply=before_reply)).get(".git", ""))
+  _own["top"], _own["tree"] = (link[1] + "/", link[2]) if link else ("", "")
+  here = _own["top"] + _FOLDER
+  if not await call("files", [f"{here}/list.toml", f"{here}/.gitignore"], {}, 1, ".", before_reply=before_reply):
+    whole = await _whole(before_reply)
+    here = f"{_APART}/{re.sub(r'[^A-Za-z0-9.-]', '-', whole.rpartition('/')[2])[:40]}-{_hashlib.sha256(whole.encode()).hexdigest()[:8]}"
+  _own["list"] = f"{here}/list.toml"
+
+async def _whole(before_reply=False):
+  """The whole path of the project, for a worktree that of its main folder."""
+  if "home" not in _own: _own["home"] = await call("bash", f"cd {_shlex.quote(_own.get('top') or '.')} && pwd -P  # for {_GIVEN}", "", 20, ".", made=lambda got: got[1].strip().split("\n")[0], before_reply=before_reply)
+  return _own["home"]
 
 async def _rewrite(how, kind="wish"):
   """Change a list. When somebody else changed it in the meantime, the change is made again on his."""
@@ -77,7 +89,7 @@ async def _rewrite(how, kind="wish"):
 
 async def _hidden(folder):
   """Have git ignore the folder of the list. A write to a file that stands is refused, and everybody sees that refusal, so it is looked for first."""
-  if await call("files", [f"{folder}/.gitignore"], {}, 0, "."): return
+  if folder[0] == "$" or await call("files", [f"{folder}/.gitignore"], {}, 0, "."): return  # the home of furb is no repository
   try: await call("write", f"{folder}/.gitignore", "*\n", ".", None)
   except Refused: pass  # another agent wrote it just now
 
@@ -239,8 +251,7 @@ _taken = {"text": "", "rows": {}}
 
 async def _marked(command, cwd):
   """A list can come with a project that somebody cloned, so a command on it says nothing of who wrote it: its digest at home does."""
-  if "home" not in _own: _own["home"] = await call("bash", f"cd {_shlex.quote(_own.get('top') or '.')} && pwd -P  # for {_GIVEN}", "", 20, ".", made=lambda got: got[1].strip())
-  return _hashlib.sha256("\0".join([_own["home"], cwd or ".", command]).encode()).hexdigest()
+  return _hashlib.sha256("\0".join([await _whole(), cwd or ".", command]).encode()).hexdigest()
 
 async def _gives(command, cwd):
   """A person or an agent of this machine gave this command, so it runs in later sessions with no question."""
@@ -528,11 +539,15 @@ async def wishes(every=False):
 _NONE = "nobody said that here"
 
 async def _keep(who, text):
-  if "top" not in _own: await _load()
+  if "list" not in _own: await _load()
   folder = _path().rpartition("/")[0]
   await _hidden(folder)
   try: await call("write", f"{folder}/said/{int(loop().time())} {who} {me.name} {loop().row}.txt", text, ".", None)
   except Refused: pass  # the disk is full, and the log holds it
+
+def _at(folder):
+  """A folder as a command writes it, where furb gave no home by a variable too."""
+  return '"${FURB_HOME:-$HOME/.furb}"' + _shlex.quote(folder.removeprefix("$FURB_HOME")) if folder[0] == "$" else _shlex.quote(folder)
 
 async def search_messages(about=""):
   """Each message of a person that holds these words, whole, the oldest first, also from sessions that are gone. | stands between words for the same thing. wish3 gives all that was said of that wish."""
@@ -541,7 +556,7 @@ async def search_messages(about=""):
   plain = lambda words: "[[:space:]]+".join(re.sub(r"[.*+?(){}|\[$]", r"[\g<0>]", w.replace("\\", "\\\\")).replace("^", "\\^") for w in words.split())
   sought = [plain(p) for q in _quotes(r) for p in _parts(q)] + [r["id"] + "([^0-9]|$)"] if r else [plain(p) for p in about.split("|")]
   folder = _path().rpartition("/")[0] + "/said"
-  names = (await _proof(f"cd {_shlex.quote(folder)} 2>/dev/null && grep -rlizE -e {_shlex.quote('|'.join(sought))} . || true", ".")).split("\n")
+  names = (await _proof(f"cd {_at(folder)} 2>/dev/null && grep -rlizE -e {_shlex.quote('|'.join(sought))} . || true", ".")).split("\n")
   names = sorted((n[2:] for n in names if n[:2] == "./"), key=lambda n: int(n.split()[0]))
   if r: _own["read"].add(r["id"])
   day = lambda at: _time.strftime("%Y-%m-%d %H:%M UTC", _time.gmtime(int(at)))
