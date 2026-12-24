@@ -261,6 +261,7 @@ def hand(s, wrong):
   """The lock is free for a moment while a daemon becomes another build, and on a busy machine for many seconds: a window or a program of a kit began the build of
   before then, and the session got no newer one. Whoever finds it so starts no other daemon. When none lives, a window does."""
   s.start(); s.answers("first"); s.runs(kills.build(s.folder / "app/furb"))
+  def holders(): return [int(pid) for pid in subprocess.run(["lsof", "-t", s.place / "lock"], capture_output=True, text=True).stdout.split()]
   def opens(meanwhile):
     """Open a window, and give who serves it then and how long that took."""
     link = subprocess.Popen([s.program, "socket"], env=s.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
@@ -268,18 +269,20 @@ def hand(s, wrong):
     time.sleep(1)
     meanwhile()
     began, said = time.monotonic(), link.stdout.readline()
-    serves = [int(pid) for pid in subprocess.run(["lsof", "-t", s.place / "lock"], capture_output=True, text=True).stdout.split()]
+    serves = holders()
     link.kill(); link.communicate()
     if b"opened" not in said: wrong.append(f"the window got {said}")
     return serves, time.monotonic() - began
   s.end(); serves, took = opens(lambda: None)
   print(f"a window started a daemon by itself {1 + took:.1f} s after the one before was gone for good")
   for other in serves: os.kill(other, 9)
+  late = time.monotonic() + 60
+  while holders(): assert time.monotonic() < late, "a daemon outlives its KILL"; time.sleep(0.02)  # it takes a word until it is gone, and Linux then resets that link
   s.start(); s.answers("last"); s.end()
   # On the way back the build before takes five seconds here until it has the lock.
   before, real, begun = s.place / "furb.build", s.place / "furb.real", s.place / "furb.begun"
   s.put(lambda app: [(app / "crates/furb-agent/interpreter" / one.name).write_bytes(b"no interpreter") for one in (app / "crates/furb-agent/interpreter").iterdir() if one.suffix in (".wasm", ".json")])
-  before.rename(real); before.write_text(f'#!/bin/sh\necho $$ >> "{begun}"; sleep 5; exec "{real}" "$@"\n'); before.chmod(0o755)
+  before.rename(real); before.write_text(f'#!/bin/sh\ncase $1 in serve|back) echo $$ >> "{begun}"; sleep 5;; esac\nexec "{real}" "$@"\n'); before.chmod(0o755)
   s.start(); s.until("way back", 20, begun.exists)
   serves, came = opens(lambda: None)[0], begun.read_text().split()
   if (serves, came) != ([s.daemon.pid], [str(s.daemon.pid)]): wrong.append(f"a window started {came[1:]} while the daemon {s.daemon.pid} went back to the build before, and {serves} serve")
