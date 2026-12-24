@@ -148,7 +148,7 @@ def follow(kind, *words):
   note = at and _os.path.basename(at).removesuffix(".md") in _FILES
   if note and kind == "read" and a.show: return
   asked = note and kind == "read" and any(name == "rules" and at in text for name, text in history)  # who read the line that names it asks for it. A program that goes over many files reads none by that
-  if note and mine and _holds(path := f"{_top(at) or '.'}/{_os.path.basename(at)}") and words[3] == _sha(_stood[path][-1][1]): a.add_done_callback(lambda _, path=path: a.cancelled() or a.exception() or _wrote(path, words[1]))  # the loops below give path another value
+  if note and mine and _holds(path := f"{_top(at) or '.'}/{_os.path.basename(at)}") and words[3] == _sha(_stood[path][-1][1]): a.made = _noted(a.made, path, words[1])
   new = _mentions(words[0], words[3]) if kind == "bash" else [_top(at) or "."] if asked else _folders(at)
   into = _mentions(_changed(words[0]), words[3], False) if kind == "bash" else new if kind == "write" or asked else []
   waits = mine and (_unlooked(into) or any(map(_unread, _named(into))))
@@ -163,6 +163,11 @@ def follow(kind, *words):
     if not _keeps(_brought.get(path) or _top(path)): stays.pop(path, None)
   if looked := [top for top in new if top not in _tops and top not in _told_of]: _names(looked, [path for path in _named(looked) if path in _homes])
   if fresh: return _tell(fresh)
+
+def _noted(made, path, text):
+  """The result of a write, which notes it once it went out."""
+  def ends(got): made_ = made(got); _wrote(path, text); return made_
+  return ends
 
 def _wrote(path, text):
   """Its own change of a file that it held at the newest text: it read that as it wrote it, so nothing tells it again. The whole comes back after a compaction."""
