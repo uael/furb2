@@ -104,21 +104,25 @@ def _filled():
 
 def _most(): return min(settings["limit"], SHARE * (getattr(me, "window", None) or 1e9))
 
+def _start():
+  """How much the first request after a compaction may hold. For a model that reads less it is less too, or each compaction would call for the next one."""
+  return min(settings["start"], round(0.6 * _most()))
+
 def _room():
   """How many tokens may stay word for word, beside what stays by itself and never past the bound of a start."""
-  return max(0, min(max(20000, settings["keep"] - _fixed()), SURE * settings["start"] - _fixed()))
+  return max(0, min(max(20000, settings["keep"] - _fixed()), SURE * _start() - _fixed()))
 
 def _lighten(text):
   """Skills go by themselves, the heaviest first, until the next request holds its bound with what is known. Then of what others asked at length both ends stay, the longest first."""
   off, row = [], loop().row
   for _, name in _standing():
-    if _fixed() + len(text) / DENSE <= SURE * settings["start"]: break
+    if _fixed() + len(text) / DENSE <= SURE * _start(): break
     if name.startswith("skill ") and "skills" in kits: off.append(name[6:]); kits["skills"]._let_go(name[6:])
   for n in sorted((n for n, t in enumerate(history) if t[0] in asks and len(t[1]) > 1500), key=lambda n: -len(history[n][1])):
-    if _fixed() + len(text) / DENSE <= SURE * settings["start"]: break
+    if _fixed() + len(text) / DENSE <= SURE * _start(): break
     name, whole = history[n]
     history[n] = [name, shorten(whole, 1000) + f"\n[await read('agent://{me.name}@{row}', grep(r'^#{name}$', 80)) has it whole: read it before you work on it]"]  # another part, as _clip() makes one
-  return text + f"\nThese skills are off, since your next request would else begin with more than {settings['start']:,} tokens: {', '.join(off)}. skill(name) brings one back when your next step needs it." * bool(off)
+  return text + f"\nThese skills are off, since your next request would else begin with more than {_start():,} tokens: {', '.join(off)}. skill(name) brings one back when your next step needs it." * bool(off)
 
 def _question(more, must=()):
   free = [*dict.fromkeys(_part(name) for name, _ in history if name not in asks and name[0] != "@" and _part(name) not in stays)]
@@ -207,10 +211,10 @@ async def _came(*_):
 def _weighs():
   """Tell once when what each request reads whatever the agent does is too much, and what of it is the heaviest. It is told again once a tenth more came."""
   whole, told = getattr(me, "base", 0) + sum(size for size, _ in _standing()), getattr(me, "told_size", 0)
-  if whole <= settings["start"] or not _standing(): me.told_size = 0
-  if whole <= max(settings["start"], 1.1 * told) or not _standing(): return
+  if whole <= _start() or not _standing(): me.told_size = 0
+  if whole <= max(_start(), 1.1 * told) or not _standing(): return
   me.told_size = whole
-  to_inbox("compact", f"{me.name} reads about {whole:,.0f} tokens again at each reply, whatever it does, and its bound is {settings['start']:,}. The heaviest: {', '.join(f'{name} {size:,.0f}' for size, name in _standing()[:6])}. Turn off the skills that its work does not need, with skill(name, on=False), or make these texts shorter. A text that a person wrote is his: say to him what it costs.")
+  to_inbox("compact", f"{me.name} reads about {whole:,.0f} tokens again at each reply, whatever it does, and its bound is {_start():,}. The heaviest: {', '.join(f'{name} {size:,.0f}' for size, name in _standing()[:6])}. Turn off the skills that its work does not need, with skill(name, on=False), or make these texts shorter. A text that a person wrote is his: say to him what it costs.")
 
 @on("done", "set")
 async def _sized(*_):

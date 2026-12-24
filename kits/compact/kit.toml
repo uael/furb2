@@ -18,7 +18,7 @@ about = "How many tokens may stay after a compaction, with the instructions that
 title = "Tokens in next request"
 type = "number"
 default = 90000
-about = "How many tokens the first request after a compaction may hold. When it would hold more, less of the work stays, and then the heaviest skills are turned off. An agent whose skills and agent files pass it while it works is told"
+about = "How many tokens the first request after a compaction may hold, or 0.6 of those before compaction when that is less. When it would hold more, less of the work stays, and then the heaviest skills are turned off. An agent whose skills and agent files pass it while it works is told"
 
 [settings.rest]
 title = "Tokens before idle compaction"
