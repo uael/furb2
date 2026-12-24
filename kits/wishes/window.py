@@ -1,12 +1,16 @@
 """wishes in the window: what ended, once, in the talk, a mark at the message that asked for it, one quiet line over the input for what is open and stands in no message or in several, and the whole list in /wishes."""
-import tomllib
+import hashlib, tomllib
 PATH, RULES = ".furb/wishes/list.toml", "$FURB_HOME/wishes/rules.toml"  # as in agent.py
 SIGNS = {"open": ("☐", ""), "rule": ("∞", "you"), "done": ("✓", "dim"), "dropped": ("✗", "faint"), "refused": ("✗", "dim")}
 own = types.SimpleNamespace(top=None, text=None, rows=[], under={}, pick=0, wrong="", new=[], at=None, since=0, drew={}, put={i.key for i in every if i.sort == "ended"})
 
 def flat(said): return " ".join(said.split())
 
-def paths(): return [(own.top or "") + PATH, RULES]
+def paths():
+  """The list in the project, the one of this project in the home of furb, as _find() of agent.py names it, and what holds everywhere. One of the first two stands at most."""
+  whole = (own.top or me.folder).rstrip("/")
+  name = re.sub(r"[^A-Za-z0-9.-]", "-", whole.rpartition("/")[2])[:40]
+  return [(own.top or "") + PATH, f"$FURB_HOME/wishes/at/{name}-{hashlib.sha256(whole.encode()).hexdigest()[:8]}/list.toml", RULES]
 
 def quotes(r): return [r["words"], *r.get("also", [])]
 
@@ -15,7 +19,8 @@ def those():
   link = re.match(r"gitdir: (/.+/)\.git/worktrees/", dict(look(files=[".git"], most=1000)).get(".git", ""))
   if link: own.top = link[1]
   got = dict(look(files=paths()))
-  text = [got.get(path, "") for path in paths()]
+  here, apart, rules = (got.get(path, "") for path in paths())
+  text = [here or apart, rules]
   if text != own.text:
     own.text, own.under = text, {}
     try: own.rows, own.wrong = [{"state": state, "who": "", "agent": "main", "id": "", **r, **({"state": "refused"} if r.get("refused") else {})} for one, state in zip(text, ("open", "rule")) for r in tomllib.loads(one).get("wish", []) if r.get("words")], ""
@@ -222,7 +227,7 @@ def tells(i):
   if folded: rows.append(text((f"{len(folded)} more  ", ""), (", ".join(name_(r) for _, r in folded), "dim"), lead="  ", right=("  all that you asked for", "faint"), cut=True, on="wishes"))
   # A program that runs or fell is a plate, which alone brings no empty row above it.
   next_ = next((items[n + 1] for n in range(len(items) - 1) if items[n] is i), None)
-  plate_ = next_ and next_.sort == "program" and next_.key not in folds and getattr(next_, "how", "shut" if next_.call.end else "short") != "shut"
+  plate_ = next_ and next_.sort == "program" and next_.key not in state("folds") and getattr(next_, "how", "shut" if next_.call.end else "short") != "shut"
   return column("", box(column(*rows), edge="none", left=2, inset=2), *[""] * bool(plate_))
 
 def clock(at): return time.strftime("%H:%M", time.localtime(at + me.offset))
