@@ -35,6 +35,17 @@ class Room:
     self.runs.append(run)
     return run
 
+def gone(room):
+  """Another machine that gives no answer holds up one command, and not each: the next ones run here at once, and after a while one alone tries it again."""
+  room.program.write_text(room.program.read_text().replace("SLOW, GONE = 20, 5 * 60", "SLOW, GONE = .5, 9"))
+  log, there = room.at / "../log", room.bin / "away"; asked = lambda: log.read_text().count("asked")
+  there.write_text(f"#!/bin/sh\necho asked >> {log}\n[ -e {log}.back ] || {{ sleep 1; exit 69; }}\nsleep 1; bash -c \"$1\"\n"); there.chmod(0o755)
+  begin = lambda: room.begin("heavy", 60, 4, command="echo ran", there=str(there)); ends = lambda run: run.communicate(timeout=30)[0][:4]  # it can say that it waited
+  if (said := [ends(begin()) for _ in range(3)]) != ["ran\n"] * 3 or asked() != 1: return f"three commands say {said}, and it was asked {asked()} times"
+  pathlib.Path(f"{log}.back").touch(); time.sleep(9); first = begin(); time.sleep(.6); second = begin()
+  if (said := [ends(second), ends(first)]) != ["ran\n"] * 2 or asked() != 2: return f"two that come after a while say {said}, and it was asked {asked()} times"
+  if ends(begin()) != "ran\n" or asked() != 3: return f"once it answers again it is asked {asked()} times"
+
 def away(room):
   """What another machine takes waits for no place here and holds none, and gives its words, its code and its end. What it does not take runs here once, and what broke on the way runs no more."""
   log, there = room.at / "../log", room.bin / "away"
@@ -239,7 +250,10 @@ def left(room):
 
 PLANTS = [  # the case that must see it, what is wrong, the text and what stands in its place
   (places, "a place more than there are", "seat.takes(range(places))", "seat.takes(range(places + 1))"),
-  (away, "what the other machine does not take runs nowhere", "== 69: return None", "== 69: return 69"),
+  (away, "what the other machine does not take runs nowhere", "    return None\n  if gone:", "    return 69\n  if gone:"),
+  (gone, "each command waits for a machine that gives no answer", "> SLOW: kept(", "> 9e9: kept("),
+  (gone, "all try it again at once", "  if gone: kept(\"elsewhere\", {\"gone\": began})", "  if 0: pass"),
+  (gone, "a machine that answers again is asked by one alone", "  if gone: kept(\"elsewhere\", {})\n", ""),
   (away, "what the other machine takes waits for a place here", "if there and (code := elsewhere(there, command, most)) is not None: return code", "pass"),
   (away, "who ends commands itself hears no time", "program.replace('{seconds}', f'{most:g}')", "program"),
   (away, "a link that broke says nothing", "if code == 75: print", "if code == 75: str"),
@@ -289,7 +303,7 @@ def play(case, text):
 
 def main():
   text, bad = (HERE / "team.py").read_text(), 0
-  every = places, away, aged, fair, wide, single, short, roomy, crowd, bound, waits, computes, leaves, left, tells, loudest, slows, quality, edits, lone
+  every = places, away, gone, aged, fair, wide, single, short, roomy, crowd, bound, waits, computes, leaves, left, tells, loudest, slows, quality, edits, lone
   if apart := {one[0].__name__ for one in PLANTS if one[0] not in every}: sys.exit(f"these cases stand in no list, so nobody plays them: {', '.join(apart)}")
   cases = [one for one in every if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
   holds, pool = [], concurrent.futures.ThreadPoolExecutor(10)  # each has a room of its own, and waits most of the time

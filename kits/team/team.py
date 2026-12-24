@@ -19,6 +19,7 @@ FREE = .25  # the share of the processor that must be free before a place more i
 BESIDE, ROOM = 3, 25  # how many go side by side while macOS says that memory is short, and the share of it in percent that must be free for that
 LATER = 5 * 60  # seconds for which a short command goes before a longer one that came first, so no stream of short ones holds a long one for ever
 EACH = 2  # seconds between two looks at the machine of one that waits, since each look is a process or two
+SLOW, GONE = 20, 5 * 60  # seconds after which another machine that took nothing cost more than it gives, and for which it is asked no more
 LOUD = 15 * 60  # seconds that one cause may take before who owns the tools is told
 
 def git(*words):
@@ -201,9 +202,15 @@ def ran(command, most, stdin="", seat=None):
 
 def elsewhere(program, command, most):
   """The exit code of a command that another machine runs, by a program that the person named. None when nothing ran there, which that program says in a line: then it takes its place here.
-  One that takes {seconds} ends the command itself after that time, since it alone knows when a wait over there is over."""
-  began, theirs = time.time(), "{seconds}" in program
-  if (code := ran(f"{program.replace('{seconds}', f'{most:g}')} {shlex.quote(command)}", 86400 if theirs else most)) == 69: return None
+  One that takes {seconds} ends the command itself after that time, since it alone knows when a wait over there is over.
+  When it let a command wait and took it not, as one that gives no answer, the next ones go without it for a while, and then one alone tries it again."""
+  began, theirs, gone = time.time(), "{seconds}" in program, kept("elsewhere").get("gone", 0)
+  if began - gone < GONE: return None
+  if gone: kept("elsewhere", {"gone": began})  # who comes while this one tries goes without it too
+  if (code := ran(f"{program.replace('{seconds}', f'{most:g}')} {shlex.quote(command)}", 86400 if theirs else most)) == 69:
+    if time.time() - began > SLOW: kept("elsewhere", {"gone": time.time()})
+    return None
+  if gone: kept("elsewhere", {})
   line("elsewhere", who=os.environ.get("TEAM_WHO", ""), what=" ".join(command.split())[:80], seconds=round(time.time() - began, 1), code=code)
   if code == 75: print("[the link to the other machine broke, so nobody knows how far it came there, and it does not run again by itself]")
   elif code and code != 124: print("[it ran on another machine, whose system can be why it failed]")
