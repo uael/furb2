@@ -120,6 +120,8 @@ def signs_in(w):
   kept = [p for p in w.base.rglob("*") if p.is_file() and p != path and p.stat().st_size < 1 << 26 and its.KEY.encode() in p.read_bytes()]
   assert not kept, f"the key stands in {kept}"
   assert 'name = "openrouter"' in toml.read_text() and "signed = " in toml.read_text(), toml.read_text()
+  w.type("/openrouter anew=no\r"); w.until("OpenRouter +signed in"); w.rest(1); assert "signed in" in w.text(), f"a page opened that he did not want:\n{w.text()}"
+  w.type("\x1b"); w.until("I am back"); w.type("/openrouter anew=yes\r"); w.until("OpenRouter +signing in"); w.until("Allow a key for furb")
 
 def signs_early(w):
   """He asks for the page before the session said which models he has: with a key that stands none opens, and the view says where it is. With none it opens at once, and once though he asked twice."""
@@ -135,7 +137,9 @@ def signs_early(w):
   w.daemon(); w.open(); w.until("to main +script")
   w.type("/openrouter\r"); w.until("(?s)OpenRouter +ready.*Your key stands in .*mine"); w.shown("early"); assert not (tools / "opened").exists(), "a page opened though his key stands"
   w.type("\x1b"); w.until("to main +script"); (tools / "mine").unlink()
-  w.type("/openrouter\r"); w.until("OpenRouter +(ready|signing)"); w.type("\x1b"); w.until("to main +script"); w.type("/openrouter\r"); w.until("Allow a key for furb"); w.rest(1); w.shown("opens")
+  w.type("/openrouter\r"); w.until("OpenRouter +(ready|signing)"); w.type("\x1b"); w.until("to main +script"); w.type("/openrouter\r"); w.until("Allow a key for furb"); end = time.monotonic() + 60
+  while not (tools / "opened").exists(): assert time.monotonic() < end, f"no page opened:\n{w.text()}"; w.rest(0.1)
+  w.rest(1); w.shown("opens")  # a second page would come right behind it
   assert len((tools / "opened").read_text().split()) == 1, f"for one sign-in these pages opened: {(tools / 'opened').read_text()}"
 
 WINDOWS = {"own_model": ('say("heard")', own_model, {".keep": ""}), "router_in": ('say("heard")', signs_in, {".keep": ""}), "router_early": ('say("heard")', signs_early, {".keep": ""})}

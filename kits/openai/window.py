@@ -110,6 +110,7 @@ def fails(line, said):
 @command
 def openrouter(code="", anew=False):
   """Sign in to OpenRouter on a page of your browser, or see where your key there stands."""
+  anew = str(anew) in ("yes", "on", "true", "True")  # the window gives each word as a text
   if panel not in dialogs: dialogs.append(panel); own.on = ""
   if code: send(command=f"/openrouter code={code}", to=view.agent)
   elif me.acting and (anew or stands()[3][0][0] == "sign" or not known() and not (signs() and signs().end is None)): send(command="/openrouter" + " anew=yes" * (anew or stands()[1] == "bad"), to=view.agent)  # who has a key gets no page: the sign-in looks for it
