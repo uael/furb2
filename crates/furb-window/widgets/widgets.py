@@ -533,7 +533,7 @@ def program(i):
   head = text(*who, *(trimmed(told, me.width - 2 * edge() - 6 - sum(len(one[0]) for one in [*who, *right])) if how == "shut" else told), lead=sign, right=right, cut=True, on=f"fold {i.key}")
   # its head keeps its row at each press, so a second one at the same place takes the first back
   if how == "shut": return column(None if i.key in stacked() else "", box(column(head, text((why, "dim" if mended else "bad"), lead="  ", cut=True, on=f"fold {i.key}")) if why else head, edge="none", pad=2))
-  block = plate(column(head, *coded(a, code, those, bad, plan["whole"] if how == "whole" else rolled(code.split("\n"), plan["hot"], plan["says"], {b.line for b in live_}), how == "whole", i.key), *said_last(a, those, bad, how == "whole")), soft=rests != "shut")
+  block = plate(column(head, show("whence", a) if folds.get(i.key) and not live_ else None, *coded(a, code, those, bad, plan["whole"] if how == "whole" else rolled(code.split("\n"), plan["hot"], plan["says"], {b.line for b in live_}), how == "whole", i.key), *said_last(a, those, bad, how == "whole")), soft=rests != "shut")
   return block if rests != "shut" or i.key in stacked() else column("", block)
 
 BEFORE = re.compile(r"""\A(?:\s*(?:#[^\n]*(?=\n)|set -- *(?:#[^\n]*)?(?=\n)|set -\w+(?: \w+)?|cd [^\s;&|]+|(?:export\s+)?\w+=(?:"[^"]*"|'[^']*'|[^\s;&|"'$(]*(?=[\s;&|]))(?:\s+\w+=[^\s;&|"'$(]*(?=[\s;&|]))*)(?:\s*(?:&&|;|\n)|[ \t]+(?=[\w./~$])))+\s*""")
@@ -1999,7 +1999,7 @@ def _(which):
 def _(which):
   if not (one := shown_as(which)[0]): return []  # he went to another view, and the pointer rests where the program stood
   a = one.call
-  return [("click to open" if one.how == "shut" else "click to fold", ""), (", right-click for more", "dim"), (f"   {when(a.at)}  written in {seconds(a.end - a.at)} by {version(a) or a.words[0]}", "faint")]
+  return [("click to open" if one.how == "shut" else "click to fold", ""), (", right-click for more", "dim"), ("   " + (show("whence tip", a) or "") * (one.how == "shut"), "dim"), (f"   {when(a.at)}  written in {seconds(a.end - a.at)} by {version(a) or a.words[0]}", "faint")]
 @tip("came")
 def _(_): return [("click to see what it wrote", "faint")]
 @tip("file")

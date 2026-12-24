@@ -40,6 +40,7 @@ def fetch():
   """Ask for each text of the view that is not here."""
   if not (r := view.read) or not me.linked: return
   if came_in.of != (of := (view.agent, r["upto"])): came_in.of, came_in.texts, came_in.parts = of, {}, []
+  if type(r["upto"]) is str: return came_in.texts or came_in.texts.update({"reads turns": show("whence parts", *of)}) or fills_in()
   for key, more in [("reads turns", {"past": 0, **({"upto": r["upto"]} if r["upto"] else {})}), *[(f"reads part {name}", {"context": name}) for name in before_turns() if not r["upto"]]]:
     one = seen.setdefault(key, {"at": -99, "got": None})
     if key not in came_in.texts and me.now - one["at"] > 20: one["at"] = me.now; do("send", {"look": key, "to": view.agent, **more})
@@ -74,9 +75,9 @@ def parts():
   """Each part of what is open, in the order in which the model reads it."""
   if came_in.parts or not (turns := came_in.texts.get("reads turns")): return came_in.parts
   known = {name for name, _ in read_by(view.agent)["turns"]}
-  marks = [m for m in TURN.finditer(turns) if m[1].rstrip("0123456789") in known or TURN_NAMES.match(m[1]) or m[1].split(" ")[0].rstrip("0123456789") in {*of_kits(), *kit_names()}]
+  marks = [] if type(turns) is list else [m for m in TURN.finditer(turns) if m[1].rstrip("0123456789") in known or TURN_NAMES.match(m[1]) or m[1].split(" ")[0].rstrip("0123456789") in {*of_kits(), *kit_names()}]
   those = [(name, came_in.texts.get(f"reads part {name}", ""), {"instructions": "Instructions", "furb": "Engine"}.get(name, "Kits")) for name in before_turns()]
-  those += [(m[1], turns[m.end():after.start() if after else len(turns)].rstrip("\n"), kind_of(m[1].rstrip("0123456789"))) for m, after in zip(marks, [*marks[1:], None])]
+  those += [(name, said, kind_of(name.rstrip("0123456789"))) for name, said in turns] if type(turns) is list else [(m[1], turns[m.end():after.start() if after else len(turns)].rstrip("\n"), kind_of(m[1].rstrip("0123456789"))) for m, after in zip(marks, [*marks[1:], None])]
   those = [(path or name, "\n".join(rows), "Files" if path else kind, f"  {did}{part_title(name)[19:]}" * bool(path))
     for name, said, kind in those for path, did, rows in (files_in(said) if name[:10] == "from reply" else [("", "", [said])])]
   rate = rates.get(view.agent, 3.6)
@@ -204,10 +205,9 @@ def _(at):
 def _(at):
   p = next((p for p in came_in.parts if str(p.at) == at), None)
   return p and [(p.title, ""), (f"  {many(p.said.count(chr(10)) + 1, 'line')}", "dim"), ("   press shows " + ("all of its kind" if view.read and view.read["at"] == p.at else "it alone"), "faint")]
-@click("to_talk")
-def _(_): to_talk()
-@tip("to_talk")
-def _(_): return [("back to the conversation", "dim"), ("   esc", "faint")]
+click("whence")(lambda name: read_open(upto=name))
+click("to_talk")(lambda _: to_talk())
+tip("to_talk")(lambda _: [("back to the conversation", "dim"), ("   esc", "faint")])
 
 NOT_KEPT = "furb keeps this text only for the current context"
 
@@ -223,7 +223,7 @@ def _(below):
   if not (r := view.read): return below
   those = parts_shown()
   told = [(f"  {many(len(those), 'part')}  {thousands(sum(p.tokens * getattr(p, 'same', 1) for p in those))} tokens", "dim")] * bool(those)
-  name = those[0].title if r["at"] is not None and those else r["kind"] or "Everything"
+  name = those[0].title if r["at"] is not None and those else r["kind"] or ("Everything", "New for this reply")[type(r["upto"]) is str]
   when = next((f"  before {clock(at)}" for row, at, _ in pasts() if row - 1 == r["upto"]), "") if r["upto"] else ""
   if me.width < 100: told = [("  " + one[0].split("  ")[-1].removesuffix(" tokens"), "dim") for one in told]
   return text((name, "bold"), (f" of {view.agent}" * (me.width >= 100), "dim"), (when, "dim"), *told, lead=[("← ", "dim", "to_talk"), *[("→ ", "dim", "key alt+right")] * bool(trail.next), ("back to the conversation   " if me.width >= 100 else "back   ", "dim", "to_talk")], right=below[1].get("right", []) if below and below[0] == "t" else [], cut=True)
@@ -234,7 +234,7 @@ def _(below):
   if fills.open and not me.beside: return hints(("esc", "close the context", "esc"))
   if not view.read: return below
   ways = [row - 1 for row, *_ in pasts()] + [0]
-  at, (total, under) = ways.index(view.read["upto"]) if view.read["upto"] in ways else 0, spanned()
+  at, (total, under) = ways.index(view.read["upto"]) if view.read["upto"] in ways else len(ways) - 1, spanned()
   return hints(("esc", "back to the conversation", "esc"), *[("left", "earlier context", "left")] * (at > 0), *[("right", "later context", "right")] * (at < len(ways) - 1), *[("tab", "next part", "tab")] * bool(next_part()), *[("pageup", "further up", "pageup")] * (total - under > max(me.room, 1)), *[("pagedown", "further down", "pagedown")] * (under > 0), ("ctrl+f", "find", "ctrl+f"))
 
 @key("esc")
