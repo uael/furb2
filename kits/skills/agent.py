@@ -86,8 +86,8 @@ async def _anew(changed=False):
 
 async def _told(find):
   found, on = await listed(), _on()
-  if not find: return f"{_sizes()} {len(found) - len(on)} more are off: skills(\".\") tells what each is for"
-  return "\n".join(f"{name}{' (on)' * (name in on)}: {about}\n  {path}" for name, (about, path, _) in found.items() if re.search(find, f"{name}: {about}", re.I)) or f"no skill matches {find}"
+  if not find: return f"{_sizes()} {len(found) - len(on)}{' more' * bool(on)} are off. /skills and a word, such as /skills test, shows what each of these is for, and /skill and its name turns one on"
+  return "\n\n".join(f"**{name}**{' (on)' * (name in on)}: {about}  \n`{path}`" for name, (about, path, _) in found.items() if re.search(find, f"{name}: {about}", re.I)) or f"no skill matches {find}"
 
 async def _turn_off(name): return _let_go(name)
 def _let_go(name):

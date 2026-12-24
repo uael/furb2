@@ -46,6 +46,7 @@ PLANTS = [
   ("the skill of a plugin is not found", "most=1)] if tops or made else []", "most=1)] if made else []"),
   ("the skills of the folders above the repository come along", "path.startswith((top,", "path.startswith(('~/',"),
   ("a kit of this session brings no skill", "if made and path.startswith(made)}", "if False}"),
+  ("two skills that a word matches stand with no gap", '"\\n\\n".join(f"**{name}**', '"\\n".join(f"**{name}**'),
   ("a torn head is told to nobody", "  torn = _torn(text)\n", "  torn = ''\n"),
   ("the list hides a torn head", "if torn := _torn(text, len(text) < HEAD):", "if torn := '':"),
   ("who turns on a skill whose code is gone reads no fault", '(lacks[-1] != "/" and not code) +', "False +"),
@@ -148,7 +149,8 @@ def turns(texts, Walk):
   if w.reads("skill b") != [w.has[B]]: return f"after a compaction b stands as {w.reads('skill b')}"
   got = w.do("print(await skill('a', on=False))")
   if "more" in w.kernel.names or "a is off" not in str(got) or not w.reads("skill a"): return f"a is off, the model reads {got}, and its code runs or its text went from the middle of the past"
-  if "On: b" not in str(w.do("print(await skills())")): return "it does not say which are on"
+  if "On: b" not in (got := str(w.do("print(await skills())"))) or "1 more are off. /skills and a word" not in got: return f"it does not say which are on and how to see the others: {got}"
+  if "**a**: Use when a.  \\n`" not in (got := str(w.do("print(await skills('Use'))"))) or "`\\n\\n**b** (on): " not in got: return f"the skills that a word matches run into each other: {got}"
   w.do("forget([], 'in short')")
   if w.reads("skill a") or not w.reads("skill b"): return "after a compaction the one that is off stands, or the one that is on does not"
   del w.has[B]; w.do("forget([], 'in short')")
