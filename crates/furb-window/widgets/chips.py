@@ -8,14 +8,8 @@ IMAGE = re.compile(r"\.(png|jpe?g|gif|webp|bmp|tiff?|heic)$", re.I)
 BEHIND = re.compile(r'<pasted lines="(\d+)">\n|!\[([^\]\n]+)\]\(((?:[^()\n]|\([^()\n]*\))+)\)')
 NAMED = re.compile(r"(?<!\S)(?:@\"[^\"\n]*/[^\"\n]+\"|@[\w.~/-]*[/.][\w./-]*\w|\$[a-z][\w:-]{2,})(?![\w/-])")  # @src/log.rs or $review, also one that was typed
 
-@functools.lru_cache(4)
-def chip_looks(paper, panel):
-  dark = luma(paper) < 0.18
-  ground = " on:" + mix(paper, "#e8e6e3" if dark else "#1f1d1b", 0.17 if dark else 0.13)
-  inks = dict(picture="#b7a0cf", paste="#cfb088", file="#9fb6d0", skill="#d09aa4") if dark else dict(picture="#70508f", paste="#7d5620", file="#3a5878", skill="#96404f")
-  return {f"chip-{kind}": seen_on(ink, ground[4:], 4.5) + ground for kind, ink in inks.items()}
 @wrap("theme")
-def _(looks): return looks | chip_looks(me.paper, looks["fill"])
+def _(looks): return looks | {f"chip-{kind}": f"{seen_on(looks[hue], looks['mark'][3:], 4.5)} {looks['mark']}" for kind, hue in dict(picture="keyword", paste="number", file="call", skill="rose").items()}
 
 def titled(what):
   """What a long text is, in a few words."""

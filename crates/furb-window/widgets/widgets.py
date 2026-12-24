@@ -11,6 +11,7 @@ def luma(color):
   one = [v / 12.92 if (v := int(color[i:i + 2], 16) / 255) <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for i in (1, 3, 5)]
   return 0.2126 * one[0] + 0.7152 * one[1] + 0.0722 * one[2]
 
+@functools.lru_cache(64)
 def seen_on(color, paper, least):
   """A color as near to this one as can be read on a paper: its contrast is that high at least."""
   toward = "#ffffff" if luma(paper) < 0.18 else "#000000"
@@ -28,8 +29,8 @@ def looks_on(paper):
   """The words that name a look. Each color is made for the paper of this terminal, so a text reads on the paper and on each panel."""
   dark = luma(paper) < 0.18
   ink = "#e8e6e3" if dark else "#1f1d1b"
-  hues = dict(accent="#e0935a", you="#86a8e0", good="#74b3b0", bad="#e8757c", warn="#ddb35f", keyword="#b7a0cf", string="#8db9b1", number="#cfb088", call="#9fb6d0", link="#8fb4c6") if dark else \
-    dict(accent="#b5551d", you="#2c5fb3", good="#1d6d70", bad="#bf2f3a", warn="#8a5d00", keyword="#70508f", string="#27655f", number="#7d5620", call="#3a5878", link="#2a5f78")
+  hues = dict(accent="#e0935a", you="#86a8e0", good="#74b3b0", bad="#e8757c", warn="#ddb35f", keyword="#b7a0cf", string="#8db9b1", number="#cfb088", call="#9fb6d0", rose="#d09aa4", link="#8fb4c6") if dark else \
+    dict(accent="#b5551d", you="#2c5fb3", good="#1d6d70", bad="#bf2f3a", warn="#8a5d00", keyword="#70508f", string="#27655f", number="#7d5620", call="#3a5878", rose="#96404f", link="#2a5f78")
   panel, quiet, mark = mix(paper, ink, 0.09 if dark else 0.07), mix(paper, ink, 0.045 if dark else 0.035), mix(paper, ink, 0.17 if dark else 0.13)
   hues = {k: seen_on(v, panel, 4.5) for k, v in hues.items()}
   tint = lambda k, share: "on:" + mix(paper, hues[k], share)

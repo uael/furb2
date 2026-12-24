@@ -252,12 +252,10 @@ once = "One panic ended every session of the host, and again at each start."
 held = [
   { law = "A home whose path is too long is told, and the daemon serves.", case = "xtask/check/breaks.py far", at = "crates/furb", line = 'SocketAddr::from_pathname(&socket)', instead = 'SocketAddr::from_pathname("/s")' },
   { law = "A stop of the room or of a wrong name is refused with what is open.", case = "xtask/check/orders.py a stop by name ends nothing" },
+  { law = "A kit whose window.py never ends, is no Python or raises loses its own part of the window, also in one that opens with it there, and is named.", case = "xtask/check/window.py endless" },
   { law = "No text of a program can end the daemon.", case = "xtask/check/breaks.py halved", at = "crates/furb-agent/interpreter/kernel.py", line = 'if "\\ud" in text:', instead = 'if False:' },
   { law = "A text of furb that is away for a moment ends nothing.", case = "xtask/check/breaks.py unread" },
   { law = "Whatever a provider says that a reply cost, the log takes the reply, and a session that ended at one opens again.", case = "xtask/check/breaks.py costly", at = "crates/furb-log", line = "iif(cost ->> 'new' between 0 and 1e12, cast(cost ->> 'new' as integer), 0)", instead = "cost ->> 'new'" },
-]
-gap = [
-  { law = "A faulty kit loses its part of the window and nothing else.", see = "while True at the top of its window.py: no window opens", where = "crates/furb-window" },
 ]
 
 [[mistake]]
@@ -430,6 +428,7 @@ held = [
   { law = "The same question asked again gets its own answer.", case = "xtask/check/breaks.py again" },
   { law = "The name of an agent that ended is free only when nothing of it is left.", case = "xtask/check/breaks.py retired" },
   { law = "Two agents whose names differ in case alone never share a folder.", case = "xtask/check/breaks.py cased" },
+  { law = "A file of a kit or of the window binds no name twice, so no def reads a later one of the same name.", case = "xtask/check/onename.py", at = "kits/choose", line = "_an_end = asyncio.Event()", instead = "_ended = asyncio.Event()" },
 ]
 gap = [
 ]
@@ -488,9 +487,7 @@ cause = "No rule said how the window spaces, colours, wraps and aligns, so each 
 once = "7 to 9% of all repairs: a column off by one, a colour that nobody can read on white, a wrap in the middle of a word, two kinds of the same box."
 held = [
   { law = "Each part is drawn at every size, dark and light, with no row that breaks.", case = "xtask/check/window.py sizes" },
-]
-gap = [
-  { law = "A part takes spacing and colour only from one table.", see = "crates/furb-window/widgets/widgets.py names colours by hand", where = "crates/furb-window" },
+  { law = "Each color stands in one table, which makes it readable on the paper of each terminal, and a widget says its word. The space of a part has no such table: its box gives it, and the law above sees what breaks.", case = "xtask/check/onename.py" },
 ]
 
 [[mistake]]
