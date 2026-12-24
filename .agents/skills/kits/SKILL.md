@@ -34,7 +34,7 @@ Look at what stands in `kits/` first. A verb more on a kit that has the subject 
 | `agent.py` | the verbs and the hooks. It runs inside each agent |
 | `check.py` | scenes and planted faults, with no model |
 | `window.py` | a part of the window. Load the skill `window-widget` before you write one, for its code, and `window` for how it looks |
-| `look.py` | what the window asks of the machine by `look(kit="NAME", said={...})`: a program that gets `said` as JSON on stdin, prints JSON, and changes nothing. The session runs it, so it works for a guest too. `kits/git/look.py` is one |
+| `look.py` | what the window asks of the machine by `look(kit="NAME", said={...})`: a program that gets `said` as JSON on stdin, prints JSON, and changes nothing of the person. The session runs it, so it works for a guest too. `kits/git/look.py` is one |
 | `try.py` | the real program of the kit against a stand-in server |
 | `skills/NAME/SKILL.md` | what an agent needs only once it does the work of the kit |
 | `AGENTS.md` | what only who changes the kit needs: its decisions with their weights, and its traps |
@@ -125,6 +125,7 @@ A name taken from it at the top is one of a kit that may be off by now, or was o
 ## 9. A program of the kit
 
 What `agent.py` cannot do, such as to open a connection, stands in a program beside it, which a verb starts by `bash` from `settings['folder']`, as `kits/web` does. It runs on the Python of the machine, which can be 3.9, with nothing installed: use the standard library, and no newer syntax. It says why it failed on stderr in words that the agent can act on, and exits with 1. A program that answers for a model prints lines of JSON: read `kits/openai/openai.py` before you write one.
+What takes a second or more to open, such as a browser or a login, or must outlive one call, is held by a process that the first call starts and that answers the others at a socket, as `mcp.py hold` in `kits/mcp`: it pays from the second call on. A call still starts a Python to reach that socket, 0.1 to 0.3 s on a busy Mac, so holding what opens faster gains nothing. No session ends that process: it ends itself after ten minutes with no request, so also after a kill, and one that finds its socket dead starts the next.
 A request that ran out of time may have been done there: before a verb tries again, let it ask the server for the thing, or send a key that makes the second try the same one.
 `try.py` runs it against a stand-in server on this machine, with a planted fault for each case: it closes in the middle, answers late, answers nonsense. The head of `kits/web/try.py` shows how `cargo xtask check` finds it.
 
