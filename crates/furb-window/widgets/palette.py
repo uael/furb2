@@ -76,7 +76,7 @@ class Palette(Dialog):
       last = [one for id in lately.used for one in every if (one.slash or one.name) == id][:4]
       for one in last: one.group = "Lately"
       return sorted(every, key=lambda one: (one.group != "Waits for you", one not in last, last.index(one) if one in last else 0))
-    every += [deed(k["key"], lambda k=k: (self.end(None), config(k["key"])), "/config", k["about"].split("\n")[0], group="Settings", now_=short(valued(k), 24)) for k in me.config["keys"]]
+    every += [deed(k.get("title") or k["key"], lambda k=k: (self.end(None), config(k["key"])), "/config", f"{k['key']}  {k['about'].split(chr(10))[0]}" if k.get("title") else k["about"].split("\n")[0], group="Settings", now_=short(valued(k), 24)) for k in me.config["keys"]]
     got = []
     for one in every:
       each = [fits(w, one) for w in words_]

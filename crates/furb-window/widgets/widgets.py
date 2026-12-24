@@ -1087,7 +1087,7 @@ def found():
   return sorted([g for g in got if low in g[0].lower()], key=lambda g: not (g[0].lower().startswith(low) or g[0].lower().rsplit("/", 1)[-1].startswith(low)))[:200]
 
 FIRST = "model", "effort", "cd", "find", "copy", "stop", "config", "context", "people", "allow", "help", "quit"  # the order of what is no kit's
-LABELS = {"find": "Find in this session", "copy": "Copy the last answer", "context": "See what fills the context", "help": "List all commands", "quit": "Close this window"}
+LABELS = {"find": "Find in this session", "copy": "Copy the last answer", "context": "See what fills the context", "help": "See what you can do", "quit": "Close this window"}
 
 known_as("quit", "exit", "q")
 known_as("clear", "new", "reset")
@@ -1243,7 +1243,7 @@ def keys(so):
   key, space, _ = so.partition(" ")
   one = next((k for k in me.config["keys"] if k["key"] == key), None)
   if space: return [[f"{key} {c}", ""] for c in choices(one)] if one else []
-  return [[k["key"], f"{valued(k)}  {k['about'].split(chr(10))[0]}"] for k in me.config["keys"]]
+  return [[k["key"], f"{valued(k)}  {k.get('title') or k['about'].split(chr(10))[0]}"] for k in me.config["keys"]]
 
 def aimed(said):
   """Whom the session will give a message by the name in front of it, as lint or @everyone, so that the input says it before. Else ""."""
@@ -1305,10 +1305,13 @@ def listed():
   on_row.at, on_row.name, on_row.late = (at, now.pick), got[now.pick][0], bool(late)
   lo = max(0, min(now.pick - 3, len(got) - 8))
   of = at[0] if len(at[0]) == 1 and not getattr(sorts("complete").get(at[0]), "whole", False) else ""
-  wide = min(max(len(g[0]) for g in got) + 4, me.width // 2)
+  long_ = sorted(len(g[0]) for g in got)  # the few longest of many names are cut, so that the words of all others have their room
+  wide = min(long_[-1 if len(got) <= 8 else len(got) * 3 // 4] + 4, me.width // 2)
+  all_, room_ = got[now.pick][1], me.width - 2 * edge() - 4
+  whole_ = [] if got[now.pick][2:] or 2 * sum(len(g[1]) > room_ - wide for g in got) < len(got) else ["", text((short(all_, 2 * room_ - 16), ""), lead="  "), *[""] * (len(all_) <= room_ - 2)]  # what the row of the chosen one cuts stands below, always as tall
   rows = [named_row(i, name, about, kit[1], at[1]) if kit[1:] else row(text(" ", w=2), *([text((of + name, "bold" if i == now.pick else ""), w=wide - 2, cut=True), text(" ", w=2), text((about, "" if i == now.pick else "dim"), grow=True, cut=True)] if about or kit else [text((of + clip_front(name, me.width - 10), "bold" if i == now.pick else ""), grow=True, cut=True)]), *[text((f"  {kit[0]}", "faint"), w=len(kit[0]) + 2) for _ in kit[:1] if kit[0]], text(" ", w=2), fill="pick" if i == now.pick else "", on=f"take {i}") for i, (name, about, *kit) in enumerate(got[lo:lo + 8], lo)]
   more = len(usage()) - len(got) if at[:2] == ("/", "") else 0
-  on_row.drawn = plate(column(*rows, text((f"{now.pick + 1} of {len(got)}" + f"   letters find {more} more" * bool(more), "faint"), lead="  ") if len(got) > 8 or more else None, late), "fill", pad=0)
+  on_row.drawn = plate(column(*rows, text((f"{now.pick + 1} of {len(got)}" + f"   letters find {more} more" * bool(more), "faint"), lead="  ") if len(got) > 8 or more else None, *whole_, late), "fill", pad=0)
   return on_row.drawn
 
 @widget("steers")
@@ -1950,9 +1953,8 @@ def copy_():
 
 @command
 def help():
-  """Say what each command does."""
-  told = lambda mine: "\n".join(f"- `/{n}` {about}" for n, (_, about, _, label) in usage().items() if bool(label) == mine)
-  put("talk", me.now, who="furb", mine=False, to="", about="", text=f"{told(True)}\n\nAgents call these, and you can too:\n\n{told(False)}")
+  """See what you can do here, with its key, and find the rest by a few letters."""
+  do_()
 
 
 RIGHTS = {"read": "can read", "speak": "can write messages", "command": "can run commands"}
@@ -1977,7 +1979,9 @@ def valued(k):
   if k["type"] == "secret" and isinstance(v, dict): return next((f"in {dict(env='the variable', file='the file', keychain='the keychain as').get(w, w)} {at}" for w, at in v.items()), "nowhere")
   if isinstance(v, bool): return "yes" if v else "no"
   if isinstance(v, list): return ", ".join(str(x.get("name") or "one with no name") if isinstance(x, dict) else str(x) for x in v) or "none"
+  if isinstance(v, float) and v.is_integer(): v = int(v)
   if k["type"] == "seconds": return many(v, "second")
+  if isinstance(v, int): return f"{v:,}"
   return v if isinstance(v, str) and v else "none" if v in (None, "") else json.dumps(v, ensure_ascii=False)
 
 def choices(k):
@@ -2005,7 +2009,7 @@ def config(change=""):
 def formed():
   """The settings that hold what is sought."""
   so = now.form.so.lower().split()
-  return [k for k in me.config["keys"] if all(w in f"{k['key']} {k['about']}".lower() for w in so)]
+  return [k for k in me.config["keys"] if all(w in f"{k['key']} {k.get('title')} {k['about']}".lower() for w in so)]
 
 def settle(name, *x):
   """The keys while the settings are open."""
@@ -2046,16 +2050,17 @@ def settings():
   f, those = now.form, formed()
   if not me.config["keys"]: return middle(text(("this session has no settings", "dim")))
   if those: f.pick %= len(those)
-  space, high = [1 + k["key"].endswith(".on") for k in those], max(3, me.height - 12 - len(me.config["wrong"]))
+  space, high = [1 + k["key"].endswith(".on") for k in those], max(3, me.height - 15 - len(me.config["wrong"]))
   lo, hi = f.pick, min(f.pick + 1, len(those))
   while lo > 0 or hi < len(those):
     up = lo > 0 and (hi == len(those) or f.pick - lo <= hi - f.pick)
     if sum(space[lo - up:hi + (not up)]) > high: break
     lo, hi = lo - up, hi + (not up)
   heads = {k["key"][:-2] for k in those if re.fullmatch(r"kits\.[^.]+\.on", k["key"])}
-  names = [k["key"][5:-3] if k["key"][:-2] in heads and k["key"].endswith(".on") else "  " + k["key"].rsplit(".", 1)[1] if k["key"].rpartition(".")[0] + "." in heads else k["key"] for k in those]
-  wide = min(max(map(len, names), default=0) + 3, me.width // 3)
-  worth = min(max([len(valued(k)) for k in those], default=0) + 3, me.width // 4)
+  names = [(k.get("title") or k["key"][5:-3]) if k["key"][:-2] in heads and k["key"].endswith(".on") else "  " + (k.get("title") or k["key"].rsplit(".", 1)[1]) if k["key"].rpartition(".")[0] + "." in heads else k.get("title") or k["key"] for k in those]
+  told_ = me.width >= 150  # below that a row has its name and its value alone, since what is left for the words would cut each of them
+  wide = min(max(map(len, names), default=0) + 3, me.width // 3 if told_ else me.width // 2)
+  worth = min(max([len(valued(k)) for k in those], default=0) + 3, me.width // 4) if told_ else me.width - wide - 8
   rows, full = [], []
   for i, k in enumerate(those[lo:hi], lo):
     on, own = i == f.pick, k["file"] is not None
@@ -2063,15 +2068,15 @@ def settings():
     head = names[i][:1] != " "
     if head and rows and k["key"].endswith(".on"): rows.append("")
     value = edit(f.edit, f.caret, grow=True) if on and f.edit is not None else text((valued(k), "accent" if own else ""), w=worth - 2, cut=True)
-    says = None if on and f.edit is not None else text((k["about"].split("\n")[0], "dim"), right=(from_, "dim", f"file {k['file']}") if own else None, grow=True, cut=True)
+    says = None if on and f.edit is not None or not told_ else text((k["about"].split("\n")[0], "dim"), right=(from_, "dim", f"file {k['file']}") if own else None, grow=True, cut=True)
     rows.append(row(text((names[i], "bold" if head else ""), w=wide, cut=True), value, *[text(" ", w=2), says] * bool(says), fill="pick" if on else "", on=f"set {i}"))
     if on:
       kind = {"list of tables": "a list, each with keys of its own"}.get(k["type"], k["type"])
-      held = "\n" in k["about"].strip() or len(k["about"]) > min(me.width, 116) - 8 - wide - worth - len(from_)
-      full = ["", text((k["about"], ""), most=4, measure=READS) if held else None, text((f"Accepts {kind}. Default: {valued({**k, 'value': k['default']})}.", "dim"), cut=True)]
+      held = not told_ or "\n" in k["about"].strip() or len(k["about"]) > min(me.width, 116) - 8 - wide - worth - len(from_)
+      full = ["", text((k["about"], ""), most=4, measure=READS) if held else None, text((f"Accepts {kind}. Default: {valued({**k, 'value': k['default']})}.", "dim"), cut=True), text((k["key"], "faint"), *[("   ", ""), (from_, "dim", f"file {k['file']}")] * bool(from_ and not told_), cut=True)]
       if f.sure == k["key"]: full.append(text((f"This also turns off: {', '.join(k['with'])}. Press enter again to confirm.", "warn")))
   wrong = [text((f"{w['file']}{':%d' % w['line'] if w['line'] else ''} {w['key'] + ': ' if w['key'] else ''}{w['why']}", "bad"), most=3) for w in me.config["wrong"]]
-  return box(column(text(("Settings  ", "bold"), (f.so or "type to filter", "" if f.so else "faint"), right=(f"{f.pick % len(those) + 1} of {len(those)}" if those else "no match", "faint"), cut=True), *wrong, "", *rows, *full), edge="none", left=2, inset=2)
+  return box(column(text(("Settings  ", "bold"), (f.so or "type to filter", "" if f.so else "faint"), right=(many(len(those), "setting") if those else "no match", "faint"), cut=True), *wrong, "", *rows, *full), edge="none", left=2, inset=2)
 
 @on("told")
 def settled(line, said):

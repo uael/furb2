@@ -356,17 +356,17 @@ def scrolls(w):
   w.until("to main +script")
   w.type("go\r"); w.until("heard"); w.rest(0.5)
   w.type("\x1b[<64;20;10M" * 3); w.rest(0.5)
-  assert "to the end" not in w.text(), w.text()
+  assert "to the latest" not in w.text(), w.text()
   fill(w, 900)
   w.until("899 of many")
   at = [y for y, line in enumerate(w.screen.display) if "of many" in line]
   each = at[-1] - at[-2]
   w.type("\x1b[<64;20"); w.rest(0.3); w.type(";10M")  # a terminal that is busy gives a key in two widgets
-  w.until("to the end")
+  w.until("to the latest")
   assert ";10M" not in w.text(), w.text()
   w.type("\x1b[1;5F"); w.until("899 of many")
   w.type("\x1b[<64;20;10M" * 100)  # 300 rows
-  w.until("to the end")
+  w.until("to the latest")
   def comes(right):
     """The last thing on the screen, once it is the right one. It must then stay, so a turn too many is seen too."""
     end, last = time.monotonic() + LAST, lambda: int((re.findall(r"thing (\d+) of", w.text()) or [-1])[-1])
@@ -734,7 +734,7 @@ def settings(w):
   w.until("to main +script")
   w.type("/config\r")
   w.until("Settings  type to filter")
-  w.type("claude.quiet"); w.until("1 of 1\\b")
+  w.type("claude.quiet"); w.until("1 setting\\b")
   w.type("\r"); w.rest(0.2); w.type("\x1545\r")
   w.until("quiet was 30 and is 45")
   assert "quiet = 45" in (w.base / "home/furb.toml").read_text()
