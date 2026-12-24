@@ -48,7 +48,7 @@ jobs:
           (cd out/interpreter && echo "$sums" | shasum -a 256 -c)
           mkdir -p ~/.cache/furb-v2 && cp -R out/interpreter ~/.cache/furb-v2/
           cargo build -q --workspace --release && cp target/release/furb out/
-          cargo xtask check --list > /dev/null
+          cargo xtask --help > /dev/null
   prove:
     needs: furb
     if: ${{ !cancelled() && inputs.commands != '' && needs.furb.result != 'failure' }}
