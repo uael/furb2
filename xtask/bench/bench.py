@@ -29,7 +29,7 @@ import ast, base64, collections, concurrent.futures, contextlib, csv, gzip, http
 from compression import zstd
 
 HOME = pathlib.Path.home()
-STORE = pathlib.Path(os.environ.get("BENCH_STORE", HOME / "src/github.com/uael/tmp/furb-v2-bench/native"))
+STORE = pathlib.Path(os.environ.get("BENCH_STORE", HOME / "src/github.com/uael/tmp/furb-v2-bench/native.noindex"))  # with this end Spotlight passes over it, whose reader took a core of 14 while a round ran
 BASE, SPECS, ROOMS = STORE / "base", pathlib.Path(os.environ.get("BENCH_TASKS", STORE.parent / "deepswe/tasks")), pathlib.Path("/private/tmp/bench")
 APPS, BOARD = STORE / "apps", pathlib.Path(__file__).resolve().with_name("board.json")
 RUNS, CALLS = pathlib.Path(__file__).resolve().with_name("runs.jsonl"), STORE.parent / "calls.jsonl"
@@ -86,7 +86,7 @@ def near(task, home, tmp, app=None):
   venv = BASE / (task.split("-")[0] + "-venv")
   paths = [venv / "bin"] * venv.exists() + [f"{app}/node_modules/.bin"] * (app is not None and (app / "node_modules/node").exists()) + [BASE / "go/bin", BASE / "npm/bin", "/opt/homebrew/bin", HOME / ".local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
   return {**({"PYTHONPATH": f"{app}/src:{app}"} if app and venv.exists() else {}), "PATH": ":".join(map(str, paths)), "HOME": str(home), "TMPDIR": str(tmp), "LANG": "en_US.UTF-8", "USER": os.environ["USER"], "LOGNAME": os.environ["USER"], "SHELL": "/bin/bash",
-    "GOPATH": str(BASE / "go"), "GOCACHE": str(BASE / "gocache"), "GOFLAGS": "-modcacherw", **dict.fromkeys(("VITEST_MAX_WORKERS", "VITEST_MAX_FORKS", "VITEST_MAX_THREADS", "PYTEST_XDIST_AUTO_NUM_WORKERS"), "2"), "GOMAXPROCS": "4", "npm_config_update_notifier": "false", "GIT_AUTHOR_NAME": "dev", "GIT_AUTHOR_EMAIL": "dev@example.com", "GIT_COMMITTER_NAME": "dev", "GIT_COMMITTER_EMAIL": "dev@example.com"}
+    "GOPATH": str(BASE / "go"), "GOCACHE": str(BASE / "gocache"), "GOFLAGS": "-modcacherw", "COREPACK_HOME": str(BASE / "corepack"), "pnpm_config_verify_deps_before_run": "false", **dict.fromkeys(("VITEST_MAX_WORKERS", "VITEST_MAX_FORKS", "VITEST_MAX_THREADS", "PYTEST_XDIST_AUTO_NUM_WORKERS"), "2"), "GOMAXPROCS": "4", "npm_config_update_notifier": "false", "GIT_AUTHOR_NAME": "dev", "GIT_AUTHOR_EMAIL": "dev@example.com", "GIT_COMMITTER_NAME": "dev", "GIT_COMMITTER_EMAIL": "dev@example.com"}
 
 
 def clone(task, to):
@@ -136,7 +136,8 @@ git config core.hooksPath /dev/null; {TASKS[task]}; git ls-files -o --exclude-st
   APPS.mkdir(parents=True, exist_ok=True)
   for name, words in INSTALL.items():
     if not (APPS / name).exists(): sh("bash", "-ec", words, cwd=APPS, check=True)
-  if not (BASE / "npm/bin/junit-to-ctrf").exists(): sh("npm", "install", "-g", "--prefix", BASE / "npm", "junit-to-ctrf@0.0.14", check=True)
+  for tool in ("junit-to-ctrf@0.0.14", "corepack@0.34.7"):  # corepack holds the pnpm that a task names, for a room with no network
+    if not (BASE / "npm/bin" / tool.split("@")[0]).exists(): sh("npm", "install", "-g", "--prefix", BASE / "npm", tool, check=True)
   with concurrent.futures.ThreadPoolExecutor(3) as side: found = [*side.map(ready, chosen("tasks", TASKS))]
   for task, right, wrong in found:
     fits = right["reward"] == 1 and wrong["reward"] == 0
@@ -406,12 +407,13 @@ VERSION = {  # what says the version of each. furb is the name of its tree
 def walls(run):
   """What a harness may reach: the meter, its room and its programs, and neither the network but the door of a subscription, nor what this bench holds, nor what else stands on the machine. The tasks are public with
   their solutions, and with an open network others took them: goose laid the published solution over its clone and was judged as solved. With no network each one searched the whole disk
-  for another copy, up to ten minutes, so the large folders are not listed and a search of all ends in seconds. Nothing is written in the home of the person, whatever HOME says."""
+  for another copy, up to ten minutes, so the large folders are not listed and a search of all ends in seconds. Nothing is written but in the room, the cache of Go and the folders for
+  passing files: a run of furb said `corepack disable`, which took pnpm off the machine and from each judge after it."""
   under = lambda kind, *paths: " ".join(f'({kind} "{path}")' for path in paths)
   return (f'(version 1)(allow default)(deny network-outbound (remote ip "*:*"))(allow network-outbound (remote ip "localhost:*"))'
-    f'(deny file-read-data {under("literal", "/private/tmp", "/private/var/run", "/Users", "/Applications", "/Library", "/System", "/System/Library")} {under("subpath", "/System/Volumes", "/Volumes", ROOMS, HOME)})(deny file-write* {under("subpath", ROOMS, HOME)})'
+    f'(deny file-read-data {under("literal", "/private/tmp", "/private/var/run", "/Users", "/Applications", "/Library", "/System", "/System/Library")} {under("subpath", "/System/Volumes", "/Volumes", ROOMS, HOME)})(deny file-write* (subpath "/"))(allow file-write* {under("subpath", "/dev", "/private/tmp", "/private/var/folders", "/private/var/tmp")})(deny file-write* (subpath "{ROOMS}"))'
     f'(allow file-read-data {under("subpath", *[HOME / part for part in (".local", ".opencode", ".pi/agent/bin", ".pi/agent/install", ".pi/agent/git/github.com/uael/pi-claude-session", ".cache/uv", ".cache/furb-v2")])} {under("literal", pathlib.Path(__file__).resolve())})'
-    f'(allow file-read-data file-write* {under("subpath", run.room, *[STORE / part for part in ("base", "apps", "bin", "v2")])})')
+    f'(allow file-read-data {under("subpath", run.room, *[STORE / part for part in ("base", "apps", "bin", "v2")])})(allow file-write* {under("subpath", run.room, BASE / "go", BASE / "gocache")})')
 
 
 class Run:
@@ -576,7 +578,10 @@ def smoke(harnesses):
   names, app = harnesses.split(","), BASE / "smoke"; port = served(names)
   if not app.exists(): app.mkdir(parents=True); sh("sh", "-c", "echo A folder to try in > README.md && git init -q -b main && git add . && git -c user.name=dev -c user.email=dev@example.com commit -qm first", cwd=app, check=True)
   def one(name):
-    run = Run(name, "smoke", given["model"], port); row = run.play(); said = (run.kept / "said.txt").read_text(errors="replace")
+    run = Run(name, "smoke", given["model"], port)  # first what broke this machine once: a write outside of the room
+    wrote = sh("sandbox-exec", "-p", walls(run), "bash", "-c", 'for at; do touch "$at/.wall" && rm "$at/.wall" && echo "$at"; done', "wall", run.room, "/opt/homebrew/bin", BASE / "npm/bin", APPS, STORE / "v2", HOME, ROOMS, cwd=run.room).stdout.splitlines()
+    if wrote != [str(run.room)]: print(f"FAILS {name}: its wall lets it write at {wrote}, and only {run.room} is its own", flush=True); return False
+    row = run.play(); said = (run.kept / "said.txt").read_text(errors="replace")
     print(f"{'works' if row['done'] else 'FAILS'} {name} {row['version']}: code {row['code']}, {row['s']} s, {row['calls']} calls, {row['input']} tokens in, {row['usd']} dollars" + ("" if row["done"] else f"\n{said[-1500:]}"), flush=True); return row["done"]
   with concurrent.futures.ThreadPoolExecutor(len(names)) as side: sys.exit(not all([*side.map(one, names)]))
 
@@ -586,7 +591,9 @@ def play(rounds, harnesses):
   if never := [f"{name}: {cannot[name]}" for name in names if name in cannot]: sys.exit(f"no run on {given['model']} of " + "; ".join(never))
   if paid + cost > BOUND: sys.exit(f"{len(todo)} runs cost {cost:.2f} dollars at most, and {paid:.2f} of {BOUND:g} are spent: play fewer, or let BENCH_BOUND name another bound")
   print(f"{len(todo)} runs cost {cost:.2f} dollars at most, and {paid:.2f} of {BOUND:g} are spent", flush=True); os.nice(19); port = served(names)  # a round of hours gives way to who builds here
+  held = threading.Event(); signal.signal(signal.SIGUSR1, lambda *_: held.set())
   def one(pair):
+    if held.is_set(): return {"fault": "not begun"}
     try:
       for _ in range(2):
         if not (row := Run(*pair, given["model"], port).play()).get("broken"): break

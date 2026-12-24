@@ -72,10 +72,10 @@ def played(side, name, kept):
 if sys.argv[1] == "blind":
   from PIL import Image, ImageDraw
   at, to = map(pathlib.Path, sys.argv[2:4]); to.mkdir(parents=True, exist_ok=True)
-  for name in sys.argv[4:]:
+  for name in sys.argv[4:]:  # an opened part of the context has the way back where the name stands else, and a judge took the cover for a fault
     for letter, side in ("Q", "furb"), ("W", "furb-land"):
       image = Image.open(at / f"{name}-{side}.png").convert("RGB"); wide, high = image.width / SIZE[0], image.height / SIZE[1]
-      if letter == "Q": ImageDraw.Draw(image).rectangle((1.6 * wide, 0, 6.6 * wide, high), fill=image.getpixel((int(wide), int(1.5 * high))))
+      if letter == "Q" and name not in ("context-turns", "context-engine"): ImageDraw.Draw(image).rectangle((1.6 * wide, 0, 6.6 * wide, high), fill=image.getpixel((int(wide), int(1.5 * high))))
       image.save(to / f"{letter}-{name}.png")
 elif sys.argv[1] == "text":
   played(sys.argv[2], sys.argv[3], lambda w, side, name: print(f"===== {side} {name}\n" + "\n".join(line.rstrip() for line in w.screen.display), flush=True))
