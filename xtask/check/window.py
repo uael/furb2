@@ -59,7 +59,7 @@ def around(base):
 PLACE = "\U0010eeee"  # the sign of a cell that a terminal fills with an image
 class Window:
   """A window in a terminal of so many columns and rows, on a session of its own."""
-  paper, raw, film, reports, releases, terminal, left = None, b"", None, False, True, "", b""  # reports: the terminal knows OSC 7501, as Rex does. releases: it tells when a key goes up. terminal: how it names itself, as "kitty(0.41)"
+  paper, raw, filming, reports, releases, terminal, left = None, b"", None, False, True, "", b""  # reports: the terminal knows OSC 7501, as Rex does. releases: it tells when a key goes up. terminal: how it names itself, as "kitty(0.41)"
   def __init__(self, base, wide=100, high=30, env={}, place=None, words=(), run=None):
     fresh(str(FURB))
     self.base, self.size = base, (wide, high)
@@ -86,6 +86,13 @@ class Window:
     fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", high, wide, 9 * wide, 18 * high))
     self.screen.resize(high, wide)
     if b"\x1b[?2048h" in self.modes: os.write(self.fd, f"\x1b[48;{high};{wide};0;0t".encode())  # as a terminal tells it at once
+  @property
+  def film(self): return self.filming
+  @film.setter
+  def film(self, one):
+    """A film that ends gives back the part of a frame that it still holds: without it the screen showed scraps, as faults of a window that had none."""
+    if self.filming: self.left = self.filming.left + self.left
+    self.filming = one
   def read(self, wait):
     """Take what comes within so many seconds, of each open window: one whose output nobody takes stands still, and then says nothing to the others."""
     ready = select.select([*OPEN], [], [], wait)[0]
