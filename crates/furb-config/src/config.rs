@@ -1016,8 +1016,12 @@ impl Config {
 
 /// Changing.
 impl Config {
-  /// What a person wants a setting to be, or why it cannot be that. Nothing stands for the default.
+  /// What a person wants a setting to be, or why it cannot be that by the files as they are now. Nothing stands for the default.
   pub(crate) fn wants(&self, key: &str, said: &Value) -> Outcome<Option<Value>> {
+    self.judged(key, said).or_else(|why| if self.stale() { self.again(&Known::new()).judged(key, said) } else { Err(why) })
+  }
+
+  fn judged(&self, key: &str, said: &Value) -> Outcome<Option<Value>> {
     let waiting = || self.brought().flat_map(|kit| &kit.settings).find(|one| one.key == key).cloned();
     let one = self.setting(key).or_else(|why| waiting().ok_or(why))?;
     if said.as_str().is_some_and(|text| text.trim() == "default") {

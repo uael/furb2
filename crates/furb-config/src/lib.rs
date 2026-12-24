@@ -213,6 +213,7 @@ impl Config {
   pub fn schema(&self) -> Value { self.0.schema() }
 
   /// The value that a person means by what he typed, or why the setting cannot be that. Nothing stands for the default.
+  /// A no is judged by the files as they are now, so a kit that was made just now has its name already.
   pub fn wants(&self, key: &str, said: &Value) -> Outcome<Option<Value>> { self.0.wants(key, said) }
 
   /// Begins the file of a person who has none with the model and the effort that he had set elsewhere, such as in Claude Code. Of the kits
