@@ -61,6 +61,15 @@ def aged(room):
   [run.communicate(timeout=30) for run in runs]
   if (order := log.read_text().split()) != ["first", "long", "short"]: return f"they ran as {order}"
 
+def fair(room):
+  """Who holds both places with parts of one work lets the command of another go before his next part, also one that came later."""
+  log = room.at / "../log"
+  one = lambda who, name, last: room.begin("heavy", 60, 2, who=who, command=f"echo {name} >> {log}; sleep {last}")
+  runs = [one("many", "part1", 1.5), one("many", "part2", 3)]; time.sleep(.5)
+  runs += [one("many", "part3", 0), one("many", "part4", 0)]; time.sleep(.5); runs += [one("other", "other", 0)]
+  [run.communicate(timeout=30) for run in runs]
+  if (order := log.read_text().split())[2:3] != ["other"] or len(order) != 5: return f"they ran as {order}"
+
 def wide(room):
   """While the processor has room, two places become four and never five. The first four each wait until all four run."""
   room.idle(90); log = room.at / "../log"
@@ -135,6 +144,7 @@ def edits(room):
 PLANTS = [  # the case that must see it, what is wrong, the text and what stands in its place
   (places, "a place more than there are", "range(places))), None)", "range(places + 1))), None)"),
   (places, "the short one waits behind", "LATER * (most > 120)", "0"),
+  (fair, "one with many parts keeps all places", "LATER * (holds[who] if who else 0)", "0"),
   (aged, "short ones hold a long one for ever", "LATER * (most > 120)", "9e9 * (most > 120)"),
   (places, "more begin while the processor is busy", "idle() >= FREE", "idle() >= 0"),
   (wide, "no more begin while the processor is free", "idle() >= FREE", "idle() > 1"),
@@ -162,7 +172,7 @@ def play(case, text):
 
 def main():
   text, bad = (HERE / "team.py").read_text(), 0
-  cases = [one for one in (places, aged, wide, single, short, crowd, bound, loudest, quality, edits) if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
+  cases = [one for one in (places, aged, fair, wide, single, short, crowd, bound, loudest, quality, edits) if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
   holds, pool = [], concurrent.futures.ThreadPoolExecutor(6)  # each has a room of its own, and waits most of the time
   for case, why in zip(cases, pool.map(lambda case: play(case, text), cases)):
     bad += bool(why); holds += [case] * (not why)

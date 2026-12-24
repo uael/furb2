@@ -8,7 +8,7 @@ landed   {who, title, paths, first, seconds, ok}: keep one line on a change that
 pace     how long a change takes until it landed, how many repair another, and what the time was lost on. With a CAUSE, that one is repaired and counts anew.
 
 All of it stands in the folder `team` of the git folder, so no commit holds it and every worktree has the same."""
-import contextlib, fcntl, json, os, pathlib, re, resource, signal, statistics, subprocess, sys, time
+import collections, contextlib, fcntl, json, os, pathlib, re, resource, signal, statistics, subprocess, sys, time
 
 for name in [name for name in os.environ if name[:4] == "GIT_"]: del os.environ[name]
 FREE = .25  # the share of the processor that must be free before a place more is given
@@ -55,12 +55,14 @@ def held(path, mode="a+"):
   return file
 
 def ahead(me):
-  """Whether a living command goes before this one."""
+  """Whether a living command goes before this one. Each place that an agent holds puts what he asks for next as much later as a long command, so one who cut his work in many parts leaves the others a place."""
+  holds = collections.Counter(path.read_text() for path in OWN.glob("place*"))
+  turn = lambda when, pid, who="": [when + LATER * (holds[who] if who else 0), pid]
   for path in OWN.glob("*.waits"):
     if path == me[1]: continue
     with contextlib.suppress(FileNotFoundError):  # it took its place since the look
       if own := held(path, "r+"): path.unlink(); own.close()
-      elif json.loads(path.read_text()) < me[0]: return True
+      elif turn(*json.loads(path.read_text())) < turn(*me[0]): return True
   return False
 
 def tight(places):
@@ -83,7 +85,7 @@ def place(places, later, who, what):
   """Hold one of the places. Who came first goes first, as if each had come so many seconds later. While the processor has room there are twice as many, but one alone stays one, since who asks for that wants no two at once: the first that waits looks, and the next one looks again once that one runs."""
   if os.environ.get("TEAM_PLACE") == str(OWN): yield 0; return  # its parent holds one of this repository
   began = time.time()
-  me = [began + later, os.getpid()], OWN / f"{os.getpid()}.waits"
+  me = [began + later, os.getpid(), who], OWN / f"{os.getpid()}.waits"
   (new := me[1].with_suffix(".new")).write_text(json.dumps(me[0]))
   mine, spot, told, most = held(new), None, False, places * 2 if places > 1 else 1
   new.rename(me[1])  # it is locked before others see it, since they take one with no lock for that of a process that died
@@ -95,13 +97,14 @@ def place(places, later, who, what):
     if not told: print("[waits for a place: other heavy commands run]", flush=True)
     told = True
     time.sleep(.2)
+  spot.truncate(0); spot.write(who); spot.flush()  # before it waits no more, so his next command counts it
   me[1].unlink(); mine.close()
   waited = time.time() - began
   if told: print("[has its place]", flush=True)
   try: yield waited
   finally:
     if waited > 1: line("lost", who=who, what="wait for a place", of=what[:80], seconds=round(waited))
-    spot.close()
+    spot.truncate(0); spot.close()
 
 def below(pid):
   """A process and all that it started."""
