@@ -5,7 +5,7 @@ Each clone that stood beside the main folder was made since a check there broke 
 # requires-python = "==3.14.*"
 # [tool.furb.tries]
 # when = "change"
-# reads = [".agents/skills/testing/trial.py", "xtask/check/parts.py", "xtask/check/after.py", "xtask/check/stacks"]
+# reads = [".agents/skills/testing/trial.py", "xtask/check/parts.py", "xtask/check/after.py", "xtask/check/cloud.py", "xtask/check/public.py", "xtask/check/stacks"]
 # ///
 import os, pathlib, re, shutil, subprocess, sys, time
 sys.dont_write_bytecode = True
@@ -19,6 +19,7 @@ class Room:
     self.at, self.program = folder / "furb", folder / ".agents/skills/testing/trial.py"  # beside xtask/check/, as in the repository
     for at in self.at, self.program.parent, folder / "xtask/check": at.mkdir(parents=True)
     self.program.write_text(text); (folder / "xtask/check/parts.py").write_text(lines); (folder / "xtask/check/after.py").write_text(after); shutil.copytree(ROOT / "xtask/check/stacks", folder / "xtask/check/stacks")
+    for name in ("cloud.py", "public.py"): shutil.copy(ROOT / "xtask/check" / name, folder / "xtask/check")
     self.put(mine="one", other="one", gone="one", kept="one")
     self.git("init", "-q", "-b", "main"); self.git("add", "-A"); self.git("commit", "-q", "-m", "a", GIT_COMMITTER_DATE="2026-01-01T00:00:00")  # long before the draft, since git counts whole seconds
     self.put(mine="two", other="half a li"); (self.at / "gone").unlink()
@@ -79,7 +80,8 @@ def pair(room):
     if (got := room.tries("mine" if at == folders[0] else "other", "--", "pwd"))[1] != at: return f"the copy of the same files is not taken again: {got} of {folders}"
   os.utime(f"{folders[1]}.lock", (time.time() - 30 * 24 * 3600,) * 2)
   room.tries("mine", "--", "true")
-  if pathlib.Path(folders[1]).exists() or len(room.git("worktree", "list").splitlines()) != 2: return "a copy that rests for weeks stays"
+  if len(room.git("worktree", "list").splitlines()) != 1: return "a list of git names a copy as a worktree"
+  if pathlib.Path(folders[1]).exists() or len([*(room.at / ".git/tries").iterdir()]) != 1: return "a copy that rests for weeks stays"
 
 def ends(room):
   """A run that was killed holds nobody up, and the worst exit code of several is the one of all."""
@@ -145,8 +147,8 @@ PLANTS = [  # what is broken in the program, the law that sees it, and the part 
   ("a file that is left out", files, 'if without: git("reset", "-q", "HEAD", "--", *without, at=tree, **env)', "pass"),
   ("what a run left is there for the next", files, 'git("clean", "-ffdqx", "-e", "/target", at=to)', "pass"),
   ("two at once share a folder", pair, "fcntl.LOCK_EX | fcntl.LOCK_NB)\n    except BlockingIOError: file.close(); continue", "fcntl.LOCK_SH)\n    except BlockingIOError: file.close(); continue"),
-  ("a run that was killed", ends, 'at=to).strip()).unlink(missing_ok=True)', "at=to).strip())"),
-  ("what is left of a copy", ends, "shutil.rmtree(to, ignore_errors=True)  # what is left", "pass  # what is left"),
+  ("a run that was killed", ends, '(own / "index.lock").unlink(missing_ok=True)', "pass"),
+  ("what is left of a copy", ends, '"-e", "/target", at=to', "at=to"),
   ("a line of cargo alone", ends, 'begun <= {"cargo", *READS}', "True"),
   ("a line of cargo alone", ends, 'return "cargo" in begun', "return False"),
   ("the exit code", ends, "return max(codes, key=abs)", "return 0"),
@@ -160,6 +162,7 @@ PLANTS = [  # what is broken in the program, the law that sees it, and the part 
   ("what a slow command started", slow, "after.ends(run.pid)", "run.kill()"),
   ("a daemon that a command left", slow, "if after.near(to): after.over([str(to)], False)  # 21", "if []: pass  # 21"),
   ("a check that takes long by its head", slow, "return None if any(", "return MOST if any("),
+  ("a copy that rests", pair, 'in one, main_folder() / ".git/tries" / one.name', "in [one]"),
   ("a copy that rests", pair, "< RESTS: continue", "< RESTS or True: continue"),
 ]
 

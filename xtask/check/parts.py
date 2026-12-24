@@ -22,6 +22,13 @@ def cloned(folder, to):
   if sys.platform == "darwin" and not ctypes.CDLL(None).clonefile(os.fsencode(folder), os.fsencode(to), 0): return
   subprocess.run(["cp", "-Rc" if sys.platform == "darwin" else "-R", folder, to], check=not os.path.exists(folder), stderr=subprocess.DEVNULL)  # a build there may take a file away meanwhile
 
+def detached(path, at, home):
+  """Puts a commit of the repository `home` into a folder that our tools alone write, as a build writes its own, and in which nobody works. Its git folder stands in .git/tries, so it has each object and each ref, and no list of worktrees names it. What is left there of a run that was killed goes."""
+  own = pathlib.Path(home, ".git/tries", path.name); own.mkdir(parents=True, exist_ok=True); path.mkdir(parents=True, exist_ok=True)
+  for file, text in (own / "commondir", "../.."), (own / "HEAD", at), (path / ".git", f"gitdir: {own}"): file.write_text(f"{text}\n")
+  (own / "index.lock").unlink(missing_ok=True)
+  subprocess.run(["git", "checkout", "-q", "-f", "--detach", at], cwd=path, check=True, env={k: v for k, v in os.environ.items() if k[:4] != "GIT_"})
+
 def part(word):
   """The path that a word names, and its first and last line, or 0 for the whole."""
   found = re.fullmatch(r"(.+?):(\d+)(?:-(\d+))?", word)

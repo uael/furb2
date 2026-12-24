@@ -106,12 +106,7 @@ def rest(home):
     with open(lock, "a+") as file:
       try: fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
       except BlockingIOError: continue
-      with alone(home): git("worktree", "remove", "--force", one, ok=(0, 128))
-
-@contextlib.contextmanager
-def alone(home):
-  """One at a time changes the list of the worktrees of git."""
-  with open(home / "try.lock", "a+") as file: fcntl.flock(file, fcntl.LOCK_EX); yield
+      for gone in one, main_folder() / ".git/tries" / one.name: shutil.rmtree(gone, ignore_errors=True)
 
 @contextlib.contextmanager
 def copy(words=(), without=(), plants=(), over=None, at=None):
@@ -120,16 +115,8 @@ def copy(words=(), without=(), plants=(), over=None, at=None):
   at = at or stands(tree, words, without, over)
   home.mkdir(exist_ok=True)
   with held(home, " ".join(sorted([*words, over or ""]))) as to:
-    if (to / ".git").exists():
-      pathlib.Path(git("rev-parse", "--path-format=absolute", "--git-path", "index.lock", at=to).strip()).unlink(missing_ok=True)  # of a run that was killed
-      git("checkout", "-q", "-f", "--detach", at, at=to)
-      git("clean", "-ffdqx", "-e", "/target", at=to)
-    else:
-      kept = home / f"{to.name}.kept"
-      if (to / "target").exists() and not kept.exists(): (to / "target").rename(kept)
-      shutil.rmtree(to, ignore_errors=True)  # what is left of a copy that git no longer knows
-      with alone(home): git("worktree", "prune"); git("worktree", "add", "-q", "-f", "--detach", to, at)
-      if kept.exists(): kept.rename(to / "target")
+    parts.detached(to, at, main_folder())
+    git("clean", "-ffdqx", "-e", "/target", at=to)
     for file, old, new in plants:
       text = (to / file).read_text()
       if text.count(old) != 1: sys.exit(f"{file} holds {old[:80]!r} {text.count(old)} times, and a plant needs one")

@@ -104,17 +104,19 @@ def watch():
   landed = {row["title"]: row["who"] for row in map(json.loads, (home / ".git/team/lines.jsonl").read_text().splitlines()[-6000:]) if row.get("kind") == "landed" and row.get("ok")}
   address = re.sub(r"^git@([^:]+):|\.git$", lambda m: f"https://{m[1]}/" if m[1] else "", git("remote", "get-url", "origin"))
   def red(name, one, sha, ref):
-    """Who made it red: each commit since it held that changed what it reads. One that never held there goes to the owner of the check."""
+    """Who made it red: of the commits since it held those that changed a file that its fault names, else what it reads. The owner of the check alone hears of one that never held there, that was stopped at its bound, or that more than two could have broken: one stopped check had once told eight agents."""
     if name in state["red"]: return
     state["red"][name] = sha
     held = state["green"].get(name + one.get("on", ""))  # one that moved to another machine never held there
-    rows = [row.split("\t") for row in git("log", "--format=%h\t%s", f"{held}..{sha}", "--", *filter(None, one["places"])).split("\n") if row] if held else []
-    makers, shaky = {}, state["shaky"].get(name, 0)
-    for commit, title in rows: makers.setdefault(door.owner(one["file"]) if shaky else landed.get(title, door.owner(one["file"])), []).append(f"{commit} {title}")
+    since = lambda places: [row.split("\t") for row in git("log", "--no-merges", "--format=%h\t%s", f"{held}..{sha}", "--", *places).split("\n") if row] if held and places else []
+    named = sorted({path for line in one["said"] for path in re.findall(r"[\w.-]+(?:/[\w.-]+)+\.\w+", line)} - {one["file"]})
+    makers, shaky = {}, state["shaky"].get(name, 0) or "stopped" in one["head"]
+    for commit, title in since(named) or since([*filter(None, one["places"])]): makers.setdefault(landed.get(title, door.owner((named or [one["file"]])[0])), []).append(f"{commit} {title}")
+    if shaky or len(makers) > 2: makers = {door.owner(one["file"]): [row for rows in makers.values() for row in rows]}
     first = "\n".join(f"  {line}" for line in one["said"][:8])
-    why = f"It held on {held[:9]}{', but chance broke it before that' * bool(shaky)}" if held else "It never held there, so the check itself can be wrong on that machine, and xtask/check/AGENTS.md says what it lacks"
+    why = f"It held on {held[:9]}{', but chance or its bound breaks it too' * bool(shaky)}" if held else "It never held there, so the check itself can be wrong on that machine, and xtask/check/AGENTS.md says what it lacks"
     for who, own in (makers or {door.owner(one["file"]): []}).items():
-      since = f" Of what it reads, {'these changed' if shaky else 'you changed'} since: {'; '.join(own[-4:])}." + f" So did {', '.join(sorted(makers.keys() - {who}))}." * (len(makers) > 1) if own else ""
+      since = f" Of what it reads, {'these changed' if len(makers) == 1 and who == door.owner(one['file']) else 'you changed'} since: {'; '.join(own[-4:])}." + f" So did {', '.join(sorted(makers.keys() - {who}))}." * (len(makers) > 1) if own else ""
       told.setdefault(who, []).append(f"`{name}` is red on main at {sha[:9]}, {'twice in a row' if one.get('once more', True) else 'at its one play'} at GitHub: {one['head']}. {why}.{since}\n{first}\n  See it here: `cargo xtask try main -- cargo xtask check {name}`. All that it said there: `git show {ref}:out`")
   order = lambda ref: (int(ref[len(SHELF):].split("-")[0]), ref.endswith("-end"))
   refs = sorted(filter(None, git("for-each-ref", "--format=%(refname)", SHELF).split("\n")), key=order)
