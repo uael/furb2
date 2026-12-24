@@ -539,7 +539,7 @@ impl Session {
       let (text, who) = self.log.heard(&ask)?.unwrap_or_default();
       asks.insert(ask, json!({"text": text.chars().take(SHORT).collect::<String>(), "who": who, "waits": on}));
     }
-    let mut all = json!({"name": &*self.name, "asks": asks, "halted": self.halted, "spent": self.log.cost()?});
+    let mut all = json!({"name": &*self.name, "born": &*self.id, "asks": asks, "halted": self.halted, "spent": self.log.cost()?});
     for more in [self.log.about()?, serde_json::from_str(&self.works.now)?] {
       if let (Some(all), Value::Object(more)) = (all.as_object_mut(), more) {
         all.extend(more);

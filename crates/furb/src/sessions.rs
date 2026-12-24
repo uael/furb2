@@ -98,8 +98,8 @@ enum State {
 #[derive(Deserialize)]
 struct Agent {
   name: String,
-  /// The names that it had. The first one is that of its folder.
-  was: Vec<String>,
+  /// The name of its birth, which its folder has for ever. A daemon of an older build tells none.
+  born: Option<String>,
   halted: Option<String>,
 }
 
@@ -427,7 +427,7 @@ struct Known {
 
 /// What the daemon said of the agent with this folder, which can bear a name that he had before.
 fn alive<'a>(agents: Option<&'a Vec<Agent>>, folder: &str) -> Option<&'a Agent> {
-  agents.into_iter().flatten().find(|one| one.name == folder || one.was.iter().any(|was| was == folder))
+  agents.into_iter().flatten().find(|one| one.name == folder || one.born.as_deref() == Some(folder))
 }
 
 impl Known {
