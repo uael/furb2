@@ -654,6 +654,24 @@ async def _rests(*_):
   _own["asked"] = open_
   if goals & open_ and not room.unread: await _goals(room)
   if "by" not in getattr(me, "given", {}): await _lost(room)
+_NEWS = 20 * 60  # so many seconds of work may pass before people read how it goes
+
+@on("done")
+async def _silent(id, *_):
+  """Who works on what a person wants says by itself how it goes. After each 20 minutes of work of which people read nothing his next turn asks for it, once for all his wishes. It brings no reply of its own, and a rest is no work."""
+  if _bare() or not str(id).startswith("reply"): return
+  news, now = _own.setdefault("news", {"work": 0, "at": 0}), loop().time()
+  if news["at"]: news["work"] += min(now - news["at"], 300)
+  news["at"] = now
+  those = [r["id"] for r in _rows(_own["text"]) if _mine(r)]
+  if not those: news["work"] = 0
+  if news["work"] < _NEWS: return
+  news["work"] = 0
+  to_inbox("wishes", f"You have worked for 20 minutes on {', '.join(those)}, and people read nothing of it. Tell them now by say(), in one to three sentences for all of it together: what changed, what you decided for them, or what holds it up. Leave out one at which nothing changed, or say once what it waits for.")
+
+@on("say")
+async def _spoke(to, *_):
+  if to[:1] in "@": _own.setdefault("news", {"work": 0, "at": 0})["work"] = 0
 
 async def _lost(room):
   """The first agent hears of each wish that nobody works on, once for each reason: who had it ended, or rests."""
