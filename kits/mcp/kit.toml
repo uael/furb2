@@ -14,3 +14,12 @@ command = { type = "text", about = "The command that starts it, such as \"npx -y
 url = { type = "text", about = "In place of a command: its address" }
 token = { type = "secret", about = "Its token: { env = \"NAME\" }, { file = \"~/a.token\" } or { keychain = \"service\" }" }
 variable = { type = "text", about = "The variable in which a command finds the token. An address gets it as a bearer" }
+only = { type = "list of texts", about = "The tools that an agent may call, where * stands for any text. Without it each one" }
+deny = { type = "list of texts", about = "The tools that no agent may call, such as \"send_*\"" }
+timeout = { type = "seconds", about = "How long a call may take" }
+
+[settings.off]
+title = "Servers that are off"
+type = "list of texts"
+default = []
+about = "The names of servers that no agent uses here, wherever they are named. /mcp turns one off and on"

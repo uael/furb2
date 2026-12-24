@@ -1,0 +1,67 @@
+"""An agent opens a page, works on it by its uids and sees it. The Chrome of the person is another browser, and he hears it when that one waits for him."""
+import json
+
+HERE = "## Pages\n1: about:blank\n2: Shop (http://localhost:80/) [selected] isolatedContext=main\n"
+
+def _on(texts, Walk, *more):
+  w = Walk(texts, ["browser", *more])
+  for name in "browser", *more: w.step("kit", name, texts[name], {"folder": f"/s/sessions/ab12/kits/{name}"})
+  w.asked = lambda: next(((n, a[2][0], json.loads(a[2][1])) for n, a in w.open.items() if a[0] == "bash" and "mcp.py call" in a[2][0]), None)
+  w.does = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
+  w.reads = lambda: "\n".join(t[1] for t in w.furb.history + w.furb.inbox)
+  w.step("ask", "ask99", "int", "work", [])
+  return w
+
+def opens(texts, Walk):
+  """A page is opened in a jar of its own, and each step goes to that page and gives it as it is then."""
+  w = _on(texts, Walk); w.does("p = await browser('localhost:80')\nprint(p)\nprint(await p.click('1_5', span()))\nprint(await p.run('() => 1') + 1)")
+  name, command, said = w.asked()
+  if "/s/sessions/ab12/kits/mcp/mcp.py call browser new_page" not in command or "--headless" not in said["servers"][0]["command"]: return f"it runs {command} with {said}"
+  if said["given"].get("url") != "http://localhost:80" or said["given"].get("isolatedContext") != w.furb.me.name + "-ab12": return f"it opens {said['given']}"
+  w.give(name, [0, HERE]); name, command, said = w.asked()
+  if not command.endswith(" click") or said["given"] != {"pageId": 2, "uid": "1_5", "includeSnapshot": True}: return f"a click is {command} with {said['given']}"
+  w.give(name, [0, "uid=2_1 heading Done\n"]); name, _, _ = w.asked()
+  w.give(name, [0, "Script ran on page and returned:\n```json\n41\n```\n"])
+  if not all(one in w.reads() for one in ("Page 2: http://localhost:80/", "heading Done", "42")): return f"the agent reads {w.reads()[-900:]}"
+  if "mcp.py" in w.reads(): return "what comes is named by its command"
+
+def fails(texts, Walk):
+  """What cannot be says what helps: a page that is gone, a machine with no Node, a Chrome of the person that lets nobody in."""
+  for code, why, want in ("await Page(4).read()", "No page found", "Open it again by browser(url)"), ("await browser('a.b')", "browser: npx does not start: No such file", "needs Node"), ("await browser('a.b', mine=True)", "Could not find DevToolsActivePort", "chrome://inspect/#remote-debugging"):
+    w = _on(texts, Walk); w.does(code); w.give(w.asked()[0], [1, why + "\n"])
+    if want not in w.reads(): return f"after {why} the agent reads {w.reads()[-600:]}"
+
+def his(texts, Walk):
+  """The Chrome of the person is asked for by its own word. While it waits for his yes he hears so, once, and a quick one says nothing."""
+  for late in 0, 1:
+    w = _on(texts, Walk); said_, send = [], w.furb.send
+    w.furb.send = lambda kind, *words: said_.append(words) if kind == "say" else send(kind, *words)
+    w.does("print(await browser(mine=True))"); name, command, said = w.asked()
+    if not command.endswith(" list_pages") or "--autoConnect" not in said["servers"][0]["command"] or "--headless" in said["servers"][0]["command"]: return f"it asks {command} of {said['servers']}"
+    if late: w.now += 5; w.step("tick")
+    told = sum("Press Allow" in str(one) for one in said_)
+    if told != late: return f"after {late * 5} s he hears {told} times that his Chrome waits"
+    w.give(name, [0, HERE])
+    if "2: Shop" not in w.reads(): return "his pages stand in no turn"
+
+def sees(texts, Walk):
+  """A look at the page puts its image into the next turn."""
+  w = _on(texts, Walk, "sight"); w.does("await Page(3).look(full=True)"); name, command, said = w.asked()
+  if not command.endswith(" take_screenshot") or said["given"] != {"pageId": 3, "fullPage": True}: return f"a look is {command} with {said['given']}"
+  w.give(name, [0, "Took a screenshot\n[image/png: /tmp/a.png] and more\n"])
+  if not any(a[0] == "bash" and "see.py /tmp/a.png" in a[2][0] for a in w.open.values()): return f"nobody looks at the image: {w.open}"
+
+SCENES = {"a page is opened and worked on": opens, "what cannot be says what helps": fails, "the Chrome of the person": his, "a page is seen": sees}
+PLANTS = [
+  ("a server on this machine is asked by https", '("http://" if', '("https://" if'),
+  ("a step goes to no page", '{"pageId": self.id, **words}', "words"),
+  ("all agents share one jar of cookies", '"isolatedContext": _who()', '"isolatedContext": "one"'),
+  ("a value of the page comes as words", "return json.loads(value[1]) if value else out", "return out"),
+  ("his Chrome is taken unasked", "_HOW[bool(mine)]", "_HOW[True]"),
+  ("he never hears that his Chrome waits", "if mine and not (await", "if False and not (await"),
+  ("a page that is gone says nothing of a way", "[Nn]o page found|", ""),
+  ("the image is seen by nobody", 'await kits["sight"].view_image(path[1])', "path[1]"),
+  ("what comes is named by its command", "out.path, value = said,", "value ="),
+]
+PROGRAMS = ["p = await browser('a.b'); await p.click('1_1')", "await browser(mine=True)"]
+WRITES = {"mcp.py call browser": HERE}
