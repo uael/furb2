@@ -347,6 +347,17 @@ def rewinds_on(w):
   assert "1 message rewound" in w.text(), w.text()
   w.shown("on")
 
+def rewinds_late(w):
+  """While a reply is being written, esc twice stops it: no message goes back, and the foot never says that one would."""
+  script = w.base / "home/kits/script/script.py"; said = script.read_text(); at = "text = words["; assert said.count(at) == 1, "the script takes its words at another place"
+  w.until("to main +script"); w.type("one\r"); w.until("I read one"); w.until("esc esc rewind"); w.rest(0.5)
+  script.write_text(said.replace(at, "time.sleep(90)\n" + at)); w.type("two\r"); w.until("┃ two"); late = time.monotonic() + 30
+  while "Press esc again to stop main" not in w.text():  # also before the reply begins, for some tenths of a second
+    assert time.monotonic() < late and not re.search("Rewind to before|esc (again to|esc) rewind", w.text()), w.text()
+    w.type("\x1b"); w.rest(0.15)
+  w.type("\x1b"); w.until("(?s)\\A(?!.*esc esc stop)"); w.until("esc esc rewind"); assert "Rewind to before" not in w.text(), w.text()
+  w.shown("late")
+
 def reverts(w):
   """A press under a change that he reads takes back this one alone, another brings it again, and no command stands in the talk. One that a later change holds stays, and he reads why with no name that he never saw."""
   file = w.base / "room/a.py"
@@ -399,7 +410,7 @@ def unstarts(w):
   w.type("\x7for\r"); w.until("read 2: PAINT THE DOOR"); w.rest(0.5); assert not re.search(r"paint the dor\s", w.text()), w.text()
 
 WINDOWS = {"unstarts": ("""said = [t for w, t in history if w[0] == "@"]
-say(f"read {len(said)}: {said[-1].split(chr(10))[0].upper()}")""", unstarts), "rewinds": (_TWO, rewinds), "rewinds_on": ('await bash("echo two > a")\nsay("I read " + [text for name, text in history if name[0] == "@"][-1])', rewinds_on), "rewinds_bare": (_TWO, lambda w: rewinds(w, False)), "rewinds_led": (_TWO, lambda w: rewinds(w, name="lead")), "reverts": ("""await bash("printf 'one\\\\ntwo\\\\nthree\\\\n' > a.py")
+say(f"read {len(said)}: {said[-1].split(chr(10))[0].upper()}")""", unstarts), "rewinds": (_TWO, rewinds), "rewinds_on": ('await bash("echo two > a")\nsay("I read " + [text for name, text in history if name[0] == "@"][-1])', rewinds_on), "rewinds_late": ('say("I read " + [text for name, text in history if name[0] == "@"][-1])', rewinds_late), "rewinds_bare": (_TWO, lambda w: rewinds(w, False)), "rewinds_led": (_TWO, lambda w: rewinds(w, name="lead")), "reverts": ("""await bash("printf 'one\\\\ntwo\\\\nthree\\\\n' > a.py")
 t = await write((await read("a.py")).replace("two", "2"))
 await write(t.replace("2", "22"))
 say("wrote it")""", reverts),
@@ -407,4 +418,4 @@ say("wrote it")""", reverts),
 else:
   await bash("printf 'one\\n' > a.py"); done = await asyncio.gather(write((await read("a.py")).replace("one", "two")), write("b.py", "new\\n"))
   say("wrote it")""", reverts_all)}
-WINDOW_PLANTS = {"unstarts": ('send(command="/unsay 0", to=i.agent)', "None"), "rewinds_on": ("  if not past: await asyncio.gather", "  await asyncio.gather", "agent.py"), "reverts_all": ('@wrap("undoes")', '@wrap("undoes_not")'), "rewinds": (" and bool(a.by)", ""), "rewinds_led": ('view.agent != me.first', 'view.agent != "main"'), "reverts": ("turned.rows[a.agent, name] = not m[2]", "pass")}
+WINDOW_PLANTS = {"rewinds_late": ("begins() or any(", "any("), "unstarts": ('send(command="/unsay 0", to=i.agent)', "None"), "rewinds_on": ("  if not past: await asyncio.gather", "  await asyncio.gather", "agent.py"), "reverts_all": ('@wrap("undoes")', '@wrap("undoes_not")'), "rewinds": (" and bool(a.by)", ""), "rewinds_led": ('view.agent != me.first', 'view.agent != "main"'), "reverts": ("turned.rows[a.agent, name] = not m[2]", "pass")}

@@ -249,9 +249,17 @@ def hint(below):
   again(pressed.at - me.now)
   return text(("esc again to rewind", "warn"), lead="  ")
 
+def begins():
+  """Whether words were just said and their reply has not begun: nothing runs for some tenths of a second then. It lasts longer only while an agent is held."""
+  at = max((m[0] for (agent, _), m in moments.items() if agent == me.first), default=0)
+  if any(not one["got"] for one in state("sent").values()): return True
+  if me.now - at > 5 or any(a.at >= at for a in calls.values() if a.kind == "reply" and a.agent == me.first): return False
+  again(5 - (me.now - at))
+  return True
+
 def rests():
   """Whether esc twice takes a message back here: else it stops what runs, or leaves a view."""
-  return not (draft.text or dialogs or view.agent != me.first or any(a.by for a in running() if a.kind != "ask"))
+  return not (draft.text or dialogs or view.agent != me.first or begins() or any(a.by for a in running() if a.kind != "ask"))
 
 @wrap("offers")
 def _(those): return [*those[:-1], ("esc esc", "rewind", "esc"), *those[-1:]] if rests() and any(agent == me.first and mine for (agent, _), (*_, mine) in moments.items()) else those
