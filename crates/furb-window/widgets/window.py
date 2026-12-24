@@ -254,6 +254,9 @@ def widget(name): return lambda f: bring("widget", name, f)
 def wrap(name): return lambda f: bring("widget", name, f, True)
 def hide(name): bring("widget", name, lambda *x: None)
 def command(f): return bring("command", f.__name__.strip("_"), f)
+def known_as(name, *words):
+  """The words by which other programs name this command, as known_as("quit", "exit"): who types one is offered the command. One that is not here is offered nowhere."""
+  for word in words: bring("as", word, lambda: name)
 def complete(sign): return lambda f: bring("complete", sign, f)
 def key(*names, over=False): return lambda f: [bring("over" if over else "key", n, f) for n in names] and f
 def on(*kinds): return lambda f: [bring("on", k, f) for k in kinds] and f
@@ -423,7 +426,7 @@ def order(line):
   name = window_command(name) or name
   if name not in known:
     near = difflib.get_close_matches(name, [*known, *theirs], 1)
-    notice(f"no command is named /{name}" + (f", but /{near[0]} is" if near else ": / alone lists them"), "bad")
+    notice(f"no command is named /{name}" + (f", but /{same()} does it" if (same := sorts("as").get(name)) and same() in known | {one["name"]: one for one in given} else f", but /{near[0]} is" if near else ": / alone lists them"), "bad")
     return False
   got, named = words(known[name], rest)
   call(f"/{name}", known[name], *got, **named) if not named else call(f"/{name}", lambda: known[name](*got, **named))

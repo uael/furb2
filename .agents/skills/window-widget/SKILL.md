@@ -22,6 +22,7 @@ Read `window` first for what it should look like, and see each change by `window
 | a view of its own | `@wrap("room")`, `@wrap("input")` and `@wrap("foot")` while a function of yours stands in `dialogs` |
 | a question to this person | `await choose(title, options)`, `await sure(title)`, `await ask(title)`, each `None` after esc |
 | names that a sign completes | `@complete("#")` |
+| offer your command by the name that it has in other programs | `known_as("spending", "usage", "cost")` |
 | an account or a limit in the side | `@wrap("accounts")`, with `(below, wide)`: `[*(below or []), (name, note, span, share, press)]`. While `me.beside` the side tells it, so your foot says nothing |
 | a thing that ctrl+p finds, or better words for a command of yours | `@wrap("deeds")`, which gives a list of `deed(...)` |
 

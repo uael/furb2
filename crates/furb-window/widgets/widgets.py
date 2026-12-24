@@ -1039,6 +1039,13 @@ def found():
 FIRST = "model", "effort", "cd", "find", "copy", "stop", "config", "context", "people", "allow", "help", "quit"  # the order of what is no kit's
 LABELS = {"find": "Find in this session", "copy": "Copy the last answer", "context": "See what fills the context", "help": "List all commands", "quit": "Close this window"}
 
+known_as("quit", "exit", "q")
+known_as("clear", "new", "reset")
+known_as("config", "settings", "theme", "themes")
+known_as("allow", "permissions")
+known_as("help", "hotkeys", "keybindings")
+known_as("kit", "kits", "plugin", "plugins")
+
 @once
 def usage():
   """Each command by its name, as its words, what it does, its kit and its label: the three used last, then those of furb and of this window, then those of each kit. A label is empty at what is for agents. One whose kit does not say for whom it is has what it does as its label."""
@@ -1069,7 +1076,11 @@ def commands(so):
   kit, colon, name = low.rpartition(":")
   if colon: return sorted([[f"{of}:{n.rpartition(':')[2]}", label or about, ""] for n, (_, about, of, label) in every.items() if of.lower() == kit and name in n.rpartition(":")[2].lower()], key=lambda g: not g[0].lower().startswith(low))
   def rank(n, of, label): return 0 if n.lower().startswith(low) else 1 if of.lower().startswith(low) else 2 if low in n.lower() else 3 if low in label.lower() else None
-  got = [(fit, not label, [n, label or about, of]) for n, (_, about, of, label) in every.items() if (fit := rank(n, of, label)) is not None]
+  same = {}  # by the names of other programs too: the one that he types stands at the right of the row
+  for word, f in sorts("as").items():
+    if word.startswith(low) and (f() not in same or word == low): same[f()] = word
+  got = [(fit, not label, [n, label or about, of]) for n, (_, about, of, label) in every.items() if (fit := rank(n, of, label)) is not None and (fit < 1 or n not in same)]
+  got += [(0.5 if same[n] == low else 2.5, not label, [n, label or about, f"/{same[n]}"]) for n, (_, about, _, label) in every.items() if n in same and not n.lower().startswith(low)]
   return [one for _, _, one in sorted(got, key=lambda g: g[:2])]
 commands.sorts = True
 

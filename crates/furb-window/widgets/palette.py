@@ -34,6 +34,7 @@ def fits(word, one):
   low = one.name.lower()
   if m := re.search(rf"\b{re.escape(word)}", low): return m.start() / 100, range(m.start(), m.end())
   if one.slash[1:].lower().startswith(word): return 0.6, ()
+  if any(name.startswith(word) and f() == one.slash[1:] for name, f in sorts("as").items()): return 0.7, ()
   if (at := low.find(word)) >= 0: return 1, range(at, at + len(word))
   if word in one.slash.lower(): return 1.5, ()
   if re.search(rf"\b{re.escape(word)}", f"{one.about} {one.now}".lower()): return 3, ()

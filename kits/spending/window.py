@@ -243,3 +243,5 @@ def _(below, *x): return door(below)
 def _(top):
   if not top or top[0] != "t" or not top[1].get("right"): return top
   return ["t", {**top[1], "right": door(["t", {}, top[1]["right"]])[2]}, *top[2:]]
+
+known_as("spending", "usage", "cost", "stats")
