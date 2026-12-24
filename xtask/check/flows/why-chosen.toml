@@ -10,6 +10,8 @@ steps = [
   "until=The rows live in SQLite",
   "press=nobody answered",
   "wait=1",
+  "press=got = await choose",
+  "wait=1",
   "until=many writers, but a server to keep",
-  "until=61/100|61",
+  "until=61/100",
 ]
