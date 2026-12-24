@@ -1084,17 +1084,35 @@ way = [
 ]
 lines = [
   { says = "He talks with a session from a phone, is answered at once, and can cut in.", run = "voice:quick,over", at = "kits/voice" },
-  { says = "It works on a real phone in a car and after a call.", at = "kits/voice" },
   { says = "By voice he has something said to another session in his own words, and hears its answer by itself.", run = "voice:elsewhere", at = "kits/voice" },
   { says = "While an answer that he waits for is late, the voice says by itself who works on it and since when.", run = "voice:late,known", at = "kits/voice" },
   { says = "A question for its own view is answered at once by the one he talks with, and goes to nobody else.", run = "paid: voice-view", at = "kits/voice" },
   { says = "When he thinks aloud at his desk, by voice or by hand, the answers are as short as in a talk, and none comes when he asked nothing.", at = "crates/furb-agent/text" },
   { says = "Another voice that he picks on the page serves that same talk at once.", at = "kits/voice" },
-  { says = "The talk goes on while the phone is locked.", at = "kits/voice" },
   { says = "He asks for another voice or another pace by speaking, and hears it within a minute.", at = "kits/voice" },
   { says = "Beside the voice of ChatGPT on the same phone ours is worse at nothing: how soon it answers, how it is cut in on, how it sounds and how it looks.", at = "kits/voice" },
-  { says = "He hears by a sound of its own that he was heard, that work goes on, and that the connection went or came back, and no word that he said meanwhile is lost.", at = "kits/voice" },
   { says = "Each part of what an hour of talk costs is measured, quiet costs nothing, and he sees the sum.", at = "kits/voice" },
+  { says = "What finished work brought comes behind the answer to his last words, and never in place of it.", run = "voice:behind", at = "kits/voice" },
+]
+
+[[story]]
+name = "talks-outside"
+when = "later"
+ruled = 2026-12-23
+wants = "I talk with furb on my way, among other people and with a bad connection, and it hears me alone and loses no word."
+way = [
+  "He walks in a street where others speak, and only what he says counts.",
+  "He stops to think in the middle of a sentence, and is not cut off.",
+  "The connection goes and comes back, and all that he said has arrived once.",
+]
+lines = [
+  { says = "It works on a real phone in a car and after a call.", at = "kits/voice" },
+  { says = "The talk goes on while the phone is locked.", at = "kits/voice" },
+  { says = "He hears by a sound of its own that he was heard, that work goes on, and that the connection went or came back, and no word that he said meanwhile is lost.", at = "kits/voice" },
+  { says = "Only his own voice counts: words of somebody beside him or of a television end no answer and reach no agent. The page shows them apart, one tap says that they were his, and a switch lets each voice count.", at = "kits/voice" },
+  { says = "An app on his iPhone talks with furb as the page does, and what he said with no connection, or before the app ended, reaches furb once.", at = "kits/voice" },
+  { says = "A pause in the middle of what he says does not end his turn.", run = "voice:pauses", at = "kits/voice" },
+  { says = "A short sound of agreement from him does not cut the voice.", run = "voice:nods", at = "kits/voice" },
 ]
 
 [[story]]
