@@ -799,7 +799,7 @@ impl Host {
     let (mut names, mut waits) = (Vec::new(), Vec::new());
     for session in self.agents.values_mut() {
       for (name, own) in session.stops(&format!("{who} {key}"))? {
-        names.push(format!("{name} of {}", session.name));
+        names.push(if name == "room" { format!("what {} does in the room", session.name) } else { format!("{name} of {}", session.name) });
         waits.push((Rc::clone(&session.id), own));
       }
     }

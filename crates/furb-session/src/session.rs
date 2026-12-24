@@ -1384,10 +1384,10 @@ impl Session {
     Ok(row.map(|row| self.log.author(row)).transpose()?.flatten().unwrap_or_else(|| self.called(name).to_owned()))
   }
 
-  /// Each ask and each command of which something goes on here, by its name.
+  /// Each ask and each command of which something goes on here, by its name, and `room` for what the words of a person began.
   fn busy(&self) -> Result<BTreeSet<String>> {
     let waits: BTreeMap<String, &RawValue> = serde_json::from_str(&self.waits.now)?;
-    let by = self.open.values().filter_map(|said| call::by(said)).filter(|name| name.starts_with("command") || name.starts_with("ask"));
+    let by = self.open.values().filter_map(|said| call::by(said)).filter(|name| name.starts_with("command") || name.starts_with("ask") || name == "room");
     Ok(waits.into_keys().chain(by).collect())
   }
 

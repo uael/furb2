@@ -35,6 +35,15 @@ fn own() -> Result<PathBuf> {
   folder.ok_or_else(|| Fault(format!("no folder above {} holds crates/furb-agent/text/engine.py: keep furb in its folder, or name that folder in FURB_ROOT", program.display())))
 }
 
+/// Which furb this is: its version, with the commit that the folder of a landing or of a release bears, or the folder of any other build.
+fn version() -> Result<String> {
+  let root = env::var_os("FURB_ROOT").map_or_else(own, |root| Ok(root.into()))?;
+  let root = fs::canonicalize(&root).map_err(Fault::at(&root))?;
+  let name = root.file_name().unwrap_or_default().to_string_lossy();
+  let commit = name.rsplit('-').next().filter(|sign| sign.len() == 9 && sign.bytes().all(|one| one.is_ascii_hexdigit()));
+  Ok(format!("furb {} ({})", env!("CARGO_PKG_VERSION"), commit.map_or_else(|| root.display().to_string(), str::to_owned)))
+}
+
 /// Makes the folder of a session. What people and models say to each other is for this person alone.
 fn private(session: &Path) -> Result<()> {
   let all = session.parent().unwrap_or(session);
@@ -270,6 +279,9 @@ struct Cli {
   /// The agent on whose work the window opens, as one more window of the same session
   #[arg(long, value_name = "AGENT")]
   agent: Option<String>,
+  /// Print which furb this is, as a report of a fault names it
+  #[arg(short = 'V', long, exclusive = true)]
+  version: bool,
   #[command(subcommand)]
   command: Option<Command>,
 }
@@ -290,13 +302,27 @@ enum Command {
 enum InSession {
   /// Ask the session of this folder, and print its answer. What comes by a pipe follows the text
   #[command(after_help = "Example: furb ask \"Which test is the slowest?\"")]
-  Ask(Keyed),
+  Ask {
+    #[command(flatten)]
+    form: Form,
+    #[command(flatten)]
+    keyed: Keyed,
+  },
   /// Say something in the session of this folder, or give it a command and print what came of it
   #[command(after_help = "Example: furb say /model opus/high")]
   Say(Keyed),
   /// Print each entry of the session of this folder as it comes, as one line of JSON
   #[command(after_help = "Example: furb watch")]
   Watch,
+  /// Print all that the model of an agent read and wrote, or what one of its calls gave
+  #[command(after_help = "Example: furb log main bash12")]
+  Log {
+    /// The agent
+    #[arg(default_value = furb_protocol::MAIN)]
+    agent: String,
+    /// The call, by the name that it has there
+    call: Option<String>,
+  },
   /// Stop all that goes on in the session of this folder
   #[command(after_help = "Example: furb stop")]
   Stop,
@@ -320,6 +346,8 @@ enum Alone {
     /// The model for this task alone
     #[arg(long)]
     model: Option<String>,
+    #[command(flatten)]
+    form: Form,
     #[command(flatten)]
     words: Words,
   },
@@ -397,6 +425,14 @@ enum Serve {
 struct Served {
   folder: PathBuf,
   run: Option<String>,
+}
+
+/// In which form a script gets its answer.
+#[derive(Args)]
+struct Form {
+  /// The type of the answer in the words of Python, such as int, bool, list[str] or dict[str, int]. All but a text is printed as JSON
+  #[arg(long = "type", value_name = "TYPE", value_parser = NonEmptyStringValueParser::new())]
+  kind: Option<String>,
 }
 
 /// What a person says, once however often a script says it.
@@ -477,7 +513,8 @@ impl Words {
 impl InSession {
   fn call(self, at: &At) -> Result<()> {
     match self {
-      Self::Ask(Keyed { key, words }) => words.task("ask").and_then(|text| talk::ask(&at.meant()?, key, &text)),
+      Self::Ask { form, keyed: Keyed { key, words } } => words.task("ask").and_then(|text| talk::ask(&at.meant()?, talk::Question { key, kind: form.kind.as_deref(), text: &text })),
+      Self::Log { agent, call } => talk::log(&at.meant()?, &agent, call.as_deref()),
       Self::Say(Keyed { key, words }) => words.said("say").and_then(|text| talk::say(&at.meant()?, key, &text)),
       Self::Watch => talk::watch(&at.meant()?),
       Self::Stop => talk::stop(&at.meant()?),
@@ -503,7 +540,7 @@ impl InSession {
 impl Alone {
   fn call(self) -> Result<()> {
     match self {
-      Self::Run { model, words } => talk::run(model.as_deref(), &words.task("run")?),
+      Self::Run { model, form, words } => talk::run(model.as_deref(), form.kind.as_deref(), &words.task("run")?),
       Self::Sessions { watch: true, act: None, .. } => sessions::watch(),
       Self::Sessions { json, act: None, .. } => print(&sessions::list(json)?),
       Self::Sessions { json, act: Some(Act::New { folder }), .. } => {
@@ -538,6 +575,7 @@ fn print(text: &str) -> Result<()> {
 fn call(cli: Cli) -> Result<()> {
   let (named, at, agent) = (cli.at.is_some(), At(cli.at.as_deref()), cli.agent.as_deref());
   match cli.command {
+    None if cli.version => print(&version()?),
     None => at.here()?.open(None, agent),
     Some(Command::At(_) | Command::Alone(_)) if agent.is_some() => Err(misfit(&Cli::command().error(ErrorKind::ArgumentConflict, "--agent goes with the window, and with no command"))),
     Some(Command::At(command)) => command.call(&at),

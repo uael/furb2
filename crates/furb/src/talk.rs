@@ -61,11 +61,34 @@ fn by(here: &Here) -> Option<String> {
   env::var(BY).ok().filter(|by| by.split_once('@').is_some_and(|(_, session)| lives(session)))
 }
 
+/// Say each word of a provider that waits, as for a host that is down, and give how often it has asked by then.
+fn waits(line: &Value) -> io::Result<u64> {
+  let word = |at: &str| line.pointer(at).and_then(Value::as_str).unwrap_or_default();
+  let mut tries = 0;
+  if word("/flow/1").starts_with("reply") {
+    for said in word("/flow/2").lines().filter_map(|line| serde_json::from_str::<Value>(line).ok()) {
+      if let Some(why) = said.get("waits").and_then(Value::as_str) {
+        tell(&format!("furb: {why}"))?;
+        tries = said.get("tries").and_then(Value::as_u64).unwrap_or_default();
+      }
+    }
+  }
+  Ok(tries)
+}
+
+/// What a person asks, with the name that makes it count once and the type of its answer, which is a text when he names none.
+pub(crate) struct Question<'a> {
+  pub key: Option<String>,
+  pub kind: Option<&'a str>,
+  pub text: &'a str,
+}
+
 /// Ask the main agent, and give its answer. All that is told on the way goes to `look`, which says why nobody should wait any longer.
-fn asked(here: &Here, daemon: &mut Daemon, (key, text): (String, &str), mut look: impl FnMut(&Value) -> io::Result<Option<String>>) -> Result<String> {
+fn asked(here: &Here, daemon: &mut Daemon, asks: Question, mut look: impl FnMut(&Value) -> io::Result<Option<String>>) -> Result<String> {
+  let Question { key: named, kind, text } = asks;
   let mut end = Ok(String::new());
   let by = by(here);
-  talk(&here.site, daemon, Some(&json!({"key": key, "ask": text, "by": by})), |line| {
+  talk(&here.site, daemon, Some(&json!({"key": named.unwrap_or_else(key), "ask": text, "answer_type": kind.unwrap_or("str"), "by": by})), |line| {
     let said = |at: usize| line.pointer(&format!("/entry/said/{at}")).and_then(Value::as_str);
     if said(0) == Some("say") && by.is_some() && said(2) == by.as_deref() {
       tell(&format!("{}: {}", line.pointer("/entry/agent").map_or_default(plain), said(4).unwrap_or_default()))?;
@@ -84,8 +107,22 @@ fn asked(here: &Here, daemon: &mut Daemon, (key, text): (String, &str), mut look
 }
 
 /// Ask the main agent, and print its answer. A question that comes again with the same `named` is the first one, so its work is done once.
-pub(crate) fn ask(here: &Here, named: Option<String>, text: &str) -> Result<()> {
-  print(&asked(here, &mut here.daemon(), (named.unwrap_or_else(key), text), |_| Ok(None))?)
+pub(crate) fn ask(here: &Here, asks: Question) -> Result<()> {
+  print(&asked(here, &mut here.daemon(), asks, |line| waits(line).map(|_| None))?)
+}
+
+/// Print all that the model of an agent read and wrote, or the longest text of one of its calls, such as what a command wrote.
+pub(crate) fn log(here: &Here, agent: &str, call: Option<&str>) -> Result<()> {
+  let row: i64 = call.map_or(Ok(0), |call| call.trim_start_matches(char::is_alphabetic).parse()).map_err(|_why| Fault("a call is named as the log names it, such as bash12".to_owned()))?;
+  let (key, mut past) = (key(), String::new());
+  talk(&here.site, &mut here.daemon(), Some(&json!({"look": key, "to": agent, "past": row})), |line| {
+    let ours = line.get("seen").and_then(Value::as_str) == Some(&*key);
+    if ours {
+      past = line.get("past").map_or_default(plain);
+    }
+    Ok(ours)
+  })?;
+  print(past.trim_end())
 }
 
 /// Say something in the room, or give a command and print its answer. It counts once for each `named`, as in [`ask`].
@@ -155,9 +192,12 @@ pub(crate) fn rollback(here: &Here) -> Result<()> {
   print(&format!("{name} goes on with the furb before this one, and nothing of it is lost. A newer build is tried by itself, and `furb --in {name} restart` tries this one again"))
 }
 
-/// Give one task to a session of its own in this folder, and print its answer. What happens goes to stderr. A question to a person ends
-/// it, since nobody is there. Nothing of it runs once this returns, or stderr says what could not be ended, and when this process is killed, its daemon stops each job and ends.
-pub(crate) fn run(model: Option<&str>, text: &str) -> Result<()> {
+/// So often a provider asks in vain before a run ends, which is some three minutes for a host that is down.
+const TRIES: u64 = 8;
+
+/// Give one task to a session of its own in this folder, and print its answer. What happens goes to stderr. A question to a person is asked at
+/// the terminal, and ends a run that has none, since nobody is there. Nothing of it runs once this returns, or stderr says what could not be ended, and when this process is killed, its daemon stops each job and ends.
+pub(crate) fn run(model: Option<&str>, kind: Option<&str>, text: &str) -> Result<()> {
   let task = key();
   let id = task.get(..8).unwrap_or(&task).to_owned();
   let here = Here::new(Path::new("."), Some(&id))?;
@@ -171,7 +211,12 @@ pub(crate) fn run(model: Option<&str>, text: &str) -> Result<()> {
     note(&why)?;
   }
   // The answer was paid for, so it is given first, and it counts also when a part of the end fails. A script that reads 1 would pay again.
-  let given = asked(&here, &mut daemon, (task, text), |line| happened(line, &mut fault, &mut kits)).and_then(|got| print(&got));
+  let given = asked(&here, &mut daemon, Question { key: Some(task), kind, text }, |line| {
+    if waits(line)? >= TRIES {
+      return Ok(Some(format!("the model answered none of {TRIES} tries, so this run ends. Nothing of it is lost: furb --in {id} goes on with it")));
+    }
+    happened(&here, line, &mut fault, &mut kits)
+  }).and_then(|got| print(&got));
   if let Err(why) = daemon.end().and(stop_jobs(&place)) {
     note(&format!("something that this run began may still go on: {why}"))?;
   }
@@ -201,9 +246,34 @@ pub(crate) fn stop_jobs(session: &Path) -> io::Result<()> {
   got
 }
 
+/// Put a question to the person at this terminal, and give his answer to the agent that asked. Without a person here it gives false.
+fn answers(here: &Here, agent: &str, name: &str, [kind, text]: [&str; 2]) -> io::Result<bool> {
+  if !(io::stdin().is_terminal() && io::stderr().is_terminal()) {
+    return Ok(false);
+  }
+  let form = if kind == "str" { String::new() } else { format!("\n[{kind}]") };
+  tell(&format!("{agent} asks: {text}{form}"))?;
+  loop {
+    write!(io::stderr(), "> ")?;
+    let mut typed = String::new();
+    if io::stdin().read_line(&mut typed)? == 0 {
+      return Ok(false);
+    }
+    let typed = typed.trim();
+    let value = if kind == "str" { typed.into() } else { serde_json::from_str(typed).unwrap_or_else(|_| Value::from(typed)) };
+    let given = talk(&here.site, &mut Daemon::new(false), Some(&json!({"key": key(), "to": agent, "answer": name, "value": value})), |line| Ok(line.get("kept").is_some()));
+    let Err(why) = given else { return Ok(true) };
+    tell(&format!("furb: {why}"))?;
+    // Another person can have answered it meanwhile, and a text is never of a wrong type.
+    if kind == "str" {
+      return Ok(true);
+    }
+  }
+}
+
 /// Print what a line says happened, and say why a run cannot go on. `fault` keeps the last fault of a call, and `kits` the calls that kits
 /// made for themselves: their work is told only when it could not be done.
-fn happened(line: &Value, fault: &mut String, kits: &mut BTreeSet<String>) -> io::Result<Option<String>> {
+fn happened(here: &Here, line: &Value, fault: &mut String, kits: &mut BTreeSet<String>) -> io::Result<Option<String>> {
   if let Some(why) = line.pointer("/halted/0") {
     return Ok(Some(format!("an agent cannot go on: {why}")));
   }
@@ -222,6 +292,9 @@ fn happened(line: &Value, fault: &mut String, kits: &mut BTreeSet<String>) -> io
     _ if at("/undone").is_string() => format!("a step was undone: {}", word("/undone")),
     // An ask that only says how an agent stands, such as that it plans, waits for nobody when it says that the work goes on.
     (true, "ask") if word("/said/2").starts_with('@') && *at("/said/5/0/goes") != true => {
+      if answers(here, &word("/agent"), &format!("ask{}", word("/row")), [&word("/said/3"), &word("/said/4")])? {
+        return Ok(None);
+      }
       let after = if fault.is_empty() { String::new() } else { format!("\nThe last fault: {fault}") };
       return Ok(Some(format!("it asks a person, and nobody is there: {}{after}", word("/said/4"))));
     }
