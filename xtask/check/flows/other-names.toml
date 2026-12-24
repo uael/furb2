@@ -4,4 +4,8 @@ steps = [
   "type=/usage",
   "wait=1",
   "until=/usage(.*\\n)*.*spen|spen(.*\\n)*.*/usage",
+  "keys=<ctrl+a><ctrl+k>",
+  "type=/status",
+  "wait=1",
+  "until=/status(.*\\n)*.*recap|recap(.*\\n)*.*/status",
 ]
