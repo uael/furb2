@@ -16,12 +16,12 @@ heavy = '\bcargo (build|test|clippy|doc|bench|run|xtask (check|bench|run|land --
 places = 4
 
 [[kits.team.experts]]
-name = "text"
+name = "engine"
 owns = ["crates/furb-agent/text", "crates/furb-agent/interpreter", "kits/agents", "xtask/check/orders.py", "xtask/check/breaks.py", "xtask/check/size.py", ".agents/skills/design-agent", ".agents/skills/model-text"]
 skills = ["team", "model-text", "design-agent", "kits"]
 
 [[kits.team.experts]]
-name = "past"
+name = "memory"
 owns = ["kits/compact", "kits/memory", "kits/skills", "kits/learn", "kits/rewind", "kits/improve", ".agents", "AGENTS.md"]
 skills = ["team", "model-text", "lessons", "design-agent", "kits"]
 
@@ -31,12 +31,7 @@ owns = ["crates", "xtask/check/kills.py", "xtask/check/open.py", "xtask/check/ag
 skills = ["team", "rust", "rust-io", "rust-state", "design-log", "testing"]
 
 [[kits.team.experts]]
-name = "machine"
-owns = []  # it ends what it has begun and goes: its part is with sessions
-skills = ["team", "rust", "rust-io", "rust-state", "rust-futures", "rust-unsafe", "testing"]
-
-[[kits.team.experts]]
-name = "people"
+name = "protocol"
 owns = ["crates/furb", "crates/furb-protocol", "kits/invite", "xtask/check/far.py", "xtask/check/doors.py", "xtask/check/sent.py", ".agents/skills/design-people"]
 skills = ["team", "rust", "rust-io", "design-people", "kits"]
 
@@ -47,16 +42,6 @@ skills = ["team", "rust", "kits", "design-providers"]
 
 [[kits.team.experts]]
 name = "window"
-owns = []  # it ends what it has begun and goes: its part is with look
-skills = ["team", "window-judge", "window-widget", "design-window", "rust"]
-
-[[kits.team.experts]]
-name = "lists"
-owns = []  # it ends what it has begun and goes: its part is with look
-skills = ["team", "window", "window-feel", "window-judge", "window-widget"]
-
-[[kits.team.experts]]
-name = "look"
 owns = ["crates/furb-window", "xtask/check/window.py", "xtask/check/scenes", "xtask/check/motion.py", "xtask/check/smooth.py", "xtask/check/frame.py", "xtask/check/shows.py", "xtask/check/eye.py", ".agents/skills/window", ".agents/skills/window-feel", ".agents/skills/window-judge", ".agents/skills/window-widget", ".agents/skills/design-window"]
 skills = ["team", "window", "window-feel", "window-judge", "window-widget"]
 
@@ -66,17 +51,7 @@ owns = ["kits", ".agents/skills/kits", ".agents/skills/design-kits"]
 skills = ["team", "kits", "model-text", "design-kits"]
 
 [[kits.team.experts]]
-name = "links"
-owns = []  # it ends what it has begun and goes: its part is with kits
-skills = ["team", "kits", "model-text", "design-kits", "window-widget"]
-
-[[kits.team.experts]]
-name = "voice"
-owns = []  # it ends what it has begun and goes: its part is with kits
-skills = ["team", "kits", "window", "window-widget"]
-
-[[kits.team.experts]]
-name = "stories"
+name = "product"
 owns = ["docs", "xtask/check/stories.py", "xtask/check/flows"]
 skills = ["team", "stories"]
 
@@ -87,11 +62,6 @@ skills = ["team", "dx", "testing", "measure", "design-work"]
 tools = true
 
 [[kits.team.experts]]
-name = "bench"
+name = "evals"
 owns = ["xtask/bench", "xtask/check/better.py", "xtask/check/teach.py", "xtask/check/aware.py", "xtask/check/aware.toml"]
 skills = ["team", "measure", "testing", "design-work"]
-
-[[kits.team.experts]]
-name = "teach"
-owns = []  # it ends what it has begun and goes: its part is with bench
-skills = ["team", "model-text", "measure", "testing", "design-agent"]

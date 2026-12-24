@@ -13,7 +13,7 @@ spread = 0.1
 old = { value = 0.289, at = 2026-12-23, revision = "13e0b5610", by = "--feel, 3 rounds: 0.274 to 0.291" }
 new = "uv run -q --no-project xtask/check/better.py --feel"
 find = 'a start ([\d.]+) s at the median'
-lane = "window"
+owner = "window"
 
 [key]
 about = "From a key to its display"
@@ -23,7 +23,7 @@ spread = 0.5
 old = { value = 1.7, at = 2026-12-23, revision = "13e0b5610", by = "--feel, 7 rounds: 1.0 to 1.9" }
 new = "uv run -q --no-project xtask/check/better.py --feel"
 find = 'a key ([\d.]+) ms'
-lane = "window"
+owner = "window"
 
 [rest]
 about = "What an open window and its daemon take while nothing happens"
@@ -33,7 +33,7 @@ spread = 0.05
 old = { value = 0, at = 2026-12-23, revision = "13e0b5610", by = "--feel, 7 rounds: 0 to 0.05" }
 new = "uv run -q --no-project xtask/check/better.py --feel"
 find = 'at rest ([\d.]+) %'
-lane = "window"
+owner = "window"
 
 [memory]
 about = "Memory of the window and the daemon after one message"
@@ -43,7 +43,7 @@ spread = 13
 old = { value = 40, at = 2026-12-23, revision = "13e0b5610", by = "--feel, 3 rounds: 38 to 51" }
 new = "uv run -q --no-project xtask/check/better.py --feel"
 find = 'after a message (\d+) MB'
-lane = "alloc"
+owner = "sessions"
 
 [agent-memory]
 about = "Memory of each more agent"
@@ -52,7 +52,7 @@ better = "less"
 old = { why = "its window takes no word that starts 20 agents" }
 new = "uv run -q --no-project xtask/check/better.py --feel"
 find = 'each more agent ([\d.]+) MB'
-lane = "alloc"
+owner = "sessions"
 
 [disk]
 about = "What a new session takes on the disk"
@@ -62,7 +62,7 @@ spread = 0.5
 old = { value = 8.2, at = 2026-12-23, revision = "13e0b5610", by = "--feel, 7 rounds: 8.2 each" }
 new = "uv run -q --no-project xtask/check/better.py --feel"
 find = 'and ([\d.]+) MB on the disk'
-lane = "crates"
+owner = "sessions"
 
 [open]
 about = "The largest session opens"
@@ -72,7 +72,7 @@ old = { value = 10, at = 2026-12-22, revision = "13e0b5610", by = "the start of 
 new = "python3 -B xtask/check/open.py"
 find = 'open after ([\d.]+) s'
 long = "it holds a large session in memory"
-lane = "change"
+owner = "sessions"
 
 [open-memory]
 about = "Memory of the largest session"
@@ -82,7 +82,7 @@ old = { value = 13312, at = 2026-12-23, revision = "13e0b5610", by = "footprint 
 new = "python3 -B xtask/check/open.py"
 find = 'open after [\d.]+ s, with (\d+) MB'
 long = "it holds a large session in memory"
-lane = "alloc"
+owner = "sessions"
 
 [scroll]
 about = "3,000 turns of the wheel in a long talk each count, and the end comes back"
@@ -90,7 +90,7 @@ unit = "faults"
 better = "less"
 old = { why = "the walk reads the window of furb alone" }
 new = "uv run -q --no-project --with pyte python -B xtask/check/window.py scrolls"
-lane = "window"
+owner = "window"
 
 [mouse]
 about = "What can be pressed says so under the pointer, and answers to each button and to the keys"
@@ -98,7 +98,7 @@ unit = "faults"
 better = "less"
 old = { why = "its window hears a press, a move and the wheel, and nobody walked through what answers" }
 new = "uv run -q --no-project --with pyte python -B xtask/check/window.py mouse"
-lane = "window"
+owner = "window"
 
 [widget]
 about = "From the text of a new widget to its display, in the open window"
@@ -107,7 +107,23 @@ better = "less"
 old = { why = "no widget was written there with a clock beside it" }
 new = "uv run -q --no-project --with pyte python -B xtask/check/window.py widget"
 find = 'shows after (\d+) ms'
-lane = "window"
+owner = "window"
+
+[look]
+about = "Moments at which a judge who does not know which is which takes its window: start, typed, works, answer, commands"
+unit = "of 10, two judges"
+better = "more"
+old = { value = 1, at = 2026-12-24, revision = "987c7b83c", by = "images of a real terminal by xtask/check/real.py, five moments for each of two judges, in turned order. One more was a tie" }
+new = { value = 8, at = 2026-12-24, revision = "f1601d205", by = "the same images" }
+owner = "window"
+
+[motion]
+about = "How it moves and answers the hand, on films of both"
+unit = "of 10, two judges"
+better = "more"
+old = { value = 0, at = 2026-12-24, revision = "987c7b83c", by = "films of a real terminal at a load of 42 by xtask/check/real.py: typing, a request that begins, the wheel up and down, the list of commands. One moment was a tie for both judges" }
+new = { value = 8, at = 2026-12-24, revision = "3583dd446", by = "the same films" }
+owner = "window"
 
 # What holds when something goes wrong.
 
@@ -117,7 +133,7 @@ unit = "faults"
 better = "less"
 old = { value = 1, at = 2026-12-23, revision = "815078e8f", by = "crates/wire/src/act.rs:133 ends each command that ran: 'was interrupted: the life that ran it ended'" }
 new = "python3 -B xtask/check/kills.py 40 1 4"
-lane = "dog"
+owner = "sessions"
 
 [update]
 about = "A new build cuts a program that runs"
@@ -125,7 +141,7 @@ unit = "faults"
 better = "less"
 old = { value = 1, at = 2026-12-23, revision = "815078e8f", by = "a crossing to a new host ends each word that runs" }
 new = "python3 -B xtask/check/breaks.py build"
-lane = "change"
+owner = "sessions"
 
 [sent]
 about = "Messages that are lost or doubled when the link is cut and the daemon is killed"
@@ -134,7 +150,7 @@ better = "less"
 old = { why = "no run cut its link around counted messages" }
 new = "uv run -q --no-project -p 3.15 --with pyte python -B xtask/check/sent.py"
 long = "it sends 1,000 messages"
-lane = "window"
+owner = "protocol"
 
 [silent]
 about = "Requests that stand still and do not say why"
@@ -142,7 +158,7 @@ unit = "faults"
 better = "less"
 old = { why = "no run counted them" }
 new = "python3 -B xtask/check/silent.py"
-lane = "change"
+owner = "sessions"
 
 [night]
 about = "Work that stops in a night with limits, a lost network and kills, and names nobody"
@@ -151,7 +167,7 @@ better = "less"
 old = { why = "no run compressed a night there" }
 new = "uv run -q --no-project -p 3.14 python -B xtask/check/night.py 28800"
 long = "it plays a night"
-lane = "limits"
+owner = "providers"
 
 [old-faults]
 about = "Kinds of mistake of furb-land with a law that no check shows"
@@ -160,7 +176,7 @@ better = "less"
 old = { value = 28, at = 2026-12-23, revision = "815078e8f", by = "each entry of xtask/check/lessons.toml happened there" }
 new = "uv run -q --no-project -p 3.14 python -B xtask/check/lessons.py --whole mistake | grep -oE '^(gap of )?[a-z-]+, lane' | sed 's/^gap of //' | sort -u | wc -l"
 find = '(\d+)'
-lane = "lessons"
+owner = "dx"
 
 [good-parts]
 about = "Good parts of furb-land with a law that no check shows"
@@ -169,7 +185,7 @@ better = "less"
 old = { value = 0, at = 2026-12-23, revision = "815078e8f", by = "each part comes from there" }
 new = "uv run -q --no-project -p 3.14 python -B xtask/check/lessons.py --whole good | grep -oE '^(gap of )?[a-z-]+, lane' | sed 's/^gap of //' | sort -u | wc -l"
 find = '(\d+)'
-lane = "lessons"
+owner = "dx"
 
 [uses]
 about = "What a week of real work used, and no check shows here"
@@ -178,7 +194,7 @@ better = "less"
 old = { value = 0, at = 2026-12-23, revision = "13e0b5610", by = "each use was counted in its records" }
 new = "uv run -q --no-project -p 3.14 python -B xtask/check/uses.py"
 find = 'here, (\d+) do not'
-lane = "accept"
+owner = "product"
 
 # What it costs.
 
@@ -189,7 +205,7 @@ better = "less"
 old = { value = 16689, at = 2026-12-23, revision = "13e0b5610", by = "prefix.py: engine 9,853, doctrine 1,027, three interfaces of kits 5,658, words of the setup 151" }
 new = "uv run -q --no-project --with tiktoken python xtask/check/size.py"
 find = '(?m)^(?:instructions|engine with its kits): (\d+)'
-lane = "chains"
+owner = "engine"
 
 [task]
 about = "Tokens for each task that is solved, with the same model"
@@ -197,7 +213,7 @@ unit = "tokens"
 better = "less"
 old = { why = "it did none of the tasks of check/cheaper.toml. On older and other tasks it took 364,931 for each of 2 solved of 4, and furb 1,963,121 for each of 5 of 5" }
 new = ""
-lane = "bench"
+owner = "evals"
 
 [cache]
 about = "Share of the input of real models that came from the cache"
@@ -205,8 +221,8 @@ unit = "%"
 better = "more"
 old = { value = 91.7, at = 2026-12-23, revision = "13e0b5610", by = "uses.py since 16 December: 20,784 requests of 793 sessions" }
 new = "uv run -q --no-project xtask/check/cached.py"
-find = '([\d.]+) ?%'
-lane = "limits"
+find = '(?m)^([\d.]+)% of [\d,]+ tokens'
+owner = "providers"
 
 # What a person must read, build and wait for, to change it.
 
@@ -217,7 +233,7 @@ better = "less"
 old = { value = 98401, at = 2026-12-23, revision = "815078e8f", by = "the count of xtask/check/size.py on its tree" }
 new = "uv run -q --no-project --with tiktoken python xtask/check/size.py"
 find = 'Rust that ships: (\d+)'
-lane = "alloc"
+owner = "sessions"
 
 [largest-file]
 about = "The largest file of Rust"
@@ -226,7 +242,7 @@ better = "less"
 old = { value = 2810, at = 2026-12-23, revision = "815078e8f", by = "the count of xtask/check/size.py on its tree: crates/window/src/hand.rs" }
 new = "uv run -q --no-project --with tiktoken python xtask/check/size.py"
 find = 'large files: \S+ (\d+)'
-lane = "alloc"
+owner = "sessions"
 
 [protocol]
 about = "Lines of the protocol between a window and the daemon"
@@ -235,7 +251,7 @@ better = "less"
 old = { value = 3937, at = 2026-12-23, revision = "815078e8f", by = "the count of xtask/check/size.py on its tree: crates/wire" }
 new = "uv run -q --no-project --with tiktoken python xtask/check/size.py"
 find = "'furb-protocol': (\\d+)"
-lane = "people"
+owner = "protocol"
 
 [packages]
 about = "Packages of others in the build"
@@ -244,7 +260,7 @@ better = "less"
 old = { value = 603, at = 2026-12-23, revision = "815078e8f", by = "its Cargo.lock" }
 new = "grep -c '^\\[\\[package' Cargo.lock"
 find = '(\d+)'
-lane = "alloc"
+owner = "dx"
 
 [program]
 about = "The program on the disk, as a debug build"
@@ -253,7 +269,7 @@ better = "less"
 old = { value = 181230096, at = 2026-12-23, revision = "13e0b5610", by = "wc -c of furb and furb-window" }
 new = "wc -c < target/debug/furb"
 find = '(\d+)'
-lane = "alloc"
+owner = "sessions"
 
 [check]
 about = "The whole check"
@@ -263,7 +279,7 @@ old = { value = 110, at = 2026-12-22, revision = "e1fe77681", by = "its check at
 new = "python3 -B xtask/check/steady.py"
 find = '(\d+) s at the median, one verdict'
 long = "it plays the whole check 40 times"
-lane = "split"
+owner = "dx"
 
 [landing]
 about = "From the last word of a change of Rust to main"
@@ -272,7 +288,7 @@ better = "less"
 old = { why = "its landings were not timed from their last word" }
 new = "uv run -q --no-project xtask/check/landed.py"
 find = '(?m)^Rust: (\d+) s'
-lane = "split"
+owner = "dx"
 
 # What it can do.
 
@@ -283,7 +299,7 @@ better = "more"
 old = { value = 9, at = 2026-12-23, revision = "815078e8f", by = "the furb.toml of its .agents/skills" }
 new = "ls -d kits/*/ | wc -l"
 find = '(\d+)'
-lane = "people"
+owner = "kits"
 
 [services]
 about = "Services of models with a client of their own"
@@ -292,8 +308,8 @@ better = "more"
 old = { value = 20, at = 2026-12-23, revision = "815078e8f", by = "src/world/provider/clients.rs:120" }
 new = "grep -l '^\\[provider' kits/*/kit.toml | wc -l"
 find = '(\d+)'
-note = "one of them takes each service that speaks the protocol of OpenAI, by its address, and one takes agents of others"
-lane = "limits"
+note = "those whose key alone is enough, and any other that speaks as OpenAI does is one line of kits.openai.services"
+owner = "providers"
 
 [systems]
 about = "Systems that it runs on"
@@ -302,7 +318,8 @@ better = "more"
 old = { value = 3, at = 2026-12-23, revision = "815078e8f", by = "crates/xtask/src/scope.rs:21: Linux, macOS and Windows" }
 new = "echo macOS 1; grep -c '^TARGET = ' xtask/dist.py"
 find = '(\d+)'
-lane = "people"
+note = "Windows is a line of docs/stories.toml"
+owner = "protocol"
 
 [languages]
 about = "Languages with a library that drives it"
@@ -311,4 +328,5 @@ better = "more"
 old = { value = 3, at = 2026-12-23, revision = "815078e8f", by = "its Rust, Python and TypeScript libraries" }
 new = "ls | grep -cE '^(sdk|clients)$'"
 find = '(\d+)'
-lane = "people"
+note = "the story for-everyone of docs/stories.toml wants all three"
+owner = "protocol"

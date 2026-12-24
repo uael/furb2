@@ -1,13 +1,13 @@
 # docs: what a person can do with furb, and where it goes
 
-The expert `stories` owns this folder. Load the skill `stories` before you change it. `stories.toml` is the one list of what is wanted, and `python3 xtask/check/stories.py` shows it with its state. Its head says the rest.
+The expert `product` owns this folder. Load the skill `stories` before you change it. `stories.toml` is the one list of what is wanted, and `python3 xtask/check/stories.py` shows it with its state. Its head says the rest.
 
 | You | Do |
 |---|---|
-| hear a person say what he wants or what is wrong, whoever you are | begin when it is yours. Then `ask(None, "<what it means, in one or two sentences>", "stories")`, unless a line says it already |
+| hear a person say what he wants or what is wrong, whoever you are | begin when it is yours. Then `ask(None, "<what it means, in one or two sentences>", "product")`, unless a line says it already |
 | look for work in your part | `python3 xtask/check/stories.py --open kits/claude`. The first line is the most wanted. Take those that need the same files together |
-| have shown a line | give it its run in `stories.toml`, and tell `stories`. A flow of the window is a file of `xtask/check/flows/` |
-| cannot make a line hold | say why and what can hold in its place, to `stories` |
+| have shown a line | give it its run in `stories.toml`, and tell `product`. A flow of the window is a file of `xtask/check/flows/` |
+| cannot make a line hold | say why and what can hold in its place, to `product` |
 | are asked where it stands | `python3 xtask/check/stories.py`, never from memory |
 
 - The criteria in the root `AGENTS.md` judge the whole and only the owner moves them. A line names one as its run and does not say it again.
