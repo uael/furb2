@@ -431,12 +431,12 @@ def save():
   """Keep the state on the disk now, and not with the next change."""
   me.dirty = False
   do("keep", kept, True)
-hasty = {}  # when each kit asked for a frame that comes at once
+hasty, slowed = {}, {}  # when each kit asked for a frame that comes at once, and until when it gets one a second
 def again(wait):
   """Draw again after so many seconds. A kit that asks for the next frame at each frame gets one a second, and is named."""
   if wait < 0.1 and (kit := sys._getframe(1).f_globals["__name__"]) not in ("furb", "window"):  # its own widgets ask by the clock, and no person can turn them off
     hasty[kit] = [t for t in hasty.get(kit, []) if 0 < me.now - t < 10] + [me.now]
-    if len(hasty[kit]) > 40: wait = 1; notice(f"{kit} asks all the time to be drawn again, so it is drawn once a second", "warn", 3)
+    if len(hasty[kit]) > 40 or me.now < slowed.get(kit, 0): wait, slowed[kit] = 1, me.now + 5; notice(f"{kit} asks all the time to be drawn again, so it is drawn once a second", "warn", 3)
   me.due = min(me.due or 1e300, me.now + wait)
 
 def copy(text):
