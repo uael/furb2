@@ -1052,6 +1052,14 @@ def elder(texts, Walk):
   del w.furb.kits["old"].COMMANDS, w.furb.kits["old"].WORDS
   w.step("furb", texts["engine"] + "\n# a newer one\n"); w.say("still there?")
   if not reply(): return "a person speaks to an agent of an older text, and no model is asked"
+  w = Walk(texts, []); w.step("ask", "ask90", "int", "one", [], "look"); w.give(reply(), ["a = bash('x')\nawait bash('y')", 100])
+  x, y = [n for n, a in w.open.items() if a[0] == "bash"]; w.give(x, [0, "x is done"]); own, room = w.furb.asks["ask90"], w.furb.asks["room"]
+  for a in (*w.furb.calls.values(), *w.furb.running.values(), *room.ended): a.by = own; del a.ask  # as the text before one talk had it. Each session that lived raised here, and went back to that text
+  own.ended, room.ended = room.ended, []
+  w.step("furb", texts["engine"] + "\n# a newer one\n"); w.give(y, [0, "y is done"])
+  if not any("x is done" in t[1] for t in w.furb.history + w.furb.inbox): return "a call that ended under an older text, while its program ran, is told to nobody"
+
+PLANTS += [("what an older text began has no ask", "Call.kit = Call.ask = Call.parts", "Call.kit = Call.parts"), ("what ended under an older text is lost", "    if p is not room: room.ended, p.ended =", "    if False: room.ended, p.ended =")]
 
 @own("a text of furb with a fault, and no kit that hears it")
 def refused(texts, Walk):

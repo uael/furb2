@@ -777,9 +777,12 @@ _own = {"untaken": [_untaken], "named": [_takes_name]}  # what furb does at an e
 
 def _move():
   """This text alone: asks["room"] became the one talk, and what runs names the ask for which it began."""
-  for p in asks.values(): asks["room"].unread, asks["room"].now, asks["room"].called = [any(getattr(x, k) for x in (p, asks["room"])) for k in ("unread", "now", "called")]
+  if not (room := asks.get("room")): return
+  for p in asks.values():
+    room.unread, room.now, room.called = [any(getattr(x, k) for x in (p, room)) for k in ("unread", "now", "called")]
+    if p is not room: room.ended, p.ended = room.ended + p.ended, []  # of a call that ended while its program ran nobody was told yet
   for x in (*calls.values(), *running.values()):
-    if not hasattr(x, "ask"): x.ask, x.by = x.by, hearer(x.by)
+    if not getattr(x, "ask", None): x.ask, x.by = x.by, hearer(x.by)
 
 def _named(x):
   """A call or an ask as a program prints it."""
@@ -789,7 +792,7 @@ def _named(x):
 
 Call.__repr__ = Ask.__repr__ = _named
 Call.got = Call.rest = Call.lost = ""
-Call.kit = Call.parts = Call.needs = Call._asyncio_future_blocking = None  # the last one, so that gather and wait_for go by __await__
+Call.kit = Call.ask = Call.parts = Call.needs = Call._asyncio_future_blocking = None  # the last one, so that gather and wait_for go by __await__
 
 def _foreign(a, p):
   """Whether a program that is not of this ask awaits a call."""
