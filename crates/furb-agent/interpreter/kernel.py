@@ -395,6 +395,7 @@ def renewed(old, code):
   taken(globals(), old, ("out", "lines", "program", "loop", "lost", "caught"))
   lend()
   names.update({m.__name__: m for m in LIBRARY if m.__name__ not in names})
+  names.setdefault("exec", with_source)
   sources(code)
   close()
 
@@ -487,6 +488,14 @@ def close():
       if not at: names[k] = refuse(name, works)
       elif hasattr(holder, k): setattr(holder, k, refuse(name, works, getattr(getattr(holder, k), "was", None) or vars(holder)[k]))
 
+def with_source(code, globals=None, locals=None, /, **k):
+  """exec() as an agent has it: what it makes keeps its source, so a function is changed by its words alone, again and again, and a fault in it shows its line."""
+  by = sys._getframe(1)
+  if isinstance(code, str):
+    furb._source(at := f"exec {hashlib.sha256(code.encode()).hexdigest()[:8]}", code)
+    code = compile(code, at, "exec")
+  exec(code, by.f_globals if globals is None else globals, locals if locals is not None else by.f_locals if globals is None else globals, **k)
+
 def warned(message, *a, **k):
   """A call that nobody awaits did not run: the program that made it reads so."""
   name = f"{message}".split("'")[1:2] or ["it"]
@@ -501,7 +510,7 @@ def begin(engine, kits, space):
   lend()
   exec(compile(engine, "furb", "exec"), furb.__dict__)
   names.update({m.__name__: m for m in LIBRARY})
-  names.update({k: v for k, v in vars(furb).items() if k[0] != "_"}, furb=furb)
+  names.update({k: v for k, v in vars(furb).items() if k[0] != "_"}, furb=furb, exec=with_source)
   close()
   warnings.resetwarnings(); warnings.simplefilter("ignore"); warnings.filterwarnings("always", ".*was never awaited")
   warnings.showwarning = warned

@@ -56,6 +56,7 @@ What the model must see of this, beside the code itself:
 Each of these rules stands in the code. `xtask/check/orders.py` says which ones the random orders hold.
 
 **The code of what an agent calls: `inspect.getsource` (92).** It is what a model types unasked, it needs no path, and it gives what runs now, also after a kit or furb changed.
+What `exec()` makes keeps its source too, so `exec(inspect.getsource(f).replace("a", "b"))` changes a function by its words, as often as one likes (88). A verb of its own for that (40) costs tokens in every session for what one line says.
 `read("furb://kits/x/agent.py", defined("f"))` has 60: the agent must know the file, and reads the file and not what runs. It stays for whole files. The texts of furb, of the
 kernel, of each kit and of the library stand where Python looks for them, so a traceback has source lines too. To keep faults short, the agent reads the lines of its own
 programs and of kits, and the place itself only when furb did not refuse (85).

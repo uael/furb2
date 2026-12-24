@@ -853,7 +853,8 @@ def _created(name, model, given=None, at=()):
   for k, a in calls.items():
     if names.get(k) is a: del names[k]
   for old in calls, asks, inbox: old.clear()
-  if was: to_inbox("created", f"You are {name} from here on, a copy of {was}. What {was} was asked stays with it{', and so does what runs: ' * bool(running)}{', '.join(running)}. Answer what you are asked after this.")
+  if was == name: to_inbox("created", "You had ended, and a person opened you again with all that you know. What ran for you and what you were asked before is over.")
+  elif was: to_inbox("created", f"You are {name} from here on, a copy of {was}. What {was} was asked stays with it{', and so does what runs: ' * bool(running)}{', '.join(running)}. Answer what you are asked after this.")
   detach()
   asks["room"] = Ask("room", None)
   _shared()

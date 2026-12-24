@@ -128,6 +128,7 @@ PLANTS = [
   ("a short change is told by its number", "len(new.strip()) > 8 and", "new and"),
   ("an output that nobody printed is told to nobody", 'not getattr(one, "told", 1): to_inbox(', "0: to_inbox("),
   ("an output that a show told is told again", 'not getattr(one, "told", 1): to_inbox(', "1: to_inbox("),
+  ("one that is opened again takes itself for a copy", "if was == name:", "if False:"),
   ("a write forgets what changed since", "ours + theirs, key", "ours, key"),
   ("a write goes over a line that both changed", "    if not text or meet: raise", "    if not text: raise"),
   ("lines that touch are two places", "any(i <= o[1] and o[0] <= j for o", "any(i < o[1] and o[0] < j for o"),
@@ -330,6 +331,7 @@ PLANTS = [
 EXTRA = "def extra(n=1):\n  'Do more.'\n  return n\n\n@on('tick')\ndef _hear(*_): pass"
 
 KERNEL_PLANTS = [
+  ("what exec() makes has no source", 'exec=with_source)', 'exec=exec)'),
   ("a task in the background ends in silence", "  while raised() or furb", "  while furb"),
   ("a call with a word that is misspelled before it becomes a comment", " and not misspelled(row)", ""),
   ("a task that cannot be done has to look done", "return isinstance(v, furb.Refused) or shaped(v, s)", "return shaped(v, s)"),
@@ -1067,6 +1069,22 @@ def printed(texts, Walk):
   give("print('found', repr(await bash('grep x f | head')))\nfor n in range(3): print(n)", [1, ""])
   if [t[1] for t in w.furb.history if "found" in t[1] and t[0].startswith("from")] != ["found ''\n0\n1\n2"]: return f"the prints of one program are {w.furb.history[-4:]}"
   if "exit 1" not in give("await bash('make -s')", [1, ""]): return "a build that fails in silence is no fault"
+
+@own("a function changed by its words")
+def reworded(texts, Walk):
+  """An agent changes a function that it wrote by the words to change, twice, also one that waits. The new one stands in the place of the old, its source is there again, and a fault in it shows its line."""
+  w = Walk(texts, []); w.say(""); reply = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
+  reply("async def far(x):\n  await asyncio.sleep(0)\n  return x * 2\n\ndef near(d):\n  exec('d[1] = 1')\n  return d\n\nprint('made')")
+  reply("for a, b in ('* 2', '* 3'), ('x * 3', 'x * 4 + one'): exec(inspect.getsource(far).replace(a, b))\none = 1\nprint('it gives', await far(2), near({}), 'x * 4 + one' in inspect.getsource(far))\ndel one\nawait far(2)")
+  told = "\n".join(t[1] for t in w.furb.history + w.furb.inbox if t[0].startswith("from reply"))
+  if "it gives 9 {1: 1} True" not in told or "return x * 4 + one" not in told.partition("Traceback")[2]: return f"it reads {told!r}"
+
+@own("an agent that is opened again")
+def opened_again(texts, Walk):
+  """An agent ended with a program, a call and an ask, and a person opens it by a word. It reads that these are over, and never that it is a copy of itself."""
+  w = Walk(texts, []); w.step("ask", "ask90", "int", "count", []); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('make')", 100])
+  name = w.furb.me.name; w.clear(); w.step("created", name, "script", {}, ("", "")); told = "\n".join(t[1] for t in w.furb.inbox + w.furb.history if t[0] == "created")
+  if "opened you again" not in told or "a copy of" in told or w.furb.calls or "ask90" in w.furb.asks: return f"it reads {told!r}, with {[*w.furb.calls]} and {[*w.furb.asks]}"
 
 @own("what a write shows")
 def write_shows(texts, Walk):
