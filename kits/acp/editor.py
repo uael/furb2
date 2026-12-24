@@ -85,7 +85,8 @@ def door(cwd, closed=lambda: False):
 def lines(stream):
   with stream.makefile("rb") as whole:
     try:
-      for line in whole: yield json.loads(line)
+      for line in whole:
+        if line[-1:] == b"\n": yield json.loads(line)  # a daemon that ends cuts one in its middle, and the next one gives it whole
     except OSError: pass
 
 

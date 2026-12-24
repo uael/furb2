@@ -547,6 +547,55 @@ def killed(place):
     assert file.read() == 'once\n'
 
 
+def cut(place):
+  """The daemon goes in the middle of a line: the session joins again, and what runs in it goes on."""
+  place.editor().opens()
+  [name] = os.listdir(os.path.join(place.base, 'h/sessions'))
+  at, now, joined = os.path.join(place.base, 'h/sessions', name, 'socket'), threading.Event(), []
+  os.rename(at, at + '.far')
+  door = socket.socket(socket.AF_UNIX)
+  door.bind(at)
+  door.listen(8)
+
+  def passes(source, into, cuts):
+    try:
+      while got := source.recv(1 << 16):
+        if cuts and now.is_set():
+          now.clear()
+          into.sendall(got.rstrip(b'\n')[:-1])
+          break
+        into.sendall(got)
+    except OSError:
+      pass
+    for one in (source, into):
+      try:
+        one.shutdown(socket.SHUT_RDWR)
+      except OSError:
+        pass
+
+  def serves():
+    while True:
+      try:
+        near = door.accept()[0]
+      except OSError:
+        return
+      far = socket.socket(socket.AF_UNIX)
+      far.connect(at + '.far')
+      joined.append(near)
+      for words in ((near, far, False), (far, near, True)):
+        threading.Thread(target=passes, args=words, daemon=True).start()
+  threading.Thread(target=serves, daemon=True).start()
+  one = place.editor()
+  one.opens()
+  turn, was = one.says('It dies'), len(joined)
+  one.wait(lambda got: got.get('params', {}).get('update', {}).get('sessionUpdate') == 'tool_call', 'tool call')
+  now.set()
+  got = one.answer(turn)
+  assert got.get('result', {}).get('stopReason') == 'end_turn' and one.text() == 'went on', got
+  assert not now.is_set() and len(joined) > was, 'no line was cut'
+  assert one.answer(one.says('Be short'))['result']['stopReason'] == 'end_turn', 'the session takes no more'
+
+
 def landed(place):
   """An editor keeps this program while furb is updated: the link in its path leads to the next build, and the first one goes."""
   link = os.path.join(place.base, 'ready')
@@ -624,7 +673,7 @@ def servers(place):
   assert len(gives) == 1, gives  # that of the first editor: the same servers are given once
 
 
-CASES = handshake, work, servers, form, choice, message, stands, helper, plan, late, elsewhere, cancel, closed, again, two, renames, command, option, effort, image, usage, delete, killed, landed, asleep
+CASES = handshake, work, servers, form, choice, message, stands, helper, plan, late, elsewhere, cancel, closed, again, two, renames, command, option, effort, image, usage, delete, killed, cut, landed, asleep
 PLANTED = [  # the case that sees it, what stands in editor.py, and what stands there instead
   (handshake, 'if not self.editor.begun: raise', 'if False: raise'), (handshake, 'if id is not None: self.editor.refuse(id, *why.args)', 'self.editor.refuse(id, *why.args)'), (handshake, 'not os.path.isabs(cwd)', 'False'),
   (handshake, 'if not os.path.exists(os.path.join(place(cwd), "main", "log")): return []', ''),
@@ -653,6 +702,7 @@ PLANTED = [  # the case that sees it, what stands in editor.py, and what stands 
   (delete, ' or not os.path.exists(os.path.join(folder, agent, "log")): return', ': return'), (delete, 'os.remove(os.path.join(folder, f"{agent}.mcp.json"))', 'pass'),
   (landed, 'os.path.realpath if os.path.islink(__file__) else os.path.abspath', 'os.path.realpath'),
   (asleep, 'if self.rows: self.put({"entries": self.rows})', 'if self.rows: self.put({"entries": {}, "last": 0})'), (killed, 'if self.rows: self.put({"entries": self.rows})', 'if self.rows: self.put({"entries": {}})'),
+  (cut, 'if line[-1:] == b"\\n": yield', 'yield'),
 ]
 
 
