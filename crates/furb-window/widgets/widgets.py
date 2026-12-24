@@ -60,9 +60,14 @@ def screen():
   if not now.form and room and room[0] == "c": page = room[2]  # a view of a kit: its middle("") takes what is free, so the foot stands at the bottom
   return column(paged(show("top") if late() else held("top")), "", *page, paged(works_ or said) or "", paged(held("questions")), paged(said) if works_ else None, paged(show("list"), lift=True), *map(paged, (show("dialog"), show("input"), show("foot"))), show("menu"))
 
+missed_models = set()  # each is asked for once
 def ready(model):
   """What the kit of a model says of it: whether it is ready, and who answers for it."""
-  return next((m for m in look(models=True) if fnmatch.fnmatch(model, m["name"]) or model.startswith(m["name"] + "/")), {})
+  every = look(models=True)
+  one = next((m for m in every if fnmatch.fnmatch(model, m["name"]) or model.startswith(m["name"] + "/")), None)
+  if every and model and one is None and model not in missed_models:  # its kit came after the last look, which else waits for its turn
+    missed_models.add(model); seen[json.dumps({"models": True})]["at"] = 0; look(models=True)
+  return one or {}
 
 def leveled(model):
   """A model without its effort, and that effort, which is the end of its name."""
@@ -1059,6 +1064,10 @@ def usage():
   used = [n for n in dict.fromkeys(p[1:].split(" ")[0] for p in reversed(past.said) if p[:1] == "/") if n in of and of[n][3]][:3]
   return dict(sorted(of.items(), key=lambda c: (used.index(c[0]) if c[0] in used else 3, c[1][2] != "furb", c[1][2], FIRST.index(c[0]) if c[0] in FIRST else len(FIRST), c[0])))
 
+def signed_names(so):
+  """What the signs of kits name, as a skill behind $, with the word for its kind. Each goes behind a slash too, as a message."""
+  return [(g[0], g[1], what) for sign, what in signed() for g in call("complete", sorts("complete")[sign], so) or []]
+
 def command_of(name):
   """The command that a name stands for, also with its kit in front as git:commit, or none."""
   (kit, _, plain), every = name.rpartition(":"), usage()
@@ -1073,7 +1082,7 @@ def wording(n):
 def commands(so):
   """What a person uses. Once letters stand there it is each command that fits, those for agents too, with its kit: a name that begins so, all of a kit that begins so, a name that holds it, then what it is for. git: gives those of that kit alone."""
   low, every = so.lower(), usage()
-  if not low: return [[n, label] for n, (_, _, _, label) in every.items() if label]
+  if not low: signed_names(""); return [[n, label] for n, (_, _, _, label) in every.items() if label]
   kit, colon, name = low.rpartition(":")
   if colon: return sorted([[f"{of}:{n.rpartition(':')[2]}", label or about, ""] for n, (_, about, of, label) in every.items() if of.lower() == kit and name in n.rpartition(":")[2].lower()], key=lambda g: not g[0].lower().startswith(low))
   def rank(n, of, label): return 0 if n.lower().startswith(low) else 1 if of.lower().startswith(low) else 2 if low in n.lower() else 3 if low in label.lower() else None
@@ -1082,6 +1091,7 @@ def commands(so):
     if word.startswith(low) and (f() not in same or word == low): same[f()] = word
   got = [(fit, not label, [n, label or about, of]) for n, (_, about, of, label) in every.items() if (fit := rank(n, of, label)) is not None and (fit < 1 or n not in same)]
   got += [(0.5 if same[n] == low else 2.5, not label, [n, label or about, f"/{same[n]}"]) for n, (_, about, _, label) in every.items() if n in same and not n.lower().startswith(low)]
+  got += [(0, False, [n, about, what]) for n, about, what in signed_names(low) if n.lower().startswith(low) and n not in every]
   return [one for _, _, one in sorted(got, key=lambda g: g[:2])]
 commands.sorts = True
 
@@ -1269,7 +1279,7 @@ def foot():
   if got := found():
     at, name = word(), got[now.pick % len(got)][0]
     if at[0] == "/model" and (way := mending(name)): return hints(("enter", f"runs {way}", "enter"), *[("↑ ↓", "choose", "")] * (len(got) > 1), ("esc", "closes the list", "esc"))
-    runs_ = at[0] == "/" and not any(w["must"] for w in (command_of(name) or ([],))[0])
+    runs_ = at[0] == "/" and bool(one := command_of(name)) and not any(w["must"] for w in one[0])
     return hints(("enter", "runs it" if runs_ else "takes it" if at[1] != name else "send", "enter"), *[("tab", "writes it", "tab")] * runs_, *[("↑ ↓", "choose", "")] * (len(got) > 1), ("esc", "closes the list", "esc"))
   back = [("esc", f"back to {home()}", "esc")] * (view.agent != home())
   offered_ = [one for one in show("offers") or [] if isinstance(one, tuple)]
@@ -1309,7 +1319,7 @@ def enter():
   if got and at[1] != got[now.pick % len(got)][0]:
     name = got[now.pick % len(got)][0]
     tab()
-    if at[0] != "/" or any(w["must"] for w in command_of(name)[0]): return
+    if at[0] != "/" or not (one := command_of(name)) or any(w["must"] for w in one[0]): return  # behind a skill words mostly follow, as behind $
   elif got and at[0] == "/" and any(w["must"] for w in (command_of(at[1]) or ([],))[0]): return change(draft.caret, draft.caret, " ")  # it needs a word more, so its choices open
   said = whole(draft.text).strip()
   if not said: return
@@ -1317,7 +1327,8 @@ def enter():
   if draft.text[:draft.caret].endswith("\\"): return change(draft.caret - 1, draft.caret, "\n")
   stood = draft.text, draft.caret
   fill("")  # before a command runs, since one can put something there, as /image does
-  if said[0] == "/" and re.match(r"/[\w:]*(\s|$)", said):
+  name = m[1] if (m := re.match(r"/([\w:-]*)(?:\s|$)", said)) else None
+  if name is not None and (command_of(name) or not any(n == name for n, *_ in signed_names(name))):
     if not order(said): draft.text, draft.caret = stood; return
   else:
     where.at, where.skip = None, 0

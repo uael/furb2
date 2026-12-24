@@ -42,7 +42,10 @@ def filled(agent):
   about = bool(got.get("cut") or not one.get("used"))
   if whole and not about: rates[agent] = whole / one["used"]
   used = round(whole / rates.get(agent, 3.6)) if about else one["used"]
-  return used, about, one.get("window"), {k: {name: used * size / whole for name, size in names.items()} for k, names in sorted(holds.items(), key=lambda k: -sum(k[1].values()))}
+  model, has = one.get("model") or "", ready(one.get("model") or "").get("has") or {}
+  whole_name = max((n for n in has if model == n or model.startswith(n + "/")), key=len, default="")  # an effort can stand behind it
+  limit = has.get(whole_name) or (next(iter(has.values())) if len({*has.values()}) == 1 else None)  # a short name has its version there, and not itself
+  return used, about, limit or one.get("window"), {k: {name: used * size / whole for name, size in names.items()} for k, names in sorted(holds.items(), key=lambda k: -sum(k[1].values()))}
 
 @on("line")
 def _(said):
