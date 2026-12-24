@@ -22,6 +22,7 @@ PLANTS = [
   ("the same fault of the clock is told each time", '    if not job["why"]: _wakes(id, f"{id} does', '    _wakes(id, f"{id} does'),
   ("what ran before he went back runs again", 'if job["due"] is None or job["due"] > now: continue', "continue"),
   ("a job of an agent is known to no person", 'if by[:1] != "@": send(', "if False: send("),
+  ("people read the raw words that a def found", "looks at it: {_aim(job)}", "looks at it: {got}"),
   ("a job that is over goes on", 'def _ends(id, job):\n  del _own["jobs"][id]\n', "def _ends(id, job):\n"),
   ("a window hears of no job", "  a = me.jobs = call(", "  if 0: call("),
   ("how a run ended is told to no window", 'job["run"]["end"] = loop().time()', "pass"),
@@ -158,6 +159,9 @@ def told(texts, Walk):
   w.give(_open(w, "reply")[0], ["await schedule('look', every='20m')\nsay('done')", 100])
   w.command("/schedule after=5h call him"); w.tick()
   if (got := [one for one in said if "job" in one]) != ["I set job1, every 20m, next in 20 minutes: look", "job1 begins: look"]: return f"people read {got}"
+  _rests(w); w.say(""); said.clear()
+  w.give(_open(w, "reply")[0], ["def landings():\n  '''What `main` got since the last look.'''\n  return '105 stand, `a1b2c3d..' + 'x' * 900\nawait schedule(off='job1')\nawait schedule(landings, every='3m')\nsay('done')", 100]); w.tick()
+  if (got := [one for one in said if "found" in one]) != ["job3 found something, and agent1 looks at it: What main got since the last look."] or "x" * 900 not in str(_read(w, "job3")): return f"of what a def found people read {got}, and the agent {_read(w, 'job3')}"
 
 def _seen(w, of="jobs"):
   """What a window reads of the jobs, or nothing."""
