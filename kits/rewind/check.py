@@ -26,7 +26,7 @@ PLANTS = [
   ("the room waits for an answer to words that he took back", "  if text in p.words:", "  if False:"),
   ("what another hand changed is taken back", "for path, how in change.items() if path not in others}", "for path, how in change.items()}"),
   ("the model is asked before its files are back", "stdin=there, before_reply=True)", "stdin=there)"),
-  ("the model is asked before the files of a message are kept", 'await _keep("ask", hold=int(me.cwd not in b["off"]))', 'await _keep("ask")'),
+  ("the model is asked before the files of a message are kept", 'await _keep("ask", hold=int(len(b["off"].get(me.cwd, "yes")) > 2))', 'await _keep("ask")'),
   ("the first answer waits until all files are read", "loop().call_later(hold,", "loop().call_later(99,"),
   ("files that were read while a program worked count for the moment before it", 'if a.before_reply or works == b["works"]:', "if True:"),
   ("a command that a kit runs for itself counts as work", "if a.by and a.what == (kind, words)), None)", "if a.what == (kind, words)), None)"),
@@ -41,6 +41,8 @@ PLANTS = [
   ("a large file that changed is named to nobody", "    if large: told", "    if 0: told"),
   ("who goes back does not read how many commands ran", '.append(loop().row)\n', '\n'),
   ("the commands that an agent went back from are forgotten", '"ran": ran,', ""),
+  ("a repository that a command began is seen a minute later", "off[1] > began and off[2:] in ([], [b[\"works\"]])", "off[1] > began"),
+  ("what a command changed is lost when the files were read too late for a moment", '    b["base"] = [', '    b["other"] = ['),
   ("what changed at rest is taken for work", 'async def _rests(): await _keep("rest")', "async def _rests(): pass"),
 ]
 
@@ -215,6 +217,24 @@ def reverts(texts, Walk):
   if "new" not in disk: return "a new file that changed since is deleted"
   if "is not known here" not in takes("/revert write9999"): return "a change that nobody kept is taken back"
 
+def begins(texts, Walk):
+  """An agent begins a repository where none was: from its next reply on the files are kept, with no minute to wait."""
+  w = Walk(texts, ["rewind"]); w.say(""); there = []
+  def git():
+    kept = 0
+    while one := next(((n, a[0]) for n, a in w.open.items() if a[0] == "files" or a[0] == "bash" and "furb keeps the files" in a[2][0]), None):
+      kept += one[1] == "bash"; w.give(one[0], there if one[1] == "files" else [0, "\n\ntree\n\n/room\n"])
+    return kept
+  if git(): return "with no repository the files are kept"
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["print('look')", 100])
+  if any(a[0] == "files" for a in w.open.values()): return "with no work since it looks for a repository again"
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["print(await bash('git init'))", 100]); there.append([".git", ""])
+  w.give(next(n for n, a in w.open.items() if a[0] == "bash"), [0, ""])
+  if not (n := git()) or [m[2][0] for m in w.furb.me.rewind["marks"]][-1] != "tree": return f"after git init the files are kept {n} times, and the moments are {w.furb.me.rewind['marks']}"
+  w.furb.me.rewind["marks"][-1][2][0] = ""  # as when the work began before all of them were read
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["print(await bash('make'))", 100]); w.give(next(n for n, a in w.open.items() if a[0] == "bash"), [0, ""])
+  if [a[2][0].split("\n")[0] for a in w.open.values() if a[0] == "bash"] != ["set -- tree"]: return f"what the command changed is compared with nothing: {[a[2][0][:80] for a in w.open.values()]}"
+
 def counted(texts, Walk):
   """The window counts what commands changed, and no more what a rewind took back with the files, or a step that was undone after it was seen."""
   import pathlib, types
@@ -229,7 +249,7 @@ def counted(texts, Walk):
     step()
     if (seen := got["commanded"]()) != want: return f"it counts {seen} and not {want}"
 
-SCENES = {"one change of a file is taken back": reverts, "the talk goes back and the files stay": stays, "a person takes back words that nobody read": unsaid, "a person reads what he went back to": speaks, "the files go back too": follows, "a copy begins at a moment": copies, "a repository is slow to read": slow, "a command of a kit runs beside": beside, "the window counts what commands changed": counted}
+SCENES = {"one change of a file is taken back": reverts, "the talk goes back and the files stay": stays, "a person takes back words that nobody read": unsaid, "a person reads what he went back to": speaks, "the files go back too": follows, "a copy begins at a moment": copies, "a repository is slow to read": slow, "a command of a kit runs beside": beside, "the window counts what commands changed": counted, "an agent begins a repository": begins}
 
 def rewinds(w):
   """Esc twice takes a message back with the files. What was left folds into one line, which a click opens and /rewind brings back."""

@@ -148,14 +148,17 @@ def _own(kind, command="", *_): return kind == "bash" and _MARK in command
 async def _keep(kind, place="", row=0, hold=0):
   """Keep the files as they are now, when they can have changed since they were kept. No model is asked before that for so many seconds. What takes long is not tried again at once, so it takes a small part of the time."""
   b, row, place, began = me.rewind, row or loop().row, place or me.cwd, loop().time()
-  if b["off"].get(place, ["", 0])[1] > began: return
+  off = b["off"].get(place, ["", 0])
+  if off[1] > began and off[2:] in ([], [b["works"]]): return  # a command can have begun a repository where none was
   last, works = b["marks"][-1] if b["marks"] else None, b["works"]
   if last and last[2][3] == place and not b["dirty"]:
     if last[1] != kind: b["marks"].append([row, kind, last[2]])
     return
   b["dirty"] = any(a.what[0] in ("bash", "write") and not _own(a.what[0], *a.what[1]) for a in calls.values())
   kept = ["", "", "", place]
-  was = last[2][0] if last and last[1] != "rest" and last[2][3] == place and any(ran >= last[0] for ran in b.get("ran", [])[-1:]) else ""  # what changed at rest is of another hand
+  base = b.get("base") or ["", "", "rest", 0, False]  # the last tree that was read, also when that ended too late for a moment: so no change falls between two
+  was = base[1] if base[0] == place and base[2] != "rest" and (base[4] or any(ran >= base[3] for ran in b.get("ran", [])[-1:])) else ""  # what changed at rest is of another hand
+  works_on = b["dirty"]
   b["marks"].append([row, kind, kept])
   try:
     if not b["git"].get(place): b["git"][place] = bool(await files([up + one for up in ("../" * n for n in range(9)) for one in (".git", ".git/HEAD")], most=1, before_reply=bool(hold)))
@@ -165,9 +168,10 @@ async def _keep(kind, place="", row=0, hold=0):
     try: got = (await a).split("\n")
     finally: late.cancel()
     if len(got) < 6: raise Refused(got[0])
-  except Refused as why: b["dirty"], b["off"][place], kept[4:] = True, [f"{why}", loop().time() + max(60, 20 * (loop().time() - began))], [f"{why}"]
+  except Refused as why: b["dirty"], b["off"][place], kept[4:] = True, [f"{why}", loop().time() + max(60, 20 * (loop().time() - began)), *[works] * (not b["git"].get(place))], [f"{why}"]
   else:
     b["off"].pop(place, None)
+    b["base"] = [place, got[-4], kind, row, works_on or works != b["works"]]
     if a.before_reply or works == b["works"]: kept[:] = [*got[-4:-1], place, got[-5]]
     else: b["dirty"], kept[4:] = True, ["work began before all of them were read"]  # so what was read is of no moment
 
@@ -272,7 +276,7 @@ async def _said(who, to, about, *text):
     for old in [*new][:-9]: del new[old]
   b["said"].append([loop().row, who, " ".join((text[0] if text and isinstance(text[0], str) else about).split())[:200]])
   b["dirty"] = True
-  await _keep("ask", hold=int(me.cwd not in b["off"]))  # a repository that takes longer is read beside the reply, and counts when that is done before the first work
+  await _keep("ask", hold=int(len(b["off"].get(me.cwd, "yes")) > 2))  # a repository that takes longer is read beside the reply, and counts when that is done before the first work
 
 @on("call")
 async def _did(kind, *words):
