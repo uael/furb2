@@ -16,7 +16,7 @@ chmod 500 "$one"; echo "$one"'''))""")
     stuck = [str(folder) for folder in home.glob("sessions/*/*/jobs/*") if not folder.stat().st_mode & stat.S_IWUSR]
     law(len(stuck) == 1, "no job was made one that cannot be stopped, so this proves nothing", out[-300:], err[-600:])
     law(len(found(f"^sleep {mark}")) == 1, "one job cannot be stopped, and of the four there run", len(found(f"^sleep {mark}")), err[-600:])
-    law(one.returncode and stuck[0].split("/sessions/")[1] in err.splitlines()[-1], "it does not say which", err[-600:])
+    law(not one.returncode and stuck[0].split("/sessions/")[1] in err.splitlines()[-1], "the run ends with", one.returncode, "and must give its answer and say which job goes on:", err[-600:])
   finally:
     one.kill()
     for folder in home.glob("sessions/*/*/jobs/*"): folder.chmod(0o700)

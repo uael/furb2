@@ -52,7 +52,7 @@ await one("no such kit", change, "x = 1", "nobody")
 await one("a default kit", change, kits["memory"].source + "\n# one\n", "memory")
 await one("a kit asked for", change, kits["improve"].source + "\ndef more():\n  'More.'\n  return 41\n", "improve")
 ---
-answer(json.dumps(got + [["the new verb", more()], ["told", [t[0] for t in history if "is changed" in t[0]]]]))'''
+answer(json.dumps(got + [["the new verb", more()], ["told", [t[0] for t in history if "is changed" in t[0]]], ["read", "\n".join(t[1] for t in history if t[0] in ("kit improve", "from kit improve"))]]))'''
 LATE = r'''await kit("improve")
 reader = await start_agent("reader")
 ---''' + ONE + r'''
@@ -116,7 +116,8 @@ def change(wrong):
   twice = sorted("holds another text" in said for label, said in got if label == "two at once")
   if twice != [False, True]: wrong.append(f"two at once: {[said for label, said in got if label == 'two at once']}")
   if (all_["it runs"], all_["the new verb"]) != (True, 41): wrong.append(f"the new texts do not run: {all_}")
-  if all_["told"] != ["furb is changed", "furb is changed", "kit improve is changed"]: wrong.append(f"told {all_['told']}")
+  if all_["told"] != ["furb is changed"]: wrong.append(f"of the changes that did not fail one alone is in what a model reads, and told is {all_['told']}")
+  if "more(): More." not in all_["read"]: wrong.append(f"the new verb of a kit is not told: {all_['read'][-300:]}")
   def named(kit): return json.loads((s.place / "texts.json").read_text())[kit]["now"]
   def told(): return [json.loads(x)[1:] for x, in s.rows("select said from entry where kind = 'untaken'")]
   if engine.read_text() != named("") or memory.read_text() != named("memory"): wrong.append("the files hold another text than texts.json names")
@@ -124,11 +125,12 @@ def change(wrong):
   def taken(mark): return all(s.rows(f"select 1 from entry where said like '%{mark}%' and kind = 'kit' and undone is null", agent) for agent in ("main", "reader"))
   with socket.socket(socket.AF_UNIX) as window:  # while somebody is there, the files are looked at
     window.connect(str(s.place / "socket")); window.sendall(b'{"who": "check", "entries": {}}\n')
+    s.until("reader awake", 60, lambda: to_inbox(s, "check", {"to": "reader", "key": "up", "say": "a message"}))  # one that sleeps hears of an edit when it wakes
     began = time.monotonic(); memory.write_text(text + "\n# by hand\n")
     s.until("edit by hand in both agents", 10, lambda: taken("# by hand"))
     print(f"an edit by hand came after {time.monotonic() - began:.1f} s")
     memory.write_text("this is no python\n")
-    s.until("word about the bad edit", 10, lambda: any(path == str(memory) and "Error" in why for path, why in told()))
+    s.until("word about the bad edit", 10, lambda: any(os.path.realpath(path) == os.path.realpath(memory) and "Error" in why for path, why in told()))
   if "# by hand" not in named("memory"): wrong.append("a bad edit took the place of the text that runs")
   s.end(); s.start(); s.until("door", 60, lambda: to_inbox(s, "check", {"key": "again", "say": "a message"})); time.sleep(1.5)
   if len(told()) != 1: wrong.append(f"after a start the bad edit was told again: {told()}")
