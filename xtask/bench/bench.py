@@ -559,6 +559,7 @@ def served(names):
 
 def stopped(*_):
   """Ends what stands in the rooms of its runs before this program ends. A harness has a process group of its own, so it hears of no stop: four of them went on asking their models once."""
+  ONE.acquire(timeout=5)  # From here no run begins and none writes its line: each that was ended made room for the next one, so a stop in one round began and killed all eight that were left.
   for run in LIVE:
     for place in (run.room, ROOMS / "judge" / run.id): sh("python3", "-I", HOME / ".agents/skills/machine/ended.py", place, "--kill")
   os._exit(143)

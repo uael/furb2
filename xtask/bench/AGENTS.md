@@ -14,7 +14,7 @@ The same real tasks in furb and in other harnesses, on one model, judged by hidd
 - **Take a model and an effort at which some solve.** On gpt-6-luna at medium 1 of 30 runs of eight harnesses solved its task, so the round said nothing of who is better. Play two harnesses on three tasks first, and go on once a third of these runs solve.
 - **When furb alone falls behind on one provider, look at `thought` in `calls.jsonl` first.** Its request made the model call its tool, and then it thought in 13 of 264 replies, where the others thought in more than half of theirs. No program of these runs showed that.
 - **Copy the build before a round**: `cp -cR target/builds/<commit>` into `v2/` of the store, and name it by `--furb`, `--root` and `--label`. The folder of a build goes when nobody runs it.
-- **Stop a round by a plain `kill` of its program, never by `kill -9`.** `stopped` then ends each harness, which has a process group of its own and hears of no stop. After a `kill -9` they go on: `ps` shows them by `/private/tmp/bench`.
+- **Stop a round by a plain `kill` of its program, never by `kill -9`.** `stopped` then lets no other run begin and ends each harness, which has a process group of its own and hears of no stop. After a `kill -9` they go on: `ps` shows them by `/private/tmp/bench`.
 - **Begin a model that has no run yet with one task.** Until one stands `play` counts each run as the dearest of all, so 20 runs of Haiku at about 0.1 dollars were refused as 16.93.
 - What stands in `runs.jsonl` over all labels and tasks together is no table: each harness played other tasks and another number of times. Compare the means of each task.
 
@@ -34,6 +34,7 @@ The same real tasks in furb and in other harnesses, on one model, judged by hidd
 3. Two agents that begin bare, with `me.cwd` at `TO`, look at them, each in the other order, and say for each moment which one they would take, and each point with its place. One that began here got this file with its task and knew whose is whose.
 4. The motion comes from `xtask/check/real.py` with a film for each step: give the judges a sheet of twelve frames for each, all frames as files, and what a count says of them, such as the first change and the longest gap.
 
+Between two rounds play the moments that were lost alone, with two new judges: of ten three had turned by work on other things, and its expert was spared them. Ten moments take them two minutes.
 A stand-in says the tokens that it used: with 1,000 in the one and 21,900 in the other the judges compared two contexts and not two windows. It says how much its model reads too: without that furb showed `22k` alone, and both judges counted a missing share against it that it does show.
 Give a way back the step that a person needs to end it: of the rewind the judges saw only its first list, and wrote that nothing says what becomes of the files, which the next step says.
 

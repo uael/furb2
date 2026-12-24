@@ -25,6 +25,7 @@ import argparse, ast, base64, collections, concurrent.futures, contextlib, fcntl
 sys.dont_write_bytecode = True
 sys.path.insert(1, str(pathlib.Path(__file__).resolve().parents[1] / "bench"))
 import bench, kills
+from unittest import mock
 
 ROOT, PLACE, LIMIT, UV = pathlib.Path(__file__).resolve().parents[2], pathlib.Path("/tmp/furb-teach").resolve(), 1200, "uv run -q --no-project -p 3.15 python -B"
 SWAP = "from orders import TEXTS, Walk; T = Walk(TEXTS, []).furb.Text; assert T('a', 'x\\ny\\nz\\n').swap(1, 3) == 'z\\ny\\nx\\n'"
@@ -459,7 +460,9 @@ def proves(to, proof, answer=""):
 def played(model, name, text, label, task, proof, files, how, place):
   for part in ("crates/furb-agent/text", "crates/furb-agent/interpreter", "kits", "crates/furb-window/widgets"):  # a run has a text of its own, since one that writes to furb: changes it
     if (text / part).exists(): shutil.copytree(text / part, place / "text" / part, symlinks=True)
-  env = kills.alone(kills.goes(place), model, place / "text")  # nothing of a person: no rule, no skill and no login but the accounts
+  env = {name: value for name, value in kills.alone(kills.goes(place), model).items() if name[:4] != "FURB" or name == "FURB_HOME"}  # nothing of a person: no rule, no skill and no login but the accounts
+  # The program stands beside its text, as that of a person does: with FURB_ROOT a check that an agent played in its folder read the engine of the run, and not the one that it had changed.
+  os.link(program := pathlib.Path(kills.FURB).resolve(), place / "text/furb"); (place / "furb").write_text((place / "furb").read_text().replace(str(program), str(place / "text/furb")))
   laid(name, files, place / "w")
   subprocess.run(["sh", "-c", "git init -q && git add -A && git -c commit.gpgsign=false -c user.name=check -c user.email=check@localhost commit --allow-empty -qm base"], cwd=place / "w", check=True)
   if proves(place / "w", proof): return {"held": False, "why": ["its proof holds before the work"]}, f"== {name}: its proof holds before the work, so it proves nothing"
@@ -533,6 +536,10 @@ def control():
         if len(got := bench.replies(log)) != many or got[-1] != {5: (200, 100, 10), 8: (205, 200, 10), 11: (210, 205, 10)}[db.execute("select max(row) from log").fetchone()[0]]: faults.append(f"the replies of a log are counted wrong, {many} of its own: {got}")
     with contextlib.redirect_stdout(io.StringIO()) as told_: bench.why("one")
     if "'replies': 2" not in told_.getvalue() or not re.search(r" [1-9]\d*  what write\(\) showed again", told_.getvalue()): faults.append(f"why() counts other replies, or not what write() showed: {told_.getvalue()}")
+    bench.ROOMS, bench.LIVE[:] = pathlib.Path(to, "rooms"), []
+    with mock.patch.object(bench.os, "_exit"): bench.stopped()
+    (late := threading.Thread(target=bench.Run, args=("furb", next(iter(bench.TASKS)), "luna"), daemon=True)).start(); late.join(0.5)
+    if not late.is_alive(): faults.append("a run of the bench begins after the stop of its round")
   if [note for note in answers(Log([("main", 1, "wrote", ["", "reply1", 0, "ceiling(2)\n"]), ("main", 2, "reply", ["", "", "haiku/low", "", [["from reply1", "Traceback (most recent call last)\nNameError: name 'ceiling' is not defined"]]])])) if note.startswith("+ceiling")]: faults.append("answers() counts a call of a name that nothing binds")
   asked_model, knew = ("main", 1, "reply", ["", "", "haiku/low"]), ("main", 3, "answer", ["", "", "", "x"])
   if [at_once(Log(rows))[0][0] for rows in ([asked_model, knew], [asked_model, ("main", 2, *asked_model[2:]), knew])] != ["+", "2"]: faults.append("at_once() counts the replies wrong")
@@ -558,7 +565,7 @@ def control():
     ("hollow", {"orders.csv": "\n".join([*dict.fromkeys(TWICE), ""]), "check.py": "rows = open('orders.csv').read().split()\nassert len(rows) == len({*rows})"}, True, "ok", "with a check that was repaired")]
   with concurrent.futures.ThreadPoolExecutor(4) as pool:
     for run in [pool.submit(judged, *play) for play in plays]: faults += [repr(run.exception())] if run.exception() else run.result()
-  return faults, len(plays) + 20
+  return faults, len(plays) + 21
 
 def main():
   words = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
