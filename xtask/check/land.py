@@ -85,6 +85,19 @@ def joins(before, now):
   old, new = slow(before), slow(now) or {}
   return [] if old is None else [f"{name} {most} s" for name, most in new.items() if most > old.get(name, 0)]
 
+def takes_back(base, now):
+  """Each commit of the last day whose lines this one takes out of a file while it puts back what stood there before: so does an edit that was written over an older text. In 250 landings that was so twice, once by mistake."""
+  rows = lambda at, name: {row.strip() for row in ran("git", "show", f"{at}:{name}", at=ROOT)[1].splitlines()}
+  for name in must("git", "diff", "--name-only", "--diff-filter=M", "--no-renames", base, now, at=ROOT).splitlines():
+    was, new = rows(base, name), rows(now, name)
+    if was <= new: continue
+    for old in must("git", "log", "--first-parent", "--since=1.day", "--format=%h", base, "--", name, at=ROOT).split():
+      sides = {"+": set(), "-": set()}
+      for row in must("git", "show", "-U0", "--format=", "--no-renames", old, "--", name, at=ROOT).splitlines():
+        if row[:1] in sides and row[:3] not in ("+++", "---") and len(row.strip()) > 9: sides[row[0]].add(row[1:].strip())
+      came, went = sides["+"] - sides["-"], sides["-"] - sides["+"] - was
+      if len(came) > 1 and came <= was and not came & new and went and went <= new: yield name, old
+
 def differ(*what): return {name for name in must("git", *what, "-z", at=ROOT).split("\0") if name}
 
 def laid(names, puts=False):
@@ -125,6 +138,8 @@ def land(branches, own="", draft=""):
   if meets := differ("diff", "--name-only", "--no-renames", "main", must("git", "rev-parse", "HEAD")) - mine & open_: sys.exit(f"nothing moved: these files of the main folder hold edits that did not land yet. Land them first, or ask who writes there: {' '.join(sorted(meets))}")
   if draft: laid(mine)
   if more := joins("main", must("git", "rev-parse", "HEAD")): sys.exit(f"nothing moved: SLOW and LONG of xtask/check/all.py only get shorter, and this gives more time to {', '.join(more)}. A check has 30 s: make it do less, wait for nothing, or play its cases side by side")
+  said = must("git", "log", "--format=%B", "main..HEAD")
+  if gone := [f"{name} ({old} {must('git', 'log', '-1', '--format=%s', old)})" for name, old in takes_back("main", must("git", "rev-parse", "HEAD")) if old not in said]: sys.exit(f"nothing moved: this takes out all that a commit of the last day brought into a file, and puts back what stood there before it, as a file does that was written over an older text: {', '.join(gone)}. See `git diff main -- FILE` and bring its lines in again. When you mean to take it back, name that commit in your title")
   code, out = ran("cargo", "build", "-q", "-j", "8", "--workspace", "--release")
   if code: sys.exit(f"nothing moved: it does not build\n{out.strip()[-6000:]}")
   if draft: laid(mine, puts=True)

@@ -132,6 +132,16 @@ def drafted(box, plant=None):
   for text, law in (rows(n2="draft", n5="landed", n11="mine"), "open edits at the same lines"), (rows(n5="other"), "main changed the same lines"):
     own.write_text(text); code, said = lands("feat: The same lines")
     if not code or law not in said or git("rev-parse", "main", at=main) != stands or "open" not in file.read_text(): return f"a draft at the same lines gives {code}: {said}"
+  file = main / "kits/owner1/agent.py"
+  older, newer = "def one(): return 'the first'\n", "def one(): return 'the second'\ndef two(): return 'one more'\n"
+  for text in older, newer:
+    file.write_text(text)
+    if (got := land("feat: Two texts", "kits/owner1"))[0]: return f"the texts did not land: {got[1]}"
+  brought = git("rev-parse", "--short", "main", at=main); file.write_text(older)
+  code, said = land("fix: Something else", "kits/owner1")
+  if not code or brought not in said or git("rev-parse", "--short", "main", at=main) != brought: return f"a landing over an older text gives {code}: {said}"
+  code, said = land(f"revert: {brought} was wrong", "kits/owner1")
+  if code: return f"who names what he takes back is refused: {said}"
 
 PLANTS = [  # what stands there, what takes its place, the law that must see it, and the part that holds this law
   ("a landing takes what others have open", "parts.put(names, ROOT", 'parts.put(["."], ROOT', "holds more than its path", race),
@@ -144,6 +154,8 @@ PLANTS = [  # what stands there, what takes its place, the law that must see it,
   ("a slow check joins those of before", 'if most > old.get(name, 0)', 'if most > old.get(name, most)', "joins the slow ones", words),
   ("a draft is older than main", "base = min(reversed(bases)", "base = now or min(reversed(bases)", "takes back what landed", drafted),
   ("a draft lies over open lines", 'parts.merged(stands, old or b"", lands)', "lands", "takes the open line", drafted),
+  ("a text from before takes back what landed", "and went and went <= new", "and not went and went <= new", "over an older text", drafted),
+  ("nobody may take a commit back", "if old not in said]", "]", "names what he takes back", drafted),
   ("a path of another folder is taken", '[0] in ("..", ".")', '[0] in ("none",)', "outside", words),
 ]
 
