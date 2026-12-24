@@ -11,7 +11,7 @@ def wordlost(s):
   s.end()
   db = sqlite3.connect(s.place / "kid/log")
   with db: law(db.execute("update log set said = replace(said, 'sleep 60', 'sleep 61') where kind = 'bash' and said like '%sleep 60%'").rowcount == 1, "its past was not changed, so this proves nothing")
-  db.close()
+  db.close(); (s.place / "kid/pages").unlink(missing_ok=True)  # a saved memory that holds the row plays nothing of it
   s.begin_again(); s.send({"key": "x", "to": "kid", "ask": "hi", "answer_type": "str"})
   s.until("agent that cannot go on", 40, lambda: [one for one in s.send({"look": "h", "agents": True})[0]["agents"] if one["name"] == "kid" and one["halted"]])
   law([name for agent, name in s.calls() if agent == "kid" and name.startswith("bash")], "its command is over before the stop, so this proves nothing")

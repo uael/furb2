@@ -921,7 +921,7 @@ def halts(s):
   s.end()
   db = sqlite3.connect(s.place / "kid/log")
   with db: law(db.execute("update log set said = replace(said, 'sleep 60', 'sleep 61') where kind = 'bash' and said like '%sleep 60%'").rowcount == 1, "its past was not changed, so this proves nothing")
-  db.close()
+  db.close(); (s.place / "kid/pages").unlink(missing_ok=True)  # a saved memory that holds the row plays nothing of it
   s.begin_again()
   s.send({"key": "x", "to": "kid", "ask": "hi", "answer_type": "str"})
   s.until("word of it", 30, lambda: [1 for said in s.said("done", calls=False) if "kid cannot go on" in str(said[3])])
@@ -931,7 +931,8 @@ def halts(s):
   s.send({"key": "far", "to": "kid", "command": "/back 9999"}, {"key": "on", "to": "kid", "command": way[0]})
   s.until("way back", 30, lambda: s.said("back", "kid", calls=False))
   law(s.answer(s.ask("c", "answer(3)", to="kid"), "kid") == 3, "after the way back the agent says", s.said("answer", "kid"))
-  law(not any(name.startswith("bash") for of, name in s.calls() if of == "kid"), "what it left still runs", s.calls())
+  left = [f"bash{row}" for [row] in s.rows("select row from entry where kind = 'bash' and said like '%touch up; sleep%'", "kid")]
+  law(left and not any(name in left for of, name in s.calls() if of == "kid"), "what it left still runs", s.calls())  # a kit has commands of its own
   s.send({"key": "end", "to": "main", "stop": id})
   def asked():
     """main has no answer for kid, and nothing waits for the whole, so a person is asked and nobody else."""

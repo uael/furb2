@@ -23,5 +23,5 @@ def standing(s):
   stands("rests"); s.ask("b", "bob = await start_agent('bob')\nawait ask(str, 'work', bob, first_programs=[\"await bash('touch up; sleep 60')\"])"); s.until("work", 40, lambda: s.file("up") is not None); s.end(); stands("ended")
   db = sqlite3.connect(s.place / "bob/log")
   with db: law(db.execute("update log set said = replace(said, 'sleep 60', 'sleep 61') where kind = 'bash' and said like '%touch up; sleep 60%'").rowcount == 1, "its past was not changed, so this proves nothing")
-  db.close(); s.begin_again(); s.send({"key": "hi", "to": "bob", "ask": "hi", "answer_type": "str"})
+  db.close(); (s.place / "bob/pages").unlink(missing_ok=True); s.begin_again(); s.send({"key": "hi", "to": "bob", "ask": "hi", "answer_type": "str"})
   law("bob" in stands("halted")["why"], "who cannot go on is told as", row())
