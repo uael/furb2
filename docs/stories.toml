@@ -292,6 +292,7 @@ lines = [
   { says = "With the command that makes the past of an agent shorter he can say what must stay.", run = "walks:a person says what must stay", at = "kits/compact" },
   { says = "By one call an agent or a person reads at any time how full a past is and which parts fill it the most, in tokens.", run = "walks:a person says what must stay", at = "kits/compact" },
   { says = "In the context each file stands once, however often it was read or changed, and its versions open from there.", at = "crates/furb-window/widgets" },
+  { says = "When others change a file that an agent has before it, the agent reads the changed lines with its next message, also after a compaction.", run = "walks:others change files that an agent has before it,a compaction keeps a file that others changed", at = "kits/memory" },
 ]
 
 [[story]]
@@ -928,6 +929,7 @@ lines = [
   { says = "What asks him for a key or a token that only he can make says step by step where he makes it and where he puts it.", run = "flows:key-page", at = "crates/furb-window/widgets" },
   { says = "The settings are one calm page in groups, one for each kit, with a search, and each value is changed in its own row by a choice, a switch or a word.", run = "flows:sets-values", at = "crates/furb-window/widgets" },
   { says = "A model that cannot answer yet says why in the list of models, and enter leads to what makes it ready.", run = "window:versions", at = "crates/furb-window/widgets" },
+  { says = "One list shows the skills that are on with their size, then each other one with what it is for: a word of that finds it, there and behind $, and a key turns it on or off.", run = "window:lists_skills", at = "kits/skills" },
 ]
 
 [[story]]
