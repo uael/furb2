@@ -6,8 +6,9 @@
 
   uv run -q --no-project xtask/bench/duo.py text furb|furb-land SCENE    the words of each moment, with no window: to write a scene. ASKED=1 adds what furb-land asked its model
   uv run -q --no-project xtask/bench/duo.py shoot OUT SCENE...           OUT/MOMENT-furb.png and OUT/MOMENT-furb-land.png, from a Ghostty of its own beside that of xtask/check/real.py
+  uv run -q --no-project xtask/bench/duo.py blind OUT TO MOMENT...       TO/Q-MOMENT.png of furb and TO/W-MOMENT.png of furb-land for judges, with the name of furb covered in its first row
 
-It plays the scenes of xtask/bench/scenes.py. SIZE=66x55 is the usual one. FURB_BIN, FURB and FURB_ROOT name the build of furb, and furb-land stands in PATH.
+It plays the scenes of xtask/bench/scenes.py. A pattern of point= and press= is a regular expression. SIZE=66x55 is the usual one. FURB_BIN, FURB and FURB_ROOT name the build of furb, and furb-land stands in PATH.
 Three scenes take about a minute, so give each call few of them. Its window begins only when nobody touched the machine for five minutes."""
 import http.server, json, os, pathlib, pty, re, subprocess, sys, tempfile, threading, time
 sys.path[:0] = [os.getcwd() + "/xtask/check", os.path.dirname(os.path.abspath(__file__))]; sys.dont_write_bytecode = True
@@ -68,7 +69,15 @@ def played(side, name, kept):
     if side != "furb" and os.environ.get("ASKED"): print(*[f"--- {x[-300:]}" for x in LOG], sep="\n")
     w.over()
 
-if sys.argv[1] == "text":
+if sys.argv[1] == "blind":
+  from PIL import Image, ImageDraw
+  at, to = map(pathlib.Path, sys.argv[2:4]); to.mkdir(parents=True, exist_ok=True)
+  for name in sys.argv[4:]:
+    for letter, side in ("Q", "furb"), ("W", "furb-land"):
+      image = Image.open(at / f"{name}-{side}.png").convert("RGB"); wide, high = image.width / SIZE[0], image.height / SIZE[1]
+      if letter == "Q": ImageDraw.Draw(image).rectangle((1.6 * wide, 0, 6.6 * wide, high), fill=image.getpixel((int(wide), int(1.5 * high))))
+      image.save(to / f"{letter}-{name}.png")
+elif sys.argv[1] == "text":
   played(sys.argv[2], sys.argv[3], lambda w, side, name: print(f"===== {side} {name}\n" + "\n".join(line.rstrip() for line in w.screen.display), flush=True))
 else:
   out = pathlib.Path(sys.argv[2]).resolve(); out.mkdir(parents=True, exist_ok=True)

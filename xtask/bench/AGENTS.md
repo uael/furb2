@@ -27,12 +27,22 @@ The same real tasks in furb and in other harnesses, on one model, judged by hidd
 | oppi | Pi 1.2.0 from its own lock with one extension, and not the Pi of this machine |
 | furb-land | `furb prompt` with a provider of `config.json`. It asks for its reply as plain text. In one of two smokes it answered before the work was done. With a login of ChatGPT and no `codex.models.json` beside it, it asks `claude` instead, waits for ever and says nothing. In its programs the work of an agent is `prompt(str, "..", on=chain("name"))`: with `to=` it waits for an actor that is not there, and says nothing. `extend()` stands in its kit `furb-kit`, which `"skills": {"furb-kit": "skills/furb-kit"}` of its `config.json` turns on |
 
-## The look beside furb-land
-`look` in `xtask/check/better.toml` is what two judges said, and it lasts a week. To make it anew: `xtask/check/real.py OUT furb furb-land` draws five moments of both in a real terminal. Give the images two letters as names, in a folder with no word of furb in its path, since one judge read the path and guessed. Then two agents that begin bare, each with the images in the other order, say who wins each moment and by what. The number is how many of the ten furb takes, and a tie is nobody's.
+## How it looks and moves beside furb-land
+`look` and `motion` of `xtask/check/better.toml` are what two judges said, and each lasts a week. The number is at how many moments both of them take furb. A moment on which they differ is nobody's.
+1. `xtask/bench/duo.py shoot OUT SCENE..` plays the scenes of `xtask/bench/scenes.py` in both, at 66 by 55, and keeps an image of each moment. `duo.py text furb SCENE` first, to see that it holds.
+2. `duo.py blind OUT TO MOMENT..` gives each image a letter, and covers the name of furb in its first row: each judge had guessed by it whose is whose. `TO` lies outside of this repository, with no word of furb in its path.
+3. Two agents that begin bare, with `me.cwd` at `TO`, look at them, each in the other order, and say for each moment which one they would take, and each point with its place. One that began here got this file with its task and knew whose is whose.
+4. The motion comes from `xtask/check/real.py` with a film for each step: give the judges a sheet of twelve frames for each, all frames as files, and what a count says of them, such as the first change and the longest gap.
 
-## The same moments beside furb-land
-`xtask/bench/duo.py` plays each scene of `xtask/bench/scenes.py` in both, at 66 by 55, and keeps an image of each moment. Then two agents that begin bare look at them under two letters, each in the other order, and say for each moment which one they would take, and each point with its place. They begin with `me.cwd` at a folder outside of this repository that holds the images: one that began here got this file with its task and knew whose is whose. The motion comes from `xtask/check/real.py` with a film for each step: give the judges a sheet of twelve frames for each, all frames as files, and what a count says of them, such as the first change and the longest gap.
 A stand-in says the tokens that it used: with 1,000 in the one and 21,900 in the other the judges compared two contexts and not two windows. It says how much its model reads too: without that furb showed `22k` alone, and both judges counted a missing share against it that it does show.
+Give a way back the step that a person needs to end it: of the rewind the judges saw only its first list, and wrote that nothing says what becomes of the files, which the next step says.
+
+## What a person feels, beside furb-land
+`xtask/check/better.py --feel` measures the start, a key, the rest, the memory and the disk, also of furb-land: `--feel <a folder with nothing but it>/furb-land 'Write below' 'FURB_CONFIG_DIR={base}/conf' 'FURB_HOME={base}/furb' 'HOME={base}'`. Play the two in turn, three times each: the start of furb alone went from 0.36 to 1.19 s with the load. Its daemon names no folder in its words, so what it says of the memory there is the window alone.
+An aspect that is not measured is a loss that nobody sees. `--feel` had ended by a fault of its own for a day, and behind that furb took five times the memory of furb-land.
+
+## What the agents of a round say
+Read `after.txt` of all runs of furb side by side: a point that comes in half of them with nobody asking for it is a fault of furb, and one that comes once is a taste. Count what it costs in the logs before you send it, such as the share of all tokens read: that `write()` shows again what was just written took 4.5 % at the mean and up to 11 %.
 
 ## The public board
 The [Harness Leaderboard](https://huggingface.co/spaces/harness-hub/harness-leaderboard) gives the mean share of solved tasks over Terminal-Bench 2.1 and DeepSWE 1.1, three tries of each, for one open model at one effort, with what each task cost and took. It plays in containers of Linux, and DeepSWE with no network. Two harnesses whose difference may be 0 share a rank. Its `docs/harness-settings.md` says what each one got.
@@ -56,3 +66,5 @@ Read `judge.txt` of a run in the store before you say why it failed. Until now e
 | obsidian | No run of 13 solved it. The link text in the TOC keeps `[[Obsidian]]` as it was written, where each model resolved it. And the judge finds its cases by the title that a model gives the new rule: `Auto TOC` counts as 0 of 41 and `Auto Table of Contents` as 37, for the same work. So take its share of hidden tests for nothing | all |
 | clack | A new fetch aborts the controller of the one before it, not only ignores its answer | furb and pi on Opus, and furb, pi, opencode, goose, fx and hermes on Luna |
 | fastapi | A path that is not deprecated has no row in the counts, not one with 0. The router that is nearest wins at each level | furb on Haiku and on Luna |
+| testem | The warning on a wrong value holds the word `invalid`, as the task calls it | furb on Opus |
+| kombu | The status of a queue that has no single consumer is `None`, and no record of empty fields | furb and pi on Haiku |
