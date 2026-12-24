@@ -42,7 +42,7 @@ class Text(str):
     print(_shown(self, how))
 
 def span(lo=1, hi=-1):
-  """Show the lines lo to hi. A number below 0 counts from the end."""
+  """Show the lines lo to hi, or -40 to the end."""
   return lambda rows: range(1, len(rows) + 1)[lo - (lo > 0):hi if hi > 0 else hi + 1 or None]
 
 def grep(pattern, around=0):
@@ -62,7 +62,7 @@ class Call(asyncio.Future):
   """What runs outside. It ends awaited or not, and no restart cuts it. Its name is bound with no assignment: await bash12 works in each later reply, also after its end."""
   heard, show, what, said = False, None, None, None
   def __await__(self): return _awaits(self)
-  def so_far(self, show=None): return bash(f'cat "$TMPDIR/../jobs/{self.id}/out"', ok=None, show=show)  # what a command wrote until now
+  def so_far(self, show=None): return bash(f'cat "$TMPDIR/../jobs/{self.id}/out"', ok=None, show=show)  # what it wrote until now
   def cancel(self, msg=None):
     if calls.pop(self.id, None): send("stop", self.id)
     if own := running.get(self.id): own.cancel(msg)
@@ -115,7 +115,7 @@ def read(path, show=None):
   """The Text of a file, or the names in a folder. Your program holds it whole, and you read the lines that show picks: none without one."""
   return call("read", path, me.cwd, made=_held(path, me.cwd), show=show)
 def write(path, text: str = None):
-  """write(text) puts a changed Text in place and shows what changed, as numbers alone where your program spells it. write(path, text) makes a file. It replaces only what you read or wrote there, and changes of others at other lines stay."""
+  """write(text) puts a changed Text in place, gives it as it stands then, and shows what changed, as numbers where your program spells it. write(path, text) makes a file. It replaces only what you wrote there or read() gave, and changes of others at other lines stay."""
   at = me.cwd
   if text is None: path, text, at = _pathed(path)
   old, base = _origin(path, text, at)
@@ -178,7 +178,7 @@ def to_inbox(who, text, most=40000, row=0):
   inbox.append([who, shorten(text, most, row).encode(errors="replace").decode()])
 
 def in_history(name):
-  """Whether a part of that name stands in what you read."""
+  """Whether you read a part of that name."""
   return any(t[0] == name for t in history + inbox)
 
 def print(*x, sep=" ", end=""):
@@ -311,9 +311,20 @@ def _changes(old):
       if len(new.strip()) > 8 and (new in spelled or new in seen) or len(new) > 80 and new in before: how.known.append(f"{a + 1}-{b}" if b > a + 1 else f"{b}")
       else: shown += [min(n + 1, len(rows)) for n in range(a, min(max(a + 1, b), a + 3))]
       seen.add(new)
-    return shown
+    how.broke, around = _broke(old, rows)
+    return [*shown, *around]
   how.old = old
   return how
+
+def _broke(old, rows):
+  """Why a file of Python is none any more after a change, and the lines around that place. A program spelled the wrong lines itself, so it read their numbers alone, and learned of the fault from the next run. A file that was none before is let be: it can be a part, or of another Python."""
+  if old.path[-3:] == ".py":
+    try: ast.parse("\n".join(rows))
+    except SyntaxError as why:
+      try: ast.parse(old)
+      except SyntaxError: return "", ()
+      return f"{type(why).__name__} at line {why.lineno}: {why.msg}", range(why.lineno - 4, why.lineno + 5)
+  return "", ()
 
 def _joined(old, mine, now):
   """The text of now with your change on it, and the lines of now at which both changed. Lines that touch are one place, and the same change on both sides is none."""
@@ -324,6 +335,18 @@ def _joined(old, mine, now):
   meet = {a + n for i, j, put, a in theirs if any(i <= o[1] and o[0] <= j for o in ours) for n in range(not not put, max(len(put), 1) + 1)}
   for i, j, put, _ in sorted(ours + theirs, key=lambda o: o[:2], reverse=True): was[i:j] = put
   return "\n".join(was) if ours else "", {n: rows[n - 1] for n in sorted(meet) if n and (n < len(rows) or rows[n - 1])}
+
+async def _saw(a, error):
+  """A write over a file that you read by a command, as `cat`. When all of it stands in what you read, it replaces that. Five of five agents lost a reply to the refusal."""
+  path, text, at = a.what[1][:3]
+  try:
+    now, got = await call("read", path, at), None
+    read_ = len(now.strip()) > 20 and any(f"\n{now.strip()}\n" in f"\n{t}\n" for who, t in history + inbox if who[:5] == "from ")
+    if a.done(): return
+    if read_: got, error = await call("write", path, text, at, hashlib.sha256(now.encode()).hexdigest()), None
+  except asyncio.CancelledError: return a.cancel()
+  except Exception as why: error = str(why)
+  if not a.done(): finish(a, got, error)
 
 async def _joins(a, error):
   """A write of a text whose file changed since it was read: the change goes onto the file as it stands, unless both changed the same lines. Who kept an older Text lost a reply each time."""
@@ -355,7 +378,10 @@ def _shown(text, how, most=38000):
   key = _place(text.path, text.at)
   if key in _unread or left and not ends: _unread[key] = _unread.get(key, set()) - here | {*left}
   head = f"{text.path}, {len(here)} of {len(rows)} lines"
-  if known := ", ".join(getattr(how, "known", ())): head += f". Changed as your program spells it or as here: {known}"
+  if hasattr(how, "old"):  # a write: "0 of 44 lines" was read as if nothing had changed
+    known = ", ".join(how.known)
+    head = f"{text.path}, {len(rows)} lines. " + ("It held this text already, so nothing changed" if text == how.old else f"Changed at {known}, as your program spells it" + ", and as here:" * bool(here) if known else "Changed as here:")
+  if broke := getattr(how, "broke", ""): head += f". Before this change it was Python, and now it is none. {broke}"
   out = "\n".join(f"@{n}\n" * (n > 1 and n - 1 not in here) + rows[n - 1] for n in sorted(here))
   if not left: return f"{head}\n{out}"
   lo, hi = left[0], left[-1]
@@ -390,6 +416,8 @@ def _replace(self, old, new, *count, **named):
   own = inspect.currentframe().f_back.f_globals
   if own is not names and own.get("__name__") not in kits: return str.replace(self, old, new, *count, **named)
   if "\r" not in old: old, new = _ended(self, old), _ended(self, new)  # one that names a \r changes the line ends themselves
+  if old[:1] in (" ", "\t") and count in ((), (1,)) and not named and str.count(self, old) > 1 and len(at := [m.start() for m in re.finditer("(?m)^" + re.escape(old), self)]) == 1:  # the indent of a line, and not the end of a deeper one
+    return Text(self.path, self[:at[0]] + new + self[at[0] + len(old):], self)
   return _exact(self, old, new, *count, **named)
 
 _replace.__wrapped__, _replace.__doc__, Text.replace = _exact, _exact.__doc__, _replace
@@ -513,6 +541,7 @@ def finish(a, value, error=None):
   a.heard |= bool(a._callbacks)
   a.row = loop().row
   if a.what[0] == "write" and "holds another text" in str(error) and getattr(getattr(a.show, "old", None), "base", "") == a.what[1][3] and a.what[1][3]: return a.space.run(loop().create_task, _joins(a, error)) and None
+  if a.what[0] == "write" and str(error).endswith("you never read it: read it first"): return a.space.run(loop().create_task, _saw(a, f"{error}, by await read({a.what[1][0]!r}, span())")) and None
   try:
     if error: raise Refused(_sought(a, error))
     seen = value = a.made(value) if a.made else value
@@ -592,6 +621,7 @@ def _held(path, at, wrote=None):
     own, text, key = wrote, Text(path, got if wrote is None else wrote), _place(path, at)
     text.at, text.base = at, hashlib.sha256(text.encode()).hexdigest()
     if _bases.get(key) != text.base: _unread.pop(key, None); _news[key] = who, loop().time()
+    elif own is not None and who and not isinstance(own, Text): to_inbox(path, "It held this very text already, so nothing changed")
     _bases[key] = text.base
     if getattr(own, "path", None) == path and own.at == at: own.base = text.base  # a program goes on from what it wrote, with or without what write() gave
     return text
@@ -775,6 +805,16 @@ def _printed(v):
   """A Text that was shown already. A short one stands there again, since a model took the note in its place for a text that is hidden from it. A list that holds one, as gather() gives it, prints each as by itself."""
   if type(v) in (list, tuple) and any(isinstance(x, Text) for x in v): return "\n".join(map(_printed, v))
   return f"{v.path}: you read it already, since the lines that you picked or changed stand above. .show(span()) prints the others too" if getattr(v, "told", 0) and len(v) > 1000 else str(v)
+
+_prints = print
+
+def _print(*x, sep=" ", end=""):
+  """What a show of this turn gave whole stands there already, so a print of it alone adds nothing: each output that was looked at stood there twice."""
+  stands = lambda v: all(map(stands, v)) if type(v) in (list, tuple) and v else getattr(v, "told", 0) and any(v.strip("\n") in t for _, t in inbox)
+  if not x or not all(map(stands, x)): return _prints(*x, sep=sep, end=end)
+  if p := asking.get(): p.loud.add(program.get())
+
+_print.__wrapped__, _print.__doc__, print = _prints, _prints.__doc__, _print
 
 def _clock(p):
   """The date and the model, for it has no other clock and does not know itself: told once, when another model takes over, again half an hour later, and after a forget(). Agents that begin alike read the same until their setup is over, so it waits for that."""

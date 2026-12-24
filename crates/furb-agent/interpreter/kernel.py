@@ -88,6 +88,7 @@ class Loop(asyncio.AbstractEventLoop):
   def _timer_handle_cancelled(self, h): pass
   def create_future(self): return asyncio.Future(loop=self)
   def create_task(self, coro, context=None, **k):
+    if isinstance(coro, asyncio.Future): return coro  # a call runs since it was made, so it is its own task
     context = context or contextvars.copy_context()
     code = getattr(coro, "cr_code", None)
     if code is furb.run.__code__: context.run(program.set, coro.cr_frame.f_locals["name"])

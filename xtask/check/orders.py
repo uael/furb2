@@ -1151,24 +1151,84 @@ def opened_again(texts, Walk):
 @own("what a write shows")
 def write_shows(texts, Walk):
   """A write gave back the lines that its program had just spelled, up to a tenth of all that an agent read. It gives their numbers, and the lines alone that code made."""
-  known = "Changed as your program spells it or as here:"
-  for code, want in (("t.replace('row 3', 'a line spelled here')", f"f, 0 of 9 lines. {known} 3\n"), ("t.edit(2, 3, 'one of two\\ntwo of two')", "f, 2 of 9 lines\n@2\none of two\ntwo of two"),
-                     ("t.edit(2, 3, \"\"\"one of two\ntwo of two\"\"\")", f"f, 0 of 9 lines. {known} 2-3\n"), ("t.replace('row 3', 'made ' * 3)", "f, 1 of 9 lines\n@3\nmade made made "), ("t.replace('row 3', 'x')", "f, 1 of 9 lines\n@3\nx"),
-                     ("Text('f', re.sub('row [357]', 'made ' * 3, t), t)", f"f, 1 of 9 lines. {known} 5, 7\n@3\nmade made made "), ("t.replace('row 3', 'a line spelled here').replace('row 5', 'made ' * 3)", f"f, 1 of 9 lines. {known} 3\n@5\nmade made made "),
-                     ("t.delete(3, 4)", "f, 1 of 7 lines\n@3\nrow 5")):
+  for code, want in (("t.replace('row 3', 'a line spelled here')", "f, 9 lines. Changed at 3, as your program spells it\n"), ("t.edit(2, 3, 'one of two\\ntwo of two')", "f, 9 lines. Changed as here:\n@2\none of two\ntwo of two"),
+                     ("t.edit(2, 3, \"\"\"one of two\ntwo of two\"\"\")", "f, 9 lines. Changed at 2-3, as your program spells it\n"), ("t.replace('row 3', 'made ' * 3)", "f, 9 lines. Changed as here:\n@3\nmade made made "), ("t.replace('row 3', 'x')", "f, 9 lines. Changed as here:\n@3\nx"),
+                     ("Text('f', re.sub('row [357]', 'made ' * 3, t), t)", "f, 9 lines. Changed at 5, 7, as your program spells it, and as here:\n@3\nmade made made "), ("t.replace('row 3', 'a line spelled here').replace('row 5', 'made ' * 3)", "f, 9 lines. Changed at 3, as your program spells it, and as here:\n@5\nmade made made "),
+                     ("t.delete(3, 4)", "f, 7 lines. Changed as here:\n@3\nrow 5"), ("t.replace('row 3', 'row 3')", "f, 9 lines. It held this text already, so nothing changed\n")):
     w = Walk(texts, []); w.say(""); open_ = lambda kind: next(n for n, a in w.open.items() if a[0] == kind)
     w.give(open_("reply"), [f"t = await read('f')\nawait write({code})", 100]); w.give(open_("read"), "".join(f"row {n}\n" for n in range(1, 10))); w.give(open_("write"), True)
     if (told := [t[1] for t in w.furb.history + w.furb.inbox if t[1].startswith("f, ")]) != [want]: return f"{code} shows {told} and not {want!r}"
   long = "a line that an earlier program spelled, which costs as much again each time that it is shown"
-  for row, want in ((long, f"f, 0 of 3 lines. {known} 2\n"), ("a short one", "f, 1 of 3 lines\n@2\na short one")):
+  for row, want in ((long, "f, 3 lines. Changed at 2, as your program spells it\n"), ("a short one", "f, 3 lines. Changed as here:\n@2\na short one")):
     w = Walk(texts, []); w.say(""); w.give(open_("reply"), [f"row = {row!r}\nprint(1)", 100])
     w.give(open_("reply"), ["t = await read('f')\nawait write(t.replace('two', row))", 100]); w.give(open_("read"), "one\ntwo\nthree\n"); w.give(open_("write"), True)
     if (told := [t[1] for t in w.furb.history + w.furb.inbox if t[1].startswith("f, ")]) != [want]: return f"what an earlier program spelled shows {told} and not {want!r}"
+  w = Walk(texts, []); w.say(""); w.give(open_("reply"), ["t = await read('f')\nawait write('f', t[:3] + t[3:])", 100]); w.give(open_("read"), "one\ntwo\n"); w.give(open_("write"), True)
+  if not any("held this very text already" in t[1] for t in w.furb.history + w.furb.inbox): return "a str that changes nothing is written in silence"
+
+PLANTS += [("a str that changes nothing is written in silence", "    elif own is not None and who and not isinstance(own, Text): to_inbox", "    elif False: to_inbox")]
+
+@own("a file that a command printed")
+def catted(texts, Walk):
+  """Five of five agents read a file by `cat`, wrote it whole and were refused, since they had never read it. All of it stood in what they had read."""
+  now, late = "one line of the file\nand another one\n", "f stands already, and you never read it: read it first"
+  for shown, want in ((now, True), (now + "end\n", True), ("one line of the file\n", False), ("", False)):
+    w = Walk(texts, []); w.say(""); open_ = lambda kind: [n for n, a in w.open.items() if a[0] == kind]
+    w.give(open_("reply")[0], ["print(await bash('cat f'))", 100]); w.give(open_("bash")[0], [0, shown])
+    w.give(open_("reply")[0], ["await write('f', 'all')\nprint('it', 'stands')", 100]); w.give(open_("write")[0], None, late); w.give(open_("read")[0], now)
+    if want != bool(open_("write")): return f"after {shown!r} was read the write is {'refused' if want else 'sent'}"
+    if want:
+      if (words := w.open[open_("write")[0]][2])[1] != "all" or words[3] != hashlib.sha256(now.encode()).hexdigest(): return f"it writes {words}"
+      w.give(open_("write")[0], True)
+    if (want and "it stands" or late + ", by await read('f', span())") not in (told := "".join(t[1] for t in w.furb.history + w.furb.inbox)): return f"after {shown!r} it reads {told[-500:]}"
+
+PLANTS += [
+  ("a file that cat printed was never read", "read_ = len(now.strip()) > 20 and", "read_ = False and"),
+  ("a part of a file passes for all of it", 'any(f"\\n{now.strip()}\\n" in f"\\n{t}\\n"', 'any(f"\\n{now.strip()[:20]}" in f"\\n{t}\\n"'),
+]
+
+@own("a print of what a show gave")
+def once(texts, Walk):
+  """`print(await bash(.., show=span()))` put each output twice into one turn, and three of five agents of a cheap model asked why. A later print of it, or one of more than the show gave, prints."""
+  for codes, show, want in ((["got = await bash('ls', show=span())\nprint(got)"], "", 1), (["got = await bash('ls', show=span())\nprint([got])"], "", 1), (["got = await bash('ls', show=span())\nprint('it is', got)"], "", 2), (["got = await bash('ls', show=span())", "print(got)"], "", 2), (["got = await bash('ls', show=span(1, 1))\nprint(got)"], "", 1)):
+    w = Walk(texts, []); w.say(""); open_ = lambda kind: [n for n, a in w.open.items() if a[0] == kind]
+    for code in codes:
+      if not open_("reply"): w.say("")
+      w.give(open_("reply")[-1], [code, 100])
+      if open_("bash"): w.give(open_("bash")[0], [0, "a door\na gate"])
+    if (seen := "".join(t[1] for t in w.furb.history + w.furb.inbox).count("a gate")) != want: return f"{codes} shows it {seen} times and not {want}"
+
+PLANTS += [("a print of what stands above gives it once more", "  if not x or not all(map(stands, x)): return _prints", "  if True: return _prints")]
+
+@own("an indent that is the end of a deeper one")
+def indents(texts, Walk):
+  """`  go()` also stands at the end of `    go()`, so a change of the one line was refused for standing there twice."""
+  was = "Text('f', 'if a:\\n    go()\\n  go()\\n  end\\n')"
+  for code, want in ((f"{was}.replace('  go()\\n', '  no()\\n')", "if a:|    go()|  no()|  end|"), (f"{was}.replace('  go()\\n', '  no()\\n').undo()", "if a:|    go()|  go()|  end|"), (f"{was}.replace('  go()\\n', '', 2)", "if a:|    end|"), (f"{was}.replace('go()\\n', '')", "stands there 2 times"), ("Text('f', '  go()\\n  go()\\n').replace('  go()\\n', '')", "stands there 2 times")):
+    w = Walk(texts, []); w.say(""); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [f"got = {code}\nprint(got.replace('\\n', '|', 0))", 100])
+    if want not in (told := "".join(t[1] for t in w.furb.history + w.furb.inbox if t[0].startswith("from "))): return f"{code} gives {told[-400:]}"
+
+PLANTS += [("an indent finds the end of a deeper one", 'if old[:1] in (" ", "\\t") and count in ((), (1,))', "if False")]
+
+@own("a write that breaks a file of Python")
+def broken(texts, Walk):
+  """A change left a `try:` with nothing in it. Its program had spelled that line, so the write gave its number alone, and the next run told of the fault."""
+  good, bad = "a = 1\nif a:\n  b = 2\nc = 3\n", "t.replace('  b = 2', 'b = 23456789')"
+  for path, was, code, want in (("f.py", good, bad, True), ("f.py", good, "t.replace('  b = 2', '  b = 23456789')", False), ("f.py", "def\n" + good, bad, False), ("f.txt", good, bad, False)):
+    w = Walk(texts, []); w.say(""); open_ = lambda kind: next(n for n, a in w.open.items() if a[0] == kind)
+    w.give(open_("reply"), [f"t = await read({path!r})\nawait write({code})", 100]); w.give(open_("read"), was); w.give(open_("write"), True)
+    [told] = [t[1] for t in w.furb.history + w.furb.inbox if t[1].startswith(f"{path}, ")]
+    if want != ("now it is none. IndentationError at line 3: expected an indented block" in told and "\nif a:\nb = 23456789\nc = 3" in told) or not want and "none" in told: return f"{code} on {path} tells {told}"
+
+PLANTS += [
+  ("a write that breaks a file of Python says nothing", 'how.broke, around = _broke(old, rows)', 'how.broke, around = "", ()'),
+  ("a file that was no Python before is told as broken", 'except SyntaxError: return "", ()', "except SyntaxError: pass"),
+]
 
 @own("what a hook takes")
 def signed(texts, Walk):
   """What each hook takes was read anew at every event, which was a quarter of all the time of an agent."""
-  w = Walk(texts, ["agents", "compact"]); w.say("one"); event = "set", "a.b", 1, None, None, None; w.step(*event); inspect, read = w.furb.inspect, []; real = inspect.signature
+  w = Walk(texts, []); w.step("kit", "hears", "@on('set')\ndef _hears(key, value): pass", {}); w.say("one"); event = "set", "a.b", 1, None, None, None; w.step(*event); inspect, read = w.furb.inspect, []; real = inspect.signature
   inspect.signature = lambda f, *x, **k: read.append(f.__name__) or real(f, *x, **k)
   try: w.step(*event); w.step(*event)
   finally: inspect.signature = real
@@ -1414,6 +1474,7 @@ def told(texts, Walk):
     ("a word that is misspelled", ["x = 1\nawiat bash('two')"], None, "invalid syntax", None),
     ("a task in the background", ["async def watch():\n  await bash('one')\n  raise ValueError('it broke')\nt = asyncio.create_task(watch())", "pass"], [0, ""], "ValueError: it broke", None),
     ("a task that is awaited", ["async def watch(): raise ValueError('it broke')\ntry: await asyncio.create_task(watch())\nexcept ValueError: pass\nprint('on')"], None, "on", "it broke"),
+    ("a call as a task of asyncio", ["t = asyncio.create_task(bash('one'))\nprint('ran', await t)"], [0, "its end"], "ran its end", "coroutine"),
     ("a show that fails", ["got = await bash('one', show=lambda rows: rows.none)\nprint('on', got)"], [0, "its end"], "on its end", None),
     ("a show of what failed", ["await bash('one', show=grep('needle'))"], [1, f"{long}\nneedle\n{long}"], "@9001\nneedle", None),
     ("half a character", ["print(chr(0xd83d), 'half')"], None, "? half", None),
@@ -1426,6 +1487,8 @@ def told(texts, Walk):
     if not any(reads in one for one in seen): return f"{name}: the agent reads {seen}"
     if never and any(never in one for one in seen): return f"{name}: the agent reads {seen}"
     if not any(a[0] == "reply" for a in w.open.values()): return f"{name}: nobody is asked what now"
+
+KERNEL_PLANTS += [("a call is refused as a task", "    if isinstance(coro, asyncio.Future): return coro", "    if False: pass")]
 
 @own("a pattern that is none stops the line that gives it")
 def early(texts, Walk):
