@@ -2,7 +2,7 @@
 //! log and knows no other agent: a word to one goes out as a line of a client, and what comes of it comes back to the call.
 use crate::{Fault, Result, call::{self, Call}, client::{News, refused, text}, disk::{Held, note}, home::Home, look, people::needs, work::{Done, Made, Opened, Snapshot, Task, Work, ended, prints, sum}};
 use furb_agent::{Interpreter, Said, Sandbox, Stopped};
-use furb_config::{Known, Run, Texts, Wish, event, near};
+use furb_config::{Known, Run, TRUST, Texts, Wish, event, near};
 use furb_log::{Event, Log, Memory, Open, PAGE, Rest, STOP, Step, kind};
 use furb_machine::{files::{self, Basis, Got, Outcome, Wanted, digest}, job::{self, Spec}};
 use furb_protocol::May;
@@ -458,6 +458,14 @@ impl Session {
   }
 }
 
+/// The key, the value and the place that a line such as `/config <key> <value> place=here` names. A line with a key alone has an empty value.
+pub(crate) fn setting(line: &str) -> Option<(&str, String, &str)> {
+  let rest = line.strip_prefix('/').unwrap_or(line).strip_prefix("config")?.strip_prefix(char::is_whitespace)?;
+  let place = rest.split_whitespace().find_map(|word| word.strip_prefix("place=")).unwrap_or_default();
+  let mut words = rest.split_whitespace().filter(|word| !word.starts_with("place=")).map(|word| ["key=", "value="].iter().find_map(|name| word.strip_prefix(name)).unwrap_or(word));
+  Some((words.next()?, words.collect::<Vec<_>>().join(" "), place))
+}
+
 /// Events, on their way into the agent.
 impl Session {
   fn receive(&mut self, event: Event) -> Result<()> {
@@ -504,6 +512,9 @@ impl Session {
     if one.value.is_null() || one.value == "" {
       return self.end(&call, config.told(&one.key).map(|told| json!(told)));
     }
+    if one.key == TRUST {
+      return self.end(&call, Err("only a person says yes to what a folder brings: he types /config trust yes himself".to_owned()));
+    }
     let wish = Wish { key: one.key, value: one.value, place: one.place };
     self.wants.push(Want::Do(Task::Apart { call, work: Box::new(move || config.set(&wish).map(|told| ended(json!(told)))) }));
     Ok(())
@@ -512,15 +523,13 @@ impl Session {
   /// Why a command cannot be. It is looked at before the log holds it, so a secret that stands in it is never kept.
   fn refuses(&self, line: &str) -> Option<String> {
     let names: Vec<&str> = self.commands.now.as_array().into_iter().flatten().filter_map(|one| one.get("name")?.as_str()).collect();
-    let line = line.strip_prefix('/').unwrap_or(line);
-    let (name, rest) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
+    let name = line.strip_prefix('/').unwrap_or(line).split(char::is_whitespace).next().unwrap_or_default();
     // An agent that has not told its commands yet, as one that is only being created, answers for itself.
     if !names.is_empty() && !names.contains(&name) {
       return Some(format!("no command has the name /{name}{}", near(name, names.into_iter())));
     }
-    let mut words = rest.split_whitespace().filter(|word| !word.starts_with("place=")).map(|word| ["key=", "value="].iter().find_map(|name| word.strip_prefix(name)).unwrap_or(word));
-    let (key, value) = (words.next()?, words.collect::<Vec<_>>().join(" "));
-    if name == "config" && !value.is_empty() { self.home.config.wants(key, &json!(value)).err() } else { None }
+    let (key, value, _) = setting(line)?;
+    if value.is_empty() { None } else { self.home.config.wants(key, &json!(value)).err() }
   }
 
   /// Take a question back that a client asked with this key. One that waits still is never heard. The client hears that it has ended.

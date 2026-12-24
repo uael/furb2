@@ -77,6 +77,8 @@ pub(super) struct Running {
   checking: bool,
   /// Why the files could not be read, as it was last told.
   warned: String,
+  /// The digest of what waits for a yes of the person, as it was last told.
+  waits: String,
 }
 
 /// Whether texts run from the start, and in each agent that is open.
@@ -201,6 +203,11 @@ impl Host {
         self.tell(MAIN, None, ["@people", &why])?;
       }
       self.bring(config)?;
+    }
+    // The key holds what waits, so a session that starts again says it no second time.
+    let (what, said) = self.home.config.waits().unwrap_or_default();
+    if mem::replace(&mut self.running.waits, what.clone()) != what && !what.is_empty() {
+      self.tell(MAIN, Some(format!("not trusted {what}")), ["@people", &said])?;
     }
     self.compare()?;
     self.grant(true)

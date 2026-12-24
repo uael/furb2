@@ -18,6 +18,10 @@
 //! does with some models alone: it holds over what that file and those before it say for all models. Kits stand in `.furb/kits` of the folder
 //! of the session, in that of the project, in the home of furb and in furb itself. Of two with one name, the first of these places wins.
 //!
+//! What a project brings, its file and its kits, counts only once the person said yes to it, as it was then. Until then a value gives way to the
+//! next file, and a kit is as if it were not there. The setting [`TRUST`] keeps what he said, in the part of his own file for that very folder
+//! and nowhere else. So a folder that somebody cloned starts nothing, and a change that a pull brings waits again.
+//!
 //! A secret never stands in a setting. Its value names the file, the variable or the keychain that holds it.
 //!
 //! # The words of this page
@@ -136,6 +140,10 @@ pub struct Source {
   pub text: String,
 }
 
+/// The setting that holds what the person said yes to of all that a folder brings. [`Config::set`] cannot know who asks, so its caller lets only a
+/// person say it.
+pub const TRUST: &str = "trust";
+
 /// The name of the kernel among the texts. No kit has it, since no folder can.
 pub const KERNEL: &str = "/kernel";
 
@@ -186,7 +194,10 @@ impl Config {
   /// Each setting for a person, with what it does and the line that gives it, or only those under a key. What is wrong stands at the end.
   pub fn told(&self, which: &str) -> Outcome<String> { self.0.told(which) }
 
-  /// All settings and all that is wrong, as a session gives them to a window.
+  /// What this folder brings and nobody said yes to: a digest that is another one once any of it changes, and the words that ask a person for it.
+  pub fn waits(&self) -> Option<(String, String)> { self.0.waits() }
+
+  /// All settings, all that is wrong and all that waits for a yes, as a session gives them to a window.
   pub fn said(&self) -> Value { self.0.said() }
 
   /// A JSON Schema of `furb.toml` with each key that these kits have.
@@ -197,6 +208,8 @@ impl Config {
 
   /// Writes a setting into the file where it counts, and tells the file, the line, the old value and the new one. All else in that file
   /// stays as it stands. These settings do not change: read them [`again`](Self::again).
+  ///
+  /// What it writes into the file of the project counts at once, and so does a kit that waited and is turned on for this folder or in that file.
   pub fn set(&self, wish: &Wish) -> Outcome<String> { self.0.set(wish) }
 }
 
@@ -222,8 +235,8 @@ impl Config {
     self.0.needed(name)
   }
 
-  /// The kit of this name when a program of it may run beside the window of the person, or why it may not. A kit that came with a folder is
-  /// not enough for that: the person must have turned it on for that folder himself.
+  /// The kit of this name when a program of it may run beside the window of the person, or why it may not. A kit that an agent made in the
+  /// folder of the session may not: the person must have turned it on for this folder himself.
   pub fn trusts(&self, name: &str) -> Outcome<&Kit> { self.0.trusts(name) }
 
   /// The first kit that is on and answers for a model, such as `opus/high`, or which models they answer for.

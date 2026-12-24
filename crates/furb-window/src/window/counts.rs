@@ -54,7 +54,7 @@ fn a_key() {
   fs::remove_file(&path).unwrap();
   let mut parts = Parts { sandbox, painter: Painter::default(), row: 0, bump: Bump::new(), next: Events::default(), events: Events::default() };
   parts.next.add(&("open", json!({"id": "x", "folder": "~/room", "offset": 0, "width": 100, "height": 30}), ())).unwrap();
-  parts.next.add(&("kit", "furb", text("window/widgets.py") + "\u{c}side.py\n" + &text("window/side.py") + "\u{c}inner.py\n" + &text("window/inner.py") + "\u{c}chips.py\n" + &text("window/chips.py") + "\u{c}palette.py\n" + &text("window/palette.py") + "\u{c}recall.py\n" + &text("window/recall.py"), 0)).unwrap();
+  parts.next.add(&("kit", "furb", text("window/widgets.py") + "\u{c}side.py\n" + &text("window/side.py") + "\u{c}inner.py\n" + &text("window/inner.py") + "\u{c}chips.py\n" + &text("window/chips.py") + "\u{c}palette.py\n" + &text("window/palette.py") + "\u{c}recall.py\n" + &text("window/recall.py") + "\u{c}waits.py\n" + &text("window/waits.py"), 0)).unwrap();
   parts.step("");
   for n in 1..=200 {
     let entry = json!({"n": n, "agent": "main", "row": n, "cause": 0, "at": 1e9, "said": ["message", "@bob", "@people", "", format!("thing **{n}** of many")], "undone": null});

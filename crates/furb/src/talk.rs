@@ -133,6 +133,9 @@ pub(crate) fn run(model: Option<&str>, text: &str) -> Result<()> {
   let (place, mut daemon, mut fault) = (here.site.session.clone(), Daemon::new(true), String::new());
   let mut kits = BTreeSet::new();
   note(&format!("the session is {}. Reach it with furb --in {id}", place.display()))?;
+  if let Some((_, why)) = here.config().waits() {
+    note(&why)?;
+  }
   let got = asked(&here, &mut daemon, (task, text), |line| happened(line, &mut fault, &mut kits));
   daemon.end().and_then(|()| stop_jobs(&place)).map_err(Fault::at(&place))?;
   print(&got?)

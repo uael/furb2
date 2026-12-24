@@ -61,11 +61,14 @@ def missing(law):
     told += [f"{p.relative_to(ROOT)}:{n}: {row.strip()[:120]}" for p in where for n, row in enumerate(p.read_text().splitlines(), 1) if re.search(never, row)][:3]
   return told if case or at or never else ["it names no case, no line and nothing that must not exist"]
 
-def built(copy): return subprocess.run(["nice", "-n", "10", "cargo", "+1.100.1", "build", "-q", "-j", "6", "-p", "furb", "--config", "build.warnings='allow'"], cwd=copy, capture_output=True, text=True)
+# The build of the caller, as in a trial, would be played in place of the one with the fault.
+OWN = {name: value for name, value in os.environ.items() if name not in ("FURB", "FURB_ROOT", "FURB_BIN", "CARGO_TARGET_DIR")}
+
+def built(copy): return subprocess.run(["nice", "-n", "10", "cargo", "+1.100.1", "build", "-q", "-j", "6", "-p", "furb", "--config", "build.warnings='allow'"], cwd=copy, env=OWN, capture_output=True, text=True)
 
 def played(case, copy):
   check, _, words = case.partition(" ")
-  return subprocess.run(["uv", "run", "-q", "--no-project", check, *words.split()], cwd=copy, capture_output=True, text=True)
+  return subprocess.run(["uv", "run", "-q", "--no-project", check, *words.split()], cwd=copy, env=OWN, capture_output=True, text=True)
 
 def planted(name, law, copy):
   """Whether the case of a law falls once its line is broken, in a copy of this tree that keeps its build."""

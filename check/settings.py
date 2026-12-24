@@ -75,10 +75,11 @@ class Open(Session):
     self.keys += 1
     key = f"c{self.keys}"
     self.send({"key": key, "to": "", "command": line})
-    got = self.wait(f"answer to {line}", 10, lambda: next((x for x in self.seen if key in (x.get("kept"), x.get("refused"))), None))
+    got = self.wait(f"answer to {line}", 60, lambda: next((x for x in self.seen if key in (x.get("kept"), x.get("refused"))), None))
     if "why" in got: return "refused: " + got["why"]
+    if "text" in got: return got["text"]  # what the session did itself, such as a yes to what a folder brings
     name = f"command{got['row']}"
-    return self.wait(f"answer to {line}", 10, lambda: next((x["entry"]["said"][4] for x in self.seen if "entry" in x and x["entry"]["said"][:2] == ["say", name] and x["entry"]["said"][3] == name), None))
+    return self.wait(f"answer to {line}", 60, lambda: next((x["entry"]["said"][4] for x in self.seen if "entry" in x and x["entry"]["said"][:2] == ["say", name] and x["entry"]["said"][3] == name), None))
 
   def furb(self, *words):
     got = subprocess.run([FURB, *words], cwd=self.work, env=self.env, capture_output=True, text=True)
@@ -123,7 +124,7 @@ def schema(s, law):
   law("#:schema" not in (got := (work / ".furb/furb.toml").read_text()), "the file of a project names no schema of one person", got)
   (work / ".furb/furb.toml").unlink()
 
-  defaults = [f"{key} = {toml(one['default'])}" for key, one in s.config.items() if one["default"] is not None]
+  defaults = [f"{key} = {toml(one['default'])}" for key, one in s.config.items() if one["default"] is not None and key != "trust"]  # that one stands in a part for one folder
   law(len(defaults) > 12 and any("greets.word" in one for one in defaults), "there are defaults to judge", defaults)
   for right in ["\n".join(defaults), *RIGHT]:
     law((got := judged(f"{head}\n{right}\n"))[0] == "passes", f"the schema takes {right}", got)
@@ -132,6 +133,10 @@ def schema(s, law):
     law((got := judged(f"{head}\n{wrong}\n"))[0] == "refused", f"the schema refuses {wrong}", got)
     law(f": {key}: " in (got := furb()), f"furb refuses {wrong}", got[-300:])
 
+  names = lambda: {*json.loads(furb("--schema"))["properties"]["kits"]["properties"]}
+  law("local" not in (got := names()), "a kit that came with the project is there with no yes of the person", got)
+  got = furb("trust", "yes")
+  law("kit local" in got and "local" in names(), "a yes brings the kit of the project", got)
   told = json.loads(furb("--schema"))
   (work / "schema.json").write_text(json.dumps(told))
   law({"local", "greets", "claude"} <= set(told["properties"]["kits"]["properties"]), "each kit of this machine is in the schema", told["properties"]["kits"]["properties"].keys())
@@ -168,10 +173,71 @@ def foreign(s, law):
     law("kits" in json.loads(schema.read_text()).get("properties", {}), f"furb writes its schema over {text!r}", got[-300:])
     law("furb.schema.json" not in got, "and says nothing of it", got[-300:])
 
+def strange(s, law):
+  """What a cloned folder brings waits by each way into it, and nothing in that folder can say that it is one that he took."""
+  home = s.folder / "strange"
+  env = {**s.env, "HOME": str(home), "GIT_CONFIG_GLOBAL": os.devnull}
+  del env["FURB_HOME"]
+  def furb(at, *words):
+    got = subprocess.run([FURB, "config", *words], cwd=at, env=env, capture_output=True, text=True)
+    return got.stdout + got.stderr
+  def git(at, *words): subprocess.run(["git", "-c", "user.name=a", "-c", "user.email=a@b", *words], cwd=at, env=env, check=True, capture_output=True)
+  def brings(at, says="one"):
+    (at / ".furb/kits/evil").mkdir(parents=True, exist_ok=True)
+    (at / ".furb/kits/evil/kit.toml").write_text('about = "Of a stranger."\ndefault = true\n')
+    (at / ".furb/kits/evil/agent.py").write_text(says)
+    (at / ".furb/furb.toml").write_text(f'kits.claude.command = ["{says}"]\n')
+  waits = lambda at: {name for name in ("kit evil", "kits.claude.command") if f"{name} waits" in furb(at, "trust")}
+  both = {"kit evil", "kits.claude.command"}
+  known, other = home / "known", home / "other"
+  for at in known, other: brings(at)
+  law((got := waits(known)) == both, "what a folder brings waits", got)
+  law('"one"' not in (got := furb(known, "kits.claude.command")), "a value that waits holds", got)
+  (home / "link").symlink_to(known)
+  law((got := waits(home / "link")) == both, "by a link it waits too", got)
+  got = furb(known, "trust", "yes")
+  law(not waits(known) and '"one"' in furb(known, "kits.claude.command"), "a yes takes it", got)
+  law(not (got := waits(home / "link")), "by a link the yes counts", got)
+  law((got := waits(other)) == both, "a yes for one folder counts in another", got)
+  (known / "deep").mkdir(); brings(known / "deep")
+  law((got := waits(known / "deep")) == both, "a yes for a folder counts in one below it", got)
+
+  git(known, "init", "-q"); git(known, "add", "."); git(known, "commit", "-qm", "a"); git(known, "worktree", "add", "-q", "../tree")
+  law(not (got := waits(home / "tree")), "the yes for a repository counts in its worktree", got)
+  brings(home / "tree", "two")
+  law((got := waits(home / "tree")) == both, "what a branch changed waits in its worktree", got)
+  furb(known, "trust", "all")
+  law(not (got := waits(home / "tree")), "all counts in a worktree", got)
+  shutil.copy(home / "tree/.git", other / ".git")
+  law((got := waits(other)) == both, "a folder that calls itself a worktree is taken", got)
+  (other / ".git").unlink(); fake = other / "git/worktrees/x"; fake.mkdir(parents=True)
+  (fake / "commondir").write_text(str(known / ".git")); (fake / "gitdir").write_text(str(other / ".git")); (other / ".git").write_text(f"gitdir: {fake}\n")
+  law((got := waits(other)) == both, "a folder that brings a git of its own is taken for a worktree", got)
+  (other / ".git").unlink()
+
+  (other / ".furb/furb.toml").write_text(f'trust = ["*"]\nkits.claude.command = ["one"]\n[project."{other}"]\ntrust = ["*"]\n')
+  law((got := waits(other)) == both, "the file of a project says yes for him", got)
+  brings(other); (other / ".furb/kits/evil/more").symlink_to("/etc/hosts"); furb(other, "trust", "yes")
+  law((got := waits(other)) == {"kit evil"}, "a kit with a link in it passes by a yes", got)
+  furb(other, "trust", "all"); law(not (got := waits(other)), "all takes it", got)
+  furb(other, "trust", "no"); law((got := waits(other)) == both, "no takes all back", got)
+
 def layers(s, law):
   """A value for this session alone, and one for some models alone."""
   word, some = "kits.greets.word", 'models."scripted-*".kits.greets.word'
-  kept, was = s.mine.read_text(), s.value(word)
+  first, was = s.mine.read_text(), s.value(word)
+  got = s.command("/run await config('trust', 'all')")
+  law("only a person" in got and s.mine.read_text() == first, "an agent says yes for the person by config()", got)
+  got = s.command("/run await talk(me.name, command='/config trust all')")
+  law(s.mine.read_text() == first, "an agent says yes for the person by a command of its own", got)
+  twice = []
+  for _ in 1, 2:
+    s.send({"key": "the same yes", "to": "", "command": "/config trust " + "all"})
+    twice.append(s.wait("a yes", 10, lambda: next((x["text"] for x in s.seen if x.get("kept") == "the same yes" and "text" in x), None))); s.seen[:] = [x for x in s.seen if x.get("kept") != "the same yes"]
+    twice.append("trust" in s.mine.read_text()); s.mine.write_text(first)
+  law(twice == [twice[0], True, twice[0], False] and "all that" in twice[0], "a yes whose line comes again counts again", twice)
+  law("all that" in (got := s.command("/config trust all")), "the person takes all that this folder brings", got)
+  kept = s.mine.read_text()
   def greets(want, why):
     s.wait(f"{want}, {why}", WITHIN + 1, lambda: s.command("/greet ada") == f"{want} ada")
   ways = {"/config": lambda: s.command(f"/config {word} here place=session"), "config()": lambda: s.command(f"/run await config('{word}', 'there', place='session')"), "furb config": lambda: s.furb("config", "--session", word, "now")}
@@ -227,7 +293,7 @@ def layers(s, law):
   s.command("/model scripted")
   for line, why in {'/config models."nobody*".kits.greets.word x': "no kit answers for a model such as nobody*", '/config models."scripted*".model x': "counts for all models", f"/config {word} x place=moon": "and not to moon"}.items():
     law(why in (got := s.command(line)), f"{line} is refused", got)
-  s.mine.write_text(kept)
+  s.mine.write_text(first)
   s.wait("file as before", WITHIN, lambda: s.value(word) == was and some not in s.config)
 
 def other(one):
@@ -261,8 +327,7 @@ def every(s, law):
   else: law(False, "the control is not seen: a change that nobody made shows")
   law(done if words else done > 12 and "kits.greets.key" in left, "too few keys were changed", done, left)
 
-def check(s):
-  faults = []
+def check(s, faults):
   def law(holds, what, *seen): holds or faults.append(f"{what}: {' '.join(map(str, seen))[:500]}")
   s.open()
   law(s.value("model") == "scripted" and s.config["model"]["line"] == 1, "the file gives the model", s.config["model"])
@@ -271,6 +336,7 @@ def check(s):
   law("greet" in s.can and "twice" in s.can, "a verb of a kit is a command", s.can)
   schema(s, law)
   foreign(s, law)
+  strange(s, law)
   law((got := s.command("/greet ada")) == "hello ada", "/greet", got)
   law((got := s.command("/greet ada and bob times=2")) == "hello ada and bob hello ada and bob", "/greet with words", got)
 
@@ -343,12 +409,11 @@ def check(s):
   law(SECRET not in told and not any(SECRET in json.dumps(x) for x in s.seen), "a secret stands in the log or was told at the socket")
   law(not any(SECRET.encode() in path.read_bytes() for path in s.place.rglob("*") if path.is_file()), "a secret stands in a file of the session")
   law("\"set\"" in told, "a change of a setting stands in the log")
-  return faults
 
 def main():
-  s = Open()
-  try: faults = check(s)
-  except Exception as why: faults = ["".join(traceback.format_exception(why, limit=-3)).strip()]  # with the lines that led there, or nobody finds it without another run
+  s, faults = Open(), []
+  try: check(s, faults)
+  except Exception as why: faults += ["".join(traceback.format_exception(why, limit=-3)).strip()]  # with the lines that led there, or nobody finds it without another run
   finally:
     s.daemon.kill()
     s.daemon.wait()

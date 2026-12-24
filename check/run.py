@@ -53,7 +53,7 @@ class Where:
   def end(self):
     if self.box: subprocess.run(["docker", "kill", self.box], capture_output=True)
 
-def case(base, name, *words):
+def folder(base, name, *words):
   """A folder of work with the stand-in as a kit of its own, and the replies that it gives."""
   work = base / name
   kit = work / ".furb/kits/scripted"
@@ -66,6 +66,10 @@ def case(base, name, *words):
   return work
 
 def judge(base, where, see):
+  def case(base, name, *words):
+    work = folder(base, name, *words)
+    where.ran([where.furb, "config", "trust", "all"], work)  # nothing that a folder brings counts before that
+    return work
   def run(work, model="scripted"):
     began = time.monotonic()
     got = where.ran([where.furb, "run", "--model", model, "the task"], work, {"WORDS": str(work / "words")})
@@ -108,6 +112,9 @@ def judge(base, where, see):
 
   work = case(base, "unknown", "answer(1)")
   holds(work, run(work, "nobody-answers"), 1, err="no kit that is on answers for the model nobody-answers")
+
+  work = folder(base, "brought", "answer(1)")  # as somebody clones it
+  holds(work, run(work), 1, err="the kit scripted answers for the model scripted, and it does not count yet")
 
   work = case(base, "broken", 'answer("never")')
   got = where.ran([where.furb, "run", "--model", "scripted", "the task"], work, {"FURB_INTERPRETER": "/nowhere"})

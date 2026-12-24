@@ -84,6 +84,8 @@ class Place:
     os.chmod(os.path.join(kit, 'model.py'), 0o755)
     self.put('.furb/kits/scripted/plays.json', json.dumps(PLAYS))
     self.put('.furb/furb.toml', 'model = "scripted"\nkits.scripted.on = true\n')
+    os.makedirs(os.path.join(self.base, 'h'))
+    self.put('../h/furb.toml', '[project."%s"]\ntrust = ["*"]\n' % self.work)  # what a project brings waits for the yes of the person
     self.put('a.txt', 'old\n')
     self.env = dict(os.environ, HOME=os.path.join(self.base, 'home'), FURB_HOME=os.path.join(self.base, 'h'), FURB_ROOT=TEXTS, USER='ada', FURB_MCP_IDLE='20')
     self.env.pop('XDG_STATE_HOME', None)  # else an image goes to the home of the person
@@ -589,6 +591,7 @@ def conforms(program, tck, more):
     home, kit = os.path.join(place.base, 'h'), os.path.join(place.work, '.furb/kits/scripted')
     with open(os.path.join(kit, 'model.py'), 'w') as file:
       file.write(MODEL.replace("plays[history[at][1].split('\\n[')[0].split()[-1]]", "plays.get(history[at][1].split('\\n[')[0].split()[-1], plays['short'])"))
+    shutil.rmtree(home)
     shutil.move(os.path.join(place.work, '.furb'), home)
     env = [word for name in ('HOME', 'FURB_HOME', 'FURB_ROOT', 'USER') for word in ('--agent-env', '%s=%s' % (name, place.env[name]))]
     ran = subprocess.run(['uv', 'run', 'acp-tck', '--agent-cwd', place.work, '--timeout', '20', '--test-timeout', '60', '--cancel-prompt', 'Be slow', *more, *env, '--', sys.executable, program], cwd=tck, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -607,7 +610,6 @@ def real(program, settings):
   place = Place(program)
   try:
     shutil.rmtree(os.path.join(place.work, '.furb'))
-    os.makedirs(os.path.join(place.base, 'h'))
     shutil.copy(settings, os.path.join(place.base, 'h/furb.toml'))
     place.env['HOME'] = os.path.expanduser('~')
     place.put('stub.py', STUB)

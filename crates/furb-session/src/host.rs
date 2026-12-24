@@ -11,12 +11,12 @@ use crate::{
   look,
   people::{People, account},
   pool::Pool,
-  session::{BORN, Session, Stand, Want, born_at, flows, known, named},
+  session::{setting, BORN, Session, Stand, Want, born_at, flows, known, named},
   work::{self, Done, Task, apart},
 };
 use compio::{net::{UnixListener, UnixStream}, time::sleep};
 use furb_agent::Interpreter;
-use furb_config::{Config, Known, Shipped};
+use furb_config::{Config, Known, Shipped, TRUST, Wish};
 use furb_log::{Birth, Event, Log, Memory, Out, kind};
 use furb_machine::{files::{Outcome, Places}, job, now};
 use furb_protocol::{Asked, Begin, Caller, End, Look, MAIN, May, Refused, Stage, What, Whom, Words};
@@ -490,8 +490,8 @@ impl Host {
         Err(why) => return self.put(client, &refused(&key, &why)),
       },
     };
-    if let Some(words) = command.as_ref().map(|line| line.split_whitespace().collect::<Vec<_>>()) && let ["/allow", name, may] = words.as_slice() {
-      return self.allow(&who, &key, (name, may)).and_then(|line| self.put(client, &line));
+    if let Some(line) = command.as_deref() && let Some(told) = self.itself((&who, person), &key, line)? {
+      return self.put(client, &told);
     }
     // A word of an agent waits in the queue of the other one instead.
     if let Some(why) = self.full.clone().filter(|_| person) {
@@ -504,6 +504,28 @@ impl Host {
       (None, Some((_, key))) => self.put(client, &refused(key, &none(&to))),
       (None, None) => Ok(()),
     }
+  }
+
+  /// What comes of a command that the session does itself, or nothing when an agent takes it.
+  fn itself(&mut self, (who, person): (&str, bool), key: &str, line: &str) -> Result<Option<String>> {
+    if let ["/allow", name, may] = line.split_whitespace().collect::<Vec<_>>().as_slice() {
+      return self.allow(who, key, (name, may)).map(Some);
+    }
+    // Only a person says yes to what a folder brings, and an agent that took this command could not tell who gave it.
+    let Some((TRUST, value, place)) = setting(line).filter(|(_, value, _)| person && !value.is_empty()) else { return Ok(None) };
+    // A line that comes again, since its answer was lost, says no yes to what came meanwhile.
+    let named = format!("trust {who} {key}");
+    let main = self.agents.get(MAIN).map(|session| session.log.place(&named, |_, said| serde_json::from_str::<Value>(said).ok()?.get(4).cloned())).transpose()?;
+    let told = if let Some(told) = main.flatten().flatten() { told } else {
+      let told = match self.home.config.set(&Wish { key: TRUST.to_owned(), value: json!(value), place: place.to_owned() }) {
+        Ok(told) => format!("{told}, by {who}"),
+        Err(why) => return Ok(Some(refused(key, &why))),
+      };
+      self.looked = 0.0;
+      self.tell(MAIN, Some(named), ["@people", &told])?;
+      json!(told)
+    };
+    Ok(Some(json!({"kept": key, "text": told}).to_string()))
   }
 
   /// The event for the answer of `who` to a question of the agent `to`, or why it is not his to answer.

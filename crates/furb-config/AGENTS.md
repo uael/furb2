@@ -53,9 +53,23 @@ What the build added:
 - `off` acts on what runs (90): a reply whose kit was turned off is cut, and a kit that an agent loaded goes also when `off` changes no value,
   since that kit was off in the files before. To check at the start of a reply alone (30) let a provider that was off write for minutes.
   One gap: `Session::turn` asks whether any kit that is on answers the model. With two kits for one model, the reply of the one turned off goes on.
-- Open, and decided (88): what a project brings runs only after the person said yes to it. Today a folder that he clones can hold a kit named
-  `claude`, or a `kits.claude.command` in its file, and both run at the first start. A setting `trust`, in the file of the person alone and by default
-  in his part for that folder, lists `<kit> <digest of all its files>` and `<key> <digest of its value>`. `/config trust yes` accepts all that waits,
-  and an agent cannot say it. It is read before the kits are found, so a kit that waits is as if absent and the built-in one of that name serves.
-  What furb itself writes into an accepted kit, or with `place=project`, accepts the new digest. A question at the first start for the whole folder
-  (60) says nothing of what a later pull brings, and a list of allowed programs (40) does not see a kit that calls `bash`.
+
+## Trust: what a folder brings
+
+A folder that somebody cloned could hold a kit named `claude`, or a `kits.claude.command` in its file, and both ran at the first start. Now all of it waits until the person said yes, and a thing that waits is as if it were absent: the next file gives the value, and the built-in kit of that name serves.
+
+| Question | Taken | Weight, and the strongest other |
+|---|---|---|
+| What waits | Each kit in `.furb/kits` of the project, and each value of its `furb.toml` | 88. Only values that start something, as each kit declares (60): one that forgets to declare is a hole, and `guard` off, a first program or the address of `voice` look harmless |
+| What a yes holds | The setting `trust`, a list of `kit <name> <digest of all its files>` and `<key> <digest of its value>`. What a pull changes waits again, and the value from before holds meanwhile | 88. The folder as a whole (60): it says nothing of what a later pull brings. A list of allowed programs (40): it does not see a kit that calls `bash` |
+| Where it counts | In the file of the person alone, in the part for exactly this folder, or for the same one in the repository of a worktree | 88. In a part for a folder above too (30): a yes for `~/src` would take each clone below it |
+| A folder that he writes himself | `*`, by `/config trust all`: all that it brings, now and later | 85. A yes for each edit (30): who works on kits of a project changes them each hour |
+| Who says it | The session takes `/config trust ..` of a person itself, as `/allow`, and `Session::set` refuses it to an agent | 85. The engine asks (0): it cannot tell the session who typed |
+| What furb writes for him | A value that `set` writes into the file of the project counts at once, and `kits.x.on true` with `place=here` or `project` takes that kit as it is now, also from an agent | 75. A person alone (60): an agent has `bash` anyway, and a kit that it makes for a project would need him each time |
+| A worktree | The repository must know it: its git folder stands below `<repository>/.git/worktrees`, and the `gitdir` there names this folder | 90. To believe the `.git` of the folder (0): anybody writes one that names a repository he trusts |
+| A kit with a link in it, or over `MOST` files or `LARGEST` bytes | Only `*` takes it | 85. A digest of what the link leads to (45): that changes with no change in the folder |
+
+- The digest holds each file, `__pycache__` too, since Python runs what stands there. So a kit with modules of its own waits again after its first run, unless `*` takes the folder.
+- It is no wall against an agent: one that has `bash` can write the file of the person. It stops what a folder does by itself, before anybody asked for anything.
+- `check/cases/stranger.py` plays a stranger's folder, a pull, a restart and a yes that is taken back. `strange` in `check/settings.py` plays each way into a folder, and each way in which it could say yes for him.
+- Not held by it: a skill of a project that names code runs once an agent turns that skill on, and the servers of `.mcp.json` belong to the kit `mcp`.
