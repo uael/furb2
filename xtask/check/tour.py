@@ -1,7 +1,8 @@
 """tour: a person of a long day goes through all of the window, on a session that is open: each sign, command, key, agent and view. What is wrong comes with its steps and its image.
 
-  uv run -q --no-project xtask/check/tour.py FOLDER [out=PLACE] [size=68x55] [PART]...   in a new window on the session that is open for FOLDER. PART names one or more of its parts
-  uv run -q --no-project xtask/check/tour.py --control                                   on a session of its own, where each planted fault must be seen
+  uv run -q --no-project xtask/check/tour.py FOLDER [out=PLACE] [size=68x55] [PART]...   in a new window on the session that is open for FOLDER. PART names one or more of its parts.
+                                                                                          Play a phone at 68x55 and a wide screen at 198x66: each has faults that the other lacks
+  uv run -q --no-project xtask/check/tour.py --control [PART]...                         on a session of its own, where each planted fault must be seen
 
 It looks and never acts: the link of this window passes what looks, and refuses each word, command, answer and stop, so the people and agents there meet nothing of it. The window has a home of
 its own, so no draft or fold of a person changes. Each kind of fault that a person had to find himself is a law here. For what no law can see, such as two signs for one thing, it keeps images:
@@ -14,7 +15,11 @@ It ends with 0, with 3 for faults, and with 1 when it could not play. PLACE hold
 # [tool.furb.tour]
 # when = "asked"
 # builds = true
-# args = ["--control"]
+# args = ["--control", "presses", "foot", "talks", "wide"]
+# [tool.furb.tour_lists]
+# when = "asked"
+# builds = true
+# args = ["--control", "signs", "commands", "python"]
 # ///
 import contextlib, io, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time
 for name in [n for n in os.environ if n[:3] == "REX"]: del os.environ[name]  # a pane that it opened would stand in the terminal of a person
@@ -39,7 +44,8 @@ for line in sys.stdin.buffer:
   side.stdin.write(line); side.stdin.flush()
 """
 LOOKS = {"agents", "before", "bytes", "context", "entries", "files", "folders", "for", "kit", "known", "last", "login", "look", "models", "most", "open", "past", "paths", "people", "said", "to", "upto", "view", "window"}  # what a line may hold that only looks
-WAITS = r"(?i)loading the session|loading more"
+WAITS = r"(?m)^\W*(Loading the session|loading more)\W*$|loading the session \d+s\W*$"  # as a row of its own or at the end of the top: what people say can hold these words
+def busy(he): return 1 if he.few or os.getloadavg()[0] < os.cpu_count() else 4  # how much longer a verdict waits where this machine gives a window little
 SOON = 1.5  # seconds in which a list comes or says what it waits for
 CHOICES = {"name", "agent", "model", "level", "to", "id", "kit", "place", "side", "who", "path", "key", "about", "by"}  # words of a command for which furb knows what can stand there
 TRIED = "cd resume pause wake new clear compact context model effort config help quit exit login cost usage agents skills kits rewind undo copy find stop fork rename review theme permissions diff status".split()  # what a person types who knows another harness
@@ -55,11 +61,16 @@ class Tourist(flows.Walker):
   def __init__(self, w, room, out):
     super().__init__(w, ("ended", "failed", "cut", "back", "dead"))
     self.room, self.out, self.steps, self.faults, self.images, self.looks, self.few = room, out, [], [], [], {}, ()  # few: the commands that a control plays
+    self.held = lambda: 0  # how much of what it did was held back
     self.seeks = {}  # each law that a control planted a fault for, with words of what it says
   def does(self, *steps):
     for step in steps:
-      self.steps.append(step); had = self.skips
-      for law, why in self.step(step): self.law(False, law, why)
+      self.steps.append(step); had, held = self.skips, self.held()
+      for law, why in self.step(step):
+        if law == "dead":  # a press that would act is held back, and a busy machine draws late
+          self.w.rest(2)
+          if self.held() > held or flows.calm(self.rows()) != flows.calm(self.pressed[2]): continue
+        self.law(False, law, why)
       self.law(self.skips == had, "absent", f"{step!r} finds nothing to act on")  # else what follows judges another state
       if self.w.fd not in self.open(): raise EOFError("the window is gone")
   def law(self, holds, law, why):
@@ -79,6 +90,14 @@ class Tourist(flows.Walker):
       self.w.read(0.03)
       if m := re.search(flows.FAILED, self.w.text()): return self.law(False, "failed", re.sub(r"[^\w)]+$", "", m[0])[:90])
     return True
+  def shown(self, at):
+    """Whether the place lights and whether the pointer shows it, by a second look with a second of time: a row that moved away and a busy machine are no fault."""
+    self.point(self.w.size[0], 1); self.rest(); was, end = self.rows(), time.monotonic() + 1
+    self.point(*at)
+    while True:
+      self.w.read(0.02); old, new = (rows[at[1] - 1][at[0] - 1] for rows in (was, self.rows()))
+      lit, hand = old != new, self.shape() == "pointer"
+      if lit and hand or time.monotonic() > end: return lit, hand
   def keeps(self, name):
     """An image for who judges what no law sees."""
     self.paint().saved(self.drawn(), str(self.out / f"{name}.png")); self.images.append(f"{name}.png")
@@ -86,7 +105,7 @@ class Tourist(flows.Walker):
     """Whether he finds back: after some esc what he types stands in the input."""
     most = 3 if self.few else 7
     for n in range(most):
-      self.w.type("zq"); end = time.monotonic() + 1
+      self.w.type("zq"); end = time.monotonic() + (1 if n < most - 1 else 4 * busy(self))  # a busy machine draws late, and only the last look tells a fault
       while not (there := "zq" in (flows.wrote(self.rows()) or "") and "Prompt" in "".join(self.w.screen.display[-6:])) and time.monotonic() < end and self.w.fd in self.open(): self.w.read(0.02)
       if there: self.w.type("\x7f\x7f"); self.rest(); return []
       if self.w.fd not in self.open(): return [("ended", "the window is gone")]
@@ -107,6 +126,7 @@ class Tourist(flows.Walker):
     texts = ["".join(c[0] or "" for c in row).rstrip(" ▐") for row in rows]
     top = next((y for y in range(len(texts) - 1, 0, -1) if re.match(r" *╻", texts[y])), None)
     if top is None: return [], ""
+    rows = [row[:re.match(r" *╻▄*", texts[top]).end()] for row in rows]; texts = ["".join(c[0] or "" for c in row).rstrip(" ▐") for row in rows]  # at a wide screen the side stands beside the list
     if not re.fullmatch(r" *▀+", texts[top - 1]): return [], texts[top - 1].strip() if texts[top - 1].strip()[:1] == "/" else ""
     first = next((y for y in range(top - 2, 0, -1) if re.fullmatch(r" *▄+", texts[y])), top - 1)
     lines = [(rows[y], texts[y]) for y in range(first + 1, top - 1) if texts[y].strip() and not re.fullmatch(r"\W*\d+ of \d+\W*", texts[y])]
@@ -128,7 +148,9 @@ class Tourist(flows.Walker):
       for i in new: names[i[0]] = i[1]
       self.w.type(eye.key("down")); self.rest(0.03)
       still = 0 if new else still + 1
-      if still > len(items) + 1: break
+      if still > len(items) + 1:
+        self.w.rest(1); still = len(items) - 2  # a busy machine draws a key late
+        if not any(i[0] not in names for i in self.offered()[0]): break
     return names
 
 @part
@@ -166,7 +188,7 @@ def signs(he):
   """@ shows files too, each path has its list, and one look tells the kinds apart. $ finds a skill, and tab puts it in."""
   def seen(so):
     he.does(f"keys={so}"); got = he.offers()
-    if not any(got): got = he.offers(5); he.law(not any(got), "waits", f"what {so[0]} offers comes later than {SOON} s after a word, and until then nothing says that it is looked for")
+    if not any(got): got = he.offers(5 * busy(he)); he.law(not any(got), "waits", f"what {so[0]} offers comes later than {SOON} s after a word, and until then nothing says that it is looked for")
     lit = lambda those: next((i[0] for i in those if i[3]), "")
     items, chosen, began = got[0], [lit(got[0])], time.monotonic()
     late = lambda: so == "@" and not any(kind_of(he, i[0], i[1]) in ("a file", "a folder") for i in items)  # files can come after the names of agents
@@ -182,7 +204,7 @@ def signs(he):
     he.law(kinds & {"a file", "a folder"}, "hidden", f"@ shows no file and no folder in sight, only {', '.join(sorted(kinds))}")
   he.empties()
   for so in ("@./", "@../", "@~/", "@/") if not he.few else ():
-    he.law(seen(so), "empty", f"{so} lists nothing"); he.empties()
+    he.law(seen(so) or he.offers(5 * busy(he))[0], "empty", f"{so} lists nothing"); he.empties()
   known = [] if he.few else subprocess.run(["git", "-C", he.room, "ls-files"], capture_output=True, text=True).stdout.split("\n")[:-1]
   names = [pathlib.Path(one).name for one in known]
   named = lambda deep: next((one for one in known if one.count("/") == deep and one[0] != "." and len(pathlib.Path(one).stem) > 4 and names.count(pathlib.Path(one).name) == 1), None)
@@ -213,7 +235,7 @@ def commands(he):
     he.does(f"keys={name[:-1]}<tab>" if name[-1] == "…" else f"keys={name} "); items, usage = he.offers(0.5)
     takes = re.findall(r" \[?(\w+)=?", usage.partition("  ")[0])
     if not items and takes and takes[0] in CHOICES: bare.append(f"{name} {takes[0]}")
-    if not items and not usage: silent.append(name)
+    if not items and not usage and not any(he.offers(0 if he.few else 2 * busy(he))): silent.append(name)
     he.empties()
   he.law(not bare, "bare", f"{len(bare)} commands take a word that furb knows and offer none: {', '.join(bare)}")
   he.law(not silent, "silent", f"{len(silent)} commands say nothing of what they take: {', '.join(silent)}")
@@ -245,18 +267,23 @@ def keys(he):
   print(f"  keys: {' '.join(dict.fromkeys(named))}")
   for one in dict.fromkeys(["p", *(n.lower() for n in named if n.lower() not in "cdz")]):
     was = he.rows(); he.does(f"keys=<ctrl+{one.lower()}>")
-    he.law(he.rows() != was or he.w.rest(0.6) and he.rows() != was, "dead", f"ctrl+{one.lower()} stands on the screen and changes nothing")
+    end = time.monotonic() + 3
+    while he.rows() == was and time.monotonic() < end: he.w.read(0.05)
+    he.law(he.rows() != was, "dead", f"ctrl+{one.lower()} stands on the screen and changes nothing")
     he.keeps(f"key-{one.lower()}"); he.empties()
 
 @part
 def presses(he):
   """Each thing that shows that it takes a press does something, and he finds back."""
   things = he.things()
-  for at, _, text, lit, hand in things: text and he.law(lit and hand, "shows", f"{re.sub(r'[0-9]+', 'N', text)[:40]!r} takes a press and " + ("the pointer does not show it" if lit else "does not light"))
+  for at, _, text, lit, hand in things:
+    if not text or lit and hand: continue
+    lit, hand = he.shown(at)
+    he.law(lit == hand, "shows", f"{re.sub(r'[0-9]+', 'N', text)[:40]!r} takes a press and " + ("the pointer does not show it" if lit else "does not light"))
   tried = set()
   for at, cells, text, lit, hand in things:
     plain = re.sub(r"\W|\d", "", text)[:12]
-    if not hand or re.search(r"dictat|speak|voice|quit|^hold", text, re.I) or plain in tried or len(tried) > (4 if he.few else 30): continue
+    if not hand or re.search(r"dictat|speak|voice|quit|^hold", text, re.I) or plain in tried or len(tried) > (30 if not he.few else 4 if he.seeks else 1): continue
     tried.add(plain)
     was = he.rows(); he.does(f"press={at[0]},{at[1]}")
     he.empties()
@@ -309,7 +336,8 @@ def visit(room, out, size, home="", looks=LOOKS):
   w = window.Window(base, *size, env={"PATH": f"{base / 'bin'}:{os.environ['PATH']}", "EDITOR": "true", "VISUAL": "true", "TOUR_FURB": os.environ.get("TOUR_FURB") or os.environ["FURB_BIN"], "TOUR_HOME": str(home), "TOUR_ACTS": str(base / "acts")}, place=f"here:{room}")
   try:
     w.until(r"(?m)^ *┃", 60)
-    yield Tourist(w, room, out)
+    he = Tourist(w, room, out); he.held = lambda: (base / "acts").read_text().count("ACT ") if (base / "acts").exists() else 0
+    yield he
   finally:
     acts = (base / "acts").read_text().splitlines() if (base / "acts").exists() else []
     print(f"held back: { {a[4:]: acts.count(a) for a in dict.fromkeys(acts) if a[:3] == 'ACT'} or 'nothing'}", flush=True)
@@ -363,12 +391,13 @@ def _(so): return [["$" + c * 9, "a skill"] for c in "abc"] if len(so.strip("$")
   "commands with no words": ("commands", {"bare": "/zebra name"}, '@command\ndef zebra(name):\n  """Paint the zebra."""\n'),
   "a box that breaks": ("python", {"failed": "failed"}, flows.PLANTS["failed"].replace("amber", "x")),
   "a box with no colors": ("python", {"colors": "has 1 color"}, '@wrap("input")\ndef _(box):\n  def pale(one):\n    if isinstance(one, list): return [pale(o) for o in one]\n    return {k: v for k, v in one.items() if k != "code"} if isinstance(one, dict) else one\n  return pale(box)\n'),
-  "a press that does nothing": ("presses", {"dead": "changes nothing", "shows": "does not light"}, flows.PLANTS["dead"] + '@wrap("top")\ndef flat(top): return column(top, text(("   a flat thing   ", "over", "nothing flat")))\n'),
+  "a press that does nothing": ("presses", {"dead": "changes nothing", "shows": "'flat' takes a press and does not light"}, flows.PLANTS["dead"] + '@wrap("top")\ndef flat(top): return column(top, text(("   a flat thing   ", "over", "nothing flat")))\n'),
   "a fault for one frame": ("talks", {"failed": "ZeroDivisionError"}, 'at = {"n": 0}\n@wrap("foot")\ndef _(foot):\n  if view.agent == "main": return foot\n  at["n"] += 1; again(0.1)\n  return 1 / 0 if at["n"] == 2 else foot\n'),
   "a crowd of questions": ("wide", {"questions": "questions wait"}, ""),
   "keys that he cannot leave": ("python", {"back": "does not stand in the input"}, '@key("type", over=True)\ndef _(said): return None if {*said} & {*"zq"} else False\n'),
   "a window that ends": ("signs", {"ended": "the window"}, '@complete("@")\ndef _(so): do("quit"); return []\n'),
 }
+GOOD = "presses", "foot talks wide", "signs", "commands python"  # the parts with nothing planted, those of one window together: an open takes 5 s of the 30 that a check has
 SKILL = '@complete("$")\ndef skills(so): return [["$harbor", "When a ship comes"]]\n'  # the kit that lists the skills of a machine is off here
 
 def planted(name, part=""):
@@ -380,7 +409,7 @@ def planted(name, part=""):
     he.does("keys=go<enter>", "until=They are here"); he.steps, he.few, he.seeks = [], ("/help", "/model", *re.findall(r"@command\ndef (\w+)", plant)), seeks
     he.few = tuple("/" + n.lstrip("/") for n in he.few)
     began = time.monotonic()
-    with contextlib.redirect_stdout(io.StringIO()), contextlib.suppress(Seen): goes(he, [part])
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.suppress(Seen): goes(he, part.split())
     if os.environ.get("TOUR_TIMES"): print(f"{name or 'good'}, {part}: {time.monotonic() - began:.0f} s", flush=True)
     shutil.rmtree(he.out); return [(f["law"], f["why"]) for f in he.faults]
   finally: w.over()
@@ -403,11 +432,13 @@ def whole():
   del window.OPEN[out]; os.close(out); os.close(to)
   return "all of the frame" in w.text()
 
-def control():
+def control(parts):
+  """The controls of these parts. All of them at once took 52 s at a load of 67, so two checks share them."""
   bad = [] if whole() else ["screen"]; print("a film that ends in a frame leaves the screen whole" if not bad else "FAULT the screen loses what a film held when it ended", flush=True)
-  with flows.processes(20) as pool:  # each waits for its window more than it computes
-    runs = {name: pool.submit(planted, name) for name in PLANTS}
-    good = {part: pool.submit(planted, "", part) for part in dict.fromkeys(p for p, *_ in PLANTS.values())}
+  with flows.processes(12) as pool:  # each waits for its window more than it computes, and holds some 350 MB with its session. The longest go first
+    clean = {those: pool.submit(planted, "", those) for those in GOOD if {*those.split()} <= {*parts}}
+    good = {part: run for those, run in clean.items() for part in those.split()}
+    runs = {name: pool.submit(planted, name) for name in sorted((n for n in PLANTS if PLANTS[n][0] in parts), key=lambda name: "presses commands signs foot python talks wide".index(PLANTS[name][0]))}
     kept, went = pool.submit(held, set()), pool.submit(held, {"key", "say", "about"})
     for name, run in runs.items():
       part, seeks, _ = PLANTS[name]
@@ -417,7 +448,7 @@ def control():
       for law in seeks:
         print(f"{law}: " + (f"FAULT it is told with nothing planted: {wrong[law][:120]}" if law in wrong else f"sees {name}: {seen[law][:100]}" if law in seen else f"NOT SEEN: {name}: {run.result()}"[:700]), flush=True)
         if law in wrong or law not in seen: bad.append(law)
-    for part, run in good.items():
+    for part, run in clean.items():
       if run.result() and (told := pool.submit(planted, "", part).result()): bad.append(part); print(f"FAULT with nothing planted {part} tells {told}"[:500])
     if not kept.result(): bad.append("link"); print("FAULT a word of the visitor reached the session that he looks at")
     elif went.result(): bad.append("link"); print("NOT SEEN: a link that lets words through")
@@ -426,7 +457,7 @@ def control():
 
 def main(words):
   given = dict(w.split("=", 1) for w in words if "=" in w)
-  if words == ["--control"]: sys.exit(control())
+  if words[:1] == ["--control"]: sys.exit(control(words[1:] or [*PARTS]))
   names = [w for w in words if "=" not in w]
   if not names or not pathlib.Path(names[0]).is_dir(): sys.exit(__doc__)
   out = pathlib.Path(given.get("out") or tempfile.mkdtemp(prefix="furb-tour-", dir="/tmp")); out.mkdir(parents=True, exist_ok=True)

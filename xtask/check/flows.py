@@ -98,6 +98,7 @@ def wrote(rows):
   if end is None: return None
   start = end
   while start and re.match(r" *┃", texts[start - 1]): start -= 1
+  if start and (top := re.match(r" *╻▄+", texts[start - 1])): texts = [text[:top.end()] for text in texts]  # at a wide screen the side stands beside it
   return re.sub(r"\s|┃", "", "".join(texts[start:end + 1 - 2 * bool(re.match(r" *┃ (to|answers) ", texts[end]))]))  # who reads it stands below
 
 TIMES = re.compile(r"[\u2800-\u28ff]|\b\d\d:\d\d(:\d\d)?\b|\b\d+(\.\d+)?(s|m|min|h)\b")
@@ -108,7 +109,7 @@ def calm(rows):
 def cuts(rows):
   """Rows whose text is cut though there is room, or runs into the edge, as words."""
   for y, row in enumerate(rows, 1):
-    text = "".join(c[0] or " " for c in row)
+    text = "".join((c[0] or " ")[0] for c in row)  # a cell can hold a sign and its marks, and a place here is a cell
     if len(row) >= 50 and re.match(r"[\w…]", text[-1]): yield f"row {y} runs into the right edge: {text.strip()[-50:]!r}"
     for m in re.finditer(r"…( +)(?=\S|$)", text):
       free = sum(row[x][2] == row[m.start()][2] for x in range(m.start(1), m.end(1)))
