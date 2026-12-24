@@ -233,6 +233,10 @@ class Session:
     try: return db.execute(ask).fetchall()
     finally: db.close()
 
+  def given(self):
+    """What the work was answered with. Each new session also answers the ask of its own setup, with nothing, and was taken for the work."""
+    return self.rows("select said from entry where kind = 'answer' and cause > 0 and json_extract(said, '$[1]') <> 'setup'")
+
   def say(self):
     """Say the task, and give the connection, or nothing while the socket is shut."""
     link = socket.socket(socket.AF_UNIX)
@@ -312,7 +316,7 @@ class Session:
     self.rebuild()
     self.until("newest build at work", 60, lambda: self.note()["good"] == build(self.folder / "furb") and not (self.place / ".take").exists())
     (self.work / "stop").touch()
-    [(said,)] = self.until("answered", 60, lambda: self.rows("select said from entry where kind = 'answer' and cause > 0"))
+    [(said,)] = self.until("answered", 60, self.given)
     self.until("end of each call", 20, lambda: self.rows("select 1 where not exists (select 1 from call)"))
     TASK[1:], task = [{"key": "wake", "to": "reader", "say": "a message"}], TASK[1:]  # an agent that sleeps hears of a text when it wakes
     try: self.until("door", 20, self.say).close()

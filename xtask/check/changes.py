@@ -82,7 +82,7 @@ def session(case, words):
   s.start()
   try:
     s.until("door", 120, lambda: to_inbox(s, "check", {"key": "task", "ask": "work", "answer_type": "str"}))
-    [(said,)] = s.until("answered", 120, lambda: s.rows("select said from entry where kind = 'answer' and cause > 0"))
+    [(said,)] = s.until("answered", 120, s.given)
   except Exception:
     s.end()
     raise

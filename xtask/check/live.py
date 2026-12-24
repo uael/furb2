@@ -22,7 +22,7 @@ def play(words, says=(), then=None, most=300, width=160):
   s.start(); began = time.monotonic()
   try:
     s.until("door", 120, s.say).close()
-    [(said,)] = s.until("answered", most, lambda: s.rows("select said from entry where kind = 'answer' and cause > 0"))
+    [(said,)] = s.until("answered", most, s.given)
     print(f"answered after {time.monotonic() - began:.1f} s: {json.loads(said)[3]}")
     for n, text in enumerate(says):
       kills.TASK = [{"who": "ada"}, {"key": f"say{n}", "to": "", "say": text}]
