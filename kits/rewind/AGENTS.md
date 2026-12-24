@@ -7,7 +7,7 @@ A person or an agent goes back to a message, with the files as they were or not,
 - An agent has no moment before its creation, and nobody goes back to before an ask of another agent without its asker hearing it (82).
 - An agent whose past does not come out again takes `/back <row>` from a person, and the text of its halt names that row (90).
 - The event is in the core, since it cuts what is played. The files, the verb and the window are here. The kit is not named back (40), the word of the event.
-- A person reads where he is in his own words, `Rewound to before “…”`, and a click there undoes it (86). Rows and calls are for the agent.
+- A person reads where he is in his own words, `Rewound to before “…”`, and a click there undoes it (86). Each way that he left is one line with its first words, inside the line of the way that holds it, so the talk opens as a tree (88). One flat list of all that was left (30) had no press for the ways inside. Rows and calls are for the agent.
 - What a command did outside of the kept files stays, so he reads how many ran since, before he chooses and after (86). To count only those that change something (45) needs a guess about each program.
 - The entry `back` names in what still stands the call that asked for it, since that one ends only there.
 
@@ -35,3 +35,4 @@ One change of one file, by `revert("write12")` and the press under it (86). The 
 - The press leaves no message in the talk, and a refusal stands above it (88): in the talk (40) it came below the screen of who read an older change.
 
 `try.py "a word"` plays all cases, and of the planted faults those whose name holds it: all take over two minutes.
+- `unsay()` refuses with `Too late` also when no model answered: the reason of a reply that failed stands in the past under the name of that reply, and what asks whether one began by the name alone takes it for one. The row in the window still says `queued` there: open.

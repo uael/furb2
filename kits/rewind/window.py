@@ -20,34 +20,42 @@ def heard(said):
 @on("shows")
 def _(agent): firsts.clear()  # each view has its own first item of what was left
 
-def left(agent):
-  """The rows that an agent went back from: the first, the last, and the one that brings them back."""
-  gone, upto = [], float("inf")
+def left(agent, upto=float("inf")):
+  """The rows that an agent went back from, as it stood after a row: the first, the last, and the one that brings them back."""
+  gone = []
   while row := max((r for r in backs.get(agent, {}) if r <= upto), default=0):
     to, undo, _ = backs[agent][row]
     gone.append((to, row - 1, undo))
     upto = to - 1
   return gone
 
-def aside(i):
-  """The rows of which an item is one, when its agent went back from them."""
-  agent, _, row = i.key.rpartition(".")
-  return next(((agent, *one) for one in left(agent) if one[0] <= int(row) <= one[1]), None)
+def aside(agent, row):
+  """The ways that an agent left and in which a row stands, the outer one first: a way can hold others that were left before it."""
+  ways, least, upto = [], 0, float("inf")
+  while one := next((one for one in left(agent, upto) if one[0] <= row <= one[1]), None):
+    least, upto = max(least, one[0]), one[1]
+    ways.append((agent, least, upto, one[2]))
+  return ways
 
 def folded(below, i):
-  """What was left stands as one line, which a click opens."""
+  """What was left stands as one line, which a click opens. Each way inside has a line of its own."""
   if i.sort == "talk" and str(i.about if getattr(i, "answers", False) else i.text)[:8] == "/revert ": return None  # the change itself says it, where he pressed
-  gone = aside(i)
-  if not gone or gone[3] in cleared.get(gone[0], ()): return below  # /clear is of the window itself
-  name = "{} {} {} {}".format(*gone)
-  agent, lo, hi, undo = gone
-  if gone not in firsts: firsts[gone] = next(one.key for one in items if aside(one) == gone)
-  said = sum(1 for m, r in moments if m == agent and lo <= r <= hi)
-  if firsts[gone] == i.key and said:  # else he went back from a note of going back alone, as when he brings his message back
-    line = row(text((f"{many(said, 'message')} rewound", "dim"), lead=("▾ " if held.get(name) else "▸ ", "faint"), on=f"undone {name}"), text(("   restore", "faint"), on=f"undo {agent} {undo}"))
-    return column("", line, below if held.get(name) else None)
-  if held.get(name) and said: return below
-  me.laid[i.key] = 0
+  of = lambda i: aside(i.key.rpartition(".")[0], int(i.key.rpartition(".")[2]))
+  ways, heads = of(i), []
+  if not ways or ways[0][3] in cleared.get(ways[0][0], ()): return below  # /clear is of the window itself
+  if i.sort == "talk" and not getattr(i, "answers", False) and str(i.text)[:8] == "/rewind ": below = None  # the press by which he left this way, with a row that he never saw
+  for deep, way in enumerate(ways):
+    agent, lo, hi, undo = way
+    name = f"{agent} {lo} {hi} {undo}"
+    if way not in firsts: firsts[way] = next(one.key for one in items if way in of(one))
+    said = sorted(r for m, r in moments if m == agent and lo <= r <= hi)
+    if firsts[way] == i.key and said:  # else he went back from a note of going back alone, as when he brings his message back
+      first = next((r for r in said if aside(agent, r)[-1] == way), said[0])  # the words by which he began this way, and not one inside it
+      heads.append(row(text(f"“{short(moments[agent, first][2], 38)}”", (f"   {many(len(said), 'message')} rewound", "dim"), lead=("  " * deep + ("▾ " if held.get(name) else "▸ "), "faint"), on=f"undone {name}"), text(("   restore", "faint"), on=f"undo {agent} {undo}")))
+    if not (said and held.get(name)):
+      if not heads: me.laid[i.key] = 0
+      return column("", *heads) if heads else None
+  return column("", *heads, below) if heads else below
 
 for sort in "talk", "program", "ask", "note": wrap(sort)(folded)
 

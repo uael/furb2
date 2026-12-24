@@ -267,19 +267,19 @@ async def _go(to, note, files, past, copy):  # talk is a verb of the engine
   if not (files or past): raise Refused("nothing is left to take back: files and talk are both off")
   await asyncio.gather(*[a for a in calls.values() if _own(a.what[0], *a.what[1])], return_exceptions=True)
   if not past: return f"{await _restored(row, undo)}\n{_stays(_since(row))}rewind({undo}, talk=False) undoes it."
-  await call("back", row, me.model, {"to": row, "undo": undo, "note": note, "files": files, "marks": me.rewind["marks"], "ran": me.rewind.get("ran", []), "who": asking.get().who, "said": next((said for at, _, said in me.rewind["said"] if at == row), ""), "again": row == me.rewind.get("undo"), "about": own, "by": asking.get().id})
+  await call("back", row, me.model, {"to": row, "undo": undo, "note": note, "files": files, "marks": me.rewind["marks"], "ran": me.rewind.get("ran", []), "who": asking.get().who, "said": next((said for at, _, said in me.rewind["said"] if at == row), ""), "again": row == me.rewind.get("undo"), "undos": [*me.rewind.get("undos", []), undo], "about": own, "by": asking.get().id})
 
 def _stood_at(to, given):
   """Where the agent stands again, in words of a person."""
   said = given.get("said")
-  return "Restored what was rewound" if given.get("again") else f"Rewound to before {'“' + said[:60] + '…' * (len(said) > 60) + '”' if said else f'row {to}'}"
+  return "Restored what was rewound" if to in given.get("undos", ()) else f"Rewound to before {'“' + said[:60] + '…' * (len(said) > 60) + '”' if said else f'row {to}'}"
 
 @on("back")
 async def _came(to, given):
   """Here again: the files follow, and then who asked for it hears."""
   if not given: return
   ran = given.get("ran", [])
-  me.rewind |= {"marks": given["marks"], "ran": ran, "dirty": True, "undo": given["undo"]}
+  me.rewind |= {"marks": given["marks"], "ran": ran, "dirty": True, "undo": given["undo"], "undos": given.get("undos", [])}  # undos: each row that brings back a way, also one left long ago
   hears = lambda told: given["who"] and send("say", given["who"], given["about"], f"{_stood_at(to, given)}. {told}", False)  # how to undo it stands in the window, where he presses it
   told, again = "The files stay as they are.", given.get("again")
   if not given["files"]: hears(told)  # he chose that, and the names are for the agent, which no longer knows its work

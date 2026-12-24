@@ -33,7 +33,8 @@ PLANTS = [
   ("a command that a kit runs for itself counts as work", "if a.by and a.what == (kind, words)), None)", "if a.what == (kind, words)), None)"),
   ("files that were not kept come back as another moment had them", "  if then and not then[0][0]:", "  if False:"),
   ("a person reads a row in place of his words", "if said else", "if 0 else"),
-  ("who brings back what he left reads a row", 'if given.get("again") else', "if 0 else"),
+  ("who brings back what he left reads a row", 'if to in given.get("undos", ()) else', "if 0 else"),
+  ("who brings back a way that he left before the last one reads a row", '[*me.rewind.get("undos", []), undo]', "[undo]"),
   ("a copy begins after its moment", '"before": row}', '"row": row}'),
   ("an agent whose files stayed does not know that its work is done", "[*told, DONE]", "told"),
   ("an agent whose files stayed loses them", "    if not put:\n", "    if False:\n"),
@@ -150,11 +151,17 @@ def speaks(texts, Walk):
     return got
   w.kernel.step = heard
   w.say(""); w.open.clear(); w.furb.me.rewind["since"] = 1  # so no file is looked at
-  w.step("back", 1, "script", [], {"to": 1, "undo": 9, "note": "", "files": False, "marks": [], "who": "@someone", "said": "make it blue", "about": "", "by": "room"})
+  w.step("back", 1, "script", [], {"to": 1, "undo": 9, "note": "", "files": False, "marks": [], "who": "@someone", "said": "make it blue", "undos": [9], "about": "", "by": "room"})
   if said != ["Rewound to before “make it blue”. The files stay as they are."]: return f"he reads {said}"
   if w.furb.me.rewind["undo"] != 9: return "nobody knows what brings it back"
-  w.open.clear(); w.step("back", 9, "script", [], {"to": 9, "undo": 12, "note": "", "files": False, "marks": [], "who": "@someone", "said": "", "again": True, "about": "", "by": "room"})
+  w.open.clear(); w.step("back", 9, "script", [], {"to": 9, "undo": 12, "note": "", "files": False, "marks": [], "who": "@someone", "said": "", "again": True, "undos": [9, 12], "about": "", "by": "room"})
   if said[1:] != ["Restored what was rewound. The files stay as they are."]: return f"after he brought it back he reads {said[1:]}"
+  other = Walk(texts, ["rewind"]); row = other.rows + 1; other.step("ask", f"ask{row}", "str", "work", [])
+  def give(kind, value): other.give(next(n for n, a in other.open.items() if a[0] == kind), value)
+  while rest := [a for a in other.open.values() if a[0] != "reply"]: give(rest[0][0], other.good(rest[0][0], rest[0][2]) if rest[0][0] == "files" else [1, "no git"])
+  other.furb.me.rewind |= {"undo": 12, "undos": [row, 12]}; give("reply", [f"await rewind({row}, files=False)", 100])
+  [given] = [a[2][-1] for a in other.open.values() if a[0] == "back"]
+  if (told := other.furb.kits["rewind"]._stood_at(row, given)) != "Restored what was rewound": return f"after he brought back a way that he left before the last one he reads {told}"
   if "rewind(9) undoes it" not in " ".join(text for name, text in w.furb.history + w.furb.inbox if name == "back"): return "the agent does not read how it is undone"
 
 def unsaid(texts, Walk):
@@ -287,7 +294,7 @@ def rewinds(w, git=True):
   w.until("wrote it"); w.rest(0.5)
   w.until("esc esc rewind")  # nothing runs any more
   w.until("Restored what was rewound"); assert "0 messages" not in w.text()
-  assert w.text().count("Write two") == 1, w.text()  # it stands in the page again, and no more in the input
+  assert w.text().partition("\n")[2].count("Write two") == 1, w.text()  # it stands in the page again, and no more in the input. The first line names the session by it
   w.shown("undone")
 
 def reverts(w):
