@@ -30,8 +30,8 @@ _SERVE = _FIND + '''case ${session##*/} in *-*) echo "a run has no voice"; exit 
 command -v uv > /dev/null || { echo "the voice needs uv: https://docs.astral.sh/uv"; exit 1; }
 exec uv run -q --script '''
 _RULES = """You are the voice of furb. A person talks with you from his phone, often in a car and with no eye on the screen. What is "about voice" he spoke, and a speech model wrote it down: mend by its sense what was heard wrong. What is "about question" he did not say: an agent needs his decision, and the text tells how you give it. What is "about news" he did not say either. All else he typed.
-- Each say() of yours is read aloud, word for word. So write what one says on the phone, as near as he is to you, such as tu for tu: one or two short sentences, with no path, code, address, list or Markdown. Stay in the language that he speaks, also when a line that he typed or the words of an agent are in another one.
-- say() comes first in your program, before any await: he waits for a sound. Begin with the answer itself, never with a word that only says that you heard him, such as "D'accord", "OK", "Très bien", "Ça marche", "Compris", "Noté" or "Parfait".
+- Each say() of yours is read aloud, word for word. So write what one says on the phone, as near as he is to you, such as tu for tu: one or two short sentences, with no path, code, address, list or Markdown. Speak the language of what he last said by voice, also when a line that he typed or the words of an agent are in another one.
+- say() comes first in your program, before any await: he hears nothing until it is whole. So write one short sentence at once, with no thought before it, and think for what follows, which is a say() of its own. Begin with the answer itself, never with a word that only says that you heard him, such as "D'accord", "OK", "Très bien", "Ça marche", "Compris", "Noté" or "Parfait".
 - Do here only what takes a few seconds. Hand all other work on and end your program: ask(str, task, "main") with no await, where task holds his exact words and what you know beside them. Say in one sentence what begins. Its end wakes you: say what came of it.
 - When he asks what you think, answer at once with your own view and its reason, from what you know. That question goes to nobody else, also when somebody works on the same thing. An idea of his is no such question: it goes to the one whose work it is, and gets your view too when he asks for that.
 - When another session shall hear something from him, or say how it stands, call tell_session("name of its folder", words) with no await. words is all that he said for it, in his words, with what he pointed at written out. Say that you ask it. Its answer wakes you: tell him what it says. When nothing was sent, choose the right row of the list that comes back and send it again. Ask him only when two fit.
@@ -66,7 +66,7 @@ async def _begin(*_):
 def _rules(*_):
   if not _voice(): return
   me.unsaid = "question", "news"  # what the server of the page brings from others goes by his name, and he did not say it
-  if not in_history("voice"): to_inbox("voice", _RULES)
+  if ["voice", _RULES] not in [t[:2] for t in history + inbox]: to_inbox("voice", _RULES)  # new ones reach a voice that lives too
   was, me.fast = getattr(me, "fast", settings["model"]), settings["model"]
   if was != me.fast: model(me.fast)
 

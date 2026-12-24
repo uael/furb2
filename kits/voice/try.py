@@ -1114,7 +1114,7 @@ async def phoned(folder):
       network = Network(yard.port)
       await network.start()
       shot = lambda name: sim("io", phone, "screenshot", folder / f"app-{name}.png")
-      opens = lambda talk: sim("launch", "--terminate-running-process", phone, APP, "-address", f"http://127.0.0.1:{network.port}/", *["-sound", BASE / f"{talk}.wav", "-talks", "YES"] * bool(talk))
+      opens = lambda talk, *more: sim("launch", "--terminate-running-process", phone, APP, *more, *["-sound", BASE / f"{talk}.wav", "-talks", "YES"] * bool(talk))
       kept = pathlib.Path(await sim("get_app_container", phone, APP, "data")) / "Library/Application Support/line"
 
       async def keeps():
@@ -1125,7 +1125,7 @@ async def phoned(folder):
           pass
 
       said, told = lambda: [one[3].lower() for one in yard.log("message")], lambda: [one[2] for one in yard.log("say", True)]
-      await opens("")
+      await opens("", "-address", f"http://127.0.0.1:{network.port}/")  # it keeps the address from here on
       await asyncio.sleep(3)
       await shot("start")
       await opens("talk")

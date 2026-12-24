@@ -50,6 +50,8 @@ nonisolated struct Event: Decodable, Sendable {
 
   init() {
     let kept = UserDefaults.standard
+    // Who puts the app on a phone starts it once with -address, and nobody types it.
+    if let given = kept.string(forKey: "address") { kept.set(given, forKey: "address") }
     client = kept.string(forKey: "client") ?? String(UUID().uuidString.prefix(8))
     kept.set(client, forKey: "client")
     last = UInt32(kept.integer(forKey: "last"))

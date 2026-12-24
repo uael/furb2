@@ -165,7 +165,8 @@ import AVFoundation
     let from = input.outputFormat(forBus: 0)
     guard from.sampleRate > 0, let mic = Mic(from: from) else { throw Trouble.silent }
     let (frames, feed) = AsyncStream.makeStream(of: [Int16].self)
-    input.installTap(onBus: 0, bufferSize: 4096, format: from) { buffer, _ in mic.takes(buffer).forEach { feed.yield($0) } }
+    // It runs on the thread of the sound. Without @Sendable it belongs to the main one, and the app ends at its first buffer.
+    input.installTap(onBus: 0, bufferSize: 4096, format: from) { @Sendable buffer, _ in mic.takes(buffer).forEach { feed.yield($0) } }
     takes(frames)
   }
 
@@ -201,7 +202,8 @@ import AVFoundation
     })
     // Other headphones or a car: the formats are others from here on, so the whole engine begins anew.
     watches.append(Task { [weak self, engine] in
-      for await _ in center.notifications(named: .AVAudioEngineConfigurationChange, object: engine) {
+      // The echo canceller changes the format too as it begins, and the engine goes on then: to begin anew there would never end.
+      for await _ in center.notifications(named: .AVAudioEngineConfigurationChange, object: engine) where !engine.isRunning {
         guard let self else { return }
         watches.forEach { $0.cancel() }
         watches = []
