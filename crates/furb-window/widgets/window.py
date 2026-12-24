@@ -72,19 +72,18 @@ def column(*x, **o): return ["c", o, nodes(x)]
 def row(*x, **o):
   """Widgets side by side: one with w=20 is that wide, one with grow=True takes the rest."""
   return ["r", o, nodes(x)]
-BARS = "╻┃╹"  # the bar of a plate at its air above, beside its rows and at its air below. It stands on the ground of the terminal itself, which can be a picture, and the plate begins beside it
-def barred(style): return f"{style} on:none aside"
+BAR = "┃"  # the bar of a plate. It stands on the paper of its plate, so nothing parts the two, whatever the terminal draws behind them
 def box(x, title=None, foot=None, edge="round", style="", pad=0, **o):
   """A frame around a widget: edge is round, bar or none, and pad is the air inside of the last two."""
   beside = lambda sign: [[sign, style + " aside"]]
-  if edge == "bar": return ["b", {**o, "before": [[BARS[1], barred(style)], [" ", "aside"]], "after": beside(" " * pad)}, *nodes([x])]
+  if edge == "bar": return ["b", {**o, "before": [[BAR + " ", style + " aside"]], "after": beside(" " * pad)}, *nodes([x])]
   if edge != "round": return ["b", {**o, "before": beside(" " * pad), "after": beside(" " * pad)}, *nodes([x])]
   rule = lambda start, said, end: text(*pieces(said), lead=(start, style), right=(end, style), rest=("─", style), cut=True)
   return column(rule("╭─", title, "╮"), ["b", {"before": beside("│ "), "after": beside(" │")}, *nodes([x])], rule("╰─", foot, "╯"), **o)
 def aired(x, fill, **o):
   """A box on a paper of its own, with half a row of that paper above and below."""
-  air = lambda sign, bar: text(lead=(bar, barred(o.get("style", ""))) if o.get("edge") == "bar" else None, rest=(sign, (fill[3:] if fill[:3] == "on:" else fill + "-air") + " aside"))
-  return column(air("▄", BARS[0]), box(x, fill=fill, **o), air("▀", BARS[2]), **{k: o[k] for k in ("w", "grow") if k in o})  # a row measures this one
+  air = lambda sign: text(rest=(sign, (fill[3:] if fill[:3] == "on:" else fill + "-air") + " aside"))
+  return column(air("▄"), box(x, fill=fill, **o), air("▀"), **{k: o[k] for k in ("w", "grow") if k in o})  # a row measures this one
 def edge():
   """How far the page stands from each side: two columns, and more where the window is wider than any page."""
   return max(2 if me.width >= 50 else 0, (me.width - 160) // 2)
