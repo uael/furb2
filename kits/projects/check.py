@@ -3,7 +3,7 @@ import os, signal, struct, subprocess
 
 
 def arranges(w):
-  """Two worktrees of one repository stand under its name, each with its branch. A right click keeps one at the top, renames it and puts it into a group, several chosen at once are paused by one press, also one whose furb is gone and has to open first, and the cross that comes under the pointer archives one."""
+  """Two worktrees of one repository stand under its name, each with its branch. A right click keeps one at the top, renames it and puts it into a group, several chosen at once are paused by one press, one whose furb ended offers no pause, and the cross that comes under the pointer archives one."""
   w.resize(198, 50); w.until("to main +script"); w.type("Wash the car\r"); w.until("You are welcome")
   furb = lambda *words: subprocess.run([w.furb, *words], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
   git, tree = w.base / "shop/.git", w.base / "shop/.git/worktrees/two"
@@ -20,8 +20,13 @@ def arranges(w):
   picks("Saw the wood", "put it into a group"); w.until("which group"); w.type("Winter\r"); w.until("(?s)▪ Winter.*Saw the wood")
   picks("Saw the wood", "rename it"); w.until("Name this session"); w.type("\x15Cut\r"); w.until("Cut +blue")
   picks("Cut", "choose several"); w.until("1 chosen"); w.press(*w.find("Paint the door +red")); w.until("2 chosen"); w.shown("arranges_several")
-  os.kill(struct.unpack("<I", (w.base / "home/sessions" / ids["Saw the wood"] / "lock").read_bytes()[:4])[0], signal.SIGKILL); w.press(*w.find("pause +stop")); w.point(9, 9)
+  w.press(*w.find("pause +stop")); w.point(9, 9)
   w.until("Cut +blue +paused"); w.until("Paint the door +red +paused"); assert "chosen" not in w.text(), w.text(); picks("Cut", "(?<!you )let it go on"); w.until(r"Cut +blue +(now|\dm|working)")
+  os.kill(struct.unpack("<I", (w.base / "home/sessions" / ids["Saw the wood"] / "lock").read_bytes()[:4])[0], signal.SIGKILL)
+  for _ in range(20):  # until the list says that it ended
+    w.rest(1); w.press(*w.find("Cut +blue"), 2); w.until("rename it"); offers = "pause it" in w.text(); w.type("\x1b"); w.until(r"(?s)\A(?!.*rename it)")
+    if not offers: break
+  assert not offers, "one that ended offers a pause, which would begin its furb"
   w.resize(68, 50); w.type("\x02"); w.until("Cut +blue"); w.shown("arranges_narrow"); w.type("\x02"); w.until(r"(?s)\A(?!.*⌃B)"); w.resize(198, 50); w.until("Paint the door +red")
   w.point(*w.find("Paint the door +red")); w.until("Paint the door +red +×"); w.shown("arranges_cross"); w.point(*w.find("×")); w.until("click to archive"); w.press(*w.find("×")); w.until("Paint the door is archived")
   w.point(9, 9); w.until(r"(?s)\A(?!.*Paint the door +red)"); w.type("/sessions\r"); w.until("Search sessions"); w.until("Paint the door")

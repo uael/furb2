@@ -1,6 +1,6 @@
 """projects in the window: the side lists the sessions of this machine under their projects, each with its branch and how it stands, and the agents of this one, some in groups that he names. A right click renames a session or an agent, keeps it at the top, puts it into a group, pauses it or stops its work, and the cross that comes under the pointer archives a session."""
 own = state("listed", order=[], shut=[])
-told = types.SimpleNamespace(runs=None, at=0.0, chosen={}, away=set(), sent={}, deep="", seen=False)  # away and sent: what he archived or did here and the list does not say yet. deep: how far the agents are set in
+told = types.SimpleNamespace(runs=None, at=0.0, chosen={}, away={}, sent={}, deep="", seen=False)  # away and sent: what he archived or did here and the list does not say yet, with the time. deep: how far the agents are set in
 HUES = "you", "accent", "keyword", "good", "rose", "number"
 STATES = {"asks": ("asks you", "warn"), "works": ("working", "dim"), "silent": ("not answering", "warn"), "halted": ("stopped", "warn"), "paused": ("paused", "warn")}
 
@@ -30,7 +30,8 @@ def ago(at):
 def grouped():
   """The sessions that he keeps, as (project or group, rows): that of this session first, then those that he keeps at the top. Each keeps its place, so nothing moves under the pointer."""
   rows = show("siblings")
-  told.away -= {one["id"] for one in rows if one["archived"]}
+  away_ = {one["id"] for one in rows if one["archived"]}
+  told.away = {id: at for id, at in told.away.items() if id not in away_ and me.now - at < 30}  # one that a word brought back before the list was read never says that it was away
   pinned = chose("pinned", [])
   rows = [one for one in rows if one["id"] == me.session or not one["archived"] and one["id"] not in told.away or one.get("state") == "asks"]
   if new := [one["id"] for one in sorted(rows, key=lambda one: -(one.get("at") or 0)) if one["id"] not in own.order]: own.order = [*new, *own.order]
@@ -171,11 +172,14 @@ def _(whose): return [("click to show what stands in it" if whose in own.shut el
 def called(id): return next((one["called"] for one in show("siblings") or [] if one["id"] == id), "it")
 def does(act, ids):
   if me.may == "read": return notice("you can only read here", "warn", 4)
+  over = {one["id"] for one in show("siblings") or [] if one.get("state") == "ended"} if act == "pause" else ()  # nothing goes on there, and a pause would begin its furb
+  if all(id in over for id in ids): return notice(f"nothing goes on in {called(ids[0]) if len(ids) == 1 else 'these'}, so there is nothing to pause", "dim")
   for id in ids:
+    if id in over: continue
     if "/" in id: acts(act, id.partition("/")[2]); continue
     tell(act=act, id=id)
     if act in (words_ := {"pause": "pausing", "stop": "stopping", "resume": "resuming"}): told.sent[id] = words_[act], me.now
-  if act in ("archive", "remove"): told.away.update(ids)
+  if act in ("archive", "remove"): told.away.update(dict.fromkeys(ids, me.now))
   if act != "archive": return
   notice(f"{called(ids[0])} is archived. /sessions still finds it" if len(ids) == 1 else f"{len(ids)} sessions are archived. /sessions still finds them")
 @click("archive")
@@ -238,6 +242,7 @@ def choices(id, of, goes, works, paused, last):
 def _(id):
   state_ = next((one.get("state") for one in show("siblings") or [] if one["id"] == id), "")
   all_ = choices(id, "switch", [["go there", lambda: pressed(f"switch {id}")]], state_ == "works", state_ == "paused", [["archive it", lambda: does("archive", [id])]])
+  if state_ == "ended": all_ = [one for one in all_ if one[0] != "pause it"]
   return all_ if id != me.session else [one for one in all_ if one[0] in ("rename it", "put it into a group", "pause it", "let it go on", "stop its work")]
 
 @menu("agent")
