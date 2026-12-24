@@ -1,7 +1,7 @@
 """agents: others beside you. Do the work of your own part yourself, and take one for a judgment, a large reading, or work that would hold you up. A fresh one knows only what you tell it, so it judges well. A fork is you, with each name and turn, for the price of a cached read. Let one write a file and the others give back values. A long list goes to a few, each with a share."""
 
 def start_agent(label, model="", first_programs=(), bare=False):
-  """Begin a fresh agent that you ask more than once, for its name: await ask(str, brief, await start_agent("judge", "haiku")). first_programs run before anybody asks it: ["me.cwd = 'crates/log'", "await skill('rust')"]. bare=True leaves out the instructions and skills that others begin with, as for a judge.
+  """Begin a fresh agent that you ask more than once, for its name: await ask(str, brief, await start_agent("judge", "cheap")). first_programs run before anybody asks it: ["me.cwd = 'crates/log'", "await skill('rust')"]. bare=True leaves out the instructions and skills that others begin with, as for a judge.
   One that answered rests out of sight until you ask again. await agents() lists all, read("agent://judge", span(-40)) shows what one did, and retire("judge") ends it."""
   return _begin(label, "", model, None, first_programs, bare)
 
@@ -14,7 +14,7 @@ def fork(label="fork", keep=None, source="", model="", first_programs=()):
   return _begin(label, source or me.name, model, keep, first_programs)
 
 async def consult(answer_type, message, who=""):
-  """Ask an agent for one answer, which ends it: a fresh bare one, or who, such as start_agent("judge", "haiku"). Three of you judge at once: await asyncio.gather(*[consult(bool, question, fork()) for _ in range(3)])."""
+  """Ask an agent for one answer, which ends it: a fresh bare one, or who, such as start_agent("judge", "cheap"). Three of you judge at once: await asyncio.gather(*[consult(bool, question, fork()) for _ in range(3)])."""
   return await _consult(answer_type, message, who)
 
 async def handover(label="work", keep=None):

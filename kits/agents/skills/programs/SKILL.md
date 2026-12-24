@@ -25,7 +25,7 @@ await bash("make test", show=grep("FAIL|error", 3))
 | The part | Its form |
 |---|---|
 | Always the same: a search, an edit, a build, a comparison | code |
-| A judgment on a text that you give whole: which of these, is this right, in one word | `consult(bool, question, start_agent("judge", "haiku"))`. It knows only what you wrote, so it judges the text and not your hopes |
+| A judgment on a text that you give whole: which of these, is this right, in one word | `consult(bool, question, start_agent("judge", "cheap"))`. It knows only what you wrote, so it judges the text and not your hopes |
 | A judgment that needs what you know | `ask(bool, question)` asks yourself, `consult(bool, question, fork())` asks a copy of you, and your own past stays as it is |
 | Work that needs what you know now | you. When it would hold you up and nobody needs its steps afterwards, a copy that ends with its answer: `consult(type, task, fork())` |
 | Work on a subject of its own, more than once | `start_agent("tests", first_programs=[...])`. It rests after each answer, so ask it again next time: what it has read is paid |
@@ -58,7 +58,7 @@ Each copy reads the ground from the cache, up to the first part that you left ou
 A model copies what it reads itself do more surely than it follows a rule. `first_programs` run before anybody asks, and stand in its past as its own replies:
 
 ```python
-reader = await start_agent("reader", "haiku", first_programs=[
+reader = await start_agent("reader", "cheap", first_programs=[
   "async def names(path):\n  text = await read(path, defined())\n  return re.findall(r'(?m)^def (\\w+)', text)\nprint(await names('src/a.py'))",
   "print(await asyncio.gather(*[names(path) for path in ['src/b.py', 'src/c.py']]))",
 ])
@@ -76,7 +76,7 @@ When you ask a model the same kind of thing again, or do the same steps again, l
 ```python
 # the first time, one long reply: "read the 40 tests and say which only repeat another one"
 async def repeats(test, others):
-  return await consult(typing.Literal["repeats", "alone", "unsure"], f"Does this test catch a fault that none of the others catches?\n{test}\nThe others:\n{others}", start_agent("judge", "haiku"))
+  return await consult(typing.Literal["repeats", "alone", "unsure"], f"Does this test catch a fault that none of the others catches?\n{test}\nThe others:\n{others}", start_agent("judge", "cheap"))
 ```
 
 All in code is too strict, and all in a model is chance. Take the strong model for the one ask that decides, and a small one for the many that sort.

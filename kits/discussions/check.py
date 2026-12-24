@@ -98,7 +98,7 @@ def over(texts, Walk):
   w = _begun(texts, Walk); _says(w, "why?", "a.rs:2"); _does(w, "print(await discussions('b.rs', done=True))")
   if "no discussion is open at b.rs. Open: a.rs:2" not in str(w.furb.history + w.furb.inbox): return f"it reads {w.furb.history[-3:]}"
   w.say(""); _does(w, "print(await discussions('a.rs:2', done=True)); print(await discussions())"); told = "".join(_read(w, "from"))
-  if "Ended: a.rs:2" not in told or "No discussion is open" not in told: return f"after the end it reads {told}"
+  if "Ended: a.rs:2" not in told or "No open discussions" not in told: return f"after the end it reads {told}"
   _says(w, "and now?", "a.rs:2"); w.say(""); _does(w, "print(await discussions('a.rs'))")
   if "@ada: and now?" not in _read(w, "from")[-1] or "why?" in _read(w, "from")[-1]: return f"after a new word it reads {_read(w, 'from')[-1]}"
 

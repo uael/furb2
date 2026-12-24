@@ -242,10 +242,10 @@ def spared(place):
   return [f"{raised} programs raised" if raised else "+no program raised"]
 
 def at_once(place):
-  """Whether the first reply held the answer, so that all of it stood in what a fresh agent reads."""
+  """Whether one look was enough: all but the list of the models stands in what a fresh agent reads, and who judges that list before he answers takes two replies."""
   end = next((at for _, at, kind, _ in entries(place) if kind == "answer"), 0)
   many = sum(kind == "reply" and at <= end for _, at, kind, _ in entries(place))
-  return [f"{'+' * (many == 1)}{many} replies until it knew"]
+  return [f"{'+' * (many < 3)}{many} replies until it knew"]
 
 TASKS = {
   "rename": (f"""Rename the function to_inbox of crates/furb-agent/text/engine.py to note, everywhere in this repository where that function is meant. Each other function
@@ -563,7 +563,7 @@ def control():
     if not late.is_alive(): faults.append("a run of the bench begins after the stop of its round")
   if [note for note in answers(Log([("main", 1, "wrote", ["", "reply1", 0, "ceiling(2)\n"]), ("main", 2, "reply", ["", "", "haiku/low", "", [["from reply1", "Traceback (most recent call last)\nNameError: name 'ceiling' is not defined"]]])])) if note.startswith("+ceiling")]: faults.append("answers() counts a call of a name that nothing binds")
   asked_model, knew = ("main", 1, "reply", ["", "", "haiku/low"]), ("main", 3, "answer", ["", "", "", "x"])
-  if [at_once(Log(rows))[0][0] for rows in ([asked_model, knew], [asked_model, ("main", 2, *asked_model[2:]), knew])] != ["+", "2"]: faults.append("at_once() counts the replies wrong")
+  if [at_once(Log(rows))[0][0] for rows in ([asked_model, knew], [asked_model] * 2 + [knew], [asked_model] * 3 + [knew])] != ["+", "+", "3"]: faults.append("at_once() counts the replies wrong")
   lines, orders = ["Counts words", "Words of texts, counted", "How often each word stands"], ((0, 1, 2), (1, 2, 0), (2, 0, 1))
   wrote = [("main", n, "ask", ["", "", f"w{n}", "str", "Write one", []]) for n in range(3)] + [(f"w{n}", 5 + n, "answer", ["", "", "", {"line": line, "why": "It names what a person gets, and that is what he looks for when he has a long list before him, as in a shop."}]) for n, line in enumerate(lines)]
   votes = lambda orders, more="": [("main", 10 + n, "ask", ["", "", f"j{n}", "str", more + "\n".join(lines[at] for at in order), []]) for n, order in enumerate(orders)] + [("main", 20, "talk", ["", "", f"{who}{n}", ["end"]]) for who in "wj" for n in range(3)]

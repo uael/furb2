@@ -127,11 +127,11 @@ text = "return \"rests\" if self.id == \"room\" else \"asks\""
 
 [[question]]
 name = "a file that changed"
-ask = "`t = await read('a.py')`. Then a person changes a.py. Then you run `await write(t.replace('x', 'y'))`. What happens?"
-choices = ["The change of the person is lost", "The write is refused, and a.py stays as the person left it", "furb merges the two changes", "The write waits until the person allows it"]
-right = "B"
-case = "xtask/check/breaks.py older"
-text = "It replaces only what you read or wrote there"
+ask = "`t = await read('a.py')`. Then a person changes line 3 of a.py. Then you run `await write(t.replace('x', 'y'))`, which changes line 90 alone. What happens?"
+choices = ["The change of the person is lost", "The write is refused, and a.py stays as the person left it", "a.py has both changes", "The write waits until the person allows it"]
+right = "C"
+case = "xtask/check/breaks.py joined"
+text = "changes of others at other lines stay"
 
 [[question]]
 name = "a part of the window"

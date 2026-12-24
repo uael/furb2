@@ -45,7 +45,7 @@ A power that no moment names is not used, and one whose text leaves a gap is bui
 
 ```python
 async def consult(answer_type, message, who=""):
-  """Ask an agent for one answer, which ends it: a fresh one, or who, such as start_agent("judge", "haiku"). …"""
+  """Ask an agent for one answer, which ends it: a fresh one, or who, such as start_agent("judge", "cheap"). …"""
 ```
 
 - Show the form that is hard to guess as a call with real words in it. One example does more than three sentences, and a model copies it to the letter, so it must be right to the letter.

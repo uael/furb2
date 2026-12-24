@@ -23,7 +23,7 @@ over one verb of the engine, `talk(to, ...)`, which says the lines that any clie
 | A jump to a fresh agent | `forget(keep, text)` in place: names, asks and programs stay, so nothing has to move. `handover()` when someone else goes on |
 | Names, and who made it | The name is given once in a session and never again. `agents()` gives the source and the maker |
 | Answers to who asked | `ask(type, message, name)`: who waits hears the answer, or that the agent ended or cannot go on |
-| An ask on another agent with another model | `start_agent(label, "haiku")`. A fork keeps the model of its source unless told |
+| An ask on another agent with another model | `start_agent(label, "cheap")`. A fork keeps the model of its source unless told |
 | The past of an agent, also of one that ended | `read("agent://reader", show)` |
 
 **A pause is a state and no question.**
