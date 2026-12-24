@@ -1,6 +1,6 @@
 //! session: one agent on its log. It takes one thing that ended at a time, keeps it in the log, and says what must follow. It opens no other
 //! log and knows no other agent: a word to one goes out as a line of a client, and what comes of it comes back to the call.
-use crate::{Fault, Result, call::{self, Call, Forgets}, client::{CALL, News, refused, text}, disk::{Held, note}, home::Home, look, people::needs, work::{Done, Made, Opened, Snapshot, Task, Work, ended}};
+use crate::{Fault, Result, call::{self, Call, Forgets}, client::{CALL, News, refused, text}, disk::{Held, note}, home::Home, look, people::needs, work::{Done, Made, Opened, Plays, Snapshot, Task, Work, ended}};
 use furb_agent::{Interpreter, Said, Sandbox, Stopped};
 use furb_config::{Known, Run, TRUST, Texts, Wish, event, near};
 use furb_log::{Damage, Event, Log, Memory, Open, Rest, STOP, Step, kind};
@@ -77,7 +77,8 @@ impl Life {
 
 /// Where the sandbox of an agent is: with the work that opens it, with a step, with a save that reads it, or here.
 enum Place {
-  Opens,
+  /// With how far the play of its past is, in hundredths, and 0 while there is nothing to tell.
+  Opens(Plays),
   Steps,
   Copies,
   /// With the work that opens it or with a step still, though its agent has ended since. No other one opens until it is back, and what it brings is dropped.
@@ -240,6 +241,7 @@ pub(crate) fn snapshot(log: &Log, snapshots: &Path, interpreter: &Rc<Interpreter
     log: log.path().to_owned(),
     before,
     saves: false,
+    plays: Rc::default(),
   };
   Ok((from, ran(log, before)?))
 }
@@ -390,7 +392,7 @@ impl Session {
       self.queue.push_front(made.unwrap_or((Event { key: Some(self.made.clone()), said: self.log.life()?.first, ..Event::default() }, 0)));
     }
     (self.row, self.at) = self.log.last()?;
-    self.life = Some(Life { sandbox: Place::Opens, prints: Vec::new(), since: 0, texts, next });
+    self.life = Some(Life { sandbox: Place::Opens(Rc::clone(&from.plays)), prints: Vec::new(), since: 0, texts, next });
     self.turn()?;
     self.steps.push(Task::Open(Box::new(from)));
     Ok(())
@@ -555,6 +557,9 @@ impl Session {
     }
     Ok(())
   }
+
+  /// How far the play of its past is, in hundredths, once it takes long.
+  pub(crate) fn plays(&self) -> Option<usize> { if let Place::Opens(plays) = &self.life.as_ref()?.sandbox { Some(plays.get()).filter(|done| *done > 0) } else { None } }
 
   pub(crate) fn ended(&self) -> bool {
     self.stand > Stand::Lives
@@ -934,7 +939,7 @@ impl Session {
 
   /// Whether its sandbox is not open yet.
   pub(crate) fn opens(&self) -> bool {
-    self.life.as_ref().is_some_and(|life| matches!(life.sandbox, Place::Opens))
+    self.life.as_ref().is_some_and(|life| matches!(life.sandbox, Place::Opens(_)))
   }
 
   /// When it must be looked at again, though nothing comes.

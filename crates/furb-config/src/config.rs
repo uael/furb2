@@ -82,10 +82,10 @@ pub(crate) struct Config {
   /// The folder that this one is a worktree of. What the person set for that one counts here too.
   origin: Option<PathBuf>,
   trust: Trust,
-  /// Kits of the build that the last look alone missed.
-  leaving: Vec<String>,
-  /// Kits of the build that went after that look, each with its `kit.toml`, for as long as that is not back.
-  gone: Vec<(String, PathBuf)>,
+  /// Whether a built program stands beside the texts of furb, or stood there before: a newer one comes in a folder of its own, so nobody changes these.
+  built: bool,
+  /// The `kit.toml` of each kit of the build that went while furb ran, until it is back.
+  gone: Vec<PathBuf>,
   waits: BTreeMap<String, Thing>,
 }
 
@@ -337,7 +337,9 @@ impl Config {
   /// Read all. While a file is torn its last whole text counts, and while a `kit.toml` is, that kit as it stood in `old`.
   pub(crate) fn read(shipped: Shipped, places: Places, old: Option<&Self>) -> Self {
     let (origin, machine) = (origin(&places.folder), machine(&places));
-    let mut all = Self { shipped, places, origin, keys: Vec::new(), kits: Vec::new(), wrong: Vec::new(), trust: Trust::default(), waits: BTreeMap::new(), leaving: Vec::new(), gone: Vec::new(), stamps: vec![(PathBuf::from(ZONE), stamp(Path::new(ZONE)))], machine };
+    let mut all = Self { shipped, places, origin, keys: Vec::new(), kits: Vec::new(), wrong: Vec::new(), trust: Trust::default(), waits: BTreeMap::new(), gone: Vec::new(), built: old.is_some_and(|old| old.built), stamps: vec![(PathBuf::from(ZONE), stamp(Path::new(ZONE)))], machine };
+    all.stamps.push((all.program(), stamp(&all.program())));
+    all.built |= all.stands();
     let mine = all.parsed(&all.shipped.mine.clone(), true);
     all.trusted(mine.as_ref());
     all.find(old);
@@ -434,10 +436,11 @@ impl Config {
   fn parsed(&mut self, path: &Path, keeps: bool) -> Option<Source> {
     self.stamps.push((path.to_owned(), stamp(path)));
     let file = self.places.short(path);
-    let copy = keeps.then(|| self.shipped.home.join("whole").join(files::digest(path.as_os_str().as_encoded_bytes())));
+    let copy = keeps.then(|| self.whole(path));
     let whole = copy.as_ref().and_then(|copy| fs::read_to_string(copy).ok());
     let (line, why) = match fs::read_to_string(path) {
-      Err(why) if why.kind() == io::ErrorKind::NotFound => return None,
+      // A person deleted it, so nothing of it comes back.
+      Err(why) if why.kind() == io::ErrorKind::NotFound => return copy.and_then(|copy| fs::remove_file(copy).err()).and(None),
       Err(why) => (0, why.to_string()),
       Ok(text) if text.is_empty() && whole.as_ref().is_some_and(|whole| !whole.is_empty()) => (0, "it is empty, as a full disk leaves it, so its settings of before hold. Delete it to have none".to_owned()),
       Ok(text) => match Document::parse(text.clone()) {
@@ -455,6 +458,13 @@ impl Config {
     Some(Source { file, doc: Document::parse(whole?).ok()? })
   }
 
+  /// Where the last whole text of a file of settings stands.
+  fn whole(&self, path: &Path) -> PathBuf { self.shipped.home.join("whole").join(files::digest(path.as_os_str().as_encoded_bytes())) }
+
+  fn program(&self) -> PathBuf { self.shipped.root.join("furb") }
+
+  fn stands(&self) -> bool { self.program().is_file() }
+
   /// Find each kit. One whose `kit.toml` is wrong stays as it was.
   fn find(&mut self, old: Option<&Self>) {
     let mut kits = BTreeMap::new();
@@ -466,7 +476,8 @@ impl Config {
       let before: Vec<&Kit> = old.into_iter().flat_map(|old| &old.kits).filter(|kit| kit.folder.parent() == Some(&place)).collect();
       // A person takes away kits of his own. Those of furb go with the folder of its build, which is no wish of anybody.
       let lost = !before.is_empty() && place == self.shipped.root.join("kits");
-      let all = match fs::read_dir(&place) {
+      // Who deletes that folder takes one file after the other, so once its program is gone no part of it counts.
+      let all = match if lost && self.built && !self.stands() { Err(io::ErrorKind::NotFound.into()) } else { fs::read_dir(&place) } {
         Err(why) if lost || why.kind() != io::ErrorKind::NotFound => {
           self.refuse((self.places.short(&place), 0), "", format!("no kit in it can be found, so those of before stay: {why}"));
           for kit in &before {
@@ -476,6 +487,14 @@ impl Config {
         }
         all => all.ok(),
       };
+      if let Some(old) = old.filter(|_| all.is_some() && place == self.shipped.root.join("kits")) {
+        // Nobody turned it off, and what an agent does with it fails.
+        for path in before.iter().map(|kit| kit.folder.join("kit.toml")).chain(old.gone.iter().cloned()).filter(|path| !path.exists()) {
+          let name = path.parent().and_then(Path::file_name).unwrap_or_default().display();
+          self.refuse((self.places.short(&path), 0), "", format!("it is gone, so the kit {name} is off. It comes back with this file"));
+          self.gone.push(path);
+        }
+      }
       for one in all.into_iter().flatten().flatten() {
         let (folder, Ok(name)) = (one.path(), one.file_name().into_string()) else { continue };
         let path = folder.join("kit.toml");
@@ -508,37 +527,8 @@ impl Config {
         }
         kits.extend(kit.map(|kit| (name, kit)));
       }
-      if place == self.shipped.root.join("kits") {
-        self.missed(&place, &mut kits, old);
-      }
     }
     self.kits = kits.into_values().collect();
-  }
-
-  /// The kits of the build that stood at the last look and stand no more. A folder that is being deleted loses one kit after the other, so one that
-  /// is gone counts only at the second look, while the others still stand. Then a line names it until it is back or the next start, since nobody
-  /// turned it off and what an agent does with it fails.
-  fn missed(&mut self, place: &Path, kits: &mut BTreeMap<String, Kit>, old: Option<&Self>) {
-    let Some(old) = old else { return };
-    let mut gone = Vec::new();
-    for kit in old.kits.iter().filter(|kit| kit.folder.parent() == Some(place)) {
-      let path = kit.folder.join("kit.toml");
-      if path.exists() || kits.contains_key(&kit.name) {
-        continue;
-      }
-      if old.leaving.contains(&kit.name) {
-        gone.push((kit.name.clone(), path));
-      } else {
-        self.leaving.push(kit.name.clone());
-        self.stamps.push((kit.folder.clone(), stamp(place)));  // no folder has the mark of another one, so the next look reads all again
-        kits.insert(kit.name.clone(), kit.clone());
-      }
-    }
-    gone.extend(old.gone.iter().filter(|(name, path)| !kits.contains_key(name) && path.starts_with(place) && !path.exists()).cloned());
-    for (name, path) in &gone {
-      self.refuse((self.places.short(path), 0), "", format!("it is gone, so the kit {name} is off. It comes back with this file"));
-    }
-    self.gone = gone;
   }
 
   /// Take each value that a table gives. `head` is the start of its keys, and `rank` its place among the tables.
@@ -690,7 +680,8 @@ impl Config {
         let key = on(&kit.name);
         format!(". Turn one on: /config {key} true, or `furb config {key} true` in a terminal")
       });
-      format!("no kit that is on answers for the model {known}{way}")
+      let waits = if self.counts() { "" } else { ". This folder brings settings or kits of its own, which count once you say yes: `furb config trust` shows them, and `furb config trust yes` takes them" };
+      format!("no kit that is on answers for the model {known}{way}{waits}")
     })
   }
 
@@ -774,7 +765,12 @@ impl Config {
   }
 
   pub(crate) fn stale(&self) -> bool {
-    self.stamps.iter().any(|(path, was)| stamp(path) != *was)
+    self.changed(&self.stamps)
+  }
+
+  pub(crate) fn changed(&self, stamps: &[Stamp]) -> bool {
+    let (still, program) = (self.stands(), self.program()); // its own mark tells that the link to its folder leads elsewhere, or that it was away
+    stamps.iter().any(|(path, was)| !(still && *path != program && path.starts_with(&self.shipped.root)) && stamp(path) != *was)
   }
 }
 
@@ -888,7 +884,8 @@ impl Config {
     };
     let lock = self.lock()?;
     if *path == shared {
-      self.apart().map_or(Ok(()), Err)?;
+      // What he never said yes to can stand beside it at this moment.
+      if !self.again().counts() { return Err("what stands in .furb of this folder waits for a yes, so say that first: /config trust shows it, and /config trust yes takes it".to_owned()) }
       self.change(mine, |_| Ok(()))?; // it takes the new digest after this, so one that cannot be written refuses the change before anything moved
     }
     self.change(path, |doc| {
@@ -949,12 +946,14 @@ impl Config {
     let fault = |why: io::Error| format!("{}: {why}", path.display());
     let (head, text) = match fs::read_to_string(path) {
       Err(why) if why.kind() == io::ErrorKind::NotFound => (HEAD, String::new()),
+      // The settings of before hold, so the change goes into those.
+      Ok(text) if text.is_empty() => ("", fs::read_to_string(self.whole(path)).unwrap_or_default()),
       got => ("", got.map_err(fault)?),
     };
     let mend = |(line, why)| format!("{}:{line}: mend this first: {why}", self.places.short(path));
     let mut doc: DocumentMut = text.parse().map_err(|why| mend(torn(&text, &why)))?;
     change(&mut doc).map_err(|why| format!("{}: {why}", self.places.short(path)))?;
-    let text = format!("{head}{doc}");
+    let text = format!("{head}{}", commented(&text, doc.to_string()));
     let kept = if text.is_empty() { b"\n" } else { text.as_bytes() }; // an empty file counts as torn
     path.parent().map_or(Ok(()), fs::create_dir_all).and_then(|()| files::replace(path, kept)).map_err(fault)
   }
@@ -968,7 +967,7 @@ impl Config {
 
 }
 
-/// Put a value at its place in a file, or take it away. All else stays as it stands, each comment too.
+/// Put a value at its place in a file, or take it away. All else stays as it stands.
 fn put(doc: &mut DocumentMut, way: &[String], value: Option<&Value>) -> Outcome<()> {
   let Some((last, tables)) = way.split_last() else { return Ok(()) };
   let mut at: &mut dyn TableLike = doc.as_table_mut();
@@ -980,10 +979,82 @@ fn put(doc: &mut DocumentMut, way: &[String], value: Option<&Value>) -> Outcome<
     table.set_implicit(true);
     at = at.entry(name).or_insert(Item::Table(table)).as_table_like_mut().ok_or_else(|| format!("{name} is no table there"))?;
   }
-  let old = at.get(last).and_then(Item::as_value).map(|old| old.decor().clone());
-  let Some(value) = value else { at.remove(last); return Ok(()) };
-  let mut new = toml(value)?;
-  if let Some(old) = old { *new.decor_mut() = old } else { at.remove(last); }
-  at.insert(last, Item::Value(new));
+  if let Some(value) = value { return set(at, last, value) }
+  at.remove(last);
   Ok(())
+}
+
+/// Give a key its value. A list keeps the form in which he wrote it, and each entry of it that stays keeps its comments.
+fn set(at: &mut dyn TableLike, name: &str, value: &Value) -> Outcome<()> {
+  let all = value.as_array().map_or_default(Vec::as_slice);
+  let rows: Option<Vec<&Map<String, Value>>> = all.iter().map(Value::as_object).collect();
+  if let (Some(Item::ArrayOfTables(tables)), Some(rows @ [_, ..])) = (at.get_mut(name), rows.as_deref()) {
+    let first = tables.iter().find_map(Table::position);
+    let left = tables.iter().map(|one| (given(Some(&Item::Table(one.clone()))).unwrap_or_default(), one.clone())).collect();
+    tables.clear();
+    for (row, old) in rows.iter().zip(kin(left, all)) {
+      let mut table = old.unwrap_or_default();
+      table.retain(|name, _| row.contains_key(name));
+      for (name, value) in *row {
+        set(&mut table, name, value)?;
+      }
+      loose(&mut table);
+      if tables.is_empty() { table.set_position(first) }
+      tables.push(table);
+    }
+    return Ok(());
+  }
+  let mut new = toml(value)?;
+  let old = at.get(name).and_then(Item::as_value);
+  if let (Some(Toml::Array(old)), Toml::Array(new)) = (old, &mut new) {
+    let left = old.iter().map(|one| (given(Some(&Item::Value(one.clone()))).unwrap_or_default(), one.decor().clone())).collect();
+    for (one, decor) in new.iter_mut().zip(kin(left, all)) {
+      if let Some(decor) = decor { *one.decor_mut() = decor }
+    }
+    new.set_trailing(old.trailing().clone());
+    new.set_trailing_comma(old.trailing_comma());
+  }
+  // insert() would take the comments above the key along.
+  if let Some(Item::Value(old)) = at.get_mut(name) {
+    *new.decor_mut() = old.decor().clone();
+    *old = new;
+  } else {
+    at.remove(name);
+    at.insert(name, Item::Value(new));
+  }
+  Ok(())
+}
+
+/// What stood in a list for each of its new values: the entry that is equal, else the one that has the most in common with it.
+fn kin<T>(mut left: Vec<(Value, T)>, new: &[Value]) -> Vec<Option<T>> {
+  let same = |old: &Value, new: &Value| old.as_object().zip(new.as_object()).map_or(0, |(old, new)| new.iter().filter(|(name, value)| old.get(*name) == Some(*value)).count());
+  let mut all: Vec<Option<T>> = new.iter().map(|one| left.iter().position(|(old, _)| old == one).map(|at| left.remove(at).1)).collect();
+  for (one, new) in all.iter_mut().zip(new).filter(|(one, _)| one.is_none()) {
+    let best = left.iter().enumerate().map(|(at, (old, _))| (same(old, new), at)).filter(|(same, _)| *same > 0).max_by_key(|(same, _)| *same);
+    *one = best.map(|(_, at)| left.remove(at).1);
+  }
+  all
+}
+
+/// Let a table and those in it stand after what comes before them, since each still knows its old place in the file.
+fn loose(table: &mut Table) {
+  table.set_position(None);
+  for (_, item) in table.iter_mut() {
+    if let Item::Table(one) = item { loose(one) }
+  }
+}
+
+/// The new text of a file with each line of comment of the old one. One that went with a key stands before the next line that is still there.
+fn commented(old: &str, new: String) -> String {
+  let (old, mut lines): (Vec<&str>, Vec<&str>) = (old.lines().collect(), new.lines().collect());
+  let had = lines.len();
+  for (at, line) in old.iter().enumerate().filter(|(_, line)| line.trim_start().starts_with('#')) {
+    let before = old.iter().take(at + 1).filter(|one| *one == line).count();
+    if lines.iter().filter(|one| *one == line).count() >= before { continue }
+    let next = old.iter().skip(at + 1).filter(|one| !one.trim().is_empty()).find_map(|one| lines.iter().position(|new| new == one));
+    let to = lines.iter().take(next.unwrap_or(lines.len())).rposition(|one| !one.trim().is_empty()).map_or(0, |at| at + 1);
+    lines.insert(to, line);
+  }
+  let more = (lines.len() > had).then(|| lines.join("\n") + "\n");
+  more.unwrap_or(new)
 }

@@ -16,6 +16,8 @@ const SILENT: Duration = Duration::from_secs(35);
 /// The client as which each call of an agent speaks. A line for it finds the call by the key that it names.
 pub(crate) const CALL: u64 = 0;
 
+pub(crate) type Stands = (Vec<(String, String)>, Vec<(String, usize)>);
+
 /// One end of a connection.
 pub(crate) struct Client {
   pub(crate) stream: Rc<UnixStream>,
@@ -24,7 +26,8 @@ pub(crate) struct Client {
   /// The last line of each question that it asked, with the agent that answers and the row of its log that must go out before it.
   pub(crate) ends: Vec<(Rc<str>, i64, String)>,
   pub(crate) caller: Caller,
-  pub(crate) halted: Vec<(String, String)>,
+  /// Who cannot go on and why, and how far each one is that plays its past, as it was told last.
+  pub(crate) stands: Stands,
   /// How much it was told of each agent that no row holds: each `News` of that agent with a higher number is new to it.
   pub(crate) heard: BTreeMap<String, u64>,
   /// At which change of the settings it was last told of them.
@@ -94,7 +97,7 @@ pub(crate) async fn receive(mut stream: &UnixStream, rest: Vec<u8>, most: Option
 
 impl Client {
   pub(crate) fn new(stream: Rc<UnixStream>, caller: Caller) -> Self {
-    Self { stream, sending: false, said: Vec::new(), ends: Vec::new(), caller, halted: Vec::new(), heard: BTreeMap::new(), config: 0, flows: BTreeMap::new(), people: 0, looks: 0, searches: Searches::default(), held: String::new() }
+    Self { stream, sending: false, said: Vec::new(), ends: Vec::new(), caller, stands: (Vec::new(), Vec::new()), heard: BTreeMap::new(), config: 0, flows: BTreeMap::new(), people: 0, looks: 0, searches: Searches::default(), held: String::new() }
   }
 
   /// How long it may say nothing. The machine of a window that is silent for longer is gone, and so is who does not read that it ends.

@@ -637,7 +637,7 @@ class Item:
   """One thing in the room: sort is talk, program, ask or note, and key names it for good."""
   def __init__(self, sort, at, key, **o): self.sort, self.at, self.key = sort, at, key; self.__dict__.update(o)
 
-calls, agents, asked, waits, live, halted, ended, orders, programs = {}, {}, {}, {}, {}, [], {}, {}, {}
+calls, agents, asked, waits, live, halted, plays, ended, orders, programs = {}, {}, {}, {}, {}, [], {}, {}, {}, {}
 every, items = [], []  # each thing of the session, and those of them that the view of now shows
 heights = []  # how many rows each of items takes, or -1 for one that was never drawn. A sum over it costs nothing, also in a session of many thousand things
 DONE = "say", "answer", "stop", "forget", "first_programs", "commands"  # what is done once the log holds it
@@ -1070,7 +1070,7 @@ def line(said):
       me.dirty = True
     case {"named": {"was": was, "is": name}}: takes_name(was, name)
     case {"waits": now}: waits.update(now)
-    case {"halted": now}: halted[:] = now
+    case {"halted": now}: halted[:] = now; plays.clear(); plays.update(said.get("plays", ()))
     case {"agents": dict(now)}:
       if not me.told: me.told = True; look(agents=True)  # so its commands are here before the model shows
       for name, about in now.items():

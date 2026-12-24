@@ -171,8 +171,13 @@ impl Config {
   #[must_use]
   pub fn again(&self) -> Self { Self(self.0.again()) }
 
-  /// Whether a file or a folder changed since it was read.
+  /// Whether a file or a folder changed since it was read, as [`changed`](Self::changed) says it.
   pub fn stale(&self) -> bool { self.0.stale() }
+
+  /// Whether one of these files changed since, for who asks again and again.
+  ///
+  /// What stands beside a built program counts as it was: a newer furb comes in a folder of its own, and who changes a text there by hand says so.
+  pub fn changed(&self, stamps: &[Stamp]) -> bool { self.0.changed(stamps) }
 
   /// Each setting that is not what `known` says, by its key, with the event that tells it to a session. `known` then holds the new values.
   /// The first is `machine`, which nobody sets: the system that furb runs on, the time zone and the folder of the
