@@ -269,8 +269,8 @@ lines = [
   { says = "An agent whose model reads a million tokens compacts between 200,000 and 300,000.", at = "kits/compact", run = "walks:a past of a large model" },
   { says = "The limit of a compaction can be set for each model and for one session, and a model that reads less gets a past that fits.", run = "settings:layers + walks:a smaller model,one question at a time", at = "kits/compact" },
   { says = "Each compaction shows in the window with what it kept, and the past that it closed can still be read.", run = "flows:compacts + window:shortens", at = "kits/compact" },
-  { says = "With the command that makes the past of an agent shorter he can say what must stay.", at = "kits/compact" },
-  { says = "By one call an agent or a person reads at any time how full a past is and which parts fill it the most, in tokens.", at = "kits/compact" },
+  { says = "With the command that makes the past of an agent shorter he can say what must stay.", run = "walks:a person says what must stay", at = "kits/compact" },
+  { says = "By one call an agent or a person reads at any time how full a past is and which parts fill it the most, in tokens.", run = "walks:a person says what must stay", at = "kits/compact" },
   { says = "In the context each file stands once, however often it was read or changed, and its versions open from there.", at = "window" },
 ]
 
@@ -846,10 +846,10 @@ way = [
   "At his desk he holds a key and dictates.",
 ]
 lines = [
-  { says = "He talks with a session from a phone, is answered at once, and can cut in.", run = "voice", at = "kits/voice" },
+  { says = "He talks with a session from a phone, is answered at once, and can cut in.", run = "voice:quick,over", at = "kits/voice" },
   { says = "It works on a real phone in a car, after a call, and while it is locked.", at = "kits/voice" },
-  { says = "By voice he has something said to another session in his own words, and hears its answer by itself.", run = "voice", at = "kits/voice" },
-  { says = "While an answer that he waits for is late, the voice says by itself who works on it and since when.", run = "voice", at = "kits/voice" },
+  { says = "By voice he has something said to another session in his own words, and hears its answer by itself.", run = "voice:elsewhere", at = "kits/voice" },
+  { says = "While an answer that he waits for is late, the voice says by itself who works on it and since when.", run = "voice:late,known", at = "kits/voice" },
   { says = "A question for its own view is answered at once by the one he talks with, and goes to nobody else.", run = "paid: voice-view", at = "kits/voice" },
   { says = "When he thinks aloud at his desk, by voice or by hand, the answers are as short as in a talk, and none comes when he asked nothing.", at = "text" },
 ]
