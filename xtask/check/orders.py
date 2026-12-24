@@ -825,6 +825,14 @@ def briefly(texts, Walk):
   give("x = 1 + int('c')")
   if "^^" not in seen(): return f"of a short one it reads {seen()!r}"
 
+@own("a command that showed what it gives")
+def shown_once(texts, Walk):
+  """A command of a person picked what its agent reads, and its value then stood in the turn a second time: an image cost its tokens twice."""
+  w = Walk(texts, []); w.command('/run await bash("cat log", show=span())')
+  w.give(next(n for n, a in w.open.items() if a[0] == "bash"), [0, "one row\n"])
+  if (n := sum(t[1].count("one row") for t in w.furb.history + w.furb.inbox)) != 1: return f"what it showed stands {n} times in what the agent reads"
+PLANTS += [("a command tells again what it showed", 'told = ""  # its program', "pass  # its program")]
+
 @own("a date")
 def dated(texts, Walk):
   """An agent reads the date with its first turn, again half an hour later or once a forget() took it, and how long it was away. What it reads while its setup runs holds no date, so agents that begin alike read the same."""

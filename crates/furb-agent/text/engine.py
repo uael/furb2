@@ -1178,6 +1178,7 @@ async def _called(who, line, why=""):
   except Refused as x: told = str(x)
   except BaseException as x: told = "".join(traceback.format_exception_only(x)).strip()
   seen = [t[1] for t in history + inbox if t[0] == f"from {own}"]
+  if seen and ("\n" + seen[-1].rstrip()).endswith("\n" + told.strip()): told = ""  # its program or its call showed it already, such as an image
   if told: to_inbox(f"from {own}", shorten(told, 2000))
   said = shorten("\n".join([*seen, told]).strip())
   if said or who[0] == "@": send("say", who, own, said or "done", failed)  # an agent knows by its call that it came
@@ -1209,6 +1210,8 @@ def _call(name, rest):
     given[p.name], rest = (rest.split(None, 1) + [""])[:2] if more else (rest.removeprefix(p.name + "="), "")
   lacks = [p.name for p, _ in all_ if p.default is p.empty and p.name not in given and p.kind not in (p.VAR_POSITIONAL, p.VAR_KEYWORD)]
   if lacks: raise Refused(f"/{name} needs {' and '.join(lacks)}: {(inspect.getdoc(f) or '').partition(chr(10))[0]}")
+  for word, kind in (getattr(kits.get(f.__module__), "WORDS", None) or _WORDS).get(own, {}).items():  # a file or an agent can have the sign @ in front, as in a message: @src/log.rs or @"a shot.png"
+    if word in given and isinstance(kind, str) and kind not in ("", "person"): given[word] = re.sub(r'(?<!\S)@(?:"([^"]+)"|(?=\S))', lambda m: m[1] or "", given[word])
   return f(**{p.name: _typed(p.name, t, given[p.name]) for p, t in all_ if p.name in given})
 
 def _typed(name, kind, said):

@@ -1,6 +1,7 @@
 """sight: see("shot.png") puts an image into your next turn."""
 # What follows is in no text that you read at your start. await read("furb://kits/sight/agent.py", span()) shows it.
 COMMANDS = {"see": ""}
+WORDS = {"see": {"path": "file"}}
 import re as _re, shlex as _shlex
 _SENT = _re.compile(r"/furb/images/([0-9a-f]{64})\.jpeg\.png\)")
 

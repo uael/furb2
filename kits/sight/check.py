@@ -14,6 +14,15 @@ def looks(texts, Walk):
   if not any(line in one.split("\n") for one in told): return f"no turn holds the line of the image: {told[-2:]}"
   if not any("it is a b;c.png" in one for one in told): return "the image does not know its path"
 
+def named(texts, Walk):
+  """He names the image as he names a file in a message, with @ in front and quotes around a name with a blank. The agent gets it once."""
+  for line, path in ('/see @shot.png', "shot.png"), ('/see @"my shot.png"', "'my shot.png'"), ('/see path=@shot.png 8x6+0+2', "shot.png"):
+    w = Walk(texts, ["sight"]); w.step("kit", "sight", texts["sight"], {"folder": "/kits/sight"}); w.command(line)
+    name, command = next((n, a[2][0]) for n, a in w.open.items() if a[0] == "bash")
+    if f"/see.py {path} " not in command: return f"{line} runs {command}"
+    image = f"[image {'0' * 64}.png]"; w.give(name, [0, "8x6\n" + image + "\n"])
+    if (n := sum(t[1].count(image) for t in w.furb.history + w.furb.inbox)) != 1: return f"after {line} the image stands {n} times in what the agent reads"
+
 def waits(texts, Walk):
   """He sends his message before its image is there: the reply waits for it, and when none comes the agent reads why. A message with no such image waits for nothing."""
   w = Walk(texts, ["sight"]); w.step("kit", "sight", texts["sight"], {"folder": "/kits/sight"})
@@ -32,8 +41,9 @@ def waits(texts, Walk):
     if sum("his window closed" in t[1] for t in w.furb.history + w.furb.inbox) != told: return f"it is told wrong what came of the image: {w.furb.history[-3:]}"
     w.give(open_("reply")[0], ["say('yes')", 100])
 
-SCENES = {"an image is looked at": looks, "a message waits for its image": waits}
+SCENES = {"an image is looked at": looks, "an image is named with @": named, "a message waits for its image": waits}
 PLANTS = [
+  ("the sign @ goes into the path", 'WORDS = {"see": {"path": "file"}}', "WORDS = {}"),
   ("the reply does not wait for the image", "a.before_reply = True", "pass"),
   ("an image that never came is not told", "if lost: to_inbox", "if not lost: to_inbox"),
   ("the image stands in no turn", ", show=span())", ")"),
