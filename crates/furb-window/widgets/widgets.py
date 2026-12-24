@@ -2237,7 +2237,7 @@ def config(change=""):
   key, _, value = change.partition(" ")
   if value: return put_setting(key, value.strip())
   now.form, me.dirty = state("form"), True
-  now.form.update(so=key, pick=0, edit=None, caret=0, sure=None)
+  now.form.update(so=key, pick=0, edit=None, caret=0)
   dialogs.append(settle)
 
 def formed():
@@ -2262,8 +2262,8 @@ def settle(name, *x):
         if f.edit.strip() and put_setting(k["key"], f.edit.strip()): f.edit = None
     return
   match name:
-    case "up" | "wheelup": f.pick -= 1; f.sure = None
-    case "down" | "wheeldown": f.pick += 1; f.sure = None
+    case "up" | "wheelup": f.pick -= 1
+    case "down" | "wheeldown": f.pick += 1
     case "pageup" | "pagedown": f.pick = min(max(f.pick + (10 if name == "pagedown" else -10), 0), max(len(those) - 1, 0))
     case "type" | "paste": f.so, f.pick = f.so + x[0], 0
     case "backspace": f.so, f.pick = f.so[:beside(f.so, len(f.so), -1)], 0
@@ -2274,8 +2274,6 @@ def settle(name, *x):
       those, value = choices(k), k["value"]
       if those:
         at = those.index(json.dumps(value) if isinstance(value, bool) else value) if (json.dumps(value) if isinstance(value, bool) else value) in those else -1
-        if value is True and k.get("with") and f.sure != k["key"]: f.sure = k["key"]; return
-        f.sure = None
         put_setting(k["key"], those[(at + (-1 if name == "left" else 1)) % len(those)])
       elif name == "enter": f.edit = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False); f.caret = len(f.edit)
 
@@ -2308,7 +2306,6 @@ def settings():
       kind = {"list of tables": "a list, each with keys of its own"}.get(k["type"], k["type"])
       held = not told_ or "\n" in k["about"].strip() or len(k["about"]) > min(me.width, 116) - 8 - wide - worth - len(from_)
       full = ["", text((k["about"], ""), most=4, measure=READS) if held else None, text((f"Accepts {kind}. Default: {valued({**k, 'value': k['default']})}.", "dim"), cut=True), text((k["key"], "faint"), *[("   ", ""), (from_, "dim", f"file {k['file']}")] * bool(from_ and not told_), cut=True)]
-      if f.sure == k["key"]: full.append(text((f"This also turns off: {', '.join(k['with'])}. Press enter again to confirm.", "warn")))
   wrong = [text((f"{w['file']}{':%d' % w['line'] if w['line'] else ''} {w['key'] + ': ' if w['key'] else ''}{w['why']}", "dim" if w.get("unknown") else "bad"), most=3) for w in me.config["wrong"]]
   return box(column(text(("Settings  ", "bold"), (f.so or "type to filter", "" if f.so else "faint"), right=(many(len(those), "setting") if those else "no match", "faint"), cut=True), *wrong, "", *rows, *full), edge="none", left=2, inset=2)
 

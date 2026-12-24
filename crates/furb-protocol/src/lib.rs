@@ -124,9 +124,7 @@
 //! `line` are null when the default holds. `unknown` tells a name in the file of the project that a newer furb may know, so it is no mistake to mend. A type is
 //! text, seconds, number, yes or no, secret, words with ` or ` between them, or `list of ` one of these. `list of tables` comes with `"fields": [{"key":
 //! "name", "type": "text", "about": text}]`. A secret is only ever the place where it stands: `{"file": path}`, `{"env": name}` or `{"keychain": service}`.
-//! `kits.<name>.on` turns a kit on and off, and comes with `"with": [names]`, the kits that go when it goes. A wrong line counts as not there.
-//!
-//! A setting is changed by the command `/config <key> <value>`, whose answer names the file, the line, the old value and the new one.
+//! `kits.<name>.on` turns a kit on and off. A wrong line counts as not there. `/config <key> <value>` changes a setting: its answer names the file and the line.
 
 pub use furb_machine::{Fault, Result};
 

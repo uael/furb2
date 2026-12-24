@@ -51,23 +51,28 @@ def _owner(path):
   tops = [(len(top), n, one) for n, one in enumerate(settings["experts"]) for top in one.get("owns", []) if _under(path, top)]
   return max(tops, key=lambda one: one[:2])[2] if tops else None
 
+async def _with(name):
+  """Another kit, which this agent takes when it has it not. One that a person turned off is refused with that reason."""
+  if name not in kits: await kit(name)
+  return kits[name]
+
 async def _expert(about):
   if about == me.name: return about
   one = _named(about) or _owner(about)
   if not one: raise Refused(f"{about} has no expert, so it is yours to change. Experts: {_table()}")
   if one["name"] == _me(): return me.name
   if living := await _living(one["name"]): return await _renamed(living[0])
-  name = await kits["agents"].start_agent(one["name"], one.get("model", ""), [f"await skill({s!r})" for s in one.get("skills", [])])
+  name = await (await _with("agents")).start_agent(one["name"], one.get("model", ""), [f"await skill({s!r})" for s in one.get("skills", [])])
   first = (await _living(one["name"]) or [name])[0]
-  if first != name: kits["agents"].retire(name)  # somebody else began him at the same moment
+  if first != name: (await _with("agents")).retire(name)  # somebody else began him at the same moment
   return first
 
 async def _renamed(name):
   """An expert under the name that he has now. One that somebody else gave him a moment ago is no fault."""
   if (new := _now(name)) == name: return name
-  try: await kits["agents"].rename(name, new)
+  try: await (await _with("agents")).rename(name, new)
   except Refused:
-    if new not in [one["name"] for one in await kits["agents"].agents()]: raise
+    if new not in [one["name"] for one in await (await _with("agents")).agents()]: raise
   return new
 
 async def _decide(question, options, about, minutes):
@@ -94,7 +99,7 @@ async def _land(title, paths):
   began, ok = loop().time(), False
   first = min([at for p, at in _edits.items() if any(_under(p, top) for top in paths)], default=None)
   try:
-    said = await (bash(f"{settings['land']} {_shlex.join([title, *paths])}", timeout=86400) if settings["land"] else kits["git"].commit(title, [*paths]))
+    said = await (bash(f"{settings['land']} {_shlex.join([title, *paths])}", timeout=86400) if settings["land"] else (await _with("git")).commit(title, [*paths]))
     ok = True
     for p in [p for p in _edits if any(_under(p, top) for top in paths)]: del _edits[p]
     _ends()
@@ -107,7 +112,7 @@ async def _land(title, paths):
 
 async def _living(name):
   """The agents that are this expert, the first one first."""
-  return sorted((one["name"] for one in await kits["agents"].agents() if (_named(one["name"]) or {}).get("name") == name), key=lambda one: (len(one), one))
+  return sorted((one["name"] for one in await (await _with("agents")).agents() if (_named(one["name"]) or {}).get("name") == name), key=lambda one: (len(one), one))
 
 def _lead(said, options):
   """The option that leads, by the mean of its weights, and by how much. One that somebody forbids is out. A close one goes by its lowest weight."""
@@ -151,7 +156,7 @@ async def _alone(step, paths, why, minutes):
   why = " ".join(str(why or (step if isinstance(step, str) else step.__name__)).split())
   at, busy = ", ".join(paths), (await _program("alone", who=me.name, paths=[*paths], why=why, minutes=WRAP + minutes)).get("busy")
   if busy: raise Refused(f"{busy}. Begin yours after it")
-  talks, whom, held, end = kits["agents"], [], [], "It was stopped"
+  talks, whom, held, end = await _with("agents"), [], [], "It was stopped"
   try:
     has = (await _program("open", who=me.name, paths=[*paths])).get("open", {})
     near = lambda name: any(_under(own, top) or _under(top, own) or top == "." for own in (_named(name) or {}).get("owns", []) for top in paths)
@@ -291,7 +296,7 @@ _did = set()  # a change of the settings comes as several events, and each livin
 async def _renames(*_):
   """The first agent gives each living expert his new name, also one that rests and hears of no setting. Who begins with an old name by then is found by expert()."""
   if "by" in getattr(me, "given", {}) or not any(one.get("was") for one in settings["experts"]): return
-  for one in await kits["agents"].agents():
+  for one in await (await _with("agents")).agents():
     if (name := one["name"]) not in _did and _now(name) != name: _did.add(name); await _renamed(name)
 
 _own.setdefault("name", me.name)

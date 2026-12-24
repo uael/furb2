@@ -51,8 +51,6 @@ struct Key {
   from: Option<(String, usize)>,
   /// The place of the table that gives it. A later one wins, also over one that names the model.
   rank: Layer,
-  /// What another kit made of it, and why. What the files ask stays beside it.
-  turned: Option<(Value, String)>,
 }
 
 /// Where a value stands. A later one wins, and of the parts of the file of the person that are for this folder the one with the longer path.
@@ -274,13 +272,8 @@ impl Setting {
 }
 
 impl Key {
-  /// What gives the value, or nothing when the default holds.
-  fn source(&self) -> Option<String> {
-    self.turned.as_ref().map(|(_, why)| why.clone()).or_else(|| self.from.as_ref().map(|(file, line)| format!("{file}:{line}")))
-  }
-
-  /// What counts: the word of another kit before that of a file.
-  fn holds(&self) -> &Value { self.turned.as_ref().map_or(&self.value, |(value, _)| value) }
+  /// The line that gives the value, or that the default holds.
+  fn source(&self) -> String { self.from.as_ref().map_or_else(|| "default".to_owned(), |(file, line)| format!("{file}:{line}")) }
 }
 
 fn line(text: &str, at: usize) -> usize {
@@ -308,7 +301,6 @@ impl Kit {
     Ok(Self {
       name: name.to_owned(),
       folder: folder.to_owned(),
-      needs: given(file.get("needs"))?,
       models: given(provider("models"))?,
       names: format!("kits.{name}.{}", given::<String>(provider("names"))?),
       words: ["who", "first"].into_iter().map(|word| Ok(given::<bool>(provider(word))?.then_some(word))).filter_map(Outcome::transpose).collect::<Outcome<_>>()?,
@@ -357,7 +349,7 @@ impl Config {
     let lists = LISTS.map(|(key, title, about)| (key, title, "list of texts", json!([]), about.to_owned()));
     let core = core.into_iter().chain(lists).map(|(key, title, kind, default, about)| Setting { title: title.to_owned(), ..Setting::new(key.to_owned(), kind, default, about) });
     let each = core.chain([close]).chain(all.kits.iter().flat_map(|kit| kit.settings.clone()));
-    all.keys = each.map(|one| Key { value: one.default.clone(), one, from: None, rank: Layer::Default, turned: None }).collect();
+    all.keys = each.map(|one| Key { value: one.default.clone(), one, from: None, rank: Layer::Default }).collect();
 
     let shared = if all.counts() { all.parsed(&all.shared(), old) } else { None };
     let own = all.parsed(&all.shipped.own.clone(), old);
@@ -387,7 +379,6 @@ impl Config {
     if let Some((_, why)) = all.waits() {
       all.refuse((all.places.short(&all.places.folder), 0), TRUST, why);
     }
-    all.join();
     all.order();
     all
   }
@@ -571,34 +562,8 @@ impl Config {
   }
 
   fn give(&mut self, one: Setting, value: Value, (from, rank): ((String, usize), Layer)) {
-    let key = Key { one, value, from: Some(from), rank, turned: None };
+    let key = Key { one, value, from: Some(from), rank };
     if let Some(old) = self.keys.iter_mut().find(|old| old.one.key == key.one.key && old.rank <= rank) { *old = key }
-  }
-
-  /// A kit and those that it needs go together. What a person turned off stays off, and so does each kit that cannot run without it. Only then does
-  /// what is left bring all that it needs, so nothing comes for a kit that does not run.
-  fn join(&mut self) {
-    let kits: Vec<(String, Vec<String>)> = self.kits.iter().map(|kit| (kit.name.clone(), kit.needs.clone())).collect();
-    let needs = || kits.iter().flat_map(|(name, needs)| needs.iter().map(move |need| (name, need)));
-    let mut off: BTreeSet<&String> = kits.iter().map(|(name, _)| name).filter(|name| !self.runs(name) && self.turned(name).is_some_and(|key| key.from.is_some())).collect();
-    while let Some((name, need)) = needs().find(|(name, need)| !off.contains(name) && (off.contains(need) || self.kit(need).is_none())) {
-      let state = if self.kit(need).is_some() { "off" } else { "not there" };
-      if self.runs(name) && self.kit(need).is_none() && let Some(kit) = self.kit(name) {
-        let file = self.places.short(&kit.folder.join("kit.toml"));
-        self.refuse((file, 1), "", format!("the kit {name} is off, since it needs {need}, which is not there. It comes once {need} does, and `kits.{name}.on = false` ends this line"));
-      }
-      self.turn(name, false, format!("off, since it needs {need}, which is {state}"));
-      off.insert(name);
-    }
-    while let Some((name, need)) = needs().find(|(name, need)| self.runs(name) && !self.runs(need)) {
-      self.turn(need, true, format!("on, since {name} needs it"));
-    }
-  }
-
-  fn turn(&mut self, kit: &str, to: bool, why: String) {
-    if let Some(key) = self.keys.iter_mut().find(|key| key.one.key == on(kit)) {
-      key.turned = Some((json!(to), why));
-    }
   }
 }
 
@@ -609,7 +574,7 @@ impl Config {
   }
 
   fn value(&self, key: &str) -> Option<&Value> {
-    self.key(key).map(Key::holds)
+    self.key(key).map(|one| &one.value)
   }
 
   /// The model of the session. A list is looked at with no program asked, since this holds a start.
@@ -651,12 +616,12 @@ impl Config {
   }
 
   /// The setting that turns a kit on. Each reply and each turn looks here, so it makes no text of the key.
-  fn turned(&self, kit: &str) -> Option<&Key> {
+  fn turns(&self, kit: &str) -> Option<&Key> {
     self.keys.iter().find(|one| one.one.key.strip_prefix("kits.").and_then(|key| key.strip_suffix(".on")) == Some(kit))
   }
 
   pub(crate) fn runs(&self, kit: &str) -> bool {
-    self.turned(kit).is_some_and(|key| *key.holds() == true)
+    self.turns(kit).is_some_and(|key| key.value == true)
   }
 
   pub(crate) fn kit(&self, name: &str) -> Option<&Kit> {
@@ -778,29 +743,10 @@ impl Config {
 
   pub(crate) fn wanted(&self, name: &str) -> Outcome<&Kit> {
     let kit = self.kit(name).ok_or_else(|| self.unknown(&on(name)))?;
-    match self.turned(name) {
-      Some(Key { turned: Some((Value::Bool(false), why)), .. }) => Err(format!("the kit {name} is {why}")),
-      Some(Key { value: Value::Bool(false), from: Some((file, line)), turned: None, .. }) => Err(format!("the kit {name} is turned off in {file}:{line}")),
+    match self.turns(name) {
+      Some(Key { value: Value::Bool(false), from: Some((file, line)), .. }) => Err(format!("the kit {name} is turned off in {file}:{line}")),
       _ => Ok(kit),
     }
-  }
-
-  /// A kit that an agent asks for, after all those that it needs.
-  pub(crate) fn needed(&self, name: &str) -> Outcome<Vec<&Kit>> {
-    let (mut kits, mut at) = (vec![self.wanted(name)?], 0);
-    while let Some(kit) = kits.get(at).copied() {
-      for need in &kit.needs {
-        // One that others need too goes further to the front.
-        let need = self.wanted(need)?;
-        if !kits.iter().take(at + 1).any(|kit| kit.name == need.name) {
-          kits.retain(|kit| kit.name != need.name);
-          kits.push(need);
-        }
-      }
-      at += 1;
-    }
-    kits.reverse();
-    Ok(kits)
   }
 
   /// A kit in the folder of a session was made by an agent. It starts a program only once the person turned it on himself, in the part of his own
@@ -808,7 +754,7 @@ impl Config {
   pub(crate) fn trusts(&self, name: &str) -> Outcome<&Kit> {
     let kit = self.wanted(name)?;
     let made = self.shipped.own.parent().is_some_and(|session| kit.folder.starts_with(session.join(".furb/kits")));
-    if !made || self.turned(name).is_some_and(|key| matches!(key.rank, Layer::Part(_))) {
+    if !made || self.turns(name).is_some_and(|key| matches!(key.rank, Layer::Part(_))) {
       return Ok(kit);
     }
     Err(format!("the kit {name} was made in this session, so it starts no program on your machine until you turn it on for this folder: /config kits.{name}.on true place=here"))
@@ -835,36 +781,24 @@ impl Config {
     if was != machine {
       changes.push(("machine".to_owned(), json!(["set", "machine", machine, was, null, null])));
     }
-    for key @ Key { one, from, .. } in &self.keys {
-      // What another kit made of it is no value of that line.
+    for Key { one, value, from, .. } in &self.keys {
       let real = (one.key == "model").then(|| json!(self.model()));
-      let (value, from) = (real.as_ref().unwrap_or_else(|| key.holds()), from.as_ref().filter(|_| key.turned.is_none()));
+      let value = real.as_ref().unwrap_or(value);
       let was = known.insert(one.key.clone(), value.clone()).unwrap_or_else(|| one.default.clone());
       if was != *value {
-        let (file, line) = from.cloned().unzip();
+        let (file, line) = from.clone().unzip();
         changes.push((one.key.clone(), json!(["set", one.key, value, was, file, line])));
       }
     }
     changes
   }
 
-  /// The kits that go when this one is turned off.
-  fn with(&self, kit: &str) -> Vec<String> {
-    let mut with = vec![kit.to_owned()];
-    while let Some(more) = self.running().find(|one| !with.contains(&one.name) && one.needs.iter().any(|need| with.contains(need))) {
-      with.push(more.name.clone());
-    }
-    with.split_off(1)
-  }
-
   /// As the socket gives it.
   pub(crate) fn said(&self) -> Value {
-    let keys = self.keys.iter().map(|key @ Key { one, from, turned, .. }| {
+    let keys = self.keys.iter().map(|Key { one, value, from, .. }| {
       let (file, line) = from.clone().unzip();
       let fields: Vec<Value> = one.fields.iter().map(|field| json!({"key": field.key, "type": field.kind, "about": field.about})).collect();
-      let with = self.kits.iter().find(|kit| on(&kit.name) == one.key).map(|kit| self.with(&kit.name));
-      json!({"key": one.key, "value": key.holds(), "default": one.default, "type": one.kind, "title": one.title, "words": one.words, "about": one.about, "file": file, "line": line,
-        "fields": fields, "with": with, "why": turned.as_ref().map(|(_, why)| why)})
+      json!({"key": one.key, "value": value, "default": one.default, "type": one.kind, "title": one.title, "words": one.words, "about": one.about, "file": file, "line": line, "fields": fields})
     });
     json!({"keys": keys.collect::<Vec<_>>(), "wrong": self.wrong, "waits": self.waits})
   }
@@ -874,11 +808,10 @@ impl Config {
     let mut told = String::new();
     let which = &self.setting(which).map_or_else(|_| which.to_owned(), |one| one.key);
     let within = |key: &str| which.is_empty() || key == which || key.strip_prefix(which.as_str()).is_some_and(|rest| rest.starts_with('.'));
-    for key @ Key { one, .. } in self.keys.iter().filter(|one| within(&one.one.key)) {
-      let value = key.holds();
+    for key @ Key { one, value, .. } in self.keys.iter().filter(|one| within(&one.one.key)) {
       let about = if one.key == *which { one.about.as_str() } else { one.about.lines().next().unwrap_or_default() };
       let default = if one.default == *value { String::new() } else { format!(", by default {}", written(&one.default)) };
-      let source = key.source().unwrap_or_else(|| "default".to_owned());
+      let source = key.source();
       let _written = writeln!(told, "{} = {}  ({source})\n    {about}\n    {}{default}", one.key, written(value), one.kind);
     }
     if told.is_empty() {
@@ -966,9 +899,8 @@ impl Config {
     }
     drop(lock);
     let new = self.again();
-    let told = |one: Option<&Key>| one.map_or_else(String::new, |one| written(one.holds()));
-    let source = new.key(key).and_then(Key::source).unwrap_or_else(|| "default".to_owned());
-    Ok(format!("{key} was {} and is {} ({source})", told(self.key(key)), told(new.key(key))))
+    let told = |all: &Self| all.value(key).map_or_else(String::new, written);
+    Ok(format!("{key} was {} and is {} ({})", told(self), told(&new), new.key(key).map_or_else(String::new, Key::source)))
   }
 
   /// A furb that begins thinks with the model that the person knows. He has no file yet, so this makes it, and there he sees and changes it like each other setting.

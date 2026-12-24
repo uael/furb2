@@ -18,7 +18,7 @@ use crate::{
 };
 use compio::{net::{UnixListener, UnixStream}, time::{sleep, timeout}};
 use furb_agent::Interpreter;
-use furb_config::{Config, Known, Shipped, TRUST, Wish, lists};
+use furb_config::{Config, Shipped, TRUST, Wish, lists};
 use furb_log::{Birth, Event, Log, Memory, Out, kind};
 use furb_machine::{files::{Outcome, Places, digest}, now};
 use furb_protocol::{ARCHIVED, Asked, Begin, Caller, End, Look, MAIN, May, Refused, Stage, What, Whom, Words};

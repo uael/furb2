@@ -11,7 +11,7 @@ mod term;
 
 use crate::{Fault, Here, Result, tree::Tree};
 use bumpalo::Bump;
-use furb_config::{Config, Known, Mark, Shipped, stamp};
+use furb_config::{Config, Mark, Shipped, stamp};
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
 use furb_machine::{files::{self, Kind}, job, now};
 use futures_executor::block_on;
@@ -255,7 +255,7 @@ fn offset() -> i64 {
 
 /// The settings, as the files say them now.
 fn settings(here: &Here<'_>, shipped: &Shipped) -> Config {
-  Config::read(shipped, here.places, &Known::new())
+  Config::read(shipped, here.places)
 }
 
 /// The texts of a window, with each file of them as it stood before it was read. A kit whose `window.py` is missing can still get one.

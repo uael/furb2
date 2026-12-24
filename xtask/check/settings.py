@@ -27,12 +27,8 @@ class Open(Session):
     (kit / "agent.py").write_text('def greet(who: str, times=1):\n  """Say hello to somebody."""\n  return " ".join([settings["word"], who] * times)\n')
     more = self.folder / "h/kits/more"
     more.mkdir()
-    (more / "kit.toml").write_text('about = "Needs the other."\ndefault = true\nneeds = ["greets"]\n')
+    (more / "kit.toml").write_text('about = "Uses the other."\ndefault = true\n')
     (more / "agent.py").write_text('def twice(who: str):\n  """Say it twice."""\n  return kits["greets"].greet(who, 2) if "greets" in kits else "nobody greets"\n')
-    for name, about in ("both", 'about = "Needs one that is off by default, then the other."\ndefault = true\nneeds = ["lent", "greets"]\n'), ("lent", 'about = "Comes for who needs it."\n'):
-      (self.folder / "h/kits" / name).mkdir()
-      (self.folder / "h/kits" / name / "kit.toml").write_text(about)
-      (self.folder / "h/kits" / name / "agent.py").write_text("")
     (self.folder / "h/kits/scripted/words").write_text("say('seen')")
     self.mine, self.seen, self.config, self.can, self.keys, self.took = self.folder / "h/furb.toml", [], {}, [], 0, []
 
@@ -313,8 +309,6 @@ def check(s, faults):
   def law(holds, what, *seen): holds or faults.append(f"{what}: {' '.join(map(str, seen))[:500]}")
   s.open()
   law(s.value("model") == "scripted" and s.config["model"]["line"] == 1, "the file gives the model", s.config["model"])
-  law(s.value("kits.lent.on") is True and "both needs it" in s.config["kits.lent.on"]["why"], "a kit brings one that is off by default", s.config["kits.lent.on"])
-  law(s.config["kits.greets.on"].get("with") == ["both", "more"], "the kits that go together are named", s.config["kits.greets.on"])
   law("greet" in s.can and "twice" in s.can, "a verb of a kit is a command", s.can)
   ours = {one.name for one in (s.folder / "root/kits").iterdir()}
   untold = [key for key, one in s.config.items() if ("." not in key or key.split(".")[1] in ours) and not 1 <= len(one.get("title", "").split()) <= 7]
@@ -370,9 +364,8 @@ def check(s, faults):
   replies = lambda: sum(x["entry"]["said"][0] == "reply" for x in s.seen if "entry" in x)
   before = replies()
   law("is false" in (got := s.command("/config kits.greets.on no")), "a kit goes off", got)
-  law(s.value("kits.more.on") is False and "needs greets" in s.config["kits.more.on"].get("why", ""), "who needs it goes too", s.config["kits.more.on"])
-  law(s.value("kits.both.on") is False and s.value("kits.lent.on") is False, "nothing comes for a kit that cannot run", s.config["kits.both.on"], s.config["kits.lent.on"])
-  s.soon("commands without the kit", lambda: "greet" not in s.can and "twice" not in s.can)
+  s.soon("commands without the kit", lambda: "greet" not in s.can)
+  law("nobody greets" in (got := s.command("/twice ada")), "a kit that uses one that is off goes on without it", got)
   law((got := s.command("/greet ada")).startswith("refused: no command has the name /greet"), "its verb is gone", got)
   law("turned off in" in (got := s.command("/kit greets")), "an agent cannot take what a person turned off", got)
   law((got := s.command("/run [greet]")).startswith("NameError"), "its name is gone from the agent", got)

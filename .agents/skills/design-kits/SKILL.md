@@ -36,7 +36,7 @@ A kit can do something else while another kit runs, and that one can be turned o
 |---|---|---|
 | **A kit asks at the moment of use, as `if "mcp" in kits:`, and reaches the other as `kits["mcp"].verb`** | 90 | Nothing is stored, so nothing is stale when the other goes, comes back or changes. |
 | A kit hears when another one comes or goes | 74 | Needed only for what stands for long, such as a widget of the window. It comes beside the first, as the event `kit`. |
-| `kit.toml` names what a kit needs, and both go together | 72 | Right for a kit that is nothing without the other. It comes beside the first, as `needs`. |
+| `kit.toml` names what a kit needs, and both go together | 45 | One kit of 40 used it, for some 70 lines of Rust. Who needs another takes it at the moment of use, by `await kit("agents")`, which says who turned it off. |
 | A kit takes a verb of the other when it loads | 12 | It goes on calling a kit that is off. |
 
 What turning a kit off does, in one step:
@@ -44,13 +44,13 @@ What turning a kit off does, in one step:
 - Its hooks, its verbs and its widgets of the window go. Its programs and its calls are stopped by name, as `stop()` does.
 - What it kept in `me` stays under its name, so it finds that again when it comes back.
 - Each agent is told in its next turn which verbs are gone. What it read stays in its past.
-- A kit that needs it goes too, and the person sees that list before he says yes.
+- A kit that uses it stays on, and what of it needs the other is refused with that reason.
 - When two kits answer the same call, the order of the settings decides, and turning one off gives the call to the next.
 
 The random orders turn kits on and off in the middle of each walk: every law of the core and of each kit that is on still holds.
 
 `kits.<name>.on` is a setting like any other, so the file, the window, a command and an agent turn a kit on and off by one way. A kit that a
-person turned off stays off, also when another one needs it: that other one then goes too, and `furb config` says why. A provider of models
+person turned off stays off, also when another one asks for it. A provider of models
 answers only while its kit is on.
 
 **A kit of a release goes on working.** `xtask/check/older.py` puts the kits of each tag `v*` one by one among those of now and plays the scenes that came with each on the engine of now (85). Before the first release it plays those of now, and `older.py REVISION` those of any commit: kits of nine hours and 500 commits before lost 3 of 115 scenes, each by what the scene itself took from the inside of another kit. A version of the interface that a kit names (40): the old one then has to live beside the new one for ever. A promise with no check (0): nobody knows when it is broken. The windows of older kits are not played by it.

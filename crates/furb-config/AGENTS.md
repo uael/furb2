@@ -23,7 +23,6 @@ What the build added:
 - The reader of `toml_edit` checks each value by its type (88), and furb adds only what it does not know: a range, a list of names, a secret. A walk
   of our own over each value (50) said the same a second time, and the two differed on a date.
 - `[models]` with a value in place of a table is told as wrong, and a `kit.toml` with a wrong type is refused whole.
-- What the files ask and what another kit made of it stand apart, in `value` and `turned` of a `Key` (90). In one field (0) a kit that its need keeps off was told as turned off by a line that says on.
 - A folder of kits that cannot be read keeps the kits of before, and one line names it. A kit whose `agent.py` cannot be read is left out until it can, and is named too: who judges a file reads it as the one who uses it does, since a look that only opened it let one letter of Latin-1 end each session at its start. The mark of a file holds the time at which its rights changed, or nobody would look again.
 - The kits of furb go only when a person or a landing takes them away (92). A folder of the build that is gone as a whole keeps them all. One kit that is gone while the others stand stays for one more look, since a deletion takes a folder entry by
   entry. To hold the texts in memory for good (60) would run a kit that a landing took away. `xtask/check/cases/unbuilt.py` and the test of this crate hold both.

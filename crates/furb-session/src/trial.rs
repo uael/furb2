@@ -7,7 +7,6 @@ use furb_agent::{Interpreter, Sandbox, Start, Stopped};
 use furb_config::{Config, Shipped, Texts, event};
 use furb_log::{Log, Memory, Past, asks, kind};
 use furb_machine::files::{Places, digest};
-use furb_protocol::MAIN;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json, value::{RawValue, to_raw_value}};
 use std::{array, collections::{BTreeMap, HashMap}, fs, io::{self, Write as _}, path::{Path, PathBuf}, rc::Rc, sync::Arc, thread};

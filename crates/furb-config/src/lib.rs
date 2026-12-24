@@ -67,8 +67,6 @@ pub struct Kit {
   pub name: String,
   /// Where its `kit.toml` stands. All its other paths begin here.
   pub folder: PathBuf,
-  /// The kits without which it cannot run.
-  pub needs: Vec<String>,
   /// The program in its folder that asks its models.
   pub program: String,
   /// The words with which that program can be started beside its asks: `who` says who answers, and `first` what the person had set in the
@@ -229,11 +227,6 @@ impl Config {
 
   /// A kit that an agent takes by itself, or why it cannot, such as that a person turned it off.
   pub fn wanted(&self, name: &str) -> Outcome<&Kit> { self.0.wanted(name) }
-
-  /// A kit that an agent takes by itself, after all those that it needs.
-  pub fn needed(&self, name: &str) -> Outcome<Vec<&Kit>> {
-    self.0.needed(name)
-  }
 
   /// The kit of this name when a program of it may run beside the window of the person, or why it may not. A kit that an agent made in the
   /// folder of the session may not: the person must have turned it on for this folder himself.

@@ -1,7 +1,6 @@
 title = "Teamwork in one folder"
 about = "Several agents work in one folder at once: each part has an expert, heavy commands take turns, and what was slow is told."
 default = false  # whether each agent runs it from its start
-needs = ["agents", "git"]
 
 [settings.experts]
 title = "Experts by part"

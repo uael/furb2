@@ -4,7 +4,7 @@
 use super::{find, Home, Host, Job};
 use crate::{Fault, Result, build, call, session::Session, trial, work::{Made, Task, Work}};
 use furb_agent::{Interpreter, Stopped};
-use furb_config::{Config, KERNEL, Known, Source, Stamp, Texts, brought, event, stamp};
+use furb_config::{Config, KERNEL, Source, Stamp, Texts, brought, event, stamp};
 use furb_log::{Event, Step};
 use furb_machine::{files::{self, Outcome, digest, there}, job::Spec};
 use furb_protocol::MAIN;
@@ -265,7 +265,7 @@ impl Host {
     let mut home = (*self.home).clone();
     home.texts.extend(new.iter().map(|one| (one.kit.clone(), one.text.clone())));
     let mut texts = home.all();
-    for (name, code, given) in new.iter().flat_map(|one| home.config.needed(&one.kit).unwrap_or_default()).filter_map(|kit| home.run(kit)) {
+    for (name, code, given) in new.iter().filter_map(|one| home.config.wanted(&one.kit).ok()).filter_map(|kit| home.run(kit)) {
       texts.after(&event(&name, &code, &given).to_string())?;
     }
     let mut agents = Vec::new();
@@ -434,25 +434,21 @@ impl Host {
     Some(self.replace(kit, &bad, &now).and(Err(why)))
   }
 
-  /// Give an agent a kit that it asks for, after those that this one needs.
+  /// Give an agent a kit that it asks for.
   fn take(&mut self, agent: &str, name: &str) -> Result<Outcome<Value>> {
     let Some(session) = self.agents.get_mut(agent) else { return Ok(Ok(Value::Null)) };
-    let kits = match self.home.config.needed(name) {
-      Ok(kits) => kits,
+    let kit = match self.home.config.wanted(name) {
+      Ok(kit) => kit,
       Err(why) => return Ok(Err(why)),
     };
-    let mut runs = Vec::new();
-    for kit in kits.into_iter().filter(|kit| self.running.sources.contains_key(&kit.name)) {
-      let Some(run) = self.home.run(kit) else {
-        let why = self.running.refused.get(&kit.name).map_or("mend it there", |(_, why)| why);
-        return Ok(Err(format!("{} does not run as it stands: {why}", kit.folder.join("agent.py").display())));
-      };
-      runs.push(run);
-    }
-    if runs.is_empty() {
+    if !self.running.sources.contains_key(name) {
       return Ok(Err(format!("the kit {name} brings nothing for an agent")));
     }
-    session.gives(&runs)?;
+    let Some(run) = self.home.run(kit) else {
+      let why = self.running.refused.get(name).map_or("mend it there", |(_, why)| why);
+      return Ok(Err(format!("{} does not run as it stands: {why}", kit.folder.join("agent.py").display())));
+    };
+    session.gives(&[run])?;
     Ok(Ok(json!(true)))
   }
 }
