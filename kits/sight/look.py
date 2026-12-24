@@ -12,6 +12,8 @@ import paste, see
 def drawable(seen):
   """What an agent looked at, as the PNG that a terminal draws. It is made once a window shows it, so a look that nobody opens costs nothing."""
   kept = os.path.join(see.FOLDER, seen)
+  if seen.endswith('.png') and os.path.exists(kept):
+    return {'path': kept}
   if not os.path.exists(kept + '.png'):
     with open(kept, 'rb') as file:
       small = paste.shown(kept, see.known(file.read()))
