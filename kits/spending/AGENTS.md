@@ -12,4 +12,4 @@
 - The log of a copy begins with the whole past of its source, so a sum over logs counts those replies again for each copy: 674 dollars were 584. Only what stands after the row whose key is `made` of the table `life` is its own.
 - A reply that was stopped stands in no row. Its price is in the table `spent` alone, with no time: 1 % of a day of work.
 - A limit that a person lifted keeps its end while its share falls. So what was spent before a fall of more than 5 hundredths counts no more.
-- `try.py` makes its logs with the tables that it reads out of `crates/furb-log/src/tables.rs`. `log()` there fills the home of an image or of a scenario too.
+- `try.py` makes its logs with the tables of `crates/furb-log/src/tables.sql`. `log()` there fills the home of an image or of a scenario too.

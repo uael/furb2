@@ -3,13 +3,12 @@
 # /// script
 # [tool.furb.agents]
 # when = "after"
-# reads = ["kits/agents", "crates/furb-log/src/tables.rs"]
+# reads = ["kits/agents", "crates/furb-log/src/tables.sql", "crates/furb-log/src/entry.sql"]
 # ///
 import datetime, importlib.util, json, os, pathlib, re, sqlite3, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
-RUST = (HERE.parents[1] / "crates/furb-log/src/tables.rs").read_text()
-TABLES = re.search(r'TABLES: &str = r#"(.*?)create temp view', RUST, re.S)[1] + re.search(r'ENTRY: &str = "(.*?)";', RUST, re.S)[1]
+TABLES = "".join((HERE.parents[1] / "crates/furb-log/src" / name).read_text() for name in ("tables.sql", "entry.sql"))
 NOW = datetime.datetime(2026, 12, 24, 12, 0).timestamp()  # a Thursday, at noon
 
 def log(home, session, agent, rows, folder="/work/one", born=0):

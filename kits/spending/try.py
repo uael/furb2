@@ -3,13 +3,12 @@
 # /// script
 # [tool.furb.spending]
 # when = "after"
-# reads = ["kits/spending", "crates/furb-log/src/tables.rs"]
+# reads = ["kits/spending", "crates/furb-log/src/tables.sql", "crates/furb-log/src/entry.sql"]
 # ///
 import json, os, pathlib, re, shutil, sqlite3, subprocess, sys, tempfile, time
 
 HERE = pathlib.Path(__file__).resolve().parent
-RUST = (HERE.parents[1] / "crates/furb-log/src/tables.rs").read_text()
-TABLES = re.search(r'TABLES: &str = r#"(.*?)create temp view', RUST, re.S)[1] + re.search(r'ENTRY: &str = "(.*?)";', RUST, re.S)[1]
+TABLES = "".join((HERE.parents[1] / "crates/furb-log/src" / name).read_text() for name in ("tables.sql", "entry.sql"))
 
 def usage(usd, who="", plan=True, **more): return dict({"read": 8, "written": 1, "new": 0, "out": 1, "usd": usd, "plan": plan, "who": who}, **more)
 

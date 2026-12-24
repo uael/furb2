@@ -3,13 +3,12 @@
 # /// script
 # [tool.furb.choose]
 # when = "after"
-# reads = ["kits/choose", "crates/furb-log/src/tables.rs"]
+# reads = ["kits/choose", "crates/furb-log/src/tables.sql", "crates/furb-log/src/entry.sql"]
 # ///
-import json, os, pathlib, re, sqlite3, subprocess, sys, tempfile
+import json, os, pathlib, sqlite3, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
-RUST = (HERE.parents[1] / "crates/furb-log/src/tables.rs").read_text()
-TABLES = re.search(r'TABLES: &str = r#"(.*?)create temp view', RUST, re.S)[1] + re.search(r'ENTRY: &str = "(.*?)";', RUST, re.S)[1]
+TABLES = "".join((HERE.parents[1] / "crates/furb-log/src" / name).read_text() for name in ("tables.sql", "entry.sql"))
 
 def log(home, agent, rows, born=0):
   """The log of an agent, with rows as (when, kind, words), the first one row 1. One with a born is a copy, whose rows up to there are of its source."""
