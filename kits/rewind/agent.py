@@ -10,26 +10,34 @@ async def rewind(to="", note="", *, files=True, talk=True, copy=""):
   return await _go(f"{to}", note, files, talk, copy)
 
 async def revert(name, back=False):
-  """Take back what one write of yours changed in its file, and nothing that came after it: revert("write12"). back=True brings the change again."""
-  name, b = getattr(name, "id", f"{name}"), me.rewind.get("wrote", {})
-  if name not in b: raise Refused(f"What stood in the file before {name} is not known here. rewind(row, talk=False) takes back all files since a row")
-  path, at, new, hunks = b[name]
-  try: now = await call("read", path, at, made=_held(path, at))
-  except Refused:
-    if not (new and back): raise
-    now = None
-  if new and back:
-    if now is not None: raise Refused(f"{path} stands there already")
-    text, base = "".join(hunks[0][3]), None
-  elif new:
-    if now.splitlines(True) != hunks[0][3]: raise Refused(f"{path} was new with {name} and changed since, so it stays: take back the later changes first")
+  """Take back what one write of yours changed in its file, and nothing that came after it: revert("write12"). Several, as "write12 write14", go all or none. back=True brings the change again."""
+  b, files = me.rewind.get("wrote", {}), {}  # what each file holds and shall hold, None where it is not there
+  those = sorted({*f"{getattr(name, 'id', name)}".split()}, key=lambda one: int(re.sub(r"\D", "", one) or 0), reverse=not back)
+  for one in those:
+    if one not in b: raise Refused(f"What stood in the file before {one} is not known here. rewind(row, talk=False) takes back all files since a row")
+    path, at, new, hunks = b[one]
+    if (key := _place(path, at)) not in files:
+      try: now = await call("read", path, at, made=_held(path, at))
+      except Refused:
+        if not (new and back): raise
+        now = None
+      files[key] = [now, now, path, at]
+    now = files[key][1]
+    if new and back:
+      if now is not None: raise Refused(f"{path} stands there already")
+      files[key][1] = "".join(hunks[0][3])
+    elif new:
+      if now.splitlines(True) != hunks[0][3]: raise Refused(f"{path} was new with {one} and changed since, so it stays: take back the later changes first")
+      files[key][1] = None
+    else: files[key][1] = _patched(one, now, hunks, back)
+  if not files: raise Refused("Name a write, such as write12")
+  for was, then, path, at in files.values():
+    if then is not None: await call("write", path, then, at, was.base if was is not None else None, made=_held(path, at, then)); continue
     await call("bash", _GONE, path, 60, at)
     _bases.pop(_place(path, at), None)
     me.rewind["dirty"] = True
-    return f"Reverted {path}: {name} had made it, so it is gone"
-  else: text, base = _patched(name, now, hunks, back), now.base
-  await call("write", path, text, at, base, made=_held(path, at, text))
-  return f"Brought back what {name} changed in {path}" if back else f"Reverted {path}: what {name} changed is gone, and all else in it stays"
+  paths, name = _few([path for *_, path, _ in files.values()]), " ".join(those)
+  return f"Brought back what {name} changed in {paths}" if back else f"Reverted {paths}: {name} had made it, so it is gone" if then is None and len(files) == 1 else f"Reverted {paths}: what {name} changed is gone, and all else stays"
 
 def _patched(name, now, hunks, back):
   """The text with one change taken back or made again. Each part goes only where its lines stand as the change left them."""
@@ -120,6 +128,8 @@ began="$GIT_OBJECT_DIRECTORY/began"
 [ -e "$began" ] || { touch "$began"; ls -dr "$all"/furb/2* | tail -n +5 | tr '\\n' '\\0' | xargs -0 rm -rf --; find "$own" -maxdepth 1 -name 'furb.index.*' -ctime +1 -delete; }
 # -p, since git reads a file again only when it is no older than the index
 { [ "$own/furb.index" -nt "$began" ] && cp -p "$own/furb.index" "$GIT_INDEX_FILE" || cp -p "$own/index" "$GIT_INDEX_FILE"; } 2>/dev/null || true
+# Most looks find what the last one kept, of whichever agent: then two steps of git say so. What git never holds, as a large file, stands in this list each time.
+if [ "$own/furb.index" -nt "$began" ] && [ -z "$(git ls-files -dmo --exclude-standard -- . ''' + _OURS + ''' | head -n 1)" ]; then big=; tree=$(git write-tree); else
 git ls-files -oz --exclude-standard -- . ''' + _OURS + ''' > "$GIT_INDEX_FILE.new"
 many=$(tr -dc '\\0' < "$GIT_INDEX_FILE.new" | wc -c | tr -d ' ')
 [ "$many" -le 20000 ] || { echo "$many files there are new to it. Name those that need no keeping in .gitignore"; exit 1; }
@@ -132,8 +142,10 @@ big=$(sed -n 's/^:(exclude,top,literal)//p' "$GIT_INDEX_FILE.paths" | tr '\\n' '
 [ -z "$nested" ] || big="0 $(printf '%s\\n' "$nested" | wc -l | tr -d ' ') /	$big"
 tree=$(git write-tree)
 mv "$GIT_INDEX_FILE" "$own/furb.index"
+fi
 # What commands changed since the tree $1, for the window: more than 200 files are of another branch, or made by a tool.
-rows=$(git -c core.quotepath=off diff-tree -r --numstat --no-renames "${1:-$tree}" "$tree" -- . ':(exclude,glob)**/.furb/**' 2>/dev/null | head -n 201 || true)
+rows=
+[ "${1:-$tree}" = "$tree" ] || rows=$(git -c core.quotepath=off diff-tree -r --numstat --no-renames "${1:-$tree}" "$tree" -- . ':(exclude,glob)**/.furb/**' 2>/dev/null | head -n 201 || true)
 [ -z "$rows" ] || printf 'changed by commands\\n%s\\n' "$rows"
 printf '\\n%s\\n%s\\n%s\\n%s\\n' "$big" "$tree" "$(git rev-parse -q --verify HEAD || true)" "$(pwd)"
 '''

@@ -21,7 +21,8 @@ PLANTS = [
   ("no kit hears that words were taken back", '  for f in hooks["unsaid"]: start(f, row, who, text)\n', ""),
   ("a row where nothing waits is taken as one", "if row not in b or b[row][0] != who", 'if b.get(row, [""])[0] != who'),
   ("a change is taken back over a later one", "if spot not in spots and len(spots) != 1:", "if False:"),
-  ("a new file that changed since goes", "    if now.splitlines(True) != hunks[0][3]: raise", "    if False: raise"),
+  ("several changes are taken back in the order in which they came", "reverse=not back)", "reverse=False)"),
+  ("a new file that changed since goes", "if now.splitlines(True) != hunks[0][3]: raise", "if False: raise"),
   ("a new file is taken for a change of an old one", "[path, at, not base,", "[path, at, False,"),
   ("the room waits for an answer to words that he took back", "  if text in p.words:", "  if False:"),
   ("what another hand changed is taken back", "for path, how in change.items() if path not in others}", "for path, how in change.items()}"),
@@ -209,6 +210,11 @@ def reverts(texts, Walk):
   if "later" in (said := takes(f"/revert {wrote[1]}")) or wrote[2] not in said or "twenty" not in disk["a"]: return f"a change whose lines another one changed later is taken back, or he reads {said}"
   takes(f"/revert {wrote[0]} back=yes")
   if disk["a"] != last: return "what was taken back does not come again"
+  every, was = " ".join(wrote[:4]), dict(disk); takes(f"/revert {every}")
+  if disk != {"a": first}: return f"four changes are taken back in one step, and the files are {[*disk]} with {disk['a'][:60]!r}"
+  takes(f"/revert {every} back=yes")
+  if disk != was: return f"what was taken back in one step does not come again: {[*disk]}"
+  if wrote[2] not in takes(f"/revert {wrote[1]} {wrote[3]}") or disk != was: return "of two changes one cannot be taken back, and the other went alone"
   made = wrote[3]; takes(f"/revert {made}")
   if "new" in disk: return "a file that the change had made stays"
   takes(f"/revert {made} back=yes")
@@ -301,10 +307,28 @@ def reverts(w):
   w.type("\x1b[1;5F"); w.until("(?m)^ +wrote it( |$)")
   assert "/revert" not in w.text() and not re.search(r"write\d", w.text()), w.text()
 
+def reverts_all(w):
+  """While the work is folded one press at the end of its row takes back all that it wrote, and another brings it again. When a file changed since, all stays and he reads why. Once he speaks again the press is gone."""
+  a, b = w.base / "room/a.py", w.base / "room/b.py"
+  w.until("to main +script"); w.type("go\r"); w.until("wrote it"); w.until("revert 2 files")
+  assert "Revert a.py" not in w.text(), w.text()
+  w.shown("folded"); w.press(*w.find("revert 2 files")); w.until("reverted   bring back")
+  assert a.read_text() == "one\n" and not b.exists(), w.text()
+  w.press(*w.find("bring back")); w.until("revert 2 files")
+  assert (a.read_text(), b.read_text()) == ("two\n", "new\n"), w.text()
+  b.write_text("by hand\n"); w.press(*w.find("revert 2 files")); w.until("b.py was new.*it stays")
+  assert (a.read_text(), b.read_text()) == ("two\n", "by hand\n") and not re.search(r"write\d", w.text()), w.text()
+  w.shown("refused"); w.type("thanks\r"); w.until("glad to")
+  assert "revert 2 files" not in w.text() and "/revert" not in w.text(), w.text()
+
 # A real model takes longer than git, and on a busy machine this one would begin its command before the files were kept.
 _TWO = 'await asyncio.gather(*[a for a in calls.values() if a.kit == "rewind"])\nawait bash("echo two > a")\nsay("wrote it")'
 WINDOWS = {"rewinds": (_TWO, rewinds), "rewinds_bare": (_TWO, lambda w: rewinds(w, False)), "reverts": ("""await bash("printf 'one\\\\ntwo\\\\nthree\\\\n' > a.py")
 t = await write((await read("a.py")).replace("two", "2"))
 await write(t.replace("2", "22"))
-say("wrote it")""", reverts)}
-WINDOW_PLANTS = {"rewinds": (" and bool(a.by)", ""), "reverts": ("turned.rows[a.agent, m[1]] = not m[2]", "pass")}
+say("wrote it")""", reverts),
+  "reverts_all": ("""if "done" in dir(): say("glad to")
+else:
+  await bash("printf 'one\\n' > a.py"); done = await asyncio.gather(write((await read("a.py")).replace("one", "two")), write("b.py", "new\\n"))
+  say("wrote it")""", reverts_all)}
+WINDOW_PLANTS = {"reverts_all": ('@wrap("undoes")', '@wrap("undoes_not")'), "rewinds": (" and bool(a.by)", ""), "reverts": ("turned.rows[a.agent, name] = not m[2]", "pass")}

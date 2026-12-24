@@ -40,10 +40,14 @@ The files, by git, in a store of its own beside that of the project (83). A comm
 - A new file over 20 MB is not kept, since each change of a database would store it again (88). Its time and size are, so who goes back reads which
   of them changed and stay. A file that only git holds can go with the gc of the project.
 
+- Most looks find a tree in which nothing changed, 416 looks in 20 minutes with twelve agents. Two steps of git on the index that the last look of any agent left say so (90): 12 processes in place of 28, and half the time of the processor. To look only after a command that can write (50): 950 of 6,713 looks followed commands that surely only read, and to know that needs a list of programs.
+- `try.py "a word"` plays all cases and the planted faults whose name holds it. All faults take over two minutes.
+
 One change of one file, by `revert("write12")` and the press under the change (86). The talk stays, and so does each later change.
 
 - What a write changed is kept at the write as its lines with three around, in the memory of the agent (84). The text of before is found by the digest that the write names, among what the agent holds then: a compaction takes the names of old reads and writes, so to look for it at the press (30) finds nothing in a long session. The trees of git beside (55) know the moment before a reply and not that between two writes of one program.
 - It goes only where the lines stand as the change left them, whole or not at all (90), and the refusal names the later write that holds it up. To put the whole old file back (35) takes the later changes along with no word. To merge with marks (20) leaves a file that does not run.
+- `revert("write12 write14")` takes several back, all or none, and the press at the end of the folded row that last changed files gives it that list, once the agent rests (85). A row of its own under each answer (60) makes the page longer, and a key (40) is one more to learn. A refusal there is a notice, since what says it under the change is folded.
 - What a command changed has no such press, since only a write says what it changed. A file that the change made is deleted, but not once it changed since.
 - The window reads from the commands that ended well whether a change is taken back (82), so it needs no state of its own. That the agent took one back by its program is not seen there.
 - The press leaves no message with a command and an id in the talk, since the row under the change says it (88). A refusal stands above the press that got it, without the names of calls. In the talk (40) it came below the screen of who read an older change, so his press seemed to do nothing.

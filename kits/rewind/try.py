@@ -15,7 +15,7 @@ import kills  # noqa: F401 since it takes away what names a repository from outs
 
 TEXT = (HERE / "agent.py").read_text()
 PLANTS = [
-  ("a store needs the one of the week before", '[ "$own/furb.index" -nt "$began" ] && ', ""),
+  ("a store needs the one of the week before", '{ [ "$own/furb.index" -nt "$began" ] && ', "{ "),
   ("no store ever goes", "tail -n +5", "tail -n +500"),
   ("what is older is read as no change", '|| { echo "furb keeps', '|| true || { echo "furb keeps'),
   ("a large file is kept", "$1 > 20000", "$1 > 20000000"),
@@ -29,6 +29,7 @@ PLANTS = [
   ("what .furb holds is told as a change", "':(exclude,glob)**/.furb/**'", ""),
   ("a checkout tells each of its files", "head -n 201", "cat"),
   ("a repository inside is kept as a commit", "sed 's/^/:(exclude,top,literal)/'", "sed 's/^/:(exclude,top,literal)no/'"),
+  ("a tree that changed since the last look counts as the same", '[ -z "$(git ls-files -dmo', '[ -n "x$(git ls-files -dmo'),
   ("what furb writes beside a file for a moment is told as a change", "printf '%s\\\\n' . ''' + _OURS + ''';", "printf '.\\\\n';"),
   ("a large file that furb writes for a moment is named", "--exclude-standard -- . ''' + _OURS + ''' >", "--exclude-standard >"),
 ]
@@ -165,6 +166,7 @@ def bare(at):
   for n in range(2001): (kept / f"f{n}").touch()
   code, out = at.run("_KEEP"); assert code and "2,000 files" in out, (code, out)
 
+PLANTS = [one for one in PLANTS if not sys.argv[1:] or any(words in one[0] for words in sys.argv[1:])]  # all of them take over two minutes, so name yours while you repair
 CASES = above, bare, clean, one_change, told, weeks, large, inside
 
 def fault(case, text):

@@ -2,7 +2,7 @@
 draft, held = state("draft", text="", caret=0), state("aside")
 moments, backs, firsts = {}, {}, {}  # what people said, by agent and row, each going back of an agent, and the first item of what was left
 changed_by = {}  # what the commands of an agent changed between two of its replies, by its row, as the kit told it when it kept the files
-pressed = types.SimpleNamespace(at=0.0, put=None)  # when esc was pressed, and the message that went back into the input
+pressed = types.SimpleNamespace(at=0.0, put=None, row=None)  # when esc was pressed, the message that went back into the input, and what a press in a folded row takes back
 
 @on("line")
 def heard(said):
@@ -59,9 +59,10 @@ def keeps(below, a):
 @key("click")
 def opened(name):
   what, _, which = name.partition(" ")
-  if what == "revert":
+  if what in ("revert", "reverts"):
     agent, line = which.split(" ", 1)
-    stays_.why = {k: v for k, v in stays_.why.items() if k != " ".join(which.split()[:2])}
+    those = which.removesuffix(" back=yes")
+    stays_.why, pressed.row = {k: v for k, v in stays_.why.items() if k != those}, those if what == "reverts" else None
     return send(command=f"/revert {line}", to=agent) or True
   if what == "undo":
     agent, undo = which.split()
@@ -96,7 +97,8 @@ def back(agent):
   if turned.key != (key := (len(calls), len(running()))):
     turned.key, turned.rows = key, {}
     for a in calls.values():
-      if a.kind in ("write", "bash") and (a.by or "")[:7] == "command" and a.end is not None and not a.error and (m := re.match(r"/revert (write\d+)( back=yes)?$", orders.get((a.agent, a.by), ""))): turned.rows[a.agent, m[1]] = not m[2]
+      if a.kind in ("write", "bash") and (a.by or "")[:7] == "command" and a.end is not None and not a.error and (m := re.match(r"/revert (write\d+(?: write\d+)*)( back=yes)?$", orders.get((a.agent, a.by), ""))):
+        for name in m[1].split(): turned.rows[a.agent, name] = not m[2]
   return turned.rows
 
 def quieter(x):
@@ -107,18 +109,36 @@ def quieter(x):
   if "lead" in o: o["lead"] = [[p, "faint" + " aside" * ("aside" in style), *rest] for p, style, *rest in o["lead"]]
   return ["t", o, [[p, "dim", *rest] for p, _, *rest in x[2]]]
 
+def can(agent): return me.may == "command" and any(one["name"] == "revert" for one in me.commands.get(agent, []))
+def sent_at(agent, line):
+  """When he sent this command, while its end has not come."""
+  return next((p["at"] for p in state("sent").values() if p["line"].get("to") == agent and p["line"].get("command") == line), None)
+
 @wrap("call write")
 def takes(below, a, named=False, whole=False):
   """Under a change that he reads stands the press that takes back this one alone."""
-  if below is None or a.error or a.end is None or me.may != "command" or (a.by or "")[:7] == "command" or not any(one["name"] == "revert" for one in me.commands.get(a.agent, [])): return below
+  if below is None or a.error or a.end is None or (a.by or "")[:7] == "command" or not can(a.agent): return below
   gone, file = back(a.agent).get((a.agent, a.name)), a.words[0].rpartition("/")[2]
-  sent_ = next((p["at"] for p in state("sent").values() if p["line"].get("to") == a.agent and p["line"].get("command") == f"/revert {a.name}" + " back=yes" * bool(gone)), None)
+  sent_ = sent_at(a.agent, f"/revert {a.name}" + " back=yes" * bool(gone))
   if sent_ is not None and me.now - sent_ >= 0.3: return column(below, text((f"{'Brings back' if gone else 'Reverts'} {file}", "dim"), lead="  "))
   if sent_ is not None: again(0.3 - me.now + sent_)  # most are done by then, and a word that comes and goes at once flickers
   why = stays_.why.get(f"{a.agent} {a.name}")
   if why: below = column(below, text((why, "warn"), lead="  "))
   press = {} if sent_ is not None else {"on": f"revert {a.agent} {a.name}"}
   return column(quieter(below) if gone else below, text("Reverted", ("   bring it back", "dim", *[f"{on} back=yes" for on in press.values()]), lead="  ") if gone else text((f"Revert {file}", "dim"), lead="  ", **press))
+
+@wrap("undoes")
+def _(below, agent, names):
+  """At the end of the folded row that last changed files stands one press for all that it changed, once its agent rests."""
+  those = [a for name in names for a in programs.get((agent, name), ()) if a.kind == "write" and a.end is not None and not a.error]
+  if not those or not can(agent) or any(a.agent == agent and a.by for a in running()): return below
+  gone = all(back(agent).get((agent, a.name)) for a in those)
+  those = [a for a in those if gone or not back(agent).get((agent, a.name))]
+  line, paths = " ".join(a.name for a in those) + " back=yes" * gone, [*dict.fromkeys(a.words[0] for a in those)]
+  if (at := sent_at(agent, f"/revert {line}")) is not None and me.now - at >= 0.3: return [("bringing back" if gone else "reverting", "dim")]
+  files = paths[0].rpartition("/")[2] if len(paths) == 1 else many(len(paths), "file")
+  press = () if at is not None else (f"reverts {agent} {line}",)
+  return [("reverted   ", "faint"), ("bring back", "dim", *press)] if gone else [(f"revert {short(files, 24)}", "dim", *press)]
 
 stays_ = state("stays", why={})  # why a change was not taken back, by its agent and name
 @on("told")
@@ -127,10 +147,14 @@ def refused(line, said):
   if line[:8] != "/revert ": return
   for i in every[-9:]:
     if i.sort == "talk" and i.about == line:
-      stays_.why = {**stays_.why, f"{i.agent} {line.split()[1]}": why} if (why := re.sub(r"\bwrite\d+", "this change", re.sub(r", by write\d+(, write\d+)*", ", by a later one", said)).replace("rewind(row, talk=False) takes back all files since a row", "esc esc takes back all files since a message")) and i.failed else {}  # one that went can free the others
+      those = f"{i.agent} {line[8:].removesuffix(' back=yes')}"
+      stays_.why = {**stays_.why, those: why} if (why := re.sub(r"\bwrite\d+", "this change", re.sub(r", by write\d+(, write\d+)*", ", by a later one", said)).replace("rewind(row, talk=False) takes back all files since a row", "esc esc takes back all files since a message")) and i.failed else {}  # one that went can free the others
+      if i.failed and pressed.row == those: notice(why, "warn")  # what says it stands in the folded program
 
 @tip("revert")
 def _(rest): return "Takes back this change alone. The talk and later changes stay" if "back=" not in rest else "Makes this change again"
+@tip("reverts")
+def _(rest): return "Takes back what this work wrote. The talk stays" if "back=" not in rest else "Makes these changes again"
 
 class Moment:
   """A message that an agent can go back to."""
