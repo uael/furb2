@@ -62,6 +62,7 @@ BEDS = pathlib.Path(os.environ.get("FURB_EYES", "/tmp/furb-eyes")).resolve()
 SIZES = "60x24,120x40,200x57"
 RESTS, KEPT = 1200, 3 * 3600  # seconds after which a bed that nobody asked for anything ends, and after which its folder goes. Two that nobody looked at took 2.4 cores for half an hour, and each check waited for them
 LETTERS = dict(up="A", down="B", right="C", left="D", home="H", end="F", f1="P", f2="Q", f3="R", f4="S")
+NUMBERS = dict(f5=15, f6=17, f7=18, f8=19, f9=20, f10=21, f11=23, f12=24)
 CODES = dict(enter=13, tab=9, esc=27, backspace=127, space=32)
 
 def windows():
@@ -104,7 +105,7 @@ def key(name, up=False, kitty=True):
   tail = f";{mods}{':3' * up}" if mods > 1 or up else ""
   if last in LETTERS: return f"\x1b[{'1' if tail else ''}{tail}{LETTERS[last]}" if tail or last not in ("f1", "f2", "f3", "f4") else f"\x1bO{LETTERS[last]}"
   import motion
-  if number := next((way[:-1] for way, one in motion.WAYS.items() if one == last and way[-1] == "~"), ""): return f"\x1b[{number}{tail}~"
+  if number := NUMBERS.get(last) or next((way[:-1] for way, one in motion.WAYS.items() if one == last and way[-1] == "~"), ""): return f"\x1b[{number}{tail}~"
   if last not in CODES and len(last) != 1: raise ValueError(f"no key is named {name}")
   code = CODES.get(last) or ord(last)
   if not up and mods == 1 and last != "esc": return chr(code)

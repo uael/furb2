@@ -11,7 +11,7 @@ def elsewhere(w):
   """What ends and what is asked in another session shows here by the name of that session, and one press leads there. A question goes once it has its answer, or when he hides it."""
   w.resize(66, 45); w.until("to main +script"); w.type("Wash the car\r"); w.until("You are welcome")
   furb = lambda *words: subprocess.run([w.furb, *words], env={**os.environ, "FURB_HOME": str(w.base / "home"), "FURB_AGENT": ""}, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True).stdout.strip()
-  shop = w.base / "shop"; shop.mkdir(); other = furb("sessions", "new", str(shop))
+  shop = w.base / "shop"; shop.mkdir(); other = furb("sessions", "new", str(shop)); furb("sessions", "rename", other, "Saw the long wood")
   furb("--in", other, "say", "Saw the long wood"); w.until("Saw the long wood is done +go there"); assert "asks you" not in w.text(), w.text()
   w.resize(150, 50); w.until("● Saw the long wood +now"); w.shown("elsewhere_side"); w.resize(66, 45)
   furb("--in", other, "say", "Paint the door"); w.until("\\? Saw the long wood asks you +Which color.*go there"); w.shown("elsewhere")
