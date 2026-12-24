@@ -339,7 +339,7 @@ lines = [
   { says = "He sees at any time what is done, what is in work and what is left, in one list.", at = "docs", run = "stories" },
   { says = "Heavy commands of all agents wait their turn, the short ones first, and one at a time while the machine is short of memory.", run = "team", at = "kits/team" },
   { says = "What a check started ends with it, however it was stopped.", at = "check", run = "gone" },
-  { says = "What an agent or a check starts has a bound of memory that furb holds.", at = "crates/furb-machine" },
+  { says = "What an agent or a check starts has a bound of memory that furb holds.", run = "breaks:hoards", at = "crates/furb-machine" },
   { says = "At rest furb takes almost no processor and little memory, however many agents and sessions stand open.", at = "crates/furb-session" },
   { says = "What agents leave on the disk has a bound too, and goes by itself.", at = "crates/furb-machine" },
   { says = "An open session works on the newest furb within a minute after it landed, however long its past is.", at = "crates/furb-session" },
