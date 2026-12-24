@@ -12,7 +12,9 @@ PLANTS = [
   ("an agent that works is told to rest", "if getattr(me, \"asked\", asked) == asked and", "if"),
   ("a past that is still too long keeps as much", "6 // me.over ** 2", "6"),
   ("a second compaction leaves two lists of names", 'if t[0] != "names"]', "if True]"),
-  ("a name that the agent keeps is told as any other", "isinstance(about, str)]", "False]"),
+  ("a name that the agent keeps is told as any other", "isinstance(about, str) and name in names]", "False]"),
+  ("all names that an agent ever kept stand there with their use", "NAMES = 6000", "NAMES = 10**9"),
+  ("what others asked at length passes the bound of a start", "if t[0] in asks and len(t[1]) > 1500)", "if False)"),
   ("a name that is kept no more is still told", "  if not on: return stays.pop(name, None)\n", "  if not on: return\n"),
   ("what is named in the choice is not remembered", "and name not in stays: _remember(name)", "and False: _remember(name)"),
   ("the choice names no def that it could keep", "{_few([_shown(name) for name in bound], 2000)}", ""),
@@ -158,6 +160,28 @@ def kept(texts, Walk):
   if "prove()" not in told().partition("not remembered")[0] or "land(" not in told(): return f"prove was chosen, and the model reads {told()[:900]}"
   w.copy(); w.say(""); w.give(reply(), ["remember('land', on=False); forget([], 'c')", 100])
   if "land(" in told().partition("not remembered")[0] or "prove()" not in told().partition("not remembered")[0]: return f"a copy let land go, and reads {told()[:900]}"
+
+def many(texts, Walk):
+  """An agent that kept hundreds of names reads the newest with their use and the older ones by name, within a bound."""
+  w = Walk(texts, ["compact"]); w.step("ask", "ask9", "int", "work", []); reply = lambda: next(n for n, a in w.open.items() if a[0] == "reply")
+  w.give(reply(), ["for n in range(300): globals()[f'kept{n}'] = n; remember(f'kept{n}', 'what it is for, in some words')", 100]); w.give(reply(), ["forget([], 'a')", 100])
+  told = next((text for name, text in w.furb.history + w.furb.inbox if name == "names"), "")
+  if len(told) > 8500 or "kept299 (int): what" not in told or "kept40 (int): what" in told or "Remembered before these: " not in told: return f"300 names make {len(told)} characters: {told[:300]} .. {told[-300:]}"
+
+def owes(texts, Walk):
+  """What others asked passes the bound of a start by itself: of the longest both ends stay, with the call that gives the whole, and a short one stays as it is."""
+  w = Walk(texts, ["compact"]); reply = lambda: next(n for n, a in w.open.items() if a[0] == "reply")
+  w.step("ask", "ask9", "int", "work", [])
+  for n in range(20, 32): w.step("ask", f"ask{n}", "int", f"begin{n} " + "a word " * 3000 + "its end", [])
+  w.give(reply(), ["compact()", 130_000])
+  if len(asked := [n for n, a in w.open.items() if a[0] == "ask"]) != 1: return f"it asks {[str(w.open[n])[:200] for n in asked]}"
+  [asked] = asked; w.step("ask", asked, *w.open[asked][2][1:])
+  for _ in range(20):
+    if any(name == "past" for name, _ in w.furb.history): break
+    w.give(reply(), ["answer({'keep': [], 'know': 'in short'}, " + repr(asked) + ")", 130_000])
+  turns = {name: text for name, text in w.furb.history + w.furb.inbox}; size = 20_000 + sum(len(text) / 3.1 for text in turns.values())
+  cut = [name for name, text in turns.items() if "read it before you work on it" in text]
+  if size > 90_000 or not cut or turns.get("ask9", "")[:4] != "work" or any(f"begin{name[3:]}" not in turns.get(name, "") or "its end" not in turns[name] for name in (f"ask{n}" for n in range(20, 32))): return f"{size:,.0f} tokens stand there, cut are {cut}, and the turns are {[(name, len(text)) for name, text in turns.items()]}"
 
 def speaks(texts, Walk):
   """What people said over a long life does not fill the past: the newest stays, and the agent reads where the rest is."""
@@ -360,7 +384,7 @@ def patterns(texts, Walk):
     w.give(next(n for n, a in w.open.items() if "models" in str(a)), rows)
     if w.furb.me.window != reads: return f"{name} reads {reads}, and the agent has {w.furb.me.window}"
 
-SCENES = {"another model is taken": another, "a model that a pattern names": patterns, "one question at a time": once, "a past of a large model": large_model, "a reply from before a compaction": later, "nothing else while a past shrinks": alone, "an agent keeps a def": kept, "people say much": speaks, "a person says one long thing": long, "two compactions at once": twice, "a start that is too large": large, "a past is cut while it is asked": cuts, "what is kept has a bound": fits, "an owner with many skills": heavy, "what stays passes the bound of a start": begins, "the kit comes late": late, "another kit fails": fault, "an agent forgets": bound, "an agent rests": rests, "a choice that was stopped": stopped, "a smaller model": small, "a person says what must stay": says}
+SCENES = {"an agent keeps hundreds of names": many, "others ask at great length": owes, "another model is taken": another, "a model that a pattern names": patterns, "one question at a time": once, "a past of a large model": large_model, "a reply from before a compaction": later, "nothing else while a past shrinks": alone, "an agent keeps a def": kept, "people say much": speaks, "a person says one long thing": long, "two compactions at once": twice, "a start that is too large": large, "a past is cut while it is asked": cuts, "what is kept has a bound": fits, "an owner with many skills": heavy, "what stays passes the bound of a start": begins, "the kit comes late": late, "another kit fails": fault, "an agent forgets": bound, "an agent rests": rests, "a choice that was stopped": stopped, "a smaller model": small, "a person says what must stay": says}
 
 def shortens(w):
   """A choice of what stays is one row and no talk. A press shows what it still knows, also in the next window, and a word that is sought in it opens it."""

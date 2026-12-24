@@ -18,6 +18,7 @@ WORDS = {"compact": {"keep": ""}}
 SHARE = 0.6  # of what the model can read, since the choice itself needs room
 PROSE, DENSE = 3.1, 2.2  # characters in a token of a text that stays or that a person wrote, and of all else, as measured: AGENTS.md beside this says how
 SURE = 0.94  # of the bound of a start that is filled, since a size is known within 6 % only before the model counts it
+NAMES = 6000  # characters of the names that are remembered with their use. Of the older ones the name alone
 SAID = 8000  # tokens of what people said that stay word for word, the newest first. All of it stands in the log
 
 def _remember(name, about="", on=True):
@@ -58,7 +59,7 @@ async def _before():
     except Exception as e: to_inbox("compact", f"{f.__module__} asked nothing: {e!r}")
   return more
 
-def _tokens(parts): return sum(len(text) / (PROSE if name[:1] == "@" or name in stays else DENSE) for name, text in parts)
+def _tokens(parts): return sum(len(text) / (PROSE if name[:1] == "@" or name in stays or name in asks else DENSE) for name, text in parts)
 def _part(name): return name.removeprefix("from ")
 def _size(name):
   """About how many tokens the parts of this name have, with what the program of this name printed."""
@@ -87,7 +88,7 @@ def _standing():
 
 def _fixed():
   """What the next request reads whatever is chosen: what stands before the first turn, what stays by itself, and what waits for that turn."""
-  return getattr(me, "base", 20000) + _tokens(t for t in history if t[0] in asks) + min(SAID, _tokens(t for t in history if t[0][0] == "@")) + sum(size for size, _ in _standing()) + _tokens(t for t in inbox if _part(t[0]) not in stays)
+  return getattr(me, "base", 20000) + len(_listed()) / DENSE + _tokens(t for t in history if t[0] in asks) + min(SAID, _tokens(t for t in history if t[0][0] == "@")) + sum(size for size, _ in _standing()) + _tokens(t for t in inbox if _part(t[0]) not in stays)
 
 def _filled():
   """The size of the past in tokens beside where it shrinks by itself, then each kind of what fills it, then the largest parts."""
@@ -108,11 +109,15 @@ def _room():
   return max(0, min(max(20000, settings["keep"] - _fixed()), SURE * settings["start"] - _fixed()))
 
 def _lighten(text):
-  """Skills go by themselves, the heaviest first, until the next request holds its bound with what is known."""
-  off = []
+  """Skills go by themselves, the heaviest first, until the next request holds its bound with what is known. Then of what others asked at length both ends stay, the longest first."""
+  off, row = [], loop().row
   for _, name in _standing():
     if _fixed() + len(text) / DENSE <= SURE * settings["start"]: break
     if name.startswith("skill ") and "skills" in kits: off.append(name[6:]); kits["skills"]._let_go(name[6:])
+  for n in sorted((n for n, t in enumerate(history) if t[0] in asks and len(t[1]) > 1500), key=lambda n: -len(history[n][1])):
+    if _fixed() + len(text) / DENSE <= SURE * settings["start"]: break
+    name, whole = history[n]
+    history[n] = [name, shorten(whole, 1000) + f"\n[await read('agent://{me.name}@{row}', grep(r'^#{name}$', 80)) has it whole: read it before you work on it]"]  # another part, as _clip() makes one
   return text + f"\nThese skills are off, since your next request would else begin with more than {settings['start']:,} tokens: {', '.join(off)}. skill(name) brings one back when your next step needs it." * bool(off)
 
 def _question(more, must=()):
@@ -164,17 +169,23 @@ def _few(those, most):
   while sum(map(len, kept)) + 2 * len(kept) > most: kept.pop(0)
   return "; ".join(kept) + f"; and {len(those) - len(kept)} older" * (len(those) > len(kept))
 
+def _listed():
+  """What an agent reads of its names: the newest that it remembers with their use, the older ones and the newest others by name."""
+  mine, left, told = [name for name, about in stays.items() if isinstance(about, str) and name in names], NAMES, []
+  while mine and (left := left - len(line := f"{_shown(mine[-1])}{': ' * bool(stays[mine[-1]])}{stays[mine[-1]]}")) >= 0: told.insert(0, line); mine.pop()
+  if told: told.insert(0, "You remember these. print(inspect.getsource(name)) shows a def whole:")
+  if mine: told.append(f"Remembered before these: {_few(mine, 1500)}. remember(name, on=False) ends one that you need no more")
+  if rest := [name for name in _own() if name not in stays]: told.append(f"Bound too, and not remembered: {_few(rest, 600)}")
+  return "\n".join(told)
+
 @on("forget")
 def _held():
   """What programs bound outlives the text that made it. The names that this agent remembers stand behind each compaction with their use, and of the others the newest."""
   me.floor, me.stale = None, [id for id in calls if id.startswith("reply")]  # the next answer says how much stayed, but not one that was asked with the past from before
-  own, mine = _own(), [name for name, about in stays.items() if isinstance(about, str)]
-  for name in [name for name in mine if name not in names]: mine.remove(name); del stays[name]
-  me.seen_names = own
+  for name in [name for name, about in stays.items() if isinstance(about, str) and name not in names]: del stays[name]
+  me.seen_names = _own()
   for those in history, inbox: those[:] = [t for t in those if t[0] != "names"]
-  told = ["You remember these. print(inspect.getsource(name)) shows a def whole:", *(f"{_shown(name)}{': ' * bool(stays[name])}{stays[name]}" for name in mine)] * bool(mine)
-  if rest := [name for name in own if name not in stays]: told.append(f"Bound too, and not remembered: {_few(rest, 600)}")
-  if told: to_inbox("names", "\n".join(told))
+  if told := _listed(): to_inbox("names", told)
 
 @on("ask")
 def _first(id, *_):
