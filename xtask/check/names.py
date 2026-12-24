@@ -2,7 +2,8 @@
 branch that only a fault takes, so a name or a call that a change left behind there breaks long after it. A kit runs under the names of furb, and its part of the window
 under those of crates/furb-window/widgets/window.py alone.
 
-  python3 xtask/check/names.py         a fault of each rule is planted at each run and must be seen in each kind of file"""
+  xtask/check/names.py         a fault of each rule is planted at each run and must be seen in each kind of file
+  xtask/check/names.py --json  the lines alone, for a landing, which refuses those that main has not"""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.names]
@@ -82,6 +83,7 @@ def main():
         if not any(rule in line and "first.py" in line for line in planted): faults.append(f"the planted fault of {rule} was not seen in the files under {kind}")
       if sum("missing-argument" in line for line in planted) < 2: faults.append(f"a wrong call of what the files under {kind} find there was not seen")
       if kind == "part" and not any("clock" in line for line in planted): faults.append("a kit that uses a name of crates/furb-window/widgets/widgets.py was not seen")
+  if sys.argv[1:] == ["--json"]: return print(json.dumps(faults))
   print(*faults[:40], f"{sum(map(len, files.values()))} files, {len(faults)} names or calls that are wrong", sep="\n")
   return bool(faults)
 

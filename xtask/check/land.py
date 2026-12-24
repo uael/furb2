@@ -1,4 +1,4 @@
-"""land.py 'TITLE' PATH... | 'TITLE' --over FOLDER | BRANCH... | --after [--long] | --look [BRANCH...]: the one way into main. With a title it commits these paths of the main folder as they stand at this moment and lands them, and nothing else that is open there: so all who write share that folder. Of `src/a.rs:12-20` it takes only the open changes at these lines, while another has open lines there. With --over it lands the files of a folder of yours, each at its path: merged into main of now by three ways, and the open lines of others in those files stay. It merges the branches in a tree of its own, builds them there and moves main. A landing waits for no check, and names each open branch that it put in conflict.
+"""land.py 'TITLE' PATH... | 'TITLE' --over FOLDER | BRANCH... | --after [--long] | --look [BRANCH...]: the one way into main. With a title it commits these paths of the main folder as they stand at this moment and lands them, and nothing else that is open there: so all who write share that folder. Of `src/a.rs:12-20` it takes only the open changes at these lines, while another has open lines there. With --over it lands the files of a folder of yours, each at its path: merged into main of now by three ways, and the open lines of others in those files stay. It merges the branches in a tree of its own, builds them there and moves main. The oldest that waits takes along all that wait behind it, with one build. A landing waits for no check but the look at its names beside the build, which refuses a name or a call that is wrong and was right on main, and names each open branch that it put in conflict.
 
 The program that it built is then target/ready/furb of the main folder: the newest that lives, and whole at each moment. A conflict or a build that fails moves nothing, and says where. When its daemon, its window or
 an answer does not come (xtask/check/lives.py), an agent that lives here refuses its texts (`furb fits`), or its window is slower on the session of this folder than the one before (xtask/check/judged.py), main has moved and target/ready stays on the build of before: it says so with the fault and its owner, and exits 1.
@@ -11,13 +11,15 @@ changed since it last held on main: the owner of that repairs it. When all hold 
 # requires-python = "==3.14.*"
 # [tool.furb]  # no check: a person or a program calls it
 # ///
-import json, ast, fcntl, filecmp, os, pathlib, re, subprocess, sys, tempfile, time
+import ast, atexit, collections, fcntl, filecmp, hashlib, json, os, pathlib, re, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
 import parts
 from kills import TMP
 
 ROOT, TREE = pathlib.Path(__file__).resolve().parents[2], TMP / "furb-v2-land"
+LINE = ROOT / ".git/landing"  # the landings that wait
+NAMES = ROOT / ".git/xtask/names.json"  # what xtask/check/names.py found in the last trees, by the digest of their Python
 
 def ran(*command, at=TREE, **env):
   """The exit code and the output of a command. While another git holds the index of a folder that many use, it waits for a minute."""
@@ -123,39 +125,122 @@ def laid(names, puts=False):
     new = ROOT / name; new.parent.mkdir(parents=True, exist_ok=True)
     new = new.with_name(f".{new.name}.new"); new.write_bytes(text); new.chmod((TREE / name).stat().st_mode); new.replace(ROOT / name)
 
+def waiting():
+  """The landings of a commit of taken() that wait, the oldest first: each has a file that names its commit, and its number lives."""
+  found = []
+  for one in sorted(LINE.glob("*.json")):
+    try: os.kill(int(one.stem.split("-")[1]), 0); found.append((one, *json.loads(one.read_text())))
+    except ProcessLookupError: one.unlink(missing_ok=True)
+    except FileNotFoundError: pass  # it ended just now
+  return found
+
+def first(own, draft, lock):
+  """Waits until this landing is the oldest and holds the lock, for its file in the line. One that waited longer takes it along, and then it ends here with what that one said."""
+  LINE.mkdir(exist_ok=True)
+  me = LINE / f"{time.time_ns()}-{os.getpid()}.json"; done = me.with_suffix(".done")
+  me.with_suffix(".new").write_text(json.dumps([own, bool(draft)])); me.with_suffix(".new").rename(me)
+  atexit.register(lambda: (me.unlink(missing_ok=True), done.unlink(missing_ok=True)))
+  while not done.exists():
+    if [one for one, *_ in waiting()][:1] == [me]:
+      try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB); return me
+      except BlockingIOError: pass
+    time.sleep(0.2)
+  code, said = json.loads(done.read_text())
+  print(said); sys.exit(code)
+
+def added(own, draft):
+  """Puts a commit of taken() on the tree of the landings and gives its files. A SystemExit says why it cannot land, and then the tree stands as before."""
+  before = must("git", "rev-parse", "HEAD")
+  try:
+    code, out = ran("git", "merge-tree", "--write-tree", "--name-only", "--no-messages", f"--merge-base={own}^", "HEAD", own)
+    if code: sys.exit(f"nothing moved: main changed the same lines while this waited, in {' '.join(out.split()[1:])}")
+    must("git", "checkout", "-q", "--detach", must("git", "commit-tree", out.strip(), "-p", "HEAD", "-m", must("git", "log", "-1", "--format=%B", own)))
+    mine = differ("diff", "--name-only", "--no-renames", f"{own}^", own)
+    if draft: laid(mine)
+    sound(before)
+    return mine
+  except SystemExit: must("git", "checkout", "-q", "-f", "--detach", before); raise
+
+def sound(before):
+  """Refuses what stands on the tree of the landings since that commit when no build would tell its fault."""
+  now = must("git", "rev-parse", "HEAD")
+  if more := joins(before, now): sys.exit(f"nothing moved: SLOW and LONG of xtask/check/all.py only get shorter, and this gives more time to {', '.join(more)}. A check has 30 s: make it do less, wait for nothing, or play its cases side by side")
+  if marks := torn(before, now): sys.exit(f"nothing moved: the marks of a conflict that nobody settled stand in {', '.join(marks)}")
+  said = must("git", "log", "--format=%B", f"{before}..HEAD")
+  if gone := [f"{name} ({old} {must('git', 'log', '-1', '--format=%s', old)})" for name, old in takes_back(before, now) if old not in said]: sys.exit(f"nothing moved: this takes out all that a commit of the last day brought into a file, and puts back what stood there before it, as a file does that was written over an older text: {', '.join(gone)}. See `git diff main -- FILE` and bring its lines in again. When you mean to take it back, name that commit in your title")
+
+def misnamed():
+  """Begins a look of xtask/check/names.py at the tree of the landings, beside its build, and gives what tells the names and calls that are wrong there and not on main. One reached the window of a person two hours before anybody read the check that had found it. What main has already stops nobody, nor does a look that cannot run."""
+  was, now = ([row for row in must("git", "ls-tree", "-r", commit).splitlines() if row.endswith(".py")] for commit in ("main", "HEAD"))
+  tool = [[row for row in rows if row.endswith("\txtask/check/names.py")] for rows in (was, now)]
+  if was == now or not tool[0] or tool[0] != tool[1]: return str  # another names.py has other rules, so what it finds is no fault of this landing
+  before, after = (hashlib.sha256("\n".join(rows).encode()).hexdigest()[:16] for rows in (was, now))
+  known = json.loads(NAMES.read_text()) if NAMES.exists() else {}
+  look = lambda: subprocess.Popen([sys.executable, "-B", TREE / "xtask/check/names.py", "--json"], cwd=TREE, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+  def heard(run, key):
+    said = run.communicate()[0]
+    try: known[key] = json.loads(said)
+    except ValueError: print(f"the names were not looked at: {said.strip()[-600:]}", flush=True); return False
+    NAMES.parent.mkdir(exist_ok=True); NAMES.write_text(json.dumps(dict([*known.items()][-20:])))
+    return True
+  if before not in known:  # another way than a landing moved main
+    head = must("git", "rev-parse", "HEAD"); must("git", "checkout", "-q", "--detach", "main")
+    try: good = heard(look(), before)
+    finally: must("git", "checkout", "-q", "--detach", head)
+    if not good: return str
+  run = look()
+  def new():
+    if not heard(run, after): return ""
+    bare = lambda row: re.sub(r":\d+:\d+:", ":", row)
+    old = collections.Counter(map(bare, known[before])); old.subtract(map(bare, known[after]))
+    return "\n".join(row for row in known[after] if old[bare(row)] < 0)
+  return new
+
+def built():
+  """What is wrong with the tree of the landings: its build, or a name that main has right."""
+  names = misnamed()
+  code, out = ran("cargo", "build", "-q", "--locked", "-j", "8", "--workspace", "--release")
+  if code and "--locked" in out: return "nothing moved: Cargo.lock is not as cargo writes it for these crates. `cargo check` writes it: land it with them"
+  if code: return f"nothing moved: it does not build\n{out.strip()[-6000:]}"
+  return f"nothing moved: these names or calls are wrong, and on main they are not. `cargo xtask check names` tells them too\n{wrong[:3000]}" if (wrong := names()) else ""
+
 def land(branches, own="", draft=""):
-  """Bring branches into main, or one commit of taken()."""
-  lock = open(ROOT / ".git/land.lock", "w")
-  fcntl.flock(lock, fcntl.LOCK_EX)  # until this program ends: what one landing built is what it moves main to
+  """Bring branches into main, or one commit of taken() with those that wait behind it: one build, one trial and one push serve all of them. Ten had stood in a line for up to 14 minutes."""
+  lock = open(ROOT / ".git/land.lock", "w")  # until this program ends: what one landing built is what it moves main to
+  if own: me = first(own, draft, lock)
+  else: fcntl.flock(lock, fcntl.LOCK_EX)
   gone = [branch for branch in branches if ran("git", "rev-parse", "-q", "--verify", f"refs/heads/{branch}", at=ROOT)[0]]
   for branch in gone: print(f"{branch} is no branch here, or no more, so nothing of it lands")
   if not (branches := [branch for branch in branches if branch not in gone]) and not own: sys.exit("nothing moved")
   tree(TREE)
+  went = []  # each landing that goes along: its file in the line, whether it is a draft, and its files
   if own:
-    code, out = ran("git", "merge-tree", "--write-tree", "--name-only", "--no-messages", f"--merge-base={own}^", "HEAD", own)
-    if code: sys.exit(f"nothing moved: main changed the same lines while this waited, in {' '.join(out.split()[1:])}")
-    must("git", "checkout", "-q", "--detach", must("git", "commit-tree", out.strip(), "-p", "HEAD", "-m", must("git", "log", "-1", "--format=%B", own)))
+    went, alone = [(me, bool(draft), added(own, draft))], must("git", "rev-parse", "HEAD")
+    if must("git", "rev-parse", "main^{tree}") == must("git", "rev-parse", "HEAD^{tree}"): return print("main holds it already")
+    for one, commit, over in waiting():
+      if one == me: continue
+      try: went.append((one, over, added(commit, over)))
+      except SystemExit: pass  # it hears why in its own turn
   for branch in branches:
     code, out = ran("git", "merge", "-q", "--no-edit", f"refs/heads/{branch}")
     if code:
       files = must("git", "diff", "--name-only", "--diff-filter=U")
       ran("git", "merge", "--abort")
       sys.exit(f"{branch} does not merge into main. Merge main into it first. In conflict:\n{files or out.strip()}")
-  mine = differ("diff", "--name-only", "--no-renames", f"{own}^", own) if own else set()
-  open_ = differ("diff", "--name-only", "--no-renames", "HEAD") | differ("ls-files", "-o", "--exclude-standard")
-  if meets := differ("diff", "--name-only", "--no-renames", "main", must("git", "rev-parse", "HEAD")) - mine & open_: sys.exit(f"nothing moved: these files of the main folder hold edits that did not land yet. Land them first, or ask who writes there: {' '.join(sorted(meets))}")
-  if draft: laid(mine)
-  if more := joins("main", must("git", "rev-parse", "HEAD")): sys.exit(f"nothing moved: SLOW and LONG of xtask/check/all.py only get shorter, and this gives more time to {', '.join(more)}. A check has 30 s: make it do less, wait for nothing, or play its cases side by side")
-  if marks := torn("main", must("git", "rev-parse", "HEAD")): sys.exit(f"nothing moved: the marks of a conflict that nobody settled stand in {', '.join(marks)}")
-  said = must("git", "log", "--format=%B", "main..HEAD")
-  if gone := [f"{name} ({old} {must('git', 'log', '-1', '--format=%s', old)})" for name, old in takes_back("main", must("git", "rev-parse", "HEAD")) if old not in said]: sys.exit(f"nothing moved: this takes out all that a commit of the last day brought into a file, and puts back what stood there before it, as a file does that was written over an older text: {', '.join(gone)}. See `git diff main -- FILE` and bring its lines in again. When you mean to take it back, name that commit in your title")
-  code, out = ran("cargo", "build", "-q", "--locked", "-j", "8", "--workspace", "--release")
-  if code and "--locked" in out: sys.exit("nothing moved: Cargo.lock is not as cargo writes it for these crates. `cargo check` writes it: land it with them")
-  if code: sys.exit(f"nothing moved: it does not build\n{out.strip()[-6000:]}")
-  if draft: laid(mine, puts=True)
+  if branches:
+    open_ = differ("diff", "--name-only", "--no-renames", "HEAD") | differ("ls-files", "-o", "--exclude-standard")
+    if meets := differ("diff", "--name-only", "--no-renames", "main", must("git", "rev-parse", "HEAD")) & open_: sys.exit(f"nothing moved: these files of the main folder hold edits that did not land yet. Land them first, or ask who writes there: {' '.join(sorted(meets))}")
+    sound("main")
+  wrong = built()
+  if wrong and len(went) > 1:  # the fault may be of one behind it, who hears it in his own turn
+    del went[1:]; must("git", "checkout", "-q", "-f", "--detach", alone); wrong = built()
+  if wrong: sys.exit(wrong)
+  if drafts := {name for _, over, mine in went if over for name in mine}: laid(drafts, puts=True)
+  mine = {name for *_, files in went for name in files}
   if mine: must("git", "reset", "-q", must("git", "rev-parse", "HEAD"), "--", *mine, at=ROOT)  # the files stand there already, and what came into them since stays open
-  built, ready = TREE / "target/release/furb", ROOT / "target/ready"
-  at = placed(built, ready.with_name("builds"))
+  ready, told = ROOT / "target/ready", []
+  def tell(text): told.append(text); print(text, flush=True)
+  at = placed(TREE / "target/release/furb", ready.with_name("builds"))
   life = subprocess.Popen([sys.executable, "-B", TREE / "xtask/check/lives.py", at / "furb"], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)  # while main moves, so it costs little
   judge, trial = judged(at, ready), tried(at, ready)
   before = must("git", "rev-parse", "main", at=ROOT)
@@ -163,23 +248,25 @@ def land(branches, own="", draft=""):
   for place, branch in re.findall(r"(?m)^worktree (.*)\nHEAD .*\nbranch refs/heads/(.*)", must("git", "worktree", "list", "--porcelain", at=ROOT)):
     if branch in branches and ran("git", "merge", "-q", "--ff-only", "main", at=place)[0]: print(f"{place} keeps the main of before: commit there what is open, then git merge main")
   code, out = ran("git", "push", "-q", "origin", "main", at=ROOT)
-  print("main is", must("git", "log", "-1", "--format=%h %s", at=ROOT), flush=True)
+  tell(f"main is {must('git', 'log', '-1', '--format=%h %s', at=ROOT)}")
+  if len(went) > 1: tell("landed together:\n" + must("git", "log", "--reverse", "--format=  %h %s", f"{before}..main", at=ROOT))
   fault = f"xtask/check/lives.py says of the new program that {said[-3000:]}" if (said := life.communicate()[0].strip()) and life.returncode else ""
   if judge:
-    try: said = judge.communicate(timeout=120)[0].strip()
-    except subprocess.TimeoutExpired: judge.kill(); said = f"it took more than 120 s. {judge.communicate()[0].strip()}"
+    try: said = judge.communicate(timeout=60)[0].strip()
+    except subprocess.TimeoutExpired: judge.kill(); said = f"it took more than 60 s. {judge.communicate()[0].strip()}"
     if judge.returncode == 3 and not fault: fault = f"xtask/check/judged.py says of its window that {said[-3000:]}"
-    else: print(said if judge.returncode in (0, 3) else f"the window was not judged: {said[-600:]}")
+    else: tell(said if judge.returncode in (0, 3) else f"the window was not judged: {said[-600:]}")
   if trial:
     end, said = heard(trial)
     old = refusers(heard(fits(ready.resolve()))[1]) if end == 3 else {}  # who refuses the build of before too is no worse off, and must stop no landing
     if new := {who: why for who, why in refusers(said).items() if who not in old}: fault = fault or f"these agents that live here refuse its texts: {json.dumps(new)[:3000]}"
-    elif end not in (0, 3): print(f"its texts were not tried on the agents that live here: {said[-600:]}")
-  if fault: stays(at, ready, before, fault)
+    elif end not in (0, 3): tell(f"its texts were not tried on the agents that live here: {said[-600:]}")
+  if fault: tell(stays(at, ready, before, fault))
   else: stand(at, ready)
+  if code: tell(f"the push did not go, and the next landing brings it: {out.strip()}")
+  for one, *_ in went[1:]: one.with_suffix(".tell").write_text(json.dumps([int(bool(code or fault)), "\n".join(told)])); one.with_suffix(".tell").rename(one.with_suffix(".done")); one.unlink(missing_ok=True)
   lock.close()
   struck(before)
-  if code: print("the push did not go, and the next landing brings it:", out.strip())
   if code or fault: sys.exit(1)
 
 def judged(at, ready):
@@ -228,8 +315,7 @@ def stays(at, ready, before, fault):
   """Leave target/ready on the last build that lived, and say whose this one is."""
   last = ready.resolve().name if ready.is_symlink() else before
   if last != at.name: clear([at])
-  print(f"main moved, and target/ready stays on {last[:9]}: {fault}\nNo build reaches the others until the owner of the first of these that breaks it repairs that. `land.py main` tries once more:")
-  print(must("git", "log", "--first-parent", "--reverse", "--format=  %h %an: %s", f"{last}..HEAD"), flush=True)
+  return f"main moved, and target/ready stays on {last[:9]}: {fault}\nNo build reaches the others until the owner of the first of these that breaks it repairs that. `land.py main` tries once more:\n" + must("git", "log", "--first-parent", "--reverse", "--format=  %h %an: %s", f"{last}..HEAD")
 
 def stand(at, ready):
   """Let target/ready name that folder, by one rename. So no edit in a tree reaches a furb that runs, and one that began on the build of before keeps that whole."""

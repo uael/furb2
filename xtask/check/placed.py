@@ -1,17 +1,17 @@
 """placed: does a landing put a program and its texts in place together, whole at each moment, and leave alone what runs?
 
-  python3 xtask/check/placed.py
+  xtask/check/placed.py [PART]..
 
 Each part plays in a small copy of this repository, whose build is a program that names its commit. Another one has two texts half written in the main folder meanwhile, and a reader looks at target/ready all the time.
-`turns` lands seven times beside a furb that runs, a session that rests and one that reads its texts there, `refuses` one that does not live, by a stand-in for xtask/check/lives.py, and one with a slow window or a broken judge, by one for xtask/check/judged.py, and one that a living agent refuses,
-and `kept` the same program four times. Each planted fault is one in land.py, and the part that holds its law must see it."""
+`turns` lands seven times beside a furb that runs, a session that rests and one that reads its texts there, `refuses` one that does not live, by a stand-in for xtask/check/lives.py, `judges` one with a slow window or a broken judge, by one for xtask/check/judged.py, `unfits` one that a living agent refuses,
+`kept` the same program four times, `together` some that wait in a line, and `misnamed` one with a name that nothing binds. Each planted fault is one in land.py, and the part that holds its law must see it."""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.placed]
 # when = "after"
 # reads = ["xtask/check/land.py", "xtask/check/parts.py", "xtask/check/kills.py"]
 # ///
-import functools, json, os, pathlib, shutil, subprocess, sys, threading, time
+import fcntl, functools, json, os, pathlib, shutil, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
 from kills import ROOT, TMP, goes, sweep
@@ -25,12 +25,19 @@ if "crash" in window: sys.exit("planted crash")
 print("planted slow" if "slow" in window else "")
 sys.exit(3 if "slow" in window else 0)
 """
+NAMES = """import json, pathlib, time
+text = pathlib.Path("crates/furb-agent/text/engine.py").read_text()
+if "nolook" in text: raise SystemExit("planted nolook")
+print(json.dumps([f"kits/old.py:{time.time_ns()}:1: F401 planted old", *["engine.py:1:1: F821 planted unbound"] * ("unbound" in text)]))
+"""
 RM = """#!/bin/sh
 case "$*" in */builds/[0-9a-f]????????) echo "$*" >> "$0.seen" ;; esac
 exec /bin/rm "$@"
 """
 CARGO = """#!/bin/sh
 mkdir -p target/release
+echo >> "$0.count"
+grep -q unbuilt crates/furb-agent/text/engine.py && { echo planted unbuilt; exit 1; }
 echo written by a build > Cargo.lock
 case "$*" in *--release*) how=fast ;; *) how=slow ;; esac
 printf '#!/bin/sh\\n# %s '$how'\\n[ "$1" = serve ] && sleep 300\\n[ "$1" = fits ] || exit 0\\ncode=0\\n[ -e "$FURB_HOME/stuck" ] && { echo "[\\\\"old\\\\", \\\\"stuck\\\\"]"; code=3; }\\ngrep -q unfit "$FURB_ROOT/crates/furb-agent/text/engine.py" && { echo "[\\\\"bench\\\\", \\\\"planted unfit\\\\"]"; code=3; }\\ngrep -q untried "$FURB_ROOT/crates/furb-agent/text/engine.py" && { echo planted untried; code=1; }\\nexit $code\\n' ${SAME:-$(git rev-parse HEAD)} > target/release/new
@@ -41,7 +48,7 @@ def git(*words, at): return subprocess.run(["git", *words], cwd=at, check=True, 
 
 def small(main):
   """A repository with the few files that a landing reads or puts in place, as they stand here, committed or not. One with all files cost each landing some seconds of copies that prove nothing more."""
-  for name in git("ls-files", ":(glob)xtask/check/*.py", "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets/window.py", "kits/web", "kits/rex", ".gitignore", ".furb/furb.toml", at=ROOT).split("\n"):
+  for name in git("ls-files", ":(glob)xtask/check/*.py", ":!xtask/check/names.py", "crates/furb-agent/text", "crates/furb-agent/interpreter", "crates/furb-window/widgets/window.py", "kits/web", "kits/rex", ".gitignore", ".furb/furb.toml", at=ROOT).split("\n"):
     if (ROOT / name).is_file(): (main / name).parent.mkdir(parents=True, exist_ok=True); shutil.copy2(ROOT / name, main / name)
   git("init", "-q", "-b", "main", at=main); git("add", "-A", at=main)
 
@@ -51,7 +58,7 @@ def laid(box, plant):
   (box / "bin").mkdir(parents=True)
   for name, text in ("cargo", CARGO), ("rm", RM): (box / "bin" / name).write_text(text); (box / "bin" / name).chmod(0o755)
   small(main)
-  (main / "xtask/check/lives.py").write_text(LIVES); (main / "xtask/check/judged.py").write_text(JUDGED)
+  (main / "xtask/check/lives.py").write_text(LIVES); (main / "xtask/check/judged.py").write_text(JUDGED); (main / "xtask/check/names.py").write_text(NAMES)
   (main / "Cargo.lock").write_text("one\n")
   git("add", "xtask/check", "Cargo.lock", at=main)
   git("-c", "core.hooksPath=/dev/null", "commit", "-qam", "test: The landing of this tree", at=main)
@@ -83,6 +90,47 @@ def kept(box, plant=None):
     stat = (at / "furb").stat(); seen.append((stat.st_size, stat.st_mtime_ns))
   if seen[0] != seen[1] or seen[2] != seen[3]: return "a landing of a text alone gives the program another time, so each open window begins again"
   if seen[1] == seen[2]: return "a landing of another interpreter gives the program no other time, so what is open goes on with the one before"
+
+def together(box, plant=None):
+  """What is wrong when landings stand in a line: the first takes along all that fit, by one build, and one that does not build or meets the lines of another holds back itself alone."""
+  main, _, _ = laid(box, plant)
+  env = {**os.environ, "PATH": f"{box / 'bin'}:{os.environ['PATH']}", "FURB_HOME": str(box / "home")}
+  engine, count, line = "crates/furb-agent/text/engine.py", box / "bin/cargo.count", main / ".git/landing"
+  def lands(*all_):
+    """Starts them one after the other while another landing holds the lock, and gives how each ended, with the number of builds."""
+    count.unlink(missing_ok=True); runs = []
+    with open(main / ".git/land.lock", "w") as lock:
+      fcntl.flock(lock, fcntl.LOCK_EX)
+      for n, words in enumerate(all_):
+        runs.append(subprocess.Popen([sys.executable, "-B", main / "xtask/check/land.py", *words], cwd=main, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT))
+        while len([*line.glob("*.json")]) <= n:
+          if runs[-1].poll() is not None: return [(9, runs[-1].stdout.read())] * len(all_), 0
+          time.sleep(0.02)
+    said = [run.communicate(timeout=50)[0] for run in runs]
+    return [(run.returncode, text) for run, text in zip(runs, said)], count.read_text().count("\n") if count.exists() else 0
+  (main / engine).write_text("# one\n"); (main / "kits/web/agent.py").write_text("# two\n")
+  over, meets = box / "over", box / "meets"
+  for top, name, text in (over, "crates/furb-window/widgets/window.py", "# three\n"), (meets, engine, "# another\n"): (top / name).parent.mkdir(parents=True); (top / name).write_text(text)
+  ends, builds = lands(["test: One", engine], ["test: Two", "kits/web/agent.py"], ["test: Three", "--over", over], ["test: Four", "--over", meets])
+  if [code for code, _ in ends] != [0, 0, 0, 1] or "changed the same lines" not in ends[3][1]: return f"of three that fit and one that meets another these came: {ends}"
+  if builds != 1: return f"three landings in a line took {builds} builds"
+  if not all("test: One" in said and "test: Three" in said for _, said in ends[:3]): return f"one that went along does not hear how it ended: {ends}"
+  if git("log", "--format=%s", "-3", at=main).split("\n") != ["test: Three", "test: Two", "test: One"] or git("status", "--porcelain", "--untracked-files=no", ":!xtask/check/land.py", at=main): return f"the main folder is not as main: {git('status', '--porcelain', at=main)}"
+  (main / "kits/web/agent.py").write_text("# good\n"); (main / engine).write_text("# unbuilt\n")
+  ends, _ = lands(["test: Good one", "kits/web/agent.py"], ["test: Bad one", engine])
+  if [code for code, _ in ends] != [0, 1] or "planted unbuilt" not in ends[1][1]: return f"one that does not build holds another back, or nobody hears of it: {ends}"
+  if [*line.iterdir()]: return f"a landing that ended stays in the line: {[*line.iterdir()]}"
+
+def misnamed(box, plant=None):
+  """What is wrong when a landing brings a name that nothing binds: it is refused, and what main has already or a look that cannot run stops nobody."""
+  main, _, landing = laid(box, plant)
+  code, said = landing("unbound", "# unbound\n")
+  if code != 1 or "F821 planted unbound" not in said or "planted old" in said: return f"a name that nothing binds ended with {code}: {said}"
+  if (main / "target/ready").is_symlink() or "unbound" in git("show", "main:crates/furb-agent/text/engine.py", at=main): return "a name that nothing binds is on main"
+  for name, text in ("bound", "# good\n"), ("nolook", "# nolook\n"):
+    code, said = landing(name, text)
+    if code: return f"a landing with no new fault of a name, {name}, is refused: {said}"
+  if "not looked at: planted nolook" not in said: return f"nobody hears that the names were not looked at: {said}"
 
 def whole(main, at, texts):
   """What is wrong with one build: its texts must be those of the commit that its program names."""
@@ -140,7 +188,7 @@ def turns(box, main, work, landing):
 
 @read
 def refuses(box, main, work, landing):
-  """What is wrong when a build does not live, when its window is too slow and when its judge cannot run, each after a good one."""
+  """What is wrong when a build does not live, and when it is tried again, each after a good one."""
   code, said = landing("good", "# good\n")
   if code: return f"a good one: {said}"
   good = (main / "target/ready").resolve()
@@ -158,16 +206,28 @@ def refuses(box, main, work, landing):
   good = (main / "target/ready").resolve()
   code, said = landing("lock", "two\n", "Cargo.lock")
   if code or (main / "target/ready").resolve() == good: return f"a file that the build before wrote holds a landing of it back: {said}"
+
+@read
+def unfits(box, main, work, landing):
+  """What is wrong when a living agent refuses a build, when one was stuck before it and when the trial cannot run, each after a good one."""
+  code, said = landing("good", "# good\n")
+  if code: return f"a good one: {said}"
   good = (main / "target/ready").resolve()
   code, said = landing("unfit", "# unfit\n")
   if (main / "target/ready").resolve() != good: return "one that a living agent refuses has the name"
   if code != 1 or "planted unfit" not in said: return f"one that a living agent refuses ended with {code}, or does not say so: {said}"
-  stuck = box / "home/stuck"; stuck.write_text("")
+  stuck = box / "home/stuck"; stuck.parent.mkdir(exist_ok=True); stuck.write_text("")
   code, said = landing("stuck", "# fits\n"); stuck.unlink()
   if code or (main / "target/ready").resolve() == good: return f"an agent that was stuck before stops a landing: {said}"
   good = (main / "target/ready").resolve()
   code, said = landing("untried", "# untried\n")
   if code or (main / "target/ready").resolve() == good or "not tried on the agents that live here: planted untried" not in said: return f"one whose trial cannot run ended with {code}, or did not get the name, or does not say so: {said}"
+
+@read
+def judges(box, main, work, landing):
+  """What is wrong when the window of a build is too slow and when its judge cannot run, each after a good one."""
+  code, said = landing("good", "# good\n")
+  if code: return f"a good one: {said}"
   good = (main / "target/ready").resolve()
   code, said = landing("slow", "# slow\n", "crates/furb-window/widgets/window.py")
   if (main / "target/ready").resolve() != good: return "one whose window is too slow has the name"
@@ -185,13 +245,18 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
   ("a build that does not live is taken from a session", "clear([at])", 'at.rename(at.with_name(".gone")); must("rm", "-rf", at.with_name(".gone"))', "the build of a session is gone", refuses),
   ("each build stays for ever", "[:-2])", "[:0])", "these builds stand", turns),
   ("a build that does not live is given to all", 'and life.returncode else ""', 'and life.returncode < 0 else ""', "one that does not live", refuses),
-  ("a window that is too slow is given to all", "judge.returncode == 3 and", "judge.returncode == 9 and", "one whose window is too slow has", refuses),
-  ("a judge that cannot run holds a landing back", "judge.returncode == 3 and", "judge.returncode and", "one whose judge cannot run", refuses),
+  ("a window that is too slow is given to all", "judge.returncode == 3 and", "judge.returncode == 9 and", "one whose window is too slow has", judges),
+  ("a judge that cannot run holds a landing back", "judge.returncode == 3 and", "judge.returncode and", "one whose judge cannot run", judges),
   ("what a build wrote stays in the tree of the landings", '"-q", "-f", "--detach", "main"', '"-q", "--detach", "main"', "holds a landing of it back", refuses),
-  ("a text that a living agent refuses is given to all", "if new := {who", "if new := {} and {who", "one that a living agent refuses has", refuses),
-  ("an agent that was stuck before holds all back", "if who not in old}", "}", "stuck before stops a landing", refuses),
+  ("a text that a living agent refuses is given to all", "if new := {who", "if new := {} and {who", "one that a living agent refuses has", unfits),
+  ("an agent that was stuck before holds all back", "if who not in old}", "}", "stuck before stops a landing", unfits),
   ("what people use is a slow program", '"--workspace", "--release"', '"--workspace"', "that is not optimized", turns),
-  ("nobody learns whose it is", '"--format=  %h %an: %s"', '"--format=  %h"', "does not name its owner", refuses),
+  ("nobody learns whose it is", '"--format=  %h %an: %s"', '"--format=  %h"', "does not name its owner", judges),
+  ("each landing builds alone", "for one, commit, over in waiting():", "for one, commit, over in ():", "took 3 builds", together),
+  ("the first that does not build stops all", "if wrong and len(went) > 1:", "if []:", "holds another back", together),
+  ("who meets another goes along by force", "except SystemExit: pass  # it hears", "except InterruptedError: pass  # it hears", "of three that fit", together),
+  ("a wrong name lands", "if (wrong := names()) else", "if (wrong := []) else", "a name that nothing binds", misnamed),
+  ("what main has already stops all", "if old[bare(row)] < 0)", ")", "planted old", misnamed),
   ("each landing is a new program", "if same and (last / lock).read_bytes() != (new / lock).read_bytes()", "if True", "a text alone", kept),
   ("a program that is linked anew is a new one", 'last / "furb" if same else built', "built", "a text alone", kept),
   ("a new interpreter reaches nobody", ".read_bytes() != (new", ".read_bytes() != (last", "another interpreter", kept),
@@ -200,13 +265,14 @@ PLANTS = [  # what is broken in land.py, the law that sees it, and the part that
 def main():
   base = goes(TMP / f"furb-placed/{os.getpid()}"); sweep(base.parent)
   try:
-    parts = turns, refuses, kept
-    plays = [*((part, None) for part in parts), *((plant[4], plant) for plant in PLANTS)]
+    parts = [part for part in (turns, refuses, unfits, judges, kept, together, misnamed) if part.__name__ in sys.argv[1:] or not sys.argv[1:]]
+    plants = [plant for plant in PLANTS if plant[4] in parts]
+    plays = [*((part, None) for part in parts), *((plant[4], plant) for plant in plants)]
     with ThreadPoolExecutor() as pool: said = [*pool.map(lambda n: plays[n][0](base / str(n), plays[n][1]), range(len(plays)))]
   finally: shutil.rmtree(base, ignore_errors=True)
   text, seen = (ROOT / "xtask/check/land.py").read_text(), said[len(parts):]
-  faults = [f"FAULT {one}" for one in said[:len(parts)] if one] + [f"FAULT not seen: {name}: {saw}" for (name, old, _, law, _), saw in zip(PLANTS, seen) if law not in (saw or "") or text.count(old) != 1]
-  print(*faults, *(f"seen: {name}: {saw}"[:200] for (name, *_), saw in zip(PLANTS, seen) if saw), f"20 landings, sixteen with a reader beside them, {len(PLANTS)} planted faults: {len(faults)} faults", sep="\n")
+  faults = [f"FAULT {one}" for one in said[:len(parts)] if one] + [f"FAULT not seen: {name}: {saw}" for (name, old, _, law, _), saw in zip(plants, seen) if law not in (saw or "") or text.count(old) != 1]
+  print(*faults, *(f"seen: {name}: {saw}"[:200] for (name, *_), saw in zip(plants, seen) if saw), f"{len(parts)} parts, {len(plants)} planted faults: {len(faults)} faults", sep="\n")
   return bool(faults)
 
 if __name__ == "__main__": sys.exit(main())

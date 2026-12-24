@@ -1,6 +1,6 @@
 """bypath: can eight owners land from one folder at once, each with his own paths and nothing of the others?
 
-  python3 xtask/check/bypath.py
+  xtask/check/bypath.py [PART]..  race, words, drafted or overs
 
 It plays in a copy of this repository whose build is a program that fails on the word BROKEN. The others hold a file half written, one staged and a new one, and another git takes
 the index of the folder again and again. Each planted fault is one in land.py or in the hook, and a law of the same run must see it."""
@@ -135,6 +135,10 @@ def drafted(box, plant=None):
   for text, law in (rows(n2="draft", n5="landed", n11="mine"), "open edits at the same lines"), (rows(n5="other"), "main changed the same lines"):
     own.write_text(text); code, said = lands("feat: The same lines")
     if not code or law not in said or git("rev-parse", "main", at=main) != stands or "open" not in file.read_text(): return f"a draft at the same lines gives {code}: {said}"
+
+def overs(box, plant=None):
+  """What is wrong when a text is written over an older one: it takes out what landed, so it is refused until its title names that commit."""
+  main, _, _, land = laid(box, plant)
   file = main / "kits/owner1/agent.py"
   older, newer = "def one(): return 'the first'\n", "def one(): return 'the second'\ndef two(): return 'one more'\n"
   for text in older, newer:
@@ -150,15 +154,15 @@ PLANTS = [  # what stands there, what takes its place, the law that must see it,
   ("a landing takes what others have open", "parts.put(names, ROOT", 'parts.put(["."], ROOT', "holds more than its path", race),
   ("another git stops a landing", "range(600)", "range(1)", "did not land", race),
   ("the folder keeps the index of before", "if mine: must(", "if False: must(", "did not land", race),
-  ("an open edit is found after the build alone", "- mine & open_:", "- mine & set():", "is not told", words),
+  ("an open edit is found after the build alone", "& open_:", "& set():", "is not told", words),
   ("a commit by hand moves main", '!= main ] ||', '!= none ] ||', "by hand", words),
   ("a copy for a try is held as main is", 'in *:*) [', 'in *) [', "refuses a commit", words),
   ("a copy for a try plays the checks at each commit", 'in *:*) ;; *) exit 0', 'in *) ;; no) exit 0', "waits for the checks", words),
   ("a slow check joins those of before", 'if most > old.get(name, 0)', 'if most > old.get(name, most)', "joins the slow ones", words),
   ("a draft is older than main", "base = min(reversed(bases)", "base = now or min(reversed(bases)", "takes back what landed", drafted),
   ("a draft lies over open lines", 'parts.merged(stands, old or b"", lands)', "lands", "takes the open line", drafted),
-  ("a text from before takes back what landed", "and went and went <= new", "and not went and went <= new", "over an older text", drafted),
-  ("nobody may take a commit back", "if old not in said]", "]", "names what he takes back", drafted),
+  ("a text from before takes back what landed", "and went and went <= new", "and not went and went <= new", "over an older text", overs),
+  ("nobody may take a commit back", "if old not in said]", "]", "names what he takes back", overs),
   ("the marks of a conflict land", 'elif re.match(r"\\+(<{7}|>{7}) ", row)', "elif False", "marks of a conflict", words),
   ("a path of another folder is taken", '[0] in ("..", ".")', '[0] in ("none",)', "outside", words),
 ]
@@ -166,12 +170,14 @@ PLANTS = [  # what stands there, what takes its place, the law that must see it,
 def main():
   base = goes(TMP / f"furb-bypath/{os.getpid()}"); sweep(base.parent)
   try:
-    plays = [(race, None), (words, None), (drafted, None), *((plant[4], plant) for plant in PLANTS)]
+    parts = [part for part in (race, words, drafted, overs) if part.__name__ in sys.argv[1:] or not sys.argv[1:]]
+    plants = [plant for plant in PLANTS if plant[4] in parts]
+    plays = [*((part, None) for part in parts), *((plant[4], plant) for plant in plants)]
     with ThreadPoolExecutor() as pool: said = [*pool.map(lambda n: plays[n][0](base / str(n), plays[n][1]), range(len(plays)))]
   finally: shutil.rmtree(base, ignore_errors=True)
-  text, seen = "".join((ROOT / f"xtask/check/{name}.py").read_text() for name in ("land", "all", "parts")), said[3:]
-  faults = [f"FAULT {one}" for one in said[:3] if one] + [f"FAULT not seen: {name}: {saw}" for (name, old, _, law, _), saw in zip(PLANTS, seen) if law not in (saw or "") or text.count(old) != 1]
-  print(*faults, *(f"seen: {name}: {saw}".replace("\n", " ")[:200] for (name, *_), saw in zip(PLANTS, seen) if saw), f"{OWNERS} owners landed {OWNERS * TIMES} times from one folder, {len(PLANTS)} planted faults: {len(faults)} faults", sep="\n")
+  text, seen = "".join((ROOT / f"xtask/check/{name}.py").read_text() for name in ("land", "all", "parts")), said[len(parts):]
+  faults = [f"FAULT {one}" for one in said[:len(parts)] if one] + [f"FAULT not seen: {name}: {saw}" for (name, old, _, law, _), saw in zip(plants, seen) if law not in (saw or "") or text.count(old) != 1]
+  print(*faults, *(f"seen: {name}: {saw}".replace("\n", " ")[:200] for (name, *_), saw in zip(plants, seen) if saw), f"{OWNERS} owners landed {OWNERS * TIMES} times from one folder, {len(plants)} planted faults: {len(faults)} faults", sep="\n")
   return bool(faults)
 
 if __name__ == "__main__": sys.exit(main())
