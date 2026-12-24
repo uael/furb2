@@ -40,6 +40,9 @@ def renamed(s):
       five.rename(six); five.mkdir()
       got = furb(five, "say", "/run 'kept' in globals()")
       law(got[1].strip() == "False", "a new folder that opens before the moved project takes its talk:", got)
+      name = hashlib.sha256(os.fsencode(five.resolve())).hexdigest()[:12]
+      got = furb(three, "--in", name, "config", "--session", "model", "opus/high")
+      law(got[0] == 1 and "another project stands" in got[2], "the name of the moved project reaches the new one:", got)
       got = furb(six, "say", "/run kept")
       law(got[1].strip() == "41", "and the moved project says", got)
     shutil.rmtree(four); four.mkdir()  # as a new clone in place of the old one

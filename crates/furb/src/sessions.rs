@@ -333,7 +333,10 @@ pub(crate) fn named(word: &str) -> Result<Here> {
   let all = all(&here.shipped.home);
   let One { id, folder, .. } = one(word, &all, &here.places())?;
   match folder {
-    Some(folder) if folder.exists() => Here::new(folder, id.split_once('-').map(|(_, once)| once)),
+    // At its path can stand the folder of another session by now, as a new clone after the project moved away.
+    Some(folder) if let Ok(found) = Here::find(folder, id.split_once('-').map(|(_, once)| once)) => {
+      if found.site.session.ends_with(id) { found.made() } else { Err(Fault(format!("another project stands at {} now, with the session {}. In the folder of {id}, furb finds it by itself, and after a move to another disk `furb move {id}` goes on with it", here.places().short(folder), found.site.session.file_name().unwrap_or_default().display()))) }
+    }
     Some(folder) => Err(Fault(format!("the folder of {id} is gone: {}. When it stands elsewhere, `furb move {id}` there goes on with it", here.places().short(folder)))),
     None => Err(Fault(format!("{id} does not say for which folder it stands, so an older furb made it"))),
   }
