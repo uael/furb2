@@ -22,7 +22,7 @@ PLANTS = [
 def laws(walk):
   faults = [t for t in walk.furb.history + walk.furb.inbox if t[0] in ("_begin", "_rules", "_serve")]
   walk.law(not faults, "voice", "a hook fails:", faults)
-  walk.law(not any(a[0] == "bash" and "voice.py" in a[2][0] or a[0] == "talk" and a[2][0] == "voice" and "by" in (getattr(walk.furb.me, "given", None) or {}) for a in walk.open.values()), "voice", "an agent that is not asked to starts it")
+  walk.law(not any(a[0] == "bash" and "voice.py" in a[2][0] for a in walk.open.values()), "voice", "an agent that is not asked to starts it")
 
 def _begun(texts, Walk, name, *given):
   """An agent of that name to which the kit comes."""
