@@ -4,7 +4,7 @@ use crate::{files::{replace, room, there}, held, job::{End, How, Spec, folder::{
 use compio::{process::{Child, Command}, runtime::{JoinHandle, spawn_blocking}, time::{sleep, timeout}};
 use futures_util::{FutureExt as _, select_biased};
 use rustix::{io::{Errno, FdFlags, fcntl_setfd}, process::{Signal, kill_process_group, setsid}};
-use std::{fs::{self, File}, io::{self, Write as _}, os::unix::{fs::{FileExt as _, MetadataExt as _}, process::ExitStatusExt as _}};
+use std::{env, fs::{self, File}, io::{self, Write as _}, os::unix::{fs::{FileExt as _, MetadataExt as _}, process::ExitStatusExt as _}};
 use std::{path::Path, pin::pin, process, time::Duration};
 
 /// What a command gets to end itself after it was told to.
@@ -25,9 +25,12 @@ const MOST: u64 = 1 << 30;
 const ROOM: u64 = 128 << 20;
 const KEPT: u64 = 16 << 20;
 
-/// A claim that stands already is that of a supervisor that was killed.
+/// A claim that stands already is that of a supervisor that was killed, and an end that of one that left something running.
 pub(crate) async fn keep(folder: &Path) -> io::Result<()> {
   setsid()?;
+  if folder.join("end").exists() {
+    return stayed(folder).await;
+  }
   let began = folder.join("claim").exists();
   let claim = fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(folder.join("claim"))?;
   roomy(|| claim.write_all_at(&process::id().to_le_bytes(), SUPERVISOR)).await?;
@@ -42,22 +45,72 @@ pub(crate) async fn keep(folder: &Path) -> io::Result<()> {
   if end.how == How::Late && let Some(limit) = spec.timeout {
     told(folder, &spec, &format!("[ended after {limit} s, its timeout]")).await?;
   }
-  close(folder, &claim, end).await
-}
-
-/// Write down how the command ended, for whoever still holds its folder.
-async fn close(folder: &Path, claim: &File, end: End) -> io::Result<()> {
   if end.how == How::Full {
-    for path in ["out", "err"].map(|name| folder.join(name)) {
-      if fs::metadata(&path).is_ok_and(|one| one.len() > KEPT) {
-        fs::OpenOptions::new().write(true).open(&path)?.set_len(KEPT)?;
-      }
-    }
+    cut(folder)?;
   }
-  if gone(folder, claim)? {
+  // The folder can have moved away, and then nobody waits for the end.
+  if gone(folder, &claim)? {
     return Ok(());
   }
-  roomy(|| replace(&folder.join("end"), puns::as_bytes(&end))).await
+  roomy(|| replace(&folder.join("end"), puns::as_bytes(&end))).await?;
+  if end.left {
+    // Whoever waits for the end waits for this process and its lock, so another one stays with what is left, and takes no lock.
+    let mut stays = Command::new(env::current_exe()?);
+    stays.arg("keep").arg(folder);
+    let Ok(_) = stays.stdin(process::Stdio::null());
+    let Ok(_) = stays.stdout(process::Stdio::null());
+    stays.spawn()?;
+  }
+  Ok(())
+}
+
+/// Hold what a command left behind to the same bounds of memory and output, until none of it runs or the folder is gone.
+async fn stayed(folder: &Path) -> io::Result<()> {
+  let claim = File::open(folder.join("claim"))?;
+  let spec: Spec = serde_json::from_slice(&fs::read(folder.join("job.json"))?)?;
+  let leader = Leader::read(&claim, GROUP);
+  let over = async {
+    while !gone(folder, &claim)? && left(folder)? {
+      sleep(GRACE).await;
+    }
+    io::Result::Ok(())
+  };
+  let (mut over, mut full) = (pin!(over.fuse()), false);
+  loop {
+    let how = select_biased! {
+      end = over => return end,
+      how = due(folder, &claim, (&spec, None), leader).fuse() => how?,
+    };
+    match how {
+      How::Stopped => return Ok(()),
+      How::Full => {
+        for _ in 0..SETTLES {
+          if !signalled(leader, Signal::KILL)? {
+            break;
+          }
+          sleep(LOOK).await;
+        }
+        cut(folder)?;
+        if !full {
+          told(folder, &spec, "[what it left running was ended, since it wrote more than 1 GB or left the disk with no room]").await?;
+        }
+        full = true;
+      }
+      // What was too much is ended and told by now.
+      How::Memory | How::Ended | How::Late | How::Failed | How::Lost => {}
+    }
+    sleep(GRACE).await;
+  }
+}
+
+/// Leave the beginning alone of what filled the disk.
+fn cut(folder: &Path) -> io::Result<()> {
+  for path in ["out", "err"].map(|name| folder.join(name)) {
+    if fs::metadata(&path).is_ok_and(|one| one.len() > KEPT) {
+      fs::OpenOptions::new().write(true).open(&path)?.set_len(KEPT)?;
+    }
+  }
+  Ok(())
 }
 
 /// Say why it was ended, as the last line of what it wrote.

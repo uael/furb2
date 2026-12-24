@@ -192,6 +192,7 @@ fn warm() -> Result<()> {
 fn serve(mut here: Here) -> Result<()> {
   furb_machine::goes_first();
   let site = &here.site;
+  furb_machine::opens_many().map_err(Fault::at(&site.session))?;
   // A daemon that became this one left it the supervisors of what runs.
   job::reap().map_err(Fault::at(&site.session))?;
   // Each command, reply and write that is under way waits in a thread of this pool. At its usual bound of 256 the daemon heard nobody any more.

@@ -1,5 +1,6 @@
 //! What [`crate`] offers beside its two parts: a fault, words for a person, the clock and a lock.
 use crate::{Fault, job::processes::signer};
+use rustix::process::{Resource, Rlimit, getrlimit, setrlimit};
 use std::{any::type_name, error::Error, fmt, fs::{self, File, TryLockError}, io, path::Path, time::{SystemTime, UNIX_EPOCH}};
 
 pub(crate) fn at<E: fmt::Display>(place: impl AsRef<Path>) -> impl Fn(E) -> Fault {
@@ -41,6 +42,18 @@ pub(crate) fn goes_first() {
 /// Linux lets nobody take a better turn who has no right to it.
 #[cfg(not(target_os = "macos"))]
 pub(crate) fn goes_first() {}
+
+/// macOS takes no number above this, which stands for its `OPEN_MAX`.
+const FILES: u64 = 10_240;
+
+pub(crate) fn opens_many() -> io::Result<()> {
+  let now = getrlimit(Resource::Nofile);
+  let most = now.maximum.map_or(FILES, |hard| hard.min(FILES));
+  if now.current.is_none_or(|soft| soft >= most) {
+    return Ok(());
+  }
+  Ok(setrlimit(Resource::Nofile, Rlimit { current: Some(most), ..now })?)
+}
 
 pub(crate) fn held(path: &Path) -> io::Result<Option<File>> {
   let file = fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(path)?;

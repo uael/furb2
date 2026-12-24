@@ -314,7 +314,11 @@ impl Log {
   /// A kill takes nothing of it once this returned, and a loss of power can until [`Log::sync`]. So nothing may do a call or tell of the event
   /// before that, and whatever happens outside has its reason in the log.
   pub fn record<'a>(&mut self, step: &Step, calls: impl Iterator<Item = Call<'a>>, rest: Rest) -> Result<Vec<Open>> {
-    events::record(self, step, calls, rest)
+    // Most calls hold, so the name of the file is only taken for one that fails.
+    match events::record(self, step, calls, rest) {
+      Err(why) => Err(Fault::at(&self.path)(why)),
+      held => held,
+    }
   }
 
   /// Keeps an event whose step was cut, and why. It changed nothing in the agent, so [`Memory::load`] leaves it out.

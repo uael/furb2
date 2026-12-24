@@ -153,6 +153,23 @@ fn what_ends_right_after_a_command_is_not_left() {
   fs::remove_dir_all(folder).unwrap();
 }
 
+/// A server that a command had begun behind an `&` had no bound any more once that command ended.
+#[test]
+fn what_a_command_leaves_running_stays_under_its_bounds() {
+  let folder = place("leaves");
+  let grows = "import os, time; time.sleep(2); all = bytearray(os.urandom(1 << 20) * 300); time.sleep(600)";
+  fs::write(folder.join("grows.py"), grows).unwrap();
+  let job = made(&folder, "python3 grows.py & echo $! > began", |spec| spec.memory = Some(0.002));
+  let end = ran(&job);
+  assert_eq!((end.how, end.left), (How::Ended, true));
+  let server = number(&folder.join("began")).unwrap();
+  assert!(gone(server).is_none(), "the server ended with its command");
+  until("end of the server", || gone(server));
+  let said = until("word of why", || Some(job::output(&job.join("out")).text).filter(|said| said.contains("of memory")));
+  assert!(said.contains("ython"), "it names the largest: {said}");
+  fs::remove_dir_all(folder).unwrap();
+}
+
 /// A stop of all said that all had ended when each supervisor of a job had died, and it took what a kill left half made or half removed for a job.
 #[test]
 fn a_stop_of_all_is_told_only_when_each_ended() {

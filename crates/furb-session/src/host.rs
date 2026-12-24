@@ -20,7 +20,7 @@ use compio::{net::{UnixListener, UnixStream}, time::{sleep, timeout}};
 use furb_agent::Interpreter;
 use furb_config::{Config, Shipped, TRUST, Wish, lists};
 use furb_log::{Birth, Event, Log, Memory, Out, kind};
-use furb_machine::{files::{Outcome, Places, digest}, now};
+use furb_machine::{files::{Outcome, Places, digest, there}, now};
 use furb_protocol::{ARCHIVED, Asked, Begin, Caller, End, Look, MAIN, May, Refused, Stage, What, Whom, Words};
 use futures_util::{FutureExt as _, select_biased};
 use rustix::net::sockopt::set_socket_send_buffer_size;
@@ -968,8 +968,19 @@ impl Host {
       // A client that begins one by itself names a list too.
       let model = if lists(&begin.model) { self.home.config.real(&begin.model, |_, _| Value::Null) } else { begin.model.clone() };
       let first = self.birth((&name, &model, &begin.given), source)?;
-      self.create(&name, Birth { made: &made, first: &first, source: "" }, source.map(|source| (source, row)))?;
-      let session = Session::new(&name, self.folder.join(&name), Log::open(&self.folder.join(&name).join("log"))?, Rc::clone(&self.home))?;
+      let log = self.folder.join(&name).join("log");
+      let session = self.create(&name, Birth { made: &made, first: &first, source: "" }, source.map(|source| (source, row)))
+        .and_then(|()| Session::new(&name, self.folder.join(&name), Log::open(&log)?, Rc::clone(&self.home)));
+      let session = match session {
+        Ok(session) => session,
+        Err(why) if harmed(&why) => return Err(why),
+        // As with too many open files: the others go on, and the next start finds no agent of which nobody heard.
+        Err(why) => {
+          there(fs::remove_file(&log)).map_err(Fault::at(&log))?;
+          let line = refused(&client.1, &format!("no agent could begin: {why}"));
+          return self.put(client.0, &line);
+        }
+      };
       self.agents.insert(name.clone(), session);
       name
     };
@@ -1127,10 +1138,14 @@ impl Host {
     Ok(())
   }
 
-  /// Set aside each log that is damaged, since that can be why the loop ended.
-  fn mend(&self) {
-    for name in self.agents.keys() {
-      match Log::mend(&self.folder.join(name).join("log")) {
+  /// Set aside the log that is damaged, when that is why the loop ended. To look at one reads all of it, and people wait meanwhile, so it is the one
+  /// that the fault names, and each one only when it names none.
+  fn mend(&self, why: &Fault) {
+    let logs = self.agents.keys().map(|name| (name, self.folder.join(name).join("log")));
+    let (named, others): (Vec<_>, Vec<_>) = logs.partition(|(_, log)| why.0.contains(&*log.to_string_lossy()));
+    let looks = if named.is_empty() && harmed(why) { others } else { named };
+    for (name, log) in looks {
+      match Log::mend(&log) {
         Ok(true) => disk::note(&format!("the log of {name} is damaged, so the next start goes on from its spare")),
         Ok(false) => {}
         Err(why) => disk::note(&format!("the log of {name} cannot be looked at: {why}")),
@@ -1343,11 +1358,14 @@ async fn alone(once: bool) -> Result<()> {
 /// anything else does.
 pub(crate) async fn live(mut host: Host, socket: UnixListener, once: bool) -> Result<()> {
   let ended = serve(&mut host, socket, once).await;
-  if ended.is_err() {
-    host.mend();
+  if let Err(why) = &ended {
+    host.mend(why);
   }
   ended
 }
+
+/// Whether a fault can come from a damaged log, by the words of SQLite.
+fn harmed(why: &Fault) -> bool { ["malformed", "not a database", "disk I/O error"].iter().any(|word| why.0.contains(word)) }
 
 async fn serve(host: &mut Host, socket: UnixListener, once: bool) -> Result<()> {
   let mut work = Pool::new();

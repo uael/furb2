@@ -430,7 +430,8 @@ def main():
   during, wrong = sum((s.during for s in all_), collections.Counter()), [f"{s.folder}: {w}" for s in all_ for w in s.wrong]
   print(f"{kills // many * many} kills in {many} sessions, {sum(getattr(s, 'n', 0) for s in all_)} rounds of work. Under way at the kill: {dict(during.most_common())}")
   again = f"Its moments again: python3 xtask/check/kills.py {'--plant ' * plant}{kills} {seed} {many}"
-  unseen = {"bash", "reply", "write", "read", "reload", "agent", "no call", "a shut socket", "a build that begins"} - {what for what, n in during.items() if n}
+  # Each name is a kind of call of the engine. To begin an agent is a "talk" too, and the name that it had before could never be met.
+  unseen = {"bash", "reply", "write", "read", "reload", "talk", "no call", "a shut socket", "a build that begins"} - {what for what, n in during.items() if n}
   if kills < 500: unseen &= {"reload"}
   if not plant and unseen: wrong.append(f"no kill met {sorted(unseen)}")
   if plant:

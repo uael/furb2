@@ -1406,7 +1406,7 @@ def spared(s, agent):
   def twice(): gone(); last = proven()[-1]; last.write_bytes(last.read_bytes()[:6000])
   def half(): log.rename(home / "log.damaged")
   harms = {
-    "gone with its newest spare": twice, "written over": lambda: log.write_bytes(b"the state of a window\n" * 9000), "empty": lambda: log.write_bytes(b""), "cut": lambda: broken(lambda whole: whole[:9000]),
+    "gone with its newest spare": twice, "written over": lambda: broken(lambda _: b"the state of a window\n" * 9000), "empty": lambda: broken(lambda _: b""), "cut": lambda: broken(lambda whole: whole[:9000]),
     "damaged": lambda: broken(lambda whole: whole[:4096] + b"?" * (len(whole) - 4096)), "damaged in the middle": lambda: broken(middle), "gone": gone, "set aside just before a kill": half,
   }
   for n, (how, harm) in enumerate(harms.items(), 1):
