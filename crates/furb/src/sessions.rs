@@ -4,7 +4,7 @@ use crate::{Here, talk::note};
 use furb_log::Log;
 use furb_machine::{Fault, Result, files::{self, Places}, now};
 use furb_protocol::MAIN;
-use std::{cmp::Reverse, ffi::OsString, fmt::Write as _, fs, os::unix::{ffi::OsStringExt as _, fs::MetadataExt as _, net::UnixStream}, path::{Path, PathBuf}, time::UNIX_EPOCH};
+use std::{cmp::Reverse, env, ffi::OsString, fmt::Write as _, fs, os::unix::{ffi::OsStringExt as _, fs::MetadataExt as _, net::UnixStream}, path::{Path, PathBuf}, time::UNIX_EPOCH};
 
 /// The file of a session that names its folder.
 const FOLDER: &str = "folder";
@@ -53,6 +53,15 @@ fn place(session: &Path) -> Option<PathBuf> {
   fs::read(session.join(FOLDER)).ok().map(|path| OsString::from_vec(path).into())
 }
 
+/// Whether the folder that a session had at this path stands at another one now, so its project comes back for its talk. macOS alone finds a
+/// folder by its number. Elsewhere, and for one in the trash, the new folder takes the session: most often it is the same project cloned anew.
+fn elsewhere(session: &Path, folder: &Path) -> bool {
+  let (Ok(was), Ok(about)) = (fs::read_to_string(session.join(MARK)), fs::metadata(folder)) else { return false };
+  let at = PathBuf::from(format!("/.vol/{}/{}", about.dev(), was.split(' ').next().unwrap_or_default()));
+  let trash = env::home_dir().and_then(|home| mark(&home.join(".Trash")));
+  mark(&at) == Some(was) && (trash.is_none() || mark(&at.join("..")) != trash)
+}
+
 /// The name of the session of a folder. It is `name`, which its path gives, unless the folder had another path when its session began.
 pub(crate) fn of(all: &Path, folder: &Path, name: String) -> String {
   let (own, mark) = (all.join(&name), mark(folder));
@@ -61,7 +70,7 @@ pub(crate) fn of(all: &Path, folder: &Path, name: String) -> String {
     return name;
   }
   let main: Vec<PathBuf> = fs::read_dir(all).into_iter().flatten().flatten().filter(|one| !one.file_name().as_encoded_bytes().contains(&b'-')).map(|one| one.path()).collect();
-  let stands = |one: &Path| place(one).is_some_and(|path| path == folder);
+  let stands = |one: &Path| place(one).is_some_and(|path| path == folder) && !elsewhere(one, folder);
   match main.iter().find(|one| marked(one)).or_else(|| main.iter().find(|one| stands(one))) {
     Some(one) => one.file_name().unwrap_or_default().to_string_lossy().into_owned(),
     // The folder that had this path took its session along, so this one gets a name of its own.

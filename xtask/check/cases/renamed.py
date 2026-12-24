@@ -3,6 +3,7 @@ def renamed(s):
   import hashlib, shutil, subprocess
   s.end()
   one, two, three = [s.folder / name for name in ("p1", "p2", "p3")]
+  five, six = s.folder / "p5", s.folder / "p6"; five.mkdir()
   four = s.folder / "disk/p2"; four.parent.mkdir(); one.mkdir()
   def furb(at, *words, most=60):
     got = subprocess.run([s.program, *words], cwd=at, env=s.env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=most)
@@ -34,6 +35,16 @@ def renamed(s):
     law(got[0] == 0 and "goes on in" in got[1], "to go on in another place ends with", got)
     got = heard(four)
     law("41" in got[1] and "p2" in got[1], "in its new place the project says", got)
+    if os.path.exists("/.vol"):  # where a folder is found by its number
+      law(furb(five, "say", "/run kept = 41")[0] == 0, "one more project begins no session")
+      five.rename(six); five.mkdir()
+      got = furb(five, "say", "/run 'kept' in globals()")
+      law(got[1].strip() == "False", "a new folder that opens before the moved project takes its talk:", got)
+      got = furb(six, "say", "/run kept")
+      law(got[1].strip() == "41", "and the moved project says", got)
+    shutil.rmtree(four); four.mkdir()  # as a new clone in place of the old one
+    got = heard(four)
+    law("41" in got[1], "a new clone at the same path says", got)
   finally:
-    for room in one, two, three, four, four.parent: subprocess.run(["pkill", "-KILL", "-f", f"serve {room.resolve()}"])
+    for room in one, two, three, four, four.parent, five, six: subprocess.run(["pkill", "-KILL", "-f", f"serve {room.resolve()}"])
   s.start(); s.until("socket", 60, s.open)
