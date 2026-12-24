@@ -1,4 +1,4 @@
-goal = "He comes back, asks what happened in the last hour, and reads it in a few rows."
+goal = "He comes back, asks what happened in the last hour, here and then in all sessions, and reads it in a few rows."
 model = '''
 say("The door is red.\n\nIt took two coats.")
 '''
@@ -8,4 +8,6 @@ steps = [
   "keys=/recap 1h<enter>",
   "until=in this session: 1 agent spoke",
   "until=main +The door is red",
+  "keys=/recap everywhere=yes 1h<enter>",
+  "until=in all sessions of this machine: 1 agent spoke",
 ]

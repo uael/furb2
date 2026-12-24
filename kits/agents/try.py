@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""try.py: does recap.py tell a person what ended, what waits for him and what was committed since the moment that he names? Real files of SQLite, with the tables that furb makes. Each case has planted faults."""
+"""try.py: does look.py tell a person what ended, what waits for him and what was committed since the moment that he names? Real files of SQLite, with the tables that furb makes. Each case has planted faults."""
 # /// script
 # [tool.furb.agents]
 # when = "after"
@@ -64,6 +64,14 @@ def waits(home, program):
   code, said = recap(home, program, "3h")
   return lacks(said, "**Waits for you**\n- main, for 30 h 00 min: Shall the door be red?\n\n| Who") or holds(said, "paused", "over?")
 
+def stands(home, program):
+  """His last wish comes first with what came of it, then what waits, then all that each agent has in work. What a command gave back is no word of an agent. A moment can be seconds."""
+  log(home, "s1", "main", [(30, "ask", None, ["room", "@people", "bool", "Shall the door be red?", []]), (.005, "say", None, ["command7", "@ada", "command7", "What /recap told before."])])
+  given = {"work": [["smith", ["Paint the door\nred", "Hang the lamp"]], ["cook", ["Bake"]]]}
+  code, said = recap(home, program, NOW - 60, wish={"words": "a red door", "state": "done", "with": "", "result": "Go and see it."}, **given)
+  if code or said != "Since Thu 24 Dec 11:59, in this session: nobody ended a task.\n\n**You asked last**: a red door\n\nIt is done. Go and see it.\n\n**Waits for you**\n- main, for 30 h 00 min: Shall the door be red?\n\n| Who | In work |\n| --- | --- |\n| smith | Paint the door; Hang the lamp |\n| cook | Bake |\n": return "it says %s %s" % (code, said)
+  return lacks(recap(home, program, "1h", wish={"words": "a red door", "state": "open", "with": "smith, cook", "result": ""})[1], "It is open, with smith, cook.")
+
 def quiet(home, program):
   """With nothing to tell it says so."""
   log(home, "s1", "main", ended(9, "ask1", "Dig the well", "It is dug.", who="kid"))
@@ -81,7 +89,7 @@ def commits(home, program):
 
 def moments(home, program):
   """A moment as a person says it. One that nobody can read, or that is still to come, names those that he can say."""
-  spec = importlib.util.spec_from_file_location("recap_now", str(program)); made = importlib.util.module_from_spec(spec); spec.loader.exec_module(made)
+  spec = importlib.util.spec_from_file_location("look_now", str(program)); made = importlib.util.module_from_spec(spec); spec.loader.exec_module(made)
   day = lambda d, h=0, m=0: datetime.datetime(2026, 12, d, h, m).timestamp()
   for words, want in (("90m", NOW - 5400), ("3 days", NOW - 3 * 86400), ("since 2 hours", NOW - 7200), ("09:15", day(24, 9, 15)), ("18:00", day(23, 18)), ("18h", NOW - 18 * 3600), ("9h30", day(24, 9, 30)), ("today", day(24)), ("yesterday", day(23)), ("yesterday 18:00", day(23, 18)), ("monday 18:00", day(21, 18)), ("thursday 18:00", day(17, 18)), ("2026-12-20 08:30", day(20, 8, 30)), ("today 18:00", None), ("2026-12-30", None), ("soon", None), ("25:00", None), ("", None)):
     if made.moment(words, NOW) != want: return "%r is %s and not %s" % (words, made.moment(words, NOW), want)
@@ -92,18 +100,19 @@ CASES = {
   session: [('one["name"] in given)', "False)"), ("order by row\"): got[\"name\"] = json.loads(said)[1]", "order by row\"): pass"), ("and row > ? and", "and ? >= 0 and"), ("where at >= ? and", "where ? > 0 and"), ('not in ("ask", ', "not in ("), ('str(said[2] or "@")[0] == "@"', "True"), ("rows.sort(key=lambda x: (-x[0], x[1]))", "rows.sort(key=lambda x: x[1])")],
   machine: [("except (OSError, ValueError, sqlite3.Error) as no: left", "except ZeroDivisionError as no: left"), ('"%s of %s" % (one["name"], place.name)', 'one["name"]'), ('if row[-1] != ":"', "if row"), (' and row.strip()[:1] != "|"', "")],
   waits: [("from call join entry on entry.row = call.row", "from entry left join call on entry.row = call.row"), ("if not re.search(r\"state", "if True or re.search(r\"state")],
-  quiet: [("if not rows and not waits and not commits: out", "if False: out")],
+  stands: [("  if wish: out +=", "  if 0: out +="), ('"; ".join(first(text, 80) for text in those)', "first(those[0], 80)"), ("  if not isinstance(words, str): return words\n", ""), ('", with " + wish["with"]', '""'), (' and str(said[1])[:7] != "command"', "")],
+  quiet: [("if not rows and not waits and not commits and not work and not wish: out", "if False: out")],
   commits: [('"--since=@%d" % since', '"--all"')],
   moments: [("days=7 if named else 1", "days=1"), ("and not any(word in DAYS for word in words): return None", "and False: return None"), (' % said["since"])', ")")],
 }
 
 def main():
-  code, failed, plants = (HERE / "recap.py").read_text(), [], 0
+  code, failed, plants = (HERE / "look.py").read_text(), [], 0
   for case, faults in CASES.items():
     for old, new in [("", ""), *faults]:
       plants += bool(old)
       with tempfile.TemporaryDirectory() as folder:
-        program = pathlib.Path(folder, "recap.py"); program.write_text(code.replace(old, new) if old else code)
+        program = pathlib.Path(folder, "look.py"); program.write_text(code.replace(old, new) if old else code)
         if old and code.count(old) != 1: failed.append("%s: the place of %r is there %d times" % (case.__name__, old, code.count(old))); continue
         try: bad = case(pathlib.Path(folder, "home"), program)
         except Exception as no: bad = repr(no)

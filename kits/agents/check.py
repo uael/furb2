@@ -11,6 +11,9 @@ LINES = {
   "/pause tests it costs too much": {"name": "tests", "why": "it costs too much"}, "/start_agent judge opus/high": {"label": "judge", "model": "opus/high"}, "/fork judge": {"label": "judge"}, "/consult str which door is it": {"answer_type": "str", "message": "which door is it"},
 }
 PLANTS = [
+  ("each recap begins at the same moment", "  if not everywhere: asked[who] = now\n", ""),
+  ("what an agent asks itself is told as work", ' and ask.get("who") != one["name"]]', "]"),
+  ("one that stands still is told as at work", '", stands still" * bool(one.get("halted"))', '""'),
   ("a recap of all sessions tells this one alone", '"everywhere": everywhere', '"everywhere": False'),
   ("a moment that nobody can read is told as what happened", "  if out.code: raise Refused(out.strip())\n", ""),
   ("a list of agents is printed whole", "  def __repr__(self): return repr(_cut(dict(self)))", "  pass"),
@@ -370,12 +373,26 @@ def recapped(texts, Walk):
     w = Walk(texts, ["agents"]); w.step("ask", "ask99", "int", "work", [])
     w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["me.cwd = '/elsewhere'\nprint('SAID', await recap('2h', everywhere=True))", 100])
     runs = [(n, a[2]) for n, a in w.open.items() if a[0] == "bash"]
-    if len(runs) != 1 or "/kits/agents/recap.py" not in runs[0][1][0] or json.loads(runs[0][1][1]) != {"since": "2h", "everywhere": True}: return f"it began {runs}"
+    if len(runs) != 1 or "/kits/agents/look.py" not in runs[0][1][0] or json.loads(runs[0][1][1]) != {"since": "2h", "everywhere": True}: return f"it began {runs}"
     w.give(runs[0][0], [code, got])
     told = "\n".join(text for _, text in w.furb.history + w.furb.inbox)
     if reads not in told: return f"the agent reads {told[-300:]}"
 
-SCENES = {"what happened since a moment": recapped, "what is left on the disk": cleaned, "an agent that nobody uses": unused, "many agents for one list": crowd, "first programs by the settings": crafted, "an effort that nobody named": lighter, "an error is no pause": erred, "a pause": paused, "a pause of what an agent began": held_below, "all agents of a session": together, "copies of one moment": cuts, "a copy of one that still begins": half, "a filter with a fault": refused, "an agent for one answer": once, "one that is told all": told_alone, "work that is handed on": hands}
+def stands(texts, Walk):
+  """/recap alone says what each agent owes to others, and the next time it begins where he asked last. His last wish comes from the kit that keeps it, and with no such kit he reads the rest."""
+  w = Walk(texts, ["agents"]); w.now, seen = 5000, []
+  asks = {"ask1": {"text": "Paint the door", "who": "main"}, "ask2": {"text": "What stays?", "who": "smith"}, "room": {"text": "", "who": ""}}
+  for _ in range(2):
+    w.command("/recap")
+    talk = next((n for n, a in w.open.items() if a[0] == "talk"), None)
+    if not talk: return f"it asks nobody what is in work: {w.open}"
+    w.give(talk, [{"name": "smith", "asks": asks, "halted": "no kit answers"}, {"name": "idle", "asks": {}}])
+    name, words = next((n, a[2]) for n, a in w.open.items() if a[0] == "bash")
+    seen.append(json.loads(words[1])); w.give(name, [0, "Since Thu"]); w.now += 60
+  if seen[0] != {"since": "today", "everywhere": False, "work": [["smith, stands still", ["Paint the door"]]], "wish": None}: return f"it is asked {seen[0]}"
+  if seen[1]["since"] != 5000: return f"the next time begins at {seen[1]['since']}"
+
+SCENES = {"where things stand": stands, "what happened since a moment": recapped, "what is left on the disk": cleaned, "an agent that nobody uses": unused, "many agents for one list": crowd, "first programs by the settings": crafted, "an effort that nobody named": lighter, "an error is no pause": erred, "a pause": paused, "a pause of what an agent began": held_below, "all agents of a session": together, "copies of one moment": cuts, "a copy of one that still begins": half, "a filter with a fault": refused, "an agent for one answer": once, "one that is told all": told_alone, "work that is handed on": hands}
 
 def begun_by(w):
   """The pointer on an agent of the list tells its model, and who began it when that is not main."""

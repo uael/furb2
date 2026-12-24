@@ -4,7 +4,7 @@ Load the skill `kits` before the first edit, and for a part of the window the sk
 
 - `cargo xtask check kit:NAME` plays its scenes, its planted faults and random orders in seconds, with no build. `try.py` plays its program against a stand-in. Before you land a new verb, or one that now refuses in some state, play `commands`, `apart` and `size` too: they take seconds, and each was red on main for a while.
 - `agent.py` is read by each agent down to the line that begins `# What follows is in no text`, and that line is never the first of the file. The start of an agent has no room for more tokens, so a new head is paid for by shorter ones of your kits.
-- A program beside it runs on the `python3` of the person, 3.9 on macOS, with nothing installed. A script finds no `timeout` and no `flock` there.
+- A program beside it runs on the `python3` of the person, 3.9 on macOS, with nothing installed. A script finds no `timeout` and no `flock` there. One that only reads is named `look.py`: `xtask/check/eye.py` turns a kit off in each flow when another program of it takes more than `json`, `sys` and `time`, since that can reach an account or the network. A `recap.py` took the whole kit `agents` away from them, and the window then said that no such command is there.
 - `me` is one for all kits, and a verb of the same name hides the other one in silence. What a hook reads from `me` behind an `await` can be gone by then: put it into a name before.
 - `agent.py` imports each module that it uses, `json` too.
 - An agent that begins bare knows only what it is told: a kit that tells something at a start or in a turn asks `getattr(me, "given", {}).get("bare")` first.

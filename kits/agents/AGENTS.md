@@ -39,13 +39,14 @@ over one verb of the engine, `talk(to, ...)`, which says the lines that any clie
 | The first agent of a session | A person alone pauses it, also through another agent, whose reason then begins with `for ada:` | 85. Each agent (30): the one that he speaks with is gone by the act of a helper |
 | One step | `step()` lets one reply go, and the pause stands again as soon as that one is asked | 85. After its end (60): for that time no window says that it is paused |
 
-**What happened since a moment.** `/recap 2h` reads the logs by `recap.py` and asks no model.
+**What happened since a moment.** `/recap` reads the logs by `look.py` and asks no model.
 
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|
 | Who puts it together | A program over the logs, which knows each agent, also one that rests or ended | 88. A model that reads what each agent did (40): 245 agents in four hours, and it is asked most often when a limit is reached. Each agent keeps its own summary (45): one that ended or stands still writes none |
 | What stands there | What waits for him first, then 12 agents by how much they ended, each with its last task and the first sentence of the answer, then the commits. The other agents are counted | 85. Each task (20): 579 rows. The newest first (60): one small task hides the work of a night |
-| Which moment | One that he names, and today without one | 82. Since he last spoke (70): he speaks to one agent and asks what the others did |
+| Which moment | One that he names, and else the last time that he asked, so he reads only what is new | 86. Since he last spoke (70): he speaks to one agent and asks what the others did |
+| One word for where things stand | The same `/recap`: his last wish and what came of it, what waits for him, all that each agent has in work, then what ended | 85. A second command `/status` (60): he has to know which of the two holds what he seeks |
 
 - The table `call` of a log holds what is open. A question that somebody stopped has a row `stop` and none that says `done`, so a look for the end of each told 42 old questions as waiting.
 - The rows of a copy begin with the past of its source, up to the one that `made` of `life` names.

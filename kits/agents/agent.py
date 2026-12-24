@@ -77,11 +77,27 @@ async def cost():
   """What each agent of the session spent on each model, in tokens."""
   return {one["name"]: one["spent"] for one in await agents(ended=True)}
 
-async def recap(since="today", everywhere=False) -> str:
-  """What happened since a moment, for a person who asks or comes back, in a few rows: what waits for him, what each agent ended, and the commits. since is 2h, 09:00, yesterday or "monday 18:00". everywhere=True takes all sessions of this machine."""
-  out = await bash(f"python3 -B {_shlex.quote(settings['folder'] + '/recap.py')}", json.dumps({"since": since, "everywhere": everywhere}), timeout=60, ok=(0, 1))
+async def recap(since="", everywhere=False) -> str:
+  """Where things stand, for a person who asks or comes back, in a few rows and with no model: what came of his last wish, what waits for him, what each agent has in work, what ended, and the commits. since is 2h, 09:00, yesterday or "monday 18:00", and without it the last time that he asked. everywhere=True takes all sessions of this machine."""
+  who, asked, now = getattr(asking.get(), "who", ""), vars(me).setdefault("recapped", {}), loop().time()
+  given = {"since": since or asked.get(who) or "today", "everywhere": everywhere}
+  if not everywhere: given |= {"work": await _in_work(), "wish": _last_wish(who)}
+  out = await bash(f"python3 -B {_shlex.quote(settings['folder'] + '/look.py')}", json.dumps(given), timeout=60, ok=(0, 1))
   if out.code: raise Refused(out.strip())
+  if not everywhere: asked[who] = now
   return out.strip()
+
+async def _in_work():
+  """Each agent with all that it owes to others. One that stands still says so, since its work does not go on."""
+  owes = lambda one: [ask["text"] for id, ask in (one.get("asks") or {}).items() if id != "room" and ask.get("who") != one["name"]]
+  return [[one["name"] + ", stands still" * bool(one.get("halted")), those] for one in await agents() if (those := owes(one))]
+
+def _last_wish(who):
+  """What the person who asks wished last, by the kit that keeps it. An agent that asks for him reads the last one of anybody."""
+  rows = [r for r in kits["wishes"]._all() if r["state"] != "rule" and (who[:1] != "@" or r.get("who") == who)] if "wishes" in kits else []
+  if not rows: return None
+  one = max(rows, key=lambda r: r.get("at") or 0)
+  return {key: one.get(key) or "" for key in ("words", "state", "result")} | {"with": ", ".join(one.get("with") or [])}
 
 _cuts = vars(me).setdefault("cuts", {})
 

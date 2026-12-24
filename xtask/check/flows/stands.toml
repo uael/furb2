@@ -1,0 +1,20 @@
+goal = "He asks with one word where things stand: what came of his last wish, then what is in work, and the next time only what is new."
+model = '''
+if me.name == "main":
+  await wish("a red door")
+  paint = ask(str, "Paint the second door", await start_agent("painter"))
+  await prove("wish1", "true", "The first door is red, so go and see it.")
+  say("Two doors " + "were asked for.")
+else: await bash("sleep 300")
+'''
+steps = [
+  "keys=I want a red door<enter>",
+  "until=Two doors were asked for",
+  "keys=/recap<enter>",
+  "until=You asked last: a red door",
+  "until=It is done. The first door is red",
+  "until=painter +Paint the second door",
+  "until=main +Two doors were asked for",
+  "keys=/recap<enter>",
+  "until=nobody ended a task",
+]

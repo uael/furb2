@@ -42,7 +42,7 @@ lines = [
   { says = "A task of hours goes on until a run shows it done, and he is asked only what nobody else can settle.", at = "crates/furb-agent/text" },
   { says = "Each thing that he did with the old furb in a week works here.", run = "takes-over", at = "xtask/check" },
   { says = "It is as good as the old one or better on each aspect, seen and unseen.", run = "better-everywhere", at = "xtask/check" },
-  { says = "He asks with one word where things stand: what came of his last wish comes first, then each part in work with none left out, and the next time only what is new.", at = "crates/furb-agent/text" },
+  { says = "He asks with one word where things stand: what came of his last wish comes first, then each part in work with none left out, and the next time only what is new.", run = "flows:stands", at = "crates/furb-agent/text" },
   { says = "Each point of a report that he hands over stands as taken, as refused with its reason, or as open, before he asks.", at = "kits/wishes" },
   { says = "He asks whether a session can be closed, and reads yes, or what is still open, not pushed or left on the disk, before anything ends.", at = "crates/furb-session" },
   { says = "When his message ends a reply of which nothing was written yet, he sees that it begins again with his words, and never that something was stopped.", run = "flows:again", at = "crates/furb-window/widgets" },
@@ -202,7 +202,7 @@ lines = [
   { says = "When he comes back he sees what was said and done since he last looked, and what asks him first.", at = "crates/furb-window/widgets" },
   { says = "When a question opens or work ends in another session, the window that he is in shows the name of that session within a second, and one press leads there.", at = "crates/furb-window/widgets" },
   { says = "When a session ends or stands still with work open while he looks elsewhere, his terminal and Rex tell him within a minute, with the time and the cause.", run = "flows:ends-away", at = "crates/furb-window/widgets" },
-  { says = "He asks what happened since a moment that he names, in this session or in all of the machine, and gets it in a few rows.", run = "flows:recap + agents", at = "kits/agents" },
+  { says = "He asks what happened since a moment that he names, in this session or in all of the machine, and gets it in a few rows.", run = "flows:recap", at = "kits/agents" },
   { says = "What he reads when he comes back puts the large results first and folds the small ones into one row with their count.", at = "crates/furb-window/widgets" },
 ]
 
