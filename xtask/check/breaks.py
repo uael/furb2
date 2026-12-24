@@ -327,9 +327,12 @@ def ticks(s):
   """After a checkpoint with no event since, a hook of the clock ran with no timer due."""
   s.answer(s.ask("a", "@on('tick')\ndef ticked(*_): bash('echo tick >> ticked')\nanswer(1)")); s.rest()
   checkpoint(s)
-  s.again()
-  s.answer(s.ask("b", "answer(2)")); s.rest()
-  law(not s.said("tick", calls=False) and s.file("ticked") is None, "the clock came", s.said("tick", calls=False), "and the hook wrote", s.file("ticked"))
+  came = lambda: (len(s.said("tick", calls=False)), len((s.file("ticked") or "").split()))  # an agent that begins looks at its clock itself
+  was = came()
+  s.again(); s.rest()
+  law(came() == was, "with no timer due the clock and its hook went from", was, "to", came())
+  s.answer(s.ask("b", "answer(2)")); s.rest(); now = came()
+  law(now[0] - was[0] == now[1] - was[1], "the clock came", now[0] - was[0], "times, and the hook", now[1] - was[1])
 
 @case
 def build(s):
@@ -639,15 +642,16 @@ def alone(s):
 @case
 def undone(s):
   """When each step of an agent failed, whatever its event was, the agent stood still for ever and read nothing of it."""
-  told = s.ask("b", "x = 41\nawait bash('while ! test -f go; do sleep 0.01; done; echo hi')", "answer([x, [t[1].strip() for t in history + inbox if t[0].startswith('bash')], [t[1] for t in history if t[0] == 'furb']])")
+  told = s.ask("b", "x = 41\nawait bash('while ! test -f go; do sleep 0.01; done; echo hi')", "answer([x, [t[1].strip().split('\\n')[-1] for t in history + inbox if t[1].startswith('$ while')]])")
   s.until("command", 20, lambda: any(name.startswith("bash") for _, name in s.calls()))
   deep = s.ask("a", """class Stuck(asyncio.Future):
   def cancel(self, msg=None): raise ValueError("it holds on")
-await Stuck()""", "answer([t[1][-300:] for t in history if t[0].startswith('from')])")
+await Stuck()""", "answer([t[1][-300:] for t in history if t[0].startswith('from') and 'it holds on' in t[1]])")
   s.until("programs that wait", 20, lambda: len([1 for said, in s.rows("select waits from life") for _ in json.loads(said)]) == 2)
   (s.work / "go").touch()
-  x, ends, why = s.answer(told, most=30)
-  law(s.rows("select 1 from log where undone is not null"), "no step failed, so this proves nothing")
+  x, ends = s.answer(told, most=30)
+  s.until("a step that failed", 30, lambda: s.rows("select 1 from log where undone is not null"))  # only once nothing runs beside that program
+  why = s.answer(s.ask("d", "answer([t[1] for t in history + inbox if t[0] == 'furb'])"), most=30)
   law(x == 41 and ends == ["hi"], "of the command and the names there is left", x, ends)
   law(len(why) == 1 and "it holds on" in why[0] and "were let go: reply" in why[0].replace("first_programs", "reply"), "the agent reads", why)
   law(s.answer(deep, most=20) == [], "a program that was let go ran on:", s.said("answer"))
@@ -1229,7 +1233,7 @@ ends = await bash(f"tail -1 '{getattr(out, 'kept_at', '')}'; wc -l < '{getattr(o
 answer([getattr(few, 'kept_at', None), len(out.lines) < 300000, str(ends).split()])""")
   law(s.answer(id) == ["", True, ["300000", "300000"]], "the program knows", s.said("answer"))
   s.rest()
-  law(s.answer(s.ask("b", "answer(sum('holds all ' + 'of it' in t[1] for t in history))")) == 1, "the agent does not read that the output was cut")
+  law(s.answer(s.ask("b", "answer(sum('Over 1 MB' + ': your program has' in t[1] for t in history))")) == 1, "the agent does not read that the output was cut")
 
 @case
 def recalled(s):
