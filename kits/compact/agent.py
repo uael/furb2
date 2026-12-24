@@ -94,8 +94,10 @@ def _filled():
   by = lambda f: _tokens(t for t in parts if f(t[0]))
   kinds = {"what stands before your first turn": base, "skills, files for agents and names, which stay": by(lambda n: n in stays_), "what people said": by(lambda n: n[0] == "@"), "your programs and what they read and printed": by(lambda n: _part(n).startswith("reply")), "what your commands and agents told": by(lambda n: n not in stays_ and n[0] != "@" and not _part(n).startswith("reply"))}
   largest = sorted(((_size(name), name) for name in {_part(name) for name, _ in parts}), reverse=True)[:12]
-  whole = getattr(me, "used", 0) or sum(kinds.values())
-  return f"About {whole:,.0f} tokens, and at {_most():,.0f} your past gets shorter by itself.\n" + "\n".join(f"{size:>9,.0f}  {kind}" for kind, size in kinds.items()) + "\nThe largest: " + ", ".join(f"{name} {size:,.0f}" for size, name in largest)
+  last = max((n for n, t in enumerate(history) if t[0].startswith("reply")), default=0)
+  share = me.used / (base + _tokens(history[:last]) or 1) if getattr(me, "used", 0) else 1  # the model counted what stood before its last reply, and that is the scale of all parts
+  whole = share * sum(kinds.values())
+  return f"About {whole:,.0f} tokens, and at {_most():,.0f} your past gets shorter by itself.\n" + "\n".join(f"{size * share:>9,.0f}  {kind}" for kind, size in kinds.items()) + "\nThe largest: " + ", ".join(f"{name} {size * share:,.0f}" for size, name in largest)
 
 def _most(): return min(settings["limit"], SHARE * (getattr(me, "window", None) or 1e9))
 

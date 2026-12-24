@@ -25,6 +25,7 @@ PLANTS = [
   ("a past of 200,000 tokens shrinks", 'min(settings["limit"], SHARE', 'min(settings["limit"] - 60_000, SHARE'),
   ("a past goes on to 300,000 tokens", 'min(settings["limit"], SHARE', 'min(settings["limit"] + 60_000, SHARE'),
   ("what stays word for word passes the bound of a start", ', SURE * settings["start"] - _fixed()))', ", 1e9))"),
+  ("the parts of a past stand on another scale than its size", "share = me.used /", "share = 1 or me.used /"),
   ("a start is filled up to its bound by sizes that are only estimated", "SURE = 0.94", "SURE = 1"),
   ("skills that pass the bound of a start stay on", "_lighten(shorten(text, 40000))", "shorten(text, 40000)"),
   ("a start that is too large is told to nobody", "    _weighs()\n", ""),
@@ -93,12 +94,20 @@ def stopped(texts, Walk):
 
 def says(texts, Walk):
   """A person says what must stay: it is in the question, or behind the answer when he says it later, and never in the next one. And he reads what fills the past."""
+  small = Walk(texts, ["compact"]); small.step("ask", "ask9", "int", "work", [])
+  small.give(next(n for n, a in small.open.items() if a[0] == "reply"), ["print('a' * 22_000)", 1000])
+  small.give(next(n for n, a in small.open.items() if a[0] == "reply"), ["x = 1", 1000])
+  small.step("command", "@ada", "/filled")
+  told = " ".join(text for name, text in small.furb.history + small.furb.inbox if name.startswith("from command"))
+  parts = [int(n.replace(",", "")) for n in re.findall(r"(?m)^ *([\d,]+)  \w", told)]
+  whole = int(told.partition("About ")[2].partition(" ")[0].replace(",", ""))
+  if whole > 1200 or abs(sum(parts) - whole) > 10: return f"a model counts 1,000 tokens, and he reads {whole} with the parts {parts}"
   w = Walk(texts, ["compact"]); w.step("ask", "ask9", "int", "work", [])
   asked = lambda: [(n, a[2][2]) for n, a in w.open.items() if a[0] == "ask"]
   w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["print('a' * 22_000)", 100_000])
   w.step("command", "@ada", "/filled")
   told = " ".join(text for name, text in w.furb.history + w.furb.inbox if name.startswith("from command"))
-  if "About 100,000 tokens, and at 250,000" not in told or not re.search(r"The largest: reply\d+ 10,\d\d\d", told): return f"he reads of what fills it: {told[-600:]}"
+  if not re.search("About 11\\d,\\d{3} tokens, and at 250,000", told) or not re.search(r"The largest: reply\d+ 10,\d\d\d", told): return f"he reads of what fills it: {told[-600:]}"
   w.step("command", "@ada", "/compact the red door")
   if len(asked()) != 1 or "must stay, in keep or in know: the red door" not in asked()[0][1]: return f"the question is {asked()}"
   w.step("command", "@ada", "/compact the blue gate")
