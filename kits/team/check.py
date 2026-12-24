@@ -1,7 +1,7 @@
 """Each question goes to who knows, a decision is made by those alone whom it touches, a landing is timed from its first edit, and a heavy command takes its turn by itself."""
 import json, re
 EXPERTS = [{"name": "store", "owns": ["src/store"], "skills": ["sqlite"]}, {"name": "door", "owns": ["src/door", "src/store/door.rs"], "model": "opus/high"}, {"name": "dx", "owns": ["check"], "tools": True}]
-GIVEN = {"experts": EXPERTS, "land": "make land", "heavy": "^cargo ", "places": 4, "next": "", "folder": "/kits/team"}
+GIVEN = {"experts": EXPERTS, "land": "make land", "heavy": "^cargo ", "places": 4, "next": "", "elsewhere": "", "elsewhere_for": "", "folder": "/kits/team"}
 PROGRAMS = ["await write('src/store/a', 'x'); await land('a', ['src/store'])", "await report_delay('the build')", "print(await pace())", "await bash('cargo test')"]
 COMMANDS = ["/pace", "/report_delay the build", "/expert src/store"]
 LINES = {"/alone paths=['src'] git mv src lib": {"step": "git mv src lib", "paths": ["src"]}, "/report_delay the build": {"what": "the build"}, "/report_delay minutes=3 the build": {"minutes": 3.0, "what": "the build"}, "/decide which ['a','b'] src": {"question": "which", "options": ["a", "b"], "about": ["src"]}, "/pace the build": {"repaired": "the build"}, "/land paths=['x'] A title": {"title": "A title", "paths": ["x"]}}
@@ -49,6 +49,8 @@ PLANTS = [
   ("what one forbids can be taken", "if min(row) > 0)", ")"),
   ("an edit that landed counts again", ": del _edits[p]", ": pass"),
   ("a landing that was refused is told as one that landed", "ok=ok)", "ok=True)"),
+  ("what reads words given to it goes to another machine", "if not stdin and settings", "if settings"),
+  ("each heavy command goes to another machine", 're.search(settings["elsewhere_for"], command) else ""', 'True else ""'),
   ("a heavy command waits for no place", 'or not re.search(settings["heavy"], words[0]): return', "or True: return"),
   ("nobody reads who else changes the file", "; start(_meets, path)", ""),
   ("whose edit a landing took hears nothing", 'got.get("took", {})', "{}"),
@@ -327,7 +329,15 @@ def takes_next(texts, Walk):
   for how, w in {"it owes an answer": owes, "a call of it runs": rests(code="bash('long')\nsay('I begin')"), "it is the second of its part": rests("store2"), "no command is named": rests(next=""), "it is no expert": rests("reader")}.items():
     if got := looks(w, ours): return f"while {how} it is asked {got}"
 
-SCENES = {"an expert with nothing left": takes_next, "an hour with no end": stands, "a step alone": alones, "a text with a fault": repairs, "an expert has a new name": renames, "an expert stays": stays, "who knows a part": knows, "a decision of those whom it touches": decides, "a close decision": close, "a landing": lands, "two change one file": meets, "a place for what is heavy": waits, "who is who": tells}
+def goes_there(texts, Walk):
+  """The program for another machine is given the commands that its pattern names, and none that reads words given to it. With no program or no pattern all stay here."""
+  def there(command, stdin="", **more):
+    w = _w(texts, Walk, **more); _does(w, f"await bash({command!r}, stdin={stdin!r})"); [n] = _open(w, "bash"); return json.loads(w.open[n][2][1]).get("there")
+  both = {"elsewhere": "far --only", "elsewhere_for": "^cargo test"}
+  got = [there("cargo test", **both), there("cargo run", **both), there("cargo test", "in", **both), there("cargo test", elsewhere="far"), there("cargo test", elsewhere_for="^cargo")]
+  if got != ["far --only", None, None, None, None]: return f"these go to another machine: {got}"
+
+SCENES = {"a command for another machine": goes_there, "an expert with nothing left": takes_next, "an hour with no end": stands, "a step alone": alones, "a text with a fault": repairs, "an expert has a new name": renames, "an expert stays": stays, "who knows a part": knows, "a decision of those whom it touches": decides, "a close decision": close, "a landing": lands, "two change one file": meets, "a place for what is heavy": waits, "who is who": tells}
 
 def heavy_waits(w):
   """A heavy command that finds no place shows once, under the words that the agent wrote, and says that it waits. What it wrote then stands alone."""

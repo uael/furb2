@@ -11,7 +11,7 @@ named    {old, new}: an agent has a new name.
 pace     how long a change takes until it landed, how many repair another, and what the time was lost on. With a CAUSE, that one is repaired and counts anew.
 
 All of it stands in the folder `team` of the git folder, so no commit holds it and every worktree has the same."""
-import collections, contextlib, fcntl, json, os, pathlib, re, resource, signal, statistics, subprocess, sys, tempfile, time
+import collections, contextlib, fcntl, json, os, pathlib, re, resource, shlex, signal, statistics, subprocess, sys, tempfile, time
 
 for name in [name for name in os.environ if name[:4] == "GIT_"]: del os.environ[name]
 LOOK, LOOKS = 2, 10  # the seconds between two looks at a command that holds a place, and how many looks say whether it computes
@@ -199,7 +199,18 @@ def ran(command, most, stdin="", seat=None):
   print(f"\n[ended after {most:g} s, its timeout]", flush=True)  # as the core says it of a command that waits for no place
   return 124
 
-def heavy(most, places, command, stdin=""):
+def elsewhere(program, command, most):
+  """The exit code of a command that another machine runs, by a program that the person named. None when nothing ran there, which that program says in a line: then it takes its place here.
+  One that takes {seconds} ends the command itself after that time, since it alone knows when a wait over there is over."""
+  began, theirs = time.time(), "{seconds}" in program
+  if (code := ran(f"{program.replace('{seconds}', f'{most:g}')} {shlex.quote(command)}", 86400 if theirs else most)) == 69: return None
+  line("elsewhere", who=os.environ.get("TEAM_WHO", ""), what=" ".join(command.split())[:80], seconds=round(time.time() - began, 1), code=code)
+  if code == 75: print("[the link to the other machine broke, so nobody knows how far it came there, and it does not run again by itself]")
+  elif code and code != 124: print("[it ran on another machine, whose system can be why it failed]")
+  return code
+
+def heavy(most, places, command, stdin="", there=""):
+  if there and (code := elsewhere(there, command, most)) is not None: return code
   what = " ".join(command.split())
   with place(places, LATER * (most > 120), os.environ.get("TEAM_WHO", ""), what) as (waited, seat):
     began = time.time()

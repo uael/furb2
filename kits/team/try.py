@@ -35,6 +35,23 @@ class Room:
     self.runs.append(run)
     return run
 
+def away(room):
+  """What another machine takes waits for no place here and holds none, and gives its words, its code and its end. What it does not take runs here once, and what broke on the way runs no more."""
+  log, there = room.at / "../log", room.bin / "away"
+  there.write_text(f"#!/bin/sh\n[ \"$1\" = --only ] || exit 9\n[ -e {log}.full ] && {{ echo 'away: all is taken'; exit 69; }}\necho there >> {log}\nbash -c \"$2\"\n"); there.chmod(0o755)
+  one = lambda most, command: room.begin("heavy", most, 1, command=command, there=f"{there} --only").communicate(timeout=30)[0]
+  holds = room.begin("heavy", 60, 1, command=f"until [ -e {log}.free ]; do sleep .1; done"); time.sleep(.4)
+  if (said := one(60, "echo 'it''s \"done\"'")) != 'its "done"\n': return f"one that ran there says {said!r}"
+  run = room.begin("heavy", 60, 1, command="echo bad; exit 3", there=f"{there} --only"); said = run.communicate(timeout=30)[0]
+  if run.returncode != 3 or not said.startswith("bad\n[it ran on another machine"): return f"one that failed there ends with {run.returncode} and {said!r}"
+  if (said := one(60, f"echo half >> {log}; exit 75")).count("the link") != 1 or log.read_text().count("half") != 1: return f"a link that broke says {said!r}, and the log holds {log.read_text()!r}"
+  if (said := room.begin("heavy", 90, 1, command="cargo test", there="echo {seconds}").communicate(timeout=30)[0]) != "90 cargo test\n": return f"one that ends commands itself is given {said!r}"
+  one(1, f"(sleep 2.5; echo late >> {log}) & sleep 9"); time.sleep(2.2)
+  if "late" in log.read_text(): return "what its limit ended runs on"
+  pathlib.Path(f"{log}.full").touch(); pathlib.Path(f"{log}.free").touch(); holds.wait(timeout=20); before = log.read_text().count("there")
+  said = one(60, f"echo here | tee -a {log}")
+  if "all is taken" not in said or "here\n" not in said or log.read_text().count("there") != before or log.read_text().splitlines().count("here") != 1: return f"one that it does not take says {said!r}, and the log holds {log.read_text()!r}"
+
 def got(run):
   out, err = run.communicate(timeout=20)
   return json.loads(out) if out[:1] == "{" and not run.returncode else {"state": "failed", "said": err or out}
@@ -183,7 +200,7 @@ def lone(room):
 BURN = "import time; t = time.time()\nwhile time.time() < t + 5: pass"
 def third(room, one):
   """Two of these hold both places, one more comes, and how many of the two had ended when it ran."""
-  room.program.write_text(room.program.read_text().replace("LOOK, LOOKS = 2, 10", "LOOK, LOOKS = .1, 10")); log = room.at / "../log"
+  room.program.write_text(room.program.read_text().replace("LOOK, LOOKS = 2, 10", "LOOK, LOOKS = .1, 4")); log = room.at / "../log"
   runs = [room.begin("heavy", 600, 2, command=f"{one}; echo ended >> {log}") for _ in range(2)]; time.sleep(.5)
   room.begin("heavy", 600, 2, command=f"echo third >> {log}").communicate(timeout=60)
   said = log.read_text().split(); [run.kill() for run in runs if run.poll() is None]
@@ -222,6 +239,10 @@ def left(room):
 
 PLANTS = [  # the case that must see it, what is wrong, the text and what stands in its place
   (places, "a place more than there are", "seat.takes(range(places))", "seat.takes(range(places + 1))"),
+  (away, "what the other machine does not take runs nowhere", "== 69: return None", "== 69: return 69"),
+  (away, "what the other machine takes waits for a place here", "if there and (code := elsewhere(there, command, most)) is not None: return code", "pass"),
+  (away, "who ends commands itself hears no time", "program.replace('{seconds}', f'{most:g}')", "program"),
+  (away, "a link that broke says nothing", "if code == 75: print", "if code == 75: str"),
   (places, "the short one waits behind", "LATER * (most > 120)", "0"),
   (fair, "one with many parts keeps all places", "LATER * (holds[now(who)] if who else 0)", "0"),
   (aged, "short ones hold a long one for ever", "LATER * (most > 120)", "9e9 * (most > 120)"),

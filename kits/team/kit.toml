@@ -40,3 +40,15 @@ title = "Max heavy commands"
 type = "number"
 default = 4
 about = "How many of those run at once, for all agents of this repository. While a quarter of the processor is free, twice as many, but 1 stays one at a time"
+
+[settings.elsewhere]
+title = "Another machine"
+type = "text"
+default = ""
+about = "A program that runs a heavy command on another machine, with the command as its last word, before it waits for a place here. Its exit code 69 means that nothing ran there, so it runs here, and 75 that the link broke on the way. {seconds} stands for the time limit, for a program that counts it from the end of a wait there. It names your machine, so it belongs into your own file"
+
+[settings.elsewhere_for]
+title = "Commands for another machine"
+type = "text"
+default = ""
+about = "A regular expression for the heavy commands that may run there. Leave out what lands or commits, needs a sign-in or a model, looks at this machine, or builds what is then used here"

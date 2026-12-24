@@ -188,7 +188,8 @@ def _watches(kind, *words):
   a = next((a for a in calls.values() if a.what == (kind, words) and not hasattr(a, "teamed")), None)
   if not a: return
   command, stdin, timeout, cwd, *rest = words
-  b = a.space.run(call, "bash", f"TEAM_WHO={_shlex.quote(me.name)} python3 -B {_shlex.quote(settings['folder'] + '/team.py')} heavy {timeout} {settings['places']}", json.dumps({"command": command, "stdin": stdin}), timeout + 7200, cwd, *rest)
+  away = settings["elsewhere"] if not stdin and settings["elsewhere_for"] and re.search(settings["elsewhere_for"], command) else ""  # what reads words given to it stays here
+  b = a.space.run(call, "bash", f"TEAM_WHO={_shlex.quote(me.name)} python3 -B {_shlex.quote(settings['folder'] + '/team.py')} heavy {timeout} {settings['places']}", json.dumps({"command": command, "stdin": stdin} | ({"there": away} if away else {})), timeout + 7200, cwd, *rest)
   a.teamed, b.kit = True, a.kit
   del calls[a.id]; send("stop", a.id)
   b.add_done_callback(lambda _: a.done() or (a.cancel() if b.cancelled() else finish(a, *_gave(b))))
