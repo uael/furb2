@@ -12,6 +12,8 @@ Whoever reads the repository reads each branch, each command and all that it wri
 # [tool.furb]  # no check: `cargo xtask try` calls it
 # ///
 import contextlib, datetime, fcntl, hashlib, json, math, os, pathlib, re, signal, subprocess, sys, tempfile, time
+sys.dont_write_bytecode = True
+import public
 
 MOST = 1000  # minutes in a month while the repository is private: nobody pays for more than what the account has with no bill. A public one has no bound
 EACH = 20  # minutes that one machine can take, as prove.yml bounds it
@@ -20,7 +22,6 @@ TAKES = 75  # seconds from the call to the verdict there, beside those of the co
 LOOK = 4  # seconds between two looks. All who wait share one, since a person has 5,000 of them in an hour
 TAIL = 25  # lines of each command that are told, and its whole output lies in a file
 SOURCES = ["crates/*.rs", "crates/*.sql", "crates/*/Cargo.toml", "crates/furb-agent/interpreter/renew.py", "crates/furb-agent/interpreter/interpreter.lock", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo"]
-KEYS = r"\b(sk-[\w-]{16,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|AKIA[A-Z0-9]{16}|xox[abpr]-[\w-]{10,})|-----BEGIN [A-Z ]*PRIVATE KEY"
 
 class Nothing(Exception):
   """Nothing ran there, and why."""
@@ -85,12 +86,6 @@ def key(at, tree=".", mac=False):
     said("git", "read-tree", at, at=tree, **env)
     return f"furb-{'mac' if mac else 'linux'}-{hashlib.sha256(said('git', 'ls-files', '-s', '--', *SOURCES, at=tree, **env).encode()).hexdigest()[:16]}"
 
-def private(text, home):
-  """What nobody else may read, in what would be sent. `.git/info/private` holds the words of this machine, a regular expression on each line."""
-  own = home / ".git/info/private"
-  found = re.search("|".join([re.escape(str(pathlib.Path.home())), KEYS]), text) or next(filter(None, (re.search(line, text, re.I) for line in (own.read_text().split("\n") if own.exists() else []) if line.strip())), None)
-  return found and f"it holds {found[0][:12]}.., which strangers would read there"
-
 def waits(home):
   """The seconds that a command would wait for a place here, by the lines of the kit team."""
   team = home / ".git/team"
@@ -107,9 +102,8 @@ def plays(at, tree, home, commands, mac=False, raw=False):
     raise Nothing(f"{had} of {MOST} minutes of this month are used, and {len(commands)} commands can take {EACH * (len(commands) + 1)}")
   origin = said("git", "remote", "get-url", "origin", at=home).strip()
   lands = not subprocess.run(["git", "merge-base", "--is-ancestor", at, "origin/main"], cwd=home, capture_output=True).returncode
-  main = said("git", "rev-parse", "origin/main", at=home).strip()
-  added = "" if lands else "\n".join(line for line in said("git", "diff", "-U0", f"{main}...{at}", at=tree).split("\n") if line[:1] == "+")
-  if why := private("\n".join([added, *commands]), home): raise Nothing(why)
+  found = [] if lands else public.faults(tree, at, "--not", said("git", "rev-parse", "origin/main", at=home).strip())
+  if found := found + [f"a command holds {kind}" for kind, form in public.kinds(home).items() if form.search("\n".join(commands))]: raise Nothing(public.refusal(found))
   name, (many, left) = f"prove-{at[:9]}-{os.getpid()}", going(home)
   for branch in left: said("git", "push", "-q", origin, f":refs/heads/{branch}", at=home, ok=True)
   mine, run, over = shelf(home) / f"{os.getpid()}.jobs", None, False

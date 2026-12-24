@@ -1,4 +1,4 @@
-"""commit.py: what git calls after each commit. It sends the commit to origin beside the work, and says at once what the quick checks find wrong in it.
+"""commit.py: what git calls after each commit. It sends the commit to origin beside the work, once public.py finds nothing private in it, and says at once what the quick checks find wrong in it.
 
 It refuses nothing: the commit stands, and the next one repairs it. What an earlier commit of this working copy was told already is named in one line. A push that failed is told at the next commit, which carries it. xtask/check/all.py puts the hook in its place."""
 # /// script
@@ -9,7 +9,7 @@ import os, pathlib, re, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 for name in [name for name in os.environ if name[:4] == "GIT_"]: del os.environ[name]  # git names this repository to its hook, and a check that makes one of its own would commit here
-PUSH = 'git push -q origin HEAD > "$0.new" 2>&1 < /dev/null && : > "$0.new"; mv "$0.new" "$0"'  # GitHub also speaks of a push that went through
+PUSH = 'python3 -B xtask/check/public.py HEAD > "$0.new" 2>&1 && git push -q origin HEAD > "$0.new" 2>&1 < /dev/null && : > "$0.new"; mv "$0.new" "$0"'  # what strangers may not read stays here, and GitHub also speaks of a push that went through
 
 def main():
   branch = subprocess.run(["git", "branch", "--show-current"], cwd=ROOT, capture_output=True, text=True).stdout.strip()

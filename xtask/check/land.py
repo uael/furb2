@@ -14,7 +14,7 @@ changed since it last held on main: the owner of that repairs it. When all hold 
 import atexit, collections, faulthandler, fcntl, filecmp, json, os, pathlib, re, subprocess, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
-import lines, parts
+import lines, parts, public
 from after import below, file, listed, programs
 os.environ["FURB_FIRST"] = "1"  # all others wait for a landing, so it and what it starts do not stand behind the checks: at a load of 260 each call of git took half as long again there
 from kills import TMP
@@ -236,7 +236,8 @@ def swells(before, now):
 def sound(before):
   """Refuses what stands on the tree of the landings since that commit when no build would tell its fault. Its looks change nothing and go side by side: one after the other, 11 to 25 calls of git took up to 9 s on a busy machine."""
   now = must("git", "rev-parse", "HEAD")
-  with ThreadPoolExecutor(7) as pool:
+  with ThreadPoolExecutor(8) as pool:
+    shown = pool.submit(public.faults, ROOT, f"{before}..{now}")
     texts = pool.map(lambda commit: ran("git", "show", f"{commit}:xtask/check/lines.py")[1], (before, now))
     long = pool.submit(lambda: [*swells(before, now)])
     fat, marks, said, undone = pool.submit(fattens, before, now), pool.submit(torn, before, now), pool.submit(must, "git", "log", "--format=%B", f"{before}..{now}"), pool.submit(lambda: [*takes_back(before, now)])
@@ -246,6 +247,7 @@ def sound(before):
     rises = [kind for kind, n in new.items() if n > old.get(kind, n)]
     if rises: stands = lines.total({name: ran("git", "show", f"{before}:{name}")[1] for name in must("git", "ls-tree", "-r", "--name-only", before, "crates").split("\n") if name.endswith((".rs", ".py"))})  # one that was set too low held each landing back: it may go to what main holds, which gives no room
     if rises := [kind for kind in rises if new[kind] > stands[kind]]: sys.exit(f"nothing moved: HELD of xtask/check/lines.py only falls, and this raises it for {' and '.join(rises)}")
+  if shown := shown.result(): sys.exit(f"nothing moved: {public.refusal(shown)}")
   if fat := fat.result(): sys.exit(fat)
   if long := long.result(): sys.exit(f"nothing moved: {'. '.join(long)}")
   if marks := marks.result(): sys.exit(f"nothing moved: the marks of a conflict that nobody settled stand in {', '.join(marks)}")

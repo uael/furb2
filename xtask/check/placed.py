@@ -282,6 +282,9 @@ def refuses(box, main, work, landing):
   good = (main / "target/ready").resolve()
   code, said = landing("lock", "two\n", "Cargo.lock")
   if code or (main / "target/ready").resolve() == good: return f"a file that the build before wrote holds a landing of it back: {said}"
+  before = git("rev-parse", "main", at=main)
+  code, said = landing("shown", "# at /Us" + "ers/somebody/src\n")
+  if code != 1 or "engine.py:1 holds the path of a home folder" not in said or git("rev-parse", "main", at=main) != before: return f"what strangers may not read landed, or ended with {code}: {said}"
 
 @read
 def judges(box, main, work, landing):
