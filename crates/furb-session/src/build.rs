@@ -239,7 +239,7 @@ impl Build {
   /// Why this is not the newest build, when it is not.
   pub(crate) fn told(&self) -> Option<(String, String)> {
     let own = OWN.get().filter(|_| !self.note.why.is_empty())?;
-    let told = format!("The new build {} cannot open this session, so the one before it goes on. The new one is tried again when its file changes. {}", own.program.display(), self.note.why);
+    let told = format!("A newer furb cannot open this session, so the one before it goes on. Nothing is lost and you need not do anything: what is new comes with the next build, which is tried by itself. Why {} did not open it: {}", own.program.display(), self.note.why);
     Some((format!("build {}", self.note.bad), told))
   }
 

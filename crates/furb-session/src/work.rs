@@ -193,8 +193,13 @@ fn answered(folder: &Path, work: Work, end: End) -> Outcome<Value> {
   }
   if end.how != How::Lost && (end.how != How::Ended || end.code.get() != 0) {
     let what = if work == Work::Reply { "the program that asks the model" } else { "it" };
-    let why = reason(&job::output(&folder.join("err")).text).unwrap_or_else(|| format!("{what} ended with code {} and gave no reason", end.code.get()));
-    return Err(if end.how == How::Late { format!("it ran longer than its limit and was ended. {why}") } else { why });
+    let err = job::output(&folder.join("err")).text;
+    let far = || err.lines().rev().find_map(|line| line.strip_prefix("note: ")).filter(|_| work == Work::Trial).map(str::to_owned);
+    let why = reason(&err).or_else(far);
+    return Err(match why {
+      why if end.how == How::Late => format!("it ran longer than its limit and was ended. {}", why.unwrap_or_default()),
+      why => why.unwrap_or_else(|| format!("{what} ended with code {} and gave no reason", end.code.get())),
+    });
   }
   let out = fs::read_to_string(folder.join("out")).map_err(|why| why.to_string())?;
   if work == Work::Reply { furb_protocol::replied(&out) } else { serde_json::from_str(&out).map_err(|why| why.to_string()) }

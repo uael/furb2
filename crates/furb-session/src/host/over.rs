@@ -2,13 +2,15 @@
 //! each step that waits. Then this process becomes the new one, so what runs outside goes on and no window waits for longer than a start.
 use super::{Host, Job, now, run};
 use crate::{Fault, Result, build::{self, Build}, session::Session, work::{Done, Made, Task, Work}};
+use compio::time::timeout;
 use furb_log::{Log, Memory};
 use furb_machine::{files::Outcome, job::{self, Spec}};
 use furb_protocol::MAIN;
 use serde_json::Value;
-use std::{fs, path::{Path, PathBuf}};
+use std::{fs, io::{self, Write as _}, path::{Path, PathBuf}, time::Duration};
 
-/// A build that opens the copy no sooner than this, in seconds, does not get the session.
+/// An agent of the copy that takes more seconds than this for one step stands still. The whole trial has this time for each agent, so neither a large
+/// session nor a busy machine ends one that goes on.
 const MOST: f64 = 300.0;
 /// So many steps at most are taken on the copy, beside the opening of each agent.
 const STEPS: usize = 200;
@@ -35,15 +37,19 @@ pub(crate) fn copy(from: &Path, folder: &Path) -> Result<()> {
 /// gives each agent that cannot go on, with why.
 pub(crate) async fn take(mut host: Host) -> Result<Vec<(String, String)>> {
   let mut names: Vec<String> = host.agents.values().filter(|session| !session.ended()).map(|session| session.name.to_string()).collect();
+  let all = names.len();
   let mut jobs = Vec::new();
   for _ in 0..STEPS + 2 * names.len() {
     jobs.extend(host.due()?);
     jobs.retain(|job| matches!(job, Job::Of(_, Task::Open(_) | Task::Step { .. }) | Job::Check(_)));
     if let Some(job) = jobs.pop() {
-      host.came(run(job).await)?;
+      let still = |_elapsed| Fault(format!("an agent stood still there for {MOST} seconds, when {} of {all} were open", all - names.len()));
+      host.came(timeout(Duration::from_secs_f64(MOST), run(job)).await.map_err(still)?)?;
       // The daemon has each sandbox open meanwhile, so the copy keeps only those that have a step to take.
       host.agents.values_mut().filter(|session| session.idle(now())).for_each(Session::sleep);
     } else if let Some(session) = names.pop().and_then(|name| host.agents.get_mut(&name)) {
+      // A trial that is cut says by this how far it came.
+      writeln!(io::stderr(), "note: {} of {all} agents were open", all - names.len() - 1).map_err(Fault::at("stderr"))?;
       session.rouse()?;
     } else {
       break;
@@ -71,7 +77,8 @@ impl Host {
     if let Err(why) = build::supervisor().and_then(|supervisor| job::remove(&folder, &supervisor).map_err(|why| why.to_string())) {
       return self.decline(&why);
     }
-    let spec = Spec { program, cwd: PathBuf::from("."), env: Vec::new(), timeout: Some(MOST), memory: None, apart: true };
+    let each = u32::try_from(self.agents.len()).unwrap_or(u32::MAX);
+    let spec = Spec { program, cwd: PathBuf::from("."), env: Vec::new(), timeout: Some(MOST * f64::from(each)), memory: None, apart: true };
     self.jobs.push(Job::Of("".into(), Task::Lay { call: TAKE.to_owned(), folder, made: Made { spec, files: Vec::new(), scratch: None }, work: Work::Trial }));
     Ok(())
   }
