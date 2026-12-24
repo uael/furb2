@@ -8,7 +8,7 @@ def kept(s):
     try: got.append(str(await one()))
     except Exception as why: got.append(str(why))
   say("I tried " + "all: " + " | ".join(got))""")
-  s.begin_again(); s.send({"key": "a", "to": "main", "say": "try"})
+  s.again(); s.send({"key": "a", "to": "main", "say": "try"})
   said = lambda: next((row for row, in s.rows("select said from entry where kind = 'say'") if "I tried all" in row), "")
   s.until("the tries", 60, said); told = said()
   law("sesame" not in told, "an agent reads what he keeps from it:", told)
