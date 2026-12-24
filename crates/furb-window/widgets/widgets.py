@@ -1114,7 +1114,7 @@ commands.sorts = True
 def people(): return sorted({p["name"][1:] for p in others()})
 
 # Each kind of a row behind `@` has a sign and an ink of its own, so he tells them apart before he reads a word, in grey too.
-SORT_SIGNS = {"file": ("≡", "faint"), "folder": ("▤", "dim"), "agent": ("◇", "dim"), "person": ("☺", "you")}
+SORT_SIGNS = {"file": ("≡", "faint"), "folder": ("▰", "call"), "agent": ("◇", "keyword"), "person": ("☺", "you")}
 @complete("@")
 def names(so):
   """What he can name in a message. With no letter the three files that changed last, then what stands in the folder, then who can answer. Else the files and the folders that the session
@@ -1216,7 +1216,7 @@ def named_row(i, name, about, kind):
   """A row of the list behind `@`: the sign of its kind, then its name, of which the last part is the bright one."""
   shown = clip_front(name, me.width - 10 - len(about))
   end, lit = shown[:-1].rfind("/") + 1, i == now.pick
-  return row(text("  ", SORT_SIGNS[kind], w=4), text((shown[:end], "dim"), (shown[end:], "bold" if lit else ""), grow=True, cut=True), text((about, "" if lit else "dim"), w=len(about)), text(" ", w=2), fill="pick" if lit else "", on=f"take {i}")
+  return row(text("  ", SORT_SIGNS[kind], w=4), text((shown[:end], "dim"), (shown[end:], ("" if kind == "file" else SORT_SIGNS[kind][1]) + " bold" * lit), grow=True, cut=True), text((about, "" if lit else "dim"), w=len(about)), text(" ", w=2), fill="pick" if lit else "", on=f"take {i}")
 
 @widget("list")
 def listed():

@@ -11,10 +11,10 @@ def finds(w):
   w.resize(66, 40)
   w.until("Say what you want"); w.type("go\r"); w.until("They are here")
   for letters, row in {
-    "winwid": r"≡ window/widgets\.py", "lo/li": r"≡ crates/log/src/lib\.rs", "cral": r"▤ crates/log/", "winn": "◇ winner +agent", "./": r"▤ \./crates/", "../": r"▤ \.\./room/",
-    "~/": r"▤ ~/\w", "/": r"▤ /\w", ".": r"▤ \.agents/", ".ag": r"▤ \.agents/",
+    "winwid": r"≡ window/widgets\.py", "lo/li": r"≡ crates/log/src/lib\.rs", "cral": r"▰ crates/log/", "winn": "◇ winner +agent", "./": r"▰ \./crates/", "../": r"▰ \.\./room/",
+    "~/": r"▰ ~/\w", "/": r"▰ /\w", ".": r"▰ \.agents/", ".ag": r"▰ \.agents/",
   }.items():
     w.type("@" + letters); w.until(rf"(?m)^ *{row}"); w.type("\x15"); w.until("Say what (you want|comes next)")
-  w.type("@crat"); w.until("▤ crates/\n"); w.type("\r"); w.until(r"(?s)▤ crates/log/\n.*@crates/\s"); w.type("\r"); w.until(r"(?s)▤ crates/log/src/\n.*@crates/log/\s")
+  w.type("@crat"); w.until("▰ crates/\n"); w.type("\r"); w.until(r"(?s)▰ crates/log/\n.*@crates/\s"); w.type("\r"); w.until(r"(?s)▰ crates/log/src/\n.*@crates/log/\s")
   w.type("\x15"); w.until("Say what comes next"); w.type("@docs/\r"); w.until(r"(?s)≡ docs/wide-window\.md.*@docs/\s")  # an enter right behind it sends no half of a path
   w.press(*w.find(r"≡ docs/wide-window\.md")); w.until(r"(?m)^\W*@docs/wide-window\.md *$")
