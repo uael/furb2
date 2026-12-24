@@ -176,7 +176,7 @@ def once(run):
 
 def soon(run):
   text, _, [done], code, _ = run
-  assert (text, code, done['window']) == ('print(1)', 0, None) and served['took'] < 4, (run, served)
+  assert (text, code, done['window']) == ('print(1)', 0, None) and served['took'] < 15, (run, served)  # the list comes after 20 s, and a busy machine needs some for the rest
 
 
 def as_text(run):
@@ -318,7 +318,7 @@ CASES = {
   'no credit in the stream by its word': (refused('needs a person: '), [(200, {}, [{'error': {'type': 'insufficient_quota', 'code': 'insufficient_quota', 'message': 'pay'}}])], {}),
   'an error that is a text': (refused('refused: overfull'), [(200, {}, [{'error': 'overfull'}])], {}),
   'a thought that no disk takes': (once, [(200, {}, [SOME[0]] + WHOLE)], {'shut': True}),
-  'a slow list of models': (soon, [(200, {}, WHOLE)], {'late': 6}),
+  'a slow list of models': (soon, [(200, {}, WHOLE)], {'late': 20}),
   'an image': (sees(('tool', False), ('user', True)), [(200, {}, WHOLE)], {'history': SEEN}),
   'an image of another kind': (kinds, [(200, {}, WHOLE)], {'history': HISTORY[:2] + [['told1', '[image %s]' % OTHER]]}),
   'an image for Claude': (sees(('user', True)), [(200, {}, TEXT)], {'model': 'openrouter/anthropic/one', 'history': SEEN}),
