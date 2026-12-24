@@ -503,7 +503,40 @@ async def over(yard, phone):
   await phone.speak(speech("Stop now. That is enough for today."))
   await until("the next answer", lambda: "I stop." in phone.texts("furb") and phone.told("rests"))
   about = yard.log("message")[1][2]
-  assert about.startswith('voice, before he heard: "') and "month 1 the" not in about and "month 5 the" in about, about
+  assert about.startswith('voice, he cut you before: "') and "month 1 the" not in about and "month 5 the" in about, about
+
+
+def cases_of(yard): return [text for _, text in yard.services.read]
+
+
+async def again(yard, phone):
+  """The server ends while the voice speaks, and another one comes: he hears the rest from the phrase that was cut, and the screen shows the answer
+  once. He once heard the same thing again from its start."""
+  await phone.speak(speech("Tell me the whole story of the project."), 2)
+  await until("the voice in the middle of it", lambda: "month 3" in STORY[:len(STORY) - (yard.told("left") or [0, len(STORY)])[1]])
+  await yard.ends()
+  await phone.drop()
+  await until("another server", yard.stands)
+  await phone.call()
+  await until("the rest of it", lambda: len(cases_of(yard)) == 2)
+  told = cases_of(yard)[1]
+  assert STORY.endswith(told) and "month 1 the" not in told and "month 9 the" in told, told
+  assert len({event["n"] for event in phone.told("furb")}) == 1, phone.told("furb")
+
+
+async def comes(yard, phone):
+  """He speaks while his phone comes back, and an answer waits for him: his sentence ends first, with nothing said into it."""
+  await phone.speak(speech("Tell me the whole story of the project."), 2)
+  await until("the voice", lambda: phone.seconds > 1)
+  await yard.ends()
+  await phone.drop()
+  said = speech("Stop now. That is enough for today, and tell me about the other one of them tomorrow morning.")
+  await phone.speak(said[:len(said) // 6400 * 3200], 0)
+  await until("another server", yard.stands)
+  await phone.call()
+  await phone.speak(said[len(said) // 6400 * 3200:])
+  await until("the next answer", lambda: "I stop." in phone.texts("furb") and phone.told("rests"))
+  assert cases_of(yard) == [STORY, "I stop."], cases_of(yard)
 
 
 async def asked(yard, phone):
@@ -670,7 +703,8 @@ CASES = {  # each with what is written down, and the programs of the agent that 
   news: (["Count the files.", "How are you?"], ['say("I count them.")\nask(str, "count the files", "main")', 'say("There are forty two.")', 'say("The door is red.")', 'say("Very well.")'],
     ['say("The red door is painted.")\nanswer("42")', 'say("The blue gate is open.")']),
   known: (["Clean the folder."], ['say("I look.")\nask(str, "clean the folder", "main")', 'say("May I delete the old file?")'], ['a = call("ask", "@people", "None", "main begins work by itself: job1", [{"state": "jobs", "goes": True}])\na.by = None\nanswer(str(await ask(bool, "May I delete `old.csv`?", "@people")))']),
-  over: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']), lost: (["Count the files."] * 3, FILES), cut: (["Count the files."], FILES),
+  over: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']), again: (["Tell me the story."], [f"say({STORY!r})"]),
+  comes: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']), lost: (["Count the files."] * 3, FILES), cut: (["Count the files."], FILES),
   still: (["Count the files."], FILES), away: (["Count the files."], ['await bash("until [ -e go ]; do sleep 0.2; done")\n' + FILES[0]]), typed: ([], FILES), stranger: ([], []), off: (["Count the files."], FILES),
 }
 SOON = ("voice.py", "STILL = 15", "STILL = 1")
@@ -699,7 +733,9 @@ PLANTS = [
   (known, "room.py", 'if to[:1] != "@" and to not in (*seen, agent) and', 'if to[:1] == "@" or'),
   (known, "room.py", 'if said.get("state"):', "if False:"),
   (over, "voice.py", "    while (left := self.until - time.monotonic()) > 0:\n", "    while False:\n"),
-  (over, "voice.py", "    self.missed += filter(None, self.owed.values())\n", ""),
+  (over, "voice.py", "    return round(len(text) * min(max((whole", "    return len(text) or round(len(text) * min(max((whole"),
+  (again, "voice.py", "        self.store[\"left\"] = now\n", "        pass\n"),
+  (comes, "voice.py", "time.monotonic() < self.calm or self.store.sounds(self.fed)", "False"),
   (lost, "voice.py", 'folder / "kept.db"', '":memory:"'),
   (lost, "agent.py", "    await asyncio.sleep(wait)\n", "    return\n"),
   (elsewhere, "agent.py", '[ -x "$session/.build/furb" ] && furb="$session/.build/furb"', ":"),

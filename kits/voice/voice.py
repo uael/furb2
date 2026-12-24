@@ -46,6 +46,9 @@ NOISES = "euh", "hum", "hmm", "mm", "mmm", "ah", "eh", "oh", "uh", "um", "heu", 
 FIRST_PULSE, PULSE = 2, 4  # the seconds from his words to the first soft sound of work, then from one to the next
 BEAT, GONE = 3, 12  # each side says that it is there once in so many seconds, and a phone that said nothing for so long is gone
 STILL = 15  # how long nobody has spoken before he is told of an answer that is late
+CALM = 1  # how long the voice waits once a phone is there again, since what he says at that moment comes only now
+LAST = 30  # so few letters at the end of an answer are not said again, and are no news to the agent
+REST = 20  # a new text of this kit waits in a call until nobody has spoken for so long
 STUCK = 6  # how long the session may give no proof of its work before the page says so
 # The page keeps these in the voice of the talk, and says them when no voice can come from here.
 PHRASES = {
@@ -67,6 +70,17 @@ def spoken(text):
   """A text as it is read aloud: with no mark of Markdown and no address."""
   text = re.sub(r"https?://\S+", "", re.sub(r"\[([^]]*)\]\([^)]*\)", r"\1", text))
   return re.sub(r"[`*_#>|]+", " ", text).strip()
+
+
+def rest(text, left):
+  """What he still has to hear of a text of which the last letters are left: from the beginning of that phrase, and nothing when only its last words are."""
+  if left >= len(text):
+    return text
+  if left < LAST:
+    return ""
+  at = len(text) - left
+  phrases = [one.end() for one in re.finditer(r"[.!?…,;:]\s+", text[:at + 1])]
+  return text[phrases[-1] if phrases and at - phrases[-1] < 90 else text.rfind(" ", 0, max(at - 30, 0)) + 1:]
 
 
 def code(url):
@@ -382,6 +396,7 @@ class Talk:
     self.wake, self.ready, self.pieces, self.waits = asyncio.Event(), asyncio.Event(), [], asyncio.Queue()
     self.ears, self.fed, self.fed_at, self.behind, self.ended, self.began = Ears(), 0, 0, False, 0, set()
     self.queue, self.mouth, self.owed, self.missed = deque(), None, {}, []  # owed is what he did not hear yet, by its entry
+    self.stopped, self.calm = "", 0  # the rest of what he spoke over, and until when a phone that is just there again may still bring his words
     self.aloud, self.until, self.due = set(), 0, 0  # the words that sound now and until when, and when the next sound of work may come
     self.sounds, self.sung, self.broke = None, 0, 0  # the entry that sounds now, its seconds that left, and when he last began to speak
     self.after = 0  # the quiet before what he says now
@@ -486,9 +501,9 @@ class Talk:
   def send(self):
     """Give the agent what he said, as one message, with what he did not hear since he spoke on."""
     text, upto, self.pieces = " ".join(one.text for one in self.pieces), self.pieces[-1].upto, []
-    missed, self.missed = " ".join(one[:300] for one in self.missed), []
+    stopped, self.stopped, missed, self.missed = self.stopped, "", " ".join(one[:300] for one in self.missed), []
     news = self.room.news()
-    self.store.turn(upto, "voice" + f', before he heard: "{missed}"' * bool(missed) + f", and he has not heard what the others told since:\n{news}\n" * bool(news), text)
+    self.store.turn(upto, "voice" + f', he cut you before: "{stopped[:300]}"' * bool(stopped) + f', he never heard: "{missed}"' * bool(missed) + f", and he has not heard what the others told since:\n{news}\n" * bool(news), text)
     if news:
       self.store["news"] = []
     self.said("person", text)
@@ -507,14 +522,31 @@ class Talk:
   # What he hears.
 
   def says(self, n, text):
-    """The agent said something. What answers words that he typed is read on the screen, unless he is in a call now."""
-    if text.strip() and n not in self.owed and (self.store["spoken"] or self.phone.here):
-      self.owed[n] = text
+    """The agent said something. What answers words that he typed is read on the screen, unless he is in a call now. Of what an earlier server
+    began to read he hears the rest alone."""
+    begun, left = self.store["left"] or (0, 0)
+    more = rest(text, left) if begun == n else text
+    if more.strip() and n not in self.owed and (self.store["spoken"] or self.phone.here):
+      self.owed[n] = more
       self.queue.append(n)
-      self.said("furb", text)
-      self.phone.tell(is_="furb", text=text)
+      if begun != n:
+        self.said("furb", text)
+      self.phone.tell(is_="furb", n=n, text=text)
       self.ready.set()
     self.heard(())
+
+  def left(self, at):
+    """How many letters of what sounds now he had not heard at a moment, by the clock."""
+    text = self.owed.get(self.sounds, "")
+    whole = max(self.sung, len(text) / 18, 0.1)  # its seconds, by its letters when a part of it has no sound yet
+    return round(len(text) * min(max((whole - self.sung + max(self.until - at, 0)) / whole, 0), 1))
+
+  async def marks(self):
+    """Keep how far he heard, so a server that begins now goes on from there: one that did not know it said the same thing again from its start."""
+    while True:
+      await asyncio.sleep(0.5)
+      if self.mouth and self.sung and self.phone.here and (now := [self.sounds, self.left(time.monotonic())]) != self.store["left"]:
+        self.store["left"] = now
 
   def heard(self, told):
     """He heard these entries. Each start reads the log from the first one that he did not."""
@@ -523,16 +555,18 @@ class Talk:
     self.store["told"] = min(self.owed) - 1 if self.owed else self.room.rows.get(self.room.agent, 0)
 
   def hush(self):
-    """He speaks over the voice: it stops at once, and the agent learns what he did not hear. The page shows it all."""
+    """He speaks over the voice: it stops at once, and the agent learns what he cut, and what waited behind it. The page shows it all."""
     if self.mouth:
       self.mouth.cancel()
-      text = self.owed.get(self.sounds, "")
-      whole = max(self.sung, len(text) / 18, 0.1)  # its seconds, by its letters when a part of it has no sound yet
-      heard = min(max(1 - (max(self.until - self.broke, 0) + whole - self.sung) / whole, 0), 1)
-      self.owed[self.sounds] = text[int(heard * len(text)):].partition(" ")[2] if heard else text
+      text, left = self.owed.get(self.sounds, ""), self.left(self.broke)
+      if left < len(text):
+        self.stopped = text[len(text) - left:].partition(" ")[2] if left > LAST else ""
+        self.owed.pop(self.sounds)
+    else:
+      self.owed.pop(self.sounds, None)  # it was read to its end, and the phone has only not said so yet
     self.phone.hush()
     self.until = 0
-    self.missed += filter(None, self.owed.values())
+    self.missed += self.owed.values()
     self.queue.clear()
     self.heard([*self.owed])
 
@@ -541,6 +575,10 @@ class Talk:
       self.ready.clear()
       if self.ears.speaks or self.pieces or not self.queue or not self.phone.here:
         await self.ready.wait()
+        continue
+      if time.monotonic() < self.calm or self.store.sounds(self.fed):  # he can be in the middle of a sentence that is not here yet
+        await asyncio.sleep(0.2)
+        self.ready.set()
         continue
       self.sounds, self.sung = n, _ = self.queue.popleft(), 0
       text = spoken(self.owed[n])
@@ -702,6 +740,7 @@ class Site:
       if given["epoch"] != phone.epoch:
         talk.store["voice"] = given["voice"]
       phone.join(socket, given["page"], given["epoch"], int(given["got"]))
+      talk.calm = time.monotonic() + CALM
       talk.back()
       talk.ready.set()
       talk.room.changed.set()
@@ -734,7 +773,9 @@ async def renews(site):
   old = texts()
   while True:
     await asyncio.sleep(1)
-    if site.talk.room.config.get("kits.voice.port") != site.port or texts() != old and not (site.talk.pieces or site.talk.ears.speaks or site.talk.mouth):
+    talk = site.talk
+    rests = not (talk.pieces or talk.ears.speaks or talk.mouth or talk.queue) and (not talk.phone.here or time.monotonic() - max(talk.until, talk.ended, talk.broke) > REST)
+    if talk.room.config.get("kits.voice.port") != site.port or texts() != old and rests:
       old = texts()
       try:
         for path in old:
@@ -742,6 +783,7 @@ async def renews(site):
       except (SyntaxError, OSError) as why:
         print(f"the new text does not run: {why}", flush=True)
         continue
+      await talk.phone.say(is_="renews")
       if serving := getattr(site, "serving", None):
         with contextlib.suppress(ProcessLookupError):
           serving.send_signal(signal.SIGTERM)
@@ -756,7 +798,7 @@ async def main():
     jobs.create_task(talk.room.live())
     await talk.room.known.wait()
     site = Site(talk)
-    for job in talk.tunes(), talk.hear(), talk.write(), talk.speak(), talk.shows(), talk.pulse(), talk.late(), talk.phone.pump(), talk.phone.beat(), site.serve(), renews(site):
+    for job in talk.marks(), talk.tunes(), talk.hear(), talk.write(), talk.speak(), talk.shows(), talk.pulse(), talk.late(), talk.phone.pump(), talk.phone.beat(), site.serve(), renews(site):
       jobs.create_task(job)
 
 

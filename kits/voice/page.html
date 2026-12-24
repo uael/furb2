@@ -156,7 +156,7 @@ function add(kind, label, text) {
 }
 
 // What goes to the server stands in this queue, and on the disk of the phone, until the server says that it has it.
-const line = { queue: [], socket: null, on: false, lost: false, wait: 500, epoch: "", got: 0, life: "Tap Start, then talk." };
+const line = { shown: new Set(), queue: [], socket: null, on: false, lost: false, wait: 500, epoch: "", got: 0, life: "Tap Start, then talk." };
 const page = crypto.randomUUID();
 const client = localStorage.client ??= page.slice(0, 8);
 
@@ -264,7 +264,7 @@ function drop() {
 setInterval(() => {
   if (line.socket && Date.now() - line.seen > (line.on ? 10000 : 8000)) drop();
   // He may not look at the phone, so he hears that the connection is gone, and that it is back.
-  if (call?.ready && line.since && !line.told && Date.now() - line.since > 4000 && call.hang <= 0) {
+  if (call?.ready && line.since && !line.told && Date.now() - line.since > (line.renews ? 30000 : 4000) && call.hang <= 0) {
     line.told = true;
     // The server cannot say now that he stopped, and the microphone just showed it.
     call.hearing = false;
@@ -291,6 +291,7 @@ function control(event) {
     return;
   }
   if (event.is_ === "works") return call && soft(call, event.owes);
+  if (event.is_ === "renews") { line.renews = true; return; }  // a new text of the server begins, which takes some seconds and is no fault
   if (event.is_ === "late") return call && knocks(call);
   if (event.is_ === "stuck") { if (call) { call.stuck = true; knocks(call); } return; }
   if (event.is_ !== "ready") return;
@@ -299,7 +300,7 @@ function control(event) {
   if (event.epoch !== line.epoch) { line.epoch = event.epoch; line.got = 0; }
   localStorage.last = Math.max(Number(localStorage.last ?? 0), event.got);
   line.on = true;
-  line.lost = false;
+  line.lost = line.renews = false;
   line.since = null;
   line.wait = 500;
   if (line.told) { line.told = false; if (call) say(call, "back"); }
@@ -606,7 +607,8 @@ function hear(now, event) {
     case "cut": cut(now); now.hearing = false; now.thinking = true; flow(now); break;
     case "sent": now.asked = true; now.stuck = false; now.thinking = false; add("", "You", text); break;
     case "waits": now.asked = true; now.thinking = false; line.waits ||= 1; add("waits", "Waits for furb", text); break;
-    case "furb": now.asked = now.stuck = false; add("furb", "furb", text); break;
+    // Another server tells again what he did not hear to its end, and it stands here already.
+    case "furb": now.asked = now.stuck = false; if (!line.shown.has(event.n)) add("furb", "furb", text); line.shown.add(event.n); break;
     // His words can still wait to be written down.
     case "error": now.thinking = Boolean(now.hearing); add("error", "", text); break;
   }
