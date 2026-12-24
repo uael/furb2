@@ -501,15 +501,15 @@ way = [
 ]
 lines = [
   { says = "He gives a session another name from its row or by a command.", at = "crates/furb-session" },
-  { says = "One key opens from anywhere the list of all sessions under their projects: first those that work, then those that wait for him, then those that rest. A press leads to a session or to one agent in it.", at = "window" },
+  { says = "One key opens from anywhere the list of all sessions under their projects: first those that work, then those that wait for him, then those that rest. A press leads to a session or to one agent in it.", run = "flows:allsessions", at = "window" },
   { says = "A press on a project opens it with an empty input and its old sessions below, and opens or wakes none of these.", at = "window" },
   { says = "A session that he chooses opens in the same window with its page, its side and its draft at once, and one step back leads to the one before.", at = "window" },
   { says = "The name that furb gives a session comes within a minute, says in two to four words what it is about, and is never a number.", at = "crates/furb-session" },
   { says = "A name that he gave to a session stands through each restart and each new furb, and none made by itself takes its place.", at = "crates/furb-session" },
   { says = "He puts an agent away from its row, and finds it again under what was put away.", at = "kits/agents" },
   { says = "A session and its pane have one name: a new name for one is the name of both, and the old one still finds it.", at = "kits/rex" },
-  { says = "When he chooses at the input who reads him, the page goes to that agent at once, as after a press in the list of agents.", at = "window" },
-  { says = "An agent that was put away opens again by one press with all that it knew.", at = "kits/agents" },
+  { says = "When he chooses at the input who reads him, the page goes to that agent at once, as after a press in the list of agents.", run = "flows:reader", at = "window" },
+  { says = "An agent that was put away opens again by one press with all that it knew.", run = "flows:away", at = "kits/agents" },
 ]
 
 [[story]]
@@ -525,7 +525,7 @@ way = [
 lines = [
   { says = "A long paste stands as a few rows and slows no key.", run = "window:pasted", at = "window" },
   { says = "He pastes or drops an image: the model sees it, and the window shows it.", run = "window:drops", at = "kits/sight" },
-  { says = "He writes his draft in his own editor and has it back in the input.", at = "window" },
+  { says = "He writes his draft in his own editor and has it back in the input.", run = "flows:editor", at = "window" },
   { says = "The input has two ways, words and Python: he changes it by a press or a key, and Python runs at once with its result below.", run = "flows:runs-python", at = "window" },
   { says = "What takes a word away or refuses a question empties what he wrote first.", at = "window" },
   { says = "ctrl+s puts the draft away with its files and images, and brings it back whole.", at = "window" },
