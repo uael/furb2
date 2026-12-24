@@ -159,14 +159,15 @@ def ended(texts, Walk):
   def ender():
     w = Walk(texts, ["learn"]); w.furb.me.name = "main"
     w.talks = lambda: [(n, "asked" if a[0] == "ask" else a[2][1]) for n, a in w.open.items() if a[0] in ("ask", "talk")]
-    w.step("ask", "ask9", "int", "work", []); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["over = talk('judge', end='keep')", 100])
+    w.step("ask", "ask9", "int", "work", []); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["over = talk('judge', end='keep', made=lambda _: 'judge has ended')", 100])
     return w
   w = ender()
   if [line for _, line in w.talks()] != ["asked"]: return f"to end an agent sends {w.talks()}"
   w.give(w.talks()[0][0], ["lib/AGENTS.md"])
   if [line for _, line in w.talks()] != [{"end": "keep"}] or not any("lib/AGENTS.md" in t[1] for t in w.furb.history + w.furb.inbox): return f"once it learned there is sent {w.talks()}"
   w.give(w.talks()[0][0], True)
-  if not w.furb.names["over"].done() or w.talks(): return "who ended it waits for ever"
+  if not (over := w.furb.names["over"]).done() or w.talks(): return "who ended it waits for ever"
+  if over.result() != "judge has ended. It wrote what it learned into lib/AGENTS.md": return f"who ended it reads {over.result()!r}"
   for how in (None, "judge has ended"), ([],), "again":
     w = ender()
     if how == "again":

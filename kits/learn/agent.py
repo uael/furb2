@@ -104,7 +104,7 @@ async def _lets(a, name, line):
     paths = await asyncio.wait_for(b, 900)
   except (Refused, TimeoutError): paths = []  # it has ended, or no model answers it
   if _ENDS.get(name) is not a: return a.done() or finish(a, True)  # somebody ended it at once
-  if paths and who[:1] == "@": a.space.run(send, "say", who, a.by.id, f"{name} wrote what it learned into {', '.join(paths)}")
+  if paths and (made := a.made): a.made = lambda got: f"{end}. It wrote what it learned into {', '.join(paths)}" if isinstance(end := made(got), str) else end  # a person and an agent read it with the end
   if paths: to_inbox(f"from {name}", f"It wrote what it learned into {', '.join(paths)}. Nobody else commits that, so it goes with your next change")
   c = a.space.run(call, *a.what[:1], *a.what[1])
   c.kit, c.asked, _ = a.kit, True, _ENDS.pop(name)
