@@ -137,6 +137,9 @@ def seconds(s):
   if s < 60: return f"{s:.0f}s"
   return f"{s // 60:.0f}m {s % 60:02.0f}s" if s < 3600 else f"{s // 3600:.0f}h {s % 3600 // 60:02.0f}m"
 
+def spent_ink(share):
+  """The ink of a share that is used up, one for each place that shows one: quiet, then near, then nearly gone."""
+  return "" if share is None or share < 0.75 else "warn" if share < 0.95 else "bad"
 def many(n, one): return f"{n} {one}" + "s" * (n != 1)
 def short(value, most=200):
   whole = str(value)

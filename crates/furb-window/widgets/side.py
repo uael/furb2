@@ -52,30 +52,32 @@ def card(agent, how):
 
 @widget("accounts")
 def paid_by(wide):
-  """What is used up where the models are paid: (name, a note such as when it opens again, the span of its limit, the share of it, the name of a press) for each account, which each kit adds for its own."""
+  """What is used up where the models are paid: (name, a note such as when it opens again, the span of its limit, the share of it, or None before its first use, the name of a press) for each account, which each kit adds for its own."""
   return []
 
 def used(wide, name, note, span, share, on):
   """An account: its name, when it opens again, how much of its limit is used, and the same as a bar where the window has the height."""
-  look_ = "warn" if share >= 0.8 else ""
-  part = min(wide, max(round(wide * share), 1))
-  made = [text((name, ""), (f"  {note}" if note else "", "dim"), right=[(f"  {span} " if wide > 34 or not note else "  ", "faint"), (f"{share:>4.0%}", look_), (" used" * (wide > 34), "faint")], cut=True, on=on)]
+  look_, note, told = spent_ink(share), nears(note, share), "not used yet" if share is None else f"{share:>4.0%}"
+  part = min(wide, max(round(wide * share), 1)) if share is not None else 0
+  made = [text((name, ""), (f"  {note}" if note else "", "dim"), right=[(f"  {span} " if wide > 34 or not note else "  ", "faint"), (told, look_ or "faint" * (share is None)), (" used" * (wide > 34 and share is not None), "faint")], cut=True, on=on)]
   return made + [text(("━" * part, look_ or "dim"), ("━" * (wide - part), "line"), cut=True, on=on)] * (me.height >= 36)
 
 def used_beside(wide, name, note, span, share, on, names, one_span):
   """The same in one row beside the page: the one that answers now has the ink, and the head names the span that all of them share."""
-  look_, says = "warn" if share >= 0.8 else "", f"  {note}" if note else f"  {span}" * (not one_span)
-  room = wide - names - 2 - len(says) - 6
+  look_, note = spent_ink(share), nears(note, share)
+  says = f"  {note}" if note else f"  {span}" * (not one_span and share is not None)
+  room = wide - names - 2 - len(says) - (6 if share is not None else 14)
   room = room if room >= 4 else 0  # with a note no bar fits in a narrow side
-  part = min(room, max(round(room * share), 1))
-  return text((name.ljust(names) + "  ", "bold" if name == payer(agents.get(view.agent, {})) else "dim"), ("━" * part, look_ or "dim"), ("━" * (room - part), "line"), (says, "faint"), right=(f"{share:>5.0%}", look_), cut=True, on=on)
+  part = min(room, max(round(room * share), 1)) if share is not None else 0
+  return text((name.ljust(names) + "  ", "bold" if name == payer(agents.get(view.agent, {})) else "dim"), ("━" * part, look_ or "dim"), ("━" * (room - part), "line"), (says, "faint"), right=(f"{share:>5.0%}", look_) if share is not None else ("  not used yet", "faint"), cut=True, on=on)
+def nears(note, share): return note if (share or 0) >= 0.75 else ""  # when it opens again matters once it comes near
 
 def paid_rows(wide):
   """The accounts one under the other, or None."""
   own = show("accounts", wide) or []
   if own and me.beside:
     names, spans = min(max(len(x[0]) for x in own), 14), {x[2] for x in own}
-    head = text(("Accounts", "dim"), right=(f"used of the {[*spans][0]}" if spans == {"week"} else "used", "faint"), cut=True, on=own[0][-1])
+    head = text(("Accounts", "dim"), right=("used this week" if spans == {"week"} else "used", "faint"), cut=True, on=own[0][-1])
     return box(column(head, *(used_beside(wide, short(name, 14), *more, names, spans == {"week"}) for name, *more in own)), edge="none")
   return box(column(*[text(("Accounts", "dim"), on=own[0][-1])] * (len(own) > 1), *[x for one in own for x in used(wide, *one)]), edge="none") if own else None
 
