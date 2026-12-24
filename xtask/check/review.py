@@ -126,9 +126,9 @@ def loaded(s):
 def shared(s):
   """A stop of one program also ended the command that another one waited for, and that one with it."""
   one = s.ask("a", "job = bash('sleep 1.5; echo ran >> effect')\nawait job\nanswer('first')")
-  s.until("command", 20, lambda: s.rows("select 1 from call join entry using (row) where kind = 'bash' and said like '%sleep 1.5%'"))
+  job = s.until("command", 20, lambda: s.rows("select name from call join entry using (row) where kind = 'bash' and said like '%sleep 1.5%'"))[0][0]
   two = s.ask("b", "await job\nanswer('second')")
-  s.until("the second wait", 20, lambda: s.rows(f"select 1 from life where waits like '%{two}%bash%'"))
+  s.until("the second wait", 20, lambda: s.rows(f"select 1 from life where waits like '%{two}%{job}%'"))
   s.send({"key": "stop", "to": "main", "stop": one})
   law(s.answer(two) == "second", "the other program gave", s.said("answer"))
   law(s.file("effect") == "ran\n", "the command left", s.file("effect"))
