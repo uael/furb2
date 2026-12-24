@@ -19,7 +19,7 @@ PLANTS = [
   ("a command brings nothing", '_mentions(words[0], words[3]) if kind == "bash"', '[] if kind == "bash"'),
   ("a command that names a package brings nothing", "in tops if _top(top) and", "in tops if False and"),
   ("a command after cd brings nothing", '    if to == "cd": cwd = path\n', ""),
-  ("a write goes out before its agent read how to work there", "  if waits: return _hold(", "  if False: return _hold("),
+  ("a write goes out before its agent read how to work there", "return _hold(a, _bring(touched)) if mine else _bring(touched)", "return _bring(touched)"),
   ("a write that its agent let go never goes out", "    if (one := _waiting.pop(getattr(id, \"id\", id), None)) and not one[0].done(): one[3].cancel(); _sends(one[0])", "    pass"),
   ("a write that waited goes on waiting after the reply that read the rules", "  if not any(one[2] == id for one in _waiting.values()): return", "  return"),
   ("a file of rules that is read by its lines comes again with the first change", "    a.show = None  # all", "    return  # all"),
@@ -54,6 +54,7 @@ PLANTS = [
   ("the ledger of another agent is read", ' and not _mine(_top(path))\n', ' and False\n'),
   ("the files of a folder of another agent outlive a compaction", 'why == "wrote" and _mine(top)', 'why == "wrote"'),
   ("one that begins bare reads the files", '  return bool(me.given.get("bare")) and', "  return False and"),
+  ("a change brings the files of each folder above", ' or not any(one.startswith(top + "/") for one in have)]', " or True]"),
   ("one that begins bare works with no rules", "  if bare and not mine: return look_above()\n", "  if bare and not mine: return\n"),
   ("one that begins bare writes with no rules", "  if bare: return _hold(a, _begins(at))", "  if bare: return look_above()"),
   ("a write goes out before its agent read what the files there import", "for path in _files(top)) if _unread(path)]:", "for path in _named([top])) if _unread(path)]:"),
@@ -197,7 +198,7 @@ def said(w, path): return [text for name, text in w.furb.history + w.furb.inbox 
 
 def goes(texts, Walk):
   """A rule file is deleted and comes back. What said the same in another folder is told in its place."""
-  w = Walk(texts, ["memory"]); w.away = (); w.say(""); w.command("/write src/deep/b.rs x"); w.rest()
+  w = Walk(texts, ["memory"]); w.away = (); w.say(""); w.command("/write src/a.rs x"); w.rest(); w.command("/write src/deep/b.rs x"); w.rest()
   first = stands(0)
   w.away = "./AGENTS.md", "src/AGENTS.md"; w.say(""); w.rest()
   for path in w.away:
@@ -289,6 +290,13 @@ def first(texts, Walk):
 def deeper(texts, Walk):
   """The first write is refused too where a file only names the one that says how, four folders down, in another project, and as the first step of one that began bare. The next one goes out."""
   files = {"./AGENTS.md": "of the project", "by/AGENTS.md": "@rules.md", "by/rules.md": "ask for a review", "a/b/c/d/AGENTS.md": "how d works", "/w/other/deep/AGENTS.md": "how another works"}
+  for code in "await write('a/b/new', 'x')", "await bash('touch x > a/b/new')":  # of two folders with rules, one in the other, the nearest alone comes
+    w = tree(texts, Walk, {"a/AGENTS.md": "how a works", "a/b/AGENTS.md": "how b works"}); got = w.do(code)
+    if got.get("a/b/AGENTS.md") != "how b works" or "a/AGENTS.md" in got or "a/AGENTS.md says how to work there" not in str(w.furb.history + w.furb.inbox): return f"after {code} it reads {got}"
+    w.do("await write('a/b/two.md', 'x')")
+    if any(kind == "files" for kind, _ in w.did): return f"it knows both folders, and its next change there asks for {w.did}"
+    got = w.do("await write('a/new', 'x')")
+    if got.get("a/AGENTS.md") != "how a works" or ("write", "a/new") in w.did: return f"it changes the upper folder too, there ran {w.did}, and it reads {got}"
   for path, says, given in ("by/new", "by/rules.md", None), ("a/b/c/d/new", "a/b/c/d/AGENTS.md", None), ("a/b/c/d/e/f/new", "a/b/c/d/AGENTS.md", None), ("/w/other/deep/new", "/w/other/deep/AGENTS.md", None), ("new", "./AGENTS.md", {"bare": True}), ("by/new", "by/rules.md", {"bare": True}):
     w = tree(texts, Walk, files, given); got = w.do(f"await write({path!r}, 'x')")
     if ("write", path) in w.did or got.get(says) != files[says] or "not written yet: " not in str(got): return f"{given or ''} it writes {path} first, there ran {w.did}, and it reads {got}"

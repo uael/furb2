@@ -1,4 +1,4 @@
-"""memory: AGENTS.md, CLAUDE.md and their .local.md of this folder and those above come by themselves, with their changes. Of a folder below, a look names them and your first change brings them: a write before is refused once."""
+"""memory: AGENTS.md, CLAUDE.md and their .local.md of this folder and those above come by themselves, with their changes. Of a folder below, a look names them and your first change brings the nearest: a write before is refused once."""
 # What follows is in no text that you read at your start. await read("furb://kits/memory/agent.py", span()) shows it.
 import hashlib as _hashlib, itertools as _itertools, os as _os, pathlib as _pathlib
 _FILES = "AGENTS", "CLAUDE", "AGENTS.local", "CLAUDE.local"
@@ -57,6 +57,11 @@ def _unread(path):
   """Whether a file binds of which this agent read nothing: nobody looked yet, or its text waits for the next turn. A change of one that it read holds no write, since it often made that change itself."""
   stands = lambda turns: any(name.removeprefix("from ") == path or f"{path}, " in text and re.search(rf"(?m)^{re.escape(path)}, (\d+) of \1 lines$", text) for name, text in turns)
   return (path in _homes or _seen.get(path)) and ((_brought.get(path) or _top(path)) not in _tops or path not in _last or stands(inbox)) and not stands(history)
+
+def _binds(tops, there=()):
+  """Of the folders that a change touches, those whose files come with it: the deepest that has some, and what this agent was given already. Those between are named. Of another project all come, since this agent knows nothing of it."""
+  have = [top for top in tops if any(path in there or path in _homes or _seen.get(path) for path in _named([top]))]
+  return [top for top in have if top in _tops or top[0] in "/~" or top.startswith("..") or not any(one.startswith(top + "/") for one in have)]
 
 def _unlooked(tops):
   """Those of these folders where nobody looked for files yet. The list of the folders below ends at three levels and is a minute old, so it proves none."""
@@ -187,12 +192,12 @@ def follow(kind, *words):
   if note and mine and _holds(path := f"{_top(at) or '.'}/{_os.path.basename(at)}") and words[3] == _sha(_stood[path][-1][1]): a.made = _noted(a.made, path, words[1])
   new = _mentions(words[0], words[3]) if kind == "bash" else [_top(at) or "."] if asked else _folders(at)
   into = _mentions(_writes_in(words[0]), words[3], False) if kind == "bash" else new if kind == "write" or asked else []
-  waits = mine and (_unlooked(into) or any(map(_unread, _named(into))))
+  touched, into = into, _binds(into)
+  if kind != "read" and (_unlooked(touched) or mine and any(map(_unread, _named(into)))): return _hold(a, _bring(touched)) if mine else _bring(touched)
   fresh = [top for top in into if top not in _tops]
   for top in into:
     if kind != "read" and _tops.get(top) not in ("up", "own"): _tops[top] = "wrote"
     _tops.setdefault(top, "")
-  if waits: return _hold(a, _bring(into))
   for path in [path for top in into if _keeps(top) for path in _files(top) if _holds(path)]: stand(path, _stood[path][-1][1])
   for path in [path for top in into for path in _files(top) if path in _late and _holds(path)]:
     stand(path, _seen[path]); _late.discard(path)
@@ -215,7 +220,7 @@ def _names(tops, paths):
   """Say once which files hold in these folders, also when many steps there looked at one moment."""
   new = {*tops} - _told_of
   _told_of.update(new)
-  if paths := [path for path in paths if _top(path) in new and not _holds(path)]: to_inbox("rules", f"{', '.join(paths)} say{'s' * (len(paths) == 1)} how to work there. Before you judge or change something there, await read(path). A change brings them too.")
+  if paths := [path for path in paths if _top(path) in new and not _holds(path)]: to_inbox("rules", f"{', '.join(paths)} say{'s' * (len(paths) == 1)} how to work there and below. Before you judge something there or begin a larger change, await read(path). The first change in a folder brings the nearest alone.")
 
 async def _far(at, changes):
   """A step outside of this folder, for the folders that a change binds. What stands in a copy of this project is that of the project, and of another one its files are named or brought."""
@@ -241,9 +246,18 @@ def _writes_in(command):
 
 async def _bring(tops):
   """Give the files of these folders, where something changes."""
+  new = _named(_unlooked(tops))
+  there = {path for path, _ in await _find(new, most=1)} if new else set()
+  for path in new:
+    if path in there: _homes[path] = True
+    else: _seen[path], _last[path] = "", next(_order)
+  touched, tops = tops, _binds(tops, there)
+  _last.update({path: next(_order) for path in there if _top(path) not in tops})  # only named, so its first change still brings it, and no later step here looks for it again
+  tell = [top for top in tops if top not in _tops or top in _unlooked(tops) or any(map(_unread, _named([top])))]
   _tops.update({top: "wrote" for top in tops if _tops.get(top) not in ("up", "own")})
-  if tops := [top for top in tops if top in _unlooked(tops) or any(map(_unread, _named([top])))]: await _tell(tops)
-  return tops
+  _names([top for top in touched if top not in _tops], [path for path in _named(touched) if path in _homes and _top(path) not in _tops])
+  if tell: await _tell(tell)
+  return tell
 
 async def _begins(at):
   """The first step of a bare agent is a write."""
