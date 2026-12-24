@@ -86,14 +86,14 @@ Shouting, such as MUST in capitals, and a rule for one incident make a model do 
 
 ## 7. A description of a skill, a brief, and a question to a person
 
-A description is a trigger and no summary: "Use before you …", in the words that a task has. It must match before the first edit. Try it with ten real tasks, five of which it must not match.
+A description is a trigger and no summary: "Use before you …", in the words that a task has. It must match before the first edit. Try it with ten real tasks, five of which it must not match: ask a bare agent for each, three times, whether it loads the skill first, with the old words and with the new. Read only the difference. Asked so, a model took one for 15 of 15 larger tasks, and in real runs it loaded it in half.
 A brief for another agent holds what the best person of that craft would want in hand: what is wanted and why, what was said about it, what stands already and is liked, the skills by name, what it may change, each limit of the task that it serves, above all what must not be read or done, what proves the end, and what form the answer has. It knows nothing of your past, so a name that you made up needs its meaning.
 
 A question to a person stands alone: the work, what is unclear, and what each answer leads to and costs. He saw nothing of the last hours, so it has no `ask9`, no word that you made up and no "as above". On a design it shows each way by the few lines that he would write or see. Who must ask what is meant answers late or wrongly. The kit `choose` gives it its form.
 
 ## 8. What it costs, and what may be cut
 
-Each word at the start is read by each agent at each reply. `check/size.py` counts them and says which part is heavy.
+What every agent reads is paid at each reply, and each word, each sign and their order moves what a model does. So go over such a text word by word until none can be better, and keep no word that you can give no reason for. `check/size.py` counts them and says which part is heavy.
 Cut in this order: what stands twice, what the code says, what changes no act, then what only some tasks need, which moves to a skill or below the line `# What follows is in no text`. A useful power is never cut to meet a count.
 
 A text fits the models that it was tried on. When a new version of one comes, read ours again, and look for what it needs no more or takes too literally: shouting, steps for what is a matter of judgment, "be thorough" and "check again" with no check named, a repair for a fault that this model does not make, a sentence that speaks of how it was before, and two files that say two things on one point. Take each away by itself, with a run before and after. What stays, however long: facts that only we know, the reason of a rule, what a verb takes and gives, and a rule whose fault still shows ([source](https://github.com/anthropics/skills/blob/main/skills/claude-api/shared/prompt-audit.md)).

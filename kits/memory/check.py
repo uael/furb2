@@ -4,6 +4,8 @@ PROGRAMS = ["read('src/a.rs')", "await write((await read('src/deep/b.rs')).appen
 PLANTS = [
   ("a compaction loses a folder where the agent works", '  _tops.update(dict.fromkeys(await _works_in(), "own"))', '  _tops.update(dict.fromkeys(await _works_in(), ""))'),
   ("the folders above are not looked for", "_files(top)))], up=12)", "_files(top)))])"),
+  ("a word during the first look finds no folder above", "up=0 if getattr(me, \"risen\", False) else 12)", "up=0)"),
+  ("each look asks for each folder above", "  me.risen = True\n", ""),
   ("a folder above is looked at once alone", '  _tops.update(dict.fromkeys(above, "up"))\n', ""),
   ("CLAUDE.md is not read", '"CLAUDE", ', ""),
   ("a name in another case counts", 'path + "*"', "path"),
@@ -176,6 +178,14 @@ def goes(texts, Walk):
   if said(w, "src/deep/AGENTS.md") != [first["src/deep/AGENTS.md"]]: return f"the twin of a file that is gone binds now, and the model reads of it {said(w, 'src/deep/AGENTS.md')}"
   w.away = (); w.say(""); w.rest()
   if said(w, "./AGENTS.md")[-1] != first["./AGENTS.md"]: return f"AGENTS.md is back, and the model reads {said(w, './AGENTS.md')}"
+
+def rises(texts, Walk):
+  """A person speaks while the first look still runs: the look of his word asks for the folders above too, and once they are known the next one asks for none that holds nothing."""
+  w = Walk(texts, ["memory"]); looks = lambda: [n for n, a in w.open.items() if a[0] == "files" and "../AGENTS.md*" in a[2][0]]
+  w.say("")
+  if len(looks()) != 2: return f"two looks run, and those for the folders above are {looks()}"
+  w.rest(); w.say("")
+  if looks(): return "the folders above are known, and each of them is asked for again"
 
 def upward(texts, Walk):
   """A folder above the working folder holds rules, under its real name, and they change before a person speaks again."""
@@ -444,6 +454,6 @@ def away(texts, Walk):
   w.do("say('so far')"); comes(60)
   if len(told()) != 1: return f"it is told again: {told()}"
 
-SCENES = {"an agent was away while others changed files": away, "a copy that finds a text under another name": twins, "a command works in a folder": commands, "the first write in a folder": first, "the first write where a look finds no rules": deeper, "what stays of the folders": lasts, "an agent owns a folder": owner, "a copy of the project for a try": tried, "a build that keeps some folders": built, "several agents own the folders": shared, "a folder gets an owner while others hold its ledger": handed, "an agent begins bare": bare, "a file is for somebody else": other, "a file is for one model alone": alone, "a file changes while an agent works": works, "an agent changes a file of rules": echo, "rules change where an agent only looked": later, "many files of another project at once": crowd, "a program goes over all files of rules": counts, "a file imports others": brings, "a long file": whole,
+SCENES = {"a person speaks during the first look": rises, "an agent was away while others changed files": away, "a copy that finds a text under another name": twins, "a command works in a folder": commands, "the first write in a folder": first, "the first write where a look finds no rules": deeper, "what stays of the folders": lasts, "an agent owns a folder": owner, "a copy of the project for a try": tried, "a build that keeps some folders": built, "several agents own the folders": shared, "a folder gets an owner while others hold its ledger": handed, "an agent begins bare": bare, "a file is for somebody else": other, "a file is for one model alone": alone, "a file changes while an agent works": works, "an agent changes a file of rules": echo, "rules change where an agent only looked": later, "many files of another project at once": crowd, "a program goes over all files of rules": counts, "a file imports others": brings, "a long file": whole,
   "rules above the working folder change": upward, "a second name comes between two looks": grows, "a rule file goes and comes back": goes, "many folders in one program": many, "a copy before the news of a change was read": copied, "a compaction before the news of a change was read": forgot,
   "an older look answers last": late, "rules outlive a compaction": forgets}

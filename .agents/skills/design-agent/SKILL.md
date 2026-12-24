@@ -13,8 +13,7 @@ that state after each event. Each step sends to each client what each open ask w
 
 ## How an agent runs
 
-One loop runs all of an agent, one piece at a time, so between two awaits no other program changes a name. In furb-land the rules below were
-spread over local state: 55 repairs concern who speaks next, 10 a wait that cannot end, and 9 a close that ended work.
+One loop runs all of an agent, one piece at a time, so between two awaits no other program changes a name.
 
 | Question | Rule | Weight, and the strongest other |
 |---|---|---|
@@ -127,7 +126,7 @@ A wall never takes a power that models use: an engine of 6,000 tokens that empow
   program holds the whole text.
 - A show can be a pattern alone, as in furb-land, so `show="error"` is `show=grep("error")` (90). A wrong type at the call (40) teaches the
   same thing for one more reply.
-- **Exit 1 says that a search found nothing only when the last step is a search and nothing else in the line can have failed (88).** The command is read for that. To forgive none, with a word that a search found nothing (64), stopped 34 good programs of a day at an empty search. A word of a search anywhere in the line (0) let a failed build pass, and the next step ran.
+- **Exit 1 says that a search found nothing only when the last step is a search and nothing else in the line can have failed (88).** To forgive none (64) stopped 34 good programs of a day at an empty search. A word of a search anywhere in the line (0) let a failed build pass: `npm test -w app` holds `test -w`, and `src/diff/main.c` holds `diff`.
 - A `Text` knows the folder in which it was read, and what it was made from, also through `+` (90). By its path alone (0) a program that changed `me.cwd` wrote into another file of that name. A text made by hand replaces what this program knew of the file, and none that another program brought while it ran.
 - A change of a text that stays, such as an `AGENTS.md`, is told by its words where a long line kept half of them, and else by its lines (86). A line of prose is a paragraph, so by lines alone (45) one new word told it twice: played again over a day, 723,000 letters became 417,000. Who changes such a line reads it from the file.
 - Two kits that give one verb: the later one answers, all are told once with the setting that turns one off, and the verb goes back to the other one when that goes (87). Refuse the second kit (50): all else that it brings is lost for one name.
@@ -144,13 +143,11 @@ A wall never takes a power that models use: an engine of 6,000 tokens that empow
 
 ## The words
 
-A name is one that an engineer knows from elsewhere (92). Names of our own (35) read well to who made them: shown alone, `heir` was read as a successor, `craft` as
-skills or tools, `trial` as a dry run and `mine` as the agent of the code. Each name and two or three others went to gpt-6.1-terra and to Sonnet with no other text, twice,
-and the one that both read right stayed. A close call went to the more common word.
+A name is one that an engineer knows from elsewhere (92). Names of our own (35) read well to who made them: shown alone, `trial` was read as a dry run and `mine` as the agent of the code. The skill `model-text` says how a name is tried.
 
 | Now | Before | What decided |
 |---|---|---|
-| agent, `start_agent()` | was `mind, chain` | 95. The core says agent of what it runs, so the function of the kit has a verb (90). Asked twice each for the first name that they would write beside `fork` and `consult`, Haiku, Sonnet and gpt-6.1-terra wrote `start_agent` in 6 of 6. `spawn` (74) is the plain verb that its family has, and terra took it once for any task of asyncio. `new_agent` (72) nobody wrote first. `agent()` (58) reads as either. A person types `/agent` first in 3 of 6, and the list under the input shows `/start_agent` for it. That it hides a variable is no reason: in 2,068 programs none bound `agent` at the top |
+| agent, `start_agent()` | was `mind, chain` | 95. The core says agent of what it runs, so the function of the kit has a verb (90): Haiku, Sonnet and gpt-6.1-terra wrote it first in 6 of 6. `spawn` (74) was taken once for any task of asyncio, `new_agent` (72) nobody wrote, and `agent()` (58) reads as either. A person types `/agent` first in 3 of 6, and the list under the input shows `/start_agent` for it |
 | ask, `answer_type` | was `prompt, shape` | A ruling, so it stays. A type (60) hides whose it is |
 | answer, say | was `close, tell` | 92. They name what a person does |
 | call, `finish()` | was `act, done()` | 85. It is made, runs outside and ends |
@@ -164,21 +161,15 @@ call names that are gone, so furb refuses it and says so (88). To keep old names
 
 ## What proved false
 
-- **A mark in the middle tells that a text was cut.** An agent went past it in a file of 409,590 letters, and noted that the file was read. The head says it now, and such a file is not written over by a text made by hand.
-- **A search in a command can be found by its word.** `npm test -w app > /dev/null` holds `test -w`, and `src/diff/main.c` holds `diff`: a failure passed for an empty search.
-- **A reply can run once it is whole.** This broke a ruling that the design had missed. Each statement now runs as soon as it is complete.
-- **A model that is asked for a program alone writes a program alone.** Haiku put a sentence before it, or a stray line such as `= None`, or an indent before all of it, and each cost a reply. `interpreter/kernel.py` now turns such words into comments and moves the program to the left. At the end of a task it wrote words alone, three replies in a row, which the room now says as a `say()`. `check/replies.py` holds it.
-- **A reply that is no program raises.** A call of a tool written as JSON is a dict to Python: it ran, did nothing, and its agent read no word. A value alone and an `<invoke>` tag are now a fault that says what to write, and each other reply that Python cannot read is told what a reply is.
-- **An agent that cannot go on asks who gave the whole task.** The question of an agent that cannot go on with a part names the ask of that part. When who gets it has no answer either, he asks who gave him the whole (90), or the people once the part is over, and a missing login goes to the people. He finds the part by who does it, since each agent counts by itself (85): its number (10) is that of the other. To ask back who asked (5) let two agents ask each other for ever, and each reply is paid.
-- **A text can tell a model to put what it thinks into comments.** With the line "What you think stands in a comment." Claude refused 13 of 15 asks on Haiku, and none of 45 without it. No text of furb asks a model for its thinking.
-- **Wait for all that an ask started before it can be answered.** An answer then ends work that was given away. It now ends no work.
-- **The agent that takes an ask away tells who asked.** A person who stopped it, or a step that was cut, left the asker waiting. After each step the daemon now ends each ask that its reader heard and no longer names in what it waits for.
-- **The door can judge an answer of a person.** It knew no type, so any value passed. The agent that asked now checks it by the same function as `answer()`, and a value that does not fit is a step that is undone.
-- **A loop of questions to oneself keeps a long task going.** The instructions gave one, `while not await ask(bool, "Is each part done?")`. In 884 replies of ten agents at work and in eight runs of the case `long` of `check/teach.py` nobody wrote it, nor one that loops by a command, and without any loop four more runs ended by their proof too. An open ask with nothing that runs asks again by itself, so the instructions now say that. The loop by a command stands in the skill `programs`.
-- **All that runs is text for the model.** The code of commands and of kits that come and go took room from what a model must know. It now stands below a line of `text/engine.py`: it runs and changes like the rest, and a model reads it when it asks.
-- **An agent knows what it said.** Its program told a word that a command had printed, and the agent, asked for that word, ran the command again: it reads its programs, and a text that one works out stands in none. It now reads such a text in its next turn.
-- **One turn for each file in the session keeps its writes apart.** Two sessions in one folder lost a change of each other. The lock now stands on the folder itself.
-- **One timer can stand for the patience of an ask.** Two calls at once left the timer of the first behind, and since a timer can wake a program, `cancel_deadlocked()` never ended one that nothing could wake. Each wait now takes its own timer away.
-- **A turn that waits for the newest program keeps two asks apart.** While an agent owes an ask and a person asks in the room, the output of a program for the one comes after the turn of the other began, and agents took it for lost or old. To hold that other turn for up to 5 s made it worse: Sonnet took 42 and 36 replies in place of 22, since each ask then went on with the same work in a chain of its own. In the case `owed` of `check/teach.py` it helped that the turn names the words that wait and the program that still runs, and that a print which stands in one turn asks for no other.
-- **A reply asks with the turns that its agent has.** The engine compared only the first turn with those that the provider had, so after `forget()` that kept the first one, a model was asked with its old past and did its last program again. It now counts the leading turns that are the same, and `check/orders.py` compares what each reply asks with. The walks had only compared the past of the agent.
-- **What Python prints of a type is a text that names it.** A date, a class or `type(None)` broke the step of the agent that was asked, and who asked read only that he was told to stop. `typed()` of the kernel now writes the text of each type that JSON holds, and refuses any other one at the line that asks.
+- **A mark in the middle tells that a text was cut.** An agent went past it, and noted that the file was read. So the head says it, and a text made by hand does not replace such a file.
+- **A model that is asked for a program alone writes one alone.** Haiku put a sentence, a stray line such as `= None` or an indent before it, and each cost a reply. `interpreter/kernel.py` makes such words comments and moves the program to the left. Words alone at the end of a task become a `say()` in the room. `check/replies.py` holds it.
+- **A reply that is no program raises.** A call of a tool written as JSON is a dict to Python: it did nothing, and its agent read no word. A value alone and an `<invoke>` tag are now a fault that says what to write.
+- **An agent that cannot go on asks who gave the whole task.** Its question names the ask of that part. Who has no answer either asks who gave him the whole (90), or the people once the part is over, and a missing login goes to the people. He finds the part by who does it (85), since each agent counts its asks by itself. To ask back who asked (5) let two agents ask each other for ever.
+- **The agent that takes an ask away tells who asked.** One that was stopped or cut told nobody. The daemon ends each ask that its reader heard and no longer waits for.
+- **A loop of questions to oneself keeps a long task going.** The instructions gave one, and in 884 replies of ten agents and eight runs of the case `long` of `check/teach.py` nobody wrote it. Without it four more runs ended by their proof too: an open ask with nothing that runs asks again by itself. A loop by a command stands in the skill `programs`.
+- **All that runs is text for the model.** The code of commands and of kits that come and go now stands below a line of `text/engine.py`, and a model reads it when it asks.
+- **An agent knows what it said.** It reads its programs, and a text that one works out stands in none, so asked for it, it ran the command again. It now reads such a text in its next turn.
+- **One timer can stand for the patience of an ask.** Two calls at once left the first one behind, and `cancel_deadlocked()` then ended nothing. Each wait takes its own away.
+- **A turn that waits for the newest program keeps two asks apart.** The output for one ask comes after the turn of another began, and agents took it for lost. To hold that turn for up to 5 s took Sonnet 42 and 36 replies in place of 22. What helped in the case `owed` of `check/teach.py`: the turn names the words that wait and the program that runs, and a print that stands in one turn asks for no other.
+- **A reply asks with the turns that its agent has.** After a `forget()` that kept the first turn, a model was asked with its old past. The engine now counts the leading turns that are the same, and `check/orders.py` compares what each reply asks with, and not the past of the agent alone.
+- **What Python prints of a type is a text that names it.** A date or `type(None)` broke the step of who was asked. `typed()` of the kernel writes each type that JSON holds, and refuses any other at the line that asks.
