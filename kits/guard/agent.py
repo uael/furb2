@@ -13,9 +13,14 @@ import json, shlex
 vars(me).setdefault("guard", [])  # what a person let run for as long as this agent lives
 _ONE = r"[^;&|\n`$<>()]*"  # one command, and nothing that begins another
 
+_WORD, _GAP = r"""(?:"[^"]*"|'[^']*'|[^\s"'])+""", r"(?:\s|\\\n)+"
+_TAKES = r"-(?:[Cc]|-(?:git-dir|work-tree|namespace|exec-path|config-env))"  # an option whose value is the next word, as of git
+_OPTIONS = rf"{_GAP}(?:(?:{_TAKES}{_GAP}{_WORD}|(?!{_TAKES}\s)-{_WORD}){_GAP})*"
+
 def _fits(words, command, whole):
-  """Whether a rule means a command. Its words can stand anywhere in it, but a rule that lets run means all of it, so nothing rides along."""
-  found = (_ONE if whole else r"[\s\S]*?").join(r"\s+".join(map(re.escape, part.split())) for part in re.split(r"\s*\*", words))
+  """Whether a rule means a command. Its words can stand anywhere in it, with options between them, and -r stands in -vrf too. But a rule that lets run means all of it as it stands, so nothing rides along."""
+  one = lambda word: rf"-\w*{word[1]}\w*" if not whole and re.fullmatch(r"-[A-Za-z]", word) else re.escape(word)
+  found = (_ONE if whole else r"[\s\S]*?").join((r"\s+" if whole else _OPTIONS).join(map(one, part.split())) for part in re.split(r"\s*\*", words))
   return bool(re.fullmatch(rf"\s*{found}\s*", command) if whole else re.search(rf"(?<![\w-]){found}(?![\w-])", command))
 
 def _rule(command):

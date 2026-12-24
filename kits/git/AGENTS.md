@@ -5,6 +5,7 @@ A row stands here when somebody would else choose the other way again.
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|
 | How a diff reaches a person | A file, `.furb/git/changes.diff`, that the window reads. Whoever calls `changes()` gets one line with its place | 86. In a message (40): the model pays for each line that only a person reads |
+| A diff of more than 1 MB | Each file is there with its first 100 KB, and a row says how many lines of it are not shown | 86. All of it (40): a program gets the two ends of so long an output, so files in the middle were missing from what he commits. Refuse it (30): one lock file then hides the ten lines that he wants to read |
 | New files | An index of its own, so nothing that he staged changes | 90. `git add -N` in his (20) |
 | All files that changed | A list beside the page from 112 columns on, each with its letter and its lines, the one on which he is lit. `l` finds a file by a part of its name at each width | 86. One file at a time, as other reviews have it (55): he goes through a change in its order, and a list on a narrow window takes the place of the code |
 | Two sides | From 120 columns of the page on what was stands beside what is, by itself. `left` and `right` change the side | 84. One column at each width (50): half of a wide window is empty, and a function that was written anew stands as ten red rows over ten green ones. A key for it (45): one more thing to choose |

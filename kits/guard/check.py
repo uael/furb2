@@ -6,6 +6,10 @@ PLANTS = [
   ("a command that is held begins", '  send("stop", a.id)\n', ""),
   ("words that stand in the middle are not seen", "re.search(rf", "re.match(rf"),
   ("a command rides along with one that may run", '[^;&|\\n`$<>()]*"', '.*"'),
+  ("an option before the word hides a command", 'r"\\s+" if whole else _OPTIONS', 'r"\\s+"'),
+  ("an option rides along with one that may run", 'r"\\s+" if whole else _OPTIONS', "_OPTIONS"),
+  ("the value of an option is taken for the word", r"(?!{_TAKES}\s)-", "-"),
+  ("letters that stand together hide an option", 'if not whole and re.fullmatch(r"-[A-Za-z]", word)', "if False"),
   ("a yes for one is a yes for ever", "if got == always:", "if got in (run, always):"),
   ("a yes for all of a kind is forgotten", "me.guard.append(", "str("),
   ("the end of a command that waited is told to nobody", "None if b.exception() else b.result()", "None if b.exception() else [0, '']"),
@@ -57,6 +61,19 @@ def asks(texts, Walk):
     if "GOT pushed 0" not in _reads(w): return f"the program that waited reads {_reads(w)}"
   w = _begun(texts, Walk, "for n in range(2): await bash('git push')"); _says(w, "Run it"); w.give(_open(w, "bash")[0], [0, ""])
   if len(_open(w, "ask")) != 1: return "a yes for once let the next one run"
+
+def usual(texts, Walk):
+  """The rules that come with the kit hold each usual way to write what they name, and nothing that only looks like it."""
+  import pathlib, tomllib
+  rules = tomllib.loads((pathlib.Path(usual.__code__.co_filename).resolve().parent / "kit.toml").read_text())["settings"]["rules"]["default"]
+  held = ["sudo ls", "git push", "cd ../shop && git push --force", "git -C ../shop push --force", "git -C '../my shop' push", "git -c core.pager=cat -c a.b='c d' push", "git --git-dir ../x/.git --no-pager push", "/usr/bin/git \\\n  push", "git -C ../shop reset --hard HEAD~3", "git reset -q --hard", "git reset HEAD~1 --hard", "git -C ../shop clean -fdx",
+    "rm -r x", "rm -rf x", "rm -fr x", "rm -Rf x", "rm -f -r x", "rm -vrf x", "rm -v --recursive x"]
+  free = ["git status", "git -C push status", "git -c push.default=current status", "git --git-dir push log", "git log --grep push", "git --no-pager log push", "git stash push", "git -C ../shop fetch", "git reset HEAD a.py", "git reset --soft HEAD~1", "rm a.py", "rm -f a-r.py", "rm -f x && ls -r", "farm -r x", "cargo clean", "git commit -qm 'push it later'", "ls -r", "git" + " -x" * 3000, "git -c " + '"a" ' * 3000]
+  w = _begun(texts, Walk, "1", rules=rules); fits = lambda command: w.furb.kits["guard"]._rule(command)[0]
+  if wrong := [one for one in held if fits(one) != "ask"]: return f"these run with no question: {wrong}"
+  if wrong := [one[:80] for one in free if fits(one) != "run"]: return f"these wait for a person: {wrong}"
+  w = _begun(texts, Walk, "1", rules=[{"words": "git status *", "do": "run"}], others="ask"); fits = lambda command: w.furb.kits["guard"]._rule(command)[0]
+  if [fits(one) for one in ("git status -s", "git -c core.pager=evil status", "git -c core.fsmonitor=evil status -s")] != ["run", "ask", "ask"]: return "an option rides along with a rule that lets run"
 
 def refuses(texts, Walk):
   """A rule refuses with its reason, and a person with his words."""
@@ -195,7 +212,7 @@ def inside(texts, Walk):
       hints = [one for one in ("no command can run here", "what starts one itself cannot run here", "name a folder there") if one in _reads(w)]
       if hints != [want] * bool(want): return f"after {wrote!r} the agent reads {hints} and should read {want!r}: {_reads(w)[-500:]}"
 
-SCENES = {"what a person keeps from agents": secret, "what is kept for a person": keeps, "furb inside a sandbox": inside, "one who changes no file": reads, "a command waits for a yes": asks, "a command is refused": refuses, "a yes for all of a kind": always, "a command that waits is stopped": stops, "a wall around the folders": walls}
+SCENES = {"what a person keeps from agents": secret, "what is kept for a person": keeps, "furb inside a sandbox": inside, "one who changes no file": reads, "a command waits for a yes": asks, "the usual ways to write a command": usual, "a command is refused": refuses, "a yes for all of a kind": always, "a command that waits is stopped": stops, "a wall around the folders": walls}
 
 def says_yes(w):
   """The command stands in the card, a key lets it run, and its program goes on."""

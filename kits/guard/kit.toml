@@ -6,13 +6,13 @@ default = false  # whether each agent runs it from its start
 title = "Rules for commands"
 type = "list of tables"
 default = [
-  { words = "sudo", do = "ask" }, { words = "rm -rf", do = "ask" }, { words = "rm -fr", do = "ask" }, { words = "rm -r", do = "ask" },
-  { words = "git push", do = "ask" }, { words = "git reset --hard", do = "ask" }, { words = "git clean", do = "ask" },
+  { words = "sudo", do = "ask" }, { words = "rm -r", do = "ask" }, { words = "rm -R", do = "ask" }, { words = "rm --recursive", do = "ask" },
+  { words = "git push", do = "ask" }, { words = "git reset * --hard", do = "ask" }, { words = "git clean", do = "ask" },
 ]
 about = "The first rule whose words stand in a command says what happens. It stops a mistake, and no program that hides what it does: writes does that"
 
 [settings.rules.fields]
-words = { type = "text", about = "What the command holds, such as \"git push * --force\", where * is any text. With do = \"run\" the words mean all of the command" }
+words = { type = "text", about = "What the command holds, such as \"git push * --force\", where * is any text. Options between the words change nothing, as in git -C ../shop push, and -r stands in -rf too. With do = \"run\" the words mean all of the command" }
 do = { type = "run or ask or refuse", about = "Let it run, ask you first, or refuse it" }
 why = { type = "text", about = "What you and the agent read with it" }
 
