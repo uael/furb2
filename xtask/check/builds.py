@@ -5,7 +5,7 @@ that waits and a reply are under way at each take-over. `history` also plays, at
 that cuts the command, the reply or the program as it takes over: each must be found.
 A build that is a script around the real program is known to its session by the real one once that took over, so no later build at the link is seen: play it last.
 
-  python3 xtask/check/builds.py [CASE...]    each case, or some: history, moves, soon, worse, cut, late, crash, hand, reaped"""
+  python3 xtask/check/builds.py [CASE...]    each case, or some: history, moves, soon, worse, cut, late, crash, hand, reaped, ticks"""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.builds]
@@ -302,6 +302,21 @@ def reaped(s, wrong):
   try: s.until("end of each dead child", 20, lambda: not dead())
   except TimeoutError: wrong.append(f"{len(dead())} dead children stay after 100 commands and one take-over")
 
+def ticks(s, wrong):
+  """An agent with a next step for ever used up the turns of a trial, so a build passed that had never opened the agents after it."""
+  (s.folder / "h/kits/scripted/words").write_text("if me.name == 'zz':\n  while True: await asyncio.sleep(0.0001)\nelse: answer('1')")
+  s.start(); names = ["a1", "a2", "a3", "zz"]
+  s.until("door", 120, lambda: to_inbox(s, "check", {"key": "first", "to": "main", "say": "hi"}))
+  for name in names: to_inbox(s, "check", {"key": name, "to": name, "begin": {"model": "", "given": {}}})
+  s.until("birth of each", 60, lambda: all((s.place / name / "log").exists() and s.rows("select 1 from log", name) for name in names))
+  to_inbox(s, "check", {"key": "tick", "to": "zz", "ask": "tick", "answer_type": "str"})
+  s.until("agent that ticks", 60, lambda: s.rows("select count(*) from log where kind = 'tick'", "zz")[0][0] > 20)
+  s.end(); s.put(newer)
+  got = subprocess.run([str(s.folder / "app/furb"), "take", str(s.folder / "tried"), "serve", str(s.work)], env=s.env, cwd=s.work, capture_output=True, text=True, timeout=120)
+  s.start()
+  opened = [line for line in got.stderr.splitlines() if "agents were open" in line]
+  if got.returncode or opened[-1:] != ["note: 4 of 5 agents were open"]: wrong.append(f"the trial ended with {got.returncode} at {opened[-1:]}, as the last of 5 begins to open: {got.stdout[-300:]} {got.stderr[-600:]}")
+
 def run(case, *plant):
   wrong, s, over = [], Builds(*plant or [case.__name__]), threading.Event()
   window = threading.Thread(target=watched, args=(s, over)); window.start()
@@ -316,7 +331,7 @@ def run(case, *plant):
   return [f"{case.__name__}: {w}" for w in wrong]
 
 if __name__ == "__main__":
-  cases = {f.__name__: f for f in (history, moves, soon, starved, worse, cut, late, crash, hand, reaped)}
+  cases = {f.__name__: f for f in (history, moves, soon, starved, worse, cut, late, crash, hand, reaped, ticks)}
   if unknown := set(sys.argv[1:]) - cases.keys(): sys.exit(f"no case {sorted(unknown)}: the cases are {[*cases]}")
   picked = [cases[name] for name in sys.argv[1:] or cases]
   plays = [(case,) for case in picked] + [(history, plant) for plant in CUTS if history in picked]
