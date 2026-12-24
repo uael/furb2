@@ -11,4 +11,4 @@
 | How the agent knows | A text that stays over a compaction, and each refusal with what to do in its place | 85 |
 | Its name and its key | `/plan`, which who comes from another harness types, and ctrl+t, since shift+tab goes to the next agent | 82. `/talk`, `/discuss` (70): nobody seeks them |
 
-What a kit does for itself, such as the list of wishes, and what a person commands go on. So does a job of `schedule` that is a def: he ordered it for its time.
+What a kit does for itself goes on, and so does what it writes in `.furb/` or `$FURB_HOME/` when the agent calls its verb, such as his wish on the list: `_keeps` says which, as in `kits/guard`. So does what a person commands, and a job of `schedule` that is a def: he ordered it for its time.

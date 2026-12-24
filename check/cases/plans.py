@@ -6,7 +6,7 @@ def plans(s):
 except Refused:
   say("I would " + "run it")""")
   told = lambda words: sum(said[-1] == words for said in s.said("say"))
-  law("answers alone" in (got := s.gives("/plan")), "/plan says", got)
+  law("only thinks and answers" in (got := s.gives("/plan")), "/plan says", got)
   def says(key, words, count):
     s.send({"key": key, "to": "main", "say": "run it"}); s.until(f"{key}: {words}", 60, lambda: told(words) == count)  # no rest comes while it is on, since that is an open call
   says("first", "I would run it", 1)
