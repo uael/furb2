@@ -72,11 +72,12 @@ def _rules(*_):
 
 @on("created", "kit")
 async def _serve(*_):
-  """Keep the server of the page alive. The newest of these programs goes on, and takes a server that runs as it is."""
+  """Keep the server of the page alive. The newest of these programs goes on, and takes a server that runs as it is, also one that an older text of this command began:
+  two at once share one store, each with its own index of it, and the phone stays at the older one."""
   if not _voice(): return
   me.line, wait, told = (line := object()), 1, ""
   while me.line is line:
-    runs = next((a for a in calls.values() if a.what[0] == "bash" and a.what[1][0].startswith(_SERVE)), None)
+    runs = next((a for a in calls.values() if a.what[0] == "bash" and '/voice.py" "$session" ' in a.what[1][0]), None)
     try: ended = await (runs or bash(f'{_SERVE}{shlex.quote(settings["folder"] + "/voice.py")} "$session" "$PWD" "$furb" {me.name}', timeout=1e9, ok=range(-999, 999)))
     except Refused as why: ended = why
     if not getattr(ended, "code", 1): return
