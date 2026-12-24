@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""about.py: what the list of skills needs of this machine, as {"plugins": {name: folder}, "here": "https://github.com/owner/name/tree/branch"}.
+"""about.py: what the list of skills needs of this machine, as {"plugins": {name: folder}, "here": "https://github.com/owner/name/tree/branch", "session": its folder}.
 
 It runs outside of the agent since the settings of Claude Code and Codex can hold a key and the address of a repository a token: what an agent reads stands in its log."""
 import glob
@@ -56,4 +56,10 @@ def here():
   return 'https://%s/%s' % found.groups() + ('/tree/' + branch if branch else '') if found else ''
 
 
-print(json.dumps({'plugins': plugins(), 'here': here()}))
+def session():
+  """The folder of this session, where the kits stand that were made for it alone."""
+  found = re.search(r'/sessions/([^/]+)/[^/]+/tmp/?$', os.environ.get('TMPDIR', ''))
+  return '$FURB_HOME/sessions/' + found[1] if found else ''
+
+
+print(json.dumps({'plugins': plugins(), 'here': here(), 'session': session()}))

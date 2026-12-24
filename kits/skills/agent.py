@@ -40,6 +40,13 @@ def _on(): return [name[6:] for name in stays if name[:6] == "skill "]
 def _size(name): return len(_stood[f"skill {name}"][-1][1]) / 3.1  # as the kit of compaction counts prose
 def _sizes(): return f"On: {', '.join(f'{name} {_size(name):,.0f} tokens' for name in sorted(_on(), key=_size, reverse=True))}." if _on() else "None is on."
 
+def _torn(text, whole=True):
+  """What is wrong in the head of a skill, or "". What is only the beginning of a file may lack its end."""
+  if text[:3] != "---": return ""
+  head, end, _ = text[3:].partition("\n---")
+  row = next((f"line {n} is no `name: value`: {row[:60]}" for n, row in enumerate(head.split("\n")[1:], 2) if row.strip() and not re.match(r"[\s#\-\]}]|[\w-]+:(\s|$)", row)), "") if end or whole else ""
+  return ", and ".join(filter(None, [row, "no line --- ends it" * (whole and not end)]))
+
 async def _turn_on(name):
   found = await listed()
   if name not in found: raise Refused(f"no skill {name}" + "".join(f". {one} is one" for one in difflib.get_close_matches(name, found, 1)))
@@ -50,7 +57,9 @@ async def _turn_on(name):
     if path in waits: to_inbox(f"code of {name}", f"Its text holds, and its code does not run: {waits[path]}")
     else: teach(path, text)
   if (lacks := found[name][2])[-1] != "/" and not code: to_inbox(f"code of {name}", f"Its text holds, but {lacks} is not there, so none of its code runs. Once it stands, skill({name!r}) runs it")
-  return f"{name} is on. {_sizes()}"
+  torn = _torn(text)
+  wrong = [f"the head of {found[name][1]} is broken: {torn}"] * bool(torn) + [f"its code does not run: {lacks} is not there"] * (lacks[-1] != "/" and not code) + [f"its code {path} does not run: {why}" for path, why in waits.items()]
+  return f"{name} is on{', but ' * bool(wrong)}{', and '.join(wrong)}. {_sizes()}"
 
 def _his(path):
   """Whether the person put this code there himself: it stands in his home, or came with furb, a kit or a plugin. All else came with a project, which anybody can have written."""
@@ -108,8 +117,9 @@ async def listed(*event):
   machine = me.about  # a reload takes it from me while this look waits
   tops = {top: name for name, top in machine.get("plugins", {}).items()}
   me.plugs = [*tops]
-  more = [path for path, _ in await _files([f"{top}/{one}.md" for one in ("commands/*", "skills/*/SKILL") for top in tops], most=1)] if tops else []
-  paths = {f"{tops[re.sub(r'/(skills/[^/]+|commands)/[^/]+$', '', path)]}:{_called(path)}": path for path in more} | {_called(path): here(path) for path in _ours([path for path, _ in await there])}
+  made = f"{machine['session']}/.furb/kits/" if machine.get("session") else ""  # the kits of this session alone, which no pattern of furb:// reaches
+  more = [path for path, _ in await _files([f"{top}/{one}.md" for one in ("commands/*", "skills/*/SKILL") for top in tops] + [f"{made}*/skills/*/SKILL.md"] * bool(made), most=1)] if tops or made else []
+  paths = {f"{tops[re.sub(r'/(skills/[^/]+|commands)/[^/]+$', '', path)]}:{_called(path)}": path for path in more if not made or not path.startswith(made)} | {_called(path): here(path) for path in _ours([path for path, _ in await there])} | {_called(path): path for path in more if made and path.startswith(made)}
   found, ranks, those = {}, {}, {path: name for name, path in paths.items()}
   order, had = [*those], getattr(me, "heads", {})
   is_on = await kit_on
@@ -123,9 +133,10 @@ async def listed(*event):
     if any(_fnmatch(name, one) for one in settings.get("without", ())): continue
     if f"kits.{kit}.on = false" in is_on: continue
     about = front["description"] or next((row.strip() for row in re.sub(r"(?s)^---.*?\n---", "", text).split("\n") if row.strip() and row[0] != "#"), "")  # a command may say nothing of itself
+    if torn := _torn(text, len(text) < HEAD): about = f"(its head is broken: {torn}) {front['description']}".strip()
     found[name] = about, path, path.rpartition("/")[0] + "/" + front["furb"]
     own = any(f"{machine.get('here', '')}/".startswith(one.rstrip("/") + "/") for one in front["github"].split())
-    ranks[name] = 0 if own else 4 if ":" in name else 3 if "/kits/" in path and path[:7] != "furb://" else 2 if path.startswith(HOMES) else 1  # what comes with furb is cut as late as those of this project
+    ranks[name] = 0 if own else 4 if ":" in name else 3 if "/kits/" in path and path[:7] != "furb://" and not (made and path.startswith(made)) else 2 if path.startswith(HOMES) else 1  # what comes with furb is cut as late as those of this project
   if mine < me.glances: return found  # a look that began later knows more
   me.skills = found
   if not me.given.get("bare"): stand("skills", _list(found, ranks))  # one that answers from what it is sent alone gets a skill by its name

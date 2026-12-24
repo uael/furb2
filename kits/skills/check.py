@@ -43,8 +43,12 @@ PLANTS = [
   ("a command says nothing of itself", 'about = front["description"] or next(', 'about = front["description"] or "" and next('),
   ("a line of a command is taken for its head", ' if text[:3] == "---" else ""', ""),
   ("the skills of Codex are not offered", '"~/.codex", "~/.claude", "~/.agents", "*/.codex", ', '"~/.claude", "~/.agents", '),
-  ("the skill of a plugin is not found", "most=1)] if tops else []", "most=1)] if False else []"),
+  ("the skill of a plugin is not found", "most=1)] if tops or made else []", "most=1)] if made else []"),
   ("the skills of the folders above the repository come along", "path.startswith((top,", "path.startswith(('~/',"),
+  ("a kit of this session brings no skill", "if made and path.startswith(made)}", "if False}"),
+  ("a torn head is told to nobody", "  torn = _torn(text)\n", "  torn = ''\n"),
+  ("the list hides a torn head", "if torn := _torn(text, len(text) < HEAD):", "if torn := '':"),
+  ("who turns on a skill whose code is gone reads no fault", '(lacks[-1] != "/" and not code) +', "False +"),
   ("a compaction does not ask which skills go", '@on("compact")\n', ""),
   ("what a compaction lets go stays on", "lambda names: [_let_go(name) for name in names if name in _on()]", "lambda names: None"),
 ]
@@ -289,6 +293,20 @@ def slashed(texts, Walk):
     w = stood(texts, Walk, two()); w.step("ask", "ask98", "int", "work", [], "main"); w.settle(); w.step("message", "@ada", "ask98", "", text); w.settle()
     if bool(w.reads("skill a")) != comes: return f"{text!r} brings the skill: {not comes}"
 
+def made_here(texts, Walk):
+  """A skill in a kit that was made for this session alone is in the list, and goes before one of that name elsewhere."""
+  has = {**two(), "$FURB_HOME/sessions/one/.furb/kits/tally/skills/a/SKILL.md": place("a", "Use when it counts.")}
+  w = stood(texts, Walk, has, about='{"plugins": {}, "here": "", "session": "$FURB_HOME/sessions/one"}')
+  if w.furb.me.skills["a"][0] != "Use when it counts." or "b" not in w.furb.me.skills: return f"the list holds {w.furb.me.skills}"
+
+def torn(texts, Walk):
+  """A skill with a broken head, and one whose code is gone, each say so with their file, to who turns them on and in the list."""
+  w = stood(texts, Walk, {**two(), ".agents/skills/torn/SKILL.md": "---\nname: [torn\ndescription Use when\n", ".agents/skills/lost/SKILL.md": place("lost", "Use when lost.", "metadata:\n  furb: none.py\n")})
+  if "torn: (its head is broken: line 3 is no `name: value`: description Use when" not in (list_ := w.reads("skills")[-1]): return f"the list says of a torn head {list_}"
+  said = str(w.do("print(await skill('torn')); print(await skill('lost')); print(await skill('b'))"))
+  for want in "the head of .agents/skills/torn/SKILL.md is broken: line 3", "no line --- ends it", "its code does not run: .agents/skills/lost/none.py is not there. ", "b is on. ":
+    if want not in said: return f"who turns it on does not read {want!r}, but {said[-900:]}"
+
 def offers(texts, Walk):
   """The window completes $ with the skills that the agent has, in the order of its list, each with the whole of what it is for."""
   import fnmatch, json, pathlib, re, types
@@ -334,4 +352,4 @@ def trusted(texts, Walk):
     w.give(name, *([None, "no such call"] if kind == "trusts" else [w.config if kind == "config" else w.good(kind, words)]))
   if runs("more") or not w.reads("skill a") or "no such call" not in str(w.reads("code of a")): return f"a furb that cannot ask runs the code, or says nothing: {w.reads('code of a')}"
 
-SCENES = {"code that came with a project": trusted, "the window offers what the agent has": offers, "an agent quotes a person": quoted, "a skill named with a slash": slashed, "skills that a project leaves out": left, "a reload meets a look": meets, "what a person has in Claude Code and Codex": beside, "one skill of many changes": heads, "what the list says": listed, "kits go on as an agent begins": once, "a skill goes on and off": turns, "back while a skill comes": again, "more skills than fit": bounded, "where skills stand": found, "a compaction asks for the skills": chosen, "a copy of an agent with skills": copies}
+SCENES = {"a skill that is broken": torn, "a skill of a kit of this session": made_here, "code that came with a project": trusted, "the window offers what the agent has": offers, "an agent quotes a person": quoted, "a skill named with a slash": slashed, "skills that a project leaves out": left, "a reload meets a look": meets, "what a person has in Claude Code and Codex": beside, "one skill of many changes": heads, "what the list says": listed, "kits go on as an agent begins": once, "a skill goes on and off": turns, "back while a skill comes": again, "more skills than fit": bounded, "where skills stand": found, "a compaction asks for the skills": chosen, "a copy of an agent with skills": copies}

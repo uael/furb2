@@ -172,7 +172,7 @@ lines = [
   { says = "A window that opens shows by itself which sessions work with no window, and one press opens any of them.", run = "flows:sessions", at = "crates/furb-window/widgets" },
   { says = "An upgrade and its checks never hold up an open session, also when two sessions open a very long past at once.", at = "crates/furb-session" },
   { says = "A project opens also when a kit of it is broken or gone, and one line names it and how it comes back.", run = "breaks:broken", at = "crates/furb-config" },
-  { says = "A skill that is broken, or whose code is gone, says so when it is turned on, with its file and what is wrong in it.", at = "kits/skills" },
+  { says = "A skill that is broken, or whose code is gone, says so when it is turned on, with its file and what is wrong in it.", run = "walks:a skill that is broken", at = "kits/skills" },
   { says = "A widget that asks to be drawn again and again with nothing new is stopped alone, with an error that names it.", at = "crates/furb-window/widgets" },
 ]
 
