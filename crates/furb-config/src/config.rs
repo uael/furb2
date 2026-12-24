@@ -539,6 +539,15 @@ impl Config {
         };
         let kit = kit.or_else(|| old.filter(|_| path.exists())?.kits.iter().find(|kit| kit.folder == folder).cloned());
         let code = folder.join("agent.py");
+        if kit.is_none() && path.exists() && let Some(last) = self.wrong.last_mut() {
+          last.why = format!("{}. The kit {name} is left out until then", last.why);
+        } else if kit.is_none() && !lost && code.exists() {
+          self.refuse((self.places.short(&path), 0, 0), "", format!("it is not there, so {name} is no kit yet. A line such as `about = \"What it gives\"` makes it one"));
+        }
+        if let Some(kit) = &kit && kit.program.is_empty() && ["agent.py", "window.py", "skills"].iter().all(|one| !folder.join(one).exists()) {
+          self.stamps.push((code.clone(), stamp(&code)));
+          self.refuse((self.places.short(&code), 0, 0), "", format!("it is not there, so the kit {name} does nothing until it is"));
+        }
         if kit.is_some() && let Err(why) = fs::File::open(&code) && why.kind() != io::ErrorKind::NotFound {
           self.stamps.push((code.clone(), stamp(&code)));
           self.refuse((self.places.short(&code), 0, 0), "", format!("the kit {name} is left out until this file can be read: {why}"));
@@ -608,6 +617,10 @@ impl Config {
     let mut off: BTreeSet<&String> = kits.iter().map(|(name, _)| name).filter(|name| !self.runs(name) && self.turned(name).is_some_and(|key| key.from.is_some())).collect();
     while let Some((name, need)) = needs().find(|(name, need)| !off.contains(name) && (off.contains(need) || self.kit(need).is_none())) {
       let state = if self.kit(need).is_some() { "off" } else { "not there" };
+      if self.runs(name) && self.kit(need).is_none() && let Some(kit) = self.kit(name) {
+        let file = self.places.short(&kit.folder.join("kit.toml"));
+        self.refuse((file, 1, 0), "", format!("the kit {name} is off, since it needs {need}, which is not there. It comes once {need} does, and `kits.{name}.on = false` ends this line"));
+      }
       self.turn(name, false, format!("off, since it needs {need}, which is {state}"));
       off.insert(name);
     }

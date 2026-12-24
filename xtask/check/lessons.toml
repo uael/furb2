@@ -410,6 +410,7 @@ name = "settings"
 cause = "A person cannot say where a value comes from, what it may be, or when it acts."
 once = "Three JSON files that win over each other with five that furb wrote, 37 repairs of settings, a value that needs a restart, a key misspelled in silence."
 held = [
+  { law = "A kit of a project that is torn, lacks its code or a kit that it needs is named in one line with how it comes back, and the session opens.", case = "xtask/check/breaks.py broken" },
   { law = "A name such as `cheap` stands for the first model of a list that answers now, so an agent for small work never waits for a login that he does not have.", case = "xtask/check/breaks.py lists", at = "crates/furb-config", line = 'let first = list.find(|model| self.takes(model).is_ok_and(|kit| self.ready(kit, Some(model), ask)));', instead = 'let first = list.next();' },
   { law = "A wrong key or value names its file, its line and what fits.", case = "xtask/check/settings.py kits.greets.on" },
   { law = "A file that is no TOML keeps the last good values, and says so.", at = "crates/furb-config", line = "this is no TOML, so all that this file gave before stays" },
