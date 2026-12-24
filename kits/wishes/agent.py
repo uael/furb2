@@ -316,7 +316,6 @@ async def _comes(id, cwd):
     if (r := next((r for r in rows if r["id"] == id), None)) and r.pop("unused", None): r["used"] = int(loop().time())
   await _rewrite(put)
 
-
 async def goal(command, words=""):
   """Go on until a command ends well, such as /goal cargo test: it fails now, and each time the agent comes to rest furb runs it. It wakes with what the command wrote, until exit 0 ends the goal. words are those by which a person asked for it, or wish3 for one that stands on the list."""
   id = _id(words) if re.fullmatch(r"wish\d+", words.strip()) else ""
@@ -472,7 +471,7 @@ async def assign_wish(id, to="", after=""):
 async def progress(id, steps: list = (), done=None, title=""):
   """Show the person how far long work on a wish is: its steps in order, each in a few plain words, and how many are done. title names the work in two to five words where his own do not."""
   await _load()
-  mine = _named(_all(), id)
+  mine, was, now_ = _named(_all(), id), [], {}
   if not _person() and not (_names(mine) or mine["agent"] == me.name): raise Refused(f"{' and '.join(mine.get('with') or [mine['agent']])} works on {_id(id)}, and says how far it is")
   def put(rows):
     r = _named(rows, id)
@@ -482,19 +481,27 @@ async def progress(id, steps: list = (), done=None, title=""):
     if not those and not title: raise Refused(f"name the steps first: await progress({r['id']!r}, ['Draw it', 'Prove it'])")
     if not 0 <= reached <= len(those): raise Refused(f"{r['id']} has {len(those)} steps, and not {reached}")
     new = {**({"steps": those, "reached": reached} if those else {}), **({"title": _flat(title)} if title.strip() else {})}
+    was[:] = r.get("steps", [])
     if any(r.get(k) != v for k, v in new.items()): r.update(new, changed=int(loop().time()))
+    now_.update(r)
     return f"{r['id']}: {_far(r)}" if those else f"{r['id']} is called {r['title']}"
-  return await _rewrite(put, _id(id)[:4])
+  said = await _rewrite(put, _id(id)[:4])
+  if _person() and now_.get("steps", []) != was: await _replanned(now_, _person())
+  return said
 
-_STEERS = re.compile(r"The steps of (wish\d+)\b.* from now on:((?:\n- .+)+)")  # what the window sends for him: the agent reads it as his words, and the list has it at once
-
-async def _steers(id, steps):
-  """Take the steps that a person changed. Those that were done stay so while they lead, and what he put before one is still to do."""
-  def put(rows):
-    if (r := next((r for r in rows if r["id"] == id and r["state"] == "open"), None)) is None: return
-    ended = r.get("steps", [])[:r.get("reached", 0)]
-    r.update(steps=steps, reached=next((n for n, s in enumerate(steps) if s not in ended), len(steps)), changed=int(loop().time()))
-  await _rewrite(put)
+async def _replanned(r, who):
+  """A person changed the steps, so who works on them reads it before the next one, as each word of his."""
+  left = "; ".join(r["steps"][r["reached"]:]) or "none"
+  text, those = f"{who} changed the steps of {r['id']}, so go by these from now on. What is left, in this order: {left}", r.get("with") or [r["agent"]]
+  living = await _living() or {} if any(name != me.name for name in those) else {}
+  for name in those:
+    if name == me.name:
+      to_inbox(r["id"], text)
+      p = next((p for k, p in asks.items() if k != "room" and not p.who and any(t[0] == k and (re.search(rf"\b{r['id']}\b", t[1]) or all(one in _flat(t[1]) for one in _parts(r["words"]))) for t in history + inbox)), asks["room"])
+      p.unread, p.now, p.idle, p.why = True, True, 0, ""
+    elif name in living:
+      try: await talk(name, say=text, about=r["id"])
+      except Refused: pass  # it ended meanwhile
 
 def _far(r):
   """How far the work on a wish is, in words."""
@@ -585,7 +592,6 @@ async def _later(*_): await _look(); await _works()
 async def _heard(who, to, about, text):
   if re.fullmatch(r"wish\d+", about or "") and not _human(who) and not _bare(): await _load(); _own["asked"] = _open()  # it came back, and these words ask for it already
   if not _human(who) or to[:1] == "@": return
-  if steers := _STEERS.fullmatch(text.strip()): return await _steers(steers[1], [_flat(row[2:]) for row in steers[2].strip().split("\n")])
   if not _bare(): _own["said"].append({"text": shorten(text), "left": _flat(shorten(text)), "sorted": False})
   await _look()
   await _keep(who, text)

@@ -604,6 +604,10 @@ def goes(texts, Walk):
   if does("await progress('wish1', done=3)")[0]["reached"] != 3: return "the last step can not end"
   if "steps" in does("await progress('wish2', ['Find a buyer'])")[1]: return "somebody else says how far it is"
   if any(t[0] == "wishes" and "Sand it" in t[1] for t in w.furb.history + w.furb.inbox): return "each agent reads the steps again"
+  does("await progress('wish1', done=1)")
+  w.settle(); w.command("/progress id=wish1 ['Sand it', 'Dry it well', 'Paint it']"); w.settle()
+  if rows(w)[0]["steps"] != ["Sand it", "Dry it well", "Paint it"] or rows(w)[0]["reached"] != 1: return f"a person changed the steps, and the list holds {rows(w)[0]}, and he reads {[t[1][-300:] for t in (w.furb.history + w.furb.inbox)[-3:]]}, open {[*w.open.items()]!s:.600}"
+  if "in this order: Dry it well; Paint it" not in str(w.furb.history + w.furb.inbox) or not w.replies_open(): return "he changed the steps, and who works on them goes on by the old ones"
 
 def nearly(texts, Walk):
   """A person says nearly the same to two agents. The second one learns that it stands there, and says whether it is the same."""
@@ -706,7 +710,24 @@ def held(w):
   (w.room / "go").touch(); w.until("Make a red door +main")
   w.type("\x1b"); w.until("/ commands"); w.type("/assign_wish wish2 look\r"); w.until("2 wishes")
   w.type("/wishes\r"); w.until("Paint the wall blue +nobody"); w.until("Make a red door +main")
-WINDOWS = {"closes": ("""for said in "Make a red door", "Paint the wall blue", "Every page opens in a second": await wish(said)
+def replans(w):
+  """A step that has not come yet is his to change, move and drop, by a press or by a key, and the agent goes by it. The one in work and what is done take no press."""
+  w.resize(88, 44); w.until("to main +script"); w.type("Make a red door.\r"); w.until("began " + "it"); w.type("/wishes\r"); w.until("› Sand it"); w.until("s change its steps")
+  w.press(*w.find("  Paint it")); w.until("Do it later"); assert "change its steps" not in w.text() and "Do it sooner" not in w.text(), w.text()
+  w.type("Change\r"); w.until("What shall the step say"); w.type(" blue\r"); w.until("  Paint it blue"); w.until("(?s)Sand it.*Paint it blue.*Dry it.*Hang it")
+  w.type("s"); w.until("Which step"); w.type("Hang\r"); w.until("Do it sooner"); w.type("sooner\r"); w.until("(?s)Paint it blue.*Hang it.*Dry it")
+  w.press(*w.find("  Dry it")); w.until("Drop it"); w.type("Drop\r"); w.rest(2); assert "  Dry it" not in w.text(), w.text(); w.press(*w.find("› Sand it")); w.rest(0.5); assert "Drop it" not in w.text(), w.text()
+  w.type("\x1b"); w.until("I go by Sand it; Paint it blue; Hang it")
+
+WINDOWS = {"replans": ("""if "begun" not in globals():
+  begun = True
+  await wish("Make a red door"); await wish("")
+  await progress("wish1", ["Cut it", "Sand it", "Paint it", "Dry it", "Hang it"], done=1)
+  say("began " + "it"); await bash("sleep 600")
+else:
+  left = next((t[1] for t in reversed(history) if t[0] == "wish1"), "").rpartition("in this order: ")[2]
+  if "Dry" not in left: say("I go by " + left)
+  await bash("sleep 600")""", replans), "closes": ("""for said in "Make a red door", "Paint the wall blue", "Every page opens in a second": await wish(said)
 await wish("")
 say("sorted " + "it")
 ---
@@ -728,6 +749,6 @@ else:
   answer("built")
 ---
 say("noted")""", held)}
-WINDOW_PLANTS = {"closes": ('f"back {int(me.now)}" if k in late and len(late) > 1 else k', "k"), "held": ("name == \"main\" or works_(name)", "True")}
+WINDOW_PLANTS = {"replans": ('case "Drop it": del steps[n]', 'case "Drop it": pass'), "closes": ('f"back {int(me.now)}" if k in late and len(late) > 1 else k', "k"), "held": ("name == \"main\" or works_(name)", "True")}
 
 SCENES = {"an agent has a new name": named, "work comes from outside": outside, "a person asks for work": owed, "a proof that lasts": played, "whether he has what ended": used, "a proof that lasts and has a place": lambda *x: played(*x, heavy=True), "what ends says what can be tried": tells, "a goal is reached": reached, "a list that came with a project": came, "a report is handed over": judged, "an image comes with a wish": pictured, "a goal that does not move": stuck, "a goal is stopped": halted, "what is no goal": idle_goals, "an answer frees a wish while the list is read": freed, "a wish is with another one before its agent rests": taken, "an agent has what its asks name": holds, "two have one wish": beside, "nobody works on a wish": lost, "a wish is given to another one": assigned, "who works says how far it is": goes, "two agents hear nearly the same": nearly, "an agent that begins bare": bare, "furb itself speaks to an agent": itself, "a wish is said again, and somebody else ends it": gathers, "a rule for each folder": reaches, "one list for all worktrees": shares, "a wish comes while it is proved": raced, "a wish ends by a proof": proves, "an agent rests with a list": rests, "a copy goes on beside its source": copied, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken}

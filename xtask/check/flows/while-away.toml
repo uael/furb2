@@ -21,6 +21,6 @@ steps = [
   "focus=1",
   "wait=1",
   "until=While you were away",
-  "until=2 more",
+  "until=(?s)While you were away.*thing 3 .*A large result.*[45] more +thing [2456], thing [2456]",
   "until=Which color",
 ]

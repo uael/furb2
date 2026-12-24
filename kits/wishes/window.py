@@ -189,19 +189,23 @@ def comes(*_):
     key = f"ended {which} {view.agent}"
     if key in own.put or items and at < items[0].at and behind(): continue
     own.put.add(key)
-    put("ended", at, key, ends=[(k, all_[k]) for k in keys], text="\n".join(f"{all_[k]['words']}\n{all_[k].get('result', '')}" for k in keys))
+    put("ended", at, key, who="", ends=[(k, all_[k]) for k in keys], text="\n".join(f"{all_[k]['words']}\n{all_[k].get('result', '')}" for k in keys))
     again(0)
 
 @widget("ended")
 def tells(i):
   """What ended, in his words, with what he can try now, who did it and when. What is open again comes first, then the newest."""
   those_, rows = sorted(i.ends, key=lambda one: (one[1]["state"] != "open", -one[1]["ended"])), []
-  names = {k: short(", ".join(doers(r)), 20) for k, r in those_[:4]}
+  # The large results stand first and whole. Small ones beside them, or more than four, are one row with their count.
+  heavy = lambda r: r["state"] == "open" or bool(r.get("steps")) or len(flat(r.get("result") or "")) > 100
+  large, small = ([one for one in those_ if heavy(one[1]) == how] for how in (True, False))
+  shown, folded = (those_, []) if len(those_) < 4 + (not large) else ((large or small)[:4], [*(large[4:] or ()), *(small if large else small[4:])])
+  names = {k: short(", ".join(doers(r)), 20) for k, r in shown}
   wide = max(map(len, names.values())) if me.width >= 80 and any(name != "main" for name in names.values()) else 0  # one agent alone needs no name
   report = {r.get("report") if r["state"] == "refused" else None for _, r in those_}
   if len(report) == 1 and None not in report: rows.append(text((f"Of {(name := report.pop()).rpartition('/')[2]}: ", "dim"), (tally(name), ""), cut=True, on="wishes"))
   elif len(those_) > 1: rows.append(text(("While you were away", "dim"), cut=True))
-  for k, r in those_[:4]:
+  for k, r in shown:
     on, said = f"ended {r['id']}", inline(flat(r["words"]), "dim")
     right = [("  ", ""), (f"{names[k]:<{wide}}  " * bool(wide), "faint"), (clock(r["ended"]) if me.now - r["ended"] < 72000 else when(r["ended"]), "faint")]
     if r["state"] == "dropped": rows.append(text(("Dropped: ", "dim"), *said, lead="  ", right=right, cut=True, on=on)); continue
@@ -216,7 +220,7 @@ def tells(i):
     what = f"Reopened: {short(r.get('why') or 'it does not hold', 200)}" if r["state"] == "open" else flat(r.get("result", ""))
     if r["state"] == "done" and now_.get("unused"): what = f"{has_(now_)}. {what}"
     if what: rows.append(text(*inline(what), lead="  ", most=2, measure=READS, on=on))
-  if len(those_) > 4: rows.append(text((f"{len(those_) - 4} more", "dim"), lead="  ", right=("all that you asked for", "dim"), cut=True, on="wishes"))
+  if folded: rows.append(text((f"{len(folded)} more  ", ""), (", ".join(name_(r) for _, r in folded), "dim"), lead="  ", right=("  all that you asked for", "faint"), cut=True, on="wishes"))
   at = next((n for n in reversed(range(len(items))) if items[n] is i), len(items))
   below = items[at + 1].sort == "program" if at + 1 < len(items) else False  # all else begins with an empty row of its own
   return column("", box(column(*rows), edge="none", left=2, inset=2), *[""] * below)
@@ -263,7 +267,7 @@ def whole(room):
     shown += [text(*inline(flat(words), "dim"), lead=("   and ", "faint"), most=4) for words in quotes(r)[1:]]
     if r["state"] == "done" and r.get("result"): shown.append(text(*inline(flat(r["result"])), lead="   ", most=4))
     if r["state"] == "done" and has_(r): shown.append(text((has_(r), "dim"), lead="   "))
-    shown += [text((words, "" if how == "works" else "dim"), lead=("   " + {"done": "✓ ", "works": "› "}.get(how, "  "), "dim"), cut=True) for words, how in steps_(r)]
+    shown += [text((words, "" if how == "works" else "dim"), lead=("   " + {"done": "✓ ", "works": "› "}.get(how, "  "), "dim"), cut=True, on=f"step {r['id']} {n}" if how == "left" and r["state"] == "open" else None) for n, (words, how) in enumerate(steps_(r))]
     shown.append(text((f"{r['id']}, {r['who'].strip('@')} to {r['agent']}, {when(r.get('at'))}{', done by ' * bool(r['state'] == 'done' and r.get('with'))}{' and '.join(r.get('with', [])) * (r['state'] == 'done')}{', from ' * bool(r.get('source'))}", "faint"), (r.get("source", ""), "dim" if r.get("writer") else "faint", f"link {r['source']}" if r.get("writer") else None), (f": {tally(r['report'])}" * bool(r.get("source")) if r.get("report") else "", "faint"), lead="   "))
     if r["state"] == "open": shown.append(text((f"until {short(r.get('until', ''), 60)} ends well, " * bool(r.get("until")) + ", ".join(f"{name} {does_(name, r)}" for name in holders(r)) + f", and it begins after {r.get('after')}" * bool(r.get("after")), "dim"), lead="   ", most=2))
     if r["state"] == "open" and (far := round_(r)): shown.append(text((f"{far[0]}, {far[1]}", ""), (f"  {far[2]}", "dim"), lead="   ", most=2))
@@ -276,8 +280,9 @@ def typed(box): return None if panel in dialogs and dialogs[-1] is panel else bo
 
 @wrap("foot")
 def keys(foot):
-  if panel not in dialogs: return foot
-  return hints(*[("enter", "change it", "enter"), ("p", "run all checks again", "")] * bool(order_()), ("esc", "close", "esc"))
+  if dialogs[-1:] != [panel]: return foot  # what is asked over the list has keys of its own
+  rows = order_()
+  return hints(*[("enter", "change it", "enter"), *[("s", "change its steps", "type s")] * bool(rows and coming(rows[own.pick % len(rows)])), ("p", "run all checks again", "")] * bool(order_()), ("esc", "close", "esc"))
 
 async def decide(r):
   """Ask what to do with one wish, and say it as the command that an agent has too."""
@@ -285,6 +290,34 @@ async def decide(r):
   if r["state"] == "rule": can = {"Drop it": "/drop"}
   got = await choose(short(flat(r["words"]), 60), [*can, "Cancel"])
   if got in can: send(command=f"{can[got]} {r['id']}", to=r["agent"] if r["agent"] in agents else "main")
+
+def coming(r):
+  """The numbers of the steps that have not come yet, which are his to change."""
+  return [n for n, (_, how) in enumerate(steps_(r)) if how == "left"] if r["state"] == "open" else []
+
+async def pick_step(r):
+  those_ = {short(r["steps"][n], 80): n for n in coming(r)}
+  got = await choose("Which step?", [*those_])
+  if got in those_: await replan(r, those_[got])
+
+async def replan(r, n):
+  """Change, move or drop a step, and say it as the command that an agent has too. Who works on it reads that before its next step."""
+  words, those_ = r["steps"][n], coming(r)
+  got = await choose(short(words, 80), ["Change it", *["Do it sooner"] * (n - 1 in those_), *["Do it later"] * (n + 1 in those_), "Add a step after it", *["Drop it"] * (len(r["steps"]) > 1), "Cancel"])
+  if got in (None, "Cancel"): return
+  writes = got in ("Change it", "Add a step after it")
+  new = flat(await ask("What shall the step say?", words if got == "Change it" else "") or "") if writes else ""
+  if writes and not new: return
+  r = of_id(r["id"]) or r
+  steps = [*r["steps"]]
+  n = next((k for k in coming(r) if steps[k] == words), None)
+  if n is None: return notice("this step has begun, or its agent changed it meanwhile", "warn", 8)
+  match got:
+    case "Change it": steps[n] = new
+    case "Add a step after it": steps.insert(n + 1, new)
+    case "Drop it": del steps[n]
+    case _: k = n + (1 if got == "Do it later" else -1); steps[n], steps[k] = steps[k], steps[n]
+  send(command=f"/progress id={r['id']} {steps!r}", to=next((name for name in holders(r) if name in living()), "main"))
 
 def panel(name, *x):
   """The keys while the list is open."""
@@ -295,12 +328,19 @@ def panel(name, *x):
     case "down" | "wheeldown": own.pick += 1
     case "pageup" | "pagedown": own.pick = min(max(own.pick + (10 if name == "pagedown" else -10), 0), max(len(rows) - 1, 0))
     case "type" if x[0] == "p": send(command="/prove", to="main"); notice("running all checks again", "dim", 4)
+    case "type" if x[0] == "s" and rows and coming(rows[own.pick % len(rows)]): return pick_step(rows[own.pick % len(rows)])
     case "enter" if rows: return decide(rows[own.pick % len(rows)])
+    case "click" if x[0].startswith("step "):
+      _, id, n = x[0].split()
+      if (r := of_id(id)) and int(n) in coming(r): return replan(r, int(n))
     case "click" if x[0].startswith("wish "):
       n = int(x[0][5:])
       if n == own.pick and rows: return decide(rows[n % len(rows)])
       own.pick = n
   if panel in dialogs: chosen()
+
+@tip("step")
+def _(_): return [("click to change, move or drop this step", "faint")]
 
 def open_list():
   if panel not in dialogs: own.pick, own.new = 0, [r["id"] for r in to_look()]; dialogs.append(panel)
