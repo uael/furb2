@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""team.py heavy MOST PLACES | slow | edit | landed | named | pace [CAUSE]: what several agents in one worktree share, for the verbs of the kit team. Each but pace reads its words on stdin, as JSON.
+"""team.py heavy MOST PLACES | slow | edit | open | alone | landed | named | pace [CAUSE]: what several agents in one worktree share, for the verbs of the kit team. Each but pace reads its words on stdin, as JSON.
 
 heavy    {command, stdin}, run in one of the few places that all share. A short one goes before the longer ones. While it waits it says so in a line, which who asked for the command never gets.
 slow     {who, what, seconds}: keep one line on lost time.
 edit     {who, path}: keep that he changes it, and say who else has an edit there that has not landed. git says whether one is open, and only what write() wrote is known.
+open     {who, paths}: the open edits of the others at these paths, by who made them.
+alone    {who, paths, why, minutes}: he does a step there alone, and nobody else begins one before it ended or its time is over. {who, done} ends it.
 landed   {who, title, paths, first, seconds, ok}: keep one line on a change that landed, or did not.
 named    {old, new}: an agent has a new name.
 pace     how long a change takes until it landed, how many repair another, and what the time was lost on. With a CAUSE, that one is repaired and counts anew.
@@ -154,7 +156,30 @@ def edit(who, path):
     those = {now(one): at for one, at in (all_.get(full, {}) if open_.stdout.strip() else {}).items()}
     all_[full] = {who: time.time(), **those}
     kept("edits", all_)
-  return {"others": {one: time.strftime("%H:%M", time.localtime(at)) for one, at in those.items() if one != who}}
+  one = kept("alone")
+  meets = one and one["who"] != who and time.time() < one["until"] and any(inside(full, top) for top in one["tops"])
+  return {"others": {one: clock(at) for one, at in those.items() if one != who}, "alone": told_of(one) if meets else ""}
+
+def clock(at): return time.strftime("%H:%M", time.localtime(at))
+def inside(full, top): return full == top or full.startswith(top.rstrip(os.sep) + os.sep)
+def told_of(one): return f"{one['who']} works alone at {', '.join(one['paths'])} since {clock(one['at'])}, until {clock(one['until'])} at most: {one['why']}"
+
+def open_edits(who, paths):
+  """What the others changed there and did not land. An edit that was taken back is none."""
+  top, tops, found = git("rev-parse", "--show-toplevel"), [os.path.abspath(path) for path in paths], {}
+  changed = {os.path.join(top, row[3:]) for row in subprocess.run(["git", "status", "--porcelain", "-z", "-uall", "--", *tops], stdout=subprocess.PIPE, universal_newlines=True).stdout.split("\0") if row}
+  for full, those in kept("edits").items():
+    if full in changed:
+      for one in map(now, those): one == who or found.setdefault(one, []).append(os.path.relpath(full))
+  return {"open": found}
+
+def lone(who, paths=(), why="", minutes=0, done=False):
+  """One step alone at a time in the whole folder: two that wait for each other's edits would both begin. One whose program died holds it until its time is over."""
+  with alone("alone"):
+    one = kept("alone")
+    if one and one["who"] != who and time.time() < one["until"]: return {} if done else {"busy": told_of(one)}
+    kept("alone", {} if done else {"who": who, "paths": paths, "tops": [os.path.abspath(path) for path in paths], "why": why, "at": time.time(), "until": time.time() + 60 * minutes})
+  return {}
 
 def took(who, paths, ok):
   """Whose open edits a landing brought along. All that stood at these paths is in main now, so nothing there is open."""
@@ -162,7 +187,7 @@ def took(who, paths, ok):
   tops, found = [os.path.abspath(path) for path in paths], {}
   with alone("edits"):
     all_ = kept("edits")
-    for full in [full for full in all_ if any(full == top or full.startswith(top + os.sep) for top in tops)]:
+    for full in [full for full in all_ if any(inside(full, top) for top in tops)]:
       for one in map(now, all_.pop(full)): one == who or found.setdefault(one, []).append(os.path.relpath(full))
     kept("edits", all_)
   return found
@@ -206,6 +231,8 @@ def main():
   if word == "heavy": return heavy(float(rest[0]), int(rest[1]), **json.load(sys.stdin))
   elif word == "slow": line("lost", **json.load(sys.stdin)); print(json.dumps({"loud": loud()}))
   elif word == "edit": print(json.dumps(edit(**json.load(sys.stdin))))
+  elif word == "open": print(json.dumps(open_edits(**json.load(sys.stdin))))
+  elif word == "alone": print(json.dumps(lone(**json.load(sys.stdin))))
   elif word == "named": named(**json.load(sys.stdin))
   elif word == "landed":
     said = json.load(sys.stdin)

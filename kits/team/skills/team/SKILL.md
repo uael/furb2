@@ -23,6 +23,12 @@ Each part of the repository has an expert, an agent that keeps what it learned t
 4. **While a command runs, begin the next item.** The command tells you when it ends.
 5. **Before you forget your past**, put what you learned of your part into the text or the check that the next one reads there. When the way of working cost you time, change this too: code before a rule. When another one did better with the same model and effort, read his past beside yours, at `agent://<name>`, and mend what held you back.
 
+## A step that many meet
+
+A move of folders, new names of the experts or another form of a shared tool breaks what others have open. Before it those concerned finish or sleep, and they go on after it. `await alone(step, paths, why)` does so: each one with an open edit at these paths, and each expert of them who works, is asked to end what he has open, sleeps through the step, and is woken and told how it ended, also when it failed. A step that takes each open edit along unbroken needs nobody to stop: tell them after it.
+- Good: commit, build and try the new tree in a copy first. Then `alone()` around the swap that takes seconds, and a step that prints each old name with its new one, since all of them read that.
+- Bad: wait for a moment with no open edit. With fifteen agents it never came, and the step stood ready for hours. Or pause them all, and begin the build then.
+
 ## Do together what costs much to begin
 
 Ask what an item costs before its first edit and after its last: files to read, a build, a check of minutes, images to make and to judge. When that is much, take the open items that share it together: read once, write them in a row, prove them by one run. When the files stand in your past already and the proof takes seconds, take one after the other: it is as fast, and each is in use sooner. In both cases each item lands by itself.

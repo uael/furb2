@@ -23,6 +23,12 @@ async def pace(repaired=""):
 # What follows is in no text that you read at your start. await read("furb://kits/team/agent.py", span()) shows it.
 COMMANDS = {**dict.fromkeys("expert decide land slow pace".split(), "")}
 import contextlib, json, shlex as _shlex
+
+async def alone(step, paths: list, why="", minutes=20):
+  """Do a step that many meet, such as a move of folders, while nobody else works at these paths. step is a command or an async def of yours. Each one with an open edit there, and each expert of them who works, first ends what he has open, sleeps through the step, and goes on after it with a word on how it ended, also when it failed. What is not ended after ten minutes goes along as it stands. Do all that moves nothing before you call it: who sleeps goes on by himself after minutes."""
+  return await _alone(step, paths, why, minutes)
+
+WRAP = 10  # minutes in which the others end what they have open
 CLOSE = 10  # a smaller lead than this says that the two are as good as each other
 _own = vars(me).setdefault("team", {"edits": {}})
 _edits = _own["edits"]  # when you first changed a path since you landed it
@@ -132,7 +138,42 @@ def _gave(b):
 
 async def _meets(path):
   """Who begins to change a file reads that somebody else has an open edit in it. The other one is told only when a landing took his."""
-  for who, since in (await _program("edit", who=me.name, path=path)).get("others", {}).items(): to_inbox("team", f"{path} holds an edit of {who} since {since} that has not landed, and your landing takes it along: agree with {who} before you land.")
+  got = await _program("edit", who=me.name, path=path)
+  if got.get("alone"): to_inbox("team", f"{got['alone']}. So change nothing at {path} before it ended.")
+  for who, since in got.get("others", {}).items(): to_inbox("team", f"{path} holds an edit of {who} since {since} that has not landed, and your landing takes it along: agree with {who} before you land.")
+
+async def _alone(step, paths, why, minutes):
+  why = " ".join(str(why or (step if isinstance(step, str) else step.__name__)).split())
+  at, busy = ", ".join(paths), (await _program("alone", who=me.name, paths=[*paths], why=why, minutes=WRAP + minutes)).get("busy")
+  if busy: raise Refused(f"{busy}. Begin yours after it")
+  talks, whom, held, end = kits["agents"], [], [], "It was stopped"
+  try:
+    has = (await _program("open", who=me.name, paths=[*paths])).get("open", {})
+    near = lambda name: any(_under(own, top) or _under(top, own) or top == "." for own in (_named(name) or {}).get("owns", []) for top in paths)
+    here = {one["name"]: one for one in await talks.agents() if one["name"] != me.name}
+    whom, said = [name for name, one in here.items() if name in has or near(name) and one.get("asks")], {}
+    async def wraps(name):
+      text = f"I do a step alone at {at}: {why}\nEnd what you have open there{': ' * (name in has)}{', '.join(has.get(name, []))}. Land what holds, and take the rest back or keep it in a draft. End each program and command of yours that writes there too, since a pause stops none. Then answer with ready=True. ready=False with why stops my step, so give it only when it must not be done now. What is not ended in {WRAP} minutes goes along as it stands. After your answer change nothing there until you read how it ended: you sleep until then, {minutes} minutes at most."
+      with contextlib.suppress(Refused, TimeoutError): said[name] = await asyncio.wait_for(ask({"ready": bool, "why": str}, text, name), 60 * WRAP)
+    await asyncio.gather(*map(wraps, whom))
+    if no := [f"{name}: {one['why']}" for name, one in said.items() if not one["ready"]]: raise Refused("it did not begin, since not all are ready:\n" + "\n".join(no))
+    late = [name for name in whom if name not in said]
+    now = {one["name"]: one for one in await talks.agents()} if late else {}
+    held = [name for name in whom if here[name].get("by") and not (name in late and _waits_whole(now.get(name, {})))]  # the first agent is paused by a person alone
+    await asyncio.gather(*[talks.pause(name, why, minutes) for name in held], return_exceptions=True)
+    if left := (await _program("open", who=me.name, paths=[*paths])).get("open", {}): to_inbox("team", "Still open there as your step began, so it went along: " + "; ".join(f"{name}: {', '.join(those)}" for name, those in left.items()))
+    out = await (bash(step, timeout=60 * minutes) if isinstance(step, str) else asyncio.wait_for(step(), 60 * minutes))
+    end = f"It is done\n{shorten(str(out or ''), 1500)}".strip()
+    return out
+  except Exception as x: end = f"It failed, so look at what stands there: {shorten(str(x) or type(x).__name__, 1500)}"; raise
+  finally:
+    for name in whom: say(f"My step at {at}: {why}\n{end}\nGo on. A file there can have changed, so read it again before you write it.", name)
+    await asyncio.gather(*[talks.wake(name) for name in held], _program("alone", who=me.name, done=True), return_exceptions=True)
+
+def _waits_whole(one):
+  """Whether all that an agent owes waits for one question, as while somebody paused it. That pause is his who made it, so it is neither made nor ended here."""
+  each = [{*ask["waits"]} for ask in one.get("asks", {}).values()]
+  return any(name[:3] == "ask" for name in set.intersection(*each)) if each else False
 
 @on("call")
 def _watches(kind, *words):

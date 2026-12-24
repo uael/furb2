@@ -143,6 +143,22 @@ def edits(room):
   if (said := edit("dan")) != {}: return f"of an edit that was taken back he hears {said}"
   if (said := edit("dan", "/etc/hosts")) not in ({}, None): return f"outside of the repository he hears {said}"
 
+def lone(room):
+  """One step alone at a time: a second one hears whose stands, until that one ends it or its time is over. Who begins an edit there reads it, and the open edits are told by who made them."""
+  begins = lambda who, minutes=5: got(room.begin("alone", who=who, paths=["p0"], why="new names", minutes=minutes))
+  edit = lambda who, path: got(room.begin("edit", who=who, path=path)).get("alone")
+  edit("ada", "p0/a"); edit("bob", "p1/a"); edit("cem", "p2/a")
+  for n in 0, 1: (room.at / f"p{n}/a").write_text("new\n")
+  if (said := got(room.begin("open", who="dan", paths=["p0", "p2"]))) != {"open": {"ada": ["p0/a"]}}: return f"open there is {said}"
+  if (said := got(room.begin("open", who="ada", paths=["."]))) != {"open": {"bob": ["p1/a"]}}: return f"open for one of them is {said}"
+  if begins("dan") != {}: return "the first one is refused"
+  if "dan works alone at p0" not in (said := begins("eve").get("busy", "")): return f"a second one hears {said!r}"
+  if "dan works alone at p0" not in (edit("fay", "p0/a") or "") or edit("fay", "p1/a") or edit("dan", "p0/a"): return "who begins an edit there does not read it, or another one does"
+  got(room.begin("alone", who="eve", done=True))
+  if not begins("eve").get("busy"): return "who was refused ended the step of the other"
+  got(room.begin("alone", who="dan", done=True))
+  if begins("eve", 0) != {} or begins("dan") != {}: return "it stands after its end, or after its time"
+
 PLANTS = [  # the case that must see it, what is wrong, the text and what stands in its place
   (places, "a place more than there are", "range(places))), None)", "range(places + 1))), None)"),
   (places, "the short one waits behind", "LATER * (most > 120)", "0"),
@@ -164,6 +180,10 @@ PLANTS = [  # the case that must see it, what is wrong, the text and what stands
   (edits, "a second new name loses the first", "new if to == old else to for one", "to for one"),
   (edits, "what landed is told as open", "map(now, all_.pop(full))", "map(now, all_[full])"),
   (edits, "a landing that was refused takes edits", "if not ok: return {}", "if ok is None: return {}"),
+  (lone, "two do a step alone at once", 'if one and one["who"] != who and time.time() < one["until"]: return {}', "if False: return {}"),
+  (lone, "a step whose program died holds the folder", 'one["who"] != who and time.time() < one["until"]: return {}', 'one["who"] != who: return {}'),
+  (lone, "an edit that was taken back holds the step", "if full in changed:", "if full:"),
+  (lone, "who begins an edit reads no word of the step", '"alone": told_of(one) if meets else ""', '"alone": ""'),
   (loudest, "it is told each time", "max(LOUD, 2 * told_.get(what, 0))", "LOUD"),
 ]
 
@@ -176,7 +196,7 @@ def play(case, text):
 
 def main():
   text, bad = (HERE / "team.py").read_text(), 0
-  cases = [one for one in (places, aged, fair, wide, single, short, crowd, bound, loudest, quality, edits) if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
+  cases = [one for one in (places, aged, fair, wide, single, short, crowd, bound, loudest, quality, edits, lone) if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
   holds, pool = [], concurrent.futures.ThreadPoolExecutor(6)  # each has a room of its own, and waits most of the time
   for case, why in zip(cases, pool.map(lambda case: play(case, text), cases)):
     bad += bool(why); holds += [case] * (not why)

@@ -1,13 +1,20 @@
 """Each question goes to who knows, a decision is made by those alone whom it touches, a landing is timed from its first edit, and a heavy command takes its turn by itself."""
-import json
+import json, re
 EXPERTS = [{"name": "store", "owns": ["src/store"], "skills": ["sqlite"]}, {"name": "door", "owns": ["src/door", "src/store/door.rs"], "model": "opus/high"}, {"name": "dx", "owns": ["check"], "tools": True}]
 GIVEN = {"experts": EXPERTS, "land": "make land", "heavy": "^cargo ", "places": 4, "folder": "/kits/team"}
 PROGRAMS = ["await write('src/store/a', 'x'); await land('a', ['src/store'])", "await slow('the build')", "print(await pace())", "await bash('cargo test')"]
 COMMANDS = ["/pace", "/slow the build", "/expert src/store"]
-LINES = {"/slow the build": {"what": "the build"}, "/slow minutes=3 the build": {"minutes": 3.0, "what": "the build"}, "/decide which ['a','b'] src": {"question": "which", "options": ["a", "b"], "about": ["src"]}, "/pace the build": {"repaired": "the build"}, "/land paths=['x'] A title": {"title": "A title", "paths": ["x"]}}
-WORDS = {("expert", "about"): ("agent1", "agent1"), ("land", "paths"): ("['x']", ["x"]), ("decide", "options"): ("['a','b']", ["a", "b"]), ("decide", "about"): ("['x']", ["x"])}
+LINES = {"/alone paths=['src'] git mv src lib": {"step": "git mv src lib", "paths": ["src"]}, "/slow the build": {"what": "the build"}, "/slow minutes=3 the build": {"minutes": 3.0, "what": "the build"}, "/decide which ['a','b'] src": {"question": "which", "options": ["a", "b"], "about": ["src"]}, "/pace the build": {"repaired": "the build"}, "/land paths=['x'] A title": {"title": "A title", "paths": ["x"]}}
+WORDS = {("alone", "paths"): ("['x']", ["x"]), ("expert", "about"): ("agent1", "agent1"), ("land", "paths"): ("['x']", ["x"]), ("decide", "options"): ("['a','b']", ["a", "b"]), ("decide", "about"): ("['x']", ["x"])}
 
 PLANTS = [
+  ("after a step that failed they sleep on", "  finally:\n    for name in whom: say(", "  else:\n    for name in whom: say("),
+  ("nobody sleeps through the step", "await asyncio.gather(*[talks.pause(name, why, minutes) for name in held], return_exceptions=True)", "pass"),
+  ("one that never answers holds the step for ever", "text, name), 60 * WRAP)", "text, name), 6000 * WRAP)"),
+  ("the pause of somebody else ends with the step", "and not (name in late and _waits_whole(now.get(name, {})))]", "]"),
+  ("the step begins though one says no", 'if not one["ready"]]: raise', 'if False]: raise'),
+  ("one who does nothing is asked too", 'near(name) and one.get("asks")]', "near(name)]"),
+  ("the first agent is paused", 'if here[name].get("by") and not (name', "if not (name"),
   ("a text of nobody with a fault is repaired by nobody", 'to_inbox("untaken", told_); asks["room"].unread = True', 'to_inbox("untaken", told_)'),
   ("a person reads the whole fault", "and {who} repairs it.\"", "and {who} repairs it. {why}\""),
   ("the fault of a text goes to its expert without what it is", "see it run:\\n{why}", "see it run"),
@@ -193,7 +200,46 @@ def repairs(texts, Walk):
     if len(told) != 1 or who not in told[0] or "\n" in told[0] or "Traceback" in told[0]: return f"a person reads {told}"
     if who != "store" and why not in _all(w): return "the first agent does not read the fault"
 
-SCENES = {"a text with a fault": repairs, "an expert has a new name": renames, "an expert stays": stays, "who knows a part": knows, "a decision of those whom it touches": decides, "a close decision": close, "a landing": lands, "two change one file": meets, "a place for what is heavy": waits, "who is who": tells}
+def alones(texts, Walk):
+  """A step that many meet begins once each one whom it touches has ended what he has open, or after ten minutes. Each of them sleeps through it, and is woken and told how it ended, also when it failed or when one of them says no. The first agent is asked and never paused, and one whom somebody else paused stays so."""
+  one = lambda name, by="main", waits=("bash1",): {"name": name, "by": by, "asks": {"ask7": {"waits": [*waits]}} if waits else {}, "spent": {}}
+  for how in "well", "failed", "no", "late", "held":
+    w = _w(texts, Walk, "dx"); w.now, open_ = 1000.0, {"store": ["src/store/a"], "main": ["src/store/b"], "gone": ["src/store/c"]}
+    waits = ["ask55"] if how == "held" else ["bash1"]
+    def gives():
+      """What is outside answers, but for the step and what is asked of the others."""
+      for _ in range(9):
+        for n in _open(w, "bash"):
+          word = re.search(r"team\.py (\w+)", w.open[n][2][0])
+          if word: w.give(n, [0, json.dumps({"open": open_} if word[1] == "open" else {})])
+        for n, _ in _talks(w, "agents"): w.give(n, [one("main", None), one("dx"), one("store", waits=waits), one("door"), one("bench"), one("door2", waits=())])
+    sent = lambda: [(words[0], words[1]["command"].split()[0]) for _, words in _talks(w, "command")]
+    _does(w, "try: print('it ' + 'gave', await alone('git mv src lib', ['src'], 'the folders get new names'))\nexcept Refused as x: print('it refused', x)"); gives()
+    asked = {w.open[n][2][0]: n for n in _open(w, "ask")}
+    if {*asked} != {"main", "store", "door"}: return f"it asks {[*asked]}"
+    if "src/store/a" not in w.open[asked["store"]][2][2] or sent() or any(w.open[n][2][0] == "git mv src lib" for n in _open(w, "bash")): return "it begins before they are ready, or who has an open edit does not read which"
+    for name in ("main", "door"): w.give(asked[name], {"ready": not (how == "no" and name == "door"), "why": "my build runs"}); gives()
+    if how in ("late", "held"): w.now = 1601.0; w.step("tick"); gives()
+    else: w.give(asked["store"], {"ready": True, "why": ""}); gives()
+    slept = [] if how == "no" else ["door"] if how == "held" else ["store", "door"]
+    if how != "no" and sorted(sent()) != sorted((name, "/pause") for name in slept): return f"{how}: before the step it says {sent()}"
+    if how != "no" and (told := [to for to, _ in w.says if to]): return f"{how}: before the end it tells {told}"
+    for n, _ in _talks(w, "command"): w.give(n, "")
+    gives()
+    step = [n for n in _open(w, "bash") if w.open[n][2][0] == "git mv src lib"]
+    if len(step) != (how != "no"): return f"{how}: the step runs {len(step)} times"
+    for n in step: w.give(n, [int(how == "failed"), "src is lib now"])
+    gives()
+    if sorted(name for name, word in sent() if word == "/wake") != sorted(slept): return f"{how}: after the step it says {sent()}"
+    for n, _ in _talks(w, "command"): w.give(n, "")
+    gives()
+    told = {to: text for to, text in w.says if to}
+    want = {"failed": "It failed", "no": "my build runs"}.get(how, "It is done\nsrc is lib now")
+    if {*told} != {"main", "store", "door"} or not all(want in text for text in told.values()): return f"{how}: how it ended is told as {told}"
+    if ("it gave" in _all(w)) != (how in ("well", "late", "held")): return f"{how}: who called it reads {_all(w)[-300:]}"
+    if "gone: src/store/c" not in _all(w) and how != "no": return "he does not read what stayed open"
+
+SCENES = {"a step alone": alones, "a text with a fault": repairs, "an expert has a new name": renames, "an expert stays": stays, "who knows a part": knows, "a decision of those whom it touches": decides, "a close decision": close, "a landing": lands, "two change one file": meets, "a place for what is heavy": waits, "who is who": tells}
 
 def heavy_waits(w):
   """A heavy command that finds no place shows once, under the words that the agent wrote, and says that it waits. What it wrote then stands alone."""
